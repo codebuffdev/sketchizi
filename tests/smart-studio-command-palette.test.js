@@ -105,8 +105,8 @@ test("header Workspace icon button toggles a quick popover instead of jumping to
   assert.match(header, /aria-label="Open Cloud Workspace"/);
   assert.match(header, /"Cloud Workspace \(Synced\)" : "Cloud Workspace"/);
   assert.match(header, /setIsWorkspacePopoverOpen\(\(open\) => !open\)/);
-  // Explicit inline 4-square icon: no icon-font / import dependency.
-  assert.match(header, /<svg\s+width="16"\s+height="16"\s+viewBox="0 0 24 24"[\s\S]*?strokeWidth="1\.9"[\s\S]*?<rect x="3" y="14" width="7" height="7" rx="1\.5" \/>/);
+  // Explicit inline Folder outline icon: no icon-font / import dependency.
+  assert.match(header, /<svg\s+width="17"\s+height="17"\s+viewBox="0 0 24 24"[\s\S]*?strokeWidth="1\.75"[\s\S]*?<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7\.9/);
   // Popover: Escape + outside click, Full View, project pills, chapter rows, quick create.
   assert.match(popover, /event\.key !== "Escape"/);
   assert.match(popover, /pointerdown/);

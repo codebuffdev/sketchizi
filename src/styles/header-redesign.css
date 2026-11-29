@@ -1768,14 +1768,14 @@ html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .
 /* The icon is a plain stroked inline SVG; keep global svg rules from hiding it. */
 .desktop-app-workspace-button svg {
   display: block;
-  flex: 0 0 16px;
-  width: 16px;
-  height: 16px;
+  flex: 0 0 17px;
+  width: 17px;
+  height: 17px;
   fill: none;
   stroke: currentColor;
   pointer-events: none;
 }
-.desktop-app-workspace-button svg rect {
+.desktop-app-workspace-button svg path {
   fill: none !important;
   stroke: currentColor !important;
 }
