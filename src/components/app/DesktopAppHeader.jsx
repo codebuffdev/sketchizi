@@ -657,6 +657,7 @@ export default function DesktopAppHeader({
           <circle cx="5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="19" cy="12" r="1.7" />
         </svg>
       </button>
+      <span className="desktop-app-rail-divider" aria-hidden="true" />
       <div className="desktop-app-header-island desktop-app-header-island-left">
       {libraryToggle}
 

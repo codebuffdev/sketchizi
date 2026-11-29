@@ -151,3 +151,21 @@ test("auto-fade CSS: 8% opacity, no pointer events, 150ms, restored by removing 
   }
   assert.match(css, /transition:\s*opacity var\(--ch-fade-ms\) ease/);
 });
+
+test("the \"...\" toggle stays in the dock's flex column (never detached or overlapping)", () => {
+  const toggle = block(css, ".app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .desktop-app-rail-toggle {");
+  for (const rule of [
+    /position:\s*static\s*!important/,
+    /inset:\s*auto\s*!important/,
+    /transform:\s*none\s*!important/,
+    /width:\s*var\(--ch-rail-btn\)\s*!important/,
+    /height:\s*var\(--ch-rail-btn\)\s*!important/,
+    /padding:\s*0\s*!important/,
+    /border:\s*0\s*!important/,
+    /background:\s*transparent\s*!important/,
+    /box-shadow:\s*none\s*!important/,
+  ]) assert.match(toggle, rule, `toggle must override the legacy reveal-handle rule: ${rule}`);
+  assert.doesNotMatch(toggle, /position:\s*(absolute|fixed)/);
+  assert.match(header, /desktop-app-rail-divider/);
+  assert.match(css, /\.is-rail-collapsed \.desktop-app-rail-divider\s*\{\s*display:\s*none/);
+});

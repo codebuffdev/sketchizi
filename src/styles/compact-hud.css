@@ -258,30 +258,49 @@
     flex-basis: 24px;
   }
 
-  /* "..." expand/collapse toggle, directly under the avatar. */
+  /* "..." expand/collapse toggle, directly under the avatar.
+     The same button also carries the legacy `.desktop-app-header-reveal-handle`
+     class, whose older rules pin it with `position: fixed; top/right !important`
+     and draw it as its own bordered card. That detached it from the dock
+     (floating below the border when collapsed, overlapping the rail icons when
+     expanded). Every one of those properties is reset here, with !important, so
+     the toggle is always a plain 28px item in the dock's flex column. */
   .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .desktop-app-rail-toggle {
-    display: inline-grid;
-    flex: 0 0 var(--ch-rail-btn);
+    position: static !important;
+    inset: auto !important;
+    transform: none !important;
+    translate: none !important;
+    display: inline-grid !important;
+    flex: 0 0 var(--ch-rail-btn) !important;
     place-items: center;
     align-self: center;
     box-sizing: border-box;
-    width: var(--ch-rail-btn);
-    height: var(--ch-rail-btn);
-    margin: calc(var(--ch-rail-gap) / 2) 0;
-    padding: 0;
-    border: 0;
+    width: var(--ch-rail-btn) !important;
+    min-width: var(--ch-rail-btn) !important;
+    max-width: var(--ch-rail-btn) !important;
+    height: var(--ch-rail-btn) !important;
+    min-height: var(--ch-rail-btn) !important;
+    max-height: var(--ch-rail-btn) !important;
+    margin: calc(var(--ch-rail-gap) / 2) 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
     border-radius: 8px;
-    background: transparent;
+    background: transparent !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
     color: var(--ui-text-muted, #667085);
     cursor: pointer;
     transition: background-color 120ms ease, color 120ms ease;
   }
   .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .desktop-app-rail-toggle svg {
+    width: 16px;
+    height: 16px;
+    transform: none;
     transition: transform 180ms ease;
   }
   .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .desktop-app-rail-toggle:hover,
   .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .desktop-app-rail-toggle.is-expanded {
-    background: var(--ui-hover, rgb(127 127 127 / 14%));
+    background: var(--ui-hover, rgb(127 127 127 / 14%)) !important;
     color: var(--ui-text, #252631);
   }
   .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .desktop-app-rail-toggle.is-expanded svg {
@@ -290,6 +309,22 @@
   .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .desktop-app-rail-toggle:focus-visible {
     outline: 2px solid var(--ui-accent, #6366f1);
     outline-offset: 1px;
+  }
+
+  /* 1px divider between the avatar/toggle pair and the utility icons. It is
+     only shown while the rail is expanded; collapsed it takes no space. */
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .desktop-app-rail-divider {
+    display: block;
+    flex: 0 0 1px;
+    align-self: center;
+    width: 20px;
+    height: 1px;
+    margin: 2px 0;
+    background: var(--ui-border, rgb(127 127 127 / 35%));
+    opacity: .7;
+  }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail.is-rail-collapsed .desktop-app-rail-divider {
+    display: none;
   }
 
   /* Collapsed: fold every utility away except the avatar, the toggle, a pinned
