@@ -187,6 +187,9 @@
     justify-content: flex-start !important;
     border-radius: 10px !important;
     transform: none !important;
+    /* hud-capsules.css slides `.is-hidden` rails 12px right via `translate`, which
+       pushed the collapsed dock off the corner and widened the gap after "AI". */
+    translate: none !important;
     max-height: calc(100dvh - var(--header-top) - var(--ch-edge) - var(--safe-bottom, 0px)) !important;
     transition: opacity var(--ch-fade-ms) ease, visibility .18s linear;
   }
@@ -344,6 +347,12 @@
     max-height: 0 !important;
     margin-top: 0 !important;
     margin-bottom: 0 !important;
+    /* height:0 alone still leaves border + padding (border-box), a 2px sliver per
+       hidden item that stretched the collapsed dock below the "..." button. */
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    border-top-width: 0 !important;
+    border-bottom-width: 0 !important;
     opacity: 0 !important;
     visibility: hidden !important;
     overflow: hidden !important;

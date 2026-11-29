@@ -177,3 +177,16 @@ test("only the \"...\" toggle expands the rail on hover; the avatar and dock do 
   assert.match(header, /closest\?\.\("\.auth-control-root"\)/);
   assert.match(css, /--ch-cluster-gap:\s*8px/);
 });
+
+test("collapsed rail items leave no border/padding sliver under the \"...\" toggle", () => {
+  const i = css.indexOf(".is-rail-collapsed :is(");
+  const collapsed = css.slice(i, css.indexOf("}", i));
+  assert.match(collapsed, /border-top-width:\s*0\s*!important/);
+  assert.match(collapsed, /border-bottom-width:\s*0\s*!important/);
+  assert.match(collapsed, /padding-top:\s*0\s*!important/);
+});
+
+test("collapsed dock is not slid sideways by the legacy .is-hidden translate", () => {
+  const rail = block(css, ".app.canvas-first-header.sk-compact-hud .desktop-app-header.desktop-app-header-right-rail {");
+  assert.match(rail, /translate:\s*none\s*!important/);
+});
