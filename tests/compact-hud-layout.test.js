@@ -61,7 +61,7 @@ test("right rail: 36px dock in the top-right corner, 28px buttons, 2px gap", () 
 test("the sliders/preferences button is gone and the pill row sits left of the dock", () => {
   assert.doesNotMatch(header, /desktop-app-settings-wrap|desktop-app-settings-toggle|Show utility rail/);
   const row = block(css, ".app.canvas-first-header.sk-compact-hud .desktop-app-top-controls {");
-  assert.match(row, /right:\s*calc\(var\(--header-rail-right\) \+ var\(--ch-rail-w\) \+ var\(--ch-pill-gap\)\)/);
+  assert.match(row, /right:\s*calc\(var\(--header-rail-right\) \+ var\(--ch-rail-w\) \+ var\(--ch-cluster-gap\)\)/);
   // The remaining pills are still rendered by the header, in order.
   const order = ["<CanvasStartDate", "<CanvasZoomControl", "desktop-app-global-theme-control", "desktop-app-workspace-button", "desktop-app-global-ai-control"];
   let at = header.indexOf("desktop-app-top-controls\"");
@@ -168,4 +168,12 @@ test("the \"...\" toggle stays in the dock's flex column (never detached or over
   assert.doesNotMatch(toggle, /position:\s*(absolute|fixed)/);
   assert.match(header, /desktop-app-rail-divider/);
   assert.match(css, /\.is-rail-collapsed \.desktop-app-rail-divider\s*\{\s*display:\s*none/);
+});
+
+test("only the \"...\" toggle expands the rail on hover; the avatar and dock do not", () => {
+  assert.doesNotMatch(header, /onPointerEnter=\{handleRailPointerEnter\}/);
+  assert.match(header, /onPointerEnter=\{handleToggleHoverEnter\}/);
+  assert.match(header, /onPointerOver=\{handleRailPointerOver\}/);
+  assert.match(header, /closest\?\.\("\.auth-control-root"\)/);
+  assert.match(css, /--ch-cluster-gap:\s*8px/);
 });

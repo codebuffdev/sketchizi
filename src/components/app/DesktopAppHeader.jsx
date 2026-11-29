@@ -330,7 +330,10 @@ export default function DesktopAppHeader({
     // Once the rail is collapsed, hover/click stickiness no longer applies.
     if (!headerVisible) { railHoverOpenedRef.current = false; railStickyRef.current = false; }
   }, [headerVisible]);
-  const handleRailPointerEnter = (event) => {
+  // Hover-expand is isolated to the "..." toggle. Entering the dock itself or the
+  // avatar never opens the rail; once open, moving through the revealed icons keeps
+  // it open and moving back onto the avatar collapses it.
+  const handleToggleHoverEnter = (event) => {
     clearHeaderCollapseTimer();
     if (event.pointerType === "mouse" && railDesktop && !headerVisible && railHoverTimerRef.current === null) {
       railHoverTimerRef.current = window.setTimeout(() => {
@@ -339,6 +342,17 @@ export default function DesktopAppHeader({
         setHeaderVisible(true);
       }, 120);
     }
+  };
+  const handleRailPointerOver = (event) => {
+    if (event.target?.closest?.(".auth-control-root")) {
+      clearRailHoverTimer();
+      if (railDesktop && headerVisible && !headerPinned && !railStickyRef.current) {
+        railHoverOpenedRef.current = false;
+        scheduleHeaderCollapse(0);
+      }
+      return;
+    }
+    clearHeaderCollapseTimer();
   };
   const handleRailPointerLeave = () => {
     clearRailHoverTimer();
@@ -640,13 +654,14 @@ export default function DesktopAppHeader({
         className={`desktop-app-header desktop-app-header-right-rail${availableWidth > 0 && availableWidth < 1120 ? " is-compact" : ""}${availableWidth > 0 && availableWidth < 900 ? " is-constrained" : ""}${headerVisible ? "" : " is-hidden"}${!headerVisible && railDesktop ? " is-rail-collapsed" : ""}${headerPinned ? " is-pinned" : ""}`}
         aria-hidden={!headerVisible && !railDesktop}
         data-pinned={headerPinned}
-        onPointerEnter={handleRailPointerEnter}
+        onPointerOver={handleRailPointerOver}
         onPointerLeave={handleRailPointerLeave}
       >
       <AuthenticationControl getElementCount={getElementCount} />
       <button
         type="button"
         className={`desktop-app-rail-toggle desktop-app-header-reveal-handle${headerVisible ? " is-expanded" : ""}`}
+        onPointerEnter={handleToggleHoverEnter}
         onClick={toggleRail}
         aria-controls="desktop-app-header"
         aria-expanded={headerVisible}

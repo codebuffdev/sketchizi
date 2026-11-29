@@ -16,6 +16,8 @@
   --ch-edge: 14px;
   --ch-pill-h: 34px;
   --ch-pill-gap: 8px;
+  /* Uniform gap between every top-right pill and the dock, at every size. */
+  --ch-cluster-gap: 8px;
   --ch-pill-font: 13px;
   --ch-pill-radius: 10px;
   --ch-rail-w: 36px;
@@ -117,9 +119,9 @@
   /* The dock owns the top-right corner; the pill row sits immediately to its left. */
   .app.canvas-first-header.sk-compact-hud .desktop-app-top-controls {
     top: var(--header-top);
-    right: calc(var(--header-rail-right) + var(--ch-rail-w) + var(--ch-pill-gap));
+    right: calc(var(--header-rail-right) + var(--ch-rail-w) + var(--ch-cluster-gap));
     height: var(--ch-pill-h);
-    gap: var(--ch-pill-gap);
+    gap: var(--ch-cluster-gap);
   }
   .app.canvas-first-header.sk-compact-hud .desktop-app-top-controls > .canvas-start-date-wrap {
     height: var(--ch-pill-h);
