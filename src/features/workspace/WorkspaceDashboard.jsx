@@ -8,6 +8,7 @@ import {
   getChapterChanges, moveChapter, readChapterLayout, removeChapter, reorderChapters, resolveChapterSequence, setChapterStatus, suggestNextChapterName, writeChapterLayout,
 } from "./chapterSequence.js";
 import { buildDownloadPayload, computeDocumentBytes, downloadFilename, formatBytes, getDiagramBytes, getSizeState, loadFullDocument, readSizeCache, sumBytes, triggerJsonDownload, writeSizeCache } from "./diagramSize.js";
+import { diagramLimitMessage, isAtDiagramLimit } from "./diagramLimit.js";
 import "./workspace.css";
 
 
@@ -160,7 +161,7 @@ export default function WorkspaceDashboard({ user, onOpenEditor, onSignOut }) {
   const lastOpened = useMemo(() => findLastOpenedItem(chapters), [chapters]);
   const completedCount = countCompletedChapters(chapters);
   const displayChapters = useMemo(() => viewMode === "grid" ? sortWorkspaceDiagrams(chapters, gridSort, (d) => sizeById[d.id] ?? getDiagramBytes(d)) : chapters, [chapters, viewMode, gridSort, sizeById]);
-  const atDiagramLimit = !limits.admin && limits.diagramCount >= (limits.diagramLimit ?? 3);
+  const atDiagramLimit = isAtDiagramLimit(limits);
   const nextChapterLabel = String(chapters.length + 1).padStart(2, "0");
   const bytesFor = useCallback((d) => sizeById[d.id] ?? getDiagramBytes(d), [sizeById]);
   const activeBytes = useMemo(() => sumBytes(chapters.map(bytesFor)), [chapters, bytesFor]);
@@ -350,8 +351,8 @@ export default function WorkspaceDashboard({ user, onOpenEditor, onSignOut }) {
       }
       const currentLimits = await workspaceClient.getLimits();
       setLimits(currentLimits);
-      if (!currentLimits.admin && currentLimits.diagramCount >= currentLimits.diagramLimit) {
-        setError("You can save up to 3 diagrams in Cloud Workspace. Delete a diagram before creating another.");
+      if (isAtDiagramLimit(currentLimits)) {
+        setError(diagramLimitMessage(currentLimits));
         return;
       }
       const createdResult = await workspaceClient.createDiagram({ projectId: active.id, name: diagramName.trim(), format: "excalidraw", document: { elements: [], appState: {}, files: {}, metadata: {}, extensions: {} } });

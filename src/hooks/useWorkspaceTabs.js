@@ -16,6 +16,7 @@ import { normalizeCloudDiagramResponse } from "../features/workspace/cloudDiagra
 import { recordWorkspaceItemOpened } from "../features/workspace/workspacePresentation.js";
 import { buildChapterEditorUrl } from "../features/workspace/useChapterNavigation.js";
 import { readDiagramRows, findDuplicateDiagramName } from "../features/workspace/diagramNames.js";
+import { isAtDiagramLimit } from "../features/workspace/diagramLimit.js";
 import { resolveChapterSequence, readChapterLayout, appendChapter, writeChapterLayout, buildChapterLayout } from "../features/workspace/chapterSequence.js";
 import { DEFAULT_SYSTEM_DESIGN_TAB_STATE, persistSystemDesignTabState } from "../features/system-design/systemDesignTabState.js";
 import { orderTabsByPin, togglePinTab, PIN_LIMIT_MESSAGE } from "../features/workspace/tabPinning.js";
@@ -1090,7 +1091,7 @@ export function useWorkspaceTabs({
       throw new Error("A diagram with this name already exists in this project.");
     }
     const limits = await workspaceClient.getLimits();
-    if (!limits?.admin && Number(limits?.diagramCount || 0) >= Number(limits?.diagramLimit || 3)) {
+    if (isAtDiagramLimit(limits)) {
       throw new Error("Your Cloud Workspace diagram limit has been reached. Delete a diagram before creating another.");
     }
     const createdResult = await workspaceClient.createDiagram({

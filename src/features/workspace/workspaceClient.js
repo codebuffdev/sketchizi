@@ -1,5 +1,6 @@
 const PREFIX = "/api/workspace";
 import { clearCsrfTokenCache, getCsrfHeaders, isCsrfRejection } from "../auth/csrfClient.js";
+import { describeDiagramLimitError } from "./diagramLimit.js";
 
 const REQUEST_TIMEOUT_MS = 12000;
 const DRAWING_WRITE_TIMEOUT_MS = 75000;
@@ -107,7 +108,7 @@ async function request(path, { method = "GET", body, headers = {}, timeout } = {
         attempt -= 1;
         continue;
       }
-      const error = new Error(payload?.error || `Workspace request failed (${response.status}).`);
+      const error = new Error(payload?.code === "diagram_limit_reached" ? describeDiagramLimitError(payload) : (payload?.error || `Workspace request failed (${response.status}).`));
       error.status = response.status;
       error.code = payload?.code || "workspace_request_failed";
       error.payload = payload;

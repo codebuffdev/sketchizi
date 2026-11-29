@@ -13,6 +13,7 @@ import { measureCloudPayloadBytes } from "../features/workspace/cloudDocument.js
 import { inspectCloudPayload } from "../features/workspace/cloudPayloadPolicy.js";
 import { optimizeEmbeddedImages } from "../features/workspace/cloudImageOptimizer.js";
 import { formatBytes, resolveCloudLimitBytes } from "../features/canvas/imageImport/imageSizePolicy.js";
+import { isAtDiagramLimit } from "../features/workspace/diagramLimit.js";
 import { hydrateFilesSync, hydrateMissingFromCache } from "../features/workspace/binaryFileCache.js";
 import { recordWorkspaceItemOpened } from "../features/workspace/workspacePresentation.js";
 
@@ -122,7 +123,7 @@ export function useDocumentPersistence({
     const api = apiRef.current;
     if (!api?.getSceneElements) throw new Error("The editor is not ready to save this drawing.");
     const limits = await workspaceClient.getLimits();
-    if (!limits?.admin && Number(limits?.diagramCount || 0) >= Number(limits?.diagramLimit || 3)) {
+    if (isAtDiagramLimit(limits)) {
       throw new Error("Your Cloud Workspace diagram limit has been reached. Delete a cloud diagram before saving another.");
     }
     let document = createCloudDocument({
