@@ -63,7 +63,7 @@ test("the sliders/preferences button is gone and the pill row sits left of the d
   const row = block(css, ".app.canvas-first-header.sk-compact-hud .desktop-app-top-controls {");
   assert.match(row, /right:\s*calc\(var\(--header-rail-right\) \+ var\(--ch-rail-w\) \+ var\(--ch-cluster-gap\)\)/);
   // The remaining pills are still rendered by the header, in order.
-  const order = ["<CanvasStartDate", "<CanvasZoomControl", "desktop-app-global-theme-control", "desktop-app-workspace-button", "desktop-app-global-ai-control"];
+  const order = ["<CanvasZoomControl", "desktop-app-global-theme-control", "desktop-app-workspace-button", "desktop-app-global-ai-control"];
   let at = header.indexOf("desktop-app-top-controls\"");
   for (const marker of order) {
     const next = header.indexOf(marker, at);
@@ -121,7 +121,7 @@ test("below 1280px the Edited pill condenses to icon + short badge", () => {
   assert.match(startDate, /canvas-start-date-full/);
   assert.match(startDate, /canvas-start-date-short/);
   // Full timestamp stays in the tooltip + accessible name.
-  assert.match(startDate, /title=\{`\$\{pillLabel\} · \$\{pillTitle\}`\}/);
+  assert.match(startDate, /`\$\{pillLabel\} · \$\{pillTitle\}`/);
   assert.match(startDate, /aria-label=\{`\$\{pillLabel\}\. \$\{pillTitle\}`\}/);
 });
 
@@ -189,4 +189,17 @@ test("collapsed rail items leave no border/padding sliver under the \"...\" togg
 test("collapsed dock is not slid sideways by the legacy .is-hidden translate", () => {
   const rail = block(css, ".app.canvas-first-header.sk-compact-hud .desktop-app-header.desktop-app-header-right-rail {");
   assert.match(rail, /translate:\s*none\s*!important/);
+});
+
+test("timestamp lives inside the active tab, not the top-right row", () => {
+  const rowStart = header.indexOf('desktop-app-top-controls"');
+  assert.ok(rowStart > 0);
+  assert.doesNotMatch(header.slice(rowStart), /<CanvasStartDate/);
+  assert.match(header, /activeBadge=\{[^}]*<CanvasStartDate variant="tab"/);
+  const tabs = read("../src/components/app/CanvasTabs.jsx");
+  assert.match(tabs, /activeId === tab\.id && !tab\.isTodoTab && activeBadge/);
+  assert.match(startDate, /event\.stopPropagation\(\);\s*togglePopover\(\)/);
+  assert.match(startDate, /createPortal\(popover, appRoot\)/);
+  const badgeCss = read("../src/components/app/CanvasStartDate.css");
+  assert.match(badgeCss, /@media \(max-width: 639px\)\s*\{\s*\.canvas-tab-inline-badge\s*\{\s*display:\s*none/);
 });

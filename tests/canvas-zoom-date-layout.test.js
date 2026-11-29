@@ -12,10 +12,10 @@ test("date pill is a quiet, non-shrinking 36px metadata control with theme-aware
   assert.match(dateStyles, /\.app\.theme-dark \.canvas-start-date\s*\{/);
 });
 
-test("date picker is mounted in the top utility cluster immediately before the zoom control", () => {
-  const dateIndex = header.indexOf('<CanvasStartDate key={canvasId}');
-  const zoomIndex = header.indexOf('<CanvasZoomControl');
-  assert(dateIndex >= 0 && zoomIndex > dateIndex, "date picker must precede the zoom pill in the top utility cluster");
+test("date picker is mounted inside the active canvas tab, not the top utility cluster", () => {
+  const dateIndex = header.indexOf('<CanvasStartDate variant="tab"');
+  const rowIndex = header.indexOf('desktop-app-top-controls"');
+  assert(dateIndex >= 0 && dateIndex < rowIndex, "date picker must be passed to the tabs (activeBadge), before the top-controls row");
 });
 
 test("start date popover is right-aligned below the pill with Reset and month navigation", () => {

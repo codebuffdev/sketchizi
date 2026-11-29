@@ -224,3 +224,45 @@
 .canvas-activity-delta { align-self: flex-start; margin-top: 1px; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-style: normal; font-weight: 650; font-variant-numeric: tabular-nums; background: var(--sd-chip); color: var(--sd-chip-ink); }
 .canvas-activity-delta.is-remove { background: rgba(220, 38, 38, .10); color: #B91C1C; }
 .app.theme-dark .canvas-activity-delta.is-remove { background: rgba(248, 113, 113, .14); color: #FCA5A5; }
+
+/* ---------- Tab variant: timestamp badge inside the active canvas tab ---------- */
+.canvas-tab-inline-badge { display: inline-flex; flex: 0 0 auto; align-items: center; min-width: 0; margin-left: 2px; }
+.app .canvas-start-date-wrap.canvas-start-date-wrap--tab {
+  z-index: auto;
+  height: auto;
+}
+.app.canvas-first-header .canvas-start-date.canvas-start-date--tab,
+.app.canvas-first-header.sk-compact-hud .canvas-start-date.canvas-start-date--tab {
+  height: auto;
+  gap: 4px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: rgb(241 245 249 / 80%);
+  color: #64748b;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  line-height: 14px;
+  font-weight: 500;
+  opacity: 1;
+}
+.app.canvas-first-header .canvas-start-date.canvas-start-date--tab:hover,
+.app.canvas-first-header .canvas-start-date.canvas-start-date--tab[aria-expanded="true"] { background: rgb(226 232 240 / 90%); color: #1e293b; }
+.app.theme-dark.canvas-first-header .canvas-start-date.canvas-start-date--tab { background: rgb(39 39 42 / 80%); color: #a1a1aa; }
+.app.theme-dark.canvas-first-header .canvas-start-date.canvas-start-date--tab:hover,
+.app.theme-dark.canvas-first-header .canvas-start-date.canvas-start-date--tab[aria-expanded="true"] { background: rgb(63 63 70 / 90%); color: #e4e4e7; }
+.canvas-start-date--tab .canvas-start-date-tab-chevron { flex: 0 0 auto; opacity: .7; }
+.canvas-start-date--tab .canvas-start-date-short { display: none !important; }
+
+/* Anchored beneath the tab bar (top/left are set inline from the bar's rect). */
+.app .canvas-start-date-popover.canvas-start-date-popover--tab {
+  position: fixed;
+  right: auto;
+  width: min(320px, calc(100vw - 16px));
+  transform-origin: 0 0;
+}
+
+/* Narrow screens: keep rename / pin / close from wrapping or overflowing. */
+@media (max-width: 639px) {
+  .canvas-tab-inline-badge { display: none; }
+}

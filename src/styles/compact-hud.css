@@ -25,7 +25,7 @@
   --ch-rail-gap: 2px;
   --ch-dock-trigger: 34px;
   /* Space reserved for the top-right cluster so the tab row never collides. */
-  --ch-right-cluster: 420px;
+  --ch-right-cluster: 290px;
   /* Space reserved on each side of the bottom-centre contextual dock. */
   --ch-dock-gutter: 190px;
   --ch-fade-opacity: 0.08;
@@ -39,7 +39,7 @@
     --ch-pill-gap: 6px;
     --ch-pill-font: 12px;
     --ch-pill-radius: 9px;
-    --ch-right-cluster: 390px;
+    --ch-right-cluster: 270px;
     --ch-dock-gutter: 170px;
   }
 }
@@ -155,7 +155,7 @@
    in the button's tooltip / aria-label and in the click popover. */
 @media (min-width: 1025px) and (max-width: 1279px) {
   .app.canvas-first-header.sk-compact-hud {
-    --ch-right-cluster: 330px;
+    --ch-right-cluster: 250px;
   }
   .app.canvas-first-header.sk-compact-hud .canvas-start-date .canvas-start-date-full {
     display: none;

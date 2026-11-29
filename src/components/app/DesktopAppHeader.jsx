@@ -1107,6 +1107,7 @@ export default function DesktopAppHeader({
               </section>
             </div>
           }
+          activeBadge={!activeIsTodoTab && canvasId ? <CanvasStartDate variant="tab" key={canvasActivityKey || canvasId} canvasId={canvasId} chapterKey={canvasActivityKey} title={canvasTitle} value={canvasStartDate} originalValue={canvasOriginalDate} onChange={onCanvasStartDateChange} disabled={canvasDateDisabled} /> : null}
           showAddButton
           newTabMode={activeIsSystemDesignTab ? "system-design" : canvasMode === "pages" ? "pages" : "canvas"}
         />
@@ -1119,7 +1120,6 @@ export default function DesktopAppHeader({
       </div>
 
       <div className="desktop-app-top-controls">
-        {!activeIsTodoTab && canvasId && <CanvasStartDate key={canvasActivityKey || canvasId} canvasId={canvasId} chapterKey={canvasActivityKey} title={canvasTitle} value={canvasStartDate} originalValue={canvasOriginalDate} onChange={onCanvasStartDateChange} disabled={canvasDateDisabled} />}
         {!activeIsTodoTab && canvasApi && (
           <CanvasZoomControl
             api={canvasApi}

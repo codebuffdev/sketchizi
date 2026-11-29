@@ -1,4 +1,5 @@
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { getLocalDateString, isValidCanvasStartDate } from "../../features/canvas/canvasStartDate.js";
 import usePresence from "../../features/hud/usePresence.js";
 import {
@@ -21,7 +22,12 @@ const toDateKey = (date) => {
 };
 const monthLabel = (date) => date.toLocaleDateString("en-US", { month: "long", year: "numeric" });
 
-export default function CanvasStartDate({ canvasId, chapterKey, title = "", value, originalValue, onChange, disabled = false }) {
+const TAB_POPOVER_WIDTH = 320;
+
+// variant="tab": compact badge that lives inside the active canvas tab. Its history
+// popover is portalled to the app root and anchored 8px below the tab bar.
+export default function CanvasStartDate({ canvasId, chapterKey, title = "", value, originalValue, onChange, disabled = false, variant = "pill" }) {
+  const inTab = variant === "tab";
   const activityKey = chapterKey || canvasId;
   useSyncExternalStore(chapterActivityStore.subscribe, chapterActivityStore.getVersion);
   const record = chapterActivityStore.get(activityKey);
@@ -35,6 +41,8 @@ export default function CanvasStartDate({ canvasId, chapterKey, title = "", valu
   const uid = useId();
   const [visibleMonth, setVisibleMonth] = useState(() => new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1));
   const rootRef = useRef(null);
+  const popoverRef = useRef(null);
+  const [tabPopoverPos, setTabPopoverPos] = useState(null);
   const popoverPresence = usePresence(open, 130);
 
   useEffect(() => {
@@ -44,7 +52,7 @@ export default function CanvasStartDate({ canvasId, chapterKey, title = "", valu
   useEffect(() => {
     if (!open) return undefined;
     const closeOutside = (event) => {
-      if (!rootRef.current?.contains(event.target)) setOpen(false);
+      if (!rootRef.current?.contains(event.target) && !popoverRef.current?.contains(event.target)) setOpen(false);
     };
     const closeEscape = (event) => {
       if (event.key !== "Escape") return;
@@ -60,6 +68,25 @@ export default function CanvasStartDate({ canvasId, chapterKey, title = "", valu
       window.removeEventListener("keydown", closeEscape, true);
     };
   }, [open]);
+
+  // Tab variant: anchor under the tab bar (left edge of the active tab, clamped to the viewport).
+  useLayoutEffect(() => {
+    if (!inTab || !open) return undefined;
+    const place = () => {
+      const root = rootRef.current;
+      if (!root) return;
+      const bar = root.closest(".canvas-tabs, .desktop-app-canvas-tabs-topbar") || root;
+      const tab = root.closest(".canvas-tab-item") || root;
+      const barRect = bar.getBoundingClientRect();
+      const tabRect = tab.getBoundingClientRect();
+      const width = Math.min(TAB_POPOVER_WIDTH, window.innerWidth - 16);
+      const left = Math.max(8, Math.min(tabRect.left, window.innerWidth - width - 8));
+      setTabPopoverPos({ top: Math.round(barRect.bottom + 8), left: Math.round(left) });
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [inTab, open]);
 
   // Legacy local chapters only know a start date; use it as an approximate creation time (set once).
   useEffect(() => {
@@ -127,18 +154,13 @@ export default function CanvasStartDate({ canvasId, chapterKey, title = "", valu
   };
   const shiftMonth = (amount) => setVisibleMonth((current) => new Date(current.getFullYear(), current.getMonth() + amount, 1));
 
-  return (
-    <div className="canvas-start-date-wrap" ref={rootRef}>
-      <button type="button" className="canvas-start-date" aria-expanded={open} aria-haspopup="dialog" onClick={togglePopover} title={`${pillLabel} · ${pillTitle}`} aria-label={`${pillLabel}. ${pillTitle}`}>
-        <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="2.25" y="3.5" width="11.5" height="10" rx="1.7" />
-          <path d="M5 2v3M11 2v3M2.5 6.5h11" />
-        </svg>
-        <span className="canvas-start-date-full">{pillLabel}</span>
-        <span className="canvas-start-date-short" aria-hidden="true">{pillShortLabel}</span>
-      </button>
-      {popoverPresence.mounted && (
-        <section className={`canvas-start-date-popover${popoverPresence.closing ? " is-closing" : ""}`} role="dialog" aria-label="Canvas activity history">
+  const toggleFromTab = (event) => {
+    // Opening history must not re-select the tab or start an inline rename.
+    event.stopPropagation();
+    togglePopover();
+  };
+  const popover = popoverPresence.mounted && (
+        <section ref={popoverRef} className={`canvas-start-date-popover${inTab ? " canvas-start-date-popover--tab" : ""}${popoverPresence.closing ? " is-closing" : ""}`} style={inTab ? (tabPopoverPos || { visibility: "hidden", top: 0, left: 0 }) : undefined} role="dialog" aria-label="Canvas activity history">
           <div className="sd-section">
             <button type="button" className="sd-toggle" id={`${uid}-activity-toggle`} aria-expanded={activityOpen} aria-controls={`${uid}-activity`} onClick={() => setActivityOpen((current) => !current)}>
               <svg className="sd-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
@@ -212,8 +234,26 @@ export default function CanvasStartDate({ canvasId, chapterKey, title = "", valu
               </div>
             </div>
           </div>
-        </section>
-      )}
+      </section>
+  );
+  const appRoot = inTab && typeof document !== "undefined" ? (rootRef.current?.closest(".app") || document.body) : null;
+
+  return (
+    <div className={`canvas-start-date-wrap${inTab ? " canvas-start-date-wrap--tab" : ""}`} ref={rootRef}>
+      <button type="button" className={`canvas-start-date${inTab ? " canvas-start-date--tab" : ""}`} aria-expanded={open} aria-haspopup="dialog" onClick={inTab ? toggleFromTab : togglePopover} title={inTab ? "Open Version History" : `${pillLabel} · ${pillTitle}`} aria-label={`${pillLabel}. ${pillTitle}`}>
+        {!inTab && (
+          <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="2.25" y="3.5" width="11.5" height="10" rx="1.7" />
+            <path d="M5 2v3M11 2v3M2.5 6.5h11" />
+          </svg>
+        )}
+        <span className="canvas-start-date-full">{pillLabel}</span>
+        <span className="canvas-start-date-short" aria-hidden="true">{pillShortLabel}</span>
+        {inTab && (
+          <svg className="canvas-start-date-tab-chevron" viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
+        )}
+      </button>
+      {popover && (appRoot ? createPortal(popover, appRoot) : popover)}
     </div>
   );
 }
