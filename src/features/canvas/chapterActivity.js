@@ -74,6 +74,21 @@ export function formatPillLabel(createdAt, updatedAt, now = Date.now(), history)
   return `${verb} ${relative ?? formatShortDate(stamp, now)}`;
 }
 
+/**
+ * Compact badge for narrow viewports (e.g. "6m", "2h", "3d", "now"). Falls back
+ * to the short calendar date for anything older than a week. The full wording
+ * stays in the pill's tooltip, aria-label and click popover.
+ */
+export function formatPillShortLabel(createdAt, updatedAt, now = Date.now(), history) {
+  if (!valid(createdAt) && !valid(updatedAt)) return "\u2014";
+  const unedited = isUnedited(createdAt, updatedAt, history);
+  const stamp = unedited ? (valid(createdAt) ? createdAt : updatedAt) : updatedAt;
+  const relative = formatRelative(stamp, now);
+  if (relative === null) return formatShortDate(stamp, now);
+  if (relative === "just now") return "now";
+  return relative.replace(/ ago$/, "");
+}
+
 export function formatPillTooltip(createdAt, updatedAt, history) {
   const created = valid(createdAt) ? formatTimestamp(createdAt) : "Unknown";
   const edited = valid(updatedAt) && !isUnedited(createdAt, updatedAt, history) ? formatTimestamp(updatedAt) : "Not edited yet";

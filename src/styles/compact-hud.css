@@ -1,0 +1,405 @@
+/* Compact laptop HUD + auto-fade while drawing (default workspace layout).
+ *
+ * Loaded after every other HUD stylesheet (right before responsive-fluid.css,
+ * which must stay the last import). Every rule is scoped under
+ * `.app.canvas-first-header.sk-compact-hud` (class set on the app root in
+ * App.jsx), which out-specifies the legacy per-control overrides without
+ * editing them. All sizes come from the --ch-* tokens below.
+ *
+ *   Laptop  (max-width: 1536px  OR  max-height: 900px):
+ *     10px edge, 30px pills, 12px type, 6px gaps.
+ *   Large external displays (> 1536px AND > 900px):
+ *     14px edge, 34px pills, 13px type, 8px gaps.
+ */
+
+.app.canvas-first-header.sk-compact-hud {
+  --ch-edge: 14px;
+  --ch-pill-h: 34px;
+  --ch-pill-gap: 8px;
+  --ch-pill-font: 13px;
+  --ch-pill-radius: 10px;
+  --ch-rail-w: 34px;
+  --ch-rail-btn: 28px;
+  --ch-rail-gap: 2px;
+  --ch-rail-top: 48px;
+  --ch-dock-trigger: 34px;
+  /* Space reserved for the top-right cluster so the tab row never collides. */
+  --ch-right-cluster: 380px;
+  /* Space reserved on each side of the bottom-centre contextual dock. */
+  --ch-dock-gutter: 190px;
+  --ch-fade-opacity: 0.08;
+  --ch-fade-ms: 150ms;
+}
+
+@media (max-width: 1536px), (max-height: 900px) {
+  .app.canvas-first-header.sk-compact-hud {
+    --ch-edge: 10px;
+    --ch-pill-h: 30px;
+    --ch-pill-gap: 6px;
+    --ch-pill-font: 12px;
+    --ch-pill-radius: 9px;
+    --ch-right-cluster: 350px;
+    --ch-dock-gutter: 170px;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * 1. Shared row tokens (feed the legacy rules that already read them)
+ * ------------------------------------------------------------------ */
+@media (min-width: 1025px) {
+  .app.canvas-first-header.sk-compact-hud {
+    --top-control-size: var(--ch-pill-h);
+    --top-row-height: var(--ch-pill-h);
+    --top-control-gap: var(--ch-pill-gap);
+    --top-control-radius: var(--ch-pill-radius);
+    --header-top: calc(var(--ch-edge) + var(--safe-top, 0px));
+    --header-top-control-height: var(--ch-pill-h);
+    --header-rail-right: calc(var(--ch-edge) + var(--safe-right, 0px));
+  }
+  /* The AI drawer pushes the rail/top row left; keep that, with the compact edge. */
+  .app.canvas-first-header.sk-compact-hud.ai-ask-open {
+    --header-rail-right: calc(var(--ai-ask-panel-right) + var(--ai-ask-panel-width) + var(--ch-edge));
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * 2. Top-left: Menu, active chapter tab, "+"
+ * ------------------------------------------------------------------ */
+@media (min-width: 1025px) {
+  .app.canvas-first-header.sk-compact-hud .desktop-app-menu-trigger-floating {
+    top: var(--header-top) !important;
+    left: calc(var(--ch-edge) + var(--safe-left, 0px)) !important;
+    width: var(--ch-pill-h) !important;
+    min-width: var(--ch-pill-h) !important;
+    max-width: var(--ch-pill-h) !important;
+    height: var(--ch-pill-h) !important;
+    min-height: var(--ch-pill-h) !important;
+    max-height: var(--ch-pill-h) !important;
+    border-radius: var(--ch-pill-radius) !important;
+  }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-menu-trigger-floating svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .app.canvas-first-header.sk-compact-hud .desktop-app-canvas-tabs-topbar {
+    top: var(--header-top);
+    left: calc(var(--ch-edge) + var(--safe-left, 0px) + var(--ch-pill-h) + var(--ch-pill-gap));
+    height: var(--ch-pill-h);
+    min-height: var(--ch-pill-h);
+    max-width: calc(100vw - var(--ch-edge) * 2 - var(--ch-pill-h) - var(--ch-pill-gap) - var(--ch-right-cluster) - var(--safe-left, 0px) - var(--safe-right, 0px));
+  }
+  .app.canvas-first-header.sk-compact-hud .canvas-tabs-dock.desktop-app-document-title-float {
+    --tab-h: var(--ch-pill-h);
+    --tab-radius: var(--ch-pill-radius);
+    height: var(--ch-pill-h);
+    min-height: var(--ch-pill-h);
+    gap: var(--ch-pill-gap);
+    max-width: 100%;
+  }
+  .app.canvas-first-header.sk-compact-hud .canvas-tabs-dock .canvas-tabs-list {
+    gap: var(--ch-pill-gap);
+  }
+  .app.canvas-first-header.sk-compact-hud .canvas-tabs-dock .canvas-tab,
+  .app.canvas-first-header.sk-compact-hud .canvas-tabs-dock .canvas-tab.is-active {
+    font-size: var(--ch-pill-font);
+  }
+  .app.canvas-first-header.sk-compact-hud .canvas-tabs-dock .canvas-tabs-add-icon {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * 3. Top-right: Edited, zoom, theme, Workspace, AI, settings
+ * ------------------------------------------------------------------ */
+@media (min-width: 1025px) {
+  .app.canvas-first-header.sk-compact-hud .desktop-app-top-controls {
+    top: var(--header-top);
+    right: var(--header-rail-right);
+    height: var(--ch-pill-h);
+    gap: var(--ch-pill-gap);
+  }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-top-controls > .canvas-start-date-wrap {
+    height: var(--ch-pill-h);
+  }
+  .app.canvas-first-header.sk-compact-hud .canvas-start-date {
+    height: var(--ch-pill-h);
+    padding: 0 9px;
+    gap: 5px;
+    border-radius: var(--ch-pill-radius);
+    font-size: var(--ch-pill-font);
+  }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-top-controls .desktop-app-zoom-control {
+    min-width: 50px;
+    padding: 0 9px;
+    font-size: var(--ch-pill-font);
+  }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-top-controls .ai-ask-toggle {
+    padding: 0 10px !important;
+    gap: 5px;
+    font-size: var(--ch-pill-font);
+  }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-top-controls .theme-toggle svg,
+  .app.canvas-first-header.sk-compact-hud .desktop-app-top-controls .desktop-app-header-reveal-handle svg,
+  .app.canvas-first-header.sk-compact-hud .desktop-app-top-controls .desktop-app-workspace-button svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+/* Narrow laptops: "Edited 6m ago" -> calendar icon + "6m". The full text stays
+   in the button's tooltip / aria-label and in the click popover. */
+@media (min-width: 1025px) and (max-width: 1279px) {
+  .app.canvas-first-header.sk-compact-hud {
+    --ch-right-cluster: 290px;
+  }
+  .app.canvas-first-header.sk-compact-hud .canvas-start-date .canvas-start-date-full {
+    display: none;
+  }
+  .app.canvas-first-header.sk-compact-hud .canvas-start-date .canvas-start-date-short {
+    display: inline;
+  }
+  .app.canvas-first-header.sk-compact-hud .canvas-start-date {
+    padding: 0 8px;
+    gap: 4px;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * 4. Right utility rail: 34px wide, 28px buttons, 2px gap.
+ *    Collapsed by default to  avatar + "..."  and expands on click/hover.
+ * ------------------------------------------------------------------ */
+.desktop-app-rail-toggle { display: none; }
+
+@media (min-width: 1025px) {
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header.desktop-app-header-right-rail {
+    top: calc(var(--ch-rail-top) + var(--safe-top, 0px)) !important;
+    right: var(--header-rail-right) !important;
+    bottom: auto !important;
+    left: auto !important;
+    width: var(--ch-rail-w) !important;
+    padding: 3px 0 !important;
+    gap: 0 !important;
+    justify-content: flex-start !important;
+    border-radius: 10px !important;
+    transform: none !important;
+    max-height: calc(100dvh - var(--ch-rail-top) - var(--ch-edge) - var(--safe-top, 0px) - var(--safe-bottom, 0px)) !important;
+    transition: opacity var(--ch-fade-ms) ease, visibility .18s linear;
+  }
+
+  /* Collapsed state stays visible (the legacy `.is-hidden` made it vanish). */
+  :where(.app.canvas-first-header.sk-compact-hud:not(.is-zen-mode):not(.startup-chooser-active)) .desktop-app-header-right-rail.is-rail-collapsed {
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+  }
+
+  /* 28px slots with a 2px visual gap (1px margin above and below each). */
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail :is(
+    .desktop-app-menu-trigger, .desktop-app-library-toggle, .desktop-app-nav-button, .desktop-app-save-status-wrap,
+    .desktop-app-start-collaboration-button, .sketchizi-header-grid, .desktop-app-save-to-cloud-button,
+    .desktop-app-theme-toggle, .properties-toggle, .ai-ask-toggle, .sketchizi-more-tools-header,
+    .desktop-app-search-button, .desktop-app-header-pin-button, .auth-control-root,
+    .desktop-app-save-status-trigger, .sketchizi-header-grid-trigger, .sketchizi-more-tools-trigger
+  ) {
+    flex: 0 0 var(--ch-rail-btn) !important;
+    width: var(--ch-rail-btn) !important;
+    min-width: var(--ch-rail-btn) !important;
+    max-width: var(--ch-rail-btn) !important;
+    height: var(--ch-rail-btn) !important;
+    min-height: var(--ch-rail-btn) !important;
+    max-height: var(--ch-rail-btn) !important;
+    margin: calc(var(--ch-rail-gap) / 2) 0 !important;
+    border-radius: 8px;
+    transition: flex-basis 180ms ease, height 180ms ease, min-height 180ms ease, max-height 180ms ease,
+      margin 180ms ease, opacity 140ms ease, visibility 0s;
+  }
+  /* Triggers inside a wrapper fill the wrapper (no extra margin). */
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail :is(
+    .desktop-app-save-status-trigger, .sketchizi-header-grid-trigger, .sketchizi-more-tools-trigger
+  ) {
+    margin: 0 !important;
+  }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .desktop-app-header-action-divider {
+    width: 18px;
+    margin: 1px auto !important;
+  }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .desktop-app-chapter-rail {
+    margin: 1px 0;
+  }
+
+  /* Avatar: 28px slot, 24px picture. */
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .auth-account-trigger {
+    width: var(--ch-rail-btn);
+    height: var(--ch-rail-btn);
+    min-height: var(--ch-rail-btn);
+    padding: 0;
+    justify-content: center;
+  }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .auth-account-avatar {
+    width: 24px;
+    height: 24px;
+    flex-basis: 24px;
+  }
+
+  /* "..." expand/collapse toggle, directly under the avatar. */
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .desktop-app-rail-toggle {
+    display: inline-grid;
+    flex: 0 0 var(--ch-rail-btn);
+    place-items: center;
+    align-self: center;
+    box-sizing: border-box;
+    width: var(--ch-rail-btn);
+    height: var(--ch-rail-btn);
+    margin: calc(var(--ch-rail-gap) / 2) 0;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ui-text-muted, #667085);
+    cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .desktop-app-rail-toggle svg {
+    transition: transform 180ms ease;
+  }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .desktop-app-rail-toggle:hover,
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .desktop-app-rail-toggle.is-expanded {
+    background: var(--ui-hover, rgb(127 127 127 / 14%));
+    color: var(--ui-text, #252631);
+  }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .desktop-app-rail-toggle.is-expanded svg {
+    transform: rotate(90deg);
+  }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .desktop-app-rail-toggle:focus-visible {
+    outline: 2px solid var(--ui-accent, #6366f1);
+    outline-offset: 1px;
+  }
+
+  /* Collapsed: fold every utility away except the avatar, the toggle, a pinned
+     pin button, and anything with an open popover. Animated, not toggled. */
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail.is-rail-collapsed :is(
+    .desktop-app-library-toggle, .desktop-app-nav-button, .desktop-app-save-status-wrap,
+    .desktop-app-start-collaboration-button, .sketchizi-header-grid, .desktop-app-save-to-cloud-button,
+    .desktop-app-theme-toggle, .properties-toggle, .sketchizi-more-tools-header,
+    .desktop-app-search-button, .desktop-app-header-pin-button,
+    .desktop-app-header-action-divider, .desktop-app-chapter-rail
+  ):not(.desktop-app-header-pin-button.is-active):not([aria-expanded="true"]):not(:has([aria-expanded="true"])) {
+    flex: 0 0 0 !important;
+    height: 0 !important;
+    min-height: 0 !important;
+    max-height: 0 !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    overflow: hidden !important;
+    pointer-events: none !important;
+    transition: flex-basis 180ms ease, height 180ms ease, min-height 180ms ease, max-height 180ms ease,
+      margin 180ms ease, opacity 140ms ease, visibility 0s linear 180ms;
+  }
+  /* A collapsed rail is just the avatar + toggle: drop the extra bottom padding. */
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail.is-rail-collapsed {
+    padding-bottom: 3px !important;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * 5. Bottom-left tool dock: 34 x 34 trigger, expands on hover/click
+ * ------------------------------------------------------------------ */
+@media (min-width: 1025px) {
+  .app.canvas-first-header.sk-compact-hud .sketchizi-tool-sidebar {
+    left: calc(var(--ch-edge) + var(--safe-left, 0px)) !important;
+    bottom: calc(var(--ch-edge) + var(--safe-bottom, 0px)) !important;
+    max-height: calc(100dvh - var(--ch-rail-top) - var(--ch-edge) - var(--safe-bottom, 0px) - var(--ch-pill-h)) !important;
+  }
+  .app.canvas-first-header.sk-compact-hud .sketchizi-tool-sidebar:not(.is-expanded) {
+    width: var(--ch-dock-trigger);
+    height: var(--ch-dock-trigger);
+    padding: 1px;
+    border-radius: 10px;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * 6. Bottom-right: Map + Zen pills
+ * ------------------------------------------------------------------ */
+@media (min-width: 1025px) {
+  .app.canvas-first-header.sk-compact-hud .sk-hud-dock {
+    right: calc(var(--ch-edge) + var(--safe-right, 0px)) !important;
+    bottom: calc(var(--ch-edge) + var(--safe-bottom, 0px)) !important;
+    gap: var(--ch-pill-gap);
+  }
+  .app.canvas-first-header.sk-compact-hud .sk-map-pill,
+  .app.canvas-first-header.sk-compact-hud .sk-zen-pill {
+    height: var(--ch-pill-h) !important;
+    padding: 0 11px;
+    gap: 6px;
+    font-size: var(--ch-pill-font);
+  }
+  .app.canvas-first-header.sk-compact-hud .sk-map-pill svg,
+  .app.canvas-first-header.sk-compact-hud .sk-zen-pill svg {
+    width: 14px;
+    height: 14px;
+  }
+  .app.canvas-first-header.sk-compact-hud .sk-zen-ai-capsule {
+    top: calc(var(--ch-edge) + var(--safe-top, 0px));
+    right: calc(var(--ch-edge) + var(--safe-right, 0px));
+    height: var(--ch-pill-h);
+  }
+
+  /* Centre contextual dock: hug the bottom margin and stay clear of both the
+     left trigger and the right Map/Zen pills. */
+  .app.canvas-first-header.sk-compact-hud .sketchizi-tool-options-dock {
+    bottom: calc(var(--ch-edge) + var(--safe-bottom, 0px)) !important;
+    max-width: calc(100vw - 2 * (var(--ch-edge) + var(--ch-dock-gutter))) !important;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * 7. Auto-fade the HUD while drawing / dragging (on by default).
+ *    `data-hud-drawing` is set on <html> by features/hud/hudAutoFade.js
+ *    only for a primary-pointer drag that started on the canvas, so
+ *    hovering or using a HUD control or an open popover/modal never fades.
+ * ------------------------------------------------------------------ */
+.app.canvas-first-header.sk-compact-hud:not(.is-zen-mode) :is(
+  .desktop-app-menu-trigger-floating, .desktop-app-canvas-tabs-topbar, .desktop-app-top-controls,
+  .desktop-app-header-right-rail, .sketchizi-tool-sidebar, .sketchizi-tool-options-dock, .sk-hud-dock
+) {
+  /* Zen's slide/blur transitions are preserved; opacity is always 150ms. */
+  transition: opacity var(--ch-fade-ms) ease, translate 240ms var(--hud-ease-in, ease), scale 240ms var(--hud-ease-in, ease),
+    filter 240ms var(--hud-ease-in, ease), visibility 0s;
+}
+.app.canvas-first-header.sk-compact-hud:not(.is-zen-mode) .sketchizi-tool-sidebar {
+  transition: opacity var(--ch-fade-ms) ease, border-radius 160ms var(--sk-dock-ease, ease), box-shadow 160ms ease,
+    background-color 160ms ease;
+}
+.app.canvas-first-header.sk-compact-hud:not(.is-zen-mode) .desktop-app-header-right-rail {
+  transition: opacity var(--ch-fade-ms) ease, visibility .18s linear;
+}
+
+html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-compact-hud:not(.is-zen-mode):not(.startup-chooser-active) :is(
+  .desktop-app-menu-trigger-floating, .desktop-app-canvas-tabs-topbar, .desktop-app-top-controls,
+  .desktop-app-header-right-rail, .sketchizi-tool-sidebar, .sketchizi-tool-options-dock:not(.is-collapsed),
+  .sk-hud-dock, .sk-zen-ai-capsule
+) {
+  opacity: var(--ch-fade-opacity) !important;
+  pointer-events: none !important;
+}
+/* Children that opt back into pointer events must not catch the stroke either. */
+html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-compact-hud:not(.is-zen-mode) :is(
+  .desktop-app-menu-trigger-floating, .desktop-app-canvas-tabs-topbar, .desktop-app-top-controls,
+  .desktop-app-header-right-rail, .sketchizi-tool-sidebar, .sketchizi-tool-options-dock, .sk-hud-dock
+) * {
+  pointer-events: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app.canvas-first-header.sk-compact-hud {
+    --ch-fade-ms: 1ms;
+  }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail * {
+    transition-duration: 1ms !important;
+  }
+}

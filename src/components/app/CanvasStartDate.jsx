@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } fro
 import { getLocalDateString, isValidCanvasStartDate } from "../../features/canvas/canvasStartDate.js";
 import usePresence from "../../features/hud/usePresence.js";
 import {
-  buildTimeline, chapterActivityStore, formatClock, formatDuration, formatElementDelta, formatPillLabel,
+  buildTimeline, chapterActivityStore, formatClock, formatDuration, formatElementDelta, formatPillLabel, formatPillShortLabel,
   formatPillTooltip, formatTimestamp, isUnedited, legacyCreatedAt,
 } from "../../features/canvas/chapterActivity.js";
 import "./CanvasStartDate.css";
@@ -109,6 +109,7 @@ export default function CanvasStartDate({ canvasId, chapterKey, title = "", valu
 
   const label = selectedDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   const pillLabel = formatPillLabel(record.createdAt, record.updatedAt, clock, record.history);
+  const pillShortLabel = formatPillShortLabel(record.createdAt, record.updatedAt, clock, record.history);
   const pillTitle = formatPillTooltip(record.createdAt, record.updatedAt, record.history);
   const edited = !isUnedited(record.createdAt, record.updatedAt, record.history);
   // Stay open after a pick so the filtered history is visible straight away.
@@ -128,12 +129,13 @@ export default function CanvasStartDate({ canvasId, chapterKey, title = "", valu
 
   return (
     <div className="canvas-start-date-wrap" ref={rootRef}>
-      <button type="button" className="canvas-start-date" aria-expanded={open} aria-haspopup="dialog" onClick={togglePopover} title={pillTitle} aria-label={`${pillLabel}. ${pillTitle}`}>
+      <button type="button" className="canvas-start-date" aria-expanded={open} aria-haspopup="dialog" onClick={togglePopover} title={`${pillLabel} · ${pillTitle}`} aria-label={`${pillLabel}. ${pillTitle}`}>
         <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <rect x="2.25" y="3.5" width="11.5" height="10" rx="1.7" />
           <path d="M5 2v3M11 2v3M2.5 6.5h11" />
         </svg>
-        <span>{pillLabel}</span>
+        <span className="canvas-start-date-full">{pillLabel}</span>
+        <span className="canvas-start-date-short" aria-hidden="true">{pillShortLabel}</span>
       </button>
       {popoverPresence.mounted && (
         <section className={`canvas-start-date-popover${popoverPresence.closing ? " is-closing" : ""}`} role="dialog" aria-label="Canvas activity history">

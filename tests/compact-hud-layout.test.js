@@ -1,0 +1,132 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { formatPillShortLabel, formatPillLabel } from "../src/features/canvas/chapterActivity.js";
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+const css = read("../src/styles/compact-hud.css");
+const app = read("../src/App.jsx");
+const header = read("../src/components/app/DesktopAppHeader.jsx");
+const startDate = read("../src/components/app/CanvasStartDate.jsx");
+
+/** Body of the first block whose selector/at-rule starts with `selectorStart` (brace-matched, so media queries work). */
+function block(source, selectorStart) {
+  const index = source.indexOf(selectorStart);
+  assert.notEqual(index, -1, `missing: ${selectorStart}`);
+  const open = source.indexOf("{", index + selectorStart.length - 1);
+  let depth = 0;
+  for (let i = open; i < source.length; i += 1) {
+    if (source[i] === "{") depth += 1;
+    else if (source[i] === "}" && --depth === 0) return source.slice(open + 1, i);
+  }
+  throw new Error(`unterminated block: ${selectorStart}`);
+}
+
+test("compact HUD is the default: root class, stylesheet order, auto-fade hook", () => {
+  assert.match(app, /canvas-first-header sk-compact-hud`/);
+  assert.match(app, /useHudAutoFade\(\);/);
+  const imports = [...app.matchAll(/^import "\.\/styles\/([\w-]+)\.css"/gm)].map((m) => m[1]);
+  assert.ok(imports.indexOf("compact-hud") > imports.indexOf("hud-capsules"));
+  assert.ok(imports.indexOf("compact-hud") > imports.indexOf("map-dock"));
+  assert.equal(imports.at(-1), "responsive-fluid", "responsive-fluid must stay last");
+  assert.equal(imports.at(-2), "compact-hud");
+});
+
+test("laptop tokens: 10px edge, 30px pills, 12px type, 6px gaps", () => {
+  const laptop = block(css, "@media (max-width: 1536px), (max-height: 900px) {");
+  assert.match(laptop, /--ch-edge:\s*10px/);
+  assert.match(laptop, /--ch-pill-h:\s*30px/);
+  assert.match(laptop, /--ch-pill-font:\s*12px/);
+  assert.match(laptop, /--ch-pill-gap:\s*6px/);
+});
+
+test("large external displays keep slightly roomier spacing", () => {
+  const base = block(css, ".app.canvas-first-header.sk-compact-hud {");
+  const edge = Number(base.match(/--ch-edge:\s*(\d+)px/)[1]);
+  const pill = Number(base.match(/--ch-pill-h:\s*(\d+)px/)[1]);
+  assert.ok(edge > 10 && edge < 16, "roomier than laptop but below the old 16-20px");
+  assert.ok(pill > 30);
+});
+
+test("right rail: 34px wide, 28px buttons, 2px gap, 48px from the top", () => {
+  const base = block(css, ".app.canvas-first-header.sk-compact-hud {");
+  assert.match(base, /--ch-rail-w:\s*34px/);
+  assert.match(base, /--ch-rail-btn:\s*28px/);
+  assert.match(base, /--ch-rail-gap:\s*2px/);
+  assert.match(base, /--ch-rail-top:\s*48px/);
+  assert.match(css, /top:\s*calc\(var\(--ch-rail-top\)/);
+  assert.match(css, /right:\s*var\(--header-rail-right\)\s*!important/);
+});
+
+test("rail collapses to avatar + toggle and expands via the header", () => {
+  assert.match(css, /\.desktop-app-header-right-rail\.is-rail-collapsed :is\(/);
+  assert.match(css, /\.desktop-app-rail-toggle/);
+  assert.match(header, /className=\{`desktop-app-rail-toggle/);
+  assert.match(header, /aria-expanded=\{headerVisible\}/);
+  assert.match(header, /is-rail-collapsed/);
+  // Collapsed rail is not aria-hidden on desktop (avatar + toggle stay reachable).
+  assert.match(header, /aria-hidden=\{!headerVisible && !railDesktop\}/);
+  // Hover expands for mouse pointers only.
+  assert.match(header, /event\.pointerType === "mouse"/);
+  // Pinned / open-popover utilities survive collapse.
+  assert.match(css, /:not\(\.desktop-app-header-pin-button\.is-active\)/);
+  assert.match(css, /:not\(:has\(\[aria-expanded="true"\]\)\)/);
+});
+
+test("bottom-left dock trigger is 34x34 at the 10px corner", () => {
+  assert.match(css, /--ch-dock-trigger:\s*34px/);
+  const collapsed = block(css, ".sketchizi-tool-sidebar:not(.is-expanded) {");
+  assert.match(collapsed, /width:\s*var\(--ch-dock-trigger\)/);
+  assert.match(collapsed, /height:\s*var\(--ch-dock-trigger\)/);
+  const corner = block(css, ".app.canvas-first-header.sk-compact-hud .sketchizi-tool-sidebar {");
+  assert.match(corner, /left:\s*calc\(var\(--ch-edge\)/);
+  assert.match(corner, /bottom:\s*calc\(var\(--ch-edge\)/);
+});
+
+test("bottom-right pills and centre dock hug the same edge without colliding", () => {
+  const dock = block(css, ".app.canvas-first-header.sk-compact-hud .sk-hud-dock {");
+  assert.match(dock, /right:\s*calc\(var\(--ch-edge\)/);
+  assert.match(dock, /bottom:\s*calc\(var\(--ch-edge\)/);
+  const pills = block(css, ".app.canvas-first-header.sk-compact-hud .sk-map-pill,\n  .app.canvas-first-header.sk-compact-hud .sk-zen-pill {");
+  assert.match(pills, /height:\s*var\(--ch-pill-h\)/);
+  const centre = block(css, ".app.canvas-first-header.sk-compact-hud .sketchizi-tool-options-dock {");
+  assert.match(centre, /max-width:\s*calc\(100vw - 2 \* \(var\(--ch-edge\) \+ var\(--ch-dock-gutter\)\)\)/);
+});
+
+test("below 1280px the Edited pill condenses to icon + short badge", () => {
+  const narrow = block(css, "@media (min-width: 1025px) and (max-width: 1279px) {");
+  assert.match(narrow, /canvas-start-date-full\s*\{\s*display:\s*none/);
+  assert.match(narrow, /canvas-start-date-short\s*\{\s*display:\s*inline/);
+  assert.match(startDate, /canvas-start-date-full/);
+  assert.match(startDate, /canvas-start-date-short/);
+  // Full timestamp stays in the tooltip + accessible name.
+  assert.match(startDate, /title=\{`\$\{pillLabel\} · \$\{pillTitle\}`\}/);
+  assert.match(startDate, /aria-label=\{`\$\{pillLabel\}\. \$\{pillTitle\}`\}/);
+});
+
+test("short badge formatting", () => {
+  const now = Date.parse("2026-11-29T12:00:00Z");
+  const iso = (ms) => new Date(now - ms).toISOString();
+  const history = [{ id: "s1", summary: "Added 2 elements" }];
+  assert.equal(formatPillLabel(iso(9e6), iso(6 * 60000), now, history), "Edited 6m ago");
+  assert.equal(formatPillShortLabel(iso(9e6), iso(6 * 60000), now, history), "6m");
+  assert.equal(formatPillShortLabel(iso(9e6), iso(3 * 3600000), now, history), "3h");
+  assert.equal(formatPillShortLabel(iso(9e8), iso(2 * 86400000), now, history), "2d");
+  assert.equal(formatPillShortLabel(iso(9e6), iso(1000), now, history), "now");
+  assert.equal(formatPillShortLabel(null, null, now, []), "\u2014");
+});
+
+test("auto-fade CSS: 8% opacity, no pointer events, 150ms, restored by removing the attribute", () => {
+  assert.match(css, /--ch-fade-opacity:\s*0\.08/);
+  assert.match(css, /--ch-fade-ms:\s*150ms/);
+  const fade = block(css, 'html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-compact-hud:not(.is-zen-mode):not(.startup-chooser-active) :is(');
+  assert.match(fade, /opacity:\s*var\(--ch-fade-opacity\)\s*!important/);
+  assert.match(fade, /pointer-events:\s*none\s*!important/);
+  for (const cluster of [
+    "desktop-app-menu-trigger-floating", "desktop-app-canvas-tabs-topbar", "desktop-app-top-controls",
+    "desktop-app-header-right-rail", "sketchizi-tool-sidebar", "sketchizi-tool-options-dock", "sk-hud-dock",
+  ]) {
+    assert.match(css.slice(css.indexOf('html[data-hud-drawing="true"]')), new RegExp(cluster), cluster);
+  }
+  assert.match(css, /transition:\s*opacity var\(--ch-fade-ms\) ease/);
+});

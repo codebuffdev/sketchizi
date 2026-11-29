@@ -287,8 +287,30 @@ export default function DesktopAppHeader({
     typeof window === "undefined" || !window.matchMedia("(min-width: 521px)").matches
   );
   const [headerPinned, setHeaderPinned] = useState(false);
+  // Laptop/desktop: the right utility rail stays mounted and visible as a
+  // compact "avatar + •••" strip, and expands on click or hover.
+  const [railDesktop, setRailDesktop] = useState(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(min-width: 1025px)").matches
+  );
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return undefined;
+    const query = window.matchMedia("(min-width: 1025px)");
+    const update = () => setRailDesktop(query.matches);
+    update();
+    query.addEventListener?.("change", update);
+    return () => query.removeEventListener?.("change", update);
+  }, []);
   const headerRef = useRef(null);
   const headerCollapseTimerRef = useRef(null);
+  const railHoverTimerRef = useRef(null);
+  const railHoverOpenedRef = useRef(false);
+  const railStickyRef = useRef(false);
+  const clearRailHoverTimer = () => {
+    if (railHoverTimerRef.current !== null) {
+      window.clearTimeout(railHoverTimerRef.current);
+      railHoverTimerRef.current = null;
+    }
+  };
   const revealPointerEnteredFromCollapsedRef = useRef(false);
   const clearHeaderCollapseTimer = () => {
     if (headerCollapseTimerRef.current !== null) {
@@ -296,14 +318,43 @@ export default function DesktopAppHeader({
       headerCollapseTimerRef.current = null;
     }
   };
-  const scheduleHeaderCollapse = () => {
+  const scheduleHeaderCollapse = (delay = 5000) => {
     clearHeaderCollapseTimer();
     headerCollapseTimerRef.current = window.setTimeout(() => {
       headerCollapseTimerRef.current = null;
       if (!headerPinned) setHeaderVisible(false);
-    }, 5000);
+    }, delay);
   };
-  useEffect(() => () => clearHeaderCollapseTimer(), []);
+  useEffect(() => () => { clearHeaderCollapseTimer(); clearRailHoverTimer(); }, []);
+  useEffect(() => {
+    // Once the rail is collapsed, hover/click stickiness no longer applies.
+    if (!headerVisible) { railHoverOpenedRef.current = false; railStickyRef.current = false; }
+  }, [headerVisible]);
+  const handleRailPointerEnter = (event) => {
+    clearHeaderCollapseTimer();
+    if (event.pointerType === "mouse" && railDesktop && !headerVisible && railHoverTimerRef.current === null) {
+      railHoverTimerRef.current = window.setTimeout(() => {
+        railHoverTimerRef.current = null;
+        railHoverOpenedRef.current = true;
+        setHeaderVisible(true);
+      }, 120);
+    }
+  };
+  const handleRailPointerLeave = () => {
+    clearRailHoverTimer();
+    if (headerPinned || railStickyRef.current) return;
+    scheduleHeaderCollapse(railDesktop ? 1200 : 5000);
+  };
+  const toggleRail = () => {
+    clearHeaderCollapseTimer();
+    clearRailHoverTimer();
+    if (!headerVisible) { railStickyRef.current = true; setHeaderVisible(true); return; }
+    // Clicking after a hover-expand keeps the rail open instead of snapping it shut.
+    if (railHoverOpenedRef.current) { railHoverOpenedRef.current = false; railStickyRef.current = true; return; }
+    railStickyRef.current = false;
+    setHeaderPinned(false);
+    setHeaderVisible(false);
+  };
   const [saveDetailsOpen, setSaveDetailsOpen] = useState(false);
   const [documentNameEditing, setDocumentNameEditing] = useState(false);
   const [isWorkspacePopoverOpen, setIsWorkspacePopoverOpen] = useState(false);
@@ -586,13 +637,26 @@ export default function DesktopAppHeader({
       <header
         id="desktop-app-header"
         ref={headerRef}
-        className={`desktop-app-header desktop-app-header-right-rail${availableWidth > 0 && availableWidth < 1120 ? " is-compact" : ""}${availableWidth > 0 && availableWidth < 900 ? " is-constrained" : ""}${headerVisible ? "" : " is-hidden"}${headerPinned ? " is-pinned" : ""}`}
-        aria-hidden={!headerVisible}
+        className={`desktop-app-header desktop-app-header-right-rail${availableWidth > 0 && availableWidth < 1120 ? " is-compact" : ""}${availableWidth > 0 && availableWidth < 900 ? " is-constrained" : ""}${headerVisible ? "" : " is-hidden"}${!headerVisible && railDesktop ? " is-rail-collapsed" : ""}${headerPinned ? " is-pinned" : ""}`}
+        aria-hidden={!headerVisible && !railDesktop}
         data-pinned={headerPinned}
-        onPointerEnter={clearHeaderCollapseTimer}
-        onPointerLeave={() => { if (!headerPinned) scheduleHeaderCollapse(); }}
+        onPointerEnter={handleRailPointerEnter}
+        onPointerLeave={handleRailPointerLeave}
       >
       <AuthenticationControl getElementCount={getElementCount} />
+      <button
+        type="button"
+        className={`desktop-app-rail-toggle${headerVisible ? " is-expanded" : ""}`}
+        onClick={toggleRail}
+        aria-controls="desktop-app-header"
+        aria-expanded={headerVisible}
+        aria-label={headerVisible ? "Collapse utility rail" : "Expand utility rail"}
+        title={headerVisible ? "Collapse utility rail" : "Expand utility rail"}
+      >
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+          <circle cx="5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="19" cy="12" r="1.7" />
+        </svg>
+      </button>
       <div className="desktop-app-header-island desktop-app-header-island-left">
       {libraryToggle}
 

@@ -32,6 +32,8 @@
 }
 .canvas-start-date:hover, .canvas-start-date[aria-expanded="true"] { opacity: 1; color: #263244; background: rgba(255, 255, 255, .96); }
 .canvas-start-date > span { white-space: nowrap; }
+/* Compact badge ("6m"): only shown on narrow laptops by compact-hud.css. */
+.canvas-start-date-short { display: none; }
 .canvas-start-date > svg:first-child { flex: 0 0 auto; color: inherit; }
 .canvas-start-date:focus-visible { outline: 2px solid #4F46E5; outline-offset: 2px; opacity: 1; }
 .canvas-start-date:focus-visible { outline-color: #7C3AED; }
