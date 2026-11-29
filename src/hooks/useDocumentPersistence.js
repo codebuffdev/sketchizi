@@ -182,7 +182,7 @@ export function useDocumentPersistence({
       projectId,
       name: name.trim(),
       format: document.format,
-      document: { ...document, activityHistory: chapterActivityStore.historyForSave(localActivityId) },
+      document: { ...document, activityHistory: chapterActivityStore.historyForSave(localActivityId), activityUpdatedAt: chapterActivityStore.updatedAtForSave(localActivityId) },
     });
     const diagram = result?.diagram || result;
     if (!diagram?.id) throw new Error("Cloud Workspace did not return the saved diagram ID.");
@@ -284,7 +284,7 @@ export function useDocumentPersistence({
         const registry = cloudRevisionRegistryRef.current;
         const revision = registry.effective(session.diagramId, session.revision);
         // Session history rides beside the scene; the server merges it by session id into its own record.
-        const result = await workspaceClient.saveDiagram(session.diagramId, revision, { ...document, activityHistory: chapterActivityStore.historyForSave(session.diagramId) });
+        const result = await workspaceClient.saveDiagram(session.diagramId, revision, { ...document, activityHistory: chapterActivityStore.historyForSave(session.diagramId), activityUpdatedAt: chapterActivityStore.updatedAtForSave(session.diagramId) });
         chapterActivityStore.mergeServer(session.diagramId, result);
         // Record the new revision even if this tab was switched away meanwhile;
         // a stale snapshot copy would otherwise send an old if-match later.

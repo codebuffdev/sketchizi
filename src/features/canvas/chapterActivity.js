@@ -52,25 +52,31 @@ export function formatRelative(value, now = Date.now()) {
 
 const valid = (value) => value != null && Number.isFinite(new Date(value).getTime());
 
-export function isUnedited(createdAt, updatedAt) {
+/** True once any real edit session (not creation, not a view-only slice) has been recorded. */
+export function hasRecordedEdit(history) {
+  return Array.isArray(history) && history.some((e) => e && e.id !== CREATED_ID && e.summary !== "Viewed canvas");
+}
+
+export function isUnedited(createdAt, updatedAt, history) {
+  if (hasRecordedEdit(history) && valid(updatedAt)) return false; // an edit is never "unedited", even within the first minute
   if (!valid(updatedAt)) return true;
   if (!valid(createdAt)) return false;
   return Math.abs(new Date(updatedAt).getTime() - new Date(createdAt).getTime()) <= UNEDITED_TOLERANCE_MS;
 }
 
 /** `Created just now` / `Created Oct 14` / `Edited 3m ago` / `Edited Nov 18` / `Edited Nov 18, 2025`. */
-export function formatPillLabel(createdAt, updatedAt, now = Date.now()) {
+export function formatPillLabel(createdAt, updatedAt, now = Date.now(), history) {
   if (!valid(createdAt) && !valid(updatedAt)) return "Not edited yet";
-  const unedited = isUnedited(createdAt, updatedAt);
+  const unedited = isUnedited(createdAt, updatedAt, history);
   const stamp = unedited ? (valid(createdAt) ? createdAt : updatedAt) : updatedAt;
   const verb = unedited ? "Created" : "Edited";
   const relative = formatRelative(stamp, now);
   return `${verb} ${relative ?? formatShortDate(stamp, now)}`;
 }
 
-export function formatPillTooltip(createdAt, updatedAt) {
+export function formatPillTooltip(createdAt, updatedAt, history) {
   const created = valid(createdAt) ? formatTimestamp(createdAt) : "Unknown";
-  const edited = valid(updatedAt) && !isUnedited(createdAt, updatedAt) ? formatTimestamp(updatedAt) : "Not edited yet";
+  const edited = valid(updatedAt) && !isUnedited(createdAt, updatedAt, history) ? formatTimestamp(updatedAt) : "Not edited yet";
   return `Created: ${created} · Last edited: ${edited}`;
 }
 
@@ -312,7 +318,7 @@ export const chapterActivityStore = {
   mergeServer(id, server) {
     if (!id || !server || typeof server !== "object") return;
     const record = load(id);
-    const serverUpdated = valid(server.updatedAt) ? new Date(server.updatedAt).toISOString() : null;
+    const serverUpdated = valid(server.updatedAt) ? new Date(server.updatedAt).toISOString() : (valid(server.activityUpdatedAt) ? new Date(server.activityUpdatedAt).toISOString() : null);
     const updatedAt = [record.updatedAt, serverUpdated].filter(Boolean).sort().pop() || null;
     const createdAt = valid(server.createdAt) ? new Date(server.createdAt).toISOString() : record.createdAt;
     const history = mergeHistory(record.history, server.activityHistory);
@@ -340,6 +346,7 @@ export const chapterActivityStore = {
   },
 
   historyForSave: (id) => (id ? load(id).history : []),
+  updatedAtForSave: (id) => (id ? load(id).updatedAt : null),
   forget(id) { memory.delete(id); try { window.localStorage.removeItem(KEY_PREFIX + id); } catch { /* ignore */ } version += 1; listeners.forEach((l) => l()); },
 };
 

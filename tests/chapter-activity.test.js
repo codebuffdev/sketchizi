@@ -66,3 +66,12 @@ test("observer ignores loads/tab switches and reports real edits", () => {
   assert.deepEqual(o.observe("c", [el("a", 3, true), el("b", 1), el("c", 1)], 8000), { delta: -1 });
   assert.equal(o.observe("other", [el("z", 1)], 9000), null);          // tab switch rebaselines
 });
+
+test("pill switches to Edited immediately after the first edit, even within a minute of creation", async () => {
+  const { isUnedited } = await import("../src/features/canvas/chapterActivity.js");
+  const history = applyActivity([], { chapterId: "c", now: T("2026-11-29T11:59:50"), delta: 1 });
+  assert.equal(history[0].summary, "Added 1 element");
+  assert.equal(isUnedited("2026-11-29T11:59:40", "2026-11-29T11:59:50", history), false);
+  assert.equal(formatPillLabel("2026-11-29T11:59:40", "2026-11-29T11:59:50", now, history), "Edited just now");
+  assert.equal(formatPillLabel("2026-11-29T11:59:40", "2026-11-29T11:59:40", now, []), "Created just now");
+});

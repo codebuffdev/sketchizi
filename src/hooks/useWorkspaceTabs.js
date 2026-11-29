@@ -411,7 +411,7 @@ export function useWorkspaceTabs({
         const latest = await workspaceClient.getDiagram(session.diagramId);
         const latestDiagram = latest?.diagram || latest;
         const revision = latestDiagram?.revision ?? latest?.revision ?? latest?.version ?? session.revision;
-        const result = await workspaceClient.saveDiagram(session.diagramId, revision, { ...cloudDocument, activityHistory: chapterActivityStore.historyForSave(session.diagramId) });
+        const result = await workspaceClient.saveDiagram(session.diagramId, revision, { ...cloudDocument, activityHistory: chapterActivityStore.historyForSave(session.diagramId), activityUpdatedAt: chapterActivityStore.updatedAtForSave(session.diagramId) });
         chapterActivityStore.mergeServer(session.diagramId, result);
         session.revision = result?.revision ?? (typeof revision === "number" ? revision + 1 : revision);
         cloudRevisionRegistryRef.current.note(session.diagramId, session.revision);

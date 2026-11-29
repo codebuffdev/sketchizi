@@ -108,9 +108,9 @@ export default function CanvasStartDate({ canvasId, chapterKey, title = "", valu
   }, [visibleMonth]);
 
   const label = selectedDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-  const pillLabel = formatPillLabel(record.createdAt, record.updatedAt, clock);
-  const pillTitle = formatPillTooltip(record.createdAt, record.updatedAt);
-  const edited = !isUnedited(record.createdAt, record.updatedAt);
+  const pillLabel = formatPillLabel(record.createdAt, record.updatedAt, clock, record.history);
+  const pillTitle = formatPillTooltip(record.createdAt, record.updatedAt, record.history);
+  const edited = !isUnedited(record.createdAt, record.updatedAt, record.history);
   // Stay open after a pick so the filtered history is visible straight away.
   const selectDate = (next) => {
     if (disabled) return;
@@ -178,8 +178,8 @@ export default function CanvasStartDate({ canvasId, chapterKey, title = "", valu
               <button type="button" className="sd-toggle" id={`${uid}-date-toggle`} aria-expanded={calendarOpen} aria-controls={`${uid}-date`} onClick={() => setCalendarOpen((current) => !current)}>
                 <svg className="sd-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
                 <span className="sd-title">Document Start Date</span>
-                <span className="sd-badge">{label}</span>
               </button>
+              <span className="canvas-start-date-badge">{label}</span>
               <button type="button" className="canvas-start-date-reset" disabled={disabled || !originalValue || originalValue === dateValue} onClick={() => selectDate(originalValue)} title="Restore this board's original creation date">Reset</button>
             </div>
             <div className={`sd-collapse${calendarOpen ? " is-open" : ""}`} id={`${uid}-date`} role="region" aria-labelledby={`${uid}-date-toggle`}>

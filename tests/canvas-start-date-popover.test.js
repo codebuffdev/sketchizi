@@ -13,10 +13,11 @@ test("accordion defaults: history expanded, start-date calendar collapsed, reset
 
 test("history section comes first and the start-date row carries title, date badge and Reset", () => {
   assert.ok(jsx.indexOf("Canvas activity history") < jsx.indexOf("Document Start Date</span>"));
-  assert.match(jsx, /className="sd-badge">\{label\}/);
+  assert.match(jsx, /className="canvas-start-date-badge">\{label\}/);
   assert.match(jsx, />Reset<\/button>/);
-  // Reset is a sibling of the toggle, never nested inside another button.
-  assert.match(jsx, /<\/button>\s*<button type="button" className="canvas-start-date-reset"/);
+  // Badge and Reset are siblings of the toggle (never nested inside a button), so the badge cannot overlap the chevron/title.
+  assert.match(jsx, /<\/button>\s*<span className="canvas-start-date-badge">\{label\}<\/span>\s*<button type="button" className="canvas-start-date-reset"/);
+  assert.doesNotMatch(jsx, /className="sd-badge"/);
   assert.match(jsx, /aria-expanded=\{calendarOpen\}/);
   assert.match(jsx, /aria-expanded=\{activityOpen\}/);
 });

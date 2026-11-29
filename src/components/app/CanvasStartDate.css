@@ -129,9 +129,12 @@
   transition: transform .18s ease;
 }
 .sd-toggle[aria-expanded="false"] .sd-chevron { transform: rotate(-90deg); }
-.sd-badge {
+.canvas-start-date-badge {
+  position: static;
+  transform: none;
   flex: 0 0 auto;
   margin-left: auto;
+  white-space: nowrap;
   padding: 3px 7px;
   border-radius: 999px;
   background: var(--sd-chip);
