@@ -1,18 +1,13 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { getLocalDateString, isValidCanvasStartDate } from "../../features/canvas/canvasStartDate.js";
 import usePresence from "../../features/hud/usePresence.js";
+import {
+  buildTimeline, chapterActivityStore, formatClock, formatDuration, formatElementDelta, formatPillLabel,
+  formatPillTooltip, formatTimestamp, isUnedited, legacyCreatedAt,
+} from "../../features/canvas/chapterActivity.js";
 import "./CanvasStartDate.css";
 
-const CHECKPOINT_MS = 5 * 60 * 1000;
-const formatTime = (value) => new Date(value).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-const formatDay = (value) => new Date(value).toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" });
-const formatDuration = (milliseconds) => {
-  const minutes = Math.max(1, Math.round(milliseconds / 60000));
-  if (minutes < 60) return `${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  const remainder = minutes % 60;
-  return remainder ? `${hours} hr ${remainder} min` : `${hours} hr`;
-};
+const VIEW_SLICE_MS = 2 * 60 * 1000;
 const toLocalDate = (value) => {
   if (!isValidCanvasStartDate(value)) return new Date();
   const [year, month, day] = value.split("-").map(Number);
@@ -26,7 +21,11 @@ const toDateKey = (date) => {
 };
 const monthLabel = (date) => date.toLocaleDateString("en-US", { month: "long", year: "numeric" });
 
-export default function CanvasStartDate({ canvasId, value, originalValue, activity = [], onActivityChange, onChange, disabled = false }) {
+export default function CanvasStartDate({ canvasId, chapterKey, title = "", value, originalValue, onChange, disabled = false }) {
+  const activityKey = chapterKey || canvasId;
+  useSyncExternalStore(chapterActivityStore.subscribe, chapterActivityStore.getVersion);
+  const record = chapterActivityStore.get(activityKey);
+  const [clock, setClock] = useState(() => Date.now());
   const dateValue = isValidCanvasStartDate(value) ? value : getLocalDateString();
   const selectedDate = toLocalDate(dateValue);
   const [open, setOpen] = useState(false);
@@ -37,11 +36,6 @@ export default function CanvasStartDate({ canvasId, value, originalValue, activi
   const [visibleMonth, setVisibleMonth] = useState(() => new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1));
   const rootRef = useRef(null);
   const popoverPresence = usePresence(open, 130);
-  const sessionRef = useRef(null);
-  const activityRef = useRef(activity);
-  const callbackRef = useRef(onActivityChange);
-  activityRef.current = activity;
-  callbackRef.current = onActivityChange;
 
   useEffect(() => {
     setVisibleMonth(new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1));
@@ -67,32 +61,41 @@ export default function CanvasStartDate({ canvasId, value, originalValue, activi
     };
   }, [open]);
 
+  // Legacy local chapters only know a start date; use it as an approximate creation time (set once).
   useEffect(() => {
-    if (disabled || !canvasId) return undefined;
-    const session = { id: `${canvasId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, startedAt: new Date().toISOString() };
-    sessionRef.current = session;
-    const saveCheckpoint = (endedAt) => {
-      const end = endedAt || new Date().toISOString();
-      const durationMs = Math.max(0, new Date(end).getTime() - new Date(session.startedAt).getTime());
-      const entry = { ...session, endedAt: end, durationMs };
-      const next = [...(activityRef.current || []).filter((item) => item.id !== session.id), entry].slice(-200);
-      activityRef.current = next;
-      callbackRef.current?.(canvasId, next);
-    };
-    const interval = window.setInterval(() => saveCheckpoint(), CHECKPOINT_MS);
-    return () => {
-      window.clearInterval(interval);
-      saveCheckpoint();
-      sessionRef.current = null;
-    };
-  }, [canvasId, disabled]);
+    if (!activityKey) return;
+    const fallback = (originalValue && originalValue !== getLocalDateString() ? legacyCreatedAt(originalValue) : null) || new Date().toISOString();
+    chapterActivityStore.ensureCreated(activityKey, fallback);
+  }, [activityKey, originalValue]);
 
-  // Sessions that started on the selected calendar day, newest first.
-  const dayEntries = useMemo(() => (
-    [...activity]
-      .filter((entry) => toDateKey(new Date(entry.startedAt)) === dateValue)
-      .sort((a, b) => new Date(b.startedAt) - new Date(a.startedAt))
-  ), [activity, dateValue]);
+  // Keep relative labels ("3m ago") fresh.
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // Opening or refreshing never logs anything. Only an interactive session that stays open past 2 minutes is
+  // recorded (and extended), and it never moves "Last edited".
+  useEffect(() => {
+    if (disabled || !activityKey) return undefined;
+    let interacted = false;
+    const mark = () => { interacted = true; };
+    const events = ["pointerdown", "keydown", "wheel"];
+    events.forEach((name) => window.addEventListener(name, mark, { passive: true, capture: true }));
+    const timer = window.setInterval(() => {
+      if (interacted && document.visibilityState === "visible") chapterActivityStore.recordViewing(activityKey);
+      interacted = false;
+    }, VIEW_SLICE_MS);
+    return () => {
+      events.forEach((name) => window.removeEventListener(name, mark, { capture: true }));
+      window.clearInterval(timer);
+    };
+  }, [activityKey, disabled]);
+
+  const timeline = useMemo(
+    () => buildTimeline(record, { title, now: clock }),
+    [record, title, clock],
+  );
 
   const calendarDays = useMemo(() => {
     const first = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), 1);
@@ -105,6 +108,9 @@ export default function CanvasStartDate({ canvasId, value, originalValue, activi
   }, [visibleMonth]);
 
   const label = selectedDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const pillLabel = formatPillLabel(record.createdAt, record.updatedAt, clock);
+  const pillTitle = formatPillTooltip(record.createdAt, record.updatedAt);
+  const edited = !isUnedited(record.createdAt, record.updatedAt);
   // Stay open after a pick so the filtered history is visible straight away.
   const selectDate = (next) => {
     if (disabled) return;
@@ -122,15 +128,15 @@ export default function CanvasStartDate({ canvasId, value, originalValue, activi
 
   return (
     <div className="canvas-start-date-wrap" ref={rootRef}>
-      <button type="button" className="canvas-start-date" aria-expanded={open} aria-haspopup="dialog" onClick={togglePopover} title="Document start date" aria-label={`Document start date: ${label}`}>
+      <button type="button" className="canvas-start-date" aria-expanded={open} aria-haspopup="dialog" onClick={togglePopover} title={pillTitle} aria-label={`${pillLabel}. ${pillTitle}`}>
         <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <rect x="2.25" y="3.5" width="11.5" height="10" rx="1.7" />
           <path d="M5 2v3M11 2v3M2.5 6.5h11" />
         </svg>
-        <span>{label}</span>
+        <span>{pillLabel}</span>
       </button>
       {popoverPresence.mounted && (
-        <section className={`canvas-start-date-popover${popoverPresence.closing ? " is-closing" : ""}`} role="dialog" aria-label="Document Start Date">
+        <section className={`canvas-start-date-popover${popoverPresence.closing ? " is-closing" : ""}`} role="dialog" aria-label="Canvas activity history">
           <div className="sd-section">
             <button type="button" className="sd-toggle" id={`${uid}-activity-toggle`} aria-expanded={activityOpen} aria-controls={`${uid}-activity`} onClick={() => setActivityOpen((current) => !current)}>
               <svg className="sd-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
@@ -138,14 +144,30 @@ export default function CanvasStartDate({ canvasId, value, originalValue, activi
             </button>
             <div className={`sd-collapse${activityOpen ? " is-open" : ""}`} id={`${uid}-activity`} role="region" aria-labelledby={`${uid}-activity-toggle`}>
               <div className="sd-collapse-inner">
-                <h3 className="canvas-activity-date">{formatDay(selectedDate)}</h3>
-                <div className="canvas-activity-list" tabIndex={dayEntries.length > 3 ? 0 : undefined} aria-label={`Sessions on ${formatDay(selectedDate)}`}>
-                  {dayEntries.length === 0 && <p className="canvas-activity-empty">No sessions recorded on this date.</p>}
-                  {dayEntries.map((entry) => (
-                    <div className="canvas-activity-entry" key={entry.id}>
-                      <span className="canvas-activity-dot" />
-                      <div><strong>{formatTime(entry.startedAt)} — {formatTime(entry.endedAt)}</strong><span>{formatDuration(entry.durationMs)} · Opened canvas</span></div>
-                    </div>
+                <dl className="canvas-activity-meta">
+                  <div><dt>Created</dt><dd>{record.createdAt ? formatTimestamp(record.createdAt) : "Unknown"}</dd></div>
+                  <div><dt>Last edited</dt><dd>{edited ? formatTimestamp(record.updatedAt) : "Not edited yet"}</dd></div>
+                </dl>
+                <div className="canvas-activity-list" tabIndex={0} aria-label="Chapter activity timeline">
+                  {timeline.length === 0 && <p className="canvas-activity-empty">No activity recorded yet.</p>}
+                  {timeline.map((group) => (
+                    <section className="canvas-activity-group" key={group.dateKey}>
+                      <h3 className="canvas-activity-date">{group.label}</h3>
+                      {group.entries.map((entry) => (
+                        <div className="canvas-activity-entry" key={entry.id}>
+                          <span className="canvas-activity-dot" />
+                          <div>
+                            {entry.id === "created"
+                              ? <><strong>{formatClock(entry.startedAt)}</strong><span>{entry.summary}</span></>
+                              : <>
+                                <strong>{formatClock(entry.startedAt)} — {formatClock(entry.endedAt)} · {formatDuration(entry.durationMinutes)}</strong>
+                                <span>{entry.summary}</span>
+                                {entry.elementDelta !== 0 && <em className={`canvas-activity-delta${entry.elementDelta > 0 ? " is-add" : " is-remove"}`}>{formatElementDelta(entry.elementDelta)}</em>}
+                              </>}
+                          </div>
+                        </div>
+                      ))}
+                    </section>
                   ))}
                 </div>
               </div>

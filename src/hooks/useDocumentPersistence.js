@@ -7,6 +7,7 @@ import { createCloudDocument, sanitizeCloudAppState } from "../features/workspac
 import { saveCanvasTabs } from "../persistence.js";
 import { getPages } from "../features/pages/pageModel.js";
 import { hasCloudSceneChange, allowsEmptyCloudSave, isActiveCloudSession, resolveCloudLoadTarget } from "../features/workspace/cloudSavePolicy.js";
+import { chapterActivityStore } from "../features/canvas/chapterActivity.js";
 import { normalizeCloudDiagramResponse } from "../features/workspace/cloudDiagramPayload.js";
 import { restoreElements, CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { measureCloudPayloadBytes } from "../features/workspace/cloudDocument.js";
@@ -176,14 +177,17 @@ export function useDocumentPersistence({
       }
       showToast(`Optimized images: ${formatBytes(report.totalBytes)} → ${formatBytes(optimizedBytes)}`, "success");
     }
+    const localActivityId = activeCanvasIdRef.current;
     const result = await workspaceClient.createDiagram({
       projectId,
       name: name.trim(),
       format: document.format,
-      document,
+      document: { ...document, activityHistory: chapterActivityStore.historyForSave(localActivityId) },
     });
     const diagram = result?.diagram || result;
     if (!diagram?.id) throw new Error("Cloud Workspace did not return the saved diagram ID.");
+    chapterActivityStore.adopt(localActivityId, diagram.id);
+    chapterActivityStore.mergeServer(diagram.id, diagram);
     setCloudSaveDialogOpen(false);
     showToast("Saved to Cloud Workspace", "success");
     cloudSessionRef.current = { active: true, diagramId: diagram.id, projectId, revision: diagram.revision ?? result?.revision ?? 0, name: diagram.name || name.trim() };
@@ -279,7 +283,9 @@ export function useDocumentPersistence({
         if (!isActiveCloudSession(session, cloudSessionRef.current)) return;
         const registry = cloudRevisionRegistryRef.current;
         const revision = registry.effective(session.diagramId, session.revision);
-        const result = await workspaceClient.saveDiagram(session.diagramId, revision, document);
+        // Session history rides beside the scene; the server merges it by session id into its own record.
+        const result = await workspaceClient.saveDiagram(session.diagramId, revision, { ...document, activityHistory: chapterActivityStore.historyForSave(session.diagramId) });
+        chapterActivityStore.mergeServer(session.diagramId, result);
         // Record the new revision even if this tab was switched away meanwhile;
         // a stale snapshot copy would otherwise send an old if-match later.
         const savedRevision = result && result.revision !== undefined && result.revision !== null
@@ -316,6 +322,7 @@ export function useDocumentPersistence({
           const latest = await workspaceClient.getDiagram(session.diagramId);
           if (!isActiveCloudSession(session, cloudSessionRef.current)) return;
           const { diagram: remoteDiagram, document: remoteDocument } = normalizeCloudDiagramResponse(latest, session.diagramId);
+          chapterActivityStore.mergeServer(session.diagramId, remoteDiagram);
           const remoteRevision = remoteDiagram.revision ?? latest?.revision ?? latest?.version;
           const liveApi = apiRef.current;
           const localFingerprint = sceneFingerprint(
@@ -405,6 +412,7 @@ export function useDocumentPersistence({
     workspaceClient.getDiagram(cloudDiagramId).then((result) => {
       if (cancelled) return;
       const { diagram, document, name: loadedCloudName } = normalizeCloudDiagramResponse(result, cloudDiagramId);
+      chapterActivityStore.mergeServer(diagram.id || cloudDiagramId, diagram);
       const disposition = resolveCloudLoadTarget({
         targetTabId,
         activeTabId: activeCanvasIdRef.current,

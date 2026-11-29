@@ -199,8 +199,8 @@ export default function DesktopAppHeader({
   canvasId,
   canvasStartDate,
   canvasOriginalDate,
-  canvasActivity = [],
-  onCanvasActivityChange,
+  canvasActivityKey = "",
+  canvasTitle = "",
   onCanvasStartDateChange,
   canvasDateDisabled = false,
   onSelectCanvasTab,
@@ -1039,7 +1039,7 @@ export default function DesktopAppHeader({
       </div>
 
       <div className="desktop-app-top-controls">
-        {!activeIsTodoTab && canvasId && <CanvasStartDate key={canvasId} canvasId={canvasId} value={canvasStartDate} originalValue={canvasOriginalDate} activity={canvasActivity} onActivityChange={onCanvasActivityChange} onChange={onCanvasStartDateChange} disabled={canvasDateDisabled} />}
+        {!activeIsTodoTab && canvasId && <CanvasStartDate key={canvasActivityKey || canvasId} canvasId={canvasId} chapterKey={canvasActivityKey} title={canvasTitle} value={canvasStartDate} originalValue={canvasOriginalDate} onChange={onCanvasStartDateChange} disabled={canvasDateDisabled} />}
         {!activeIsTodoTab && canvasApi && (
           <CanvasZoomControl
             api={canvasApi}

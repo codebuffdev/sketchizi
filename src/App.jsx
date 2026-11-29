@@ -76,6 +76,7 @@ import "./features/design/design.css";
 import "./features/workspace/workspace.css";
 import "./styles/startup-canvas-chooser.css";
 import { getLocalDateString } from "./features/canvas/canvasStartDate.js";
+import { chapterActivityStore, createSceneObserver } from "./features/canvas/chapterActivity.js";
 import { deleteDocument } from "./persistence.js";
 import "./styles/canvas-tabs.css";
 import "./styles/canvas-tabs-dock.css";
@@ -403,7 +404,6 @@ function App() {
     persistCanvasTabs,
     persistSystemDesignState,
     updateActiveCanvasStartDate,
-    updateCanvasActivity,
     openTodoTab,
     closeTodoTab,
     updateCanvasTodoItems,
@@ -540,11 +540,14 @@ function App() {
     if (cloudSessionRef.current.active && !cloudDetachedRef.current) {
       if (!cloudSessionRef.current.active) throw new Error("The Cloud Workspace document is still loading.");
       try {
+        const previousName = cloudSessionRef.current.name;
         const result = await workspaceClient.updateDiagram(cloudSessionRef.current.diagramId, { name: normalizedName });
         const diagram = result?.diagram || result;
         const savedName = diagram?.name || normalizedName;
         cloudSessionRef.current.name = savedName;
         setCloudDocumentName(savedName);
+        if (savedName !== previousName) chapterActivityStore.recordEdit(cloudSessionRef.current.diagramId, { renamed: true });
+        chapterActivityStore.mergeServer(cloudSessionRef.current.diagramId, { createdAt: diagram?.createdAt, updatedAt: diagram?.updatedAt, activityHistory: diagram?.activityHistory });
         const renamedTabs = canvasTabsRef.current.map((tab) => tab.id === activeCanvasIdRef.current ? { ...tab, name: savedName } : tab);
         persistCanvasTabs(renamedTabs);
         showToast("Canvas renamed");
@@ -556,7 +559,9 @@ function App() {
     }
     const rename = fileActionsRef.current.renameCurrentDocument;
     if (typeof rename !== "function") throw new Error("Canvas rename is not available right now.");
+    const previousLocalName = canvasTabsRef.current.find((tab) => tab.id === activeCanvasIdRef.current)?.name;
     await rename(normalizedName);
+    if (previousLocalName !== undefined && previousLocalName !== normalizedName) chapterActivityStore.recordEdit(activeCanvasIdRef.current, { renamed: true });
     const renamedTabs = canvasTabsRef.current.map((tab) => tab.id === activeCanvasIdRef.current ? { ...tab, name: normalizedName } : tab);
     persistCanvasTabs(renamedTabs);
   }, [cloudDiagramId, showToast, persistCanvasTabs]);
@@ -775,6 +780,9 @@ function App() {
     syncStartupChooser(apiRef.current?.getSceneElements?.() || [], true);
   }, [apiReady, cloudDiagramId, collaborationCanEdit, savedSketch, sketchReady, syncStartupChooser]);
 
+  const sceneActivityObserverRef = useRef(null);
+  if (!sceneActivityObserverRef.current) sceneActivityObserverRef.current = createSceneObserver();
+
   // Save the live background with the scene instead of forcing a theme color.
   const handleThemeAwareExcalidrawChange = useCallback((elements, appState) => {
     // Loading a cloud document calls updateScene while the editor is still
@@ -792,8 +800,16 @@ function App() {
     syncStartupChooser(elements, false, appState);
     handleExcalidrawChange(elements, appState);
     persistActiveCanvasSnapshot(elements, appState);
+    // Persistent chapter activity: only a real element edit by this editor (never an open, reload, scene
+    // restore or remote collaborator update) moves "Last edited" and extends today's session.
+    {
+      const session = cloudSessionRef.current;
+      const activityKey = session.active && !cloudDetachedRef.current ? (session.diagramId || activeCanvasIdRef.current) : activeCanvasIdRef.current;
+      const observed = activityKey ? sceneActivityObserverRef.current.observe(activityKey, elements) : null;
+      if (observed && collaborationCanEdit && !collaborationRemoteUpdateRef.current) chapterActivityStore.recordEdit(activityKey, { delta: observed.delta });
+    }
     if (cloudSessionRef.current.active && !cloudDetachedRef.current) queueSketchSave(elements, appState);
-  }, [handleExcalidrawChange, persistActiveCanvasSnapshot, queueSketchSave, syncStartupChooser]);
+  }, [collaborationCanEdit, handleExcalidrawChange, persistActiveCanvasSnapshot, queueSketchSave, syncStartupChooser]);
 
   const chooseStartupCanvas = useCallback((mode) => {
     startupChoiceMadeRef.current = true;
@@ -1967,8 +1983,8 @@ function App() {
         canvasId={activeCanvasId}
         canvasStartDate={canvasTabs.find((tab) => tab.id === activeCanvasId)?.startDate || getLocalDateString()}
         canvasOriginalDate={canvasTabs.find((tab) => tab.id === activeCanvasId)?.createdDate}
-        canvasActivity={canvasTabs.find((tab) => tab.id === activeCanvasId)?.activity || []}
-        onCanvasActivityChange={updateCanvasActivity}
+        canvasActivityKey={cloudSessionRef.current.active && !cloudDetached ? (cloudSessionRef.current.diagramId || cloudDiagramId || activeCanvasId) : activeCanvasId}
+        canvasTitle={cloudSessionRef.current.active && !cloudDetached ? cloudDocumentName : (canvasTabs.find((tab) => tab.id === activeCanvasId)?.name || "")}
         onCanvasStartDateChange={updateActiveCanvasStartDate}
         canvasDateDisabled={!collaborationCanEdit}
         onSelectCanvasTab={selectWorkspaceTab}

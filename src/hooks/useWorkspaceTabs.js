@@ -12,6 +12,7 @@ import { isPristineCanvas } from "../features/workspace/tabClose.js";
 import { createCloudDocument } from "../features/workspace/cloudDocument.js";
 import { workspaceClient } from "../features/workspace/workspaceClient.js";
 import { normalizeClosedTabs, buildClosedTabRecord, pushClosedTab, restoreClosedTab, removeClosedTab, isTabBackedByFileOrCloud } from "../features/workspace/closedTabs.js";
+import { chapterActivityStore } from "../features/canvas/chapterActivity.js";
 import { normalizeCloudDiagramResponse } from "../features/workspace/cloudDiagramPayload.js";
 import { recordWorkspaceItemOpened } from "../features/workspace/workspacePresentation.js";
 import { buildChapterEditorUrl } from "../features/workspace/useChapterNavigation.js";
@@ -410,7 +411,8 @@ export function useWorkspaceTabs({
         const latest = await workspaceClient.getDiagram(session.diagramId);
         const latestDiagram = latest?.diagram || latest;
         const revision = latestDiagram?.revision ?? latest?.revision ?? latest?.version ?? session.revision;
-        const result = await workspaceClient.saveDiagram(session.diagramId, revision, cloudDocument);
+        const result = await workspaceClient.saveDiagram(session.diagramId, revision, { ...cloudDocument, activityHistory: chapterActivityStore.historyForSave(session.diagramId) });
+        chapterActivityStore.mergeServer(session.diagramId, result);
         session.revision = result?.revision ?? (typeof revision === "number" ? revision + 1 : revision);
         cloudRevisionRegistryRef.current.note(session.diagramId, session.revision);
         const savedTabs = canvasTabsRef.current.map((tab) => tab.id === previousId
@@ -808,6 +810,7 @@ export function useWorkspaceTabs({
           const result = await workspaceClient.getDiagram(session.diagramId);
           const { diagram, document, name } = normalizeCloudDiagramResponse(result, session.diagramId, { fallbackName: session.name || tab.name });
           cloudRevisionRegistryRef.current.note(session.diagramId, diagram.revision ?? result?.revision ?? result?.version);
+          chapterActivityStore.mergeServer(diagram.id || session.diagramId, diagram);
           return {
             ...tab,
             name,

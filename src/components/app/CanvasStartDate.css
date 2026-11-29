@@ -175,7 +175,7 @@
 /* ---------- Activity history ---------- */
 .canvas-activity-date { margin: 0 0 4px; color: var(--sd-muted); font-size: 11px; font-weight: 650; }
 .canvas-activity-list {
-  max-height: 150px;
+  max-height: 230px;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-right: 4px;
@@ -209,3 +209,13 @@
     display: none !important;
   }
 }
+
+/* ---------- Persistent chapter activity ---------- */
+.canvas-activity-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 8px; padding: 8px 10px; border: 1px solid var(--sd-divider); border-radius: 10px; }
+.canvas-activity-meta > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.canvas-activity-meta dt { color: var(--sd-faint); font-size: 10px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; }
+.canvas-activity-meta dd { margin: 0; color: var(--sd-ink); font-size: 11px; font-weight: 550; font-variant-numeric: tabular-nums; }
+.canvas-activity-group + .canvas-activity-group { margin-top: 8px; }
+.canvas-activity-delta { align-self: flex-start; margin-top: 1px; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-style: normal; font-weight: 650; font-variant-numeric: tabular-nums; background: var(--sd-chip); color: var(--sd-chip-ink); }
+.canvas-activity-delta.is-remove { background: rgba(220, 38, 38, .10); color: #B91C1C; }
+.app.theme-dark .canvas-activity-delta.is-remove { background: rgba(248, 113, 113, .14); color: #FCA5A5; }
