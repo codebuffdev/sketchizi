@@ -48,14 +48,35 @@ test("large external displays keep slightly roomier spacing", () => {
   assert.ok(pill > 30);
 });
 
-test("right rail: 34px wide, 28px buttons, 2px gap, 48px from the top", () => {
+test("right rail: 36px dock in the top-right corner, 28px buttons, 2px gap", () => {
   const base = block(css, ".app.canvas-first-header.sk-compact-hud {");
-  assert.match(base, /--ch-rail-w:\s*34px/);
+  assert.match(base, /--ch-rail-w:\s*36px/);
   assert.match(base, /--ch-rail-btn:\s*28px/);
   assert.match(base, /--ch-rail-gap:\s*2px/);
-  assert.match(base, /--ch-rail-top:\s*48px/);
-  assert.match(css, /top:\s*calc\(var\(--ch-rail-top\)/);
+  const rail = block(css, ".app.canvas-first-header.sk-compact-hud .desktop-app-header.desktop-app-header-right-rail {");
+  assert.match(rail, /top:\s*var\(--header-top\)\s*!important/, "same Y as the pill row");
   assert.match(css, /right:\s*var\(--header-rail-right\)\s*!important/);
+});
+
+test("the sliders/preferences button is gone and the pill row sits left of the dock", () => {
+  assert.doesNotMatch(header, /desktop-app-settings-wrap|desktop-app-settings-toggle|Show utility rail/);
+  const row = block(css, ".app.canvas-first-header.sk-compact-hud .desktop-app-top-controls {");
+  assert.match(row, /right:\s*calc\(var\(--header-rail-right\) \+ var\(--ch-rail-w\) \+ var\(--ch-pill-gap\)\)/);
+  // The remaining pills are still rendered by the header, in order.
+  const order = ["<CanvasStartDate", "<CanvasZoomControl", "desktop-app-global-theme-control", "desktop-app-workspace-button", "desktop-app-global-ai-control"];
+  let at = header.indexOf("desktop-app-top-controls\"");
+  for (const marker of order) {
+    const next = header.indexOf(marker, at);
+    assert.ok(next > at, `${marker} out of order`);
+    at = next;
+  }
+});
+
+test("rail flyouts open below the pill row, to the left of the dock", () => {
+  const fly = block(css, ".sketchizi-more-tools-menu, .auth-account-menu, .collaboration-header-status\n  ) {");
+  assert.match(fly, /top:\s*calc\(var\(--header-top\) \+ var\(--ch-pill-h\)/);
+  assert.match(fly, /right:\s*calc\(var\(--header-rail-right\) \+ var\(--ch-rail-w\)/);
+  assert.match(fly, /left:\s*auto/);
 });
 
 test("rail collapses to avatar + toggle and expands via the header", () => {

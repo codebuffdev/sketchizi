@@ -9,13 +9,13 @@ Files: `src/styles/compact-hud.css`, `src/features/hud/hudAutoFade.js`, `useHudA
 | edge | 10px | 14px |
 | pill height / font / gap | 30px / 12px / 6px | 34px / 13px / 8px |
 
-Right rail: 34px wide, 28px buttons, 2px gap, `top: 48px`. Bottom-left dock trigger: 34x34.
+Right dock: 36px wide, 28px buttons, 2px gap, pinned in the top-right corner on the same Y as the pill row; the sliders button is removed and the pill row sits immediately left of the dock. Bottom-left dock trigger: 34x34.
 Below 1280px the "Edited ..." pill shows calendar icon + short badge (`6m`); full text stays in tooltip, aria-label and popover.
 
 ## Rail behaviour
 Collapsed (default, >=1025px): avatar + `...` toggle (plus a pinned Pin button or any control with an open popover).
 Expands on click, or on mouse hover (120ms), and folds back 1.2s after the pointer leaves unless pinned/clicked open.
-Ctrl/Cmd+Shift+H and the top-right sliders button still toggle it.
+Ctrl/Cmd+Shift+H also toggles it. Flyouts open below the pill row, to the left of the dock.
 
 ## Auto-fade
 `hudAutoFade.js` sets `data-hud-drawing="true"` on `<html>` for a primary-pointer drag (>=3px) that starts on the canvas.

@@ -18,13 +18,12 @@
   --ch-pill-gap: 8px;
   --ch-pill-font: 13px;
   --ch-pill-radius: 10px;
-  --ch-rail-w: 34px;
+  --ch-rail-w: 36px;
   --ch-rail-btn: 28px;
   --ch-rail-gap: 2px;
-  --ch-rail-top: 48px;
   --ch-dock-trigger: 34px;
   /* Space reserved for the top-right cluster so the tab row never collides. */
-  --ch-right-cluster: 380px;
+  --ch-right-cluster: 420px;
   /* Space reserved on each side of the bottom-centre contextual dock. */
   --ch-dock-gutter: 190px;
   --ch-fade-opacity: 0.08;
@@ -38,7 +37,7 @@
     --ch-pill-gap: 6px;
     --ch-pill-font: 12px;
     --ch-pill-radius: 9px;
-    --ch-right-cluster: 350px;
+    --ch-right-cluster: 390px;
     --ch-dock-gutter: 170px;
   }
 }
@@ -55,6 +54,7 @@
     --header-top: calc(var(--ch-edge) + var(--safe-top, 0px));
     --header-top-control-height: var(--ch-pill-h);
     --header-rail-right: calc(var(--ch-edge) + var(--safe-right, 0px));
+    --header-rail-width: var(--ch-rail-w);
   }
   /* The AI drawer pushes the rail/top row left; keep that, with the compact edge. */
   .app.canvas-first-header.sk-compact-hud.ai-ask-open {
@@ -114,9 +114,10 @@
  * 3. Top-right: Edited, zoom, theme, Workspace, AI, settings
  * ------------------------------------------------------------------ */
 @media (min-width: 1025px) {
+  /* The dock owns the top-right corner; the pill row sits immediately to its left. */
   .app.canvas-first-header.sk-compact-hud .desktop-app-top-controls {
     top: var(--header-top);
-    right: var(--header-rail-right);
+    right: calc(var(--header-rail-right) + var(--ch-rail-w) + var(--ch-pill-gap));
     height: var(--ch-pill-h);
     gap: var(--ch-pill-gap);
   }
@@ -152,7 +153,7 @@
    in the button's tooltip / aria-label and in the click popover. */
 @media (min-width: 1025px) and (max-width: 1279px) {
   .app.canvas-first-header.sk-compact-hud {
-    --ch-right-cluster: 290px;
+    --ch-right-cluster: 330px;
   }
   .app.canvas-first-header.sk-compact-hud .canvas-start-date .canvas-start-date-full {
     display: none;
@@ -174,7 +175,7 @@
 
 @media (min-width: 1025px) {
   .app.canvas-first-header.sk-compact-hud .desktop-app-header.desktop-app-header-right-rail {
-    top: calc(var(--ch-rail-top) + var(--safe-top, 0px)) !important;
+    top: var(--header-top) !important;
     right: var(--header-rail-right) !important;
     bottom: auto !important;
     left: auto !important;
@@ -184,7 +185,7 @@
     justify-content: flex-start !important;
     border-radius: 10px !important;
     transform: none !important;
-    max-height: calc(100dvh - var(--ch-rail-top) - var(--ch-edge) - var(--safe-top, 0px) - var(--safe-bottom, 0px)) !important;
+    max-height: calc(100dvh - var(--header-top) - var(--ch-edge) - var(--safe-bottom, 0px)) !important;
     transition: opacity var(--ch-fade-ms) ease, visibility .18s linear;
   }
 
@@ -193,6 +194,20 @@
     opacity: 1 !important;
     visibility: visible !important;
     pointer-events: auto !important;
+  }
+
+  /* Rail flyouts open downward, to the left of the dock, below the pill row,
+     so nothing overflows the right edge or covers the pills. */
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail :is(
+    .desktop-app-dropdown, .desktop-app-save-status-popover, .sketchizi-header-grid-popover,
+    .sketchizi-more-tools-menu, .auth-account-menu, .collaboration-header-status
+  ) {
+    position: fixed;
+    top: calc(var(--header-top) + var(--ch-pill-h) + 6px);
+    right: calc(var(--header-rail-right) + var(--ch-rail-w) + var(--ch-pill-gap));
+    left: auto;
+    max-width: calc(100vw - var(--ch-rail-w) - var(--ch-edge) * 2 - var(--ch-pill-gap) - var(--safe-right, 0px));
+    max-height: calc(100dvh - var(--header-top) - var(--ch-pill-h) - 6px - var(--ch-edge) - var(--safe-bottom, 0px));
   }
 
   /* 28px slots with a 2px visual gap (1px margin above and below each). */
@@ -312,7 +327,7 @@
   .app.canvas-first-header.sk-compact-hud .sketchizi-tool-sidebar {
     left: calc(var(--ch-edge) + var(--safe-left, 0px)) !important;
     bottom: calc(var(--ch-edge) + var(--safe-bottom, 0px)) !important;
-    max-height: calc(100dvh - var(--ch-rail-top) - var(--ch-edge) - var(--safe-bottom, 0px) - var(--ch-pill-h)) !important;
+    max-height: calc(100dvh - var(--header-top) - var(--ch-pill-h) - var(--ch-edge) - var(--safe-bottom, 0px) - 12px) !important;
   }
   .app.canvas-first-header.sk-compact-hud .sketchizi-tool-sidebar:not(.is-expanded) {
     width: var(--ch-dock-trigger);

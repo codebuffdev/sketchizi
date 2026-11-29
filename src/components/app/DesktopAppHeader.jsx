@@ -646,7 +646,7 @@ export default function DesktopAppHeader({
       <AuthenticationControl getElementCount={getElementCount} />
       <button
         type="button"
-        className={`desktop-app-rail-toggle${headerVisible ? " is-expanded" : ""}`}
+        className={`desktop-app-rail-toggle desktop-app-header-reveal-handle${headerVisible ? " is-expanded" : ""}`}
         onClick={toggleRail}
         aria-controls="desktop-app-header"
         aria-expanded={headerVisible}
@@ -1157,32 +1157,6 @@ export default function DesktopAppHeader({
         workspaceProjects={workspaceProjects}
       />
       <div className="desktop-app-global-ai-control">{children}</div>
-      <div className="desktop-app-settings-wrap">
-        <button
-          type="button"
-          className={`desktop-app-header-reveal-handle desktop-app-settings-toggle${headerVisible ? " is-expanded" : ""}`}
-          onClick={() => {
-            clearHeaderCollapseTimer();
-            if (headerVisible) {
-              // Closing always resets the pin so the rail cannot get stuck open.
-              setHeaderPinned(false);
-              setHeaderVisible(false);
-            } else {
-              setHeaderVisible(true);
-            }
-          }}
-          aria-controls="desktop-app-header"
-          aria-expanded={headerVisible}
-          aria-label={headerVisible ? "Hide utility rail" : "Show utility rail"}
-          title={headerVisible ? "Hide utility rail" : "Show utility rail"}
-        >
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M6 4v5M6 13v7M12 4v9M12 17v3M18 4v3M18 11v9" />
-            <path d="M4 9h4M10 13h4M16 7h4" />
-          </svg>
-          <span className="sr-only">Utility rail</span>
-        </button>
-      </div>
       </div>
     </>
   );
