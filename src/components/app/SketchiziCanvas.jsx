@@ -3,6 +3,7 @@ import { CaptureUpdateAction, Excalidraw } from "@excalidraw/excalidraw";
 import ShortcutHelp from "../../ShortcutHelp";
 import ToolOptionsDock from "./ToolOptionsDock";
 import PrimaryDock from "./PrimaryDock";
+import useDockView from "./useDockView.js";
 import CanvasScrollbars from "./CanvasScrollbars";
 import AlignmentGuides from "./AlignmentGuides";
 import TextSizeIndicator from "./TextSizeIndicator";
@@ -1016,6 +1017,9 @@ export default function SketchiziCanvas({
     apiRef?.current?.updateScene?.({ appState: { viewBackgroundColor: "transparent" }, captureUpdate: "NEVER" });
   }, [pageContext?.mode, pageContext?.page?.id, isDarkTheme, apiRef]);
 
+  // One bottom-center slot: Primary and Extended docks swap, never stack.
+  const { dockView, activeToolIconId, returnToPrimary } = useDockView({ apiRef, selectedElements, canvasRevision });
+
   return (
     <main ref={canvasRootRef} className={`${viewModeEnabled ? "canvas viewer-mode" : "canvas"} canvas-appearance-${activeAppearance}${pageContext?.mode === "pages" ? " pages-canvas-wrapper" : ""}`} data-canvas-appearance={activeAppearance} onDropCapture={handleDrop} onPointerMove={updateCursorFromPointer} onPointerLeave={clearRemoteCursor}>
       {!hudSuppressed && <PrimaryDock
@@ -1026,6 +1030,7 @@ export default function SketchiziCanvas({
         isDarkTheme={isDarkTheme}
         canvasRevision={canvasRevision}
         nativeMenuOpen={nativeMenuOpen}
+        dockView={dockView}
         onToolStyleChange={onToolStyleChange}
         onOpenTodoTab={onOpenTodoTab}
       />}
@@ -1040,7 +1045,7 @@ export default function SketchiziCanvas({
         onChange={handleSceneChange}
         onScrollChange={handleViewportChange}
       />
-      {!hudSuppressed && <ToolOptionsDock apiRef={apiRef} selectedElements={selectedElements} onClearSelection={onClearSelection} canvasRevision={canvasRevision} canEdit={canEdit && !viewModeEnabled} onToolStyleChange={onToolStyleChange} />}
+      {!hudSuppressed && <ToolOptionsDock apiRef={apiRef} selectedElements={selectedElements} onClearSelection={onClearSelection} canvasRevision={canvasRevision} canEdit={canEdit && !viewModeEnabled} onToolStyleChange={onToolStyleChange} dockView={dockView} activeToolIconId={activeToolIconId} onReturnToPrimary={returnToPrimary} />}
       <GridFillLayer apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} />
       <AlignmentGuides canvasRootRef={canvasRootRef} apiRef={apiRef} canEdit={canEdit} viewModeEnabled={viewModeEnabled} />
       <ArrowVertexEditor apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit} viewModeEnabled={viewModeEnabled || hudSuppressed} />

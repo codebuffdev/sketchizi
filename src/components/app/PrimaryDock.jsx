@@ -1,35 +1,24 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { strokeWidthAppStatePatch } from "../../features/canvas/strokeWidthKey.js";
 import { insertPresetShape } from "../../features/canvas/presetShapeInsertion.js";
 import { DockIcon } from "./primaryDockIcons.jsx";
 import {
-  DOCK_SLOTS,
   HIGHLIGHTER_DEFAULTS,
   defaultSlotMemory,
   findChild,
-  findSlot,
-  isGroupedSlot,
-  isPersistentTool,
   resolveActiveChild,
-  sectionBreakAfter,
-  tooltipLabel,
   tooltipLabelWithShortcuts,
-  tooltipShortcutText,
 } from "./primaryDockModel.js";
+import { PRIMARY_BAR_ITEMS } from "./dockViewModel.js";
 import {
   ariaKeyShortcuts,
+  shortcutLabelsForTool,
   createShortcutKeydownHandler,
   detectPlatform,
   installShortcutListener,
 } from "../../features/commands/keyboardShortcutRegistry.js";
 import { INSERT_IMAGE_EVENT } from "../../features/canvas/imageImport/imageImportModel.js";
 
-// Grace period before the dock collapses after the pointer leaves it.
-const COLLAPSE_GRACE_MS = 3000;
-// Child rail timings (mouse only).
-const CHILD_OPEN_INTENT_MS = 90;
-const CHILD_CLOSE_GRACE_MS = 160;
-const SINGLE_TOOLTIP_DELAY_MS = 180;
 const CUSTOM_TOOLS = ["bucketfill", "autoshape", "highlighter", "codeblock"];
 
 function activateTool({ child, root, apiRef }) {
@@ -53,31 +42,17 @@ export default function PrimaryDock({
   isDarkTheme = false,
   canvasRevision = 0,
   nativeMenuOpen = false,
+  dockView = "primary",
   onToolStyleChange = null,
   onOpenTodoTab = null,
 }) {
   const [activeTool, setActiveTool] = useState(() => apiRef.current?.getAppState?.()?.activeTool?.type || "selection");
   const [customTool, setCustomTool] = useState(null);
-  const [expanded, setExpanded] = useState(false);
   const [slotMemory, setSlotMemory] = useState(defaultSlotMemory);
-  const [openSlotId, setOpenSlotId] = useState(null);
-  const [railArrowOffset, setRailArrowOffset] = useState(0);
-  const [tooltip, setTooltip] = useState(null);
 
-  const navRef = useRef(null);
   const customToolRef = useRef(null);
   const highlighterSavedRef = useRef(null);
-  const collapseTimerRef = useRef(null);
-  const openTimerRef = useRef(null);
-  const closeTimerRef = useRef(null);
-  const tooltipTimerRef = useRef(null);
-  const pinnedRef = useRef(false);
-  const openSlotRef = useRef(null);
-  const slotButtonRefs = useRef({});
-  const activeButtonRef = useRef(null);
-  const firstSlotButtonRef = useRef(null);
 
-  openSlotRef.current = openSlotId;
   customToolRef.current = customTool;
 
   useEffect(() => {
@@ -127,12 +102,6 @@ export default function PrimaryDock({
     };
   }, []);
 
-  /* ---------------------------------------------------------------- timers */
-  const clearTimer = (ref) => { if (ref.current) window.clearTimeout(ref.current); ref.current = null; };
-  useEffect(() => () => {
-    [collapseTimerRef, openTimerRef, closeTimerRef, tooltipTimerRef].forEach(clearTimer);
-  }, []);
-
   /* ---------------------------------------------------------------- selection-derived presentation */
   const appState = apiRef.current?.getAppState?.() || {};
   const selectedIds = Object.entries(appState.selectedElementIds || {})
@@ -151,143 +120,6 @@ export default function PrimaryDock({
   const selectedRounded = selectedType === "rectangle" && Boolean(selected[0]?.roundness);
 
   const activeChild = resolveActiveChild({ activeToolType: activeTool, customTool, selectedType, selectedRounded, slotMemory });
-  const activeSlotId = activeChild?.slotId || null;
-  const activeId = customTool || activeTool;
-  const pillChild = activeChild || findChild("select");
-
-  /* ---------------------------------------------------------------- collapse */
-  const previousActiveIdRef = useRef(activeId);
-  const selectionKey = selected.map((element) => element.id).sort().join("|");
-  const previousSelectionKeyRef = useRef(selectionKey);
-  const cancelCollapseTimer = () => clearTimer(collapseTimerRef);
-
-  const closeRail = useCallback(() => {
-    clearTimer(openTimerRef);
-    clearTimer(closeTimerRef);
-    pinnedRef.current = false;
-    setOpenSlotId(null);
-  }, []);
-
-  // Any change of the active tool (click or keyboard shortcut) collapses the
-  // dock, EXCEPT while a touch-pinned child rail is open: the tap that opened it
-  // also activated the remembered tool, and collapsing then would hide the rail
-  // the user is about to use. Focus is deliberately left alone.
-  useEffect(() => {
-    if (previousActiveIdRef.current === activeId) return;
-    previousActiveIdRef.current = activeId;
-    if (pinnedRef.current) return;
-    cancelCollapseTimer();
-    closeRail();
-    setExpanded(false);
-  }, [activeId, closeRail]);
-  useEffect(() => {
-    if (previousSelectionKeyRef.current === selectionKey) return;
-    previousSelectionKeyRef.current = selectionKey;
-    if (pinnedRef.current) return;
-    cancelCollapseTimer();
-    closeRail();
-    setExpanded(false);
-  }, [selectionKey, closeRail]);
-
-  const expandDock = () => {
-    cancelCollapseTimer();
-    setExpanded(true);
-  };
-  // Touch / hover-less devices emit a synthetic mouseenter right before click.
-  // Ignore it so the pill is a true tap-to-toggle instead of expand-then-collapse.
-  const canHover = () => typeof window === "undefined" || !window.matchMedia?.("(hover: none)").matches;
-  const hoverExpand = () => { if (canHover()) expandDock(); };
-  const collapseDock = useCallback((returnFocus = true) => {
-    cancelCollapseTimer();
-    closeRail();
-    setTooltip(null);
-    setExpanded(false);
-    if (returnFocus) window.requestAnimationFrame(() => activeButtonRef.current?.focus());
-  }, [closeRail]);
-  const scheduleCollapse = () => {
-    cancelCollapseTimer();
-    collapseTimerRef.current = window.setTimeout(() => {
-      closeRail();
-      setExpanded(false);
-      collapseTimerRef.current = null;
-    }, COLLAPSE_GRACE_MS);
-  };
-  const hoverCollapse = () => { if (canHover() && !pinnedRef.current) scheduleCollapse(); };
-  const handleExpandClick = () => {
-    if (!canHover() && expanded) { collapseDock(); return; }
-    expandDock();
-    window.requestAnimationFrame(() => firstSlotButtonRef.current?.focus());
-  };
-
-  // "\" toggles the dock immediately (ignored while typing or with modifiers).
-  useEffect(() => {
-    const onKeyDown = (event) => {
-      if (event.key !== "\\" || event.ctrlKey || event.metaKey || event.altKey) return;
-      const target = event.target;
-      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target?.isContentEditable) return;
-      event.preventDefault();
-      setExpanded((value) => {
-        if (value) { collapseDock(false); return false; }
-        cancelCollapseTimer();
-        return true;
-      });
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [collapseDock]);
-
-  /* ---------------------------------------------------------------- child rail open/close */
-  const measureRailTop = (slotId) => {
-    const button = slotButtonRefs.current[slotId];
-    if (!button) return;
-    const slot = findSlot(slotId);
-    const railHeight = slot ? slot.tools.length * 32 + (slot.tools.length - 1) * 4 + 12 : 0;
-    const buttonRect = button.getBoundingClientRect();
-    const idealTop = buttonRect.top + buttonRect.height / 2 - railHeight / 2;
-    const clampedTop = Math.max(16, Math.min(window.innerHeight - 16 - railHeight, idealTop));
-    // The rail moves by (clamped - ideal); its notch counter-shifts by the inverse.
-    setRailArrowOffset(idealTop - clampedTop);
-  };
-  const openRail = (slotId, { pinned = false } = {}) => {
-    clearTimer(closeTimerRef);
-    clearTimer(openTimerRef);
-    setTooltip(null);
-    measureRailTop(slotId);
-    pinnedRef.current = pinned;
-    setOpenSlotId(slotId);
-  };
-  const scheduleRailClose = () => {
-    clearTimer(openTimerRef);
-    clearTimer(closeTimerRef);
-    closeTimerRef.current = window.setTimeout(() => {
-      closeTimerRef.current = null;
-      if (!pinnedRef.current) setOpenSlotId(null);
-    }, CHILD_CLOSE_GRACE_MS);
-  };
-
-  // Pinned (touch/pen/keyboard) rail closes on outside tap or Escape.
-  useEffect(() => {
-    if (!openSlotId) return undefined;
-    const onPointerDown = (event) => {
-      if (navRef.current?.contains(event.target)) return;
-      closeRail();
-    };
-    const onKeyDown = (event) => {
-      if (event.key !== "Escape" || !openSlotRef.current) return;
-      event.preventDefault();
-      event.stopPropagation();
-      event.stopImmediatePropagation?.();
-      const slotId = openSlotRef.current;
-      closeRail();
-      window.requestAnimationFrame(() => slotButtonRefs.current[slotId]?.focus());
-    };
-    document.addEventListener("pointerdown", onPointerDown, true);
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown, true);
-      window.removeEventListener("keydown", onKeyDown, true);
-    };
-  }, [openSlotId, closeRail]);
 
   /* ---------------------------------------------------------------- activation */
   const runChild = (child) => {
@@ -345,15 +177,13 @@ export default function PrimaryDock({
   };
 
   const rememberChild = (child) => setSlotMemory((memory) => ({ ...memory, [child.slotId]: child.id }));
-
-  const chooseChild = (child, { keepOpen = false } = {}) => {
+  // Click and keyboard take the exact same runChild path (record/preset logic
+  // untouched). Style-capable tools make the Extended dock replace this bar
+  // (see useDockView); nothing here collapses anything.
+  const chooseChild = (child) => {
     rememberChild(child);
     runChild(child);
-    if (!keepOpen) collapseDock();
   };
-
-  // Keyboard shortcuts take the exact same runChild path as a click. The dock
-  // collapses via the active-tool effect, which deliberately never steals focus.
   const chooseChildFromKeyboard = (child) => {
     rememberChild(child);
     runChild(child);
@@ -381,189 +211,48 @@ export default function PrimaryDock({
     return installShortcutListener(window, handler);
   }, [apiRef, platform]);
 
-  const rememberedChild = (slot) => findChild(slotMemory[slot.id]) || slot.tools[0];
+  // Only ONE dock lives in the bottom-center slot. Hooks above keep running
+  // (shortcuts, custom tools); this bar just does not render while extended.
+  if (dockView === "extended") return null;
 
-  const handleSlotClick = (slot, event) => {
-    const child = rememberedChild(slot);
-    const isTouchLike = event.nativeEvent?.pointerType ? event.nativeEvent.pointerType !== "mouse" : !canHover();
-    if (isGroupedSlot(slot) && isTouchLike) {
-      // Touch / pen: activate the remembered tool (when it is a persistent tool)
-      // AND open the child rail pinned. Presets/actions are never re-fired by a tap.
-      openRail(slot.id, { pinned: true });
-      if (isPersistentTool(child)) { runChild(child); }
-      return;
-    }
-    chooseChild(child);
-  };
-
-  /* ---------------------------------------------------------------- slot pointer handlers (mouse only) */
-  const handleSlotPointerEnter = (slot, event) => {
-    if (event.pointerType !== "mouse") return;
-    clearTimer(closeTimerRef);
-    if (isGroupedSlot(slot)) {
-      clearTimer(tooltipTimerRef);
-      setTooltip(null);
-      clearTimer(openTimerRef);
-      if (openSlotRef.current === slot.id) return;
-      // Sliding from one grouped slot to another opens instantly.
-      const delay = openSlotRef.current ? 0 : CHILD_OPEN_INTENT_MS;
-      if (delay === 0) { openRail(slot.id); return; }
-      openTimerRef.current = window.setTimeout(() => { openTimerRef.current = null; openRail(slot.id); }, delay);
-      return;
-    }
-    // Single slot: close any open rail, then show its tooltip after 180ms.
-    clearTimer(openTimerRef);
-    if (openSlotRef.current) scheduleRailClose();
-    clearTimer(tooltipTimerRef);
-    const button = slotButtonRefs.current[slot.id];
-    const nav = navRef.current;
-    if (!button || !nav) return;
-    const top = Math.round(button.getBoundingClientRect().top - nav.getBoundingClientRect().top - nav.clientTop + button.offsetHeight / 2);
-    tooltipTimerRef.current = window.setTimeout(() => {
-      tooltipTimerRef.current = null;
-      if (!openSlotRef.current) setTooltip({ label: tooltipLabelWithShortcuts(slot.tools[0], platform), top });
-    }, SINGLE_TOOLTIP_DELAY_MS);
-  };
-  const handleSlotPointerLeave = (slot, event) => {
-    if (event.pointerType !== "mouse") return; // touch "leaves" right after a tap
-    clearTimer(openTimerRef);
-    clearTimer(tooltipTimerRef);
-    setTooltip(null);
-    if (isGroupedSlot(slot) && openSlotRef.current === slot.id) scheduleRailClose();
-  };
-
-  /* ---------------------------------------------------------------- keyboard */
-  const focusSlotByOffset = (slotId, offset) => {
-    const ids = DOCK_SLOTS.map((slot) => slot.id);
-    const next = ids[(ids.indexOf(slotId) + offset + ids.length) % ids.length];
-    slotButtonRefs.current[next]?.focus();
-  };
-  const handleSlotKeyDown = (slot, event) => {
-    if (isGroupedSlot(slot) && (event.key === "Enter" || event.key === "ArrowRight")) {
-      event.preventDefault();
-      openRail(slot.id, { pinned: true });
-      window.requestAnimationFrame(() => navRef.current?.querySelector(".sketchizi-tool-sidebar-child-rail button")?.focus());
-    } else if (event.key === "ArrowDown") { event.preventDefault(); focusSlotByOffset(slot.id, 1); }
-    else if (event.key === "ArrowUp") { event.preventDefault(); focusSlotByOffset(slot.id, -1); }
-  };
-  const handleChildKeyDown = (slot, event) => {
-    const buttons = [...event.currentTarget.parentElement.querySelectorAll("button")];
-    const index = buttons.indexOf(event.currentTarget);
-    if (event.key === "ArrowDown") { event.preventDefault(); buttons[(index + 1) % buttons.length]?.focus(); }
-    else if (event.key === "ArrowUp") { event.preventDefault(); buttons[(index - 1 + buttons.length) % buttons.length]?.focus(); }
-    else if (event.key === "ArrowLeft") {
-      event.preventDefault();
-      closeRail();
-      slotButtonRefs.current[slot.id]?.focus();
-    }
-  };
-
-  useEffect(() => {
-    if (!openSlotId) return undefined;
-    const reposition = () => measureRailTop(openSlotId);
-    window.addEventListener("resize", reposition);
-    return () => window.removeEventListener("resize", reposition);
-  }, [openSlotId]);
   return (
     <nav
-      ref={navRef}
-      className={`sketchizi-tool-sidebar${isDarkTheme ? " is-dark" : ""}${nativeMenuOpen ? " is-menu-open" : ""}${expanded ? " is-expanded" : ""}`}
+      className={`sketchizi-tool-sidebar sk-primary-dock${isDarkTheme ? " is-dark" : ""}${nativeMenuOpen ? " is-menu-open" : ""}`}
       aria-label="Drawing tools"
       aria-hidden={nativeMenuOpen}
       inert={nativeMenuOpen}
+      data-dock-view="primary"
       data-canvas-revision={canvasRevision}
-      onMouseEnter={hoverExpand}
-      onMouseLeave={hoverCollapse}
-      onBlurCapture={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget) && !pinnedRef.current) scheduleCollapse();
-      }}
     >
-      <div className="sketchizi-tool-sidebar-list" id="sketchizi-tool-sidebar-list" role="toolbar" aria-orientation="vertical" aria-label="All drawing tools" inert={!expanded}>
-        {DOCK_SLOTS.map((slot, slotIndex) => {
-          const grouped = isGroupedSlot(slot);
-          const isActive = activeSlotId === slot.id;
-          const shown = isActive && activeChild ? activeChild : rememberedChild(slot);
-          const label = grouped ? `${slot.label}: ${shown.label}` : shown.label;
+      <div className="sk-primary-dock-bar" role="toolbar" aria-orientation="horizontal" aria-label="All drawing tools">
+        {PRIMARY_BAR_ITEMS.map((item) => {
+          if (item.kind === "divider") return <span key={item.id} className="sk-primary-dock-divider" role="separator" aria-orientation="vertical" />;
+          const child = findChild(item.child);
+          // Shape/Arrow/Draw/Text light up for any variant in their slot; Image and
+          // Frame share a slot in the model but are separate buttons here.
+          const sharesSlot = child.slotId !== "media";
+          const active = Boolean(activeChild) && (activeChild.id === child.id || (sharesSlot && activeChild.slotId === child.slotId));
+          const labels = shortcutLabelsForTool(child.id, platform);
+          const shortcut = labels.find((label) => !label.includes("+")) || labels[0] || "";
           return (
-            <React.Fragment key={slot.id}>
-              <div className="tool-slot" data-slot={slot.id}>
-                <button
-                  type="button"
-                  ref={(node) => { slotButtonRefs.current[slot.id] = node; if (slotIndex === 0) firstSlotButtonRef.current = node; }}
-                  className={`sketchizi-tool-sidebar-button${isActive ? " is-active" : ""}${grouped ? " has-children" : ""}${openSlotId === slot.id ? " is-open" : ""}`}
-                  aria-label={label}
-                  aria-pressed={isActive}
-                  aria-haspopup={grouped ? "true" : undefined}
-                  aria-expanded={grouped ? openSlotId === slot.id : undefined}
-                  data-slot={slot.id}
-                  disabled={!canEdit}
-                  style={{ "--sk-i": slotIndex }}
-                  onClick={(event) => handleSlotClick(slot, event)}
-                  onPointerEnter={(event) => handleSlotPointerEnter(slot, event)}
-                  onPointerLeave={(event) => handleSlotPointerLeave(slot, event)}
-                  onKeyDown={(event) => handleSlotKeyDown(slot, event)}
-                >
-                  <DockIcon name={shown.id} />
-                </button>
-                {openSlotId === slot.id && grouped && (
-                  <div
-                    className="sketchizi-tool-sidebar-child-rail sub-dock"
-                    role="toolbar"
-                    aria-orientation="vertical"
-                    aria-label={`${slot.label} tools`}
-                    data-slot={slot.id}
-                    style={{ "--arrow-offset": `${railArrowOffset}px`, "--clamp-y": `${-railArrowOffset}px` }}
-                    onPointerEnter={(event) => { if (event.pointerType === "mouse") clearTimer(closeTimerRef); }}
-                    onPointerLeave={(event) => { if (event.pointerType === "mouse" && !pinnedRef.current) scheduleRailClose(); }}
-                  >
-                    {slot.tools.map((child) => {
-                      const isCurrent = activeChild?.id === child.id;
-                      return (
-                        <button
-                          key={child.id}
-                          type="button"
-                          className={`sketchizi-tool-sidebar-child${isCurrent ? " is-active" : ""}`}
-                          aria-label={child.label}
-                          aria-pressed={isCurrent}
-                          data-tool={child.id}
-                          data-tip={tooltipLabel(child)}
-                          data-shortcut-tail={tooltipShortcutText(child, platform) ? ` · ${tooltipShortcutText(child, platform)}` : undefined}
-                          aria-keyshortcuts={ariaKeyShortcuts(child.id, platform) || undefined}
-                          disabled={!canEdit}
-                          onClick={() => chooseChild(child)}
-                          onKeyDown={(event) => handleChildKeyDown(slot, event)}
-                        >
-                          <DockIcon name={child.id} />
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-              {sectionBreakAfter(slot, slotIndex) && <div className="sketchizi-tool-sidebar-divider" aria-hidden="true" />}
-            </React.Fragment>
+            <button
+              key={child.id}
+              type="button"
+              className={`sk-primary-dock-tool${active ? " is-active" : ""}`}
+              aria-label={`${item.label}${shortcut ? ` (${shortcut})` : ""}`}
+              aria-pressed={active}
+              aria-keyshortcuts={ariaKeyShortcuts(child.id, platform) || undefined}
+              title={tooltipLabelWithShortcuts(child, platform)}
+              data-tool={child.id}
+              disabled={!canEdit}
+              onClick={() => chooseChild(child)}
+            >
+              <DockIcon name={child.id} size={18} />
+              <span className="sk-primary-dock-label">{item.label}</span>
+              {shortcut && <kbd className="sk-primary-dock-kbd">{shortcut}</kbd>}
+            </button>
           );
         })}
-      </div>
-
-      {tooltip && !openSlotId && (
-        <div className="sketchizi-tool-sidebar-tooltip" role="tooltip" style={{ top: tooltip.top }}>{tooltip.label}</div>
-      )}
-
-      <div className="sketchizi-tool-sidebar-collapsed">
-        <button
-          type="button"
-          ref={activeButtonRef}
-          className="sketchizi-tool-sidebar-active"
-          aria-label={`Active tool: ${pillChild.label}. Expand drawing tools`}
-          aria-expanded={expanded}
-          aria-controls="sketchizi-tool-sidebar-list"
-          disabled={!canEdit}
-          onMouseEnter={hoverExpand}
-          onClick={handleExpandClick}
-        >
-          <DockIcon name={pillChild.id} />
-        </button>
       </div>
     </nav>
   );
