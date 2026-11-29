@@ -13,7 +13,7 @@
     "sync:eraser": "node scripts/sync-eraser-icons.mjs",
     "collaboration-server": "node server/collaboration-server.mjs",
     "test:networking": "node --test tests/networking.test.js",
-    "test:chapter-activity": "node --test tests/chapter-activity.test.js",
+    "test:chapter-activity": "node --test tests/chapter-activity.test.js tests/welcome-surface-guard.test.js",
     "test:catalog": "node --test tests/architecture-catalog.test.js",
     "test:chat": "node --test tests/chat-protocol.test.js",
     "test:sync": "node --import ./tests/register-sync-test-loader.mjs --test tests/collaboration-sync-characterization.test.js tests/collaboration-sync-core.test.js tests/sync-diagnostics.test.js",

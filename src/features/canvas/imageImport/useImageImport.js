@@ -5,6 +5,7 @@ import { putCachedFiles } from "../../workspace/binaryFileCache.js";
 import { enforcesImportLimit, formatBytes, isAdminUser, resolveMaxImageBytes } from "./imageSizePolicy.js";
 import { contentFileId, readAsDataURL } from "./imageFileUtils.js";
 import { optimizeImageToLimit, readImageDimensions } from "./imageCompression.js";
+import { isWelcomeSurfaceOpen, swallowIfWelcomeSurfaceOpen } from "../welcomeSurfaceGuard.js";
 import { IMAGE_PICKER_ACCEPT, INSERT_IMAGE_EVENT, extractImageFiles, fitImageToViewport } from "./imageImportModel.js";
 
 // A sleeping backend must never stall a drop or paste: after this long we fall
@@ -193,6 +194,7 @@ export function useImageImport({ apiRef, canvasRootRef, canEdit, viewModeEnabled
     const inEditable = (event) => event.target instanceof Element && !!event.target.closest(EDITABLE_SELECTOR);
 
     const onDrop = (event) => {
+      if (swallowIfWelcomeSurfaceOpen(event)) return;
       if (!enabledRef.current || !(event.target instanceof Element) || !event.target.closest(".excalidraw")) return;
       const files = extractImageFiles(event.dataTransfer?.files);
       if (!files.length) return; // not an image: leave .sketchizi/.excalidraw/SVG drops to Excalidraw
@@ -201,6 +203,7 @@ export function useImageImport({ apiRef, canvasRootRef, canEdit, viewModeEnabled
       importFiles(files, { clientX: event.clientX, clientY: event.clientY });
     };
     const onPaste = (event) => {
+      if (swallowIfWelcomeSurfaceOpen(event)) return;
       if (!enabledRef.current || promptOpenRef.current || !isVisible() || inEditable(event)) return;
       const files = extractImageFiles(event.clipboardData?.files);
       if (!files.length) return;
@@ -216,6 +219,7 @@ export function useImageImport({ apiRef, canvasRootRef, canEdit, viewModeEnabled
     // Excalidraw's native image shortcut ("9") would open its own, role-unaware picker.
     const onKeyDown = (event) => {
       if (event.key !== "9" || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      if (isWelcomeSurfaceOpen()) return;
       if (!enabledRef.current || promptOpenRef.current || !isVisible() || inEditable(event)) return;
       event.preventDefault();
       event.stopPropagation();
@@ -224,7 +228,7 @@ export function useImageImport({ apiRef, canvasRootRef, canEdit, viewModeEnabled
     };
     const onPointerMove = (event) => { pointerRef.current = { clientX: event.clientX, clientY: event.clientY }; };
     const onInsertImage = (event) => {
-      if (!enabledRef.current) return;
+      if (!enabledRef.current || isWelcomeSurfaceOpen()) return;
       event.preventDefault(); // tells the dispatcher this surface handled the request
       openPicker();
     };

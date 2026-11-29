@@ -77,6 +77,7 @@ import "./features/workspace/workspace.css";
 import "./styles/startup-canvas-chooser.css";
 import { getLocalDateString } from "./features/canvas/canvasStartDate.js";
 import { chapterActivityStore, createSceneObserver } from "./features/canvas/chapterActivity.js";
+import { attachWelcomeIngestGuard, elementsAddedSince } from "./features/canvas/welcomeSurfaceGuard.js";
 import { deleteDocument } from "./persistence.js";
 import "./styles/canvas-tabs.css";
 import "./styles/canvas-tabs-dock.css";
@@ -811,7 +812,42 @@ function App() {
     if (cloudSessionRef.current.active && !cloudDetachedRef.current) queueSketchSave(elements, appState);
   }, [collaborationCanEdit, handleExcalidrawChange, persistActiveCanvasSnapshot, queueSketchSave, syncStartupChooser]);
 
+  // Block paste/drop from reaching the canvas under the launch modal, and remember what the scene held when
+  // the modal opened so anything that still slips in while it is open can be removed on choice.
+  const chooserBaselineIdsRef = useRef(new Set());
+  useEffect(() => attachWelcomeIngestGuard(window), []);
+  useEffect(() => {
+    if (!startupChooserOpen) return;
+    const scene = apiRef.current?.getSceneElementsIncludingDeleted?.() || apiRef.current?.getSceneElements?.() || [];
+    chooserBaselineIdsRef.current = new Set(scene.map((element) => element.id));
+  }, [startupChooserOpen]);
+
+  // Infinity must start strictly blank: elements [], no selection, default viewport.
+  const resetActiveCanvasToBlank = useCallback(() => {
+    const api = apiRef.current;
+    const tabId = activeCanvasIdRef.current;
+    // Absorb the reset into the activity baseline so it never counts as an edit ("Created just now" stays).
+    sceneActivityObserverRef.current?.reset();
+    if (api?.updateScene) {
+      const all = api.getSceneElementsIncludingDeleted?.() || api.getSceneElements?.() || [];
+      const leaked = elementsAddedSince(chooserBaselineIdsRef.current, all).filter((element) => !element.isDeleted);
+      const leakedIds = new Set(leaked.map((element) => element.id));
+      api.updateScene({
+        ...(leaked.length ? { elements: all.filter((element) => !leakedIds.has(element.id)) } : {}),
+        appState: { selectedElementIds: {}, selectedGroupIds: {}, selectedLinearElement: null, scrollX: 0, scrollY: 0, zoom: { value: 1 } },
+        captureUpdate: CaptureUpdateAction.NEVER,
+      });
+      if (leaked.length) {
+        api.history?.clear?.();
+        // Persist the clean scene so a refresh cannot bring the leaked element back.
+        queueSketchSave(api.getSceneElementsIncludingDeleted?.() || [], api.getAppState?.() || {});
+      }
+    }
+    chapterActivityStore.reset(tabId);
+  }, [queueSketchSave]);
+
   const chooseStartupCanvas = useCallback((mode) => {
+    const hadCanvasTab = canvasTabsRef.current.length > 0;
     startupChoiceMadeRef.current = true;
     // Closing the final tab leaves the workspace empty. Create a fresh canvas
     // when the user makes their next startup-canvas choice.
@@ -826,8 +862,9 @@ function App() {
       systemDesign.open();
       return;
     }
+    if (mode === "infinite" && hadCanvasTab) resetActiveCanvasToBlank();
     window.dispatchEvent(new CustomEvent("sketchizi:choose-canvas-mode", { detail: { mode } }));
-  }, [createCanvasTab, openTodoTab, setActiveCanvasTabType, systemDesign.open]);
+  }, [createCanvasTab, openTodoTab, resetActiveCanvasToBlank, setActiveCanvasTabType, systemDesign.open]);
 
   // "Open Local File" from the welcome screen: make sure a canvas exists, then
   // hand off to the normal file-open flow once its editor is mounted.

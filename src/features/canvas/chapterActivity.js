@@ -333,6 +333,12 @@ export const chapterActivityStore = {
     });
   },
 
+  /** A brand-new chapter reusing an id (e.g. the default "canvas-1") must not inherit a stale record. */
+  reset(id, createdAt = Date.now()) {
+    if (!id) return;
+    commit(id, { createdAt: new Date(createdAt).toISOString(), updatedAt: null, history: [] });
+  },
+
   historyForSave: (id) => (id ? load(id).history : []),
   forget(id) { memory.delete(id); try { window.localStorage.removeItem(KEY_PREFIX + id); } catch { /* ignore */ } version += 1; listeners.forEach((l) => l()); },
 };
