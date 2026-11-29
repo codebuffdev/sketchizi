@@ -48,7 +48,7 @@ export function writeSizeCache(sizes, storage = globalThis.localStorage) {
  * measurement of an already-loaded document, then the local size cache.
  */
 export function getDiagramBytes(diagram, cache = null) {
-  const stored = validBytes(diagram?.sizeBytes) ?? validBytes(diagram?.size_bytes) ?? validBytes(diagram?.document?.metadata?.sizeBytes);
+  const stored = validBytes(diagram?.sizeBytes) ?? validBytes(diagram?.serializedBytes) ?? validBytes(diagram?.size_bytes) ?? validBytes(diagram?.document?.metadata?.sizeBytes);
   if (stored !== null) return stored;
   const measured = computeDocumentBytes(diagram?.document);
   if (measured !== null) return measured;

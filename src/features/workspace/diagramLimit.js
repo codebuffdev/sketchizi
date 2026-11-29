@@ -35,6 +35,7 @@ export function describeDiagramLimitError(payload) {
     : "Your Cloud Workspace diagram limit has been reached.";
   const required = typeof payload?.requiredRole === "string" ? payload.requiredRole.toLowerCase() : "";
   const current = typeof payload?.currentRole === "string" ? payload.currentRole.toLowerCase() : "";
+  if (/upgrade|\bpro\b/i.test(base)) return base; // the server text already explains the upgrade
   if (required && current && required !== current) return `${base} Upgrade from ${current.toUpperCase()} to ${required.toUpperCase()} for more diagrams.`;
   if (required && !current) return `${base} ${required.toUpperCase()} is required for more diagrams.`;
   return base;

@@ -15,12 +15,23 @@ export function isAdminUser(user) {
   return user?.role === "admin";
 }
 
+/** Pro (role/plan from /api/auth/me). The server owns Pro's real limit, so the client never guesses one. */
+export function isProUser(user) {
+  return String(user?.role ?? user?.plan ?? "").toLowerCase() === "pro";
+}
+
+const positiveBytes = (value) => {
+  const bytes = Number(value);
+  return value !== null && value !== undefined && value !== "" && Number.isFinite(bytes) && bytes > 0 ? Math.floor(bytes) : null;
+};
+
+// Order: admin (fixed) -> value the server sent -> Pro (no client cap; the server answers 413 with
+// document_too_large if it is exceeded) -> 2 MB for everyone else.
 export function resolveMaxImageBytes(user) {
   if (isAdminUser(user)) return ADMIN_MAX_IMAGE_SIZE;
-  const configured = Number(user?.limits?.maxImageSizeBytes);
-  return Number.isFinite(configured) && configured > 0
-    ? Math.floor(configured)
-    : DEFAULT_STANDARD_MAX_IMAGE_SIZE;
+  const configured = positiveBytes(user?.limits?.maxImageSizeBytes);
+  if (configured !== null) return configured;
+  return isProUser(user) ? Infinity : DEFAULT_STANDARD_MAX_IMAGE_SIZE;
 }
 
 /** "6.4 MB", "4 MB", "812 KB", "0 B". Binary units, one decimal, trailing .0 dropped. */
@@ -50,10 +61,11 @@ export function enforcesImportLimit(storageMode) {
   return storageMode !== STORAGE_MODE_LOCAL;
 }
 
-/** Limit for a Cloud Workspace account from /limits: admin 4 MB, otherwise plan value or 2 MB. */
+/** Limit for a Cloud Workspace account from /limits: admin 4 MB, otherwise the server's value, Pro unlimited client-side, else 2 MB. */
 export function resolveCloudLimitBytes(limits) {
-  return resolveMaxImageBytes({
-    role: limits?.admin ? "admin" : "user",
-    limits: { maxImageSizeBytes: limits?.maxImageSizeBytes },
-  });
+  if (limits?.admin) return ADMIN_MAX_IMAGE_SIZE;
+  // maxDocumentBytes is the whole-document cap /limits should report; maxImageSizeBytes is the older name.
+  const configured = positiveBytes(limits?.maxDocumentBytes) ?? positiveBytes(limits?.maxImageSizeBytes);
+  if (configured !== null) return configured;
+  return isProUser({ role: limits?.role }) ? Infinity : DEFAULT_STANDARD_MAX_IMAGE_SIZE;
 }
