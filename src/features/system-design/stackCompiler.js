@@ -5,7 +5,7 @@ const quote = (value) => JSON.stringify(String(value ?? ""));
 function stackServiceNames(nodes) {
   const names = serviceNames(nodes);
   const used = new Set();
-  const canonical = { sql: "postgres", "read-replica": "postgres-read-replica", queue: "kafka", pubsub: "nats", warehouse: "clickhouse", "stream-processor": "flink", "websocket-gateway": "websocket-gateway", "external-api": "external-api-proxy" };
+  const canonical = { sql: "postgres", "read-replica": "postgres-read-replica", queue: "kafka", "stream-broker": "kafka", "retry-queue": "rabbitmq", "write-behind-cache": "redis-write-behind", "sharded-store": "cockroachdb", "timeseries-store": "timescaledb", "graph-database": "neo4j", "vector-database": "qdrant", "cold-storage": "cold-storage", "edge-compute": "edge-workers", pubsub: "nats", warehouse: "clickhouse", "stream-processor": "flink", "websocket-gateway": "websocket-gateway", "external-api": "external-api-proxy" };
   for (const node of nodes) {
     const base = canonical[node.kind] || names.get(node.id);
     let name = base;
@@ -16,7 +16,7 @@ function stackServiceNames(nodes) {
   }
   return names;
 }
-const volumePath = (kind) => ({ sql: "/var/lib/postgresql/data", "read-replica": "/var/lib/postgresql/data", nosql: "/data/db", redis: "/data", queue: "/bitnami/kafka", pubsub: "/data", warehouse: "/var/lib/clickhouse", search: "/usr/share/opensearch/data", "object-storage": "/data" }[kind] || null);
+const volumePath = (kind) => ({ sql: "/var/lib/postgresql/data", "read-replica": "/var/lib/postgresql/data", nosql: "/data/db", redis: "/data", queue: "/bitnami/kafka", pubsub: "/data", warehouse: "/var/lib/clickhouse", search: "/usr/share/opensearch/data", "object-storage": "/data", "write-behind-cache": "/data", "retry-queue": "/var/lib/rabbitmq", "stream-broker": "/bitnami/kafka", "sharded-store": "/cockroach/cockroach-data", "timeseries-store": "/var/lib/postgresql/data", "graph-database": "/data", "vector-database": "/qdrant/storage", "cold-storage": "/data" }[kind] || null);
 const dependencyEnv = (target, name) => {
   const port = Number(target.port) || ({ sql: 5432, redis: 6379, queue: 9092 }[target.kind] || 80);
   if (target.kind === "sql") return ["DATABASE_URL", `postgresql://${name}:5432/app`];
@@ -31,6 +31,14 @@ const dependencyEnv = (target, name) => {
   if (target.kind === "nosql") return ["MONGODB_URL", `mongodb://${name}:${port}/app`];
   if (target.kind === "search") return ["SEARCH_URL", `http://${name}:${port}`];
   if (target.kind === "object-storage") return ["OBJECT_STORAGE_URL", `http://${name}:${port}`];
+  if (target.kind === "stream-broker") return ["KAFKA_BROKERS", `${name}:${port}`];
+  if (target.kind === "retry-queue") return ["AMQP_URL", `amqp://${name}:${port}`];
+  if (target.kind === "write-behind-cache") return ["WRITE_BEHIND_REDIS_URL", `redis://${name}:${port}`];
+  if (target.kind === "sharded-store") return ["SHARDED_DB_URL", `postgresql://${name}:${port}/app`];
+  if (target.kind === "timeseries-store") return ["TIMESERIES_DB_URL", `postgresql://${name}:${port}/app`];
+  if (target.kind === "graph-database") return ["GRAPH_DB_URL", `bolt://${name}:${port}`];
+  if (target.kind === "vector-database") return ["VECTOR_DB_URL", `http://${name}:${port}`];
+  if (target.kind === "cold-storage") return ["COLD_STORAGE_URL", `http://${name}:${port}`];
   return null;
 };
 

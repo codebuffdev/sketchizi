@@ -1,10 +1,10 @@
 // Deterministic distributed-systems traffic model. Pure: graph + load -> telemetry.
-import { getPrimitive } from "./primitives.js";
+import { BROKER_KINDS, getPrimitive } from "./primitives.js";
 
 export const LOAD_PRESETS = Object.freeze([1000, 10000, 50000]);
 export const HEALTHY_MAX = 0.75;
 export const MAX_HOPS = 12;
-export const INGRESS_KINDS = Object.freeze(new Set(["client", "cdn", "dns", "api-gateway", "load-balancer"]));
+export const INGRESS_KINDS = Object.freeze(new Set(["client", "cdn", "dns", "edge-compute", "api-gateway", "load-balancer"]));
 
 const clamp01 = (value) => Math.min(1, Math.max(0, Number.isFinite(Number(value)) ? Number(value) : 0));
 const round = (value, digits = 1) => {
@@ -90,7 +90,7 @@ export function simulateTraffic({ nodes = [], edges = [], totalRps = 0 } = {}) {
   const { byId, valid, outgoing, order, cycles, depthWarnings, skipped } = graph;
   const isEntry = (node) => node.entry ?? getPrimitive(node.kind)?.entry ?? false;
   const isCache = (node) => node.cache ?? getPrimitive(node.kind)?.cache ?? false;
-  const isQueue = (node) => node.kind === "queue";
+  const isQueue = (node) => BROKER_KINDS.has(node.kind);
   const isPubSub = (node) => node.kind === "pubsub";
   const isExternalApi = (node) => node.kind === "external-api";
   const isBalancer = (node) => node.kind === "load-balancer" || node.kind === "api-gateway";

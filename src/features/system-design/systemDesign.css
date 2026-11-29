@@ -1,6 +1,7 @@
 /* Sketchizi System Design Studio. Palette: slate / emerald / amber (+ red only for overloaded/down). */
 .sd-root {
   --sd-slate: #64748b; --sd-emerald: #059669; --sd-amber: #d97706; --sd-red: #dc2626;
+  --sd-sky: #0284c7; --sd-teal: #0d9488; --sd-orange: #ea580c; --sd-rose: #e11d48;
   --sd-text: #1e293b; --sd-text-2: #64748b; --sd-border: #e2e8f0; --sd-surface: rgba(255,255,255,.86);
   --sd-card: #ffffff; --sd-soft: #f1f5f9; --sd-shadow: 0 8px 28px rgba(15,23,42,.10), 0 1px 3px rgba(15,23,42,.08);
 
@@ -30,6 +31,7 @@
 .sd-root :focus-visible { outline: 2px solid var(--sd-emerald); outline-offset: 2px; }
 .sd-icon { display: block; flex: none; }
 .sd-prim-icon.is-slate { color: var(--sd-slate); } .sd-prim-icon.is-emerald { color: var(--sd-emerald); } .sd-prim-icon.is-amber { color: var(--sd-amber); }
+.sd-prim-icon.is-sky { color: var(--sd-sky); } .sd-prim-icon.is-teal { color: var(--sd-teal); } .sd-prim-icon.is-orange { color: var(--sd-orange); } .sd-prim-icon.is-rose { color: var(--sd-rose); }
 .sd-divider { width: 1px; height: 20px; margin: 0 4px; background: var(--sd-border); flex: none; }
 .sd-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 9px; color: var(--sd-text-2); flex: none; }
 .sd-icon-btn:hover:not(:disabled) { background: var(--sd-soft); color: var(--sd-text); }
@@ -148,6 +150,7 @@
 .sd-seg-mini button.is-active:not(.sd-swatch) { background: var(--sd-card); color: var(--sd-text); font-weight: 600; box-shadow: 0 1px 2px rgba(15,23,42,.14); }
 .sd-seg-mini .is-health-degraded.is-active { color: var(--sd-amber) !important; } .sd-seg-mini .is-health-down.is-active { color: var(--sd-red) !important; } .sd-seg-mini .is-health-healthy.is-active { color: var(--sd-emerald) !important; }
 .sd-swatch { width: 18px; height: 18px; border-radius: 50%; margin: 3px; background: var(--sd-slate) !important; } .sd-swatch.is-emerald { background: var(--sd-emerald) !important; } .sd-swatch.is-amber { background: var(--sd-amber) !important; }
+.sd-swatch.is-sky { background: var(--sd-sky) !important; } .sd-swatch.is-teal { background: var(--sd-teal) !important; } .sd-swatch.is-orange { background: var(--sd-orange) !important; } .sd-swatch.is-rose { background: var(--sd-rose) !important; }
 .sd-swatch.is-active { box-shadow: 0 0 0 2px var(--sd-card), 0 0 0 4px currentColor; color: var(--sd-text-2); }
 
 /* Drawer: closed by default, opened only by YAML / Inspect. Stops short of Sketchizi's right header rail and the dock. */
@@ -597,3 +600,27 @@
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
 }
 
+
+
+/* ---------- Annotation nodes: Section (grouping frame, behind everything) and Note (sticky card) ---------- */
+.sd-annot { --sd-tone-rgb: 100, 116, 139; position: absolute; box-sizing: border-box; pointer-events: none; }
+.sd-annot.is-slate { --sd-tone-rgb: 100, 116, 139; } .sd-annot.is-emerald { --sd-tone-rgb: 5, 150, 105; } .sd-annot.is-amber { --sd-tone-rgb: 217, 119, 6; }
+.sd-annot.is-sky { --sd-tone-rgb: 2, 132, 199; } .sd-annot.is-teal { --sd-tone-rgb: 13, 148, 136; } .sd-annot.is-orange { --sd-tone-rgb: 234, 88, 12; } .sd-annot.is-rose { --sd-tone-rgb: 225, 29, 72; }
+
+.sd-section { border: 1.5px dashed rgba(var(--sd-tone-rgb), .6); border-radius: 18px; background: rgba(var(--sd-tone-rgb), .06); }
+.sd-section.is-selected { border-style: solid; background: rgba(var(--sd-tone-rgb), .09); }
+.sd-section-tab { position: absolute; left: 14px; top: 0; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 6px; max-width: calc(100% - 28px); padding: 3px 10px 3px 8px; border-radius: 999px; background: var(--sd-card); border: 1px solid rgba(var(--sd-tone-rgb), .55); color: rgb(var(--sd-tone-rgb)); }
+.sd-section-title { font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--sd-text); }
+
+.sd-note { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 12px; border-radius: 10px; border: 1px solid rgba(var(--sd-tone-rgb), .5); border-top: 4px solid rgb(var(--sd-tone-rgb));
+  background: linear-gradient(rgba(var(--sd-tone-rgb), .13), rgba(var(--sd-tone-rgb), .13)), var(--sd-card); box-shadow: 0 6px 16px rgba(15, 23, 42, .12), 0 1px 2px rgba(15, 23, 42, .1); overflow: visible; }
+.sd-note.is-selected { box-shadow: 0 0 0 2px rgba(var(--sd-tone-rgb), .35), 0 6px 16px rgba(15, 23, 42, .12); }
+.sd-note.is-drop-target { box-shadow: 0 0 0 3px rgba(5, 150, 105, .22), 0 0 0 7px rgba(5, 150, 105, .08); }
+.sd-note-head { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 0 0 auto; }
+.sd-note-title { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sd-note-body { flex: 1 1 auto; min-height: 0; overflow: hidden; font-size: 12.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--sd-text); }
+.sd-note-body.is-empty { color: var(--sd-text-2); font-style: italic; }
+.sd-note-input { pointer-events: auto; flex: 1 1 auto; min-height: 0; width: 100%; box-sizing: border-box; resize: none; font: inherit; font-size: 12.5px; line-height: 1.45; color: var(--sd-text); background: var(--sd-card); border: 1px solid var(--sd-emerald); border-radius: 6px; padding: 4px 6px; }
+.sd-annot .sd-label-input { font-size: 11.5px; }
+.sd-annot .sd-port { pointer-events: none; }
+.sd-annot .sd-port.is-visible { pointer-events: auto; }

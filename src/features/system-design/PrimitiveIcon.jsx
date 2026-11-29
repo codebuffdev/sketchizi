@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { ICON_SHAPES, ICON_TAGS } from "./primitiveIconShapes.js";
-import { getPrimitive } from "./primitives.js";
+import { CATEGORY_BY_ID, getPrimitive } from "./primitives.js";
 
 const TAGS = { path: "path", rect: "rect", circle: "circle", ellipse: "ellipse", polyline: "polyline", polygon: "polygon" };
 
@@ -24,4 +24,15 @@ export const Icon = memo(function Icon({ name, size = 16, className = "" }) {
 export function PrimitiveIcon({ kind, accent, size = 16, className = "" }) {
   const primitive = getPrimitive(kind);
   return <Icon name={primitive?.icon || "cpu"} size={size} className={`sd-prim-icon is-${accent || primitive?.accent || "slate"} ${className}`.trim()} />;
+}
+
+/** 24x24 rounded-square (6px radius) palette badge: category-tinted fill + border, 16px glyph inside. Colours live in systemDesignPalette.css. */
+export function PaletteBadge({ kind, className = "" }) {
+  const primitive = getPrimitive(kind);
+  const tone = CATEGORY_BY_ID[primitive?.category]?.tone || "slate";
+  return (
+    <span className={`sd-pal-badge is-${tone} ${className}`.trim()} data-kind={kind} aria-hidden="true">
+      <Icon name={primitive?.icon || "cpu"} size={16} />
+    </span>
+  );
 }

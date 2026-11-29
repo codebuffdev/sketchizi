@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ACCENTS, HEALTH_OVERRIDES, PROTOCOLS } from "./primitives.js";
+import { ACCENTS, HEALTH_OVERRIDES, PROTOCOLS, getPrimitive, isAnnotationKind } from "./primitives.js";
 import { formatRps } from "./trafficSimulator.js";
 import { nodeYaml } from "./yamlPreview.js";
 
@@ -43,12 +43,13 @@ export default function ContextualInspectorDrawer({ selection, mode, simulation,
   const item = selection?.item || null;
   const isNode = selection?.kind === "node";
   const isEdge = selection?.kind === "edge";
+  const isAnnotation = isNode && isAnnotationKind(item.kind); // Note / Section: label, colour and text only
   const telemetry = isNode ? simulation?.nodes[item.id] : null;
   const edgeLive = isEdge ? simulation?.edges[item.id] : null;
   const hasLiveTelemetry = Boolean(simulate || Number(telemetry?.incomingRps) > 0);
   const yamlMode = yamlKind || (mode === "compose" ? "compose" : "k8s");
   const yamlFile = YAML_KINDS.find((k) => k.id === yamlMode)?.file;
-  const yamlText = isNode ? nodeYaml(yamlMode, item) || "# External node — no container image." : "";
+  const yamlText = isNode && !isAnnotation ? nodeYaml(yamlMode, item) || "# External node — no container image." : "";
   const activeTab = isNode ? tab : "config"; // connectors have no manifest, so no tabs
   const patchNode = (partial, transient = false) => actions.updateNodeMeta(item.id, partial, { transient });
   const toggleLabel = isNode ? "YAML" : "Inspect";
@@ -74,16 +75,20 @@ export default function ContextualInspectorDrawer({ selection, mode, simulation,
             {item.customIcon?.src ? <img className="sd-context-custom-icon" src={item.customIcon.src} alt={item.customIcon.name || ""} /> : <PrimitiveIcon kind={item.kind} accent={item.accent} />}
             <input className="sd-inline-input" aria-label="Label" value={item.label} maxLength={60} disabled={!canEdit}
               onChange={(e) => patchNode({ label: e.target.value }, true)} onBlur={(e) => patchNode({ label: e.target.value.trim() || item.label })} onKeyDown={(e) => e.stopPropagation()} />
-            <button type="button" className="sd-icon-assign-btn" disabled={!canEdit}
-              title="Insert or change tech icon" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onOpenIconLibrary?.(item); }}>Icon +</button>
-            {item.customIcon && <button type="button" className="sd-icon-reset-btn" disabled={!canEdit}
+            {isAnnotation && item.kind === "note" && (
+              <input className="sd-inline-input sd-note-text-input" aria-label="Note text" placeholder="Note text" value={item.text || ""} maxLength={600} disabled={!canEdit}
+                onChange={(e) => patchNode({ text: e.target.value }, true)} onBlur={(e) => patchNode({ text: e.target.value })} onKeyDown={(e) => e.stopPropagation()} />
+            )}
+            {!isAnnotation && <button type="button" className="sd-icon-assign-btn" disabled={!canEdit}
+              title="Insert or change tech icon" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onOpenIconLibrary?.(item); }}>Icon +</button>}
+            {!isAnnotation && item.customIcon && <button type="button" className="sd-icon-reset-btn" disabled={!canEdit}
               title="Reset to primitive icon" onClick={() => patchNode({ customIcon: null })}>Reset icon</button>}
           </>
         ) : (
           <span className="sd-pill-title">Connector</span>
         )}
 
-        {isNode && <>
+        {isNode && !isAnnotation && <>
           <span className="sd-divider" aria-hidden="true" />
           <div className="sd-replica-stepper" role="group" aria-label="Replicas">
             <span>Replicas</span>
@@ -97,7 +102,12 @@ export default function ContextualInspectorDrawer({ selection, mode, simulation,
 
         <span className="sd-divider" aria-hidden="true" />
 
-        {isNode ? (
+        {isAnnotation ? (
+          <div className="sd-seg-mini" role="radiogroup" aria-label="Accent">
+            {ACCENTS.map((a) => <button key={a} type="button" role="radio" aria-checked={item.accent === a} aria-label={a} title={a} disabled={!canEdit}
+              className={`sd-swatch is-${a}${item.accent === a ? " is-active" : ""}`} onClick={() => patchNode({ accent: a })} />)}
+          </div>
+        ) : isNode ? (
           <div className="sd-seg-mini" role="radiogroup" aria-label="Health override">
             {HEALTH_OVERRIDES.map((h) => <button key={h} type="button" role="radio" aria-checked={item.health === h} disabled={!canEdit}
               className={`is-health-${h}${item.health === h ? " is-active" : ""}`} onClick={() => patchNode({ health: h })}>{HEALTH_LABEL[h]}</button>)}
@@ -120,10 +130,10 @@ export default function ContextualInspectorDrawer({ selection, mode, simulation,
 
         <span className="sd-divider" aria-hidden="true" />
 
-        <button type="button" className={`sd-pill-toggle${open ? " is-active" : ""}`} aria-expanded={open} aria-controls="sd-inspector-drawer"
+        {!isAnnotation && <button type="button" className={`sd-pill-toggle${open ? " is-active" : ""}`} aria-expanded={open} aria-controls="sd-inspector-drawer"
           onClick={() => onOpenInspector?.(isNode ? "yaml" : "config")}>
           {toggleLabel}<Icon name={open ? "chevronUp" : "chevronDown"} size={14} />
-        </button>
+        </button>}
         <button type="button" className="sd-icon-btn is-danger" aria-label="Delete" title="Delete" disabled={!canEdit || !selection} onClick={actions.deleteSelection}>
           <Icon name="trash" />
         </button>
@@ -141,7 +151,7 @@ export default function ContextualInspectorDrawer({ selection, mode, simulation,
               <button type="button" className="sd-icon-btn" aria-label="Close inspector" title="Close" onClick={onClose}><Icon name="close" /></button>
             </span>
           </header>
-          {isNode && (
+          {isNode && !isAnnotation && (
             <div className="sd-inspector-tabs" role="tablist" aria-label="Inspector sections">
               {DRAWER_TABS.map((t) => (
                 <button key={t.id} type="button" role="tab" id={`sd-tab-${t.id}`} aria-selected={tab === t.id} aria-controls={`sd-panel-${t.id}`}
@@ -156,6 +166,16 @@ export default function ContextualInspectorDrawer({ selection, mode, simulation,
               <div className="sd-readouts">
                 <div><small>Simulation</small><b className="sd-mono">{simulate ? "Running" : "Idle"}</b></div>
                 <div><small>Selected item</small><b className="sd-mono">None</b></div>
+              </div>
+            </div>
+          ) : isAnnotation ? (
+            <div className="sd-drawer-body" role="tabpanel" id="sd-panel-config">
+              <p className="sd-hint">{item.kind === "section" ? "A Section groups related components. It stays behind nodes and connectors and is not part of the simulation or the Compose / Kubernetes export." : "A Note annotates the diagram. It can be connected to a component, but it is not part of the simulation or the Compose / Kubernetes export."}</p>
+              <div className="sd-field"><span>Accent</span>
+                <div className="sd-seg-mini" role="radiogroup" aria-label="Accent">
+                  {ACCENTS.map((a) => <button key={a} type="button" role="radio" aria-checked={item.accent === a} aria-label={a} title={a} disabled={!canEdit}
+                    className={`sd-swatch is-${a}${item.accent === a ? " is-active" : ""}`} onClick={() => patchNode({ accent: a })} />)}
+                </div>
               </div>
             </div>
           ) : isNode && activeTab === "yaml" ? (
@@ -212,7 +232,7 @@ export default function ContextualInspectorDrawer({ selection, mode, simulation,
                   </label>
                   <Slider label="Replicas" value={item.replicas} min={0} max={20} disabled={!canEdit} onLive={(v) => patchNode({ replicas: v }, true)} onCommit={(v) => patchNode({ replicas: v })} />
                   <Slider label="Capacity / replica (RPS)" value={item.capacityPerReplica} min={100} max={50000} step={100} disabled={!canEdit} format={(v) => formatRps(v)} onLive={(v) => patchNode({ capacityPerReplica: v }, true)} onCommit={(v) => patchNode({ capacityPerReplica: v })} />
-                  {(item.kind === "redis" || item.kind === "cdn") && (
+                  {(item.kind === "redis" || item.kind === "cdn" || getPrimitive(item.kind)?.cache) && (
                     <Slider label="Cache hit rate" value={Math.round(item.cacheHitRate * 100)} min={0} max={100} disabled={!canEdit} format={(v) => `${v}%`} onLive={(v) => patchNode({ cacheHitRate: v / 100 }, true)} onCommit={(v) => patchNode({ cacheHitRate: v / 100 })} />
                   )}
                   <div className="sd-field"><span>Accent</span>

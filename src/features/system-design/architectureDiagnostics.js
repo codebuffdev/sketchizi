@@ -1,4 +1,5 @@
 import { formatRps } from "./trafficSimulator.js";
+import { getPrimitive } from "./primitives.js";
 
 export function deriveArchitectureDiagnostic(nodes = [], simulation = null, edges = []) {
   if (!simulation || !nodes.length) return null;
@@ -93,7 +94,7 @@ export function deriveArchitectureDiagnostic(nodes = [], simulation = null, edge
     .sort((a, b) => b.metrics.incomingRps - a.metrics.incomingRps)[0];
   if (singlePoint) return { tone: "warning", message: `Single Point of Failure: ${singlePoint.node.label} has ${singlePoint.node.replicas} replica under ${formatRps(singlePoint.metrics.incomingRps)}/s load — add a replica.` };
 
-  const cacheNodes = nodes.filter((node) => node.kind === "redis" || node.kind === "cdn" || node.cache);
+  const cacheNodes = nodes.filter((node) => node.kind === "redis" || node.kind === "cdn" || node.cache || getPrimitive(node.kind)?.cache);
   const hit = cacheNodes.reduce((sum, node) => sum + (simulation.nodes[node.id]?.shieldedRps || 0), 0);
   const incoming = cacheNodes.reduce((sum, node) => sum + (simulation.nodes[node.id]?.incomingRps || 0), 0);
   const shield = incoming ? Math.round((hit / incoming) * 100) : 0;

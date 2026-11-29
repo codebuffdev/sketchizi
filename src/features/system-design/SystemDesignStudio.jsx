@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import TopWorkspaceBar from "./TopWorkspaceBar.jsx";
 import SystemDesignNodeOverlay from "./SystemDesignNodeOverlay.jsx";
 import ContextualInspectorDrawer from "./ContextualInspectorDrawer.jsx";
-import { readGraph, isSystemDesignEdge } from "./sceneModel.js";
+import { readGraph, infraGraph, isSystemDesignEdge } from "./sceneModel.js";
 import { simulateTraffic } from "./trafficSimulator.js";
 import { deriveArchitectureDiagnostic } from "./architectureDiagnostics.js";
 import "./systemDesign.css";
@@ -22,13 +22,16 @@ export default function SystemDesignStudio({ workspace, isDarkTheme, onOpenIconL
 
   const getHost = useCallback(() => rootRef.current?.parentElement?.querySelector(".excalidraw") || null, []);
   const graph = useMemo(() => readGraph(snapshot.elements), [snapshot.elements]);
+  // Notes and Sections are drawn on the canvas but are not infrastructure: the simulator, diagnostics and the
+  // Compose / Kubernetes export only ever see this infrastructure slice.
+  const infra = useMemo(() => infraGraph(graph), [graph]);
   const simulation = useMemo(
-    () => simulateTraffic({ nodes: graph.nodes, edges: graph.edges, totalRps: simulate ? loadRps : 0 }),
-    [simulate, graph, loadRps],
+    () => simulateTraffic({ nodes: infra.nodes, edges: infra.edges, totalRps: simulate ? loadRps : 0 }),
+    [simulate, infra, loadRps],
   );
-  const hasManualLoad = graph.nodes.some((node) => Number(node.manualRps) > 0);
+  const hasManualLoad = infra.nodes.some((node) => Number(node.manualRps) > 0);
   const showTelemetry = simulate || hasManualLoad;
-  const diagnostic = useMemo(() => deriveArchitectureDiagnostic(graph.nodes, simulation, graph.edges), [graph.nodes, simulation]);
+  const diagnostic = useMemo(() => deriveArchitectureDiagnostic(infra.nodes, simulation, infra.edges), [infra, simulation]);
 
   // Brief, non-blocking hint. Auto-dismisses; never steals focus or blocks the canvas.
   useEffect(() => {
@@ -39,7 +42,7 @@ export default function SystemDesignStudio({ workspace, isDarkTheme, onOpenIconL
 
   // Simulation is opt-in. With nothing on the canvas there is nothing to run, so say what to add instead of
   // flipping to an ON state that would just show RPS 0.
-  const hasNodes = graph.nodes.length > 0;
+  const hasNodes = infra.nodes.length > 0;
   const onSimulateChange = useCallback((next) => {
     if (next && !hasNodes) { setToast("Add a Client or Gateway node (or load a Blueprint) to simulate traffic."); return; }
     workspace.setSimulate(next);
@@ -86,7 +89,7 @@ export default function SystemDesignStudio({ workspace, isDarkTheme, onOpenIconL
       <TopWorkspaceBar mode={mode} onModeChange={workspace.setMode} simulate={simulate} onSimulateChange={onSimulateChange}
         loadRps={loadRps} onLoadChange={workspace.setLoadRps} onLoadBlueprint={actions.loadBlueprint} canEdit={canEdit} onClose={workspace.close}
         inspectorOpen={inspectorOpen} onToggleInspector={() => setInspectorOpen((value) => !value)}
-        nodes={graph.nodes} edges={graph.edges} diagnostic={showTelemetry ? diagnostic : null}
+        nodes={infra.nodes} edges={infra.edges} diagnostic={showTelemetry ? diagnostic : null}
         onOpenIconLibrary={onOpenIconLibrary} />
       {toast && <div className="sd-toast" role="status" aria-live="polite">{toast}</div>}
       <ContextualInspectorDrawer selection={selection} mode={mode} simulation={simulation} simulate={simulate} actions={actions} canEdit={canEdit}

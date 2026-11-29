@@ -18,7 +18,7 @@ test("native drawing and contextual docks remain visible for every selection in 
 
 test("standard canvas arrows are not mistaken for System Design orthogonal connectors", () => {
   const studio = read("SystemDesignStudio.jsx");
-  assert.match(studio, /import \{ readGraph, isSystemDesignEdge \} from "\.\/sceneModel\.js"/);
+  assert.match(studio, /import \{ readGraph, infraGraph, isSystemDesignEdge \} from "\.\/sceneModel\.js"/);
   assert.match(studio, /edge && isSystemDesignEdge\(selectedElement\)/);
 });
 

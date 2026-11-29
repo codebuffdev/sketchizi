@@ -44,7 +44,7 @@ test("corrupt metadata is sanitised, never trusted", () => {
   assert.equal(node.cacheHitRate, 1);
   assert.equal(node.accent, "emerald");
   assert.equal(node.protocol, "gRPC");
-  assert.equal(node.label, "Microservice");
+  assert.equal(node.label, "Service");
   el.customData[CUSTOM_KEY].meta = { kind: "bogus" };
   assert.equal(readNode(el), null);
 });

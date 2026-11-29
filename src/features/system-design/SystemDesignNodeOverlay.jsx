@@ -11,9 +11,12 @@ const stop = (event) => event.stopPropagation();
 
 // `margin` (scene px) widens the hit area so ports, which straddle the card edge, stay reachable: the pointer
 // is still "on" the node while it travels from the card body onto a port that sits half outside it.
-function nodeAt(nodes, point, excludeId, margin = 0) {
+// Sections are grouping frames drawn behind everything: they are never a hover / connector target, but a double-click
+// inside one still edits its title (`includeSections`).
+function nodeAt(nodes, point, excludeId, margin = 0, { includeSections = false } = {}) {
   for (let i = nodes.length - 1; i >= 0; i -= 1) {
     const n = nodes[i];
+    if (n.kind === "section" && !includeSections) continue;
     if (n.id !== excludeId && point.x >= n.x - margin && point.x <= n.x + n.width + margin && point.y >= n.y - margin && point.y <= n.y + n.height + margin) return n;
   }
   return null;
@@ -45,6 +48,26 @@ function LabelEditor({ initial, onDone }) {
         e.preventDefault();
         cancelled.current = e.key === "Escape";
         e.currentTarget.blur();
+      }} />
+  );
+}
+
+function NoteEditor({ initial, onDone }) {
+  const ref = useRef(null);
+  const cancelled = useRef(false);
+  useEffect(() => { ref.current?.focus({ preventScroll: true }); ref.current?.select(); }, []);
+  return (
+    <textarea ref={ref} className="sd-note-input" data-sketchizi-inline-editor aria-label="Note text" defaultValue={initial} maxLength={600}
+      onPointerDown={stop} onDoubleClick={stop}
+      onBlur={(e) => onDone(cancelled.current ? null : e.currentTarget.value)}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.nativeEvent.isComposing) return;
+        if (e.key === "Escape" || (e.key === "Enter" && (e.metaKey || e.ctrlKey))) {
+          e.preventDefault();
+          cancelled.current = e.key === "Escape";
+          e.currentTarget.blur();
+        }
       }} />
   );
 }
@@ -87,7 +110,7 @@ export default function SystemDesignNodeOverlay({ graph, simulation, mode, snaps
     const onLeave = () => setHoverId(null);
     const onDouble = (event) => {
       if (!canEdit) return;
-      const hit = nodeAt(nodesRef.current, toScene(event.clientX, event.clientY));
+      const hit = nodeAt(nodesRef.current, toScene(event.clientX, event.clientY), null, 0, { includeSections: true });
       if (!hit) return;
       event.stopPropagation(); // Keep Excalidraw from opening its own bound-text editor.
       event.preventDefault();
@@ -122,6 +145,14 @@ export default function SystemDesignNodeOverlay({ graph, simulation, mode, snaps
     const a = byId.get(edge.from); const b = byId.get(edge.to);
     return { edge, points: routeOrthogonal(a, edge.fromPort, b, edge.toPort) };
   }), [graph.edges, byId]);
+
+  // Commit (or cancel, when `value` is null) an inline edit: a Note edits its body text, every other node its label.
+  const finishEdit = (node, value) => {
+    setEditingId(null);
+    if (value === null || value === undefined) return;
+    if (node.kind === "note") { if (value !== node.text) actions.updateNodeMeta(node.id, { text: value }); return; }
+    if (value && value !== node.label) actions.updateNodeMeta(node.id, { label: value });
+  };
 
   const beginConnect = (event, node, port) => {
     if (!canEdit) return;
@@ -197,11 +228,35 @@ export default function SystemDesignNodeOverlay({ graph, simulation, mode, snaps
     };
   }, [canEdit, selectedIds, byId, hoverId, actions]);
 
+  // The four cardinal connector ports (Smart Connect). Sections are frames, not endpoints, so they get none.
+  const renderPorts = (node, showPorts, isDropTarget) => node.kind === "section" ? null : PORTS.map((port) => (
+    <button key={port} type="button" tabIndex={-1}
+      className={`sd-port is-${port}${showPorts ? " is-visible" : ""}${isDropTarget && dropPort === port ? " is-target" : ""}${armedConnect?.nodeId === node.id && (armedConnect.port === port || armedConnect.port == null) ? " is-armed" : ""}`}
+      aria-label={`${node.label} ${port} connector`}
+      onPointerEnter={() => setHoverId(node.id)}
+      onPointerDown={(e) => beginConnect(e, node, port)} onPointerMove={moveConnect} onPointerUp={endConnect} onPointerCancel={() => setDrag(null)} />
+  ));
+
+  const sections = graph.nodes.filter((node) => node.kind === "section");
+  const notes = graph.nodes.filter((node) => node.kind === "note");
+  const cards = graph.nodes.filter((node) => node.kind !== "section" && node.kind !== "note");
+
   const layerStyle = { transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom}) translate(${scrollX}px, ${scrollY}px)` };
 
   return (
     <div className="sd-overlay" aria-hidden={false}>
       <div className="sd-layer" style={layerStyle}>
+        {sections.map((node) => (
+          <div key={node.id} className={`sd-annot sd-section is-${node.accent}${selectedIds.includes(node.id) ? " is-selected" : ""}`}
+            style={{ left: node.x, top: node.y, width: node.width, height: node.height }} data-node-id={node.id} data-kind="section">
+            <span className="sd-section-tab">
+              <PrimitiveIcon kind="section" accent={node.accent} size={13} />
+              {editingId === node.id
+                ? <LabelEditor initial={node.label} onDone={(value) => finishEdit(node, value)} />
+                : <strong className="sd-section-title">{node.label}</strong>}
+            </span>
+          </div>
+        ))}
         <svg className="sd-edges" width="1" height="1" overflow="visible" aria-hidden="true">
           <defs>
             <marker id="sd-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
@@ -250,7 +305,7 @@ export default function SystemDesignNodeOverlay({ graph, simulation, mode, snaps
           );
         })}
 
-        {graph.nodes.map((node) => {
+        {cards.map((node) => {
           const telemetry = simulation?.nodes[node.id];
           const selected = selectedIds.includes(node.id);
           const isDropTarget = dropTarget?.id === node.id;
@@ -281,7 +336,9 @@ export default function SystemDesignNodeOverlay({ graph, simulation, mode, snaps
                     <span className="sd-node-icon-add" aria-hidden="true">+</span>
                   </button>
                   <div className="sd-node-title-wrap">
-                    <strong className="sd-node-label">{node.label}</strong>
+                    {editingId === node.id
+                      ? <LabelEditor initial={node.label} onDone={(value) => finishEdit(node, value)} />
+                      : <strong className="sd-node-label">{node.label}</strong>}
                     {density === "hero" && <span className="sd-node-hero-sub">{facets.sub}</span>}
                   </div>
                   {density !== "compact" && <span className={"sd-status sd-mono s-" + status}>{STATUS_LABEL[status] || "Idle"}</span>}
@@ -318,13 +375,26 @@ export default function SystemDesignNodeOverlay({ graph, simulation, mode, snaps
                   <div className="sd-node-hero-footer"><span>{runtimeMeta}</span><span>{capacity ? formatRps(capacity) + " RPS capacity" : "External workload"}</span></div>
                 </>}
               </div>
-              {PORTS.map((port) => (
-                <button key={port} type="button" tabIndex={-1}
-                  className={`sd-port is-${port}${showPorts ? " is-visible" : ""}${isDropTarget && dropPort === port ? " is-target" : ""}${armedConnect?.nodeId === node.id && (armedConnect.port === port || armedConnect.port == null) ? " is-armed" : ""}`}
-                  aria-label={`${node.label} ${port} connector`}
-                  onPointerEnter={() => setHoverId(node.id)}
-                  onPointerDown={(e) => beginConnect(e, node, port)} onPointerMove={moveConnect} onPointerUp={endConnect} onPointerCancel={() => setDrag(null)} />
-              ))}
+              {renderPorts(node, showPorts, isDropTarget)}
+            </div>
+          );
+        })}
+
+        {notes.map((node) => {
+          const selected = selectedIds.includes(node.id);
+          const isDropTarget = dropTarget?.id === node.id;
+          const showPorts = canEdit && (selected || hoverId === node.id || drag?.fromId === node.id || armedConnect?.nodeId === node.id || isDropTarget);
+          return (
+            <div key={node.id} className={`sd-annot sd-note is-${node.accent}${selected ? " is-selected" : ""}${hoverId === node.id ? " is-hovered" : ""}${isDropTarget ? " is-drop-target" : ""}`}
+              style={{ left: node.x, top: node.y, width: node.width, height: node.height }} data-node-id={node.id} data-kind="note">
+              <div className="sd-note-head">
+                <PrimitiveIcon kind="note" accent={node.accent} size={14} />
+                <strong className="sd-note-title">{node.label}</strong>
+              </div>
+              {editingId === node.id
+                ? <NoteEditor initial={node.text} onDone={(value) => finishEdit(node, value)} />
+                : <div className={`sd-note-body${node.text ? "" : " is-empty"}`}>{node.text || (canEdit ? "Double-click to edit the note" : "")}</div>}
+              {renderPorts(node, showPorts, isDropTarget)}
             </div>
           );
         })}

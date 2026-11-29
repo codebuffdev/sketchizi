@@ -7,16 +7,18 @@ import path from "node:path";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const read = (file) => readFileSync(path.join(root, file), "utf8");
 
-test("Icon Library exposes all 22 System Design primitives in tabs and category", () => {
+test("Icon Library exposes all 35 System Design palette entries in tabs and category", () => {
   const panel = read("IconLibraryPanel.jsx");
   const primitives = read("features/system-design/primitives.js");
-  assert.match(panel, /System Design \(22\)/);
+  assert.match(panel, /System Design \(\{PALETTE_COUNT\}\)/);
+  assert.match(panel, /COMPONENTS <b>\{systemDesignPalette\.total\}<\/b>/);
+  assert.match(panel, /filterPalette\(search\)/);
   assert.ok(panel.includes('onClick={() => chooseSource("system-design")}'));
   assert.match(panel, /initialSource = "all"/);
-  assert.match(panel, /source === "system-design" \? <PrimitiveIcon/);
+  assert.match(panel, /source === "system-design" \? <PaletteBadge/);
   assert.match(panel, /searchAliases/);
   assert.match(primitives, /export const PRIMITIVES = Object\.freeze\(\[/);
-  assert.equal((primitives.match(/p\(\{ kind:/g) || []).length, 22);
+  assert.equal((primitives.match(/\b[TCDSMKA]\(\{ kind:/g) || []).length, 42);
 });
 
 test("System Design icon click and drag create live nodes and record Recent usage", () => {

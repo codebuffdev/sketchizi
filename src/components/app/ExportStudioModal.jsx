@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { exportToBlob, exportToSvg } from "@excalidraw/excalidraw";
-import { isSystemDesignEdge, isSystemDesignNode, readGraph } from "../../features/system-design/sceneModel.js";
+import { infraGraph, isSystemDesignEdge, isSystemDesignNode, readGraph } from "../../features/system-design/sceneModel.js";
 import { simulateTraffic } from "../../features/system-design/trafficSimulator.js";
 import { buildSystemDesignSvg, svgToCanvas } from "../../features/system-design/exportSystemDesignImage.js";
 
@@ -28,10 +28,13 @@ export default function ExportStudioModal({ isOpen, onClose, apiRef, filename = 
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   const sceneElements = apiRef?.current?.getSceneElements?.() || [];
   const systemGraph = useMemo(() => workspace ? (activeTabEnabled ? readGraph(snapshot.elements) : { nodes: [], edges: [] }) : readGraph(sceneElements), [workspace, activeTabEnabled, snapshot.elements, sceneElements]);
-  const simulation = useMemo(() => systemGraph.nodes.length ? simulateTraffic({
-    nodes: systemGraph.nodes, edges: systemGraph.edges,
-    totalRps: activeTabSimRunning ? activeTabBaseRps : 0,
-  }) : null, [systemGraph, activeTabSimRunning, activeTabBaseRps]);
+  const simulation = useMemo(() => {
+    const infra = infraGraph(systemGraph); // Notes and Sections are not simulated
+    return infra.nodes.length ? simulateTraffic({
+      nodes: infra.nodes, edges: infra.edges,
+      totalRps: activeTabSimRunning ? activeTabBaseRps : 0,
+    }) : null;
+  }, [systemGraph, activeTabSimRunning, activeTabBaseRps]);
   const mode = activeTabMode;
   const systemSvg = useMemo(() => systemGraph.nodes.length ? buildSystemDesignSvg({
     ...systemGraph, simulation, mode, background: bgMode, darkMode, padding: 24,

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CaptureUpdateAction, convertToExcalidrawElements, newElementWith, restoreElements } from "@excalidraw/excalidraw";
-import { getPrimitive, getPrimitiveForShortcut } from "./primitives.js";
+import { getPrimitive, getPrimitiveForShortcut, isAnnotationKind } from "./primitives.js";
 import { createSceneStore } from "./sceneStore.js";
 import {
   CUSTOM_KEY, NODE_SIZE, arrowGeometry, collectSceneRepairs, createEdgeSkeleton, createNodeSkeleton, edgePatch,
-  hasSystemDesignContent, isSystemDesignEdge, isSystemDesignNode, metaPatch, readGraph, readNode,
+  hasSystemDesignContent, infraGraph, isSystemDesignEdge, isSystemDesignNode, metaPatch, readGraph, readNode, sizeForKind,
 } from "./sceneModel.js";
 import { choosePorts } from "./orthogonalRouter.js";
 import { isRectInView, planPlacement, scrollToReveal } from "./placement.js";
@@ -228,20 +228,31 @@ export function useSystemDesignWorkspace({ apiRef, apiReady, activeCanvasId, gri
     const nodes = live.map(readNode).filter(Boolean);
     // Live Excalidraw state is the source of truth (the store snapshot lags by a frame).
     const selectedIds = Object.entries(api.getAppState?.().selectedElementIds || {}).filter(([, v]) => v).map(([id]) => id);
-    const selectedNode = !at && selectedIds.length === 1 ? nodes.find((n) => n.id === selectedIds[0]) || null : null;
+    const isSection = kind === "section";
+    const size = sizeForKind(kind);
+    // A Section is a grouping frame, never a connector endpoint, so it neither anchors a placement nor receives an edge.
+    const selectedCandidate = !at && !isSection && selectedIds.length === 1 ? nodes.find((n) => n.id === selectedIds[0]) || null : null;
+    const selectedNode = selectedCandidate && selectedCandidate.kind !== "section" ? selectedCandidate : null;
     const grid = gridEnabled ? gridSize : 0;
+    // Sections sit behind everything, so they never count as an obstacle when finding a free slot for a card.
+    const obstacles = nodes.filter((n) => n.kind !== "section");
+    const snapValue = (value) => (grid ? Math.round(value / grid) * grid : value);
     const { position } = at
-      ? { position: { x: at.x - NODE_SIZE.width / 2, y: at.y - NODE_SIZE.height / 2 } }
-      : planPlacement({ nodes, selectedNode, center: viewportCenterScene(), grid });
+      ? { position: { x: at.x - size.width / 2, y: at.y - size.height / 2 } }
+      : isSection
+        ? (() => { const center = viewportCenterScene(); return { position: { x: snapValue(center.x - size.width / 2), y: snapValue(center.y - size.height / 2) } }; })()
+        : planPlacement({ nodes: obstacles, selectedNode, center: viewportCenterScene(), grid, size });
     const id = newId("sd");
     const nodeSkeleton = createNodeSkeleton(kind, position, {}, id);
     const skeletons = [nodeSkeleton];
     if (selectedNode) {
       const target = { id, x: nodeSkeleton.x, y: nodeSkeleton.y, width: nodeSkeleton.width, height: nodeSkeleton.height };
-      skeletons.push(createEdgeSkeleton(selectedNode, target, { protocol: selectedNode.protocol }, newId("sdedge")));
+      skeletons.push(createEdgeSkeleton(selectedNode, target, { protocol: selectedNode.protocol, ...(isAnnotationKind(kind) ? { lineStyle: "dashed" } : {}) }, newId("sdedge")));
     }
     const created = restoreElements(convertToExcalidrawElements(skeletons), null);
-    commit([...api.getSceneElementsIncludingDeleted(), ...created]);
+    // Element order is z-order in Excalidraw: a Section goes to the very back so nodes and connectors always draw over it.
+    const existing = api.getSceneElementsIncludingDeleted();
+    commit(isSection ? [...created, ...existing] : [...existing, ...created]);
     api.updateScene({ appState: { selectedElementIds: { [id]: true } }, captureUpdate: CaptureUpdateAction.NEVER });
 
     // Keep the new node on screen (clear of the floating top pill, bottom dock and header rail).
@@ -282,7 +293,9 @@ export function useSystemDesignWorkspace({ apiRef, apiReady, activeCanvasId, gri
     const to = nodes.find((n) => n.id === toId);
     if (!from || !to || edges.some((e) => e.from === fromId && e.to === toId)) return null;
     const id = newId("sdedge");
-    const skeleton = createEdgeSkeleton(from, to, { ...(ports || {}), protocol: from.protocol }, id);
+    // Connectors to or from a Note read as annotations: dashed.
+    const annotates = isAnnotationKind(from.kind) || isAnnotationKind(to.kind);
+    const skeleton = createEdgeSkeleton(from, to, { ...(ports || {}), protocol: from.protocol, ...(annotates ? { lineStyle: "dashed" } : {}) }, id);
     if (ports) skeleton.customData[CUSTOM_KEY].fixedPorts = true;
     const created = restoreElements(convertToExcalidrawElements([skeleton]), null);
     commit([...api.getSceneElementsIncludingDeleted(), ...created]);
@@ -323,7 +336,8 @@ export function useSystemDesignWorkspace({ apiRef, apiReady, activeCanvasId, gri
   const autoLayout = useCallback(() => {
     const api = apiRef.current;
     if (!api || !canEdit) return;
-    const { nodes, edges } = readGraph(api.getSceneElements());
+    // Notes and Sections keep their place; only infrastructure nodes are laid out.
+    const { nodes, edges } = infraGraph(readGraph(api.getSceneElements()));
     if (!nodes.length) return;
     const minX = Math.min(...nodes.map((n) => n.x));
     const minY = Math.min(...nodes.map((n) => n.y));

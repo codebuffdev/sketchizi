@@ -50,6 +50,28 @@ export const ICON_SHAPES = Object.freeze({
   websocket: [["path", { d: "M4 5h16v11H9l-5 4Z" }], ["path", { d: "m8 9 2 2-2 2M13 13h3" }]],
   "external-api": [["path", { d: "M14 3h7v7M21 3l-9 9" }], ["path", { d: "M11 5H6a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-5" }]],
 
+  // --- Palette components added with the 7-category System Design palette (same 24x24 / currentColor construction)
+  "edge-compute": [["path", { d: "M6 16.3A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 .5 9" }], ["path", { d: "m13 12-3 5h4l-3 5" }]],
+  cog: [["circle", { cx: 12, cy: 12, r: 3 }], ["circle", { cx: 12, cy: 12, r: 6.5 }], ["path", { d: "M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22M4.9 4.9l2.5 2.5M16.6 16.6l2.5 2.5M4.9 19.1l2.5-2.5M16.6 7.4l2.5-2.5" }]],
+  "retry-queue": [["path", { d: "M3 12a9 9 0 0 1 15-6.7L21 8" }], ["path", { d: "M21 3v5h-5" }], ["path", { d: "M21 12a9 9 0 0 1-15 6.7L3 16" }], ["path", { d: "M8 16H3v5" }]],
+  transcoder: [["rect", { x: 3, y: 4, width: 18, height: 16, rx: 2 }], ["path", { d: "M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4" }]],
+  "write-behind": [["ellipse", { cx: 11, cy: 5, rx: 8, ry: 3 }], ["path", { d: "M3 5v6c0 1.7 3.6 3 8 3" }], ["path", { d: "M19 5v4" }], ["circle", { cx: 17, cy: 17, r: 4.5 }], ["path", { d: "M17 14.8V17l1.5 1" }]],
+  shards: [["ellipse", { cx: 12, cy: 5, rx: 9, ry: 3 }], ["path", { d: "M3 5v14a9 3 0 0 0 18 0V5" }], ["path", { d: "M12 8v14" }]],
+  timeseries: [["path", { d: "M3 3v18h18" }], ["polyline", { points: "7 15 11 10 14 13 20 6" }]],
+  graph: [["circle", { cx: 6, cy: 6, r: 2.5 }], ["circle", { cx: 18, cy: 7, r: 2.5 }], ["circle", { cx: 12, cy: 18, r: 2.5 }], ["path", { d: "M8.5 6.3l7 .4M7.3 8.3l3.5 7.5M16.8 9.3l-3.5 6.5" }]],
+  vector: [["path", { d: "M4 4v16h16" }], ["path", { d: "M4 20 17 7" }], ["path", { d: "M11 7h6v6" }]],
+  snowflake: [["path", { d: "M2 12h20M12 2v20" }], ["path", { d: "m20 16-4-4 4-4" }], ["path", { d: "m4 8 4 4-4 4" }], ["path", { d: "m16 4-4 4-4-4" }], ["path", { d: "m8 20 4-4 4 4" }]],
+  "stream-broker": [["path", { d: "M2 8c3-4 5-4 8 0s5 4 8 0c1-1.3 2-1.8 4-2" }], ["path", { d: "M2 17c3-4 5-4 8 0s5 4 8 0c1-1.3 2-1.8 4-2" }]],
+  "rate-limiter": [["path", { d: "M3.3 17a9 9 0 1 1 17.4 0" }], ["path", { d: "m12 14 4-5" }], ["circle", { cx: 12, cy: 14, r: 1.3 }], ["path", { d: "M3 21h18" }]],
+  "load-shedder": [["polygon", { points: "22 3 2 3 10 12.5 10 19 14 21 14 12.5 22 3" }]],
+  "circuit-breaker": [["circle", { cx: 6, cy: 12, r: 2 }], ["circle", { cx: 18, cy: 12, r: 2 }], ["path", { d: "M2 12h2M20 12h2" }], ["path", { d: "M7.8 11 16 5.5" }]],
+  bulkhead: [["rect", { x: 3, y: 5, width: 18, height: 14, rx: 2 }], ["path", { d: "M9 5v14M15 5v14" }]],
+  autoscaler: [["path", { d: "m7 12 5-5 5 5" }], ["path", { d: "m7 18 5-5 5 5" }], ["path", { d: "M5 3h14" }]],
+  region: [["path", { d: "M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z" }], ["circle", { cx: 12, cy: 10, r: 2.5 }]],
+  sidecar: [["rect", { x: 3, y: 5, width: 12, height: 14, rx: 2 }], ["rect", { x: 18, y: 9, width: 3, height: 6, rx: 1 }], ["path", { d: "M15 12h3" }]],
+  note: [["path", { d: "M5 3h14a1 1 0 0 1 1 1v11l-5 6H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" }], ["path", { d: "M20 15h-4a1 1 0 0 0-1 1v5" }], ["path", { d: "M8 8h8M8 12h5" }]],
+  section: [["path", { d: "M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3" }], ["rect", { x: 8, y: 10, width: 8, height: 4, rx: 1 }]],
+
   // --- UI glyphs used by the studio chrome (same construction, same 16x16 render size)
   play: [["polygon", { points: "6 4 20 12 6 20 6 4" }]],
   pause: [["rect", { x: 6, y: 4, width: 4, height: 16, rx: 1 }], ["rect", { x: 14, y: 4, width: 4, height: 16, rx: 1 }]],
@@ -72,4 +94,22 @@ export const ICON_SHAPES = Object.freeze({
 
 export function hasIconShape(name) {
   return Object.prototype.hasOwnProperty.call(ICON_SHAPES, name);
+}
+
+const escapeAttr = (value) => String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+
+/**
+ * Inline-SVG markup for an icon, so PNG/SVG exports draw the same glyph as the canvas overlay (no placeholder letter).
+ * Returns the shapes only (no <svg> wrapper) inside a <g> positioned at (x, y) and scaled from the 24-unit grid to `size`.
+ */
+export function iconShapesToSvg(name, { x = 0, y = 0, size = 16, color = "currentColor", strokeWidth = 1.85 } = {}) {
+  const shapes = ICON_SHAPES[name];
+  if (!shapes) return "";
+  const body = shapes.map(([tag, attrs]) => {
+    if (!ICON_TAGS.includes(tag)) return "";
+    const serialised = Object.entries(attrs).map(([key, value]) => `${key}="${escapeAttr(value)}"`).join(" ");
+    return `<${tag} ${serialised}/>`;
+  }).join("");
+  const scale = size / 24;
+  return `<g transform="translate(${x} ${y}) scale(${scale})" fill="none" stroke="${escapeAttr(color)}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round">${body}</g>`;
 }

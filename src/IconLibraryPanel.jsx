@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { PRIMITIVES } from "./features/system-design/primitives.js";
-import { PrimitiveIcon } from "./features/system-design/PrimitiveIcon.jsx";
+import { PALETTE_COUNT, PALETTE_PRIMITIVES, filterPalette } from "./features/system-design/primitives.js";
+import "./features/system-design/systemDesignPalette.css";
+import { PaletteBadge } from "./features/system-design/PrimitiveIcon.jsx";
 import {
   SEARCH_STORAGE_KEY,
   VIEW_MODE_STORAGE_KEY,
@@ -161,36 +162,25 @@ export default function IconLibraryPanel({
     }
   });
 
-  const systemDesignIcons = useMemo(() => PRIMITIVES.map((primitive) => ({
+  const systemDesignIcons = useMemo(() => PALETTE_PRIMITIVES.map((primitive) => ({
     id: primitive.kind,
     kind: primitive.kind,
     name: primitive.label,
     subtitle: primitive.subtitle,
     category: "System Design",
+    sdCategory: primitive.category,
     source: "system-design",
-    tags: [primitive.category, primitive.shortLabel, primitive.defaultProtocol, primitive.image],
-    searchAliases: ({
-      redis: ["redis", "cache", "in-memory"],
-      queue: ["kafka", "message queue", "broker"],
-      sql: ["postgres", "postgresql", "mysql", "database", "db"],
-      "load-balancer": ["lb", "balancer"],
-      "api-gateway": ["gateway", "api"],
-      "nosql": ["mongo", "mongodb", "document database"],
-      "object-storage": ["s3", "bucket", "storage"],
-      dns: ["route53", "route 53"],
-      client: ["web", "mobile", "browser"],
-      observability: ["metrics", "logging", "prometheus", "logs"],
-      "read-replica": ["read replica", "postgres replica", "read scaling"],
-      pubsub: ["pub/sub", "event bus", "fan out", "topics"],
-      "stream-processor": ["stream processing", "flink", "kafka streams", "real time aggregation"],
-      warehouse: ["olap", "clickhouse", "bigquery", "analytics database"],
-      "websocket-gateway": ["websocket", "web sockets", "live push", "realtime gateway"],
-      "external-api": ["third party api", "external dependency", "stripe", "llm", "rate limit"],
-    }[primitive.kind] || []),
-    // The SVG preview is rendered by PrimitiveIcon; this data URI keeps the
+    tags: [primitive.category, primitive.shortLabel, primitive.defaultProtocol],
+    searchAliases: primitive.aliases || [],
+    // The SVG preview is rendered by PaletteBadge; this data URI keeps the
     // shared icon-library search/favorites/recent pipeline source-agnostic.
     src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3C/svg%3E",
   })), []);
+  const systemDesignPalette = useMemo(() => {
+    const byKind = new Map(systemDesignIcons.map((icon) => [icon.kind, icon]));
+    const { total, groups } = filterPalette(search);
+    return { total, groups: groups.map((group) => ({ ...group, items: group.items.map((item) => byKind.get(item.kind)).filter(Boolean) })) };
+  }, [systemDesignIcons, search]);
   const allIcons = useMemo(
     () => mixAllIcons([eraserCatalog, awsIcons, kubernetesIcons, mindMapIcons, umlIcons, networkingIcons, systemDesignIcons]),
     [eraserCatalog, awsIcons, kubernetesIcons, mindMapIcons, umlIcons, networkingIcons, systemDesignIcons],
@@ -281,10 +271,7 @@ export default function IconLibraryPanel({
 
   const displayedIcons = useMemo(() => {
     const query = search.trim();
-    if (activeSource === "system-design") {
-      const normalizedQuery = search.trim().toLowerCase();
-      return normalizedQuery ? systemDesignIcons.filter((icon) => [icon.name, icon.id, ...icon.tags, ...icon.searchAliases].join(" ").toLowerCase().includes(normalizedQuery)) : systemDesignIcons;
-    }
+    if (activeSource === "system-design") return systemDesignPalette.groups.flatMap((group) => group.items);
     if (activeSource === "all" || activeSource === "eraser" || activeSource === "favorites" || activeSource === "recent") {
       return resolveDisplayedIcons({
         activeSource,
@@ -339,13 +326,96 @@ export default function IconLibraryPanel({
     umlIcons,
     mindMapIcons,
     systemDesignIcons,
+    systemDesignPalette,
   ]);
 
   const assignmentIcons = assignmentMode ? displayedIcons.filter((icon) => icon.source !== "system-design") : displayedIcons;
   const shownIcons = assignmentIcons.slice(0, iconDisplayLimit);
 
+  const renderIconCard = (icon) => {
+                const favorite = isFavorite(icon);
+                const selectionKey = iconSelectionKey(icon);
+                const isSelected = selectedIconId === selectionKey;
+                const isDragging = draggingIcon?.icon?.id === icon.id;
+                const collectionMeta = sourceLabel(icon);
+                return (
+                  <div
+                    key={`${icon.category || icon.source}-${icon.id}`}
+                    className={`icon-card library-icon-card sk-icon-card ${isDragging ? "is-drag-source" : ""} ${isSelected ? "is-selected" : ""} ${favorite ? "has-favorite" : ""}`}
+                    onPointerDown={(event) => { if (!assignmentMode) handleIconPointerDown(event, icon); }}
+                    onMouseDown={(event) => { if (!assignmentMode) handleIconMouseDown(event, icon); }}
+                    onDragStart={(event) => { if (assignmentMode) event.preventDefault(); else handleDragStart(event, icon); }}
+                    draggable={!assignmentMode}
+                  >
+                    <button
+                      type="button"
+                      className="sk-icon-card-main"
+                      onClick={() => {
+                        setSelectedIconId(selectionKey);
+                        handleIconClick(icon);
+                      }}
+                      title={assignmentMode ? `Assign ${icon.name} to ${assignmentTargetLabel}` : `${icon.name} — Click or drag onto canvas`}
+                      aria-label={assignmentMode ? `Assign ${icon.name} to node` : `Add ${icon.name} to canvas`}
+                      aria-pressed={isSelected}
+                    >
+                      <span className="icon-preview library-icon-preview sk-icon-stage">
+                        {icon.source === "system-design" ? <PaletteBadge kind={icon.kind} /> : <img src={icon.src} alt="" draggable={false} loading="lazy" />}
+                      </span>
+                      <span className="library-icon-card-content sk-icon-card-text">
+                        <span className="icon-name sk-icon-name">
+                          {renderHighlightedText(icon.name, search)}
+                        </span>
+                        {viewMode === "list" && (
+                          <span className="icon-subtitle sk-icon-subtitle">{collectionMeta}</span>
+                        )}
+                      </span>
+                    </button>
+
+                    <div className="library-icon-card-actions sk-icon-actions">
+                      <button
+                        type="button"
+                        className={`favorite-button sk-fav-btn ${favorite ? "active is-favorite" : ""}`}
+                        title={favorite ? `Remove ${icon.name} from saved` : `Save ${icon.name}`}
+                        aria-label={favorite ? `Remove ${icon.name} from saved` : `Save ${icon.name}`}
+                        aria-pressed={favorite}
+                        onPointerDown={(event) => event.stopPropagation()}
+                        onMouseDown={(event) => event.stopPropagation()}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          toggleFavorite(icon);
+                        }}
+                      >
+                        <svg viewBox="0 0 16 16" width="12" height="12" fill={favorite ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true">
+                          <path d="m8 2 1.85 3.75 4.15.6-3 2.92.71 4.13L8 11.45 4.29 13.4 5 9.27 2 6.35l4.15-.6Z" />
+                        </svg>
+                      </button>
+
+                      <button
+                        type="button"
+                        className="library-add-icon sk-add-btn"
+                        title={`Insert ${icon.name} at canvas center`}
+                        aria-label={`Insert ${icon.name}`}
+                        onPointerDown={(event) => event.stopPropagation()}
+                        onMouseDown={(event) => event.stopPropagation()}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          setSelectedIconId(selectionKey);
+                          handleIconClick(icon);
+                        }}
+                      >
+                        <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                          <path d="M8 3.25v9.5M3.25 8h9.5" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                );
+  };
+
   const sourceTabs = [
-    { id: "system-design", label: "System Design (22)" },
+    { id: "system-design", label: `System Design (${PALETTE_COUNT})` },
     { id: "aws", label: "AWS" },
     { id: "networking", label: "Networking" },
     { id: "kubernetes", label: "Kubernetes" },
@@ -473,7 +543,7 @@ export default function IconLibraryPanel({
             aria-pressed={activeSource === "system-design"}
             onClick={() => chooseSource("system-design")}
           >
-            System Design (22)
+            System Design ({PALETTE_COUNT})
           </button>
           <button
             type="button"
@@ -518,7 +588,7 @@ export default function IconLibraryPanel({
               if (source === "kubernetes") setActiveKubernetesCategory(category);
             }}
           >
-            <option value="system-design">System Design (22)</option>
+            <option value="system-design">System Design ({PALETTE_COUNT})</option>
             <option value="all">All icons ({allIcons.length.toLocaleString()})</option>
             <optgroup label="Collections">
               {sourceTabs.filter((tab) => tab.id !== "all" && tab.id !== "system-design").map((tab) => (
@@ -594,11 +664,24 @@ export default function IconLibraryPanel({
         )}
 
         <div className="sk-icon-compact-results-meta" role="status" aria-live="polite">
-          {displayedIcons.length.toLocaleString()} {search.trim() ? "results" : "icons"}{activeSource !== "all" ? ` · ${collectionTitle}` : ""}
+          {activeSource === "system-design"
+            ? <span className="sk-pal-count">COMPONENTS <b>{systemDesignPalette.total}</b></span>
+            : <>{displayedIcons.length.toLocaleString()} {search.trim() ? "results" : "icons"}{activeSource !== "all" ? ` · ${collectionTitle}` : ""}</>}
         </div>
         <section className="icons library-results sk-icon-results" aria-label="Icon results">
           {remoteLoading && activeSource === "eraser" && displayedIcons.length === 0 ? (
             <div className="empty sk-icon-empty">Loading icons…</div>
+          ) : activeSource === "system-design" && !assignmentMode && systemDesignPalette.groups.length > 0 ? (
+            <div ref={iconListRef} className="sk-pal-scroll" role="list" aria-label="System Design components">
+              {systemDesignPalette.groups.map((group) => (
+                <section key={group.id} className={`sk-pal-group is-${group.tone}`} role="listitem" aria-label={group.label}>
+                  <h3 className="sk-pal-heading"><span>{group.label}</span><em>{group.items.length}</em></h3>
+                  <div className={`icon-grid library-icon-grid sk-icon-grid ${viewMode === "list" ? "is-list-view" : "is-grid-view"}`}>
+                    {group.items.map(renderIconCard)}
+                  </div>
+                </section>
+              ))}
+            </div>
           ) : shownIcons.length > 0 ? (
             <div
               ref={iconListRef}
@@ -610,87 +693,7 @@ export default function IconLibraryPanel({
                 }
               }}
             >
-              {shownIcons.map((icon) => {
-                const favorite = isFavorite(icon);
-                const selectionKey = iconSelectionKey(icon);
-                const isSelected = selectedIconId === selectionKey;
-                const isDragging = draggingIcon?.icon?.id === icon.id;
-                const collectionMeta = sourceLabel(icon);
-                return (
-                  <div
-                    key={`${icon.category || icon.source}-${icon.id}`}
-                    className={`icon-card library-icon-card sk-icon-card ${isDragging ? "is-drag-source" : ""} ${isSelected ? "is-selected" : ""} ${favorite ? "has-favorite" : ""}`}
-                    onPointerDown={(event) => { if (!assignmentMode) handleIconPointerDown(event, icon); }}
-                    onMouseDown={(event) => { if (!assignmentMode) handleIconMouseDown(event, icon); }}
-                    onDragStart={(event) => { if (assignmentMode) event.preventDefault(); else handleDragStart(event, icon); }}
-                    draggable={!assignmentMode}
-                  >
-                    <button
-                      type="button"
-                      className="sk-icon-card-main"
-                      onClick={() => {
-                        setSelectedIconId(selectionKey);
-                        handleIconClick(icon);
-                      }}
-                      title={assignmentMode ? `Assign ${icon.name} to ${assignmentTargetLabel}` : `${icon.name} — Click or drag onto canvas`}
-                      aria-label={assignmentMode ? `Assign ${icon.name} to node` : `Add ${icon.name} to canvas`}
-                      aria-pressed={isSelected}
-                    >
-                      <span className="icon-preview library-icon-preview sk-icon-stage">
-                        {icon.source === "system-design" ? <PrimitiveIcon kind={icon.kind} size={30} /> : <img src={icon.src} alt="" draggable={false} loading="lazy" />}
-                      </span>
-                      <span className="library-icon-card-content sk-icon-card-text">
-                        <span className="icon-name sk-icon-name">
-                          {renderHighlightedText(icon.name, search)}
-                        </span>
-                        {viewMode === "list" && (
-                          <span className="icon-subtitle sk-icon-subtitle">{collectionMeta}</span>
-                        )}
-                      </span>
-                    </button>
-
-                    <div className="library-icon-card-actions sk-icon-actions">
-                      <button
-                        type="button"
-                        className={`favorite-button sk-fav-btn ${favorite ? "active is-favorite" : ""}`}
-                        title={favorite ? `Remove ${icon.name} from saved` : `Save ${icon.name}`}
-                        aria-label={favorite ? `Remove ${icon.name} from saved` : `Save ${icon.name}`}
-                        aria-pressed={favorite}
-                        onPointerDown={(event) => event.stopPropagation()}
-                        onMouseDown={(event) => event.stopPropagation()}
-                        onClick={(event) => {
-                          event.preventDefault();
-                          event.stopPropagation();
-                          toggleFavorite(icon);
-                        }}
-                      >
-                        <svg viewBox="0 0 16 16" width="12" height="12" fill={favorite ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true">
-                          <path d="m8 2 1.85 3.75 4.15.6-3 2.92.71 4.13L8 11.45 4.29 13.4 5 9.27 2 6.35l4.15-.6Z" />
-                        </svg>
-                      </button>
-
-                      <button
-                        type="button"
-                        className="library-add-icon sk-add-btn"
-                        title={`Insert ${icon.name} at canvas center`}
-                        aria-label={`Insert ${icon.name}`}
-                        onPointerDown={(event) => event.stopPropagation()}
-                        onMouseDown={(event) => event.stopPropagation()}
-                        onClick={(event) => {
-                          event.preventDefault();
-                          event.stopPropagation();
-                          setSelectedIconId(selectionKey);
-                          handleIconClick(icon);
-                        }}
-                      >
-                        <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-                          <path d="M8 3.25v9.5M3.25 8h9.5" />
-                        </svg>
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
+              {shownIcons.map(renderIconCard)}
             </div>
           ) : (
             <div className="empty library-empty sk-icon-empty">

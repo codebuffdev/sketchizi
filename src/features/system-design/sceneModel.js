@@ -8,11 +8,29 @@
 // rectangle/arrow is an invisible hit-target (opacity 0) that still gives us native selection, drag, resize, undo and
 // multi-select, with exactly one selection box. Drawing both is what produced the "smaller duplicate card" bug.
 
-import { createNodeMeta, getPrimitive, ACCENTS, HEALTH_OVERRIDES, PROTOCOLS } from "./primitives.js";
+import { createNodeMeta, getPrimitive, isAnnotationKind, ACCENTS, HEALTH_OVERRIDES, PROTOCOLS } from "./primitives.js";
 import { choosePorts, routeOrthogonal } from "./orthogonalRouter.js";
 
 export const CUSTOM_KEY = "sketchiziSystemDesign";
 export const NODE_SIZE = Object.freeze({ width: 204, height: 88 });
+
+/** Default / minimum card size for a kind. Notes and Sections are larger than the 204x88 infrastructure card. */
+export const sizeForKind = (kind) => ({ ...(getPrimitive(kind)?.size || NODE_SIZE) });
+export const minSizeForKind = (kind) => ({ ...(getPrimitive(kind)?.minSize || NODE_SIZE) });
+
+/** True for Note / Section nodes: drawn on the canvas but not part of the simulated / exported infrastructure. */
+export const isAnnotationNode = (node) => Boolean(node && isAnnotationKind(node.kind));
+
+/**
+ * The infrastructure slice of a graph: annotation nodes (Note, Section) and any connector touching one are dropped, so
+ * the traffic simulator, diagnostics, Compose/K8s export and auto-layout never see them.
+ */
+export function infraGraph(graph) {
+  const nodes = (graph?.nodes || []).filter((node) => !isAnnotationNode(node));
+  const ids = new Set(nodes.map((node) => node.id));
+  const edges = (graph?.edges || []).filter((edge) => ids.has(edge.from) && ids.has(edge.to));
+  return { nodes, edges };
+}
 
 export function isSystemDesignNode(element) {
   return Boolean(element && !element.isDeleted && element.type === "rectangle" && element.customData?.[CUSTOM_KEY]?.role === "node");
@@ -61,6 +79,7 @@ function sanitizeMeta(meta) {
     health: HEALTH_OVERRIDES.includes(meta.health) ? meta.health : "healthy",
     image: typeof meta.image === "string" && meta.image ? meta.image : primitive.image,
     subtitle: typeof meta.subtitle === "string" ? meta.subtitle : primitive.subtitle,
+    text: typeof meta.text === "string" ? meta.text.slice(0, 600) : "",
     customIcon: sanitizeCustomIcon(meta.customIcon),
   };
 }
@@ -73,13 +92,14 @@ const EDGE_HIT_BOX = Object.freeze({ opacity: 0, strokeColor: "transparent", end
 /** Excalidraw element skeleton for a node. Visuals are drawn by the overlay; the rectangle is the hit-target + anchor. */
 export function createNodeSkeleton(kind, position, overrides = {}, id) {
   const meta = createNodeMeta(kind, overrides);
+  const size = sizeForKind(kind);
   return {
     ...(id ? { id } : {}),
     type: "rectangle",
     x: position.x,
     y: position.y,
-    width: NODE_SIZE.width,
-    height: NODE_SIZE.height,
+    width: size.width,
+    height: size.height,
     roundness: { type: 3, value: 14 },
     ...NODE_HIT_BOX,
     strokeWidth: 1,
@@ -230,8 +250,9 @@ export function collectSceneRepairs(elements) {
       const patch = {};
       if (element.opacity !== 0) patch.opacity = 0;
       if (!isSolid(element.backgroundColor) || element.fillStyle !== "solid") { patch.backgroundColor = "#ffffff"; patch.fillStyle = "solid"; }
-      if (element.width < NODE_SIZE.width) patch.width = NODE_SIZE.width;
-      if (element.height < NODE_SIZE.height) patch.height = NODE_SIZE.height;
+      const minSize = minSizeForKind(element.customData[CUSTOM_KEY].meta?.kind);
+      if (element.width < minSize.width) patch.width = minSize.width;
+      if (element.height < minSize.height) patch.height = minSize.height;
       if (element.angle) patch.angle = 0; // A rotated hit-box would drift away from the unrotated card.
       if (Object.keys(patch).length) repairs.set(element.id, patch);
     } else if (element.type === "arrow") {
