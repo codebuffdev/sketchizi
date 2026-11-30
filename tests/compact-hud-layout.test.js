@@ -201,5 +201,7 @@ test("timestamp lives inside the active tab, not the top-right row", () => {
   assert.match(startDate, /event\.stopPropagation\(\);\s*togglePopover\(\)/);
   assert.match(startDate, /createPortal\(popover, appRoot\)/);
   const badgeCss = read("../src/components/app/CanvasStartDate.css");
-  assert.match(badgeCss, /@media \(max-width: 639px\)\s*\{\s*\.canvas-tab-inline-badge\s*\{\s*display:\s*none/);
+  // The tab badge is now a 24px Version History icon, compact enough to stay visible on phones.
+  assert.doesNotMatch(badgeCss, /@media \(max-width: 639px\)\s*\{\s*\.canvas-tab-inline-badge\s*\{\s*display:\s*none/);
+  assert.match(badgeCss, /\.canvas-version-btn\s*\{[^}]*width:\s*24px;[^}]*height:\s*24px/s);
 });

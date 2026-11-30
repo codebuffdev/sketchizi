@@ -1107,7 +1107,7 @@ export default function DesktopAppHeader({
               </section>
             </div>
           }
-          activeBadge={!activeIsTodoTab && canvasId ? <CanvasStartDate variant="tab" key={canvasActivityKey || canvasId} canvasId={canvasId} chapterKey={canvasActivityKey} title={canvasTitle} value={canvasStartDate} originalValue={canvasOriginalDate} onChange={onCanvasStartDateChange} disabled={canvasDateDisabled} /> : null}
+          activeBadge={!activeIsTodoTab && canvasId ? <CanvasStartDate variant="tab" key={canvasActivityKey || canvasId} canvasId={canvasId} chapterKey={canvasActivityKey} title={canvasTitle} value={canvasStartDate} originalValue={canvasOriginalDate} onChange={onCanvasStartDateChange} disabled={canvasDateDisabled} api={canvasApi} /> : null}
           showAddButton
           newTabMode={activeIsSystemDesignTab ? "system-design" : canvasMode === "pages" ? "pages" : "canvas"}
         />

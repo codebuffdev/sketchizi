@@ -2,17 +2,18 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { computeDocumentBytes, getDiagramBytes, getSizeState, slugifyTitle, downloadFilename, buildDownloadPayload, sumBytes, formatBytes } from "../src/features/workspace/diagramSize.js";
 
-test("computes UTF-8 bytes of elements + files", () => {
-  const doc = { elements: [{ id: "é" }], files: { a: { dataURL: "xx" } }, appState: { big: "ignored" } };
-  assert.equal(computeDocumentBytes(doc), Buffer.byteLength(JSON.stringify({ elements: doc.elements, files: doc.files })));
+test("computes UTF-8 bytes of the serialized elements + appState + files payload", () => {
+  const doc = { elements: [{ id: "é" }], files: { a: { dataURL: "xx" } }, appState: { zoom: 1 }, activityHistory: [{ id: "not measured" }] };
+  assert.equal(computeDocumentBytes(doc), Buffer.byteLength(JSON.stringify({ elements: doc.elements, appState: doc.appState, files: doc.files })));
   assert.equal(computeDocumentBytes(null), null);
 });
 test("formats and classifies size", () => {
   assert.equal(formatBytes(248 * 1024), "248 KB");
   assert.equal(formatBytes(1.4 * 1024 * 1024), "1.4 MB");
   assert.equal(getSizeState(100), "ok");
-  assert.equal(getSizeState(1.7 * 1024 * 1024), "near");
-  assert.equal(getSizeState(3 * 1024 * 1024), "over");
+  assert.equal(getSizeState(1.7 * 1024 * 1024), "ok");
+  assert.equal(getSizeState(2 * 1024 * 1024), "heavy");
+  assert.equal(getSizeState(3 * 1024 * 1024), "heavy");
   assert.equal(getSizeState(undefined), "unknown");
 });
 test("row size prefers measured document, falls back to server size", () => {

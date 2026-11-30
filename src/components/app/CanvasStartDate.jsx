@@ -2,6 +2,8 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncEx
 import { createPortal } from "react-dom";
 import { getLocalDateString, isValidCanvasStartDate } from "../../features/canvas/canvasStartDate.js";
 import usePresence from "../../features/hud/usePresence.js";
+import VersionHistoryPanel from "./VersionHistoryPanel.jsx";
+import { versionSnapshotStore } from "../../features/canvas/versionSnapshots.js";
 import {
   buildTimeline, chapterActivityStore, formatClock, formatDuration, formatElementDelta, formatPillLabel, formatPillShortLabel,
   formatPillTooltip, formatTimestamp, isUnedited, legacyCreatedAt,
@@ -23,10 +25,12 @@ const toDateKey = (date) => {
 const monthLabel = (date) => date.toLocaleDateString("en-US", { month: "long", year: "numeric" });
 
 const TAB_POPOVER_WIDTH = 320;
+const VERSION_POPOVER_WIDTH = 256; // w-64
+const TOOLTIP_DELAY_MS = 150;
 
 // variant="tab": compact badge that lives inside the active canvas tab. Its history
 // popover is portalled to the app root and anchored 8px below the tab bar.
-export default function CanvasStartDate({ canvasId, chapterKey, title = "", value, originalValue, onChange, disabled = false, variant = "pill" }) {
+export default function CanvasStartDate({ canvasId, chapterKey, title = "", value, originalValue, onChange, disabled = false, variant = "pill", api = null }) {
   const inTab = variant === "tab";
   const activityKey = chapterKey || canvasId;
   useSyncExternalStore(chapterActivityStore.subscribe, chapterActivityStore.getVersion);
@@ -42,7 +46,12 @@ export default function CanvasStartDate({ canvasId, chapterKey, title = "", valu
   const [visibleMonth, setVisibleMonth] = useState(() => new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1));
   const rootRef = useRef(null);
   const popoverRef = useRef(null);
+  const buttonRef = useRef(null);
+  const tooltipTimerRef = useRef(null);
+  const [panel, setPanel] = useState("versions"); // tab variant: "versions" | "activity"
+  const [tooltipPos, setTooltipPos] = useState(null);
   const [tabPopoverPos, setTabPopoverPos] = useState(null);
+  useSyncExternalStore(versionSnapshotStore.subscribe, versionSnapshotStore.getVersion);
   const popoverPresence = usePresence(open, 130);
 
   useEffect(() => {
@@ -60,6 +69,7 @@ export default function CanvasStartDate({ canvasId, chapterKey, title = "", valu
       event.stopPropagation();
       event.stopImmediatePropagation?.();
       setOpen(false);
+      if (inTab) buttonRef.current?.focus?.(); // hand focus back to the icon
     };
     document.addEventListener("pointerdown", closeOutside, true);
     window.addEventListener("keydown", closeEscape, true);
@@ -67,26 +77,50 @@ export default function CanvasStartDate({ canvasId, chapterKey, title = "", valu
       document.removeEventListener("pointerdown", closeOutside, true);
       window.removeEventListener("keydown", closeEscape, true);
     };
-  }, [open]);
+  }, [open, inTab]);
 
-  // Tab variant: anchor under the tab bar (left edge of the active tab, clamped to the viewport).
+  // Tab variant: anchor directly beneath the History icon (left edge aligned, clamped to the viewport).
   useLayoutEffect(() => {
     if (!inTab || !open) return undefined;
     const place = () => {
-      const root = rootRef.current;
-      if (!root) return;
-      const bar = root.closest(".canvas-tabs, .desktop-app-canvas-tabs-topbar") || root;
-      const tab = root.closest(".canvas-tab-item") || root;
-      const barRect = bar.getBoundingClientRect();
-      const tabRect = tab.getBoundingClientRect();
-      const width = Math.min(TAB_POPOVER_WIDTH, window.innerWidth - 16);
-      const left = Math.max(8, Math.min(tabRect.left, window.innerWidth - width - 8));
-      setTabPopoverPos({ top: Math.round(barRect.bottom + 8), left: Math.round(left) });
+      const anchor = buttonRef.current || rootRef.current;
+      if (!anchor) return;
+      const rect = anchor.getBoundingClientRect();
+      const wanted = panel === "versions" ? VERSION_POPOVER_WIDTH : TAB_POPOVER_WIDTH;
+      const width = Math.min(wanted, window.innerWidth - 16);
+      const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+      setTabPopoverPos({ top: Math.round(rect.bottom + 6), left: Math.round(left) });
     };
     place();
     window.addEventListener("resize", place);
     return () => window.removeEventListener("resize", place);
-  }, [inTab, open]);
+  }, [inTab, open, panel]);
+
+  // Hover tooltip: 150ms enter delay so sweeping the pointer across the tab bar never flickers it.
+  const hideTooltip = () => {
+    if (tooltipTimerRef.current !== null) { window.clearTimeout(tooltipTimerRef.current); tooltipTimerRef.current = null; }
+    setTooltipPos(null);
+  };
+  const showTooltipSoon = () => {
+    if (open || tooltipTimerRef.current !== null) return;
+    tooltipTimerRef.current = window.setTimeout(() => {
+      tooltipTimerRef.current = null;
+      const rect = buttonRef.current?.getBoundingClientRect();
+      if (rect) setTooltipPos({ top: Math.round(rect.bottom + 6), center: Math.round(rect.left + rect.width / 2) });
+    }, TOOLTIP_DELAY_MS);
+  };
+  useEffect(() => () => { if (tooltipTimerRef.current !== null) window.clearTimeout(tooltipTimerRef.current); }, []);
+  useEffect(() => { if (open) hideTooltip(); }, [open]);
+
+  // Opening the history is what "views" it: clear the dot. The first sight of a canvas starts from its last edit.
+  useEffect(() => {
+    if (!inTab || !activityKey) return;
+    if (versionSnapshotStore.viewedAt(activityKey) == null) {
+      const edited = new Date(record.updatedAt).getTime();
+      versionSnapshotStore.markViewed(activityKey, Number.isFinite(edited) ? edited : Date.now());
+    }
+  }, [inTab, activityKey, record.updatedAt]);
+  useEffect(() => { if (inTab && open) versionSnapshotStore.markViewed(activityKey); }, [inTab, open, activityKey]);
 
   // Legacy local chapters only know a start date; use it as an approximate creation time (set once).
   useEffect(() => {
@@ -139,6 +173,7 @@ export default function CanvasStartDate({ canvasId, chapterKey, title = "", valu
   const pillShortLabel = formatPillShortLabel(record.createdAt, record.updatedAt, clock, record.history);
   const pillTitle = formatPillTooltip(record.createdAt, record.updatedAt, record.history);
   const edited = !isUnedited(record.createdAt, record.updatedAt, record.history);
+  const hasUnviewed = inTab && versionSnapshotStore.hasUnviewed(activityKey, record.updatedAt);
   // Stay open after a pick so the filtered history is visible straight away.
   const selectDate = (next) => {
     if (disabled) return;
@@ -150,6 +185,7 @@ export default function CanvasStartDate({ canvasId, chapterKey, title = "", valu
       setActivityOpen(true);
       setCalendarOpen(false);
     }
+    if (!open) setPanel("versions"); // tab variant: always reopen on the version list
     setOpen((current) => !current);
   };
   const shiftMonth = (amount) => setVisibleMonth((current) => new Date(current.getFullYear(), current.getMonth() + amount, 1));
@@ -159,8 +195,13 @@ export default function CanvasStartDate({ canvasId, chapterKey, title = "", valu
     event.stopPropagation();
     togglePopover();
   };
+  const showVersions = inTab && panel === "versions";
   const popover = popoverPresence.mounted && (
-        <section ref={popoverRef} className={`canvas-start-date-popover${inTab ? " canvas-start-date-popover--tab" : ""}${popoverPresence.closing ? " is-closing" : ""}`} style={inTab ? (tabPopoverPos || { visibility: "hidden", top: 0, left: 0 }) : undefined} role="dialog" aria-label="Canvas activity history">
+        <section ref={popoverRef} className={`canvas-start-date-popover${inTab ? " canvas-start-date-popover--tab" : ""}${showVersions ? " canvas-start-date-popover--versions" : ""}${popoverPresence.closing ? " is-closing" : ""}`} style={inTab ? (tabPopoverPos || { visibility: "hidden", top: 0, left: 0 }) : undefined} role="dialog" aria-label={showVersions ? "Version History" : "Canvas activity history"}>
+          {showVersions ? (
+            <VersionHistoryPanel activityKey={activityKey} api={api} disabled={disabled} now={clock} editedAt={edited ? record.updatedAt : null} onShowActivity={() => setPanel("activity")} />
+          ) : (<>
+          {inTab && <button type="button" className="vh-back" onClick={() => setPanel("versions")}>← Version History</button>}
           <div className="sd-section">
             <button type="button" className="sd-toggle" id={`${uid}-activity-toggle`} aria-expanded={activityOpen} aria-controls={`${uid}-activity`} onClick={() => setActivityOpen((current) => !current)}>
               <svg className="sd-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
@@ -234,25 +275,51 @@ export default function CanvasStartDate({ canvasId, chapterKey, title = "", valu
               </div>
             </div>
           </div>
+          </>)}
       </section>
   );
   const appRoot = inTab && typeof document !== "undefined" ? (rootRef.current?.closest(".app") || document.body) : null;
 
   return (
     <div className={`canvas-start-date-wrap${inTab ? " canvas-start-date-wrap--tab" : ""}`} ref={rootRef}>
-      <button type="button" className={`canvas-start-date${inTab ? " canvas-start-date--tab" : ""}`} aria-expanded={open} aria-haspopup="dialog" onClick={inTab ? toggleFromTab : togglePopover} title={inTab ? "Open Version History" : `${pillLabel} · ${pillTitle}`} aria-label={`${pillLabel}. ${pillTitle}`}>
-        {!inTab && (
-          <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <rect x="2.25" y="3.5" width="11.5" height="10" rx="1.7" />
-            <path d="M5 2v3M11 2v3M2.5 6.5h11" />
+      {inTab ? (
+        <button
+          ref={buttonRef}
+          type="button"
+          className="canvas-version-btn"
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          aria-label={`Version History. ${pillLabel}${hasUnviewed ? ". New changes since you last looked" : ""}`}
+          aria-describedby={tooltipPos ? `${uid}-vh-tip` : undefined}
+          draggable={false}
+          onClick={toggleFromTab}
+          onPointerDown={(event) => event.stopPropagation()}
+          onMouseDown={(event) => event.stopPropagation()}
+          onDoubleClick={(event) => event.stopPropagation()}
+          onDragStart={(event) => { event.preventDefault(); event.stopPropagation(); }}
+          onPointerEnter={showTooltipSoon}
+          onPointerLeave={hideTooltip}
+          onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) showTooltipSoon(); }}
+          onBlur={hideTooltip}
+        >
+          <svg className="canvas-version-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7" />
+            <path d="M3 4.5v4.8h4.8" />
+            <path d="M12 7.5V12l3 1.8" />
           </svg>
-        )}
+          <span className={`canvas-version-dot${hasUnviewed && !open ? " is-active" : ""}`} aria-hidden="true" />
+        </button>
+      ) : (
+      <button type="button" className="canvas-start-date" aria-expanded={open} aria-haspopup="dialog" onClick={togglePopover} title={`${pillLabel} · ${pillTitle}`} aria-label={`${pillLabel}. ${pillTitle}`}>
+        <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="2.25" y="3.5" width="11.5" height="10" rx="1.7" />
+          <path d="M5 2v3M11 2v3M2.5 6.5h11" />
+        </svg>
         <span className="canvas-start-date-full">{pillLabel}</span>
         <span className="canvas-start-date-short" aria-hidden="true">{pillShortLabel}</span>
-        {inTab && (
-          <svg className="canvas-start-date-tab-chevron" viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
-        )}
       </button>
+      )}
+      {inTab && tooltipPos && !open && (appRoot ? createPortal(<div id={`${uid}-vh-tip`} role="tooltip" className="canvas-version-tooltip" style={{ top: tooltipPos.top, left: tooltipPos.center }}>{pillLabel} · Version History</div>, appRoot) : null)}
       {popover && (appRoot ? createPortal(popover, appRoot) : popover)}
     </div>
   );

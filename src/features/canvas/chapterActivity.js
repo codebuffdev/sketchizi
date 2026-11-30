@@ -333,10 +333,15 @@ export const chapterActivityStore = {
   mergeServer(id, server) {
     if (!id || !server || typeof server !== "object") return;
     const record = load(id);
-    const serverUpdated = valid(server.updatedAt) ? new Date(server.updatedAt).toISOString() : (valid(server.activityUpdatedAt) ? new Date(server.activityUpdatedAt).toISOString() : null);
+    // The client saves activity inside the document (document.activityHistory / document.activityUpdatedAt); the backend
+    // stores the document verbatim and does not lift them, so fall back to the nested copy when no top-level one exists.
+    const nested = server.document && typeof server.document === "object" ? server.document : null;
+    const serverActivityUpdated = server.activityUpdatedAt ?? nested?.activityUpdatedAt;
+    const serverUpdated = valid(server.updatedAt) ? new Date(server.updatedAt).toISOString() : (valid(serverActivityUpdated) ? new Date(serverActivityUpdated).toISOString() : null);
     const updatedAt = [record.updatedAt, serverUpdated].filter(Boolean).sort().pop() || null;
     const createdAt = valid(server.createdAt) ? new Date(server.createdAt).toISOString() : record.createdAt;
-    const history = mergeHistory(record.history, server.activityHistory);
+    const serverHistory = Array.isArray(server.activityHistory) ? server.activityHistory : nested?.activityHistory;
+    const history = mergeHistory(record.history, serverHistory);
     if (createdAt === record.createdAt && updatedAt === record.updatedAt && history.length === record.history.length
       && JSON.stringify(history) === JSON.stringify(record.history)) return;
     commit(id, { createdAt, updatedAt, history });

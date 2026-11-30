@@ -114,7 +114,7 @@ test("cloud diagrams open in the existing editor and autosave with revision prot
   const client = await read("../src/features/workspace/workspaceClient.js");
   assert.match(app, /cloudDiagramId/);
   assert.match(app, /workspaceClient\.getDiagram\(cloudDiagramId\)/);
-  assert.match(app, /workspaceClient\.saveDiagram\(session\.diagramId, revision, document\)/);
+  assert.match(app, /workspaceClient\.saveDiagram\(session\.diagramId, revision, \{ \.\.\.document, activityHistory:/);
   assert.match(app, /if \(!hasCloudSceneChange\(elements\)\) return;/);
   assert.match(app, /cloudSceneReadyRef\.current/);
   assert.doesNotMatch(app, /allowEmpty: true/);

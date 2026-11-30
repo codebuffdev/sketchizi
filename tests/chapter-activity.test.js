@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  applyActivity, buildTimeline, createSceneObserver, formatPillLabel, formatPillTooltip, mergeHistory,
+  applyActivity, buildTimeline, chapterActivityStore, createSceneObserver, formatPillLabel, formatPillTooltip, mergeHistory,
 } from "../src/features/canvas/chapterActivity.js";
 
 const T = (s) => new Date(s).getTime();
@@ -74,4 +74,54 @@ test("pill switches to Edited immediately after the first edit, even within a mi
   assert.equal(isUnedited("2026-11-29T11:59:40", "2026-11-29T11:59:50", history), false);
   assert.equal(formatPillLabel("2026-11-29T11:59:40", "2026-11-29T11:59:50", now, history), "Edited just now");
   assert.equal(formatPillLabel("2026-11-29T11:59:40", "2026-11-29T11:59:40", now, []), "Created just now");
+});
+
+const session = (id, start, end, extra = {}) => ({
+  id, dateKey: start.slice(0, 10), startedAt: start, endedAt: end, durationMinutes: 40, summary: "Edited", elementDelta: 5, ...extra,
+});
+
+test("mergeServer restores history that was saved inside the document (new device / cleared storage)", () => {
+  const id = "history-nested-1";
+  chapterActivityStore.reset(id, T("2026-10-14T09:00:00"));
+  chapterActivityStore.mergeServer(id, {
+    createdAt: "2026-10-14T09:00:00.000Z",
+    updatedAt: "2026-11-18T10:40:00.000Z",
+    // The backend returns the saved document verbatim, so history is nested here, not top-level.
+    document: { elements: [], activityHistory: [session("s1", "2026-11-18T10:00:00.000Z", "2026-11-18T10:40:00.000Z")] },
+  });
+  const record = chapterActivityStore.get(id);
+  assert.deepEqual(record.history.map((e) => e.id), ["s1"]);
+  assert.equal(record.createdAt, "2026-10-14T09:00:00.000Z");
+  assert.equal(record.updatedAt, "2026-11-18T10:40:00.000Z");
+});
+
+test("a top-level activityHistory still wins over the nested copy", () => {
+  const id = "history-toplevel-1";
+  chapterActivityStore.reset(id, T("2026-10-14T09:00:00"));
+  chapterActivityStore.mergeServer(id, {
+    activityHistory: [session("top", "2026-11-01T08:00:00.000Z", "2026-11-01T08:30:00.000Z")],
+    document: { activityHistory: [session("nested", "2026-11-02T08:00:00.000Z", "2026-11-02T08:30:00.000Z")] },
+  });
+  assert.deepEqual(chapterActivityStore.get(id).history.map((e) => e.id), ["top"]);
+});
+
+test("local and server sessions are unioned by session id, never replaced", () => {
+  const id = "history-union-1";
+  chapterActivityStore.reset(id, T("2026-10-14T09:00:00"));
+  chapterActivityStore.recordEdit(id, { delta: 3, now: T("2026-11-20T09:00:00") });
+  const localIds = chapterActivityStore.get(id).history.map((e) => e.id);
+  assert.ok(localIds.length >= 1);
+  chapterActivityStore.mergeServer(id, { document: { activityHistory: [session("from-other-device", "2026-11-10T09:00:00.000Z", "2026-11-10T09:40:00.000Z")] } });
+  const merged = chapterActivityStore.get(id).history.map((e) => e.id);
+  for (const localId of localIds) assert.ok(merged.includes(localId), `kept local session ${localId}`);
+  assert.ok(merged.includes("from-other-device"));
+});
+
+test("malformed or hostile server history is ignored without throwing", () => {
+  const id = "history-bad-1";
+  chapterActivityStore.reset(id, T("2026-10-14T09:00:00"));
+  assert.doesNotThrow(() => chapterActivityStore.mergeServer(id, { document: { activityHistory: "not an array" } }));
+  assert.doesNotThrow(() => chapterActivityStore.mergeServer(id, { document: null }));
+  chapterActivityStore.mergeServer(id, { document: { activityHistory: [null, 7, { id: "x" }, { id: "y".repeat(500), startedAt: "2026-11-01T00:00:00Z", endedAt: "2026-11-01T01:00:00Z" }] } });
+  assert.deepEqual(chapterActivityStore.get(id).history, []);
 });

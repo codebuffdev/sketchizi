@@ -5,6 +5,34 @@ import { describeDiagramLimitError } from "./diagramLimit.js";
 const REQUEST_TIMEOUT_MS = 12000;
 const DRAWING_WRITE_TIMEOUT_MS = 75000;
 
+/**
+ * A free Render backend can need 30-60 s to wake. The shared token request gives up after ~25 s, so a cloud
+ * save issued right after the backend slept used to fail with "Could not obtain a security token". For writes
+ * only, keep asking for the token until this budget runs out. Exposed (and tunable) so tests stay fast.
+ */
+export const workspaceColdStart = { budgetMs: 75_000, retryDelayMs: 3_000 };
+
+/** A token failure worth waiting out: no HTTP status (timeout/offline), 5xx, or 429. Other 4xx are final. */
+function isTransientTokenFailure(error) {
+  if (error?.code !== "csrf_unavailable") return false;
+  const status = error.cause?.status;
+  return !status || status >= 500 || status === 429;
+}
+
+async function getWriteCsrfHeaders(force) {
+  const deadline = Date.now() + workspaceColdStart.budgetMs;
+  let forceToken = force;
+  for (;;) {
+    try {
+      return await getCsrfHeaders({ force: forceToken });
+    } catch (error) {
+      if (!isTransientTokenFailure(error) || Date.now() + workspaceColdStart.retryDelayMs >= deadline) throw error;
+      forceToken = true;
+      await new Promise((resolve) => setTimeout(resolve, workspaceColdStart.retryDelayMs));
+    }
+  }
+}
+
 function timeoutSignal(timeout = REQUEST_TIMEOUT_MS) {
   return AbortSignal.timeout(timeout);
 }
@@ -69,7 +97,7 @@ async function request(path, { method = "GET", body, headers = {}, timeout } = {
     if (serialized !== undefined) requestHeaders.set("content-type", "application/json");
     if (isWrite) {
       try {
-        Object.entries(await getCsrfHeaders({ force: forceToken })).forEach(([key, value]) => requestHeaders.set(key, value));
+        Object.entries(await getWriteCsrfHeaders(forceToken)).forEach(([key, value]) => requestHeaders.set(key, value));
       } catch (error) { throw requestFailure(error, error?.message); }
     }
     return requestHeaders;

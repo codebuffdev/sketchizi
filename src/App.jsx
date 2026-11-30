@@ -551,7 +551,7 @@ function App() {
         cloudSessionRef.current.name = savedName;
         setCloudDocumentName(savedName);
         if (savedName !== previousName) chapterActivityStore.recordEdit(cloudSessionRef.current.diagramId, { renamed: true });
-        chapterActivityStore.mergeServer(cloudSessionRef.current.diagramId, { createdAt: diagram?.createdAt, updatedAt: diagram?.updatedAt, activityHistory: diagram?.activityHistory });
+        chapterActivityStore.mergeServer(cloudSessionRef.current.diagramId, { createdAt: diagram?.createdAt, updatedAt: diagram?.updatedAt, activityHistory: diagram?.activityHistory, document: diagram?.document });
         const renamedTabs = canvasTabsRef.current.map((tab) => tab.id === activeCanvasIdRef.current ? { ...tab, name: savedName } : tab);
         persistCanvasTabs(renamedTabs);
         showToast("Canvas renamed");
