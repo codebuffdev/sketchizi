@@ -12,7 +12,6 @@ import { useRecentCustomColors } from "../../features/navigation/useRecentCustom
 import { absolutePointsToPatch, getAbsolutePoints, getRoutingMode, getRoutingPatch, normalizeOrthogonalPath } from "../../features/canvas/arrowRouting.js";
 import { applyAlignmentToSelection } from "../../utils/alignElements.js";
 import { commitStyleScene } from "../../features/canvas/styleOnlyUpdate.js";
-import { DockIcon } from "./primaryDockIcons.jsx";
 
 // Clicking a swatch must never blur the text editor: blur fires before click and
 // collapses the highlight. Native inputs keep their default behavior.
@@ -371,7 +370,7 @@ function OptionGlyph({ kind, value }) {
 function VisualOptionSelect({ label, value, onChange, kind, options }) {
   return <DockChoiceMenu label={label} value={value} onChange={onChange} options={options} kind={kind} />;
 }
-export default function ToolOptionsDock({ apiRef, selectedElements = [], onClearSelection, canvasRevision, canEdit = true, onToolStyleChange = null, dockView = "extended", activeToolIconId = "select", onReturnToPrimary = null }) {
+export default function ToolOptionsDock({ apiRef, selectedElements = [], onClearSelection, canvasRevision, canEdit = true, onToolStyleChange = null }) {
   useEffect(() => {
     // Warm the host-provided font so canvas text measurement uses Kalam immediately.
     document.fonts?.load('16px "Kalam"', "Kalam").catch(() => {});
@@ -581,15 +580,13 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const isLine = ["line", "arrow"].includes(type);
   const isDraw = ["freedraw", "draw"].includes(type);
   const isText = type === "text";
-  const isFrame = type === "frame";
   const isFill = ["bucket-fill", "highlighter", "area-mask", "areamask"].includes(type);
   const isHighlighter = ["highlighter", "area-mask", "areamask"].includes(type);
   const isLaser = ["laser", "ephemeral", "ephemeral-stroke"].includes(type);
   const isAutoShape = type === "draw-to-shape";
-  const supported = isShape || isLine || isDraw || isText || isFill || isAutoShape || isLaser || isFrame;
+  const supported = isShape || isLine || isDraw || isText || isFill || isAutoShape || isLaser;
   const isSelection = selected.length > 0 || Boolean(isText && editingTextElement?.id);
-  // The bottom-center slot holds ONE dock: this one only renders while the swap rule says "extended".
-  const isVisible = canEdit && dockView === "extended" && (isSelection ? supported || selected.length > 1 : supported);
+  const isVisible = canEdit && (isSelection ? supported || selected.length > 1 : supported);
   const dockPresence = usePresence(isVisible, 150);
   const first = selected[0] || editingTextElement;
 
@@ -912,7 +909,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
 
   const title = useMemo(() => {
     if (isSelection) return selected.length > 1 ? `${selected.length} selected` : (first?.type || "Object");
-    return ({ rectangle: "Rectangle", diamond: "Diamond", ellipse: "Ellipse", line: "Line", arrow: "Arrow", freedraw: "Pen", text: "Text", frame: "Frame", "bucket-fill": "Bucket fill", "draw-to-shape": "Draw to shape" })[tool] || "";
+    return ({ rectangle: "Rectangle", diamond: "Diamond", ellipse: "Ellipse", line: "Line", arrow: "Arrow", freedraw: "Pen", text: "Text", "bucket-fill": "Bucket fill", "draw-to-shape": "Draw to shape" })[tool] || "";
   }, [isSelection, selected.length, first?.type, tool]);
 
   const layerControl = (
@@ -979,7 +976,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const noLayerForTool = isDraw || isLaser || (isFill && !isHighlighter);
   const showCornerRadius = type === "rectangle" || type === "diamond";
   const showRoughness = isShape || isLine;
-  const showStrokeStyle = isShape || isLine || isFrame;
+  const showStrokeStyle = isShape || isLine;
   const showStrokeWidth = !isText && !isLaser && (!isFill || isHighlighter);
   const showClosedShapeFill = isShape || isHighlighter;
   const activeRoundness = isSelection ? Boolean(first?.roundness) : appState.currentItemRoundness === "round";
@@ -1035,12 +1032,6 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
         if (event.target?.matches?.("select")) collapseDockImmediately();
       }}
     >
-      <button type="button" className="sk-tool-return-chip" aria-label="Back to tools" title="Back to tools (Esc)"
-        onMouseDown={keepTextSelection} onClick={() => onReturnToPrimary?.()}>
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
-        <DockIcon name={activeToolIconId} size={16} />
-        <span>Tools</span>
-      </button>
       {<DockGroup label={isText ? "Text color" : isShape || isHighlighter ? "Color & fill" : "Stroke color"}>
         {isShape ? <>
           <div role="group" aria-label="Color target" className="sk-tool-fill-target-toggle" style={{ display:"inline-flex", alignItems:"center", gap:3, padding:3, border:"1px solid var(--color-border, rgba(128,128,128,.25))", borderRadius:999 }}>

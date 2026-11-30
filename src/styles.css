@@ -33,7 +33,6 @@
 @import "./styles/canvas-style-patterns.css";
 @import "./styles/canvas-scrollbars.css";
 @import "./styles/cloud-save-dialog-theme.css";
-@import "./styles/bottom-center-dock.css";
 
 .kubernetes-library-status { margin: 10px 0 14px; }
 .kubernetes-library-status > div:first-child { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; margin-bottom: 8px; }
