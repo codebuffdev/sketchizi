@@ -185,7 +185,7 @@ test("review accessibility includes keyboard focus, filter status announcements,
   assert.match(panel, /setRemediationMessage\(result\.ok/);
   assert.doesNotMatch(panel, /architecture-review-comparison-result" aria-live="polite"/);
   assert.match(styles, /:focus-visible/);
-  assert.match(styles, /outline: 3px solid #6d5bd0/);
+  assert.match(styles, /outline: 3px solid var\(--accent-primary\)/);
   assert.match(styles, /\.app\.theme-dark .*:focus-visible/);
   assert.match(styles, /architecture-review-filter-status/);
 });

@@ -95,7 +95,7 @@ test("component wires hover guides, Alt bypass, fade-out and magnetic snap", () 
 
 test("ruler styling uses the specified colors and pill treatment", () => {
   const css = read("../src/styles/alignment-guides.css");
-  assert.match(css, /--sk-ruler-ink: #818cf8/);
-  assert.match(css, /--sk-ruler-ink: #4f46e5/);
+  assert.match(css, /--sk-ruler-ink: var\(--accent-bright\)/);
+  assert.match(css, /--sk-ruler-ink: var\(--accent-bright\)/);
   assert.match(css, /\.sketchizi-placement-pill[\s\S]*?padding: 2px 6px[\s\S]*?border-radius: 6px[\s\S]*?font-size: 10px[\s\S]*?backdrop-filter: blur\(6px\)/);
 });

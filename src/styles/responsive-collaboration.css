@@ -220,7 +220,7 @@
 .collaboration-chat-audience-row select { min-width: 0; width: 100%; border: 1px solid var(--ui-border, #d9d9df); border-radius: 7px; padding: 6px; background: var(--ui-surface-solid, #fff); color: var(--ui-text, #202024); font: inherit; font-size: 12px; }
 .collaboration-chat-composer textarea { box-sizing: border-box; width: 100%; resize: vertical; min-height: 48px; max-height: 120px; border: 1px solid var(--ui-border, #d9d9df); border-radius: 8px; padding: 8px; background: var(--ui-surface-solid, #fff); color: var(--ui-text, #202024); font: inherit; font-size: 13px; }
 .collaboration-chat-send-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--ui-text-muted, #777); font-size: 10px; }
-.collaboration-chat-send-row button { border: 0; border-radius: 8px; padding: 7px 14px; background: var(--ui-accent, #4f46e5); color: #fff; font-weight: 700; cursor: pointer; }
+.collaboration-chat-send-row button { border: 0; border-radius: 8px; padding: 7px 14px; background: var(--ui-accent, var(--accent-bright)); color: #fff; font-weight: 700; cursor: pointer; }
 .collaboration-chat-send-row button:disabled { opacity: .45; cursor: not-allowed; }
 .collaboration-chat-error { margin: 0; color: #dc2626; font-size: 11px; }
 html[data-sketchizi-theme="dark"] .collaboration-chat-private-label { color: #fbbf24; }

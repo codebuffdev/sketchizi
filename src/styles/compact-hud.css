@@ -23,7 +23,8 @@
   --ch-rail-w: 36px;
   --ch-rail-btn: 28px;
   --ch-rail-gap: 2px;
-  --ch-dock-trigger: 34px;
+  --ch-dock-trigger: 44px;
+  --ch-dock-trigger-h: 60px;
   /* Space reserved for the top-right cluster so the tab row never collides. */
   --ch-right-cluster: 290px;
   /* Space reserved on each side of the bottom-centre contextual dock. */
@@ -312,7 +313,7 @@
     transform: rotate(90deg);
   }
   .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .desktop-app-rail-toggle:focus-visible {
-    outline: 2px solid var(--ui-accent, #6366f1);
+    outline: 2px solid var(--ui-accent, var(--accent-primary));
     outline-offset: 1px;
   }
 
@@ -367,7 +368,7 @@
 }
 
 /* ------------------------------------------------------------------ *
- * 5. Bottom-left tool dock: 34 x 34 trigger, expands on hover/click
+ * 5. Bottom-left tool dock: 44 x 60 capsule trigger, expands on hover/click
  * ------------------------------------------------------------------ */
 @media (min-width: 1025px) {
   .app.canvas-first-header.sk-compact-hud .sketchizi-tool-sidebar {
@@ -377,9 +378,9 @@
   }
   .app.canvas-first-header.sk-compact-hud .sketchizi-tool-sidebar:not(.is-expanded) {
     width: var(--ch-dock-trigger);
-    height: var(--ch-dock-trigger);
-    padding: 1px;
-    border-radius: 10px;
+    height: var(--ch-dock-trigger-h);
+    padding: 6px 0 0;
+    border-radius: 999px;
   }
 }
 

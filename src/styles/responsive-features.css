@@ -41,8 +41,8 @@
 }
 
 .style-swatch.selected {
-  border-color: #8179ef;
-  box-shadow: 0 0 0 2px rgba(129,121,239,.25);
+  border-color: var(--accent-bright);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-bright) 25%, transparent);
 }
 
 .background-swatch:first-child {
@@ -73,7 +73,7 @@
 
 .style-options button:hover,
 .style-options button.selected {
-  border-color: #8179ef;
+  border-color: var(--accent-bright);
   background: #ecebff;
   color: #39345e;
 }
@@ -114,7 +114,7 @@
 
 .app.theme-dark .style-options button:hover,
 .app.theme-dark .style-options button.selected {
-  border-color: #6f67cf;
+  border-color: var(--accent-primary);
   background: var(--ui-active);
   color: #d1ceff;
 }
@@ -206,7 +206,7 @@
 
 .sketchizi-more-tools-trigger:hover,
 .sketchizi-more-tools.open .sketchizi-more-tools-trigger {
-  background: rgba(124, 116, 255, 0.12);
+  background: color-mix(in srgb, var(--accent-bright) 12%, transparent);
 }
 
 .app.theme-dark .sketchizi-more-tools-trigger {
@@ -248,7 +248,7 @@
 }
 
 .sketchizi-more-tools-menu button:hover {
-  background: rgba(124, 116, 255, .10);
+  background: color-mix(in srgb, var(--accent-bright) 10%, transparent);
 }
 
 .more-tools-icon {
@@ -271,7 +271,7 @@
   font-weight: 700;
   padding: 2px 5px;
   border-radius: 5px;
-  background: #8d81ff;
+  background: var(--accent-bright);
   color: white;
 }
 
@@ -290,7 +290,7 @@
 }
 
 .app.theme-dark .sketchizi-more-tools-menu button:hover {
-  background: rgba(141,129,255,.16);
+  background: color-mix(in srgb, var(--accent-bright) 16%, transparent);
 }
 
 .app.theme-dark .sketchizi-more-tools-menu kbd,
@@ -408,7 +408,7 @@
   color: inherit;
 }
 .sketchizi-recent-remove:focus-visible {
-  outline: 2px solid rgba(113,104,232,.6);
+  outline: 2px solid color-mix(in srgb, var(--accent-bright) 60%, transparent);
   outline-offset: 1px;
 }
 @media (pointer: coarse) {

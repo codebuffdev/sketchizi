@@ -38,7 +38,7 @@ test("scrollbars are invisible at rest, hover-revealed, slim pills with adaptive
   assert.match(styles, /width: 8px/);
   assert.match(styles, /border-radius: 9999px/);
   assert.match(styles, /min-height: 36px/);
-  for (const colour of ["rgba(100, 116, 139, 0.30)", "rgba(148, 163, 184, 0.28)", "rgba(79, 70, 229, 0.72)", "rgba(129, 140, 248, 0.78)"]) assert.ok(styles.includes(colour), colour);
+  for (const colour of ["rgba(100, 116, 139, 0.30)", "rgba(148, 163, 184, 0.28)", "color-mix(in srgb, var(--accent-primary) 72%, transparent)", "color-mix(in srgb, var(--accent-bright) 78%, transparent)"]) assert.ok(styles.includes(colour), colour);
   assert.doesNotMatch(styles, /scroll-behavior:\s*smooth|backdrop-filter|box-shadow:\s*0/);
 });
 

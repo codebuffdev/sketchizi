@@ -99,7 +99,7 @@
 
 .auth-account-menu-item:hover {
   background: var(--ui-hover, #f2f0fa);
-  color: var(--ui-accent-strong, #5235bd);
+  color: var(--ui-accent-strong, var(--accent-primary));
 }
 
 .auth-inline-error {
@@ -138,7 +138,7 @@
 .auth-dialog-backdrop { position: fixed; inset: 0; z-index: 11000; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgb(15 18 25 / 48%); backdrop-filter: blur(3px); }
 .auth-dialog { position: relative; width: min(100%, 390px); padding: 30px 28px 24px; border: 1px solid var(--ui-border, #dedee5); border-radius: 18px; background: var(--ui-surface-solid, #fff); color: var(--ui-text-strong, #202027); box-shadow: 0 24px 80px rgb(0 0 0 / 22%); text-align: center; }
 .auth-dialog-close { position: absolute; top: 10px; right: 12px; width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: inherit; font-size: 24px; cursor: pointer; }
-.auth-dialog-mark { display: grid; place-items: center; width: 44px; height: 44px; margin: 0 auto 16px; border-radius: 13px; background: #6d5dfc; color: white; font-size: 25px; font-weight: 800; }
+.auth-dialog-mark { display: grid; place-items: center; width: 44px; height: 44px; margin: 0 auto 16px; border-radius: 13px; background: var(--accent-bright); color: white; font-size: 25px; font-weight: 800; }
 .auth-dialog h2 { margin: 0 0 9px; font-size: 21px; letter-spacing: -.025em; }
 .auth-dialog > p { margin: 0 auto 20px; color: var(--ui-text-muted, #777); font-size: 13px; line-height: 1.55; }
 .auth-dialog .auth-dialog-notice { padding: 9px 11px; border-radius: 8px; background: #fff7ed; color: #9a3412; font-size: 12px; }
@@ -205,10 +205,10 @@ body:has(.auth-dialog-backdrop) .sketchizi-tool-sidebar {
 .auth-account-menu-name-row strong { min-width: 0; }
 .auth-role-pill { flex: 0 0 auto; padding: 1px 6px; border: 1px solid transparent; border-radius: 999px; font-size: 9px; font-weight: 700; letter-spacing: .06em; line-height: 14px; }
 .auth-role-pill-admin { color: #be123c; background: rgba(244, 63, 94, .12); border-color: rgba(244, 63, 94, .35); }
-.auth-role-pill-pro { color: #4338ca; background: rgba(99, 102, 241, .12); border-color: rgba(99, 102, 241, .35); }
+.auth-role-pill-pro { color: var(--accent-primary); background: color-mix(in srgb, var(--accent-bright) 12%, transparent); border-color: color-mix(in srgb, var(--accent-bright) 35%, transparent); }
 .auth-role-pill-free { color: #475569; background: rgba(100, 116, 139, .12); border-color: rgba(100, 116, 139, .3); }
 .app.theme-dark .auth-role-pill-admin { color: #fda4af; background: rgba(251, 113, 133, .14); border-color: rgba(251, 113, 133, .4); }
-.app.theme-dark .auth-role-pill-pro { color: #c7d2fe; background: rgba(129, 140, 248, .16); border-color: rgba(129, 140, 248, .4); }
+.app.theme-dark .auth-role-pill-pro { color: #c7d2fe; background: color-mix(in srgb, var(--accent-bright) 16%, transparent); border-color: color-mix(in srgb, var(--accent-bright) 40%, transparent); }
 .app.theme-dark .auth-role-pill-free { color: #cbd5e1; background: rgba(148, 163, 184, .14); border-color: rgba(148, 163, 184, .32); }
 .auth-build-strip { display: flex; align-items: center; gap: 7px; min-width: 0; margin-top: 5px; padding: 6px 8px; border: 1px solid var(--ui-border-soft, #ececf2); border-radius: 7px; color: var(--ui-text-muted, #777d91); font-size: 10px; }
 .auth-build-hash { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--ui-text, #303345); font: 600 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-overflow: ellipsis; white-space: nowrap; }
@@ -253,7 +253,7 @@ body:has(.auth-dialog-backdrop) .sketchizi-tool-sidebar {
 .admin-diag-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #9aa0b4; }
 .admin-diag-dot.is-ok { background: #2f9e5b; }
 .admin-diag-dot.is-bad { background: #d64545; }
-.admin-diag-primary { width: 100%; margin-top: 10px; padding: 9px 12px; border: 0; border-radius: 8px; background: #5b5bd6; color: #fff; font: 600 13px inherit; cursor: pointer; }
-.admin-diag-primary:hover { background: #4c4cc4; }
+.admin-diag-primary { width: 100%; margin-top: 10px; padding: 9px 12px; border: 0; border-radius: 8px; background: var(--accent-primary); color: #fff; font: 600 13px inherit; cursor: pointer; }
+.admin-diag-primary:hover { background: var(--accent-primary); }
 .auth-build-diagnostics { margin-left: 0; white-space: nowrap; }
 @media (max-width: 480px) { .admin-diag-compare, .admin-diag-grid { grid-template-columns: minmax(0, 1fr); } }

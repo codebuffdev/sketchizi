@@ -89,6 +89,7 @@ import "./styles/hud-capsules.css";
 import "./styles/map-dock.css";
 import "./styles/edge-drawer-motion.css";
 import "./styles/smart-studio.css";
+import "./styles/steel-mist.css"; // Steel Mist accent tokens + tab/menu/dock polish (before the final sheet)
 import "./styles/compact-hud.css"; // compact laptop HUD + auto-fade (after every other HUD sheet)
 import "./styles/responsive-fluid.css"; // must stay the LAST stylesheet import
 

@@ -30,8 +30,8 @@
   background: rgba(128,128,128,.12);
 }
 .diagramly-native-theme-options button.selected {
-  border-color: #8b83ff;
-  background: rgba(139,131,255,.16);
+  border-color: var(--accent-bright);
+  background: color-mix(in srgb, var(--accent-primary) 16%, transparent);
 }
 @media (max-width: 520px) {
   .diagramly-native-theme-section { padding-inline: 8px; }
@@ -188,7 +188,7 @@
   display: grid;
   place-items: center;
   border-radius: 10px;
-  background: #4f46e5;
+  background: var(--accent-bright);
   color: #fff;
 }
 
@@ -223,7 +223,7 @@
 .sketch-restore-mark {
   width: 38px; height: 38px; margin: 0 auto 12px;
   display: grid; place-items: center; border-radius: 10px;
-  background: #4f46e5; color: #fff;
+  background: var(--accent-bright); color: #fff;
 }
 .sketch-restore-title { font-size: 18px; font-weight: 700; }
 .sketch-restore-text { margin-top: 7px; color: var(--text-muted, #888); font-size: 13px; }

@@ -20,10 +20,10 @@
 }
 .app .excalidraw .zoom-actions .Stack_horizontal .sketchizi-fit-content-button:hover:not(:disabled) {
   background: var(--ui-hover, rgb(120 128 145 / 12%));
-  color: var(--ui-accent, #7968ee);
+  color: var(--ui-accent, var(--accent-bright));
 }
 .app .excalidraw .zoom-actions .Stack_horizontal .sketchizi-fit-content-button:focus-visible {
-  outline: 2px solid var(--ui-accent, #7968ee);
+  outline: 2px solid var(--ui-accent, var(--accent-bright));
   outline-offset: 2px;
 }
 .app .excalidraw .zoom-actions .Stack_horizontal .sketchizi-fit-content-button:disabled {
@@ -74,9 +74,9 @@
   line-height: 1;
 }
 .app .excalidraw .zoom-actions .reset-zoom-button:hover:not(:disabled) {
-  border-color: var(--ui-accent, #7968ee) !important;
+  border-color: var(--ui-accent, var(--accent-bright)) !important;
   background: var(--ui-hover, #f5f4ff) !important;
-  color: var(--ui-accent, #7968ee) !important;
+  color: var(--ui-accent, var(--accent-bright)) !important;
 }
 html[data-sketchizi-theme="dark"] .app .excalidraw .zoom-actions .reset-zoom-button {
   border-color: #3a4353 !important;

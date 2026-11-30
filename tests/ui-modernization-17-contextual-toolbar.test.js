@@ -177,7 +177,7 @@ test('contextual stroke and fill swatches keep their real colors in both themes'
   assert.ok(swatches.includes(".format-option-swatch.is-selected"));
   assert.ok(swatches.includes(".format-option-swatch.is-transparent"));
   assert.match(swatches, /--format-popover-surface: #20232c/);
-  assert.match(swatches, /outline: 2px solid #7165e8/);
+  assert.match(swatches, /outline: 2px solid var\(--accent-bright\)/);
 });
 
 

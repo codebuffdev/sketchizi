@@ -20,7 +20,7 @@
 .app.theme-light .sketchizi-tool-options-dock {
   --sk-ctx-accent-bg: #efedff;
   --sk-ctx-accent-border: #d9d3ff;
-  --sk-ctx-accent-ink: #5140c8;
+  --sk-ctx-accent-ink: var(--accent-primary);
   --sk-ctx-divider: rgb(25 33 42 / 10%);
   border-color: #e5e8eb !important;
   background: rgb(255 255 255 / 97%) !important;
@@ -707,13 +707,13 @@
   stroke: none;
 }
 .app.theme-light .sketchizi-tool-options-dock .sk-tool-opacity-ring {
-  color: #4F46E5;
+  color: var(--accent-bright);
 }
 .app.theme-light .sketchizi-tool-options-dock .sk-tool-opacity-ring-track {
   stroke: rgba(15,23,42,.18);
 }
 .app.theme-light .sketchizi-tool-options-dock .sk-tool-opacity-ring-progress {
-  stroke: #4F46E5;
+  stroke: var(--accent-bright);
 }
 .app .sketchizi-tool-options-dock .sk-tool-dock-opacity-value {
   flex: 0 0 auto !important;
@@ -785,12 +785,12 @@
 .app .sketchizi-tool-options-dock {
   --sk-swatch-surface: #1c1f26;
   --sk-swatch-halo: rgba(255, 255, 255, 0.28);
-  --sk-swatch-ring: #818cf8;
+  --sk-swatch-ring: var(--accent-bright);
 }
 .app.theme-light .sketchizi-tool-options-dock {
   --sk-swatch-surface: #ffffff;
   --sk-swatch-halo: rgba(15, 23, 42, 0.16);
-  --sk-swatch-ring: #6965db;
+  --sk-swatch-ring: var(--accent-bright);
 }
 
 .app .sketchizi-tool-options-dock button.sk-tool-color-dot {
@@ -861,14 +861,14 @@
    higher-specificity rules replace it with the indigo accent tokens.
    ========================================================================== */
 .app .sketchizi-tool-options-dock {
-  --sk-route-active-bg: rgba(129, 140, 248, 0.2);
-  --sk-route-active-border: rgba(129, 140, 248, 0.45);
+  --sk-route-active-bg: color-mix(in srgb, var(--accent-bright) 20%, transparent);
+  --sk-route-active-border: color-mix(in srgb, var(--accent-bright) 45%, transparent);
   --sk-route-active-ink: #c7d2fe;
 }
 .app.theme-light .sketchizi-tool-options-dock {
-  --sk-route-active-bg: rgba(99, 102, 241, 0.12);
-  --sk-route-active-border: rgba(99, 102, 241, 0.35);
-  --sk-route-active-ink: #4338ca;
+  --sk-route-active-bg: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+  --sk-route-active-border: color-mix(in srgb, var(--accent-primary) 35%, transparent);
+  --sk-route-active-ink: var(--accent-primary);
 }
 .app .sketchizi-tool-options-dock button.sk-tool-option-button.is-active,
 .app .sketchizi-tool-options-dock button.sk-tool-layer-trigger.is-active,
@@ -881,14 +881,14 @@
 
 /* Portaled menus live on <body>, so theme is detected with :has(). */
 body {
-  --sk-route-menu-active-bg: rgba(129, 140, 248, 0.2);
-  --sk-route-menu-active-border: rgba(129, 140, 248, 0.45);
+  --sk-route-menu-active-bg: color-mix(in srgb, var(--accent-bright) 20%, transparent);
+  --sk-route-menu-active-border: color-mix(in srgb, var(--accent-bright) 45%, transparent);
   --sk-route-menu-active-ink: #c7d2fe;
 }
 body:has(.app.theme-light) {
-  --sk-route-menu-active-bg: rgba(99, 102, 241, 0.12);
-  --sk-route-menu-active-border: rgba(99, 102, 241, 0.35);
-  --sk-route-menu-active-ink: #4338ca;
+  --sk-route-menu-active-bg: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+  --sk-route-menu-active-border: color-mix(in srgb, var(--accent-primary) 35%, transparent);
+  --sk-route-menu-active-ink: var(--accent-primary);
 }
 .sk-tool-choice-menu .sk-tool-choice-option.is-selected,
 .sk-tool-choice-menu .sk-tool-choice-option[aria-checked="true"] {

@@ -426,7 +426,7 @@
   color: #f4f6fb;
 }
 .app.theme-dark .canvas-tab-icon {
-  color: #a9a5ff;
+  color: var(--accent-bright);
   opacity: .9;
 }
 .app.theme-dark .canvas-tab-close {
@@ -462,7 +462,7 @@
 .app.theme-dark .canvas-tabs-overflow-trigger:hover,
 .app.theme-dark .canvas-tabs-overflow-trigger.is-open {
   color: #c4c0ff;
-  border-color: #817bea;
+  border-color: var(--accent-bright);
   background: #2b3040;
 }
 .app.theme-dark .canvas-tabs-overflow-menu {
@@ -628,7 +628,7 @@
 .canvas-tabs-add:hover,
 .desktop-app-canvas-add:hover {
   border-style: solid;
-  border-color: var(--ct-accent, #7168d8);
+  border-color: var(--ct-accent, var(--accent-bright));
   background: var(--ct-hover, #e9edf3);
   color: var(--ct-strong, #202a3a);
 }
@@ -641,7 +641,7 @@
 .app.theme-dark .canvas-tabs-add:hover,
 .app.theme-dark .desktop-app-canvas-add:hover {
   border-style: solid;
-  border-color: #aaa3ff;
+  border-color: var(--accent-bright);
   background: #30394a;
   color: #f5f6ff;
 }
@@ -1032,7 +1032,7 @@
 }
 
 .app.theme-dark .canvas-tab-item.is-active .canvas-tab-icon {
-  color: #818cf8;
+  color: var(--accent-bright);
   opacity: 1;
 }
 
@@ -1174,9 +1174,9 @@
   color: #0f172a !important;
   -webkit-text-fill-color: #0f172a !important;
   background-color: #ffffff !important;
-  caret-color: #4f46e5 !important;
-  border: 1.5px solid #6366f1 !important;
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.18) !important;
+  caret-color: var(--accent-bright) !important;
+  border: 1.5px solid var(--accent-primary) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 18%, transparent) !important;
   outline: none;
 }
 .app .canvas-tab-rename-input::placeholder {
@@ -1184,7 +1184,7 @@
   -webkit-text-fill-color: rgba(15, 23, 42, 0.45) !important;
 }
 .app .canvas-tab-rename-input::selection {
-  background-color: rgba(99, 102, 241, 0.2);
+  background-color: color-mix(in srgb, var(--accent-primary) 20%, transparent);
   color: #0f172a;
   -webkit-text-fill-color: #0f172a;
 }
@@ -1195,9 +1195,9 @@ html[data-sketchizi-theme="dark"] .app .canvas-tab-rename-input,
   color: #f8fafc !important;
   -webkit-text-fill-color: #f8fafc !important;
   background-color: #181c24 !important;
-  caret-color: #a5b4fc !important;
-  border: 1.5px solid #818cf8 !important;
-  box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.25) !important;
+  caret-color: var(--accent-bright) !important;
+  border: 1.5px solid var(--accent-bright) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-bright) 25%, transparent) !important;
 }
 .app.theme-dark .canvas-tab-rename-input::placeholder,
 html[data-theme="dark"] .app .canvas-tab-rename-input::placeholder,
@@ -1210,7 +1210,7 @@ html[data-sketchizi-theme="dark"] .app .canvas-tab-rename-input::placeholder,
 html[data-theme="dark"] .app .canvas-tab-rename-input::selection,
 html[data-sketchizi-theme="dark"] .app .canvas-tab-rename-input::selection,
 .app.dark-theme .canvas-tab-rename-input::selection {
-  background-color: rgba(129, 140, 248, 0.35);
+  background-color: color-mix(in srgb, var(--accent-bright) 35%, transparent);
   color: #ffffff;
   -webkit-text-fill-color: #ffffff;
 }

@@ -70,6 +70,6 @@ test("swatch CSS never darkens on hover and uses the scale + ring treatment", ()
   assert.ok(active, "dock selected rule exists");
   assert.match(active[1], /transform: scale\(1\.12\)/);
   assert.match(active[1], /0 0 0 2px var\(--sk-swatch-surface\), 0 0 0 4px var\(--sk-swatch-ring\)/);
-  assert.match(polish, /--sk-swatch-ring: #818cf8/);
-  assert.match(polish, /--sk-swatch-ring: #6965db/);
+  assert.match(polish, /--sk-swatch-ring: var\(--accent-bright\)/);
+  assert.match(polish, /--sk-swatch-ring: var\(--accent-bright\)/);
 });

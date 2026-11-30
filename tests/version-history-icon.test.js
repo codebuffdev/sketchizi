@@ -22,7 +22,7 @@ test("tab variant renders an icon button with an active dot and no text pill or 
 
 test("icon button geometry and palette follow the tab icon spec", () => {
   assert.match(css, /\.canvas-version-btn\s*\{[^}]*width:\s*24px;[^}]*height:\s*24px;[^}]*border-radius:\s*6px/s);
-  assert.match(css, /\.canvas-version-dot\s*\{[^}]*top:\s*4px;[^}]*right:\s*4px;[^}]*width:\s*6px;[^}]*height:\s*6px;[^}]*background:\s*#6366f1;[^}]*0 0 0 2px #fff/s);
+  assert.match(css, /\.canvas-version-dot\s*\{[^}]*top:\s*4px;[^}]*right:\s*4px;[^}]*width:\s*6px;[^}]*height:\s*6px;[^}]*background:\s*var\(--accent-primary\);[^}]*0 0 0 2px #fff/s);
   assert.match(css, /\.app\.theme-dark \.canvas-version-dot\s*\{[^}]*#0f172a/);
   assert.match(css, /\.canvas-version-btn\s*\{[^}]*color:\s*#64748b/s);
   assert.match(css, /\.canvas-version-btn:hover[^{]*\{\s*color:\s*#1e293b/);

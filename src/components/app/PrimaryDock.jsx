@@ -21,6 +21,7 @@ import {
   createShortcutKeydownHandler,
   detectPlatform,
   installShortcutListener,
+  shortcutLabelsForTool,
 } from "../../features/commands/keyboardShortcutRegistry.js";
 import { INSERT_IMAGE_EVENT } from "../../features/canvas/imageImport/imageImportModel.js";
 
@@ -31,6 +32,16 @@ const CHILD_OPEN_INTENT_MS = 90;
 const CHILD_CLOSE_GRACE_MS = 160;
 const SINGLE_TOOLTIP_DELAY_MS = 180;
 const CUSTOM_TOOLS = ["bucketfill", "autoshape", "highlighter", "codeblock"];
+// Multi-tool slots whose corner badge is a real button: clicking it opens a horizontal sub-tool
+// flyout (Shapes -> cylinder / database, Connector -> curved / elbow, Draw -> highlighter).
+const BADGE_SLOTS = new Set(["shapes", "connectors", "freehand"]);
+
+/** Single-letter shortcut shown as a 9px mono hint, e.g. Select -> "V", Draw -> "P". */
+function dockKeyLabel(child, platform) {
+  if (!child) return "";
+  if (child.keyHint && /^[A-Z]$/i.test(child.keyHint)) return child.keyHint.toUpperCase();
+  return shortcutLabelsForTool(child.id, platform).find((label) => /^[A-Z]$/i.test(label)) || "";
+}
 
 function activateTool({ child, root, apiRef }) {
   const api = apiRef.current;
@@ -386,7 +397,7 @@ export default function PrimaryDock({
   const handleSlotClick = (slot, event) => {
     const child = rememberedChild(slot);
     const isTouchLike = event.nativeEvent?.pointerType ? event.nativeEvent.pointerType !== "mouse" : !canHover();
-    if (isGroupedSlot(slot) && isTouchLike) {
+    if (isGroupedSlot(slot) && isTouchLike && !BADGE_SLOTS.has(slot.id)) {
       // Touch / pen: activate the remembered tool (when it is a persistent tool)
       // AND open the child rail pinned. Presets/actions are never re-fired by a tap.
       openRail(slot.id, { pinned: true });
@@ -400,7 +411,7 @@ export default function PrimaryDock({
   const handleSlotPointerEnter = (slot, event) => {
     if (event.pointerType !== "mouse") return;
     clearTimer(closeTimerRef);
-    if (isGroupedSlot(slot)) {
+    if (isGroupedSlot(slot) && !BADGE_SLOTS.has(slot.id)) {
       clearTimer(tooltipTimerRef);
       setTooltip(null);
       clearTimer(openTimerRef);
@@ -421,7 +432,7 @@ export default function PrimaryDock({
     const top = Math.round(button.getBoundingClientRect().top - nav.getBoundingClientRect().top - nav.clientTop + button.offsetHeight / 2);
     tooltipTimerRef.current = window.setTimeout(() => {
       tooltipTimerRef.current = null;
-      if (!openSlotRef.current) setTooltip({ label: tooltipLabelWithShortcuts(slot.tools[0], platform), top });
+      if (!openSlotRef.current) setTooltip({ label: tooltipLabelWithShortcuts(rememberedChild(slot), platform), top });
     }, SINGLE_TOOLTIP_DELAY_MS);
   };
   const handleSlotPointerLeave = (slot, event) => {
@@ -429,7 +440,7 @@ export default function PrimaryDock({
     clearTimer(openTimerRef);
     clearTimer(tooltipTimerRef);
     setTooltip(null);
-    if (isGroupedSlot(slot) && openSlotRef.current === slot.id) scheduleRailClose();
+    if (isGroupedSlot(slot) && !BADGE_SLOTS.has(slot.id) && openSlotRef.current === slot.id) scheduleRailClose();
   };
 
   /* ---------------------------------------------------------------- keyboard */
@@ -446,9 +457,29 @@ export default function PrimaryDock({
     } else if (event.key === "ArrowDown") { event.preventDefault(); focusSlotByOffset(slot.id, 1); }
     else if (event.key === "ArrowUp") { event.preventDefault(); focusSlotByOffset(slot.id, -1); }
   };
+  const toggleBadgeFlyout = (slot, event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (openSlotRef.current === slot.id) { closeRail(); return; }
+    cancelCollapseTimer();
+    setExpanded(true);
+    openRail(slot.id, { pinned: true });
+    window.requestAnimationFrame(() => navRef.current?.querySelector(".sketchizi-tool-sidebar-child-rail button")?.focus());
+  };
   const handleChildKeyDown = (slot, event) => {
     const buttons = [...event.currentTarget.parentElement.querySelectorAll("button")];
     const index = buttons.indexOf(event.currentTarget);
+    if (BADGE_SLOTS.has(slot.id)) {
+      // Horizontal flyout: left/right move along the rail, left on the first item (or Esc) returns to the slot.
+      if (event.key === "ArrowRight") { event.preventDefault(); buttons[(index + 1) % buttons.length]?.focus(); return; }
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        if (index > 0) { buttons[index - 1]?.focus(); return; }
+        closeRail();
+        slotButtonRefs.current[slot.id]?.focus();
+        return;
+      }
+    }
     if (event.key === "ArrowDown") { event.preventDefault(); buttons[(index + 1) % buttons.length]?.focus(); }
     else if (event.key === "ArrowUp") { event.preventDefault(); buttons[(index - 1 + buttons.length) % buttons.length]?.focus(); }
     else if (event.key === "ArrowLeft") {
@@ -484,13 +515,15 @@ export default function PrimaryDock({
           const isActive = activeSlotId === slot.id;
           const shown = isActive && activeChild ? activeChild : rememberedChild(slot);
           const label = grouped ? `${slot.label}: ${shown.label}` : shown.label;
+          const hasBadge = grouped && BADGE_SLOTS.has(slot.id);
+          const keyLabel = dockKeyLabel(shown, platform);
           return (
             <React.Fragment key={slot.id}>
               <div className="tool-slot" data-slot={slot.id}>
                 <button
                   type="button"
                   ref={(node) => { slotButtonRefs.current[slot.id] = node; if (slotIndex === 0) firstSlotButtonRef.current = node; }}
-                  className={`sketchizi-tool-sidebar-button${isActive ? " is-active" : ""}${grouped ? " has-children" : ""}${openSlotId === slot.id ? " is-open" : ""}`}
+                  className={`sketchizi-tool-sidebar-button${isActive ? " is-active" : ""}${grouped ? " has-children" : ""}${hasBadge ? " has-badge" : ""}${openSlotId === slot.id ? " is-open" : ""}`}
                   aria-label={label}
                   aria-pressed={isActive}
                   aria-haspopup={grouped ? "true" : undefined}
@@ -504,12 +537,27 @@ export default function PrimaryDock({
                   onKeyDown={(event) => handleSlotKeyDown(slot, event)}
                 >
                   <DockIcon name={shown.id} />
+                  {keyLabel && <span className="sketchizi-tool-sidebar-key" aria-hidden="true">{keyLabel}</span>}
                 </button>
+                {hasBadge && (
+                  <button
+                    type="button"
+                    className={`sketchizi-tool-sidebar-badge${openSlotId === slot.id ? " is-open" : ""}`}
+                    aria-label={`${slot.label} options: ${slot.tools.map((tool) => tool.label).join(", ")}`}
+                    aria-haspopup="true"
+                    aria-expanded={openSlotId === slot.id}
+                    disabled={!canEdit}
+                    onClick={(event) => toggleBadgeFlyout(slot, event)}
+                  >
+                    <svg viewBox="0 0 8 8" width="8" height="8" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m2.6 1.4 2.6 2.6-2.6 2.6" /></svg>
+                  </button>
+                )}
                 {openSlotId === slot.id && grouped && (
                   <div
                     className="sketchizi-tool-sidebar-child-rail sub-dock"
+                    data-orientation={hasBadge ? "horizontal" : "vertical"}
                     role="toolbar"
-                    aria-orientation="vertical"
+                    aria-orientation={hasBadge ? "horizontal" : "vertical"}
                     aria-label={`${slot.label} tools`}
                     data-slot={slot.id}
                     style={{ "--arrow-offset": `${railArrowOffset}px`, "--clamp-y": `${-railArrowOffset}px` }}
@@ -565,6 +613,7 @@ export default function PrimaryDock({
           <DockIcon name={pillChild.id} />
         </button>
       </div>
+      <span className="sketchizi-tool-sidebar-grip" aria-hidden="true" />
     </nav>
   );
 }

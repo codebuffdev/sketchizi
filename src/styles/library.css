@@ -259,7 +259,7 @@
 .connector-segmented button.selected {
   border-color: #c8c3ff;
   background: #ecebff;
-  color: #4a43b5;
+  color: var(--accent-primary);
   font-weight: 600;
 }
 

@@ -13,7 +13,7 @@ test('compact grip explicitly resets global native button chrome', () => {
 });
 
 test('grip keeps a visible keyboard focus indicator', () => {
-  assert.match(css, /button\.sketchizi-dock-grip:focus-visible[\s\S]*?outline:\s*2px solid #b9b2ff\s*!important/);
+  assert.match(css, /button\.sketchizi-dock-grip:focus-visible[\s\S]*?outline:\s*2px solid var\(--accent-bright\)\s*!important/);
 });
 
 test('toolbar dock stylesheet is imported before all CSS rules', () => {

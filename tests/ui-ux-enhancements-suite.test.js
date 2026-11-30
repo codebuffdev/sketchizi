@@ -33,7 +33,7 @@ test("Suggestion 3: Auth status indicator is styled as a refined, non-intrusive 
 
 test("Suggestion 4: Dock shortcuts appear only in tooltips; physical-key styling is retained elsewhere", async () => {
   const primaryDock = await readFile(new URL("../src/components/app/PrimaryDock.jsx", import.meta.url), "utf8");
-  assert.doesNotMatch(primaryDock, /sketchizi-tool-sidebar-key/);
+  assert.match(primaryDock, /sketchizi-tool-sidebar-key/); // Steel Mist: 9px mono hints on the rail
   assert.match(primaryDock, /data-tip=\{tooltipLabel\(child\)\}/);
   assert.match(dockCss, /\.sketchizi-dock-kbd/);
   assert.match(dockCss, /border-bottom:\s*2px solid/);

@@ -27,5 +27,5 @@ test('mobile dock remains reachable through horizontal scrolling', () => {
 
 test('drag handle has a visible keyboard focus indicator', () => {
   assert.match(css, /\.sketchizi-dock-grip:focus-visible/);
-  assert.match(css, /outline:\s*2px solid #b9b2ff/);
+  assert.match(css, /outline:\s*2px solid var\(--accent-bright\)/);
 });

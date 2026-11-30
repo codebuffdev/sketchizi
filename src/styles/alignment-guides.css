@@ -10,7 +10,7 @@
 }
 /* All smart guides share one visual language; type only affects placement. */
 .sketchizi-alignment-guides line {
-  stroke: #a78bfa;
+  stroke: var(--accent-bright);
   stroke-width: 1.5;
   stroke-dasharray: 5 4;
   stroke-linecap: round;
@@ -21,7 +21,7 @@
 
 .app.theme-light .sketchizi-alignment-guides line,
 .theme-light .sketchizi-alignment-guides line {
-  stroke: #6d28d9;
+  stroke: var(--accent-primary);
 }
 
 .sketchizi-text-size-layer {
@@ -43,10 +43,10 @@
    Hairline guide, 7px crosshair, indent bridge and a compact pill.
    --------------------------------------------------------------------- */
 .sketchizi-placement-guides {
-  --sk-ruler-ink: #818cf8;
+  --sk-ruler-ink: var(--accent-bright);
   --sk-ruler-pill-bg: rgba(20, 24, 36, 0.82);
   --sk-ruler-pill-ink: #e0e7ff;
-  --sk-ruler-pill-border: rgba(129, 140, 248, 0.45);
+  --sk-ruler-pill-border: color-mix(in srgb, var(--accent-bright) 45%, transparent);
   position: absolute;
   overflow: hidden;
   pointer-events: none;
@@ -56,10 +56,10 @@
 }
 .app.theme-light .sketchizi-placement-guides,
 .theme-light .sketchizi-placement-guides {
-  --sk-ruler-ink: #4f46e5;
+  --sk-ruler-ink: var(--accent-bright);
   --sk-ruler-pill-bg: rgba(255, 255, 255, 0.86);
-  --sk-ruler-pill-ink: #3730a3;
-  --sk-ruler-pill-border: rgba(79, 70, 229, 0.35);
+  --sk-ruler-pill-ink: var(--accent-primary);
+  --sk-ruler-pill-border: color-mix(in srgb, var(--accent-primary) 35%, transparent);
 }
 .sketchizi-placement-guides.is-visible { opacity: 1; }
 .sketchizi-placement-guides svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }

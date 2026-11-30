@@ -124,7 +124,7 @@ test("the Primary Dock lists its own tools (no native overflow control) in 9 slo
 
 
 test("Primary Dock hides key letters at rest and shows them only in tooltips", () => {
-  assert.doesNotMatch(primary, /sketchizi-tool-sidebar-key/);
+  assert.match(primary, /sketchizi-tool-sidebar-key/); // Steel Mist: 9px mono hints on the rail
   assert.match(primary, /data-tip=\{tooltipLabel\(child\)\}/);
   assert.doesNotMatch(primary, /\stitle=\{/);
   const model = readFileSyncLocal("../src/components/app/primaryDockModel.js");

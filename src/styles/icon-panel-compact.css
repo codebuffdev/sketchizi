@@ -372,7 +372,7 @@
   cursor: pointer;
 }
 .sk-icon-panel .sk-unified-category-select:focus-visible {
-  outline: 2px solid #9185f6;
+  outline: 2px solid var(--accent-bright);
   outline-offset: 2px;
 }
 

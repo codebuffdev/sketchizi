@@ -76,7 +76,7 @@
 .minimap-action:hover,
 .minimap-zoom-label:hover {
   background: #f0eff9;
-  color: #5b55c7;
+  color: var(--accent-primary);
 }
 
 .minimap-viewport {
@@ -138,14 +138,14 @@
   border-radius: 50%;
 }
 .minimap-image {
-  border-color: #8580d2;
+  border-color: var(--accent-bright);
   background: #d0cdf1;
 }
 
 .minimap-element.selected {
-  border-color: #5b55c7;
-  background: #aaa6ed;
-  box-shadow: 0 0 0 1px rgba(91,85,199,.16);
+  border-color: var(--accent-primary);
+  background: var(--accent-bright);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-primary) 16%, transparent);
   opacity: 1;
 }
 
@@ -155,10 +155,10 @@
   min-width: 10px;
   min-height: 10px;
   z-index: 3;
-  border: 1.5px solid #5b55c7;
+  border: 1.5px solid var(--accent-primary);
   border-radius: 3px;
-  background: rgba(91,85,199,.08);
-  box-shadow: 0 0 0 1px rgba(255,255,255,.8), inset 0 0 0 1px rgba(91,85,199,.08);
+  background: color-mix(in srgb, var(--accent-primary) 8%, transparent);
+  box-shadow: 0 0 0 1px rgba(255,255,255,.8), inset 0 0 0 1px color-mix(in srgb, var(--accent-primary) 8%, transparent);
   box-sizing: border-box;
   cursor: grab;
   pointer-events: auto;
@@ -180,7 +180,7 @@
   border-radius: 6px;
   padding: 3px 8px;
   background: #f7f6fc;
-  color: #5b55c7;
+  color: var(--accent-primary);
   cursor: pointer;
   font-size: 8px;
   font-weight: 650;
@@ -211,7 +211,7 @@
 .minimap-toggle.active {
   background: #f0eff9;
   border-color: #d9d6f4;
-  color: #5b55c7;
+  color: var(--accent-primary);
 }
 
 @media (max-width: 640px) {

@@ -8,7 +8,7 @@
   --todo-line: #e5eaf0;
   --todo-surface: #fff;
   --todo-hover: rgb(38 53 69 / 5%);
-  --todo-accent: #5b55c7;
+  --todo-accent: var(--accent-primary);
   --todo-accent-soft: #efedff;
   --todo-accent-line: #d9d3ff;
   --todo-danger: #c0392b;
@@ -20,7 +20,7 @@
   --todo-line: #354252;
   --todo-surface: #1f2833;
   --todo-hover: rgb(255 255 255 / 6%);
-  --todo-accent: #b9b2ff;
+  --todo-accent: var(--accent-bright);
   --todo-accent-soft: #34304f;
   --todo-accent-line: #514b86;
   --todo-danger: #ff8f84;

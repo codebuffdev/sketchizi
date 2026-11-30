@@ -1,6 +1,7 @@
 /* Kalam custom font used by the text font-family picker. */
 @import url("https://fonts.googleapis.com/css2?family=Kalam:wght@300;400;700&display=swap");
 @import "./styles/base.css";
+@import "./styles/steel-mist-tokens.css";
 @import "./styles/alignment-guides.css";
 @import "./styles/library.css";
 @import "./styles/properties.css";
@@ -119,9 +120,9 @@
 
 .library-pin-button:hover,
 .library-pin-button.active {
-  border-color: var(--ui-accent, #6c63d9);
+  border-color: var(--ui-accent, var(--accent-primary));
   background: var(--ui-active, #eeecff);
-  color: var(--ui-accent, #5b55c7);
+  color: var(--ui-accent, var(--accent-primary));
 }
 
 .library-pin-button.active svg {
@@ -130,7 +131,7 @@
 
 .library-pin-button:focus-visible,
 .library-panel .mobile-panel-close:focus-visible {
-  outline: 2px solid var(--ui-accent, #6c63d9);
+  outline: 2px solid var(--ui-accent, var(--accent-primary));
   outline-offset: 2px;
 }
 
@@ -238,14 +239,14 @@
 }
 
 .library-panel .quick-category.active {
-  border-color: color-mix(in srgb, var(--ui-accent, #5b55c7) 20%, transparent);
+  border-color: color-mix(in srgb, var(--ui-accent, var(--accent-primary)) 20%, transparent);
   background: var(--ui-active, #eeecff);
   color: var(--ui-text-strong, #202020);
 }
 
 .library-panel .quick-category.active .category-count {
   background: var(--ui-surface-solid, #fff);
-  color: var(--ui-accent, #5b55c7);
+  color: var(--ui-accent, var(--accent-primary));
 }
 
 .library-panel .category-count {
@@ -295,14 +296,14 @@
 }
 
 .library-panel .icon-card:hover {
-  border-color: var(--ui-accent, #8b86e8);
+  border-color: var(--ui-accent, var(--accent-bright));
   background: var(--ui-surface-soft, #fafafa);
   box-shadow: 0 5px 14px rgba(15, 23, 42, .07);
   transform: translateY(-1px);
 }
 
 .library-panel .icon-card:focus-visible {
-  outline: 2px solid var(--ui-accent, #6c63d9);
+  outline: 2px solid var(--ui-accent, var(--accent-primary));
   outline-offset: 1px;
 }
 
@@ -338,8 +339,8 @@
 }
 
 .app.theme-dark .library-panel .quick-category.active {
-  border-color: rgba(126, 117, 255, .3);
-  background: rgba(91, 85, 199, .24);
+  border-color: color-mix(in srgb, var(--accent-bright) 30%, transparent);
+  background: color-mix(in srgb, var(--accent-primary) 24%, transparent);
   color: var(--ui-text-strong);
 }
 
@@ -355,7 +356,7 @@
 }
 
 .app.theme-dark .library-panel .library-pin-button.active {
-  background: rgba(91, 85, 199, .28);
+  background: color-mix(in srgb, var(--accent-primary) 28%, transparent);
 }
 
 @media (min-width: 1025px) {
@@ -429,7 +430,7 @@
   border-color: #d9ddec !important;
   background: linear-gradient(145deg, #fbfcff 0%, #f4f5fb 74%, #f7f7fc 100%) !important;
   color: #25283d !important;
-  box-shadow: 0 24px 70px rgba(31, 35, 66, .24), 0 0 0 1px rgba(109, 40, 217, .05) !important;
+  box-shadow: 0 24px 70px rgba(31, 35, 66, .24), 0 0 0 1px color-mix(in srgb, var(--accent-primary) 5%, transparent) !important;
 }
 .app.theme-light .desktop-resources-region > .library-panel.library-panel-redesign .library-panel-header {
   border-bottom-color: #e0e4ef !important;
@@ -446,7 +447,7 @@
   color: #707791 !important;
 }
 .app.theme-light .desktop-resources-region > .library-panel.library-panel-redesign .library-search-wrap .search {
-  border-color: #8b5cf6 !important;
+  border-color: var(--accent-primary) !important;
   background: #fff !important;
   color: #292c43 !important;
 }
@@ -455,7 +456,7 @@
   border-color: #e0e3ee !important; background: #eceef6 !important; color: #4d5572 !important;
 }
 .app.theme-light .desktop-resources-region > .library-panel.library-panel-redesign .library-source-chip.active {
-  border-color: #7c3aed !important; background: linear-gradient(135deg, #7c2dff, #5520d9) !important; color: #fff !important;
+  border-color: var(--accent-primary) !important; background: linear-gradient(135deg, var(--accent-primary), var(--accent-primary)) !important; color: #fff !important;
 }
 .app.theme-light .desktop-resources-region > .library-panel.library-panel-redesign .library-recent-heading { color: #30344b !important; }
 .app.theme-light .desktop-resources-region > .library-panel.library-panel-redesign .library-recent-chip {
@@ -470,9 +471,9 @@
   border-color: #e0e3ed !important; background: #fff !important; color: #272a40 !important;
 }
 .app.theme-light .desktop-resources-region > .library-panel.library-panel-redesign .library-icon-card:hover {
-  border-color: #b8a0ee !important; background: #faf8ff !important;
+  border-color: var(--accent-bright) !important; background: #faf8ff !important;
 }
-.app.theme-light .desktop-resources-region > .library-panel.library-panel-redesign .library-icon-card:has(.favorite-button.active) { border-color: #b9a4e8 !important; }
+.app.theme-light .desktop-resources-region > .library-panel.library-panel-redesign .library-icon-card:has(.favorite-button.active) { border-color: var(--accent-bright) !important; }
 .app.theme-light .desktop-resources-region > .library-panel.library-panel-redesign .library-icon-preview {
   border-color: #e1e4ef !important; background: #f2f3fa !important;
 }
@@ -480,7 +481,7 @@
   background: #edf0f8 !important; color: #5a627e !important;
 }
 .app.theme-light .desktop-resources-region > .library-panel.library-panel-redesign .library-icon-grid {
-  scrollbar-color: #8750ed #eceef6 !important;
+  scrollbar-color: var(--accent-bright) #eceef6 !important;
 }
 .app.theme-light .desktop-resources-region > .library-panel.library-panel-redesign .library-icon-grid::-webkit-scrollbar-track { background: #eceef6 !important; }
 .app.theme-light .desktop-resources-region > .library-panel.library-panel-redesign .library-icon-grid::-webkit-scrollbar-thumb { border-color: #eceef6 !important; }
@@ -521,7 +522,7 @@
 .app.theme-light .desktop-resources-region > .library-panel.library-panel-redesign .library-pin-button:hover,
 .app.theme-light .desktop-resources-region > .library-panel.library-panel-redesign .library-pin-button.active,
 .app.theme-light .desktop-resources-region > .library-panel.library-panel-redesign .mobile-panel-close:hover {
-  border-color: #bba4ef !important; background: #f0eaff !important; color: #6d28d9 !important;
+  border-color: var(--accent-bright) !important; background: #f0eaff !important; color: var(--accent-primary) !important;
 }
 
 
@@ -541,19 +542,19 @@
 /* UI Modernization 07 — keyboard accessibility and interaction polish.
    Keep this layer intentionally conservative: it changes presentation only. */
 .app :is(button, [role="button"], a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
-  outline: 2px solid var(--focus-ring, #7c3aed) !important;
+  outline: 2px solid var(--focus-ring, var(--accent-primary)) !important;
   outline-offset: 3px !important;
   box-shadow: 0 0 0 2px var(--focus-ring-contrast, #ffffff) !important;
   border-radius: max(var(--control-radius, 8px), 3px);
 }
 
 .app.theme-dark {
-  --focus-ring: #c4b5fd;
+  --focus-ring: var(--accent-bright);
   --focus-ring-contrast: #171923;
 }
 
 .app.theme-light {
-  --focus-ring: #6d28d9;
+  --focus-ring: var(--accent-primary);
   --focus-ring-contrast: #ffffff;
 }
 
@@ -564,7 +565,7 @@
 }
 
 .app ::selection {
-  background: rgb(124 58 237 / 24%);
+  background: color-mix(in srgb, var(--accent-primary) 24%, transparent);
 }
 
 @media (forced-colors: active) {
@@ -657,7 +658,7 @@
   transition: transform 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
 }
 .app .contextual-color-swatch:hover { transform: scale(1.1); }
-.app .contextual-color-swatch.is-selected { border-color: var(--ui-accent, #6d28d9); box-shadow: 0 0 0 2px var(--ui-accent-soft, #ecebff); }
+.app .contextual-color-swatch.is-selected { border-color: var(--ui-accent, var(--accent-primary)); box-shadow: 0 0 0 2px var(--ui-accent-soft, #ecebff); }
 .app .contextual-fill-swatch.is-transparent {
   color: var(--ui-text-muted, #777);
   background: repeating-conic-gradient(var(--ui-border-soft, #eee) 0% 25%, var(--ui-surface-solid, #fff) 0% 50%) 50% / 7px 7px;
@@ -686,7 +687,7 @@
 .app .contextual-width-button:hover,
 .app .contextual-text-size button:hover,
 .app .contextual-properties-button:hover { background: var(--ui-hover, #f7f7f7); color: var(--ui-text-strong, #202020); }
-.app .contextual-width-button.is-selected { border-color: var(--ui-accent, #6d28d9); background: var(--ui-accent-soft, #ecebff); color: var(--ui-accent, #5b55c7); }
+.app .contextual-width-button.is-selected { border-color: var(--ui-accent, var(--accent-primary)); background: var(--ui-accent-soft, #ecebff); color: var(--ui-accent, var(--accent-primary)); }
 .app .contextual-width-button span { display: block; width: 14px; border-radius: 10px; background: currentColor; }
 .app .contextual-text-size { gap: 2px; color: var(--ui-text-muted, #777); font-size: 11px; }
 .app .contextual-text-size button { width: 25px; min-width: 25px; font-weight: 600; }
@@ -697,7 +698,7 @@
 .app.theme-dark .contextual-formatting-group { border-color: #343846; }
 .app.theme-dark .contextual-width-button.is-selected { background: #3a365f; color: #cbc6ff; }
 .app.theme-light .contextual-formatting-toolbar { border-color: #dce1eb; background: #fff; box-shadow: 0 12px 30px rgb(26 31 48 / 14%), inset 0 1px 0 rgb(255 255 255 / 80%); }
-.app.theme-light .contextual-width-button.is-selected { background: #ecebff; color: #5b55c7; }
+.app.theme-light .contextual-width-button.is-selected { background: #ecebff; color: var(--accent-primary); }
 @media (max-width: 760px) {
   .app .contextual-formatting-toolbar { gap: 2px; padding: 5px; max-width: calc(100% - 12px); }
   .app .contextual-formatting-group { gap: 2px; padding: 0 3px; }
@@ -706,8 +707,8 @@
 
 
 /* Docker Compose Studio entry point */
-.docker-compose-studio-toggle{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 11px;border:1px solid #4a347a;border-radius:9px;background:linear-gradient(135deg,#2a2043,#1a1f2c);color:#d8c7ff;font-size:11px;font-weight:750;white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
-.docker-compose-studio-toggle:hover{background:#38275c;border-color:#8b5cf6;transform:translateY(-1px)}
+.docker-compose-studio-toggle{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 11px;border:1px solid var(--accent-primary);border-radius:9px;background:linear-gradient(135deg,var(--accent-primary),#1a1f2c);color:#d8c7ff;font-size:11px;font-weight:750;white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
+.docker-compose-studio-toggle:hover{background:var(--accent-primary);border-color:var(--accent-primary);transform:translateY(-1px)}
 .docker-compose-studio-toggle span:first-child{font-size:15px}
 
 /* Kubernetes Studio entry point */
@@ -932,10 +933,10 @@
 
 
 /* Explicit Cloud Workspace save action */
-.desktop-app-save-to-cloud-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:30px;padding:0 10px;border:1px solid #5145a8;border-radius:8px;background:#211e3b;color:#e7e2ff;font:600 11px/1 system-ui,sans-serif;white-space:nowrap;cursor:pointer;flex:0 0 auto}
-.desktop-app-save-to-cloud-button:hover:not(:disabled){border-color:#8f80ff;background:#302a54}
+.desktop-app-save-to-cloud-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:30px;padding:0 10px;border:1px solid var(--accent-primary);border-radius:8px;background:#211e3b;color:#e7e2ff;font:600 11px/1 system-ui,sans-serif;white-space:nowrap;cursor:pointer;flex:0 0 auto}
+.desktop-app-save-to-cloud-button:hover:not(:disabled){border-color:var(--accent-bright);background:var(--accent-primary)}
 .desktop-app-save-to-cloud-button:disabled{opacity:.55;cursor:wait}
-.theme-light .desktop-app-save-to-cloud-button{border-color:#c9c1ff;background:#f4f1ff;color:#4935a5}
+.theme-light .desktop-app-save-to-cloud-button{border-color:#c9c1ff;background:#f4f1ff;color:var(--accent-primary)}
 .theme-light .desktop-app-save-to-cloud-button:hover:not(:disabled){background:#eae5ff}
 @media(max-width:900px){.desktop-app-save-to-cloud-button{gap:5px;padding:0 7px}.desktop-app-save-to-cloud-button span{font-size:10px}}
 @media(max-width:620px){.desktop-app-save-to-cloud-button span{display:none}.desktop-app-save-to-cloud-button{width:32px;padding:0}}
@@ -949,12 +950,12 @@
 .cloud-save-dialog-fields{display:grid;gap:14px}
 .cloud-save-dialog-fields label{display:grid;gap:6px;font-size:12px;font-weight:650}
 .cloud-save-dialog-fields input,.cloud-save-dialog-fields select{width:100%;height:39px;padding:0 11px;border:1px solid var(--app-border,#303849);border-radius:8px;background:var(--app-surface,#0f131a);color:inherit;font:inherit;font-size:13px}
-.cloud-save-dialog-fields input:focus,.cloud-save-dialog-fields select:focus{outline:2px solid #8c7bff66;border-color:#8c7bff}
+.cloud-save-dialog-fields input:focus,.cloud-save-dialog-fields select:focus{outline:2px solid #8c7bff66;border-color:var(--accent-bright)}
 .cloud-save-dialog-error{margin:13px 0 0;padding:9px 10px;border:1px solid #81434b;border-radius:8px;background:#2b1a20;color:#ffc7ce;font-size:12px}
 .cloud-save-dialog-empty{padding:14px;border:1px dashed var(--app-border,#303849);border-radius:9px;color:var(--app-muted,#929db0);font-size:12px;line-height:1.5}
 .cloud-save-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
 .cloud-save-dialog-actions button{min-height:36px;padding:0 13px;border:1px solid var(--app-border,#303849);border-radius:8px;background:transparent;color:inherit;font:600 12px system-ui,sans-serif;cursor:pointer}
-.cloud-save-dialog-actions .primary{border-color:#7865f4;background:#7865f4;color:white}
+.cloud-save-dialog-actions .primary{border-color:var(--accent-primary);background:var(--accent-primary);color:white}
 .cloud-save-dialog-actions button:disabled{opacity:.5;cursor:not-allowed}
 
 
@@ -1125,15 +1126,15 @@
 
 
 /* Create a Cloud project directly from the save dialog. */
-.cloud-save-create-project-trigger{justify-self:start;padding:0;border:0;background:transparent;color:var(--app-accent,#a89bff);font:600 12px system-ui,sans-serif;cursor:pointer}
+.cloud-save-create-project-trigger{justify-self:start;padding:0;border:0;background:transparent;color:var(--app-accent,var(--accent-bright));font:600 12px system-ui,sans-serif;cursor:pointer}
 .cloud-save-create-project-trigger:hover{text-decoration:underline}
 .cloud-save-create-project{display:grid;gap:9px;padding:12px;border:1px solid var(--app-border,#303849);border-radius:9px;background:var(--app-surface,#0f131a)}
 .cloud-save-create-project label{display:grid;gap:6px;font-size:12px;font-weight:650}
 .cloud-save-create-project input{width:100%;height:36px;padding:0 10px;border:1px solid var(--app-border,#303849);border-radius:8px;background:var(--app-panel,#141922);color:inherit;font:inherit;font-size:13px}
-.cloud-save-create-project input:focus{outline:2px solid #8c7bff66;border-color:#8c7bff}
+.cloud-save-create-project input:focus{outline:2px solid #8c7bff66;border-color:var(--accent-bright)}
 .cloud-save-create-project-actions{display:flex;justify-content:flex-end;gap:8px}
 .cloud-save-create-project-actions button{min-height:32px;padding:0 10px;border:1px solid var(--app-border,#303849);border-radius:7px;background:transparent;color:inherit;font:600 11px system-ui,sans-serif;cursor:pointer}
-.cloud-save-create-project-actions button.primary{border-color:#7865f4;background:#7865f4;color:white}
+.cloud-save-create-project-actions button.primary{border-color:var(--accent-primary);background:var(--accent-primary);color:white}
 .cloud-save-create-project-actions button:disabled,.cloud-save-create-project-trigger:disabled{opacity:.5;cursor:not-allowed}
 
 

@@ -5,8 +5,8 @@
   --sk-scroll-surface: rgba(255, 255, 255, .94);
   --sk-scroll-border: rgba(15, 23, 42, .1);
   --sk-scroll-ink: #475569;
-  --sk-scroll-accent: #6D28D9;
-  --sk-scroll-thumb: rgba(109, 40, 217, .48);
+  --sk-scroll-accent: var(--accent-primary);
+  --sk-scroll-thumb: color-mix(in srgb, var(--accent-primary) 48%, transparent);
 }
 [data-theme="dark"],
 .app.theme-dark {

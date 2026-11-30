@@ -35,8 +35,8 @@
 /* Compact badge ("6m"): only shown on narrow laptops by compact-hud.css. */
 .canvas-start-date-short { display: none; }
 .canvas-start-date > svg:first-child { flex: 0 0 auto; color: inherit; }
-.canvas-start-date:focus-visible { outline: 2px solid #4F46E5; outline-offset: 2px; opacity: 1; }
-.canvas-start-date:focus-visible { outline-color: #7C3AED; }
+.canvas-start-date:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 2px; opacity: 1; }
+.canvas-start-date:focus-visible { outline-color: var(--accent-primary); }
 .app.theme-dark .canvas-start-date { border-color:rgba(255,255,255,.08); background:rgba(22,24,31,.72); color:#9aa6b7; }
 .app.theme-dark .canvas-start-date:hover, .app.theme-dark .canvas-start-date[aria-expanded="true"] { color:#eef3fa; background:rgba(22,24,31,.94); }
 
@@ -50,12 +50,12 @@
   --sd-faint: #94A3B8;
   --sd-border: rgba(15, 23, 42, .10);
   --sd-divider: rgba(15, 23, 42, .08);
-  --sd-hover: rgba(109, 40, 217, .09);
-  --sd-chip: rgba(109, 40, 217, .10);
-  --sd-chip-ink: #6D28D9;
-  --sd-active: #6D28D9;
+  --sd-hover: color-mix(in srgb, var(--accent-primary) 9%, transparent);
+  --sd-chip: color-mix(in srgb, var(--accent-primary) 10%, transparent);
+  --sd-chip-ink: var(--accent-primary);
+  --sd-active: var(--accent-primary);
   --sd-active-ink: #FFFFFF;
-  --sd-dot: #7C3AED;
+  --sd-dot: var(--accent-primary);
   --sd-thumb: rgba(15, 23, 42, .22);
   --sd-shadow: 0 14px 38px rgba(15, 23, 42, .16);
 }
@@ -66,12 +66,12 @@
   --sd-faint: #64748B;
   --sd-border: rgba(255, 255, 255, .10);
   --sd-divider: rgba(255, 255, 255, .08);
-  --sd-hover: rgba(124, 58, 237, .22);
-  --sd-chip: rgba(124, 58, 237, .22);
-  --sd-chip-ink: #C4B5FD;
-  --sd-active: #7C3AED;
+  --sd-hover: color-mix(in srgb, var(--accent-primary) 22%, transparent);
+  --sd-chip: color-mix(in srgb, var(--accent-primary) 22%, transparent);
+  --sd-chip-ink: var(--accent-bright);
+  --sd-active: var(--accent-primary);
   --sd-active-ink: #FFFFFF;
-  --sd-dot: #A78BFA;
+  --sd-dot: var(--accent-bright);
   --sd-thumb: rgba(255, 255, 255, .24);
   --sd-shadow: 0 16px 42px rgba(0, 0, 0, .5);
 }
@@ -247,12 +247,12 @@
   transition: color .14s ease, background-color .14s ease;
 }
 .canvas-version-btn:hover, .canvas-version-btn[aria-expanded="true"] { color: #1e293b; background: rgb(241 245 249 / 80%); }
-.canvas-version-btn:focus-visible { outline: 2px solid #4F46E5; outline-offset: 1px; }
+.canvas-version-btn:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 1px; }
 .canvas-version-icon { display: block; flex: 0 0 15px; width: 15px; height: 15px; fill: none; stroke: currentColor; pointer-events: none; }
 .app.theme-dark .canvas-version-btn { color: #94a3b8; }
 .app.theme-dark .canvas-version-btn:hover, .app.theme-dark .canvas-version-btn[aria-expanded="true"] { color: #e2e8f0; background: rgb(30 41 59 / 70%); }
 
-/* 6px indigo status dot, top-right of the icon; hidden until there is something unviewed. */
+/* 6px Steel Mist status dot, top-right of the icon; hidden until there is something unviewed. */
 .canvas-version-dot {
   position: absolute;
   top: 4px;
@@ -260,7 +260,7 @@
   width: 6px;
   height: 6px;
   border-radius: 999px;
-  background: #6366f1;
+  background: var(--accent-primary);
   box-shadow: 0 0 0 2px #fff;
   opacity: 0;
   transform: scale(.4);

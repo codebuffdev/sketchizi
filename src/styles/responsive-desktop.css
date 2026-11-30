@@ -1001,7 +1001,7 @@
 
   .app.theme-dark .desktop-app-start-collaboration-button:hover,
   .app.theme-dark .desktop-app-start-collaboration-button:focus-visible {
-    border-color: var(--ui-accent, #8b83ff);
+    border-color: var(--ui-accent, var(--accent-bright));
     background: var(--ui-hover, #27272d);
     color: var(--ui-text-strong, #ffffff);
   }

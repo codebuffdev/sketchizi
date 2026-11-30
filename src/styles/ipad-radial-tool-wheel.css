@@ -15,8 +15,8 @@
   --sk-dock-bg: rgb(255 255 255 / 92%);
   --sk-dock-line: #E4E4E7;
   --sk-dock-hover: #F4F4F5;
-  --sk-dock-active-bg: #F3E8FF;
-  --sk-dock-active-fg: #6D28D9;
+  --sk-dock-active-bg: var(--accent-soft);
+  --sk-dock-active-fg: var(--accent-primary);
   --sk-dock-muted: #71717A;
   position: fixed;
   z-index: 10040;
@@ -237,8 +237,8 @@
   --sk-dock-bg: rgb(24 24 27 / 92%);
   --sk-dock-line: #3F3F46;
   --sk-dock-hover: rgb(255 255 255 / 8%);
-  --sk-dock-active-bg: rgb(139 92 246 / 28%);
-  --sk-dock-active-fg: #C4B5FD;
+  --sk-dock-active-bg: color-mix(in srgb, var(--accent-primary) 28%, transparent);
+  --sk-dock-active-fg: var(--accent-bright);
   --sk-dock-muted: #A1A1AA;
   box-shadow: inset 0 0 0 1px var(--sk-dock-line), 0 4px 16px rgb(0 0 0 / 38%);
 }
@@ -296,9 +296,9 @@
   --sk-dock-bg: rgba(255, 255, 255, .94);
   --sk-dock-line: rgba(15, 23, 42, .1);
   --sk-dock-fg: #334155;
-  --sk-dock-hover: rgba(109, 40, 217, .08);
+  --sk-dock-hover: color-mix(in srgb, var(--accent-primary) 8%, transparent);
   --sk-dock-active-bg: #EFE8FF;
-  --sk-dock-active-fg: #6D28D9;
+  --sk-dock-active-fg: var(--accent-primary);
   position: fixed !important;
   left: 24px !important;
   top: 50% !important;
@@ -316,8 +316,8 @@
   --sk-dock-line: rgba(255, 255, 255, .1);
   --sk-dock-fg: #E2E8F0;
   --sk-dock-hover: rgba(196, 181, 253, .1);
-  --sk-dock-active-bg: rgba(139, 92, 246, .22);
-  --sk-dock-active-fg: #C4B5FD;
+  --sk-dock-active-bg: color-mix(in srgb, var(--accent-primary) 22%, transparent);
+  --sk-dock-active-fg: var(--accent-bright);
 }
 .sketchizi-tool-sidebar-child-rail {
   left: 56px;
@@ -397,8 +397,8 @@
 .sketchizi-tool-sidebar.is-dark {
   --sk-dock-bg: rgba(24, 27, 32, .92);
   --sk-dock-line: rgba(255, 255, 255, .1);
-  --sk-dock-active-bg: rgba(139, 92, 246, .22);
-  --sk-dock-active-fg: #C4B5FD;
+  --sk-dock-active-bg: color-mix(in srgb, var(--accent-primary) 22%, transparent);
+  --sk-dock-active-fg: var(--accent-bright);
 }
 @media (max-width: 600px) {
   .sketchizi-tool-sidebar { left: 12px !important; }

@@ -8,7 +8,7 @@ select {
 button:focus-visible,
 input:focus-visible,
 select:focus-visible {
-  outline: 2px solid var(--ui-accent, #6d66d9);
+  outline: 2px solid var(--ui-accent, var(--accent-bright));
   outline-offset: 2px;
 }
 
@@ -64,7 +64,7 @@ select:focus-visible {
 
 .shortcut-eyebrow,
 .app-error-eyebrow {
-  color: var(--ui-accent, #5b55c7);
+  color: var(--ui-accent, var(--accent-primary));
   font-size: 9px;
   font-weight: 800;
   letter-spacing: .14em;
@@ -143,7 +143,7 @@ select:focus-visible {
   margin-bottom: 14px;
   border-radius: 10px;
   background: #302e4b;
-  color: #a39cff;
+  color: var(--accent-bright);
   font-weight: 800;
 }
 .app-error-card h1 { margin: 6px 0 8px; font-size: 22px; }

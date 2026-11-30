@@ -312,7 +312,7 @@ input {
 .connection-button.active {
   background: #ecebff;
   border-color: #c9c5ff;
-  color: #4a43b5;
+  color: var(--accent-primary);
 }
 
 .connection-button.secondary {

@@ -11,7 +11,7 @@
   --tab-text: var(--ui-text, #252631);
   --tab-muted: var(--ui-text-muted, #737b8c);
   --tab-hover: var(--ui-hover, #f3f4f6);
-  --tab-accent: #6965db;
+  --tab-accent: var(--accent-bright);
 }
 .app.theme-dark .canvas-tabs-dock.desktop-app-document-title-float {
   --tab-surface: var(--ui-surface-solid, #202733);
@@ -19,7 +19,7 @@
   --tab-text: var(--ui-text, #f2f2f4);
   --tab-muted: var(--ui-text-muted, #a3a8b8);
   --tab-hover: var(--ui-hover, #2a3341);
-  --tab-accent: #a8a5ff;
+  --tab-accent: var(--accent-bright);
 }
 
 /* The outer container becomes a transparent row; the pills carry the chrome. */
@@ -134,7 +134,7 @@
   color: #c23b3b;
 }
 .canvas-tabs-dock .canvas-tab-close:focus-visible,
-.canvas-tabs-dock .canvas-tabs-overflow-menu .canvas-tabs-overflow-close:focus-visible { outline: 2px solid var(--tab-accent, #6965db); outline-offset: 1px; }
+.canvas-tabs-dock .canvas-tabs-overflow-menu .canvas-tabs-overflow-close:focus-visible { outline: 2px solid var(--tab-accent, var(--accent-bright)); outline-offset: 1px; }
 .canvas-tabs-dock .canvas-tab-shell:not(.is-active) .canvas-tab-close { opacity: .55; }
 .canvas-tabs-dock .canvas-tab-shell:not(.is-active):hover .canvas-tab-close,
 .canvas-tabs-dock .canvas-tab-shell:not(.is-active) .canvas-tab-close:focus-visible { opacity: 1; }
@@ -283,9 +283,9 @@
   color: #0f172a !important;
   -webkit-text-fill-color: #0f172a !important;
   background-color: #ffffff !important;
-  caret-color: #4f46e5 !important;
-  border: 1.5px solid #6366f1 !important;
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.18) !important;
+  caret-color: var(--accent-bright) !important;
+  border: 1.5px solid var(--accent-primary) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 18%, transparent) !important;
   outline: none;
 }
 .app .canvas-tab-rename-input::placeholder {
@@ -293,7 +293,7 @@
   -webkit-text-fill-color: rgba(15, 23, 42, 0.45) !important;
 }
 .app .canvas-tab-rename-input::selection {
-  background-color: rgba(99, 102, 241, 0.2);
+  background-color: color-mix(in srgb, var(--accent-primary) 20%, transparent);
   color: #0f172a;
   -webkit-text-fill-color: #0f172a;
 }
@@ -304,9 +304,9 @@ html[data-sketchizi-theme="dark"] .app .canvas-tab-rename-input,
   color: #f8fafc !important;
   -webkit-text-fill-color: #f8fafc !important;
   background-color: #181c24 !important;
-  caret-color: #a5b4fc !important;
-  border: 1.5px solid #818cf8 !important;
-  box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.25) !important;
+  caret-color: var(--accent-bright) !important;
+  border: 1.5px solid var(--accent-bright) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-bright) 25%, transparent) !important;
 }
 .app.theme-dark .canvas-tab-rename-input::placeholder,
 html[data-theme="dark"] .app .canvas-tab-rename-input::placeholder,
@@ -319,7 +319,7 @@ html[data-sketchizi-theme="dark"] .app .canvas-tab-rename-input::placeholder,
 html[data-theme="dark"] .app .canvas-tab-rename-input::selection,
 html[data-sketchizi-theme="dark"] .app .canvas-tab-rename-input::selection,
 .app.dark-theme .canvas-tab-rename-input::selection {
-  background-color: rgba(129, 140, 248, 0.35);
+  background-color: color-mix(in srgb, var(--accent-bright) 35%, transparent);
   color: #ffffff;
   -webkit-text-fill-color: #ffffff;
 }

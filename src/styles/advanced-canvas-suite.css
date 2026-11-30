@@ -187,7 +187,7 @@
   width: 100%;
   height: 42px;
   border-radius: 9px;
-  background: linear-gradient(135deg, #555a62 0%, #4f46e5 100%);
+  background: linear-gradient(135deg, #555a62 0%, var(--accent-bright) 100%);
   color: #ffffff;
   font-size: 13.5px;
   font-weight: 650;
@@ -347,7 +347,7 @@
   padding: 6px 12px;
   border-radius: 6px;
   border: 0;
-  background: #4f46e5;
+  background: var(--accent-bright);
   color: #fff;
   font-size: 11.5px;
   font-weight: 650;
@@ -378,7 +378,7 @@
 .format-smart-theme-btn:hover {
   border-color: #777d84;
   background: #eff0f2;
-  color: #5b21b6;
+  color: var(--accent-bright);
 }
 .app.theme-dark .format-smart-theme-btn {
   border-color: #3b4050;
@@ -433,11 +433,11 @@
 }
 .app.theme-dark .minimap-camera {
   border-color: #b7bbc0;
-  background: rgba(99, 102, 241, 0.16);
+  background: color-mix(in srgb, var(--accent-primary) 16%, transparent);
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
 }
 .app.theme-dark .minimap-fit {
   background: #1f2430;
   border-color: #353a49;
-  color: #a5b4fc;
+  color: var(--accent-bright);
 }

@@ -79,7 +79,7 @@ test("empty lists render one compact inline hint and populated drafts offer one-
   assert.match(hint, /font-size: 11px/);
   assert.match(menu, /class="sketchizi-reopen-pill" data-closed-tab-id=/);
   assert.match(menu, /countLiveElements\(item\)/);
-  assert.match(rule(menuCss, ".sketchizi-reopen-pill"), /background: #6366f1 !important/);
+  assert.match(rule(menuCss, ".sketchizi-reopen-pill"), /background: var\(--accent-primary\) !important/);
   assert.match(menu, /sketchizi-row-icon[\s\S]*sketchizi-recent-name[\s\S]*sketchizi-recent-activity/);
 });
 
@@ -138,7 +138,7 @@ test("native utility rows never truncate labels and show shortcuts as kbd badges
   assert.match(kbd, /padding: 2px 6px/);
   assert.match(kbd, /border-radius: 6px/);
   assert.match(menu, /document\.createElement\("kbd"\)/);
-  assert.match(menu, /label: "Reset Canvas"/);
+  assert.match(menu, /label: "Reset the canvas"/);
   assert.doesNotMatch(menu, /label: "Export Image"/);
   assert.doesNotMatch(menu, /label: "Find on Canvas"/);
   assert.match(menu, /blockedMenuLabels = new Set/);

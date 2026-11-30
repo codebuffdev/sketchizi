@@ -186,7 +186,7 @@ test("hover opens, click pins (violet indicator), Esc closes and unpins from eit
   assert.match(dock, /onClick=\{onTogglePinned\}/);
   assert.match(dock, /aria-pressed=\{pinned\}/);
   assert.match(css, /\.sk-map-pill\.is-pinned \{[^}]*border-color: var\(--map-violet\)/s);
-  assert.match(css, /--map-violet: #8B5CF6/);
+  assert.match(css, /--map-violet: var\(--accent-primary\)/);
   assert.match(dock, /event\.key === "Escape"/);
   assert.match(dock, /window\.addEventListener\("keydown", handleKeyDown, true\)/);
   assert.match(radar, /className="sk-map-esc"/);

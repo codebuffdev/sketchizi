@@ -232,8 +232,8 @@ test("editor drives line AND arrow through resolveSmartBinding with Alt/Cmd bypa
   assert.match(editor, /sk-arrow-anchor-ring/);
   assert.match(editor, /TargetOutline/);
   const css = read("src/components/app/ArrowVertexEditor.css");
-  assert.match(css, /#4f46e5/);
-  assert.match(css, /rgb\(79 70 229 \/ 25%\)/);
+  assert.match(css, /var\(--accent-bright\)/);
+  assert.match(css, /var\(--accent-primary\) 25%/);
 });
 
 test("canvas reconciles bound connectors inside the scene-change hook with NEVER capture", () => {

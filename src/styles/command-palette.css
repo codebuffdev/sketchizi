@@ -10,7 +10,7 @@ html[data-sketchizi-theme="dark"] .sketchizi-command-palette {
   --ui-text: #f2f2f4;
   --ui-text-muted: #a4a4ad;
   --ui-text-faint: #777780;
-  --ui-accent: #8b83ff;
+  --ui-accent: var(--accent-bright);
   color-scheme: dark;
 }
 
@@ -128,7 +128,7 @@ html[data-sketchizi-theme="dark"] .sketchizi-command-palette {
 }
 
 .sketchizi-command-group[data-category="Collaboration"] .sketchizi-command-group-title {
-  color: var(--ui-accent, #5b55c7);
+  color: var(--ui-accent, var(--accent-primary));
 }
 
 .sketchizi-command-item {
@@ -153,7 +153,7 @@ html[data-sketchizi-theme="dark"] .sketchizi-command-palette {
 }
 
 .sketchizi-command-item.selected {
-  box-shadow: inset 2px 0 0 var(--ui-accent, #6d66d9);
+  box-shadow: inset 2px 0 0 var(--ui-accent, var(--accent-bright));
 }
 
 .sketchizi-command-icon {

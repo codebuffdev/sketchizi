@@ -3,7 +3,7 @@
    dock without touching that file. Theme comes from .app.theme-dark / .theme-light. */
 
 .app {
-  --map-violet: #8B5CF6;
+  --map-violet: var(--accent-primary);
 }
 .app.theme-dark {
   --map-bg: rgba(24, 27, 32, 0.88);
@@ -15,7 +15,7 @@
   --map-stage: rgba(255, 255, 255, 0.035);
   --map-divider: rgba(255, 255, 255, 0.08);
   --map-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
-  --map-accent-ink: #b79cfb;
+  --map-accent-ink: var(--accent-bright);
 }
 .app.theme-light {
   --map-bg: rgba(255, 255, 255, 0.92);
@@ -27,7 +27,7 @@
   --map-stage: rgba(15, 23, 42, 0.035);
   --map-divider: rgba(15, 23, 42, 0.08);
   --map-shadow: 0 14px 34px rgba(15, 23, 42, 0.14);
-  --map-accent-ink: #6d3fd9;
+  --map-accent-ink: var(--accent-primary);
 }
 
 /* ---------- Dock: Map left of Zen ---------- */
@@ -100,7 +100,7 @@
   margin-left: -2px;
   border-radius: 50%;
   background: var(--map-violet);
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.22);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 22%, transparent);
 }
 .app .sk-map-pill.is-pinned .sk-map-pin-dot { display: block; }
 

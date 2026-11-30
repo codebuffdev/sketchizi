@@ -23,7 +23,7 @@
 }
 
 .quick-category.active .quick-category-icon {
-  color: #5b55c7;
+  color: var(--accent-primary);
 }
 
 .icon-preview {
@@ -59,11 +59,11 @@
 
 .favorite-button:hover {
   background: #f4f3ff;
-  color: #5b55c7;
+  color: var(--accent-primary);
 }
 
 .favorite-button.active {
-  color: #5b55c7;
+  color: var(--accent-primary);
 }
 
 .favorite-button:focus-visible {

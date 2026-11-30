@@ -543,8 +543,8 @@
   .app.theme-dark .desktop-app-menu-trigger:hover,
   .app.theme-dark .desktop-app-menu-trigger.active,
   .app.theme-dark .desktop-app-menu-trigger:focus-visible {
-    border-color: #6550a5;
-    background: #30264a;
+    border-color: var(--accent-primary);
+    background: var(--accent-primary);
     color: #c8b8ff;
   }
 
@@ -556,8 +556,8 @@
 
   .app.theme-dark .desktop-app-library-toggle:hover,
   .app.theme-dark .desktop-app-library-toggle.active {
-    border-color: #6550a5;
-    background: #30264a;
+    border-color: var(--accent-primary);
+    background: var(--accent-primary);
     color: #c8b8ff;
   }
 
@@ -584,7 +584,7 @@
 
   .app.theme-dark .desktop-app-dropdown button:hover {
     background: #2a263d;
-    color: #c4afff;
+    color: var(--accent-bright);
   }
 
   .app.theme-dark .desktop-app-header-panel-actions,
@@ -604,7 +604,7 @@
 .app.theme-dark .desktop-app-header-panel-actions .properties-toggle.active,
 .app.theme-dark .desktop-app-header-panel-actions .sketchizi-more-tools-header .sketchizi-more-tools-trigger:hover,
 .app.theme-dark .desktop-app-header-panel-actions .sketchizi-more-tools-header.open .sketchizi-more-tools-trigger {
-    border-color: #6550a5;
+    border-color: var(--accent-primary);
     background: #2b2540;
     color: #d0c1ff;
   }
@@ -616,7 +616,7 @@
 
   .app.theme-dark .desktop-app-theme-toggle.light .sun,
   .app.theme-dark .desktop-app-theme-toggle.dark .moon {
-    background: #3b2d5e;
+    background: var(--accent-primary);
     color: #d8c8ff;
   }
 
@@ -661,7 +661,7 @@
   }
 
   .app.theme-dark .desktop-app-search-button:hover {
-    border-color: #6550a5;
+    border-color: var(--accent-primary);
     background: #2a263d;
     color: #f2eeff;
   }
@@ -800,8 +800,8 @@
   .app.theme-dark .desktop-app-menu-trigger:hover,
   .app.theme-dark .desktop-app-menu-trigger.active,
   .app.theme-dark .desktop-app-menu-trigger:focus-visible {
-    border-color: #6550a5;
-    background: #30264a;
+    border-color: var(--accent-primary);
+    background: var(--accent-primary);
     color: #c8b8ff;
   }
 
@@ -1075,7 +1075,7 @@
 }
 .app .desktop-app-header-panel-actions .community-reviews-toggle:hover {
   background: var(--color-surface-secondary, #f5f4ff);
-  border-color: #aaa2ff;
+  border-color: var(--accent-bright);
 }
 .app.theme-dark .desktop-app-header-panel-actions .community-reviews-toggle {
   background: #24242d;
@@ -1530,7 +1530,7 @@
 
   .app .desktop-app-header button:focus-visible,
   .app .desktop-app-header [role="button"]:focus-visible {
-    outline: 2px solid rgb(139 129 255 / 80%) !important;
+    outline: 2px solid color-mix(in srgb, var(--accent-bright) 80%, transparent) !important;
     outline-offset: 2px;
   }
 
@@ -1621,13 +1621,13 @@ html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) {
   --sk-chip: rgba(15, 23, 42, 0.06);
   --sk-dash: rgba(15, 23, 42, 0.18);
   --sk-active-bg: #eef2ff;
-  --sk-active-border: rgba(129, 140, 248, 0.4);
-  --sk-accent: #6366f1;
-  --sk-accent-strong: #4f46e5;
+  --sk-active-border: color-mix(in srgb, var(--accent-bright) 40%, transparent);
+  --sk-accent: var(--accent-primary);
+  --sk-accent-strong: var(--accent-bright);
   --sk-amber-bg: rgba(245, 158, 11, 0.16);
   --sk-amber-fg: #b45309;
-  --sk-indigo-bg: rgba(99, 102, 241, 0.12);
-  --sk-indigo-fg: #4f46e5;
+  --sk-indigo-bg: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+  --sk-indigo-fg: var(--accent-bright);
   --sk-kbd-bg: rgba(15, 23, 42, 0.05);
   --sk-kbd-border: rgba(15, 23, 42, 0.12);
   --sk-rose: #dc2626;
@@ -1663,12 +1663,12 @@ html[data-sketchizi-theme="dark"] body .dropdown-menu.dropdown-menu:has([data-sk
   --sk-icon-bg: rgba(255, 255, 255, 0.07);
   --sk-chip: rgba(255, 255, 255, 0.08);
   --sk-dash: rgba(255, 255, 255, 0.16);
-  --sk-active-bg: rgba(99, 102, 241, 0.15);
-  --sk-active-border: rgba(129, 140, 248, 0.4);
+  --sk-active-bg: color-mix(in srgb, var(--accent-primary) 15%, transparent);
+  --sk-active-border: color-mix(in srgb, var(--accent-bright) 40%, transparent);
   --sk-amber-bg: rgba(245, 158, 11, 0.18);
   --sk-amber-fg: #fbbf24;
-  --sk-indigo-bg: rgba(99, 102, 241, 0.2);
-  --sk-indigo-fg: #a5b4fc;
+  --sk-indigo-bg: color-mix(in srgb, var(--accent-primary) 20%, transparent);
+  --sk-indigo-fg: var(--accent-bright);
   --sk-kbd-bg: rgba(255, 255, 255, 0.07);
   --sk-kbd-border: rgba(255, 255, 255, 0.12);
   --sk-rose: #f87171;
@@ -1806,8 +1806,8 @@ html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .
   --wp-text: #1b1e27;
   --wp-muted: #667085;
   --wp-soft: #eef0f6;
-  --wp-accent: #4f46e5;
-  --wp-accent-tint: rgba(79, 70, 229, 0.08);
+  --wp-accent: var(--accent-bright);
+  --wp-accent-tint: color-mix(in srgb, var(--accent-primary) 8%, transparent);
   --wp-thumb: rgb(15 23 42 / 28%);
   position: fixed;
   z-index: 2600;
@@ -1833,8 +1833,8 @@ html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .
   --wp-text: #e6e9ef;
   --wp-muted: #9aa4b5;
   --wp-soft: #262b38;
-  --wp-accent: #a5b4fc;
-  --wp-accent-tint: rgba(129, 140, 248, 0.14);
+  --wp-accent: var(--accent-bright);
+  --wp-accent-tint: color-mix(in srgb, var(--accent-bright) 14%, transparent);
   --wp-thumb: rgb(203 213 225 / 32%);
   box-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 18px 44px rgb(0 0 0 / 52%);
 }
@@ -1924,7 +1924,7 @@ html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .
 .workspace-popover-form.workspace-popover-section { border-top: 1px solid var(--wp-border); padding: 6px 10px; }
 .workspace-popover-form input { flex: 1 1 auto; min-width: 0; height: 30px; padding: 0 9px; border: 1px solid var(--wp-border); border-radius: 8px; background: var(--wp-bg); color: var(--wp-text); font: inherit; font-size: 12px; outline: none; }
 .workspace-popover-form input:focus { border-color: var(--wp-accent); }
-.workspace-popover-primary { flex: 0 0 auto; height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: #6366f1; color: #fff !important; font-weight: 700; }
+.workspace-popover-primary { flex: 0 0 auto; height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--accent-primary); color: #fff !important; font-weight: 700; }
 
 /* Signed-out card, offline banner */
 .workspace-popover-auth { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 22px 16px 14px; text-align: center; }

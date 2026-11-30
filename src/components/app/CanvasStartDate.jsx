@@ -243,6 +243,14 @@ export default function CanvasStartDate({ canvasId, chapterKey, title = "", valu
             </div>
             <div className={`sd-collapse${calendarOpen ? " is-open" : ""}`} id={`${uid}-date`} role="region" aria-labelledby={`${uid}-date-toggle`}>
               <div className="sd-collapse-inner">
+                <input
+                  type="date"
+                  className="sd-date-input"
+                  aria-label="Document start date"
+                  value={dateValue}
+                  disabled={disabled}
+                  onChange={(event) => { if (isValidCanvasStartDate(event.target.value)) selectDate(event.target.value); }}
+                />
                 <header className="canvas-start-date-calendar-header">
                   <strong>{monthLabel(visibleMonth)}</strong>
                   <div>

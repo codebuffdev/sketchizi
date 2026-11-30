@@ -41,9 +41,9 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  border: 1px solid rgba(113,104,232,.28);
+  border: 1px solid color-mix(in srgb, var(--accent-bright) 28%, transparent);
   border-radius: 8px;
-  background: rgba(113,104,232,.07);
+  background: color-mix(in srgb, var(--accent-bright) 7%, transparent);
   color: inherit;
   font: inherit;
   font-size: 12px;
@@ -53,8 +53,8 @@
   transition: background .15s ease, border-color .15s ease, transform .15s ease;
 }
 .sketchizi-collab-menu-button:hover {
-  background: rgba(113,104,232,.13);
-  border-color: rgba(113,104,232,.48);
+  background: color-mix(in srgb, var(--accent-bright) 13%, transparent);
+  border-color: color-mix(in srgb, var(--accent-bright) 48%, transparent);
 }
 .sketchizi-collab-menu-button:active {
   transform: translateY(1px);
@@ -66,8 +66,8 @@
   display: grid;
   place-items: center;
   border-radius: 7px;
-  background: rgba(113,104,232,.12);
-  color: #655dd2;
+  background: color-mix(in srgb, var(--accent-bright) 12%, transparent);
+  color: var(--accent-primary);
 }
 .sketchizi-collab-menu-icon svg {
   display: block;
@@ -285,7 +285,7 @@ html[data-sketchizi-theme="dark"] .dropdown-menu-container .sketchizi-folder-act
 html[data-sketchizi-theme="dark"] .dropdown-menu-container .sketchizi-recent-clear:hover,
 html[data-sketchizi-theme="dark"] .dropdown-menu-container .sketchizi-recent-item:hover,
 html[data-sketchizi-theme="dark"] .dropdown-menu-container .sketchizi-recent-save:hover {
-  background: rgba(124, 92, 255, .14);
+  background: color-mix(in srgb, var(--accent-primary) 14%, transparent);
 }
 @media (max-width: 520px) {
   .dropdown-menu-container {
@@ -345,10 +345,10 @@ html[data-sketchizi-theme="dark"] .dropdown-menu-container .sketchizi-recent-sav
   font-size: 17px;
   cursor: pointer;
 }
-.sketchizi-sidebar-collapse { background: rgba(115,95,240,.12); color: #6d5ce7; font-size: 25px; }
+.sketchizi-sidebar-collapse { background: color-mix(in srgb, var(--accent-bright) 12%, transparent); color: var(--accent-bright); font-size: 25px; }
 .sketchizi-sidebar-rail-items { display: flex; flex-direction: column; align-items: center; gap: 7px; }
 .sketchizi-sidebar-rail-items button:hover,
-.sketchizi-sidebar-rail-items a:hover { background: rgba(115,95,240,.12); }
+.sketchizi-sidebar-rail-items a:hover { background: color-mix(in srgb, var(--accent-bright) 12%, transparent); }
 .dropdown-menu:has(.sketchizi-sidebar-rail) > .dropdown-menu-container {
   width: 290px !important;
   min-width: 0 !important;
@@ -389,7 +389,7 @@ html[data-sketchizi-theme="dark"] .dropdown-menu-container .sketchizi-recent-sav
   text-align: center;
   font-weight: 650;
 }
-.dropdown-menu .sketchizi-sidebar-community-link:hover { background: rgba(115,95,240,.1); }
+.dropdown-menu .sketchizi-sidebar-community-link:hover { background: color-mix(in srgb, var(--accent-bright) 10%, transparent); }
 .dropdown-menu .sketchizi-community-section { margin-top: 10px; }
 html[data-sketchizi-theme="dark"] .dropdown-menu:has(.sketchizi-sidebar-rail) {
   background: #111722 !important;
@@ -655,7 +655,7 @@ html[data-sketchizi-theme="dark"] .dropdown-menu:has([data-sketchizi-custom-menu
 .dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-recent-remove:focus-visible,
 .dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-recent-clear:focus-visible,
 .dropdown-menu:has([data-sketchizi-custom-menu-block]) [data-refresh-current-folder]:focus-visible {
-  outline: 2px solid var(--color-primary, #7868e6);
+  outline: 2px solid var(--color-primary, var(--accent-bright));
   outline-offset: 2px;
   position: relative;
   z-index: 1;
@@ -1210,7 +1210,7 @@ html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .
   padding: 4px 11px;
   border: 0 !important;
   border-radius: 999px !important;
-  background: #6366f1 !important;
+  background: var(--accent-primary) !important;
   color: #fff !important;
   font: inherit;
   font-size: 11px;
@@ -1219,7 +1219,7 @@ html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .
   cursor: pointer;
   transition: background-color 140ms ease;
 }
-html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-reopen-pill:hover { background: #4f46e5 !important; color: #fff !important; }
+html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-reopen-pill:hover { background: var(--accent-bright) !important; color: #fff !important; }
 html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-recent-row .sketchizi-recent-remove {
   flex: 0 0 24px;
   width: 24px;

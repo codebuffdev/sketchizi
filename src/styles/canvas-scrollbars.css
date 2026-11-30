@@ -5,12 +5,12 @@
 [data-theme="light"],
 .app.theme-light {
   --sk-scroll-thumb: rgba(100, 116, 139, 0.30);
-  --sk-scroll-thumb-active: rgba(79, 70, 229, 0.72);
+  --sk-scroll-thumb-active: color-mix(in srgb, var(--accent-primary) 72%, transparent);
 }
 [data-theme="dark"],
 .app.theme-dark {
   --sk-scroll-thumb: rgba(148, 163, 184, 0.28);
-  --sk-scroll-thumb-active: rgba(129, 140, 248, 0.78);
+  --sk-scroll-thumb-active: color-mix(in srgb, var(--accent-bright) 78%, transparent);
 }
 
 /* Generous invisible hover hit-zone along the canvas edge. Insets keep the corners,

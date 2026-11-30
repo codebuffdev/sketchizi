@@ -36,7 +36,7 @@
 
 .desktop-app-save-status-trigger:focus-visible,
 .desktop-app-save-status-actions button:focus-visible {
-  outline: 2px solid var(--ui-accent, #7463e8);
+  outline: 2px solid var(--ui-accent, var(--accent-bright));
   outline-offset: 2px;
 }
 

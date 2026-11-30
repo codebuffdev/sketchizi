@@ -52,7 +52,7 @@
   margin: 0 auto 22px;
   border-radius: 22px;
   background: #f0edff;
-  color: #6850d8;
+  color: var(--accent-primary);
 }
 
 .phone-access-device-icon svg {
@@ -66,7 +66,7 @@
 
 .phone-access-eyebrow {
   margin: 0 0 10px;
-  color: #6850d8;
+  color: var(--accent-primary);
   font-size: 11px;
   font-weight: 800;
   letter-spacing: .12em;
@@ -113,7 +113,7 @@
   height: 18px;
   border-radius: 50%;
   background: #e8e3ff;
-  color: #6049c6;
+  color: var(--accent-primary);
   font-weight: 800;
 }
 

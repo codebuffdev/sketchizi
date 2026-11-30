@@ -85,7 +85,9 @@ function TargetOutline({ shape, view }) {
   const h = b.height * view.zoom;
   const deg = ((Number(shape.angle) || 0) * 180) / Math.PI;
   const r = getShapeCornerRadius(shape) * view.zoom;
-  const draw = (props) => {
+  // CSS custom properties only resolve inside `style`, not in SVG presentation attributes.
+  const draw = ({ fill, stroke, strokeWidth }) => {
+    const props = { style: { fill, stroke }, strokeWidth };
     if (shape.type === "ellipse") return <ellipse rx={w / 2} ry={h / 2} {...props} />;
     if (shape.type === "diamond") return <polygon points={`0,${-h / 2} ${w / 2},0 0,${h / 2} ${-w / 2},0`} {...props} />;
     return <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={r} ry={r} {...props} />;
@@ -93,8 +95,8 @@ function TargetOutline({ shape, view }) {
   return (
     <svg className="sk-arrow-outline" width="100%" height="100%">
       <g transform={`translate(${c.x} ${c.y}) rotate(${deg})`}>
-        {draw({ fill: "none", stroke: "rgba(79, 70, 229, 0.25)", strokeWidth: 6 })}
-        {draw({ fill: "rgba(79, 70, 229, 0.05)", stroke: "#4f46e5", strokeWidth: 1.5 })}
+        {draw({ fill: "none", stroke: "color-mix(in srgb, var(--accent-primary) 25%, transparent)", strokeWidth: 6 })}
+        {draw({ fill: "color-mix(in srgb, var(--accent-primary) 5%, transparent)", stroke: "var(--accent-bright)", strokeWidth: 1.5 })}
       </g>
     </svg>
   );

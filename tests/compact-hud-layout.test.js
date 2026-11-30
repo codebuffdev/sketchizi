@@ -94,11 +94,11 @@ test("rail collapses to avatar + toggle and expands via the header", () => {
   assert.match(css, /:not\(:has\(\[aria-expanded="true"\]\)\)/);
 });
 
-test("bottom-left dock trigger is 34x34 at the 10px corner", () => {
-  assert.match(css, /--ch-dock-trigger:\s*34px/);
+test("bottom-left dock trigger is a 44x60 capsule at the 10px corner", () => {
+  assert.match(css, /--ch-dock-trigger:\s*44px/);
   const collapsed = block(css, ".sketchizi-tool-sidebar:not(.is-expanded) {");
   assert.match(collapsed, /width:\s*var\(--ch-dock-trigger\)/);
-  assert.match(collapsed, /height:\s*var\(--ch-dock-trigger\)/);
+  assert.match(collapsed, /height:\s*var\(--ch-dock-trigger-h\)/);
   const corner = block(css, ".app.canvas-first-header.sk-compact-hud .sketchizi-tool-sidebar {");
   assert.match(corner, /left:\s*calc\(var\(--ch-edge\)/);
   assert.match(corner, /bottom:\s*calc\(var\(--ch-edge\)/);

@@ -49,7 +49,7 @@ test("nested child rail is 44px wide with the current capsule surface and pointe
 test("the selected tool keeps a clearly distinct filled state with no outline or shadow", () => {
   const active = merged(".sketchizi-tool-sidebar-button.is-active");
   assert.equal(active.background, "var(--sk-dock-active-bg)");
-  assert.match(css, /--sk-dock-active-bg: #F3E8FF/); assert.match(css, /--sk-dock-active-fg: #6D28D9/);
+  assert.match(css, /--sk-dock-active-bg: var\(--accent-soft\)/); assert.match(css, /--sk-dock-active-fg: var\(--accent-primary\)/);
   assert.equal(active["box-shadow"], "none"); assert.equal(active.outline, "none");
   const hover = merged(".sketchizi-tool-sidebar-button:hover:not(:disabled)");
   assert.notEqual(active.background, hover.background);

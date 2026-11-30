@@ -26,7 +26,7 @@ test("opacity pill uses an accessible radial gauge with precision controls", () 
   assert.ok(css.includes(".sk-tool-opacity-ring-track"));
   assert.ok(css.includes(".sk-tool-opacity-ring-progress"));
   assert.ok(css.includes("#A5C4FA"));
-  assert.ok(css.includes("#4F46E5"));
+  assert.ok(css.includes("var(--accent-bright)"));
   assert.ok(css.includes("min-width: 96px"));
   assert.ok(css.includes("height: 36px"));
 });
