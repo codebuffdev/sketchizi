@@ -16,16 +16,18 @@ const rule = (css, selector) => {
   return css.slice(at, css.indexOf("}", at));
 };
 
-test("drawer shell is 316px glass with 16px radius and dark/light tokens", () => {
+test("drawer shell is compact 260px glass with 12px radius and dark/light tokens", () => {
   const shell = shellCss.slice(shellCss.indexOf("Workspace drawer v2"));
-  assert.match(shell, /width: 316px !important/);
+  assert.match(shell, /width: 260px !important/);
   assert.match(shell, /max-width: calc\(100vw - 24px\) !important/);
-  assert.match(shell, /border-radius: 16px !important/);
+  assert.match(shell, /border-radius: 12px !important/);
   assert.match(shell, /--sk-bg: rgba\(25, 28, 36, 0\.96\)/);
   assert.match(shell, /--sk-shadow: 0 20px 48px rgba\(0, 0, 0, 0\.6\)/);
   assert.match(shell, /--sk-bg: rgba\(255, 255, 255, 0\.96\)/);
   assert.match(shell, /--sk-border: rgba\(15, 23, 42, 0\.1\)/);
-  assert.match(shell, /margin: 0 14px !important/);
+  assert.match(shell, /margin: 8px 12px !important/);
+  assert.match(shell, /padding: 12px 12px 0;\s*margin-bottom: 8px/);
+  assert.match(shell, /--sk-footer-border: rgba\(255, 255, 255, 0\.1\)/);
 });
 
 test("workspace renders Canvas, Pages, Cloud Files and Open File as a 2x2 tile grid with preserved hooks", () => {
@@ -35,11 +37,12 @@ test("workspace renders Canvas, Pages, Cloud Files and Open File as a 2x2 tile g
     assert.ok(template.includes(hook), `missing ${hook}`);
   }
   for (const label of ["Canvas", "Pages", "Cloud Files", "Open File"]) assert.ok(template.includes(`>${label}</span>`), `missing ${label}`);
-  assert.match(rule(menuCss, ".sketchizi-ws-tiles"), /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);[\s\S]*gap: 8px/);
+  assert.match(rule(menuCss, ".sketchizi-ws-tiles"), /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);[\s\S]*gap: 6px/);
   const tile = rule(menuCss, ".sketchizi-ws-tile");
-  assert.match(tile, /padding: 10px 12px/);
-  assert.match(tile, /border-radius: 12px !important/);
-  assert.match(rule(menuCss, ".sketchizi-ws-tile-icon"), /width: 28px;[\s\S]*height: 28px;[\s\S]*border-radius: 8px/);
+  assert.match(tile, /padding: 8px 10px/);
+  assert.match(tile, /border-radius: 8px !important/);
+  assert.match(tile, /font-weight: 500/);
+  assert.match(rule(menuCss, ".sketchizi-ws-tile-icon"), /width: 24px;[\s\S]*height: 24px;[\s\S]*border-radius: 6px/);
 });
 
 test("workspace tiles are creation actions without an active mode accent", () => {
@@ -67,12 +70,12 @@ test("clear actions are visible only when a list has items and counts are numeri
   assert.match(menuCss, /\.sketchizi-sec-count\[data-closed-tabs-count\]\[data-has-items="true"\]/);
 });
 
-test("empty lists render a dashed single-box hint and populated drafts offer one-click Reopen", () => {
+test("empty lists render one compact inline hint and populated drafts offer one-click Reopen", () => {
   assert.match(menu, /sketchizi-recent-empty sketchizi-empty-hint/);
   const hint = rule(menuCss, ".sketchizi-empty-hint");
-  assert.match(hint, /border: 1px dashed/);
-  assert.match(hint, /border-radius: 12px/);
-  assert.match(hint, /padding: 10px 12px/);
+  assert.doesNotMatch(hint, /dashed/);
+  assert.match(hint, /padding: 6px 8px/);
+  assert.match(hint, /color: #94a3b8/);
   assert.match(hint, /font-size: 11px/);
   assert.match(menu, /class="sketchizi-reopen-pill" data-closed-tab-id=/);
   assert.match(menu, /countLiveElements\(item\)/);
@@ -95,10 +98,29 @@ test("community links are compact cards with tinted badges and trailing glyphs",
   assert.match(community, /›/);
   assert.match(community, /↗/);
   const card = rule(menuCss, ".sketchizi-community-card");
-  assert.match(card, /padding: 8px 12px !important/);
-  assert.match(card, /border-radius: 12px !important/);
+  assert.match(card, /padding: 6px 10px !important/);
+  assert.match(card, /border-radius: 8px !important/);
   assert.match(rule(menuCss, ".sketchizi-community-cards"), /gap: 6px/);
-  assert.match(rule(menuCss, ".sketchizi-community-card > .sketchizi-card-badge"), /width: 24px;[\s\S]*height: 24px/);
+  assert.match(rule(menuCss, ".sketchizi-community-card > .sketchizi-card-badge"), /width: 20px;[\s\S]*height: 20px/);
+});
+
+test("empty Recent files and Local drafts start collapsed and auto-expand only when they have items", () => {
+  assert.match(template, /data-sec="recent" data-open="false"[\s\S]*aria-expanded="false" aria-controls="sketchizi-recent-files-panel"/);
+  assert.match(template, /data-sec="drafts" data-open="false"[\s\S]*aria-expanded="false" aria-controls="sketchizi-closed-tabs-panel"/);
+  assert.match(menu, /syncSectionOpen\("recent", recentFiles\.length\)/);
+  assert.match(menu, /syncSectionOpen\("drafts", closedTabs\.length\)/);
+  assert.match(menu, /const open = count > 0/);
+  assert.match(menu, /dataset\.userToggled === "true"/);
+  assert.match(rule(menuCss, ".sketchizi-sec-head"), /min-height: 26px/);
+  assert.match(rule(menuCss, ".sketchizi-sec-toggle"), /padding: 4px 8px/);
+});
+
+test("Reset the canvas is a slim footer under a hairline", () => {
+  const footer = menuCss.slice(menuCss.indexOf(`${scope} .dropdown-menu-item[data-sketchizi-util="reset"] {`));
+  assert.match(footer, /margin: 6px 12px 0 !important/);
+  assert.match(footer, /padding: 8px 8px 4px !important/);
+  assert.match(footer, /border-top: 1px solid var\(--sk-footer-border\) !important/);
+  assert.doesNotMatch(community, /<hr[^>]*>`?\s*$/);
 });
 
 test("native utility rows never truncate labels and show shortcuts as kbd badges", () => {
@@ -132,7 +154,7 @@ test("legacy accessibility, test and file-workflow contracts remain", () => {
   for (const hook of ["data-recent-list", "data-recent-id", "data-remove-recent-file", "data-closed-tabs-list", "data-remove-closed-tab", "data-file-menu-announcement", 'aria-controls="sketchizi-recent-files-panel"', 'aria-controls="sketchizi-closed-tabs-panel"']) {
     assert.ok(menu.includes(hook), `missing ${hook}`);
   }
-  assert.match(menu, /aria-expanded="true"/);
+  assert.match(menu, /aria-expanded="false"/);
   assert.match(menuCss, /prefers-reduced-motion: reduce/);
 });
 test("native image export and canvas find stay removed while Export Studio owns its shortcut", () => {

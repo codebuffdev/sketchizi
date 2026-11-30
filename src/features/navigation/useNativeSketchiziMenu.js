@@ -277,7 +277,7 @@ export function useNativeSketchiziMenu({
 </div>
 <div class="sketchizi-file-menu-announcement" data-file-menu-announcement role="status" aria-live="polite" aria-atomic="true"></div>
 <hr class="sketchizi-drawer-divider">
-<section class="sketchizi-file-menu-group sketchizi-file-menu-recents" aria-label="Recent items"><div class="sketchizi-sec" data-sec="recent"><div class="sketchizi-sec-head"><button type="button" class="sketchizi-sec-toggle" aria-expanded="true" aria-controls="sketchizi-recent-files-panel" data-sec-toggle><span class="sketchizi-sec-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span><span class="sketchizi-sec-title">Recent files</span><span class="sketchizi-sec-count" data-recent-files-count data-has-items="false">0</span></button><button type="button" class="sketchizi-sec-action" data-clear-recent-files hidden>Clear</button></div><div id="sketchizi-recent-files-panel" class="sketchizi-recent-list sketchizi-sec-panel" data-recent-list></div></div><div class="sketchizi-recent-dropdown sketchizi-sec" data-sec="drafts" data-closed-tabs-menu><div class="sketchizi-sec-head"><button type="button" class="sketchizi-sec-toggle" aria-expanded="true" aria-controls="sketchizi-closed-tabs-panel" data-sec-toggle><span class="sketchizi-sec-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span><span class="sketchizi-sec-title">Local drafts</span><span class="sketchizi-sec-count" data-closed-tabs-count data-has-items="false">0</span></button><button type="button" class="sketchizi-sec-action" data-clear-closed-tabs hidden>Delete all</button></div><div id="sketchizi-closed-tabs-panel" class="sketchizi-recent-list sketchizi-sec-panel" data-closed-tabs-list></div></div></section>`;
+<section class="sketchizi-file-menu-group sketchizi-file-menu-recents" aria-label="Recent items"><div class="sketchizi-sec" data-sec="recent" data-open="false"><div class="sketchizi-sec-head"><button type="button" class="sketchizi-sec-toggle" aria-expanded="false" aria-controls="sketchizi-recent-files-panel" data-sec-toggle><span class="sketchizi-sec-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span><span class="sketchizi-sec-title">Recent files</span><span class="sketchizi-sec-count" data-recent-files-count data-has-items="false">0</span></button><button type="button" class="sketchizi-sec-action" data-clear-recent-files hidden>Clear</button></div><div id="sketchizi-recent-files-panel" class="sketchizi-recent-list sketchizi-sec-panel" data-recent-list hidden></div></div><div class="sketchizi-recent-dropdown sketchizi-sec" data-sec="drafts" data-open="false" data-closed-tabs-menu><div class="sketchizi-sec-head"><button type="button" class="sketchizi-sec-toggle" aria-expanded="false" aria-controls="sketchizi-closed-tabs-panel" data-sec-toggle><span class="sketchizi-sec-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span><span class="sketchizi-sec-title">Local drafts</span><span class="sketchizi-sec-count" data-closed-tabs-count data-has-items="false">0</span></button><button type="button" class="sketchizi-sec-action" data-clear-closed-tabs hidden>Delete all</button></div><div id="sketchizi-closed-tabs-panel" class="sketchizi-recent-list sketchizi-sec-panel" data-closed-tabs-list hidden></div></div></section>`;
           // Remove only the horizontal rules called out in the menu mockup;
           // retain the existing rows, content, and spacing.
           recentSection.style.setProperty("border-top", "0", "important");
@@ -293,7 +293,7 @@ export function useNativeSketchiziMenu({
           [...menuParent.querySelectorAll("a")].filter((link) => /^(github|connect with coder)$/i.test(link.textContent?.replace(/\s+/g, " ").trim() || "")).forEach((link) => link.remove());
           const communitySection = document.createElement("section");
           communitySection.className = "sketchizi-native-settings-section sketchizi-community-section";
-          communitySection.innerHTML = `<hr class="sketchizi-drawer-divider"><div class="sketchizi-community-cards"><a class="sketchizi-sidebar-community-link sketchizi-community-card" href="/reviews" data-sketchizi-review-link><span class="sketchizi-card-badge sketchizi-review-icon" data-tone="amber" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 14.6 8.6l5.6.8-4.1 4 1 5.6L12 16.3 6.9 19l1-5.6-4.1-4 5.6-.8L12 3.5Z"/></svg></span><span class="sketchizi-card-label">Drop a Review</span><span class="sketchizi-card-trail" aria-hidden="true">›</span></a><a class="sketchizi-sidebar-community-link sketchizi-community-card" href="${githubUrl}" target="_blank" rel="noreferrer noopener" data-sketchizi-coder-link><span class="sketchizi-card-badge sketchizi-git-icon" data-tone="slate" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="18" cy="19" r="2"/><circle cx="6" cy="19" r="2"/><path d="M6 7v10M18 17v-2a4 4 0 0 0-4-4H10a4 4 0 0 1-4-4"/></svg></span><span class="sketchizi-card-label">Connect with Coder</span><span class="sketchizi-card-trail" aria-hidden="true">↗</span></a></div><hr class="sketchizi-drawer-divider">`;
+          communitySection.innerHTML = `<hr class="sketchizi-drawer-divider"><div class="sketchizi-community-cards"><a class="sketchizi-sidebar-community-link sketchizi-community-card" href="/reviews" data-sketchizi-review-link><span class="sketchizi-card-badge sketchizi-review-icon" data-tone="amber" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 14.6 8.6l5.6.8-4.1 4 1 5.6L12 16.3 6.9 19l1-5.6-4.1-4 5.6-.8L12 3.5Z"/></svg></span><span class="sketchizi-card-label">Drop a Review</span><span class="sketchizi-card-trail" aria-hidden="true">›</span></a><a class="sketchizi-sidebar-community-link sketchizi-community-card" href="${githubUrl}" target="_blank" rel="noreferrer noopener" data-sketchizi-coder-link><span class="sketchizi-card-badge sketchizi-git-icon" data-tone="slate" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="18" cy="19" r="2"/><circle cx="6" cy="19" r="2"/><path d="M6 7v10M18 17v-2a4 4 0 0 0-4-4H10a4 4 0 0 1-4-4"/></svg></span><span class="sketchizi-card-label">Connect with Coder</span><span class="sketchizi-card-trail" aria-hidden="true">↗</span></a></div>`;
           communitySection.style.setProperty("border-top", "0", "important");
           communitySection.style.setProperty("border-bottom", "0", "important");
           customBlock.append(communitySection);
@@ -377,7 +377,10 @@ export function useNativeSketchiziMenu({
         toggle.setAttribute("aria-expanded", String(open));
         const panel = document.getElementById(toggle.getAttribute("aria-controls") || "");
         if (panel) panel.hidden = !open;
-        toggle.closest("[data-sec]")?.setAttribute("data-open", String(open));
+        const section = toggle.closest("[data-sec]");
+        section?.setAttribute("data-open", String(open));
+        // An explicit click wins over the count-based default for this menu session.
+        if (section) section.dataset.userToggled = "true";
       }));
       const currentFolderNode = recentMenu?.querySelector("[data-current-folder]");
       if (currentFolderNode) {
@@ -500,6 +503,19 @@ export function useNativeSketchiziMenu({
       const closedCount = recentMenu?.querySelector("[data-closed-tabs-count]");
       if (closedCount) { setText(closedCount, closedTabs.length); setAttr(closedCount, "data-has-items", String(closedTabs.length > 0)); }
       setHidden(recentMenu?.querySelector("[data-clear-closed-tabs]"), closedTabs.length === 0);
+      // Smart auto-collapse: an empty section stays collapsed, one with items is
+      // expanded. Once the user clicks a header, their choice is respected.
+      const syncSectionOpen = (name, count) => {
+        const section = recentMenu?.querySelector(`[data-sec="${name}"]`);
+        if (!section || section.dataset.userToggled === "true") return;
+        const open = count > 0;
+        setAttr(section, "data-open", String(open));
+        const toggle = section.querySelector("[data-sec-toggle]");
+        setAttr(toggle, "aria-expanded", String(open));
+        setHidden(document.getElementById(toggle?.getAttribute("aria-controls") || ""), !open);
+      };
+      syncSectionOpen("recent", recentFiles.length);
+      syncSectionOpen("drafts", closedTabs.length);
       const closedList = recentMenu?.querySelector("[data-closed-tabs-list]");
       if (closedList) {
         const signature = JSON.stringify(closedTabs.map((item) => [item.closedId, item.name, item.closedAt]));
