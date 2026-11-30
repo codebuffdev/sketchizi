@@ -42,19 +42,34 @@ test("clicking the icon never reaches the tab's select / drag handlers", () => {
   assert.match(jsx, /draggable=\{false\}/);
 });
 
-test("popover is w-64, closes on outside pointerdown and Escape, and opening it clears the dot", () => {
-  assert.match(css, /canvas-start-date-popover--versions\s*\{\s*width:\s*min\(256px/);
+test("popover is one unified 310px accordion: Activity open, Version Control and Start Date collapsed", () => {
+  assert.match(css, /canvas-start-date-popover--tab\s*\{[^}]*width:\s*min\(310px[^}]*max-height:\s*min\(440px[^}]*overflow-x:\s*hidden;[^}]*overflow-y:\s*auto/s);
+  assert.match(jsx, /useState\(true\);\s*\n\s*const \[calendarOpen/);
+  assert.match(jsx, /const \[versionsOpen, setVersionsOpen\] = useState\(false\)/);
+  assert.match(jsx, /const \[calendarOpen, setCalendarOpen\] = useState\(false\)/);
+  const order = ["activity-toggle", "<VersionControlSection", "date-toggle"].map((n) => jsx.indexOf(n));
+  assert.ok(order[0] > 0 && order[0] < order[1] && order[1] < order[2], "activity, then version control, then start date");
+  assert.doesNotMatch(jsx + panel, /Activity &amp; start date|← Version History|vh-back|setPanel/);
+});
+
+test("closes on outside pointerdown and Escape; opening clears the dot", () => {
   assert.match(jsx, /addEventListener\("pointerdown", closeOutside, true\)/);
   assert.match(jsx, /event\.key !== "Escape"/);
   assert.match(jsx, /if \(inTab && open\) versionSnapshotStore\.markViewed/);
   assert.match(jsx, /hasUnviewed && !open/);
 });
 
-test("panel offers Save snapshot, Restore, an active marker on the current version", () => {
+test("Version Control header: Save snapshot stops propagation; Current version has an Active pill; empty state text", () => {
+  assert.match(panel, /Version Control/);
+  assert.match(panel, /event\.stopPropagation\(\);\s*if \(!canAct\) return;/);
   assert.match(panel, />Save snapshot</);
   assert.match(panel, />Restore</);
   assert.match(panel, /aria-current="true"/);
+  assert.match(panel, /<span className="vh-active">Active<\/span>/);
+  assert.match(panel, /No snapshots yet\. Save one to create a restore point\./);
   assert.match(panel, /"Before restore"/);
+  assert.match(css, /\.vh-row\s*\{[^}]*justify-content:\s*space-between;[^}]*gap:\s*8px/s);
+  assert.match(css, /\.vh-active\s*\{[^}]*flex:\s*0 0 auto/);
 });
 
 test("formatSnapshotAge: Just now / Nm / Nh / Nd / short date", () => {
