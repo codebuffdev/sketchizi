@@ -107,3 +107,18 @@ test("Steel Mist task list keeps subtask details collapsed and opens inspector f
   assert.match(source, /className="stm-quick-priority"/);
   assert.doesNotMatch(source, /Toggle daily time blocks[\s\S]*⌘ Map[\s\S]*◉ Zen/);
 });
+
+test("Graph wiring uses explicit output-to-input ports for drag and click connections", async () => {
+ const source=await readFile(component,"utf8");
+ assert.match(source,/data-input-task-id/);
+ assert.match(source,/closest\("\[data-input-task-id\]"\)/);
+ assert.match(source,/graph\.setPointerCapture\?\.\(e\.pointerId\)/);
+ assert.match(source,/className="stm-wire-preview"/);
+});
+test("Floating clock is compact, task-labelled, and hidden during Zen", async () => {
+ const source=await readFile(component,"utf8"),css=await readFile(styles,"utf8");
+ assert.match(source,/data-task-title=\{timerTask\.title\}/);
+ assert.match(source,/timerTask && !zen/);
+ assert.match(css,/\.stm-floating-timer \{ width:88px/);
+ assert.match(css,/\.stm-floating-timer\[data-task-title\]::after/);
+});
