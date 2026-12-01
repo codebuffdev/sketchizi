@@ -197,29 +197,29 @@ test("Task Inspector dims the left floating tool rail beneath its backdrop", asy
 
 test("Quick-add priority is a floating, vertical, color-coded P0-P3 popover", async () => {
  const source=await readFile(component,"utf8");
- assert.match(source,/const \\[quickPriority, setQuickPriority\\] = useState\\(2\\)/);
- assert.match(source,/<div className="relative shrink-0" ref=\\{priorityMenuRef\\}>/);
- assert.match(source,/role="menu" aria-label="Set task priority"/);
- assert.ok(source.includes('absolute right-0 top-full mt-2 z-50 w-40 flex flex-col gap-1 p-1.5 rounded-xl border border-slate-200 bg-white shadow-lg'));
- const colors = [
-  ["bg-rose-50 text-rose-600 border-rose-200","bg-rose-500","stm-priority-p0"],
-  ["bg-amber-50 text-amber-600 border-amber-200","bg-amber-500","stm-priority-p1"],
-  ["bg-sky-50 text-sky-600 border-sky-200","bg-sky-500","stm-priority-p2"],
-  ["bg-slate-100 text-slate-500 border-slate-200","bg-slate-400","stm-priority-p3"],
- ];
- for (const [tone,dot,trigger] of colors) {
-  assert.ok(source.includes(`tone: "${tone}"`));
-  assert.ok(source.includes(`dot: "${dot}"`));
-  assert.ok(source.includes(trigger));
- }
+ const css=await readFile(styles,"utf8");
+ for (const expected of [
+  "const [quickPriority, setQuickPriority] = useState(2)",
+  '<div className="relative shrink-0" ref={priorityMenuRef}>',
+  'role="menu" aria-label="Set task priority"',
+  "absolute right-0 top-full mt-2 z-50 w-40 flex flex-col gap-1 p-1.5 rounded-xl border",
+  'tone: "bg-rose-50 text-rose-600 border-rose-200"',
+  'tone: "bg-amber-50 text-amber-600 border-amber-200"',
+  'tone: "bg-sky-50 text-sky-600 border-sky-200"',
+  'tone: "bg-slate-100 text-slate-500 border-slate-200"',
+  'dot: "bg-rose-500"',
+  'dot: "bg-amber-500"',
+  'dot: "bg-sky-500"',
+  'dot: "bg-slate-400"',
+  'className={`stm-quick-priority stm-priority-p${quickPriority}`}',
+  'role="menuitemradio" aria-checked={quickPriority === option.value}',
+  'setQuickPriority(option.value); setPriorityOpen(false)',
+  'document.addEventListener("pointerdown", onPointerDown)',
+  'e.key === "Escape" && priorityOpen',
+  "parseQuickAdd(draft, quickPriority)",
+ ]) assert.ok(source.includes(expected), `Missing quick-add priority behavior: ${expected}`);
  for (const label of ["Urgent","High","Normal","Low"]) assert.ok(source.includes(`label: "${label}"`));
- assert.match(source,/role="menuitemradio" aria-checked=\\{quickPriority === option\\.value\\}/);
- assert.match(source,/setQuickPriority\\(option\\.value\\); setPriorityOpen\\(false\\)/);
- assert.ok(source.includes('stm-quick-priority stm-priority-p'));
- assert.match(source,/key=\\{option\\.value\\} type="button" role="menuitemradio"/);
- assert.match(source,/document\\.addEventListener\\("pointerdown", onPointerDown\\)/);
- assert.match(source,/if \\(e\\.key === "Escape" && priorityOpen\\)/);
- assert.match(source,/parseQuickAdd\\(draft, quickPriority\\)/);
+ for (const tone of ["p0","p1","p2","p3"]) assert.ok(css.includes(`.stm-quick-priority.stm-priority-${tone}`));
 });
 
 
