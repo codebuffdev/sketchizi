@@ -133,3 +133,33 @@
  .stm-graph { height:480px; }
 }
 @media(prefers-reduced-motion:reduce) { .stm-inspector,.stm-progress span { transition:none; } }
+
+
+/* Layout hardening: keep task content clear of the floating focus timer. */
+.sketchizi-task-manager.has-active-timer { padding-bottom: 190px; }
+
+/* Task rows may contain several optional metadata fields; allow them to wrap
+   instead of colliding with the title or overflowing the workspace. */
+.stm-task-row { flex-wrap:wrap; }
+.stm-task-title { flex:1 1 240px; }
+.stm-task-row time { margin-left:auto; }
+.stm-header { flex-wrap:wrap; }
+.stm-header-actions { justify-content:flex-end; }
+.stm-toolbar { flex-wrap:wrap; gap:10px 16px; }
+.stm-quick-add { min-width:0; }
+.stm-quick-add input { flex:1 1 180px; }
+.stm-floating-timer { max-width:calc(100vw - 32px); }
+.stm-floating-timer.is-behind-inspector { z-index:20; }
+
+@media(max-width:900px) {
+  .stm-task-row { align-items:center; }
+  .stm-task-title { flex-basis:calc(100% - 54px); }
+  .stm-header-actions { justify-content:flex-start; }
+}
+@media(max-width:520px) {
+  .sketchizi-task-manager.has-active-timer { padding-bottom:210px; }
+  .stm-quick-add { flex-wrap:wrap; }
+  .stm-quick-add input { flex-basis:100%; order:3; padding:7px 4px; }
+  .stm-task-row time { margin-left:0; }
+  .stm-floating-timer { right:12px; bottom:12px; }
+}
