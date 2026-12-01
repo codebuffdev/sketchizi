@@ -188,3 +188,8 @@ test("Task Inspector styles form controls, prioritizes its timer, and keeps note
  assert.ok(css.includes('border-color:#94a3b8; background:#fff'));
  assert.ok(css.includes('.stm-inspector.dark input:not([type="checkbox"])'));
 });
+
+test("Task Inspector dims the left floating tool rail beneath its backdrop", async () => {
+ const css=await readFile(styles,"utf8");
+ assert.match(css,/body:has\\(\.stm-inspector\\.open\\) \\.sketchizi-tool-sidebar \\{ z-index:20 !important; \\}/);
+});
