@@ -229,7 +229,7 @@ test("Quick-add priority is a floating, vertical, color-coded P0-P3 popover", as
 });
 
 
-test("Floating Pomodoro clock is portalled and uses thresholded pointer dragging", async () => {
+test("Floating Pomodoro clock is a compact horizontal pill and remains draggable", async () => {
  const source=await readFile(component,"utf8"),css=await readFile(styles,"utf8");
  assert.match(source,/timerTask && !zen && createPortal\\(/);
  assert.match(source,/document\\.body\\)\\}/);
@@ -237,12 +237,16 @@ test("Floating Pomodoro clock is portalled and uses thresholded pointer dragging
  assert.match(source,/zIndex:9990/);
  assert.match(source,/setPointerCapture\\?\\.\\(e\\.pointerId\\)/);
  assert.match(source,/Math\\.hypot\\(dx, dy\\) <= 4/);
- assert.match(source,/window\\.innerWidth - 96/);
- assert.match(source,/window\\.innerHeight - 96/);
+ assert.match(source,/window\\.innerWidth - 180/);
+ assert.match(source,/window\\.innerHeight - 52/);
  assert.match(source,/hasDraggedRef\\.current = false/);
  assert.match(source,/onPointerDown=\\{handleDialPointerDown\\}/);
  assert.match(source,/onPointerMove=\\{handleDialPointerMove\\}/);
  assert.match(source,/onPointerUp=\\{handleDialPointerUp\\}/);
  assert.match(source,/onPointerCancel=\\{handleDialPointerCancel\\}/);
+ assert.match(css,/flex-direction:row!important/);
+ assert.match(css,/width:180px!important/);
+ assert.match(css,/height:48px!important/);
+ assert.match(css,/content:none!important; display:none!important/);
  assert.match(css,/\\.stm-floating-timer\\.is-dragging \\{ cursor:grabbing; \\}/);
 });
