@@ -75,3 +75,23 @@ test("Task Manager has responsive and dark theme surfaces", async () => {
   assert.match(source, /\.sketchizi-task-manager\.is-dark/);
   assert.match(source, /@media\(max-width:760px\)/);
 });
+
+test("legacy task hydration supplies safe defaults and filters malformed records", async () => {
+  const source = await readFile(component, "utf8");
+  assert.match(source, /function normalizeTask\(task, index = 0\)/);
+  assert.match(source, /subtasks:|const subtasks = Array\.isArray\(task\.subtasks\)/);
+  assert.match(source, /const sessions = Array\.isArray\(task\.sessions\)/);
+  assert.match(source, /graphPos: \{ x: finite\(rawPosition\.x, 100\), y: finite\(rawPosition\.y, 100\) \}/);
+  assert.match(source, /: 2;/);
+  assert.match(source, /: "TODO";/);
+  assert.match(source, /catch \{[\s\S]*return \{ tasks: \[\], edges: \[\] \};/);
+  assert.match(source, /\.map\(normalizeTask\)\.filter\(Boolean\)/);
+});
+
+test("root auth boot gate cannot remain on the splash when auth request hangs", async () => {
+  const source = await readFile(new URL("../src/main.jsx", import.meta.url), "utf8");
+  assert.match(source, /Promise\.race\(/);
+  assert.match(source, /setTimeout\(\(\) => reject\(new Error\("Authentication check timed out"\)\), 5000\)/);
+  assert.match(source, /setAuth\(\{ status: "unavailable", user: null \}\)/);
+  assert.match(source, /finally \{[\s\S]*clearTimeout\(timeoutId\)/);
+});
