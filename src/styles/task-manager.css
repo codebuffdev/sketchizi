@@ -198,3 +198,14 @@
 .stm-row-link { max-width:130px; min-width:92px; padding:6px 7px; border:1px solid var(--stm-line); border-radius:7px; background:var(--stm-card); color:var(--stm-ink); font-size:11px; }
 .stm-task-row { flex-wrap:wrap; }
 @media(max-width:640px) { .stm-inline-subtasks { margin-left:12px; } .stm-row-link { max-width:115px; } }
+
+
+/* Explicit graph linking controls: large, labelled targets instead of tiny ports. */
+.stm-graph-node { padding-top:10px; }
+.stm-node-connect-actions { display:flex; justify-content:flex-end; min-height:27px; }
+.stm-node-connect-actions button { padding:5px 9px; border:1px solid var(--stm-line); border-radius:7px; background:var(--stm-hover); color:var(--stm-ink); font-size:10px; font-weight:700; cursor:pointer; }
+.stm-graph-node.source .stm-node-connect-actions button,
+.stm-graph-node.link-target .stm-node-connect-actions button { border-color:var(--stm-green); background:#10b98118; color:var(--stm-green); }
+.stm-graph-node.link-target { outline:1px dashed var(--stm-green); outline-offset:2px; }
+.stm-graph-hint { z-index:4; max-width:calc(100% - 24px); white-space:normal; line-height:1.45; }
+.stm-graph-hint button { margin-left:8px; padding:3px 7px; border:1px solid #ffffff66; border-radius:5px; background:transparent; color:white; cursor:pointer; }
