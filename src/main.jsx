@@ -48,13 +48,25 @@ function RootApp() {
   useEffect(() => {
     if (communityRoute || editorRoute) return undefined;
     let active = true;
-    const check = () => fetchCurrentUser()
-      .then((result) => {
+    const check = async () => {
+      // A stalled auth endpoint must never hold the whole app behind the
+      // startup splash. Treat a timeout like an auth outage and let the editor
+      // load; authenticated workspace access still requires a successful check.
+      let timeoutId;
+      try {
+        const result = await Promise.race([
+          fetchCurrentUser(),
+          new Promise((_, reject) => {
+            timeoutId = window.setTimeout(() => reject(new Error("Authentication check timed out")), 5000);
+          }),
+        ]);
         if (active) setAuth({ status: result.authenticated ? "authenticated" : "anonymous", user: result.user });
-      })
-      .catch(() => {
+      } catch {
         if (active) setAuth({ status: "unavailable", user: null });
-      });
+      } finally {
+        if (timeoutId) window.clearTimeout(timeoutId);
+      }
+    };
     void check();
     window.addEventListener("sketchizi:auth-changed", check);
     return () => {
