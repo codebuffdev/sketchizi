@@ -124,6 +124,7 @@ export default function TaskManager({ isActive = false, isDarkTheme = false, isZ
   const [dialDragging, setDialDragging] = useState(false);
   const [toast, setToast] = useState("");
   const [subtaskDraft, setSubtaskDraft] = useState("");
+  const [expandedSubtasks, setExpandedSubtasks] = useState(() => new Set());
   const addRef = useRef(null);
   const dragOffset = useRef({ x: 0, y: 0 });
   const wireJustCompletedRef = useRef(false);
@@ -253,7 +254,6 @@ export default function TaskManager({ isActive = false, isDarkTheme = false, isZ
       <div><div className="stm-eyebrow">WORKSPACE / PERSONAL</div><h1>Tasks</h1><p>{active.length} tasks left · {completed.length} completed</p></div>
       <div className="stm-header-actions">
         <button onClick={() => setTimeStripOpen(v => !v)} title="Toggle daily time blocks">▦ Time blocks</button>
-        <button onClick={() => setShowMap(true)}>⌘ Map</button><button onClick={() => onToggleZen ? (!isZenMode && onToggleZen()) : setZen(true)}>◉ Zen</button>
       </div>
     </header>
     <div className="stm-progress"><span style={{ width: `${completedPct}%` }}/></div>
@@ -262,33 +262,49 @@ export default function TaskManager({ isActive = false, isDarkTheme = false, isZ
       <span className="stm-muted">{tasks.length} total · {focusMinutes} focus min</span>
     </div>
     {timeStripOpen && <div className="stm-time-strip"><strong>Today</strong>{HOURS.map(slot => <button key={slot} className={tasks.some(t => t.timeSlot === slot) ? "has-task" : ""} onClick={() => assignSlot(slot)}><b>{slot}</b><small>{tasks.find(t => t.timeSlot === slot)?.title || "Assign focused task"}</small></button>)}</div>}
-    <form className="stm-quick-add" onSubmit={addTask}><label className="stm-quick-priority-label" htmlFor="stm-new-task-priority">Priority</label><select id="stm-new-task-priority" className="stm-quick-priority" aria-label="New task priority" value={priorityCycle} onChange={e=>setPriorityCycle(Number(e.target.value))}>{PRIORITIES.map((priority,index)=><option key={priority} value={index}>{priority}</option>)}</select><input ref={addRef} value={draft} onChange={e => setDraft(e.target.value)} placeholder="Add a task…  Try “Review API p1 #backend tomorrow”" aria-label="Add a task"/><button type="submit" disabled={!draft.trim()}>Add task</button></form>
+    <form className="stm-quick-add" onSubmit={addTask}>
+      <input ref={addRef} value={draft} onChange={e => setDraft(e.target.value)} placeholder="Add a task…  Try “Review API p1 #backend tomorrow”" aria-label="Add a task"/>
+      <button type="button" className="stm-quick-priority" aria-label={`Priority ${PRIORITIES[priorityCycle]}; click to cycle priority`} onClick={() => setPriorityCycle(value => (value + 1) % PRIORITIES.length)}>{PRIORITIES[priorityCycle]}</button>
+      <button type="submit" className="stm-quick-submit" disabled={!draft.trim()}>Add</button>
+    </form>
     {view === "list" && <div className="stm-list-view">
       <div className="stm-section-label">ACTIVE TASKS <span>{active.length}</span></div>
       {active.length === 0 && <div className="stm-empty">You're all caught up. Add a task to get started.</div>}
-      {active.map(task => <React.Fragment key={task.id}>
-        <article className={`stm-task-row ${focusedId === task.id ? "focused" : ""}`} onClick={() => setFocusedId(task.id)} onDoubleClick={() => setInspectorId(task.id)}>
-          <button className="stm-check" aria-label="Complete task" onClick={e => { e.stopPropagation(); updateTask(task.id, { status: "DONE" }); }}>○</button>
-          <button className="stm-task-title" onClick={() => setInspectorId(task.id)}>{task.title}</button>
-          {blockedIds.has(task.id) && <span className="stm-badge blocked">Blocked</span>}
-          <span className={`stm-badge p${task.priority}`}>{PRIORITIES[task.priority]}</span>
-          {task.tag && <span className="stm-tag">#{task.tag}</span>}
-          {task.linkedCanvas && <button className="stm-canvas-link" onClick={e=>{e.stopPropagation();setLinkPreview(task);}}>∞ {canvasTabs.find(tab=>tab.id===task.linkedCanvas.tab)?.name || "Canvas node"}</button>}
-          {task.dueDate && <time>{task.dueDate}</time>}
-          {task.timeSlot && <span className="stm-tag">{task.timeSlot}</span>}
-          <select className="stm-row-link" aria-label={`Link ${task.title} to another task`} value="" onClick={e=>e.stopPropagation()} onChange={e=>{e.stopPropagation();const target=e.target.value;if(target&&target!==task.id&&!edges.some(edge=>edge.from===task.id&&edge.to===target))setEdges(current=>[...current,{id:uid(),from:task.id,to:target}]);}}><option value="">＋ Link task</option>{tasks.filter(t=>t.id!==task.id&&!edges.some(edge=>edge.from===task.id&&edge.to===t.id)).map(t=><option key={t.id} value={t.id}>{t.title}</option>)}</select>
-          <button className="stm-timer-button" title="Start Pomodoro" onClick={e => { e.stopPropagation(); toggleTimer(task.id); }}><Ring running={activeTimer === task.id && timerRunning}/></button>
-          <button className="stm-more" onClick={e => { e.stopPropagation(); setInspectorId(task.id); }}>Details</button>
-        </article>
-        <section className="stm-inline-subtasks" aria-label={`Subtasks for ${task.title}`}>
-          <div className="stm-inline-subtask-heading">Subtasks <span>{(task.subtasks||[]).filter(s=>s.done).length}/{(task.subtasks||[]).length}</span></div>
-          {(task.subtasks||[]).map(subtask=><label className="stm-inline-subtask" key={subtask.id}><input type="checkbox" checked={!!subtask.done} onChange={e=>setTasks(current=>current.map(t=>t.id!==task.id?t:{...t,subtasks:(t.subtasks||[]).map(x=>x.id===subtask.id?{...x,done:e.target.checked}:x)}))}/><span>{subtask.title}</span><button type="button" onClick={()=>setTasks(current=>current.map(t=>t.id!==task.id?t:{...t,subtasks:(t.subtasks||[]).filter(x=>x.id!==subtask.id)}))} aria-label="Remove subtask">×</button></label>)}
-          <form onSubmit={e=>{e.preventDefault();const input=e.currentTarget.elements.subtask;const title=input.value.trim();if(!title)return;setTasks(current=>current.map(t=>t.id!==task.id?t:{...t,subtasks:[...(t.subtasks||[]),{id:uid(),title,done:false}]}));e.currentTarget.reset();}}>
-            <input name="subtask" aria-label={`Add subtask to ${task.title}`} placeholder="＋ Add a subtask…" />
-            <button type="submit">Add subtask</button>
-          </form>
-        </section>
-      </React.Fragment>)}
+      {active.map(task => {
+        const subtasks = task.subtasks || [];
+        const doneSubtasks = subtasks.filter(subtask => subtask.done).length;
+        const showSubtasks = subtasks.length > 0 && (expandedSubtasks.has(task.id) || inspectorId === task.id);
+        return <React.Fragment key={task.id}>
+          <article
+            className={`stm-task-row ${focusedId === task.id ? "focused" : ""}`}
+            role="button"
+            tabIndex={0}
+            aria-label={`Open details for ${task.title}`}
+            onClick={() => { setFocusedId(task.id); setInspectorId(task.id); }}
+            onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setFocusedId(task.id); setInspectorId(task.id); } }}
+          >
+            <button className="stm-check" aria-label="Complete task" onClick={e => { e.stopPropagation(); updateTask(task.id, { status: "DONE" }); }}>○</button>
+            <span className="stm-task-title">{task.title}</span>
+            {subtasks.length > 0 && <button
+              type="button"
+              className="stm-subtask-count"
+              aria-expanded={showSubtasks}
+              aria-label={`${doneSubtasks} of ${subtasks.length} subtasks complete; toggle subtasks`}
+              onClick={e => { e.stopPropagation(); setExpandedSubtasks(current => { const next = new Set(current); if (next.has(task.id)) next.delete(task.id); else next.add(task.id); return next; }); }}
+            >{doneSubtasks}/{subtasks.length}</button>}
+            <span className={`stm-badge p${task.priority}`}>{PRIORITIES[task.priority]}</span>
+            {task.linkedCanvas && <button className="stm-canvas-link" onClick={e=>{e.stopPropagation();setLinkPreview(task);}}>∞ {canvasTabs.find(tab=>tab.id===task.linkedCanvas.tab)?.name || "Canvas node"}</button>}
+            <button className="stm-timer-button" title="Start Pomodoro" aria-label={`Start Pomodoro for ${task.title}`} onClick={e => { e.stopPropagation(); toggleTimer(task.id); }}><Ring running={activeTimer === task.id && timerRunning} size={24}/></button>
+          </article>
+          {showSubtasks && <section className="stm-inline-subtasks" aria-label={`Subtasks for ${task.title}`}>
+            {subtasks.map(subtask=><label className="stm-inline-subtask" key={subtask.id}>
+              <input type="checkbox" checked={!!subtask.done} onClick={e=>e.stopPropagation()} onChange={e=>setTasks(current=>current.map(t=>t.id!==task.id?t:{...t,subtasks:(t.subtasks||[]).map(x=>x.id===subtask.id?{...x,done:e.target.checked}:x)}))}/>
+              <span>{subtask.title}</span>
+              <button type="button" onClick={e=>{e.stopPropagation();setTasks(current=>current.map(t=>t.id!==task.id?t:{...t,subtasks:(t.subtasks||[]).filter(x=>x.id!==subtask.id)}));}} aria-label="Remove subtask">×</button>
+            </label>)}
+          </section>}
+        </React.Fragment>;
+      })}
       <button className="stm-completed-toggle" onClick={() => setCompletedOpen(v => !v)}>Completed <b>{completed.length}</b><span>{completedOpen ? "−" : "+"}</span></button>
       {completedOpen && completed.map(task => <article key={task.id} className="stm-task-row is-done"><button className="stm-check checked" onClick={() => updateTask(task.id, { status: "TODO" })}>✓</button><button className="stm-task-title" onClick={() => setInspectorId(task.id)}>{task.title}</button><button className="stm-more" onClick={() => updateTask(task.id, { status: "TODO" })}>Undo</button></article>)}
     </div>}
