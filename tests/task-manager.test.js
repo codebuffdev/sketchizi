@@ -229,7 +229,7 @@ test("Quick-add priority is a floating, vertical, color-coded P0-P3 popover", as
 });
 
 
-test("Floating Pomodoro clock is a compact horizontal pill and remains draggable", async () => {
+test("Floating Pomodoro clock is time-only at rest and reveals task/actions in one row", async () => {
  const source=await readFile(component,"utf8"),css=await readFile(styles,"utf8");
  assert.match(source,/timerTask && !zen && createPortal\\(/);
  assert.match(source,/document\\.body\\)\\}/);
@@ -244,12 +244,13 @@ test("Floating Pomodoro clock is a compact horizontal pill and remains draggable
  assert.match(source,/onPointerMove=\\{handleDialPointerMove\\}/);
  assert.match(source,/onPointerUp=\\{handleDialPointerUp\\}/);
  assert.match(source,/onPointerCancel=\\{handleDialPointerCancel\\}/);
- assert.match(css,/flex-direction:row!important/);
- assert.match(css,/width:fit-content!important/);
- assert.match(css,/height:48px!important/);
  assert.match(source,/stm-floating-timer group/);
- assert.match(source,/stm-floating-actions w-0 opacity-0 overflow-hidden pointer-events-none group-hover:w-auto group-hover:opacity-100 group-hover:pointer-events-auto transition-all duration-150 flex items-center gap-1.5/);
- assert.match(css,/transition:width 150ms ease/);
+ assert.ok(source.includes('className="stm-floating-clock-toggle px-3.5 py-2 rounded-full"'));
+ assert.ok(source.includes('stm-floating-reveal max-w-0 opacity-0 overflow-hidden pointer-events-none group-hover:max-w-[260px] group-hover:opacity-100 group-hover:pointer-events-auto group-hover:ml-2 transition-all duration-200 flex items-center gap-1.5 whitespace-nowrap'));
+ assert.ok(source.includes('className="stm-floating-action-button w-6 h-6 shrink-0"'));
+ assert.match(css,/max-width:260px!important/);
+ assert.match(css,/flex-direction:row!important/);
+ assert.match(css,/width:24px!important/);
+ assert.match(css,/height:24px!important/);
  assert.match(css,/content:none!important; display:none!important/);
- assert.match(css,/\\.stm-floating-timer\\.is-dragging \\{ cursor:grabbing; \\}/);
 });
