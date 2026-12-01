@@ -328,3 +328,7 @@
 .stm-floating-timer { gap:5px; }
 .stm-floating-timer .stm-orbit { z-index:2; }
 @media(max-width:520px) { .stm-floating-timer { right:24px; bottom:76px; } }
+
+/* Keep the inspector above the focus clock; its backdrop/panel own z-layer 60. */
+.stm-floating-timer { z-index:50; }
+.app:has(.stm-inspector.open) .desktop-app-header { z-index:40 !important; }
