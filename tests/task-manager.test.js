@@ -193,3 +193,19 @@ test("Task Inspector dims the left floating tool rail beneath its backdrop", asy
  const css=await readFile(styles,"utf8");
  assert.match(css,/body:has\\(\.stm-inspector\\.open\\) \\.sketchizi-tool-sidebar \\{ z-index:20 !important; \\}/);
 });
+
+
+test("Quick-add priority uses an accessible P0-P3 popover with safe dismissal", async () => {
+ const source=await readFile(component,"utf8");
+ assert.match(source,/const \[quickPriority, setQuickPriority\] = useState\(2\)/);
+ assert.match(source,/role="menu" aria-label="Set task priority"/);
+ assert.match(source,/z-50 mt-2 w-36 rounded-xl border[^"]*shadow-lg/);
+ for (const label of ["Urgent","High","Normal","Low"]) assert.ok(source.includes(`label: "${label}"`));
+ assert.match(source,/role="menuitemradio" aria-checked=\{quickPriority === option\.value\}/);
+ assert.match(source,/setQuickPriority\(option\.value\); setPriorityOpen\(false\)/);
+ assert.match(source,/className="stm-quick-priority"[^>]*type="button"/);
+ assert.match(source,/key=\{option\.value\} type="button" role="menuitemradio"/);
+ assert.match(source,/document\.addEventListener\("pointerdown", onPointerDown\)/);
+ assert.match(source,/if \(e\.key === "Escape" && priorityOpen\)/);
+ assert.match(source,/parseQuickAdd\(draft, quickPriority\)/);
+});
