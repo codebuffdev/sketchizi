@@ -56,6 +56,20 @@ test("Tasks workspace mounts one persistent manager instance across canvas tabs"
   assert.doesNotMatch(source, /<TodoList items=/);
 });
 
+test("Zen Focus syncs with native Zen mode, exits with Escape, and hides duplicate timer", async () => {
+  const source = await readFile(component, "utf8");
+  const appSource = await readFile(app, "utf8");
+  const cssSource = await readFile(styles, "utf8");
+  assert.match(source, /isZenMode = false, onToggleZen/);
+  assert.match(source, /timerTask && !zen/);
+  assert.match(source, /onToggleZen \? onToggleZen\(\) : setZen\(false\)/);
+  assert.match(appSource, /isZenMode=\{isZenMode\}/);
+  assert.match(appSource, /onToggleZen=\{toggleZenMode\}/);
+  assert.match(cssSource, /\.stm-zen \{ position:fixed; z-index:50;/);
+  assert.match(cssSource, /\.stm-zen-close \{ position:absolute; top:64px; right:24px;/);
+  assert.match(cssSource, /Exit Zen/);
+});
+
 test("Task Manager has responsive and dark theme surfaces", async () => {
   const source = await readFile(styles, "utf8");
   assert.match(source, /\.sketchizi-task-manager\.is-dark/);
