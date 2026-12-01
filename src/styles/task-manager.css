@@ -410,3 +410,6 @@
 .stm-inspector-timer { margin-top:0; padding:12px; border:1px solid var(--stm-line); border-radius:14px; background:var(--stm-bg); }
 .stm-inspector.dark .stm-inspector-timer { background:#020617; }
 .stm-inspector-timer label { margin:0 0 10px; }
+
+/* Keep the left floating tool/smart-view rail behind the portaled Inspector backdrop. */
+body:has(.stm-inspector.open) .sketchizi-tool-sidebar { z-index:20 !important; }
