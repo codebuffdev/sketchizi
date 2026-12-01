@@ -220,3 +220,9 @@
   .stm-quick-add { gap:5px; }
   .stm-quick-add .stm-quick-priority { min-width:58px; }
 }
+
+
+/* Live dashed dependency wire while dragging from a task's output control. */
+.stm-edges path.stm-wire-preview { stroke:var(--stm-green); stroke-width:2.5; stroke-dasharray:7 6; pointer-events:none; opacity:.9; }
+.stm-node-connect-actions .stm-node-output-port { min-width:76px; touch-action:none; cursor:crosshair; }
+.stm-graph-node.link-target { outline:2px solid #10b98170; outline-offset:3px; }
