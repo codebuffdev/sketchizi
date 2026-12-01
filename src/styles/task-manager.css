@@ -12,7 +12,7 @@
   --stm-line:#1e293b; --stm-hover:#1e293b; --stm-green:#10b981; --stm-amber:#f59e0b; --stm-rose:#f43f5e;
 }
 .sketchizi-task-manager.is-dark .stm-column { background:#0f172a; }
-.sketchizi-task-manager.is-dark .stm-quick-add button:last-child { background:#e2e8f0; border-color:#e2e8f0; color:#0f172a; }
+.sketchizi-task-manager.is-dark .stm-quick-add > .stm-quick-submit { background:#e2e8f0; border-color:#e2e8f0; color:#0f172a; }
 .sketchizi-task-manager.is-dark .stm-badge.p1 { color:#fbbf24; }
 
 .sketchizi-task-manager button,.stm-floating-timer button { font:inherit; cursor:pointer; }
@@ -33,7 +33,7 @@
 .stm-quick-add:focus-within { border-color:#cbd5e1; box-shadow:none; }
 .stm-quick-add button:first-child { min-width:42px; padding:7px; color:var(--stm-amber); font-weight:700; }
 .stm-quick-add input { flex:1; min-width:0; border:0; outline:0; background:transparent; color:var(--stm-ink); font:inherit; font-size:13px; }
-.stm-quick-add button:last-child { background:var(--stm-ink); color:white; border-color:var(--stm-ink); }
+.stm-quick-add > .stm-quick-submit { background:var(--stm-ink); color:white; border-color:var(--stm-ink); }
 .stm-quick-add button:disabled { opacity:.4; }
 .stm-time-strip { max-width:1120px; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:0 auto 22px; }
 .stm-time-strip>strong { grid-column:1/-1; font-size:12px; }
@@ -426,3 +426,22 @@ body:has(.stm-inspector.open) .sketchizi-tool-sidebar { z-index:20 !important; }
 /* The floating focus clock is portalled to the viewport and positioned by pointer coordinates. */
 .stm-floating-timer { z-index:9990; cursor:grab; user-select:none; }
 .stm-floating-timer.is-dragging { cursor:grabbing; }
+
+
+/* Priority colors must win over the generic quick-add button reset. */
+.stm-quick-add .stm-quick-priority.stm-priority-p0 { background:#fff1f2!important; color:#e11d48!important; border:1px solid #fecdd3!important; }
+.stm-quick-add .stm-quick-priority.stm-priority-p1 { background:#fffbeb!important; color:#d97706!important; border:1px solid #fde68a!important; }
+.stm-quick-add .stm-quick-priority.stm-priority-p2 { background:#f0f9ff!important; color:#0284c7!important; border:1px solid #bae6fd!important; }
+.stm-quick-add .stm-quick-priority.stm-priority-p3 { background:#f1f5f9!important; color:#64748b!important; border:1px solid #cbd5e1!important; }
+.stm-quick-add .stm-priority-option.stm-priority-option-p0 { background:#fff1f2!important; color:#e11d48!important; border-color:#fecdd3!important; }
+.stm-quick-add .stm-priority-option.stm-priority-option-p1 { background:#fffbeb!important; color:#d97706!important; border-color:#fde68a!important; }
+.stm-quick-add .stm-priority-option.stm-priority-option-p2 { background:#f0f9ff!important; color:#0284c7!important; border-color:#bae6fd!important; }
+.stm-quick-add .stm-priority-option.stm-priority-option-p3 { background:#f1f5f9!important; color:#64748b!important; border-color:#cbd5e1!important; }
+.sketchizi-task-manager.is-dark .stm-quick-add .stm-quick-priority.stm-priority-p0,
+.sketchizi-task-manager.is-dark .stm-quick-add .stm-priority-option.stm-priority-option-p0 { background:#4c0519!important; color:#fda4af!important; border-color:#881337!important; }
+.sketchizi-task-manager.is-dark .stm-quick-add .stm-quick-priority.stm-priority-p1,
+.sketchizi-task-manager.is-dark .stm-quick-add .stm-priority-option.stm-priority-option-p1 { background:#451a03!important; color:#fcd34d!important; border-color:#78350f!important; }
+.sketchizi-task-manager.is-dark .stm-quick-add .stm-quick-priority.stm-priority-p2,
+.sketchizi-task-manager.is-dark .stm-quick-add .stm-priority-option.stm-priority-option-p2 { background:#082f49!important; color:#7dd3fc!important; border-color:#075985!important; }
+.sketchizi-task-manager.is-dark .stm-quick-add .stm-quick-priority.stm-priority-p3,
+.sketchizi-task-manager.is-dark .stm-quick-add .stm-priority-option.stm-priority-option-p3 { background:#1e293b!important; color:#cbd5e1!important; border-color:#475569!important; }
