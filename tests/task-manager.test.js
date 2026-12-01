@@ -203,7 +203,7 @@ test("Quick-add priority uses an accessible P0-P3 popover with safe dismissal", 
  for (const label of ["Urgent","High","Normal","Low"]) assert.ok(source.includes(`label: "${label}"`));
  assert.match(source,/role="menuitemradio" aria-checked=\{quickPriority === option\.value\}/);
  assert.match(source,/setQuickPriority\(option\.value\); setPriorityOpen\(false\)/);
- assert.match(source,/className="stm-quick-priority"[^>]*type="button"/);
+ assert.match(source,/<button type="button" className="stm-quick-priority"/);
  assert.match(source,/key=\{option\.value\} type="button" role="menuitemradio"/);
  assert.match(source,/document\.addEventListener\("pointerdown", onPointerDown\)/);
  assert.match(source,/if \(e\.key === "Escape" && priorityOpen\)/);
