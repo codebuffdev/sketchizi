@@ -266,3 +266,31 @@
 }
 
 .stm-timer-button.is-running { border-color:#10b98155; color:#059669; background:#ecfdf5; }
+
+/* Final clearance and compact focus-clock polish */
+.sketchizi-task-manager { padding-top:64px; }
+.sketchizi-task-manager .stm-header { position:relative; z-index:2; }
+.sketchizi-task-manager .stm-header-actions { gap:10px; position:relative; z-index:3; }
+.stm-floating-timer { width:88px; height:88px; padding:7px; border-radius:50%; justify-content:center; gap:1px; }
+.stm-floating-time { width:48px; height:48px; }
+.stm-floating-time svg { width:42px; height:42px; }
+.stm-floating-time>strong { font-size:10px; }
+.stm-floating-timer>span { max-width:66px; font-size:9px; line-height:1.1; }
+.stm-floating-timer[data-task-title]::after {
+ content:attr(data-task-title); position:absolute; right:calc(100% + 9px); top:50%;
+ max-width:min(260px,60vw); padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px;
+ background:#0f172a; color:#f8fafc; font-size:11px; line-height:1.3; white-space:normal;
+ overflow-wrap:anywhere; opacity:0; pointer-events:none; transform:translate(5px,-50%);
+ transition:opacity .15s,transform .15s; box-shadow:0 6px 20px #0f172a20;
+}
+.stm-floating-timer:hover::after,.stm-floating-timer:focus-within::after { opacity:1; transform:translate(0,-50%); }
+.stm-node-input-port,.stm-node-output-port {
+ position:absolute; top:50%; z-index:2; width:12px; height:12px; min-width:12px; padding:0;
+ border:2px solid var(--stm-card); border-radius:50%; background:#94a3b8; transform:translateY(-50%);
+ cursor:crosshair; touch-action:none;
+}
+.stm-node-input-port { left:-7px; }
+.stm-node-output-port { right:-7px; background:#0f172a; }
+.stm-node-input-port:hover,.stm-node-output-port:hover { outline:2px solid #94a3b855; outline-offset:2px; }
+.stm-graph-node { overflow:visible; }
+@media(max-width:760px) { .sketchizi-task-manager { padding-top:64px; } }
