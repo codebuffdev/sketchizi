@@ -481,3 +481,17 @@ body:has(.stm-inspector.open) .sketchizi-tool-sidebar { z-index:20 !important; }
 @media(max-width:520px) {
   .stm-floating-timer { width:180px!important; min-width:180px; height:48px!important; }
 }
+
+
+/* Keep the idle timer pill content-sized; hover reveals its action cluster. */
+.stm-floating-timer {
+  width:fit-content!important; min-width:0!important; justify-content:flex-start!important;
+  transition:width 150ms ease,box-shadow 150ms ease!important;
+}
+.stm-floating-clock-toggle { flex:0 1 auto!important; max-width:76px!important; }
+.stm-floating-clock-toggle span { max-width:48px!important; }
+.stm-floating-actions { flex:0 0 auto; white-space:nowrap; }
+.stm-floating-timer:hover .stm-floating-actions { width:auto; }
+@media(max-width:520px) {
+  .stm-floating-timer { width:fit-content!important; min-width:0!important; }
+}
