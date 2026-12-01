@@ -303,18 +303,18 @@ export default function TaskManager({ isActive = false, isDarkTheme = false, isZ
     {timeStripOpen && <div className="stm-time-strip"><strong>Today</strong>{HOURS.map(slot => <button key={slot} className={tasks.some(t => t.timeSlot === slot) ? "has-task" : ""} onClick={() => assignSlot(slot)}><b>{slot}</b><small>{tasks.find(t => t.timeSlot === slot)?.title || "Assign focused task"}</small></button>)}</div>}
     <form className="stm-quick-add border border-slate-200/80 focus-within:border-slate-300" onSubmit={addTask}>
       <input ref={addRef} className="border-0 outline-none ring-0 shadow-none focus:border-0 focus:outline-none focus:ring-0 focus:shadow-none focus-visible:outline-none focus-visible:ring-0 appearance-none bg-transparent" value={draft} onChange={e => setDraft(e.target.value)} placeholder="Add a task…  Try “Review API p1 #backend tomorrow”" aria-label="Add a task"/>
-      <div className="relative" ref={priorityMenuRef}>
-        <button type="button" className="stm-quick-priority" aria-label={`Priority ${PRIORITIES[quickPriority]}`} aria-haspopup="menu" aria-expanded={priorityOpen} onClick={() => setPriorityOpen(value => !value)}>{PRIORITIES[quickPriority]}</button>
-        {priorityOpen && <div role="menu" aria-label="Set task priority" className="absolute left-0 top-full z-50 mt-2 w-36 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-slate-700 dark:bg-slate-900">
+      <div className="relative shrink-0" ref={priorityMenuRef}>
+        <button type="button" className={`stm-quick-priority stm-priority-p${quickPriority}`} aria-label={`Priority ${PRIORITIES[quickPriority]}`} aria-haspopup="menu" aria-expanded={priorityOpen} onClick={() => setPriorityOpen(value => !value)}>{PRIORITIES[quickPriority]}</button>
+        {priorityOpen && <div role="menu" aria-label="Set task priority" className="absolute right-0 top-full mt-2 z-50 w-40 flex flex-col gap-1 p-1.5 rounded-xl border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900">
           {[
-            { value: 0, label: "Urgent", dot: "bg-rose-500" },
-            { value: 1, label: "High", dot: "bg-amber-500" },
-            { value: 2, label: "Normal", dot: "bg-slate-500" },
-            { value: 3, label: "Low", dot: "bg-slate-300" },
-          ].map(option => <button key={option.value} type="button" role="menuitemradio" aria-checked={quickPriority === option.value} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:text-slate-200 dark:hover:bg-slate-800" onClick={() => { setQuickPriority(option.value); setPriorityOpen(false); }}>
+            { value: 0, label: "Urgent", dot: "bg-rose-500", tone: "bg-rose-50 text-rose-600 border-rose-200" },
+            { value: 1, label: "High", dot: "bg-amber-500", tone: "bg-amber-50 text-amber-600 border-amber-200" },
+            { value: 2, label: "Normal", dot: "bg-sky-500", tone: "bg-sky-50 text-sky-600 border-sky-200" },
+            { value: 3, label: "Low", dot: "bg-slate-400", tone: "bg-slate-100 text-slate-500 border-slate-200" },
+          ].map(option => <button key={option.value} type="button" role="menuitemradio" aria-checked={quickPriority === option.value} className={`flex w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-semibold transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${option.tone}`} onClick={() => { setQuickPriority(option.value); setPriorityOpen(false); }}>
             <span className={`h-2 w-2 shrink-0 rounded-full ${option.dot}`} />
-            <span className="font-semibold">{PRIORITIES[option.value]}</span>
-            <span className="text-slate-500 dark:text-slate-400">· {option.label}</span>
+            <span>{PRIORITIES[option.value]}</span>
+            <span className="font-medium opacity-80">· {option.label}</span>
           </button>)}
         </div>}
       </div>
