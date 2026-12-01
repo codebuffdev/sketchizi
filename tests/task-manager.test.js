@@ -175,3 +175,16 @@ test("Task Inspector closes with Escape", async () => {
  assert.ok(source.includes('e.key === "Escape" && inspectorId'));
  assert.ok(source.includes('setInspectorId(null)'));
 });
+
+test("Task Inspector styles form controls, prioritizes its timer, and keeps notes compact", async () => {
+ const source=await readFile(component,"utf8"),css=await readFile(styles,"utf8");
+ const title=source.indexOf('onChange={e => updateTask(selected.id,{title:e.target.value})}/></label>');
+ const timer=source.indexOf('<section className="stm-inspector-timer">');
+ const status=source.indexOf('<div className="stm-field-row"><label>Status');
+ assert.ok(title >= 0 && timer > title && status > timer);
+ assert.ok(source.includes('className="stm-inspector-body space-y-3.5"'));
+ assert.ok(source.includes('<textarea rows={2}'));
+ assert.ok(css.includes('.stm-inspector input:not([type="checkbox"])'));
+ assert.ok(css.includes('border-color:#94a3b8; background:#fff'));
+ assert.ok(css.includes('.stm-inspector.dark input:not([type="checkbox"])'));
+});
