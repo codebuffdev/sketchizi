@@ -95,3 +95,15 @@ test("root auth boot gate cannot remain on the splash when auth request hangs", 
   assert.match(source, /setAuth\(\{ status: "unavailable", user: null \}\)/);
   assert.match(source, /finally \{[\s\S]*clearTimeout\(timeoutId\)/);
 });
+
+test("Steel Mist task list keeps subtask details collapsed and opens inspector from the row", async () => {
+  const source = await readFile(component, "utf8");
+  assert.match(source, /setInspectorId\(task\.id\)/);
+  assert.match(source, /className="stm-subtask-count"/);
+  assert.match(source, /expandedSubtasks\.has\(task\.id\) \|\| inspectorId === task\.id/);
+  assert.doesNotMatch(source, /className="stm-row-link"/);
+  assert.doesNotMatch(source, /className="stm-more" onClick=.*Details/);
+  assert.match(source, /className="stm-quick-submit"/);
+  assert.match(source, /className="stm-quick-priority"/);
+  assert.doesNotMatch(source, /Toggle daily time blocks[\s\S]*⌘ Map[\s\S]*◉ Zen/);
+});
