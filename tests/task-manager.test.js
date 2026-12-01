@@ -1,0 +1,54 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const component = new URL("../src/components/app/TaskManager.jsx", import.meta.url);
+const styles = new URL("../src/styles/task-manager.css", import.meta.url);
+const app = new URL("../src/App.jsx", import.meta.url);
+
+test("Task Manager is a local-first feature with no backend client dependency", async () => {
+  const source = await readFile(component, "utf8");
+  assert.match(source, /sketchizi\.task-manager\.v1/);
+  assert.match(source, /localStorage\.getItem/);
+  assert.match(source, /localStorage\.setItem/);
+  assert.doesNotMatch(source, /fetch\(|axios|supabase|workspaceClient/);
+});
+
+test("Task Manager exposes List, Board, and Graph views with dependency wiring", async () => {
+  const source = await readFile(component, "utf8");
+  for (const view of ['"list"', '"board"', '"graph"']) assert.ok(source.includes(view));
+  assert.match(source, /setEdges\(v => \[\.\.\.v, \{ id: uid\(\), from: graphSource, to: targetId \}\]\)/);
+  assert.match(source, /blockedIds/);
+});
+
+test("Task Manager supports natural-language task metadata and keyboard navigation", async () => {
+  const source = await readFile(component, "utf8");
+  assert.match(source, /p\(\[0-3\]\)/);
+  assert.match(source, /#\(\[\\w-\]\+\)/);
+  assert.match(source, /tomorrow/);
+  assert.match(source, /metaKey \|\| e\.ctrlKey/);
+  assert.match(source, /ArrowDown/);
+  assert.match(source, /focusedId/);
+});
+
+test("Task Manager includes a single active focus timer and session history", async () => {
+  const source = await readFile(component, "utf8");
+  assert.match(source, /const \[activeTimer, setActiveTimer\]/);
+  assert.match(source, /sessions: \[\.\.\.\(t\.sessions \|\| \[\]\),/);
+  assert.match(source, /Pomodoro/);
+  assert.match(source, /Stopwatch/);
+  assert.match(source, /stm-floating-timer/);
+});
+
+test("Tasks workspace mounts one persistent manager instance across canvas tabs", async () => {
+  const source = await readFile(app, "utf8");
+  assert.match(source, /<TaskManager/);
+  assert.match(source, /isActive=\{activeWorkspaceTabId\.startsWith\("todo:"\)\}/);
+  assert.doesNotMatch(source, /<TodoList items=/);
+});
+
+test("Task Manager has responsive and dark theme surfaces", async () => {
+  const source = await readFile(styles, "utf8");
+  assert.match(source, /\.sketchizi-task-manager\.is-dark/);
+  assert.match(source, /@media\(max-width:760px\)/);
+});
