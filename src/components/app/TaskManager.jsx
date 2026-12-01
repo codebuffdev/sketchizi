@@ -281,7 +281,7 @@ export default function TaskManager({ isActive = false, isDarkTheme = false, isZ
             tabIndex={0}
             aria-label={`Open details for ${task.title}`}
             onClick={() => { setFocusedId(task.id); setInspectorId(task.id); }}
-            onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setFocusedId(task.id); setInspectorId(task.id); } }}
+            onKeyDown={e => { if (e.target !== e.currentTarget) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setFocusedId(task.id); setInspectorId(task.id); } }}
           >
             <button className="stm-check" aria-label="Complete task" onClick={e => { e.stopPropagation(); updateTask(task.id, { status: "DONE" }); }}>○</button>
             <span className="stm-task-title">{task.title}</span>
@@ -294,7 +294,7 @@ export default function TaskManager({ isActive = false, isDarkTheme = false, isZ
             >{doneSubtasks}/{subtasks.length}</button>}
             <span className={`stm-badge p${task.priority}`}>{PRIORITIES[task.priority]}</span>
             {task.linkedCanvas && <button className="stm-canvas-link" onClick={e=>{e.stopPropagation();setLinkPreview(task);}}>∞ {canvasTabs.find(tab=>tab.id===task.linkedCanvas.tab)?.name || "Canvas node"}</button>}
-            <button className="stm-timer-button" title="Start Pomodoro" aria-label={`Start Pomodoro for ${task.title}`} onClick={e => { e.stopPropagation(); toggleTimer(task.id); }}><Ring running={activeTimer === task.id && timerRunning} size={24}/></button>
+            <button className={`stm-timer-button ${activeTimer === task.id && timerRunning ? "is-running" : ""}`} title="Start Pomodoro" aria-label={`Start Pomodoro for ${task.title}`} onClick={e => { e.stopPropagation(); toggleTimer(task.id); }}><Ring running={activeTimer === task.id && timerRunning} size={24}/></button>
           </article>
           {showSubtasks && <section className="stm-inline-subtasks" aria-label={`Subtasks for ${task.title}`}>
             {subtasks.map(subtask=><label className="stm-inline-subtask" key={subtask.id}>
