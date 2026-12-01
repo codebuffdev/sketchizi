@@ -227,3 +227,40 @@
 .stm-edges path.stm-wire-preview { stroke:var(--stm-green); stroke-width:2.5; stroke-dasharray:7 6; pointer-events:none; opacity:.9; }
 .stm-node-connect-actions .stm-node-output-port { min-width:76px; touch-action:none; cursor:crosshair; }
 .stm-graph-node.link-target { outline:2px solid #10b98170; outline-offset:3px; }
+
+
+/* Steel Mist task-list refinement */
+.stm-quick-add { gap:8px; border-color:var(--stm-line); }
+.stm-quick-add:focus-within { border-color:#94a3b8; box-shadow:none; }
+.stm-quick-add input { border:0!important; outline:none!important; box-shadow:none!important; }
+.stm-quick-add input:focus,.stm-quick-add input:focus-visible { outline:none!important; box-shadow:none!important; }
+.stm-quick-add .stm-quick-priority {
+  flex:0 0 auto; min-width:36px; padding:7px 8px; border:0!important; border-radius:7px;
+  background:transparent!important; color:#475569!important; font-size:11px; font-weight:700;
+}
+.stm-quick-add .stm-quick-priority:hover { background:#f1f5f9!important; }
+.stm-quick-add .stm-quick-priority:focus-visible { outline:2px solid #94a3b8!important; outline-offset:1px; }
+.stm-quick-add .stm-quick-submit { min-width:54px; padding:8px 13px; border:1px solid #0f172a!important; border-radius:8px; background:#0f172a!important; color:#fff!important; font-weight:600; }
+.stm-quick-add .stm-quick-submit:disabled { border-color:#f1f5f9!important; background:#f1f5f9!important; color:#94a3b8!important; opacity:1; cursor:not-allowed; }
+.stm-task-row { min-height:46px; flex-wrap:nowrap; gap:10px; padding:6px 9px; cursor:pointer; }
+.stm-task-row:focus-visible { outline:2px solid #94a3b8; outline-offset:2px; }
+.stm-task-row:hover,.stm-task-row.focused { border-color:#e2e8f0; }
+.stm-check { flex:0 0 16px; width:16px; height:16px; min-width:16px; padding:0; border:1.5px solid #cbd5e1; color:transparent; font-size:0; transition:border-color .15s,background .15s; }
+.stm-check:hover { border-color:#1e293b; }
+.stm-check.checked { border-color:#10b981; background:#10b981; color:#fff; }
+.stm-task-title { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#1e293b; font-size:13px; font-weight:600; }
+.stm-badge.p0,.stm-badge.p1,.stm-badge.p2,.stm-badge.p3 { padding:3px 6px; border:1px solid #e2e8f0; border-radius:999px; background:#f8fafc; color:#475569; font-size:10px; font-weight:650; }
+.stm-canvas-link { flex:0 1 auto; }
+.stm-timer-button { flex:0 0 24px; width:24px; height:24px; padding:0; border:1px solid #e2e8f0; border-radius:50%; color:#64748b; }
+.stm-timer-button:hover { border-color:#94a3b8; color:#0f172a; background:#f8fafc; }
+.stm-subtask-count { flex:0 0 auto; padding:3px 7px; border:1px solid #e2e8f0; border-radius:999px; background:#f8fafc; color:#64748b; font-size:10px; font-weight:650; cursor:pointer; }
+.stm-subtask-count:hover,.stm-subtask-count[aria-expanded="true"] { border-color:#94a3b8; color:#0f172a; background:#f1f5f9; }
+.stm-inline-subtasks { margin:0 0 8px 35px; padding:5px 10px 7px; border-left:1px solid #e2e8f0; }
+.stm-inline-subtask { margin:4px 0; }
+.stm-inline-subtasks form { display:none; }
+.stm-header-actions button { border-color:var(--stm-line); }
+@media(max-width:760px) {
+  .stm-task-row { flex-wrap:nowrap; gap:7px; }
+  .stm-task-title { flex:1 1 auto; flex-basis:0; }
+  .stm-task-row time { margin-left:0; }
+}
