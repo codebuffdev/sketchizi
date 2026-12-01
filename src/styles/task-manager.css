@@ -296,8 +296,8 @@
 @media(max-width:760px) { .sketchizi-task-manager { padding-top:64px; } }
 
 /* Inspector drawer sits above every floating control and owns its own scroll region. */
-.stm-inspector-backdrop { position:fixed; inset:0; z-index:60; border:0; background:#0f172a55; cursor:default; }
-.stm-inspector { z-index:60; padding:0; display:flex; flex-direction:column; overflow:hidden; }
+.stm-inspector-backdrop { position:fixed; inset:0; z-index:9998; border:0; background:rgba(2,6,23,.25); backdrop-filter:blur(1px); cursor:default; }
+.stm-inspector { z-index:9999; width:min(28rem,100vw); max-width:28rem; padding:0; display:flex; flex-direction:column; overflow:hidden; background:#fff; pointer-events:auto; }
 .stm-inspector.open { transform:translateX(0); }
 .stm-inspector .stm-inspector-header {
  position:sticky; top:0; z-index:10; flex:0 0 auto; display:flex; align-items:center;
@@ -377,3 +377,6 @@
 .sketchizi-task-manager.is-dark .stm-inspector-footer { border-top-color:#334155cc; }
 .sketchizi-task-manager.is-dark .stm-inspector-footer .stm-delete { color:#fda4af; }
 .sketchizi-task-manager.is-dark .stm-inspector-footer .stm-delete:hover { background:#88133733; }
+
+/* The Inspector is portaled to body, so its theme surface is set on the panel itself. */
+.stm-inspector.dark { background:#0f172a; }
