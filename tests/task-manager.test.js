@@ -142,3 +142,16 @@ test("Floating clock timer icon is small and stacked beneath its centered time",
  assert.match(css,/\.stm-floating-timer \{ right:24px; bottom:76px/);
  assert.match(css,/\.stm-floating-clock-toggle \{\s*display:flex; flex-direction:column/);
 });
+
+
+test("Task Inspector separates the primary timer action from the destructive footer", async () => {
+ const source=await readFile(component,"utf8"),css=await readFile(styles,"utf8");
+ assert.ok(source.includes('className="stm-timer-action'));
+ assert.ok(source.includes('className="stm-timer-stats"'));
+ assert.ok(source.includes('className="stm-inspector-footer"'));
+ assert.ok(source.includes('className="stm-delete"'));
+ assert.match(css,/\.stm-inspector \.stm-timer-action\.is-start \{[^}]*background:#0f172a; color:#fff/);
+ assert.match(css,/\.sketchizi-task-manager\.is-dark \.stm-inspector \.stm-timer-action\.is-start/);
+ assert.match(css,/\.stm-inspector \.stm-timer-action\.is-paused \{[^}]*background:#ecfdf5; color:#047857/);
+ assert.match(css,/\.stm-inspector-footer \.stm-delete \{[^}]*background:transparent; color:#e11d48/);
+});
