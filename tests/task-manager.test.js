@@ -219,7 +219,13 @@ test("Quick-add priority is a floating, vertical, color-coded P0-P3 popover", as
   "parseQuickAdd(draft, quickPriority)",
  ]) assert.ok(source.includes(expected), `Missing quick-add priority behavior: ${expected}`);
  for (const label of ["Urgent","High","Normal","Low"]) assert.ok(source.includes(`label: "${label}"`));
- for (const tone of ["p0","p1","p2","p3"]) assert.ok(css.includes(`.stm-quick-priority.stm-priority-${tone}`));
+ for (const tone of ["p0","p1","p2","p3"]) {
+  assert.ok(css.includes(`.stm-quick-priority.stm-priority-${tone}`));
+  assert.ok(css.includes(`.stm-priority-option.stm-priority-option-${tone}`));
+  assert.ok(source.includes(`stm-priority-option-p${"\u0024"}{option.value}`));
+ }
+ assert.ok(css.includes(".stm-quick-add > .stm-quick-submit"));
+ assert.ok(!css.includes(".stm-quick-add button:last-child"));
 });
 
 
