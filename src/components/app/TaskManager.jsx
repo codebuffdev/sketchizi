@@ -13,7 +13,8 @@ const blankTask = (title = "", extra = {}) => ({
 function normalizeTask(task, index = 0) {
   if (!task || typeof task !== "object" || Array.isArray(task)) return null;
   const rawPosition = task.graphPos && typeof task.graphPos === "object" ? task.graphPos : {};
-  const finite = (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback;
+  const finite = (value, fallback) => value !== null && value !== undefined && value !== ""
+    && Number.isFinite(Number(value)) ? Number(value) : fallback;
   const subtasks = Array.isArray(task.subtasks) ? task.subtasks
     .filter(item => item && typeof item === "object" && !Array.isArray(item))
     .map((item, subIndex) => ({
@@ -25,8 +26,10 @@ function normalizeTask(task, index = 0) {
   const sessions = Array.isArray(task.sessions) ? task.sessions
     .filter(item => item && typeof item === "object" && !Array.isArray(item)) : [];
   const status = ["TODO", "IN_PROGRESS", "DONE"].includes(task.status) ? task.status : "TODO";
-  const priority = Number.isInteger(Number(task.priority)) && Number(task.priority) >= 0 && Number(task.priority) <= 3
-    ? Number(task.priority) : 2;
+  const numericPriority = task.priority === null || task.priority === undefined || task.priority === ""
+    ? NaN : Number(task.priority);
+  const priority = Number.isInteger(numericPriority) && numericPriority >= 0 && numericPriority <= 3
+    ? numericPriority : 2;
   return {
     ...task,
     id: typeof task.id === "string" && task.id ? task.id : `legacy-task-${index}-${uid()}`,
