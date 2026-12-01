@@ -267,8 +267,8 @@ export default function TaskManager({ isActive = false, isDarkTheme = false, isZ
     if (!hasDraggedRef.current && Math.hypot(dx, dy) <= 4) return;
     hasDraggedRef.current = true;
     setDialPos({
-      x: Math.max(8, Math.min(window.innerWidth - 96, start.left + dx)),
-      y: Math.max(8, Math.min(window.innerHeight - 96, start.top + dy)),
+      x: Math.max(8, Math.min(window.innerWidth - 180, start.left + dx)),
+      y: Math.max(8, Math.min(window.innerHeight - 52, start.top + dy)),
     });
   };
   const handleDialPointerUp = () => {
