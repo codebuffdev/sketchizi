@@ -2187,6 +2187,8 @@ function App() {
           <TaskManager
             isActive={activeWorkspaceTabId.startsWith("todo:")}
             isDarkTheme={isDarkTheme}
+            isZenMode={isZenMode}
+            onToggleZen={toggleZenMode}
             canvasTabs={canvasTabs}
             legacyTasks={canvasTabs.find((tab) => tab.id === activeWorkspaceTabId.slice(5))?.todoItems || []}
             onNavigateToCanvas={selectWorkspaceTab}
