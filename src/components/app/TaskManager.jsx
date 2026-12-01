@@ -122,13 +122,15 @@ export default function TaskManager({ isActive = false, isDarkTheme = false, isZ
   const [timerMode, setTimerMode] = useState("Pomodoro");
   const [remaining, setRemaining] = useState(25 * 60);
   const [timerRunning, setTimerRunning] = useState(false);
-  const [dialPos, setDialPos] = useState({ x: 0, y: 0 });
+  const [dialPos, setDialPos] = useState({ x: 8, y: 8 });
   const [dialDragging, setDialDragging] = useState(false);
   const [toast, setToast] = useState("");
   const [subtaskDraft, setSubtaskDraft] = useState("");
   const [expandedSubtasks, setExpandedSubtasks] = useState(() => new Set());
   const addRef = useRef(null);
   const dragOffset = useRef({ x: 0, y: 0 });
+  const hasDraggedRef = useRef(false);
+  const dialPointerStartRef = useRef(null);
   const wireJustCompletedRef = useRef(false);
   const lastTick = useRef(Date.now());
   const active = tasks.filter(t => t.status !== "DONE");
@@ -252,8 +254,33 @@ export default function TaskManager({ isActive = false, isDarkTheme = false, isZ
   const assignSlot = slot => { if (focusedId) updateTask(focusedId, { timeSlot: tasks.find(t => t.id === focusedId)?.timeSlot === slot ? null : slot }); };
   const filteredCommands = tasks.filter(t => t.title.toLowerCase().includes(commandQuery.toLowerCase()));
   const completedPct = tasks.length ? Math.round(completed.length / tasks.length * 100) : 0;
-  const handleDialPointerDown = e => { setDialDragging(true); dragOffset.current = { x: e.clientX - dialPos.x, y: e.clientY - dialPos.y }; e.currentTarget.setPointerCapture?.(e.pointerId); };
-  const handleDialPointerMove = e => { if (!dialDragging) return; setDialPos({ x: Math.max(-window.innerWidth / 2 + 60, Math.min(window.innerWidth / 2 - 60, e.clientX - dragOffset.current.x)), y: Math.max(-window.innerHeight / 2 + 60, Math.min(window.innerHeight / 2 - 60, e.clientY - dragOffset.current.y)) }); };
+  const handleDialPointerDown = e => {
+    hasDraggedRef.current = false;
+    dialPointerStartRef.current = { x: e.clientX, y: e.clientY, left: dialPos.x, top: dialPos.y, target: e.target };
+    setDialDragging(true);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+  const handleDialPointerMove = e => {
+    const start = dialPointerStartRef.current;
+    if (!start) return;
+    const dx = e.clientX - start.x, dy = e.clientY - start.y;
+    if (!hasDraggedRef.current && Math.hypot(dx, dy) <= 4) return;
+    hasDraggedRef.current = true;
+    setDialPos({
+      x: Math.max(8, Math.min(window.innerWidth - 96, start.left + dx)),
+      y: Math.max(8, Math.min(window.innerHeight - 96, start.top + dy)),
+    });
+  };
+  const handleDialPointerUp = () => {
+    const start = dialPointerStartRef.current;
+    if (!hasDraggedRef.current && !start?.target?.closest?.(".stm-orbit")) setTimerRunning(value => !value);
+    dialPointerStartRef.current = null;
+    setDialDragging(false);
+  };
+  const handleDialPointerCancel = () => {
+    dialPointerStartRef.current = null;
+    setDialDragging(false);
+  };
   useEffect(() => {
     if (timerMode === "Pomodoro" && remaining === 0 && activeTimer && !timerRunning) {
       logSession(activeTimer, "Pomodoro", 25 * 60);
@@ -357,5 +384,5 @@ export default function TaskManager({ isActive = false, isDarkTheme = false, isZ
     {commandOpen && <div className="stm-modal-backdrop" onClick={()=>setCommandOpen(false)}><section className="stm-command" onClick={e=>e.stopPropagation()}><input autoFocus placeholder="Search tasks…" value={commandQuery} onChange={e=>setCommandQuery(e.target.value)}/>{filteredCommands.map(t=><button key={t.id} onClick={()=>{setFocusedId(t.id);setInspectorId(t.id);setCommandOpen(false);}}>{t.title}<small>{PRIORITIES[t.priority]}</small></button>)}</section></div>}
     {toast && <div className="stm-toast" role="status">{toast}</div>}
   </main> : null;
-  return <>{page}{pipWindow && !pipWindow.closed && createPortal(<div className="stm-pip" style={{width:116,height:116,margin:"16px auto",borderRadius:"50%",display:"grid",placeItems:"center",background:"#0f172a",color:"#f8fafc",fontFamily:"sans-serif",position:"relative"}}><button onClick={()=>setTimerRunning(v=>!v)} style={{border:0,background:"transparent",color:"inherit",fontSize:22}}>{formatTime(remaining)}</button><small style={{position:"absolute",bottom:22,maxWidth:90,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{timerTask?.title||"Focus"}</small><button onClick={completeTimerTask} style={{position:"absolute",right:4,bottom:2,border:0,borderRadius:"50%",background:"#10b981",color:"white"}}>✓</button></div>,pipWindow.document.body)}{timerTask && !zen && <div className={`stm-floating-timer ${isDarkTheme?"dark":""}${selected ? " is-behind-inspector" : ""}`} data-task-title={timerTask.title} style={{transform:`translate(${dialPos.x}px,${dialPos.y}px)`}} onPointerDown={handleDialPointerDown} onPointerMove={handleDialPointerMove} onPointerUp={()=>setDialDragging(false)} onPointerCancel={()=>setDialDragging(false)}><strong className="stm-floating-clock-time">{formatTime(remaining)}</strong><button type="button" className="stm-floating-clock-toggle" aria-label={timerRunning?"Pause timer":"Resume timer"} onClick={e=>{e.stopPropagation();setTimerRunning(v=>!v);}}><Ring running={timerRunning} size={10}/><span title={timerTask.title}>{timerTask.title}</span></button><div className="stm-orbit"><button title="Pop out timer" onClick={e=>{e.stopPropagation();openTimerWindow();}}>↗</button><button title="Complete task" onClick={e=>{e.stopPropagation();completeTimerTask();}}>✓</button></div></div>}</>;
+  return <>{page}{pipWindow && !pipWindow.closed && createPortal(<div className="stm-pip" style={{width:116,height:116,margin:"16px auto",borderRadius:"50%",display:"grid",placeItems:"center",background:"#0f172a",color:"#f8fafc",fontFamily:"sans-serif",position:"relative"}}><button onClick={()=>setTimerRunning(v=>!v)} style={{border:0,background:"transparent",color:"inherit",fontSize:22}}>{formatTime(remaining)}</button><small style={{position:"absolute",bottom:22,maxWidth:90,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{timerTask?.title||"Focus"}</small><button onClick={completeTimerTask} style={{position:"absolute",right:4,bottom:2,border:0,borderRadius:"50%",background:"#10b981",color:"white"}}>✓</button></div>,pipWindow.document.body)}{timerTask && !zen && createPortal(<div className={`stm-floating-timer ${isDarkTheme?"dark":""}${dialDragging ? " is-dragging" : ""}`} data-task-title={timerTask.title} style={{position:"fixed",left:`${dialPos.x}px`,top:`${dialPos.y}px`,zIndex:9990,right:"auto",bottom:"auto"}} onPointerDown={handleDialPointerDown} onPointerMove={handleDialPointerMove} onPointerUp={handleDialPointerUp} onPointerCancel={handleDialPointerCancel}><strong className="stm-floating-clock-time">{formatTime(remaining)}</strong><button type="button" className="stm-floating-clock-toggle" aria-label={timerRunning?"Pause timer":"Resume timer"}><Ring running={timerRunning} size={10}/><span title={timerTask.title}>{timerTask.title}</span></button><div className="stm-orbit"><button type="button" title="Pop out timer" onClick={e=>{e.stopPropagation();openTimerWindow();}}>↗</button><button type="button" title="Complete task" onClick={e=>{e.stopPropagation();completeTimerTask();}}>✓</button></div></div>,document.body)}</>;
 }
