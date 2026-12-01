@@ -99,7 +99,9 @@ export default function TaskManager({ isActive = false, isDarkTheme = false, isZ
   const [edges, setEdges] = useState(initial.edges);
   const [view, setView] = useState("list");
   const [draft, setDraft] = useState("");
-  const [priorityCycle, setPriorityCycle] = useState(2);
+  const [quickPriority, setQuickPriority] = useState(2);
+  const [priorityOpen, setPriorityOpen] = useState(false);
+  const priorityMenuRef = useRef(null);
   const [focusedId, setFocusedId] = useState(null);
   const [inspectorId, setInspectorId] = useState(null);
   const [completedOpen, setCompletedOpen] = useState(false);
@@ -169,6 +171,7 @@ export default function TaskManager({ isActive = false, isDarkTheme = false, isZ
       const tag = e.target?.tagName?.toLowerCase();
       const typing = ["input", "textarea", "select"].includes(tag) || e.target?.isContentEditable;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setCommandOpen(v => !v); return; }
+      if (e.key === "Escape" && priorityOpen) { e.preventDefault(); setPriorityOpen(false); return; }
       if (e.key === "Escape" && inspectorId) { e.preventDefault(); setInspectorId(null); return; }
       if (typing || !isActive) return;
       if (e.key.toLowerCase() === "x" && focusedId) updateTask(focusedId, { status: tasks.find(t => t.id === focusedId)?.status === "DONE" ? "TODO" : "DONE" });
@@ -185,9 +188,17 @@ export default function TaskManager({ isActive = false, isDarkTheme = false, isZ
     const id = window.setTimeout(() => setToast(""), 2600);
     return () => window.clearTimeout(id);
   }, [toast]);
+  useEffect(() => {
+    if (!priorityOpen) return undefined;
+    const onPointerDown = event => {
+      if (!priorityMenuRef.current?.contains(event.target)) setPriorityOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [priorityOpen]);
   const addTask = e => {
     e?.preventDefault?.();
-    const parsed = parseQuickAdd(draft, priorityCycle);
+    const parsed = parseQuickAdd(draft, quickPriority);
     if (!parsed.title) return;
     const task = blankTask(parsed.title, parsed);
     setTasks(v => [...v, task]); setFocusedId(task.id); setDraft(""); addRef.current?.focus();
@@ -265,7 +276,21 @@ export default function TaskManager({ isActive = false, isDarkTheme = false, isZ
     {timeStripOpen && <div className="stm-time-strip"><strong>Today</strong>{HOURS.map(slot => <button key={slot} className={tasks.some(t => t.timeSlot === slot) ? "has-task" : ""} onClick={() => assignSlot(slot)}><b>{slot}</b><small>{tasks.find(t => t.timeSlot === slot)?.title || "Assign focused task"}</small></button>)}</div>}
     <form className="stm-quick-add border border-slate-200/80 focus-within:border-slate-300" onSubmit={addTask}>
       <input ref={addRef} className="border-0 outline-none ring-0 shadow-none focus:border-0 focus:outline-none focus:ring-0 focus:shadow-none focus-visible:outline-none focus-visible:ring-0 appearance-none bg-transparent" value={draft} onChange={e => setDraft(e.target.value)} placeholder="Add a task…  Try “Review API p1 #backend tomorrow”" aria-label="Add a task"/>
-      <button type="button" className="stm-quick-priority" aria-label={`Priority ${PRIORITIES[priorityCycle]}; click to cycle priority`} onClick={() => setPriorityCycle(value => (value + 1) % PRIORITIES.length)}>{PRIORITIES[priorityCycle]}</button>
+      <div className="relative" ref={priorityMenuRef}>
+        <button type="button" className="stm-quick-priority" aria-label={`Priority ${PRIORITIES[quickPriority]}`} aria-haspopup="menu" aria-expanded={priorityOpen} onClick={() => setPriorityOpen(value => !value)}>{PRIORITIES[quickPriority]}</button>
+        {priorityOpen && <div role="menu" aria-label="Set task priority" className="absolute left-0 top-full z-50 mt-2 w-36 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-slate-700 dark:bg-slate-900">
+          {[
+            { value: 0, label: "Urgent", dot: "bg-rose-500" },
+            { value: 1, label: "High", dot: "bg-amber-500" },
+            { value: 2, label: "Normal", dot: "bg-slate-500" },
+            { value: 3, label: "Low", dot: "bg-slate-300" },
+          ].map(option => <button key={option.value} type="button" role="menuitemradio" aria-checked={quickPriority === option.value} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:text-slate-200 dark:hover:bg-slate-800" onClick={() => { setQuickPriority(option.value); setPriorityOpen(false); }}>
+            <span className={`h-2 w-2 shrink-0 rounded-full ${option.dot}`} />
+            <span className="font-semibold">{PRIORITIES[option.value]}</span>
+            <span className="text-slate-500 dark:text-slate-400">· {option.label}</span>
+          </button>)}
+        </div>}
+      </div>
       <button type="submit" className="stm-quick-submit" disabled={!draft.trim()}>Add</button>
     </form>
     {view === "list" && <div className="stm-list-view">
