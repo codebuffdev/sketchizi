@@ -263,8 +263,8 @@ export default function TaskManager({ isActive = false, isDarkTheme = false, isZ
       <span className="stm-muted">{tasks.length} total · {focusMinutes} focus min</span>
     </div>
     {timeStripOpen && <div className="stm-time-strip"><strong>Today</strong>{HOURS.map(slot => <button key={slot} className={tasks.some(t => t.timeSlot === slot) ? "has-task" : ""} onClick={() => assignSlot(slot)}><b>{slot}</b><small>{tasks.find(t => t.timeSlot === slot)?.title || "Assign focused task"}</small></button>)}</div>}
-    <form className="stm-quick-add" onSubmit={addTask}>
-      <input ref={addRef} value={draft} onChange={e => setDraft(e.target.value)} placeholder="Add a task…  Try “Review API p1 #backend tomorrow”" aria-label="Add a task"/>
+    <form className="stm-quick-add border border-slate-200/80 focus-within:border-slate-300" onSubmit={addTask}>
+      <input ref={addRef} className="border-0 outline-none ring-0 shadow-none focus:border-0 focus:outline-none focus:ring-0 focus:shadow-none focus-visible:outline-none focus-visible:ring-0 appearance-none bg-transparent" value={draft} onChange={e => setDraft(e.target.value)} placeholder="Add a task…  Try “Review API p1 #backend tomorrow”" aria-label="Add a task"/>
       <button type="button" className="stm-quick-priority" aria-label={`Priority ${PRIORITIES[priorityCycle]}; click to cycle priority`} onClick={() => setPriorityCycle(value => (value + 1) % PRIORITIES.length)}>{PRIORITIES[priorityCycle]}</button>
       <button type="submit" className="stm-quick-submit" disabled={!draft.trim()}>Add</button>
     </form>
