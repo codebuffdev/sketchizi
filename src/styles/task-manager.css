@@ -384,3 +384,29 @@
 /* Keep the portaled Inspector surface above Sketchizi chrome regardless of legacy drawer rules. */
 .stm-inspector { z-index:9999; width:min(28rem,100vw); max-width:28rem; background:#fff; pointer-events:auto; }
 .stm-inspector.dark { background:#0f172a; }
+
+/* Task Inspector form controls: crisp borders and tactile surfaces in both themes. */
+.stm-inspector input:not([type="checkbox"]),.stm-inspector select,.stm-inspector textarea {
+  border:1px solid rgba(226,232,240,.9);
+  background:rgba(248,250,252,.6);
+  border-radius:12px;
+  padding:8px 12px;
+  color:#0f172a;
+  font-size:12px;
+  transition:border-color .15s,background-color .15s;
+}
+.stm-inspector input:not([type="checkbox"]):hover,.stm-inspector select:hover,.stm-inspector textarea:hover { border-color:#cbd5e1; }
+.stm-inspector input:not([type="checkbox"]):focus,.stm-inspector select:focus,.stm-inspector textarea:focus {
+  outline:none; border-color:#94a3b8; background:#fff;
+}
+.stm-inspector.dark input:not([type="checkbox"]),.stm-inspector.dark select,.stm-inspector.dark textarea {
+  border-color:#1e293b; background:rgba(2,6,23,.6); color:#f1f5f9;
+}
+.stm-inspector.dark input:not([type="checkbox"]):focus,.stm-inspector.dark select:focus,.stm-inspector.dark textarea:focus {
+  border-color:#475569; background:#020617;
+}
+.stm-inspector-body.space-y-3\.5 > label { margin-top:0; margin-bottom:0; }
+.stm-inspector-body.space-y-3\.5 > .stm-field-row { margin-top:0; }
+.stm-inspector-timer { margin-top:0; padding:12px; border:1px solid var(--stm-line); border-radius:14px; background:var(--stm-bg); }
+.stm-inspector.dark .stm-inspector-timer { background:#020617; }
+.stm-inspector-timer label { margin:0 0 10px; }
