@@ -122,3 +122,23 @@ test("Floating clock is compact, task-labelled, and hidden during Zen", async ()
  assert.match(css,/\.stm-floating-timer \{ width:88px/);
  assert.match(css,/\.stm-floating-timer\[data-task-title\]::after/);
 });
+
+test("Task Inspector is a top-layer scroll drawer with a sticky header and unclipped subtask action", async () => {
+ const source=await readFile(component,"utf8"),css=await readFile(styles,"utf8");
+ assert.match(source,/stm-inspector-backdrop/);
+ assert.match(source,/Task Inspector/);
+ assert.match(source,/className="min-w-0 flex-1"/);
+ assert.match(source,/className="shrink-0" type="submit"/);
+ assert.match(css,/\.stm-inspector-backdrop \{[^}]*z-index:60/);
+ assert.match(css,/\.stm-inspector \{ z-index:60/);
+ assert.match(css,/\.stm-inspector-header \{[^}]*position:sticky/);
+ assert.match(css,/\.stm-inspector-body \{[^}]*overflow-y:auto[^}]*padding:16px 20px 40px/);
+});
+test("Floating clock timer icon is small and stacked beneath its centered time", async () => {
+ const source=await readFile(component,"utf8"),css=await readFile(styles,"utf8");
+ assert.match(source,/stm-floating-clock-time/);
+ assert.match(source,/stm-floating-clock-toggle/);
+ assert.doesNotMatch(source,/<div className="stm-floating-time"><Ring running=\{timerRunning\}/);
+ assert.match(css,/\.stm-floating-timer \{ right:24px; bottom:76px/);
+ assert.match(css,/\.stm-floating-clock-toggle \{\s*display:flex; flex-direction:column/);
+});
