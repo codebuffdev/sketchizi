@@ -495,3 +495,12 @@ body:has(.stm-inspector.open) .sketchizi-tool-sidebar { z-index:20 !important; }
 @media(max-width:520px) {
   .stm-floating-timer { width:fit-content!important; min-width:0!important; }
 }
+
+.stm-floating-actions button {
+  display:grid!important; place-items:center!important; width:23px!important; height:23px!important; min-width:23px!important;
+  padding:0!important; border:1px solid #cbd5e1!important; border-radius:50%!important;
+  background:#f8fafc!important; color:#334155!important; font-size:11px!important; line-height:1!important;
+}
+.stm-floating-timer.dark .stm-floating-actions button {
+  background:#1e293b!important; color:#e2e8f0!important; border-color:#475569!important;
+}
