@@ -209,3 +209,14 @@
 .stm-graph-node.link-target { outline:1px dashed var(--stm-green); outline-offset:2px; }
 .stm-graph-hint { z-index:4; max-width:calc(100% - 24px); white-space:normal; line-height:1.45; }
 .stm-graph-hint button { margin-left:8px; padding:3px 7px; border:1px solid #ffffff66; border-radius:5px; background:transparent; color:white; cursor:pointer; }
+
+
+/* Quick-add priority is an explicit selector, not a hidden cycle button. */
+.stm-quick-priority-label { color:var(--stm-muted); font-size:11px; white-space:nowrap; }
+.stm-quick-add .stm-quick-priority { min-width:66px; padding:8px 7px; border:1px solid var(--stm-line); border-radius:8px; background:var(--stm-hover); color:var(--stm-ink); font-size:12px; font-weight:700; }
+.stm-quick-add .stm-quick-priority:focus-visible { outline:2px solid var(--stm-green); outline-offset:2px; }
+@media (max-width:560px) {
+  .stm-quick-priority-label { display:none; }
+  .stm-quick-add { gap:5px; }
+  .stm-quick-add .stm-quick-priority { min-width:58px; }
+}
