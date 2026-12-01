@@ -163,3 +163,23 @@
   .stm-task-row time { margin-left:0; }
   .stm-floating-timer { right:12px; bottom:12px; }
 }
+
+
+/* Subtask creation and task-to-task dependency controls in the inspector. */
+.stm-add-subtask { display:flex; align-items:center; gap:8px; margin-top:12px; }
+.stm-add-subtask input { flex:1; min-width:0; }
+.stm-add-subtask button { flex:0 0 auto; padding:8px 12px; border:1px solid var(--stm-green); border-radius:8px; background:var(--stm-green); color:#052e24; font-size:12px; font-weight:650; }
+.stm-add-subtask button:disabled { opacity:.45; cursor:not-allowed; }
+.stm-subtasks label { min-width:0; }
+.stm-subtasks label span { flex:1; overflow-wrap:anywhere; }
+.stm-remove-link { flex:0 0 auto; width:26px; height:26px; border:0; border-radius:6px; background:transparent; color:var(--stm-muted); font-size:18px; }
+.stm-remove-link:hover { background:var(--stm-hover); color:var(--stm-rose); }
+.stm-dependencies { margin:20px 0; padding-top:14px; border-top:1px solid var(--stm-line); }
+.stm-dependencies>strong { display:block; margin-bottom:6px; color:var(--stm-ink); font-size:12px; }
+.stm-dependencies>p { margin:0 0 10px; line-height:1.5; }
+.stm-dependencies>select { width:100%; min-width:0; padding:9px; border:1px solid var(--stm-line); border-radius:8px; background:var(--stm-bg); color:var(--stm-ink); font:inherit; font-size:12px; }
+.stm-link-list { display:flex; flex-direction:column; gap:6px; margin-top:12px; }
+.stm-link-list>div { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 8px; border:1px solid var(--stm-line); border-radius:8px; background:var(--stm-bg); font-size:12px; }
+.stm-link-list>div span { min-width:0; overflow-wrap:anywhere; }
+.stm-link-heading { margin-top:8px; color:var(--stm-muted); font-size:10px; font-weight:750; letter-spacing:.08em; text-transform:uppercase; }
+.stm-link-list>small { font-size:11px; }
