@@ -413,3 +413,7 @@
 
 /* Keep the left floating tool/smart-view rail behind the portaled Inspector backdrop. */
 body:has(.stm-inspector.open) .sketchizi-tool-sidebar { z-index:20 !important; }
+
+/* The floating focus clock is portalled to the viewport and positioned by pointer coordinates. */
+.stm-floating-timer { z-index:9990; cursor:grab; user-select:none; }
+.stm-floating-timer.is-dragging { cursor:grabbing; }
