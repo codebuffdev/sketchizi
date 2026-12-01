@@ -104,8 +104,9 @@
 .stm-stats div { display:flex; flex-direction:column; gap:5px; padding:14px; border:1px solid var(--stm-line); border-radius:10px; }
 .stm-stats strong { font-size:24px; }
 .stm-stats span { color:var(--stm-muted); font-size:11px; }
-.stm-zen { position:fixed; z-index:100; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; background:var(--stm-bg); color:var(--stm-ink); }
-.stm-zen-close { position:absolute; top:20px; right:24px; border:0!important; background:transparent!important; font-size:28px!important; }
+.stm-zen { position:fixed; z-index:50; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; background:var(--stm-bg); color:var(--stm-ink); }
+.stm-zen-close { position:absolute; top:64px; right:24px; display:flex; align-items:center; gap:10px; padding:9px 12px!important; border:1px solid var(--stm-line)!important; border-radius:10px!important; background:var(--stm-card)!important; color:var(--stm-ink)!important; font-size:13px!important; font-weight:650; box-shadow:0 4px 16px #0f172a18; }
+.stm-zen-close kbd { padding:2px 6px; border:1px solid var(--stm-line); border-radius:5px; color:var(--stm-muted); font:11px ui-monospace,monospace; }
 .stm-zen-dial { position:relative; display:grid; place-items:center; width:208px; height:208px; border-radius:50%; background:var(--stm-card); color:var(--stm-green); }
 .stm-zen-dial>strong { position:absolute; color:var(--stm-ink); font:700 28px ui-monospace,monospace; }
 .stm-zen h2 { max-width:80vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:18px; }
