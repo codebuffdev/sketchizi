@@ -163,14 +163,15 @@ test("Task Inspector backdrop sits behind an opaque, interactive portal drawer",
  const backdrop=source.indexOf('stm-inspector-backdrop fixed inset-0 z-[9998]',portalStart);
  const panel=source.indexOf('stm-inspector open fixed top-0 right-0 bottom-0 z-[9999]',portalStart);
  assert.ok(portalStart >= 0 && backdrop > portalStart && panel > backdrop);
- assert.match(source,/createPortal\\(<div className="fixed inset-0 z-\\[9999\\]/);
- assert.match(source,/bg-slate-950\\/25 backdrop-blur-\\[1px\\] pointer-events-auto/);
- assert.match(source,/bg-white dark:bg-slate-900 shadow-2xl pointer-events-auto/);
- assert.match(source,/document\\.body\\)\\}/);
- assert.match(css,/\\.stm-inspector-backdrop \\{[^}]*z-index:9998/);
- assert.match(css,/\\.stm-inspector \\{ z-index:9999/);
+ assert.ok(source.includes('createPortal(<div className="fixed inset-0 z-[9999]'));
+ assert.ok(source.includes('bg-slate-950/25 backdrop-blur-[1px] pointer-events-auto'));
+ assert.ok(source.includes('bg-white dark:bg-slate-900 shadow-2xl pointer-events-auto'));
+ assert.ok(source.includes('document.body)}'));
+ assert.ok(css.includes('.stm-inspector-backdrop { position:fixed; inset:0; z-index:9998;'));
+ assert.ok(css.includes('.stm-inspector { z-index:9999;'));
 });
 test("Task Inspector closes with Escape", async () => {
  const source=await readFile(component,"utf8");
- assert.match(source,/e\\.key === "Escape" && inspectorId\\)[\\s\\S]*setInspectorId\\(null\\)/);
+ assert.ok(source.includes('e.key === "Escape" && inspectorId'));
+ assert.ok(source.includes('setInspectorId(null)'));
 });
