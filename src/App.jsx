@@ -33,7 +33,7 @@ import { useCanvasTools } from "./features/canvas/useCanvasTools";
 import { useToolStylePresets } from "./features/canvas/useToolStylePresets";
 import { useExcalidrawScene } from "./features/canvas/useExcalidrawScene";
 import SketchiziCanvas from "./components/app/SketchiziCanvas";
-import TodoList from "./components/app/TodoList.jsx";
+import TaskManager from "./components/app/TaskManager.jsx";
 import "./styles/canvas-tab-close-dialog.css";
 import CollaborationUI from "./components/app/CollaborationUI";
 import MoreTools from "./components/app/MoreTools";
@@ -84,6 +84,7 @@ import "./styles/canvas-tabs.css";
 import "./styles/canvas-tabs-dock.css";
 import "./styles/contextual-dock-polish.css";
 import "./styles/todo-canvas-polish.css";
+import "./styles/task-manager.css";
 import "./styles/canvas-top-controls.css";
 import "./styles/hud-capsules.css";
 import "./styles/map-dock.css";
@@ -2170,26 +2171,26 @@ function App() {
             <SystemDesignStudio workspace={systemDesign} onOpenIconLibrary={openSystemDesignIconLibrary} saveStatus={saveStatus} canvasTabs={canvasTabs} activeCanvasId={activeCanvasId} onSelectTab={selectWorkspaceTab} onCreateTab={createCanvasTab} isDarkTheme={isDarkTheme} />
           </Suspense>}
           {activeWorkspaceTabId.startsWith("todo:") && (
-            <>
-              <nav className={`sketchizi-primary-dock${isDarkTheme ? " is-dark" : ""}`} aria-label="Todo workspace dock">
-                <div className="sketchizi-primary-dock-group">
-                  <button type="button" className="sketchizi-primary-dock-tool sketchizi-todo-dock-trigger is-active"
-                    aria-label="Return to canvas" title="Return to canvas"
-                    onClick={() => selectWorkspaceTab(activeWorkspaceTabId.slice(5))}>
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <rect x="4" y="3.5" width="16" height="17" rx="2" />
-                      <path d="m7.5 9 1.5 1.5L12 7.5M14 9h3M7.5 15l1.5 1.5 3-3M14 15h3" />
-                    </svg>
-                  </button>
-                </div>
-              </nav>
-              <div className="sketchizi-todo-workspace">
-                <TodoList items={canvasTabs.find((tab) => tab.id === activeWorkspaceTabId.slice(5))?.todoItems || []}
-                  onChange={(items) => updateCanvasTodoItems(activeWorkspaceTabId.slice(5), items)}
-                  canvasTabs={canvasTabs} onNavigateToCanvas={selectWorkspaceTab} isDarkTheme={isDarkTheme} fullPage />
+            <nav className={`sketchizi-primary-dock${isDarkTheme ? " is-dark" : ""}`} aria-label="Tasks workspace dock">
+              <div className="sketchizi-primary-dock-group">
+                <button type="button" className="sketchizi-primary-dock-tool sketchizi-todo-dock-trigger is-active"
+                  aria-label="Return to canvas" title="Return to canvas"
+                  onClick={() => selectWorkspaceTab(activeWorkspaceTabId.slice(5))}>
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="4" y="3.5" width="16" height="17" rx="2" />
+                    <path d="m7.5 9 1.5 1.5L12 7.5M14 9h3M7.5 15l1.5 1.5 3-3M14 15h3" />
+                  </svg>
+                </button>
               </div>
-            </>
+            </nav>
           )}
+          <TaskManager
+            isActive={activeWorkspaceTabId.startsWith("todo:")}
+            isDarkTheme={isDarkTheme}
+            canvasTabs={canvasTabs}
+            legacyTasks={canvasTabs.find((tab) => tab.id === activeWorkspaceTabId.slice(5))?.todoItems || []}
+            onNavigateToCanvas={selectWorkspaceTab}
+          />
 
           {draggingIcon && (
             <div
