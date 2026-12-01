@@ -10,14 +10,60 @@ const blankTask = (title = "", extra = {}) => ({
   linkedCanvas: null, focusMinutes: 0, pomodorosCompleted: 0, notes: "", subtasks: [],
   sessions: [], graphPos: { x: 36 + Math.random() * 220, y: 32 + Math.random() * 180 }, ...extra,
 });
+function normalizeTask(task, index = 0) {
+  if (!task || typeof task !== "object" || Array.isArray(task)) return null;
+  const rawPosition = task.graphPos && typeof task.graphPos === "object" ? task.graphPos : {};
+  const finite = (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback;
+  const subtasks = Array.isArray(task.subtasks) ? task.subtasks
+    .filter(item => item && typeof item === "object" && !Array.isArray(item))
+    .map((item, subIndex) => ({
+      ...item,
+      id: typeof item.id === "string" && item.id ? item.id : `subtask-${index}-${subIndex}`,
+      title: typeof item.title === "string" ? item.title : "",
+      done: Boolean(item.done),
+    })) : [];
+  const sessions = Array.isArray(task.sessions) ? task.sessions
+    .filter(item => item && typeof item === "object" && !Array.isArray(item)) : [];
+  const status = ["TODO", "IN_PROGRESS", "DONE"].includes(task.status) ? task.status : "TODO";
+  const priority = Number.isInteger(Number(task.priority)) && Number(task.priority) >= 0 && Number(task.priority) <= 3
+    ? Number(task.priority) : 2;
+  return {
+    ...task,
+    id: typeof task.id === "string" && task.id ? task.id : `legacy-task-${index}-${uid()}`,
+    title: typeof task.title === "string" ? task.title : (typeof task.text === "string" ? task.text : ""),
+    status,
+    priority,
+    tag: typeof task.tag === "string" ? task.tag : "",
+    dueDate: typeof task.dueDate === "string" ? task.dueDate : "",
+    timeSlot: typeof task.timeSlot === "string" ? task.timeSlot : null,
+    linkedCanvas: task.linkedCanvas && typeof task.linkedCanvas === "object" ? task.linkedCanvas : null,
+    focusMinutes: finite(task.focusMinutes, 0),
+    pomodorosCompleted: finite(task.pomodorosCompleted, 0),
+    notes: typeof task.notes === "string" ? task.notes : "",
+    subtasks,
+    sessions,
+    graphPos: { x: finite(rawPosition.x, 100), y: finite(rawPosition.y, 100) },
+  };
+}
 function readStore() {
   try {
-    const value = JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
-    return {
-      tasks: Array.isArray(value.tasks) ? value.tasks : [],
-      edges: Array.isArray(value.edges) ? value.edges : [],
-    };
-  } catch { return { tasks: [], edges: [] }; }
+    const raw = localStorage.getItem(STORE_KEY);
+    const value = raw ? JSON.parse(raw) : {};
+    if (!value || typeof value !== "object" || Array.isArray(value)) return { tasks: [], edges: [] };
+    const tasks = (Array.isArray(value.tasks) ? value.tasks : [])
+      .map(normalizeTask).filter(Boolean);
+    const taskIds = new Set(tasks.map(task => task.id));
+    const edges = (Array.isArray(value.edges) ? value.edges : [])
+      .filter(edge => edge && typeof edge === "object" && !Array.isArray(edge))
+      .filter(edge => typeof edge.from === "string" && typeof edge.to === "string"
+        && edge.from !== edge.to && taskIds.has(edge.from) && taskIds.has(edge.to))
+      .map((edge, index) => ({ ...edge, id: typeof edge.id === "string" && edge.id ? edge.id : `edge-${index}` }));
+    return { tasks, edges };
+  } catch {
+    // Corrupt JSON, blocked storage, and browser privacy restrictions all
+    // degrade to an empty in-memory task store rather than blocking startup.
+    return { tasks: [], edges: [] };
+  }
 }
 function parseQuickAdd(raw, priority) {
   let title = raw;
