@@ -55,7 +55,7 @@
 .stm-badge.p0,.stm-badge.blocked { background:#f43f5e18; color:var(--stm-rose); }
 .stm-badge.p1 { background:#f59e0b18; color:#b7791f; }
 .stm-badge.p2,.stm-badge.p3 { color:var(--stm-muted); }
-.stm-tag { color:var(--stm-muted); font-size:11px; white-space:nowrap; }
+.stm-tag { color:var(--stm-muted); font-size:11px; white-space:nowrap; }\n.stm-canvas-link { max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:3px 7px; border:1px solid var(--stm-line); border-radius:6px; background:var(--stm-hover); color:var(--stm-muted); font-size:10px; }
 .stm-task-row time { color:var(--stm-muted); font-size:11px; white-space:nowrap; }
 .stm-timer-button,.stm-more,.stm-board-card footer button,.stm-node-timer { display:grid; place-items:center; border:0; background:transparent; color:var(--stm-muted); }
 .stm-completed-toggle { display:flex; align-items:center; gap:9px; width:100%; margin-top:22px; padding:11px 4px; border:0; border-top:1px solid var(--stm-line); background:transparent; color:var(--stm-muted); text-align:left; font-size:12px; }
