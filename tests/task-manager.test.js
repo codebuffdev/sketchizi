@@ -209,3 +209,22 @@ test("Quick-add priority uses an accessible P0-P3 popover with safe dismissal", 
  assert.match(source,/if \(e\.key === "Escape" && priorityOpen\)/);
  assert.match(source,/parseQuickAdd\(draft, quickPriority\)/);
 });
+
+
+test("Floating Pomodoro clock is portalled and uses thresholded pointer dragging", async () => {
+ const source=await readFile(component,"utf8"),css=await readFile(styles,"utf8");
+ assert.match(source,/timerTask && !zen && createPortal\\(/);
+ assert.match(source,/document\\.body\\)\\}/);
+ assert.match(source,/position:"fixed",left:/);
+ assert.match(source,/zIndex:9990/);
+ assert.match(source,/setPointerCapture\\?\\.\\(e\\.pointerId\\)/);
+ assert.match(source,/Math\\.hypot\\(dx, dy\\) <= 4/);
+ assert.match(source,/window\\.innerWidth - 96/);
+ assert.match(source,/window\\.innerHeight - 96/);
+ assert.match(source,/hasDraggedRef\\.current = false/);
+ assert.match(source,/onPointerDown=\\{handleDialPointerDown\\}/);
+ assert.match(source,/onPointerMove=\\{handleDialPointerMove\\}/);
+ assert.match(source,/onPointerUp=\\{handleDialPointerUp\\}/);
+ assert.match(source,/onPointerCancel=\\{handleDialPointerCancel\\}/);
+ assert.match(css,/\\.stm-floating-timer\\.is-dragging \\{ cursor:grabbing; \\}/);
+});
