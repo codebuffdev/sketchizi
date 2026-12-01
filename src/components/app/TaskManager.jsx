@@ -1,0 +1,207 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+const STORE_KEY = "sketchizi.task-manager.v1";
+const PRIORITIES = ["P0", "P1", "P2", "P3"];
+const HOURS = Array.from({ length: 8 }, (_, i) => `${String(i + 9).padStart(2, "0")}:00`);
+const uid = () => `task-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+const blankTask = (title = "", extra = {}) => ({
+  id: uid(), title, status: "TODO", priority: 2, tag: "", dueDate: "", timeSlot: null,
+  linkedCanvas: null, focusMinutes: 0, pomodorosCompleted: 0, notes: "", subtasks: [],
+  sessions: [], graphPos: { x: 36 + Math.random() * 220, y: 32 + Math.random() * 180 }, ...extra,
+});
+function readStore() {
+  try {
+    const value = JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
+    return {
+      tasks: Array.isArray(value.tasks) ? value.tasks : [],
+      edges: Array.isArray(value.edges) ? value.edges : [],
+    };
+  } catch { return { tasks: [], edges: [] }; }
+}
+function parseQuickAdd(raw, priority) {
+  let title = raw;
+  const p = title.match(/(?:^|\s)p([0-3])(?:\s|$)/i);
+  if (p) { priority = Number(p[1]); title = title.replace(p[0], " "); }
+  const tag = title.match(/#([\w-]+)/);
+  title = title.replace(/#[\w-]+/g, " ");
+  const lower = title.toLowerCase();
+  let dueDate = "";
+  if (/\btoday\b/.test(lower)) { dueDate = new Date().toISOString().slice(0, 10); title = title.replace(/\btoday\b/ig, " "); }
+  if (/\btomorrow\b/.test(lower)) { const d = new Date(); d.setDate(d.getDate() + 1); dueDate = d.toISOString().slice(0, 10); title = title.replace(/\btomorrow\b/ig, " "); }
+  return { title: title.replace(/\s+/g, " ").trim(), priority, tag: tag?.[1] || "", dueDate };
+}
+function formatTime(seconds) {
+  const s = Math.max(0, seconds);
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
+function Ring({ running, progress = 0, size = 26 }) {
+  const r = 10, c = 2 * Math.PI * r;
+  return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="12" cy="12" r={r} fill="none" stroke="currentColor" opacity=".18" strokeWidth="2"/>
+    <circle cx="12" cy="12" r={r} fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray={c} strokeDashoffset={c * (1 - Math.max(0, Math.min(1, progress)))} transform="rotate(-90 12 12)"/>
+    {running ? <path d="M9 8v8M15 8v8" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/> : <path d="m9 7 8 5-8 5z" fill="currentColor"/>}
+  </svg>;
+}
+
+export default function TaskManager({ isActive = false, isDarkTheme = false, canvasTabs = [], onNavigateToCanvas }) {
+  const initial = useMemo(readStore, []);
+  const [tasks, setTasks] = useState(initial.tasks);
+  const [edges, setEdges] = useState(initial.edges);
+  const [view, setView] = useState("list");
+  const [draft, setDraft] = useState("");
+  const [priorityCycle, setPriorityCycle] = useState(2);
+  const [focusedId, setFocusedId] = useState(null);
+  const [inspectorId, setInspectorId] = useState(null);
+  const [completedOpen, setCompletedOpen] = useState(false);
+  const [timeStripOpen, setTimeStripOpen] = useState(false);
+  const [showMap, setShowMap] = useState(false);
+  const [zen, setZen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [commandQuery, setCommandQuery] = useState("");
+  const [graphSource, setGraphSource] = useState(null);
+  const [wireHover, setWireHover] = useState(null);
+  const [dragTask, setDragTask] = useState(null);
+  const [activeTimer, setActiveTimer] = useState(null);
+  const [timerMode, setTimerMode] = useState("Pomodoro");
+  const [remaining, setRemaining] = useState(25 * 60);
+  const [timerRunning, setTimerRunning] = useState(false);
+  const [dialPos, setDialPos] = useState({ x: 0, y: 0 });
+  const [dialDragging, setDialDragging] = useState(false);
+  const [toast, setToast] = useState("");
+  const addRef = useRef(null);
+  const dragOffset = useRef({ x: 0, y: 0 });
+  const lastTick = useRef(Date.now());
+  const active = tasks.filter(t => t.status !== "DONE");
+  const completed = tasks.filter(t => t.status === "DONE");
+  const selected = tasks.find(t => t.id === inspectorId) || null;
+  const timerTask = tasks.find(t => t.id === activeTimer) || null;
+  const blockedIds = useMemo(() => new Set(edges.filter(e => tasks.find(t => t.id === e.from)?.status !== "DONE").map(e => e.to)), [edges, tasks]);
+  const focusMinutes = tasks.reduce((n, t) => n + (t.focusMinutes || 0), 0);
+  const updateTask = useCallback((id, patch) => setTasks(current => current.map(t => t.id === id ? { ...t, ...patch } : t)), []);
+  useEffect(() => { try { localStorage.setItem(STORE_KEY, JSON.stringify({ tasks, edges })); } catch { setToast("Browser storage is full; export or remove older task data."); } }, [tasks, edges]);
+  useEffect(() => {
+    if (!timerRunning) return undefined;
+    lastTick.current = Date.now();
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      const delta = Math.max(1, Math.floor((now - lastTick.current) / 1000));
+      lastTick.current = now;
+      setRemaining(value => {
+        if (timerMode === "Stopwatch") return value + delta;
+        if (value <= delta) { setTimerRunning(false); return 0; }
+        return value - delta;
+      });
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [timerRunning, timerMode]);
+  useEffect(() => {
+    const onKey = e => {
+      const tag = e.target?.tagName?.toLowerCase();
+      const typing = ["input", "textarea", "select"].includes(tag) || e.target?.isContentEditable;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setCommandOpen(v => !v); return; }
+      if (typing || !isActive) return;
+      if (e.key.toLowerCase() === "x" && focusedId) updateTask(focusedId, { status: tasks.find(t => t.id === focusedId)?.status === "DONE" ? "TODO" : "DONE" });
+      if (/^[1-4]$/.test(e.key) && focusedId) updateTask(focusedId, { priority: Number(e.key) - 1 });
+      if (e.key.toLowerCase() === "t" && focusedId) toggleTimer(focusedId);
+      if (e.key === "ArrowDown" || e.key.toLowerCase() === "j") { e.preventDefault(); const i = active.findIndex(t => t.id === focusedId); setFocusedId(active[Math.min(active.length - 1, i + 1)]?.id || active[0]?.id || null); }
+      if (e.key === "ArrowUp" || e.key.toLowerCase() === "k") { e.preventDefault(); const i = active.findIndex(t => t.id === focusedId); setFocusedId(active[Math.max(0, i - 1)]?.id || active[0]?.id || null); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  useEffect(() => {
+    if (!toast) return undefined;
+    const id = window.setTimeout(() => setToast(""), 2600);
+    return () => window.clearTimeout(id);
+  }, [toast]);
+  const addTask = e => {
+    e?.preventDefault?.();
+    const parsed = parseQuickAdd(draft, priorityCycle);
+    if (!parsed.title) return;
+    const task = blankTask(parsed.title, parsed);
+    setTasks(v => [...v, task]); setFocusedId(task.id); setDraft(""); addRef.current?.focus();
+  };
+  const logSession = (taskId, mode = timerMode, seconds = mode === "Pomodoro" ? 25 * 60 : 0) => {
+    if (!taskId) return;
+    const duration = Math.max(0, Math.floor(seconds / 60));
+    if (duration < 1) return;
+    updateTask(taskId, t => t);
+    setTasks(current => current.map(t => t.id !== taskId ? t : ({
+      ...t, focusMinutes: (t.focusMinutes || 0) + duration,
+      pomodorosCompleted: (t.pomodorosCompleted || 0) + (mode === "Pomodoro" ? 1 : 0),
+      sessions: [...(t.sessions || []), { id: uid(), date: new Date().toISOString(), duration, mode }],
+    })));
+  };
+  const pauseTimer = () => {
+    if (!activeTimer) return;
+    const elapsed = timerMode === "Pomodoro" ? 25 * 60 - remaining : remaining;
+    if (elapsed >= 60) logSession(activeTimer, timerMode, elapsed);
+    setTimerRunning(false); setActiveTimer(null);
+  };
+  function toggleTimer(id, mode = "Pomodoro") {
+    if (activeTimer === id && timerRunning) { pauseTimer(); return; }
+    if (activeTimer && activeTimer !== id) pauseTimer();
+    setTimerMode(mode); setActiveTimer(id); setRemaining(mode === "Pomodoro" ? 25 * 60 : 0); setTimerRunning(true);
+  }
+  const completeTimerTask = () => {
+    if (activeTimer) { const elapsed = timerMode === "Pomodoro" ? 25 * 60 - remaining : remaining; if (elapsed >= 60) logSession(activeTimer, timerMode, elapsed); updateTask(activeTimer, { status: "DONE" }); }
+    setTimerRunning(false); setActiveTimer(null);
+  };
+  const addEdge = targetId => {
+    if (!graphSource || graphSource === targetId || edges.some(e => e.from === graphSource && e.to === targetId)) { setGraphSource(null); return; }
+    setEdges(v => [...v, { id: uid(), from: graphSource, to: targetId }]); setGraphSource(null);
+  };
+  const setPosition = (id, x, y) => updateTask(id, { graphPos: { x: Math.max(0, x), y: Math.max(0, y) } });
+  const assignSlot = slot => { if (focusedId) updateTask(focusedId, { timeSlot: tasks.find(t => t.id === focusedId)?.timeSlot === slot ? null : slot }); };
+  const filteredCommands = tasks.filter(t => t.title.toLowerCase().includes(commandQuery.toLowerCase()));
+  const completedPct = tasks.length ? Math.round(completed.length / tasks.length * 100) : 0;
+  const handleDialPointerDown = e => { setDialDragging(true); dragOffset.current = { x: e.clientX - dialPos.x, y: e.clientY - dialPos.y }; e.currentTarget.setPointerCapture?.(e.pointerId); };
+  const handleDialPointerMove = e => { if (!dialDragging) return; setDialPos({ x: Math.max(-window.innerWidth / 2 + 60, Math.min(window.innerWidth / 2 - 60, e.clientX - dragOffset.current.x)), y: Math.max(-window.innerHeight / 2 + 60, Math.min(window.innerHeight / 2 - 60, e.clientY - dragOffset.current.y)) }); };
+  const page = isActive ? <main className="sketchizi-task-manager">
+    <header className="stm-header">
+      <div><div className="stm-eyebrow">WORKSPACE / PERSONAL</div><h1>Tasks</h1><p>{active.length} tasks left · {completed.length} completed</p></div>
+      <div className="stm-header-actions">
+        <button onClick={() => setTimeStripOpen(v => !v)} title="Toggle daily time blocks">▦ Time blocks</button>
+        <button onClick={() => setShowMap(true)}>⌘ Map</button><button onClick={() => setZen(true)}>◉ Zen</button>
+      </div>
+    </header>
+    <div className="stm-progress"><span style={{ width: `${completedPct}%` }}/></div>
+    <div className="stm-toolbar">
+      <div className="stm-segment">{["list", "board", "graph"].map(v => <button key={v} className={view === v ? "active" : ""} onClick={() => setView(v)}>{v[0].toUpperCase() + v.slice(1)}</button>)}</div>
+      <span className="stm-muted">{tasks.length} total · {focusMinutes} focus min</span>
+    </div>
+    {timeStripOpen && <div className="stm-time-strip"><strong>Today</strong>{HOURS.map(slot => <button key={slot} className={tasks.some(t => t.timeSlot === slot) ? "has-task" : ""} onClick={() => assignSlot(slot)}><b>{slot}</b><small>{tasks.find(t => t.timeSlot === slot)?.title || "Assign focused task"}</small></button>)}</div>}
+    <form className="stm-quick-add" onSubmit={addTask}><button type="button" onClick={() => setPriorityCycle(v => (v + 1) % 4)} title="Cycle priority">{PRIORITIES[priorityCycle]}</button><input ref={addRef} value={draft} onChange={e => setDraft(e.target.value)} placeholder="Add a task…  Try “Review API p1 #backend tomorrow”" aria-label="Add a task"/><button type="submit" disabled={!draft.trim()}>Add task</button></form>
+    {view === "list" && <div className="stm-list-view">
+      <div className="stm-section-label">ACTIVE TASKS <span>{active.length}</span></div>
+      {active.length === 0 && <div className="stm-empty">You're all caught up. Add a task to get started.</div>}
+      {active.map(task => <article key={task.id} className={`stm-task-row ${focusedId === task.id ? "focused" : ""}`} onClick={() => setFocusedId(task.id)} onDoubleClick={() => setInspectorId(task.id)}>
+        <button className="stm-check" aria-label="Complete task" onClick={e => { e.stopPropagation(); updateTask(task.id, { status: "DONE" }); }}>○</button>
+        <button className="stm-task-title" onClick={() => setInspectorId(task.id)}>{task.title}</button>
+        {blockedIds.has(task.id) && <span className="stm-badge blocked">Blocked</span>}
+        <span className={`stm-badge p${task.priority}`}>{PRIORITIES[task.priority]}</span>
+        {task.tag && <span className="stm-tag">#{task.tag}</span>}
+        {task.dueDate && <time>{task.dueDate}</time>}
+        {task.timeSlot && <span className="stm-tag">{task.timeSlot}</span>}
+        <button className="stm-timer-button" title="Start Pomodoro" onClick={e => { e.stopPropagation(); toggleTimer(task.id); }}><Ring running={activeTimer === task.id && timerRunning}/></button>
+        <button className="stm-more" onClick={e => { e.stopPropagation(); setInspectorId(task.id); }}>···</button>
+      </article>)}
+      <button className="stm-completed-toggle" onClick={() => setCompletedOpen(v => !v)}>Completed <b>{completed.length}</b><span>{completedOpen ? "−" : "+"}</span></button>
+      {completedOpen && completed.map(task => <article key={task.id} className="stm-task-row is-done"><button className="stm-check checked" onClick={() => updateTask(task.id, { status: "TODO" })}>✓</button><button className="stm-task-title" onClick={() => setInspectorId(task.id)}>{task.title}</button><button className="stm-more" onClick={() => updateTask(task.id, { status: "TODO" })}>Undo</button></article>)}
+    </div>}
+    {view === "board" && <div className="stm-board">{[["TODO","To Do"],["IN_PROGRESS","In Progress"],["DONE","Completed"]].map(([status,label]) => <section className="stm-column" key={status} onDragOver={e => e.preventDefault()} onDrop={() => { if (dragTask) updateTask(dragTask, { status }); setDragTask(null); }}><header>{label}<b>{tasks.filter(t => t.status === status).length}</b></header>{tasks.filter(t => t.status === status).map(task => <article draggable onDragStart={() => setDragTask(task.id)} key={task.id} className="stm-board-card" onClick={() => setInspectorId(task.id)}><b>{task.title}</b><footer><span className={`stm-badge p${task.priority}`}>{PRIORITIES[task.priority]}</span>{task.tag && <span>#{task.tag}</span>}<button onClick={e => { e.stopPropagation(); toggleTimer(task.id); }}><Ring running={activeTimer === task.id && timerRunning}/></button></footer></article>)}</section>)}</div>}
+    {view === "graph" && <div className="stm-graph" onPointerMove={e => { if (!dragTask) return; const r = e.currentTarget.getBoundingClientRect(); const t = tasks.find(x => x.id === dragTask); if (t) setPosition(t.id, e.clientX - r.left - 70, e.clientY - r.top - 35); }} onPointerUp={() => setDragTask(null)}>
+      <svg className="stm-edges">{edges.map(edge => { const a = tasks.find(t => t.id === edge.from), b = tasks.find(t => t.id === edge.to); if (!a || !b) return null; const x1=a.graphPos.x+150,y1=a.graphPos.y+42,x2=b.graphPos.x,y2=b.graphPos.y+42; return <path key={edge.id} d={`M ${x1} ${y1} C ${x1+70} ${y1}, ${x2-70} ${y2}, ${x2} ${y2}`} className={wireHover===edge.id?"hover":""} onPointerEnter={() => setWireHover(edge.id)} onPointerLeave={() => setWireHover(null)} onClick={() => setEdges(v => v.filter(e => e.id !== edge.id))}/>; })}</svg>
+      {tasks.filter(t => t.status !== "DONE").map(task => <article key={task.id} className={`stm-graph-node ${graphSource===task.id?"source":""}`} style={{left:task.graphPos.x,top:task.graphPos.y}} onPointerDown={e => { if (e.target.closest("button")) return; setDragTask(task.id); }} onClick={() => { if(graphSource && graphSource!==task.id) addEdge(task.id); else setInspectorId(task.id); }}><div className="stm-node-ports"><button title="Connect from this task" onClick={e => {e.stopPropagation();setGraphSource(task.id);}}/><button title="Connect to this task" onClick={e => {e.stopPropagation();addEdge(task.id);}}/></div><b>{task.title}</b><small>{PRIORITIES[task.priority]} · {task.tag || "Untagged"}</small><button className="stm-node-timer" onClick={e => {e.stopPropagation();toggleTimer(task.id);}}><Ring running={activeTimer===task.id&&timerRunning}/></button></article>)}
+      {graphSource && <span className="stm-graph-hint">Choose a target task to create a dependency · Esc to cancel</span>}
+    </div>}
+    <aside className={`stm-inspector ${selected ? "open" : ""}`} aria-hidden={!selected}>
+      {selected && <><header><span>Task details</span><button onClick={() => setInspectorId(null)}>×</button></header><label>Title<input value={selected.title} onChange={e => updateTask(selected.id,{title:e.target.value})}/></label><div className="stm-field-row"><label>Status<select value={selected.status} onChange={e => updateTask(selected.id,{status:e.target.value})}><option value="TODO">To Do</option><option value="IN_PROGRESS">In Progress</option><option value="DONE">Completed</option></select></label><label>Priority<select value={selected.priority} onChange={e => updateTask(selected.id,{priority:Number(e.target.value)})}>{PRIORITIES.map((p,i)=><option value={i} key={p}>{p}</option>)}</select></label></div><div className="stm-field-row"><label>Due date<input type="date" value={selected.dueDate||""} onChange={e=>updateTask(selected.id,{dueDate:e.target.value})}/></label><label>Tag<input value={selected.tag||""} onChange={e=>updateTask(selected.id,{tag:e.target.value})}/></label></div><label>Time block<select value={selected.timeSlot||""} onChange={e=>updateTask(selected.id,{timeSlot:e.target.value||null})}><option value="">Unassigned</option>{HOURS.map(h=><option key={h}>{h}</option>)}</select></label><label>Technical notes<textarea rows="5" value={selected.notes||""} onChange={e=>updateTask(selected.id,{notes:e.target.value})}/></label><div className="stm-subtasks"><strong>Subtasks ({(selected.subtasks||[]).filter(s=>s.done).length}/{(selected.subtasks||[]).length})</strong>{(selected.subtasks||[]).map(s=><label key={s.id}><input type="checkbox" checked={s.done} onChange={e=>updateTask(selected.id,{subtasks:selected.subtasks.map(x=>x.id===s.id?{...x,done:e.target.checked}:x)})}/>{s.title}</label>)}<form onSubmit={e=>{e.preventDefault();const v=e.currentTarget.elements.subtask.value.trim();if(v)updateTask(selected.id,{subtasks:[...(selected.subtasks||[]),{id:uid(),title:v,done:false}]});e.currentTarget.reset();}}><input name="subtask" placeholder="Add subtask…"/><button>+</button></form></div><p className="stm-muted">{selected.focusMinutes||0} focus minutes · {selected.pomodorosCompleted||0} pomodoros</p><button className="stm-delete" onClick={()=>{setTasks(v=>v.filter(t=>t.id!==selected.id));setEdges(v=>v.filter(e=>e.from!==selected.id&&e.to!==selected.id));setInspectorId(null);}}>Delete task</button></>}
+    </aside>
+    {showMap && <div className="stm-modal-backdrop" onClick={()=>setShowMap(false)}><section className="stm-modal" onClick={e=>e.stopPropagation()}><header><h2>Workspace execution map</h2><button onClick={()=>setShowMap(false)}>×</button></header><div className="stm-stats"><div><strong>{tasks.length}</strong><span>Total tasks</span></div><div><strong>{edges.length}</strong><span>Dependency edges</span></div><div><strong>{focusMinutes}</strong><span>Focus minutes</span></div></div></section></div>}
+    {zen && <div className="stm-zen"><button className="stm-zen-close" onClick={()=>setZen(false)}>×</button><div className="stm-zen-dial"><Ring running={timerRunning} progress={timerMode==="Pomodoro"?(25*60-remaining)/(25*60):0} size={180}/><strong>{formatTime(remaining)}</strong></div><h2>{timerTask?.title || "Ready to focus?"}</h2><div><button onClick={()=>setTimerRunning(v=>!v)}>{timerRunning?"Pause":"Start"}</button><button onClick={()=>{setRemaining(25*60);setTimerRunning(false);}}>Reset</button></div></div>}
+    {commandOpen && <div className="stm-modal-backdrop" onClick={()=>setCommandOpen(false)}><section className="stm-command" onClick={e=>e.stopPropagation()}><input autoFocus placeholder="Search tasks…" value={commandQuery} onChange={e=>setCommandQuery(e.target.value)}/>{filteredCommands.map(t=><button key={t.id} onClick={()=>{setFocusedId(t.id);setInspectorId(t.id);setCommandOpen(false);}}>{t.title}<small>{PRIORITIES[t.priority]}</small></button>)}</section></div>}
+    {toast && <div className="stm-toast" role="status">{toast}</div>}
+  </main> : null;
+  return <>{page}{timerTask && <div className={`stm-floating-timer ${isDarkTheme?"dark":""}`} style={{transform:`translate(${dialPos.x}px,${dialPos.y}px)`}} onPointerDown={handleDialPointerDown} onPointerMove={handleDialPointerMove} onPointerUp={()=>setDialDragging(false)} onPointerCancel={()=>setDialDragging(false)}><div className="stm-floating-time"><Ring running={timerRunning} progress={timerMode==="Pomodoro"?(25*60-remaining)/(25*60):0} size={48}/><strong>{formatTime(remaining)}</strong></div><span title={timerTask.title}>{timerTask.title}</span><div className="stm-orbit"><button title="Pop out timer" onClick={e=>{e.stopPropagation();setToast("Pop-out timer is not available in this browser context.");}}>↗</button><button title="Complete task" onClick={e=>{e.stopPropagation();completeTimerTask();}}>✓</button></div></div>}</>;
+}
