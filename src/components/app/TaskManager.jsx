@@ -44,7 +44,7 @@ function Ring({ running, progress = 0, size = 26 }) {
   </svg>;
 }
 
-export default function TaskManager({ isActive = false, isDarkTheme = false, canvasTabs = [], onNavigateToCanvas }) {
+export default function TaskManager({ isActive = false, isDarkTheme = false, canvasTabs = [], legacyTasks = [], onNavigateToCanvas }) {
   const initial = useMemo(readStore, []);
   const [tasks, setTasks] = useState(initial.tasks);
   const [edges, setEdges] = useState(initial.edges);
