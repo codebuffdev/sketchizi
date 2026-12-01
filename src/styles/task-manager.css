@@ -30,7 +30,7 @@
 .stm-segment button { border:0; background:transparent; border-radius:7px; padding:7px 13px; color:var(--stm-muted); font-size:12px; }
 .stm-segment button.active { background:var(--stm-hover); color:var(--stm-ink); font-weight:650; }
 .stm-quick-add { max-width:1120px; display:flex; gap:8px; align-items:center; margin:0 auto 25px; padding:7px; border:1px solid var(--stm-line); border-radius:12px; background:var(--stm-card); }
-.stm-quick-add:focus-within { border-color:var(--stm-green); box-shadow:0 0 0 3px #10b98118; }
+.stm-quick-add:focus-within { border-color:#cbd5e1; box-shadow:none; }
 .stm-quick-add button:first-child { min-width:42px; padding:7px; color:var(--stm-amber); font-weight:700; }
 .stm-quick-add input { flex:1; min-width:0; border:0; outline:0; background:transparent; color:var(--stm-ink); font:inherit; font-size:13px; }
 .stm-quick-add button:last-child { background:var(--stm-ink); color:white; border-color:var(--stm-ink); }
