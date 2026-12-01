@@ -332,3 +332,48 @@
 /* Keep the inspector above the focus clock; its backdrop/panel own z-layer 60. */
 .stm-floating-timer { z-index:50; }
 .app:has(.stm-inspector.open) .desktop-app-header { z-index:40 !important; }
+
+
+/* Task Inspector action hierarchy: primary timer action, separated destructive footer. */
+.stm-inspector-timer { margin-top:18px; }
+.stm-inspector-timer label { margin:13px 0 10px; }
+.stm-inspector .stm-timer-action {
+  display:block; width:100%; padding:10px 12px; border:1px solid transparent;
+  border-radius:12px; font-size:13px; line-height:1.35; font-weight:600;
+  text-align:center; cursor:pointer; transition:background .15s,border-color .15s,color .15s;
+}
+.stm-inspector .stm-timer-action.is-start { background:#0f172a; color:#fff; }
+.stm-inspector .stm-timer-action.is-start:hover { background:#1e293b; }
+.stm-inspector .stm-timer-action.is-paused {
+  border-color:#a7f3d0; background:#ecfdf5; color:#047857;
+}
+.stm-inspector .stm-timer-action.is-paused:hover { background:#d1fae5; }
+.stm-inspector .stm-timer-stats {
+  margin:9px 0 2px; color:var(--stm-muted); font-size:11px; line-height:1.4;
+  text-align:center;
+}
+.stm-inspector-footer {
+  flex:0 0 auto; padding:14px 20px 20px;
+  border-top:1px solid #e2e8f0cc; background:var(--stm-card);
+}
+.stm-inspector-footer .stm-delete {
+  display:block; width:100%; margin:0; padding:8px 12px; border:0;
+  border-radius:12px; background:transparent; color:#e11d48;
+  font-size:12px; line-height:1.4; font-weight:600; text-align:center; cursor:pointer;
+}
+.stm-inspector-footer .stm-delete:hover { background:#fff1f2; }
+.sketchizi-task-manager.is-dark .stm-inspector .stm-timer-action.is-start {
+  background:#f1f5f9; color:#0f172a;
+}
+.sketchizi-task-manager.is-dark .stm-inspector .stm-timer-action.is-start:hover {
+  background:#e2e8f0;
+}
+.sketchizi-task-manager.is-dark .stm-inspector .stm-timer-action.is-paused {
+  border-color:#065f46; background:#064e3b55; color:#6ee7b7;
+}
+.sketchizi-task-manager.is-dark .stm-inspector .stm-timer-action.is-paused:hover {
+  background:#065f46aa;
+}
+.sketchizi-task-manager.is-dark .stm-inspector-footer { border-top-color:#334155cc; }
+.sketchizi-task-manager.is-dark .stm-inspector-footer .stm-delete { color:#fda4af; }
+.sketchizi-task-manager.is-dark .stm-inspector-footer .stm-delete:hover { background:#88133733; }
