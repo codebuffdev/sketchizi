@@ -264,3 +264,5 @@
   .stm-task-title { flex:1 1 auto; flex-basis:0; }
   .stm-task-row time { margin-left:0; }
 }
+
+.stm-timer-button.is-running { border-color:#10b98155; color:#059669; background:#ecfdf5; }
