@@ -155,3 +155,12 @@ test("Task Inspector separates the primary timer action from the destructive foo
  assert.match(css,/\.stm-inspector \.stm-timer-action\.is-paused \{[^}]*background:#ecfdf5; color:#047857/);
  assert.match(css,/\.stm-inspector-footer \.stm-delete \{[^}]*background:transparent; color:#e11d48/);
 });
+
+
+test("Task Inspector is portaled above global chrome and closes with Escape", async () => {
+ const source=await readFile(component,"utf8");
+ assert.match(source,/createPortal\(<div className="fixed inset-0 z-\[9999\]/);
+ assert.match(source,/data-task-inspector-portal/);
+ assert.match(source,/document\.body\)\}/);
+ assert.match(source,/e\.key === "Escape" && inspectorId\)[\s\S]*setInspectorId\(null\)/);
+});
