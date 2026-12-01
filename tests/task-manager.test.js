@@ -129,8 +129,8 @@ test("Task Inspector is a top-layer scroll drawer with a sticky header and uncli
  assert.match(source,/Task Inspector/);
  assert.match(source,/className="min-w-0 flex-1"/);
  assert.match(source,/className="shrink-0" type="submit"/);
- assert.match(css,/\.stm-inspector-backdrop \{[^}]*z-index:60/);
- assert.match(css,/\.stm-inspector \{ z-index:60/);
+ assert.match(css,/\.stm-inspector-backdrop \\{[^}]*z-index:9998/);
+ assert.match(css,/\.stm-inspector \\{ z-index:9999/);
  assert.match(css,/\.stm-inspector-header \{[^}]*position:sticky/);
  assert.match(css,/\.stm-inspector-body \{[^}]*overflow-y:auto[^}]*padding:16px 20px 40px/);
 });
@@ -157,10 +157,20 @@ test("Task Inspector separates the primary timer action from the destructive foo
 });
 
 
-test("Task Inspector is portaled above global chrome and closes with Escape", async () => {
+test("Task Inspector backdrop sits behind an opaque, interactive portal drawer", async () => {
+ const source=await readFile(component,"utf8"),css=await readFile(styles,"utf8");
+ const portalStart=source.indexOf('data-task-inspector-portal');
+ const backdrop=source.indexOf('stm-inspector-backdrop fixed inset-0 z-[9998]',portalStart);
+ const panel=source.indexOf('stm-inspector open fixed top-0 right-0 bottom-0 z-[9999]',portalStart);
+ assert.ok(portalStart >= 0 && backdrop > portalStart && panel > backdrop);
+ assert.match(source,/createPortal\\(<div className="fixed inset-0 z-\\[9999\\]/);
+ assert.match(source,/bg-slate-950\\/25 backdrop-blur-\\[1px\\] pointer-events-auto/);
+ assert.match(source,/bg-white dark:bg-slate-900 shadow-2xl pointer-events-auto/);
+ assert.match(source,/document\\.body\\)\\}/);
+ assert.match(css,/\\.stm-inspector-backdrop \\{[^}]*z-index:9998/);
+ assert.match(css,/\\.stm-inspector \\{ z-index:9999/);
+});
+test("Task Inspector closes with Escape", async () => {
  const source=await readFile(component,"utf8");
- assert.match(source,/createPortal\(<div className="fixed inset-0 z-\[9999\]/);
- assert.match(source,/data-task-inspector-portal/);
- assert.match(source,/document\.body\)\}/);
- assert.match(source,/e\.key === "Escape" && inspectorId\)[\s\S]*setInspectorId\(null\)/);
+ assert.match(source,/e\\.key === "Escape" && inspectorId\\)[\\s\\S]*setInspectorId\\(null\\)/);
 });
