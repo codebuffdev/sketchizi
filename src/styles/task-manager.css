@@ -216,6 +216,15 @@
 .stm-quick-priority-label { color:var(--stm-muted); font-size:11px; white-space:nowrap; }
 .stm-quick-add .stm-quick-priority { min-width:66px; padding:8px 7px; border:1px solid var(--stm-line); border-radius:8px; background:var(--stm-hover); color:var(--stm-ink); font-size:12px; font-weight:700; }
 .stm-quick-add .stm-quick-priority:focus-visible { outline:2px solid var(--stm-green); outline-offset:2px; }
+
+.stm-quick-add .stm-quick-priority.stm-priority-p0 { background:#fff1f2; color:#e11d48; border-color:#fecdd3; }
+.stm-quick-add .stm-quick-priority.stm-priority-p1 { background:#fffbeb; color:#d97706; border-color:#fde68a; }
+.stm-quick-add .stm-quick-priority.stm-priority-p2 { background:#f0f9ff; color:#0284c7; border-color:#bae6fd; }
+.stm-quick-add .stm-quick-priority.stm-priority-p3 { background:#f1f5f9; color:#64748b; border-color:#cbd5e1; }
+.sketchizi-task-manager.is-dark .stm-quick-add .stm-quick-priority.stm-priority-p0 { background:#4c0519; color:#fda4af; border-color:#881337; }
+.sketchizi-task-manager.is-dark .stm-quick-add .stm-quick-priority.stm-priority-p1 { background:#451a03; color:#fcd34d; border-color:#78350f; }
+.sketchizi-task-manager.is-dark .stm-quick-add .stm-quick-priority.stm-priority-p2 { background:#082f49; color:#7dd3fc; border-color:#075985; }
+.sketchizi-task-manager.is-dark .stm-quick-add .stm-quick-priority.stm-priority-p3 { background:#1e293b; color:#cbd5e1; border-color:#475569; }
 @media (max-width:560px) {
   .stm-quick-priority-label { display:none; }
   .stm-quick-add { gap:5px; }
