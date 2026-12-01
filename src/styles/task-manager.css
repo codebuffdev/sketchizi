@@ -380,3 +380,7 @@
 
 /* The Inspector is portaled to body, so its theme surface is set on the panel itself. */
 .stm-inspector.dark { background:#0f172a; }
+
+/* Keep the portaled Inspector surface above Sketchizi chrome regardless of legacy drawer rules. */
+.stm-inspector { z-index:9999; width:min(28rem,100vw); max-width:28rem; background:#fff; pointer-events:auto; }
+.stm-inspector.dark { background:#0f172a; }
