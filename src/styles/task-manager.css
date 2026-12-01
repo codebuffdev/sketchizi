@@ -183,3 +183,18 @@
 .stm-link-list>div span { min-width:0; overflow-wrap:anywhere; }
 .stm-link-heading { margin-top:8px; color:var(--stm-muted); font-size:10px; font-weight:750; letter-spacing:.08em; text-transform:uppercase; }
 .stm-link-list>small { font-size:11px; }
+
+/* Make subtasks and task linking discoverable directly in the task list. */
+.stm-inline-subtasks { margin:0 0 12px 38px; padding:8px 12px 12px; border-left:2px solid var(--stm-line); }
+.stm-inline-subtask-heading { display:flex; gap:8px; align-items:center; margin-bottom:6px; color:var(--stm-muted); font-size:10px; font-weight:750; letter-spacing:.06em; text-transform:uppercase; }
+.stm-inline-subtask-heading span { padding:2px 6px; border-radius:10px; background:var(--stm-hover); }
+.stm-inline-subtask { display:flex; align-items:center; gap:8px; min-width:0; margin:5px 0; color:var(--stm-ink); font-size:12px; }
+.stm-inline-subtask input { flex:0 0 auto; }
+.stm-inline-subtask span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.stm-inline-subtask button { border:0; background:transparent; color:var(--stm-muted); font-size:17px; }
+.stm-inline-subtasks form { display:flex; gap:7px; margin-top:8px; }
+.stm-inline-subtasks form input { flex:1; min-width:0; padding:7px 9px; border:1px solid var(--stm-line); border-radius:7px; background:var(--stm-card); color:var(--stm-ink); font:inherit; font-size:12px; }
+.stm-inline-subtasks form button { padding:7px 10px; border:1px solid var(--stm-green); border-radius:7px; background:var(--stm-green); color:#052e24; font-size:11px; font-weight:650; }
+.stm-row-link { max-width:130px; min-width:92px; padding:6px 7px; border:1px solid var(--stm-line); border-radius:7px; background:var(--stm-card); color:var(--stm-ink); font-size:11px; }
+.stm-task-row { flex-wrap:wrap; }
+@media(max-width:640px) { .stm-inline-subtasks { margin-left:12px; } .stm-row-link { max-width:115px; } }
