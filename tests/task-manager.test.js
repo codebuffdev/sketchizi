@@ -27,7 +27,7 @@ test("Graph view supports both drag-to-connect and click-to-connect dependency w
   assert.match(source, /document\.elementFromPoint\(e\.clientX, e\.clientY\)/);
   assert.match(source, /stm-node-output-port/);
   assert.match(source, /stm-wire-preview/);
-  assert.match(source, /Connect here/);
+  assert.match(source, /addEdge\(task\.id\)/);
 });
 
 test("Task Manager supports natural-language task metadata and keyboard navigation", async () => {
