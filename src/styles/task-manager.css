@@ -7,6 +7,14 @@
   background:var(--stm-bg); color:var(--stm-ink); font:inherit;
 }
 .sketchizi-task-manager * { box-sizing:border-box; }
+.sketchizi-task-manager.is-dark {
+  --stm-bg:#020617; --stm-card:#0f172a; --stm-ink:#f1f5f9; --stm-muted:#94a3b8;
+  --stm-line:#1e293b; --stm-hover:#1e293b; --stm-green:#10b981; --stm-amber:#f59e0b; --stm-rose:#f43f5e;
+}
+.sketchizi-task-manager.is-dark .stm-column { background:#0f172a; }
+.sketchizi-task-manager.is-dark .stm-quick-add button:last-child { background:#e2e8f0; border-color:#e2e8f0; color:#0f172a; }
+.sketchizi-task-manager.is-dark .stm-badge.p1 { color:#fbbf24; }
+
 .sketchizi-task-manager button,.stm-floating-timer button { font:inherit; cursor:pointer; }
 .sketchizi-task-manager button:focus-visible,.stm-floating-timer button:focus-visible { outline:2px solid var(--stm-green); outline-offset:2px; }
 .sketchizi-task-manager .stm-header { display:flex; align-items:center; justify-content:space-between; gap:20px; max-width:1120px; margin:0 auto 18px; }
