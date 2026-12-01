@@ -67,7 +67,7 @@ test("Zen Focus syncs with native Zen mode, exits with Escape, and hides duplica
   assert.match(appSource, /onToggleZen=\{toggleZenMode\}/);
   assert.match(cssSource, /\.stm-zen \{ position:fixed; z-index:50;/);
   assert.match(cssSource, /\.stm-zen-close \{ position:absolute; top:64px; right:24px;/);
-  assert.match(cssSource, /Exit Zen/);
+  assert.match(source, /<span>Exit Zen<\/span><kbd>Esc<\/kbd>/);
 });
 
 test("Task Manager has responsive and dark theme surfaces", async () => {
