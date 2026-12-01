@@ -445,3 +445,39 @@ body:has(.stm-inspector.open) .sketchizi-tool-sidebar { z-index:20 !important; }
 .sketchizi-task-manager.is-dark .stm-quick-add .stm-priority-option.stm-priority-option-p2 { background:#082f49!important; color:#7dd3fc!important; border-color:#075985!important; }
 .sketchizi-task-manager.is-dark .stm-quick-add .stm-quick-priority.stm-priority-p3,
 .sketchizi-task-manager.is-dark .stm-quick-add .stm-priority-option.stm-priority-option-p3 { background:#1e293b!important; color:#cbd5e1!important; border-color:#475569!important; }
+
+
+/* Compact horizontal focus-timer pill: no oversized dial or detached title tooltip. */
+.stm-floating-timer {
+  display:flex!important; flex-direction:row!important; align-items:center!important; justify-content:space-between!important;
+  gap:7px!important; width:180px!important; min-width:180px; height:48px!important; padding:6px 8px!important;
+  border-radius:999px!important; background:rgba(255,255,255,.96)!important; color:#0f172a!important;
+  border:1px solid #cbd5e1!important; box-shadow:0 5px 18px rgba(15,23,42,.16)!important;
+  backdrop-filter:blur(12px); cursor:grab; overflow:visible;
+}
+.stm-floating-timer.dark { background:rgba(15,23,42,.97)!important; color:#f1f5f9!important; border-color:#475569!important; }
+.stm-floating-clock-time { flex:0 0 auto; width:auto!important; font:700 13px/1 ui-monospace,monospace!important; letter-spacing:-.03em; white-space:nowrap; }
+.stm-floating-clock-toggle {
+  flex:1 1 auto; min-width:0; max-width:none!important; flex-direction:row!important; align-items:center!important;
+  justify-content:flex-start!important; gap:5px!important; padding:0!important; border:0!important;
+  background:transparent!important; color:inherit!important;
+}
+.stm-floating-clock-toggle svg { flex:0 0 11px!important; width:11px!important; height:11px!important; }
+.stm-floating-clock-toggle span {
+  flex:1 1 auto; min-width:0; max-width:none!important; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  font-size:10px!important; line-height:1!important; text-align:left;
+}
+.stm-floating-timer .stm-orbit {
+  position:static!important; inset:auto!important; flex:0 0 auto; display:flex; align-items:center; gap:3px!important;
+}
+.stm-floating-timer .stm-orbit button {
+  display:grid; place-items:center; width:23px!important; height:23px!important; min-width:23px;
+  padding:0!important; border:1px solid #cbd5e1!important; border-radius:50%!important;
+  background:#f8fafc!important; color:#334155!important; font-size:11px!important; line-height:1;
+}
+.stm-floating-timer.dark .stm-orbit button { background:#1e293b!important; color:#e2e8f0!important; border-color:#475569!important; }
+.stm-floating-timer[data-task-title]::after { content:none!important; display:none!important; }
+.stm-floating-timer.is-dragging { cursor:grabbing; }
+@media(max-width:520px) {
+  .stm-floating-timer { width:180px!important; min-width:180px; height:48px!important; }
+}
