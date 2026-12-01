@@ -245,8 +245,11 @@ test("Floating Pomodoro clock is a compact horizontal pill and remains draggable
  assert.match(source,/onPointerUp=\\{handleDialPointerUp\\}/);
  assert.match(source,/onPointerCancel=\\{handleDialPointerCancel\\}/);
  assert.match(css,/flex-direction:row!important/);
- assert.match(css,/width:180px!important/);
+ assert.match(css,/width:fit-content!important/);
  assert.match(css,/height:48px!important/);
+ assert.match(source,/stm-floating-timer group/);
+ assert.match(source,/stm-floating-actions w-0 opacity-0 overflow-hidden pointer-events-none group-hover:w-auto group-hover:opacity-100 group-hover:pointer-events-auto transition-all duration-150 flex items-center gap-1.5/);
+ assert.match(css,/transition:width 150ms ease/);
  assert.match(css,/content:none!important; display:none!important/);
  assert.match(css,/\\.stm-floating-timer\\.is-dragging \\{ cursor:grabbing; \\}/);
 });
