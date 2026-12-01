@@ -21,6 +21,15 @@ test("Task Manager exposes List, Board, and Graph views with dependency wiring",
   assert.match(source, /blockedIds/);
 });
 
+test("Graph view supports both drag-to-connect and click-to-connect dependency wiring", async () => {
+  const source = await readFile(component, "utf8");
+  assert.match(source, /wireDragging/);
+  assert.match(source, /document\.elementFromPoint\(e\.clientX, e\.clientY\)/);
+  assert.match(source, /stm-node-output-port/);
+  assert.match(source, /stm-wire-preview/);
+  assert.match(source, /Connect here/);
+});
+
 test("Task Manager supports natural-language task metadata and keyboard navigation", async () => {
   const source = await readFile(component, "utf8");
   assert.match(source, /p\(\[0-3\]\)/);
