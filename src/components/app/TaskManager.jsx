@@ -311,7 +311,7 @@ export default function TaskManager({ isActive = false, isDarkTheme = false, isZ
             { value: 1, label: "High", dot: "bg-amber-500", tone: "bg-amber-50 text-amber-600 border-amber-200" },
             { value: 2, label: "Normal", dot: "bg-sky-500", tone: "bg-sky-50 text-sky-600 border-sky-200" },
             { value: 3, label: "Low", dot: "bg-slate-400", tone: "bg-slate-100 text-slate-500 border-slate-200" },
-          ].map(option => <button key={option.value} type="button" role="menuitemradio" aria-checked={quickPriority === option.value} className={`flex w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-semibold transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${option.tone}`} onClick={() => { setQuickPriority(option.value); setPriorityOpen(false); }}>
+          ].map(option => <button key={option.value} type="button" role="menuitemradio" aria-checked={quickPriority === option.value} className={`stm-priority-option stm-priority-option-p${option.value} flex w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-semibold transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${option.tone}`} onClick={() => { setQuickPriority(option.value); setPriorityOpen(false); }}>
             <span className={`h-2 w-2 shrink-0 rounded-full ${option.dot}`} />
             <span>{PRIORITIES[option.value]}</span>
             <span className="font-medium opacity-80">· {option.label}</span>
