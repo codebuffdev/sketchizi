@@ -188,7 +188,7 @@ export default function TaskManager({ isActive = false, isDarkTheme = false, can
       setToast("Pomodoro complete");
     }
   }, [remaining, activeTimer, timerRunning, timerMode]);
-  const page = isActive ? <main className={`sketchizi-task-manager${isDarkTheme ? " is-dark" : ""}`}>
+  const page = isActive ? <main className={`sketchizi-task-manager${isDarkTheme ? " is-dark" : ""}${timerTask ? " has-active-timer" : ""}${selected ? " has-open-inspector" : ""}`}>
     <header className="stm-header">
       <div><div className="stm-eyebrow">WORKSPACE / PERSONAL</div><h1>Tasks</h1><p>{active.length} tasks left · {completed.length} completed</p></div>
       <div className="stm-header-actions">
