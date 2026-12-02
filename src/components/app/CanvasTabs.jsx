@@ -5,6 +5,7 @@ import { describeTabSync, getTabStatusClass } from "../../features/workspace/tab
 import { countLiveElements, describeClosedAt } from "../../features/workspace/closedTabs.js";
 import WorkspaceModeIcon from "../../features/workspace/WorkspaceModeIcon.jsx";
 import { MAX_PINNED_TABS, PIN_LIMIT_MESSAGE } from "../../features/workspace/tabPinning.js";
+import { MAX_VISIBLE_TABS, TAB_ID_ATTRIBUTE, commitCanvasTextEditor, createTabPress, isPassiveBackdrop, tabIdAtPoint, visibleTabLimit } from "../../features/workspace/tabPointerGesture.js";
 
 // Anything that counts as "the canvas" for dismissal purposes: the drawing
 // surface itself plus the in-canvas Pages header, page mask and navigator.
@@ -62,7 +63,16 @@ function CloseGlyph() {
   return <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg>;
 }
 
-const MAX_VISIBLE_TABS = 3;
+function useVisibleTabLimit() {
+  const [limit, setLimit] = useState(() => visibleTabLimit(typeof window === "undefined" ? Infinity : window.innerWidth, MAX_VISIBLE_TABS));
+  useEffect(() => {
+    const update = () => setLimit(visibleTabLimit(window.innerWidth, MAX_VISIBLE_TABS));
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+  return limit;
+}
 
 function TabSwitcherHud({ tabs, activeId }) {
   const listRef = useRef(null);
@@ -107,6 +117,7 @@ export default function CanvasTabs({ tabs, activeId, onSelect, onCreate, onClose
   const overflowTriggerRef = useRef(null);
   const overflowMenuRef = useRef(null);
   const [overflowPosition, setOverflowPosition] = useState(null);
+  const visibleLimit = useVisibleTabLimit();
   const isPinnedTab = (tab) => Boolean(tab?.pinned && !tab.isTodoTab);
   const pinnedCount = tabs.filter(isPinnedTab).length;
   const atPinLimit = pinnedCount >= MAX_PINNED_TABS;
@@ -115,16 +126,118 @@ export default function CanvasTabs({ tabs, activeId, onSelect, onCreate, onClose
   const visibleTabs = useMemo(() => {
     const pinned = tabs.filter(isPinnedTab);
     const unpinned = tabs.filter((tab) => !isPinnedTab(tab));
-    const slots = Math.max(1, MAX_VISIBLE_TABS - pinned.length);
+    const slots = Math.max(1, visibleLimit - pinned.length);
     if (unpinned.length <= slots) return [...pinned, ...unpinned];
     const activeIndex = Math.max(0, unpinned.findIndex((tab) => tab.id === activeId));
     const start = Math.min(Math.max(0, activeIndex - (slots - 1)), unpinned.length - slots);
     return [...pinned, ...unpinned.slice(start, start + slots)];
-  }, [tabs, activeId]);
+  }, [tabs, activeId, visibleLimit]);
   const visibleIds = new Set(visibleTabs.map((tab) => tab.id));
   const hiddenTabs = tabs.filter((tab) => !visibleIds.has(tab.id));
   const hiddenCount = hiddenTabs.length;
-  const dragId = useRef(null);
+  const [dragState, setDragState] = useState(null);
+  const latestRef = useRef({});
+  latestRef.current = { tabs, onSelect, onReorder, disabled };
+  const pressSeqRef = useRef(0);
+  const clickSeqRef = useRef(0);
+  const suppressClickRef = useRef(false);
+  const lastSelectRef = useRef({ id: null, at: 0 });
+
+  // One place that switches tabs. It commits an open Excalidraw text editor first (so the text lands in the
+  // tab being left), closes the +N menu, and ignores a duplicate for the same tab within a click's lifetime
+  // (the click handler and the pointer fallback below can both fire for one press).
+  const selectTab = (tabId) => {
+    const now = Date.now();
+    if (lastSelectRef.current.id === tabId && now - lastSelectRef.current.at < 350) return;
+    lastSelectRef.current = { id: tabId, at: now };
+    setOverflowOpen(false);
+    if (commitCanvasTextEditor(document)) window.setTimeout(() => latestRef.current.onSelect?.(tabId), 0);
+    else latestRef.current.onSelect?.(tabId);
+  };
+  const selectTabRef = useRef(selectTab);
+  selectTabRef.current = selectTab;
+
+  // Pointer handling for the tab bar, all at the document level and never calling preventDefault or
+  // stopPropagation, so it cannot interfere with `click` synthesis or with Excalidraw's own blur/commit:
+  //  - reordering starts only after 6px of movement (below that it is always a click),
+  //  - a press that never produced a click on the tab (target changed between down and up, an overlay or
+  //    a re-render ate it) still switches tabs on release,
+  //  - a press on a passive dismiss backdrop (the Task inspector scrim) that lands over a tab switches to
+  //    that tab while the backdrop still dismisses itself.
+  useEffect(() => {
+    if (typeof document === "undefined") return undefined;
+    let press = null;
+    const detach = () => {
+      window.removeEventListener("pointermove", onMove, true);
+      window.removeEventListener("pointerup", onUp, true);
+      window.removeEventListener("pointercancel", onCancel, true);
+    };
+    function onMove(event) {
+      if (!press || event.pointerId !== press.pointerId) return;
+      if (!press.move(event.clientX, event.clientY)) return;
+      const overId = tabIdAtPoint(document, event.clientX, event.clientY, rootRef.current);
+      const sourceId = press.id;
+      setDragState((current) => (current && current.id === sourceId && current.overId === overId ? current : { id: sourceId, overId }));
+    }
+    function onUp(event) {
+      if (!press || event.pointerId !== press.pointerId) return;
+      const finished = press;
+      press = null;
+      detach();
+      setDragState(null);
+      if (finished.release() === "drag") {
+        const overId = tabIdAtPoint(document, event.clientX, event.clientY, rootRef.current);
+        suppressClickRef.current = true;
+        window.setTimeout(() => { suppressClickRef.current = false; }, 0);
+        if (overId && overId !== finished.id) latestRef.current.onReorder?.(finished.id, overId);
+        return;
+      }
+      const { clientX, clientY } = event;
+      window.setTimeout(() => {
+        if (clickSeqRef.current === finished.seq) return; // the tab's own click already handled it
+        if (tabIdAtPoint(document, clientX, clientY, rootRef.current) !== finished.id) return;
+        selectTabRef.current(finished.id);
+      }, 0);
+    }
+    function onCancel(event) {
+      if (!press || event.pointerId !== press.pointerId) return;
+      press = null;
+      detach();
+      setDragState(null);
+    }
+    function onDown(event) {
+      if (event.isPrimary === false) return;
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      const { tabs: currentTabs, onReorder: reorder, disabled: isDisabled } = latestRef.current;
+      if (isDisabled) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target) return;
+      const own = target.closest(`[${TAB_ID_ATTRIBUTE}]`);
+      let id = null;
+      let viaBackdrop = false;
+      if (own && rootRef.current?.contains(own)) id = own.getAttribute(TAB_ID_ATTRIBUTE);
+      else if (isPassiveBackdrop(target)) {
+        id = tabIdAtPoint(document, event.clientX, event.clientY, rootRef.current);
+        viaBackdrop = Boolean(id);
+      }
+      if (!id) return;
+      const tab = (currentTabs || []).find((item) => item.id === id);
+      pressSeqRef.current += 1;
+      detach();
+      press = createTabPress({
+        id, x: event.clientX, y: event.clientY, pointerId: event.pointerId, seq: pressSeqRef.current, viaBackdrop,
+        canDrag: Boolean(reorder) && !viaBackdrop && !tab?.isTodoTab,
+      });
+      window.addEventListener("pointermove", onMove, true);
+      window.addEventListener("pointerup", onUp, true);
+      window.addEventListener("pointercancel", onCancel, true);
+    }
+    document.addEventListener("pointerdown", onDown, true);
+    return () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      detach();
+    };
+  }, []);
 
   useEffect(() => {
     setOverflowOpen(false);
@@ -296,21 +409,15 @@ export default function CanvasTabs({ tabs, activeId, onSelect, onCreate, onClose
     };
   }, [overflowOpen, hiddenCount]);
 
-  const handleDrop = (event, targetId) => {
-    event.preventDefault();
-    const sourceId = dragId.current;
-    dragId.current = null;
-    if (sourceId && sourceId !== targetId) onReorder?.(sourceId, targetId);
-  };
-
   const renderTab = (tab) => {
     const pinned = isPinnedTab(tab);
     const pinBlocked = !pinned && atPinLimit;
     const pinLabel = pinned ? `Unpin ${tab.name}` : pinBlocked ? PIN_LIMIT_MESSAGE : `Pin ${tab.name}`;
     return (
     <div
-      className={`canvas-tab-item${activeId === tab.id ? " is-active" : ""}${pinned ? " is-pinned" : ""}`}
+      className={`canvas-tab-item${activeId === tab.id ? " is-active" : ""}${pinned ? " is-pinned" : ""}${dragState?.id === tab.id ? " is-drag-source" : ""}${dragState && dragState.overId === tab.id && dragState.id !== tab.id ? " is-drop-target" : ""}`}
       key={tab.id}
+      title={tab.name}
       onContextMenu={(event) => {
         if (tab.isTodoTab || !onTogglePin) return;
         event.preventDefault();
@@ -325,17 +432,12 @@ export default function CanvasTabs({ tabs, activeId, onSelect, onCreate, onClose
         className={`canvas-tab${activeId === tab.id ? " is-active" : ""}${pinned ? " is-pinned" : ""}`}
         aria-selected={activeId === tab.id}
         title={tab.name}
-        draggable={!disabled && !tab.isTodoTab}
-        onDragStart={(event) => {
-          if (tab.isTodoTab) { event.preventDefault(); return; }
-          dragId.current = tab.id;
-          event.dataTransfer.effectAllowed = "move";
-          event.dataTransfer.setData("text/plain", tab.id);
+        data-canvas-tab-id={tab.id}
+        onClick={() => {
+          clickSeqRef.current = pressSeqRef.current;
+          if (suppressClickRef.current) return; // this click is the tail of a reorder drag
+          selectTab(tab.id);
         }}
-        onDragOver={(event) => event.preventDefault()}
-        onDrop={(event) => handleDrop(event, tab.id)}
-        onDragEnd={() => { dragId.current = null; }}
-        onClick={() => { setOverflowOpen(false); onSelect?.(tab.id); }}
         onDoubleClick={() => { if (!tab.isTodoTab) { setOverflowOpen(false); setActiveMenuOpen(true); onRename?.(tab.id); } }}
         disabled={disabled}
       >

@@ -1530,3 +1530,47 @@ html[data-sketchizi-theme="dark"] .app .canvas-tab-rename-input::selection,
   .canvas-tab-switcher, .canvas-tab-context-menu { animation: none; }
   .canvas-tab-pin.is-pulsing { animation-duration: .01s; }
 }
+
+
+/* ------------------------------------------------------------------ *
+ * Tab title guard: the title is never crushed by the tab's own actions.
+ * The cause was a later rule resetting the active tab button to
+ * `min-width: 0` + `flex: 1 1 180px`, so once the bar ran out of room the
+ * flex algorithm shrank the title <span> to a single character. Rules
+ * below outrank those layers by specificity (and !important where a later
+ * sheet, such as responsive-fluid's `:root .canvas-tab-name`, sets
+ * `min-width: 0`).
+ *  - The active tab never gives up width; inactive tabs absorb the squeeze,
+ *    and anything that still does not fit moves into the "+N" menu (the bar
+ *    cannot scroll: its popovers are positioned inside it and would clip).
+ *  - Title: 72px minimum, 160px maximum, clean ellipsis.
+ *  - Every icon, dot, badge and action next to the title is flex-shrink: 0.
+ * ------------------------------------------------------------------ */
+.app .canvas-tabs-bar .canvas-tabs-list { flex-wrap: nowrap; }
+.app .canvas-tabs-bar .canvas-tab-controls-group { flex: 0 0 auto; }
+.app .canvas-tabs-bar .canvas-tab-item.is-active { flex: 0 0 auto !important; }
+.app .canvas-tabs-bar .canvas-tab-item.is-active > .canvas-tab {
+  flex: 0 0 auto !important;
+  min-width: 0;
+  max-width: none !important;
+}
+.app .canvas-tabs-bar .canvas-tab-item.is-active > .canvas-tab > .canvas-tab-name {
+  flex: 0 1 auto;
+  min-width: 72px !important;
+  max-width: 160px !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app .canvas-tabs-bar .canvas-tab-item > .canvas-tab > :not(.canvas-tab-name),
+.app .canvas-tabs-bar .canvas-tab-item.is-active > :not(.canvas-tab):not(.canvas-tab-context-menu) {
+  flex-shrink: 0 !important;
+}
+.app .canvas-tabs-bar .canvas-tab-item:not(.is-active) { flex: 0 1 auto; min-width: 0; }
+.app .canvas-tabs-bar .canvas-tab-item:not(.is-active) > .canvas-tab { min-width: 64px; }
+.app .canvas-tabs-bar .canvas-tab-item:not(.is-active) > .canvas-tab > .canvas-tab-name { min-width: 0; }
+
+/* Pointer reorder (a drag only starts after 6px of movement). */
+.app .canvas-tabs-bar .canvas-tab { user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.app .canvas-tabs-bar .canvas-tab-item.is-drag-source { opacity: .6; }
+.app .canvas-tabs-bar .canvas-tab-item.is-drop-target { box-shadow: inset 2px 0 0 var(--accent-primary, #7c6cf0); }
