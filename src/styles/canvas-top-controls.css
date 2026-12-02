@@ -351,3 +351,43 @@
 .app.canvas-first-header .desktop-app-top-controls .desktop-app-workspace-button {
   position: relative !important;
 }
+
+/* Persistent Storage Status Pill (Local Browser / Neon Cloud / Local Postgres :8090) */
+.app.canvas-first-header .desktop-app-top-controls .desktop-app-storage-pill {
+  position: static !important;
+  inset: auto !important;
+  transform: none !important;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--top-control-size) !important;
+  min-height: var(--top-control-size) !important;
+  padding: 0 11px !important;
+  border: 1px solid var(--ui-border, #d8dce5) !important;
+  border-radius: var(--top-control-radius) !important;
+  background: var(--ui-surface-solid, #fff) !important;
+  color: var(--ui-text, #252631) !important;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.app.theme-dark.canvas-first-header .desktop-app-top-controls .desktop-app-storage-pill {
+  border-color: rgb(148 163 184 / 18%) !important;
+  background: #161a22 !important;
+  color: #e6e9ef !important;
+}
+.app.canvas-first-header .desktop-app-top-controls .desktop-app-storage-pill.is-custom_postgres {
+  border-color: rgb(16 185 129 / 40%) !important;
+}
+.desktop-app-storage-pill-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.7);
+}
+@media (max-width: 820px) {
+  .desktop-app-storage-pill span:nth-child(2) { display: none; }
+}

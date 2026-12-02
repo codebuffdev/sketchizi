@@ -58,6 +58,7 @@ import { findDuplicateTabName } from "./features/workspace/tabLabel.js";
 import { resolveStorageMode } from "./features/canvas/imageImport/imageSizePolicy.js";
 import CloudOptimizeModal from "./features/canvas/imageImport/CloudOptimizeModal.jsx";
 const CloudSaveDialog = lazy(() => import("./features/workspace/CloudSaveDialog.jsx"));
+const DeveloperPostgresModal = lazy(() => import("./features/workspace/DeveloperPostgresModal.jsx"));
 import { isCloudSceneRestoring } from "./features/workspace/cloudSavePolicy.js";
 import { getSelectedAwsResource, updateAwsResource } from "./features/aws-resources/awsResourceService";
 import { getSelectedKubernetesResource, updateKubernetesResource } from "./features/kubernetes-resources/kubernetesResourceService";
@@ -115,6 +116,7 @@ function App() {
     } catch { return { mode: "infinite", page: null, pageCount: 0 }; }
   });
   const [startupChooserOpen, setStartupChooserOpen] = useState(false);
+  const [byodbModalOpen, setByodbModalOpen] = useState(false);
   const startupChoiceMadeRef = useRef(false);
   const [designStudioOpen, setDesignStudioOpen] = useState(false);
   const [dockerStudioOpen, setDockerStudioOpen] = useState(false);
@@ -2055,6 +2057,7 @@ function App() {
         onDownloadRecoveryBackup={downloadRecoveryBackup}
         onOpenExportStudio={() => setExportStudioOpen(true)}
         onOpenTemplates={() => setDesignStudioOpen(true)}
+        onOpenByodbModal={() => setByodbModalOpen(true)}
         onToggleMinimap={() => setMinimapOpen((o) => !o)}
         minimapOpen={minimapOpen}
         isZenMode={isZenMode}
@@ -2341,6 +2344,15 @@ function App() {
                 <span>Open Cloud File</span>
               </button>
             </div>
+            <div className="startup-canvas-byodb-footer">
+              <button
+                type="button"
+                className="startup-canvas-byodb-link"
+                onClick={() => { setStartupChooserOpen(false); setByodbModalOpen(true); }}
+              >
+                ⚡ Self-hosting? Connect a local Postgres container →
+              </button>
+            </div>
           </section>
         </div>
       )}
@@ -2528,7 +2540,8 @@ function App() {
         </section>
       </div>}
       <CloudOptimizeModal prompt={cloudOptimizePrompt} isDarkTheme={isDarkTheme} onShrink={confirmCloudOptimize} onKeepLocal={keepCloudLocalOnly} />
-      {cloudSaveDialogOpen && <CloudSaveDialog isDarkTheme={isDarkTheme} initialName={cloudSessionRef.current.active && !cloudDetached ? (cloudSessionRef.current.name || "Cloud diagram") : (currentFile?.name || "Untitled drawing")} onClose={() => setCloudSaveDialogOpen(false)} onSave={saveDrawingToCloud} />}
+      {cloudSaveDialogOpen && <CloudSaveDialog isDarkTheme={isDarkTheme} initialName={cloudSessionRef.current.active && !cloudDetached ? (cloudSessionRef.current.name || "Cloud diagram") : (currentFile?.name || "Untitled drawing")} onClose={() => setCloudSaveDialogOpen(false)} onSave={saveDrawingToCloud} onOpenByodb={() => setByodbModalOpen(true)} />}
+      {byodbModalOpen && <DeveloperPostgresModal isDarkTheme={isDarkTheme} onClose={() => setByodbModalOpen(false)} onConnected={(info) => showToast(info?.mode === "custom_postgres" ? `Connected to Local Postgres (${info.url})` : "Switched to Local Browser storage", "success")} />}
       {designStudioOpen && (
         <CreateDesignScreen
           isDarkTheme={isDarkTheme}

@@ -88,10 +88,50 @@ export function clearWorkspaceCache() {
   try { window.localStorage.removeItem(CACHE_KEY); } catch { /* Ignore. */ }
 }
 
+function getCustomPostgresTarget() {
+  try {
+    if (typeof window === "undefined") return null;
+    if (window.localStorage.getItem("sketchizi_storage_mode") !== "custom_postgres") return null;
+    const url = (window.localStorage.getItem("sketchizi_custom_backend_url") || "http://localhost:8090").trim().replace(/\/+$/, "");
+    const dbUri = (window.localStorage.getItem("sketchizi_custom_db_config") || "").trim();
+    return { url, dbUri };
+  } catch {
+    return null;
+  }
+}
+
 async function request(path, { method = "GET", body, headers = {}, timeout } = {}) {
+  const customTarget = getCustomPostgresTarget();
   const isWrite = !["GET", "HEAD"].includes(method);
   let serialized;
   if (body !== undefined) serialized = JSON.stringify(body);
+  if (customTarget) {
+    const customHeaders = new Headers({ accept: "application/json", ...headers });
+    if (serialized !== undefined) customHeaders.set("content-type", "application/json");
+    if (customTarget.dbUri) customHeaders.set("X-Sketchizi-DB-Config", customTarget.dbUri);
+    let response;
+    try {
+      response = await fetch(`${customTarget.url}${PREFIX}${path}`, {
+        method,
+        cache: "no-store",
+        headers: customHeaders,
+        body: serialized,
+        signal: timeoutSignal(timeout),
+      });
+    } catch (error) {
+      throw requestFailure(error, "Local Postgres connector is unreachable. Check that http://localhost:8090 is running.");
+    }
+    if (!response.ok) {
+      const payload = await response.json().catch(() => null);
+      const error = new Error(payload?.error || `Local Postgres request failed (${response.status}).`);
+      error.status = response.status;
+      error.code = payload?.code || "workspace_request_failed";
+      error.payload = payload;
+      throw error;
+    }
+    if (response.status === 204) return null;
+    return response.json();
+  }
   const buildHeaders = async (forceToken) => {
     const requestHeaders = new Headers({ accept: "application/json", ...headers });
     if (serialized !== undefined) requestHeaders.set("content-type", "application/json");

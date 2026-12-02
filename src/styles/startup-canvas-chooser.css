@@ -227,3 +227,30 @@
   border-color: #059669;
   background: rgb(5 150 105 / 9%);
 }
+
+.startup-canvas-byodb-footer {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid rgb(148 163 184 / 14%);
+  display: flex;
+  justify-content: center;
+}
+.startup-canvas-byodb-link {
+  border: 0;
+  background: transparent;
+  color: var(--ui-muted, #94a3b8);
+  font: 500 12px/1.3 system-ui, sans-serif;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+.startup-canvas-byodb-link:hover,
+.startup-canvas-byodb-link:focus-visible {
+  color: var(--ui-text, #f1f5f9);
+  background: rgb(148 163 184 / 10%);
+  outline: none;
+}
+.app.theme-light .startup-canvas-byodb-link:hover {
+  color: #0f172a;
+}

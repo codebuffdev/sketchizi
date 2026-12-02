@@ -11,6 +11,7 @@ import { getCanvasBrowserTitle } from "../../features/files/documentTitle.js";
 import { getCommandPaletteShortcut } from "../../features/commands/platformShortcut.js";
 import { BROWSER_DRAFT_LABEL } from "../../features/workspace/tabCloudState.js";
 import { formatChapterShortLabel } from "../../features/workspace/chapterSequence.js";
+import { getActiveStorageMode, getCustomBackendConfig } from "../../services/storage/storageAdapter.js";
 
 const MENU_DEFINITIONS = [
   {
@@ -149,6 +150,48 @@ function runNativeEditAction(pattern) {
   return false;
 }
 
+function StorageStatusPill({ isAuthenticated, onClick }) {
+  const [mode, setMode] = useState(() => getActiveStorageMode());
+  useEffect(() => {
+    const sync = () => setMode(getActiveStorageMode());
+    window.addEventListener("sketchizi:storage-mode-changed", sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener("sketchizi:storage-mode-changed", sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+
+  let label = "Local Browser";
+  let icon = "💾";
+  let dot = false;
+  if (mode === "custom_postgres") {
+    const cfg = getCustomBackendConfig();
+    let port = ":8090";
+    try { const u = new URL(cfg.url); if (u.port) port = `:${u.port}`; } catch { /* ignore */ }
+    label = `Local Postgres ${port}`;
+    icon = "🐘";
+    dot = true;
+  } else if (isAuthenticated) {
+    label = "Neon Cloud";
+    icon = "☁️";
+  }
+
+  return (
+    <button
+      type="button"
+      className={`desktop-app-storage-pill is-${mode}`}
+      onClick={onClick}
+      title="Configure Storage & Developer Postgres Connector"
+      aria-label={`Active storage: ${label}. Click to configure`}
+    >
+      <span aria-hidden="true">{icon}</span>
+      <span>{label}</span>
+      {dot && <span className="desktop-app-storage-pill-dot" aria-hidden="true" />}
+    </button>
+  );
+}
+
 export default function DesktopAppHeader({
   commands,
   gridEnabled = false,
@@ -227,6 +270,7 @@ export default function DesktopAppHeader({
   onDownloadRecoveryBackup,
   onOpenExportStudio,
   onOpenTemplates,
+  onOpenByodbModal,
   onToggleMinimap,
   minimapOpen = false,
   isZenMode = false,
@@ -1120,6 +1164,7 @@ export default function DesktopAppHeader({
       </div>
 
       <div className="desktop-app-top-controls">
+        <StorageStatusPill isAuthenticated={isAuthenticated} onClick={() => { setOpenMenu(null); onBeforeOpenPanel?.(); onOpenByodbModal?.(); }} />
         {!activeIsTodoTab && canvasApi && (
           <CanvasZoomControl
             api={canvasApi}
