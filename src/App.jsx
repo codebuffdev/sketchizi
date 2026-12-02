@@ -2189,12 +2189,7 @@ function App() {
               </nav>
               <div className="tm-workspace">
                 <TaskManager isDarkTheme={isDarkTheme} canvasTabs={canvasTabs} onNavigateToCanvas={selectWorkspaceTab}
-                  legacyItems={canvasTabs.find((tab) => tab.id === activeWorkspaceTabId.slice(5))?.todoItems || []}
-                  getCanvasContext={() => {
-                    const tabId = activeWorkspaceTabId.slice(5);
-                    const tab = canvasTabs.find((t) => t.id === tabId);
-                    return { tabId, tabName: tab?.name || "canvas", elements: tabId === activeCanvasId ? (apiRef.current?.getSceneElements?.() || null) : null };
-                  }} />
+                  legacyItems={canvasTabs.find((tab) => tab.id === activeWorkspaceTabId.slice(5))?.todoItems || []} />
               </div>
             </>
           )}

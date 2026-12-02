@@ -14,6 +14,16 @@ export const PRIORITIES = [
 /** Eight one-hour blocks: 09:00-10:00 ... 16:00-17:00. */
 export const TIME_SLOTS = ["09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00"];
 export const POMODORO_MINUTES = 25;
+export const MIN_POMODORO_MINUTES = 1;
+export const MAX_POMODORO_MINUTES = 180;
+export const POMODORO_PRESETS = [15, 25, 45, 60];
+
+/** Whole minutes within 1-180; anything unusable falls back to the 25 minute default. */
+export function clampPomodoroMinutes(value) {
+  const n = Math.round(Number(value));
+  if (!Number.isFinite(n)) return POMODORO_MINUTES;
+  return Math.min(MAX_POMODORO_MINUTES, Math.max(MIN_POMODORO_MINUTES, n));
+}
 export const MAX_TITLE_LENGTH = 500;
 export const MAX_NOTES_LENGTH = 20000;
 export const SESSION_MODES = ["Pomodoro", "Stopwatch", "Focus"];

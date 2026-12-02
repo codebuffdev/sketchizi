@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import TaskDrawer from "./TaskDrawer.jsx";
+import { PriorityDropdown } from "./TaskParts.jsx";
 import { CanvasPreviewModal, CommandPalette, MapModal, Toast, ZenOverlay } from "./TaskOverlays.jsx";
 import { BoardView, GraphView, ListView } from "./TaskViews.jsx";
 import {
-  CalendarDays, Columns3, Flag, FolderKanban, List as ListIcon, ListChecks, Clock, MapIcon, Maximize, Plus, Search, Share2, SlidersHorizontal, Sparkles,
+  CalendarClock, CalendarDays, Columns3, Filter, Flag, List as ListIcon, ListChecks, Clock, MapIcon, Maximize, Plus, Search, Share2,
 } from "./icons.jsx";
-import { extractCanvasActionItems } from "./canvasActionItems.js";
 import { SMART_VIEWS, STATUSES, TIME_SLOTS, filterTasks, matchesSmartView, parseQuickAdd, summarize } from "./taskModel.js";
 import { taskActions, useTaskStore } from "./useTaskStore.js";
 
@@ -15,7 +15,8 @@ const VIEWS = [
   { id: "graph", label: "Graph", Icon: Share2 },
 ];
 const RAIL_ICONS = { all: ListChecks, today: CalendarDays, priority: Flag, "blocked-time": Clock };
-const isTypingTarget = (el) => Boolean(el?.closest?.("input, textarea, select, [contenteditable='true'], [contenteditable='']"));
+/** Elements that own the keyboard: text fields, and any open listbox trigger (e.g. the priority menu). */
+const isTypingTarget = (el) => Boolean(el?.closest?.("input, textarea, select, [contenteditable='true'], [contenteditable=''], [aria-haspopup='listbox'][aria-expanded='true']"));
 
 function SmartRail({ open, onHover, active, onSelect, counts }) {
   return (
@@ -59,8 +60,7 @@ function QuickAdd({ onAdd }) {
           {parsed.dueDate && <b>{parsed.dueDate}</b>}
         </span>
       )}
-      <button type="button" className={`tm-pri-cycle tm-pri-${priority}`} title="Default priority (click to cycle)" aria-label={`Default priority P${priority}. Click to change`}
-        onClick={() => setPriority((p) => (p + 1) % 4)}>P{priority}</button>
+      <PriorityDropdown value={priority} onChange={setPriority} label="Default priority" />
       <button type="submit" className="tm-btn is-primary" disabled={!parsed}>Add</button>
     </form>
   );
@@ -91,7 +91,7 @@ function TimeStrip({ tasks, focusTask, onNotice }) {
   );
 }
 
-export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNavigateToCanvas, getCanvasContext, legacyItems }) {
+export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNavigateToCanvas, legacyItems }) {
   const tasks = useTaskStore((s) => s.tasks);
   const edges = useTaskStore((s) => s.edges);
   const view = useTaskStore((s) => s.prefs.view);
@@ -104,6 +104,7 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
   const [drawerId, setDrawerId] = useState(null);
   const [expandedIds, setExpandedIds] = useState(() => new Set());
   const [completedOpen, setCompletedOpen] = useState(false);
+  const [graphShowCompleted, setGraphShowCompleted] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   const [zenOpen, setZenOpen] = useState(false);
@@ -131,10 +132,10 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
   // Keyboard navigation order mirrors what is on screen.
   const navIds = useMemo(() => {
     if (view === "board") return STATUSES.flatMap((s) => visible.filter((t) => t.status === s).map((t) => t.id));
-    if (view === "graph") return visible.map((t) => t.id);
+    if (view === "graph") return visible.filter((t) => graphShowCompleted || t.status !== "DONE").map((t) => t.id);
     const active = visible.filter((t) => t.status !== "DONE");
     return [...active, ...(completedOpen ? visible.filter((t) => t.status === "DONE") : [])].map((t) => t.id);
-  }, [visible, view, completedOpen]);
+  }, [visible, view, completedOpen, graphShowCompleted]);
 
   const stateRef = useRef({});
   stateRef.current = { navIds, focusId, drawerId, paletteOpen, mapOpen, zenOpen, preview };
@@ -188,17 +189,6 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
     if (!matchesSmartView(task, smartView, Date.now())) notice("Added — hidden by the current filter");
   };
 
-  const syncFromCanvas = () => {
-    const ctx = getCanvasContext?.();
-    if (!ctx || !Array.isArray(ctx.elements)) { notice("The canvas isn't ready yet"); return; }
-    const items = extractCanvasActionItems(ctx.elements, { tabId: ctx.tabId, existing: tasks });
-    if (!items.length) { notice(ctx.elements.length ? "No new architecture nodes to turn into tasks" : "This canvas has no nodes yet"); return; }
-    const created = taskActions.prependTasks(items);
-    setSmartView("all");
-    setFocusId(created[0].id);
-    notice(`Added ${created.length} action item${created.length === 1 ? "" : "s"} from “${ctx.tabName || "canvas"}”`);
-  };
-
   const jumpToTask = (id) => {
     const task = tasks.find((t) => t.id === id);
     setPaletteOpen(false);
@@ -233,17 +223,16 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
             <p>{left} {left === 1 ? "task" : "tasks"} left{smartView !== "all" && <> · showing {SMART_VIEWS.find((v) => v.id === smartView).label}</>}</p>
           </div>
           <div className="tm-toolbar">
-            <button type="button" className={`tm-pill-btn${railPinned ? " is-active" : ""}`} onClick={() => setRailPinned((p) => !p)} aria-pressed={railPinned} aria-label="Toggle smart views" title="Smart views">
-              <SlidersHorizontal size={15} />
+            <button type="button" className={`tm-pill-btn${railPinned ? " is-active" : ""}`} onClick={() => setRailPinned((p) => !p)} aria-pressed={railPinned}
+              title="Show smart views: All, Today, Priority, Time-Blocked">
+              <Filter size={14} /><span>Filters</span>{smartView !== "all" && <i className="tm-pill-dot" role="img" aria-label="Filter active" />}
             </button>
-            <button type="button" className="tm-pill-btn" onClick={() => setPaletteOpen(true)} aria-label="Open command palette" title="Command palette">
+            <button type="button" className="tm-pill-btn" onClick={() => setPaletteOpen(true)} title="Search tasks (Cmd/Ctrl+K)">
               <Search size={14} /><kbd>⌘K</kbd>
             </button>
-            <button type="button" className={`tm-pill-btn${stripOpen ? " is-active" : ""}`} onClick={() => setStripOpen((o) => !o)} aria-pressed={stripOpen} aria-label="Toggle daily time blocks" title="Daily time blocks">
-              <FolderKanban size={15} />
-            </button>
-            <button type="button" className="tm-pill-btn is-ai" onClick={syncFromCanvas} title="Extract action items from this canvas's architecture">
-              <Sparkles size={14} /><span>AI</span>
+            <button type="button" className={`tm-pill-btn${stripOpen ? " is-active" : ""}`} onClick={() => setStripOpen((o) => !o)} aria-pressed={stripOpen}
+              title="Show the daily time-block schedule">
+              <CalendarClock size={14} /><span>Schedule</span>
             </button>
           </div>
         </header>
@@ -270,7 +259,10 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
             onToggleExpand={toggleExpand} emptyMessage={emptyMessage} />
         )}
         {view === "board" && <BoardView {...viewProps} />}
-        {view === "graph" && <GraphView {...viewProps} onNotice={notice} />}
+        {view === "graph" && (
+          <GraphView {...viewProps} tasks={graphShowCompleted ? visible : visible.filter((t) => t.status !== "DONE")} onNotice={notice}
+            showCompleted={graphShowCompleted} completedCount={visible.filter((t) => t.status === "DONE").length} onToggleCompleted={() => setGraphShowCompleted((v) => !v)} />
+        )}
 
         <p className="tm-shortcuts" aria-hidden="true"><kbd>J</kbd><kbd>K</kbd> move · <kbd>X</kbd> complete · <kbd>1</kbd>–<kbd>4</kbd> priority · <kbd>T</kbd> timer · <kbd>Enter</kbd> open</p>
       </main>

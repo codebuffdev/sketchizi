@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Pause, Play, Plus, Trash2, X } from "./icons.jsx";
-import { CanvasPill, CheckCircle } from "./TaskParts.jsx";
+import { CanvasPill, CheckCircle, PomodoroDurationPicker, PriorityDropdown } from "./TaskParts.jsx";
 import {
-  MAX_TITLE_LENGTH, POMODORO_MINUTES, PRIORITIES, STATUSES, STATUS_LABELS, formatClock, formatMinutes, getBlockers, localDateString,
+  MAX_TITLE_LENGTH, STATUSES, STATUS_LABELS, formatClock, formatMinutes, getBlockers, localDateString,
 } from "./taskModel.js";
 import { timerDisplayMs } from "./taskTimer.js";
 import { taskActions, useNow, useTaskStore } from "./useTaskStore.js";
@@ -50,7 +50,7 @@ export default function TaskDrawer({ task, tasks, edges, onClose, onOpenCanvas, 
   const addSub = (event) => { event.preventDefault(); taskActions.addSubtask(task.id, subDraft); setSubDraft(""); };
 
   const otherTimerBusy = timer.taskId && timer.taskId !== task.id && (timer.running || timer.elapsedMs > 0);
-  const shown = active ? formatClock(timerDisplayMs(timer, now)) : formatClock(timer.mode === "Pomodoro" ? POMODORO_MINUTES * 60000 : 0);
+  const shown = active ? formatClock(timerDisplayMs(timer, now)) : formatClock(timer.mode === "Pomodoro" ? timer.pomodoroMinutes * 60000 : 0);
   const blockers = getBlockers(task.id, tasks, edges);
   const incoming = edges.filter((e) => e.to === task.id);
   const byId = new Map(tasks.map((t) => [t.id, t]));
@@ -80,9 +80,12 @@ export default function TaskDrawer({ task, tasks, edges, onClose, onOpenCanvas, 
               {["Pomodoro", "Stopwatch"].map((mode) => (
                 <button key={mode} type="button" className={timer.mode === mode ? "is-active" : ""} aria-pressed={timer.mode === mode}
                   disabled={Boolean(otherTimerBusy)} title={otherTimerBusy ? "The timer is busy on another task" : undefined}
-                  onClick={() => taskActions.setTimerMode(mode)}>{mode === "Pomodoro" ? `Pomodoro ${POMODORO_MINUTES}m` : "Stopwatch"}</button>
+                  onClick={() => taskActions.setTimerMode(mode)}>{mode === "Pomodoro" ? `Pomodoro ${timer.pomodoroMinutes}m` : "Stopwatch"}</button>
               ))}
             </div>
+            {timer.mode === "Pomodoro" && (
+              <PomodoroDurationPicker minutes={timer.pomodoroMinutes} disabled={Boolean(otherTimerBusy)} onChange={taskActions.setPomodoroMinutes} />
+            )}
             <div className="tm-timer-row">
               <span className="tm-timer-time">{shown}</span>
               <button type="button" className={`tm-btn${running ? "" : " is-primary"}`} disabled={done} onClick={() => taskActions.toggleTimer(task.id)}>
@@ -103,11 +106,9 @@ export default function TaskDrawer({ task, tasks, edges, onClose, onOpenCanvas, 
                 {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
               </select>
             </label>
-            <label><span>Priority</span>
-              <select className="tm-input" value={task.priority} onChange={(e) => taskActions.setPriority(task.id, Number(e.target.value))}>
-                {PRIORITIES.map((p) => <option key={p.value} value={p.value}>{p.label} · {p.name}</option>)}
-              </select>
-            </label>
+            <div className="tm-field"><span>Priority</span>
+              <PriorityDropdown variant="field" value={task.priority} onChange={(p) => taskActions.setPriority(task.id, p)} />
+            </div>
             <label><span>Due</span>
               <select className="tm-input" value={dueSelect} onChange={(e) => taskActions.setDueDate(task.id, e.target.value === "custom" ? localDateString() : e.target.value)}>
                 <option value="">None</option><option value="Today">Today</option><option value="Tomorrow">Tomorrow</option><option value="custom">Pick a date…</option>

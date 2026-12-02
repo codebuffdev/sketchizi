@@ -34,3 +34,9 @@ export const CalendarDays = make("CalendarDays", <><path d="M8 2v4" /><path d="M
 export const Flag = make("Flag", <><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><line x1="4" x2="4" y1="22" y2="15" /></>);
 export const Clock = make("Clock", <><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></>);
 export const Lock = make("Lock", <><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></>);
+export const Flame = make("Flame", <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />);
+export const ArrowUp = make("ArrowUp", <><path d="m5 12 7-7 7 7" /><path d="M12 19V5" /></>);
+export const ArrowDown = make("ArrowDown", <><path d="M12 5v14" /><path d="m19 12-7 7-7-7" /></>);
+export const CircleDot = make("CircleDot", <><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="1" /></>);
+export const Filter = make("Filter", <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />);
+export const CalendarClock = make("CalendarClock", <><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5" /><path d="M16 2v4" /><path d="M8 2v4" /><path d="M3 10h5" /><path d="M17.5 17.5 16 16.3V14" /><circle cx="16" cy="16" r="6" /></>);

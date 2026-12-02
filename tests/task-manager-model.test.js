@@ -231,3 +231,69 @@ test("store: prependTasks puts new items first", () => {
   store.actions.prependTasks([{ title: "n1" }, { title: "n2" }]);
   assert.deepEqual(store.getState().tasks.map((t) => t.title), ["n1", "n2", "existing"]);
 });
+
+test("pomodoro length: defaults to 25, clamps to 1-180, survives reload", async () => {
+  const { clampPomodoroMinutes } = await import("../src/features/tasks/taskModel.js");
+  assert.deepEqual([clampPomodoroMinutes(0), clampPomodoroMinutes(500), clampPomodoroMinutes("abc"), clampPomodoroMinutes(7.6), clampPomodoroMinutes(undefined)], [1, 180, 25, 8, 25]);
+  const ctx = build();
+  assert.equal(ctx.store.getState().timer.pomodoroMinutes, 25);
+  ctx.store.actions.setPomodoroMinutes(50);
+  assert.equal(createTaskStore({ storage: ctx.storage, now: ctx.now }).getState().timer.pomodoroMinutes, 50);
+  ctx.store.actions.setPomodoroMinutes(9999);
+  assert.equal(ctx.store.getState().timer.pomodoroMinutes, 180);
+});
+
+test("pomodoro length: drives countdown, ring progress, completion and logged minutes", () => {
+  const { store, now } = build();
+  const a = store.actions.addTask({ title: "A" });
+  store.actions.setPomodoroMinutes(45);
+  store.actions.startTimer(a.id);
+  assert.equal(timerDisplayMs(store.getState().timer, now()), 45 * MIN);
+  now.advance(15 * MIN);
+  assert.ok(Math.abs(timerProgress(store.getState().timer, now()) - 1 / 3) < 1e-9);
+  store.actions.tick();
+  assert.equal(store.getState().timer.running, true, "25 minutes in is not done for a 45 minute pomodoro");
+  now.advance(30 * MIN);
+  store.actions.tick();
+  const t = store.getState().tasks[0];
+  assert.deepEqual([t.focusMinutes, t.pomodorosCompleted, t.sessions[0].duration], [45, 1, 45]);
+  assert.equal(store.getState().timer.pomodoroMinutes, 45, "length is kept after a pomodoro finishes");
+});
+
+test("pomodoro length: reset uses the new length; changing it mid-run settles and restarts", () => {
+  const { store, now } = build();
+  const a = store.actions.addTask({ title: "A" });
+  store.actions.startTimer(a.id);
+  now.advance(5 * MIN);
+  store.actions.setPomodoroMinutes(15);
+  let s = store.getState();
+  assert.deepEqual([s.timer.running, s.timer.elapsedMs, s.tasks[0].focusMinutes], [false, 0, 5]);
+  assert.equal(timerDisplayMs(s.timer, now()), 15 * MIN);
+  store.actions.startTimer(a.id);
+  now.advance(2 * MIN);
+  store.actions.resetTimer();
+  assert.equal(timerDisplayMs(store.getState().timer, now()), 15 * MIN);
+});
+
+test("delete: purges the task, every edge touching it, and never leaves orphan wires", () => {
+  const { store } = build();
+  const [a, b, c] = ["A", "B", "C"].map((title) => store.actions.addTask({ title }));
+  store.actions.connect(a.id, b.id);
+  store.actions.connect(b.id, c.id);
+  store.actions.connect(a.id, c.id);
+  store.actions.deleteTask(b.id);
+  const s = store.getState();
+  assert.deepEqual(s.tasks.map((t) => t.title), ["A", "C"]);
+  assert.deepEqual(s.edges.map((e) => [e.from, e.to]), [[a.id, c.id]]);
+  store.actions.deleteTask(a.id);
+  assert.equal(store.getState().edges.length, 0);
+});
+
+test("clear completed removes done tasks and their wires", () => {
+  const { store } = build();
+  const [a, b] = ["A", "B"].map((title) => store.actions.addTask({ title }));
+  store.actions.connect(a.id, b.id);
+  store.actions.setStatus(a.id, "DONE");
+  store.actions.clearCompleted();
+  assert.deepEqual([store.getState().tasks.length, store.getState().edges.length], [1, 0]);
+});

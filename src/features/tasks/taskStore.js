@@ -3,7 +3,7 @@ import {
   removeTaskAndEdges, tasksFromLegacyTodos,
 } from "./taskModel.js";
 import {
-  IDLE_TIMER, completeActiveTask, normalizeTimer, pauseTimer, releaseTimerFor, resetTimer, setTimerMode, startTimer, tickTimer, toggleTimer,
+  IDLE_TIMER, completeActiveTask, normalizeTimer, pauseTimer, releaseTimerFor, resetTimer, setPomodoroMinutes, setTimerMode, startTimer, tickTimer, toggleTimer,
 } from "./taskTimer.js";
 
 /**
@@ -73,7 +73,9 @@ export function createTaskStore({ storage = null, now = () => Date.now(), random
     deleteTask(id) {
       update((s) => {
         const released = releaseTimerFor(s, id, now(), { log: false });
-        return { ...released, ...removeTaskAndEdges(released.tasks, released.edges, id) };
+        const { tasks, edges } = removeTaskAndEdges(released.tasks, released.edges, id);
+        const alive = new Set(tasks.map((t) => t.id));
+        return { ...released, tasks, edges: edges.filter((e) => alive.has(e.from) && alive.has(e.to)) };
       });
     },
     setStatus(id, status) {
@@ -124,6 +126,7 @@ export function createTaskStore({ storage = null, now = () => Date.now(), random
     pauseTimer() { update((s) => pauseTimer(s, now())); },
     toggleTimer(id) { update((s) => toggleTimer(s, id, now())); },
     resetTimer() { update((s) => resetTimer(s)); },
+    setPomodoroMinutes(minutes) { update((s) => setPomodoroMinutes(s, minutes, now())); },
     setTimerMode(mode) { update((s) => setTimerMode(s, mode, now())); },
     completeActiveTask() { update((s) => completeActiveTask(s, now())); },
     tick() {

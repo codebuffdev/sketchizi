@@ -136,7 +136,7 @@ export function BoardView({ tasks, allTasks, edges, focusId, onFocus, onOpen, on
 const GRAPH_PAD = 80;
 const DRAG_THRESHOLD = 4;
 
-export function GraphView({ tasks, allTasks, edges, focusId, onFocus, onOpen, onNotice }) {
+export function GraphView({ tasks, allTasks, edges, focusId, onFocus, onOpen, onNotice, showCompleted, completedCount, onToggleCompleted }) {
   const canvasRef = useRef(null);
   const [drag, setDrag] = useState(null);       // {id, x, y}
   const [wiring, setWiring] = useState(null);   // {from, armed, x, y}
@@ -160,6 +160,9 @@ export function GraphView({ tasks, allTasks, edges, focusId, onFocus, onOpen, on
     const rect = canvasRef.current.getBoundingClientRect();
     return { x: clientX - rect.left, y: clientY - rect.top };
   };
+
+  // A wire in progress is dropped if its source task is deleted/completed/hidden meanwhile.
+  useEffect(() => { if (wiring && !visible.has(wiring.from)) setWiring(null); }, [wiring, visible]);
 
   const validTargets = useMemo(() => {
     if (!wiring) return null;
@@ -241,7 +244,19 @@ export function GraphView({ tasks, allTasks, edges, focusId, onFocus, onOpen, on
   const portIn = (t) => { const p = posOf(t); return { x: p.x, y: p.y + GRAPH_CARD_HEIGHT / 2 }; };
   const wireFrom = wiring ? visible.get(wiring.from) : null;
 
+  const toggleNodeDone = (task) => {
+    if (task.status !== "DONE" && !showCompleted) onNotice("Completed — hidden from the graph. Use “Show completed” to see it.");
+    taskActions.toggleDone(task.id);
+  };
+
   return (
+    <div className="tm-graph-wrap">
+    <div className="tm-graph-toolbar">
+      <span>{tasks.length} {tasks.length === 1 ? "task" : "tasks"} · {edgesToDraw.length} {edgesToDraw.length === 1 ? "dependency" : "dependencies"}</span>
+      <button type="button" className={`tm-chip${showCompleted ? " is-active" : ""}`} aria-pressed={showCompleted} onClick={onToggleCompleted}>
+        {showCompleted ? "Hide completed" : "Show completed"}{completedCount > 0 && <em>{completedCount}</em>}
+      </button>
+    </div>
     <div className="tm-graph" aria-label="Dependency graph">
       <div className="tm-graph-canvas" ref={canvasRef} style={{ width: `max(100%, ${size.w}px)`, height: size.h }}
         onPointerDown={(e) => { if (e.target === e.currentTarget || e.target.tagName === "svg") setWiring((w) => (w?.armed ? null : w)); }}>
@@ -280,7 +295,7 @@ export function GraphView({ tasks, allTasks, edges, focusId, onFocus, onOpen, on
               onClick={(e) => { if (e.target.closest?.("[data-port]")) return; if (suppressOpen.current) { suppressOpen.current = false; return; } if (wiringRef.current?.armed) return; onFocus(task.id); onOpen(task.id); }}>
               <span data-port="in" className={`tm-port tm-port-in${wiring && valid ? " is-active" : ""}`} title="Input: tasks that must finish first" />
               <div className="tm-node-top">
-                <CheckCircle done={task.status === "DONE"} label={`Mark ${task.title} ${task.status === "DONE" ? "incomplete" : "complete"}`} onToggle={() => taskActions.toggleDone(task.id)} />
+                <CheckCircle done={task.status === "DONE"} label={`Mark ${task.title} ${task.status === "DONE" ? "incomplete" : "complete"}`} onToggle={() => toggleNodeDone(task)} />
                 <span className="tm-node-title" title={task.title}>{task.title}</span>
               </div>
               <div className="tm-node-bottom">
@@ -295,11 +310,12 @@ export function GraphView({ tasks, allTasks, edges, focusId, onFocus, onOpen, on
             </div>
           );
         })}
-        {!tasks.length && <div className="tm-graph-empty">No tasks in this view</div>}
+        {!tasks.length && <div className="tm-graph-empty">{completedCount && !showCompleted ? "All tasks are completed" : "No active tasks"}</div>}
       </div>
       <p className="tm-graph-hint">
         {wiring?.armed ? "Now click the task that depends on it · Esc to cancel" : "Drag from a right port to another card, or click a port then a target · click a wire to remove it"}
       </p>
+    </div>
     </div>
   );
 }

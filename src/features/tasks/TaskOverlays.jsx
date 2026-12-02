@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Infinity as InfinityIcon, Pause, Play, RotateCcw, Search, X } from "./icons.jsx";
-import { PriorityBadge } from "./TaskParts.jsx";
-import { POMODORO_MINUTES, STATUS_LABELS, formatClock, formatMinutes, searchTasks } from "./taskModel.js";
+import { PomodoroDurationPicker, PriorityBadge } from "./TaskParts.jsx";
+import { STATUS_LABELS, formatClock, formatMinutes, searchTasks } from "./taskModel.js";
 import { timerDisplayMs, timerProgress } from "./taskTimer.js";
 import { taskActions, useNow, useTaskStore } from "./useTaskStore.js";
 
@@ -112,7 +112,7 @@ export function ZenOverlay({ tasks, fallbackTaskId, isDarkTheme, onClose }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   const progress = active ? timerProgress(timer, now) : 0;
-  const display = active ? timerDisplayMs(timer, now) : (timer.mode === "Pomodoro" ? POMODORO_MINUTES * 60000 : 0);
+  const display = active ? timerDisplayMs(timer, now) : (timer.mode === "Pomodoro" ? timer.pomodoroMinutes * 60000 : 0);
   return (
     <div className={`tm-zen tm-theme${isDarkTheme ? " is-dark" : ""}`} role="dialog" aria-modal="true" aria-label="Zen focus">
       <button type="button" className="tm-icon-btn tm-zen-close" onClick={onClose} aria-label="Exit Zen focus"><X size={18} /></button>
@@ -128,13 +128,17 @@ export function ZenOverlay({ tasks, fallbackTaskId, isDarkTheme, onClose }) {
             </svg>
             <span className="tm-zen-time">{formatClock(display)}</span>
           </div>
+          {timer.mode === "Pomodoro" && (
+            <PomodoroDurationPicker minutes={timer.pomodoroMinutes} onChange={taskActions.setPomodoroMinutes} compact
+              disabled={Boolean(timer.taskId && timer.taskId !== task.id)} />
+          )}
           <div className="tm-zen-controls">
             <button type="button" className="tm-btn is-primary is-large" onClick={() => taskActions.toggleTimer(task.id)}>
               {running ? <><Pause size={16} fill="currentColor" /> Pause</> : <><Play size={16} fill="currentColor" /> {active ? "Resume" : "Start"}</>}
             </button>
             <button type="button" className="tm-btn is-large" onClick={() => taskActions.resetTimer()} disabled={!active}><RotateCcw size={15} /> Reset</button>
           </div>
-          <p className="tm-zen-hint">{timer.mode === "Pomodoro" ? `${POMODORO_MINUTES}-minute Pomodoro` : "Stopwatch"} · Esc to exit</p>
+          <p className="tm-zen-hint">{timer.mode === "Pomodoro" ? `${timer.pomodoroMinutes}-minute Pomodoro` : "Stopwatch"} · Esc to exit</p>
         </>
       ) : (
         <>
