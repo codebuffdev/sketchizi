@@ -176,6 +176,23 @@
   margin: 0;
 }
 
+/* ROOT-CAUSE FIX for the rounded "pill" outline.
+   The pill is not drawn by Excalidraw: it is the app-wide focus rule in styles.css
+   (".app :is(..., textarea, ...):focus-visible" => outline 2px + 3px offset + 2px box-shadow ring +
+   border-radius 8px, all !important) plus the dark-theme twin in ui-modernization.css. Any focused
+   textarea matches it, including the canvas text editor. That selector scores (0,4,0), so these
+   selectors score (0,5,0) to win, whatever the cascade order. The one drawn box is the frame above. */
+.app .excalidraw .excalidraw-textEditorContainer,
+.app .excalidraw .excalidraw-textEditorContainer :is(textarea, .excalidraw-wysiwyg, .sketchizi-runs-editor),
+.app .excalidraw .excalidraw-textEditorContainer :is(textarea, .excalidraw-wysiwyg, .sketchizi-runs-editor):is(:focus, :focus-visible, :active) {
+  border: 0 !important;
+  border-radius: 2px !important;
+  outline: none !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+
 /* Caret + selection: forced steel-mist treatment for the textarea and the rich-text runs editor
    (the visible editor while the textarea is the hidden model). */
 .excalidraw.theme--dark .excalidraw-textEditorContainer textarea,

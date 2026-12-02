@@ -95,6 +95,27 @@ function setStyle(node, key, value) {
   if (node.style.getPropertyValue(key) !== value) node.style.setProperty(key, value);
 }
 
+// Runtime twin of the CSS override: Excalidraw writes inline styles on the textarea at mount and on
+// every resize, and the app-wide focus-visible rule adds an outline + ring + 8px radius. Inline
+// !important beats both, and sync() re-runs whenever the textarea's style attribute changes.
+// Only the frame draws the box, so the textarea and its container keep no border of their own.
+const NEUTRAL_EDITOR_STYLE = [
+  ["border", "0"],
+  ["border-radius", "2px"],
+  ["outline", "none"],
+  ["box-shadow", "none"],
+  ["background", "transparent"],
+];
+
+export function enforceDraftingEditorStyle(node) {
+  if (!node?.style) return;
+  for (const [key, value] of NEUTRAL_EDITOR_STYLE) {
+    if (node.style.getPropertyValue(key) !== value || node.style.getPropertyPriority(key) !== "important") {
+      node.style.setProperty(key, value, "important");
+    }
+  }
+}
+
 function sync(root, apiRef) {
   const textarea = root.querySelector(EDITOR_SELECTOR);
   if (!textarea) {
@@ -108,6 +129,8 @@ function sync(root, apiRef) {
     : null;
   const ink = safeInk(element?.strokeColor ?? textarea.style.color);
   const frame = ensureFrame(textarea);
+  enforceDraftingEditorStyle(textarea);
+  enforceDraftingEditorStyle(textarea.parentElement);
   // offset* ignore rotation; the textarea's own transform is mirrored below so a rotated box stays framed.
   const box = computeFrameBox({
     left: textarea.offsetLeft,
@@ -168,6 +191,9 @@ export function attachTextEditorFrame({ root, apiRef }) {
   tree?.observe(root, { childList: true, subtree: true });
   const onInput = (event) => { if (event.target?.matches?.(EDITOR_SELECTOR)) schedule(); };
   root.addEventListener("input", onInput, true);
+  // Focus is what switches on the app-wide :focus-visible outline: re-assert right away.
+  const onFocus = (event) => { if (event.target?.matches?.(EDITOR_SELECTOR)) schedule(); };
+  root.addEventListener("focusin", onFocus, true);
   const unsubscribe = apiRef?.current?.onChange?.(schedule);
   watch();
   schedule();
@@ -177,6 +203,7 @@ export function attachTextEditorFrame({ root, apiRef }) {
     tree?.disconnect();
     observers.forEach((observer) => observer.disconnect());
     root.removeEventListener("input", onInput, true);
+    root.removeEventListener("focusin", onFocus, true);
     if (typeof unsubscribe === "function") unsubscribe();
     root.querySelectorAll(`.${FRAME_CLASS}`).forEach((node) => node.remove());
   };

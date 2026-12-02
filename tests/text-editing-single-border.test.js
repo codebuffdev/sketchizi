@@ -80,3 +80,33 @@ caretTest("caret is forced to #f8fafc (dark) / #0f172a (light)", () => {
   // Inside Excalidraw's invert filter the stored value is the inverse of what is displayed.
   caretAssert.equal(resolveCaretColor({ isDark: true, filtered: true }), "#0f172a");
 });
+
+test("pill outline root cause: the editor override outranks the app-wide textarea focus-visible rule", () => {
+  const globalFocus = read("src/styles.css");
+  assert.match(globalFocus, /\.app :is\(button, \[role="button"\], a\[href\], input, select, textarea, \[tabindex\]:not\(\[tabindex="-1"\]\)\):focus-visible/);
+  const override = css.match(/ROOT-CAUSE FIX[\s\S]*?\*\/\s*([\s\S]*?\{[^}]*\})/)[1];
+  assert.match(override, /\.app \.excalidraw \.excalidraw-textEditorContainer :is\(textarea, \.excalidraw-wysiwyg, \.sketchizi-runs-editor\):is\(:focus, :focus-visible, :active\)/);
+  for (const rule of [/border: 0 !important/, /border-radius: 2px !important/, /outline: none !important/, /box-shadow: none !important/, /background: transparent !important/]) {
+    assert.match(override, rule);
+  }
+});
+
+test("runtime enforcement sets inline !important styles on the textarea and its container", async () => {
+  const { enforceDraftingEditorStyle } = await import("../src/features/canvas/textEditorFrame.js");
+  const store = new Map();
+  const node = { style: {
+    getPropertyValue: (k) => store.get(k)?.value ?? "",
+    getPropertyPriority: (k) => store.get(k)?.priority ?? "",
+    setProperty: (k, v, p = "") => store.set(k, { value: v, priority: p }),
+  } };
+  enforceDraftingEditorStyle(node);
+  for (const [key, value] of [["border", "0"], ["border-radius", "2px"], ["outline", "none"], ["box-shadow", "none"], ["background", "transparent"]]) {
+    assert.deepEqual(store.get(key), { value, priority: "important" }, key);
+  }
+  const before = new Map(store);
+  enforceDraftingEditorStyle(node);
+  assert.deepEqual([...store], [...before]);
+  const src = read("src/features/canvas/textEditorFrame.js");
+  assert.ok(src.includes("enforceDraftingEditorStyle(textarea.parentElement)"));
+  assert.ok(src.includes('"focusin"'));
+});
