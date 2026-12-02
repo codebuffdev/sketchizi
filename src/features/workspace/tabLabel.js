@@ -21,3 +21,13 @@ export function findDuplicateTabName(tabs, name, excludeId = null) {
     && String(tab.name ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase() === normalized
   ) || null;
 }
+
+/**
+ * What a tab is called on screen. Storyboards were shipped as "Frames" (`type`/`mode` "frames" stays the stored
+ * identifier so saved and cloud files keep loading), so an old auto-named "Frames 3" tab reads "Storyboard 3".
+ */
+export function getTabLabel(tab) {
+  const name = typeof tab?.name === "string" ? tab.name : String(tab?.name ?? "");
+  const isStoryboard = tab?.type === "frames" || tab?.mode === "frames";
+  return isStoryboard ? name.replace(/^Frames (\d+)$/, "Storyboard $1") : name;
+}

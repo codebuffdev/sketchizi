@@ -881,6 +881,12 @@ function App() {
   const chooseStartupCanvas = useCallback((mode) => {
     const hadCanvasTab = canvasTabsRef.current.length > 0;
     startupChoiceMadeRef.current = true;
+    // Storyboards always opens its own tab (stored as "frames") with Frame 1 centred; no throwaway blank canvas first.
+    if (mode === "storyboards") {
+      setStartupChooserOpen(false);
+      createCanvasTab({ type: "frames" });
+      return;
+    }
     // Closing the final tab leaves the workspace empty. Create a fresh canvas
     // when the user makes their next startup-canvas choice.
     if (canvasTabsRef.current.length === 0) createCanvasTab({ type: mode === "pages" ? "pages" : "canvas" });
@@ -915,7 +921,7 @@ function App() {
   useEffect(() => {
     const handleWorkspaceCanvasChoice = (event) => {
       const mode = event.detail?.mode;
-      if (mode === "infinite" || mode === "pages" || mode === "todo" || mode === "system-design") chooseStartupCanvas(mode);
+      if (mode === "infinite" || mode === "pages" || mode === "todo" || mode === "system-design" || mode === "storyboards") chooseStartupCanvas(mode);
     };
     window.addEventListener("sketchizi:workspace-canvas-choice", handleWorkspaceCanvasChoice);
     return () => window.removeEventListener("sketchizi:workspace-canvas-choice", handleWorkspaceCanvasChoice);
@@ -2302,6 +2308,10 @@ function App() {
               <button type="button" className="startup-canvas-option startup-canvas-option-system-design" onClick={() => chooseStartupCanvas("system-design")}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></svg>
                 <span>System Design</span>
+              </button>
+              <button type="button" className="startup-canvas-option startup-canvas-option-storyboards" onClick={() => chooseStartupCanvas("storyboards")}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="11" rx="1.5"/><path d="M3 19.5h4.5M9.75 19.5h4.5M16.5 19.5H21"/></svg>
+                <span>Storyboards</span>
               </button>
             </div>
             {closedTabs.length > 0 && (

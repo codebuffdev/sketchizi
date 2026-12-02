@@ -467,11 +467,13 @@ export function useWorkspaceTabs({
     const requestedMode = requestedType === "canvas" ? "infinity" : requestedType;
     const isSystemDesignTab = requestedMode === "system-design";
     const isFramesTab = requestedMode === "frames";
-    // A Frames board opens with "Frame 1" centred in the viewport instead of an empty void.
+    // Storyboards keep their own counter; legacy "Frames N" tabs count too so numbers never repeat.
+    const nextStoryboardNumber = currentTabs.reduce((max, tab) => Math.max(max, Number(String(tab.name || "").match(/^(?:Frames|Storyboards?) (\d+)$/)?.[1] || 0)), 0) + 1;
+    // A Storyboards (stored as "frames") board opens with "Frame 1" centred in the viewport instead of an empty void.
     const framesScaffold = isFramesTab ? createFramesScaffold(apiRef.current?.getAppState?.() || {}) : null;
     const nextTab = {
       id,
-      name: requestedName || (isPagesTab ? `Page ${nextNumber}` : isSystemDesignTab ? `System Design ${nextNumber}` : isFramesTab ? `Frames ${nextNumber}` : `Canvas ${nextNumber}`),
+      name: requestedName || (isPagesTab ? `Page ${nextNumber}` : isSystemDesignTab ? `System Design ${nextNumber}` : isFramesTab ? `Storyboard ${nextStoryboardNumber}` : `Canvas ${nextNumber}`),
       type: isPagesTab ? "pages" : requestedType,
       mode: requestedMode,
       ...createTabDates(), todoItems: [], todoTabOpen: false, todoTabActive: false, dirty: false,

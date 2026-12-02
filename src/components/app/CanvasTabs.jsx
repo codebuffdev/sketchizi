@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { getTabDisplayName } from "../../features/workspace/tabLabel.js";
+import { getTabDisplayName, getTabLabel } from "../../features/workspace/tabLabel.js";
 import { describeTabSync, getTabStatusClass } from "../../features/workspace/tabCloudState.js";
 import { countLiveElements, describeClosedAt } from "../../features/workspace/closedTabs.js";
 import WorkspaceModeIcon from "../../features/workspace/WorkspaceModeIcon.jsx";
@@ -22,7 +22,7 @@ const NEW_CANVAS_OPTIONS = [
   { mode: "infinity", type: "canvas", title: "Infinity", subtitle: "Unbounded freeform whiteboard" },
   { mode: "pages", type: "pages", title: "Pages", subtitle: "Structured chapter-based document" },
   { mode: "system-design", type: "system-design", title: "System Design", subtitle: "Architecture diagrams and simulation" },
-  { mode: "frames", type: "frames", title: "Frames", subtitle: "Frame-based boards & step-by-step walkthroughs" },
+  { mode: "frames", type: "frames", title: "Storyboards", subtitle: "Sequence multi-frame boards & step-by-step walkthroughs" },
 ];
 
 function TodoGlyph() {
@@ -102,7 +102,9 @@ function TabSwitcherHud({ tabs, activeId }) {
   );
 }
 
-export default function CanvasTabs({ tabs, activeId, onSelect, onCreate, onClose, onReorder, onTogglePin, switcher = null, onRename, closedTabs = [], onReopenClosedTab, onDeleteClosedTab, onClearClosedTabs, activeMenu = null, activeBadge = null, activeRenameAction = null, activeStatusClass = "is-saved", activeStatusLabel = "Saved", disabled = false, showAddButton = true }) {
+export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCreate, onClose, onReorder, onTogglePin, switcher = null, onRename, closedTabs = [], onReopenClosedTab, onDeleteClosedTab, onClearClosedTabs, activeMenu = null, activeBadge = null, activeRenameAction = null, activeStatusClass = "is-saved", activeStatusLabel = "Saved", disabled = false, showAddButton = true }) {
+  // Saved "Frames N" tabs read as "Storyboard N"; stored ids, type and mode are untouched.
+  const tabs = useMemo(() => (storedTabs || []).map((tab) => { const name = getTabLabel(tab); return name === tab.name ? tab : { ...tab, name }; }), [storedTabs]);
   const [overflowOpen, setOverflowOpen] = useState(false);
   const [activeMenuOpen, setActiveMenuOpen] = useState(false);
   const [closedMenuOpen, setClosedMenuOpen] = useState(false);

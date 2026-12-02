@@ -120,12 +120,12 @@ test("frames tab detection", () => {
   assert.ok(!isFramesTab({ type: "canvas", mode: "infinity" }));
 });
 
-test("New Canvas menu lists Frames as the 4th option with the specified copy", () => {
+test("New Canvas menu lists Storyboards as the 4th option with the specified copy", () => {
   const tabs = read("src/components/app/CanvasTabs.jsx");
   const options = tabs.slice(tabs.indexOf("const NEW_CANVAS_OPTIONS"), tabs.indexOf("];", tabs.indexOf("const NEW_CANVAS_OPTIONS")));
   const modes = [...options.matchAll(/mode: "([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(modes, ["infinity", "pages", "system-design", "frames"]);
-  assert.match(options, /title: "Frames", subtitle: "Frame-based boards & step-by-step walkthroughs"/);
+  assert.match(options, /title: "Storyboards", subtitle: "Sequence multi-frame boards & step-by-step walkthroughs"/);
 });
 
 test("tab pill icon and mode resolution know about frames", () => {
@@ -224,4 +224,16 @@ test("camera honours reduced motion and yields to the user's hand", () => {
   assert.match(camera, /addEventListener\("pointerdown", interrupt, true\)/);
   assert.match(camera, /addEventListener\("wheel", interrupt/);
   assert.match(camera, /CaptureUpdateAction\.NEVER/);
+});
+
+test("Storyboards naming: stored type stays \"frames\"; legacy and new tab names display as Storyboard N", async () => {
+  const { getTabLabel } = await import("../src/features/workspace/tabLabel.js");
+  assert.equal(getTabLabel({ type: "frames", name: "Frames 3" }), "Storyboard 3");
+  assert.equal(getTabLabel({ mode: "frames", name: "Storyboard 2" }), "Storyboard 2");
+  assert.equal(getTabLabel({ type: "frames", name: "Launch plan" }), "Launch plan");
+  assert.equal(getTabLabel({ type: "canvas", name: "Frames 1" }), "Frames 1", "only Storyboards tabs are relabelled");
+  const tabs = read("src/hooks/useWorkspaceTabs.js");
+  assert.match(tabs, /`Storyboard \$\{nextStoryboardNumber\}`/);
+  assert.match(tabs, /\(\?:Frames\|Storyboards\?\) \(\\d\+\)/);
+  assert.doesNotMatch(read("src/components/app/CanvasTabs.jsx"), /title: "Frames"/);
 });

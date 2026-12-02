@@ -5,12 +5,14 @@ import { readFile } from "node:fs/promises";
 const appSource = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
 const chooserCss = await readFile(new URL("../src/styles/startup-canvas-chooser.css", import.meta.url), "utf8");
 
-test("Start with chooser exposes all four primary workspace options", () => {
-  for (const label of ["Infinity", "Pages", "Todo", "System Design"]) {
+test("Start with chooser exposes all five primary workspace options", () => {
+  for (const label of ["Infinity", "Pages", "Todo", "System Design", "Storyboards"]) {
     assert.match(appSource, new RegExp(`<span>${label}</span>`), `missing ${label} option`);
   }
   assert.match(appSource, /chooseStartupCanvas\("system-design"\)/);
   assert.match(chooserCss, /Architect systems, simulate load & export stacks\./);
+  assert.match(appSource, /chooseStartupCanvas\("storyboards"\)/);
+  assert.match(chooserCss, /Sequence multi-frame boards & step-by-step walkthroughs\./);
 });
 
 test("System Design startup choice closes the chooser and opens the active workspace", () => {
@@ -25,10 +27,21 @@ test("System Design startup choice closes the chooser and opens the active works
   assert.match(choiceHandler, /sketchizi:choose-canvas-mode/);
 });
 
-test("four-card chooser is balanced and responsive without changing file-open layout", () => {
-  assert.match(chooserCss, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
-  assert.match(chooserCss, /max-width: 560px/);
+test("five-card chooser is balanced and responsive without changing file-open layout", () => {
+  assert.match(chooserCss, /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
+  assert.match(chooserCss, /max-width: 1023px/);
   assert.match(chooserCss, /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(chooserCss, /\.startup-canvas-options-open\s*\{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(chooserCss, /border-color: #059669/);
+});
+
+test("Storyboards startup choice opens its own frames-type tab and no blank canvas first", () => {
+  const start = appSource.indexOf("const chooseStartupCanvas = useCallback");
+  const handler = appSource.slice(start, appSource.indexOf("// \"Open Local File\"", start));
+  const branch = handler.indexOf('mode === "storyboards"');
+  assert.notEqual(branch, -1);
+  assert.ok(branch < handler.indexOf("createCanvasTab({ type: mode ==="), "storyboards branches before the blank-canvas fallback");
+  assert.match(handler, /mode === "storyboards"\) \{\s*setStartupChooserOpen\(false\);\s*createCanvasTab\(\{ type: "frames" \}\);\s*return;/);
+  assert.match(chooserCss, /max-width: 1023px/);
+  assert.match(chooserCss, /width: min\(780px/);
 });

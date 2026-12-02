@@ -9,7 +9,7 @@
   backdrop-filter: blur(2px);
 }
 .startup-canvas-chooser {
-  width: min(700px, calc(100vw - 32px));
+  width: min(780px, calc(100vw - 32px));
   padding: 16px;
   border: 1px solid var(--ui-border, #343a43);
   border-radius: 13px;
@@ -24,7 +24,7 @@
 }
 .startup-canvas-options {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 9px;
 }
 .startup-canvas-option {
@@ -105,6 +105,11 @@
 .startup-canvas-option:nth-child(4) span::after {
   content: "Architect systems, simulate load & export stacks.";
 }
+.startup-canvas-option:nth-child(5) span::after {
+  content: "Sequence multi-frame boards & step-by-step walkthroughs.";
+}
+/* The "open an existing file" row reuses the card class but carries no description. */
+.startup-canvas-options-open .startup-canvas-option span::after { content: none; }
 .startup-canvas-option-system-design:hover,
 .startup-canvas-option-system-design:focus-visible {
   border-color: #059669;
@@ -156,13 +161,19 @@
   color: #292d32;
 }
 .app[data-theme="light"] .startup-canvas-option span::after { color: #707780; }
+@media (max-width: 1023px) {
+  .startup-canvas-chooser { width: min(560px, calc(100vw - 32px)); }
+  .startup-canvas-options:not(.startup-canvas-options-open) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* 5 cards in 2 columns: let the odd one out span the row instead of hanging in a corner. */
+  .startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option:last-child { grid-column: 1 / -1; }
+  .startup-canvas-option { min-height: 104px; }
+}
 @media (max-width: 560px) {
   .startup-canvas-chooser { width: min(520px, calc(100vw - 32px)); }
-  .startup-canvas-options:not(.startup-canvas-options-open) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .startup-canvas-option { min-height: 104px; }
 }
 @media (max-width: 360px) {
   .startup-canvas-chooser { width: min(340px, calc(100vw - 32px)); }
+  .startup-canvas-options:not(.startup-canvas-options-open) { grid-template-columns: 1fr; }
   .startup-canvas-options-open { grid-template-columns: 1fr; }
   .startup-canvas-option-wide { min-height: 64px; }
 }
