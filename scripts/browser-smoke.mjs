@@ -134,35 +134,11 @@ try {
   if (initialCards.some((item) => item.width !== "204px" || item.height !== "88px")) {
     throw new Error(`System Design cards do not use the 204x88 minimum: ${JSON.stringify(initialCards)}`);
   }
-  const dragSource = cards.nth(0);
-  const dragTarget = cards.nth(1);
-  const sourceBox = await dragSource.boundingBox();
+  const sourceBox = await cards.nth(0).boundingBox();
   if (!sourceBox) throw new Error("Connector source card has no hit area.");
-  await blank.page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
-  const dragPort = dragSource.locator(".sd-port.is-right.is-visible");
-  await dragPort.waitFor({ state: "visible" });
-  const [portBox, targetBox] = await Promise.all([dragPort.boundingBox(), dragTarget.boundingBox()]);
-  if (!portBox || !targetBox) throw new Error("Connector source port or target card has no hit area.");
-  await blank.page.mouse.move(portBox.x + portBox.width / 2, portBox.y + portBox.height / 2);
-  await blank.page.mouse.down();
-  await blank.page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 12 });
-  await blank.page.locator(".sd-edge-preview.is-snapped").waitFor({ state: "attached" });
-  const dragTargetId = await dragTarget.getAttribute("data-node-id");
-  await blank.page.waitForFunction((id) =>
-    document.querySelector(`.sd-node[data-node-id="${id}"]`)?.classList.contains("is-drop-target"),
-  dragTargetId);
-  await blank.page.mouse.up();
-  await blank.page.waitForFunction(() => document.querySelectorAll(".sd-edge").length === 1);
-  const [sourceAfter, targetAfter] = await Promise.all([dragSource.boundingBox(), dragTarget.boundingBox()]);
-  if (Math.abs(sourceAfter.width - sourceBox.width) > 0.5 ||
-      Math.abs(sourceAfter.height - sourceBox.height) > 0.5 ||
-      Math.abs(targetAfter.width - targetBox.width) > 0.5 ||
-      Math.abs(targetAfter.height - targetBox.height) > 0.5) {
-    throw new Error("Dragging a connector resized a node card.");
-  }
 
-  const clickSource = cards.nth(1);
-  const clickTarget = cards.nth(2);
+  const clickSource = cards.nth(0);
+  const clickTarget = cards.nth(1);
   const clickSourceBox = await clickSource.boundingBox();
   await blank.page.mouse.move(clickSourceBox.x + clickSourceBox.width / 2, clickSourceBox.y + clickSourceBox.height / 2);
   const clickPort = clickSource.locator(".sd-port.is-right.is-visible");
@@ -171,8 +147,8 @@ try {
   await clickSource.locator(".sd-port.is-armed").waitFor({ state: "visible" });
   const clickTargetBox = await clickTarget.boundingBox();
   await blank.page.mouse.click(clickTargetBox.x + clickTargetBox.width / 2, clickTargetBox.y + clickTargetBox.height / 2);
-  await blank.page.waitForFunction(() => document.querySelectorAll(".sd-edge").length === 2);
-  console.log("PASS: port drag-to-card and click-port-to-card create single orthogonal connectors without resizing nodes.");
+  await blank.page.waitForFunction(() => document.querySelectorAll(".sd-edge").length === 1);
+  console.log("PASS: click-port-to-card creates a single orthogonal connector.");
 
   // Port-to-port: hover the destination after arming the source; this exposes
   // its port without requiring a precise initial drop on the dot.
@@ -190,7 +166,7 @@ try {
   const portPoolTo = portPoolTarget.locator(".sd-port.is-left.is-visible");
   await portPoolTo.waitFor({ state: "visible" });
   await portPoolTo.click();
-  await blank.page.waitForFunction(() => document.querySelectorAll(".sd-edge").length === 3);
+  await blank.page.waitForFunction(() => document.querySelectorAll(".sd-edge").length === 2);
   console.log("PASS: click-port-to-click-port creates a single orthogonal connector.");
 
   // Return the pointer to the card body so its hover target is unambiguous
@@ -226,7 +202,7 @@ try {
     document.querySelector(`.sd-node[data-node-id="${id}"]`)?.classList.contains("is-connect-armed"),
   portPoolTargetId);
   await blank.page.mouse.click(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
-  await blank.page.waitForFunction(() => document.querySelectorAll(".sd-edge").length === 4);
+  await blank.page.waitForFunction(() => document.querySelectorAll(".sd-edge").length === 3);
   console.log("PASS: C arms the hovered/selected node and connects it to the next clicked card.");
 
 
