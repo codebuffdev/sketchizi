@@ -1,13 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { Check, ExternalLink, Pause, Play } from "./icons.jsx";
+import React, { useEffect, useRef, useState } from "react";
+import { Check, Pause, Play } from "./icons.jsx";
 import { formatClock } from "./taskModel.js";
 import { timerDisplayMs, timerProgress } from "./taskTimer.js";
 import { taskActions, useNow, useTaskStore } from "./useTaskStore.js";
-import tasksCssText from "./tasks.css?raw";
 
 const DIAL = 88;
-const POP_DIAL = 116;
 const POS_KEY = "sketchizi.taskManager.dialPos";
 const EDGE = 8;
 
@@ -23,7 +20,7 @@ function readPos() {
   return clampPos(window.innerWidth - DIAL - 20, window.innerHeight - DIAL - 84);
 }
 
-/** Ring + MM:SS + task title. Shared by the floating dial and the pop-out window. */
+/** Ring + MM:SS + task title with a play/pause glyph. */
 function DialFace({ size, task, timer, now, onToggle }) {
   const stroke = Math.max(4, Math.round(size * 0.05));
   const r = (size - stroke) / 2;
@@ -48,40 +45,10 @@ function DialFace({ size, task, timer, now, onToggle }) {
   );
 }
 
-/** Opens Document Picture-in-Picture where available, else a small popup window. */
-async function openTimerWindow() {
-  const pip = window.documentPictureInPicture;
-  if (pip?.requestWindow) {
-    try { return await pip.requestWindow({ width: 148, height: 148 }); } catch { /* fall back to a popup */ }
-  }
-  return window.open("", "sketchizi-focus-timer", "popup=yes,width=148,height=148,resizable=no,scrollbars=no") || null;
-}
-
-function preparePopOutDocument(win, isDarkTheme) {
-  const doc = win.document;
-  doc.title = "Focus timer";
-  const style = doc.createElement("style");
-  style.textContent = `${tasksCssText}\nhtml,body{margin:0;height:100%;overflow:hidden}body{display:grid;place-items:center}`;
-  doc.head.appendChild(style);
-  doc.body.className = `tm-theme tm-pop-body${isDarkTheme ? " is-dark" : ""}`;
-}
-
-function PopOutDial({ win, task, timer, now }) {
-  return createPortal(
-    <div className="tm-pop-dial">
-      <div className="tm-pop-hit" onClick={() => taskActions.toggleTimer(task.id)} role="button" tabIndex={0}
-        onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); taskActions.toggleTimer(task.id); } }}
-        aria-label={timer.running ? "Pause timer" : "Resume timer"}>
-        <DialFace size={POP_DIAL} task={task} timer={timer} now={now} onToggle={() => taskActions.toggleTimer(task.id)} />
-      </div>
-      <button type="button" className="tm-orbit tm-pop-complete" onClick={() => taskActions.completeActiveTask()} aria-label="Complete task" title="Complete task">
-        <Check size={11} strokeWidth={3} />
-      </button>
-    </div>,
-    win.document.body,
-  );
-}
-
+/**
+ * Draggable circular timer that stays on screen across every tab. Hover shows the full task
+ * name in a pill above the dial and a green check (complete + log) at the bottom right.
+ */
 export default function FloatingTimerDial({ isDarkTheme = false }) {
   const timer = useTaskStore((s) => s.timer);
   const task = useTaskStore((s) => s.tasks.find((t) => t.id === s.timer.taskId) || null);
@@ -89,7 +56,6 @@ export default function FloatingTimerDial({ isDarkTheme = false }) {
   const [pos, setPos] = useState(() => (typeof window === "undefined" ? { x: 0, y: 0 } : readPos()));
   const [dragging, setDragging] = useState(false);
   const [touchOpen, setTouchOpen] = useState(false);
-  const [popWin, setPopWin] = useState(null);
   const drag = useRef(null);
   const touchTimer = useRef(null);
 
@@ -106,33 +72,7 @@ export default function FloatingTimerDial({ isDarkTheme = false }) {
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
-
-  const closePopOut = useCallback(() => {
-    setPopWin((win) => {
-      try { if (win && !win.closed) win.close(); } catch { /* already gone */ }
-      return null;
-    });
-  }, []);
-  useEffect(() => () => { clearTimeout(touchTimer.current); }, []);
-  useEffect(() => { if (!task && popWin) closePopOut(); }, [task, popWin, closePopOut]);
-  useEffect(() => {
-    if (!popWin) return undefined;
-    const onGone = () => setPopWin(null);
-    popWin.addEventListener("pagehide", onGone);
-    const poll = setInterval(() => { if (popWin.closed) onGone(); }, 1000);
-    const closeWithMainWindow = () => { try { popWin.close(); } catch { /* ignore */ } };
-    window.addEventListener("pagehide", closeWithMainWindow);
-    return () => { clearInterval(poll); popWin.removeEventListener("pagehide", onGone); window.removeEventListener("pagehide", closeWithMainWindow); };
-  }, [popWin]);
-
-  const openPopOut = async (event) => {
-    event.stopPropagation();
-    if (popWin) return;
-    const win = await openTimerWindow();
-    if (!win) return;
-    preparePopOutDocument(win, isDarkTheme);
-    setPopWin(win);
-  };
+  useEffect(() => () => clearTimeout(touchTimer.current), []);
 
   const onPointerDown = (event) => {
     if (event.button !== undefined && event.button !== 0) return;
@@ -156,7 +96,7 @@ export default function FloatingTimerDial({ isDarkTheme = false }) {
     if (d.moved) {
       setPos((p) => { try { localStorage.setItem(POS_KEY, JSON.stringify(p)); } catch { /* ignore */ } return p; });
     } else if (d.touch) {
-      // Touch has no hover: a tap reveals the orbit controls for a few seconds.
+      // Touch has no hover: a tap reveals the controls for a few seconds.
       setTouchOpen(true);
       clearTimeout(touchTimer.current);
       touchTimer.current = setTimeout(() => setTouchOpen(false), 3500);
@@ -166,7 +106,6 @@ export default function FloatingTimerDial({ isDarkTheme = false }) {
   };
 
   if (!task) return null;
-  if (popWin) return <PopOutDial win={popWin} task={task} timer={timer} now={now} />;
 
   return (
     <div
@@ -177,9 +116,6 @@ export default function FloatingTimerDial({ isDarkTheme = false }) {
     >
       <div className="tm-dial-tooltip" role="tooltip">{task.title}</div>
       <DialFace size={DIAL} task={task} timer={timer} now={now} onToggle={() => taskActions.toggleTimer(task.id)} />
-      <button type="button" className="tm-orbit tm-orbit-tr" onClick={openPopOut} onPointerDown={(e) => e.stopPropagation()} aria-label="Pop out timer" title="Pop out timer">
-        <ExternalLink size={11} />
-      </button>
       <button type="button" className="tm-orbit tm-orbit-br is-complete" onClick={(e) => { e.stopPropagation(); taskActions.completeActiveTask(); }}
         onPointerDown={(e) => e.stopPropagation()} aria-label="Complete task and log session" title="Complete task">
         <Check size={11} strokeWidth={3} />

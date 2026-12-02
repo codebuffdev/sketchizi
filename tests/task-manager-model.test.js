@@ -297,3 +297,36 @@ test("clear completed removes done tasks and their wires", () => {
   store.actions.clearCompleted();
   assert.deepEqual([store.getState().tasks.length, store.getState().edges.length], [1, 0]);
 });
+
+// ---- UI contract guards (source-level; the sandbox has no browser to render in)
+import { readFileSync } from "node:fs";
+const src = (name) => readFileSync(new URL(`../src/features/tasks/${name}`, import.meta.url), "utf8");
+
+test("floating dial: no pop-out code remains, only the complete button is an orbit control", () => {
+  const dial = src("FloatingTimerDial.jsx");
+  assert.doesNotMatch(dial, /documentPictureInPicture|window\.open|ExternalLink|createPortal|\.css\?raw/);
+  assert.equal((dial.match(/className="tm-orbit/g) || []).length, 1);
+  assert.match(dial, /tm-orbit-br is-complete/);
+  assert.doesNotMatch(src("tasks.css"), /tm-orbit-tr|tm-pop-/);
+});
+
+test("overlays render in document.body above the host chrome", () => {
+  assert.match(src("TaskParts.jsx"), /createPortal\([\s\S]*document\.body\)/);
+  for (const file of ["TaskDrawer.jsx", "TaskOverlays.jsx"]) assert.match(src(file), /<PortalLayer>/);
+  const css = src("tasks.css");
+  const z = (selector) => Number(new RegExp(`${selector}\\s*\\{[^}]*z-index:\\s*(\\d+)`).exec(css)[1]);
+  assert.ok(z("\\.tm-drawer") > z("\\.tm-scrim") && z("\\.tm-scrim") > 100000, "drawer and backdrop must outrank host chrome (peaks at 100000)");
+});
+
+test("graph keeps completed tasks by default; the pill hides them", () => {
+  assert.match(src("TaskManager.jsx"), /useState\(false\); \/\/ completed tasks stay on the graph by default/);
+  assert.match(src("TaskViews.jsx"), /Hide completed/);
+  assert.match(src("tasks.css"), /\.tm-wire\.is-settled/);
+});
+
+test("quick-add and palette inputs strip every native focus border/ring", () => {
+  assert.match(src("TaskManager.jsx"), /className="tm-quickadd-input sketchizi-quick-input"/);
+  const css = src("tasks.css");
+  assert.match(css, /input\.sketchizi-quick-input:focus[^{]*\{[^}]*outline: none !important; border: none !important; box-shadow: none !important/);
+  assert.match(src("TaskOverlays.jsx"), /className="tm-palette-field"/);
+});

@@ -1,6 +1,20 @@
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { createContext, useContext, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, Check, ChevronDown, CircleDot, Flame, Infinity as InfinityIcon, Lock } from "./icons.jsx";
 import { MAX_POMODORO_MINUTES, MIN_POMODORO_MINUTES, POMODORO_PRESETS, PRIORITIES, clampPomodoroMinutes, formatDue } from "./taskModel.js";
+
+/** Lets portaled overlays pick up the light/dark theme of the Task Manager that opened them. */
+export const TaskThemeContext = createContext(false);
+
+/**
+ * Renders overlays (inspector, palette, modals, Zen, toasts) directly in document.body so they
+ * sit above Sketchizi's floating chrome (tab strip, theme/AI/sign-in toolbar) at all times.
+ */
+export function PortalLayer({ children }) {
+  const dark = useContext(TaskThemeContext);
+  if (typeof document === "undefined") return null;
+  return createPortal(<div className={`tm-theme tm-portal${dark ? " is-dark" : ""}`}>{children}</div>, document.body);
+}
 
 /** One distinct colour AND symbol per level, so priority never relies on colour alone. */
 const PRIORITY_ICONS = [Flame, ArrowUp, CircleDot, ArrowDown];

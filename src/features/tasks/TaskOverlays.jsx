@@ -1,30 +1,36 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Infinity as InfinityIcon, Pause, Play, RotateCcw, Search, X } from "./icons.jsx";
-import { PomodoroDurationPicker, PriorityBadge } from "./TaskParts.jsx";
+import { Check, Infinity as InfinityIcon, Pause, Play, RotateCcw, Search, X } from "./icons.jsx";
+import { DueLabel, PomodoroDurationPicker, PortalLayer, PriorityBadge } from "./TaskParts.jsx";
 import { STATUS_LABELS, formatClock, formatMinutes, searchTasks } from "./taskModel.js";
 import { timerDisplayMs, timerProgress } from "./taskTimer.js";
 import { taskActions, useNow, useTaskStore } from "./useTaskStore.js";
 
 export function Toast({ message }) {
   if (!message) return null;
-  return <div className="tm-toast" role="status" aria-live="polite">{message}</div>;
+  return <PortalLayer><div className="tm-toast" role="status" aria-live="polite">{message}</div></PortalLayer>;
 }
 
 function Modal({ label, onClose, children, wide = false }) {
   const ref = useRef(null);
   useEffect(() => { ref.current?.focus(); }, []);
   return (
-    <div className="tm-modal-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={`tm-modal${wide ? " is-wide" : ""}`} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} ref={ref}>{children}</div>
-    </div>
+    <PortalLayer>
+      <div className="tm-modal-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+        <div className={`tm-modal${wide ? " is-wide" : ""}`} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} ref={ref}>{children}</div>
+      </div>
+    </PortalLayer>
   );
 }
 
 export function CommandPalette({ tasks, onJump, onClose }) {
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
+  const listRef = useRef(null);
   const results = useMemo(() => searchTasks(tasks, query, 8), [tasks, query]);
   useEffect(() => setIndex(0), [query]);
+  useEffect(() => {
+    listRef.current?.querySelector(`[data-index="${index}"]`)?.scrollIntoView?.({ block: "nearest" });
+  }, [index]);
   const onKeyDown = (e) => {
     if (e.key === "ArrowDown") { e.preventDefault(); setIndex((i) => Math.min(i + 1, results.length - 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setIndex((i) => Math.max(i - 1, 0)); }
@@ -32,27 +38,38 @@ export function CommandPalette({ tasks, onJump, onClose }) {
     else if (e.key === "Escape") { e.preventDefault(); onClose(); }
   };
   return (
-    <div className="tm-modal-scrim is-top" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="tm-modal tm-palette" role="dialog" aria-modal="true" aria-label="Command palette">
-        <div className="tm-palette-input">
-          <Search size={16} />
-          <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onKeyDown} placeholder="Jump to a task…" aria-label="Search tasks"
-            role="combobox" aria-expanded="true" aria-controls="tm-palette-list" aria-activedescendant={results[index] ? `tm-pal-${results[index].id}` : undefined} />
-          <kbd>Esc</kbd>
+    <PortalLayer>
+      <div className="tm-modal-scrim is-top" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+        <div className="tm-palette" role="dialog" aria-modal="true" aria-label="Command palette">
+          <div className="tm-palette-input">
+            <Search size={16} />
+            <input autoFocus className="tm-palette-field" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onKeyDown}
+              placeholder="Jump to a task…" aria-label="Search tasks" autoComplete="off" spellCheck={false}
+              role="combobox" aria-expanded="true" aria-controls="tm-palette-list" aria-activedescendant={results[index] ? `tm-pal-${results[index].id}` : undefined} />
+            <kbd className="tm-esc">ESC</kbd>
+          </div>
+          <ul id="tm-palette-list" role="listbox" ref={listRef}>
+            {results.map((task, i) => {
+              const done = task.status === "DONE";
+              return (
+                <li key={task.id} id={`tm-pal-${task.id}`} data-index={i} role="option" aria-selected={i === index} className={i === index ? "is-active" : ""}
+                  onMouseMove={() => setIndex(i)} onClick={() => onJump(task.id)}>
+                  <span className={`tm-pal-status${done ? " is-done" : task.status === "IN_PROGRESS" ? " is-progress" : ""}`} title={STATUS_LABELS[task.status]}>
+                    {done && <Check size={10} strokeWidth={3.4} />}
+                  </span>
+                  <span className={`tm-pal-title${done ? " is-done" : ""}`}>{task.title}</span>
+                  {task.tag && <span className="tm-tag">#{task.tag}</span>}
+                  <DueLabel dueDate={task.dueDate} />
+                  <PriorityBadge priority={task.priority} />
+                </li>
+              );
+            })}
+            {!results.length && <li className="tm-pal-empty">{tasks.length ? "No matching tasks" : "No tasks yet"}</li>}
+          </ul>
+          <footer className="tm-palette-foot"><span><kbd>↑</kbd><kbd>↓</kbd> navigate</span><span><kbd>↵</kbd> open</span></footer>
         </div>
-        <ul id="tm-palette-list" role="listbox">
-          {results.map((task, i) => (
-            <li key={task.id} id={`tm-pal-${task.id}`} role="option" aria-selected={i === index} className={i === index ? "is-active" : ""}
-              onMouseMove={() => setIndex(i)} onClick={() => onJump(task.id)}>
-              <span className={`tm-pal-title${task.status === "DONE" ? " is-done" : ""}`}>{task.title}</span>
-              <span className="tm-pal-meta">{STATUS_LABELS[task.status]}</span>
-              <PriorityBadge priority={task.priority} />
-            </li>
-          ))}
-          {!results.length && <li className="tm-pal-empty">{tasks.length ? "No matching tasks" : "No tasks yet"}</li>}
-        </ul>
       </div>
-    </div>
+    </PortalLayer>
   );
 }
 
@@ -114,7 +131,8 @@ export function ZenOverlay({ tasks, fallbackTaskId, isDarkTheme, onClose }) {
   const progress = active ? timerProgress(timer, now) : 0;
   const display = active ? timerDisplayMs(timer, now) : (timer.mode === "Pomodoro" ? timer.pomodoroMinutes * 60000 : 0);
   return (
-    <div className={`tm-zen tm-theme${isDarkTheme ? " is-dark" : ""}`} role="dialog" aria-modal="true" aria-label="Zen focus">
+    <PortalLayer>
+    <div className="tm-zen" role="dialog" aria-modal="true" aria-label="Zen focus">
       <button type="button" className="tm-icon-btn tm-zen-close" onClick={onClose} aria-label="Exit Zen focus"><X size={18} /></button>
       {task ? (
         <>
@@ -147,5 +165,6 @@ export function ZenOverlay({ tasks, fallbackTaskId, isDarkTheme, onClose }) {
         </>
       )}
     </div>
+    </PortalLayer>
   );
 }

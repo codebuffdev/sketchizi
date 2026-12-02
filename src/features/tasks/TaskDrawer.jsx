@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Pause, Play, Plus, Trash2, X } from "./icons.jsx";
-import { CanvasPill, CheckCircle, PomodoroDurationPicker, PriorityDropdown } from "./TaskParts.jsx";
+import { CanvasPill, CheckCircle, PomodoroDurationPicker, PortalLayer, PriorityDropdown } from "./TaskParts.jsx";
 import {
   MAX_TITLE_LENGTH, STATUSES, STATUS_LABELS, formatClock, formatMinutes, getBlockers, localDateString,
 } from "./taskModel.js";
@@ -58,7 +58,7 @@ export default function TaskDrawer({ task, tasks, edges, onClose, onOpenCanvas, 
   const dueSelect = task.dueDate === "Today" || task.dueDate === "Tomorrow" ? task.dueDate : ISO.test(task.dueDate) ? "custom" : "";
 
   return (
-    <>
+    <PortalLayer>
       <div className="tm-scrim" onClick={() => { flushNotes(); onClose(); }} aria-hidden="true" />
       <aside className="tm-drawer" role="dialog" aria-label="Task inspector" aria-modal="false">
         <header className="tm-drawer-head">
@@ -183,6 +183,6 @@ export default function TaskDrawer({ task, tasks, edges, onClose, onOpenCanvas, 
           )}
         </footer>
       </aside>
-    </>
+    </PortalLayer>
   );
 }

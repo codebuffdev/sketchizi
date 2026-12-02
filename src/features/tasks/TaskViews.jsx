@@ -136,7 +136,7 @@ export function BoardView({ tasks, allTasks, edges, focusId, onFocus, onOpen, on
 const GRAPH_PAD = 80;
 const DRAG_THRESHOLD = 4;
 
-export function GraphView({ tasks, allTasks, edges, focusId, onFocus, onOpen, onNotice, showCompleted, completedCount, onToggleCompleted }) {
+export function GraphView({ tasks, allTasks, edges, focusId, onFocus, onOpen, onNotice, hideCompleted, completedCount, onToggleHideCompleted }) {
   const canvasRef = useRef(null);
   const [drag, setDrag] = useState(null);       // {id, x, y}
   const [wiring, setWiring] = useState(null);   // {from, armed, x, y}
@@ -245,7 +245,7 @@ export function GraphView({ tasks, allTasks, edges, focusId, onFocus, onOpen, on
   const wireFrom = wiring ? visible.get(wiring.from) : null;
 
   const toggleNodeDone = (task) => {
-    if (task.status !== "DONE" && !showCompleted) onNotice("Completed — hidden from the graph. Use “Show completed” to see it.");
+    if (task.status !== "DONE" && hideCompleted) onNotice("Completed — hidden because “Hide completed” is on.");
     taskActions.toggleDone(task.id);
   };
 
@@ -253,8 +253,8 @@ export function GraphView({ tasks, allTasks, edges, focusId, onFocus, onOpen, on
     <div className="tm-graph-wrap">
     <div className="tm-graph-toolbar">
       <span>{tasks.length} {tasks.length === 1 ? "task" : "tasks"} · {edgesToDraw.length} {edgesToDraw.length === 1 ? "dependency" : "dependencies"}</span>
-      <button type="button" className={`tm-chip${showCompleted ? " is-active" : ""}`} aria-pressed={showCompleted} onClick={onToggleCompleted}>
-        {showCompleted ? "Hide completed" : "Show completed"}{completedCount > 0 && <em>{completedCount}</em>}
+      <button type="button" className={`tm-chip${hideCompleted ? " is-active" : ""}`} aria-pressed={hideCompleted} onClick={onToggleHideCompleted}>
+        Hide completed{completedCount > 0 && <em>{completedCount}</em>}
       </button>
     </div>
     <div className="tm-graph" aria-label="Dependency graph">
@@ -266,9 +266,10 @@ export function GraphView({ tasks, allTasks, edges, focusId, onFocus, onOpen, on
             const b = portIn(visible.get(edge.to));
             const d = bezierPath(a.x, a.y, b.x, b.y);
             const hot = hoverEdge === edge.id;
+            const settled = visible.get(edge.from).status === "DONE";
             return (
               <g key={edge.id}>
-                <path className={`tm-wire${hot ? " is-hover" : ""}`} d={d} fill="none" />
+                <path className={`tm-wire${settled ? " is-settled" : ""}${hot ? " is-hover" : ""}`} d={d} fill="none" />
                 <path className="tm-wire-hit" d={d} fill="none" onPointerEnter={() => setHoverEdge(edge.id)} onPointerLeave={() => setHoverEdge(null)}
                   onClick={() => { taskActions.removeEdge(edge.id); setHoverEdge(null); onNotice("Dependency removed"); }}>
                   <title>Click to delete this dependency</title>
@@ -310,7 +311,7 @@ export function GraphView({ tasks, allTasks, edges, focusId, onFocus, onOpen, on
             </div>
           );
         })}
-        {!tasks.length && <div className="tm-graph-empty">{completedCount && !showCompleted ? "All tasks are completed" : "No active tasks"}</div>}
+        {!tasks.length && <div className="tm-graph-empty">{completedCount && hideCompleted ? "All tasks are completed" : "No tasks in this view"}</div>}
       </div>
       <p className="tm-graph-hint">
         {wiring?.armed ? "Now click the task that depends on it · Esc to cancel" : "Drag from a right port to another card, or click a port then a target · click a wire to remove it"}

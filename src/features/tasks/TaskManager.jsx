@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import TaskDrawer from "./TaskDrawer.jsx";
-import { PriorityDropdown } from "./TaskParts.jsx";
+import { PriorityDropdown, TaskThemeContext } from "./TaskParts.jsx";
 import { CanvasPreviewModal, CommandPalette, MapModal, Toast, ZenOverlay } from "./TaskOverlays.jsx";
 import { BoardView, GraphView, ListView } from "./TaskViews.jsx";
 import {
@@ -51,7 +51,7 @@ function QuickAdd({ onAdd }) {
   return (
     <form className="tm-quickadd" onSubmit={submit}>
       <Plus size={16} className="tm-quickadd-plus" />
-      <input ref={inputRef} id="tm-quickadd-input" className="tm-quickadd-input" value={draft} maxLength={500} onChange={(e) => setDraft(e.target.value)}
+      <input ref={inputRef} id="tm-quickadd-input" className="tm-quickadd-input sketchizi-quick-input" value={draft} maxLength={500} onChange={(e) => setDraft(e.target.value)}
         placeholder="Add a task…  try “Ship release p1 #infra today”" aria-label="New task" enterKeyHint="done" autoComplete="off" />
       {parsed && (parsed.tag || parsed.dueDate || /(^|\s)p[0-3](\s|$)/i.test(draft)) && (
         <span className="tm-parse-preview" aria-live="polite">
@@ -104,7 +104,7 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
   const [drawerId, setDrawerId] = useState(null);
   const [expandedIds, setExpandedIds] = useState(() => new Set());
   const [completedOpen, setCompletedOpen] = useState(false);
-  const [graphShowCompleted, setGraphShowCompleted] = useState(false);
+  const [graphHideCompleted, setGraphHideCompleted] = useState(false); // completed tasks stay on the graph by default
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   const [zenOpen, setZenOpen] = useState(false);
@@ -132,10 +132,10 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
   // Keyboard navigation order mirrors what is on screen.
   const navIds = useMemo(() => {
     if (view === "board") return STATUSES.flatMap((s) => visible.filter((t) => t.status === s).map((t) => t.id));
-    if (view === "graph") return visible.filter((t) => graphShowCompleted || t.status !== "DONE").map((t) => t.id);
+    if (view === "graph") return visible.filter((t) => !graphHideCompleted || t.status !== "DONE").map((t) => t.id);
     const active = visible.filter((t) => t.status !== "DONE");
     return [...active, ...(completedOpen ? visible.filter((t) => t.status === "DONE") : [])].map((t) => t.id);
-  }, [visible, view, completedOpen, graphShowCompleted]);
+  }, [visible, view, completedOpen, graphHideCompleted]);
 
   const stateRef = useRef({});
   stateRef.current = { navIds, focusId, drawerId, paletteOpen, mapOpen, zenOpen, preview };
@@ -212,6 +212,7 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
   const viewProps = { tasks: visible, allTasks: tasks, edges, focusId, onFocus: setFocusId, onOpen: setDrawerId, onOpenCanvas: openCanvasPreview };
 
   return (
+    <TaskThemeContext.Provider value={isDarkTheme}>
     <div className={`tm-root tm-theme${isDarkTheme ? " is-dark" : ""}`}>
       <SmartRail open={railHover || railPinned} onHover={setRailHover}
         active={smartView} onSelect={setSmartView} counts={counts} />
@@ -260,8 +261,8 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
         )}
         {view === "board" && <BoardView {...viewProps} />}
         {view === "graph" && (
-          <GraphView {...viewProps} tasks={graphShowCompleted ? visible : visible.filter((t) => t.status !== "DONE")} onNotice={notice}
-            showCompleted={graphShowCompleted} completedCount={visible.filter((t) => t.status === "DONE").length} onToggleCompleted={() => setGraphShowCompleted((v) => !v)} />
+          <GraphView {...viewProps} tasks={graphHideCompleted ? visible.filter((t) => t.status !== "DONE") : visible} onNotice={notice}
+            hideCompleted={graphHideCompleted} completedCount={visible.filter((t) => t.status === "DONE").length} onToggleHideCompleted={() => setGraphHideCompleted((v) => !v)} />
         )}
 
         <p className="tm-shortcuts" aria-hidden="true"><kbd>J</kbd><kbd>K</kbd> move · <kbd>X</kbd> complete · <kbd>1</kbd>–<kbd>4</kbd> priority · <kbd>T</kbd> timer · <kbd>Enter</kbd> open</p>
@@ -282,5 +283,6 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
       {zenOpen && <ZenOverlay tasks={tasks} fallbackTaskId={focusId} isDarkTheme={isDarkTheme} onClose={() => setZenOpen(false)} />}
       <Toast message={toast} />
     </div>
+    </TaskThemeContext.Provider>
   );
 }
