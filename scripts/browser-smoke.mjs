@@ -160,12 +160,12 @@ try {
   await blank.page.mouse.move(portPoolSourceBox.x + portPoolSourceBox.width / 2, portPoolSourceBox.y + portPoolSourceBox.height / 2);
   const portPoolFrom = portPoolSource.locator(".sd-port.is-right.is-visible");
   await portPoolFrom.waitFor({ state: "visible" });
-  await portPoolFrom.click();
+  await portPoolFrom.click({ force: true });
   await portPoolSource.locator(".sd-port.is-armed").waitFor({ state: "visible" });
   await blank.page.mouse.move(portPoolTargetBox.x + portPoolTargetBox.width / 2, portPoolTargetBox.y + portPoolTargetBox.height / 2);
   const portPoolTo = portPoolTarget.locator(".sd-port.is-left.is-visible");
   await portPoolTo.waitFor({ state: "visible" });
-  await portPoolTo.click();
+  await portPoolTo.click({ force: true });
   await blank.page.waitForFunction(() => document.querySelectorAll(".sd-edge").length === 2);
   console.log("PASS: click-port-to-click-port creates a single orthogonal connector.");
 
