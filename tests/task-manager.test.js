@@ -246,3 +246,12 @@ test("Floating Pomodoro renders task/actions only while React hover state is act
  assert.match(css,/width:24px!important/);
  assert.match(css,/height:24px!important/);
 });
+
+
+test("Page editor chrome is isolated from the active Todo workspace tab", async () => {
+  const header = await readFile(new URL("../src/components/app/DesktopAppHeader.jsx", import.meta.url), "utf8");
+  assert.match(header, /const activeIsTodoTab = Boolean\(activeWorkspaceTab\?\.isTodoTab\)/);
+  assert.match(header, /<CanvasPages api=\{canvasApi\} workspaceMode=\{activeIsTodoTab \? "infinite" : workspaceMode\}/);
+  assert.match(header, /!activeIsTodoTab && chapterNav && \(/);
+  assert.match(header, /activeIsTodoTab \? "infinite" : workspaceMode/);
+});
