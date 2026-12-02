@@ -143,7 +143,8 @@ export function attachTextRunsEditor({ apiRef }) {
     const ce = document.createElement("div");
     ce.className = RUNS_EDITOR_CLASS;
     ce.contentEditable = "true";
-    ce.spellcheck = false;
+    ce.spellcheck = true;
+    ce.setAttribute("spellcheck", "true");
     ce.dir = "auto";
     ce.dataset.type = "wysiwyg"; // Excalidraw's isWritableElement(): keep canvas hotkeys out of this editor
     ce.setAttribute("role", "textbox");
