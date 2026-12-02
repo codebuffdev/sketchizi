@@ -1,0 +1,324 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, ChevronRight, Eye, EyeOff } from "./icons.jsx";
+import { BlockedPill, CanvasPill, CheckCircle, DueLabel, PriorityBadge } from "./TaskParts.jsx";
+import TaskTimerRingButton from "./TaskTimerRingButton.jsx";
+import {
+  GRAPH_CARD_HEIGHT, GRAPH_CARD_WIDTH, STATUSES, STATUS_LABELS, bezierPath, canConnect, getBlockers,
+} from "./taskModel.js";
+import { taskActions } from "./useTaskStore.js";
+
+// ------------------------------------------------------------------- List
+
+function SubtaskCounter({ task, open, onToggle }) {
+  if (!task.subtasks.length) return null;
+  const done = task.subtasks.filter((s) => s.done).length;
+  return (
+    <button type="button" className={`tm-subcount${open ? " is-open" : ""}`} aria-expanded={open} aria-label={`Subtasks ${done} of ${task.subtasks.length}`}
+      onClick={(e) => { e.stopPropagation(); onToggle(task.id); }}>
+      {open ? <ChevronDown size={11} strokeWidth={2.4} /> : <ChevronRight size={11} strokeWidth={2.4} />}{done}/{task.subtasks.length}
+    </button>
+  );
+}
+
+function TaskRow({ task, tasks, edges, focused, expanded, onFocus, onOpen, onToggleExpand, onOpenCanvas }) {
+  const done = task.status === "DONE";
+  const blockers = getBlockers(task.id, tasks, edges);
+  return (
+    <li className="tm-row-wrap">
+      <div className={`tm-row${focused ? " is-focused" : ""}${done ? " is-done" : ""}`} data-task-id={task.id}
+        onClick={() => { onFocus(task.id); onOpen(task.id); }}>
+        <CheckCircle done={done} label={`Mark ${task.title} ${done ? "incomplete" : "complete"}`} onToggle={() => taskActions.toggleDone(task.id)} />
+        <span className="tm-row-title" title={task.title}>{task.title}</span>
+        {blockers.length > 0 && <BlockedPill blockers={blockers} />}
+        <SubtaskCounter task={task} open={expanded} onToggle={onToggleExpand} />
+        {task.tag && <span className="tm-tag">#{task.tag}</span>}
+        <CanvasPill link={task.linkedCanvas} onOpen={onOpenCanvas} />
+        <PriorityBadge priority={task.priority} />
+        <DueLabel dueDate={task.dueDate} />
+        <TaskTimerRingButton task={task} />
+      </div>
+      {expanded && task.subtasks.length > 0 && (
+        <ul className="tm-subtasks">
+          {task.subtasks.map((sub) => (
+            <li key={sub.id}>
+              <CheckCircle done={sub.done} label={`Mark subtask ${sub.title} ${sub.done ? "incomplete" : "complete"}`} onToggle={() => taskActions.toggleSubtask(task.id, sub.id)} />
+              <span className={sub.done ? "is-done" : ""}>{sub.title}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+export function ListView({ tasks, allTasks, edges, focusId, expandedIds, completedOpen, onToggleCompleted, onFocus, onOpen, onToggleExpand, onOpenCanvas, emptyMessage }) {
+  const active = tasks.filter((t) => t.status !== "DONE");
+  const completed = tasks.filter((t) => t.status === "DONE");
+  const rowProps = { tasks: allTasks, edges, onFocus, onOpen, onToggleExpand, onOpenCanvas };
+  return (
+    <div className="tm-list">
+      {active.length ? (
+        <ul>{active.map((t) => <TaskRow key={t.id} task={t} focused={focusId === t.id} expanded={expandedIds.has(t.id)} {...rowProps} />)}</ul>
+      ) : (
+        <div className="tm-empty" role="status"><strong>{emptyMessage.title}</strong><span>{emptyMessage.body}</span></div>
+      )}
+      <section className="tm-completed">
+        <button type="button" className="tm-completed-toggle" aria-expanded={completedOpen} onClick={onToggleCompleted}>
+          {completedOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+          <strong>Completed</strong><em className="tm-count-badge">{completed.length}</em>
+          {completedOpen && completed.length > 0 && (
+            <span role="button" tabIndex={0} className="tm-link-btn" onClick={(e) => { e.stopPropagation(); taskActions.clearCompleted(); }}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); e.preventDefault(); taskActions.clearCompleted(); } }}>Clear</span>
+          )}
+        </button>
+        {completedOpen && (completed.length
+          ? <ul>{completed.map((t) => <TaskRow key={t.id} task={t} focused={focusId === t.id} expanded={expandedIds.has(t.id)} {...rowProps} />)}</ul>
+          : <div className="tm-empty is-small">Completed tasks will appear here</div>)}
+      </section>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ Board
+
+export function BoardView({ tasks, allTasks, edges, focusId, onFocus, onOpen, onOpenCanvas }) {
+  const [overColumn, setOverColumn] = useState(null);
+  const [dragId, setDragId] = useState(null);
+  const drop = (status, event) => {
+    event.preventDefault();
+    const id = event.dataTransfer.getData("text/plain") || dragId;
+    setOverColumn(null);
+    setDragId(null);
+    if (id) taskActions.setStatus(id, status);
+  };
+  return (
+    <div className="tm-board">
+      {STATUSES.map((status) => {
+        const column = tasks.filter((t) => t.status === status);
+        return (
+          <section key={status} className={`tm-column${overColumn === status ? " is-over" : ""}`} aria-label={STATUS_LABELS[status]}
+            onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (overColumn !== status) setOverColumn(status); }}
+            onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOverColumn(null); }}
+            onDrop={(e) => drop(status, e)}>
+            <header><strong>{STATUS_LABELS[status]}</strong><em className={`tm-count-badge${status === "DONE" ? " is-done" : ""}`}>{column.length}</em></header>
+            <div className="tm-column-body">
+              {column.map((task) => {
+                const blockers = getBlockers(task.id, allTasks, edges);
+                return (
+                  <article key={task.id} className={`tm-card${focusId === task.id ? " is-focused" : ""}${task.status === "DONE" ? " is-done" : ""}${dragId === task.id ? " is-dragging" : ""}`}
+                    draggable data-task-id={task.id}
+                    onDragStart={(e) => { e.dataTransfer.setData("text/plain", task.id); e.dataTransfer.effectAllowed = "move"; setDragId(task.id); }}
+                    onDragEnd={() => { setDragId(null); setOverColumn(null); }}
+                    onClick={() => { onFocus(task.id); onOpen(task.id); }}>
+                    <div className="tm-card-title">{task.title}</div>
+                    <div className="tm-card-meta">
+                      <PriorityBadge priority={task.priority} />
+                      {task.tag && <span className="tm-tag">#{task.tag}</span>}
+                      {blockers.length > 0 && <BlockedPill blockers={blockers} />}
+                      <DueLabel dueDate={task.dueDate} />
+                    </div>
+                    <CanvasPill link={task.linkedCanvas} onOpen={onOpenCanvas} />
+                    <div className="tm-card-foot"><TaskTimerRingButton task={task} /></div>
+                  </article>
+                );
+              })}
+              {!column.length && <div className="tm-column-empty">Drop tasks here</div>}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ Graph
+
+const GRAPH_PAD = 80;
+const DRAG_THRESHOLD = 4;
+
+export function GraphView({ tasks, allTasks, edges, focusId, onFocus, onOpen, onNotice, showCompletedOnGraph, completedCount, onToggleShowCompleted }) {
+  const canvasRef = useRef(null);
+  const [drag, setDrag] = useState(null);       // {id, x, y}
+  const [wiring, setWiring] = useState(null);   // {from, armed, x, y}
+  const [hoverEdge, setHoverEdge] = useState(null);
+  const wiringRef = useRef(null);
+  wiringRef.current = wiring;
+  const suppressOpen = useRef(false);
+
+  const visible = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
+  const posOf = (task) => (drag && drag.id === task.id ? { x: drag.x, y: drag.y } : task.graphPos);
+
+  const size = useMemo(() => {
+    let w = 0;
+    let h = 0;
+    tasks.forEach((t) => { const p = posOf(t); w = Math.max(w, p.x + GRAPH_CARD_WIDTH); h = Math.max(h, p.y + GRAPH_CARD_HEIGHT); });
+    return { w: w + GRAPH_PAD, h: Math.max(440, h + GRAPH_PAD) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tasks, drag]);
+
+  const toLocal = (clientX, clientY) => {
+    const rect = canvasRef.current.getBoundingClientRect();
+    return { x: clientX - rect.left, y: clientY - rect.top };
+  };
+
+  // A wire in progress is dropped if its source task is deleted/completed/hidden meanwhile.
+  useEffect(() => { if (wiring && !visible.has(wiring.from)) setWiring(null); }, [wiring, visible]);
+
+  const validTargets = useMemo(() => {
+    if (!wiring) return null;
+    return new Set(tasks.filter((t) => canConnect(allTasks, edges, wiring.from, t.id).ok).map((t) => t.id));
+  }, [wiring, tasks, allTasks, edges]);
+
+  const connect = (from, to) => {
+    const result = taskActions.connect(from, to);
+    onNotice(result.ok ? "Dependency added" : result.reason);
+  };
+
+  // While wiring: track the cursor, finish a drag-wire on release, cancel on Escape.
+  useEffect(() => {
+    if (!wiring) return undefined;
+    const move = (e) => setWiring((w) => (w ? { ...w, ...toLocal(e.clientX, e.clientY) } : w));
+    const up = (e) => {
+      const w = wiringRef.current;
+      if (!w || w.armed) return;
+      const moved = Math.hypot(e.clientX - w.startX, e.clientY - w.startY);
+      const hit = document.elementFromPoint(e.clientX, e.clientY);
+      const targetId = hit?.closest?.("[data-graph-card]")?.getAttribute("data-task-id");
+      if (targetId && targetId !== w.from) { connect(w.from, targetId); setWiring(null); return; }
+      if (moved < DRAG_THRESHOLD && hit?.closest?.("[data-port='out']")?.closest("[data-graph-card]")?.getAttribute("data-task-id") === w.from) {
+        setWiring({ ...w, armed: true });         // plain click on the output port: click-to-connect mode
+      } else setWiring(null);
+    };
+    const key = (e) => { if (e.key === "Escape") setWiring(null); };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("keydown", key);
+    return () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("keydown", key); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [Boolean(wiring), wiring?.from]);
+
+  const startWire = (event, task) => {
+    event.stopPropagation();
+    event.preventDefault();
+    const p = toLocal(event.clientX, event.clientY);
+    setWiring({ from: task.id, armed: false, ...p, startX: event.clientX, startY: event.clientY });
+  };
+
+  const onCardPointerDown = (event, task) => {
+    if (event.button !== undefined && event.button !== 0) return;
+    if (wiringRef.current?.armed) return;
+    const p = toLocal(event.clientX, event.clientY);
+    const pos = task.graphPos;
+    suppressOpen.current = false;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    event.currentTarget.__tmDrag = { sx: event.clientX, sy: event.clientY, ox: p.x - pos.x, oy: p.y - pos.y, moved: false };
+  };
+  const onCardPointerMove = (event, task) => {
+    const d = event.currentTarget.__tmDrag;
+    if (!d) return;
+    if (!d.moved && Math.hypot(event.clientX - d.sx, event.clientY - d.sy) < DRAG_THRESHOLD) return;
+    d.moved = true;
+    const p = toLocal(event.clientX, event.clientY);
+    setDrag({ id: task.id, x: Math.max(0, p.x - d.ox), y: Math.max(0, p.y - d.oy) });
+  };
+  const onCardPointerUp = (event, task) => {
+    const d = event.currentTarget.__tmDrag;
+    event.currentTarget.__tmDrag = null;
+    const w = wiringRef.current;
+    if (w?.armed) {                                // click-to-connect: this card is the target
+      if (w.from !== task.id) connect(w.from, task.id);
+      setWiring(null);
+      suppressOpen.current = true;
+      return;
+    }
+    if (d?.moved) {
+      suppressOpen.current = true;
+      const p = toLocal(event.clientX, event.clientY);
+      taskActions.moveGraph(task.id, { x: Math.max(0, p.x - d.ox), y: Math.max(0, p.y - d.oy) });
+      setDrag(null);
+    }
+  };
+
+  const edgesToDraw = edges.filter((e) => visible.has(e.from) && visible.has(e.to));
+  const portOut = (t) => { const p = posOf(t); return { x: p.x + GRAPH_CARD_WIDTH, y: p.y + GRAPH_CARD_HEIGHT / 2 }; };
+  const portIn = (t) => { const p = posOf(t); return { x: p.x, y: p.y + GRAPH_CARD_HEIGHT / 2 }; };
+  const wireFrom = wiring ? visible.get(wiring.from) : null;
+
+  const toggleNodeDone = (task) => {
+    if (task.status !== "DONE" && !showCompletedOnGraph) onNotice("Completed — hidden. Turn the Completed pill back on to see it.");
+    taskActions.toggleDone(task.id);
+  };
+
+  return (
+    <div className="tm-graph-wrap">
+    <div className="tm-graph-toolbar">
+      <span>{tasks.length} {tasks.length === 1 ? "task" : "tasks"} · {edgesToDraw.length} {edgesToDraw.length === 1 ? "dependency" : "dependencies"}</span>
+      <button type="button" className={`tm-chip tm-completed-chip ${showCompletedOnGraph ? "is-visible" : "is-hidden"}`} aria-pressed={showCompletedOnGraph}
+        aria-label={`Completed tasks: ${completedCount}, ${showCompletedOnGraph ? "shown on graph. Click to hide" : "hidden from graph. Click to show"}`}
+        title={showCompletedOnGraph ? "Completed tasks are shown. Click to hide them." : "Completed tasks are hidden. Click to show them."} onClick={onToggleShowCompleted}>
+        {showCompletedOnGraph ? <Eye size={13} /> : <EyeOff size={13} />}Completed {completedCount}
+      </button>
+    </div>
+    <div className="tm-graph" aria-label="Dependency graph">
+      <div className="tm-graph-canvas" ref={canvasRef} style={{ width: `max(100%, ${size.w}px)`, height: size.h }}
+        onPointerDown={(e) => { if (e.target === e.currentTarget || e.target.tagName === "svg") setWiring((w) => (w?.armed ? null : w)); }}>
+        <svg className="tm-graph-svg" width="100%" height="100%">
+          {edgesToDraw.map((edge) => {
+            const a = portOut(visible.get(edge.from));
+            const b = portIn(visible.get(edge.to));
+            const d = bezierPath(a.x, a.y, b.x, b.y);
+            const hot = hoverEdge === edge.id;
+            const settled = visible.get(edge.from).status === "DONE";
+            return (
+              <g key={edge.id}>
+                <path className={`tm-wire${settled ? " is-settled" : ""}${hot ? " is-hover" : ""}`} d={d} fill="none" />
+                <path className="tm-wire-hit" d={d} fill="none" onPointerEnter={() => setHoverEdge(edge.id)} onPointerLeave={() => setHoverEdge(null)}
+                  onClick={() => { taskActions.removeEdge(edge.id); setHoverEdge(null); onNotice("Dependency removed"); }}>
+                  <title>Click to delete this dependency</title>
+                </path>
+              </g>
+            );
+          })}
+          {wireFrom && (() => {
+            const a = portOut(wireFrom);
+            return <path className="tm-wire-live" d={bezierPath(a.x, a.y, wiring.x, wiring.y)} fill="none" />;
+          })()}
+        </svg>
+        {tasks.map((task) => {
+          const p = posOf(task);
+          const blockers = getBlockers(task.id, allTasks, edges);
+          const isSource = wiring?.from === task.id;
+          const valid = validTargets?.has(task.id);
+          return (
+            <div key={task.id} data-graph-card data-task-id={task.id}
+              className={`tm-node${focusId === task.id ? " is-focused" : ""}${task.status === "DONE" ? " is-done" : ""}${drag?.id === task.id ? " is-dragging" : ""}${wiring && !isSource ? (valid ? " is-valid-target" : " is-invalid-target") : ""}`}
+              style={{ left: p.x, top: p.y, width: GRAPH_CARD_WIDTH, height: GRAPH_CARD_HEIGHT }}
+              onPointerDown={(e) => onCardPointerDown(e, task)} onPointerMove={(e) => onCardPointerMove(e, task)}
+              onPointerUp={(e) => onCardPointerUp(e, task)} onPointerCancel={(e) => { e.currentTarget.__tmDrag = null; setDrag(null); }}
+              onClick={(e) => { if (e.target.closest?.("[data-port]")) return; if (suppressOpen.current) { suppressOpen.current = false; return; } if (wiringRef.current?.armed) return; onFocus(task.id); onOpen(task.id); }}>
+              <span data-port="in" className={`tm-port tm-port-in${wiring && valid ? " is-active" : ""}`} title="Input: tasks that must finish first" />
+              <div className="tm-node-top">
+                <CheckCircle done={task.status === "DONE"} label={`Mark ${task.title} ${task.status === "DONE" ? "incomplete" : "complete"}`} onToggle={() => toggleNodeDone(task)} />
+                <span className="tm-node-title" title={task.title}>{task.title}</span>
+              </div>
+              <div className="tm-node-bottom">
+                <PriorityBadge priority={task.priority} />
+                {blockers.length > 0 && <BlockedPill blockers={blockers} />}
+                <span className="tm-node-spacer" />
+                <TaskTimerRingButton task={task} showMinutes={false} />
+              </div>
+              <span data-port="out" role="button" aria-label={`Connect from ${task.title}`}
+                className={`tm-port tm-port-out${isSource ? " is-source" : ""}`} title="Output: drag to a task, or click then click a target"
+                onPointerDown={(e) => startWire(e, task)} />
+            </div>
+          );
+        })}
+        {!tasks.length && <div className="tm-graph-empty">{completedCount && !showCompletedOnGraph ? "All tasks are completed (hidden)" : "No tasks in this view"}</div>}
+      </div>
+      <p className="tm-graph-hint">
+        {wiring?.armed ? "Now click the task that depends on it · Esc to cancel" : "Drag from a right port to another card, or click a port then a target · click a wire to remove it"}
+      </p>
+    </div>
+    </div>
+  );
+}

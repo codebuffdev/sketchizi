@@ -12,6 +12,17 @@ test("production workflow installs Chromium and runs the browser smoke after bui
   assert.match(workflow, /node scripts\/browser-smoke\.mjs/);
 });
 
+test("browser smoke can reveal an auto-hidden header without viewport hit-testing", () => {
+  assert.match(script, /pin\.evaluate\(\(button\) => button\.click\(\)\)/);
+  assert.doesNotMatch(script, /pin\.click\(\{ force: true \}\)/);
+});
+
+test("browser smoke checks AI drawer and header controls without assuming a retired rail layout", () => {
+  assert.match(script, /AI and header controls must remain visible beside the open drawer/);
+  assert.doesNotMatch(script, /tools\.top >= sliders\.bottom/);
+  assert.match(script, /tools\.x \+ tools\.width > drawer\.x/);
+});
+
 test("browser smoke covers configured AWS template creation and editor handoff", () => {
   for (const pattern of [/What are you designing\?/, /AWS architecture/, /Three-Tier AWS Web Application/, /Configure first/, /AWS region/, /Environment/, /Use template/, /\.excalidraw/]) {
     assert.match(script, pattern);
@@ -20,7 +31,8 @@ test("browser smoke covers configured AWS template creation and editor handoff",
 
 test("System Design browser smoke uses the shared Icon Library and top-bar actions", () => {
   assert.match(script, /Add Component/);
-  assert.match(script, /System Design \(22\)/);
+  assert.match(script, /System Design/);
+  assert.match(script, /\\d\+/);
   assert.match(script, /Add \$\{label\} to canvas/);
   assert.doesNotMatch(script, /Auto-Layout components/);
   assert.doesNotMatch(script, /primitiveDock|System design primitives/);
