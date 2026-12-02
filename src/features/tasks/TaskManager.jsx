@@ -104,7 +104,7 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
   const [drawerId, setDrawerId] = useState(null);
   const [expandedIds, setExpandedIds] = useState(() => new Set());
   const [completedOpen, setCompletedOpen] = useState(false);
-  const [graphHideCompleted, setGraphHideCompleted] = useState(false); // completed tasks stay on the graph by default
+  const [showCompletedOnGraph, setShowCompletedOnGraph] = useState(true); // completed tasks stay on the graph by default
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   const [zenOpen, setZenOpen] = useState(false);
@@ -132,10 +132,10 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
   // Keyboard navigation order mirrors what is on screen.
   const navIds = useMemo(() => {
     if (view === "board") return STATUSES.flatMap((s) => visible.filter((t) => t.status === s).map((t) => t.id));
-    if (view === "graph") return visible.filter((t) => !graphHideCompleted || t.status !== "DONE").map((t) => t.id);
+    if (view === "graph") return visible.filter((t) => showCompletedOnGraph || t.status !== "DONE").map((t) => t.id);
     const active = visible.filter((t) => t.status !== "DONE");
     return [...active, ...(completedOpen ? visible.filter((t) => t.status === "DONE") : [])].map((t) => t.id);
-  }, [visible, view, completedOpen, graphHideCompleted]);
+  }, [visible, view, completedOpen, showCompletedOnGraph]);
 
   const stateRef = useRef({});
   stateRef.current = { navIds, focusId, drawerId, paletteOpen, mapOpen, zenOpen, preview };
@@ -261,8 +261,8 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
         )}
         {view === "board" && <BoardView {...viewProps} />}
         {view === "graph" && (
-          <GraphView {...viewProps} tasks={graphHideCompleted ? visible.filter((t) => t.status !== "DONE") : visible} onNotice={notice}
-            hideCompleted={graphHideCompleted} completedCount={visible.filter((t) => t.status === "DONE").length} onToggleHideCompleted={() => setGraphHideCompleted((v) => !v)} />
+          <GraphView {...viewProps} tasks={showCompletedOnGraph ? visible : visible.filter((t) => t.status !== "DONE")} onNotice={notice}
+            showCompletedOnGraph={showCompletedOnGraph} completedCount={visible.filter((t) => t.status === "DONE").length} onToggleShowCompleted={() => setShowCompletedOnGraph((v) => !v)} />
         )}
 
         <p className="tm-shortcuts" aria-hidden="true"><kbd>J</kbd><kbd>K</kbd> move · <kbd>X</kbd> complete · <kbd>1</kbd>–<kbd>4</kbd> priority · <kbd>T</kbd> timer · <kbd>Enter</kbd> open</p>

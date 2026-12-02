@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronRight } from "./icons.jsx";
+import { ChevronDown, ChevronRight, Eye, EyeOff } from "./icons.jsx";
 import { BlockedPill, CanvasPill, CheckCircle, DueLabel, PriorityBadge } from "./TaskParts.jsx";
 import TaskTimerRingButton from "./TaskTimerRingButton.jsx";
 import {
@@ -136,7 +136,7 @@ export function BoardView({ tasks, allTasks, edges, focusId, onFocus, onOpen, on
 const GRAPH_PAD = 80;
 const DRAG_THRESHOLD = 4;
 
-export function GraphView({ tasks, allTasks, edges, focusId, onFocus, onOpen, onNotice, hideCompleted, completedCount, onToggleHideCompleted }) {
+export function GraphView({ tasks, allTasks, edges, focusId, onFocus, onOpen, onNotice, showCompletedOnGraph, completedCount, onToggleShowCompleted }) {
   const canvasRef = useRef(null);
   const [drag, setDrag] = useState(null);       // {id, x, y}
   const [wiring, setWiring] = useState(null);   // {from, armed, x, y}
@@ -245,7 +245,7 @@ export function GraphView({ tasks, allTasks, edges, focusId, onFocus, onOpen, on
   const wireFrom = wiring ? visible.get(wiring.from) : null;
 
   const toggleNodeDone = (task) => {
-    if (task.status !== "DONE" && hideCompleted) onNotice("Completed — hidden because “Hide completed” is on.");
+    if (task.status !== "DONE" && !showCompletedOnGraph) onNotice("Completed — hidden. Turn the Completed pill back on to see it.");
     taskActions.toggleDone(task.id);
   };
 
@@ -253,8 +253,10 @@ export function GraphView({ tasks, allTasks, edges, focusId, onFocus, onOpen, on
     <div className="tm-graph-wrap">
     <div className="tm-graph-toolbar">
       <span>{tasks.length} {tasks.length === 1 ? "task" : "tasks"} · {edgesToDraw.length} {edgesToDraw.length === 1 ? "dependency" : "dependencies"}</span>
-      <button type="button" className={`tm-chip${hideCompleted ? " is-active" : ""}`} aria-pressed={hideCompleted} onClick={onToggleHideCompleted}>
-        Hide completed{completedCount > 0 && <em>{completedCount}</em>}
+      <button type="button" className={`tm-chip tm-completed-chip ${showCompletedOnGraph ? "is-visible" : "is-hidden"}`} aria-pressed={showCompletedOnGraph}
+        aria-label={`Completed tasks: ${completedCount}, ${showCompletedOnGraph ? "shown on graph. Click to hide" : "hidden from graph. Click to show"}`}
+        title={showCompletedOnGraph ? "Completed tasks are shown. Click to hide them." : "Completed tasks are hidden. Click to show them."} onClick={onToggleShowCompleted}>
+        {showCompletedOnGraph ? <Eye size={13} /> : <EyeOff size={13} />}Completed {completedCount}
       </button>
     </div>
     <div className="tm-graph" aria-label="Dependency graph">
@@ -311,7 +313,7 @@ export function GraphView({ tasks, allTasks, edges, focusId, onFocus, onOpen, on
             </div>
           );
         })}
-        {!tasks.length && <div className="tm-graph-empty">{completedCount && hideCompleted ? "All tasks are completed" : "No tasks in this view"}</div>}
+        {!tasks.length && <div className="tm-graph-empty">{completedCount && !showCompletedOnGraph ? "All tasks are completed (hidden)" : "No tasks in this view"}</div>}
       </div>
       <p className="tm-graph-hint">
         {wiring?.armed ? "Now click the task that depends on it · Esc to cancel" : "Drag from a right port to another card, or click a port then a target · click a wire to remove it"}

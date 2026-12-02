@@ -120,7 +120,12 @@ textarea.tm-input { height: auto; padding: 8px 10px; resize: vertical; line-heig
 .tm-chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--tm-line-strong); background: var(--tm-card); font-size: 11.5px; font-weight: 500; color: var(--tm-muted); }
 .tm-chip:hover { color: var(--tm-ink); background: var(--tm-hover); }
 .tm-chip.is-active { color: var(--tm-ink); background: var(--tm-inset); }
-.tm-chip em { font-style: normal; font-weight: 700; font-size: 10.5px; padding: 0 5px; border-radius: 999px; background: var(--tm-emerald-soft); color: var(--tm-emerald); }
+.tm-completed-chip { height: 26px; padding: 0 11px 0 9px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tm-completed-chip.is-visible, .tm-completed-chip.is-visible:hover { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.tm-completed-chip.is-hidden, .tm-completed-chip.is-hidden:hover { background: #ffffff; color: #64748b; border-color: #e2e8f0; }
+.tm-completed-chip:hover { filter: brightness(.97); }
+.tm-theme.is-dark .tm-completed-chip.is-visible, .tm-theme.is-dark .tm-completed-chip.is-visible:hover { background: rgb(2 44 34 / .6); color: #6ee7b7; border-color: rgb(6 95 70 / .6); }
+.tm-theme.is-dark .tm-completed-chip.is-hidden, .tm-theme.is-dark .tm-completed-chip.is-hidden:hover { background: #0f172a; color: #94a3b8; border-color: #1e293b; }
 .tm-blocked { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700; padding: 3px 7px; border-radius: 999px; color: var(--tm-rose); background: var(--tm-rose-soft); }
 .tm-tag { flex: none; font-size: 11.5px; color: var(--tm-muted); }
 .tm-due { flex: none; font-size: 11.5px; color: var(--tm-muted); white-space: nowrap; }

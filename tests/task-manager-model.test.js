@@ -318,9 +318,14 @@ test("overlays render in document.body above the host chrome", () => {
   assert.ok(z("\\.tm-drawer") > z("\\.tm-scrim") && z("\\.tm-scrim") > 100000, "drawer and backdrop must outrank host chrome (peaks at 100000)");
 });
 
-test("graph keeps completed tasks by default; the pill hides them", () => {
-  assert.match(src("TaskManager.jsx"), /useState\(false\); \/\/ completed tasks stay on the graph by default/);
-  assert.match(src("TaskViews.jsx"), /Hide completed/);
+test("graph keeps completed tasks by default; the Completed pill reflects state with Eye / EyeOff", () => {
+  assert.match(src("TaskManager.jsx"), /showCompletedOnGraph, setShowCompletedOnGraph\] = useState\(true\)/);
+  const views = src("TaskViews.jsx");
+  assert.doesNotMatch(views, /Hide completed|Show completed/);
+  assert.match(views, /showCompletedOnGraph \? <Eye size=\{13\} \/> : <EyeOff size=\{13\} \/>\}Completed \{completedCount\}/);
+  const css = src("tasks.css");
+  assert.match(css, /tm-completed-chip\.is-visible[^{]*\{[^}]*#ecfdf5[^}]*#047857[^}]*#a7f3d0/);
+  assert.match(css, /tm-completed-chip\.is-hidden[^{]*\{[^}]*#ffffff[^}]*#64748b[^}]*#e2e8f0/);
   assert.match(src("tasks.css"), /\.tm-wire\.is-settled/);
 });
 
