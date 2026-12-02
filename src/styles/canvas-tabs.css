@@ -1339,6 +1339,7 @@ html[data-sketchizi-theme="dark"] .app .canvas-tab-rename-input::selection,
 .canvas-tabs-create-option-icon { flex:0 0 18px; width:18px; height:18px; color:var(--ct-text,#647084); }
 .canvas-tabs-create-option--pages .canvas-tabs-create-option-icon { color:#64748b; }
 .canvas-tabs-create-option--system-design .canvas-tabs-create-option-icon { color:#059669; }
+.canvas-tabs-create-option--frames .canvas-tabs-create-option-icon { color:#7c5cd6; }
 .canvas-tabs-create-option-copy { display:flex; flex-direction:column; gap:3px; min-width:0; }
 .canvas-tabs-create-option-copy strong { font-size:12px; font-weight:650; line-height:1.2; }
 .canvas-tabs-create-option-copy small { color:var(--ct-muted,#7d8798); font-size:10px; line-height:1.3; }

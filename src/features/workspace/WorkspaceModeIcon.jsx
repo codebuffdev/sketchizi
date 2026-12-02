@@ -10,6 +10,16 @@ const ICONS = {
       '<path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z" />',
     ],
   },
+  // Lucide "frame": crop-style crossing guides, same weight as the other mode glyphs.
+  frames: {
+    strokeWidth: 1.9,
+    paths: [
+      '<line x1="22" x2="2" y1="6" y2="6" />',
+      '<line x1="22" x2="2" y1="18" y2="18" />',
+      '<line x1="6" x2="6" y1="2" y2="22" />',
+      '<line x1="18" x2="18" y1="2" y2="22" />',
+    ],
+  },
   'system-design': {
     strokeWidth: 1.9,
     paths: [
@@ -46,6 +56,12 @@ export default function WorkspaceModeIcon({ mode = 'canvas', className = '' }) {
         <path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z" />
         <path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z" />
       </>}
+      {mode === 'frames' && <>
+        <line x1="22" x2="2" y1="6" y2="6" />
+        <line x1="22" x2="2" y1="18" y2="18" />
+        <line x1="6" x2="6" y1="2" y2="22" />
+        <line x1="18" x2="18" y1="2" y2="22" />
+      </>}
       {mode === 'system-design' && <>
         <rect x="2" y="3" width="7" height="7" rx="1.5" />
         <rect x="15" y="14" width="7" height="7" rx="1.5" />
@@ -57,6 +73,7 @@ export default function WorkspaceModeIcon({ mode = 'canvas', className = '' }) {
 
 export function getWorkspaceTabMode(tab) {
   if (tab?.type === "pages" || tab?.type === "page") return "pages";
+  if (tab?.type === "frames" || tab?.mode === "frames") return "frames";
   if (tab?.type === "system-design" || tab?.snapshot?.systemDesign?.active === true) return "system-design";
   if (tab?.type === "canvas") return "canvas";
   if ((Array.isArray(tab?.chapters) && tab.chapters.length > 0) ||

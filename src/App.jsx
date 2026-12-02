@@ -22,6 +22,7 @@ import { useWorkspaceTabs } from "./hooks/useWorkspaceTabs";
 import { useTabSwitcher } from "./hooks/useTabSwitcher";
 import useHudAutoFade from "./features/hud/useHudAutoFade.js";
 import { getWorkspaceTabMode } from "./features/workspace/WorkspaceModeIcon.jsx";
+import FrameNavigator from "./features/frames/FrameNavigator.jsx";
 import { useCollaboration } from "./features/collaboration/useCollaboration";
 import { useFileManager } from "./features/files/useFileManager";
 import { useIconCatalog } from "./features/icon-library/useIconCatalog";
@@ -251,6 +252,29 @@ function App() {
   } = panelState;
   const rightRailOpen = propertiesOpen;
   const libraryPresence = useDrawerPresence(libraryOpen);
+  // Icon Library hygiene: whichever way the drawer closes (x button, Escape,
+  // canvas click, toggle, lost edit permission) the next open starts with an
+  // empty search and the input focused. Opens that prefill a query on purpose
+  // (assigning an icon to a System Design node) set it before opening, and
+  // since we only clear on close that prefill is preserved.
+  const prevLibraryOpenRef = useRef(libraryOpen);
+  useEffect(() => {
+    const wasOpen = prevLibraryOpenRef.current;
+    prevLibraryOpenRef.current = libraryOpen;
+    if (libraryOpen === wasOpen) return undefined;
+    if (!libraryOpen) {
+      setSearch("");
+      setIconDisplayLimit(120);
+      return undefined;
+    }
+    const focusSearch = () => searchRef.current?.focus({ preventScroll: true });
+    const frame = requestAnimationFrame(focusSearch);
+    // The drawer slides in; retry once in case the input was not focusable yet.
+    const retry = window.setTimeout(() => {
+      if (document.activeElement !== searchRef.current) focusSearch();
+    }, 120);
+    return () => { cancelAnimationFrame(frame); window.clearTimeout(retry); };
+  }, [libraryOpen, searchRef, setSearch, setIconDisplayLimit]);
   const rightRailPresence = useDrawerPresence(rightRailOpen);
   // Remember which right-rail panel was showing so it can finish its exit animation.
   const lastRightRailPanelRef = useRef("properties");
@@ -588,7 +612,7 @@ function App() {
   const collaborationCanEdit = (!collaborationRoom && !collaborationEndedSession) || collaborationEndedSession?.returned === true || (Boolean(collaborationRoom) && collaborationStatus === "connected" && collaborationHostRecovery?.state !== "recovering" && (collaborationPermission === "host" || collaborationPermission === "editor"));
   const moreTools = useMoreTools({ apiRef, moreToolsOpen, togglePanel, closePanel, canEdit: collaborationCanEdit });
   const { anchor: moreToolsAnchor, position: positionMoreToolsButton, activate: activateMoreTool } = moreTools;
-  const iconInsertion = useIconInsertion({ apiRef, gridEnabled, gridSize, markRecentlyUsed, canEdit: collaborationCanEdit, systemDesignRef });
+  const iconInsertion = useIconInsertion({ apiRef, gridEnabled, gridSize, markRecentlyUsed, canEdit: collaborationCanEdit, systemDesignRef, showToast });
   const { draggingIcon, handleDragStart, handleIconMouseDown, handleIconPointerDown, handleIconClick, handleDragOver, handleDrop, createStarterMindMap } = iconInsertion;
 
   const canvasTools = useCanvasTools({ apiRef, gridEnabled, setGridEnabled, gridSize, setGridSize, connectionMode, setConnectionMode, selectedConnector, setSelectedConnector, selectedElements, canEdit: collaborationCanEdit, toolStylePresets: toolStyles });
@@ -718,10 +742,8 @@ function App() {
     else applyCanvasAppearance(apiRef.current, appearance, isDarkTheme);
   }, [collaborationCanEdit, isDarkTheme, preferences.useThemeDefaultBackground, toolStyles]);
   const insertCatalogIconAtViewportCenter = (icon) => {
-    const canvas = document.querySelector(".excalidraw");
-    if (!canvas || !icon) return;
-    const rect = canvas.getBoundingClientRect();
-    iconInsertion.addIconToCanvas(icon, rect.left + rect.width / 2, rect.top + rect.height / 2);
+    if (!icon) return;
+    iconInsertion.handleIconInsertAtCenter(icon);
   };
   const systemDesign = useSystemDesignWorkspace({ apiRef, apiReady, activeCanvasId, gridEnabled, setGridEnabled, gridSize, canEdit: collaborationCanEdit, canvasTabsRef, activeCanvasIdRef, persistSystemDesignState });
   systemDesignRef.current = systemDesign; if (apiRef.current) apiRef.current.systemDesignWorkspace = systemDesign;
@@ -2375,6 +2397,9 @@ function App() {
             onViewportChange: markLocalViewportNavigation,
           }}
         />
+      )}
+      {!isWelcomeOrDashboardOpen && !isTodoTabActive && canvasTabsReady && getWorkspaceTabMode(canvasTabs.find((tab) => tab.id === activeCanvasId)) === "frames" && (
+        <FrameNavigator apiRef={apiRef} apiReady={apiReady} activeCanvasId={activeCanvasId} canEdit={collaborationCanEdit} showToast={showToast} />
       )}
       <FloatingTimerDial isDarkTheme={isDarkTheme} onOpenTask={(taskId) => { openTodoTab(); requestOpenTask(taskId); }} />
       <AiAskPanel open={aiAskOpen} onClose={() => setAiAskOpen(false)} apiRef={apiRef} persistSketchNow={persistSketchNow} saveTimerRef={saveTimerRef} pageContext={canvasPageContext} />

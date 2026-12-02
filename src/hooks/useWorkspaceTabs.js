@@ -20,6 +20,7 @@ import { readDiagramRows, findDuplicateDiagramName } from "../features/workspace
 import { isAtDiagramLimit } from "../features/workspace/diagramLimit.js";
 import { resolveChapterSequence, readChapterLayout, appendChapter, writeChapterLayout, buildChapterLayout } from "../features/workspace/chapterSequence.js";
 import { DEFAULT_SYSTEM_DESIGN_TAB_STATE, persistSystemDesignTabState } from "../features/system-design/systemDesignTabState.js";
+import { createFramesScaffold } from "../features/frames/frameElements.js";
 import { orderTabsByPin, togglePinTab, PIN_LIMIT_MESSAGE } from "../features/workspace/tabPinning.js";
 
 /**
@@ -465,14 +466,18 @@ export function useWorkspaceTabs({
     const isPagesTab = requestedType === "pages";
     const requestedMode = requestedType === "canvas" ? "infinity" : requestedType;
     const isSystemDesignTab = requestedMode === "system-design";
+    const isFramesTab = requestedMode === "frames";
+    // A Frames board opens with "Frame 1" centred in the viewport instead of an empty void.
+    const framesScaffold = isFramesTab ? createFramesScaffold(apiRef.current?.getAppState?.() || {}) : null;
     const nextTab = {
       id,
-      name: requestedName || (isPagesTab ? `Page ${nextNumber}` : isSystemDesignTab ? `System Design ${nextNumber}` : `Canvas ${nextNumber}`),
+      name: requestedName || (isPagesTab ? `Page ${nextNumber}` : isSystemDesignTab ? `System Design ${nextNumber}` : isFramesTab ? `Frames ${nextNumber}` : `Canvas ${nextNumber}`),
       type: isPagesTab ? "pages" : requestedType,
       mode: requestedMode,
       ...createTabDates(), todoItems: [], todoTabOpen: false, todoTabActive: false, dirty: false,
       snapshot: isPagesTab ? createDefaultPagesSnapshot(apiRef.current) : {
-        elements: [], appState: { viewBackgroundColor: apiRef.current?.getAppState?.().viewBackgroundColor || "#ffffff" },
+        elements: framesScaffold?.elements || [],
+        appState: { viewBackgroundColor: apiRef.current?.getAppState?.().viewBackgroundColor || "#ffffff", ...(framesScaffold?.appState || {}) },
         files: {}, metadata: {}, extensions: {}, format: "excalidraw",
         systemDesign: { ...DEFAULT_SYSTEM_DESIGN_TAB_STATE, ...(isSystemDesignTab ? { active: true } : {}) },
         file: null, cloudSession: { active: false, diagramId: "", projectId: "", revision: null, name: "" },

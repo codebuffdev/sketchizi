@@ -21,6 +21,7 @@ const NEW_CANVAS_OPTIONS = [
   { mode: "infinity", type: "canvas", title: "Infinity", subtitle: "Unbounded freeform whiteboard" },
   { mode: "pages", type: "pages", title: "Pages", subtitle: "Structured chapter-based document" },
   { mode: "system-design", type: "system-design", title: "System Design", subtitle: "Architecture diagrams and simulation" },
+  { mode: "frames", type: "frames", title: "Frames", subtitle: "Frame-based boards & step-by-step walkthroughs" },
 ];
 
 function TodoGlyph() {

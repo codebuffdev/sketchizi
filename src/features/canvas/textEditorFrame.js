@@ -20,6 +20,67 @@ export function safeInk(value, fallback = "#2f2f33") {
   return /^#[0-9a-f]{3,8}$/i.test(color) || /^rgba?\(\s*[\d.\s,%]+\)$/i.test(color) ? color : fallback;
 }
 
+function parseColor(value) {
+  const text = String(value || "").trim();
+  let m = /^#([0-9a-f]{3,8})$/i.exec(text);
+  if (m) {
+    let h = m[1];
+    if (h.length <= 4) h = h.split("").map((c) => c + c).join("");
+    return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16), a: h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1 };
+  }
+  m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+%?))?\s*\)$/i.exec(text);
+  if (!m) return null;
+  const alpha = m[4] === undefined ? 1 : m[4].endsWith("%") ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
+  return { r: +m[1], g: +m[2], b: +m[3], a: alpha };
+}
+
+export function luminance(color) {
+  const c = parseColor(color);
+  if (!c) return null;
+  const lin = (v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+}
+
+export const DARK_CARET = "#f8fafc";
+export const LIGHT_CARET = "#1e293b";
+
+// The caret must be readable on the canvas it is shown over. In dark mode Excalidraw's theme filter
+// (invert + hue-rotate) may or may not be applied to the textarea, so a raw stroke color such as
+// #1e1e1e can end up dark-on-dark (or transparent). `filtered` says whether the textarea itself is
+// inside that filter; the *displayed* ink is then the inverse of the stored one.
+export function resolveCaretColor({ ink, isDark, filtered = false }) {
+  const parsed = parseColor(ink);
+  if (!isDark) {
+    // Light canvas: keep the ink unless it is transparent or too pale to see on white.
+    const lum = luminance(ink);
+    if (!parsed || parsed.a < 0.5 || lum === null || lum > 0.6) return LIGHT_CARET;
+    return ink;
+  }
+  if (!parsed || parsed.a < 0.5) return DARK_CARET;
+  const lum = luminance(ink);
+  const displayedLum = filtered ? 1 - lum : lum;
+  // Displayed ink bright enough for the dark canvas: keep it (stored value if filtered, since the filter inverts it).
+  if (displayedLum >= 0.35) return ink;
+  // Otherwise force a bright caret; pre-invert it when the textarea is filtered.
+  return filtered ? LIGHT_CARET : DARK_CARET;
+}
+
+function isDarkCanvas(textarea) {
+  const root = textarea.closest(".excalidraw");
+  if (root?.classList.contains("theme--dark")) return true;
+  if (root?.classList.contains("theme--light")) return false;
+  return !!textarea.closest(".theme-dark, [data-theme='dark']");
+}
+
+function hasThemeFilter(textarea) {
+  try {
+    const own = getComputedStyle(textarea).filter;
+    if (own && own !== "none") return true;
+    const container = textarea.parentElement && getComputedStyle(textarea.parentElement).filter;
+    return !!container && container !== "none";
+  } catch { return false; }
+}
+
 export function computeFrameBox({ left, top, width, height }, padX = FRAME_PAD_X, padY = FRAME_PAD_Y) {
   return { left: left - padX, top: top - padY, width: width + padX * 2, height: height + padY * 2 };
 }
@@ -67,7 +128,13 @@ function sync(root, apiRef) {
   setStyle(frame, "height", `${box.height}px`);
   setStyle(frame, "transform", textarea.style.transform || "none");
   setStyle(frame, "transform-origin", textarea.style.transformOrigin || "50% 50%");
-  setStyle(textarea, "caret-color", ink);
+  const caret = resolveCaretColor({ ink, isDark: isDarkCanvas(textarea), filtered: hasThemeFilter(textarea) });
+  if (textarea.style.getPropertyValue("caret-color") !== caret || textarea.style.getPropertyPriority("caret-color") !== "important") {
+    textarea.style.setProperty("caret-color", caret, "important");
+  }
+  if (!frame.style.getPropertyValue("--caret-color") || frame.style.getPropertyValue("--caret-color") !== caret) {
+    frame.style.setProperty("--caret-color", caret);
+  }
 }
 
 // Returns a cleanup function.

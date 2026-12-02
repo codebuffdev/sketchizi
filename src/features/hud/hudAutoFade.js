@@ -30,6 +30,7 @@ const HUD_SELECTOR = [
   ".sketchizi-tool-sidebar",
   ".sketchizi-tool-options-dock",
   ".sk-hud-dock",
+  ".sk-frame-nav",
   ".sk-zen-ai-capsule",
   ".canvas-start-date-popover",
   ".sketchizi-header-grid-popover",

@@ -427,7 +427,7 @@
  * ------------------------------------------------------------------ */
 .app.canvas-first-header.sk-compact-hud:not(.is-zen-mode) :is(
   .desktop-app-menu-trigger-floating, .desktop-app-canvas-tabs-topbar, .desktop-app-top-controls,
-  .desktop-app-header-right-rail, .sketchizi-tool-sidebar, .sketchizi-tool-options-dock, .sk-hud-dock
+  .desktop-app-header-right-rail, .sketchizi-tool-sidebar, .sketchizi-tool-options-dock, .sk-hud-dock, .sk-frame-nav
 ) {
   /* Zen's slide/blur transitions are preserved; opacity is always 150ms. */
   transition: opacity var(--ch-fade-ms) ease, translate 240ms var(--hud-ease-in, ease), scale 240ms var(--hud-ease-in, ease),
@@ -444,7 +444,7 @@
 html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-compact-hud:not(.is-zen-mode):not(.startup-chooser-active) :is(
   .desktop-app-menu-trigger-floating, .desktop-app-canvas-tabs-topbar, .desktop-app-top-controls,
   .desktop-app-header-right-rail, .sketchizi-tool-sidebar, .sketchizi-tool-options-dock:not(.is-collapsed),
-  .sk-hud-dock, .sk-zen-ai-capsule
+  .sk-hud-dock, .sk-zen-ai-capsule, .sk-frame-nav
 ) {
   opacity: var(--ch-fade-opacity) !important;
   pointer-events: none !important;
@@ -452,7 +452,7 @@ html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-co
 /* Children that opt back into pointer events must not catch the stroke either. */
 html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-compact-hud:not(.is-zen-mode) :is(
   .desktop-app-menu-trigger-floating, .desktop-app-canvas-tabs-topbar, .desktop-app-top-controls,
-  .desktop-app-header-right-rail, .sketchizi-tool-sidebar, .sketchizi-tool-options-dock, .sk-hud-dock
+  .desktop-app-header-right-rail, .sketchizi-tool-sidebar, .sketchizi-tool-options-dock, .sk-hud-dock, .sk-frame-nav
 ) * {
   pointer-events: none !important;
 }

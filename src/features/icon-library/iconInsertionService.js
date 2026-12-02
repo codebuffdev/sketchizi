@@ -167,6 +167,12 @@ export function createEditableLibraryElements(icon, x, y) {
 export function createIconInserter({ apiRef, gridEnabled, gridSize, markRecentlyUsed }) {
   const addIconToCanvas = (icon, clientX, clientY, options = {}) => {
     const exact = options.exact === true;
+    // Every successful insertion path reports through here so callers can show
+    // feedback (toast) exactly once, after the element really is on the canvas.
+    const markUsed = (usedIcon) => {
+      markRecentlyUsed?.(usedIcon);
+      options.onInserted?.(usedIcon);
+    };
     const api = apiRef.current;
     if (!api) { logger.warn("Excalidraw API not ready; icon was not inserted.", { category: "canvas", operation: "icon-insert" }); return; }
 
@@ -284,7 +290,7 @@ export function createIconInserter({ apiRef, gridEnabled, gridSize, markRecently
         },
         captureUpdate: CaptureUpdateAction.IMMEDIATELY,
       });
-      markRecentlyUsed(icon);
+      markUsed(icon);
     };
 
     if (icon.source === "uml" || icon.source === "mindmap") {
@@ -293,17 +299,17 @@ export function createIconInserter({ apiRef, gridEnabled, gridSize, markRecently
     }
 
     if (isIntelligentAwsResourceIcon(icon)) {
-      void insertAwsResource({ api, icon, x, y, markRecentlyUsed });
+      void insertAwsResource({ api, icon, x, y, markRecentlyUsed: markUsed });
       return;
     }
 
     if (isIntelligentKubernetesResourceIcon(icon)) {
-      void insertKubernetesResource({ api, icon, x, y, markRecentlyUsed });
+      void insertKubernetesResource({ api, icon, x, y, markRecentlyUsed: markUsed });
       return;
     }
 
     if (isIntelligentNetworkingResourceIcon(icon)) {
-      insertNetworkingResource({ api, icon, x, y, markRecentlyUsed });
+      insertNetworkingResource({ api, icon, x, y, markRecentlyUsed: markUsed });
       return;
     }
 

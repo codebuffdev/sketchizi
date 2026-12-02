@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { createIconInserter, createStarterMindMap } from "./iconInsertionService";
 import { logger } from "../../logging/logger";
+import { getUnobstructedCanvasCenter, makeViewportKey, nextClickStagger } from "./clickPlacement.js";
 
-export function useIconInsertion({ apiRef, gridEnabled, gridSize, markRecentlyUsed, canEdit = true, systemDesignRef }) {
+export function useIconInsertion({ apiRef, gridEnabled, gridSize, markRecentlyUsed, canEdit = true, systemDesignRef, showToast }) {
   const iconPointerDragRef = useRef(null);
   const iconMouseDragCleanupRef = useRef(null);
   const suppressIconClickRef = useRef(false);
+  const clickStaggerRef = useRef({ key: "", count: 0 });
   const [draggingIcon, setDraggingIcon] = useState(null);
   const addIconToCanvas = createIconInserter({ apiRef, gridEnabled, gridSize, markRecentlyUsed });
   const insertIcon = (icon, clientX, clientY, options = {}) => {
@@ -262,12 +264,32 @@ const handleDragStart = (event, icon) => {
     handleIconInsertAtCenter(icon);
   };
 
+  // Click / "+" placement: land in the middle of the part of the canvas the
+  // user can actually see (i.e. not hidden behind the open Icon Library
+  // drawer). Client coordinates are converted to scene coordinates by the
+  // inserter via Excalidraw's own helper, so scrollX / scrollY / zoom are
+  // honoured. Consecutive clicks without moving the viewport are staggered.
   const handleIconInsertAtCenter = (icon) => {
-    if (!canEdit) return;
+    if (!canEdit || !icon) return;
+    const api = apiRef.current;
     const canvas = document.querySelector(".excalidraw");
     const rect = canvas?.getBoundingClientRect();
-    if (!rect) return;
-    if (icon?.source === "system-design") insertIcon(icon); else addIconToCanvas(icon, rect.left + rect.width / 2, rect.top + rect.height / 2);
+    if (!api || !rect) return;
+    const panel = document.querySelector(".sk-icon-panel");
+    const center = getUnobstructedCanvasCenter(rect, panel?.getBoundingClientRect?.() || null);
+    const viewportKey = makeViewportKey(api.getAppState?.(), center);
+    const { state, offset } = nextClickStagger(clickStaggerRef.current, viewportKey);
+    clickStaggerRef.current = state;
+    const clientX = center.x + offset;
+    const clientY = center.y + offset;
+    const announce = () => showToast?.(`Added ${icon.name || "icon"} to canvas`);
+    if (icon.source === "system-design") {
+      if (insertIcon(icon, clientX, clientY)) announce();
+    } else {
+      // exact: the stagger above replaces the "slide to the next free slot"
+      // search, which could push the icon off-screen to the right.
+      addIconToCanvas(icon, clientX, clientY, { exact: true, onInserted: announce });
+    }
   };
 
   const handleDragOver = (event) => {

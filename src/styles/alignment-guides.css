@@ -153,3 +153,14 @@
 
 /* Grid fill layer: painted over the Excalidraw canvas, never interactive. */
 .sketchizi-grid-fill-layer { position: absolute; pointer-events: none; z-index: 5; }
+
+/* Text caret: never inherit a dark/transparent ink on the dark canvas. textEditorFrame.js refines this
+   inline (!important) from the element's ink; these rules cover the first frame and any gaps. */
+.excalidraw.theme--dark .excalidraw-textEditorContainer textarea,
+.excalidraw.theme--dark textarea.excalidraw-wysiwyg {
+  caret-color: #f8fafc;
+}
+.excalidraw.theme--light .excalidraw-textEditorContainer textarea,
+.excalidraw.theme--light textarea.excalidraw-wysiwyg {
+  caret-color: #1e293b;
+}

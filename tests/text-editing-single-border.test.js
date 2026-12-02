@@ -59,3 +59,16 @@ test("no second overlay frame is drawn over the canvas selection", () => {
 test("the font-size badge skips the text box being edited", () => {
   assert.ok(read("src/components/app/TextSizeIndicator.jsx").includes("element.id === editingId"));
 });
+
+import { resolveCaretColor } from "../src/features/canvas/textEditorFrame.js";
+import { test as caretTest } from "node:test";
+import caretAssert from "node:assert/strict";
+
+caretTest("caret stays visible in dark mode", () => {
+  caretAssert.equal(resolveCaretColor({ ink: "#1e1e1e", isDark: true, filtered: false }), "#f8fafc");
+  caretAssert.equal(resolveCaretColor({ ink: "transparent", isDark: true }), "#f8fafc");
+  caretAssert.equal(resolveCaretColor({ ink: "#ffffff", isDark: true, filtered: false }), "#ffffff");
+  caretAssert.equal(resolveCaretColor({ ink: "#1e1e1e", isDark: true, filtered: true }), "#1e1e1e");
+  caretAssert.equal(resolveCaretColor({ ink: "#1e1e1e", isDark: false }), "#1e1e1e");
+  caretAssert.equal(resolveCaretColor({ ink: "#ffffff", isDark: false }), "#1e293b");
+});
