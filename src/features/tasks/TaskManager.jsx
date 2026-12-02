@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import TaskDrawer from "./TaskDrawer.jsx";
 import { PriorityDropdown, TaskThemeContext } from "./TaskParts.jsx";
-import { CanvasPreviewModal, CommandPalette, MapModal, Toast } from "./TaskOverlays.jsx";
+import { CanvasPreviewModal, CommandPalette, MapModal } from "./TaskOverlays.jsx";
 import { BoardView, GraphView, ListView } from "./TaskViews.jsx";
 import {
   CalendarClock, CalendarDays, Columns3, Eye, EyeOff, Filter, Flag, List as ListIcon, ListChecks, Clock, MapIcon, Plus, Search, Share2,
 } from "./icons.jsx";
 import { SMART_VIEWS, STATUSES, TIME_SLOTS, filterTasks, findOpenGraphPosition, matchesSmartView, parseQuickAdd, summarize } from "./taskModel.js";
-import { taskActions, useTaskStore } from "./useTaskStore.js";
+import { taskActions, useBlockerMap, useTaskStore } from "./useTaskStore.js";
 import { OPEN_TASK_EVENT, consumePendingTask } from "./taskNavigation.js";
 
 const VIEWS = [
@@ -96,6 +96,7 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
   const tasks = useTaskStore((s) => s.tasks);
   const edges = useTaskStore((s) => s.edges);
   const view = useTaskStore((s) => s.prefs.view);
+  const blockerMap = useBlockerMap();   // one shared "who is blocked" lookup for List, Board and Graph
 
   const [smartView, setSmartView] = useState("all");
   const [railHover, setRailHover] = useState(false);
@@ -109,16 +110,11 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   const [preview, setPreview] = useState(null);
-  const [toast, setToast] = useState("");
-  const toastTimer = useRef(null);
   const graphViewRef = useRef({ pan: { x: 0, y: 0 }, zoom: 1 });   // live pan/zoom reported by GraphView
 
-  const notice = useCallback((message) => {
-    setToast(message);
-    clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(""), 3200);
-  }, []);
-  useEffect(() => () => clearTimeout(toastTimer.current), []);
+  // Toasts live in the store and render in TaskNoticeHost (mounted app-wide), so the same toast system serves
+  // the three views and the floating timer, including "Blocked by: …" and "Start task2 →".
+  const notice = useCallback((message) => taskActions.notify(message), []);
 
   // Bring over the old per-canvas Todo list once, so existing tasks aren't lost.
   useEffect(() => { taskActions.importLegacyTodos(legacyItems); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -224,7 +220,7 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
 
   const graphTasks = showCompletedOnGraph ? visible : visible.filter((t) => t.status !== "DONE");
   const completedOnGraphCount = visible.filter((t) => t.status === "DONE").length;
-  const viewProps = { tasks: visible, allTasks: tasks, edges, focusId, onFocus: setFocusId, onOpen: setDrawerId, onOpenCanvas: openCanvasPreview };
+  const viewProps = { tasks: visible, allTasks: tasks, blockerMap, edges, focusId, onFocus: setFocusId, onOpen: setDrawerId, onOpenCanvas: openCanvasPreview };
 
   return (
     <TaskThemeContext.Provider value={isDarkTheme}>
@@ -297,14 +293,13 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
         <button type="button" className="tm-float-pill" onClick={() => setMapOpen(true)}><MapIcon size={14} />Map</button>
       </div>
 
-      {drawerTask && <TaskDrawer task={drawerTask} tasks={tasks} edges={edges} onClose={() => setDrawerId(null)} onOpenCanvas={openCanvasPreview} onNotice={notice} />}
+      {drawerTask && <TaskDrawer task={drawerTask} tasks={tasks} edges={edges} onClose={() => setDrawerId(null)} onOpenCanvas={openCanvasPreview} />}
       {paletteOpen && <CommandPalette tasks={tasks} onJump={jumpToTask} onClose={() => setPaletteOpen(false)} />}
       {mapOpen && <MapModal tasks={tasks} edges={edges} onClose={() => setMapOpen(false)} />}
       {preview && (
         <CanvasPreviewModal link={preview} tabName={previewTab?.name} tabExists={Boolean(previewTab)} onClose={() => setPreview(null)}
           onJump={() => { const id = preview.tab; setPreview(null); setDrawerId(null); onNavigateToCanvas?.(id); }} />
       )}
-      <Toast message={toast} />
     </div>
     </TaskThemeContext.Provider>
   );

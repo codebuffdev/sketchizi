@@ -1,10 +1,11 @@
 import {
-  addEdgeTo, canConnect, createTask, defaultGraphPos, normalizeEdges, normalizeTasks, normalizeTitle,
+  addEdgeTo, canConnect, createTask, defaultGraphPos, getBlockerMap, getBlockers, getOpenBlockers, blockedReason, normalizeEdges, normalizeTasks, normalizeTitle,
   removeTaskAndEdges, tasksFromLegacyTodos,
 } from "./taskModel.js";
 import {
-  IDLE_TIMER, completeActiveTask, normalizeTimer, pauseTimer, releaseTimerFor, resetTimer, setPomodoroMinutes, setTimerMode, startTimer, tickTimer, toggleTimer,
+  IDLE_TIMER, completeActiveTask, normalizeTimer, pauseTimer, releaseTimerFor, resetTimer, setPomodoroMinutes, setTimerMode, startTimer, tickTimer,
 } from "./taskTimer.js";
+import { reconcileTaskState } from "./taskDependencyFlow.js";
 
 /**
  * Local-first store with a Zustand-shaped surface (`getState`, `setState`,
@@ -16,23 +17,42 @@ import {
 export const TASK_STORAGE_KEY = "sketchizi.taskManager.v1";
 const VERSION = 1;
 
-export function hydrate(raw) {
+/**
+ * Shared blocker lookup for every surface (List, Board, Graph, drawer, dial). Memoised on the identity of
+ * `tasks` and `edges`, which the store replaces immutably, so selectors get a stable reference between
+ * unrelated updates (e.g. timer ticks) and `useSyncExternalStore` never loops.
+ */
+let blockerCache = { tasks: null, edges: null, map: null };
+export function selectBlockerMap(state) {
+  if (blockerCache.tasks !== state.tasks || blockerCache.edges !== state.edges) {
+    blockerCache = { tasks: state.tasks, edges: state.edges, map: getBlockerMap(state.tasks, state.edges) };
+  }
+  return blockerCache.map;
+}
+
+export function hydrate(raw, now = Date.now()) {
   let parsed = null;
   try { parsed = raw ? JSON.parse(raw) : null; } catch { parsed = null; }
   const data = parsed && typeof parsed === "object" ? parsed : {};
   const tasks = normalizeTasks(data.tasks);
+  const edges = normalizeEdges(data.edges, tasks);
+  let loaded = { tasks, edges, timer: normalizeTimer(data.timer, tasks) };
+  // Data saved by an older build may have a blocked task on the clock; never resume it.
+  if (loaded.timer.taskId && getBlockers(loaded.timer.taskId, tasks, edges).length) loaded = releaseTimerFor(loaded, loaded.timer.taskId, now);
   return {
-    tasks,
-    edges: normalizeEdges(data.edges, tasks),
-    timer: normalizeTimer(data.timer, tasks),
-    prefs: { view: ["list", "board", "graph"].includes(data.prefs?.view) ? data.prefs.view : "list" },
+    ...loaded,
+    prefs: {
+      view: ["list", "board", "graph"].includes(data.prefs?.view) ? data.prefs.view : "list",
+      autoStartNext: Boolean(data.prefs?.autoStartNext),
+    },
     meta: { legacyImported: Boolean(data.meta?.legacyImported) },
   };
 }
 
 export function createTaskStore({ storage = null, now = () => Date.now(), random = Math.random } = {}) {
-  let state = { ...hydrate(storage?.getItem?.(TASK_STORAGE_KEY)), lastEvent: null };
+  let state = { ...hydrate(storage?.getItem?.(TASK_STORAGE_KEY), now()), lastEvent: null, notice: null };
   const listeners = new Set();
+  let noticeSeq = 0;
 
   const persist = () => {
     try {
@@ -48,6 +68,27 @@ export function createTaskStore({ storage = null, now = () => Date.now(), random
   };
   const update = (fn) => commit(fn(state));
   const patchTask = (id, fn) => update((s) => ({ ...s, tasks: s.tasks.map((t) => (t.id === id ? fn(t) : t)) }));
+
+  /** Transient toast shared by every view and the floating dial. Never persisted. */
+  const notify = (message, action = null) => commit({ ...state, notice: { id: ++noticeSeq, message, action } });
+  /** A mutation that can change who is blocked: reconciles the timer/unlocks and raises the right toast. */
+  const mutate = (fn, { lead = null } = {}) => {
+    const prev = state;
+    const raw = fn(prev);
+    if (raw === prev) return { unlocked: [], notice: null };
+    const result = reconcileTaskState(prev, raw, now(), { autoStartNext: raw.prefs.autoStartNext });
+    let message = result.notice?.message ?? lead;
+    if (lead && result.notice?.kind === "unlocked") message = `${lead} — ${result.notice.message}`;
+    const next = message ? { ...result.state, notice: { id: ++noticeSeq, message, action: result.notice?.action || null } } : result.state;
+    commit(next);
+    return result;
+  };
+  /** Refuses an action on a blocked task, naming the upstream task(s) in a toast. */
+  const reject = (blockers, verb) => {
+    const reason = blockedReason(blockers, verb);
+    notify(reason);
+    return { ok: false, reason, blockers };
+  };
 
   const actions = {
     addTask(input = {}) {
@@ -71,24 +112,35 @@ export function createTaskStore({ storage = null, now = () => Date.now(), random
       if (next) patchTask(id, (t) => ({ ...t, title: next }));
     },
     deleteTask(id) {
-      update((s) => {
+      mutate((s) => {
         const released = releaseTimerFor(s, id, now(), { log: false });
         const { tasks, edges } = removeTaskAndEdges(released.tasks, released.edges, id);
         const alive = new Set(tasks.map((t) => t.id));
         return { ...released, tasks, edges: edges.filter((e) => alive.has(e.from) && alive.has(e.to)) };
-      });
+      }, { lead: "Task deleted" });
     },
+    /**
+     * Starting (In Progress) or completing a task is refused while an upstream task is unfinished. Re-opening
+     * to To Do is always allowed. Returns `{ ok, reason?, blockers?, unlocked? }`.
+     */
     setStatus(id, status) {
-      update((s) => {
-        const task = s.tasks.find((t) => t.id === id);
-        if (!task || task.status === status) return s;
+      const task = state.tasks.find((t) => t.id === id);
+      if (!task) return { ok: false, reason: "Task not found." };
+      if (task.status === status) return { ok: true, unlocked: [] };
+      if (status !== "TODO") {
+        const blockers = getOpenBlockers(id, state.tasks, state.edges);
+        if (blockers.length) return reject(blockers, status === "DONE" ? "complete" : "start");
+      }
+      const result = mutate((s) => {
         const changed = { ...s, tasks: s.tasks.map((t) => (t.id === id ? { ...t, status } : t)) };
         return status === "DONE" ? releaseTimerFor(changed, id, now()) : changed;
       });
+      return { ok: true, unlocked: result.unlocked };
     },
     toggleDone(id) {
       const task = state.tasks.find((t) => t.id === id);
-      if (task) actions.setStatus(id, task.status === "DONE" ? "TODO" : "DONE");
+      if (!task) return { ok: false, reason: "Task not found." };
+      return actions.setStatus(id, task.status === "DONE" ? "TODO" : "DONE");
     },
     setPriority(id, priority) { if ([0, 1, 2, 3].includes(priority)) patchTask(id, (t) => ({ ...t, priority })); },
     setDueDate(id, dueDate) { patchTask(id, (t) => ({ ...t, dueDate: String(dueDate || "").slice(0, 20) })); },
@@ -114,21 +166,53 @@ export function createTaskStore({ storage = null, now = () => Date.now(), random
       });
     },
 
-    /** Returns `{ok, reason}` so the UI can explain a rejected connection. */
+    /**
+     * Adds `from -> to` (`to` waits on `from`). Self-links, duplicates and cycles are refused with a toast.
+     * If `to` was on the clock and is now blocked, its timer is stopped. Returns `{ok, reason}`.
+     */
     connect(from, to) {
       const check = canConnect(state.tasks, state.edges, from, to);
-      if (check.ok) update((s) => ({ ...s, edges: addEdgeTo(s.edges, from, to) }));
+      if (!check.ok) { notify(check.reason); return check; }
+      mutate((s) => ({ ...s, edges: addEdgeTo(s.edges, from, to) }), { lead: "Dependency added" });
       return check;
     },
-    removeEdge(edgeId) { update((s) => ({ ...s, edges: s.edges.filter((e) => e.id !== edgeId) })); },
+    /** Blocked state is derived, so dropping the wire unlocks the downstream task immediately. */
+    removeEdge(edgeId) {
+      if (!state.edges.some((e) => e.id === edgeId)) return { ok: false, unlocked: [] };
+      const result = mutate((s) => ({ ...s, edges: s.edges.filter((e) => e.id !== edgeId) }), { lead: "Dependency removed" });
+      return { ok: true, unlocked: result.unlocked };
+    },
 
-    startTimer(id) { update((s) => startTimer(s, id, now())); },
+    /** Refused while the task is blocked; the toast names the upstream task. */
+    startTimer(id) {
+      const blockers = getBlockers(id, state.tasks, state.edges);
+      if (blockers.length) return reject(blockers, "start");
+      update((s) => startTimer(s, id, now()));
+      return { ok: true };
+    },
     pauseTimer() { update((s) => pauseTimer(s, now())); },
-    toggleTimer(id) { update((s) => toggleTimer(s, id, now())); },
+    toggleTimer(id) {
+      if (state.timer.taskId === id && state.timer.running) { update((s) => pauseTimer(s, now())); return { ok: true }; }
+      return actions.startTimer(id);
+    },
     resetTimer() { update((s) => resetTimer(s)); },
     setPomodoroMinutes(minutes) { update((s) => setPomodoroMinutes(s, minutes, now())); },
     setTimerMode(mode) { update((s) => setTimerMode(s, mode, now())); },
-    completeActiveTask() { update((s) => completeActiveTask(s, now())); },
+    /** The dial's check button. Completing the active task may hand the timer to the task it unlocks. */
+    completeActiveTask() {
+      const id = state.timer.taskId;
+      if (!id) return { ok: false };
+      const blockers = getBlockers(id, state.tasks, state.edges);
+      if (blockers.length) return reject(blockers, "complete");
+      const result = mutate((s) => completeActiveTask(s, now()));
+      return { ok: true, unlocked: result.unlocked };
+    },
+    notify,
+    dismissNotice(id) { if (state.notice && (id == null || state.notice.id === id)) commit({ ...state, notice: null }); },
+    setAutoStartNext(value) {
+      const next = Boolean(value);
+      if (state.prefs.autoStartNext !== next) update((s) => ({ ...s, prefs: { ...s.prefs, autoStartNext: next } }));
+    },
     tick() {
       const result = tickTimer(state, now());
       if (result.completedPomodoro) commit({ ...result.state, lastEvent: { type: "pomodoro-complete", taskId: state.timer.taskId, at: now() } });
@@ -146,8 +230,8 @@ export function createTaskStore({ storage = null, now = () => Date.now(), random
 
     /** Re-read storage (another browser tab wrote to it). */
     rehydrate() {
-      const next = hydrate(storage?.getItem?.(TASK_STORAGE_KEY));
-      state = { ...next, lastEvent: state.lastEvent };
+      const next = hydrate(storage?.getItem?.(TASK_STORAGE_KEY), now());
+      state = { ...next, lastEvent: state.lastEvent, notice: state.notice };
       listeners.forEach((l) => l());
     },
   };

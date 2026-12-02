@@ -271,24 +271,57 @@ export function addEdgeTo(edges, from, to, id) {
   return [...edges, { id: id || makeId("e"), from, to }];
 }
 
-/** Upstream tasks that still gate `taskId` (not DONE). Done tasks are never blocked. */
-export function getBlockers(taskId, tasks, edges) {
-  const task = tasks.find((t) => t.id === taskId);
-  if (!task || task.status === "DONE") return [];
-  const byId = new Map(tasks.map((t) => [t.id, t]));
-  return edges.filter((e) => e.to === taskId).map((e) => byId.get(e.from)).filter((t) => t && t.status !== "DONE");
-}
-export const isBlocked = (taskId, tasks, edges) => getBlockers(taskId, tasks, edges).length > 0;
+export const NO_BLOCKERS = Object.freeze([]);
 
-export function blockedIdSet(tasks, edges) {
+/**
+ * THE single definition of "blocked". Every surface (List, Board, Graph, drawer, floating dial, store
+ * guards) derives from this map so they can never disagree.
+ *
+ * A task is blocked when at least one incoming edge comes from a task that is not DONE. Tasks that are
+ * already DONE are never shown as blocked. Returns Map<taskId, frozen Task[]>; absent key = not blocked.
+ */
+export function getBlockerMap(tasks, edges) {
   const byId = new Map(tasks.map((t) => [t.id, t]));
-  const set = new Set();
+  const lists = new Map();
   for (const e of edges) {
     const up = byId.get(e.from);
     const down = byId.get(e.to);
-    if (up && down && up.status !== "DONE" && down.status !== "DONE") set.add(down.id);
+    if (!up || !down || up.status === "DONE" || down.status === "DONE") continue;
+    const list = lists.get(down.id);
+    if (!list) lists.set(down.id, [up]);
+    else if (!list.includes(up)) list.push(up);
   }
-  return set;
+  for (const [id, list] of lists) lists.set(id, Object.freeze(list));
+  return lists;
+}
+
+/** Upstream tasks that still gate `taskId` (not DONE). Done tasks are never blocked. */
+export const getBlockers = (taskId, tasks, edges) => getBlockerMap(tasks, edges).get(taskId) || NO_BLOCKERS;
+export const isBlocked = (taskId, tasks, edges) => getBlockers(taskId, tasks, edges).length > 0;
+export const blockedIdSet = (tasks, edges) => new Set(getBlockerMap(tasks, edges).keys());
+
+/**
+ * Blockers a task would have if it were open. Used to guard re-opening a DONE task straight into
+ * In Progress: a DONE task reports no blockers, but its upstream may still be unfinished.
+ */
+export function getOpenBlockers(taskId, tasks, edges) {
+  const asOpen = tasks.map((t) => (t.id === taskId && t.status === "DONE" ? { ...t, status: "TODO" } : t));
+  return getBlockers(taskId, asOpen, edges);
+}
+
+const shortTitle = (title, max = 40) => (title.length > max ? `${title.slice(0, max - 1)}…` : title);
+export const formatBlockerNames = (blockers) => blockers.map((t) => shortTitle(t.title)).join(", ");
+
+/** Toast/tooltip text for a rejected action on a blocked task. */
+export function blockedReason(blockers, verb = "start") {
+  const names = formatBlockerNames(blockers);
+  return verb === "complete" ? `Can't complete yet — blocked by: ${names}` : `Blocked by: ${names}`;
+}
+export { shortTitle };
+
+/** Unlocked downstream tasks ordered by urgency (P0 first), then by their existing order. */
+export function orderUnlocked(tasks) {
+  return tasks.map((t, i) => ({ t, i })).sort((a, b) => a.t.priority - b.t.priority || a.i - b.i).map((x) => x.t);
 }
 
 export function removeTaskAndEdges(tasks, edges, id) {

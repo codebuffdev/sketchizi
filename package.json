@@ -50,6 +50,7 @@
     "test:image-import": "node --test tests/image-import.test.js",
     "test:container-auto-expand": "node --test tests/container-auto-expand.test.js",
     "test:system-design": "node --test src/features/system-design/__tests__/*.test.js",
+    "test:tasks": "node --test tests/task-manager-model.test.js tests/task-dependency-flow.test.js tests/todo-task-state.test.js",
     "test:all": "node --import ./tests/register-sync-test-loader.mjs --test tests/*.test.js src/components/__tests__/*.test.js",
     "test:kubernetes-relationships": "node --import ./tests/register-sync-test-loader.mjs --test tests/kubernetes-relationships.test.js",
     "test:kubernetes-corrections": "node --test tests/kubernetes-relationships.test.js",

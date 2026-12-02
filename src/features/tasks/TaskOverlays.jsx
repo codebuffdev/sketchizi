@@ -5,9 +5,16 @@ import { STATUS_LABELS, formatClock, formatMinutes, searchTasks } from "./taskMo
 import { timerDisplayMs, timerProgress } from "./taskTimer.js";
 import { taskActions, useNow, useTaskStore } from "./useTaskStore.js";
 
-export function Toast({ message }) {
+export function Toast({ message, action = null, onAction = null }) {
   if (!message) return null;
-  return <PortalLayer><div className="tm-toast" role="status" aria-live="polite">{message}</div></PortalLayer>;
+  return (
+    <PortalLayer>
+      <div className="tm-toast" role="status" aria-live="polite">
+        <span>{message}</span>
+        {action && <button type="button" className="tm-toast-action" onClick={() => onAction?.(action)}>{action.label}</button>}
+      </div>
+    </PortalLayer>
+  );
 }
 
 function Modal({ label, onClose, children, wide = false }) {

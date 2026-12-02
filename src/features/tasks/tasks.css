@@ -85,6 +85,9 @@ textarea.tm-input { height: auto; padding: 8px 10px; resize: vertical; line-heig
 .tm-check { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1.6px solid var(--tm-line-strong); display: inline-grid; place-items: center; color: #fff; transition: background .15s, border-color .15s; }
 .tm-check:hover { border-color: var(--tm-muted); }
 .tm-check.is-done { background: var(--tm-emerald); border-color: var(--tm-emerald); }
+/* Blocked: still clickable so the click can explain why ("Blocked by: …"), but visibly locked. */
+.tm-check.is-locked { opacity: .6; cursor: not-allowed; border-style: dashed; }
+.tm-check.is-locked:hover { border-color: var(--tm-line-strong); }
 .tm-theme { --pri0-bg: #fff1f2; --pri0-fg: #e11d48; --pri0-bd: #fecdd3; --pri1-bg: #fffbeb; --pri1-fg: #d97706; --pri1-bd: #fde68a;
   --pri2-bg: #f0f9ff; --pri2-fg: #0284c7; --pri2-bd: #bae6fd; --pri3-bg: #f1f5f9; --pri3-fg: #64748b; --pri3-bd: #e2e8f0; }
 .tm-theme.is-dark { --pri0-bg: rgb(244 63 94 / .14); --pri0-fg: #fb7185; --pri0-bd: rgb(244 63 94 / .35); --pri1-bg: rgb(245 158 11 / .14); --pri1-fg: #fbbf24; --pri1-bd: rgb(245 158 11 / .35);
@@ -148,6 +151,10 @@ textarea.tm-input { height: auto; padding: 8px 10px; resize: vertical; line-heig
 .tm-ring-fill { stroke: var(--tm-muted); transition: stroke-dashoffset .25s linear; }
 .tm-ring-btn.is-running .tm-ring-fill, .tm-dialface.is-running .tm-ring-fill, .tm-zen-dial .tm-ring-fill { stroke: var(--tm-emerald); }
 .tm-ring-btn.is-running { color: var(--tm-emerald); }
+.tm-ring-btn.is-blocked, .tm-ring-btn.is-blocked:hover { color: var(--tm-rose); opacity: .8; cursor: not-allowed; background: transparent; }
+.tm-btn.is-blocked { opacity: .65; cursor: not-allowed; }
+.tm-autonext { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--tm-muted); cursor: pointer; }
+.tm-autonext input { accent-color: var(--tm-emerald); margin: 0; }
 .tm-ring-minutes { font: 600 11px ui-monospace, Menlo, monospace; font-variant-numeric: tabular-nums; }
 
 /* ---- list ---- */
@@ -203,6 +210,11 @@ textarea.tm-input { height: auto; padding: 8px 10px; resize: vertical; line-heig
 .tm-wire.is-hover { stroke: var(--tm-rose); stroke-width: 3; }
 .tm-wire-hit { stroke: transparent; stroke-width: 16; pointer-events: stroke; cursor: pointer; }
 .tm-wire-live { stroke: var(--tm-emerald); stroke-width: 2.5; stroke-dasharray: 7 6; pointer-events: none; }
+/* Arrowheads track the wire's state; they are drawn by <marker> so they scale and rotate with the curve. */
+.tm-arrow path { fill: var(--tm-muted); stroke: none; }
+.tm-arrow.is-settled path { fill: var(--tm-faint); }
+.tm-arrow.is-hover path { fill: var(--tm-rose); }
+.tm-arrow.is-live path { fill: var(--tm-emerald); }
 .tm-node { position: absolute; z-index: 2; display: flex; flex-direction: column; justify-content: space-between; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--tm-line-strong); background: var(--tm-card); box-shadow: 0 2px 6px rgb(15 23 42 / .08); cursor: grab; user-select: none; touch-action: none; transition: box-shadow .15s, opacity .15s; }
 .tm-node.is-dragging { cursor: grabbing; box-shadow: var(--tm-shadow); z-index: 5; }
 .tm-node.is-done { opacity: .8; border-color: rgb(16 185 129 / .4); }
@@ -359,6 +371,9 @@ textarea.tm-input { height: auto; padding: 8px 10px; resize: vertical; line-heig
 
 /* ---- toast ---- */
 .tm-toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 100140; max-width: min(92vw, 460px); padding: 9px 16px; border-radius: 999px; background: var(--tm-ink); color: var(--tm-canvas); font-size: 12.5px; font-weight: 600; box-shadow: var(--tm-shadow); animation: tm-toast-in .18s ease-out; }
+.tm-toast { display: inline-flex; align-items: center; gap: 12px; }
+.tm-toast-action { flex: none; font: inherit; font-weight: 800; color: inherit; padding: 3px 10px; border-radius: 999px; cursor: pointer; background: color-mix(in srgb, currentColor 18%, transparent); }
+.tm-toast-action:hover { background: color-mix(in srgb, currentColor 30%, transparent); }
 @keyframes tm-toast-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
 /* ---- host tab badge ---- */

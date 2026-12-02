@@ -1,4 +1,4 @@
-import { MAX_POMODORO_MINUTES, MIN_POMODORO_MINUTES, POMODORO_MINUTES, clampPomodoroMinutes, makeId } from "./taskModel.js";
+import { MAX_POMODORO_MINUTES, MIN_POMODORO_MINUTES, POMODORO_MINUTES, clampPomodoroMinutes, isBlocked, makeId } from "./taskModel.js";
 
 /**
  * Timer state is timestamp based (`startedAt` + `elapsedMs`), so it survives
@@ -74,6 +74,7 @@ const paused = (timer, now) => (timer.running ? { ...timer, elapsedMs: timerElap
 export function startTimer(state, taskId, now) {
   const task = state.tasks.find((t) => t.id === taskId);
   if (!task || task.status === "DONE") return state;
+  if (isBlocked(taskId, state.tasks, state.edges || [])) return state;   // a blocked task can never be on the clock
   if (state.timer.taskId === taskId) {
     if (state.timer.running) return state;
     return { ...state, timer: { ...state.timer, running: true, startedAt: now } };
@@ -117,8 +118,20 @@ export function tickTimer(state, now) {
 export function completeActiveTask(state, now) {
   const { timer } = state;
   if (!timer.taskId) return state;
+  if (isBlocked(timer.taskId, state.tasks, state.edges || [])) return state;
   const settled = commit(state, now);
   return { ...settled, tasks: settled.tasks.map((t) => (t.id === timer.taskId ? { ...t, status: "DONE" } : t)), timer: cleared(timer) };
+}
+
+/**
+ * Loads `taskId` into the (idle) timer so it is one tap from running: paused by default, running when
+ * `autoStart`. Never loads a DONE or blocked task. Any other task's un-logged time is settled first.
+ */
+export function queueTimerFor(state, taskId, now, { autoStart = false } = {}) {
+  const task = state.tasks.find((t) => t.id === taskId);
+  if (!task || task.status === "DONE" || isBlocked(taskId, state.tasks, state.edges || [])) return state;
+  const settled = state.timer.taskId && state.timer.taskId !== taskId ? commit(state, now) : state;
+  return { ...settled, timer: { ...cleared(state.timer), taskId, running: Boolean(autoStart), startedAt: autoStart ? now : null } };
 }
 
 /** A task finished or removed elsewhere: release the timer if it was on that task. */
