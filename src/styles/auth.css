@@ -195,7 +195,7 @@ body:has(.auth-dialog-backdrop) .sketchizi-tool-sidebar {
     position: fixed;
     top: calc(54px + var(--safe-top, 0px));
     right: auto;
-    left: max(0px, calc(100vw - var(--safe-right, 0px) - 10px - min(280px, calc(100vw - 32px))));
+    left: max(0px, calc(100vw - var(--safe-right, 0px) - 14px - min(280px, calc(100vw - 32px))));
     width: min(280px, calc(100vw - 32px));
   }
 }
