@@ -293,7 +293,8 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
         <button type="button" className="tm-float-pill" onClick={() => setMapOpen(true)}><MapIcon size={14} />Map</button>
       </div>
 
-      {drawerTask && <TaskDrawer task={drawerTask} tasks={tasks} edges={edges} onClose={() => setDrawerId(null)} onOpenCanvas={openCanvasPreview} />}
+      {drawerTask && <TaskDrawer task={drawerTask} tasks={tasks} edges={edges} onClose={() => setDrawerId(null)} onOpenCanvas={openCanvasPreview}
+        onOpenTask={(id) => { setFocusId(id); setDrawerId(id); }} />}
       {paletteOpen && <CommandPalette tasks={tasks} onJump={jumpToTask} onClose={() => setPaletteOpen(false)} />}
       {mapOpen && <MapModal tasks={tasks} edges={edges} onClose={() => setMapOpen(false)} />}
       {preview && (

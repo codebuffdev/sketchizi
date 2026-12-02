@@ -267,6 +267,22 @@ export function canConnect(tasks, edges, from, to) {
   return { ok: true, reason: "" };
 }
 
+/**
+ * Tasks that may be linked as a new blocker of `taskId` (`candidate -> taskId`): never the task itself, never one
+ * already linked, never one that would close a loop (A -> B -> A). Reuses `canConnect`, so the Inspector menu and
+ * the store's own guard can never disagree.
+ */
+export function eligibleBlockers(tasks, edges, taskId) {
+  return tasks.filter((t) => canConnect(tasks, edges, t.id, taskId).ok);
+}
+
+/** `YYYY-MM-DD` for the same weekday one week out. */
+export function nextWeekDate(now = Date.now()) {
+  const d = new Date(now);
+  d.setDate(d.getDate() + 7);
+  return localDateString(d.getTime());
+}
+
 export function addEdgeTo(edges, from, to, id) {
   return [...edges, { id: id || makeId("e"), from, to }];
 }
