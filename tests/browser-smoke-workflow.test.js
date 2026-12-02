@@ -17,6 +17,12 @@ test("browser smoke can reveal an auto-hidden header without viewport hit-testin
   assert.doesNotMatch(script, /pin\.click\(\{ force: true \}\)/);
 });
 
+test("browser smoke checks AI drawer and header controls without assuming a retired rail layout", () => {
+  assert.match(script, /AI and header controls must remain visible beside the open drawer/);
+  assert.doesNotMatch(script, /tools\.top >= sliders\.bottom/);
+  assert.match(script, /tools\.x \+ tools\.width > drawer\.x/);
+});
+
 test("browser smoke covers configured AWS template creation and editor handoff", () => {
   for (const pattern of [/What are you designing\?/, /AWS architecture/, /Three-Tier AWS Web Application/, /Configure first/, /AWS region/, /Environment/, /Use template/, /\.excalidraw/]) {
     assert.match(script, pattern);
