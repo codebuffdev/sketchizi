@@ -119,7 +119,7 @@ try {
   const systemLibrary = blank.page.getByRole("dialog", { name: "Icon Library" });
   await systemLibrary.waitFor({ state: "visible" });
   await systemLibrary.getByRole("button", { name: /^System Design \(\d+\)$/, exact: true }).click();
-  for (const label of ["Web/Mobile Client", "Microservice", "SQL Database", "Redis Cache"]) {
+  for (const label of ["Client", "Service", "Database", "Cache"]) {
     await systemLibrary.getByRole("button", { name: `Add ${label} to canvas` }).click();
   }
   await systemLibrary.getByRole("button", { name: "Close icon library" }).click();
