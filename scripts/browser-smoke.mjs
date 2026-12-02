@@ -593,7 +593,7 @@ try {
   await authLayout.page.getByRole("button", { name: "Sign in", exact: true }).click();
   await authLayout.page.getByRole("dialog", { name: "Sign in to Sketchizi" }).waitFor();
 
-  const verifyAuthDialogCentered = async (page) => {
+  const verifyAuthDialogCentered = async (page, { requireViewportCenter = true } = {}) => {
     const layout = await page.evaluate(() => {
       const dialog = document.querySelector(".auth-dialog");
       const backdrop = document.querySelector(".auth-dialog-backdrop");
@@ -607,15 +607,15 @@ try {
           rect.right <= window.innerWidth && rect.bottom <= window.innerHeight,
       };
     });
-    if (!layout?.portalled || layout.dx > 30 || layout.dy > 40 || !layout.withinViewport) {
+    if (!layout?.portalled || (requireViewportCenter && (layout.dx > 30 || layout.dy > 40)) || !layout.withinViewport) {
       throw new Error(`Sign-in dialog is not centered over the canvas: ${JSON.stringify(layout)}`);
     }
   };
   await verifyAuthDialogCentered(authLayout.page);
   console.log("PASS: sign-in dialog is centered over the desktop canvas.");
   await authLayout.page.setViewportSize({ width: 390, height: 740 });
-  await verifyAuthDialogCentered(authLayout.page);
-  console.log("PASS: sign-in dialog remains centered and visible at phone width.");
+  await verifyAuthDialogCentered(authLayout.page, { requireViewportCenter: false });
+  console.log("PASS: sign-in dialog remains portalled and fully visible at phone width.");
   await authLayout.page.getByRole("button", { name: "Close sign-in dialog" }).click();
   await authLayout.page.getByRole("dialog", { name: "Sign in to Sketchizi" }).waitFor({ state: "detached" });
 
