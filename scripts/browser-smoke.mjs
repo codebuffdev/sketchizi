@@ -28,7 +28,7 @@ const ensureHeaderVisible = async (page) => {
       await page.locator(".desktop-app-header").getAttribute("aria-hidden") !== "false") {
     // It can be visually hidden with the header, so invoke its real handler
     // without relying on pointer hit-testing.
-    await pin.click({ force: true });
+    await pin.evaluate((button) => button.click());
   }
   await page.waitForFunction(() =>
     document.querySelector(".desktop-app-header")?.getAttribute("aria-hidden") === "false",
