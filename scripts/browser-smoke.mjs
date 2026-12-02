@@ -254,12 +254,12 @@ try {
   await railToggle.click();
   await blank.page.waitForFunction(() =>
     document.querySelector(".desktop-app-header-reveal-handle")?.getAttribute("aria-expanded") === "false" &&
-    document.querySelector(".desktop-app-header")?.getAttribute("aria-hidden") === "true",
+    document.querySelector(".desktop-app-header")?.classList.contains("is-hidden"),
   );
   await railToggle.click();
   await blank.page.waitForFunction(() =>
     document.querySelector(".desktop-app-header-reveal-handle")?.getAttribute("aria-expanded") === "true" &&
-    document.querySelector(".desktop-app-header")?.getAttribute("aria-hidden") === "false",
+    !document.querySelector(".desktop-app-header")?.classList.contains("is-hidden"),
   );
   await rail.waitFor({ state: "visible" });
   await aiToggle.click();
