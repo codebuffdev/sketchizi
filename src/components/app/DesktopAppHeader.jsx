@@ -150,6 +150,31 @@ function runNativeEditAction(pattern) {
   return false;
 }
 
+function StorageModeGlyph({ mode, isAuthenticated }) {
+  if (mode === "custom_postgres") {
+    return (
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <ellipse cx="12" cy="5" rx="9" ry="3" />
+        <path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5" />
+        <path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3" />
+      </svg>
+    );
+  }
+  if (isAuthenticated) {
+    return (
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="12" rx="2" />
+      <path d="M2 20h20" />
+    </svg>
+  );
+}
+
 function StorageStatusPill({ isAuthenticated, onClick }) {
   const [mode, setMode] = useState(() => getActiveStorageMode());
   useEffect(() => {
@@ -162,19 +187,16 @@ function StorageStatusPill({ isAuthenticated, onClick }) {
     };
   }, []);
 
-  let label = "Local Browser";
-  let icon = "💾";
+  let label = "This Device";
   let dot = false;
   if (mode === "custom_postgres") {
     const cfg = getCustomBackendConfig();
     let port = ":8090";
     try { const u = new URL(cfg.url); if (u.port) port = `:${u.port}`; } catch { /* ignore */ }
-    label = `Local Postgres ${port}`;
-    icon = "🐘";
+    label = `Postgres ${port}`;
     dot = true;
   } else if (isAuthenticated) {
-    label = "Neon Cloud";
-    icon = "☁️";
+    label = "Cloud";
   }
 
   return (
@@ -182,10 +204,10 @@ function StorageStatusPill({ isAuthenticated, onClick }) {
       type="button"
       className={`desktop-app-storage-pill is-${mode}`}
       onClick={onClick}
-      title="Configure Storage & Developer Postgres Connector"
-      aria-label={`Active storage: ${label}. Click to configure`}
+      title="Storage location — click to configure local Postgres or cloud sync"
+      aria-label={`Storage: ${label}. Click to configure`}
     >
-      <span aria-hidden="true">{icon}</span>
+      <StorageModeGlyph mode={mode} isAuthenticated={isAuthenticated} />
       <span>{label}</span>
       {dot && <span className="desktop-app-storage-pill-dot" aria-hidden="true" />}
     </button>

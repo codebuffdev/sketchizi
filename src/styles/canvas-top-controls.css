@@ -389,5 +389,5 @@
   box-shadow: 0 0 6px rgba(16, 185, 129, 0.7);
 }
 @media (max-width: 820px) {
-  .desktop-app-storage-pill span:nth-child(2) { display: none; }
+  .desktop-app-storage-pill > span:first-of-type { display: none; }
 }
