@@ -144,13 +144,14 @@ const clampZoom = (z) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
  * wheel zooms 50–150% (graphZoom). Every pointer position is converted to world coordinates with
  * (clientX - rect.left - graphPan.x) / graphZoom so node drags and dependency wires stay 1:1.
  */
-export function GraphView({ tasks, allTasks, edges, focusId, onFocus, onOpen, onNotice, showCompletedOnGraph, completedCount }) {
+export function GraphView({ tasks, allTasks, edges, focusId, onFocus, onOpen, onNotice, showCompletedOnGraph, completedCount, viewStateRef }) {
   const rootRef = useRef(null);
-  const [graphPan, setGraphPan] = useState({ x: 0, y: 0 });
-  const [graphZoom, setGraphZoom] = useState(1);
+  const [graphPan, setGraphPan] = useState(() => viewStateRef?.current?.pan || { x: 0, y: 0 });
+  const [graphZoom, setGraphZoom] = useState(() => viewStateRef?.current?.zoom || 1);
   const [panning, setPanning] = useState(false);
   const viewRef = useRef({ pan: graphPan, zoom: graphZoom });
   viewRef.current = { pan: graphPan, zoom: graphZoom };
+  if (viewStateRef) viewStateRef.current = viewRef.current;   // lets the parent place new tasks in the visible area
   const panDrag = useRef(null);
   const [drag, setDrag] = useState(null);       // {id, x, y} in world coordinates
   const [wiring, setWiring] = useState(null);   // {from, armed, x, y} in world coordinates

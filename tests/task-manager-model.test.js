@@ -358,3 +358,46 @@ test("Zen is unavailable on the Todo tab", () => {
   assert.equal((app.match(/isTodoTabActiveRef\.current\) setIsZenMode/g) || []).length, 3);
   assert.doesNotMatch(src("TaskManager.jsx"), /ZenOverlay|setZenOpen/);
 });
+
+import { findOpenGraphPosition, placeGraphTasks, GRAPH_NEW_CARD, GRAPH_SAFE_ZONE, GRAPH_CARD_WIDTH as CARD_W, GRAPH_CARD_HEIGHT as CARD_H } from "../src/features/tasks/taskModel.js";
+
+const VP = { width: 1440, height: 900 };
+const overlaps = (a, b) => a.x < b.x + b.w + 24 && a.x + a.w + 24 > b.x && a.y < b.y + b.h + 24 && a.y + a.h + 24 > b.y;
+
+test("findOpenGraphPosition: empty canvas -> centre of the safe visible area, clear of floating UI", () => {
+  const p = findOpenGraphPosition([], { x: 0, y: 0 }, 1, VP);
+  assert.ok(p.x >= GRAPH_SAFE_ZONE.left && p.x + GRAPH_NEW_CARD.w <= VP.width - GRAPH_SAFE_ZONE.right);
+  assert.ok(p.y >= GRAPH_SAFE_ZONE.top && p.y + GRAPH_NEW_CARD.h <= VP.height - GRAPH_SAFE_ZONE.bottom);
+});
+
+test("findOpenGraphPosition: never overlaps existing cards and stays on screen across pan/zoom", () => {
+  for (const [pan, zoom] of [[{ x: 0, y: 0 }, 1], [{ x: -300, y: -120 }, 0.5], [{ x: 150, y: 80 }, 1.5]]) {
+    const tasks = [];
+    for (let n = 0; n < 6; n += 1) {
+      const pos = findOpenGraphPosition(tasks, pan, zoom, VP);
+      const box = { ...pos, w: GRAPH_NEW_CARD.w, h: GRAPH_NEW_CARD.h };
+      assert.ok(!tasks.some((t) => overlaps(box, { ...t.graphPos, w: CARD_W, h: CARD_H })), `overlap at zoom ${zoom}, n=${n}`);
+      const sx = pos.x * zoom + pan.x; const sy = pos.y * zoom + pan.y;
+      if (pos.x >= 0 && pos.y >= 0 && n < 3) {
+        assert.ok(sx >= GRAPH_SAFE_ZONE.left - 1 && sy >= GRAPH_SAFE_ZONE.top - 1, "inside left/top safe zone");
+        assert.ok((pos.x + GRAPH_NEW_CARD.w) * zoom + pan.x <= VP.width - GRAPH_SAFE_ZONE.right + 1, "inside right safe zone");
+        assert.ok((pos.y + GRAPH_NEW_CARD.h) * zoom + pan.y <= VP.height - GRAPH_SAFE_ZONE.bottom + 1, "inside bottom safe zone");
+      }
+      tasks.push({ graphPos: pos });
+    }
+  }
+});
+
+test("findOpenGraphPosition: avoids a card sitting on the first-choice spot; placeGraphTasks spreads a batch", () => {
+  const first = findOpenGraphPosition([], { x: 0, y: 0 }, 1, VP);
+  const second = findOpenGraphPosition([{ graphPos: first }], { x: 0, y: 0 }, 1, VP);
+  assert.notDeepEqual(second, first);
+  const batch = placeGraphTasks([{ title: "a" }, { title: "b" }, { title: "c" }], [], { x: 0, y: 0 }, 1, VP);
+  assert.equal(new Set(batch.map((t) => `${t.graphPos.x},${t.graphPos.y}`)).size, 3);
+});
+
+test("graph add flow uses the open-spot helper with the live pan/zoom", () => {
+  const manager = src("TaskManager.jsx");
+  assert.match(manager, /findOpenGraphPosition\(graphTasks, graphViewRef\.current\.pan, graphViewRef\.current\.zoom\)/);
+  assert.match(src("TaskViews.jsx"), /viewStateRef\.current = viewRef\.current/);
+});

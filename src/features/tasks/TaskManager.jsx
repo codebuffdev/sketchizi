@@ -6,7 +6,7 @@ import { BoardView, GraphView, ListView } from "./TaskViews.jsx";
 import {
   CalendarClock, CalendarDays, Columns3, Eye, EyeOff, Filter, Flag, List as ListIcon, ListChecks, Clock, MapIcon, Plus, Search, Share2,
 } from "./icons.jsx";
-import { SMART_VIEWS, STATUSES, TIME_SLOTS, filterTasks, matchesSmartView, parseQuickAdd, summarize } from "./taskModel.js";
+import { SMART_VIEWS, STATUSES, TIME_SLOTS, filterTasks, findOpenGraphPosition, matchesSmartView, parseQuickAdd, summarize } from "./taskModel.js";
 import { taskActions, useTaskStore } from "./useTaskStore.js";
 
 const VIEWS = [
@@ -110,6 +110,7 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
   const [preview, setPreview] = useState(null);
   const [toast, setToast] = useState("");
   const toastTimer = useRef(null);
+  const graphViewRef = useRef({ pan: { x: 0, y: 0 }, zoom: 1 });   // live pan/zoom reported by GraphView
 
   const notice = useCallback((message) => {
     setToast(message);
@@ -183,7 +184,9 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
   }, [moveFocus]);
 
   const addTask = (parsed) => {
-    const task = taskActions.addTask(parsed);
+    // In Graph mode, drop the card on an open spot of the visible canvas instead of a fixed grid slot.
+    const graphPos = view === "graph" ? findOpenGraphPosition(graphTasks, graphViewRef.current.pan, graphViewRef.current.zoom) : undefined;
+    const task = taskActions.addTask(graphPos ? { ...parsed, graphPos } : parsed);
     setFocusId(task.id);
     if (!matchesSmartView(task, smartView, Date.now())) notice("Added — hidden by the current filter");
   };
@@ -219,7 +222,7 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
         active={smartView} onSelect={setSmartView} counts={counts} />
 
       {view === "graph" && (
-        <GraphView {...viewProps} tasks={graphTasks} onNotice={notice} showCompletedOnGraph={showCompletedOnGraph} completedCount={completedOnGraphCount} />
+        <GraphView {...viewProps} tasks={graphTasks} onNotice={notice} showCompletedOnGraph={showCompletedOnGraph} completedCount={completedOnGraphCount} viewStateRef={graphViewRef} />
       )}
 
       <main className={`tm-page is-${view}`}>

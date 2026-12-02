@@ -57,7 +57,7 @@ export function createTaskStore({ storage = null, now = () => Date.now(), random
     },
     /** Newest-first insert used by canvas sync. Returns the created tasks. */
     prependTasks(inputs) {
-      const created = inputs.map((input, i) => createTask({ ...input, graphPos: defaultGraphPos(i) }, now() + i, random));
+      const created = inputs.map((input, i) => createTask({ ...input, graphPos: input.graphPos || defaultGraphPos(i) }, now() + i, random));
       if (!created.length) return created;
       update((s) => {
         const rest = s.tasks.map((t, i) => ({ ...t, graphPos: t.graphPos || defaultGraphPos(created.length + i) }));

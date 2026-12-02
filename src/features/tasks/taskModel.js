@@ -58,6 +58,77 @@ export function defaultGraphPos(index) {
   return { x: 24 + column * (GRAPH_CARD_WIDTH + 28), y: 24 + row * (GRAPH_CARD_HEIGHT + 36) };
 }
 
+// ---- Open-spot placement for the full-bleed graph canvas --------------------------------------
+export const GRAPH_NEW_CARD = { w: 224, h: 96 };       // footprint reserved for a new card
+export const GRAPH_SCAN_STEP = { x: 256, y: 124 };
+export const GRAPH_CARD_MARGIN = 24;
+/** Floating UI, in screen px: top HUD, left smart rail, right controls, bottom pill/hint/Map. */
+export const GRAPH_SAFE_ZONE = { top: 290, left: 96, right: 260, bottom: 100 };
+
+const boxesOverlap = (a, b, margin) =>
+  a.x < b.x + b.w + margin && a.x + a.w + margin > b.x && a.y < b.y + b.h + margin && a.y + a.h + margin > b.y;
+
+/**
+ * Picks a graphPos for a new task that is inside the visible, un-covered part of the canvas and clear of
+ * every existing card. Safe zones are applied in screen space, then converted to world coordinates with
+ * world = (screen - graphPan) / graphZoom. Scans a 256x124 grid outward from the centre of the safe area (then a finer 16px pass inside it).
+ * Falls back to the nearest free spot off-screen (x, y >= 0) and finally to the row below all cards.
+ * @param {Array<{graphPos:{x:number,y:number}}>} existingTasks cards currently visible on the graph
+ * @param {{x:number,y:number}} graphPan
+ * @param {number} graphZoom
+ * @param {{width:number,height:number}} [viewport] defaults to window.innerWidth / innerHeight
+ */
+export function findOpenGraphPosition(existingTasks = [], graphPan = { x: 0, y: 0 }, graphZoom = 1, viewport = null) {
+  const vw = viewport?.width ?? (typeof window !== "undefined" ? window.innerWidth : 1280);
+  const vh = viewport?.height ?? (typeof window !== "undefined" ? window.innerHeight : 800);
+  const zoom = Number.isFinite(graphZoom) && graphZoom > 0 ? graphZoom : 1;
+  const pan = { x: finiteOr(graphPan?.x, 0), y: finiteOr(graphPan?.y, 0) };
+  const toWorld = (sx, sy) => ({ x: (sx - pan.x) / zoom, y: (sy - pan.y) / zoom });
+
+  const s0 = toWorld(GRAPH_SAFE_ZONE.left, GRAPH_SAFE_ZONE.top);
+  const s1 = toWorld(vw - GRAPH_SAFE_ZONE.right, vh - GRAPH_SAFE_ZONE.bottom);
+  const { w, h } = GRAPH_NEW_CARD;
+  const boxes = (existingTasks || []).filter((t) => t?.graphPos).map((t) => ({ x: t.graphPos.x, y: t.graphPos.y, w: GRAPH_CARD_WIDTH, h: GRAPH_CARD_HEIGHT }));
+  const isFree = (x, y) => { const c = { x, y, w, h }; return !boxes.some((b) => boxesOverlap(c, b, GRAPH_CARD_MARGIN)); };
+
+  const cx = Math.round((s0.x + s1.x) / 2 - w / 2);
+  const cy = Math.round((s0.y + s1.y) / 2 - h / 2);
+  const candidates = (radius) => {
+    const list = [];
+    for (let i = -radius; i <= radius; i += 1) for (let j = -radius; j <= radius; j += 1) {
+      list.push({ x: cx + i * GRAPH_SCAN_STEP.x, y: cy + j * GRAPH_SCAN_STEP.y, d: Math.hypot(i * GRAPH_SCAN_STEP.x, j * GRAPH_SCAN_STEP.y), ring: Math.max(Math.abs(i), Math.abs(j)) });
+    }
+    return list.sort((a, b) => a.ring - b.ring || a.d - b.d);   // outward spiral order
+  };
+  const inSafeArea = (c) => c.x >= s0.x && c.y >= s0.y && c.x + w <= s1.x && c.y + h <= s1.y;
+
+  // Pass 1: inside the visible safe area. Pass 2: anywhere on the canvas (x, y >= 0 is the store's floor).
+  const all = candidates(40).filter((c) => c.x >= 0 && c.y >= 0);
+  const visibleSpot = all.find((c) => inSafeArea(c) && isFree(c.x, c.y));
+  if (visibleSpot) return { x: Math.round(visibleSpot.x), y: Math.round(visibleSpot.y) };
+  // Pass 1b: the 256x124 grid can miss a small safe window (e.g. zoomed in), so refine to 16px inside it.
+  const fine = [];
+  const fx0 = Math.max(0, Math.ceil(s0.x)); const fy0 = Math.max(0, Math.ceil(s0.y));
+  for (let x = fx0; x + w <= s1.x; x += 16) for (let y = fy0; y + h <= s1.y; y += 16) fine.push({ x, y, d: Math.hypot(x - cx, y - cy) });
+  fine.sort((a, b) => a.d - b.d);
+  const fineSpot = fine.find((c) => isFree(c.x, c.y));
+  if (fineSpot) return { x: fineSpot.x, y: fineSpot.y };
+  const anySpot = all.find((c) => isFree(c.x, c.y));
+  if (anySpot) return { x: Math.round(anySpot.x), y: Math.round(anySpot.y) };
+  const bottom = boxes.reduce((max, b) => Math.max(max, b.y + b.h), 0);
+  return { x: 24, y: Math.round(bottom + GRAPH_CARD_MARGIN * 2) };
+}
+
+/** Places several new tasks one after another so they don't land on each other either. */
+export function placeGraphTasks(inputs, existingTasks, graphPan, graphZoom, viewport = null) {
+  const placed = [...existingTasks];
+  return inputs.map((input) => {
+    const graphPos = input.graphPos || findOpenGraphPosition(placed, graphPan, graphZoom, viewport);
+    placed.push({ graphPos });
+    return { ...input, graphPos };
+  });
+}
+
 let idCounter = 0;
 export function makeId(prefix, now = Date.now(), random = Math.random) {
   idCounter = (idCounter + 1) % 1e6;
