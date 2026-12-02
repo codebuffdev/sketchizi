@@ -8,12 +8,12 @@ const makeRoot = () => {
   return { attributes, root: { querySelectorAll: () => [field] } };
 };
 
-test("spellcheck is mandatory and always true on canvas text fields", () => {
-  assert.equal(SPELLCHECK_ENABLED, true);
+test("spellcheck is always off on canvas text fields (no red squiggles)", () => {
+  assert.equal(SPELLCHECK_ENABLED, false);
   const { root, attributes } = makeRoot();
   assert.equal(applyCanvasSpellcheck(root), 1);
-  assert.equal(attributes.get("spellcheck"), "true");
-  // A second pass (MutationObserver) must keep it on.
+  assert.equal(attributes.get("spellcheck"), "false");
+  // A second pass (MutationObserver) must keep it off.
   assert.equal(applyCanvasSpellcheck(root), 1);
-  assert.equal(attributes.get("spellcheck"), "true");
+  assert.equal(attributes.get("spellcheck"), "false");
 });

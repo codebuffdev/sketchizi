@@ -54,7 +54,7 @@ export function attachTextRunsEditor({ apiRef }) {
     for (const name of COPIED_STYLES) ce.style[name] = computed[name];
     Object.assign(ce.style, {
       height: "auto", minHeight: computed.height, margin: "0", border: "0", padding: "0", overflow: "visible",
-      color: computed.color, background: "transparent", caretColor: computed.color,
+      color: computed.color, background: "transparent",
     });
     session.observer?.takeRecords();
   }

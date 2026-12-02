@@ -1,4 +1,5 @@
-// Ink-Adaptive Hairline Ghost frame for the text box open in Excalidraw's editor.
+// "Precision Drafting" frame for the text box open in Excalidraw's editor: a sharp 2px-radius steel-mist
+// hairline box with a faint scrim and four 4x4px corner anchor ticks (all styled in alignment-guides.css).
 //
 // Excalidraw positions the editing <textarea> absolutely inside
 // `.excalidraw-textEditorContainer`. We add ONE sibling wrapper element
@@ -11,7 +12,7 @@
 // top-left (x, y) anchor never move while the box grows.
 
 export const FRAME_CLASS = "sketchizi-text-editor-frame";
-export const FRAME_PAD_X = 6;
+export const FRAME_PAD_X = 8;
 export const FRAME_PAD_Y = 4;
 const EDITOR_SELECTOR = ".excalidraw-textEditorContainer textarea";
 
@@ -42,26 +43,14 @@ export function luminance(color) {
 }
 
 export const DARK_CARET = "#f8fafc";
-export const LIGHT_CARET = "#1e293b";
+export const LIGHT_CARET = "#0f172a";
+export const CORNER_TICKS = ["tl", "tr", "bl", "br"];
 
-// The caret must be readable on the canvas it is shown over. In dark mode Excalidraw's theme filter
-// (invert + hue-rotate) may or may not be applied to the textarea, so a raw stroke color such as
-// #1e1e1e can end up dark-on-dark (or transparent). `filtered` says whether the textarea itself is
-// inside that filter; the *displayed* ink is then the inverse of the stored one.
-export function resolveCaretColor({ ink, isDark, filtered = false }) {
-  const parsed = parseColor(ink);
-  if (!isDark) {
-    // Light canvas: keep the ink unless it is transparent or too pale to see on white.
-    const lum = luminance(ink);
-    if (!parsed || parsed.a < 0.5 || lum === null || lum > 0.6) return LIGHT_CARET;
-    return ink;
-  }
-  if (!parsed || parsed.a < 0.5) return DARK_CARET;
-  const lum = luminance(ink);
-  const displayedLum = filtered ? 1 - lum : lum;
-  // Displayed ink bright enough for the dark canvas: keep it (stored value if filtered, since the filter inverts it).
-  if (displayedLum >= 0.35) return ink;
-  // Otherwise force a bright caret; pre-invert it when the textarea is filtered.
+// The caret is forced to a high-contrast color per theme, whatever the text's ink. `filtered` says
+// whether the textarea itself is inside Excalidraw's dark-theme filter (invert + hue-rotate); the
+// displayed caret is then the inverse of the stored one, so the light theme value is stored instead.
+export function resolveCaretColor({ isDark, filtered = false }) {
+  if (!isDark) return LIGHT_CARET;
   return filtered ? LIGHT_CARET : DARK_CARET;
 }
 
@@ -92,6 +81,11 @@ function ensureFrame(textarea) {
     frame = document.createElement("div");
     frame.className = FRAME_CLASS;
     frame.setAttribute("aria-hidden", "true");
+    for (const corner of CORNER_TICKS) {
+      const tick = document.createElement("span");
+      tick.className = `${FRAME_CLASS}__tick ${FRAME_CLASS}__tick--${corner}`;
+      frame.appendChild(tick);
+    }
     container.insertBefore(frame, textarea);
   }
   return frame;
@@ -128,7 +122,7 @@ function sync(root, apiRef) {
   setStyle(frame, "height", `${box.height}px`);
   setStyle(frame, "transform", textarea.style.transform || "none");
   setStyle(frame, "transform-origin", textarea.style.transformOrigin || "50% 50%");
-  const caret = resolveCaretColor({ ink, isDark: isDarkCanvas(textarea), filtered: hasThemeFilter(textarea) });
+  const caret = resolveCaretColor({ isDark: isDarkCanvas(textarea), filtered: hasThemeFilter(textarea) });
   if (textarea.style.getPropertyValue("caret-color") !== caret || textarea.style.getPropertyPriority("caret-color") !== "important") {
     textarea.style.setProperty("caret-color", caret, "important");
   }

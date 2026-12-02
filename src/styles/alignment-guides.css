@@ -112,13 +112,15 @@
   shape-rendering: geometricPrecision;
 }
 
-/* Text editing: Ink-Adaptive Hairline Ghost.
+/* Text editing: "Precision Drafting".
    Exactly one focus frame is drawn: .sketchizi-text-editor-frame (added by features/canvas/textEditorFrame.js).
    - Canvas: Excalidraw draws its selection border in --color-selection. While the editor exists that
      color is transparent, so the canvas selection rectangle disappears (it returns on commit).
      Excalidraw also draws no resize/rotation handles for the box being edited.
    - DOM: the <textarea> has no border, outline or shadow in any state, so there is no second border
-     and no browser focus ring. The frame is inflated around the textarea, so text never shifts. */
+     and no browser focus ring. The frame is inflated around the textarea (8px / 4px breathing room),
+     so text never shifts. The frame holds a sharp 2px-radius steel-mist hairline, a faint scrim and
+     four 4x4px corner ticks; it is removed together with the editor on Esc / click-outside commit. */
 .excalidraw:has(.excalidraw-textEditorContainer textarea) {
   --color-selection: transparent !important;
 }
@@ -129,17 +131,40 @@
   background: transparent;
 }
 .excalidraw-textEditorContainer .sketchizi-text-editor-frame {
-  --active-ink: #2f2f33;
+  --pd-border: rgba(100, 116, 139, 0.45);
+  --pd-ring: rgba(100, 116, 139, 0.08);
+  --pd-scrim: rgba(255, 255, 255, 0.72);
+  --pd-tick-bg: #ffffff;
+  --pd-tick-border: #64748b;
   position: absolute;
   box-sizing: border-box;
   pointer-events: none;
-  border: 1px dashed color-mix(in srgb, var(--active-ink) 40%, transparent);
-  background: color-mix(in srgb, var(--active-ink) 3%, transparent);
-  border-radius: 6px;
-  padding: 4px 6px;
+  border: 1px solid var(--pd-border);
+  border-radius: 2px;
+  background: var(--pd-scrim);
+  box-shadow: 0 0 0 3px var(--pd-ring);
   outline: none;
-  box-shadow: none;
 }
+.excalidraw.theme--dark .excalidraw-textEditorContainer .sketchizi-text-editor-frame {
+  --pd-border: rgba(148, 163, 184, 0.45);
+  --pd-ring: rgba(148, 163, 184, 0.08);
+  --pd-scrim: rgba(15, 17, 21, 0.55);
+  --pd-tick-bg: #0f1115;
+  --pd-tick-border: #94a3b8;
+}
+.sketchizi-text-editor-frame__tick {
+  position: absolute;
+  box-sizing: border-box;
+  width: 4px;
+  height: 4px;
+  background: var(--pd-tick-bg);
+  border: 1px solid var(--pd-tick-border);
+  pointer-events: none;
+}
+.sketchizi-text-editor-frame__tick--tl { left: -3px; top: -3px; }
+.sketchizi-text-editor-frame__tick--tr { right: -3px; top: -3px; }
+.sketchizi-text-editor-frame__tick--bl { left: -3px; bottom: -3px; }
+.sketchizi-text-editor-frame__tick--br { right: -3px; bottom: -3px; }
 .excalidraw-textEditorContainer textarea,
 .excalidraw-textEditorContainer textarea:focus,
 .excalidraw-textEditorContainer textarea:focus-visible {
@@ -151,16 +176,32 @@
   margin: 0;
 }
 
-/* Grid fill layer: painted over the Excalidraw canvas, never interactive. */
-.sketchizi-grid-fill-layer { position: absolute; pointer-events: none; z-index: 5; }
-
-/* Text caret: never inherit a dark/transparent ink on the dark canvas. textEditorFrame.js refines this
-   inline (!important) from the element's ink; these rules cover the first frame and any gaps. */
+/* Caret + selection: forced steel-mist treatment for the textarea and the rich-text runs editor
+   (the visible editor while the textarea is the hidden model). */
 .excalidraw.theme--dark .excalidraw-textEditorContainer textarea,
-.excalidraw.theme--dark textarea.excalidraw-wysiwyg {
-  caret-color: #f8fafc;
+.excalidraw.theme--dark textarea.excalidraw-wysiwyg,
+.excalidraw.theme--dark .sketchizi-runs-editor {
+  caret-color: #f8fafc !important;
 }
 .excalidraw.theme--light .excalidraw-textEditorContainer textarea,
-.excalidraw.theme--light textarea.excalidraw-wysiwyg {
-  caret-color: #1e293b;
+.excalidraw.theme--light textarea.excalidraw-wysiwyg,
+.excalidraw.theme--light .sketchizi-runs-editor {
+  caret-color: #0f172a !important;
 }
+.excalidraw.theme--dark .excalidraw-textEditorContainer textarea::selection,
+.excalidraw.theme--dark textarea.excalidraw-wysiwyg::selection,
+.excalidraw.theme--dark .sketchizi-runs-editor::selection,
+.excalidraw.theme--dark .sketchizi-runs-editor *::selection {
+  background: rgba(148, 163, 184, 0.28);
+  color: inherit;
+}
+.excalidraw.theme--light .excalidraw-textEditorContainer textarea::selection,
+.excalidraw.theme--light textarea.excalidraw-wysiwyg::selection,
+.excalidraw.theme--light .sketchizi-runs-editor::selection,
+.excalidraw.theme--light .sketchizi-runs-editor *::selection {
+  background: rgba(100, 116, 139, 0.22);
+  color: inherit;
+}
+
+/* Grid fill layer: painted over the Excalidraw canvas, never interactive. */
+.sketchizi-grid-fill-layer { position: absolute; pointer-events: none; z-index: 5; }

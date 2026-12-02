@@ -711,7 +711,7 @@ function App() {
   skipDraftPromptRef.current = preferences.skipLocalDraftPrompt;
   useEffect(() => {
     if (typeof document === "undefined" || typeof MutationObserver === "undefined") return undefined;
-    // Spellcheck is mandatory: every canvas text editor gets spellcheck="true".
+    // Precision Drafting: every canvas text editor gets spellcheck="false" (no red squiggles).
     clearLegacySpellcheckPreference();
     applyCanvasSpellcheck(document);
     const observer = new MutationObserver(() => applyCanvasSpellcheck(document));

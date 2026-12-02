@@ -12,15 +12,25 @@ test("canvas selection border is transparent while the text editor exists, and r
   assert.ok(canvas.includes("apiRef?.current?.refresh?.()"));
 });
 
-test("only the Ink-Adaptive Hairline Ghost wrapper draws a frame; the textarea has none", () => {
+test("only the Precision Drafting wrapper draws a frame; the textarea has none", () => {
   const wrapper = css.match(/\.excalidraw-textEditorContainer \{([^}]*)\}/)[1];
   assert.match(wrapper, /border: none/);
   assert.match(wrapper, /outline: none/);
   const frame = css.match(/\.sketchizi-text-editor-frame \{([^}]*)\}/)[1];
-  assert.match(frame, /border: 1px dashed color-mix\(in srgb, var\(--active-ink\) 40%, transparent\)/);
-  assert.match(frame, /background: color-mix\(in srgb, var\(--active-ink\) 3%, transparent\)/);
-  assert.match(frame, /border-radius: 6px/);
-  assert.match(frame, /padding: 4px 6px/);
+  assert.match(frame, /border: 1px solid var\(--pd-border\)/);
+  assert.match(frame, /border-radius: 2px/);
+  assert.match(frame, /background: var\(--pd-scrim\)/);
+  assert.match(frame, /box-shadow: 0 0 0 3px var\(--pd-ring\)/);
+  assert.match(frame, /--pd-border: rgba\(100, 116, 139, 0\.45\)/);
+  assert.match(frame, /--pd-scrim: rgba\(255, 255, 255, 0\.72\)/);
+  const dark = css.match(/theme--dark \.excalidraw-textEditorContainer \.sketchizi-text-editor-frame \{([^}]*)\}/)[1];
+  assert.match(dark, /--pd-border: rgba\(148, 163, 184, 0\.45\)/);
+  assert.match(dark, /--pd-scrim: rgba\(15, 17, 21, 0\.55\)/);
+  assert.match(dark, /--pd-tick-bg: #0f1115/);
+  const tick = css.match(/\.sketchizi-text-editor-frame__tick \{([^}]*)\}/)[1];
+  assert.match(tick, /width: 4px/);
+  assert.match(tick, /height: 4px/);
+  assert.match(tick, /pointer-events: none/);
   const textarea = css.match(/\.excalidraw-textEditorContainer textarea,[\s\S]*?\{([^}]*)\}/)[1];
   assert.match(textarea, /border: none !important/);
   assert.match(textarea, /outline: none !important/);
@@ -37,7 +47,7 @@ test("frame follows strokeColor (--active-ink, caret) and grows around the texta
   assert.ok(src.includes("MutationObserver") && src.includes("ResizeObserver") && src.includes('"input"'));
   assert.ok(read("src/components/app/SketchiziCanvas.jsx").includes("attachTextEditorFrame"));
   const { computeFrameBox, safeInk } = await import("../src/features/canvas/textEditorFrame.js");
-  assert.deepEqual(computeFrameBox({ left: 100, top: 50, width: 80, height: 24 }), { left: 94, top: 46, width: 92, height: 32 });
+  assert.deepEqual(computeFrameBox({ left: 100, top: 50, width: 80, height: 24 }), { left: 92, top: 46, width: 96, height: 32 });
   assert.equal(safeInk("red; x"), "#2f2f33");
   assert.equal(safeInk("#d25555"), "#d25555");
 });
@@ -64,11 +74,9 @@ import { resolveCaretColor } from "../src/features/canvas/textEditorFrame.js";
 import { test as caretTest } from "node:test";
 import caretAssert from "node:assert/strict";
 
-caretTest("caret stays visible in dark mode", () => {
-  caretAssert.equal(resolveCaretColor({ ink: "#1e1e1e", isDark: true, filtered: false }), "#f8fafc");
-  caretAssert.equal(resolveCaretColor({ ink: "transparent", isDark: true }), "#f8fafc");
-  caretAssert.equal(resolveCaretColor({ ink: "#ffffff", isDark: true, filtered: false }), "#ffffff");
-  caretAssert.equal(resolveCaretColor({ ink: "#1e1e1e", isDark: true, filtered: true }), "#1e1e1e");
-  caretAssert.equal(resolveCaretColor({ ink: "#1e1e1e", isDark: false }), "#1e1e1e");
-  caretAssert.equal(resolveCaretColor({ ink: "#ffffff", isDark: false }), "#1e293b");
+caretTest("caret is forced to #f8fafc (dark) / #0f172a (light)", () => {
+  caretAssert.equal(resolveCaretColor({ isDark: true, filtered: false }), "#f8fafc");
+  caretAssert.equal(resolveCaretColor({ isDark: false }), "#0f172a");
+  // Inside Excalidraw's invert filter the stored value is the inverse of what is displayed.
+  caretAssert.equal(resolveCaretColor({ isDark: true, filtered: true }), "#0f172a");
 });
