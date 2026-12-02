@@ -630,7 +630,7 @@ export default function DesktopAppHeader({
 
   return (
     <>
-      <CanvasPages api={canvasApi} workspaceMode={workspaceMode} canEdit={canEditCanvas} aiPanelOpen={aiAskOpen} onPageContextChange={onPageContextChange} onWorkspaceModeChange={onWorkspaceModeChange} bookTitle={activeCanvasTabName} onRenameBookTitle={onRenameDocument} onDeleteOnlyPage={onDeleteOnlyPage} />
+      <CanvasPages api={canvasApi} workspaceMode={activeIsTodoTab ? "infinite" : workspaceMode} canEdit={canEditCanvas} aiPanelOpen={aiAskOpen} onPageContextChange={onPageContextChange} onWorkspaceModeChange={onWorkspaceModeChange} bookTitle={activeCanvasTabName} onRenameBookTitle={onRenameDocument} onDeleteOnlyPage={onDeleteOnlyPage} />
       <button
         type="button"
         className={nativeMenuOpen ? "desktop-app-menu-trigger desktop-app-menu-trigger-floating active" : "desktop-app-menu-trigger desktop-app-menu-trigger-floating"}
@@ -958,7 +958,7 @@ export default function DesktopAppHeader({
       </div>
 
 
-      {chapterNav && (
+      {!activeIsTodoTab && chapterNav && (
         <nav className="desktop-app-chapter-rail" aria-label="Chapter navigation">
           <button
             type="button"
@@ -1111,7 +1111,7 @@ export default function DesktopAppHeader({
           showAddButton
           newTabMode={activeIsSystemDesignTab ? "system-design" : canvasMode === "pages" ? "pages" : "canvas"}
         />
-        {chapterNav && (
+        {!activeIsTodoTab && chapterNav && (
           <span className="desktop-app-chapter-badge" title={`Chapter ${chapterNav.index + 1} of ${chapterNav.total}`}>
             <span aria-hidden="true">{formatChapterShortLabel(chapterNav.index + 1)} · {chapterNav.index + 1}/{chapterNav.total}</span>
             <span className="desktop-app-chapter-badge-sr">Chapter {chapterNav.index + 1} of {chapterNav.total}</span>
