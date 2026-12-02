@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Check, Minus, Pause, Play } from "./icons.jsx";
+import { ArrowUpRight, Check, Minus, Pause, Play } from "./icons.jsx";
 import { formatClock } from "./taskModel.js";
 import { timerDisplayMs, timerProgress } from "./taskTimer.js";
 import { taskActions, useNow, useTaskStore } from "./useTaskStore.js";
@@ -7,6 +7,22 @@ import { taskActions, useNow, useTaskStore } from "./useTaskStore.js";
 const DIAL = 88;
 const POS_KEY = "sketchizi.taskManager.dialPos";
 const EDGE = 8;
+const CHIP_W = 96;
+const CHIP_H = 36;
+const CHIP_POS_KEY = "sketchizi.taskManager.dialChipPos";
+const CHIP_PATH = "M48 1H78A17 17 0 0 1 78 35H18A17 17 0 0 1 18 1H48Z"; // pill perimeter, starts top-centre, runs clockwise
+
+const clampChip = (x, y) => ({
+  x: Math.min(Math.max(EDGE, x), Math.max(EDGE, window.innerWidth - CHIP_W - EDGE)),
+  y: Math.min(Math.max(EDGE, y), Math.max(EDGE, window.innerHeight - CHIP_H - EDGE)),
+});
+function readChipPos() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CHIP_POS_KEY) || "null");
+    if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) return clampChip(saved.x, saved.y);
+  } catch { /* fall through to default */ }
+  return clampChip(window.innerWidth - CHIP_W - 16, window.innerHeight - CHIP_H - 64);
+}
 
 const clampPos = (x, y) => ({
   x: Math.min(Math.max(EDGE, x), Math.max(EDGE, window.innerWidth - DIAL - EDGE)),
@@ -47,9 +63,9 @@ function DialFace({ size, task, timer, now, onToggle }) {
 
 /**
  * Draggable circular timer that stays on screen across every tab. Hover shows the full task
- * name in a pill above the dial and a green check (complete + log) at the bottom right.
+ * name in a pill above the dial (click it to jump to the task in the Todo tab) and a green check (complete + log) at the bottom right.
  */
-export default function FloatingTimerDial({ isDarkTheme = false }) {
+export default function FloatingTimerDial({ isDarkTheme = false, onOpenTask = null }) {
   const timer = useTaskStore((s) => s.timer);
   const task = useTaskStore((s) => s.tasks.find((t) => t.id === s.timer.taskId) || null);
   const now = useNow(Boolean(task), 250);
@@ -57,6 +73,10 @@ export default function FloatingTimerDial({ isDarkTheme = false }) {
   const [dragging, setDragging] = useState(false);
   const [touchOpen, setTouchOpen] = useState(false);
   const [minimized, setMinimized] = useState(false);
+  const [chipPos, setChipPos] = useState(() => (typeof window === "undefined" ? { x: 0, y: 0 } : readChipPos()));
+  const [chipDragging, setChipDragging] = useState(false);
+  const chipDrag = useRef(null);
+  const chipMoved = useRef(false);
   const drag = useRef(null);
   const touchTimer = useRef(null);
 
@@ -69,7 +89,7 @@ export default function FloatingTimerDial({ isDarkTheme = false }) {
   }, [timer.running, timer.taskId, timer.mode]);
 
   useEffect(() => {
-    const onResize = () => setPos((p) => clampPos(p.x, p.y));
+    const onResize = () => { setPos((p) => clampPos(p.x, p.y)); setChipPos((p) => clampChip(p.x, p.y)); };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
@@ -108,16 +128,50 @@ export default function FloatingTimerDial({ isDarkTheme = false }) {
     }
   };
 
+  const onChipPointerDown = (event) => {
+    if (event.button !== undefined && event.button !== 0) return;
+    chipDrag.current = { id: event.pointerId, sx: event.clientX, sy: event.clientY, ox: chipPos.x, oy: chipPos.y, moved: false };
+    chipMoved.current = false;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+  const onChipPointerMove = (event) => {
+    const d = chipDrag.current;
+    if (!d || d.id !== event.pointerId) return;
+    const dx = event.clientX - d.sx;
+    const dy = event.clientY - d.sy;
+    if (!d.moved && Math.hypot(dx, dy) < 4) return;
+    if (!d.moved) { d.moved = true; chipMoved.current = true; setChipDragging(true); }
+    setChipPos(clampChip(d.ox + dx, d.oy + dy));
+  };
+  const onChipPointerUp = (event) => {
+    const d = chipDrag.current;
+    if (!d || d.id !== event.pointerId) return;
+    chipDrag.current = null;
+    setChipDragging(false);
+    if (d.moved) setChipPos((p) => { try { localStorage.setItem(CHIP_POS_KEY, JSON.stringify(p)); } catch { /* ignore */ } return p; });
+  };
+  // A drag must not count as the click that restores the dial.
+  const onChipClick = () => { if (chipMoved.current) { chipMoved.current = false; return; } setMinimized(false); };
+
   if (!task) return null;
 
-  // Minimized: a tiny status chip. The tick interval above keeps running, so the countdown is unaffected.
+  // Minimized: a draggable capsule. The tick interval above keeps running, so the countdown is unaffected.
   if (minimized) {
+    const clock = formatClock(timerDisplayMs(timer, now));
     return (
-      <button type="button" className={`tm-theme tm-dial-chip${isDarkTheme ? " is-dark" : ""}${timer.running ? " is-running" : ""}`}
-        onClick={() => setMinimized(false)} aria-label={`Restore focus timer: ${task.title}, ${formatClock(timerDisplayMs(timer, now))} ${timer.running ? "running" : "paused"}`}
-        title={`${task.title} — click to restore the timer`}>
+      <button type="button"
+        className={`tm-theme tm-dial-chip${isDarkTheme ? " is-dark" : ""}${timer.running ? " is-running" : ""}${chipDragging ? " is-dragging" : ""}`}
+        style={{ left: chipPos.x, top: chipPos.y, width: CHIP_W, height: CHIP_H }}
+        onPointerDown={onChipPointerDown} onPointerMove={onChipPointerMove} onPointerUp={onChipPointerUp} onPointerCancel={onChipPointerUp} onClick={onChipClick}
+        aria-label={`Restore focus timer: ${task.title}, ${clock} ${timer.running ? "running" : "paused"}`}
+        title={`${task.title} — click to restore, drag to move`}>
+        <svg className="tm-dial-chip-ring" width={CHIP_W} height={CHIP_H} viewBox={`0 0 ${CHIP_W} ${CHIP_H}`} aria-hidden="true">
+          <path className="tm-ring-track" d={CHIP_PATH} fill="none" strokeWidth="2" pathLength="100" />
+          <path className="tm-ring-fill" d={CHIP_PATH} fill="none" strokeWidth="2" strokeLinecap="round" pathLength="100"
+            strokeDasharray="100" strokeDashoffset={100 * (1 - timerProgress(timer, now))} />
+        </svg>
         <i className="tm-dial-chip-dot" aria-hidden="true" />
-        <span>{formatClock(timerDisplayMs(timer, now))}</span>
+        <span>{clock}</span>
       </button>
     );
   }
@@ -129,7 +183,10 @@ export default function FloatingTimerDial({ isDarkTheme = false }) {
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
       role="group" aria-label={`Focus timer: ${task.title}`}
     >
-      <div className="tm-dial-tooltip" role="tooltip">{task.title}</div>
+      <button type="button" className="tm-dial-tooltip" onClick={(e) => { e.stopPropagation(); onOpenTask?.(task.id); }}
+        onPointerDown={(e) => e.stopPropagation()} aria-label={`Open task: ${task.title}`} title="Open this task in the Todo tab">
+        <span>{task.title}</span><ArrowUpRight size={12} strokeWidth={2.4} />
+      </button>
       <DialFace size={DIAL} task={task} timer={timer} now={now} onToggle={() => taskActions.toggleTimer(task.id)} />
       <button type="button" className="tm-orbit tm-orbit-tr" onClick={(e) => { e.stopPropagation(); setMinimized(true); }}
         onPointerDown={(e) => e.stopPropagation()} aria-label="Minimize timer (keeps running)" title="Minimize — timer keeps running">

@@ -35,6 +35,7 @@ import { useExcalidrawScene } from "./features/canvas/useExcalidrawScene";
 import SketchiziCanvas from "./components/app/SketchiziCanvas";
 import TaskManager from "./features/tasks/TaskManager.jsx";
 import FloatingTimerDial from "./features/tasks/FloatingTimerDial.jsx";
+import { requestOpenTask } from "./features/tasks/taskNavigation.js";
 import { useTaskStore } from "./features/tasks/useTaskStore.js";
 import "./styles/canvas-tab-close-dialog.css";
 import CollaborationUI from "./components/app/CollaborationUI";
@@ -2375,7 +2376,7 @@ function App() {
           }}
         />
       )}
-      <FloatingTimerDial isDarkTheme={isDarkTheme} />
+      <FloatingTimerDial isDarkTheme={isDarkTheme} onOpenTask={(taskId) => { openTodoTab(); requestOpenTask(taskId); }} />
       <AiAskPanel open={aiAskOpen} onClose={() => setAiAskOpen(false)} apiRef={apiRef} persistSketchNow={persistSketchNow} saveTimerRef={saveTimerRef} pageContext={canvasPageContext} />
 
       {closedTabToast && (

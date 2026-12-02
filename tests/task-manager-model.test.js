@@ -401,3 +401,25 @@ test("graph add flow uses the open-spot helper with the live pan/zoom", () => {
   assert.match(manager, /findOpenGraphPosition\(graphTasks, graphViewRef\.current\.pan, graphViewRef\.current\.zoom\)/);
   assert.match(src("TaskViews.jsx"), /viewStateRef\.current = viewRef\.current/);
 });
+
+test("timer dial task pill is a clickable jump-link into the Todo tab's task drawer", () => {
+  const dial = src("FloatingTimerDial.jsx");
+  assert.match(dial, /<button type="button" className="tm-dial-tooltip"[\s\S]*onOpenTask\?\.\(task\.id\)/);
+  assert.match(dial, /<ArrowUpRight/);
+  assert.doesNotMatch(dial, /role="tooltip"/);
+  assert.match(src("tasks.css"), /\.tm-dial:hover \.tm-dial-tooltip[^{]*\{[^}]*pointer-events: auto/);
+  const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+  assert.match(app, /onOpenTask=\{\(taskId\) => \{ openTodoTab\(\); requestOpenTask\(taskId\); \}\}/);
+  assert.match(src("TaskManager.jsx"), /consumePendingTask\(\)[\s\S]*jumpRef\.current\(id\)/);
+});
+
+test("minimized timer capsule: elevated, blurred, perimeter progress ring, pulsing dot, draggable, click restores", () => {
+  const dial = src("FloatingTimerDial.jsx");
+  const css = src("tasks.css");
+  assert.match(dial, /pathLength="100"/);
+  assert.match(dial, /onChipPointerMove/);
+  assert.match(dial, /setMinimized\(false\)/);
+  assert.match(css, /\.tm-dial-chip \{[^}]*backdrop-filter: blur\(12px\)[^}]*box-shadow: 0 8px 24px -4px rgba\(15, 23, 42, \.14\), 0 2px 6px -1px rgba\(15, 23, 42, \.08\)/);
+  assert.match(css, /\.tm-dial-chip-dot \{[^}]*width: 8px; height: 8px/);
+  assert.match(css, /\.tm-dial-chip\.is-running \.tm-dial-chip-dot \{[^}]*animation: tm-chip-pulse/);
+});

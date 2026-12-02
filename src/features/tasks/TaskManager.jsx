@@ -8,6 +8,7 @@ import {
 } from "./icons.jsx";
 import { SMART_VIEWS, STATUSES, TIME_SLOTS, filterTasks, findOpenGraphPosition, matchesSmartView, parseQuickAdd, summarize } from "./taskModel.js";
 import { taskActions, useTaskStore } from "./useTaskStore.js";
+import { OPEN_TASK_EVENT, consumePendingTask } from "./taskNavigation.js";
 
 const VIEWS = [
   { id: "list", label: "List", Icon: ListIcon },
@@ -200,6 +201,16 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
     setFocusId(id);
     setDrawerId(id);
   };
+
+  // Other parts of the app (the floating timer's task pill) can ask us to open a task's inspector drawer.
+  const jumpRef = useRef(jumpToTask);
+  jumpRef.current = jumpToTask;
+  useEffect(() => {
+    const open = () => { const id = consumePendingTask(); if (id) jumpRef.current(id); };
+    open();                                   // a request made while this tab was still mounting
+    window.addEventListener(OPEN_TASK_EVENT, open);
+    return () => window.removeEventListener(OPEN_TASK_EVENT, open);
+  }, []);
 
   const toggleExpand = useCallback((id) => setExpandedIds((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; }), []);
   const openCanvasPreview = useCallback((link) => setPreview(link), []);

@@ -247,9 +247,15 @@ textarea.tm-input { height: auto; padding: 8px 10px; resize: vertical; line-heig
 .tm-dial-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .tm-dial-title svg { position: static; flex: none; }
 .tm-dialface.is-running .tm-dial-title { color: var(--tm-emerald); }
-.tm-dial-tooltip { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translate(-50%, 4px); max-width: 260px; width: max-content; padding: 5px 10px; border-radius: 999px; background: var(--tm-ink); color: var(--tm-canvas); font-size: 12px; font-weight: 600; pointer-events: none; opacity: 0; transition: opacity .15s, transform .15s; overflow-wrap: anywhere; text-align: center; }
-.tm-dial:hover .tm-dial-tooltip, .tm-dial.is-touch-open .tm-dial-tooltip { opacity: 1; transform: translate(-50%, 0); }
-.tm-dial.is-dragging .tm-dial-tooltip { opacity: 0; }
+.tm-dial-tooltip { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translate(-50%, 4px); max-width: 260px; width: max-content; display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: var(--tm-ink); color: var(--tm-canvas); font-size: 12px; font-weight: 600; pointer-events: none; cursor: pointer; opacity: 0; transition: opacity .15s, transform .15s, background .15s; text-align: center; }
+.tm-dial-tooltip span { min-width: 0; overflow-wrap: anywhere; }
+.tm-dial-tooltip svg { flex: none; opacity: .7; }
+.tm-dial-tooltip::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 10px; } /* bridges the gap so hover isn't lost on the way up */
+.tm-dial-tooltip:hover { background: #1e293b; }
+.tm-theme.is-dark .tm-dial-tooltip:hover { background: #e2e8f0; }
+.tm-dial-tooltip:hover svg { opacity: 1; }
+.tm-dial:hover .tm-dial-tooltip, .tm-dial.is-touch-open .tm-dial-tooltip { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.tm-dial.is-dragging .tm-dial-tooltip { opacity: 0; pointer-events: none; }
 .tm-orbit { position: absolute; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--tm-line-strong); background: var(--tm-card); color: var(--tm-ink); box-shadow: 0 2px 6px rgb(15 23 42 / .2); opacity: 0; transform: scale(.7); transition: opacity .15s, transform .15s, background .15s; }
 .tm-orbit-br { bottom: -6px; right: -8px; }
 .tm-orbit-tr { top: -6px; right: -8px; }
@@ -258,11 +264,16 @@ textarea.tm-input { height: auto; padding: 8px 10px; resize: vertical; line-heig
 .tm-orbit.is-complete { background: var(--tm-emerald); border-color: var(--tm-emerald); color: #fff; }
 .tm-orbit.is-complete:hover { background: var(--tm-emerald); border-color: var(--tm-emerald); color: #fff; }
 
-/* minimized timer chip */
-.tm-dial-chip { position: fixed; right: 16px; bottom: 64px; z-index: 10040; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 8px; border-radius: 999px; border: 1px solid var(--tm-line); background: var(--tm-glass); backdrop-filter: blur(12px); color: var(--tm-ink); font: 700 12px ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; box-shadow: var(--tm-shadow); }
+/* minimized timer capsule: same soft lift as the circular dial, draggable, perimeter progress ring */
+.tm-dial-chip { position: fixed; z-index: 10040; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--tm-line); background: var(--tm-glass); backdrop-filter: blur(12px); color: var(--tm-ink); font: 700 12px ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; box-shadow: 0 8px 24px -4px rgba(15, 23, 42, .14), 0 2px 6px -1px rgba(15, 23, 42, .08); cursor: grab; touch-action: none; user-select: none; transition: background .15s, box-shadow .15s; }
+.tm-dial-chip.is-dark, .tm-theme.is-dark.tm-dial-chip { box-shadow: 0 8px 24px -4px rgba(0, 0, 0, .55), 0 2px 6px -1px rgba(0, 0, 0, .35); }
 .tm-dial-chip:hover { background: var(--tm-card); }
-.tm-dial-chip-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--tm-faint); }
+.tm-dial-chip.is-dragging { cursor: grabbing; }
+.tm-dial-chip-ring { position: absolute; left: -1px; top: -1px; pointer-events: none; overflow: visible; }
+.tm-dial-chip-dot { position: relative; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--tm-faint); }
+.tm-dial-chip span { position: relative; }
 .tm-dial-chip.is-running { color: var(--tm-emerald); }
+.tm-dial-chip.is-running .tm-ring-fill { stroke: var(--tm-emerald); }
 .tm-dial-chip.is-running .tm-dial-chip-dot { background: var(--tm-emerald); animation: tm-chip-pulse 1.6s ease-in-out infinite; }
 @keyframes tm-chip-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 
