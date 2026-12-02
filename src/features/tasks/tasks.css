@@ -26,7 +26,8 @@
 /* ---- shell ---- */
 .tm-workspace { position: absolute; inset: 0; overflow: auto; background: var(--tm-canvas, #F8FAFC); }
 .tm-root { position: relative; min-height: 100%; background: var(--tm-canvas); }
-.tm-page { max-width: 960px; margin: 0 auto; padding: 64px clamp(16px, 4vw, 40px) 120px; }
+.tm-page { max-width: 768px; margin: 0 auto; padding: 64px clamp(16px, 4vw, 40px) 120px; }
+.tm-page.is-board { max-width: 1024px; }
 .tm-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
 .tm-title-block h1 { font-size: 26px; font-weight: 650; letter-spacing: -.02em; line-height: 1.15; }
 .tm-title-block p { margin-top: 4px; font-size: 13px; color: var(--tm-muted); }
@@ -114,9 +115,8 @@ textarea.tm-input { height: auto; padding: 8px 10px; resize: vertical; line-heig
 .tm-dur-custom { display: inline-flex; align-items: center; gap: 6px; margin-left: 2px; font-size: 11.5px; color: var(--tm-muted); }
 .tm-dur-custom input { width: 58px; height: 26px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--tm-line-strong); background: var(--tm-card); color: var(--tm-ink); font: 600 12px ui-monospace, Menlo, monospace; text-align: center; }
 .tm-dur.is-compact { justify-content: center; }
-/* graph toolbar */
-.tm-graph-wrap { display: flex; flex-direction: column; gap: 8px; }
-.tm-graph-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 11.5px; color: var(--tm-muted); }
+/* graph HUD row */
+.tm-graph-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -6px 0 0; font-size: 11.5px; color: var(--tm-muted); }
 .tm-chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--tm-line-strong); background: var(--tm-card); font-size: 11.5px; font-weight: 500; color: var(--tm-muted); }
 .tm-chip:hover { color: var(--tm-ink); background: var(--tm-hover); }
 .tm-chip.is-active { color: var(--tm-ink); background: var(--tm-inset); }
@@ -184,11 +184,20 @@ textarea.tm-input { height: auto; padding: 8px 10px; resize: vertical; line-heig
 .tm-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .tm-card-foot { display: flex; justify-content: flex-end; }
 
-/* ---- graph ---- */
-.tm-graph { border: 1px solid var(--tm-line); border-radius: 14px; background: var(--tm-card); height: 440px; overflow: auto; }
-.tm-graph-canvas { position: relative; }
-.tm-graph-canvas { background-image: radial-gradient(var(--tm-line-strong) 1px, transparent 1px); background-size: 20px 20px; touch-action: none; min-width: 100%; }
-.tm-graph-svg { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: visible; }
+/* ---- graph: full-bleed infinite canvas ---- */
+.tm-graph-full { position: fixed; inset: 0; z-index: 5; width: 100vw; height: 100vh; overflow: hidden; background-color: var(--tm-canvas); cursor: grab; touch-action: none; user-select: none; overscroll-behavior: contain; }
+.tm-graph-full.is-panning { cursor: grabbing; }
+.tm-graph-world { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; will-change: transform; }
+.tm-graph-svg { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; overflow: visible; }
+/* Floating HUD: header, switcher, progress, quick-add and the Completed toggle sit over the canvas; only controls catch the pointer. */
+.tm-root.is-graph { min-height: 100vh; overflow: hidden; }
+.tm-page.is-graph { position: relative; z-index: 20; pointer-events: none; padding-bottom: 0; }
+.tm-page.is-graph :is(.tm-title-block, .tm-toolbar, .tm-seg, .tm-progress, .tm-quickadd, .tm-strip, .tm-graph-toolbar > *) { pointer-events: auto; }
+.tm-page.is-graph .tm-quickadd, .tm-page.is-graph .tm-strip { box-shadow: var(--tm-shadow); }
+.tm-zoom-pill { position: fixed; bottom: 16px; left: 16px; z-index: 30; min-width: 52px; height: 30px; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--tm-line); background: var(--tm-glass); backdrop-filter: blur(12px); color: var(--tm-ink); font: 600 12px ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; box-shadow: var(--tm-shadow); }
+.tm-zoom-pill:hover { background: var(--tm-card); }
+.tm-graph-hint { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 25; max-width: min(92vw, 640px); padding: 6px 14px; border-radius: 999px; border: 1px solid var(--tm-line); background: var(--tm-glass); backdrop-filter: blur(12px); font-size: 11.5px; color: var(--tm-muted); text-align: center; pointer-events: none; }
+.tm-graph-empty { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; color: var(--tm-faint); pointer-events: none; }
 .tm-wire { stroke: var(--tm-muted); stroke-width: 2; transition: stroke .12s; }
 .tm-wire.is-settled { stroke: var(--tm-faint); stroke-width: 1.6; stroke-dasharray: 6 5; opacity: .85; }
 .tm-wire.is-hover { stroke: var(--tm-rose); stroke-width: 3; }
@@ -209,8 +218,6 @@ textarea.tm-input { height: auto; padding: 8px 10px; resize: vertical; line-heig
 .tm-port-out:hover { transform: scale(1.25); border-color: var(--tm-amber); }
 .tm-port-out.is-source { border-color: var(--tm-amber); background: var(--tm-amber); transform: scale(1.25); }
 .tm-port-in.is-active { border-color: var(--tm-emerald); background: var(--tm-emerald-soft); }
-.tm-graph-hint { position: sticky; left: 0; padding: 8px 14px; font-size: 11.5px; color: var(--tm-muted); border-top: 1px solid var(--tm-line); background: var(--tm-card); }
-.tm-graph-empty { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; color: var(--tm-faint); pointer-events: none; }
 
 /* ---- smart rail ---- */
 .tm-rail { position: fixed; left: 64px; top: 50%; transform: translateY(-50%); z-index: 10030; width: 44px; padding: 6px; overflow: hidden; display: flex; flex-direction: column; gap: 2px; border-radius: 22px; border: 1px solid var(--tm-line); background: var(--tm-glass); backdrop-filter: blur(12px); box-shadow: var(--tm-shadow); transition: width .2s ease; color: var(--tm-ink); }
@@ -245,9 +252,19 @@ textarea.tm-input { height: auto; padding: 8px 10px; resize: vertical; line-heig
 .tm-dial.is-dragging .tm-dial-tooltip { opacity: 0; }
 .tm-orbit { position: absolute; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--tm-line-strong); background: var(--tm-card); color: var(--tm-ink); box-shadow: 0 2px 6px rgb(15 23 42 / .2); opacity: 0; transform: scale(.7); transition: opacity .15s, transform .15s, background .15s; }
 .tm-orbit-br { bottom: -6px; right: -8px; }
+.tm-orbit-tr { top: -6px; right: -8px; }
+.tm-orbit-tr:hover { background: var(--tm-hover); }
 .tm-dial:hover .tm-orbit, .tm-dial:focus-within .tm-orbit, .tm-dial.is-touch-open .tm-orbit { opacity: 1; transform: scale(1); }
 .tm-orbit.is-complete { background: var(--tm-emerald); border-color: var(--tm-emerald); color: #fff; }
 .tm-orbit.is-complete:hover { background: var(--tm-emerald); border-color: var(--tm-emerald); color: #fff; }
+
+/* minimized timer chip */
+.tm-dial-chip { position: fixed; right: 16px; bottom: 64px; z-index: 10040; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 8px; border-radius: 999px; border: 1px solid var(--tm-line); background: var(--tm-glass); backdrop-filter: blur(12px); color: var(--tm-ink); font: 700 12px ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; box-shadow: var(--tm-shadow); }
+.tm-dial-chip:hover { background: var(--tm-card); }
+.tm-dial-chip-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--tm-faint); }
+.tm-dial-chip.is-running { color: var(--tm-emerald); }
+.tm-dial-chip.is-running .tm-dial-chip-dot { background: var(--tm-emerald); animation: tm-chip-pulse 1.6s ease-in-out infinite; }
+@keyframes tm-chip-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 
 /* ---- drawer / modals ---- */
 .tm-portal { display: contents; }

@@ -1811,7 +1811,12 @@ function App() {
   ) : null;
 
   isZenModeRef.current = isZenMode;
-  const toggleZenMode = useCallback(() => setIsZenMode((value) => !value), []);
+  // Zen is for canvas tabs only: the Todo tab never shows the pill and can't enter Zen.
+  const isTodoTabActive = String(activeWorkspaceTabId || "").startsWith("todo:");
+  const isTodoTabActiveRef = useRef(false);
+  isTodoTabActiveRef.current = isTodoTabActive;
+  const toggleZenMode = useCallback(() => { if (!isTodoTabActiveRef.current) setIsZenMode((value) => !value); }, []);
+  useEffect(() => { if (isTodoTabActive) setIsZenMode(false); }, [isTodoTabActive]);
 
   // The startup chooser and full-screen design catalog are canvas-free
   // surfaces even while an existing canvas remains mounted underneath them.
@@ -1901,11 +1906,11 @@ function App() {
         event.preventDefault();
         event.stopPropagation();
         event.stopImmediatePropagation?.();
-        setIsZenMode((value) => !value);
+        if (!isTodoTabActiveRef.current) setIsZenMode((value) => !value);
         return;
       }
     };
-    const onToggleRequest = () => setIsZenMode((value) => !value);
+    const onToggleRequest = () => { if (!isTodoTabActiveRef.current) setIsZenMode((value) => !value); };
     window.addEventListener("keydown", onKeyDown, true);
     window.addEventListener("sketchizi:toggle-zen", onToggleRequest);
     return () => {
@@ -2354,7 +2359,7 @@ function App() {
         sendChatMessage={sendChatMessage}
       />
 
-      {!isWelcomeOrDashboardOpen && canvasPageContext.mode !== "pages" && (
+      {!isWelcomeOrDashboardOpen && !isTodoTabActive && canvasPageContext.mode !== "pages" && (
         <ZenHud
           isZenMode={isZenMode}
           onToggleZen={toggleZenMode}

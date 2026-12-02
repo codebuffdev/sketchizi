@@ -302,12 +302,15 @@ test("clear completed removes done tasks and their wires", () => {
 import { readFileSync } from "node:fs";
 const src = (name) => readFileSync(new URL(`../src/features/tasks/${name}`, import.meta.url), "utf8");
 
-test("floating dial: no pop-out code remains, only the complete button is an orbit control", () => {
+test("floating dial: no pop-out code remains; orbit controls are Minimize (top-right) and Complete (bottom-right)", () => {
   const dial = src("FloatingTimerDial.jsx");
   assert.doesNotMatch(dial, /documentPictureInPicture|window\.open|ExternalLink|createPortal|\.css\?raw/);
-  assert.equal((dial.match(/className="tm-orbit/g) || []).length, 1);
+  assert.equal((dial.match(/className="tm-orbit/g) || []).length, 2);
   assert.match(dial, /tm-orbit-br is-complete/);
-  assert.doesNotMatch(src("tasks.css"), /tm-orbit-tr|tm-pop-/);
+  assert.match(dial, /tm-orbit tm-orbit-tr/);
+  assert.match(dial, /setMinimized\(true\)/);
+  assert.match(dial, /tm-dial-chip/);
+  assert.doesNotMatch(src("tasks.css"), /tm-pop-/);
 });
 
 test("overlays render in document.body above the host chrome", () => {
@@ -320,9 +323,9 @@ test("overlays render in document.body above the host chrome", () => {
 
 test("graph keeps completed tasks by default; the Completed pill reflects state with Eye / EyeOff", () => {
   assert.match(src("TaskManager.jsx"), /showCompletedOnGraph, setShowCompletedOnGraph\] = useState\(true\)/);
-  const views = src("TaskViews.jsx");
-  assert.doesNotMatch(views, /Hide completed|Show completed/);
-  assert.match(views, /showCompletedOnGraph \? <Eye size=\{13\} \/> : <EyeOff size=\{13\} \/>\}Completed \{completedCount\}/);
+  const manager = src("TaskManager.jsx");
+  assert.doesNotMatch(manager, /Hide completed|Show completed/);
+  assert.match(manager, /showCompletedOnGraph \? <Eye size=\{13\} \/> : <EyeOff size=\{13\} \/>\}Completed \{completedOnGraphCount\}/);
   const css = src("tasks.css");
   assert.match(css, /tm-completed-chip\.is-visible[^{]*\{[^}]*#ecfdf5[^}]*#047857[^}]*#a7f3d0/);
   assert.match(css, /tm-completed-chip\.is-hidden[^{]*\{[^}]*#ffffff[^}]*#64748b[^}]*#e2e8f0/);
@@ -334,4 +337,24 @@ test("quick-add and palette inputs strip every native focus border/ring", () => 
   const css = src("tasks.css");
   assert.match(css, /input\.sketchizi-quick-input:focus[^{]*\{[^}]*outline: none !important; border: none !important; box-shadow: none !important/);
   assert.match(src("TaskOverlays.jsx"), /className="tm-palette-field"/);
+});
+
+test("graph is a full-bleed pan/zoom canvas with a floating HUD and a reset pill", () => {
+  const views = src("TaskViews.jsx");
+  const css = src("tasks.css");
+  assert.match(views, /\(clientX - rect\.left - pan\.x\) \/ zoom/);
+  assert.match(views, /ZOOM_MIN = 0\.5/);
+  assert.match(views, /ZOOM_MAX = 1\.5/);
+  assert.match(views, /addEventListener\("wheel", onWheel, \{ passive: false \}\)/);
+  assert.match(css, /\.tm-graph-full \{[^}]*position: fixed; inset: 0;[^}]*width: 100vw; height: 100vh; overflow: hidden/);
+  assert.match(css, /\.tm-zoom-pill \{[^}]*position: fixed; bottom: 16px; left: 16px; z-index: 30/);
+  assert.match(css, /\.tm-page\.is-graph \{[^}]*pointer-events: none/);
+  assert.match(css, /\.tm-page\.is-board \{ max-width: 1024px/);
+});
+
+test("Zen is unavailable on the Todo tab", () => {
+  const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+  assert.match(app, /!isWelcomeOrDashboardOpen && !isTodoTabActive && canvasPageContext\.mode !== "pages" && \(\s*<ZenHud/);
+  assert.equal((app.match(/isTodoTabActiveRef\.current\) setIsZenMode/g) || []).length, 3);
+  assert.doesNotMatch(src("TaskManager.jsx"), /ZenOverlay|setZenOpen/);
 });

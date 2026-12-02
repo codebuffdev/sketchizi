@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, Eye, EyeOff } from "./icons.jsx";
+import { ChevronDown, ChevronRight } from "./icons.jsx";
 import { BlockedPill, CanvasPill, CheckCircle, DueLabel, PriorityBadge } from "./TaskParts.jsx";
 import TaskTimerRingButton from "./TaskTimerRingButton.jsx";
 import {
@@ -133,13 +133,27 @@ export function BoardView({ tasks, allTasks, edges, focusId, onFocus, onOpen, on
 
 // ------------------------------------------------------------------ Graph
 
-const GRAPH_PAD = 80;
 const DRAG_THRESHOLD = 4;
+const ZOOM_MIN = 0.5;
+const ZOOM_MAX = 1.5;
+const GRID_SIZE = 20;
+const clampZoom = (z) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
 
-export function GraphView({ tasks, allTasks, edges, focusId, onFocus, onOpen, onNotice, showCompletedOnGraph, completedCount, onToggleShowCompleted }) {
-  const canvasRef = useRef(null);
-  const [drag, setDrag] = useState(null);       // {id, x, y}
-  const [wiring, setWiring] = useState(null);   // {from, armed, x, y}
+/**
+ * Full-bleed infinite dot-grid canvas (fixed inset-0). Background drag pans (graphPan), the mouse
+ * wheel zooms 50–150% (graphZoom). Every pointer position is converted to world coordinates with
+ * (clientX - rect.left - graphPan.x) / graphZoom so node drags and dependency wires stay 1:1.
+ */
+export function GraphView({ tasks, allTasks, edges, focusId, onFocus, onOpen, onNotice, showCompletedOnGraph, completedCount }) {
+  const rootRef = useRef(null);
+  const [graphPan, setGraphPan] = useState({ x: 0, y: 0 });
+  const [graphZoom, setGraphZoom] = useState(1);
+  const [panning, setPanning] = useState(false);
+  const viewRef = useRef({ pan: graphPan, zoom: graphZoom });
+  viewRef.current = { pan: graphPan, zoom: graphZoom };
+  const panDrag = useRef(null);
+  const [drag, setDrag] = useState(null);       // {id, x, y} in world coordinates
+  const [wiring, setWiring] = useState(null);   // {from, armed, x, y} in world coordinates
   const [hoverEdge, setHoverEdge] = useState(null);
   const wiringRef = useRef(null);
   wiringRef.current = wiring;
@@ -148,17 +162,56 @@ export function GraphView({ tasks, allTasks, edges, focusId, onFocus, onOpen, on
   const visible = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
   const posOf = (task) => (drag && drag.id === task.id ? { x: drag.x, y: drag.y } : task.graphPos);
 
-  const size = useMemo(() => {
-    let w = 0;
-    let h = 0;
-    tasks.forEach((t) => { const p = posOf(t); w = Math.max(w, p.x + GRAPH_CARD_WIDTH); h = Math.max(h, p.y + GRAPH_CARD_HEIGHT); });
-    return { w: w + GRAPH_PAD, h: Math.max(440, h + GRAPH_PAD) };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tasks, drag]);
-
+  // Screen -> world: (clientX - rect.left - graphPan.x) / graphZoom
   const toLocal = (clientX, clientY) => {
-    const rect = canvasRef.current.getBoundingClientRect();
-    return { x: clientX - rect.left, y: clientY - rect.top };
+    const rect = rootRef.current.getBoundingClientRect();
+    const { pan, zoom } = viewRef.current;
+    return { x: (clientX - rect.left - pan.x) / zoom, y: (clientY - rect.top - pan.y) / zoom };
+  };
+
+  // Wheel zoom, anchored on the cursor. Native listener: React's onWheel is passive and cannot preventDefault.
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return undefined;
+    const onWheel = (e) => {
+      e.preventDefault();
+      const { pan, zoom } = viewRef.current;
+      const delta = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+      const next = clampZoom(zoom * Math.exp(-delta * 0.0015));
+      if (next === zoom) return;
+      const rect = el.getBoundingClientRect();
+      const cx = e.clientX - rect.left;
+      const cy = e.clientY - rect.top;
+      const k = next / zoom;
+      const nextPan = { x: cx - (cx - pan.x) * k, y: cy - (cy - pan.y) * k };
+      viewRef.current = { pan: nextPan, zoom: next };
+      setGraphZoom(next);
+      setGraphPan(nextPan);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+
+  const resetView = () => { setGraphZoom(1); setGraphPan({ x: 0, y: 0 }); };
+
+  const onRootPointerDown = (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    if (e.target.closest?.("[data-graph-card], .tm-wire-hit")) return;   // cards drag themselves; wires are click targets
+    if (wiringRef.current?.armed) setWiring(null);
+    panDrag.current = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: viewRef.current.pan.x, oy: viewRef.current.pan.y };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    setPanning(true);
+  };
+  const onRootPointerMove = (e) => {
+    const d = panDrag.current;
+    if (!d || d.id !== e.pointerId) return;
+    setGraphPan({ x: d.ox + e.clientX - d.sx, y: d.oy + e.clientY - d.sy });
+  };
+  const endPan = (e) => {
+    const d = panDrag.current;
+    if (!d || d.id !== e.pointerId) return;
+    panDrag.current = null;
+    setPanning(false);
   };
 
   // A wire in progress is dropped if its source task is deleted/completed/hidden meanwhile.
@@ -249,76 +302,80 @@ export function GraphView({ tasks, allTasks, edges, focusId, onFocus, onOpen, on
     taskActions.toggleDone(task.id);
   };
 
+  // The dot grid scales and translates with the view so it feels infinite.
+  const cell = GRID_SIZE * graphZoom;
+  const dot = Math.min(1.6, Math.max(0.8, graphZoom));
+  const gridStyle = {
+    backgroundImage: `radial-gradient(var(--tm-line-strong) ${dot}px, transparent ${dot}px)`,
+    backgroundSize: `${cell}px ${cell}px`,
+    backgroundPosition: `${graphPan.x}px ${graphPan.y}px`,
+  };
+
   return (
-    <div className="tm-graph-wrap">
-    <div className="tm-graph-toolbar">
-      <span>{tasks.length} {tasks.length === 1 ? "task" : "tasks"} · {edgesToDraw.length} {edgesToDraw.length === 1 ? "dependency" : "dependencies"}</span>
-      <button type="button" className={`tm-chip tm-completed-chip ${showCompletedOnGraph ? "is-visible" : "is-hidden"}`} aria-pressed={showCompletedOnGraph}
-        aria-label={`Completed tasks: ${completedCount}, ${showCompletedOnGraph ? "shown on graph. Click to hide" : "hidden from graph. Click to show"}`}
-        title={showCompletedOnGraph ? "Completed tasks are shown. Click to hide them." : "Completed tasks are hidden. Click to show them."} onClick={onToggleShowCompleted}>
-        {showCompletedOnGraph ? <Eye size={13} /> : <EyeOff size={13} />}Completed {completedCount}
-      </button>
-    </div>
-    <div className="tm-graph" aria-label="Dependency graph">
-      <div className="tm-graph-canvas" ref={canvasRef} style={{ width: `max(100%, ${size.w}px)`, height: size.h }}
-        onPointerDown={(e) => { if (e.target === e.currentTarget || e.target.tagName === "svg") setWiring((w) => (w?.armed ? null : w)); }}>
-        <svg className="tm-graph-svg" width="100%" height="100%">
-          {edgesToDraw.map((edge) => {
-            const a = portOut(visible.get(edge.from));
-            const b = portIn(visible.get(edge.to));
-            const d = bezierPath(a.x, a.y, b.x, b.y);
-            const hot = hoverEdge === edge.id;
-            const settled = visible.get(edge.from).status === "DONE";
+    <>
+      <div className={`tm-graph-full${panning ? " is-panning" : ""}`} ref={rootRef} style={gridStyle} aria-label="Dependency graph"
+        onPointerDown={onRootPointerDown} onPointerMove={onRootPointerMove} onPointerUp={endPan} onPointerCancel={endPan}>
+        <div className="tm-graph-world" style={{ transform: `translate(${graphPan.x}px, ${graphPan.y}px) scale(${graphZoom})` }}>
+          <svg className="tm-graph-svg" width="1" height="1">
+            {edgesToDraw.map((edge) => {
+              const a = portOut(visible.get(edge.from));
+              const b = portIn(visible.get(edge.to));
+              const d = bezierPath(a.x, a.y, b.x, b.y);
+              const hot = hoverEdge === edge.id;
+              const settled = visible.get(edge.from).status === "DONE";
+              return (
+                <g key={edge.id}>
+                  <path className={`tm-wire${settled ? " is-settled" : ""}${hot ? " is-hover" : ""}`} d={d} fill="none" />
+                  <path className="tm-wire-hit" d={d} fill="none" onPointerEnter={() => setHoverEdge(edge.id)} onPointerLeave={() => setHoverEdge(null)}
+                    onClick={() => { taskActions.removeEdge(edge.id); setHoverEdge(null); onNotice("Dependency removed"); }}>
+                    <title>Click to delete this dependency</title>
+                  </path>
+                </g>
+              );
+            })}
+            {wireFrom && (() => {
+              const a = portOut(wireFrom);
+              return <path className="tm-wire-live" d={bezierPath(a.x, a.y, wiring.x, wiring.y)} fill="none" />;
+            })()}
+          </svg>
+          {tasks.map((task) => {
+            const p = posOf(task);
+            const blockers = getBlockers(task.id, allTasks, edges);
+            const isSource = wiring?.from === task.id;
+            const valid = validTargets?.has(task.id);
             return (
-              <g key={edge.id}>
-                <path className={`tm-wire${settled ? " is-settled" : ""}${hot ? " is-hover" : ""}`} d={d} fill="none" />
-                <path className="tm-wire-hit" d={d} fill="none" onPointerEnter={() => setHoverEdge(edge.id)} onPointerLeave={() => setHoverEdge(null)}
-                  onClick={() => { taskActions.removeEdge(edge.id); setHoverEdge(null); onNotice("Dependency removed"); }}>
-                  <title>Click to delete this dependency</title>
-                </path>
-              </g>
+              <div key={task.id} data-graph-card data-task-id={task.id}
+                className={`tm-node${focusId === task.id ? " is-focused" : ""}${task.status === "DONE" ? " is-done" : ""}${drag?.id === task.id ? " is-dragging" : ""}${wiring && !isSource ? (valid ? " is-valid-target" : " is-invalid-target") : ""}`}
+                style={{ left: p.x, top: p.y, width: GRAPH_CARD_WIDTH, height: GRAPH_CARD_HEIGHT }}
+                onPointerDown={(e) => onCardPointerDown(e, task)} onPointerMove={(e) => onCardPointerMove(e, task)}
+                onPointerUp={(e) => onCardPointerUp(e, task)} onPointerCancel={(e) => { e.currentTarget.__tmDrag = null; setDrag(null); }}
+                onClick={(e) => { if (e.target.closest?.("[data-port]")) return; if (suppressOpen.current) { suppressOpen.current = false; return; } if (wiringRef.current?.armed) return; onFocus(task.id); onOpen(task.id); }}>
+                <span data-port="in" className={`tm-port tm-port-in${wiring && valid ? " is-active" : ""}`} title="Input: tasks that must finish first" />
+                <div className="tm-node-top">
+                  <CheckCircle done={task.status === "DONE"} label={`Mark ${task.title} ${task.status === "DONE" ? "incomplete" : "complete"}`} onToggle={() => toggleNodeDone(task)} />
+                  <span className="tm-node-title" title={task.title}>{task.title}</span>
+                </div>
+                <div className="tm-node-bottom">
+                  <PriorityBadge priority={task.priority} />
+                  {blockers.length > 0 && <BlockedPill blockers={blockers} />}
+                  <span className="tm-node-spacer" />
+                  <TaskTimerRingButton task={task} showMinutes={false} />
+                </div>
+                <span data-port="out" role="button" aria-label={`Connect from ${task.title}`}
+                  className={`tm-port tm-port-out${isSource ? " is-source" : ""}`} title="Output: drag to a task, or click then click a target"
+                  onPointerDown={(e) => startWire(e, task)} />
+              </div>
             );
           })}
-          {wireFrom && (() => {
-            const a = portOut(wireFrom);
-            return <path className="tm-wire-live" d={bezierPath(a.x, a.y, wiring.x, wiring.y)} fill="none" />;
-          })()}
-        </svg>
-        {tasks.map((task) => {
-          const p = posOf(task);
-          const blockers = getBlockers(task.id, allTasks, edges);
-          const isSource = wiring?.from === task.id;
-          const valid = validTargets?.has(task.id);
-          return (
-            <div key={task.id} data-graph-card data-task-id={task.id}
-              className={`tm-node${focusId === task.id ? " is-focused" : ""}${task.status === "DONE" ? " is-done" : ""}${drag?.id === task.id ? " is-dragging" : ""}${wiring && !isSource ? (valid ? " is-valid-target" : " is-invalid-target") : ""}`}
-              style={{ left: p.x, top: p.y, width: GRAPH_CARD_WIDTH, height: GRAPH_CARD_HEIGHT }}
-              onPointerDown={(e) => onCardPointerDown(e, task)} onPointerMove={(e) => onCardPointerMove(e, task)}
-              onPointerUp={(e) => onCardPointerUp(e, task)} onPointerCancel={(e) => { e.currentTarget.__tmDrag = null; setDrag(null); }}
-              onClick={(e) => { if (e.target.closest?.("[data-port]")) return; if (suppressOpen.current) { suppressOpen.current = false; return; } if (wiringRef.current?.armed) return; onFocus(task.id); onOpen(task.id); }}>
-              <span data-port="in" className={`tm-port tm-port-in${wiring && valid ? " is-active" : ""}`} title="Input: tasks that must finish first" />
-              <div className="tm-node-top">
-                <CheckCircle done={task.status === "DONE"} label={`Mark ${task.title} ${task.status === "DONE" ? "incomplete" : "complete"}`} onToggle={() => toggleNodeDone(task)} />
-                <span className="tm-node-title" title={task.title}>{task.title}</span>
-              </div>
-              <div className="tm-node-bottom">
-                <PriorityBadge priority={task.priority} />
-                {blockers.length > 0 && <BlockedPill blockers={blockers} />}
-                <span className="tm-node-spacer" />
-                <TaskTimerRingButton task={task} showMinutes={false} />
-              </div>
-              <span data-port="out" role="button" aria-label={`Connect from ${task.title}`}
-                className={`tm-port tm-port-out${isSource ? " is-source" : ""}`} title="Output: drag to a task, or click then click a target"
-                onPointerDown={(e) => startWire(e, task)} />
-            </div>
-          );
-        })}
+        </div>
         {!tasks.length && <div className="tm-graph-empty">{completedCount && !showCompletedOnGraph ? "All tasks are completed (hidden)" : "No tasks in this view"}</div>}
       </div>
+      <button type="button" className="tm-zoom-pill" onClick={resetView} title="Reset zoom and position" aria-label={`Zoom ${Math.round(graphZoom * 100)} percent. Reset view`}>
+        {Math.round(graphZoom * 100)}%
+      </button>
       <p className="tm-graph-hint">
-        {wiring?.armed ? "Now click the task that depends on it · Esc to cancel" : "Drag from a right port to another card, or click a port then a target · click a wire to remove it"}
+        {wiring?.armed ? "Now click the task that depends on it · Esc to cancel" : "Drag the background to pan · scroll to zoom · drag from a right port to link tasks · click a wire to remove it"}
       </p>
-    </div>
-    </div>
+    </>
   );
 }

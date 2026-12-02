@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import TaskDrawer from "./TaskDrawer.jsx";
 import { PriorityDropdown, TaskThemeContext } from "./TaskParts.jsx";
-import { CanvasPreviewModal, CommandPalette, MapModal, Toast, ZenOverlay } from "./TaskOverlays.jsx";
+import { CanvasPreviewModal, CommandPalette, MapModal, Toast } from "./TaskOverlays.jsx";
 import { BoardView, GraphView, ListView } from "./TaskViews.jsx";
 import {
-  CalendarClock, CalendarDays, Columns3, Filter, Flag, List as ListIcon, ListChecks, Clock, MapIcon, Maximize, Plus, Search, Share2,
+  CalendarClock, CalendarDays, Columns3, Eye, EyeOff, Filter, Flag, List as ListIcon, ListChecks, Clock, MapIcon, Plus, Search, Share2,
 } from "./icons.jsx";
 import { SMART_VIEWS, STATUSES, TIME_SLOTS, filterTasks, matchesSmartView, parseQuickAdd, summarize } from "./taskModel.js";
 import { taskActions, useTaskStore } from "./useTaskStore.js";
@@ -107,7 +107,6 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
   const [showCompletedOnGraph, setShowCompletedOnGraph] = useState(true); // completed tasks stay on the graph by default
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
-  const [zenOpen, setZenOpen] = useState(false);
   const [preview, setPreview] = useState(null);
   const [toast, setToast] = useState("");
   const toastTimer = useRef(null);
@@ -138,7 +137,7 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
   }, [visible, view, completedOpen, showCompletedOnGraph]);
 
   const stateRef = useRef({});
-  stateRef.current = { navIds, focusId, drawerId, paletteOpen, mapOpen, zenOpen, preview };
+  stateRef.current = { navIds, focusId, drawerId, paletteOpen, mapOpen, preview };
 
   const moveFocus = useCallback((delta) => {
     const { navIds: ids, focusId: current, drawerId: openId } = stateRef.current;
@@ -161,14 +160,14 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
       }
       if (event.isComposing) return;
       if (event.key === "Escape") {
-        if (s.zenOpen || s.paletteOpen) return; // those handle their own Escape
+        if (s.paletteOpen) return; // the palette handles its own Escape
         if (s.mapOpen) { setMapOpen(false); event.stopPropagation(); return; }
         if (s.preview) { setPreview(null); event.stopPropagation(); return; }
         if (s.drawerId && !isTypingTarget(event.target)) { setDrawerId(null); event.stopPropagation(); }
         return;
       }
       if (event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) return;
-      if (s.paletteOpen || s.mapOpen || s.zenOpen || s.preview) return;
+      if (s.paletteOpen || s.mapOpen || s.preview) return;
       const handled = () => { event.preventDefault(); event.stopPropagation(); };
       const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
       if (key === "j" || key === "ArrowDown") { handled(); moveFocus(1); return; }
@@ -209,15 +208,21 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
       ? { title: `Nothing in ${SMART_VIEWS.find((v) => v.id === smartView).label}`, body: "Try another view from the rail on the left." }
       : { title: "You're all caught up", body: "Every task is done. Add another when you're ready." };
 
+  const graphTasks = showCompletedOnGraph ? visible : visible.filter((t) => t.status !== "DONE");
+  const completedOnGraphCount = visible.filter((t) => t.status === "DONE").length;
   const viewProps = { tasks: visible, allTasks: tasks, edges, focusId, onFocus: setFocusId, onOpen: setDrawerId, onOpenCanvas: openCanvasPreview };
 
   return (
     <TaskThemeContext.Provider value={isDarkTheme}>
-    <div className={`tm-root tm-theme${isDarkTheme ? " is-dark" : ""}`}>
+    <div className={`tm-root tm-theme${isDarkTheme ? " is-dark" : ""}${view === "graph" ? " is-graph" : ""}`}>
       <SmartRail open={railHover || railPinned} onHover={setRailHover}
         active={smartView} onSelect={setSmartView} counts={counts} />
 
-      <main className="tm-page">
+      {view === "graph" && (
+        <GraphView {...viewProps} tasks={graphTasks} onNotice={notice} showCompletedOnGraph={showCompletedOnGraph} completedCount={completedOnGraphCount} />
+      )}
+
+      <main className={`tm-page is-${view}`}>
         <header className="tm-header">
           <div className="tm-title-block">
             <h1>Tasks</h1>
@@ -261,16 +266,21 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
         )}
         {view === "board" && <BoardView {...viewProps} />}
         {view === "graph" && (
-          <GraphView {...viewProps} tasks={showCompletedOnGraph ? visible : visible.filter((t) => t.status !== "DONE")} onNotice={notice}
-            showCompletedOnGraph={showCompletedOnGraph} completedCount={visible.filter((t) => t.status === "DONE").length} onToggleShowCompleted={() => setShowCompletedOnGraph((v) => !v)} />
+          <div className="tm-graph-toolbar">
+            <span>{graphTasks.length} {graphTasks.length === 1 ? "task" : "tasks"}</span>
+            <button type="button" className={`tm-chip tm-completed-chip ${showCompletedOnGraph ? "is-visible" : "is-hidden"}`} aria-pressed={showCompletedOnGraph}
+              aria-label={`Completed tasks: ${completedOnGraphCount}, ${showCompletedOnGraph ? "shown on graph. Click to hide" : "hidden from graph. Click to show"}`}
+              title={showCompletedOnGraph ? "Completed tasks are shown. Click to hide them." : "Completed tasks are hidden. Click to show them."} onClick={() => setShowCompletedOnGraph((v) => !v)}>
+              {showCompletedOnGraph ? <Eye size={13} /> : <EyeOff size={13} />}Completed {completedOnGraphCount}
+            </button>
+          </div>
         )}
 
-        <p className="tm-shortcuts" aria-hidden="true"><kbd>J</kbd><kbd>K</kbd> move · <kbd>X</kbd> complete · <kbd>1</kbd>–<kbd>4</kbd> priority · <kbd>T</kbd> timer · <kbd>Enter</kbd> open</p>
+        {view !== "graph" && <p className="tm-shortcuts" aria-hidden="true"><kbd>J</kbd><kbd>K</kbd> move · <kbd>X</kbd> complete · <kbd>1</kbd>–<kbd>4</kbd> priority · <kbd>T</kbd> timer · <kbd>Enter</kbd> open</p>}
       </main>
 
       <div className="tm-pills">
         <button type="button" className="tm-float-pill" onClick={() => setMapOpen(true)}><MapIcon size={14} />Map</button>
-        <button type="button" className="tm-float-pill" onClick={() => setZenOpen(true)}><Maximize size={14} />Zen</button>
       </div>
 
       {drawerTask && <TaskDrawer task={drawerTask} tasks={tasks} edges={edges} onClose={() => setDrawerId(null)} onOpenCanvas={openCanvasPreview} onNotice={notice} />}
@@ -280,7 +290,6 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
         <CanvasPreviewModal link={preview} tabName={previewTab?.name} tabExists={Boolean(previewTab)} onClose={() => setPreview(null)}
           onJump={() => { const id = preview.tab; setPreview(null); setDrawerId(null); onNavigateToCanvas?.(id); }} />
       )}
-      {zenOpen && <ZenOverlay tasks={tasks} fallbackTaskId={focusId} isDarkTheme={isDarkTheme} onClose={() => setZenOpen(false)} />}
       <Toast message={toast} />
     </div>
     </TaskThemeContext.Provider>

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Check, Pause, Play } from "./icons.jsx";
+import { Check, Minus, Pause, Play } from "./icons.jsx";
 import { formatClock } from "./taskModel.js";
 import { timerDisplayMs, timerProgress } from "./taskTimer.js";
 import { taskActions, useNow, useTaskStore } from "./useTaskStore.js";
@@ -56,6 +56,7 @@ export default function FloatingTimerDial({ isDarkTheme = false }) {
   const [pos, setPos] = useState(() => (typeof window === "undefined" ? { x: 0, y: 0 } : readPos()));
   const [dragging, setDragging] = useState(false);
   const [touchOpen, setTouchOpen] = useState(false);
+  const [minimized, setMinimized] = useState(false);
   const drag = useRef(null);
   const touchTimer = useRef(null);
 
@@ -73,6 +74,8 @@ export default function FloatingTimerDial({ isDarkTheme = false }) {
     return () => window.removeEventListener("resize", onResize);
   }, []);
   useEffect(() => () => clearTimeout(touchTimer.current), []);
+  // A different task taking over the timer brings the full dial back.
+  useEffect(() => { setMinimized(false); }, [timer.taskId]);
 
   const onPointerDown = (event) => {
     if (event.button !== undefined && event.button !== 0) return;
@@ -107,6 +110,18 @@ export default function FloatingTimerDial({ isDarkTheme = false }) {
 
   if (!task) return null;
 
+  // Minimized: a tiny status chip. The tick interval above keeps running, so the countdown is unaffected.
+  if (minimized) {
+    return (
+      <button type="button" className={`tm-theme tm-dial-chip${isDarkTheme ? " is-dark" : ""}${timer.running ? " is-running" : ""}`}
+        onClick={() => setMinimized(false)} aria-label={`Restore focus timer: ${task.title}, ${formatClock(timerDisplayMs(timer, now))} ${timer.running ? "running" : "paused"}`}
+        title={`${task.title} — click to restore the timer`}>
+        <i className="tm-dial-chip-dot" aria-hidden="true" />
+        <span>{formatClock(timerDisplayMs(timer, now))}</span>
+      </button>
+    );
+  }
+
   return (
     <div
       className={`tm-dial tm-theme${isDarkTheme ? " is-dark" : ""}${dragging ? " is-dragging" : ""}${touchOpen ? " is-touch-open" : ""}`}
@@ -116,6 +131,10 @@ export default function FloatingTimerDial({ isDarkTheme = false }) {
     >
       <div className="tm-dial-tooltip" role="tooltip">{task.title}</div>
       <DialFace size={DIAL} task={task} timer={timer} now={now} onToggle={() => taskActions.toggleTimer(task.id)} />
+      <button type="button" className="tm-orbit tm-orbit-tr" onClick={(e) => { e.stopPropagation(); setMinimized(true); }}
+        onPointerDown={(e) => e.stopPropagation()} aria-label="Minimize timer (keeps running)" title="Minimize — timer keeps running">
+        <Minus size={12} strokeWidth={3} />
+      </button>
       <button type="button" className="tm-orbit tm-orbit-br is-complete" onClick={(e) => { e.stopPropagation(); taskActions.completeActiveTask(); }}
         onPointerDown={(e) => e.stopPropagation()} aria-label="Complete task and log session" title="Complete task">
         <Check size={11} strokeWidth={3} />
