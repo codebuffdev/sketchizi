@@ -33,7 +33,9 @@ import { useCanvasTools } from "./features/canvas/useCanvasTools";
 import { useToolStylePresets } from "./features/canvas/useToolStylePresets";
 import { useExcalidrawScene } from "./features/canvas/useExcalidrawScene";
 import SketchiziCanvas from "./components/app/SketchiziCanvas";
-import TodoList from "./components/app/TodoList.jsx";
+import TaskManager from "./features/tasks/TaskManager.jsx";
+import FloatingTimerDial from "./features/tasks/FloatingTimerDial.jsx";
+import { useTaskStore } from "./features/tasks/useTaskStore.js";
 import "./styles/canvas-tab-close-dialog.css";
 import CollaborationUI from "./components/app/CollaborationUI";
 import MoreTools from "./components/app/MoreTools";
@@ -84,6 +86,7 @@ import "./styles/canvas-tabs.css";
 import "./styles/canvas-tabs-dock.css";
 import "./styles/contextual-dock-polish.css";
 import "./styles/todo-canvas-polish.css";
+import "./features/tasks/tasks.css";
 import "./styles/canvas-top-controls.css";
 import "./styles/hud-capsules.css";
 import "./styles/map-dock.css";
@@ -679,6 +682,7 @@ function App() {
     canvasAppearance, setCanvasAppearance,
   });
   const { themeMode, setThemeMode, isDarkTheme } = preferences;
+  const openTaskCount = useTaskStore((state) => state.tasks.reduce((n, t) => n + (t.status === "DONE" ? 0 : 1), 0));
   skipDraftPromptRef.current = preferences.skipLocalDraftPrompt;
   useEffect(() => {
     if (typeof document === "undefined" || typeof MutationObserver === "undefined") return undefined;
@@ -2019,7 +2023,7 @@ function App() {
         onToggleMinimap={() => setMinimapOpen((o) => !o)}
         minimapOpen={minimapOpen}
         isZenMode={isZenMode}
-        canvasTabs={canvasTabs.map((tab) => { const type = getWorkspaceTabMode(tab, activeCanvasId, canvasPageContext.mode); return { ...tab, type, syncMeta: getTabCloudMeta(tab, tab.id === activeCanvasId ? { dirty: documentDirty, cloudSaveState } : null) }; }).flatMap((tab) => tab.todoTabOpen ? [tab, { id: `todo:${tab.id}`, name: "Todo", isTodoTab: true, canvasId: tab.id, type: "canvas" }] : [tab])}
+        canvasTabs={canvasTabs.map((tab) => { const type = getWorkspaceTabMode(tab, activeCanvasId, canvasPageContext.mode); return { ...tab, type, syncMeta: getTabCloudMeta(tab, tab.id === activeCanvasId ? { dirty: documentDirty, cloudSaveState } : null) }; }).flatMap((tab) => tab.todoTabOpen ? [tab, { id: `todo:${tab.id}`, name: "Todo", isTodoTab: true, canvasId: tab.id, type: "canvas", badgeCount: openTaskCount }] : [tab])}
         activeCanvasId={activeWorkspaceTabId}
         canvasId={activeCanvasId}
         canvasStartDate={canvasTabs.find((tab) => tab.id === activeCanvasId)?.startDate || getLocalDateString()}
@@ -2183,10 +2187,14 @@ function App() {
                   </button>
                 </div>
               </nav>
-              <div className="sketchizi-todo-workspace">
-                <TodoList items={canvasTabs.find((tab) => tab.id === activeWorkspaceTabId.slice(5))?.todoItems || []}
-                  onChange={(items) => updateCanvasTodoItems(activeWorkspaceTabId.slice(5), items)}
-                  canvasTabs={canvasTabs} onNavigateToCanvas={selectWorkspaceTab} isDarkTheme={isDarkTheme} fullPage />
+              <div className="tm-workspace">
+                <TaskManager isDarkTheme={isDarkTheme} canvasTabs={canvasTabs} onNavigateToCanvas={selectWorkspaceTab}
+                  legacyItems={canvasTabs.find((tab) => tab.id === activeWorkspaceTabId.slice(5))?.todoItems || []}
+                  getCanvasContext={() => {
+                    const tabId = activeWorkspaceTabId.slice(5);
+                    const tab = canvasTabs.find((t) => t.id === tabId);
+                    return { tabId, tabName: tab?.name || "canvas", elements: tabId === activeCanvasId ? (apiRef.current?.getSceneElements?.() || null) : null };
+                  }} />
               </div>
             </>
           )}
@@ -2367,6 +2375,7 @@ function App() {
           }}
         />
       )}
+      <FloatingTimerDial isDarkTheme={isDarkTheme} />
       <AiAskPanel open={aiAskOpen} onClose={() => setAiAskOpen(false)} apiRef={apiRef} persistSketchNow={persistSketchNow} saveTimerRef={saveTimerRef} pageContext={canvasPageContext} />
 
       {closedTabToast && (
