@@ -355,7 +355,7 @@ try {
   await gridSession.page.waitForFunction(() =>
     document.querySelector(".sketchizi-tool-sidebar")?.classList.contains("is-expanded"),
   );
-  await drawingTools.locator('.tool-slot[data-slot="shapes"] > .sketchizi-tool-sidebar-button').hover();
+  await drawingTools.locator('.tool-slot[data-slot="shapes"] > .sketchizi-tool-sidebar-badge').click();
   const shapesRail = drawingTools.getByRole("toolbar", { name: "Shapes tools" });
   await shapesRail.waitFor({ state: "visible", timeout: 10000 });
   await shapesRail.getByRole("button", { name: "Bucket Fill", exact: true }).click();
