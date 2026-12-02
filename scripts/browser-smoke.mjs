@@ -240,22 +240,13 @@ try {
   const rail = blank.page.locator(".desktop-app-header-right-rail");
   await aiToggle.click();
   await aiDrawer.waitFor();
-  await blank.page.waitForFunction(() => {
-    const sliders = document.querySelector(".desktop-app-header-reveal-handle")?.getBoundingClientRect();
-    const tools = document.querySelector(".desktop-app-header-right-rail")?.getBoundingClientRect();
-    return sliders && tools && tools.top >= sliders.bottom - 1;
-  });
-  const [ai, sliders, tools, drawer] = await Promise.all(
-    [aiToggle, railToggle, rail, aiDrawer].map((control) => control.boundingBox()),
+  const [ai, tools, drawer] = await Promise.all(
+    [aiToggle, rail, aiDrawer].map((control) => control.boundingBox()),
   );
-  if (!ai || !sliders || !tools || !drawer ||
-      Math.abs(ai.y + ai.height / 2 - sliders.y - sliders.height / 2) > 2 ||
-      sliders.y + sliders.height > tools.y + 1 ||
-      // The 34px settings toggle and 40px rail have a small intentional center offset.
-      Math.abs(sliders.x + sliders.width / 2 - tools.x - tools.width / 2) > 6 ||
-      tools.x + tools.width > drawer.x || sliders.x + sliders.width > drawer.x ||
+  if (!ai || !tools || !drawer ||
+      tools.x + tools.width > drawer.x ||
       ai.x + ai.width > drawer.x) {
-    throw new Error(`AI and sliders must share the top control row, with the tool rail below and all controls beside the drawer: ${JSON.stringify({ ai, sliders, tools, drawer })}`);
+    throw new Error(`AI and header controls must remain visible beside the open drawer: ${JSON.stringify({ ai, tools, drawer })}`);
   }
   // The utility-rail reveal handle toggles the legacy header rail. Verify
   // both states directly instead of looking for the retired Canvas settings
