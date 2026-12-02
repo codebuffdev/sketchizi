@@ -4,6 +4,7 @@ import { createRevisionRegistry, sceneFingerprint, isRevisionConflict, classifyC
 import { useChapterNavigation, buildChapterEditorUrl } from "../features/workspace/useChapterNavigation.js";
 import { workspaceClient } from "../features/workspace/workspaceClient.js";
 import { createCloudDocument, sanitizeCloudAppState } from "../features/workspace/cloudDocument.js";
+import { resolveCloudTabMode, tabPatchForMode } from "../features/workspace/cloudTabMode.js";
 import { saveCanvasTabs } from "../persistence.js";
 import { getPages } from "../features/pages/pageModel.js";
 import { hasCloudSceneChange, allowsEmptyCloudSave, isActiveCloudSession, resolveCloudLoadTarget } from "../features/workspace/cloudSavePolicy.js";
@@ -127,9 +128,11 @@ export function useDocumentPersistence({
     if (isAtDiagramLimit(limits)) {
       throw new Error("Your Cloud Workspace diagram limit has been reached. Delete a cloud diagram before saving another.");
     }
+    const activeTab = () => canvasTabsRef.current.find((tab) => tab.id === activeCanvasIdRef.current) || null;
     let document = createCloudDocument({
       api,
       metadata: documentMetadataRef.current,
+      tab: activeTab(),
     });
     // Pre-upload inspection: local canvases hold full-resolution images, so the role limit
     // (4 MB admin / 2 MB standard, plan-configurable) is checked here, once, before the upload.
@@ -170,7 +173,7 @@ export function useDocumentPersistence({
         throw cause;
       }
       closeCloudOptimize();
-      document = createCloudDocument({ api, metadata: documentMetadataRef.current });
+      document = createCloudDocument({ api, metadata: documentMetadataRef.current, tab: activeTab() });
       const optimizedBytes = measureCloudPayloadBytes(document);
       if (optimizedBytes > maxBytes) {
         throw new Error(`After optimizing, this drawing is still ${formatBytes(optimizedBytes)}, above the ${formatBytes(maxBytes)} Cloud Workspace limit. Remove some content or keep it local only.`);
@@ -269,6 +272,8 @@ export function useDocumentPersistence({
       elements,
       appState: appState || api.getAppState?.() || {},
       metadata: documentMetadataRef.current,
+      // Storyboards tabs record their mode so a reload reopens them as Storyboards.
+      tab: canvasTabsRef.current.find((tab) => tab.id === activeCanvasIdRef.current) || null,
       // Deleting every element of an existing cloud diagram is a real edit.
       allowEmpty: allowsEmptyCloudSave(elements),
     });
@@ -425,6 +430,9 @@ export function useDocumentPersistence({
       }
       const elements = restoreElements(document.elements, null, { repairBindings: true });
       const format = document.format || diagram.format || "excalidraw";
+      // A Storyboards board reopens as Storyboards (not a plain canvas): the mode is read from the
+      // document's extensions, with a frameOrder heuristic for boards saved before the marker existed.
+      const tabModePatch = tabPatchForMode(resolveCloudTabMode(document));
       const session = {
         active: true,
         diagramId: diagram.id || cloudDiagramId,
@@ -443,7 +451,7 @@ export function useDocumentPersistence({
         // The user is on another tab. Keep the live canvas and cloud flags of
         // that tab untouched; the loaded document is applied from the tab's
         // snapshot the next time the cloud tab is activated.
-        updateTargetTab((tab) => ({ ...tab, name: loadedCloudName, snapshot: loadedSnapshot, dirty: false }));
+        updateTargetTab((tab) => ({ ...tab, ...tabModePatch, name: loadedCloudName, snapshot: loadedSnapshot, dirty: false }));
         settled = true;
         cloudRestoringTabIdRef.current = "";
         return;
@@ -479,7 +487,7 @@ export function useDocumentPersistence({
       setCurrentFileRef.current?.(null);
       setSavedSketch({ elements, appState: document.appState || {}, files: document.files || {}, metadata: document.metadata || {}, extensions: document.extensions || {}, format });
       applied = true;
-      updateTargetTab((tab) => ({ ...tab, name: loadedCloudName, snapshot: { ...loadedSnapshot, cloudSession: { ...cloudSessionRef.current } }, dirty: false }));
+      updateTargetTab((tab) => ({ ...tab, ...tabModePatch, name: loadedCloudName, snapshot: { ...loadedSnapshot, cloudSession: { ...cloudSessionRef.current } }, dirty: false }));
       if (elements.length) api.scrollToContent?.(elements, { fitToContent: true, animate: false });
 
       // Excalidraw can emit onChange callbacks after updateScene returns.

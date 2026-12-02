@@ -1,4 +1,5 @@
 import { putCachedFiles } from "./binaryFileCache.js";
+import { withTabModeExtension } from "./cloudTabMode.js";
 const EMPTY_CANVAS_MESSAGE = "This canvas is empty. Add at least one element before saving to Cloud Workspace.";
 
 // Excalidraw appState contains runtime-only values (for example, collaborators
@@ -30,6 +31,7 @@ export function createCloudDocument({
   appState,
   metadata = {},
   allowEmpty = false,
+  tab = null,
 }) {
   if (!api) throw new Error("The editor is not ready to save this drawing.");
 
@@ -71,7 +73,8 @@ export function createCloudDocument({
     appState: savedAppState,
     files,
     metadata: { ...(metadata.metadata || {}), ...(sizeBytes !== undefined ? { sizeBytes } : {}) },
-    extensions: metadata.extensions || {},
+    // `tab` lets the document remember it was authored as a Storyboards board (see cloudTabMode.js).
+    extensions: withTabModeExtension(metadata.extensions || {}, tab),
     format: metadata.format || "excalidraw",
   };
 }

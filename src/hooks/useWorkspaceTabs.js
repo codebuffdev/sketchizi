@@ -404,6 +404,8 @@ export function useWorkspaceTabs({
         elements: currentSnapshot.elements,
         appState: currentSnapshot.appState,
         metadata: { metadata: currentSnapshot.metadata, extensions: currentSnapshot.extensions, format: currentSnapshot.format },
+        // Keep the Storyboards marker on the flushed document so leaving the tab never strips it.
+        tab: currentTabs.find((tab) => tab.id === previousId) || null,
         allowEmpty: allowsEmptyCloudSave(currentSnapshot.elements),
       });
       if (cloudSaveTimerRef.current) window.clearTimeout(cloudSaveTimerRef.current);
