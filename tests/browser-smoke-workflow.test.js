@@ -12,6 +12,11 @@ test("production workflow installs Chromium and runs the browser smoke after bui
   assert.match(workflow, /node scripts\/browser-smoke\.mjs/);
 });
 
+test("browser smoke can reveal an auto-hidden header without viewport hit-testing", () => {
+  assert.match(script, /pin\.evaluate\(\(button\) => button\.click\(\)\)/);
+  assert.doesNotMatch(script, /pin\.click\(\{ force: true \}\)/);
+});
+
 test("browser smoke covers configured AWS template creation and editor handoff", () => {
   for (const pattern of [/What are you designing\?/, /AWS architecture/, /Three-Tier AWS Web Application/, /Configure first/, /AWS region/, /Environment/, /Use template/, /\.excalidraw/]) {
     assert.match(script, pattern);
