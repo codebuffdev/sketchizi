@@ -1,0 +1,427 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { invalidateCsrfToken } from "../src/features/auth/csrfClient.js";
+import {
+  STORAGE_MODES,
+  __resetStorageTargetsForTests,
+  getActiveStorageMode,
+  getCustomBackendConfig,
+  getStorageEpoch,
+  resolveRemoteTarget,
+  saveCustomBackendConfig,
+  setActiveStorageMode,
+  switchStorageTarget,
+  waitForPendingWrites,
+} from "../src/services/storage/storageTargets.js";
+import {
+  __resetOwnershipForTests,
+  isStaleStorageError,
+  isStorageMismatchError,
+  ownerOf,
+  registerTabOwners,
+  stampTabOwners,
+  tabBelongsToProvider,
+} from "../src/features/workspace/diagramOwnership.js";
+import { clearWorkspaceCache, readWorkspaceCache, workspaceClient, writeWorkspaceCache } from "../src/features/workspace/workspaceClient.js";
+import { prepareTabsForPersistence } from "../src/features/workspace/tabSnapshot.js";
+import { isRetryableSaveError } from "../src/features/workspace/syncView.js";
+import { isRevisionConflict } from "../src/features/workspace/cloudSaveGuard.js";
+import { describeTargetStatus } from "../src/features/workspace/storageTargetStatus.js";
+
+const CUSTOM_URL = "http://localhost:8090";
+const TASK_KEY = "sketchizi.taskManager.v1";
+
+/* ------------------------------ test harness ------------------------------ */
+
+function fakeLocalStorage(initial = {}) {
+  const map = new Map(Object.entries(initial));
+  return {
+    map,
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => { map.set(k, String(v)); },
+    removeItem: (k) => { map.delete(k); },
+  };
+}
+
+const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+/** Two independent in-memory backends: Cloud (relative URL) and Custom Postgres (localhost sidecar). */
+function makeBackends() {
+  const stores = { cloud: { projects: [], diagrams: [], n: 0 }, custom: { projects: [], diagrams: [], n: 0 } };
+  const calls = [];
+  const holds = [];
+  const down = { cloud: false, custom: false };
+
+  const hold = (which, pattern) => {
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    holds.push({ which, pattern, gate });
+    return release;
+  };
+
+  globalThis.fetch = async (input, init = {}) => {
+    const url = String(input);
+    if (url === "/api/auth/csrf") return json({ token: "t", headerName: "X-XSRF-TOKEN" });
+    const which = url.startsWith(CUSTOM_URL) ? "custom" : "cloud";
+    const path = url.replace(CUSTOM_URL, "").replace("/api/workspace", "");
+    const method = init.method || "GET";
+    calls.push({ which, method, path });
+    if (down[which]) throw new TypeError("Failed to fetch");
+    const held = holds.find((h) => h.which === which && h.pattern.test(`${method} ${path}`));
+    if (held) await held.gate;
+    const store = stores[which];
+    const body = init.body ? JSON.parse(init.body) : undefined;
+    let m;
+    if (method === "GET" && path === "/projects") return json(store.projects);
+    if (method === "POST" && path === "/projects") {
+      const project = { id: `${which}-p${++store.n}`, name: body.name };
+      store.projects.push(project);
+      return json(project, 201);
+    }
+    if (method === "GET" && (m = /^\/projects\/([^/]+)\/diagrams$/.exec(path))) return json(store.diagrams.filter((d) => d.projectId === m[1]));
+    if (method === "POST" && path === "/diagrams") {
+      if (!store.projects.some((p) => p.id === body.projectId)) return json({ error: "Project not found" }, 404);
+      const diagram = { id: `${which}-d${++store.n}`, projectId: body.projectId, name: body.name, revision: 1, document: body.document };
+      store.diagrams.push(diagram);
+      return json(diagram, 201);
+    }
+    if ((m = /^\/diagrams\/([^/]+)$/.exec(path))) {
+      const diagram = store.diagrams.find((d) => d.id === m[1]);
+      if (!diagram) return json({ error: "Not found" }, 404);
+      if (method === "GET") return json(diagram);
+      if (method === "PUT") { diagram.revision += 1; diagram.document = body; return json({ id: diagram.id, revision: diagram.revision }); }
+    }
+    return json({ error: `unhandled ${method} ${path}` }, 500);
+  };
+  return { stores, calls, down, hold, writes: (which) => calls.filter((c) => c.which === which && c.method !== "GET") };
+}
+
+const originalFetch = globalThis.fetch;
+const originalLocalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+let storage;
+
+test.beforeEach(() => {
+  storage = fakeLocalStorage();
+  Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true, writable: true });
+  Object.defineProperty(globalThis, "window", { value: { localStorage: storage, dispatchEvent() {}, addEventListener() {} }, configurable: true, writable: true });
+  __resetStorageTargetsForTests();
+  __resetOwnershipForTests();
+  invalidateCsrfToken();
+});
+
+test.afterEach(() => {
+  globalThis.fetch = originalFetch;
+  if (originalLocalStorage) Object.defineProperty(globalThis, "localStorage", originalLocalStorage); else delete globalThis.localStorage;
+  if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow); else delete globalThis.window;
+  invalidateCsrfToken();
+});
+
+const useCustom = () => { saveCustomBackendConfig({ url: CUSTOM_URL }); setActiveStorageMode(STORAGE_MODES.CUSTOM); };
+const useCloud = () => setActiveStorageMode(STORAGE_MODES.CLOUD);
+
+/* ------------------------------ storage switching ------------------------------ */
+
+test("Cloud -> Custom -> Cloud -> Custom -> This Device keeps every target's data separate and intact", async () => {
+  const be = makeBackends();
+  storage.setItem(TASK_KEY, JSON.stringify({ tasks: [{ id: "t1" }] }));
+
+  useCloud();
+  const cloudProject = await workspaceClient.createProject({ name: "Cloud Project" });
+  const cloudDiagram = await workspaceClient.createDiagram({ projectId: cloudProject.id, name: "Cloud Diagram", format: "excalidraw", document: { elements: [] } });
+
+  useCustom();
+  assert.deepEqual(await workspaceClient.listProjects(), [], "Cloud's workspace is not shown as Custom Postgres data");
+  const customProject = await workspaceClient.createProject({ name: "Custom Project" });
+  await workspaceClient.createDiagram({ projectId: customProject.id, name: "Custom Diagram", format: "excalidraw", document: { elements: [] } });
+
+  useCloud();
+  assert.deepEqual((await workspaceClient.listProjects()).map((p) => p.name), ["Cloud Project"]);
+  assert.equal((await workspaceClient.getDiagram(cloudDiagram.id)).name, "Cloud Diagram");
+
+  useCustom();
+  assert.deepEqual((await workspaceClient.listProjects()).map((p) => p.name), ["Custom Project"]);
+
+  const callsBefore = be.calls.length;
+  setActiveStorageMode(STORAGE_MODES.LOCAL);
+  assert.equal(getActiveStorageMode(), STORAGE_MODES.LOCAL);
+  assert.equal(be.calls.length, callsBefore, "switching sends no network requests at all");
+
+  // Nothing was deleted anywhere, and the device's tasks were never touched.
+  assert.equal(be.stores.cloud.projects.length, 1);
+  assert.equal(be.stores.custom.projects.length, 1);
+  assert.deepEqual(JSON.parse(storage.getItem(TASK_KEY)), { tasks: [{ id: "t1" }] });
+});
+
+test("Custom Postgres requests reach only the sidecar and Cloud requests reach only Cloud", async () => {
+  const be = makeBackends();
+  useCustom();
+  await workspaceClient.listProjects();
+  useCloud();
+  await workspaceClient.listProjects();
+  assert.deepEqual(be.calls.filter((c) => c.path === "/projects").map((c) => c.which), ["custom", "cloud"]);
+});
+
+test("This Device keeps routing Cloud canvases to Cloud (existing behaviour is preserved)", () => {
+  setActiveStorageMode(STORAGE_MODES.LOCAL);
+  assert.equal(resolveRemoteTarget().kind, "cloud");
+});
+
+/* ------------------------------ provider isolation ------------------------------ */
+
+test("a Cloud diagram can never be read, saved or deleted through Custom Postgres, and nothing is sent", async () => {
+  const be = makeBackends();
+  useCloud();
+  const project = await workspaceClient.createProject({ name: "P" });
+  const diagram = await workspaceClient.createDiagram({ projectId: project.id, name: "D", format: "excalidraw", document: { elements: [] } });
+  useCustom();
+  const before = be.calls.length;
+
+  for (const attempt of [
+    () => workspaceClient.getDiagram(diagram.id),
+    () => workspaceClient.saveDiagram(diagram.id, 1, { elements: [] }),
+    () => workspaceClient.deleteDiagram(diagram.id),
+    () => workspaceClient.listDiagrams(project.id),
+    () => workspaceClient.createDiagram({ projectId: project.id, name: "X", format: "excalidraw", document: {} }),
+  ]) {
+    await assert.rejects(attempt, (error) => isStorageMismatchError(error));
+  }
+  assert.equal(be.calls.length, before, "the guard fires before any network call");
+  assert.equal(be.stores.cloud.diagrams[0].revision, 1, "the Cloud diagram was not modified");
+  assert.equal(be.writes("custom").length, 0);
+});
+
+test("a blocked cross-provider save is neither a revision conflict nor an endless auto-retry", async () => {
+  makeBackends();
+  useCloud();
+  const project = await workspaceClient.createProject({ name: "P" });
+  const diagram = await workspaceClient.createDiagram({ projectId: project.id, name: "D", format: "excalidraw", document: {} });
+  useCustom();
+  const error = await workspaceClient.saveDiagram(diagram.id, 1, {}).catch((e) => e);
+  assert.equal(error.code, "storage_target_mismatch");
+  assert.equal(isRevisionConflict(error), false);
+  assert.equal(isRetryableSaveError(error), false);
+  assert.match(error.message, /belongs to Cloud Workspace/);
+});
+
+test("the reverse direction is guarded too: a Custom Postgres diagram is not saved to Cloud", async () => {
+  const be = makeBackends();
+  useCustom();
+  const project = await workspaceClient.createProject({ name: "P" });
+  const diagram = await workspaceClient.createDiagram({ projectId: project.id, name: "D", format: "excalidraw", document: {} });
+  useCloud();
+  await assert.rejects(() => workspaceClient.saveDiagram(diagram.id, 1, {}), isStorageMismatchError);
+  assert.equal(be.writes("cloud").length, 0);
+});
+
+test("an unstamped legacy canvas is a Cloud canvas and is never reinterpreted as Custom Postgres", async () => {
+  const be = makeBackends();
+  const legacyTab = { id: "tab-1", snapshot: { cloudSession: { active: true, diagramId: "legacy-diagram-1", projectId: "legacy-p", revision: 4 } } };
+  registerTabOwners([legacyTab]);
+  assert.equal(ownerOf("d", "legacy-diagram-1"), "neon_cloud");
+
+  useCustom();
+  assert.equal(tabBelongsToProvider(legacyTab, resolveRemoteTarget().key), false);
+  await assert.rejects(() => workspaceClient.saveDiagram("legacy-diagram-1", 4, {}), isStorageMismatchError);
+  assert.equal(be.calls.length, 0);
+
+  useCloud();
+  assert.equal(tabBelongsToProvider(legacyTab, resolveRemoteTarget().key), true);
+  const cloudResult = await workspaceClient.getDiagram("legacy-diagram-1").catch((e) => e);
+  assert.equal(cloudResult.status, 404, "Cloud is asked (and simply does not have it in this fake)");
+  assert.equal(be.calls.at(-1).which, "cloud");
+});
+
+test("tabs are stamped with their provider when persisted, existing stamps are never changed, legacy data is preserved", async () => {
+  makeBackends();
+  useCustom();
+  const project = await workspaceClient.createProject({ name: "P" });
+  const diagram = await workspaceClient.createDiagram({ projectId: project.id, name: "D", format: "excalidraw", document: {} });
+  const customKey = resolveRemoteTarget().key;
+
+  const tabs = [
+    { id: "a", name: "a", snapshot: { elements: [{ id: "e1" }], cloudSession: { active: true, diagramId: diagram.id, projectId: project.id } } },
+    { id: "b", name: "b", snapshot: { elements: [], cloudSession: { active: true, diagramId: "x", providerId: "neon_cloud" } } },
+    { id: "c", name: "local draft", snapshot: { elements: [{ id: "e2" }] } },
+  ];
+  const stamped = stampTabOwners(tabs);
+  assert.equal(stamped[0].snapshot.cloudSession.providerId, customKey);
+  assert.equal(stamped[1].snapshot.cloudSession.providerId, "neon_cloud", "an existing stamp is kept");
+  assert.equal(stamped[2], tabs[2], "non-cloud tabs are untouched");
+
+  const persisted = prepareTabsForPersistence(tabs);
+  assert.equal(persisted[0].snapshot.cloudSession.providerId, customKey);
+  assert.deepEqual(persisted[0].snapshot.elements, [{ id: "e1" }], "canvas content is preserved");
+  assert.equal(persisted.length, tabs.length, "no tab is dropped");
+});
+
+/* ------------------------------ cache isolation ------------------------------ */
+
+test("the workspace cache is per provider: Cloud keeps its original key and Custom has its own", () => {
+  useCloud();
+  writeWorkspaceCache({ projects: [{ id: "cloud-p1", name: "Cloud" }] });
+  assert.ok(storage.getItem("sketchizi.workspace.cache.v1"), "Cloud snapshot stays under the original key");
+
+  useCustom();
+  assert.deepEqual(readWorkspaceCache().projects, [], "Custom does not see Cloud's snapshot");
+  writeWorkspaceCache({ projects: [{ id: "custom-p1", name: "Custom" }] });
+  clearWorkspaceCache();
+  assert.deepEqual(readWorkspaceCache().projects, []);
+
+  useCloud();
+  assert.deepEqual(readWorkspaceCache().projects.map((p) => p.id), ["cloud-p1"], "clearing Custom's snapshot did not touch Cloud's");
+});
+
+test("a late cache write is pinned to the provider the data came from", () => {
+  useCloud();
+  const cloudKey = resolveRemoteTarget().key;
+  useCustom();
+  writeWorkspaceCache({ projects: [{ id: "cloud-p1" }] }, cloudKey);
+  assert.deepEqual(readWorkspaceCache().projects, [], "the active (Custom) cache is unaffected");
+  assert.deepEqual(readWorkspaceCache(cloudKey).projects.map((p) => p.id), ["cloud-p1"]);
+});
+
+/* ------------------------------ epoch / in-flight protection ------------------------------ */
+
+test("a read that finishes after a switch is discarded, never applied to the new target", async () => {
+  const be = makeBackends();
+  useCloud();
+  const release = be.hold("cloud", /^GET \/projects$/);
+  const pending = workspaceClient.listProjects();
+  const epochBefore = getStorageEpoch();
+  useCustom();
+  assert.ok(getStorageEpoch() > epochBefore);
+  release();
+  await assert.rejects(pending, (error) => isStaleStorageError(error));
+});
+
+test("a write in flight completes against the target it started on, even if the user switches", async () => {
+  const be = makeBackends();
+  useCloud();
+  const project = await workspaceClient.createProject({ name: "P" });
+  const diagram = await workspaceClient.createDiagram({ projectId: project.id, name: "D", format: "excalidraw", document: {} });
+
+  const release = be.hold("cloud", /^PUT /);
+  const save = workspaceClient.saveDiagram(diagram.id, 1, { elements: [{ id: "late" }] });
+  await new Promise((resolve) => setImmediate(resolve));
+  useCustom();
+  release();
+  assert.equal((await save).revision, 2);
+  assert.equal(be.stores.cloud.diagrams[0].revision, 2, "the save landed in Cloud");
+  assert.equal(be.writes("custom").length, 0, "nothing leaked into Custom Postgres");
+});
+
+test("switchStorageTarget waits for pending writes before changing the active target", async () => {
+  const be = makeBackends();
+  useCloud();
+  const release = be.hold("cloud", /^POST \/projects$/);
+  const create = workspaceClient.createProject({ name: "Pending" });
+  await new Promise((resolve) => setImmediate(resolve));
+
+  let switched = false;
+  const switching = switchStorageTarget(STORAGE_MODES.LOCAL).then(() => { switched = true; });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(switched, false, "still waiting for the in-flight write");
+  assert.equal(getActiveStorageMode(), STORAGE_MODES.CLOUD);
+
+  release();
+  await create;
+  await switching;
+  assert.equal(getActiveStorageMode(), STORAGE_MODES.LOCAL);
+  assert.equal(be.stores.cloud.projects.length, 1, "the pending write was not lost");
+});
+
+test("waitForPendingWrites never hangs on a stuck write", async () => {
+  const be = makeBackends();
+  useCloud();
+  be.hold("cloud", /^POST \/projects$/);
+  workspaceClient.createProject({ name: "Stuck" }).catch(() => {});
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(await waitForPendingWrites(30), false);
+});
+
+/* ------------------------------ persistence ------------------------------ */
+
+test("the selected target persists across a reload for all three targets", () => {
+  for (const mode of [STORAGE_MODES.CUSTOM, STORAGE_MODES.CLOUD, STORAGE_MODES.LOCAL]) {
+    if (mode === STORAGE_MODES.CUSTOM) saveCustomBackendConfig({ url: CUSTOM_URL });
+    setActiveStorageMode(mode);
+    __resetStorageTargetsForTests(); // a fresh page load: in-memory state is gone, localStorage remains
+    assert.equal(getActiveStorageMode(), mode);
+  }
+});
+
+test("an unknown or corrupt stored mode falls back to This Device, never to Cloud or Custom", () => {
+  storage.setItem("sketchizi_storage_mode", "something-else");
+  assert.equal(getActiveStorageMode(), STORAGE_MODES.LOCAL);
+  assert.equal(setActiveStorageMode("bogus"), false);
+});
+
+test("switching away from Custom Postgres keeps its connection settings", () => {
+  saveCustomBackendConfig({ url: CUSTOM_URL, dbUri: "postgresql://u:p@db.example.com:5432/app" });
+  setActiveStorageMode(STORAGE_MODES.CUSTOM);
+  setActiveStorageMode(STORAGE_MODES.CLOUD);
+  setActiveStorageMode(STORAGE_MODES.LOCAL);
+  assert.deepEqual(getCustomBackendConfig(), { url: CUSTOM_URL, dbUri: "postgresql://u:p@db.example.com:5432/app" });
+});
+
+test("saving Custom Postgres settings never changes the active target", () => {
+  setActiveStorageMode(STORAGE_MODES.CLOUD);
+  saveCustomBackendConfig({ url: CUSTOM_URL });
+  assert.equal(getActiveStorageMode(), STORAGE_MODES.CLOUD);
+});
+
+test("the provider key never embeds a database password", () => {
+  saveCustomBackendConfig({ dbUri: "postgresql://alice:s3cr3t-pass@db.example.com:5432/sketchizi" });
+  setActiveStorageMode(STORAGE_MODES.CUSTOM);
+  const { key } = resolveRemoteTarget();
+  assert.ok(!key.includes("s3cr3t-pass") && !key.includes("alice"));
+  assert.match(key, /db\.example\.com:5432\/sketchizi/);
+});
+
+/* ------------------------------ failure handling ------------------------------ */
+
+test("with the sidecar down, Custom Postgres reports an error and never falls back to Cloud or creates data", async () => {
+  const be = makeBackends();
+  useCustom();
+  be.down.custom = true;
+  await assert.rejects(() => workspaceClient.listProjects(), TypeError);
+  await assert.rejects(() => workspaceClient.createProject({ name: "Should not exist" }));
+  assert.equal(be.calls.filter((c) => c.which === "cloud").length, 0, "no silent fallback to Cloud");
+  assert.equal(be.stores.cloud.projects.length, 0);
+  assert.equal(getActiveStorageMode(), STORAGE_MODES.CUSTOM, "the selection is not changed by the failure");
+
+  be.down.custom = false;
+  assert.deepEqual(await workspaceClient.listProjects(), [], "reconnects once the sidecar is back");
+});
+
+/* ------------------------------ UI contract & data safety ------------------------------ */
+
+test("target status chips show which target is active, configured and reachable", () => {
+  assert.deepEqual(describeTargetStatus("neon_cloud", "neon_cloud"), { label: "Active", tone: "active" });
+  assert.equal(describeTargetStatus("custom_postgres", "neon_cloud", {}, false).label, "Not configured");
+  assert.equal(describeTargetStatus("custom_postgres", "neon_cloud", { status: "connected" }, true).label, "Configured · connected");
+  assert.equal(describeTargetStatus("custom_postgres", "neon_cloud", { status: "unavailable" }, true).tone, "warn");
+  assert.equal(describeTargetStatus("local_browser", "neon_cloud").label, "Available");
+});
+
+test("migration is explicit: OFF by default, and switching code never migrates, clears or deletes", () => {
+  const modal = readFileSync(new URL("../src/features/workspace/DeveloperPostgresModal.jsx", import.meta.url), "utf8");
+  assert.match(modal, /useState\(false\)/);
+  assert.doesNotMatch(modal, /\[migrateLocal, setMigrateLocal\] = useState\(true\)/);
+  assert.match(modal, /if \(migrateLocal && hasLocalData\)/, "migration only runs when explicitly ticked");
+
+  const store = readFileSync(new URL("../src/services/storage/storageTargets.js", import.meta.url), "utf8");
+  assert.doesNotMatch(store, /^\s*import /m, "the store has no dependencies, so it cannot reach any data layer");
+  assert.doesNotMatch(store, /indexedDB|deleteDatabase|localStorage\.clear|taskManager|fetch\(/, "switching cannot clear IndexedDB, tasks or call a backend");
+  // The only preference the store ever removes is the Custom Postgres connection, and only when the person clears it.
+  const removed = [...store.matchAll(/removePref\(([A-Z_]+)\)/g)].map((m) => m[1]).sort();
+  assert.deepEqual(removed, ["CUSTOM_BACKEND_URL_KEY", "CUSTOM_DB_CONFIG_KEY"]);
+});
+
+test("tasks stay device-local and are shared by all storage modes: the task store has no storage-target dependency", () => {
+  const tasks = readFileSync(new URL("../src/features/tasks/taskStore.js", import.meta.url), "utf8");
+  assert.doesNotMatch(tasks, /storageTargets|storageAdapter|workspaceClient/);
+  assert.match(tasks, /sketchizi\.taskManager\.v1/);
+});

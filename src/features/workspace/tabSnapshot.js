@@ -1,5 +1,6 @@
 import { sanitizeCloudAppState } from "./cloudDocument.js";
 import { sanitizeCanvasToolStyleState } from "../canvas/toolStylePresets.js";
+import { stampTabOwners } from "./diagramOwnership.js";
 
 /**
  * Canvas tab snapshots used to embed Excalidraw's raw appState. That object
@@ -49,7 +50,9 @@ function viaJson(value) {
  *      mark it with `snapshotDropped: true`
  */
 export function prepareTabsForPersistence(tabs) {
-  return (Array.isArray(tabs) ? tabs : []).map((tab) => {
+  // Cloud-bound tabs record which storage provider issued their diagram id (`cloudSession.providerId`).
+  const stamped = stampTabOwners(tabs);
+  return (Array.isArray(stamped) ? stamped : []).map((tab) => {
     if (!tab || typeof tab !== "object") return tab;
     const candidate = tab.snapshot && typeof tab.snapshot === "object"
       ? { ...tab, snapshot: sanitizeTabSnapshot(tab.snapshot) }

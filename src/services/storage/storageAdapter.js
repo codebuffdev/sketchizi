@@ -2,47 +2,27 @@ import { workspaceClient } from "../../features/workspace/workspaceClient.js";
 import { loadCanvasTabs, saveCanvasTabs } from "../../persistence.js";
 import { TASK_STORAGE_KEY } from "../../features/tasks/taskStore.js";
 
-export const STORAGE_MODE_KEY = "sketchizi_storage_mode";
-export const CUSTOM_BACKEND_URL_KEY = "sketchizi_custom_backend_url";
-export const CUSTOM_DB_CONFIG_KEY = "sketchizi_custom_db_config";
+import {
+  CUSTOM_BACKEND_URL_KEY,
+  CUSTOM_DB_CONFIG_KEY,
+  STORAGE_MODE_KEY,
+  getActiveStorageMode,
+  getCustomBackendConfig,
+  saveCustomBackendConfig,
+  setActiveStorageMode,
+} from "./storageTargets.js";
+
+// The selection, connection settings and switching live in storageTargets.js. Re-exported unchanged for callers.
+export {
+  CUSTOM_BACKEND_URL_KEY,
+  CUSTOM_DB_CONFIG_KEY,
+  STORAGE_MODE_KEY,
+  getActiveStorageMode,
+  getCustomBackendConfig,
+  saveCustomBackendConfig,
+  setActiveStorageMode,
+};
 export const DEFAULT_LOCAL_BACKEND_URL = "";
-
-export function getActiveStorageMode() {
-  try {
-    const mode = window.localStorage.getItem(STORAGE_MODE_KEY);
-    if (mode === "custom_postgres" || mode === "neon_cloud" || mode === "local_browser") return mode;
-  } catch { /* ignore */ }
-  return "local_browser";
-}
-
-export function setActiveStorageMode(mode) {
-  try { window.localStorage.setItem(STORAGE_MODE_KEY, mode); } catch { /* ignore */ }
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("sketchizi:storage-mode-changed", { detail: { mode } }));
-  }
-}
-
-export function getCustomBackendConfig() {
-  try {
-    return {
-      url: (window.localStorage.getItem(CUSTOM_BACKEND_URL_KEY) || "").trim().replace(/\/+$/, ""),
-      dbUri: (window.localStorage.getItem(CUSTOM_DB_CONFIG_KEY) || "").trim(),
-    };
-  } catch {
-    return { url: "", dbUri: "" };
-  }
-}
-
-export function saveCustomBackendConfig({ url = "", dbUri = "" }) {
-  try {
-    const cleanUrl = (url || "").trim().replace(/\/+$/, "");
-    if (cleanUrl) window.localStorage.setItem(CUSTOM_BACKEND_URL_KEY, cleanUrl);
-    else window.localStorage.removeItem(CUSTOM_BACKEND_URL_KEY);
-
-    if (dbUri && dbUri.trim()) window.localStorage.setItem(CUSTOM_DB_CONFIG_KEY, dbUri.trim());
-    else window.localStorage.removeItem(CUSTOM_DB_CONFIG_KEY);
-  } catch { /* ignore */ }
-}
 
 function buildCustomHeaders(dbUri) {
   const headers = { Accept: "application/json", "Content-Type": "application/json" };
@@ -96,6 +76,8 @@ export const CustomPostgresAdapter = {
     const isRemoteProxy = !baseUrl;
     const res = await fetch(`${baseUrl}${path}`, {
       method,
+      // A dead tunnel or stopped sidecar must surface as "unavailable", not hang. Only the read-only health probe is bounded.
+      ...(path === "/api/health/db" && typeof AbortSignal?.timeout === "function" ? { signal: AbortSignal.timeout(10000) } : {}),
       credentials: isRemoteProxy ? "include" : "omit",
       headers: { ...buildCustomHeaders(dbUri), ...extraHeaders },
       body: body !== undefined ? JSON.stringify(body) : undefined,

@@ -403,3 +403,11 @@
   background: var(--bm-primary-hover);
   border-color: var(--bm-primary-hover);
 }
+
+/* Storage targets: status chips and switching note */
+.byodb-target-status { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--bm-badge-bg); color: var(--bm-muted); white-space: nowrap; }
+.byodb-target-status.is-active { background: var(--bm-primary-bg); color: var(--bm-primary-text); }
+.byodb-target-status.is-ok { background: rgba(22, 163, 74, 0.14); color: #16a34a; }
+.byodb-target-status.is-warn { background: rgba(234, 88, 12, 0.14); color: #ea580c; }
+.byodb-switch-note { margin: 10px 0 0; font-size: 12px; line-height: 1.45; color: var(--bm-muted); }
+.byodb-migrate-hint { display: block; margin-top: 2px; color: var(--bm-muted); }

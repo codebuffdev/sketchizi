@@ -1,6 +1,8 @@
 const PREFIX = "/api/workspace";
 import { clearCsrfTokenCache, getCsrfHeaders, isCsrfRejection } from "../auth/csrfClient.js";
 import { describeDiagramLimitError } from "./diagramLimit.js";
+import { CLOUD_PROVIDER_KEY, getStorageEpoch, resolveRemoteTarget, trackPendingWrite } from "../../services/storage/storageTargets.js";
+import { StorageEpochChangedError, assertOwnedBy, parseWorkspacePath, registerResponseOwners } from "./diagramOwnership.js";
 
 const REQUEST_TIMEOUT_MS = 12000;
 const DRAWING_WRITE_TIMEOUT_MS = 75000;
@@ -37,7 +39,11 @@ function timeoutSignal(timeout = REQUEST_TIMEOUT_MS) {
   return AbortSignal.timeout(timeout);
 }
 
+// Cloud keeps the original key (existing snapshots stay valid). Every other provider gets its own key, so a
+// project list from one storage target can never be shown, or written back, under another.
 const CACHE_KEY = "sketchizi.workspace.cache.v1";
+const cacheKeyFor = (providerKey) => (!providerKey || providerKey === CLOUD_PROVIDER_KEY ? CACHE_KEY : `${CACHE_KEY}:${providerKey}`);
+const activeCacheKey = () => cacheKeyFor(resolveRemoteTarget().key);
 
 function requestFailure(error, fallback) {
   if (error?.name === "TimeoutError" || error?.name === "AbortError") {
@@ -62,9 +68,9 @@ export function isWorkspaceUnauthorized(error) {
  * Stale-while-revalidate snapshot: { projects, chapters: { [projectId]: rows[] }, savedAt }.
  * Storage can be blocked or full, so every access is guarded.
  */
-export function readWorkspaceCache() {
+export function readWorkspaceCache(providerKey) {
   try {
-    const parsed = JSON.parse(window.localStorage.getItem(CACHE_KEY) || "null");
+    const parsed = JSON.parse(window.localStorage.getItem(providerKey ? cacheKeyFor(providerKey) : activeCacheKey()) || "null");
     if (parsed && Array.isArray(parsed.projects)) {
       return { projects: parsed.projects, chapters: parsed.chapters && typeof parsed.chapters === "object" ? parsed.chapters : {}, savedAt: parsed.savedAt || 0 };
     }
@@ -72,36 +78,27 @@ export function readWorkspaceCache() {
   return { projects: [], chapters: {}, savedAt: 0 };
 }
 
-export function writeWorkspaceCache(patch) {
+/** `providerKey` pins the write to the provider the data came from (capture it BEFORE awaiting a request). */
+export function writeWorkspaceCache(patch, providerKey) {
   try {
-    const current = readWorkspaceCache();
+    const key = providerKey ? cacheKeyFor(providerKey) : activeCacheKey();
+    const current = readWorkspaceCache(providerKey || resolveRemoteTarget().key);
     const next = {
       projects: patch.projects || current.projects,
       chapters: patch.chapters ? { ...current.chapters, ...patch.chapters } : current.chapters,
       savedAt: Date.now(),
     };
-    window.localStorage.setItem(CACHE_KEY, JSON.stringify(next));
+    window.localStorage.setItem(key, JSON.stringify(next));
   } catch { /* Quota or privacy mode: the cache is optional. */ }
 }
 
-export function clearWorkspaceCache() {
-  try { window.localStorage.removeItem(CACHE_KEY); } catch { /* Ignore. */ }
+/** Clears only the given (default: active) provider's snapshot; other providers' snapshots are untouched. */
+export function clearWorkspaceCache(providerKey) {
+  try { window.localStorage.removeItem(providerKey ? cacheKeyFor(providerKey) : activeCacheKey()); } catch { /* Ignore. */ }
 }
 
-function getCustomPostgresTarget() {
-  try {
-    if (typeof window === "undefined") return null;
-    if (window.localStorage.getItem("sketchizi_storage_mode") !== "custom_postgres") return null;
-    const url = (window.localStorage.getItem("sketchizi_custom_backend_url") || "").trim().replace(/\/+$/, "");
-    const dbUri = (window.localStorage.getItem("sketchizi_custom_db_config") || "").trim();
-    return { url, dbUri };
-  } catch {
-    return null;
-  }
-}
-
-async function request(path, { method = "GET", body, headers = {}, timeout } = {}) {
-  const customTarget = getCustomPostgresTarget();
+async function performRequest(target, path, { method = "GET", body, headers = {}, timeout } = {}) {
+  const customTarget = target.kind === "custom" ? target : null;
   const isWrite = !["GET", "HEAD"].includes(method);
   let serialized;
   if (body !== undefined) serialized = JSON.stringify(body);
@@ -188,6 +185,27 @@ async function request(path, { method = "GET", body, headers = {}, timeout } = {
     if (response.status === 204) return null;
     return response.json();
   }
+}
+
+/**
+ * Every workspace call goes through here. The target is snapshotted ONCE, so a request always completes against
+ * the provider it was issued for, even if the user switches while it is in flight.
+ *  - Ownership guard: an ID issued by another provider is refused before any network call.
+ *  - Stale reads: a read that finished after the target changed is discarded, never applied to the new target.
+ *  - Writes are tracked so a switch can let them settle first.
+ */
+async function request(path, options = {}) {
+  const target = resolveRemoteTarget();
+  const method = options.method || "GET";
+  const isWrite = !["GET", "HEAD"].includes(method);
+  const subject = parseWorkspacePath(path);
+  if (subject) assertOwnedBy(subject.kind, subject.id, target.key);
+  if (path === "/diagrams" && options.body?.projectId) assertOwnedBy("p", options.body.projectId, target.key);
+  const run = performRequest(target, path, options);
+  const result = await (isWrite ? trackPendingWrite(run) : run);
+  if (!isWrite && getStorageEpoch() !== target.epoch) throw new StorageEpochChangedError();
+  registerResponseOwners(path, result, target.key);
+  return result;
 }
 
 export const workspaceClient = Object.freeze({

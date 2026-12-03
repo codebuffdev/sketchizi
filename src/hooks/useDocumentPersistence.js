@@ -4,6 +4,9 @@ import { createRevisionRegistry, sceneFingerprint, isRevisionConflict, classifyC
 import { isRetryableSaveError, nextRetryDelayMs } from "../features/workspace/syncView.js";
 import { useChapterNavigation, buildChapterEditorUrl } from "../features/workspace/useChapterNavigation.js";
 import { workspaceClient } from "../features/workspace/workspaceClient.js";
+import { ownerOf } from "../features/workspace/diagramOwnership.js";
+import { resolveRemoteTarget } from "../services/storage/storageTargets.js";
+import { useStorageTarget } from "../services/storage/useStorageTarget.js";
 import { createCloudDocument, sanitizeCloudAppState } from "../features/workspace/cloudDocument.js";
 import { resolveCloudTabMode, tabPatchForMode } from "../features/workspace/cloudTabMode.js";
 import { saveCanvasTabs } from "../persistence.js";
@@ -398,6 +401,18 @@ export function useDocumentPersistence({
     queueSketchSave(api.getSceneElementsIncludingDeleted?.() || api.getSceneElements?.() || [], api.getAppState?.() || {});
     cloudFlushImmediatelyRef.current = false;
   };
+
+  // A save refused while this canvas's storage was not the active one resumes when that storage becomes active
+  // again. Its edits were kept in the canvas meanwhile; nothing was sent to the other target.
+  const { epoch: storageEpoch } = useStorageTarget();
+  useEffect(() => {
+    const session = cloudSessionRef.current;
+    if (!session.active || cloudSaveStateRef.current.state !== "error") return;
+    const owner = ownerOf("d", session.diagramId);
+    if (owner && owner !== resolveRemoteTarget().key) return;
+    retryCloudSaveRef.current?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storageEpoch]);
 
   useEffect(() => {
     if (cloudSaveState.state !== "saved") return;

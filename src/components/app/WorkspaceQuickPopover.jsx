@@ -9,7 +9,7 @@ import {
   writeWorkspaceCache,
 } from "../../features/workspace/workspaceClient.js";
 import { fetchCurrentUser } from "../../features/auth/authClient.js";
-import { getActiveStorageMode } from "../../services/storage/storageAdapter.js";
+import { useStorageTarget } from "../../services/storage/useStorageTarget.js";
 import { readDiagramRows } from "../../features/workspace/diagramNames.js";
 import { formatBytes, getDiagramBytes, readSizeCache, sumBytes } from "../../features/workspace/diagramSize.js";
 import {
@@ -46,6 +46,9 @@ export default function WorkspaceQuickPopover({
   onOpenLocalDrafts,
   workspaceProjects = null,
 }) {
+  // Reactive storage target: `epoch` changes on every switch, so lists reload from the new target and late replies are dropped.
+  const { mode: storageMode, epoch: storageEpoch, providerKey } = useStorageTarget();
+  const lastEpochRef = useRef(storageEpoch);
   const popoverRef = useRef(null);
   const inputRef = useRef(null);
   const listRef = useRef(null);
@@ -132,7 +135,7 @@ export default function WorkspaceQuickPopover({
   // real 401 decide.
   useEffect(() => {
     if (!open) return undefined;
-    if (getActiveStorageMode() === "custom_postgres") { setAuthState("authed"); return undefined; }
+    if (storageMode === "custom_postgres") { setAuthState("authed"); return undefined; }
     if (knownSignedIn !== undefined) { setAuthState(knownSignedIn ? "authed" : "anon"); return undefined; }
     const controller = new AbortController();
     setAuthState("checking");
@@ -140,13 +143,20 @@ export default function WorkspaceQuickPopover({
       .then(({ authenticated }) => setAuthState(authenticated ? "authed" : "anon"))
       .catch((reason) => { if (reason?.name !== "AbortError") setAuthState("authed"); });
     return () => controller.abort();
-  }, [open, knownSignedIn]);
+  }, [open, knownSignedIn, storageMode, storageEpoch]);
+
+  // A different storage target is now active: drop everything shown for the previous one.
+  useEffect(() => {
+    if (lastEpochRef.current === storageEpoch) return;
+    lastEpochRef.current = storageEpoch;
+    setProjects([]); setChaptersByProject({}); setScope(""); setError(""); setStale(false);
+  }, [storageEpoch]);
 
   // Step 2 on open: seed instantly from props / localStorage so the list
   // renders with no wait, then revalidate in the background.
   useEffect(() => {
     if (!open) return;
-    const cache = readWorkspaceCache();
+    const cache = readWorkspaceCache(providerKey);
     const seeded = Array.isArray(workspaceProjects) && workspaceProjects.length ? workspaceProjects : cache.projects;
     const rows = seeded.filter((row) => row?.id);
     setProjects(rows);
@@ -158,13 +168,14 @@ export default function WorkspaceQuickPopover({
     setError("");
     setStale(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, storageEpoch]);
 
   // Step 3: background revalidation of the project list.
   useEffect(() => {
     if (!open || authState === "checking") return undefined;
     if (authState === "anon") { setLoadingProjects(false); setLoadingChapters(false); return undefined; }
     let cancelled = false;
+    const targetKey = providerKey;
     setLoadingProjects(true);
     workspaceClient.listProjects()
       .then((result) => {
@@ -174,7 +185,7 @@ export default function WorkspaceQuickPopover({
         pickProject(rows);
         setStale(false);
         setError("");
-        writeWorkspaceCache({ projects: rows });
+        writeWorkspaceCache({ projects: rows }, targetKey);
       })
       .catch((reason) => {
         if (cancelled) return;
@@ -192,7 +203,7 @@ export default function WorkspaceQuickPopover({
       })
       .finally(() => { if (!cancelled) setLoadingProjects(false); });
     return () => { cancelled = true; };
-  }, [open, authState, retryNonce, pickProject]);
+  }, [open, authState, retryNonce, pickProject, storageEpoch]);
 
   // Step 4: chapters for every project (global search and the counts need
   // them), cache first, then one revalidation request per project.
@@ -200,7 +211,8 @@ export default function WorkspaceQuickPopover({
   useEffect(() => {
     if (!open || authState !== "authed" || !projects.length) return undefined;
     let cancelled = false;
-    const cached = readWorkspaceCache().chapters;
+    const targetKey = providerKey;
+    const cached = readWorkspaceCache(targetKey).chapters;
     const seeded = {};
     let missing = 0;
     for (const row of projects) {
@@ -217,7 +229,7 @@ export default function WorkspaceQuickPopover({
           if (cancelled) return;
           const rows = readDiagramRows(result);
           setChaptersByProject((current) => ({ ...current, [row.id]: resolveChapterSequence(rows, readChapterLayout(row.id)) }));
-          writeWorkspaceCache({ chapters: { [row.id]: rows } });
+          writeWorkspaceCache({ chapters: { [row.id]: rows } }, targetKey);
           setStale(false);
         })
         .catch((reason) => {
@@ -230,7 +242,7 @@ export default function WorkspaceQuickPopover({
     });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, projectKey, authState, retryNonce]);
+  }, [open, projectKey, authState, retryNonce, storageEpoch]);
 
   // Focus the filter as soon as it exists.
   useEffect(() => {
@@ -298,12 +310,13 @@ export default function WorkspaceQuickPopover({
     const name = projectNameDraft.trim();
     if (!name || busy) return;
     setBusy(true);
+    const targetKey = providerKey;
     try {
       const created = await workspaceClient.createProject({ name, description: "" });
       const next = [created, ...projects.filter((row) => row.id !== created?.id)].filter((row) => row?.id);
       setProjects(next);
       if (created?.id) setScope(created.id);
-      writeWorkspaceCache({ projects: next });
+      writeWorkspaceCache({ projects: next }, targetKey);
       setProjectFormOpen(false);
       setProjectNameDraft("");
     } catch (reason) {
@@ -410,7 +423,7 @@ export default function WorkspaceQuickPopover({
     return createPortal(
       <div {...dialogProps}>
         <div className="workspace-popover-topbar" title="Switch chapters without leaving the editor">
-          <span className="workspace-popover-title"><span className="workspace-popover-dot" aria-hidden="true">●</span> {getActiveStorageMode() === "custom_postgres" ? "Postgres Files" : "Cloud Workspace"}</span>
+          <span className="workspace-popover-title"><span className="workspace-popover-dot" aria-hidden="true">●</span> {storageMode === "custom_postgres" ? "Postgres Files" : "Cloud Workspace"}</span>
           {authState !== "anon" && (
             <button type="button" className="workspace-popover-full" onClick={() => { onClose?.(); onOpenFullWorkspace?.(); }}>Workspace ↗</button>
           )}

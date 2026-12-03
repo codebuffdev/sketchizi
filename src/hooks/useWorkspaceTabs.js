@@ -11,6 +11,8 @@ import { hasCloudSceneChange, allowsEmptyCloudSave } from "../features/workspace
 import { isPristineCanvas } from "../features/workspace/tabClose.js";
 import { createCloudDocument } from "../features/workspace/cloudDocument.js";
 import { workspaceClient } from "../features/workspace/workspaceClient.js";
+import { registerTabOwners, tabBelongsToProvider } from "../features/workspace/diagramOwnership.js";
+import { resolveRemoteTarget } from "../services/storage/storageTargets.js";
 import { normalizeClosedTabs, buildClosedTabRecord, pushClosedTab, restoreClosedTab, removeClosedTab, isTabBackedByFileOrCloud } from "../features/workspace/closedTabs.js";
 import { chapterActivityStore } from "../features/canvas/chapterActivity.js";
 import { normalizeCloudDiagramResponse } from "../features/workspace/cloudDiagramPayload.js";
@@ -812,9 +814,15 @@ export function useWorkspaceTabs({
       // canvases already have their complete persisted snapshots; cloud
       // canvases must refresh from the workspace so tabs are current after
       // a full app reload.
+      // Record each canvas's storage provider first (unstamped legacy canvases are Cloud canvases), then only
+      // refresh canvases that belong to the ACTIVE provider. The others are kept exactly as saved: never
+      // closed, never refreshed from, and never saved to, a provider that did not issue their diagram id.
+      registerTabOwners(stored);
+      const activeProviderKey = resolveRemoteTarget().key;
       const refreshedTabs = await Promise.all((Array.isArray(stored) ? stored : []).map(async (tab) => {
         const session = tab.snapshot?.cloudSession;
         if (!session?.active || !session.diagramId) return tab;
+        if (!tabBelongsToProvider(tab, activeProviderKey)) return tab;
         if (["pending", "saving", "conflict"].includes(tab.snapshot.cloudSaveState?.state)) return tab;
         try {
           const result = await workspaceClient.getDiagram(session.diagramId);

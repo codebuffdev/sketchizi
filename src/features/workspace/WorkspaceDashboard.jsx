@@ -1,6 +1,8 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getInitialThemeMode, THEME_PREFERENCE_KEY } from "../navigation/themePreference.js";
 import { workspaceClient, writeWorkspaceCache } from "./workspaceClient.js";
+import { isStaleStorageError } from "./diagramOwnership.js";
+import { useStorageTarget } from "../../services/storage/useStorageTarget.js";
 import { findDuplicateDiagramName, readDiagramRows } from "./diagramNames.js";
 import { WORKSPACE_GRID_SORTS, findLastOpenedItem, formatWorkspaceDate as dateLabel, mergeWorkspaceActivity, recordWorkspaceItemOpened, sortWorkspaceDiagrams, sortWorkspaceRecentlyUsed } from "./workspacePresentation.js";
 import {
@@ -170,17 +172,27 @@ export default function WorkspaceDashboard({ user, onOpenEditor, onSignOut }) {
   const totalBytes = projects.length && projects.every((p) => projectBytes(p) !== null) ? sumBytes(projects.map(projectBytes)) : (projects.length ? null : 0);
   const filtered = useMemo(() => projects.filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase())), [projects, query]);
 
+  // `storageEpoch` changes whenever the active storage target changes: reload from the new target, drop late replies.
+  const { epoch: storageEpoch } = useStorageTarget();
+  const lastEpochRef = useRef(storageEpoch);
   const reloadProjects = useCallback(async (preferred) => {
     setLoading(true); setError("");
+    let stale = false;
     try {
       const result = await workspaceClient.listProjects();
       const rows = Array.isArray(result) ? result : result?.projects || [];
       writeWorkspaceCache({ projects: rows.filter((row) => row?.id) });
       setProjects(sortWorkspaceRecentlyUsed(mergeWorkspaceActivity(rows)));
       setActiveId((current) => rows.some((p) => p.id === preferred) ? preferred : rows.some((p) => p.id === current) ? current : rows[0]?.id || "");
-    } catch (e) { setError(e.message || "Could not load cloud projects."); }
-    finally { setLoading(false); }
-  }, []);
+    } catch (e) { if (isStaleStorageError(e)) { stale = true; return; } setError(e.message || "Could not load cloud projects."); }
+    finally { if (!stale) setLoading(false); }
+  }, [storageEpoch]);
+
+  useEffect(() => {
+    if (lastEpochRef.current === storageEpoch) return;
+    lastEpochRef.current = storageEpoch;
+    setProjects([]); setActiveId(""); setDiagrams([]); setProjectSizes({});
+  }, [storageEpoch]);
 
   useEffect(() => {
     if (!projects.length) return undefined;
@@ -226,7 +238,7 @@ export default function WorkspaceDashboard({ user, onOpenEditor, onSignOut }) {
     let cancelled = false;
     setDiagramLoading(true);
     workspaceClient.listDiagrams(activeId).then((r) => { if (!cancelled) applyDiagramRows(activeId, readDiagramRows(r)); })
-      .catch((e) => { if (!cancelled) setError(e.message || "Could not load diagrams."); })
+      .catch((e) => { if (!cancelled && !isStaleStorageError(e)) setError(e.message || "Could not load diagrams."); })
       .finally(() => { if (!cancelled) setDiagramLoading(false); });
     return () => { cancelled = true; };
   }, [activeId, applyDiagramRows]);

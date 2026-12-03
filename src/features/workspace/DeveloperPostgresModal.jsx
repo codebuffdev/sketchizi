@@ -2,11 +2,13 @@ import { useEffect, useState } from "react";
 import {
   CustomPostgresAdapter,
   LocalBrowserAdapter,
-  getActiveStorageMode,
   getCustomBackendConfig,
   saveCustomBackendConfig,
-  setActiveStorageMode,
 } from "../../services/storage/storageAdapter.js";
+import { STORAGE_MODES, getTargetHealth, hasCustomBackendConfig, switchStorageTarget } from "../../services/storage/storageTargets.js";
+import { checkStorageTargetHealth } from "../../services/storage/storageHealth.js";
+import { useStorageTarget } from "../../services/storage/useStorageTarget.js";
+import { describeTargetStatus } from "./storageTargetStatus.js";
 import "./developer-postgres-modal.css";
 
 export const DEFAULT_SIDECAR_URL = "http://localhost:8090";
@@ -49,12 +51,14 @@ export function validateByodbUri(uri, usingSidecar) {
 
 export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnected }) {
   const initial = getCustomBackendConfig();
-  const activeMode = getActiveStorageMode();
+  const { mode: activeMode } = useStorageTarget();
+  const customConfigured = hasCustomBackendConfig();
   const [selectedTarget, setSelectedTarget] = useState(activeMode);
   const [dbUri, setDbUri] = useState(initial.dbUri || "");
   const [showSidecarOverride, setShowSidecarOverride] = useState(Boolean(initial.url) || !initial.dbUri);
   const [endpoint, setEndpoint] = useState(initial.url || DEFAULT_SIDECAR_URL);
-  const [migrateLocal, setMigrateLocal] = useState(true);
+  // Migration is explicit: it is OFF unless the person ticks it. Switching storage never copies or moves data.
+  const [migrateLocal, setMigrateLocal] = useState(false);
   const [hasLocalData, setHasLocalData] = useState(false);
   const [busy, setBusy] = useState(false);
   const [statusLog, setStatusLog] = useState([]);
@@ -72,6 +76,12 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
       })
       .catch(() => {});
     return () => { mounted = false; };
+  }, []);
+
+  useEffect(() => {
+    // Read-only probe so the Custom Postgres card can show whether a saved connection is reachable.
+    if (customConfigured) checkStorageTargetHealth(STORAGE_MODES.CUSTOM);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -98,16 +108,11 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
     e.preventDefault();
     setError("");
 
-    if (selectedTarget === "local_browser") {
-      setActiveStorageMode("local_browser");
-      onConnected?.({ mode: "local_browser" });
-      onClose?.();
-      return;
-    }
-
-    if (selectedTarget === "neon_cloud") {
-      setActiveStorageMode("neon_cloud");
-      onConnected?.({ mode: "neon_cloud" });
+    if (selectedTarget === "local_browser" || selectedTarget === "neon_cloud") {
+      // Let writes already in flight finish against the target they were started for, then switch. No data moves.
+      setBusy(true);
+      try { await switchStorageTarget(selectedTarget); } finally { setBusy(false); }
+      onConnected?.({ mode: selectedTarget });
       onClose?.();
       return;
     }
@@ -138,16 +143,19 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
         `✓ Connected to PostgreSQL ${health?.postgresVersion || ""}${health?.latencyMs != null ? ` · ${health.latencyMs} ms` : ""}`.trim(),
         "Bootstrapping schema tables (projects, diagrams, files, tasks)…",
       ]);
-      await CustomPostgresAdapter.bootstrap({
-        overrideUrl: cleanEndpoint,
-        overrideDbUri: cleanDbUri,
-      });
+      // Only create missing tables; a schema that is already current is left completely untouched.
+      if (health?.schemaCurrent !== true) {
+        await CustomPostgresAdapter.bootstrap({
+          overrideUrl: cleanEndpoint,
+          overrideDbUri: cleanDbUri,
+        });
+      }
       setStatusLog((prev) => [...prev, "✓ Schema verified on your Postgres container"]);
 
       if (migrateLocal && hasLocalData) {
         const localTabs = await LocalBrowserAdapter.listWorkspaces();
         const localTasks = await LocalBrowserAdapter.listTasks();
-        setStatusLog((prev) => [...prev, "Migrating existing local workspaces & tasks…"]);
+        setStatusLog((prev) => [...prev, "Copying from This Device (IndexedDB) → Custom Postgres. Nothing is removed from This Device…"]);
         const projects = await CustomPostgresAdapter.request("/api/workspace/projects", {
           overrideUrl: cleanEndpoint,
           overrideDbUri: cleanDbUri,
@@ -193,7 +201,7 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
       }
 
       saveCustomBackendConfig({ url: cleanEndpoint, dbUri: cleanDbUri });
-      setActiveStorageMode("custom_postgres");
+      await switchStorageTarget("custom_postgres");
       onConnected?.({ mode: "custom_postgres", url: cleanEndpoint, dbUri: cleanDbUri });
       onClose?.();
     } catch (err) {
@@ -238,6 +246,7 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
                 <div className="byodb-target-title-row">
                   <span className="byodb-target-title">This Device</span>
                   <span className="byodb-target-badge">IndexedDB</span>
+                  {(() => { const st = describeTargetStatus("local_browser", activeMode, getTargetHealth("local_browser"), customConfigured); return <span className={`byodb-target-status is-${st.tone}`}>{st.label}</span>; })()}
                 </div>
                 <p className="byodb-target-desc">Saved locally in this browser. Zero login, instant offline drafting.</p>
               </div>
@@ -263,6 +272,7 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
                 <div className="byodb-target-title-row">
                   <span className="byodb-target-title">Cloud</span>
                   <span className="byodb-target-badge">Neon · Free / Pro</span>
+                  {(() => { const st = describeTargetStatus("neon_cloud", activeMode, getTargetHealth("neon_cloud"), customConfigured); return <span className={`byodb-target-status is-${st.tone}`}>{st.label}</span>; })()}
                 </div>
                 <p className="byodb-target-desc">Synced across devices via Google or GitHub login with cloud quotas.</p>
               </div>
@@ -290,6 +300,7 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
                 <div className="byodb-target-title-row">
                   <span className="byodb-target-title">Custom Postgres</span>
                   <span className="byodb-target-badge is-green">BYODB · ∞</span>
+                  {(() => { const st = describeTargetStatus("custom_postgres", activeMode, getTargetHealth("custom_postgres"), customConfigured); return <span className={`byodb-target-status is-${st.tone}`}>{st.label}</span>; })()}
                 </div>
                 <p className="byodb-target-desc">Use the local Docker sidecar (no tunnel) or any external Postgres URI.</p>
               </div>
@@ -298,6 +309,11 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
               </span>
             </button>
           </div>
+
+          <p className="byodb-switch-note">
+            Switching only changes where Sketchizi saves from now on. It never copies, moves or deletes data:
+            each target keeps its own workspaces, and you can switch back at any time. Tasks stay on this device in every mode.
+          </p>
 
           {selectedTarget === "custom_postgres" && (
             <div className="byodb-pg-panel">
@@ -345,7 +361,10 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
               {hasLocalData && (
                 <label className="byodb-checkbox-row">
                   <input type="checkbox" checked={migrateLocal} onChange={(e) => setMigrateLocal(e.target.checked)} />
-                  <span>Migrate existing local workspaces &amp; tasks to this Postgres container</span>
+                  <span>
+                    Migrate existing local workspaces &amp; tasks to this Postgres container
+                    <small className="byodb-migrate-hint">Optional copy: This Device (IndexedDB) → Custom Postgres. Off by default; nothing is deleted from This Device.</small>
+                  </span>
                 </label>
               )}
             </div>
