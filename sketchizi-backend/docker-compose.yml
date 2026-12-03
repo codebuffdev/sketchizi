@@ -1,0 +1,32 @@
+# sketchizi self-hosted storage: Postgres (persistent host volume) + local Spring Boot sidecar on :8090.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sketchizi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sketchizi}
+      POSTGRES_DB: sketchizi
+    volumes:
+      - ./sketchizi-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sketchizi -d sketchizi"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    # Postgres is NOT published to the host/network. Only the sidecar can reach it.
+
+  sidecar:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SKETCHIZI_MODE: local
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/sketchizi
+      SPRING_DATASOURCE_USERNAME: sketchizi
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-sketchizi}
+      SKETCHIZI_CORS_ORIGINS: ${SKETCHIZI_CORS_ORIGINS:-https://sketchizi.pages.dev,http://localhost:*,http://127.0.0.1:*}
+    ports:
+      - "127.0.0.1:8090:8090"

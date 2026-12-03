@@ -188,20 +188,20 @@ function StorageStatusPill({ isAuthenticated, onClick }) {
     };
   }, []);
 
-  let label = "This Device";
+  let label = "Local Browser";
   let dot = false;
   if (mode === "custom_postgres") {
     const cfg = getCustomBackendConfig();
     if (cfg.url) {
       let port = ":8090";
       try { const u = new URL(cfg.url); if (u.port) port = `:${u.port}`; } catch { /* ignore */ }
-      label = `Postgres ${port}`;
+      label = `Local Postgres ${port}`;
     } else {
       label = "Custom Postgres";
     }
     dot = true;
   } else if (isAuthenticated) {
-    label = "Cloud";
+    label = "Neon Cloud";
   }
 
   return (

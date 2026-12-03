@@ -9,14 +9,31 @@ import {
 } from "../../services/storage/storageAdapter.js";
 import "./developer-postgres-modal.css";
 
-const POSTGRES_LOCAL_SNIPPET = `# Recommended: local sidecar + Postgres (no tunnel needed)
-# 1. In the sketchizi-backend folder:
-cp .env.local.example .env      # optional: set your own DB password
-docker compose up -d --build
+export const DEFAULT_SIDECAR_URL = "http://localhost:8090";
 
-# 2. Tick "Use local sidecar" below and use:  http://localhost:8090
-#    Postgres is never published to the network. If you need another
-#    device, tunnel port 8090 only. NEVER tunnel Postgres (5432).`;
+const POSTGRES_LOCAL_SNIPPET = `# docker-compose.yml  (run: docker compose up -d --build)
+# Then connect sketchizi to http://localhost:8090. Never expose Postgres (5432).
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sketchizi
+      POSTGRES_PASSWORD: sketchizi
+      POSTGRES_DB: sketchizi
+    volumes:
+      - ./sketchizi-pgdata:/var/lib/postgresql/data
+  sidecar:
+    build: ./sketchizi-backend        # Spring Boot sidecar from this repo
+    depends_on: [db]
+    environment:
+      SKETCHIZI_MODE: local
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/sketchizi
+      SPRING_DATASOURCE_USERNAME: sketchizi
+      SPRING_DATASOURCE_PASSWORD: sketchizi
+      SKETCHIZI_CORS_ORIGINS: https://sketchizi.pages.dev,http://localhost:*
+    ports:
+      - "127.0.0.1:8090:8090"`;
 
 /** Returns an error message for obviously unusable URIs, or "" when the URI looks fine. */
 export function validateByodbUri(uri, usingSidecar) {
@@ -49,8 +66,8 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
   const activeMode = getActiveStorageMode();
   const [selectedTarget, setSelectedTarget] = useState(activeMode);
   const [dbUri, setDbUri] = useState(initial.dbUri || "");
-  const [showSidecarOverride, setShowSidecarOverride] = useState(Boolean(initial.url));
-  const [endpoint, setEndpoint] = useState(initial.url || "");
+  const [showSidecarOverride, setShowSidecarOverride] = useState(Boolean(initial.url) || !initial.dbUri);
+  const [endpoint, setEndpoint] = useState(initial.url || DEFAULT_SIDECAR_URL);
   const [migrateLocal, setMigrateLocal] = useState(true);
   const [hasLocalData, setHasLocalData] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -155,20 +172,29 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
           overrideUrl: cleanEndpoint,
           overrideDbUri: cleanDbUri,
         });
+        let migrated = 0;
+        let skipped = 0;
         for (const tab of localTabs || []) {
-          if (!tab?.snapshot?.elements?.length) continue;
-          await CustomPostgresAdapter.request("/api/workspace/diagrams", {
-            method: "POST",
-            body: {
-              projectId: targetProject.id,
-              name: tab.name || "Untitled",
-              format: "excalidraw",
-              document: tab.snapshot,
-            },
-            overrideUrl: cleanEndpoint,
-            overrideDbUri: cleanDbUri,
-          });
+          if (!tab?.snapshot?.elements?.length) { skipped += 1; continue; }
+          try {
+            await CustomPostgresAdapter.request("/api/workspace/diagrams", {
+              method: "POST",
+              body: {
+                projectId: targetProject.id,
+                name: tab.name || "Untitled",
+                format: "excalidraw",
+                document: tab.snapshot,
+              },
+              overrideUrl: cleanEndpoint,
+              overrideDbUri: cleanDbUri,
+            });
+            migrated += 1;
+          } catch (tabError) {
+            skipped += 1;
+            setStatusLog((prev) => [...prev, `! Could not migrate "${tab.name || "Untitled"}": ${tabError?.message || "unknown error"}`]);
+          }
         }
+        setStatusLog((prev) => [...prev, `✓ ${migrated} workspace tab${migrated === 1 ? "" : "s"} migrated${skipped ? ` (${skipped} empty or skipped)` : ""}`]);
         if (localTasks?.tasks?.length) {
           await CustomPostgresAdapter.request("/api/byodb/tasks", {
             method: "PUT",
@@ -315,16 +341,16 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
                     className="byodb-input"
                     value={endpoint}
                     onChange={(e) => setEndpoint(e.target.value)}
-                    placeholder="http://localhost:8090"
+                    placeholder={DEFAULT_SIDECAR_URL}
                   />
                 </div>
               )}
 
               <div className="byodb-terminal">
                 <div className="byodb-terminal-bar">
-                  <span>Start Postgres + local sidecar</span>
+                  <span>docker-compose.yml · Postgres + local sidecar</span>
                   <button type="button" className="byodb-copy-btn" onClick={copySnippet}>
-                    {copied ? "✓ Copied" : "Copy Commands"}
+                    {copied ? "✓ Copied" : "Copy Docker Compose"}
                   </button>
                 </div>
                 <pre className="byodb-terminal-pre">{POSTGRES_LOCAL_SNIPPET}</pre>
