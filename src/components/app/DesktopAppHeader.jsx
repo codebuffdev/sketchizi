@@ -1275,7 +1275,11 @@ export default function DesktopAppHeader({
         >
           <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
         </svg>
-        {isCustomPostgres && <span className="desktop-app-workspace-db-label">DB Files</span>}
+        {isCustomPostgres && (
+          <span className="desktop-app-workspace-db-label">
+            DB Files{Array.isArray(workspaceProjects) && workspaceProjects.length > 0 ? ` · ${workspaceProjects.length}` : ""}
+          </span>
+        )}
         {isCloudDocument && <span className="desktop-app-workspace-button-dot" aria-hidden="true" />}
       </button>
       <WorkspaceQuickPopover

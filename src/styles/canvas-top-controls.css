@@ -99,7 +99,7 @@
   }
 
   .app.canvas-first-header .desktop-app-top-controls .theme-toggle,
-  .app.canvas-first-header .desktop-app-top-controls .desktop-app-workspace-button,
+  .app.canvas-first-header .desktop-app-top-controls .desktop-app-workspace-button:not(.is-db-files),
   .app.canvas-first-header .desktop-app-top-controls .desktop-app-header-reveal-handle {
     display: inline-flex !important;
     align-items: center;
@@ -109,6 +109,18 @@
     padding: 0 !important;
     opacity: 1 !important;
     visibility: visible !important;
+  }
+  .app.canvas-first-header .desktop-app-top-controls .desktop-app-workspace-button.is-db-files {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 6px !important;
+    width: auto !important;
+    min-width: var(--top-control-size) !important;
+    padding: 0 11px !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    flex-shrink: 0 !important;
   }
   .app.canvas-first-header .desktop-app-top-controls .theme-toggle svg,
   .app.canvas-first-header .desktop-app-top-controls .desktop-app-header-reveal-handle svg {
