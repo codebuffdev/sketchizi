@@ -115,10 +115,11 @@ export async function onRequest({ request, env }) {
   const backendOrigin = validServiceOrigin(env.AUTH_SERVICE_ORIGIN);
   if (!backendOrigin) return fail(503, "Workspace service is not configured.", "workspace_service_not_configured");
 
+  const hasCustomDb = Boolean((request.headers.get("x-sketchizi-db-config") || "").trim());
   const mutating = !["GET", "HEAD"].includes(request.method);
   if (mutating) {
     if (!sameOrigin(request, incoming, env)) return fail(403, "Cross-origin Workspace requests are not allowed.", "origin_rejected");
-    if (!validCsrf(request)) return fail(403, "The security token is missing or expired. Refresh and try again.", "csrf_rejected");
+    if (!hasCustomDb && !validCsrf(request)) return fail(403, "The security token is missing or expired. Refresh and try again.", "csrf_rejected");
   }
 
   let mutationBody = null;
@@ -134,7 +135,7 @@ export async function onRequest({ request, env }) {
   const upstream = new URL(targetPath, backendOrigin);
   upstream.search = incoming.search;
   const headers = new Headers();
-  for (const name of ["accept", "content-type", "if-match", "if-none-match", "x-xsrf-token", "x-csrf-token", "x-request-id"]) {
+  for (const name of ["accept", "content-type", "if-match", "if-none-match", "x-xsrf-token", "x-csrf-token", "x-request-id", "x-sketchizi-db-config"]) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }

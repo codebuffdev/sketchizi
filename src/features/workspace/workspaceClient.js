@@ -92,7 +92,7 @@ function getCustomPostgresTarget() {
   try {
     if (typeof window === "undefined") return null;
     if (window.localStorage.getItem("sketchizi_storage_mode") !== "custom_postgres") return null;
-    const url = (window.localStorage.getItem("sketchizi_custom_backend_url") || "http://localhost:8090").trim().replace(/\/+$/, "");
+    const url = (window.localStorage.getItem("sketchizi_custom_backend_url") || "").trim().replace(/\/+$/, "");
     const dbUri = (window.localStorage.getItem("sketchizi_custom_db_config") || "").trim();
     return { url, dbUri };
   } catch {
@@ -109,21 +109,23 @@ async function request(path, { method = "GET", body, headers = {}, timeout } = {
     const customHeaders = new Headers({ accept: "application/json", ...headers });
     if (serialized !== undefined) customHeaders.set("content-type", "application/json");
     if (customTarget.dbUri) customHeaders.set("X-Sketchizi-DB-Config", customTarget.dbUri);
+    const isRemoteProxy = !customTarget.url;
     let response;
     try {
       response = await fetch(`${customTarget.url}${PREFIX}${path}`, {
         method,
+        credentials: isRemoteProxy ? "include" : "omit",
         cache: "no-store",
         headers: customHeaders,
         body: serialized,
         signal: timeoutSignal(timeout),
       });
     } catch (error) {
-      throw requestFailure(error, "Local Postgres connector is unreachable. Check that http://localhost:8090 is running.");
+      throw requestFailure(error, "Could not reach your Postgres BYODB target. Check your tunnel or database URI.");
     }
     if (!response.ok) {
       const payload = await response.json().catch(() => null);
-      const error = new Error(payload?.error || `Local Postgres request failed (${response.status}).`);
+      const error = new Error(payload?.error || `Postgres BYODB request failed (${response.status}).`);
       error.status = response.status;
       error.code = payload?.code || "workspace_request_failed";
       error.payload = payload;

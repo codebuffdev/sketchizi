@@ -191,9 +191,13 @@ function StorageStatusPill({ isAuthenticated, onClick }) {
   let dot = false;
   if (mode === "custom_postgres") {
     const cfg = getCustomBackendConfig();
-    let port = ":8090";
-    try { const u = new URL(cfg.url); if (u.port) port = `:${u.port}`; } catch { /* ignore */ }
-    label = `Postgres ${port}`;
+    if (cfg.url) {
+      let port = ":8090";
+      try { const u = new URL(cfg.url); if (u.port) port = `:${u.port}`; } catch { /* ignore */ }
+      label = `Postgres ${port}`;
+    } else {
+      label = "Custom Postgres";
+    }
     dot = true;
   } else if (isAuthenticated) {
     label = "Cloud";

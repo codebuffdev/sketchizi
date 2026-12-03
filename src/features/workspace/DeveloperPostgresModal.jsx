@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import {
   CustomPostgresAdapter,
-  DEFAULT_LOCAL_BACKEND_URL,
   LocalBrowserAdapter,
   getActiveStorageMode,
   getCustomBackendConfig,
@@ -10,38 +9,25 @@ import {
 } from "../../services/storage/storageAdapter.js";
 import "./developer-postgres-modal.css";
 
-const DOCKER_COMPOSE_SNIPPET = `services:
-  postgres:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_DB: sketchizi
-      POSTGRES_USER: sketchizi
-      POSTGRES_PASSWORD: sketchizi
-    ports:
-      - "5432:5432"
-    volumes:
-      - ./sketchizi-pgdata:/var/lib/postgresql/data
+const POSTGRES_TUNNEL_SNIPPET = `# 1. Start standalone Postgres container with persistent volume
+docker run -d --name sketchizi-pg \
+  -e POSTGRES_DB=sketchizi \
+  -e POSTGRES_USER=sketchizi \
+  -e POSTGRES_PASSWORD=sketchizi \
+  -p 5432:5432 \
+  -v sketchizi_pgdata:/var/lib/postgresql/data \
+  postgres:16-alpine
 
-  sketchizi-sidecar:
-    build: .
-    environment:
-      SKETCHIZI_MODE: local
-      DATABASE_URL: jdbc:postgresql://postgres:5432/sketchizi
-      DATABASE_USERNAME: sketchizi
-      DATABASE_PASSWORD: sketchizi
-      FRONTEND_ORIGIN: https://sketchizi.pages.dev
-    ports:
-      - "8090:8080"
-    depends_on:
-      - postgres`;
+# 2. Expose port 5432 to Render via ngrok (or Cloudflare Tunnel)
+ngrok tcp 5432`;
 
 export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnected }) {
   const initial = getCustomBackendConfig();
   const activeMode = getActiveStorageMode();
   const [selectedTarget, setSelectedTarget] = useState(activeMode);
-  const [endpoint, setEndpoint] = useState(initial.url || DEFAULT_LOCAL_BACKEND_URL);
-  const [showOverride, setShowOverride] = useState(Boolean(initial.dbUri));
   const [dbUri, setDbUri] = useState(initial.dbUri || "");
+  const [showSidecarOverride, setShowSidecarOverride] = useState(Boolean(initial.url));
+  const [endpoint, setEndpoint] = useState(initial.url || "");
   const [migrateLocal, setMigrateLocal] = useState(true);
   const [hasLocalData, setHasLocalData] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -74,9 +60,9 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
     return () => window.removeEventListener("keydown", onKey, true);
   }, [busy, onClose]);
 
-  const copyCompose = async () => {
+  const copySnippet = async () => {
     try {
-      await navigator.clipboard.writeText(DOCKER_COMPOSE_SNIPPET);
+      await navigator.clipboard.writeText(POSTGRES_TUNNEL_SNIPPET);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch { /* ignore */ }
@@ -100,32 +86,48 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
       return;
     }
 
-    // Custom Postgres :8090 activation
+    const cleanDbUri = dbUri.trim();
+    const cleanEndpoint = showSidecarOverride ? endpoint.trim() : "";
+    if (!cleanDbUri && !cleanEndpoint) {
+      setError("Enter your PostgreSQL Connection URI (e.g. postgresql://sketchizi:sketchizi@host:port/sketchizi).");
+      return;
+    }
+
     setBusy(true);
-    setStatusLog(["Checking local sidecar & Postgres container health…"]);
+    setStatusLog([
+      cleanEndpoint
+        ? `Connecting via sidecar (${cleanEndpoint})…`
+        : "Routing via hosted backend BYODB router to your Postgres container…",
+    ]);
     try {
-      const health = await CustomPostgresAdapter.healthCheck({ overrideUrl: endpoint, overrideDbUri: dbUri });
+      const health = await CustomPostgresAdapter.healthCheck({
+        overrideUrl: cleanEndpoint,
+        overrideDbUri: cleanDbUri,
+      });
       setStatusLog((prev) => [
         ...prev,
         `✓ Connected to PostgreSQL (${health?.postgresVersion || "ready"})`,
-        "Initializing schema tables (workspaces, diagrams, tasks)…",
+        "Bootstrapping schema tables (projects, diagrams, files, tasks)…",
       ]);
-      await CustomPostgresAdapter.bootstrap({ overrideUrl: endpoint, overrideDbUri: dbUri });
-      setStatusLog((prev) => [...prev, "✓ Schema verified on local volume"]);
+      await CustomPostgresAdapter.bootstrap({
+        overrideUrl: cleanEndpoint,
+        overrideDbUri: cleanDbUri,
+      });
+      setStatusLog((prev) => [...prev, "✓ Schema verified on your Postgres container"]);
 
       if (migrateLocal && hasLocalData) {
         const localTabs = await LocalBrowserAdapter.listWorkspaces();
         const localTasks = await LocalBrowserAdapter.listTasks();
         setStatusLog((prev) => [...prev, "Migrating existing local workspaces & tasks…"]);
         const projects = await CustomPostgresAdapter.request("/api/workspace/projects", {
-          overrideUrl: endpoint,
-          overrideDbUri: dbUri,
+          overrideUrl: cleanEndpoint,
+          overrideDbUri: cleanDbUri,
         });
         const targetProject = (Array.isArray(projects) && projects[0]) || await CustomPostgresAdapter.request("/api/workspace/projects", {
           method: "POST",
-          body: { name: "Local Dev Workspace", description: "Migrated from browser storage" },
-          overrideUrl: endpoint,
-          overrideDbUri: dbUri,
+          body: { name: "Custom Postgres Workspace", description: "Migrated from browser storage" },
+          overrideUrl: cleanEndpoint,
+          overrideDbUri: cleanDbUri,
         });
         for (const tab of localTabs || []) {
           if (!tab?.snapshot?.elements?.length) continue;
@@ -137,27 +139,27 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
               format: "excalidraw",
               document: tab.snapshot,
             },
-            overrideUrl: endpoint,
-            overrideDbUri: dbUri,
+            overrideUrl: cleanEndpoint,
+            overrideDbUri: cleanDbUri,
           });
         }
         if (localTasks?.tasks?.length) {
           await CustomPostgresAdapter.request("/api/byodb/tasks", {
             method: "PUT",
             body: localTasks,
-            overrideUrl: endpoint,
-            overrideDbUri: dbUri,
+            overrideUrl: cleanEndpoint,
+            overrideDbUri: cleanDbUri,
           });
         }
-        setStatusLog((prev) => [...prev, "✓ Local data migrated to Postgres volume"]);
+        setStatusLog((prev) => [...prev, "✓ Local data migrated to your Postgres container"]);
       }
 
-      saveCustomBackendConfig({ url: endpoint, dbUri });
+      saveCustomBackendConfig({ url: cleanEndpoint, dbUri: cleanDbUri });
       setActiveStorageMode("custom_postgres");
-      onConnected?.({ mode: "custom_postgres", url: endpoint });
+      onConnected?.({ mode: "custom_postgres", url: cleanEndpoint, dbUri: cleanDbUri });
       onClose?.();
     } catch (err) {
-      setError(err?.message || "Could not connect to local Postgres sidecar.");
+      setError(err?.message || "Could not connect to your PostgreSQL container.");
     } finally {
       setBusy(false);
     }
@@ -231,7 +233,7 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
               </span>
             </button>
 
-            {/* Option 3: Postgres :8090 */}
+            {/* Option 3: Custom Postgres (BYODB) */}
             <button
               type="button"
               role="radio"
@@ -248,10 +250,10 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
               </div>
               <div className="byodb-target-body">
                 <div className="byodb-target-title-row">
-                  <span className="byodb-target-title">Postgres :8090</span>
-                  <span className="byodb-target-badge is-green">Self-Hosted · ∞</span>
+                  <span className="byodb-target-title">Custom Postgres</span>
+                  <span className="byodb-target-badge is-green">BYODB · ∞</span>
                 </div>
-                <p className="byodb-target-desc">Developer Mode: Connect your Docker Postgres volume via local sidecar.</p>
+                <p className="byodb-target-desc">Connect your Docker Postgres container (via tunnel) or any external Postgres URI.</p>
               </div>
               <span className="byodb-radio" aria-hidden="true">
                 {selectedTarget === "custom_postgres" && <span className="byodb-radio-dot" />}
@@ -259,49 +261,47 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
             </button>
           </div>
 
-          {/* Expand Postgres Connection Details when Postgres :8090 is selected */}
           {selectedTarget === "custom_postgres" && (
             <div className="byodb-pg-panel">
               <div className="byodb-field">
-                <label className="byodb-label" htmlFor="byodb-endpoint">
-                  <span>Local Sidecar Endpoint</span>
-                  <small>HTTP bridge to Postgres</small>
+                <label className="byodb-label" htmlFor="byodb-uri">
+                  <span>PostgreSQL Connection URI</span>
+                  <small>Routed via hosted backend</small>
                 </label>
                 <input
-                  id="byodb-endpoint"
+                  id="byodb-uri"
                   className="byodb-input"
-                  required
-                  value={endpoint}
-                  onChange={(e) => setEndpoint(e.target.value)}
-                  placeholder="http://localhost:8090"
+                  value={dbUri}
+                  onChange={(e) => setDbUri(e.target.value)}
+                  placeholder="postgresql://sketchizi:sketchizi@0.tcp.in.ngrok.io:14321/sketchizi"
                 />
               </div>
 
-              <button type="button" className="byodb-disclosure" onClick={() => setShowOverride((v) => !v)}>
-                <span>{showOverride ? "▾" : "▸"}</span>
-                <span>Optional: PostgreSQL URI override</span>
+              <button type="button" className="byodb-disclosure" onClick={() => setShowSidecarOverride((v) => !v)}>
+                <span>{showSidecarOverride ? "▾" : "▸"}</span>
+                <span>Optional: Use local backend sidecar URL instead</span>
               </button>
 
-              {showOverride && (
+              {showSidecarOverride && (
                 <div className="byodb-field">
                   <input
-                    id="byodb-uri"
+                    id="byodb-endpoint"
                     className="byodb-input"
-                    value={dbUri}
-                    onChange={(e) => setDbUri(e.target.value)}
-                    placeholder="postgresql://sketchizi:sketchizi@localhost:5432/sketchizi"
+                    value={endpoint}
+                    onChange={(e) => setEndpoint(e.target.value)}
+                    placeholder="http://localhost:8090"
                   />
                 </div>
               )}
 
               <div className="byodb-terminal">
                 <div className="byodb-terminal-bar">
-                  <span>docker-compose.yml (Postgres 16 + Volume)</span>
-                  <button type="button" className="byodb-copy-btn" onClick={copyCompose}>
-                    {copied ? "✓ Copied" : "Copy YAML"}
+                  <span>Spin up Postgres container + TCP tunnel</span>
+                  <button type="button" className="byodb-copy-btn" onClick={copySnippet}>
+                    {copied ? "✓ Copied" : "Copy Commands"}
                   </button>
                 </div>
-                <pre className="byodb-terminal-pre">{DOCKER_COMPOSE_SNIPPET}</pre>
+                <pre className="byodb-terminal-pre">{POSTGRES_TUNNEL_SNIPPET}</pre>
               </div>
 
               {hasLocalData && (
@@ -323,7 +323,7 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
 
           <div className="byodb-footer">
             <button type="button" className="byodb-btn" disabled={busy} onClick={onClose}>Cancel</button>
-            <button type="submit" className="byodb-btn byodb-btn-primary" disabled={busy || (selectedTarget === "custom_postgres" && !endpoint.trim())}>
+            <button type="submit" className="byodb-btn byodb-btn-primary" disabled={busy || (selectedTarget === "custom_postgres" && !dbUri.trim() && !endpoint.trim())}>
               {busy
                 ? "Connecting…"
                 : selectedTarget === "custom_postgres"

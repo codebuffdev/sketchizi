@@ -5,7 +5,7 @@ import { TASK_STORAGE_KEY } from "../../features/tasks/taskStore.js";
 export const STORAGE_MODE_KEY = "sketchizi_storage_mode";
 export const CUSTOM_BACKEND_URL_KEY = "sketchizi_custom_backend_url";
 export const CUSTOM_DB_CONFIG_KEY = "sketchizi_custom_db_config";
-export const DEFAULT_LOCAL_BACKEND_URL = "http://localhost:8090";
+export const DEFAULT_LOCAL_BACKEND_URL = "";
 
 export function getActiveStorageMode() {
   try {
@@ -25,17 +25,20 @@ export function setActiveStorageMode(mode) {
 export function getCustomBackendConfig() {
   try {
     return {
-      url: (window.localStorage.getItem(CUSTOM_BACKEND_URL_KEY) || DEFAULT_LOCAL_BACKEND_URL).replace(/\/+$/, ""),
-      dbUri: window.localStorage.getItem(CUSTOM_DB_CONFIG_KEY) || "",
+      url: (window.localStorage.getItem(CUSTOM_BACKEND_URL_KEY) || "").trim().replace(/\/+$/, ""),
+      dbUri: (window.localStorage.getItem(CUSTOM_DB_CONFIG_KEY) || "").trim(),
     };
   } catch {
-    return { url: DEFAULT_LOCAL_BACKEND_URL, dbUri: "" };
+    return { url: "", dbUri: "" };
   }
 }
 
-export function saveCustomBackendConfig({ url, dbUri = "" }) {
+export function saveCustomBackendConfig({ url = "", dbUri = "" }) {
   try {
-    window.localStorage.setItem(CUSTOM_BACKEND_URL_KEY, (url || DEFAULT_LOCAL_BACKEND_URL).trim().replace(/\/+$/, ""));
+    const cleanUrl = (url || "").trim().replace(/\/+$/, "");
+    if (cleanUrl) window.localStorage.setItem(CUSTOM_BACKEND_URL_KEY, cleanUrl);
+    else window.localStorage.removeItem(CUSTOM_BACKEND_URL_KEY);
+
     if (dbUri && dbUri.trim()) window.localStorage.setItem(CUSTOM_DB_CONFIG_KEY, dbUri.trim());
     else window.localStorage.removeItem(CUSTOM_DB_CONFIG_KEY);
   } catch { /* ignore */ }
@@ -88,16 +91,18 @@ export const CustomPostgresAdapter = {
   id: "custom_postgres",
   async request(path, { method = "GET", body, headers: extraHeaders = {}, overrideUrl, overrideDbUri } = {}) {
     const cfg = getCustomBackendConfig();
-    const baseUrl = (overrideUrl || cfg.url || DEFAULT_LOCAL_BACKEND_URL).replace(/\/+$/, "");
-    const dbUri = overrideDbUri !== undefined ? overrideDbUri : cfg.dbUri;
+    const baseUrl = (overrideUrl !== undefined ? overrideUrl : cfg.url).trim().replace(/\/+$/, "");
+    const dbUri = (overrideDbUri !== undefined ? overrideDbUri : cfg.dbUri).trim();
+    const isRemoteProxy = !baseUrl;
     const res = await fetch(`${baseUrl}${path}`, {
       method,
+      credentials: isRemoteProxy ? "include" : "omit",
       headers: { ...buildCustomHeaders(dbUri), ...extraHeaders },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
     if (res.status === 204) return null;
     const payload = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(payload?.error || `Local Postgres connector error (${res.status})`);
+    if (!res.ok) throw new Error(payload?.error || `Postgres BYODB router error (${res.status})`);
     return payload;
   },
   healthCheck(opts) { return this.request("/api/health/db", opts); },
