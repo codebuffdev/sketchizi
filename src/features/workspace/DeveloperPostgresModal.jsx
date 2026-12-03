@@ -11,29 +11,15 @@ import "./developer-postgres-modal.css";
 
 export const DEFAULT_SIDECAR_URL = "http://localhost:8090";
 
-const POSTGRES_LOCAL_SNIPPET = `# docker-compose.yml  (run: docker compose up -d --build)
-# Then connect sketchizi to http://localhost:8090. Never expose Postgres (5432).
-services:
-  db:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: sketchizi
-      POSTGRES_PASSWORD: sketchizi
-      POSTGRES_DB: sketchizi
-    volumes:
-      - ./sketchizi-pgdata:/var/lib/postgresql/data
-  sidecar:
-    build: ./sketchizi-backend        # Spring Boot sidecar from this repo
-    depends_on: [db]
-    environment:
-      SKETCHIZI_MODE: local
-      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/sketchizi
-      SPRING_DATASOURCE_USERNAME: sketchizi
-      SPRING_DATASOURCE_PASSWORD: sketchizi
-      SKETCHIZI_CORS_ORIGINS: https://sketchizi.pages.dev,http://localhost:*
-    ports:
-      - "127.0.0.1:8090:8090"`;
+const POSTGRES_LOCAL_SNIPPET = `# Recommended: local sidecar + Postgres (no tunnel needed)
+# 1. In the sketchizi-backend repo folder (it contains docker-compose.yml):
+cp .env.local.example .env      # then set GROQ_API_KEY (required) and optionally the DB password
+docker compose up -d --build    # Postgres 16 + sidecar, data in ./sketchizi-pgdata
+curl http://localhost:8090/actuator/health
+
+# 2. Use the local sidecar below with:  http://localhost:8090
+#    Postgres is never published to the network. If you need another
+#    device, tunnel port 8090 only. NEVER tunnel Postgres (5432).`;
 
 /** Returns an error message for obviously unusable URIs, or "" when the URI looks fine. */
 export function validateByodbUri(uri, usingSidecar) {
@@ -348,9 +334,9 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
 
               <div className="byodb-terminal">
                 <div className="byodb-terminal-bar">
-                  <span>docker-compose.yml · Postgres + local sidecar</span>
+                  <span>Start Postgres + local sidecar</span>
                   <button type="button" className="byodb-copy-btn" onClick={copySnippet}>
-                    {copied ? "✓ Copied" : "Copy Docker Compose"}
+                    {copied ? "✓ Copied" : "Copy Commands"}
                   </button>
                 </div>
                 <pre className="byodb-terminal-pre">{POSTGRES_LOCAL_SNIPPET}</pre>
