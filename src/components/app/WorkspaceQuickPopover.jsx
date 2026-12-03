@@ -410,7 +410,7 @@ export default function WorkspaceQuickPopover({
     return createPortal(
       <div {...dialogProps}>
         <div className="workspace-popover-topbar" title="Switch chapters without leaving the editor">
-          <span className="workspace-popover-title"><span className="workspace-popover-dot" aria-hidden="true">●</span> Cloud Workspace</span>
+          <span className="workspace-popover-title"><span className="workspace-popover-dot" aria-hidden="true">●</span> {getActiveStorageMode() === "custom_postgres" ? "Postgres Files" : "Cloud Workspace"}</span>
           {authState !== "anon" && (
             <button type="button" className="workspace-popover-full" onClick={() => { onClose?.(); onOpenFullWorkspace?.(); }}>Workspace ↗</button>
           )}

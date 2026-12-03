@@ -1574,3 +1574,80 @@ html[data-sketchizi-theme="dark"] .app .canvas-tab-rename-input::selection,
 .app .canvas-tabs-bar .canvas-tab { user-select: none; -webkit-user-select: none; touch-action: manipulation; }
 .app .canvas-tabs-bar .canvas-tab-item.is-drag-source { opacity: .6; }
 .app .canvas-tabs-bar .canvas-tab-item.is-drop-target { box-shadow: inset 2px 0 0 var(--accent-primary, #7c6cf0); }
+
+/* Inline Save to DB & Saved · Postgres pill inside active tab */
+.canvas-tab-db-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  margin-inline: 2px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.canvas-tab-db-pill.is-unsaved {
+  border: 1px solid rgba(15, 23, 42, 0.22);
+  background: #0f172a;
+  color: #ffffff;
+}
+.canvas-tab-db-pill.is-unsaved:hover {
+  background: #1e293b;
+}
+
+.app.theme-dark .canvas-tab-db-pill.is-unsaved {
+  border-color: rgba(226, 232, 240, 0.28);
+  background: #e2e8f0;
+  color: #0b0d11;
+}
+.app.theme-dark .canvas-tab-db-pill.is-unsaved:hover {
+  background: #ffffff;
+}
+
+.canvas-tab-db-pill.is-synced {
+  border: 1px solid rgba(16, 185, 129, 0.34);
+  background: rgba(16, 185, 129, 0.12);
+  color: #059669;
+}
+.app.theme-dark .canvas-tab-db-pill.is-synced {
+  color: #34d399;
+}
+
+.canvas-tab-db-pill.is-synced.is-error,
+.canvas-tab-db-pill.is-synced.is-conflict {
+  border-color: rgba(239, 68, 68, 0.36);
+  background: rgba(239, 68, 68, 0.12);
+  color: #dc2626;
+}
+.app.theme-dark .canvas-tab-db-pill.is-synced.is-error,
+.app.theme-dark .canvas-tab-db-pill.is-synced.is-conflict {
+  color: #f87171;
+}
+
+.canvas-tab-db-pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: 0 0 auto;
+}
+
+/* Top-right DB Files button label when Custom Postgres is active */
+.app.canvas-first-header .desktop-app-workspace-button.is-db-files {
+  width: auto !important;
+  min-width: 36px;
+  padding: 0 10px !important;
+  gap: 6px;
+}
+.desktop-app-workspace-db-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}

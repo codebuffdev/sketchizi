@@ -102,7 +102,7 @@ function TabSwitcherHud({ tabs, activeId }) {
   );
 }
 
-export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCreate, onClose, onReorder, onTogglePin, switcher = null, onRename, closedTabs = [], onReopenClosedTab, onDeleteClosedTab, onClearClosedTabs, activeMenu = null, activeBadge = null, activeRenameAction = null, activeStatusClass = "is-saved", activeStatusLabel = "Saved", disabled = false, showAddButton = true }) {
+export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCreate, onClose, onReorder, onTogglePin, switcher = null, onRename, closedTabs = [], onReopenClosedTab, onDeleteClosedTab, onClearClosedTabs, activeMenu = null, activeBadge = null, activeRenameAction = null, activeQuickSaveAction = null, activeStatusClass = "is-saved", activeStatusLabel = "Saved", disabled = false, showAddButton = true }) {
   // Saved "Frames N" tabs read as "Storyboard N"; stored ids, type and mode are untouched.
   const tabs = useMemo(() => (storedTabs || []).map((tab) => { const name = getTabLabel(tab); return name === tab.name ? tab : { ...tab, name }; }), [storedTabs]);
   const [overflowOpen, setOverflowOpen] = useState(false);
@@ -448,6 +448,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
         {tab.isTodoTab && tab.badgeCount > 0 && <span className="canvas-tab-count-badge" aria-label={`${tab.badgeCount} open tasks`}>{tab.badgeCount}</span>}
         {tab.syncMeta?.sourceType === "cloud" ? <TabSyncBadge meta={tab.syncMeta} /> : tab.isTodoTab ? null : activeId === tab.id ? <span className={`canvas-tab-status-dot ${activeStatusClass}`} role="status" aria-label={activeStatusLabel} title={activeStatusLabel} /> : tab.syncMeta && <span className={`canvas-tab-status-dot ${getTabStatusClass(tab.syncMeta)}`} role="status" aria-label={describeTabSync(tab.syncMeta)} title={describeTabSync(tab.syncMeta)} />}
       </button>
+      {activeId === tab.id && !tab.isTodoTab && activeQuickSaveAction}
       {activeId === tab.id && !tab.isTodoTab && activeBadge && <span className="canvas-tab-inline-badge">{activeBadge}</span>}
       {activeId === tab.id && activeRenameAction && <span className="canvas-tab-inline-rename">{activeRenameAction}</span>}
       {activeId === tab.id && activeMenu && <button type="button" className={`canvas-tab-menu-trigger${activeMenuOpen ? " is-open" : ""}`} aria-label="Canvas options" aria-haspopup="dialog" aria-expanded={activeMenuOpen} title="Canvas options" onClick={(event) => { event.stopPropagation(); setOverflowOpen(false); setActiveMenuOpen((open) => !open); }} disabled={disabled}><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>}

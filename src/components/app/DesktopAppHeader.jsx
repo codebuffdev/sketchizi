@@ -441,6 +441,17 @@ export default function DesktopAppHeader({
   };
   const [saveDetailsOpen, setSaveDetailsOpen] = useState(false);
   const [documentNameEditing, setDocumentNameEditing] = useState(false);
+  const [storageMode, setStorageMode] = useState(() => getActiveStorageMode());
+  useEffect(() => {
+    const syncStorageMode = () => setStorageMode(getActiveStorageMode());
+    window.addEventListener("sketchizi:storage-mode-changed", syncStorageMode);
+    window.addEventListener("storage", syncStorageMode);
+    return () => {
+      window.removeEventListener("sketchizi:storage-mode-changed", syncStorageMode);
+      window.removeEventListener("storage", syncStorageMode);
+    };
+  }, []);
+  const isCustomPostgres = storageMode === "custom_postgres";
   const [isWorkspacePopoverOpen, setIsWorkspacePopoverOpen] = useState(false);
   const workspaceButtonRef = useRef(null);
   const activeWorkspaceTab = canvasTabs.find((tab) => tab.id === activeCanvasId);
@@ -697,6 +708,41 @@ export default function DesktopAppHeader({
 
 
 
+
+  const activeTabQuickSaveAction = isCustomPostgres ? (
+    isCloudDocument ? (
+      <button
+        type="button"
+        className={`canvas-tab-db-pill is-synced is-${cloudSaveState}`}
+        onClick={(e) => { e.stopPropagation(); onSaveToCloud?.(); }}
+        disabled={cloudSaveState === "loading" || cloudSaveState === "saving"}
+        title={cloudSaveState === "error" ? "Sync failed — click to retry saving to Postgres" : "Auto-syncing live to your Docker Postgres container"}
+      >
+        <span className="canvas-tab-db-pill-dot" aria-hidden="true" />
+        <span>
+          {cloudSaveState === "saving" || cloudSaveState === "loading"
+            ? "Syncing…"
+            : cloudSaveState === "error" || cloudSaveState === "conflict"
+              ? "Retry DB"
+              : "Saved · Postgres"}
+        </span>
+      </button>
+    ) : (
+      <button
+        type="button"
+        className="canvas-tab-db-pill is-unsaved"
+        onClick={(e) => { e.stopPropagation(); onSaveToCloud?.(); }}
+        title="Save this canvas directly to your connected Docker Postgres container"
+      >
+        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <ellipse cx="12" cy="5" rx="9" ry="3" />
+          <path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5" />
+          <path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3" />
+        </svg>
+        <span>Save to DB</span>
+      </button>
+    )
+  ) : null;
 
   return (
     <>
@@ -1107,6 +1153,7 @@ export default function DesktopAppHeader({
           }}
           activeStatusClass={`is-${isCloudDocument ? cloudSaveState : currentDocumentFileBacked ? (currentDocumentDirty ? (saveState === "error" ? "error" : "pending") : "saved") : saveState === "error" ? "error" : "draft"}`}
           activeStatusLabel={documentStatusLabel}
+          activeQuickSaveAction={activeTabQuickSaveAction}
           activeRenameAction={activeTabRenameAction}
           activeMenu={
             <div className="canvas-tabs-active-menu-content">
@@ -1136,10 +1183,13 @@ export default function DesktopAppHeader({
                     <span className="canvas-tabs-active-menu-action-copy"><strong>Save locally</strong><small>Keep a copy on this device</small></span>
                     <span className={`canvas-tabs-action-state is-${saveState === "saved" ? "draft" : saveState}`}>{saveState === "saved" ? "Autosaved" : saveState === "saving" ? "Saving…" : saveState === "pending" ? "Unsaved" : saveState === "error" ? "Issue" : "Auto-save"}</span>
                   </button>
-                  <button type="button" className="canvas-tabs-active-menu-action-button" onClick={() => onSaveToCloud?.()} disabled={cloudSaveState === "loading" || cloudSaveState === "saving"} aria-label="Save to Cloud Workspace">
+                  <button type="button" className="canvas-tabs-active-menu-action-button" onClick={() => onSaveToCloud?.()} disabled={cloudSaveState === "loading" || cloudSaveState === "saving"} aria-label={isCustomPostgres ? "Save to Custom Postgres" : "Save to Cloud Workspace"}>
                     <CanvasActionIcon name="cloud" />
-                    <span className="canvas-tabs-active-menu-action-copy"><strong>Save to cloud</strong><small>Sync with your Cloud Workspace</small></span>
-                    <span className={`canvas-tabs-action-state is-${cloudSaveState}`}>{cloudSaveState === "saved" ? "Saved" : cloudSaveState === "saving" ? "Saving…" : cloudSaveState === "pending" ? "Pending" : cloudSaveState === "error" ? "Issue" : cloudSaveState === "conflict" ? "Conflict" : "Cloud"}</span>
+                    <span className="canvas-tabs-active-menu-action-copy">
+                      <strong>{isCustomPostgres ? "Save to Postgres" : "Save to cloud"}</strong>
+                      <small>{isCustomPostgres ? "Persist & auto-sync to your Postgres container" : "Sync with your Cloud Workspace"}</small>
+                    </span>
+                    <span className={`canvas-tabs-action-state is-${cloudSaveState}`}>{cloudSaveState === "saved" ? "Saved" : cloudSaveState === "saving" ? "Saving…" : cloudSaveState === "pending" ? "Pending" : cloudSaveState === "error" ? "Issue" : cloudSaveState === "conflict" ? "Conflict" : isCustomPostgres ? "Postgres" : "Cloud"}</span>
                   </button>
                 </div>
               </section>
@@ -1205,12 +1255,12 @@ export default function DesktopAppHeader({
       <button
         ref={workspaceButtonRef}
         type="button"
-        className={`desktop-app-workspace-button${isCloudDocument ? " is-synced" : ""}${isWorkspacePopoverOpen ? " is-open" : ""}`}
+        className={`desktop-app-workspace-button${isCustomPostgres ? " is-db-files" : ""}${isCloudDocument ? " is-synced" : ""}${isWorkspacePopoverOpen ? " is-open" : ""}`}
         onClick={() => { setOpenMenu(null); onBeforeOpenPanel?.(); setIsWorkspacePopoverOpen((open) => !open); }}
-        aria-label="Open Cloud Workspace"
+        aria-label={isCustomPostgres ? "Open Postgres DB Files" : "Open Cloud Workspace"}
         aria-haspopup="dialog"
         aria-expanded={isWorkspacePopoverOpen}
-        title={isCloudDocument ? "Cloud Workspace (Synced)" : "Cloud Workspace"}
+        title={isCustomPostgres ? "Open boards stored in Custom Postgres" : isCloudDocument ? "Cloud Workspace (Synced)" : "Cloud Workspace"}
       >
         <svg
           width="17"
@@ -1225,6 +1275,7 @@ export default function DesktopAppHeader({
         >
           <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
         </svg>
+        {isCustomPostgres && <span className="desktop-app-workspace-db-label">DB Files</span>}
         {isCloudDocument && <span className="desktop-app-workspace-button-dot" aria-hidden="true" />}
       </button>
       <WorkspaceQuickPopover

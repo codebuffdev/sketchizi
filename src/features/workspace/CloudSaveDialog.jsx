@@ -13,7 +13,8 @@ function detectTheme() {
 export default function CloudSaveDialog({ initialName, onClose, onSave, isDarkTheme, isAuthenticated = false, onOpenSignIn, onOpenByodb }) {
   const theme = isDarkTheme === undefined ? detectTheme() : isDarkTheme ? "dark" : "light";
   const storageMode = getActiveStorageMode();
-  const [chooseDestination, setChooseDestination] = useState(() => storageMode === "local_browser" && !isAuthenticated);
+  const isLocalPostgres = storageMode === "custom_postgres";
+  const [chooseDestination, setChooseDestination] = useState(() => !isLocalPostgres && storageMode === "local_browser" && !isAuthenticated);
   const [projects, setProjects] = useState([]);
   const [isAdmin, setIsAdmin] = useState(false);
   const [projectId, setProjectId] = useState("");
@@ -42,21 +43,30 @@ export default function CloudSaveDialog({ initialName, onClose, onSave, isDarkTh
     let active = true;
     setLoading(true);
     workspaceClient.listProjects()
-      .then((result) => {
+      .then(async (result) => {
         if (!active) return;
-        const rows = Array.isArray(result) ? result : result?.projects || [];
+        let rows = Array.isArray(result) ? result : result?.projects || [];
+        // In Custom Postgres mode, auto-seed a default "My Diagrams" folder if empty so saving is 1 click
+        if (isLocalPostgres && rows.length === 0) {
+          try {
+            const created = await workspaceClient.createProject({ name: "My Diagrams", description: "Default Postgres workspace" });
+            const project = created?.project || created;
+            if (project?.id) rows = [project];
+          } catch { /* fall back to manual project creation */ }
+        }
+        if (!active) return;
         setProjects(rows);
         setProjectId((current) => rows.some((project) => project.id === current) ? current : rows[0]?.id || "");
       })
       .catch((cause) => {
-        if (active) setError(cause.message || "Could not load Workspace projects.");
+        if (active) setError(cause.message || (isLocalPostgres ? "Could not reach your Custom Postgres database." : "Could not load Workspace projects."));
       })
       .finally(() => { if (active) setLoading(false); });
     workspaceClient.getLimits()
       .then((limits) => { if (active) setIsAdmin(Boolean(limits?.admin)); })
       .catch(() => { if (active) setIsAdmin(false); });
     return () => { active = false; };
-  }, [chooseDestination]);
+  }, [chooseDestination, isLocalPostgres]);
 
   const createProject = async (event) => {
     event.preventDefault();
@@ -92,18 +102,16 @@ export default function CloudSaveDialog({ initialName, onClose, onSave, isDarkTh
     }
   };
 
-  const isLocalPostgres = storageMode === "custom_postgres";
-
   return (
     <div className="cloud-save-dialog-backdrop" data-theme={theme} onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) onClose(); }}>
       <section className="cloud-save-dialog" role="dialog" aria-modal="true" aria-labelledby="cloud-save-dialog-title">
         <div className="cloud-save-dialog-header">
           <div>
-            <h2 id="cloud-save-dialog-title">{chooseDestination ? "Choose Storage Destination" : isLocalPostgres ? "Save to Local Postgres (:8090)" : "Save to Cloud Workspace"}</h2>
+            <h2 id="cloud-save-dialog-title">{chooseDestination ? "Choose Storage Destination" : isLocalPostgres ? "Save Board to Postgres" : "Save to Cloud Workspace"}</h2>
             <p>{chooseDestination
               ? "Select where to persist your canvases, storyboards, and tasks."
               : isLocalPostgres
-                ? "Saving directly to your self-hosted Docker PostgreSQL container—unlimited storage, no login required."
+                ? "Persists directly to your connected Docker PostgreSQL container and auto-syncs every future edit."
                 : isAdmin
                   ? "Save this drawing and its embedded assets to a cloud project. Administrator accounts can save up to 4 MB; oversized images can be optimized before upload."
                   : "Save this drawing and its embedded assets to a cloud project. Standard accounts can save up to 2 MB; oversized images can be optimized before upload."}</p>
@@ -133,32 +141,32 @@ export default function CloudSaveDialog({ initialName, onClose, onSave, isDarkTh
                 onOpenByodb?.();
               }}
             >
-              <strong style={{ fontSize: 13 }}>🐘 Developer Mode (Local Postgres)</strong>
-              <span style={{ fontSize: 12, opacity: 0.78, lineHeight: 1.4 }}>Connect http://localhost:8090 + Docker volume for unlimited local-first storage (no login required).</span>
+              <strong style={{ fontSize: 13 }}>🐘 Custom Postgres (BYODB)</strong>
+              <span style={{ fontSize: 12, opacity: 0.78, lineHeight: 1.4 }}>Connect your Docker Postgres container for unlimited storage without login.</span>
             </button>
           </div>
-        ) : loading ? <div className="cloud-save-dialog-empty" role="status">Loading your workspace projects…</div> : (
+        ) : loading ? <div className="cloud-save-dialog-empty" role="status">{isLocalPostgres ? "Loading Postgres folders…" : "Loading your workspace projects…"}</div> : (
           <form onSubmit={submit}>
             <div className="cloud-save-dialog-fields">
-              <label htmlFor="cloud-save-name">Diagram name
-                <input id="cloud-save-name" autoFocus required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. System overview" />
+              <label htmlFor="cloud-save-name">{isLocalPostgres ? "Board name" : "Diagram name"}
+                <input id="cloud-save-name" autoFocus required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. System Architecture" />
               </label>
-              <label htmlFor="cloud-save-project">{isLocalPostgres ? "Postgres project" : "Cloud project"}
+              <label htmlFor="cloud-save-project">{isLocalPostgres ? "Project / Folder" : "Cloud project"}
                 <select id="cloud-save-project" required value={projectId} onChange={(event) => setProjectId(event.target.value)}>
-                  <option value="" disabled>{projects.length ? "Select a project" : "No projects yet"}</option>
+                  <option value="" disabled>{projects.length ? "Select a folder" : "No folders yet"}</option>
                   {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
                 </select>
               </label>
               {!creatingProject ? (
-                <button type="button" className="cloud-save-create-project-trigger" disabled={saving || projectCreating} onClick={() => { setCreatingProject(true); setError(""); }}>+ Create project</button>
+                <button type="button" className="cloud-save-create-project-trigger" disabled={saving || projectCreating} onClick={() => { setCreatingProject(true); setError(""); }}>{isLocalPostgres ? "+ New folder" : "+ Create project"}</button>
               ) : (
                 <div className="cloud-save-create-project">
-                  <label htmlFor="cloud-save-new-project">New project name
+                  <label htmlFor="cloud-save-new-project">{isLocalPostgres ? "New folder name" : "New project name"}
                     <input id="cloud-save-new-project" autoFocus required maxLength={120} value={newProjectName} onChange={(event) => setNewProjectName(event.target.value)} placeholder="e.g. System Design" />
                   </label>
                   <div className="cloud-save-create-project-actions">
                     <button type="button" disabled={projectCreating} onClick={() => { setCreatingProject(false); setNewProjectName(""); }}>Cancel</button>
-                    <button type="button" className="primary" disabled={projectCreating || !newProjectName.trim()} onClick={createProject}>{projectCreating ? "Creating…" : "Create project"}</button>
+                    <button type="button" className="primary" disabled={projectCreating || !newProjectName.trim()} onClick={createProject}>{projectCreating ? "Creating…" : "Create"}</button>
                   </div>
                 </div>
               )}
