@@ -273,7 +273,9 @@ export default function AuthenticationControl({ getElementCount }) {
   return (
     <div className="auth-control-root">
       {auth.status === "loading" ? (
-        <span className="auth-control-loading" role="status" aria-label="Checking sign-in status">Checking…</span>
+        <span className="auth-control-loading" role="status" aria-label="Checking sign-in status" title="Checking sign-in status">
+          <span className="auth-loading-spinner" aria-hidden="true" />
+        </span>
       ) : auth.status === "authenticated" ? (
         <div className="auth-account-control">
           <button

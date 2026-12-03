@@ -2541,7 +2541,7 @@ function App() {
       </div>}
       <CloudOptimizeModal prompt={cloudOptimizePrompt} isDarkTheme={isDarkTheme} onShrink={confirmCloudOptimize} onKeepLocal={keepCloudLocalOnly} />
       {cloudSaveDialogOpen && <CloudSaveDialog isDarkTheme={isDarkTheme} initialName={cloudSessionRef.current.active && !cloudDetached ? (cloudSessionRef.current.name || "Cloud diagram") : (currentFile?.name || "Untitled drawing")} onClose={() => setCloudSaveDialogOpen(false)} onSave={saveDrawingToCloud} onOpenByodb={() => setByodbModalOpen(true)} />}
-      {byodbModalOpen && <DeveloperPostgresModal isDarkTheme={isDarkTheme} onClose={() => setByodbModalOpen(false)} onConnected={(info) => showToast(info?.mode === "custom_postgres" ? `Connected to Local Postgres (${info.url})` : "Switched to Local Browser storage", "success")} />}
+      {byodbModalOpen && <DeveloperPostgresModal isDarkTheme={isDarkTheme} onClose={() => setByodbModalOpen(false)} onConnected={(info) => showToast(info?.mode === "custom_postgres" ? `Connected to Postgres (${info.url})` : info?.mode === "neon_cloud" ? "Switched to Cloud storage" : "Switched to This Device storage", "success")} />}
       {designStudioOpen && (
         <CreateDesignScreen
           isDarkTheme={isDarkTheme}

@@ -9,6 +9,7 @@ import {
   writeWorkspaceCache,
 } from "../../features/workspace/workspaceClient.js";
 import { fetchCurrentUser } from "../../features/auth/authClient.js";
+import { getActiveStorageMode } from "../../services/storage/storageAdapter.js";
 import { readDiagramRows } from "../../features/workspace/diagramNames.js";
 import { formatBytes, getDiagramBytes, readSizeCache, sumBytes } from "../../features/workspace/diagramSize.js";
 import {
@@ -131,6 +132,7 @@ export default function WorkspaceQuickPopover({
   // real 401 decide.
   useEffect(() => {
     if (!open) return undefined;
+    if (getActiveStorageMode() === "custom_postgres") { setAuthState("authed"); return undefined; }
     if (knownSignedIn !== undefined) { setAuthState(knownSignedIn ? "authed" : "anon"); return undefined; }
     const controller = new AbortController();
     setAuthState("checking");

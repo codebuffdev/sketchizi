@@ -38,6 +38,7 @@ const DOCKER_COMPOSE_SNIPPET = `services:
 export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnected }) {
   const initial = getCustomBackendConfig();
   const activeMode = getActiveStorageMode();
+  const [selectedTarget, setSelectedTarget] = useState(activeMode);
   const [endpoint, setEndpoint] = useState(initial.url || DEFAULT_LOCAL_BACKEND_URL);
   const [showOverride, setShowOverride] = useState(Boolean(initial.dbUri));
   const [dbUri, setDbUri] = useState(initial.dbUri || "");
@@ -81,16 +82,26 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
     } catch { /* ignore */ }
   };
 
-  const handleSwitchToLocalBrowser = () => {
-    setActiveStorageMode("local_browser");
-    onConnected?.({ mode: "local_browser" });
-    onClose?.();
-  };
-
-  const handleTestAndActivate = async (e) => {
+  const handleApplyTarget = async (e) => {
     e.preventDefault();
-    setBusy(true);
     setError("");
+
+    if (selectedTarget === "local_browser") {
+      setActiveStorageMode("local_browser");
+      onConnected?.({ mode: "local_browser" });
+      onClose?.();
+      return;
+    }
+
+    if (selectedTarget === "neon_cloud") {
+      setActiveStorageMode("neon_cloud");
+      onConnected?.({ mode: "neon_cloud" });
+      onClose?.();
+      return;
+    }
+
+    // Custom Postgres :8090 activation
+    setBusy(true);
     setStatusLog(["Checking local sidecar & Postgres container health…"]);
     try {
       const health = await CustomPostgresAdapter.healthCheck({ overrideUrl: endpoint, overrideDbUri: dbUri });
@@ -152,8 +163,6 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
     }
   };
 
-  const isConnected = activeMode === "custom_postgres";
-
   return (
     <div
       className="byodb-backdrop"
@@ -163,70 +172,145 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
       <section className="byodb-modal" role="dialog" aria-modal="true" aria-labelledby="byodb-title">
         <div className="byodb-header">
           <div>
-            <div className="byodb-eyebrow">
-              <span className={`byodb-eyebrow-dot${isConnected ? " is-active" : ""}`} aria-hidden="true" />
-              <span>{isConnected ? "Active · Self-Hosted Postgres" : "Developer BYODB Connector"}</span>
-            </div>
-            <h2 id="byodb-title">Connect Local Postgres Container</h2>
-            <p>Route canvases, storyboards, and tasks directly to your Docker PostgreSQL volume via your local Spring Boot sidecar.</p>
+            <div className="byodb-eyebrow">PRIMARY STORAGE TARGET</div>
+            <h2 id="byodb-title">Where should sketchizi save your work?</h2>
           </div>
           <button type="button" className="byodb-close" aria-label="Close dialog" disabled={busy} onClick={onClose}>×</button>
         </div>
 
-        <form onSubmit={handleTestAndActivate}>
-          <div className="byodb-field">
-            <label className="byodb-label" htmlFor="byodb-endpoint">
-              <span>Local Sidecar Endpoint</span>
-              <small>HTTP bridge to Postgres</small>
-            </label>
-            <input
-              id="byodb-endpoint"
-              className="byodb-input"
-              required
-              value={endpoint}
-              onChange={(e) => setEndpoint(e.target.value)}
-              placeholder="http://localhost:8090"
-            />
-          </div>
-
-          <button type="button" className="byodb-disclosure" onClick={() => setShowOverride((v) => !v)}>
-            <span>{showOverride ? "▾" : "▸"}</span>
-            <span>Optional: Pass PostgreSQL URI override</span>
-          </button>
-
-          {showOverride && (
-            <div className="byodb-field">
-              <label className="byodb-label" htmlFor="byodb-uri">
-                <span>PostgreSQL Connection URI</span>
-              </label>
-              <input
-                id="byodb-uri"
-                className="byodb-input"
-                value={dbUri}
-                onChange={(e) => setDbUri(e.target.value)}
-                placeholder="postgresql://sketchizi:sketchizi@localhost:5432/sketchizi"
-              />
-            </div>
-          )}
-
-          <div className="byodb-terminal">
-            <div className="byodb-terminal-bar">
-              <div className="byodb-terminal-title">
-                <span>docker-compose.yml</span>
-                <span className="byodb-terminal-tag">Postgres 16 + Volume</span>
+        <form onSubmit={handleApplyTarget}>
+          <div className="byodb-targets" role="radiogroup" aria-label="Primary storage target">
+            {/* Option 1: This Device */}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={selectedTarget === "local_browser"}
+              className={`byodb-target-card${selectedTarget === "local_browser" ? " is-selected" : ""}`}
+              onClick={() => { setSelectedTarget("local_browser"); setError(""); }}
+            >
+              <div className="byodb-target-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="4" width="18" height="12" rx="2" />
+                  <path d="M2 20h20" />
+                </svg>
               </div>
-              <button type="button" className="byodb-copy-btn" onClick={copyCompose}>
-                {copied ? "✓ Copied" : "Copy YAML"}
-              </button>
-            </div>
-            <pre className="byodb-terminal-pre">{DOCKER_COMPOSE_SNIPPET}</pre>
+              <div className="byodb-target-body">
+                <div className="byodb-target-title-row">
+                  <span className="byodb-target-title">This Device</span>
+                  <span className="byodb-target-badge">IndexedDB</span>
+                </div>
+                <p className="byodb-target-desc">Saved locally in this browser. Zero login, instant offline drafting.</p>
+              </div>
+              <span className="byodb-radio" aria-hidden="true">
+                {selectedTarget === "local_browser" && <span className="byodb-radio-dot" />}
+              </span>
+            </button>
+
+            {/* Option 2: Cloud */}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={selectedTarget === "neon_cloud"}
+              className={`byodb-target-card${selectedTarget === "neon_cloud" ? " is-selected" : ""}`}
+              onClick={() => { setSelectedTarget("neon_cloud"); setError(""); }}
+            >
+              <div className="byodb-target-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
+                </svg>
+              </div>
+              <div className="byodb-target-body">
+                <div className="byodb-target-title-row">
+                  <span className="byodb-target-title">Cloud</span>
+                  <span className="byodb-target-badge">Neon · Free / Pro</span>
+                </div>
+                <p className="byodb-target-desc">Synced across devices via Google or GitHub login with cloud quotas.</p>
+              </div>
+              <span className="byodb-radio" aria-hidden="true">
+                {selectedTarget === "neon_cloud" && <span className="byodb-radio-dot" />}
+              </span>
+            </button>
+
+            {/* Option 3: Postgres :8090 */}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={selectedTarget === "custom_postgres"}
+              className={`byodb-target-card${selectedTarget === "custom_postgres" ? " is-selected" : ""}`}
+              onClick={() => { setSelectedTarget("custom_postgres"); setError(""); }}
+            >
+              <div className="byodb-target-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <ellipse cx="12" cy="5" rx="9" ry="3" />
+                  <path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5" />
+                  <path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3" />
+                </svg>
+              </div>
+              <div className="byodb-target-body">
+                <div className="byodb-target-title-row">
+                  <span className="byodb-target-title">Postgres :8090</span>
+                  <span className="byodb-target-badge is-green">Self-Hosted · ∞</span>
+                </div>
+                <p className="byodb-target-desc">Developer Mode: Connect your Docker Postgres volume via local sidecar.</p>
+              </div>
+              <span className="byodb-radio" aria-hidden="true">
+                {selectedTarget === "custom_postgres" && <span className="byodb-radio-dot" />}
+              </span>
+            </button>
           </div>
 
-          {hasLocalData && (
-            <label className="byodb-checkbox-row">
-              <input type="checkbox" checked={migrateLocal} onChange={(e) => setMigrateLocal(e.target.checked)} />
-              <span>Migrate existing local workspaces &amp; tasks to this Postgres container</span>
-            </label>
+          {/* Expand Postgres Connection Details when Postgres :8090 is selected */}
+          {selectedTarget === "custom_postgres" && (
+            <div className="byodb-pg-panel">
+              <div className="byodb-field">
+                <label className="byodb-label" htmlFor="byodb-endpoint">
+                  <span>Local Sidecar Endpoint</span>
+                  <small>HTTP bridge to Postgres</small>
+                </label>
+                <input
+                  id="byodb-endpoint"
+                  className="byodb-input"
+                  required
+                  value={endpoint}
+                  onChange={(e) => setEndpoint(e.target.value)}
+                  placeholder="http://localhost:8090"
+                />
+              </div>
+
+              <button type="button" className="byodb-disclosure" onClick={() => setShowOverride((v) => !v)}>
+                <span>{showOverride ? "▾" : "▸"}</span>
+                <span>Optional: PostgreSQL URI override</span>
+              </button>
+
+              {showOverride && (
+                <div className="byodb-field">
+                  <input
+                    id="byodb-uri"
+                    className="byodb-input"
+                    value={dbUri}
+                    onChange={(e) => setDbUri(e.target.value)}
+                    placeholder="postgresql://sketchizi:sketchizi@localhost:5432/sketchizi"
+                  />
+                </div>
+              )}
+
+              <div className="byodb-terminal">
+                <div className="byodb-terminal-bar">
+                  <span>docker-compose.yml (Postgres 16 + Volume)</span>
+                  <button type="button" className="byodb-copy-btn" onClick={copyCompose}>
+                    {copied ? "✓ Copied" : "Copy YAML"}
+                  </button>
+                </div>
+                <pre className="byodb-terminal-pre">{DOCKER_COMPOSE_SNIPPET}</pre>
+              </div>
+
+              {hasLocalData && (
+                <label className="byodb-checkbox-row">
+                  <input type="checkbox" checked={migrateLocal} onChange={(e) => setMigrateLocal(e.target.checked)} />
+                  <span>Migrate existing local workspaces &amp; tasks to this Postgres container</span>
+                </label>
+              )}
+            </div>
           )}
 
           {statusLog.length > 0 && (
@@ -238,17 +322,16 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
           {error && <p className="byodb-error" role="alert">{error}</p>}
 
           <div className="byodb-footer">
-            {isConnected && (
-              <button type="button" className="byodb-btn" disabled={busy} onClick={handleSwitchToLocalBrowser}>
-                Use Browser Storage
-              </button>
-            )}
-            <div className="byodb-footer-right">
-              <button type="button" className="byodb-btn" disabled={busy} onClick={onClose}>Cancel</button>
-              <button type="submit" className="byodb-btn byodb-btn-primary" disabled={busy || !endpoint.trim()}>
-                {busy ? "Connecting…" : "Test Connection & Activate"}
-              </button>
-            </div>
+            <button type="button" className="byodb-btn" disabled={busy} onClick={onClose}>Cancel</button>
+            <button type="submit" className="byodb-btn byodb-btn-primary" disabled={busy || (selectedTarget === "custom_postgres" && !endpoint.trim())}>
+              {busy
+                ? "Connecting…"
+                : selectedTarget === "custom_postgres"
+                  ? "Test Connection & Activate"
+                  : selectedTarget === "neon_cloud"
+                    ? "Use Cloud Storage"
+                    : "Use This Device"}
+            </button>
           </div>
         </form>
       </section>

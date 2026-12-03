@@ -257,3 +257,16 @@ body:has(.auth-dialog-backdrop) .sketchizi-tool-sidebar {
 .admin-diag-primary:hover { background: var(--accent-primary); }
 .auth-build-diagnostics { margin-left: 0; white-space: nowrap; }
 @media (max-width: 480px) { .admin-diag-compare, .admin-diag-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.auth-loading-spinner {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1.8px solid rgba(148, 163, 184, 0.28);
+  border-top-color: currentColor;
+  animation: sk-auth-spin 0.75s linear infinite;
+  display: inline-block;
+}
+@keyframes sk-auth-spin {
+  to { transform: rotate(360deg); }
+}

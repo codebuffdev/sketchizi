@@ -1,4 +1,4 @@
-/* DeveloperPostgresModal — Precision Steel-Mist Studio Theme (Zero Purple) */
+/* Primary Storage Target & Developer BYODB Modal — Steel-Mist Studio Theme */
 .byodb-backdrop {
   position: fixed;
   inset: 0;
@@ -14,7 +14,7 @@
   --bm-panel: #f8fafc;
   --bm-code-bg: #f1f5f9;
   --bm-border: rgba(15, 23, 42, 0.11);
-  --bm-border-strong: rgba(15, 23, 42, 0.24);
+  --bm-border-strong: rgba(15, 23, 42, 0.26);
   --bm-text: #0f172a;
   --bm-muted: #64748b;
   --bm-primary-bg: #0f172a;
@@ -22,6 +22,7 @@
   --bm-primary-text: #ffffff;
   --bm-btn-bg: #ffffff;
   --bm-btn-hover: #f1f5f9;
+  --bm-badge-bg: rgba(15, 23, 42, 0.06);
   --bm-shadow: 0 24px 64px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(15, 23, 42, 0.06);
   color-scheme: light;
 }
@@ -32,24 +33,27 @@
   --bm-panel: #0e1015;
   --bm-code-bg: #0a0c10;
   --bm-border: rgba(148, 163, 184, 0.14);
-  --bm-border-strong: rgba(148, 163, 184, 0.32);
+  --bm-border-strong: rgba(148, 163, 184, 0.34);
   --bm-text: #f1f5f9;
   --bm-muted: #94a3b8;
   --bm-primary-bg: #e2e8f0;
   --bm-primary-hover: #ffffff;
   --bm-primary-text: #0b0d11;
   --bm-btn-bg: rgba(255, 255, 255, 0.04);
-  --bm-btn-hover: rgba(255, 255, 255, 0.09);
-  --bm-shadow: 0 28px 80px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(148, 163, 184, 0.12);
+  --bm-btn-hover: rgba(255, 255, 255, 0.08);
+  --bm-badge-bg: rgba(148, 163, 184, 0.12);
+  --bm-shadow: 0 28px 80px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(148, 163, 184, 0.12);
   color-scheme: dark;
 }
 
 .byodb-modal {
-  width: min(510px, calc(100vw - 32px));
+  width: min(500px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
   background: var(--bm-bg);
   color: var(--bm-text);
   border: 1px solid var(--bm-border);
-  border-radius: 12px;
+  border-radius: 13px;
   box-shadow: var(--bm-shadow);
   padding: 20px 22px;
   font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
@@ -66,45 +70,26 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 14px;
-  margin-bottom: 16px;
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--bm-border);
 }
 
 .byodb-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   font-size: 10.5px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--bm-muted);
   margin-bottom: 5px;
 }
 
-.byodb-eyebrow-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #64748b;
-}
-.byodb-eyebrow-dot.is-active {
-  background: #10b981;
-  box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
-}
-
 .byodb-header h2 {
   margin: 0;
-  font-size: 16px;
+  font-size: 16.5px;
   font-weight: 650;
   letter-spacing: -0.015em;
   color: var(--bm-text);
-}
-
-.byodb-header p {
-  margin: 4px 0 0;
-  font-size: 12.5px;
-  line-height: 1.45;
-  color: var(--bm-muted);
 }
 
 .byodb-close {
@@ -126,15 +111,135 @@
   color: var(--bm-text);
 }
 
+/* 3-Card Radio Target Stack */
+.byodb-targets {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.byodb-target-card {
+  width: 100%;
+  text-align: left;
+  padding: 13px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--bm-border);
+  background: var(--bm-panel);
+  color: var(--bm-text);
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.byodb-target-card:hover {
+  border-color: var(--bm-border-strong);
+  background: var(--bm-btn-hover);
+}
+
+.byodb-target-card.is-selected {
+  border-color: var(--bm-border-strong);
+  background: var(--bm-bg);
+  box-shadow: inset 0 0 0 1px var(--bm-border-strong);
+}
+
+.byodb-target-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--bm-border);
+  background: var(--bm-bg);
+  color: var(--bm-muted);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.byodb-target-card.is-selected .byodb-target-icon {
+  color: var(--bm-text);
+  border-color: var(--bm-border-strong);
+}
+
+.byodb-target-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.byodb-target-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.byodb-target-title {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--bm-text);
+}
+
+.byodb-target-badge {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--bm-badge-bg);
+  color: var(--bm-muted);
+}
+
+.byodb-target-badge.is-green {
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  color: #10b981;
+}
+
+.byodb-target-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--bm-muted);
+}
+
+.byodb-radio {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: 1.5px solid var(--bm-border-strong);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+.byodb-radio-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--bm-text);
+}
+
+/* Expandable Postgres :8090 Setup Panel */
+.byodb-pg-panel {
+  padding: 13px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--bm-border);
+  background: var(--bm-panel);
+  margin-bottom: 14px;
+}
+
 .byodb-field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-bottom: 12px;
+  gap: 5px;
+  margin-bottom: 10px;
 }
 
 .byodb-label {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   color: var(--bm-text);
   display: flex;
@@ -148,112 +253,82 @@
   color: var(--bm-muted);
 }
 
-/* Override global .app double-ring focus */
 .byodb-backdrop .byodb-input {
   width: 100%;
   box-sizing: border-box;
-  height: 36px;
-  padding: 0 11px;
-  border-radius: 8px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 7px;
   border: 1px solid var(--bm-border-strong) !important;
-  background: var(--bm-panel) !important;
+  background: var(--bm-bg) !important;
   color: var(--bm-text) !important;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 12.5px;
+  font-size: 12px;
   outline: none !important;
   box-shadow: none !important;
-  transition: border-color 130ms ease, box-shadow 130ms ease;
 }
 
 .byodb-backdrop .byodb-input:focus {
   border-color: #64748b !important;
   box-shadow: 0 0 0 2px rgba(100, 116, 139, 0.22) !important;
-  outline: none !important;
 }
 
 .byodb-disclosure {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 0;
-  margin-bottom: 12px;
+  gap: 5px;
+  padding: 2px 0;
+  margin-bottom: 10px;
   border: 0;
   background: transparent;
   color: var(--bm-muted);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
   cursor: pointer;
 }
-.byodb-disclosure:hover {
-  color: var(--bm-text);
-}
+.byodb-disclosure:hover { color: var(--bm-text); }
 
-/* Terminal / Docker Compose Card */
 .byodb-terminal {
   border: 1px solid var(--bm-border);
-  border-radius: 9px;
+  border-radius: 8px;
   background: var(--bm-code-bg);
   overflow: hidden;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 
 .byodb-terminal-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 7px 11px;
-  background: var(--bm-panel);
+  padding: 6px 10px;
+  background: var(--bm-bg);
   border-bottom: 1px solid var(--bm-border);
-}
-
-.byodb-terminal-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
-  color: var(--bm-text);
-}
-
-.byodb-terminal-tag {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10px;
-  font-weight: 500;
-  padding: 1px 6px;
-  border-radius: 4px;
-  border: 1px solid var(--bm-border);
-  color: var(--bm-muted);
 }
 
 .byodb-copy-btn {
-  height: 24px;
-  padding: 0 9px;
-  border-radius: 6px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 5px;
   border: 1px solid var(--bm-border-strong);
   background: var(--bm-btn-bg);
   color: var(--bm-text);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 500;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  white-space: nowrap;
   cursor: pointer;
-  transition: background-color 120ms ease;
 }
-.byodb-copy-btn:hover {
-  background: var(--bm-btn-hover);
-}
+.byodb-copy-btn:hover { background: var(--bm-btn-hover); }
 
 .byodb-terminal-pre {
   margin: 0;
-  padding: 10px 12px;
+  padding: 8px 10px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 11px;
-  line-height: 1.48;
+  font-size: 10.5px;
+  line-height: 1.45;
   color: var(--bm-text);
   opacity: 0.88;
-  max-height: 138px;
+  max-height: 115px;
   overflow-y: auto;
   scrollbar-width: thin;
 }
@@ -262,80 +337,61 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--bm-muted);
-  margin-bottom: 14px;
   cursor: pointer;
 }
 .byodb-checkbox-row input {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   accent-color: #475569;
-  cursor: pointer;
 }
 
 .byodb-log {
-  padding: 9px 11px;
+  padding: 8px 10px;
   border-radius: 8px;
   border: 1px solid var(--bm-border);
   background: var(--bm-panel);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
-  line-height: 1.5;
+  line-height: 1.45;
   color: var(--bm-muted);
   margin-bottom: 12px;
 }
 
 .byodb-error {
   margin: 0 0 12px;
-  padding: 9px 11px;
+  padding: 8px 10px;
   border-radius: 8px;
   border: 1px solid rgba(239, 68, 68, 0.28);
   background: rgba(239, 68, 68, 0.08);
   color: #f87171;
-  font-size: 12px;
-  line-height: 1.4;
+  font-size: 11.5px;
 }
-.byodb-backdrop:not([data-theme="dark"]) .byodb-error {
-  color: #b91c1c;
-}
+.byodb-backdrop:not([data-theme="dark"]) .byodb-error { color: #b91c1c; }
 
 .byodb-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  justify-content: flex-end;
+  gap: 8px;
   padding-top: 12px;
   border-top: 1px solid var(--bm-border);
 }
 
-.byodb-footer-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-}
-
 .byodb-btn {
-  height: 33px;
+  height: 32px;
   padding: 0 13px;
   border-radius: 8px;
   border: 1px solid var(--bm-border-strong);
   background: var(--bm-btn-bg);
   color: var(--bm-text);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  white-space: nowrap;
-  transition: background-color 120ms ease, opacity 120ms ease;
 }
-.byodb-btn:hover:not(:disabled) {
-  background: var(--bm-btn-hover);
-}
-.byodb-btn:disabled {
-  opacity: 0.48;
-  cursor: default;
-}
+.byodb-btn:hover:not(:disabled) { background: var(--bm-btn-hover); }
+.byodb-btn:disabled { opacity: 0.48; cursor: default; }
 
 .byodb-btn-primary {
   border-color: var(--bm-primary-bg);
