@@ -9,17 +9,40 @@ import {
 } from "../../services/storage/storageAdapter.js";
 import "./developer-postgres-modal.css";
 
-const POSTGRES_TUNNEL_SNIPPET = `# 1. Start standalone Postgres container with persistent volume
-docker run -d --name sketchizi-pg \
-  -e POSTGRES_DB=sketchizi \
-  -e POSTGRES_USER=sketchizi \
-  -e POSTGRES_PASSWORD=sketchizi \
-  -p 5432:5432 \
-  -v sketchizi_pgdata:/var/lib/postgresql/data \
-  postgres:16-alpine
+const POSTGRES_LOCAL_SNIPPET = `# Recommended: local sidecar + Postgres (no tunnel needed)
+# 1. In the sketchizi-backend folder:
+cp .env.local.example .env      # optional: set your own DB password
+docker compose up -d --build
 
-# 2. Expose port 5432 to Render via ngrok (or Cloudflare Tunnel)
-ngrok tcp 5432`;
+# 2. Tick "Use local sidecar" below and use:  http://localhost:8090
+#    Postgres is never published to the network. If you need another
+#    device, tunnel port 8090 only. NEVER tunnel Postgres (5432).`;
+
+/** Returns an error message for obviously unusable URIs, or "" when the URI looks fine. */
+export function validateByodbUri(uri, usingSidecar) {
+  const value = String(uri || "").trim();
+  if (!value) return "";
+  if (/^jdbc:/i.test(value)) return "Use a postgresql:// URI, not a jdbc: URL.";
+  if (!/^postgres(ql)?:\/\//i.test(value)) return "The URI must start with postgresql://";
+  if (/\s/.test(value)) return "The URI contains a space. Percent-encode special characters in the password (space → %20, @ → %40, # → %23).";
+  let parsed;
+  try {
+    parsed = new URL(value.replace(/^postgres:\/\//i, "postgresql://"));
+  } catch {
+    return "That URI is not valid. Percent-encode special characters in the password (@ → %40, # → %23, / → %2F).";
+  }
+  if (!parsed.hostname) return "The URI is missing a host name.";
+  const host = parsed.hostname.toLowerCase();
+  const privateHost = host === "localhost" || host === "::1" || host === "[::1]" || /^127\./.test(host)
+    || /^10\./.test(host) || /^192\.168\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host) || /^169\.254\./.test(host);
+  if (privateHost && !usingSidecar) {
+    return "The hosted backend cannot reach localhost or private addresses. Use the local sidecar (http://localhost:8090) or a public tunnel/host.";
+  }
+  if (!privateHost && !usingSidecar && /(sketchizi:sketchizi@|:postgres@|:password@)/i.test(value)) {
+    return "This looks like a default password on a public address. Set a strong password before exposing Postgres.";
+  }
+  return "";
+}
 
 export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnected }) {
   const initial = getCustomBackendConfig();
@@ -62,7 +85,7 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
 
   const copySnippet = async () => {
     try {
-      await navigator.clipboard.writeText(POSTGRES_TUNNEL_SNIPPET);
+      await navigator.clipboard.writeText(POSTGRES_LOCAL_SNIPPET);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch { /* ignore */ }
@@ -93,6 +116,9 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
       return;
     }
 
+    const uriProblem = validateByodbUri(cleanDbUri, Boolean(cleanEndpoint));
+    if (uriProblem) { setError(uriProblem); return; }
+
     setBusy(true);
     setStatusLog([
       cleanEndpoint
@@ -106,7 +132,7 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
       });
       setStatusLog((prev) => [
         ...prev,
-        `✓ Connected to PostgreSQL (${health?.postgresVersion || "ready"})`,
+        `✓ Connected to PostgreSQL ${health?.postgresVersion || ""}${health?.latencyMs != null ? ` · ${health.latencyMs} ms` : ""}`.trim(),
         "Bootstrapping schema tables (projects, diagrams, files, tasks)…",
       ]);
       await CustomPostgresAdapter.bootstrap({
@@ -253,7 +279,7 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
                   <span className="byodb-target-title">Custom Postgres</span>
                   <span className="byodb-target-badge is-green">BYODB · ∞</span>
                 </div>
-                <p className="byodb-target-desc">Connect your Docker Postgres container (via tunnel) or any external Postgres URI.</p>
+                <p className="byodb-target-desc">Use the local Docker sidecar (no tunnel) or any external Postgres URI.</p>
               </div>
               <span className="byodb-radio" aria-hidden="true">
                 {selectedTarget === "custom_postgres" && <span className="byodb-radio-dot" />}
@@ -266,20 +292,20 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
               <div className="byodb-field">
                 <label className="byodb-label" htmlFor="byodb-uri">
                   <span>PostgreSQL Connection URI</span>
-                  <small>Routed via hosted backend</small>
+                  <small>Only needed with the hosted backend; not used with the local sidecar</small>
                 </label>
                 <input
                   id="byodb-uri"
                   className="byodb-input"
                   value={dbUri}
                   onChange={(e) => setDbUri(e.target.value)}
-                  placeholder="postgresql://sketchizi:sketchizi@0.tcp.in.ngrok.io:14321/sketchizi"
+                  placeholder="postgresql://user:password@db.example.com:5432/sketchizi?sslmode=require"
                 />
               </div>
 
               <button type="button" className="byodb-disclosure" onClick={() => setShowSidecarOverride((v) => !v)}>
                 <span>{showSidecarOverride ? "▾" : "▸"}</span>
-                <span>Optional: Use local backend sidecar URL instead</span>
+                <span>Recommended: use the local sidecar (no tunnel needed)</span>
               </button>
 
               {showSidecarOverride && (
@@ -296,12 +322,12 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
 
               <div className="byodb-terminal">
                 <div className="byodb-terminal-bar">
-                  <span>Spin up Postgres container + TCP tunnel</span>
+                  <span>Start Postgres + local sidecar</span>
                   <button type="button" className="byodb-copy-btn" onClick={copySnippet}>
                     {copied ? "✓ Copied" : "Copy Commands"}
                   </button>
                 </div>
-                <pre className="byodb-terminal-pre">{POSTGRES_TUNNEL_SNIPPET}</pre>
+                <pre className="byodb-terminal-pre">{POSTGRES_LOCAL_SNIPPET}</pre>
               </div>
 
               {hasLocalData && (

@@ -11,6 +11,7 @@ import { getCanvasBrowserTitle } from "../../features/files/documentTitle.js";
 import { getCommandPaletteShortcut } from "../../features/commands/platformShortcut.js";
 import { BROWSER_DRAFT_LABEL } from "../../features/workspace/tabCloudState.js";
 import { formatChapterShortLabel } from "../../features/workspace/chapterSequence.js";
+import { getDbSyncView } from "../../features/workspace/syncView.js";
 import { getActiveStorageMode, getCustomBackendConfig } from "../../services/storage/storageAdapter.js";
 
 const MENU_DEFINITIONS = [
@@ -291,6 +292,8 @@ export default function DesktopAppHeader({
   onSaveToCloud,
   isCloudDocument = false,
   cloudSaveState = "inactive",
+  cloudSaveRetryable = false,
+  cloudSaveRetryAt = 0,
   chapterNav = null,
   onNavigateChapter,
   onDownloadRecoveryBackup,
@@ -452,6 +455,28 @@ export default function DesktopAppHeader({
     };
   }, []);
   const isCustomPostgres = storageMode === "custom_postgres";
+  const [browserOnline, setBrowserOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine !== false));
+  const [retryTick, setRetryTick] = useState(0);
+  useEffect(() => {
+    const goOnline = () => setBrowserOnline(true);
+    const goOffline = () => setBrowserOnline(false);
+    window.addEventListener("online", goOnline);
+    window.addEventListener("offline", goOffline);
+    return () => { window.removeEventListener("online", goOnline); window.removeEventListener("offline", goOffline); };
+  }, []);
+  useEffect(() => {
+    if (!cloudSaveRetryAt) return undefined;
+    const timer = window.setInterval(() => setRetryTick((value) => value + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, [cloudSaveRetryAt]);
+  const dbSyncView = getDbSyncView({
+    saveState: cloudSaveState,
+    online: browserOnline,
+    retryable: cloudSaveRetryable,
+    retryInSec: cloudSaveRetryAt ? Math.max(1, Math.ceil((cloudSaveRetryAt - Date.now()) / 1000)) : null,
+    // retryTick only forces a re-render each second so the countdown stays current.
+    _tick: retryTick,
+  });
   const [isWorkspacePopoverOpen, setIsWorkspacePopoverOpen] = useState(false);
   const workspaceButtonRef = useRef(null);
   const activeWorkspaceTab = canvasTabs.find((tab) => tab.id === activeCanvasId);
@@ -713,26 +738,25 @@ export default function DesktopAppHeader({
     isCloudDocument ? (
       <button
         type="button"
-        className={`canvas-tab-db-pill is-synced is-${cloudSaveState}`}
-        onClick={(e) => { e.stopPropagation(); onSaveToCloud?.(); }}
-        disabled={cloudSaveState === "loading" || cloudSaveState === "saving"}
-        title={cloudSaveState === "error" ? "Sync failed — click to retry saving to Postgres" : "Auto-syncing live to your Docker Postgres container"}
+        className={`canvas-tab-db-pill is-synced is-${dbSyncView.tone}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (dbSyncView.action === "resolve") window.dispatchEvent(new CustomEvent("sketchizi:show-cloud-conflict"));
+          else onSaveToCloud?.();
+        }}
+        disabled={dbSyncView.disabled}
+        title={dbSyncView.title}
+        data-sync-state={dbSyncView.key}
       >
         <span className="canvas-tab-db-pill-dot" aria-hidden="true" />
-        <span>
-          {cloudSaveState === "saving" || cloudSaveState === "loading"
-            ? "Syncing…"
-            : cloudSaveState === "error" || cloudSaveState === "conflict"
-              ? "Retry DB"
-              : "Saved · Postgres"}
-        </span>
+        <span>{dbSyncView.label}</span>
       </button>
     ) : (
       <button
         type="button"
         className="canvas-tab-db-pill is-unsaved"
         onClick={(e) => { e.stopPropagation(); onSaveToCloud?.(); }}
-        title="Save this canvas directly to your connected Docker Postgres container"
+        title="Save this canvas to your connected Postgres database"
       >
         <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <ellipse cx="12" cy="5" rx="9" ry="3" />

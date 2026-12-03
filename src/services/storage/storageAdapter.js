@@ -102,7 +102,14 @@ export const CustomPostgresAdapter = {
     });
     if (res.status === 204) return null;
     const payload = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(payload?.error || `Postgres BYODB router error (${res.status})`);
+    if (!res.ok) {
+      const message = payload?.error || `Postgres BYODB router error (${res.status})`;
+      const error = new Error(payload?.hint ? `${message} ${payload.hint}` : message);
+      error.status = res.status;
+      error.code = payload?.code || "byodb_error";
+      error.payload = payload;
+      throw error;
+    }
     return payload;
   },
   healthCheck(opts) { return this.request("/api/health/db", opts); },
@@ -113,7 +120,8 @@ export const CustomPostgresAdapter = {
     if (diagramId) {
       return this.request(`/api/workspace/diagrams/${encodeURIComponent(diagramId)}`, {
         method: "PUT",
-        headers: revision ? { "If-Match": String(revision) } : {},
+        // The backend requires If-Match; never send a save without the revision it is based on.
+        headers: { "If-Match": String(revision ?? 1) },
         body: document,
       });
     }

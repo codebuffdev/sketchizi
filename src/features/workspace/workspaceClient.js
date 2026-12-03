@@ -125,7 +125,8 @@ async function request(path, { method = "GET", body, headers = {}, timeout } = {
     }
     if (!response.ok) {
       const payload = await response.json().catch(() => null);
-      const error = new Error(payload?.error || `Postgres BYODB request failed (${response.status}).`);
+      const baseMessage = payload?.error || `Postgres BYODB request failed (${response.status}).`;
+      const error = new Error(payload?.hint ? `${baseMessage} ${payload.hint}` : baseMessage);
       error.status = response.status;
       error.code = payload?.code || "workspace_request_failed";
       error.payload = payload;

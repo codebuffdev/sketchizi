@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSketchPersistence } from "../features/persistence/useSketchPersistence";
 import { createRevisionRegistry, sceneFingerprint, isRevisionConflict, classifyConflict } from "../features/workspace/cloudSaveGuard.js";
+import { isRetryableSaveError, nextRetryDelayMs } from "../features/workspace/syncView.js";
 import { useChapterNavigation, buildChapterEditorUrl } from "../features/workspace/useChapterNavigation.js";
 import { workspaceClient } from "../features/workspace/workspaceClient.js";
 import { createCloudDocument, sanitizeCloudAppState } from "../features/workspace/cloudDocument.js";
@@ -51,6 +52,10 @@ export function useDocumentPersistence({
   const cloudProjectId = cloudUrlParams.get("cloudProjectId") || "";
   const cloudSessionRef = useRef({ active: false, diagramId: "", projectId: "", revision: null, name: "" });
   const cloudSaveTimerRef = useRef(null);
+  // Automatic retry after a transport failure (tunnel/container down, offline). Backoff resets on success.
+  const cloudRetryTimerRef = useRef(null);
+  const cloudRetryAttemptRef = useRef(0);
+  const retryCloudSaveRef = useRef(null);
   const cloudSaveQueueRef = useRef(Promise.resolve());
   const cloudFlushImmediatelyRef = useRef(false);
   const cloudLoadStartedRef = useRef(false);
@@ -314,7 +319,19 @@ export function useDocumentPersistence({
         const known = cloudFingerprintsRef.current.get(session.diagramId) || {};
         cloudFingerprintsRef.current.set(session.diagramId, { ...known, queued: known.saved });
         if (!isRevisionConflict(error)) {
-          setCloudSaveState({ state: "error", error: error.message || "Could not save this cloud diagram." });
+          const retryable = isRetryableSaveError(error);
+          const delay = retryable ? nextRetryDelayMs(cloudRetryAttemptRef.current) : 0;
+          cloudRetryAttemptRef.current += 1;
+          setCloudSaveState({
+            state: "error",
+            error: error.message || "Could not save this cloud diagram.",
+            retryable,
+            retryAt: retryable ? Date.now() + delay : 0,
+          });
+          if (cloudRetryTimerRef.current) window.clearTimeout(cloudRetryTimerRef.current);
+          cloudRetryTimerRef.current = retryable
+            ? window.setTimeout(() => { cloudRetryTimerRef.current = null; retryCloudSaveRef.current?.(); }, delay)
+            : null;
           return;
         }
         // A 409 is not necessarily another session: it can be our own duplicate
@@ -373,6 +390,20 @@ export function useDocumentPersistence({
     queueSketchSave(api.getSceneElements?.() || [], api.getAppState?.() || {});
     cloudFlushImmediatelyRef.current = false;
   }, [apiRef, cloudDiagramId, queueSketchSave]);
+
+  retryCloudSaveRef.current = () => {
+    const api = apiRef.current;
+    if (!api || !cloudSessionRef.current.active || cloudDetachedRef.current) return;
+    cloudFlushImmediatelyRef.current = true;
+    queueSketchSave(api.getSceneElementsIncludingDeleted?.() || api.getSceneElements?.() || [], api.getAppState?.() || {});
+    cloudFlushImmediatelyRef.current = false;
+  };
+
+  useEffect(() => {
+    if (cloudSaveState.state !== "saved") return;
+    cloudRetryAttemptRef.current = 0;
+    if (cloudRetryTimerRef.current) { window.clearTimeout(cloudRetryTimerRef.current); cloudRetryTimerRef.current = null; }
+  }, [cloudSaveState.state]);
 
   // Move to another chapter of the same project. Flushes any pending cloud save first and
   // only records "last opened" - it never changes the chapter's sequence position.
@@ -542,15 +573,35 @@ export function useDocumentPersistence({
       queueSketchSave(api.getSceneElementsIncludingDeleted?.() || api.getSceneElements?.() || [], api.getAppState?.() || {});
       cloudFlushImmediatelyRef.current = false;
     };
+    const retryIfWaiting = () => {
+      const current = cloudSaveStateRef.current;
+      if (current.state === "error" && current.retryable) retryCloudSaveRef.current?.();
+    };
     const onVisibilityChange = () => {
       if (document.visibilityState === "hidden") flushPendingCloudSave();
+      else retryIfWaiting();
     };
+    // Warn before closing the tab while edits have not reached the database (a pagehide fetch is not reliable).
+    const onBeforeUnload = (event) => {
+      if (!cloudSessionRef.current.active || cloudDetachedRef.current) return;
+      if (!["pending", "saving", "error", "conflict"].includes(cloudSaveStateRef.current.state)) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    const onShowConflict = () => setCloudConflictDismissed(false);
     window.addEventListener("pagehide", flushPendingCloudSave);
+    window.addEventListener("online", retryIfWaiting);
+    window.addEventListener("beforeunload", onBeforeUnload);
+    window.addEventListener("sketchizi:show-cloud-conflict", onShowConflict);
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       window.removeEventListener("pagehide", flushPendingCloudSave);
+      window.removeEventListener("online", retryIfWaiting);
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      window.removeEventListener("sketchizi:show-cloud-conflict", onShowConflict);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       if (cloudSaveTimerRef.current) window.clearTimeout(cloudSaveTimerRef.current);
+      if (cloudRetryTimerRef.current) window.clearTimeout(cloudRetryTimerRef.current);
     };
   }, [apiRef, cloudDiagramId, queueSketchSave]);
 

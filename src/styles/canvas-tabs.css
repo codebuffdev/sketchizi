@@ -1631,6 +1631,30 @@ html[data-sketchizi-theme="dark"] .app .canvas-tab-rename-input::selection,
   color: #f87171;
 }
 
+.canvas-tab-db-pill.is-synced.is-busy {
+  border-color: rgba(100, 116, 139, 0.34);
+  background: rgba(100, 116, 139, 0.12);
+  color: #475569;
+  cursor: progress;
+}
+.canvas-tab-db-pill.is-synced.is-busy .canvas-tab-db-pill-dot { animation: canvas-tab-db-pulse 1s ease-in-out infinite; }
+.canvas-tab-db-pill.is-synced.is-offline {
+  border-color: rgba(217, 119, 6, 0.4);
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+}
+.canvas-tab-db-pill.is-synced.is-neutral {
+  border-color: rgba(100, 116, 139, 0.34);
+  background: rgba(100, 116, 139, 0.1);
+  color: #475569;
+}
+.app.theme-dark .canvas-tab-db-pill.is-synced.is-busy,
+.app.theme-dark .canvas-tab-db-pill.is-synced.is-neutral { color: #cbd5e1; }
+.app.theme-dark .canvas-tab-db-pill.is-synced.is-offline { color: #fbbf24; }
+.canvas-tab-db-pill.is-synced.is-error { border-color: rgba(239, 68, 68, 0.36); background: rgba(239, 68, 68, 0.12); color: #dc2626; }
+@keyframes canvas-tab-db-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .canvas-tab-db-pill.is-synced.is-busy .canvas-tab-db-pill-dot { animation: none; } }
+
 .canvas-tab-db-pill-dot {
   width: 6px;
   height: 6px;
