@@ -5,65 +5,82 @@ import {
   getCustomBackendConfig,
   saveCustomBackendConfig,
 } from "../../services/storage/storageAdapter.js";
-import { STORAGE_MODES, getTargetHealth, hasCustomBackendConfig, switchStorageTarget } from "../../services/storage/storageTargets.js";
-import { checkStorageTargetHealth } from "../../services/storage/storageHealth.js";
+import { STORAGE_MODES, switchStorageTarget } from "../../services/storage/storageTargets.js";
 import { useStorageTarget } from "../../services/storage/useStorageTarget.js";
-import { describeTargetStatus } from "./storageTargetStatus.js";
 import "./developer-postgres-modal.css";
 
 export const DEFAULT_SIDECAR_URL = "http://localhost:8090";
 
-const POSTGRES_LOCAL_SNIPPET = `# Recommended: local sidecar + Postgres (no tunnel needed)
-# 1. In the sketchizi-backend repo folder (it contains docker-compose.yml):
-cp .env.local.example .env      # then set GROQ_API_KEY (required) and optionally the DB password
-docker compose up -d --build    # Postgres 16 + sidecar, data in ./sketchizi-pgdata
+const POSTGRES_LOCAL_SNIPPET = `# Local sidecar + Postgres (no tunnel needed)
+# 1. In the sketchizi-backend folder (contains docker-compose.yml):
+cp .env.local.example .env      # configure required env vars & optional DB password
+docker compose up -d --build    # Postgres + sidecar container
 curl http://localhost:8090/actuator/health
 
-# 2. Use the local sidecar below with:  http://localhost:8090
-#    Postgres is never published to the network. If you need another
-#    device, tunnel port 8090 only. NEVER tunnel Postgres (5432).`;
+# 2. Local sidecar URL: http://localhost:8090`;
 
-/** Returns an error message for obviously unusable URIs, or "" when the URI looks fine. */
+/** Returns an error message for unusable URIs, or "" when the URI looks valid. */
 export function validateByodbUri(uri, usingSidecar) {
   const value = String(uri || "").trim();
-  if (!value) return "";
-  if (/^jdbc:/i.test(value)) return "Use a postgresql:// URI, not a jdbc: URL.";
+  if (!value) return "Enter a PostgreSQL connection URI (postgresql://...).";
+  if (/^jdbc:/i.test(value)) return "Use a postgresql:// URI rather than a jdbc: URL.";
   if (!/^postgres(ql)?:\/\//i.test(value)) return "The URI must start with postgresql://";
-  if (/\s/.test(value)) return "The URI contains a space. Percent-encode special characters in the password (space → %20, @ → %40, # → %23).";
+  if (/\s/.test(value)) return "The URI contains whitespace. Percent-encode special password characters (e.g., @ -> %40, # -> %23, space -> %20).";
   let parsed;
   try {
     parsed = new URL(value.replace(/^postgres:\/\//i, "postgresql://"));
   } catch {
-    return "That URI is not valid. Percent-encode special characters in the password (@ → %40, # → %23, / → %2F).";
+    return "Could not parse the PostgreSQL URI. Check host, port, database name, and percent-encoded password characters.";
   }
-  if (!parsed.hostname) return "The URI is missing a host name.";
+  if (!parsed.hostname) return "The PostgreSQL URI is missing a host name.";
   const host = parsed.hostname.toLowerCase();
   const privateHost = host === "localhost" || host === "::1" || host === "[::1]" || /^127\./.test(host)
     || /^10\./.test(host) || /^192\.168\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host) || /^169\.254\./.test(host);
   if (privateHost && !usingSidecar) {
-    return "The hosted backend cannot reach localhost or private addresses. Use the local sidecar (http://localhost:8090) or a public tunnel/host.";
-  }
-  if (!privateHost && !usingSidecar && /(sketchizi:sketchizi@|:postgres@|:password@)/i.test(value)) {
-    return "This looks like a default password on a public address. Set a strong password before exposing Postgres.";
+    return "Hosted backend routing cannot reach localhost or private LAN addresses directly. Use the Local Sidecar mode (e.g., http://localhost:8090) or a reachable public host.";
   }
   return "";
+}
+
+function buildFailureHints(err, { isSidecar, cleanEndpoint, cleanDbUri }) {
+  const raw = String(err?.message || "");
+  if (isSidecar) {
+    return [
+      raw || `Could not reach the local sidecar at ${cleanEndpoint || DEFAULT_SIDECAR_URL}.`,
+      "Hint: Confirm the sidecar container is running (`docker compose up -d --build`) and responds on `/actuator/health` or `/api/health/db`.",
+    ];
+  }
+  return [
+    raw || "Could not verify connection to the external PostgreSQL target.",
+    cleanDbUri
+      ? "Hint: Verify host/port reachability, TLS/SSL parameters (such as `?sslmode=require`), and percent-encoding for special characters in credentials."
+      : "Hint: Provide a valid `postgresql://` connection URI.",
+  ];
 }
 
 export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnected }) {
   const initial = getCustomBackendConfig();
   const { mode: activeMode } = useStorageTarget();
-  const customConfigured = hasCustomBackendConfig();
-  const [selectedTarget, setSelectedTarget] = useState(activeMode);
-  const [dbUri, setDbUri] = useState(initial.dbUri || "");
-  const [showSidecarOverride, setShowSidecarOverride] = useState(Boolean(initial.url) || !initial.dbUri);
+  const isDevCustomActive = activeMode === STORAGE_MODES.CUSTOM;
+
+  const [connMode, setConnMode] = useState(() => (initial.dbUri && !initial.url ? "uri" : "sidecar"));
   const [endpoint, setEndpoint] = useState(initial.url || DEFAULT_SIDECAR_URL);
-  // Migration is explicit: it is OFF unless the person ticks it. Switching storage never copies or moves data.
+  const [dbUri, setDbUri] = useState(initial.dbUri || "");
   const [migrateLocal, setMigrateLocal] = useState(false);
   const [hasLocalData, setHasLocalData] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [verifiedSignature, setVerifiedSignature] = useState("");
+  const [verifiedHealth, setVerifiedHealth] = useState(null);
   const [statusLog, setStatusLog] = useState([]);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+
+  const isSidecar = connMode === "sidecar";
+  const cleanEndpoint = isSidecar ? endpoint.trim().replace(/\/+$/, "") : "";
+  const cleanDbUri = !isSidecar ? dbUri.trim() : "";
+  const currentSignature = `${connMode}|${cleanEndpoint}|${cleanDbUri}`;
+  const isVerified = Boolean(verifiedSignature) && verifiedSignature === currentSignature;
 
   useEffect(() => {
     let mounted = true;
@@ -79,14 +96,8 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
   }, []);
 
   useEffect(() => {
-    // Read-only probe so the Custom Postgres card can show whether a saved connection is reachable.
-    if (customConfigured) checkStorageTargetHealth(STORAGE_MODES.CUSTOM);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
     const onKey = (e) => {
-      if (e.key === "Escape" && !busy) {
+      if (e.key === "Escape" && !busy && !verifying) {
         e.preventDefault();
         e.stopPropagation();
         onClose?.();
@@ -94,7 +105,7 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [busy, onClose]);
+  }, [busy, verifying, onClose]);
 
   const copySnippet = async () => {
     try {
@@ -104,91 +115,122 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
     } catch { /* ignore */ }
   };
 
-  const handleApplyTarget = async (e) => {
-    e.preventDefault();
+  const handleVerifyConnection = async () => {
     setError("");
+    setVerifiedSignature("");
+    setVerifiedHealth(null);
 
-    if (selectedTarget === "local_browser" || selectedTarget === "neon_cloud") {
-      // Let writes already in flight finish against the target they were started for, then switch. No data moves.
-      setBusy(true);
-      try { await switchStorageTarget(selectedTarget); } finally { setBusy(false); }
-      onConnected?.({ mode: selectedTarget });
-      onClose?.();
-      return;
+    if (isSidecar) {
+      if (!cleanEndpoint) {
+        setError("Enter a local sidecar URL (e.g., http://localhost:8090) before verifying.");
+        return;
+      }
+      try {
+        new URL(cleanEndpoint);
+      } catch {
+        setError("Enter a valid sidecar URL (for example, http://localhost:8090).");
+        return;
+      }
+    } else {
+      const uriProblem = validateByodbUri(cleanDbUri, false);
+      if (uriProblem) {
+        setError(uriProblem);
+        return;
+      }
     }
 
-    const cleanDbUri = dbUri.trim();
-    const cleanEndpoint = showSidecarOverride ? endpoint.trim() : "";
-    if (!cleanDbUri && !cleanEndpoint) {
-      setError("Enter your PostgreSQL Connection URI (e.g. postgresql://sketchizi:sketchizi@host:port/sketchizi).");
-      return;
-    }
-
-    const uriProblem = validateByodbUri(cleanDbUri, Boolean(cleanEndpoint));
-    if (uriProblem) { setError(uriProblem); return; }
-
-    setBusy(true);
+    setVerifying(true);
     setStatusLog([
-      cleanEndpoint
-        ? `Connecting via sidecar (${cleanEndpoint})…`
-        : "Routing via hosted backend BYODB router to your Postgres container…",
+      isSidecar
+        ? `Probing local sidecar at ${cleanEndpoint}…`
+        : "Verifying PostgreSQL connection via BYODB router…",
     ]);
+
     try {
       const health = await CustomPostgresAdapter.healthCheck({
         overrideUrl: cleanEndpoint,
         overrideDbUri: cleanDbUri,
       });
+      setVerifiedHealth(health || { ok: true });
+      setVerifiedSignature(currentSignature);
       setStatusLog((prev) => [
         ...prev,
-        `✓ Connected to PostgreSQL ${health?.postgresVersion || ""}${health?.latencyMs != null ? ` · ${health.latencyMs} ms` : ""}`.trim(),
-        "Bootstrapping schema tables (projects, diagrams, files, tasks)…",
+        `✓ Connection verified${health?.postgresVersion ? ` (PostgreSQL ${health.postgresVersion})` : ""}${health?.latencyMs != null ? ` · ${health.latencyMs} ms` : ""}`.trim(),
+        health?.schemaCurrent === true
+          ? "✓ Schema is already up to date"
+          : "Ready to bootstrap missing schema tables on entry",
       ]);
-      // Only create missing tables; a schema that is already current is left completely untouched.
-      if (health?.schemaCurrent !== true) {
+    } catch (err) {
+      const hints = buildFailureHints(err, { isSidecar, cleanEndpoint, cleanDbUri });
+      setError(hints.join(" "));
+      setStatusLog((prev) => [...prev, "✕ Connection verification failed"]);
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  const handleSwitchStandardTarget = async (targetMode) => {
+    if (busy || verifying) return;
+    setError("");
+    setBusy(true);
+    try {
+      await switchStorageTarget(targetMode);
+      onConnected?.({ mode: targetMode });
+      onClose?.();
+    } catch (err) {
+      setError(err?.message || "Could not switch storage target.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleEnterDeveloperMode = async (e) => {
+    e.preventDefault();
+    if (!isVerified) {
+      setError("Verify the connection first before entering Developer Mode (Custom DB).");
+      return;
+    }
+
+    setError("");
+    setBusy(true);
+    try {
+      if (verifiedHealth?.schemaCurrent !== true) {
+        setStatusLog((prev) => [...prev, "Ensuring schema tables exist (projects, diagrams, files, tasks)…"]);
         await CustomPostgresAdapter.bootstrap({
           overrideUrl: cleanEndpoint,
           overrideDbUri: cleanDbUri,
         });
+        setStatusLog((prev) => [...prev, "✓ Schema verified"]);
       }
-      setStatusLog((prev) => [...prev, "✓ Schema verified on your Postgres container"]);
 
       if (migrateLocal && hasLocalData) {
         const localTabs = await LocalBrowserAdapter.listWorkspaces();
         const localTasks = await LocalBrowserAdapter.listTasks();
-        setStatusLog((prev) => [...prev, "Copying from This Device (IndexedDB) → Custom Postgres. Nothing is removed from This Device…"]);
+        setStatusLog((prev) => [...prev, "Copying selected local items → Custom Postgres (This Device data remains untouched)…"]);
         const projects = await CustomPostgresAdapter.request("/api/workspace/projects", {
           overrideUrl: cleanEndpoint,
           overrideDbUri: cleanDbUri,
         });
         const targetProject = (Array.isArray(projects) && projects[0]) || await CustomPostgresAdapter.request("/api/workspace/projects", {
           method: "POST",
-          body: { name: "Custom Postgres Workspace", description: "Migrated from browser storage" },
+          body: { name: "Developer Postgres Workspace", description: "Copied from This Device" },
           overrideUrl: cleanEndpoint,
           overrideDbUri: cleanDbUri,
         });
-        let migrated = 0;
-        let skipped = 0;
         for (const tab of localTabs || []) {
-          if (!tab?.snapshot?.elements?.length) { skipped += 1; continue; }
-          try {
-            await CustomPostgresAdapter.request("/api/workspace/diagrams", {
-              method: "POST",
-              body: {
-                projectId: targetProject.id,
-                name: tab.name || "Untitled",
-                format: "excalidraw",
-                document: tab.snapshot,
-              },
-              overrideUrl: cleanEndpoint,
-              overrideDbUri: cleanDbUri,
-            });
-            migrated += 1;
-          } catch (tabError) {
-            skipped += 1;
-            setStatusLog((prev) => [...prev, `! Could not migrate "${tab.name || "Untitled"}": ${tabError?.message || "unknown error"}`]);
-          }
+          if (!tab?.snapshot?.elements?.length) continue;
+          await CustomPostgresAdapter.request("/api/workspace/diagrams", {
+            method: "POST",
+            body: {
+              projectId: targetProject.id,
+              name: tab.name || "Untitled",
+              format: "excalidraw",
+              document: tab.snapshot,
+            },
+            overrideUrl: cleanEndpoint,
+            overrideDbUri: cleanDbUri,
+          });
         }
-        setStatusLog((prev) => [...prev, `✓ ${migrated} workspace tab${migrated === 1 ? "" : "s"} migrated${skipped ? ` (${skipped} empty or skipped)` : ""}`]);
         if (localTasks?.tasks?.length) {
           await CustomPostgresAdapter.request("/api/byodb/tasks", {
             method: "PUT",
@@ -197,15 +239,16 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
             overrideDbUri: cleanDbUri,
           });
         }
-        setStatusLog((prev) => [...prev, "✓ Local data migrated to your Postgres container"]);
+        setStatusLog((prev) => [...prev, "✓ Optional copy to Custom Postgres complete"]);
       }
 
       saveCustomBackendConfig({ url: cleanEndpoint, dbUri: cleanDbUri });
-      await switchStorageTarget("custom_postgres");
-      onConnected?.({ mode: "custom_postgres", url: cleanEndpoint, dbUri: cleanDbUri });
+      await switchStorageTarget(STORAGE_MODES.CUSTOM);
+      onConnected?.({ mode: STORAGE_MODES.CUSTOM, url: cleanEndpoint, dbUri: cleanDbUri });
       onClose?.();
     } catch (err) {
-      setError(err?.message || "Could not connect to your PostgreSQL container.");
+      const hints = buildFailureHints(err, { isSidecar, cleanEndpoint, cleanDbUri });
+      setError(hints.join(" "));
     } finally {
       setBusy(false);
     }
@@ -215,160 +258,162 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
     <div
       className="byodb-backdrop"
       data-theme={isDarkTheme ? "dark" : "light"}
-      onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose?.()}
+      onMouseDown={(e) => e.target === e.currentTarget && !busy && !verifying && onClose?.()}
     >
       <section className="byodb-modal" role="dialog" aria-modal="true" aria-labelledby="byodb-title">
         <div className="byodb-header">
           <div>
-            <div className="byodb-eyebrow">PRIMARY STORAGE TARGET</div>
-            <h2 id="byodb-title">Where should sketchizi save your work?</h2>
+            <div className="byodb-eyebrow">DEVELOPER MODE · CUSTOM POSTGRES</div>
+            <h2 id="byodb-title">Developer Mode (Custom DB) Wizard</h2>
           </div>
-          <button type="button" className="byodb-close" aria-label="Close dialog" disabled={busy} onClick={onClose}>×</button>
+          <button
+            type="button"
+            className="byodb-close"
+            aria-label="Close dialog"
+            disabled={busy || verifying}
+            onClick={onClose}
+          >×</button>
         </div>
 
-        <form onSubmit={handleApplyTarget}>
-          <div className="byodb-targets" role="radiogroup" aria-label="Primary storage target">
-            {/* Option 1: This Device */}
-            <button
-              type="button"
-              role="radio"
-              aria-checked={selectedTarget === "local_browser"}
-              className={`byodb-target-card${selectedTarget === "local_browser" ? " is-selected" : ""}`}
-              onClick={() => { setSelectedTarget("local_browser"); setError(""); }}
-            >
-              <div className="byodb-target-icon" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="3" y="4" width="18" height="12" rx="2" />
-                  <path d="M2 20h20" />
-                </svg>
-              </div>
-              <div className="byodb-target-body">
-                <div className="byodb-target-title-row">
-                  <span className="byodb-target-title">This Device</span>
-                  <span className="byodb-target-badge">IndexedDB</span>
-                  {(() => { const st = describeTargetStatus("local_browser", activeMode, getTargetHealth("local_browser"), customConfigured); return <span className={`byodb-target-status is-${st.tone}`}>{st.label}</span>; })()}
-                </div>
-                <p className="byodb-target-desc">Saved locally in this browser. Zero login, instant offline drafting.</p>
-              </div>
-              <span className="byodb-radio" aria-hidden="true">
-                {selectedTarget === "local_browser" && <span className="byodb-radio-dot" />}
-              </span>
-            </button>
-
-            {/* Option 2: Cloud */}
-            <button
-              type="button"
-              role="radio"
-              aria-checked={selectedTarget === "neon_cloud"}
-              className={`byodb-target-card${selectedTarget === "neon_cloud" ? " is-selected" : ""}`}
-              onClick={() => { setSelectedTarget("neon_cloud"); setError(""); }}
-            >
-              <div className="byodb-target-icon" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
-                </svg>
-              </div>
-              <div className="byodb-target-body">
-                <div className="byodb-target-title-row">
-                  <span className="byodb-target-title">Cloud</span>
-                  <span className="byodb-target-badge">Neon · Free / Pro</span>
-                  {(() => { const st = describeTargetStatus("neon_cloud", activeMode, getTargetHealth("neon_cloud"), customConfigured); return <span className={`byodb-target-status is-${st.tone}`}>{st.label}</span>; })()}
-                </div>
-                <p className="byodb-target-desc">Synced across devices via Google or GitHub login with cloud quotas.</p>
-              </div>
-              <span className="byodb-radio" aria-hidden="true">
-                {selectedTarget === "neon_cloud" && <span className="byodb-radio-dot" />}
-              </span>
-            </button>
-
-            {/* Option 3: Custom Postgres (BYODB) */}
-            <button
-              type="button"
-              role="radio"
-              aria-checked={selectedTarget === "custom_postgres"}
-              className={`byodb-target-card${selectedTarget === "custom_postgres" ? " is-selected" : ""}`}
-              onClick={() => { setSelectedTarget("custom_postgres"); setError(""); }}
-            >
-              <div className="byodb-target-icon" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <ellipse cx="12" cy="5" rx="9" ry="3" />
-                  <path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5" />
-                  <path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3" />
-                </svg>
-              </div>
-              <div className="byodb-target-body">
-                <div className="byodb-target-title-row">
-                  <span className="byodb-target-title">Custom Postgres</span>
-                  <span className="byodb-target-badge is-green">BYODB · ∞</span>
-                  {(() => { const st = describeTargetStatus("custom_postgres", activeMode, getTargetHealth("custom_postgres"), customConfigured); return <span className={`byodb-target-status is-${st.tone}`}>{st.label}</span>; })()}
-                </div>
-                <p className="byodb-target-desc">Use the local Docker sidecar (no tunnel) or any external Postgres URI.</p>
-              </div>
-              <span className="byodb-radio" aria-hidden="true">
-                {selectedTarget === "custom_postgres" && <span className="byodb-radio-dot" />}
-              </span>
-            </button>
+        <div className="byodb-pg-panel" style={{ marginBottom: 12 }}>
+          <div className="byodb-target-title-row">
+            <span className="byodb-target-title">How Developer Mode &amp; Isolation Work</span>
+            <span className="byodb-target-badge is-green">Isolated Target</span>
           </div>
-
-          <p className="byodb-switch-note">
-            Switching only changes where Sketchizi saves from now on. It never copies, moves or deletes data:
-            each target keeps its own workspaces, and you can switch back at any time. Tasks stay on this device in every mode.
+          <p className="byodb-target-desc" style={{ marginTop: 4 }}>
+            Standard mode stays <strong>This Device (IndexedDB) + Cloud (Neon)</strong> by default. Developer Mode routes
+            active workspace persistence to your Custom Postgres target with a distinct provider key and separate cache.
+            Existing Cloud and IndexedDB data is preserved without silent migration or deletion, and you can switch back anytime.
           </p>
+        </div>
 
-          {selectedTarget === "custom_postgres" && (
-            <div className="byodb-pg-panel">
+        {isDevCustomActive && (
+          <div className="byodb-pg-panel" style={{ marginBottom: 12 }}>
+            <div className="byodb-target-title-row">
+              <span className="byodb-target-title">Developer Mode is Currently Active</span>
+              <span className="byodb-target-status is-active">Custom Postgres</span>
+            </div>
+            <p className="byodb-target-desc" style={{ marginTop: 4, marginBottom: 10 }}>
+              Active target: <strong>{initial.url ? `Local Sidecar (${initial.url})` : "External PostgreSQL URI"}</strong>.
+              Switch back to return to standard storage without modifying any data.
+            </p>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className="byodb-btn"
+                disabled={busy || verifying}
+                onClick={() => handleSwitchStandardTarget(STORAGE_MODES.LOCAL)}
+              >
+                Switch to This Device (IndexedDB)
+              </button>
+              <button
+                type="button"
+                className="byodb-btn"
+                disabled={busy || verifying}
+                onClick={() => handleSwitchStandardTarget(STORAGE_MODES.CLOUD)}
+              >
+                Switch to Cloud (Neon)
+              </button>
+            </div>
+          </div>
+        )}
+
+        <form onSubmit={handleEnterDeveloperMode}>
+          <div className="byodb-pg-panel">
+            <div className="byodb-field">
+              <label className="byodb-label">
+                <span>Connection Source</span>
+                <small>{isVerified ? "Verified for current settings" : "Verification required before entering"}</small>
+              </label>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button
+                  type="button"
+                  className={`byodb-btn${isSidecar ? " byodb-btn-primary" : ""}`}
+                  disabled={busy || verifying}
+                  onClick={() => { setConnMode("sidecar"); setError(""); }}
+                >
+                  Local Sidecar
+                </button>
+                <button
+                  type="button"
+                  className={`byodb-btn${!isSidecar ? " byodb-btn-primary" : ""}`}
+                  disabled={busy || verifying}
+                  onClick={() => { setConnMode("uri"); setError(""); }}
+                >
+                  External PostgreSQL URI
+                </button>
+              </div>
+            </div>
+
+            {isSidecar ? (
+              <>
+                <div className="byodb-field">
+                  <label className="byodb-label" htmlFor="byodb-endpoint">
+                    <span>Local Sidecar URL</span>
+                    <small>Default: {DEFAULT_SIDECAR_URL}</small>
+                  </label>
+                  <input
+                    id="byodb-endpoint"
+                    className="byodb-input"
+                    value={endpoint}
+                    onChange={(e) => { setEndpoint(e.target.value); setError(""); }}
+                    placeholder={DEFAULT_SIDECAR_URL}
+                  />
+                </div>
+                <div className="byodb-terminal">
+                  <div className="byodb-terminal-bar">
+                    <span>Local sidecar quick start</span>
+                    <button type="button" className="byodb-copy-btn" onClick={copySnippet}>
+                      {copied ? "✓ Copied" : "Copy Commands"}
+                    </button>
+                  </div>
+                  <pre className="byodb-terminal-pre">{POSTGRES_LOCAL_SNIPPET}</pre>
+                </div>
+              </>
+            ) : (
               <div className="byodb-field">
                 <label className="byodb-label" htmlFor="byodb-uri">
                   <span>PostgreSQL Connection URI</span>
-                  <small>Only needed with the hosted backend; not used with the local sidecar</small>
+                  <small>postgresql://user:pass@host:5432/db</small>
                 </label>
                 <input
                   id="byodb-uri"
                   className="byodb-input"
                   value={dbUri}
-                  onChange={(e) => setDbUri(e.target.value)}
+                  onChange={(e) => { setDbUri(e.target.value); setError(""); }}
                   placeholder="postgresql://user:password@db.example.com:5432/sketchizi?sslmode=require"
                 />
               </div>
+            )}
 
-              <button type="button" className="byodb-disclosure" onClick={() => setShowSidecarOverride((v) => !v)}>
-                <span>{showSidecarOverride ? "▾" : "▸"}</span>
-                <span>Recommended: use the local sidecar (no tunnel needed)</span>
+            {hasLocalData && (
+              <label className="byodb-checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={migrateLocal}
+                  onChange={(e) => setMigrateLocal(e.target.checked)}
+                />
+                <span>
+                  Also copy existing This Device workspaces &amp; tasks to Custom Postgres on entry
+                  <small className="byodb-migrate-hint">Opt-in copy only; nothing is removed or migrated automatically.</small>
+                </span>
+              </label>
+            )}
+
+            <div style={{ marginTop: 10, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+              <button
+                type="button"
+                className="byodb-btn"
+                disabled={busy || verifying}
+                onClick={handleVerifyConnection}
+              >
+                {verifying ? "Verifying…" : isVerified ? "✓ Connection Verified" : "Verify Connection"}
               </button>
-
-              {showSidecarOverride && (
-                <div className="byodb-field">
-                  <input
-                    id="byodb-endpoint"
-                    className="byodb-input"
-                    value={endpoint}
-                    onChange={(e) => setEndpoint(e.target.value)}
-                    placeholder={DEFAULT_SIDECAR_URL}
-                  />
-                </div>
-              )}
-
-              <div className="byodb-terminal">
-                <div className="byodb-terminal-bar">
-                  <span>Start Postgres + local sidecar</span>
-                  <button type="button" className="byodb-copy-btn" onClick={copySnippet}>
-                    {copied ? "✓ Copied" : "Copy Commands"}
-                  </button>
-                </div>
-                <pre className="byodb-terminal-pre">{POSTGRES_LOCAL_SNIPPET}</pre>
-              </div>
-
-              {hasLocalData && (
-                <label className="byodb-checkbox-row">
-                  <input type="checkbox" checked={migrateLocal} onChange={(e) => setMigrateLocal(e.target.checked)} />
-                  <span>
-                    Migrate existing local workspaces &amp; tasks to this Postgres container
-                    <small className="byodb-migrate-hint">Optional copy: This Device (IndexedDB) → Custom Postgres. Off by default; nothing is deleted from This Device.</small>
-                  </span>
-                </label>
-              )}
+              <span className="byodb-target-desc">
+                {isVerified ? "Ready to enter Developer Mode" : "Step 1: Verify connectivity"}
+              </span>
             </div>
-          )}
+          </div>
 
           {statusLog.length > 0 && (
             <div className="byodb-log">
@@ -379,15 +424,21 @@ export default function DeveloperPostgresModal({ isDarkTheme, onClose, onConnect
           {error && <p className="byodb-error" role="alert">{error}</p>}
 
           <div className="byodb-footer">
-            <button type="button" className="byodb-btn" disabled={busy} onClick={onClose}>Cancel</button>
-            <button type="submit" className="byodb-btn byodb-btn-primary" disabled={busy || (selectedTarget === "custom_postgres" && !dbUri.trim() && !endpoint.trim())}>
-              {busy
-                ? "Connecting…"
-                : selectedTarget === "custom_postgres"
-                  ? "Test Connection & Activate"
-                  : selectedTarget === "neon_cloud"
-                    ? "Use Cloud Storage"
-                    : "Use This Device"}
+            <button
+              type="button"
+              className="byodb-btn"
+              disabled={busy || verifying}
+              onClick={onClose}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="byodb-btn byodb-btn-primary"
+              disabled={busy || verifying || !isVerified}
+              title={!isVerified ? "Verify connection first before entering Developer Mode" : "Enter Developer Mode (Custom DB)"}
+            >
+              {busy ? "Entering…" : "Enter Developer Mode (Custom DB)"}
             </button>
           </div>
         </form>

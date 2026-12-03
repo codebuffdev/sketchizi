@@ -2349,15 +2349,6 @@ function App() {
                 <span>Open Cloud File</span>
               </button>
             </div>
-            <div className="startup-canvas-byodb-footer">
-              <button
-                type="button"
-                className="startup-canvas-byodb-link"
-                onClick={() => { setStartupChooserOpen(false); setByodbModalOpen(true); }}
-              >
-                ⚡ Self-hosting? Connect a local Postgres container →
-              </button>
-            </div>
           </section>
         </div>
       )}

@@ -403,3 +403,49 @@
 @media (max-width: 820px) {
   .desktop-app-storage-pill > span:first-of-type { display: none; }
 }
+
+/* Minimalist Developer Mode trigger (icon-only in standard mode, explicit status badge when active) */
+.app.canvas-first-header .desktop-app-top-controls .desktop-app-developer-trigger {
+  position: static !important;
+  inset: auto !important;
+  transform: none !important;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: var(--top-control-size) !important;
+  min-width: var(--top-control-size) !important;
+  height: var(--top-control-size) !important;
+  min-height: var(--top-control-size) !important;
+  padding: 0 !important;
+  border: 1px solid var(--ui-border, #d8dce5) !important;
+  border-radius: var(--top-control-radius) !important;
+  background: var(--ui-surface-solid, #fff) !important;
+  color: var(--ui-text-muted, #64748b) !important;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.app.canvas-first-header .desktop-app-top-controls .desktop-app-developer-trigger:hover {
+  color: var(--ui-text, #252631) !important;
+  border-color: var(--ui-accent, var(--accent-primary)) !important;
+}
+.app.theme-dark.canvas-first-header .desktop-app-top-controls .desktop-app-developer-trigger {
+  border-color: rgb(148 163 184 / 18%) !important;
+  background: #161a22 !important;
+  color: #94a3b8 !important;
+}
+.app.theme-dark.canvas-first-header .desktop-app-top-controls .desktop-app-developer-trigger:hover {
+  color: #e6e9ef !important;
+}
+.app.canvas-first-header .desktop-app-top-controls .desktop-app-developer-trigger.is-custom_postgres {
+  width: auto !important;
+  padding: 0 11px !important;
+  border-color: rgb(16 185 129 / 45%) !important;
+  color: var(--ui-text, #0f172a) !important;
+}
+.app.theme-dark.canvas-first-header .desktop-app-top-controls .desktop-app-developer-trigger.is-custom_postgres {
+  color: #e6e9ef !important;
+}

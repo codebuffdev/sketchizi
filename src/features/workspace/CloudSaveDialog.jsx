@@ -14,7 +14,7 @@ export default function CloudSaveDialog({ initialName, onClose, onSave, isDarkTh
   const theme = isDarkTheme === undefined ? detectTheme() : isDarkTheme ? "dark" : "light";
   const storageMode = getActiveStorageMode();
   const isLocalPostgres = storageMode === "custom_postgres";
-  const [chooseDestination, setChooseDestination] = useState(() => !isLocalPostgres && storageMode === "local_browser" && !isAuthenticated);
+  const [chooseDestination, setChooseDestination] = useState(false);
   const [projects, setProjects] = useState([]);
   const [isAdmin, setIsAdmin] = useState(false);
   const [projectId, setProjectId] = useState("");

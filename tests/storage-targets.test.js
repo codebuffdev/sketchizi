@@ -411,6 +411,8 @@ test("migration is explicit: OFF by default, and switching code never migrates, 
   assert.match(modal, /useState\(false\)/);
   assert.doesNotMatch(modal, /\[migrateLocal, setMigrateLocal\] = useState\(true\)/);
   assert.match(modal, /if \(migrateLocal && hasLocalData\)/, "migration only runs when explicitly ticked");
+  assert.match(modal, /verifiedSignature/, "entering Developer Mode requires connection verification");
+  assert.match(modal, /disabled=\{busy \|\| verifying \|\| !isVerified\}/, "Enter Developer Mode CTA stays gated until verified");
 
   const store = readFileSync(new URL("../src/services/storage/storageTargets.js", import.meta.url), "utf8");
   assert.doesNotMatch(store, /^\s*import /m, "the store has no dependencies, so it cannot reach any data layer");

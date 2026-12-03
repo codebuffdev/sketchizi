@@ -151,32 +151,16 @@ function runNativeEditAction(pattern) {
   return false;
 }
 
-function StorageModeGlyph({ mode, isAuthenticated }) {
-  if (mode === "custom_postgres") {
-    return (
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <ellipse cx="12" cy="5" rx="9" ry="3" />
-        <path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5" />
-        <path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3" />
-      </svg>
-    );
-  }
-  if (isAuthenticated) {
-    return (
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
-      </svg>
-    );
-  }
+function DeveloperModeIcon() {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3" y="4" width="18" height="12" rx="2" />
-      <path d="M2 20h20" />
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <polyline points="16 18 22 12 16 6" />
+      <polyline points="8 6 2 12 8 18" />
     </svg>
   );
 }
 
-function StorageStatusPill({ isAuthenticated, onClick }) {
+function DeveloperModeTrigger({ onClick }) {
   const [mode, setMode] = useState(() => getActiveStorageMode());
   useEffect(() => {
     const sync = () => setMode(getActiveStorageMode());
@@ -188,33 +172,36 @@ function StorageStatusPill({ isAuthenticated, onClick }) {
     };
   }, []);
 
-  let label = "Local Browser";
-  let dot = false;
-  if (mode === "custom_postgres") {
+  const isDevCustom = mode === "custom_postgres";
+  let activeLabel = "";
+  if (isDevCustom) {
     const cfg = getCustomBackendConfig();
     if (cfg.url) {
       let port = ":8090";
       try { const u = new URL(cfg.url); if (u.port) port = `:${u.port}`; } catch { /* ignore */ }
-      label = `Local Postgres ${port}`;
+      activeLabel = `Dev · Postgres ${port}`;
     } else {
-      label = "Custom Postgres";
+      activeLabel = "Dev · Custom DB";
     }
-    dot = true;
-  } else if (isAuthenticated) {
-    label = "Neon Cloud";
   }
 
   return (
     <button
       type="button"
-      className={`desktop-app-storage-pill is-${mode}`}
+      className={`desktop-app-developer-trigger${isDevCustom ? " is-active is-custom_postgres" : ""}`}
       onClick={onClick}
-      title="Storage location — click to configure local Postgres or cloud sync"
-      aria-label={`Storage: ${label}. Click to configure`}
+      title={isDevCustom
+        ? `Developer Mode active (${activeLabel}) — click to manage or switch back to Cloud / This Device`
+        : "Developer Mode — Custom Postgres wizard"}
+      aria-label={isDevCustom ? `Developer Mode active: ${activeLabel}` : "Developer Mode"}
     >
-      <StorageModeGlyph mode={mode} isAuthenticated={isAuthenticated} />
-      <span>{label}</span>
-      {dot && <span className="desktop-app-storage-pill-dot" aria-hidden="true" />}
+      <DeveloperModeIcon />
+      {isDevCustom && (
+        <>
+          <span>{activeLabel}</span>
+          <span className="desktop-app-storage-pill-dot" aria-hidden="true" />
+        </>
+      )}
     </button>
   );
 }
@@ -1264,7 +1251,7 @@ export default function DesktopAppHeader({
       </div>
 
       <div className="desktop-app-top-controls">
-        <StorageStatusPill isAuthenticated={isAuthenticated} onClick={() => { setOpenMenu(null); onBeforeOpenPanel?.(); onOpenByodbModal?.(); }} />
+        <DeveloperModeTrigger onClick={() => { setOpenMenu(null); onBeforeOpenPanel?.(); onOpenByodbModal?.(); }} />
         {!activeIsTodoTab && canvasApi && (
           <CanvasZoomControl
             api={canvasApi}
