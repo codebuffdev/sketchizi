@@ -87,7 +87,7 @@ test("ToolOptionsDock wires Icon Appearance: hook before the early return, trigg
   assert.match(dock, /\{iconSelection && <DockGroup label="Icon appearance">/);
   assert.match(dock, /aria-label="Icon appearance"[^>]*aria-haspopup="dialog"|aria-haspopup="dialog"[^>]*aria-label="Icon appearance"/);
   assert.match(dock, /role="dialog" aria-label="Icon appearance"/);
-  assert.match(dock, /<IconAppearancePanel appearance=\{iconAppearance\} \/>/);
+  assert.match(dock, /<IconAppearancePanel appearance=\{iconAppearance\} onClose=\{closeIconPanel\} \/>/);
   // The popover is a portal, so it must not be treated as an outside click / Escape-clears-selection.
   assert.match(dock, /sk-icon-appearance-popover/);
 });
@@ -99,9 +99,9 @@ test("icon-only selection hides element stroke/fill/opacity groups but keeps lay
   assert.match(dock, /Shape modifiers & layers/);
 });
 
-test("panel styles ship with the dock popover (shared format-option primitives are restated)", () => {
+test("panel styles ship with the dock popover (the inspector's own primitives are styled)", () => {
   const css = read("styles/icon-appearance.css");
-  for (const selector of [".sk-icon-appearance-popover", ".sk-tool-icon-appearance-trigger", ".sk-icon-appearance-popover .format-option-button"]) {
+  for (const selector of [".sk-icon-appearance-popover", ".sk-tool-icon-appearance-trigger", ".ia-mode"]) {
     assert.ok(css.includes(selector), `${selector} must be styled`);
   }
 });

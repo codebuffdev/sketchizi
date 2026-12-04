@@ -14,6 +14,8 @@ import { applyAlignmentToSelection } from "../../utils/alignElements.js";
 import { commitStyleScene } from "../../features/canvas/styleOnlyUpdate.js";
 import { useIconAppearance } from "../../features/icon-library/styling/useIconAppearance.js";
 import { deriveIconDockState } from "../../features/icon-library/styling/iconDockState.js";
+import { iconScreenRect } from "../../features/icon-library/styling/iconInspectorPosition.js";
+import useIconInspectorPlacement from "../../features/icon-library/styling/useIconInspectorPlacement.js";
 import IconAppearancePanel from "./IconAppearancePanel.jsx";
 
 // Clicking a swatch must never blur the text editor: blur fires before click and
@@ -394,7 +396,6 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const alignMenuRef = useRef(null);
   const alignPresence = usePresence(alignPopoverOpen, 130);
   const [iconPanelOpen, setIconPanelOpen] = useState(false);
-  const [iconPanelPosition, setIconPanelPosition] = useState(null);
   const iconTriggerRef = useRef(null);
   const iconPanelRef = useRef(null);
   const iconPanelPresence = usePresence(iconPanelOpen, 130);
@@ -553,17 +554,13 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
         !iconTriggerRef.current?.contains(event.target) &&
         !iconPanelRef.current?.contains(event.target)) {
         setIconPanelOpen(false);
-      } else if (event.type === "resize") {
-        setIconPanelOpen(false);
       }
     };
     document.addEventListener("pointerdown", close, true);
     document.addEventListener("keydown", close, true);
-    window.addEventListener("resize", close, true);
     return () => {
       document.removeEventListener("pointerdown", close, true);
       document.removeEventListener("keydown", close, true);
-      window.removeEventListener("resize", close, true);
     };
   }, [iconPanelOpen]);
   const selectedFromProps = selectedElements.filter((element) => element && !element.isDeleted && !element.deleted);
@@ -583,6 +580,12 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   // return below. `hasTargets` is true only for styleable icons (library images, resource-card
   // icons, editable template icons, System Design nodes), never for ordinary shapes or text.
   const iconAppearance = useIconAppearance({ apiRef, selectedElements: selected, canvasRevision });
+  // The Icon Appearance inspector floats beside the selected icon. The anchor is re-derived from the live
+  // scene transform on every render, so it follows pan / zoom / drag and re-places itself near viewport edges.
+  const iconInspectorAnchor = iconPanelOpen && iconAppearance.hasTargets ? iconScreenRect(iconAppearance.targetElements, appState) : null;
+  const iconInspectorPlacement = useIconInspectorPlacement({ open: iconPanelOpen, anchor: iconInspectorAnchor, panelRef: iconPanelRef });
+  // Selecting something with no Essential icon in it closes the inspector (and it is never offered there).
+  useEffect(() => { if (iconPanelOpen && !iconAppearance.hasTargets) setIconPanelOpen(false); }, [iconPanelOpen, iconAppearance.hasTargets]);
   const previousSelectionKeyRef = useRef(selectionKey);
   const activeTool = String(appState.activeTool?.type || "selection").toLowerCase();
   useEffect(() => {
@@ -940,12 +943,9 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   };
 
   const openIconPanel = () => {
-    if (iconPanelOpen) { setIconPanelOpen(false); return; }
-    const rect = iconTriggerRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    setIconPanelPosition({ left: rect.left + rect.width / 2, bottom: window.innerHeight - rect.top + 10 });
-    setIconPanelOpen(true);
+    setIconPanelOpen((open) => !open);
   };
+  const closeIconPanel = () => { setIconPanelOpen(false); iconTriggerRef.current?.focus(); };
 
   const setOpacityFromPointer = (event) => {
     const rect = opacityRef.current?.getBoundingClientRect();
@@ -1195,11 +1195,13 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
               <circle cx="7.5" cy="11" r="1" /><circle cx="10.5" cy="7.5" r="1" /><circle cx="15" cy="7.5" r="1" />
             </svg>
           </button>
-          {iconPanelPresence.mounted && iconPanelPosition && createPortal(
+          {iconPanelPresence.mounted && createPortal(
             <div ref={iconPanelRef} className={`sk-icon-appearance-popover${iconPanelPresence.closing ? " is-closing" : ""}`}
-              role="dialog" aria-label="Icon appearance" onMouseDown={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}
-              style={{ position: "fixed", left: iconPanelPosition.left, bottom: iconPanelPosition.bottom }}>
-              <IconAppearancePanel appearance={iconAppearance} />
+              role="dialog" aria-label="Icon appearance" data-placement={iconInspectorPlacement?.placement} onMouseDown={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}
+              style={iconInspectorPlacement
+                ? { position: "fixed", left: iconInspectorPlacement.left, top: iconInspectorPlacement.top, maxHeight: iconInspectorPlacement.maxHeight, maxWidth: iconInspectorPlacement.maxWidth }
+                : { position: "fixed", left: 0, top: 0, visibility: "hidden" }}>
+              <IconAppearancePanel appearance={iconAppearance} onClose={closeIconPanel} />
             </div>,
             document.querySelector(".app") || document.body,
           )}

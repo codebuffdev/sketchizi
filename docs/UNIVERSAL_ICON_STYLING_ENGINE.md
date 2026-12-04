@@ -36,3 +36,11 @@ Size, node-count and depth limits apply. On any failure the element is left unch
 * `<use>` that supplies inherited paint, `pattern` paint, `context-fill/stroke`, CSS at-rules and complex CSS selectors carrying colour are reported as unsupported.
 * A gradient shared by a fill and a stroke with different Duotone colours is unsupported.
 * Raster tinting is best-effort and never presented as vector recolouring.
+
+## Icon Appearance inspector (Essential icons only)
+The dock's Icon Appearance trigger opens a floating inspector (`IconAppearancePanel`, portalled by `ToolOptionsDock`) that is placed beside the selected icon.
+* **Eligibility** is unchanged and category-based (`isEssentialIconData`); for any selection without an Essential icon the trigger, the inspector and the eligibility footer do not exist (no disabled controls).
+* **Adaptive layout** (`iconInspectorModel.inspectorLayout`): Original = header + original state; Monochrome = one colour control + opacity; Duotone = two colour controls + Swap + opacity. Hidden controls are not rendered. Original shows opacity only when the icon already has a non-100% opacity.
+* **Positioning** (`iconInspectorPosition.placeInspector`, `useIconInspectorPlacement`): right, left, below, above of the icon's live screen rect (pan / zoom / rotation aware); clamped to the viewport, avoids the Tool Options dock, scrolls instead of clipping on small screens; re-placed on resize and when the panel height changes between modes.
+* **Commits** go through the existing `useIconAppearance.apply` -> `iconCanvasAdapter` path (one undo step each). Colours, mode and presets commit immediately; the opacity slider shows its value live and commits on release (presets commit immediately), so a drag is one undo step.
+* Closing the inspector never discards style: it is stored on the element, not in the panel.

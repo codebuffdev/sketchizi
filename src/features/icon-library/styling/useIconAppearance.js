@@ -70,5 +70,5 @@ export function useIconAppearance({ apiRef, selectedElements, canvasRevision }) 
 
   const reset = useCallback(() => apply({ mode: "original", primaryColor: null, secondaryColor: null, opacity: 100 }), [apply]);
 
-  return { hasTargets: targets.length > 0, targetCount: targets.length, style, capabilities, message, busy, apply, reset };
+  return { hasTargets: targets.length > 0, targetCount: targets.length, targetElements: targets.map((t) => t.element), style, capabilities, message, busy, apply, reset };
 }
