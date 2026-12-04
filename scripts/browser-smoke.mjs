@@ -141,13 +141,18 @@ try {
     const box = await candidate.boundingBox();
     if (!box) throw new Error("System Design node has no hit area.");
     const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-    await blank.page.evaluate(({ x, y }) => {
+    await blank.page.evaluate(() => {
       const host = document.querySelector('[data-testid="system-design-studio"]')?.parentElement?.querySelector(".excalidraw");
       if (!host) throw new Error("System Design Excalidraw host is unavailable.");
       host.dispatchEvent(new PointerEvent("pointerleave"));
-      requestAnimationFrame(() => host.dispatchEvent(new PointerEvent("pointermove", {
+    });
+    await blank.page.waitForFunction(() => !document.querySelector(".sd-node.is-hovered"));
+    await blank.page.evaluate(({ x, y }) => {
+      const host = document.querySelector('[data-testid="system-design-studio"]')?.parentElement?.querySelector(".excalidraw");
+      if (!host) throw new Error("System Design Excalidraw host is unavailable.");
+      host.dispatchEvent(new PointerEvent("pointermove", {
         bubbles: true, clientX: x, clientY: y, pointerType: "mouse",
-      })));
+      }));
     }, point);
     await blank.page.waitForFunction(() => document.querySelector(".sd-node.is-hovered"));
     const hovered = blank.page.locator(".sd-node.is-hovered").first();
