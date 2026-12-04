@@ -131,6 +131,12 @@ test("existing shape-formatting protection for library images is untouched; icon
   assert.match(toolbar, /IconAppearancePanel/);
 });
 
+test("the canvas mounts the contextual formatting toolbar so icon appearance is reachable", () => {
+  const canvas = read("components/app/SketchiziCanvas.jsx");
+  assert.match(canvas, /import ContextualFormattingToolbar from "\.\/ContextualFormattingToolbar"/);
+  assert.match(canvas, /<ContextualFormattingToolbar apiRef=\{apiRef\} canvasRootRef=\{canvasRootRef\} canvasRevision=\{canvasRevision\} selectedElements=\{selectedElements\} canEdit=\{canEdit && !viewModeEnabled\}/);
+});
+
 test("the engine contains no regex-based SVG recolouring (structured parsing only)", () => {
   for (const file of ["svgRecolorEngine.js", "svgDuotoneEngine.js"]) {
     const src = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
