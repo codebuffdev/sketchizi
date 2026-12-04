@@ -191,8 +191,8 @@ function DeveloperModeTrigger({ onClick }) {
       className={`desktop-app-developer-trigger${isDevCustom ? " is-active is-custom_postgres" : ""}`}
       onClick={onClick}
       title={isDevCustom
-        ? `Developer Mode active (${activeLabel}) — click to manage or switch back to Cloud / This Device`
-        : "Developer Mode — Custom Postgres wizard"}
+        ? `Developer Mode active (${activeLabel}) — click to open the Studio Inspector`
+        : "Developer Mode — Studio Inspector"}
       aria-label={isDevCustom ? `Developer Mode active: ${activeLabel}` : "Developer Mode"}
     >
       <DeveloperModeIcon />

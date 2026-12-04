@@ -407,7 +407,7 @@ test("target status chips show which target is active, configured and reachable"
 });
 
 test("migration is explicit: OFF by default, and switching code never migrates, clears or deletes", () => {
-  const modal = readFileSync(new URL("../src/features/workspace/DeveloperPostgresModal.jsx", import.meta.url), "utf8");
+  const modal = readFileSync(new URL("../src/features/workspace/DeveloperStudioInspector.jsx", import.meta.url), "utf8");
   assert.match(modal, /useState\(false\)/);
   assert.doesNotMatch(modal, /\[migrateLocal, setMigrateLocal\] = useState\(true\)/);
   assert.match(modal, /if \(migrateLocal && hasLocalData\)/, "migration only runs when explicitly ticked");
@@ -426,4 +426,33 @@ test("tasks stay device-local and are shared by all storage modes: the task stor
   const tasks = readFileSync(new URL("../src/features/tasks/taskStore.js", import.meta.url), "utf8");
   assert.doesNotMatch(tasks, /storageTargets|storageAdapter|workspaceClient/);
   assert.match(tasks, /sketchizi\.taskManager\.v1/);
+});
+
+test("Developer Studio Inspector is docked (non-modal), orders sources correctly and has no provider presets", () => {
+  const src = readFileSync(new URL("../src/features/workspace/DeveloperStudioInspector.jsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../src/features/workspace/developer-studio-inspector.css", import.meta.url), "utf8");
+  assert.doesNotMatch(src + css, /byodb-backdrop|byodb-modal|backdrop-filter/, "no centered pop-up, dimming or blur");
+  assert.match(src, /aria-modal="false"/);
+  assert.match(css, /\.byodb-inspector[\s\S]*?right: 0;[\s\S]*?width: min\(450px, 100vw\)/);
+  assert.ok(src.indexOf("Public External PostgreSQL URI") < src.indexOf("<strong>Local Sidecar</strong>"), "Option 1 precedes Option 2");
+  assert.match(src, /initial\.url && !initial\.dbUri \? "sidecar" : "uri"/, "public URI is the default source");
+  assert.doesNotMatch(src, /Neon preset|Supabase|preset/i, "no provider preset chips");
+  assert.match(src, /docker compose up -d --build/);
+  assert.match(src, /How Developer Mode &amp; Isolation Work/);
+  assert.match(src, /Switch to This Device \(IndexedDB\)/);
+  assert.match(src, /Switch to Cloud \(Neon\)/);
+  assert.match(src, /CustomPostgresAdapter\.healthCheck\(\{ overrideUrl: cleanEndpoint, overrideDbUri: cleanDbUri \}\)/);
+});
+
+test("public URI validation rejects private hosts with a pointer to Option 2 and flags unencoded characters", async () => {
+  const { validateByodbUri, maskDbUri, buildHealthSteps } = await import("../src/features/workspace/developerInspectorModel.js");
+  assert.equal(validateByodbUri("postgresql://u:p@db.example.com:5432/app?sslmode=require", false), "");
+  for (const host of ["localhost", "127.0.0.1", "10.0.0.5", "192.168.1.9", "172.16.0.2"]) {
+    assert.match(validateByodbUri(`postgresql://u:p@${host}:5432/app`, false), /Option 2/);
+  }
+  assert.equal(validateByodbUri("postgresql://u:p@localhost:5432/app", true), "");
+  assert.match(validateByodbUri("postgresql://u:p#1@db.example.com/app", false), /%23/);
+  assert.match(validateByodbUri("postgresql://u:p@ss@db.example.com/app", false), /%40/);
+  assert.equal(maskDbUri("postgresql://u:secret@db.example.com/app"), "postgresql://u:••••••••@db.example.com/app");
+  assert.equal(buildHealthSteps({ postgresVersion: "16", latencyMs: 12, schemaReady: true }, { isSidecar: true, target: "x" }).every((s) => s.state === "ok"), true);
 });

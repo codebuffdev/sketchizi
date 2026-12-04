@@ -59,7 +59,7 @@ import { findDuplicateTabName } from "./features/workspace/tabLabel.js";
 import { resolveStorageMode } from "./features/canvas/imageImport/imageSizePolicy.js";
 import CloudOptimizeModal from "./features/canvas/imageImport/CloudOptimizeModal.jsx";
 const CloudSaveDialog = lazy(() => import("./features/workspace/CloudSaveDialog.jsx"));
-const DeveloperPostgresModal = lazy(() => import("./features/workspace/DeveloperPostgresModal.jsx"));
+const DeveloperStudioInspector = lazy(() => import("./features/workspace/DeveloperStudioInspector.jsx"));
 const StorageTargetNotice = lazy(() => import("./features/workspace/StorageTargetNotice.jsx"));
 import { isCloudSceneRestoring } from "./features/workspace/cloudSavePolicy.js";
 import { getSelectedAwsResource, updateAwsResource } from "./features/aws-resources/awsResourceService";
@@ -2538,7 +2538,7 @@ function App() {
       <CloudOptimizeModal prompt={cloudOptimizePrompt} isDarkTheme={isDarkTheme} onShrink={confirmCloudOptimize} onKeepLocal={keepCloudLocalOnly} />
       {cloudSaveDialogOpen && <CloudSaveDialog isDarkTheme={isDarkTheme} initialName={cloudSessionRef.current.active && !cloudDetached ? (cloudSessionRef.current.name || "Cloud diagram") : (currentFile?.name || "Untitled drawing")} onClose={() => setCloudSaveDialogOpen(false)} onSave={saveDrawingToCloud} onOpenByodb={() => setByodbModalOpen(true)} />}
       <Suspense fallback={null}><StorageTargetNotice isDarkTheme={isDarkTheme} onOpenStorage={() => setByodbModalOpen(true)} /></Suspense>
-      {byodbModalOpen && <DeveloperPostgresModal isDarkTheme={isDarkTheme} onClose={() => setByodbModalOpen(false)} onConnected={(info) => showToast(info?.mode === "custom_postgres" ? "Connected to Custom Postgres" : info?.mode === "neon_cloud" ? "Switched to Cloud storage" : "Switched to This Device storage", "success")} />}
+      {byodbModalOpen && <Suspense fallback={null}><DeveloperStudioInspector isDarkTheme={isDarkTheme} onClose={() => setByodbModalOpen(false)} onConnected={(info) => showToast(info?.mode === "custom_postgres" ? "Connected to Custom Postgres" : info?.mode === "neon_cloud" ? "Switched to Cloud storage" : "Switched to This Device storage", "success")} /></Suspense>}
       {designStudioOpen && (
         <CreateDesignScreen
           isDarkTheme={isDarkTheme}
