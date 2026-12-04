@@ -1,6 +1,7 @@
 import { CaptureUpdateAction, convertToExcalidrawElements, restoreElements } from "@excalidraw/excalidraw";
 import { applyKubernetesResourcePatch, getKubernetesResourceDefinitionById, getKubernetesResourceDefinitionForIcon, getKubernetesResourceDefaults } from "../../kubernetesResourceDefinitions";
 import { logger } from "../../logging/logger";
+import { putCachedFiles } from "../workspace/binaryFileCache.js";
 
 export function createKubernetesResourceId() {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -82,7 +83,9 @@ export async function insertKubernetesResource({ api, icon, x, y, markRecentlyUs
     const svg = await response.text();
     const dataURL = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
 
-    api.addFiles([{ id: fileId, dataURL, mimeType: "image/svg+xml", created: Date.now(), lastRetrieved: Date.now() }]);
+    const fileData = { id: fileId, dataURL, mimeType: "image/svg+xml", created: Date.now(), lastRetrieved: Date.now() };
+    api.addFiles([fileData]);
+    putCachedFiles({ [fileId]: fileData }).catch(() => {});
 
     const rawElements = [
       withResourceData({
@@ -90,7 +93,7 @@ export async function insertKubernetesResource({ api, icon, x, y, markRecentlyUs
         strokeColor: "#d0d0d0", backgroundColor: "#ffffff", fillStyle: "solid",
         strokeWidth: 1, roughness: 0, roundness: { type: 3 },
       }, resource, "container"),
-      withResourceData({ type: "image", x: x + 18, y: y + 20, width: iconSize, height: iconSize, fileId }, resource, "icon"),
+      withResourceData({ type: "image", x: x + 18, y: y + 20, width: iconSize, height: iconSize, fileId, customData: { iconMetadata: { schemaVersion: 1, source: "kubernetes", iconId: resource.iconId, format: "svg", originalFileId: fileId }, iconStyle: { mode: "original", primaryColor: null, secondaryColor: null, opacity: 100 } } }, resource, "icon"),
       textElement(x + 96, y + 18, width - 114, properties.name, resource, "name", { fontSize: 19 }),
       textElement(x + 96, y + 54, width - 114, resourceDetails(definition, properties), resource, "details", { fontSize: 13 }),
     ];

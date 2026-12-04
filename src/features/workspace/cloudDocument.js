@@ -47,7 +47,7 @@ export function createCloudDocument({
   const availableFiles = api.getFiles?.() || {};
   const referencedFileIds = new Set(
     liveElements
-      .map((element) => element.fileId)
+      .flatMap((element) => [element.fileId, element.customData?.iconMetadata?.originalFileId])
       .filter((fileId) => typeof fileId === "string" && fileId.length > 0),
   );
   const files = {};

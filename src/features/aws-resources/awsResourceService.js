@@ -1,6 +1,7 @@
 import { CaptureUpdateAction, convertToExcalidrawElements, restoreElements } from "@excalidraw/excalidraw";
 import { getAwsResourceDefinitionForIcon, getAwsResourceDefinitionById, getAwsResourceDefaults } from "../../awsResourceDefinitions";
 import { logger } from "../../logging/logger";
+import { putCachedFiles } from "../workspace/binaryFileCache.js";
 
 function createResourceId() {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -93,13 +94,9 @@ export async function insertAwsResource({ api, icon, x, y, markRecentlyUsed }) {
     const svg = await response.text();
     const dataURL = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
 
-    api.addFiles([{
-      id: fileId,
-      dataURL,
-      mimeType: "image/svg+xml",
-      created: Date.now(),
-      lastRetrieved: Date.now(),
-    }]);
+    const fileData = { id: fileId, dataURL, mimeType: "image/svg+xml", created: Date.now(), lastRetrieved: Date.now() };
+    api.addFiles([fileData]);
+    putCachedFiles({ [fileId]: fileData }).catch(() => {});
 
     const rawElements = [
       withResourceData({
@@ -122,6 +119,7 @@ export async function insertAwsResource({ api, icon, x, y, markRecentlyUsed }) {
         width: iconSize,
         height: iconSize,
         fileId,
+        customData: { iconMetadata: { schemaVersion: 1, source: "aws", iconId: resource.iconId, format: "svg", originalFileId: fileId }, iconStyle: { mode: "original", primaryColor: null, secondaryColor: null, opacity: 100 } },
       }, resource, "icon"),
       textElement(x + 96, y + 18, width - 114, properties.name, resource, "name", { fontSize: 19 }),
       textElement(x + 96, y + 54, width - 114, resourceDetails(definition, properties), resource, "details", { fontSize: 13 }),

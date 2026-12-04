@@ -88,7 +88,8 @@
     "test:responsive:full": "node tests/responsive/scripts/run-responsive.mjs full",
     "test:responsive:discover": "node tests/responsive/scripts/discover-breakpoints.mjs",
     "test:responsive:contract": "node --test tests/responsive-qa-suite.test.js",
-    "postbuild": "node scripts/generate-community-seo-pages.mjs"
+    "postbuild": "node scripts/generate-community-seo-pages.mjs",
+    "test:icon-styling": "node --test src/features/icon-library/styling/__tests__/*.test.js"
   },
   "dependencies": {
     "@excalidraw/excalidraw": "0.18.0-c0ad61c",

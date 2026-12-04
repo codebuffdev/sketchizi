@@ -10,6 +10,9 @@ import { getRoutingMode, getRoutingPatch } from "../../features/canvas/arrowRout
 import { isHexColor } from "../../features/navigation/recentCustomColors.js";
 import { useRecentCustomColors } from "../../features/navigation/useRecentCustomColors.js";
 import { commitStyleScene } from "../../features/canvas/styleOnlyUpdate.js";
+import { applyIconStyleToSelection } from "../../features/icon-library/styling/iconCanvasAdapter.js";
+import { DEFAULT_ICON_STYLE } from "../../features/icon-library/styling/iconStylePresets.js";
+import { isIconImageElement, getIconCapabilities } from "../../features/icon-library/styling/iconClassifier.js";
 
 const STROKE_COLORS = [
   ["#2f2f33", "Ink"],
@@ -57,6 +60,7 @@ const OPACITY_PRESETS = [25, 50, 75, 100];
 const TEXT_ALIGNMENTS = [["left", "Left", "≡"], ["center", "Center", "☰"], ["right", "Right", "≡"]];
 const GROUPS = [
   { id: "stroke", label: "Stroke", icon: "◒" },
+  { id: "iconAppearance", label: "Icon Appearance", icon: "✦" },
   { id: "fontFamily", label: "Font family", icon: "A" },
   { id: "fontSize", label: "Font size", icon: "T" },
   { id: "textAlign", label: "Text align", icon: "≡" },
@@ -239,6 +243,7 @@ export default function ContextualFormattingToolbar({
 }) {
   const [openGroup, setOpenGroup] = useState(null);
   const [customToolMode, setCustomToolMode] = useState(null);
+  const [iconStyleNotice, setIconStyleNotice] = useState("");
   const { recentCustomColors, commitRecent, endPickSession } = useRecentCustomColors();
   const toolbarRef = useRef(null);
   const wasToolModeRef = useRef(false);
@@ -300,6 +305,11 @@ export default function ContextualFormattingToolbar({
   const hasLine = elementTypes.some((type) => LINE_TYPES.has(type) || type === "freedraw");
   const hasImageSelection = liveSelection.some((element) => element.type === "image" && (element.customData?.iconId || element.customData?.diagramIcon));
   const iconOnlySelection = liveSelection.length > 0 && liveSelection.every((element) => element.type === "image" && (element.customData?.iconId || element.customData?.diagramIcon));
+  const iconElements = liveSelection.filter(isIconImageElement);
+  const iconFiles = apiRef?.current?.getFiles?.() || {};
+  const supportsIconMonochrome = iconElements.some((element) => getIconCapabilities(element, iconFiles[element.fileId]).supportsMonochrome);
+  const supportsIconDuotone = iconElements.some((element) => getIconCapabilities(element, iconFiles[element.fileId]).supportsDuotone);
+  const currentIconStyle = iconElements[0]?.customData?.iconStyle || DEFAULT_ICON_STYLE;
   const sceneElementsForFormatting = apiRef?.current?.getSceneElements?.() || [];
   const noteBackgroundColor = (element) =>
     Boolean(element?.backgroundColor && NOTE_BACKGROUND_COLORS.some(([color]) => color === String(element.backgroundColor).toLowerCase()));
@@ -401,6 +411,7 @@ export default function ContextualFormattingToolbar({
   const visibleGroups = toolMode
     ? GROUPS.filter((group) => group.id === "stroke" || group.id === "opacity" || (activeToolMode === "text" && ["fontFamily", "fontSize", "textAlign"].includes(group.id)))
     : GROUPS.filter((group) => {
+      if (group.id === "iconAppearance") return iconElements.length > 0;
       if (iconOnlySelection && ["stroke", "opacity", "themes"].includes(group.id)) return false;
       if (group.id === "align") {
         return liveSelection.length >= 2;
@@ -410,6 +421,13 @@ export default function ContextualFormattingToolbar({
       }
       return true;
     });
+  const applyIconStyle = async (patch) => {
+    const api = apiRef?.current;
+    if (!api || !canEdit || !iconElements.length) return;
+    const result = await applyIconStyleToSelection({ api, elements: iconElements, style: { ...currentIconStyle, ...patch } });
+    setIconStyleNotice(result.skipped ? `Styled ${result.updated}; skipped ${result.skipped} unsupported icon(s).` : "");
+  };
+
   const applyFormatting = (rawPatch) => {
     const api = apiRef?.current;
     if (!api) return;
@@ -619,6 +637,35 @@ export default function ContextualFormattingToolbar({
     api.updateScene({ elements: newElements, captureUpdate: CaptureUpdateAction.EVENTUALLY });
   };
   const renderGroupContent = (groupId) => {
+    if (groupId === "iconAppearance") return (
+      <>
+        <div className="format-option-section">
+          <div className="format-option-label">Color mode</div>
+          <select className="format-option-button" aria-label="Icon color mode" value={currentIconStyle.mode || "original"} onChange={(event) => applyIconStyle({ mode: event.target.value })}>
+            <option value="original">Original</option><option value="monochrome" disabled={!supportsIconMonochrome}>Monochrome</option><option value="duotone" disabled={!supportsIconDuotone}>Duotone</option>
+          </select>
+        </div>
+        <div className="format-option-section">
+          <div className="format-option-label">Primary color</div>
+          <input type="color" aria-label="Icon primary color" value={/^#[0-9a-f]{6}$/i.test(currentIconStyle.primaryColor || "") ? currentIconStyle.primaryColor : "#263238"} disabled={!supportsIconMonochrome && !supportsIconDuotone} onChange={(event) => applyIconStyle({ mode: currentIconStyle.mode === "original" ? "monochrome" : currentIconStyle.mode, primaryColor: event.target.value })} />
+        </div>
+        <div className="format-option-section">
+          <div className="format-option-label">Secondary color</div>
+          <input type="color" aria-label="Icon secondary color" value={/^#[0-9a-f]{6}$/i.test(currentIconStyle.secondaryColor || "") ? currentIconStyle.secondaryColor : "#16856b"} disabled={currentIconStyle.mode !== "duotone" || !supportsIconDuotone} onChange={(event) => applyIconStyle({ secondaryColor: event.target.value })} />
+        </div>
+        <div className="format-option-section">
+          <div className="format-option-label">Opacity</div>
+          <div className="format-opacity-control">
+            <input type="range" aria-label="Icon opacity" min="0" max="100" step="1" value={Number.isFinite(Number(currentIconStyle.opacity)) ? currentIconStyle.opacity : 100} onChange={(event) => applyIconStyle({ opacity: Number(event.target.value) })} />
+            <span>{Number.isFinite(Number(currentIconStyle.opacity)) ? currentIconStyle.opacity : 100}</span>
+          </div>
+        </div>
+        <div className="format-option-section">
+          <button type="button" className="format-option-button" onClick={() => applyIconStyle({ ...DEFAULT_ICON_STYLE, mode: "original" })}>Reset original artwork</button>
+        </div>
+        {iconStyleNotice && <div className="format-option-label" role="status">{iconStyleNotice}</div>}
+      </>
+    );
     if (groupId === "stroke") return (
       <>
         <div className="format-option-section">

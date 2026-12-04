@@ -350,6 +350,9 @@ export function createIconInserter({ apiRef, gridEnabled, gridSize, markRecently
             iconId: icon.id,
             iconName: icon.name,
             iconCategory: icon.category,
+            iconSource: icon.source || "custom",
+            iconMetadata: { schemaVersion: 1, source: icon.source || "custom", iconId: icon.id || null, format: "svg", originalFileId: fileId },
+            iconStyle: { mode: "original", primaryColor: null, secondaryColor: null, opacity: 100 },
           },
         },
       ]);
