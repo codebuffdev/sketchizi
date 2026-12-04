@@ -137,38 +137,60 @@ try {
   const sourceBox = await cards.nth(0).boundingBox();
   if (!sourceBox) throw new Error("Connector source card has no hit area.");
 
-  // Adding a component selects it; use the last-added node as the source so
-  // connector controls are already exposed instead of relying on a hover hit
-  // through overlapping transparent node overlays.
-  const clickSource = cards.nth(3);
-  const clickTarget = cards.nth(2);
-  const clickSourceBox = await clickSource.boundingBox();
-  const clickSourceId = await clickSource.getAttribute("data-node-id");
-  await blank.page.waitForFunction((id) =>
-    document.querySelector(`.sd-node[data-node-id="${id}"]`)?.classList.contains("is-selected"),
-  clickSourceId);
+  const dispatchNodeHover = async (candidate) => {
+    const box = await candidate.boundingBox();
+    if (!box) throw new Error("System Design node has no hit area.");
+    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await blank.page.evaluate(({ x, y }) => {
+      const host = document.querySelector('[data-testid="system-design-studio"]')?.parentElement?.querySelector(".excalidraw");
+      if (!host) throw new Error("System Design Excalidraw host is unavailable.");
+      host.dispatchEvent(new PointerEvent("pointerleave"));
+      requestAnimationFrame(() => host.dispatchEvent(new PointerEvent("pointermove", {
+        bubbles: true, clientX: x, clientY: y, pointerType: "mouse",
+      })));
+    }, point);
+    await blank.page.waitForFunction(() => document.querySelector(".sd-node.is-hovered"));
+    const hovered = blank.page.locator(".sd-node.is-hovered").first();
+    const id = await hovered.getAttribute("data-node-id");
+    return { node: blank.page.locator(`.sd-node[data-node-id="${id}"]`), id, box: await hovered.boundingBox() };
+  };
+  const findDistinctNodePair = async (order) => {
+    let source = null;
+    for (const index of order) {
+      const hit = await dispatchNodeHover(cards.nth(index));
+      if (!source) { source = hit; continue; }
+      if (hit.id !== source.id) return { source, target: hit };
+    }
+    throw new Error("Could not identify two distinct System Design connector targets.");
+  };
+
+  // Resolve the actual topmost hover target at each card position. This keeps
+  // the browser smoke check stable when transparent overlay cards overlap.
+  const clickPair = await findDistinctNodePair([3, 2, 1, 0]);
+  const clickSource = clickPair.source.node;
+  const clickTarget = clickPair.target.node;
+  await dispatchNodeHover(clickSource);
   const clickPort = clickSource.locator(".sd-port.is-right.is-visible");
   await clickPort.waitFor({ state: "visible" });
   await clickPort.click();
   await clickSource.locator(".sd-port.is-armed").waitFor({ state: "visible" });
-  const clickTargetBox = await clickTarget.boundingBox();
+  const clickTargetBox = clickPair.target.box;
   await blank.page.mouse.click(clickTargetBox.x + clickTargetBox.width / 2, clickTargetBox.y + clickTargetBox.height / 2);
   await blank.page.waitForFunction(() => document.querySelectorAll(".sd-edge").length === 1);
   console.log("PASS: click-port-to-card creates a single orthogonal connector.");
 
-  // Port-to-port: hover the destination after arming the source; this exposes
-  // its port without requiring a precise initial drop on the dot.
+  // Port-to-port: select a second pair by its actual hover hit target.
   await blank.page.keyboard.press("Escape");
-  const portPoolSource = cards.nth(2);
-  const portPoolTarget = cards.nth(3);
-  const portPoolTargetBox = await portPoolTarget.boundingBox();
-  const portPoolSourceBox = await portPoolSource.boundingBox();
-  await blank.page.mouse.move(portPoolSourceBox.x + portPoolSourceBox.width / 2, portPoolSourceBox.y + portPoolSourceBox.height / 2);
+  const portPair = await findDistinctNodePair([2, 3, 1, 0]);
+  const portPoolSource = portPair.source.node;
+  const portPoolTarget = portPair.target.node;
+  const portPoolTargetBox = portPair.target.box;
+  await dispatchNodeHover(portPoolSource);
   const portPoolFrom = portPoolSource.locator(".sd-port.is-right.is-visible");
   await portPoolFrom.waitFor({ state: "visible" });
   await portPoolFrom.click({ force: true });
   await portPoolSource.locator(".sd-port.is-armed").waitFor({ state: "visible" });
-  await blank.page.mouse.move(portPoolTargetBox.x + portPoolTargetBox.width / 2, portPoolTargetBox.y + portPoolTargetBox.height / 2);
+  await dispatchNodeHover(portPoolTarget);
   const portPoolTo = portPoolTarget.locator(".sd-port.is-left.is-visible");
   await portPoolTo.waitFor({ state: "visible" });
   await portPoolTo.click({ force: true });
