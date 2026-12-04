@@ -5,7 +5,8 @@
   top: calc(var(--header-top, 8px) + var(--top-row-height, 34px) + 8px);
   right: 0;
   bottom: 0;
-  width: min(420px, 100vw);
+  width: min(430px, 100vw);
+  transition: width 200ms cubic-bezier(0.22, 1, 0.36, 1);
   height: calc(100vh - (var(--header-top, 8px) + var(--top-row-height, 34px) + 8px));
   height: calc(100dvh - (var(--header-top, 8px) + var(--top-row-height, 34px) + 8px));
   overflow: hidden;
@@ -195,3 +196,28 @@
 .byodb-status-hints { margin: 5px 0 0; padding-left: 28px; color: var(--bm-muted); font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; font-size: 11.5px; }
 @keyframes byodb-pulse { 50% { opacity: 0.3; } }
 @media (prefers-reduced-motion: reduce) { .byodb-status.is-pending .byodb-status-dot { animation: none; } }
+
+/* ---- Local Sidecar quick start + in-panel Docker Run Guide ---- */
+.byodb-inspector.is-guide { width: min(540px, 100vw); }
+@media (prefers-reduced-motion: reduce) { .byodb-inspector { transition: none; } }
+.byodb-terminal-tools { padding: 6px 10px; border-bottom: 1px solid var(--bm-border); }
+.byodb-shell-toggle { display: inline-flex; padding: 2px; gap: 2px; border-radius: 7px; border: 1px solid var(--bm-border); background: var(--bm-badge-bg); }
+.byodb-shell-toggle button { height: 22px; padding: 0 9px; border: 0; border-radius: 5px; background: transparent; color: var(--bm-muted); font-size: 10.5px; font-weight: 600; cursor: pointer; }
+.byodb-shell-toggle button[aria-pressed="true"] { background: var(--bm-bg); color: var(--bm-text); box-shadow: 0 0 0 1px var(--bm-border-strong); }
+.byodb-terminal-pre { white-space: pre; }
+.byodb-terminal-foot { padding: 7px 10px; border-top: 1px solid var(--bm-border); background: var(--bm-bg); }
+.byodb-link { padding: 0; border: 0; background: none; color: var(--bm-text); font-size: 11.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.byodb-link:disabled { opacity: 0.5; cursor: default; }
+
+.byodb-guide-nav { flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; padding: 10px 20px; border-bottom: 1px solid var(--bm-border); background: var(--bm-panel); }
+.byodb-jump { display: flex; flex-wrap: wrap; gap: 5px; }
+.byodb-jump-pill { height: 22px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--bm-border); background: var(--bm-bg); color: var(--bm-muted); font-size: 10.5px; font-weight: 600; cursor: pointer; }
+.byodb-jump-pill:hover { color: var(--bm-text); border-color: var(--bm-border-strong); }
+.byodb-guide-step { margin: 0 0 20px; scroll-margin-top: 4px; }
+.byodb-guide-step h3 { margin: 0; font-size: 13px; font-weight: 650; }
+.byodb-guide-step .byodb-note { margin-bottom: 8px; }
+.byodb-guide-pre { border: 1px solid var(--bm-border); border-radius: 8px; background: var(--bm-code-bg); }
+.byodb-guide-list { margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.55; color: var(--bm-muted); }
+.byodb-guide-step .byodb-accordion { margin-bottom: 8px; }
+.byodb-guide-step .byodb-accordion summary { color: var(--bm-text); }
+.byodb-guide-step .byodb-row { margin-bottom: 6px; }

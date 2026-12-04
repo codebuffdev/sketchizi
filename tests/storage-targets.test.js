@@ -433,11 +433,15 @@ test("Developer Studio Inspector is docked (non-modal), orders sources correctly
   const css = readFileSync(new URL("../src/features/workspace/developer-studio-inspector.css", import.meta.url), "utf8");
   assert.doesNotMatch(src + css, /byodb-backdrop|byodb-modal|backdrop-filter/, "no centered pop-up, dimming or blur");
   assert.match(src, /aria-modal="false"/);
-  assert.match(css, /\.byodb-inspector[\s\S]*?right: 0;[\s\S]*?width: min\(420px, 100vw\)/);
+  assert.match(css, /\.byodb-inspector[\s\S]*?right: 0;[\s\S]*?width: min\(430px, 100vw\)/);
   assert.ok(src.indexOf(">Public External URI<") < src.indexOf(">Local Sidecar<"), "tab 1 precedes tab 2");
   assert.match(src, /initial\.url && !initial\.dbUri \? "sidecar" : "uri"/, "public URI is the default source");
   assert.doesNotMatch(src, /Neon preset|Supabase|preset/i, "no provider preset chips");
-  assert.match(src, /docker compose up -d --build/);
+  assert.match(src, /buildQuickStartText\(shell\)/, "sidecar tab renders the pre-built image quick start");
+  assert.doesNotMatch(src, /docker compose up -d --build|git clone/, "no repo clone or compose build is required");
+  assert.match(src, /More info &amp; full setup guide →/);
+  assert.match(src, /Back to Verify &amp; Connect/);
+  assert.match(css, /\.byodb-inspector\.is-guide \{ width: min\(540px, 100vw\)/, "guide view expands to 540px");
   assert.match(src, /How Developer Mode &amp; Isolation Work/);
   assert.match(src, /role="tablist"/);
   assert.match(css, /grid-template-columns: 1fr 1fr;\s*height: 34px/);
@@ -458,11 +462,56 @@ test("public URI validation rejects private hosts with a pointer to Option 2 and
   assert.match(validateByodbUri("postgresql://u:p#1@db.example.com/app", false), /%23/);
   assert.match(validateByodbUri("postgresql://u:p@ss@db.example.com/app", false), /%40/);
   assert.equal(maskDbUri("postgresql://u:secret@db.example.com/app"), "postgresql://u:••••••••@db.example.com/app");
-  assert.equal(formatVerifiedLine({ postgresVersion: "18.7", latencyMs: 142 }), "Verified · PostgreSQL 18.7 · 142 ms");
+  assert.equal(formatVerifiedLine({ postgresVersion: "18.7", latencyMs: 142 }), "✓ Verified · PostgreSQL 18.7 · 142 ms");
   const meta = inspectDbUri("postgresql://user:secret@db.example.com/app?sslmode=require");
-  assert.deepEqual(meta, { host: "db.example.com", port: "5432", ssl: "require", sslOn: true, isPublic: true });
+  assert.deepEqual(meta, { host: "db.example.com", port: "5432", db: "app", ssl: "require", sslOn: true, isPublic: true });
   assert.doesNotMatch(JSON.stringify(meta), /secret|user/, "pills never expose credentials");
   assert.equal(inspectDbUri("postgresql://u:p@10.0.0.4:6543/app").isPublic, false);
   assert.equal(inspectDbUri("postgresql://u:p@db.example.com/app").sslOn, false);
   assert.equal(inspectDbUri("not a uri"), null);
+});
+
+test("Local Sidecar quick start uses the pre-built image, a private network and no published database port", async () => {
+  const { buildSidecarCommands, buildQuickStartText, buildGuideCommands, GUIDE_SECTIONS, SHELLS } = await import("../src/features/workspace/developerSidecarGuide.js");
+  for (const shell of [SHELLS.BASH, SHELLS.POWERSHELL]) {
+    const text = buildQuickStartText(shell);
+    const { pull, postgres, sidecar, verify } = buildSidecarCommands(shell);
+    assert.match(pull, /^docker pull ghcr\.io\/codebuffdev\/sketchizi-sidecar:latest\ndocker network create sketchizi-net$/);
+    assert.match(postgres, /--name sketchizi-postgres --network sketchizi-net/);
+    for (const flag of ["POSTGRES_DB=sketchizi", "POSTGRES_USER=sketchizi", "POSTGRES_PASSWORD=LocalDev12345", "-v sketchizi-pgdata:/var/lib/postgresql/data", "postgres:16-alpine"]) assert.ok(postgres.includes(flag), flag);
+    assert.doesNotMatch(text, /5432:5432/, "Postgres port is never published");
+    assert.match(sidecar, /--name sketchizi-sidecar --network sketchizi-net -p 127\.0\.0\.1:8090:8080/);
+    for (const env of ["SKETCHIZI_MODE=local", "SPRING_PROFILES_ACTIVE=local", "DATABASE_URL=jdbc:postgresql://sketchizi-postgres:5432/sketchizi", "DATABASE_USERNAME=sketchizi", "DATABASE_PASSWORD=LocalDev12345", "FRONTEND_ORIGIN=https://sketchizi.pages.dev", "PUBLIC_BASE_URL=http://localhost:8090", "COOKIE_SECURE=false", "GOOGLE_CLIENT_ID=local-not-used", "GOOGLE_CLIENT_SECRET=local-not-used", "GROQ_API_KEY=local-not-used"]) assert.ok(sidecar.includes(env), env);
+    assert.ok(sidecar.trimEnd().endsWith("ghcr.io/codebuffdev/sketchizi-sidecar:latest"));
+    assert.equal(verify, shell === SHELLS.POWERSHELL ? "Invoke-RestMethod http://localhost:8090/actuator/health" : "curl http://localhost:8090/actuator/health");
+  }
+  const bash = buildSidecarCommands(SHELLS.BASH).sidecar;
+  const ps = buildSidecarCommands(SHELLS.POWERSHELL).sidecar;
+  assert.match(bash, / \\\n/);
+  assert.doesNotMatch(bash, /`/);
+  assert.match(ps, / `\n/);
+  assert.doesNotMatch(ps, /\\\n/);
+  assert.deepEqual(GUIDE_SECTIONS.map((x) => x.pill).filter((x) => /^\d\./.test(x) || x === "Security").length, 11);
+  assert.equal(GUIDE_SECTIONS[0].pill, "0. Prereqs");
+  assert.equal(GUIDE_SECTIONS.at(-2).pill, "9. Reset");
+  assert.equal(GUIDE_SECTIONS.at(-1).pill, "Security");
+  assert.match(buildGuideCommands().reset, /docker volume rm sketchizi-pgdata/);
+});
+
+test("the guide covers 28P01, port conflicts and mixed content, and the Public Reachable / Private IP pills are wired", async () => {
+  const { TROUBLESHOOTING } = await import("../src/features/workspace/developerSidecarGuide.js");
+  const all = TROUBLESHOOTING.map((t) => `${t.title} ${t.body}`).join("\n");
+  assert.match(all, /28P01/);
+  assert.match(all, /8090.*already in use/is);
+  assert.match(all, /Mixed content/i);
+  const src = readFileSync(new URL("../src/features/workspace/DeveloperStudioInspector.jsx", import.meta.url), "utf8");
+  assert.match(src, /Public Reachable/);
+  assert.match(src, /Private IP/);
+  assert.match(src, /<span className="byodb-pill">DB <b>/);
+});
+
+test("the legacy DeveloperPostgresModal path re-exports the docked inspector instead of a centered dialog", () => {
+  const src = readFileSync(new URL("../src/features/workspace/DeveloperPostgresModal.jsx", import.meta.url), "utf8");
+  assert.match(src, /DeveloperStudioInspector\.jsx/);
+  assert.doesNotMatch(src, /byodb-backdrop|byodb-modal/);
 });

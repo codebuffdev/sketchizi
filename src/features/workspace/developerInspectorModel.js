@@ -39,6 +39,8 @@ export function validateByodbUri(uri, usingSidecar) {
   return "";
 }
 
+function safeDecode(v) { try { return decodeURIComponent(v); } catch { return v; } }
+
 /** Credential-free metadata for the live URI micro-pills, or null when the URI cannot be parsed. */
 export function inspectDbUri(uri) {
   const value = String(uri || "").trim();
@@ -52,15 +54,16 @@ export function inspectDbUri(uri) {
   return {
     host,
     port: parsed.port || "5432",
+    db: safeDecode(parsed.pathname.replace(/^\//, "")) || "—",
     ssl: sslOn ? sslmode : "off",
     sslOn,
     isPublic: !isPrivateHost(host),
   };
 }
 
-/** One-line success summary: "Verified · PostgreSQL 18.7 · 142 ms". */
+/** One-line success summary: "✓ Verified · PostgreSQL 18.7 · 142 ms". */
 export function formatVerifiedLine(health) {
-  const parts = ["Verified"];
+  const parts = ["✓ Verified"];
   if (health?.postgresVersion) parts.push(`PostgreSQL ${String(health.postgresVersion).replace(/^PostgreSQL\s+/i, "").split(/\s/)[0]}`);
   if (health?.latencyMs != null) parts.push(`${health.latencyMs} ms`);
   return parts.join(" · ");
@@ -78,7 +81,7 @@ export function buildFailureHints(err, { isSidecar, cleanEndpoint, cleanDbUri })
   if (isSidecar) {
     return [
       raw || `Could not reach the local sidecar at ${cleanEndpoint || DEFAULT_SIDECAR_URL}.`,
-      "Confirm the sidecar container is running (`docker compose up -d --build`) and answers on /api/health/db.",
+      "Hint: run `docker ps` to confirm sketchizi-sidecar is up, then open the Docker Run Guide (More info & full setup guide) and check `curl http://localhost:8090/actuator/health`.",
       "If the page is served over https, the browser may block an http://localhost sidecar; check the console for mixed-content errors.",
     ];
   }

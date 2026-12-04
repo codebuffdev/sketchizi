@@ -17,14 +17,54 @@ import {
   schemaNote,
   validateByodbUri,
 } from "./developerInspectorModel.js";
+import {
+  GUIDE_SECTIONS,
+  SECURITY_NOTES,
+  SHELLS,
+  SHELL_LABELS,
+  SIDECAR_IMAGE,
+  TROUBLESHOOTING,
+  buildGuideCommands,
+  buildQuickStartText,
+} from "./developerSidecarGuide.js";
 import "./developer-studio-inspector.css";
 
 export { DEFAULT_SIDECAR_URL, validateByodbUri };
 
-const POSTGRES_LOCAL_SNIPPET = `# In the sketchizi-backend folder (has docker-compose.yml)
-cp .env.local.example .env
-docker compose up -d --build
-curl http://localhost:8090/actuator/health`;
+function CopyButton({ text, label = "Copy" }) {
+  const [done, setDone] = useState(false);
+  const onCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setDone(true);
+      setTimeout(() => setDone(false), 1800);
+    } catch { /* clipboard unavailable */ }
+  };
+  return <button type="button" className="byodb-copy-btn" onClick={onCopy}>{done ? "✓ Copied" : label}</button>;
+}
+
+function ShellToggle({ shell, onChange }) {
+  return (
+    <div className="byodb-shell-toggle" role="group" aria-label="Shell syntax">
+      {Object.values(SHELLS).map((value) => (
+        <button key={value} type="button" aria-pressed={shell === value} onClick={() => onChange(value)}>{SHELL_LABELS[value]}</button>
+      ))}
+    </div>
+  );
+}
+
+function GuideStep({ id, title, children, command }) {
+  return (
+    <section className="byodb-guide-step" id={`byodb-guide-${id}`}>
+      <div className="byodb-row">
+        <h3>{title}</h3>
+        {command && <CopyButton text={command} />}
+      </div>
+      {children}
+      {command && <pre className="byodb-terminal-pre byodb-guide-pre">{command}</pre>}
+    </section>
+  );
+}
 
 export default function DeveloperStudioInspector({ isDarkTheme, onClose, onConnected }) {
   const initial = getCustomBackendConfig();
@@ -46,7 +86,8 @@ export default function DeveloperStudioInspector({ isDarkTheme, onClose, onConne
   const [setupLog, setSetupLog] = useState([]);
   const [hints, setHints] = useState([]);
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [view, setView] = useState("config");
+  const [shell, setShell] = useState(SHELLS.BASH);
 
   const isSidecar = connMode === "sidecar";
   const cleanEndpoint = isSidecar ? endpoint.trim().replace(/\/+$/, "") : "";
@@ -75,23 +116,16 @@ export default function DeveloperStudioInspector({ isDarkTheme, onClose, onConne
       if (e.key === "Escape" && !busy && !verifying) {
         e.preventDefault();
         e.stopPropagation();
-        onClose?.();
+        if (view === "guide") setView("config");
+        else onClose?.();
       }
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [busy, verifying, onClose]);
+  }, [busy, verifying, onClose, view]);
 
   // Any edit to source / URI / sidecar URL invalidates earlier telemetry (the signature check already blocks entry).
   const clearResult = () => { setError(""); setHints([]); setSetupLog([]); setVerifiedSignature(""); setVerifiedHealth(null); };
-
-  const copySnippet = async () => {
-    try {
-      await navigator.clipboard.writeText("docker compose up -d --build");
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch { /* ignore */ }
-  };
 
   const handleVerifyConnection = async () => {
     clearResult();
@@ -216,6 +250,63 @@ export default function DeveloperStudioInspector({ isDarkTheme, onClose, onConne
   const activeDescription = initial.url ? `Local Sidecar (${initial.url})` : "Public external PostgreSQL URI";
   const switchTo = (mode) => { setConnMode(mode); clearResult(); };
 
+  const renderGuide = () => {
+    const cmd = buildGuideCommands(shell);
+    const jump = (id) => document.getElementById(`byodb-guide-${id}`)?.scrollIntoView({ block: "start", behavior: "smooth" });
+    return (
+      <div className="byodb-form">
+        <div className="byodb-guide-nav">
+          <ShellToggle shell={shell} onChange={setShell} />
+          <nav className="byodb-jump" aria-label="Guide sections">
+            {GUIDE_SECTIONS.map((sec) => <button key={sec.id} type="button" className="byodb-jump-pill" onClick={() => jump(sec.id)}>{sec.pill}</button>)}
+          </nav>
+        </div>
+        <div className="byodb-scroll byodb-guide-scroll">
+          <GuideStep id="prereqs" title={GUIDE_SECTIONS[0].title}>
+            <p className="byodb-note">Install Docker Desktop (or Docker Engine) and make sure <code>docker version</code> works. You need about 1 GB free disk space. No repository clone is needed.</p>
+          </GuideStep>
+          <GuideStep id="pull" title={GUIDE_SECTIONS[1].title} command={cmd.pull}>
+            <p className="byodb-note">Downloads the pre-built sidecar image <code>{SIDECAR_IMAGE}</code>.</p>
+          </GuideStep>
+          <GuideStep id="network" title={GUIDE_SECTIONS[2].title} command={cmd.network}>
+            <p className="byodb-note">Both containers join this network so the sidecar can reach Postgres by name.</p>
+          </GuideStep>
+          <GuideStep id="postgres" title={GUIDE_SECTIONS[3].title} command={cmd.postgres}>
+            <p className="byodb-note">Data lives in the <code>sketchizi-pgdata</code> volume. There is deliberately no <code>-p 5432:5432</code>, so the database is not exposed.</p>
+          </GuideStep>
+          <GuideStep id="sidecar" title={GUIDE_SECTIONS[4].title} command={cmd.sidecar}>
+            <p className="byodb-note">Published on <code>127.0.0.1:8090</code> only. Wait a few seconds for it to start.</p>
+          </GuideStep>
+          <GuideStep id="verify" title={GUIDE_SECTIONS[5].title} command={cmd.verify}>
+            <p className="byodb-note">A healthy sidecar answers with a status of <code>UP</code>.</p>
+          </GuideStep>
+          <GuideStep id="connect" title={GUIDE_SECTIONS[6].title}>
+            <p className="byodb-note">Go back, keep <code>{DEFAULT_SIDECAR_URL}</code> as the Local Sidecar URL, choose <b>Verify Connection</b>, then <b>Enter Developer Mode</b>.</p>
+          </GuideStep>
+          <GuideStep id="logs" title={GUIDE_SECTIONS[7].title} command={cmd.logs} />
+          <section className="byodb-guide-step" id="byodb-guide-troubleshoot">
+            <h3>{GUIDE_SECTIONS[8].title}</h3>
+            {TROUBLESHOOTING.map((item) => (
+              <details key={item.id} className="byodb-accordion">
+                <summary>{item.title}</summary>
+                <p>{item.body}</p>
+              </details>
+            ))}
+          </section>
+          <GuideStep id="reset" title={GUIDE_SECTIONS[9].title} command={cmd.reset}>
+            <p className="byodb-note is-fail">Removes the containers and the <code>sketchizi-pgdata</code> volume. Everything stored in this Custom Postgres database is deleted. Cloud (Neon) and This Device data are not affected.</p>
+          </GuideStep>
+          <GuideStep id="security" title={GUIDE_SECTIONS[10].title}>
+            <ul className="byodb-guide-list">{SECURITY_NOTES.map((n) => <li key={n}>{n}</li>)}</ul>
+          </GuideStep>
+        </div>
+        <footer className="byodb-footer">
+          <button type="button" className="byodb-btn byodb-btn-primary" onClick={() => setView("config")}>Back to Verify &amp; Connect</button>
+        </footer>
+      </div>
+    );
+  };
+
   let statusTone = "idle";
   let statusLine = "Not verified";
   if (verifying) { statusTone = "pending"; statusLine = "Probing…"; }
@@ -223,7 +314,7 @@ export default function DeveloperStudioInspector({ isDarkTheme, onClose, onConne
   else if (isVerified) { statusTone = "ok"; statusLine = formatVerifiedLine(verifiedHealth); }
 
   return (
-    <aside className="byodb-inspector" data-theme={isDarkTheme ? "dark" : "light"} role="dialog" aria-modal="false" aria-labelledby="byodb-title">
+    <aside className={`byodb-inspector${view === "guide" ? " is-guide" : ""}`} data-theme={isDarkTheme ? "dark" : "light"} role="dialog" aria-modal="false" aria-labelledby="byodb-title">
       <header className="byodb-header">
         <div>
           <div className="byodb-eyebrow">Studio Inspector · Developer Mode</div>
@@ -232,6 +323,7 @@ export default function DeveloperStudioInspector({ isDarkTheme, onClose, onConne
         <button type="button" className="byodb-close" aria-label="Close inspector" disabled={inputsLocked} onClick={onClose}>×</button>
       </header>
 
+      {view === "guide" ? renderGuide() : (
       <form className="byodb-form" onSubmit={handleEnterDeveloperMode} noValidate>
         <div className="byodb-scroll">
           {isDevCustomActive && (
@@ -291,8 +383,9 @@ export default function DeveloperStudioInspector({ isDarkTheme, onClose, onConne
                 <div className="byodb-pills" aria-label="URI details">
                   <span className="byodb-pill">Host <b>{uriMeta.host}</b></span>
                   <span className="byodb-pill">Port <b>{uriMeta.port}</b></span>
+                  <span className="byodb-pill">DB <b>{uriMeta.db}</b></span>
                   <span className={`byodb-pill ${uriMeta.sslOn ? "is-ok" : "is-warn"}`}>SSL <b>{uriMeta.ssl}</b></span>
-                  <span className={`byodb-pill ${uriMeta.isPublic ? "is-ok" : "is-fail"}`}>{uriMeta.isPublic ? "Public ✓" : "Private ✕"}</span>
+                  <span className={`byodb-pill ${uriMeta.isPublic ? "is-ok" : "is-fail"}`}>{uriMeta.isPublic ? "Public Reachable" : "Private IP"}</span>
                 </div>
               )}
               {uriMeta && !uriMeta.isPublic && <p className="byodb-note is-fail">{PRIVATE_HOST_HINT}</p>}
@@ -313,13 +406,20 @@ export default function DeveloperStudioInspector({ isDarkTheme, onClose, onConne
                 spellCheck={false}
                 disabled={inputsLocked}
               />
-              <p className="byodb-note">Local Docker Postgres for development, with no port exposed publicly. Default <code>{DEFAULT_SIDECAR_URL}</code>.</p>
+              <p className="byodb-note">
+                Run Postgres 16 and the pre-built Sketchizi sidecar image on a private local Docker network. No repo clone is required
+                and no database port is exposed publicly. Default URL <code>{DEFAULT_SIDECAR_URL}</code>.
+              </p>
               <div className="byodb-terminal">
                 <div className="byodb-terminal-bar">
-                  <span>Quick start</span>
-                  <button type="button" className="byodb-copy-btn" onClick={copySnippet}>{copied ? "✓ Copied" : "Copy"}</button>
+                  <span>Quick-start guide</span>
+                  <CopyButton text={buildQuickStartText(shell)} />
                 </div>
-                <pre className="byodb-terminal-pre">{POSTGRES_LOCAL_SNIPPET}</pre>
+                <div className="byodb-terminal-tools"><ShellToggle shell={shell} onChange={setShell} /></div>
+                <pre className="byodb-terminal-pre">{buildQuickStartText(shell)}</pre>
+                <div className="byodb-terminal-foot">
+                  <button type="button" className="byodb-link" disabled={inputsLocked} onClick={() => setView("guide")}>More info &amp; full setup guide →</button>
+                </div>
               </div>
             </div>
           )}
@@ -369,6 +469,7 @@ export default function DeveloperStudioInspector({ isDarkTheme, onClose, onConne
           </button>
         </footer>
       </form>
+      )}
     </aside>
   );
 }
