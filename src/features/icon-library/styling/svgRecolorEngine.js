@@ -18,6 +18,19 @@ function recolorGradient(document, reference, color) {
   }
   return true;
 }
+function isFullCanvasBackgroundRect(node, document) {
+  if (String(node.localName || "").toLowerCase() !== "rect") return false;
+  const root = document.documentElement;
+  const viewBox = String(root.getAttribute("viewBox") || "").trim().split(/[\\s,]+/).map(Number);
+  const x = Number(node.getAttribute("x") || 0), y = Number(node.getAttribute("y") || 0);
+  const width = String(node.getAttribute("width") || "").trim();
+  const height = String(node.getAttribute("height") || "").trim();
+  if (x !== 0 || y !== 0) return false;
+  if (width === "100%" && height === "100%") return true;
+  if (viewBox.length !== 4 || !viewBox.every(Number.isFinite)) return false;
+  const [, , viewWidth, viewHeight] = viewBox;
+  return Number(width) >= viewWidth && Number(height) >= viewHeight;
+}
 function transform(svgMarkup, { primaryColor, secondaryColor = null, mode = "monochrome" }) {
   if (!/^#[0-9a-f]{6}$/i.test(primaryColor || "")) return { ok: false, error: "Choose a valid primary HEX color." };
   if (mode === "duotone" && !/^#[0-9a-f]{6}$/i.test(secondaryColor || "")) return { ok: false, error: "Choose a valid secondary HEX color." };
@@ -39,7 +52,7 @@ function transform(svgMarkup, { primaryColor, secondaryColor = null, mode = "mon
     }
     for (const node of document.querySelectorAll("*")) {
       const tag = String(node.localName || "").toLowerCase(); if (!DRAWABLE_SHAPES.has(tag)) continue;
-      const computed = paints.get(node) || {};
+      // Preserve a full-canvas tile/background; only recolor the foreground glyph.\n      if (isFullCanvasBackgroundRect(node, document)) continue;\n      const computed = paints.get(node) || {};
       let fill = computed.fill, stroke = computed.stroke;
       if (fill == null && FILL_SHAPES.has(tag)) fill = "black";
       if (fill && !isPreservedPaint(fill)) {
