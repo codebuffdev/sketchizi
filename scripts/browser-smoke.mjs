@@ -147,6 +147,9 @@ try {
       host.dispatchEvent(new PointerEvent("pointerleave"));
     });
     await blank.page.waitForFunction(() => !document.querySelector(".sd-node.is-hovered"));
+    // Let any already-queued pointermove animation frame drain before sending
+    // the next move; otherwise the overlay intentionally coalesces it.
+    await blank.page.waitForTimeout(50);
     await blank.page.evaluate(({ x, y }) => {
       const host = document.querySelector('[data-testid="system-design-studio"]')?.parentElement?.querySelector(".excalidraw");
       if (!host) throw new Error("System Design Excalidraw host is unavailable.");
