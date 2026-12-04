@@ -21,7 +21,7 @@ function recolorGradient(document, reference, color) {
 function isFullCanvasBackgroundRect(node, document) {
   if (String(node.localName || "").toLowerCase() !== "rect") return false;
   const root = document.documentElement;
-  const viewBox = String(root.getAttribute("viewBox") || "").trim().split(/[\\s,]+/).map(Number);
+  const viewBox = String(root.getAttribute("viewBox") || "").trim().replaceAll(",", " ").split(" ").filter(Boolean).map(Number);
   const x = Number(node.getAttribute("x") || 0), y = Number(node.getAttribute("y") || 0);
   const width = String(node.getAttribute("width") || "").trim();
   const height = String(node.getAttribute("height") || "").trim();
@@ -52,7 +52,8 @@ function transform(svgMarkup, { primaryColor, secondaryColor = null, mode = "mon
     }
     for (const node of document.querySelectorAll("*")) {
       const tag = String(node.localName || "").toLowerCase(); if (!DRAWABLE_SHAPES.has(tag)) continue;
-      // Preserve a full-canvas tile/background; only recolor the foreground glyph.\n      if (isFullCanvasBackgroundRect(node, document)) continue;\n      const computed = paints.get(node) || {};
+      // Preserve a full-canvas tile/background; only recolor the foreground glyph.
+      if (isFullCanvasBackgroundRect(node, document)) continue;\n      const computed = paints.get(node) || {};
       let fill = computed.fill, stroke = computed.stroke;
       if (fill == null && FILL_SHAPES.has(tag)) fill = "black";
       if (fill && !isPreservedPaint(fill)) {
