@@ -25,3 +25,42 @@
   .app:not([data-theme="light"]) .icon-appearance-hex { color: #e2e8f0; background: #1e293b; border-color: #475569; }
   .app:not([data-theme="light"]) .icon-appearance-note { color: #94a3b8; }
 }
+
+/* ---- Icon Appearance inside the contextual Tool Options dock ---------------------------------
+   The panel is rendered in a body-level popover (like Align & Arrange), outside the legacy
+   `.contextual-formatting-toolbar` scope, so the shared format-option-* primitives are restated here. */
+.app .sketchizi-tool-options-dock .sk-tool-icon-appearance-control { display: inline-flex; align-items: center; }
+.app .sketchizi-tool-options-dock .sk-tool-icon-appearance-trigger {
+  box-sizing: border-box; display: inline-flex; width: 34px; height: 34px; padding: 0;
+  align-items: center; justify-content: center; border: 1px solid transparent; border-radius: 9px;
+  color: var(--sk-color-text, currentColor); background: transparent; box-shadow: none; cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+.app .sketchizi-tool-options-dock .sk-tool-icon-appearance-trigger:hover,
+.app .sketchizi-tool-options-dock .sk-tool-icon-appearance-trigger:focus-visible { background: rgba(148, 163, 184, .14); outline: none; }
+.app .sketchizi-tool-options-dock .sk-tool-icon-appearance-trigger.is-active { background: rgba(148, 163, 184, .18); }
+
+.sk-icon-appearance-popover {
+  z-index: 1000; width: 280px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 12px;
+  border: 1px solid var(--sk-color-border, rgba(148, 163, 184, .28)); border-radius: 14px;
+  color: var(--sk-color-text, #e2e8f0); background: var(--sk-color-surface, #17212b);
+  box-shadow: 0 16px 48px rgba(2, 6, 23, .28), 0 2px 8px rgba(2, 6, 23, .14);
+  transform: translateX(-50%); transform-origin: bottom center; max-height: calc(100vh - 96px); overflow: auto;
+}
+body:has(.app.theme-light) .sk-icon-appearance-popover {
+  --sk-color-text: #1e293b; --sk-color-surface: #ffffff; --sk-color-border: rgba(148, 163, 184, .28);
+}
+.sk-icon-appearance-popover .icon-appearance { min-width: 0; }
+.sk-icon-appearance-popover .format-option-section { display: flex; flex-direction: column; gap: 6px; }
+.sk-icon-appearance-popover .format-option-label { color: var(--sk-color-text-secondary, #94a3b8); font-size: 11px; font-weight: 650; }
+.sk-icon-appearance-popover .format-option-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.sk-icon-appearance-popover .format-option-button {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 38px; height: 32px; padding: 0 9px;
+  border: 1px solid var(--sk-color-border, rgba(148, 163, 184, .35)); border-radius: 8px; background: transparent;
+  color: inherit; font: inherit; font-size: 12px; cursor: pointer;
+}
+.sk-icon-appearance-popover .format-option-button:hover:not(:disabled) { border-color: #10b981; }
+.sk-icon-appearance-popover .format-option-button.is-selected { border-color: #10b981; background: rgba(16, 185, 129, .16); }
+.sk-icon-appearance-popover .format-opacity-control { display: flex; align-items: center; gap: 8px; }
+.sk-icon-appearance-popover .format-opacity-control input[type="range"] { flex: 1; min-width: 0; }
+.sk-icon-appearance-popover .icon-appearance-note { color: var(--sk-color-text-secondary, #94a3b8); }

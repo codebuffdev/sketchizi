@@ -12,6 +12,9 @@ import { useRecentCustomColors } from "../../features/navigation/useRecentCustom
 import { absolutePointsToPatch, getAbsolutePoints, getRoutingMode, getRoutingPatch, normalizeOrthogonalPath } from "../../features/canvas/arrowRouting.js";
 import { applyAlignmentToSelection } from "../../utils/alignElements.js";
 import { commitStyleScene } from "../../features/canvas/styleOnlyUpdate.js";
+import { useIconAppearance } from "../../features/icon-library/styling/useIconAppearance.js";
+import { deriveIconDockState } from "../../features/icon-library/styling/iconDockState.js";
+import IconAppearancePanel from "./IconAppearancePanel.jsx";
 
 // Clicking a swatch must never blur the text editor: blur fires before click and
 // collapses the highlight. Native inputs keep their default behavior.
@@ -390,6 +393,11 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const alignTriggerRef = useRef(null);
   const alignMenuRef = useRef(null);
   const alignPresence = usePresence(alignPopoverOpen, 130);
+  const [iconPanelOpen, setIconPanelOpen] = useState(false);
+  const [iconPanelPosition, setIconPanelPosition] = useState(null);
+  const iconTriggerRef = useRef(null);
+  const iconPanelRef = useRef(null);
+  const iconPanelPresence = usePresence(iconPanelOpen, 130);
   const [opacityPopoverOpen, setOpacityPopoverOpen] = useState(false);
   const opacityPresence = usePresence(opacityPopoverOpen, 130);
   const [opacityDragging, setOpacityDragging] = useState(false);
@@ -476,8 +484,8 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
       // editable controls. The Primary Dock palette uses role="dialog", but
       // Escape there must still clear the element selection and restore the
       // full dock; treating every dialog as protected swallowed that action.
-      if (alignPopoverOpen || target?.closest?.(
-        "input, textarea, select, .sk-tool-choice-menu, .sk-tool-layer-menu, .sk-tool-align-popover, .sketchizi-tool-sidebar-child-rail, [role='menu']",
+      if (alignPopoverOpen || iconPanelOpen || target?.closest?.(
+        "input, textarea, select, .sk-tool-choice-menu, .sk-tool-layer-menu, .sk-tool-align-popover, .sk-icon-appearance-popover, .sketchizi-tool-sidebar-child-rail, [role='menu']",
       )) return;
 
       // Capture Escape before Excalidraw consumes it so selection is cleared consistently.
@@ -497,7 +505,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     };
     window.addEventListener("keydown", handleEscapeToPrimaryDock, true);
     return () => window.removeEventListener("keydown", handleEscapeToPrimaryDock, true);
-  }, [apiRef, onClearSelection, alignPopoverOpen]);
+  }, [apiRef, onClearSelection, alignPopoverOpen, iconPanelOpen]);
 
   const appState = apiRef?.current?.getAppState?.() || {};
   useEffect(() => {
@@ -534,6 +542,30 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
       window.removeEventListener("scroll", close, true);
     };
   }, [alignPopoverOpen]);
+  useEffect(() => {
+    if (!iconPanelOpen) return undefined;
+    const close = (event) => {
+      if (event.type === "keydown" && event.key === "Escape") {
+        event.preventDefault();
+        setIconPanelOpen(false);
+        iconTriggerRef.current?.focus();
+      } else if (event.type === "pointerdown" &&
+        !iconTriggerRef.current?.contains(event.target) &&
+        !iconPanelRef.current?.contains(event.target)) {
+        setIconPanelOpen(false);
+      } else if (event.type === "resize") {
+        setIconPanelOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", close, true);
+    document.addEventListener("keydown", close, true);
+    window.addEventListener("resize", close, true);
+    return () => {
+      document.removeEventListener("pointerdown", close, true);
+      document.removeEventListener("keydown", close, true);
+      window.removeEventListener("resize", close, true);
+    };
+  }, [iconPanelOpen]);
   const selectedFromProps = selectedElements.filter((element) => element && !element.isDeleted && !element.deleted);
   const liveSelectedIds = Object.entries(appState.selectedElementIds || {})
     .filter(([, active]) => active)
@@ -547,6 +579,10 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   // to the previous selection for one render after a click.
   const selected = liveSelected.length ? liveSelected : selectedFromProps;
   const selectionKey = selected.map((element) => element.id).sort().join("|");
+  // Icon Appearance (Universal Icon Styling Engine). Called unconditionally, before the early
+  // return below. `hasTargets` is true only for styleable icons (library images, resource-card
+  // icons, editable template icons, System Design nodes), never for ordinary shapes or text.
+  const iconAppearance = useIconAppearance({ apiRef, selectedElements: selected, canvasRevision });
   const previousSelectionKeyRef = useRef(selectionKey);
   const activeTool = String(appState.activeTool?.type || "selection").toLowerCase();
   useEffect(() => {
@@ -586,7 +622,11 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const isAutoShape = type === "draw-to-shape";
   const supported = isShape || isLine || isDraw || isText || isFill || isAutoShape || isLaser;
   const isSelection = selected.length > 0 || Boolean(isText && editingTextElement?.id);
-  const isVisible = canEdit && (isSelection ? supported || selected.length > 1 : supported);
+  // `supported` is a drawing-tool list and excludes "image", which used to hide the whole dock for a
+  // lone icon. See deriveIconDockState for the icon-aware visibility rules.
+  const { iconSelection, iconOnlySelection, isVisible } = deriveIconDockState({
+    selected, isSelection, supported, canEdit, hasTargets: iconAppearance.hasTargets,
+  });
   const dockPresence = usePresence(isVisible, 150);
   const first = selected[0] || editingTextElement;
 
@@ -899,6 +939,14 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     setAlignPopoverOpen(true);
   };
 
+  const openIconPanel = () => {
+    if (iconPanelOpen) { setIconPanelOpen(false); return; }
+    const rect = iconTriggerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    setIconPanelPosition({ left: rect.left + rect.width / 2, bottom: window.innerHeight - rect.top + 10 });
+    setIconPanelOpen(true);
+  };
+
   const setOpacityFromPointer = (event) => {
     const rect = opacityRef.current?.getBoundingClientRect();
     if (!rect?.width) return;
@@ -908,9 +956,9 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   };
 
   const title = useMemo(() => {
-    if (isSelection) return selected.length > 1 ? `${selected.length} selected` : (first?.type || "Object");
+    if (isSelection) return selected.length > 1 ? `${selected.length} selected` : (iconOnlySelection ? "Icon" : (first?.type || "Object"));
     return ({ rectangle: "Rectangle", diamond: "Diamond", ellipse: "Ellipse", line: "Line", arrow: "Arrow", freedraw: "Pen", text: "Text", "bucket-fill": "Bucket fill", "draw-to-shape": "Draw to shape" })[tool] || "";
-  }, [isSelection, selected.length, first?.type, tool]);
+  }, [isSelection, selected.length, first?.type, tool, iconOnlySelection]);
 
   const layerControl = (
           <div className="sk-tool-layer-control">
@@ -1032,7 +1080,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
         if (event.target?.matches?.("select")) collapseDockImmediately();
       }}
     >
-      {<DockGroup label={isText ? "Text color" : isShape || isHighlighter ? "Color & fill" : "Stroke color"}>
+      {!iconOnlySelection && <>{<DockGroup label={isText ? "Text color" : isShape || isHighlighter ? "Color & fill" : "Stroke color"}>
         {isShape ? <>
           <div role="group" aria-label="Color target" className="sk-tool-fill-target-toggle" style={{ display:"inline-flex", alignItems:"center", gap:3, padding:3, border:"1px solid var(--color-border, rgba(128,128,128,.25))", borderRadius:999 }}>
             <button type="button" aria-pressed={shapeColorTarget === "stroke"} onClick={() => setShapeColorTarget("stroke")} style={{ border:0, borderRadius:999, padding:"5px 9px", fontSize:11, fontWeight:600, cursor:"pointer", color:shapeColorTarget === "stroke" ? "#fff" : "inherit", background:shapeColorTarget === "stroke" ? "#6965db" : "transparent" }}>Stroke</button>
@@ -1091,7 +1139,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h12m-3-3 3 3-3 3M17 17H5m3-3-3 3 3 3" /></svg>
           </button>
         </div>}
-      </DockGroup>}
+      </DockGroup>}</>}
 
       {isText && <DockGroup label="Typography">
         <DockSelect label="Font family" value={fontFamily} onChange={updateTextFontFamily} preserveFocus>
@@ -1135,6 +1183,26 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
             </div>}
           </div>
           <button type="button" className="sk-tool-text-size-step" onPointerDown={preserveTextEditorFocus ? (event) => event.preventDefault() : undefined} aria-label="Increase font size" disabled={fontSize >= 200} onClick={() => update({ fontSize: Math.min(200, fontSize + 1) })}>+</button>
+        </div>
+      </DockGroup>}
+
+      {iconSelection && <DockGroup label="Icon appearance">
+        <div className="sk-tool-icon-appearance-control">
+          <button ref={iconTriggerRef} type="button" className={`sk-tool-icon-appearance-trigger${iconPanelOpen ? " is-active" : ""}`}
+            aria-label="Icon appearance" title="Icon appearance" aria-haspopup="dialog" aria-expanded={iconPanelOpen} onClick={openIconPanel}>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 3a9 9 0 1 0 0 18 2.5 2.5 0 0 0 1.8-4.2 2 2 0 0 1 1.4-3.3H17a4 4 0 0 0 4-4C21 6.1 17 3 12 3Z" />
+              <circle cx="7.5" cy="11" r="1" /><circle cx="10.5" cy="7.5" r="1" /><circle cx="15" cy="7.5" r="1" />
+            </svg>
+          </button>
+          {iconPanelPresence.mounted && iconPanelPosition && createPortal(
+            <div ref={iconPanelRef} className={`sk-icon-appearance-popover${iconPanelPresence.closing ? " is-closing" : ""}`}
+              role="dialog" aria-label="Icon appearance" onMouseDown={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}
+              style={{ position: "fixed", left: iconPanelPosition.left, bottom: iconPanelPosition.bottom }}>
+              <IconAppearancePanel appearance={iconAppearance} />
+            </div>,
+            document.querySelector(".app") || document.body,
+          )}
         </div>
       </DockGroup>}
 
@@ -1186,7 +1254,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
         </>}
       </DockGroup>)}
 
-      <DockGroup label="Opacity">
+      {!iconOnlySelection && <DockGroup label="Opacity">
         <div ref={opacityRef} className={`sk-tool-opacity-scrubber${opacityDragging ? " is-dragging" : ""}${opacityPopoverOpen ? " is-open" : ""}`} role="slider" tabIndex={0} aria-label="Opacity — drag to adjust or click for presets" aria-valuemin={0} aria-valuemax={100} aria-valuenow={opacityValue} aria-haspopup="dialog" aria-expanded={opacityPopoverOpen} data-tooltip="Drag to adjust · Click for presets"
           onPointerDown={(event) => {
             if (event.button !== 0) return;
@@ -1230,7 +1298,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
           <span>{opacityValue}%</span>
           <div className="sk-tool-opacity-presets">{[25, 50, 75, 100].map((value) => <button key={value} type="button" aria-pressed={opacityValue === value} onClick={() => update({ opacity: value })}>{value}%</button>)}</div>
         </div>}
-      </DockGroup>
+      </DockGroup>}
     </div>
   );
 }
