@@ -940,11 +940,11 @@ export default function ContextualFormattingToolbar({
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => event.stopPropagation()}
     >
-      <div className="format-icon-rail" role="group" aria-label="Formatting options">
+      <div className="format-icon-rail contextual-formatting-group" role="group" aria-label="Formatting options">
         {typeof onOpenProperties === "function" && (
           <button
             type="button"
-            className="format-icon-button format-properties-trigger"
+            className="format-icon-button format-properties-trigger contextual-properties-button"
             aria-label="Open properties drawer"
             title="Open properties drawer"
             onClick={onOpenProperties}
