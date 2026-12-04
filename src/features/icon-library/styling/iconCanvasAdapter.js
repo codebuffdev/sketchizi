@@ -1,6 +1,6 @@
 // Bridges the styling engine and the Excalidraw scene.
 //
-//   resolveIconTargets()      selection -> styleable targets (cards resolve to their icon part)
+//   resolveIconTargets()      selection -> styleable targets (Essential-category icons only)
 //   planIconStyleUpdate()     pure-ish: decides new elements + new files; never mutates anything
 //   commitIconStylePlan()     registers files through the existing cache, then ONE scene update
 //
@@ -22,40 +22,23 @@ import { commitStyleScene } from "../../canvas/styleOnlyUpdate.js";
 import { putCachedFiles } from "../../workspace/binaryFileCache.js";
 import { CUSTOM_KEY, metaPatch } from "../../system-design/sceneModel.js";
 
-const CARD_KEYS = [
-  ["awsResource", "awsResourceId", "awsResourcePart"],
-  ["kubernetesResource", "kubernetesResourceId", "kubernetesResourcePart"],
-  ["networkingResource", "networkingResourceId", "networkingResourcePart"],
-];
-const CARD_TRIGGER_PARTS = new Set(["container", "icon", "glyph"]);
-const CARD_ICON_PARTS = new Set(["icon", "glyph"]);
-
 /**
- * Selection -> [{ kind, element }]. Selecting an AWS / Kubernetes / Networking card (its container
- * or icon part) targets the card's ICON; the container, names and details are never targets.
- * Ordinary shapes and text are never targets.
+ * Selection -> [{ kind: "image", element }] for the ELIGIBLE elements only.
+ *
+ * Eligibility is category-based (see iconClassifier.getIconTargetKind): only Essential-library
+ * icon images qualify. AWS / Kubernetes / Networking icons and cards, UML / Mind Map / System
+ * Design primitives, imported images, ordinary shapes and text are never targets.
+ *
+ * Mixed selections: the Essential members are returned and styled; every other member is ignored
+ * and left byte-for-byte untouched. A selection with no Essential member has no targets, so Icon
+ * Appearance is not offered. `sceneElements` is accepted for API compatibility.
  */
-export function resolveIconTargets(selectedElements = [], sceneElements = []) {
+export function resolveIconTargets(selectedElements = [], _sceneElements = []) {
   const picked = new Map();
-  const add = (element) => {
-    const kind = getIconTargetKind(element);
-    if (kind) picked.set(element.id, { kind, element });
-  };
   for (const element of selectedElements) {
     if (!element || element.isDeleted) continue;
-    add(element);
-    const data = element.customData || {};
-    for (const [key, idKey, partKey] of CARD_KEYS) {
-      const resource = data[key];
-      if (!resource || !CARD_TRIGGER_PARTS.has(data[partKey])) continue;
-      const resourceId = resource[idKey];
-      if (!resourceId) continue;
-      for (const sibling of sceneElements) {
-        const siblingData = sibling?.customData;
-        if (!siblingData?.[key] || siblingData[key][idKey] !== resourceId || sibling.isDeleted) continue;
-        if (CARD_ICON_PARTS.has(siblingData[partKey])) add(sibling);
-      }
-    }
+    const kind = getIconTargetKind(element);
+    if (kind) picked.set(element.id, { kind, element });
   }
   return [...picked.values()];
 }
@@ -125,6 +108,11 @@ export async function planIconStyleUpdate({ targets, files = {}, style, now = Da
 
   for (const target of targets) {
     const element = target.element;
+    // Defence in depth: the category rule is enforced here too, so no caller can restyle an excluded element.
+    if (target.kind !== "image" || getIconTargetKind(element) !== "image") {
+      results.push({ id: element?.id, ok: true, changed: false, skipped: "not-essential" });
+      continue;
+    }
     try {
       if (target.kind === "image") await planImage(element);
       else if (target.kind === "native") planNative(element);

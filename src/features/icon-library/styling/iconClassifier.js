@@ -1,11 +1,13 @@
-// Decides WHAT an icon is and WHAT styling it can take, from its real content.
-// Capabilities are never inferred from the source library alone.
+// Decides WHAT an icon is and WHAT styling it can take.
+// ELIGIBILITY is decided by library category metadata: only Essential icons are styleable (see
+// iconSourceRegistry.isEssentialIconData). Within an eligible icon, the CAPABILITIES (monochrome /
+// duotone) are still verified from the artwork itself so an unsafe SVG fails safe.
 
 import { parseAndSanitizeSvg } from "./svgParser.js";
 import { normalizeSvgTree, resolvePaint } from "./svgNormalizer.js";
 import { transformSvgPaint } from "./svgRecolorEngine.js";
 import { classifyRasterDataUrl, rasterKindFromDataUrl, browserRasterIo } from "./rasterTintEngine.js";
-import { resolveIconSource } from "./iconSourceRegistry.js";
+import { isEssentialIconData, resolveIconSource } from "./iconSourceRegistry.js";
 
 export const NO_RECOLOR = Object.freeze({ original: true, monochrome: false, duotone: false, opacity: true });
 
@@ -63,28 +65,23 @@ export async function classifyArtwork({ mimeType, dataURL, svgText } = {}, io = 
 const ICON_MARKER = (cd) => Boolean(cd && (cd.diagramIcon || cd.iconId || cd.iconMetadata));
 
 /**
- * What kind of styling target is this element (from metadata only)?
- *   "image"  - SVG/PNG image element (library icon, resource-card icon, tagged import)
- *   "native" - editable template shape or networking glyph, styled with native shape properties
- *   "system-design-node" - System Design primitive (React SVG, currentColor)
- *   null     - not an icon
+ * What kind of styling target is this element (from category metadata only)?
+ *   "image" - an Essential-library SVG image element
+ *   null    - everything else: AWS / Kubernetes / Networking icons and cards, UML / Mind Map /
+ *             System Design primitives, imported SVG/PNG/JPEG, ordinary shapes and text.
+ *             These keep their original artwork and their existing native formatting controls.
  */
 export function getIconTargetKind(element) {
   if (!element || element.isDeleted) return null;
+  if (element.type !== "image") return null;
   const cd = element.customData || {};
-  if (cd.sketchiziSystemDesign?.role === "node") return "system-design-node";
-  if (element.type === "image") {
-    return element.fileId && ICON_MARKER(cd) ? "image" : null;
-  }
-  if (element.type === "text") return null;
-  if (cd.editableTemplate) return "native";
-  if (cd.networkingResourcePart === "glyph") return "native";
-  return null;
+  if (!element.fileId || !ICON_MARKER(cd)) return null;
+  return isEssentialIconData(cd) ? "image" : null;
 }
 
 export function classifyElementTarget(element) {
   const kind = getIconTargetKind(element);
   if (!kind) return null;
   const cd = element.customData || {};
-  return { kind, source: kind === "system-design-node" ? "system-design" : resolveIconSource(cd), format: cd.iconMetadata?.format || (kind === "image" ? "image" : "native") };
+  return { kind, source: resolveIconSource(cd), format: cd.iconMetadata?.format || (kind === "image" ? "image" : "native") };
 }

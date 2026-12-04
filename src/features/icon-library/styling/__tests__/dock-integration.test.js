@@ -205,3 +205,31 @@ test("unsupported artwork fails safely: original kept, a reason is reported, opa
   assert.equal(api.byId("icon").opacity, 40);
   assert.equal(api.byId("icon").fileId, "f-bad");
 });
+
+test("dock flow: Icon Appearance appears for Essential icons only; other categories keep the pre-existing dock behaviour", () => {
+  const dockFor = (selected) => {
+    const targets = resolveIconTargets(selected, selected);
+    return deriveIconDockState({ selected, isSelection: selected.length > 0, supported: selected.some((e) => e.type !== "image"), canEdit: true, hasTargets: targets.length > 0 });
+  };
+  const aws = imageEl("aws", "f", { diagramIcon: true, iconId: "aws-lambda", awsResource: { awsResourceId: "r" }, awsResourcePart: "icon" });
+  const k8s = imageEl("k8s", "f", { diagramIcon: true, iconId: "k8s-pod", kubernetesResource: { kubernetesResourceId: "k" }, kubernetesResourcePart: "icon" });
+  const net = imageEl("net", "f", { diagramIcon: true, networkingResource: { networkingResourceId: "n" }, networkingResourcePart: "icon" });
+  const imported = imageEl("imp", "f", { iconMetadata: { schemaVersion: 1, source: "custom", iconId: null, format: "svg" } });
+  assert.deepEqual(dockFor([imageEl("e", "f", libraryMeta)]), { iconSelection: true, iconOnlySelection: true, isVisible: true });
+  for (const excluded of [aws, k8s, net, imported]) {
+    assert.deepEqual(dockFor([excluded]), { iconSelection: false, iconOnlySelection: false, isVisible: false }, `${excluded.id}: no Icon Appearance`);
+  }
+  // Mixed: the dock and its Icon Appearance group are offered because an Essential icon is selected...
+  const mixed = dockFor([imageEl("e", "f", libraryMeta), aws, shapeEl("box")]);
+  assert.equal(mixed.iconSelection, true);
+  assert.equal(mixed.iconOnlySelection, false, "ordinary formatting controls stay available");
+  // ...and a selection with no Essential member never gets it.
+  assert.equal(dockFor([aws, k8s, shapeEl("box")]).iconSelection, false);
+});
+
+test("the single mounted toolbar is ToolOptionsDock; Icon Appearance is wired into it exactly once", () => {
+  const dock = read("components/app/ToolOptionsDock.jsx");
+  assert.equal((dock.match(/<IconAppearancePanel\b/g) || []).length, 1);
+  assert.equal((dock.match(/useIconAppearance\(/g) || []).length, 1);
+  for (const rel of ["App.jsx", "components/app/SketchiziCanvas.jsx"]) assert.doesNotMatch(read(rel), /<ContextualFormattingToolbar\b/, `${rel} must not mount a second toolbar`);
+});

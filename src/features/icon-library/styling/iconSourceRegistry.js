@@ -51,6 +51,29 @@ export function resolveIconSource(customData) {
   return null;
 }
 
+/** The ONE library category whose icons support colour customisation (the "Essential" / Eraser library). */
+export const ESSENTIAL_SOURCE = "eraser";
+
+/**
+ * Strict category check used as the single source of truth for styling eligibility.
+ * It reads category METADATA only, in this order of trust:
+ *   1. iconMetadata.source (written at insertion);
+ *   2. resource objects (AWS / Kubernetes / Networking cards are never Essential);
+ *   3. legacy iconSource / iconCategory fields (documents saved before iconMetadata existed).
+ * Unlike resolveIconSource it deliberately does NOT fall back to icon-id prefixes, filenames or
+ * artwork inspection, and anything unrecognised is NOT Essential (fail closed).
+ */
+export function isEssentialIconData(customData) {
+  const data = customData && typeof customData === "object" ? customData : {};
+  if (data.iconMetadata && typeof data.iconMetadata === "object" && data.iconMetadata.source != null) {
+    return normalizeSourceName(data.iconMetadata.source) === ESSENTIAL_SOURCE;
+  }
+  if (data.awsResource || data.kubernetesResource || data.kubernetesPracticeResource || data.kubernetesManifestResource || data.networkingResource) return false;
+  if (data.editableTemplate || data.sketchiziSystemDesign) return false;
+  const legacy = normalizeSourceName(data.iconSource) || normalizeSourceName(data.iconCategory);
+  return legacy === ESSENTIAL_SOURCE;
+}
+
 /** Catalog icon object -> canonical source name. */
 export function sourceForCatalogIcon(icon) {
   return normalizeSourceName(icon?.source)
