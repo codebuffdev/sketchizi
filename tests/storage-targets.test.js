@@ -433,19 +433,23 @@ test("Developer Studio Inspector is docked (non-modal), orders sources correctly
   const css = readFileSync(new URL("../src/features/workspace/developer-studio-inspector.css", import.meta.url), "utf8");
   assert.doesNotMatch(src + css, /byodb-backdrop|byodb-modal|backdrop-filter/, "no centered pop-up, dimming or blur");
   assert.match(src, /aria-modal="false"/);
-  assert.match(css, /\.byodb-inspector[\s\S]*?right: 0;[\s\S]*?width: min\(450px, 100vw\)/);
-  assert.ok(src.indexOf("Public External PostgreSQL URI") < src.indexOf("<strong>Local Sidecar</strong>"), "Option 1 precedes Option 2");
+  assert.match(css, /\.byodb-inspector[\s\S]*?right: 0;[\s\S]*?width: min\(420px, 100vw\)/);
+  assert.ok(src.indexOf(">Public External URI<") < src.indexOf(">Local Sidecar<"), "tab 1 precedes tab 2");
   assert.match(src, /initial\.url && !initial\.dbUri \? "sidecar" : "uri"/, "public URI is the default source");
   assert.doesNotMatch(src, /Neon preset|Supabase|preset/i, "no provider preset chips");
   assert.match(src, /docker compose up -d --build/);
   assert.match(src, /How Developer Mode &amp; Isolation Work/);
+  assert.match(src, /role="tablist"/);
+  assert.match(css, /grid-template-columns: 1fr 1fr;\s*height: 34px/);
+  assert.match(css, /\.byodb-footer \{[^}]*border-top/, "footer is pinned with a hairline");
+  assert.match(css, /\.byodb-scroll \{[^}]*flex: 1[^}]*overflow-y: auto[^}]*padding: 20px/);
   assert.match(src, /Switch to This Device \(IndexedDB\)/);
   assert.match(src, /Switch to Cloud \(Neon\)/);
   assert.match(src, /CustomPostgresAdapter\.healthCheck\(\{ overrideUrl: cleanEndpoint, overrideDbUri: cleanDbUri \}\)/);
 });
 
 test("public URI validation rejects private hosts with a pointer to Option 2 and flags unencoded characters", async () => {
-  const { validateByodbUri, maskDbUri, buildHealthSteps } = await import("../src/features/workspace/developerInspectorModel.js");
+  const { validateByodbUri, maskDbUri, formatVerifiedLine, inspectDbUri } = await import("../src/features/workspace/developerInspectorModel.js");
   assert.equal(validateByodbUri("postgresql://u:p@db.example.com:5432/app?sslmode=require", false), "");
   for (const host of ["localhost", "127.0.0.1", "10.0.0.5", "192.168.1.9", "172.16.0.2"]) {
     assert.match(validateByodbUri(`postgresql://u:p@${host}:5432/app`, false), /Option 2/);
@@ -454,5 +458,11 @@ test("public URI validation rejects private hosts with a pointer to Option 2 and
   assert.match(validateByodbUri("postgresql://u:p#1@db.example.com/app", false), /%23/);
   assert.match(validateByodbUri("postgresql://u:p@ss@db.example.com/app", false), /%40/);
   assert.equal(maskDbUri("postgresql://u:secret@db.example.com/app"), "postgresql://u:••••••••@db.example.com/app");
-  assert.equal(buildHealthSteps({ postgresVersion: "16", latencyMs: 12, schemaReady: true }, { isSidecar: true, target: "x" }).every((s) => s.state === "ok"), true);
+  assert.equal(formatVerifiedLine({ postgresVersion: "18.7", latencyMs: 142 }), "Verified · PostgreSQL 18.7 · 142 ms");
+  const meta = inspectDbUri("postgresql://user:secret@db.example.com/app?sslmode=require");
+  assert.deepEqual(meta, { host: "db.example.com", port: "5432", ssl: "require", sslOn: true, isPublic: true });
+  assert.doesNotMatch(JSON.stringify(meta), /secret|user/, "pills never expose credentials");
+  assert.equal(inspectDbUri("postgresql://u:p@10.0.0.4:6543/app").isPublic, false);
+  assert.equal(inspectDbUri("postgresql://u:p@db.example.com/app").sslOn, false);
+  assert.equal(inspectDbUri("not a uri"), null);
 });

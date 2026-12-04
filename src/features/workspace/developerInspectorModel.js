@@ -1,7 +1,7 @@
 // Pure helpers for the Developer Studio Inspector (no React, importable by node tests).
 export const DEFAULT_SIDECAR_URL = "http://localhost:8090";
 
-const PRIVATE_HOST_HINT = "Hosted backend routing cannot reach localhost or private LAN addresses. Use Option 2 · Local Sidecar for local Docker Postgres, or enter a publicly reachable host.";
+export const PRIVATE_HOST_HINT = "Hosted backend routing cannot reach localhost or private LAN addresses. Use the Local Sidecar tab (Option 2) for local Docker Postgres, or enter a publicly reachable host.";
 
 /** Replaces the password in a postgresql:// URI with bullets. The raw URI is never altered. */
 export function maskDbUri(uri) {
@@ -39,22 +39,38 @@ export function validateByodbUri(uri, usingSidecar) {
   return "";
 }
 
-/** Structured telemetry rows for a successful health probe. */
-export function buildHealthSteps(health, { isSidecar, target }) {
-  const schemaReady = health?.schemaReady ?? health?.schemaCurrent;
-  return [
-    { id: "route", state: "ok", label: isSidecar ? "Sidecar reachable" : "BYODB router reached external Postgres", detail: target },
-    { id: "version", state: health?.postgresVersion ? "ok" : "warn", label: "PostgreSQL version", detail: health?.postgresVersion ? String(health.postgresVersion) : "not reported" },
-    { id: "latency", state: health?.latencyMs != null ? "ok" : "warn", label: "Latency", detail: health?.latencyMs != null ? `${health.latencyMs} ms` : "not reported" },
-    {
-      id: "schema",
-      state: schemaReady === true ? "ok" : "warn",
-      label: "Schema",
-      detail: schemaReady === true
-        ? "Up to date"
-        : `Missing tables will be created on entry${Array.isArray(health?.missingTables) && health.missingTables.length ? ` (${health.missingTables.join(", ")})` : ""}`,
-    },
-  ];
+/** Credential-free metadata for the live URI micro-pills, or null when the URI cannot be parsed. */
+export function inspectDbUri(uri) {
+  const value = String(uri || "").trim();
+  if (!/^postgres(ql)?:\/\//i.test(value) || /\s/.test(value)) return null;
+  let parsed;
+  try { parsed = new URL(value.replace(/^postgres:\/\//i, "postgresql://")); } catch { return null; }
+  if (!parsed.hostname) return null;
+  const host = parsed.hostname.toLowerCase();
+  const sslmode = (parsed.searchParams.get("sslmode") || parsed.searchParams.get("ssl") || "").toLowerCase();
+  const sslOn = Boolean(sslmode) && !["disable", "allow", "false", "0"].includes(sslmode);
+  return {
+    host,
+    port: parsed.port || "5432",
+    ssl: sslOn ? sslmode : "off",
+    sslOn,
+    isPublic: !isPrivateHost(host),
+  };
+}
+
+/** One-line success summary: "Verified · PostgreSQL 18.7 · 142 ms". */
+export function formatVerifiedLine(health) {
+  const parts = ["Verified"];
+  if (health?.postgresVersion) parts.push(`PostgreSQL ${String(health.postgresVersion).replace(/^PostgreSQL\s+/i, "").split(/\s/)[0]}`);
+  if (health?.latencyMs != null) parts.push(`${health.latencyMs} ms`);
+  return parts.join(" · ");
+}
+
+export function schemaNote(health) {
+  const ready = health?.schemaReady ?? health?.schemaCurrent;
+  if (ready === true) return "Schema up to date";
+  const missing = Array.isArray(health?.missingTables) && health.missingTables.length ? ` (${health.missingTables.join(", ")})` : "";
+  return `Missing schema tables will be created on entry${missing}`;
 }
 
 export function buildFailureHints(err, { isSidecar, cleanEndpoint, cleanDbUri }) {
@@ -71,7 +87,7 @@ export function buildFailureHints(err, { isSidecar, cleanEndpoint, cleanDbUri })
     cleanDbUri
       ? "Check host/port reachability from the public internet, TLS parameters such as `?sslmode=require`, and percent-encoding of special characters in credentials."
       : "Provide a valid `postgresql://` connection URI.",
-    "Local Docker database? Switch to Option 2 · Local Sidecar.",
+    "Local Docker database? Use the Local Sidecar tab (Option 2).",
   ];
 }
 
