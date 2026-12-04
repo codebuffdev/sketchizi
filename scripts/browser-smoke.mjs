@@ -137,17 +137,16 @@ try {
   const sourceBox = await cards.nth(0).boundingBox();
   if (!sourceBox) throw new Error("Connector source card has no hit area.");
 
-  const clickSource = cards.nth(0);
-  const clickTarget = cards.nth(1);
+  // Adding a component selects it; use the last-added node as the source so
+  // connector controls are already exposed instead of relying on a hover hit
+  // through overlapping transparent node overlays.
+  const clickSource = cards.nth(3);
+  const clickTarget = cards.nth(2);
   const clickSourceBox = await clickSource.boundingBox();
   const clickSourceId = await clickSource.getAttribute("data-node-id");
-  // Select the source as a user would before exposing its connector controls.
-  // Hover alone is not deterministic when the transparent overlay overlaps nearby cards.
-  await blank.page.mouse.click(clickSourceBox.x + clickSourceBox.width / 2, clickSourceBox.y + clickSourceBox.height / 2);
   await blank.page.waitForFunction((id) =>
     document.querySelector(`.sd-node[data-node-id="${id}"]`)?.classList.contains("is-selected"),
   clickSourceId);
-  await blank.page.mouse.move(clickSourceBox.x + clickSourceBox.width / 2, clickSourceBox.y + clickSourceBox.height / 2);
   const clickPort = clickSource.locator(".sd-port.is-right.is-visible");
   await clickPort.waitFor({ state: "visible" });
   await clickPort.click();
