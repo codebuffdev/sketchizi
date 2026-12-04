@@ -331,8 +331,8 @@ export default function SystemDesignNodeOverlay({ graph, simulation, mode, snaps
                       stop(event); event.preventDefault(); onOpenIconLibrary?.(node);
                     }}>
                     {node.customIcon?.src
-                      ? <img className="sd-node-custom-icon" src={node.customIcon.src} alt={node.customIcon.name || ""} draggable={false} />
-                      : <PrimitiveIcon kind={node.kind} accent={node.accent} className="sd-node-icon" />}
+                      ? <img className="sd-node-custom-icon" style={node.iconStyle ? { opacity: (node.iconStyle.opacity ?? 100) / 100 } : undefined} src={node.customIcon.src} alt={node.customIcon.name || ""} draggable={false} />
+                      : <PrimitiveIcon kind={node.kind} accent={node.accent} iconStyle={node.iconStyle} className="sd-node-icon" />}
                     <span className="sd-node-icon-add" aria-hidden="true">+</span>
                   </button>
                   <div className="sd-node-title-wrap">

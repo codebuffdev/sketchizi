@@ -1,4 +1,5 @@
 import { contentFileId, putCachedFiles } from "../workspace/binaryFileCache.js";
+import { buildIconMetadata } from "./styling/iconSourceRegistry.js";
 import { CaptureUpdateAction, convertToExcalidrawElements, restoreElements, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
 import { logger } from "../../logging/logger";
 import { insertAwsResource, isIntelligentAwsResourceIcon } from "../aws-resources/awsResourceService";
@@ -10,7 +11,7 @@ export function createEditableLibraryElements(icon, x, y) {
     const groupId = `${source}-${id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const groups = [groupId];
     const elements = [];
-    const add = (spec) => elements.push({ ...spec, groupIds: groups, customData: { ...(spec.customData || {}), diagramIcon: true, editableTemplate: true, iconId: icon.id, iconName: icon.name, iconCategory: icon.category, iconSource: source } });
+    const add = (spec) => elements.push({ ...spec, groupIds: groups, customData: { ...(spec.customData || {}), diagramIcon: true, editableTemplate: true, iconId: icon.id, iconName: icon.name, iconCategory: icon.category, iconSource: source, ...buildIconMetadata(icon, "native", source) } });
     const text = (tx, ty, tw, value, opts = {}) => add({ type: "text", x: tx, y: ty, width: tw, text: value, fontSize: opts.fontSize || 16, fontFamily: opts.fontFamily ?? 1, textAlign: opts.textAlign || "center", verticalAlign: opts.verticalAlign || "middle", strokeColor: opts.strokeColor || "#1e1e1e", backgroundColor: opts.backgroundColor || "transparent", autoResize: false });
 
     const box = (bx, by, bw, bh, opts = {}) => add({ type: "rectangle", x: bx, y: by, width: bw, height: bh, strokeColor: opts.strokeColor || "#1e1e1e", backgroundColor: opts.backgroundColor || "#ffffff", fillStyle: opts.fillStyle || "solid", strokeWidth: opts.strokeWidth || 2, roughness: 0, roundness: opts.roundness ?? { type: 3 } });
@@ -350,6 +351,8 @@ export function createIconInserter({ apiRef, gridEnabled, gridSize, markRecently
             iconId: icon.id,
             iconName: icon.name,
             iconCategory: icon.category,
+            // Canonical, additive metadata for the Universal Icon Styling Engine.
+            ...buildIconMetadata(icon, "svg"),
           },
         },
       ]);

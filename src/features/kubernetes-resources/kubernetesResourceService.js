@@ -1,4 +1,5 @@
 import { CaptureUpdateAction, convertToExcalidrawElements, restoreElements } from "@excalidraw/excalidraw";
+import { buildIconMetadata } from "../icon-library/styling/iconSourceRegistry.js";
 import { applyKubernetesResourcePatch, getKubernetesResourceDefinitionById, getKubernetesResourceDefinitionForIcon, getKubernetesResourceDefaults } from "../../kubernetesResourceDefinitions";
 import { logger } from "../../logging/logger";
 
@@ -90,7 +91,7 @@ export async function insertKubernetesResource({ api, icon, x, y, markRecentlyUs
         strokeColor: "#d0d0d0", backgroundColor: "#ffffff", fillStyle: "solid",
         strokeWidth: 1, roughness: 0, roundness: { type: 3 },
       }, resource, "container"),
-      withResourceData({ type: "image", x: x + 18, y: y + 20, width: iconSize, height: iconSize, fileId }, resource, "icon"),
+      withResourceData({ type: "image", x: x + 18, y: y + 20, width: iconSize, height: iconSize, fileId, customData: buildIconMetadata({ id: icon?.id, source: "kubernetes" }, "svg", "kubernetes") }, resource, "icon"),
       textElement(x + 96, y + 18, width - 114, properties.name, resource, "name", { fontSize: 19 }),
       textElement(x + 96, y + 54, width - 114, resourceDetails(definition, properties), resource, "details", { fontSize: 13 }),
     ];

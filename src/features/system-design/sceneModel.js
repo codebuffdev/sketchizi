@@ -10,6 +10,7 @@
 
 import { createNodeMeta, getPrimitive, isAnnotationKind, ACCENTS, HEALTH_OVERRIDES, PROTOCOLS } from "./primitives.js";
 import { choosePorts, routeOrthogonal } from "./orthogonalRouter.js";
+import { isDefaultIconStyle, normalizeIconStyle } from "../icon-library/styling/iconStylePresets.js";
 
 export const CUSTOM_KEY = "sketchiziSystemDesign";
 export const NODE_SIZE = Object.freeze({ width: 204, height: 88 });
@@ -65,6 +66,8 @@ function sanitizeMeta(meta) {
     const n = Number(value);
     return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
   };
+  // Optional appearance override (Icon Appearance). Emitted only when non-default so existing meta shapes are unchanged.
+  const iconStyle = meta.iconStyle && !isDefaultIconStyle(meta.iconStyle) ? normalizeIconStyle(meta.iconStyle) : null;
   return {
     ...createNodeMeta(primitive.kind),
     label: typeof meta.label === "string" && meta.label.trim() ? meta.label.slice(0, 60) : primitive.label,
@@ -81,6 +84,7 @@ function sanitizeMeta(meta) {
     subtitle: typeof meta.subtitle === "string" ? meta.subtitle : primitive.subtitle,
     text: typeof meta.text === "string" ? meta.text.slice(0, 600) : "",
     customIcon: sanitizeCustomIcon(meta.customIcon),
+    ...(iconStyle ? { iconStyle } : {}),
   };
 }
 

@@ -1,4 +1,5 @@
 import { CaptureUpdateAction, convertToExcalidrawElements, restoreElements } from "@excalidraw/excalidraw";
+import { buildIconMetadata } from "../icon-library/styling/iconSourceRegistry.js";
 import { getAwsResourceDefinitionForIcon, getAwsResourceDefinitionById, getAwsResourceDefaults } from "../../awsResourceDefinitions";
 import { logger } from "../../logging/logger";
 
@@ -122,6 +123,7 @@ export async function insertAwsResource({ api, icon, x, y, markRecentlyUsed }) {
         width: iconSize,
         height: iconSize,
         fileId,
+        customData: buildIconMetadata({ id: icon?.id, source: "aws" }, "svg", "aws"),
       }, resource, "icon"),
       textElement(x + 96, y + 18, width - 114, properties.name, resource, "name", { fontSize: 19 }),
       textElement(x + 96, y + 54, width - 114, resourceDetails(definition, properties), resource, "details", { fontSize: 13 }),

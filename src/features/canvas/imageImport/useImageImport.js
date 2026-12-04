@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { buildIconMetadata } from "../../icon-library/styling/iconSourceRegistry.js";
 import { CaptureUpdateAction, convertToExcalidrawElements, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
 import { fetchCurrentUser } from "../../auth/authClient.js";
 import { putCachedFiles } from "../../workspace/binaryFileCache.js";
@@ -23,6 +24,9 @@ const isAbort = (error) => error?.name === "AbortError";
  *  - storageMode "cloud": files within the user's role limit are placed unchanged; larger ones open the
  *    "Image Exceeds Size Limit" modal and are optimized in the browser.
  */
+const STYLEABLE_PNG_MAX_BYTES = 128 * 1024;
+const isStyleableImport = (file) => file?.type === "image/svg+xml" || (file?.type === "image/png" && file.size <= STYLEABLE_PNG_MAX_BYTES);
+
 export function useImageImport({ apiRef, canvasRootRef, canEdit, viewModeEnabled, showToast, storageMode = "local" }) {
   const [prompt, setPrompt] = useState(null);
   const enabled = Boolean(canEdit) && !viewModeEnabled;
@@ -85,6 +89,9 @@ export function useImageImport({ apiRef, canvasRootRef, canEdit, viewModeEnabled
       x: scene.x - width / 2 + index * STAGGER_PX,
       y: scene.y - height / 2 + index * STAGGER_PX,
       width, height, fileId, status: "saved",
+      // Only SVG and small PNG imports are treated as styleable icons. No `diagramIcon` flag: ordinary
+      // image behaviour is unchanged; the metadata just makes Icon Appearance available.
+      ...(isStyleableImport(file) ? { customData: buildIconMetadata({ id: null }, file.type === "image/svg+xml" ? "svg" : "png", "custom") } : {}),
     }]);
     api.updateScene({
       elements: [...api.getSceneElements(), element],

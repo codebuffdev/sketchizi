@@ -10,6 +10,8 @@ import { getRoutingMode, getRoutingPatch } from "../../features/canvas/arrowRout
 import { isHexColor } from "../../features/navigation/recentCustomColors.js";
 import { useRecentCustomColors } from "../../features/navigation/useRecentCustomColors.js";
 import { commitStyleScene } from "../../features/canvas/styleOnlyUpdate.js";
+import { useIconAppearance } from "../../features/icon-library/styling/useIconAppearance.js";
+import IconAppearancePanel from "./IconAppearancePanel.jsx";
 
 const STROKE_COLORS = [
   ["#2f2f33", "Ink"],
@@ -55,6 +57,10 @@ const FONT_FAMILIES = [[1, "Hand-drawn", "✎"], [2, "Sans", "A"], [3, "Code", "
 const FONT_SIZES = [[12, "XS"], [16, "S"], [20, "M"], [28, "L"], [36, "XL"]];
 const OPACITY_PRESETS = [25, 50, 75, 100];
 const TEXT_ALIGNMENTS = [["left", "Left", "≡"], ["center", "Center", "☰"], ["right", "Right", "≡"]];
+// Appended only when the selection contains styleable icons. Kept separate from GROUPS so the existing
+// shape-formatting path (which deliberately skips library images) is untouched.
+const ICON_APPEARANCE_GROUP = { id: "iconAppearance", label: "Icon appearance", icon: "◈" };
+
 const GROUPS = [
   { id: "stroke", label: "Stroke", icon: "◒" },
   { id: "fontFamily", label: "Font family", icon: "A" },
@@ -301,6 +307,8 @@ export default function ContextualFormattingToolbar({
   const hasImageSelection = liveSelection.some((element) => element.type === "image" && (element.customData?.iconId || element.customData?.diagramIcon));
   const iconOnlySelection = liveSelection.length > 0 && liveSelection.every((element) => element.type === "image" && (element.customData?.iconId || element.customData?.diagramIcon));
   const sceneElementsForFormatting = apiRef?.current?.getSceneElements?.() || [];
+  // Hook order matters: this runs before the early `return null` below.
+  const iconAppearance = useIconAppearance({ apiRef, selectedElements, canvasRevision });
   const noteBackgroundColor = (element) =>
     Boolean(element?.backgroundColor && NOTE_BACKGROUND_COLORS.some(([color]) => color === String(element.backgroundColor).toLowerCase()));
   const sharesGroupWith = (element, candidate) => {
@@ -410,6 +418,7 @@ export default function ContextualFormattingToolbar({
       }
       return true;
     });
+  if (!toolMode && iconAppearance.hasTargets) visibleGroups.push(ICON_APPEARANCE_GROUP);
   const applyFormatting = (rawPatch) => {
     const api = apiRef?.current;
     if (!api) return;
@@ -619,6 +628,7 @@ export default function ContextualFormattingToolbar({
     api.updateScene({ elements: newElements, captureUpdate: CaptureUpdateAction.EVENTUALLY });
   };
   const renderGroupContent = (groupId) => {
+    if (groupId === "iconAppearance") return <IconAppearancePanel appearance={iconAppearance} />;
     if (groupId === "stroke") return (
       <>
         <div className="format-option-section">

@@ -1,0 +1,27 @@
+/* Icon Appearance group (Universal Icon Styling Engine). Muted slate + emerald, light/dark aware. */
+.icon-appearance { display: flex; flex-direction: column; gap: 10px; min-width: 220px; }
+.icon-appearance-section { display: flex; flex-direction: column; gap: 6px; }
+.icon-appearance-swatches { flex-wrap: wrap; gap: 6px; }
+.icon-appearance-swatch {
+  width: 22px; height: 22px; border-radius: 6px; padding: 0; cursor: pointer;
+  border: 1px solid rgba(100, 116, 139, 0.45);
+}
+.icon-appearance-swatch:disabled { opacity: 0.4; cursor: not-allowed; }
+.icon-appearance-swatch.is-selected { outline: 2px solid #059669; outline-offset: 1px; }
+.icon-appearance-color-row { display: flex; align-items: center; gap: 8px; }
+.icon-appearance-color-row input[type="color"] { width: 32px; height: 28px; padding: 0; border: 1px solid rgba(100, 116, 139, 0.45); border-radius: 6px; background: transparent; }
+.icon-appearance-hex {
+  width: 88px; padding: 4px 8px; border-radius: 6px; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #0f172a; background: #f8fafc; border: 1px solid #cbd5e1;
+}
+.icon-appearance-hex:focus-visible { outline: 2px solid #10b981; outline-offset: 1px; }
+.icon-appearance-hex:disabled, .icon-appearance-color-row input:disabled { opacity: 0.45; cursor: not-allowed; }
+.icon-appearance-note { margin: 0; font-size: 12px; line-height: 1.4; color: #475569; }
+.icon-appearance-reset { align-self: flex-start; }
+.icon-appearance .format-option-button:disabled { opacity: 0.45; cursor: not-allowed; }
+.theme-dark .icon-appearance-hex, [data-theme="dark"] .icon-appearance-hex { color: #e2e8f0; background: #1e293b; border-color: #475569; }
+.theme-dark .icon-appearance-note, [data-theme="dark"] .icon-appearance-note { color: #94a3b8; }
+@media (prefers-color-scheme: dark) {
+  .app:not([data-theme="light"]) .icon-appearance-hex { color: #e2e8f0; background: #1e293b; border-color: #475569; }
+  .app:not([data-theme="light"]) .icon-appearance-note { color: #94a3b8; }
+}

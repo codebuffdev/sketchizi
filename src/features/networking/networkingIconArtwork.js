@@ -1,3 +1,4 @@
+import { buildIconMetadata } from "../icon-library/styling/iconSourceRegistry.js";
 const blue = "#2563a6";
 const pale = "#eaf3ff";
 const glyphs = {
@@ -22,7 +23,7 @@ export function networkingIconSvg(resourceType) {
 }
 export function networkingCanvasGlyph(resourceType, x, y, groupId, resource) {
   const raw = [];
-  const add = (type, px, py, width, height, extra = {}) => raw.push({ type, x: px, y: py, width, height, strokeColor: blue, backgroundColor: pale, fillStyle: "solid", strokeWidth: 2.5, roughness: 0, groupIds: [groupId], customData: { diagramIcon: true, networkingResource: resource, networkingResourcePart: "glyph" }, ...extra });
+  const add = (type, px, py, width, height, extra = {}) => raw.push({ type, x: px, y: py, width, height, strokeColor: blue, backgroundColor: pale, fillStyle: "solid", strokeWidth: 2.5, roughness: 0, groupIds: [groupId], customData: { diagramIcon: true, networkingResource: resource, networkingResourcePart: "glyph", ...buildIconMetadata({ id: resourceType }, "native", "networking") }, ...extra });
   const line = (x1, y1, x2, y2, extra = {}) => { const lx=Math.min(x1,x2),ly=Math.min(y1,y2); add("line",lx,ly,Math.abs(x2-x1),Math.abs(y2-y1),{points:[[x1-lx,y1-ly],[x2-lx,y2-ly]],backgroundColor:"transparent",...extra}); };
   const box = (a,b,c,d,extra={}) => add("rectangle",x+a,y+b,c,d,extra);
   const circle = (a,b,d,extra={}) => add("ellipse",x+a,y+b,d,d,extra);
