@@ -49,7 +49,7 @@ export function useDocumentPersistence({
 
   const documentMetadataRef = useRef({ metadata: {}, extensions: {}, format: "excalidraw" });
   const persistence = useSketchPersistence({ apiRef, documentMetadataRef, commitCanvasTabs });
-  const { savedSketch, setSavedSketch, sketchReady, storageError, setStorageError, saveStatus, saveTimerRef, queueSketchSave: queueLocalSketchSave, persistSketchNow, retryLocalSave, resetLocalSketch, downloadRecoveryBackup } = persistence;
+  const { savedSketch, setSavedSketch, sketchReady, storageError, setStorageError, saveStatus, saveTimerRef, queueSketchSave: queueLocalSketchSave, persistSketchNow, retryLocalSave, resetLocalSketch, downloadRecoveryBackup, downloadCanvasFile } = persistence;
   const cloudUrlParams = new URLSearchParams(window.location.search);
   const cloudDiagramId = cloudUrlParams.get("cloudDiagramId") || "";
   const cloudProjectId = cloudUrlParams.get("cloudProjectId") || "";
@@ -633,6 +633,7 @@ export function useDocumentPersistence({
     retryLocalSave,
     resetLocalSketch,
     downloadRecoveryBackup,
+    downloadCanvasFile,
     cloudDiagramId,
     cloudProjectId,
     cloudSessionRef,

@@ -22,6 +22,10 @@
   --cs-primary: #0f172a;
   --cs-primary-hover: #1e293b;
   --cs-primary-text: #ffffff;
+  --cs-primary-border: #0f172a;
+  --cs-disabled-bg: #e2e8f0;
+  --cs-disabled-border: #cbd5e1;
+  --cs-disabled-text: #64748b;
   --cs-close: #64748b;
   --cs-close-hover: #f1f5f9;
   --cs-panel-bg: #f8fafc;
@@ -47,9 +51,14 @@
   --cs-btn-bg: transparent;
   --cs-btn-hover: rgba(255, 255, 255, 0.06);
   --cs-btn-text: #f8fafc;
-  --cs-primary: #0f172a;
-  --cs-primary-hover: #ffffff;
-  --cs-primary-text: #0b0d11;
+  /* Emerald primary: high contrast on the dark surface (#34D399 on #102A22 ≈ 8:1). */
+  --cs-primary: #102a22;
+  --cs-primary-hover: #14352b;
+  --cs-primary-border: #1e5241;
+  --cs-primary-text: #34d399;
+  --cs-disabled-bg: #181d26;
+  --cs-disabled-border: #262d3a;
+  --cs-disabled-text: #64748b;
   --cs-close: #929db0;
   --cs-close-hover: rgba(255, 255, 255, 0.08);
   --cs-panel-bg: #111318;
@@ -104,12 +113,36 @@
 .cloud-save-dialog-backdrop .cloud-save-create-project-actions button:hover:not(:disabled) { background: var(--cs-btn-hover); }
 .cloud-save-dialog-backdrop .cloud-save-dialog-actions button.primary,
 .cloud-save-dialog-backdrop .cloud-save-create-project-actions button.primary {
-  background: var(--cs-primary); border-color: var(--cs-primary); color: var(--cs-primary-text);
+  background: var(--cs-primary); border-color: var(--cs-primary-border); color: var(--cs-primary-text); font-weight: 600;
 }
 .cloud-save-dialog-backdrop .cloud-save-dialog-actions button.primary:hover:not(:disabled),
 .cloud-save-dialog-backdrop .cloud-save-create-project-actions button.primary:hover:not(:disabled) {
-  background: var(--cs-primary-hover); border-color: var(--cs-primary-hover);
+  background: var(--cs-primary-hover); border-color: var(--cs-primary-border); color: var(--cs-primary-text);
 }
 .cloud-save-dialog-backdrop .cloud-save-dialog-error {
   background: var(--cs-error-bg); border-color: var(--cs-error-border); color: var(--cs-error-text);
+}
+
+/* Disabled primary (empty name / saving): explicit muted surface, never the
+   enabled palette at reduced opacity, so the label stays legible. */
+.cloud-save-dialog-backdrop .cloud-save-dialog-actions button.primary:disabled,
+.cloud-save-dialog-backdrop .cloud-save-create-project-actions button.primary:disabled {
+  background: var(--cs-disabled-bg); border-color: var(--cs-disabled-border); color: var(--cs-disabled-text);
+  cursor: not-allowed; opacity: 1;
+}
+.cloud-save-dialog-backdrop .cloud-save-dialog-actions button:disabled:not(.primary) { cursor: not-allowed; opacity: 0.5; }
+
+/* Footer buttons: identical geometry (38px / 16px / 8px radius / 13px). */
+.cloud-save-dialog-backdrop .cloud-save-dialog-actions { align-items: center; }
+.cloud-save-dialog-backdrop .cloud-save-dialog-actions button {
+  display: inline-flex; align-items: center; justify-content: center;
+  box-sizing: border-box; height: 38px; min-height: 38px; padding: 0 16px;
+  border-radius: 8px; font-size: 13px; line-height: 1; white-space: nowrap;
+}
+
+/* Crisp keyboard focus ring (beats the global .app button:focus-visible outline). */
+.cloud-save-dialog-backdrop .cloud-save-dialog-actions button:focus-visible,
+.cloud-save-dialog-backdrop .cloud-save-create-project-actions button:focus-visible {
+  outline: none !important;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.4);
 }

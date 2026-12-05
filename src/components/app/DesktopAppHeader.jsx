@@ -3,6 +3,7 @@ import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import CanvasPages from "../../features/pages/CanvasPages.jsx";
 import CanvasTabs from "./CanvasTabs.jsx";
 import CanvasStartDate from "./CanvasStartDate.jsx";
+import CanvasTabDownload from "./CanvasTabDownload.jsx";
 import HamburgerAppearanceBlock from "../../features/navigation/HamburgerAppearanceBlock.jsx";
 import CanvasZoomControl from "./CanvasZoomControl.jsx";
 import AuthenticationControl from "../../features/auth/AuthenticationControl.jsx";
@@ -286,6 +287,7 @@ export default function DesktopAppHeader({
   chapterNav = null,
   onNavigateChapter,
   onDownloadRecoveryBackup,
+  onDownloadCanvas,
   onOpenExportStudio,
   onOpenTemplates,
   onOpenByodbModal,
@@ -1172,6 +1174,7 @@ export default function DesktopAppHeader({
           previewStorageLabel={isCustomPostgres ? "Postgres" : "Cloud"}
           activeQuickSaveAction={activeTabQuickSaveAction}
           activeRenameAction={activeTabRenameAction}
+          activeDownloadAction={<CanvasTabDownload name={activeCanvasTabName} api={canvasApi} onDownload={onDownloadCanvas} onOpenExportStudio={onOpenExportStudio} />}
           activeMenu={
             <div className="canvas-tabs-active-menu-content">
               <div className="canvas-tabs-active-menu-heading">

@@ -1,0 +1,284 @@
+/*
+ * Active canvas tab pill: dark charcoal + emerald polish, with a direct Download action.
+ *
+ *   [∞ 1. Title  ●] [Save to DB] [History][Download][Rename][More][Pin] | [Close]
+ *
+ * Tokens below; the dark values come from the design spec, the light values are the matching day palette.
+ * Selectors are scoped to the ACTIVE tab and use `!important` only where earlier layered sheets do.
+ */
+.app .canvas-tab-item.is-active {
+  --tp-bg: #ffffff;
+  --tp-border: #e2e8f0;
+  --tp-ring: rgb(15 23 42 / 4%);
+  --tp-title: #0f172a;
+  --tp-emblem: #94a3b8;
+  --tp-icon: #64748b;
+  --tp-icon-hover-bg: #f1f5f9;
+  --tp-divider: #e2e8f0;
+  --tp-save-bg: #f1f5f9;
+  --tp-save-hover: #e2e8f0;
+  --tp-save-border: #cbd5e1;
+  --tp-save-text: #0f172a;
+  --tp-ok-bg: #ecfdf5;
+  --tp-ok-border: #a7f3d0;
+  --tp-ok-text: #047857;
+  --tp-accent: #059669;
+  --tp-tip-bg: #0f172a;
+  --tp-tip-text: #f1f5f9;
+}
+.app.theme-dark .canvas-tab-item.is-active {
+  --tp-bg: #13171e;
+  --tp-border: #262d3a;
+  --tp-ring: rgb(255 255 255 / 4%);
+  --tp-title: #f1f5f9;
+  --tp-emblem: #64748b;
+  --tp-icon: #94a3b8;
+  --tp-icon-hover-bg: #1c222d;
+  --tp-divider: #242b37;
+  --tp-save-bg: #1b212c;
+  --tp-save-hover: #232b38;
+  --tp-save-border: #2f3847;
+  --tp-save-text: #f1f5f9;
+  --tp-ok-bg: #102a22;
+  --tp-ok-border: #1e5241;
+  --tp-ok-text: #34d399;
+  --tp-accent: #34d399;
+  --tp-tip-bg: #0b0e13;
+  --tp-tip-text: #e2e8f0;
+}
+
+/* ---------- Container: h-[40px] rounded-xl border shadow-lg px-2.5 gap-0.5, with a faint outer ring ---------- */
+.app .canvas-tab-item.is-active {
+  box-sizing: border-box !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  padding: 0 10px !important;
+  gap: 2px !important;
+  border: 1px solid var(--tp-border) !important;
+  border-radius: 12px !important;
+  background: var(--tp-bg) !important;
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 26%), 0 4px 6px -4px rgb(0 0 0 / 22%), 0 0 0 1px var(--tp-ring) !important;
+}
+
+/* ---------- Identity cluster: emblem, title, sync dot ---------- */
+.app .canvas-tab-item.is-active .canvas-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  margin-right: 6px;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  color: var(--tp-title) !important;
+}
+.app .canvas-tab-item.is-active .canvas-tab-icon {
+  flex: 0 0 15px;
+  width: 15px;
+  height: 15px;
+  color: var(--tp-emblem) !important;
+  opacity: 1;
+}
+.app .canvas-tab-item.is-active .canvas-tab-name {
+  color: var(--tp-title) !important;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Dirty / sync indicator: amber ring = unsaved, solid emerald = saved. */
+.app .canvas-tab-item.is-active .canvas-tab-status-dot {
+  box-sizing: border-box;
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  border: 0;
+  box-shadow: none !important;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+.app .canvas-tab-item.is-active .canvas-tab-status-dot.is-saved {
+  background: #34d399 !important;
+}
+.app .canvas-tab-item.is-active .canvas-tab-status-dot:is(.is-pending, .is-draft, .is-saving, .is-loading, .is-ready, .is-restoring) {
+  background: transparent !important;
+  border: 1.75px solid #fbbf24;
+}
+.app .canvas-tab-item.is-active .canvas-tab-status-dot:is(.is-error, .is-conflict) {
+  background: #fb7185 !important;
+}
+
+/* ---------- Save to DB pill: h-[28px] px-2.5 rounded-lg ---------- */
+.app .canvas-tab-item.is-active .canvas-tab-db-pill {
+  height: 28px;
+  margin: 0 6px 0 0;
+  padding: 0 10px;
+  gap: 6px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+.app .canvas-tab-item.is-active .canvas-tab-db-pill svg { width: 13px; height: 13px; }
+.app .canvas-tab-item.is-active .canvas-tab-db-pill.is-unsaved {
+  background: var(--tp-save-bg);
+  border: 1px solid var(--tp-save-border);
+  color: var(--tp-save-text);
+}
+.app .canvas-tab-item.is-active .canvas-tab-db-pill.is-unsaved:hover { background: var(--tp-save-hover); }
+/* Persisted to Postgres: subtle emerald badge (error / conflict / busy / offline keep their own tones). */
+.app .canvas-tab-item.is-active .canvas-tab-db-pill.is-synced:not(.is-error):not(.is-conflict):not(.is-busy):not(.is-offline):not(.is-neutral) {
+  background: var(--tp-ok-bg);
+  border: 1px solid var(--tp-ok-border);
+  color: var(--tp-ok-text);
+}
+.app .canvas-tab-item.is-active .canvas-tab-db-pill:focus-visible { outline: none; box-shadow: 0 0 0 2px rgb(16 185 129 / 40%); }
+
+/* ---------- Utility icon cluster: every button is w-7 h-7 rounded-lg, gap-0.5 ---------- */
+.app .canvas-tab-item.is-active :is(
+  .canvas-version-btn,
+  .canvas-tab-download-button,
+  .canvas-tab-inline-rename .desktop-app-document-rename,
+  .canvas-tab-menu-trigger,
+  .canvas-tab-pin,
+  .canvas-tab-close
+) {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  flex: 0 0 28px;
+  width: 28px !important;
+  min-width: 28px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: var(--tp-icon) !important;
+  opacity: 1 !important;
+  filter: none;
+  cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+.app .canvas-tab-item.is-active :is(
+  .canvas-version-btn,
+  .canvas-tab-download-button,
+  .canvas-tab-inline-rename .desktop-app-document-rename,
+  .canvas-tab-menu-trigger,
+  .canvas-tab-pin
+):hover:not(:disabled) {
+  background: var(--tp-icon-hover-bg) !important;
+}
+.app .canvas-tab-item.is-active :is(.canvas-version-btn, .canvas-tab-inline-rename .desktop-app-document-rename, .canvas-tab-menu-trigger):hover:not(:disabled) {
+  color: var(--tp-title) !important;
+}
+.app .canvas-tab-item.is-active .canvas-tab-download-button:hover:not(:disabled),
+.app .canvas-tab-item.is-active .canvas-tab-download-button.is-done { color: var(--tp-accent) !important; }
+.app .canvas-tab-item.is-active .canvas-tab-pin.is-pinned { color: var(--tp-accent) !important; }
+.app .canvas-tab-item.is-active .canvas-tab-pin { font-size: 12px; }
+.app .canvas-tab-item.is-active .canvas-tab-pin:not(.is-pinned) span { filter: grayscale(1) opacity(.75); }
+.app .canvas-tab-item.is-active .canvas-tab-close:hover:not(:disabled) {
+  color: #fb7185 !important;
+  background: rgb(244 63 94 / 10%) !important;
+}
+.app .canvas-tab-item.is-active :is(
+  .canvas-version-btn,
+  .canvas-tab-download-button,
+  .canvas-tab-inline-rename .desktop-app-document-rename,
+  .canvas-tab-menu-trigger,
+  .canvas-tab-pin,
+  .canvas-tab-close
+):focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgb(16 185 129 / 40%);
+}
+.app .canvas-tab-item.is-active .canvas-tab-inline-rename { display: inline-flex; align-items: center; flex: 0 0 auto; margin: 0; padding: 0; background: transparent; border: 0; }
+.app .canvas-tab-item.is-active .canvas-start-date-wrap--tab { display: inline-flex; align-items: center; }
+
+/* Hairline between the icon cluster and Close: h-4 w-px mx-0.5 */
+.canvas-tab-cluster-divider {
+  flex: 0 0 1px;
+  width: 1px;
+  height: 16px;
+  margin: 0 2px;
+  background: var(--tp-divider, #242b37);
+}
+
+/* ---------- Download button: wrapper, confirmation, tooltip, quick-format menu ---------- */
+.canvas-tab-download { position: relative; display: inline-flex; align-items: center; flex: 0 0 auto; }
+.canvas-tab-download-button { appearance: none; font: inherit; }
+.canvas-tab-download-button svg { transition: transform 150ms ease; }
+.canvas-tab-download-button:active:not(:disabled) svg { transform: translateY(1px); }
+.canvas-tab-download-button:disabled { opacity: .5 !important; cursor: not-allowed; }
+.canvas-tab-download-status {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.canvas-tab-download-button::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  z-index: 1400;
+  padding: 5px 8px;
+  border: 1px solid rgb(255 255 255 / 8%);
+  border-radius: 8px;
+  background: var(--tp-tip-bg, #0b0e13);
+  color: var(--tp-tip-text, #e2e8f0);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -2px);
+  transition: opacity 120ms ease 250ms, transform 120ms ease 250ms;
+}
+.canvas-tab-download-button:is(:hover, :focus-visible)::after,
+.canvas-tab-download-button.is-done::after { opacity: 1; transform: translate(-50%, 0); }
+.canvas-tab-download-button[aria-expanded="true"]::after { opacity: 0; }
+
+.canvas-tab-download-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  z-index: 1400;
+  display: grid;
+  min-width: 188px;
+  padding: 4px;
+  gap: 1px;
+  border: 1px solid var(--tp-border, #262d3a);
+  border-radius: 10px;
+  background: var(--tp-bg, #13171e);
+  box-shadow: 0 12px 28px rgb(0 0 0 / 38%);
+  transform: translateX(-50%);
+}
+.canvas-tab-download-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--tp-title, #f1f5f9);
+  font: 600 12px system-ui, sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+.canvas-tab-download-menu button small { margin-left: auto; color: var(--tp-icon, #94a3b8); font-size: 10.5px; font-weight: 500; }
+.canvas-tab-download-menu button kbd { margin-left: auto; color: var(--tp-icon, #94a3b8); font: 500 10px ui-monospace, monospace; }
+.canvas-tab-download-menu button:hover,
+.canvas-tab-download-menu button:focus-visible { outline: none; background: var(--tp-icon-hover-bg, #1c222d); color: var(--tp-accent, #34d399); }
+.canvas-tab-download-menu hr { height: 1px; margin: 3px 2px; border: 0; background: var(--tp-divider, #242b37); }
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas-tab-download-button::after,
+  .canvas-tab-download-button svg,
+  .app .canvas-tab-item.is-active .canvas-tab-db-pill { transition: none; }
+}

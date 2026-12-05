@@ -102,7 +102,9 @@ import "./styles/edge-drawer-motion.css";
 import "./styles/smart-studio.css";
 import "./styles/steel-mist.css"; // Steel Mist accent tokens + tab/menu/dock polish (before the final sheet)
 import "./styles/canvas-tab-hover-preview.css"; // inactive-tab hover lift + name pop-out card
-import "./styles/zen-exit-collision.css"; // Zen: Focus pill + "Exit zen mode" side by side
+import "./styles/zen-exit-collision.css"; // Zen: hide Excalidraw's native exit pill; our Zen toggle stays fixed
+import "./styles/hamburger-always-available.css"; // hamburger trigger/drawer usable on the Todo tab and with the Map open
+import "./styles/canvas-tab-pill-redesign.css"; // active tab pill: charcoal/emerald polish + Download action
 import "./styles/compact-hud.css"; // compact laptop HUD + auto-fade (after every other HUD sheet)
 import "./styles/responsive-fluid.css"; // must stay the LAST stylesheet import
 
@@ -322,6 +324,7 @@ function App() {
     retryLocalSave,
     resetLocalSketch,
     downloadRecoveryBackup,
+    downloadCanvasFile,
     cloudDiagramId,
     cloudProjectId,
     cloudSessionRef,
@@ -370,8 +373,9 @@ function App() {
     if (!nativeMenuOpen) return;
     // Keep the native hamburger menu mutually exclusive with modal and
     // floating tool surfaces that are opened outside usePanelState.
+    // The Map is a non-modal pill/popover and must not dismiss the menu: the
+    // hamburger stays usable while the Map is open.
     if (
-      minimapOpen ||
       templatesModalOpen ||
       exportStudioOpen ||
       designStudioOpen ||
@@ -384,7 +388,6 @@ function App() {
     }
   }, [
     nativeMenuOpen,
-    minimapOpen,
     templatesModalOpen,
     exportStudioOpen,
     designStudioOpen,
@@ -394,6 +397,21 @@ function App() {
     commandPaletteOpen,
     closeNativeMenu,
   ]);
+
+  // Outside-click dismissal owned by the shell. Excalidraw's own handler only
+  // runs while its canvas is the active view, so on the Todo tab (or with the
+  // Map open) a click elsewhere could leave the drawer stuck open.
+  useEffect(() => {
+    if (!nativeMenuOpen) return undefined;
+    const onPointerDown = (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target) return;
+      if (target.closest(".dropdown-menu, [data-hamburger-trigger]")) return;
+      closeNativeMenu();
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
+  }, [nativeMenuOpen, closeNativeMenu]);
 
   const createDesignFromStudio = useCallback(({ templateId, name, ruleMode = "guided", templateOptions = {} }) => {
     const api = apiRef.current;
@@ -696,6 +714,8 @@ function App() {
     closeCommandPalette,
     minimapOpen,
     setMinimapOpen,
+    nativeMenuOpen,
+    closeNativeMenu,
     designStudioOpen,
     setDesignStudioOpen,
     templatesModalOpen,
@@ -2066,6 +2086,7 @@ function App() {
         chapterNav={chapterNav}
         onNavigateChapter={navigateToChapter}
         onDownloadRecoveryBackup={downloadRecoveryBackup}
+        onDownloadCanvas={downloadCanvasFile}
         onOpenExportStudio={() => setExportStudioOpen(true)}
         onOpenTemplates={() => setDesignStudioOpen(true)}
         onOpenByodbModal={() => setByodbModalOpen(true)}

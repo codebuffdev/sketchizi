@@ -21,6 +21,8 @@ export function useSketchiziEscape({
   exitZenMode,
   minimapOpen,
   setMinimapOpen,
+  nativeMenuOpen = false,
+  closeNativeMenu,
   designStudioOpen,
   setDesignStudioOpen,
   templatesModalOpen,
@@ -73,6 +75,12 @@ export function useSketchiziEscape({
         consumeEscape(() => setDesignStudioOpen(false));
         return;
       }
+      // The hamburger drawer is the top-most non-modal surface: Escape closes it
+      // first, whether the Todo tab or the Map is showing underneath it.
+      if (nativeMenuOpen && closeNativeMenu) {
+        consumeEscape(closeNativeMenu);
+        return;
+      }
       if (minimapOpen) {
         consumeEscape(() => setMinimapOpen(false));
         return;
@@ -114,7 +122,7 @@ export function useSketchiziEscape({
 
     document.addEventListener("keydown", handleKeyDown, true);
     return () => document.removeEventListener("keydown", handleKeyDown, true);
-  }, [activeTransientPanel, closePanel, closeMostRecentDrawer, isZenMode, exitZenMode, commandPaletteOpen, closeCommandPalette, minimapOpen, setMinimapOpen, designStudioOpen, setDesignStudioOpen, templatesModalOpen, setTemplatesModalOpen, exportStudioOpen, setExportStudioOpen, collaborationOpen, setCollaborationOpen, connectionMode, activateSelectionTool, searchRef, apiRef]);
+  }, [activeTransientPanel, closePanel, closeMostRecentDrawer, isZenMode, exitZenMode, commandPaletteOpen, closeCommandPalette, minimapOpen, setMinimapOpen, nativeMenuOpen, closeNativeMenu, designStudioOpen, setDesignStudioOpen, templatesModalOpen, setTemplatesModalOpen, exportStudioOpen, setExportStudioOpen, collaborationOpen, setCollaborationOpen, connectionMode, activateSelectionTool, searchRef, apiRef]);
 }
 
 /**

@@ -10,6 +10,7 @@ import {
 } from "../../persistence";
 import { logger } from "../../logging/logger";
 import { serializeDrawing } from "../../fileSystem.js";
+import { downloadFilename } from "../workspace/diagramSize.js";
 import { resolveLiveSketchSnapshot } from "./resolveLiveSketchSnapshot.js";
 
 export const LOCAL_AUTOSAVE_INTERVAL_MS = 10_000;
@@ -199,6 +200,33 @@ export function useSketchPersistence({ apiRef, documentMetadataRef, commitCanvas
     URL.revokeObjectURL(url);
   }, [apiRef, documentMetadataRef]);
 
+  // One-click download of the active chapter as `<slugified-name>.sketchizi.json` (same scene payload as the
+  // recovery backup, so it re-opens with Sketchizi metadata/extensions intact).
+  const downloadCanvasFile = useCallback((name) => {
+    const api = apiRef.current;
+    if (!api) return false;
+    const metadata = documentMetadataRef?.current || {};
+    const text = serializeDrawing({
+      format: "sketchizi",
+      metadata: metadata.metadata || {},
+      extensions: metadata.extensions || {},
+      elements: api.getSceneElementsIncludingDeleted?.() || api.getSceneElements(),
+      appState: api.getAppState(),
+      files: api.getFiles?.() || {},
+    });
+    const blob = new Blob([text], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = downloadFilename(name);
+    anchor.rel = "noopener";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+    return true;
+  }, [apiRef, documentMetadataRef]);
+
   return {
     savedSketch,
     setSavedSketch,
@@ -212,5 +240,6 @@ export function useSketchPersistence({ apiRef, documentMetadataRef, commitCanvas
     retryLocalSave,
     resetLocalSketch,
     downloadRecoveryBackup,
+    downloadCanvasFile,
   };
 }

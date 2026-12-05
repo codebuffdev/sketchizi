@@ -1,6 +1,5 @@
-import React, { useEffect, useRef } from "react";
+import React from "react";
 import MapDock from "./MapDock.jsx";
-import { watchExitZenOffset } from "../../features/hud/zenExitOffset.js";
 
 /**
  * Bottom-right dock: the Map pill sits immediately left of the Zen pill
@@ -9,13 +8,10 @@ import { watchExitZenOffset } from "../../features/hud/zenExitOffset.js";
  * header's AI pill while Zen Mode hides the header.
  */
 export default function ZenHud({ hidden = false, isZenMode, onToggleZen, aiOpen, onToggleAi, mapProps = null }) {
-  const dockRef = useRef(null);
-  // In Zen, Excalidraw shows its own "Exit zen mode" pill in this corner: slide the dock left of it.
-  useEffect(() => watchExitZenOffset({ target: dockRef.current, active: Boolean(isZenMode) && !hidden }), [isZenMode, hidden]);
   if (hidden) return null;
   return (
     <>
-      <div className="sk-hud-dock" ref={dockRef}>
+      <div className="sk-hud-dock">
         {!isZenMode && mapProps && <MapDock {...mapProps} />}
         <button
           type="button"
