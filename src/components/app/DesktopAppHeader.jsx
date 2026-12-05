@@ -7,6 +7,7 @@ import ThemeControl from "../../ThemeControl.jsx";
 import CanvasZoomControl from "./CanvasZoomControl.jsx";
 import AuthenticationControl from "../../features/auth/AuthenticationControl.jsx";
 import WorkspaceQuickPopover from "./WorkspaceQuickPopover.jsx";
+import PostgresWorkspaceDashboard from "../../features/workspace/PostgresWorkspaceDashboard.jsx";
 import { getCanvasBrowserTitle } from "../../features/files/documentTitle.js";
 import { getCommandPaletteShortcut } from "../../features/commands/platformShortcut.js";
 import { BROWSER_DRAFT_LABEL } from "../../features/workspace/tabCloudState.js";
@@ -465,6 +466,8 @@ export default function DesktopAppHeader({
     _tick: retryTick,
   });
   const [isWorkspacePopoverOpen, setIsWorkspacePopoverOpen] = useState(false);
+  // Full-screen Postgres Workspace Dashboard (DB Files mode only); the popover's "Workspace ↗" opens it instead of navigating to /workspace.
+  const [isPostgresDashboardOpen, setIsPostgresDashboardOpen] = useState(false);
   const workspaceButtonRef = useRef(null);
   const activeWorkspaceTab = canvasTabs.find((tab) => tab.id === activeCanvasId);
   const activeIsTodoTab = Boolean(activeWorkspaceTab?.isTodoTab);
@@ -1302,13 +1305,22 @@ export default function DesktopAppHeader({
         onClose={() => setIsWorkspacePopoverOpen(false)}
         onOpenDiagram={onOpenWorkspaceDiagram}
         onCreateChapter={onCreateWorkspaceChapter}
-        onOpenFullWorkspace={onOpenFullWorkspace}
+        onOpenFullWorkspace={isCustomPostgres ? () => setIsPostgresDashboardOpen(true) : onOpenFullWorkspace}
         isAuthenticated={isAuthenticated}
         authUser={authUser}
         onOpenSignIn={onOpenSignIn}
         onOpenLocalDrafts={onOpenLocalDrafts}
         workspaceProjects={workspaceProjects}
       />
+      {isCustomPostgres && (
+        <PostgresWorkspaceDashboard
+          open={isPostgresDashboardOpen}
+          onClose={() => setIsPostgresDashboardOpen(false)}
+          onOpenChapter={(project, chapter) => { setIsPostgresDashboardOpen(false); return onOpenWorkspaceDiagram?.(project, chapter); }}
+          activeProjectId={activeCloudProjectId}
+          activeChapterId={activeCloudDiagramId}
+        />
+      )}
       <div className="desktop-app-global-ai-control">{children}</div>
       </div>
     </>
