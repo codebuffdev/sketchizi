@@ -250,9 +250,7 @@
 .byodb-step-titles h3 { margin: 0; font-size: 14px; font-weight: 600; }
 .byodb-step-titles h3 label { cursor: pointer; }
 .byodb-step-titles p { margin: 2px 0 0; font-size: 11.5px; line-height: 1.4; color: var(--bm-muted); }
-.byodb-num { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid rgba(16, 185, 129, 0.35); background: rgba(16, 185, 129, 0.15); color: #6ee7b7; font-size: 12px; font-weight: 700; }
-.byodb-inspector[data-theme="light"] .byodb-num { color: #047857; }
-.byodb-hint-chip { flex: none; font-size: 11px; color: var(--bm-muted); white-space: nowrap; }
+.byodb-inspector[data-theme="light"] .byodb-hint-chip { flex: none; font-size: 11px; color: var(--bm-muted); white-space: nowrap; }
 
 .byodb-shell-toggle { flex: none; background: var(--bm-inset); border-color: var(--bm-border); padding: 4px; border-radius: 10px; }
 .byodb-shell-toggle button { height: 24px; padding: 0 10px; font-size: 11px; border-radius: 7px; }
@@ -281,3 +279,15 @@
 .byodb-inspector :is(button, input, summary):focus-visible { outline: 2px solid #10b981; outline-offset: 2px; }
 @media (max-width: 520px) { .byodb-header, .byodb-footer, .byodb-scroll { padding-left: 16px; padding-right: 16px; } .byodb-step-head { flex-wrap: wrap; } }
 .byodb-guide-pre { white-space: pre-wrap; word-break: break-all; overflow-x: visible; }
+
+/* ---- "How to run sidecar?" collapsible dropdown (collapsed by default, above Sidecar Endpoint) ---- */
+.byodb-howto { gap: 0; padding: 0; }
+.byodb-howto-head { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; border-radius: 12px; font: inherit; }
+.byodb-howto-head:hover { background: rgba(128, 138, 160, 0.06); }
+.byodb-howto-icon { flex: none; display: inline-flex; color: #34d399; }
+.byodb-howto-head .byodb-collapse-state { flex: none; display: inline-flex; align-items: center; gap: 4px; }
+.byodb-chevron { display: inline-flex; transition: transform 150ms ease; }
+.byodb-chevron.is-open { transform: rotate(180deg); }
+.byodb-howto-body { display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; border-top: 1px solid var(--bm-border); padding-top: 14px; }
+.byodb-howto-body .byodb-shell-toggle { align-self: flex-start; }
+@media (prefers-reduced-motion: reduce) { .byodb-chevron { transition: none; } }

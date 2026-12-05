@@ -521,11 +521,13 @@ test("Custom Postgres DB drawer: spec structure, copy-friendly commands and stat
   const css = readFileSync(new URL("../src/features/workspace/developer-studio-inspector.css", import.meta.url), "utf8");
   const guide = await import("../src/features/workspace/developerSidecarGuide.js");
   const model = await import("../src/features/workspace/developerInspectorModel.js");
-  for (const text of ["Custom Postgres DB", "Developer Mode", "How isolation works", "Run Docker Sidecar", "Copy All", "Quick-start guide (4 individual steps)", "Sidecar Endpoint", "Default :8090", "Neon · Supabase · RDS", "Copy local workspaces &amp; tasks on entry", "Test Connection", "Re-test", "Enter Developer Mode →", "Copied ✓"]) {
+  for (const text of ["Custom Postgres DB", "Developer Mode", "How isolation works", "How to run sidecar?", "Docker setup commands for Postgres 16 + Sketchizi sidecar", "Setup guide", "Copy All", "Sidecar Endpoint", "Default :8090", "Neon · Supabase · RDS", "Copy local workspaces &amp; tasks on entry", "Test Connection", "Re-test", "Enter Developer Mode →", "Copied ✓"]) {
     assert.ok(src.includes(text), `missing: ${text}`);
   }
   assert.match(src, /role="switch"/);
-  assert.match(src, /useState\(true\)/, "the 4-step guide is expanded by default");
+  assert.match(src, /const \[showHowToRun, setShowHowToRun\] = useState\(false\)/, "the How to run sidecar? dropdown is collapsed by default");
+  assert.ok(src.indexOf('aria-label="How to run sidecar?"') < src.indexOf('aria-label="Sidecar Endpoint"'), "the dropdown sits above the Sidecar Endpoint card");
+  assert.doesNotMatch(src, /byodb-num/, "no numbered section badges");
   assert.match(css, /\.byodb-cmd-wrap \{[^}]*white-space: pre-wrap[^}]*word-break: break-all[^}]*user-select: all/, "step commands wrap, never scroll");
   assert.match(css, /\.byodb-cmd-line \{[^}]*text-overflow: ellipsis/, "the one-click bar is a single truncated line");
 

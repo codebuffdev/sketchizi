@@ -36,14 +36,13 @@ test("inspector is open exactly while the lone Essential icon is unlocked", () =
   assert.equal(shouldPanelBeOpen({ singleId: null, unlocked: true }), false);
 });
 
-test("Pencil shows only for a locked, directly-clicked, non-dragging lone icon", () => {
-  const base = { singleId: "a", unlocked: false, directClickId: "a", dragging: false };
+test("Pencil shows for any single selected Essential icon whose inspector is closed and that is not being dragged", () => {
+  const base = { singleId: "a", unlocked: false, dragging: false };
   assert.equal(shouldShowEditTrigger(base), true);
+  assert.equal(shouldShowEditTrigger({ singleId: "a" }), true, "derived from selection state only, no transient click flag");
   assert.equal(shouldShowEditTrigger({ ...base, unlocked: true }), false, "hidden while the inspector is open");
   assert.equal(shouldShowEditTrigger({ ...base, dragging: true }), false);
-  assert.equal(shouldShowEditTrigger({ ...base, directClickId: null }), false, "selection was not a direct click");
-  assert.equal(shouldShowEditTrigger({ ...base, directClickId: "b" }), false);
-  assert.equal(shouldShowEditTrigger({ ...base, singleId: null }), false);
+  assert.equal(shouldShowEditTrigger({ ...base, singleId: null }), false, "multi-selection / excluded categories have no single Essential id");
 });
 
 test("appearance session: unlock on insert, Done locks, notifies subscribers, never persists", () => {

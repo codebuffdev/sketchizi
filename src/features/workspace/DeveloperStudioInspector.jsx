@@ -44,6 +44,7 @@ const ShieldCheckIcon = () => <Icon><path d="M12 3 4.5 6v5.5c0 4.4 3.1 8.2 7.5 9
 const CloseIcon = () => <Icon size={18}><path d="M6 6l12 12M18 6 6 18" /></Icon>;
 const EyeIcon = () => <Icon><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></Icon>;
 const EyeOffIcon = () => <Icon><path d="M3 3l18 18" /><path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 4.4-1" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></Icon>;
+const ChevronIcon = () => <Icon size={14}><path d="m6 9 6 6 6-6" /></Icon>;
 const RefreshIcon = () => <Icon size={14}><path d="M20 11a8 8 0 0 0-14.6-4M4 5v3.5h3.5M4 13a8 8 0 0 0 14.6 4M20 19v-3.5h-3.5" /></Icon>;
 
 function CopyButton({ text, label = "Copy", primary = false, doneLabel = "Copied ✓" }) {
@@ -105,7 +106,7 @@ export default function DeveloperStudioInspector({ isDarkTheme, onClose, onConne
   const [view, setView] = useState("config");
   const [shell, setShell] = useState(SHELLS.BASH);
   const [showIsolation, setShowIsolation] = useState(false);
-  const [quickOpen, setQuickOpen] = useState(true);
+  const [showHowToRun, setShowHowToRun] = useState(false);
 
   const isSidecar = connMode === "sidecar";
   const cleanEndpoint = isSidecar ? endpoint.trim().replace(/\/+$/, "") : "";
@@ -373,43 +374,42 @@ export default function DeveloperStudioInspector({ isDarkTheme, onClose, onConne
 
           {isSidecar ? (
             <div className="byodb-pane" role="tabpanel">
-              <section className="byodb-step-card" aria-label="Run Docker Sidecar">
-                <div className="byodb-step-head">
-                  <span className="byodb-num" aria-hidden="true">1</span>
-                  <div className="byodb-step-titles">
-                    <h3>Run Docker Sidecar</h3>
-                    <p>Starts Postgres 16 + Sketchizi sidecar on private Docker network</p>
-                  </div>
-                  <ShellToggle shell={shell} onChange={setShell} short />
-                </div>
-                <div className="byodb-cmdbar">
-                  <span className="byodb-cmdbar-icon"><TerminalIcon /></span>
-                  <code className="byodb-cmd-line" title="One-click launch command">{buildOneLinePreview(shell)}</code>
-                  <CopyButton text={buildQuickStartText(shell)} label="Copy All" primary />
-                </div>
-                <button type="button" className="byodb-collapse" aria-expanded={quickOpen} aria-controls="byodb-quick-steps" onClick={() => setQuickOpen((v) => !v)}>
-                  <span>Quick-start guide (4 individual steps)</span><span className="byodb-collapse-state">{quickOpen ? "Hide" : "Show"}</span>
+              <section className={`byodb-step-card byodb-howto${showHowToRun ? " is-open" : ""}`} aria-label="How to run sidecar?">
+                <button type="button" className="byodb-howto-head" aria-expanded={showHowToRun} aria-controls="byodb-howto-body" onClick={() => setShowHowToRun((v) => !v)}>
+                  <span className="byodb-howto-icon" aria-hidden="true"><TerminalIcon /></span>
+                  <span className="byodb-step-titles">
+                    <h3>How to run sidecar?</h3>
+                    <p>Docker setup commands for Postgres 16 + Sketchizi sidecar</p>
+                  </span>
+                  <span className="byodb-collapse-state">{showHowToRun ? "Hide" : "Setup guide"}<span className={`byodb-chevron${showHowToRun ? " is-open" : ""}`}><ChevronIcon /></span></span>
                 </button>
-                {quickOpen && (
-                  <ol id="byodb-quick-steps" className="byodb-quick-steps">
-                    {quickSteps.map((step) => (
-                      <li key={step.id} className="byodb-quick-step">
-                        <div className="byodb-quick-head">
-                          <span className="byodb-quick-num">{step.number}</span>
-                          <span className="byodb-quick-title">{step.title}</span>
-                          <CopyButton text={step.command} />
-                        </div>
-                        <pre className="byodb-cmd-wrap">{step.command}</pre>
-                      </li>
-                    ))}
-                  </ol>
+                {showHowToRun && (
+                  <div id="byodb-howto-body" className="byodb-howto-body">
+                    <ShellToggle shell={shell} onChange={setShell} short />
+                    <div className="byodb-cmdbar">
+                      <span className="byodb-cmdbar-icon"><TerminalIcon /></span>
+                      <code className="byodb-cmd-line" title="One-click launch command">{buildOneLinePreview(shell)}</code>
+                      <CopyButton text={buildQuickStartText(shell)} label="Copy All" primary />
+                    </div>
+                    <ol className="byodb-quick-steps">
+                      {quickSteps.map((step) => (
+                        <li key={step.id} className="byodb-quick-step">
+                          <div className="byodb-quick-head">
+                            <span className="byodb-quick-num">{step.number}</span>
+                            <span className="byodb-quick-title">{step.title}</span>
+                            <CopyButton text={step.command} />
+                          </div>
+                          <pre className="byodb-cmd-wrap">{step.command}</pre>
+                        </li>
+                      ))}
+                    </ol>
+                    <button type="button" className="byodb-link" disabled={inputsLocked} onClick={() => setView("guide")}>More info &amp; full setup guide →</button>
+                  </div>
                 )}
-                <button type="button" className="byodb-link" disabled={inputsLocked} onClick={() => setView("guide")}>More info &amp; full setup guide →</button>
               </section>
 
               <section className="byodb-step-card" aria-label="Sidecar Endpoint">
                 <div className="byodb-step-head">
-                  <span className="byodb-num" aria-hidden="true">2</span>
                   <div className="byodb-step-titles"><h3><label htmlFor="byodb-endpoint">Sidecar Endpoint</label></h3></div>
                   <span className="byodb-hint-chip">Default :8090</span>
                 </div>

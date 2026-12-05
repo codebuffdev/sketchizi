@@ -217,12 +217,14 @@ test("panel exposes the specified structure and accessible, tooltipped controls"
   for (const text of ["Icon Appearance", "Style your selected icon", "Original", "Mono", "Duotone", "Primary Color", "Secondary Color", "Swap", "This icon supports color customization", "Essential"]) {
     assert.ok(panel.includes(text), `missing: ${text}`);
   }
-  for (const label of ["Reset to original", "Done, lock icon appearance", "Copy ${label} hex", "${label} hex value", "${label} custom color picker", "Icon opacity", "Opacity presets"]) {
+  for (const label of ["Reset to original", "Done", "Copy ${label} hex", "${label} hex value", "${label} custom color picker", "Icon opacity", "Opacity presets"]) {
     assert.ok(panel.includes(`aria-label="${label}"`) || panel.includes(`aria-label={\`${label}\`}`), `aria-label missing: ${label}`);
   }
   assert.match(panel, /title="Reset to original"/);
   assert.match(panel, /title="Done \(Esc\)"/);
   assert.match(panel, /<span>Done<\/span>/);
+  assert.doesNotMatch(panel, /lock icon appearance|<rect x="5" y="11"/, "no lock icon while editing; Done uses a check");
+  assert.match(panel, /aria-label="Done"[^>]*>\s*<Glyph size=\{12\}><path d="m5 12\.5 4\.5 4\.5L19 7\.5" \/>/);
   assert.doesNotMatch(panel, /Close Icon Appearance/, "the x close button is replaced by Done");
   assert.match(panel, /title=\{copied \? "Copied" : "Copy color"\}/);
   assert.match(panel, /aria-invalid=\{invalid\}/);
@@ -252,7 +254,7 @@ test("existing toolbar compatibility: one dock, no second toolbar, inspector rea
   assert.equal((dock.match(/<IconAppearancePanel\b/g) || []).length, 1);
   assert.match(dock, /useIconInspectorPlacement\(\{ open: iconPanelOpen, anchor: iconInspectorAnchor, panelRef: iconPanelRef \}\)/);
   // placement hook runs before the early return so hook order never changes
-  assert.ok(dock.indexOf("useIconInspectorPlacement({") < dock.indexOf("if (!isVisible && !dockPresence.mounted) return null;"));
+  assert.ok(dock.indexOf("useIconInspectorPlacement({") < dock.indexOf("if (!isVisible && !dockPresence.mounted) return iconInlineUi;"));
   // existing formatting controls are still there
   for (const kept of ["Shape modifiers & layers", 'label="Opacity"', "Text color", "Align"]) assert.ok(dock.includes(kept), `dock lost: ${kept}`);
   // the inspector is placed from the live selection, and the engine is reused rather than reimplemented

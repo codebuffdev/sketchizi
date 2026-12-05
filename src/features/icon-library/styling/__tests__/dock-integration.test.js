@@ -81,11 +81,11 @@ test("ToolOptionsDock wires Icon Appearance: hook before the early return, trigg
   assert.match(dock, /import \{ useIconAppearance \}/);
   assert.match(dock, /import IconAppearancePanel from "\.\/IconAppearancePanel\.jsx"/);
   const hookAt = dock.indexOf("useIconAppearance({ apiRef, selectedElements: selected");
-  const earlyReturnAt = dock.indexOf("if (!isVisible && !dockPresence.mounted) return null;");
+  const earlyReturnAt = dock.indexOf("if (!isVisible && !dockPresence.mounted) return iconInlineUi;");
   assert.ok(hookAt > 0 && earlyReturnAt > hookAt, "hook must run on every render, before the early return");
   assert.match(dock, /deriveIconDockState\(\{[\s\S]*hasTargets: Boolean\(iconSingle\)/);
-  assert.match(dock, /\{iconSelection && <DockGroup label="Icon appearance">/);
-  assert.match(dock, /aria-label="Icon appearance"[^>]*aria-haspopup="dialog"|aria-haspopup="dialog"[^>]*aria-label="Icon appearance"/);
+  assert.doesNotMatch(dock, /<DockGroup label="Icon appearance">|sk-tool-icon-appearance-trigger/, "no Palette pill in the bottom dock");
+  assert.match(dock, /if \(!isVisible && !dockPresence\.mounted\) return iconInlineUi;/, "inspector + Pencil render even though the dock is hidden");
   assert.match(dock, /role="dialog" aria-label="Icon appearance"/);
   assert.match(dock, /<IconAppearancePanel appearance=\{iconAppearance\} onDone=\{closeIconPanel\} \/>/);
   // The popover is a portal, so it must not be treated as an outside click / Escape-clears-selection.
@@ -101,17 +101,17 @@ test("icon-only selection hides element stroke/fill/opacity groups but keeps lay
 
 test("panel styles ship with the dock popover (the inspector's own primitives are styled)", () => {
   const css = read("styles/icon-appearance.css");
-  for (const selector of [".sk-icon-appearance-popover", ".sk-tool-icon-appearance-trigger", ".ia-mode"]) {
+  for (const selector of [".sk-icon-appearance-popover", ".ia-edit-trigger", ".ia-mode"]) {
     assert.ok(css.includes(selector), `${selector} must be styled`);
   }
 });
 
 // ---- 3. Dock visibility: the exact condition that hid the controls -----------------------------------
 
-test("a lone styleable icon image makes the dock visible (it previously did not)", () => {
+test("a lone Essential icon hides the bottom dock: all styling lives on the canvas item", () => {
   const icon = imageEl("icon", "f", libraryMeta);
   const state = deriveIconDockState({ selected: [icon], isSelection: true, supported: false /* "image" is not a drawing tool */, canEdit: true, hasTargets: true });
-  assert.deepEqual(state, { iconSelection: true, iconOnlySelection: true, isVisible: true });
+  assert.deepEqual(state, { iconSelection: true, iconOnlySelection: true, isVisible: false });
 });
 
 test("non-icon images, view-only mode and empty selections keep their previous behaviour", () => {
@@ -215,7 +215,7 @@ test("dock flow: Icon Appearance appears for Essential icons only; other categor
   const k8s = imageEl("k8s", "f", { diagramIcon: true, iconId: "k8s-pod", kubernetesResource: { kubernetesResourceId: "k" }, kubernetesResourcePart: "icon" });
   const net = imageEl("net", "f", { diagramIcon: true, networkingResource: { networkingResourceId: "n" }, networkingResourcePart: "icon" });
   const imported = imageEl("imp", "f", { iconMetadata: { schemaVersion: 1, source: "custom", iconId: null, format: "svg" } });
-  assert.deepEqual(dockFor([imageEl("e", "f", libraryMeta)]), { iconSelection: true, iconOnlySelection: true, isVisible: true });
+  assert.deepEqual(dockFor([imageEl("e", "f", libraryMeta)]), { iconSelection: true, iconOnlySelection: true, isVisible: false });
   for (const excluded of [aws, k8s, net, imported]) {
     assert.deepEqual(dockFor([excluded]), { iconSelection: false, iconOnlySelection: false, isVisible: false }, `${excluded.id}: no Icon Appearance`);
   }
@@ -241,6 +241,8 @@ test("insertion marks new Essential icons unlocked; the dock gates Appearance to
   assert.match(dock, /selected\.length === 1 && iconAppearance\.targetCount === 1/, "only a lone Essential icon is offered Appearance");
   assert.match(dock, /hasTargets: Boolean\(iconSingle\)/);
   assert.match(dock, /<IconEditTrigger rect=\{iconRect\}/);
+  assert.match(dock, /shouldShowEditTrigger\(\{ singleId: iconSingleId, unlocked: iconUnlocked, dragging: iconDragging \}\)/, "Pencil derives from selection state, not click flags");
+  assert.doesNotMatch(dock, /directClickId/);
   assert.match(dock, /onDone=\{closeIconPanel\}/);
   assert.doesNotMatch(dock, /shouldAutoOpenInspector|iconPanelDismissedRef/);
   const trigger = read("components/app/IconEditTrigger.jsx");

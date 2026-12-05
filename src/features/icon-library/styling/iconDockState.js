@@ -17,7 +17,10 @@ export function deriveIconDockState({ selected = [], isSelection = false, suppor
   // Image-only icon selection: element stroke / fill / opacity don't apply to image artwork, so the
   // dock offers Icon Appearance (which owns colour + opacity) plus layer order / align.
   const iconOnlySelection = iconSelection && selected.length > 0 && selected.every((element) => element?.type === "image");
-  const isVisible = Boolean(canEdit && (isSelection ? supported || selected.length > 1 || iconSelection : supported));
+  // A single Essential icon is styled entirely on the canvas item (inspector + corner Pencil), so the
+  // bottom floating dock stays hidden for it.
+  const loneEssentialIcon = Boolean(iconOnlySelection && selected.length === 1);
+  const isVisible = Boolean(canEdit && !loneEssentialIcon && (isSelection ? supported || selected.length > 1 || iconSelection : supported));
   return { iconSelection, iconOnlySelection, isVisible };
 }
 

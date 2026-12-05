@@ -399,7 +399,6 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const alignMenuRef = useRef(null);
   const alignPresence = usePresence(alignPopoverOpen, 130);
   const [iconPanelOpen, setIconPanelOpen] = useState(false);
-  const iconTriggerRef = useRef(null);
   const iconPanelRef = useRef(null);
   const lockIconRef = useRef(null);
   const iconPanelPresence = usePresence(iconPanelOpen, 130);
@@ -553,7 +552,6 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
       if (event.type === "keydown" && event.key === "Escape") {
         event.preventDefault();
         lockIconRef.current?.();
-        iconTriggerRef.current?.focus();
       }
     };
     document.addEventListener("keydown", close, true);
@@ -595,8 +593,16 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   iconRectRef.current = iconRect;
   const iconInspectorAnchor = iconPanelOpen ? iconRect : null;
   const iconInspectorPlacement = useIconInspectorPlacement({ open: iconPanelOpen, anchor: iconInspectorAnchor, panelRef: iconPanelRef });
-  const { directClickId, dragging: iconDragging } = useIconDirectClick({ singleId: iconSingleId, getRect: () => iconRectRef.current });
-  const showIconEditTrigger = canEdit && shouldShowEditTrigger({ singleId: iconSingleId, unlocked: iconUnlocked, directClickId, dragging: iconDragging });
+  const { dragging: iconDragging } = useIconDirectClick({ singleId: iconSingleId, getRect: () => iconRectRef.current });
+  const showIconEditTrigger = canEdit && shouldShowEditTrigger({ singleId: iconSingleId, unlocked: iconUnlocked, dragging: iconDragging });
+  // Clicking empty canvas (or selecting anything else) closes the inspector for good: re-lock the icon we left,
+  // so selecting it again shows the corner Pencil instead of silently reopening the panel.
+  const previousIconIdRef = useRef(null);
+  useEffect(() => {
+    const previous = previousIconIdRef.current;
+    previousIconIdRef.current = iconSingleId;
+    if (previous && previous !== iconSingleId) appearanceSession.lock(previous);
+  }, [iconSingleId]);
   const previousSelectionKeyRef = useRef(selectionKey);
   const activeTool = String(appState.activeTool?.type || "selection").toLowerCase();
   useEffect(() => {
@@ -953,13 +959,8 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     setAlignPopoverOpen(true);
   };
 
-  // The Appearance pill toggles the inspector: opening re-enables auto-open, closing counts as a dismissal.
-  // The dock Palette pill toggles the lifecycle: open (unlock) <-> Done (lock + close).
-  const openIconPanel = () => {
-    if (!iconSingleId) return;
-    if (iconUnlocked) appearanceSession.lock(iconSingleId); else appearanceSession.unlock(iconSingleId);
-  };
-  const closeIconPanel = () => { lockIcon(); iconTriggerRef.current?.focus(); };
+  // Done (or Esc) locks the icon and closes the inspector; the corner Pencil reopens it.
+  const closeIconPanel = () => { lockIcon(); };
 
   const setOpacityFromPointer = (event) => {
     const rect = opacityRef.current?.getBoundingClientRect();
@@ -1033,7 +1034,29 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
           </div>
   );
 
-  if (!isVisible && !dockPresence.mounted) return null;
+  // On-canvas Icon Appearance UI for a lone Essential icon: the floating inspector (open while the icon is
+  // unlocked) and the icon-only top-right Pencil (shown while it is closed). The bottom dock is hidden for
+  // this selection, so this UI is rendered independently of the dock's visibility.
+  const iconInlineUi = (
+    <>
+      {iconPanelPresence.mounted && createPortal(
+        <div ref={iconPanelRef} className={`sk-icon-appearance-popover${iconPanelPresence.closing ? " is-closing" : ""}`}
+          role="dialog" aria-label="Icon appearance" data-icon-appearance-ui="panel" data-placement={iconInspectorPlacement?.placement} onMouseDown={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}
+          style={iconInspectorPlacement
+            ? { position: "fixed", left: iconInspectorPlacement.left, top: iconInspectorPlacement.top, maxHeight: iconInspectorPlacement.maxHeight, maxWidth: iconInspectorPlacement.maxWidth }
+            : { position: "fixed", left: 0, top: 0, visibility: "hidden" }}>
+          <IconAppearancePanel appearance={iconAppearance} onDone={closeIconPanel} />
+        </div>,
+        document.querySelector(".app") || document.body,
+      )}
+      {showIconEditTrigger && createPortal(
+        <IconEditTrigger rect={iconRect} onEdit={() => appearanceSession.unlock(iconSingleId)} />,
+        document.querySelector(".app") || document.body,
+      )}
+    </>
+  );
+
+  if (!isVisible && !dockPresence.mounted) return iconInlineUi;
 
   const noLayerForTool = isDraw || isLaser || (isFill && !isHighlighter);
   const showCornerRadius = type === "rectangle" || type === "diamond";
@@ -1068,6 +1091,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   ) : null;
 
   return (
+    <>
     <div
       ref={dockRef}
       className={`sketchizi-tool-options-dock${dockOpen && isVisible ? " is-open" : " is-collapsed"}`}
@@ -1200,33 +1224,6 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
         </div>
       </DockGroup>}
 
-      {iconSelection && <DockGroup label="Icon appearance">
-        <div className="sk-tool-icon-appearance-control">
-          <button ref={iconTriggerRef} type="button" className={`sk-tool-icon-appearance-trigger${iconPanelOpen ? " is-active" : ""}`}
-            aria-label="Icon appearance" title="Icon appearance" aria-haspopup="dialog" aria-expanded={iconPanelOpen} onClick={openIconPanel}>
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M12 3a9 9 0 1 0 0 18 2.5 2.5 0 0 0 1.8-4.2 2 2 0 0 1 1.4-3.3H17a4 4 0 0 0 4-4C21 6.1 17 3 12 3Z" />
-              <circle cx="7.5" cy="11" r="1" /><circle cx="10.5" cy="7.5" r="1" /><circle cx="15" cy="7.5" r="1" />
-            </svg>
-            <span>Appearance</span>
-          </button>
-          {iconPanelPresence.mounted && createPortal(
-            <div ref={iconPanelRef} className={`sk-icon-appearance-popover${iconPanelPresence.closing ? " is-closing" : ""}`}
-              role="dialog" aria-label="Icon appearance" data-icon-appearance-ui="panel" data-placement={iconInspectorPlacement?.placement} onMouseDown={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}
-              style={iconInspectorPlacement
-                ? { position: "fixed", left: iconInspectorPlacement.left, top: iconInspectorPlacement.top, maxHeight: iconInspectorPlacement.maxHeight, maxWidth: iconInspectorPlacement.maxWidth }
-                : { position: "fixed", left: 0, top: 0, visibility: "hidden" }}>
-              <IconAppearancePanel appearance={iconAppearance} onDone={closeIconPanel} />
-            </div>,
-            document.querySelector(".app") || document.body,
-          )}
-        </div>
-      </DockGroup>}
-      {showIconEditTrigger && createPortal(
-        <IconEditTrigger rect={iconRect} onEdit={() => appearanceSession.unlock(iconSingleId)} />,
-        document.querySelector(".app") || document.body,
-      )}
-
       {((showCornerRadius || showRoughness || !noLayerForTool || selected.length >= 2) && <DockGroup label="Shape modifiers & layers">
         {showCornerRadius && <DockSelect label="Corner radius" value={activeRoundness ? "rounded" : "sharp"} onChange={(value) => update({ roundness: value === "rounded" ? { type: 3 } : null })}>
           <option value="sharp">Sharp corners</option><option value="rounded">Rounded corners</option>
@@ -1321,5 +1318,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
         </div>}
       </DockGroup>}
     </div>
+    {iconInlineUi}
+    </>
   );
 }

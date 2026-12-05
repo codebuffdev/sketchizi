@@ -34,9 +34,13 @@ export function shouldPanelBeOpen({ singleId = null, unlocked = false } = {}) {
   return Boolean(singleId && unlocked);
 }
 
-/** The top-right Pencil shows for a locked, directly-clicked, single Essential icon that is not being dragged. */
-export function shouldShowEditTrigger({ singleId = null, unlocked = false, directClickId = null, dragging = false } = {}) {
-  return Boolean(singleId && !unlocked && !dragging && directClickId === singleId);
+/**
+ * The top-right Pencil shows whenever exactly one Essential icon is selected, its inspector is closed and it is
+ * not being dragged. It is derived from selection state only (no transient click flags), so canvas re-renders
+ * can never make it disappear.
+ */
+export function shouldShowEditTrigger({ singleId = null, unlocked = false, dragging = false } = {}) {
+  return Boolean(singleId && !unlocked && !dragging);
 }
 
 /** Tiny observable set of unlocked icon ids (works with React's useSyncExternalStore). */

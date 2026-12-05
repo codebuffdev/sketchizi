@@ -33,16 +33,6 @@
 /* ---- Icon Appearance inside the contextual Tool Options dock ---------------------------------
    The panel is rendered in a body-level popover (like Align & Arrange), outside the legacy
    `.contextual-formatting-toolbar` scope, so the shared format-option-* primitives are restated here. */
-.app .sketchizi-tool-options-dock .sk-tool-icon-appearance-control { display: inline-flex; align-items: center; }
-.app .sketchizi-tool-options-dock .sk-tool-icon-appearance-trigger {
-  box-sizing: border-box; display: inline-flex; gap: 6px; min-width: 34px; height: 34px; padding: 0 10px;
-  align-items: center; justify-content: center; border: 1px solid transparent; border-radius: 999px; font-size: 12px; font-weight: 550;
-  color: var(--sk-color-text, currentColor); background: transparent; box-shadow: none; cursor: pointer;
-  transition: background-color .15s ease, color .15s ease;
-}
-.app .sketchizi-tool-options-dock .sk-tool-icon-appearance-trigger:hover,
-.app .sketchizi-tool-options-dock .sk-tool-icon-appearance-trigger:focus-visible { background: rgba(148, 163, 184, .14); outline: none; }
-.app .sketchizi-tool-options-dock .sk-tool-icon-appearance-trigger.is-active { background: rgba(148, 163, 184, .18); }
 
 .sk-icon-appearance-popover {
   --ia-bg: rgba(21, 23, 28, .98); --ia-bg-raised: rgba(255, 255, 255, .05); --ia-border: rgba(255, 255, 255, .1);

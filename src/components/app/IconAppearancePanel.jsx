@@ -72,7 +72,7 @@ function ColorControl({ label, value, fallback, disabled, onCommit }) {
         <label className="ia-current" style={{ background: shown }} title={`${label} picker`}>
           <span className="ia-sr-only">{label} custom color picker</span>
           <input ref={pickerRef} type="color" disabled={disabled} aria-label={`${label} custom color picker`} value={normalizeHexColor(draft) || fallback} onChange={(event) => setDraft(event.target.value)} />
-          <Glyph size={12}><path d="m14.5 5.5 4 4" /><path d="M16 4a2.1 2.1 0 0 1 3 3l-1.5 1.5-3-3Z" /><path d="m14.5 8.5-8.8 8.8a2 2 0 0 0-.5 1l-.4 2.2 2.2-.4a2 2 0 0 0 1-.5l8.8-8.8" /></Glyph>
+          <Glyph size={12}><path d="m2 22 1-1h3l9-9" /><path d="M3 21v-3l9-9" /><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z" /></Glyph>
         </label>
         <input
           type="text" className={`ia-hex${invalid ? " is-invalid" : ""}`} disabled={disabled} aria-label={`${label} hex value`}
@@ -157,8 +157,8 @@ export default function IconAppearancePanel({ appearance, onDone }) {
             <Glyph><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /></Glyph>
           </button>
           {onDone && (
-            <button type="button" className="ia-done" aria-label="Done, lock icon appearance" title="Done (Esc)" onClick={onDone}>
-              <Glyph size={12}><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></Glyph>
+            <button type="button" className="ia-done" aria-label="Done" title="Done (Esc)" onClick={onDone}>
+              <Glyph size={12}><path d="m5 12.5 4.5 4.5L19 7.5" /></Glyph>
               <span>Done</span>
             </button>
           )}
