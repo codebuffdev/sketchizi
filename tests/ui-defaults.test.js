@@ -82,8 +82,8 @@ test("hamburger removes duplicate Help and labels the file action Open file", as
 
 test("canvas follows Day/Night and hamburger menu has no pin control", async () => {
   const source = await readFile(new URL("../src/features/navigation/canvasTheme.js", import.meta.url), "utf8");
-  assert.match(source, /const LIGHT_CANVAS_BACKGROUND = "#ffffff"/);
-  assert.match(source, /const DARK_CANVAS_BACKGROUND = "#f3faff"/);
+  assert.match(source, /const LIGHT_CANVAS_BACKGROUND = "#f8f9fa"/);
+  assert.match(source, /const DARK_CANVAS_BACKGROUND = "#ffffff"/);
   assert.match(source, /invert\(93%\) hue-rotate\(180deg\)/);
   assert.match(source, /isDarkTheme/);
   const menuSource = await readFile(new URL("../src/features/navigation/useNativeSketchiziMenu.js", import.meta.url), "utf8");

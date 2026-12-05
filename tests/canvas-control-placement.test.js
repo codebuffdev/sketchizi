@@ -8,9 +8,8 @@ test("AI Ask toggle is rendered outside the auto-hiding header rail", async () =
   const header = await read("../src/components/app/DesktopAppHeader.jsx");
   const railStyles = await read("../src/styles/right-header-rail.css");
   assert.match(header, /<div className="desktop-app-global-ai-control">\{children\}<\/div>/);
-  assert.match(header, /desktop-app-global-theme-control/);
+  assert.doesNotMatch(header, /<ThemeControl|desktop-app-global-theme-control/);
   assert.match(railStyles, /desktop-app-global-ai-control/);
-  assert.match(railStyles, /desktop-app-global-theme-control/);
 });
 
 test("canvas shell controls use the shared rectangular geometry", async () => {

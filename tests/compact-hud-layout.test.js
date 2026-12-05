@@ -63,7 +63,7 @@ test("the sliders/preferences button is gone and the pill row sits left of the d
   const row = block(css, ".app.canvas-first-header.sk-compact-hud .desktop-app-top-controls {");
   assert.match(row, /right:\s*calc\(var\(--header-rail-right\) \+ var\(--ch-rail-w\) \+ var\(--ch-cluster-gap\)\)/);
   // The remaining pills are still rendered by the header, in order.
-  const order = ["<CanvasZoomControl", "desktop-app-global-theme-control", "desktop-app-workspace-button", "desktop-app-global-ai-control"];
+  const order = ["<CanvasZoomControl", "desktop-app-workspace-button", "desktop-app-global-ai-control"];
   let at = header.indexOf("desktop-app-top-controls\"");
   for (const marker of order) {
     const next = header.indexOf(marker, at);

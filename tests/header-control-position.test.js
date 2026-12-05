@@ -15,16 +15,15 @@ test("tools and search stay grouped in the header actions, with theme and AI Ask
   const tools = actions.indexOf("{moreToolsToggle}");
   const search = actions.indexOf('className="desktop-app-header-icon-button desktop-app-search-button"');
   assert.ok(tools >= 0 && search > tools, "Tools control sits before command search");
-  // Sign-in leads the header; theme and AI Ask are floating global controls after it.
+  // Sign-in leads the header; AI Ask is a floating global control after it (theme lives in the hamburger menu).
   const signIn = source.indexOf("<AuthenticationControl />");
   assert.ok(signIn >= 0 && signIn < actionsStart);
-  const theme = source.indexOf('<div className="desktop-app-global-theme-control">');
   const aiAsk = source.indexOf('<div className="desktop-app-global-ai-control">{children}</div>');
-  assert.ok(theme > actionsEnd && aiAsk > theme);
+  assert.ok(aiAsk > actionsEnd);
 });
 
-test("theme toggle and AI Ask retain their existing callbacks and props", () => {
-  assert.match(source, /<ThemeControl setThemeMode=\{setThemeMode\} themeMode=\{themeMode\} isDarkTheme=\{isDarkTheme\} canvasAppearance=\{canvasAppearance\} onCanvasAppearanceChange=\{onCanvasAppearanceChange\} api=\{canvasApi\} canEdit=\{canEditCanvas\} \/>/);
+test("appearance block and AI Ask retain their existing callbacks and props", () => {
+  assert.match(source, /<HamburgerAppearanceBlock setThemeMode=\{setThemeMode\} themeMode=\{themeMode\} isDarkTheme=\{isDarkTheme\} canvasAppearance=\{canvasAppearance\} onCanvasAppearanceChange=\{onCanvasAppearanceChange\} api=\{canvasApi\} canEdit=\{canEditCanvas\} \/>/);
   assert.match(source, /<div className="desktop-app-global-ai-control">\{children\}<\/div>/);
 });
 

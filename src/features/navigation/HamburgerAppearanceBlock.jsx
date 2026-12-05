@@ -1,0 +1,139 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { CaptureUpdateAction } from "@excalidraw/excalidraw";
+import { getCanvasBackground } from "./canvasTheme.js";
+import { displayToScene, findPreset, getPresets, isDefaultBackground, normalizeCanvasHex, sceneToDisplay } from "./appearanceModel.js";
+import "../../styles/hamburger-appearance.css";
+
+const SLOT_SELECTOR = "[data-sketchizi-appearance-slot]";
+const THEMES = [["light", "Light"], ["dark", "Dark"], ["system", "System"]];
+const SIX_DIGIT_HEX = /^#?[\da-f]{6}$/i;
+
+const Svg = ({ children, size = 13, stroke = 1.8 }) => <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{children}</svg>;
+const ThemeIcon = ({ mode }) => (
+  <Svg>
+    {mode === "light" ? <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42" /></>
+      : mode === "system" ? <><rect x="3" y="4" width="18" height="13" rx="2" /><path d="M8 21h8M12 17v4" /></>
+      : <path d="M20.9 13.1A8.5 8.5 0 0 1 10.9 3.1a8.5 8.5 0 1 0 10 10Z" />}
+  </Svg>
+);
+
+/**
+ * Appearance controls (theme + canvas background) rendered inside the hamburger menu.
+ * The menu is injected imperatively by useNativeSketchiziMenu, which leaves an empty
+ * `[data-sketchizi-appearance-slot]` element; this component portals into it whenever it exists.
+ */
+export default function HamburgerAppearanceBlock({ themeMode, setThemeMode, isDarkTheme, canvasAppearance = "clean", onCanvasAppearanceChange, api, canEdit = true }) {
+  const [slot, setSlot] = useState(null);
+  const [background, setBackground] = useState(() => getCanvasBackground(isDarkTheme));
+  const [hexDraft, setHexDraft] = useState(null);
+  const [pulse, setPulse] = useState(false);
+  const pulseTimer = useRef(0);
+  const disabled = !canEdit || !api;
+
+  // Track the injected slot (the menu mounts and unmounts with Excalidraw's dropdown).
+  useEffect(() => {
+    let frame = 0;
+    const find = () => { frame = 0; const next = document.querySelector(SLOT_SELECTOR); setSlot((current) => (current === next ? current : next)); };
+    const observer = new MutationObserver(() => { if (!frame) frame = requestAnimationFrame(find); });
+    observer.observe(document.body, { childList: true, subtree: true });
+    find();
+    return () => { observer.disconnect(); if (frame) cancelAnimationFrame(frame); };
+  }, []);
+  useEffect(() => () => window.clearTimeout(pulseTimer.current), []);
+
+  // Read the live canvas colour when the menu opens and after theme changes (the theme default may have swapped).
+  const syncBackground = useCallback(() => {
+    const live = api?.getAppState?.().viewBackgroundColor;
+    setBackground(live || getCanvasBackground(isDarkTheme));
+  }, [api, isDarkTheme]);
+  useEffect(() => {
+    if (!slot) return undefined;
+    syncBackground();
+    setHexDraft(null);
+    const timer = window.setTimeout(syncBackground, 120);
+    const off = api?.onChange?.((_elements, appState) => { if (appState?.viewBackgroundColor) setBackground(appState.viewBackgroundColor); });
+    return () => { window.clearTimeout(timer); if (typeof off === "function") off(); };
+  }, [slot, syncBackground, api, themeMode, isDarkTheme]);
+
+  const flashSaved = () => {
+    setPulse(true);
+    window.clearTimeout(pulseTimer.current);
+    pulseTimer.current = window.setTimeout(() => setPulse(false), 1400);
+  };
+
+  const applyScene = (scene) => {
+    if (disabled) return;
+    setHexDraft(null);
+    // Picking a colour leaves Sketch/Chalkboard looks, exactly like the old Appearance popover did.
+    if (canvasAppearance !== "clean") onCanvasAppearanceChange?.("clean");
+    setBackground(scene);
+    if (String(api.getAppState?.().viewBackgroundColor || "").toLowerCase() !== scene.toLowerCase()) {
+      api.updateScene({ appState: { viewBackgroundColor: scene }, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+    }
+    flashSaved();
+  };
+  const chooseDisplay = (displayHex) => applyScene(displayToScene(displayHex, isDarkTheme));
+
+  const displayColor = sceneToDisplay(background, isDarkTheme);
+  const selected = findPreset(background, isDarkTheme);
+  const atDefault = isDefaultBackground(background, isDarkTheme);
+  const commitHex = () => {
+    if (hexDraft === null) return;
+    const color = normalizeCanvasHex(hexDraft);
+    if (color) chooseDisplay(color); else setHexDraft(null);
+  };
+
+  if (!slot) return null;
+  return createPortal(
+    <section className="ska" aria-label="Appearance" data-dark={isDarkTheme ? "true" : "false"} onKeyDown={(event) => { if (event.key !== "Escape") event.stopPropagation(); }}>
+      <div className="ska-head">
+        <span className="ska-title">Appearance</span>
+        <button type="button" className={`ska-reset${atDefault ? "" : " is-active"}`} disabled={disabled || atDefault} title="Use the theme's default canvas colour" onClick={() => { applyScene(getCanvasBackground(isDarkTheme)); }}>Reset</button>
+      </div>
+
+      <div className="ska-modes" role="group" aria-label="Theme">
+        {THEMES.map(([mode, label]) => (
+          <button key={mode} type="button" aria-pressed={themeMode === mode} onClick={() => setThemeMode(mode)}><ThemeIcon mode={mode} />{label}</button>
+        ))}
+      </div>
+
+      <div className="ska-bar">
+        <div className="ska-swatches" role="group" aria-label="Canvas background presets">
+          {getPresets(isDarkTheme).map((preset) => {
+            const on = selected?.color === preset.color;
+            return (
+              <button key={preset.color} type="button" className="ska-swatch" style={{ background: preset.color, color: isDarkTheme ? "#fff" : "#1e2433" }} disabled={disabled} aria-label={preset.label} title={`${preset.label} ${preset.color.toUpperCase()}`} aria-pressed={on} onClick={() => chooseDisplay(preset.color)}>
+                {on && <Svg size={10} stroke={2.6}><path d="m5 12 4 4L19 6" /></Svg>}
+              </button>
+            );
+          })}
+          <label className={`ska-swatch ska-picker${disabled ? " is-disabled" : ""}`} title="Custom colour">
+            <Svg size={12}><path d="m2 22 1-1h3l9-9" /><path d="M3 21v-3l9-9" /><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3L15 6Z" /></Svg>
+            <input type="color" aria-label="Custom canvas background colour" disabled={disabled} value={displayColor} onInput={(event) => chooseDisplay(event.currentTarget.value)} onChange={(event) => chooseDisplay(event.currentTarget.value)} />
+          </label>
+        </div>
+        <input
+          className="ska-hex" type="text" aria-label="Canvas background hex colour" disabled={disabled} spellCheck={false} autoComplete="off" maxLength={7}
+          value={hexDraft ?? displayColor.toUpperCase()}
+          onChange={(event) => {
+            const value = event.target.value;
+            setHexDraft(value);
+            if (SIX_DIGIT_HEX.test(value.trim())) chooseDisplay(normalizeCanvasHex(value));
+          }}
+          onBlur={commitHex}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") { event.preventDefault(); event.stopPropagation(); commitHex(); event.currentTarget.blur(); }
+            else if (event.key === "Escape") { setHexDraft(null); }
+          }}
+        />
+      </div>
+
+      <div className="ska-caption" role="status" aria-live="polite">
+        <span className={pulse ? "is-pulse" : ""}><Svg size={10} stroke={2.4}><path d="m5 12 4 4L19 6" /></Svg> Saved with drawing</span>
+        <span className="ska-readout">{displayColor.toUpperCase()}</span>
+      </div>
+    </section>,
+    slot,
+  );
+}

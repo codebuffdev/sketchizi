@@ -3,7 +3,7 @@ import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import CanvasPages from "../../features/pages/CanvasPages.jsx";
 import CanvasTabs from "./CanvasTabs.jsx";
 import CanvasStartDate from "./CanvasStartDate.jsx";
-import ThemeControl from "../../ThemeControl.jsx";
+import HamburgerAppearanceBlock from "../../features/navigation/HamburgerAppearanceBlock.jsx";
 import CanvasZoomControl from "./CanvasZoomControl.jsx";
 import AuthenticationControl from "../../features/auth/AuthenticationControl.jsx";
 import WorkspaceQuickPopover from "./WorkspaceQuickPopover.jsx";
@@ -1261,9 +1261,8 @@ export default function DesktopAppHeader({
             onReset={() => executeCommand(commandMap.get("view.reset-zoom"))}
           />
         )}
-      <div className="desktop-app-global-theme-control">
-        <ThemeControl setThemeMode={setThemeMode} themeMode={themeMode} isDarkTheme={isDarkTheme} canvasAppearance={canvasAppearance} onCanvasAppearanceChange={onCanvasAppearanceChange} api={canvasApi} canEdit={canEditCanvas} />
-      </div>
+      {/* Theme + canvas background live inside the hamburger menu (portaled into its injected slot). */}
+      <HamburgerAppearanceBlock setThemeMode={setThemeMode} themeMode={themeMode} isDarkTheme={isDarkTheme} canvasAppearance={canvasAppearance} onCanvasAppearanceChange={onCanvasAppearanceChange} api={canvasApi} canEdit={canEditCanvas} />
       {/* Workspace quick switcher. Ctrl/Cmd+K still opens the command palette
           globally (useCommandPalette) and the menu keeps "Search Commands". */}
       <button

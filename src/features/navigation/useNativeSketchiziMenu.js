@@ -288,6 +288,10 @@ export function useNativeSketchiziMenu({
           recentsGroup?.style.setProperty("border-top", "0", "important");
           recentsGroup?.style.setProperty("border-bottom", "0", "important");
           customBlock.append(recentSection);
+          // Empty mount point for HamburgerAppearanceBlock (theme + canvas background), rendered by React via a portal.
+          const appearanceSlot = document.createElement("div");
+          appearanceSlot.dataset.sketchiziAppearanceSlot = "true";
+          customBlock.append(appearanceSlot);
           // Community links live in the expanded navigation panel, not in a separate popup.
           // Remove the native GitHub row; the redesigned panel owns this destination.
           [...menuParent.querySelectorAll("a")].filter((link) => /^(github|connect with coder)$/i.test(link.textContent?.replace(/\s+/g, " ").trim() || "")).forEach((link) => link.remove());
