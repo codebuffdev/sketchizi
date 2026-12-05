@@ -8,6 +8,7 @@ import { normalizeToolKey } from "../../features/canvas/toolStylePresets.js";
 import { normalizeArrowheadPatch, swapArrowheadsPatch, toUiArrowhead } from "../../features/canvas/arrowheads.js";
 import { applyDarkModeFilter } from "@excalidraw/common";
 import { isHexColor } from "../../features/navigation/recentCustomColors.js";
+import { NATIVE_RICH_TEXT_HTML_KEY, NATIVE_RICH_TEXT_COLOR_KEY } from "../../features/canvas/nativeRichTextHtml.js";
 import { useRecentCustomColors } from "../../features/navigation/useRecentCustomColors.js";
 import { absolutePointsToPatch, getAbsolutePoints, getRoutingMode, getRoutingPatch, normalizeOrthogonalPath } from "../../features/canvas/arrowRouting.js";
 import { applyAlignmentToSelection } from "../../utils/alignElements.js";
@@ -659,7 +660,11 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     const value = isSelection ? first?.[elementKey] : appState[appKey];
     return toUiArrowhead(value === undefined ? fallback : value);
   };
-  const strokeColor = String(current("strokeColor", "currentItemStrokeColor", "#1e1e1e")).toLowerCase();
+  const strokeColor = String(
+    isText && first?.customData?.[NATIVE_RICH_TEXT_HTML_KEY]
+      ? (first.customData?.[NATIVE_RICH_TEXT_COLOR_KEY] || "#1e1e1e")
+      : current("strokeColor", "currentItemStrokeColor", "#1e1e1e")
+  ).toLowerCase();
   const gridFill = isSelection ? getGridFill(first) : null;
   const fillColor = gridFill ? gridFill.color.toLowerCase() : String(current("backgroundColor", "currentItemBackgroundColor", "transparent")).toLowerCase();
   const strokeWidth = Number(current("strokeWidth", "currentItemStrokeWidth", 2)) || 1;
@@ -751,9 +756,16 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
       effectivePatch.fillStyle = "solid";
     }
     const elements = api.getSceneElements?.() || [];
-    const next = elements.map((element) => ids.has(element.id)
-      ? { ...(applyStylePatch(element, effectivePatch)), version: (Number(element.version) || 0) + 1, versionNonce: Math.floor(Math.random() * 2147483647), updated: now }
-      : element);
+    const next = elements.map((element) => {
+      if (!ids.has(element.id)) return element;
+      const styled = applyStylePatch(element, effectivePatch);
+      const nextElement = { ...styled, version: (Number(element.version) || 0) + 1, versionNonce: Math.floor(Math.random() * 2147483647), updated: now };
+      if (element.type === "text" && element.customData?.[NATIVE_RICH_TEXT_HTML_KEY] && "strokeColor" in effectivePatch) {
+        nextElement.strokeColor = "transparent";
+        nextElement.customData = { ...(nextElement.customData || {}), [NATIVE_RICH_TEXT_COLOR_KEY]: effectivePatch.strokeColor };
+      }
+      return nextElement;
+    });
     const arrowheadAppState = {};
     if ("startArrowhead" in effectivePatch) arrowheadAppState.currentItemStartArrowhead = effectivePatch.startArrowhead;
     if ("endArrowhead" in effectivePatch) arrowheadAppState.currentItemEndArrowhead = effectivePatch.endArrowhead;
