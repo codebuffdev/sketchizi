@@ -54,7 +54,10 @@ export function createCloudDocument({
     : (api.getSceneElements?.() || []);
   const liveElements = sourceElements.filter((element) => element && !element.isDeleted);
 
-  if (!allowEmpty && liveElements.length === 0) {
+  const sourceAppState = appState || api.getAppState?.() || {};
+  const hasRichNotes = Array.isArray(sourceAppState.sketchiziRichTextBoxes)
+    && sourceAppState.sketchiziRichTextBoxes.some((note) => note && typeof note.id === "string" && String(note.text || "").trim());
+  if (!allowEmpty && liveElements.length === 0 && !hasRichNotes) {
     throw new Error(EMPTY_CANVAS_MESSAGE);
   }
 
