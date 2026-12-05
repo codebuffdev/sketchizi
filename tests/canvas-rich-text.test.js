@@ -48,5 +48,5 @@ test("keyboard and selection actions are present for WYSIWYG editing", () => {
   assert.match(layer, /insertOrderedList/);
   assert.match(layer, /event\.shiftKey \? "outdent" : "indent"/);
   assert.match(layer, /savedRange\.current/);
-  assert.match(layer, /<mark>/);
+  assert.match(layer, /command === "highlight"/);
 });
