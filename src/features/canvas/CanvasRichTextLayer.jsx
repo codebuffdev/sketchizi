@@ -51,7 +51,7 @@ const plainText = (html) => {
 const swatches = [{ id: "open", label: "Open" }, { id: "emerald", label: "Emerald" }, { id: "amber", label: "Amber" }, { id: "sky", label: "Sky" }];
 const commands = [{ command: "bold", label: "B", title: "Bold" }, { command: "italic", label: "I", title: "Italic" }, { command: "underline", label: "U", title: "Underline" }, { command: "code", label: "`", title: "Inline code" }, { command: "highlight", label: "Mark", title: "Highlight" }];
 
-export default function CanvasRichTextLayer({ canvasRootRef, apiRef, canEdit = true, isDarkTheme = true, canvasRevision = 0 }) {
+export default function CanvasRichTextLayer({ canvasRootRef, apiRef, onChange = null, canEdit = true, isDarkTheme = true, canvasRevision = 0 }) {
   const [boxes, setBoxes] = useState([]);
   const [activeId, setActiveId] = useState(null);
   const [hoverId, setHoverId] = useState(null);
@@ -80,7 +80,9 @@ export default function CanvasRichTextLayer({ canvasRootRef, apiRef, canEdit = t
     boxesRef.current = normalized;
     setBoxes(normalized);
     apiRef?.current?.updateScene?.({ appState: { [STORAGE_KEY]: normalized }, captureUpdate: "IMMEDIATELY" });
-  }, [apiRef]);
+    const api = apiRef?.current;
+    if (api && onChange) onChange(api.getSceneElementsIncludingDeleted?.() || api.getSceneElements?.() || [], { ...(api.getAppState?.() || {}), [STORAGE_KEY]: normalized }, api.getFiles?.() || {});
+  }, [apiRef, onChange]);
 
   const patch = useCallback((id, changes) => {
     persist(boxesRef.current.map((box) => box.id === id ? { ...box, ...changes } : box));
@@ -97,9 +99,7 @@ export default function CanvasRichTextLayer({ canvasRootRef, apiRef, canEdit = t
         const editor = editorRefs.current.get(activeId);
         const html = sanitizeCanvasRichTextHtml(editor?.innerHTML || current?.html || "");
         const settledBoxes = plainText(html).trim() ? boxesRef.current.map((item) => item.id === activeId ? { ...item, html, text: plainText(html) } : item) : boxesRef.current.filter((item) => item.id !== activeId);
-        setBoxes(settledBoxes);
-        apiRef?.current?.updateScene?.({ appState: { [STORAGE_KEY]: settledBoxes }, captureUpdate: "IMMEDIATELY" });
-        boxesRef.current = settledBoxes;
+        persist(settledBoxes);
         setActiveId(null);
       }
       const rect = root.querySelector(".excalidraw__canvas-wrapper")?.getBoundingClientRect() || root.getBoundingClientRect();
@@ -122,13 +122,12 @@ export default function CanvasRichTextLayer({ canvasRootRef, apiRef, canEdit = t
       event.preventDefault(); event.stopPropagation(); event.stopImmediatePropagation?.();
       const box = { id: makeId(), x, y, width: 320, fontStyle: "sans", accent: "open", html: "", text: "" };
       const next = [...boxesRef.current, box];
-      setBoxes(next); setActiveId(box.id); setSelection(null);
-      apiRef?.current?.updateScene?.({ appState: { [STORAGE_KEY]: next }, captureUpdate: "IMMEDIATELY" });
+      persist(next); setActiveId(box.id); setSelection(null);
       requestAnimationFrame(() => editorRefs.current.get(box.id)?.focus());
     };
     root.addEventListener("pointerdown", onPointerDown, true);
     return () => root.removeEventListener("pointerdown", onPointerDown, true);
-  }, [canvasRootRef, apiRef, canEdit, activeId]);
+  }, [canvasRootRef, apiRef, canEdit, activeId, persist]);
 
   useEffect(() => {
     if (!activeId) return undefined;
