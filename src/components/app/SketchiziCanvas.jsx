@@ -134,28 +134,28 @@ export default function SketchiziCanvas({
     };
   }, [pagesMode]);
 
-  // Excalidraw assigns "S" to its color panel. When a shape is selected,
-  // keep that shortcut from opening the panel; window capture runs before
-  // Excalidraw's editor-level keyboard handlers.
+  // Excalidraw assigns "S" to its styling/color panel. While ANY element is
+  // selected (shapes, text, images, ...), swallow the shortcut so the panel
+  // does not pop open. Window capture runs before Excalidraw's handlers.
+  // Exceptions: typing in an input/textarea/contentEditable (so "s" types
+  // normally) and an already-open color popover (where "s" picks a swatch).
   useEffect(() => {
-    const shapeTypes = new Set([
-      "rectangle", "ellipse", "diamond", "arrow", "line",
-      "freedraw", "frame",
-    ]);
-    const handleShapeSelectionShortcut = (event) => {
+    const handleSelectionShortcut = (event) => {
       if (event.key?.toLowerCase() !== "s" ||
         event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
       if (event.target instanceof Element &&
         event.target.closest("input, textarea, select, [contenteditable='true']")) return;
-      const hasSelectedShape = selectedElements.some((element) =>
-        element && !element.isDeleted && shapeTypes.has(element.type));
-      if (!hasSelectedShape) return;
+      if (textEditingRef.current) return;
+      const root = canvasRootRef.current;
+      if (root?.querySelector(".color-picker-popup, .color-picker__popover, .color-picker-content")) return;
+      const hasSelection = selectedElements.some((element) => element && !element.isDeleted);
+      if (!hasSelection) return;
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation?.();
     };
-    window.addEventListener("keydown", handleShapeSelectionShortcut, true);
-    return () => window.removeEventListener("keydown", handleShapeSelectionShortcut, true);
+    window.addEventListener("keydown", handleSelectionShortcut, true);
+    return () => window.removeEventListener("keydown", handleSelectionShortcut, true);
   }, [selectedElements]);
 
 
