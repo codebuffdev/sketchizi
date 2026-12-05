@@ -5,7 +5,7 @@
  * plus file ids. Viewport (scroll/zoom), selection and other appState changes
  * never alter it, so they cannot trigger a cloud save.
  */
-export function sceneFingerprint(elements, files = {}) {
+export function sceneFingerprint(elements, files = {}, appState = {}) {
   const parts = [];
   for (const element of Array.isArray(elements) ? elements : []) {
     if (!element || element.isDeleted || typeof element.id !== "string") continue;
@@ -13,7 +13,8 @@ export function sceneFingerprint(elements, files = {}) {
   }
   parts.sort();
   const fileIds = Object.keys(files || {}).sort();
-  const text = `${parts.join(",")}|${fileIds.join(",")}`;
+  const richNotes = Array.isArray(appState?.sketchiziRichTextBoxes) ? JSON.stringify(appState.sketchiziRichTextBoxes) : "[]";
+  const text = `${parts.join(",")}|${fileIds.join(",")}|${richNotes}`;
   let h1 = 0x811c9dc5; let h2 = 0x1b873593;
   for (let i = 0; i < text.length; i += 1) {
     const c = text.charCodeAt(i);
