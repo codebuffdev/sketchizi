@@ -30,6 +30,7 @@ import { useImageImport } from "../../features/canvas/imageImport/useImageImport
 import ImageSizeLimitModal from "../../features/canvas/imageImport/ImageSizeLimitModal.jsx";
 import { useDashboardOpen } from "../../features/workspace/dashboardOpenState.js";
 import { createFreeDrawElementFromSamples, drawFreeDrawPreviewSample, getPointerEventSamples } from "../../features/canvas/freeDrawEngine.js";
+import CanvasRichTextLayer from "../../features/canvas/CanvasRichTextLayer.jsx";
 
 export default function SketchiziCanvas({
   savedSketch, isDarkTheme, handleExcalidrawAPI, handleChange, handleDrop,
@@ -1044,6 +1045,7 @@ export default function SketchiziCanvas({
         onScrollChange={handleViewportChange}
       />
       {!hudSuppressed && <ToolOptionsDock apiRef={apiRef} selectedElements={selectedElements} onClearSelection={onClearSelection} canvasRevision={canvasRevision} canEdit={canEdit && !viewModeEnabled} onToolStyleChange={onToolStyleChange} />}
+      <CanvasRichTextLayer canvasRootRef={canvasRootRef} apiRef={apiRef} canEdit={canEdit && !viewModeEnabled && !hudSuppressed} isDarkTheme={isDarkTheme} canvasRevision={canvasRevision} />
       <GridFillLayer apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} />
       <AlignmentGuides canvasRootRef={canvasRootRef} apiRef={apiRef} canEdit={canEdit} viewModeEnabled={viewModeEnabled} />
       <ArrowVertexEditor apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit} viewModeEnabled={viewModeEnabled || hudSuppressed} />
