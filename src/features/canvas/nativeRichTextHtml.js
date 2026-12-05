@@ -37,13 +37,24 @@ export function sanitizeNativeRichTextHtml(value) {
 
 export function normalizeNativeRichTextDom(root) {
   if (!root?.querySelectorAll) return;
-  root.querySelectorAll("h1,h2,h3,p,div,li").forEach((block) => {
-    const nestedList = [...block.children].find((child) => child.tagName === "UL" || child.tagName === "OL");
-    const lastContentNode = nestedList ? nestedList.previousSibling : block.lastChild;
-    if (lastContentNode && lastContentNode.nodeName !== "BR") {
-      const br = root.ownerDocument.createElement("br");
-      if (nestedList) block.insertBefore(br, nestedList);
-      else block.appendChild(br);
+  root.querySelectorAll("h1,h2,h3,p,div,li,ul,ol").forEach((block) => {
+    if (block.tagName === "DIV" && block.querySelector("h1,h2,h3,p,div,ul,ol,li")) return;
+    if (block.tagName === "LI") {
+      const nestedList = [...block.children].find((child) => child.tagName === "UL" || child.tagName === "OL");
+      if (nestedList) {
+        const previous = nestedList.previousSibling;
+        if (previous && previous.nodeName !== "BR") block.insertBefore(root.ownerDocument.createElement("br"), nestedList);
+      } else if (block.nextElementSibling?.tagName === "LI" && block.lastChild && block.lastChild.nodeName !== "BR") {
+        block.appendChild(root.ownerDocument.createElement("br"));
+      }
+      return;
+    }
+    if (["UL", "OL"].includes(block.tagName)) {
+      if (block.nextSibling && block.nextSibling.nodeName !== "BR" && block.lastChild) block.appendChild(root.ownerDocument.createElement("br"));
+      return;
+    }
+    if (block.nextSibling && block.nextSibling.nodeName !== "BR" && block.lastChild && block.lastChild.nodeName !== "BR") {
+      block.appendChild(root.ownerDocument.createElement("br"));
     }
   });
 }
