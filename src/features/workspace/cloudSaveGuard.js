@@ -2,8 +2,8 @@
 
 /**
  * Structural fingerprint of a scene: live element ids with version/versionNonce
- * plus file ids. Viewport (scroll/zoom), selection and other appState changes
- * never alter it, so they cannot trigger a cloud save.
+ * plus file ids and Sketchizi rich-note content. Viewport (scroll/zoom), selection
+ * and unrelated appState changes never alter it, so they cannot trigger a cloud save.
  */
 export function sceneFingerprint(elements, files = {}, appState = {}) {
   const parts = [];
