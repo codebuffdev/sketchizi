@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import "./canvas-rich-text.css";
+import "./canvas-rich-text.css";
 
 const STORAGE_KEY = "sketchiziRichTextBoxes";
 const MIN_WIDTH = 210;
@@ -23,7 +24,7 @@ export function sanitizeCanvasRichTextHtml(html) {
         if (child.tagName === "SPAN" && attribute.name === "style") {
           const color = child.style.color;
           child.removeAttribute("style");
-          if (/^(#[0-9a-f]{3,8}|rgb(a)?\\([\\d.,% ]+\\))$/i.test(color)) child.style.color = color;
+          if (/^(#[0-9a-f]{3,8}|rgb(a)?\([\d.,% ]+\))$/i.test(color)) child.style.color = color;
         } else child.removeAttribute(attribute.name);
       });
       clean(child);
@@ -46,7 +47,7 @@ export function normalizeCanvasRichTextBoxes(value) {
 const plainText = (html) => {
   if (typeof document === "undefined") return String(html || "").replace(/<[^>]*>/g, " ");
   const node = document.createElement("div"); node.innerHTML = sanitizeCanvasRichTextHtml(html);
-  return (node.innerText || node.textContent || "").replace(/\\u00a0/g, " ");
+  return (node.innerText || node.textContent || "").replace(/\u00a0/g, " ");
 };
 const swatches = [{ id: "open", label: "Open" }, { id: "emerald", label: "Emerald" }, { id: "amber", label: "Amber" }, { id: "sky", label: "Sky" }];
 const commands = [{ command: "bold", label: "B", title: "Bold" }, { command: "italic", label: "I", title: "Italic" }, { command: "underline", label: "U", title: "Underline" }, { command: "code", label: "`", title: "Inline code" }, { command: "highlight", label: "Mark", title: "Highlight" }];
@@ -101,6 +102,15 @@ export default function CanvasRichTextLayer({ canvasRootRef, apiRef, canEdit = t
         const filtered = plainText(html).trim() ? boxesRef.current.map((item) => item.id === activeId ? { ...item, html, text: plainText(html) } : item) : boxesRef.current.filter((item) => item.id !== activeId);
         setBoxes(filtered);
         apiRef?.current?.updateScene?.({ appState: { [STORAGE_KEY]: filtered }, captureUpdate: "IMMEDIATELY" });
+        setActiveId(null);
+      }
+      if (activeId) {
+        const current = boxesRef.current.find((item) => item.id === activeId);
+        const editor = editorRefs.current.get(activeId);
+        const html = sanitizeCanvasRichTextHtml(editor?.innerHTML || current?.html || "");
+        const nextBoxes = plainText(html).trim() ? boxesRef.current.map((item) => item.id === activeId ? { ...item, html, text: plainText(html) } : item) : boxesRef.current.filter((item) => item.id !== activeId);
+        setBoxes(nextBoxes);
+        apiRef?.current?.updateScene?.({ appState: { [STORAGE_KEY]: nextBoxes }, captureUpdate: "IMMEDIATELY" });
         setActiveId(null);
       }
       const rect = root.getBoundingClientRect();
@@ -185,7 +195,7 @@ export default function CanvasRichTextLayer({ canvasRootRef, apiRef, canEdit = t
     if (!editor) return;
     const value = editor.innerHTML;
     const text = editor.innerText || "";
-    const match = text.match(/(^|\\n)(#{1,2}|[-*]|\\d+\\.) $/);
+    const match = text.match(/(^|\n)(#{1,2}|[-*]|\d+\.) $/);
     if (match) {
       const marker = match[2];
       const range = document.createRange(); range.selectNodeContents(editor); range.collapse(false);
@@ -198,7 +208,7 @@ export default function CanvasRichTextLayer({ canvasRootRef, apiRef, canEdit = t
       }
       document.execCommand("formatBlock", false, marker.startsWith("#") ? (marker.length === 1 ? "H2" : "H3") : "P");
       if (marker === "-" || marker === "*") document.execCommand("insertUnorderedList", false);
-      else if (/^\\d+\\.$/.test(marker)) document.execCommand("insertOrderedList", false);
+      else if (/^\d+\.$/.test(marker)) document.execCommand("insertOrderedList", false);
     }
     patch(box.id, { html: sanitizeCanvasRichTextHtml(editor.innerHTML), text: plainText(editor.innerHTML) });
   };
