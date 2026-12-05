@@ -9,3 +9,19 @@
 .sketchizi-native-rich-text-content code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.9em;padding:1px 4px;border-radius:4px;background:rgba(100,116,139,.18)}
 .sketchizi-native-rich-text-content mark{background:rgba(16,185,129,.28);color:inherit;border-radius:2px}
 .sketchizi-native-rich-text-layer.is-dark .sketchizi-native-rich-text-content{filter:invert(93%) hue-rotate(180deg)}
+
+.sketchizi-runs-editor{box-sizing:border-box;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;outline:none;caret-color:currentColor}
+.sketchizi-runs-editor h1{font-size:1.8em;line-height:1.15;margin:0;font-weight:750}
+.sketchizi-runs-editor h2{font-size:1.45em;line-height:1.2;margin:0;font-weight:700}
+.sketchizi-runs-editor h3{font-size:1.2em;line-height:1.25;margin:0;font-weight:650}
+.sketchizi-runs-editor p,.sketchizi-runs-editor div{margin:0}
+.sketchizi-runs-editor ul,.sketchizi-runs-editor ol{margin:0;padding-left:1.45em}
+.sketchizi-runs-editor li{padding-left:.08em}
+.sketchizi-runs-editor code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.9em;padding:1px 4px;border-radius:4px;background:rgba(100,116,139,.18)}
+.sketchizi-runs-editor mark{background:rgba(16,185,129,.28);color:inherit;border-radius:2px}
+.sketchizi-native-text-format-capsule{z-index:10060;display:flex;align-items:center;gap:2px;padding:5px;border:1px solid rgba(148,163,184,.28);border-radius:12px;background:rgba(25,30,38,.88);color:#f8fafc;box-shadow:0 8px 28px rgba(0,0,0,.22);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);white-space:nowrap}
+.sketchizi-native-text-format-capsule.is-light{background:rgba(255,255,255,.94);color:#1f2937;border-color:rgba(100,116,139,.25);box-shadow:0 8px 24px rgba(15,23,42,.14)}
+.sketchizi-native-text-format-capsule button{width:28px;height:28px;display:grid;place-items:center;border:0;border-radius:7px;background:transparent;color:inherit;cursor:pointer;padding:0}
+.sketchizi-native-text-format-capsule button:hover{background:rgba(148,163,184,.2)}
+.sketchizi-native-text-format-capsule button:focus-visible{outline:2px solid #10b981;outline-offset:1px}
+.sketchizi-native-text-format-capsule button svg{display:block;flex:none}
