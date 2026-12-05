@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { setDashboardOpen } from "./dashboardOpenState.js";
 import { createPortal } from "react-dom";
 import { workspaceClient, writeWorkspaceCache } from "./workspaceClient.js";
 import { isStaleStorageError } from "./diagramOwnership.js";
@@ -17,19 +18,30 @@ import {
 import "./postgres-workspace-dashboard.css";
 
 const VIEW_KEY = "sketchizi.pgWorkspace.view.v1";
+const SIDEBAR_WIDTH_KEY = "sketchizi.pgWorkspace.sidebarWidth.v1";
+const SIDEBAR_OPEN_KEY = "sketchizi.pgWorkspace.sidebarOpen.v1";
+export const SIDEBAR_MIN = 210;
+export const SIDEBAR_MAX = 420;
+export const SIDEBAR_DEFAULT = 260;
+export const clampSidebarWidth = (value) => {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, Math.round(n))) : SIDEBAR_DEFAULT;
+};
+const readStored = (key) => { try { return globalThis.localStorage?.getItem(key); } catch { return null; } };
+const writeStored = (key, value) => { try { globalThis.localStorage?.setItem(key, String(value)); } catch { /* preference only */ } };
 // The telemetry bar is relative to a 10 MB reference volume, so it moves visibly for typical boards.
 const VOLUME_REFERENCE_BYTES = 10 * 1024 * 1024;
 const BLANK_DOCUMENT = { elements: [], appState: {}, files: {}, metadata: {}, extensions: {} };
 
 const icon = (path, size = 14) => <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{path}</svg>;
 const PencilIcon = () => icon(<><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></>);
-const DownloadIcon = () => icon(<><path d="M12 4v11" /><path d="m7 11 5 5 5-5" /><path d="M5 20h14" /></>);
+const DownloadIcon = ({ size = 14 } = {}) => icon(<><path d="M12 4v11" /><path d="m7 11 5 5 5-5" /><path d="M5 20h14" /></>, size);
 const CopyIcon = () => icon(<><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></>);
 const TrashIcon = () => icon(<><path d="M3 6h18" /><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /></>);
 const CheckIcon = () => icon(<path d="m5 12 5 5 9-10" />, 13);
+const PlusIcon = () => icon(<><path d="M12 5v14" /><path d="M5 12h14" /></>, 15);
 const SearchIcon = () => icon(<><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>, 15);
 const DatabaseIcon = () => icon(<><ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5" /><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" /></>, 16);
-const InfinityIcon = () => icon(<path d="M6 8c-2.2 0-4 1.8-4 4s1.8 4 4 4c4 0 8-8 12-8 2.2 0 4 1.8 4 4s-1.8 4-4 4c-4 0-8-8-12-8Z" />, 13);
 
 /** Cache of full documents (thumbnails, node counts, exact sizes), keyed by chapter id + revision stamp. */
 const documentCache = new Map();
@@ -185,7 +197,12 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
   const [limits, setLimits] = useState({ admin: false });
   const [query, setQuery] = useState("");
   const [view, setView] = useState(() => { try { return globalThis.localStorage?.getItem(VIEW_KEY) === "list" ? "list" : "grid"; } catch { return "grid"; } });
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => readStored(SIDEBAR_OPEN_KEY) !== "false");
+  const [sidebarWidth, setSidebarWidth] = useState(() => clampSidebarWidth(readStored(SIDEBAR_WIDTH_KEY) ?? SIDEBAR_DEFAULT));
+  const [resizing, setResizing] = useState(false);
+  const panelRef = useRef(null);
+  const sidebarWidthRef = useRef(sidebarWidth);
+  sidebarWidthRef.current = sidebarWidth;
   const [projectForm, setProjectForm] = useState(false);
   const [slugDraft, setSlugDraft] = useState("");
   const [descDraft, setDescDraft] = useState("");
@@ -251,6 +268,65 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
   useEffect(() => {
     if (!open) { setQuery(""); setProjectForm(false); setRenamingProject(false); setRenamingChapter(""); renamingChapterRef.current = ""; setConfirmId(""); }
   }, [open]);
+
+  // Tell the canvas the dashboard is covering it so the floating primary dock unmounts.
+  useEffect(() => {
+    if (!open) return undefined;
+    setDashboardOpen(true);
+    return () => setDashboardOpen(false);
+  }, [open]);
+
+  // "/" and Ctrl/Cmd+K focus the search field (ignored while typing in another field for "/").
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (event) => {
+      const target = event.target;
+      const typing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement || Boolean(target?.isContentEditable);
+      const isK = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k";
+      const isSlash = event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !typing;
+      if (!isK && !isSlash) return;
+      event.preventDefault(); event.stopPropagation();
+      searchRef.current?.focus(); searchRef.current?.select?.();
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
+  }, [open]);
+
+  const toggleSidebar = useCallback(() => {
+    setSidebarOpen((value) => { writeStored(SIDEBAR_OPEN_KEY, !value); return !value; });
+  }, []);
+
+  const startResize = (event) => {
+    if (event.button !== undefined && event.button !== 0) return;
+    if (event.target.closest?.(".pgw-divider-toggle")) return;
+    event.preventDefault();
+    const left = panelRef.current?.getBoundingClientRect().left || 0;
+    setResizing(true);
+    const onMove = (move) => setSidebarWidth(clampSidebarWidth(move.clientX - left));
+    const onEnd = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onEnd);
+      window.removeEventListener("pointercancel", onEnd);
+      setResizing(false);
+      writeStored(SIDEBAR_WIDTH_KEY, sidebarWidthRef.current);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onEnd);
+    window.addEventListener("pointercancel", onEnd);
+  };
+  const onDividerKeyDown = (event) => {
+    const step = event.shiftKey ? 40 : 16;
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      const next = clampSidebarWidth(sidebarWidthRef.current + (event.key === "ArrowRight" ? step : -step));
+      setSidebarWidth(next); writeStored(SIDEBAR_WIDTH_KEY, next);
+    } else if (event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      const next = event.key === "Home" ? SIDEBAR_MIN : SIDEBAR_MAX;
+      setSidebarWidth(next); writeStored(SIDEBAR_WIDTH_KEY, next);
+    } else if (event.key === "Enter") { event.preventDefault(); toggleSidebar(); }
+  };
+  const resetSidebarWidth = () => { setSidebarWidth(SIDEBAR_DEFAULT); writeStored(SIDEBAR_WIDTH_KEY, SIDEBAR_DEFAULT); };
 
   // Escape: confirmation → search → close. Inline inputs handle (and swallow) their own Escape first.
   useEffect(() => {
@@ -448,14 +524,16 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
           <span aria-hidden="true">←</span> Back to Canvas{activeChapterLabel && <span className="pgw-badge">{activeChapterLabel}</span>}
         </button>
         <div className="pgw-topbar-right">
-          <span className="pgw-conn"><i aria-hidden="true" />Dev · Postgres{portLabel}</span>
-          <button type="button" className={`pgw-toggle${sidebarOpen ? " is-active" : ""}`} aria-pressed={sidebarOpen} onClick={() => setSidebarOpen((value) => !value)} title="Show or hide the projects sidebar">DB Files</button>
-          <span className="pgw-mode"><InfinityIcon /> Dashboard · Open</span>
+          <span className="pgw-conn"><i aria-hidden="true" />Dev - Postgres{portLabel}</span>
         </div>
       </div>
 
       <div className="pgw-shell">
-        <div className={`pgw-panel${sidebarOpen ? "" : " is-sidebar-hidden"}`}>
+        <div
+          ref={panelRef}
+          className={`pgw-panel${sidebarOpen ? "" : " is-sidebar-hidden"}${resizing ? " is-resizing" : ""}`}
+          style={{ "--pgw-sidebar-w": `${sidebarWidth}px` }}
+        >
           {sidebarOpen && (
             <aside className="pgw-sidebar" aria-label="Projects">
               <div className="pgw-brand">
@@ -494,21 +572,51 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
             </aside>
           )}
 
+          <div
+            className="pgw-divider"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize projects sidebar"
+            aria-valuemin={SIDEBAR_MIN}
+            aria-valuemax={SIDEBAR_MAX}
+            aria-valuenow={sidebarOpen ? sidebarWidth : 0}
+            tabIndex={sidebarOpen ? 0 : -1}
+            onPointerDown={sidebarOpen ? startResize : undefined}
+            onDoubleClick={sidebarOpen ? resetSidebarWidth : undefined}
+            onKeyDown={sidebarOpen ? onDividerKeyDown : undefined}
+          >
+            {sidebarOpen && <span className="pgw-divider-grip" aria-hidden="true" />}
+            <button
+              type="button"
+              className="pgw-divider-toggle"
+              onClick={toggleSidebar}
+              aria-label={sidebarOpen ? "Collapse projects sidebar" : "Expand projects sidebar"}
+              aria-expanded={sidebarOpen}
+              title={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+            >
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d={sidebarOpen ? "m15 6-6 6 6 6" : "m9 6 6 6-6 6"} />
+              </svg>
+            </button>
+          </div>
+
           <main className="pgw-main">
             <div className="pgw-toolbar">
               <label className="pgw-search">
                 <SearchIcon />
                 <input ref={searchRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Jump to chapter or project across Postgres..." aria-label="Search chapters and projects" autoComplete="off" spellCheck={false} />
-                {query && <button type="button" aria-label="Clear search" onClick={() => { setQuery(""); searchRef.current?.focus(); }}>×</button>}
+                {query && <button type="button" className="pgw-search-clear" aria-label="Clear search" onClick={() => { setQuery(""); searchRef.current?.focus(); }}>×</button>}
+                <kbd className="pgw-kbd" aria-hidden="true" title="Press / or Ctrl/Cmd+K to search">/</kbd>
               </label>
               <div className="pgw-segmented" role="group" aria-label="Chapter layout">
                 <button type="button" className={view === "grid" ? "is-selected" : ""} aria-pressed={view === "grid"} onClick={() => changeView("grid")}>Grid</button>
                 <button type="button" className={view === "list" ? "is-selected" : ""} aria-pressed={view === "list"} onClick={() => changeView("list")}>List</button>
               </div>
+              <span className="pgw-toolbar-divider" aria-hidden="true" />
               <button type="button" className="pgw-btn" onClick={downloadProject} disabled={!active || !chapters.length || Boolean(downloadingId)} title="Download the whole project as one bundle">
-                <DownloadIcon /> {downloadingId === "project" ? `Exporting ${exportProgress}` : "Download project"}
+                <DownloadIcon size={15} /> {downloadingId === "project" ? `Exporting ${exportProgress}` : "Download project"}
               </button>
-              <button type="button" className="pgw-btn is-primary" onClick={createChapter} disabled={!active || busy}>+ New chapter</button>
+              <button type="button" className="pgw-btn is-primary" onClick={createChapter} disabled={!active || busy}><PlusIcon /> New chapter</button>
             </div>
 
             {error && <div className="pgw-error" role="alert">{error}<button type="button" aria-label="Dismiss" onClick={() => setError("")}>×</button></div>}

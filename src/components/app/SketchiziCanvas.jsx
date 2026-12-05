@@ -28,6 +28,7 @@ import { useContainerAutoExpand } from "../../features/canvas/containerAutoExpan
 import { useViewportCenteredModals } from "../../features/canvas/useViewportCenteredModals.js";
 import { useImageImport } from "../../features/canvas/imageImport/useImageImport.js";
 import ImageSizeLimitModal from "../../features/canvas/imageImport/ImageSizeLimitModal.jsx";
+import { useDashboardOpen } from "../../features/workspace/dashboardOpenState.js";
 import { createFreeDrawElementFromSamples, drawFreeDrawPreviewSample, getPointerEventSamples } from "../../features/canvas/freeDrawEngine.js";
 
 export default function SketchiziCanvas({
@@ -47,6 +48,7 @@ export default function SketchiziCanvas({
   onToolStyleChange = null,
   showToast = null,
 }) {
+  const dashboardOpen = useDashboardOpen(); // the Postgres dashboard covers the canvas; its dock must not overlap the sidebar
   const canvasRootRef = useRef(null);
   useViewportCenteredModals(canvasRootRef);
   const containerAutoExpand = useContainerAutoExpand({ apiRef, canEdit, viewModeEnabled });
@@ -1018,7 +1020,7 @@ export default function SketchiziCanvas({
 
   return (
     <main ref={canvasRootRef} className={`${viewModeEnabled ? "canvas viewer-mode" : "canvas"} canvas-appearance-${activeAppearance}${pageContext?.mode === "pages" ? " pages-canvas-wrapper" : ""}`} data-canvas-appearance={activeAppearance} onDropCapture={handleDrop} onPointerMove={updateCursorFromPointer} onPointerLeave={clearRemoteCursor}>
-      {!hudSuppressed && <PrimaryDock
+      {!hudSuppressed && !dashboardOpen && <PrimaryDock
         rootRef={canvasRootRef}
         apiRef={apiRef}
         selectedElements={selectedElements}
