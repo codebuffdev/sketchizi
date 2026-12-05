@@ -37,7 +37,7 @@ test("every primary dock tool has its documented plain-letter shortcut", () => {
 });
 
 test("every sub-dock tool has its own Alt+Shift chord and none is missing", () => {
-  assert.equal(subTools.length, 26);
+  assert.equal(subTools.length, 27);
   for (const child of subTools) {
     const d = sub(child.id);
     assert.ok(d, `no sub shortcut for ${child.id}`);
@@ -146,7 +146,7 @@ function harness(ctx = {}) {
 test("dispatcher activates every dock-owned primary and sub-tool directly (no sub-dock needed) and blocks browser defaults", () => {
   const h = harness();
   const dockOwned = SHORTCUT_DEFINITIONS.filter((d) => d.handler === "dock");
-  assert.ok(dockOwned.length >= 8 + 26);
+  assert.ok(dockOwned.length >= 8 + 27);
   for (const d of dockOwned) {
     const before = h.activated.length;
     const calls = h.fire(press(d));

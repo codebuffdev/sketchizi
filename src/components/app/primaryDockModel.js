@@ -10,7 +10,7 @@
  *   "highlighter" -> freedraw + highlighter style (save/restore handled by the dock)
  *   "preset"      -> inserts real Excalidraw elements (see presetShapes.js)
  *   "custom"      -> activates a Sketchizi canvas tool through its event bridge
- *                    (bucketfill, codeblock; highlighter has its own kind)
+ *                    (bucketfill, codeblock, markdownbox; highlighter has its own kind)
  *   "action"      -> opens a workspace surface
  *
  * keyHint is ONLY set where the key really triggers the tool and is not also
@@ -57,6 +57,8 @@ export const DOCK_SLOTS = Object.freeze([
   ] },
   { id: "text", label: "Text", section: "B", tools: [
     { id: "text", label: "Text Block", kind: "tool", tool: "text", keyHint: "T" },
+    // Click-to-place live-preview Markdown + Mermaid text box (see features/canvas/markdownBox).
+    { id: "markdown-box", label: "Markdown Text Box", kind: "custom", tool: "markdownbox" },
     { id: "sticky-note", label: "Sticky Note", kind: "preset", preset: "sticky-note" },
     // Click-to-place syntax-highlighted code card (see features/canvas/codeBlock).
     { id: "code-block", label: "Code Block", kind: "custom", tool: "codeblock", keyHint: "C" },
@@ -107,6 +109,7 @@ const ELEMENT_TYPE_TO_TOOL = Object.freeze({
 export function resolveActiveChild({ activeToolType, customTool, selectedType, selectedRounded, slotMemory }) {
   if (customTool === "highlighter" || customTool === "bucketfill") return findChild(customTool);
   if (customTool === "codeblock") return findChild("code-block");
+  if (customTool === "markdownbox") return findChild("markdown-box");
   const type = activeToolType && activeToolType !== "selection"
     ? activeToolType
     : (ELEMENT_TYPE_TO_TOOL[selectedType] || activeToolType || "selection");

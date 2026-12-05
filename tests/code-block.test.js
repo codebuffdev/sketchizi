@@ -15,10 +15,10 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 /* ------------------------------------------------------------------ dock + shortcut */
 
-test("Text flyout keeps Text and Sticky Note and adds Code Block (C)", () => {
+test("Text flyout keeps Text and Sticky Note and adds Markdown Text Box and Code Block (C)", () => {
   const text = findSlot("text");
-  assert.deepEqual(text.tools.map((tool) => tool.id), ["text", "sticky-note", "code-block"]);
-  const code = text.tools[2];
+  assert.deepEqual(text.tools.map((tool) => tool.id), ["text", "markdown-box", "sticky-note", "code-block"]);
+  const code = text.tools[3];
   assert.equal(code.label, "Code Block");
   assert.equal(code.keyHint, "C");
   assert.equal(tooltipLabel(code), "Code Block (C)");

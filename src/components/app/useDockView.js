@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { dockSignature, resolveDockView, RETURN_TO_PRIMARY_KEYS } from "./dockViewModel.js";
 import { defaultSlotMemory, resolveActiveChild } from "./primaryDockModel.js";
 
-const CUSTOM_TOOLS = ["bucketfill", "autoshape", "highlighter", "codeblock"];
+const CUSTOM_TOOLS = ["bucketfill", "autoshape", "highlighter", "codeblock", "markdownbox"];
 
 /**
  * Owns the shared bottom-center slot state. Both docks receive the result, so

@@ -31,7 +31,7 @@ const COLLAPSE_GRACE_MS = 3000;
 const CHILD_OPEN_INTENT_MS = 90;
 const CHILD_CLOSE_GRACE_MS = 160;
 const SINGLE_TOOLTIP_DELAY_MS = 180;
-const CUSTOM_TOOLS = ["bucketfill", "autoshape", "highlighter", "codeblock"];
+const CUSTOM_TOOLS = ["bucketfill", "autoshape", "highlighter", "codeblock", "markdownbox"];
 // Multi-tool slots whose corner badge is a real button: clicking it opens a horizontal sub-tool
 // flyout (Shapes -> cylinder / database, Connector -> curved / elbow, Draw -> highlighter).
 const BADGE_SLOTS = new Set(["shapes", "connectors", "freehand"]);
@@ -127,7 +127,7 @@ export default function PrimaryDock({
       if (!event.target?.closest?.(".sketchizi-tool-sidebar button")) setCustomTool(null);
     };
     // The Code Block layer disarms itself after placing a card (or on Esc).
-    const clearCodeBlockTool = () => { if (customToolRef.current === "codeblock") setCustomTool(null); };
+    const clearCodeBlockTool = () => { if (customToolRef.current === "codeblock" || customToolRef.current === "markdownbox") setCustomTool(null); };
     window.addEventListener("sketchizi:activate-tool", syncCustomTool);
     window.addEventListener("sketchizi:clear-custom-tool", clearCodeBlockTool);
     window.addEventListener("click", clearCustomTool, true);
@@ -308,8 +308,8 @@ export default function PrimaryDock({
       setCustomTool(null);
       window.dispatchEvent(new CustomEvent("sketchizi:clear-custom-tool"));
     }
-    // Switching away from an armed Code Block tool disarms it.
-    if (customToolRef.current === "codeblock" && child.tool !== "codeblock") {
+    // Switching away from an armed Code Block / Markdown box tool disarms it.
+    if ((customToolRef.current === "codeblock" || customToolRef.current === "markdownbox") && child.tool !== customToolRef.current) {
       setCustomTool(null);
       window.dispatchEvent(new CustomEvent("sketchizi:clear-custom-tool"));
     }

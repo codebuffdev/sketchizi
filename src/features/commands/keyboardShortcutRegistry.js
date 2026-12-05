@@ -58,7 +58,7 @@ const PRIMARY = [
   def("primary", "laser", "eraser", "K", { handler: "native" }),
 ];
 
-/** Alt+Shift chords: one per sub-dock tool (26 tools). */
+/** Alt+Shift chords: one per sub-dock tool (27 tools). */
 const SUB = [
   ["select", "selection", "V"], ["lasso", "selection", "H"],
   ["rectangle", "shapes", "R"], ["rounded-rectangle", "shapes", "U"], ["ellipse", "shapes", "O"],
@@ -67,7 +67,7 @@ const SUB = [
   ["arrow", "connectors", "A"], ["double-arrow", "connectors", "Q"], ["curved-arrow", "connectors", "C"],
   ["elbow-arrow", "connectors", "J"], ["dashed-arrow", "connectors", "S"], ["line", "connectors", "L"],
   ["pen", "freehand", "P"], ["highlighter", "freehand", "M"],
-  ["text", "text", "T"], ["sticky-note", "text", "K"], ["code-block", "text", "B"],
+  ["text", "text", "T"], ["markdown-box", "text", "2"], ["sticky-note", "text", "K"], ["code-block", "text", "B"],
   ["image", "media", "I"], ["frame", "media", "F"],
   ["eraser", "eraser", "E"], ["laser", "eraser", "1"],
 ].map(([toolId, slotId, key]) => def("sub", toolId, slotId, key));
