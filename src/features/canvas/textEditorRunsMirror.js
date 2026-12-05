@@ -20,6 +20,7 @@
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { baseColorOf, compactRuns, getElementRuns, runsForText, setElementRuns } from "./textRuns.js";
 import { getOffsets, readModel, renderRuns, setOffsets } from "./runsDom.js";
+import { NATIVE_RICH_TEXT_HTML_KEY, NATIVE_RICH_TEXT_COLOR_KEY, sanitizeNativeRichTextHtml, plainTextFromRichHtml } from "./nativeRichTextHtml.js";
 
 export const TEXT_RUNS_CHANGED_EVENT = "sketchizi:text-runs-changed";
 export const RUNS_EDITOR_CLASS = "sketchizi-runs-editor";
@@ -34,6 +35,58 @@ const COPIED_STYLES = [
 const isPlainEnter = (event) => event.key === "Enter" && !event.ctrlKey && !event.metaKey;
 
 const isTextarea = (node) => node instanceof HTMLTextAreaElement && node.matches(EDITOR_SELECTOR);
+
+function activeListItem(editor) {
+  const selection = window.getSelection?.();
+  const node = selection?.anchorNode;
+  const element = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
+  const item = element?.closest?.("li");
+  return item && editor.contains(item) ? item : null;
+}
+function indentListItem(item) {
+  const list = item?.parentElement;
+  const previous = item?.previousElementSibling;
+  if (!list || !["OL", "UL"].includes(list.tagName) || !previous) return false;
+  let nested = [...previous.children].find((child) => child.tagName === list.tagName);
+  if (!nested) { nested = document.createElement(list.tagName.toLowerCase()); if (list.tagName === "OL") nested.start = 1; previous.appendChild(nested); }
+  nested.appendChild(item);
+  return true;
+}
+function outdentListItem(item) {
+  const list = item?.parentElement;
+  const parentItem = list?.parentElement;
+  if (!list || parentItem?.tagName !== "LI") return false;
+  const parentList = parentItem.parentElement;
+  if (!parentList || !["OL", "UL"].includes(parentList.tagName)) return false;
+  const following = [];
+  for (let sibling = item.nextElementSibling; sibling; sibling = sibling.nextElementSibling) following.push(sibling);
+  if (following.length) {
+    let nested = [...item.children].find((child) => child.tagName === list.tagName);
+    if (!nested) { nested = document.createElement(list.tagName.toLowerCase()); if (list.tagName === "OL") nested.start = 1; item.appendChild(nested); }
+    following.forEach((sibling) => nested.appendChild(sibling));
+  }
+  parentList.insertBefore(item, parentItem.nextSibling);
+  if (!list.children.length) list.remove();
+  return true;
+}
+function exitEmptyListItem(item) {
+  const list = item?.parentElement;
+  if (!list || !["OL", "UL"].includes(list.tagName)) return false;
+  const following = [];
+  for (let sibling = item.nextElementSibling; sibling; sibling = sibling.nextElementSibling) following.push(sibling);
+  const nextNumber = Number(list.getAttribute("start") || 1) + [...list.children].indexOf(item) + 1;
+  const continuation = following.length ? document.createElement(list.tagName.toLowerCase()) : null;
+  if (continuation) { if (list.tagName === "OL") continuation.setAttribute("start", String(nextNumber)); following.forEach((sibling) => continuation.appendChild(sibling)); }
+  const paragraph = document.createElement("p");
+  paragraph.appendChild(document.createElement("br"));
+  list.parentNode.insertBefore(paragraph, list.nextSibling);
+  if (continuation) paragraph.parentNode.insertBefore(continuation, paragraph.nextSibling);
+  item.remove();
+  if (!list.children.length) list.remove();
+  const range = document.createRange(); range.setStart(paragraph, 0); range.collapse(true);
+  const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+  return true;
+}
 
 export function attachTextRunsEditor({ apiRef }) {
   let session = null; // { textarea, ce, observer, containerObserver, nativeSetSelectionRange, syncing, moving }
@@ -52,9 +105,11 @@ export function attachTextRunsEditor({ apiRef }) {
     if (!textarea.isConnected) return unmount();
     const computed = getComputedStyle(textarea);
     for (const name of COPIED_STYLES) ce.style[name] = computed[name];
+    const element = editingElement();
+    const richColor = element?.customData?.[NATIVE_RICH_TEXT_COLOR_KEY];
     Object.assign(ce.style, {
       height: "auto", minHeight: computed.height, margin: "0", border: "0", padding: "0", overflow: "visible",
-      color: computed.color, background: "transparent",
+      color: richColor || computed.color, background: "transparent",
     });
     session.observer?.takeRecords();
   }
@@ -66,7 +121,14 @@ export function attachTextRunsEditor({ apiRef }) {
     const text = textarea.value;
     const runs = element ? runsForText(element, text) : (text ? [{ text }] : []);
     const saved = keepSelection ? { start: textarea.selectionStart, end: textarea.selectionEnd } : null;
-    renderRuns(ce, runs, { darkFilter: isDark() ? DARK_FILTER : "" });
+    const richHtml = element?.customData?.[NATIVE_RICH_TEXT_HTML_KEY];
+    if (richHtml && plainTextFromRichHtml(richHtml) === text) {
+      ce.innerHTML = sanitizeNativeRichTextHtml(richHtml);
+      ce.dataset.skRichEnabled = "1";
+    } else {
+      delete ce.dataset.skRichEnabled;
+      renderRuns(ce, runs, { darkFilter: isDark() ? DARK_FILTER : "" });
+    }
     if (saved && document.activeElement === ce) setOffsets(ce, saved.start, saved.end);
   }
 
@@ -86,7 +148,10 @@ export function attachTextRunsEditor({ apiRef }) {
   function onCeInput() {
     if (!session) return;
     const { textarea, ce } = session;
-    const { text, runs } = readModel(ce);
+    const model = readModel(ce);
+    const richEnabled = ce.dataset.skRichEnabled === "1" || Boolean(editingElement()?.customData?.[NATIVE_RICH_TEXT_HTML_KEY]);
+    const text = richEnabled ? plainTextFromRichHtml(ce.innerHTML) : model.text;
+    const runs = model.runs;
     const offsets = getOffsets(ce);
     textarea.value = text;
     if (offsets) {
@@ -98,6 +163,25 @@ export function attachTextRunsEditor({ apiRef }) {
     const element = editingElement();
     const apiNow = api();
     if (!element || !apiNow) return;
+    if (richEnabled) {
+      const html = sanitizeNativeRichTextHtml(ce.innerHTML);
+      const customData = {
+        ...(element.customData || {}),
+        [NATIVE_RICH_TEXT_HTML_KEY]: html,
+        [NATIVE_RICH_TEXT_COLOR_KEY]: element.customData?.[NATIVE_RICH_TEXT_COLOR_KEY] || (element.strokeColor === "transparent" ? "#1e1e1e" : element.strokeColor),
+      };
+      const formatCommit = ce.dataset.skRichFormatCommit === "1";
+      delete ce.dataset.skRichFormatCommit;
+      const elements = apiNow.getSceneElementsIncludingDeleted?.() || apiNow.getSceneElements?.() || [];
+      apiNow.updateScene?.({
+        elements: elements.map((item) => item.id === element.id
+          ? { ...item, strokeColor: "transparent", customData, version: (Number(item.version) || 0) + 1, versionNonce: Math.floor(Math.random() * 2147483647), updated: Date.now() }
+          : item),
+        captureUpdate: formatCommit ? CaptureUpdateAction.IMMEDIATELY : CaptureUpdateAction.NEVER,
+      });
+      pushSelectionToTextarea();
+      return;
+    }
     const hasColor = compactRuns(runs, baseColorOf(element)).some((run) => run.color);
     if (!hasColor && !getElementRuns(element).length) return;
     const elements = apiNow.getSceneElementsIncludingDeleted?.() || apiNow.getSceneElements?.() || [];
@@ -114,14 +198,27 @@ export function attachTextRunsEditor({ apiRef }) {
     if (!session) return;
     const { textarea, ce } = session;
     if (event.isComposing) return;
-    if (isPlainEnter(event)) {
-      event.preventDefault();
-      document.execCommand("insertLineBreak");
-      return;
-    }
     if (event.key === "Tab") {
       event.preventDefault();
-      document.execCommand("insertText", false, event.shiftKey ? "" : "    ");
+      const item = activeListItem(ce);
+      if (item) {
+        if (event.shiftKey) outdentListItem(item); else indentListItem(item);
+        ce.dataset.skRichEnabled = "1";
+        ce.dispatchEvent(new Event("input", { bubbles: true }));
+      } else if (!event.shiftKey) document.execCommand("insertText", false, "    ");
+      return;
+    }
+    if (isPlainEnter(event)) {
+      const item = activeListItem(ce);
+      if (item && !item.textContent.trim()) {
+        event.preventDefault();
+        if (!outdentListItem(item)) exitEmptyListItem(item);
+        ce.dataset.skRichEnabled = "1";
+        ce.dispatchEvent(new Event("input", { bubbles: true }));
+        return;
+      }
+      event.preventDefault();
+      document.execCommand("insertLineBreak");
       return;
     }
     // Escape, Ctrl/Cmd+Enter, zoom and font-size shortcuts live in Excalidraw's handler.
@@ -181,7 +278,14 @@ export function attachTextRunsEditor({ apiRef }) {
     syncStyles();
     const start = textarea.selectionStart;
     const end = textarea.selectionEnd;
-    renderRuns(ce, runsForText(editingElement() || { originalText: textarea.value }, textarea.value), { darkFilter: isDark() ? DARK_FILTER : "" });
+    const initialElement = editingElement();
+    const initialHtml = initialElement?.customData?.[NATIVE_RICH_TEXT_HTML_KEY];
+    if (initialHtml && plainTextFromRichHtml(initialHtml) === textarea.value) {
+      ce.innerHTML = sanitizeNativeRichTextHtml(initialHtml);
+      ce.dataset.skRichEnabled = "1";
+    } else {
+      renderRuns(ce, runsForText(initialElement || { originalText: textarea.value }, textarea.value), { darkFilter: isDark() ? DARK_FILTER : "" });
+    }
     session.moving = true;
     ce.focus({ preventScroll: true });
     session.moving = false;
