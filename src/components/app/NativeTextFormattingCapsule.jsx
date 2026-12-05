@@ -12,7 +12,6 @@ const ACTIONS = [
   ["h2", "Heading 2", <><path d="M4 5v14M4 12h9M13 5v14M18 8a3 3 0 1 1 5 2l-5 6h5" /></>],
   ["ol", "Numbered list", <><path d="M10 6h11M10 12h11M10 18h11M3 5h2v3M3 11h2l-2 2h2M3 17h2l-2 2h2" /></>],
   ["ul", "Bullet list", <><circle cx="4" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r="1" fill="currentColor" stroke="none"/><path d="M10 6h11M10 12h11M10 18h11" /></>],
-  ["align", "Align text", <><path d="M12 3v18M5 7h14M8 11h8M5 15h14M8 19h8" /></>],
 ];
 
 export default function NativeTextFormattingCapsule({ enabled = true }) {
@@ -73,13 +72,7 @@ export default function NativeTextFormattingCapsule({ enabled = true }) {
     } else if (action === "h1" || action === "h2") document.execCommand("formatBlock", false, action.toUpperCase());
     else if (action === "ol") document.execCommand("insertOrderedList", false);
     else if (action === "ul") document.execCommand("insertUnorderedList", false);
-    else if (action === "align") {
-      const anchor = selection?.anchorNode;
-      const element = anchor?.nodeType === Node.ELEMENT_NODE ? anchor : anchor?.parentElement;
-      const block = element?.closest?.("p,h1,h2,h3,div,li") || editor;
-      const current = block.style.textAlign || "left";
-      block.style.textAlign = current === "left" ? "center" : current === "center" ? "right" : "left";
-    }
+
     editor.dataset.skRichEnabled = "1";
     editor.dataset.skRichFormatCommit = "1";
     editor.dispatchEvent(new Event("input", { bubbles: true }));
