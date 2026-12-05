@@ -183,7 +183,7 @@ const normalizeSlug = (value) => String(value || "").trim().toLowerCase().replac
 
 /**
  * Full-screen Postgres Workspace Dashboard (Custom Postgres / DB Files mode).
- * Opened from the header's DB Files popover ("Workspace ↗"); chapters open back into the canvas through `onOpenChapter`.
+ * Opened from the header's DB Files popover ("Dashboard ↗"); chapters open back into the canvas through `onOpenChapter`.
  */
 export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapter, activeProjectId = "", activeChapterId = "" }) {
   const { epoch: storageEpoch } = useStorageTarget();

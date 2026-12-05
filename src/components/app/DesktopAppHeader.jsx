@@ -478,7 +478,7 @@ export default function DesktopAppHeader({
     _tick: retryTick,
   });
   const [isWorkspacePopoverOpen, setIsWorkspacePopoverOpen] = useState(false);
-  // Full-screen Postgres Workspace Dashboard (DB Files mode only); the popover's "Workspace ↗" opens it instead of navigating to /workspace.
+  // Full-screen Postgres Workspace Dashboard (DB Files mode only); the popover's "Dashboard ↗" opens it instead of navigating to /workspace.
   const [isPostgresDashboardOpen, setIsPostgresDashboardOpen] = useState(false);
   const workspaceButtonRef = useRef(null);
   const activeWorkspaceTab = canvasTabs.find((tab) => tab.id === activeCanvasId);
