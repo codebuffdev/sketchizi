@@ -70,13 +70,15 @@ export default function TextSizeIndicator({
     const byId = new Map(sceneElements.map((el) => [el.id, el]));
     const addedIds = new Set();
 
-    // The text box open in the editor shows only the editor's own border, no badge.
+    // Keep the live font-size badge attached to the native text element while editing.
     const editingId = appState.editingTextElement?.id ?? null;
-    const pushUnique = (element) => {
-      if (!element || element.isDeleted || element.deleted || addedIds.has(element.id) || element.id === editingId) return;
+    const pushUnique = (element, includeEditing = false) => {
+      if (!element || element.isDeleted || element.deleted || addedIds.has(element.id) || (!includeEditing && element.id === editingId)) return;
       addedIds.add(element.id);
       elementsToIndicate.push(element);
     };
+
+    if (editingId) pushUnique(byId.get(editingId), true);
 
     for (const id of selectedIds) {
       const el = byId.get(id);
