@@ -6,7 +6,7 @@ import PrimaryDock from "./PrimaryDock";
 import CanvasScrollbars from "./CanvasScrollbars";
 import AlignmentGuides from "./AlignmentGuides";
 import TextSizeIndicator from "./TextSizeIndicator";
-import { attachTextEditorFrame } from "../../features/canvas/textEditorFrame.js";
+import { attachTextRunsEditor } from "../../features/canvas/textEditorRunsMirror.js";
 import GridFillLayer from "./GridFillLayer";
 import ShapeMeasurements from "./ShapeMeasurements";
 import RectangleTitles from "./RectangleTitles";
@@ -30,7 +30,6 @@ import { useImageImport } from "../../features/canvas/imageImport/useImageImport
 import ImageSizeLimitModal from "../../features/canvas/imageImport/ImageSizeLimitModal.jsx";
 import { useDashboardOpen } from "../../features/workspace/dashboardOpenState.js";
 import { createFreeDrawElementFromSamples, drawFreeDrawPreviewSample, getPointerEventSamples } from "../../features/canvas/freeDrawEngine.js";
-import CanvasRichTextLayer from "../../features/canvas/CanvasRichTextLayer.jsx";
 
 export default function SketchiziCanvas({
   savedSketch, isDarkTheme, handleExcalidrawAPI, handleChange, handleDrop,
@@ -82,9 +81,9 @@ export default function SketchiziCanvas({
     observer.observe(root, { childList: true, subtree: true });
     return () => { observer.disconnect(); if (frame) cancelAnimationFrame(frame); };
   }, [apiRef]);
-  // Ink-Adaptive Hairline Ghost: one wrapper frame around the open text editor, tinted by the
-  // text element's strokeColor (--active-ink) and grown with the textarea.
-  useEffect(() => attachTextEditorFrame({ root: canvasRootRef.current, apiRef }), [apiRef]);
+  // WYSIWYG editing stays attached to Excalidraw's native text element and its textarea model.
+  // The native element remains the source of truth for geometry, selection and persistence.
+  useEffect(() => attachTextRunsEditor({ apiRef }), [apiRef]);
   // Focal-point zoom: track last clicked canvas point and route Ctrl/Cmd +/-/0 through it.
   useEffect(() => attachFocalZoom({ root: canvasRootRef.current, apiRef }), [apiRef]);
   // Excalidraw's "paste as a single element" hint: own a single timer and dismiss it on
@@ -1045,7 +1044,6 @@ export default function SketchiziCanvas({
         onScrollChange={handleViewportChange}
       />
       {!hudSuppressed && <ToolOptionsDock apiRef={apiRef} selectedElements={selectedElements} onClearSelection={onClearSelection} canvasRevision={canvasRevision} canEdit={canEdit && !viewModeEnabled} onToolStyleChange={onToolStyleChange} />}
-      <CanvasRichTextLayer canvasRootRef={canvasRootRef} apiRef={apiRef} onChange={handleChange} canEdit={canEdit && !viewModeEnabled && !hudSuppressed} isDarkTheme={isDarkTheme} canvasRevision={canvasRevision} />
       <GridFillLayer apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} />
       <AlignmentGuides canvasRootRef={canvasRootRef} apiRef={apiRef} canEdit={canEdit} viewModeEnabled={viewModeEnabled} />
       <ArrowVertexEditor apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit} viewModeEnabled={viewModeEnabled || hudSuppressed} />
