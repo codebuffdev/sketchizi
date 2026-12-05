@@ -17,6 +17,7 @@ import { deriveIconDockState } from "../../features/icon-library/styling/iconDoc
 import { iconScreenRect } from "../../features/icon-library/styling/iconInspectorPosition.js";
 import useIconInspectorPlacement from "../../features/icon-library/styling/useIconInspectorPlacement.js";
 import IconAppearancePanel from "./IconAppearancePanel.jsx";
+import { shouldAutoOpenInspector } from "../../features/icon-library/styling/iconDockState.js";
 
 // Clicking a swatch must never blur the text editor: blur fires before click and
 // collapses the highlight. Native inputs keep their default behavior.
@@ -396,6 +397,8 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const alignMenuRef = useRef(null);
   const alignPresence = usePresence(alignPopoverOpen, 130);
   const [iconPanelOpen, setIconPanelOpen] = useState(false);
+  // Set when the person closes the inspector with (x) or the Appearance pill; stops auto-open for the session.
+  const iconPanelDismissedRef = useRef(false);
   const iconTriggerRef = useRef(null);
   const iconPanelRef = useRef(null);
   const iconPanelPresence = usePresence(iconPanelOpen, 130);
@@ -550,18 +553,10 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
         event.preventDefault();
         setIconPanelOpen(false);
         iconTriggerRef.current?.focus();
-      } else if (event.type === "pointerdown" &&
-        !iconTriggerRef.current?.contains(event.target) &&
-        !iconPanelRef.current?.contains(event.target)) {
-        setIconPanelOpen(false);
       }
     };
-    document.addEventListener("pointerdown", close, true);
     document.addEventListener("keydown", close, true);
-    return () => {
-      document.removeEventListener("pointerdown", close, true);
-      document.removeEventListener("keydown", close, true);
-    };
+    return () => document.removeEventListener("keydown", close, true);
   }, [iconPanelOpen]);
   const selectedFromProps = selectedElements.filter((element) => element && !element.isDeleted && !element.deleted);
   const liveSelectedIds = Object.entries(appState.selectedElementIds || {})
@@ -586,6 +581,14 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const iconInspectorPlacement = useIconInspectorPlacement({ open: iconPanelOpen, anchor: iconInspectorAnchor, panelRef: iconPanelRef });
   // Selecting something with no Essential icon in it closes the inspector (and it is never offered there).
   useEffect(() => { if (iconPanelOpen && !iconAppearance.hasTargets) setIconPanelOpen(false); }, [iconPanelOpen, iconAppearance.hasTargets]);
+  // 1-click flow: selecting an Essential icon opens the inspector beside it (unless dismissed with the x this session).
+  const autoOpenKeyRef = useRef("");
+  useEffect(() => {
+    const key = iconAppearance.hasTargets ? selectionKey : "";
+    const selectionChanged = key !== autoOpenKeyRef.current;
+    autoOpenKeyRef.current = key;
+    if (shouldAutoOpenInspector({ hasTargets: iconAppearance.hasTargets, dismissed: iconPanelDismissedRef.current, selectionChanged, open: iconPanelOpen })) setIconPanelOpen(true);
+  }, [selectionKey, iconAppearance.hasTargets]); // eslint-disable-line react-hooks/exhaustive-deps
   const previousSelectionKeyRef = useRef(selectionKey);
   const activeTool = String(appState.activeTool?.type || "selection").toLowerCase();
   useEffect(() => {
@@ -942,10 +945,12 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     setAlignPopoverOpen(true);
   };
 
+  // The Appearance pill toggles the inspector: opening re-enables auto-open, closing counts as a dismissal.
   const openIconPanel = () => {
-    setIconPanelOpen((open) => !open);
+    iconPanelDismissedRef.current = iconPanelOpen;
+    setIconPanelOpen(!iconPanelOpen);
   };
-  const closeIconPanel = () => { setIconPanelOpen(false); iconTriggerRef.current?.focus(); };
+  const closeIconPanel = () => { iconPanelDismissedRef.current = true; setIconPanelOpen(false); iconTriggerRef.current?.focus(); };
 
   const setOpacityFromPointer = (event) => {
     const rect = opacityRef.current?.getBoundingClientRect();
@@ -1194,6 +1199,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
               <path d="M12 3a9 9 0 1 0 0 18 2.5 2.5 0 0 0 1.8-4.2 2 2 0 0 1 1.4-3.3H17a4 4 0 0 0 4-4C21 6.1 17 3 12 3Z" />
               <circle cx="7.5" cy="11" r="1" /><circle cx="10.5" cy="7.5" r="1" /><circle cx="15" cy="7.5" r="1" />
             </svg>
+            <span>Appearance</span>
           </button>
           {iconPanelPresence.mounted && createPortal(
             <div ref={iconPanelRef} className={`sk-icon-appearance-popover${iconPanelPresence.closing ? " is-closing" : ""}`}

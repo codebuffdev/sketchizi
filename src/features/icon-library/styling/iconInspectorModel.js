@@ -17,9 +17,22 @@ export const OPACITY_PRESETS = Object.freeze([25, 50, 75, 100]);
  * hidden state can never strand the user; the default Original panel stays header + state only.
  */
 export function inspectorLayout(mode, opacity = 100) {
-  if (mode === "duotone") return { primary: true, secondary: true, swap: true, opacity: true, originalState: false };
-  if (mode === "monochrome") return { primary: true, secondary: false, swap: false, opacity: true, originalState: false };
-  return { primary: false, secondary: false, swap: false, opacity: clampOpacity(opacity) !== 100, originalState: true };
+  if (mode === "duotone") return { primary: true, secondary: true, swap: true, opacity: true, originalState: false, quickTint: false };
+  if (mode === "monochrome") return { primary: true, secondary: false, swap: false, opacity: true, originalState: false, quickTint: false };
+  // Original: the quick-tint strip is the whole body (1-click recolor); no reserved/empty state block.
+  return { primary: false, secondary: false, swap: false, opacity: clampOpacity(opacity) !== 100, originalState: true, quickTint: true };
+}
+
+/** Patch for the Original-mode quick-tint strip: ONE click switches to Monochrome and applies the color. */
+export function quickTintPatch(hex) {
+  const color = normalizeHexColor(hex);
+  return color ? { mode: "monochrome", primaryColor: color } : null;
+}
+
+/** Banner for mixed selections; null when every selected item is an Essential icon. */
+export function mixedSelectionBanner(targetCount, ignoredCount) {
+  if (!(targetCount > 0) || !(ignoredCount > 0)) return null;
+  return `Styling ${targetCount} Essential icon${targetCount === 1 ? "" : "s"} (non-Essential items preserved)`;
 }
 
 /**

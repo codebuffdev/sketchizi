@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  OPACITY_PRESETS, activeOpacityPreset, colorPatch, inspectorLayout, modePatch, parseHexInput, swapPatch,
+  OPACITY_PRESETS, activeOpacityPreset, mixedSelectionBanner, quickTintPatch, colorPatch, inspectorLayout, modePatch, parseHexInput, swapPatch,
 } from "../iconInspectorModel.js";
 import { iconScreenRect, overlapArea, placeInspector, sceneToViewport } from "../iconInspectorPosition.js";
 import { applyIconStyleToSelection, getSharedIconStyle, resolveIconTargets } from "../iconCanvasAdapter.js";
@@ -50,9 +50,9 @@ test("eligibility: only Essential-category metadata exposes the inspector; every
 // ---- adaptive layout --------------------------------------------------------------------------------
 
 test("adaptive layout renders exactly the controls each mode needs and reserves no space for hidden ones", () => {
-  assert.deepEqual(inspectorLayout("original", 100), { primary: false, secondary: false, swap: false, opacity: false, originalState: true });
-  assert.deepEqual(inspectorLayout("monochrome"), { primary: true, secondary: false, swap: false, opacity: true, originalState: false });
-  assert.deepEqual(inspectorLayout("duotone"), { primary: true, secondary: true, swap: true, opacity: true, originalState: false });
+  assert.deepEqual(inspectorLayout("original", 100), { primary: false, secondary: false, swap: false, opacity: false, originalState: true, quickTint: true });
+  assert.deepEqual(inspectorLayout("monochrome"), { primary: true, secondary: false, swap: false, opacity: true, originalState: false, quickTint: false });
+  assert.deepEqual(inspectorLayout("duotone"), { primary: true, secondary: true, swap: true, opacity: true, originalState: false, quickTint: false });
   // an Original icon that carries reduced opacity still exposes it, so no state is ever hidden from the user
   assert.equal(inspectorLayout("original", 60).opacity, true);
   assert.equal(inspectorLayout("garbage").originalState, true);
@@ -224,12 +224,14 @@ test("panel exposes the specified structure and accessible, tooltipped controls"
   assert.match(panel, /title="Close \(Esc\)"/);
   assert.match(panel, /title=\{copied \? "Copied" : "Copy color"\}/);
   assert.match(panel, /aria-invalid=\{invalid\}/);
-  assert.match(panel, /aria-pressed=\{style\.mode === mode\}/);
+  assert.match(panel, /role="tablist"/);
+  assert.match(panel, /aria-selected=\{style\.mode === mode\}/);
   assert.doesNotMatch(panel, /disabled color|purple|#7c3aed|gradient/i);
   // hidden controls are not rendered at all
   assert.match(panel, /layout\.secondary && \(/);
   assert.match(panel, /layout\.opacity && <OpacityControl/);
-  assert.match(panel, /layout\.originalState && /);
+  assert.match(panel, /layout\.quickTint && /);
+  assert.match(panel, /Quick tint \(1-click apply\)/);
 });
 
 test("styles: visible focus, emerald accent, no purple chrome, reduced motion respected", () => {
@@ -255,4 +257,16 @@ test("existing toolbar compatibility: one dock, no second toolbar, inspector rea
   assert.match(dock, /iconScreenRect\(iconAppearance\.targetElements, appState\)/);
   const panel = read("components/app/IconAppearancePanel.jsx");
   assert.doesNotMatch(panel, /iconStyleService|svgRecolorEngine|fetch\(|XMLHttpRequest/);
+});
+
+test("quick tint: one click from Original yields Monochrome + color; invalid hex yields nothing", () => {
+  assert.deepEqual(quickTintPatch("#10B981"), { mode: "monochrome", primaryColor: "#10b981" });
+  assert.equal(quickTintPatch("green"), null);
+});
+
+test("mixed-selection banner appears only when non-Essential items are also selected", () => {
+  assert.equal(mixedSelectionBanner(1, 0), null);
+  assert.equal(mixedSelectionBanner(0, 3), null);
+  assert.equal(mixedSelectionBanner(1, 2), "Styling 1 Essential icon (non-Essential items preserved)");
+  assert.equal(mixedSelectionBanner(3, 1), "Styling 3 Essential icons (non-Essential items preserved)");
 });

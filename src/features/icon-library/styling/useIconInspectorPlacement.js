@@ -9,7 +9,7 @@ const same = (a, b) => Boolean(a && b) && a.left === b.left && a.top === b.top &
  * panel's own height changes between modes keep it in view; window resize re-places it as well.
  * The last placement is kept while the panel animates out.
  */
-export default function useIconInspectorPlacement({ open, anchor, panelRef, avoidSelector = ".sketchizi-tool-options-dock" }) {
+export default function useIconInspectorPlacement({ open, anchor, panelRef, avoidSelector = ".sketchizi-tool-options-dock", gap = 24 }) {
   const [placement, setPlacement] = useState(null);
   const [viewportTick, setViewportTick] = useState(0);
 
@@ -30,6 +30,7 @@ export default function useIconInspectorPlacement({ open, anchor, panelRef, avoi
       anchor,
       size: { width: panel.offsetWidth, height: panel.scrollHeight || panel.offsetHeight },
       viewport: { width: window.innerWidth, height: window.innerHeight },
+      gap,
       avoid: dock ? [{ left: dock.left, top: dock.top, width: dock.width, height: dock.height }] : [],
     });
     setPlacement((prev) => (same(prev, next) ? prev : next));

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { DEFAULT_PRIMARY_COLOR, DEFAULT_SECONDARY_COLOR, ICON_COLOR_SWATCHES, normalizeHexColor } from "../../features/icon-library/styling/iconStylePresets.js";
-import { OPACITY_PRESETS, activeOpacityPreset, colorPatch, inspectorLayout, modePatch, parseHexInput, swapPatch } from "../../features/icon-library/styling/iconInspectorModel.js";
+import { OPACITY_PRESETS, activeOpacityPreset, colorPatch, inspectorLayout, mixedSelectionBanner, modePatch, parseHexInput, quickTintPatch, swapPatch } from "../../features/icon-library/styling/iconInspectorModel.js";
 import "../../styles/icon-appearance.css";
 
 const MODES = [
@@ -9,8 +9,8 @@ const MODES = [
   ["duotone", "Duotone", "Fill and stroke in two colors"],
 ];
 
-const Glyph = ({ children }) => (
-  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
+const Glyph = ({ children, size = 14 }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
 );
 
 function ModeGlyph({ mode }) {
@@ -69,7 +69,11 @@ function ColorControl({ label, value, fallback, disabled, onCommit }) {
     <section className="ia-section" aria-label={label}>
       <div className="ia-label">{label}</div>
       <div className="ia-color-row">
-        <span className="ia-current" style={{ background: shown }} aria-hidden="true" />
+        <label className="ia-current" style={{ background: shown }} title={`${label} picker`}>
+          <span className="ia-sr-only">{label} custom color picker</span>
+          <input ref={pickerRef} type="color" disabled={disabled} aria-label={`${label} custom color picker`} value={normalizeHexColor(draft) || fallback} onChange={(event) => setDraft(event.target.value)} />
+          <Glyph size={12}><path d="m14.5 5.5 4 4" /><path d="M16 4a2.1 2.1 0 0 1 3 3l-1.5 1.5-3-3Z" /><path d="m14.5 8.5-8.8 8.8a2 2 0 0 0-.5 1l-.4 2.2 2.2-.4a2 2 0 0 0 1-.5l8.8-8.8" /></Glyph>
+        </label>
         <input
           type="text" className={`ia-hex${invalid ? " is-invalid" : ""}`} disabled={disabled} aria-label={`${label} hex value`}
           aria-invalid={invalid} aria-describedby={invalid ? `${label.replace(/\W+/g, "-")}-hex-error` : undefined}
@@ -98,11 +102,6 @@ function ColorControl({ label, value, fallback, disabled, onCommit }) {
             style={{ background: color }} aria-label={`${label} ${color}`} aria-pressed={value === color} title={color} onClick={() => onCommit(color)}
           />
         ))}
-        <label className="ia-swatch ia-swatch-custom" title="Custom color">
-          <span className="ia-sr-only">{label} custom color picker</span>
-          <input ref={pickerRef} type="color" disabled={disabled} aria-label={`${label} custom color picker`} value={normalizeHexColor(draft) || fallback} onChange={(event) => setDraft(event.target.value)} />
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-        </label>
       </div>
     </section>
   );
@@ -117,7 +116,7 @@ function OpacityControl({ opacity, busy, onCommit }) {
     <section className="ia-section" aria-label="Opacity">
       <div className="ia-label-row"><span className="ia-label">Opacity</span><output className="ia-value" aria-live="polite">{draft}%</output></div>
       <input
-        type="range" className="ia-range" aria-label="Icon opacity" min="0" max="100" step="1" value={draft} disabled={busy}
+        type="range" className="ia-range" style={{ "--ia-fill": `${draft}%` }} aria-label="Icon opacity" min="0" max="100" step="1" value={draft} disabled={busy}
         onChange={(event) => setDraft(Number(event.target.value))}
         onPointerUp={() => commit()} onKeyUp={() => commit()} onBlur={() => commit()}
       />
@@ -143,6 +142,7 @@ export default function IconAppearancePanel({ appearance, onClose }) {
   const activeModeRef = useRef(null);
   useEffect(() => { activeModeRef.current?.focus({ preventScroll: true }); }, []);
   const many = targetCount > 1;
+  const banner = mixedSelectionBanner(targetCount, appearance.ignoredCount);
   const note = message || (capabilities.partial ? "Some selected icons can't be recolored and keep their original artwork." : (!capabilities.monochrome ? capabilities.reason : ""));
 
   return (
@@ -164,28 +164,44 @@ export default function IconAppearancePanel({ appearance, onClose }) {
         </div>
       </header>
 
-      <div className="ia-modes" role="group" aria-label="Icon styling mode">
+      <div className="ia-modes" role="tablist" aria-label="Icon styling mode">
         {MODES.map(([mode, label, hint]) => (
           <button
-            key={mode} type="button" ref={style.mode === mode ? activeModeRef : undefined} disabled={busy || !supports(mode)}
-            className={`ia-mode${style.mode === mode ? " is-selected" : ""}`} aria-pressed={style.mode === mode}
+            key={mode} type="button" role="tab" ref={style.mode === mode ? activeModeRef : undefined} disabled={busy || !supports(mode)}
+            className={`ia-mode${style.mode === mode ? " is-selected" : ""}`} aria-selected={style.mode === mode}
             title={supports(mode) ? hint : (capabilities.reason || "Not available for this artwork")}
             onClick={() => { if (style.mode !== mode) apply(modePatch(style, mode)); }}
           ><ModeGlyph mode={mode} /><span>{label}</span></button>
         ))}
       </div>
 
-      {layout.originalState && <p className="ia-original" role="status">Showing the original artwork. Pick Monochrome or Duotone to recolor.</p>}
+      {banner && <p className="ia-banner" role="status">{banner}</p>}
+
+      {layout.quickTint && (
+        <section className="ia-section" aria-label="Quick tint">
+          <div className="ia-label">Quick tint (1-click apply)</div>
+          <div className="ia-quick" role="group" aria-label="Quick tint colors">
+            {ICON_COLOR_SWATCHES.map((color) => (
+              <button
+                key={color} type="button" disabled={busy || !capabilities.monochrome} className="ia-swatch" style={{ background: color }}
+                aria-label={`Tint ${color}`} title={color} onClick={() => apply(quickTintPatch(color))}
+              />
+            ))}
+          </div>
+        </section>
+      )}
 
       {layout.primary && (
         <ColorControl label={layout.secondary ? "Primary Color" : "Color"} value={style.primaryColor} fallback={DEFAULT_PRIMARY_COLOR} disabled={busy || !capabilities.monochrome}
           onCommit={(color) => apply(colorPatch(style, "primary", color))} />
       )}
       {layout.swap && (
-        <button type="button" className="ia-swap" disabled={busy} aria-label="Swap primary and secondary colors" title="Swap primary and secondary colors" onClick={() => apply(swapPatch(style))}>
-          <Glyph><path d="M7 4 3 8l4 4" /><path d="M3 8h14" /><path d="m17 20 4-4-4-4" /><path d="M21 16H7" /></Glyph>
-          <span>Swap colors</span>
-        </button>
+        <div className="ia-divider">
+          <button type="button" className="ia-swap" disabled={busy} aria-label="Swap primary and secondary colors" title="Swap primary and secondary colors" onClick={() => apply(swapPatch(style))}>
+            <Glyph size={12}><path d="M7 4 3 8l4 4" /><path d="M3 8h14" /><path d="m17 20 4-4-4-4" /><path d="M21 16H7" /></Glyph>
+            <span>Swap</span>
+          </button>
+        </div>
       )}
       {layout.secondary && (
         <ColorControl label="Secondary Color" value={style.secondaryColor} fallback={DEFAULT_SECONDARY_COLOR} disabled={busy || !capabilities.duotone}
@@ -196,7 +212,7 @@ export default function IconAppearancePanel({ appearance, onClose }) {
       {note && <p className="ia-note" role="status">{note}</p>}
 
       <footer className="ia-footer">
-        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7" /></svg>
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.4 3.1 8.2 7.5 9.5 4.4-1.3 7.5-5.1 7.5-9.5V6Z" /><path d="m9 12 2.2 2.2L15.5 10" /></svg>
         <span>{many ? "These icons support color customization" : "This icon supports color customization"}</span>
         <span className="ia-badge">Essential</span>
       </footer>

@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { deriveIconDockState } from "../iconDockState.js";
+import { deriveIconDockState, shouldAutoOpenInspector } from "../iconDockState.js";
 import { classifyElementTarget, classifySvgText, getIconTargetKind } from "../iconClassifier.js";
 import { applyIconStyleToSelection, resolveIconTargets } from "../iconCanvasAdapter.js";
 import { dataUrlToText, readIconStyle, readOriginalArtwork } from "../iconStylePersistence.js";
@@ -232,4 +232,12 @@ test("the single mounted toolbar is ToolOptionsDock; Icon Appearance is wired in
   assert.equal((dock.match(/<IconAppearancePanel\b/g) || []).length, 1);
   assert.equal((dock.match(/useIconAppearance\(/g) || []).length, 1);
   for (const rel of ["App.jsx", "components/app/SketchiziCanvas.jsx"]) assert.doesNotMatch(read(rel), /<ContextualFormattingToolbar\b/, `${rel} must not mount a second toolbar`);
+});
+
+test("auto-open: opens on a new Essential selection unless dismissed with (x)", () => {
+  assert.equal(shouldAutoOpenInspector({ hasTargets: true, selectionChanged: true }), true);
+  assert.equal(shouldAutoOpenInspector({ hasTargets: true, selectionChanged: true, dismissed: true }), false);
+  assert.equal(shouldAutoOpenInspector({ hasTargets: false, selectionChanged: true }), false);
+  assert.equal(shouldAutoOpenInspector({ hasTargets: true, selectionChanged: false }), false);
+  assert.equal(shouldAutoOpenInspector({ hasTargets: true, selectionChanged: true, open: true }), false);
 });

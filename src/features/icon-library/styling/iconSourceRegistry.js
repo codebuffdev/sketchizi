@@ -8,7 +8,7 @@ export const ICON_SOURCES = Object.freeze(["aws", "eraser", "kubernetes", "netwo
 
 const ALIASES = new Map([
   ["aws", "aws"], ["aws-architecture", "aws"], ["aws architecture", "aws"], ["amazon", "aws"],
-  ["eraser", "eraser"], ["eraser icons", "eraser"], ["essentials", "eraser"],
+  ["eraser", "eraser"], ["eraser icons", "eraser"], ["essentials", "eraser"], ["essential", "eraser"],
   ["kubernetes", "kubernetes"], ["k8s", "kubernetes"],
   ["networking", "networking"],
   ["uml", "uml"], ["mindmap", "mindmap"], ["mind-map", "mindmap"],

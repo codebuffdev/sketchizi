@@ -20,3 +20,12 @@ export function deriveIconDockState({ selected = [], isSelection = false, suppor
   const isVisible = Boolean(canEdit && (isSelection ? supported || selected.length > 1 || iconSelection : supported));
   return { iconSelection, iconOnlySelection, isVisible };
 }
+
+/**
+ * Auto-open policy for the Icon Appearance inspector: it opens when the selection changes to one that
+ * contains Essential icons, unless the person closed it with (x) this session. The dock's Appearance pill
+ * clears the dismissal. Pure so the rule is unit-testable.
+ */
+export function shouldAutoOpenInspector({ hasTargets = false, dismissed = false, selectionChanged = false, open = false } = {}) {
+  return Boolean(hasTargets && !dismissed && selectionChanged && !open);
+}

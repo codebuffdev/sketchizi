@@ -70,5 +70,6 @@ export function useIconAppearance({ apiRef, selectedElements, canvasRevision }) 
 
   const reset = useCallback(() => apply({ mode: "original", primaryColor: null, secondaryColor: null, opacity: 100 }), [apply]);
 
-  return { hasTargets: targets.length > 0, targetCount: targets.length, targetElements: targets.map((t) => t.element), style, capabilities, message, busy, apply, reset };
+  const ignoredCount = Math.max(0, (selectedElements || []).filter((e) => e && !e.isDeleted).length - targets.length);
+  return { hasTargets: targets.length > 0, targetCount: targets.length, ignoredCount, targetElements: targets.map((t) => t.element), style, capabilities, message, busy, apply, reset };
 }

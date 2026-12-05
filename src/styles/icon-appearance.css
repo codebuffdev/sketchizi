@@ -35,8 +35,8 @@
    `.contextual-formatting-toolbar` scope, so the shared format-option-* primitives are restated here. */
 .app .sketchizi-tool-options-dock .sk-tool-icon-appearance-control { display: inline-flex; align-items: center; }
 .app .sketchizi-tool-options-dock .sk-tool-icon-appearance-trigger {
-  box-sizing: border-box; display: inline-flex; width: 34px; height: 34px; padding: 0;
-  align-items: center; justify-content: center; border: 1px solid transparent; border-radius: 9px;
+  box-sizing: border-box; display: inline-flex; gap: 6px; min-width: 34px; height: 34px; padding: 0 10px;
+  align-items: center; justify-content: center; border: 1px solid transparent; border-radius: 999px; font-size: 12px; font-weight: 550;
   color: var(--sk-color-text, currentColor); background: transparent; box-shadow: none; cursor: pointer;
   transition: background-color .15s ease, color .15s ease;
 }
@@ -45,11 +45,11 @@
 .app .sketchizi-tool-options-dock .sk-tool-icon-appearance-trigger.is-active { background: rgba(148, 163, 184, .18); }
 
 .sk-icon-appearance-popover {
-  --ia-bg: rgba(17, 22, 28, .94); --ia-bg-raised: rgba(30, 41, 55, .6); --ia-border: rgba(100, 116, 139, .34);
+  --ia-bg: rgba(21, 23, 28, .98); --ia-bg-raised: rgba(255, 255, 255, .05); --ia-border: rgba(255, 255, 255, .1);
   --ia-text: #e2e8f0; --ia-muted: #94a3b8; --ia-accent: #10b981; --ia-accent-soft: rgba(16, 185, 129, .16);
-  z-index: 1000; width: 268px; box-sizing: border-box; padding: 12px; overflow: auto; overscroll-behavior: contain;
-  border: 1px solid var(--ia-border); border-radius: 12px; color: var(--ia-text);
-  background: var(--ia-bg); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
+  z-index: 1000; width: 280px; box-sizing: border-box; padding: 12px; overflow: auto; overscroll-behavior: contain;
+  border: 1px solid var(--ia-border); border-radius: 16px; color: var(--ia-text);
+  background: var(--ia-bg); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px);
   box-shadow: 0 12px 32px rgba(2, 6, 23, .38), 0 1px 3px rgba(2, 6, 23, .3);
   font-size: 12px; line-height: 1.35; animation: ia-in .13s ease-out;
 }
@@ -67,8 +67,8 @@ body:has(.app.theme-light) .sk-icon-appearance-popover {
 .ia-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .ia-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.ia-title { margin: 0; font-size: 13px; font-weight: 650; letter-spacing: .01em; }
-.ia-subtitle { margin: 1px 0 0; color: var(--ia-muted); font-size: 11px; }
+.ia-title { margin: 0; font-size: 12px; font-weight: 650; letter-spacing: .01em; }
+.ia-subtitle { margin: 1px 0 0; color: var(--ia-muted); font-size: 10.5px; }
 .ia-header-actions { display: flex; gap: 2px; margin: -3px -4px 0 0; }
 .ia-icon-button {
   display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0;
@@ -77,31 +77,35 @@ body:has(.app.theme-light) .sk-icon-appearance-popover {
 }
 .ia-icon-button:hover:not(:disabled) { background: var(--ia-bg-raised); color: var(--ia-text); }
 
-.ia-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.ia-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 2px; border: 1px solid var(--ia-border); border-radius: 10px; background: var(--ia-bg-raised); }
 .ia-mode {
-  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 7px 2px 6px; min-width: 0;
-  border: 1px solid var(--ia-border); border-radius: 9px; background: transparent; color: var(--ia-muted); cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 5px; padding: 5px 2px; min-width: 0;
+  border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--ia-muted); cursor: pointer;
   font-size: 11px; font-weight: 550; transition: border-color .15s ease, background-color .15s ease, color .15s ease;
 }
-.ia-mode:hover:not(:disabled) { color: var(--ia-text); border-color: rgba(148, 163, 184, .6); }
-.ia-mode.is-selected { color: var(--ia-accent); border-color: var(--ia-accent); background: var(--ia-accent-soft); }
-.ia-original { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--ia-bg-raised); color: var(--ia-muted); }
+.ia-mode:hover:not(:disabled) { color: var(--ia-text); }
+.ia-mode.is-selected { color: #6ee7b7; border-color: rgba(16, 185, 129, .45); background: rgba(16, 185, 129, .15); }
+.ia-banner { margin: 0; padding: 5px 8px; border-radius: 8px; background: var(--ia-bg-raised); color: var(--ia-muted); font-size: 10.5px; }
+.ia-quick { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.ia-quick .ia-swatch { width: 100%; height: auto; aspect-ratio: 1; }
 
 .ia-section { display: flex; flex-direction: column; gap: 6px; }
 .ia-label { color: var(--ia-muted); font-size: 11px; font-weight: 650; }
 .ia-label-row { display: flex; align-items: baseline; justify-content: space-between; }
-.ia-value { font-variant-numeric: tabular-nums; font-weight: 600; }
+.ia-value { font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace; }
 .ia-color-row { display: flex; align-items: center; gap: 6px; }
-.ia-current { flex: none; width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--ia-border); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
+.ia-current { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 26px; height: 26px; border-radius: 7px; color: #fff; mix-blend-mode: normal; cursor: pointer; border: 1px solid var(--ia-border); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
 .ia-hex {
   flex: 1; min-width: 0; height: 26px; padding: 0 8px; box-sizing: border-box; border: 1px solid var(--ia-border); border-radius: 7px;
   background: var(--ia-bg-raised); color: var(--ia-text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
 }
 .ia-hex.is-invalid { border-color: #f87171; }
 .ia-error { color: #f87171; font-size: 11px; }
-.ia-swatches { display: flex; flex-wrap: wrap; gap: 5px; }
+.ia-swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.ia-current input[type="color"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; padding: 0; border: 0; }
+.ia-current svg { filter: drop-shadow(0 0 1px rgba(0,0,0,.7)); pointer-events: none; }
 .ia-swatch {
-  position: relative; box-sizing: border-box; width: 20px; height: 20px; padding: 0; border-radius: 6px; cursor: pointer;
+  position: relative; box-sizing: border-box; width: 100%; aspect-ratio: 1; padding: 0; border-radius: 6px; cursor: pointer;
   border: 1px solid rgba(148, 163, 184, .45); transition: transform .12s ease;
 }
 .ia-swatch:hover:not(:disabled) { transform: scale(1.08); }
@@ -110,13 +114,20 @@ body:has(.app.theme-light) .sk-icon-appearance-popover {
 .ia-swatch-custom:focus-within { outline: 2px solid var(--ia-accent); outline-offset: 1px; }
 .ia-swatch-custom input[type="color"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; padding: 0; border: 0; }
 
+.ia-divider { position: relative; display: flex; justify-content: center; margin: -2px 0; }
+.ia-divider::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--ia-border); }
 .ia-swap {
-  align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px;
-  border: 1px solid var(--ia-border); border-radius: 7px; background: transparent; color: var(--ia-muted); cursor: pointer; font-size: 11px; font-weight: 550;
+  position: relative; display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 10px;
+  border: 1px solid var(--ia-border); border-radius: 999px; background: #15171c; color: var(--ia-muted); cursor: pointer; font-size: 10.5px; font-weight: 550;
 }
 .ia-swap:hover:not(:disabled) { color: var(--ia-text); border-color: var(--ia-accent); }
 
-.ia-range { width: 100%; margin: 0; accent-color: var(--ia-accent); }
+.ia-range { -webkit-appearance: none; appearance: none; width: 100%; height: 16px; margin: 0; background: transparent; cursor: pointer; }
+.ia-range::-webkit-slider-runnable-track { height: 4px; border-radius: 999px; background: linear-gradient(to right, #10b981 var(--ia-fill, 100%), rgba(255, 255, 255, .12) var(--ia-fill, 100%)); }
+.ia-range::-moz-range-track { height: 4px; border-radius: 999px; background: rgba(255, 255, 255, .12); }
+.ia-range::-moz-range-progress { height: 4px; border-radius: 999px; background: #10b981; }
+.ia-range::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; border: 0; background: #34d399; }
+.ia-range::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; border: 0; background: #34d399; }
 .ia-presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .ia-chip { height: 24px; border: 1px solid var(--ia-border); border-radius: 7px; background: transparent; color: var(--ia-muted); cursor: pointer; font-size: 11px; font-variant-numeric: tabular-nums; }
 .ia-chip:hover:not(:disabled) { color: var(--ia-text); border-color: rgba(148, 163, 184, .6); }
@@ -125,11 +136,11 @@ body:has(.app.theme-light) .sk-icon-appearance-popover {
 .ia-note { margin: 0; color: var(--ia-muted); }
 .ia-footer {
   display: flex; align-items: center; gap: 6px; margin: 0 -12px -12px; padding: 8px 12px;
-  border-top: 1px solid var(--ia-border); color: var(--ia-muted); font-size: 11px;
+  border-top: 1px solid var(--ia-border); color: var(--ia-muted); font-size: 10px;
 }
 .ia-footer svg { flex: none; color: var(--ia-accent); }
 .ia-footer > span:first-of-type { flex: 1; min-width: 0; }
-.ia-badge { flex: none; padding: 1px 7px; border-radius: 999px; border: 1px solid rgba(16, 185, 129, .45); background: var(--ia-accent-soft); color: var(--ia-accent); font-weight: 600; font-size: 10px; letter-spacing: .02em; }
+.ia-badge { flex: none; padding: 1px 7px; border-radius: 999px; border: 1px solid rgba(16, 185, 129, .3); background: rgba(16, 185, 129, .1); color: var(--ia-accent); font-weight: 600; font-size: 10px; letter-spacing: .02em; }
 @media (prefers-reduced-motion: reduce) {
   .sk-icon-appearance-popover { animation: none; }
   .ia-swatch, .ia-mode, .ia-icon-button { transition: none; }
