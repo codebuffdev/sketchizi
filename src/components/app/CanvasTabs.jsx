@@ -608,6 +608,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
                 <div className="canvas-tabs-closed-heading">
                   <strong>Recently closed</strong>
                   <span>Local drafts kept in this browser</span>
+                  <kbd title="Reopen the last closed tab">Ctrl+Shift+T</kbd>
                 </div>
                 {closedTabs.map((record) => (
                   <div className="canvas-tabs-closed-item" role="none" key={record.closedId}>
