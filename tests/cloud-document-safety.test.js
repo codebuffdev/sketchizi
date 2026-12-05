@@ -29,7 +29,7 @@ test("an empty visible cloud diagram saves deletions, but not transient empty ca
   assert.equal(hasCloudSceneChange([{ id: "one", isDeleted: true }]), true);
   assert.equal(hasCloudSceneChange([{ id: "one", isDeleted: true }, { id: "two", isDeleted: true }]), true);
   assert.match(app, /if \(!cloudSceneReadyRef\.current \|\| !cloudSessionRef\.current\.active/);
-  assert.match(app, /if \(!hasCloudSceneChange\(elements, currentAppState\)\) return/);
+  assert.match(app, /if \(!hasCloudSceneChange\(elements\)\) return/);
 });
 
 test("in-flight saves from a detached session cannot overwrite new document status", () => {
