@@ -49,6 +49,64 @@ const plainText = (html) => {
   return (node.innerText || node.textContent || "").replace(/\u00a0/g, " ");
 };
 const swatches = [{ id: "open", label: "Open" }, { id: "emerald", label: "Emerald" }, { id: "amber", label: "Amber" }, { id: "sky", label: "Sky" }];
+
+function activeListItem(editor) {
+  const selection = window.getSelection?.();
+  const node = selection?.anchorNode;
+  const element = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
+  const item = element?.closest?.("li");
+  return item && editor.contains(item) ? item : null;
+}
+function indentListItem(item) {
+  const list = item?.parentElement;
+  const previous = item?.previousElementSibling;
+  if (!list || !["OL", "UL"].includes(list.tagName) || !previous) return false;
+  let nested = [...previous.children].find((child) => child.tagName === list.tagName);
+  if (!nested) {
+    nested = document.createElement(list.tagName.toLowerCase());
+    if (list.tagName === "OL") nested.setAttribute("start", "1");
+    previous.appendChild(nested);
+  }
+  nested.appendChild(item);
+  return true;
+}
+function outdentListItem(item) {
+  const list = item?.parentElement;
+  const parentItem = list?.parentElement;
+  if (!list || parentItem?.tagName !== "LI") return false;
+  const parentList = parentItem.parentElement;
+  if (!parentList || !["OL", "UL"].includes(parentList.tagName)) return false;
+  const following = [];
+  for (let sibling = item.nextElementSibling; sibling; sibling = sibling.nextElementSibling) following.push(sibling);
+  if (following.length) {
+    let nested = [...item.children].find((child) => child.tagName === list.tagName);
+    if (!nested) {
+      nested = document.createElement(list.tagName.toLowerCase());
+      if (list.tagName === "OL") nested.setAttribute("start", "1");
+      item.appendChild(nested);
+    }
+    following.forEach((sibling) => nested.appendChild(sibling));
+  }
+  parentList.insertBefore(item, parentItem.nextSibling);
+  if (!list.children.length) list.remove();
+  return true;
+}
+function exitEmptyListItem(item) {
+  const list = item?.parentElement;
+  if (!list || !["OL", "UL"].includes(list.tagName)) return false;
+  const paragraph = document.createElement("p");
+  const lineBreak = document.createElement("br");
+  paragraph.appendChild(lineBreak);
+  list.parentNode.insertBefore(paragraph, list.nextSibling);
+  item.remove();
+  if (!list.children.length) list.remove();
+  const range = document.createRange();
+  range.setStart(paragraph, 0); range.collapse(true);
+  const selection = window.getSelection();
+  selection.removeAllRanges(); selection.addRange(range);
+  return true;
+}
+
 const commands = [{ command: "bold", label: "B", title: "Bold" }, { command: "italic", label: "I", title: "Italic" }, { command: "underline", label: "U", title: "Underline" }, { command: "code", label: "`", title: "Inline code" }, { command: "highlight", label: "Mark", title: "Highlight" }];
 
 export default function CanvasRichTextLayer({ canvasRootRef, apiRef, onChange = null, canEdit = true, isDarkTheme = true, canvasRevision = 0 }) {
@@ -258,7 +316,19 @@ export default function CanvasRichTextLayer({ canvasRootRef, apiRef, onChange = 
               event.preventDefault(); applyCommand(event.key.toLowerCase() === "e" ? "code" : ({ b: "bold", i: "italic", u: "underline" })[event.key.toLowerCase()]);
             }
             if (event.key === "Escape") { event.preventDefault(); event.currentTarget.blur(); const html = sanitizeCanvasRichTextHtml(event.currentTarget.innerHTML); if (!plainText(html).trim()) persist(boxesRef.current.filter((item) => item.id !== box.id)); setActiveId(null); setSelection(null); }
-            if (event.key === "Tab") { event.preventDefault(); document.execCommand(event.shiftKey ? "outdent" : "indent", false); handleInput(box); }
+            if (event.key === "Tab") {
+              event.preventDefault();
+              const item = activeListItem(event.currentTarget);
+              if (item) { if (event.shiftKey) outdentListItem(item); else indentListItem(item); handleInput(box); }
+            }
+            if (event.key === "Enter") {
+              const item = activeListItem(event.currentTarget);
+              if (item && !item.textContent.trim()) {
+                event.preventDefault();
+                if (!outdentListItem(item)) exitEmptyListItem(item);
+                handleInput(box);
+              }
+            }
           }}
           onBlur={(event) => {
             if (!boxesRef.current.some((item) => item.id === box.id)) return;
