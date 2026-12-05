@@ -396,7 +396,7 @@ export function useWorkspaceTabs({
     }
     if (!cloudSessionRef.current.active || cloudDetachedRef.current) {
       retryLocalSave();
-    } else if (hasCloudSceneChange(currentSnapshot?.elements)) {
+    } else if (hasCloudSceneChange(currentSnapshot?.elements, currentSnapshot?.appState)) {
       // With no element records at all there is nothing to flush; never let an
       // empty-canvas error abort the tab switch before any state is updated.
       const session = cloudSessionRef.current;
@@ -408,7 +408,7 @@ export function useWorkspaceTabs({
         metadata: { metadata: currentSnapshot.metadata, extensions: currentSnapshot.extensions, format: currentSnapshot.format },
         // Keep the Storyboards marker on the flushed document so leaving the tab never strips it.
         tab: currentTabs.find((tab) => tab.id === previousId) || null,
-        allowEmpty: allowsEmptyCloudSave(currentSnapshot.elements),
+        allowEmpty: allowsEmptyCloudSave(currentSnapshot.elements, currentSnapshot.appState),
       });
       if (cloudSaveTimerRef.current) window.clearTimeout(cloudSaveTimerRef.current);
       cloudSaveTimerRef.current = null;
