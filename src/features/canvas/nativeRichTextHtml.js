@@ -18,10 +18,14 @@ export function sanitizeNativeRichTextHtml(value) {
       }
       for (const attribute of [...child.attributes]) {
         if (child.tagName === "OL" && attribute.name === "start" && /^\d+$/.test(attribute.value)) continue;
-        if (child.tagName === "SPAN" && attribute.name === "style") {
+        if (attribute.name === "style" && child.tagName === "SPAN") {
           const color = child.style.color;
           child.removeAttribute("style");
           if (/^(#[0-9a-f]{3,8}|rgba?\([\d.,% ]+\))$/i.test(color)) child.style.color = color;
+        } else if (attribute.name === "style" && ["P", "DIV", "H1", "H2", "H3"].includes(child.tagName)) {
+          const align = child.style.textAlign;
+          child.removeAttribute("style");
+          if (["left", "center", "right", "justify"].includes(align)) child.style.textAlign = align;
         } else child.removeAttribute(attribute.name);
       }
       clean(child);
@@ -31,9 +35,29 @@ export function sanitizeNativeRichTextHtml(value) {
   return parsed.body.innerHTML;
 }
 
+export function normalizeNativeRichTextDom(root) {
+  if (!root?.querySelectorAll) return;
+  root.querySelectorAll("h1,h2,h3,p,div,li").forEach((block) => {
+    const nestedList = [...block.children].find((child) => child.tagName === "UL" || child.tagName === "OL");
+    const lastContentNode = nestedList ? nestedList.previousSibling : block.lastChild;
+    if (lastContentNode && lastContentNode.nodeName !== "BR") {
+      const br = root.ownerDocument.createElement("br");
+      if (nestedList) block.insertBefore(br, nestedList);
+      else block.appendChild(br);
+    }
+  });
+}
+
 export function plainTextFromRichHtml(value) {
   if (typeof document === "undefined") return String(value ?? "").replace(/<[^>]*>/g, "");
   const node = document.createElement("div");
   node.innerHTML = sanitizeNativeRichTextHtml(value);
-  return (node.innerText || node.textContent || "").replace(/\r/g, "").replace(/\u00a0/g, " ");
+  normalizeNativeRichTextDom(node);
+  const read = (parent) => [...parent.childNodes].map((child) => {
+    if (child.nodeType === Node.TEXT_NODE) return child.nodeValue || "";
+    if (child.nodeType !== Node.ELEMENT_NODE) return "";
+    if (child.tagName === "BR") return "\\n";
+    return read(child);
+  }).join("");
+  return read(node).replace(/\r/g, "").replace(/\u00a0/g, " ");
 }
