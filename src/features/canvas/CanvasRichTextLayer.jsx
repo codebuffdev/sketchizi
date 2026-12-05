@@ -91,7 +91,6 @@ export default function CanvasRichTextLayer({ canvasRootRef, apiRef, canEdit = t
     const onPointerDown = (event) => {
       if (event.button !== 0 || !(event.target instanceof Element) || !event.target.matches("canvas.excalidraw__canvas.interactive")) return;
       if (event.target.closest(".canvas-rich-text-layer")) return;
-      event.preventDefault(); event.stopPropagation(); event.stopImmediatePropagation?.();
       if (activeId) {
         const current = boxesRef.current.find((item) => item.id === activeId);
         const editor = editorRefs.current.get(activeId);
@@ -104,9 +103,22 @@ export default function CanvasRichTextLayer({ canvasRootRef, apiRef, canEdit = t
       }
       const rect = root.getBoundingClientRect();
       const state = apiRef?.current?.getAppState?.() || {};
+      if (state.activeTool?.type && state.activeTool.type !== "selection") return;
       const zoom = Number(state.zoom?.value ?? state.zoom) || 1;
       const x = (event.clientX - rect.left) / zoom - (Number(state.scrollX) || 0);
       const y = (event.clientY - rect.top) / zoom - (Number(state.scrollY) || 0);
+      // Let Excalidraw keep ownership of existing shapes. Only an empty-canvas
+      // click creates a note; drawing tools and native text mode remain untouched.
+      const hit = (apiRef?.current?.getSceneElements?.() || []).some((element) => {
+        if (!element || element.isDeleted) return false;
+        const left = Math.min(Number(element.x) || 0, (Number(element.x) || 0) + (Number(element.width) || 0));
+        const right = Math.max(Number(element.x) || 0, (Number(element.x) || 0) + (Number(element.width) || 0));
+        const top = Math.min(Number(element.y) || 0, (Number(element.y) || 0) + (Number(element.height) || 0));
+        const bottom = Math.max(Number(element.y) || 0, (Number(element.y) || 0) + (Number(element.height) || 0));
+        return x >= left && x <= right && y >= top && y <= bottom;
+      });
+      if (hit) return;
+      event.preventDefault(); event.stopPropagation(); event.stopImmediatePropagation?.();
       const box = { id: makeId(), x, y, width: 320, fontStyle: "sans", accent: "open", html: "", text: "" };
       const next = [...boxesRef.current, box];
       setBoxes(next); setActiveId(box.id); setSelection(null);
