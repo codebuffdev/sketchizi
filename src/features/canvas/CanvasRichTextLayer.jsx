@@ -94,10 +94,18 @@ function outdentListItem(item) {
 function exitEmptyListItem(item) {
   const list = item?.parentElement;
   if (!list || !["OL", "UL"].includes(list.tagName)) return false;
+  const following = [];
+  for (let sibling = item.nextElementSibling; sibling; sibling = sibling.nextElementSibling) following.push(sibling);
+  const nextNumber = Number(list.getAttribute("start") || 1) + [...list.children].indexOf(item) + 1;
+  const continuation = following.length ? document.createElement(list.tagName.toLowerCase()) : null;
+  if (continuation) {
+    if (list.tagName === "OL") continuation.setAttribute("start", String(nextNumber));
+    following.forEach((sibling) => continuation.appendChild(sibling));
+  }
   const paragraph = document.createElement("p");
-  const lineBreak = document.createElement("br");
-  paragraph.appendChild(lineBreak);
+  paragraph.appendChild(document.createElement("br"));
   list.parentNode.insertBefore(paragraph, list.nextSibling);
+  if (continuation) paragraph.parentNode.insertBefore(continuation, paragraph.nextSibling);
   item.remove();
   if (!list.children.length) list.remove();
   const range = document.createRange();
