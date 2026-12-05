@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { sanitizeCloudAppState } from "../src/features/workspace/cloudDocument.js";
+import { parseDrawing, serializeDrawing } from "../src/fileSystem.js";
 
 const layer = readFileSync(new URL("../src/features/canvas/CanvasRichTextLayer.jsx", import.meta.url), "utf8");
 const canvas = readFileSync(new URL("../src/components/app/SketchiziCanvas.jsx", import.meta.url), "utf8");
@@ -49,4 +50,14 @@ test("keyboard and selection actions are present for WYSIWYG editing", () => {
   assert.match(layer, /event\.shiftKey \? "outdent" : "indent"/);
   assert.match(layer, /savedRange\.current/);
   assert.match(layer, /command === "highlight"/);
+});
+
+test("Sketchizi drawing JSON round-trips rich note appState for local files and exports", () => {
+  const boxes = [{ id: "note-roundtrip", x: 25, y: 40, width: 410, fontStyle: "sketch", accent: "sky", html: "<h2>Title</h2><p>Body <strong>bold</strong></p>", text: "Title\\nBody bold" }];
+  const serialized = serializeDrawing({
+    format: "sketchizi", elements: [], appState: { zoom: { value: 1 }, sketchiziRichTextBoxes: boxes },
+    files: {}, metadata: {}, extensions: {},
+  });
+  const restored = parseDrawing(serialized);
+  assert.deepEqual(restored.appState.sketchiziRichTextBoxes, boxes);
 });
