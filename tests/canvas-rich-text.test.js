@@ -53,7 +53,7 @@ test("keyboard and selection actions are present for WYSIWYG editing", () => {
 });
 
 test("Sketchizi drawing JSON round-trips rich note appState for local files and exports", () => {
-  const boxes = [{ id: "note-roundtrip", x: 25, y: 40, width: 410, fontStyle: "sketch", accent: "sky", html: "<h2>Title</h2><p>Body <strong>bold</strong></p>", text: "Title\\nBody bold" }];
+  const boxes = [{ id: "note-roundtrip", x: 25, y: 40, width: 410, fontStyle: "sketch", accent: "sky", html: "<h2>Title</h2><p>Body <strong>bold</strong></p>", text: "Title\nBody bold" }];
   const serialized = serializeDrawing({
     format: "sketchizi", elements: [], appState: { zoom: { value: 1 }, sketchiziRichTextBoxes: boxes },
     files: {}, metadata: {}, extensions: {},
