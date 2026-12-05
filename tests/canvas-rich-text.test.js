@@ -50,7 +50,9 @@ test("keyboard and selection actions are present for WYSIWYG editing", () => {
   assert.match(layer, /event\.metaKey \|\| event\.ctrlKey/);
   assert.match(layer, /insertUnorderedList/);
   assert.match(layer, /insertOrderedList/);
-  assert.match(layer, /event\.shiftKey \? "outdent" : "indent"/);
+  assert.match(layer, /function indentListItem/);
+  assert.match(layer, /function outdentListItem/);
+  assert.match(layer, /function exitEmptyListItem/);
   assert.match(layer, /savedRange\.current/);
   assert.match(layer, /command === "highlight"/);
 });
