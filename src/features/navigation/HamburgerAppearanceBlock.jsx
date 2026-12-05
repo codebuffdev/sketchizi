@@ -4,6 +4,7 @@ import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { getCanvasBackground } from "./canvasTheme.js";
 import { displayToScene, findPreset, getPresets, isDefaultBackground, normalizeCanvasHex, sceneToDisplay } from "./appearanceModel.js";
 import "../../styles/hamburger-appearance.css";
+import "../../styles/hamburger-menu-declutter.css";
 
 const SLOT_SELECTOR = "[data-sketchizi-appearance-slot]";
 const THEMES = [["light", "Light"], ["dark", "Dark"], ["system", "System"]];
@@ -89,7 +90,14 @@ export default function HamburgerAppearanceBlock({ themeMode, setThemeMode, isDa
     <section className="ska" aria-label="Appearance" data-dark={isDarkTheme ? "true" : "false"} onKeyDown={(event) => { if (event.key !== "Escape") event.stopPropagation(); }}>
       <div className="ska-head">
         <span className="ska-title">Appearance</span>
-        <button type="button" className={`ska-reset${atDefault ? "" : " is-active"}`} disabled={disabled || atDefault} title="Use the theme's default canvas colour" onClick={() => { applyScene(getCanvasBackground(isDarkTheme)); }}>Reset</button>
+        <span className="ska-head-actions">
+          <span className={`ska-saved${pulse ? " is-pulse" : ""}`} role="status" aria-live="polite">
+            {pulse && <><Svg size={10} stroke={2.6}><path d="m5 12 4 4L19 6" /></Svg> Saved</>}
+          </span>
+          {!atDefault && (
+            <button type="button" className="ska-reset is-active" disabled={disabled} title="Use the theme's default canvas colour" onClick={() => { applyScene(getCanvasBackground(isDarkTheme)); }}>Reset</button>
+          )}
+        </span>
       </div>
 
       <div className="ska-modes" role="group" aria-label="Theme">
@@ -127,11 +135,6 @@ export default function HamburgerAppearanceBlock({ themeMode, setThemeMode, isDa
             else if (event.key === "Escape") { setHexDraft(null); }
           }}
         />
-      </div>
-
-      <div className="ska-caption" role="status" aria-live="polite">
-        <span className={pulse ? "is-pulse" : ""}><Svg size={10} stroke={2.4}><path d="m5 12 4 4L19 6" /></Svg> Saved with drawing</span>
-        <span className="ska-readout">{displayColor.toUpperCase()}</span>
       </div>
     </section>,
     slot,

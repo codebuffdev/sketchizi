@@ -95,8 +95,9 @@ test("community links are compact cards with tinted badges and trailing glyphs",
   assert.match(community, /data-tone="amber"/);
   assert.match(community, /data-tone="slate"/);
   assert.match(menuCss, /\.sketchizi-card-badge\[data-tone="slate"\].*var\(--sk-icon-bg\)/);
-  assert.match(community, /›/);
-  assert.match(community, /↗/);
+  // Trailing glyphs are now SVG icons (ChevronRight / ArrowUpRight) rather than text characters.
+  assert.match(community, /sketchizi-card-trail[^>]*><svg[^>]*><path d="m9 6 6 6-6 6"/);
+  assert.match(community, /sketchizi-card-trail[^>]*><svg[^>]*><path d="M7 17 17 7M8 7h9v9"/);
   const card = rule(menuCss, ".sketchizi-community-card");
   assert.match(card, /padding: 6px 10px !important/);
   assert.match(card, /border-radius: 8px !important/);

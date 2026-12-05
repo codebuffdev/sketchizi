@@ -8,18 +8,18 @@ export const DARK_PRESETS = Object.freeze([
   { color: "#121212", label: "Obsidian" },
   { color: "#161b1e", label: "Slate Abyss" },
   { color: "#1b2026", label: "Deep Steel" },
+  { color: "#14211b", label: "Forest Night" },
   { color: "#221f14", label: "Warm Umber" },
-  { color: "#231e1b", label: "Muted Espresso" },
-  { color: "#162118", label: "Forest Night" },
+  { color: "#211b24", label: "Dusk Plum" },
 ]);
 
 export const LIGHT_PRESETS = Object.freeze([
   { color: "#f8f9fa", label: "Soft White" },
   { color: "#f1f5f9", label: "Cool Slate" },
-  { color: "#faf8f5", label: "Warm Paper" },
-  { color: "#f2f7f4", label: "Mint Mist" },
+  { color: "#faf7f2", label: "Warm Paper" },
+  { color: "#f0f7f4", label: "Mint Mist" },
   { color: "#f5f3ff", label: "Lavender Haze" },
-  { color: "#f7f3ee", label: "Linen" },
+  { color: "#fef6ee", label: "Peach Linen" },
 ]);
 
 export const DEFAULT_DARK_DISPLAY = "#121212";

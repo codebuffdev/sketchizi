@@ -39,5 +39,5 @@ test("hamburger menu injects the appearance slot and the header portals the bloc
   const block = await readFile(new URL("../src/features/navigation/HamburgerAppearanceBlock.jsx", import.meta.url), "utf8");
   assert.match(block, /\[data-sketchizi-appearance-slot\]/);
   assert.match(block, /createPortal\(/);
-  for (const text of ["Appearance", "Reset", "Saved with drawing", "Light", "Dark", "System"]) assert.ok(block.includes(text), text);
+  for (const text of ["Appearance", "Reset", "Saved", "Light", "Dark", "System"]) assert.ok(block.includes(text), text);
 });
