@@ -164,11 +164,12 @@ export function attachTextRunsEditor({ apiRef }) {
   function onCeInput() {
     if (!session || session.formattingShortcut) return;
     const { textarea, ce } = session;
-    if (applyLiveBlockShortcut(ce)) {
-      session.formattingShortcut = true;
+    session.formattingShortcut = true;
+    const appliedShortcut = applyLiveBlockShortcut(ce);
+    session.formattingShortcut = false;
+    if (appliedShortcut) {
       ce.dataset.skRichEnabled = "1";
       ce.dataset.skRichFormatCommit = "1";
-      session.formattingShortcut = false;
       onCeInput();
       return;
     }
