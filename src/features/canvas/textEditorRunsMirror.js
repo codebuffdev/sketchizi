@@ -246,6 +246,7 @@ export function attachTextRunsEditor({ apiRef }) {
       if (item) {
         if (event.shiftKey) outdentListItem(item); else indentListItem(item);
         ce.dataset.skRichEnabled = "1";
+        ce.dataset.skRichFormatCommit = "1";
         ce.dispatchEvent(new Event("input", { bubbles: true }));
       } else if (!event.shiftKey) document.execCommand("insertText", false, "    ");
       return;
