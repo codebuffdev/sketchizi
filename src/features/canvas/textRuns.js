@@ -19,6 +19,7 @@ export const FONT_CSS_FAMILY = {
   1: "Virgil",
   2: "Helvetica, Segoe UI Emoji",
   3: "Cascadia",
+  4: "Kalam",
   5: "Excalifont",
   6: "Nunito",
   7: "Lilita One",
