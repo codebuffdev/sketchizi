@@ -2,10 +2,10 @@
 
 /**
  * Structural fingerprint of a scene: live element ids with version/versionNonce
- * plus file ids and Sketchizi rich-note content. Viewport (scroll/zoom), selection
- * and unrelated appState changes never alter it, so they cannot trigger a cloud save.
+ * plus file ids. Viewport (scroll/zoom), selection and other appState changes
+ * never alter it, so they cannot trigger a cloud save.
  */
-export function sceneFingerprint(elements, files = {}, appState = {}) {
+export function sceneFingerprint(elements, files = {}) {
   const parts = [];
   for (const element of Array.isArray(elements) ? elements : []) {
     if (!element || element.isDeleted || typeof element.id !== "string") continue;
@@ -13,8 +13,7 @@ export function sceneFingerprint(elements, files = {}, appState = {}) {
   }
   parts.sort();
   const fileIds = Object.keys(files || {}).sort();
-  const richNotes = Array.isArray(appState?.sketchiziRichTextBoxes) ? JSON.stringify(appState.sketchiziRichTextBoxes) : "[]";
-  const text = `${parts.join(",")}|${fileIds.join(",")}|${richNotes}`;
+  const text = `${parts.join(",")}|${fileIds.join(",")}`;
   let h1 = 0x811c9dc5; let h2 = 0x1b873593;
   for (let i = 0; i < text.length; i += 1) {
     const c = text.charCodeAt(i);
