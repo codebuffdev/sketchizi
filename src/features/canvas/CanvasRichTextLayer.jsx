@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import "./canvas-rich-text.css";
 
 const STORAGE_KEY = "sketchiziRichTextBoxes";
 const MIN_WIDTH = 210;
@@ -93,6 +94,15 @@ export default function CanvasRichTextLayer({ canvasRootRef, apiRef, canEdit = t
       if (event.button !== 0 || !(event.target instanceof Element) || !event.target.matches("canvas.excalidraw__canvas.interactive")) return;
       if (event.target.closest(".canvas-rich-text-layer")) return;
       event.preventDefault(); event.stopPropagation(); event.stopImmediatePropagation?.();
+      if (activeId) {
+        const current = boxesRef.current.find((item) => item.id === activeId);
+        const editor = editorRefs.current.get(activeId);
+        const html = sanitizeCanvasRichTextHtml(editor?.innerHTML || current?.html || "");
+        const filtered = plainText(html).trim() ? boxesRef.current.map((item) => item.id === activeId ? { ...item, html, text: plainText(html) } : item) : boxesRef.current.filter((item) => item.id !== activeId);
+        setBoxes(filtered);
+        apiRef?.current?.updateScene?.({ appState: { [STORAGE_KEY]: filtered }, captureUpdate: "IMMEDIATELY" });
+        setActiveId(null);
+      }
       const rect = root.getBoundingClientRect();
       const state = apiRef?.current?.getAppState?.() || {};
       const zoom = Number(state.zoom?.value ?? state.zoom) || 1;
@@ -106,7 +116,7 @@ export default function CanvasRichTextLayer({ canvasRootRef, apiRef, canEdit = t
     };
     root.addEventListener("pointerdown", onPointerDown, true);
     return () => root.removeEventListener("pointerdown", onPointerDown, true);
-  }, [canvasRootRef, apiRef, canEdit]);
+  }, [canvasRootRef, apiRef, canEdit, activeId]);
 
   useEffect(() => {
     const root = canvasRootRef?.current;
@@ -180,7 +190,12 @@ export default function CanvasRichTextLayer({ canvasRootRef, apiRef, canEdit = t
       const marker = match[2];
       const range = document.createRange(); range.selectNodeContents(editor); range.collapse(false);
       const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
-      document.execCommand("delete");
+      const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+      let lastText = null; while (walker.nextNode()) lastText = walker.currentNode;
+      if (lastText && lastText.nodeValue.endsWith(marker + " ")) {
+        const markerRange = document.createRange(); markerRange.setStart(lastText, lastText.nodeValue.length - marker.length - 1); markerRange.setEnd(lastText, lastText.nodeValue.length);
+        sel.removeAllRanges(); sel.addRange(markerRange); document.execCommand("delete");
+      }
       document.execCommand("formatBlock", false, marker.startsWith("#") ? (marker.length === 1 ? "H2" : "H3") : "P");
       if (marker === "-" || marker === "*") document.execCommand("insertUnorderedList", false);
       else if (/^\\d+\\.$/.test(marker)) document.execCommand("insertOrderedList", false);
@@ -202,17 +217,16 @@ export default function CanvasRichTextLayer({ canvasRootRef, apiRef, canEdit = t
           <div className="canvas-rich-text-swatches">{swatches.map((swatch) => <button key={swatch.id} title={swatch.label} aria-label={swatch.label} className={`swatch swatch-${swatch.id} ${box.accent === swatch.id ? "selected" : ""}`} onClick={() => patch(box.id, { accent: swatch.id })} />)}</div>
           <button className="canvas-rich-text-font" onClick={() => patch(box.id, { fontStyle: box.fontStyle === "sketch" ? "sans" : "sketch" })}>{box.fontStyle === "sketch" ? "Sketch" : "Sans"}</button>
         </div>}
-        <div ref={(node) => { if (node) editorRefs.current.set(box.id, node); else editorRefs.current.delete(box.id); }}
+        <div ref={(node) => { if (node) { editorRefs.current.set(box.id, node); if (activeId !== box.id && node.dataset.savedHtml !== box.html) { node.innerHTML = sanitizeCanvasRichTextHtml(box.html); node.dataset.savedHtml = box.html; } } else editorRefs.current.delete(box.id); }}
           className={`canvas-rich-text-editor font-${box.fontStyle}`} contentEditable={canEdit} suppressContentEditableWarning
           role="textbox" aria-label="Canvas note" aria-multiline="true" data-placeholder="Write a note…"
-          dangerouslySetInnerHTML={{ __html: sanitizeCanvasRichTextHtml(box.html) }}
           onFocus={() => setActiveId(box.id)} onInput={() => handleInput(box)}
           onKeyDown={(event) => {
             if ((event.metaKey || event.ctrlKey) && ["b", "i", "u", "e"].includes(event.key.toLowerCase())) {
               event.preventDefault(); applyCommand(event.key.toLowerCase() === "e" ? "code" : ({ b: "bold", i: "italic", u: "underline" })[event.key.toLowerCase()]);
             }
-            if (event.key === "Escape") { event.currentTarget.blur(); setActiveId(null); setSelection(null); }
-            if (event.key === "Tab") { event.preventDefault(); document.execCommand("indent", false); handleInput(box); }
+            if (event.key === "Escape") { event.preventDefault(); event.currentTarget.blur(); const html = sanitizeCanvasRichTextHtml(event.currentTarget.innerHTML); if (!plainText(html).trim()) persist(boxesRef.current.filter((item) => item.id !== box.id)); setActiveId(null); setSelection(null); }
+            if (event.key === "Tab") { event.preventDefault(); document.execCommand(event.shiftKey ? "outdent" : "indent", false); handleInput(box); }
           }}
           onBlur={(event) => {
             const html = sanitizeCanvasRichTextHtml(event.currentTarget.innerHTML);
