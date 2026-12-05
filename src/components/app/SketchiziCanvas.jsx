@@ -3,6 +3,7 @@ import { CaptureUpdateAction, Excalidraw } from "@excalidraw/excalidraw";
 import ShortcutHelp from "../../ShortcutHelp";
 import ToolOptionsDock from "./ToolOptionsDock";
 import NativeTextRichContentLayer from "./NativeTextRichContentLayer.jsx";
+import NativeTextFormattingCapsule from "./NativeTextFormattingCapsule.jsx";
 import PrimaryDock from "./PrimaryDock";
 import CanvasScrollbars from "./CanvasScrollbars";
 import AlignmentGuides from "./AlignmentGuides";
@@ -1045,6 +1046,7 @@ export default function SketchiziCanvas({
         onScrollChange={handleViewportChange}
       />
       <NativeTextRichContentLayer apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} isDarkTheme={isDarkTheme} />
+      <NativeTextFormattingCapsule enabled={canEdit && !viewModeEnabled && !hudSuppressed} />
       {!hudSuppressed && <ToolOptionsDock apiRef={apiRef} selectedElements={selectedElements} onClearSelection={onClearSelection} canvasRevision={canvasRevision} canEdit={canEdit && !viewModeEnabled} onToolStyleChange={onToolStyleChange} />}
       <GridFillLayer apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} />
       <AlignmentGuides canvasRootRef={canvasRootRef} apiRef={apiRef} canEdit={canEdit} viewModeEnabled={viewModeEnabled} />
