@@ -96,9 +96,10 @@ export default function CanvasRichTextLayer({ canvasRootRef, apiRef, canEdit = t
         const current = boxesRef.current.find((item) => item.id === activeId);
         const editor = editorRefs.current.get(activeId);
         const html = sanitizeCanvasRichTextHtml(editor?.innerHTML || current?.html || "");
-        const filtered = plainText(html).trim() ? boxesRef.current.map((item) => item.id === activeId ? { ...item, html, text: plainText(html) } : item) : boxesRef.current.filter((item) => item.id !== activeId);
-        setBoxes(filtered);
-        apiRef?.current?.updateScene?.({ appState: { [STORAGE_KEY]: filtered }, captureUpdate: "IMMEDIATELY" });
+        const settledBoxes = plainText(html).trim() ? boxesRef.current.map((item) => item.id === activeId ? { ...item, html, text: plainText(html) } : item) : boxesRef.current.filter((item) => item.id !== activeId);
+        setBoxes(settledBoxes);
+        apiRef?.current?.updateScene?.({ appState: { [STORAGE_KEY]: settledBoxes }, captureUpdate: "IMMEDIATELY" });
+        boxesRef.current = settledBoxes;
         setActiveId(null);
       }
       const rect = root.getBoundingClientRect();
