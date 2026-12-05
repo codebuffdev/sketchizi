@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { sanitizeCloudAppState } from "../src/features/workspace/cloudDocument.js";
 import { parseDrawing, serializeDrawing } from "../src/fileSystem.js";
+import { createCloudDocument } from "../src/features/workspace/cloudDocument.js";
+import { sceneFingerprint } from "../src/features/workspace/cloudSaveGuard.js";
+import { allowsEmptyCloudSave, hasCloudSceneChange } from "../src/features/workspace/cloudSavePolicy.js";
 
 const layer = readFileSync(new URL("../src/features/canvas/CanvasRichTextLayer.jsx", import.meta.url), "utf8");
 const canvas = readFileSync(new URL("../src/components/app/SketchiziCanvas.jsx", import.meta.url), "utf8");
@@ -60,4 +63,22 @@ test("Sketchizi drawing JSON round-trips rich note appState for local files and 
   });
   const restored = parseDrawing(serialized);
   assert.deepEqual(restored.appState.sketchiziRichTextBoxes, boxes);
+});
+
+test("rich-text-only edits participate in cloud change detection and fingerprints", () => {
+  const first = { sketchiziRichTextBoxes: [{ id: "note", text: "first", html: "<p>first</p>" }] };
+  const second = { sketchiziRichTextBoxes: [{ id: "note", text: "second", html: "<p>second</p>" }] };
+  assert.equal(hasCloudSceneChange([], first), true);
+  assert.equal(allowsEmptyCloudSave([], first), true);
+  assert.notEqual(sceneFingerprint([], {}, first), sceneFingerprint([], {}, second));
+});
+
+test("a canvas containing only rich notes can be saved to Cloud Workspace", () => {
+  const appState = { sketchiziRichTextBoxes: [{ id: "note-only", x: 10, y: 20, width: 320, fontStyle: "sans", accent: "open", html: "<p>Only note</p>", text: "Only note" }] };
+  const document = createCloudDocument({
+    api: { getSceneElements: () => [], getFiles: () => ({}), getAppState: () => appState },
+    elements: [], appState,
+  });
+  assert.deepEqual(document.elements, []);
+  assert.equal(document.appState.sketchiziRichTextBoxes[0].text, "Only note");
 });
