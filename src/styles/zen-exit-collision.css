@@ -1,0 +1,61 @@
+/*
+ * Zen Mode, bottom-right corner: [ emerald Focus pill ] [ Exit zen mode ] sit side by side.
+ * Excalidraw's own "Exit zen mode" button (.disable-zen-mode) and our .sk-hud-dock used to be positioned
+ * independently and collided. The exit pill is pinned to the dock's exact edge/baseline/height, and the
+ * dock slides left by (exit width + 10px) via --sk-exit-zen-shift (measured in features/hud/zenExitOffset.js).
+ */
+.app {
+  --sk-br-edge: calc(20px + var(--safe-right, 0px));
+  --sk-br-bottom: calc(20px + var(--safe-bottom, 0px));
+  --sk-br-h: 40px;
+}
+@media (min-width: 1025px) {
+  .app.canvas-first-header.sk-compact-hud {
+    --sk-br-edge: calc(var(--ch-edge) + var(--safe-right, 0px));
+    --sk-br-bottom: calc(var(--ch-edge) + var(--safe-bottom, 0px));
+    --sk-br-h: var(--ch-pill-h);
+  }
+}
+
+/* Dock: `translate` keeps it off the layout path. Outside Zen, compact-hud.css already transitions `translate`, so it eases back to 0. */
+.app .sk-hud-dock {
+  translate: calc(-1 * var(--sk-exit-zen-shift, 0px)) 0;
+}
+.app.is-zen-mode .sk-hud-dock {
+  transition: translate 180ms var(--hud-ease-in, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+/* Exit pill: same edge, baseline, height, layer and glass surface as the Focus pill beside it. */
+.app.is-zen-mode .excalidraw .disable-zen-mode {
+  position: fixed !important;
+  right: var(--sk-br-edge) !important;
+  inset-inline-end: var(--sk-br-edge) !important;
+  left: auto !important;
+  inset-inline-start: auto !important;
+  bottom: var(--sk-br-bottom) !important;
+  top: auto !important;
+  z-index: 80 !important;
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: var(--sk-br-h) !important;
+  min-height: var(--sk-br-h) !important;
+  margin: 0 !important;
+  padding: 0 14px !important;
+  border: var(--hud-border, 1px solid rgb(255 255 255 / 9%)) !important;
+  border-radius: 9999px !important;
+  background: var(--hud-bg, rgb(22 24 31 / 94%)) !important;
+  color: var(--hud-ink, #e8ebf3) !important;
+  box-shadow: var(--hud-shadow, 0 12px 32px rgb(0 0 0 / 45%)) !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important; /* the label can never wrap or be clipped */
+  transform: none !important;
+}
+.app.is-zen-mode .excalidraw .disable-zen-mode:hover { color: var(--hud-accent, #a5c4fa) !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .app.is-zen-mode .sk-hud-dock { transition-duration: 1ms; }
+}

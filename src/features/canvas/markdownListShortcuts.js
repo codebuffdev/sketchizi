@@ -46,6 +46,15 @@ export function stripListPrefix(line) {
   return String(line ?? "").replace(LIST_PREFIX_RE, "$1");
 }
 
+export const INDENT_UNIT = "  ";
+
+/** Nesting depth of a leading-whitespace string: a tab or two spaces is one level. */
+export function indentDepth(indent) {
+  let width = 0;
+  for (const ch of String(indent ?? "")) width += ch === "\t" ? 2 : 1;
+  return Math.floor(width / 2);
+}
+
 function locateCaret(lines, caret) {
   let pos = 0;
   for (let i = 0; i < lines.length; i += 1) {
@@ -59,8 +68,8 @@ function locateCaret(lines, caret) {
 
 /**
  * Cascade-renumber the contiguous ordered-list block that contains `caret`.
- * Numbering starts at the block's own first number (usually 1) and runs to the end of the block.
- * Each indent depth keeps its own counter, so nested sub-lists renumber independently.
+ * Every nested depth is numbered from 1 (the block's first item keeps its own start) and the run continues to the end of the block.
+ * Each indent depth keeps its own counter that starts at 1, so nested sub-lists renumber independently.
  * Returns { value, caret, changed }.
  */
 export function renumberOrderedListBlock(value, caret = String(value ?? "").length) {
@@ -78,21 +87,21 @@ export function renumberOrderedListBlock(value, caret = String(value ?? "").leng
   while (end < lines.length - 1 && isBlock(end + 1)) end += 1;
   if (!isOrdered(start) && !isOrdered(at.line)) return { value: text, caret, changed: false };
 
-  const stack = [];
+  // depth -> next number. Every depth starts at 1; going shallower drops the deeper counters,
+  // so a later sub-list under a new parent starts again at 1.
+  const counters = new Map();
   let caretDelta = 0;
   let caretPrefix = null;
   for (let i = start; i <= end; i += 1) {
     const match = lines[i].match(ORDERED_LINE_RE);
     if (!match) continue;
-    const [, indent, number, separator, gap, content] = match;
-    while (stack.length && stack[stack.length - 1].indent > indent.length) stack.pop();
-    let level = stack[stack.length - 1];
-    if (!level || level.indent < indent.length) {
-      level = { indent: indent.length, next: Number(number), separator };
-      stack.push(level);
-    }
-    const next = `${indent}${level.next}${level.separator}${gap}${content}`;
-    level.next += 1;
+    const [, indent, typed, separator, gap, content] = match;
+    const depth = indentDepth(indent);
+    for (const key of [...counters.keys()]) if (key > depth) counters.delete(key);
+    // Sub-levels always start at 1; only the block's first item may seed a custom start (e.g. "5.").
+    const number = counters.get(depth) ?? (i === start ? Number(typed) : 1);
+    counters.set(depth, number + 1);
+    const next = `${indent}${number}${separator}${gap}${content}`;
     if (i === at.line) {
       caretDelta = next.length - lines[i].length;
       caretPrefix = next.length - content.length;
@@ -184,7 +193,29 @@ export function getListPasteEdit({ value, selectionStart, selectionEnd, text }) 
   return withRenumber(value, { start, end, text: insert, caret: start + insert.length });
 }
 
-export function getMarkdownListEdit({ value, selectionStart, selectionEnd, key, isHeading = false }) {
+// Tab / Shift+Tab on an ordered item: change its indent by one level, then re-sequence both depths.
+function getListIndentEdit(value, caret, outdent) {
+  const lineStart = value.lastIndexOf("\n", caret - 1) + 1;
+  const nextNewline = value.indexOf("\n", caret);
+  const lineEnd = nextNewline === -1 ? value.length : nextNewline;
+  const line = value.slice(lineStart, lineEnd);
+  const match = line.match(ORDERED_LINE_RE);
+  if (!match) return null;
+  const [, indent, number, separator, gap, content] = match;
+  let nextIndent;
+  if (outdent) {
+    if (!indent) return null;
+    nextIndent = indent.startsWith("\t") ? indent.slice(1) : indent.slice(Math.min(INDENT_UNIT.length, indent.length));
+  } else {
+    nextIndent = indent + INDENT_UNIT;
+  }
+  const nextLine = `${nextIndent}${number}${separator}${gap}${content}`;
+  const shifted = caret + (nextIndent.length - indent.length);
+  const nextCaret = Math.max(lineStart + nextIndent.length, Math.min(lineStart + nextLine.length, shifted));
+  return withRenumber(value, { start: lineStart, end: lineEnd, text: nextLine, caret: nextCaret });
+}
+
+export function getMarkdownListEdit({ value, selectionStart, selectionEnd, key, isHeading = false, shiftKey = false }) {
   if (typeof value !== "string" || selectionStart !== selectionEnd) return null;
 
   const lineStart = value.lastIndexOf("\n", selectionStart - 1) + 1;
@@ -220,15 +251,18 @@ export function getMarkdownListEdit({ value, selectionStart, selectionEnd, key, 
     return null;
   }
 
+  if (key === "Tab") return getListIndentEdit(value, selectionStart, shiftKey);
+
   if (key === "Enter") {
-    const listItem = beforeCursor.match(/^(\s*)(●|\d+․)\s+(.*)$/);
+    const listItem = beforeCursor.match(/^(\s*)(●|\d+[.)․])\s+(.*)$/);
     if (!listItem) return null;
     const [, indent, marker, content] = listItem;
     if (!content.trim() && !afterCursor.length) {
-      return { start: lineStart, end: selectionStart, text: "\n" };
+      // Exit: drop the empty marker (and its indent) and leave a plain line; numbers below re-sequence.
+      return withRenumber(value, { start: lineStart, end: selectionStart, text: "\n" });
     }
-    const number = marker.match(/^(\d+)․$/);
-    const nextMarker = number ? `${Number(number[1]) + 1}․ ` : "● ";
+    const number = marker.match(/^(\d+)([.)․])$/);
+    const nextMarker = number ? `${Number(number[1]) + 1}${number[2]} ` : "● ";
     return withRenumber(value, { start: selectionStart, end: selectionStart, text: `\n${indent}${nextMarker}` });
   }
 

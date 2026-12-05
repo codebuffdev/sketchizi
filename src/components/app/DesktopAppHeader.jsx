@@ -13,6 +13,7 @@ import { getCommandPaletteShortcut } from "../../features/commands/platformShort
 import { BROWSER_DRAFT_LABEL } from "../../features/workspace/tabCloudState.js";
 import { formatChapterShortLabel } from "../../features/workspace/chapterSequence.js";
 import { getDbSyncView } from "../../features/workspace/syncView.js";
+import { workspaceNameFromDbUri } from "../../features/workspace/tabHoverPreview.js";
 import { getActiveStorageMode, getCustomBackendConfig } from "../../services/storage/storageAdapter.js";
 
 const MENU_DEFINITIONS = [
@@ -1167,6 +1168,8 @@ export default function DesktopAppHeader({
           }}
           activeStatusClass={`is-${isCloudDocument ? cloudSaveState : currentDocumentFileBacked ? (currentDocumentDirty ? (saveState === "error" ? "error" : "pending") : "saved") : saveState === "error" ? "error" : "draft"}`}
           activeStatusLabel={documentStatusLabel}
+          previewWorkspaceName={workspaceNameFromDbUri(getCustomBackendConfig().dbUri)}
+          previewStorageLabel={isCustomPostgres ? "Postgres" : "Cloud"}
           activeQuickSaveAction={activeTabQuickSaveAction}
           activeRenameAction={activeTabRenameAction}
           activeMenu={

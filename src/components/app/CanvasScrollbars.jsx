@@ -17,7 +17,8 @@ const AXES = {
 
 /**
  * One scrollbar axis. Excalidraw keeps its camera in appState.scrollX/scrollY, so the
- * thumb is mapped onto the padded bounds of the drawn content (see scrollbarModel.js).
+ * thumb is mapped onto the overscroll-padded bounds of the drawn content (see scrollbarModel.js),
+ * so wheel, track click, thumb drag and the camera all share one range and the thumb hits 100% at its end.
  * The track is hidden entirely when the canvas is empty or the content fits the viewport.
  */
 function useScrollAxis({ name, apiRef, canvasRootRef, canvasRevision, disabled }) {

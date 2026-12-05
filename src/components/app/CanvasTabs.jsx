@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { getTabDisplayName, getTabLabel } from "../../features/workspace/tabLabel.js";
 import { describeTabSync, getTabStatusClass } from "../../features/workspace/tabCloudState.js";
 import { countLiveElements, describeClosedAt } from "../../features/workspace/closedTabs.js";
+import { HOVER_EXIT_ANIMATION_MS, buildTabPreview, computePreviewPosition, createHoverIntent } from "../../features/workspace/tabHoverPreview.js";
 import WorkspaceModeIcon from "../../features/workspace/WorkspaceModeIcon.jsx";
 import { MAX_PINNED_TABS, PIN_LIMIT_MESSAGE } from "../../features/workspace/tabPinning.js";
 import { MAX_VISIBLE_TABS, TAB_ID_ATTRIBUTE, commitCanvasTextEditor, createTabPress, isPassiveBackdrop, tabIdAtPoint, visibleTabLimit } from "../../features/workspace/tabPointerGesture.js";
@@ -74,6 +75,44 @@ function useVisibleTabLimit() {
   return limit;
 }
 
+// Floating name card for an inactive tab. Portaled to <body> so the bar's overflow can never clip it.
+function TabHoverCard({ preview, anchorRect, open, instant, dark, id }) {
+  const cardRef = useRef(null);
+  const [position, setPosition] = useState(null);
+  const [entered, setEntered] = useState(false);
+  useLayoutEffect(() => {
+    const width = cardRef.current?.offsetWidth || 0;
+    setPosition(computePreviewPosition(anchorRect, width, window.innerWidth));
+  }, [anchorRect, preview.name, preview.workspace, preview.status?.label]);
+  useEffect(() => {
+    if (!open) { setEntered(false); return undefined; }
+    const frame = window.requestAnimationFrame(() => setEntered(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, [open]);
+  const status = preview.status;
+  return createPortal(
+    <div
+      ref={cardRef}
+      id={id}
+      role="tooltip"
+      className={`canvas-tab-hover-card${entered && open ? " is-open" : ""}${instant ? " is-instant" : ""}${dark ? " is-dark" : ""}`}
+      style={position ? { left: position.left, top: position.top, maxWidth: `calc(100vw - 16px)` } : { left: 0, top: 0, visibility: "hidden" }}
+    >
+      <div className="canvas-tab-hover-card-name">{preview.name}</div>
+      <div className="canvas-tab-hover-card-meta">
+        <span className="canvas-tab-hover-card-workspace">{preview.workspace}</span>
+        {status && (
+          <>
+            <span className="canvas-tab-hover-card-sep" aria-hidden="true">·</span>
+            <span className={`canvas-tab-hover-card-status is-${status.tone}`}><i aria-hidden="true" />{status.label}</span>
+          </>
+        )}
+      </div>
+    </div>,
+    document.body
+  );
+}
+
 function TabSwitcherHud({ tabs, activeId }) {
   const listRef = useRef(null);
   useEffect(() => {
@@ -102,7 +141,7 @@ function TabSwitcherHud({ tabs, activeId }) {
   );
 }
 
-export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCreate, onClose, onReorder, onTogglePin, switcher = null, onRename, closedTabs = [], onReopenClosedTab, onDeleteClosedTab, onClearClosedTabs, activeMenu = null, activeBadge = null, activeRenameAction = null, activeQuickSaveAction = null, activeStatusClass = "is-saved", activeStatusLabel = "Saved", disabled = false, showAddButton = true }) {
+export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCreate, onClose, onReorder, onTogglePin, switcher = null, onRename, closedTabs = [], onReopenClosedTab, onDeleteClosedTab, onClearClosedTabs, activeMenu = null, activeBadge = null, activeRenameAction = null, activeQuickSaveAction = null, activeStatusClass = "is-saved", activeStatusLabel = "Saved", disabled = false, showAddButton = true, previewWorkspaceName = "", previewStorageLabel = "Cloud" }) {
   // Saved "Frames N" tabs read as "Storyboard N"; stored ids, type and mode are untouched.
   const tabs = useMemo(() => (storedTabs || []).map((tab) => { const name = getTabLabel(tab); return name === tab.name ? tab : { ...tab, name }; }), [storedTabs]);
   const [overflowOpen, setOverflowOpen] = useState(false);
@@ -110,6 +149,27 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
   const [closedMenuOpen, setClosedMenuOpen] = useState(false);
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
   const [tabMenuId, setTabMenuId] = useState(null);
+  const [hoverPreview, setHoverPreview] = useState(null); // { id, rect, open, instant }
+  const hoverExitTimerRef = useRef(null);
+  const hoverContextRef = useRef({});
+  const hoverIntentRef = useRef(null);
+  if (!hoverIntentRef.current) {
+    hoverIntentRef.current = createHoverIntent({
+      onShow: (id, { instant }) => {
+        if (hoverExitTimerRef.current) { window.clearTimeout(hoverExitTimerRef.current); hoverExitTimerRef.current = null; }
+        const node = rootRef.current?.querySelector(`[data-canvas-tab-id="${CSS.escape(id)}"]`)?.closest(".canvas-tab-item");
+        if (!node) return;
+        const { left, right, bottom, width } = node.getBoundingClientRect();
+        setHoverPreview({ id, rect: { left, right, bottom, width }, open: true, instant });
+      },
+      onHide: () => {
+        setHoverPreview((current) => (current ? { ...current, open: false } : current));
+        if (hoverExitTimerRef.current) window.clearTimeout(hoverExitTimerRef.current);
+        hoverExitTimerRef.current = window.setTimeout(() => { hoverExitTimerRef.current = null; setHoverPreview(null); }, HOVER_EXIT_ANIMATION_MS);
+      },
+    });
+  }
+  const dismissHoverPreview = useCallback(() => hoverIntentRef.current?.dismiss(), []);
   const [pinPulse, setPinPulse] = useState({ count: 0, on: false });
   const pinPulseTimerRef = useRef(null);
   const tabMenuRef = useRef(null);
@@ -152,6 +212,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
     const now = Date.now();
     if (lastSelectRef.current.id === tabId && now - lastSelectRef.current.at < 350) return;
     lastSelectRef.current = { id: tabId, at: now };
+    hoverIntentRef.current?.dismiss();
     setOverflowOpen(false);
     if (commitCanvasTextEditor(document)) window.setTimeout(() => latestRef.current.onSelect?.(tabId), 0);
     else latestRef.current.onSelect?.(tabId);
@@ -250,6 +311,22 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
   }, [activeId]);
 
   useEffect(() => () => { if (pinPulseTimerRef.current) window.clearTimeout(pinPulseTimerRef.current); }, []);
+
+  // The pop-out never competes with a drag, a menu or a layout change.
+  const hoverBlocked = Boolean(dragState) || Boolean(tabMenuId) || overflowOpen || activeMenuOpen || closedMenuOpen || createMenuOpen || disabled;
+  hoverContextRef.current = { blocked: hoverBlocked };
+  useEffect(() => { if (hoverBlocked) dismissHoverPreview(); }, [hoverBlocked, dismissHoverPreview]);
+  useEffect(() => { dismissHoverPreview(); }, [activeId, dismissHoverPreview]);
+  useEffect(() => {
+    window.addEventListener("resize", dismissHoverPreview);
+    window.addEventListener("scroll", dismissHoverPreview, true);
+    return () => {
+      window.removeEventListener("resize", dismissHoverPreview);
+      window.removeEventListener("scroll", dismissHoverPreview, true);
+      hoverIntentRef.current?.dismiss();
+      if (hoverExitTimerRef.current) window.clearTimeout(hoverExitTimerRef.current);
+    };
+  }, [dismissHoverPreview]);
 
   // Right-click menu for a single tab (Pin tab / Unpin tab).
   useEffect(() => {
@@ -419,7 +496,9 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
     <div
       className={`canvas-tab-item${activeId === tab.id ? " is-active" : ""}${pinned ? " is-pinned" : ""}${dragState?.id === tab.id ? " is-drag-source" : ""}${dragState && dragState.overId === tab.id && dragState.id !== tab.id ? " is-drop-target" : ""}`}
       key={tab.id}
-      title={tab.name}
+      title={activeId === tab.id ? tab.name : undefined}
+      onMouseEnter={(event) => { if (activeId !== tab.id && !hoverContextRef.current.blocked && event.buttons === 0) hoverIntentRef.current?.enter(tab.id); }}
+      onMouseLeave={() => hoverIntentRef.current?.leave()}
       onContextMenu={(event) => {
         if (tab.isTodoTab || !onTogglePin) return;
         event.preventDefault();
@@ -433,7 +512,8 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
         role="tab"
         className={`canvas-tab${activeId === tab.id ? " is-active" : ""}${pinned ? " is-pinned" : ""}`}
         aria-selected={activeId === tab.id}
-        title={tab.name}
+        title={activeId === tab.id ? tab.name : undefined}
+        aria-describedby={hoverPreview?.open && hoverPreview.id === tab.id ? "canvas-tab-hover-card" : undefined}
         data-canvas-tab-id={tab.id}
         onClick={() => {
           clickSeqRef.current = pressSeqRef.current;
@@ -584,6 +664,13 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
         )}
         </div>
       </div>
+      {hoverPreview && typeof document !== "undefined" && (() => {
+        const tab = tabs.find((item) => item.id === hoverPreview.id);
+        const preview = buildTabPreview({ tab, activeId, workspaceName: previewWorkspaceName, storageLabel: previewStorageLabel });
+        if (!preview) return null;
+        const dark = Boolean(rootRef.current?.closest(".app")?.classList.contains("theme-dark"));
+        return <TabHoverCard id="canvas-tab-hover-card" preview={preview} anchorRect={hoverPreview.rect} open={hoverPreview.open} instant={hoverPreview.instant} dark={dark} />;
+      })()}
       {activeMenuOpen && activeMenu && <div className="canvas-tabs-active-menu" role="dialog" aria-label="Canvas options">{activeMenu}</div>}
       {switcher?.open && tabs.length > 1 && <TabSwitcherHud tabs={tabs} activeId={switcher.activeId} />}
     </div>

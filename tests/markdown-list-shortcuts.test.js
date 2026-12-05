@@ -156,7 +156,7 @@ test("pasted block cascades into the list that follows it", () => {
 test("paste honours the caret line indent and replaces a selection", () => {
   const value = "1․ a\n  2․ ";
   const e = getListPasteEdit({ value, selectionStart: value.length, selectionEnd: value.length, text: "1) p\n2) q" });
-  assert.equal(run(value, e), "1․ a\n  2․ p\n  3․ q");
+  assert.equal(run(value, e), "1․ a\n  1․ p\n  2․ q");
 });
 
 test("single-line plain paste and paste outside lists stay native", () => {
@@ -174,4 +174,79 @@ test("deleting a line cascades the numbers below it", () => {
   const e = getListRenumberEdit({ value, selectionStart: 4 });
   assert.equal(run(value, e), "1․ a\n2․ c\n3․ d");
   assert.equal(getListRenumberEdit({ value: "1․ a\n2․ b", selectionStart: 3 }), null);
+});
+
+// ---- nested ordered lists: per-depth counters, Tab / Shift+Tab, Enter ----
+const key = (value, k, cursor, shiftKey = false) => getMarkdownListEdit({
+  value, selectionStart: cursor, selectionEnd: cursor, key: k, shiftKey,
+});
+const apply = (value, e) => ({ value: run(value, e), caret: e.caret });
+
+test("nested levels count independently and the parent level resumes after a sub-list", () => {
+  const value = "1. test\n2. test\n  5. sddsd\n  9. sdsds\n7. back\n\t3. tab child\n4. last";
+  assert.equal(renumberOrderedListBlock(value, 0).value,
+    "1. test\n2. test\n  1. sddsd\n  2. sdsds\n3. back\n\t1. tab child\n4. last");
+});
+
+test("a new sub-list under a new parent restarts at 1; a non-list line ends the chain", () => {
+  const value = "1. a\n  1. x\n  2. y\n2. b\n  4. z\nplain\n3. fresh";
+  assert.equal(renumberOrderedListBlock(value, 0).value, "1. a\n  1. x\n  2. y\n2. b\n  1. z\nplain\n3. fresh");
+});
+
+test("Tab indents under the previous item, numbers it 1 and re-sequences the old level", () => {
+  const value = "1. a\n2. b\n3. c";
+  const caret = value.indexOf("b") + 1;
+  const r = apply(value, key(value, "Tab", caret));
+  assert.equal(r.value, "1. a\n  1. b\n2. c");
+  assert.equal(r.value.slice(r.caret - 1, r.caret), "b");
+});
+
+test("Tab joins an existing sub-list as its next sibling", () => {
+  const value = "1. a\n  1. x\n2. b\n3. c";
+  const caret = value.indexOf("b") + 1;
+  assert.equal(run(value, key(value, "Tab", caret)), "1. a\n  1. x\n  2. b\n2. c");
+});
+
+test("Shift+Tab returns to the parent level numbering and re-sequences both depths", () => {
+  const value = "1. a\n  1. x\n  2. y\n  3. z";
+  const caret = value.indexOf("y") + 1;
+  const r = apply(value, key(value, "Tab", caret, true));
+  assert.equal(r.value, "1. a\n  1. x\n2. y\n  1. z");
+  assert.equal(r.value.slice(r.caret - 1, r.caret), "y");
+  // outdent with no previous sibling at the target depth in the block -> 1.
+  const v2 = "  1. x\n  2. y";
+  assert.equal(run(v2, key(v2, "Tab", 8, true)), "  1. x\n1. y");
+});
+
+test("multi-level nesting: Tab twice then Shift+Tab twice round-trips", () => {
+  let value = "1. a\n2. b\n3. c";
+  let caret = value.indexOf("c") + 1;
+  for (const shift of [false, false]) { const r = apply(value, key(value, "Tab", caret, shift)); value = r.value; caret = r.caret; }
+  assert.equal(value, "1. a\n2. b\n    1. c");
+  for (const shift of [true, true]) { const r = apply(value, key(value, "Tab", caret, shift)); value = r.value; caret = r.caret; }
+  assert.equal(value, "1. a\n2. b\n3. c");
+});
+
+test("Tab and Shift+Tab ignore non-list lines and unindented items on outdent", () => {
+  assert.equal(key("plain", "Tab", 2), null);
+  assert.equal(key("1. a", "Tab", 4, true), null);
+});
+
+test("Tab uses tab-indented lines too (Shift+Tab strips one tab)", () => {
+  const value = "1. a\n\t1. b";
+  assert.equal(run(value, key(value, "Tab", value.length, true)), "1. a\n2. b");
+});
+
+test("Enter keeps the indent, increments only that depth and cascades siblings below", () => {
+  const value = "1. a\n  1. x\n  2. y\n2. b";
+  const caret = value.indexOf("x") + 1;
+  const r = apply(value, key(value, "Enter", caret));
+  assert.equal(r.value, "1. a\n  1. x\n  2. \n  3. y\n2. b");
+  assert.equal(r.value.slice(r.caret - 5, r.caret), "  2. ");
+});
+
+test("Enter on an empty nested item removes the marker and exits the list", () => {
+  const value = "1. a\n  1. x\n  2. ";
+  const r = apply(value, key(value, "Enter", value.length));
+  assert.equal(r.value, "1. a\n  1. x\n\n");
 });

@@ -56,3 +56,11 @@
 @media (prefers-reduced-motion: reduce) {
   .sketchizi-scroll-thumb { transition: none; }
 }
+
+/* Reaching the (overscroll-padded) end of the range must never chain into page bounce or
+   browser history swipe-navigation. */
+main.canvas,
+main.canvas .excalidraw,
+.sketchizi-scrollzone {
+  overscroll-behavior: contain;
+}

@@ -875,6 +875,7 @@ export default function SketchiziCanvas({
         selectionStart: textarea.selectionStart,
         selectionEnd: textarea.selectionEnd,
         key: event.key,
+        shiftKey: event.shiftKey,
         isHeading: Boolean(getEditingElement()?.customData?.markdownHeading),
       });
       if (!edit) return;

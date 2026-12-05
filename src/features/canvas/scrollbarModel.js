@@ -6,7 +6,12 @@
  * Framework-free so every rule below can be unit-tested in plain Node.
  */
 
-export const CONTENT_PADDING = 120; // world units of breathing room around the artwork
+export const CONTENT_PADDING = 120; // world units of breathing room around the artwork (floor of the overscroll pad)
+// Overscroll: the scrollable range is the artwork's outer edge plus extra room past it, so a 10cm span
+// scrolls like 14cm. The ratio is the TOTAL extra (40% of the content span), split evenly across both
+// sides of the axis; MIN_EXTRA_SCENE_PX keeps a single small element from getting a degenerate range.
+export const OVERSCROLL_MARGIN_RATIO = 0.4;
+export const MIN_EXTRA_SCENE_PX = 480;
 export const MIN_THUMB_PX = 36;
 export const FIT_EPSILON_PX = 0.5; // sub-pixel slack so an exactly-fitting drawing is "fitting"
 
@@ -59,15 +64,42 @@ export function computeContentBounds(elements, padding = CONTENT_PADDING) {
 }
 
 /**
+ * Per-side padding (world units) for a content span: max(CONTENT_PADDING, max(span * ratio, minExtra) / 2).
+ * Pure; never touches element coordinates.
+ */
+export function overscrollPad(contentSpan, { ratio = OVERSCROLL_MARGIN_RATIO, minExtra = MIN_EXTRA_SCENE_PX, basePadding = CONTENT_PADDING } = {}) {
+  const span = Math.max(0, num(contentSpan));
+  return Math.max(basePadding, Math.max(span * ratio, minExtra) / 2);
+}
+
+/**
+ * Scrollable (padded) world bounds: the raw outer edges of the live elements, expanded per axis by
+ * overscrollPad(). Returns null for an empty canvas. The raw `content` box is returned alongside so
+ * callers (and tests) can tell the artwork from its overscroll margin; elements are never modified.
+ */
+export function computePaddedScrollBounds(elements, options = {}) {
+  const content = computeContentBounds(elements, 0);
+  if (!content) return null;
+  const padX = overscrollPad(content.maxX - content.minX, options);
+  const padY = overscrollPad(content.maxY - content.minY, options);
+  const minX = content.minX - padX;
+  const maxX = content.maxX + padX;
+  const minY = content.minY - padY;
+  const maxY = content.maxY + padY;
+  return { minX, minY, maxX, maxY, padX, padY, paddedWidth: maxX - minX, paddedHeight: maxY - minY, content };
+}
+
+/**
  * One axis of the scrollbar.
- *   min/max     padded content extent on this axis (world units), or null when empty
+ *   min/max     overscroll-padded content extent on this axis (world units), or null when empty
  *   scroll      Excalidraw appState.scrollX / scrollY
  *   viewportPx  size of the canvas on this axis in CSS pixels
  *   zoom        appState.zoom.value
  *
  * enabled = false when the canvas is empty or the (padded) content fits the viewport.
  * Otherwise `top` ranges over [scrollMin, scrollMax] and the thumb maps 0..1 onto that range,
- * so the viewport can never travel past the artwork.
+ * so the viewport can never travel past the padded (artwork + overscroll) range, and the thumb reaches
+ * 100% of the track exactly at that limit.
  */
 export function computeAxis({ min, max, scroll, viewportPx, zoom }) {
   const z = Math.max(0.01, num(zoom) || 1);
@@ -102,7 +134,7 @@ export const scrollForProgress = (axis, progress) => axis.scrollMin + Math.max(0
 
 /** Both axes from the scene + camera. */
 export function computeScrollState({ elements, appState = {}, width, height }) {
-  const bounds = computeContentBounds(elements);
+  const bounds = computePaddedScrollBounds(elements);
   const zoom = Number(appState.zoom?.value ?? appState.zoom) || 1;
   return {
     bounds,
