@@ -20,6 +20,7 @@ export function sanitizeCanvasRichTextHtml(html) {
         continue;
       }
       [...child.attributes].forEach((attribute) => {
+        if (child.tagName === "OL" && attribute.name === "start" && /^\\d+$/.test(attribute.value)) return;
         if (child.tagName === "SPAN" && attribute.name === "style") {
           const color = child.style.color;
           child.removeAttribute("style");
@@ -34,14 +35,17 @@ export function sanitizeCanvasRichTextHtml(html) {
 }
 export function normalizeCanvasRichTextBoxes(value) {
   if (!Array.isArray(value)) return [];
-  return value.filter((box) => box && typeof box.id === "string").map((box) => ({
-    id: box.id, x: Number(box.x) || 0, y: Number(box.y) || 0,
-    width: clamp(box.width, MIN_WIDTH, MAX_WIDTH),
-    fontStyle: box.fontStyle === "sketch" ? "sketch" : "sans",
-    accent: ["open", "emerald", "amber", "sky"].includes(box.accent) ? box.accent : "open",
-    html: sanitizeCanvasRichTextHtml(box.html || ""),
-    text: String(box.text || ""),
-  }));
+  return value.filter((box) => box && typeof box.id === "string").map((box) => {
+    const html = sanitizeCanvasRichTextHtml(box.html || "");
+    return {
+      id: box.id, x: Number(box.x) || 0, y: Number(box.y) || 0,
+      width: clamp(box.width, MIN_WIDTH, MAX_WIDTH),
+      fontStyle: box.fontStyle === "sketch" ? "sketch" : "sans",
+      accent: ["open", "emerald", "amber", "sky"].includes(box.accent) ? box.accent : "open",
+      html,
+      text: String(box.text || plainText(html)),
+    };
+  });
 }
 const plainText = (html) => {
   if (typeof document === "undefined") return String(html || "").replace(/<[^>]*>/g, " ");
