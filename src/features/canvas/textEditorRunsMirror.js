@@ -227,6 +227,19 @@ export function attachTextRunsEditor({ apiRef }) {
     if (!session) return;
     const { textarea, ce } = session;
     if (event.isComposing) return;
+    if ((event.metaKey || event.ctrlKey) && ["b", "i", "u", "e"].includes(event.key.toLowerCase())) {
+      event.preventDefault();
+      const command = event.key.toLowerCase() === "e" ? "code" : ({ b: "bold", i: "italic", u: "underline" })[event.key.toLowerCase()];
+      if (command === "code") {
+        const selected = window.getSelection?.()?.toString() || "";
+        if (selected) document.execCommand("insertHTML", false, `<code>${selected.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</code>`);
+      } else document.execCommand(command, false);
+      ce.dataset.skRichEnabled = "1";
+      ce.dataset.skRichFormatCommit = "1";
+      ce.dispatchEvent(new Event("input", { bubbles: true }));
+      event.stopPropagation();
+      return;
+    }
     if (event.key === "Tab") {
       event.preventDefault();
       const item = activeListItem(ce);
