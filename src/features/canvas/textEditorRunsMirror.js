@@ -88,6 +88,22 @@ function exitEmptyListItem(item) {
   return true;
 }
 
+function applyLiveBlockShortcut(editor) {
+  const offsets = getOffsets(editor);
+  if (!offsets || offsets.start !== offsets.end) return false;
+  const text = plainTextFromRichHtml(editor.innerHTML);
+  const lineStart = text.lastIndexOf("\\n", Math.max(0, offsets.end - 1)) + 1;
+  const marker = text.slice(lineStart, offsets.end);
+  if (!["# ", "## ", "- ", "* ", "1. "].includes(marker)) return false;
+  setOffsets(editor, lineStart, offsets.end);
+  document.execCommand("delete", false);
+  if (marker === "# ") document.execCommand("formatBlock", false, "H1");
+  else if (marker === "## ") document.execCommand("formatBlock", false, "H2");
+  else if (marker === "- " || marker === "* ") document.execCommand("insertUnorderedList", false);
+  else document.execCommand("insertOrderedList", false);
+  return true;
+}
+
 export function attachTextRunsEditor({ apiRef }) {
   let session = null; // { textarea, ce, observer, containerObserver, nativeSetSelectionRange, syncing, moving }
 
@@ -146,8 +162,16 @@ export function attachTextRunsEditor({ apiRef }) {
   }
 
   function onCeInput() {
-    if (!session) return;
+    if (!session || session.formattingShortcut) return;
     const { textarea, ce } = session;
+    if (applyLiveBlockShortcut(ce)) {
+      session.formattingShortcut = true;
+      ce.dataset.skRichEnabled = "1";
+      ce.dataset.skRichFormatCommit = "1";
+      session.formattingShortcut = false;
+      onCeInput();
+      return;
+    }
     const model = readModel(ce);
     const richEnabled = ce.dataset.skRichEnabled === "1" || Boolean(editingElement()?.customData?.[NATIVE_RICH_TEXT_HTML_KEY]);
     const text = richEnabled ? plainTextFromRichHtml(ce.innerHTML) : model.text;
@@ -214,9 +238,11 @@ export function attachTextRunsEditor({ apiRef }) {
         event.preventDefault();
         if (!outdentListItem(item)) exitEmptyListItem(item);
         ce.dataset.skRichEnabled = "1";
+        ce.dataset.skRichFormatCommit = "1";
         ce.dispatchEvent(new Event("input", { bubbles: true }));
         return;
       }
+      if (item) return; // native contentEditable Enter creates the next semantic list item
       event.preventDefault();
       document.execCommand("insertLineBreak");
       return;
@@ -250,7 +276,7 @@ export function attachTextRunsEditor({ apiRef }) {
 
     const nativeSetSelectionRange = textarea.setSelectionRange.bind(textarea);
     const nativeSelect = textarea.select.bind(textarea);
-    session = { textarea, ce, nativeSetSelectionRange, syncing: false, moving: false, observer: null, containerObserver: null };
+    session = { textarea, ce, nativeSetSelectionRange, syncing: false, moving: false, formattingShortcut: false, observer: null, containerObserver: null };
 
     // Hidden model: keeps size/position/value for Excalidraw but never paints or takes input.
     textarea.dataset.skRunsEditor = "1";
