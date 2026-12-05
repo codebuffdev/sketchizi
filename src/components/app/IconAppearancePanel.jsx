@@ -5,7 +5,7 @@ import "../../styles/icon-appearance.css";
 
 const MODES = [
   ["original", "Original", "Keep the original artwork"],
-  ["monochrome", "Monochrome", "One color for the whole icon"],
+  ["monochrome", "Mono", "Monochrome: one color for the whole icon"],
   ["duotone", "Duotone", "Fill and stroke in two colors"],
 ];
 
@@ -135,7 +135,7 @@ function OpacityControl({ opacity, busy, onCommit }) {
  * It renders only for Essential icons (the dock offers it only when the selection has Essential targets),
  * and only draws the controls the active mode needs. The dock supplies the floating shell and position.
  */
-export default function IconAppearancePanel({ appearance, onClose }) {
+export default function IconAppearancePanel({ appearance, onDone }) {
   const { style, capabilities, message, busy, apply, reset, targetCount } = appearance;
   const layout = inspectorLayout(style.mode, style.opacity);
   const supports = (mode) => mode === "original" || (mode === "monochrome" ? capabilities.monochrome : capabilities.duotone);
@@ -156,9 +156,10 @@ export default function IconAppearancePanel({ appearance, onClose }) {
           <button type="button" className="ia-icon-button" disabled={busy} aria-label="Reset to original" title="Reset to original" onClick={reset}>
             <Glyph><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /></Glyph>
           </button>
-          {onClose && (
-            <button type="button" className="ia-icon-button" aria-label="Close Icon Appearance" title="Close (Esc)" onClick={onClose}>
-              <Glyph><path d="M6 6l12 12M18 6 6 18" /></Glyph>
+          {onDone && (
+            <button type="button" className="ia-done" aria-label="Done, lock icon appearance" title="Done (Esc)" onClick={onDone}>
+              <Glyph size={12}><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></Glyph>
+              <span>Done</span>
             </button>
           )}
         </div>

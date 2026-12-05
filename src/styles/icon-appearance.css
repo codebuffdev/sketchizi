@@ -69,7 +69,7 @@ body:has(.app.theme-light) .sk-icon-appearance-popover {
 .ia-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .ia-title { margin: 0; font-size: 12px; font-weight: 650; letter-spacing: .01em; }
 .ia-subtitle { margin: 1px 0 0; color: var(--ia-muted); font-size: 10.5px; }
-.ia-header-actions { display: flex; gap: 2px; margin: -3px -4px 0 0; }
+.ia-header-actions { display: flex; align-items: center; gap: 2px; margin: -3px -4px 0 0; }
 .ia-icon-button {
   display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0;
   border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--ia-muted); cursor: pointer;
@@ -145,3 +145,18 @@ body:has(.app.theme-light) .sk-icon-appearance-popover {
   .sk-icon-appearance-popover { animation: none; }
   .ia-swatch, .ia-mode, .ia-icon-button { transition: none; }
 }
+
+/* Done pill (replaces the close x) and the corner edit trigger. */
+.ia-done {
+  display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; margin-left: 4px;
+  border: 1px solid rgba(16, 185, 129, .35); border-radius: 999px; background: rgba(16, 185, 129, .15); color: #6ee7b7;
+  font-size: 11px; font-weight: 600; cursor: pointer; transition: background-color .15s ease;
+}
+.ia-done:hover { background: rgba(16, 185, 129, .25); }
+.ia-edit-trigger {
+  z-index: 1001; display: inline-flex; align-items: center; justify-content: center; padding: 0; box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, .1); border-radius: 50%; background: #15171c; color: #34d399; cursor: pointer;
+  box-shadow: 0 4px 12px rgba(2, 6, 23, .4); transition: background-color .15s ease;
+}
+.ia-edit-trigger:hover { background: #1c1f26; }
+.ia-edit-trigger:focus-visible { outline: 2px solid #10b981; outline-offset: 2px; }

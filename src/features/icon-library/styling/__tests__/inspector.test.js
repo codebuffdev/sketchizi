@@ -214,14 +214,16 @@ test("anchor rect follows pan, zoom, canvas offset and rotation", () => {
 
 test("panel exposes the specified structure and accessible, tooltipped controls", () => {
   const panel = read("components/app/IconAppearancePanel.jsx");
-  for (const text of ["Icon Appearance", "Style your selected icon", "Original", "Monochrome", "Duotone", "Primary Color", "Secondary Color", "Swap", "This icon supports color customization", "Essential"]) {
+  for (const text of ["Icon Appearance", "Style your selected icon", "Original", "Mono", "Duotone", "Primary Color", "Secondary Color", "Swap", "This icon supports color customization", "Essential"]) {
     assert.ok(panel.includes(text), `missing: ${text}`);
   }
-  for (const label of ["Reset to original", "Close Icon Appearance", "Copy ${label} hex", "${label} hex value", "${label} custom color picker", "Icon opacity", "Opacity presets"]) {
+  for (const label of ["Reset to original", "Done, lock icon appearance", "Copy ${label} hex", "${label} hex value", "${label} custom color picker", "Icon opacity", "Opacity presets"]) {
     assert.ok(panel.includes(`aria-label="${label}"`) || panel.includes(`aria-label={\`${label}\`}`), `aria-label missing: ${label}`);
   }
   assert.match(panel, /title="Reset to original"/);
-  assert.match(panel, /title="Close \(Esc\)"/);
+  assert.match(panel, /title="Done \(Esc\)"/);
+  assert.match(panel, /<span>Done<\/span>/);
+  assert.doesNotMatch(panel, /Close Icon Appearance/, "the x close button is replaced by Done");
   assert.match(panel, /title=\{copied \? "Copied" : "Copy color"\}/);
   assert.match(panel, /aria-invalid=\{invalid\}/);
   assert.match(panel, /role="tablist"/);
@@ -254,7 +256,7 @@ test("existing toolbar compatibility: one dock, no second toolbar, inspector rea
   // existing formatting controls are still there
   for (const kept of ["Shape modifiers & layers", 'label="Opacity"', "Text color", "Align"]) assert.ok(dock.includes(kept), `dock lost: ${kept}`);
   // the inspector is placed from the live selection, and the engine is reused rather than reimplemented
-  assert.match(dock, /iconScreenRect\(iconAppearance\.targetElements, appState\)/);
+  assert.match(dock, /iconScreenRect\(\[iconSingle\], appState\)/);
   const panel = read("components/app/IconAppearancePanel.jsx");
   assert.doesNotMatch(panel, /iconStyleService|svgRecolorEngine|fetch\(|XMLHttpRequest/);
 });

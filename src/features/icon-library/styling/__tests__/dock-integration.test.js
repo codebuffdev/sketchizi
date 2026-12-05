@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { deriveIconDockState, shouldAutoOpenInspector } from "../iconDockState.js";
+import { deriveIconDockState } from "../iconDockState.js";
 import { classifyElementTarget, classifySvgText, getIconTargetKind } from "../iconClassifier.js";
 import { applyIconStyleToSelection, resolveIconTargets } from "../iconCanvasAdapter.js";
 import { dataUrlToText, readIconStyle, readOriginalArtwork } from "../iconStylePersistence.js";
@@ -83,11 +83,11 @@ test("ToolOptionsDock wires Icon Appearance: hook before the early return, trigg
   const hookAt = dock.indexOf("useIconAppearance({ apiRef, selectedElements: selected");
   const earlyReturnAt = dock.indexOf("if (!isVisible && !dockPresence.mounted) return null;");
   assert.ok(hookAt > 0 && earlyReturnAt > hookAt, "hook must run on every render, before the early return");
-  assert.match(dock, /deriveIconDockState\(\{[\s\S]*hasTargets: iconAppearance\.hasTargets/);
+  assert.match(dock, /deriveIconDockState\(\{[\s\S]*hasTargets: Boolean\(iconSingle\)/);
   assert.match(dock, /\{iconSelection && <DockGroup label="Icon appearance">/);
   assert.match(dock, /aria-label="Icon appearance"[^>]*aria-haspopup="dialog"|aria-haspopup="dialog"[^>]*aria-label="Icon appearance"/);
   assert.match(dock, /role="dialog" aria-label="Icon appearance"/);
-  assert.match(dock, /<IconAppearancePanel appearance=\{iconAppearance\} onClose=\{closeIconPanel\} \/>/);
+  assert.match(dock, /<IconAppearancePanel appearance=\{iconAppearance\} onDone=\{closeIconPanel\} \/>/);
   // The popover is a portal, so it must not be treated as an outside click / Escape-clears-selection.
   assert.match(dock, /sk-icon-appearance-popover/);
 });
@@ -234,10 +234,16 @@ test("the single mounted toolbar is ToolOptionsDock; Icon Appearance is wired in
   for (const rel of ["App.jsx", "components/app/SketchiziCanvas.jsx"]) assert.doesNotMatch(read(rel), /<ContextualFormattingToolbar\b/, `${rel} must not mount a second toolbar`);
 });
 
-test("auto-open: opens on a new Essential selection unless dismissed with (x)", () => {
-  assert.equal(shouldAutoOpenInspector({ hasTargets: true, selectionChanged: true }), true);
-  assert.equal(shouldAutoOpenInspector({ hasTargets: true, selectionChanged: true, dismissed: true }), false);
-  assert.equal(shouldAutoOpenInspector({ hasTargets: false, selectionChanged: true }), false);
-  assert.equal(shouldAutoOpenInspector({ hasTargets: true, selectionChanged: false }), false);
-  assert.equal(shouldAutoOpenInspector({ hasTargets: true, selectionChanged: true, open: true }), false);
+test("insertion marks new Essential icons unlocked; the dock gates Appearance to a lone Essential icon and wires Done / Pencil", () => {
+  const ins = read("features/icon-library/iconInsertionService.js");
+  assert.match(ins, /isEssentialIconData\(element\.customData\)\) appearanceSession\.unlock\(element\.id\)/);
+  const dock = read("components/app/ToolOptionsDock.jsx");
+  assert.match(dock, /selected\.length === 1 && iconAppearance\.targetCount === 1/, "only a lone Essential icon is offered Appearance");
+  assert.match(dock, /hasTargets: Boolean\(iconSingle\)/);
+  assert.match(dock, /<IconEditTrigger rect=\{iconRect\}/);
+  assert.match(dock, /onDone=\{closeIconPanel\}/);
+  assert.doesNotMatch(dock, /shouldAutoOpenInspector|iconPanelDismissedRef/);
+  const trigger = read("components/app/IconEditTrigger.jsx");
+  assert.match(trigger, /aria-label="Edit icon appearance"/);
+  assert.match(trigger, /<button[\s\S]*?>\s*<svg[\s\S]*?<\/svg>\s*<\/button>/, "the trigger's only child is the pencil icon (no text, no badge)");
 });

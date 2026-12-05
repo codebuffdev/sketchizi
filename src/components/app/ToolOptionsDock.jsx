@@ -1,5 +1,5 @@
 import { applyStylePatch, getGridFill, stripGridKeys } from "../../features/canvas/gridFill.js";
-import { Children, isValidElement, useEffect, useMemo, useRef, useState } from "react";
+import { Children, isValidElement, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import usePresence from "../../features/hud/usePresence.js";
 import { CaptureUpdateAction, FONT_FAMILY } from "@excalidraw/excalidraw";
@@ -17,7 +17,9 @@ import { deriveIconDockState } from "../../features/icon-library/styling/iconDoc
 import { iconScreenRect } from "../../features/icon-library/styling/iconInspectorPosition.js";
 import useIconInspectorPlacement from "../../features/icon-library/styling/useIconInspectorPlacement.js";
 import IconAppearancePanel from "./IconAppearancePanel.jsx";
-import { shouldAutoOpenInspector } from "../../features/icon-library/styling/iconDockState.js";
+import { appearanceSession, shouldPanelBeOpen, shouldShowEditTrigger } from "../../features/icon-library/styling/iconAppearanceLifecycle.js";
+import useIconDirectClick from "../../features/icon-library/styling/useIconDirectClick.js";
+import IconEditTrigger from "./IconEditTrigger.jsx";
 
 // Clicking a swatch must never blur the text editor: blur fires before click and
 // collapses the highlight. Native inputs keep their default behavior.
@@ -397,10 +399,9 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const alignMenuRef = useRef(null);
   const alignPresence = usePresence(alignPopoverOpen, 130);
   const [iconPanelOpen, setIconPanelOpen] = useState(false);
-  // Set when the person closes the inspector with (x) or the Appearance pill; stops auto-open for the session.
-  const iconPanelDismissedRef = useRef(false);
   const iconTriggerRef = useRef(null);
   const iconPanelRef = useRef(null);
+  const lockIconRef = useRef(null);
   const iconPanelPresence = usePresence(iconPanelOpen, 130);
   const [opacityPopoverOpen, setOpacityPopoverOpen] = useState(false);
   const opacityPresence = usePresence(opacityPopoverOpen, 130);
@@ -551,7 +552,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     const close = (event) => {
       if (event.type === "keydown" && event.key === "Escape") {
         event.preventDefault();
-        setIconPanelOpen(false);
+        lockIconRef.current?.();
         iconTriggerRef.current?.focus();
       }
     };
@@ -575,20 +576,27 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   // return below. `hasTargets` is true only for styleable icons (library images, resource-card
   // icons, editable template icons, System Design nodes), never for ordinary shapes or text.
   const iconAppearance = useIconAppearance({ apiRef, selectedElements: selected, canvasRevision });
-  // The Icon Appearance inspector floats beside the selected icon. The anchor is re-derived from the live
-  // scene transform on every render, so it follows pan / zoom / drag and re-places itself near viewport edges.
-  const iconInspectorAnchor = iconPanelOpen && iconAppearance.hasTargets ? iconScreenRect(iconAppearance.targetElements, appState) : null;
+  // Lifecycle: a newly inserted Essential icon is UNLOCKED and its inspector opens; "Done" locks it. A locked icon
+  // never opens the inspector on select / drag / group; a direct single click shows the corner Pencil instead.
+  // Only a lone Essential icon is ever offered Appearance (never multi-selections or excluded categories).
+  useSyncExternalStore(appearanceSession.subscribe, appearanceSession.getVersion);
+  const iconSingle = selected.length === 1 && iconAppearance.targetCount === 1 ? iconAppearance.targetElements[0] : null;
+  const iconSingleId = iconSingle?.id || null;
+  const iconUnlocked = Boolean(iconSingleId && appearanceSession.isUnlocked(iconSingleId));
+  const lockIcon = () => appearanceSession.lock(iconSingleId);
+  lockIconRef.current = lockIcon;
+  const iconPanelShouldOpen = shouldPanelBeOpen({ singleId: iconSingleId, unlocked: iconUnlocked });
+  // Open exactly while the one selected Essential icon is unlocked; closes on lock, deselect or a different selection.
+  useEffect(() => { if (iconPanelOpen !== iconPanelShouldOpen) setIconPanelOpen(iconPanelShouldOpen); }, [iconPanelOpen, iconPanelShouldOpen]);
+  // The inspector floats beside the selected icon. The anchor is re-derived from the live scene transform on every
+  // render, so it follows pan / zoom / drag and re-places itself near viewport edges.
+  const iconRect = iconSingle ? iconScreenRect([iconSingle], appState) : null;
+  const iconRectRef = useRef(iconRect);
+  iconRectRef.current = iconRect;
+  const iconInspectorAnchor = iconPanelOpen ? iconRect : null;
   const iconInspectorPlacement = useIconInspectorPlacement({ open: iconPanelOpen, anchor: iconInspectorAnchor, panelRef: iconPanelRef });
-  // Selecting something with no Essential icon in it closes the inspector (and it is never offered there).
-  useEffect(() => { if (iconPanelOpen && !iconAppearance.hasTargets) setIconPanelOpen(false); }, [iconPanelOpen, iconAppearance.hasTargets]);
-  // 1-click flow: selecting an Essential icon opens the inspector beside it (unless dismissed with the x this session).
-  const autoOpenKeyRef = useRef("");
-  useEffect(() => {
-    const key = iconAppearance.hasTargets ? selectionKey : "";
-    const selectionChanged = key !== autoOpenKeyRef.current;
-    autoOpenKeyRef.current = key;
-    if (shouldAutoOpenInspector({ hasTargets: iconAppearance.hasTargets, dismissed: iconPanelDismissedRef.current, selectionChanged, open: iconPanelOpen })) setIconPanelOpen(true);
-  }, [selectionKey, iconAppearance.hasTargets]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { directClickId, dragging: iconDragging } = useIconDirectClick({ singleId: iconSingleId, getRect: () => iconRectRef.current });
+  const showIconEditTrigger = canEdit && shouldShowEditTrigger({ singleId: iconSingleId, unlocked: iconUnlocked, directClickId, dragging: iconDragging });
   const previousSelectionKeyRef = useRef(selectionKey);
   const activeTool = String(appState.activeTool?.type || "selection").toLowerCase();
   useEffect(() => {
@@ -631,7 +639,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   // `supported` is a drawing-tool list and excludes "image", which used to hide the whole dock for a
   // lone icon. See deriveIconDockState for the icon-aware visibility rules.
   const { iconSelection, iconOnlySelection, isVisible } = deriveIconDockState({
-    selected, isSelection, supported, canEdit, hasTargets: iconAppearance.hasTargets,
+    selected, isSelection, supported, canEdit, hasTargets: Boolean(iconSingle),
   });
   const dockPresence = usePresence(isVisible, 150);
   const first = selected[0] || editingTextElement;
@@ -946,11 +954,12 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   };
 
   // The Appearance pill toggles the inspector: opening re-enables auto-open, closing counts as a dismissal.
+  // The dock Palette pill toggles the lifecycle: open (unlock) <-> Done (lock + close).
   const openIconPanel = () => {
-    iconPanelDismissedRef.current = iconPanelOpen;
-    setIconPanelOpen(!iconPanelOpen);
+    if (!iconSingleId) return;
+    if (iconUnlocked) appearanceSession.lock(iconSingleId); else appearanceSession.unlock(iconSingleId);
   };
-  const closeIconPanel = () => { iconPanelDismissedRef.current = true; setIconPanelOpen(false); iconTriggerRef.current?.focus(); };
+  const closeIconPanel = () => { lockIcon(); iconTriggerRef.current?.focus(); };
 
   const setOpacityFromPointer = (event) => {
     const rect = opacityRef.current?.getBoundingClientRect();
@@ -1203,16 +1212,20 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
           </button>
           {iconPanelPresence.mounted && createPortal(
             <div ref={iconPanelRef} className={`sk-icon-appearance-popover${iconPanelPresence.closing ? " is-closing" : ""}`}
-              role="dialog" aria-label="Icon appearance" data-placement={iconInspectorPlacement?.placement} onMouseDown={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}
+              role="dialog" aria-label="Icon appearance" data-icon-appearance-ui="panel" data-placement={iconInspectorPlacement?.placement} onMouseDown={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}
               style={iconInspectorPlacement
                 ? { position: "fixed", left: iconInspectorPlacement.left, top: iconInspectorPlacement.top, maxHeight: iconInspectorPlacement.maxHeight, maxWidth: iconInspectorPlacement.maxWidth }
                 : { position: "fixed", left: 0, top: 0, visibility: "hidden" }}>
-              <IconAppearancePanel appearance={iconAppearance} onClose={closeIconPanel} />
+              <IconAppearancePanel appearance={iconAppearance} onDone={closeIconPanel} />
             </div>,
             document.querySelector(".app") || document.body,
           )}
         </div>
       </DockGroup>}
+      {showIconEditTrigger && createPortal(
+        <IconEditTrigger rect={iconRect} onEdit={() => appearanceSession.unlock(iconSingleId)} />,
+        document.querySelector(".app") || document.body,
+      )}
 
       {((showCornerRadius || showRoughness || !noLayerForTool || selected.length >= 2) && <DockGroup label="Shape modifiers & layers">
         {showCornerRadius && <DockSelect label="Corner radius" value={activeRoundness ? "rounded" : "sharp"} onChange={(value) => update({ roundness: value === "rounded" ? { type: 3 } : null })}>

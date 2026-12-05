@@ -13,8 +13,8 @@ export const DEFAULT_ICON_STYLE = Object.freeze({
 });
 
 export const ICON_COLOR_SWATCHES = Object.freeze([
-  "#0f172a", "#64748b", "#10b981", "#0d9488", "#2563eb", "#d97706", "#dc2626", "#db2777",
-]); // 8 presets: one tidy row in the inspector
+  "#e5e5e5", "#94a3b8", "#10b981", "#0d9488", "#38bdf8", "#f59e0b", "#f87171", "#2dd4bf",
+]); // 8 presets: quick-tint strip and Color palette // 8 presets: one tidy row in the inspector
 
 const HEX6 = /^#[0-9a-f]{6}$/i;
 const HEX3 = /^#[0-9a-f]{3}$/i;
