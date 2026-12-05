@@ -90,20 +90,21 @@
   z-index: 80;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 46px;
-  padding: 0 14px;
+  justify-content: center;
+  gap: 0;
+  width: 40px;
+  height: 40px;
+  padding: 0;
   box-sizing: border-box;
   border-radius: 9999px;
   font: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
   cursor: pointer;
   transition: transform 150ms var(--hud-ease-out), color 150ms ease;
 }
 .app .sk-zen-pill:hover { color: var(--hud-accent); }
 .app .sk-zen-pill:active { transform: scale(0.97); }
-.app .sk-zen-pill.is-active { color: var(--hud-accent); }
+.app .sk-zen-pill.is-active { width: 40px; color: #6ee7b7; background: #23262e !important; border-color: rgb(52 211 153 / .5) !important; }
+.app.theme-light .sk-zen-pill.is-active { color: #047857; background: #ecfdf5 !important; }
 .app .sk-zen-pill:focus-visible,
 .app .sk-zen-ai-capsule:focus-visible { outline: 2px solid var(--hud-accent); outline-offset: 2px; }
 

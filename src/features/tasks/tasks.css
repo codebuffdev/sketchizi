@@ -199,7 +199,7 @@ textarea.tm-input { height: auto; padding: 8px 10px; resize: vertical; line-heig
 /* Floating HUD: header, switcher, progress, quick-add and the Completed toggle sit over the canvas; only controls catch the pointer. */
 .tm-root.is-graph { min-height: 100vh; overflow: hidden; }
 .tm-page.is-graph { position: relative; z-index: 20; pointer-events: none; padding-bottom: 0; }
-.tm-page.is-graph :is(.tm-title-block, .tm-toolbar, .tm-seg, .tm-progress, .tm-quickadd, .tm-strip, .tm-graph-toolbar > *) { pointer-events: auto; }
+.tm-page.is-graph :is(.tm-count-pill, .tm-toolbar, .tm-seg, .tm-progress, .tm-quickadd, .tm-strip, .tm-graph-toolbar > *) { pointer-events: auto; }
 .tm-page.is-graph .tm-quickadd, .tm-page.is-graph .tm-strip { box-shadow: var(--tm-shadow); }
 .tm-zoom-pill { position: fixed; bottom: 16px; left: 16px; z-index: 30; min-width: 52px; height: 30px; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--tm-line); background: var(--tm-glass); backdrop-filter: blur(12px); color: var(--tm-ink); font: 600 12px ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; box-shadow: var(--tm-shadow); }
 .tm-zoom-pill:hover { background: var(--tm-card); }
@@ -461,3 +461,39 @@ input.sketchizi-quick-input:focus, input.sketchizi-quick-input:focus-visible { o
 .tm-notes-area { width: 100%; min-height: 84px; max-height: 360px; resize: none; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--si-line); background: var(--si-well); color: var(--tm-ink); font: inherit; font-size: 13px; line-height: 1.5; overflow-y: auto; }
 .tm-drawer-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--si-line); }
 
+
+
+/* ---- Header: Icon + Counter pill (replaces the "Tasks" heading + subtitle) ---- */
+.tm-header { align-items: center; }
+.tm-count-pill {
+  display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px;
+  border-radius: 12px; border: 1px solid var(--tm-line-strong); background: var(--tm-inset);
+  box-shadow: inset 0 1px 2px rgb(15 23 42 / .06); font: inherit; cursor: default;
+}
+.tm-count-pill-icon { flex: 0 0 auto; color: #0284c7; }
+.tm-count-pill-divider { width: 1px; height: 14px; background: var(--tm-line-strong); }
+.tm-count-pill-label { font-size: 12px; font-weight: 500; color: var(--tm-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tm-header .tm-pill-btn { height: 36px; padding: 0 14px; border-radius: 12px; font-size: 12px; }
+.tm-header .tm-pill-btn:has(kbd) { padding: 0 12px; }
+.tm-header .tm-pill-btn kbd { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+/* Dark-first surfaces */
+.tm-theme.is-dark { --tm-canvas: #0a0e17; }
+.tm-theme.is-dark .tm-root, .tm-theme.is-dark.tm-root {
+  background-color: #0a0e17;
+  background-image: radial-gradient(rgb(148 163 184 / .16) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+.tm-theme.is-dark .tm-count-pill { background: rgb(30 41 59 / .75); border-color: rgb(51 65 85 / .8); color: #cbd5e1; }
+.tm-theme.is-dark .tm-count-pill-icon { color: #38bdf8; }
+.tm-theme.is-dark .tm-count-pill-divider { background: #334155; }
+.tm-theme.is-dark .tm-count-pill-label { color: #cbd5e1; }
+.tm-theme.is-dark .tm-header .tm-pill-btn { background: #111726; border-color: rgb(51 65 85 / .7); }
+.tm-theme.is-dark .tm-header .tm-pill-btn:hover { background: #172033; }
+.tm-theme.is-dark .tm-seg { background: #111726; border-color: #1e293b; border-radius: 12px; padding: 4px; }
+.tm-theme.is-dark .tm-seg button.is-active { background: #1c2538; color: #fff; box-shadow: inset 0 0 0 1px rgb(51 65 85 / .8); }
+.tm-theme.is-dark .tm-progress-track { height: 4px; background: #1e293b; }
+.tm-theme.is-dark .tm-progress-track span { background: #38bdf8; }
+.tm-progress strong { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.tm-theme.is-dark .tm-quickadd { background: rgb(16 22 36 / .9); border-color: rgb(51 65 85 / .8); border-radius: 16px; }
+.tm-theme.is-dark .tm-completed-chip.is-visible, .tm-theme.is-dark .tm-completed-chip.is-visible:hover { background: rgb(16 185 129 / .1); border-color: rgb(16 185 129 / .3); color: #34d399; }

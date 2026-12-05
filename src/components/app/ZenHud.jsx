@@ -18,15 +18,16 @@ export default function ZenHud({ hidden = false, isZenMode, onToggleZen, aiOpen,
           className={`sk-zen-pill${isZenMode ? " is-active" : ""}`}
           onClick={onToggleZen}
           aria-pressed={isZenMode}
-          aria-label={isZenMode ? "Exit Zen mode" : "Enter Zen mode"}
-          title={isZenMode ? "Exit Zen mode (Alt+Z / Esc)" : "Zen mode (Alt+Z)"}
+          aria-label={isZenMode ? "Exit Focus Mode" : "Focus Mode"}
+          title={isZenMode ? "Exit Focus Mode" : "Focus Mode"}
         >
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            {isZenMode
-              ? <path d="M9 4v3a2 2 0 0 1-2 2H4M15 4v3a2 2 0 0 0 2 2h3M9 20v-3a2 2 0 0 0-2-2H4M15 20v-3a2 2 0 0 1 2-2h3" />
-              : <path d="M4 9V6a2 2 0 0 1 2-2h3M20 9V6a2 2 0 0 0-2-2h-3M4 15v3a2 2 0 0 0 2 2h3M20 15v3a2 2 0 0 1-2 2h-3" />}
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+            <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+            <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+            <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
           </svg>
-          <span>{isZenMode ? "Exit Zen" : "Zen"}</span>
         </button>
       </div>
       <button

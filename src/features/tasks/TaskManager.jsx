@@ -234,10 +234,15 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
 
       <main className={`tm-page is-${view}`}>
         <header className="tm-header">
-          <div className="tm-title-block">
-            <h1>Tasks</h1>
-            <p>{left} {left === 1 ? "task" : "tasks"} left{smartView !== "all" && <> · showing {SMART_VIEWS.find((v) => v.id === smartView).label}</>}</p>
-          </div>
+          <h1
+            className="tm-count-pill"
+            title={smartView !== "all" ? `Tasks · showing ${SMART_VIEWS.find((v) => v.id === smartView).label}` : "Tasks"}
+            aria-label="Tasks"
+          >
+            <ListChecks size={16} className="tm-count-pill-icon" aria-hidden="true" />
+            <span className="tm-count-pill-divider" aria-hidden="true" />
+            <span className="tm-count-pill-label" role="status" aria-live="polite" aria-atomic="true">{left} left</span>
+          </h1>
           <div className="tm-toolbar">
             <button type="button" className={`tm-pill-btn${railPinned ? " is-active" : ""}`} onClick={() => setRailPinned((p) => !p)} aria-pressed={railPinned}
               title="Show smart views: All, Today, Priority, Time-Blocked">

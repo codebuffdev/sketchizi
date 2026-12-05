@@ -396,9 +396,9 @@
   .app.canvas-first-header.sk-compact-hud .sk-map-pill,
   .app.canvas-first-header.sk-compact-hud .sk-zen-pill {
     height: var(--ch-pill-h) !important;
-    padding: 0 11px;
-    gap: 6px;
-    font-size: var(--ch-pill-font);
+    width: var(--ch-pill-h);
+    padding: 0;
+    gap: 0;
   }
   .app.canvas-first-header.sk-compact-hud .sk-map-pill svg,
   .app.canvas-first-header.sk-compact-hud .sk-zen-pill svg {

@@ -149,12 +149,14 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
     });
   }, [apiRef]);
 
+  const endDragOnBlurRef = useRef(() => {});
   const endDrag = useCallback((event) => {
     const drag = dragRef.current;
     if (!drag || (event && event.pointerId !== drag.pointerId)) return;
     window.removeEventListener("pointermove", onWindowMove, true);
     window.removeEventListener("pointerup", endDrag, true);
     window.removeEventListener("pointercancel", endDrag, true);
+    window.removeEventListener("blur", endDragOnBlurRef.current);
     dragRef.current = null;
     connectorActivity.dragId = null;
     setHint(null);
@@ -178,6 +180,9 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
     window.addEventListener("pointermove", onWindowMove, true);
     window.addEventListener("pointerup", endDrag, true);
     window.addEventListener("pointercancel", endDrag, true);
+    // Releasing outside the window or losing focus must still dismiss the angle badge.
+    endDragOnBlurRef.current = () => endDrag(null);
+    window.addEventListener("blur", endDragOnBlurRef.current);
   }, [endDrag, onWindowMove]);
 
   const deleteBend = useCallback((elementId, index) => {
@@ -218,7 +223,19 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
     window.removeEventListener("pointermove", onWindowMove, true);
     window.removeEventListener("pointerup", endDrag, true);
     window.removeEventListener("pointercancel", endDrag, true);
+    window.removeEventListener("blur", endDragOnBlurRef.current);
   }, [endDrag, onWindowMove]);
+
+  // The badge is gesture-only: a tool switch, selection change or Focus Mode toggle dismisses it.
+  const liveAppState = apiRef?.current?.getAppState?.();
+  const gestureResetKey = [
+    liveAppState?.activeTool?.type,
+    Object.keys(liveAppState?.selectedElementIds || {}).filter((id) => liveAppState.selectedElementIds[id]).join(","),
+    liveAppState?.zenModeEnabled ? "zen" : "",
+  ].join("|");
+  useEffect(() => {
+    setHint((current) => (current?.badge ? { ...current, badge: null } : current));
+  }, [gestureResetKey]);
 
   /* ---------- drawing assist: port highlight + angle badge, snap on commit ---------- */
   useEffect(() => {
@@ -227,6 +244,17 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
     if (!root) return undefined;
     let frame = 0;
     let latest = null;
+    let pointerPressed = false;
+
+    // Drop the angle / snap badge (keeps the hover port preview). Called whenever a gesture ends.
+    const clearAngleHud = () => {
+      pointerPressed = false;
+      if (frame) { cancelAnimationFrame(frame); frame = 0; }
+      setHint((current) => (current?.badge ? { ...current, badge: null } : current));
+    };
+    const onPointerDown = (event) => {
+      if (event.button === 0) pointerPressed = true;
+    };
 
     const isDrawingTool = (state) => ["arrow", "line"].includes(state?.activeTool?.type);
 
@@ -244,7 +272,11 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
       });
       drawRef.current.stickyId = snap?.shapeId ?? null;
       let badge = null;
-      if (snap) {
+      // Badge only while a gesture is live: pointer held, or a click-by-click multi-point draft in progress.
+      const gestureActive = pointerPressed || Boolean(view.state.multiElement);
+      if (!gestureActive) {
+        badge = null;
+      } else if (snap) {
         const client = toClient(view, snap.point);
         badge = { text: snap.portSnapped ? "Port Snap" : "Edge Snap", snapped: true, x: client.x, y: client.y };
       } else if (draft && LINEAR_TYPES.has(draft.type) && draft.points?.length >= 2) {
@@ -286,6 +318,7 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
       const state = api.getAppState?.();
       if (state?.multiElement || state?.newElement) return; // still drawing
       drawRef.current = { id: null, alt: false, stickyId: null };
+      clearAngleHud(); // creation committed
       const element = api.getSceneElements().find((el) => el.id === id);
       if (!element || element.isDeleted || !LINEAR_TYPES.has(element.type) || element.elbowed) return;
       const view = getView(api);
@@ -313,20 +346,32 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
         capture: CaptureUpdateAction.NEVER,
       });
     };
-    const scheduleFinalize = () => window.setTimeout(() => requestAnimationFrame(finalize), 0);
+    const scheduleFinalize = () => {
+      clearAngleHud(); // pointer released anywhere
+      window.setTimeout(() => requestAnimationFrame(finalize), 0);
+    };
     const onKeyDown = (event) => {
-      if (event.key === "Enter" || event.key === "Escape") scheduleFinalize();
+      if (event.key === "Enter" || event.key === "Escape") {
+        clearAngleHud();
+        scheduleFinalize();
+      }
     };
     const onToolLeave = () => setHint((current) => (current ? null : current));
 
+    window.addEventListener("pointerdown", onPointerDown, true);
     window.addEventListener("pointermove", onMove, true);
     window.addEventListener("pointerup", scheduleFinalize, true);
+    window.addEventListener("pointercancel", clearAngleHud, true);
+    window.addEventListener("blur", clearAngleHud);
     window.addEventListener("dblclick", scheduleFinalize, true);
     window.addEventListener("keydown", onKeyDown, true);
     root.addEventListener("pointerleave", onToolLeave);
     return () => {
+      window.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("pointermove", onMove, true);
       window.removeEventListener("pointerup", scheduleFinalize, true);
+      window.removeEventListener("pointercancel", clearAngleHud, true);
+      window.removeEventListener("blur", clearAngleHud);
       window.removeEventListener("dblclick", scheduleFinalize, true);
       window.removeEventListener("keydown", onKeyDown, true);
       root.removeEventListener("pointerleave", onToolLeave);

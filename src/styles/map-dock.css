@@ -30,7 +30,7 @@
   --map-accent-ink: var(--accent-primary);
 }
 
-/* ---------- Dock: Map left of Zen ---------- */
+/* ---------- Dock: Globe left of Focus (40px circles) ---------- */
 .app .sk-hud-dock {
   position: fixed;
   right: calc(20px + var(--safe-right, 0px));
@@ -61,7 +61,7 @@
   position: absolute;
   right: 0;
   bottom: 100%;
-  width: 230px;
+  width: 224px;
   height: 14px;
 }
 
@@ -70,9 +70,11 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 46px;
-  padding: 0 14px;
+  justify-content: center;
+  gap: 0;
+  width: 40px;
+  height: 40px;
+  padding: 0;
   box-sizing: border-box;
   border-radius: 9999px;
   background: var(--hud-bg);
@@ -112,8 +114,8 @@
   z-index: 2;
   display: flex;
   flex-direction: column;
-  width: 230px;
-  height: 154px;
+  width: 224px;
+  height: 156px;
   box-sizing: border-box;
   overflow: hidden;
   border: 1px solid var(--map-border);
@@ -143,10 +145,12 @@
   box-sizing: border-box;
   border-bottom: 1px solid var(--map-divider);
 }
-.app .sk-map-title { font-size: 11.5px; font-weight: 650; letter-spacing: 0.01em; }
+.app .sk-map-title-icon { flex: 0 0 auto; color: var(--map-accent-ink); }
+.app .sk-map-title { font-size: 10.5px; font-weight: 600; letter-spacing: 0.01em; }
 .app .sk-map-zoom {
   color: var(--map-dim);
-  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -226,6 +230,6 @@
 /* Very narrow phones: the popover is anchored to the Map pill (~110px from the
    right edge), so shrink it rather than let it run off the left side. */
 @media (max-width: 359px) {
-  .app .sk-map-popover { width: calc(100vw - 128px); }
-  .app .sk-map-wrap.is-open::after { width: calc(100vw - 128px); }
+  .app .sk-map-popover { width: calc(100vw - 112px); }
+  .app .sk-map-wrap.is-open::after { width: calc(100vw - 112px); }
 }

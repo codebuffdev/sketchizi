@@ -14,7 +14,7 @@ function isTypingTarget(target) {
 }
 
 /**
- * Bottom-right "Map" pill and its floating radar.
+ * Bottom-right icon-only Globe button and its floating Canvas Overview radar.
  *
  *  - Hover opens the radar; leaving both the pill and the radar closes it
  *    after MAP_LEAVE_GRACE_MS unless it is pinned.
@@ -118,21 +118,21 @@ export default function MapDock({
         aria-expanded={open}
         aria-controls="sk-map-popover"
         aria-keyshortcuts="M"
-        title={pinned ? "Unpin map (M)" : "Map (M) — hover to peek, click to pin"}
+        title="Canvas Overview"
+        aria-label="Canvas Overview"
       >
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M9 4 3.5 6.2v13.3L9 17.3l6 2.7 5.5-2.2V4.5L15 6.7 9 4Z" />
-          <path d="M9 4v13.3M15 6.7V20" />
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" />
+          <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+          <path d="M2 12h20" />
         </svg>
-        <span>Map</span>
-        <i className="sk-map-pin-dot" aria-hidden="true" />
       </button>
       {open && (
         <div
           id="sk-map-popover"
           className="sk-map-popover"
           role="region"
-          aria-label="Canvas map"
+          aria-label="Canvas Overview"
           data-pinned={pinned ? "true" : "false"}
         >
           <CanvasMapRadar

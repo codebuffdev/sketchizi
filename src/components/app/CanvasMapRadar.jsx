@@ -392,27 +392,30 @@ export default function CanvasMapRadar({
   return (
     <>
       <div className="sk-map-head">
-        <span className="sk-map-title">Map</span>
-        <span className="sk-map-zoom" title="Current zoom" aria-label={`Zoom ${zoomPercent} percent`}>{zoomPercent}%</span>
+        <svg className="sk-map-title-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" />
+          <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+          <path d="M2 12h20" />
+        </svg>
+        <span className="sk-map-title">Canvas Overview</span>
         <button
           type="button"
           className="sk-map-fit"
           onClick={onFit}
           disabled={isEmpty}
           title="Center and fit all content (1)"
+          aria-label={`Zoom ${zoomPercent} percent. Center and fit all content`}
           aria-keyshortcuts="1"
         >
-          <span>Fit</span>
-          <kbd>1</kbd>
+          <span className="sk-map-zoom">{zoomPercent}%</span>
         </button>
         <button
           type="button"
           className="sk-map-esc"
           onClick={onClose}
-          title="Close map (Esc)"
-          aria-label="Close map"
+          title="Close overview (Esc)"
+          aria-label="Close overview"
         >
-          <kbd>Esc</kbd>
           <span aria-hidden="true">×</span>
         </button>
       </div>

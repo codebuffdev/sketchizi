@@ -161,8 +161,8 @@ test("dock: Map sits left of Zen in the bottom-right corner with an 8px gap", ()
   assert.match(zenHud, /!isZenMode && mapProps && <MapDock/);
 });
 
-test("popover: 230x154, anchored 12px above the pill, glass surface in both themes", () => {
-  assert.match(css, /\.sk-map-popover \{[^}]*bottom: calc\(100% \+ 12px\);[^}]*width: 230px;[^}]*height: 154px;/s);
+test("popover: 224x156, anchored 12px above the pill, glass surface in both themes", () => {
+  assert.match(css, /\.sk-map-popover \{[^}]*bottom: calc\(100% \+ 12px\);[^}]*width: 224px;[^}]*height: 156px;/s);
   assert.match(css, /\.sk-map-popover \{[^}]*right: 0;/s);
   assert.match(css, /border-radius: 14px;/);
   assert.match(css, /backdrop-filter: blur\(14px\)/);
