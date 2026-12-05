@@ -33,12 +33,14 @@ test("rich formatting remains attached to the native Excalidraw text element", (
 
 test("selection-only formatting capsule uses vector icons and preserves the active range", () => {
   const capsule = read("src/components/app/NativeTextFormattingCapsule.jsx");
-  for (const label of ["Bold", "Italic", "Inline code", "Highlight", "Heading 1", "Heading 2", "Numbered list", "Bullet list", "Align text"]) {
+  for (const label of ["Bold", "Italic", "Inline code", "Highlight", "Heading 1", "Heading 2", "Numbered list", "Bullet list"]) {
     assert.ok(capsule.includes(label), label);
   }
   assert.ok(capsule.includes("savedRange.current"));
   assert.ok(capsule.includes("onMouseDown={(event) => event.preventDefault()}"));
   assert.ok(capsule.includes("createPortal"));
+  assert.doesNotMatch(capsule, /\["align",/);
+  assert.doesNotMatch(capsule, /action === "align"/);
 });
 
 test("line-start shortcuts and depth-scoped semantic lists are supported", () => {
