@@ -4,7 +4,7 @@ import { NATIVE_RICH_TEXT_HTML_KEY, NATIVE_RICH_TEXT_COLOR_KEY, sanitizeNativeRi
 import "./native-rich-text.css";
 
 export default function NativeRichTextDisplayLayer({ apiRef, canvasRootRef, canvasRevision = 0, isDarkTheme = false }) {
-  const [, setTick] = useState(0);
+  const [revision, setTick] = useState(0);
 
   useEffect(() => {
     const root = canvasRootRef?.current;
@@ -74,7 +74,7 @@ export default function NativeRichTextDisplayLayer({ apiRef, canvasRootRef, canv
         },
       }];
     });
-  }, [apiRef, canvasRootRef, canvasRevision, isDarkTheme]);
+  }, [apiRef, canvasRootRef, canvasRevision, isDarkTheme, revision]);
 
   if (!items.length) return null;
   return <div className={`sketchizi-native-rich-text-layer${isDarkTheme ? " is-dark" : " is-light"}`} aria-hidden="true">
