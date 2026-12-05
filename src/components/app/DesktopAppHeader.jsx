@@ -16,6 +16,7 @@ import { formatChapterShortLabel } from "../../features/workspace/chapterSequenc
 import { getDbSyncView } from "../../features/workspace/syncView.js";
 import { workspaceNameFromDbUri } from "../../features/workspace/tabHoverPreview.js";
 import { getActiveStorageMode, getCustomBackendConfig } from "../../services/storage/storageAdapter.js";
+import { useStorageTarget } from "../../services/storage/useStorageTarget.js";
 
 const MENU_DEFINITIONS = [
   {
@@ -448,6 +449,14 @@ export default function DesktopAppHeader({
   const isCustomPostgres = storageMode === "custom_postgres";
   const [browserOnline, setBrowserOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine !== false));
   const [retryTick, setRetryTick] = useState(0);
+  // Repository connection dot: emerald when the cloud / Postgres target is reachable or synced, amber when it is not.
+  const storageTarget = useStorageTarget();
+  const repoUsesRemote = isCustomPostgres || storageTarget.mode === "neon_cloud" || isCloudDocument;
+  const repoConnectionTone = !repoUsesRemote
+    ? null
+    : (!browserOnline || storageTarget.health.status === "unavailable")
+      ? "disconnected"
+      : (isCloudDocument || storageTarget.health.status === "connected") ? "connected" : null;
   useEffect(() => {
     const goOnline = () => setBrowserOnline(true);
     const goOffline = () => setBrowserOnline(false);
@@ -1274,7 +1283,7 @@ export default function DesktopAppHeader({
       <button
         ref={workspaceButtonRef}
         type="button"
-        className={`desktop-app-workspace-button${isCustomPostgres ? " is-db-files" : ""}${isCloudDocument ? " is-synced" : ""}${isWorkspacePopoverOpen ? " is-open" : ""}`}
+        className={`desktop-app-workspace-button is-icon-only${isCustomPostgres ? " is-db-files" : ""}${isCloudDocument ? " is-synced" : ""}${isWorkspacePopoverOpen ? " is-open" : ""}`}
         onClick={() => { setOpenMenu(null); onBeforeOpenPanel?.(); setIsWorkspacePopoverOpen((open) => !open); }}
         aria-label={isCustomPostgres ? "Open Postgres DB Files" : "Open Cloud Workspace"}
         aria-haspopup="dialog"
@@ -1282,24 +1291,27 @@ export default function DesktopAppHeader({
         title={isCustomPostgres ? "Open boards stored in Custom Postgres" : isCloudDocument ? "Cloud Workspace (Synced)" : "Cloud Workspace"}
       >
         <svg
-          width="17"
-          height="17"
+          width="16"
+          height="16"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.75"
+          strokeWidth="1.7"
           strokeLinecap="round"
           strokeLinejoin="round"
           aria-hidden="true"
         >
-          <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+          <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
+          <path d="M9.5 12.2c0-.8 1.1-1.4 2.5-1.4s2.5.6 2.5 1.4-1.1 1.4-2.5 1.4-2.5-.6-2.5-1.4Z" />
+          <path d="M9.5 12.2v2.6c0 .8 1.1 1.4 2.5 1.4s2.5-.6 2.5-1.4v-2.6" />
         </svg>
-        {isCustomPostgres && (
-          <span className="desktop-app-workspace-db-label">
-            DB Files{Array.isArray(workspaceProjects) && workspaceProjects.length > 0 ? ` · ${workspaceProjects.length}` : ""}
-          </span>
+        {repoConnectionTone && (
+          <span
+            className={`desktop-app-workspace-button-dot is-${repoConnectionTone}`}
+            data-connection={repoConnectionTone}
+            aria-hidden="true"
+          />
         )}
-        {isCloudDocument && <span className="desktop-app-workspace-button-dot" aria-hidden="true" />}
       </button>
       <WorkspaceQuickPopover
         open={isWorkspacePopoverOpen}

@@ -105,6 +105,7 @@ import "./styles/canvas-tab-hover-preview.css"; // inactive-tab hover lift + nam
 import "./styles/zen-exit-collision.css"; // Zen: hide Excalidraw's native exit pill; our Zen toggle stays fixed
 import "./styles/hamburger-always-available.css"; // hamburger trigger/drawer usable on the Todo tab and with the Map open
 import "./styles/canvas-tab-pill-redesign.css"; // active tab pill: charcoal/emerald polish + Download action
+import "./styles/ai-trigger-icon.css"; // icon-only AI Assistant trigger (extra-class selectors beat earlier HUD rules)
 import "./styles/compact-hud.css"; // compact laptop HUD + auto-fade (after every other HUD sheet)
 import "./styles/responsive-fluid.css"; // must stay the LAST stylesheet import
 
@@ -1875,6 +1876,8 @@ function App() {
   // Zen is for canvas tabs only: the Todo tab never shows the pill and can't enter Zen.
   const isTodoTabActive = String(activeWorkspaceTabId || "").startsWith("todo:");
   const isTodoTabActiveRef = useRef(false);
+  const toggleAiAskRef = useRef(toggleAiAsk);
+  toggleAiAskRef.current = toggleAiAsk;
   isTodoTabActiveRef.current = isTodoTabActive;
   const toggleZenMode = useCallback(() => { if (!isTodoTabActiveRef.current) setIsZenMode((value) => !value); }, []);
   useEffect(() => { if (isTodoTabActive) setIsZenMode(false); }, [isTodoTabActive]);
@@ -1962,6 +1965,14 @@ function App() {
 
   useEffect(() => {
     const onKeyDown = (event) => {
+      const isAiShortcut = event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && (event.code === "KeyA" || String(event.key).toLowerCase() === "a");
+      if (isAiShortcut) {
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation?.();
+        toggleAiAskRef.current?.();
+        return;
+      }
       const isZenShortcut = event.altKey && !event.ctrlKey && !event.metaKey && (event.code === "KeyZ" || String(event.key).toLowerCase() === "z");
       if (isZenShortcut) {
         event.preventDefault();
@@ -2148,16 +2159,18 @@ function App() {
       >
         <button
           type="button"
-          className={aiAskOpen ? "ai-ask-toggle active" : "ai-ask-toggle"}
+          className={aiAskOpen ? "ai-ask-toggle is-icon-only active" : "ai-ask-toggle is-icon-only"}
           onClick={() => {
             toggleAiAsk();
           }}
-          title="AI Ask"
-          aria-label="AI Ask"
+          title="AI Assistant · Alt+A"
+          aria-label="AI Assistant"
+          aria-keyshortcuts="Alt+A"
           aria-expanded={aiAskOpen}
+          data-tooltip="AI Assistant · Alt+A"
         >
           <svg className="ai-ask-toggle-sparkle" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.3l-1.9-5.5-5.6-1.9L10.1 9 12 3.5Z" /></svg>
-          <span className="ai-ask-toggle-label">AI</span>
+          {aiAskOpen ? <span className="ai-ask-toggle-dot" aria-hidden="true" /> : null}
         </button>
 
       </DesktopAppHeader>

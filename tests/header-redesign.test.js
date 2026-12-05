@@ -37,7 +37,7 @@ test("Tool control is placed beside command search, outside the feature action g
 test("AI Ask remains accessible and Architecture Validation entry points are gone", async () => {
   const app = await read("../src/App.jsx");
   const registry = await read("../src/features/commands/commandRegistry.js");
-  assert.match(app, /aria-label="AI Ask"/);
+  assert.match(app, /aria-label="AI Assistant"/);
   assert.doesNotMatch(app, /ArchitectureValidationPanel/);
   assert.doesNotMatch(registry, /review\.architecture|architecture-validation/);
   assert.match(app, /const moreToolsToggle = collaborationCanEdit \?/);

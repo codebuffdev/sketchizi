@@ -9,7 +9,7 @@ async function openAi(qa) {
   const page = qa.page;
   // ?aiAsk=1 is the app's own deep link (App.jsx); fall back to the toggle control.
   if (await isVisible(page, SEL.aiPanel, 6000)) return true;
-  return openOrGap(qa, "AI Ask", { selector: SEL.aiPanel, controls: [SEL.aiToggle, "button[aria-label='AI Ask']"] });
+  return openOrGap(qa, "AI Ask", { selector: SEL.aiPanel, controls: [SEL.aiToggle, "button[aria-label='AI Assistant']"] });
 }
 
 test.describe("I · AI Ask", () => {

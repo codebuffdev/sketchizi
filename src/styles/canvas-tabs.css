@@ -1662,16 +1662,3 @@ html[data-sketchizi-theme="dark"] .app .canvas-tab-rename-input::selection,
   background: currentColor;
   flex: 0 0 auto;
 }
-
-/* Top-right DB Files button label when Custom Postgres is active */
-.app.canvas-first-header .desktop-app-workspace-button.is-db-files {
-  width: auto !important;
-  min-width: 36px;
-  padding: 0 10px !important;
-  gap: 6px;
-}
-.desktop-app-workspace-db-label {
-  font-size: 11.5px;
-  font-weight: 600;
-  white-space: nowrap;
-}

@@ -1,0 +1,152 @@
+/* Top-right AI Assistant trigger: icon-only 36px square, charcoal + emerald.
+   Loaded after the other header sheets; selectors out-rank their
+   `.ai-ask-toggle` rules (several of which use !important). */
+.app.canvas-first-header .desktop-app-global-ai-control .ai-ask-toggle.is-icon-only,
+.app.canvas-first-header .desktop-app-top-controls .ai-ask-toggle.is-icon-only,
+.app.canvas-first-header.sk-compact-hud .desktop-app-top-controls .ai-ask-toggle.is-icon-only,
+.app.canvas-first-header .desktop-app-header-right-rail .ai-ask-toggle.is-icon-only {
+  position: relative !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 36px !important;
+  width: 36px !important;
+  min-width: 36px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  border-radius: 12px !important;
+  border: 1px solid #262D3A !important;
+  background: #14181F !important;
+  color: #cbd5e1 !important;
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 30%), 0 4px 6px -4px rgb(0 0 0 / 30%) !important;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease !important;
+}
+
+.app.canvas-first-header .desktop-app-global-ai-control .ai-ask-toggle.is-icon-only:hover,
+.app.canvas-first-header .desktop-app-top-controls .ai-ask-toggle.is-icon-only:hover,
+.app.canvas-first-header.sk-compact-hud .desktop-app-top-controls .ai-ask-toggle.is-icon-only:hover {
+  background: #1B212C !important;
+  border-color: #343E50 !important;
+  color: #34d399 !important;
+}
+
+.app.canvas-first-header .desktop-app-global-ai-control .ai-ask-toggle.is-icon-only.active,
+.app.canvas-first-header .desktop-app-global-ai-control .ai-ask-toggle.is-icon-only.active:hover,
+.app.canvas-first-header .desktop-app-top-controls .ai-ask-toggle.is-icon-only.active,
+.app.canvas-first-header .desktop-app-top-controls .ai-ask-toggle.is-icon-only.active:hover {
+  background: #102A22 !important;
+  border-color: #1E5241 !important;
+  color: #34D399 !important;
+}
+
+.app.canvas-first-header .ai-ask-toggle.is-icon-only .ai-ask-toggle-sparkle {
+  display: block !important;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  color: currentColor !important;
+}
+
+/* Status dot: top-right corner while the panel is open. */
+.ai-ask-toggle.is-icon-only .ai-ask-toggle-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #34d399;
+  pointer-events: none;
+}
+
+/* Custom dark tooltip (native `title` stays as the fallback). */
+.ai-ask-toggle.is-icon-only[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  padding: 5px 9px;
+  border: 1px solid #262D3A;
+  border-radius: 8px;
+  background: #0E1117;
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 8px 20px rgb(0 0 0 / 40%);
+  opacity: 0;
+  transform: translateY(-2px);
+  pointer-events: none;
+  transition: opacity 120ms ease, transform 120ms ease;
+  z-index: 1400;
+}
+.ai-ask-toggle.is-icon-only[data-tooltip]:hover::after,
+.ai-ask-toggle.is-icon-only[data-tooltip]:focus-visible::after {
+  opacity: 1;
+  transform: translateY(0);
+  transition-delay: 350ms;
+}
+@media (hover: none) {
+  .ai-ask-toggle.is-icon-only[data-tooltip]::after { display: none; }
+}
+
+/* ---------- Saved Canvas Repository ("DB Files") trigger ----------
+   Icon-only 36px squircle matching the AI Assistant button. */
+.app.canvas-first-header .desktop-app-top-controls .desktop-app-workspace-button.is-icon-only,
+.app.canvas-first-header .desktop-app-top-controls .desktop-app-workspace-button.is-icon-only.is-db-files,
+.app.canvas-first-header.sk-compact-hud .desktop-app-top-controls .desktop-app-workspace-button.is-icon-only {
+  position: relative !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 36px !important;
+  width: 36px !important;
+  min-width: 36px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  border-radius: 12px !important;
+  border: 1px solid #262D3A !important;
+  background: #14181F !important;
+  color: #cbd5e1 !important;
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 30%), 0 4px 6px -4px rgb(0 0 0 / 30%) !important;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease !important;
+}
+.app.canvas-first-header .desktop-app-top-controls .desktop-app-workspace-button.is-icon-only:hover,
+.app.theme-dark.canvas-first-header .desktop-app-top-controls .desktop-app-workspace-button.is-icon-only:hover {
+  background: #1B212C !important;
+  border-color: #343E50 !important;
+  color: #34d399 !important;
+}
+.app.canvas-first-header .desktop-app-top-controls .desktop-app-workspace-button.is-icon-only.is-open,
+.app.canvas-first-header .desktop-app-top-controls .desktop-app-workspace-button.is-icon-only.is-open:hover,
+.app.theme-dark.canvas-first-header .desktop-app-top-controls .desktop-app-workspace-button.is-icon-only.is-open {
+  background: #102A22 !important;
+  border-color: #1E5241 !important;
+  color: #34D399 !important;
+}
+.app.canvas-first-header .desktop-app-top-controls .desktop-app-workspace-button.is-icon-only svg {
+  display: block;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+}
+
+/* Connection dot: 6px, top-right corner. */
+.app.canvas-first-header .desktop-app-workspace-button.is-icon-only .desktop-app-workspace-button-dot {
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  box-shadow: none;
+  background: #34d399;
+}
+.app.canvas-first-header .desktop-app-workspace-button.is-icon-only .desktop-app-workspace-button-dot.is-disconnected {
+  background: #fbbf24;
+}
