@@ -19,12 +19,16 @@ export default function NativeRichTextDisplayLayer({ apiRef, canvasRootRef, canv
     observer?.observe(root);
     window.addEventListener("resize", schedule);
     window.addEventListener("scroll", schedule, true);
+    window.addEventListener("wheel", schedule, { passive: true });
+    window.addEventListener("pointermove", schedule, { passive: true });
     return () => {
       if (frame) cancelAnimationFrame(frame);
       if (typeof unsubscribe === "function") unsubscribe();
       observer?.disconnect();
       window.removeEventListener("resize", schedule);
       window.removeEventListener("scroll", schedule, true);
+      window.removeEventListener("wheel", schedule);
+      window.removeEventListener("pointermove", schedule);
     };
   }, [apiRef, canvasRootRef]);
 
