@@ -240,7 +240,7 @@ export default function CanvasRichTextLayer({ canvasRootRef, apiRef, canEdit = t
       const top = (box.y + camera.scrollY) * camera.zoom;
       const active = activeId === box.id;
       return <div key={box.id} className={`canvas-rich-text-item accent-${box.accent} ${active ? "is-active" : ""} ${hoverId === box.id ? "is-hovered" : ""}`}
-        style={{ left, top, width: box.width * camera.zoom }} onMouseEnter={() => setHoverId(box.id)} onMouseLeave={() => setHoverId(null)}>
+        style={{ left, top, width: box.width * camera.zoom, fontSize: `${16 * camera.zoom}px` }} onMouseEnter={() => setHoverId(box.id)} onMouseLeave={() => setHoverId(null)}>
         {(active || hoverId === box.id) && <div className="canvas-rich-text-microbar" contentEditable={false}>
           <button title="Drag to move" className="canvas-rich-text-grip" onPointerDown={(event) => { event.preventDefault(); setDrag({ id: box.id, x: box.x, y: box.y, startX: event.clientX, startY: event.clientY }); }}><span aria-hidden="true">⠿</span><small>{Math.round(box.width)}px</small></button>
           <div className="canvas-rich-text-swatches">{swatches.map((swatch) => <button key={swatch.id} title={swatch.label} aria-label={swatch.label} className={`swatch swatch-${swatch.id} ${box.accent === swatch.id ? "selected" : ""}`} onClick={() => patch(box.id, { accent: swatch.id })} />)}</div>
