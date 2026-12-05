@@ -776,6 +776,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
       neverCapture: CaptureUpdateAction.NEVER,
     });
+    if (isText && "strokeColor" in effectivePatch) window.dispatchEvent(new Event("sketchizi:text-runs-changed"));
     rememberStyle(stripGridKeys(effectivePatch));
   };
 
