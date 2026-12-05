@@ -279,7 +279,7 @@ export function useDocumentPersistence({
     const document = createCloudDocument({
       api,
       elements,
-      appState: appState || api.getAppState?.() || {},
+      appState: currentAppState,
       metadata: documentMetadataRef.current,
       // Storyboards tabs record their mode so a reload reopens them as Storyboards.
       tab: canvasTabsRef.current.find((tab) => tab.id === activeCanvasIdRef.current) || null,
