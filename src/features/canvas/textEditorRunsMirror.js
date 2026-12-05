@@ -20,7 +20,7 @@
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { baseColorOf, compactRuns, getElementRuns, runsForText, setElementRuns } from "./textRuns.js";
 import { getOffsets, readModel, renderRuns, setOffsets } from "./runsDom.js";
-import { NATIVE_RICH_TEXT_HTML_KEY, NATIVE_RICH_TEXT_COLOR_KEY, sanitizeNativeRichTextHtml, plainTextFromRichHtml } from "./nativeRichTextHtml.js";
+import { NATIVE_RICH_TEXT_HTML_KEY, NATIVE_RICH_TEXT_COLOR_KEY, sanitizeNativeRichTextHtml, plainTextFromRichHtml, normalizeNativeRichTextDom } from "./nativeRichTextHtml.js";
 
 export const TEXT_RUNS_CHANGED_EVENT = "sketchizi:text-runs-changed";
 export const RUNS_EDITOR_CLASS = "sketchizi-runs-editor";
@@ -126,6 +126,7 @@ export function attachTextRunsEditor({ apiRef }) {
     Object.assign(ce.style, {
       height: "auto", minHeight: computed.height, margin: "0", border: "0", padding: "0", overflow: "visible",
       color: richColor || computed.color, background: "transparent",
+      filter: richColor && isDark() ? DARK_FILTER : "none",
     });
     session.observer?.takeRecords();
   }
@@ -140,6 +141,7 @@ export function attachTextRunsEditor({ apiRef }) {
     const richHtml = element?.customData?.[NATIVE_RICH_TEXT_HTML_KEY];
     if (richHtml && plainTextFromRichHtml(richHtml) === text) {
       ce.innerHTML = sanitizeNativeRichTextHtml(richHtml);
+      normalizeNativeRichTextDom(ce);
       ce.dataset.skRichEnabled = "1";
     } else {
       delete ce.dataset.skRichEnabled;
@@ -164,6 +166,8 @@ export function attachTextRunsEditor({ apiRef }) {
   function onCeInput() {
     if (!session || session.formattingShortcut) return;
     const { textarea, ce } = session;
+    const alreadyRich = ce.dataset.skRichEnabled === "1" || Boolean(editingElement()?.customData?.[NATIVE_RICH_TEXT_HTML_KEY]);
+    if (alreadyRich) normalizeNativeRichTextDom(ce);
     session.formattingShortcut = true;
     const appliedShortcut = applyLiveBlockShortcut(ce);
     session.formattingShortcut = false;
@@ -175,7 +179,7 @@ export function attachTextRunsEditor({ apiRef }) {
     }
     const model = readModel(ce);
     const richEnabled = ce.dataset.skRichEnabled === "1" || Boolean(editingElement()?.customData?.[NATIVE_RICH_TEXT_HTML_KEY]);
-    const text = richEnabled ? plainTextFromRichHtml(ce.innerHTML) : model.text;
+    const text = model.text;
     const runs = model.runs;
     const offsets = getOffsets(ce);
     textarea.value = text;
@@ -309,6 +313,7 @@ export function attachTextRunsEditor({ apiRef }) {
     const initialHtml = initialElement?.customData?.[NATIVE_RICH_TEXT_HTML_KEY];
     if (initialHtml && plainTextFromRichHtml(initialHtml) === textarea.value) {
       ce.innerHTML = sanitizeNativeRichTextHtml(initialHtml);
+      normalizeNativeRichTextDom(ce);
       ce.dataset.skRichEnabled = "1";
     } else {
       renderRuns(ce, runsForText(initialElement || { originalText: textarea.value }, textarea.value), { darkFilter: isDark() ? DARK_FILTER : "" });
@@ -348,8 +353,9 @@ export function attachTextRunsEditor({ apiRef }) {
 
   const onChanged = () => {
     if (!session) return;
+    syncStyles();
     renderFromElement();
-    requestAnimationFrame(() => renderFromElement()); // the scene update re-renders the editor on the next frame
+    requestAnimationFrame(() => { syncStyles(); renderFromElement(); }); // scene updates can change font or rich-text color
   };
 
   window.addEventListener("blur", onWindowBlur, true);
