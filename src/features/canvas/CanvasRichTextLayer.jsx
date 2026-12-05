@@ -77,6 +77,7 @@ export default function CanvasRichTextLayer({ canvasRootRef, apiRef, canEdit = t
 
   const persist = useCallback((next) => {
     const normalized = normalizeCanvasRichTextBoxes(next);
+    boxesRef.current = normalized;
     setBoxes(normalized);
     apiRef?.current?.updateScene?.({ appState: { [STORAGE_KEY]: normalized }, captureUpdate: "IMMEDIATELY" });
   }, [apiRef]);
@@ -261,6 +262,7 @@ export default function CanvasRichTextLayer({ canvasRootRef, apiRef, canEdit = t
             if (event.key === "Tab") { event.preventDefault(); document.execCommand(event.shiftKey ? "outdent" : "indent", false); handleInput(box); }
           }}
           onBlur={(event) => {
+            if (!boxesRef.current.some((item) => item.id === box.id)) return;
             const html = sanitizeCanvasRichTextHtml(event.currentTarget.innerHTML);
             patch(box.id, { html, text: plainText(html) });
             window.setTimeout(() => { if (!canvasRootRef.current?.contains(document.activeElement)) setActiveId(null); }, 0);
