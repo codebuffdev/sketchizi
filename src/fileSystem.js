@@ -63,23 +63,6 @@ export function displayName(name) {
 
 // ---- serialization --------------------------------------------------------
 
-// Canvas rich notes are Sketchizi-specific document data. Keep their
-// stable fields in both Sketchizi and Excalidraw-compatible JSON appState.
-function normalizeRichTextCanvasBoxes(value) {
-  if (!Array.isArray(value)) return [];
-  return value.filter((box) => box && typeof box.id === "string").map((box) => ({
-    id: box.id,
-    x: Number.isFinite(Number(box.x)) ? Number(box.x) : 0,
-    y: Number.isFinite(Number(box.y)) ? Number(box.y) : 0,
-    width: Math.max(210, Math.min(720, Number(box.width) || 320)),
-    fontStyle: box.fontStyle === "sketch" ? "sketch" : "sans",
-    accent: ["open", "emerald", "amber", "sky"].includes(box.accent) ? box.accent : "open",
-    html: typeof box.html === "string" ? box.html : "",
-    text: typeof box.text === "string" ? box.text : "",
-  }));
-}
-
-
 export function getDrawingFormat(nameOrFormat = "excalidraw") {
   const value = String(nameOrFormat || "").toLowerCase();
   return value === "sketchizi" || value.endsWith(SKETCHIZI_EXTENSION) ? "sketchizi" : "excalidraw";
@@ -114,7 +97,6 @@ export function serializeDrawing({ elements, appState, files, format = "excalidr
       currentItemFontFamily: normalizeFontFamilyId(appState?.currentItemFontFamily) ?? DEFAULT_FONT_FAMILY_ID,
       gridSize: appState?.gridSize,
       gridStep: appState?.gridStep,
-      sketchiziRichTextBoxes: normalizeRichTextCanvasBoxes(appState?.sketchiziRichTextBoxes),
     },
     files: savedFiles,
   };
@@ -178,7 +160,6 @@ export function parseDrawing(text) {
     currentItemFontFamily: normalizeFontFamilyId(saved.currentItemFontFamily) ?? undefined,
     gridSize: saved.gridSize,
     gridStep: saved.gridStep,
-    sketchiziRichTextBoxes: normalizeRichTextCanvasBoxes(saved.sketchiziRichTextBoxes),
   };
   if (appState.viewBackgroundColor === undefined) delete appState.viewBackgroundColor;
   if (appState.currentItemFontFamily === undefined) delete appState.currentItemFontFamily;
