@@ -257,14 +257,13 @@ export function useDocumentPersistence({
     // scene. Never let that snapshot replace a non-empty cloud document.
     // Keep any already queued non-empty save intact when an empty callback
     // arrives during restoration.
-    const currentAppState = appState || apiRef.current.getAppState?.() || {};
-    if (!hasCloudSceneChange(elements, currentAppState)) return;
+    if (!hasCloudSceneChange(elements)) return;
     // Scroll, zoom and selection also fire onChange. Only a structural change
     // (elements / files) may start a cloud save; otherwise the save queue churns
     // and risks racing itself into a false revision conflict.
     const guardId = cloudSessionRef.current.diagramId;
     const guardFiles = apiRef.current?.getFiles?.() || {};
-    const fingerprint = sceneFingerprint(elements, guardFiles, currentAppState);
+    const fingerprint = sceneFingerprint(elements, guardFiles);
     const known = cloudFingerprintsRef.current.get(guardId) || {};
     if (!cloudManualSaveRequestedRef.current && (fingerprint === known.queued || fingerprint === known.saved)) return;
     cloudFingerprintsRef.current.set(guardId, { ...known, queued: fingerprint });
@@ -279,12 +278,12 @@ export function useDocumentPersistence({
     const document = createCloudDocument({
       api,
       elements,
-      appState: currentAppState,
+      appState: appState || api.getAppState?.() || {},
       metadata: documentMetadataRef.current,
       // Storyboards tabs record their mode so a reload reopens them as Storyboards.
       tab: canvasTabsRef.current.find((tab) => tab.id === activeCanvasIdRef.current) || null,
       // Deleting every element of an existing cloud diagram is a real edit.
-      allowEmpty: allowsEmptyCloudSave(elements, currentAppState),
+      allowEmpty: allowsEmptyCloudSave(elements),
     });
     if (cloudSaveTimerRef.current) window.clearTimeout(cloudSaveTimerRef.current);
     cloudSaveTimerRef.current = window.setTimeout(() => {
@@ -352,10 +351,10 @@ export function useDocumentPersistence({
           const remoteRevision = remoteDiagram.revision ?? latest?.revision ?? latest?.version;
           const liveApi = apiRef.current;
           const localFingerprint = sceneFingerprint(
-            liveApi?.getSceneElementsIncludingDeleted?.() || [], liveApi?.getFiles?.() || {}, liveApi?.getAppState?.() || {},
+            liveApi?.getSceneElementsIncludingDeleted?.() || [], liveApi?.getFiles?.() || {},
           );
           const verdict = classifyConflict({
-            remoteFingerprint: sceneFingerprint(remoteDocument.elements, remoteDocument.files || {}, remoteDocument.appState || {}),
+            remoteFingerprint: sceneFingerprint(remoteDocument.elements, remoteDocument.files || {}),
             attemptedFingerprint: fingerprint,
             savedFingerprint: known.saved,
             localFingerprint,
@@ -370,11 +369,11 @@ export function useDocumentPersistence({
           if (verdict === "reload" && liveApi?.updateScene) {
             const restored = restoreElements(remoteDocument.elements, null, { repairBindings: true });
             const hydrated = hydrateFilesSync(liveApi, restored, remoteDocument.files || {});
-            liveApi.updateScene({ elements: hydrated.elements, appState: sanitizeCloudAppState(remoteDocument.appState || {}), captureUpdate: CaptureUpdateAction.NEVER });
+            liveApi.updateScene({ elements: hydrated.elements, captureUpdate: CaptureUpdateAction.NEVER });
             session.revision = remoteRevision ?? session.revision;
             cloudFingerprintsRef.current.set(session.diagramId, {
-              saved: sceneFingerprint(restored, remoteDocument.files || {}, remoteDocument.appState || {}),
-              queued: sceneFingerprint(restored, remoteDocument.files || {}, remoteDocument.appState || {}),
+              saved: sceneFingerprint(restored, remoteDocument.files || {}),
+              queued: sceneFingerprint(restored, remoteDocument.files || {}),
             });
             setCloudSaveState({ state: "saved", error: "", lastSavedAt: Date.now() });
             return;
@@ -527,7 +526,7 @@ export function useDocumentPersistence({
       if (hydrated.missing.length) hydrateMissingFromCache(api, hydrated.missing).catch(() => {});
       cloudRevisionRegistryRef.current.note(session.diagramId, session.revision);
       {
-        const loadedFp = sceneFingerprint(elements, document.files || {}, document.appState || {});
+        const loadedFp = sceneFingerprint(elements, document.files || {});
         cloudFingerprintsRef.current.set(session.diagramId, { saved: loadedFp, queued: loadedFp });
       }
       setCloudConflictDismissed(false);
