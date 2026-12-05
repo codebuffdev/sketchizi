@@ -5,10 +5,9 @@ import { readFile } from "node:fs/promises";
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
 test("opening a workspace diagram persists its last-opened timestamp before navigation", async () => {
-  const dashboard = await read("../src/features/workspace/WorkspaceDashboard.jsx");
-  assert.match(dashboard, /await workspaceClient\.updateDiagram\(d\.id, \{ lastOpenedAt: usedAt \}\)/);
-  assert.match(dashboard, /await workspaceClient\.updateDiagram[\s\S]*window\.location\.assign/);
-  assert.match(dashboard, /sortWorkspaceRecentlyUsed/);
+  const tabs = await read("../src/hooks/useWorkspaceTabs.js");
+  assert.match(tabs, /workspaceClient\.updateDiagram\(diagram\.id, \{ lastOpenedAt: usedAt \}\)/);
+  assert.match(tabs, /workspaceClient\.updateDiagram\(diagram\.id[\s\S]*window\.location\.assign\(buildChapterEditorUrl/);
 });
 
 test("duplicate-name normalization collapses repeated whitespace and case", async () => {

@@ -96,7 +96,7 @@ test("command registry groups engineering actions", async () => {
   assert.doesNotMatch(registry, /Export Diagram \/ YAML \/ PNG|export\.diagram-yaml-png/);
 });
 
-test("header Workspace icon button toggles a quick popover instead of jumping to /workspace", async () => {
+test("header Workspace icon button toggles a quick popover instead of navigating away", async () => {
   const header = await read("src/components/app/DesktopAppHeader.jsx");
   const popover = await read("src/components/app/WorkspaceQuickPopover.jsx");
   const app = await read("src/App.jsx");
@@ -114,8 +114,8 @@ test("header Workspace icon button toggles a quick popover instead of jumping to
   assert.match(popover, /Switch chapters without leaving the editor/);
   assert.match(popover, /\+ New chapter in \{project\?\.name\}/);
   assert.match(popover, /formatChapterLabel\(chapter\.chapterNumber\)/);
-  // App: only the explicit Full View goes to /workspace; chapters open in the editor.
-  assert.match(app, /onOpenFullWorkspace=\{openCloudWorkspace\}/);
+  // The Dashboard opens as an in-app overlay owned by the header; chapters open in the editor.
+  assert.match(header, /onOpenDashboard=\{\(\) => \{ void openDashboardOverlay\(\); \}\}/);
   assert.match(app, /onOpenWorkspaceDiagram=\{openWorkspaceDiagram\}/);
   assert.match(app, /onCreateWorkspaceChapter=\{createWorkspaceChapter\}/);
   assert.match(css, /\.workspace-popover \{[\s\S]*?border-radius: 16px;/);

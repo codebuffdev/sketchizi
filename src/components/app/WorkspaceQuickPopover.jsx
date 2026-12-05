@@ -39,7 +39,7 @@ export default function WorkspaceQuickPopover({
   onClose,
   onOpenDiagram,
   onCreateChapter,
-  onOpenFullWorkspace,
+  onOpenDashboard,
   isAuthenticated,
   authUser = null,
   onOpenSignIn,
@@ -425,7 +425,7 @@ export default function WorkspaceQuickPopover({
         <div className="workspace-popover-topbar" title="Switch chapters without leaving the editor">
           <span className="workspace-popover-title"><span className="workspace-popover-dot" aria-hidden="true">●</span> {storageMode === "custom_postgres" ? "Postgres Files" : "Cloud Workspace"}</span>
           {authState !== "anon" && (
-            <button type="button" className="workspace-popover-full" aria-label="Open Dashboard" title="Open Dashboard" onClick={() => { onClose?.(); onOpenFullWorkspace?.(); }}>Dashboard ↗</button>
+            <button type="button" className="workspace-popover-full" aria-label="Open Dashboard" title="Open Dashboard" onClick={() => { onClose?.(); onOpenDashboard?.(); }}>Dashboard ↗</button>
           )}
         </div>
         {body}
@@ -457,7 +457,7 @@ export default function WorkspaceQuickPopover({
         {query && (
           <button type="button" className="workspace-popover-esc" aria-label="Clear search" onClick={() => { setQuery(""); inputRef.current?.focus(); }}>Esc</button>
         )}
-        <button type="button" className="workspace-popover-full" aria-label="Open Dashboard" title="Open Dashboard" onClick={() => { onClose?.(); onOpenFullWorkspace?.(); }}>Dashboard ↗</button>
+        <button type="button" className="workspace-popover-full" aria-label="Open Dashboard" title="Open Dashboard" onClick={() => { onClose?.(); onOpenDashboard?.(); }}>Dashboard ↗</button>
       </div>
 
       <div className="workspace-popover-split">

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import CanvasPages from "../../features/pages/CanvasPages.jsx";
 import CanvasTabs from "./CanvasTabs.jsx";
@@ -17,6 +17,8 @@ import { getDbSyncView } from "../../features/workspace/syncView.js";
 import { workspaceNameFromDbUri } from "../../features/workspace/tabHoverPreview.js";
 import { getActiveStorageMode, getCustomBackendConfig } from "../../services/storage/storageAdapter.js";
 import { useStorageTarget } from "../../services/storage/useStorageTarget.js";
+import { fetchCurrentUser } from "../../features/auth/authClient.js";
+import { DASHBOARD_RETURN_URL, consumeDashboardDeepLink, subscribeDashboardRequests } from "../../features/workspace/dashboardOpenState.js";
 
 const MENU_DEFINITIONS = [
   {
@@ -220,7 +222,6 @@ export default function DesktopAppHeader({
   canvasMode = "infinite",
   onGridStyleChange,
   openCommandPalette,
-  onOpenFullWorkspace,
   onOpenWorkspaceDiagram,
   onCreateWorkspaceChapter,
   isAuthenticated,
@@ -478,8 +479,37 @@ export default function DesktopAppHeader({
     _tick: retryTick,
   });
   const [isWorkspacePopoverOpen, setIsWorkspacePopoverOpen] = useState(false);
-  // Full-screen Postgres Workspace Dashboard (DB Files mode only); the popover's "Dashboard ↗" opens it instead of navigating to /workspace.
-  const [isPostgresDashboardOpen, setIsPostgresDashboardOpen] = useState(false);
+  // The full-screen Dashboard is the one place to browse Cloud / Postgres files. It is an overlay, so the
+  // canvas and every open tab stay mounted. The popover's "Dashboard ↗", the startup chooser's "Open Cloud
+  // File", the Cloud Files menu tile and the cloud status bar all end up here via requestOpenDashboard().
+  const [isDashboardOpen, setIsDashboardOpen] = useState(false);
+  const openDashboardOverlay = useCallback(async () => {
+    // Cloud storage is account-bound: anonymous visitors get the shared sign-in dialog and return to the
+    // Dashboard afterwards. Custom Postgres (dev mode) has no account, so it opens directly.
+    if (!isCustomPostgres) {
+      try {
+        const { authenticated } = await fetchCurrentUser();
+        if (!authenticated) {
+          window.dispatchEvent(new CustomEvent("sketchizi:auth-required", {
+            detail: {
+              message: "Sign in to open your Dashboard. Your projects and diagrams are saved to your account.",
+              returnTo: DASHBOARD_RETURN_URL,
+            },
+          }));
+          return;
+        }
+      } catch {
+        // Sign-in status is unreachable: open anyway; the Dashboard reports the connection problem itself.
+      }
+    }
+    onBeforeOpenPanel?.();
+    setIsDashboardOpen(true);
+  }, [isCustomPostgres, onBeforeOpenPanel]);
+  const openDashboardOverlayRef = useRef(openDashboardOverlay);
+  openDashboardOverlayRef.current = openDashboardOverlay;
+  useEffect(() => subscribeDashboardRequests(() => { void openDashboardOverlayRef.current(); }), []);
+  // `/?dashboard=1` (OAuth return, legacy /workspace links) opens the Dashboard once on load.
+  useEffect(() => { if (consumeDashboardDeepLink()) void openDashboardOverlayRef.current(); }, []);
   const workspaceButtonRef = useRef(null);
   const activeWorkspaceTab = canvasTabs.find((tab) => tab.id === activeCanvasId);
   const activeIsTodoTab = Boolean(activeWorkspaceTab?.isTodoTab);
@@ -1322,22 +1352,20 @@ export default function DesktopAppHeader({
         onClose={() => setIsWorkspacePopoverOpen(false)}
         onOpenDiagram={onOpenWorkspaceDiagram}
         onCreateChapter={onCreateWorkspaceChapter}
-        onOpenFullWorkspace={isCustomPostgres ? () => setIsPostgresDashboardOpen(true) : onOpenFullWorkspace}
+        onOpenDashboard={() => { void openDashboardOverlay(); }}
         isAuthenticated={isAuthenticated}
         authUser={authUser}
         onOpenSignIn={onOpenSignIn}
         onOpenLocalDrafts={onOpenLocalDrafts}
         workspaceProjects={workspaceProjects}
       />
-      {isCustomPostgres && (
-        <PostgresWorkspaceDashboard
-          open={isPostgresDashboardOpen}
-          onClose={() => setIsPostgresDashboardOpen(false)}
-          onOpenChapter={(project, chapter) => { setIsPostgresDashboardOpen(false); return onOpenWorkspaceDiagram?.(project, chapter); }}
-          activeProjectId={activeCloudProjectId}
-          activeChapterId={activeCloudDiagramId}
-        />
-      )}
+      <PostgresWorkspaceDashboard
+        open={isDashboardOpen}
+        onClose={() => setIsDashboardOpen(false)}
+        onOpenChapter={(project, chapter) => { setIsDashboardOpen(false); return onOpenWorkspaceDiagram?.(project, chapter); }}
+        activeProjectId={activeCloudProjectId}
+        activeChapterId={activeCloudDiagramId}
+      />
       <div className="desktop-app-global-ai-control">{children}</div>
       </div>
     </>

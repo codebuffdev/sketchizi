@@ -7,7 +7,7 @@ import { getWorkspaceModeIconMarkup } from "../workspace/WorkspaceModeIcon.jsx";
 export function useNativeSketchiziMenu({
   apiRef,
   fileActionsRef,
-  openCloudWorkspace,
+  openDashboard,
   currentFolder,
   currentFolderFiles,
   recentFiles,
@@ -272,7 +272,7 @@ export function useNativeSketchiziMenu({
 <div class="sketchizi-ws-tiles" role="group" aria-label="Workspace actions">
 <button type="button" class="sketchizi-ws-tile" data-sketchizi-canvas-mode="infinite" aria-pressed="false"><span class="sketchizi-ws-tile-icon is-canvas" aria-hidden="true">${getWorkspaceModeIconMarkup("canvas")}</span><span class="sketchizi-ws-tile-label">Canvas</span></button>
 <button type="button" class="sketchizi-ws-tile" data-sketchizi-canvas-mode="pages" aria-pressed="false"><span class="sketchizi-ws-tile-icon is-pages" aria-hidden="true">${getWorkspaceModeIconMarkup("pages")}</span><span class="sketchizi-ws-tile-label">Pages</span></button>
-<button type="button" class="sketchizi-ws-tile" data-sketchizi-open-workspace><span class="sketchizi-ws-tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 16.5a3.5 3.5 0 0 0-3.7-3.5 5.5 5.5 0 0 0-10.6-1.3A3.8 3.8 0 0 0 6.5 19H19a3 3 0 0 0 1-2.5Z"/></svg></span><span class="sketchizi-ws-tile-label">Cloud Files</span></button>
+<button type="button" class="sketchizi-ws-tile" data-sketchizi-open-dashboard><span class="sketchizi-ws-tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 16.5a3.5 3.5 0 0 0-3.7-3.5 5.5 5.5 0 0 0-10.6-1.3A3.8 3.8 0 0 0 6.5 19H19a3 3 0 0 0 1-2.5Z"/></svg></span><span class="sketchizi-ws-tile-label">Cloud Files</span></button>
 <button type="button" class="sketchizi-ws-tile" data-sketchizi-open-file><span class="sketchizi-ws-tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7.5Z"/></svg></span><span class="sketchizi-ws-tile-label">Open File</span></button>
 </div>
 <div class="sketchizi-file-menu-announcement" data-file-menu-announcement role="status" aria-live="polite" aria-atomic="true"></div>
@@ -370,7 +370,7 @@ export function useNativeSketchiziMenu({
         node.dataset[key] = "true"; node.addEventListener("click", handler);
       };
       bind(recentMenu?.querySelector("[data-sketchizi-open-folder]"), "bound", () => fileActionsRef.current.openFolderFromDisk?.());
-      bind(recentMenu?.querySelector("[data-sketchizi-open-workspace]"), "bound", openCloudWorkspace);
+      bind(recentMenu?.querySelector("[data-sketchizi-open-dashboard]"), "bound", openDashboard);
       recentMenu?.querySelectorAll("[data-sketchizi-canvas-mode]").forEach((tile) => {
         // Workspace tiles are creation actions, not mode toggles.
         setAttr(tile, "data-active", "false");
@@ -648,5 +648,5 @@ export function useNativeSketchiziMenu({
       window.visualViewport?.removeEventListener("resize", scheduleCleanup);
       if (frame) cancelAnimationFrame(frame);
     };
-  }, [currentFolder, currentFolderFiles, fileActionsRef, handleFileError, markCanvasBackgroundCustom, openCloudWorkspace, recentFiles, recentFolders, closedTabs, refreshCurrentFolderFiles, useThemeDefaultBackground]);
+  }, [currentFolder, currentFolderFiles, fileActionsRef, handleFileError, markCanvasBackgroundCustom, openDashboard, recentFiles, recentFolders, closedTabs, refreshCurrentFolderFiles, useThemeDefaultBackground]);
 }

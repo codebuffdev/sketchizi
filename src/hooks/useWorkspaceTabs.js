@@ -18,6 +18,7 @@ import { chapterActivityStore } from "../features/canvas/chapterActivity.js";
 import { normalizeCloudDiagramResponse } from "../features/workspace/cloudDiagramPayload.js";
 import { recordWorkspaceItemOpened } from "../features/workspace/workspacePresentation.js";
 import { buildChapterEditorUrl } from "../features/workspace/useChapterNavigation.js";
+import { requestOpenDashboard } from "../features/workspace/dashboardOpenState.js";
 import { readDiagramRows, findDuplicateDiagramName } from "../features/workspace/diagramNames.js";
 import { isAtDiagramLimit } from "../features/workspace/diagramLimit.js";
 import { resolveChapterSequence, readChapterLayout, appendChapter, writeChapterLayout, buildChapterLayout } from "../features/workspace/chapterSequence.js";
@@ -568,9 +569,7 @@ export function useWorkspaceTabs({
     // The canvas unmounts with no active tab; release the API handle so no
     // effect keeps talking to the discarded editor instance.
     handleExcalidrawAPI(null);
-    // Return to the editor's welcome chooser in place. Navigating to
-    // /workspace invokes the authentication gate and incorrectly opens
-    // the sign-in dialog for users who are already working in the editor.
+    // Return to the editor's welcome chooser in place; no navigation is needed.
     startupChoiceMadeRef.current = false;
     setStartupChooserOpen(true);
     setCloseTabPrompt(null);
@@ -1048,19 +1047,11 @@ export function useWorkspaceTabs({
       : tab);
   }, [captureCanvasTabSnapshot]);
 
-  const openCloudWorkspace = useCallback(async () => {
-    if (canvasTabsRestoredRef.current) {
-      const latest = captureOpenCanvasTabs();
-      canvasTabsRef.current = latest;
-      try {
-        await saveCanvasTabs(latest);
-      } catch (error) {
-        showToast(error.message || "Unable to preserve open canvases. Try opening Cloud Files again.", "error");
-        return;
-      }
-    }
-    window.location.assign("/workspace");
-  }, [captureOpenCanvasTabs, showToast]);
+  // Opens the Dashboard overlay. There is no page navigation, so every open canvas tab
+  // (and any unsaved scene) stays mounted and untouched underneath it.
+  const openDashboard = useCallback(() => {
+    requestOpenDashboard();
+  }, []);
 
   // Header Workspace quick switcher. Before leaving for another chapter: flush a
   // pending cloud save, confirm if it cannot be saved, and persist every open
@@ -1195,7 +1186,7 @@ export function useWorkspaceTabs({
     saveAndCloseTab,
     reorderCanvasTabs,
     togglePinCanvasTab,
-    openCloudWorkspace,
+    openDashboard,
     openWorkspaceDiagram,
     createWorkspaceChapter,
   };

@@ -1,6 +1,4 @@
 # Keep account-specific, administrative, and user-submitted pages out of search indexes.
-/workspace*
-  X-Robots-Tag: noindex, nofollow
 /feedback*
   X-Robots-Tag: noindex, nofollow
 /reviews/write*

@@ -102,7 +102,6 @@ html, body {
 @media (min-width: 1024px) {
   /* The desktop header is already a fixed-width right rail; cap the page-level
      surfaces that otherwise grow with the monitor. */
-  :root .cw-content,
   :root .design-studio-intro,
   :root .design-studio-blank-card,
   :root .design-studio-catalog {

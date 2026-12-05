@@ -18,7 +18,7 @@ if (typeof window !== "undefined") {
   });
 }
 
-import React, { useEffect, useState } from "react";
+import React from "react";
 import ReactDOM from "react-dom/client";
 import "@excalidraw/excalidraw/index.css";
 import "./styles.css";
@@ -33,72 +33,25 @@ import ErrorBoundary from "./ErrorBoundary.jsx";
 import PhoneAccessGate from "./PhoneAccessGate.jsx";
 import { installGlobalErrorHandlers } from "./logging/logger";
 import { installResponsiveShell } from "./features/device/responsiveShell.js";
-import { fetchCurrentUser, signOut } from "./features/auth/authClient.js";
-import WorkspaceDashboard from "./features/workspace/WorkspaceDashboard.jsx";
+import { DASHBOARD_RETURN_URL, isLegacyWorkspacePath } from "./features/workspace/dashboardOpenState.js";
 
 installGlobalErrorHandlers();
 installResponsiveShell();
 
+// The standalone /workspace page was retired: the Dashboard is an overlay inside the
+// editor. Old bookmarks, OAuth return URLs and cached links are mapped onto the
+// Dashboard deep link before the app mounts, keeping any other query/hash intact.
+if (typeof window !== "undefined" && isLegacyWorkspacePath(window.location.pathname)) {
+  const url = new URL(window.location.href);
+  const target = new URL(DASHBOARD_RETURN_URL, window.location.origin);
+  url.searchParams.forEach((value, key) => { if (!target.searchParams.has(key)) target.searchParams.set(key, value); });
+  window.history.replaceState(window.history.state, "", target.pathname + target.search + url.hash);
+}
+
 function RootApp() {
-  const [auth, setAuth] = useState({ status: "checking", user: null });
-  const editorRoute = new URLSearchParams(window.location.search).get("editor") === "1";
-  const workspaceRoute = window.location.pathname === "/workspace" || window.location.pathname.startsWith("/workspace/");
   const communityRoute = /^\/(reviews|feedback|admin|join-team)(?:\/|$)/.test(window.location.pathname);
-
-  useEffect(() => {
-    if (communityRoute || editorRoute) return undefined;
-    let active = true;
-    const check = () => fetchCurrentUser()
-      .then((result) => {
-        if (active) setAuth({ status: result.authenticated ? "authenticated" : "anonymous", user: result.user });
-      })
-      .catch(() => {
-        if (active) setAuth({ status: "unavailable", user: null });
-      });
-    void check();
-    window.addEventListener("sketchizi:auth-changed", check);
-    return () => {
-      active = false;
-      window.removeEventListener("sketchizi:auth-changed", check);
-    };
-  }, [communityRoute, editorRoute]);
-
   if (communityRoute) return <CommunityApp />;
-
-  // Anonymous visitors to Cloud Workspace should see the existing Sketchizi
-  // sign-in dialog over the app shell, not a plain error page or the dashboard.
-  // AuthenticationControl opens the shared dialog and returns OAuth to /workspace.
-  if (workspaceRoute && !editorRoute && auth.status === "checking") {
-    return <main className="cw-startup" role="status">Loading Sketchizi…</main>;
-  }
-  if (workspaceRoute && auth.status !== "authenticated") {
-    return <PhoneAccessGate><App /></PhoneAccessGate>;
-  }
-
-  // The Cloud Workspace is strictly for a verified, authenticated user.
-  // The editor remains available without an account or during auth outages.
-  if (editorRoute || auth.status === "anonymous" || auth.status === "unavailable") {
-    return <PhoneAccessGate><App /></PhoneAccessGate>;
-  }
-  if (auth.status === "checking") {
-    return <main className="cw-startup" role="status">Loading Sketchizi…</main>;
-  }
-
-  // The editor is the default app experience. Cloud Workspace is opt-in via /workspace.
-  if (!workspaceRoute) return <PhoneAccessGate><App /></PhoneAccessGate>;
-
-  return <WorkspaceDashboard
-    user={auth.user}
-    onOpenEditor={() => { window.location.assign("/?editor=1"); }}
-    onSignOut={async () => {
-      try {
-        await signOut();
-        window.location.assign("/");
-      } catch (error) {
-        window.alert(error.message || "Sign out failed.");
-      }
-    }}
-  />;
+  return <PhoneAccessGate><App /></PhoneAccessGate>;
 }
 
 ReactDOM.createRoot(document.getElementById("root")).render(<ErrorBoundary><RootApp /></ErrorBoundary>);

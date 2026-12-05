@@ -29,8 +29,8 @@ test("Pages action seeds a typed Pages tab before switching the active tab", () 
 });
 
 test("Cloud Files keeps the existing Cloud Workspace navigation flow", () => {
-  assert.match(menu, /data-sketchizi-open-workspace/);
-  assert.match(menu, /bind\(recentMenu\?\.querySelector\("\[data-sketchizi-open-workspace\]"\), "bound", openCloudWorkspace\)/);
+  assert.match(menu, /data-sketchizi-open-dashboard/);
+  assert.match(menu, /bind\(recentMenu\?\.querySelector\("\[data-sketchizi-open-dashboard\]"\), "bound", openDashboard\)/);
   assert.doesNotMatch(menu, /sketchizi:workspace-open-cloud-file/);
 });
 

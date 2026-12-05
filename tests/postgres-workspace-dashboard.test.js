@@ -4,12 +4,13 @@ import { readFile } from "node:fs/promises";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-test("DB Files popover opens the in-app dashboard only in Custom Postgres mode", async () => {
+test("Dashboard opens in-app from the popover and every cloud entry point; cloud mode requires sign-in", async () => {
   const header = await read("../src/components/app/DesktopAppHeader.jsx");
   assert.match(header, /import PostgresWorkspaceDashboard from/);
-  assert.match(header, /onOpenFullWorkspace=\{isCustomPostgres \? \(\) => setIsPostgresDashboardOpen\(true\) : onOpenFullWorkspace\}/);
-  assert.match(header, /\{isCustomPostgres && \(\s*<PostgresWorkspaceDashboard/);
-  assert.match(header, /onOpenChapter=\{\(project, chapter\) => \{ setIsPostgresDashboardOpen\(false\); return onOpenWorkspaceDiagram/);
+  assert.match(header, /onOpenDashboard=\{\(\) => \{ void openDashboardOverlay\(\); \}\}/);
+  assert.match(header, /<PostgresWorkspaceDashboard\s+open=\{isDashboardOpen\}/);
+  assert.match(header, /onOpenChapter=\{\(project, chapter\) => \{ setIsDashboardOpen\(false\); return onOpenWorkspaceDiagram/);
+  assert.match(header, /if \(!isCustomPostgres\) \{\s*try \{\s*const \{ authenticated \} = await fetchCurrentUser\(\)/);
 });
 
 test("dashboard exposes the specified controls and export formats", async () => {

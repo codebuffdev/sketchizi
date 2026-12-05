@@ -33,48 +33,34 @@ test("editor toolbar uses recognizable icons for workspaces, AI Ask, and validat
   assert.doesNotMatch(app, /<span className="architecture-validation-toggle-icon">✓<\/span>/);
 });
 
-test("Cloud Workspace opens the existing sign-in dialog for anonymous or unavailable sessions", async () => {
-  const source = await read("../src/main.jsx");
-  const auth = await read("../src/features/auth/AuthenticationControl.jsx");
-  assert.match(source, /get\("editor"\) === "1"/);
-  assert.match(source, /if \(workspaceRoute && auth\.status !== "authenticated"\)\s*\{\s*return <PhoneAccessGate><App \/><\/PhoneAccessGate>/);
-  assert.match(source, /<WorkspaceDashboard/);
-  assert.match(source, /onOpenEditor=\{\(\) => \{ window\.location\.assign\("\/\?editor=1"\); \}\}/);
-  assert.match(auth, /Sign in to access Cloud Workspace/);
-  assert.match(auth, /setDialogOpen\(true\)/);
-  assert.match(auth, /returnTo: window\.location\.pathname \+ window\.location\.search \+ window\.location\.hash/);
-  assert.doesNotMatch(source, /Cloud Workspace could not verify your sign-in session\./);
-});
-
-
-test("Cloud Workspace is reachable from the editor Workspaces menu", async () => {
-  const app = await readAppSource();
+test("the retired /workspace page maps onto the in-app Dashboard deep link", async () => {
   const root = await read("../src/main.jsx");
-  assert.match(app, /Cloud Workspace/);
-  assert.match(app, /window\.location\.assign\("\/workspace"\)/);
-  assert.match(root, /window\.location\.pathname === "\/workspace"/);
-  assert.match(root, /if \(workspaceRoute && auth\.status !== "authenticated"\)/);
+  const state = await read("../src/features/workspace/dashboardOpenState.js");
+  const header = await read("../src/components/app/DesktopAppHeader.jsx");
+  const auth = await read("../src/features/auth/AuthenticationControl.jsx");
+  const redirects = await read("../public/_redirects");
+  assert.match(root, /isLegacyWorkspacePath\(window\.location\.pathname\)/);
+  assert.match(root, /DASHBOARD_RETURN_URL/);
+  assert.doesNotMatch(root, /WorkspaceDashboard|workspaceRoute/);
+  assert.match(state, /DASHBOARD_RETURN_URL = `\/\?\$\{DASHBOARD_QUERY_PARAM\}=1`/);
+  assert.match(state, /\^\\\/workspace\(\?:\\\/\|\$\)/);
+  assert.match(header, /consumeDashboardDeepLink\(\)/);
+  assert.match(header, /returnTo: DASHBOARD_RETURN_URL/);
+  assert.match(header, /sketchizi:auth-required/);
+  assert.doesNotMatch(auth, /\/workspace/);
+  assert.match(redirects, /^\/workspace\s+\/\?dashboard=1\s+302$/m);
+  assert.match(redirects, /^\/workspace\/\*\s+\/\?dashboard=1\s+302$/m);
 });
 
-test("Cloud Workspace thumbnails reflect saved diagram elements and the diagram grid scrolls", async () => {
-  const dashboard = await read("../src/features/workspace/WorkspaceDashboard.jsx");
-  const stylesheet = await read("../src/features/workspace/workspace.css");
-  assert.match(dashboard, /const DiagramThumbnail = \(\{ diagram \}\)/);
-  assert.match(dashboard, /diagram\?\.document/);
-  assert.match(dashboard, /document\.elements/);
-  assert.match(dashboard, /<DiagramThumbnail diagram=\{d\} \/>/);
-  assert.doesNotMatch(dashboard, /<div className="cw-diagram-preview"><span\/><i\/><span\/><\/div>/);
-  assert.match(stylesheet, /\.cw-diagram-grid\{[^}]*max-height:max\(120px,calc\(100vh - 410px\)\)[^}]*overflow-y:auto/);
-  assert.match(stylesheet, /\.cw-diagram-grid::-webkit-scrollbar-thumb/);
-});
-
-test("Workspace stylesheet is scoped and imported by the dashboard component", async () => {
-  const component = await read("../src/features/workspace/WorkspaceDashboard.jsx");
-  const stylesheet = await read("../src/features/workspace/workspace.css");
-  assert.match(component, /import "\.\/workspace\.css"/);
-  assert.match(stylesheet, /\.cloud-workspace\{/);
-  assert.match(stylesheet, /--cw-bg:/);
-  assert.match(stylesheet, /\.cw-layout\{display:grid/);
+test("Cloud Files entry points open the Dashboard instead of navigating", async () => {
+  const app = await readAppSource();
+  const tabs = await read("../src/hooks/useWorkspaceTabs.js");
+  const menu = await read("../src/features/navigation/useNativeSketchiziMenu.js");
+  assert.match(app, /className="startup-canvas-option startup-canvas-option-wide" onClick=\{openDashboard\}/);
+  assert.match(app, /onClick=\{openDashboard\} aria-label="Open Dashboard"/);
+  assert.match(tabs, /const openDashboard = useCallback\(\(\) => \{\s*requestOpenDashboard\(\);/);
+  assert.doesNotMatch(tabs, /location\.assign\("\/workspace"\)/);
+  assert.match(menu, /\[data-sketchizi-open-dashboard\]"\), "bound", openDashboard\)/);
 });
 
 test("Workspace client does not depend on the separate AI service warm-up", async () => {
@@ -111,7 +97,6 @@ test("New file detaches from an open Cloud Workspace diagram before clearing the
 
 test("cloud diagrams open in the existing editor and autosave with revision protection", async () => {
   const app = await readAppSource();
-  const dashboard = await read("../src/features/workspace/WorkspaceDashboard.jsx");
   const client = await read("../src/features/workspace/workspaceClient.js");
   assert.match(app, /cloudDiagramId/);
   assert.match(app, /workspaceClient\.getDiagram\(cloudDiagramId\)/);
@@ -132,11 +117,10 @@ test("cloud diagrams open in the existing editor and autosave with revision prot
 });
 
 
-test("authenticated users keep the editor as the default route; Workspace is opt-in", async () => {
+test("the editor is the only app route; Dashboard is an overlay, not a page", async () => {
   const source = await read("../src/main.jsx");
-  assert.match(source, /if \(!workspaceRoute\) return <PhoneAccessGate><App \/><\/PhoneAccessGate>/);
-  assert.match(source, /return <WorkspaceDashboard/);
-  assert.match(source, /const workspaceRoute = window\.location\.pathname === "\/workspace"/);
+  assert.match(source, /return <PhoneAccessGate><App \/><\/PhoneAccessGate>/);
+  assert.doesNotMatch(source, /fetchCurrentUser|WorkspaceDashboard|"\/workspace"/);
 });
 
 test("cloud-opened diagrams use their saved name in the editor identity", async () => {
@@ -146,7 +130,7 @@ test("cloud-opened diagrams use their saved name in the editor identity", async 
   assert.match(source, /setCloudDocumentName\(loadedCloudName\)/);
   assert.match(source, /name: diagram\.name \|\| "Cloud diagram"/);
   const stylesheet = await read("../src/features/workspace/workspace.css");
-  assert.match(stylesheet, /cloud-editor-save-status:not\(\.cloud-editor-save-status-error\):not\(\.cloud-editor-save-status-conflict\)\{display:none!important\}/);
+  assert.match(stylesheet, /cloud-editor-save-status:not\(\.cloud-editor-save-status-error\):not\(\.cloud-editor-save-status-conflict\)\s*\{display:none!important\}/);
 });
 
 
@@ -180,26 +164,6 @@ test("Workspace API requests time out instead of leaving save operations pending
 });
 
 
-
-test("Cloud Workspace follows the saved canvas theme, including system preference", async () => {
-  const dashboard = await read("../src/features/workspace/WorkspaceDashboard.jsx");
-  const preference = await read("../src/features/navigation/themePreference.js");
-  const stylesheet = await read("../src/features/workspace/workspace.css");
-  assert.match(dashboard, /getInitialThemeMode/);
-  assert.match(dashboard, /THEME_PREFERENCE_KEY/);
-  assert.match(dashboard, /prefers-color-scheme: dark/);
-  assert.match(dashboard, /data-theme=\{isDarkTheme \? "dark" : "light"\}/);
-  assert.match(dashboard, /addEventListener\("storage", syncTheme\)/);
-  assert.match(preference, /THEME_PREFERENCE_KEY = "diagram-app-theme"/);
-  assert.match(stylesheet, /\.cloud-workspace\[data-theme="light"\]/);
-  // Neutral slate & monochrome studio palette (no purple/indigo fills).
-  assert.match(stylesheet, /--cw-bg: #0f1117/);
-  assert.match(stylesheet, /--cw-bg: #f8fafc/);
-  assert.match(stylesheet, /--cw-button: #0f172a/);
-  assert.match(stylesheet, /--cw-button: #f8fafc/);
-  assert.doesNotMatch(stylesheet, /#(7865f4|a89bff|6656d9|8b7df5)/i);
-  assert.doesNotMatch(stylesheet, /--cw-border:var\(--cw-border\)/);
-});
 
 test("cloud document excludes deleted elements and unreferenced cached files", () => {
   const api = {

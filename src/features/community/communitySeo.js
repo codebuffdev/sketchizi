@@ -34,7 +34,7 @@ export const COMMUNITY_SEO = {
   },
 };
 
-const PRIVATE_PREFIXES = ["/workspace", "/feedback", "/reviews/write", "/reviews/mine", "/admin"];
+const PRIVATE_PREFIXES = ["/feedback", "/reviews/write", "/reviews/mine", "/admin"];
 
 export function normalizeCommunityRoute(pathname) {
   const clean = String(pathname || "/").split(/[?#]/)[0].replace(/\/{2,}/g, "/");

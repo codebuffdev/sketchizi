@@ -89,12 +89,14 @@ test("private and nested private routes stay noindex with and without trailing s
     "/reviews/write", "/reviews/write/", "/reviews/write/step/2",
     "/reviews/mine", "/reviews/mine/", "/reviews/mine/edit/",
     "/feedback", "/feedback/", "/feedback/new", "/feedback/123/",
-    "/admin", "/admin/", "/admin/reviews", "/workspace", "/workspace/",
+    "/admin", "/admin/", "/admin/reviews",
   ];
   for (const route of privateRoutes) {
     assert.equal(isPrivateCommunityRoute(route), true, route);
     assert.equal(getCommunitySeo(route).robots, "noindex, nofollow", route);
   }
+  // /workspace was retired; it is no longer a route of its own.
+  assert.equal(isPrivateCommunityRoute("/workspace"), false);
   assert.equal(isPrivateCommunityRoute("/reviews"), false);
   assert.equal(isPrivateCommunityRoute("/reviews/"), false);
   assert.equal(isPrivateCommunityRoute("/reviewsx"), false);

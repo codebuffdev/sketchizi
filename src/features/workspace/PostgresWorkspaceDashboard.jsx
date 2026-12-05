@@ -156,7 +156,7 @@ function ChapterItem({ chapter, owner, variant, showOwner, isCurrent, renaming, 
         <span className="pgw-row-title">{nameNode}{showOwner && <small>{owner.name}</small>}</span>
         {isCurrent && <span className="pgw-current-tag">Current</span>}
         <span className="pgw-mono pgw-row-meta">{meta}</span>
-        <span className="pgw-sync" title="Synced to Postgres"><CheckIcon /></span>
+        <span className="pgw-sync" title="Synced"><CheckIcon /></span>
         {actions}
         {confirmBar}
       </div>
@@ -172,7 +172,7 @@ function ChapterItem({ chapter, owner, variant, showOwner, isCurrent, renaming, 
       <div className="pgw-card-body">
         <div className="pgw-card-title">{nameNode}{!renaming && <button type="button" className="pgw-mini-icon" disabled={busy} onClick={stop(onStartRename)} aria-label={`Rename chapter ${name}`} title="Rename chapter"><PencilIcon /></button>}</div>
         {showOwner && <small className="pgw-owner">{owner.name}</small>}
-        <div className="pgw-card-foot"><span className="pgw-mono">{meta}</span><span className="pgw-sync" title="Synced to Postgres"><CheckIcon /></span>{actions}</div>
+        <div className="pgw-card-foot"><span className="pgw-mono">{meta}</span><span className="pgw-sync" title="Synced"><CheckIcon /></span>{actions}</div>
       </div>
       {confirmBar}
     </article>
@@ -182,11 +182,12 @@ function ChapterItem({ chapter, owner, variant, showOwner, isCurrent, renaming, 
 const normalizeSlug = (value) => String(value || "").trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/-+/g, "-").replace(/^[-.]+|[-.]+$/g, "");
 
 /**
- * Full-screen Postgres Workspace Dashboard (Custom Postgres / DB Files mode).
+ * Full-screen Dashboard: the single place to browse projects and chapters, for Custom Postgres (dev) and Cloud storage alike.
  * Opened from the header's DB Files popover ("Dashboard ↗"); chapters open back into the canvas through `onOpenChapter`.
  */
 export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapter, activeProjectId = "", activeChapterId = "" }) {
-  const { epoch: storageEpoch } = useStorageTarget();
+  const { epoch: storageEpoch, mode: storageMode } = useStorageTarget();
+  const isPostgres = storageMode === "custom_postgres";
   const portLabel = sidecarPortLabel(getCustomBackendConfig().url);
   const [projects, setProjects] = useState([]);
   const [chaptersByProject, setChaptersByProject] = useState({});
@@ -257,7 +258,7 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
         }));
       } catch (reason) {
         if (cancelled || isStaleStorageError(reason)) return;
-        setError(reason?.message || "Could not load projects from Postgres.");
+        setError(reason?.message || (isPostgres ? "Could not load projects from Postgres." : "Could not load your projects."));
         setLoading(false);
       }
     })();
@@ -518,13 +519,13 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
   });
 
   return createPortal(
-    <div className="pgw-root" role="dialog" aria-label="Postgres Workspace Dashboard">
+    <div className="pgw-root" role="dialog" aria-label={isPostgres ? "Postgres Workspace Dashboard" : "Dashboard"}>
       <div className="pgw-topbar">
         <button type="button" className="pgw-back" onClick={onClose}>
           <span aria-hidden="true">←</span> Back to Canvas{activeChapterLabel && <span className="pgw-badge">{activeChapterLabel}</span>}
         </button>
         <div className="pgw-topbar-right">
-          <span className="pgw-conn"><i aria-hidden="true" />Dev - Postgres{portLabel}</span>
+          <span className="pgw-conn"><i aria-hidden="true" />{isPostgres ? <>Dev - Postgres{portLabel}</> : "Cloud Workspace"}</span>
         </div>
       </div>
 
@@ -538,7 +539,7 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
             <aside className="pgw-sidebar" aria-label="Projects">
               <div className="pgw-brand">
                 <span className="pgw-brand-icon"><DatabaseIcon /></span>
-                <span className="pgw-brand-text"><b>Workspace DB</b><small><i aria-hidden="true" />Postgres{portLabel}</small></span>
+                <span className="pgw-brand-text"><b>{isPostgres ? "Workspace DB" : "Cloud Workspace"}</b><small><i aria-hidden="true" />{isPostgres ? <>Postgres{portLabel}</> : "Synced to your account"}</small></span>
                 <span className="pgw-pill">SKETCHIZI</span>
               </div>
               <div className="pgw-side-head">
@@ -567,7 +568,7 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
               <div className="pgw-volume">
                 <div className="pgw-volume-top"><span>Synced Volume</span><b className="pgw-mono">{totalBytes === null ? "—" : formatBytes(totalBytes)}</b></div>
                 <div className="pgw-bar" role="progressbar" aria-label="Synced volume" aria-valuenow={Math.round(volumePct)} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${volumePct}%` }} /></div>
-                <div className="pgw-volume-foot"><span>{allChapters.length} chapter{allChapters.length === 1 ? "" : "s"}</span><span>Local Docker Vol</span></div>
+                <div className="pgw-volume-foot"><span>{allChapters.length} chapter{allChapters.length === 1 ? "" : "s"}</span><span>{isPostgres ? "Local Docker Vol" : "Cloud storage"}</span></div>
               </div>
             </aside>
           )}
@@ -604,7 +605,7 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
             <div className="pgw-toolbar">
               <label className="pgw-search">
                 <SearchIcon />
-                <input ref={searchRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Jump to chapter or project across Postgres..." aria-label="Search chapters and projects" autoComplete="off" spellCheck={false} />
+                <input ref={searchRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={isPostgres ? "Jump to chapter or project across Postgres..." : "Jump to chapter or project across your cloud files..."} aria-label="Search chapters and projects" autoComplete="off" spellCheck={false} />
                 {query && <button type="button" className="pgw-search-clear" aria-label="Clear search" onClick={() => { setQuery(""); searchRef.current?.focus(); }}>×</button>}
                 <kbd className="pgw-kbd" aria-hidden="true" title="Press / or Ctrl/Cmd+K to search">/</kbd>
               </label>
@@ -621,7 +622,7 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
 
             {error && <div className="pgw-error" role="alert">{error}<button type="button" aria-label="Dismiss" onClick={() => setError("")}>×</button></div>}
 
-            {loading ? <p className="pgw-muted pgw-pad">Loading your Postgres workspace…</p> : !active && !projects.length ? (
+            {loading ? <p className="pgw-muted pgw-pad">{isPostgres ? "Loading your Postgres workspace…" : "Loading your cloud workspace…"}</p> : !active && !projects.length ? (
               <div className="pgw-empty"><h2>No projects in this database yet</h2><p>Create a project to start organizing chapters.</p><button type="button" className="pgw-btn is-primary" onClick={() => { setSidebarOpen(true); setProjectForm(true); }}>+ New project</button></div>
             ) : (
               <>
@@ -633,7 +634,7 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
                     {!renamingProject && active && <button type="button" className="pgw-mini-icon" onClick={() => setRenamingProject(true)} aria-label="Rename workspace project" title="Rename workspace project"><PencilIcon /></button>}
                     <span className="pgw-synced"><CheckIcon /> Synced</span>
                   </div>
-                  <p>{active?.description || "Chapters stored in your Postgres database."}</p>
+                  <p>{active?.description || (isPostgres ? "Chapters stored in your Postgres database." : "Chapters stored in your Cloud Workspace.")}</p>
                   <div className="pgw-kpis">
                     <div><small>Chapters</small><b className="pgw-mono">{searching ? hits.length : chapters.length}</b></div>
                     <div><small>Project Size</small><b className="pgw-mono">{projectBytes === null ? "—" : formatBytes(projectBytes)}</b></div>

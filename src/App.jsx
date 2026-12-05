@@ -484,7 +484,7 @@ function App() {
     saveAndCloseTab,
     reorderCanvasTabs,
     togglePinCanvasTab,
-    openCloudWorkspace,
+    openDashboard,
     openWorkspaceDiagram,
     createWorkspaceChapter,
   } = useWorkspaceTabs({
@@ -814,7 +814,7 @@ function App() {
     openArchitectureTemplates: () => setTemplatesModalOpen(true),
     openDesignTemplates: () => setDesignStudioOpen(true),
   });
-  useNativeSketchiziMenu({ apiRef, fileActionsRef, openCloudWorkspace, closedTabs, reopenClosedTab, deleteClosedTab, clearClosedTabs, currentFolder, currentFolderFiles, recentFiles, recentFolders, refreshCurrentFolderFiles, handleFileError, useThemeDefaultBackground: preferences.useThemeDefaultBackground, markCanvasBackgroundCustom: preferences.markCanvasBackgroundCustom });
+  useNativeSketchiziMenu({ apiRef, fileActionsRef, openDashboard, closedTabs, reopenClosedTab, deleteClosedTab, clearClosedTabs, currentFolder, currentFolderFiles, recentFiles, recentFolders, refreshCurrentFolderFiles, handleFileError, useThemeDefaultBackground: preferences.useThemeDefaultBackground, markCanvasBackgroundCustom: preferences.markCanvasBackgroundCustom });
   const handleExcalidrawChange = useExcalidrawScene({
     apiRef, nativeMenuOpenRef, setNativeMenuOpen, onNativeMenuOpen: closeLeftPanel, lastSelectionSignature,
     setSelectedCount, setSelectedElements, setSelectedConnector, queueSketchSave,
@@ -960,8 +960,8 @@ function App() {
   }, [chooseStartupCanvas]);
 
   // Hamburger Workspace tiles create a fresh editor tab rather than changing
-  // the mode or contents of the currently active tab. Cloud Files deliberately
-  // keeps its existing navigation flow.
+  // the mode or contents of the currently active tab. Cloud Files opens the
+  // Dashboard overlay instead.
   useEffect(() => {
     const createWorkspaceTab = (event) => {
       const mode = event.detail?.mode;
@@ -2043,7 +2043,7 @@ function App() {
             <button type="button" onClick={downloadRecoveryBackup}>Download backup</button>
             <button type="button" onClick={() => setCloudConflictDismissed(true)}>Dismiss</button>
           </>}
-          <button type="button" onClick={openCloudWorkspace} aria-label="Return to Cloud Workspace">Cloud Workspace</button>
+          <button type="button" onClick={openDashboard} aria-label="Open Dashboard">Dashboard</button>
         </span>
       </div>}
       <DesktopAppHeader
@@ -2058,7 +2058,6 @@ function App() {
         canvasMode={canvasPageContext.mode}
         onGridStyleChange={setGridStyle}
         openCommandPalette={commandPalette.openCommandPalette}
-        onOpenFullWorkspace={openCloudWorkspace}
         onOpenWorkspaceDiagram={openWorkspaceDiagram}
         onCreateWorkspaceChapter={createWorkspaceChapter}
         activeCloudProjectId={cloudSessionRef.current.active && !cloudDetached ? (cloudSessionRef.current.projectId || cloudProjectId || "") : ""}
@@ -2390,7 +2389,7 @@ function App() {
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h4l2 2.5h6a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z"/></svg>
                 <span>Open Local File</span>
               </button>
-              <button type="button" className="startup-canvas-option startup-canvas-option-wide" onClick={openCloudWorkspace}>
+              <button type="button" className="startup-canvas-option startup-canvas-option-wide" onClick={openDashboard}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h9.5a3.5 3.5 0 0 0 .6-6.95A5.5 5.5 0 0 0 6.4 9.6 4.2 4.2 0 0 0 7 18Z"/></svg>
                 <span>Open Cloud File</span>
               </button>

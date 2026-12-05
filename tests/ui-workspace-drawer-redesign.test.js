@@ -33,7 +33,7 @@ test("drawer shell is compact 260px glass with 12px radius and dark/light tokens
 test("workspace renders Canvas, Pages, Cloud Files and Open File as a 2x2 tile grid with preserved hooks", () => {
   assert.match(template, /class="sketchizi-native-settings-title">Workspace/);
   assert.match(template, /class="sketchizi-drawer-tag">Sketchizi/);
-  for (const hook of ['data-sketchizi-canvas-mode="infinite"', 'data-sketchizi-canvas-mode="pages"', "data-sketchizi-open-workspace", "data-sketchizi-open-file"]) {
+  for (const hook of ['data-sketchizi-canvas-mode="infinite"', 'data-sketchizi-canvas-mode="pages"', "data-sketchizi-open-dashboard", "data-sketchizi-open-file"]) {
     assert.ok(template.includes(hook), `missing ${hook}`);
   }
   for (const label of ["Canvas", "Pages", "Cloud Files", "Open File"]) assert.ok(template.includes(`>${label}</span>`), `missing ${label}`);

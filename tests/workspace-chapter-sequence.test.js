@@ -136,19 +136,6 @@ import { readFile } from "node:fs/promises";
 import { readAppSource } from "./helpers/app-source.js";
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-test("dashboard wires sequence flow, inline rename/delete, drag reorder and trailing add card", async () => {
-  const dashboard = await read("../src/features/workspace/WorkspaceDashboard.jsx");
-  for (const pattern of [
-    /Sequence Flow/, /\+ Add Next Chapter/, /\+ Chapter \{nextChapterLabel\}/, /Chapters Completed/, /Resume Last Opened/, /Last Opened/,
-    /onDoubleClick/, /e\.key === "Enter"/, /e\.key === "Escape"/, /role="alertdialog"/, /draggable/, /onDragStart/, /Move chapter earlier/, /Move chapter later/,
-    /WORKSPACE_GRID_SORTS/, /updateDiagramChapter/,
-  ]) assert.match(dashboard, pattern);
-  // Opening a diagram must never write orderIndex.
-  const openDiagram = dashboard.slice(dashboard.indexOf("const openDiagram"), dashboard.indexOf("const startRename"));
-  assert.doesNotMatch(openDiagram, /orderIndex/);
-  assert.match(openDiagram, /lastOpenedAt/);
-});
-
 test("editor header exposes the chapter switcher and app wires navigation", async () => {
   const header = await read("../src/components/app/DesktopAppHeader.jsx");
   const app = await readAppSource();
