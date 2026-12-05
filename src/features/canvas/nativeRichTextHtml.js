@@ -56,7 +56,7 @@ export function plainTextFromRichHtml(value) {
   const read = (parent) => [...parent.childNodes].map((child) => {
     if (child.nodeType === Node.TEXT_NODE) return child.nodeValue || "";
     if (child.nodeType !== Node.ELEMENT_NODE) return "";
-    if (child.tagName === "BR") return "\\n";
+    if (child.tagName === "BR") return "\n";
     return read(child);
   }).join("");
   return read(node).replace(/\r/g, "").replace(/\u00a0/g, " ");
