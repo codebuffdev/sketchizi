@@ -269,7 +269,7 @@ export default function CanvasRichTextLayer({ canvasRootRef, apiRef, canEdit = t
     {selection && <div className="canvas-rich-text-selection-pill" style={{ left: selection.left, top: Math.max(4, selection.top - 44) }} onMouseDown={(event) => event.preventDefault()}>
       {commands.map((item) => <button key={item.command} title={item.title} onClick={() => applyCommand(item.command)}>{item.label}</button>)}
       <span className="pill-divider" />
-      {[["H2", "H2"], ["H3", "H3"], ["OL", "1."], ["UL", "•"]].map(([tag, label]) => <button key={tag} title={tag} onClick={() => { const editor = editorRefs.current.get(selection.id); editor?.focus(); if (savedRange.current) { const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(savedRange.current); } document.execCommand("formatBlock", false, tag); patch(selection.id, { html: sanitizeCanvasRichTextHtml(editor?.innerHTML || ""), text: plainText(editor?.innerHTML || "") }); setSelection(null); }}>{label}</button>)}
+      {[["H2", "H2"], ["H3", "H3"], ["OL", "1."], ["UL", "•"]].map(([tag, label]) => <button key={tag} title={tag} onClick={() => { const editor = editorRefs.current.get(selection.id); editor?.focus(); if (savedRange.current) { const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(savedRange.current); } if (tag === "OL") document.execCommand("insertOrderedList", false); else if (tag === "UL") document.execCommand("insertUnorderedList", false); else document.execCommand("formatBlock", false, tag); patch(selection.id, { html: sanitizeCanvasRichTextHtml(editor?.innerHTML || ""), text: plainText(editor?.innerHTML || "") }); setSelection(null); }}>{label}</button>)}
     </div>}
   </div>;
 }
