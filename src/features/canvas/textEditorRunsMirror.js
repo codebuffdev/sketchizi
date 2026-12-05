@@ -92,7 +92,7 @@ function applyLiveBlockShortcut(editor) {
   const offsets = getOffsets(editor);
   if (!offsets || offsets.start !== offsets.end) return false;
   const text = plainTextFromRichHtml(editor.innerHTML);
-  const lineStart = text.lastIndexOf("\\n", Math.max(0, offsets.end - 1)) + 1;
+  const lineStart = text.lastIndexOf("\n", Math.max(0, offsets.end - 1)) + 1;
   const marker = text.slice(lineStart, offsets.end);
   if (!["# ", "## ", "- ", "* ", "1. "].includes(marker)) return false;
   setOffsets(editor, lineStart, offsets.end);
