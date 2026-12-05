@@ -32,7 +32,7 @@ export default function NativeTextFormattingCapsule({ enabled = true }) {
     const dark = Boolean(editor.closest(".theme--dark"));
     setPosition({
       left: rect.left + rect.width / 2,
-      top: Math.max(8, rect.top - 46),
+      top: Math.max(8, rect.top - 8),
       dark,
     });
   }, [enabled]);
