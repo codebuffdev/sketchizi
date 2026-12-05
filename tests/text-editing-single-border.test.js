@@ -6,7 +6,7 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf
 const css = read("src/styles/alignment-guides.css");
 
 test("native Excalidraw selection outline is not hidden during text editing", () => {
-  assert.doesNotMatch(css, /--color-selection:\\s*transparent/);
+  assert.doesNotMatch(css, /--color-selection:\s*transparent/);
   const canvas = read("src/components/app/SketchiziCanvas.jsx");
   assert.ok(canvas.includes("attachTextRunsEditor"));
   assert.ok(!canvas.includes("attachTextEditorFrame"));
@@ -15,9 +15,9 @@ test("native Excalidraw selection outline is not hidden during text editing", ()
 
 test("native text editor does not add a second DOM bounding frame", () => {
   assert.doesNotMatch(css, /sketchizi-text-editor-frame/);
-  assert.match(css, /\\.excalidraw-textEditorContainer \\{[^}]*border: none/s);
-  assert.match(css, /\\.excalidraw-textEditorContainer textarea,[\\s\\S]*?border: none !important/);
-  assert.match(css, /\\.app \\.excalidraw \\.excalidraw-textEditorContainer/);
+  assert.match(css, /\.excalidraw-textEditorContainer \{[^}]*border: none/s);
+  assert.match(css, /\.excalidraw-textEditorContainer textarea,[\s\S]*?border: none !important/);
+  assert.match(css, /\.app \.excalidraw \.excalidraw-textEditorContainer/);
 });
 
 test("rich formatting remains attached to the native Excalidraw text element", () => {
@@ -85,7 +85,7 @@ test("caret remains legible in light and dark themes", async () => {
 });
 
 test("native editor focus reset removes the app-wide rounded focus ring", () => {
-  assert.match(css, /\\.app \\.excalidraw \\.excalidraw-textEditorContainer :is\\(textarea, \\.excalidraw-wysiwyg, \\.sketchizi-runs-editor\\):is\\(:focus, :focus-visible, :active\\)/);
+  assert.match(css, /\.app \.excalidraw \.excalidraw-textEditorContainer :is\(textarea, \.excalidraw-wysiwyg, \.sketchizi-runs-editor\):is\(:focus, :focus-visible, :active\)/);
   for (const rule of [/border: 0 !important/, /border-radius: 2px !important/, /outline: none !important/, /box-shadow: none !important/, /background: transparent !important/]) {
     assert.match(css, rule);
   }
