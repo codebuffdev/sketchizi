@@ -11,7 +11,7 @@ import {
   DEFAULT_SIDECAR_URL,
   PRIVATE_HOST_HINT,
   buildFailureHints,
-  formatVerifiedLine,
+  deriveConnectionStatus,
   inspectDbUri,
   maskDbUri,
   schemaNote,
@@ -22,16 +22,31 @@ import {
   SECURITY_NOTES,
   SHELLS,
   SHELL_LABELS,
+  SHELL_SHORT_LABELS,
   SIDECAR_IMAGE,
   TROUBLESHOOTING,
   buildGuideCommands,
+  buildOneLinePreview,
+  buildQuickStartSteps,
   buildQuickStartText,
 } from "./developerSidecarGuide.js";
 import "./developer-studio-inspector.css";
 
 export { DEFAULT_SIDECAR_URL, validateByodbUri };
 
-function CopyButton({ text, label = "Copy" }) {
+const Icon = ({ children, size = 16 }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{children}</svg>
+);
+const ServerIcon = () => <Icon><rect x="3" y="4" width="18" height="7" rx="2" /><rect x="3" y="13" width="18" height="7" rx="2" /><path d="M7 7.5h.01M7 16.5h.01" /></Icon>;
+const GlobeIcon = () => <Icon><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></Icon>;
+const TerminalIcon = () => <Icon><path d="m5 8 4 4-4 4M12 16h7" /></Icon>;
+const ShieldCheckIcon = () => <Icon><path d="M12 3 4.5 6v5.5c0 4.4 3.1 8.2 7.5 9.5 4.4-1.3 7.5-5.1 7.5-9.5V6Z" /><path d="m9 12 2.2 2.2L15.5 10" /></Icon>;
+const CloseIcon = () => <Icon size={18}><path d="M6 6l12 12M18 6 6 18" /></Icon>;
+const EyeIcon = () => <Icon><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></Icon>;
+const EyeOffIcon = () => <Icon><path d="M3 3l18 18" /><path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 4.4-1" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></Icon>;
+const RefreshIcon = () => <Icon size={14}><path d="M20 11a8 8 0 0 0-14.6-4M4 5v3.5h3.5M4 13a8 8 0 0 0 14.6 4M20 19v-3.5h-3.5" /></Icon>;
+
+function CopyButton({ text, label = "Copy", primary = false, doneLabel = "Copied ✓" }) {
   const [done, setDone] = useState(false);
   const onCopy = async () => {
     try {
@@ -40,14 +55,15 @@ function CopyButton({ text, label = "Copy" }) {
       setTimeout(() => setDone(false), 1800);
     } catch { /* clipboard unavailable */ }
   };
-  return <button type="button" className="byodb-copy-btn" onClick={onCopy}>{done ? "✓ Copied" : label}</button>;
+  return <button type="button" className={primary ? "byodb-copy-all" : "byodb-copy-btn"} onClick={onCopy} aria-live="polite">{done ? doneLabel : label}</button>;
 }
 
-function ShellToggle({ shell, onChange }) {
+function ShellToggle({ shell, onChange, short = false }) {
+  const labels = short ? SHELL_SHORT_LABELS : SHELL_LABELS;
   return (
     <div className="byodb-shell-toggle" role="group" aria-label="Shell syntax">
       {Object.values(SHELLS).map((value) => (
-        <button key={value} type="button" aria-pressed={shell === value} onClick={() => onChange(value)}>{SHELL_LABELS[value]}</button>
+        <button key={value} type="button" aria-pressed={shell === value} onClick={() => onChange(value)}>{labels[value]}</button>
       ))}
     </div>
   );
@@ -71,8 +87,8 @@ export default function DeveloperStudioInspector({ isDarkTheme, onClose, onConne
   const { mode: activeMode } = useStorageTarget();
   const isDevCustomActive = activeMode === STORAGE_MODES.CUSTOM;
 
-  // Option 1 (public URI) is the default; only a previously saved sidecar-only config reopens on Option 2.
-  const [connMode, setConnMode] = useState(() => (initial.url && !initial.dbUri ? "sidecar" : "uri"));
+  // Local Sidecar is the first tab and the default; a previously saved external URI reopens on the URI tab.
+  const [connMode, setConnMode] = useState(() => (initial.dbUri ? "uri" : "sidecar"));
   const [endpoint, setEndpoint] = useState(initial.url || DEFAULT_SIDECAR_URL);
   const [dbUri, setDbUri] = useState(initial.dbUri || "");
   const [showSecret, setShowSecret] = useState(false);
@@ -88,6 +104,8 @@ export default function DeveloperStudioInspector({ isDarkTheme, onClose, onConne
   const [error, setError] = useState("");
   const [view, setView] = useState("config");
   const [shell, setShell] = useState(SHELLS.BASH);
+  const [showIsolation, setShowIsolation] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(true);
 
   const isSidecar = connMode === "sidecar";
   const cleanEndpoint = isSidecar ? endpoint.trim().replace(/\/+$/, "") : "";
@@ -180,7 +198,7 @@ export default function DeveloperStudioInspector({ isDarkTheme, onClose, onConne
   const handleEnterDeveloperMode = async (e) => {
     e.preventDefault();
     if (!isVerified) {
-      setError("Verify the connection first before entering Developer Mode (Custom DB).");
+      setError("Test the connection first before entering Developer Mode (Custom DB).");
       return;
     }
 
@@ -281,7 +299,7 @@ export default function DeveloperStudioInspector({ isDarkTheme, onClose, onConne
             <p className="byodb-note">A healthy sidecar answers with a status of <code>UP</code>.</p>
           </GuideStep>
           <GuideStep id="connect" title={GUIDE_SECTIONS[6].title}>
-            <p className="byodb-note">Go back, keep <code>{DEFAULT_SIDECAR_URL}</code> as the Local Sidecar URL, choose <b>Verify Connection</b>, then <b>Enter Developer Mode</b>.</p>
+            <p className="byodb-note">Go back, keep <code>{DEFAULT_SIDECAR_URL}</code> as the Sidecar Endpoint, choose <b>Test Connection</b>, then <b>Enter Developer Mode</b>.</p>
           </GuideStep>
           <GuideStep id="logs" title={GUIDE_SECTIONS[7].title} command={cmd.logs} />
           <section className="byodb-guide-step" id="byodb-guide-troubleshoot">
@@ -307,20 +325,28 @@ export default function DeveloperStudioInspector({ isDarkTheme, onClose, onConne
     );
   };
 
-  let statusTone = "idle";
-  let statusLine = "Not verified";
-  if (verifying) { statusTone = "pending"; statusLine = "Probing…"; }
-  else if (error) { statusTone = "fail"; statusLine = error; }
-  else if (isVerified) { statusTone = "ok"; statusLine = formatVerifiedLine(verifiedHealth); }
+  const status = deriveConnectionStatus({ verifying, error, isVerified, health: verifiedHealth, active: isDevCustomActive });
+  const statusTone = status.tone;
+  const quickSteps = buildQuickStartSteps(shell);
 
   return (
     <aside className={`byodb-inspector${view === "guide" ? " is-guide" : ""}`} data-theme={isDarkTheme ? "dark" : "light"} role="dialog" aria-modal="false" aria-labelledby="byodb-title">
       <header className="byodb-header">
-        <div>
-          <div className="byodb-eyebrow">Studio Inspector · Developer Mode</div>
-          <h2 id="byodb-title">Custom DB</h2>
+        <div className="byodb-header-main">
+          <div className="byodb-eyebrow-row">
+            <span className="byodb-eyebrow">Developer Mode</span>
+            <span className="byodb-eyebrow-sep" aria-hidden="true">·</span>
+            <button type="button" className="byodb-isolation-link" aria-expanded={showIsolation} aria-controls="byodb-isolation" onClick={() => setShowIsolation((v) => !v)}>How isolation works</button>
+          </div>
+          <h2 id="byodb-title">Custom Postgres DB</h2>
         </div>
-        <button type="button" className="byodb-close" aria-label="Close inspector" disabled={inputsLocked} onClick={onClose}>×</button>
+        <button type="button" className="byodb-close" aria-label="Close inspector" disabled={inputsLocked} onClick={onClose}><CloseIcon /></button>
+        {showIsolation && (
+          <div id="byodb-isolation" className="byodb-isolation" role="note">
+            <ShieldCheckIcon />
+            <p>Canvases and tasks sync to your own Postgres database. Cloud (Neon) and This Device data stay isolated, and nothing in your browser is deleted. Switch back at any time.</p>
+          </div>
+        )}
       </header>
 
       {view === "guide" ? renderGuide() : (
@@ -340,133 +366,154 @@ export default function DeveloperStudioInspector({ isDarkTheme, onClose, onConne
             </section>
           )}
 
-          <details className="byodb-accordion">
-            <summary>How Developer Mode &amp; Isolation Work</summary>
-            <p>
-              Cloud (Neon) and This Device (IndexedDB) data stay isolated and untouched. Custom Postgres gets its own workspaces,
-              provider keys and local caches, with no silent migration or deletion. Switch back at any time.
-            </p>
-          </details>
-
           <div className="byodb-segmented" role="tablist" aria-label="Connection source" data-active={isSidecar ? "sidecar" : "uri"}>
-            <span className="byodb-segmented-pill" aria-hidden="true" />
-            <button type="button" role="tab" aria-selected={!isSidecar} disabled={inputsLocked} onClick={() => switchTo("uri")}>Public External URI</button>
-            <button type="button" role="tab" aria-selected={isSidecar} disabled={inputsLocked} onClick={() => switchTo("sidecar")}>Local Sidecar</button>
+            <button type="button" role="tab" aria-selected={isSidecar} disabled={inputsLocked} onClick={() => switchTo("sidecar")}><span className="byodb-tab-icon is-local"><ServerIcon /></span>Local Sidecar</button>
+            <button type="button" role="tab" aria-selected={!isSidecar} disabled={inputsLocked} onClick={() => switchTo("uri")}><span className="byodb-tab-icon is-cloud"><GlobeIcon /></span>Cloud / External URI</button>
           </div>
 
-          {!isSidecar ? (
+          {isSidecar ? (
             <div className="byodb-pane" role="tabpanel">
-              <label className="byodb-field-label" htmlFor="byodb-uri">PostgreSQL Connection URI</label>
-              <div className="byodb-input-wrap">
+              <section className="byodb-step-card" aria-label="Run Docker Sidecar">
+                <div className="byodb-step-head">
+                  <span className="byodb-num" aria-hidden="true">1</span>
+                  <div className="byodb-step-titles">
+                    <h3>Run Docker Sidecar</h3>
+                    <p>Starts Postgres 16 + Sketchizi sidecar on private Docker network</p>
+                  </div>
+                  <ShellToggle shell={shell} onChange={setShell} short />
+                </div>
+                <div className="byodb-cmdbar">
+                  <span className="byodb-cmdbar-icon"><TerminalIcon /></span>
+                  <code className="byodb-cmd-line" title="One-click launch command">{buildOneLinePreview(shell)}</code>
+                  <CopyButton text={buildQuickStartText(shell)} label="Copy All" primary />
+                </div>
+                <button type="button" className="byodb-collapse" aria-expanded={quickOpen} aria-controls="byodb-quick-steps" onClick={() => setQuickOpen((v) => !v)}>
+                  <span>Quick-start guide (4 individual steps)</span><span className="byodb-collapse-state">{quickOpen ? "Hide" : "Show"}</span>
+                </button>
+                {quickOpen && (
+                  <ol id="byodb-quick-steps" className="byodb-quick-steps">
+                    {quickSteps.map((step) => (
+                      <li key={step.id} className="byodb-quick-step">
+                        <div className="byodb-quick-head">
+                          <span className="byodb-quick-num">{step.number}</span>
+                          <span className="byodb-quick-title">{step.title}</span>
+                          <CopyButton text={step.command} />
+                        </div>
+                        <pre className="byodb-cmd-wrap">{step.command}</pre>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+                <button type="button" className="byodb-link" disabled={inputsLocked} onClick={() => setView("guide")}>More info &amp; full setup guide →</button>
+              </section>
+
+              <section className="byodb-step-card" aria-label="Sidecar Endpoint">
+                <div className="byodb-step-head">
+                  <span className="byodb-num" aria-hidden="true">2</span>
+                  <div className="byodb-step-titles"><h3><label htmlFor="byodb-endpoint">Sidecar Endpoint</label></h3></div>
+                  <span className="byodb-hint-chip">Default :8090</span>
+                </div>
                 <input
-                  id="byodb-uri"
-                  className="byodb-input has-inline-btn"
-                  value={uriInputValue}
-                  onFocus={() => setUriFocused(true)}
-                  onBlur={() => setUriFocused(false)}
-                  onChange={(e) => { setDbUri(e.target.value); clearResult(); }}
-                  placeholder="postgresql://user:password@public-host:5432/dbname?sslmode=require"
+                  id="byodb-endpoint"
+                  className="byodb-input"
+                  value={endpoint}
+                  onChange={(e) => { setEndpoint(e.target.value); clearResult(); }}
+                  placeholder={DEFAULT_SIDECAR_URL}
                   spellCheck={false}
-                  autoComplete="off"
                   disabled={inputsLocked}
                 />
-                <button
-                  type="button"
-                  className="byodb-eye"
-                  aria-pressed={showSecret}
-                  aria-label={showSecret ? "Hide password in URI" : "Show password in URI"}
-                  title={showSecret ? "Hide password" : "Show password"}
-                  onClick={() => setShowSecret((v) => !v)}
-                >👁</button>
-              </div>
-              {uriMeta && (
-                <div className="byodb-pills" aria-label="URI details">
-                  <span className="byodb-pill">Host <b>{uriMeta.host}</b></span>
-                  <span className="byodb-pill">Port <b>{uriMeta.port}</b></span>
-                  <span className="byodb-pill">DB <b>{uriMeta.db}</b></span>
-                  <span className={`byodb-pill ${uriMeta.sslOn ? "is-ok" : "is-warn"}`}>SSL <b>{uriMeta.ssl}</b></span>
-                  <span className={`byodb-pill ${uriMeta.isPublic ? "is-ok" : "is-fail"}`}>{uriMeta.isPublic ? "Public Reachable" : "Private IP"}</span>
-                </div>
-              )}
-              {uriMeta && !uriMeta.isPublic && <p className="byodb-note is-fail">{PRIVATE_HOST_HINT}</p>}
-              <p className="byodb-note">
-                Any valid public <code>postgresql://</code> URI works. The host and port must be reachable from the backend BYODB router.
-                Percent-encode special password characters: <code>@</code> → <code>%40</code>, <code>#</code> → <code>%23</code>.
-              </p>
+              </section>
             </div>
           ) : (
             <div className="byodb-pane" role="tabpanel">
-              <label className="byodb-field-label" htmlFor="byodb-endpoint">Local Sidecar URL</label>
-              <input
-                id="byodb-endpoint"
-                className="byodb-input"
-                value={endpoint}
-                onChange={(e) => { setEndpoint(e.target.value); clearResult(); }}
-                placeholder={DEFAULT_SIDECAR_URL}
-                spellCheck={false}
-                disabled={inputsLocked}
-              />
-              <p className="byodb-note">
-                Run Postgres 16 and the pre-built Sketchizi sidecar image on a private local Docker network. No repo clone is required
-                and no database port is exposed publicly. Default URL <code>{DEFAULT_SIDECAR_URL}</code>.
-              </p>
-              <div className="byodb-terminal">
-                <div className="byodb-terminal-bar">
-                  <span>Quick-start guide</span>
-                  <CopyButton text={buildQuickStartText(shell)} />
+              <section className="byodb-step-card" aria-label="PostgreSQL Connection URI">
+                <div className="byodb-step-head">
+                  <div className="byodb-step-titles"><h3><label htmlFor="byodb-uri">PostgreSQL Connection URI</label></h3></div>
+                  <span className="byodb-hint-chip">Neon · Supabase · RDS</span>
                 </div>
-                <div className="byodb-terminal-tools"><ShellToggle shell={shell} onChange={setShell} /></div>
-                <pre className="byodb-terminal-pre">{buildQuickStartText(shell)}</pre>
-                <div className="byodb-terminal-foot">
-                  <button type="button" className="byodb-link" disabled={inputsLocked} onClick={() => setView("guide")}>More info &amp; full setup guide →</button>
+                <div className="byodb-input-wrap">
+                  <input
+                    id="byodb-uri"
+                    className="byodb-input has-inline-btn"
+                    value={uriInputValue}
+                    onFocus={() => setUriFocused(true)}
+                    onBlur={() => setUriFocused(false)}
+                    onChange={(e) => { setDbUri(e.target.value); clearResult(); }}
+                    placeholder="postgresql://user:pass@host:5432/sketchizi?sslmode=require"
+                    spellCheck={false}
+                    autoComplete="off"
+                    disabled={inputsLocked}
+                  />
+                  <button
+                    type="button"
+                    className="byodb-eye"
+                    aria-pressed={showSecret}
+                    aria-label={showSecret ? "Hide password in URI" : "Show password in URI"}
+                    title={showSecret ? "Hide password" : "Show password"}
+                    onClick={() => setShowSecret((v) => !v)}
+                  >{showSecret ? <EyeOffIcon /> : <EyeIcon />}</button>
                 </div>
-              </div>
+                {uriMeta && (
+                  <div className="byodb-pills" aria-label="URI details">
+                    <span className="byodb-pill">Host <b>{uriMeta.host}</b></span>
+                    <span className="byodb-pill">Port <b>{uriMeta.port}</b></span>
+                    <span className="byodb-pill">DB <b>{uriMeta.db}</b></span>
+                    <span className={`byodb-pill ${uriMeta.sslOn ? "is-ok" : "is-warn"}`}>SSL <b>{uriMeta.ssl}</b></span>
+                    <span className={`byodb-pill ${uriMeta.isPublic ? "is-ok" : "is-fail"}`}>{uriMeta.isPublic ? "Public Reachable" : "Private IP"}</span>
+                  </div>
+                )}
+                {uriMeta && !uriMeta.isPublic && <p className="byodb-note is-fail">{PRIVATE_HOST_HINT}</p>}
+                <p className="byodb-note">
+                  Tip: percent-encode special password characters, <code>@</code> → <code>%40</code>, <code>#</code> → <code>%23</code>.
+                  The host must be reachable from the backend BYODB router.
+                </p>
+              </section>
             </div>
           )}
 
-          {hasLocalData && (
-            <div className="byodb-toggle-row">
-              <span id="byodb-copy-label">
-                Copy existing This Device workspaces &amp; tasks on entry
-                <small>Opt-in only. Originals are never removed.</small>
-              </span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={migrateLocal}
-                aria-labelledby="byodb-copy-label"
-                className={`byodb-switch${migrateLocal ? " is-on" : ""}`}
-                disabled={inputsLocked}
-                onClick={() => setMigrateLocal((v) => !v)}
-              ><span /></button>
-            </div>
-          )}
-        </div>
-
-        <div className={`byodb-status is-${statusTone}`} aria-live="polite">
-          <div className="byodb-status-main">
-            <span className="byodb-status-dot" aria-hidden="true" />
-            <span className="byodb-status-text">{statusLine}</span>
+          <div className="byodb-toggle-row">
+            <span id="byodb-copy-label">
+              Copy local workspaces &amp; tasks on entry
+              <small>{hasLocalData ? "Imports current device drawings into Postgres safely without deleting local copies" : "No local drawings or tasks found on this device to copy"}</small>
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={migrateLocal}
+              aria-labelledby="byodb-copy-label"
+              className={`byodb-switch${migrateLocal ? " is-on" : ""}`}
+              disabled={inputsLocked || !hasLocalData}
+              onClick={() => setMigrateLocal((v) => !v)}
+            ><span /></button>
           </div>
-          {statusTone === "ok" && <div className="byodb-status-sub">{schemaNote(verifiedHealth)}</div>}
-          {statusTone === "fail" && hints.length > 0 && (
-            <ul className="byodb-status-hints">{hints.map((h, i) => <li key={i}>{h}</li>)}</ul>
-          )}
-          {setupLog.length > 0 && <div className="byodb-status-sub">{setupLog[setupLog.length - 1]}</div>}
         </div>
 
         <footer className="byodb-footer">
-          <button type="button" className="byodb-btn" disabled={inputsLocked} onClick={handleVerifyConnection}>
-            {verifying ? "Verifying…" : isVerified ? "✓ Re-verify" : "Verify Connection"}
-          </button>
-          <button
-            type="submit"
-            className="byodb-btn byodb-btn-primary"
-            disabled={busy || verifying || !isVerified}
-            title={!isVerified ? "Verify the connection first" : "Enter Developer Mode (Custom DB)"}
-          >
-            {busy ? "Entering…" : "Enter Developer Mode (Custom DB)"}
-          </button>
+          <div className={`byodb-status is-${statusTone}`} aria-live="polite">
+            <div className="byodb-status-main">
+              {statusTone === "pending" ? <span className="byodb-spin"><RefreshIcon /></span> : <span className="byodb-status-dot" aria-hidden="true" />}
+              <span className="byodb-status-text">{status.label}</span>
+              {status.badge && <span className="byodb-active-badge">{status.badge}</span>}
+            </div>
+            {statusTone === "ok" && <div className="byodb-status-sub">{schemaNote(verifiedHealth)}</div>}
+            {statusTone === "fail" && hints.length > 0 && (
+              <ul className="byodb-status-hints">{hints.map((h, i) => <li key={i}>{h}</li>)}</ul>
+            )}
+            {setupLog.length > 0 && <div className="byodb-status-sub">{setupLog[setupLog.length - 1]}</div>}
+          </div>
+          <div className="byodb-actions">
+            <button type="button" className="byodb-btn" disabled={inputsLocked} onClick={handleVerifyConnection}>
+              {verifying ? "Testing…" : isVerified ? "Re-test" : "Test Connection"}
+            </button>
+            <button
+              type="submit"
+              className="byodb-btn byodb-btn-primary"
+              disabled={busy || verifying || !isVerified}
+              title={!isVerified ? "Test the connection first" : "Enter Developer Mode (Custom DB)"}
+            >
+              {busy ? "Entering…" : "Enter Developer Mode →"}
+            </button>
+          </div>
         </footer>
       </form>
       )}

@@ -431,32 +431,32 @@ test("tasks stay device-local and are shared by all storage modes: the task stor
 test("Developer Studio Inspector is docked (non-modal), orders sources correctly and has no provider presets", () => {
   const src = readFileSync(new URL("../src/features/workspace/DeveloperStudioInspector.jsx", import.meta.url), "utf8");
   const css = readFileSync(new URL("../src/features/workspace/developer-studio-inspector.css", import.meta.url), "utf8");
-  assert.doesNotMatch(src + css, /byodb-backdrop|byodb-modal|backdrop-filter/, "no centered pop-up, dimming or blur");
+  assert.doesNotMatch(src + css, /byodb-backdrop|byodb-modal/, "no centered pop-up or dimming scrim");
   assert.match(src, /aria-modal="false"/);
-  assert.match(css, /\.byodb-inspector[\s\S]*?right: 0;[\s\S]*?width: min\(430px, 100vw\)/);
-  assert.ok(src.indexOf(">Public External URI<") < src.indexOf(">Local Sidecar<"), "tab 1 precedes tab 2");
-  assert.match(src, /initial\.url && !initial\.dbUri \? "sidecar" : "uri"/, "public URI is the default source");
-  assert.doesNotMatch(src, /Neon preset|Supabase|preset/i, "no provider preset chips");
+  assert.match(css, /\.byodb-inspector[\s\S]*?right: 0;[\s\S]*?width: min\(560px, 100vw\)/);
+  assert.ok(src.indexOf("Local Sidecar</button>") < src.indexOf("Cloud / External URI</button>"), "Local Sidecar is tab 1, Cloud / External URI is tab 2");
+  assert.match(src, /initial\.dbUri \? "uri" : "sidecar"/, "Local Sidecar is the default; a saved external URI reopens on the URI tab");
+  assert.doesNotMatch(src, /Neon preset|provider presets?/i, "no provider preset chips (a plain provider hint is fine)");
   assert.match(src, /buildQuickStartText\(shell\)/, "sidecar tab renders the pre-built image quick start");
   assert.doesNotMatch(src, /docker compose up -d --build|git clone/, "no repo clone or compose build is required");
   assert.match(src, /More info &amp; full setup guide →/);
   assert.match(src, /Back to Verify &amp; Connect/);
-  assert.match(css, /\.byodb-inspector\.is-guide \{ width: min\(540px, 100vw\)/, "guide view expands to 540px");
-  assert.match(src, /How Developer Mode &amp; Isolation Work/);
+  assert.match(css, /\.byodb-inspector\.is-guide \{ width: min\(560px, 100vw\)/, "guide view keeps the 560px drawer width");
+  assert.match(src, /How isolation works/);
   assert.match(src, /role="tablist"/);
-  assert.match(css, /grid-template-columns: 1fr 1fr;\s*height: 34px/);
+  assert.match(css, /\.byodb-segmented \{ display: grid; grid-template-columns: 1fr 1fr; gap: 6px;/);
   assert.match(css, /\.byodb-footer \{[^}]*border-top/, "footer is pinned with a hairline");
-  assert.match(css, /\.byodb-scroll \{[^}]*flex: 1[^}]*overflow-y: auto[^}]*padding: 20px/);
+  assert.match(css, /\.byodb-scroll \{[^}]*flex: 1[^}]*overflow-y: auto[^}]*padding: 24px/);
   assert.match(src, /Switch to This Device \(IndexedDB\)/);
   assert.match(src, /Switch to Cloud \(Neon\)/);
   assert.match(src, /CustomPostgresAdapter\.healthCheck\(\{ overrideUrl: cleanEndpoint, overrideDbUri: cleanDbUri \}\)/);
 });
 
-test("public URI validation rejects private hosts with a pointer to Option 2 and flags unencoded characters", async () => {
+test("public URI validation rejects private hosts with a pointer to the Local Sidecar tab and flags unencoded characters", async () => {
   const { validateByodbUri, maskDbUri, formatVerifiedLine, inspectDbUri } = await import("../src/features/workspace/developerInspectorModel.js");
   assert.equal(validateByodbUri("postgresql://u:p@db.example.com:5432/app?sslmode=require", false), "");
   for (const host of ["localhost", "127.0.0.1", "10.0.0.5", "192.168.1.9", "172.16.0.2"]) {
-    assert.match(validateByodbUri(`postgresql://u:p@${host}:5432/app`, false), /Option 2/);
+    assert.match(validateByodbUri(`postgresql://u:p@${host}:5432/app`, false), /Local Sidecar/);
   }
   assert.equal(validateByodbUri("postgresql://u:p@localhost:5432/app", true), "");
   assert.match(validateByodbUri("postgresql://u:p#1@db.example.com/app", false), /%23/);
@@ -514,4 +514,36 @@ test("the legacy DeveloperPostgresModal path re-exports the docked inspector ins
   const src = readFileSync(new URL("../src/features/workspace/DeveloperPostgresModal.jsx", import.meta.url), "utf8");
   assert.match(src, /DeveloperStudioInspector\.jsx/);
   assert.doesNotMatch(src, /byodb-backdrop|byodb-modal/);
+});
+
+test("Custom Postgres DB drawer: spec structure, copy-friendly commands and status states", async () => {
+  const src = readFileSync(new URL("../src/features/workspace/DeveloperStudioInspector.jsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../src/features/workspace/developer-studio-inspector.css", import.meta.url), "utf8");
+  const guide = await import("../src/features/workspace/developerSidecarGuide.js");
+  const model = await import("../src/features/workspace/developerInspectorModel.js");
+  for (const text of ["Custom Postgres DB", "Developer Mode", "How isolation works", "Run Docker Sidecar", "Copy All", "Quick-start guide (4 individual steps)", "Sidecar Endpoint", "Default :8090", "Neon · Supabase · RDS", "Copy local workspaces &amp; tasks on entry", "Test Connection", "Re-test", "Enter Developer Mode →", "Copied ✓"]) {
+    assert.ok(src.includes(text), `missing: ${text}`);
+  }
+  assert.match(src, /role="switch"/);
+  assert.match(src, /useState\(true\)/, "the 4-step guide is expanded by default");
+  assert.match(css, /\.byodb-cmd-wrap \{[^}]*white-space: pre-wrap[^}]*word-break: break-all[^}]*user-select: all/, "step commands wrap, never scroll");
+  assert.match(css, /\.byodb-cmd-line \{[^}]*text-overflow: ellipsis/, "the one-click bar is a single truncated line");
+
+  for (const shell of [guide.SHELLS.BASH, guide.SHELLS.POWERSHELL]) {
+    const steps = guide.buildQuickStartSteps(shell);
+    assert.deepEqual(steps.map((s) => s.number), ["01", "02", "03", "04"]);
+    assert.deepEqual(steps.map((s) => s.title), ["Pull image & create network", "Start Postgres 16 (private network)", "Start Sketchizi sidecar (:8090)", "Verify sidecar health"]);
+    const preview = guide.buildOneLinePreview(shell);
+    assert.doesNotMatch(preview, /\n/, "the preview is one line");
+    assert.doesNotMatch(preview, /5432:5432/);
+    assert.ok(preview.includes("sketchizi-pgdata:/var/lib/postgresql/data") && preview.includes("/actuator/health"));
+  }
+  assert.equal(guide.SHELL_SHORT_LABELS.bash, "Mac / Linux");
+  assert.equal(guide.SHELL_SHORT_LABELS.powershell, "Windows");
+
+  assert.deepEqual(model.deriveConnectionStatus(), { tone: "idle", label: "Ready to verify", badge: "" });
+  assert.deepEqual(model.deriveConnectionStatus({ verifying: true }), { tone: "pending", label: "Testing connection...", badge: "" });
+  assert.deepEqual(model.deriveConnectionStatus({ isVerified: true, health: { postgresVersion: "16.4" } }), { tone: "ok", label: "Connected · Postgres 16 healthy", badge: "" });
+  assert.equal(model.deriveConnectionStatus({ isVerified: true, health: { postgresVersion: "16.4" }, active: true }).badge, "Active ✓");
+  assert.equal(model.deriveConnectionStatus({ error: "boom", active: true }).badge, "", "a failure never shows Active");
 });

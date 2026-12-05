@@ -8,6 +8,11 @@ export const SHELL_LABELS = Object.freeze({
   [SHELLS.POWERSHELL]: "Windows PowerShell",
 });
 
+export const SHELL_SHORT_LABELS = Object.freeze({
+  [SHELLS.BASH]: "Mac / Linux",
+  [SHELLS.POWERSHELL]: "Windows",
+});
+
 const continuation = (shell) => (shell === SHELLS.POWERSHELL ? " `" : " \\");
 
 /** Joins a command and its arguments into one multi-line command using the shell's line continuation. */
@@ -65,6 +70,31 @@ export function buildQuickStartText(shell = SHELLS.BASH) {
     "# 4. Check health",
     c.verify,
   ].join("\n");
+}
+
+/** Collapses a multi-line command (with shell line continuations) into one line. */
+export function flattenCommand(command) {
+  return String(command || "").replace(/\s*[\\`]\n\s*/g, " ").replace(/\n+/g, " ; ").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * The four quick-start steps as individually copyable cards. Commands are the same ones the
+ * one-click block uses, so the cards and "Copy All" can never drift apart.
+ */
+export function buildQuickStartSteps(shell = SHELLS.BASH) {
+  const c = buildSidecarCommands(shell);
+  return [
+    { id: "pull", number: "01", title: "Pull image & create network", command: c.pull },
+    { id: "postgres", number: "02", title: "Start Postgres 16 (private network)", command: c.postgres },
+    { id: "sidecar", number: "03", title: "Start Sketchizi sidecar (:8090)", command: c.sidecar },
+    { id: "verify", number: "04", title: "Verify sidecar health", command: c.verify },
+  ];
+}
+
+/** Single-line preview of the whole launch sequence for the truncated command bar. */
+export function buildOneLinePreview(shell = SHELLS.BASH) {
+  const joiner = shell === SHELLS.POWERSHELL ? "; " : " && ";
+  return buildQuickStartSteps(shell).map((step) => flattenCommand(step.command)).join(joiner);
 }
 
 export const GUIDE_SECTIONS = Object.freeze([

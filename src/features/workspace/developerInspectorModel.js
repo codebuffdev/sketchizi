@@ -1,7 +1,7 @@
 // Pure helpers for the Developer Studio Inspector (no React, importable by node tests).
 export const DEFAULT_SIDECAR_URL = "http://localhost:8090";
 
-export const PRIVATE_HOST_HINT = "Hosted backend routing cannot reach localhost or private LAN addresses. Use the Local Sidecar tab (Option 2) for local Docker Postgres, or enter a publicly reachable host.";
+export const PRIVATE_HOST_HINT = "Hosted backend routing cannot reach localhost or private LAN addresses. Use the Local Sidecar tab for local Docker Postgres, or enter a publicly reachable host.";
 
 /** Replaces the password in a postgresql:// URI with bullets. The raw URI is never altered. */
 export function maskDbUri(uri) {
@@ -90,7 +90,28 @@ export function buildFailureHints(err, { isSidecar, cleanEndpoint, cleanDbUri })
     cleanDbUri
       ? "Check host/port reachability from the public internet, TLS parameters such as `?sslmode=require`, and percent-encoding of special characters in credentials."
       : "Provide a valid `postgresql://` connection URI.",
-    "Local Docker database? Use the Local Sidecar tab (Option 2).",
+    "Local Docker database? Use the Local Sidecar tab.",
   ];
 }
 
+
+/** "PostgreSQL 16.4 on x86" / "16.4" -> "16"; unknown -> "". */
+export function postgresMajor(health) {
+  const match = String(health?.postgresVersion || "").match(/(\d+)(?:\.\d+)?/);
+  return match ? match[1] : "";
+}
+
+/**
+ * Footer status row. Pure so every state in the flow is testable:
+ *   Ready to verify -> Testing connection... -> Connected . Postgres 16 healthy (+ "Active" once entered).
+ * A failure shows the error text with the "fail" tone and never the Active badge.
+ */
+export function deriveConnectionStatus({ verifying = false, error = "", isVerified = false, health = null, active = false } = {}) {
+  if (verifying) return { tone: "pending", label: "Testing connection...", badge: "" };
+  if (error) return { tone: "fail", label: error, badge: "" };
+  if (isVerified) {
+    const major = postgresMajor(health);
+    return { tone: "ok", label: `Connected · Postgres${major ? ` ${major}` : ""} healthy`, badge: active ? "Active ✓" : "" };
+  }
+  return { tone: "idle", label: "Ready to verify", badge: active ? "Active ✓" : "" };
+}
