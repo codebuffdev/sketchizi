@@ -203,7 +203,9 @@ export default function CanvasRichTextLayer({ canvasRootRef, apiRef, onChange = 
     if (!activeId) return undefined;
     const settleOutside = (event) => {
       const target = event.target;
-      if (!(target instanceof Element) || target.closest(".canvas-rich-text-item") || target.matches("canvas.excalidraw__canvas.interactive")) return;
+      if (!(target instanceof Element) || target.closest(".canvas-rich-text-selection-pill") || target.matches("canvas.excalidraw__canvas.interactive")) return;
+      const targetItem = target.closest(".canvas-rich-text-item");
+      if (targetItem?.getAttribute("data-rich-text-id") === activeId) return;
       const box = boxesRef.current.find((item) => item.id === activeId);
       const editor = editorRefs.current.get(activeId);
       const html = sanitizeCanvasRichTextHtml(editor?.innerHTML || box?.html || "");
@@ -312,7 +314,7 @@ export default function CanvasRichTextLayer({ canvasRootRef, apiRef, onChange = 
       const left = canvasOffsetX + (box.x + camera.scrollX) * camera.zoom;
       const top = canvasOffsetY + (box.y + camera.scrollY) * camera.zoom;
       const active = activeId === box.id;
-      return <div key={box.id} className={`canvas-rich-text-item accent-${box.accent} ${active ? "is-active" : ""} ${hoverId === box.id ? "is-hovered" : ""}`}
+      return <div key={box.id} data-rich-text-id={box.id} className={`canvas-rich-text-item accent-${box.accent} ${active ? "is-active" : ""} ${hoverId === box.id ? "is-hovered" : ""}`}
         style={{ left, top, width: box.width * camera.zoom, fontSize: `${16 * camera.zoom}px` }} onMouseEnter={() => setHoverId(box.id)} onMouseLeave={() => setHoverId(null)}>
         {(active || hoverId === box.id) && <div className="canvas-rich-text-microbar" contentEditable={false}>
           <button title="Drag to move" className="canvas-rich-text-grip" onPointerDown={(event) => { event.preventDefault(); setDrag({ id: box.id, x: box.x, y: box.y, startX: event.clientX, startY: event.clientY }); }}><span aria-hidden="true">⠿</span><small>{Math.round(box.width)}px</small></button>
