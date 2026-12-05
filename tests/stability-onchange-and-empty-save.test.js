@@ -65,9 +65,9 @@ test("issue 2: cloud autosave and tab-switch save both pass the empty-save polic
   const queue = sliceFrom(app, "const queueSketchSave = useCallback(", 3200);
   assert.match(queue, /allowEmpty: allowsEmptyCloudSave\(elements, currentAppState\)/);
   const switcher = sliceFrom(app, "const switchCanvasTab = useCallback(", 4200);
-  assert.match(switcher, /allowEmpty: allowsEmptyCloudSave\(currentSnapshot\.elements\)/);
+  assert.match(switcher, /allowEmpty: allowsEmptyCloudSave\(currentSnapshot\.elements, currentSnapshot\.appState\)/);
   // A scene with no element records must not abort the tab switch.
-  assert.match(switcher, /else if \(hasCloudSceneChange\(currentSnapshot\?\.elements\)\)/);
+  assert.match(switcher, /else if \(hasCloudSceneChange\(currentSnapshot\?\.elements, currentSnapshot\?\.appState\)\)/);
   // The literal guard in workspace-foundation.test.js stays valid.
   assert.doesNotMatch(app, /allowEmpty: true/);
 });
