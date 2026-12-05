@@ -43,5 +43,26 @@ test("Storyboards startup choice opens its own frames-type tab and no blank canv
   assert.ok(branch < handler.indexOf("createCanvasTab({ type: mode ==="), "storyboards branches before the blank-canvas fallback");
   assert.match(handler, /mode === "storyboards"\) \{\s*setStartupChooserOpen\(false\);\s*createCanvasTab\(\{ type: "frames" \}\);\s*return;/);
   assert.match(chooserCss, /max-width: 1023px/);
-  assert.match(chooserCss, /width: min\(780px/);
+  assert.match(chooserCss, /width: min\(920px/);
+});
+
+test("welcome card docks a Developer status bar: storage readout, BYODB tagline and Configure Dev Mode trigger", async () => {
+  for (const text of ["startup-canvas-devbar", "Storage:", "welcomeDev.tagline", "welcomeDev.cta", "startup-canvas-dev-badge", "startup-canvas-body"]) {
+    assert.ok(appSource.includes(text), `missing: ${text}`);
+  }
+  // The trigger opens the Custom Postgres drawer, and the 5-card grid + 2-button file row are untouched.
+  assert.match(appSource, /className="startup-canvas-devbar-cta" onClick=\{\(\) => setByodbModalOpen\(true\)\}/);
+  assert.equal((appSource.match(/className="startup-canvas-option startup-canvas-option-wide"/g) || []).length, 2);
+  assert.match(chooserCss, /\.startup-canvas-devbar \{[^}]*background: #131519/);
+  assert.match(chooserCss, /\.startup-canvas-devbar \{[^}]*border-top: 1px solid rgba\(255, 255, 255, \.07\)/);
+  assert.match(chooserCss, /width: min\(920px/);
+  assert.match(chooserCss, /\.app\.startup-chooser-active \.byodb-inspector[^{]*\{ z-index: 1900/, "the drawer must open above the welcome backdrop");
+
+  const { deriveWelcomeDevFooter, endpointPortLabel } = await import("../src/features/workspace/welcomeDevFooter.js");
+  const local = deriveWelcomeDevFooter({ mode: "local_browser", url: "" });
+  assert.deepEqual(local, { connected: false, dot: "off", storage: "Local Browser Storage", tagline: "Go limitless with BYODB", cta: "Configure Dev Mode", badge: null });
+  const on = deriveWelcomeDevFooter({ mode: "custom_postgres", url: "http://localhost:8090" });
+  assert.deepEqual(on, { connected: true, dot: "on", storage: "Custom Postgres (:8090)", tagline: "Go limitless with BYODB", cta: "Manage Dev Mode", badge: "Postgres :8090 Active" });
+  assert.equal(deriveWelcomeDevFooter({ mode: "custom_postgres", url: "" }).storage, "Custom Postgres", "external URI has no sidecar port");
+  assert.equal(endpointPortLabel("localhost:9000/"), ":9000");
 });

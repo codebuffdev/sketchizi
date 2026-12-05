@@ -1,5 +1,7 @@
 import { planComposeDiagram, composeCardDetails } from "./features/docker-compose/composeDiagramLayout.js";
 import { useStorageTarget } from "./services/storage/useStorageTarget.js";
+import { getCustomBackendConfig } from "./services/storage/storageAdapter.js";
+import { deriveWelcomeDevFooter } from "./features/workspace/welcomeDevFooter.js";
 import { describeKubernetesResource, getIngressBackendServiceNames, getIngressTlsSecretNames } from "./features/kubernetes-studio/kubernetesManifestModel.js";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -120,6 +122,8 @@ function App() {
   const [startupChooserOpen, setStartupChooserOpen] = useState(false);
   const [byodbModalOpen, setByodbModalOpen] = useState(false);
   const { mode: activeStorageMode } = useStorageTarget();
+  // Welcome screen docked Developer bar: re-derived on every render, so it updates the moment Developer Mode is entered.
+  const welcomeDev = deriveWelcomeDevFooter({ mode: activeStorageMode, url: getCustomBackendConfig().url });
   const startupChoiceMadeRef = useRef(false);
   const [designStudioOpen, setDesignStudioOpen] = useState(false);
   const [dockerStudioOpen, setDockerStudioOpen] = useState(false);
@@ -2299,7 +2303,13 @@ function App() {
       {startupChooserOpen && sketchReady && (apiReady || noOpenCanvas) && (!cloudDiagramId || noOpenCanvas) && collaborationCanEdit && (
         <div className="startup-canvas-backdrop" role="presentation">
           <section className="startup-canvas-chooser" role="dialog" aria-modal="true" aria-labelledby="startup-canvas-title">
-            <h2 id="startup-canvas-title">Start with</h2>
+            <div className="startup-canvas-body">
+            <div className="startup-canvas-header">
+              <h2 id="startup-canvas-title">Start with</h2>
+              {welcomeDev.badge && (
+                <span className="startup-canvas-dev-badge" role="status"><span className="startup-canvas-dev-dot is-pulsing" aria-hidden="true" />{welcomeDev.badge}</span>
+              )}
+            </div>
             <div className="startup-canvas-options">
               <button type="button" className="startup-canvas-option" onClick={() => chooseStartupCanvas("infinite")}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c2.2-5.8 5.2-5.8 9 0s6.8 5.8 9 0c-2.2-5.8-5.2-5.8-9 0S5.2 17.8 3 12Z"/></svg>
@@ -2349,6 +2359,20 @@ function App() {
                 <span>Open Cloud File</span>
               </button>
             </div>
+            </div>
+            <footer className="startup-canvas-devbar" aria-label="Developer mode">
+              <div className="startup-canvas-devbar-status">
+                <span className={`startup-canvas-dev-dot is-${welcomeDev.dot}`} aria-hidden="true" />
+                <span>Storage: <strong>{welcomeDev.storage}</strong></span>
+                <span className="startup-canvas-devbar-sep" aria-hidden="true">·</span>
+                <span className="startup-canvas-devbar-tagline">{welcomeDev.tagline}</span>
+              </div>
+              <button type="button" className="startup-canvas-devbar-cta" onClick={() => setByodbModalOpen(true)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7.5" ry="3" /><path d="M4.5 5.5v6.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V5.5M4.5 12v6.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V12" /></svg>
+                <span>{welcomeDev.cta}</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
+              </button>
+            </footer>
           </section>
         </div>
       )}
