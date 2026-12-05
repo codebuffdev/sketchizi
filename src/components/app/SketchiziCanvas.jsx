@@ -1045,7 +1045,7 @@ export default function SketchiziCanvas({
         onScrollChange={handleViewportChange}
       />
       {!hudSuppressed && <ToolOptionsDock apiRef={apiRef} selectedElements={selectedElements} onClearSelection={onClearSelection} canvasRevision={canvasRevision} canEdit={canEdit && !viewModeEnabled} onToolStyleChange={onToolStyleChange} />}
-      <CanvasRichTextLayer canvasRootRef={canvasRootRef} apiRef={apiRef} canEdit={canEdit && !viewModeEnabled && !hudSuppressed} isDarkTheme={isDarkTheme} canvasRevision={canvasRevision} />
+      <CanvasRichTextLayer canvasRootRef={canvasRootRef} apiRef={apiRef} onChange={handleChange} canEdit={canEdit && !viewModeEnabled && !hudSuppressed} isDarkTheme={isDarkTheme} canvasRevision={canvasRevision} />
       <GridFillLayer apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} />
       <AlignmentGuides canvasRootRef={canvasRootRef} apiRef={apiRef} canEdit={canEdit} viewModeEnabled={viewModeEnabled} />
       <ArrowVertexEditor apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit} viewModeEnabled={viewModeEnabled || hudSuppressed} />
