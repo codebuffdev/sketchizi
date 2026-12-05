@@ -101,7 +101,7 @@ export default function CanvasRichTextLayer({ canvasRootRef, apiRef, canEdit = t
         boxesRef.current = settledBoxes;
         setActiveId(null);
       }
-      const rect = root.getBoundingClientRect();
+      const rect = root.querySelector(".excalidraw__canvas-wrapper")?.getBoundingClientRect() || root.getBoundingClientRect();
       const state = apiRef?.current?.getAppState?.() || {};
       if (state.activeTool?.type && state.activeTool.type !== "selection") return;
       const zoom = Number(state.zoom?.value ?? state.zoom) || 1;
@@ -234,10 +234,13 @@ export default function CanvasRichTextLayer({ canvasRootRef, apiRef, canEdit = t
 
   const rootRect = canvasRootRef.current?.getBoundingClientRect();
   if (!rootRect) return null;
+  const canvasRect = canvasRootRef.current?.querySelector(".excalidraw__canvas-wrapper")?.getBoundingClientRect() || rootRect;
+  const canvasOffsetX = canvasRect.left - rootRect.left;
+  const canvasOffsetY = canvasRect.top - rootRect.top;
   return <div className={`canvas-rich-text-layer ${isDarkTheme ? "is-dark" : "is-light"}`} aria-label="Canvas rich text notes">
     {boxes.map((box) => {
-      const left = (box.x + camera.scrollX) * camera.zoom;
-      const top = (box.y + camera.scrollY) * camera.zoom;
+      const left = canvasOffsetX + (box.x + camera.scrollX) * camera.zoom;
+      const top = canvasOffsetY + (box.y + camera.scrollY) * camera.zoom;
       const active = activeId === box.id;
       return <div key={box.id} className={`canvas-rich-text-item accent-${box.accent} ${active ? "is-active" : ""} ${hoverId === box.id ? "is-hovered" : ""}`}
         style={{ left, top, width: box.width * camera.zoom, fontSize: `${16 * camera.zoom}px` }} onMouseEnter={() => setHoverId(box.id)} onMouseLeave={() => setHoverId(null)}>
