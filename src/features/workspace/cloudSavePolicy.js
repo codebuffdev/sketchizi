@@ -3,10 +3,8 @@
  * during scene restoration. Excalidraw retains deleted element tombstones;
  * those are meaningful edits even when no visible elements remain.
  */
-export function hasCloudSceneChange(elements, appState = {}) {
-  const hasElements = Array.isArray(elements) && elements.some((element) => element && typeof element.id === "string");
-  const hasRichNotes = Array.isArray(appState?.sketchiziRichTextBoxes) && appState.sketchiziRichTextBoxes.some((note) => note && typeof note.id === "string" && String(note.text || "").trim());
-  return hasElements || hasRichNotes;
+export function hasCloudSceneChange(elements) {
+  return Array.isArray(elements) && elements.some((element) => element && typeof element.id === "string");
 }
 
 /** Once a cloud document is detached, the new canvas belongs to local autosave. */
@@ -26,8 +24,8 @@ export function isActiveCloudSession(expected, current) {
  * A scene with no records at all is treated as a transient restore callback and
  * is never saved. Creating a *new* cloud diagram still refuses an empty canvas.
  */
-export function allowsEmptyCloudSave(elements, appState = {}) {
-  return hasCloudSceneChange(elements, appState);
+export function allowsEmptyCloudSave(elements) {
+  return hasCloudSceneChange(elements);
 }
 
 /**
