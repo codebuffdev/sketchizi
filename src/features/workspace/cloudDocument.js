@@ -7,6 +7,20 @@ const EMPTY_CANVAS_MESSAGE = "This canvas is empty. Add at least one element bef
 export function sanitizeCloudAppState(appState = {}) {
   const safe = {};
   if (typeof appState.viewBackgroundColor === "string") safe.viewBackgroundColor = appState.viewBackgroundColor;
+  // Rich canvas notes are document data, not transient editor state. Preserve their
+  // sanitized, JSON-safe records in the same appState payload as the Excalidraw scene.
+  if (Array.isArray(appState.sketchiziRichTextBoxes)) {
+    safe.sketchiziRichTextBoxes = appState.sketchiziRichTextBoxes
+      .filter((box) => box && typeof box.id === "string")
+      .map((box) => ({
+        id: box.id, x: Number(box.x) || 0, y: Number(box.y) || 0,
+        width: Math.max(210, Math.min(720, Number(box.width) || 320)),
+        fontStyle: box.fontStyle === "sketch" ? "sketch" : "sans",
+        accent: ["open", "emerald", "amber", "sky"].includes(box.accent) ? box.accent : "open",
+        html: typeof box.html === "string" ? box.html : "",
+        text: typeof box.text === "string" ? box.text : "",
+      }));
+  }
   if (Number.isFinite(appState.scrollX)) safe.scrollX = appState.scrollX;
   if (Number.isFinite(appState.scrollY)) safe.scrollY = appState.scrollY;
   const zoom = Number(appState.zoom?.value ?? appState.zoom);
