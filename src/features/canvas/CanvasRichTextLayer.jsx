@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import "./canvas-rich-text.css";
-import "./canvas-rich-text.css";
 
 const STORAGE_KEY = "sketchiziRichTextBoxes";
 const MIN_WIDTH = 210;
@@ -64,7 +63,6 @@ export default function CanvasRichTextLayer({ canvasRootRef, apiRef, canEdit = t
   const editorRefs = useRef(new Map());
   const boxesRef = useRef(boxes);
   boxesRef.current = boxes;
-  const api = apiRef?.current;
 
   const readCamera = useCallback(() => {
     const state = apiRef?.current?.getAppState?.() || {};
@@ -80,7 +78,6 @@ export default function CanvasRichTextLayer({ canvasRootRef, apiRef, canEdit = t
   const persist = useCallback((next) => {
     const normalized = normalizeCanvasRichTextBoxes(next);
     setBoxes(normalized);
-    const current = apiRef?.current?.getAppState?.() || {};
     apiRef?.current?.updateScene?.({ appState: { [STORAGE_KEY]: normalized }, captureUpdate: "IMMEDIATELY" });
   }, [apiRef]);
 
@@ -104,15 +101,6 @@ export default function CanvasRichTextLayer({ canvasRootRef, apiRef, canEdit = t
         apiRef?.current?.updateScene?.({ appState: { [STORAGE_KEY]: filtered }, captureUpdate: "IMMEDIATELY" });
         setActiveId(null);
       }
-      if (activeId) {
-        const current = boxesRef.current.find((item) => item.id === activeId);
-        const editor = editorRefs.current.get(activeId);
-        const html = sanitizeCanvasRichTextHtml(editor?.innerHTML || current?.html || "");
-        const nextBoxes = plainText(html).trim() ? boxesRef.current.map((item) => item.id === activeId ? { ...item, html, text: plainText(html) } : item) : boxesRef.current.filter((item) => item.id !== activeId);
-        setBoxes(nextBoxes);
-        apiRef?.current?.updateScene?.({ appState: { [STORAGE_KEY]: nextBoxes }, captureUpdate: "IMMEDIATELY" });
-        setActiveId(null);
-      }
       const rect = root.getBoundingClientRect();
       const state = apiRef?.current?.getAppState?.() || {};
       const zoom = Number(state.zoom?.value ?? state.zoom) || 1;
@@ -127,6 +115,24 @@ export default function CanvasRichTextLayer({ canvasRootRef, apiRef, canEdit = t
     root.addEventListener("pointerdown", onPointerDown, true);
     return () => root.removeEventListener("pointerdown", onPointerDown, true);
   }, [canvasRootRef, apiRef, canEdit, activeId]);
+
+  useEffect(() => {
+    if (!activeId) return undefined;
+    const settleOutside = (event) => {
+      const target = event.target;
+      if (!(target instanceof Element) || target.closest(".canvas-rich-text-item") || target.matches("canvas.excalidraw__canvas.interactive")) return;
+      const box = boxesRef.current.find((item) => item.id === activeId);
+      const editor = editorRefs.current.get(activeId);
+      const html = sanitizeCanvasRichTextHtml(editor?.innerHTML || box?.html || "");
+      const next = plainText(html).trim()
+        ? boxesRef.current.map((item) => item.id === activeId ? { ...item, html, text: plainText(html) } : item)
+        : boxesRef.current.filter((item) => item.id !== activeId);
+      persist(next);
+      setActiveId(null); setSelection(null);
+    };
+    document.addEventListener("pointerdown", settleOutside);
+    return () => document.removeEventListener("pointerdown", settleOutside);
+  }, [activeId, persist]);
 
   useEffect(() => {
     const root = canvasRootRef?.current;
