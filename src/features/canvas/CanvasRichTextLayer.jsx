@@ -20,7 +20,7 @@ export function sanitizeCanvasRichTextHtml(html) {
         continue;
       }
       [...child.attributes].forEach((attribute) => {
-        if (child.tagName === "OL" && attribute.name === "start" && /^\\d+$/.test(attribute.value)) return;
+        if (child.tagName === "OL" && attribute.name === "start" && /^\d+$/.test(attribute.value)) return;
         if (child.tagName === "SPAN" && attribute.name === "style") {
           const color = child.style.color;
           child.removeAttribute("style");
