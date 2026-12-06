@@ -605,18 +605,23 @@ export default function SketchiziCanvas({
     const connectorApi = apiRef?.current;
     if (connectorApi && canEdit && !viewModeEnabled && !connectorReconcilingRef.current) {
       const linear = appState?.selectedLinearElement;
-      const result = reconcileConnectors(elements, {
+      // Reconcile the live scene (not the onChange snapshot) so patches are never computed from stale
+      // geometry and then applied over newer elements.
+      const sceneElements = connectorApi.getSceneElementsIncludingDeleted?.() || elements;
+      const result = reconcileConnectors(sceneElements, {
         memory: connectorMemoryRef.current,
         activeIds: [
           appState?.newElement?.id, appState?.multiElement?.id, appState?.editingLinearElement?.elementId,
           linear?.isDragging ? linear.elementId : null, connectorActivity.dragId,
         ],
+        // Only a selected connector can have an endpoint edited by the user (see reconcileConnectors).
+        selectedIds: Object.keys(appState?.selectedElementIds || {}).filter((id) => appState.selectedElementIds[id]),
       });
       if (result.patches.size || result.shapePatches.size) {
         connectorReconcilingRef.current = true;
         try {
           connectorApi.updateScene({
-            elements: applyReconcile(connectorApi.getSceneElementsIncludingDeleted(), result),
+            elements: applyReconcile(sceneElements, result),
             captureUpdate: "NEVER",
           });
         } finally {
