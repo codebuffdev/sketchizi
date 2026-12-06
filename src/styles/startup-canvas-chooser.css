@@ -88,30 +88,6 @@
   padding: 12px 9px;
   text-align: center;
 }
-.startup-canvas-option span {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 7px;
-  line-height: 1.1;
-}
-.startup-canvas-option:first-child span::after {
-  content: "A freeform canvas with no page boundaries.";
-}
-.startup-canvas-option:nth-child(2) span::after {
-  content: "Organize your work across separate pages.";
-}
-.startup-canvas-option:nth-child(3) span::after {
-  content: "Plan and track tasks for your canvas.";
-}
-.startup-canvas-option:nth-child(4) span::after {
-  content: "Architect systems, simulate load & export stacks.";
-}
-.startup-canvas-option:nth-child(5) span::after {
-  content: "Sequence multi-frame boards & step-by-step walkthroughs.";
-}
-/* The "open an existing file" row reuses the card class but carries no description. */
-.startup-canvas-options-open .startup-canvas-option span::after { content: none; }
 .startup-canvas-option-system-design:hover,
 .startup-canvas-option-system-design:focus-visible {
   border-color: #059669;
@@ -121,14 +97,6 @@
 .app.theme-light .startup-canvas-option-system-design:focus-visible {
   border-color: #059669;
   background: rgb(5 150 105 / 8%);
-}
-.startup-canvas-option span::after {
-  max-width: 124px;
-  color: var(--ui-muted, #a1a6ae);
-  font: 400 10px/1.4 system-ui, sans-serif;
-}
-.app.theme-light .startup-canvas-option span::after {
-  color: #707780;
 }
 
 /* Keep the canvas tool dock out of the welcome state while the user chooses
@@ -152,7 +120,6 @@
   border-color: #343a43;
   color: #f0f1f3;
 }
-.app[data-theme="dark"] .startup-canvas-option span::after { color: #a1a6ae; }
 .app[data-theme="light"] .startup-canvas-chooser {
   border-color: #d5d8dc;
   background: #fbfbfc;
@@ -162,7 +129,6 @@
   border-color: #d5d8dc;
   color: #292d32;
 }
-.app[data-theme="light"] .startup-canvas-option span::after { color: #707780; }
 @media (max-width: 1023px) {
   .startup-canvas-chooser { width: min(560px, calc(100vw - 32px)); }
   .startup-canvas-options:not(.startup-canvas-options-open) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -270,3 +236,66 @@
 
 /* The Custom Postgres drawer opened from the welcome screen must sit above the welcome backdrop (z-index 1800). */
 .app.startup-chooser-active .byodb-inspector, .app[data-welcome-open="true"] .byodb-inspector { z-index: 1900; }
+
+
+/* ---- Welcome redesign: heading, accented cards, storage-aware file row ---- */
+.startup-canvas-chooser {
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgba(52, 211, 153, .07), transparent 55%),
+    radial-gradient(90% 80% at 100% 0%, rgba(99, 102, 241, .08), transparent 60%),
+    var(--ui-surface-solid, #191d23);
+}
+.app[data-theme="dark"] .startup-canvas-chooser { background: radial-gradient(120% 90% at 0% 0%, rgba(52, 211, 153, .07), transparent 55%), radial-gradient(90% 80% at 100% 0%, rgba(99, 102, 241, .08), transparent 60%), #191d23; }
+.app.theme-light .startup-canvas-chooser, .app[data-theme="light"] .startup-canvas-chooser { background: radial-gradient(120% 90% at 0% 0%, rgba(16, 185, 129, .07), transparent 55%), radial-gradient(90% 80% at 100% 0%, rgba(99, 102, 241, .07), transparent 60%), #fbfbfc; }
+
+.startup-canvas-header { align-items: flex-start; margin-bottom: 20px; }
+.startup-canvas-heading { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.startup-canvas-eyebrow { font: 600 11px/1.2 system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #34d399; }
+.startup-canvas-chooser .startup-canvas-header h2 { font: 700 26px/1.15 system-ui, sans-serif; letter-spacing: -.025em; }
+.startup-canvas-lede { margin: 2px 0 0; font: 400 13px/1.45 system-ui, sans-serif; color: var(--ui-muted, #a1a6ae); }
+.app.theme-light .startup-canvas-lede, .app[data-theme="light"] .startup-canvas-lede { color: #707780; }
+.app.theme-light .startup-canvas-eyebrow, .app[data-theme="light"] .startup-canvas-eyebrow { color: #047857; }
+
+.startup-canvas-option { --accent: 133 139 148; position: relative; gap: 8px; min-height: 148px; padding: 18px 12px 14px; background: rgb(255 255 255 / 2.5%); overflow: hidden; transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease; }
+.startup-canvas-option::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 2px; background: rgb(var(--accent)); opacity: 0; transition: opacity 160ms ease; }
+.startup-canvas-option-infinity { --accent: 129 140 248; }
+.startup-canvas-option-pages { --accent: 56 189 248; }
+.startup-canvas-option-todo { --accent: 251 191 36; }
+.startup-canvas-option-system { --accent: 5 150 105; }
+.startup-canvas-option-story { --accent: 244 114 182; }
+.startup-canvas-option:hover, .startup-canvas-option:focus-visible {
+  border-color: rgb(var(--accent) / 70%); background: rgb(var(--accent) / 9%); transform: translateY(-2px); box-shadow: 0 10px 24px rgb(0 0 0 / 22%);
+}
+.startup-canvas-option:hover::before, .startup-canvas-option:focus-visible::before { opacity: 1; }
+.startup-canvas-option:focus-visible { outline: 2px solid rgb(var(--accent) / 70%); outline-offset: 2px; }
+.startup-canvas-option:active { transform: translateY(0); }
+.startup-canvas-option-icon { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 11px; color: rgb(var(--accent)); background: rgb(var(--accent) / 13%); transition: transform 160ms ease; }
+.startup-canvas-option:hover .startup-canvas-option-icon { transform: scale(1.06); }
+.startup-canvas-option-icon svg { width: 21px; height: 21px; }
+.startup-canvas-option-label { font: 650 14px/1.2 system-ui, sans-serif; }
+.startup-canvas-option-desc { max-width: 150px; color: var(--ui-muted, #a1a6ae); font: 400 11px/1.45 system-ui, sans-serif; }
+.app.theme-light .startup-canvas-option-desc, .app[data-theme="light"] .startup-canvas-option-desc { color: #707780; }
+.app.theme-light .startup-canvas-option, .app[data-theme="light"] .startup-canvas-option { background: #fff; }
+.app.theme-light .startup-canvas-option:hover, .app[data-theme="light"] .startup-canvas-option:hover { background: rgb(var(--accent) / 8%); box-shadow: 0 10px 24px rgb(25 30 38 / 10%); }
+
+/* File row: icon + two-line text, storage-aware second card */
+.startup-canvas-option-wide { flex-direction: row; justify-content: flex-start; gap: 14px; min-height: 76px; padding: 14px 18px; text-align: left; }
+.startup-canvas-option-wide .startup-canvas-option-icon { width: 40px; height: 40px; }
+.startup-canvas-option-wide .startup-canvas-option-icon svg { width: 21px; height: 21px; }
+.startup-canvas-option-text { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.startup-canvas-option-wide .startup-canvas-option-desc { max-width: none; }
+.startup-canvas-options-open .startup-canvas-option { --accent: 148 163 184; }
+.startup-canvas-options-open .startup-canvas-option.is-dev-storage { --accent: 52 211 153; border-color: rgba(52, 211, 153, .35); background: rgba(52, 211, 153, .06); }
+.startup-canvas-options-open .startup-canvas-option.is-dev-storage .startup-canvas-option-desc { color: #34d399; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.app.theme-light .startup-canvas-options-open .startup-canvas-option.is-dev-storage .startup-canvas-option-desc, .app[data-theme="light"] .startup-canvas-options-open .startup-canvas-option.is-dev-storage .startup-canvas-option-desc { color: #047857; }
+
+.startup-canvas-subtitle { margin: 22px 0 12px; }
+@media (max-width: 560px) {
+  .startup-canvas-chooser .startup-canvas-header h2 { font-size: 22px; }
+  .startup-canvas-options-open { grid-template-columns: 1fr; }
+  .startup-canvas-option { min-height: 132px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .startup-canvas-option, .startup-canvas-option-icon { transition: none; }
+  .startup-canvas-option:hover, .startup-canvas-option:focus-visible { transform: none; }
+}

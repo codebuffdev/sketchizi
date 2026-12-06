@@ -110,6 +110,15 @@ import "./styles/ai-trigger-icon.css"; // icon-only AI Assistant trigger (extra-
 import "./styles/compact-hud.css"; // compact laptop HUD + auto-fade (after every other HUD sheet)
 import "./styles/responsive-fluid.css"; // must stay the LAST stylesheet import
 
+// Welcome screen cards. Descriptions are real text (not CSS pseudo-content) so they are readable by assistive tech.
+const STARTUP_CANVAS_CHOICES = [
+  { mode: "infinite", accent: "infinity", label: "Infinity", description: "A freeform canvas with no page boundaries.", icon: <path d="M3 12c2.2-5.8 5.2-5.8 9 0s6.8 5.8 9 0c-2.2-5.8-5.2-5.8-9 0S5.2 17.8 3 12Z" /> },
+  { mode: "pages", accent: "pages", label: "Pages", description: "Organize your work across separate pages.", icon: <><rect x="5" y="3.5" width="12" height="15" rx="1.5" /><path d="M8 7.5h6M8 11h6M8 14.5h4" /><path d="M9 20.5h10a1 1 0 0 0 1-1v-13" /></> },
+  { mode: "todo", accent: "todo", label: "Todo", description: "Plan and track tasks for your canvas.", icon: <><rect x="4" y="3.5" width="16" height="17" rx="2" /><path d="m7.5 9 1.5 1.5L12 7.5M14 9h3M7.5 15l1.5 1.5 3-3M14 15h3" /></> },
+  { mode: "system-design", accent: "system", className: "startup-canvas-option-system-design", label: "System Design", description: "Architect systems, simulate load & export stacks.", icon: <><rect x="9" y="3" width="6" height="5" rx="1" /><rect x="3" y="16" width="6" height="5" rx="1" /><rect x="15" y="16" width="6" height="5" rx="1" /><path d="M12 8v4M6 16v-4h12v4" /></> },
+  { mode: "storyboards", accent: "story", className: "startup-canvas-option-storyboards", label: "Storyboards", description: "Sequence multi-frame boards & step-by-step walkthroughs.", icon: <><rect x="3" y="4" width="18" height="11" rx="1.5" /><path d="M3 19.5h4.5M9.75 19.5h4.5M16.5 19.5H21" /></> },
+];
+
 function App() {
   useHudAutoFade();
   const iconCatalog = useIconCatalog();
@@ -2341,32 +2350,23 @@ function App() {
           <section className="startup-canvas-chooser" role="dialog" aria-modal="true" aria-labelledby="startup-canvas-title">
             <div className="startup-canvas-body">
             <div className="startup-canvas-header">
-              <h2 id="startup-canvas-title">Start with</h2>
+              <div className="startup-canvas-heading">
+                <span className="startup-canvas-eyebrow">Sketchizi</span>
+                <h2 id="startup-canvas-title">Start with</h2>
+                <p className="startup-canvas-lede">Pick a canvas to create something new, or continue where you left off.</p>
+              </div>
               {welcomeDev.badge && (
                 <span className="startup-canvas-dev-badge" role="status"><span className="startup-canvas-dev-dot is-pulsing" aria-hidden="true" />{welcomeDev.badge}</span>
               )}
             </div>
             <div className="startup-canvas-options">
-              <button type="button" className="startup-canvas-option" onClick={() => chooseStartupCanvas("infinite")}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c2.2-5.8 5.2-5.8 9 0s6.8 5.8 9 0c-2.2-5.8-5.2-5.8-9 0S5.2 17.8 3 12Z"/></svg>
-                <span>Infinity</span>
-              </button>
-              <button type="button" className="startup-canvas-option" onClick={() => chooseStartupCanvas("pages")}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3.5" width="12" height="15" rx="1.5"/><path d="M8 7.5h6M8 11h6M8 14.5h4"/><path d="M9 20.5h10a1 1 0 0 0 1-1v-13"/></svg>
-                <span>Pages</span>
-              </button>
-              <button type="button" className="startup-canvas-option" onClick={() => chooseStartupCanvas("todo")}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="m7.5 9 1.5 1.5L12 7.5M14 9h3M7.5 15l1.5 1.5 3-3M14 15h3"/></svg>
-                <span>Todo</span>
-              </button>
-              <button type="button" className="startup-canvas-option startup-canvas-option-system-design" onClick={() => chooseStartupCanvas("system-design")}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></svg>
-                <span>System Design</span>
-              </button>
-              <button type="button" className="startup-canvas-option startup-canvas-option-storyboards" onClick={() => chooseStartupCanvas("storyboards")}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="11" rx="1.5"/><path d="M3 19.5h4.5M9.75 19.5h4.5M16.5 19.5H21"/></svg>
-                <span>Storyboards</span>
-              </button>
+              {STARTUP_CANVAS_CHOICES.map((choice) => (
+                <button key={choice.mode} type="button" className={`startup-canvas-option startup-canvas-option-${choice.accent}${choice.className ? ` ${choice.className}` : ""}`} onClick={() => chooseStartupCanvas(choice.mode)}>
+                  <span className="startup-canvas-option-icon"><svg viewBox="0 0 24 24" aria-hidden="true">{choice.icon}</svg></span>
+                  <span className="startup-canvas-option-label">{choice.label}</span>
+                  <span className="startup-canvas-option-desc">{choice.description}</span>
+                </button>
+              ))}
             </div>
             {closedTabs.length > 0 && (
               <>
@@ -2387,12 +2387,22 @@ function App() {
             <h3 className="startup-canvas-subtitle">Or open an existing file</h3>
             <div className="startup-canvas-options startup-canvas-options-open">
               <button type="button" className="startup-canvas-option startup-canvas-option-wide" onClick={openLocalFileFromStartup}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h4l2 2.5h6a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z"/></svg>
-                <span>Open Local File</span>
+                <span className="startup-canvas-option-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h4l2 2.5h6a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z"/></svg></span>
+                <span className="startup-canvas-option-text">
+                  <span className="startup-canvas-option-label">Open Local File</span>
+                  <span className="startup-canvas-option-desc">From this device</span>
+                </span>
               </button>
-              <button type="button" className="startup-canvas-option startup-canvas-option-wide" onClick={openDashboard}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h9.5a3.5 3.5 0 0 0 .6-6.95A5.5 5.5 0 0 0 6.4 9.6 4.2 4.2 0 0 0 7 18Z"/></svg>
-                <span>Open Cloud File</span>
+              <button type="button" className={`startup-canvas-option startup-canvas-option-wide${welcomeDev.connected ? " is-dev-storage" : ""}`} onClick={openDashboard} data-storage-target={welcomeDev.connected ? "dev" : "cloud"}>
+                <span className="startup-canvas-option-icon">
+                  {welcomeDev.openRemote.icon === "database"
+                    ? <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7.5" ry="3" /><path d="M4.5 5.5v6.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V5.5M4.5 12v6.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V12" /></svg>
+                    : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h9.5a3.5 3.5 0 0 0 .6-6.95A5.5 5.5 0 0 0 6.4 9.6 4.2 4.2 0 0 0 7 18Z"/></svg>}
+                </span>
+                <span className="startup-canvas-option-text">
+                  <span className="startup-canvas-option-label">{welcomeDev.openRemote.label}</span>
+                  <span className="startup-canvas-option-desc">{welcomeDev.openRemote.hint}</span>
+                </span>
               </button>
             </div>
             </div>
