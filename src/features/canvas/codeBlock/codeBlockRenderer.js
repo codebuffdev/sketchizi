@@ -1,5 +1,5 @@
 import { badgeForFilename, effectiveFilename, languageForFilename } from "./codeLanguages.js";
-import { CODE_FONT_FAMILY, CODE_METRICS, GUTTER_GAP, expandTabs, measureCodeBlock } from "./codeBlockLayout.js";
+import { CODE_FONT_FAMILY, CODE_METRICS, expandTabs, measureCodeBlock } from "./codeBlockLayout.js";
 import { CODE_BORDER_WIDTH, getCodeTheme, isItalicToken, normalizeCodeTheme } from "./codeSyntaxTheme.js";
 import { tokenizeCode } from "./codeTokenizer.js";
 
@@ -32,15 +32,12 @@ function fitText(ctx, text, maxWidth) {
  * Paint one code card (header + rounded card + highlighted code) at the origin
  * of `ctx`, in scene units. The caller owns canvas size / scale / clearing.
  */
-export function drawCodeBlock(ctx, { code, filename, theme, fontSize, showLineNumbers }, layout = measureCodeBlock(code, { fontSize, showLineNumbers })) {
+export function drawCodeBlock(ctx, { code, filename, theme }, layout = measureCodeBlock(code)) {
   const palette = getCodeTheme(theme);
   const m = CODE_METRICS;
   const name = effectiveFilename(filename);
   const badge = badgeForFilename(name);
   const { cardWidth, cardHeight, cardTop, charWidth } = layout;
-  const size = layout.fontSize || m.fontSize;
-  const rowHeight = layout.lineHeight || m.lineHeight;
-  const gutter = layout.gutter || 0;
 
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
@@ -93,20 +90,13 @@ export function drawCodeBlock(ctx, { code, filename, theme, fontSize, showLineNu
   roundedRectPath(ctx, inset, cardTop + inset, cardWidth - CODE_BORDER_WIDTH, cardHeight - CODE_BORDER_WIDTH, m.radius);
   ctx.clip();
   tokenLines.forEach((tokens, row) => {
-    const y = cardTop + m.paddingY + row * rowHeight + rowHeight / 2;
-    if (gutter) {
-      ctx.font = `${size}px ${CODE_FONT_FAMILY}`;
-      ctx.fillStyle = palette.gutterText || palette.tokens.comment;
-      ctx.textAlign = "right";
-      ctx.fillText(String(row + 1), m.paddingX + gutter - GUTTER_GAP, y);
-      ctx.textAlign = "left";
-    }
+    const y = cardTop + m.paddingY + row * m.lineHeight + m.lineHeight / 2;
     let column = 0;
     for (const token of tokens) {
       if (token.text.trim()) {
-        ctx.font = `${isItalicToken(token.type) ? "italic " : ""}${size}px ${CODE_FONT_FAMILY}`;
+        ctx.font = `${isItalicToken(token.type) ? "italic " : ""}${m.fontSize}px ${CODE_FONT_FAMILY}`;
         ctx.fillStyle = palette.tokens[token.type] || palette.tokens.plain;
-        ctx.fillText(token.text, m.paddingX + gutter + column * charWidth, y);
+        ctx.fillText(token.text, m.paddingX + column * charWidth, y);
       }
       column += token.text.length;
     }
@@ -126,14 +116,14 @@ export function pickRenderScale(width, height, dpr = (typeof window !== "undefin
  * Rasterise a snippet to a PNG data URL (DPR-scaled). PNG, not SVG: Excalidraw
  * colour-inverts SVG images in its dark theme, which would scramble the palette.
  */
-export function renderCodeBlockImage({ code, filename, theme, box, fontSize, showLineNumbers }, { dpr } = {}) {
-  const layout = measureCodeBlock(code, { minWidth: box?.width, minHeight: box?.height, fontSize, showLineNumbers });
+export function renderCodeBlockImage({ code, filename, theme, box }, { dpr } = {}) {
+  const layout = measureCodeBlock(code, { minWidth: box?.width, minHeight: box?.height });
   const scale = pickRenderScale(layout.width, layout.height, dpr);
   const canvas = document.createElement("canvas");
   canvas.width = Math.ceil(layout.width * scale);
   canvas.height = Math.ceil(layout.height * scale);
   const ctx = canvas.getContext("2d");
   ctx.scale(scale, scale);
-  drawCodeBlock(ctx, { code, filename, theme: normalizeCodeTheme(theme), fontSize, showLineNumbers }, layout);
+  drawCodeBlock(ctx, { code, filename, theme: normalizeCodeTheme(theme) }, layout);
   return { dataURL: canvas.toDataURL("image/png"), width: layout.width, height: layout.height, scale };
 }

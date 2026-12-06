@@ -120,7 +120,7 @@ test("editor, layer, scene and renderer are wired to style and reflow", () => {
   const layer = read("../src/components/app/MarkdownBoxLayer.jsx");
   for (const needle of ["reflowMarkdownBoxes", "snapshotBoxWidths", "reflowTargets", "sameBoxStyle", "lastStyleRef"]) assert.ok(layer.includes(needle), needle);
   assert.match(read("../src/features/canvas/markdownBox/markdownBoxScene.js"), /export async function reflowMarkdownBoxes/);
-  assert.match(read("../src/features/canvas/markdownBox/markdownBoxScene.js"), /insertMarkdownBox\(api, \{ x, y, source = "", theme, width, style, \.\.\.text \}\)/);
-  assert.match(read("../src/features/canvas/markdownBox/markdownBoxRenderer.js"), /renderMarkdownBoxImage\(\{ source, theme, width, style, \.\.\.text \}/);
+  assert.match(read("../src/features/canvas/markdownBox/markdownBoxScene.js"), /insertMarkdownBox\(api, \{ x, y, source = "", theme, width, style \}\)/);
+  assert.match(read("../src/features/canvas/markdownBox/markdownBoxRenderer.js"), /renderMarkdownBoxImage\(\{ source, theme, width, style \}/);
   assert.match(read("../src/styles/markdown-box.css"), /var\(--md-box-line, transparent\)/);
 });

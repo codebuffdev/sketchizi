@@ -62,21 +62,18 @@ export default function CodeBlockLayer({ apiRef, canvasRootRef, canvasRevision =
     const current = sessionRef.current;
     const api = apiRef.current;
     setSession(null);
-    if (!current || !api) return null;
+    if (!current || !api) return;
     const data = { ...next, theme: themeRef.current };
     if (current.id === null) {
-      // An empty new block is deleted by simply never being created: no ghost element, no history entry.
-      if (data.code.trim()) return insertCodeBlock(api, { x: current.x, y: current.y, ...data }).id;
-      return null;
+      if (data.code.trim()) insertCodeBlock(api, { x: current.x, y: current.y, ...data });
+      return;
     }
     // Put the original back first (not undoable) so one Undo returns to the pre-edit card.
     restoreCodeBlock(api, current.original);
     const before = current.data;
-    const changed = before.code !== data.code || before.filename !== data.filename || before.theme !== data.theme
-      || (before.fontSize ?? 14) !== (data.fontSize ?? 14) || Boolean(before.showLineNumbers) !== Boolean(data.showLineNumbers);
+    const changed = before.code !== data.code || before.filename !== data.filename || before.theme !== data.theme;
     if (changed) updateCodeBlock(api, current.id, data, { scale: current.scale });
     else api.updateScene({ appState: { selectedElementIds: { [current.id]: true } }, captureUpdate: "NEVER" });
-    return current.id;
   }, [apiRef]);
 
   // A tab switch / unmount while editing must not leave the card hidden.

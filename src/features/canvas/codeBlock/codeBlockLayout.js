@@ -30,9 +30,6 @@ export const CODE_METRICS = Object.freeze({
   badgeFontSize: 10,
 });
 
-/** Space between the line-number gutter and the code. */
-export const GUTTER_GAP = 14;
-
 // 0.6em is the advance of virtually every monospace face; used until a real measurement exists.
 const FALLBACK_CHAR_WIDTH = CODE_METRICS.fontSize * 0.6;
 let cachedCharWidth = null;
@@ -70,27 +67,18 @@ export function expandTabs(line, tabSize = CODE_METRICS.tabSize) {
  * `minWidth` / `minHeight` (total block size, natural units) are an optional floor,
  * used to keep a block the user has resized from collapsing back to its content size.
  */
-export function measureCodeBlock(code, { charWidth: baseCharWidth = getCodeCharWidth(), minWidth: floorWidth = 0, minHeight: floorHeight = 0, fontSize = CODE_METRICS.fontSize, showLineNumbers = false } = {}) {
+export function measureCodeBlock(code, { charWidth = getCodeCharWidth(), minWidth: floorWidth = 0, minHeight: floorHeight = 0 } = {}) {
   const lines = String(code ?? "").replace(/\r\n?/g, "\n").split("\n");
   const columns = lines.reduce((max, line) => Math.max(max, expandTabs(line).length), 0);
-  const { paddingX, paddingY, minWidth, minHeight, headerHeight, headerGap } = CODE_METRICS;
-  // `charWidth` is measured at the default size; font size scales glyph advance and line pitch linearly.
-  const ratio = fontSize / CODE_METRICS.fontSize;
-  const charWidth = baseCharWidth * ratio;
-  const lineHeight = ratio === 1 ? CODE_METRICS.lineHeight : Math.round(CODE_METRICS.lineHeight * ratio);
-  // Line-number gutter: widest number + breathing room before the code.
-  const gutter = showLineNumbers ? Math.ceil(String(lines.length).length * charWidth) + GUTTER_GAP : 0;
+  const { paddingX, paddingY, lineHeight, minWidth, minHeight, headerHeight, headerGap } = CODE_METRICS;
   // One spare column keeps the caret from being clipped at the end of the longest line.
   const textWidth = Math.ceil((columns + (columns ? 1 : 0)) * charWidth);
-  const cardWidth = Math.max(minWidth, textWidth + gutter + paddingX * 2, Math.ceil(floorWidth) || 0);
+  const cardWidth = Math.max(minWidth, textWidth + paddingX * 2, Math.ceil(floorWidth) || 0);
   const cardHeight = Math.max(minHeight, lines.length * lineHeight + paddingY * 2, (Math.ceil(floorHeight) || 0) - headerHeight - headerGap);
   return {
     lines,
     columns,
     charWidth,
-    fontSize,
-    lineHeight,
-    gutter,
     cardWidth,
     cardHeight,
     cardTop: headerHeight + headerGap,

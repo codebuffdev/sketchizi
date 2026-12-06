@@ -11,11 +11,11 @@ export async function prepareDiagrams(source, theme) {
 }
 
 /** Rasterise a box to a PNG data URL. PNG, not SVG: Excalidraw colour-inverts SVG images in its dark theme. */
-export async function renderMarkdownBoxImage({ source, theme, width, style, ...text }, { dpr } = {}) {
+export async function renderMarkdownBoxImage({ source, theme, width, style }, { dpr } = {}) {
   const normalizedTheme = normalizeMdTheme(theme);
   const diagramState = await prepareDiagrams(source, normalizedTheme);
   const probe = document.createElement("canvas").getContext("2d");
-  const layout = layoutMarkdownBox(probe, source, { width, theme: normalizedTheme, style, text, diagrams: (code) => peekMermaid(code, normalizedTheme) });
+  const layout = layoutMarkdownBox(probe, source, { width, theme: normalizedTheme, style, diagrams: (code) => peekMermaid(code, normalizedTheme) });
   const scale = pickRenderScale(layout.width, layout.height, dpr);
   const canvas = document.createElement("canvas");
   canvas.width = Math.ceil(layout.width * scale);
@@ -28,7 +28,7 @@ export async function renderMarkdownBoxImage({ source, theme, width, style, ...t
     dataURL = canvas.toDataURL("image/png");
   } catch {
     // A diagram tainted the canvas (it used <foreignObject>): repaint with the source shown instead.
-    const safe = layoutMarkdownBox(probe, source, { width, theme: normalizedTheme, style, text, diagrams: () => null });
+    const safe = layoutMarkdownBox(probe, source, { width, theme: normalizedTheme, style, diagrams: () => null });
     const retry = document.createElement("canvas");
     retry.width = Math.ceil(safe.width * scale);
     retry.height = Math.ceil(safe.height * scale);

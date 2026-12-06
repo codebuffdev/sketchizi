@@ -250,10 +250,10 @@ test("card geometry: 14px radius, 280x160 minimum, 16px 18px padding, 6px header
   assert.equal(expandTabs("\tab\tc", 2), "  ab  c");
 });
 
-test("palettes: Day is #ffffff; Dark is #111622 (spatial-text spec); both use a subtle 1px slate border", () => {
-  assert.equal(CODE_BORDER_WIDTH, 1);
+test("palettes: Day is #ffffff with a 1.5px slate border; Dark is #111522", () => {
+  assert.equal(CODE_BORDER_WIDTH, 1.5);
   assert.equal(CODE_THEMES.light.surface, "#ffffff");
-  assert.equal(CODE_THEMES.dark.surface, "#111622");
+  assert.equal(CODE_THEMES.dark.surface, "#111522");
   assert.notEqual(CODE_THEMES.light.border, CODE_THEMES.dark.border);
   const luminance = (hex) => {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
@@ -287,7 +287,7 @@ function recordingContext() {
   return { ctx, calls };
 }
 
-test("renderer paints tokenized code, filename label, badge and a 1px rounded border in each theme", () => {
+test("renderer paints tokenized code, filename label, badge and a 1.5px rounded border in each theme", () => {
   const code = "const n: number = 42; // hi\nexport function go() {}";
   for (const theme of ["light", "dark"]) {
     const palette = CODE_THEMES[theme === "dark" ? "dark" : "light"];
@@ -301,7 +301,7 @@ test("renderer paints tokenized code, filename label, badge and a 1px rounded bo
     assert.deepEqual(fills("test.ts"), [palette.headerText], `${theme} filename`);
     assert.deepEqual(fills("TS"), [palette.badgeText], `${theme} badge`);
     assert.ok(calls.fills.some((f) => f.fill === palette.surface), `${theme} surface`);
-    assert.ok(calls.strokes.some((s) => s.stroke === palette.border && s.width === 1), `${theme} border 1px`);
+    assert.ok(calls.strokes.some((s) => s.stroke === palette.border && s.width === 1.5), `${theme} border 1.5px`);
     assert.ok(calls.rects.length >= 4, "rounded corners drawn with arcTo");
     assert.ok([...calls.fonts].some((f) => f.startsWith("italic ")), "comments are italic");
     // Filename sits above the card; code starts below the header + 6px gap.
@@ -432,8 +432,6 @@ test("Consolas-first CODE_FONT_FAMILY is the only code font: canvas, measurer, e
   for (const f of ["../src/components/app/CodeBlockEditor.jsx", "../src/features/canvas/codeBlock/codeBlockRenderer.js"]) assert.doesNotMatch(read(f), /monospace|JetBrains/i, f);
   // Editor: textarea and pre share one typography object.
   const editor = read("../src/components/app/CodeBlockEditor.jsx");
-  // Typography is now size-aware (font size / gutter), but textarea and <pre> still share ONE object.
-  assert.equal((editor.match(/style=\{typography\}/g) || []).length, 2);
-  assert.match(editor, /const typography = codeTypography\(layout\)/);
+  assert.equal((editor.match(/style=\{CODE_TYPOGRAPHY\}/g) || []).length, 2);
   for (const needle of [/fontFamily: CODE_FONT_FAMILY/, /fontVariantLigatures: "none"/, /letterSpacing: "0px"/, /tabSize: CODE_METRICS\.tabSize/]) assert.match(editor, needle);
 });

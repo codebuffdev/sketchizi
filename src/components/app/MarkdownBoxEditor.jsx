@@ -3,12 +3,7 @@ import MarkdownBlockView from "./MarkdownBlockView.jsx";
 import { BLOCK_TEMPLATES, EXTRA_FORMAT_ACTIONS, FORMAT_SHORTCUTS, TOOLBAR_ACTIONS, applyToolbarAction, getEnterAction, joinBlocks, leaveBlock, liveBlockKind, sourceToBlocks } from "../../features/canvas/markdownBox/markdownEditing.js";
 import { splitSourceBlocks } from "../../features/canvas/markdownBox/markdownParse.js";
 import { MD_FONT_MONO, MD_FONT_SANS, MD_METRICS, clampMdWidth, getMdTheme } from "../../features/canvas/markdownBox/markdownBoxTheme.js";
-import { MAX_MARKDOWN_LENGTH, resolveMarkdownStyle } from "../../features/canvas/markdownBox/markdownBoxModel.js";
-import { activeMarkdownFormats, applyMarkdownFormat } from "../../features/canvas/markdownBox/markdownFormat.js";
-import { SPATIAL_FONTS, clampSpatialFontSize, normalizeMarkdownVariantData, stickyPalette } from "../../features/canvas/spatialText/spatialTextModel.js";
-import { clearSpatialSession, setSpatialSession } from "../../features/canvas/spatialText/spatialTextSession.js";
-import { isInsideFloatingToolbar, isToolbarFocusMove } from "../../features/canvas/spatialText/focusGuard.js";
-import { STICKY_METRICS } from "../../features/canvas/markdownBox/markdownBoxTheme.js";
+import { MAX_MARKDOWN_LENGTH } from "../../features/canvas/markdownBox/markdownBoxModel.js";
 import { BOX_PADDINGS, BOX_PRESETS, BOX_RADII, normalizeBoxStyle, resolveBoxStyle } from "../../features/canvas/markdownBox/markdownBoxStyle.js";
 
 export const MARKDOWN_PLACEHOLDER = "Type # Heading 1, **bold**, or Markdown...";
@@ -47,11 +42,6 @@ export default function MarkdownBoxEditor({ session, left, top, zoom, theme, onC
   const [doc, setDocState] = useState(() => ({ blocks: initialBlocks, active: initialBlocks.length - 1, tick: 0 }));
   const [width, setWidth] = useState(clampMdWidth(session.data.width));
   const [boxStyle, setBoxStyle] = useState(() => normalizeBoxStyle(session.data.style));
-  // Typography + variant (Markdown card vs Sticky Note: font, size, alignment, sticky colour). Separate from the
-  // box surface style above; changed live by the floating toolbar.
-  const [textStyle, setTextStyle] = useState(() => resolveMarkdownStyle(session.data));
-  const textStyleRef = useRef(textStyle);
-  const publishedRef = useRef(null);
   const [exiting, setExiting] = useState(false);
   const [toolbarHeight, setToolbarHeight] = useState(0);
   const docRef = useRef(doc);
@@ -66,7 +56,6 @@ export default function MarkdownBoxEditor({ session, left, top, zoom, theme, onC
   const toolbarHeightRef = useRef(0);
   widthRef.current = width;
   styleRef.current = boxStyle;
-  textStyleRef.current = textStyle;
   docRef.current = doc;
 
   const palette = getMdTheme(theme);
@@ -89,14 +78,12 @@ export default function MarkdownBoxEditor({ session, left, top, zoom, theme, onC
     setDocState({ blocks: settled.blocks, active: null, tick: (docRef.current.tick || 0) + 1 });
     // `inset`: how far below the card's top the content sat while the toolbar was showing (new boxes only; an
     // existing box is shifted up by the toolbar instead), so the committed bitmap lands exactly where the text was.
-    // Resolves to the committed element's id so the floating toolbar can Duplicate / Delete right after a commit.
-    return onCommit({ source: joinBlocks(settled.blocks), width: widthRef.current, style: styleRef.current, ...textStyleRef.current, inset: session.id ? 0 : toolbarHeightRef.current });
+    onCommit({ source: joinBlocks(settled.blocks), width: widthRef.current, style: styleRef.current, inset: session.id ? 0 : toolbarHeightRef.current });
   }, [onCommit, session.id]);
 
   useEffect(() => {
     const onPointerDown = (event) => {
-      // Toolbar interactions are not "clicks on the canvas": they never commit the editor.
-      if (rootRef.current && !rootRef.current.contains(event.target) && !isInsideFloatingToolbar(event.target)) commit();
+      if (rootRef.current && !rootRef.current.contains(event.target)) commit();
     };
     document.addEventListener("pointerdown", onPointerDown, true);
     return () => document.removeEventListener("pointerdown", onPointerDown, true);
@@ -234,49 +221,6 @@ export default function MarkdownBoxEditor({ session, left, top, zoom, theme, onC
     setDoc([...kept.slice(0, at), result.text, ...kept.slice(at)], at, selection);
   };
 
-  /* ----------------------------------------------------------- floating-toolbar bridge */
-  // Inline/line formatting on the live textarea through the browser edit pipeline (keeps Ctrl+Z and the caret).
-  const formatActive = useCallback((id, value) => {
-    if (id === "insert") { runToolbar(value); return; }
-    const textarea = textareaRef.current;
-    if (!textarea) return;
-    const result = applyMarkdownFormat(id, { value: textarea.value, selectionStart: textarea.selectionStart, selectionEnd: textarea.selectionEnd });
-    if (!result) return;
-    applyTextareaEdit(textarea, { replaceStart: 0, replaceEnd: textarea.value.length, text: result.value, selectionStart: result.selectionStart, selectionEnd: result.selectionEnd });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const patchTextStyle = useCallback((patch) => {
-    if (patch.boxPreset !== undefined) setBoxStyle((current) => normalizeBoxStyle({ ...current, preset: patch.boxPreset }));
-    const { boxPreset, ...rest } = patch; // eslint-disable-line no-unused-vars
-    if (!Object.keys(rest).length) return;
-    setTextStyle((current) => {
-      const merged = { ...current, ...rest };
-      if (rest.fontSize !== undefined) merged.fontSize = clampSpatialFontSize(rest.fontSize);
-      return resolveMarkdownStyle(normalizeMarkdownVariantData(merged));
-    });
-  }, []);
-
-  // Sticky notes edit under the floating toolbar. The Markdown card keeps its own in-editor toolbar (with the box
-  // style bar) while it is being edited, so only stickies publish a session.
-  const isSticky = textStyle.variant === "sticky";
-  useEffect(() => {
-    if (!isSticky) { clearSpatialSession(publishedRef.current); publishedRef.current = null; return; }
-    const published = {
-      id: session.id, variant: "sticky", isNew: !session.id,
-      data: { source: joinBlocks(docRef.current.blocks), ...textStyle },
-      getText: () => joinBlocks(docRef.current.blocks),
-      getFormats: () => { const t = textareaRef.current; return t ? activeMarkdownFormats({ value: t.value, selectionStart: t.selectionStart }) : {}; },
-      getClientRect: () => rootRef.current?.getBoundingClientRect() || null,
-      patch: patchTextStyle,
-      format: formatActive,
-      focus: () => textareaRef.current?.focus({ preventScroll: true }),
-      commit,
-    };
-    publishedRef.current = published;
-    setSpatialSession(published);
-  }, [session.id, isSticky, textStyle, doc, commit, formatActive, patchTextStyle]);
-  useEffect(() => () => clearSpatialSession(publishedRef.current), []);
-
   /* ----------------------------------------------------------- width handle */
   const startResize = (event) => {
     event.preventDefault();
@@ -297,12 +241,8 @@ export default function MarkdownBoxEditor({ session, left, top, zoom, theme, onC
     handle.addEventListener("pointercancel", up);
   };
 
-  const sticky = isSticky;
-  const stickyPal = sticky ? stickyPalette(textStyle.stickyColor, theme === "dark" ? "dark" : "light") : null;
-  const resolved = sticky
-    ? { surface: stickyPal.fill, borderColor: stickyPal.edge, borderWidth: STICKY_METRICS.border, paddingX: STICKY_METRICS.paddingX, paddingY: STICKY_METRICS.paddingY, radius: STICKY_METRICS.radius }
-    : resolveBoxStyle(boxStyle, theme);
-  const patchBoxStyle = (patch) => setBoxStyle((current) => normalizeBoxStyle({ ...current, ...patch }));
+  const resolved = resolveBoxStyle(boxStyle, theme);
+  const patchStyle = (patch) => setBoxStyle((current) => normalizeBoxStyle({ ...current, ...patch }));
   const cssVars = {
     "--md-surface": resolved.surface, "--md-box-line": resolved.borderColor, "--md-edit-border": palette.editBorder, "--md-select-border": palette.selectBorder,
     "--md-text": palette.text, "--md-muted": palette.muted, "--md-heading": palette.heading, "--md-heading-rule": palette.headingRule,
@@ -310,10 +250,9 @@ export default function MarkdownBoxEditor({ session, left, top, zoom, theme, onC
     "--md-inline-code-bg": palette.inlineCodeBg, "--md-inline-code-text": palette.inlineCodeText, "--md-link": palette.link,
     "--md-table-border": palette.tableBorder, "--md-table-head": palette.tableHead, "--md-chip-bg": palette.chipBg, "--md-chip-hover": palette.chipHover,
     "--md-toolbar-divider": palette.toolbarDivider, "--md-accent-code": palette.accentCode, "--md-accent-mermaid": palette.accentMermaid, "--md-shadow": palette.shadow,
-    "--md-font-sans": SPATIAL_FONTS[textStyle.fontFamily].stack, "--md-font-mono": MD_FONT_MONO,
-    "--md-font-size": `${textStyle.fontSize}px`, "--md-line-height": `${Math.round(MD_METRICS.lineHeight * textStyle.fontSize / MD_METRICS.fontSize)}px`, "--md-block-gap": `${MD_METRICS.blockGap}px`,
+    "--md-font-sans": MD_FONT_SANS, "--md-font-mono": MD_FONT_MONO,
+    "--md-font-size": `${MD_METRICS.fontSize}px`, "--md-line-height": `${MD_METRICS.lineHeight}px`, "--md-block-gap": `${MD_METRICS.blockGap}px`,
     "--md-pad-x": `${resolved.paddingX}px`, "--md-pad-y": `${resolved.paddingY}px`, "--md-border": `${resolved.borderWidth}px`, "--md-radius": `${resolved.radius}px`,
-    ...(sticky ? { "--sticky-fill": stickyPal.fill, "--sticky-edge": stickyPal.edge, "--sticky-ink": stickyPal.ink, "--md-text": stickyPal.ink, "--md-heading": stickyPal.ink } : {}),
   };
 
   // An existing box opens shifted up by the toolbar so its text stays put; once exiting the toolbar is gone, so no shift.
@@ -324,21 +263,20 @@ export default function MarkdownBoxEditor({ session, left, top, zoom, theme, onC
       className="sk-md-editor"
       data-testid="markdown-box-editor"
       data-md-theme={theme}
-      data-variant={sticky ? "sticky" : "markdown"}
       data-state={exiting ? "idle" : "editing"}
-      style={{ ...cssVars, left, top: top - shift, width, minWidth: MD_METRICS.minWidth, textAlign: textStyle.textAlign, transform: `scale(${zoom})` }}
+      style={{ ...cssVars, left, top: top - shift, width, minWidth: MD_METRICS.minWidth, transform: `scale(${zoom})` }}
       onFocus={(event) => event.stopPropagation()}
       onMouseDown={(event) => {
         // Clicking dead space inside the editor must not blur (and so commit) it.
         if (!(event.target instanceof Element) || !event.target.closest("textarea")) event.preventDefault();
       }}
       onBlur={(event) => {
-        if (switchingRef.current || event.currentTarget.contains(event.relatedTarget) || isToolbarFocusMove(event)) return;
+        if (switchingRef.current || event.currentTarget.contains(event.relatedTarget)) return;
         if (typeof document.hasFocus === "function" && !document.hasFocus()) return; // window switch, not a real exit
         commit();
       }}
     >
-      {!exiting && !sticky ? (
+      {!exiting ? (
         <div ref={toolbarRef} className="sk-md-toolbar" role="toolbar" aria-label="Markdown formatting">
           {TOOLBAR_ACTIONS.map((action) => (
             <button key={action.id} type="button" className={`sk-md-chip ${action.className || ""}`} title={action.title} data-testid={`md-tool-${action.id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => runToolbar(action.id)}>
@@ -352,15 +290,15 @@ export default function MarkdownBoxEditor({ session, left, top, zoom, theme, onC
           ))}
           <div className="sk-md-stylebar" role="group" aria-label="Box style" data-testid="md-box-style">
             {BOX_PRESETS.map((preset) => (
-              <button key={preset.id} type="button" className={`sk-md-chip${boxStyle.preset === preset.id ? " is-on" : ""}`} title={preset.title} aria-pressed={boxStyle.preset === preset.id} data-testid={`md-style-${preset.id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => patchBoxStyle({ preset: preset.id })}>{preset.label}</button>
+              <button key={preset.id} type="button" className={`sk-md-chip${boxStyle.preset === preset.id ? " is-on" : ""}`} title={preset.title} aria-pressed={boxStyle.preset === preset.id} data-testid={`md-style-${preset.id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => patchStyle({ preset: preset.id })}>{preset.label}</button>
             ))}
             <span className="sk-md-stylebar-sep" aria-hidden="true" />
             {Object.entries(BOX_PADDINGS).map(([id, pad]) => (
-              <button key={id} type="button" className={`sk-md-chip${boxStyle.padding === id ? " is-on" : ""}`} title={pad.title} aria-pressed={boxStyle.padding === id} data-testid={`md-padding-${id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => patchBoxStyle({ padding: id })}>{pad.label}</button>
+              <button key={id} type="button" className={`sk-md-chip${boxStyle.padding === id ? " is-on" : ""}`} title={pad.title} aria-pressed={boxStyle.padding === id} data-testid={`md-padding-${id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => patchStyle({ padding: id })}>{pad.label}</button>
             ))}
             <span className="sk-md-stylebar-sep" aria-hidden="true" />
             {Object.entries(BOX_RADII).map(([id, radius]) => (
-              <button key={id} type="button" className={`sk-md-chip${boxStyle.radius === id ? " is-on" : ""}`} title={`${radius.label} corners`} aria-pressed={boxStyle.radius === id} data-testid={`md-radius-${id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => patchBoxStyle({ radius: id })}>{radius.label}</button>
+              <button key={id} type="button" className={`sk-md-chip${boxStyle.radius === id ? " is-on" : ""}`} title={`${radius.label} corners`} aria-pressed={boxStyle.radius === id} data-testid={`md-radius-${id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => patchStyle({ radius: id })}>{radius.label}</button>
             ))}
           </div>
         </div>

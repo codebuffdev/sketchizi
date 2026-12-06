@@ -4,13 +4,12 @@
  * Colours are high-contrast against their surface (>= 4.5:1).
  */
 
-export const CODE_BORDER_WIDTH = 1;
+export const CODE_BORDER_WIDTH = 1.5;
 
 export const CODE_THEMES = Object.freeze({
   light: Object.freeze({
     surface: "#ffffff",
-    border: "#cbd5e1",
-    gutterText: "#94a3b8",
+    border: "#94a3b8",
     headerText: "#334155",
     badgeText: "#475569",
     badgeFill: "#eef2f7",
@@ -32,9 +31,8 @@ export const CODE_THEMES = Object.freeze({
     }),
   }),
   dark: Object.freeze({
-    surface: "#111622",
-    border: "#334155",
-    gutterText: "#5b6b86",
+    surface: "#111522",
+    border: "#3d4a63",
     headerText: "#cbd5e1",
     badgeText: "#a8b4cb",
     badgeFill: "#1a2032",

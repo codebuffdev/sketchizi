@@ -6,17 +6,6 @@
 export const MD_FONT_SANS = "Inter, 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif";
 export const MD_FONT_MONO = "'JetBrains Mono', Consolas, 'Cascadia Code', ui-monospace, SFMono-Regular, Menlo, monospace";
 
-/** Sticky Note card metrics (same engine as the Markdown card, roomier and tactile). */
-export const STICKY_METRICS = Object.freeze({
-  paddingX: 18,
-  paddingY: 16,
-  radius: 12,
-  border: 1,
-  minHeight: 128,
-  defaultWidth: 240,
-  peel: 22,
-});
-
 export const MD_METRICS = Object.freeze({
   fontSize: 15,
   lineHeight: 23,

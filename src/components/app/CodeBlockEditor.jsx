@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_CODE_FILENAME, FILENAME_PLACEHOLDER, MAX_FILENAME_LENGTH, badgeForFilename, effectiveFilename, languageForFilename, sanitizeFilename } from "../../features/canvas/codeBlock/codeLanguages.js";
-import { CODE_FONT_FAMILY, CODE_METRICS, GUTTER_GAP, measureCodeBlock } from "../../features/canvas/codeBlock/codeBlockLayout.js";
-import { applyCodeToolbarPatch } from "../../features/canvas/codeBlock/codeToolbarModel.js";
-import { clampCodeFontSize } from "../../features/canvas/spatialText/spatialTextModel.js";
-import { clearSpatialSession, setSpatialSession } from "../../features/canvas/spatialText/spatialTextSession.js";
-import { isInsideFloatingToolbar, isToolbarFocusMove } from "../../features/canvas/spatialText/focusGuard.js";
+import { CODE_FONT_FAMILY, CODE_METRICS, measureCodeBlock } from "../../features/canvas/codeBlock/codeBlockLayout.js";
 import { CODE_BORDER_WIDTH, getCodeTheme, isItalicToken } from "../../features/canvas/codeBlock/codeSyntaxTheme.js";
 import { tokenizeCode } from "../../features/canvas/codeBlock/codeTokenizer.js";
 import { getEnterEdit, getTabEdit, normalizePastedCode } from "../../features/canvas/codeBlock/codeEditing.js";
@@ -31,11 +27,11 @@ function applyTextareaEdit(textarea, edit) {
 // `zoom` is the canvas zoom multiplied by the block's resize scale, so the overlay matches the canvas size exactly.
 // Identical typography for the transparent <textarea> and its highlighted <pre> underlay so the caret
 // sits on every glyph. Zoom is applied by the editor's CSS transform, so these are natural-size metrics.
-const codeTypography = ({ fontSize, lineHeight, gutter }) => ({
+const CODE_TYPOGRAPHY = Object.freeze({
   fontFamily: CODE_FONT_FAMILY,
-  fontSize: `${fontSize}px`,
-  lineHeight: `${lineHeight}px`,
-  padding: `${CODE_METRICS.paddingY}px ${CODE_METRICS.paddingX}px ${CODE_METRICS.paddingY}px ${CODE_METRICS.paddingX + gutter}px`,
+  fontSize: `${CODE_METRICS.fontSize}px`,
+  lineHeight: `${CODE_METRICS.lineHeight}px`,
+  padding: `${CODE_METRICS.paddingY}px ${CODE_METRICS.paddingX}px`,
   fontVariantLigatures: "none",
   letterSpacing: "0px",
   tabSize: CODE_METRICS.tabSize,
@@ -46,60 +42,28 @@ export default function CodeBlockEditor({ session, left, top, zoom, theme, onCom
   const [code, setCode] = useState(session.data.code);
   const [filename, setFilename] = useState(session.data.filename);
   const [copied, setCopied] = useState(false);
-  const [fontSize, setFontSize] = useState(clampCodeFontSize(session.data.fontSize));
-  const [showLineNumbers, setShowLineNumbers] = useState(Boolean(session.data.showLineNumbers));
   const textareaRef = useRef(null);
   const filenameRef = useRef(null);
   const rootRef = useRef(null);
   const committedRef = useRef(false);
   const copiedTimerRef = useRef(0);
-  const latestRef = useRef({ code, filename, fontSize, showLineNumbers, box: session.data.box });
-  const publishedRef = useRef(null);
+  const latestRef = useRef({ code, filename, box: session.data.box });
 
   const palette = getCodeTheme(theme);
   const name = effectiveFilename(filename);
   const language = languageForFilename(name);
   const badge = badgeForFilename(name);
   // The block's current (possibly user-resized) natural size is a floor: it only grows when the code overflows it.
-  // A font-size / line-number change reflows the card, so the old size floor no longer applies.
-  const layoutChanged = fontSize !== clampCodeFontSize(session.data.fontSize) || showLineNumbers !== Boolean(session.data.showLineNumbers);
-  const floor = layoutChanged ? null : session.data.box;
-  const layout = useMemo(() => measureCodeBlock(code, { minWidth: floor?.width, minHeight: floor?.height, fontSize, showLineNumbers }), [code, floor?.width, floor?.height, fontSize, showLineNumbers]);
-  latestRef.current = { code, filename, fontSize, showLineNumbers, box: { width: layout.width, height: layout.height } };
-  const typography = codeTypography(layout);
+  const floor = session.data.box;
+  const layout = useMemo(() => measureCodeBlock(code, { minWidth: floor?.width, minHeight: floor?.height }), [code, floor?.width, floor?.height]);
+  latestRef.current = { code, filename, box: { width: layout.width, height: layout.height } };
   const tokenLines = useMemo(() => tokenizeCode(code, language), [code, language]);
 
   const commit = useCallback(() => {
     if (committedRef.current) return;
     committedRef.current = true;
-    // Resolves to the committed element's id (the floating toolbar uses it for Duplicate / Delete right after a commit).
-    return onCommit({ code: latestRef.current.code, filename: effectiveFilename(latestRef.current.filename), fontSize: latestRef.current.fontSize, showLineNumbers: latestRef.current.showLineNumbers, box: latestRef.current.box });
+    onCommit({ code: latestRef.current.code, filename: effectiveFilename(latestRef.current.filename), box: latestRef.current.box });
   }, [onCommit]);
-
-  // Toolbar changes (language / size / line numbers) edit the live session without ending it.
-  const applyPatch = useCallback((patch) => {
-    const next = applyCodeToolbarPatch({ filename: latestRef.current.filename, fontSize: latestRef.current.fontSize, showLineNumbers: latestRef.current.showLineNumbers }, patch);
-    setFilename(next.filename);
-    setFontSize(clampCodeFontSize(next.fontSize));
-    setShowLineNumbers(Boolean(next.showLineNumbers));
-  }, []);
-
-  // Publish this editor as the toolbar's subject. A new object per change so the toolbar re-renders; clear only on unmount.
-  useEffect(() => {
-    const published = {
-      id: session.id, variant: "code", isNew: !session.id,
-      data: { filename, fontSize, showLineNumbers, code },
-      getText: () => latestRef.current.code,
-      getClientRect: () => rootRef.current?.getBoundingClientRect() || null,
-      patch: applyPatch,
-      format: () => {},
-      focus: () => textareaRef.current?.focus({ preventScroll: true }),
-      commit,
-    };
-    publishedRef.current = published;
-    setSpatialSession(published);
-  }, [session.id, filename, fontSize, showLineNumbers, code, applyPatch, commit]);
-  useEffect(() => () => clearSpatialSession(publishedRef.current), []);
 
   useLayoutEffect(() => {
     if (session.focus === "filename") { filenameRef.current?.focus(); filenameRef.current?.select(); return; }
@@ -112,8 +76,7 @@ export default function CodeBlockEditor({ session, left, top, zoom, theme, onCom
   // Leaving the editor (click on the canvas, focus moving elsewhere) commits it.
   useEffect(() => {
     const onPointerDown = (event) => {
-      // Toolbar interactions are not "clicks on the canvas": they never commit the editor.
-      if (rootRef.current && !rootRef.current.contains(event.target) && !isInsideFloatingToolbar(event.target)) commit();
+      if (rootRef.current && !rootRef.current.contains(event.target)) commit();
     };
     document.addEventListener("pointerdown", onPointerDown, true);
     return () => document.removeEventListener("pointerdown", onPointerDown, true);
@@ -171,9 +134,8 @@ export default function CodeBlockEditor({ session, left, top, zoom, theme, onCom
     "--cb-badge-border": palette.badgeBorder,
     "--cb-plain": palette.tokens.plain,
     "--cb-font-family": CODE_FONT_FAMILY,
-    "--cb-font-size": `${fontSize}px`,
-    "--cb-line-height": `${layout.lineHeight}px`,
-    "--cb-gutter": palette.gutterText,
+    "--cb-font-size": `${CODE_METRICS.fontSize}px`,
+    "--cb-line-height": `${CODE_METRICS.lineHeight}px`,
     "--cb-pad-x": `${CODE_METRICS.paddingX}px`,
     "--cb-pad-y": `${CODE_METRICS.paddingY}px`,
     "--cb-radius": `${CODE_METRICS.radius}px`,
@@ -193,7 +155,7 @@ export default function CodeBlockEditor({ session, left, top, zoom, theme, onCom
         if (!(event.target instanceof Element) || !event.target.closest("input, textarea, button")) event.preventDefault();
       }}
       onBlur={(event) => {
-        if (event.currentTarget.contains(event.relatedTarget) || isToolbarFocusMove(event)) return;
+        if (event.currentTarget.contains(event.relatedTarget)) return;
         if (typeof document.hasFocus === "function" && !document.hasFocus()) return; // window switch, not a real exit
         commit();
       }}
@@ -224,12 +186,7 @@ export default function CodeBlockEditor({ session, left, top, zoom, theme, onCom
         </button>
       </div>
       <div className="sk-code-editor__card" style={{ width: layout.width, height: layout.cardHeight }}>
-        {showLineNumbers ? (
-          <div className="sk-code-editor__gutter" aria-hidden="true" data-testid="code-block-gutter" style={{ ...typography, padding: `${CODE_METRICS.paddingY}px 0`, width: CODE_METRICS.paddingX + layout.gutter - GUTTER_GAP }}>
-            {layout.lines.map((_, row) => `${row + 1}\n`).join("")}
-          </div>
-        ) : null}
-        <pre className="sk-code-editor__highlight" aria-hidden="true" style={typography}>
+        <pre className="sk-code-editor__highlight" aria-hidden="true" style={CODE_TYPOGRAPHY}>
           {tokenLines.map((tokens, row) => (
             <span className="sk-code-editor__line" key={row}>
               {tokens.map((token, index) => (
@@ -242,7 +199,7 @@ export default function CodeBlockEditor({ session, left, top, zoom, theme, onCom
         <textarea
           ref={textareaRef}
           className="sk-code-editor__input"
-          style={typography}
+          style={CODE_TYPOGRAPHY}
           value={code}
           wrap="off"
           spellCheck={false}

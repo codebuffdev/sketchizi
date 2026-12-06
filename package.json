@@ -25,7 +25,6 @@
     "test:tab-hover-preview": "node --test tests/tab-hover-preview.test.js",
     "test:zen-layout": "node --test tests/zen-exit-button-layout.test.js",
     "test:scrollbar": "node --test tests/canvas-scrollbar-bounds.test.js tests/canvas-scrollbar-overscroll.test.js tests/canvas-vertical-scrollbar.test.js",
-    "test:spatial-text": "node --test tests/spatial-text-*.test.js tests/code-block.test.js tests/markdown-box.test.js tests/alignment-guides.test.js",
     "test:keyboard-shortcuts": "node --test tests/keyboard-shortcuts.test.js",
     "test:map-dock": "node --test tests/map-dock.test.js",
     "test:ui-defaults": "node --test tests/ui-defaults.test.js",

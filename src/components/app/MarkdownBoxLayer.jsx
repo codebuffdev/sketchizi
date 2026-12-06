@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sceneCoordsToViewportCoords, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
 import MarkdownBoxEditor from "./MarkdownBoxEditor.jsx";
-import { MARKDOWN_BOX_TOOL_ID, STICKY_NOTE_TOOL_ID, findMarkdownBoxes, getMarkdownBoxGeometry, hitTestMarkdownBox, readMarkdownBox, markdownStyleFields, reflowTargets, snapshotBoxWidths } from "../../features/canvas/markdownBox/markdownBoxModel.js";
+import { MARKDOWN_BOX_TOOL_ID, findMarkdownBoxes, getMarkdownBoxGeometry, hitTestMarkdownBox, readMarkdownBox, reflowTargets, snapshotBoxWidths } from "../../features/canvas/markdownBox/markdownBoxModel.js";
 import { insertMarkdownBox, reflowMarkdownBoxes, restoreMarkdownBox, rethemeMarkdownBoxes, setMarkdownBoxOpacity, updateMarkdownBox } from "../../features/canvas/markdownBox/markdownBoxScene.js";
-import { MD_METRICS, STICKY_METRICS } from "../../features/canvas/markdownBox/markdownBoxTheme.js";
+import { MD_METRICS } from "../../features/canvas/markdownBox/markdownBoxTheme.js";
 import { isDefaultBoxStyle, normalizeBoxStyle, sameBoxStyle } from "../../features/canvas/markdownBox/markdownBoxStyle.js";
 import { isTypingTarget } from "../../features/canvas/codeBlock/codeBlockShortcut.js";
 import "../../styles/markdown-box.css";
@@ -18,8 +18,6 @@ export default function MarkdownBoxLayer({ apiRef, canvasRootRef, canvasRevision
   const [toolActive, setToolActive] = useState(false);
   const [session, setSession] = useState(null);
   const toolActiveRef = useRef(false);
-  // Which variant the armed tool creates: "markdown" (Markdown Text Box) or "sticky" (Sticky Note).
-  const toolVariantRef = useRef("markdown");
   const swallowGestureRef = useRef(false);
   const sessionRef = useRef(null);
   // New boxes start with the style the person used last, so a set of notes stays consistent.
@@ -34,14 +32,12 @@ export default function MarkdownBoxLayer({ apiRef, canvasRootRef, canvasRevision
     if (!toolActiveRef.current) return;
     toolActiveRef.current = false;
     setToolActive(false);
-    if (notify) window.dispatchEvent(new CustomEvent("sketchizi:clear-custom-tool", { detail: { tool: toolVariantRef.current === "sticky" ? STICKY_NOTE_TOOL_ID : MARKDOWN_BOX_TOOL_ID } }));
+    if (notify) window.dispatchEvent(new CustomEvent("sketchizi:clear-custom-tool", { detail: { tool: MARKDOWN_BOX_TOOL_ID } }));
   }, []);
 
   /* ------------------------------------------------------------ editor sessions */
   const openNew = useCallback((point) => {
-    const sticky = toolVariantRef.current === "sticky";
-    // A sticky owns its surface, so it neither inherits nor records the Markdown box style.
-    setSession({ id: null, x: point.x, y: point.y, scale: 1, original: null, data: { source: "", width: sticky ? STICKY_METRICS.defaultWidth : MD_METRICS.defaultWidth, theme: themeRef.current, ...(sticky ? { variant: "sticky", stickyColor: "amber" } : lastStyleRef.current ? { style: lastStyleRef.current } : {}) } });
+    setSession({ id: null, x: point.x, y: point.y, scale: 1, original: null, data: { source: "", width: MD_METRICS.defaultWidth, theme: themeRef.current, ...(lastStyleRef.current ? { style: lastStyleRef.current } : {}) } });
   }, []);
 
   const openEdit = useCallback((element) => {
@@ -59,22 +55,18 @@ export default function MarkdownBoxLayer({ apiRef, canvasRootRef, canvasRevision
   const handleCommit = useCallback(async (next) => {
     const current = sessionRef.current;
     const api = apiRef.current;
-    if (!current || !api) { setSession(null); return null; }
+    if (!current || !api) { setSession(null); return; }
     const { inset = 0, ...content } = next;
     const data = { ...content, theme: themeRef.current };
-    if (data.variant !== "sticky" && (!isDefaultBoxStyle(data.style) || lastStyleRef.current)) lastStyleRef.current = isDefaultBoxStyle(data.style) ? null : normalizeBoxStyle(data.style);
-    let committedId = null;
+    if (!isDefaultBoxStyle(data.style) || lastStyleRef.current) lastStyleRef.current = isDefaultBoxStyle(data.style) ? null : normalizeBoxStyle(data.style);
     try {
       if (current.id === null) {
-        // Empty new card/note: nothing is created (no ghost element, no history entry).
-        if (data.source.trim()) committedId = (await insertMarkdownBox(api, { x: current.x, y: current.y + inset, ...data })).id;
+        if (data.source.trim()) await insertMarkdownBox(api, { x: current.x, y: current.y + inset, ...data });
       } else {
-        committedId = current.id;
         // Put the original back first (not undoable) so one Undo returns to the pre-edit box.
         restoreMarkdownBox(api, current.original);
         const before = current.data;
-        const changed = before.source !== data.source || before.width !== data.width || before.theme !== data.theme || !sameBoxStyle(before.style, data.style)
-          || JSON.stringify(markdownStyleFields(before)) !== JSON.stringify(markdownStyleFields(data));
+        const changed = before.source !== data.source || before.width !== data.width || before.theme !== data.theme || !sameBoxStyle(before.style, data.style);
         if (changed) await updateMarkdownBox(api, current.id, data, { scale: current.scale });
         else api.updateScene({ appState: { selectedElementIds: { [current.id]: true } }, captureUpdate: "NEVER" });
       }
@@ -84,7 +76,6 @@ export default function MarkdownBoxLayer({ apiRef, canvasRootRef, canvasRevision
     } finally {
       setSession(null);
     }
-    return committedId;
   }, [apiRef]);
 
   // A tab switch / unmount while editing must not leave the box hidden.
@@ -98,9 +89,8 @@ export default function MarkdownBoxLayer({ apiRef, canvasRootRef, canvasRevision
   useEffect(() => {
     const onActivate = (event) => {
       const tool = String(event.detail?.tool || "").toLowerCase();
-      if (tool === MARKDOWN_BOX_TOOL_ID || tool === STICKY_NOTE_TOOL_ID) {
+      if (tool === MARKDOWN_BOX_TOOL_ID) {
         if (!interactive) return;
-        toolVariantRef.current = tool === STICKY_NOTE_TOOL_ID ? "sticky" : "markdown";
         apiRef.current?.setActiveTool?.({ type: "selection" });
         setToolActive(true);
       } else if (toolActiveRef.current) {
@@ -108,8 +98,7 @@ export default function MarkdownBoxLayer({ apiRef, canvasRootRef, canvasRevision
       }
     };
     const onClear = (event) => {
-      const cleared = String(event.detail?.tool || "").toLowerCase();
-      if (cleared === MARKDOWN_BOX_TOOL_ID || cleared === STICKY_NOTE_TOOL_ID) return;
+      if (String(event.detail?.tool || "").toLowerCase() === MARKDOWN_BOX_TOOL_ID) return;
       setToolActive(false);
     };
     window.addEventListener("sketchizi:activate-tool", onActivate);
