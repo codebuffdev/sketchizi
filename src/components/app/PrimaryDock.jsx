@@ -549,7 +549,7 @@ export default function PrimaryDock({
                     disabled={!canEdit}
                     onClick={(event) => toggleBadgeFlyout(slot, event)}
                   >
-                    <svg viewBox="0 0 8 8" width="8" height="8" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m2.6 1.4 2.6 2.6-2.6 2.6" /></svg>
+                    <svg viewBox="0 0 8 8" width="8" height="8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m2.6 1.4 2.6 2.6-2.6 2.6" /></svg>
                   </button>
                 )}
                 {openSlotId === slot.id && grouped && (

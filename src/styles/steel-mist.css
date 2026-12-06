@@ -139,20 +139,20 @@ html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .
 .sketchizi-tool-sidebar-button.has-badge::after { display: none; }
 .sketchizi-tool-sidebar-list > .tool-slot { position: relative; }
 .sketchizi-tool-sidebar-badge {
-  position: absolute; top: -2px; right: -3px; z-index: 3;
-  display: grid; place-items: center; width: 16px; height: 16px; padding: 0;
+  position: absolute; top: 0; right: -2px; z-index: 3;
+  display: grid; place-items: center; width: 10px; height: 10px; padding: 0;
   border: 1px solid var(--accent-border); border-radius: 999px;
   background: color-mix(in srgb, var(--accent-primary) 24%, var(--sk-dock-bg, #fff));
   color: var(--accent-bright); cursor: pointer;
   transition: background-color 120ms ease, color 120ms ease, transform 120ms ease;
 }
-.sketchizi-tool-sidebar-badge svg { display: block; transition: transform 140ms ease; }
+.sketchizi-tool-sidebar-badge svg { display: block; width: 6px; height: 6px; transition: transform 140ms ease; }
 .sketchizi-tool-sidebar-badge:hover:not(:disabled),
-.sketchizi-tool-sidebar-badge.is-open { background: var(--accent-primary); color: var(--accent-contrast); border-color: transparent; transform: scale(1.12); }
+.sketchizi-tool-sidebar-badge.is-open { background: var(--accent-primary); color: var(--accent-contrast); border-color: transparent; transform: scale(1.15); }
 .sketchizi-tool-sidebar-badge.is-open svg { transform: rotate(180deg); }
 .sketchizi-tool-sidebar-badge:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 1px; }
 .sketchizi-tool-sidebar-badge:disabled { opacity: .38; cursor: not-allowed; }
-.sketchizi-tool-sidebar-badge::before { content: ""; position: absolute; inset: -4px; }
+.sketchizi-tool-sidebar-badge::before { content: ""; position: absolute; inset: -6px; }
 @media (pointer: coarse) { .sketchizi-tool-sidebar-badge::before { inset: -8px; } }
 
 /* Horizontal sub-tool flyout. */

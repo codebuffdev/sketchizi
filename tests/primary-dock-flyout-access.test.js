@@ -15,8 +15,8 @@ test("every grouped slot opens its sub-tool flyout on hover/tap (no badge-only s
   }
 });
 
-test("flyouts wrap inside the viewport and the chevron badge has a 16px target", () => {
+test("flyouts wrap inside the viewport and the chevron badge is a compact 10px dot with a larger hit area", () => {
   assert.match(css, /flex-wrap: wrap/);
   assert.match(css, /max-width: min\(360px, calc\(100vw - 110px\)\)/);
-  assert.match(css, /width: 16px; height: 16px/);
+  assert.match(css, /width: 10px; height: 10px/);
 });
