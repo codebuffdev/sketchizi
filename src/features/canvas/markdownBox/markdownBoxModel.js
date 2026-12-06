@@ -1,6 +1,7 @@
 import { contentFileId } from "../../workspace/binaryFileCache.js";
 import { MD_METRICS, clampMdWidth, normalizeMdTheme } from "./markdownBoxTheme.js";
 import { mermaidBlocksOf } from "./markdownBoxLayout.js";
+import { boxStyleKey, isDefaultBoxStyle, normalizeBoxStyle } from "./markdownBoxStyle.js";
 
 export const MARKDOWN_BOX_DATA_KEY = "markdownBox";
 export const MARKDOWN_BOX_SCHEMA = 1;
@@ -27,6 +28,8 @@ export function normalizeMarkdownBoxData(data = {}) {
     source: String(data.source ?? "").replace(/\r\n?/g, "\n").slice(0, MAX_MARKDOWN_LENGTH),
     theme: normalizeMdTheme(data.theme),
     width: clampMdWidth(data.width ?? MD_METRICS.defaultWidth),
+    // Only stored when it differs from the default, so older boxes and their bitmap ids are untouched.
+    ...(isDefaultBoxStyle(data.style) ? {} : { style: normalizeBoxStyle(data.style) }),
     ...(box ? { box } : {}),
   };
 }
@@ -34,9 +37,10 @@ export function normalizeMarkdownBoxData(data = {}) {
 export const readMarkdownBox = (element) => (isMarkdownBoxElement(element) ? normalizeMarkdownBoxData(element.customData[MARKDOWN_BOX_DATA_KEY]) : null);
 
 /** `diagramState` ("1"/"0" per ```mermaid block) keeps a fallback bitmap from being reused once the diagram renders. */
-export function markdownBoxFileId({ source, theme, width, box }, diagramState = "") {
+export function markdownBoxFileId({ source, theme, width, box, style }, diagramState = "") {
   const size = normalizeBox(box);
-  return contentFileId("md", `${normalizeMdTheme(theme)}\u0000${clampMdWidth(width)}\u0000${diagramState}\u0000${source}${size ? `\u0000${size.width}x${size.height}` : ""}`);
+  const styleTag = isDefaultBoxStyle(style) ? "" : `\u0000style:${boxStyleKey(style)}`;
+  return contentFileId("md", `${normalizeMdTheme(theme)}\u0000${clampMdWidth(width)}\u0000${diagramState}\u0000${source}${size ? `\u0000${size.width}x${size.height}` : ""}${styleTag}`);
 }
 
 export const hasMermaid = (source) => mermaidBlocksOf(source).length > 0;
@@ -63,3 +67,23 @@ export function getMarkdownBoxGeometry(element, data) {
   const scale = Number.isFinite(elementWidth) && elementWidth > 0 && baseWidth > 0 ? elementWidth / baseWidth : 1;
   return { scale };
 }
+
+/**
+ * Resize-to-reflow. Dragging a box's resize handles must re-wrap the text at the new width (like a text box),
+ * not zoom the bitmap. `before` is a Map(id -> element width) captured when the gesture started, so boxes that
+ * were merely clicked, moved or loaded already scaled are never repainted.
+ * Returns [{ element, width }] for boxes whose width really changed.
+ */
+export function reflowTargets(before, elements, tolerance = 2) {
+  const out = [];
+  if (!before || typeof before.get !== "function") return out;
+  for (const element of findMarkdownBoxes(elements)) {
+    const start = before.get(element.id);
+    const now = Number(element.width);
+    if (!Number.isFinite(start) || !Number.isFinite(now) || Math.abs(now - start) <= tolerance) continue;
+    out.push({ element, width: clampMdWidth(now) });
+  }
+  return out;
+}
+
+export const snapshotBoxWidths = (elements) => new Map(findMarkdownBoxes(elements).map((element) => [element.id, Number(element.width)]));

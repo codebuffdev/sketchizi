@@ -23,8 +23,8 @@ export async function prepareMarkdownBoxAsset(api, rawData) {
 }
 
 /** Insert a new box with its top-left corner at (x, y); resolves to the element. */
-export async function insertMarkdownBox(api, { x, y, source = "", theme, width }) {
-  const asset = await prepareMarkdownBoxAsset(api, { source, theme, width });
+export async function insertMarkdownBox(api, { x, y, source = "", theme, width, style }) {
+  const asset = await prepareMarkdownBoxAsset(api, { source, theme, width, style });
   const [element] = convertToExcalidrawElements([{
     type: "image",
     x,
@@ -66,6 +66,19 @@ export async function updateMarkdownBox(api, id, rawData, { capture = CaptureUpd
     ...(select ? { appState: { selectedElementIds: { [id]: true } } } : {}),
     captureUpdate: capture,
   });
+}
+
+/**
+ * Re-wrap boxes the user just resized. Each target is { element, width }: the box is repainted at that width
+ * (scale back to 1, so text keeps its size and only the line breaks move) as ONE undoable step.
+ */
+export async function reflowMarkdownBoxes(api, targets) {
+  for (const { element, width } of targets) {
+    const data = normalizeMarkdownBoxData(element.customData?.[MARKDOWN_BOX_DATA_KEY]);
+    const current = api.getSceneElements().find((candidate) => candidate.id === element.id);
+    if (!current) continue;
+    await updateMarkdownBox(api, element.id, { ...data, width, box: undefined }, { select: false, scale: 1 });
+  }
 }
 
 /** Hide / show a box while its DOM editor is open (never part of undo history). */

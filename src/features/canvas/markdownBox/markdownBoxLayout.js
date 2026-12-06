@@ -5,6 +5,7 @@
 import { parseBlocks, parseInline } from "./markdownParse.js";
 import { MD_FONT_MONO, MD_FONT_SANS, MD_METRICS, clampMdWidth, getMdTheme, normalizeMdTheme } from "./markdownBoxTheme.js";
 import { mermaidKey } from "./mermaidRender.js";
+import { resolveBoxStyle } from "./markdownBoxStyle.js";
 import { languageForFilename } from "../codeBlock/codeLanguages.js";
 import { getCodeTheme, isItalicToken } from "../codeBlock/codeSyntaxTheme.js";
 import { tokenizeCode } from "../codeBlock/codeTokenizer.js";
@@ -64,9 +65,10 @@ export function wrapRuns(ctx, runs, maxWidth, size, weight) {
  * @param {object} options    { width, theme, diagrams: (code) => entry|null|undefined }
  * @returns {{ width, height, ops, theme }}   ops are in content coordinates (origin = inside padding)
  */
-export function layoutMarkdownBox(ctx, source, { width = M.defaultWidth, theme = "light", diagrams = () => null } = {}) {
+export function layoutMarkdownBox(ctx, source, { width = M.defaultWidth, theme = "light", diagrams = () => null, style = null } = {}) {
   const outerWidth = clampMdWidth(width);
-  const contentWidth = Math.max(40, outerWidth - 2 * (M.border + M.paddingX));
+  const box = resolveBoxStyle(style, theme);
+  const contentWidth = Math.max(40, outerWidth - 2 * (box.borderWidth + box.paddingX));
   const palette = getMdTheme(theme);
   const codePalette = getCodeTheme(normalizeMdTheme(theme));
   const ops = [];
@@ -171,8 +173,8 @@ export function layoutMarkdownBox(ctx, source, { width = M.defaultWidth, theme =
   });
 
   const contentHeight = Math.max(y, M.lineHeight);
-  const height = Math.ceil(contentHeight + 2 * (M.border + M.paddingY));
-  return { width: outerWidth, height, ops, theme: normalizeMdTheme(theme) };
+  const height = Math.ceil(contentHeight + 2 * (box.borderWidth + box.paddingY));
+  return { width: outerWidth, height, ops, theme: normalizeMdTheme(theme), box };
 }
 
 function diagramReady(block, diagrams, theme) {
@@ -197,11 +199,21 @@ function roundedRect(ctx, x, y, w, h, r) {
 /** Paint a laid-out box at the origin: translucent rounded surface, then the content ops. */
 export function drawMarkdownBox(ctx, layout) {
   const palette = getMdTheme(layout.theme);
-  roundedRect(ctx, 0, 0, layout.width, layout.height, M.radius);
-  ctx.fillStyle = palette.surface;
-  ctx.fill();
+  const box = layout.box || resolveBoxStyle(null, layout.theme);
+  roundedRect(ctx, 0, 0, layout.width, layout.height, box.radius);
+  if (box.surface !== "transparent") {
+    ctx.fillStyle = box.surface;
+    ctx.fill();
+  }
+  if (box.borderColor !== "transparent") {
+    const inset = box.borderWidth / 2;
+    roundedRect(ctx, inset, inset, layout.width - box.borderWidth, layout.height - box.borderWidth, Math.max(0, box.radius - inset));
+    ctx.strokeStyle = box.borderColor;
+    ctx.lineWidth = box.borderWidth;
+    ctx.stroke();
+  }
   ctx.save();
-  ctx.translate(M.border + M.paddingX, M.border + M.paddingY);
+  ctx.translate(box.borderWidth + box.paddingX, box.borderWidth + box.paddingY);
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
   for (const op of layout.ops) {

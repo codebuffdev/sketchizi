@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import MarkdownBlockView from "./MarkdownBlockView.jsx";
-import { BLOCK_TEMPLATES, TOOLBAR_ACTIONS, applyToolbarAction, getEnterAction, joinBlocks, leaveBlock, liveBlockKind, sourceToBlocks } from "../../features/canvas/markdownBox/markdownEditing.js";
+import { BLOCK_TEMPLATES, EXTRA_FORMAT_ACTIONS, FORMAT_SHORTCUTS, TOOLBAR_ACTIONS, applyToolbarAction, getEnterAction, joinBlocks, leaveBlock, liveBlockKind, sourceToBlocks } from "../../features/canvas/markdownBox/markdownEditing.js";
 import { splitSourceBlocks } from "../../features/canvas/markdownBox/markdownParse.js";
 import { MD_FONT_MONO, MD_FONT_SANS, MD_METRICS, clampMdWidth, getMdTheme } from "../../features/canvas/markdownBox/markdownBoxTheme.js";
 import { MAX_MARKDOWN_LENGTH } from "../../features/canvas/markdownBox/markdownBoxModel.js";
+import { BOX_PADDINGS, BOX_PRESETS, BOX_RADII, normalizeBoxStyle, resolveBoxStyle } from "../../features/canvas/markdownBox/markdownBoxStyle.js";
 
 export const MARKDOWN_PLACEHOLDER = "Type # Heading 1, **bold**, or Markdown...";
 
@@ -40,10 +41,12 @@ export default function MarkdownBoxEditor({ session, left, top, zoom, theme, onC
   const initialBlocks = sourceToBlocks(session.data.source);
   const [doc, setDocState] = useState(() => ({ blocks: initialBlocks, active: initialBlocks.length - 1, tick: 0 }));
   const [width, setWidth] = useState(clampMdWidth(session.data.width));
+  const [boxStyle, setBoxStyle] = useState(() => normalizeBoxStyle(session.data.style));
   const [exiting, setExiting] = useState(false);
   const [toolbarHeight, setToolbarHeight] = useState(0);
   const docRef = useRef(doc);
   const widthRef = useRef(width);
+  const styleRef = useRef(boxStyle);
   const rootRef = useRef(null);
   const toolbarRef = useRef(null);
   const textareaRef = useRef(null);
@@ -52,6 +55,7 @@ export default function MarkdownBoxEditor({ session, left, top, zoom, theme, onC
   const committedRef = useRef(false);
   const toolbarHeightRef = useRef(0);
   widthRef.current = width;
+  styleRef.current = boxStyle;
   docRef.current = doc;
 
   const palette = getMdTheme(theme);
@@ -74,7 +78,7 @@ export default function MarkdownBoxEditor({ session, left, top, zoom, theme, onC
     setDocState({ blocks: settled.blocks, active: null, tick: (docRef.current.tick || 0) + 1 });
     // `inset`: how far below the card's top the content sat while the toolbar was showing (new boxes only; an
     // existing box is shifted up by the toolbar instead), so the committed bitmap lands exactly where the text was.
-    onCommit({ source: joinBlocks(settled.blocks), width: widthRef.current, inset: session.id ? 0 : toolbarHeightRef.current });
+    onCommit({ source: joinBlocks(settled.blocks), width: widthRef.current, style: styleRef.current, inset: session.id ? 0 : toolbarHeightRef.current });
   }, [onCommit, session.id]);
 
   useEffect(() => {
@@ -139,6 +143,10 @@ export default function MarkdownBoxEditor({ session, left, top, zoom, theme, onC
     const { blocks: list, active: index } = docRef.current;
     if (event.key === "Escape") { event.preventDefault(); commit(); return; }
     if ((event.metaKey || event.ctrlKey) && event.key === "Enter") { event.preventDefault(); commit(); return; }
+    if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) {
+      const shortcut = FORMAT_SHORTCUTS[String(event.key).toLowerCase()];
+      if (shortcut) { event.preventDefault(); runToolbar(shortcut); return; }
+    }
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const { selectionStart, selectionEnd, value } = textarea;
 
@@ -233,8 +241,10 @@ export default function MarkdownBoxEditor({ session, left, top, zoom, theme, onC
     handle.addEventListener("pointercancel", up);
   };
 
+  const resolved = resolveBoxStyle(boxStyle, theme);
+  const patchStyle = (patch) => setBoxStyle((current) => normalizeBoxStyle({ ...current, ...patch }));
   const cssVars = {
-    "--md-surface": palette.surface, "--md-edit-border": palette.editBorder, "--md-select-border": palette.selectBorder,
+    "--md-surface": resolved.surface, "--md-box-line": resolved.borderColor, "--md-edit-border": palette.editBorder, "--md-select-border": palette.selectBorder,
     "--md-text": palette.text, "--md-muted": palette.muted, "--md-heading": palette.heading, "--md-heading-rule": palette.headingRule,
     "--md-quote-bar": palette.quoteBar, "--md-quote-tint": palette.quoteTint, "--md-code-bg": palette.codeBg, "--md-code-border": palette.codeBorder,
     "--md-inline-code-bg": palette.inlineCodeBg, "--md-inline-code-text": palette.inlineCodeText, "--md-link": palette.link,
@@ -242,7 +252,7 @@ export default function MarkdownBoxEditor({ session, left, top, zoom, theme, onC
     "--md-toolbar-divider": palette.toolbarDivider, "--md-accent-code": palette.accentCode, "--md-accent-mermaid": palette.accentMermaid, "--md-shadow": palette.shadow,
     "--md-font-sans": MD_FONT_SANS, "--md-font-mono": MD_FONT_MONO,
     "--md-font-size": `${MD_METRICS.fontSize}px`, "--md-line-height": `${MD_METRICS.lineHeight}px`, "--md-block-gap": `${MD_METRICS.blockGap}px`,
-    "--md-pad-x": `${MD_METRICS.paddingX}px`, "--md-pad-y": `${MD_METRICS.paddingY}px`, "--md-border": `${MD_METRICS.border}px`, "--md-radius": `${MD_METRICS.radius}px`,
+    "--md-pad-x": `${resolved.paddingX}px`, "--md-pad-y": `${resolved.paddingY}px`, "--md-border": `${resolved.borderWidth}px`, "--md-radius": `${resolved.radius}px`,
   };
 
   // An existing box opens shifted up by the toolbar so its text stays put; once exiting the toolbar is gone, so no shift.
@@ -273,6 +283,24 @@ export default function MarkdownBoxEditor({ session, left, top, zoom, theme, onC
               {action.label}
             </button>
           ))}
+          {EXTRA_FORMAT_ACTIONS.map((action) => (
+            <button key={action.id} type="button" className={`sk-md-chip ${action.className || ""}`} title={action.title} data-testid={`md-tool-${action.id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => runToolbar(action.id)}>
+              {action.label}
+            </button>
+          ))}
+          <div className="sk-md-stylebar" role="group" aria-label="Box style" data-testid="md-box-style">
+            {BOX_PRESETS.map((preset) => (
+              <button key={preset.id} type="button" className={`sk-md-chip${boxStyle.preset === preset.id ? " is-on" : ""}`} title={preset.title} aria-pressed={boxStyle.preset === preset.id} data-testid={`md-style-${preset.id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => patchStyle({ preset: preset.id })}>{preset.label}</button>
+            ))}
+            <span className="sk-md-stylebar-sep" aria-hidden="true" />
+            {Object.entries(BOX_PADDINGS).map(([id, pad]) => (
+              <button key={id} type="button" className={`sk-md-chip${boxStyle.padding === id ? " is-on" : ""}`} title={pad.title} aria-pressed={boxStyle.padding === id} data-testid={`md-padding-${id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => patchStyle({ padding: id })}>{pad.label}</button>
+            ))}
+            <span className="sk-md-stylebar-sep" aria-hidden="true" />
+            {Object.entries(BOX_RADII).map(([id, radius]) => (
+              <button key={id} type="button" className={`sk-md-chip${boxStyle.radius === id ? " is-on" : ""}`} title={`${radius.label} corners`} aria-pressed={boxStyle.radius === id} data-testid={`md-radius-${id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => patchStyle({ radius: id })}>{radius.label}</button>
+            ))}
+          </div>
         </div>
       ) : null}
       <div className="sk-md-doc">

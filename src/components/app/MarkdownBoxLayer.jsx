@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sceneCoordsToViewportCoords, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
 import MarkdownBoxEditor from "./MarkdownBoxEditor.jsx";
-import { MARKDOWN_BOX_TOOL_ID, findMarkdownBoxes, getMarkdownBoxGeometry, hitTestMarkdownBox, readMarkdownBox } from "../../features/canvas/markdownBox/markdownBoxModel.js";
-import { insertMarkdownBox, restoreMarkdownBox, rethemeMarkdownBoxes, setMarkdownBoxOpacity, updateMarkdownBox } from "../../features/canvas/markdownBox/markdownBoxScene.js";
+import { MARKDOWN_BOX_TOOL_ID, findMarkdownBoxes, getMarkdownBoxGeometry, hitTestMarkdownBox, readMarkdownBox, reflowTargets, snapshotBoxWidths } from "../../features/canvas/markdownBox/markdownBoxModel.js";
+import { insertMarkdownBox, reflowMarkdownBoxes, restoreMarkdownBox, rethemeMarkdownBoxes, setMarkdownBoxOpacity, updateMarkdownBox } from "../../features/canvas/markdownBox/markdownBoxScene.js";
 import { MD_METRICS } from "../../features/canvas/markdownBox/markdownBoxTheme.js";
+import { isDefaultBoxStyle, normalizeBoxStyle, sameBoxStyle } from "../../features/canvas/markdownBox/markdownBoxStyle.js";
 import { isTypingTarget } from "../../features/canvas/codeBlock/codeBlockShortcut.js";
 import "../../styles/markdown-box.css";
 
@@ -19,6 +20,8 @@ export default function MarkdownBoxLayer({ apiRef, canvasRootRef, canvasRevision
   const toolActiveRef = useRef(false);
   const swallowGestureRef = useRef(false);
   const sessionRef = useRef(null);
+  // New boxes start with the style the person used last, so a set of notes stays consistent.
+  const lastStyleRef = useRef(null);
   const interactive = canEdit && !viewModeEnabled;
   const themeRef = useRef(canvasTheme);
   themeRef.current = canvasTheme;
@@ -34,7 +37,7 @@ export default function MarkdownBoxLayer({ apiRef, canvasRootRef, canvasRevision
 
   /* ------------------------------------------------------------ editor sessions */
   const openNew = useCallback((point) => {
-    setSession({ id: null, x: point.x, y: point.y, scale: 1, original: null, data: { source: "", width: MD_METRICS.defaultWidth, theme: themeRef.current } });
+    setSession({ id: null, x: point.x, y: point.y, scale: 1, original: null, data: { source: "", width: MD_METRICS.defaultWidth, theme: themeRef.current, ...(lastStyleRef.current ? { style: lastStyleRef.current } : {}) } });
   }, []);
 
   const openEdit = useCallback((element) => {
@@ -55,6 +58,7 @@ export default function MarkdownBoxLayer({ apiRef, canvasRootRef, canvasRevision
     if (!current || !api) { setSession(null); return; }
     const { inset = 0, ...content } = next;
     const data = { ...content, theme: themeRef.current };
+    if (!isDefaultBoxStyle(data.style) || lastStyleRef.current) lastStyleRef.current = isDefaultBoxStyle(data.style) ? null : normalizeBoxStyle(data.style);
     try {
       if (current.id === null) {
         if (data.source.trim()) await insertMarkdownBox(api, { x: current.x, y: current.y + inset, ...data });
@@ -62,7 +66,7 @@ export default function MarkdownBoxLayer({ apiRef, canvasRootRef, canvasRevision
         // Put the original back first (not undoable) so one Undo returns to the pre-edit box.
         restoreMarkdownBox(api, current.original);
         const before = current.data;
-        const changed = before.source !== data.source || before.width !== data.width || before.theme !== data.theme;
+        const changed = before.source !== data.source || before.width !== data.width || before.theme !== data.theme || !sameBoxStyle(before.style, data.style);
         if (changed) await updateMarkdownBox(api, current.id, data, { scale: current.scale });
         else api.updateScene({ appState: { selectedElementIds: { [current.id]: true } }, captureUpdate: "NEVER" });
       }
@@ -200,6 +204,38 @@ export default function MarkdownBoxLayer({ apiRef, canvasRootRef, canvasRevision
       window.clearTimeout(gestureTimer);
     };
   }, [apiRef, canvasRootRef, interactive, deactivateTool, openNew, openEdit]);
+
+  /* ------------------------------------------------------------ resize: re-wrap text at the new width */
+  useEffect(() => {
+    const root = canvasRootRef.current;
+    if (!root || !interactive) return undefined;
+    let before = null;
+    let timer = 0;
+    const onDown = (event) => {
+      if (event.button > 0 || sessionRef.current) return;
+      before = snapshotBoxWidths(apiRef.current?.getSceneElements?.());
+    };
+    const onUp = () => {
+      const snapshot = before;
+      before = null;
+      if (!snapshot || !snapshot.size) return;
+      window.clearTimeout(timer);
+      // Excalidraw commits the resized element right after pointerup; look once it has settled.
+      timer = window.setTimeout(() => {
+        const api = apiRef.current;
+        if (!api || sessionRef.current) return;
+        const targets = reflowTargets(snapshot, api.getSceneElements());
+        if (targets.length) reflowMarkdownBoxes(api, targets).catch((error) => console.error("[markdown-box] reflow failed", error));
+      }, 80);
+    };
+    root.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("pointerup", onUp, true);
+    return () => {
+      root.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("pointerup", onUp, true);
+      window.clearTimeout(timer);
+    };
+  }, [apiRef, canvasRootRef, interactive]);
 
   /* ------------------------------------------------------------ theme: repaint boxes for the current mode */
   useEffect(() => {
