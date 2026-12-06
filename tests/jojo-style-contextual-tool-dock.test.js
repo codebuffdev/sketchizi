@@ -74,7 +74,8 @@ test("font family changes target the text element currently being edited", () =>
 });
 
 test("font family picker exposes the supported Excalidraw font families", () => {
-  assert.match(dock, /\[\[3, "Cascadia"\], \[4, "Kalam"\], \[5, "Excalifont"\], \[7, "Lilita One"\], \[8, "Comic Shanns"\]\]/);
+  // The original five keep their order; Virgil, Nunito and Liberation Sans (bundled in public/fonts) follow.
+  assert.match(dock, /\[\[3, "Cascadia"\], \[4, "Kalam"\], \[5, "Excalifont"\], \[7, "Lilita One"\], \[8, "Comic Shanns"\], \[1, "Virgil"\], \[6, "Nunito"\], \[9, "Liberation Sans"\]\]/);
   assert.match(dock, /currentItemFontFamily", 5/);
 });
 

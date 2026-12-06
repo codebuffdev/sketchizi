@@ -5,6 +5,8 @@ import usePresence from "../../features/hud/usePresence.js";
 import { CaptureUpdateAction, FONT_FAMILY } from "@excalidraw/excalidraw";
 import { strokeWidthAppStatePatch } from "../../features/canvas/strokeWidthKey.js";
 import { normalizeToolKey } from "../../features/canvas/toolStylePresets.js";
+import { LINE_SPACINGS, TEXT_ALIGNMENTS, TEXT_FORMAT_DEFAULTS, applyTextFormat, nearestLineSpacing, normalizeTextAlign } from "../../features/canvas/textFormatting.js";
+import { measureTextBlock } from "../../features/canvas/containerAutoExpand/textMeasure.js";
 import { normalizeArrowheadPatch, swapArrowheadsPatch, toUiArrowhead } from "../../features/canvas/arrowheads.js";
 import { applyDarkModeFilter } from "@excalidraw/common";
 import { isHexColor } from "../../features/navigation/recentCustomColors.js";
@@ -42,7 +44,7 @@ const COLORS = ["#1e1e1e", "#7c828d", "#e05252", "#d9820b", "#3a9663", "#2b79c2"
 const WIDTHS = [1, 2, 4, 6];
 const LINE_STYLES = [["solid", "Solid"], ["dashed", "Dashed"], ["dotted", "Dotted"]];
 const FILL_STYLES = [["solid", "Solid"], ["hachure", "Hachure"], ["cross-hatch", "Cross hatch"], ["grid", "Grid"]];
-const FONT_FAMILIES = [[3, "Cascadia"], [4, "Kalam"], [5, "Excalifont"], [7, "Lilita One"], [8, "Comic Shanns"]];
+const FONT_FAMILIES = [[3, "Cascadia"], [4, "Kalam"], [5, "Excalifont"], [7, "Lilita One"], [8, "Comic Shanns"], [1, "Virgil"], [6, "Nunito"], [9, "Liberation Sans"]];
 const LINE_GEOMETRIES = [
   ["straight", "Straight"],
   ["curved", "Curved"],
@@ -203,11 +205,14 @@ function DockOptionGlyph({ label, value, optionLabel }) {
 
   if (name.includes("font")) {
     const families = {
+      1: '"Virgil", cursive',
       3: '"Cascadia Code", monospace',
       4: '"Kalam", cursive',
       5: '"Excalifont", cursive',
+      6: '"Nunito", sans-serif',
       7: '"Lilita One", cursive',
       8: '"Comic Shanns", cursive',
+      9: '"Liberation Sans", sans-serif',
     };
     const weights = { 3: 500, 4: 400, 5: 400, 7: 700, 8: 600 };
     const styles = { 3: "normal", 4: "normal", 5: "italic", 7: "normal", 8: "oblique" };
@@ -247,12 +252,18 @@ function DockOptionGlyph({ label, value, optionLabel }) {
       : <><path d="M3 12h26" strokeWidth="1.5" /><path d="M3 18h26" opacity=".35" /></>);
   }
 
+  if (name.includes("line spacing")) {
+    // Three text lines whose gap grows with the multiplier, so each option reads at a glance.
+    const gap = { 1: 4, 1.25: 5.5, 1.5: 7, 2: 9 }[Number(value)] ?? 5.5;
+    return svg(<path d={`M8 ${12 - gap}h16M8 12h16M8 ${12 + gap}h16`} />);
+  }
+
   // Keep future standard option menus identifiable instead of falling back
   // to the same generic circle for every option.
   const abbreviation = String(optionLabel || value || "?").trim().slice(0, 2).toUpperCase();
   return <span className="sk-tool-option-font-glyph" aria-hidden="true">{abbreviation}</span>;
 }
-function DockChoiceMenu({ label, value, onChange, icon, options, kind = "standard", preserveFocus = false }) {
+function DockChoiceMenu({ label, value, onChange, icon, options, kind = "standard", preserveFocus = false, disabled = false }) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState(null);
   const triggerRef = useRef(null);
@@ -321,7 +332,7 @@ function DockChoiceMenu({ label, value, onChange, icon, options, kind = "standar
       <button ref={triggerRef} type="button" className={`sk-tool-choice-trigger${preserveFocus ? " properties-trigger" : ""}`}
         title={`${label}: ${selected.label || ""}`}
         aria-label={`${label}: ${selected.label || ""}`}
-        aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
+        aria-haspopup="menu" aria-expanded={open} disabled={disabled} onClick={toggle}>
         <span className="sk-tool-choice-trigger-glyph" aria-hidden="true">{renderGlyph(selected)}</span>
         {String(label).toLowerCase().includes("width") && <span className="sk-tool-choice-value">{selected.value}px</span>}
         <svg className={`sk-tool-choice-chevron${open ? " is-open" : ""}`} viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
@@ -352,11 +363,11 @@ function DockChoiceMenu({ label, value, onChange, icon, options, kind = "standar
   );
 }
 
-function DockSelect({ label, value, onChange, icon, children, preserveFocus = false }) {
+function DockSelect({ label, value, onChange, icon, children, preserveFocus = false, disabled = false }) {
   const options = Children.toArray(children)
     .filter((child) => isValidElement(child) && child.props?.value !== undefined)
     .map((child) => ({ value: child.props.value, label: String(child.props.children ?? child.props.value) }));
-  return <DockChoiceMenu label={label} value={value} onChange={onChange} icon={icon} options={options} preserveFocus={preserveFocus} />;
+  return <DockChoiceMenu label={label} value={value} onChange={onChange} icon={icon} options={options} preserveFocus={preserveFocus} disabled={disabled} />;
 }
 
 function OptionGlyph({ kind, value }) {
@@ -670,6 +681,10 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const rawFontFamily = Number(current("fontFamily", "currentItemFontFamily", 5));
   const fontFamily = FONT_FAMILIES.some(([value]) => value === rawFontFamily) ? rawFontFamily : 2;
   const preserveTextEditorFocus = isText && Boolean(appState.editingTextElement);
+  const textAlign = normalizeTextAlign(current("textAlign", "currentItemTextAlign", "left"));
+  const lineSpacing = nearestLineSpacing(isSelection ? first?.lineHeight : undefined);
+  // Line spacing and reset act on existing text only; alignment also sets the default for the next text.
+  const hasTextTarget = isText && (selected.some((element) => element.type === "text") || Boolean(editingTextElement?.id));
   const lineGeometry = isLine ? (isSelection ? getLineGeometryStyle(first) : (appState.currentItemLineGeometry || "straight")) : "straight";
   const pressure = current("pressure", "currentItemPressure", true) !== false;
   const roughness = Number(current("roughness", "currentItemRoughness", 1));
@@ -833,6 +848,52 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     });
     rememberStyle({ fontFamily: Number(value) }, customTool ? [] : ["text"]);
   };
+
+  // Same target resolution as the font-family menu: live Excalidraw selection first, then the React
+  // props, plus the text element currently open in the editor.
+  const resolveTextTargets = () => {
+    const api = apiRef?.current;
+    if (!api) return null;
+    const liveState = api.getAppState?.() || {};
+    const liveIds = Object.entries(liveState.selectedElementIds || {}).filter(([, active]) => active).map(([id]) => id);
+    const propTextIds = selectedFromProps.filter((element) => element.type === "text").map((element) => element.id);
+    const targetIds = new Set(liveIds.length ? liveIds : propTextIds);
+    const editingId = liveState.editingTextElement?.type === "text" ? liveState.editingTextElement.id : editingTextElement?.id;
+    if (editingId) targetIds.add(editingId);
+    const elements = api.getSceneElementsIncludingDeleted?.() || api.getSceneElements?.() || [];
+    const targets = elements.filter((element) => targetIds.has(element.id) && element.type === "text" && !element.isDeleted && !element.deleted);
+    return { api, elements, targets };
+  };
+
+  // One path for alignment, line spacing and reset: only text elements change, geometry follows the
+  // change (see textFormatting.js), and a patch that changes nothing creates no undo entry.
+  const updateTextFormat = (patch, remember = {}) => {
+    const resolved = resolveTextTargets();
+    if (!resolved) return;
+    const { api, elements, targets } = resolved;
+    const rememberTargets = customTool ? [] : ["text"];
+    if (!targets.length) {
+      // No text selected: set the default for the next text object.
+      if ("textAlign" in patch) api.updateScene({ appState: { currentItemTextAlign: normalizeTextAlign(patch.textAlign) } });
+      if (Object.keys(remember).length) rememberStyle(remember, rememberTargets);
+      return;
+    }
+    const targetIds = new Set(targets.map((element) => element.id));
+    const now = Date.now();
+    let changed = false;
+    const nextElements = elements.map((element) => {
+      if (!targetIds.has(element.id)) return element;
+      const patched = applyTextFormat(element, patch, { measure: measureTextBlock });
+      if (patched === element) return element;
+      changed = true;
+      return { ...patched, version: (Number(element.version) || 0) + 1, versionNonce: Math.floor(Math.random() * 2147483647), updated: now };
+    });
+    if (changed) api.updateScene({ elements: nextElements, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+    if (Object.keys(remember).length) rememberStyle(remember, rememberTargets);
+  };
+  const updateTextAlign = (value) => updateTextFormat({ textAlign: value }, { textAlign: normalizeTextAlign(value) });
+  const updateTextLineSpacing = (value) => updateTextFormat({ lineHeight: Number(value) });
+  const resetTextFormatting = () => updateTextFormat(TEXT_FORMAT_DEFAULTS);
 
   const updateLineGeometry = (value) => {
     const api = apiRef?.current;
@@ -1222,6 +1283,24 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
           </div>
           <button type="button" className="sk-tool-text-size-step" onPointerDown={preserveTextEditorFocus ? (event) => event.preventDefault() : undefined} aria-label="Increase font size" disabled={fontSize >= 200} onClick={() => update({ fontSize: Math.min(200, fontSize + 1) })}>+</button>
         </div>
+        <span className="sk-tool-dock-divider" aria-hidden="true" />
+        <div className="sk-tool-text-align" role="group" aria-label="Text alignment">
+          {TEXT_ALIGNMENTS.map(([value, label]) => <button key={value} type="button" className={`sk-tool-text-align-button${textAlign === value ? " is-active" : ""}`}
+            aria-pressed={textAlign === value} aria-label={label} title={label} onMouseDown={keepTextSelection} onClick={() => updateTextAlign(value)}>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d={{ left: "M4 6h16M4 10h10M4 14h16M4 18h10", center: "M4 6h16M7 10h10M4 14h16M7 18h10", right: "M4 6h16M10 10h10M4 14h16M10 18h10" }[value]} />
+            </svg>
+          </button>)}
+        </div>
+        <DockSelect label="Line spacing" value={lineSpacing} onChange={updateTextLineSpacing} preserveFocus disabled={!hasTextTarget}>
+          {LINE_SPACINGS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </DockSelect>
+        <button type="button" className="sk-tool-text-reset" aria-label="Reset text formatting" disabled={!hasTextTarget}
+          title={hasTextTarget ? "Reset text formatting" : "Select text to reset its formatting"} onMouseDown={keepTextSelection} onClick={resetTextFormatting}>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5" />
+          </svg>
+        </button>
       </DockGroup>}
 
       {((showCornerRadius || showRoughness || !noLayerForTool || selected.length >= 2) && <DockGroup label="Shape modifiers & layers">
