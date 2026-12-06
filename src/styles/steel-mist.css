@@ -135,12 +135,12 @@ html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .
 }
 .sketchizi-tool-sidebar-button.is-active .sketchizi-tool-sidebar-key { color: var(--accent-bright); opacity: 1; }
 
-/* Multi-tool corner badges (Shapes, Connector, Draw). */
+/* Multi-tool corner badges (every grouped slot). */
 .sketchizi-tool-sidebar-button.has-badge::after { display: none; }
 .sketchizi-tool-sidebar-list > .tool-slot { position: relative; }
 .sketchizi-tool-sidebar-badge {
   position: absolute; top: -2px; right: -3px; z-index: 3;
-  display: grid; place-items: center; width: 13px; height: 13px; padding: 0;
+  display: grid; place-items: center; width: 16px; height: 16px; padding: 0;
   border: 1px solid var(--accent-border); border-radius: 999px;
   background: color-mix(in srgb, var(--accent-primary) 24%, var(--sk-dock-bg, #fff));
   color: var(--accent-bright); cursor: pointer;
@@ -152,11 +152,13 @@ html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .
 .sketchizi-tool-sidebar-badge.is-open svg { transform: rotate(180deg); }
 .sketchizi-tool-sidebar-badge:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 1px; }
 .sketchizi-tool-sidebar-badge:disabled { opacity: .38; cursor: not-allowed; }
-@media (pointer: coarse) { .sketchizi-tool-sidebar-badge::before { content: ""; position: absolute; inset: -8px; } }
+.sketchizi-tool-sidebar-badge::before { content: ""; position: absolute; inset: -4px; }
+@media (pointer: coarse) { .sketchizi-tool-sidebar-badge::before { inset: -8px; } }
 
 /* Horizontal sub-tool flyout. */
 .sketchizi-tool-sidebar-list > .tool-slot > .sub-dock[data-orientation="horizontal"] {
-  flex-direction: row; width: auto; min-width: 0; gap: 4px;
+  flex-direction: row; flex-wrap: wrap; width: auto; min-width: 0; gap: 4px;
+  max-width: min(360px, calc(100vw - 110px));
   transform: translateY(-50%); animation: sk-flyout-in 160ms var(--sk-dock-ease, ease-out) both;
 }
 .sketchizi-tool-sidebar-list > .tool-slot > .sub-dock[data-orientation="horizontal"]::after { top: 50%; }

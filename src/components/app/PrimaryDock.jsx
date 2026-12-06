@@ -32,9 +32,9 @@ const CHILD_OPEN_INTENT_MS = 90;
 const CHILD_CLOSE_GRACE_MS = 160;
 const SINGLE_TOOLTIP_DELAY_MS = 180;
 const CUSTOM_TOOLS = ["bucketfill", "autoshape", "highlighter", "codeblock", "markdownbox"];
-// Multi-tool slots whose corner badge is a real button: clicking it opens a horizontal sub-tool
-// flyout (Shapes -> cylinder / database, Connector -> curved / elbow, Draw -> highlighter).
-const BADGE_SLOTS = new Set(["shapes", "connectors", "freehand"]);
+// Every multi-tool slot (Select, Shapes, Arrow, Pen, Text, Image, Eraser) opens the same horizontal
+// sub-tool flyout: on hover (mouse), on tap (touch/pen), on Enter/ArrowRight (keyboard) or from the
+// always-visible chevron badge. Sub-tools are never more than one hover/tap away.
 
 /** Single-letter shortcut shown as a 9px mono hint, e.g. Select -> "V", Draw -> "P". */
 function dockKeyLabel(child, platform) {
@@ -397,7 +397,7 @@ export default function PrimaryDock({
   const handleSlotClick = (slot, event) => {
     const child = rememberedChild(slot);
     const isTouchLike = event.nativeEvent?.pointerType ? event.nativeEvent.pointerType !== "mouse" : !canHover();
-    if (isGroupedSlot(slot) && isTouchLike && !BADGE_SLOTS.has(slot.id)) {
+    if (isGroupedSlot(slot) && isTouchLike) {
       // Touch / pen: activate the remembered tool (when it is a persistent tool)
       // AND open the child rail pinned. Presets/actions are never re-fired by a tap.
       openRail(slot.id, { pinned: true });
@@ -411,7 +411,7 @@ export default function PrimaryDock({
   const handleSlotPointerEnter = (slot, event) => {
     if (event.pointerType !== "mouse") return;
     clearTimer(closeTimerRef);
-    if (isGroupedSlot(slot) && !BADGE_SLOTS.has(slot.id)) {
+    if (isGroupedSlot(slot)) {
       clearTimer(tooltipTimerRef);
       setTooltip(null);
       clearTimer(openTimerRef);
@@ -440,7 +440,7 @@ export default function PrimaryDock({
     clearTimer(openTimerRef);
     clearTimer(tooltipTimerRef);
     setTooltip(null);
-    if (isGroupedSlot(slot) && !BADGE_SLOTS.has(slot.id) && openSlotRef.current === slot.id) scheduleRailClose();
+    if (isGroupedSlot(slot) && openSlotRef.current === slot.id) scheduleRailClose();
   };
 
   /* ---------------------------------------------------------------- keyboard */
@@ -469,7 +469,7 @@ export default function PrimaryDock({
   const handleChildKeyDown = (slot, event) => {
     const buttons = [...event.currentTarget.parentElement.querySelectorAll("button")];
     const index = buttons.indexOf(event.currentTarget);
-    if (BADGE_SLOTS.has(slot.id)) {
+    if (isGroupedSlot(slot)) {
       // Horizontal flyout: left/right move along the rail, left on the first item (or Esc) returns to the slot.
       if (event.key === "ArrowRight") { event.preventDefault(); buttons[(index + 1) % buttons.length]?.focus(); return; }
       if (event.key === "ArrowLeft") {
@@ -515,7 +515,7 @@ export default function PrimaryDock({
           const isActive = activeSlotId === slot.id;
           const shown = isActive && activeChild ? activeChild : rememberedChild(slot);
           const label = grouped ? `${slot.label}: ${shown.label}` : shown.label;
-          const hasBadge = grouped && BADGE_SLOTS.has(slot.id);
+          const hasBadge = grouped;
           const keyLabel = dockKeyLabel(shown, platform);
           return (
             <React.Fragment key={slot.id}>
