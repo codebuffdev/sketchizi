@@ -175,7 +175,8 @@ test("reconcile: dragging a bound endpoint away (shape unchanged) unbinds that e
   reconcileConnectors(scene, { memory });
   const edited = { ...L, points: [[0, 0], [250, 20]], x: L.x, y: L.y }; // end dragged into empty space
   scene = [A, B, edited];
-  const result = reconcileConnectors(scene, { memory });
+  // A user can only drag an endpoint of a SELECTED connector; that is what marks the move as an edit.
+  const result = reconcileConnectors(scene, { memory, selectedIds: ["L"] });
   const patch = result.patches.get("L");
   assert.equal(patch.endBinding, null);
   assert.ok(!("startBinding" in patch)); // start untouched
@@ -238,7 +239,9 @@ test("editor drives line AND arrow through resolveSmartBinding with Alt/Cmd bypa
 
 test("canvas reconciles bound connectors inside the scene-change hook with NEVER capture", () => {
   const canvas = read("src/components/app/SketchiziCanvas.jsx");
-  assert.match(canvas, /reconcileConnectors\(elements/);
+  assert.match(canvas, /reconcileConnectors\(sceneElements/);
+  assert.match(canvas, /getSceneElementsIncludingDeleted\?\.\(\) \|\| elements/); // live scene, never the onChange snapshot
+  assert.match(canvas, /selectedIds: Object\.keys\(appState\?\.selectedElementIds/);
   assert.match(canvas, /captureUpdate: "NEVER"/);
 });
 

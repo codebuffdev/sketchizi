@@ -52,7 +52,10 @@ export function isFrameType(element) {
 export function isConnectableShape(element) {
   if (!element || element.isDeleted) return false;
   const t = element.type;
+  // Free text is a first-class target (its real width / height / angle are the geometry). Text that lives
+  // inside a container (`containerId`) is part of that container and binds through it, like Excalidraw does.
   const ok = t === "rectangle" || t === "diamond" || t === "ellipse" || FRAME_TYPES.has(t)
+    || (t === "text" && !element.containerId)
     || (t === "image" && Boolean(element.customData?.[CODE_BLOCK_KEY]));
   return ok && Boolean(normalizeBounds(element));
 }
@@ -179,7 +182,7 @@ export function getConnectionPorts(element) {
 
 /* ---------- smart binding resolution ---------- */
 
-const fillsArea = (el) => isFrameType(el) ? false : Boolean(el.backgroundColor) && el.backgroundColor !== "transparent";
+const fillsArea = (el) => isFrameType(el) ? false : el.type === "text" || (Boolean(el.backgroundColor) && el.backgroundColor !== "transparent");
 
 /**
  * Resolve where an endpoint at world `point` should bind.
@@ -330,7 +333,7 @@ export function recomputeBoundConnector(connector, byId) {
 
 /* ---------- scene reconcile: move / resize / undo / redo / duplicate ---------- */
 
-export const createConnectorMemory = () => ({ ids: null, sig: new Map() });
+export const createConnectorMemory = () => ({ ids: null, sig: new Map(), ends: new Map() });
 
 const shapeSig = (el) => `${el.x}|${el.y}|${el.width}|${el.height}|${el.angle || 0}|${el.roundness?.type ?? ""}`;
 const DEVIATION = 0.5;
@@ -345,23 +348,77 @@ export function bumpElement(element, patch) {
   };
 }
 
+const MOVED_EPS = 0.01;
+
+/**
+ * Brings every shape's `boundElements` arrow entries in line with the arrows' final bindings: an arrow
+ * bound (at either end) to a connectable shape is listed on it, and an entry whose live arrow no longer binds
+ * the shape is dropped. Derived from final state in one pass, so any number of connectors changing the same
+ * shape cannot overwrite each other, and a second pass is a no-op. Lines are never listed (not natively bindable);
+ * arrows being drawn / dragged and non-arrow entries (bound text) are left alone.
+ */
+function syncBoundElements(all, live, patches, activeIds) {
+  const wanted = new Map();
+  const arrowById = new Map();
+  for (const el of all) if (el?.type === "arrow") arrowById.set(el.id, el);
+  const shapes = new Map(live.filter(isConnectableShape).map((el) => [el.id, el]));
+  for (const arrow of live) {
+    if (arrow.type !== "arrow") continue;
+    const effective = patches.has(arrow.id) ? { ...arrow, ...patches.get(arrow.id) } : arrow;
+    for (const key of ["startBinding", "endBinding"]) {
+      const id = effective[key]?.elementId;
+      if (!id || !shapes.has(id)) continue;
+      if (!wanted.has(id)) wanted.set(id, new Set());
+      wanted.get(id).add(arrow.id);
+    }
+  }
+  const out = new Map();
+  for (const shape of shapes.values()) {
+    const current = Array.isArray(shape.boundElements) ? shape.boundElements : [];
+    const want = wanted.get(shape.id) || new Set();
+    const next = [];
+    const seen = new Set();
+    let changed = false;
+    for (const entry of current) {
+      const arrow = entry?.type === "arrow" ? arrowById.get(entry.id) : null;
+      const stale = arrow && !arrow.isDeleted && !activeIds.has(arrow.id) && !want.has(arrow.id);
+      if (stale || (arrow && seen.has(arrow.id))) { changed = true; continue; }
+      if (arrow) seen.add(arrow.id);
+      next.push(entry);
+    }
+    for (const id of want) {
+      if (seen.has(id) || activeIds.has(id)) continue;
+      next.push({ id, type: "arrow" });
+      changed = true;
+    }
+    if (changed) out.set(shape.id, { boundElements: next });
+  }
+  return out;
+}
+
 /**
  * Keeps every bound connector glued to its shape. Called from the scene-change hook, so a
- * shape drag, resize, align, arrow-key nudge, undo or redo is followed in the same tick.
+ * shape drag, resize, text edit, align, arrow-key nudge, undo or redo is followed in the same tick.
  *
- *  - shape geometry changed since the last pass      -> endpoint follows the border
- *  - endpoint moved but the shape did not (user edit) -> that end is unbound
+ * The BINDING is the source of truth; endpoint geometry follows it. Anything that moves an endpoint while
+ * its shape stands still (Excalidraw's own bound-arrow update re-points both ends of a 2-point arrow, at the
+ * shape centre for `gap: 0`) is undone by re-gluing, never mistaken for a user edit:
+ *  - shape geometry changed since the last pass       -> endpoint follows the border
+ *  - endpoint deviates, shape did not change           -> endpoint is re-glued ... unless the user is
+ *    editing it: the connector is SELECTED (`selectedIds`) and that endpoint moved since the last pass.
+ *    Only then is that one end unbound (a user cannot edit an endpoint of an unselected connector).
  *  - NEW connector bound to an old shape, whose end lies on a freshly cloned shape
  *    (Duplicate / copy-paste)                          -> binding re-mapped to the clone
  *  - bound natively by Excalidraw (no offset / gap)    -> adopted: stored with side +
  *    normalizedOffset and moved flush onto the border (gap 0)
+ * Finally `boundElements` of the shapes is made consistent with the final bindings (see syncBoundElements).
  *
  * Mutates `memory`. Returns { patches: Map<id, patch>, shapePatches: Map<id, patch> }.
  */
-export function reconcileConnectors(elements, { memory, activeIds = [] } = {}) {
+export function reconcileConnectors(elements, { memory, activeIds = [], selectedIds = [] } = {}) {
   const patches = new Map();
-  const shapePatches = new Map();
   const mem = memory || createConnectorMemory();
+  if (!mem.ends) mem.ends = new Map(); // memory objects created before `ends` existed
   const all = elements || [];
   const byIdAll = new Map(all.map((el) => [el.id, el]));
   const live = all.filter((el) => el && !el.isDeleted);
@@ -369,16 +426,19 @@ export function reconcileConnectors(elements, { memory, activeIds = [] } = {}) {
   const newIds = new Set(isFirst ? [] : live.filter((el) => !mem.ids.has(el.id)).map((el) => el.id));
   const newShapes = live.filter((el) => newIds.has(el.id) && isConnectableShape(el));
   const active = new Set(activeIds.filter(Boolean));
+  const selected = new Set(selectedIds.filter(Boolean));
+  const nextEnds = new Map();
 
   for (const connector of live) {
-    if (!movable(connector) || active.has(connector.id)) continue;
+    if (!movable(connector)) continue;
+    if (active.has(connector.id)) { mem.ends.delete(connector.id); continue; }
     const bindings = readConnectorBindings(connector);
     if (!bindings.start && !bindings.end) continue;
     let current = connector;
     const points = getAbsolutePoints(connector).map((p) => ({ ...p }));
     if (points.length < 2) continue;
+    const before = mem.ends.get(connector.id);
     let pointsChanged = false; let dirty = false;
-    let boundElementsPatch = new Map();
     const isNewConnector = newIds.has(connector.id);
 
     for (const [which, index] of [["start", 0], ["end", points.length - 1]]) {
@@ -410,7 +470,6 @@ export function reconcileConnectors(elements, { memory, activeIds = [] } = {}) {
           const snap = { shapeId: best.clone.id, side: binding.side, normalizedOffset: binding.normalizedOffset };
           const changes = getBindingChanges(current, which, snap, all);
           current = { ...current, ...changes.patch }; dirty = true;
-          changes.shapeUpdates.forEach((v, k) => boundElementsPatch.set(k, v));
           binding = { elementId: best.clone.id, side: binding.side, normalizedOffset: binding.normalizedOffset };
           shape = best.clone;
         }
@@ -438,12 +497,14 @@ export function reconcileConnectors(elements, { memory, activeIds = [] } = {}) {
       const deviation = Math.hypot(anchor.x - points[index].x, anchor.y - points[index].y);
       if (deviation <= DEVIATION) continue;
       const shapeChanged = mem.sig.get(shape.id) !== shapeSig(shape);
-      if (shapeChanged) {
-        points[index] = anchor; pointsChanged = true;
-      } else {
-        const changes = getBindingChanges(current, which, null, all); // endpoint edited by the user
+      const previousEnd = before?.[which];
+      const endMoved = !previousEnd || Math.hypot(previousEnd.x - points[index].x, previousEnd.y - points[index].y) > MOVED_EPS;
+      const userEdit = !shapeChanged && endMoved && selected.has(connector.id);
+      if (userEdit) {
+        const changes = getBindingChanges(current, which, null, all); // endpoint dragged away by the user
         current = { ...current, ...changes.patch }; dirty = true;
-        changes.shapeUpdates.forEach((v, k) => boundElementsPatch.set(k, v));
+      } else {
+        points[index] = anchor; pointsChanged = true; // shape moved / resized / edited, or something else moved the end: re-glue
       }
     }
 
@@ -452,12 +513,14 @@ export function reconcileConnectors(elements, { memory, activeIds = [] } = {}) {
       for (const key of ["startBinding", "endBinding", "customData"]) if (current[key] !== connector[key]) patch[key] = current[key];
       if (pointsChanged) Object.assign(patch, absolutePointsToPatch(points));
       patches.set(connector.id, patch);
-      boundElementsPatch.forEach((value, id) => shapePatches.set(id, { boundElements: value }));
     }
+    nextEnds.set(connector.id, { start: points[0], end: points[points.length - 1] });
   }
 
+  const shapePatches = syncBoundElements(all, live, patches, active);
   mem.ids = new Set(live.map((el) => el.id));
   mem.sig = new Map(live.filter((el) => isConnectableShape(el)).map((el) => [el.id, shapeSig(el)]));
+  mem.ends = nextEnds;
   return { patches, shapePatches };
 }
 
