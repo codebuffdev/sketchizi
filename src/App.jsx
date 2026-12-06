@@ -106,6 +106,7 @@ import "./styles/zen-exit-collision.css"; // Zen: hide Excalidraw's native exit 
 import "./styles/hamburger-always-available.css"; // hamburger trigger/drawer usable on the Todo tab and with the Map open
 import "./styles/canvas-tab-pill-redesign.css"; // active tab pill: charcoal/emerald polish + Download action
 import "./styles/canvas-tab-track-redesign.css"; // floating multi-tab track: glass 36px track, 28px tab pills, +/↺ controls
+import "./styles/canvas-tabs-v2.css"; // tab redesign: per-canvas-type accent, glowing active pill + indicator, refined controls and menus
 import "./styles/ai-trigger-icon.css"; // icon-only AI Assistant trigger (extra-class selectors beat earlier HUD rules)
 import "./styles/compact-hud.css"; // compact laptop HUD + auto-fade (after every other HUD sheet)
 import "./styles/responsive-fluid.css"; // must stay the LAST stylesheet import

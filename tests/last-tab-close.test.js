@@ -102,6 +102,7 @@ test("App wiring: last close clears scene, cloud binding, active id and unmounts
 test("welcome chooser shows even when a cloud deep link is in the URL and the API is gone", () => {
   assert.match(app, /startupChooserOpen && sketchReady && \(apiReady \|\| noOpenCanvas\) && \(!cloudDiagramId \|\| noOpenCanvas\)/);
   assert.match(app, /chooseStartupCanvas = useCallback\(\(mode\) => \{[\s\S]*canvasTabsRef\.current\.length === 0\) createCanvasTab\(\)/, "reopening from welcome creates the tab");
-  assert.match(app, /chooseStartupCanvas\("infinite"\)/);
-  assert.match(app, /chooseStartupCanvas\("pages"\)/);
+  assert.match(app, /mode: "infinite"/);
+  assert.match(app, /mode: "pages"/);
+  assert.match(app, /chooseStartupCanvas\(choice\.mode\)/);
 });

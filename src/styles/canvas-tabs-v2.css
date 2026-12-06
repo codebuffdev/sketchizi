@@ -1,0 +1,264 @@
+/*
+ * Canvas tabs v2 (presentation only: CanvasTabs.jsx behaviour, drag-reorder, pinning, menus untouched).
+ *
+ *   [ ∞ Sketch ] [ ▣ ◖ Active title ● ⋯ ×  ▔▔▔ ] [ 📄 Pages ] [ + ] [ ↺ 2 ]
+ *
+ * Every canvas type owns an accent (Infinity indigo, Pages sky, Todo amber, System Design emerald,
+ * Storyboards pink), set per tab through [data-tab-mode]. The accent tints the icon, the hover wash and the
+ * active pill (soft glow + an underline indicator), so tabs are recognisable at a glance.
+ * Loaded after canvas-tab-track-redesign.css; the 36px track height is kept so the compact HUD geometry holds.
+ */
+
+/* ---------- Tokens ---------- */
+.app .canvas-tabs-bar {
+  --tv-surface: linear-gradient(180deg, rgb(255 255 255 / 92%), rgb(250 250 252 / 86%));
+  --tv-border: rgb(15 23 42 / 9%);
+  --tv-shadow: 0 1px 0 rgb(255 255 255 / 80%) inset, 0 10px 28px -10px rgb(15 23 42 / 22%);
+  --tv-text: #5b6170;
+  --tv-text-hover: #1b1e27;
+  --tv-title: #14161c;
+  --tv-hover: rgb(15 23 42 / 5%);
+  --tv-ctl: rgb(15 23 42 / 5%);
+  --tv-ctl-hover: rgb(15 23 42 / 10%);
+  --tv-active-base: #ffffff;
+  --tv-menu-bg: rgb(255 255 255 / 97%);
+  --tv-menu-shadow: 0 18px 44px -12px rgb(15 23 42 / 32%), 0 2px 8px rgb(15 23 42 / 8%);
+}
+.app.theme-dark .canvas-tabs-bar {
+  --tv-surface: linear-gradient(180deg, rgb(255 255 255 / 5%), rgb(255 255 255 / 1.5%)), rgb(22 23 28 / 86%);
+  --tv-border: rgb(255 255 255 / 8%);
+  --tv-shadow: 0 1px 0 rgb(255 255 255 / 6%) inset, 0 12px 30px -8px rgb(0 0 0 / 60%);
+  --tv-text: #a2a7b6;
+  --tv-text-hover: #f1f2f6;
+  --tv-title: #f5f6fa;
+  --tv-hover: rgb(255 255 255 / 6%);
+  --tv-ctl: rgb(255 255 255 / 5%);
+  --tv-ctl-hover: rgb(255 255 255 / 12%);
+  --tv-active-base: #23252d;
+  --tv-menu-bg: rgb(26 27 33 / 97%);
+  --tv-menu-shadow: 0 20px 48px -10px rgb(0 0 0 / 70%), 0 2px 8px rgb(0 0 0 / 30%);
+}
+
+/* ---------- Per-type accent: --tv-a fills / glow, --tv-ink icon + indicator ---------- */
+.app .canvas-tabs-bar .canvas-tab-item,
+.app .canvas-tabs-bar .canvas-tabs-create-option { --tv-a: 129 140 248; --tv-ink: 79 70 229; }
+.app.theme-dark .canvas-tabs-bar .canvas-tab-item,
+.app.theme-dark .canvas-tabs-bar .canvas-tabs-create-option { --tv-ink: 165 180 252; }
+
+.app .canvas-tabs-bar :is(.canvas-tab-item[data-tab-mode="pages"], .canvas-tabs-create-option--pages) { --tv-a: 56 189 248; --tv-ink: 2 132 199; }
+.app .canvas-tabs-bar :is(.canvas-tab-item[data-tab-mode="todo"], .canvas-tabs-create-option--todo) { --tv-a: 251 191 36; --tv-ink: 180 83 9; }
+.app .canvas-tabs-bar :is(.canvas-tab-item[data-tab-mode="system-design"], .canvas-tabs-create-option--system-design) { --tv-a: 52 211 153; --tv-ink: 4 120 87; }
+.app .canvas-tabs-bar :is(.canvas-tab-item[data-tab-mode="frames"], .canvas-tabs-create-option--frames) { --tv-a: 244 114 182; --tv-ink: 190 24 93; }
+.app.theme-dark .canvas-tabs-bar :is(.canvas-tab-item[data-tab-mode="pages"], .canvas-tabs-create-option--pages) { --tv-ink: 125 211 252; }
+.app.theme-dark .canvas-tabs-bar :is(.canvas-tab-item[data-tab-mode="todo"], .canvas-tabs-create-option--todo) { --tv-ink: 252 211 77; }
+.app.theme-dark .canvas-tabs-bar :is(.canvas-tab-item[data-tab-mode="system-design"], .canvas-tabs-create-option--system-design) { --tv-ink: 110 231 183; }
+.app.theme-dark .canvas-tabs-bar :is(.canvas-tab-item[data-tab-mode="frames"], .canvas-tabs-create-option--frames) { --tv-ink: 249 168 212; }
+
+/* ---------- Track ---------- */
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list {
+  gap: 3px !important;
+  padding: 3px !important;
+  border: 1px solid var(--tv-border) !important;
+  border-radius: 13px !important;
+  background: var(--tv-surface) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  backdrop-filter: blur(16px) saturate(1.4);
+  box-shadow: var(--tv-shadow) !important;
+}
+
+/* ---------- Inactive tab ---------- */
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item:not(.is-active) {
+  border-radius: 10px !important;
+  transition: background-color 160ms ease, box-shadow 160ms ease !important;
+  animation: tv-tab-in 220ms cubic-bezier(.22, 1, .36, 1) both;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item:not(.is-active):hover {
+  background: rgb(var(--tv-a) / 11%) !important;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active) > .canvas-tab { color: var(--tv-text) !important; }
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active):hover > .canvas-tab { color: var(--tv-text-hover) !important; }
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active) .canvas-tab-icon {
+  color: rgb(var(--tv-ink)) !important;
+  opacity: .62;
+  transition: opacity 160ms ease, transform 200ms cubic-bezier(.22, 1, .36, 1);
+}
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active):hover .canvas-tab-icon { opacity: 1; transform: scale(1.12); }
+
+/* Hover-only pin/close float over the tab's right edge instead of reserving space, so inactive names keep more room. */
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active):not(.is-pinned) :is(.canvas-tab-close, .canvas-tab-pin:not(.is-pinned)) {
+  position: absolute !important;
+  top: 6px;
+  z-index: 1;
+  pointer-events: none;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active):not(.is-pinned) .canvas-tab-close { right: 5px; }
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active):not(.is-pinned) .canvas-tab-pin:not(.is-pinned) { right: 23px; }
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active):not(.is-pinned):is(:hover, :focus-within) :is(.canvas-tab-close, .canvas-tab-pin:not(.is-pinned)) { pointer-events: auto; }
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active):not(.is-pinned):is(:hover, :focus-within) .canvas-tab-name {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent calc(100% - 18px));
+  mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent calc(100% - 18px));
+}
+
+/* ---------- Active tab: tinted card, soft accent glow, underline indicator ---------- */
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.is-active {
+  position: relative;
+  border: 1px solid rgb(var(--tv-a) / 34%) !important;
+  border-radius: 10px !important;
+  background:
+    linear-gradient(180deg, rgb(var(--tv-a) / 17%), rgb(var(--tv-a) / 5%)),
+    var(--tv-active-base) !important;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 10%) inset,
+    0 0 0 3px rgb(var(--tv-a) / 9%),
+    0 6px 16px -6px rgb(var(--tv-a) / 55%) !important;
+  transition: background 200ms ease, border-color 200ms ease, box-shadow 200ms ease !important;
+  animation: tv-tab-in 220ms cubic-bezier(.22, 1, .36, 1) both;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: rgb(var(--tv-ink));
+  box-shadow: 0 0 10px 1px rgb(var(--tv-a) / 75%);
+  pointer-events: none;
+  transform-origin: center;
+  animation: tv-indicator-in 260ms cubic-bezier(.22, 1, .36, 1) both;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-name { color: var(--tv-title) !important; letter-spacing: -.005em; }
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active > .canvas-tab .canvas-tab-icon {
+  box-sizing: border-box;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  padding: 4px;
+  margin-left: -6px;
+  border-radius: 7px;
+  color: rgb(var(--tv-ink)) !important;
+  background: rgb(var(--tv-a) / 20%);
+}
+
+/* ---------- Status dot / sync badge: add a soft halo ---------- */
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-status-dot.is-saved { box-shadow: 0 0 0 3px rgb(74 222 128 / 20%); }
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-status-dot:is(.is-pending, .is-draft, .is-saving, .is-loading, .is-ready, .is-restoring) { box-shadow: 0 0 0 3px rgb(251 191 36 / 22%); }
+
+/* ---------- Action cluster + close buttons ---------- */
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active :is(.canvas-version-btn, .canvas-tab-download-button, .canvas-tab-inline-rename .desktop-app-document-rename, .canvas-tab-menu-trigger, .canvas-tab-pin, .canvas-tab-close) {
+  border-radius: 7px !important;
+  transition: background-color 140ms ease, color 140ms ease, transform 140ms ease;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active :is(.canvas-version-btn, .canvas-tab-download-button, .canvas-tab-menu-trigger):hover:not(:disabled) {
+  background: rgb(var(--tv-a) / 24%) !important;
+  color: var(--tv-title) !important;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item .canvas-tab-close:active:not(:disabled) { transform: scale(.88); }
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-cluster-divider { background: rgb(var(--tv-a) / 35%); }
+
+/* ---------- Pinned (inactive): icon pill with accent dot ---------- */
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-pinned:not(.is-active)::after {
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  background: rgb(var(--tv-a));
+  box-shadow: 0 0 0 2px rgb(var(--tv-a) / 22%);
+}
+
+/* ---------- Drag & drop ---------- */
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-drag-source { opacity: .5; transform: scale(.97) !important; }
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-drop-target { box-shadow: inset 3px 0 0 rgb(var(--tv-ink)), 0 0 14px -2px rgb(var(--tv-a) / 55%) !important; }
+
+/* ---------- Controls: + / ↺ / +N ---------- */
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-controls-group { gap: 3px; margin-left: 3px; padding-left: 4px; border-left: 1px solid var(--tv-border); }
+.app .canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-add, .canvas-tabs-closed-trigger, .canvas-tabs-overflow-trigger) {
+  border-radius: 10px !important;
+  background: var(--tv-ctl) !important;
+  color: var(--tv-text) !important;
+  transition: background-color 150ms ease, color 150ms ease, transform 150ms ease !important;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-add, .canvas-tabs-closed-trigger, .canvas-tabs-overflow-trigger):is(:hover, .is-open):not(:disabled) {
+  background: var(--tv-ctl-hover) !important;
+  color: var(--tv-text-hover) !important;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-add:is(:hover, .is-open):not(:disabled) {
+  background: linear-gradient(135deg, rgb(129 140 248 / 32%), rgb(52 211 153 / 26%)) !important;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-add:active:not(:disabled) { transform: scale(.92); }
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-add-icon { transition: transform 220ms cubic-bezier(.22, 1, .36, 1); }
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-add.is-open .canvas-tabs-add-icon { transform: rotate(90deg); }
+.app .canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-closed-count) {
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: rgb(129 140 248 / 22%);
+  color: var(--tv-text-hover);
+  font-size: 10.5px;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* ---------- Popovers ---------- */
+.app .canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-closed-menu, .canvas-tabs-create-menu, .canvas-tab-context-menu) {
+  border: 1px solid var(--tv-border) !important;
+  border-radius: 14px !important;
+  background: var(--tv-menu-bg) !important;
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  box-shadow: var(--tv-menu-shadow) !important;
+  animation: tv-menu-in 170ms cubic-bezier(.22, 1, .36, 1) both;
+  transform-origin: top left;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-menu { padding: 6px !important; min-width: 270px; }
+.app .canvas-tabs-bar .canvas-tabs-create-eyebrow { padding: 6px 10px 8px; font: 700 10px/1 system-ui, sans-serif; letter-spacing: .14em; color: var(--tv-text); opacity: .8; }
+.app .canvas-tabs-bar .canvas-tabs-create-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  transition: background-color 140ms ease;
+}
+.app .canvas-tabs-bar .canvas-tabs-create-option:is(:hover, :focus-visible) { background: rgb(var(--tv-a) / 12%); outline: none; }
+.app .canvas-tabs-bar .canvas-tabs-create-option:focus-visible { box-shadow: 0 0 0 2px rgb(var(--tv-a) / 55%); }
+.app .canvas-tabs-bar .canvas-tabs-create-option-icon {
+  box-sizing: border-box;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  padding: 8px;
+  border-radius: 10px;
+  color: rgb(var(--tv-ink));
+  background: rgb(var(--tv-a) / 17%);
+  transition: transform 180ms cubic-bezier(.22, 1, .36, 1);
+}
+.app .canvas-tabs-bar .canvas-tabs-create-option:hover .canvas-tabs-create-option-icon { transform: scale(1.08) rotate(-4deg); }
+.app .canvas-tabs-bar .canvas-tabs-create-option-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; text-align: left; }
+.app .canvas-tabs-bar .canvas-tabs-create-option-copy strong { font: 650 13px/1.2 system-ui, sans-serif; color: var(--tv-title); }
+.app .canvas-tabs-bar .canvas-tabs-create-option-copy small { font: 400 11px/1.35 system-ui, sans-serif; color: var(--tv-text); }
+
+/* ---------- Motion ---------- */
+@keyframes tv-tab-in { from { opacity: 0; transform: translateY(3px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes tv-indicator-in { from { opacity: 0; transform: scaleX(.2); } to { opacity: 1; transform: none; } }
+@keyframes tv-menu-in { from { opacity: 0; transform: translateY(-4px) scale(.97); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .app .canvas-tabs-bar .canvas-tab-item,
+  .app .canvas-tabs-bar .canvas-tab-item::after,
+  .app .canvas-tabs-bar :is(.canvas-tabs-closed-menu, .canvas-tabs-create-menu, .canvas-tab-context-menu) { animation: none !important; }
+  .app .canvas-tabs-bar * { transition-duration: 0ms !important; }
+}
+
+/* Narrow windows: drop the icon chip + glow so the active tab keeps its name visible. */
+@media (max-width: 1099px) {
+  .app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active > .canvas-tab .canvas-tab-icon { flex-basis: 18px; width: 18px; height: 18px; padding: 2px; margin-left: -4px; }
+  .app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-controls-group { padding-left: 2px; }
+}
+@media (hover: none) {
+  /* Touch has no hover: keep the close button visible and laid out normally on inactive tabs. */
+  .app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active):not(.is-pinned) .canvas-tab-close { position: static !important; opacity: 1 !important; pointer-events: auto; }
+}
