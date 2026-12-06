@@ -1111,7 +1111,7 @@ body:has(.app.theme-light) .sk-tool-align-popover {
 }
 
 
-/* Text dock: alignment segment and reset button. Same 28px control box and accent treatment as the
+/* Text dock: alignment segment, reset and Markdown-convert buttons. Same 28px control box and accent treatment as the
    other dock buttons; disabled state comes from the shared `button:disabled` rule above. */
 .app .sketchizi-tool-options-dock .sk-tool-text-align {
   display: inline-flex;
@@ -1119,6 +1119,7 @@ body:has(.app.theme-light) .sk-tool-align-popover {
   gap: 1px;
 }
 .app .sketchizi-tool-options-dock .sk-tool-text-align-button,
+.app .sketchizi-tool-options-dock .sk-tool-text-markdown,
 .app .sketchizi-tool-options-dock .sk-tool-text-reset {
   box-sizing: border-box;
   display: inline-flex;
@@ -1138,10 +1139,12 @@ body:has(.app.theme-light) .sk-tool-align-popover {
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 .app .sketchizi-tool-options-dock .sk-tool-text-align-button:hover:not(:disabled),
+.app .sketchizi-tool-options-dock .sk-tool-text-markdown:hover:not(:disabled),
 .app .sketchizi-tool-options-dock .sk-tool-text-reset:hover:not(:disabled) {
   background: var(--sk-options-hover, #292f36) !important;
 }
 .app .sketchizi-tool-options-dock .sk-tool-text-align-button:active:not(:disabled),
+.app .sketchizi-tool-options-dock .sk-tool-text-markdown:active:not(:disabled) { transform: scale(.96); }
 .app .sketchizi-tool-options-dock .sk-tool-text-reset:active:not(:disabled) { transform: scale(.96); }
 .app .sketchizi-tool-options-dock .sk-tool-text-align-button.is-active {
   border-color: var(--sk-ctx-accent-border) !important;
@@ -1149,12 +1152,15 @@ body:has(.app.theme-light) .sk-tool-align-popover {
   color: var(--sk-ctx-accent-ink) !important;
 }
 .app .sketchizi-tool-options-dock .sk-tool-text-align-button:focus-visible,
+.app .sketchizi-tool-options-dock .sk-tool-text-markdown:focus-visible,
 .app .sketchizi-tool-options-dock .sk-tool-text-reset:focus-visible {
   outline: 2px solid #a5c4fa;
   outline-offset: 2px;
 }
 .app.theme-light .sketchizi-tool-options-dock .sk-tool-text-align-button,
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-text-markdown { color: #424b55 !important; }
 .app.theme-light .sketchizi-tool-options-dock .sk-tool-text-reset { color: #424b55 !important; }
 .app.theme-light .sketchizi-tool-options-dock .sk-tool-text-align-button:hover:not(:disabled),
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-text-markdown:hover:not(:disabled) { background: #e9edf1 !important; }
 .app.theme-light .sketchizi-tool-options-dock .sk-tool-text-reset:hover:not(:disabled) { background: #e9edf1 !important; }
 .app.theme-light .sketchizi-tool-options-dock .sk-tool-text-align-button.is-active { color: var(--sk-ctx-accent-ink) !important; }

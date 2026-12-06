@@ -94,19 +94,27 @@ export function applyTextFormat(element, patch = {}, { measure } = {}) {
 
   const next = { ...element, ...changes };
   if (!METRIC_KEYS.some((key) => key in changes)) return next;
+  return refit(element, next, measure);
+}
 
+/**
+ * Re-derive an element's box after its text or metrics changed. `element` is the box before the change and
+ * `next` the element after it. See applyTextFormat for the rules.
+ */
+function refit(element, next, measure) {
   const lineHeight = Number(next.lineHeight) || DEFAULT_LINE_HEIGHT;
   const fontSize = Number(next.fontSize) || TEXT_FORMAT_DEFAULTS.fontSize;
-  const bound = Boolean(element.containerId);
-  const autoSized = element.autoResize !== false && !bound;
+  const bound = Boolean(next.containerId);
+  const autoSized = next.autoResize !== false && !bound;
   const measured = autoSized && typeof measure === "function"
-    ? measure({ text: String(element.text ?? ""), fontSize, fontFamily: next.fontFamily, lineHeight })
+    ? measure({ text: String(next.text ?? ""), fontSize, fontFamily: next.fontFamily, lineHeight })
     : null;
 
   const oldWidth = Number(element.width) || 0;
   const oldHeight = Number(element.height) || 0;
+  const lines = String(next.text ?? "").split("\n").length;
   const width = measured ? finite(measured.width, oldWidth) : oldWidth;
-  const height = measured ? finite(measured.height, lineCount(element) * fontSize * lineHeight) : lineCount(element) * fontSize * lineHeight;
+  const height = measured ? finite(measured.height, lines * fontSize * lineHeight) : lines * fontSize * lineHeight;
 
   const dw = oldWidth - width;
   const dh = oldHeight - height;
@@ -128,4 +136,64 @@ export function isTextFormatDefault(element) {
     && finite(element.fontFamily, DEFAULT_FONT_FAMILY_ID) === TEXT_FORMAT_DEFAULTS.fontFamily
     && normalizeTextAlign(element.textAlign) === TEXT_FORMAT_DEFAULTS.textAlign
     && finite(element.lineHeight, DEFAULT_LINE_HEIGHT) === TEXT_FORMAT_DEFAULTS.lineHeight;
+}
+
+/* ------------------------------------------------------------------ text case */
+
+export const TEXT_CASES = Object.freeze([
+  ["upper", "UPPERCASE"],
+  ["lower", "lowercase"],
+  ["title", "Title Case"],
+]);
+
+// Title Case capitalises a letter at the start or after whitespace, a hyphen, a slash or an opening
+// bracket/quote. Apostrophes are not boundaries, so "don't" stays "Don't".
+const TITLE_BOUNDARY = /(^|[\s\-\/([{"\u201c])(\p{L})/gu;
+
+export function transformCase(value, mode) {
+  const text = String(value ?? "");
+  if (mode === "upper") return text.toUpperCase();
+  if (mode === "lower") return text.toLowerCase();
+  if (mode === "title") return text.toLowerCase().replace(TITLE_BOUNDARY, (_, lead, letter) => lead + letter.toUpperCase());
+  return text;
+}
+
+/**
+ * Change the case of a text element's content. `text` and `originalText` are transformed together so line
+ * breaks (typed or wrapped) stay where they are. Auto-sized text is re-measured and stays anchored to its
+ * alignment edge. Fixed-width text keeps its width and its current line breaks; Excalidraw re-wraps it the
+ * next time it is edited or resized. Unknown modes and no-op transforms return the same reference.
+ */
+export function applyTextCase(element, mode, { measure } = {}) {
+  if (!element || element.type !== "text" || !TEXT_CASES.some(([id]) => id === mode)) return element;
+  const text = transformCase(element.text, mode);
+  const originalText = transformCase(element.originalText ?? element.text, mode);
+  if (text === element.text && originalText === (element.originalText ?? element.text)) return element;
+  return refit(element, { ...element, text, originalText }, measure);
+}
+
+/* ------------------------------------------------------------------ wrap mode */
+
+export const TEXT_WRAP_MODES = Object.freeze([
+  ["auto", "Auto width"],
+  ["fixed", "Fixed width"],
+]);
+
+/** Excalidraw's `autoResize` is true (or absent) for auto-width text. */
+export const textWrapModeOf = (element) => (element?.autoResize === false ? "fixed" : "auto");
+
+/** Container-bound text is sized by its container, so its wrap mode is not user-switchable. */
+export const canChangeTextWrap = (element) => Boolean(element) && element.type === "text" && !element.containerId;
+
+/**
+ * "auto": the box hugs the text on one line per paragraph (unwrapped originalText, width re-measured).
+ * "fixed": the box keeps its current width and wraps to it from now on (resize it to re-wrap).
+ * Switching to the mode an element already has returns the same reference.
+ */
+export function applyTextWrap(element, mode, { measure } = {}) {
+  if (!canChangeTextWrap(element) || !TEXT_WRAP_MODES.some(([id]) => id === mode)) return element;
+  if (textWrapModeOf(element) === mode) return element;
+  if (mode === "fixed") return { ...element, autoResize: false };
+  const unwrapped = String(element.originalText ?? element.text ?? "");
+  return refit(element, { ...element, autoResize: true, text: unwrapped, originalText: unwrapped }, measure);
 }

@@ -7,6 +7,9 @@ import { CaptureUpdateAction, convertToExcalidrawElements } from "@excalidraw/ex
 import { putCachedFiles } from "../../workspace/binaryFileCache.js";
 import { renderMarkdownBoxImage } from "./markdownBoxRenderer.js";
 import { MARKDOWN_BOX_DATA_KEY, findMarkdownBoxes, markdownBoxFileId, normalizeMarkdownBoxData, isMarkdownBoxElement } from "./markdownBoxModel.js";
+import { BOX_PADDINGS } from "./markdownBoxStyle.js";
+import { clampMdWidth } from "./markdownBoxTheme.js";
+import { plainTextToMarkdown } from "./textToMarkdown.js";
 
 const nonce = () => Math.floor(Math.random() * 2147483647);
 
@@ -41,6 +44,46 @@ export async function insertMarkdownBox(api, { x, y, source = "", theme, width, 
     captureUpdate: CaptureUpdateAction.IMMEDIATELY,
   });
   return element;
+}
+
+/**
+ * Replace a plain text element with a Markdown box holding the same words, so the author can use bold, italic,
+ * lists and headings. The box is "plain" (no fill, no border) and offset by its padding, so the words land
+ * where the text was. Delete + insert happen in ONE scene update: a single undo step restores the text.
+ * Group and frame membership carry over. Resolves to the new element.
+ */
+export async function convertTextToMarkdownBox(api, textElement, { theme } = {}) {
+  const padding = BOX_PADDINGS.normal;
+  const asset = await prepareMarkdownBoxAsset(api, {
+    source: plainTextToMarkdown(textElement.originalText ?? textElement.text),
+    theme,
+    // Markdown's body font is smaller than most canvas text, so leave slack rather than wrap early.
+    width: clampMdWidth((Number(textElement.width) || 0) + padding.x * 2 + 40),
+    style: { preset: "plain" },
+  });
+  const [created] = convertToExcalidrawElements([{
+    type: "image",
+    x: textElement.x - padding.x,
+    y: textElement.y - padding.y,
+    width: asset.width,
+    height: asset.height,
+    fileId: asset.fileId,
+    status: "saved",
+    customData: { [MARKDOWN_BOX_DATA_KEY]: asset.data },
+  }]);
+  const box = { ...created, groupIds: textElement.groupIds || [], frameId: textElement.frameId ?? null };
+  const now = Date.now();
+  api.updateScene({
+    elements: [
+      ...api.getSceneElementsIncludingDeleted().map((element) => (element.id === textElement.id
+        ? { ...element, isDeleted: true, version: (Number(element.version) || 0) + 1, versionNonce: nonce(), updated: now }
+        : element)),
+      box,
+    ],
+    appState: { selectedElementIds: { [box.id]: true } },
+    captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+  });
+  return box;
 }
 
 const mapElement = (api, id, fn) => api.getSceneElementsIncludingDeleted().map((element) => (element.id === id ? fn(element) : element));
