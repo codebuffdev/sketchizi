@@ -33,6 +33,8 @@ export function connector(id, type, from, to, sFrom, sTo, extra = {}) {
     startBinding: makeBinding({ shapeId: from.id, ...sFrom }), endBinding: makeBinding({ shapeId: to.id, ...sTo }),
     ...absolutePointsToPatch([p0, p1]), ...extra,
   };
+  // Lines keep a customData mirror of their bindings (restore strips the top-level fields on load).
+  if (type === "line") el.customData = { connectorBinding: { start: el.startBinding, end: el.endBinding } };
   return el;
 }
 export const link = (shapes, arrow) => shapes.map((s) => {

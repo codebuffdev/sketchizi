@@ -249,3 +249,360 @@ test("no connector creator hardcodes a floating binding gap", () => {
   assert.doesNotMatch(read("src/App.jsx"), /gap: 8/);
   assert.doesNotMatch(read("src/features/design/templates/templateScene.js"), /gap: 1 \}/);
 });
+
+/* ======================================================================================================
+ * Regression suite: the editor loop (native re-point -> reconcile -> settle) replayed headlessly.
+ * See docs/smart-connection-investigation.md for what each group guards against.
+ * ==================================================================================================== */
+import { createEditor, rect, text, connector, link, getAbsolutePoints as absPoints } from "./helpers/connector-scene-sim.js";
+import { isConnectableShape as connectable, remapConnectorBindingIds as remapIds, anchorFromBinding as anchorOf } from "../src/features/canvas/connectorBinding.js";
+
+const RIGHT = { side: "right", normalizedOffset: { x: 1, y: 0.5 } };
+const LEFT = { side: "left", normalizedOffset: { x: 0, y: 0.5 } };
+const TOP = { side: "top", normalizedOffset: { x: 0.5, y: 0 } };
+const BOTTOM = { side: "bottom", normalizedOffset: { x: 0.5, y: 1 } };
+const closeTo = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps;
+const ends = (el) => { const p = absPoints(el); return { start: p[0], end: p[p.length - 1] }; };
+const assertAt = (point, x, y, msg) => assert.ok(closeTo(point.x, x, 1e-3) && closeTo(point.y, y, 1e-3), `${msg || "point"} expected (${x},${y}) got (${point.x},${point.y})`);
+const sceneOf = (a, b, arrow) => (arrow.type === "arrow" ? link([a, b], arrow) : [a, b]).concat(arrow);
+const bound = (arrow) => ({ start: arrow.startBinding?.elementId ?? null, end: arrow.endBinding?.elementId ?? null });
+const listed = (shape) => (shape.boundElements || []).filter((b) => b.type === "arrow").map((b) => b.id).sort();
+/** Every bound endpoint of the connector sits exactly on its shape's anchor. */
+function assertGlued(ed, id) {
+  const c = ed.get(id);
+  const e = ends(c);
+  for (const [which, pt] of [["start", e.start], ["end", e.end]]) {
+    const b = c[`${which}Binding`];
+    assert.ok(b, `${id}.${which} must stay bound`);
+    const anchor = anchorOf(ed.get(b.elementId), b);
+    assert.ok(Math.hypot(anchor.x - pt.x, anchor.y - pt.y) < 1e-3, `${id}.${which} off its anchor by ${Math.hypot(anchor.x - pt.x, anchor.y - pt.y)}`);
+  }
+}
+
+/* ---------- Rectangle -> Rectangle ---------- */
+for (const kind of ["arrow", "line"]) {
+  test(`rect->rect ${kind}: moving the source keeps both ends bound and on the border`, () => {
+    const A = rect("A", 0, 0); const B = rect("B", 400, 0);
+    const ed = createEditor(sceneOf(A, B, connector("c", kind, A, B, RIGHT, LEFT)));
+    ed.move("A", 30, 90);
+    assert.deepEqual(bound(ed.get("c")), { start: "A", end: "B" });
+    assertAt(ends(ed.get("c")).start, 150, 130, "start on A's moved right edge");
+    assertAt(ends(ed.get("c")).end, 400, 40, "end untouched on B");
+    assertGlued(ed, "c");
+  });
+  test(`rect->rect ${kind}: moving the target keeps both ends bound (stationary end is not unbound)`, () => {
+    const A = rect("A", 0, 0); const B = rect("B", 400, 0);
+    const ed = createEditor(sceneOf(A, B, connector("c", kind, A, B, RIGHT, LEFT)));
+    ed.move("B", 0, 150);
+    assert.deepEqual(bound(ed.get("c")), { start: "A", end: "B" });
+    assertAt(ends(ed.get("c")).start, 120, 40, "stationary start stays on A's border, not A's centre");
+    assertAt(ends(ed.get("c")).end, 400, 190);
+  });
+}
+
+test("rect->rect arrow: resizing the source / target recalculates the connection point", () => {
+  const A = rect("A", 0, 0); const B = rect("B", 400, 0);
+  const ed = createEditor(sceneOf(A, B, connector("c", "arrow", A, B, RIGHT, LEFT)));
+  ed.patch("A", { width: 200, height: 160 }); // drag the bottom-right handle
+  assertAt(ends(ed.get("c")).start, 200, 80, "right-middle of the resized A");
+  ed.patch("B", { x: 300, y: -40, width: 220, height: 200 }); // drag the top-left handle
+  assertAt(ends(ed.get("c")).end, 300, 60, "left-middle of the resized B");
+  assert.deepEqual(bound(ed.get("c")), { start: "A", end: "B" });
+  assertGlued(ed, "c");
+});
+
+test("rect->rect arrow: 300 repeated moves never drift or unbind", () => {
+  const A = rect("A", 0, 0); const B = rect("B", 400, 0);
+  const ed = createEditor(sceneOf(A, B, connector("c", "arrow", A, B, RIGHT, LEFT)));
+  let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648) - 0.5;
+  for (let i = 0; i < 300; i += 1) {
+    ed.move(i % 2 ? "A" : "B", rnd() * 80, rnd() * 80);
+    assert.deepEqual(bound(ed.get("c")), { start: "A", end: "B" }, `unbound at move ${i}`);
+  }
+  assertGlued(ed, "c");
+});
+
+test("rect->rect arrow: slow sub-pixel drag (zoomed in) keeps following the shape", () => {
+  const A = rect("A", 0, 0); const B = rect("B", 400, 0);
+  const ed = createEditor(sceneOf(A, B, connector("c", "arrow", A, B, RIGHT, LEFT)));
+  for (let i = 0; i < 200; i += 1) ed.move("A", 0.2, 0.1);
+  assert.deepEqual(bound(ed.get("c")), { start: "A", end: "B" });
+  assertGlued(ed, "c");
+});
+
+test("rect->rect arrow: still glued when Excalidraw does NOT re-point the arrow itself", () => {
+  const A = rect("A", 0, 0); const B = rect("B", 400, 0);
+  const ed = createEditor(sceneOf(A, B, connector("c", "arrow", A, B, RIGHT, LEFT)), { native: false });
+  ed.move("A", 0, 60); ed.move("B", 20, -40);
+  assertGlued(ed, "c");
+});
+
+test("rect->rect arrow: moving both shapes and the connector together keeps the binding", () => {
+  const A = rect("A", 0, 0); const B = rect("B", 400, 0);
+  const ed = createEditor(sceneOf(A, B, connector("c", "arrow", A, B, RIGHT, LEFT)), { native: false });
+  ed.select("A", "B", "c");
+  const dx = 55; const dy = 35;
+  ed.replace(ed.scene.map((el) => (el.id === "c" ? { ...el, x: el.x + dx, y: el.y + dy, version: el.version + 1 } : { ...el, x: el.x + dx, y: el.y + dy, version: el.version + 1 })));
+  assert.deepEqual(bound(ed.get("c")), { start: "A", end: "B" });
+  assertGlued(ed, "c");
+});
+
+/* ---------- Text targets ---------- */
+test("text is a connectable target; text inside a container is not", () => {
+  assert.equal(connectable(text("T", 0, 0)), true);
+  assert.equal(connectable(text("T2", 0, 0, 100, 25, { containerId: "R" })), false);
+  assert.equal(connectable(text("T3", 0, 0, 0, 0)), false); // empty / degenerate box
+  assert.equal(connectable(text("T4", 0, 0, 100, 25, { isDeleted: true })), false);
+});
+
+test("text binds from inside its box and snaps onto its border / ports", () => {
+  const T = text("T", 100, 100, 120, 30);
+  const inside = resolveSmartBinding({ x: 160, y: 115 }, [T]);
+  assert.equal(inside?.shapeId, "T");
+  assertAt(inside, inside.x, inside.y); // on the border (gap 0), not inside the text
+  assert.ok(Math.abs(inside.distance) <= 30);
+  const port = resolveSmartBinding({ x: 99, y: 116 }, [T]);
+  assert.equal(port.side, "left");
+  assert.equal(port.portSnapped, true);
+  assertAt(port, 100, 115, "left port of the text box");
+});
+
+test("rect->text arrow: moving the text or the rectangle keeps both ends bound and on the border", () => {
+  const A = rect("A", 0, 0); const T = text("T", 400, 20);
+  const ed = createEditor(sceneOf(A, T, connector("c", "arrow", A, T, RIGHT, LEFT)));
+  ed.move("T", 0, 150);
+  assert.deepEqual(bound(ed.get("c")), { start: "A", end: "T" });
+  assertAt(ends(ed.get("c")).end, 400, 182.5, "left-middle of the moved text");
+  assertAt(ends(ed.get("c")).start, 120, 40, "rectangle end stays on A's border");
+  ed.move("A", -50, 20);
+  assert.deepEqual(bound(ed.get("c")), { start: "A", end: "T" });
+  assertGlued(ed, "c");
+});
+
+test("text->rect and text->text connectors (arrow and line) follow either element", () => {
+  for (const kind of ["arrow", "line"]) {
+    const T1 = text("T1", 0, 0, 100, 25); const R = rect("R", 400, 100); const T2 = text("T2", 400, 300, 90, 25);
+    const c1 = connector("c1", kind, T1, R, RIGHT, LEFT);
+    const c2 = connector("c2", kind, T1, T2, BOTTOM, TOP, { id: "c2" });
+    const ed = createEditor((kind === "arrow" ? link(link([T1, R, T2], c1), c2) : [T1, R, T2]).concat(c1, c2));
+    ed.move("T1", 20, 70); ed.move("T2", -30, 40); ed.move("R", 10, -20);
+    for (const id of ["c1", "c2"]) { assert.ok(ed.get(id).startBinding && ed.get(id).endBinding, `${kind} ${id} unbound`); assertGlued(ed, id); }
+  }
+});
+
+test("line -> text follows the text (lines have no native re-point)", () => {
+  const A = rect("A", 0, 0); const T = text("T", 400, 20);
+  const ed = createEditor([A, T, connector("c", "line", A, T, RIGHT, LEFT)]);
+  ed.move("T", 0, 100);
+  assertGlued(ed, "c");
+  assertAt(ends(ed.get("c")).end, 400, 132.5);
+});
+
+test("text edits keep the binding: content growth, wrapping, width change and alignment", () => {
+  const A = rect("A", 0, 0); const T = text("T", 400, 20, 100, 25);
+  const ed = createEditor(sceneOf(A, T, connector("c", "arrow", A, T, RIGHT, LEFT)));
+  ed.patch("T", { width: 220, text: "a much longer label", originalText: "a much longer label" }); // content grows to the right
+  assertGlued(ed, "c"); assertAt(ends(ed.get("c")).end, 400, 32.5);
+  ed.patch("T", { width: 120, height: 75 }); // wrapping: width fixed, three lines
+  assertGlued(ed, "c"); assertAt(ends(ed.get("c")).end, 400, 20 + 37.5);
+  ed.patch("T", { x: 380, width: 160, autoResize: false }); // manual width change from the left handle
+  assertGlued(ed, "c"); assertAt(ends(ed.get("c")).end, 380, 57.5);
+  ed.patch("T", { textAlign: "center", x: 360, width: 200 }); // centre alignment shifts the box
+  assertGlued(ed, "c"); assertAt(ends(ed.get("c")).end, 360, 57.5);
+  assert.deepEqual(bound(ed.get("c")), { start: "A", end: "T" });
+});
+
+test("a native Excalidraw binding to text is adopted and pulled flush onto the text border", () => {
+  const A = rect("A", 0, 0); const T = text("T", 400, 20, 100, 25);
+  const arrow = { ...connector("c", "arrow", A, T, RIGHT, LEFT), startBinding: { elementId: "A", focus: 0, gap: 5 }, endBinding: { elementId: "T", focus: 0, gap: 5 } };
+  const ed = createEditor(link([A, T], arrow).concat({ ...arrow, ...absolutePointsToPatchLocal([{ x: 125, y: 40 }, { x: 395, y: 32.5 }]) }), { native: false });
+  const c = ed.get("c");
+  assert.ok(c.endBinding.normalizedOffset, "adopted: offset stored");
+  assert.ok(Math.abs(ends(c).end.x - 400) < 1e-3, "flush on the text's left edge (gap 0)");
+  ed.move("T", 0, 80);
+  assertGlued(ed, "c");
+});
+function absolutePointsToPatchLocal(pts) { const o = pts[0]; const points = pts.map((p) => [p.x - o.x, p.y - o.y]); return { x: o.x, y: o.y, width: Math.max(...points.map((p) => p[0])), height: Math.max(...points.map((p) => Math.abs(p[1]))), points }; }
+
+/* ---------- Connector types ---------- */
+test("elbow connectors are left to Excalidraw: no geometry patch, bindings untouched", () => {
+  const A = rect("A", 0, 0); const B = rect("B", 400, 200);
+  const elbow = connector("c", "arrow", A, B, RIGHT, LEFT, { elbowed: true });
+  const ed = createEditor(link([A, B], elbow).concat(elbow), { native: false });
+  const before = ed.get("c");
+  ed.move("B", 0, 50);
+  const after = ed.get("c");
+  assert.equal(after, before, "reconcile must not even touch an elbow connector (identity preserved)");
+  assert.deepEqual(after.points, before.points);
+  assert.deepEqual(bound(ed.get("c")), { start: "A", end: "B" });
+  assert.deepEqual(listed(ed.get("A")), ["c"]);
+});
+
+test("curved connector: both ends follow, interior bend is preserved", () => {
+  const A = rect("A", 0, 0); const B = rect("B", 400, 0);
+  const curved = { ...connector("c", "arrow", A, B, RIGHT, LEFT), roundness: { type: 2 } };
+  const mid = { ...curved, ...absolutePointsToPatchLocal([{ x: 120, y: 40 }, { x: 260, y: -60 }, { x: 400, y: 40 }]) };
+  const ed = createEditor(link([A, B], mid).concat(mid));
+  ed.move("B", 0, 100);
+  const pts = absPoints(ed.get("c"));
+  assert.equal(pts.length, 3);
+  assertAt(pts[1], 260, -60, "bend untouched");
+  assertAt(pts[2], 400, 140, "end follows B");
+  assertAt(pts[0], 120, 40, "start stays on A");
+  assert.ok(ed.get("c").roundness);
+});
+
+test("manual endpoint drag unbinds ONLY that end, and boundElements follows", () => {
+  const A = rect("A", 0, 0); const B = rect("B", 400, 0);
+  const ed = createEditor(sceneOf(A, B, connector("c", "arrow", A, B, RIGHT, LEFT)));
+  ed.select("c");
+  const p = ends(ed.get("c"));
+  ed.replace(ed.scene.map((el) => (el.id === "c" ? { ...el, ...absolutePointsToPatchLocal([p.start, { x: 520, y: 260 }]), version: el.version + 1 } : el)));
+  assert.deepEqual(bound(ed.get("c")), { start: "A", end: null });
+  assertAt(ends(ed.get("c")).end, 520, 260, "dragged end stays where the user put it");
+  assertAt(ends(ed.get("c")).start, 120, 40);
+  assert.deepEqual(listed(ed.get("A")), ["c"]);
+  assert.deepEqual(listed(ed.get("B")), [], "target no longer lists the arrow");
+  ed.move("A", 0, 40); // the still-bound end keeps following
+  assertAt(ends(ed.get("c")).start, 120, 80);
+  assertAt(ends(ed.get("c")).end, 520, 260);
+});
+
+test("an UNSELECTED connector whose end moved is re-glued, never unbound", () => {
+  const A = rect("A", 0, 0); const B = rect("B", 400, 0);
+  const ed = createEditor(sceneOf(A, B, connector("c", "line", A, B, RIGHT, LEFT)));
+  ed.replace(ed.scene.map((el) => (el.id === "c" ? { ...el, ...absolutePointsToPatchLocal([{ x: 120, y: 40 }, { x: 300, y: 220 }]), version: el.version + 1 } : el)));
+  assert.deepEqual(bound(ed.get("c")), { start: "A", end: "B" });
+  assertGlued(ed, "c");
+});
+
+test("reconcile is idempotent: a settled scene produces no patches and no loop", () => {
+  const A = rect("A", 0, 0); const B = rect("B", 400, 0); const T = text("T", 200, 300);
+  const c1 = connector("c1", "arrow", A, B, RIGHT, LEFT); const c2 = connector("c2", "line", B, T, BOTTOM, TOP);
+  const ed = createEditor(link(link([A, B, T], c1), c2).concat(c1, c2));
+  ed.move("B", 40, 40); ed.move("T", -20, 10);
+  assert.equal(ed.settle(), 0, "second settle pass must be a no-op");
+  const memory = createConnectorMemory();
+  reconcileConnectors(ed.scene, { memory });
+  const again = reconcileConnectors(ed.scene, { memory });
+  assert.equal(again.patches.size + again.shapePatches.size, 0);
+});
+
+/* ---------- boundElements consistency ---------- */
+test("boundElements lists every bound arrow once, never a line, and several arrows on one shape do not overwrite each other", () => {
+  const A = rect("A", 0, 0); const B = rect("B", 400, 0);
+  const a1 = connector("a1", "arrow", A, B, RIGHT, LEFT); const a2 = connector("a2", "arrow", A, B, RIGHT, LEFT);
+  const ln = connector("ln", "line", A, B, RIGHT, LEFT);
+  const ed = createEditor([A, B, a1, a2, ln]); // shapes start with EMPTY boundElements (e.g. loaded from an older file)
+  assert.deepEqual(listed(ed.get("A")), ["a1", "a2"]);
+  assert.deepEqual(listed(ed.get("B")), ["a1", "a2"]);
+  assert.ok(!JSON.stringify(ed.get("A").boundElements).includes("ln"));
+});
+
+test("boundElements keeps non-arrow entries (bound text) untouched", () => {
+  const A = rect("A", 0, 0, 120, 80, { boundElements: [{ id: "label", type: "text" }] }); const B = rect("B", 400, 0);
+  const arrow = connector("c", "arrow", A, B, RIGHT, LEFT);
+  const ed = createEditor([A, B, arrow]);
+  assert.deepEqual(ed.get("A").boundElements, [{ id: "label", type: "text" }, { id: "c", type: "arrow" }]);
+});
+
+/* ---------- History, copy / duplicate, delete, save / reload ---------- */
+test("undo / redo: shape geometry restored by history re-glues the connector (no history entries needed)", () => {
+  const A = rect("A", 0, 0); const B = rect("B", 400, 0);
+  const ed = createEditor(sceneOf(A, B, connector("c", "arrow", A, B, RIGHT, LEFT)));
+  ed.move("B", 0, 200);
+  const moved = ed.scene;
+  // History restores only the shape (the connector patches were NEVER-captured), leaving the arrow stale.
+  ed.replace(moved.map((el) => (el.id === "B" ? { ...el, y: 0, version: el.version + 1 } : el)));
+  assertAt(ends(ed.get("c")).end, 400, 40, "undo: end back on B");
+  assert.deepEqual(bound(ed.get("c")), { start: "A", end: "B" });
+  ed.replace(ed.scene.map((el) => (el.id === "B" ? { ...el, y: 200, version: el.version + 1 } : el)));
+  assertAt(ends(ed.get("c")).end, 400, 240, "redo: end follows B again");
+  assertGlued(ed, "c");
+});
+
+test("duplicate: every connector lands on its clone and every clone lists its arrows", () => {
+  const A = rect("A", 0, 0); const B = rect("B", 400, 0);
+  const a1 = connector("a1", "arrow", A, B, RIGHT, LEFT); const a2 = connector("a2", "arrow", A, B, TOP, TOP);
+  const ed = createEditor(link(link([A, B], a1), a2).concat(a1, a2), { native: false });
+  const shift = (el, id) => ({ ...el, id, y: el.y + 300, version: el.version + 1 });
+  const A2 = { ...shift(A, "A2"), boundElements: [] }; const B2 = { ...shift(B, "B2"), boundElements: [] };
+  const c1 = { ...shift(a1, "c1"), boundElements: null }; const c2 = { ...shift(a2, "c2"), boundElements: null };
+  ed.replace([...ed.scene, A2, B2, c1, c2]);
+  assert.deepEqual(bound(ed.get("c1")), { start: "A2", end: "B2" });
+  assert.deepEqual(bound(ed.get("c2")), { start: "A2", end: "B2" });
+  assert.deepEqual(listed(ed.get("A2")), ["c1", "c2"]);
+  assert.deepEqual(listed(ed.get("B2")), ["c1", "c2"]);
+  assert.deepEqual(listed(ed.get("A")), ["a1", "a2"], "originals untouched");
+  ed.move("B2", 60, 0);
+  assertGlued(ed, "c1"); assertGlued(ed, "c2"); assertGlued(ed, "a1");
+});
+
+test("duplicate of text-connected elements maps onto the cloned text", () => {
+  const A = rect("A", 0, 0); const T = text("T", 400, 20);
+  const arrow = connector("a", "arrow", A, T, RIGHT, LEFT);
+  const ed = createEditor(link([A, T], arrow).concat(arrow), { native: false });
+  const shift = (el, id) => ({ ...el, id, y: el.y + 300, version: el.version + 1 });
+  ed.replace([...ed.scene, { ...shift(A, "A2"), boundElements: [] }, { ...shift(T, "T2"), boundElements: [] }, { ...shift(arrow, "a2"), boundElements: null }]);
+  assert.deepEqual(bound(ed.get("a2")), { start: "A2", end: "T2" });
+  assert.deepEqual(listed(ed.get("T2")), ["a2"]);
+});
+
+test("copy / paste: remapConnectorBindingIds + reconcile keep arrows and lines attached to the pasted shapes", () => {
+  const A = rect("A", 0, 0); const B = rect("B", 400, 0);
+  const arrow = connector("a", "arrow", A, B, RIGHT, LEFT); const ln = connector("l", "line", A, B, BOTTOM, BOTTOM);
+  const ed = createEditor(link([A, B], arrow).concat(arrow, ln));
+  const idMap = new Map([["A", "A9"], ["B", "B9"], ["a", "a9"], ["l", "l9"]]);
+  const clone = (el) => remapIds(JSON.parse(JSON.stringify({ ...el, id: idMap.get(el.id), y: el.y + 500, ...(el.points ? {} : {}), boundElements: el.type === "rectangle" ? [] : el.boundElements })), idMap);
+  const pasted = [A, B, arrow, ln].map(clone).map((el) => (el.points ? { ...el, y: el.y } : el));
+  ed.replace([...ed.scene, ...pasted]);
+  assert.deepEqual(bound(ed.get("a9")), { start: "A9", end: "B9" });
+  assert.equal(ed.get("l9").customData.connectorBinding.start.elementId, "A9");
+  ed.move("A9", 0, 40);
+  assertGlued(ed, "a9"); assertGlued(ed, "l9");
+  assertGlued(ed, "a"); // originals unaffected
+});
+
+test("delete a connected element: connectors keep their records, undo restores a glued connection", () => {
+  const A = rect("A", 0, 0); const B = rect("B", 400, 0);
+  const arrow = connector("a", "arrow", A, B, RIGHT, LEFT); const ln = connector("l", "line", A, B, BOTTOM, BOTTOM);
+  const ed = createEditor(link([A, B], arrow).concat(arrow, ln));
+  const before = ed.scene;
+  ed.replace(before.map((el) => (el.id === "B" ? { ...el, isDeleted: true, version: el.version + 1 } : el)));
+  assert.deepEqual(bound(ed.get("a")), { start: "A", end: "B" }, "arrow record kept for undo");
+  assert.ok(ed.get("l").customData.connectorBinding.end, "line mirror kept for undo");
+  ed.replace(ed.scene.map((el) => (el.id === "B" ? { ...el, isDeleted: false, y: 120, version: el.version + 1 } : el)));
+  assertGlued(ed, "a"); assertGlued(ed, "l");
+  assertAt(ends(ed.get("a")).end, 400, 160);
+});
+
+test("delete for good: a line whose target vanished is unbound, an arrow is left to Excalidraw", () => {
+  const A = rect("A", 0, 0); const B = rect("B", 400, 0);
+  const arrow = connector("a", "arrow", A, B, RIGHT, LEFT); const ln = connector("l", "line", A, B, BOTTOM, BOTTOM);
+  const ed = createEditor(link([A, B], arrow).concat(arrow, ln));
+  ed.replace(ed.scene.filter((el) => el.id !== "B"));
+  assert.equal(ed.get("l").endBinding, null);
+  assert.ok(ed.get("l").startBinding);
+  assert.equal(ed.get("a").endBinding?.elementId, "B");
+});
+
+test("save / reload: JSON round trip keeps bindings; stripped Excalidraw records are adopted and still follow", () => {
+  const A = rect("A", 0, 0); const B = rect("B", 400, 0); const T = text("T", 200, 300);
+  const arrow = connector("a", "arrow", A, B, RIGHT, LEFT); const ln = connector("l", "line", B, T, BOTTOM, TOP);
+  const saved = JSON.parse(JSON.stringify(link([A, B, T], arrow).concat(arrow, ln)));
+  const ed = createEditor(saved);
+  ed.move("B", 30, 60);
+  assertGlued(ed, "a"); assertGlued(ed, "l");
+  // Excalidraw's restore() keeps only its own binding fields (no side / normalizedOffset) and drops line bindings.
+  const restored = JSON.parse(JSON.stringify(saved)).map((el) => {
+    if (el.id === "a") return { ...el, startBinding: { elementId: "A", focus: 0, gap: 0, fixedPoint: [1, 0.5] }, endBinding: { elementId: "B", focus: 0, gap: 0, fixedPoint: [0, 0.5] } };
+    if (el.id === "l") return { ...el, startBinding: null, endBinding: null };
+    return el;
+  });
+  const ed2 = createEditor(restored);
+  assert.ok(ed2.get("a").startBinding.normalizedOffset && ed2.get("a").endBinding.normalizedOffset, "native records adopted");
+  assert.ok(ed2.get("l").customData.connectorBinding.start, "line mirror survives the restore");
+  ed2.move("A", 0, 50); ed2.move("B", 25, -30);
+  assertGlued(ed2, "a");
+  assert.deepEqual(listed(ed2.get("A")), ["a"]);
+});
