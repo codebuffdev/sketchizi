@@ -1,0 +1,78 @@
+// Pure view-model for the Icon Appearance inspector (no React, no DOM, no Excalidraw).
+// The inspector only decides WHICH controls to show and builds style PATCHES; applying a patch is the
+// existing engine's job (useIconAppearance.apply -> iconCanvasAdapter). Keeping this pure makes the
+// adaptive-layout, hex-validation, swap and opacity-sync rules unit-testable.
+
+import {
+  DEFAULT_PRIMARY_COLOR, DEFAULT_SECONDARY_COLOR, clampOpacity, normalizeHexColor,
+} from "./iconStylePresets.js";
+
+export const OPACITY_PRESETS = Object.freeze([25, 50, 75, 100]);
+
+/**
+ * Which sections the inspector renders for a styling mode. Hidden controls are not rendered at all
+ * (never disabled placeholders), so the panel never reserves empty space.
+ *
+ * Original mode shows the opacity control only when the icon already carries a non-100% opacity, so
+ * hidden state can never strand the user; the default Original panel stays header + state only.
+ */
+export function inspectorLayout(mode, opacity = 100) {
+  if (mode === "duotone") return { primary: true, secondary: true, swap: true, opacity: true, originalState: false, quickTint: false };
+  if (mode === "monochrome") return { primary: true, secondary: false, swap: false, opacity: true, originalState: false, quickTint: false };
+  // Original: the quick-tint strip is the whole body (1-click recolor); no reserved/empty state block.
+  return { primary: false, secondary: false, swap: false, opacity: clampOpacity(opacity) !== 100, originalState: true, quickTint: true };
+}
+
+/** Patch for the Original-mode quick-tint strip: ONE click switches to Monochrome and applies the color. */
+export function quickTintPatch(hex) {
+  const color = normalizeHexColor(hex);
+  return color ? { mode: "monochrome", primaryColor: color } : null;
+}
+
+/** Banner for mixed selections; null when every selected item is an Essential icon. */
+export function mixedSelectionBanner(targetCount, ignoredCount) {
+  if (!(targetCount > 0) || !(ignoredCount > 0)) return null;
+  return `Styling ${targetCount} Essential icon${targetCount === 1 ? "" : "s"} (non-Essential items preserved)`;
+}
+
+/**
+ * Hex field parsing. Accepts "#rgb", "#rrggbb" and the same without "#". Returns { ok, hex }.
+ * Anything else (named colours, rgb(), 4/8 digit hex, empty) is invalid and must never be applied.
+ */
+export function parseHexInput(text) {
+  const raw = String(text ?? "").trim();
+  const hex = normalizeHexColor(raw.startsWith("#") ? raw : `#${raw}`);
+  return hex ? { ok: true, hex } : { ok: false, hex: null };
+}
+
+/** Patch for choosing a mode: keeps colours the user already picked and fills in what the mode needs. */
+export function modePatch(style, mode) {
+  return {
+    mode,
+    primaryColor: mode === "original" ? style.primaryColor : (style.primaryColor || DEFAULT_PRIMARY_COLOR),
+    secondaryColor: mode === "duotone" ? (style.secondaryColor || DEFAULT_SECONDARY_COLOR) : style.secondaryColor,
+  };
+}
+
+/** Patch for committing a colour in one slot. Colour edits in Original switch to Monochrome. */
+export function colorPatch(style, slot, hex) {
+  if (slot === "secondary") {
+    return { mode: "duotone", primaryColor: style.primaryColor || DEFAULT_PRIMARY_COLOR, secondaryColor: hex };
+  }
+  return { mode: style.mode === "original" ? "monochrome" : style.mode, primaryColor: hex };
+}
+
+/** Exchanges primary and secondary in one patch (one engine call, one undo step). */
+export function swapPatch(style) {
+  return {
+    mode: "duotone",
+    primaryColor: style.secondaryColor || DEFAULT_SECONDARY_COLOR,
+    secondaryColor: style.primaryColor || DEFAULT_PRIMARY_COLOR,
+  };
+}
+
+/** Which quick preset (if any) equals the current opacity, so slider and preset buttons stay in sync. */
+export function activeOpacityPreset(opacity) {
+  const value = clampOpacity(opacity);
+  return OPACITY_PRESETS.includes(value) ? value : null;
+}

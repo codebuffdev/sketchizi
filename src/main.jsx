@@ -1,0 +1,57 @@
+// Recover open tabs when a deployment removes a lazy-loaded, hashed Vite chunk.
+// This commonly happens when an editor tab stays open across a new deployment.
+if (typeof window !== "undefined") {
+  window.addEventListener("vite:preloadError", (event) => {
+    const failedAsset = String(event.payload?.request || "unknown");
+    const retryKey = `sketchizi:preload-retry:${failedAsset}`;
+    let alreadyRetried;
+    try {
+      alreadyRetried = window.sessionStorage.getItem(retryKey) === "1";
+      if (!alreadyRetried) window.sessionStorage.setItem(retryKey, "1");
+    } catch {
+      // Without session storage we cannot guarantee a single retry.
+      return;
+    }
+    if (alreadyRetried) return;
+    event.preventDefault();
+    window.location.reload();
+  });
+}
+
+import React from "react";
+import ReactDOM from "react-dom/client";
+import "@excalidraw/excalidraw/index.css";
+import "./styles.css";
+import "./styles/icon-panel-v2.css";
+import "./styles/icon-panel-compact.css";
+import "./styles/canvas-feedback-overlays.css";
+import "./styles/viewport-centered-modal.css";
+import "./styles/grid-spotlight.css";
+import App from "./App.jsx";
+import CommunityApp from "./features/community/CommunityApp.jsx";
+import ErrorBoundary from "./ErrorBoundary.jsx";
+import PhoneAccessGate from "./PhoneAccessGate.jsx";
+import { installGlobalErrorHandlers } from "./logging/logger";
+import { installResponsiveShell } from "./features/device/responsiveShell.js";
+import { DASHBOARD_RETURN_URL, isLegacyWorkspacePath } from "./features/workspace/dashboardOpenState.js";
+
+installGlobalErrorHandlers();
+installResponsiveShell();
+
+// The standalone /workspace page was retired: the Dashboard is an overlay inside the
+// editor. Old bookmarks, OAuth return URLs and cached links are mapped onto the
+// Dashboard deep link before the app mounts, keeping any other query/hash intact.
+if (typeof window !== "undefined" && isLegacyWorkspacePath(window.location.pathname)) {
+  const url = new URL(window.location.href);
+  const target = new URL(DASHBOARD_RETURN_URL, window.location.origin);
+  url.searchParams.forEach((value, key) => { if (!target.searchParams.has(key)) target.searchParams.set(key, value); });
+  window.history.replaceState(window.history.state, "", target.pathname + target.search + url.hash);
+}
+
+function RootApp() {
+  const communityRoute = /^\/(reviews|feedback|admin|join-team)(?:\/|$)/.test(window.location.pathname);
+  if (communityRoute) return <CommunityApp />;
+  return <PhoneAccessGate><App /></PhoneAccessGate>;
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<ErrorBoundary><RootApp /></ErrorBoundary>);

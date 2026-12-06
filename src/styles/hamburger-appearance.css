@@ -1,0 +1,44 @@
+/* Appearance block inside the hamburger drawer. Reuses the drawer's --sk-* tokens (light and dark). */
+html body .dropdown-menu.dropdown-menu:has([data-sketchizi-appearance-slot]) {
+  width: 276px !important;
+  max-height: calc(100vh - 4.5rem) !important;
+  overflow-y: auto !important;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(128, 138, 160, .4) transparent;
+}
+html body .dropdown-menu:has([data-sketchizi-appearance-slot])::-webkit-scrollbar { width: 6px; }
+html body .dropdown-menu:has([data-sketchizi-appearance-slot])::-webkit-scrollbar-thumb { background: rgba(128, 138, 160, .4); border-radius: 6px; }
+[data-sketchizi-appearance-slot] { display: block; min-width: 0; }
+
+html body .ska { display: grid; gap: 6px; margin: 4px 7px; padding: 8px 0; border-top: 1px solid var(--sk-hairline, rgba(128,128,128,.2)); border-bottom: 1px solid var(--sk-hairline, rgba(128,128,128,.2)); color: var(--sk-text); font-size: 11px; }
+html body .ska-head { display: flex; align-items: center; justify-content: space-between; padding: 0 2px; }
+html body .ska-title { font-size: 11px; font-weight: 600; }
+html body .ska button { font: inherit; color: inherit; cursor: pointer; }
+html body .ska button:disabled, html body .ska input:disabled { opacity: .45; cursor: default; }
+html body .ska .ska-reset { padding: 1px 6px !important; border: 0 !important; border-radius: 5px !important; background: transparent !important; font-size: 10px; font-weight: 500; color: var(--sk-muted) !important; }
+html body .ska .ska-reset.is-active { color: #8fa3bd !important; }
+html body .ska .ska-reset.is-active:hover { background: rgba(143, 163, 189, .14) !important; }
+
+html body .ska .ska-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; height: 28px; padding: 2px; border: 1px solid var(--sk-tile-border); border-radius: 8px; background: var(--sk-tile-bg); }
+html body .ska .ska-modes button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; padding: 0 !important; border: 1px solid transparent !important; border-radius: 6px !important; background: transparent !important; color: var(--sk-muted) !important; font-size: 11px; font-weight: 500; }
+html body .ska .ska-modes button:hover { color: var(--sk-text) !important; background: var(--sk-hover) !important; }
+html body .ska .ska-modes button[aria-pressed="true"] { background: rgba(255, 255, 255, .11) !important; border-color: rgba(255, 255, 255, .15) !important; color: #fff !important; }
+html body .ska[data-dark="false"] .ska-modes button[aria-pressed="true"] { background: #fff !important; border-color: rgba(15, 23, 42, .16) !important; color: #1e2433 !important; box-shadow: 0 1px 2px rgba(15, 23, 42, .08); }
+
+html body .ska .ska-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 6px; border: 1px solid var(--sk-tile-border); border-radius: 8px; background: var(--sk-tile-bg); }
+html body .ska .ska-swatches { display: flex; align-items: center; gap: 4px; min-width: 0; }
+html body .ska .ska-swatch { position: relative; display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; padding: 0 !important; border: 1px solid rgba(128, 138, 160, .45) !important; border-radius: 6px !important; box-sizing: border-box; }
+html body .ska .ska-swatch[aria-pressed="true"] { box-shadow: 0 0 0 1px var(--sk-bg, #16171a), 0 0 0 2.5px var(--sk-text); }
+html body .ska .ska-picker { background: transparent; color: var(--sk-muted); overflow: hidden; }
+html body .ska .ska-picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; padding: 0; border: 0; }
+html body .ska .ska-picker.is-disabled { opacity: .45; }
+html body .ska .ska-hex { width: 62px; flex: none; padding: 2px 6px !important; border: 1px solid var(--sk-tile-border) !important; border-radius: 5px !important; background: transparent !important; color: var(--sk-text) !important; font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center; box-sizing: border-box; }
+html body .ska .ska-hex:focus { outline: 1px solid #8fa3bd; outline-offset: 0; }
+
+html body .ska .ska-caption { display: flex; align-items: center; justify-content: space-between; padding: 0 2px; font-size: 10px; color: var(--sk-muted); }
+html body .ska .ska-caption > span:first-child { display: inline-flex; align-items: center; gap: 4px; transition: color .25s; }
+html body .ska .ska-caption .is-pulse { color: #34d399; animation: ska-pulse 1.2s ease-out; }
+html body .ska .ska-readout { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .02em; }
+@keyframes ska-pulse { 0% { opacity: .4; } 30% { opacity: 1; } 100% { opacity: 1; } }
+html body .ska :focus-visible { outline: 2px solid #8fa3bd; outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { html body .ska .ska-caption .is-pulse { animation: none; } }

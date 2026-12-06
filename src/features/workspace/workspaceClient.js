@@ -1,0 +1,236 @@
+const PREFIX = "/api/workspace";
+import { clearCsrfTokenCache, getCsrfHeaders, isCsrfRejection } from "../auth/csrfClient.js";
+import { describeDiagramLimitError } from "./diagramLimit.js";
+import { CLOUD_PROVIDER_KEY, getStorageEpoch, resolveRemoteTarget, trackPendingWrite } from "../../services/storage/storageTargets.js";
+import { StorageEpochChangedError, assertOwnedBy, parseWorkspacePath, registerResponseOwners } from "./diagramOwnership.js";
+
+const REQUEST_TIMEOUT_MS = 12000;
+const DRAWING_WRITE_TIMEOUT_MS = 75000;
+
+/**
+ * A free Render backend can need 30-60 s to wake. The shared token request gives up after ~25 s, so a cloud
+ * save issued right after the backend slept used to fail with "Could not obtain a security token". For writes
+ * only, keep asking for the token until this budget runs out. Exposed (and tunable) so tests stay fast.
+ */
+export const workspaceColdStart = { budgetMs: 75_000, retryDelayMs: 3_000 };
+
+/** A token failure worth waiting out: no HTTP status (timeout/offline), 5xx, or 429. Other 4xx are final. */
+function isTransientTokenFailure(error) {
+  if (error?.code !== "csrf_unavailable") return false;
+  const status = error.cause?.status;
+  return !status || status >= 500 || status === 429;
+}
+
+async function getWriteCsrfHeaders(force) {
+  const deadline = Date.now() + workspaceColdStart.budgetMs;
+  let forceToken = force;
+  for (;;) {
+    try {
+      return await getCsrfHeaders({ force: forceToken });
+    } catch (error) {
+      if (!isTransientTokenFailure(error) || Date.now() + workspaceColdStart.retryDelayMs >= deadline) throw error;
+      forceToken = true;
+      await new Promise((resolve) => setTimeout(resolve, workspaceColdStart.retryDelayMs));
+    }
+  }
+}
+
+function timeoutSignal(timeout = REQUEST_TIMEOUT_MS) {
+  return AbortSignal.timeout(timeout);
+}
+
+// Cloud keeps the original key (existing snapshots stay valid). Every other provider gets its own key, so a
+// project list from one storage target can never be shown, or written back, under another.
+const CACHE_KEY = "sketchizi.workspace.cache.v1";
+const cacheKeyFor = (providerKey) => (!providerKey || providerKey === CLOUD_PROVIDER_KEY ? CACHE_KEY : `${CACHE_KEY}:${providerKey}`);
+const activeCacheKey = () => cacheKeyFor(resolveRemoteTarget().key);
+
+function requestFailure(error, fallback) {
+  if (error?.name === "TimeoutError" || error?.name === "AbortError") {
+    const timeoutError = new Error("The Cloud Workspace request timed out. Check your connection and whether the diagram appeared in Cloud Workspace before trying again.");
+    timeoutError.code = "workspace_timeout";
+    return timeoutError;
+  }
+  return error instanceof Error ? error : new Error(fallback);
+}
+
+/** True for timeouts and offline failures, never for HTTP errors. */
+export function isWorkspaceTimeout(error) {
+  return error?.code === "workspace_timeout" || error?.name === "TimeoutError" || error?.name === "AbortError" || error instanceof TypeError;
+}
+
+/** True for a signed-out / expired session (HTTP 401). */
+export function isWorkspaceUnauthorized(error) {
+  return error?.status === 401 || /unauthori[sz]ed/i.test(String(error?.message || ""));
+}
+
+/**
+ * Stale-while-revalidate snapshot: { projects, chapters: { [projectId]: rows[] }, savedAt }.
+ * Storage can be blocked or full, so every access is guarded.
+ */
+export function readWorkspaceCache(providerKey) {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(providerKey ? cacheKeyFor(providerKey) : activeCacheKey()) || "null");
+    if (parsed && Array.isArray(parsed.projects)) {
+      return { projects: parsed.projects, chapters: parsed.chapters && typeof parsed.chapters === "object" ? parsed.chapters : {}, savedAt: parsed.savedAt || 0 };
+    }
+  } catch { /* Missing or corrupt cache. */ }
+  return { projects: [], chapters: {}, savedAt: 0 };
+}
+
+/** `providerKey` pins the write to the provider the data came from (capture it BEFORE awaiting a request). */
+export function writeWorkspaceCache(patch, providerKey) {
+  try {
+    const key = providerKey ? cacheKeyFor(providerKey) : activeCacheKey();
+    const current = readWorkspaceCache(providerKey || resolveRemoteTarget().key);
+    const next = {
+      projects: patch.projects || current.projects,
+      chapters: patch.chapters ? { ...current.chapters, ...patch.chapters } : current.chapters,
+      savedAt: Date.now(),
+    };
+    window.localStorage.setItem(key, JSON.stringify(next));
+  } catch { /* Quota or privacy mode: the cache is optional. */ }
+}
+
+/** Clears only the given (default: active) provider's snapshot; other providers' snapshots are untouched. */
+export function clearWorkspaceCache(providerKey) {
+  try { window.localStorage.removeItem(providerKey ? cacheKeyFor(providerKey) : activeCacheKey()); } catch { /* Ignore. */ }
+}
+
+async function performRequest(target, path, { method = "GET", body, headers = {}, timeout } = {}) {
+  const customTarget = target.kind === "custom" ? target : null;
+  const isWrite = !["GET", "HEAD"].includes(method);
+  let serialized;
+  if (body !== undefined) serialized = JSON.stringify(body);
+  if (customTarget) {
+    const customHeaders = new Headers({ accept: "application/json", ...headers });
+    if (serialized !== undefined) customHeaders.set("content-type", "application/json");
+    if (customTarget.dbUri) customHeaders.set("X-Sketchizi-DB-Config", customTarget.dbUri);
+    const isRemoteProxy = !customTarget.url;
+    let response;
+    try {
+      response = await fetch(`${customTarget.url}${PREFIX}${path}`, {
+        method,
+        credentials: isRemoteProxy ? "include" : "omit",
+        cache: "no-store",
+        headers: customHeaders,
+        body: serialized,
+        signal: timeoutSignal(timeout),
+      });
+    } catch (error) {
+      throw requestFailure(error, "Could not reach your Postgres BYODB target. Check your tunnel or database URI.");
+    }
+    if (!response.ok) {
+      const payload = await response.json().catch(() => null);
+      const baseMessage = payload?.error || `Postgres BYODB request failed (${response.status}).`;
+      const error = new Error(payload?.hint ? `${baseMessage} ${payload.hint}` : baseMessage);
+      error.status = response.status;
+      error.code = payload?.code || "workspace_request_failed";
+      error.payload = payload;
+      throw error;
+    }
+    if (response.status === 204) return null;
+    return response.json();
+  }
+  const buildHeaders = async (forceToken) => {
+    const requestHeaders = new Headers({ accept: "application/json", ...headers });
+    if (serialized !== undefined) requestHeaders.set("content-type", "application/json");
+    if (isWrite) {
+      try {
+        Object.entries(await getWriteCsrfHeaders(forceToken)).forEach(([key, value]) => requestHeaders.set(key, value));
+      } catch (error) { throw requestFailure(error, error?.message); }
+    }
+    return requestHeaders;
+  };
+  // Reads are idempotent, so one automatic retry on a transient timeout is safe.
+  // Writes are never retried after a timeout (it may have been applied), but a
+  // 403 means the server rejected the request, so one retry with a fresh
+  // security token is safe and avoids a manual page refresh.
+  const attempts = method === "GET" ? 2 : 1;
+  let csrfRetried = false;
+  let forceToken = false;
+  for (let attempt = 1; ; attempt += 1) {
+    const requestHeaders = await buildHeaders(forceToken);
+    forceToken = false;
+    let response;
+    try {
+      response = await fetch(`${PREFIX}${path}`, {
+        method,
+        credentials: "include",
+        cache: "no-store",
+        headers: requestHeaders,
+        body: serialized,
+        signal: timeoutSignal(timeout),
+      });
+    } catch (error) {
+      const failure = requestFailure(error, "Cloud Workspace is temporarily unavailable.");
+      if (attempt >= attempts || failure.code !== "workspace_timeout") throw failure;
+      continue;
+    }
+    if (!response.ok) {
+      const payload = await response.json().catch(() => null);
+      if (isWrite && !csrfRetried && isCsrfRejection(response.status, payload)) {
+        csrfRetried = true;
+        clearCsrfTokenCache();
+        forceToken = true;
+        attempt -= 1;
+        continue;
+      }
+      const error = new Error(payload?.code === "diagram_limit_reached" ? describeDiagramLimitError(payload) : (payload?.error || `Workspace request failed (${response.status}).`));
+      error.status = response.status;
+      error.code = payload?.code || "workspace_request_failed";
+      error.payload = payload;
+      throw error;
+    }
+    if (response.status === 204) return null;
+    return response.json();
+  }
+}
+
+/**
+ * Every workspace call goes through here. The target is snapshotted ONCE, so a request always completes against
+ * the provider it was issued for, even if the user switches while it is in flight.
+ *  - Ownership guard: an ID issued by another provider is refused before any network call.
+ *  - Stale reads: a read that finished after the target changed is discarded, never applied to the new target.
+ *  - Writes are tracked so a switch can let them settle first.
+ */
+async function request(path, options = {}) {
+  const target = resolveRemoteTarget();
+  const method = options.method || "GET";
+  const isWrite = !["GET", "HEAD"].includes(method);
+  const subject = parseWorkspacePath(path);
+  if (subject) assertOwnedBy(subject.kind, subject.id, target.key);
+  if (path === "/diagrams" && options.body?.projectId) assertOwnedBy("p", options.body.projectId, target.key);
+  const run = performRequest(target, path, options);
+  const result = await (isWrite ? trackPendingWrite(run) : run);
+  if (!isWrite && getStorageEpoch() !== target.epoch) throw new StorageEpochChangedError();
+  registerResponseOwners(path, result, target.key);
+  return result;
+}
+
+export const workspaceClient = Object.freeze({
+  getLimits: () => request("/limits"),
+  listProjects: () => request("/projects"),
+  createProject: (project) => request("/projects", { method: "POST", body: project }),
+  getProject: (projectId) => request(`/projects/${encodeURIComponent(projectId)}`),
+  updateProject: (projectId, project) => request(`/projects/${encodeURIComponent(projectId)}`, { method: "PATCH", body: project }),
+  deleteProject: (projectId) => request(`/projects/${encodeURIComponent(projectId)}`, { method: "DELETE" }),
+  listDiagrams: (projectId) => request(`/projects/${encodeURIComponent(projectId)}/diagrams`),
+  createDiagram: (diagram) => request("/diagrams", { method: "POST", body: diagram, timeout: DRAWING_WRITE_TIMEOUT_MS }),
+  getDiagram: (diagramId) => request(`/diagrams/${encodeURIComponent(diagramId)}`),
+  saveDiagram: (diagramId, revision, document) => request(`/diagrams/${encodeURIComponent(diagramId)}`, {
+    method: "PUT", headers: { "if-match": String(revision) }, body: document, timeout: DRAWING_WRITE_TIMEOUT_MS,
+  }),
+  updateDiagram: (diagramId, metadata) => request(`/diagrams/${encodeURIComponent(diagramId)}`, { method: "PATCH", body: metadata }),
+  // Chapter sequence metadata (orderIndex / chapterStatus). Sent as a metadata-only
+  // PATCH so it never touches the saved scene document or its revision.
+  updateDiagramChapter: (diagramId, chapter) => request(`/diagrams/${encodeURIComponent(diagramId)}`, {
+    method: "PATCH",
+    body: {
+      ...(Number.isInteger(chapter?.orderIndex) ? { orderIndex: chapter.orderIndex } : {}),
+      ...(typeof chapter?.chapterStatus === "string" ? { chapterStatus: chapter.chapterStatus } : {}),
+    },
+  }),
+  duplicateDiagram: (diagramId) => request(`/diagrams/${encodeURIComponent(diagramId)}/duplicate`, { method: "POST" }),
+  deleteDiagram: (diagramId) => request(`/diagrams/${encodeURIComponent(diagramId)}`, { method: "DELETE" }),
+});

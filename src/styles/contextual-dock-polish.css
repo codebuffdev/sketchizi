@@ -1,0 +1,1111 @@
+/* Contextual dock polish: one calm, compact bar that matches the primary dock.
+   Loaded last so it refines the earlier layered rules without removing any
+   control. Sizing follows the primary dock: 32px controls, 9px control radius. */
+.app .sketchizi-tool-options-dock {
+  --sk-ctx-control: 32px;
+  --sk-ctx-radius: 9px;
+  --sk-ctx-gap: 4px;
+  --sk-ctx-accent-bg: #34304f;
+  --sk-ctx-accent-border: #514b86;
+  --sk-ctx-accent-ink: #d7d0ff;
+  --sk-ctx-divider: rgb(255 255 255 / 10%);
+  --sk-ctx-corner-clear: 170px;
+  gap: 2px !important;
+  min-height: 44px !important;
+  padding: 5px 12px !important;
+  border-radius: 14px !important;
+  /* Stay clear of the zoom control (left) and canvas date (right). */
+  max-width: calc(100% - (var(--sk-ctx-corner-clear) * 2)) !important;
+}
+.app.theme-light .sketchizi-tool-options-dock {
+  --sk-ctx-accent-bg: #efedff;
+  --sk-ctx-accent-border: #d9d3ff;
+  --sk-ctx-accent-ink: var(--accent-primary);
+  --sk-ctx-divider: rgb(25 33 42 / 10%);
+  border-color: #e5e8eb !important;
+  background: rgb(255 255 255 / 97%) !important;
+  box-shadow: 0 5px 18px rgb(25 33 42 / 9%), 0 1px 3px rgb(25 33 42 / 5%) !important;
+}
+
+/* Groups are separated by a hairline divider instead of heavy borders. */
+.app .sketchizi-tool-options-dock .sk-tool-dock-group {
+  position: relative;
+  align-items: center;
+  min-height: var(--sk-ctx-control);
+  gap: var(--sk-ctx-gap) !important;
+  padding-left: 9px !important;
+  margin-left: 4px;
+}
+.app .sketchizi-tool-options-dock .sk-tool-dock-group::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 1px;
+  background: var(--sk-ctx-divider);
+}
+.app .sketchizi-tool-options-dock > .sk-tool-dock-group:first-of-type {
+  margin-left: 0;
+  padding-left: 0 !important;
+}
+.app .sketchizi-tool-options-dock > .sk-tool-dock-group:first-of-type::before { display: none; }
+
+/* Consistent control box for every button-like control. */
+.app .sketchizi-tool-options-dock .sk-tool-option-button,
+.app .sketchizi-tool-options-dock .sk-tool-choice-trigger,
+.app .sketchizi-tool-options-dock .sk-tool-layer-trigger,
+.app .sketchizi-tool-options-dock .sk-tool-text-size-step {
+  box-sizing: border-box;
+  min-width: var(--sk-ctx-control) !important;
+  height: var(--sk-ctx-control) !important;
+  min-height: var(--sk-ctx-control);
+  padding-inline: 6px;
+  border-radius: var(--sk-ctx-radius) !important;
+  cursor: pointer;
+}
+.app .sketchizi-tool-options-dock .sk-tool-option-button svg,
+.app .sketchizi-tool-options-dock .sk-tool-choice-trigger-glyph svg { width: 18px; height: 18px; }
+
+/* Selected / active: same accent treatment as the primary dock quick palette. */
+.app .sketchizi-tool-options-dock .sk-tool-option-button.is-active,
+.app .sketchizi-tool-options-dock .sk-tool-choice-trigger[aria-expanded="true"],
+.app .sketchizi-tool-options-dock .sk-tool-layer-trigger.is-active {
+  border-color: var(--sk-ctx-accent-border) !important;
+  background: var(--sk-ctx-accent-bg) !important;
+  color: var(--sk-ctx-accent-ink) !important;
+  box-shadow: none !important;
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-option-button.is-active,
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-choice-trigger[aria-expanded="true"] {
+  color: var(--sk-ctx-accent-ink) !important;
+}
+
+/* Disabled: visibly inert, no hover feedback, no press animation. */
+.app .sketchizi-tool-options-dock button:disabled,
+.app .sketchizi-tool-options-dock button[aria-disabled="true"],
+.app .sketchizi-tool-options-dock input:disabled {
+  opacity: .38;
+  cursor: not-allowed;
+  pointer-events: none;
+  transform: none !important;
+  background: transparent !important;
+}
+
+/* Colour dots keep their small look but get a comfortable hit target. */
+.app .sketchizi-tool-options-dock .sk-tool-color-dot {
+  position: relative;
+  width: 18px !important;
+  height: 18px !important;
+  flex: 0 0 18px !important;
+  margin-inline: 2px;
+}
+.app .sketchizi-tool-options-dock .sk-tool-color-dot::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+}
+
+/* Font size stepper and opacity read as one tidy control each. */
+.app .sketchizi-tool-options-dock .sk-tool-text-size { gap: 2px; align-items: center; }
+.app .sketchizi-tool-options-dock .sk-tool-dock-opacity-value {
+  min-width: 34px;
+  text-align: right;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tablet and phone: lift the bar above the zoom/date row so nothing overlaps. */
+@media (max-width: 900px) {
+  .app .sketchizi-tool-options-dock {
+    --sk-ctx-corner-clear: 0px;
+    bottom: calc(18px + var(--canvas-corner-row-height, 36px) + 8px) !important;
+    max-width: calc(100% - 24px) !important;
+  }
+}
+@media (max-width: 760px) {
+  .app .sketchizi-tool-options-dock {
+    --sk-ctx-control: 32px;
+    min-height: 42px !important;
+    padding: 4px 6px !important;
+    border-radius: 12px !important;
+    bottom: calc(12px + var(--canvas-corner-row-height, 36px) + 8px) !important;
+    max-width: calc(100% - 20px) !important;
+  }
+  .app .sketchizi-tool-options-dock .sk-tool-dock-group { padding-left: 6px !important; margin-left: 2px; }
+  .app .sketchizi-tool-options-dock .sk-tool-dock-group::before { top: 8px; bottom: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app .sketchizi-tool-options-dock * { transition: none !important; }
+}
+
+
+/* Unified contextual properties pill — shared light/dark geometry and controls. */
+.app .sketchizi-tool-options-dock {
+  position: fixed !important;
+  z-index: 80 !important;
+  left: 50% !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: 20px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center;
+  flex-wrap: nowrap !important;
+  gap: 6px !important;
+  width: max-content;
+  max-width: calc(100vw - 180px) !important;
+  min-height: 46px !important;
+  height: 46px !important;
+  box-sizing: border-box;
+  padding: 5px !important;
+  overflow: visible !important;
+  border: 1px solid rgba(255,255,255,.09) !important;
+  border-radius: 9999px !important;
+  background: rgba(22,24,31,.94) !important;
+  color: #e8ebf3 !important;
+  box-shadow: 0 12px 32px rgba(0,0,0,.45) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  isolation: isolate;
+}
+.app .sketchizi-tool-options-dock .sk-tool-dock-group {
+  position: relative;
+  display: inline-flex !important;
+  flex: 0 0 auto;
+  align-items: center !important;
+  justify-content: center;
+  gap: 4px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  margin: 0 !important;
+  padding: 0 6px !important;
+  border: 1px solid rgba(255,255,255,.04) !important;
+  border-radius: 9999px !important;
+  background: rgba(255,255,255,.045) !important;
+}
+.app .sketchizi-tool-options-dock .sk-tool-dock-group::before { display: none !important; }
+.app .sketchizi-tool-options-dock .sk-tool-color-dot {
+  width: 18px !important;
+  height: 18px !important;
+  min-width: 18px !important;
+  flex: 0 0 18px !important;
+  border: 1px solid rgba(255,255,255,.22) !important;
+  border-radius: 50% !important;
+  margin: 0 1px !important;
+  box-shadow: none !important;
+}
+.app .sketchizi-tool-options-dock .sk-tool-color-dot.is-active {
+  outline: 2px solid #a5c4fa !important;
+  outline-offset: 2px !important;
+  border-color: #a5c4fa !important;
+}
+.app .sketchizi-tool-options-dock .sk-tool-color-control,
+.app .sketchizi-tool-options-dock .sk-tool-choice-trigger,
+.app .sketchizi-tool-options-dock .sk-tool-layer-trigger,
+.app .sketchizi-tool-options-dock .sk-tool-text-size-step,
+.app .sketchizi-tool-options-dock .sk-tool-option-button,
+.app .sketchizi-tool-options-dock .sk-tool-opacity-precision {
+  box-sizing: border-box;
+  width: 28px !important;
+  min-width: 28px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 5px !important;
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: inherit !important;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+.app .sketchizi-tool-options-dock .sk-tool-color-control {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 22px;
+  width: 22px !important;
+  min-width: 22px !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,.16) !important;
+  border-radius: 6px !important;
+}
+.app .sketchizi-tool-options-dock .sk-tool-color-swatch { width: 100%; height: 100%; border-radius: 5px; }
+.app .sketchizi-tool-options-dock .sk-tool-color-control input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.app .sketchizi-tool-options-dock button:hover,
+.app .sketchizi-tool-options-dock .sk-tool-choice-trigger:hover,
+.app .sketchizi-tool-options-dock .sk-tool-layer-trigger:hover {
+  background: rgba(255,255,255,.08) !important;
+}
+.app .sketchizi-tool-options-dock button.is-active,
+.app .sketchizi-tool-options-dock .sk-tool-choice-trigger[aria-expanded="true"] {
+  border-color: rgba(165,196,250,.55) !important;
+  background: #2b2e3b !important;
+  color: #a5c4fa !important;
+}
+.app .sketchizi-tool-options-dock .sk-tool-choice-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: auto !important;
+  min-width: 42px !important;
+  padding-inline: 7px !important;
+}
+.app .sketchizi-tool-options-dock .sk-tool-choice-trigger-glyph svg { width: 18px; height: 18px; }
+.app .sketchizi-tool-options-dock .sk-tool-choice-chevron { width: 10px; height: 10px; flex: 0 0 10px; }
+.app .sketchizi-tool-options-dock .sk-tool-choice-trigger .sk-tool-option-font-glyph { font-size: 12px; }
+.app .sketchizi-tool-options-dock .sk-tool-text-size { display: inline-flex; align-items: center; gap: 0; height: 28px; border-radius: 8px; background: rgba(255,255,255,.035); }
+.app .sketchizi-tool-options-dock .sk-tool-text-size-step { width: 24px !important; min-width: 24px !important; border-radius: 7px !important; }
+.app .sketchizi-tool-options-dock .sk-tool-text-size-input { display: inline-flex; align-items: center; gap: 2px; }
+.app .sketchizi-tool-options-dock .sk-tool-text-size-input input {
+  width: 28px !important; min-width: 28px; padding: 0 !important; border: 0 !important;
+  background: transparent !important; color: inherit !important; text-align: center;
+  font-size: 11px; font-variant-numeric: tabular-nums; outline: 0 !important; box-shadow: none !important;
+}
+.app .sketchizi-tool-options-dock .sk-tool-text-size-input span { font-size: 10px; color: #9ba4b5; }
+.app .sketchizi-tool-options-dock .sk-tool-layer-control { display: flex; align-items: center; }
+.app .sketchizi-tool-options-dock .sk-tool-layer-trigger { display: inline-flex; align-items: center; justify-content: center; }
+.app .sketchizi-tool-options-dock .sk-tool-dock-opacity-value { min-width: 30px; color: inherit; text-align: right; font-size: 11px; font-variant-numeric: tabular-nums; }
+.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  width: 76px; height: 36px; padding: 0 7px; box-sizing: border-box;
+  border-radius: 9999px; cursor: ew-resize; touch-action: none; user-select: none;
+  color: inherit; font-variant-numeric: tabular-nums;
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber:hover { background: rgba(255,255,255,.08); }
+.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber:focus-visible { outline: 2px solid #a5c4fa; outline-offset: 1px; }
+.app .sketchizi-tool-options-dock .sk-tool-opacity-precision { width: 20px !important; min-width: 20px !important; height: 26px !important; min-height: 26px !important; padding: 0 !important; }
+.app .sketchizi-tool-options-dock .sk-tool-opacity-popover {
+  position: absolute; right: 4px; bottom: calc(100% + 10px); z-index: 90;
+  display: flex; align-items: center; gap: 10px; width: 190px; padding: 12px;
+  border: 1px solid rgba(255,255,255,.1); border-radius: 12px;
+  background: #1b1e27; color: #eef1f8; box-shadow: 0 12px 30px rgba(0,0,0,.4);
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-popover input { width: 100%; accent-color: #a5c4fa; }
+.app .sketchizi-tool-options-dock .sk-tool-opacity-popover span { font-size: 11px; font-variant-numeric: tabular-nums; }
+.app .sk-tool-choice-menu,
+.app .sk-tool-layer-menu { z-index: 120 !important; }
+.app.theme-light .sketchizi-tool-options-dock {
+  border-color: rgba(31,41,55,.12) !important;
+  background: rgba(250,251,253,.96) !important;
+  color: #252a35 !important;
+  box-shadow: 0 12px 32px rgba(24,32,56,.18) !important;
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-dock-group {
+  border-color: rgba(31,41,55,.06) !important;
+  background: rgba(31,41,55,.045) !important;
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-color-dot { border-color: rgba(31,41,55,.24) !important; }
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-opacity-popover {
+  border-color: #e1e5ec; background: #fff; color: #252a35; box-shadow: 0 12px 30px rgba(24,32,56,.18);
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-text-size-input input { color: #252a35 !important; }
+@media (max-width: 900px) {
+  .app .sketchizi-tool-options-dock { max-width: calc(100vw - 136px) !important; gap: 3px !important; }
+  .app .sketchizi-tool-options-dock .sk-tool-dock-group { gap: 2px !important; padding-inline: 4px !important; }
+}
+@media (max-width: 760px) {
+  .app .sketchizi-tool-options-dock {
+    bottom: 12px !important; max-width: calc(100vw - 16px) !important;
+    overflow-x: auto !important; justify-content: flex-start;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .app .sketchizi-tool-options-dock::-webkit-scrollbar { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app .sketchizi-tool-options-dock * { transition: none !important; }
+}
+
+
+.app .sketchizi-tool-options-dock .sk-tool-choice-value {
+  color: inherit;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.app .sketchizi-tool-options-dock .sk-tool-dock-group {
+  animation: sk-contextual-module-in 150ms ease both;
+}
+@keyframes sk-contextual-module-in {
+  from { opacity: 0; transform: translateY(3px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (max-width: 760px) {
+  .app .sketchizi-tool-options-dock {
+    max-width: calc(100vw - 136px) !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app .sketchizi-tool-options-dock .sk-tool-dock-group { animation: none !important; }
+}
+
+
+/* Text-only editable size field and quick presets. */
+.app .sketchizi-tool-options-dock .sk-tool-text-size-input-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.app .sketchizi-tool-options-dock .sk-tool-text-size-input input {
+  width: 32px !important;
+  min-width: 32px !important;
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+.app .sketchizi-tool-options-dock .sk-tool-font-size-presets {
+  position: absolute;
+  z-index: 125;
+  left: 50%;
+  bottom: calc(100% + 9px);
+  display: grid;
+  gap: 2px;
+  min-width: 52px;
+  padding: 4px;
+  border: 1px solid var(--ui-border, rgba(255,255,255,.12));
+  border-radius: 10px;
+  background: var(--ui-surface-solid, #20232c);
+  color: var(--ui-text, #eef1f8);
+  box-shadow: 0 10px 26px rgba(0,0,0,.28);
+  transform: translateX(-50%);
+}
+.app .sketchizi-tool-options-dock .sk-tool-font-size-presets button {
+  height: 25px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.app .sketchizi-tool-options-dock .sk-tool-font-size-presets button:hover,
+.app .sketchizi-tool-options-dock .sk-tool-font-size-presets button[aria-selected="true"] {
+  background: rgba(165,196,250,.16);
+  color: #a5c4fa;
+}
+
+/* One shared opacity pill: live fill sits behind the droplet, value and chevron. */
+.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 84px;
+  min-width: 84px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 10px;
+  gap: 6px;
+  border-radius: 9999px;
+  box-sizing: border-box;
+  cursor: ew-resize;
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-fill {
+  position: absolute;
+  z-index: 0;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: inherit;
+  background: rgba(165,196,250,.16);
+  pointer-events: none;
+  transition: width 80ms linear;
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-opacity-fill {
+  background: rgba(59,130,246,.14);
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber > svg,
+.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber > span,
+.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber > button {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber > svg { width: 15px; height: 15px; }
+.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber .sk-tool-dock-opacity-value {
+  min-width: 29px;
+  font-size: 11px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber .sk-tool-opacity-precision {
+  width: 12px !important;
+  min-width: 12px !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-popover {
+  right: 0;
+  bottom: calc(100% + 8px);
+  flex-wrap: wrap;
+  width: 184px;
+  gap: 8px;
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-presets {
+  display: flex;
+  width: 100%;
+  gap: 4px;
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-presets button {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 25px;
+  padding: 0 4px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-presets button[aria-pressed="true"] {
+  border-color: #a5c4fa;
+  background: rgba(165,196,250,.16);
+  color: #a5c4fa;
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-opacity-presets button {
+  border-color: rgba(31,41,55,.14);
+}
+
+
+/* Opacity affordance: a persistent scrub track, visible thumb edge, and
+   an always-available click target for the precision popover. */
+.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber {
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  width: 96px;
+  min-width: 96px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 9999px;
+  background: rgba(0,0,0,.25);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.08);
+  color: inherit;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-opacity-scrubber {
+  border-color: rgba(31,41,55,.14);
+  background: rgba(0,0,0,.06);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.08);
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber:hover,
+.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber.is-dragging,
+.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber.is-open {
+  border-color: rgba(165,196,250,.72);
+  box-shadow: inset 0 0 0 1px rgba(165,196,250,.18), 0 0 0 2px rgba(165,196,250,.08);
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-opacity-scrubber:hover,
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-opacity-scrubber.is-dragging,
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-opacity-scrubber.is-open {
+  border-color: rgba(59,130,246,.68);
+  box-shadow: inset 0 0 0 1px rgba(59,130,246,.14), 0 0 0 2px rgba(59,130,246,.07);
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-track,
+.app .sketchizi-tool-options-dock .sk-tool-opacity-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-track {
+  z-index: 0;
+  right: 0;
+  background: rgba(0,0,0,.25);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.08);
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-opacity-track {
+  background: rgba(0,0,0,.06);
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-fill {
+  z-index: 1;
+  max-width: 100%;
+  background: rgba(165,196,250,.24);
+  transition: width 65ms linear;
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-opacity-fill {
+  background: rgba(59,130,246,.18);
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-fill::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: -1px;
+  width: 2px;
+  height: calc(100% - 10px);
+  border-radius: 2px;
+  background: #A5C4FA;
+  box-shadow: 0 0 5px rgba(165,196,250,.9), 0 0 10px rgba(165,196,250,.45);
+  transition: width 120ms ease, box-shadow 120ms ease;
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-opacity-fill::after {
+  background: #3B82F6;
+  box-shadow: 0 0 5px rgba(59,130,246,.65), 0 0 9px rgba(59,130,246,.3);
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber:hover .sk-tool-opacity-fill::after,
+.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber.is-dragging .sk-tool-opacity-fill::after {
+  width: 3px;
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber > svg,
+.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber > .sk-tool-dock-opacity-value,
+.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber > .sk-tool-opacity-chevron {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
+  pointer-events: none;
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber > svg {
+  width: 15px;
+  height: 15px;
+  margin-left: 0;
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber .sk-tool-dock-opacity-value {
+  min-width: 34px;
+  text-align: left;
+  font-size: 11px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-chevron {
+  margin-left: auto;
+  font-size: 13px;
+  line-height: 1;
+  transform: rotate(0deg);
+  transition: transform 180ms ease;
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber.is-open .sk-tool-opacity-chevron {
+  transform: rotate(180deg);
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 9px);
+  z-index: 140;
+  padding: 6px 9px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 7px;
+  background: #171a22;
+  color: #f4f6fb;
+  box-shadow: 0 5px 16px rgba(0,0,0,.24);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate(-50%, 3px);
+  transition: opacity 120ms ease, transform 120ms ease, visibility 120ms ease;
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber:hover::after,
+.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-opacity-scrubber::after {
+  border-color: rgba(31,41,55,.12);
+  background: #252a35;
+  color: #fff;
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber:focus-visible {
+  outline: 2px solid #A5C4FA;
+  outline-offset: 2px;
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-popover {
+  right: 0;
+  bottom: calc(100% + 10px);
+  z-index: 145;
+}
+
+
+/* Final capsule tokens and radial opacity gauge. */
+.app .sketchizi-tool-options-dock {
+  background: rgba(22, 24, 31, .94) !important;
+  border: 1px solid rgba(255,255,255,.09) !important;
+  box-shadow: 0 12px 32px rgba(0,0,0,.45) !important;
+  gap: 6px !important;
+  height: 46px !important;
+  min-height: 46px !important;
+  padding: 5px !important;
+  border-radius: 9999px !important;
+  bottom: 20px !important;
+  max-width: calc(100vw - 40px) !important;
+}
+.app .sketchizi-tool-options-dock .sk-tool-dock-group {
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 6px !important;
+  gap: 4px !important;
+  border-radius: 9999px !important;
+  background: rgba(255,255,255,.045) !important;
+  border: 1px solid rgba(255,255,255,.04) !important;
+}
+.app.theme-light .sketchizi-tool-options-dock {
+  background: rgba(255,255,255,.96) !important;
+  border: 1px solid rgba(15,23,42,.08) !important;
+  box-shadow: 0 10px 28px rgba(15,23,42,.09) !important;
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-dock-group {
+  background: rgba(15,23,42,.035) !important;
+  border: 1px solid rgba(15,23,42,.04) !important;
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber {
+  display: inline-flex !important;
+  flex: 0 0 auto !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  width: auto !important;
+  min-width: 96px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 10px !important;
+  gap: 7px !important;
+  overflow: visible !important;
+  border-radius: 9999px !important;
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-ring {
+  display: block;
+  flex: 0 0 20px !important;
+  width: 20px !important;
+  height: 20px !important;
+  overflow: visible;
+  color: #A5C4FA;
+  pointer-events: none;
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-ring-track {
+  stroke: rgba(255,255,255,.2);
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-ring-progress {
+  stroke: #A5C4FA;
+  transition: stroke-dashoffset 90ms linear;
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-ring-drop {
+  fill: currentColor;
+  stroke: none;
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-opacity-ring {
+  color: var(--accent-bright);
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-opacity-ring-track {
+  stroke: rgba(15,23,42,.18);
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-opacity-ring-progress {
+  stroke: var(--accent-bright);
+}
+.app .sketchizi-tool-options-dock .sk-tool-dock-opacity-value {
+  flex: 0 0 auto !important;
+  min-width: 32px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  text-align: left !important;
+  font-variant-numeric: tabular-nums !important;
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-chevron {
+  flex: 0 0 auto;
+  margin-left: auto;
+  font-size: 13px;
+  line-height: 1;
+  transition: transform 180ms ease;
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber.is-open .sk-tool-opacity-chevron {
+  transform: rotate(180deg);
+}
+.app .sketchizi-tool-options-dock .sk-tool-opacity-popover {
+  right: 7px !important;
+  bottom: calc(100% + 10px) !important;
+}
+@media (max-width: 760px) {
+  .app .sketchizi-tool-options-dock {
+    bottom: 20px !important;
+    max-width: calc(100vw - 24px) !important;
+  }
+}
+
+
+/* Final control dimensions from the modular tool matrix. */
+.app .sketchizi-tool-options-dock .sk-tool-text-size-input input {
+  width: 30px !important;
+  min-width: 30px !important;
+  text-align: right !important;
+}
+.app .sketchizi-tool-options-dock .sk-tool-dock-group[aria-label="Color & fill"] .sk-tool-option-button,
+.app .sketchizi-tool-options-dock .sk-tool-dock-group[aria-label="Fill style"] .sk-tool-option-button {
+  width: 26px !important;
+  min-width: 26px !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 !important;
+  border-radius: 7px !important;
+}
+.app .sketchizi-tool-options-dock .sk-tool-choice-trigger {
+  min-height: 28px !important;
+  height: 28px !important;
+}
+
+.app .sketchizi-tool-options-dock .sk-tool-arrowhead-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+
+/* Enter/exit animation lives in hud-capsules.css. */
+
+/* ------------------------------------------------------------------------
+   Colour swatches: true colour on hover, tactile scale, crisp selection ring.
+   Root cause of the old "muddy" hover: the generic
+   `.sketchizi-tool-options-dock button:hover { background: rgba(255,255,255,.08) !important }`
+   and `button.is-active { background: #2b2e3b !important }` rules replaced the
+   dot's own `background: var(--tool-color)`. Dots now pin their background and
+   never receive a filter, opacity change or overlay.
+   ------------------------------------------------------------------------ */
+.app .sketchizi-tool-options-dock {
+  --sk-swatch-surface: #1c1f26;
+  --sk-swatch-halo: rgba(255, 255, 255, 0.28);
+  --sk-swatch-ring: var(--accent-bright);
+}
+.app.theme-light .sketchizi-tool-options-dock {
+  --sk-swatch-surface: #ffffff;
+  --sk-swatch-halo: rgba(15, 23, 42, 0.16);
+  --sk-swatch-ring: var(--accent-bright);
+}
+
+.app .sketchizi-tool-options-dock button.sk-tool-color-dot {
+  position: relative;
+  z-index: 0;
+  margin: 0 2px !important;
+  background: var(--tool-color) !important;
+  background-color: var(--tool-color) !important;
+  filter: none !important;
+  opacity: 1 !important;
+  transform: scale(1);
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease !important;
+}
+.app .sketchizi-tool-options-dock button.sk-tool-color-dot:hover,
+.app .sketchizi-tool-options-dock button.sk-tool-color-dot:focus-visible {
+  background: var(--tool-color) !important;
+  background-color: var(--tool-color) !important;
+  filter: none !important;
+  opacity: 1 !important;
+  transform: scale(1.18) !important;
+  box-shadow: 0 0 0 2px var(--sk-swatch-halo) !important;
+  z-index: 2;
+}
+.app .sketchizi-tool-options-dock button.sk-tool-color-dot.is-active,
+.app .sketchizi-tool-options-dock button.sk-tool-color-dot[aria-pressed="true"] {
+  background: var(--tool-color) !important;
+  background-color: var(--tool-color) !important;
+  color: inherit !important;
+  transform: scale(1.12) !important;
+  box-shadow: 0 0 0 2px var(--sk-swatch-surface), 0 0 0 4px var(--sk-swatch-ring) !important;
+  z-index: 1;
+}
+.app .sketchizi-tool-options-dock button.sk-tool-color-dot.is-active:not(:focus-visible),
+.app .sketchizi-tool-options-dock button.sk-tool-color-dot[aria-pressed="true"]:not(:focus-visible) {
+  outline: none !important;
+}
+/* Selected + hovered keeps the ring and grows to the hover size. */
+.app .sketchizi-tool-options-dock button.sk-tool-color-dot.is-active:hover,
+.app .sketchizi-tool-options-dock button.sk-tool-color-dot[aria-pressed="true"]:hover {
+  transform: scale(1.18) !important;
+  box-shadow: 0 0 0 2px var(--sk-swatch-surface), 0 0 0 4px var(--sk-swatch-ring) !important;
+  z-index: 3;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app .sketchizi-tool-options-dock button.sk-tool-color-dot { transition: none !important; }
+}
+
+/* Custom colour picker pill: shows the active custom colour, or a rainbow
+   badge when the current colour is one of the presets. */
+.app .sketchizi-tool-options-dock .sk-tool-color-swatch.is-rainbow {
+  background: conic-gradient(from 0deg, #ef4444, #f59e0b, #eab308, #22c55e, #06b6d4, #6366f1, #d946ef, #ef4444);
+}
+.app .sketchizi-tool-options-dock .sk-tool-color-control.has-custom-color {
+  border-color: var(--sk-swatch-ring) !important;
+}
+.app .sketchizi-tool-options-dock .sk-tool-color-control:hover,
+.app .sketchizi-tool-options-dock .sk-tool-color-control:focus-within {
+  border-color: var(--sk-swatch-ring) !important;
+}
+
+
+/* ==========================================================================
+   Routing popover + active states (theme-aware indigo, no dark navy box)
+
+   Root cause of the navy active box in Light theme: the generic
+   `.sketchizi-tool-options-dock button.is-active / [aria-expanded="true"]`
+   rule above paints `#2b2e3b !important` regardless of theme. These later,
+   higher-specificity rules replace it with the indigo accent tokens.
+   ========================================================================== */
+.app .sketchizi-tool-options-dock {
+  --sk-route-active-bg: color-mix(in srgb, var(--accent-bright) 20%, transparent);
+  --sk-route-active-border: color-mix(in srgb, var(--accent-bright) 45%, transparent);
+  --sk-route-active-ink: #c7d2fe;
+}
+.app.theme-light .sketchizi-tool-options-dock {
+  --sk-route-active-bg: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+  --sk-route-active-border: color-mix(in srgb, var(--accent-primary) 35%, transparent);
+  --sk-route-active-ink: var(--accent-primary);
+}
+.app .sketchizi-tool-options-dock button.sk-tool-option-button.is-active,
+.app .sketchizi-tool-options-dock button.sk-tool-layer-trigger.is-active,
+.app .sketchizi-tool-options-dock button.sk-tool-choice-trigger[aria-expanded="true"] {
+  background: var(--sk-route-active-bg) !important;
+  border-color: var(--sk-route-active-border) !important;
+  color: var(--sk-route-active-ink) !important;
+  box-shadow: none !important;
+}
+
+/* Portaled menus live on <body>, so theme is detected with :has(). */
+body {
+  --sk-route-menu-active-bg: color-mix(in srgb, var(--accent-bright) 20%, transparent);
+  --sk-route-menu-active-border: color-mix(in srgb, var(--accent-bright) 45%, transparent);
+  --sk-route-menu-active-ink: #c7d2fe;
+}
+body:has(.app.theme-light) {
+  --sk-route-menu-active-bg: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+  --sk-route-menu-active-border: color-mix(in srgb, var(--accent-primary) 35%, transparent);
+  --sk-route-menu-active-ink: var(--accent-primary);
+}
+.sk-tool-choice-menu .sk-tool-choice-option.is-selected,
+.sk-tool-choice-menu .sk-tool-choice-option[aria-checked="true"] {
+  background: var(--sk-route-menu-active-bg) !important;
+  border-color: var(--sk-route-menu-active-border) !important;
+  color: var(--sk-route-menu-active-ink) !important;
+}
+
+/* Routing popover: 2x2 cards wide enough for "Rounded Elbow", wrapping
+   cleanly onto two lines instead of ellipsizing. */
+.sk-tool-choice-menu[data-kind="line-geometry"] {
+  grid-template-columns: repeat(2, minmax(84px, 1fr));
+  width: min(204px, calc(100vw - 16px));
+}
+.sk-tool-choice-menu[data-kind="line-geometry"] .sk-tool-choice-option {
+  min-width: 84px;
+  padding: 10px 8px;
+}
+.sk-tool-choice-menu[data-kind="line-geometry"] .sk-tool-choice-option-label {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.2;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.sk-tool-choice-menu[data-kind="line-geometry"] .sk-tool-choice-option-glyph {
+  width: 40px;
+}
+
+/* Swap-ends button in the arrowhead pair (dock) and contextual toolbar. */
+.app .sketchizi-tool-options-dock .sk-tool-arrowhead-swap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+.app .sketchizi-tool-options-dock .sk-tool-arrowhead-swap svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.app .sketchizi-tool-options-dock .sk-tool-arrowhead-swap:hover,
+.app .sketchizi-tool-options-dock .sk-tool-arrowhead-swap:focus-visible {
+  background: var(--sk-route-active-bg) !important;
+  border-color: var(--sk-route-active-border) !important;
+  color: var(--sk-route-active-ink) !important;
+  outline: 0;
+}
+.app .contextual-formatting-toolbar .format-arrowhead-swap {
+  min-width: 30px;
+  font-size: 15px;
+  line-height: 1;
+}
+
+
+/* Align & Arrange — minimalist selection dock trigger and body-level popover. */
+.app .sketchizi-tool-options-dock .sk-tool-dock-divider {
+  display: block;
+  flex: 0 0 1px;
+  width: 1px;
+  height: 24px;
+  margin: 0 3px;
+  background: var(--sk-color-border, rgba(148, 163, 184, .28));
+}
+.app .sketchizi-tool-options-dock .sk-tool-align-control {
+  display: inline-flex;
+  align-items: center;
+}
+.app .sketchizi-tool-options-dock .sk-tool-align-trigger {
+  box-sizing: border-box;
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: var(--sk-color-text, currentColor);
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+.app .sketchizi-tool-options-dock .sk-tool-align-trigger:hover,
+.app .sketchizi-tool-options-dock .sk-tool-align-trigger:focus-visible {
+  color: inherit;
+  background: rgba(148, 163, 184, .14);
+  outline: none;
+}
+.app .sketchizi-tool-options-dock .sk-tool-align-trigger.is-active {
+  color: var(--sk-color-text, currentColor);
+  background: rgba(148, 163, 184, .18);
+}
+.sk-tool-align-popover {
+  z-index: 1000;
+  width: 320px;
+  max-width: calc(100vw - 16px);
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid var(--sk-color-border, rgba(148, 163, 184, .28));
+  border-radius: 14px;
+  color: var(--sk-color-text, #e2e8f0);
+  background: var(--sk-color-surface, #17212b);
+  box-shadow: 0 16px 48px rgba(2, 6, 23, .28), 0 2px 8px rgba(2, 6, 23, .14);
+  transform: translateX(-50%);
+  transform-origin: bottom center;
+  animation: sk-tool-align-in .14s ease-out both;
+}
+.sk-tool-align-popover.is-closing { animation: sk-tool-align-out .13s ease-in both; }
+body:has(.app.theme-light) .sk-tool-align-popover {
+  --sk-color-text: #1e293b;
+  --sk-color-text-secondary: #64748b;
+  --sk-color-surface: #ffffff;
+  --sk-color-surface-soft: rgba(148, 163, 184, .07);
+  --sk-color-border: rgba(148, 163, 184, .28);
+}
+.sk-tool-align-section + .sk-tool-align-section {
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px solid var(--sk-color-border, rgba(148, 163, 184, .2));
+}
+.sk-tool-align-heading {
+  margin: 0 0 8px;
+  color: var(--sk-color-text-secondary, #94a3b8);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .075em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+.sk-tool-align-layout-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.sk-tool-align-layout-grid button {
+  display: flex;
+  min-width: 0;
+  min-height: 43px;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border: 1px solid var(--sk-color-border, rgba(148, 163, 184, .2));
+  border-radius: 9px;
+  color: inherit;
+  background: var(--sk-color-surface-soft, rgba(148, 163, 184, .07));
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+}
+.sk-tool-align-layout-grid button:hover,
+.sk-tool-align-edge-grid button:hover {
+  color: inherit;
+  border-color: rgba(148, 163, 184, .4);
+  background: rgba(148, 163, 184, .14);
+}
+.sk-tool-align-layout-grid svg {
+  flex: 0 0 29px;
+  width: 29px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.55;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sk-tool-align-edge-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.sk-tool-align-edge-grid button {
+  display: flex;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--sk-color-border, rgba(148, 163, 184, .2));
+  border-radius: 8px;
+  color: inherit;
+  background: var(--sk-color-surface-soft, rgba(148, 163, 184, .07));
+  cursor: pointer;
+}
+.sk-tool-align-edge-grid svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@keyframes sk-tool-align-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(5px) scale(.985); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
+@keyframes sk-tool-align-out {
+  from { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+  to { opacity: 0; transform: translateX(-50%) translateY(4px) scale(.985); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk-tool-align-popover, .sk-tool-align-popover.is-closing { animation: none; }
+}

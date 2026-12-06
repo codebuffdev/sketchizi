@@ -1,0 +1,17 @@
+/*
+ * Zen Mode, bottom-right corner: only our circular Zen toggle (.sk-zen-pill inside .sk-hud-dock) is shown.
+ * Excalidraw's own "Exit zen mode" pill is hidden, so nothing shares the corner and the dock never has to
+ * shift: it stays anchored at the same right/bottom edge whether zenModeEnabled is on or off.
+ * (Selectors are limited to the exit button itself: Excalidraw also puts `.zen-mode-transition` on its
+ * footer/panel wrappers, which must not be hidden outside Zen.)
+ */
+.excalidraw .disable-zen-mode,
+.excalidraw .disable-zen-mode.zen-mode-transition,
+.excalidraw button[aria-label="Exit zen mode"] {
+  display: none !important;
+}
+
+/* Fixed anchor: no horizontal translate, in or out of Zen. */
+.app .sk-hud-dock {
+  translate: none;
+}

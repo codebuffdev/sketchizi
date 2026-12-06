@@ -1,0 +1,20 @@
+/* System Design palette (sidebar): category headers, live count and tinted 24px icon badges.
+   Lives outside .sd-root, so every colour is defined here. Tints are translucent so they work on light and dark panels. */
+.sd-pal-badge { --pal-rgb: 100, 116, 139; display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box;
+  width: 24px; height: 24px; border-radius: 6px; color: rgb(var(--pal-rgb)); background: rgba(var(--pal-rgb), .14); border: 1px solid rgba(var(--pal-rgb), .42); }
+.sd-pal-badge .sd-icon { display: block; }
+.sd-pal-badge.is-sky { --pal-rgb: 14, 165, 233; } .sd-pal-badge.is-emerald { --pal-rgb: 16, 185, 129; } .sd-pal-badge.is-amber { --pal-rgb: 245, 158, 11; }
+.sd-pal-badge.is-teal { --pal-rgb: 20, 184, 166; } .sd-pal-badge.is-orange { --pal-rgb: 249, 115, 22; } .sd-pal-badge.is-rose { --pal-rgb: 244, 63, 94; } .sd-pal-badge.is-slate { --pal-rgb: 100, 116, 139; }
+
+.sk-pal-count { letter-spacing: .08em; font-weight: 700; }
+.sk-pal-count b { margin-left: 4px; font-variant-numeric: tabular-nums; }
+.sk-pal-scroll { height: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 2px; }
+.sk-pal-group { --pal-rgb: 100, 116, 139; margin: 0 0 6px; }
+.sk-pal-group.is-sky { --pal-rgb: 14, 165, 233; } .sk-pal-group.is-emerald { --pal-rgb: 16, 185, 129; } .sk-pal-group.is-amber { --pal-rgb: 245, 158, 11; }
+.sk-pal-group.is-teal { --pal-rgb: 20, 184, 166; } .sk-pal-group.is-orange { --pal-rgb: 249, 115, 22; } .sk-pal-group.is-rose { --pal-rgb: 244, 63, 94; }
+.sk-pal-heading { display: flex; align-items: center; justify-content: space-between; margin: 0; padding: 6px 4px 4px; font-size: 10px; font-weight: 700; letter-spacing: .1em;
+  color: rgb(var(--pal-rgb)); border-bottom: 1px solid rgba(var(--pal-rgb), .28); backdrop-filter: blur(6px); }
+.sk-pal-heading em { font-style: normal; font-weight: 600; opacity: .8; font-variant-numeric: tabular-nums; }
+/* The group grids must not scroll on their own: the whole palette scrolls. */
+.app .library-panel-redesign.sk-icon-panel .sk-pal-scroll .sk-icon-grid { overflow: visible !important; max-height: none !important; height: auto !important; flex: none !important; }
+.app .library-panel-redesign.sk-icon-panel .sk-pal-scroll .sk-icon-stage { background: transparent !important; border: 0 !important; width: 26px !important; flex-basis: 26px !important; }

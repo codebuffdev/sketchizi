@@ -1,0 +1,186 @@
+/* Workspace hamburger menu: decluttered 304px popover.
+   Loaded last (imported by HamburgerAppearanceBlock) and scoped with a tripled
+   .dropdown-menu class so it out-ranks the earlier layered drawer rules.
+   Single-layer hairlines, no box-in-box borders, no right-edge clipping. */
+
+/* ---------- Tokens ---------- */
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) {
+  --sk-bg: rgba(255, 255, 255, 0.98);
+  --sk-border: rgba(226, 232, 240, 0.9);
+  --sk-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.1), 0 8px 10px -6px rgba(15, 23, 42, 0.1);
+  --sk-text: #1e293b;
+  --sk-muted: #94a3b8;
+  --sk-muted-strong: #64748b;
+  --sk-hairline: rgba(226, 232, 240, 0.9);
+  --sk-tile-bg: rgba(248, 250, 252, 0.8);
+  --sk-tile-border: rgba(226, 232, 240, 0.8);
+  --sk-tile-border-hover: rgba(203, 213, 225, 1);
+  --sk-hover: rgba(241, 245, 249, 0.9);
+  --sk-chip: rgba(241, 245, 249, 0.9);
+  --sk-icon-bg: rgba(241, 245, 249, 1);
+  --sk-amber-bg: #fffbeb;
+  --sk-amber-fg: #d97706;
+  --sk-rose: #dc2626;
+  --sk-rose-bg: #fef2f2;
+  --sk-nav-active-bg: #0f172a;
+  --sk-nav-active-border: #0f172a;
+  --sk-nav-active-text: #fff;
+}
+html[data-sketchizi-theme="dark"] body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) {
+  --sk-bg: rgba(22, 23, 27, 0.98);
+  --sk-border: rgba(255, 255, 255, 0.1);
+  --sk-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
+  --sk-text: #e5e5e5;
+  --sk-muted: #737373;
+  --sk-muted-strong: #a3a3a3;
+  --sk-hairline: rgba(255, 255, 255, 0.07);
+  --sk-tile-bg: rgba(255, 255, 255, 0.025);
+  --sk-tile-border: rgba(255, 255, 255, 0.07);
+  --sk-tile-border-hover: rgba(255, 255, 255, 0.14);
+  --sk-hover: rgba(255, 255, 255, 0.05);
+  --sk-chip: rgba(255, 255, 255, 0.04);
+  --sk-icon-bg: rgba(255, 255, 255, 0.06);
+  --sk-amber-bg: rgba(245, 158, 11, 0.15);
+  --sk-amber-fg: #fbbf24;
+  --sk-rose: #f87171;
+  --sk-rose-bg: rgba(239, 68, 68, 0.1);
+  --sk-nav-active-bg: rgba(255, 255, 255, 0.09);
+  --sk-nav-active-border: rgba(255, 255, 255, 0.2);
+  --sk-nav-active-text: #fff;
+}
+
+/* ---------- Shell: 304px, p-3.5, space-y-3 ---------- */
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) {
+  width: 304px !important;
+  max-width: calc(100vw - 2.5rem) !important;
+  padding: 14px !important;
+  border-radius: 16px !important;
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  overflow-x: hidden !important;
+}
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) > .dropdown-menu-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 0 !important;
+}
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) [data-sketchizi-custom-menu-block],
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-recent-files-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) hr,
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-drawer-divider { display: none !important; }
+@media (max-width: 620px) {
+  html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) {
+    width: 304px !important;
+    max-width: calc(100vw - 2.5rem) !important;
+  }
+}
+
+/* ---------- 1. Header ---------- */
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-drawer-head {
+  padding: 0 2px; margin: 0;
+}
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-drawer-head .sketchizi-native-settings-title {
+  color: var(--sk-muted) !important; font-size: 10px !important; font-weight: 700 !important; letter-spacing: 0.1em !important;
+}
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-drawer-tag {
+  padding: 2px 8px; border: 1px solid var(--sk-tile-border); border-radius: 6px;
+  background: var(--sk-chip); color: var(--sk-muted-strong);
+  font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
+}
+
+/* ---------- 2. Primary navigation: 2x2, full labels ---------- */
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-ws-tiles { gap: 8px; padding: 0; }
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-ws-tile {
+  height: 40px; padding: 0 10px; gap: 8px; border-radius: 12px !important;
+  font-size: 12px; font-weight: 600; transform: none;
+}
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-ws-tile:hover:not(:disabled) { transform: none; }
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-ws-tile-icon { border-radius: 8px; }
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-ws-tile-label {
+  flex: 1 1 auto; overflow: visible; text-overflow: clip; white-space: nowrap;
+}
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-ws-tile[aria-pressed="true"],
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-ws-tile[data-active="true"] {
+  background: var(--sk-nav-active-bg) !important; border-color: var(--sk-nav-active-border) !important; color: var(--sk-nav-active-text) !important;
+}
+
+/* ---------- 3. Collapsible file lists ---------- */
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-file-menu-recents {
+  display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 10px 0 0;
+  border-top: 1px solid var(--sk-hairline) !important;
+}
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-sec-toggle {
+  display: flex; align-items: center; gap: 6px; width: 100%; padding: 6px 8px; border-radius: 8px;
+  font-size: 12px; font-weight: 500;
+}
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-sec-count {
+  margin-left: auto; min-width: 0; height: auto; padding: 2px 6px; border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; font-weight: 500; line-height: 1.3;
+}
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-sec-tag { display: none !important; }
+
+/* ---------- 4. Appearance ---------- */
+html body .ska {
+  display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 10px 0 0;
+  border-top: 1px solid var(--sk-hairline); border-bottom: 0;
+}
+html body .ska-head { padding: 0 2px; min-height: 18px; }
+html body .ska-title { font-size: 12px; font-weight: 600; }
+html body .ska .ska-head-actions { display: inline-flex; align-items: center; gap: 8px; }
+html body .ska .ska-saved { display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 500; color: #10b981; }
+html body .ska .ska-saved.is-pulse { animation: ska-pulse 1.2s ease-out; }
+html body .ska .ska-reset { padding: 0 !important; font-size: 11px; font-weight: 500; color: #059669 !important; }
+html[data-sketchizi-theme="dark"] body .ska .ska-reset, html body .ska[data-dark="true"] .ska-reset { color: #34d399 !important; }
+html body .ska .ska-reset.is-active:hover { background: transparent !important; text-decoration: underline; }
+
+html body .ska .ska-modes { gap: 4px; height: auto; padding: 4px; border-radius: 12px; }
+html body .ska .ska-modes button { height: 28px; border-radius: 8px !important; font-size: 11px; font-weight: 600; gap: 4px; }
+html body .ska .ska-modes button[aria-pressed="true"] { background: var(--sk-nav-active-bg) !important; border-color: var(--sk-nav-active-border) !important; color: #fff !important; box-shadow: none; }
+html body .ska[data-dark="false"] .ska-modes button[aria-pressed="true"] { background: #0f172a !important; border-color: #0f172a !important; color: #fff !important; box-shadow: none; }
+
+/* No outer wrapper box: swatches sit directly on the drawer surface. */
+html body .ska .ska-bar { gap: 6px; padding: 2px 0 0; border: 0; border-radius: 0; background: transparent; }
+html body .ska .ska-swatches { gap: 6px; flex: 1 1 auto; min-width: 0; }
+html body .ska .ska-swatch { width: 20px; height: 20px; border-radius: 50% !important; border: 1px solid rgba(128, 138, 160, 0.4) !important; }
+html body .ska .ska-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--sk-bg, #16171b), 0 0 0 4px #10b981; }
+html body .ska .ska-picker { border-style: solid; }
+html body .ska .ska-hex {
+  width: 68px; height: 24px; padding: 0 6px !important; border-radius: 8px !important;
+  font: 500 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center; flex: none;
+}
+
+/* ---------- 5. Footer: borderless action rows ---------- */
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-community-section {
+  margin: 0 !important; padding: 8px 0 0 !important; border-top: 1px solid var(--sk-hairline) !important;
+}
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-community-cards { gap: 2px; padding: 0; }
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-community-card {
+  width: 100%; box-sizing: border-box; gap: 10px; padding: 6px 8px !important;
+  border: 0 !important; border-radius: 12px !important; background: transparent !important;
+  font-size: 12px !important; font-weight: 500;
+}
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-community-card:hover { background: var(--sk-hover) !important; }
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-community-card > .sketchizi-card-badge {
+  flex: 0 0 24px; width: 24px; height: 24px; border-radius: 8px;
+}
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-card-trail { display: inline-flex; }
+
+/* Destructive reset: one hairline above, full-width hover row. */
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .dropdown-menu-item {
+  width: 100% !important; margin: 0 !important; padding: 6px 8px !important; gap: 10px; border-radius: 12px !important;
+  font-size: 12px; font-weight: 500;
+}
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .dropdown-menu-item[data-sketchizi-util="reset"] {
+  position: relative; margin-top: 8px !important; border-top: 0 !important; border-radius: 12px !important;
+}
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .dropdown-menu-item[data-sketchizi-util="reset"]::before {
+  content: ""; position: absolute; left: 0; right: 0; top: -5px; height: 1px; background: var(--sk-hairline);
+}
+html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .dropdown-menu-item[data-sketchizi-util="reset"]:hover { background: var(--sk-rose-bg) !important; }
