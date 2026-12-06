@@ -46,17 +46,6 @@ export function stickyPalette(color, theme = "light") {
   return { id: entry.id, label: entry.label, fill: dark ? entry.fillDark : entry.fill, edge: dark ? entry.edgeDark : entry.edge, ink: dark ? entry.inkDark : entry.ink, swatch: entry.swatch };
 }
 
-/** Markdown card surface tints (null = the theme default surface). */
-export const MARKDOWN_TINTS = Object.freeze({
-  none: Object.freeze({ id: "none", label: "Default" }),
-  emerald: Object.freeze({ id: "emerald", label: "Emerald", light: "rgba(16, 185, 129, 0.12)", dark: "rgba(16, 185, 129, 0.16)", swatch: "#10B981" }),
-  sky: Object.freeze({ id: "sky", label: "Sky", light: "rgba(56, 160, 230, 0.13)", dark: "rgba(56, 160, 230, 0.18)", swatch: "#38A0E6" }),
-  amber: Object.freeze({ id: "amber", label: "Amber", light: "rgba(245, 200, 75, 0.2)", dark: "rgba(245, 200, 75, 0.15)", swatch: "#F5C84B" }),
-  slate: Object.freeze({ id: "slate", label: "Slate", light: "rgba(100, 116, 139, 0.14)", dark: "rgba(148, 163, 184, 0.14)", swatch: "#94A3B8" }),
-});
-export const MARKDOWN_TINT_IDS = Object.freeze(Object.keys(MARKDOWN_TINTS));
-export const normalizeMarkdownTint = (value) => (MARKDOWN_TINT_IDS.includes(value) ? value : "none");
-
 /** Font families offered by the sticky / markdown toolbar (the card is a bitmap, so these are real CSS stacks). */
 export const SPATIAL_FONTS = Object.freeze({
   sans: Object.freeze({ id: "sans", label: "Sans", stack: "Inter, 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif" }),
@@ -123,7 +112,6 @@ export function normalizeMarkdownVariantData(data = {}) {
   return {
     variant,
     stickyColor: sticky ? normalizeStickyColor(data.stickyColor) : undefined,
-    surfaceTint: sticky ? undefined : normalizeMarkdownTint(data.surfaceTint),
     fontFamily: normalizeSpatialFont(data.fontFamily),
     fontSize: clampSpatialFontSize(data.fontSize, sticky ? SPATIAL_FONT_SIZE.stickyDefault : SPATIAL_FONT_SIZE.markdownDefault),
     textAlign: normalizeSpatialAlign(data.textAlign),

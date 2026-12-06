@@ -186,7 +186,7 @@ export default function BelowTextFloatingToolbar({ apiRef, canvasRootRef, canvas
     const data = s ? s.data : readMarkdownBox(element);
     const style = resolveMarkdownStyle(data);
     const formats = s?.getFormats ? s.getFormats() : {};
-    return { ...style, surfaceTint: style.surfaceTint, theme: canvasTheme, formats };
+    return { ...style, boxPreset: data.style?.preset || "card", theme: canvasTheme, formats };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subject?.source, subject?.variant, subject?.session, subject?.element, canvasRevision, canvasTheme, copied, session]);
 
@@ -295,7 +295,7 @@ export default function BelowTextFloatingToolbar({ apiRef, canvasRootRef, canvas
       "font-size-dec": () => ({ fontSize: resolveMarkdownStyle(s ? s.data : readMarkdownBox(element)).fontSize - 1 }),
       "font-size-inc": () => ({ fontSize: resolveMarkdownStyle(s ? s.data : readMarkdownBox(element)).fontSize + 1 }),
       align: () => ({ textAlign: value }),
-      tint: () => ({ surfaceTint: value }),
+      surface: () => ({ style: { ...(element ? readMarkdownBox(element).style : {}), preset: value } }),
       "sticky-color": () => ({ stickyColor: value }),
     }[id];
     if (stylePatch) {

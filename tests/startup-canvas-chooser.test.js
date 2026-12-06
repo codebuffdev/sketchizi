@@ -7,12 +7,13 @@ const chooserCss = await readFile(new URL("../src/styles/startup-canvas-chooser.
 
 test("Start with chooser exposes all five primary workspace options", () => {
   for (const label of ["Infinity", "Pages", "Todo", "System Design", "Storyboards"]) {
-    assert.match(appSource, new RegExp(`<span>${label}</span>`), `missing ${label} option`);
+    assert.match(appSource, new RegExp(`label: "${label}"`), `missing ${label} option`);
   }
-  assert.match(appSource, /chooseStartupCanvas\("system-design"\)/);
-  assert.match(chooserCss, /Architect systems, simulate load & export stacks\./);
-  assert.match(appSource, /chooseStartupCanvas\("storyboards"\)/);
-  assert.match(chooserCss, /Sequence multi-frame boards & step-by-step walkthroughs\./);
+  assert.match(appSource, /mode: "system-design"/);
+  assert.match(appSource, /onClick=\{\(\) => chooseStartupCanvas\(choice\.mode\)\}/);
+  assert.match(appSource, /Architect systems, simulate load & export stacks\./);
+  assert.match(appSource, /mode: "storyboards"/);
+  assert.match(appSource, /Sequence multi-frame boards & step-by-step walkthroughs\./);
 });
 
 test("System Design startup choice closes the chooser and opens the active workspace", () => {
@@ -52,7 +53,7 @@ test("welcome card docks a Developer status bar: storage readout, BYODB tagline 
   }
   // The trigger opens the Custom Postgres drawer, and the 5-card grid + 2-button file row are untouched.
   assert.match(appSource, /className="startup-canvas-devbar-cta" onClick=\{\(\) => setByodbModalOpen\(true\)\}/);
-  assert.equal((appSource.match(/className="startup-canvas-option startup-canvas-option-wide"/g) || []).length, 2);
+  assert.equal((appSource.match(/startup-canvas-option startup-canvas-option-wide/g) || []).length, 2);
   assert.match(chooserCss, /\.startup-canvas-devbar \{[^}]*background: #131519/);
   assert.match(chooserCss, /\.startup-canvas-devbar \{[^}]*border-top: 1px solid rgba\(255, 255, 255, \.07\)/);
   assert.match(chooserCss, /width: min\(920px/);
@@ -60,9 +61,17 @@ test("welcome card docks a Developer status bar: storage readout, BYODB tagline 
 
   const { deriveWelcomeDevFooter, endpointPortLabel } = await import("../src/features/workspace/welcomeDevFooter.js");
   const local = deriveWelcomeDevFooter({ mode: "local_browser", url: "" });
-  assert.deepEqual(local, { connected: false, dot: "off", storage: "Local Browser Storage", tagline: "Go limitless with BYODB", cta: "Configure Dev Mode", badge: null });
+  assert.deepEqual(local, { connected: false, dot: "off", storage: "Local Browser Storage", tagline: "Go limitless with BYODB", cta: "Configure Dev Mode", badge: null, openRemote: { label: "Open Cloud File", hint: "Browse your Cloud Workspace", icon: "cloud" } });
   const on = deriveWelcomeDevFooter({ mode: "custom_postgres", url: "http://localhost:8090" });
-  assert.deepEqual(on, { connected: true, dot: "on", storage: "Custom Postgres (:8090)", tagline: "Go limitless with BYODB", cta: "Manage Dev Mode", badge: "Postgres :8090 Active" });
+  assert.deepEqual(on, { connected: true, dot: "on", storage: "Custom Postgres (:8090)", tagline: "Go limitless with BYODB", cta: "Manage Dev Mode", badge: "Postgres :8090 Active", openRemote: { label: "Open Dev Storage", hint: "Browse Postgres :8090", icon: "database" } });
   assert.equal(deriveWelcomeDevFooter({ mode: "custom_postgres", url: "" }).storage, "Custom Postgres", "external URI has no sidecar port");
   assert.equal(endpointPortLabel("localhost:9000/"), ":9000");
+});
+
+test("Open Cloud File becomes Open Dev Storage while Developer Mode is connected", async () => {
+  assert.match(appSource, /welcomeDev\.openRemote\.label/);
+  assert.match(appSource, /is-dev-storage/);
+  const { deriveWelcomeDevFooter } = await import("../src/features/workspace/welcomeDevFooter.js");
+  assert.equal(deriveWelcomeDevFooter({ mode: "neon_cloud" }).openRemote.label, "Open Cloud File");
+  assert.equal(deriveWelcomeDevFooter({ mode: "custom_postgres", url: "" }).openRemote.label, "Open Dev Storage");
 });

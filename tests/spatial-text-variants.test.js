@@ -110,7 +110,7 @@ test("markdown: legacy data (no style keys) is unchanged and keeps its file id",
   const legacy = { v: 1, source: "# Hi", theme: "dark", width: 380 };
   assert.deepEqual(normalizeMarkdownBoxData(legacy), legacy);
   assert.deepEqual(markdownStyleFields({}), {});
-  assert.equal(markdownBoxFileId({ ...legacy }), markdownBoxFileId({ ...legacy, fontFamily: "sans", fontSize: 15, textAlign: "left", surfaceTint: "none" }));
+  assert.equal(markdownBoxFileId({ ...legacy }), markdownBoxFileId({ ...legacy, fontFamily: "sans", fontSize: 15, textAlign: "left" }));
 });
 
 test("sticky: variant, colour and style persist; defaults for a sticky are not stored", () => {
@@ -122,47 +122,42 @@ test("sticky: variant, colour and style persist; defaults for a sticky are not s
   assert.notEqual(markdownBoxFileId({ source: "x", variant: "sticky", stickyColor: "sky" }), markdownBoxFileId({ source: "x", variant: "sticky", stickyColor: "amber" }));
 });
 
-test("markdown tint is stored only for markdown cards, never for stickies", () => {
-  assert.equal(normalizeMarkdownBoxData({ source: "x", surfaceTint: "emerald" }).surfaceTint, "emerald");
-  assert.equal(normalizeMarkdownBoxData({ source: "x", variant: "sticky", surfaceTint: "emerald" }).surfaceTint, undefined);
-});
-
 test("sticky layout: tinted surface from the chosen colour, peel corner, roomy padding, minimum height", () => {
-  const layout = layoutMarkdownBox(fakeCtx(), "hi", { width: 240, theme: "light", style: { variant: "sticky", stickyColor: "emerald" } });
-  assert.equal(layout.surface.kind, "sticky");
-  assert.equal(layout.surface.fill, "#BDEFD8");
-  assert.ok(layout.surface.peel > 0);
+  const layout = layoutMarkdownBox(fakeCtx(), "hi", { width: 240, theme: "light", text: { variant: "sticky", stickyColor: "emerald" } });
+  assert.equal(layout.box.preset, "sticky");
+  assert.equal(layout.box.surface, "#BDEFD8");
+  assert.ok(layout.box.peel > 0);
   assert.ok(layout.height >= 128);
-  assert.ok(layout.pad.x >= 18);
-  const dark = layoutMarkdownBox(fakeCtx(), "hi", { width: 240, theme: "dark", style: { variant: "sticky", stickyColor: "emerald" } });
-  assert.notEqual(dark.surface.fill, layout.surface.fill);
+  assert.ok(layout.box.paddingX >= 18);
+  const dark = layoutMarkdownBox(fakeCtx(), "hi", { width: 240, theme: "dark", text: { variant: "sticky", stickyColor: "emerald" } });
+  assert.notEqual(dark.box.surface, layout.box.surface);
 });
 
 test("sticky layout: height grows with content (no clipping)", () => {
   const style = { variant: "sticky", stickyColor: "amber" };
-  const short = layoutMarkdownBox(fakeCtx(), "hi", { width: 200, style });
-  const long = layoutMarkdownBox(fakeCtx(), Array(40).fill("a long line of sticky note text").join("\n\n"), { width: 200, style });
+  const short = layoutMarkdownBox(fakeCtx(), "hi", { width: 200, text: style });
+  const long = layoutMarkdownBox(fakeCtx(), Array(40).fill("a long line of sticky note text").join("\n\n"), { width: 200, text: style });
   assert.ok(long.height > short.height * 3);
 });
 
 test("markdown layout: font size scales rows; alignment applies to paragraphs; plain markdown stays identical", () => {
   const plain = layoutMarkdownBox(fakeCtx(), "hello", { width: 380 });
-  const sameDefaults = layoutMarkdownBox(fakeCtx(), "hello", { width: 380, style: { fontSize: 15, fontFamily: "sans", textAlign: "left" } });
+  const sameDefaults = layoutMarkdownBox(fakeCtx(), "hello", { width: 380, text: { fontSize: 15, fontFamily: "sans", textAlign: "left" } });
   assert.deepEqual(sameDefaults.ops, plain.ops);
-  assert.equal(plain.surface.kind, "markdown");
-  const big = layoutMarkdownBox(fakeCtx(), "hello\n\nworld", { width: 380, style: { fontSize: 30 } });
-  const small = layoutMarkdownBox(fakeCtx(), "hello\n\nworld", { width: 380, style: { fontSize: 12 } });
+  assert.equal(plain.box.preset, "card");
+  const big = layoutMarkdownBox(fakeCtx(), "hello\n\nworld", { width: 380, text: { fontSize: 30 } });
+  const small = layoutMarkdownBox(fakeCtx(), "hello\n\nworld", { width: 380, text: { fontSize: 12 } });
   assert.ok(big.height > small.height);
-  const centred = layoutMarkdownBox(fakeCtx(), "hi", { width: 380, style: { textAlign: "center" } });
+  const centred = layoutMarkdownBox(fakeCtx(), "hi", { width: 380, text: { textAlign: "center" } });
   const left = layoutMarkdownBox(fakeCtx(), "hi", { width: 380 });
   assert.ok(centred.ops.find((o) => o.kind === "text").x > left.ops.find((o) => o.kind === "text").x);
 });
 
-test("markdown tint overlays the surface; font family stack reaches the canvas font", () => {
-  const tinted = layoutMarkdownBox(fakeCtx(), "hi", { width: 380, style: { surfaceTint: "sky" } });
-  assert.ok(tinted.surface.tint);
-  const mono = layoutMarkdownBox(fakeCtx(), "hi", { width: 380, style: { fontFamily: "mono" } });
+test("markdown font family stack reaches the canvas font; the box style preset still drives the surface", () => {
+  const mono = layoutMarkdownBox(fakeCtx(), "hi", { width: 380, text: { fontFamily: "mono" } });
   assert.match(mono.ops.find((o) => o.kind === "text").font, /JetBrains Mono|Consolas/);
+  const note = layoutMarkdownBox(fakeCtx(), "hi", { width: 380, style: { preset: "note" } });
+  assert.equal(note.box.preset, "note");
 });
 
 test("inline <u> underline and ~~strike~~ produce styled runs; unmatched markers stay literal", () => {
@@ -173,7 +168,7 @@ test("inline <u> underline and ~~strike~~ produce styled runs; unmatched markers
 });
 
 test("sticky layout carries underline/strike marks to draw ops", () => {
-  const layout = layoutMarkdownBox(fakeCtx(), "<u>under</u> ~~gone~~", { width: 300, style: { variant: "sticky" } });
+  const layout = layoutMarkdownBox(fakeCtx(), "<u>under</u> ~~gone~~", { width: 300, text: { variant: "sticky" } });
   const texts = layout.ops.filter((o) => o.kind === "text");
   assert.ok(texts.some((o) => o.underline && o.text.includes("under")));
   assert.ok(texts.some((o) => o.strike && o.text.includes("gone")));

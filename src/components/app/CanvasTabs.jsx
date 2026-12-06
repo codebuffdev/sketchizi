@@ -496,6 +496,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
     <div
       className={`canvas-tab-item${activeId === tab.id ? " is-active" : ""}${pinned ? " is-pinned" : ""}${dragState?.id === tab.id ? " is-drag-source" : ""}${dragState && dragState.overId === tab.id && dragState.id !== tab.id ? " is-drop-target" : ""}`}
       key={tab.id}
+      data-tab-mode={tab.isTodoTab ? "todo" : tab.type === "page" ? "pages" : tab.type || "canvas"}
       title={activeId === tab.id ? tab.name : undefined}
       onMouseEnter={(event) => { if (activeId !== tab.id && !hoverContextRef.current.blocked && event.buttons === 0) hoverIntentRef.current?.enter(tab.id); }}
       onMouseLeave={() => hoverIntentRef.current?.leave()}

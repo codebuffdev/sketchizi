@@ -4,8 +4,9 @@
  */
 import { parseBlocks, parseInline } from "./markdownParse.js";
 import { MD_FONT_MONO, MD_FONT_SANS, MD_METRICS, STICKY_METRICS, clampMdWidth, getMdTheme, normalizeMdTheme } from "./markdownBoxTheme.js";
-import { MARKDOWN_TINTS, SPATIAL_FONTS, normalizeMarkdownVariantData, stickyPalette } from "../spatialText/spatialTextModel.js";
+import { SPATIAL_FONTS, normalizeMarkdownVariantData, stickyPalette } from "../spatialText/spatialTextModel.js";
 import { mermaidKey } from "./mermaidRender.js";
+import { resolveBoxStyle } from "./markdownBoxStyle.js";
 import { languageForFilename } from "../codeBlock/codeLanguages.js";
 import { getCodeTheme, isItalicToken } from "../codeBlock/codeSyntaxTheme.js";
 import { tokenizeCode } from "../codeBlock/codeTokenizer.js";
@@ -65,19 +66,23 @@ export function wrapRuns(ctx, runs, maxWidth, size, weight, family = MD_FONT_SAN
  * @param {object} options    { width, theme, diagrams: (code) => entry|null|undefined }
  * @returns {{ width, height, ops, theme }}   ops are in content coordinates (origin = inside padding)
  */
-export function layoutMarkdownBox(ctx, source, { width = M.defaultWidth, theme = "light", diagrams = () => null, style = null } = {}) {
-  const st = normalizeMarkdownVariantData(style || {});
+export function layoutMarkdownBox(ctx, source, { width = M.defaultWidth, theme = "light", diagrams = () => null, style = null, text = null } = {}) {
+  // `style` = box surface preset/padding/radius (Markdown Text Box); `text` = variant + typography (font, size,
+  // alignment, sticky colour). A Sticky Note owns its surface, so it ignores `style`.
+  const st = normalizeMarkdownVariantData(text || {});
   const sticky = st.variant === "sticky";
-  const metricPad = sticky ? STICKY_METRICS : M;
-  const border = sticky ? STICKY_METRICS.border : M.border;
+  const mode = normalizeMdTheme(theme);
+  const sp = sticky ? stickyPalette(st.stickyColor, mode) : null;
+  const box = sticky
+    ? { preset: "sticky", surface: sp.fill, borderColor: sp.edge, borderWidth: STICKY_METRICS.border, paddingX: STICKY_METRICS.paddingX, paddingY: STICKY_METRICS.paddingY, radius: STICKY_METRICS.radius, peel: STICKY_METRICS.peel }
+    : resolveBoxStyle(style, theme);
   const outerWidth = clampMdWidth(width);
-  const contentWidth = Math.max(40, outerWidth - 2 * (border + metricPad.paddingX));
+  const contentWidth = Math.max(40, outerWidth - 2 * (box.borderWidth + box.paddingX));
   const baseSize = st.fontSize;
   const sizeRatio = baseSize / M.fontSize;
   const LH = Math.round(M.lineHeight * sizeRatio);
   const family = SPATIAL_FONTS[st.fontFamily].stack;
   const basePalette = getMdTheme(theme);
-  const sp = sticky ? stickyPalette(st.stickyColor, normalizeMdTheme(theme)) : null;
   const palette = sticky ? {
     ...basePalette,
     text: sp.ink, heading: sp.ink, muted: `${sp.ink}99`, headingRule: `${sp.ink}33`, quoteBar: sp.edge, quoteTint: `${sp.ink}12`,
@@ -186,16 +191,9 @@ export function layoutMarkdownBox(ctx, source, { width = M.defaultWidth, theme =
   });
 
   const contentHeight = Math.max(y, LH);
-  const naturalHeight = Math.ceil(contentHeight + 2 * (border + metricPad.paddingY));
+  const naturalHeight = Math.ceil(contentHeight + 2 * (box.borderWidth + box.paddingY));
   const height = sticky ? Math.max(STICKY_METRICS.minHeight, naturalHeight) : naturalHeight;
-  const tint = !sticky && st.surfaceTint !== "none" ? MARKDOWN_TINTS[st.surfaceTint][normalizeMdTheme(theme)] : null;
-  return {
-    width: outerWidth, height, ops, theme: normalizeMdTheme(theme),
-    pad: { x: border + metricPad.paddingX, y: border + metricPad.paddingY },
-    surface: sticky
-      ? { kind: "sticky", fill: sp.fill, edge: sp.edge, radius: STICKY_METRICS.radius, peel: STICKY_METRICS.peel }
-      : { kind: "markdown", fill: palette.surface, tint, radius: M.radius },
-  };
+  return { width: outerWidth, height, ops, theme: normalizeMdTheme(theme), box };
 }
 
 function diagramReady(block, diagrams, theme) {
@@ -217,29 +215,22 @@ function roundedRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-/** Sticky: hairline edge, soft inner shade and the peeled bottom-right corner (cut-out + folded flap). */
-export function drawStickySurface(ctx, w, h, surface) {
+/** Sticky: peeled bottom-right corner (cut-out + folded flap) over the filled, edged card. */
+export function drawStickyPeel(ctx, w, h, peel, edge) {
   ctx.save();
-  roundedRect(ctx, 0.5, 0.5, w - 1, h - 1, surface.radius);
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = surface.edge;
-  ctx.stroke();
-  const s = surface.peel;
-  // Cut the corner away so the flap reads as lifted paper (the PNG is transparent there).
   ctx.globalCompositeOperation = "destination-out";
   ctx.beginPath();
-  ctx.moveTo(w - s, h); ctx.lineTo(w, h - s); ctx.lineTo(w, h); ctx.closePath();
+  ctx.moveTo(w - peel, h); ctx.lineTo(w, h - peel); ctx.lineTo(w, h); ctx.closePath();
   ctx.fill();
   ctx.globalCompositeOperation = "source-over";
-  // Folded flap: darker tinted triangle mirrored across the diagonal.
   ctx.beginPath();
-  ctx.moveTo(w - s, h); ctx.lineTo(w, h - s); ctx.lineTo(w - s, h - s); ctx.closePath();
-  ctx.fillStyle = surface.edge;
+  ctx.moveTo(w - peel, h); ctx.lineTo(w, h - peel); ctx.lineTo(w - peel, h - peel); ctx.closePath();
+  ctx.fillStyle = edge;
   ctx.globalAlpha = 0.55;
   ctx.fill();
   ctx.globalAlpha = 1;
   ctx.lineWidth = 1;
-  ctx.strokeStyle = surface.edge;
+  ctx.strokeStyle = edge;
   ctx.stroke();
   ctx.restore();
 }
@@ -247,15 +238,22 @@ export function drawStickySurface(ctx, w, h, surface) {
 /** Paint a laid-out box at the origin: translucent rounded surface, then the content ops. */
 export function drawMarkdownBox(ctx, layout) {
   const palette = getMdTheme(layout.theme);
-  const surface = layout.surface || { kind: "markdown", fill: palette.surface, tint: null, radius: M.radius };
-  roundedRect(ctx, 0, 0, layout.width, layout.height, surface.radius);
-  ctx.fillStyle = surface.fill;
-  ctx.fill();
-  if (surface.tint) { ctx.fillStyle = surface.tint; ctx.fill(); }
-  if (surface.kind === "sticky") drawStickySurface(ctx, layout.width, layout.height, surface);
+  const box = layout.box || resolveBoxStyle(null, layout.theme);
+  roundedRect(ctx, 0, 0, layout.width, layout.height, box.radius);
+  if (box.surface !== "transparent") {
+    ctx.fillStyle = box.surface;
+    ctx.fill();
+  }
+  if (box.borderColor !== "transparent") {
+    const inset = box.borderWidth / 2;
+    roundedRect(ctx, inset, inset, layout.width - box.borderWidth, layout.height - box.borderWidth, Math.max(0, box.radius - inset));
+    ctx.strokeStyle = box.borderColor;
+    ctx.lineWidth = box.borderWidth;
+    ctx.stroke();
+  }
+  if (box.peel) drawStickyPeel(ctx, layout.width, layout.height, box.peel, box.borderColor);
   ctx.save();
-  const pad = layout.pad || { x: M.border + M.paddingX, y: M.border + M.paddingY };
-  ctx.translate(pad.x, pad.y);
+  ctx.translate(box.borderWidth + box.paddingX, box.borderWidth + box.paddingY);
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
   for (const op of layout.ops) {

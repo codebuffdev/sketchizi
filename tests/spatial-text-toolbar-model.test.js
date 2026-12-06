@@ -5,8 +5,8 @@ import { clearSpatialSession, getSpatialSession, setSpatialSession, subscribeSpa
 
 const ids = (variant, ctx) => controlCommandIds(getToolbarControls(variant, ctx));
 
-test("Markdown toolbar: H1 H2 Body Bold Italic Inline-code bullet/checklist tint Duplicate Delete (and nothing else but block insert)", () => {
-  assert.deepEqual(ids("markdown"), ["h1", "h2", "body", "bold", "italic", "code", "list", "checklist", "insert", "tint", "duplicate", "delete"]);
+test("Markdown toolbar: H1 H2 Body Bold Italic Inline-code bullet/checklist box-surface Duplicate Delete (and nothing else but block insert)", () => {
+  assert.deepEqual(ids("markdown"), ["h1", "h2", "body", "bold", "italic", "code", "list", "checklist", "insert", "surface", "duplicate", "delete"]);
 });
 
 test("Sticky toolbar: font, size, B I U S, colour, align, bullet, duplicate, bring to front, delete", () => {

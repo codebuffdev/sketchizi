@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   SNAP_THRESHOLD_PX, TOOLBAR_GAP_PX, TOOLBAR_FLIP_CLEARANCE_PX, STICKY_COLOR_IDS, getSpatialVariant, isSpatialTextElement,
-  normalizeMarkdownVariantData, normalizeStickyColor, stickyPalette, clampCodeFontSize, clampSpatialFontSize, normalizeMarkdownTint,
+  normalizeMarkdownVariantData, normalizeStickyColor, stickyPalette, clampCodeFontSize, clampSpatialFontSize,
   normalizeSpatialFont, normalizeSpatialAlign, elementSceneRect,
 } from "../src/features/canvas/spatialText/spatialTextModel.js";
 import { bringToFront, cloneForDuplicate, markDeleted, newElementId } from "../src/features/canvas/spatialText/elementOps.js";
@@ -37,7 +37,6 @@ test("legacy markdown data (no variant key) still reads as a plain markdown card
   assert.equal(d.fontFamily, "sans");
   assert.equal(d.fontSize, 15);
   assert.equal(d.textAlign, "left");
-  assert.equal(d.surfaceTint, "none");
   assert.equal(d.stickyColor, undefined);
 });
 
@@ -62,7 +61,6 @@ test("clamps keep fonts in a usable range", () => {
   assert.equal(clampCodeFontSize(99), 28);
   assert.equal(clampCodeFontSize("abc"), 14);
   assert.equal(clampSpatialFontSize(NaN, 17), 17);
-  assert.equal(normalizeMarkdownTint("magenta"), "none");
   assert.equal(normalizeSpatialFont("mono"), "mono");
   assert.equal(normalizeSpatialAlign("right"), "right");
 });

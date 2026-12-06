@@ -4,9 +4,10 @@
  * every id in here has a handler (asserted by tests against COMMAND_IDS).
  */
 import {
-  CODE_FONT_SIZE, CODE_TOOLBAR_LANGUAGES, MARKDOWN_TINTS, SPATIAL_FONTS, SPATIAL_FONT_SIZE, STICKY_COLORS, stickyPalette,
+  CODE_FONT_SIZE, CODE_TOOLBAR_LANGUAGES, SPATIAL_FONTS, SPATIAL_FONT_SIZE, STICKY_COLORS, stickyPalette,
 } from "./spatialTextModel.js";
 import { CODE_LANGUAGES } from "../codeBlock/codeLanguages.js";
+import { BOX_PRESETS } from "../markdownBox/markdownBoxStyle.js";
 
 /** Excalidraw font families offered for Freeform Text (ids are Excalidraw's). */
 export const FREEFORM_FONTS = Object.freeze([
@@ -33,7 +34,7 @@ const COMMON_END = (z = false) => [
 /** Every command id the dispatcher must implement. */
 export const COMMAND_IDS = Object.freeze([
   "h1", "h2", "body", "bold", "italic", "code", "list", "checklist", "underline", "strike", "insert",
-  "tint", "sticky-color", "font-family", "font-size", "font-size-dec", "font-size-inc", "align", "ink",
+  "surface", "sticky-color", "font-family", "font-size", "font-size-dec", "font-size-inc", "align", "ink",
   "language", "line-numbers", "copy", "duplicate", "bring-to-front", "delete", "more",
 ]);
 
@@ -57,8 +58,8 @@ export function getToolbarControls(variant, ctx = {}) {
           { value: "mermaid", label: "Mermaid diagram" }, { value: "link", label: "Link" },
         ] },
         SEP,
-        { kind: "swatches", id: "tint", label: "Surface tint", value: ctx.surfaceTint || "none",
-          options: Object.values(MARKDOWN_TINTS).map((t) => ({ value: t.id, label: `${t.label} surface`, color: t.swatch || null })) },
+        { kind: "menu", id: "surface", label: "Box surface", text: (BOX_PRESETS.find((p) => p.id === (ctx.boxPreset || "card")) || BOX_PRESETS[1]).label, value: ctx.boxPreset || "card",
+          options: BOX_PRESETS.map((preset) => ({ value: preset.id, label: preset.label })) },
         ...COMMON_END(),
       ];
     case "sticky":

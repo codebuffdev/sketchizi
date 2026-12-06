@@ -14,7 +14,7 @@
   transform-origin: 0 0;
   pointer-events: auto;
   padding: var(--md-pad-y) var(--md-pad-x);
-  border: var(--md-border) solid transparent;
+  border: var(--md-border) solid var(--md-box-line, transparent);
   border-radius: var(--md-radius);
   background: var(--md-surface);
   color: var(--md-text);
@@ -160,3 +160,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) { .sk-md-chip { transition: none; } }
+
+/* ---------------------------------------------------------------- box style row + extra format chips */
+.sk-md-chip.is-strike { text-decoration: line-through; }
+.sk-md-chip.is-on { background: var(--md-select-border); color: #fff; }
+.sk-md-stylebar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex: 1 0 100%; margin-top: 2px; }
+.sk-md-stylebar-sep { width: 1px; height: 14px; margin: 0 2px; background: var(--md-toolbar-divider); }

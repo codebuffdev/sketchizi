@@ -114,7 +114,6 @@
   background: linear-gradient(315deg, transparent 50%, var(--sticky-edge) 50%); opacity: 0.6; pointer-events: none;
 }
 .sk-md-editor[data-variant="sticky"] .sk-md-live, .sk-md-editor[data-variant="sticky"] .sk-md-block { color: var(--sticky-ink); }
-.sk-md-editor[data-tint] { background-image: linear-gradient(var(--md-tint), var(--md-tint)); }
 
 @media (prefers-reduced-motion: reduce) {
   .stx-toolbar, .stx-toolbar[data-placement="above"] { animation: none; }

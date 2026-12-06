@@ -21,7 +21,22 @@ export const TOOLBAR_ACTIONS = Object.freeze([
   { id: "link", label: "Link", title: "Link" },
 ]);
 
+/** Second toolbar row (kept apart from TOOLBAR_ACTIONS, whose labels are pinned by tests). */
+export const EXTRA_FORMAT_ACTIONS = Object.freeze([
+  { id: "h3", label: "H3", title: "Heading 3", className: "is-strong" },
+  { id: "strike", label: "S", title: "Strikethrough", className: "is-strike" },
+  { id: "ol", label: "1.", title: "Numbered list" },
+  { id: "task", label: "Task", title: "Checklist" },
+  { id: "hr", label: "Rule", title: "Divider line" },
+]);
+
+/** Ctrl/Cmd + key -> toolbar action while typing in the box. */
+export const FORMAT_SHORTCUTS = Object.freeze({ b: "bold", i: "italic", k: "link", "7": "ol", "8": "list" });
+
 export const BLOCK_TEMPLATES = Object.freeze({
+  ol: { text: "1. First\n2. Second" },
+  task: { text: "- [ ] Task one\n- [ ] Task two" },
+  hr: { text: "---" },
   list: { text: "- List item 1\n- List item 2" },
   quote: { text: "> Blockquote text" },
   code: { text: "```js\nconsole.log(\"hello\");\n```", select: [6, 29] },
@@ -46,8 +61,8 @@ export function hasOpenFence(value) {
  *   { kind: "block", text, select }                           a whole new block (filled in if the active one is empty)
  */
 export function applyToolbarAction(actionId, { value = "", selectionStart = 0, selectionEnd = 0 } = {}) {
-  if (actionId === "h1" || actionId === "h2") {
-    const prefix = actionId === "h1" ? "# " : "## ";
+  if (actionId === "h1" || actionId === "h2" || actionId === "h3") {
+    const prefix = actionId === "h1" ? "# " : actionId === "h2" ? "## " : "### ";
     const { start, end } = lineBounds(value, selectionStart);
     const line = value.slice(start, end);
     const existing = line.match(/^#{1,6}\s+/);
@@ -56,9 +71,9 @@ export function applyToolbarAction(actionId, { value = "", selectionStart = 0, s
     const delta = next.length - line.length;
     return { kind: "inline", value: value.slice(0, start) + next + value.slice(end), selectionStart: Math.max(start, selectionStart + delta), selectionEnd: Math.max(start, selectionEnd + delta) };
   }
-  if (actionId === "bold" || actionId === "italic") {
-    const mark = actionId === "bold" ? "**" : "*";
-    const placeholder = actionId === "bold" ? "bold text" : "italic text";
+  if (actionId === "bold" || actionId === "italic" || actionId === "strike") {
+    const mark = actionId === "bold" ? "**" : actionId === "strike" ? "~~" : "*";
+    const placeholder = actionId === "bold" ? "bold text" : actionId === "strike" ? "struck text" : "italic text";
     const selected = value.slice(selectionStart, selectionEnd);
     if (selected) {
       return { kind: "inline", value: `${value.slice(0, selectionStart)}${mark}${selected}${mark}${value.slice(selectionEnd)}`, selectionStart: selectionStart + mark.length, selectionEnd: selectionEnd + mark.length };

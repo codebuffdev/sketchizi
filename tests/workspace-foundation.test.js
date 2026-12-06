@@ -56,7 +56,7 @@ test("Cloud Files entry points open the Dashboard instead of navigating", async 
   const app = await readAppSource();
   const tabs = await read("../src/hooks/useWorkspaceTabs.js");
   const menu = await read("../src/features/navigation/useNativeSketchiziMenu.js");
-  assert.match(app, /className="startup-canvas-option startup-canvas-option-wide" onClick=\{openDashboard\}/);
+  assert.match(app, /startup-canvas-option-wide\$\{welcomeDev\.connected \? " is-dev-storage" : ""\}`\} onClick=\{openDashboard\}/);
   assert.match(app, /onClick=\{openDashboard\} aria-label="Open Dashboard"/);
   assert.match(tabs, /const openDashboard = useCallback\(\(\) => \{\s*requestOpenDashboard\(\);/);
   assert.doesNotMatch(tabs, /location\.assign\("\/workspace"\)/);

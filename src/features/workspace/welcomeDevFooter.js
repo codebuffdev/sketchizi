@@ -31,5 +31,9 @@ export function deriveWelcomeDevFooter({ mode = STORAGE_MODES.LOCAL, url = "" } 
     tagline: "Go limitless with BYODB",
     cta: connected ? "Manage Dev Mode" : "Configure Dev Mode",
     badge: connected ? (port ? `Postgres ${port} Active` : "Postgres Active") : null,
+    // The "open an existing remote file" card follows the active storage: dev storage while Developer Mode is connected.
+    openRemote: connected
+      ? { label: "Open Dev Storage", hint: port ? `Browse Postgres ${port}` : "Browse your Postgres database", icon: "database" }
+      : { label: "Open Cloud File", hint: "Browse your Cloud Workspace", icon: "cloud" },
   };
 }
