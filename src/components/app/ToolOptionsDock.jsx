@@ -14,6 +14,7 @@ import { applyAlignmentToSelection } from "../../utils/alignElements.js";
 import { commitStyleScene } from "../../features/canvas/styleOnlyUpdate.js";
 import { useIconAppearance } from "../../features/icon-library/styling/useIconAppearance.js";
 import { deriveIconDockState } from "../../features/icon-library/styling/iconDockState.js";
+import { isOwnedByBelowToolbar } from "../../features/canvas/spatialText/spatialTextModel.js";
 import { iconScreenRect } from "../../features/icon-library/styling/iconInspectorPosition.js";
 import useIconInspectorPlacement from "../../features/icon-library/styling/useIconInspectorPlacement.js";
 import IconAppearancePanel from "./IconAppearancePanel.jsx";
@@ -647,7 +648,10 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const { iconSelection, iconOnlySelection, isVisible } = deriveIconDockState({
     selected, isSelection, supported, canEdit, hasTargets: Boolean(iconSingle),
   });
-  const dockPresence = usePresence(isVisible, 150);
+  // A single free-standing text element (selected or being typed) is formatted by the floating toolbar below it.
+  const ownedByBelowToolbar = isSelection && isOwnedByBelowToolbar(selected, editingTextElement);
+  const dockVisible = isVisible && !ownedByBelowToolbar;
+  const dockPresence = usePresence(dockVisible, 150);
   const first = selected[0] || editingTextElement;
 
   const current = (elementKey, appKey, fallback) => isSelection
@@ -1056,7 +1060,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     </>
   );
 
-  if (!isVisible && !dockPresence.mounted) return iconInlineUi;
+  if (!dockVisible && !dockPresence.mounted) return iconInlineUi;
 
   const noLayerForTool = isDraw || isLaser || (isFill && !isHighlighter);
   const showCornerRadius = type === "rectangle" || type === "diamond";
@@ -1094,12 +1098,12 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     <>
     <div
       ref={dockRef}
-      className={`sketchizi-tool-options-dock${dockOpen && isVisible ? " is-open" : " is-collapsed"}`}
+      className={`sketchizi-tool-options-dock${dockOpen && dockVisible ? " is-open" : " is-collapsed"}`}
       role="toolbar"
       aria-label={`${title} options`}
       data-tool={type}
-      aria-hidden={!(dockOpen && isVisible)}
-      inert={!(dockOpen && isVisible)}
+      aria-hidden={!(dockOpen && dockVisible)}
+      inert={!(dockOpen && dockVisible)}
       onMouseDown={preserveTextEditorFocus ? keepTextSelection : undefined}
       onMouseEnter={expandDock}
       onMouseLeave={scheduleDockCollapse}

@@ -1,4 +1,7 @@
-const ALIGNMENT_TOLERANCE = 7;
+import { SNAP_THRESHOLD_PX } from "./spatialText/spatialTextModel.js";
+
+/** Alignment tolerance in SCREEN px (callers divide by zoom); one shared value for guides and snapping. */
+const ALIGNMENT_TOLERANCE = SNAP_THRESHOLD_PX;
 
 function isVisible(element) {
   return element && !element.isDeleted && !element.deleted &&

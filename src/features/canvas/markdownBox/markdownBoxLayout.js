@@ -3,7 +3,8 @@
  * only ctx.measureText, so it is unit-testable with a fake context; `drawMarkdownBox` replays them.
  */
 import { parseBlocks, parseInline } from "./markdownParse.js";
-import { MD_FONT_MONO, MD_FONT_SANS, MD_METRICS, clampMdWidth, getMdTheme, normalizeMdTheme } from "./markdownBoxTheme.js";
+import { MD_FONT_MONO, MD_FONT_SANS, MD_METRICS, STICKY_METRICS, clampMdWidth, getMdTheme, normalizeMdTheme } from "./markdownBoxTheme.js";
+import { MARKDOWN_TINTS, SPATIAL_FONTS, normalizeMarkdownVariantData, stickyPalette } from "../spatialText/spatialTextModel.js";
 import { mermaidKey } from "./mermaidRender.js";
 import { languageForFilename } from "../codeBlock/codeLanguages.js";
 import { getCodeTheme, isItalicToken } from "../codeBlock/codeSyntaxTheme.js";
@@ -11,26 +12,26 @@ import { tokenizeCode } from "../codeBlock/codeTokenizer.js";
 
 const M = MD_METRICS;
 
-function fontFor(run, size, weight) {
+function fontFor(run, size, weight, family = MD_FONT_SANS) {
   if (run.code) return `${run.italic ? "italic " : ""}400 ${(size * M.codeScale).toFixed(2)}px ${MD_FONT_MONO}`;
   const w = weight && weight > 400 ? weight : run.bold ? 700 : 400;
-  return `${run.italic ? "italic " : ""}${w} ${size}px ${MD_FONT_SANS}`;
+  return `${run.italic ? "italic " : ""}${w} ${size}px ${family}`;
 }
 
 /** Break styled runs into lines no wider than maxWidth. Each line: { segs: [{ text, run, font, width }], width }. */
-export function wrapRuns(ctx, runs, maxWidth, size, weight) {
+export function wrapRuns(ctx, runs, maxWidth, size, weight, family = MD_FONT_SANS) {
   const lines = [];
   let line = { segs: [], width: 0 };
   const flush = () => { lines.push(line); line = { segs: [], width: 0 }; };
   const place = (text, run) => {
-    const font = fontFor(run, size, weight);
+    const font = fontFor(run, size, weight, family);
     ctx.font = font;
     const width = ctx.measureText(text).width + (run.code ? 6 : 0);
     const last = line.segs[line.segs.length - 1];
     if (last && last.run === run) { last.text += text; last.width += width; } else line.segs.push({ text, run, font, width });
     line.width += width;
   };
-  const measure = (text, run) => { ctx.font = fontFor(run, size, weight); return ctx.measureText(text).width + (run.code ? 6 : 0); };
+  const measure = (text, run) => { ctx.font = fontFor(run, size, weight, family); return ctx.measureText(text).width + (run.code ? 6 : 0); };
   for (const run of runs) {
     for (const token of run.text.split(/(\s+)/)) {
       if (!token) continue;
@@ -64,21 +65,35 @@ export function wrapRuns(ctx, runs, maxWidth, size, weight) {
  * @param {object} options    { width, theme, diagrams: (code) => entry|null|undefined }
  * @returns {{ width, height, ops, theme }}   ops are in content coordinates (origin = inside padding)
  */
-export function layoutMarkdownBox(ctx, source, { width = M.defaultWidth, theme = "light", diagrams = () => null } = {}) {
+export function layoutMarkdownBox(ctx, source, { width = M.defaultWidth, theme = "light", diagrams = () => null, style = null } = {}) {
+  const st = normalizeMarkdownVariantData(style || {});
+  const sticky = st.variant === "sticky";
+  const metricPad = sticky ? STICKY_METRICS : M;
+  const border = sticky ? STICKY_METRICS.border : M.border;
   const outerWidth = clampMdWidth(width);
-  const contentWidth = Math.max(40, outerWidth - 2 * (M.border + M.paddingX));
-  const palette = getMdTheme(theme);
+  const contentWidth = Math.max(40, outerWidth - 2 * (border + metricPad.paddingX));
+  const baseSize = st.fontSize;
+  const sizeRatio = baseSize / M.fontSize;
+  const LH = Math.round(M.lineHeight * sizeRatio);
+  const family = SPATIAL_FONTS[st.fontFamily].stack;
+  const basePalette = getMdTheme(theme);
+  const sp = sticky ? stickyPalette(st.stickyColor, normalizeMdTheme(theme)) : null;
+  const palette = sticky ? {
+    ...basePalette,
+    text: sp.ink, heading: sp.ink, muted: `${sp.ink}99`, headingRule: `${sp.ink}33`, quoteBar: sp.edge, quoteTint: `${sp.ink}12`,
+    inlineCodeBg: `${sp.ink}1F`, inlineCodeText: sp.ink, codeBg: `${sp.ink}14`, codeBorder: `${sp.ink}2E`, tableBorder: `${sp.ink}33`, tableHead: `${sp.ink}14`,
+  } : basePalette;
   const codePalette = getCodeTheme(normalizeMdTheme(theme));
   const ops = [];
   let y = 0;
   const blocks = parseBlocks(source);
 
-  const textLines = (runs, x0, maxWidth, { size = M.fontSize, lh = M.lineHeight, color = palette.text, weight = 0, align = "left" } = {}) => {
-    const lines = wrapRuns(ctx, runs, maxWidth, size, weight);
+  const textLines = (runs, x0, maxWidth, { size = baseSize, lh = LH, color = palette.text, weight = 0, align = st.textAlign } = {}) => {
+    const lines = wrapRuns(ctx, runs, maxWidth, size, weight, family);
     for (const line of lines) {
       let x = x0 + (align === "center" ? (maxWidth - line.width) / 2 : align === "right" ? maxWidth - line.width : 0);
       for (const seg of line.segs) {
-        ops.push({ kind: "text", x, y: y + lh / 2, text: seg.text, font: seg.font, color: seg.run.code ? palette.inlineCodeText : seg.run.href ? palette.link : color, bg: seg.run.code ? palette.inlineCodeBg : null, strike: seg.run.strike, underline: Boolean(seg.run.href), width: seg.width, lh });
+        ops.push({ kind: "text", x, y: y + lh / 2, text: seg.text, font: seg.font, color: seg.run.code ? palette.inlineCodeText : seg.run.href ? palette.link : color, bg: seg.run.code ? palette.inlineCodeBg : null, strike: seg.run.strike, underline: Boolean(seg.run.href || seg.run.underline), width: seg.width, lh });
         x += seg.width;
       }
       y += lh;
@@ -89,7 +104,7 @@ export function layoutMarkdownBox(ctx, source, { width = M.defaultWidth, theme =
   blocks.forEach((block, index) => {
     if (index > 0) y += M.blockGap;
     if (block.type === "heading") {
-      const size = Math.round(M.fontSize * M.headingScale[block.level - 1] * 100) / 100;
+      const size = Math.round(baseSize * M.headingScale[block.level - 1] * 100) / 100;
       const lh = Math.round(size * M.headingLineHeight);
       textLines(parseInline(block.text), 0, contentWidth, { size, lh, weight: M.headingWeight[block.level - 1], color: palette.heading });
       if (block.level === 1) { ops.push({ kind: "rule", x: 0, y: y + 4, width: contentWidth, color: palette.headingRule }); y += 6; }
@@ -103,10 +118,10 @@ export function layoutMarkdownBox(ctx, source, { width = M.defaultWidth, theme =
         if (item.ordered) { counters[item.depth] = (counters[item.depth] ?? (item.number || 1) - 1) + 1; marker = `${counters[item.depth]}.`; counters.length = item.depth + 1; }
         else counters.length = Math.min(counters.length, item.depth);
         if (item.checked !== null) marker = item.checked ? "☑" : "☐";
-        ops.push({ kind: "text", x: indent, y: y + M.lineHeight / 2, text: marker, font: fontFor({ bold: item.ordered }, M.fontSize), color: palette.text, bg: null, width: 0 });
+        ops.push({ kind: "text", x: indent, y: y + LH / 2, text: marker, font: fontFor({ bold: item.ordered }, baseSize, 0, family), color: palette.text, bg: null, width: 0 });
         const start = y;
-        textLines(parseInline(item.text), indent + M.listIndent, contentWidth - indent - M.listIndent, { color: item.checked ? palette.muted : palette.text });
-        y = Math.max(y, start + M.lineHeight);
+        textLines(parseInline(item.text), indent + M.listIndent, contentWidth - indent - M.listIndent, { color: item.checked ? palette.muted : palette.text, align: "left" });
+        y = Math.max(y, start + LH);
       });
     } else if (block.type === "quote") {
       const top = y;
@@ -118,8 +133,8 @@ export function layoutMarkdownBox(ctx, source, { width = M.defaultWidth, theme =
     } else if (block.type === "code" || (block.type === "mermaid" && !diagramReady(block, diagrams, theme))) {
       const label = block.type === "mermaid" ? "mermaid" : block.lang;
       const lang = languageForFilename(`x.${block.lang}`);
-      const size = M.fontSize * M.codeScale;
-      const lh = M.codeLineHeight;
+      const size = baseSize * M.codeScale;
+      const lh = Math.round(M.codeLineHeight * sizeRatio);
       const lines = (block.code || "").split("\n");
       const tokens = tokenizeCode(block.code, block.type === "mermaid" ? "plain" : lang);
       const height = lines.length * lh + 2 * M.codePad;
@@ -154,10 +169,10 @@ export function layoutMarkdownBox(ctx, source, { width = M.defaultWidth, theme =
           const saveY = y;
           y = rowTop + M.tableCellPadY;
           const n = textLines(parseInline(cell, r === 0 ? { bold: true } : {}), c * colW + M.tableCellPadX, colW - 2 * M.tableCellPadX, { align: block.align[c] });
-          heights.push(n * M.lineHeight + 2 * M.tableCellPadY);
+          heights.push(n * LH + 2 * M.tableCellPadY);
           y = saveY;
         });
-        const h = Math.max(...heights, M.lineHeight + 2 * M.tableCellPadY);
+        const h = Math.max(...heights, LH + 2 * M.tableCellPadY);
         ops.splice(mark, 0, { kind: "rect", x: 0, y: rowTop, width: contentWidth, height: h, fill: r === 0 ? palette.tableHead : "transparent", radius: 0 });
         if (r < rowsAll.length - 1) ops.push({ kind: "rule", x: 0, y: rowTop + h - 1, width: contentWidth, color: palette.tableBorder, weight: 1 });
         y = rowTop + h;
@@ -170,9 +185,17 @@ export function layoutMarkdownBox(ctx, source, { width = M.defaultWidth, theme =
     }
   });
 
-  const contentHeight = Math.max(y, M.lineHeight);
-  const height = Math.ceil(contentHeight + 2 * (M.border + M.paddingY));
-  return { width: outerWidth, height, ops, theme: normalizeMdTheme(theme) };
+  const contentHeight = Math.max(y, LH);
+  const naturalHeight = Math.ceil(contentHeight + 2 * (border + metricPad.paddingY));
+  const height = sticky ? Math.max(STICKY_METRICS.minHeight, naturalHeight) : naturalHeight;
+  const tint = !sticky && st.surfaceTint !== "none" ? MARKDOWN_TINTS[st.surfaceTint][normalizeMdTheme(theme)] : null;
+  return {
+    width: outerWidth, height, ops, theme: normalizeMdTheme(theme),
+    pad: { x: border + metricPad.paddingX, y: border + metricPad.paddingY },
+    surface: sticky
+      ? { kind: "sticky", fill: sp.fill, edge: sp.edge, radius: STICKY_METRICS.radius, peel: STICKY_METRICS.peel }
+      : { kind: "markdown", fill: palette.surface, tint, radius: M.radius },
+  };
 }
 
 function diagramReady(block, diagrams, theme) {
@@ -194,14 +217,45 @@ function roundedRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+/** Sticky: hairline edge, soft inner shade and the peeled bottom-right corner (cut-out + folded flap). */
+export function drawStickySurface(ctx, w, h, surface) {
+  ctx.save();
+  roundedRect(ctx, 0.5, 0.5, w - 1, h - 1, surface.radius);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = surface.edge;
+  ctx.stroke();
+  const s = surface.peel;
+  // Cut the corner away so the flap reads as lifted paper (the PNG is transparent there).
+  ctx.globalCompositeOperation = "destination-out";
+  ctx.beginPath();
+  ctx.moveTo(w - s, h); ctx.lineTo(w, h - s); ctx.lineTo(w, h); ctx.closePath();
+  ctx.fill();
+  ctx.globalCompositeOperation = "source-over";
+  // Folded flap: darker tinted triangle mirrored across the diagonal.
+  ctx.beginPath();
+  ctx.moveTo(w - s, h); ctx.lineTo(w, h - s); ctx.lineTo(w - s, h - s); ctx.closePath();
+  ctx.fillStyle = surface.edge;
+  ctx.globalAlpha = 0.55;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = surface.edge;
+  ctx.stroke();
+  ctx.restore();
+}
+
 /** Paint a laid-out box at the origin: translucent rounded surface, then the content ops. */
 export function drawMarkdownBox(ctx, layout) {
   const palette = getMdTheme(layout.theme);
-  roundedRect(ctx, 0, 0, layout.width, layout.height, M.radius);
-  ctx.fillStyle = palette.surface;
+  const surface = layout.surface || { kind: "markdown", fill: palette.surface, tint: null, radius: M.radius };
+  roundedRect(ctx, 0, 0, layout.width, layout.height, surface.radius);
+  ctx.fillStyle = surface.fill;
   ctx.fill();
+  if (surface.tint) { ctx.fillStyle = surface.tint; ctx.fill(); }
+  if (surface.kind === "sticky") drawStickySurface(ctx, layout.width, layout.height, surface);
   ctx.save();
-  ctx.translate(M.border + M.paddingX, M.border + M.paddingY);
+  const pad = layout.pad || { x: M.border + M.paddingX, y: M.border + M.paddingY };
+  ctx.translate(pad.x, pad.y);
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
   for (const op of layout.ops) {

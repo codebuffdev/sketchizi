@@ -222,3 +222,14 @@
 
 /* Grid fill layer: painted over the Excalidraw canvas, never interactive. */
 .sketchizi-grid-fill-layer { position: absolute; pointer-events: none; z-index: 5; }
+
+/* Spatial text snap guides: one crisp 1px solid emerald line (no dashes) exactly on the aligned edge / centre axis. */
+.sketchizi-alignment-guides line.is-spatial-snap,
+.app.theme-light .sketchizi-alignment-guides line.is-spatial-snap,
+.theme-light .sketchizi-alignment-guides line.is-spatial-snap {
+  stroke: #10B981;
+  stroke-width: 1;
+  stroke-dasharray: none;
+  stroke-linecap: butt;
+  opacity: 1;
+}

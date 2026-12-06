@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import MarkdownBlockView from "./MarkdownBlockView.jsx";
-import { BLOCK_TEMPLATES, TOOLBAR_ACTIONS, applyToolbarAction, getEnterAction, joinBlocks, leaveBlock, liveBlockKind, sourceToBlocks } from "../../features/canvas/markdownBox/markdownEditing.js";
+import { BLOCK_TEMPLATES, applyToolbarAction, getEnterAction, joinBlocks, leaveBlock, liveBlockKind, sourceToBlocks } from "../../features/canvas/markdownBox/markdownEditing.js";
 import { splitSourceBlocks } from "../../features/canvas/markdownBox/markdownParse.js";
 import { MD_FONT_MONO, MD_FONT_SANS, MD_METRICS, clampMdWidth, getMdTheme } from "../../features/canvas/markdownBox/markdownBoxTheme.js";
-import { MAX_MARKDOWN_LENGTH } from "../../features/canvas/markdownBox/markdownBoxModel.js";
+import { MAX_MARKDOWN_LENGTH, resolveMarkdownStyle } from "../../features/canvas/markdownBox/markdownBoxModel.js";
+import { activeMarkdownFormats, applyMarkdownFormat } from "../../features/canvas/markdownBox/markdownFormat.js";
+import { MARKDOWN_TINTS, SPATIAL_FONTS, clampSpatialFontSize, normalizeMarkdownVariantData, stickyPalette } from "../../features/canvas/spatialText/spatialTextModel.js";
+import { clearSpatialSession, setSpatialSession } from "../../features/canvas/spatialText/spatialTextSession.js";
+import { isInsideFloatingToolbar, isToolbarFocusMove } from "../../features/canvas/spatialText/focusGuard.js";
+import { STICKY_METRICS } from "../../features/canvas/markdownBox/markdownBoxTheme.js";
 
 export const MARKDOWN_PLACEHOLDER = "Type # Heading 1, **bold**, or Markdown...";
 
@@ -40,6 +45,11 @@ export default function MarkdownBoxEditor({ session, left, top, zoom, theme, onC
   const initialBlocks = sourceToBlocks(session.data.source);
   const [doc, setDocState] = useState(() => ({ blocks: initialBlocks, active: initialBlocks.length - 1, tick: 0 }));
   const [width, setWidth] = useState(clampMdWidth(session.data.width));
+  // Variant style (markdown card vs sticky note, font, size, alignment, tint). Changed live by the floating toolbar.
+  const [style, setStyle] = useState(() => resolveMarkdownStyle(session.data));
+  const styleRef = useRef(style);
+  styleRef.current = style;
+  const publishedRef = useRef(null);
   const [exiting, setExiting] = useState(false);
   const [toolbarHeight, setToolbarHeight] = useState(0);
   const docRef = useRef(doc);
@@ -74,12 +84,14 @@ export default function MarkdownBoxEditor({ session, left, top, zoom, theme, onC
     setDocState({ blocks: settled.blocks, active: null, tick: (docRef.current.tick || 0) + 1 });
     // `inset`: how far below the card's top the content sat while the toolbar was showing (new boxes only; an
     // existing box is shifted up by the toolbar instead), so the committed bitmap lands exactly where the text was.
-    onCommit({ source: joinBlocks(settled.blocks), width: widthRef.current, inset: session.id ? 0 : toolbarHeightRef.current });
+    // Resolves to the committed element's id so the floating toolbar can Duplicate / Delete right after a commit.
+    return onCommit({ source: joinBlocks(settled.blocks), width: widthRef.current, ...styleRef.current, inset: session.id ? 0 : toolbarHeightRef.current });
   }, [onCommit, session.id]);
 
   useEffect(() => {
     const onPointerDown = (event) => {
-      if (rootRef.current && !rootRef.current.contains(event.target)) commit();
+      // Toolbar interactions are not "clicks on the canvas": they never commit the editor.
+      if (rootRef.current && !rootRef.current.contains(event.target) && !isInsideFloatingToolbar(event.target)) commit();
     };
     document.addEventListener("pointerdown", onPointerDown, true);
     return () => document.removeEventListener("pointerdown", onPointerDown, true);
@@ -139,6 +151,11 @@ export default function MarkdownBoxEditor({ session, left, top, zoom, theme, onC
     const { blocks: list, active: index } = docRef.current;
     if (event.key === "Escape") { event.preventDefault(); commit(); return; }
     if ((event.metaKey || event.ctrlKey) && event.key === "Enter") { event.preventDefault(); commit(); return; }
+    if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && (event.key === "b" || event.key === "B" || event.key === "i" || event.key === "I")) {
+      event.preventDefault();
+      formatActive(event.key.toLowerCase() === "b" ? "bold" : "italic");
+      return;
+    }
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const { selectionStart, selectionEnd, value } = textarea;
 
@@ -213,6 +230,42 @@ export default function MarkdownBoxEditor({ session, left, top, zoom, theme, onC
     setDoc([...kept.slice(0, at), result.text, ...kept.slice(at)], at, selection);
   };
 
+  /* ----------------------------------------------------------- floating-toolbar bridge */
+  // Inline/line formatting on the live textarea through the browser edit pipeline (keeps Ctrl+Z and the caret).
+  const formatActive = useCallback((id, value) => {
+    if (id === "insert") { runToolbar(value); return; }
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    const result = applyMarkdownFormat(id, { value: textarea.value, selectionStart: textarea.selectionStart, selectionEnd: textarea.selectionEnd });
+    if (!result) return;
+    applyTextareaEdit(textarea, { replaceStart: 0, replaceEnd: textarea.value.length, text: result.value, selectionStart: result.selectionStart, selectionEnd: result.selectionEnd });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const patchStyle = useCallback((patch) => {
+    setStyle((current) => {
+      const merged = { ...current, ...patch };
+      if (patch.fontSize !== undefined) merged.fontSize = clampSpatialFontSize(patch.fontSize);
+      return resolveMarkdownStyle(normalizeMarkdownVariantData(merged));
+    });
+  }, []);
+
+  useEffect(() => {
+    const published = {
+      id: session.id, variant: style.variant === "sticky" ? "sticky" : "markdown", isNew: !session.id,
+      data: { source: joinBlocks(docRef.current.blocks), ...style },
+      getText: () => joinBlocks(docRef.current.blocks),
+      getFormats: () => { const t = textareaRef.current; return t ? activeMarkdownFormats({ value: t.value, selectionStart: t.selectionStart }) : {}; },
+      getClientRect: () => rootRef.current?.getBoundingClientRect() || null,
+      patch: patchStyle,
+      format: formatActive,
+      focus: () => textareaRef.current?.focus({ preventScroll: true }),
+      commit,
+    };
+    publishedRef.current = published;
+    setSpatialSession(published);
+  }, [session.id, style, doc, commit, formatActive, patchStyle]);
+  useEffect(() => () => clearSpatialSession(publishedRef.current), []);
+
   /* ----------------------------------------------------------- width handle */
   const startResize = (event) => {
     event.preventDefault();
@@ -233,6 +286,9 @@ export default function MarkdownBoxEditor({ session, left, top, zoom, theme, onC
     handle.addEventListener("pointercancel", up);
   };
 
+  const sticky = style.variant === "sticky";
+  const stickyPal = sticky ? stickyPalette(style.stickyColor, theme === "dark" ? "dark" : "light") : null;
+  const tint = !sticky && style.surfaceTint !== "none" ? MARKDOWN_TINTS[style.surfaceTint][theme === "dark" ? "dark" : "light"] : null;
   const cssVars = {
     "--md-surface": palette.surface, "--md-edit-border": palette.editBorder, "--md-select-border": palette.selectBorder,
     "--md-text": palette.text, "--md-muted": palette.muted, "--md-heading": palette.heading, "--md-heading-rule": palette.headingRule,
@@ -240,9 +296,12 @@ export default function MarkdownBoxEditor({ session, left, top, zoom, theme, onC
     "--md-inline-code-bg": palette.inlineCodeBg, "--md-inline-code-text": palette.inlineCodeText, "--md-link": palette.link,
     "--md-table-border": palette.tableBorder, "--md-table-head": palette.tableHead, "--md-chip-bg": palette.chipBg, "--md-chip-hover": palette.chipHover,
     "--md-toolbar-divider": palette.toolbarDivider, "--md-accent-code": palette.accentCode, "--md-accent-mermaid": palette.accentMermaid, "--md-shadow": palette.shadow,
-    "--md-font-sans": MD_FONT_SANS, "--md-font-mono": MD_FONT_MONO,
-    "--md-font-size": `${MD_METRICS.fontSize}px`, "--md-line-height": `${MD_METRICS.lineHeight}px`, "--md-block-gap": `${MD_METRICS.blockGap}px`,
-    "--md-pad-x": `${MD_METRICS.paddingX}px`, "--md-pad-y": `${MD_METRICS.paddingY}px`, "--md-border": `${MD_METRICS.border}px`, "--md-radius": `${MD_METRICS.radius}px`,
+    "--md-font-sans": SPATIAL_FONTS[style.fontFamily].stack, "--md-font-mono": MD_FONT_MONO,
+    "--md-font-size": `${style.fontSize}px`, "--md-line-height": `${Math.round(MD_METRICS.lineHeight * style.fontSize / MD_METRICS.fontSize)}px`, "--md-block-gap": `${MD_METRICS.blockGap}px`,
+    "--md-pad-x": `${sticky ? STICKY_METRICS.paddingX : MD_METRICS.paddingX}px`, "--md-pad-y": `${sticky ? STICKY_METRICS.paddingY : MD_METRICS.paddingY}px`,
+    "--md-border": `${sticky ? STICKY_METRICS.border : MD_METRICS.border}px`, "--md-radius": `${sticky ? STICKY_METRICS.radius : MD_METRICS.radius}px`,
+    ...(sticky ? { "--sticky-fill": stickyPal.fill, "--sticky-edge": stickyPal.edge, "--sticky-ink": stickyPal.ink, "--md-text": stickyPal.ink, "--md-heading": stickyPal.ink } : {}),
+    ...(tint ? { "--md-tint": tint } : {}),
   };
 
   // An existing box opens shifted up by the toolbar so its text stays put; once exiting the toolbar is gone, so no shift.
@@ -253,28 +312,21 @@ export default function MarkdownBoxEditor({ session, left, top, zoom, theme, onC
       className="sk-md-editor"
       data-testid="markdown-box-editor"
       data-md-theme={theme}
+      data-variant={sticky ? "sticky" : "markdown"}
+      data-tint={tint ? style.surfaceTint : undefined}
       data-state={exiting ? "idle" : "editing"}
-      style={{ ...cssVars, left, top: top - shift, width, minWidth: MD_METRICS.minWidth, transform: `scale(${zoom})` }}
+      style={{ ...cssVars, left, top: top - shift, width, minWidth: MD_METRICS.minWidth, textAlign: style.textAlign, transform: `scale(${zoom})` }}
       onFocus={(event) => event.stopPropagation()}
       onMouseDown={(event) => {
         // Clicking dead space inside the editor must not blur (and so commit) it.
         if (!(event.target instanceof Element) || !event.target.closest("textarea")) event.preventDefault();
       }}
       onBlur={(event) => {
-        if (switchingRef.current || event.currentTarget.contains(event.relatedTarget)) return;
+        if (switchingRef.current || event.currentTarget.contains(event.relatedTarget) || isToolbarFocusMove(event)) return;
         if (typeof document.hasFocus === "function" && !document.hasFocus()) return; // window switch, not a real exit
         commit();
       }}
     >
-      {!exiting ? (
-        <div ref={toolbarRef} className="sk-md-toolbar" role="toolbar" aria-label="Markdown formatting">
-          {TOOLBAR_ACTIONS.map((action) => (
-            <button key={action.id} type="button" className={`sk-md-chip ${action.className || ""}`} title={action.title} data-testid={`md-tool-${action.id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => runToolbar(action.id)}>
-              {action.label}
-            </button>
-          ))}
-        </div>
-      ) : null}
       <div className="sk-md-doc">
         {blocks.map((raw, index) => (index === active && !exiting ? (
           <textarea

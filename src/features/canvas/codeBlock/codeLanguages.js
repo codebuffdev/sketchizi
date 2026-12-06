@@ -34,6 +34,25 @@ const EXTENSION_TO_LANGUAGE = Object.freeze({
   css: "css",
 });
 
+/** Canonical file extension per language; used when the toolbar's language selector retargets a snippet. */
+export const LANGUAGE_EXTENSION = Object.freeze({
+  typescript: "ts", javascript: "js", java: "java", python: "py", sql: "sql", json: "json", bash: "sh", yaml: "yaml", html: "html", css: "css", plain: "txt",
+});
+
+/**
+ * The filename with its extension swapped for `language`'s canonical one ("test.ts" + java -> "test.java").
+ * The language of a code block is always derived from its filename, so changing language = renaming the extension.
+ * A name without an extension gains one; unknown languages leave the name untouched.
+ */
+export function withLanguage(filename, language) {
+  const ext = LANGUAGE_EXTENSION[language];
+  if (!ext) return sanitizeFilename(filename);
+  const name = String(filename ?? "").trim() || "snippet";
+  const dot = name.lastIndexOf(".");
+  const stem = dot > 0 ? name.slice(0, dot) : dot === 0 ? "snippet" : name;
+  return sanitizeFilename(`${stem}.${ext}`);
+}
+
 /** Lower-cased extension of a filename ("Foo.Test.TSX" -> "tsx"), or "". */
 export function fileExtension(filename) {
   const name = String(filename ?? "").trim();

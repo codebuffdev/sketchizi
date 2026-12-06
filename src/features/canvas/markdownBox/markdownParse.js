@@ -140,6 +140,7 @@ const INLINE_PATTERNS = [
   { type: "bolditalic", re: /^(\*\*\*|___)(?=\S)([\s\S]*?\S)\1/ },
   { type: "bold", re: /^(\*\*|__)(?=\S)([\s\S]*?\S)\1(?![*_])/ },
   { type: "strike", re: /^~~(?=\S)([\s\S]*?\S)~~/ },
+  { type: "underline", re: /^<u>([\s\S]*?)<\/u>/ },
   { type: "italic", re: /^(\*|_)(?=\S)([\s\S]*?\S)\1/ },
 ];
 
@@ -152,8 +153,8 @@ export function parseInline(text, base = {}) {
   const push = (value, style) => {
     if (!value) return;
     const last = runs[runs.length - 1];
-    if (last && last.bold === Boolean(style.bold) && last.italic === Boolean(style.italic) && last.code === Boolean(style.code) && last.strike === Boolean(style.strike) && (last.href || null) === (style.href || null)) last.text += value;
-    else runs.push({ text: value, bold: Boolean(style.bold), italic: Boolean(style.italic), code: Boolean(style.code), strike: Boolean(style.strike), href: style.href || null });
+    if (last && last.bold === Boolean(style.bold) && last.italic === Boolean(style.italic) && last.code === Boolean(style.code) && last.strike === Boolean(style.strike) && last.underline === Boolean(style.underline) && (last.href || null) === (style.href || null)) last.text += value;
+    else runs.push({ text: value, bold: Boolean(style.bold), italic: Boolean(style.italic), code: Boolean(style.code), strike: Boolean(style.strike), underline: Boolean(style.underline), href: style.href || null });
   };
   const source = String(text ?? "");
   let buffer = "";
@@ -162,7 +163,7 @@ export function parseInline(text, base = {}) {
     const ch = source[i];
     if (ch === "\\" && i + 1 < source.length && /[\\`*_{}[\]()#+\-.!|~>]/.test(source[i + 1])) { buffer += source[i + 1]; i += 2; continue; }
     let matched = false;
-    if ("`[*_~".includes(ch)) {
+    if ("`[*_~<".includes(ch)) {
       const rest = source.slice(i);
       for (const { type, re } of INLINE_PATTERNS) {
         const m = rest.match(re);
@@ -175,6 +176,7 @@ export function parseInline(text, base = {}) {
         else if (type === "bolditalic") runs.push(...parseInline(m[2], { ...base, bold: true, italic: true }));
         else if (type === "bold") runs.push(...parseInline(m[2], { ...base, bold: true }));
         else if (type === "strike") runs.push(...parseInline(m[1], { ...base, strike: true }));
+        else if (type === "underline") runs.push(...parseInline(m[1], { ...base, underline: true }));
         else runs.push(...parseInline(m[2], { ...base, italic: true }));
         i += m[0].length;
         matched = true;

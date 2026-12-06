@@ -28,8 +28,8 @@ export function prepareCodeBlockAsset(api, rawData) {
 }
 
 /** Insert a new code block with its top-left corner at (x, y); returns the element. */
-export function insertCodeBlock(api, { x, y, code = "", filename, theme }) {
-  const asset = prepareCodeBlockAsset(api, { code, filename, theme });
+export function insertCodeBlock(api, { x, y, code = "", filename, theme, fontSize, showLineNumbers }) {
+  const asset = prepareCodeBlockAsset(api, { code, filename, theme, fontSize, showLineNumbers });
   const [element] = convertToExcalidrawElements([{
     type: "image",
     x,

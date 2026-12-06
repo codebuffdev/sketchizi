@@ -23,8 +23,8 @@ export async function prepareMarkdownBoxAsset(api, rawData) {
 }
 
 /** Insert a new box with its top-left corner at (x, y); resolves to the element. */
-export async function insertMarkdownBox(api, { x, y, source = "", theme, width }) {
-  const asset = await prepareMarkdownBoxAsset(api, { source, theme, width });
+export async function insertMarkdownBox(api, { x, y, source = "", theme, width, ...style }) {
+  const asset = await prepareMarkdownBoxAsset(api, { source, theme, width, ...style });
   const [element] = convertToExcalidrawElements([{
     type: "image",
     x,

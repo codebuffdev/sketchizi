@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import {
   calculateVerticalSpacing, formatGapLabel, SPACING_COLOR, EQUAL_SPACING_COLOR, TICK_HALF, KEYBOARD_GUIDE_MS,
 } from "../../features/canvas/verticalSpacing.js";
+import { computeSpatialSnapForSelection, applySnapDelta, toDisplayGuides } from "../../features/canvas/spatialText/spatialSnapRuntime.js";
+import { snapThresholdScene } from "../../features/canvas/spatialText/alignmentSnap.js";
 import {
   calculateAlignmentGuides, calculateEqualSpacingGuides, calculateTextBaselineGuides, selectDisplayGuides, getGuideRenderAxis, sceneToCanvasPixel,
   calculatePlacementGuides, clientToScene, PLACEMENT_TOOLS, PLACEMENT_SNAP_TOOLS,
@@ -114,6 +116,23 @@ export default function AlignmentGuides({ canvasRootRef, apiRef, canEdit, viewMo
       return result;
     };
 
+    // Spatial text variants (free text, Markdown, Sticky, Code) snap to neighbouring edges / centre axes within
+    // 6 screen px. Returns the guides to draw (kind "snap"), or null when this selection does not use spatial snapping.
+    const applySpatialSnap = ({ snap }) => {
+      const api = apiRef?.current;
+      if (!api) return null;
+      const appState = api.getAppState?.() || {};
+      const selectedIds = new Set(Object.entries(appState.selectedElementIds || {}).filter(([, on]) => on).map(([id]) => id));
+      const elements = api.getSceneElements?.() || [];
+      const viewport = root.querySelector(".excalidraw");
+      const rect = viewport?.getBoundingClientRect();
+      const result = computeSpatialSnapForSelection(elements, selectedIds, appState, { width: rect?.width || 0, height: rect?.height || 0 }, { disabled: altHeld });
+      if (!result) return null;
+      const moved = Boolean(result.dx || result.dy);
+      if (snap && moved) api.updateScene?.({ elements: applySnapDelta(api.getSceneElementsIncludingDeleted?.() || elements, result) });
+      return { moved, guides: toDisplayGuides(result.guides) };
+    };
+
     // Arrow-key nudges are applied by Excalidraw; measure after it has moved
     // the element and keep the guides up briefly. Keyboard nudges never snap:
     // a 1px step would otherwise be pulled back inside the snap zone.
@@ -144,9 +163,12 @@ export default function AlignmentGuides({ canvasRootRef, apiRef, canEdit, viewMo
       if (!viewport) { setGuides(EMPTY_GUIDES); return; }
       const viewportRect = viewport.getBoundingClientRect();
       setOverlay({ left: viewportRect.left - rootRect.left, top: viewportRect.top - rootRect.top, width: viewportRect.width, height: viewportRect.height });
-      measureSpacing({ snap: true, showGuides: true });
-      const tolerance = 9 / zoom;
-      const found = [
+      const spatial = applySpatialSnap({ snap: true });
+      // Existing vertical-spacing snap still applies unless the alignment snap already moved the element.
+      measureSpacing({ snap: !spatial?.moved, showGuides: true });
+      const spatialGuides = spatial && spatial.guides.length ? spatial.guides : null;
+      const tolerance = snapThresholdScene(zoom);
+      const found = spatialGuides || [
         ...calculateAlignmentGuides(elements, selectedIds, tolerance),
         ...calculateEqualSpacingGuides(elements, selectedIds, tolerance),
         ...calculateTextBaselineGuides(elements, selectedIds, tolerance),
@@ -154,7 +176,7 @@ export default function AlignmentGuides({ canvasRootRef, apiRef, canEdit, viewMo
       const toLocal = (axis, position) => sceneToCanvasPixel(
         position, axis === "x" ? appState.scrollX : appState.scrollY, zoom,
       );
-      setGuides(selectDisplayGuides(found).map((guide) => {
+      setGuides((spatialGuides ? found : selectDisplayGuides(found)).map((guide) => {
         const displayAxis = getGuideRenderAxis(guide);
         const crossAxis = displayAxis === "x" ? "y" : "x";
         return {
@@ -254,8 +276,9 @@ export default function AlignmentGuides({ canvasRootRef, apiRef, canEdit, viewMo
         if (dragging) {
           // Excalidraw may write its raw drop position after our last frame;
           // re-apply the snap once it has settled, then drop every guide now.
-          measureSpacing({ snap: true, showGuides: false });
-          setTimeout(() => measureSpacing({ snap: true, showGuides: false }), 0);
+          const settle = () => { if (!applySpatialSnap({ snap: true })?.moved) measureSpacing({ snap: true, showGuides: false }); };
+          settle();
+          setTimeout(settle, 0);
         }
         clear();
       }
@@ -290,9 +313,9 @@ export default function AlignmentGuides({ canvasRootRef, apiRef, canEdit, viewMo
   const dragSvg = guides.length ? (
     <svg className="sketchizi-alignment-guides" style={{ left: overlay.left, top: overlay.top, width: overlay.width, height: overlay.height }} viewBox={"0 0 " + Math.max(1, overlay.width) + " " + Math.max(1, overlay.height)} aria-hidden="true" focusable="false">
       {guides.map((guide, index) => guide.displayAxis === "x" ? (
-        <line key={guide.kind + guide.axis + guide.screenPosition + index} data-guide-kind={guide.kind || "alignment"} x1={guide.screenPosition} x2={guide.screenPosition} y1={guide.screenStart} y2={guide.screenEnd} />
+        <line key={guide.kind + guide.axis + guide.screenPosition + index} className={guide.kind === "snap" ? "is-spatial-snap" : undefined} data-guide-kind={guide.kind || "alignment"} x1={guide.screenPosition} x2={guide.screenPosition} y1={guide.screenStart} y2={guide.screenEnd} />
       ) : (
-        <line key={guide.kind + guide.axis + guide.screenPosition + index} data-guide-kind={guide.kind || "alignment"} x1={guide.screenStart} x2={guide.screenEnd} y1={guide.screenPosition} y2={guide.screenPosition} />
+        <line key={guide.kind + guide.axis + guide.screenPosition + index} className={guide.kind === "snap" ? "is-spatial-snap" : undefined} data-guide-kind={guide.kind || "alignment"} x1={guide.screenStart} x2={guide.screenEnd} y1={guide.screenPosition} y2={guide.screenPosition} />
       ))}
     </svg>
   ) : null;

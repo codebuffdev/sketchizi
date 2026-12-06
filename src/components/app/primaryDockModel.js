@@ -110,6 +110,7 @@ export function resolveActiveChild({ activeToolType, customTool, selectedType, s
   if (customTool === "highlighter" || customTool === "bucketfill") return findChild(customTool);
   if (customTool === "codeblock") return findChild("code-block");
   if (customTool === "markdownbox") return findChild("markdown-box");
+  if (customTool === "stickynote") return findChild("sticky-note");
   const type = activeToolType && activeToolType !== "selection"
     ? activeToolType
     : (ELEMENT_TYPE_TO_TOOL[selectedType] || activeToolType || "selection");

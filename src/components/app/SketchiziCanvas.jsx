@@ -13,6 +13,8 @@ import RectangleTitles from "./RectangleTitles";
 import ArrowVertexEditor from "./ArrowVertexEditor";
 import CodeBlockLayer from "./CodeBlockLayer";
 import MarkdownBoxLayer from "./MarkdownBoxLayer";
+import BelowTextFloatingToolbar from "./BelowTextFloatingToolbar";
+import useFreeformWidthReset from "./useFreeformWidthReset";
 import { RemoteCursors, RemoteSelections } from "./CollaborationPresence";
 import { getCanvasAppearanceBackground, getCanvasAppearanceRoughness, getCanvasAppearanceTheme } from "../../features/navigation/canvasAppearance.js";
 import { DEFAULT_FONT_FAMILY_ID, normalizeFontFamilyId } from "../../features/canvas/fontFamilyDefaults.js";
@@ -47,10 +49,12 @@ export default function SketchiziCanvas({
   hudSuppressed = false,
   storageMode = "local",
   onToolStyleChange = null,
+  onOpenProperties = null,
   showToast = null,
 }) {
   const dashboardOpen = useDashboardOpen(); // the Postgres dashboard covers the canvas; its dock must not overlap the sidebar
   const canvasRootRef = useRef(null);
+  useFreeformWidthReset(apiRef, canvasRootRef, canEdit && !viewModeEnabled);
   useViewportCenteredModals(canvasRootRef);
   const containerAutoExpand = useContainerAutoExpand({ apiRef, canEdit, viewModeEnabled });
   const imageImport = useImageImport({ apiRef, canvasRootRef, canEdit, viewModeEnabled, showToast, storageMode });
@@ -1063,6 +1067,7 @@ export default function SketchiziCanvas({
       />
       <CodeBlockLayer apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit} viewModeEnabled={viewModeEnabled || hudSuppressed} canvasTheme={getCanvasAppearanceTheme(activeAppearance, isDarkTheme)} sceneKey={savedSketch} />
       <MarkdownBoxLayer apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit} viewModeEnabled={viewModeEnabled || hudSuppressed} canvasTheme={getCanvasAppearanceTheme(activeAppearance, isDarkTheme)} sceneKey={savedSketch} />
+      <BelowTextFloatingToolbar apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} selectedElements={selectedElements} canEdit={canEdit && !viewModeEnabled && !hudSuppressed} canvasTheme={getCanvasAppearanceTheme(activeAppearance, isDarkTheme)} onOpenProperties={onOpenProperties} />
       <TextSizeIndicator apiRef={apiRef} canvasRootRef={canvasRootRef} selectedElements={selectedElements} canvasRevision={canvasRevision} />
       <RemoteCursors participants={collaborationParticipants} selfId={collaborationSelfId} />
       <RemoteSelections participants={collaborationParticipants} selfId={collaborationSelfId} apiRef={apiRef} />

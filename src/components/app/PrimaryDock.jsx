@@ -31,7 +31,9 @@ const COLLAPSE_GRACE_MS = 3000;
 const CHILD_OPEN_INTENT_MS = 90;
 const CHILD_CLOSE_GRACE_MS = 160;
 const SINGLE_TOOLTIP_DELAY_MS = 180;
-const CUSTOM_TOOLS = ["bucketfill", "autoshape", "highlighter", "codeblock", "markdownbox"];
+const CUSTOM_TOOLS = ["bucketfill", "autoshape", "highlighter", "codeblock", "markdownbox", "stickynote"];
+// Armed canvas-placement tools (click the canvas to create); switching away from one disarms it.
+const PLACEMENT_CUSTOM_TOOLS = new Set(["codeblock", "markdownbox", "stickynote"]);
 // Multi-tool slots whose corner badge is a real button: clicking it opens a horizontal sub-tool
 // flyout (Shapes -> cylinder / database, Connector -> curved / elbow, Draw -> highlighter).
 const BADGE_SLOTS = new Set(["shapes", "connectors", "freehand"]);
@@ -127,7 +129,7 @@ export default function PrimaryDock({
       if (!event.target?.closest?.(".sketchizi-tool-sidebar button")) setCustomTool(null);
     };
     // The Code Block layer disarms itself after placing a card (or on Esc).
-    const clearCodeBlockTool = () => { if (customToolRef.current === "codeblock" || customToolRef.current === "markdownbox") setCustomTool(null); };
+    const clearCodeBlockTool = () => { if (PLACEMENT_CUSTOM_TOOLS.has(customToolRef.current)) setCustomTool(null); };
     window.addEventListener("sketchizi:activate-tool", syncCustomTool);
     window.addEventListener("sketchizi:clear-custom-tool", clearCodeBlockTool);
     window.addEventListener("click", clearCustomTool, true);
@@ -309,7 +311,9 @@ export default function PrimaryDock({
       window.dispatchEvent(new CustomEvent("sketchizi:clear-custom-tool"));
     }
     // Switching away from an armed Code Block / Markdown box tool disarms it.
-    if ((customToolRef.current === "codeblock" || customToolRef.current === "markdownbox") && child.tool !== customToolRef.current) {
+    // The Sticky Note child is a preset in the model (legacy shape preset) but arms the spatial Sticky tool.
+    const stickyArm = child.kind === "preset" && child.preset === "sticky-note";
+    if (PLACEMENT_CUSTOM_TOOLS.has(customToolRef.current) && !stickyArm && child.tool !== customToolRef.current) {
       setCustomTool(null);
       window.dispatchEvent(new CustomEvent("sketchizi:clear-custom-tool"));
     }
@@ -321,6 +325,12 @@ export default function PrimaryDock({
     if (child.kind === "custom") {
       window.dispatchEvent(new CustomEvent("sketchizi:activate-tool", { detail: { tool: child.tool } }));
       setCustomTool(child.tool);
+      return;
+    }
+    if (stickyArm) {
+      // Sticky Note = click-to-place spatial variant (Markdown pipeline, colour tint, peeled corner).
+      window.dispatchEvent(new CustomEvent("sketchizi:activate-tool", { detail: { tool: "stickynote" } }));
+      setCustomTool("stickynote");
       return;
     }
     if (child.kind === "preset") {

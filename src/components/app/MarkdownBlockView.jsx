@@ -10,6 +10,7 @@ function Inline({ text, base }) {
     let node = run.text;
     if (run.code) node = <code className="sk-md-inline-code">{node}</code>;
     if (run.strike) node = <del>{node}</del>;
+    if (run.underline && !run.href) node = <u>{node}</u>;
     if (run.bold) node = <strong>{node}</strong>;
     if (run.italic) node = <em>{node}</em>;
     // Links are shown but never navigated from inside the canvas editor.

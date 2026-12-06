@@ -1,10 +1,13 @@
 import { contentFileId } from "../../workspace/binaryFileCache.js";
 import { MD_METRICS, clampMdWidth, normalizeMdTheme } from "./markdownBoxTheme.js";
 import { mermaidBlocksOf } from "./markdownBoxLayout.js";
+import { SPATIAL_FONT_SIZE, normalizeMarkdownVariantData } from "../spatialText/spatialTextModel.js";
 
 export const MARKDOWN_BOX_DATA_KEY = "markdownBox";
 export const MARKDOWN_BOX_SCHEMA = 1;
 export const MARKDOWN_BOX_TOOL_ID = "markdownbox";
+/** Sticky Note shares the Markdown card pipeline; this id arms it from the dock (Text > Sticky Note, K). */
+export const STICKY_NOTE_TOOL_ID = "stickynote";
 /** Hard cap so a runaway paste cannot produce an unrenderable bitmap. */
 export const MAX_MARKDOWN_LENGTH = 40_000;
 
@@ -20,6 +23,26 @@ function normalizeBox(box) {
   return Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0 ? { width: Math.round(width), height: Math.round(height) } : null;
 }
 
+/**
+ * Variant style (Markdown card vs Sticky Note, font, size, alignment, tint). Only NON-default values are
+ * stored, so documents saved before this feature round-trip byte-for-byte and keep their cached bitmaps.
+ */
+export function markdownStyleFields(data = {}) {
+  const style = normalizeMarkdownVariantData(data);
+  const sticky = style.variant === "sticky";
+  const defaultSize = sticky ? SPATIAL_FONT_SIZE.stickyDefault : SPATIAL_FONT_SIZE.markdownDefault;
+  return {
+    ...(sticky ? { variant: "sticky", stickyColor: style.stickyColor } : {}),
+    ...(!sticky && style.surfaceTint !== "none" ? { surfaceTint: style.surfaceTint } : {}),
+    ...(style.fontFamily !== "sans" ? { fontFamily: style.fontFamily } : {}),
+    ...(style.fontSize !== defaultSize ? { fontSize: style.fontSize } : {}),
+    ...(style.textAlign !== "left" ? { textAlign: style.textAlign } : {}),
+  };
+}
+
+/** Fully resolved style (defaults filled in) for the layout/painter and the toolbar. */
+export const resolveMarkdownStyle = (data = {}) => normalizeMarkdownVariantData(data);
+
 export function normalizeMarkdownBoxData(data = {}) {
   const box = normalizeBox(data.box);
   return {
@@ -27,6 +50,7 @@ export function normalizeMarkdownBoxData(data = {}) {
     source: String(data.source ?? "").replace(/\r\n?/g, "\n").slice(0, MAX_MARKDOWN_LENGTH),
     theme: normalizeMdTheme(data.theme),
     width: clampMdWidth(data.width ?? MD_METRICS.defaultWidth),
+    ...markdownStyleFields(data),
     ...(box ? { box } : {}),
   };
 }
@@ -34,9 +58,10 @@ export function normalizeMarkdownBoxData(data = {}) {
 export const readMarkdownBox = (element) => (isMarkdownBoxElement(element) ? normalizeMarkdownBoxData(element.customData[MARKDOWN_BOX_DATA_KEY]) : null);
 
 /** `diagramState` ("1"/"0" per ```mermaid block) keeps a fallback bitmap from being reused once the diagram renders. */
-export function markdownBoxFileId({ source, theme, width, box }, diagramState = "") {
+export function markdownBoxFileId({ source, theme, width, box, ...style }, diagramState = "") {
   const size = normalizeBox(box);
-  return contentFileId("md", `${normalizeMdTheme(theme)}\u0000${clampMdWidth(width)}\u0000${diagramState}\u0000${source}${size ? `\u0000${size.width}x${size.height}` : ""}`);
+  const styleKey = Object.keys(markdownStyleFields(style)).length ? `\u0000style:${JSON.stringify(markdownStyleFields(style))}` : "";
+  return contentFileId("md", `${normalizeMdTheme(theme)}\u0000${clampMdWidth(width)}\u0000${diagramState}\u0000${source}${size ? `\u0000${size.width}x${size.height}` : ""}${styleKey}`);
 }
 
 export const hasMermaid = (source) => mermaidBlocksOf(source).length > 0;
