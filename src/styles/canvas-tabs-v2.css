@@ -5,7 +5,7 @@
  *
  * Every canvas type owns an accent (Infinity indigo, Pages sky, Todo amber, System Design emerald,
  * Storyboards pink), set per tab through [data-tab-mode]. The accent tints the icon, the hover wash and the
- * active pill (soft glow + an underline indicator), so tabs are recognisable at a glance.
+ * active pill (a faint tint and accent border), so tabs are recognisable at a glance.
  * Loaded after canvas-tab-track-redesign.css; the 36px track height is kept so the compact HUD geometry holds.
  */
 
@@ -99,34 +99,21 @@
   mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent calc(100% - 18px));
 }
 
-/* ---------- Active tab: tinted card, soft accent glow, underline indicator ---------- */
+/* ---------- Active tab: crisp raised pill with a faint accent tint (no glow, no underline) ---------- */
 .app .canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.is-active {
   position: relative;
-  border: 1px solid rgb(var(--tv-a) / 34%) !important;
+  border: 1px solid rgb(var(--tv-a) / 40%) !important;
   border-radius: 10px !important;
   background:
-    linear-gradient(180deg, rgb(var(--tv-a) / 17%), rgb(var(--tv-a) / 5%)),
+    linear-gradient(rgb(var(--tv-a) / 10%), rgb(var(--tv-a) / 10%)),
     var(--tv-active-base) !important;
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 10%) inset,
-    0 0 0 3px rgb(var(--tv-a) / 9%),
-    0 6px 16px -6px rgb(var(--tv-a) / 55%) !important;
-  transition: background 200ms ease, border-color 200ms ease, box-shadow 200ms ease !important;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 14%) !important;
+  transition: background 200ms ease, border-color 200ms ease !important;
   animation: tv-tab-in 220ms cubic-bezier(.22, 1, .36, 1) both;
 }
-.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active::after {
-  content: "";
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  bottom: -1px;
-  height: 2px;
-  border-radius: 2px 2px 0 0;
-  background: rgb(var(--tv-ink));
-  box-shadow: 0 0 10px 1px rgb(var(--tv-a) / 75%);
-  pointer-events: none;
-  transform-origin: center;
-  animation: tv-indicator-in 260ms cubic-bezier(.22, 1, .36, 1) both;
+.app.theme-dark .canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.is-active {
+  border-color: rgb(var(--tv-a) / 34%) !important;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 40%) !important;
 }
 .app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-name { color: var(--tv-title) !important; letter-spacing: -.005em; }
 .app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active > .canvas-tab .canvas-tab-icon {
@@ -244,11 +231,9 @@
 
 /* ---------- Motion ---------- */
 @keyframes tv-tab-in { from { opacity: 0; transform: translateY(3px) scale(.96); } to { opacity: 1; transform: none; } }
-@keyframes tv-indicator-in { from { opacity: 0; transform: scaleX(.2); } to { opacity: 1; transform: none; } }
 @keyframes tv-menu-in { from { opacity: 0; transform: translateY(-4px) scale(.97); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .app .canvas-tabs-bar .canvas-tab-item,
-  .app .canvas-tabs-bar .canvas-tab-item::after,
   .app .canvas-tabs-bar :is(.canvas-tabs-closed-menu, .canvas-tabs-create-menu, .canvas-tab-context-menu) { animation: none !important; }
   .app .canvas-tabs-bar * { transition-duration: 0ms !important; }
 }
