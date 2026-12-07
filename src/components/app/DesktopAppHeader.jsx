@@ -1130,31 +1130,6 @@ export default function DesktopAppHeader({
       </div>
 
 
-      {chapterNav && (
-        <nav className="desktop-app-chapter-rail" aria-label="Chapter navigation">
-          <button
-            type="button"
-            className="desktop-app-chapter-rail-button"
-            disabled={!chapterNav.previous}
-            onClick={() => onNavigateChapter?.(chapterNav.previous)}
-            aria-label={chapterNav.previous ? `Previous chapter: ${chapterNav.previous.name}` : "No previous chapter"}
-            title={chapterNav.previous ? `Previous Chapter: ${formatChapterShortLabel(chapterNav.previous.chapterNumber)}` : "No previous chapter"}
-          >
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg>
-          </button>
-          <button
-            type="button"
-            className="desktop-app-chapter-rail-button"
-            disabled={!chapterNav.next}
-            onClick={() => onNavigateChapter?.(chapterNav.next)}
-            aria-label={chapterNav.next ? `Next chapter: ${chapterNav.next.name}` : "No next chapter"}
-            title={chapterNav.next ? `Next Chapter: ${formatChapterShortLabel(chapterNav.next.chapterNumber)}` : "No next chapter"}
-          >
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-          </button>
-        </nav>
-      )}
-
       <div className="desktop-app-header-spacer" />
 
       <div className="desktop-app-header-actions">
