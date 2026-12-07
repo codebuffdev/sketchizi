@@ -14,13 +14,14 @@ const fakeCtx = () => ({ font: "", measureText: (text) => ({ width: text.length 
 
 /* ------------------------------------------------------------------ dock wiring */
 
-test("Text flyout offers the Markdown Text Box as a persistent custom tool", () => {
-  const child = findSlot("text").tools.find((tool) => tool.id === "markdown-box");
+test("Blocks flyout offers the Markdown Text Box as a persistent custom tool", () => {
+  const child = findSlot("blocks").tools.find((tool) => tool.id === "markdown-box");
   assert.equal(child.kind, "custom");
   assert.equal(child.tool, "markdownbox");
   assert.equal(tooltipLabel(child), "Markdown Text Box");
   assert.ok(isPersistentTool(child));
-  assert.equal(defaultSlotMemory().text, "text", "plain Text stays the slot default");
+  assert.equal(defaultSlotMemory().text, "text", "plain Text stays the Text slot default");
+  assert.equal(defaultSlotMemory().blocks, "markdown-box");
   assert.equal(resolveActiveChild({ activeToolType: "selection", customTool: "markdownbox", slotMemory: defaultSlotMemory() }).id, "markdown-box");
 });
 
@@ -275,7 +276,7 @@ test("Markdown Text Box has a registered Alt+Shift+2 chord and no clash", async 
   const { SHORTCUT_DEFINITIONS, findShortcutConflicts } = await import("../src/features/commands/keyboardShortcutRegistry.js");
   const chord = SHORTCUT_DEFINITIONS.find((d) => d.id === "sub:markdown-box");
   assert.equal(chord.key, "2");
-  assert.equal(chord.slotId, "text");
+  assert.equal(chord.slotId, "blocks");
   assert.deepEqual(findShortcutConflicts().duplicates, []);
 });
 

@@ -20,15 +20,16 @@ test("primary dock keeps the active tool visible while collapsed", () => {
   assert.doesNotMatch(component, /inert=\{expanded\}/);
 });
 
-test("primary dock preserves native, custom and image tool activation; Todo/Bucket/Draw-to-Shape left the dock", () => {
+test("primary dock preserves native, custom and image tool activation; Todo/Bucket/Draw-to-Shape left the dock", async () => {
   const tools = new Set(ALL_CHILDREN.map((child) => child.tool).filter(Boolean));
   for (const tool of ["selection", "lasso", "hand", "rectangle", "ellipse", "diamond", "arrow", "line", "freedraw", "text", "image", "frame", "eraser", "laser", "bucketfill"]) {
     assert.ok(tools.has(tool), `missing ${tool} tool`);
   }
   assert.match(component, /sketchizi:activate-tool/);
   assert.match(component, /toolbar-image/);
-  assert.match(component, /onOpenTodoTab/);
-  assert.ok(ALL_CHILDREN.some((child) => child.id === "todo" && child.kind === "action"));
+  // Todo List is a workspace action: it moved out of the tool dock into the bottom-right HUD (next to Map).
+  assert.ok(!ALL_CHILDREN.some((child) => child.id === "todo"));
+  assert.match(await readFile(new URL("../src/components/app/ZenHud.jsx", import.meta.url), "utf8"), /aria-label="Todo List"/);
 });
 
 test("primary dock exposes keyboard hints only for supported, non-colliding shortcuts", () => {

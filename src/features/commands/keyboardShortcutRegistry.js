@@ -49,27 +49,30 @@ const PRIMARY = [
   def("primary", "image", "media", "I"),
   def("primary", "eraser", "eraser", "E"),
   // C belongs to Code Block today (no "Smart Flow Connector" tool exists in the dock).
-  def("primary", "code-block", "text", "C", { handler: "owner" }),
+  def("primary", "code-block", "blocks", "C", { handler: "owner" }),
   // Plain L is the Line tool. Todo List has no keyboard shortcut.
-  def("primary", "line", "connectors", "L"),
+  def("primary", "line", "line", "L"),
+  // Lasso has no key of its own: bare Shift+V is Excalidraw's "flip vertical". Instead V toggles Select <-> Lasso
+  // (PrimaryDock.activate) and Lasso keeps its Alt+Shift+H chord below.
   // Legacy plain hints already shown in the dock; performed by Excalidraw.
   def("primary", "ellipse", "shapes", "O", { handler: "native" }),
   def("primary", "bucketfill", "shapes", "B", { handler: "native" }),
-  def("primary", "laser", "eraser", "K", { handler: "native" }),
+  def("primary", "laser", "hand", "K", { handler: "native" }),
 ];
 
-/** Alt+Shift chords: one per sub-dock tool (27 tools). */
+/** Alt+Shift chords: one per sub-dock tool (30 tools). */
 const SUB = [
   ["select", "selection", "V"], ["lasso", "selection", "H"],
   ["rectangle", "shapes", "R"], ["rounded-rectangle", "shapes", "U"], ["ellipse", "shapes", "O"],
   ["diamond", "shapes", "D"], ["triangle", "shapes", "G"], ["hexagon", "shapes", "X"],
   ["cylinder", "shapes", "Y"], ["funnel", "shapes", "N"], ["bucketfill", "shapes", "W"],
   ["arrow", "connectors", "A"], ["double-arrow", "connectors", "Q"], ["curved-arrow", "connectors", "C"],
-  ["elbow-arrow", "connectors", "J"], ["dashed-arrow", "connectors", "S"], ["line", "connectors", "L"],
+  ["elbow-arrow", "connectors", "J"], ["dashed-arrow", "connectors", "S"], ["line", "line", "L"],
+  ["smart-line", "line", "3"], ["dashed-line", "line", "4"], ["dotted-line", "line", "5"],
   ["pen", "freehand", "P"], ["highlighter", "freehand", "M"],
-  ["text", "text", "T"], ["markdown-box", "text", "2"], ["sticky-note", "text", "K"], ["code-block", "text", "B"],
-  ["image", "media", "I"], ["frame", "media", "F"],
-  ["eraser", "eraser", "E"], ["laser", "eraser", "1"],
+  ["text", "text", "T"], ["markdown-box", "blocks", "2"], ["sticky-note", "blocks", "K"], ["code-block", "blocks", "B"],
+  ["image", "media", "I"], ["frame", "frame", "F"],
+  ["eraser", "eraser", "E"], ["laser", "hand", "1"],
 ].map(([toolId, slotId, key]) => def("sub", toolId, slotId, key));
 
 export const SHORTCUT_DEFINITIONS = Object.freeze([...PRIMARY, ...SUB].map((d) => Object.freeze(d)));

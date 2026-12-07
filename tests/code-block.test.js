@@ -15,24 +15,25 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 /* ------------------------------------------------------------------ dock + shortcut */
 
-test("Text flyout keeps Text and Sticky Note and adds Markdown Text Box and Code Block (C)", () => {
-  const text = findSlot("text");
-  assert.deepEqual(text.tools.map((tool) => tool.id), ["text", "markdown-box", "sticky-note", "code-block"]);
-  const code = text.tools[3];
+test("Blocks flyout holds Markdown Text Box, Sticky Note and Code Block (C); Text is plain text only", () => {
+  const blocks = findSlot("blocks");
+  assert.deepEqual(blocks.tools.map((tool) => tool.id), ["markdown-box", "sticky-note", "code-block"]);
+  assert.deepEqual(findSlot("text").tools.map((tool) => tool.id), ["text"]);
+  const code = blocks.tools[2];
   assert.equal(code.label, "Code Block");
   assert.equal(code.keyHint, "C");
   assert.equal(tooltipLabel(code), "Code Block (C)");
   assert.equal(code.kind, "custom");
   assert.ok(isPersistentTool(code));
-  // Text stays the slot's default child.
   assert.equal(defaultSlotMemory().text, "text");
-  assert.equal(DOCK_SLOTS.length, 9);
+  assert.equal(defaultSlotMemory().blocks, "markdown-box");
+  assert.equal(DOCK_SLOTS.length, 11);
 });
 
 test("an armed Code Block tool is the active dock child", () => {
   const memory = defaultSlotMemory();
   assert.equal(resolveActiveChild({ activeToolType: "selection", customTool: "codeblock", slotMemory: memory }).id, "code-block");
-  assert.equal(resolveActiveChild({ activeToolType: "selection", customTool: "codeblock", slotMemory: memory }).slotId, "text");
+  assert.equal(resolveActiveChild({ activeToolType: "selection", customTool: "codeblock", slotMemory: memory }).slotId, "blocks");
   assert.ok(ALL_CHILDREN.some((child) => child.id === "code-block"));
 });
 

@@ -20,7 +20,7 @@ const press = (d, over = {}) => d.modifiers.alt
   : ev({ key: d.key.toLowerCase(), code: d.code, ...over });
 
 const PRIMARY_TABLE = { select: "V", hand: "H", rectangle: "R", arrow: "A", pen: "P", text: "T", image: "I", eraser: "E", "code-block": "C", line: "L" };
-const subTools = ALL_CHILDREN.filter((c) => !["hand", "todo"].includes(c.id)); // tools that live in a real sub-dock
+const subTools = ALL_CHILDREN.filter((c) => c.id !== "hand"); // tools that live in a real sub-dock
 const sub = (id) => SHORTCUT_DEFINITIONS.find((d) => d.scope === "sub" && d.toolId === id);
 const primary = (id) => SHORTCUT_DEFINITIONS.find((d) => d.scope === "primary" && d.toolId === id);
 
@@ -37,7 +37,7 @@ test("every primary dock tool has its documented plain-letter shortcut", () => {
 });
 
 test("every sub-dock tool has its own Alt+Shift chord and none is missing", () => {
-  assert.equal(subTools.length, 27);
+  assert.equal(subTools.length, 30);
   for (const child of subTools) {
     const d = sub(child.id);
     assert.ok(d, `no sub shortcut for ${child.id}`);
@@ -233,7 +233,7 @@ test("tooltips show shortcuts: legacy format preserved, registry chords appended
   assert.match(tooltipLabelWithShortcuts(findChildById("hand"), "other"), /\(H\)/);
   assert.equal(tooltipLabelWithShortcuts(findChildById("line"), "other"), "Line (L) · Alt+Shift+L");
   assert.equal(tooltipLabelWithShortcuts(findChildById("arrow"), "other"), "Arrow (A) · Alt+Shift+A");
-  assert.equal(tooltipLabelWithShortcuts(findChildById("todo"), "other"), "Todo List");
+  assert.equal(tooltipLabelWithShortcuts(findChildById("lasso"), "other"), "Lasso Select (V again) · Alt+Shift+H");
   assert.match(dockSource, /data-tip=\{tooltipLabel\(child\)\}/);
   assert.match(dockSource, /aria-keyshortcuts=/);
   assert.match(css, /content: attr\(data-tip\) attr\(data-shortcut-tail\);/);
@@ -267,8 +267,9 @@ test("Help dialog lists registry shortcuts and Properties moved off plain P", ()
 
 test("regression: no dock tool or slot was removed or renamed", () => {
   const ids = ALL_CHILDREN.map((c) => c.id);
-  for (const id of ["select", "lasso", "hand", "rectangle", "rounded-rectangle", "ellipse", "diamond", "triangle", "hexagon", "cylinder", "funnel", "bucketfill", "arrow", "double-arrow", "curved-arrow", "elbow-arrow", "dashed-arrow", "line", "pen", "highlighter", "text", "sticky-note", "code-block", "image", "frame", "eraser", "laser", "todo"]) assert.ok(ids.includes(id), id);
-  assert.deepEqual(DOCK_SLOTS.map((s) => s.id), ["selection", "hand", "shapes", "connectors", "freehand", "text", "media", "eraser", "todo"]);
+  for (const id of ["select", "lasso", "hand", "rectangle", "rounded-rectangle", "ellipse", "diamond", "triangle", "hexagon", "cylinder", "funnel", "bucketfill", "arrow", "double-arrow", "curved-arrow", "elbow-arrow", "dashed-arrow", "line", "pen", "highlighter", "text", "sticky-note", "code-block", "image", "frame", "eraser", "laser", "dashed-line", "dotted-line", "smart-line", "markdown-box"]) assert.ok(ids.includes(id), id);
+  assert.ok(!ids.includes("todo"), "Todo List is a workspace action now (HUD), not a dock tool");
+  assert.deepEqual(DOCK_SLOTS.map((s) => s.id), ["selection", "hand", "shapes", "connectors", "line", "freehand", "text", "blocks", "media", "frame", "eraser"]);
   assert.equal(findChildById("rectangle").keyHint, "R"); // legacy hints untouched
   assert.equal(findChildById("pen").keyHint, undefined);
 });

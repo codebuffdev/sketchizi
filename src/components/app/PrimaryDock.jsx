@@ -3,19 +3,25 @@ import { strokeWidthAppStatePatch } from "../../features/canvas/strokeWidthKey.j
 import { insertPresetShape } from "../../features/canvas/presetShapeInsertion.js";
 import { DockIcon } from "./primaryDockIcons.jsx";
 import {
-  DOCK_SLOTS,
   HIGHLIGHTER_DEFAULTS,
-  defaultSlotMemory,
+  MAX_PINNED,
+  dockRenderSlots,
   findChild,
   findSlot,
   isGroupedSlot,
   isPersistentTool,
+  pushRecent,
   resolveActiveChild,
+  resolveSelectToggle,
   sectionBreakAfter,
+  togglePin,
   tooltipLabel,
   tooltipLabelWithShortcuts,
   tooltipShortcutText,
+  variantChildIdForElement,
+  visibleRecents,
 } from "./primaryDockModel.js";
+import { loadDockPreferences, saveDockPreferences } from "./dockPreferences.js";
 import {
   ariaKeyShortcuts,
   createShortcutKeydownHandler,
@@ -31,6 +37,9 @@ const COLLAPSE_GRACE_MS = 3000;
 const CHILD_OPEN_INTENT_MS = 90;
 const CHILD_CLOSE_GRACE_MS = 160;
 const SINGLE_TOOLTIP_DELAY_MS = 180;
+// Touch / pen long-press on a flyout tool pins it (mouse + keyboard use the context menu).
+const LONG_PRESS_PIN_MS = 550;
+const PIN_NOTE_MS = 2200;
 const CUSTOM_TOOLS = ["bucketfill", "autoshape", "highlighter", "codeblock", "markdownbox"];
 // Every multi-tool slot (Select, Shapes, Arrow, Pen, Text, Image, Eraser) opens the same horizontal
 // sub-tool flyout: on hover (mouse), on tap (touch/pen), on Enter/ArrowRight (keyboard) or from the
@@ -70,7 +79,12 @@ export default function PrimaryDock({
   const [activeTool, setActiveTool] = useState(() => apiRef.current?.getAppState?.()?.activeTool?.type || "selection");
   const [customTool, setCustomTool] = useState(null);
   const [expanded, setExpanded] = useState(false);
-  const [slotMemory, setSlotMemory] = useState(defaultSlotMemory);
+  // Personal dock state survives reloads: the variant each slot remembers, pinned favourites, recent tools.
+  const [initialPrefs] = useState(() => loadDockPreferences());
+  const [slotMemory, setSlotMemory] = useState(initialPrefs.slotMemory);
+  const [pins, setPins] = useState(initialPrefs.pins);
+  const [recents, setRecents] = useState(initialPrefs.recents);
+  const [pinNote, setPinNote] = useState(null);
   const [openSlotId, setOpenSlotId] = useState(null);
   const [railArrowOffset, setRailArrowOffset] = useState(0);
   const [tooltip, setTooltip] = useState(null);
@@ -82,6 +96,9 @@ export default function PrimaryDock({
   const openTimerRef = useRef(null);
   const closeTimerRef = useRef(null);
   const tooltipTimerRef = useRef(null);
+  const pinNoteTimerRef = useRef(null);
+  const longPressTimerRef = useRef(null);
+  const longPressedIdRef = useRef(null);
   const pinnedRef = useRef(false);
   const openSlotRef = useRef(null);
   const slotButtonRefs = useRef({});
@@ -143,6 +160,11 @@ export default function PrimaryDock({
   useEffect(() => () => {
     [collapseTimerRef, openTimerRef, closeTimerRef, tooltipTimerRef].forEach(clearTimer);
   }, []);
+  useEffect(() => () => {
+    [pinNoteTimerRef, longPressTimerRef].forEach(clearTimer);
+  }, []);
+
+  useEffect(() => { saveDockPreferences({ slotMemory, pins, recents }); }, [slotMemory, pins, recents]);
 
   /* ---------------------------------------------------------------- selection-derived presentation */
   const appState = apiRef.current?.getAppState?.() || {};
@@ -161,7 +183,10 @@ export default function PrimaryDock({
     : null;
   const selectedRounded = selectedType === "rectangle" && Boolean(selected[0]?.roundness);
 
-  const activeChild = resolveActiveChild({ activeToolType: activeTool, customTool, selectedType, selectedRounded, slotMemory });
+  // The slot icon mirrors a selected element's variant (dashed arrow, connector line ...), not just the last-used one.
+  const selectedVariantId = selectedType ? variantChildIdForElement(selected[0]) : null;
+
+  const activeChild = resolveActiveChild({ activeToolType: activeTool, customTool, selectedType, selectedRounded, selectedVariantId, slotMemory });
   const activeSlotId = activeChild?.slotId || null;
   const activeId = customTool || activeTool;
   const pillChild = activeChild || findChild("select");
@@ -355,7 +380,34 @@ export default function PrimaryDock({
     setCustomTool(null);
   };
 
-  const rememberChild = (child) => setSlotMemory((memory) => ({ ...memory, [child.slotId]: child.id }));
+  const rememberChild = (child) => {
+    setSlotMemory((memory) => (memory[child.slotId] === child.id ? memory : { ...memory, [child.slotId]: child.id }));
+    setRecents((list) => pushRecent(list, child.id));
+  };
+
+  /* ---------------------------------------------------------------- pinned favourites */
+  const flashPinNote = (message) => {
+    clearTimer(pinNoteTimerRef);
+    setPinNote(message);
+    if (message) pinNoteTimerRef.current = window.setTimeout(() => { pinNoteTimerRef.current = null; setPinNote(null); }, PIN_NOTE_MS);
+  };
+  const togglePinChild = (child) => {
+    const result = togglePin(pins, child.id);
+    setPins(result.pins);
+    if (result.reason === "limit") flashPinNote(`Pin limit reached (${MAX_PINNED}). Right-click a pinned tool to unpin it.`);
+    else if (result.pinned) flashPinNote(`Pinned ${child.label} to the dock`);
+    else if (!result.reason) flashPinNote(`Unpinned ${child.label}`);
+  };
+  const cancelLongPress = () => clearTimer(longPressTimerRef);
+  const startLongPress = (child, event) => {
+    if (event.pointerType === "mouse") return;
+    cancelLongPress();
+    longPressTimerRef.current = window.setTimeout(() => {
+      longPressTimerRef.current = null;
+      longPressedIdRef.current = child.id;
+      togglePinChild(child);
+    }, LONG_PRESS_PIN_MS);
+  };
 
   const chooseChild = (child, { keepOpen = false } = {}) => {
     rememberChild(child);
@@ -374,7 +426,7 @@ export default function PrimaryDock({
   // ONE listener, installed once. It reads the latest closures through a ref so
   // it never needs re-registering; the registry replaces (never duplicates) it.
   const shortcutRef = useRef(null);
-  shortcutRef.current = { chooseChildFromKeyboard, canEdit };
+  shortcutRef.current = { chooseChildFromKeyboard, canEdit, activeChildId: activeChild?.id || null };
   const platform = useRef(detectPlatform()).current;
   useEffect(() => {
     const handler = createShortcutKeydownHandler({
@@ -385,13 +437,17 @@ export default function PrimaryDock({
         isBlocked: () => Boolean(document.querySelector(".startup-canvas-chooser, .design-studio-screen")),
       }),
       activate: (definition) => {
-        const child = findChild(definition.toolId);
+        // Plain V is Select; pressing it again while Select is already active toggles Lasso (and back).
+        const toolId = definition.scope === "primary" ? resolveSelectToggle(definition.toolId, shortcutRef.current.activeChildId) : definition.toolId;
+        const child = findChild(toolId);
         if (child) shortcutRef.current.chooseChildFromKeyboard(child);
       },
     });
     return installShortcutListener(window, handler);
   }, [apiRef, platform]);
 
+  const renderSlots = dockRenderSlots(pins);
+  const recentChildren = visibleRecents({ recents, pins, slotMemory, activeChildId: activeChild?.id || null });
   const rememberedChild = (slot) => findChild(slotMemory[slot.id]) || slot.tools[0];
 
   const handleSlotClick = (slot, event) => {
@@ -445,7 +501,7 @@ export default function PrimaryDock({
 
   /* ---------------------------------------------------------------- keyboard */
   const focusSlotByOffset = (slotId, offset) => {
-    const ids = DOCK_SLOTS.map((slot) => slot.id);
+    const ids = renderSlots.map((slot) => slot.id);
     const next = ids[(ids.indexOf(slotId) + offset + ids.length) % ids.length];
     slotButtonRefs.current[next]?.focus();
   };
@@ -509,12 +565,33 @@ export default function PrimaryDock({
         if (!event.currentTarget.contains(event.relatedTarget) && !pinnedRef.current) scheduleCollapse();
       }}
     >
+      {expanded && recentChildren.length > 0 && (
+        <div className="sketchizi-tool-sidebar-recents" role="toolbar" aria-orientation="horizontal" aria-label="Recent tools">
+          {recentChildren.map((child) => (
+            <button
+              key={child.id}
+              type="button"
+              className="sketchizi-tool-sidebar-recent"
+              aria-label={`Recent tool: ${child.label}`}
+              data-tool={child.id}
+              data-tip={tooltipLabel(child)}
+              disabled={!canEdit}
+              onClick={() => chooseChild(child)}
+            >
+              <DockIcon name={child.id} size={18} />
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="sketchizi-tool-sidebar-list" id="sketchizi-tool-sidebar-list" role="toolbar" aria-orientation="vertical" aria-label="All drawing tools" inert={!expanded}>
-        {DOCK_SLOTS.map((slot, slotIndex) => {
+        {renderSlots.map((slot, slotIndex) => {
           const grouped = isGroupedSlot(slot);
-          const isActive = activeSlotId === slot.id;
+          const isPinnedSlot = Boolean(slot.pinned);
+          const isActive = isPinnedSlot ? activeChild?.id === slot.tools[0].id : activeSlotId === slot.id;
           const shown = isActive && activeChild ? activeChild : rememberedChild(slot);
-          const label = grouped ? `${slot.label}: ${shown.label}` : shown.label;
+          const baseLabel = grouped ? `${slot.label}: ${shown.label}` : shown.label;
+          const label = isPinnedSlot ? `${baseLabel} (pinned, right-click to unpin)` : baseLabel;
           const hasBadge = grouped;
           const keyLabel = dockKeyLabel(shown, platform);
           return (
@@ -523,7 +600,7 @@ export default function PrimaryDock({
                 <button
                   type="button"
                   ref={(node) => { slotButtonRefs.current[slot.id] = node; if (slotIndex === 0) firstSlotButtonRef.current = node; }}
-                  className={`sketchizi-tool-sidebar-button${isActive ? " is-active" : ""}${grouped ? " has-children" : ""}${hasBadge ? " has-badge" : ""}${openSlotId === slot.id ? " is-open" : ""}`}
+                  className={`sketchizi-tool-sidebar-button${isActive ? " is-active" : ""}${grouped ? " has-children" : ""}${hasBadge ? " has-badge" : ""}${openSlotId === slot.id ? " is-open" : ""}${isPinnedSlot ? " is-pinned" : ""}`}
                   aria-label={label}
                   aria-pressed={isActive}
                   aria-haspopup={grouped ? "true" : undefined}
@@ -532,6 +609,7 @@ export default function PrimaryDock({
                   disabled={!canEdit}
                   style={{ "--sk-i": slotIndex }}
                   onClick={(event) => handleSlotClick(slot, event)}
+                  onContextMenu={isPinnedSlot ? (event) => { event.preventDefault(); togglePinChild(slot.tools[0]); } : undefined}
                   onPointerEnter={(event) => handleSlotPointerEnter(slot, event)}
                   onPointerLeave={(event) => handleSlotPointerLeave(slot, event)}
                   onKeyDown={(event) => handleSlotKeyDown(slot, event)}
@@ -574,11 +652,21 @@ export default function PrimaryDock({
                           aria-label={child.label}
                           aria-pressed={isCurrent}
                           data-tool={child.id}
+                          data-pinned={pins.includes(child.id) ? "true" : undefined}
                           data-tip={tooltipLabel(child)}
                           data-shortcut-tail={tooltipShortcutText(child, platform) ? ` · ${tooltipShortcutText(child, platform)}` : undefined}
                           aria-keyshortcuts={ariaKeyShortcuts(child.id, platform) || undefined}
                           disabled={!canEdit}
-                          onClick={() => chooseChild(child)}
+                          onClick={() => {
+                            // A long press just pinned this tool; the click that follows the release must not also run it.
+                            if (longPressedIdRef.current === child.id) { longPressedIdRef.current = null; return; }
+                            chooseChild(child);
+                          }}
+                          onContextMenu={(event) => { event.preventDefault(); togglePinChild(child); }}
+                          onPointerDown={(event) => startLongPress(child, event)}
+                          onPointerUp={cancelLongPress}
+                          onPointerCancel={cancelLongPress}
+                          onPointerLeave={cancelLongPress}
                           onKeyDown={(event) => handleChildKeyDown(slot, event)}
                         >
                           <DockIcon name={child.id} />
@@ -588,11 +676,13 @@ export default function PrimaryDock({
                   </div>
                 )}
               </div>
-              {sectionBreakAfter(slot, slotIndex) && <div className="sketchizi-tool-sidebar-divider" aria-hidden="true" />}
+              {sectionBreakAfter(slot, slotIndex, renderSlots) && <div className="sketchizi-tool-sidebar-divider" aria-hidden="true" />}
             </React.Fragment>
           );
         })}
       </div>
+
+      {pinNote && <div className="sketchizi-tool-sidebar-pin-note" role="status">{pinNote}</div>}
 
       {tooltip && !openSlotId && (
         <div className="sketchizi-tool-sidebar-tooltip" role="tooltip" style={{ top: tooltip.top }}>{tooltip.label}</div>

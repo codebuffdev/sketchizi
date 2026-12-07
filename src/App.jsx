@@ -2529,6 +2529,7 @@ function App() {
           onToggleZen={toggleZenMode}
           aiOpen={aiAskOpen}
           onToggleAi={toggleAiAsk}
+          onOpenTodo={openTodoTab}
           mapProps={{
             apiRef,
             pinned: minimapOpen,

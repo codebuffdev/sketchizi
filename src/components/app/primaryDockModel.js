@@ -1,5 +1,6 @@
 /**
- * Data model for the Primary Dock: 9 slots in 3 sections.
+ * Data model for the Primary Dock: 11 built-in slots in 3 sections, plus an optional
+ * user "Pinned" section (section "P") and a "recent tools" strip.
  *
  * Framework-free so slot/child structure, shortcut hints and active-tool
  * resolution can be unit-tested in plain Node.
@@ -22,15 +23,19 @@ import { shortcutLabelsForTool } from "../../features/commands/keyboardShortcutR
 
 export const HIGHLIGHTER_DEFAULTS = Object.freeze({ strokeColor: "#ffd60a", opacity: 38, strokeWidth: 14 });
 
+const LINE_BASE = { lineGeometry: "straight", startArrowhead: null, endArrowhead: null, strokeStyle: "solid" };
 const ARROW_BASE = { lineGeometry: "straight", startArrowhead: null, endArrowhead: "arrow", strokeStyle: "solid" };
 
 export const DOCK_SLOTS = Object.freeze([
   { id: "selection", label: "Select", section: "A", tools: [
     { id: "select", label: "Select", kind: "tool", tool: "selection", keyHint: "V" },
-    { id: "lasso", label: "Lasso Select", kind: "tool", tool: "lasso" },
+    // Bare Shift+V is Excalidraw's "flip vertical", so Lasso is reached by pressing V again (see PrimaryDock).
+    { id: "lasso", label: "Lasso Select", kind: "tool", tool: "lasso", tip: "V again" },
   ] },
-  { id: "hand", label: "Hand Pan", section: "A", tools: [
+  // Pan + Present: the laser pointer is a presenting tool, so it lives next to Hand rather than the Eraser.
+  { id: "hand", label: "Pan & Present", section: "A", tools: [
     { id: "hand", label: "Pan Canvas", kind: "tool", tool: "hand", keyHint: "H" },
+    { id: "laser", label: "Laser Pointer", kind: "tool", tool: "laser", keyHint: "K" },
   ] },
   { id: "shapes", label: "Shapes", section: "B", tools: [
     { id: "rectangle", label: "Rectangle", kind: "tool", tool: "rectangle", keyHint: "R", record: { targets: ["rectangle"], patch: { roundness: null } } },
@@ -49,14 +54,25 @@ export const DOCK_SLOTS = Object.freeze([
     { id: "curved-arrow", label: "Curved Arrow", kind: "tool", tool: "arrow", record: { targets: ["arrow"], patch: { ...ARROW_BASE, lineGeometry: "curved" } } },
     { id: "elbow-arrow", label: "Elbow Arrow", kind: "tool", tool: "arrow", record: { targets: ["arrow"], patch: { ...ARROW_BASE, lineGeometry: "elbow" } } },
     { id: "dashed-arrow", label: "Dashed Arrow", kind: "tool", tool: "arrow", record: { targets: ["arrow"], patch: { ...ARROW_BASE, strokeStyle: "dashed" } } },
-    { id: "line", label: "Line", kind: "tool", tool: "line", keyHint: "L" },
+  ] },
+  // Line is a first-class primary slot (plain "L"). Every variant records a COMPLETE patch so a remembered
+  // dashed / connector style can never leak into the next plain line.
+  { id: "line", label: "Line", section: "B", tools: [
+    { id: "line", label: "Line", kind: "tool", tool: "line", keyHint: "L", record: { targets: ["line"], patch: { ...LINE_BASE } } },
+    { id: "dashed-line", label: "Dashed Line", kind: "tool", tool: "line", record: { targets: ["line"], patch: { ...LINE_BASE, strokeStyle: "dashed" } } },
+    { id: "dotted-line", label: "Dotted Line", kind: "tool", tool: "line", record: { targets: ["line"], patch: { ...LINE_BASE, strokeStyle: "dotted" } } },
+    // Connector line: orthogonal routing; like every Sketchizi line it snaps and stays glued to shapes (Smart Connect).
+    { id: "smart-line", label: "Connector Line (snaps to shapes)", kind: "tool", tool: "line", record: { targets: ["line"], patch: { ...LINE_BASE, lineGeometry: "elbow" } } },
   ] },
   { id: "freehand", label: "Pen", section: "B", tools: [
     { id: "pen", label: "Fine Pencil", kind: "tool", tool: "freedraw" },
     { id: "highlighter", label: "Highlighter", kind: "highlighter", tool: "freedraw" },
   ] },
+  // Plain text only; the richer "block" objects live in their own slot below.
   { id: "text", label: "Text", section: "B", tools: [
     { id: "text", label: "Text Block", kind: "tool", tool: "text", keyHint: "T" },
+  ] },
+  { id: "blocks", label: "Blocks", section: "B", tools: [
     // Click-to-place live-preview Markdown + Mermaid text box (see features/canvas/markdownBox).
     { id: "markdown-box", label: "Markdown Text Box", kind: "custom", tool: "markdownbox" },
     { id: "sticky-note", label: "Sticky Note", kind: "preset", preset: "sticky-note" },
@@ -66,14 +82,13 @@ export const DOCK_SLOTS = Object.freeze([
   { id: "media", label: "Image", section: "B", tools: [
     // Sketchizi exposes the image tool on the I shortcut.
     { id: "image", label: "Upload Image", kind: "tool", tool: "image", keyHint: "I" },
+  ] },
+  // Frames are for navigation / grouping, not media, so they get their own slot.
+  { id: "frame", label: "Frame", section: "B", tools: [
     { id: "frame", label: "Frame", kind: "tool", tool: "frame" },
   ] },
   { id: "eraser", label: "Eraser", section: "C", tools: [
     { id: "eraser", label: "Eraser", kind: "tool", tool: "eraser", keyHint: "E" },
-    { id: "laser", label: "Laser Pointer", kind: "tool", tool: "laser", keyHint: "K" },
-  ] },
-  { id: "todo", label: "Todo List", section: "C", tools: [
-    { id: "todo", label: "Todo List", kind: "action", action: "todo" },
   ] },
 ]);
 
@@ -91,8 +106,8 @@ export function defaultSlotMemory() {
 }
 
 /** Section break after the last slot of A and B. */
-export function sectionBreakAfter(slot, index) {
-  const next = DOCK_SLOTS[index + 1];
+export function sectionBreakAfter(slot, index, list = DOCK_SLOTS) {
+  const next = list[index + 1];
   return Boolean(next && next.section !== slot.section);
 }
 
@@ -106,7 +121,7 @@ const ELEMENT_TYPE_TO_TOOL = Object.freeze({
  * Excalidraw's activeTool stays "selection" while an element is selected; the
  * dock only changes presentation (same rule as before the redesign).
  */
-export function resolveActiveChild({ activeToolType, customTool, selectedType, selectedRounded, slotMemory }) {
+export function resolveActiveChild({ activeToolType, customTool, selectedType, selectedRounded, selectedVariantId = null, slotMemory }) {
   if (customTool === "highlighter" || customTool === "bucketfill") return findChild(customTool);
   if (customTool === "codeblock") return findChild("code-block");
   if (customTool === "markdownbox") return findChild("markdown-box");
@@ -115,6 +130,12 @@ export function resolveActiveChild({ activeToolType, customTool, selectedType, s
     : (ELEMENT_TYPE_TO_TOOL[selectedType] || activeToolType || "selection");
   const candidates = ALL_CHILDREN.filter((child) => child.kind === "tool" && child.tool === type);
   if (!candidates.length) return null;
+  // A selected element shows ITS variant (dashed arrow, connector line ...) rather than the last-used one.
+  const selectionDriven = !activeToolType || activeToolType === "selection";
+  if (selectionDriven && selectedVariantId) {
+    const variant = candidates.find((child) => child.id === selectedVariantId);
+    if (variant) return variant;
+  }
   const remembered = candidates.find((child) => child.id === slotMemory?.[child.slotId]);
   if (remembered) return remembered;
   if (type === "rectangle" && selectedRounded) return findChild("rounded-rectangle");
@@ -122,7 +143,18 @@ export function resolveActiveChild({ activeToolType, customTool, selectedType, s
 }
 
 export function tooltipLabel(child) {
-  return child.keyHint ? `${child.label} (${child.keyHint})` : child.label;
+  if (child.keyHint) return `${child.label} (${child.keyHint})`;
+  return child.tip ? `${child.label} (${child.tip})` : child.label;
+}
+
+/**
+ * V toggles Select <-> Lasso: pressing it while Select is the active tool arms Lasso, pressing it
+ * again returns to Select. Any other tool (or key) behaves exactly as before.
+ */
+export function resolveSelectToggle(toolId, activeChildId) {
+  if (toolId !== "select") return toolId;
+  if (activeChildId === "select") return "lasso";
+  return "select";
 }
 
 /**
@@ -138,4 +170,119 @@ export function tooltipShortcutText(child, platform = "other") {
 export function tooltipLabelWithShortcuts(child, platform = "other") {
   const extra = tooltipShortcutText(child, platform);
   return extra ? `${tooltipLabel(child)} · ${extra}` : tooltipLabel(child);
+}
+
+/* ------------------------------------------------------------------ variants from elements */
+
+/**
+ * Which dock child best describes an existing arrow / line element, so the slot icon can mirror the
+ * selection ("a dashed line is selected -> the Line slot shows the dashed-line glyph"). Null when the
+ * element has no variant (everything else).
+ */
+export function variantChildIdForElement(element) {
+  if (!element || typeof element !== "object") return null;
+  const dashed = element.strokeStyle === "dashed";
+  const dotted = element.strokeStyle === "dotted";
+  if (element.type === "arrow") {
+    if (dashed) return "dashed-arrow";
+    if (element.elbowed || element.customData?.sketchiziLineGeometry === "elbow") return "elbow-arrow";
+    if (element.roundness) return "curved-arrow";
+    if (element.startArrowhead) return "double-arrow";
+    return "arrow";
+  }
+  if (element.type === "line") {
+    const geometry = element.customData?.sketchiziLineGeometry;
+    if (geometry === "elbow" || geometry === "rounded-elbow") return "smart-line";
+    if (dotted) return "dotted-line";
+    if (dashed) return "dashed-line";
+    return "line";
+  }
+  return null;
+}
+
+/* ------------------------------------------------------------------ pinned favourites */
+
+export const MAX_PINNED = 4;
+export const MAX_RECENTS_STORED = 8;
+export const MAX_RECENTS_SHOWN = 3;
+
+/** Only tools that live inside a flyout can be pinned: single-tool slots are already one click away. */
+export function isPinnable(childId) {
+  const child = findChild(childId);
+  if (!child || child.kind === "action") return false;
+  const slot = findSlot(child.slotId);
+  return Boolean(slot && isGroupedSlot(slot));
+}
+
+export function sanitizePins(list) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const id of list) {
+    if (typeof id !== "string" || seen.has(id) || !isPinnable(id)) continue;
+    seen.add(id);
+    out.push(id);
+    if (out.length >= MAX_PINNED) break;
+  }
+  return out;
+}
+
+/** -> { pins, pinned, reason } ; reason is "limit" | "invalid" when nothing changed. */
+export function togglePin(pins, childId) {
+  const current = sanitizePins(pins);
+  if (current.includes(childId)) return { pins: current.filter((id) => id !== childId), pinned: false, reason: null };
+  if (!isPinnable(childId)) return { pins: current, pinned: false, reason: "invalid" };
+  if (current.length >= MAX_PINNED) return { pins: current, pinned: false, reason: "limit" };
+  return { pins: [...current, childId], pinned: true, reason: null };
+}
+
+/** Pinned children rendered as single-tool slots in their own section ("P"). */
+export function pinnedSlots(pins) {
+  return sanitizePins(pins).map((id) => {
+    const child = findChild(id);
+    return { id: `pin:${id}`, label: child.label, section: "P", pinned: true, tools: [child] };
+  });
+}
+
+/** Built-in slots followed by the pinned section, in render order. */
+export function dockRenderSlots(pins) {
+  return [...DOCK_SLOTS, ...pinnedSlots(pins)];
+}
+
+/* ------------------------------------------------------------------ recent tools */
+
+export function sanitizeRecents(list) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const id of list) {
+    if (typeof id !== "string" || seen.has(id) || !findChild(id)) continue;
+    seen.add(id);
+    out.push(id);
+    if (out.length >= MAX_RECENTS_STORED) break;
+  }
+  return out;
+}
+
+/** Newest first, unique, capped. */
+export function pushRecent(list, childId) {
+  if (!findChild(childId)) return sanitizeRecents(list);
+  return sanitizeRecents([childId, ...(Array.isArray(list) ? list.filter((id) => id !== childId) : [])]);
+}
+
+/**
+ * The strip only earns its space for tools that would otherwise cost a flyout trip: it skips the active tool,
+ * pinned tools, tools already showing on their slot face, and anything one click away anyway.
+ */
+export function visibleRecents({ recents, pins = [], slotMemory = {}, activeChildId = null, limit = MAX_RECENTS_SHOWN }) {
+  const pinned = new Set(sanitizePins(pins));
+  const out = [];
+  for (const id of sanitizeRecents(recents)) {
+    const child = findChild(id);
+    if (!child || !isPinnable(id) || pinned.has(id) || id === activeChildId) continue;
+    if (slotMemory[child.slotId] === id) continue;
+    out.push(child);
+    if (out.length >= limit) break;
+  }
+  return out;
 }

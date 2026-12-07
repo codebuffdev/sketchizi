@@ -1,4 +1,4 @@
-/* Primary dock: left-anchored vertical floating dock (10 slots, 3 sections).
+/* Primary dock: left-anchored vertical floating dock (11 slots + optional pinned section, 3 sections).
  *
  * Single source of truth for .sketchizi-tool-sidebar*. The older tray/popover
  * overrides in hud-capsules.css, canvas-top-controls.css and responsive-fluid.css
@@ -411,3 +411,94 @@
 }
 
 
+
+/* ---- Recent-tools strip: the last few flyout tools, floating just above the dock while it is expanded. ---- */
+.sketchizi-tool-sidebar-recents {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  z-index: 2;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--sk-dock-bg);
+  box-shadow: inset 0 0 0 1px var(--sk-dock-line), 0 4px 16px rgb(0 0 0 / 8%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transform: translateX(-50%);
+  animation: sk-recents-in 160ms var(--sk-dock-ease, ease-out) both;
+}
+.sketchizi-tool-sidebar-recent {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--sk-dock-muted, #71717A);
+  cursor: pointer;
+  transition: color 120ms ease, background-color 120ms ease, transform 120ms ease;
+}
+.sketchizi-tool-sidebar-recent:hover:not(:disabled) { background: var(--sk-dock-hover); color: var(--sk-dock-fg); }
+.sketchizi-tool-sidebar-recent:active:not(:disabled) { transform: scale(.94); }
+.sketchizi-tool-sidebar-recent:disabled { opacity: .38; cursor: not-allowed; }
+.sketchizi-tool-sidebar-recent:focus-visible { outline: 2px solid var(--sk-dock-active-fg); outline-offset: -2px; }
+.sketchizi-tool-sidebar-recent::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: #18181B;
+  color: #fff;
+  font: 500 12px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity 100ms ease;
+}
+.sketchizi-tool-sidebar-recent:focus-visible::after { opacity: 1; }
+@media (hover: hover) { .sketchizi-tool-sidebar-recent:hover::after { opacity: 1; transition-delay: 180ms; } }
+@keyframes sk-recents-in { from { opacity: 0; margin-bottom: -6px; } to { opacity: 1; margin-bottom: 0; } }
+
+/* ---- Pinned favourites: a small pin dot marks them, in the dock and inside the flyout. ---- */
+.sketchizi-tool-sidebar-button.is-pinned::before,
+.sketchizi-tool-sidebar-child[data-pinned="true"]::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--accent-bright, var(--accent-primary));
+  opacity: .9;
+  pointer-events: none;
+}
+
+/* ---- Pin confirmation note (below the dock, announced politely to screen readers). ---- */
+.sketchizi-tool-sidebar-pin-note {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  z-index: 3;
+  max-width: 240px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #18181B;
+  color: #fff;
+  font: 500 12px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif;
+  white-space: normal;
+  pointer-events: none;
+  box-shadow: 0 0 0 1px #3F3F46;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sketchizi-tool-sidebar-recents { animation: none; }
+}

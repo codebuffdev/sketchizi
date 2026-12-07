@@ -17,6 +17,8 @@ const SHORTCUTS = [
   ["Alt + click", "Delete a bend on a selected arrow"],
   ["Ctrl+Tab / Ctrl+Shift+Tab", "Next / previous tab (Ctrl+] / Ctrl+[ also work)"],
   ["Right-click a tab", "Pin tab / Unpin tab (up to 2 pinned)"],
+  ["V, then V again", "Toggle Select <-> Lasso"],
+  ["Right-click / long-press a flyout tool", "Pin it to the dock (up to 4); right-click a pinned tool to unpin"],
   ["Esc", "Close panels / exit modes"],
   ["?", "Show keyboard shortcuts"],
 ];
