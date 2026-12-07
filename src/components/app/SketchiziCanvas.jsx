@@ -26,6 +26,7 @@ import { attachFocalZoom } from "../../features/canvas/focalZoom.js";
 import { attachPasteCentering } from "../../features/canvas/pasteCentering.js";
 import { workspaceFocusRect, spotlightGridPattern, workspaceCoarseGridPattern } from "../../features/canvas/gridSpotlight.js";
 import { useContainerAutoExpand } from "../../features/canvas/containerAutoExpand/useContainerAutoExpand.js";
+import { createTrailingCoalescer, isCoalescibleTextEdit, textEditSignature } from "../../features/canvas/textEditCoalescing.js";
 import { useViewportCenteredModals } from "../../features/canvas/useViewportCenteredModals.js";
 import { useImageImport } from "../../features/canvas/imageImport/useImageImport.js";
 import ImageSizeLimitModal from "../../features/canvas/imageImport/ImageSizeLimitModal.jsx";
@@ -565,32 +566,9 @@ export default function SketchiziCanvas({
     };
   }, [apiRef, canEdit, viewModeEnabled]);
 
-  const handleSceneChange = useCallback((elements, appState, files) => {
-    if (pageContext?.mode === "pages") {
-      const zoomValue = Number(appState?.zoom?.value ?? appState?.zoom ?? 1);
-      const cameraNeedsLock = appState?.scrollX !== 0 || appState?.scrollY !== 0 || zoomValue !== 1;
-      const handToolActive = appState?.activeTool?.type === "hand";
-      if ((cameraNeedsLock || handToolActive) && !cameraLockUpdateRef.current) {
-        cameraLockUpdateRef.current = true;
-        apiRef?.current?.updateScene?.({
-          appState: {
-            scrollX: 0,
-            scrollY: 0,
-            zoom: { value: 1 },
-            ...(handToolActive ? { activeTool: { type: "selection" } } : {}),
-          },
-          captureUpdate: "NEVER",
-        });
-        requestAnimationFrame(() => { cameraLockUpdateRef.current = false; });
-        appState = {
-          ...appState,
-          scrollX: 0,
-          scrollY: 0,
-          zoom: { value: 1 },
-          ...(handToolActive ? { activeTool: { type: "selection" } } : {}),
-        };
-      }
-    }
+  // Revision bump (grid + overlay repaint), connector reconcile and container auto-fit for one scene change.
+  // Plain typing in a text box runs this once typing pauses instead of on every keystroke.
+  const runCanvasSceneWork = useCallback((elements, appState) => {
     // Excalidraw can emit many scene changes during a single freehand gesture.
     // Avoid driving a React render (and grid/overlay recalculation) for every
     // point. While drawing, pointer-up publishes the settled revision.
@@ -630,8 +608,56 @@ export default function SketchiziCanvas({
       }
     }
     containerAutoExpand.onSceneChange(elements, appState);
+  }, [apiRef, canEdit, viewModeEnabled, containerAutoExpand.onSceneChange]);
+  const lastTextEditSignatureRef = useRef(null);
+  const canvasSceneWorkRunRef = useRef(null);
+  canvasSceneWorkRunRef.current = runCanvasSceneWork;
+  const canvasSceneWorkCoalescerRef = useRef(null);
+  if (!canvasSceneWorkCoalescerRef.current) {
+    canvasSceneWorkCoalescerRef.current = createTrailingCoalescer((elements, appState) => canvasSceneWorkRunRef.current?.(elements, appState));
+  }
+  useEffect(() => {
+    const coalescer = canvasSceneWorkCoalescerRef.current;
+    return () => coalescer.cancel();
+  }, []);
+
+  const handleSceneChange = useCallback((elements, appState, files) => {
+    if (pageContext?.mode === "pages") {
+      const zoomValue = Number(appState?.zoom?.value ?? appState?.zoom ?? 1);
+      const cameraNeedsLock = appState?.scrollX !== 0 || appState?.scrollY !== 0 || zoomValue !== 1;
+      const handToolActive = appState?.activeTool?.type === "hand";
+      if ((cameraNeedsLock || handToolActive) && !cameraLockUpdateRef.current) {
+        cameraLockUpdateRef.current = true;
+        apiRef?.current?.updateScene?.({
+          appState: {
+            scrollX: 0,
+            scrollY: 0,
+            zoom: { value: 1 },
+            ...(handToolActive ? { activeTool: { type: "selection" } } : {}),
+          },
+          captureUpdate: "NEVER",
+        });
+        requestAnimationFrame(() => { cameraLockUpdateRef.current = false; });
+        appState = {
+          ...appState,
+          scrollX: 0,
+          scrollY: 0,
+          zoom: { value: 1 },
+          ...(handToolActive ? { activeTool: { type: "selection" } } : {}),
+        };
+      }
+    }
+    const coalescer = canvasSceneWorkCoalescerRef.current;
+    const typing = isCoalescibleTextEdit(lastTextEditSignatureRef.current, appState);
+    lastTextEditSignatureRef.current = textEditSignature(appState);
+    if (typing) {
+      coalescer.schedule(elements, appState);
+    } else {
+      coalescer.cancel();
+      runCanvasSceneWork(elements, appState);
+    }
     handleChange?.(elements, appState, files);
-  }, [apiRef, canEdit, viewModeEnabled, handleChange, pageContext?.mode, containerAutoExpand.onSceneChange]);
+  }, [apiRef, canEdit, viewModeEnabled, handleChange, pageContext?.mode, runCanvasSceneWork]);
   const handleViewportChange = useCallback((...args) => {
     if (!canvasRevisionFrameRef.current) {
       canvasRevisionFrameRef.current = requestAnimationFrame(() => {
