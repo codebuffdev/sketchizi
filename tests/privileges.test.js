@@ -116,3 +116,9 @@ test("admin diagnostics modal is admin-gated, fetches with credentials and degra
   const identity = read("../src/features/auth/ProfileIdentity.jsx");
   assert.match(identity, /Diagnostics ↗/);
 });
+
+test("diagnostics modal treats a backend 'Unavailable' commit message as not reported", () => {
+  const modal = read("../src/components/AdminDiagnosticsModal.jsx");
+  assert.match(modal, /readCommitMessage\(be\)/);
+  assert.match(modal, /Not reported by backend/);
+});
