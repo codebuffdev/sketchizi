@@ -1,12 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Check, Minus, Pause, Play } from "./icons.jsx";
+import { ArrowUpRight, Check, Minus, Pause, Play, X } from "./icons.jsx";
 import { formatClock } from "./taskModel.js";
-import { timerDisplayMs, timerProgress } from "./taskTimer.js";
+import { timerDisplayMs, timerElapsed, timerProgress } from "./taskTimer.js";
 import { taskActions, useNow, useTaskStore } from "./useTaskStore.js";
 
 const DIAL = 88;
 const POS_KEY = "sketchizi.taskManager.dialPos";
 const EDGE = 8;
+const CARD_W = 236;
+const CARD_FLIP_H = 176; // not enough room above the dial for the card: open it below instead
 const CHIP_W = 96;
 const CHIP_H = 36;
 const CHIP_POS_KEY = "sketchizi.taskManager.dialChipPos";
@@ -62,8 +64,9 @@ function DialFace({ size, task, timer, now, onToggle }) {
 }
 
 /**
- * Draggable circular timer that stays on screen across every tab. Hover shows the full task
- * name in a pill above the dial (click it to jump to the task in the Todo tab) and a green check (complete + log) at the bottom right.
+ * Draggable circular timer that stays on screen across every tab. Hover (or tap on touch) opens a details card with the
+ * full task name (click it to jump to the task in the Todo tab), the timer state, Pause/Resume, Done (complete + log),
+ * Minimize (keeps running) and Close (pauses and hides the dial until the timer starts again).
  */
 export default function FloatingTimerDial({ isDarkTheme = false, onOpenTask = null }) {
   const timer = useTaskStore((s) => s.timer);
@@ -73,6 +76,7 @@ export default function FloatingTimerDial({ isDarkTheme = false, onOpenTask = nu
   const [dragging, setDragging] = useState(false);
   const [touchOpen, setTouchOpen] = useState(false);
   const [minimized, setMinimized] = useState(false);
+  const [closed, setClosed] = useState(false);
   const [chipPos, setChipPos] = useState(() => (typeof window === "undefined" ? { x: 0, y: 0 } : readChipPos()));
   const [chipDragging, setChipDragging] = useState(false);
   const chipDrag = useRef(null);
@@ -94,8 +98,9 @@ export default function FloatingTimerDial({ isDarkTheme = false, onOpenTask = nu
     return () => window.removeEventListener("resize", onResize);
   }, []);
   useEffect(() => () => clearTimeout(touchTimer.current), []);
-  // A different task taking over the timer brings the full dial back.
-  useEffect(() => { setMinimized(false); }, [timer.taskId]);
+  // A different task taking over the timer, or the timer starting again, brings the full dial back.
+  useEffect(() => { setMinimized(false); setClosed(false); }, [timer.taskId]);
+  useEffect(() => { if (timer.running) setClosed(false); }, [timer.running]);
 
   const onPointerDown = (event) => {
     if (event.button !== undefined && event.button !== 0) return;
@@ -119,10 +124,10 @@ export default function FloatingTimerDial({ isDarkTheme = false, onOpenTask = nu
     if (d.moved) {
       setPos((p) => { try { localStorage.setItem(POS_KEY, JSON.stringify(p)); } catch { /* ignore */ } return p; });
     } else if (d.touch) {
-      // Touch has no hover: a tap reveals the controls for a few seconds.
+      // Touch has no hover: a tap reveals the details card for a few seconds.
       setTouchOpen(true);
       clearTimeout(touchTimer.current);
-      touchTimer.current = setTimeout(() => setTouchOpen(false), 3500);
+      touchTimer.current = setTimeout(() => setTouchOpen(false), 5000);
     } else if (task) {
       taskActions.toggleTimer(task.id);
     }
@@ -153,7 +158,7 @@ export default function FloatingTimerDial({ isDarkTheme = false, onOpenTask = nu
   // A drag must not count as the click that restores the dial.
   const onChipClick = () => { if (chipMoved.current) { chipMoved.current = false; return; } setMinimized(false); };
 
-  if (!task) return null;
+  if (!task || closed) return null;
 
   // Minimized: a draggable capsule. The tick interval above keeps running, so the countdown is unaffected.
   if (minimized) {
@@ -176,6 +181,15 @@ export default function FloatingTimerDial({ isDarkTheme = false, onOpenTask = nu
     );
   }
 
+  const elapsed = timerElapsed(timer, now);
+  const statusLabel = timer.running ? "Focusing" : elapsed > 0 ? "Paused" : "Ready";
+  const toggleLabel = timer.running ? "Pause" : elapsed > 0 ? "Resume" : "Start";
+  const viewportW = typeof window === "undefined" ? 1024 : window.innerWidth;
+  const placement = pos.y >= CARD_FLIP_H + EDGE ? "above" : "below";
+  // Centre the card on the dial, then keep it inside the viewport; the caret keeps pointing at the dial.
+  const cardLeft = Math.min(Math.max(EDGE - pos.x, (DIAL - CARD_W) / 2), viewportW - EDGE - CARD_W - pos.x);
+  const closeTimer = () => { taskActions.pauseTimer(); setClosed(true); };
+
   return (
     <div
       className={`tm-dial tm-theme${isDarkTheme ? " is-dark" : ""}${dragging ? " is-dragging" : ""}${touchOpen ? " is-touch-open" : ""}`}
@@ -183,19 +197,37 @@ export default function FloatingTimerDial({ isDarkTheme = false, onOpenTask = nu
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
       role="group" aria-label={`Focus timer: ${task.title}`}
     >
-      <button type="button" className="tm-dial-tooltip" onClick={(e) => { e.stopPropagation(); onOpenTask?.(task.id); }}
-        onPointerDown={(e) => e.stopPropagation()} aria-label={`Open task: ${task.title}`} title="Open this task in the Todo tab">
-        <span>{task.title}</span><ArrowUpRight size={12} strokeWidth={2.4} />
-      </button>
       <DialFace size={DIAL} task={task} timer={timer} now={now} onToggle={() => taskActions.toggleTimer(task.id)} />
-      <button type="button" className="tm-orbit tm-orbit-tr" onClick={(e) => { e.stopPropagation(); setMinimized(true); }}
-        onPointerDown={(e) => e.stopPropagation()} aria-label="Minimize timer (keeps running)" title="Minimize — timer keeps running">
-        <Minus size={12} strokeWidth={3} />
-      </button>
-      <button type="button" className="tm-orbit tm-orbit-br is-complete" onClick={(e) => { e.stopPropagation(); taskActions.completeActiveTask(); }}
-        onPointerDown={(e) => e.stopPropagation()} aria-label="Complete task and log session" title="Complete task">
-        <Check size={11} strokeWidth={3} />
-      </button>
+      <div className={`tm-dialcard is-${placement}`} style={{ left: cardLeft, width: CARD_W, "--caret-x": `${DIAL / 2 - cardLeft}px` }}
+        onPointerDown={(e) => e.stopPropagation()} role="group" aria-label="Focus timer details">
+        <div className="tm-dialcard-head">
+          <span className={`tm-dialcard-status${timer.running ? " is-running" : ""}`}>
+            <i aria-hidden="true" />{statusLabel}<em>{timer.mode}</em>
+          </span>
+          <button type="button" className="tm-dialcard-close" onClick={closeTimer}
+            aria-label="Close timer (pauses it)" title="Close — pauses the timer">
+            <X size={13} strokeWidth={2.6} />
+          </button>
+        </div>
+        <button type="button" className="tm-dialcard-title" onClick={() => onOpenTask?.(task.id)}
+          aria-label={`Open task: ${task.title}`} title="Open this task in the Todo tab">
+          <span>{task.title}</span><ArrowUpRight size={13} strokeWidth={2.4} />
+        </button>
+        <div className="tm-dialcard-actions">
+          <button type="button" className="tm-dialcard-btn is-primary" onClick={() => taskActions.toggleTimer(task.id)}>
+            {timer.running ? <Pause size={11} strokeWidth={2.6} fill="currentColor" /> : <Play size={11} strokeWidth={2.6} fill="currentColor" />}
+            {toggleLabel}
+          </button>
+          <button type="button" className="tm-dialcard-btn is-complete" onClick={() => taskActions.completeActiveTask()}
+            aria-label="Complete task and log session" title="Complete task and log session">
+            <Check size={12} strokeWidth={3} />Done
+          </button>
+          <button type="button" className="tm-dialcard-btn is-icon" onClick={() => setMinimized(true)}
+            aria-label="Minimize timer (keeps running)" title="Minimize — timer keeps running">
+            <Minus size={13} strokeWidth={3} />
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

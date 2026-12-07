@@ -302,15 +302,23 @@ test("clear completed removes done tasks and their wires", () => {
 import { readFileSync } from "node:fs";
 const src = (name) => readFileSync(new URL(`../src/features/tasks/${name}`, import.meta.url), "utf8");
 
-test("floating dial: no pop-out code remains; orbit controls are Minimize (top-right) and Complete (bottom-right)", () => {
+test("floating dial: no pop-out code remains; the details card holds Pause/Resume, Done, Minimize and Close", () => {
   const dial = src("FloatingTimerDial.jsx");
   assert.doesNotMatch(dial, /documentPictureInPicture|window\.open|ExternalLink|createPortal|\.css\?raw/);
-  assert.equal((dial.match(/className="tm-orbit/g) || []).length, 2);
-  assert.match(dial, /tm-orbit-br is-complete/);
-  assert.match(dial, /tm-orbit tm-orbit-tr/);
-  assert.match(dial, /setMinimized\(true\)/);
+  assert.doesNotMatch(dial, /tm-orbit|tm-dial-tooltip/, "the old hover pill and orbit buttons are replaced by the card");
+  assert.match(dial, /className="tm-dialcard-btn is-complete"[\s\S]*taskActions\.completeActiveTask\(\)/);
+  assert.match(dial, /className="tm-dialcard-btn is-icon"[\s\S]*setMinimized\(true\)/);
   assert.match(dial, /tm-dial-chip/);
   assert.doesNotMatch(src("tasks.css"), /tm-pop-/);
+});
+
+test("floating dial card has a Close button that pauses the timer and hides the dial until it runs again", () => {
+  const dial = src("FloatingTimerDial.jsx");
+  assert.match(dial, /className="tm-dialcard-close" onClick=\{closeTimer\}/);
+  assert.match(dial, /const closeTimer = \(\) => \{ taskActions\.pauseTimer\(\); setClosed\(true\); \};/);
+  assert.match(dial, /if \(!task \|\| closed\) return null;/);
+  assert.match(dial, /if \(timer\.running\) setClosed\(false\)/, "starting the timer again brings the dial back");
+  assert.match(dial, /useEffect\(\(\) => \{ setMinimized\(false\); setClosed\(false\); \}, \[timer\.taskId\]\)/);
 });
 
 test("overlays render in document.body above the host chrome", () => {
@@ -402,12 +410,15 @@ test("graph add flow uses the open-spot helper with the live pan/zoom", () => {
   assert.match(src("TaskViews.jsx"), /viewStateRef\.current = viewRef\.current/);
 });
 
-test("timer dial task pill is a clickable jump-link into the Todo tab's task drawer", () => {
+test("timer dial card title is a clickable jump-link into the Todo tab's task drawer", () => {
   const dial = src("FloatingTimerDial.jsx");
-  assert.match(dial, /<button type="button" className="tm-dial-tooltip"[\s\S]*onOpenTask\?\.\(task\.id\)/);
+  assert.match(dial, /<button type="button" className="tm-dialcard-title" onClick=\{\(\) => onOpenTask\?\.\(task\.id\)\}/);
   assert.match(dial, /<ArrowUpRight/);
   assert.doesNotMatch(dial, /role="tooltip"/);
-  assert.match(src("tasks.css"), /\.tm-dial:hover \.tm-dial-tooltip[^{]*\{[^}]*pointer-events: auto/);
+  assert.match(src("tasks.css"), /\.tm-dial:hover \.tm-dialcard[^{]*\{[^}]*pointer-events: auto/);
+  // The card must flip below the dial near the top of the screen and stay inside the viewport horizontally.
+  assert.match(dial, /const placement = pos\.y >= CARD_FLIP_H \+ EDGE \? "above" : "below"/);
+  assert.match(dial, /viewportW - EDGE - CARD_W - pos\.x/);
   const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
   assert.match(app, /onOpenTask=\{\(taskId\) => \{ openTodoTab\(\); requestOpenTask\(taskId\); \}\}/);
   assert.match(src("TaskManager.jsx"), /consumePendingTask\(\)[\s\S]*jumpRef\.current\(id\)/);

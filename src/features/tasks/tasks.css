@@ -259,22 +259,42 @@ textarea.tm-input { height: auto; padding: 8px 10px; resize: vertical; line-heig
 .tm-dial-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .tm-dial-title svg { position: static; flex: none; }
 .tm-dialface.is-running .tm-dial-title { color: var(--tm-emerald); }
-.tm-dial-tooltip { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translate(-50%, 4px); max-width: 260px; width: max-content; display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: var(--tm-ink); color: var(--tm-canvas); font-size: 12px; font-weight: 600; pointer-events: none; cursor: pointer; opacity: 0; transition: opacity .15s, transform .15s, background .15s; text-align: center; }
-.tm-dial-tooltip span { min-width: 0; overflow-wrap: anywhere; }
-.tm-dial-tooltip svg { flex: none; opacity: .7; }
-.tm-dial-tooltip::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 10px; } /* bridges the gap so hover isn't lost on the way up */
-.tm-dial-tooltip:hover { background: #1e293b; }
-.tm-theme.is-dark .tm-dial-tooltip:hover { background: #e2e8f0; }
-.tm-dial-tooltip:hover svg { opacity: 1; }
-.tm-dial:hover .tm-dial-tooltip, .tm-dial.is-touch-open .tm-dial-tooltip { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
-.tm-dial.is-dragging .tm-dial-tooltip { opacity: 0; pointer-events: none; }
-.tm-orbit { position: absolute; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--tm-line-strong); background: var(--tm-card); color: var(--tm-ink); box-shadow: 0 2px 6px rgb(15 23 42 / .2); opacity: 0; transform: scale(.7); transition: opacity .15s, transform .15s, background .15s; }
-.tm-orbit-br { bottom: -6px; right: -8px; }
-.tm-orbit-tr { top: -6px; right: -8px; }
-.tm-orbit-tr:hover { background: var(--tm-hover); }
-.tm-dial:hover .tm-orbit, .tm-dial:focus-within .tm-orbit, .tm-dial.is-touch-open .tm-orbit { opacity: 1; transform: scale(1); }
-.tm-orbit.is-complete { background: var(--tm-emerald); border-color: var(--tm-emerald); color: #fff; }
-.tm-orbit.is-complete:hover { background: var(--tm-emerald); border-color: var(--tm-emerald); color: #fff; }
+
+/* ---- floating dial details card (hover / keyboard focus / touch tap) ---- */
+.tm-dialcard { position: absolute; padding: 12px 12px 12px 14px; border-radius: 16px; background: var(--tm-card); border: 1px solid var(--tm-line-strong); box-shadow: 0 18px 40px -14px rgb(15 23 42 / .38), 0 2px 8px rgb(15 23 42 / .1); color: var(--tm-ink); cursor: default; text-align: left; opacity: 0; pointer-events: none; transition: opacity .16s ease, transform .16s ease; }
+.tm-dialcard.is-above { bottom: calc(100% + 12px); transform: translateY(6px) scale(.98); transform-origin: bottom center; }
+.tm-dialcard.is-below { top: calc(100% + 12px); transform: translateY(-6px) scale(.98); transform-origin: top center; }
+.tm-dialcard::before { content: ""; position: absolute; left: 0; right: 0; height: 14px; } /* bridges the gap so hover isn't lost on the way to the card */
+.tm-dialcard.is-above::before { top: 100%; }
+.tm-dialcard.is-below::before { bottom: 100%; }
+.tm-dialcard::after { content: ""; position: absolute; left: var(--caret-x); width: 10px; height: 10px; margin-left: -5px; background: var(--tm-card); transform: rotate(45deg); }
+.tm-dialcard.is-above::after { top: 100%; margin-top: -5px; border-right: 1px solid var(--tm-line-strong); border-bottom: 1px solid var(--tm-line-strong); }
+.tm-dialcard.is-below::after { bottom: 100%; margin-bottom: -5px; border-left: 1px solid var(--tm-line-strong); border-top: 1px solid var(--tm-line-strong); }
+.tm-dial:hover .tm-dialcard, .tm-dial:has(:focus-visible) .tm-dialcard, .tm-dial.is-touch-open .tm-dialcard { opacity: 1; transform: none; pointer-events: auto; }
+.tm-dial.is-dragging .tm-dialcard { opacity: 0; pointer-events: none; }
+.tm-dialcard-head { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+.tm-dialcard-status { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--tm-muted); }
+.tm-dialcard-status i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--tm-faint); }
+.tm-dialcard-status em { font-style: normal; font-weight: 600; letter-spacing: .02em; text-transform: none; color: var(--tm-faint); }
+.tm-dialcard-status em::before { content: "·"; margin-right: 6px; }
+.tm-dialcard-status.is-running { color: var(--tm-emerald); }
+.tm-dialcard-status.is-running i { background: var(--tm-emerald); animation: tm-chip-pulse 1.6s ease-in-out infinite; }
+.tm-dialcard-close { margin-left: auto; flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; color: var(--tm-muted); transition: background .15s, color .15s; }
+.tm-dialcard-close:hover { background: var(--tm-rose-soft); color: var(--tm-rose); }
+.tm-dialcard-title { display: flex; align-items: flex-start; gap: 6px; width: 100%; margin-top: 6px; padding-right: 4px; font-size: 13.5px; font-weight: 600; line-height: 1.35; color: var(--tm-ink); }
+.tm-dialcard-title span { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere; }
+.tm-dialcard-title svg { flex: none; margin-top: 3px; color: var(--tm-faint); transition: color .15s, transform .15s; }
+.tm-dialcard-title:hover svg { color: var(--tm-ink); transform: translate(1px, -1px); }
+.tm-dialcard-actions { display: flex; gap: 6px; margin-top: 12px; padding-right: 2px; }
+.tm-dialcard-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 11px; border-radius: 9px; border: 1px solid var(--tm-line-strong); background: var(--tm-inset); color: var(--tm-ink); font-size: 12px; font-weight: 600; white-space: nowrap; transition: background .15s, border-color .15s, color .15s; }
+.tm-dialcard-btn:hover { background: var(--tm-hover); border-color: var(--tm-faint); }
+.tm-dialcard-btn.is-primary { flex: 1; background: var(--tm-ink); border-color: var(--tm-ink); color: var(--tm-canvas); }
+.tm-dialcard-btn.is-primary:hover { background: var(--tm-ink); opacity: .88; }
+.tm-dialcard-btn.is-complete { background: var(--tm-emerald); border-color: var(--tm-emerald); color: #fff; }
+.tm-dialcard-btn.is-complete:hover { background: var(--tm-emerald); border-color: var(--tm-emerald); filter: brightness(1.06); }
+.tm-dialcard-btn.is-icon { width: 30px; padding: 0; color: var(--tm-muted); }
+.tm-dialcard-btn.is-icon:hover { color: var(--tm-ink); }
+@media (prefers-reduced-motion: reduce) { .tm-dialcard { transition: none; } .tm-dialcard-status.is-running i { animation: none; } }
 
 /* minimized timer capsule: same soft lift as the circular dial, draggable, perimeter progress ring */
 .tm-dial-chip { position: fixed; z-index: 10040; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--tm-line); background: var(--tm-glass); backdrop-filter: blur(12px); color: var(--tm-ink); font: 700 12px ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; box-shadow: 0 8px 24px -4px rgba(15, 23, 42, .14), 0 2px 6px -1px rgba(15, 23, 42, .08); cursor: grab; touch-action: none; user-select: none; transition: background .15s, box-shadow .15s; }
