@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import CanvasMapRadar from "./CanvasMapRadar.jsx";
 import { fitToContent } from "../../features/canvas/mapRadar.js";
+import useMapAutoPeek from "../../features/canvas/useMapAutoPeek.js";
 
 // How long the pointer may be outside both the button and the popover before
 // a hover-opened popover closes. Long enough to cross the gap without flicker.
@@ -20,6 +21,8 @@ function isTypingTarget(target) {
  *    after MAP_LEAVE_GRACE_MS unless it is pinned.
  *  - Click (or the M key, wired by the app to `pinned`) pins it open.
  *  - Esc, or the "Esc ×" badge, closes it from either state and unpins it.
+ *  - Scrolling, panning or zooming the canvas auto-opens it ("peek") so the
+ *    user never loses their place; it tucks away once the camera is still.
  */
 export default function MapDock({
   apiRef,
@@ -33,7 +36,11 @@ export default function MapDock({
   const wrapRef = useRef(null);
   const leaveTimerRef = useRef(0);
   const draggingRef = useRef(false);
-  const open = pinned || hovering;
+  const { peeking, dismiss: dismissPeek } = useMapAutoPeek({ apiRef });
+  const open = pinned || hovering || peeking;
+  // Esc / "1" belong to the map only when the user engaged it (hover or pin),
+  // never while it is merely peeking during a scroll.
+  const engaged = pinned || hovering;
 
   const clearLeaveTimer = useCallback(() => {
     if (leaveTimerRef.current) window.clearTimeout(leaveTimerRef.current);
@@ -55,6 +62,7 @@ export default function MapDock({
   const handlePointerEnter = (event) => {
     if (event.pointerType === "touch") return;
     clearLeaveTimer();
+    dismissPeek();
     setHovering(true);
   };
   const handlePointerLeave = (event) => {
@@ -71,15 +79,16 @@ export default function MapDock({
     clearLeaveTimer();
     draggingRef.current = false;
     setHovering(false);
+    dismissPeek();
     onClose?.();
-  }, [clearLeaveTimer, onClose]);
+  }, [clearLeaveTimer, dismissPeek, onClose]);
 
   const fit = useCallback(() => {
     if (fitToContent(apiRef.current)) onViewportChange?.();
   }, [apiRef, onViewportChange]);
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (!engaged) return undefined;
     // Window + capture runs before the document-level layered Escape handler
     // and Excalidraw's own key handling.
     const handleKeyDown = (event) => {
@@ -101,12 +110,12 @@ export default function MapDock({
     };
     window.addEventListener("keydown", handleKeyDown, true);
     return () => window.removeEventListener("keydown", handleKeyDown, true);
-  }, [open, hovering, close, fit]);
+  }, [engaged, hovering, close, fit]);
 
   return (
     <div
       ref={wrapRef}
-      className={`sk-map-wrap${open ? " is-open" : ""}`}
+      className={`sk-map-wrap${open ? " is-open" : ""}${peeking && !engaged ? " is-peeking" : ""}`}
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
     >

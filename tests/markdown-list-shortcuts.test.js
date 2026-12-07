@@ -245,8 +245,26 @@ test("Enter keeps the indent, increments only that depth and cascades siblings b
   assert.equal(r.value.slice(r.caret - 5, r.caret), "  2. ");
 });
 
-test("Enter on an empty nested item removes the marker and exits the list", () => {
+test("Enter on an empty nested item steps out one level, keeping the outer index", () => {
   const value = "1. a\n  1. x\n  2. ";
   const r = apply(value, key(value, "Enter", value.length));
-  assert.equal(r.value, "1. a\n  1. x\n\n");
+  assert.equal(r.value, "1. a\n  1. x\n2. ");
+  assert.equal(r.value.slice(r.caret - 3, r.caret), "2. ");
+});
+
+test("empty Enter walks out level by level, then exits (nested list from the screenshot)", () => {
+  let value = "1. dd\n2. dd\n  1. dfdf\n  2. sdsd\n    1. sddf\n    2. dfdf\n    3. fgfgfg\n    4. ";
+  let r = apply(value, key(value, "Enter", value.length));
+  assert.equal(r.value.split("\n").at(-1), "  3. ");
+  r = apply(r.value, key(r.value, "Enter", r.caret));
+  assert.equal(r.value.split("\n").at(-1), "3. ");
+  r = apply(r.value, key(r.value, "Enter", r.caret));
+  assert.equal(r.value.split("\n").at(-1), "");
+  assert.ok(!/\n3\. /.test(r.value));
+});
+
+test("empty nested bullet steps out one level too", () => {
+  const value = "● a\n  ● ";
+  const r = apply(value, key(value, "Enter", value.length));
+  assert.equal(r.value, "● a\n● ");
 });

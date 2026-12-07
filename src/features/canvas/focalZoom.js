@@ -116,12 +116,32 @@ export const zoomStep = (api, direction, root = null) => {
 /** Preset percentages (50, 75, 100, 125, 150, 200 ...). */
 export const zoomToPercent = (api, percent, root = null) => zoomToFocalPoint(api, percent / 100, root);
 
-/** Reset View: 100 %, keep the current viewport centre centred, refocus there. */
+/**
+ * Pure: where Reset View should land. A selected element (or the one being edited) wins, so from a
+ * zoomed-out overview you click something and reset to land on it. Otherwise the last clicked canvas
+ * point, but only while it is still on screen; else the viewport centre (the old behaviour).
+ */
+export function pickResetFocus({ selectionCenter, clickedPoint, viewport, viewportCenter }) {
+  if (selectionCenter) return selectionCenter;
+  if (clickedPoint && viewport
+    && clickedPoint.x >= viewport.x && clickedPoint.x <= viewport.x + viewport.width
+    && clickedPoint.y >= viewport.y && clickedPoint.y <= viewport.y + viewport.height) return clickedPoint;
+  return viewportCenter;
+}
+
+/** Reset View: 100 %, centred on the selected element (or the clicked point / viewport centre), refocus there. */
 export function resetView(api, root = null) {
   if (!api) return;
   const appState = api.getAppState();
   const { width, height } = viewSize(appState, root);
-  const center = getViewportCenter(appState, root);
+  const zoom = zoomOf(appState);
+  const viewportCenter = getViewportCenter(appState, root);
+  const center = pickResetFocus({
+    selectionCenter: getActiveSelectionCenter(api),
+    clickedPoint: getLastClickedPoint(api),
+    viewport: { x: -(Number(appState.scrollX) || 0), y: -(Number(appState.scrollY) || 0), width: width / zoom, height: height / zoom },
+    viewportCenter,
+  });
   setFocalPoint(api, center);
   applyCamera(api, { zoom: 1, scrollX: width / 2 - center.x, scrollY: height / 2 - center.y });
 }

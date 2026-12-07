@@ -258,6 +258,18 @@ export function getMarkdownListEdit({ value, selectionStart, selectionEnd, key, 
     if (!listItem) return null;
     const [, indent, marker, content] = listItem;
     if (!content.trim() && !afterCursor.length) {
+      // Empty nested item: step back out one level instead of leaving the list. The empty marker
+      // keeps its place in the outer list (next number at that depth); a further Enter on the now
+      // top-level empty item exits the list entirely.
+      if (indent.length > 0) {
+        if (/\d/.test(marker)) {
+          const outdented = getListIndentEdit(value, selectionStart, true);
+          if (outdented) return outdented;
+        } else {
+          const nextIndent = indent.startsWith("\t") ? indent.slice(1) : indent.slice(Math.min(INDENT_UNIT.length, indent.length));
+          return { start: lineStart, end: selectionStart, text: `${nextIndent}● ` };
+        }
+      }
       // Exit: drop the empty marker (and its indent) and leave a plain line; numbers below re-sequence.
       return withRenumber(value, { start: lineStart, end: selectionStart, text: "\n" });
     }

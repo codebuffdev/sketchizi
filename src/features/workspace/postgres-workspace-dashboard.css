@@ -111,6 +111,12 @@
 .pgw-card-foot { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 11.5px; color: #9aa0aa; }
 .pgw-card .pgw-actions { opacity: .55; } .pgw-card:hover .pgw-actions, .pgw-card:focus-within .pgw-actions { opacity: 1; }
 .pgw-inline-input { flex: 1; width: 100%; padding: 4px 8px; }
+.pgw-inline-edit { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; }
+.pgw-inline-btn { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; padding: 0; border: 1px solid rgba(255,255,255,.12); border-radius: 7px; background: rgba(255,255,255,.04); color: #9aa0aa; cursor: pointer; }
+.pgw-inline-btn:hover { background: rgba(255,255,255,.1); color: #fff; }
+.pgw-inline-btn.is-save { background: rgba(16,185,129,.14); border-color: rgba(16,185,129,.35); color: #34d399; }
+.pgw-inline-btn.is-save:hover { background: rgba(16,185,129,.24); color: #6ee7b7; }
+.pgw-title-row .pgw-inline-edit { flex: 0 1 440px; }
 
 /* List */
 .pgw-list { display: flex; flex-direction: column; gap: 6px; padding: 14px 20px; }

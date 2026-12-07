@@ -144,3 +144,9 @@ test("editor header exposes the chapter switcher and app wires navigation", asyn
   assert.match(app, /useChapterNavigation/);
   assert.match(app, /onNavigateChapter=\{navigateToChapter\}/);
 });
+
+test("next chapter name does not drag a sentence-like title along", () => {
+  const named = [{ id: "a", name: "SD05- High Level Design Masterclass: Components, Communication," }];
+  assert.equal(suggestNextChapterName(named), "SD06-");
+  assert.equal(suggestNextChapterName([{ id: "a", name: "SD09 Intro to Caching" }]), "SD10");
+});

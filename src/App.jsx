@@ -2543,7 +2543,7 @@ function App() {
       {!isWelcomeOrDashboardOpen && !isTodoTabActive && canvasTabsReady && getWorkspaceTabMode(canvasTabs.find((tab) => tab.id === activeCanvasId)) === "frames" && (
         <FrameNavigator apiRef={apiRef} apiReady={apiReady} activeCanvasId={activeCanvasId} isDarkTheme={isDarkTheme} canEdit={collaborationCanEdit} showToast={showToast} />
       )}
-      <FloatingTimerDial isDarkTheme={isDarkTheme} onOpenTask={(taskId) => { openTodoTab(); requestOpenTask(taskId); }} />
+      {!isWelcomeOrDashboardOpen && <FloatingTimerDial isDarkTheme={isDarkTheme} onOpenTask={(taskId) => { openTodoTab(); requestOpenTask(taskId); }} />}
       <TaskNoticeHost isDarkTheme={isDarkTheme} />
       <AiAskPanel open={aiAskOpen} onClose={() => setAiAskOpen(false)} apiRef={apiRef} persistSketchNow={persistSketchNow} saveTimerRef={saveTimerRef} pageContext={canvasPageContext} />
 

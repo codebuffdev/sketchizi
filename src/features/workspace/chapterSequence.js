@@ -180,5 +180,10 @@ export function suggestNextChapterName(chapters) {
   const [, prefix, digits, rest] = match;
   const next = String(Number.parseInt(digits, 10) + 1).padStart(digits.length, "0");
   const lastSeparator = Math.max(rest.lastIndexOf("-"), rest.lastIndexOf("_"), rest.lastIndexOf(" "));
-  return `${prefix}${next}${lastSeparator >= 0 ? rest.slice(0, lastSeparator + 1) : ""}`;
+  const carried = lastSeparator >= 0 ? rest.slice(0, lastSeparator + 1) : "";
+  // A short slug convention ("day-05-systemdesign-…") is carried forward, but a
+  // sentence-like title ("SD05- High Level Design Masterclass: …") is not: the new
+  // chapter gets only the next number and the leading separator, ready to be named.
+  if (/\s/.test(carried.trim()) || carried.length > 28) return `${prefix}${next}${/^[-_]/.test(rest) ? rest[0] : ""}`;
+  return `${prefix}${next}${carried}`;
 }

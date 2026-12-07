@@ -108,16 +108,29 @@ function MiniCanvas({ document }) {
 }
 
 function InlineName({ value, label, onCommit, onCancel }) {
+  const inputRef = useRef(null);
+  // Buttons must not steal focus first, or the input's blur would commit before Cancel is handled.
+  const keepFocus = (event) => event.preventDefault();
   return (
-    <input
-      className="pgw-inline-input" autoFocus maxLength={120} aria-label={label} defaultValue={value}
-      onFocus={(event) => event.currentTarget.select()} onClick={(event) => event.stopPropagation()}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") { event.preventDefault(); onCommit(event.currentTarget.value); }
-        else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onCancel(); }
-      }}
-      onBlur={(event) => onCommit(event.currentTarget.value)}
-    />
+    <span className="pgw-inline-edit" onClick={(event) => event.stopPropagation()}>
+      <input
+        ref={inputRef}
+        className="pgw-inline-input" autoFocus maxLength={120} aria-label={label} defaultValue={value}
+        onFocus={(event) => event.currentTarget.select()} onClick={(event) => event.stopPropagation()}
+        onPaste={(event) => event.stopPropagation()}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") { event.preventDefault(); onCommit(event.currentTarget.value); }
+          else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onCancel(); }
+        }}
+        onBlur={(event) => onCommit(event.currentTarget.value)}
+      />
+      <button type="button" className="pgw-inline-btn is-save" onMouseDown={keepFocus} onClick={() => onCommit(inputRef.current?.value ?? value)} aria-label={`Save ${label}`} title="Save name (Enter)">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+      </button>
+      <button type="button" className="pgw-inline-btn" onMouseDown={keepFocus} onClick={onCancel} aria-label={`Cancel renaming ${label}`} title="Cancel (Esc)">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+      </button>
+    </span>
   );
 }
 
@@ -432,6 +445,8 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
     const next = appendChapter(sequence, { ...created, name: created.name || name, chapterStatus: "up-next" });
     await commitChapters(next, sequence);
     showToast(`Created ${formatChapterLabel(next.length)} · "${created.name || name}"`);
+    // Drop straight into naming it, with the suggested name selected.
+    renamingChapterRef.current = created.id; setRenamingChapter(created.id);
   }, "Could not create chapter.");
 
   const commitChapterRename = (project, chapter, raw) => {
