@@ -82,7 +82,7 @@ export function buildFailureHints(err, { isSidecar, cleanEndpoint, cleanDbUri })
     return [
       raw || `Could not reach the local sidecar at ${cleanEndpoint || DEFAULT_SIDECAR_URL}.`,
       "Hint: run `docker ps` to confirm sketchizi-sidecar is up, then open the Docker Run Guide (More info & full setup guide) and check `curl http://localhost:8090/actuator/health`.",
-      "If the page is served over https, the browser may block an http://localhost sidecar; check the console for mixed-content errors.",
+      "If `curl` works but the browser fails, Chrome/Edge may be blocking this site from reaching localhost: click the icon left of the address bar, open Site settings, turn on `Apps on device` (Local network access), choose Allow if prompted, then reload and Test Connection again. Check the console for a `loopback` or mixed-content error.",
     ];
   }
   return [

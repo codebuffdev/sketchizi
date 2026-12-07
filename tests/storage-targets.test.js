@@ -504,6 +504,8 @@ test("the guide covers 28P01, port conflicts and mixed content, and the Public R
   assert.match(all, /28P01/);
   assert.match(all, /8090.*already in use/is);
   assert.match(all, /Mixed content/i);
+  assert.match(all, /Apps on device/);
+  assert.match(all, /loopback/);
   const src = readFileSync(new URL("../src/features/workspace/DeveloperStudioInspector.jsx", import.meta.url), "utf8");
   assert.match(src, /Public Reachable/);
   assert.match(src, /Private IP/);

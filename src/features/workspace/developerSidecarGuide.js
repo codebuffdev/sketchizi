@@ -137,6 +137,11 @@ export function buildGuideCommands(shell = SHELLS.BASH) {
 
 export const TROUBLESHOOTING = Object.freeze([
   {
+    id: "loopback",
+    title: "Failed to fetch, but curl and the health URL work (browser permission)",
+    body: "Recent Chrome and Edge versions block a public https site from calling http://localhost until you allow it. The console shows: \"Permission was denied for this request to access the `loopback` address space\" (or a Local Network Access message). The sidecar and Docker are fine; the browser is blocking the request. Fix: click the icon left of the address bar, open Site settings, and turn on Apps on device (some versions call it Local network access or Loopback network access). If a permission prompt appears, choose Allow. Then reload the page and choose Test Connection again. If it still fails, choose Reset permissions, reload, and allow the prompt when it appears. Use a normal window, because Incognito often denies this permission automatically. You can also check chrome://settings/content/localNetworkAccess (edge://settings/content/localNetworkAccess in Edge). A work-managed browser may block it by policy (see chrome://policy). To avoid the permission completely, run Sketchizi locally (npm run dev) and start the sidecar with FRONTEND_ORIGIN=http://localhost:5173 (use the port Vite prints).",
+  },
+  {
     id: "28p01",
     title: "SQLState 28P01 (password authentication failed)",
     body: "Postgres applies POSTGRES_PASSWORD only the first time it initialises an empty volume. If sketchizi-pgdata already exists from an earlier run with a different password, the sidecar's DATABASE_PASSWORD no longer matches. Either use the original password, or do a clean reset (section 9) and start again.",
@@ -149,7 +154,7 @@ export const TROUBLESHOOTING = Object.freeze([
   {
     id: "mixed",
     title: "Mixed content or blocked request",
-    body: "Sketchizi is served over https and the sidecar is plain http://localhost. Chrome, Edge and Firefox allow this for localhost; Safari may block it. Open the browser console for a mixed-content message, and try Chrome or Firefox if Verify fails while curl succeeds.",
+    body: "Sketchizi is served over https and the sidecar is plain http://localhost. Chrome, Edge and Firefox allow this for localhost once the browser permission above is granted; Safari may block it. Open the browser console for a mixed-content message, and try Chrome or Firefox if Verify fails while curl succeeds.",
   },
   {
     id: "cors",
