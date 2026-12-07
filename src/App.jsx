@@ -1,6 +1,7 @@
 import { planComposeDiagram, composeCardDetails } from "./features/docker-compose/composeDiagramLayout.js";
 import { useStorageTarget } from "./services/storage/useStorageTarget.js";
 import { createTrailingCoalescer, isCoalescibleTextEdit, textEditSignature } from "./features/canvas/textEditCoalescing.js";
+import { isTransformGestureActive, selectedIdsKey } from "./features/canvas/transformGesture.js";
 import { getCustomBackendConfig } from "./services/storage/storageAdapter.js";
 import { deriveWelcomeDevFooter } from "./features/workspace/welcomeDevFooter.js";
 import { describeKubernetesResource, getIngressBackendServiceNames, getIngressTlsSecretNames } from "./features/kubernetes-studio/kubernetesManifestModel.js";
@@ -870,6 +871,19 @@ function App() {
     textEditCoalescerRef.current = createTrailingCoalescer((elements, appState, tabId) => textEditPipelineRunRef.current?.(elements, appState, tabId));
   }
 
+  // Moving, resizing or rotating emits an onChange for every pointer sample. The full pipeline (relationship
+  // sync, whole-scene serialisation for dirty tracking, autosave and collaboration diffing) is not needed
+  // to make the element follow the pointer, so while a transform gesture is running it is coalesced and
+  // runs once the gesture settles. When collaborating it keeps a short cadence so peers still see motion.
+  const lastGestureSelectionRef = useRef("");
+  const transformCoalescerRef = useRef(null);
+  if (!transformCoalescerRef.current) {
+    transformCoalescerRef.current = createTrailingCoalescer(
+      (elements, appState, tabId) => textEditPipelineRunRef.current?.(elements, appState, tabId),
+      { idleMs: 120, maxWaitMs: () => (collaborationRef.current?.joined ? 150 : 2000) },
+    );
+  }
+
   // The scene/state pipeline for one Excalidraw change.
   const runSceneChangePipeline = useCallback((elements, appState) => {
     syncStartupChooser(elements, false, appState);
@@ -895,14 +909,16 @@ function App() {
 
   useEffect(() => {
     const coalescer = textEditCoalescerRef.current;
-    const flushPending = () => { coalescer.flush(); };
-    const onVisibility = () => { if (document.visibilityState === "hidden") coalescer.flush(); };
+    const transformCoalescer = transformCoalescerRef.current;
+    const flushPending = () => { coalescer.flush(); transformCoalescer.flush(); };
+    const onVisibility = () => { if (document.visibilityState === "hidden") flushPending(); };
     window.addEventListener("pagehide", flushPending);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       window.removeEventListener("pagehide", flushPending);
       document.removeEventListener("visibilitychange", onVisibility);
       coalescer.cancel();
+      transformCoalescer.cancel();
     };
   }, []);
 
@@ -920,6 +936,19 @@ function App() {
     // updates and persistence until the completed stroke callback arrives.
     // Keeping that work out of the pointer stream reduces pen latency.
     if (appState?.newElement?.type === "freedraw") return;
+
+    // Mid move / resize / rotate of the same selection: only the latest scene is kept and the pipeline
+    // waits for the gesture to settle. A change of selection (the pointer-down that picks the element)
+    // and the final change when the gesture ends both fall through and run immediately.
+    const selectionKey = selectedIdsKey(appState);
+    const selectionUnchanged = selectionKey === lastGestureSelectionRef.current;
+    lastGestureSelectionRef.current = selectionKey;
+    if (isTransformGestureActive(appState) && selectionUnchanged && !collaborationRemoteUpdateRef.current) {
+      transformCoalescerRef.current.schedule(elements, appState, activeCanvasIdRef.current);
+      return;
+    }
+    transformCoalescerRef.current.cancel();
+
     const coalescer = textEditCoalescerRef.current;
     const typing = isCoalescibleTextEdit(lastTextEditSignatureRef.current, appState);
     lastTextEditSignatureRef.current = textEditSignature(appState);

@@ -68,6 +68,11 @@ export function calculateAlignmentGuides(elements, selectedIds, tolerance = ALIG
 /**
  * Find equal-gap opportunities for one moving object. The returned delta is
  * the scene-space correction needed to make the adjacent gaps equal.
+ *
+ * A guide needs an element wholly before the mover and one wholly after it whose gaps differ by at most
+ * 2 x tolerance. Rather than testing every pair (quadratic, and it runs on every drag frame), the "after"
+ * elements are sorted by their near edge and each "before" element binary-searches the narrow band that
+ * can match. Results, including their order, are identical to the exhaustive search.
  */
 export function calculateEqualSpacingGuides(elements, selectedIds, tolerance = ALIGNMENT_TOLERANCE) {
   if (!Array.isArray(elements) || !(selectedIds instanceof Set) || selectedIds.size !== 1) return [];
@@ -88,25 +93,52 @@ export function calculateEqualSpacingGuides(elements, selectedIds, tolerance = A
       axis === "x" ? bounds.top : bounds.left,
       axis === "x" ? bounds.bottom : bounds.right,
     ));
-    for (const before of candidates) for (const after of candidates) {
-      if (before === after) continue;
-      const beforeEnd = axis === "x" ? before.bounds.right : before.bounds.bottom;
-      const afterStart = axis === "x" ? after.bounds.left : after.bounds.top;
-      if (beforeEnd > start || afterStart < end) continue;
-      const gapBefore = start - beforeEnd;
-      const gapAfter = afterStart - end;
-      const delta = (gapAfter - gapBefore) / 2;
-      if (Math.abs(delta) > tolerance) continue;
-      const position = axis === "x" ? moving.centerY : moving.centerX;
-      guides.push({
-        axis, kind: "spacing", delta, distance: Math.abs(delta),
-        position,
-        start: beforeEnd,
-        end: afterStart,
-        gap: (gapBefore + gapAfter) / 2,
-      });
-    }
+    const nearEdge = (entry) => (axis === "x" ? entry.bounds.left : entry.bounds.top);
+    const farEdge = (entry) => (axis === "x" ? entry.bounds.right : entry.bounds.bottom);
+
+    // Only elements wholly after the mover can be the "after" side; keep their original order as a tiebreak.
+    const afters = [];
+    candidates.forEach((entry, index) => { if (nearEdge(entry) >= end) afters.push({ entry, index, edge: nearEdge(entry) }); });
+    if (!afters.length) continue;
+    afters.sort((a, b) => a.edge - b.edge || a.index - b.index);
+
+    // Slack keeps the search window a touch wider than the exact test so floating-point rounding can never
+    // hide a match; every hit is still confirmed with the exact original arithmetic below.
+    const slack = 1e-6 * (1 + Math.abs(start) + Math.abs(end));
+    const reach = 2 * tolerance + slack;
+    candidates.forEach((before) => {
+      const beforeEnd = farEdge(before);
+      if (beforeEnd > start) return;
+      const centre = start + end - beforeEnd;
+      let low = 0;
+      let high = afters.length;
+      while (low < high) {
+        const mid = (low + high) >> 1;
+        if (afters[mid].edge < centre - reach) low = mid + 1; else high = mid;
+      }
+      const hits = [];
+      for (let cursor = low; cursor < afters.length && afters[cursor].edge <= centre + reach; cursor += 1) {
+        const after = afters[cursor];
+        if (after.entry === before) continue;
+        const gapBefore = start - beforeEnd;
+        const gapAfter = after.edge - end;
+        const delta = (gapAfter - gapBefore) / 2;
+        if (Math.abs(delta) > tolerance) continue;
+        hits.push({ order: after.index, edge: after.edge, gapBefore, gapAfter, delta });
+      }
+      if (hits.length > 1) hits.sort((a, b) => a.order - b.order);
+      for (const hit of hits) {
+        guides.push({
+          axis, kind: "spacing", delta: hit.delta, distance: Math.abs(hit.delta),
+          position: axis === "x" ? moving.centerY : moving.centerX,
+          start: beforeEnd,
+          end: hit.edge,
+          gap: (hit.gapBefore + hit.gapAfter) / 2,
+        });
+      }
+    });
   }
+  // Same selection the exhaustive version made: nearest two, ties in scan order.
   return guides.sort((a, b) => a.distance - b.distance).slice(0, 2);
 }
 

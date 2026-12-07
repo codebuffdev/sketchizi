@@ -11,6 +11,14 @@ const EMPTY_GUIDES = [];
 const UI_SELECTOR = "button, input, textarea, select, [role='menu'], .App-menu, .Island, .popover";
 const TICK = 3.5; // half of the 7px crosshair / ruler tick
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+// During a drag these overlays are recomputed every frame but usually come out identical; returning the previous
+// object lets React skip the render instead of rebuilding the SVG for nothing.
+const sameOverlay = (a, b) => a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height;
+const sameGuides = (a, b) => a.length === b.length && a.every((guide, index) => {
+  const other = b[index];
+  return guide.kind === other.kind && guide.axis === other.axis && guide.displayAxis === other.displayAxis
+    && guide.screenPosition === other.screenPosition && guide.screenStart === other.screenStart && guide.screenEnd === other.screenEnd;
+});
 
 export default function AlignmentGuides({ canvasRootRef, apiRef, canEdit, viewModeEnabled }) {
   const [guides, setGuides] = useState(EMPTY_GUIDES);
@@ -92,20 +100,23 @@ export default function AlignmentGuides({ canvasRootRef, apiRef, canEdit, viewMo
 
     // Measure (and optionally snap) the single active element. Returns the
     // spacing result, or null when there is nothing to measure.
-    const measureSpacing = ({ snap, showGuides }) => {
+    const measureSpacing = ({ snap, showGuides, sceneElements = null }) => {
       const api = apiRef?.current;
       if (!api) return null;
       const appState = api.getAppState?.() || {};
       const selected = Object.entries(appState.selectedElementIds || {}).filter(([, on]) => on).map(([id]) => id);
       if (selected.length !== 1) { if (showGuides) setSpacing(null); return null; }
       const zoom = Math.max(0.1, Number(appState.zoom?.value ?? appState.zoom) || 1);
-      const elements = api.getSceneElements?.() || [];
+      const elements = sceneElements || api.getSceneElements?.() || [];
       const result = calculateVerticalSpacing(elements, selected[0], { zoom, snap: snap && !altHeld });
       if (!result) { if (showGuides) setSpacing(null); return null; }
       if (result.snapped) {
         const target = elements.find((el) => el.id === selected[0]);
+        // Write back the full scene including deleted elements: replacing it with only the live ones would
+        // silently discard their tombstones (undo, collaboration and file merge rely on them).
+        const fullScene = api.getSceneElementsIncludingDeleted?.() || elements;
         api.updateScene?.({
-          elements: elements.map((el) => (el.id === target.id
+          elements: fullScene.map((el) => (el.id === target.id
             ? { ...el, x: result.x, y: result.y, version: (el.version || 0) + 1, versionNonce: Math.floor(Math.random() * 2 ** 31), updated: Date.now() }
             : el)),
         });
@@ -143,8 +154,9 @@ export default function AlignmentGuides({ canvasRootRef, apiRef, canEdit, viewMo
       const viewport = root.querySelector('.excalidraw');
       if (!viewport) { setGuides(EMPTY_GUIDES); return; }
       const viewportRect = viewport.getBoundingClientRect();
-      setOverlay({ left: viewportRect.left - rootRect.left, top: viewportRect.top - rootRect.top, width: viewportRect.width, height: viewportRect.height });
-      measureSpacing({ snap: true, showGuides: true });
+      const nextOverlay = { left: viewportRect.left - rootRect.left, top: viewportRect.top - rootRect.top, width: viewportRect.width, height: viewportRect.height };
+      setOverlay((current) => (sameOverlay(current, nextOverlay) ? current : nextOverlay));
+      measureSpacing({ snap: true, showGuides: true, sceneElements: elements });
       const tolerance = 9 / zoom;
       const found = [
         ...calculateAlignmentGuides(elements, selectedIds, tolerance),
@@ -154,7 +166,7 @@ export default function AlignmentGuides({ canvasRootRef, apiRef, canEdit, viewMo
       const toLocal = (axis, position) => sceneToCanvasPixel(
         position, axis === "x" ? appState.scrollX : appState.scrollY, zoom,
       );
-      setGuides(selectDisplayGuides(found).map((guide) => {
+      const nextGuides = selectDisplayGuides(found).map((guide) => {
         const displayAxis = getGuideRenderAxis(guide);
         const crossAxis = displayAxis === "x" ? "y" : "x";
         return {
@@ -164,7 +176,8 @@ export default function AlignmentGuides({ canvasRootRef, apiRef, canEdit, viewMo
           screenStart: toLocal(crossAxis, guide.start),
           screenEnd: toLocal(crossAxis, guide.end),
         };
-      }).filter((guide) => Number.isFinite(guide.screenPosition) && Number.isFinite(guide.screenStart) && Number.isFinite(guide.screenEnd)));
+      }).filter((guide) => Number.isFinite(guide.screenPosition) && Number.isFinite(guide.screenStart) && Number.isFinite(guide.screenEnd));
+      setGuides((current) => (sameGuides(current, nextGuides) ? current : nextGuides));
     };
 
     const scheduleUpdate = () => {

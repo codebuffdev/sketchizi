@@ -10,7 +10,8 @@ export const TEXT_EDIT_MAX_WAIT_MS = 500;
 /**
  * Trailing debounce with a maximum wait. `schedule(...args)` keeps only the latest arguments and runs
  * `run` after `idleMs` without new calls, or after `maxWaitMs` since the first pending call, whichever
- * comes first. `flush()` runs the pending call now; `cancel()` drops it.
+ * comes first. `flush()` runs the pending call now; `cancel()` drops it. `maxWaitMs` may be a function
+ * so the ceiling can follow live conditions (for example a shorter wait while collaborating).
  */
 export function createTrailingCoalescer(run, {
   idleMs = TEXT_EDIT_IDLE_MS,
@@ -37,7 +38,8 @@ export function createTrailingCoalescer(run, {
       const t = now();
       if (!firstAt) firstAt = t;
       if (timer !== null) clearTimer(timer);
-      const wait = Math.max(0, Math.min(idleMs, firstAt + maxWaitMs - t));
+      const maxWait = typeof maxWaitMs === "function" ? maxWaitMs() : maxWaitMs;
+      const wait = Math.max(0, Math.min(idleMs, firstAt + maxWait - t));
       timer = setTimer(() => {
         timer = null;
         const due = take();

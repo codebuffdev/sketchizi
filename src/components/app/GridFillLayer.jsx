@@ -9,6 +9,7 @@ import { getGridFill, paintGridFills } from "../../features/canvas/gridFill.js";
 export default function GridFillLayer({ apiRef, canvasRootRef, canvasRevision = 0 }) {
   const canvasRef = useRef(null);
   const paintRef = useRef(() => {});
+  const scheduleRef = useRef(() => {});
 
   paintRef.current = () => {
     const canvas = canvasRef.current;
@@ -42,15 +43,19 @@ export default function GridFillLayer({ apiRef, canvasRootRef, canvasRevision = 
   useEffect(() => {
     let frame = 0;
     const schedule = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; paintRef.current(); }); };
+    scheduleRef.current = schedule;
     const events = ["pointermove", "pointerup", "wheel", "keydown", "keyup", "resize"];
     events.forEach((name) => window.addEventListener(name, schedule, { passive: true }));
     schedule();
     return () => {
       if (frame) cancelAnimationFrame(frame);
+      scheduleRef.current = () => {};
       events.forEach((name) => window.removeEventListener(name, schedule));
     };
   }, []);
-  useEffect(() => { paintRef.current(); }, [canvasRevision]);
+  // A scene change joins the same once-per-frame paint as pointer / wheel input instead of painting a second
+  // time in the same frame (each paint resizes and clears a full-viewport canvas).
+  useEffect(() => { scheduleRef.current(); }, [canvasRevision]);
 
   return <canvas ref={canvasRef} className="sketchizi-grid-fill-layer" aria-hidden="true" />;
 }
