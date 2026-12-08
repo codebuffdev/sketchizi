@@ -1,0 +1,213 @@
+/**
+ * Background replay of the outbox.
+ *
+ * Pure of browser globals: the API, clock, locking and scope lookup are injected, so the
+ * whole conflict/retry matrix is covered by unit tests with a fake server.
+ *
+ * Outcome of one entry:
+ *   done      sent; removed from the outbox
+ *   retry     network trouble / 5xx / 429: stop this round, back off, keep everything
+ *   paused    needs a sign-in: keep, resume after the next successful sign-in
+ *   skipped   belongs to another storage target/account or an editor owns it right now
+ *   failed    the server refused it for good (4xx): parked, never deleted
+ */
+import { normalizeCloudDiagramResponse } from "../workspace/cloudDiagramPayload.js";
+import { isRetryableSaveError, nextRetryDelayMs } from "../workspace/syncView.js";
+import { elementSignatures, mergeScenes, sameScene, describeMerge } from "./sceneMerge.js";
+import { newClientId } from "./outbox.js";
+
+export const MAX_MERGE_ROUNDS = 3;
+/** Reasons that may resume entries parked because the session had expired. */
+const RESUME_PAUSED = new Set(["auth", "startup", "online", "visible"]);
+
+const isConflict = (error) => error?.status === 409 || error?.status === 412 || error?.code === "revision_conflict";
+const isUnauthorized = (error) => error?.status === 401 || /unauthori[sz]ed/i.test(String(error?.message || ""));
+const isMismatch = (error) => error?.code === "storage_target_mismatch" || error?.code === "storage_epoch_changed" || error?.status === 423;
+
+/** What a failed request means for the queue. */
+export function classifyFailure(error) {
+  if (isConflict(error)) return "conflict";
+  if (isUnauthorized(error)) return "auth";
+  if (isMismatch(error)) return "skip";
+  if (error?.status === 404) return "gone";
+  if (isRetryableSaveError(error)) return "retry";
+  return "failed";
+}
+
+const revisionOf = (result, fallback) => {
+  const value = result?.revision ?? result?.diagram?.revision ?? result?.version;
+  return value === undefined || value === null ? fallback : value;
+};
+
+const defaultLock = (name, fn) => fn();
+
+export function createSyncEngine({
+  outbox,
+  api,
+  getScope,
+  isOnline = () => true,
+  now = () => Date.now(),
+  lock = defaultLock,
+  merge = mergeScenes,
+  baseTracker = null,
+  afterFlush = null,
+  emit = () => {},
+  setTimer = (fn, ms) => setTimeout(fn, ms),
+  clearTimer = (id) => clearTimeout(id),
+  random = Math.random,
+  makeId = newClientId,
+} = {}) {
+  let flushing = null;
+  let retryTimer = null;
+  let attemptCounter = 0;
+  const state = { running: false, lastError: "", lastFlushAt: 0, lastResult: null };
+  const listeners = new Set();
+  const publish = (patch) => { Object.assign(state, patch); for (const l of [...listeners]) { try { l({ ...state }); } catch { /* ignore */ } } };
+
+  const scheduleRetry = (delay = nextRetryDelayMs(attemptCounter++, random)) => {
+    if (retryTimer) clearTimer(retryTimer);
+    retryTimer = setTimer(() => { retryTimer = null; engine.flush({ reason: "retry" }).catch(() => {}); }, delay);
+  };
+
+  async function sendSave(entry) {
+    let revision = entry.baseRevision;
+    let doc = entry.document;
+    let baseSigs = entry.baseSigs;
+    let mergedStats = null;
+    const contested = [];
+    for (let round = 0; round <= MAX_MERGE_ROUNDS; round += 1) {
+      try {
+        const result = await api.saveDiagram(entry.diagramId, revision, doc);
+        const newRevision = revisionOf(result, typeof revision === "number" ? revision + 1 : revision);
+        const sigs = elementSignatures(doc.elements);
+        await outbox.ack(entry.key, entry.seq, { revision: newRevision, baseSigs: sigs });
+        baseTracker?.note(entry.diagramId, newRevision, doc.elements);
+        emit({ type: "synced", diagramId: entry.diagramId, revision: newRevision, document: mergedStats ? doc : null, merged: Boolean(mergedStats), mergeStats: mergedStats, message: mergedStats ? describeMerge(mergedStats) : "" });
+        if (contested.length) await queueConflictCopy(entry);
+        return { outcome: "done" };
+      } catch (error) {
+        if (!isConflict(error) || round === MAX_MERGE_ROUNDS) throw error;
+        const remote = normalizeCloudDiagramResponse(await api.getDiagram(entry.diagramId), entry.diagramId);
+        const remoteRevision = remote.diagram.revision ?? remote.diagram.version ?? revision;
+        if (sameScene(remote.document.elements, doc.elements)) {
+          // Our own earlier request already landed (timeout after the server applied it).
+          await outbox.ack(entry.key, entry.seq, { revision: remoteRevision, baseSigs: elementSignatures(remote.document.elements) });
+          baseTracker?.note(entry.diagramId, remoteRevision, remote.document.elements);
+          emit({ type: "synced", diagramId: entry.diagramId, revision: remoteRevision, document: null, merged: false, message: "" });
+          return { outcome: "done" };
+        }
+        const result = merge({ local: doc, remote: remote.document, baseSigs });
+        contested.push(...result.contestedIds);
+        mergedStats = result.stats;
+        doc = result.document;
+        revision = remoteRevision;
+        baseSigs = elementSignatures(remote.document.elements);
+        // Persist the merge so a crash between rounds cannot lose it.
+        const rebased = await outbox.rebase(entry.key, { baseRevision: revision, baseSigs, document: doc, expectSeq: entry.seq });
+        if (!rebased) return { outcome: "skipped", reason: "changed while syncing" }; // a newer edit landed; the next round handles it
+        entry = { ...entry, seq: rebased.seq };
+      }
+    }
+    return { outcome: "failed", reason: "The diagram kept changing while syncing." };
+  }
+
+  /** A contested element means both sides edited it; the loser is preserved as a separate diagram instead of vanishing. */
+  async function queueConflictCopy(entry) {
+    const original = entry.localBeforeMerge;
+    if (!original || !entry.projectId) return;
+    await outbox.recordCreate({
+      scope: entry.scope, clientId: makeId(), projectId: entry.projectId,
+      name: `${entry.name || "Diagram"} (conflicted copy)`, format: entry.format, document: original, reason: "conflict-copy",
+    });
+  }
+
+  async function sendCreate(entry) {
+    const result = await api.createDiagram({
+      projectId: entry.projectId, name: entry.name, format: entry.format, document: entry.document, clientId: entry.clientId,
+    });
+    await outbox.ack(entry.key, entry.seq);
+    emit({ type: "created", clientId: entry.clientId, diagramId: result?.diagram?.id || result?.id || "", name: entry.name, reason: entry.reason });
+    return { outcome: "done" };
+  }
+
+  async function sendMeta(entry) {
+    await api.updateDiagram(entry.diagramId, entry.patch);
+    await outbox.ack(entry.key, entry.seq);
+    return { outcome: "done" };
+  }
+
+  async function runEntry(entry, { force }) {
+    if (entry.kind !== "create" && outbox.isClaimed(entry.diagramId) && !force) return { outcome: "skipped", reason: "open in editor" };
+    if (entry.nextAttemptAt > now() && !force) return { outcome: "skipped", reason: "backoff" };
+    try {
+      if (entry.kind === "save") {
+        // Remember the pre-merge scene so a contested merge can keep the losing side as a copy.
+        return await sendSave({ ...entry, localBeforeMerge: entry.document });
+      }
+      if (entry.kind === "create") return await sendCreate(entry);
+      if (entry.kind === "meta") return await sendMeta(entry);
+      return { outcome: "failed", reason: `Unknown entry kind ${entry.kind}` };
+    } catch (error) {
+      const kind = classifyFailure(error);
+      const message = error?.message || "Sync failed.";
+      if (kind === "retry") {
+        await outbox.markAttempt(entry.key, { error: message, nextAttemptAt: now() + nextRetryDelayMs(entry.attempts || 0, random) });
+        return { outcome: "retry", reason: message };
+      }
+      if (kind === "auth") { await outbox.setStatus(entry.key, "paused", "Sign in to sync this change."); return { outcome: "paused", reason: message }; }
+      if (kind === "skip") return { outcome: "skipped", reason: message };
+      if (kind === "gone") {
+        if (entry.kind === "meta") { await outbox.discard(entry.key); return { outcome: "done" }; }
+        await outbox.setStatus(entry.key, "failed", "This diagram no longer exists on the server. Your edits are kept on this device.");
+        return { outcome: "failed", reason: message };
+      }
+      await outbox.setStatus(entry.key, "failed", message);
+      return { outcome: "failed", reason: message };
+    }
+  }
+
+  async function runFlush({ force, reason }) {
+    const scope = await getScope();
+    if (!scope) return { skipped: "no-scope" };
+    if (!isOnline()) return { skipped: "offline" };
+    publish({ running: true });
+    const summary = { done: 0, retry: 0, paused: 0, failed: 0, skipped: 0 };
+    let stop = false;
+    try {
+      const order = { create: 0, save: 1, meta: 2 };
+      const entries = (await outbox.list({ scope }))
+        .filter((e) => e.status === "pending" || force || (e.status === "paused" && RESUME_PAUSED.has(reason)))
+        .sort((a, b) => (order[a.kind] - order[b.kind]) || (a.createdAt - b.createdAt));
+      for (const entry of entries) {
+        if (stop) break;
+        const result = await runEntry(entry, { force });
+        summary[result.outcome] = (summary[result.outcome] || 0) + 1;
+        if (result.outcome === "retry" || result.outcome === "paused") stop = true; // the network/session is the problem: the rest would fail the same way
+      }
+      if (afterFlush && !stop) await afterFlush({ scope, reason });
+      if (summary.retry) scheduleRetry();
+      else { attemptCounter = 0; }
+      publish({ running: false, lastFlushAt: now(), lastError: "", lastResult: summary });
+      return summary;
+    } catch (error) {
+      publish({ running: false, lastError: error?.message || "Sync failed.", lastResult: summary });
+      scheduleRetry();
+      throw error;
+    }
+  }
+
+  const engine = {
+    /** Single-flight within this tab, and exclusive across tabs through `lock`. */
+    flush({ reason = "manual", force = false } = {}) {
+      if (flushing) return flushing;
+      flushing = lock("sketchizi-offline-sync", () => runFlush({ force, reason }))
+        .then((result) => result ?? { skipped: "busy-in-other-tab" })
+        .finally(() => { flushing = null; });
+      return flushing;
+    },
+    state: () => ({ ...state }),
+    subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
+    stop() { if (retryTimer) { clearTimer(retryTimer); retryTimer = null; } },
+  };
+  return engine;
+}

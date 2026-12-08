@@ -1,3 +1,4 @@
+import { registerServiceWorker } from './pwa/registerServiceWorker.js';
 import { logger } from "./logging/logger";
 const CATALOG_URL = '/api/eraser-catalog';
 const ICON_CACHE_NAME = 'sketchizi-eraser-icons-v4';
@@ -144,7 +145,5 @@ export async function getCachedIconCount(icons) {
 }
 
 export function registerEraserServiceWorker() {
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/service-worker.js').catch(() => {});
-  }
+  registerServiceWorker();
 }

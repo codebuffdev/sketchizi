@@ -3,7 +3,9 @@ import { useSketchPersistence } from "../features/persistence/useSketchPersisten
 import { createRevisionRegistry, sceneFingerprint, isRevisionConflict, classifyConflict } from "../features/workspace/cloudSaveGuard.js";
 import { isRetryableSaveError, nextRetryDelayMs } from "../features/workspace/syncView.js";
 import { useChapterNavigation, buildChapterEditorUrl } from "../features/workspace/useChapterNavigation.js";
-import { workspaceClient } from "../features/workspace/workspaceClient.js";
+import { workspaceClient, workspaceTransport } from "../features/workspace/workspaceClient.js";
+import { getOfflineLayer } from "../features/offline/runtime.js";
+import { mergeScenes, describeMerge } from "../features/offline/sceneMerge.js";
 import { ownerOf } from "../features/workspace/diagramOwnership.js";
 import { resolveRemoteTarget } from "../services/storage/storageTargets.js";
 import { useStorageTarget } from "../services/storage/useStorageTarget.js";
@@ -297,6 +299,13 @@ export function useDocumentPersistence({
         const registry = cloudRevisionRegistryRef.current;
         const revision = registry.effective(session.diagramId, session.revision);
         // Session history rides beside the scene; the server merges it by session id into its own record.
+        // Durable first: the edit is written to the offline outbox before the request leaves, so a dead tab or a
+        // lost connection can never lose it. It is removed again once the server acknowledges the save.
+        const offlineLayer = getOfflineLayer();
+        const pendingEntry = await offlineLayer.recordPendingSave({
+          diagramId: session.diagramId, projectId: session.projectId, name: session.name, format: document.format, baseRevision: revision,
+          document: { ...document, activityHistory: chapterActivityStore.historyForSave(session.diagramId), activityUpdatedAt: chapterActivityStore.updatedAtForSave(session.diagramId) },
+        });
         const result = await workspaceClient.saveDiagram(session.diagramId, revision, { ...document, activityHistory: chapterActivityStore.historyForSave(session.diagramId), activityUpdatedAt: chapterActivityStore.updatedAtForSave(session.diagramId) });
         chapterActivityStore.mergeServer(session.diagramId, result);
         // Record the new revision even if this tab was switched away meanwhile;
@@ -305,6 +314,7 @@ export function useDocumentPersistence({
           ? result.revision
           : (typeof revision === "number" ? revision + 1 : revision);
         registry.note(session.diagramId, savedRevision);
+        offlineLayer.acknowledgeSave(pendingEntry, { revision: savedRevision, elements: document.elements }).catch(() => {});
         cloudFingerprintsRef.current.set(session.diagramId, { saved: fingerprint, queued: fingerprint });
         if (!isActiveCloudSession(session, cloudSessionRef.current)) return;
         session.revision = savedRevision;
@@ -344,7 +354,8 @@ export function useDocumentPersistence({
           error: "This cloud diagram changed in another session. Reload the latest version before continuing; your current edits are still available to download as a backup.",
         });
         try {
-          const latest = await workspaceClient.getDiagram(session.diagramId);
+          // The raw server copy: the cached/overlaid read would hand back our own queued edit.
+          const latest = await workspaceTransport.getDiagram(session.diagramId);
           if (!isActiveCloudSession(session, cloudSessionRef.current)) return;
           const { diagram: remoteDiagram, document: remoteDocument } = normalizeCloudDiagramResponse(latest, session.diagramId);
           chapterActivityStore.mergeServer(session.diagramId, remoteDiagram);
@@ -378,12 +389,63 @@ export function useDocumentPersistence({
             setCloudSaveState({ state: "saved", error: "", lastSavedAt: Date.now() });
             return;
           }
+          if (verdict === "conflict" && liveApi?.updateScene) {
+            // Both sides changed. Merge element by element (three-way, against the last state known to be on the
+            // server) instead of asking the person to throw one version away.
+            const offlineLayer = getOfflineLayer();
+            const liveElements = (liveApi.getSceneElementsIncludingDeleted?.() || []).filter((element) => element && !element.isDeleted);
+            const result = mergeScenes({
+              local: { elements: liveElements, files: liveApi.getFiles?.() || {} },
+              remote: remoteDocument,
+              baseSigs: offlineLayer.baseTracker.sigsFor(session.diagramId),
+            });
+            if (result.contestedIds.length) {
+              // The same elements were edited in both places: the losing version is kept as a separate diagram.
+              offlineLayer.queueConflictCopy({ projectId: session.projectId, name: session.name, format: document.format, document }).catch(() => {});
+            }
+            const restored = restoreElements(result.document.elements, null, { repairBindings: true });
+            const hydrated = hydrateFilesSync(liveApi, restored, result.document.files || {});
+            liveApi.updateScene({ elements: hydrated.elements, captureUpdate: CaptureUpdateAction.NEVER });
+            session.revision = remoteRevision ?? session.revision;
+            offlineLayer.baseTracker.note(session.diagramId, remoteRevision, remoteDocument.elements);
+            const remoteFingerprint = sceneFingerprint(remoteDocument.elements, remoteDocument.files || {});
+            // "saved" is what the SERVER holds; the merged scene differs from it, so the follow-up save below sends it.
+            cloudFingerprintsRef.current.set(session.diagramId, { saved: remoteFingerprint, queued: remoteFingerprint });
+            showToast(describeMerge(result.stats), "info");
+            setCloudSaveState({ state: "pending", error: "" });
+            window.setTimeout(() => retryCloudSaveRef.current?.(), 0);
+            return;
+          }
         } catch { /* Could not verify; fall through to the visible conflict. */ }
         setCloudConflictDismissed(false);
         showConflict();
       };
     }, cloudFlushImmediatelyRef.current ? 0 : 700);
   }, [apiRef, cloudDiagramId, documentMetadataRef, queueLocalSketchSave, showToast]);
+
+  // The background sync (offline outbox) can finish a save for the open diagram while the editor is idle:
+  // adopt the new revision, and the merged scene if the server had moved on.
+  useEffect(() => {
+    const onOfflineSync = (event) => {
+      const detail = event.detail;
+      const session = cloudSessionRef.current;
+      if (detail?.type !== "synced" || !session.active || detail.diagramId !== session.diagramId) return;
+      cloudRevisionRegistryRef.current.note(session.diagramId, detail.revision);
+      session.revision = detail.revision;
+      const liveApi = apiRef.current;
+      if (detail.merged && detail.document && liveApi?.updateScene) {
+        const restored = restoreElements(detail.document.elements, null, { repairBindings: true });
+        const hydrated = hydrateFilesSync(liveApi, restored, detail.document.files || {});
+        liveApi.updateScene({ elements: hydrated.elements, captureUpdate: CaptureUpdateAction.NEVER });
+        const mergedFingerprint = sceneFingerprint(restored, detail.document.files || {});
+        cloudFingerprintsRef.current.set(session.diagramId, { saved: mergedFingerprint, queued: mergedFingerprint });
+        if (detail.message) showToast(detail.message, "info");
+      }
+      if (["error", "pending"].includes(cloudSaveStateRef.current.state)) setCloudSaveState({ state: "saved", error: "", lastSavedAt: Date.now() });
+    };
+    window.addEventListener("sketchizi:offline-sync", onOfflineSync);
+    return () => window.removeEventListener("sketchizi:offline-sync", onOfflineSync);
+  }, [apiRef, showToast]);
 
   const saveCloudDiagramNow = useCallback(() => {
     const api = apiRef.current;

@@ -34,6 +34,9 @@ import ErrorBoundary from "./ErrorBoundary.jsx";
 import PhoneAccessGate from "./PhoneAccessGate.jsx";
 import { installGlobalErrorHandlers } from "./logging/logger";
 import { installResponsiveShell } from "./features/device/responsiveShell.js";
+import OfflineStatusLayer from "./features/offline/OfflineStatusLayer.jsx";
+import { startOfflineSync } from "./features/offline/startOfflineSync.js";
+import { registerServiceWorker } from "./pwa/registerServiceWorker.js";
 import { DASHBOARD_RETURN_URL, isLegacyWorkspacePath } from "./features/workspace/dashboardOpenState.js";
 
 installGlobalErrorHandlers();
@@ -55,4 +58,14 @@ function RootApp() {
   return <PhoneAccessGate><App /></PhoneAccessGate>;
 }
 
+// Installable + opens offline (service worker), and the background replay of changes made without a connection.
+registerServiceWorker();
+startOfflineSync();
+
 ReactDOM.createRoot(document.getElementById("root")).render(<ErrorBoundary><RootApp /></ErrorBoundary>);
+
+// Offline / sync / install status lives in its own root so it can never take the editor down with it.
+const offlineHost = document.createElement("div");
+offlineHost.id = "offline-status-root";
+document.body.appendChild(offlineHost);
+ReactDOM.createRoot(offlineHost).render(<ErrorBoundary><OfflineStatusLayer /></ErrorBoundary>);

@@ -14,6 +14,7 @@ import { getCommandPaletteShortcut } from "../../features/commands/platformShort
 import { BROWSER_DRAFT_LABEL } from "../../features/workspace/tabCloudState.js";
 import { formatChapterShortLabel } from "../../features/workspace/chapterSequence.js";
 import { getDbSyncView } from "../../features/workspace/syncView.js";
+import { useOfflineStatus } from "../../features/offline/useOfflineStatus.js";
 import { workspaceNameFromDbUri } from "../../features/workspace/tabHoverPreview.js";
 import { getActiveStorageMode, getCustomBackendConfig } from "../../services/storage/storageAdapter.js";
 import { useStorageTarget } from "../../services/storage/useStorageTarget.js";
@@ -470,7 +471,9 @@ export default function DesktopAppHeader({
     const timer = window.setInterval(() => setRetryTick((value) => value + 1), 1000);
     return () => window.clearInterval(timer);
   }, [cloudSaveRetryAt]);
+  const offlineStatus = useOfflineStatus();
   const dbSyncView = getDbSyncView({
+    pendingChanges: offlineStatus.counts.total,
     saveState: cloudSaveState,
     online: browserOnline,
     retryable: cloudSaveRetryable,

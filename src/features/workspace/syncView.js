@@ -21,7 +21,7 @@ export function nextRetryDelayMs(attempt, random = Math.random) {
   return Math.round(base * (1 + random() * 0.25));
 }
 
-export function getDbSyncView({ saveState = "inactive", online = true, retryable = false, retryInSec = null } = {}) {
+export function getDbSyncView({ saveState = "inactive", online = true, retryable = false, retryInSec = null, pendingChanges = 0 } = {}) {
   switch (saveState) {
     case "loading":
       return { key: "loading", label: "Syncing…", tone: "busy", disabled: true, action: "none", title: "Loading from your Postgres database" };
@@ -34,7 +34,7 @@ export function getDbSyncView({ saveState = "inactive", online = true, retryable
       return { key: "conflict", label: "Conflict", tone: "error", disabled: false, action: "resolve", title: "This canvas changed in another session. Click to choose how to resolve it." };
     case "error": {
       if (!online || retryable) {
-        const label = retryInSec ? `Offline · retry ${retryInSec}s` : "Offline · retrying";
+        const label = retryInSec ? `Offline · retry ${retryInSec}s` : pendingChanges > 0 ? `Offline · ${pendingChanges} waiting` : "Offline · retrying";
         return { key: "offline", label, tone: "offline", disabled: false, action: "retry", title: "Cannot reach your database (tunnel or container down?). Your edits stay in this browser and will sync when it is back. Click to retry now." };
       }
       return { key: "error", label: "Save failed", tone: "error", disabled: false, action: "retry", title: "The save was rejected. Click to retry." };

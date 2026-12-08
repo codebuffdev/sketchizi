@@ -3,6 +3,7 @@ import { clearCsrfTokenCache, getCsrfHeaders, isCsrfRejection } from "../auth/cs
 import { describeDiagramLimitError } from "./diagramLimit.js";
 import { CLOUD_PROVIDER_KEY, getStorageEpoch, resolveRemoteTarget, trackPendingWrite } from "../../services/storage/storageTargets.js";
 import { StorageEpochChangedError, assertOwnedBy, parseWorkspacePath, registerResponseOwners } from "./diagramOwnership.js";
+import { getOfflineLayer } from "../offline/runtime.js";
 
 const REQUEST_TIMEOUT_MS = 12000;
 const DRAWING_WRITE_TIMEOUT_MS = 75000;
@@ -208,6 +209,26 @@ async function request(path, options = {}) {
   return result;
 }
 
+const rawGetDiagram = (diagramId) => request(`/diagrams/${encodeURIComponent(diagramId)}`);
+const rawUpdateDiagram = (diagramId, metadata) => request(`/diagrams/${encodeURIComponent(diagramId)}`, { method: "PATCH", body: metadata });
+
+/**
+ * Plain network calls with no offline behaviour. The background sync engine replays the outbox through these,
+ * so a replay can never re-queue itself or be answered from the cache.
+ */
+export const workspaceTransport = Object.freeze({
+  getDiagram: rawGetDiagram,
+  saveDiagram: (diagramId, revision, document) => request(`/diagrams/${encodeURIComponent(diagramId)}`, {
+    method: "PUT", headers: { "if-match": String(revision) }, body: document, timeout: DRAWING_WRITE_TIMEOUT_MS,
+  }),
+  // `clientId` makes a replayed create idempotent on servers that honour the Idempotency-Key header.
+  createDiagram: (diagram) => request("/diagrams", {
+    method: "POST", body: diagram, timeout: DRAWING_WRITE_TIMEOUT_MS,
+    headers: diagram?.clientId ? { "idempotency-key": String(diagram.clientId) } : undefined,
+  }),
+  updateDiagram: rawUpdateDiagram,
+});
+
 export const workspaceClient = Object.freeze({
   getLimits: () => request("/limits"),
   listProjects: () => request("/projects"),
@@ -216,21 +237,21 @@ export const workspaceClient = Object.freeze({
   updateProject: (projectId, project) => request(`/projects/${encodeURIComponent(projectId)}`, { method: "PATCH", body: project }),
   deleteProject: (projectId) => request(`/projects/${encodeURIComponent(projectId)}`, { method: "DELETE" }),
   listDiagrams: (projectId) => request(`/projects/${encodeURIComponent(projectId)}/diagrams`),
-  createDiagram: (diagram) => request("/diagrams", { method: "POST", body: diagram, timeout: DRAWING_WRITE_TIMEOUT_MS }),
-  getDiagram: (diagramId) => request(`/diagrams/${encodeURIComponent(diagramId)}`),
-  saveDiagram: (diagramId, revision, document) => request(`/diagrams/${encodeURIComponent(diagramId)}`, {
-    method: "PUT", headers: { "if-match": String(revision) }, body: document, timeout: DRAWING_WRITE_TIMEOUT_MS,
-  }),
-  updateDiagram: (diagramId, metadata) => request(`/diagrams/${encodeURIComponent(diagramId)}`, { method: "PATCH", body: metadata }),
+  createDiagram: workspaceTransport.createDiagram,
+  // Read-through: the last copy opened on this device (plus unsynced local edits) is served when the server is unreachable.
+  getDiagram: (diagramId) => getOfflineLayer().readDiagram(diagramId, () => rawGetDiagram(diagramId)),
+  saveDiagram: workspaceTransport.saveDiagram,
+  // Metadata patches are idempotent merges: when offline they are queued and replayed, not lost.
+  updateDiagram: (diagramId, metadata) => request(`/diagrams/${encodeURIComponent(diagramId)}`, { method: "PATCH", body: metadata }).catch((error) => getOfflineLayer().queueMeta(diagramId, metadata, error)),
   // Chapter sequence metadata (orderIndex / chapterStatus). Sent as a metadata-only
   // PATCH so it never touches the saved scene document or its revision.
-  updateDiagramChapter: (diagramId, chapter) => request(`/diagrams/${encodeURIComponent(diagramId)}`, {
-    method: "PATCH",
-    body: {
+  updateDiagramChapter: (diagramId, chapter) => {
+    const body = {
       ...(Number.isInteger(chapter?.orderIndex) ? { orderIndex: chapter.orderIndex } : {}),
       ...(typeof chapter?.chapterStatus === "string" ? { chapterStatus: chapter.chapterStatus } : {}),
-    },
-  }),
+    };
+    return request(`/diagrams/${encodeURIComponent(diagramId)}`, { method: "PATCH", body }).catch((error) => getOfflineLayer().queueMeta(diagramId, body, error));
+  },
   duplicateDiagram: (diagramId) => request(`/diagrams/${encodeURIComponent(diagramId)}/duplicate`, { method: "POST" }),
   deleteDiagram: (diagramId) => request(`/diagrams/${encodeURIComponent(diagramId)}`, { method: "DELETE" }),
 });

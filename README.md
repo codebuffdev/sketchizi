@@ -166,3 +166,7 @@ Check the repository's license file and any third-party asset/license terms befo
 ---
 
 **Sketchizi — Draw, connect, and visualize.**
+
+## Offline-first
+
+Sketchizi installs as a PWA, opens without a connection, queues edits made offline in IndexedDB and merges them with the server copy when the connection returns. See [docs/offline-first.md](docs/offline-first.md).

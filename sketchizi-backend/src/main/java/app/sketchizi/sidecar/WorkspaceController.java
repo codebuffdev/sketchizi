@@ -107,10 +107,19 @@ public class WorkspaceController {
         projectId = pid.toString();
       } else projectId = existing.get(0);
     } else getProject(projectId);
+    // Idempotent create: a client that queued this request while offline may replay it after a timeout that the
+    // server had already applied. The client id (also sent as Idempotency-Key) maps the replay to the first result.
+    String clientId = text(body, "clientId", null);
+    if (clientId != null) {
+      List<String> already = jdbc.queryForList(
+          "SELECT id::text FROM workspace_tabs WHERE owner_id = ? AND meta->>'clientId' = ? LIMIT 1", String.class, router.owner(), clientId);
+      if (!already.isEmpty()) return ResponseEntity.ok(getDiagram(already.get(0)));
+    }
     UUID id = UUID.randomUUID();
     JsonNode doc = body.has("document") ? body.get("document") : mapper.createObjectNode();
-    jdbc.update("INSERT INTO workspace_tabs (id, workspace_id, owner_id, name, format, document) VALUES (?, ?::uuid, ?, ?, ?, ?::jsonb)",
-        id, projectId, router.owner(), text(body, "name", "Untitled"), text(body, "format", "excalidraw"), mapper.writeValueAsString(doc));
+    String meta = clientId != null ? mapper.writeValueAsString(mapper.createObjectNode().put("clientId", clientId)) : "{}";
+    jdbc.update("INSERT INTO workspace_tabs (id, workspace_id, owner_id, name, format, document, meta) VALUES (?, ?::uuid, ?, ?, ?, ?::jsonb, ?::jsonb)",
+        id, projectId, router.owner(), text(body, "name", "Untitled"), text(body, "format", "excalidraw"), mapper.writeValueAsString(doc), meta);
     return ResponseEntity.status(HttpStatus.CREATED).body(getDiagram(id.toString()));
   }
 

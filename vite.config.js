@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { normalizeCommitMessage, resolveBuildMetadata } from "./src/config/buildMetadata.js";
+import { sketchiziPrecachePlugin } from "./scripts/vite-precache-plugin.mjs";
 import { onRequestGet as eraserCatalog } from "./functions/api/eraser-catalog.js";
 import { onRequestGet as eraserIcon } from "./functions/api/eraser-icon.js";
 import { onRequest as authGateway } from "./functions/api/auth/[[path]].js";
@@ -124,7 +125,7 @@ export default defineConfig({
   define: {
     __SKETCHIZI_BUILD__: JSON.stringify({ fullHash: buildMetadata.fullHash, branch: buildMetadata.branch, commitMessage, builtAt: buildMetadata.builtAt }),
   },
-  plugins: [react(), sketchiziPagesFunctionsDev()],
+  plugins: [react(), sketchiziPagesFunctionsDev(), sketchiziPrecachePlugin()],
   server: {
     proxy: {
       "/collaboration": {

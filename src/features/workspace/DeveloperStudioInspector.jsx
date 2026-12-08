@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { mergeTaskPayloads } from "../offline/taskMerge.js";
 import {
   CustomPostgresAdapter,
   LocalBrowserAdapter,
@@ -243,12 +244,17 @@ export default function DeveloperStudioInspector({ isDarkTheme, onClose, onConne
           });
         }
         if (localTasks?.tasks?.length) {
-          await CustomPostgresAdapter.request("/api/byodb/tasks", {
-            method: "PUT",
-            body: localTasks,
-            overrideUrl: cleanEndpoint,
-            overrideDbUri: cleanDbUri,
-          });
+          // Merge, never overwrite: tasks already in the target database are kept next to the copied ones.
+          const remoteTasks = await CustomPostgresAdapter.request("/api/byodb/tasks", { overrideUrl: cleanEndpoint, overrideDbUri: cleanDbUri }).catch(() => ({ tasks: [], edges: [] }));
+          const { merged, changedRemote } = mergeTaskPayloads({ base: null, local: localTasks, remote: remoteTasks });
+          if (changedRemote) {
+            await CustomPostgresAdapter.request("/api/byodb/tasks", {
+              method: "PUT",
+              body: merged,
+              overrideUrl: cleanEndpoint,
+              overrideDbUri: cleanDbUri,
+            });
+          }
         }
         setSetupLog((prev) => [...prev, "✓ Optional copy complete"]);
       }

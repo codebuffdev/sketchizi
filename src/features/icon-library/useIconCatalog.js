@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fetchEraserCatalog, cacheEraserIcons, registerEraserServiceWorker, loadStoredEraserCatalog, storeEraserCatalog, getCachedIconCount } from "../../eraserLibrary";
+import { registerServiceWorker } from "../../pwa/registerServiceWorker.js";
+import { fetchEraserCatalog, cacheEraserIcons, loadStoredEraserCatalog, storeEraserCatalog, getCachedIconCount } from "../../eraserLibrary";
 import { umlIcons } from "../../umlLibrary";
 import { mindMapIcons } from "../../mindMapLibrary";
 import { logger } from "../../logging/logger";
@@ -42,10 +43,7 @@ export function useIconCatalog() {
   }, [recentIcons]);
 
   useEffect(() => {
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/service-worker.js").catch((error) => {
-      logger.warn("Service worker registration failed", { category: "ui", operation: "service-worker", errorMessage: error?.message });
-    });
-    registerEraserServiceWorker();
+    registerServiceWorker({ log: (error) => logger.warn("Service worker registration failed", { category: "ui", operation: "service-worker", errorMessage: error?.message }) });
     const stored = loadStoredEraserCatalog();
     if (stored.length) {
       setEraserCatalog(stored); setRemoteIcons(stored); setRemoteLoading(false);
