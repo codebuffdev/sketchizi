@@ -8,6 +8,7 @@ import { awsIcons } from "../../awsArchitectureLibrary";
 import { kubernetesIcons } from "../../kubernetesArchitectureLibrary";
 import { networkingResourceDefinitions } from "../../networkingResourceDefinitions.js";
 import { networkingIconSvg } from "../networking/networkingIconArtwork.js";
+import { sketchIcons } from "./sketch/sketchIconCatalog.js";
 
 export function useIconCatalog() {
   const [activeCategory, setActiveCategory] = useState("Eraser Icons");
@@ -83,6 +84,8 @@ export function useIconCatalog() {
         : kubernetesIcons.filter((icon) => icon.category === activeKubernetesCategory);
     } else if (activeCategory === "Networking") {
       base = networkingIcons;
+    } else if (activeCategory === "Sketch") {
+      base = sketchIcons;
     } else {
       base = eraserCatalog;
     }

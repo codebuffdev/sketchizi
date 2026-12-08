@@ -27,24 +27,6 @@ import { createFramesScaffold } from "../features/frames/frameElements.js";
 import { orderTabsByPin, togglePinTab, PIN_LIMIT_MESSAGE } from "../features/workspace/tabPinning.js";
 
 /**
- * An untouched, unbacked, default-named canvas (the placeholder the welcome
- * screen leaves behind). A direct cloud open must not restore these beside the
- * requested cloud tab.
- */
-function isEmptyPlaceholderTab(tab) {
-  if (!tab || tab.pinned || tab.isTodoTab) return false;
-  if (tab.type && tab.type !== "canvas") return false;
-  if (tab.todoTabOpen || (Array.isArray(tab.todoItems) && tab.todoItems.length)) return false;
-  const snap = tab.snapshot;
-  if (snap) {
-    if (snap.cloudSession?.active || snap.file || snap.cloudDiagramId) return false;
-    if (snap.files && Object.keys(snap.files).length) return false;
-    if (snap.systemDesign?.active) return false;
-  }
-  return isPristineCanvas({ tab });
-}
-
-/**
  * Tab & workspace lifecycle, phase 2: everything that acts on the open canvas tabs.
  *
  *  - snapshot capture/apply and persistence of the tab list
@@ -887,14 +869,9 @@ export function useWorkspaceTabs({
         }
       }));
       if (cancelled) return;
-      // A direct cloud open gets exactly one tab: the cloud file. Drop any empty
-      // placeholder canvas (e.g. the one persisted behind the welcome screen).
-      const keepTab = (tab) => !cloudDiagramId || !isEmptyPlaceholderTab(tab);
-      const storedTabs = Array.isArray(stored) ? stored.filter(keepTab) : stored;
-      const keptRefreshedTabs = refreshedTabs.filter(keepTab);
-      if (Array.isArray(storedTabs) && storedTabs.length) {
+      if (Array.isArray(stored) && stored.length) {
         const today = getLocalDateString();
-        const restoredTabs = orderTabsByPin((keptRefreshedTabs.length ? keptRefreshedTabs : storedTabs).map((tab) => {
+        const restoredTabs = orderTabsByPin((refreshedTabs.length ? refreshedTabs : stored).map((tab) => {
           const normalized = { ...tab, ...normalizeTabDates(tab, today) };
           const hasPageChapters = (Array.isArray(normalized.chapters) && normalized.chapters.length > 0) ||
             (Array.isArray(normalized.snapshot?.chapters) && normalized.snapshot.chapters.length > 0) ||
@@ -1020,21 +997,19 @@ export function useWorkspaceTabs({
       setCanvasTabsReady(true);
     }).catch(() => {
       const initial = { id: "canvas-1", name: "Canvas 1", ...createTabDates(), dirty: false, snapshot: captureCanvasTabSnapshot() };
-      const cloudFallbackTab = cloudDiagramId ? {
+      const nextTabs = cloudDiagramId ? [initial, {
         id: `cloud-${cloudDiagramId}-${Date.now()}`, name: "Cloud diagram", ...createTabDates(), dirty: false,
         snapshot: { elements: [], appState: {}, files: {}, metadata: {}, extensions: {}, format: "excalidraw", systemDesign: { ...DEFAULT_SYSTEM_DESIGN_TAB_STATE }, file: null,
           cloudSession: { active: false, diagramId: "", projectId: "", revision: null, name: "" }, cloudDetached: true,
           cloudSaveState: { state: "inactive", error: "" }, cloudDocumentName: "Cloud diagram" },
-      } : null;
-      // A cloud open shows only the cloud tab; the empty local placeholder is for normal startup.
-      const nextTabs = cloudFallbackTab ? [{ ...cloudFallbackTab, active: true }] : [initial];
+      }] : [initial];
       canvasTabsRef.current = nextTabs;
       setCanvasTabs(nextTabs);
-      if (cloudFallbackTab) {
-        activeCanvasIdRef.current = cloudFallbackTab.id;
-        cloudRestoringTabIdRef.current = cloudFallbackTab.id;
-        setActiveCanvasId(cloudFallbackTab.id);
-        setActiveWorkspaceTabId(cloudFallbackTab.id);
+      if (cloudDiagramId) {
+        activeCanvasIdRef.current = nextTabs[1].id;
+        cloudRestoringTabIdRef.current = nextTabs[1].id;
+        setActiveCanvasId(nextTabs[1].id);
+        setActiveWorkspaceTabId(nextTabs[1].id);
         cloudSceneReadyRef.current = false;
         cloudDetachedRef.current = true;
         cloudSessionRef.current = { active: false, diagramId: "", projectId: "", revision: null, name: "" };

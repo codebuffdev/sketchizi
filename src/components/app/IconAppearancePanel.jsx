@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { DEFAULT_PRIMARY_COLOR, DEFAULT_SECONDARY_COLOR, ICON_COLOR_SWATCHES, normalizeHexColor } from "../../features/icon-library/styling/iconStylePresets.js";
-import { OPACITY_PRESETS, activeOpacityPreset, colorPatch, inspectorLayout, mixedSelectionBanner, modePatch, parseHexInput, quickTintPatch, swapPatch } from "../../features/icon-library/styling/iconInspectorModel.js";
+import { OPACITY_PRESETS, STROKE_WIDTH_MAX, STROKE_WIDTH_MIN, STROKE_WIDTH_PRESETS, activeOpacityPreset, activeStrokeWidthPreset, colorPatch, inspectorLayout, mixedSelectionBanner, modePatch, parseHexInput, quickTintPatch, shownStrokeWidth, strokeWidthPatch, swapPatch } from "../../features/icon-library/styling/iconInspectorModel.js";
 import "../../styles/icon-appearance.css";
 
 const MODES = [
@@ -130,9 +130,33 @@ function OpacityControl({ opacity, busy, onCommit }) {
   );
 }
 
+function StrokeWidthControl({ width, busy, onCommit }) {
+  const [draft, setDraft] = useState(width);
+  useEffect(() => { setDraft(width); }, [width]);
+  const commit = (value = draft) => { if (value !== width) onCommit(value); };
+  const preset = activeStrokeWidthPreset(draft);
+  return (
+    <section className="ia-section" aria-label="Stroke width">
+      <div className="ia-label-row"><span className="ia-label">Stroke width</span><output className="ia-value" aria-live="polite">{draft}</output></div>
+      <input
+        type="range" className="ia-range" style={{ "--ia-fill": `${((draft - STROKE_WIDTH_MIN) / (STROKE_WIDTH_MAX - STROKE_WIDTH_MIN)) * 100}%` }}
+        aria-label="Icon stroke width" min={STROKE_WIDTH_MIN} max={STROKE_WIDTH_MAX} step="0.25" value={draft} disabled={busy}
+        onChange={(event) => setDraft(Number(event.target.value))}
+        onPointerUp={() => commit()} onKeyUp={() => commit()} onBlur={() => commit()}
+      />
+      <div className="ia-presets" role="group" aria-label="Stroke width presets">
+        {STROKE_WIDTH_PRESETS.map((value) => (
+          <button key={value} type="button" disabled={busy} className={`ia-chip${preset === value ? " is-selected" : ""}`} aria-pressed={preset === value}
+            onClick={() => { setDraft(value); commit(value); }}>{value}</button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /**
  * Icon Appearance inspector body: header, three styling modes, mode-specific controls, eligibility footer.
- * It renders only for Essential icons (the dock offers it only when the selection has Essential targets),
+ * It renders only for Essential and Sketch icons (the dock offers it only when the selection has such targets),
  * and only draws the controls the active mode needs. The dock supplies the floating shell and position.
  */
 export default function IconAppearancePanel({ appearance, onDone }) {
@@ -208,6 +232,10 @@ export default function IconAppearancePanel({ appearance, onDone }) {
         <ColorControl label="Secondary Color" value={style.secondaryColor} fallback={DEFAULT_SECONDARY_COLOR} disabled={busy || !capabilities.duotone}
           onCommit={(color) => apply(colorPatch(style, "secondary", color))} />
       )}
+      {appearance.supportsStrokeWidth && (
+        <StrokeWidthControl width={shownStrokeWidth(style)} busy={busy || !capabilities.monochrome}
+          onCommit={(value) => { const patch = strokeWidthPatch(style, value); if (patch) apply(patch); }} />
+      )}
       {layout.opacity && <OpacityControl opacity={style.opacity} busy={busy} onCommit={(value) => apply({ opacity: value })} />}
 
       {note && <p className="ia-note" role="status">{note}</p>}
@@ -215,7 +243,7 @@ export default function IconAppearancePanel({ appearance, onDone }) {
       <footer className="ia-footer">
         <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.4 3.1 8.2 7.5 9.5 4.4-1.3 7.5-5.1 7.5-9.5V6Z" /><path d="m9 12 2.2 2.2L15.5 10" /></svg>
         <span>{many ? "These icons support color customization" : "This icon supports color customization"}</span>
-        <span className="ia-badge">Essential</span>
+        <span className="ia-badge">{appearance.librarySource || "Essential"}</span>
       </footer>
     </div>
   );

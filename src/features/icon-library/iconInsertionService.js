@@ -1,5 +1,5 @@
 import { contentFileId, putCachedFiles } from "../workspace/binaryFileCache.js";
-import { buildIconMetadata, isEssentialIconData } from "./styling/iconSourceRegistry.js";
+import { buildIconMetadata, isStyleableIconData } from "./styling/iconSourceRegistry.js";
 import { appearanceSession } from "./styling/iconAppearanceLifecycle.js";
 import { CaptureUpdateAction, convertToExcalidrawElements, restoreElements, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
 import { logger } from "../../logging/logger";
@@ -292,9 +292,9 @@ export function createIconInserter({ apiRef, gridEnabled, gridSize, markRecently
         },
         captureUpdate: CaptureUpdateAction.IMMEDIATELY,
       });
-      // First-time insertion of an Essential icon: unlocked, so the Icon Appearance inspector opens beside it.
+      // First-time insertion of a styleable (Essential or Sketch) icon: unlocked, so the Icon Appearance inspector opens beside it.
       for (const element of restoredElements) {
-        if (element.type === "image" && isEssentialIconData(element.customData)) appearanceSession.unlock(element.id);
+        if (element.type === "image" && isStyleableIconData(element.customData)) appearanceSession.unlock(element.id);
       }
       markUsed(icon);
     };

@@ -4,6 +4,7 @@ import { applyIconStyleToSelection, getSharedIconStyle, resolveIconTargets } fro
 import { describeArtwork } from "./iconStyleService.js";
 import { captureOriginalImage, readOriginalArtwork } from "./iconStylePersistence.js";
 import { normalizeIconStyle } from "./iconStylePresets.js";
+import { isSketchIconData } from "./iconSourceRegistry.js";
 
 const capabilityCache = new Map();
 const FULL = { monochrome: true, duotone: true, opacity: true };
@@ -70,6 +71,11 @@ export function useIconAppearance({ apiRef, selectedElements, canvasRevision }) 
 
   const reset = useCallback(() => apply({ mode: "original", primaryColor: null, secondaryColor: null, opacity: 100 }), [apply]);
 
+  // Stroke weight is offered when any target is a Sketch icon; the badge names the library of the selection.
+  const sketchTargets = targets.filter((t) => isSketchIconData(t.element.customData)).length;
+  const supportsStrokeWidth = sketchTargets > 0;
+  const librarySource = sketchTargets === 0 ? "Essential" : sketchTargets === targets.length ? "Sketch" : "Essential + Sketch";
+
   const ignoredCount = Math.max(0, (selectedElements || []).filter((e) => e && !e.isDeleted).length - targets.length);
-  return { hasTargets: targets.length > 0, targetCount: targets.length, ignoredCount, targetElements: targets.map((t) => t.element), style, capabilities, message, busy, apply, reset };
+  return { hasTargets: targets.length > 0, supportsStrokeWidth, librarySource, targetCount: targets.length, ignoredCount, targetElements: targets.map((t) => t.element), style, capabilities, message, busy, apply, reset };
 }

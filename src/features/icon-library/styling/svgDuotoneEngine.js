@@ -6,9 +6,9 @@ import { transformSvgPaint } from "./svgRecolorEngine.js";
 import { normalizeHexColor } from "./iconStylePresets.js";
 import { svgError } from "./svgParser.js";
 
-export function recolorSvgDuotone(svgText, primaryColor, secondaryColor) {
+export function recolorSvgDuotone(svgText, primaryColor, secondaryColor, options = {}) {
   if (!normalizeHexColor(primaryColor) || !normalizeHexColor(secondaryColor)) {
     return svgError("invalid-color", "Duotone needs a primary and a secondary hex colour");
   }
-  return transformSvgPaint(svgText, { fillColor: primaryColor, strokeColor: secondaryColor });
+  return transformSvgPaint(svgText, { fillColor: primaryColor, strokeColor: secondaryColor, strokeWidth: options.strokeWidth ?? null });
 }

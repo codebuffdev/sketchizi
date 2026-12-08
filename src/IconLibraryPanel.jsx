@@ -14,6 +14,7 @@ import {
   resolveDisplayedIcons,
   sourceLabel,
 } from "./features/icon-library/iconPanelUtils";
+import { SKETCH_CATEGORIES, sketchCategoryCounts, sketchIcons } from "./features/icon-library/sketch/sketchIconCatalog.js";
 
 function SourceCategoryIcon({ id }) {
   const common = {
@@ -77,6 +78,13 @@ function SourceCategoryIcon({ id }) {
           <rect x="2.5" y="14" width="5.5" height="6.5" rx="1" />
           <rect x="9.25" y="14" width="5.5" height="6.5" rx="1" />
           <rect x="16" y="14" width="5.5" height="6.5" rx="1" />
+        </svg>
+      );
+    case "sketch":
+      return (
+        <svg {...common}>
+          <path d="M4.2 17.6c.3-1.1 1-1.9 1.9-2.6L15.4 4.8c.8-.9 2.1-.9 2.9-.1s.8 2.1 0 2.9L8.4 17.4c-.8.7-1.7 1.1-2.9 1.2l-1.8.3Z" />
+          <path d="m13.6 6.7 3.6 3.6M3.8 21c3.2-.9 5.3.8 8.2.2 2.8-.6 5.2.3 8.2-.2" />
         </svg>
       );
     case "eraser":
@@ -151,6 +159,7 @@ export default function IconLibraryPanel({
   initialSource = "all",
 }) {
   const [activeSource, setActiveSource] = useState("all");
+  const [activeSketchCategory, setActiveSketchCategory] = useState("All");
   const [viewMode, setViewMode] = useState(loadStoredViewMode);
   const [selectedIconId, setSelectedIconId] = useState(null);
   const [recentSearches, setRecentSearches] = useState(() => {
@@ -182,7 +191,7 @@ export default function IconLibraryPanel({
     return { total, groups: groups.map((group) => ({ ...group, items: group.items.map((item) => byKind.get(item.kind)).filter(Boolean) })) };
   }, [systemDesignIcons, search]);
   const allIcons = useMemo(
-    () => mixAllIcons([eraserCatalog, awsIcons, kubernetesIcons, mindMapIcons, umlIcons, networkingIcons, systemDesignIcons]),
+    () => mixAllIcons([eraserCatalog, awsIcons, kubernetesIcons, mindMapIcons, umlIcons, networkingIcons, sketchIcons, systemDesignIcons]),
     [eraserCatalog, awsIcons, kubernetesIcons, mindMapIcons, umlIcons, networkingIcons, systemDesignIcons],
   );
 
@@ -220,6 +229,7 @@ export default function IconLibraryPanel({
     setIconDisplayLimit(120);
     if (source !== "kubernetes") setActiveKubernetesCategory("All");
     if (source !== "aws") setActiveAwsCategory("All");
+    if (source !== "sketch") setActiveSketchCategory("All");
     if (source === "all" || source === "eraser") {
       setActiveCategory("Eraser Icons");
       if (source === "all") {
@@ -240,6 +250,10 @@ export default function IconLibraryPanel({
       setActiveAwsCategory("All");
     } else if (source === "uml") {
       setActiveCategory("UML Diagrams");
+      setActiveKubernetesCategory("All");
+      setActiveAwsCategory("All");
+    } else if (source === "sketch") {
+      setActiveCategory("Sketch");
       setActiveKubernetesCategory("All");
       setActiveAwsCategory("All");
     } else if (source === "mindmaps") {
@@ -283,7 +297,7 @@ export default function IconLibraryPanel({
         recentIcons,
       });
     }
-    if (["aws", "kubernetes", "networking", "uml", "mindmaps"].includes(activeSource)) {
+    if (["aws", "kubernetes", "networking", "uml", "mindmaps"].includes(activeSource) || activeSource === "sketch") {
       return resolveDisplayedIcons({
         activeSource,
         search: query,
@@ -299,6 +313,8 @@ export default function IconLibraryPanel({
         networkingIcons,
         umlIcons,
         mindMapIcons,
+        sketchIcons,
+        activeSketchCategory,
       });
     }
     return resolveDisplayedIcons({
@@ -325,6 +341,7 @@ export default function IconLibraryPanel({
     networkingIcons,
     umlIcons,
     mindMapIcons,
+    activeSketchCategory,
     systemDesignIcons,
     systemDesignPalette,
   ]);
@@ -421,6 +438,7 @@ export default function IconLibraryPanel({
     { id: "kubernetes", label: "Kubernetes" },
     { id: "mindmaps", label: "Mind Maps" },
     { id: "uml", label: "UML" },
+    { id: "sketch", label: `Sketch (${sketchIcons.length})` },
     { id: "eraser", label: "Essentials" },
     { id: "all", label: "All" },
   ];
@@ -573,7 +591,9 @@ export default function IconLibraryPanel({
               ? `aws:${activeAwsCategory}`
               : activeSource === "kubernetes" && activeKubernetesCategory !== "All"
                 ? `kubernetes:${activeKubernetesCategory}`
-                : ["favorites", "recent"].includes(activeSource) ? "all" : activeSource}
+                : activeSource === "sketch" && activeSketchCategory !== "All"
+                  ? `sketch:${activeSketchCategory}`
+                  : ["favorites", "recent"].includes(activeSource) ? "all" : activeSource}
             onChange={(event) => {
               const value = event.target.value;
               const separator = value.indexOf(":");
@@ -586,6 +606,7 @@ export default function IconLibraryPanel({
               chooseSource(source);
               if (source === "aws") setActiveAwsCategory(category);
               if (source === "kubernetes") setActiveKubernetesCategory(category);
+              if (source === "sketch") setActiveSketchCategory(category);
             }}
           >
             <option value="system-design">System Design ({PALETTE_COUNT})</option>
@@ -593,6 +614,13 @@ export default function IconLibraryPanel({
             <optgroup label="Collections">
               {sourceTabs.filter((tab) => tab.id !== "all" && tab.id !== "system-design").map((tab) => (
                 <option key={tab.id} value={tab.id}>{tab.label}</option>
+              ))}
+            </optgroup>
+            <optgroup label="Sketch categories">
+              {getSubcategoryOptions({ activeSource: "sketch", sketchCategories: SKETCH_CATEGORIES, sketchCategoryCounts }).map((option) => (
+                <option key={`sketch:${option.value}`} value={`sketch:${option.value}`}>
+                  {option.label} ({option.count})
+                </option>
               ))}
             </optgroup>
             {["aws", "kubernetes"].map((source) => {

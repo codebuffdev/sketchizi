@@ -1,6 +1,8 @@
 // Appearance configuration shared by every adapter (SVG, raster, native shapes).
 // Missing style metadata always means "original" - legacy documents need no migration.
 
+import { SKETCH_DEFAULT_STROKE_WIDTH, SKETCH_MAX_STROKE_WIDTH, SKETCH_MIN_STROKE_WIDTH } from "../sketch/sketchIconSvg.js";
+
 export const ICON_STYLE_MODES = Object.freeze(["original", "monochrome", "duotone"]);
 export const DEFAULT_PRIMARY_COLOR = "#059669"; // emerald-600
 export const DEFAULT_SECONDARY_COLOR = "#334155"; // slate-700
@@ -33,16 +35,36 @@ export function clampOpacity(value) {
   return Math.min(100, Math.max(0, Math.round(n)));
 }
 
-/** Always returns a complete, valid style object. */
+export const STROKE_WIDTH_MIN = SKETCH_MIN_STROKE_WIDTH;
+export const STROKE_WIDTH_MAX = SKETCH_MAX_STROKE_WIDTH;
+export const STROKE_WIDTH_DEFAULT = SKETCH_DEFAULT_STROKE_WIDTH;
+
+/** Stroke weight in viewBox units: clamped to [1, 4] in quarter steps; null when unset or invalid. */
+export function normalizeStrokeWidth(value) {
+  if (value == null || value === "") return null;
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  return Math.round(Math.min(STROKE_WIDTH_MAX, Math.max(STROKE_WIDTH_MIN, n)) * 4) / 4;
+}
+
+/**
+ * Always returns a complete, valid style object.
+ * `strokeWidth` is an ADDITIVE optional field: it is present only when a weight was chosen, and it is
+ * meaningless in Original mode (Original is the untouched artwork), so it is dropped there. Documents
+ * saved before this field existed therefore round-trip byte-for-byte.
+ */
 export function normalizeIconStyle(raw) {
   const source = raw && typeof raw === "object" ? raw : {};
   const mode = ICON_STYLE_MODES.includes(source.mode) ? source.mode : "original";
-  return {
+  const style = {
     mode,
     primaryColor: normalizeHexColor(source.primaryColor),
     secondaryColor: normalizeHexColor(source.secondaryColor),
     opacity: clampOpacity(source.opacity ?? 100),
   };
+  const strokeWidth = mode === "original" ? null : normalizeStrokeWidth(source.strokeWidth);
+  if (strokeWidth != null) style.strokeWidth = strokeWidth;
+  return style;
 }
 
 /** True when the style is indistinguishable from the untouched artwork. */

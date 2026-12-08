@@ -4,7 +4,7 @@
 
 import { DEFAULT_ICON_STYLE } from "./iconStylePresets.js";
 
-export const ICON_SOURCES = Object.freeze(["aws", "eraser", "kubernetes", "networking", "uml", "mindmap", "system-design", "custom", "other"]);
+export const ICON_SOURCES = Object.freeze(["aws", "eraser", "kubernetes", "networking", "uml", "mindmap", "sketch", "system-design", "custom", "other"]);
 
 const ALIASES = new Map([
   ["aws", "aws"], ["aws-architecture", "aws"], ["aws architecture", "aws"], ["amazon", "aws"],
@@ -12,6 +12,7 @@ const ALIASES = new Map([
   ["kubernetes", "kubernetes"], ["k8s", "kubernetes"],
   ["networking", "networking"],
   ["uml", "uml"], ["mindmap", "mindmap"], ["mind-map", "mindmap"],
+  ["sketch", "sketch"], ["sketch icons", "sketch"], ["sketchicons", "sketch"], ["hand-drawn", "sketch"],
   ["system-design", "system-design"], ["systemdesign", "system-design"],
   ["custom", "custom"], ["import", "custom"], ["upload", "custom"],
 ]);
@@ -29,6 +30,7 @@ function sourceFromIconId(iconId) {
   if (id.startsWith("networking") || id.startsWith("net-")) return "networking";
   if (id.startsWith("uml")) return "uml";
   if (id.startsWith("mind")) return "mindmap";
+  if (id.startsWith("sketch-")) return "sketch";
   return null;
 }
 
@@ -51,27 +53,51 @@ export function resolveIconSource(customData) {
   return null;
 }
 
-/** The ONE library category whose icons support colour customisation (the "Essential" / Eraser library). */
+/** The "Essential" (Eraser) library: the original colour-customisable category. */
 export const ESSENTIAL_SOURCE = "eraser";
+
+/**
+ * Libraries whose icons support Icon Appearance styling. Both are single-colour, in-repo or
+ * vetted artwork that the recolour engine handles safely. Every other library (AWS, Kubernetes,
+ * Networking, UML, Mind Maps, System Design, imports) keeps its original artwork.
+ */
+export const STYLEABLE_SOURCES = Object.freeze(new Set([ESSENTIAL_SOURCE, "sketch"]));
 
 /**
  * Strict category check used as the single source of truth for styling eligibility.
  * It reads category METADATA only, in this order of trust:
  *   1. iconMetadata.source (written at insertion);
- *   2. resource objects (AWS / Kubernetes / Networking cards are never Essential);
+ *   2. resource objects (AWS / Kubernetes / Networking cards are never eligible);
  *   3. legacy iconSource / iconCategory fields (documents saved before iconMetadata existed).
  * Unlike resolveIconSource it deliberately does NOT fall back to icon-id prefixes, filenames or
- * artwork inspection, and anything unrecognised is NOT Essential (fail closed).
+ * artwork inspection, and anything unrecognised is NOT eligible (fail closed).
  */
-export function isEssentialIconData(customData) {
+function matchesSources(customData, sources) {
   const data = customData && typeof customData === "object" ? customData : {};
   if (data.iconMetadata && typeof data.iconMetadata === "object" && data.iconMetadata.source != null) {
-    return normalizeSourceName(data.iconMetadata.source) === ESSENTIAL_SOURCE;
+    return sources.has(normalizeSourceName(data.iconMetadata.source));
   }
   if (data.awsResource || data.kubernetesResource || data.kubernetesPracticeResource || data.kubernetesManifestResource || data.networkingResource) return false;
   if (data.editableTemplate || data.sketchiziSystemDesign) return false;
   const legacy = normalizeSourceName(data.iconSource) || normalizeSourceName(data.iconCategory);
-  return legacy === ESSENTIAL_SOURCE;
+  return sources.has(legacy);
+}
+
+const ESSENTIAL_ONLY = new Set([ESSENTIAL_SOURCE]);
+
+/** True only for Essential (Eraser) icons. Kept for callers that need the narrow meaning. */
+export function isEssentialIconData(customData) {
+  return matchesSources(customData, ESSENTIAL_ONLY);
+}
+
+/** True for any icon that Icon Appearance may style (Essential + Sketch). */
+export function isStyleableIconData(customData) {
+  return matchesSources(customData, STYLEABLE_SOURCES);
+}
+
+/** True for Sketch icons (they additionally support stroke weight). */
+export function isSketchIconData(customData) {
+  return matchesSources(customData, new Set(["sketch"]));
 }
 
 /** Catalog icon object -> canonical source name. */

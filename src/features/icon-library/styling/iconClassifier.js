@@ -1,13 +1,13 @@
 // Decides WHAT an icon is and WHAT styling it can take.
-// ELIGIBILITY is decided by library category metadata: only Essential icons are styleable (see
-// iconSourceRegistry.isEssentialIconData). Within an eligible icon, the CAPABILITIES (monochrome /
+// ELIGIBILITY is decided by library category metadata: only Essential and Sketch icons are styleable (see
+// iconSourceRegistry.isStyleableIconData). Within an eligible icon, the CAPABILITIES (monochrome /
 // duotone) are still verified from the artwork itself so an unsafe SVG fails safe.
 
 import { parseAndSanitizeSvg } from "./svgParser.js";
 import { normalizeSvgTree, resolvePaint } from "./svgNormalizer.js";
 import { transformSvgPaint } from "./svgRecolorEngine.js";
 import { classifyRasterDataUrl, rasterKindFromDataUrl, browserRasterIo } from "./rasterTintEngine.js";
-import { isEssentialIconData, resolveIconSource } from "./iconSourceRegistry.js";
+import { isStyleableIconData, resolveIconSource } from "./iconSourceRegistry.js";
 
 export const NO_RECOLOR = Object.freeze({ original: true, monochrome: false, duotone: false, opacity: true });
 
@@ -66,7 +66,7 @@ const ICON_MARKER = (cd) => Boolean(cd && (cd.diagramIcon || cd.iconId || cd.ico
 
 /**
  * What kind of styling target is this element (from category metadata only)?
- *   "image" - an Essential-library SVG image element
+ *   "image" - an Essential- or Sketch-library SVG image element
  *   null    - everything else: AWS / Kubernetes / Networking icons and cards, UML / Mind Map /
  *             System Design primitives, imported SVG/PNG/JPEG, ordinary shapes and text.
  *             These keep their original artwork and their existing native formatting controls.
@@ -76,7 +76,7 @@ export function getIconTargetKind(element) {
   if (element.type !== "image") return null;
   const cd = element.customData || {};
   if (!element.fileId || !ICON_MARKER(cd)) return null;
-  return isEssentialIconData(cd) ? "image" : null;
+  return isStyleableIconData(cd) ? "image" : null;
 }
 
 export function classifyElementTarget(element) {

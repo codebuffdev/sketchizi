@@ -14,6 +14,7 @@
     "collaboration-server": "node server/collaboration-server.mjs",
     "test:networking": "node --test tests/networking.test.js",
     "test:icon-styling": "node --test src/features/icon-library/styling/__tests__/*.test.js",
+    "test:sketch-icons": "node --test src/features/icon-library/sketch/__tests__/*.test.js",
     "test:icon-placement": "node --test tests/icon-library-click-placement.test.js",
     "test:frames": "node --test tests/frames-mode.test.js tests/frames-camera.test.js",
     "test:chapter-activity": "node --test tests/chapter-activity.test.js tests/welcome-surface-guard.test.js",

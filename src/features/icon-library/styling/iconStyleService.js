@@ -27,9 +27,10 @@ export async function styleArtwork(artwork, rawStyle, io = browserRasterIo) {
   if (artwork.format === "svg") {
     const text = artworkSvgText(artwork);
     if (!text) return { ok: false, code: "unsupported", reason: "The icon source is unavailable" };
+    const options = { strokeWidth: style.strokeWidth ?? null };
     const result = style.mode === "monochrome"
-      ? recolorSvgMonochrome(text, style.primaryColor)
-      : recolorSvgDuotone(text, style.primaryColor, style.secondaryColor);
+      ? recolorSvgMonochrome(text, style.primaryColor, options)
+      : recolorSvgDuotone(text, style.primaryColor, style.secondaryColor, options);
     if (!result.ok) return result;
     return { ok: true, mimeType: "image/svg+xml", dataURL: svgToDataUrl(result.svg), content: result.svg };
   }

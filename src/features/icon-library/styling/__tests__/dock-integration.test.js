@@ -236,7 +236,7 @@ test("the single mounted toolbar is ToolOptionsDock; Icon Appearance is wired in
 
 test("insertion marks new Essential icons unlocked; the dock gates Appearance to a lone Essential icon and wires Done / Pencil", () => {
   const ins = read("features/icon-library/iconInsertionService.js");
-  assert.match(ins, /isEssentialIconData\(element\.customData\)\) appearanceSession\.unlock\(element\.id\)/);
+  assert.match(ins, /isStyleableIconData\(element\.customData\)\) appearanceSession\.unlock\(element\.id\)/);
   const dock = read("components/app/ToolOptionsDock.jsx");
   assert.match(dock, /selected\.length === 1 && iconAppearance\.targetCount === 1/, "only a lone Essential icon is offered Appearance");
   assert.match(dock, /hasTargets: Boolean\(iconSingle\)/);

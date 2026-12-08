@@ -4,8 +4,10 @@
 // adaptive-layout, hex-validation, swap and opacity-sync rules unit-testable.
 
 import {
-  DEFAULT_PRIMARY_COLOR, DEFAULT_SECONDARY_COLOR, clampOpacity, normalizeHexColor,
+  DEFAULT_PRIMARY_COLOR, DEFAULT_SECONDARY_COLOR, STROKE_WIDTH_DEFAULT, STROKE_WIDTH_MAX, STROKE_WIDTH_MIN,
+  clampOpacity, normalizeHexColor, normalizeStrokeWidth,
 } from "./iconStylePresets.js";
+import { SKETCH_DEFAULT_STROKE } from "../sketch/sketchIconSvg.js";
 
 export const OPACITY_PRESETS = Object.freeze([25, 50, 75, 100]);
 
@@ -75,4 +77,32 @@ export function swapPatch(style) {
 export function activeOpacityPreset(opacity) {
   const value = clampOpacity(opacity);
   return OPACITY_PRESETS.includes(value) ? value : null;
+}
+
+// ---- Stroke weight (Sketch icons) ---------------------------------------------------------------
+
+export const STROKE_WIDTH_PRESETS = Object.freeze([1.5, 2, 2.5, 3]);
+export { STROKE_WIDTH_DEFAULT, STROKE_WIDTH_MAX, STROKE_WIDTH_MIN };
+
+/** The weight to show: the chosen one, else the artwork's authored default. */
+export function shownStrokeWidth(style) {
+  return normalizeStrokeWidth(style?.strokeWidth) ?? STROKE_WIDTH_DEFAULT;
+}
+
+/** Which quick preset (if any) equals the current weight, so slider and preset chips stay in sync. */
+export function activeStrokeWidthPreset(width) {
+  const value = normalizeStrokeWidth(width);
+  return value != null && STROKE_WIDTH_PRESETS.includes(value) ? value : null;
+}
+
+/**
+ * Patch for committing a stroke weight. Weight only exists on restyled artwork, so (exactly like a
+ * colour edit) choosing one from Original switches to Monochrome, keeping the artwork's own ink colour
+ * so the icon does not unexpectedly change colour. Invalid input yields null and must never be applied.
+ */
+export function strokeWidthPatch(style, width) {
+  const strokeWidth = normalizeStrokeWidth(width);
+  if (strokeWidth == null) return null;
+  if (style?.mode === "original" || !style?.mode) return { mode: "monochrome", primaryColor: SKETCH_DEFAULT_STROKE, strokeWidth };
+  return { strokeWidth };
 }

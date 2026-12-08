@@ -7,6 +7,7 @@ export const SOURCE_TABS = [
   { id: "kubernetes", label: "Kubernetes", shortLabel: "K8s" },
   { id: "mindmaps", label: "Mind Maps", shortLabel: "Mind Map" },
   { id: "uml", label: "UML", shortLabel: "UML" },
+  { id: "sketch", label: "Sketch", shortLabel: "Sketch" },
   { id: "eraser", label: "Essentials", shortLabel: "Essentials" },
   { id: "all", label: "All", shortLabel: "All" },
 ];
@@ -24,6 +25,7 @@ export function sourceLabel(icon) {
   if (icon?.source === "networking" || icon?.category === "Networking") return "Networking";
   if (icon?.category === "Mind Maps" || icon?.source === "mindmap") return "Mind Maps";
   if (icon?.category === "UML Diagrams" || icon?.source === "uml") return "UML";
+  if (icon?.source === "sketch" || icon?.category === "Sketch") return "Sketch";
   return icon?.subtitle && icon.subtitle !== "Eraser" && icon.subtitle !== "Eraser Icons"
     ? icon.subtitle
     : "Essentials";
@@ -31,6 +33,7 @@ export function sourceLabel(icon) {
 
 export function iconMetaLine(icon) {
   const source = sourceLabel(icon);
+  if (icon?.source === "sketch" && icon.sketchCategory) return `${source} · ${icon.sketchCategory}`;
   const category = typeof icon?.category === "string" ? icon.category.trim() : "";
   if (
     category &&
@@ -164,6 +167,8 @@ export function resolveDisplayedIcons({
   networkingIcons,
   umlIcons,
   mindMapIcons,
+  sketchIcons,
+  activeSketchCategory,
 }) {
   const query = String(search || "").trim();
   if (activeSource === "favorites") return rankIconSearchResults(favorites, query);
@@ -197,6 +202,14 @@ export function resolveDisplayedIcons({
     return query ? rankIconSearchResults(base, query) : base;
   }
 
+  if (activeSource === "sketch") {
+    const base =
+      activeSketchCategory && activeSketchCategory !== "All"
+        ? (sketchIcons || []).filter((icon) => icon.sketchCategory === activeSketchCategory)
+        : sketchIcons || visibleIcons;
+    return query ? rankIconSearchResults(base, query) : base;
+  }
+
   if (activeSource === "mindmaps") {
     const base = mindMapIcons?.length ? mindMapIcons : visibleIcons;
     return query ? rankIconSearchResults(base, query) : base;
@@ -211,6 +224,8 @@ export function getSubcategoryOptions({
   awsCategoryCounts = {},
   kubernetesCategories = [],
   kubernetesCategoryCounts = {},
+  sketchCategories = [],
+  sketchCategoryCounts = {},
 }) {
   if (activeSource === "aws" && awsCategories.length > 0) {
     return awsCategories.map((category) => ({
@@ -226,6 +241,13 @@ export function getSubcategoryOptions({
       count: kubernetesCategoryCounts[category] || 0,
     }));
   }
+  if (activeSource === "sketch" && sketchCategories.length > 0) {
+    return sketchCategories.map((category) => ({
+      value: category,
+      label: category,
+      count: sketchCategoryCounts[category] || 0,
+    }));
+  }
   return [];
 }
 
@@ -237,6 +259,8 @@ export function getActiveCollectionTitle(activeSource) {
       return "Kubernetes";
     case "networking":
       return "Networking";
+    case "sketch":
+      return "Sketch";
     case "mindmaps":
       return "Mind Maps";
     case "uml":
