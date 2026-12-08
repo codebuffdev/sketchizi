@@ -8,6 +8,10 @@ import AlignmentGuides from "./AlignmentGuides";
 import TextSizeIndicator from "./TextSizeIndicator";
 import { attachTextEditorFrame } from "../../features/canvas/textEditorFrame.js";
 import GridFillLayer from "./GridFillLayer";
+import RichTextOverlay from "./RichTextOverlay";
+import TextWidthHandle from "./TextWidthHandle";
+import SlashMenu from "./SlashMenu";
+import { attachRichTextEditor } from "../../features/canvas/richText/richEditor.js";
 import ShapeMeasurements from "./ShapeMeasurements";
 import RectangleTitles from "./RectangleTitles";
 import ArrowVertexEditor from "./ArrowVertexEditor";
@@ -95,6 +99,8 @@ export default function SketchiziCanvas({
   // Ink-Adaptive Hairline Ghost: one wrapper frame around the open text editor, tinted by the
   // text element's strokeColor (--active-ink) and grown with the textarea.
   useEffect(() => attachTextEditorFrame({ root: canvasRootRef.current, apiRef }), [apiRef]);
+  // Free text nodes edit in a rich contentEditable mirror (inline formatting, live markdown, "/" menu).
+  useEffect(() => attachRichTextEditor({ apiRef }), [apiRef]);
   // Focal-point zoom: track last clicked canvas point and route Ctrl/Cmd +/-/0 through it.
   useEffect(() => attachFocalZoom({ root: canvasRootRef.current, apiRef }), [apiRef]);
   // Excalidraw's "paste as a single element" hint: own a single timer and dismiss it on
@@ -1113,6 +1119,9 @@ export default function SketchiziCanvas({
       />
       {!hudSuppressed && <ToolOptionsDock apiRef={apiRef} selectedElements={selectedElements} onClearSelection={onClearSelection} canvasRevision={dockRevisionRef.current} canEdit={canEdit && !viewModeEnabled} onToolStyleChange={onToolStyleChange} />}
       <GridFillLayer apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} />
+      <RichTextOverlay apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit && !viewModeEnabled} />
+      <TextWidthHandle apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit && !viewModeEnabled} />
+      <SlashMenu />
       <AlignmentGuides canvasRootRef={canvasRootRef} apiRef={apiRef} canEdit={canEdit} viewModeEnabled={viewModeEnabled} />
       <ArrowVertexEditor apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit} viewModeEnabled={viewModeEnabled || hudSuppressed} />
       <ShapeMeasurements apiRef={apiRef} canvasRootRef={canvasRootRef} selectedElements={selectedElements} canvasRevision={canvasRevision} viewModeEnabled={viewModeEnabled} isDarkTheme={isDarkTheme} />

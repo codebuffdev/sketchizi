@@ -27,6 +27,7 @@ import "./styles/icon-panel-compact.css";
 import "./styles/canvas-feedback-overlays.css";
 import "./styles/viewport-centered-modal.css";
 import "./styles/grid-spotlight.css";
+import "./styles/text-context-dock.css";
 import App from "./App.jsx";
 import CommunityApp from "./features/community/CommunityApp.jsx";
 import ErrorBoundary from "./ErrorBoundary.jsx";

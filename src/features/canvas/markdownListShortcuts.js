@@ -4,8 +4,9 @@
  */
 
 /** Heading level -> font size (px). Body text is restored to BODY_FONT_SIZE. */
-export const MARKDOWN_HEADING_SIZES = Object.freeze({ 1: 32, 2: 26, 3: 22 });
-export const BODY_FONT_SIZE = 20;
+export const MARKDOWN_HEADING_SIZES = Object.freeze({ 1: 28, 2: 20, 3: 17 }); // # Title, ## Heading, ### Sub-heading
+export const BODY_FONT_SIZE = 15; // the "Body" preset a heading reverts to
+export const CHECKBOX = "☐";
 
 function currentLine(value, caret) {
   const lineStart = value.lastIndexOf("\n", caret - 1) + 1;
@@ -37,7 +38,7 @@ export function getMarkdownHeadingInputEdit({ value, selectionStart, selectionEn
 
 // A leading number or bullet marker. Numbers/bullets must be followed by whitespace (or end of line)
 // so "3.14 is pi" and "-5 degrees" are not mistaken for list items.
-export const LIST_PREFIX_RE = /^(\s*)(?:\d+[.)․](?:\s+|$)|[-*•●](?:\s+|$))/;
+export const LIST_PREFIX_RE = /^(\s*)(?:\d+[.)․](?:\s+|$)|[-*•●☐☑](?:\s+|$))/;
 const ORDERED_LINE_RE = /^(\s*)(\d+)([.)․])(\s+)(.*)$/;
 const BULLET_LINE_RE = /^(\s*)([-*•●])(\s+)(.*)$/;
 
@@ -240,6 +241,11 @@ export function getMarkdownListEdit({ value, selectionStart, selectionEnd, key, 
       };
     }
     if (afterCursor.length) return null;
+    // "[] " / "[ ] " / "[x] " -> checklist item (the marker char never changes; ticked state is an attr).
+    const checkbox = beforeCursor.match(/^(\s*)\[([ xX]?)\]$/);
+    if (checkbox) {
+      return { start: lineStart, end: selectionStart, text: `${checkbox[1]}${CHECKBOX} `, checkbox: true, done: checkbox[2].toLowerCase() === "x" };
+    }
     const numbered = beforeCursor.match(/^(\s*)(\d+)\.$/);
     if (numbered) {
       return { start: lineStart, end: selectionStart, text: numbered[1] + numbered[2] + "․ " };
@@ -254,7 +260,7 @@ export function getMarkdownListEdit({ value, selectionStart, selectionEnd, key, 
   if (key === "Tab") return getListIndentEdit(value, selectionStart, shiftKey);
 
   if (key === "Enter") {
-    const listItem = beforeCursor.match(/^(\s*)(●|\d+[.)․])\s+(.*)$/);
+    const listItem = beforeCursor.match(/^(\s*)(●|☐|☑|\d+[.)․])\s+(.*)$/);
     if (!listItem) return null;
     const [, indent, marker, content] = listItem;
     if (!content.trim() && !afterCursor.length) {
@@ -274,7 +280,7 @@ export function getMarkdownListEdit({ value, selectionStart, selectionEnd, key, 
       return withRenumber(value, { start: lineStart, end: selectionStart, text: "\n" });
     }
     const number = marker.match(/^(\d+)([.)․])$/);
-    const nextMarker = number ? `${Number(number[1]) + 1}${number[2]} ` : "● ";
+    const nextMarker = number ? `${Number(number[1]) + 1}${number[2]} ` : marker === "●" ? "● " : `${CHECKBOX} `;
     return withRenumber(value, { start: selectionStart, end: selectionStart, text: `\n${indent}${nextMarker}` });
   }
 
@@ -291,6 +297,12 @@ export function getMarkdownListEdit({ value, selectionStart, selectionEnd, key, 
         end: selectionStart,
         text: afterCursor.length ? `${bulletMarker[1]}- ` : `${bulletMarker[1]}-`,
       };
+    }
+
+    // Undo checklist conversion: restore the typed "[]".
+    const checkMarker = beforeCursor.match(/^(\s*)[☐☑]\s+$/);
+    if (checkMarker) {
+      return { start: lineStart, end: selectionStart, text: afterCursor.length ? `${checkMarker[1]}[] ` : `${checkMarker[1]}[]` };
     }
 
     // Undo ordered-list conversion: restore the literal number.

@@ -23,6 +23,8 @@ import IconAppearancePanel from "./IconAppearancePanel.jsx";
 import { appearanceSession, shouldPanelBeOpen, shouldShowEditTrigger } from "../../features/icon-library/styling/iconAppearanceLifecycle.js";
 import useIconDirectClick from "../../features/icon-library/styling/useIconDirectClick.js";
 import IconEditTrigger from "./IconEditTrigger.jsx";
+import TextContextDock from "./textDock/TextContextDock.jsx";
+import { registerHostFonts } from "../../features/canvas/richText/hostFonts.js";
 
 // Clicking a swatch must never blur the text editor: blur fires before click and
 // collapses the highlight. Native inputs keep their default behavior.
@@ -34,6 +36,8 @@ const keepTextSelection = (event) => {
 // Excalidraw reserves font-family ID 4 for host-provided custom fonts.
 // Register Kalam on the shared enum so its renderer resolves ID 4 to Kalam.
 if (FONT_FAMILY.Kalam === undefined) FONT_FAMILY.Kalam = 4;
+// Inter / JetBrains Mono / Instrument Serif for the text dock (ids 20-22).
+registerHostFonts();
 
 // Swatches show the color as Excalidraw will actually render it: in dark mode the
 // stored #1e1e1e stroke is drawn light, so the swatch must match.
@@ -673,6 +677,8 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     selected, isSelection, supported, canEdit, hasTargets: Boolean(iconSingle),
   });
   const dockPresence = usePresence(isVisible, 150);
+  // Text gets its own slim capsule (see textDock/TextContextDock.jsx); every other tool keeps the generic groups.
+  const textDockMode = isText && !iconOnlySelection;
   const first = selected[0] || editingTextElement;
 
   const current = (elementKey, appKey, fallback) => isSelection
@@ -1190,7 +1196,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     <>
     <div
       ref={dockRef}
-      className={`sketchizi-tool-options-dock${dockOpen && isVisible ? " is-open" : " is-collapsed"}`}
+      className={`sketchizi-tool-options-dock${dockOpen && isVisible ? " is-open" : " is-collapsed"}${textDockMode ? " is-text-dock" : ""}`}
       role="toolbar"
       aria-label={`${title} options`}
       data-tool={type}
@@ -1205,6 +1211,8 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
       }}
       onClickCapture={(event) => {
         const button = event.target?.closest?.("button");
+        // The text dock stays open between picks: formatting is a stream of quick, repeated choices.
+        if (textDockMode) return;
         if (button && !button.matches('[aria-haspopup="menu"], [aria-haspopup="dialog"]') &&
           !button.closest(".sk-tool-opacity-scrubber")) {
           collapseDockImmediately();
@@ -1214,6 +1222,17 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
         if (event.target?.matches?.("select")) collapseDockImmediately();
       }}
     >
+      {textDockMode ? (
+        <TextContextDock
+          apiRef={apiRef} theme={appState.theme} hasTextTarget={hasTextTarget}
+          textElement={first?.type === "text" ? first : null}
+          strokeColor={strokeColor} opacity={opacity} fontSize={fontSize} textAlign={textAlign}
+          update={update} updateTextFormat={updateTextFormat} mapTextTargets={mapTextTargets}
+          moveLayers={moveLayers} layerDisabled={layerDisabled} resetTextFormatting={resetTextFormatting}
+          recentCustomColors={recentCustomColors} onCommitColor={colorPickerProps.onCommit} onEndColorSession={endPickSession}
+          canConvertToMarkdown={canConvertToMarkdown} convertToMarkdownBox={convertToMarkdownBox} rememberStyle={rememberStyle}
+        />
+      ) : <>
       {!iconOnlySelection && <>{<DockGroup label={isText ? "Text color" : isShape || isHighlighter ? "Color & fill" : "Stroke color"}>
         {isShape ? <>
           <div role="group" aria-label="Color target" className="sk-tool-fill-target-toggle" style={{ display:"inline-flex", alignItems:"center", gap:3, padding:3, border:"1px solid var(--color-border, rgba(128,128,128,.25))", borderRadius:999 }}>
@@ -1447,6 +1466,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
           <div className="sk-tool-opacity-presets">{[25, 50, 75, 100].map((value) => <button key={value} type="button" aria-pressed={opacityValue === value} onClick={() => update({ opacity: value })}>{value}%</button>)}</div>
         </div>}
       </DockGroup>}
+      </>}
     </div>
     {iconInlineUi}
     </>
