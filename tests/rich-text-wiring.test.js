@@ -24,7 +24,10 @@ test("canvas mounts the editor, overlay, width handle and slash menu", () => {
 test("dock controls keep focus in the editor: every control prevents the mouse-down focus steal", () => {
   assert.match(textDock, /const keep = \(event\) =>/);
   assert.equal((textDock.match(/onMouseDown=\{keep\}/g) || []).length >= 20, true);
-  assert.doesNotMatch(textDock, /<input\b/, "no native inputs: they would blur the editor and commit it");
+  // The font size field is the ONE native input: it must hand focus back to the editor and never commit it on its own.
+  assert.equal((textDock.match(/<input\b/g) || []).length, 1, "only the font size field is a native input");
+  assert.match(textDock, /editorBridge\.session\?\.refocus\(\)/);
+  assert.match(editor, /relatedTarget\.closest\("\.sk-td, \.sk-td-pop"\)\) return;/, "editor ignores a blur that moves into the dock");
 });
 
 test("dock order and spec'd controls are present", () => {
@@ -58,6 +61,6 @@ test("rich runs live under their own key, so legacy per-run color stripping is u
 
 test("host fonts are registered and loaded", () => {
   assert.match(dock, /registerHostFonts\(\)/);
-  assert.match(read("src/styles.css"), /family=Inter[^"]*family=JetBrains\+Mono[^"]*family=Instrument\+Serif/);
-  assert.match(read("src/features/canvas/fontFamilyDefaults.js"), /20, 21, 22/);
+  assert.match(read("src/styles.css"), /family=JetBrains\+Mono/);
+  assert.match(read("src/features/canvas/fontFamilyDefaults.js"), /9, 21\]/);
 });

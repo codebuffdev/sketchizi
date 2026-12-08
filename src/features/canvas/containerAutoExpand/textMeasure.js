@@ -8,7 +8,7 @@ import * as excalidrawCommon from "@excalidraw/common";
 const FALLBACK_FAMILIES = {
   1: "Virgil", 2: "Helvetica", 3: "Cascadia", 4: "Kalam", 5: "Excalifont",
   6: "Nunito", 7: "Lilita One", 8: "Comic Shanns", 9: "Liberation Sans", 10: "Assistant",
-  20: "Inter", 21: "JetBrains Mono", 22: "Instrument Serif",
+  21: "JetBrains Mono",
 };
 
 let sharedContext = null;

@@ -7,14 +7,15 @@ import {
   CHECKBOX_MARK, applyEdits, charsFor, elementWithBadge, elementWithChars, lineBounds, normalizeColor, splitLines, textOf,
 } from "./charModel.js";
 
-/* Excalidraw font ids. 20-22 are host fonts registered on the shared FONT_FAMILY enum (see hostFonts.js);
-   5 is the app's own hand-drawn face. */
-export const FONT_IDS = Object.freeze({ inter: 20, mono: 21, serif: 22, handwritten: 5 });
+/* Excalidraw font ids. 21 (JetBrains Mono) is a host font registered on the shared FONT_FAMILY enum (hostFonts.js),
+   4 is Kalam (also host-provided); the rest are Excalidraw's own faces. "Handwritten" is Virgil, the classic hand face. */
+export const FONT_IDS = Object.freeze({ kalam: 4, excalifont: 5, comicShanns: 8, mono: 21, handwritten: 1 });
 export const DOCK_FONTS = Object.freeze([
-  { id: "inter", fontFamily: 20, label: "Inter / Sans", css: '"Inter", system-ui, sans-serif' },
+  { id: "kalam", fontFamily: 4, label: "Kalam", css: '"Kalam", cursive' },
+  { id: "excalifont", fontFamily: 5, label: "Excalifont", css: '"Excalifont", "Virgil", cursive' },
+  { id: "comic-shanns", fontFamily: 8, label: "Comic Shanns", css: '"Comic Shanns", "Comic Sans MS", cursive' },
   { id: "mono", fontFamily: 21, label: "JetBrains Mono", css: '"JetBrains Mono", ui-monospace, monospace' },
-  { id: "serif", fontFamily: 22, label: "Instrument Serif", css: '"Instrument Serif", Georgia, serif' },
-  { id: "handwritten", fontFamily: 5, label: "Handwritten", css: '"Excalifont", "Virgil", cursive' },
+  { id: "handwritten", fontFamily: 1, label: "Handwritten", css: '"Virgil", "Excalifont", cursive' },
 ]);
 
 export const TYPOGRAPHY_PRESETS = Object.freeze([

@@ -36,7 +36,7 @@ const keepTextSelection = (event) => {
 // Excalidraw reserves font-family ID 4 for host-provided custom fonts.
 // Register Kalam on the shared enum so its renderer resolves ID 4 to Kalam.
 if (FONT_FAMILY.Kalam === undefined) FONT_FAMILY.Kalam = 4;
-// Inter / JetBrains Mono / Instrument Serif for the text dock (ids 20-22).
+// JetBrains Mono for the text dock (id 21).
 registerHostFonts();
 
 // Swatches show the color as Excalidraw will actually render it: in dark mode the

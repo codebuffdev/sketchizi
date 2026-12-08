@@ -1,7 +1,7 @@
 /* Kalam custom font used by the text font-family picker. */
 @import url("https://fonts.googleapis.com/css2?family=Kalam:wght@300;400;700&display=swap");
-/* Host fonts for the text dock (Inter / JetBrains Mono / Instrument Serif), registered in richText/hostFonts.js. */
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Instrument+Serif&display=swap");
+/* JetBrains Mono host font for the text dock, registered in richText/hostFonts.js. */
+@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap");
 @import "./styles/base.css";
 @import "./styles/steel-mist-tokens.css";
 @import "./styles/alignment-guides.css";

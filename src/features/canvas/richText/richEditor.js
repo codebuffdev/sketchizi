@@ -454,6 +454,8 @@ export function attachRichTextEditor({ apiRef }) {
     ce.addEventListener("compositionend", () => { if (!s) return; s.composing = false; processInput("insertCompositionText", null); });
     ce.addEventListener("blur", (event) => {
       if (!s || s.ce !== ce || s.moving) return;
+      // Focus moving into the text dock (the custom font size field) must not commit the node; the field hands focus back.
+      if (event.relatedTarget instanceof Element && event.relatedTarget.closest(".sk-td, .sk-td-pop")) return;
       closeSlash();
       textarea.onblur?.(event); // same commit path as a textarea blur
     });
@@ -473,6 +475,10 @@ export function attachRichTextEditor({ apiRef }) {
       flagState: (flag) => (s.pending && flag in s.pending && range().start === range().end ? (s.pending[flag] ? "all" : "none") : flagState(s.chars, range().start, range().end, flag)),
       colorState: (base) => colorState(s.chars, range().start, range().end, base),
       toggleMark, applyColor, clearFormatting, replaceModel, runSlash, closeSlash,
+      /** Put the caret / highlight back in the editor (after a dock field had focus). */
+      refocus: () => { if (!s) return; s.moving = true; s.ce.focus({ preventScroll: true }); s.moving = false; setOffsets(s.ce, s.lastStart ?? 0, s.lastEnd ?? s.lastStart ?? 0); },
+      /** Leave edit mode exactly like a blur would. */
+      commit: () => { if (s) s.textarea.onblur?.(new FocusEvent("blur")); },
       slashActive: () => Boolean(s.slash),
     };
     publish();

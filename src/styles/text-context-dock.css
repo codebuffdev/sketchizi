@@ -2,7 +2,8 @@
    Also the rich-text editor surface, the "/" menu and the width handle. Loaded after contextual-dock-polish.css. */
 
 /* ---------- capsule (overrides the generic contextual dock only when it hosts the text dock) ---------- */
-.app .sketchizi-tool-options-dock.is-text-dock {
+.app .sketchizi-tool-options-dock.is-text-dock,
+.app.theme-light .sketchizi-tool-options-dock.is-text-dock {
   height: 46px !important;
   min-height: 46px !important;
   padding: 5px 10px !important;
@@ -196,3 +197,36 @@
   font: 500 10.5px/1.2 Inter, system-ui, sans-serif; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.12s;
 }
 .sk-width-handle:hover .sk-width-handle-tip, .sk-width-handle.is-dragging .sk-width-handle-tip { opacity: 1; }
+
+/* ---------- beat the generic contextual-dock rules (they style EVERY dock button, in both themes) ----------
+   - .app.theme-light .sketchizi-tool-options-dock turns the capsule white: the text dock stays a dark capsule in both
+     themes so it reads on light and dark canvases alike (rule at the top of this file).
+   - .app .sketchizi-tool-options-dock button:hover paints rgba(255,255,255,.08) over the button, which wiped out
+     the swatch colors on hover. Swatches keep their own color, hovered or not. */
+.app .sketchizi-tool-options-dock.is-text-dock .sk-td button:not(.sk-td-swatch):hover:not(:disabled) { background: var(--td-hover) !important; }
+.app .sketchizi-tool-options-dock.is-text-dock .sk-td .sk-td-swatch,
+.app .sketchizi-tool-options-dock.is-text-dock .sk-td .sk-td-swatch:hover { background: var(--sw, #888) !important; }
+.app .sketchizi-tool-options-dock.is-text-dock .sk-td .sk-td-spectrum-btn,
+.app .sketchizi-tool-options-dock.is-text-dock .sk-td .sk-td-spectrum-btn:hover {
+  background: conic-gradient(from 0deg, #ef4444, #f59e0b, #eab308, #22c55e, #06b6d4, #3b82f6, #ec4899, #ef4444) !important;
+}
+.app .sketchizi-tool-options-dock.is-text-dock .sk-td .sk-td-btn.is-on,
+.app .sketchizi-tool-options-dock.is-text-dock .sk-td .sk-td-btn[aria-pressed="true"],
+.app .sketchizi-tool-options-dock.is-text-dock .sk-td .sk-td-btn[aria-pressed="true"]:hover,
+.app .sketchizi-tool-options-dock.is-text-dock .sk-td .is-open,
+.app .sketchizi-tool-options-dock.is-text-dock .sk-td .is-open:hover { background: var(--td-on-bg) !important; color: var(--td-on-ink) !important; border-color: var(--td-on-line) !important; }
+.app .sketchizi-tool-options-dock.is-text-dock .sk-td .sk-td-swatch.is-on,
+.app .sketchizi-tool-options-dock.is-text-dock .sk-td .sk-td-swatch.is-on:hover,
+.app .sketchizi-tool-options-dock.is-text-dock .sk-td .sk-td-spectrum-btn.is-open { box-shadow: 0 0 0 2px #16181d, 0 0 0 3.5px #34d399 !important; }
+.app .sketchizi-tool-options-dock.is-text-dock .sk-td .sk-td-swatch.is-white { border-color: rgb(255 255 255 / 55%) !important; }
+.app .sketchizi-tool-options-dock.is-text-dock .sk-td button:disabled { background: transparent !important; }
+.app .sketchizi-tool-options-dock.is-text-dock .sk-td { color: #e2e8f0; }
+
+/* custom font size field */
+.sk-td-stepper .sk-td-size { display: inline-flex; align-items: baseline; justify-content: center; gap: 2px; min-width: 50px; }
+.sk-td-stepper .sk-td-size input {
+  width: 3ch; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; text-align: right;
+  font: 600 12px/1 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; outline: none; -moz-appearance: textfield; appearance: textfield;
+}
+.sk-td-stepper .sk-td-size input:focus { background: rgb(255 255 255 / 9%); box-shadow: 0 0 0 1px rgb(52 211 153 / 55%); }
+.sk-td-stepper .sk-td-size small { color: var(--td-mute); font-size: 10px; font-weight: 500; }

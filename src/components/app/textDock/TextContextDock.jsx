@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { applyDarkModeFilter } from "@excalidraw/common";
 import { TEXT_CASES, transformCase } from "../../../features/canvas/textFormatting.js";
@@ -65,7 +65,67 @@ function Slider({ value, onChange }) {
   );
 }
 
-function useHoldRepeat(step) {
+// Escape closes an open dock popover. Registered once at import time (window capture), ahead of the app and editor
+// listeners that otherwise swallow Escape while a text box is being edited and left the popover stuck open.
+let escapeCloser = null;
+if (typeof window !== "undefined" && !window.__skTextDockEscape) {
+  window.__skTextDockEscape = true;
+  window.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !escapeCloser) return;
+    event.preventDefault(); event.stopImmediatePropagation(); escapeCloser();
+  }, true);
+}
+
+const MIN_SIZE = 4;
+const MAX_SIZE = 400;
+
+/** Editable px readout: type any size, Enter / blur applies, Esc reverts, ↑ ↓ nudge (Shift = 4). */
+function SizeInput({ value, onCommit }) {
+  const [draft, setDraftState] = useState(null);
+  // The ref is the synchronous truth: Esc / Enter hand focus back to the editor, which blurs this field in the same
+  // tick, before React has re-rendered, and that blur must see the draft as already settled.
+  const draftRef = useRef(null);
+  const setDraft = (next) => { draftRef.current = next; setDraftState(next); };
+  const shownValue = draft ?? String(Math.round(value));
+  const give = () => editorBridge.session?.refocus();
+  const settle = () => {
+    const raw = draftRef.current;
+    setDraft(null);
+    if (raw === null) return;
+    const n = Math.round(Number(raw));
+    if (Number.isFinite(n) && n > 0) onCommit(Math.max(MIN_SIZE, Math.min(MAX_SIZE, n)));
+  };
+  return (
+    <span className="sk-td-size">
+      <input type="text" inputMode="numeric" pattern="[0-9]*" aria-label="Font size in pixels" title="Type a size (4–400)" value={shownValue} maxLength={3}
+        onFocus={(event) => event.target.select()}
+        onChange={(event) => setDraft(event.target.value.replace(/\D/g, "").slice(0, 3))}
+        onKeyDown={(event) => {
+          event.stopPropagation();
+          if (event.key === "Enter") { event.preventDefault(); settle(); give(); }
+          else if (event.key === "Escape") { event.preventDefault(); setDraft(null); give(); }
+          else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+            event.preventDefault();
+            const delta = (event.shiftKey ? 4 : 1) * (event.key === "ArrowUp" ? 1 : -1);
+            const next = Math.max(MIN_SIZE, Math.min(MAX_SIZE, (Number(draftRef.current ?? Math.round(value)) || Math.round(value)) + delta));
+            setDraft(String(next)); onCommit(next);
+          }
+        }}
+        onBlur={(event) => {
+          settle();
+          const next = event.relatedTarget;
+          // Clicking the canvas / elsewhere while editing: leave edit mode like a normal blur (focus handed back is not "elsewhere").
+          if (editorBridge.session && !(next instanceof Element && next.closest(".sk-td, .sk-td-pop, .sketchizi-rich-editor"))) editorBridge.session.commit();
+        }} />
+      <small>px</small>
+    </span>
+  );
+}
+
+function useHoldRepeat(stepNow) {
+  const stepRef = useRef(stepNow);
+  stepRef.current = stepNow; // held +/- keeps stepping from the latest size, not the one captured on pointer-down
+  const step = (delta) => stepRef.current(delta);
   const timers = useRef({});
   const stop = () => { clearTimeout(timers.current.start); clearInterval(timers.current.repeat); };
   useEffect(() => stop, []);
@@ -83,7 +143,7 @@ function useHoldRepeat(step) {
 
 export default function TextContextDock({
   apiRef, theme, hasTextTarget, textElement, strokeColor, opacity, fontSize, textAlign,
-  update, updateTextFormat, mapTextTargets, moveLayers, layerDisabled, resetTextFormatting,
+  update: updateProp, updateTextFormat: updateTextFormatProp, mapTextTargets: mapTextTargetsProp, moveLayers, layerDisabled, resetTextFormatting,
   recentCustomColors = [], onCommitColor, onEndColorSession, canConvertToMarkdown, convertToMarkdownBox, rememberStyle,
 }) {
   const sel = useSyncExternalStore(selectionStore.subscribe, selectionStore.get, selectionStore.get);
@@ -94,6 +154,14 @@ export default function TextContextDock({
   const [colorTarget, setColorTarget] = useState("text");
   const triggerRefs = useRef({});
 
+  // The parent only re-renders on its own schedule after a style change, so the dock re-reads the scene itself:
+  // every action below forces a render (now and after the next frame) and the readouts come from the live node.
+  const [, rerender] = useReducer((n) => n + 1, 0);
+  const refresh = useCallback(() => { rerender(); requestAnimationFrame(() => rerender()); }, []);
+  const update = (patch) => { updateProp(patch); refresh(); };
+  const updateTextFormat = (...args) => { updateTextFormatProp(...args); refresh(); };
+  const mapTextTargets = (...args) => { const handled = mapTextTargetsProp(...args); refresh(); return handled; };
+
   // Always read the node from the scene: runs and badge change without the parent re-rendering.
   const live = (() => {
     const id = textElement?.id;
@@ -101,7 +169,10 @@ export default function TextContextDock({
     const found = apiRef?.current?.getSceneElementsIncludingDeleted?.().find((element) => element.id === id);
     return found || textElement;
   })();
-  const base = normalizeColor(strokeColor) || "#1e1e1e";
+  const liveSize = Number(live?.fontSize) > 0 ? Number(live.fontSize) : fontSize;
+  const liveOpacity = Number.isFinite(Number(live?.opacity)) && live ? Number(live.opacity) : opacity;
+  const liveAlign = live?.textAlign || textAlign;
+  const base = normalizeColor(live?.strokeColor || strokeColor) || "#1e1e1e";
   const badge = live ? getBadge(live) : null;
   const text = live ? textOf(live) : "";
   const chars = live ? (session ? session.getChars() : charsFor(live)) : [];
@@ -125,10 +196,9 @@ export default function TextContextDock({
   useEffect(() => {
     if (!openId) return undefined;
     const onDown = (event) => { if (!event.target.closest?.(".sk-td-pop, .sk-td-trigger")) close(); };
-    const onKey = (event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); } };
+    escapeCloser = close;
     document.addEventListener("pointerdown", onDown, true);
-    window.addEventListener("keydown", onKey, true);
-    return () => { document.removeEventListener("pointerdown", onDown, true); window.removeEventListener("keydown", onKey, true); };
+    return () => { document.removeEventListener("pointerdown", onDown, true); if (escapeCloser === close) escapeCloser = null; };
   }, [openId, close]);
   const trig = (id) => ({ ref: (node) => { triggerRefs.current[id] = node; }, "aria-haspopup": "dialog", "aria-expanded": openId === id, onClick: () => toggle(id) });
 
@@ -211,7 +281,7 @@ export default function TextContextDock({
     });
   };
 
-  const stepSize = (delta, sign) => update({ fontSize: Math.max(8, Math.min(400, Math.round(fontSize) + sign * delta)) });
+  const stepSize = (delta, sign) => update({ fontSize: Math.max(MIN_SIZE, Math.min(MAX_SIZE, Math.round(liveSize) + sign * delta)) });
   const dec = useHoldRepeat((delta) => stepSize(delta, -1));
   const inc = useHoldRepeat((delta) => stepSize(delta, 1));
 
@@ -269,9 +339,9 @@ export default function TextContextDock({
 
       {/* 3. size stepper */}
       <div className="sk-td-stepper" role="group" aria-label="Font size">
-        <button type="button" aria-label="Decrease font size" disabled={fontSize <= 8} onMouseDown={keep} {...dec}>−</button>
-        <output aria-live="polite">{Math.round(fontSize)}<small> px</small></output>
-        <button type="button" aria-label="Increase font size" disabled={fontSize >= 400} onMouseDown={keep} {...inc}>+</button>
+        <button type="button" aria-label="Decrease font size" disabled={liveSize <= MIN_SIZE} onMouseDown={keep} {...dec}>−</button>
+        <SizeInput value={liveSize} onCommit={(size) => update({ fontSize: size })} />
+        <button type="button" aria-label="Increase font size" disabled={liveSize >= MAX_SIZE} onMouseDown={keep} {...inc}>+</button>
       </div>
 
       {/* 4. inline format: strikethrough only (Bold and Code live on shortcuts and markdown) */}
@@ -284,7 +354,7 @@ export default function TextContextDock({
       {/* 5. alignment + spacing */}
       <div className="sk-td-aligns" role="group" aria-label="Alignment">
         {ALIGNS.map(([value, label, path]) => (
-          <Btn key={value} pressed={textAlign === value} label={label} onClick={() => updateTextFormat({ textAlign: value }, { textAlign: value })}><Icon d={path} /></Btn>
+          <Btn key={value} pressed={liveAlign === value} label={label} onClick={() => updateTextFormat({ textAlign: value }, { textAlign: value })}><Icon d={path} /></Btn>
         ))}
       </div>
       <button type="button" className={`sk-td-menu sk-td-trigger${openId === "para" ? " is-open" : ""}`} aria-label="Line height and lists" title="Line height & lists" onMouseDown={keep} {...trig("para")}>
@@ -323,13 +393,13 @@ export default function TextContextDock({
       <Hair />
 
       {/* 7. opacity */}
-      <button type="button" className={`sk-td-opacity sk-td-trigger${openId === "opacity" ? " is-open" : ""}`} aria-label={`Opacity ${opacity}%`} title="Opacity" onMouseDown={keep} {...trig("opacity")}>
-        <Icon d="M12 3.5c-2.8 3.6-5.5 6.6-5.5 9.6a5.5 5.5 0 0 0 11 0c0-3-2.7-6-5.5-9.6Z" /><span>{Math.round(opacity)}%</span>
+      <button type="button" className={`sk-td-opacity sk-td-trigger${openId === "opacity" ? " is-open" : ""}`} aria-label={`Opacity ${Math.round(liveOpacity)}%`} title="Opacity" onMouseDown={keep} {...trig("opacity")}>
+        <Icon d="M12 3.5c-2.8 3.6-5.5 6.6-5.5 9.6a5.5 5.5 0 0 0 11 0c0-3-2.7-6-5.5-9.6Z" /><span>{Math.round(liveOpacity)}%</span>
       </button>
       <Pop open={openId === "opacity"} anchor={anchor} label="Opacity" className="sk-td-pop-opacity">
-        <Slider value={Math.round(opacity)} onChange={(value) => update({ opacity: value })} />
+        <Slider value={Math.round(liveOpacity)} onChange={(value) => update({ opacity: value })} />
         <div className="sk-td-chips">{[25, 50, 75, 100].map((value) => (
-          <button key={value} type="button" className={Math.round(opacity) === value ? "is-on" : ""} onMouseDown={keep} onClick={() => update({ opacity: value })}>{value}%</button>
+          <button key={value} type="button" className={Math.round(liveOpacity) === value ? "is-on" : ""} onMouseDown={keep} onClick={() => update({ opacity: value })}>{value}%</button>
         ))}</div>
       </Pop>
     </div>

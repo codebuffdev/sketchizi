@@ -5,7 +5,7 @@ import { BADGE_KEY, EMPTY, baseColorOf, charsFor, getBadge, getRichRuns, textOf 
 
 export const FONT_CSS = Object.freeze({
   1: "Virgil", 2: "Helvetica", 3: "Cascadia", 4: "Kalam", 5: "Excalifont", 6: "Nunito", 7: "Lilita One",
-  8: "Comic Shanns", 9: "Liberation Sans", 20: "Inter", 21: "JetBrains Mono", 22: "Instrument Serif",
+  8: "Comic Shanns", 9: "Liberation Sans", 21: "JetBrains Mono",
 });
 
 export function fontStringFor(element) {
