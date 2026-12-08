@@ -109,7 +109,9 @@ export function useSketchPersistence({ apiRef, documentMetadataRef, commitCanvas
   const queueSketchSave = useCallback((elements, appState) => {
     if (!sketchReady || !apiRef.current) return;
     ++saveRevisionRef.current;
-    setSaveStatus((current) => ({ ...current, state: "pending", error: null }));
+    // Already pending and error-free: return the same object so React skips the render. A fresh object here
+    // re-rendered the whole App on every scene change (every pointer sample of a drag).
+    setSaveStatus((current) => (current.state === "pending" && !current.error ? current : { ...current, state: "pending", error: null }));
     // Start one 10-second window on the first edit. Further edits update the
     // live editor snapshot but do not keep postponing the autosave indefinitely.
     if (saveTimerRef.current) return;

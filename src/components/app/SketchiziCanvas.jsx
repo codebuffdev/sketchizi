@@ -1,13 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { CaptureUpdateAction, Excalidraw } from "@excalidraw/excalidraw";
 import ShortcutHelp from "../../ShortcutHelp";
-import ToolOptionsDock from "./ToolOptionsDock";
-import PrimaryDock from "./PrimaryDock";
+import ToolOptionsDockBase from "./ToolOptionsDock";
+import PrimaryDockBase from "./PrimaryDock";
 import CanvasScrollbars from "./CanvasScrollbars";
 import AlignmentGuides from "./AlignmentGuides";
 import TextSizeIndicator from "./TextSizeIndicator";
 import { attachTextEditorFrame } from "../../features/canvas/textEditorFrame.js";
 import GridFillLayer from "./GridFillLayer";
+import RichTextOverlay from "./RichTextOverlay";
+import TextWidthHandle from "./TextWidthHandle";
+import SlashMenu from "./SlashMenu";
+import { attachRichTextEditor } from "../../features/canvas/richText/richEditor.js";
 import ShapeMeasurements from "./ShapeMeasurements";
 import RectangleTitles from "./RectangleTitles";
 import ArrowVertexEditor from "./ArrowVertexEditor";
@@ -26,11 +30,18 @@ import { attachFocalZoom } from "../../features/canvas/focalZoom.js";
 import { attachPasteCentering } from "../../features/canvas/pasteCentering.js";
 import { workspaceFocusRect, spotlightGridPattern, workspaceCoarseGridPattern } from "../../features/canvas/gridSpotlight.js";
 import { useContainerAutoExpand } from "../../features/canvas/containerAutoExpand/useContainerAutoExpand.js";
+import { createTrailingCoalescer, isCoalescibleTextEdit, textEditSignature } from "../../features/canvas/textEditCoalescing.js";
+import { isTransformGestureActive } from "../../features/canvas/transformGesture.js";
 import { useViewportCenteredModals } from "../../features/canvas/useViewportCenteredModals.js";
 import { useImageImport } from "../../features/canvas/imageImport/useImageImport.js";
 import ImageSizeLimitModal from "../../features/canvas/imageImport/ImageSizeLimitModal.jsx";
 import { useDashboardOpen } from "../../features/workspace/dashboardOpenState.js";
 import { createFreeDrawElementFromSamples, drawFreeDrawPreviewSample, getPointerEventSamples } from "../../features/canvas/freeDrawEngine.js";
+
+// The docks do not follow a dragged element, so while a move / resize / rotate is running they receive a frozen
+// `canvasRevision` and, being memoised, skip every per-frame render. They catch up when the gesture settles.
+const PrimaryDock = memo(PrimaryDockBase);
+const ToolOptionsDock = memo(ToolOptionsDockBase);
 
 export default function SketchiziCanvas({
   savedSketch, isDarkTheme, handleExcalidrawAPI, handleChange, handleDrop,
@@ -58,6 +69,9 @@ export default function SketchiziCanvas({
   const pendingCollaborationCursorRef = useRef(null);
   const [canvasRevision, setCanvasRevision] = useState(0);
   const canvasRevisionFrameRef = useRef(0);
+  const gestureActiveRef = useRef(false);
+  const dockRevisionRef = useRef(0);
+  if (!gestureActiveRef.current) dockRevisionRef.current = canvasRevision;
   const spotlightNodeRef = useRef(null);
   const drawingPointerRef = useRef(null);
   const textEditingRef = useRef(false);
@@ -85,6 +99,8 @@ export default function SketchiziCanvas({
   // Ink-Adaptive Hairline Ghost: one wrapper frame around the open text editor, tinted by the
   // text element's strokeColor (--active-ink) and grown with the textarea.
   useEffect(() => attachTextEditorFrame({ root: canvasRootRef.current, apiRef }), [apiRef]);
+  // Free text nodes edit in a rich contentEditable mirror (inline formatting, live markdown, "/" menu).
+  useEffect(() => attachRichTextEditor({ apiRef }), [apiRef]);
   // Focal-point zoom: track last clicked canvas point and route Ctrl/Cmd +/-/0 through it.
   useEffect(() => attachFocalZoom({ root: canvasRootRef.current, apiRef }), [apiRef]);
   // Excalidraw's "paste as a single element" hint: own a single timer and dismiss it on
@@ -565,32 +581,9 @@ export default function SketchiziCanvas({
     };
   }, [apiRef, canEdit, viewModeEnabled]);
 
-  const handleSceneChange = useCallback((elements, appState, files) => {
-    if (pageContext?.mode === "pages") {
-      const zoomValue = Number(appState?.zoom?.value ?? appState?.zoom ?? 1);
-      const cameraNeedsLock = appState?.scrollX !== 0 || appState?.scrollY !== 0 || zoomValue !== 1;
-      const handToolActive = appState?.activeTool?.type === "hand";
-      if ((cameraNeedsLock || handToolActive) && !cameraLockUpdateRef.current) {
-        cameraLockUpdateRef.current = true;
-        apiRef?.current?.updateScene?.({
-          appState: {
-            scrollX: 0,
-            scrollY: 0,
-            zoom: { value: 1 },
-            ...(handToolActive ? { activeTool: { type: "selection" } } : {}),
-          },
-          captureUpdate: "NEVER",
-        });
-        requestAnimationFrame(() => { cameraLockUpdateRef.current = false; });
-        appState = {
-          ...appState,
-          scrollX: 0,
-          scrollY: 0,
-          zoom: { value: 1 },
-          ...(handToolActive ? { activeTool: { type: "selection" } } : {}),
-        };
-      }
-    }
+  // Revision bump (grid + overlay repaint), connector reconcile and container auto-fit for one scene change.
+  // Plain typing in a text box runs this once typing pauses instead of on every keystroke.
+  const runCanvasSceneWork = useCallback((elements, appState) => {
     // Excalidraw can emit many scene changes during a single freehand gesture.
     // Avoid driving a React render (and grid/overlay recalculation) for every
     // point. While drawing, pointer-up publishes the settled revision.
@@ -629,9 +622,76 @@ export default function SketchiziCanvas({
         }
       }
     }
-    containerAutoExpand.onSceneChange(elements, appState);
+    // Moving, resizing or rotating never changes bound text, so the auto-fit scan waits for the gesture to settle.
+    if (!isTransformGestureActive(appState)) containerAutoExpand.onSceneChange(elements, appState);
+  }, [apiRef, canEdit, viewModeEnabled, containerAutoExpand.onSceneChange]);
+  const lastTextEditSignatureRef = useRef(null);
+  const canvasSceneWorkRunRef = useRef(null);
+  canvasSceneWorkRunRef.current = runCanvasSceneWork;
+  const canvasSceneWorkCoalescerRef = useRef(null);
+  if (!canvasSceneWorkCoalescerRef.current) {
+    canvasSceneWorkCoalescerRef.current = createTrailingCoalescer((elements, appState) => canvasSceneWorkRunRef.current?.(elements, appState));
+  }
+  useEffect(() => {
+    const coalescer = canvasSceneWorkCoalescerRef.current;
+    return () => coalescer.cancel();
+  }, []);
+
+  const handleSceneChange = useCallback((elements, appState, files) => {
+    if (pageContext?.mode === "pages") {
+      const zoomValue = Number(appState?.zoom?.value ?? appState?.zoom ?? 1);
+      const cameraNeedsLock = appState?.scrollX !== 0 || appState?.scrollY !== 0 || zoomValue !== 1;
+      const handToolActive = appState?.activeTool?.type === "hand";
+      if ((cameraNeedsLock || handToolActive) && !cameraLockUpdateRef.current) {
+        cameraLockUpdateRef.current = true;
+        apiRef?.current?.updateScene?.({
+          appState: {
+            scrollX: 0,
+            scrollY: 0,
+            zoom: { value: 1 },
+            ...(handToolActive ? { activeTool: { type: "selection" } } : {}),
+          },
+          captureUpdate: "NEVER",
+        });
+        requestAnimationFrame(() => { cameraLockUpdateRef.current = false; });
+        appState = {
+          ...appState,
+          scrollX: 0,
+          scrollY: 0,
+          zoom: { value: 1 },
+          ...(handToolActive ? { activeTool: { type: "selection" } } : {}),
+        };
+      }
+    }
+    gestureActiveRef.current = isTransformGestureActive(appState);
+    const coalescer = canvasSceneWorkCoalescerRef.current;
+    const typing = isCoalescibleTextEdit(lastTextEditSignatureRef.current, appState);
+    lastTextEditSignatureRef.current = textEditSignature(appState);
+    if (typing) {
+      coalescer.schedule(elements, appState);
+    } else {
+      coalescer.cancel();
+      runCanvasSceneWork(elements, appState);
+    }
     handleChange?.(elements, appState, files);
-  }, [apiRef, canEdit, viewModeEnabled, handleChange, pageContext?.mode, containerAutoExpand.onSceneChange]);
+  }, [apiRef, canEdit, viewModeEnabled, handleChange, pageContext?.mode, runCanvasSceneWork]);
+  // Safety net: whatever Excalidraw reports, letting go of the pointer (or losing the window) ends the
+  // gesture, so the docks can never stay frozen on a stale "dragging" flag.
+  useEffect(() => {
+    const releaseGesture = () => {
+      if (!gestureActiveRef.current) return;
+      gestureActiveRef.current = false;
+      setCanvasRevision((revision) => revision + 1);
+    };
+    window.addEventListener("pointerup", releaseGesture, true);
+    window.addEventListener("pointercancel", releaseGesture, true);
+    window.addEventListener("blur", releaseGesture);
+    return () => {
+      window.removeEventListener("pointerup", releaseGesture, true);
+      window.removeEventListener("pointercancel", releaseGesture, true);
+      window.removeEventListener("blur", releaseGesture);
+    };
+  }, []);
   const handleViewportChange = useCallback((...args) => {
     if (!canvasRevisionFrameRef.current) {
       canvasRevisionFrameRef.current = requestAnimationFrame(() => {
@@ -685,7 +745,9 @@ export default function SketchiziCanvas({
         dock.style.setProperty("max-width", `calc(${maxWidth}px)`, "important");
       });
     };
-    const observer = new MutationObserver(placeContextualDock);
+    // Overlays that follow a dragged element mutate the DOM every frame; re-measuring the dock for each of those
+    // forces a layout per frame, so placement waits until the gesture settles.
+    const observer = new MutationObserver(() => { if (!gestureActiveRef.current) placeContextualDock(); });
     observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
     const resizeObserver = typeof ResizeObserver !== "undefined"
       ? new ResizeObserver(placeContextualDock)
@@ -715,16 +777,22 @@ export default function SketchiziCanvas({
     const resizeObserver = typeof ResizeObserver !== "undefined"
       ? new ResizeObserver(() => placeScrollBackControl())
       : null;
-    const placeScrollBackControl = () => {
-      const buttons = [...root.querySelectorAll("button, [role='button']")];
-      const button = buttons.find((candidate) => {
+    let cachedScrollBackButton = null;
+    const findScrollBackButton = () => {
+      // Scanning every button in the subtree on each DOM mutation is expensive; remember the match until it leaves the DOM.
+      if (cachedScrollBackButton?.isConnected) return cachedScrollBackButton;
+      cachedScrollBackButton = [...root.querySelectorAll("button, [role='button']")].find((candidate) => {
         const label = [
           candidate.getAttribute("aria-label"),
           candidate.getAttribute("title"),
           candidate.textContent,
         ].filter(Boolean).join(" ").replace(/\\s+/g, " ").trim();
         return /scroll back to content/i.test(label);
-      });
+      }) || null;
+      return cachedScrollBackButton;
+    };
+    const placeScrollBackControl = () => {
+      const button = findScrollBackButton();
       if (!button) return;
       button.classList.add("sketchizi-scroll-back-control");
       button.dataset.sketchiziTooltip = "Scroll back to content";
@@ -791,7 +859,7 @@ export default function SketchiziCanvas({
       });
     };
     const syncNavigationControls = () => {
-      if (disposed) return;
+      if (disposed || gestureActiveRef.current) return;
       suppressNativeScrollBackTooltip();
       const zoomActions = root.querySelector(".zoom-actions");
       if (!zoomActions) {
@@ -1033,7 +1101,7 @@ export default function SketchiziCanvas({
         selectedElements={selectedElements}
         canEdit={canEdit && !viewModeEnabled}
         isDarkTheme={isDarkTheme}
-        canvasRevision={canvasRevision}
+        canvasRevision={dockRevisionRef.current}
         nativeMenuOpen={nativeMenuOpen}
         onToolStyleChange={onToolStyleChange}
         onOpenTodoTab={onOpenTodoTab}
@@ -1049,8 +1117,11 @@ export default function SketchiziCanvas({
         onChange={handleSceneChange}
         onScrollChange={handleViewportChange}
       />
-      {!hudSuppressed && <ToolOptionsDock apiRef={apiRef} selectedElements={selectedElements} onClearSelection={onClearSelection} canvasRevision={canvasRevision} canEdit={canEdit && !viewModeEnabled} onToolStyleChange={onToolStyleChange} />}
+      {!hudSuppressed && <ToolOptionsDock apiRef={apiRef} selectedElements={selectedElements} onClearSelection={onClearSelection} canvasRevision={dockRevisionRef.current} canEdit={canEdit && !viewModeEnabled} onToolStyleChange={onToolStyleChange} />}
       <GridFillLayer apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} />
+      <RichTextOverlay apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit && !viewModeEnabled} />
+      <TextWidthHandle apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit && !viewModeEnabled} />
+      <SlashMenu />
       <AlignmentGuides canvasRootRef={canvasRootRef} apiRef={apiRef} canEdit={canEdit} viewModeEnabled={viewModeEnabled} />
       <ArrowVertexEditor apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit} viewModeEnabled={viewModeEnabled || hudSuppressed} />
       <ShapeMeasurements apiRef={apiRef} canvasRootRef={canvasRootRef} selectedElements={selectedElements} canvasRevision={canvasRevision} viewModeEnabled={viewModeEnabled} isDarkTheme={isDarkTheme} />

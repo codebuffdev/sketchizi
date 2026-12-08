@@ -12,6 +12,13 @@ const formatUptime = (seconds) => {
 };
 const enabledLabel = (v) => (typeof v === "boolean" ? (v ? "Enabled" : "Disabled") : "—");
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+// The backend reports the literal "Unavailable"/"unknown" when it was built without git metadata.
+const MISSING_MESSAGE_RE = /^(unavailable|unknown|n\/a|none|null|undefined)?$/i;
+export const readCommitMessage = (build) => {
+  const raw = build?.commitMessage ?? build?.commitMessageShort ?? build?.commit_message ?? build?.message ?? build?.gitCommitMessage;
+  const text = typeof raw === "string" ? raw.trim() : "";
+  return MISSING_MESSAGE_RE.test(text) ? "" : text;
+};
 const show = (v) => (v === undefined || v === null || v === "" ? "—" : String(v));
 
 // Never render more than 7 hex characters of a commit; the full SHA lives in the tooltip and copy action.
@@ -99,7 +106,7 @@ export default function AdminDiagnosticsModal({ role, open, onClose, getElementC
   const copyBundle = useCallback(async () => {
     const bundle = {
       feBuild: { shortHash: compactHash(fe.shortHash), fullHash: fe.fullHash, branch: fe.branch, commitMessage: fe.commitMessage, builtAt: fe.builtAt },
-      beBuild: be ? { shortHash: compactHash(be.shortHash), fullHash: be.fullHash, branch: be.branch, commitMessage: be.commitMessage, builtAt: be.builtAt, uptimeSeconds: be.uptimeSeconds } : null,
+      beBuild: be ? { shortHash: compactHash(be.shortHash), fullHash: be.fullHash, branch: be.branch, commitMessage: readCommitMessage(be) || null, builtAt: be.builtAt, uptimeSeconds: be.uptimeSeconds } : null,
       role,
       elementCount,
       userAgent: navigator.userAgent,
@@ -162,7 +169,7 @@ export default function AdminDiagnosticsModal({ role, open, onClose, getElementC
               {state.status === "loading" ? <p className="admin-diag-muted">Loading…</p> : failed || !be ? <p className="admin-diag-muted">Unavailable</p> : (
                 <dl>
                   <dt>Commit</dt><dd><CommitPill shortHash={be.shortHash} fullHash={be.fullHash} /></dd>
-                  <dt>Message</dt><dd className="admin-diag-ellipsis" title={show(be.commitMessage)}>{show(be.commitMessage)}</dd>
+                  <dt>Message</dt><dd className="admin-diag-ellipsis" title={readCommitMessage(be) || "The backend build did not report a commit message."}>{readCommitMessage(be) || <span className="admin-diag-muted">Not reported by backend</span>}</dd>
                   <dt>Branch</dt><dd className="admin-diag-ellipsis" title={show(be.branch)}>{show(be.branch)}</dd>
                   <dt>Uptime</dt><dd>{formatUptime(be.uptimeSeconds)}</dd>
                 </dl>

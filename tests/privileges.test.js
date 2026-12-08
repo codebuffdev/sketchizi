@@ -95,12 +95,10 @@ test("profile popover wires role pill, summary, GitHub entitlement and an admin-
   assert.ok(control.indexOf("<AdminBuildStrip") < control.indexOf('"Signing out…"'));
 
   const identity = read("../src/features/auth/ProfileIdentity.jsx");
-  assert.match(identity, /if \(role !== USER_ROLES\.ADMIN\) return null;/);
-  assert.match(identity, /build · \{shortHash\}/);
-  assert.match(identity, /writeText\(text\)/);
-  assert.match(identity, /Copied/);
-  assert.match(identity, /copyText\(fullHash\)/);
-  assert.ok(identity.indexOf("useEffect") < identity.indexOf("if (role !== USER_ROLES.ADMIN) return null;"), "hooks run before the admin early return");
+  assert.match(identity, /role !== USER_ROLES\.ADMIN/);
+  assert.match(identity, /Diagnostics ↗/);
+  assert.doesNotMatch(identity, /build · /);
+  assert.doesNotMatch(identity, /Copy full commit SHA|writeText|auth-build-branch/);
 });
 
 test("vite injects build metadata and the hook exists", () => {
@@ -117,4 +115,10 @@ test("admin diagnostics modal is admin-gated, fetches with credentials and degra
   assert.match(modal, /Copy Debug Bundle/);
   const identity = read("../src/features/auth/ProfileIdentity.jsx");
   assert.match(identity, /Diagnostics ↗/);
+});
+
+test("diagnostics modal treats a backend 'Unavailable' commit message as not reported", () => {
+  const modal = read("../src/components/AdminDiagnosticsModal.jsx");
+  assert.match(modal, /readCommitMessage\(be\)/);
+  assert.match(modal, /Not reported by backend/);
 });

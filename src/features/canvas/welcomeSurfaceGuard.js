@@ -9,9 +9,19 @@ export function isWelcomeSurfaceOpen(doc = typeof document === "undefined" ? nul
   return Boolean(doc?.querySelector?.(WELCOME_SURFACE_SELECTOR));
 }
 
-/** Swallows a paste/drop/dragover while a welcome surface is open. Returns true when it did. */
+const isEditableTarget = (node) => Boolean(node) && (
+  node.isContentEditable === true
+  || /^(TEXTAREA|INPUT|SELECT)$/.test(String(node.tagName || ""))
+);
+
+/**
+ * Swallows a paste/drop/dragover while a welcome surface is open. Returns true when it did.
+ * A paste aimed at a text field (rename boxes, search, forms on the dashboard that opens
+ * from the chooser) is the user typing, not canvas ingest, so it is left alone.
+ */
 export function swallowIfWelcomeSurfaceOpen(event, doc) {
   if (!isWelcomeSurfaceOpen(doc)) return false;
+  if (event?.type === "paste" && isEditableTarget(event.target)) return false;
   event.preventDefault?.();
   event.stopPropagation?.();
   event.stopImmediatePropagation?.();

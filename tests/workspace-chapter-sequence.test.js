@@ -136,11 +136,17 @@ import { readFile } from "node:fs/promises";
 import { readAppSource } from "./helpers/app-source.js";
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-test("editor header exposes the chapter switcher and app wires navigation", async () => {
+test("editor header shows the chapter badge (no prev/next rail) and app wires navigation", async () => {
   const header = await read("../src/components/app/DesktopAppHeader.jsx");
   const app = await readAppSource();
   assert.match(header, /Chapter \{chapterNav\.index \+ 1\} of \{chapterNav\.total\}/);
-  assert.match(header, /onNavigateChapter\?\.\(chapterNav\.previous\)/);
+  assert.doesNotMatch(header, /desktop-app-chapter-rail/, "prev/next chevron rail is intentionally removed from the right rail");
   assert.match(app, /useChapterNavigation/);
   assert.match(app, /onNavigateChapter=\{navigateToChapter\}/);
+});
+
+test("next chapter name does not drag a sentence-like title along", () => {
+  const named = [{ id: "a", name: "SD05- High Level Design Masterclass: Components, Communication," }];
+  assert.equal(suggestNextChapterName(named), "SD06-");
+  assert.equal(suggestNextChapterName([{ id: "a", name: "SD09 Intro to Caching" }]), "SD10");
 });

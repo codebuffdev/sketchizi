@@ -16,7 +16,7 @@ test('dock hover labels use accessible names and available shortcut hints', () =
 
 test('canvas never recreates, wraps or reorders native tools; the dock renders its own fixed slot list', () => {
   assert.doesNotMatch(canvas, /button\.replaceWith\(|toolbar\.insertBefore\(|Never reorder or wrap tools/);
-  assert.match(primaryDock, /\{DOCK_SLOTS\.map\(\(slot, slotIndex\) => \{/);
+  assert.match(primaryDock, /\{renderSlots\.map\(\(slot, slotIndex\) => \{/);
 });
 
 test('toolbar decoration continues to observe native DOM updates', () => {

@@ -5,10 +5,8 @@ import usePresence from "../../features/hud/usePresence.js";
 import { CaptureUpdateAction, FONT_FAMILY } from "@excalidraw/excalidraw";
 import { strokeWidthAppStatePatch } from "../../features/canvas/strokeWidthKey.js";
 import { normalizeToolKey } from "../../features/canvas/toolStylePresets.js";
-import { LINE_SPACINGS, TEXT_ALIGNMENTS, TEXT_CASES, TEXT_FORMAT_DEFAULTS, TEXT_WRAP_MODES, applyTextCase, applyTextContent, applyTextFormat, applyTextWrap, canChangeTextWrap, nearestLineSpacing, normalizeTextAlign, textWrapModeOf } from "../../features/canvas/textFormatting.js";
+import { LINE_SPACINGS, TEXT_ALIGNMENTS, TEXT_CASES, TEXT_FORMAT_DEFAULTS, TEXT_WRAP_MODES, applyTextCase, applyTextFormat, applyTextWrap, canChangeTextWrap, nearestLineSpacing, normalizeTextAlign, textWrapModeOf } from "../../features/canvas/textFormatting.js";
 import { convertTextToMarkdownBox } from "../../features/canvas/markdownBox/markdownBoxScene.js";
-import { applyWritingFixes } from "../../features/canvas/writingCheck.js";
-import WritingCheckButton from "./WritingCheckButton.jsx";
 import { measureTextBlock } from "../../features/canvas/containerAutoExpand/textMeasure.js";
 import { normalizeArrowheadPatch, swapArrowheadsPatch, toUiArrowhead } from "../../features/canvas/arrowheads.js";
 import { applyDarkModeFilter } from "@excalidraw/common";
@@ -25,6 +23,8 @@ import IconAppearancePanel from "./IconAppearancePanel.jsx";
 import { appearanceSession, shouldPanelBeOpen, shouldShowEditTrigger } from "../../features/icon-library/styling/iconAppearanceLifecycle.js";
 import useIconDirectClick from "../../features/icon-library/styling/useIconDirectClick.js";
 import IconEditTrigger from "./IconEditTrigger.jsx";
+import TextContextDock from "./textDock/TextContextDock.jsx";
+import { registerHostFonts } from "../../features/canvas/richText/hostFonts.js";
 
 // Clicking a swatch must never blur the text editor: blur fires before click and
 // collapses the highlight. Native inputs keep their default behavior.
@@ -36,6 +36,8 @@ const keepTextSelection = (event) => {
 // Excalidraw reserves font-family ID 4 for host-provided custom fonts.
 // Register Kalam on the shared enum so its renderer resolves ID 4 to Kalam.
 if (FONT_FAMILY.Kalam === undefined) FONT_FAMILY.Kalam = 4;
+// Inter / JetBrains Mono / Instrument Serif for the text dock (ids 20-22).
+registerHostFonts();
 
 // Swatches show the color as Excalidraw will actually render it: in dark mode the
 // stored #1e1e1e stroke is drawn light, so the swatch must match.
@@ -675,6 +677,8 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     selected, isSelection, supported, canEdit, hasTargets: Boolean(iconSingle),
   });
   const dockPresence = usePresence(isVisible, 150);
+  // Text gets its own slim capsule (see textDock/TextContextDock.jsx); every other tool keeps the generic groups.
+  const textDockMode = isText && !iconOnlySelection;
   const first = selected[0] || editingTextElement;
 
   const current = (elementKey, appKey, fallback) => isSelection
@@ -706,12 +710,6 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const textWrap = textWrapModeOf(wrapTargets[0]);
   const canConvertToMarkdown = isSelection && !editingTextElement && selected.length === 1
     && canChangeTextWrap(selected[0]) && Boolean(String(selected[0].originalText ?? selected[0].text ?? "").trim());
-  // Writing check reads one text box: the single selected one, or the one open in the editor.
-  const writingElement = isText && selected.length <= 1 ? (selected[0]?.type === "text" ? selected[0] : editingTextElement) : null;
-  const writingText = writingElement ? String(writingElement.originalText ?? writingElement.text ?? "") : "";
-  const writingApplyHint = !writingElement ? ""
-    : editingTextElement ? "Finish editing to apply fixes."
-      : writingElement.containerId ? "Fixes can't be applied to text inside a shape yet." : "";
   const lineGeometry = isLine ? (isSelection ? getLineGeometryStyle(first) : (appState.currentItemLineGeometry || "straight")) : "straight";
   const pressure = current("pressure", "currentItemPressure", true) !== false;
   const roughness = Number(current("roughness", "currentItemRoughness", 1));
@@ -925,14 +923,6 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const updateTextAlign = (value) => updateTextFormat({ textAlign: value }, { textAlign: normalizeTextAlign(value) });
   const updateTextLineSpacing = (value) => updateTextFormat({ lineHeight: Number(value) });
   const resetTextFormatting = () => updateTextFormat(TEXT_FORMAT_DEFAULTS);
-  // "Fix all" applies mechanical errors only; style advice (wordy, weak words, passive) is never bulk-applied.
-  const applyWritingFixesToText = (ids) => {
-    mapTextTargets((element) => applyTextContent(
-      element,
-      applyWritingFixes(String(element.originalText ?? element.text ?? ""), ids === "all" ? { ids: "all", only: "fix" } : { ids }),
-      { measure: measureTextBlock },
-    ));
-  };
   const updateTextCase = (mode) => { mapTextTargets((element) => applyTextCase(element, mode, { measure: measureTextBlock })); };
   const updateTextWrap = (mode) => { mapTextTargets((element) => applyTextWrap(element, mode, { measure: measureTextBlock })); };
   const convertToMarkdownBox = async () => {
@@ -1206,7 +1196,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     <>
     <div
       ref={dockRef}
-      className={`sketchizi-tool-options-dock${dockOpen && isVisible ? " is-open" : " is-collapsed"}`}
+      className={`sketchizi-tool-options-dock${dockOpen && isVisible ? " is-open" : " is-collapsed"}${textDockMode ? " is-text-dock" : ""}`}
       role="toolbar"
       aria-label={`${title} options`}
       data-tool={type}
@@ -1221,6 +1211,8 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
       }}
       onClickCapture={(event) => {
         const button = event.target?.closest?.("button");
+        // The text dock stays open between picks: formatting is a stream of quick, repeated choices.
+        if (textDockMode) return;
         if (button && !button.matches('[aria-haspopup="menu"], [aria-haspopup="dialog"]') &&
           !button.closest(".sk-tool-opacity-scrubber")) {
           collapseDockImmediately();
@@ -1230,6 +1222,17 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
         if (event.target?.matches?.("select")) collapseDockImmediately();
       }}
     >
+      {textDockMode ? (
+        <TextContextDock
+          apiRef={apiRef} theme={appState.theme} hasTextTarget={hasTextTarget}
+          textElement={first?.type === "text" ? first : null}
+          strokeColor={strokeColor} opacity={opacity} fontSize={fontSize} textAlign={textAlign}
+          update={update} updateTextFormat={updateTextFormat} mapTextTargets={mapTextTargets}
+          moveLayers={moveLayers} layerDisabled={layerDisabled} resetTextFormatting={resetTextFormatting}
+          recentCustomColors={recentCustomColors} onCommitColor={colorPickerProps.onCommit} onEndColorSession={endPickSession}
+          canConvertToMarkdown={canConvertToMarkdown} convertToMarkdownBox={convertToMarkdownBox} rememberStyle={rememberStyle}
+        />
+      ) : <>
       {!iconOnlySelection && <>{<DockGroup label={isText ? "Text color" : isShape || isHighlighter ? "Color & fill" : "Stroke color"}>
         {isShape ? <>
           <div role="group" aria-label="Color target" className="sk-tool-fill-target-toggle" style={{ display:"inline-flex", alignItems:"center", gap:3, padding:3, border:"1px solid var(--color-border, rgba(128,128,128,.25))", borderRadius:999 }}>
@@ -1353,10 +1356,6 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
           </svg>
         </button>
       </DockGroup>}
-      {isText && <DockGroup label="Writing">
-        <WritingCheckButton text={writingText} hasTarget={Boolean(writingElement)} applyHint={writingApplyHint}
-          onFix={applyWritingFixesToText} preserveFocus={preserveTextEditorFocus} />
-      </DockGroup>}
       {isText && <DockGroup label="Text tools">
         <DockSelect label="Text case" value={null} onChange={updateTextCase} preserveFocus disabled={!hasTextTarget}
           triggerGlyph={<span className="sk-tool-option-font-glyph" aria-hidden="true">TT</span>}>
@@ -1467,6 +1466,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
           <div className="sk-tool-opacity-presets">{[25, 50, 75, 100].map((value) => <button key={value} type="button" aria-pressed={opacityValue === value} onClick={() => update({ opacity: value })}>{value}%</button>)}</div>
         </div>}
       </DockGroup>}
+      </>}
     </div>
     {iconInlineUi}
     </>

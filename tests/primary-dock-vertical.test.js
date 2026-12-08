@@ -11,11 +11,11 @@ import { filterStyleForTool, stylePatchToAppState } from "../src/features/canvas
 const dock = readFileSync(new URL("../src/components/app/PrimaryDock.jsx", import.meta.url), "utf8");
 const css = readFileSync(new URL("../src/styles/ipad-radial-tool-wheel.css", import.meta.url), "utf8");
 
-test("9 slots in three sections with the specified children", () => {
-  assert.equal(DOCK_SLOTS.length, 9);
+test("11 slots in three sections with the specified children", () => {
+  assert.equal(DOCK_SLOTS.length, 11);
   const counts = Object.fromEntries(DOCK_SLOTS.map((s) => [s.id, s.tools.length]));
-  assert.deepEqual(counts, { selection: 2, hand: 1, shapes: 9, connectors: 6, freehand: 2, text: 4, media: 2, eraser: 2, todo: 1 });
-  assert.deepEqual(DOCK_SLOTS.map((s, i) => sectionBreakAfter(s, i)).map(Number), [0, 1, 0, 0, 0, 0, 1, 0, 0]);
+  assert.deepEqual(counts, { selection: 2, hand: 2, shapes: 9, connectors: 5, line: 4, freehand: 2, text: 1, blocks: 3, media: 1, frame: 1, eraser: 1 });
+  assert.deepEqual(DOCK_SLOTS.map((s, i) => sectionBreakAfter(s, i)).map(Number), [0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0]);
 });
 
 test("every child has its own distinct icon", () => {

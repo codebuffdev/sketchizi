@@ -1,5 +1,7 @@
 import { planComposeDiagram, composeCardDetails } from "./features/docker-compose/composeDiagramLayout.js";
 import { useStorageTarget } from "./services/storage/useStorageTarget.js";
+import { createTrailingCoalescer, isCoalescibleTextEdit, textEditSignature } from "./features/canvas/textEditCoalescing.js";
+import { isTransformGestureActive, selectedIdsKey } from "./features/canvas/transformGesture.js";
 import { getCustomBackendConfig } from "./services/storage/storageAdapter.js";
 import { deriveWelcomeDevFooter } from "./features/workspace/welcomeDevFooter.js";
 import { describeKubernetesResource, getIngressBackendServiceNames, getIngressTlsSecretNames } from "./features/kubernetes-studio/kubernetesManifestModel.js";
@@ -859,6 +861,67 @@ function App() {
   const sceneActivityObserverRef = useRef(null);
   if (!sceneActivityObserverRef.current) sceneActivityObserverRef.current = createSceneObserver();
 
+  // Typing in a text box emits a full-scene onChange per keystroke. Running the whole pipeline below on
+  // each one is what makes letters lag, so plain typing is coalesced and the pipeline runs once typing
+  // pauses (or at least every half second). Everything that is not plain typing still runs immediately.
+  const lastTextEditSignatureRef = useRef(null);
+  const textEditPipelineRunRef = useRef(null);
+  const textEditCoalescerRef = useRef(null);
+  if (!textEditCoalescerRef.current) {
+    textEditCoalescerRef.current = createTrailingCoalescer((elements, appState, tabId) => textEditPipelineRunRef.current?.(elements, appState, tabId));
+  }
+
+  // Moving, resizing or rotating emits an onChange for every pointer sample. The full pipeline (relationship
+  // sync, whole-scene serialisation for dirty tracking, autosave and collaboration diffing) is not needed
+  // to make the element follow the pointer, so while a transform gesture is running it is coalesced and
+  // runs once the gesture settles. When collaborating it keeps a short cadence so peers still see motion.
+  const lastGestureSelectionRef = useRef("");
+  const transformCoalescerRef = useRef(null);
+  if (!transformCoalescerRef.current) {
+    transformCoalescerRef.current = createTrailingCoalescer(
+      (elements, appState, tabId) => textEditPipelineRunRef.current?.(elements, appState, tabId),
+      { idleMs: 120, maxWaitMs: () => (collaborationRef.current?.joined ? 150 : 2000) },
+    );
+  }
+
+  // The scene/state pipeline for one Excalidraw change.
+  const runSceneChangePipeline = useCallback((elements, appState) => {
+    syncStartupChooser(elements, false, appState);
+    handleExcalidrawChange(elements, appState);
+    persistActiveCanvasSnapshot(elements, appState);
+    // Persistent chapter activity: only a real element edit by this editor (never an open, reload, scene
+    // restore or remote collaborator update) moves "Last edited" and extends today's session.
+    {
+      const session = cloudSessionRef.current;
+      const activityKey = session.active && !cloudDetachedRef.current ? (session.diagramId || activeCanvasIdRef.current) : activeCanvasIdRef.current;
+      const observed = activityKey ? sceneActivityObserverRef.current.observe(activityKey, elements) : null;
+      if (observed && collaborationCanEdit && !collaborationRemoteUpdateRef.current) chapterActivityStore.recordEdit(activityKey, { delta: observed.delta });
+    }
+    if (cloudSessionRef.current.active && !cloudDetachedRef.current) queueSketchSave(elements, appState);
+  }, [collaborationCanEdit, handleExcalidrawChange, persistActiveCanvasSnapshot, queueSketchSave, syncStartupChooser]);
+
+  textEditPipelineRunRef.current = (elements, appState, tabId) => {
+    // A deferred run belongs to the tab it was typed in, and never runs while that cloud scene restores.
+    if (tabId !== activeCanvasIdRef.current) return;
+    if (isCloudSceneRestoring({ restoringTabId: cloudRestoringTabIdRef.current, activeTabId: activeCanvasIdRef.current, sceneReady: cloudSceneReadyRef.current })) return;
+    runSceneChangePipeline(elements, appState);
+  };
+
+  useEffect(() => {
+    const coalescer = textEditCoalescerRef.current;
+    const transformCoalescer = transformCoalescerRef.current;
+    const flushPending = () => { coalescer.flush(); transformCoalescer.flush(); };
+    const onVisibility = () => { if (document.visibilityState === "hidden") flushPending(); };
+    window.addEventListener("pagehide", flushPending);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", flushPending);
+      document.removeEventListener("visibilitychange", onVisibility);
+      coalescer.cancel();
+      transformCoalescer.cancel();
+    };
+  }, []);
+
   // Save the live background with the scene instead of forcing a theme color.
   const handleThemeAwareExcalidrawChange = useCallback((elements, appState) => {
     // Loading a cloud document calls updateScene while the editor is still
@@ -873,19 +936,36 @@ function App() {
     // updates and persistence until the completed stroke callback arrives.
     // Keeping that work out of the pointer stream reduces pen latency.
     if (appState?.newElement?.type === "freedraw") return;
-    syncStartupChooser(elements, false, appState);
-    handleExcalidrawChange(elements, appState);
-    persistActiveCanvasSnapshot(elements, appState);
-    // Persistent chapter activity: only a real element edit by this editor (never an open, reload, scene
-    // restore or remote collaborator update) moves "Last edited" and extends today's session.
-    {
-      const session = cloudSessionRef.current;
-      const activityKey = session.active && !cloudDetachedRef.current ? (session.diagramId || activeCanvasIdRef.current) : activeCanvasIdRef.current;
-      const observed = activityKey ? sceneActivityObserverRef.current.observe(activityKey, elements) : null;
-      if (observed && collaborationCanEdit && !collaborationRemoteUpdateRef.current) chapterActivityStore.recordEdit(activityKey, { delta: observed.delta });
+
+    // Mid move / resize / rotate of the same selection: only the latest scene is kept and the pipeline
+    // waits for the gesture to settle. A change of selection (the pointer-down that picks the element)
+    // and the final change when the gesture ends both fall through and run immediately.
+    const selectionKey = selectedIdsKey(appState);
+    const selectionUnchanged = selectionKey === lastGestureSelectionRef.current;
+    lastGestureSelectionRef.current = selectionKey;
+    if (isTransformGestureActive(appState) && selectionUnchanged && !collaborationRemoteUpdateRef.current) {
+      transformCoalescerRef.current.schedule(elements, appState, activeCanvasIdRef.current);
+      return;
     }
-    if (cloudSessionRef.current.active && !cloudDetachedRef.current) queueSketchSave(elements, appState);
-  }, [collaborationCanEdit, handleExcalidrawChange, persistActiveCanvasSnapshot, queueSketchSave, syncStartupChooser]);
+    transformCoalescerRef.current.cancel();
+
+    const coalescer = textEditCoalescerRef.current;
+    const typing = isCoalescibleTextEdit(lastTextEditSignatureRef.current, appState);
+    lastTextEditSignatureRef.current = textEditSignature(appState);
+    if (typing && !collaborationRemoteUpdateRef.current) {
+      coalescer.schedule(elements, appState, activeCanvasIdRef.current);
+      return;
+    }
+    if (typing) {
+      // A collaborator's update arrives flagged only for the duration of this call, so it cannot be deferred.
+      // Keep any pending local typing run, refreshed with the newest scene.
+      runSceneChangePipeline(elements, appState);
+      if (coalescer.hasPending()) coalescer.schedule(elements, appState, activeCanvasIdRef.current);
+      return;
+    }
+    coalescer.cancel();
+    runSceneChangePipeline(elements, appState);
+  }, [collaborationRemoteUpdateRef, runSceneChangePipeline]);
 
   // Block paste/drop from reaching the canvas under the launch modal, and remember what the scene held when
   // the modal opened so anything that still slips in while it is open can be removed on choice.
@@ -2478,6 +2558,7 @@ function App() {
           onToggleZen={toggleZenMode}
           aiOpen={aiAskOpen}
           onToggleAi={toggleAiAsk}
+          onOpenTodo={openTodoTab}
           mapProps={{
             apiRef,
             pinned: minimapOpen,
@@ -2491,7 +2572,7 @@ function App() {
       {!isWelcomeOrDashboardOpen && !isTodoTabActive && canvasTabsReady && getWorkspaceTabMode(canvasTabs.find((tab) => tab.id === activeCanvasId)) === "frames" && (
         <FrameNavigator apiRef={apiRef} apiReady={apiReady} activeCanvasId={activeCanvasId} isDarkTheme={isDarkTheme} canEdit={collaborationCanEdit} showToast={showToast} />
       )}
-      <FloatingTimerDial isDarkTheme={isDarkTheme} onOpenTask={(taskId) => { openTodoTab(); requestOpenTask(taskId); }} />
+      {!isWelcomeOrDashboardOpen && <FloatingTimerDial isDarkTheme={isDarkTheme} onOpenTask={(taskId) => { openTodoTab(); requestOpenTask(taskId); }} />}
       <TaskNoticeHost isDarkTheme={isDarkTheme} />
       <AiAskPanel open={aiAskOpen} onClose={() => setAiAskOpen(false)} apiRef={apiRef} persistSketchNow={persistSketchNow} saveTimerRef={saveTimerRef} pageContext={canvasPageContext} />
 

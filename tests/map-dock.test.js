@@ -182,7 +182,7 @@ test("hover wrapper is position:relative with a 14px ::after bridge and a 200ms 
 });
 
 test("hover opens, click pins (violet indicator), Esc closes and unpins from either state", () => {
-  assert.match(dock, /const open = pinned \|\| hovering;/);
+  assert.match(dock, /const open = pinned \|\| hovering \|\| peeking;/);
   assert.match(dock, /onClick=\{onTogglePinned\}/);
   assert.match(dock, /aria-pressed=\{pinned\}/);
   assert.match(css, /\.sk-map-pill\.is-pinned \{[^}]*border-color: var\(--map-violet\)/s);
@@ -215,4 +215,40 @@ test("radar: DPR-scaled canvas, violet 1.5px lens, pointer-captured drag, header
 test("the old fixed-position minimap is gone", () => {
   assert.doesNotMatch(app, /useMinimapController|minimapScene|centerOnMinimap/);
   assert.doesNotMatch(read("../src/components/app/SketchiziCanvas.jsx"), /<Minimap /);
+});
+
+import { cameraMoved, MAP_PEEK_IDLE_MS } from "../src/features/canvas/mapAutoPeek.js";
+
+test("auto-peek: scroll/pan/zoom opens the map, jitter does not", () => {
+  const cam = { scrollX: 0, scrollY: 0, zoom: { value: 1 } };
+  assert.equal(cameraMoved(cam, { ...cam, scrollX: -120 }), true);
+  assert.equal(cameraMoved(cam, { ...cam, scrollY: 40 }), true);
+  assert.equal(cameraMoved(cam, { ...cam, zoom: { value: 1.2 } }), true);
+  assert.equal(cameraMoved(cam, { ...cam, scrollX: 0.5 }), false);
+  assert.equal(cameraMoved(null, cam), false);
+  assert.ok(MAP_PEEK_IDLE_MS >= 1000);
+});
+
+test("auto-peek is wired into MapDock without hijacking Esc/1 while peeking", () => {
+  assert.match(dock, /useMapAutoPeek\(\{ apiRef \}\)/);
+  assert.match(dock, /const engaged = pinned \|\| hovering;/);
+  assert.match(dock, /if \(!engaged\) return undefined;/);
+});
+
+test("welcome page hides the floating timer dial", () => {
+  assert.match(app, /\{!isWelcomeOrDashboardOpen && <FloatingTimerDial /);
+});
+
+import { swallowIfWelcomeSurfaceOpen } from "../src/features/canvas/welcomeSurfaceGuard.js";
+
+test("welcome guard swallows canvas pastes but lets pasting into a text field through", () => {
+  const doc = { querySelector: () => ({}) }; // a welcome surface is open
+  const mk = (type, tagName) => { const e = { type, target: { tagName }, prevented: false }; e.preventDefault = () => { e.prevented = true; }; return e; };
+  const toInput = mk("paste", "INPUT");
+  assert.equal(swallowIfWelcomeSurfaceOpen(toInput, doc), false);
+  assert.equal(toInput.prevented, false);
+  const toCanvas = mk("paste", "CANVAS");
+  assert.equal(swallowIfWelcomeSurfaceOpen(toCanvas, doc), true);
+  assert.equal(toCanvas.prevented, true);
+  assert.equal(swallowIfWelcomeSurfaceOpen(mk("drop", "INPUT"), doc), true);
 });

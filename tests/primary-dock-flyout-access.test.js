@@ -10,7 +10,7 @@ test("every grouped slot opens its sub-tool flyout on hover/tap (no badge-only s
   assert.doesNotMatch(dock, /BADGE_SLOTS/);
   assert.match(dock, /const hasBadge = grouped;/);
   const grouped = DOCK_SLOTS.filter(isGroupedSlot).map((slot) => slot.id);
-  for (const id of ["shapes", "connectors", "freehand", "text", "media", "selection", "eraser"]) {
+  for (const id of ["shapes", "connectors", "line", "freehand", "blocks", "selection", "hand"]) {
     assert.ok(grouped.includes(id), `${id} should be a grouped slot`);
   }
 });

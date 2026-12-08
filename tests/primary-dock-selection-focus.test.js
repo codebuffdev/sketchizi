@@ -10,7 +10,7 @@ test("the complete sidebar remains available while its active highlight follows 
   const mount = canvas.match(/<PrimaryDock[\s\S]*?\/>/)?.[0] || "";
   assert.match(mount, /<PrimaryDock/);
   assert.match(mount, /selectedElements=\{selectedElements\}/);
-  assert.match(dock, /DOCK_SLOTS\.map\(\(slot, slotIndex\)/);
+  assert.match(dock, /renderSlots\.map\(\(slot, slotIndex\)/);
   assert.match(dock, /aria-pressed=\{isActive\}/);
   assert.doesNotMatch(dock, /focusedTool|selectedToolIds|selection-focus|sketchizi-radial-wheel/);
 });

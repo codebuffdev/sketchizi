@@ -301,6 +301,7 @@ export default function DeveloperStudioInspector({ isDarkTheme, onClose, onConne
           </GuideStep>
           <GuideStep id="connect" title={GUIDE_SECTIONS[6].title}>
             <p className="byodb-note">Go back, keep <code>{DEFAULT_SIDECAR_URL}</code> as the Sidecar Endpoint, choose <b>Test Connection</b>, then <b>Enter Developer Mode</b>.</p>
+            <p className="byodb-note">Chrome or Edge may ask to let this site connect to <b>Apps on device</b> (local network access). Choose <b>Allow</b>. If you blocked it before, click the icon left of the address bar, open Site settings, turn <b>Apps on device</b> on, then reload. See Troubleshooting below.</p>
           </GuideStep>
           <GuideStep id="logs" title={GUIDE_SECTIONS[7].title} command={cmd.logs} />
           <section className="byodb-guide-step" id="byodb-guide-troubleshoot">

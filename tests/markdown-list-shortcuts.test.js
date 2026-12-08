@@ -61,7 +61,7 @@ test("does not interfere with selected text or ordinary paragraphs", () => {
 import { getMarkdownHeadingInputEdit, MARKDOWN_HEADING_SIZES } from "../src/features/canvas/markdownListShortcuts.js";
 
 test("heading prefix typed before existing text strips only the prefix", () => {
-  for (const [hashes, size] of [["#", 32], ["##", 26], ["###", 22]]) {
+  for (const [hashes, size] of [["#", 28], ["##", 20], ["###", 17]]) {
     const value = `${hashes}hello`;
     const edit = getMarkdownListEdit({ value, selectionStart: hashes.length, selectionEnd: hashes.length, key: " " });
     assert.equal(edit.headingFontSize, size);
@@ -69,7 +69,7 @@ test("heading prefix typed before existing text strips only the prefix", () => {
     assert.equal(value.slice(0, edit.start) + edit.text + value.slice(edit.end), "hello");
     assert.equal(edit.start, 0); // caret ends at index 0
   }
-  assert.deepEqual(MARKDOWN_HEADING_SIZES, { 1: 32, 2: 26, 3: 22 });
+  assert.deepEqual(MARKDOWN_HEADING_SIZES, { 1: 28, 2: 20, 3: 17 });
 });
 
 test("heading shortcut applies on the current line only", () => {
@@ -83,7 +83,7 @@ test("heading shortcut applies on the current line only", () => {
 
 test("input fallback converts '# hello' with caret after the space", () => {
   const edit = getMarkdownHeadingInputEdit({ value: "# hello", selectionStart: 2, selectionEnd: 2 });
-  assert.equal(edit.headingFontSize, 32);
+  assert.equal(edit.headingFontSize, 28);
   assert.equal("# hello".slice(0, edit.start) + edit.text + "# hello".slice(edit.end), "hello");
   assert.equal(getMarkdownHeadingInputEdit({ value: "# hello", selectionStart: 7, selectionEnd: 7 }), null);
   assert.equal(getMarkdownHeadingInputEdit({ value: "#hello", selectionStart: 1, selectionEnd: 1 }), null);
@@ -92,7 +92,7 @@ test("input fallback converts '# hello' with caret after the space", () => {
 test("Backspace at offset 0 of a heading reverts to body without deleting", () => {
   const edit = getMarkdownListEdit({ value: "hello", selectionStart: 0, selectionEnd: 0, key: "Backspace", isHeading: true });
   assert.equal(edit.revertHeading, true);
-  assert.equal(edit.headingFontSize, 20);
+  assert.equal(edit.headingFontSize, 15);
   assert.equal(edit.text, "");
   assert.equal(getMarkdownListEdit({ value: "hello", selectionStart: 0, selectionEnd: 0, key: "Backspace", isHeading: false }), null);
   assert.equal(getMarkdownListEdit({ value: "hello", selectionStart: 2, selectionEnd: 2, key: "Backspace", isHeading: true }), null);
@@ -245,8 +245,35 @@ test("Enter keeps the indent, increments only that depth and cascades siblings b
   assert.equal(r.value.slice(r.caret - 5, r.caret), "  2. ");
 });
 
-test("Enter on an empty nested item removes the marker and exits the list", () => {
+test("Enter on an empty nested item steps out one level, keeping the outer index", () => {
   const value = "1. a\n  1. x\n  2. ";
   const r = apply(value, key(value, "Enter", value.length));
-  assert.equal(r.value, "1. a\n  1. x\n\n");
+  assert.equal(r.value, "1. a\n  1. x\n2. ");
+  assert.equal(r.value.slice(r.caret - 3, r.caret), "2. ");
+});
+
+test("empty Enter walks out level by level, then exits (nested list from the screenshot)", () => {
+  let value = "1. dd\n2. dd\n  1. dfdf\n  2. sdsd\n    1. sddf\n    2. dfdf\n    3. fgfgfg\n    4. ";
+  let r = apply(value, key(value, "Enter", value.length));
+  assert.equal(r.value.split("\n").at(-1), "  3. ");
+  r = apply(r.value, key(r.value, "Enter", r.caret));
+  assert.equal(r.value.split("\n").at(-1), "3. ");
+  r = apply(r.value, key(r.value, "Enter", r.caret));
+  assert.equal(r.value.split("\n").at(-1), "");
+  assert.ok(!/\n3\. /.test(r.value));
+});
+
+test("empty nested bullet steps out one level too", () => {
+  const value = "● a\n  ● ";
+  const r = apply(value, key(value, "Enter", value.length));
+  assert.equal(r.value, "● a\n● ");
+});
+
+test("[] / [ ] / [x] + Space at line start becomes a checklist item; Enter continues it; Enter on empty exits", () => {
+  assert.deepEqual(edit("[]", " "), { start: 0, end: 2, text: "☐ ", checkbox: true, done: false });
+  assert.equal(edit("[x]", " ").done, true);
+  assert.equal(edit("a []", " "), null);
+  assert.deepEqual(edit("☐ buy milk", "Enter"), { start: 10, end: 10, text: "\n☐ " });
+  assert.deepEqual(edit("☐ ", "Enter"), { start: 0, end: 2, text: "\n" });
+  assert.deepEqual(edit("☐ ", "Backspace"), { start: 0, end: 2, text: "[]" });
 });

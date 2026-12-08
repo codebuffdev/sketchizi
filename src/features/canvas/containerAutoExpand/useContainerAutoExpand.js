@@ -63,10 +63,12 @@ export function useContainerAutoExpand({ apiRef, canEdit, viewModeEnabled }) {
 
   const onSceneChange = useCallback((elements, appState) => {
     if (!enabledRef.current || !Array.isArray(elements)) return;
-    const byId = new Map(elements.map((element) => [element.id, element]));
     const editingId = appState?.editingTextElement?.id ?? null;
     const watched = new Set(Object.entries(appState?.selectedElementIds || {}).filter(([, on]) => on).map(([id]) => id));
     if (editingId) watched.add(editingId);
+    // Nothing selected or being edited means nothing to fit; skip indexing the whole scene.
+    if (!watched.size) return;
+    const byId = new Map(elements.map((element) => [element.id, element]));
     for (const id of watched) {
       const element = byId.get(id);
       const containerId = getContainerIdOf(element, byId);
