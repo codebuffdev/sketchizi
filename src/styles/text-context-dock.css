@@ -1,4 +1,4 @@
-/* Contextual text dock: a slim dark capsule with steel-slate neutrals and emerald accents.
+/* Contextual text dock: a slim capsule (light in light theme, dark in dark theme) with steel-slate neutrals and emerald accents.
    Also the rich-text editor surface, the "/" menu and the width handle. Loaded after contextual-dock-polish.css. */
 
 /* ---------- capsule (overrides the generic contextual dock only when it hosts the text dock) ---------- */
@@ -230,3 +230,82 @@
 }
 .sk-td-stepper .sk-td-size input:focus { background: rgb(255 255 255 / 9%); box-shadow: 0 0 0 1px rgb(52 211 153 / 55%); }
 .sk-td-stepper .sk-td-size small { color: var(--td-mute); font-size: 10px; font-weight: 500; }
+
+/* ======================= LIGHT THEME =======================
+   The capsule, its popovers, the "/" menu and the selection tab follow the app theme: white surfaces with slate ink
+   in light mode (the dark values above stay the dark-mode look). Popovers are portaled into .app, so the same
+   .app.theme-light prefix reaches them. */
+.app.theme-light .sketchizi-tool-options-dock.is-text-dock {
+  border: 1px solid rgb(15 23 42 / 10%) !important;
+  background: rgb(255 255 255 / 96%) !important;
+  box-shadow: 0 10px 30px rgb(15 23 42 / 14%), 0 1px 2px rgb(15 23 42 / 8%) !important;
+  color: #1e293b !important;
+}
+.app.theme-light .sk-td {
+  --td-ink: #1e293b;
+  --td-mute: #64748b;
+  --td-line: rgb(15 23 42 / 12%);
+  --td-hover: rgb(15 23 42 / 7%);
+  --td-on-bg: rgb(16 185 129 / 14%);
+  --td-on-line: rgb(5 150 105 / 45%);
+  --td-on-ink: #047857;
+  color: #1e293b;
+}
+.app.theme-light .sketchizi-tool-options-dock.is-text-dock .sk-td { color: #1e293b; }
+.app.theme-light .sk-td-stepper { background: rgb(15 23 42 / 3%); }
+.app.theme-light .sk-td-stepper .sk-td-size input:focus { background: rgb(15 23 42 / 6%); box-shadow: 0 0 0 1px rgb(5 150 105 / 60%); }
+.app.theme-light .sk-td :focus-visible, .app.theme-light .sk-td-pop :focus-visible { outline-color: #059669; }
+
+/* swatches: white gap + emerald ring, visible white swatch */
+.app.theme-light .sk-td-swatch { border-color: rgb(15 23 42 / 18%); }
+.app.theme-light .sketchizi-tool-options-dock.is-text-dock .sk-td .sk-td-swatch.is-on,
+.app.theme-light .sketchizi-tool-options-dock.is-text-dock .sk-td .sk-td-swatch.is-on:hover,
+.app.theme-light .sketchizi-tool-options-dock.is-text-dock .sk-td .sk-td-spectrum-btn.is-open { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px #059669 !important; }
+.app.theme-light .sketchizi-tool-options-dock.is-text-dock .sk-td .sk-td-swatch.is-white { border-color: rgb(15 23 42 / 30%) !important; }
+.app.theme-light .sk-td-swatch.is-badge::after { border-color: #fff; box-shadow: 0 0 0 1px #059669; }
+
+/* selection tab */
+.app.theme-light .sk-td-selection { background: rgb(255 255 255 / 96%); box-shadow: 0 4px 12px rgb(15 23 42 / 12%); }
+.app.theme-light .sk-td-selection i { background: #059669; box-shadow: 0 0 0 3px rgb(5 150 105 / 20%); }
+
+/* popovers */
+.app.theme-light .sk-td-pop {
+  border-color: rgb(15 23 42 / 10%); background: rgb(255 255 255 / 98%); color: #1e293b;
+  box-shadow: 0 14px 36px rgb(15 23 42 / 18%), 0 1px 2px rgb(15 23 42 / 8%);
+}
+.app.theme-light .sk-td-pop-title, .app.theme-light .sk-td-glyph, .app.theme-light .sk-td-row em { color: #64748b; }
+.app.theme-light .sk-td-pop-rule { background: rgb(15 23 42 / 8%); }
+.app.theme-light .sk-td-row:hover:not(:disabled) { background: rgb(15 23 42 / 6%); }
+.app.theme-light .sk-td-row.is-on { background: rgb(16 185 129 / 14%); color: #047857; }
+.app.theme-light .sk-td-row.is-on em { color: #059669; }
+.app.theme-light .sk-td-chips button { border-color: rgb(15 23 42 / 12%); background: rgb(15 23 42 / 3%); }
+.app.theme-light .sk-td-chips button:hover:not(:disabled) { background: rgb(15 23 42 / 8%); }
+.app.theme-light .sk-td-chips button.is-on { background: rgb(16 185 129 / 14%); border-color: rgb(5 150 105 / 45%); color: #047857; }
+.app.theme-light .sk-td-link { color: #64748b; }
+.app.theme-light .sk-td-link:hover:not(:disabled) { background: rgb(15 23 42 / 6%); color: #1e293b; }
+.app.theme-light .sk-td-seg { background: rgb(15 23 42 / 6%); }
+.app.theme-light .sk-td-seg button { color: #64748b; }
+.app.theme-light .sk-td-seg button.is-on { background: #fff; color: #047857; box-shadow: 0 1px 3px rgb(15 23 42 / 16%), inset 0 0 0 1px rgb(5 150 105 / 35%); }
+.app.theme-light .sk-td-chip, .app.theme-light .sk-td-recent-dot { border-color: rgb(15 23 42 / 20%); }
+.app.theme-light .sk-td-spectrum-foot code { color: #334155; }
+.app.theme-light .sk-td-slider::before { background: rgb(15 23 42 / 12%); }
+.app.theme-light .sk-td-slider-fill { background: #059669; }
+.app.theme-light .sk-td-slider-knob { background: #fff; box-shadow: 0 0 0 2px #059669, 0 2px 6px rgb(15 23 42 / 25%); }
+
+/* slash menu + width handle */
+.app.theme-light .sk-slash { border-color: rgb(15 23 42 / 10%); background: rgb(255 255 255 / 98%); color: #1e293b; box-shadow: 0 14px 36px rgb(15 23 42 / 18%); }
+.app.theme-light .sk-slash-item.is-active { background: rgb(16 185 129 / 12%); box-shadow: inset 0 0 0 1px rgb(5 150 105 / 35%); }
+.app.theme-light .sk-slash-icon { background: rgb(15 23 42 / 6%); color: #64748b; }
+.app.theme-light .sk-slash-item.is-active .sk-slash-icon { background: rgb(16 185 129 / 18%); color: #047857; }
+.app.theme-light .sk-slash-desc, .app.theme-light .sk-slash-foot { color: #64748b; }
+.app.theme-light .sk-slash-hint { color: #94a3b8; }
+.app.theme-light .sk-slash-foot kbd { background: rgb(15 23 42 / 7%); color: #475569; }
+.app.theme-light .sk-width-handle::before { box-shadow: 0 0 0 1.5px rgb(255 255 255 / 90%); }
+.app.theme-light .sk-width-handle-tip { background: #fff; color: #1e293b; box-shadow: 0 2px 8px rgb(15 23 42 / 16%); }
+
+/* the open spectrum button keeps its rainbow (the generic .is-open tint used to wash it out) */
+.app .sketchizi-tool-options-dock.is-text-dock .sk-td .sk-td-spectrum-btn.is-open,
+.app .sketchizi-tool-options-dock.is-text-dock .sk-td .sk-td-spectrum-btn.is-open:hover {
+  background: conic-gradient(from 0deg, #ef4444, #f59e0b, #eab308, #22c55e, #06b6d4, #3b82f6, #ec4899, #ef4444) !important;
+  border-color: rgb(15 23 42 / 18%) !important;
+}
