@@ -8,8 +8,9 @@
  *   done      sent; removed from the outbox
  *   retry     network trouble / 5xx / 429: stop this round, back off, keep everything
  *   paused    needs a sign-in: keep, resume after the next successful sign-in
- *   skipped   belongs to another storage target/account or an editor owns it right now
- *   failed    the server refused it for good (4xx): parked, never deleted
+ *   skipped   belongs to another account, an editor owns it right now, or it is waiting out a backoff
+ *   blocked   belongs to another storage target than the active one: parked with a reason, resumes when it is active again
+ *   failed    refused for good (4xx) or an unexpected local error: parked with a reason, never deleted, retry is manual
  */
 import { normalizeCloudDiagramResponse } from "../workspace/cloudDiagramPayload.js";
 import { isRetryableSaveError, nextRetryDelayMs } from "../workspace/syncView.js";
@@ -17,19 +18,33 @@ import { elementSignatures, mergeScenes, sameScene, describeMerge } from "./scen
 import { newClientId } from "./outbox.js";
 
 export const MAX_MERGE_ROUNDS = 3;
+/** One entry may take this long (token wait + write + conflict reads) before the engine stops waiting for it. */
+export const ENTRY_WATCHDOG_MS = 180_000;
 /** Reasons that may resume entries parked because the session had expired. */
 const RESUME_PAUSED = new Set(["auth", "startup", "online", "visible"]);
+/** Reasons that may resume entries parked because another storage target was active. */
+const RESUME_BLOCKED = new Set(["target", "startup", "auth"]);
 
 const isConflict = (error) => error?.status === 409 || error?.status === 412 || error?.code === "revision_conflict";
 const isUnauthorized = (error) => error?.status === 401 || /unauthori[sz]ed/i.test(String(error?.message || ""));
-const isMismatch = (error) => error?.code === "storage_target_mismatch" || error?.code === "storage_epoch_changed" || error?.status === 423;
 
-/** What a failed request means for the queue. */
+/** Timeouts, offline, dropped connections and cold-start token waits: the request may simply not have arrived. */
+const isNetworkFailure = (error) => error?.code === "workspace_timeout" || error?.code === "byodb_unreachable" || error?.code === "byodb_starting_up"
+  || error?.code === "csrf_unavailable" || error?.name === "TimeoutError" || error?.name === "AbortError" || error instanceof TypeError;
+
+/**
+ * What a failed request means for the queue.
+ * A status-less error that is NOT a network failure is a local/unexpected problem (bad payload, bug). Retrying it
+ * automatically can never succeed, so it is parked as "failed" (visible, recoverable by hand) instead of looping silently.
+ */
 export function classifyFailure(error) {
   if (isConflict(error)) return "conflict";
   if (isUnauthorized(error)) return "auth";
-  if (isMismatch(error)) return "skip";
+  if (error?.code === "storage_target_mismatch" || error?.status === 423) return "blocked";
+  if (error?.code === "storage_epoch_changed") return "skip";
   if (error?.status === 404) return "gone";
+  const hasStatus = error?.status !== undefined && error?.status !== null && error?.status !== 0;
+  if (!hasStatus && !isNetworkFailure(error)) return "failed";
   if (isRetryableSaveError(error)) return "retry";
   return "failed";
 }
@@ -60,7 +75,7 @@ export function createSyncEngine({
   let flushing = null;
   let retryTimer = null;
   let attemptCounter = 0;
-  const state = { running: false, lastError: "", lastFlushAt: 0, lastResult: null };
+  const state = { running: false, current: "", lastError: "", lastFlushAt: 0, lastResult: null };
   const listeners = new Set();
   const publish = (patch) => { Object.assign(state, patch); for (const l of [...listeners]) { try { l({ ...state }); } catch { /* ignore */ } } };
 
@@ -136,6 +151,21 @@ export function createSyncEngine({
     return { outcome: "done" };
   }
 
+  /** Stops waiting for a request that never settles, so one hung call can neither wedge the queue nor hold the cross-tab lock. */
+  function withWatchdog(promise, entry) {
+    let timer = null;
+    const watchdog = new Promise((resolve) => {
+      timer = setTimer(() => resolve({ timedOut: true }), ENTRY_WATCHDOG_MS);
+    });
+    return Promise.race([promise.then((value) => ({ value })), watchdog]).finally(() => { if (timer) clearTimer(timer); }).then(async (settled) => {
+      if (!settled.timedOut) return settled.value;
+      promise.catch(() => {}); // a late failure of the abandoned request is irrelevant now
+      const message = "The server did not answer in time. Your changes are kept and will be retried.";
+      await outbox.markAttempt(entry.key, { error: message, nextAttemptAt: now() + nextRetryDelayMs(entry.attempts || 0, random) });
+      return { outcome: "retry", reason: message };
+    });
+  }
+
   async function runEntry(entry, { force }) {
     if (entry.kind !== "create" && outbox.isClaimed(entry.diagramId) && !force) return { outcome: "skipped", reason: "open in editor" };
     if (entry.nextAttemptAt > now() && !force) return { outcome: "skipped", reason: "backoff" };
@@ -155,6 +185,7 @@ export function createSyncEngine({
         return { outcome: "retry", reason: message };
       }
       if (kind === "auth") { await outbox.setStatus(entry.key, "paused", "Sign in to sync this change."); return { outcome: "paused", reason: message }; }
+      if (kind === "blocked") { await outbox.setStatus(entry.key, "blocked", message); return { outcome: "blocked", reason: message }; }
       if (kind === "skip") return { outcome: "skipped", reason: message };
       if (kind === "gone") {
         if (entry.kind === "meta") { await outbox.discard(entry.key); return { outcome: "done" }; }
@@ -171,26 +202,29 @@ export function createSyncEngine({
     if (!scope) return { skipped: "no-scope" };
     if (!isOnline()) return { skipped: "offline" };
     publish({ running: true });
-    const summary = { done: 0, retry: 0, paused: 0, failed: 0, skipped: 0 };
+    const summary = { done: 0, retry: 0, paused: 0, failed: 0, skipped: 0, blocked: 0 };
     let stop = false;
     try {
       const order = { create: 0, save: 1, meta: 2 };
       const entries = (await outbox.list({ scope }))
-        .filter((e) => e.status === "pending" || force || (e.status === "paused" && RESUME_PAUSED.has(reason)))
+        .filter((e) => e.status === "pending" || force
+          || (e.status === "paused" && RESUME_PAUSED.has(reason))
+          || (e.status === "blocked" && RESUME_BLOCKED.has(reason)))
         .sort((a, b) => (order[a.kind] - order[b.kind]) || (a.createdAt - b.createdAt));
       for (const entry of entries) {
         if (stop) break;
-        const result = await runEntry(entry, { force });
+        publish({ current: entry.key });
+        const result = await withWatchdog(runEntry(entry, { force }), entry);
         summary[result.outcome] = (summary[result.outcome] || 0) + 1;
         if (result.outcome === "retry" || result.outcome === "paused") stop = true; // the network/session is the problem: the rest would fail the same way
       }
       if (afterFlush && !stop) await afterFlush({ scope, reason });
       if (summary.retry) scheduleRetry();
       else { attemptCounter = 0; }
-      publish({ running: false, lastFlushAt: now(), lastError: "", lastResult: summary });
+      publish({ running: false, current: "", lastFlushAt: now(), lastError: "", lastResult: summary });
       return summary;
     } catch (error) {
-      publish({ running: false, lastError: error?.message || "Sync failed.", lastResult: summary });
+      publish({ running: false, current: "", lastError: error?.message || "Sync failed.", lastResult: summary });
       scheduleRetry();
       throw error;
     }
@@ -200,7 +234,7 @@ export function createSyncEngine({
     /** Single-flight within this tab, and exclusive across tabs through `lock`. */
     flush({ reason = "manual", force = false } = {}) {
       if (flushing) return flushing;
-      flushing = lock("sketchizi-offline-sync", () => runFlush({ force, reason }))
+      flushing = Promise.resolve(lock("sketchizi-offline-sync", () => runFlush({ force, reason })))
         .then((result) => result ?? { skipped: "busy-in-other-tab" })
         .finally(() => { flushing = null; });
       return flushing;

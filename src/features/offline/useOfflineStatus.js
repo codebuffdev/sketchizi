@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { getOfflineLayer } from "./runtime.js";
 
-const EMPTY = { scope: null, entries: [], counts: { total: 0, pending: 0, failed: 0, paused: 0 } };
+const EMPTY = { scope: null, entries: [], counts: { total: 0, pending: 0, failed: 0, paused: 0, blocked: 0 } };
 
 /** What is waiting to sync, whether the browser is online, and whether the engine is running right now. */
 export function useOfflineStatus() {
   const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine !== false));
   const [snapshot, setSnapshot] = useState(EMPTY);
   const [running, setRunning] = useState(false);
+  const [runningKey, setRunningKey] = useState("");
 
   const refresh = useCallback(async () => {
     const layer = getOfflineLayer();
@@ -30,9 +31,13 @@ export function useOfflineStatus() {
     window.addEventListener("offline", goOffline);
     window.addEventListener("sketchizi:offline-sync", onSync);
     window.addEventListener("sketchizi:auth-changed", onSync);
-    const timer = window.setInterval(() => { refresh(); setRunning(Boolean(layer.engine?.state().running)); }, 4000);
+    const readEngine = (state = layer.engine?.state()) => { setRunning(Boolean(state?.running)); setRunningKey(state?.current || ""); };
+    // The engine announces when it starts/finishes an entry: "syncing" is what it is doing, not a guess from the queue.
+    const unsubscribeEngine = layer.engine?.subscribe?.((state) => { readEngine(state); if (!state.running) refresh(); }) || (() => {});
+    const timer = window.setInterval(() => { refresh(); readEngine(); }, 4000);
     return () => {
       unsubscribe();
+      unsubscribeEngine();
       window.removeEventListener("online", goOnline);
       window.removeEventListener("offline", goOffline);
       window.removeEventListener("sketchizi:offline-sync", onSync);
@@ -41,11 +46,7 @@ export function useOfflineStatus() {
     };
   }, [refresh]);
 
-  return { online, running, refresh, ...snapshot, degraded: Boolean(getOfflineLayer().store.degraded) };
+  return { online, running, runningKey, refresh, ...snapshot, degraded: Boolean(getOfflineLayer().store.degraded) };
 }
 
-export const describeEntry = (entry) => {
-  if (entry.kind === "save") return entry.name || "Diagram";
-  if (entry.kind === "create") return entry.name || "New diagram";
-  return "Diagram details";
-};
+export { describeEntryName as describeEntry } from "./syncNotices.js";

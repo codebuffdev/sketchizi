@@ -292,6 +292,8 @@ export function useDocumentPersistence({
       cloudSaveTimerRef.current = null;
       if (!isActiveCloudSession(session, cloudSessionRef.current)) return;
       setCloudSaveState((current) => (current.state === "saving" && !current.error ? current : { ...current, state: "saving", error: "" }));
+      // The queued copy of THIS request: failures are recorded against it, and only a server-confirmed save removes it.
+      let pendingEntry = null;
       cloudSaveQueueRef.current = cloudSaveQueueRef.current.catch(() => {}).then(async () => {
         // The user may have created a new local drawing while a previous
         // cloud save was waiting in the queue. Never send that stale request.
@@ -302,19 +304,21 @@ export function useDocumentPersistence({
         // Durable first: the edit is written to the offline outbox before the request leaves, so a dead tab or a
         // lost connection can never lose it. It is removed again once the server acknowledges the save.
         const offlineLayer = getOfflineLayer();
-        const pendingEntry = await offlineLayer.recordPendingSave({
+        pendingEntry = await offlineLayer.recordPendingSave({
           diagramId: session.diagramId, projectId: session.projectId, name: session.name, format: document.format, baseRevision: revision,
           document: { ...document, activityHistory: chapterActivityStore.historyForSave(session.diagramId), activityUpdatedAt: chapterActivityStore.updatedAtForSave(session.diagramId) },
         });
         const result = await workspaceClient.saveDiagram(session.diagramId, revision, { ...document, activityHistory: chapterActivityStore.historyForSave(session.diagramId), activityUpdatedAt: chapterActivityStore.updatedAtForSave(session.diagramId) });
-        chapterActivityStore.mergeServer(session.diagramId, result);
         // Record the new revision even if this tab was switched away meanwhile;
         // a stale snapshot copy would otherwise send an old if-match later.
         const savedRevision = result && result.revision !== undefined && result.revision !== null
           ? result.revision
           : (typeof revision === "number" ? revision + 1 : revision);
         registry.note(session.diagramId, savedRevision);
-        offlineLayer.acknowledgeSave(pendingEntry, { revision: savedRevision, elements: document.elements }).catch(() => {});
+        // The server has confirmed: acknowledge the queued copy FIRST, so nothing after this point (activity merge,
+        // UI state) can leave a saved document sitting in the outbox.
+        await offlineLayer.acknowledgeSave(pendingEntry, { revision: savedRevision, elements: document.elements }).catch(() => {});
+        try { chapterActivityStore.mergeServer(session.diagramId, result); } catch { /* activity history is best-effort */ }
         cloudFingerprintsRef.current.set(session.diagramId, { saved: fingerprint, queued: fingerprint });
         if (!isActiveCloudSession(session, cloudSessionRef.current)) return;
         session.revision = savedRevision;
@@ -323,6 +327,11 @@ export function useDocumentPersistence({
           cloudManualSaveRequestedRef.current = false;
           showToast("Saved to Cloud Workspace", "success");
         }
+      }).catch(async (error) => {
+        // Bookkeeping only, and independent of the UI guard below: even when the tab was switched away, the queued
+        // edit must record WHY it is still waiting. Re-throws so the guarded handler decides what the editor shows.
+        await getOfflineLayer().reportSaveFailure(pendingEntry, error);
+        throw error;
       }).catch((error) => {
         if (!isActiveCloudSession(session, cloudSessionRef.current)) return;
         return reconcileSaveFailure(error);
@@ -372,6 +381,8 @@ export function useDocumentPersistence({
           });
           cloudRevisionRegistryRef.current.note(session.diagramId, remoteRevision);
           if (verdict === "self-echo") {
+            // The server already holds this exact scene (our earlier request landed): the queued copy is done.
+            await getOfflineLayer().acknowledgeSave(pendingEntry, { revision: remoteRevision, elements: remoteDocument.elements }).catch(() => {});
             session.revision = remoteRevision ?? session.revision;
             cloudFingerprintsRef.current.set(session.diagramId, { saved: fingerprint, queued: fingerprint });
             setCloudSaveState({ state: "saved", error: "", lastSavedAt: Date.now() });

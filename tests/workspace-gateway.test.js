@@ -155,3 +155,33 @@ test("gateway fails closed when it cannot interpret the diagrams list", async ()
   assert.equal((await response.json()).code, "diagram_name_check_unavailable");
   assert.equal(forwardedCreate, false);
 });
+
+test("gateway lets a replayed queued create through: a same-name diagram carrying the SAME clientId is its own earlier result", async () => {
+  let forwardedCreate = false;
+  globalThis.fetch = async (url, options) => {
+    const path = new URL(String(url)).pathname;
+    if ((!options.method || options.method === "GET") && path === "/api/workspace/projects/project-1/diagrams") {
+      return Response.json({ diagrams: [{ id: "created-earlier", name: "System Design", clientId: "client-42" }] });
+    }
+    if (options.method === "POST") forwardedCreate = true;
+    return Response.json({ id: "created-earlier" });
+  };
+  const send = (body) => onRequest({
+    request: new Request("https://sketchizi.pages.dev/api/workspace/diagrams", {
+      method: "POST",
+      headers: { origin: "https://sketchizi.pages.dev", cookie: "SESSION=session; XSRF-TOKEN=csrf", "x-xsrf-token": "csrf", "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+    env: { AUTH_SERVICE_ORIGIN: "https://backend.example.test" },
+  });
+  const replay = await send({ projectId: "project-1", name: "System Design", clientId: "client-42" });
+  assert.equal(replay.status, 200);
+  assert.equal(forwardedCreate, true, "forwarded so the backend can answer idempotently");
+
+  forwardedCreate = false;
+  const different = await send({ projectId: "project-1", name: "System Design", clientId: "someone-else" });
+  assert.equal(different.status, 409, "a genuinely different diagram with the same name is still refused");
+  assert.equal(forwardedCreate, false);
+  const noId = await send({ projectId: "project-1", name: "System Design" });
+  assert.equal(noId.status, 409);
+});

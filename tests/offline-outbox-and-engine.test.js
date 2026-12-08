@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createMemoryStore } from "../src/features/offline/kvStore.js";
 import { createOutbox, CLAIM_TTL_MS, entryKey } from "../src/features/offline/outbox.js";
-import { createSyncEngine, classifyFailure } from "../src/features/offline/syncEngine.js";
+import { createSyncEngine, classifyFailure, ENTRY_WATCHDOG_MS } from "../src/features/offline/syncEngine.js";
 import { elementSignatures } from "../src/features/offline/sceneMerge.js";
 import { createBaseTracker } from "../src/features/offline/diagramCache.js";
 
@@ -91,7 +91,7 @@ test("network failure keeps the edit, backs off, and retries later", async () =>
   assert.equal(entry.status, "pending");
   assert.equal(entry.attempts, 1);
   assert.ok(entry.nextAttemptAt > clock.t);
-  assert.equal(timers.length, 1);
+  assert.equal(timers.filter((t) => t.ms < ENTRY_WATCHDOG_MS).length, 1, "one retry timer is scheduled");
   // Before the backoff elapses a normal flush leaves it alone...
   fail = false;
   assert.equal((await engine.flush({ reason: "interval" })).skipped, 1);
@@ -164,7 +164,12 @@ test("failure classes: auth parks the entry, validation errors fail it, gone dia
   assert.equal(classifyFailure(httpError(413)), "failed");
   assert.equal(classifyFailure(httpError(404)), "gone");
   assert.equal(classifyFailure(httpError(503)), "retry");
-  assert.equal(classifyFailure(httpError(423, { code: "storage_target_mismatch" })), "skip");
+  // A refusal because another storage target is active must be visible ("blocked"), never a silent no-op.
+  assert.equal(classifyFailure(httpError(423, { code: "storage_target_mismatch" })), "blocked");
+  assert.equal(classifyFailure(Object.assign(new Error("stale"), { code: "storage_epoch_changed", status: 0 })), "skip");
+  // An unexpected local error (no HTTP status, not a network failure) can never succeed by retrying: park it visibly.
+  assert.equal(classifyFailure(new Error("bad payload")), "failed");
+  assert.equal(classifyFailure(new TypeError("Failed to fetch")), "retry");
 
   for (const [status, expected] of [[401, "paused"], [413, "failed"], [404, "failed"]]) {
     const api = { saveDiagram: async () => { throw httpError(status); } };

@@ -65,7 +65,9 @@ export function createOutbox({ store, now = () => Date.now(), channel = null } =
         document,
         seq: (existing?.seq || 0) + 1,
         createdAt: existing?.createdAt ?? now(),
-        attempts: 0, nextAttemptAt: 0, lastError: "", status: "pending",
+        // A newer edit resets the retry clock but not "since when has this been failing": that only ends with a real ack.
+        failingSince: existing?.failingSince || 0,
+        attempts: 0, nextAttemptAt: 0, lastError: existing?.lastError || "", status: "pending",
       }));
     },
 
@@ -111,16 +113,20 @@ export function createOutbox({ store, now = () => Date.now(), channel = null } =
           changed();
           return { removed: true, kept: false };
         }
-        await write({ ...existing, baseRevision: revision ?? existing.baseRevision, baseSigs: baseSigs ?? existing.baseSigs, attempts: 0, nextAttemptAt: 0, lastError: "", status: "pending", updatedAt: now() });
+        await write({ ...existing, baseRevision: revision ?? existing.baseRevision, baseSigs: baseSigs ?? existing.baseSigs, attempts: 0, nextAttemptAt: 0, lastError: "", failingSince: 0, status: "pending", updatedAt: now() });
         changed();
         return { removed: false, kept: true };
       });
     },
 
-    /** Records a failed attempt. `final` parks the entry (status "failed"/"paused"); otherwise it stays pending with a retry time. */
+    /**
+     * Records a failed attempt. Statuses: "pending" (queued / waiting for its next try), "failed" (refused for good),
+     * "paused" (needs a sign-in), "blocked" (belongs to another storage target). Parked entries are never deleted.
+     */
     markAttempt(key, { error = "", nextAttemptAt = 0, status = "pending" } = {}) {
       return upsert(key, (existing) => (existing ? {
         ...existing, attempts: (existing.attempts || 0) + 1, lastError: String(error || "").slice(0, 300), nextAttemptAt, status,
+        failingSince: existing.failingSince || now(),
       } : null));
     },
     setStatus(key, status, error = "") {
@@ -129,9 +135,10 @@ export function createOutbox({ store, now = () => Date.now(), channel = null } =
     retry(key) {
       return upsert(key, (existing) => (existing ? { ...existing, status: "pending", attempts: 0, nextAttemptAt: 0 } : null));
     },
+    /** Manual "retry": every entry of the scope becomes immediately eligible, including ones sitting in a backoff wait. */
     async retryAll(scope) {
       const entries = await this.list({ scope });
-      for (const entry of entries) if (entry.status !== "pending") await this.retry(entry.key);
+      for (const entry of entries) await this.retry(entry.key);
     },
 
     discard(key) {
@@ -151,10 +158,11 @@ export function createOutbox({ store, now = () => Date.now(), channel = null } =
 
     async counts(scope) {
       const entries = await this.list({ scope });
-      const out = { total: entries.length, pending: 0, failed: 0, paused: 0 };
+      const out = { total: entries.length, pending: 0, failed: 0, paused: 0, blocked: 0 };
       for (const entry of entries) {
         if (entry.status === "failed") out.failed += 1;
         else if (entry.status === "paused") out.paused += 1;
+        else if (entry.status === "blocked") out.blocked += 1;
         else out.pending += 1;
       }
       return out;

@@ -10,6 +10,8 @@ import { createOfflineStore } from "./kvStore.js";
 import { createOutbox, newClientId } from "./outbox.js";
 import { createBaseTracker, createDiagramCache, isOfflineFailure } from "./diagramCache.js";
 import { elementSignatures } from "./sceneMerge.js";
+import { classifyFailure } from "./syncEngine.js";
+import { nextRetryDelayMs } from "../workspace/syncView.js";
 import { resolveRemoteTarget } from "../../services/storage/storageTargets.js";
 
 const IDENTITY_KEY = "sketchizi.offline.identity.v1";
@@ -51,6 +53,7 @@ export function getOfflineLayer() {
 function createLayer() {
   const store = createOfflineStore();
   const outbox = createOutbox({ store, channel: createChannel("sketchizi-offline") });
+  const now = () => Date.now();
   const baseTracker = createBaseTracker();
   const cache = createDiagramCache({ store, outbox, baseTracker, isOnline });
   const identityState = { value: typeof window === "undefined" ? null : readIdentity() };
@@ -123,7 +126,50 @@ function createLayer() {
     async acknowledgeSave(entry, { revision, elements }) {
       baseTracker.note(entry?.diagramId, revision, elements);
       if (!entry) return;
-      await outbox.ack(entry.key, entry.seq, { revision, baseSigs: elementSignatures(elements) }).catch(() => {});
+      const result = await outbox.ack(entry.key, entry.seq, { revision, baseSigs: elementSignatures(elements) }).catch(() => null);
+      // Only a server-confirmed save that left nothing queued counts as "saved".
+      if (result?.removed && typeof window !== "undefined") {
+        try { window.dispatchEvent(new CustomEvent("sketchizi:sync-saved", { detail: { diagramId: entry.diagramId, source: "editor" } })); } catch { /* optional */ }
+      }
+    },
+
+    /**
+     * The editor's own request for `entry` failed. The edit is already durable; this records WHY so the entry is never
+     * left "pending" with no explanation, and parks it only when retrying cannot help.
+     */
+    async reportSaveFailure(entry, error) {
+      if (!entry) return "none";
+      const kind = classifyFailure(error);
+      const message = error?.message || "Sync failed.";
+      try {
+        // A newer edit (or the background engine's merge) has replaced this copy: that one reports for itself.
+        const current = await outbox.get(entry.key);
+        if (!current || current.seq !== entry.seq) return "superseded";
+        if (kind === "retry") await outbox.markAttempt(entry.key, { error: message, nextAttemptAt: now() + nextRetryDelayMs(entry.attempts || 0) });
+        else if (kind === "auth") await outbox.setStatus(entry.key, "paused", "Sign in to sync this change.");
+        else if (kind === "blocked") await outbox.setStatus(entry.key, "blocked", message);
+        else if (kind === "gone") await outbox.setStatus(entry.key, "failed", "This diagram no longer exists on the server. Your edits are kept on this device.");
+        else if (kind === "failed") await outbox.setStatus(entry.key, "failed", message);
+        // "conflict" / "skip": the editor merges or re-sends itself; the entry stays queued.
+      } catch { /* bookkeeping must never break the editor */ }
+      return kind;
+    },
+
+    /**
+     * Manual retry: clears every backoff of this scope and runs the engine right now (single-flight, cross-tab safe).
+     * Resolves with what happened so the UI can say why a retry did not finish; it never throws.
+     */
+    async retryNow() {
+      const scope = await getScope();
+      if (!scope) return { ok: false, reason: "no-scope", summary: null };
+      try {
+        await outbox.retryAll(scope);
+        const summary = api.engine ? await api.engine.flush({ reason: "manual", force: true }) : null;
+        const entries = await outbox.list({ scope });
+        return { ok: true, summary, remaining: entries.length, entries };
+      } catch (error) {
+        return { ok: false, reason: error?.message || "Retry failed.", summary: null };
+      }
     },
 
     /** The editor merged locally and now owns the result: the stale queued document must not be replayed over it. */

@@ -87,7 +87,11 @@ async function rejectDuplicateDiagramName({ method, targetPath, body, backendOri
     if (!listResponse.ok) throw new Error("lookup_failed");
     const diagrams = unwrapDiagrams(await listResponse.json());
     if (!diagrams) throw new Error("unexpected_diagram_list_shape");
-    const duplicate = diagrams.find((diagram) => diagram && diagram.id !== currentId && normalizedDiagramName(diagram.name) === name);
+    // A queued create that is replayed after its first response was lost matches ITS OWN earlier result by name.
+    // That is not a clash: the backend answers a repeated clientId with the diagram it already created.
+    const clientId = creates && typeof body?.clientId === "string" ? body.clientId : "";
+    const isOwnEarlierCreate = (diagram) => Boolean(clientId) && (diagram?.clientId === clientId || diagram?.meta?.clientId === clientId);
+    const duplicate = diagrams.find((diagram) => diagram && diagram.id !== currentId && normalizedDiagramName(diagram.name) === name && !isOwnEarlierCreate(diagram));
     if (duplicate) return jsonError(409, "A diagram with this name already exists in this project. Choose a different name.", "duplicate_diagram_name", requestId);
     return null;
   } catch {
