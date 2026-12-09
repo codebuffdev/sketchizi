@@ -571,14 +571,42 @@ export function removeScratch(board, itemId, now = Date.now()) {
   return board.scratchpad.some((item) => item.id === itemId) ? touch({ ...board, scratchpad: board.scratchpad.filter((item) => item.id !== itemId) }, now) : board;
 }
 
-/** Turns a queued thought into a card at (x, y) and removes it from the queue, as one undoable step. */
-export function dropScratch(board, itemId, x, y, now = Date.now()) {
-  const item = board.scratchpad.find((entry) => entry.id === itemId);
-  if (!item) return { board, card: null };
+/** Splits a queued thought into a card title and its #hashtags. */
+function scratchToCardInput(item) {
   const hashtags = [...item.text.matchAll(/(^|\s)#([\p{L}\p{N}_-]+)/gu)].map((match) => match[2]);
   const title = item.text.replace(/(^|\s)#[\p{L}\p{N}_-]+/gu, " ").replace(/\s+/g, " ").trim() || item.text;
-  const created = addCard(board, { type: item.text.trim().endsWith("?") ? "question" : "note", title, tags: hashtags, x, y }, now);
+  return { title, tags: hashtags };
+}
+
+/** The card type a queued thought most likely wants: a trailing "?" is a question, anything else a note. */
+export function suggestScratchType(text) {
+  return String(text ?? "").trim().endsWith("?") ? "question" : "note";
+}
+
+/**
+ * Turns a queued thought into a card at (x, y) and removes it from the queue, as one undoable step.
+ * `type` overrides the suggested type (note / question / insight / hypothesis).
+ */
+export function dropScratch(board, itemId, x, y, now = Date.now(), type = null) {
+  const item = board.scratchpad.find((entry) => entry.id === itemId);
+  if (!item) return { board, card: null };
+  const chosen = type && SEMANTIC_TYPES[type] ? type : suggestScratchType(item.text);
+  const created = addCard(board, { type: chosen, ...scratchToCardInput(item), x, y }, now);
   return { board: removeScratch(created.board, itemId, now), card: created.card };
+}
+
+/** Sorts every queued thought onto the board in a tidy grid starting at (x, y): one undoable step. */
+export function dropAllScratch(board, x, y, now = Date.now(), columns = 3) {
+  const colWidth = DEFAULT_CARD_WIDTH + 40;
+  const rowHeight = 150;
+  let next = board;
+  const cards = [];
+  [...board.scratchpad].forEach((item, index) => {
+    const result = dropScratch(next, item.id, x + (index % columns) * colWidth, y + Math.floor(index / columns) * rowHeight, now);
+    next = result.board;
+    if (result.card) cards.push(result.card);
+  });
+  return { board: next, cards };
 }
 
 // ---------------------------------------------------------------------------------------------------------
