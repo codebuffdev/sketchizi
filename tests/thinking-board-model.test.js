@@ -6,6 +6,7 @@ import {
   parseBody, pickAnchors, pushHistory, redo, screenToWorld, spawnChild, spawnSibling, toMarkdownOutline, toggleCheckbox, undo,
   unresolvedQuestions, updateCard, updateEdge, zoomAt, MAX_ZOOM, MIN_ZOOM,
 } from "../src/features/thinking/thinkingModel.js";
+import * as model from "../src/features/thinking/thinkingModel.js";
 
 const T = 1_700_000_000_000;
 
@@ -282,4 +283,55 @@ test("thinking board stays mounted under the Start-with chooser, and the board c
   assert.match(css, /--tb-right: calc\(var\(--header-rail-right, 12px\) \+ var\(--header-rail-width, 36px\)/);
   assert.match(css, /\.tb-topbar \{[^}]*right: var\(--tb-right\)/);
   assert.match(css, /\.tb-drawer \{[^}]*right: var\(--tb-right\)/);
+});
+
+test("the header's canvas zoom pill is hidden on Thinking Board tabs (the board has its own zoom control)", () => {
+  const header = read("src/components/app/DesktopAppHeader.jsx");
+  assert.match(header, /const activeIsThinkingTab = activeWorkspaceTab\?\.type === "thinking"/);
+  assert.match(header, /!activeIsTodoTab && !activeIsThinkingTab && canvasApi && \(\s*<CanvasZoomControl/);
+});
+
+test("thinking board top bar keeps only the tools; status cluster lives at the bottom-right", () => {
+  const jsx = read("src/features/thinking/ThinkingBoard.jsx");
+  assert.doesNotMatch(jsx, /tb-crumbs|tb-board-title|New canvas|onOpenLauncher/);
+  const header = jsx.slice(jsx.indexOf('<header className="tb-topbar">'), jsx.indexOf("</header>"));
+  assert.doesNotMatch(header, /tb-open-chip|tb-sync|Brain-dump scratchpad/);
+  assert.match(jsx, /<div className="tb-status"[\s\S]*tb-open-chip[\s\S]*tb-sync[\s\S]*Brain-dump scratchpad/);
+  const css = read("src/features/thinking/thinking.css");
+  assert.match(css, /\.tb-status \{[^}]*bottom: 16px; right: var\(--tb-right\)/);
+  assert.match(css, /\.tb-drawer \{[^}]*bottom: 72px/);
+});
+
+test("card type is changeable: pill cycles it, 1-4 set it, and the picker stays up while editing", () => {
+  const jsx = read("src/features/thinking/ThinkingBoard.jsx");
+  assert.match(jsx, /<button type="button" className="tb-pill"[\s\S]*actions\.cycleType\(card\.id\)/);
+  assert.match(jsx, /cycleType\(id\)/);
+  assert.match(jsx, /\/\^\[1-4\]\$\/\.test\(event\.key\)/);
+  assert.match(jsx, /const single = selected\.length === 1 && !dragging \?/);
+  let b = addCard(createBoard({ now: T }), { x: 0, y: 0 }, T);
+  assert.equal(b.card.type, "note");
+  for (const type of ["question", "insight", "hypothesis", "note"]) {
+    b = { board: updateCard(b.board, b.card.id, { type }, T + 1) };
+    b.card = b.board.cards[0];
+    assert.equal(b.card.type, type);
+  }
+});
+
+test("custom card colour: normalised, overrides the type colour, clearable, survives duplicate and reload", () => {
+  const { normalizeHexColor } = model;
+  assert.equal(normalizeHexColor("#ABC"), "#aabbcc");
+  assert.equal(normalizeHexColor("12ab9f"), "#12ab9f");
+  assert.equal(normalizeHexColor("red"), null);
+  let b = addCard(createBoard({ now: T }), { x: 0, y: 0 }, T);
+  assert.equal(b.card.color, null);
+  let board = updateCard(b.board, b.card.id, { color: "#FF8800" }, T + 1);
+  assert.equal(board.cards[0].color, "#ff8800");
+  assert.equal(updateCard(board, b.card.id, { color: "not-a-colour" }, T + 2).cards[0].color, "#ff8800", "bad input is ignored");
+  assert.equal(updateCard(board, b.card.id, { type: "insight" }, T + 2).cards[0].color, "#ff8800", "type change keeps a custom colour");
+  assert.equal(duplicateCards(board, [b.card.id], T + 3).cards[0].color, "#ff8800");
+  assert.equal(normalizeBoard(JSON.parse(JSON.stringify(board))).cards[0].color, "#ff8800");
+  assert.equal(updateCard(board, b.card.id, { color: null }, T + 4).cards[0].color, null);
+  const jsx = read("src/features/thinking/ThinkingBoard.jsx");
+  assert.match(jsx, /"--accent": card\.color \|\| type\.color/);
+  assert.match(jsx, /type="color"[\s\S]*pickColor\(single\.id/);
 });

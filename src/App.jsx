@@ -2386,7 +2386,6 @@ function App() {
               isDarkTheme={isDarkTheme}
               storageLabel={activeStorageMode === "custom_postgres" ? "Postgres" : activeStorageMode === "cloud" ? "Cloud" : "This device"}
               onChange={(board) => updateThinkingBoard(activeThinkingTab.id, board)}
-              onOpenLauncher={() => setStartupChooserOpen(true)}
             />
           )}
           {activeWorkspaceTabId.startsWith("todo:") && (

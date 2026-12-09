@@ -83,12 +83,13 @@ const Card = memo(function Card({ card, selected, editing, linkable, openQuestio
       ref={rootRef}
       className={`tb-card is-${card.type}${selected ? " is-selected" : ""}${editing ? " is-editing" : ""}${linkable ? " is-linkable" : ""}`}
       data-card={card.id}
-      style={{ left: card.x, top: card.y, width: card.width, "--accent": type.color }}
+      style={{ left: card.x, top: card.y, width: card.width, "--accent": card.color || type.color }}
       onPointerDown={(event) => actions.cardPointerDown(event, card.id)}
       onDoubleClick={(event) => actions.cardDoubleClick(event, card.id)}
     >
       <div className="tb-card-head">
-        <span className="tb-pill">{type.label}</span>
+        <button type="button" className="tb-pill" data-nodrag="" tabIndex={-1} title={`${type.label}. Click to change the type (or press 1-4)`} aria-label={`Card type: ${type.label}. Click to change`}
+          onClick={() => actions.cycleType(card.id)}>{type.label}</button>
         {openQuestion && <span className="tb-open" title="No insight or hypothesis linked yet">Open</span>}
         {progress.total > 0 && <span className="tb-progress">{progress.done}/{progress.total}</span>}
       </div>
@@ -195,7 +196,7 @@ const Cluster = memo(function Cluster({ cluster, count, actions }) {
 
 export default function ThinkingBoard({
   board: storedBoard, active = true, isDarkTheme = true, storageLabel = "This device",
-  onChange, onOpenLauncher,
+  onChange,
 }) {
   const initial = useMemo(() => normalizeBoard(storedBoard), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [board, setBoardState] = useState(initial);
@@ -556,6 +557,14 @@ export default function ThinkingBoard({
       const card = boardRef.current.cards.find((c) => c.id === id);
       if (card) commit((b) => updateCard(b, id, { body: toggleCheckbox(card.body, lineIndex) }));
     },
+    /** Click on the type pill: Note -> Question -> Insight -> Hypothesis -> Note. */
+    cycleType(id) {
+      const card = boardRef.current.cards.find((c) => c.id === id);
+      if (!card) return;
+      const next = SEMANTIC_TYPE_IDS[(SEMANTIC_TYPE_IDS.indexOf(card.type) + 1) % SEMANTIC_TYPE_IDS.length];
+      commit((b) => updateCard(b, id, { type: next }));
+      setSelected([id]); setSelectedEdge(null);
+    },
     removeTag(id, tag) {
       const card = boardRef.current.cards.find((c) => c.id === id);
       if (card) commit((b) => updateCard(b, id, { tags: card.tags.filter((t) => t !== tag) }));
@@ -704,6 +713,13 @@ export default function ThinkingBoard({
         });
       }
       if (event.key === "F2" && selectedRef.current.length === 1) return own(() => setEditing({ id: selectedRef.current[0], field: "title" }));
+      if (/^[1-4]$/.test(event.key) && !event.shiftKey && selectedRef.current.length) {
+        return own(() => {
+          const type = SEMANTIC_TYPE_IDS[Number(event.key) - 1];
+          const ids = new Set(selectedRef.current);
+          commit((b) => b.cards.reduce((acc, card) => (ids.has(card.id) ? updateCard(acc, card.id, { type }) : acc), b));
+        });
+      }
       if (event.shiftKey && event.key === "!") return own(fit);
       if (event.shiftKey) return;
       if (key === "v") return own(() => { setTool("select"); setConnectFrom(null); });
@@ -729,7 +745,8 @@ export default function ThinkingBoard({
     return map;
   }, [board.cards]);
   const edgeGeoms = useMemo(() => board.edges.map((edge) => ({ edge, geometry: edgeGeometry(board, edge) })).filter((item) => item.geometry), [board]);
-  const single = selected.length === 1 && !dragging && !editing ? cardsById.get(selected[0]) : null;
+  // The action bar (with the type picker) stays up while a card is being edited, so a new card's type can be chosen right away.
+  const single = selected.length === 1 && !dragging ? cardsById.get(selected[0]) : null;
   const isEmpty = !board.cards.length && !board.clusters.length;
   const canUndo = historyRef.current.past.length > 0;
   const canRedo = historyRef.current.future.length > 0;
@@ -746,6 +763,17 @@ export default function ThinkingBoard({
     const index = openQuestions.findIndex((card) => card.id === selected[0]);
     focusCard(openQuestions[(index + 1) % openQuestions.length]);
   };
+
+  // Dragging inside the native colour picker fires many changes; they count as one undo step.
+  const colorTimer = useRef(0);
+  const finishColorPick = useCallback(() => { window.clearTimeout(colorTimer.current); colorTimer.current = 0; endGesture(); }, [endGesture]);
+  const pickColor = useCallback((id, color) => {
+    beginGesture();
+    setBoard(updateCard(boardRef.current, id, { color }));
+    window.clearTimeout(colorTimer.current);
+    colorTimer.current = window.setTimeout(finishColorPick, 700);
+  }, [beginGesture, finishColorPick, setBoard]);
+  useEffect(() => () => window.clearTimeout(colorTimer.current), []);
 
   const submitTag = () => {
     const tag = normalizeTag(tagDraft);
@@ -777,21 +805,6 @@ export default function ThinkingBoard({
     <div className={`tb-root ${isDarkTheme ? "is-dark" : "is-light"}`} data-testid="thinking-board" aria-label="Thinking Board">
       {/* top bar */}
       <header className="tb-topbar">
-        <div className="tb-topbar-left">
-          <nav className="tb-crumbs" aria-label="Breadcrumb"><span>Sketchizi</span><span aria-hidden="true">/</span><span>Thinking Board</span></nav>
-          <input
-            className="tb-board-title" value={board.title} aria-label="Board title" placeholder="Untitled board"
-            style={{ width: `${Math.min(28, Math.max(12, board.title.length + 2))}ch` }}
-            onFocus={beginGesture}
-            onBlur={endGesture}
-            onChange={(event) => setBoard({ ...boardRef.current, title: event.target.value })}
-            onKeyDown={(event) => { if (event.key === "Enter" || event.key === "Escape") event.currentTarget.blur(); }}
-          />
-          <span className="tb-sep" aria-hidden="true" />
-          <button type="button" className="tb-btn is-quiet" onClick={onOpenLauncher} title="Open the Start with screen to create another canvas" aria-label="New canvas: opens the Start with screen">
-            <Icon size={15}>{ICONS.plus}</Icon>New canvas
-          </button>
-        </div>
         <div className="tb-topbar-center">
           <div className="tb-menu-wrap">
             <button type="button" className={`tb-btn${menu === "frameworks" ? " is-on" : ""}`} aria-haspopup="menu" aria-expanded={menu === "frameworks"} onClick={() => setMenu(menu === "frameworks" ? null : "frameworks")}>
@@ -826,17 +839,6 @@ export default function ThinkingBoard({
           <span className="tb-sep" aria-hidden="true" />
           <button type="button" className="tb-icon-btn" onClick={doUndo} disabled={!canUndo} aria-label="Undo" title="Undo (Ctrl+Z)"><Icon>{ICONS.undo}</Icon></button>
           <button type="button" className="tb-icon-btn" onClick={doRedo} disabled={!canRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><Icon>{ICONS.redo}</Icon></button>
-        </div>
-        <div className="tb-topbar-right">
-          {openQuestions.length > 0 && (
-            <button type="button" className="tb-open-chip" onClick={nextOpenQuestion} title="Jump to the next question with no insight or hypothesis linked">
-              {openQuestions.length} open {openQuestions.length === 1 ? "question" : "questions"}
-            </button>
-          )}
-          <span className={`tb-sync is-${saveState}`} role="status" aria-live="polite"><i aria-hidden="true" />{saveState === "saving" ? "Saving…" : `Saved · ${storageLabel}`}</span>
-          <button type="button" className={`tb-icon-btn${drawerOpen ? " is-on" : ""}`} aria-pressed={drawerOpen} aria-label="Brain-dump scratchpad" title="Brain-dump scratchpad" onClick={() => setDrawerOpen(!drawerOpen)}>
-            <Icon>{ICONS.drawer}</Icon>{board.scratchpad.length > 0 && <b className="tb-badge">{board.scratchpad.length}</b>}
-          </button>
         </div>
       </header>
 
@@ -899,10 +901,15 @@ export default function ThinkingBoard({
           <div className="tb-toolbar" style={{ left: toolbarPos.x, top: toolbarPos.y }} role="toolbar" aria-label="Card actions" onPointerDown={(event) => event.stopPropagation()}>
             <div className="tb-type-dots" role="radiogroup" aria-label="Card type">
               {SEMANTIC_TYPE_IDS.map((id) => (
-                <button key={id} type="button" role="radio" aria-checked={single.type === id} aria-label={SEMANTIC_TYPES[id].label} title={`${SEMANTIC_TYPES[id].label}: ${SEMANTIC_TYPES[id].hint}`}
+                <button key={id} type="button" role="radio" aria-checked={single.type === id} aria-label={SEMANTIC_TYPES[id].label} title={`${SEMANTIC_TYPES[id].label} (${SEMANTIC_TYPE_IDS.indexOf(id) + 1}): ${SEMANTIC_TYPES[id].hint}`}
                   className={single.type === id ? "is-on" : ""} style={{ "--dot": SEMANTIC_TYPES[id].color }} onClick={() => commit((b) => updateCard(b, single.id, { type: id }))} />
               ))}
             </div>
+            <label className={`tb-color-pick${single.color ? " is-on" : ""}`} title="Custom colour" style={single.color ? { "--pick": single.color } : undefined}>
+              <input type="color" aria-label="Custom card colour" value={single.color || SEMANTIC_TYPES[single.type].color.toLowerCase()}
+                onChange={(event) => pickColor(single.id, event.target.value)} onBlur={finishColorPick} />
+            </label>
+            {single.color && <button type="button" className="tb-tool-btn" aria-label="Reset to the type colour" title="Reset to the type colour" onClick={() => commit((b) => updateCard(b, single.id, { color: null }))}><Icon size={13}>{ICONS.close}</Icon></button>}
             <span className="tb-sep" aria-hidden="true" />
             {tagDraft === null ? (
               <button type="button" className="tb-tool-btn" onClick={() => setTagDraft("")}><Icon size={14}>{ICONS.tag}</Icon>Tag</button>
@@ -957,6 +964,19 @@ export default function ThinkingBoard({
         <button type="button" className="tb-icon-btn" onClick={() => zoomBy(1.2)} disabled={view.zoom >= MAX_ZOOM} aria-label="Zoom in"><Icon size={15}>{ICONS.plus}</Icon></button>
         <span className="tb-sep" aria-hidden="true" />
         <button type="button" className="tb-icon-btn" onClick={fit} aria-label="Fit to screen" title="Fit to screen (Shift+1)"><Icon size={15}>{ICONS.fit}</Icon></button>
+      </div>
+
+      {/* status cluster (bottom-right): open questions, save state, brain-dump toggle */}
+      <div className="tb-status" role="group" aria-label="Board status">
+        {openQuestions.length > 0 && (
+          <button type="button" className="tb-open-chip" onClick={nextOpenQuestion} title="Jump to the next question with no insight or hypothesis linked">
+            {openQuestions.length} open {openQuestions.length === 1 ? "question" : "questions"}
+          </button>
+        )}
+        <span className={`tb-sync is-${saveState}`} role="status" aria-live="polite"><i aria-hidden="true" />{saveState === "saving" ? "Saving…" : `Saved · ${storageLabel}`}</span>
+        <button type="button" className={`tb-icon-btn${drawerOpen ? " is-on" : ""}`} aria-pressed={drawerOpen} aria-label="Brain-dump scratchpad" title="Brain-dump scratchpad" onClick={() => setDrawerOpen(!drawerOpen)}>
+          <Icon>{ICONS.drawer}</Icon>{board.scratchpad.length > 0 && <b className="tb-badge">{board.scratchpad.length}</b>}
+        </button>
       </div>
 
       {/* tool dock (bottom-centre) */}

@@ -523,6 +523,8 @@ export default function DesktopAppHeader({
   const activeWorkspaceTab = canvasTabs.find((tab) => tab.id === activeCanvasId);
   const activeIsTodoTab = Boolean(activeWorkspaceTab?.isTodoTab);
   const activeIsSystemDesignTab = activeWorkspaceTab?.type === "system-design";
+  // The Thinking Board has its own zoom pill (bottom-left), so the header's Excalidraw zoom reset would be a second, dead control.
+  const activeIsThinkingTab = activeWorkspaceTab?.type === "thinking" || activeWorkspaceTab?.mode === "thinking";
   const activeCanvasTabName = activeWorkspaceTab?.name || currentDocumentName;
   const [documentNameDraft, setDocumentNameDraft] = useState(activeCanvasTabName);
   const cancelDocumentRenameRef = useRef(false);
@@ -1284,7 +1286,7 @@ export default function DesktopAppHeader({
 
       <div className="desktop-app-top-controls">
         <DeveloperModeTrigger onClick={() => { setOpenMenu(null); onBeforeOpenPanel?.(); onOpenByodbModal?.(); }} />
-        {!activeIsTodoTab && canvasApi && (
+        {!activeIsTodoTab && !activeIsThinkingTab && canvasApi && (
           <CanvasZoomControl
             api={canvasApi}
             onReset={() => executeCommand(commandMap.get("view.reset-zoom"))}

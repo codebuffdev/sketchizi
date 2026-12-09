@@ -7,7 +7,7 @@
 /**
  * @typedef {"note"|"question"|"insight"|"hypothesis"} SemanticType
  * @typedef {{ id: string, type: SemanticType, title: string, body: string, tags: string[], x: number, y: number,
- *   width: number, height: number, clusterId: string|null, createdAt: string, updatedAt: string }} ThinkingCard
+ *   width: number, height: number, color: string|null, clusterId: string|null, createdAt: string, updatedAt: string }} ThinkingCard
  * @typedef {{ id: string, sourceId: string, targetId: string, label: string }} ThinkingEdge
  * @typedef {{ id: string, title: string, color: "slate"|"teal"|"amber"|"indigo", x: number, y: number,
  *   width: number, height: number }} ThinkingCluster
@@ -68,6 +68,14 @@ const finite = (value, fallback) => (Number.isFinite(value) ? value : fallback);
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const text = (value, max) => (typeof value === "string" ? value.slice(0, max) : "");
 
+/** "#abc", "ABCDEF" or "#AABBCC" become "#aabbcc"; anything else is null. Used for per-card custom colours. */
+export function normalizeHexColor(value) {
+  const match = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(value ?? "").trim());
+  if (!match) return null;
+  const hex = match[1].length === 3 ? [...match[1]].map((ch) => ch + ch).join("") : match[1];
+  return `#${hex.toLowerCase()}`;
+}
+
 export function normalizeTag(raw) {
   return String(raw ?? "").trim().replace(/^#+/, "").toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 32);
 }
@@ -102,6 +110,7 @@ function normalizeCard(raw, now) {
     y: finite(raw.y, 0),
     width: clamp(finite(raw.width, DEFAULT_CARD_WIDTH), MIN_CARD_WIDTH, MAX_CARD_WIDTH),
     height: Math.max(48, finite(raw.height, DEFAULT_CARD_HEIGHT)),
+    color: normalizeHexColor(raw.color),
     clusterId: typeof raw.clusterId === "string" ? raw.clusterId : null,
     createdAt: typeof raw.createdAt === "string" ? raw.createdAt : isoNow(now),
     updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : isoNow(now),
@@ -361,6 +370,7 @@ export function addCard(board, input = {}, now = Date.now()) {
     y: spot.y,
     width,
     height,
+    color: normalizeHexColor(input.color),
     clusterId: null,
     createdAt: isoNow(now),
     updatedAt: isoNow(now),
@@ -375,10 +385,12 @@ export function updateCard(board, cardId, patch, now = Date.now()) {
     if (card.id !== cardId) return card;
     const next = { ...card, ...patch };
     if (patch.type !== undefined && !SEMANTIC_TYPE_IDS.includes(patch.type)) next.type = card.type;
+    // A custom colour overrides the type colour; null / "" clears it, an unparseable value is ignored.
+    if (patch.color !== undefined) next.color = patch.color === null || patch.color === "" ? null : (normalizeHexColor(patch.color) ?? card.color ?? null);
     if (patch.tags !== undefined) next.tags = [...new Set((patch.tags || []).map(normalizeTag).filter(Boolean))].slice(0, 12);
     if (patch.width !== undefined) next.width = clamp(finite(patch.width, card.width), MIN_CARD_WIDTH, MAX_CARD_WIDTH);
     if (patch.height !== undefined) next.height = Math.max(48, finite(patch.height, card.height));
-    const same = Object.keys(next).every((key) => (Array.isArray(next[key]) ? next[key].join("\u0000") === card[key].join("\u0000") : next[key] === card[key]));
+    const same = Object.keys(next).every((key) => (Array.isArray(next[key]) ? next[key].join("\u0000") === card[key].join("\u0000") : (next[key] ?? null) === (card[key] ?? null)));
     if (same) return card;
     changed = true;
     // Measured height changes come from the view, not from the person, so they must not bump updatedAt.
