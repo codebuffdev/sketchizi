@@ -370,6 +370,7 @@ function App() {
     keepCloudLocalOnly,
     saveDrawingToCloud,
     queueSketchSave,
+    saveThinkingBoardToCloud,
     saveCloudDiagramNow,
     navigateToChapter,
     fileManagerBridgeRef,
@@ -1980,6 +1981,21 @@ function App() {
     ? canvasTabs.find((tab) => tab.id === activeCanvasId && getWorkspaceTabMode(tab) === "thinking") || null
     : null;
   const isThinkingTabActive = Boolean(activeThinkingTab);
+  // Thinking Board edits live on the tab, so push them to the active cloud session (Postgres / Neon / remote) here.
+  const thinkingBoardForSave = activeThinkingTab?.thinkingBoard || null;
+  const thinkingBoardSaveTabId = activeThinkingTab?.id || "";
+  const lastThinkingSavedRef = useRef(null);
+  useEffect(() => {
+    if (!thinkingBoardForSave) return;
+    // First run after switching to a board only records it; saving starts with the next real edit.
+    if (lastThinkingSavedRef.current?.tabId !== thinkingBoardSaveTabId) {
+      lastThinkingSavedRef.current = { tabId: thinkingBoardSaveTabId, board: thinkingBoardForSave };
+      return;
+    }
+    if (lastThinkingSavedRef.current.board === thinkingBoardForSave) return;
+    lastThinkingSavedRef.current = { tabId: thinkingBoardSaveTabId, board: thinkingBoardForSave };
+    saveThinkingBoardToCloud(thinkingBoardSaveTabId, thinkingBoardForSave);
+  }, [thinkingBoardForSave, thinkingBoardSaveTabId, saveThinkingBoardToCloud]);
   const isTodoTabActiveRef = useRef(false);
   const toggleAiAskRef = useRef(toggleAiAsk);
   toggleAiAskRef.current = toggleAiAsk;

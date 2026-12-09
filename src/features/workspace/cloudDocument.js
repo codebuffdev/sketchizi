@@ -1,5 +1,5 @@
 import { putCachedFiles } from "./binaryFileCache.js";
-import { withTabModeExtension } from "./cloudTabMode.js";
+import { withTabModeExtension, isThinkingTab } from "./cloudTabMode.js";
 const EMPTY_CANVAS_MESSAGE = "This canvas is empty. Add at least one element before saving to Cloud Workspace.";
 
 // Excalidraw appState contains runtime-only values (for example, collaborators
@@ -39,6 +39,9 @@ export function createCloudDocument({
     ? elements
     : (api.getSceneElements?.() || []);
   const liveElements = sourceElements.filter((element) => element && !element.isDeleted);
+
+  // A Thinking Board keeps its content on the tab, so an empty Excalidraw scene is expected, not an error.
+  if (isThinkingTab(tab)) allowEmpty = true;
 
   if (!allowEmpty && liveElements.length === 0) {
     throw new Error(EMPTY_CANVAS_MESSAGE);

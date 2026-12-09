@@ -9,6 +9,8 @@ export const CLOUD_TAB_MODE_KEY = "sketchiziWorkspace";
 export const STORYBOARD_TAB_MODE = "frames"; // stored value; the UI label is "Storyboards"
 
 const STORYBOARD_ALIASES = new Set(["frames", "storyboards", "storyboard"]);
+export const THINKING_TAB_MODE = "thinking";
+const THINKING_BOARD_KEY = "thinkingBoard";
 const PAGE_MARKER = "sketchiziPage";
 const FRAME_ORDER_KEY = "frameOrder";
 
@@ -23,6 +25,11 @@ export function isStoryboardTab(tab) {
   return Boolean(normalizeStoryboardMode(tab?.type) || normalizeStoryboardMode(tab?.mode));
 }
 
+/** True for a Thinking Board tab (its content is DOM data on the tab, not Excalidraw elements). */
+export function isThinkingTab(tab) {
+  return tab?.type === THINKING_TAB_MODE || tab?.mode === THINKING_TAB_MODE;
+}
+
 /**
  * Returns `extensions` with the tab mode recorded. Non-storyboard tabs are returned untouched
  * (never adding keys to existing Infinity/Pages/System Design documents), and a stale marker is
@@ -31,6 +38,17 @@ export function isStoryboardTab(tab) {
 export function withTabModeExtension(extensions, tab) {
   const base = extensions && typeof extensions === "object" && !Array.isArray(extensions) ? extensions : {};
   const existing = base[CLOUD_TAB_MODE_KEY];
+  if (isThinkingTab(tab)) {
+    // The board itself rides in the extensions (stored verbatim by every storage target).
+    return {
+      ...base,
+      [CLOUD_TAB_MODE_KEY]: {
+        ...(existing && typeof existing === "object" ? existing : {}),
+        tabMode: THINKING_TAB_MODE,
+        ...(tab.thinkingBoard ? { [THINKING_BOARD_KEY]: tab.thinkingBoard } : {}),
+      },
+    };
+  }
   if (isStoryboardTab(tab)) {
     return { ...base, [CLOUD_TAB_MODE_KEY]: { ...(existing && typeof existing === "object" ? existing : {}), tabMode: STORYBOARD_TAB_MODE } };
   }
@@ -54,6 +72,7 @@ const isLiveBoardFrame = (element) =>
  * Returns "frames" or "" (leave the tab as a normal canvas).
  */
 export function resolveCloudTabMode(document) {
+  if (document?.extensions?.[CLOUD_TAB_MODE_KEY]?.tabMode === THINKING_TAB_MODE) return THINKING_TAB_MODE;
   const marked = normalizeStoryboardMode(document?.extensions?.[CLOUD_TAB_MODE_KEY]?.tabMode);
   if (marked) return marked;
   const elements = Array.isArray(document?.elements) ? document.elements : [];
@@ -63,7 +82,11 @@ export function resolveCloudTabMode(document) {
 }
 
 /** Tab fields to merge when a loaded document resolves to a mode; empty object otherwise. */
-export function tabPatchForMode(mode) {
+export function tabPatchForMode(mode, document = null) {
+  if (mode === THINKING_TAB_MODE) {
+    const board = document?.extensions?.[CLOUD_TAB_MODE_KEY]?.[THINKING_BOARD_KEY];
+    return { type: THINKING_TAB_MODE, mode: THINKING_TAB_MODE, ...(board ? { thinkingBoard: board } : {}) };
+  }
   const normalized = normalizeStoryboardMode(mode);
   return normalized ? { type: normalized, mode: normalized } : {};
 }

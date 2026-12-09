@@ -247,6 +247,47 @@ export function useDocumentPersistence({
     saveCanvasTabs(updatedTabs).catch(() => {});
   }, [showToast, askCloudOptimize, closeCloudOptimize]);
 
+  // Thinking Board edits never touch the Excalidraw scene, so the scene-driven autosave above never fires for
+  // them. This saves the board (carried in document.extensions) to the active cloud session, debounced.
+  const thinkingSaveTimerRef = useRef(null);
+  const saveThinkingBoardToCloud = useCallback((tabId, board) => {
+    if (!board || !cloudSessionRef.current.active || cloudDetachedRef.current) return;
+    const session = cloudSessionRef.current;
+    if (thinkingSaveTimerRef.current) window.clearTimeout(thinkingSaveTimerRef.current);
+    setCloudSaveState((current) => (current.state === "pending" && !current.error ? current : { ...current, state: "pending", error: "" }));
+    thinkingSaveTimerRef.current = window.setTimeout(() => {
+      thinkingSaveTimerRef.current = null;
+      if (!isActiveCloudSession(session, cloudSessionRef.current)) return;
+      const api = apiRef.current;
+      const tab = canvasTabsRef.current.find((item) => item.id === tabId);
+      if (!api || !tab) return;
+      let document;
+      try {
+        document = createCloudDocument({ api, elements: [], appState: api.getAppState?.() || {}, metadata: documentMetadataRef.current, tab: { ...tab, thinkingBoard: board } });
+      } catch (error) {
+        setCloudSaveState({ state: "error", error: error.message || "Could not save this Thinking Board.", retryable: false, retryAt: 0 });
+        return;
+      }
+      setCloudSaveState((current) => ({ ...current, state: "saving", error: "" }));
+      cloudSaveQueueRef.current = cloudSaveQueueRef.current.catch(() => {}).then(async () => {
+        if (!isActiveCloudSession(session, cloudSessionRef.current)) return;
+        const registry = cloudRevisionRegistryRef.current;
+        const revision = registry.effective(session.diagramId, session.revision);
+        const result = await workspaceClient.saveDiagram(session.diagramId, revision, { ...document, activityHistory: chapterActivityStore.historyForSave(session.diagramId), activityUpdatedAt: chapterActivityStore.updatedAtForSave(session.diagramId) });
+        const savedRevision = result && result.revision !== undefined && result.revision !== null
+          ? result.revision
+          : (typeof revision === "number" ? revision + 1 : revision);
+        registry.note(session.diagramId, savedRevision);
+        session.revision = savedRevision;
+        if (!isActiveCloudSession(session, cloudSessionRef.current)) return;
+        setCloudSaveState({ state: "saved", error: "", lastSavedAt: Date.now() });
+      }).catch((error) => {
+        if (!isActiveCloudSession(session, cloudSessionRef.current)) return;
+        setCloudSaveState({ state: "error", error: error?.message || "Could not save this Thinking Board.", retryable: isRetryableSaveError(error), retryAt: 0 });
+      });
+    }, 900);
+  }, [apiRef, canvasTabsRef]);
+
   const queueSketchSave = useCallback((elements, appState) => {
     if (!cloudSessionRef.current.active || cloudDetachedRef.current) {
       queueLocalSketchSave(elements, appState);
@@ -461,15 +502,25 @@ export function useDocumentPersistence({
   const saveCloudDiagramNow = useCallback(() => {
     const api = apiRef.current;
     if (!cloudSessionRef.current.active || !api) return;
+    const activeTabNow = canvasTabsRef.current.find((tab) => tab.id === activeCanvasIdRef.current);
+    if (activeTabNow && (activeTabNow.type === "thinking" || activeTabNow.mode === "thinking")) {
+      saveThinkingBoardToCloud(activeTabNow.id, activeTabNow.thinkingBoard);
+      return;
+    }
     cloudManualSaveRequestedRef.current = true;
     cloudFlushImmediatelyRef.current = true;
     queueSketchSave(api.getSceneElements?.() || [], api.getAppState?.() || {});
     cloudFlushImmediatelyRef.current = false;
-  }, [apiRef, cloudDiagramId, queueSketchSave]);
+  }, [apiRef, cloudDiagramId, queueSketchSave, saveThinkingBoardToCloud]);
 
   retryCloudSaveRef.current = () => {
     const api = apiRef.current;
     if (!api || !cloudSessionRef.current.active || cloudDetachedRef.current) return;
+    const retryTab = canvasTabsRef.current.find((tab) => tab.id === activeCanvasIdRef.current);
+    if (retryTab && (retryTab.type === "thinking" || retryTab.mode === "thinking")) {
+      saveThinkingBoardToCloud(retryTab.id, retryTab.thinkingBoard);
+      return;
+    }
     cloudFlushImmediatelyRef.current = true;
     queueSketchSave(api.getSceneElementsIncludingDeleted?.() || api.getSceneElements?.() || [], api.getAppState?.() || {});
     cloudFlushImmediatelyRef.current = false;
@@ -551,7 +602,7 @@ export function useDocumentPersistence({
       const format = document.format || diagram.format || "excalidraw";
       // A Storyboards board reopens as Storyboards (not a plain canvas): the mode is read from the
       // document's extensions, with a frameOrder heuristic for boards saved before the marker existed.
-      const tabModePatch = tabPatchForMode(resolveCloudTabMode(document));
+      const tabModePatch = tabPatchForMode(resolveCloudTabMode(document), document);
       const session = {
         active: true,
         diagramId: diagram.id || cloudDiagramId,
@@ -736,6 +787,7 @@ export function useDocumentPersistence({
     keepCloudLocalOnly,
     saveDrawingToCloud,
     queueSketchSave,
+    saveThinkingBoardToCloud,
     saveCloudDiagramNow,
     navigateToChapter,
     fileManagerBridgeRef,
