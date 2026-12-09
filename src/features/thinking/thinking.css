@@ -1,3 +1,10 @@
+/* src/styles.css forces a 2px outline + a second ring on every focused textarea with !important. These boxes sit inside
+   their own focus frame, so cancel it here; the extra specificity wins regardless of stylesheet order. */
+.tb-root .tb-capture-field textarea.tb-capture,
+.tb-root .tb-capture-field textarea.tb-capture:focus,
+.tb-root .tb-capture-field textarea.tb-capture:focus-visible { border: 0; outline: none !important; box-shadow: none !important; background: transparent; border-radius: 0; }
+.tb-root .tb-queue-item textarea.tb-queue-edit:focus,
+.tb-root .tb-queue-item textarea.tb-queue-edit:focus-visible { outline: none !important; box-shadow: none !important; border-radius: 8px; }
 /* Thinking Board. Mode accent is teal and is used for chrome only; card meaning lives in the semantic colours. */
 .tb-root {
   --tb-accent: #2dd4bf;
@@ -285,7 +292,7 @@
 
 /* ---- brain-dump drawer ---- */
 .tb-drawer {
-  position: absolute; z-index: 35; right: var(--tb-right); top: calc(var(--tb-top) + 48px); bottom: 72px; width: 372px; max-width: calc(100% - 24px); display: flex; flex-direction: column; gap: 12px; padding: 16px;
+  position: absolute; z-index: 35; right: var(--tb-right); top: calc(var(--tb-top) + 48px); bottom: auto; max-height: calc(100% - var(--tb-top) - 48px - 72px); width: 372px; max-width: calc(100% - 24px); display: flex; flex-direction: column; gap: 12px; padding: 16px;
   border: 1px solid var(--tb-border-strong); border-radius: 16px; background: var(--tb-surface); box-shadow: var(--tb-shadow);
   transform: translateX(calc(100% + var(--tb-right) + 12px)); visibility: hidden; transition: transform 0.2s ease, visibility 0s linear 0.2s;
 }
@@ -350,7 +357,7 @@
 .tb-queue-edit { width: 100%; padding: 6px 8px; resize: vertical; border: 1px solid var(--tb-accent); border-radius: 8px; background: var(--tb-surface-2); font-size: 13.5px; line-height: 1.45; }
 .tb-queue-edit:focus { outline: none; }
 .tb-queue-foot { display: flex; align-items: center; gap: 6px; }
-.tb-queue-types { display: flex; gap: 2px; min-width: 0; margin-left: -6px; }
+.tb-queue-types { display: flex; gap: 2px; min-width: 0; }
 .tb-queue-actions { margin-left: auto; display: flex; gap: 2px; opacity: 0; transition: opacity 0.12s ease; }
 .tb-queue-item:hover .tb-queue-actions, .tb-queue-item:focus-within .tb-queue-actions { opacity: 1; }
 @media (hover: none) { .tb-queue-actions { opacity: 1; } }
@@ -366,13 +373,13 @@
 .tb-prompt:hover { border-style: solid; border-color: var(--tb-accent); color: var(--tb-text); background: color-mix(in srgb, var(--tb-accent) 8%, transparent); }
 
 /* summary + board outline: takes whatever height the queue leaves */
-.tb-drawer-foot { flex: 1 1 0; min-height: 150px; display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--tb-border); }
+.tb-drawer-foot { flex: 0 1 auto; min-height: 96px; display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--tb-border); }
 .tb-drawer-foot-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .tb-drawer-stats { display: flex; gap: 12px; }
 .tb-drawer-stats span { display: inline-flex; align-items: center; gap: 5px; }
 .tb-drawer-stats i { width: 7px; height: 7px; border-radius: 50%; background: var(--chip); }
 .tb-drawer-stats b { font: 600 12px var(--tb-mono); }
-.tb-outline { flex: 1; min-height: 0; margin: 0; padding: 0 4px 0 0; overflow-y: auto; list-style: none; display: flex; flex-direction: column; gap: 1px; scrollbar-width: thin; scrollbar-color: var(--tb-border-strong) transparent; }
+.tb-outline { flex: 1 1 auto; min-height: 0; max-height: 220px; margin: 0; padding: 0 4px 0 0; overflow-y: auto; list-style: none; display: flex; flex-direction: column; gap: 1px; scrollbar-width: thin; scrollbar-color: var(--tb-border-strong) transparent; }
 .tb-outline::-webkit-scrollbar { width: 6px; }
 .tb-outline::-webkit-scrollbar-thumb { border-radius: 3px; background: var(--tb-border-strong); }
 .tb-outline-row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--tb-text); font-size: 12.5px; text-align: left; }
@@ -380,7 +387,7 @@
 .tb-outline-row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tb-outline-row:hover { background: var(--tb-surface-2); }
 .tb-outline-row.is-on { background: color-mix(in srgb, var(--chip) 14%, transparent); font-weight: 600; }
-.tb-outline-empty { flex: 1; margin: 0; padding: 12px; border: 1px dashed var(--tb-border); border-radius: 10px; color: var(--tb-text-2); font-size: 12px; line-height: 1.5; }
+.tb-outline-empty { flex: none; margin: 0; padding: 12px; border: 1px dashed var(--tb-border); border-radius: 10px; color: var(--tb-text-2); font-size: 12px; line-height: 1.5; }
 .tb-drawer-foot .tb-open-chip { flex: none; align-self: flex-start; }
 
 @media (max-width: 1000px) {
