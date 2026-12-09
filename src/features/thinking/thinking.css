@@ -321,3 +321,5 @@
 @media (min-width: 1001px) {
   .app.is-thinking-active .tb-status { right: calc(var(--tb-right) + 48px); }
 }
+
+.tb-dock-sep { width: 1px; align-self: stretch; margin: 6px 2px; background: var(--tb-border, rgba(255,255,255,0.1)); }

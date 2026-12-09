@@ -12,6 +12,13 @@ const CARD_FLIP_H = 176; // not enough room above the dial for the card: open it
 const CHIP_W = 96;
 const CHIP_H = 36;
 const CHIP_POS_KEY = "sketchizi.taskManager.dialChipPos";
+// "Closed" must outlive this component: a new app tab/window mounts a fresh dial, and the timer (with its task)
+// is persisted in the shared task store, so a dial the user closed would otherwise pop back up there.
+const DISMISSED_KEY = "sketchizi.taskManager.dialDismissed";
+const readDismissed = () => { try { return localStorage.getItem(DISMISSED_KEY) || ""; } catch { return ""; } };
+const writeDismissed = (taskId) => {
+  try { if (taskId) localStorage.setItem(DISMISSED_KEY, taskId); else localStorage.removeItem(DISMISSED_KEY); } catch { /* ignore */ }
+};
 const CHIP_PATH = "M48 1H78A17 17 0 0 1 78 35H18A17 17 0 0 1 18 1H48Z"; // pill perimeter, starts top-centre, runs clockwise
 
 const clampChip = (x, y) => ({
@@ -76,7 +83,7 @@ export default function FloatingTimerDial({ isDarkTheme = false, onOpenTask = nu
   const [dragging, setDragging] = useState(false);
   const [touchOpen, setTouchOpen] = useState(false);
   const [minimized, setMinimized] = useState(false);
-  const [closed, setClosed] = useState(false);
+  const [dismissedId, setDismissedId] = useState(() => (typeof window === "undefined" ? "" : readDismissed()));
   const [chipPos, setChipPos] = useState(() => (typeof window === "undefined" ? { x: 0, y: 0 } : readChipPos()));
   const [chipDragging, setChipDragging] = useState(false);
   const chipDrag = useRef(null);
@@ -99,8 +106,20 @@ export default function FloatingTimerDial({ isDarkTheme = false, onOpenTask = nu
   }, []);
   useEffect(() => () => clearTimeout(touchTimer.current), []);
   // A different task taking over the timer, or the timer starting again, brings the full dial back.
-  useEffect(() => { setMinimized(false); setClosed(false); }, [timer.taskId]);
-  useEffect(() => { if (timer.running) setClosed(false); }, [timer.running]);
+  // (A different task is never "dismissed", so it shows by itself; only a restart of the dismissed task clears it.)
+  useEffect(() => { setMinimized(false); }, [timer.taskId]);
+  useEffect(() => {
+    if (!timer.running) return;
+    writeDismissed("");
+    setDismissedId("");
+  }, [timer.running]);
+  // Closing the dial in one tab/window hides it in the others too.
+  useEffect(() => {
+    const onStorage = (event) => { if (event.key === DISMISSED_KEY || event.key === null) setDismissedId(readDismissed()); };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+  const closed = Boolean(task) && dismissedId === task.id && !timer.running;
 
   const onPointerDown = (event) => {
     if (event.button !== undefined && event.button !== 0) return;
@@ -188,7 +207,7 @@ export default function FloatingTimerDial({ isDarkTheme = false, onOpenTask = nu
   const placement = pos.y >= CARD_FLIP_H + EDGE ? "above" : "below";
   // Centre the card on the dial, then keep it inside the viewport; the caret keeps pointing at the dial.
   const cardLeft = Math.min(Math.max(EDGE - pos.x, (DIAL - CARD_W) / 2), viewportW - EDGE - CARD_W - pos.x);
-  const closeTimer = () => { taskActions.pauseTimer(); setClosed(true); };
+  const closeTimer = () => { taskActions.pauseTimer(); writeDismissed(task.id); setDismissedId(task.id); };
 
   return (
     <div

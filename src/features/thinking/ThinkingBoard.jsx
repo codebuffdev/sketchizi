@@ -217,7 +217,7 @@ export default function ThinkingBoard({
   const [dragging, setDragging] = useState(false);
   const [panning, setPanning] = useState(false);
   const [notice, setNotice] = useState("");
-  const [saveState, setSaveState] = useState("saved");
+  const [, setSaveState] = useState("saved");
   const [, setHistoryTick] = useState(0);
 
   const stageRef = useRef(null);
@@ -965,17 +965,13 @@ export default function ThinkingBoard({
         <button type="button" className="tb-icon-btn" onClick={() => zoomBy(1.2)} disabled={view.zoom >= MAX_ZOOM} aria-label="Zoom in"><Icon size={15}>{ICONS.plus}</Icon></button>
       </div>
 
-      {/* status cluster (bottom-right): open questions, save state, brain-dump toggle */}
+      {/* status cluster (bottom-right): open questions. Save state lives in the tab; the scratchpad toggle is in the dock. */}
       <div className="tb-status" role="group" aria-label="Board status">
         {openQuestions.length > 0 && (
           <button type="button" className="tb-open-chip" onClick={nextOpenQuestion} title="Jump to the next question with no insight or hypothesis linked">
             {openQuestions.length} open {openQuestions.length === 1 ? "question" : "questions"}
           </button>
         )}
-        <span className={`tb-sync is-${saveState}`} role="status" aria-live="polite"><i aria-hidden="true" />{saveState === "saving" ? "Saving…" : `Saved · ${storageLabel}`}</span>
-        <button type="button" className={`tb-icon-btn${drawerOpen ? " is-on" : ""}`} aria-pressed={drawerOpen} aria-label="Brain-dump scratchpad" title="Brain-dump scratchpad" onClick={() => setDrawerOpen(!drawerOpen)}>
-          <Icon>{ICONS.drawer}</Icon>{board.scratchpad.length > 0 && <b className="tb-badge">{board.scratchpad.length}</b>}
-        </button>
       </div>
 
       {/* tool dock (bottom-centre) */}
@@ -984,6 +980,10 @@ export default function ThinkingBoard({
         <button type="button" className="tb-dock-btn" title="New card (N)" onClick={newCardAtCenter}><Icon>{ICONS.card}</Icon><kbd>N</kbd></button>
         <button type="button" className="tb-dock-btn" title="New cluster (C)" onClick={newClusterAtCenter}><Icon>{ICONS.cluster}</Icon><kbd>C</kbd></button>
         <button type="button" className={`tb-dock-btn${tool === "connect" ? " is-on" : ""}`} aria-pressed={tool === "connect"} title="Connect cards (L)" onClick={() => setTool(tool === "connect" ? "select" : "connect")}><Icon>{ICONS.connect}</Icon><kbd>L</kbd></button>
+        <span className="tb-dock-sep" aria-hidden="true" />
+        <button type="button" className={`tb-dock-btn${drawerOpen ? " is-on" : ""}`} aria-pressed={drawerOpen} aria-label="Brain-dump scratchpad" title="Brain-dump scratchpad" onClick={() => setDrawerOpen(!drawerOpen)}>
+          <Icon>{ICONS.drawer}</Icon>{board.scratchpad.length > 0 && <b className="tb-badge">{board.scratchpad.length}</b>}
+        </button>
       </div>
 
       {/* brain-dump drawer */}
