@@ -36,13 +36,17 @@ public class CorsConfig {
     UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
     source.registerCorsConfiguration("/**", cfg);
     FilterRegistrationBean<CorsFilter> bean = new FilterRegistrationBean<>(new CorsFilter(source));
-    bean.setOrder(Ordered.HIGHEST_PRECEDENCE);
+    // Must run AFTER the private-network filter below: on a valid preflight Spring's CorsFilter writes the
+    // response and returns WITHOUT calling the rest of the chain, so a filter ordered after it never runs.
+    bean.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
     return bean;
   }
 
   /**
    * Chrome's Private Network Access: a public HTTPS page calling http://localhost sends a preflight with
    * Access-Control-Request-Private-Network and requires this header back.
+   * Ordered BEFORE the CorsFilter (see above); otherwise the header is never sent and every save (PUT/POST with
+   * custom headers, so always preflighted) fails in the browser with "Failed to fetch".
    */
   @Bean
   public FilterRegistrationBean<OncePerRequestFilter> privateNetworkFilter() {
@@ -58,7 +62,7 @@ public class CorsConfig {
       }
     };
     FilterRegistrationBean<OncePerRequestFilter> bean = new FilterRegistrationBean<>(filter);
-    bean.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
+    bean.setOrder(Ordered.HIGHEST_PRECEDENCE);
     return bean;
   }
 }

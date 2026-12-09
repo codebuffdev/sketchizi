@@ -66,7 +66,7 @@ function unreachableCustomTarget(error, target) {
   const where = target.url || "the hosted Postgres proxy";
   const origin = typeof window !== "undefined" ? window.location?.origin : "";
   const failure = new TypeError(
-    `Could not reach ${where}. Check that the sidecar is running and that its CORS settings allow ${origin || "this page's origin"}.`,
+    `Could not reach ${where}. Check that the sidecar is running and that its CORS settings allow ${origin || "this page's origin"}. If it is running, Chrome/Edge may be blocking this site from reaching localhost: allow "Apps on device" (Local network access) in Site settings, then reload.`,
   );
   failure.code = "byodb_unreachable";
   failure.cause = error;
