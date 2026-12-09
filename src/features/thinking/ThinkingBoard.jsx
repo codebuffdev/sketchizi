@@ -12,6 +12,13 @@ import "./thinking.css";
 const SAVE_DEBOUNCE_MS = 400;
 const LINK_DRAG_THRESHOLD = 24;
 const DRAWER_WIDTH = 372;
+const THINKING_PROMPTS = [
+  "What am I assuming here?",
+  "What would prove this wrong?",
+  "What is the smallest next step?",
+  "Who is affected, and how?",
+  "What am I avoiding?",
+];
 const MOD_LABEL = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || "") ? "⌘" : "Ctrl";
 const TOP_INSET = 112; // top bar (60px offset + ~40px bar) plus breathing room: new and fitted content stays below it
 const BOTTOM_INSET = 84; // zoom pill / tool dock row
@@ -745,6 +752,7 @@ export default function ThinkingBoard({
   const [queueFilter, setQueueFilter] = useState("all");
   const queueCounts = useMemo(() => board.scratchpad.reduce((acc, item) => { const t = scratchType(item); acc[t] = (acc[t] || 0) + 1; return acc; }, {}), [board.scratchpad]);
   const visibleQueue = useMemo(() => (queueFilter === "all" ? board.scratchpad : board.scratchpad.filter((item) => scratchType(item) === queueFilter)), [board.scratchpad, queueFilter]);
+  const boardOutline = useMemo(() => [...board.cards].sort((a, b) => a.y - b.y || a.x - b.x), [board.cards]);
   const typeCounts = useMemo(() => board.cards.reduce((acc, card) => { acc[card.type] = (acc[card.type] || 0) + 1; return acc; }, {}), [board.cards]);
   const openQuestions = useMemo(() => unresolvedQuestions(board), [board.cards, board.edges]); // eslint-disable-line react-hooks/exhaustive-deps
   const openIds = useMemo(() => new Set(openQuestions.map((card) => card.id)), [openQuestions]);
@@ -1059,6 +1067,16 @@ export default function ThinkingBoard({
             />
           ))}
         </ul>
+        {board.scratchpad.length <= 2 && (
+          <div className="tb-prompts">
+            <h3>Need a nudge?</h3>
+            <div>
+              {THINKING_PROMPTS.map((prompt) => (
+                <button key={prompt} type="button" className="tb-prompt" title="Add to the queue" onClick={() => commit((b) => addScratch(b, prompt, Date.now(), "question"))}>{prompt}</button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="tb-drawer-foot" aria-label="Board summary">
           <div className="tb-drawer-foot-row">
             <h3>On the board</h3>
@@ -1070,6 +1088,19 @@ export default function ThinkingBoard({
               ))}
             </div>
           </div>
+          {boardOutline.length === 0 ? (
+            <p className="tb-outline-empty">Nothing on the board yet. Cards you place show up here, and clicking one jumps to it.</p>
+          ) : (
+            <ul className="tb-outline">
+              {boardOutline.map((card) => (
+                <li key={card.id}>
+                  <button type="button" className={`tb-outline-row${selected.includes(card.id) ? " is-on" : ""}`} style={{ "--chip": SEMANTIC_TYPES[card.type]?.color || "#64748B" }} onClick={() => focusCard(card)} title={card.title || "Untitled"}>
+                    <i aria-hidden="true" /><span>{card.title || "Untitled"}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
           {openQuestions.length > 0 && <button type="button" className="tb-open-chip" onClick={nextOpenQuestion}>{openQuestions.length} open {openQuestions.length === 1 ? "question" : "questions"} · jump to next →</button>}
         </div>
       </aside>
