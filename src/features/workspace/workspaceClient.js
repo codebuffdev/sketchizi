@@ -1,7 +1,7 @@
 const PREFIX = "/api/workspace";
 import { clearCsrfTokenCache, getCsrfHeaders, isCsrfRejection } from "../auth/csrfClient.js";
 import { describeDiagramLimitError } from "./diagramLimit.js";
-import { CLOUD_PROVIDER_KEY, getStorageEpoch, resolveRemoteTarget, trackPendingWrite } from "../../services/storage/storageTargets.js";
+import { CLOUD_PROVIDER_KEY, STORAGE_MODES, getStorageEpoch, getTargetHealth, resolveRemoteTarget, setTargetHealth, trackPendingWrite } from "../../services/storage/storageTargets.js";
 import { StorageEpochChangedError, assertOwnedBy, parseWorkspacePath, registerResponseOwners } from "./diagramOwnership.js";
 import { getOfflineLayer } from "../offline/runtime.js";
 
@@ -53,6 +53,30 @@ function requestFailure(error, fallback) {
     return timeoutError;
   }
   return error instanceof Error ? error : new Error(fallback);
+}
+
+/**
+ * A browser-level fetch failure ("Failed to fetch") reaches here for a stopped sidecar, a wrong URL, a blocked
+ * CORS preflight or a dropped connection, and the browser reports all of them identically. The raw message tells
+ * the person nothing, so it is replaced with what to check. The error stays a TypeError, and gets the
+ * `byodb_unreachable` code the retry classifiers already look for, so saves keep retrying instead of failing.
+ */
+function unreachableCustomTarget(error, target) {
+  if (error?.code === "workspace_timeout") return error;
+  const where = target.url || "the hosted Postgres proxy";
+  const origin = typeof window !== "undefined" ? window.location?.origin : "";
+  const failure = new TypeError(
+    `Could not reach ${where}. Check that the sidecar is running and that its CORS settings allow ${origin || "this page's origin"}.`,
+  );
+  failure.code = "byodb_unreachable";
+  failure.cause = error;
+  return failure;
+}
+
+/** Records reachability only when it changes, so the header pill reflects real requests without extra re-renders. */
+function noteCustomHealth(status, error = "") {
+  if (getTargetHealth(STORAGE_MODES.CUSTOM).status === status) return;
+  setTargetHealth(STORAGE_MODES.CUSTOM, { status, error });
 }
 
 /** True for timeouts and offline failures, never for HTTP errors. */
@@ -119,8 +143,12 @@ async function performRequest(target, path, { method = "GET", body, headers = {}
         signal: timeoutSignal(timeout),
       });
     } catch (error) {
-      throw requestFailure(error, "Could not reach your Postgres BYODB target. Check your tunnel or database URI.");
+      const failure = unreachableCustomTarget(requestFailure(error, "Could not reach your Postgres BYODB target."), customTarget);
+      if (failure.code === "byodb_unreachable") noteCustomHealth("unavailable", failure.message);
+      throw failure;
     }
+    // Any HTTP response, even an error one, proves the sidecar is reachable from this page.
+    noteCustomHealth("connected");
     if (!response.ok) {
       const payload = await response.json().catch(() => null);
       const baseMessage = payload?.error || `Postgres BYODB request failed (${response.status}).`;

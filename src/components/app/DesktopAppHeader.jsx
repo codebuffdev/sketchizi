@@ -169,6 +169,9 @@ function DeveloperModeIcon() {
 
 function DeveloperModeTrigger({ onClick }) {
   const [mode, setMode] = useState(() => getActiveStorageMode());
+  // Reachability of the Custom Postgres target as seen by real requests; never assumed.
+  const { health } = useStorageTarget();
+  const connection = health.status === "connected" || health.status === "unavailable" || health.status === "checking" ? health.status : "unknown";
   useEffect(() => {
     const sync = () => setMode(getActiveStorageMode());
     window.addEventListener("sketchizi:storage-mode-changed", sync);
@@ -192,13 +195,16 @@ function DeveloperModeTrigger({ onClick }) {
     }
   }
 
+  const connectionNote = connection === "unavailable"
+    ? `Cannot reach the database${health.error ? `: ${health.error}` : "."}`
+    : connection === "connected" ? "Connected" : connection === "checking" ? "Checking connection…" : "Connection not checked yet";
   return (
     <button
       type="button"
       className={`desktop-app-developer-trigger${isDevCustom ? " is-active is-custom_postgres" : ""}`}
       onClick={onClick}
       title={isDevCustom
-        ? `Developer Mode active (${activeLabel}) — click to open the Studio Inspector`
+        ? `Developer Mode active (${activeLabel}) — ${connectionNote}. Click to open the Studio Inspector`
         : "Developer Mode — Studio Inspector"}
       aria-label={isDevCustom ? `Developer Mode active: ${activeLabel}` : "Developer Mode"}
     >
@@ -206,7 +212,7 @@ function DeveloperModeTrigger({ onClick }) {
       {isDevCustom && (
         <>
           <span>{activeLabel}</span>
-          <span className="desktop-app-storage-pill-dot" aria-hidden="true" />
+          <span className={`desktop-app-storage-pill-dot is-${connection}`} aria-hidden="true" />
         </>
       )}
     </button>
