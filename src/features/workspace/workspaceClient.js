@@ -139,6 +139,10 @@ async function performRequest(target, path, { method = "GET", body, headers = {}
     const customHeaders = new Headers({ accept: "application/json", ...headers });
     if (serialized !== undefined) customHeaders.set("content-type", "application/json");
     if (customTarget.dbUri) customHeaders.set("X-Sketchizi-DB-Config", customTarget.dbUri);
+    // A self-hosted sidecar's CORS allowlist rarely includes Idempotency-Key, and one unlisted header makes the browser
+    // block the whole request ("Failed to fetch") while ordinary saves keep working. The same client id already travels
+    // in the request body, so the header is only sent to hosted targets (Cloud Workspace / the hosted Postgres proxy).
+    if (customTarget.url) customHeaders.delete("idempotency-key");
     const isRemoteProxy = !customTarget.url;
     let response;
     try {
@@ -156,9 +160,8 @@ async function performRequest(target, path, { method = "GET", body, headers = {}
         // The browser reports a stopped sidecar and a single blocked/dropped request identically. A cheap GET tells
         // them apart: if the sidecar answers, it is up and THIS request is what failed, so say that instead.
         if (customTarget.url && await sidecarAnswers(customTarget.url)) {
-          failure.message = `The sidecar at ${customTarget.url} is running, but this ${method} ${path} request failed before any response arrived. `
-            + "Common causes: the response was blocked by CORS, the connection was dropped, or the request is larger than the server accepts. "
-            + "Open the browser Network tab, find the red request and check its status. Your changes are kept on this device.";
+          failure.message = `The sidecar at ${customTarget.url} is running, but ${method} ${path} failed before any response arrived `
+            + "(a CORS block, a dropped connection or a request that is too large). Check the red request in the browser Network tab.";
           failure.reachable = true;
           noteCustomHealth("connected");
         } else {

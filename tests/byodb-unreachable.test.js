@@ -81,3 +81,19 @@ test("when the sidecar answers a health GET but the request itself failed, the m
   assert.match(error.message, /sidecar at http:\/\/localhost:8090 is running/);
   assert.equal(getTargetHealth(STORAGE_MODES.CUSTOM).status, "connected");
 });
+
+test("a custom sidecar never receives the Idempotency-Key header (an unlisted CORS header blocks the whole request)", async () => {
+  useCustomSidecar();
+  let seen = null;
+  globalThis.fetch = async (url, init) => { seen = { url: String(url), headers: new Headers(init.headers), body: init.body }; return new Response(JSON.stringify({ id: "d1" }), { status: 201, headers: { "content-type": "application/json" } }); };
+  await workspaceClient.createDiagram({ projectId: "p1", name: "x (conflicted copy)", document: { elements: [] }, clientId: "c-123" });
+  assert.equal(seen.headers.get("idempotency-key"), null);
+  assert.match(seen.body, /"clientId":"c-123"/, "the client id still travels in the body");
+});
+
+test("the 'sidecar is running' message fits the 300-character limit the outbox keeps for lastError", async () => {
+  useCustomSidecar();
+  globalThis.fetch = async (url) => { if (String(url).endsWith("/api/health/db")) return new Response("{}"); throw new TypeError("Failed to fetch"); };
+  const error = await workspaceClient.createDiagram({ projectId: "p1", name: "n", document: {}, clientId: "c" }).then(() => null, (e) => e);
+  assert.ok(error.message.length <= 300, `message is ${error.message.length} chars`);
+});
