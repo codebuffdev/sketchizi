@@ -73,6 +73,14 @@ function unreachableCustomTarget(error, target) {
   return failure;
 }
 
+/** True when the sidecar answers a plain GET (any HTTP status), i.e. it is running and reachable from this page. */
+async function sidecarAnswers(baseUrl) {
+  try {
+    await fetch(`${baseUrl}/api/health/db`, { method: "GET", cache: "no-store", credentials: "omit", signal: timeoutSignal(4000) });
+    return true;
+  } catch { return false; }
+}
+
 /** Records reachability only when it changes, so the header pill reflects real requests without extra re-renders. */
 function noteCustomHealth(status, error = "") {
   if (getTargetHealth(STORAGE_MODES.CUSTOM).status === status) return;
@@ -144,7 +152,19 @@ async function performRequest(target, path, { method = "GET", body, headers = {}
       });
     } catch (error) {
       const failure = unreachableCustomTarget(requestFailure(error, "Could not reach your Postgres BYODB target."), customTarget);
-      if (failure.code === "byodb_unreachable") noteCustomHealth("unavailable", failure.message);
+      if (failure.code === "byodb_unreachable") {
+        // The browser reports a stopped sidecar and a single blocked/dropped request identically. A cheap GET tells
+        // them apart: if the sidecar answers, it is up and THIS request is what failed, so say that instead.
+        if (customTarget.url && await sidecarAnswers(customTarget.url)) {
+          failure.message = `The sidecar at ${customTarget.url} is running, but this ${method} ${path} request failed before any response arrived. `
+            + "Common causes: the response was blocked by CORS, the connection was dropped, or the request is larger than the server accepts. "
+            + "Open the browser Network tab, find the red request and check its status. Your changes are kept on this device.";
+          failure.reachable = true;
+          noteCustomHealth("connected");
+        } else {
+          noteCustomHealth("unavailable", failure.message);
+        }
+      }
       throw failure;
     }
     // Any HTTP response, even an error one, proves the sidecar is reachable from this page.

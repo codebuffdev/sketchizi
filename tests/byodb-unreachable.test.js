@@ -67,3 +67,17 @@ test("an HTTP error from the sidecar is not an unreachable error and still marks
   assert.equal(error.status, 500);
   assert.equal(getTargetHealth(STORAGE_MODES.CUSTOM).status, "connected");
 });
+
+test("when the sidecar answers a health GET but the request itself failed, the message says the sidecar is running", async () => {
+  useCustomSidecar();
+  globalThis.fetch = async (url) => {
+    if (String(url).endsWith("/api/health/db")) return new Response("{}", { status: 200 });
+    throw new TypeError("Failed to fetch");
+  };
+  const error = await workspaceClient.listProjects().then(() => null, (e) => e);
+  assert.ok(error, "the request must fail");
+  assert.equal(error.code, "byodb_unreachable", "it must still be retried like any network failure");
+  assert.equal(error.reachable, true);
+  assert.match(error.message, /sidecar at http:\/\/localhost:8090 is running/);
+  assert.equal(getTargetHealth(STORAGE_MODES.CUSTOM).status, "connected");
+});
