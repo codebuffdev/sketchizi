@@ -139,7 +139,7 @@ export function normalizeBoard(raw, now = Date.now()) {
     && e.sourceId !== e.targetId && typeof e.id === "string" && !edgeSeen.has(e.id) && edgeSeen.add(e.id))
     .map((e) => ({ id: e.id, sourceId: e.sourceId, targetId: e.targetId, label: text(e.label, 40) }));
   const scratchpad = (Array.isArray(raw.scratchpad) ? raw.scratchpad : []).filter((i) => i && typeof i.id === "string" && typeof i.text === "string")
-    .map((i) => ({ id: i.id, text: text(i.text, 500), createdAt: typeof i.createdAt === "string" ? i.createdAt : isoNow(now) }));
+    .map((i) => ({ id: i.id, text: text(i.text, 500), createdAt: typeof i.createdAt === "string" ? i.createdAt : isoNow(now), ...(SEMANTIC_TYPES[i.type] ? { type: i.type } : {}) }));
   const clusterIds = new Set(clusters.map((c) => c.id));
   const viewport = raw.viewport && typeof raw.viewport === "object" ? raw.viewport : {};
   return {
@@ -560,11 +560,49 @@ export function spawnSibling(board, cardId, now = Date.now()) {
 // ---------------------------------------------------------------------------------------------------------
 // scratchpad (brain-dump)
 
-export function addScratch(board, raw, now = Date.now()) {
+const SLASH_TYPES = { n: "note", note: "note", q: "question", question: "question", i: "insight", insight: "insight", h: "hypothesis", hypothesis: "hypothesis" };
+
+/** Reads a leading "/q " style tag. Returns the type it names (or null) and the text without the tag. */
+export function parseScratchTag(line) {
+  const match = String(line ?? "").match(/^\s*\/([a-z]+)\s+([\s\S]*)$/i);
+  const type = match ? SLASH_TYPES[match[1].toLowerCase()] : null;
+  return type ? { type, text: match[2] } : { type: null, text: String(line ?? "") };
+}
+
+/** Adds one thought per non-empty line. `type` pre-tags them; a leading "/q " style tag on a line wins over it. */
+export function addScratch(board, raw, now = Date.now(), type = null) {
   const lines = String(raw ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  if (!lines.length) return board;
-  const items = lines.map((line) => ({ id: makeId("s", now), text: text(line, 500), createdAt: isoNow(now) }));
+  const items = lines.map((line) => {
+    const tagged = parseScratchTag(line);
+    const chosen = tagged.type || (SEMANTIC_TYPES[type] ? type : null);
+    return { id: makeId("s", now), text: text(tagged.text.trim(), 500), createdAt: isoNow(now), ...(chosen ? { type: chosen } : {}) };
+  }).filter((item) => item.text);
+  if (!items.length) return board;
   return touch({ ...board, scratchpad: [...board.scratchpad, ...items] }, now);
+}
+
+/** Edits a queued thought's text and/or type (null clears the type back to the automatic suggestion). */
+export function updateScratch(board, itemId, patch, now = Date.now()) {
+  if (!board.scratchpad.some((item) => item.id === itemId)) return board;
+  return touch({
+    ...board,
+    scratchpad: board.scratchpad.map((item) => {
+      if (item.id !== itemId) return item;
+      const next = { ...item };
+      if (typeof patch.text === "string" && patch.text.trim()) next.text = text(patch.text.trim(), 500);
+      if ("type" in patch) { if (SEMANTIC_TYPES[patch.type]) next.type = patch.type; else delete next.type; }
+      return next;
+    }),
+  }, now);
+}
+
+/** Inserts a copy right after the original. */
+export function duplicateScratch(board, itemId, now = Date.now()) {
+  const index = board.scratchpad.findIndex((item) => item.id === itemId);
+  if (index < 0) return board;
+  const copy = { ...board.scratchpad[index], id: makeId("s", now), createdAt: isoNow(now) };
+  const scratchpad = [...board.scratchpad.slice(0, index + 1), copy, ...board.scratchpad.slice(index + 1)];
+  return touch({ ...board, scratchpad }, now);
 }
 
 export function removeScratch(board, itemId, now = Date.now()) {
@@ -583,6 +621,11 @@ export function suggestScratchType(text) {
   return String(text ?? "").trim().endsWith("?") ? "question" : "note";
 }
 
+/** The type a queued thought will become: its own tag when it has one, otherwise the suggestion. */
+export function scratchType(item) {
+  return item && SEMANTIC_TYPES[item.type] ? item.type : suggestScratchType(item?.text);
+}
+
 /**
  * Turns a queued thought into a card at (x, y) and removes it from the queue, as one undoable step.
  * `type` overrides the suggested type (note / question / insight / hypothesis).
@@ -590,18 +633,19 @@ export function suggestScratchType(text) {
 export function dropScratch(board, itemId, x, y, now = Date.now(), type = null) {
   const item = board.scratchpad.find((entry) => entry.id === itemId);
   if (!item) return { board, card: null };
-  const chosen = type && SEMANTIC_TYPES[type] ? type : suggestScratchType(item.text);
+  const chosen = type && SEMANTIC_TYPES[type] ? type : scratchType(item);
   const created = addCard(board, { type: chosen, ...scratchToCardInput(item), x, y }, now);
   return { board: removeScratch(created.board, itemId, now), card: created.card };
 }
 
 /** Sorts every queued thought onto the board in a tidy grid starting at (x, y): one undoable step. */
-export function dropAllScratch(board, x, y, now = Date.now(), columns = 3) {
+export function dropAllScratch(board, x, y, now = Date.now(), columns = 3, onlyIds = null) {
   const colWidth = DEFAULT_CARD_WIDTH + 40;
   const rowHeight = 150;
   let next = board;
   const cards = [];
-  [...board.scratchpad].forEach((item, index) => {
+  const queue = board.scratchpad.filter((item) => !onlyIds || onlyIds.includes(item.id));
+  queue.forEach((item, index) => {
     const result = dropScratch(next, item.id, x + (index % columns) * colWidth, y + Math.floor(index / columns) * rowHeight, now);
     next = result.board;
     if (result.card) cards.push(result.card);
