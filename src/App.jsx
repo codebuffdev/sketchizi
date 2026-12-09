@@ -2594,14 +2594,16 @@ function App() {
         sendChatMessage={sendChatMessage}
       />
 
-      {!isWelcomeOrDashboardOpen && !isTodoTabActive && !isThinkingTabActive && canvasPageContext.mode !== "pages" && (
+      {/* Focus (Zen) is available on canvas AND Thinking Board tabs. The Thinking Board has no Excalidraw viewport,
+          so it gets the Focus pill (and the Zen-only AI capsule) without the Todo / Map pills. */}
+      {!isWelcomeOrDashboardOpen && !isTodoTabActive && canvasPageContext.mode !== "pages" && (
         <ZenHud
           isZenMode={isZenMode}
           onToggleZen={toggleZenMode}
           aiOpen={aiAskOpen}
           onToggleAi={toggleAiAsk}
-          onOpenTodo={openTodoTab}
-          mapProps={{
+          onOpenTodo={isThinkingTabActive ? null : openTodoTab}
+          mapProps={isThinkingTabActive ? null : {
             apiRef,
             pinned: minimapOpen,
             onTogglePinned: toggleMapPinned,

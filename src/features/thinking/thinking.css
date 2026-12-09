@@ -315,3 +315,9 @@
    zoom control, so hide the native row explicitly while a Thinking Board is the active tab. */
 .app.is-thinking-active .excalidraw .zoom-actions.zoom-actions,
 .app.is-thinking-active .excalidraw .zoom-actions .reset-zoom-button { display: none !important; }
+
+/* The Focus (Zen) pill is a fixed 40px circle at the bottom-right corner (right: 20px). On desktop keep the board's
+   status cluster clear of it. On narrow screens the status cluster already sits above the dock (bottom: 72px). */
+@media (min-width: 1001px) {
+  .app.is-thinking-active .tb-status { right: calc(var(--tb-right) + 48px); }
+}
