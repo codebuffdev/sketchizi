@@ -261,8 +261,42 @@ export function clusterMemberIds(board, clusterId) {
   return board.cards.filter((card) => card.clusterId === clusterId).map((card) => card.id);
 }
 
-export function addCluster(board, { x, y, title = "Cluster", color = "teal", width = 440, height = 320 } = {}, now = Date.now()) {
-  const cluster = { id: makeId("cl", now), title, color: CLUSTER_COLOR_IDS.includes(color) ? color : "slate", x, y, width: Math.max(MIN_CLUSTER_WIDTH, width), height: Math.max(MIN_CLUSTER_HEIGHT, height) };
+/**
+ * Nearest free top-left for a `width` x `height` rectangle (a new cluster or a whole framework), starting at
+ * (x, y). Unlike `findFreeSlot` (cards only) this treats existing clusters AND cards as obstacles, so a new zone
+ * never lands on top of another zone or swallows cards that are not its own. Candidates are scanned in rings on a
+ * coarse grid and ordered by distance, with a small bias towards open space below/right of the start point.
+ * When nothing is free nearby it parks the rectangle to the right of all content.
+ */
+export function findFreeRect(board, x, y, width, height, { gap = CARD_GAP, step = 64, maxRings = 80 } = {}) {
+  const obstacles = [
+    ...board.clusters.map((cluster) => ({ x: cluster.x, y: cluster.y, w: cluster.width, h: cluster.height })),
+    ...board.cards.map(cardRect),
+  ];
+  const free = (px, py) => !obstacles.some((rect) => overlaps({ x: px, y: py, w: width, h: height }, rect, gap));
+  if (free(x, y)) return { x, y };
+  for (let ring = 1; ring <= maxRings; ring += 1) {
+    const candidates = [];
+    for (let dx = -ring; dx <= ring; dx += 1) {
+      for (let dy = -ring; dy <= ring; dy += 1) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
+        candidates.push({ x: x + dx * step, y: y + dy * step, d: dx * dx + (dy < 0 ? 1.6 : 1) * dy * dy });
+      }
+    }
+    candidates.sort((a, b) => a.d - b.d);
+    const hit = candidates.find((c) => free(c.x, c.y));
+    if (hit) return { x: hit.x, y: hit.y };
+  }
+  const bounds = contentBounds(board);
+  return bounds ? { x: bounds.x + bounds.width + gap * 2, y } : { x, y };
+}
+
+/** `avoidOverlap` moves the new cluster to the nearest free spot instead of stacking it on existing content. */
+export function addCluster(board, { x, y, title = "Cluster", color = "teal", width = 440, height = 320, avoidOverlap = false } = {}, now = Date.now()) {
+  const w = Math.max(MIN_CLUSTER_WIDTH, width);
+  const h = Math.max(MIN_CLUSTER_HEIGHT, height);
+  const spot = avoidOverlap ? findFreeRect(board, finite(x, 0), finite(y, 0), w, h) : { x, y };
+  const cluster = { id: makeId("cl", now), title, color: CLUSTER_COLOR_IDS.includes(color) ? color : "slate", x: spot.x, y: spot.y, width: w, height: h };
   return { board: assignClusters(touch({ ...board, clusters: [...board.clusters, cluster] }, now)), cluster };
 }
 
@@ -561,8 +595,13 @@ export function insertTemplate(board, templateId, x, y, now = Date.now()) {
     { type: "hypothesis", title: "New solution", body: "Build up from the truths, not from how it is done today." },
   ];
   const width = stages.length * (DEFAULT_CARD_WIDTH + 96) - 96;
-  const withCluster = addCluster(board, { x: x - 32, y: y - 64, width: width + 64, height: DEFAULT_CARD_HEIGHT + 180, title: "First-principles", color: "teal" }, now).board;
-  return assignClusters(placeStages(withCluster, stages, x, y, now));
+  const zone = { width: width + 64, height: DEFAULT_CARD_HEIGHT + 180 };
+  // Inserting twice (or into a busy board) must not stack frameworks on each other: shift the whole block to free space.
+  const free = findFreeRect(board, x - 32, y - 64, zone.width, zone.height);
+  const originX = free.x + 32;
+  const originY = free.y + 64;
+  const withCluster = addCluster(board, { x: free.x, y: free.y, ...zone, title: "First-principles", color: "teal" }, now).board;
+  return assignClusters(placeStages(withCluster, stages, originX, originY, now));
 }
 
 // ---------------------------------------------------------------------------------------------------------

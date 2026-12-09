@@ -4,14 +4,18 @@ import {
   addCard, addCluster, addEdge, addScratch, assignClusters, bezierBetween, cardsToTaskInputs, clusterMemberIds, createHistory, deleteCards,
   deleteCluster, deleteEdge, dropScratch, duplicateCards, edgeGeometry, fitViewport, insertTemplate, moveCards, moveCluster, normalizeBoard,
   normalizeTag, parseBody, pickAnchors, pushHistory, redo, removeScratch, screenToWorld, spawnChild, spawnSibling, taskProgress,
-  toMarkdownOutline, toggleCheckbox, undo, unresolvedQuestions, updateCard, updateCluster, updateEdge, viewportCenter, worldToScreen, zoomAt,
+  toMarkdownOutline, toggleCheckbox, undo, unresolvedQuestions, updateCard, updateCluster, updateEdge, worldToScreen, zoomAt,
 } from "./thinkingModel.js";
 import { taskActions } from "../tasks/useTaskStore.js";
 import "./thinking.css";
 
 const SAVE_DEBOUNCE_MS = 400;
 const LINK_DRAG_THRESHOLD = 24;
-const DRAWER_COVER = 324; // drawer width + its margin
+const DRAWER_WIDTH = 300;
+const TOP_INSET = 112; // top bar (60px offset + ~40px bar) plus breathing room: new and fitted content stays below it
+const BOTTOM_INSET = 84; // zoom pill / tool dock row
+const SIDE_INSET = 16;
+const RIGHT_RAIL_INSET = 64; // the app's right-hand header rail (desktop) so content is not tucked behind it
 const SIDES = ["top", "right", "bottom", "left"];
 
 // Calls always reach the latest handlers while the object identity stays fixed, so memoised cards never re-render
@@ -357,7 +361,31 @@ export default function ThinkingBoard({
     const rect = stageRef.current.getBoundingClientRect();
     return screenToWorld(viewRef.current, clientX - rect.left, clientY - rect.top);
   }, []);
-  const centerPoint = useCallback(() => viewportCenter(viewRef.current, sizeRef.current.width, sizeRef.current.height), []);
+  /** The part of the stage that is actually free: below the top bar, clear of the dock, the rail and the open drawer. */
+  const visibleRect = useCallback(() => {
+    const { width, height } = sizeRef.current;
+    const rail = width >= 1025 ? RIGHT_RAIL_INSET : SIDE_INSET;
+    const right = width - (drawerOpenRef.current ? DRAWER_WIDTH + rail + SIDE_INSET : rail);
+    const left = SIDE_INSET;
+    const top = Math.min(TOP_INSET, height * 0.3);
+    const bottom = height - BOTTOM_INSET;
+    return { left, top, width: Math.max(240, right - left), height: Math.max(160, bottom - top) };
+  }, []);
+  /** World-space centre of the free part of the stage, so "new card/cluster" lands where the person is looking. */
+  const centerPoint = useCallback(() => {
+    const r = visibleRect();
+    return screenToWorld(viewRef.current, r.left + r.width / 2, r.top + r.height / 2);
+  }, [visibleRect]);
+  /** Pans (and zooms out if needed) so a world-space rectangle is fully inside the free part of the stage. */
+  const revealRect = useCallback((rect) => {
+    const r = visibleRect();
+    const current = viewRef.current;
+    const x0 = rect.x * current.zoom + current.panX; const y0 = rect.y * current.zoom + current.panY;
+    const x1 = x0 + rect.width * current.zoom; const y1 = y0 + rect.height * current.zoom;
+    if (x0 >= r.left && y0 >= r.top && x1 <= r.left + r.width && y1 <= r.top + r.height) return;
+    const zoom = Math.min(current.zoom, Math.max(MIN_ZOOM, Math.min((r.width - 48) / rect.width, (r.height - 48) / rect.height)));
+    setView({ zoom, panX: r.left + r.width / 2 - (rect.x + rect.width / 2) * zoom, panY: r.top + r.height / 2 - (rect.y + rect.height / 2) * zoom });
+  }, [setView, visibleRect]);
 
   const createCardAt = useCallback((x, y, extra = {}) => {
     const created = addCard(boardRef.current, { x, y, ...extra });
@@ -375,15 +403,25 @@ export default function ThinkingBoard({
 
   const newClusterAtCenter = useCallback(() => {
     const c = centerPoint();
-    const created = addCluster(boardRef.current, { x: c.x - 220, y: c.y - 160 });
+    // avoidOverlap: the model slides the new zone to the nearest free space instead of stacking it on another cluster.
+    const created = addCluster(boardRef.current, { x: c.x - 220, y: c.y - 160, avoidOverlap: true });
     commit(created.board);
-  }, [centerPoint, commit]);
+    revealRect(created.cluster);
+  }, [centerPoint, commit, revealRect]);
 
-  // Fit frames the content in the part of the stage the open drawer is not covering.
+  // Fit frames the content in the part of the stage that is free (below the top bar, clear of the drawer and rail).
   const fit = useCallback(() => {
-    const covered = drawerOpenRef.current ? DRAWER_COVER : 0;
-    setView(fitViewport(boardRef.current, Math.max(320, sizeRef.current.width - covered), sizeRef.current.height));
-  }, [setView]);
+    const r = visibleRect();
+    const fitted = fitViewport(boardRef.current, r.width, r.height);
+    setView({ ...fitted, panX: fitted.panX + r.left, panY: fitted.panY + r.top });
+  }, [setView, visibleRect]);
+
+  const insertFramework = useCallback((templateId) => {
+    const c = centerPoint();
+    commit(insertTemplate(boardRef.current, templateId, c.x - 520, c.y - 60));
+    setMenu(null); setDismissedEmpty(true);
+    window.requestAnimationFrame(fit);
+  }, [centerPoint, commit, fit]);
 
   const zoomBy = useCallback((factor) => {
     const { width, height } = sizeRef.current;
@@ -759,12 +797,7 @@ export default function ThinkingBoard({
               <div className="tb-menu" role="menu">
                 <p className="tb-menu-note">Adds to this board. Nothing is replaced.</p>
                 {TEMPLATES.filter((t) => t.id !== "blank").map((template) => (
-                  <button key={template.id} type="button" role="menuitem" className="tb-menu-item" onClick={() => {
-                    const c = centerPoint();
-                    const next = insertTemplate(boardRef.current, template.id, c.x - 520, c.y - 60);
-                    commit(next); setMenu(null); setDismissedEmpty(true);
-                    window.requestAnimationFrame(fit);
-                  }}>
+                  <button key={template.id} type="button" role="menuitem" className="tb-menu-item" onClick={() => insertFramework(template.id)}>
                     <strong>{template.label}</strong><span>{template.description}</span>
                   </button>
                 ))}
@@ -899,7 +932,7 @@ export default function ThinkingBoard({
             <h2>Start with a messy thought</h2>
             <p>Double-click anywhere to add a card, or dump raw ideas into the scratchpad and sort them later.</p>
             <div className="tb-empty-actions">
-              <button type="button" className="tb-btn is-primary" onClick={() => { const c = centerPoint(); commit(insertTemplate(boardRef.current, "first-principles", c.x - 520, c.y - 60)); setDismissedEmpty(true); window.requestAnimationFrame(fit); }}>Use First-Principles</button>
+              <button type="button" className="tb-btn is-primary" onClick={() => insertFramework("first-principles")}>Use First-Principles</button>
               <button type="button" className="tb-btn" onClick={() => setDismissedEmpty(true)}>Blank canvas</button>
             </div>
           </div>

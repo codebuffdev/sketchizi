@@ -2066,6 +2066,21 @@ function App() {
     };
   }, [isWelcomeOrDashboardOpen]);
 
+  // "Start with" opened over an existing tab (e.g. from the Thinking Board) needs a way back that is not a new canvas.
+  useEffect(() => {
+    if (!startupChooserOpen || canvasTabs.length === 0) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable='true']")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      startupChoiceMadeRef.current = true;
+      setStartupChooserOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [startupChooserOpen, canvasTabs.length]);
+
   useEffect(() => registerExportStudioShortcut({ openExportStudio: () => setExportStudioOpen(true) }), []);
 
   useEffect(() => {
@@ -2360,10 +2375,14 @@ function App() {
           {systemDesign.enabled && <Suspense fallback={null}>
             <SystemDesignStudio workspace={systemDesign} onOpenIconLibrary={openSystemDesignIconLibrary} saveStatus={saveStatus} canvasTabs={canvasTabs} activeCanvasId={activeCanvasId} onSelectTab={selectWorkspaceTab} onCreateTab={createCanvasTab} isDarkTheme={isDarkTheme} />
           </Suspense>}
-          {isThinkingTabActive && !isWelcomeOrDashboardOpen && (
+          {/* Stays mounted under the "Start with" chooser (it is a translucent overlay, not a replacement surface);
+              unmounting here left the hidden Excalidraw view behind it, i.e. a black screen. Only the full-screen
+              design catalog replaces it. Board shortcuts pause while the chooser owns the keyboard. */}
+          {isThinkingTabActive && !designStudioOpen && (
             <ThinkingBoard
               key={activeThinkingTab.id}
               board={activeThinkingTab.thinkingBoard}
+              active={!startupChooserOpen}
               isDarkTheme={isDarkTheme}
               storageLabel={activeStorageMode === "custom_postgres" ? "Postgres" : activeStorageMode === "cloud" ? "Cloud" : "This device"}
               onChange={(board) => updateThinkingBoard(activeThinkingTab.id, board)}
@@ -2451,7 +2470,7 @@ function App() {
       </div>
 
       {startupChooserOpen && sketchReady && (apiReady || noOpenCanvas) && (!cloudDiagramId || noOpenCanvas) && collaborationCanEdit && (
-        <div className="startup-canvas-backdrop" role="presentation">
+        <div className="startup-canvas-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && canvasTabs.length > 0) { startupChoiceMadeRef.current = true; setStartupChooserOpen(false); } }}>
           <section className="startup-canvas-chooser" role="dialog" aria-modal="true" aria-labelledby="startup-canvas-title">
             <div className="startup-canvas-body">
             <div className="startup-canvas-header">

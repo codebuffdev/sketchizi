@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   addCard, addCluster, addEdge, addScratch, assignClusters, bezierBetween, cardsToTaskInputs, createBoard, createHistory, deleteCards,
-  deleteCluster, dropScratch, duplicateCards, findFreeSlot, fitViewport, insertTemplate, moveCluster, normalizeBoard, normalizeTag,
+  deleteCluster, dropScratch, duplicateCards, findFreeRect, findFreeSlot, fitViewport, insertTemplate, moveCluster, normalizeBoard, normalizeTag,
   parseBody, pickAnchors, pushHistory, redo, screenToWorld, spawnChild, spawnSibling, toMarkdownOutline, toggleCheckbox, undo,
   unresolvedQuestions, updateCard, updateEdge, zoomAt, MAX_ZOOM, MIN_ZOOM,
 } from "../src/features/thinking/thinkingModel.js";
@@ -230,4 +230,56 @@ test("thinking tab wiring: mode resolution, tab creation, persistence hook, boar
   assert.match(app, /isThinkingTabActive \? "desktop-canvas-view-hidden"/);
   assert.match(app, /<ThinkingBoard\s+key=\{activeThinkingTab\.id\}/);
   assert.match(app, /updateThinkingBoard\(activeThinkingTab\.id, board\)/);
+});
+
+const rectOf = (c) => ({ x: c.x, y: c.y, w: c.width, h: c.height });
+const intersect = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+test("a new cluster added with avoidOverlap never lands on an existing cluster or card", () => {
+  let board = addCluster(createBoard({ now: T }), { x: 0, y: 0, width: 440, height: 320 }, T).board;
+  board = addCard(board, { x: 600, y: 40 }, T).board;
+  for (let i = 0; i < 6; i += 1) board = addCluster(board, { x: 0, y: 0, avoidOverlap: true }, T + i + 1).board;
+  assert.equal(board.clusters.length, 7);
+  for (let i = 0; i < board.clusters.length; i += 1) {
+    for (let j = i + 1; j < board.clusters.length; j += 1) assert.equal(intersect(rectOf(board.clusters[i]), rectOf(board.clusters[j])), false, `clusters ${i} and ${j} overlap`);
+    board.cards.forEach((card) => assert.equal(intersect(rectOf(board.clusters[i]), { x: card.x, y: card.y, w: card.width, h: card.height }) && card.clusterId !== board.clusters[i].id, false));
+  }
+  // The default (no flag) keeps the exact coordinates, so existing callers and saved layouts are unaffected.
+  const exact = addCluster(createBoard({ now: T }), { x: 12, y: 34 }, T).cluster;
+  assert.deepEqual([exact.x, exact.y], [12, 34]);
+});
+
+test("findFreeRect returns the start point when it is free and a clear spot when it is not", () => {
+  const board = addCluster(createBoard({ now: T }), { x: 0, y: 0, width: 500, height: 400 }, T).board;
+  assert.deepEqual(findFreeRect(board, 2000, 2000, 300, 200), { x: 2000, y: 2000 });
+  const spot = findFreeRect(board, 100, 100, 300, 200);
+  assert.equal(intersect({ x: spot.x, y: spot.y, w: 300, h: 200 }, rectOf(board.clusters[0])), false);
+});
+
+test("inserting the same framework repeatedly stacks nothing: clusters and cards stay apart", () => {
+  let board = createBoard({ now: T });
+  for (let i = 0; i < 3; i += 1) board = insertTemplate(board, "first-principles", 0, 0, T + i);
+  assert.equal(board.clusters.length, 3);
+  assert.equal(board.cards.length, 12);
+  for (let i = 0; i < board.clusters.length; i += 1) {
+    for (let j = i + 1; j < board.clusters.length; j += 1) assert.equal(intersect(rectOf(board.clusters[i]), rectOf(board.clusters[j])), false);
+  }
+  for (let i = 0; i < board.cards.length; i += 1) {
+    for (let j = i + 1; j < board.cards.length; j += 1) assert.equal(intersect(rectOf(board.cards[i]), rectOf(board.cards[j])), false, `cards ${i} and ${j} overlap`);
+  }
+  // each card belongs to the cluster it was built in, not a neighbour
+  const perCluster = new Map();
+  board.cards.forEach((card) => perCluster.set(card.clusterId, (perCluster.get(card.clusterId) || 0) + 1));
+  assert.deepEqual([...perCluster.values()].sort(), [4, 4, 4]);
+});
+
+test("thinking board stays mounted under the Start-with chooser, and the board clears the app's header rail", () => {
+  const app = read("src/App.jsx");
+  assert.match(app, /isThinkingTabActive && !designStudioOpen && \(\s*<ThinkingBoard/);
+  assert.doesNotMatch(app, /isThinkingTabActive && !isWelcomeOrDashboardOpen && \(\s*<ThinkingBoard/);
+  assert.match(app, /active=\{!startupChooserOpen\}/);
+  const css = read("src/features/thinking/thinking.css");
+  assert.match(css, /--tb-right: calc\(var\(--header-rail-right, 12px\) \+ var\(--header-rail-width, 36px\)/);
+  assert.match(css, /\.tb-topbar \{[^}]*right: var\(--tb-right\)/);
+  assert.match(css, /\.tb-drawer \{[^}]*right: var\(--tb-right\)/);
 });
