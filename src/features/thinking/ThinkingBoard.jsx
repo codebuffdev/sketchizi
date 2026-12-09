@@ -781,12 +781,16 @@ export default function ThinkingBoard({
           <nav className="tb-crumbs" aria-label="Breadcrumb"><span>Sketchizi</span><span aria-hidden="true">/</span><span>Thinking Board</span></nav>
           <input
             className="tb-board-title" value={board.title} aria-label="Board title" placeholder="Untitled board"
+            style={{ width: `${Math.min(28, Math.max(12, board.title.length + 2))}ch` }}
             onFocus={beginGesture}
             onBlur={endGesture}
             onChange={(event) => setBoard({ ...boardRef.current, title: event.target.value })}
             onKeyDown={(event) => { if (event.key === "Enter" || event.key === "Escape") event.currentTarget.blur(); }}
           />
-          <button type="button" className="tb-btn" onClick={onOpenLauncher}>Start with</button>
+          <span className="tb-sep" aria-hidden="true" />
+          <button type="button" className="tb-btn is-quiet" onClick={onOpenLauncher} title="Open the Start with screen to create another canvas" aria-label="New canvas: opens the Start with screen">
+            <Icon size={15}>{ICONS.plus}</Icon>New canvas
+          </button>
         </div>
         <div className="tb-topbar-center">
           <div className="tb-menu-wrap">
