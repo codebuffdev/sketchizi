@@ -1018,15 +1018,10 @@ export default function ThinkingBoard({
           <div className="tb-queue-filters" role="tablist" aria-label="Filter thoughts by type">
             <button type="button" role="tab" aria-selected={queueFilter === "all"} className={`tb-filter${queueFilter === "all" ? " is-on" : ""}`} onClick={() => setQueueFilter("all")}>All <b>{board.scratchpad.length}</b></button>
             {Object.values(SEMANTIC_TYPES).map((type) => (
-              <button key={type.id} type="button" role="tab" aria-selected={queueFilter === type.id} className={`tb-filter${queueFilter === type.id ? " is-on" : ""}`} style={{ "--chip": type.color }} onClick={() => setQueueFilter(type.id)} title={type.hint}>
-                <i aria-hidden="true" />{type.label}{queueCounts[type.id] ? <b>{queueCounts[type.id]}</b> : null}
+              <button key={type.id} type="button" role="tab" aria-selected={queueFilter === type.id} aria-label={`${type.label} (${queueCounts[type.id] || 0})`} className={`tb-filter${queueFilter === type.id ? " is-on" : ""}${queueCounts[type.id] ? "" : " is-empty"}`} style={{ "--chip": type.color }} onClick={() => setQueueFilter(type.id)} title={`${type.label}: ${queueCounts[type.id] || 0}`}>
+                <i aria-hidden="true" />{queueFilter === type.id ? type.label : null}<b>{queueCounts[type.id] || 0}</b>
               </button>
             ))}
-          </div>
-        )}
-        {board.scratchpad.length > 0 && (
-          <div className="tb-queue-bar">
-            <span>{visibleQueue.length} {visibleQueue.length === 1 ? "thought" : "thoughts"}{queueFilter === "all" ? "" : ` · ${SEMANTIC_TYPES[queueFilter].label}`}</span>
             <button type="button" className="tb-link-btn" disabled={!visibleQueue.length} onClick={() => {
               const c = centerPoint();
               const dropped = dropAllScratch(boardRef.current, c.x - 290, c.y - 90, Date.now(), 3, visibleQueue.map((item) => item.id));
@@ -1063,18 +1058,17 @@ export default function ThinkingBoard({
               }}
             />
           ))}
-          {board.scratchpad.length > 0 && (
-            <li className="tb-queue-tip">Drag a thought onto the board, or pick a type and place it.</li>
-          )}
         </ul>
         <div className="tb-drawer-foot" aria-label="Board summary">
-          <h3>On the board</h3>
-          <div className="tb-drawer-stats">
-            {Object.values(SEMANTIC_TYPES).map((type) => (
-              <div key={type.id} style={{ "--chip": type.color }}>
-                <i aria-hidden="true" /><b>{typeCounts[type.id] || 0}</b><span>{type.label}{(typeCounts[type.id] || 0) === 1 ? "" : "s"}</span>
-              </div>
-            ))}
+          <div className="tb-drawer-foot-row">
+            <h3>On the board</h3>
+            <div className="tb-drawer-stats">
+              {Object.values(SEMANTIC_TYPES).map((type) => (
+                <span key={type.id} style={{ "--chip": type.color }} title={`${typeCounts[type.id] || 0} ${type.label}${(typeCounts[type.id] || 0) === 1 ? "" : "s"}`}>
+                  <i aria-hidden="true" /><b>{typeCounts[type.id] || 0}</b>
+                </span>
+              ))}
+            </div>
           </div>
           {openQuestions.length > 0 && <button type="button" className="tb-open-chip" onClick={nextOpenQuestion}>{openQuestions.length} open {openQuestions.length === 1 ? "question" : "questions"} · jump to next →</button>}
         </div>
@@ -1094,35 +1088,32 @@ function ScratchItem({ item, onType, onEdit, onDuplicate, onDelete, onPlace }) {
     else setDraft(item.text);
   };
   return (
-    <li className="tb-queue-item" draggable={!editing} style={{ "--chip": info.color }}
+    <li className="tb-queue-item" title="Drag onto the board" draggable={!editing} style={{ "--chip": info.color }}
       onDragStart={(event) => { event.dataTransfer.setData("application/x-sketchizi-scratch", item.id); event.dataTransfer.effectAllowed = "move"; }}>
-      <div className="tb-queue-head">
-        <span className="tb-grip" data-tip="Drag to canvas" aria-hidden="true"><Icon size={14}>{ICONS.grip}</Icon></span>
-        <span className="tb-queue-badge"><i aria-hidden="true" />{info.label}</span>
-        <div className="tb-queue-actions">
-          <button type="button" className="tb-icon-btn is-small" aria-label="Duplicate thought" title="Duplicate" onClick={onDuplicate}><Icon size={13}>{ICONS.copy}</Icon></button>
-          <button type="button" className="tb-icon-btn is-small is-danger" aria-label={`Remove “${item.text}”`} title="Remove" onClick={onDelete}><Icon size={13}>{ICONS.trash}</Icon></button>
+      <div className="tb-queue-body">
+        {editing ? (
+          <textarea
+            className="tb-queue-edit" autoFocus rows={2} value={draft} aria-label="Edit thought"
+            onChange={(event) => setDraft(event.target.value)} onBlur={() => finish(true)}
+            onKeyDown={(event) => { event.stopPropagation(); if (event.key === "Escape") { event.preventDefault(); finish(false); } else if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); finish(true); } }}
+          />
+        ) : (
+          <p className="tb-queue-text" title="Double-click to edit" onDoubleClick={() => { setDraft(item.text); setEditing(true); }}>{item.text}</p>
+        )}
+        <div className="tb-queue-foot">
+          <div className="tb-queue-types" role="group" aria-label="Place on the board as">
+            {Object.values(SEMANTIC_TYPES).map((type) => (
+              <button key={type.id} type="button" className={`tb-dot${type.id === current ? " is-on" : ""}`} aria-pressed={type.id === current} aria-label={type.label} style={{ "--chip": type.color }} title={`${type.label}: ${type.hint}`} onClick={() => onType(type.id)}>
+                <i aria-hidden="true" />{type.id === current ? type.label : null}
+              </button>
+            ))}
+          </div>
+          <div className="tb-queue-actions">
+            <button type="button" className="tb-icon-btn is-small" aria-label="Duplicate thought" title="Duplicate" onClick={onDuplicate}><Icon size={13}>{ICONS.copy}</Icon></button>
+            <button type="button" className="tb-icon-btn is-small is-danger" aria-label={`Remove “${item.text}”`} title="Remove" onClick={onDelete}><Icon size={13}>{ICONS.trash}</Icon></button>
+          </div>
+          <button type="button" className="tb-btn tb-place-btn" title="Place on canvas" onClick={onPlace}><Icon size={13}>{ICONS.place}</Icon>Place</button>
         </div>
-      </div>
-      {editing ? (
-        <textarea
-          className="tb-queue-edit" autoFocus rows={2} value={draft} aria-label="Edit thought"
-          onChange={(event) => setDraft(event.target.value)} onBlur={() => finish(true)}
-          onKeyDown={(event) => { event.stopPropagation(); if (event.key === "Escape") { event.preventDefault(); finish(false); } else if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); finish(true); } }}
-        />
-      ) : (
-        <p className="tb-queue-text" title="Double-click to edit" onDoubleClick={() => { setDraft(item.text); setEditing(true); }}>{item.text}</p>
-      )}
-      <div className="tb-queue-types" role="group" aria-label="Place on the board as">
-        <span>Place as</span>
-        {Object.values(SEMANTIC_TYPES).map((type) => (
-          <button key={type.id} type="button" className={`tb-type-chip${type.id === current ? " is-suggested" : ""}`} aria-pressed={type.id === current} style={{ "--chip": type.color }} title={`${type.label}: ${type.hint}`} onClick={() => onType(type.id)}>
-            <i aria-hidden="true" />{type.label}
-          </button>
-        ))}
-      </div>
-      <div className="tb-queue-place">
-        <button type="button" className="tb-btn tb-place-btn" onClick={onPlace}><Icon size={13}>{ICONS.place}</Icon>Place on canvas</button>
       </div>
     </li>
   );
@@ -1163,12 +1154,12 @@ function ScratchInput({ onAdd, onAddAndPlace }) {
       <div className="tb-capture-row">
         <div className="tb-capture-types" role="group" aria-label="Tag the next thought as">
           {Object.values(SEMANTIC_TYPES).map((t) => (
-            <button key={t.id} type="button" className={`tb-type-chip${type === t.id ? " is-suggested" : ""}`} aria-pressed={type === t.id} style={{ "--chip": t.color }} title={`${t.label}: ${t.hint}`} onClick={() => setType(type === t.id ? null : t.id)}>
-              <i aria-hidden="true" />{t.label}
+            <button key={t.id} type="button" className={`tb-dot${type === t.id ? " is-on" : ""}`} aria-pressed={type === t.id} aria-label={t.label} style={{ "--chip": t.color }} title={`${t.label}: ${t.hint}`} onClick={() => setType(type === t.id ? null : t.id)}>
+              <i aria-hidden="true" />{type === t.id ? t.label : null}
             </button>
           ))}
         </div>
-        <button type="button" className="tb-btn is-primary tb-add-btn" disabled={!value.trim()} onClick={() => submit(false)}><Icon size={14}>{ICONS.plus}</Icon>Add to queue</button>
+        <button type="button" className="tb-btn is-primary tb-add-btn" disabled={!value.trim()} onClick={() => submit(false)}><Icon size={14}>{ICONS.plus}</Icon>Add</button>
       </div>
     </div>
   );
