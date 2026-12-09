@@ -263,6 +263,7 @@
   border: 1px solid var(--tb-border-strong); border-radius: 12px; background: var(--tb-glass); backdrop-filter: blur(14px); box-shadow: var(--tb-shadow);
 }
 .tb-zoom { left: 16px; }
+.tb-zoom .tb-sep { margin: 0 4px; }
 .tb-zoom-value { min-width: 48px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: var(--tb-text); font: 12px var(--tb-mono); }
 .tb-zoom-value:hover { background: var(--tb-surface-2); }
 .tb-dock { left: 50%; transform: translateX(-50%); gap: 4px; }
@@ -338,6 +339,7 @@
 .tb-queue::-webkit-scrollbar { width: 6px; }
 .tb-queue::-webkit-scrollbar-thumb { border-radius: 3px; background: var(--tb-border-strong); }
 .tb-queue::-webkit-scrollbar-track { background: transparent; }
+.tb-queue > li { flex: none; }
 .tb-queue-empty { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px dashed var(--tb-border-strong); border-radius: 12px; color: var(--tb-text-2); font-size: 12.5px; }
 .tb-queue-empty strong { color: var(--tb-text); font-size: 13px; font-weight: 650; }
 .tb-queue-empty p { margin: 0; }

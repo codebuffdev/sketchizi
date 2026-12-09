@@ -853,9 +853,6 @@ export default function ThinkingBoard({
               </div>
             )}
           </div>
-          <span className="tb-sep" aria-hidden="true" />
-          <button type="button" className="tb-icon-btn" onClick={doUndo} disabled={!canUndo} aria-label="Undo" title="Undo (Ctrl+Z)"><Icon>{ICONS.undo}</Icon></button>
-          <button type="button" className="tb-icon-btn" onClick={doRedo} disabled={!canRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><Icon>{ICONS.redo}</Icon></button>
         </div>
       </header>
 
@@ -974,8 +971,11 @@ export default function ThinkingBoard({
         {notice && <div className="tb-toast" role="status">{notice}</div>}
       </div>
 
-      {/* zoom pill (bottom-left) */}
-      <div className="tb-zoom" role="group" aria-label="Zoom">
+      {/* history + zoom pill (bottom-left) */}
+      <div className="tb-zoom" role="group" aria-label="History and zoom">
+        <button type="button" className="tb-icon-btn" onClick={doUndo} disabled={!canUndo} aria-label="Undo" title="Undo (Ctrl+Z)"><Icon size={15}>{ICONS.undo}</Icon></button>
+        <button type="button" className="tb-icon-btn" onClick={doRedo} disabled={!canRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><Icon size={15}>{ICONS.redo}</Icon></button>
+        <span className="tb-sep" aria-hidden="true" />
         <button type="button" className="tb-icon-btn" onClick={() => zoomBy(1 / 1.2)} disabled={view.zoom <= MIN_ZOOM} aria-label="Zoom out"><Icon size={15}>{ICONS.minus}</Icon></button>
         <button type="button" className="tb-zoom-value" onClick={() => setView(zoomAt(viewRef.current, 1 / viewRef.current.zoom, sizeRef.current.width / 2, sizeRef.current.height / 2))} title="Reset to 100%">{zoomPercent}%</button>
         <button type="button" className="tb-icon-btn" onClick={() => zoomBy(1.2)} disabled={view.zoom >= MAX_ZOOM} aria-label="Zoom in"><Icon size={15}>{ICONS.plus}</Icon></button>
@@ -1043,11 +1043,9 @@ export default function ThinkingBoard({
               <strong>Get it out of your head</strong>
               <p>Capture first, organise later. Nothing here needs to be tidy.</p>
               <ul>
-                <li><kbd>Enter</kbd> adds a thought, <kbd>Shift</kbd>+<kbd>Enter</kbd> adds a line break</li>
-                <li><kbd>{MOD_LABEL}</kbd>+<kbd>Enter</kbd> adds it and places it on the board</li>
-                <li>Start with <b>/q</b>, <b>/n</b>, <b>/i</b> or <b>/h</b> to tag it as you type</li>
-                <li>Paste a list and every line becomes its own thought</li>
-                <li>Add <b>#tags</b> and they carry over to the card</li>
+                <li><kbd>Enter</kbd> adds a thought, <kbd>Shift</kbd>+<kbd>Enter</kbd> a line break, <kbd>{MOD_LABEL}</kbd>+<kbd>Enter</kbd> adds and places it</li>
+                <li>Start with <b>/q</b>, <b>/n</b>, <b>/i</b> or <b>/h</b> to tag it; paste a list for one thought per line</li>
+                <li><b>#tags</b> carry over to the card</li>
               </ul>
             </li>
           )}
