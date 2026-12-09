@@ -626,7 +626,9 @@ export default function ThinkingBoard({
       });
     },
     edgeClick(id) { setSelectedEdge(id); setSelected([]); setEditing(null); setEdgeMenu(null); },
-    edgeOpenMenu(id) { setSelectedEdge(id); setSelected([]); setEdgeMenu(id); },
+    edgeOpenMenu(id) { setSelectedEdge(id); setSelected([]); setEditing(null); setEdgeMenu(id); },
+    /** A single click on a connector's label selects it AND opens the relationship options; clicking again closes them. */
+    edgeToggleMenu(id) { setSelectedEdge(id); setSelected([]); setEditing(null); setEdgeMenu((open) => (open === id ? null : id)); },
 
     // ---- clusters ----
     clusterPointerDown(event, id) {
@@ -887,11 +889,11 @@ export default function ThinkingBoard({
               key={edge.id} type="button"
               className={`tb-edge-label${edge.label ? " has-text" : ""}${selectedEdge === edge.id ? " is-selected" : ""}`}
               style={{ left: geometry.mid.x, top: geometry.mid.y }}
-              aria-label={edge.label ? `Relationship: ${edge.label}. Double-click to edit` : "Unlabelled connector. Double-click to add a relationship"}
+              aria-label={edge.label ? `Relationship: ${edge.label}. Click to change` : "Unlabelled connector. Click to add a relationship"}
+              aria-haspopup="menu" aria-expanded={edgeMenu === edge.id}
               onPointerDown={(event) => event.stopPropagation()}
-              onClick={() => actions.edgeClick(edge.id)}
+              onClick={() => actions.edgeToggleMenu(edge.id)}
               onDoubleClick={() => actions.edgeOpenMenu(edge.id)}
-              onKeyDown={(event) => { if (event.key === "Enter") actions.edgeOpenMenu(edge.id); }}
             >{edge.label}</button>
           ))}
         </div>

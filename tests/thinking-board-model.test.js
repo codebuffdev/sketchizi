@@ -342,3 +342,11 @@ test("native Excalidraw zoom row stays hidden on Thinking tabs (no duplicate 100
   const css = read("src/features/thinking/thinking.css");
   assert.match(css, /\.app\.is-thinking-active \.excalidraw \.zoom-actions\.zoom-actions,[\s\S]*display: none !important/);
 });
+
+test("one click on a connector label opens its relationship menu (double-click and keyboard still work)", () => {
+  const jsx = read("src/features/thinking/ThinkingBoard.jsx");
+  assert.match(jsx, /onClick=\{\(\) => actions\.edgeToggleMenu\(edge\.id\)\}/);
+  assert.match(jsx, /edgeToggleMenu\(id\) \{[^}]*setEdgeMenu\(\(open\) => \(open === id \? null : id\)\)/);
+  assert.match(jsx, /onDoubleClick=\{\(\) => actions\.edgeOpenMenu\(edge\.id\)\}/);
+  assert.doesNotMatch(jsx, /event\.key === "Enter"\) actions\.edgeOpenMenu/);
+});
