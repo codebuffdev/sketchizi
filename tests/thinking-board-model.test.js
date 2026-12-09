@@ -350,3 +350,10 @@ test("one click on a connector label opens its relationship menu (double-click a
   assert.match(jsx, /onDoubleClick=\{\(\) => actions\.edgeOpenMenu\(edge\.id\)\}/);
   assert.doesNotMatch(jsx, /event\.key === "Enter"\) actions\.edgeOpenMenu/);
 });
+
+test("zoom pill has no fit button (Shift+1 still fits)", () => {
+  const jsx = read("src/features/thinking/ThinkingBoard.jsx");
+  const zoom = jsx.slice(jsx.indexOf('className="tb-zoom"'), jsx.indexOf("{/* tool dock"));
+  assert.doesNotMatch(zoom, /Fit to screen|ICONS\.fit/);
+  assert.match(jsx, /event\.shiftKey && event\.key === "!"\) return own\(fit\)/);
+});

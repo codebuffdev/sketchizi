@@ -41,7 +41,6 @@ const ICONS = {
   trash: <><path d="M4.5 7h15M10 7V4.5h4V7M6.5 7l.8 12h9.4l.8-12" /></>,
   todo: <><rect x="4" y="3.5" width="16" height="17" rx="2" /><path d="m7.5 9 1.5 1.5L12 7.5M14 9h3M7.5 15l1.5 1.5 3-3M14 15h3" /></>,
   tag: <><path d="M4 12.5V5a1 1 0 0 1 1-1h7.5l7.5 7.5-8.5 8.5L4 12.5Z" /><circle cx="8.5" cy="8.5" r="1.1" /></>,
-  fit: <><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
   minus: <path d="M5 12h14" />,
   close: <path d="m6 6 12 12M18 6 6 18" />,
@@ -964,8 +963,6 @@ export default function ThinkingBoard({
         <button type="button" className="tb-icon-btn" onClick={() => zoomBy(1 / 1.2)} disabled={view.zoom <= MIN_ZOOM} aria-label="Zoom out"><Icon size={15}>{ICONS.minus}</Icon></button>
         <button type="button" className="tb-zoom-value" onClick={() => setView(zoomAt(viewRef.current, 1 / viewRef.current.zoom, sizeRef.current.width / 2, sizeRef.current.height / 2))} title="Reset to 100%">{zoomPercent}%</button>
         <button type="button" className="tb-icon-btn" onClick={() => zoomBy(1.2)} disabled={view.zoom >= MAX_ZOOM} aria-label="Zoom in"><Icon size={15}>{ICONS.plus}</Icon></button>
-        <span className="tb-sep" aria-hidden="true" />
-        <button type="button" className="tb-icon-btn" onClick={fit} aria-label="Fit to screen" title="Fit to screen (Shift+1)"><Icon size={15}>{ICONS.fit}</Icon></button>
       </div>
 
       {/* status cluster (bottom-right): open questions, save state, brain-dump toggle */}
