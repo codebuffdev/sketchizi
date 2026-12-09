@@ -335,3 +335,10 @@ test("custom card colour: normalised, overrides the type colour, clearable, surv
   assert.match(jsx, /"--accent": card\.color \|\| type\.color/);
   assert.match(jsx, /type="color"[\s\S]*pickColor\(single\.id/);
 });
+
+test("native Excalidraw zoom row stays hidden on Thinking tabs (no duplicate 100% over the board's zoom)", () => {
+  const app = read("src/App.jsx");
+  assert.match(app, /isThinkingTabActive \? "is-thinking-active" : ""/);
+  const css = read("src/features/thinking/thinking.css");
+  assert.match(css, /\.app\.is-thinking-active \.excalidraw \.zoom-actions\.zoom-actions,[\s\S]*display: none !important/);
+});

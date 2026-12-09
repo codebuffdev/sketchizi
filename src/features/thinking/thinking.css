@@ -309,3 +309,9 @@
 @media (prefers-reduced-motion: reduce) {
   .tb-drawer, .tb-drawer.is-open, .tb-handle { transition: none; }
 }
+
+/* The header zoom pill is hidden on Thinking tabs, and that pill is what normally hides Excalidraw's native bottom-left
+   zoom row (`:has(.desktop-app-zoom-control)`). Without it the hidden canvas's "100%" leaks through under the board's own
+   zoom control, so hide the native row explicitly while a Thinking Board is the active tab. */
+.app.is-thinking-active .excalidraw .zoom-actions.zoom-actions,
+.app.is-thinking-active .excalidraw .zoom-actions .reset-zoom-button { display: none !important; }
