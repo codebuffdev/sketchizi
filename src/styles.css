@@ -18,6 +18,7 @@
 @import "./styles/responsive-desktop.css";
 @import "./styles/responsive-final.css";
 @import "./styles/auth.css";
+@import "./styles/quota-inspector.css";
 @import "./styles/icon-library-redesign.css";
 @import "./styles/header-redesign.css";
 @import "./styles/collaboration-redesign.css";

@@ -8,6 +8,7 @@ import { onRequestGet as eraserIcon } from "./functions/api/eraser-icon.js";
 import { onRequest as authGateway } from "./functions/api/auth/[[path]].js";
 import { onRequest as aiGateway } from "./functions/api/ai/[[path]].js";
 import { onRequest as workspaceGateway } from "./functions/api/workspace/[[path]].js";
+import { onRequest as adminGateway } from "./functions/api/admin/[[path]].js";
 
 async function readRequestBody(req) {
   return new Promise((resolve, reject) => {
@@ -70,8 +71,9 @@ function sketchiziPagesFunctionsDev() {
         const isAuth = path === "/api/auth" || path.startsWith("/api/auth/");
         const isAi = path === "/api/ai" || path.startsWith("/api/ai/");
         const isWorkspace = path === "/api/workspace" || path.startsWith("/api/workspace/");
+        const isAdmin = path === "/api/admin" || path.startsWith("/api/admin/");
 
-        if (!isEraser && !isAuth && !isAi && !isWorkspace) return next();
+        if (!isEraser && !isAuth && !isAi && !isWorkspace && !isAdmin) return next();
 
         const handler = path === "/api/eraser-catalog"
           ? eraserCatalog
@@ -79,7 +81,9 @@ function sketchiziPagesFunctionsDev() {
             ? eraserIcon
             : isWorkspace
               ? workspaceGateway
-              : isAi
+              : isAdmin
+                ? adminGateway
+                : isAi
                 ? aiGateway
                 : authGateway;
 
@@ -101,6 +105,8 @@ function sketchiziPagesFunctionsDev() {
                 ? "AI gateway failed."
                 : isWorkspace
                   ? "Workspace gateway failed."
+                  : isAdmin
+                    ? "Admin gateway failed."
                   : "Eraser API failed.",
           }));
         }
