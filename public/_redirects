@@ -1,5 +1,0 @@
-# The standalone /workspace page was retired. Its role is served by the in-app Dashboard,
-# which opens from /?dashboard=1. Keep bookmarks and old OAuth return URLs working.
-# Static-asset and SPA fallback behaviour is unchanged (Cloudflare Pages serves index.html for unknown routes).
-/workspace    /?dashboard=1  302
-/workspace/*  /?dashboard=1  302
