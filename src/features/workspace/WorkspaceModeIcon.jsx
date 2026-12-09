@@ -20,6 +20,16 @@ const ICONS = {
       '<line x1="18" x2="18" y1="2" y2="22" />',
     ],
   },
+  // Branching network: one root fanning out to two children.
+  thinking: {
+    strokeWidth: 1.9,
+    paths: [
+      '<circle cx=\"5\" cy=\"12\" r=\"2.5\" />',
+      '<circle cx=\"19\" cy=\"5.5\" r=\"2.5\" />',
+      '<circle cx=\"19\" cy=\"18.5\" r=\"2.5\" />',
+      '<path d=\"M7.3 11c4-.3 5-4.5 9.4-4.6M7.3 13c4 .3 5 4.5 9.4 4.7\" />',
+    ],
+  },
   'system-design': {
     strokeWidth: 1.9,
     paths: [
@@ -62,6 +72,12 @@ export default function WorkspaceModeIcon({ mode = 'canvas', className = '' }) {
         <line x1="6" x2="6" y1="2" y2="22" />
         <line x1="18" x2="18" y1="2" y2="22" />
       </>}
+      {mode === 'thinking' && <>
+        <circle cx="5" cy="12" r="2.5" />
+        <circle cx="19" cy="5.5" r="2.5" />
+        <circle cx="19" cy="18.5" r="2.5" />
+        <path d="M7.3 11c4-.3 5-4.5 9.4-4.6M7.3 13c4 .3 5 4.5 9.4 4.7" />
+      </>}
       {mode === 'system-design' && <>
         <rect x="2" y="3" width="7" height="7" rx="1.5" />
         <rect x="15" y="14" width="7" height="7" rx="1.5" />
@@ -73,6 +89,7 @@ export default function WorkspaceModeIcon({ mode = 'canvas', className = '' }) {
 
 export function getWorkspaceTabMode(tab) {
   if (tab?.type === "pages" || tab?.type === "page") return "pages";
+  if (tab?.type === "thinking" || tab?.mode === "thinking") return "thinking";
   if (tab?.type === "frames" || tab?.mode === "frames") return "frames";
   if (tab?.type === "system-design" || tab?.snapshot?.systemDesign?.active === true) return "system-design";
   if (tab?.type === "canvas") return "canvas";

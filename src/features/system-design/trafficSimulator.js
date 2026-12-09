@@ -120,7 +120,10 @@ export function simulateTraffic({ nodes = [], edges = [], totalRps = 0 } = {}) {
     const manualRps = Math.max(0, Number(node.manualRps) || 0);
     // A manual load floor can benchmark any node in isolation or raise traffic above its upstream flow.
     const arriving = round(Math.max(upstreamRps, manualRps), 1);
-    const capacity = nodeCapacity(node);
+    // A client with no upstream is the load source: it generates the traffic being simulated, so its own
+    // capacity is not a limit of the design and must neither clip the load nor show up as a bottleneck.
+    const isLoadSource = node.kind === "client" && !(incoming.get(id) > 0);
+    const capacity = isLoadSource ? Infinity : nodeCapacity(node);
     const down = node.health === "down";
     const utilization = down ? 0 : capacity > 0 ? arriving / capacity : arriving > 0 ? Infinity : 0;
     const initialStatus = deriveStatus(utilization, node.health);

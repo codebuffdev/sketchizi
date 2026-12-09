@@ -1,0 +1,675 @@
+// Thinking Board: pure data model. No React, no DOM, so it runs in Node tests.
+//
+// A board is one JSON-safe object that rides on the workspace tab (`tab.thinkingBoard`), the same way
+// Todo items do. Every function below is immutable: it returns a new board (or the same reference when
+// nothing changed) so the undo history can keep plain snapshots with structural sharing.
+
+/**
+ * @typedef {"note"|"question"|"insight"|"hypothesis"} SemanticType
+ * @typedef {{ id: string, type: SemanticType, title: string, body: string, tags: string[], x: number, y: number,
+ *   width: number, height: number, clusterId: string|null, createdAt: string, updatedAt: string }} ThinkingCard
+ * @typedef {{ id: string, sourceId: string, targetId: string, label: string }} ThinkingEdge
+ * @typedef {{ id: string, title: string, color: "slate"|"teal"|"amber"|"indigo", x: number, y: number,
+ *   width: number, height: number }} ThinkingCluster
+ * @typedef {{ id: string, text: string, createdAt: string }} ScratchpadItem
+ */
+
+export const SCHEMA_VERSION = 1;
+
+// `height` on a card is the last measured DOM height (the view reports it), so connector anchors and
+// collision checks follow auto-sized cards. This is the fallback before the first measurement.
+export const DEFAULT_CARD_WIDTH = 260;
+export const DEFAULT_CARD_HEIGHT = 112;
+export const MIN_CARD_WIDTH = 240;
+export const MAX_CARD_WIDTH = 280;
+export const MIN_ZOOM = 0.35;
+export const MAX_ZOOM = 2;
+export const CARD_GAP = 28;
+export const MIN_CLUSTER_WIDTH = 200;
+export const MIN_CLUSTER_HEIGHT = 140;
+export const HISTORY_LIMIT = 100;
+
+// Hypothesis is violet, not sky: sky/emerald/teal sit in the same band on a dark canvas and the mode accent
+// (teal) is chrome only.
+export const SEMANTIC_TYPES = Object.freeze({
+  note: { id: "note", label: "Note", color: "#64748B", hint: "Raw context and observations" },
+  question: { id: "question", label: "Question", color: "#F59E0B", hint: "Open unknowns and blockers" },
+  insight: { id: "insight", label: "Insight", color: "#10B981", hint: "Validated truths and conclusions" },
+  hypothesis: { id: "hypothesis", label: "Hypothesis", color: "#A78BFA", hint: "Proposed solutions and experiments" },
+});
+export const SEMANTIC_TYPE_IDS = Object.freeze(Object.keys(SEMANTIC_TYPES));
+
+export const CLUSTER_COLORS = Object.freeze({
+  slate: "#94A3B8",
+  teal: "#2DD4BF",
+  amber: "#F59E0B",
+  indigo: "#818CF8",
+});
+export const CLUSTER_COLOR_IDS = Object.freeze(Object.keys(CLUSTER_COLORS));
+
+export const EDGE_LABEL_PRESETS = Object.freeze(["leads to", "solves", "contradicts", "depends on", "supports"]);
+
+export const TEMPLATES = Object.freeze([
+  { id: "first-principles", label: "First-Principles", description: "Core problem, hidden assumptions, fundamental truths, new solution" },
+  { id: "blank", label: "Blank canvas", description: "Start with nothing" },
+]);
+
+// ---------------------------------------------------------------------------------------------------------
+// ids, time, small helpers
+
+let idCounter = 0;
+export function makeId(prefix = "tb", now = Date.now(), random = Math.random) {
+  idCounter = (idCounter + 1) % 1_000_000;
+  return `${prefix}_${now.toString(36)}${idCounter.toString(36)}${Math.floor(random() * 36 ** 3).toString(36).padStart(3, "0")}`;
+}
+
+const isoNow = (now) => new Date(now).toISOString();
+const finite = (value, fallback) => (Number.isFinite(value) ? value : fallback);
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const text = (value, max) => (typeof value === "string" ? value.slice(0, max) : "");
+
+export function normalizeTag(raw) {
+  return String(raw ?? "").trim().replace(/^#+/, "").toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 32);
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// board construction and defensive normalization (the manifest can hold anything an older build wrote)
+
+export function createBoard({ title = "Untitled board", now = Date.now() } = {}) {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    id: makeId("board", now),
+    title,
+    cards: [],
+    edges: [],
+    clusters: [],
+    scratchpad: [],
+    viewport: { panX: 0, panY: 0, zoom: 1 },
+    createdAt: isoNow(now),
+    updatedAt: isoNow(now),
+  };
+}
+
+function normalizeCard(raw, now) {
+  if (!raw || typeof raw !== "object" || typeof raw.id !== "string") return null;
+  return {
+    id: raw.id,
+    type: SEMANTIC_TYPE_IDS.includes(raw.type) ? raw.type : "note",
+    title: text(raw.title, 200),
+    body: text(raw.body, 8000),
+    tags: Array.isArray(raw.tags) ? [...new Set(raw.tags.map(normalizeTag).filter(Boolean))].slice(0, 12) : [],
+    x: finite(raw.x, 0),
+    y: finite(raw.y, 0),
+    width: clamp(finite(raw.width, DEFAULT_CARD_WIDTH), MIN_CARD_WIDTH, MAX_CARD_WIDTH),
+    height: Math.max(48, finite(raw.height, DEFAULT_CARD_HEIGHT)),
+    clusterId: typeof raw.clusterId === "string" ? raw.clusterId : null,
+    createdAt: typeof raw.createdAt === "string" ? raw.createdAt : isoNow(now),
+    updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : isoNow(now),
+  };
+}
+
+/** Repairs a stored board: unknown fields dropped, dangling edges/cluster links removed, ids de-duplicated. */
+export function normalizeBoard(raw, now = Date.now()) {
+  if (!raw || typeof raw !== "object") return createBoard({ now });
+  const seen = new Set();
+  const cards = (Array.isArray(raw.cards) ? raw.cards : []).map((card) => normalizeCard(card, now))
+    .filter((card) => card && !seen.has(card.id) && seen.add(card.id));
+  const clusterSeen = new Set();
+  const clusters = (Array.isArray(raw.clusters) ? raw.clusters : []).filter((c) => c && typeof c.id === "string" && !clusterSeen.has(c.id) && clusterSeen.add(c.id)).map((c) => ({
+    id: c.id,
+    title: text(c.title, 120),
+    color: CLUSTER_COLOR_IDS.includes(c.color) ? c.color : "slate",
+    x: finite(c.x, 0),
+    y: finite(c.y, 0),
+    width: Math.max(MIN_CLUSTER_WIDTH, finite(c.width, 420)),
+    height: Math.max(MIN_CLUSTER_HEIGHT, finite(c.height, 300)),
+  }));
+  const cardIds = new Set(cards.map((card) => card.id));
+  const edgeSeen = new Set();
+  const edges = (Array.isArray(raw.edges) ? raw.edges : []).filter((e) => e && cardIds.has(e.sourceId) && cardIds.has(e.targetId)
+    && e.sourceId !== e.targetId && typeof e.id === "string" && !edgeSeen.has(e.id) && edgeSeen.add(e.id))
+    .map((e) => ({ id: e.id, sourceId: e.sourceId, targetId: e.targetId, label: text(e.label, 40) }));
+  const scratchpad = (Array.isArray(raw.scratchpad) ? raw.scratchpad : []).filter((i) => i && typeof i.id === "string" && typeof i.text === "string")
+    .map((i) => ({ id: i.id, text: text(i.text, 500), createdAt: typeof i.createdAt === "string" ? i.createdAt : isoNow(now) }));
+  const clusterIds = new Set(clusters.map((c) => c.id));
+  const viewport = raw.viewport && typeof raw.viewport === "object" ? raw.viewport : {};
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    id: typeof raw.id === "string" ? raw.id : makeId("board", now),
+    title: text(raw.title, 120) || "Untitled board",
+    cards: cards.map((card) => (card.clusterId && !clusterIds.has(card.clusterId) ? { ...card, clusterId: null } : card)),
+    edges,
+    clusters,
+    scratchpad,
+    viewport: { panX: finite(viewport.panX, 0), panY: finite(viewport.panY, 0), zoom: clamp(finite(viewport.zoom, 1), MIN_ZOOM, MAX_ZOOM) },
+    createdAt: typeof raw.createdAt === "string" ? raw.createdAt : isoNow(now),
+    updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : isoNow(now),
+  };
+}
+
+const touch = (board, now) => ({ ...board, updatedAt: isoNow(now) });
+
+// ---------------------------------------------------------------------------------------------------------
+// viewport math (screen <-> world). The view applies `translate(panX, panY) scale(zoom)` to the world layer.
+
+export function screenToWorld(viewport, sx, sy) {
+  return { x: (sx - viewport.panX) / viewport.zoom, y: (sy - viewport.panY) / viewport.zoom };
+}
+
+export function worldToScreen(viewport, wx, wy) {
+  return { x: wx * viewport.zoom + viewport.panX, y: wy * viewport.zoom + viewport.panY };
+}
+
+/** Zooms by `factor` keeping the world point under (cx, cy) fixed on screen. */
+export function zoomAt(viewport, factor, cx, cy) {
+  const zoom = clamp(viewport.zoom * factor, MIN_ZOOM, MAX_ZOOM);
+  if (zoom === viewport.zoom) return viewport;
+  const world = screenToWorld(viewport, cx, cy);
+  return { zoom, panX: cx - world.x * zoom, panY: cy - world.y * zoom };
+}
+
+export function contentBounds(board) {
+  const rects = [
+    ...board.cards.map((card) => ({ x: card.x, y: card.y, w: card.width, h: card.height })),
+    ...board.clusters.map((cluster) => ({ x: cluster.x, y: cluster.y, w: cluster.width, h: cluster.height })),
+  ];
+  if (!rects.length) return null;
+  const minX = Math.min(...rects.map((r) => r.x));
+  const minY = Math.min(...rects.map((r) => r.y));
+  const maxX = Math.max(...rects.map((r) => r.x + r.w));
+  const maxY = Math.max(...rects.map((r) => r.y + r.h));
+  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+}
+
+/** Viewport that fits all content with padding; an empty board gets the origin centred at 100%. */
+export function fitViewport(board, viewWidth, viewHeight, padding = 72) {
+  const bounds = contentBounds(board);
+  if (!bounds || viewWidth <= 0 || viewHeight <= 0) return { panX: viewWidth / 2, panY: viewHeight / 2, zoom: 1 };
+  const zoom = clamp(Math.min((viewWidth - padding * 2) / Math.max(bounds.width, 1), (viewHeight - padding * 2) / Math.max(bounds.height, 1), 1), MIN_ZOOM, MAX_ZOOM);
+  return {
+    zoom,
+    panX: viewWidth / 2 - (bounds.x + bounds.width / 2) * zoom,
+    panY: viewHeight / 2 - (bounds.y + bounds.height / 2) * zoom,
+  };
+}
+
+export function viewportCenter(viewport, viewWidth, viewHeight) {
+  return screenToWorld(viewport, viewWidth / 2, viewHeight / 2);
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// placement: a new card never lands on top of an existing one
+
+const overlaps = (a, b, gap = 0) => a.x < b.x + b.w + gap && a.x + a.w + gap > b.x && a.y < b.y + b.h + gap && a.y + a.h + gap > b.y;
+const cardRect = (card) => ({ x: card.x, y: card.y, w: card.width, h: card.height });
+
+/**
+ * Nearest free top-left for a card of `width` x `height`, starting at (x, y). Searches outward in rings of
+ * half-card steps, preferring the original spot, then the closest by distance.
+ */
+export function findFreeSlot(board, x, y, width = DEFAULT_CARD_WIDTH, height = DEFAULT_CARD_HEIGHT, ignoreIds = []) {
+  const ignore = new Set(ignoreIds);
+  const others = board.cards.filter((card) => !ignore.has(card.id)).map(cardRect);
+  const free = (px, py) => !others.some((rect) => overlaps({ x: px, y: py, w: width, h: height }, rect, CARD_GAP / 2));
+  if (free(x, y)) return { x, y };
+  const stepX = (width + CARD_GAP) / 2;
+  const stepY = (height + CARD_GAP) / 2;
+  for (let ring = 1; ring <= 24; ring += 1) {
+    const candidates = [];
+    for (let dx = -ring; dx <= ring; dx += 1) {
+      for (let dy = -ring; dy <= ring; dy += 1) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
+        candidates.push({ x: x + dx * stepX, y: y + dy * stepY, d: dx * dx + dy * dy });
+      }
+    }
+    candidates.sort((a, b) => a.d - b.d);
+    const hit = candidates.find((c) => free(c.x, c.y));
+    if (hit) return { x: hit.x, y: hit.y };
+  }
+  return { x, y };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// clusters. One source of truth: `card.clusterId`. A card belongs to the smallest cluster that contains its
+// centre; the view recomputes this when a card is dropped or a cluster is created/resized.
+
+export function clusterAtPoint(clusters, px, py) {
+  let best = null;
+  for (const cluster of clusters) {
+    if (px >= cluster.x && px <= cluster.x + cluster.width && py >= cluster.y && py <= cluster.y + cluster.height) {
+      if (!best || cluster.width * cluster.height < best.width * best.height) best = cluster;
+    }
+  }
+  return best;
+}
+
+export function assignClusters(board, cardIds = null) {
+  const only = cardIds ? new Set(cardIds) : null;
+  let changed = false;
+  const cards = board.cards.map((card) => {
+    if (only && !only.has(card.id)) return card;
+    const hit = clusterAtPoint(board.clusters, card.x + card.width / 2, card.y + card.height / 2);
+    const clusterId = hit ? hit.id : null;
+    if (clusterId === card.clusterId) return card;
+    changed = true;
+    return { ...card, clusterId };
+  });
+  return changed ? { ...board, cards } : board;
+}
+
+export function clusterMemberIds(board, clusterId) {
+  return board.cards.filter((card) => card.clusterId === clusterId).map((card) => card.id);
+}
+
+export function addCluster(board, { x, y, title = "Cluster", color = "teal", width = 440, height = 320 } = {}, now = Date.now()) {
+  const cluster = { id: makeId("cl", now), title, color: CLUSTER_COLOR_IDS.includes(color) ? color : "slate", x, y, width: Math.max(MIN_CLUSTER_WIDTH, width), height: Math.max(MIN_CLUSTER_HEIGHT, height) };
+  return { board: assignClusters(touch({ ...board, clusters: [...board.clusters, cluster] }, now)), cluster };
+}
+
+export function updateCluster(board, clusterId, patch, now = Date.now()) {
+  let found = false;
+  const clusters = board.clusters.map((cluster) => {
+    if (cluster.id !== clusterId) return cluster;
+    found = true;
+    const next = { ...cluster, ...patch };
+    next.width = Math.max(MIN_CLUSTER_WIDTH, finite(next.width, cluster.width));
+    next.height = Math.max(MIN_CLUSTER_HEIGHT, finite(next.height, cluster.height));
+    if (!CLUSTER_COLOR_IDS.includes(next.color)) next.color = cluster.color;
+    return next;
+  });
+  return found ? touch({ ...board, clusters }, now) : board;
+}
+
+/** Ids of a cluster plus every cluster fully enclosed by it (nested zones travel with their parent). */
+export function clusterFamilyIds(board, clusterId) {
+  const root = board.clusters.find((cluster) => cluster.id === clusterId);
+  if (!root) return [];
+  const inside = board.clusters.filter((c) => c.id !== root.id && c.x >= root.x && c.y >= root.y
+    && c.x + c.width <= root.x + root.width && c.y + c.height <= root.y + root.height);
+  return [root.id, ...inside.map((c) => c.id)];
+}
+
+/** Moves a cluster, the clusters nested inside it, and every card whose `clusterId` points at any of them. */
+export function moveCluster(board, clusterId, dx, dy, now = Date.now()) {
+  if (!dx && !dy) return board;
+  const family = new Set(clusterFamilyIds(board, clusterId));
+  if (!family.size) return board;
+  const clusters = board.clusters.map((cluster) => (family.has(cluster.id) ? { ...cluster, x: cluster.x + dx, y: cluster.y + dy } : cluster));
+  const cards = board.cards.map((card) => (card.clusterId && family.has(card.clusterId) ? { ...card, x: card.x + dx, y: card.y + dy } : card));
+  return touch({ ...board, clusters, cards }, now);
+}
+
+/** Deleting a cluster releases its cards; it never deletes them. */
+export function deleteCluster(board, clusterId, now = Date.now()) {
+  return touch({
+    ...board,
+    clusters: board.clusters.filter((cluster) => cluster.id !== clusterId),
+    cards: board.cards.map((card) => (card.clusterId === clusterId ? { ...card, clusterId: null } : card)),
+  }, now);
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// cards
+
+export function addCard(board, input = {}, now = Date.now()) {
+  const width = clamp(finite(input.width, DEFAULT_CARD_WIDTH), MIN_CARD_WIDTH, MAX_CARD_WIDTH);
+  const height = Math.max(48, finite(input.height, DEFAULT_CARD_HEIGHT));
+  const spot = input.avoidOverlap === false
+    ? { x: finite(input.x, 0), y: finite(input.y, 0) }
+    : findFreeSlot(board, finite(input.x, 0), finite(input.y, 0), width, height);
+  const card = {
+    id: input.id || makeId("c", now),
+    type: SEMANTIC_TYPE_IDS.includes(input.type) ? input.type : "note",
+    title: text(input.title, 200),
+    body: text(input.body, 8000),
+    tags: Array.isArray(input.tags) ? [...new Set(input.tags.map(normalizeTag).filter(Boolean))] : [],
+    x: spot.x,
+    y: spot.y,
+    width,
+    height,
+    clusterId: null,
+    createdAt: isoNow(now),
+    updatedAt: isoNow(now),
+  };
+  const next = assignClusters(touch({ ...board, cards: [...board.cards, card] }, now), [card.id]);
+  return { board: next, card: next.cards.find((c) => c.id === card.id) };
+}
+
+export function updateCard(board, cardId, patch, now = Date.now()) {
+  let changed = false;
+  const cards = board.cards.map((card) => {
+    if (card.id !== cardId) return card;
+    const next = { ...card, ...patch };
+    if (patch.type !== undefined && !SEMANTIC_TYPE_IDS.includes(patch.type)) next.type = card.type;
+    if (patch.tags !== undefined) next.tags = [...new Set((patch.tags || []).map(normalizeTag).filter(Boolean))].slice(0, 12);
+    if (patch.width !== undefined) next.width = clamp(finite(patch.width, card.width), MIN_CARD_WIDTH, MAX_CARD_WIDTH);
+    if (patch.height !== undefined) next.height = Math.max(48, finite(patch.height, card.height));
+    const same = Object.keys(next).every((key) => (Array.isArray(next[key]) ? next[key].join("\u0000") === card[key].join("\u0000") : next[key] === card[key]));
+    if (same) return card;
+    changed = true;
+    // Measured height changes come from the view, not from the person, so they must not bump updatedAt.
+    const onlyHeight = Object.keys(patch).every((key) => key === "height");
+    return onlyHeight ? next : { ...next, updatedAt: isoNow(now) };
+  });
+  return changed ? { ...board, cards } : board;
+}
+
+export function moveCards(board, cardIds, dx, dy, now = Date.now()) {
+  if (!dx && !dy) return board;
+  const ids = new Set(cardIds);
+  return touch({ ...board, cards: board.cards.map((card) => (ids.has(card.id) ? { ...card, x: card.x + dx, y: card.y + dy } : card)) }, now);
+}
+
+export function deleteCards(board, cardIds, now = Date.now()) {
+  const ids = new Set(cardIds);
+  if (!board.cards.some((card) => ids.has(card.id))) return board;
+  return touch({
+    ...board,
+    cards: board.cards.filter((card) => !ids.has(card.id)),
+    edges: board.edges.filter((edge) => !ids.has(edge.sourceId) && !ids.has(edge.targetId)),
+  }, now);
+}
+
+export function duplicateCards(board, cardIds, now = Date.now()) {
+  const ids = new Set(cardIds);
+  let next = board;
+  const created = [];
+  for (const card of board.cards) {
+    if (!ids.has(card.id)) continue;
+    const result = addCard(next, { ...card, id: undefined, x: card.x + 32, y: card.y + 32 }, now);
+    next = result.board;
+    created.push(result.card);
+  }
+  return { board: next, cards: created };
+}
+
+export function toggleCheckbox(body, lineIndex) {
+  const lines = String(body ?? "").split("\n");
+  const line = lines[lineIndex];
+  if (line === undefined) return body;
+  const match = line.match(/^(\s*[-*]\s*)\[( |x|X)\](.*)$/);
+  if (!match) return body;
+  lines[lineIndex] = `${match[1]}[${match[2] === " " ? "x" : " "}]${match[3]}`;
+  return lines.join("\n");
+}
+
+/** Markdown-lite parse of a card body for display: bullets, checkboxes and paragraphs. Plain strings are stored. */
+export function parseBody(body) {
+  return String(body ?? "").split("\n").map((line, index) => {
+    const check = line.match(/^\s*[-*]\s*\[( |x|X)\]\s?(.*)$/);
+    if (check) return { index, kind: "check", checked: check[1] !== " ", text: check[2] };
+    const bullet = line.match(/^\s*[-*]\s+(.*)$/);
+    if (bullet) return { index, kind: "bullet", text: bullet[1] };
+    if (!line.trim()) return { index, kind: "blank", text: "" };
+    return { index, kind: "text", text: line };
+  });
+}
+
+export function taskProgress(body) {
+  const checks = parseBody(body).filter((line) => line.kind === "check");
+  return { done: checks.filter((line) => line.checked).length, total: checks.length };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// edges (connectors). Unlabelled by default; the label is optional meaning, not decoration.
+
+export function addEdge(board, sourceId, targetId, label = "", now = Date.now()) {
+  if (sourceId === targetId) return { board, edge: null, reason: "self" };
+  const ids = new Set(board.cards.map((card) => card.id));
+  if (!ids.has(sourceId) || !ids.has(targetId)) return { board, edge: null, reason: "missing" };
+  const existing = board.edges.find((edge) => edge.sourceId === sourceId && edge.targetId === targetId);
+  if (existing) return { board, edge: existing, reason: "duplicate" };
+  const edge = { id: makeId("e", now), sourceId, targetId, label: text(label, 40) };
+  return { board: touch({ ...board, edges: [...board.edges, edge] }, now), edge, reason: null };
+}
+
+export function updateEdge(board, edgeId, patch, now = Date.now()) {
+  let changed = false;
+  const edges = board.edges.map((edge) => {
+    if (edge.id !== edgeId) return edge;
+    const label = patch.label === undefined ? edge.label : text(String(patch.label).trim(), 40);
+    if (label === edge.label) return edge;
+    changed = true;
+    return { ...edge, label };
+  });
+  return changed ? touch({ ...board, edges }, now) : board;
+}
+
+export function deleteEdge(board, edgeId, now = Date.now()) {
+  return board.edges.some((edge) => edge.id === edgeId) ? touch({ ...board, edges: board.edges.filter((edge) => edge.id !== edgeId) }, now) : board;
+}
+
+/** The side midpoints of a rect, in world space. */
+export function anchorPoints(card) {
+  return {
+    left: { x: card.x, y: card.y + card.height / 2, side: "left" },
+    right: { x: card.x + card.width, y: card.y + card.height / 2, side: "right" },
+    top: { x: card.x + card.width / 2, y: card.y, side: "top" },
+    bottom: { x: card.x + card.width / 2, y: card.y + card.height, side: "bottom" },
+  };
+}
+
+/** Picks the closest pair of facing anchors between two cards (auto left/right/top/bottom). */
+export function pickAnchors(source, target) {
+  const a = anchorPoints(source);
+  const b = anchorPoints(target);
+  const sx = source.x + source.width / 2;
+  const sy = source.y + source.height / 2;
+  const tx = target.x + target.width / 2;
+  const ty = target.y + target.height / 2;
+  const horizontal = Math.abs(tx - sx) * 0.9 >= Math.abs(ty - sy);
+  if (horizontal) return tx >= sx ? { from: a.right, to: b.left } : { from: a.left, to: b.right };
+  return ty >= sy ? { from: a.bottom, to: b.top } : { from: a.top, to: b.bottom };
+}
+
+const SIDE_VECTOR = { left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1] };
+
+/** Cubic Bezier between two anchors; control handles leave perpendicular to the card edge. */
+export function bezierBetween(from, to) {
+  const distance = Math.hypot(to.x - from.x, to.y - from.y);
+  const reach = clamp(distance * 0.45, 36, 180);
+  const [fx, fy] = SIDE_VECTOR[from.side] || [1, 0];
+  const [tx, ty] = SIDE_VECTOR[to.side] || [-1, 0];
+  const c1 = { x: from.x + fx * reach, y: from.y + fy * reach };
+  const c2 = { x: to.x + tx * reach, y: to.y + ty * reach };
+  const d = `M ${round(from.x)} ${round(from.y)} C ${round(c1.x)} ${round(c1.y)}, ${round(c2.x)} ${round(c2.y)}, ${round(to.x)} ${round(to.y)}`;
+  // Cubic Bezier at t = .5, which is where the label/handle sits.
+  const mid = {
+    x: 0.125 * from.x + 0.375 * c1.x + 0.375 * c2.x + 0.125 * to.x,
+    y: 0.125 * from.y + 0.375 * c1.y + 0.375 * c2.y + 0.125 * to.y,
+  };
+  return { d, mid };
+}
+
+const round = (n) => Math.round(n * 10) / 10;
+
+export function edgeGeometry(board, edge) {
+  const source = board.cards.find((card) => card.id === edge.sourceId);
+  const target = board.cards.find((card) => card.id === edge.targetId);
+  if (!source || !target) return null;
+  return bezierBetween(...Object.values(pickAnchors(source, target)));
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// keyboard-driven growth: Tab spawns a connected child to the right, Enter a sibling below
+
+export function spawnChild(board, parentId, now = Date.now()) {
+  const parent = board.cards.find((card) => card.id === parentId);
+  if (!parent) return { board, card: null };
+  const created = addCard(board, { type: parent.type === "question" ? "hypothesis" : "note", x: parent.x + parent.width + 88, y: parent.y }, now);
+  const linked = addEdge(created.board, parent.id, created.card.id, "", now);
+  return { board: linked.board, card: created.card };
+}
+
+export function spawnSibling(board, cardId, now = Date.now()) {
+  const card = board.cards.find((c) => c.id === cardId);
+  if (!card) return { board, card: null };
+  const created = addCard(board, { type: card.type, x: card.x, y: card.y + card.height + CARD_GAP }, now);
+  // A sibling shares the parent: if this card hangs off another one, the new card hangs off it too.
+  const parentEdge = board.edges.find((edge) => edge.targetId === card.id);
+  const next = parentEdge ? addEdge(created.board, parentEdge.sourceId, created.card.id, parentEdge.label, now).board : created.board;
+  return { board: next, card: created.card };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// scratchpad (brain-dump)
+
+export function addScratch(board, raw, now = Date.now()) {
+  const lines = String(raw ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  if (!lines.length) return board;
+  const items = lines.map((line) => ({ id: makeId("s", now), text: text(line, 500), createdAt: isoNow(now) }));
+  return touch({ ...board, scratchpad: [...board.scratchpad, ...items] }, now);
+}
+
+export function removeScratch(board, itemId, now = Date.now()) {
+  return board.scratchpad.some((item) => item.id === itemId) ? touch({ ...board, scratchpad: board.scratchpad.filter((item) => item.id !== itemId) }, now) : board;
+}
+
+/** Turns a queued thought into a card at (x, y) and removes it from the queue, as one undoable step. */
+export function dropScratch(board, itemId, x, y, now = Date.now()) {
+  const item = board.scratchpad.find((entry) => entry.id === itemId);
+  if (!item) return { board, card: null };
+  const hashtags = [...item.text.matchAll(/(^|\s)#([\p{L}\p{N}_-]+)/gu)].map((match) => match[2]);
+  const title = item.text.replace(/(^|\s)#[\p{L}\p{N}_-]+/gu, " ").replace(/\s+/g, " ").trim() || item.text;
+  const created = addCard(board, { type: item.text.trim().endsWith("?") ? "question" : "note", title, tags: hashtags, x, y }, now);
+  return { board: removeScratch(created.board, itemId, now), card: created.card };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// templates: inserted at a point, never destructive
+
+function placeStages(board, stages, originX, originY, now) {
+  let next = board;
+  const ids = [];
+  const colWidth = DEFAULT_CARD_WIDTH + 96;
+  stages.forEach((stage, index) => {
+    const result = addCard(next, { ...stage, x: originX + index * colWidth, y: originY, avoidOverlap: false }, now);
+    next = result.board;
+    ids.push(result.card.id);
+  });
+  for (let i = 0; i < ids.length - 1; i += 1) next = addEdge(next, ids[i], ids[i + 1], "leads to", now).board;
+  return next;
+}
+
+/** Inserts a framework with its top-left at (x, y). The blank template changes nothing. */
+export function insertTemplate(board, templateId, x, y, now = Date.now()) {
+  if (templateId !== "first-principles") return board;
+  const stages = [
+    { type: "question", title: "Core problem", body: "What are we actually trying to solve?\n- [ ] State it in one sentence" },
+    { type: "note", title: "Hidden assumptions", body: "- What are we taking for granted?\n- Who says it has to work this way?" },
+    { type: "insight", title: "Fundamental truths", body: "What is still true after the assumptions are removed?" },
+    { type: "hypothesis", title: "New solution", body: "Build up from the truths, not from how it is done today." },
+  ];
+  const width = stages.length * (DEFAULT_CARD_WIDTH + 96) - 96;
+  const withCluster = addCluster(board, { x: x - 32, y: y - 64, width: width + 64, height: DEFAULT_CARD_HEIGHT + 180, title: "First-principles", color: "teal" }, now).board;
+  return assignClusters(placeStages(withCluster, stages, x, y, now));
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// analysis and hand-off to the other modes
+
+/**
+ * A question is resolved once it is linked (either direction, so both "question leads to insight" and
+ * "hypothesis solves question" count) to an insight or a hypothesis. Everything else is still open.
+ */
+export function unresolvedQuestions(board) {
+  const byId = new Map(board.cards.map((card) => [card.id, card]));
+  return board.cards.filter((card) => {
+    if (card.type !== "question") return false;
+    return !board.edges.some((edge) => {
+      const otherId = edge.sourceId === card.id ? edge.targetId : edge.targetId === card.id ? edge.sourceId : null;
+      const other = otherId ? byId.get(otherId) : null;
+      return other && (other.type === "insight" || other.type === "hypothesis");
+    });
+  });
+}
+
+const checkboxItems = (body) => parseBody(body).filter((line) => line.kind === "check" && !line.checked).map((line) => line.text.trim()).filter(Boolean);
+
+/**
+ * Inputs for the Todo store. Hypotheses and insights become tasks; their unchecked `- [ ]` lines become
+ * subtasks. Tags carry over (Todo supports one tag, so the first wins).
+ */
+export function cardsToTaskInputs(cards) {
+  return cards.map((card) => ({
+    title: card.title.trim() || card.body.split("\n").find((line) => line.trim())?.trim() || "Untitled task",
+    notes: card.body.trim(),
+    tag: card.tags[0] || "",
+    subtasks: checkboxItems(card.body).map((title) => ({ title })),
+  }));
+}
+
+/** Pages-friendly outline: one heading per cluster, insights promoted to sub-headings, the rest as bullets. */
+export function toMarkdownOutline(board) {
+  const lines = [`# ${board.title || "Thinking board"}`, ""];
+  const render = (cards) => {
+    const out = [];
+    for (const type of ["insight", "hypothesis", "question", "note"]) {
+      for (const card of cards.filter((c) => c.type === type)) {
+        const title = card.title.trim() || "Untitled";
+        const tags = card.tags.length ? ` ${card.tags.map((t) => `#${t}`).join(" ")}` : "";
+        if (type === "insight") {
+          out.push(`### ${title}${tags}`);
+          if (card.body.trim()) out.push("", card.body.trim());
+          out.push("");
+        } else {
+          const label = type === "note" ? "" : `**${SEMANTIC_TYPES[type].label}:** `;
+          out.push(`- ${label}${title}${tags}`);
+          card.body.split("\n").filter((line) => line.trim()).forEach((line) => out.push(`  ${/^\s*[-*]/.test(line) ? line.trim() : `- ${line.trim()}`}`));
+        }
+      }
+    }
+    return out;
+  };
+  for (const cluster of board.clusters) {
+    const members = board.cards.filter((card) => card.clusterId === cluster.id);
+    if (!members.length) continue;
+    lines.push(`## ${cluster.title.trim() || "Cluster"}`, "", ...render(members), "");
+  }
+  const loose = board.cards.filter((card) => !card.clusterId || !board.clusters.some((c) => c.id === card.clusterId));
+  if (loose.length) lines.push(board.clusters.length ? "## Unsorted" : "## Ideas", "", ...render(loose), "");
+  const open = unresolvedQuestions(board);
+  if (open.length) lines.push("## Open questions", "", ...open.map((card) => `- ${card.title.trim() || "Untitled question"}`), "");
+  return `${lines.join("\n").replace(/\n{3,}/g, "\n\n").trim()}\n`;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// undo / redo: snapshots of the board without the viewport (panning is not an edit)
+
+export function createHistory() {
+  return { past: [], future: [] };
+}
+
+const withoutViewport = (board) => ({ ...board, viewport: null });
+
+export function pushHistory(history, board) {
+  const last = history.past[history.past.length - 1];
+  if (last === board) return history;
+  return { past: [...history.past, board].slice(-HISTORY_LIMIT), future: [] };
+}
+
+export function undo(history, current) {
+  if (!history.past.length) return { history, board: current };
+  const previous = history.past[history.past.length - 1];
+  return {
+    history: { past: history.past.slice(0, -1), future: [current, ...history.future].slice(0, HISTORY_LIMIT) },
+    board: { ...previous, viewport: current.viewport },
+  };
+}
+
+export function redo(history, current) {
+  if (!history.future.length) return { history, board: current };
+  const [next, ...rest] = history.future;
+  return {
+    history: { past: [...history.past, current].slice(-HISTORY_LIMIT), future: rest },
+    board: { ...next, viewport: current.viewport },
+  };
+}
+
+/** True when two boards differ in anything but the viewport. */
+export function sameContent(a, b) {
+  if (a === b) return true;
+  return a.cards === b.cards && a.edges === b.edges && a.clusters === b.clusters && a.scratchpad === b.scratchpad && a.title === b.title
+    ? true
+    : JSON.stringify(withoutViewport(a)) === JSON.stringify(withoutViewport(b));
+}

@@ -27,6 +27,7 @@ import { useWorkspaceTabs } from "./hooks/useWorkspaceTabs";
 import { useTabSwitcher } from "./hooks/useTabSwitcher";
 import useHudAutoFade from "./features/hud/useHudAutoFade.js";
 import { getWorkspaceTabMode } from "./features/workspace/WorkspaceModeIcon.jsx";
+import ThinkingBoard from "./features/thinking/ThinkingBoard.jsx";
 import FrameNavigator from "./features/frames/FrameNavigator.jsx";
 import { useCollaboration } from "./features/collaboration/useCollaboration";
 import { useFileManager } from "./features/files/useFileManager";
@@ -120,6 +121,7 @@ const STARTUP_CANVAS_CHOICES = [
   { mode: "todo", accent: "todo", label: "Todo", description: "Plan and track tasks for your canvas.", icon: <><rect x="4" y="3.5" width="16" height="17" rx="2" /><path d="m7.5 9 1.5 1.5L12 7.5M14 9h3M7.5 15l1.5 1.5 3-3M14 15h3" /></> },
   { mode: "system-design", accent: "system", className: "startup-canvas-option-system-design", label: "System Design", description: "Architect systems, simulate load & export stacks.", icon: <><rect x="9" y="3" width="6" height="5" rx="1" /><rect x="3" y="16" width="6" height="5" rx="1" /><rect x="15" y="16" width="6" height="5" rx="1" /><path d="M12 8v4M6 16v-4h12v4" /></> },
   { mode: "storyboards", accent: "story", className: "startup-canvas-option-storyboards", label: "Storyboards", description: "Sequence multi-frame boards & step-by-step walkthroughs.", icon: <><rect x="3" y="4" width="18" height="11" rx="1.5" /><path d="M3 19.5h4.5M9.75 19.5h4.5M16.5 19.5H21" /></> },
+  { mode: "thinking", accent: "thinking", className: "startup-canvas-option-thinking", label: "Thinking Board", description: "Brainstorm, connect ideas, and map out messy thoughts.", icon: <><circle cx="5.5" cy="12" r="2.4" /><circle cx="18.5" cy="5.5" r="2.4" /><circle cx="18.5" cy="18.5" r="2.4" /><path d="M7.8 11c4-.3 5-4.5 9-4.6M7.8 13c4 .3 5 4.5 9 4.7" /></> },
 ];
 
 function App() {
@@ -484,6 +486,7 @@ function App() {
     openTodoTab,
     closeTodoTab,
     updateCanvasTodoItems,
+    updateThinkingBoard,
     persistActiveCanvasSnapshot,
     switchCanvasTab,
     selectWorkspaceTab,
@@ -1010,6 +1013,12 @@ function App() {
       createCanvasTab({ type: "frames" });
       return;
     }
+    // Thinking Board is a DOM workspace on its own tab, so like Storyboards it never borrows a blank canvas.
+    if (mode === "thinking") {
+      setStartupChooserOpen(false);
+      createCanvasTab({ type: "thinking" });
+      return;
+    }
     // Closing the final tab leaves the workspace empty. Create a fresh canvas
     // when the user makes their next startup-canvas choice.
     if (canvasTabsRef.current.length === 0) createCanvasTab({ type: mode === "pages" ? "pages" : "canvas" });
@@ -1044,7 +1053,7 @@ function App() {
   useEffect(() => {
     const handleWorkspaceCanvasChoice = (event) => {
       const mode = event.detail?.mode;
-      if (mode === "infinite" || mode === "pages" || mode === "todo" || mode === "system-design" || mode === "storyboards") chooseStartupCanvas(mode);
+      if (mode === "infinite" || mode === "pages" || mode === "todo" || mode === "system-design" || mode === "storyboards" || mode === "thinking") chooseStartupCanvas(mode);
     };
     window.addEventListener("sketchizi:workspace-canvas-choice", handleWorkspaceCanvasChoice);
     return () => window.removeEventListener("sketchizi:workspace-canvas-choice", handleWorkspaceCanvasChoice);
@@ -1966,6 +1975,11 @@ function App() {
   isZenModeRef.current = isZenMode;
   // Zen is for canvas tabs only: the Todo tab never shows the pill and can't enter Zen.
   const isTodoTabActive = String(activeWorkspaceTabId || "").startsWith("todo:");
+  // Thinking Board is a React workspace on its own tab; the Excalidraw canvas stays mounted but hidden, like Todo.
+  const activeThinkingTab = !isTodoTabActive && canvasTabsReady
+    ? canvasTabs.find((tab) => tab.id === activeCanvasId && getWorkspaceTabMode(tab) === "thinking") || null
+    : null;
+  const isThinkingTabActive = Boolean(activeThinkingTab);
   const isTodoTabActiveRef = useRef(false);
   const toggleAiAskRef = useRef(toggleAiAsk);
   toggleAiAskRef.current = toggleAiAsk;
@@ -2292,7 +2306,7 @@ function App() {
         )}
 
         <section className="desktop-canvas-region" aria-label="Canvas workspace">
-          <div className={activeWorkspaceTabId.startsWith("todo:") ? "desktop-canvas-view-hidden" : "desktop-canvas-view"}>
+          <div className={activeWorkspaceTabId.startsWith("todo:") || isThinkingTabActive ? "desktop-canvas-view-hidden" : "desktop-canvas-view"}>
           {canvasMounted && (
           <SketchiziCanvas
             hudSuppressed={isWelcomeOrDashboardOpen}
@@ -2346,6 +2360,16 @@ function App() {
           {systemDesign.enabled && <Suspense fallback={null}>
             <SystemDesignStudio workspace={systemDesign} onOpenIconLibrary={openSystemDesignIconLibrary} saveStatus={saveStatus} canvasTabs={canvasTabs} activeCanvasId={activeCanvasId} onSelectTab={selectWorkspaceTab} onCreateTab={createCanvasTab} isDarkTheme={isDarkTheme} />
           </Suspense>}
+          {isThinkingTabActive && !isWelcomeOrDashboardOpen && (
+            <ThinkingBoard
+              key={activeThinkingTab.id}
+              board={activeThinkingTab.thinkingBoard}
+              isDarkTheme={isDarkTheme}
+              storageLabel={activeStorageMode === "custom_postgres" ? "Postgres" : activeStorageMode === "cloud" ? "Cloud" : "This device"}
+              onChange={(board) => updateThinkingBoard(activeThinkingTab.id, board)}
+              onOpenLauncher={() => setStartupChooserOpen(true)}
+            />
+          )}
           {activeWorkspaceTabId.startsWith("todo:") && (
             <>
               <nav className={`sketchizi-primary-dock${isDarkTheme ? " is-dark" : ""}`} aria-label="Todo workspace dock">
@@ -2552,7 +2576,7 @@ function App() {
         sendChatMessage={sendChatMessage}
       />
 
-      {!isWelcomeOrDashboardOpen && !isTodoTabActive && canvasPageContext.mode !== "pages" && (
+      {!isWelcomeOrDashboardOpen && !isTodoTabActive && !isThinkingTabActive && canvasPageContext.mode !== "pages" && (
         <ZenHud
           isZenMode={isZenMode}
           onToggleZen={toggleZenMode}

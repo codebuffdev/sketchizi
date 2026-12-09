@@ -139,7 +139,15 @@ export default function TopWorkspaceBar({
           </IconButton>
         </div>
       </div>
-      {diagnostic && <div className={`sd-diagnostic is-${diagnostic.tone}`} role="status" aria-live="polite">{diagnostic.message}</div>}
+      {diagnostic && (
+        <div
+          className={`sd-diagnostic is-${diagnostic.tone}`} role="status" aria-live="polite"
+          title={diagnostic.more > 0 ? diagnostic.findings.map((item) => item.message).join("\n") : undefined}
+        >
+          {diagnostic.message}
+          {diagnostic.more > 0 && <span className="sd-diagnostic-more"> · +{diagnostic.more} more</span>}
+        </div>
+      )}
       {exportOpen && <ExportStackModal nodes={nodes} edges={edges} onClose={() => setExportOpen(false)} />}
     </div>
   );

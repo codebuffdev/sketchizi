@@ -229,6 +229,7 @@
 .sd-diagnostic { max-width: min(850px, calc(100vw - 32px)); padding: 7px 13px; border: 1px solid var(--sd-border); border-radius: 999px; background: var(--sd-card); box-shadow: var(--sd-shadow); color: var(--sd-text); font-size: 11px; line-height: 1.35; text-align: center; pointer-events: auto; }
 .sd-diagnostic.is-danger { color: var(--sd-red); border-color: rgba(220,38,38,.45); }
 .sd-diagnostic.is-warning { color: var(--sd-amber); border-color: rgba(217,119,6,.5); }
+.sd-diagnostic-more { opacity: .75; white-space: nowrap; }
 .sd-diagnostic.is-healthy { color: var(--sd-emerald); border-color: rgba(5,150,105,.4); }
 .sd-modal-backdrop { position: fixed; inset: 0; z-index: 10050; display: grid; place-items: center; padding: 24px; background: rgba(15,23,42,.48); backdrop-filter: blur(5px); pointer-events: auto; }
 .sd-export-modal { width: min(720px, calc(100vw - 32px)); max-height: min(820px, calc(100vh - 48px)); display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 80px rgba(15,23,42,.3); }

@@ -5,14 +5,16 @@ import { readFile } from "node:fs/promises";
 const appSource = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
 const chooserCss = await readFile(new URL("../src/styles/startup-canvas-chooser.css", import.meta.url), "utf8");
 
-test("Start with chooser exposes all five primary workspace options", () => {
-  for (const label of ["Infinity", "Pages", "Todo", "System Design", "Storyboards"]) {
+test("Start with chooser exposes all six primary workspace options", () => {
+  for (const label of ["Infinity", "Pages", "Todo", "System Design", "Storyboards", "Thinking Board"]) {
     assert.match(appSource, new RegExp(`label: "${label}"`), `missing ${label} option`);
   }
   assert.match(appSource, /mode: "system-design"/);
   assert.match(appSource, /onClick=\{\(\) => chooseStartupCanvas\(choice\.mode\)\}/);
   assert.match(appSource, /Architect systems, simulate load & export stacks\./);
   assert.match(appSource, /mode: "storyboards"/);
+  assert.match(appSource, /mode: "thinking"/);
+  assert.match(appSource, /Brainstorm, connect ideas, and map out messy thoughts\./);
   assert.match(appSource, /Sequence multi-frame boards & step-by-step walkthroughs\./);
 });
 
@@ -28,8 +30,8 @@ test("System Design startup choice closes the chooser and opens the active works
   assert.match(choiceHandler, /sketchizi:choose-canvas-mode/);
 });
 
-test("five-card chooser is balanced and responsive without changing file-open layout", () => {
-  assert.match(chooserCss, /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
+test("six-card chooser is a balanced 3x2 grid, responsive, without changing file-open layout", () => {
+  assert.match(chooserCss, /grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
   assert.match(chooserCss, /max-width: 1023px/);
   assert.match(chooserCss, /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(chooserCss, /\.startup-canvas-options-open\s*\{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
@@ -45,6 +47,16 @@ test("Storyboards startup choice opens its own frames-type tab and no blank canv
   assert.match(handler, /mode === "storyboards"\) \{\s*setStartupChooserOpen\(false\);\s*createCanvasTab\(\{ type: "frames" \}\);\s*return;/);
   assert.match(chooserCss, /max-width: 1023px/);
   assert.match(chooserCss, /width: min\(920px/);
+});
+
+test("Thinking Board startup choice opens its own thinking tab and no blank canvas first", () => {
+  const start = appSource.indexOf("const chooseStartupCanvas = useCallback");
+  const handler = appSource.slice(start, appSource.indexOf("// \"Open Local File\"", start));
+  const branch = handler.indexOf('mode === "thinking"');
+  assert.notEqual(branch, -1);
+  assert.ok(branch < handler.indexOf("createCanvasTab({ type: mode ==="), "thinking branches before the blank-canvas fallback");
+  assert.match(handler, /mode === "thinking"\) \{\s*setStartupChooserOpen\(false\);\s*createCanvasTab\(\{ type: "thinking" \}\);\s*return;/);
+  assert.match(chooserCss, /\.startup-canvas-option-thinking \{ --accent: 45 212 191; \}/);
 });
 
 test("welcome card docks a Developer status bar: storage readout, BYODB tagline and Configure Dev Mode trigger", async () => {

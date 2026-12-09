@@ -24,6 +24,7 @@ import { isAtDiagramLimit } from "../features/workspace/diagramLimit.js";
 import { resolveChapterSequence, readChapterLayout, appendChapter, writeChapterLayout, buildChapterLayout } from "../features/workspace/chapterSequence.js";
 import { DEFAULT_SYSTEM_DESIGN_TAB_STATE, persistSystemDesignTabState } from "../features/system-design/systemDesignTabState.js";
 import { createFramesScaffold } from "../features/frames/frameElements.js";
+import { createBoard as createThinkingBoard } from "../features/thinking/thinkingModel.js";
 import { orderTabsByPin, togglePinTab, PIN_LIMIT_MESSAGE } from "../features/workspace/tabPinning.js";
 
 /**
@@ -250,6 +251,19 @@ export function useWorkspaceTabs({
       : tab));
   }, [persistCanvasTabs]);
 
+  // Thinking Board content rides on its tab (like Todo items). The board component owns the live copy and
+  // hands a debounced snapshot back here; the tab-bar rename keeps the board title in step.
+  const updateThinkingBoard = useCallback((tabId, thinkingBoard) => {
+    persistCanvasTabs(canvasTabsRef.current.map((tab) => tab.id === tabId
+      ? {
+        ...tab,
+        thinkingBoard,
+        // Follow the board title only when it was edited in the board; a tab-bar rename is never reverted.
+        ...(thinkingBoard?.title?.trim() && tab.thinkingBoard?.title !== thinkingBoard.title ? { name: thinkingBoard.title.trim() } : {}),
+      }
+      : tab));
+  }, [persistCanvasTabs]);
+
   const persistActiveCanvasSnapshot = useCallback((elements, appState) => {
     if (!canvasTabsRestoredRef.current) return;
     const snapshot = captureCanvasTabSnapshot(elements, appState);
@@ -472,16 +486,19 @@ export function useWorkspaceTabs({
     const requestedMode = requestedType === "canvas" ? "infinity" : requestedType;
     const isSystemDesignTab = requestedMode === "system-design";
     const isFramesTab = requestedMode === "frames";
+    const isThinkingTab = requestedMode === "thinking";
+    const nextThinkingNumber = currentTabs.reduce((max, tab) => Math.max(max, Number(String(tab.name || "").match(/^Thinking Board (\d+)$/)?.[1] || 0)), 0) + 1;
     // Storyboards keep their own counter; legacy "Frames N" tabs count too so numbers never repeat.
     const nextStoryboardNumber = currentTabs.reduce((max, tab) => Math.max(max, Number(String(tab.name || "").match(/^(?:Frames|Storyboards?) (\d+)$/)?.[1] || 0)), 0) + 1;
     // A Storyboards (stored as "frames") board opens with "Frame 1" centred in the viewport instead of an empty void.
     const framesScaffold = isFramesTab ? createFramesScaffold(apiRef.current?.getAppState?.() || {}) : null;
     const nextTab = {
       id,
-      name: requestedName || (isPagesTab ? `Page ${nextNumber}` : isSystemDesignTab ? `System Design ${nextNumber}` : isFramesTab ? `Storyboard ${nextStoryboardNumber}` : `Canvas ${nextNumber}`),
+      name: requestedName || (isPagesTab ? `Page ${nextNumber}` : isSystemDesignTab ? `System Design ${nextNumber}` : isFramesTab ? `Storyboard ${nextStoryboardNumber}` : isThinkingTab ? `Thinking Board ${nextThinkingNumber}` : `Canvas ${nextNumber}`),
       type: isPagesTab ? "pages" : requestedType,
       mode: requestedMode,
       ...createTabDates(), todoItems: [], todoTabOpen: false, todoTabActive: false, dirty: false,
+      ...(isThinkingTab ? { thinkingBoard: createThinkingBoard({ title: requestedName || `Thinking Board ${nextThinkingNumber}` }) } : {}),
       snapshot: isPagesTab ? createDefaultPagesSnapshot(apiRef.current) : {
         elements: framesScaffold?.elements || [],
         appState: { viewBackgroundColor: apiRef.current?.getAppState?.().viewBackgroundColor || "#ffffff", ...(framesScaffold?.appState || {}) },
@@ -1173,6 +1190,7 @@ export function useWorkspaceTabs({
     openTodoTab,
     closeTodoTab,
     updateCanvasTodoItems,
+    updateThinkingBoard,
     persistActiveCanvasSnapshot,
     switchCanvasTab,
     selectWorkspaceTab,

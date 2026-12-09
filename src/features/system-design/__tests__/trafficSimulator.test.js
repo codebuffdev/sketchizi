@@ -380,3 +380,58 @@ test("external API rate-limit telemetry becomes an actionable 429 architecture w
   assert.match(diagnostic.message, /429 Too Many Requests/);
   assert.match(diagnostic.message, /8k requests\/s rejected/);
 });
+
+
+test("a client load source is never clipped by, or reported as, its own capacity", async () => {
+  const { deriveArchitectureDiagnostic } = await import("../architectureDiagnostics.js");
+  const nodes = [node("c", "client", { replicas: 1, capacityPerReplica: 1000 }), node("s", "microservice", { label: "API", replicas: 1, capacityPerReplica: 2000 })];
+  const edges = [edge("c", "s")];
+  const r = simulateTraffic({ nodes, edges, totalRps: 5000 });
+  assert.equal(r.nodes.c.status, "healthy");
+  assert.equal(r.nodes.c.utilization, 0);
+  assert.equal(r.edges["c-s"].rps, 5000);
+  assert.equal(r.nodes.s.status, "overloaded");
+  assert.match(deriveArchitectureDiagnostic(nodes, r, edges).message, /Bottleneck: API at 250% load/);
+});
+
+test("headline prefers an overload (danger) over consumer lag (warning) and counts the rest", async () => {
+  const { deriveArchitectureDiagnostic } = await import("../architectureDiagnostics.js");
+  const nodes = [
+    node("c", "client"),
+    node("gw", "microservice", { label: "API gateway", replicas: 1, capacityPerReplica: 1000 }),
+    node("queue", "queue", { label: "Order Events" }),
+    node("worker", "worker", { label: "Notification Worker", replicas: 1, capacityPerReplica: 100 }),
+  ];
+  const edges = [edge("c", "gw"), edge("gw", "queue"), edge("queue", "worker")];
+  const r = simulateTraffic({ nodes, edges, totalRps: 5000 });
+  assert.equal(r.nodes.queue.status, "lagging");
+  const diagnostic = deriveArchitectureDiagnostic(nodes, r, edges);
+  assert.equal(diagnostic.tone, "danger");
+  assert.match(diagnostic.message, /Bottleneck: API gateway/);
+  assert.ok(diagnostic.findings.some((item) => /Consumer Lag/.test(item.message)));
+  assert.equal(diagnostic.more, diagnostic.findings.length - 1);
+  assert.ok(diagnostic.more >= 1);
+});
+
+test("worst overloaded node headlines when several are overloaded", async () => {
+  const { deriveArchitectureDiagnostic } = await import("../architectureDiagnostics.js");
+  const nodes = [
+    node("c", "client"),
+    node("a", "microservice", { label: "Mild", replicas: 1, capacityPerReplica: 8000 }),
+    node("b", "microservice", { label: "Severe", replicas: 1, capacityPerReplica: 1000 }),
+  ];
+  const edges = [edge("c", "a"), edge("c", "b")];
+  const r = simulateTraffic({ nodes, edges, totalRps: 20000 });
+  const diagnostic = deriveArchitectureDiagnostic(nodes, r, edges);
+  assert.match(diagnostic.message, /Bottleneck: Severe/);
+  assert.equal(diagnostic.findings.filter((item) => /Bottleneck:/.test(item.message)).length, 2);
+});
+
+test("a healthy diagnostic reports no extra findings", async () => {
+  const { deriveArchitectureDiagnostic } = await import("../architectureDiagnostics.js");
+  const nodes = [node("c", "client"), node("s", "microservice")];
+  const edges = [edge("c", "s")];
+  const diagnostic = deriveArchitectureDiagnostic(nodes, simulateTraffic({ nodes, edges, totalRps: 1000 }), edges);
+  assert.equal(diagnostic.tone, "healthy");
+  assert.equal(diagnostic.more, 0);
+});
