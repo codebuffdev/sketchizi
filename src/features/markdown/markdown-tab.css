@@ -1,0 +1,169 @@
+/* Markdown tab: a MarkText-style writing surface (outline, source, paper preview). Chrome only uses --mdt-accent. */
+.mdt-root {
+  --mdt-accent: #7c9cff;
+  --mdt-bg: #0f1115;
+  --mdt-surface: #151821;
+  --mdt-paper: #181b24;
+  --mdt-border: rgba(255, 255, 255, 0.09);
+  --mdt-border-strong: rgba(255, 255, 255, 0.18);
+  --mdt-text: #e4e8ef;
+  --mdt-text-2: #8d96a6;
+  --mdt-code-bg: #0f1218;
+  --mdt-inline-code: rgba(255, 255, 255, 0.08);
+  --mdt-quote: #5b6478;
+  --mdt-link: #8fb0ff;
+  --mdt-top: 60px;
+  --mdt-right: 12px;
+  --mdt-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mdt-serif: "Source Serif 4", "Iowan Old Style", Georgia, "Times New Roman", serif;
+  --mdt-mono: "JetBrains Mono", Consolas, ui-monospace, SFMono-Regular, Menlo, monospace;
+  position: absolute; inset: 0; z-index: 3;
+  display: flex; flex-direction: column;
+  padding-top: var(--mdt-top);
+  background: var(--mdt-bg); color: var(--mdt-text);
+  font: 13px/1.45 var(--mdt-sans);
+  -webkit-font-smoothing: antialiased;
+}
+.mdt-root.is-light {
+  --mdt-accent: #3b5bdb;
+  --mdt-bg: #eef0f4;
+  --mdt-surface: #f8f9fb;
+  --mdt-paper: #ffffff;
+  --mdt-border: rgba(15, 23, 42, 0.1);
+  --mdt-border-strong: rgba(15, 23, 42, 0.22);
+  --mdt-text: #1f2430;
+  --mdt-text-2: #626c7e;
+  --mdt-code-bg: #f4f6f9;
+  --mdt-inline-code: rgba(15, 23, 42, 0.07);
+  --mdt-quote: #8a93a5;
+  --mdt-link: #2f54d6;
+}
+.mdt-root *, .mdt-root *::before, .mdt-root *::after { box-sizing: border-box; }
+.mdt-root button, .mdt-root textarea { font: inherit; color: inherit; }
+.mdt-root button { cursor: pointer; }
+.mdt-root :focus-visible { outline: 2px solid var(--mdt-accent); outline-offset: 2px; }
+
+/* Desktop: keep chrome clear of the app's right-hand header rail (same variables the Thinking Board uses). */
+@media (min-width: 1001px) {
+  .mdt-root { --mdt-right: calc(var(--header-rail-right, 12px) + var(--header-rail-width, 36px) + 12px); }
+  /* The Focus (Zen) pill is a 40px circle at the bottom-right corner; keep the status bar text clear of it. */
+  .app.is-markdown-active .mdt-status { padding-right: 68px; }
+}
+/* The header zoom pill is hidden on Markdown tabs, and it is what normally hides Excalidraw's native zoom row,
+   so hide that row explicitly or the hidden canvas's "100%" leaks through under the editor. */
+.app.is-markdown-active .excalidraw .zoom-actions.zoom-actions,
+.app.is-markdown-active .excalidraw .zoom-actions .reset-zoom-button { display: none !important; }
+
+/* ---- toolbar ---- */
+.mdt-toolbar {
+  flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px;
+  padding: 6px 12px; padding-right: calc(var(--mdt-right) + 4px);
+  background: var(--mdt-surface); border-bottom: 1px solid var(--mdt-border);
+}
+.mdt-group { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+.mdt-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 30px; height: 30px; padding: 0 6px;
+  border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--mdt-text-2);
+}
+.mdt-btn:hover { background: var(--mdt-inline-code); color: var(--mdt-text); }
+.mdt-btn.is-on { color: var(--mdt-accent); background: color-mix(in srgb, var(--mdt-accent) 14%, transparent); }
+.mdt-btn-text { font-weight: 600; font-size: 12px; padding: 0 8px; }
+.mdt-sep { width: 1px; height: 18px; margin: 0 6px; background: var(--mdt-border-strong); }
+.mdt-seg { display: inline-flex; padding: 2px; margin-right: 8px; border: 1px solid var(--mdt-border); border-radius: 10px; background: var(--mdt-bg); }
+.mdt-seg button { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--mdt-text-2); font-size: 12px; font-weight: 600; }
+.mdt-seg button:hover { color: var(--mdt-text); }
+.mdt-seg button.is-on { background: var(--mdt-paper); color: var(--mdt-text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }
+.mdt-menu-wrap { position: relative; margin-right: 4px; }
+.mdt-menu {
+  position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 150px; padding: 4px;
+  border: 1px solid var(--mdt-border-strong); border-radius: 10px; background: var(--mdt-surface); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+.mdt-menu button { display: block; width: 100%; padding: 7px 10px; border: 0; border-radius: 7px; background: transparent; text-align: left; }
+.mdt-menu button:hover { background: var(--mdt-inline-code); }
+
+/* ---- layout ---- */
+.mdt-body { flex: 1 1 auto; min-height: 0; display: flex; }
+.mdt-outline {
+  flex: none; width: 220px; overflow: auto; padding: 12px 6px; border-right: 1px solid var(--mdt-border); background: var(--mdt-surface);
+}
+.mdt-outline-title { padding: 0 10px 8px; color: var(--mdt-text-2); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.mdt-outline-empty { margin: 0; padding: 0 10px; color: var(--mdt-text-2); font-size: 12px; }
+.mdt-outline-item {
+  display: block; width: 100%; padding: 5px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--mdt-text-2);
+  text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mdt-outline-item:hover { background: var(--mdt-inline-code); color: var(--mdt-text); }
+.mdt-pane { flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; }
+.mdt-source-pane { display: flex; background: var(--mdt-bg); }
+.mdt-pane + .mdt-pane { border-left: 1px solid var(--mdt-border); }
+
+.mdt-source {
+  flex: 1; width: 100%; resize: none; border: 0; outline: none !important; box-shadow: none !important; background: transparent;
+  padding: 28px clamp(16px, 4vw, 48px) 80px; color: var(--mdt-text);
+  font: 14px/1.75 var(--mdt-mono); tab-size: 2; caret-color: var(--mdt-accent);
+}
+.mdt-source::placeholder { color: var(--mdt-text-2); }
+
+/* ---- paper preview ---- */
+.mdt-preview-pane { background: var(--mdt-bg); }
+.mdt-paper {
+  max-width: 800px; margin: 0 auto; padding: 36px clamp(18px, 4vw, 56px) 96px;
+  font: 17px/1.75 var(--mdt-serif); color: var(--mdt-text); overflow-wrap: anywhere;
+}
+.mdt-paper > :first-child { margin-top: 0; }
+.mdt-paper p { margin: 0 0 1em; white-space: pre-line; }
+.mdt-paper .mdt-h { font-family: var(--mdt-sans); font-weight: 700; line-height: 1.25; margin: 1.6em 0 0.55em; scroll-margin-top: 16px; }
+.mdt-paper h1 { font-size: 2em; padding-bottom: 0.3em; border-bottom: 1px solid var(--mdt-border); }
+.mdt-paper h2 { font-size: 1.55em; padding-bottom: 0.25em; border-bottom: 1px solid var(--mdt-border); }
+.mdt-paper h3 { font-size: 1.28em; }
+.mdt-paper h4 { font-size: 1.1em; }
+.mdt-paper h5, .mdt-paper h6 { font-size: 1em; color: var(--mdt-text-2); }
+.mdt-paper a { color: var(--mdt-link); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.mdt-paper hr { border: 0; height: 1px; margin: 2em 0; background: var(--mdt-border-strong); }
+.mdt-paper blockquote { margin: 1.1em 0; padding: 0.1em 1.1em; border-left: 4px solid var(--mdt-accent); color: var(--mdt-quote); }
+.mdt-paper blockquote p:last-child { margin-bottom: 0.2em; }
+.mdt-inline-code { padding: 0.12em 0.4em; border-radius: 5px; background: var(--mdt-inline-code); font: 0.85em var(--mdt-mono); }
+.mdt-img { max-width: 100%; height: auto; border-radius: 8px; vertical-align: middle; }
+.mdt-img-blocked { padding: 2px 8px; border: 1px dashed var(--mdt-border-strong); border-radius: 6px; color: var(--mdt-text-2); font: 13px var(--mdt-sans); }
+.mdt-empty { color: var(--mdt-text-2); font-family: var(--mdt-sans); font-size: 14px; }
+
+.mdt-list { list-style: none; margin: 0 0 1em; padding: 0; }
+.mdt-list li { display: flex; align-items: baseline; gap: 10px; margin: 0.25em 0; }
+.mdt-marker { flex: none; min-width: 1.3em; color: var(--mdt-text-2); text-align: right; }
+.mdt-li-text { min-width: 0; white-space: pre-line; }
+.mdt-list li[data-done="true"] .mdt-li-text { color: var(--mdt-text-2); text-decoration: line-through; }
+.mdt-list input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 0; align-self: center; accent-color: var(--mdt-accent); cursor: pointer; }
+
+.mdt-table-wrap { margin: 1.1em 0; overflow-x: auto; }
+.mdt-paper table { border-collapse: collapse; font: 15px/1.5 var(--mdt-sans); min-width: 50%; }
+.mdt-paper th, .mdt-paper td { padding: 7px 14px; border: 1px solid var(--mdt-border-strong); }
+.mdt-paper th { background: var(--mdt-inline-code); font-weight: 700; }
+.mdt-paper tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--mdt-inline-code) 45%, transparent); }
+
+.mdt-code { margin: 1.1em 0; border: 1px solid var(--mdt-border); border-radius: 10px; background: var(--mdt-code-bg); overflow: hidden; }
+.mdt-code-bar { display: flex; align-items: center; justify-content: space-between; padding: 5px 12px; border-bottom: 1px solid var(--mdt-border); color: var(--mdt-text-2); font: 600 11px var(--mdt-sans); text-transform: uppercase; letter-spacing: 0.06em; }
+.mdt-code-bar button { border: 0; background: transparent; color: var(--mdt-text-2); font: inherit; text-transform: none; letter-spacing: 0; }
+.mdt-code-bar button:hover { color: var(--mdt-text); }
+.mdt-code pre { margin: 0; padding: 14px 16px; overflow: auto; font: 13.5px/1.6 var(--mdt-mono); }
+.mdt-code-line { white-space: pre; }
+.mdt-mermaid { margin: 1.1em 0; text-align: center; overflow-x: auto; }
+.mdt-mermaid svg { max-width: 100%; height: auto; }
+.mdt-mermaid-fallback { text-align: left; font: 12px var(--mdt-sans); color: var(--mdt-text-2); }
+
+/* ---- status bar ---- */
+.mdt-status { flex: none; display: flex; align-items: center; gap: 16px; padding: 5px 14px; border-top: 1px solid var(--mdt-border); background: var(--mdt-surface); color: var(--mdt-text-2); font-size: 11.5px; }
+.mdt-status-spacer { flex: 1; }
+.mdt-toast { color: var(--mdt-accent); font-weight: 600; }
+
+@media (max-width: 820px) {
+  .mdt-outline { display: none; }
+  .mdt-seg button span { display: none; }
+  .mdt-body { flex-direction: column; }
+  .mdt-pane + .mdt-pane { border-left: 0; border-top: 1px solid var(--mdt-border); }
+  .mdt-paper { font-size: 16px; }
+  .mdt-status span:nth-child(n+3):not(.mdt-status-spacer):not(.mdt-toast):not(:last-child) { display: none; }
+}
+@media print {
+  .mdt-toolbar, .mdt-outline, .mdt-source-pane, .mdt-status { display: none !important; }
+  .mdt-root { position: static; padding: 0; background: #fff; color: #000; }
+}

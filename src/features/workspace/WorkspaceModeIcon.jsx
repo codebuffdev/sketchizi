@@ -30,6 +30,14 @@ const ICONS = {
       '<path d=\"M7.3 11c4-.3 5-4.5 9.4-4.6M7.3 13c4 .3 5 4.5 9.4 4.7\" />',
     ],
   },
+  // Markdown mark: a rounded document with the M-down-arrow glyph.
+  markdown: {
+    strokeWidth: 1.9,
+    paths: [
+      '<rect x="2.5" y="5" width="19" height="14" rx="2.5" />',
+      '<path d="M6 15V9l3 3.5L12 9v6M16.5 9v6m0 0-2-2m2 2 2-2" />',
+    ],
+  },
   'system-design': {
     strokeWidth: 1.9,
     paths: [
@@ -72,6 +80,10 @@ export default function WorkspaceModeIcon({ mode = 'canvas', className = '' }) {
         <line x1="6" x2="6" y1="2" y2="22" />
         <line x1="18" x2="18" y1="2" y2="22" />
       </>}
+      {mode === 'markdown' && <>
+        <rect x="2.5" y="5" width="19" height="14" rx="2.5" />
+        <path d="M6 15V9l3 3.5L12 9v6M16.5 9v6m0 0-2-2m2 2 2-2" />
+      </>}
       {mode === 'thinking' && <>
         <circle cx="5" cy="12" r="2.5" />
         <circle cx="19" cy="5.5" r="2.5" />
@@ -90,6 +102,7 @@ export default function WorkspaceModeIcon({ mode = 'canvas', className = '' }) {
 export function getWorkspaceTabMode(tab) {
   if (tab?.type === "pages" || tab?.type === "page") return "pages";
   if (tab?.type === "thinking" || tab?.mode === "thinking") return "thinking";
+  if (tab?.type === "markdown" || tab?.mode === "markdown") return "markdown";
   if (tab?.type === "frames" || tab?.mode === "frames") return "frames";
   if (tab?.type === "system-design" || tab?.snapshot?.systemDesign?.active === true) return "system-design";
   if (tab?.type === "canvas") return "canvas";

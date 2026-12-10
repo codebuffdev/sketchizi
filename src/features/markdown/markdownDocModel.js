@@ -1,0 +1,410 @@
+// Markdown tab: pure model + parser. No React, no DOM, so it runs in Node tests.
+//
+// A markdown document rides on the workspace tab (`tab.markdownDoc`), the same way Thinking Boards and
+// Todo items do. The parser below is deliberately separate from the canvas Markdown Box parser: it keeps the
+// SOURCE LINE of every block and list item (needed for clickable task boxes, outline jumps and scroll sync),
+// and it understands images, nested block quotes, footnote-free GFM, autolinks and hard line breaks.
+
+export const MARKDOWN_SCHEMA_VERSION = 1;
+export const MARKDOWN_VIEW_MODES = Object.freeze(["source", "split", "preview"]);
+
+export const STARTER_MARKDOWN = `# Welcome to Markdown
+
+Write on the left, read on the right. Everything here is **plain Markdown** you own.
+
+## What works
+
+- [x] Headings, **bold**, *italic*, ~~strike~~ and \`inline code\`
+- [x] Task lists you can click in the preview
+- [ ] Tables, quotes, code blocks and images
+
+> Tip: press **Ctrl/Cmd + B** for bold, **Ctrl/Cmd + I** for italic, **Ctrl/Cmd + K** for a link.
+
+| Mode | Shortcut |
+| --- | :---: |
+| Source | Ctrl/Cmd + 1 |
+| Split | Ctrl/Cmd + 2 |
+| Preview | Ctrl/Cmd + 3 |
+
+\`\`\`js
+const greet = (name) => \`Hello, \${name}!\`;
+\`\`\`
+`;
+
+export function createMarkdownDoc({ title = "Markdown", text = STARTER_MARKDOWN } = {}) {
+  const now = new Date().toISOString();
+  return { schema: MARKDOWN_SCHEMA_VERSION, title, text, viewMode: "split", createdAt: now, updatedAt: now };
+}
+
+export function normalizeMarkdownDoc(doc, fallbackTitle = "Markdown") {
+  const base = doc && typeof doc === "object" && !Array.isArray(doc) ? doc : {};
+  const now = new Date().toISOString();
+  return {
+    schema: MARKDOWN_SCHEMA_VERSION,
+    title: typeof base.title === "string" && base.title.trim() ? base.title : fallbackTitle,
+    text: typeof base.text === "string" ? base.text : "",
+    viewMode: MARKDOWN_VIEW_MODES.includes(base.viewMode) ? base.viewMode : "split",
+    createdAt: typeof base.createdAt === "string" ? base.createdAt : now,
+    updatedAt: typeof base.updatedAt === "string" ? base.updatedAt : now,
+  };
+}
+
+export const withMarkdownText = (doc, text) => ({ ...doc, text, updatedAt: new Date().toISOString() });
+export const withMarkdownViewMode = (doc, viewMode) => (MARKDOWN_VIEW_MODES.includes(viewMode) ? { ...doc, viewMode } : doc);
+
+/* ------------------------------------------------------------------ safety */
+
+/** Only these schemes may become a live link or image; everything else (javascript:, data: html, ...) is dropped. */
+export function sanitizeUrl(url, { image = false } = {}) {
+  const value = String(url ?? "").trim();
+  if (!value) return "";
+  if (value.startsWith("#") || value.startsWith("/") || value.startsWith("./") || value.startsWith("../")) return value;
+  const scheme = value.match(/^([a-z][a-z0-9+.-]*):/i)?.[1]?.toLowerCase();
+  if (!scheme) return value; // relative path
+  if (image) return scheme === "http" || scheme === "https" || (scheme === "data" && /^data:image\/(png|jpe?g|gif|webp|avif);/i.test(value)) ? value : "";
+  return scheme === "http" || scheme === "https" || scheme === "mailto" || scheme === "tel" ? value : "";
+}
+
+/* ------------------------------------------------------------------ inline */
+
+const ESCAPABLE = /[\\`*_{}[\]()#+\-.!|~>]/;
+
+/**
+ * Inline Markdown -> a tree of plain nodes: { t: "text"|"code"|"strong"|"em"|"del"|"link"|"image"|"br", ... }.
+ * Unmatched markers stay literal so half-typed Markdown never disappears.
+ */
+export function parseInlineNodes(source) {
+  const text = String(source ?? "");
+  const out = [];
+  let buffer = "";
+  const flush = () => { if (buffer) { out.push({ t: "text", text: buffer }); buffer = ""; } };
+  let i = 0;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === "\\" && i + 1 < text.length) {
+      if (text[i + 1] === "\n") { flush(); out.push({ t: "br" }); i += 2; continue; }
+      if (ESCAPABLE.test(text[i + 1])) { buffer += text[i + 1]; i += 2; continue; }
+    }
+    if (ch === " " && text[i + 1] === " " && text.slice(i).match(/^ {2,}\n/)) {
+      flush(); out.push({ t: "br" }); i += text.slice(i).match(/^ {2,}\n/)[0].length; continue;
+    }
+    const rest = text.slice(i);
+    let m;
+    if (ch === "`" && (m = rest.match(/^(`+)([\s\S]*?[^`])\1(?!`)/))) {
+      flush(); out.push({ t: "code", text: m[2].replace(/^ (.*) $/s, "$1") }); i += m[0].length; continue;
+    }
+    if (ch === "!" && (m = rest.match(/^!\[([^\]]*)\]\(\s*(<[^>]*>|[^)\s]+)(?:\s+"([^"]*)")?\s*\)/))) {
+      flush(); out.push({ t: "image", alt: m[1], src: m[2].replace(/^<|>$/g, ""), title: m[3] || "" }); i += m[0].length; continue;
+    }
+    if (ch === "[" && (m = rest.match(/^\[((?:[^\[\]\\]|\\.)+)\]\(\s*(<[^>]*>|[^)\s]+)(?:\s+"([^"]*)")?\s*\)/))) {
+      flush(); out.push({ t: "link", href: m[2].replace(/^<|>$/g, ""), title: m[3] || "", children: parseInlineNodes(m[1]) }); i += m[0].length; continue;
+    }
+    if (ch === "<" && (m = rest.match(/^<((?:https?:\/\/|mailto:)[^\s<>]+)>/i))) {
+      flush(); out.push({ t: "link", href: m[1], title: "", children: [{ t: "text", text: m[1] }] }); i += m[0].length; continue;
+    }
+    if (ch === "h" && (m = rest.match(/^https?:\/\/[^\s<>)\]]+[^\s<>)\].,;:!?'"]/)) && (i === 0 || /[\s(]/.test(text[i - 1]))) {
+      flush(); out.push({ t: "link", href: m[0], title: "", children: [{ t: "text", text: m[0] }] }); i += m[0].length; continue;
+    }
+    if ((ch === "*" || ch === "_" || ch === "~") && !(ch === "_" && i > 0 && /\w/.test(text[i - 1]))) {
+      if ((m = rest.match(/^(\*\*\*|___)(?=\S)([\s\S]*?\S)\1/))) {
+        flush(); out.push({ t: "strong", children: [{ t: "em", children: parseInlineNodes(m[2]) }] }); i += m[0].length; continue;
+      }
+      if ((m = rest.match(/^(\*\*|__)(?=\S)([\s\S]*?\S)\1(?![*_])/))) {
+        flush(); out.push({ t: "strong", children: parseInlineNodes(m[2]) }); i += m[0].length; continue;
+      }
+      if ((m = rest.match(/^~~(?=\S)([\s\S]*?\S)~~/))) {
+        flush(); out.push({ t: "del", children: parseInlineNodes(m[1]) }); i += m[0].length; continue;
+      }
+      if (ch !== "~" && (m = rest.match(/^(\*|_)(?=[^\s*_])([\s\S]*?[^\s*_])\1(?![*_\w])/))) {
+        flush(); out.push({ t: "em", children: parseInlineNodes(m[2]) }); i += m[0].length; continue;
+      }
+    }
+    buffer += ch;
+    i += 1;
+  }
+  flush();
+  return out;
+}
+
+export function inlineToPlainText(nodes) {
+  return (nodes || []).map((node) => {
+    if (node.t === "text" || node.t === "code") return node.text;
+    if (node.t === "image") return node.alt || "";
+    if (node.t === "br") return " ";
+    return inlineToPlainText(node.children);
+  }).join("");
+}
+
+/* ------------------------------------------------------------------ blocks */
+
+const FENCE_RE = /^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)[^`]*$/;
+const HEADING_RE = /^ {0,3}(#{1,6})[ \t]+(.*?)[ \t]*#*[ \t]*$/;
+const HR_RE = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
+const QUOTE_RE = /^ {0,3}>[ ]?(.*)$/;
+const LIST_RE = /^(\s*)([-*+]|\d{1,9}[.)])[ \t]+(.*)$/;
+const TABLE_SEP_RE = /^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$/;
+const SETEXT_RE = /^ {0,3}(=+|-+)[ \t]*$/;
+
+function splitRow(line) {
+  let text = String(line).trim();
+  if (text.startsWith("|")) text = text.slice(1);
+  if (text.endsWith("|") && !text.endsWith("\\|")) text = text.slice(0, -1);
+  const cells = [];
+  let cur = "";
+  for (let i = 0; i < text.length; i += 1) {
+    if (text[i] === "\\" && text[i + 1] === "|") { cur += "|"; i += 1; continue; }
+    if (text[i] === "`") { // pipes inside code spans do not split cells
+      const end = text.indexOf("`", i + 1);
+      if (end > -1) { cur += text.slice(i, end + 1); i = end; continue; }
+    }
+    if (text[i] === "|") { cells.push(cur.trim()); cur = ""; continue; }
+    cur += text[i];
+  }
+  cells.push(cur.trim());
+  return cells;
+}
+
+const isTableStart = (line, next) => line.includes("|") && next !== undefined && next.includes("-") && TABLE_SEP_RE.test(next) && next.includes("|");
+const startsBlock = (line, next) =>
+  FENCE_RE.test(line) || HEADING_RE.test(line) || HR_RE.test(line) || QUOTE_RE.test(line) || LIST_RE.test(line) || isTableStart(line, next);
+
+export const slugify = (text) => String(text).toLowerCase().trim().replace(/[^\p{L}\p{N}\s-]/gu, "").replace(/\s+/g, "-") || "section";
+
+/**
+ * Parses source into blocks. Every block carries `line` (0-based start line in the source) and `endLine`.
+ * List items carry their own `line` so a checkbox can be flipped in the source.
+ */
+export function parseMarkdownBlocks(source, lineOffset = 0) {
+  const lines = String(source ?? "").replace(/\r\n?/g, "\n").split("\n");
+  const blocks = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) { i += 1; continue; }
+    const at = lineOffset + i;
+
+    const fence = line.match(FENCE_RE);
+    if (fence) {
+      const marker = fence[1];
+      const closeRe = new RegExp(`^ {0,3}${marker[0]}{${marker.length},}\\s*$`);
+      const body = [];
+      let j = i + 1;
+      while (j < lines.length && !closeRe.test(lines[j])) { body.push(lines[j]); j += 1; }
+      const lang = (fence[2] || "").toLowerCase();
+      blocks.push({ type: lang === "mermaid" ? "mermaid" : "code", lang, code: body.join("\n"), line: at, endLine: lineOffset + Math.min(j, lines.length - 1) });
+      i = j + 1;
+      continue;
+    }
+
+    const heading = line.match(HEADING_RE);
+    if (heading) {
+      blocks.push({ type: "heading", level: heading[1].length, text: heading[2], line: at, endLine: at });
+      i += 1;
+      continue;
+    }
+    if (HR_RE.test(line) && !LIST_RE.test(line)) { blocks.push({ type: "hr", line: at, endLine: at }); i += 1; continue; }
+
+    if (isTableStart(line, lines[i + 1])) {
+      const header = splitRow(line);
+      const align = splitRow(lines[i + 1]).map((cell) => (cell.startsWith(":") && cell.endsWith(":") ? "center" : cell.endsWith(":") ? "right" : cell.startsWith(":") ? "left" : undefined));
+      const rows = [];
+      let j = i + 2;
+      while (j < lines.length && lines[j].trim() && lines[j].includes("|")) { rows.push(splitRow(lines[j])); j += 1; }
+      blocks.push({ type: "table", header, align, rows, line: at, endLine: lineOffset + j - 1 });
+      i = j;
+      continue;
+    }
+
+    if (QUOTE_RE.test(line)) {
+      const inner = [];
+      let j = i;
+      while (j < lines.length && lines[j].trim() && (QUOTE_RE.test(lines[j]) || (!startsBlock(lines[j], lines[j + 1]) && inner.length))) {
+        inner.push(lines[j].replace(QUOTE_RE, "$1") === lines[j] ? lines[j] : lines[j].match(QUOTE_RE)[1]);
+        j += 1;
+      }
+      blocks.push({ type: "quote", children: parseMarkdownBlocks(inner.join("\n"), at), line: at, endLine: lineOffset + j - 1 });
+      i = j;
+      continue;
+    }
+
+    const listMatch = line.match(LIST_RE);
+    if (listMatch) {
+      const items = [];
+      let j = i;
+      while (j < lines.length) {
+        const m = lines[j].match(LIST_RE);
+        if (m && !HR_RE.test(lines[j])) {
+          const depth = Math.floor(m[1].replace(/\t/g, "    ").length / 2);
+          const ordered = /\d/.test(m[2]);
+          const task = m[3].match(/^\[([ xX])\][ \t]+(.*)$/);
+          items.push({
+            depth, ordered, number: ordered ? parseInt(m[2], 10) : 0, line: lineOffset + j,
+            checked: task ? task[1].toLowerCase() === "x" : null, text: task ? task[2] : m[3],
+          });
+          j += 1;
+        } else if (lines[j].trim() && /^\s{2,}\S/.test(lines[j]) && items.length && !startsBlock(lines[j].trim(), lines[j + 1])) {
+          items[items.length - 1].text += `\n${lines[j].trim()}`; // lazy continuation line
+          j += 1;
+        } else break;
+      }
+      blocks.push({ type: "list", items, line: at, endLine: lineOffset + j - 1 });
+      i = j;
+      continue;
+    }
+
+    const para = [line];
+    let j = i + 1;
+    let setext = 0;
+    while (j < lines.length && lines[j].trim()) {
+      const underline = lines[j].match(SETEXT_RE);
+      if (underline && !LIST_RE.test(lines[j])) { setext = underline[1][0] === "=" ? 1 : 2; break; }
+      if (startsBlock(lines[j], lines[j + 1])) break;
+      para.push(lines[j]);
+      j += 1;
+    }
+    if (setext) {
+      blocks.push({ type: "heading", level: setext, text: para.map((l) => l.trim()).join(" "), line: at, endLine: lineOffset + j });
+      i = j + 1;
+    } else {
+      blocks.push({ type: "paragraph", text: para.map((l) => l.replace(/^\s+/, "")).join("\n"), line: at, endLine: lineOffset + j - 1 });
+      i = j;
+    }
+  }
+  return blocks;
+}
+
+/* ------------------------------------------------------------------ outline + stats */
+
+/** Flat heading list for the outline panel, ignoring `#` lines inside fenced code. Unique ids. */
+export function extractOutline(source) {
+  const seen = new Map();
+  return parseMarkdownBlocks(source)
+    .filter((block) => block.type === "heading")
+    .map((block) => {
+      const text = inlineToPlainText(parseInlineNodes(block.text));
+      const base = slugify(text);
+      const n = seen.get(base) || 0;
+      seen.set(base, n + 1);
+      return { level: block.level, text, line: block.line, id: n ? `${base}-${n}` : base };
+    });
+}
+
+export function documentStats(source) {
+  const text = String(source ?? "");
+  const trimmed = text.trim();
+  const words = trimmed ? (trimmed.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []).length : 0;
+  return { characters: text.length, words, lines: text ? text.split("\n").length : 0, readingMinutes: words ? Math.max(1, Math.round(words / 220)) : 0 };
+}
+
+/** Flips the `[ ]` / `[x]` box on a source line. Returns the source unchanged when that line has no task box. */
+export function toggleTaskAtLine(source, line) {
+  const lines = String(source ?? "").split("\n");
+  const current = lines[line];
+  if (typeof current !== "string") return source;
+  const next = current.replace(/^(\s*(?:[-*+]|\d{1,9}[.)])[ \t]+)\[([ xX])\]/, (_, head, mark) => `${head}[${mark === " " ? "x" : " "}]`);
+  if (next === current) return source;
+  lines[line] = next;
+  return lines.join("\n");
+}
+
+/* ------------------------------------------------------------------ editing commands */
+
+/**
+ * Pure text edits for the toolbar / shortcuts. Each returns { value, start, end } (new text + selection).
+ */
+export function wrapSelection(value, start, end, before, after = before, placeholder = "text") {
+  const selected = value.slice(start, end);
+  // Toggle off when the selection is already wrapped.
+  if (selected.startsWith(before) && selected.endsWith(after) && selected.length >= before.length + after.length) {
+    const inner = selected.slice(before.length, selected.length - after.length);
+    return { value: value.slice(0, start) + inner + value.slice(end), start, end: start + inner.length };
+  }
+  if (value.slice(start - before.length, start) === before && value.slice(end, end + after.length) === after) {
+    return { value: value.slice(0, start - before.length) + selected + value.slice(end + after.length), start: start - before.length, end: end - before.length };
+  }
+  const body = selected || placeholder;
+  const next = value.slice(0, start) + before + body + after + value.slice(end);
+  return { value: next, start: start + before.length, end: start + before.length + body.length };
+}
+
+export function toggleLinePrefix(value, start, end, prefix, { numbered = false } = {}) {
+  const lineStart = value.lastIndexOf("\n", start - 1) + 1;
+  const nextBreak = value.indexOf("\n", end);
+  const lineEnd = nextBreak === -1 ? value.length : nextBreak;
+  const lines = value.slice(lineStart, lineEnd).split("\n");
+  const marker = numbered ? /^\d+[.)] / : null;
+  const has = (l) => (numbered ? marker.test(l) : l.startsWith(prefix));
+  const strip = (l) => (numbered ? l.replace(marker, "") : l.slice(prefix.length));
+  const everyOn = lines.filter((l) => l.trim()).every(has);
+  let n = 0;
+  const out = lines.map((l) => {
+    if (!l.trim()) return l;
+    if (everyOn) return strip(l);
+    n += 1;
+    const cleaned = l.replace(/^(#{1,6} |> |[-*+] \[[ xX]\] |[-*+] |\d+[.)] )/, "");
+    return (numbered ? `${n}. ` : prefix) + cleaned;
+  });
+  const text = out.join("\n");
+  return { value: value.slice(0, lineStart) + text + value.slice(lineEnd), start: lineStart, end: lineStart + text.length };
+}
+
+export function setHeadingLevel(value, start, end, level) {
+  const lineStart = value.lastIndexOf("\n", start - 1) + 1;
+  const nextBreak = value.indexOf("\n", end);
+  const lineEnd = nextBreak === -1 ? value.length : nextBreak;
+  const lines = value.slice(lineStart, lineEnd).split("\n").map((l) => {
+    const bare = l.replace(/^#{1,6}[ \t]+/, "");
+    const was = l.match(/^(#{1,6})[ \t]+/)?.[1].length || 0;
+    return was === level || level === 0 ? bare : `${"#".repeat(level)} ${bare}`;
+  });
+  const text = lines.join("\n");
+  return { value: value.slice(0, lineStart) + text + value.slice(lineEnd), start: lineStart, end: lineStart + text.length };
+}
+
+export function insertLink(value, start, end) {
+  const selected = value.slice(start, end);
+  if (/^https?:\/\//i.test(selected)) {
+    const text = "link text";
+    const next = `${value.slice(0, start)}[${text}](${selected})${value.slice(end)}`;
+    return { value: next, start: start + 1, end: start + 1 + text.length };
+  }
+  const label = selected || "link text";
+  const next = `${value.slice(0, start)}[${label}](https://)${value.slice(end)}`;
+  const urlStart = start + label.length + 3;
+  return { value: next, start: urlStart, end: urlStart + "https://".length };
+}
+
+export function insertBlock(value, start, end, snippet, selectInner = null) {
+  const before = value.slice(0, start);
+  const after = value.slice(end);
+  const lead = before && !before.endsWith("\n\n") ? (before.endsWith("\n") ? "\n" : "\n\n") : "";
+  const tail = after && !after.startsWith("\n") ? "\n" : "";
+  const next = before + lead + snippet + tail + after;
+  const base = before.length + lead.length;
+  return selectInner
+    ? { value: next, start: base + selectInner[0], end: base + selectInner[1] }
+    : { value: next, start: base + snippet.length, end: base + snippet.length };
+}
+
+/** Enter inside a list / quote continues it; Enter on an empty marker ends it. Returns null when not applicable. */
+export function continueListOnEnter(value, caret) {
+  const lineStart = value.lastIndexOf("\n", caret - 1) + 1;
+  const line = value.slice(lineStart, caret);
+  const m = line.match(/^(\s*)(?:([-*+])|(\d+)([.)]))[ \t]+(\[[ xX]\][ \t]+)?(.*)$/) || null;
+  const q = !m ? line.match(/^(\s*>[ \t]?)(.*)$/) : null;
+  if (q) {
+    if (!q[2].trim()) return { value: value.slice(0, lineStart) + value.slice(caret), caret: lineStart };
+    const ins = `\n${q[1]}`;
+    return { value: value.slice(0, caret) + ins + value.slice(caret), caret: caret + ins.length };
+  }
+  if (!m) return null;
+  const [, indent, bullet, num, delim, task, rest] = m;
+  if (!rest.trim() && !task) return { value: value.slice(0, lineStart) + value.slice(caret), caret: lineStart }; // exit list
+  if (!rest.trim() && task) return { value: value.slice(0, lineStart) + value.slice(caret), caret: lineStart };
+  const marker = bullet ? bullet : `${parseInt(num, 10) + 1}${delim}`;
+  const ins = `\n${indent}${marker} ${task ? "[ ] " : ""}`;
+  return { value: value.slice(0, caret) + ins + value.slice(caret), caret: caret + ins.length };
+}
+
+/** Builds a downloadable file name from a title. */
+export const markdownFileName = (title) => `${String(title || "document").trim().replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").slice(0, 80) || "document"}.md`;

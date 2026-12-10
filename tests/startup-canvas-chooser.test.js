@@ -5,8 +5,8 @@ import { readFile } from "node:fs/promises";
 const appSource = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
 const chooserCss = await readFile(new URL("../src/styles/startup-canvas-chooser.css", import.meta.url), "utf8");
 
-test("Start with chooser exposes all six primary workspace options", () => {
-  for (const label of ["Infinity", "Pages", "Todo", "System Design", "Storyboards", "Thinking Board"]) {
+test("Start with chooser exposes all primary workspace options", () => {
+  for (const label of ["Infinity", "Pages", "Todo", "System Design", "Storyboards", "Thinking Board", "Markdown"]) {
     assert.match(appSource, new RegExp(`label: "${label}"`), `missing ${label} option`);
   }
   assert.match(appSource, /mode: "system-design"/);

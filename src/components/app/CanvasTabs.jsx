@@ -25,6 +25,7 @@ const NEW_CANVAS_OPTIONS = [
   { mode: "system-design", type: "system-design", title: "System Design", subtitle: "Architecture diagrams and simulation" },
   { mode: "frames", type: "frames", title: "Storyboards", subtitle: "Sequence multi-frame boards & step-by-step walkthroughs" },
   { mode: "thinking", type: "thinking", title: "Thinking Board", subtitle: "Brainstorm, connect ideas, and map out messy thoughts" },
+  { mode: "markdown", type: "markdown", title: "Markdown", subtitle: "Write Markdown with a live, MarkText-style preview" },
 ];
 
 function TodoGlyph() {

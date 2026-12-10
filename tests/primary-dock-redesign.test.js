@@ -232,5 +232,5 @@ test("Todo List lives in the bottom-right HUD next to Map and opens the Todo tab
   assert.match(hud, /aria-label="Todo List"/);
   assert.ok(hud.indexOf("sk-todo-pill") < hud.indexOf("<MapDock"), "Todo pill sits left of the Map pill");
   assert.match(hud, /!isZenMode && onOpenTodo/);
-  assert.match(read("../src/App.jsx"), /onOpenTodo=\{(?:isThinkingTabActive \? null : )?openTodoTab\}/); // no Todo pill on Thinking Board tabs
+  assert.match(read("../src/App.jsx"), /onOpenTodo=\{(?:isThinkingTabActive(?: \|\| isMarkdownTabActive)? \? null : )?openTodoTab\}/); // no Todo pill on Thinking Board / Markdown tabs
 });

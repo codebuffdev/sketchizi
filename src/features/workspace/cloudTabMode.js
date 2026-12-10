@@ -11,6 +11,8 @@ export const STORYBOARD_TAB_MODE = "frames"; // stored value; the UI label is "S
 const STORYBOARD_ALIASES = new Set(["frames", "storyboards", "storyboard"]);
 export const THINKING_TAB_MODE = "thinking";
 const THINKING_BOARD_KEY = "thinkingBoard";
+export const MARKDOWN_TAB_MODE = "markdown";
+const MARKDOWN_DOC_KEY = "markdownDoc";
 const PAGE_MARKER = "sketchiziPage";
 const FRAME_ORDER_KEY = "frameOrder";
 
@@ -30,6 +32,11 @@ export function isThinkingTab(tab) {
   return tab?.type === THINKING_TAB_MODE || tab?.mode === THINKING_TAB_MODE;
 }
 
+/** True for a Markdown tab (its text is DOM data on the tab, not Excalidraw elements). */
+export function isMarkdownTab(tab) {
+  return tab?.type === MARKDOWN_TAB_MODE || tab?.mode === MARKDOWN_TAB_MODE;
+}
+
 /**
  * Returns `extensions` with the tab mode recorded. Non-storyboard tabs are returned untouched
  * (never adding keys to existing Infinity/Pages/System Design documents), and a stale marker is
@@ -46,6 +53,16 @@ export function withTabModeExtension(extensions, tab) {
         ...(existing && typeof existing === "object" ? existing : {}),
         tabMode: THINKING_TAB_MODE,
         ...(tab.thinkingBoard ? { [THINKING_BOARD_KEY]: tab.thinkingBoard } : {}),
+      },
+    };
+  }
+  if (isMarkdownTab(tab)) {
+    return {
+      ...base,
+      [CLOUD_TAB_MODE_KEY]: {
+        ...(existing && typeof existing === "object" ? existing : {}),
+        tabMode: MARKDOWN_TAB_MODE,
+        ...(tab.markdownDoc ? { [MARKDOWN_DOC_KEY]: tab.markdownDoc } : {}),
       },
     };
   }
@@ -73,6 +90,7 @@ const isLiveBoardFrame = (element) =>
  */
 export function resolveCloudTabMode(document) {
   if (document?.extensions?.[CLOUD_TAB_MODE_KEY]?.tabMode === THINKING_TAB_MODE) return THINKING_TAB_MODE;
+  if (document?.extensions?.[CLOUD_TAB_MODE_KEY]?.tabMode === MARKDOWN_TAB_MODE) return MARKDOWN_TAB_MODE;
   const marked = normalizeStoryboardMode(document?.extensions?.[CLOUD_TAB_MODE_KEY]?.tabMode);
   if (marked) return marked;
   const elements = Array.isArray(document?.elements) ? document.elements : [];
@@ -86,6 +104,10 @@ export function tabPatchForMode(mode, document = null) {
   if (mode === THINKING_TAB_MODE) {
     const board = document?.extensions?.[CLOUD_TAB_MODE_KEY]?.[THINKING_BOARD_KEY];
     return { type: THINKING_TAB_MODE, mode: THINKING_TAB_MODE, ...(board ? { thinkingBoard: board } : {}) };
+  }
+  if (mode === MARKDOWN_TAB_MODE) {
+    const markdownDoc = document?.extensions?.[CLOUD_TAB_MODE_KEY]?.[MARKDOWN_DOC_KEY];
+    return { type: MARKDOWN_TAB_MODE, mode: MARKDOWN_TAB_MODE, ...(markdownDoc ? { markdownDoc } : {}) };
   }
   const normalized = normalizeStoryboardMode(mode);
   return normalized ? { type: normalized, mode: normalized } : {};

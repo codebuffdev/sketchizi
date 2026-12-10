@@ -120,11 +120,11 @@ test("frames tab detection", () => {
   assert.ok(!isFramesTab({ type: "canvas", mode: "infinity" }));
 });
 
-test("New Canvas menu lists Storyboards as the 4th option (Thinking Board follows) with the specified copy", () => {
+test("New Canvas menu lists Storyboards as the 4th option (Thinking Board and Markdown follow) with the specified copy", () => {
   const tabs = read("src/components/app/CanvasTabs.jsx");
   const options = tabs.slice(tabs.indexOf("const NEW_CANVAS_OPTIONS"), tabs.indexOf("];", tabs.indexOf("const NEW_CANVAS_OPTIONS")));
   const modes = [...options.matchAll(/mode: "([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(modes, ["infinity", "pages", "system-design", "frames", "thinking"]);
+  assert.deepEqual(modes, ["infinity", "pages", "system-design", "frames", "thinking", "markdown"]);
   assert.match(options, /title: "Storyboards", subtitle: "Sequence multi-frame boards & step-by-step walkthroughs"/);
 });
 

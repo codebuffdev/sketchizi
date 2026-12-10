@@ -25,6 +25,7 @@ import { resolveChapterSequence, readChapterLayout, appendChapter, writeChapterL
 import { DEFAULT_SYSTEM_DESIGN_TAB_STATE, persistSystemDesignTabState } from "../features/system-design/systemDesignTabState.js";
 import { createFramesScaffold } from "../features/frames/frameElements.js";
 import { createBoard as createThinkingBoard } from "../features/thinking/thinkingModel.js";
+import { createMarkdownDoc } from "../features/markdown/markdownDocModel.js";
 import { orderTabsByPin, togglePinTab, PIN_LIMIT_MESSAGE } from "../features/workspace/tabPinning.js";
 
 /**
@@ -264,6 +265,12 @@ export function useWorkspaceTabs({
       : tab));
   }, [persistCanvasTabs]);
 
+  // A Markdown tab keeps its text on the tab (like Thinking Boards). A rename in the tab bar is kept: the
+  // document title only drives the tab name when the title itself was edited.
+  const updateMarkdownDoc = useCallback((tabId, markdownDoc) => {
+    persistCanvasTabs(canvasTabsRef.current.map((tab) => tab.id === tabId ? { ...tab, markdownDoc } : tab));
+  }, [persistCanvasTabs]);
+
   const persistActiveCanvasSnapshot = useCallback((elements, appState) => {
     if (!canvasTabsRestoredRef.current) return;
     const snapshot = captureCanvasTabSnapshot(elements, appState);
@@ -487,6 +494,8 @@ export function useWorkspaceTabs({
     const isSystemDesignTab = requestedMode === "system-design";
     const isFramesTab = requestedMode === "frames";
     const isThinkingTab = requestedMode === "thinking";
+    const isMarkdownTab = requestedMode === "markdown";
+    const nextMarkdownNumber = currentTabs.reduce((max, tab) => Math.max(max, Number(String(tab.name || "").match(/^Markdown (\d+)$/)?.[1] || 0)), 0) + 1;
     const nextThinkingNumber = currentTabs.reduce((max, tab) => Math.max(max, Number(String(tab.name || "").match(/^Thinking Board (\d+)$/)?.[1] || 0)), 0) + 1;
     // Storyboards keep their own counter; legacy "Frames N" tabs count too so numbers never repeat.
     const nextStoryboardNumber = currentTabs.reduce((max, tab) => Math.max(max, Number(String(tab.name || "").match(/^(?:Frames|Storyboards?) (\d+)$/)?.[1] || 0)), 0) + 1;
@@ -494,10 +503,11 @@ export function useWorkspaceTabs({
     const framesScaffold = isFramesTab ? createFramesScaffold(apiRef.current?.getAppState?.() || {}) : null;
     const nextTab = {
       id,
-      name: requestedName || (isPagesTab ? `Page ${nextNumber}` : isSystemDesignTab ? `System Design ${nextNumber}` : isFramesTab ? `Storyboard ${nextStoryboardNumber}` : isThinkingTab ? `Thinking Board ${nextThinkingNumber}` : `Canvas ${nextNumber}`),
+      name: requestedName || (isPagesTab ? `Page ${nextNumber}` : isSystemDesignTab ? `System Design ${nextNumber}` : isFramesTab ? `Storyboard ${nextStoryboardNumber}` : isThinkingTab ? `Thinking Board ${nextThinkingNumber}` : isMarkdownTab ? `Markdown ${nextMarkdownNumber}` : `Canvas ${nextNumber}`),
       type: isPagesTab ? "pages" : requestedType,
       mode: requestedMode,
       ...createTabDates(), todoItems: [], todoTabOpen: false, todoTabActive: false, dirty: false,
+      ...(isMarkdownTab ? { markdownDoc: createMarkdownDoc({ title: requestedName || `Markdown ${nextMarkdownNumber}` }) } : {}),
       ...(isThinkingTab ? { thinkingBoard: createThinkingBoard({ title: requestedName || `Thinking Board ${nextThinkingNumber}` }) } : {}),
       snapshot: isPagesTab ? createDefaultPagesSnapshot(apiRef.current) : {
         elements: framesScaffold?.elements || [],
@@ -1191,6 +1201,7 @@ export function useWorkspaceTabs({
     closeTodoTab,
     updateCanvasTodoItems,
     updateThinkingBoard,
+    updateMarkdownDoc,
     persistActiveCanvasSnapshot,
     switchCanvasTab,
     selectWorkspaceTab,

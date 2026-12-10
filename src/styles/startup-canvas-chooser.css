@@ -26,7 +26,7 @@
 }
 .startup-canvas-options {
   display: grid;
-  /* Six modes: a balanced 3 x 2 grid on wide screens (2 x 3 below). */
+  /* Seven modes: 3 + 3 + 1 centred on wide screens (2 + 2 + 2 + 1 below). */
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 9px;
 }
@@ -133,6 +133,7 @@
 @media (max-width: 1023px) {
   .startup-canvas-chooser { width: min(560px, calc(100vw - 32px)); }
   .startup-canvas-options:not(.startup-canvas-options-open) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option-markdown { grid-column: 1 / -1; }
   .startup-canvas-option { min-height: 104px; }
 }
 @media (max-width: 560px) {
@@ -141,6 +142,7 @@
 @media (max-width: 360px) {
   .startup-canvas-chooser { width: min(340px, calc(100vw - 32px)); }
   .startup-canvas-options:not(.startup-canvas-options-open) { grid-template-columns: 1fr; }
+  .startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option-markdown { grid-column: auto; }
   .startup-canvas-options-open { grid-template-columns: 1fr; }
   .startup-canvas-option-wide { min-height: 64px; }
 }
@@ -263,6 +265,9 @@
 .startup-canvas-option-system { --accent: 5 150 105; }
 .startup-canvas-option-story { --accent: 244 114 182; }
 .startup-canvas-option-thinking { --accent: 45 212 191; }
+.startup-canvas-option-markdown { --accent: 124 156 255; }
+/* Seven modes: the lone last card sits centred on the 3-column grid and spans the row on the 2-column one. */
+.startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option-markdown { grid-column: 2; }
 .startup-canvas-option:hover, .startup-canvas-option:focus-visible {
   border-color: rgb(var(--accent) / 70%); background: rgb(var(--accent) / 9%); transform: translateY(-2px); box-shadow: 0 10px 24px rgb(0 0 0 / 22%);
 }

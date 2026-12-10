@@ -28,6 +28,7 @@ import { useTabSwitcher } from "./hooks/useTabSwitcher";
 import useHudAutoFade from "./features/hud/useHudAutoFade.js";
 import { getWorkspaceTabMode } from "./features/workspace/WorkspaceModeIcon.jsx";
 import ThinkingBoard from "./features/thinking/ThinkingBoard.jsx";
+import MarkdownTab from "./features/markdown/MarkdownTab.jsx";
 import FrameNavigator from "./features/frames/FrameNavigator.jsx";
 import { useCollaboration } from "./features/collaboration/useCollaboration";
 import { useFileManager } from "./features/files/useFileManager";
@@ -122,6 +123,7 @@ const STARTUP_CANVAS_CHOICES = [
   { mode: "system-design", accent: "system", className: "startup-canvas-option-system-design", label: "System Design", description: "Architect systems, simulate load & export stacks.", icon: <><rect x="9" y="3" width="6" height="5" rx="1" /><rect x="3" y="16" width="6" height="5" rx="1" /><rect x="15" y="16" width="6" height="5" rx="1" /><path d="M12 8v4M6 16v-4h12v4" /></> },
   { mode: "storyboards", accent: "story", className: "startup-canvas-option-storyboards", label: "Storyboards", description: "Sequence multi-frame boards & step-by-step walkthroughs.", icon: <><rect x="3" y="4" width="18" height="11" rx="1.5" /><path d="M3 19.5h4.5M9.75 19.5h4.5M16.5 19.5H21" /></> },
   { mode: "thinking", accent: "thinking", className: "startup-canvas-option-thinking", label: "Thinking Board", description: "Brainstorm, connect ideas, and map out messy thoughts.", icon: <><circle cx="5.5" cy="12" r="2.4" /><circle cx="18.5" cy="5.5" r="2.4" /><circle cx="18.5" cy="18.5" r="2.4" /><path d="M7.8 11c4-.3 5-4.5 9-4.6M7.8 13c4 .3 5 4.5 9 4.7" /></> },
+  { mode: "markdown", accent: "markdown", className: "startup-canvas-option-markdown", label: "Markdown", description: "Write Markdown with a live, MarkText-style preview.", icon: <><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M6 15V9l3 3.5L12 9v6M16.5 9v6m0 0-2-2m2 2 2-2" /></> },
 ];
 
 function App() {
@@ -371,6 +373,7 @@ function App() {
     saveDrawingToCloud,
     queueSketchSave,
     saveThinkingBoardToCloud,
+    saveMarkdownDocToCloud,
     saveCloudDiagramNow,
     navigateToChapter,
     fileManagerBridgeRef,
@@ -488,6 +491,7 @@ function App() {
     closeTodoTab,
     updateCanvasTodoItems,
     updateThinkingBoard,
+    updateMarkdownDoc,
     persistActiveCanvasSnapshot,
     switchCanvasTab,
     selectWorkspaceTab,
@@ -1020,6 +1024,12 @@ function App() {
       createCanvasTab({ type: "thinking" });
       return;
     }
+    // Markdown is a DOM editor on its own tab, so it never borrows a blank canvas either.
+    if (mode === "markdown") {
+      setStartupChooserOpen(false);
+      createCanvasTab({ type: "markdown" });
+      return;
+    }
     // Closing the final tab leaves the workspace empty. Create a fresh canvas
     // when the user makes their next startup-canvas choice.
     if (canvasTabsRef.current.length === 0) createCanvasTab({ type: mode === "pages" ? "pages" : "canvas" });
@@ -1054,7 +1064,7 @@ function App() {
   useEffect(() => {
     const handleWorkspaceCanvasChoice = (event) => {
       const mode = event.detail?.mode;
-      if (mode === "infinite" || mode === "pages" || mode === "todo" || mode === "system-design" || mode === "storyboards" || mode === "thinking") chooseStartupCanvas(mode);
+      if (mode === "infinite" || mode === "pages" || mode === "todo" || mode === "system-design" || mode === "storyboards" || mode === "thinking" || mode === "markdown") chooseStartupCanvas(mode);
     };
     window.addEventListener("sketchizi:workspace-canvas-choice", handleWorkspaceCanvasChoice);
     return () => window.removeEventListener("sketchizi:workspace-canvas-choice", handleWorkspaceCanvasChoice);
@@ -1981,6 +1991,24 @@ function App() {
     ? canvasTabs.find((tab) => tab.id === activeCanvasId && getWorkspaceTabMode(tab) === "thinking") || null
     : null;
   const isThinkingTabActive = Boolean(activeThinkingTab);
+  // Markdown is a React workspace on its own tab too; the Excalidraw canvas stays mounted but hidden.
+  const activeMarkdownTab = !isTodoTabActive && canvasTabsReady
+    ? canvasTabs.find((tab) => tab.id === activeCanvasId && getWorkspaceTabMode(tab) === "markdown") || null
+    : null;
+  const isMarkdownTabActive = Boolean(activeMarkdownTab);
+  const markdownDocForSave = activeMarkdownTab?.markdownDoc || null;
+  const markdownSaveTabId = activeMarkdownTab?.id || "";
+  const lastMarkdownSavedRef = useRef(null);
+  useEffect(() => {
+    if (!markdownDocForSave) return;
+    if (lastMarkdownSavedRef.current?.tabId !== markdownSaveTabId) {
+      lastMarkdownSavedRef.current = { tabId: markdownSaveTabId, doc: markdownDocForSave };
+      return;
+    }
+    if (lastMarkdownSavedRef.current.doc === markdownDocForSave) return;
+    lastMarkdownSavedRef.current = { tabId: markdownSaveTabId, doc: markdownDocForSave };
+    saveMarkdownDocToCloud(markdownSaveTabId, markdownDocForSave);
+  }, [markdownDocForSave, markdownSaveTabId, saveMarkdownDocToCloud]);
   // Thinking Board edits live on the tab, so push them to the active cloud session (Postgres / Neon / remote) here.
   const thinkingBoardForSave = activeThinkingTab?.thinkingBoard || null;
   const thinkingBoardSaveTabId = activeThinkingTab?.id || "";
@@ -2159,7 +2187,7 @@ function App() {
   const noOpenCanvas = canvasTabsReady && canvasTabs.length === 0;
 
   return (
-    <div className={`${isDarkTheme ? "app theme-dark" : "app theme-light"} ${legacyPanelClasses.join(" ")} ${nativeMenuOpen ? "native-menu-open" : ""} ${aiAskOpen ? "ai-ask-open" : ""} ${isZenMode ? "is-zen-mode" : ""} ${startupChooserOpen ? "startup-chooser-active" : ""} ${isThinkingTabActive ? "is-thinking-active" : ""} canvas-first-header sk-compact-hud`} data-theme={isDarkTheme ? "dark" : "light"} data-welcome-open={isWelcomeOrDashboardOpen ? "true" : "false"} data-open-panel={activeLeftPanel === "iconLibrary" ? "icon-library" : activeRightPanel === "properties" ? "properties" : activeTransientPanel || "none"} data-left-panel={activeLeftPanel || "none"} data-right-panel={activeRightPanel || "none"}>
+    <div className={`${isDarkTheme ? "app theme-dark" : "app theme-light"} ${legacyPanelClasses.join(" ")} ${nativeMenuOpen ? "native-menu-open" : ""} ${aiAskOpen ? "ai-ask-open" : ""} ${isZenMode ? "is-zen-mode" : ""} ${startupChooserOpen ? "startup-chooser-active" : ""} ${isThinkingTabActive ? "is-thinking-active" : ""} ${isMarkdownTabActive ? "is-markdown-active" : ""} canvas-first-header sk-compact-hud`} data-theme={isDarkTheme ? "dark" : "light"} data-welcome-open={isWelcomeOrDashboardOpen ? "true" : "false"} data-open-panel={activeLeftPanel === "iconLibrary" ? "icon-library" : activeRightPanel === "properties" ? "properties" : activeTransientPanel || "none"} data-left-panel={activeLeftPanel || "none"} data-right-panel={activeRightPanel || "none"}>
       {cloudSessionRef.current.active && !cloudDetached && <div className={`cloud-editor-save-status cloud-editor-save-status-${cloudSaveState.state}`} hidden={cloudSaveState.state === "conflict" && cloudConflictDismissed} role={["error", "conflict"].includes(cloudSaveState.state) ? "alert" : "status"}>
         <span className="cloud-editor-save-status-text">{(() => { const target = activeStorageMode === "custom_postgres" ? "Postgres" : "Cloud Workspace"; return cloudSaveState.state === "loading" ? `Loading from ${target}…` : cloudSaveState.state === "pending" || cloudSaveState.state === "saving" ? `Saving to ${target}…` : cloudSaveState.state === "saved" ? `Saved to ${target}` : cloudSaveState.state === "error" && cloudSaveState.retryable ? `Can't reach ${target} — your edits are kept in this browser. ${cloudSaveState.error}` : ["error", "conflict"].includes(cloudSaveState.state) ? cloudSaveState.error : ""; })()}</span>
         <span className="cloud-editor-save-status-actions">
@@ -2337,7 +2365,7 @@ function App() {
         )}
 
         <section className="desktop-canvas-region" aria-label="Canvas workspace">
-          <div className={activeWorkspaceTabId.startsWith("todo:") || isThinkingTabActive ? "desktop-canvas-view-hidden" : "desktop-canvas-view"}>
+          <div className={activeWorkspaceTabId.startsWith("todo:") || isThinkingTabActive || isMarkdownTabActive ? "desktop-canvas-view-hidden" : "desktop-canvas-view"}>
           {canvasMounted && (
           <SketchiziCanvas
             hudSuppressed={isWelcomeOrDashboardOpen}
@@ -2402,6 +2430,16 @@ function App() {
               isDarkTheme={isDarkTheme}
               storageLabel={activeStorageMode === "custom_postgres" ? "Postgres" : activeStorageMode === "cloud" ? "Cloud" : "This device"}
               onChange={(board) => updateThinkingBoard(activeThinkingTab.id, board)}
+            />
+          )}
+          {isMarkdownTabActive && !designStudioOpen && (
+            <MarkdownTab
+              key={activeMarkdownTab.id}
+              doc={activeMarkdownTab.markdownDoc}
+              active={!startupChooserOpen}
+              isDarkTheme={isDarkTheme}
+              storageLabel={activeStorageMode === "custom_postgres" ? "Postgres" : activeStorageMode === "cloud" ? "Cloud" : "This device"}
+              onChange={(doc) => updateMarkdownDoc(activeMarkdownTab.id, doc)}
             />
           )}
           {activeWorkspaceTabId.startsWith("todo:") && (
@@ -2618,8 +2656,8 @@ function App() {
           onToggleZen={toggleZenMode}
           aiOpen={aiAskOpen}
           onToggleAi={toggleAiAsk}
-          onOpenTodo={isThinkingTabActive ? null : openTodoTab}
-          mapProps={isThinkingTabActive ? null : {
+          onOpenTodo={isThinkingTabActive || isMarkdownTabActive ? null : openTodoTab}
+          mapProps={isThinkingTabActive || isMarkdownTabActive ? null : {
             apiRef,
             pinned: minimapOpen,
             onTogglePinned: toggleMapPinned,

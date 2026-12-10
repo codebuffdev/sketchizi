@@ -250,8 +250,8 @@ export function useDocumentPersistence({
   // Thinking Board edits never touch the Excalidraw scene, so the scene-driven autosave above never fires for
   // them. This saves the board (carried in document.extensions) to the active cloud session, debounced.
   const thinkingSaveTimerRef = useRef(null);
-  const saveThinkingBoardToCloud = useCallback((tabId, board) => {
-    if (!board || !cloudSessionRef.current.active || cloudDetachedRef.current) return;
+  const saveTabContentToCloud = useCallback((tabId, content, tabPatch, label) => {
+    if (!content || !cloudSessionRef.current.active || cloudDetachedRef.current) return;
     const session = cloudSessionRef.current;
     if (thinkingSaveTimerRef.current) window.clearTimeout(thinkingSaveTimerRef.current);
     setCloudSaveState((current) => (current.state === "pending" && !current.error ? current : { ...current, state: "pending", error: "" }));
@@ -263,9 +263,9 @@ export function useDocumentPersistence({
       if (!api || !tab) return;
       let document;
       try {
-        document = createCloudDocument({ api, elements: [], appState: api.getAppState?.() || {}, metadata: documentMetadataRef.current, tab: { ...tab, thinkingBoard: board } });
+        document = createCloudDocument({ api, elements: [], appState: api.getAppState?.() || {}, metadata: documentMetadataRef.current, tab: { ...tab, ...tabPatch } });
       } catch (error) {
-        setCloudSaveState({ state: "error", error: error.message || "Could not save this Thinking Board.", retryable: false, retryAt: 0 });
+        setCloudSaveState({ state: "error", error: error.message || `Could not save this ${label}.`, retryable: false, retryAt: 0 });
         return;
       }
       setCloudSaveState((current) => ({ ...current, state: "saving", error: "" }));
@@ -283,10 +283,12 @@ export function useDocumentPersistence({
         setCloudSaveState({ state: "saved", error: "", lastSavedAt: Date.now() });
       }).catch((error) => {
         if (!isActiveCloudSession(session, cloudSessionRef.current)) return;
-        setCloudSaveState({ state: "error", error: error?.message || "Could not save this Thinking Board.", retryable: isRetryableSaveError(error), retryAt: 0 });
+        setCloudSaveState({ state: "error", error: error?.message || `Could not save this ${label}.`, retryable: isRetryableSaveError(error), retryAt: 0 });
       });
     }, 900);
   }, [apiRef, canvasTabsRef]);
+  const saveThinkingBoardToCloud = useCallback((tabId, board) => saveTabContentToCloud(tabId, board, { thinkingBoard: board }, "Thinking Board"), [saveTabContentToCloud]);
+  const saveMarkdownDocToCloud = useCallback((tabId, markdownDoc) => saveTabContentToCloud(tabId, markdownDoc, { markdownDoc }, "Markdown document"), [saveTabContentToCloud]);
 
   const queueSketchSave = useCallback((elements, appState) => {
     if (!cloudSessionRef.current.active || cloudDetachedRef.current) {
@@ -507,11 +509,15 @@ export function useDocumentPersistence({
       saveThinkingBoardToCloud(activeTabNow.id, activeTabNow.thinkingBoard);
       return;
     }
+    if (activeTabNow && (activeTabNow.type === "markdown" || activeTabNow.mode === "markdown")) {
+      saveMarkdownDocToCloud(activeTabNow.id, activeTabNow.markdownDoc);
+      return;
+    }
     cloudManualSaveRequestedRef.current = true;
     cloudFlushImmediatelyRef.current = true;
     queueSketchSave(api.getSceneElements?.() || [], api.getAppState?.() || {});
     cloudFlushImmediatelyRef.current = false;
-  }, [apiRef, cloudDiagramId, queueSketchSave, saveThinkingBoardToCloud]);
+  }, [apiRef, cloudDiagramId, queueSketchSave, saveThinkingBoardToCloud, saveMarkdownDocToCloud]);
 
   retryCloudSaveRef.current = () => {
     const api = apiRef.current;
@@ -519,6 +525,10 @@ export function useDocumentPersistence({
     const retryTab = canvasTabsRef.current.find((tab) => tab.id === activeCanvasIdRef.current);
     if (retryTab && (retryTab.type === "thinking" || retryTab.mode === "thinking")) {
       saveThinkingBoardToCloud(retryTab.id, retryTab.thinkingBoard);
+      return;
+    }
+    if (retryTab && (retryTab.type === "markdown" || retryTab.mode === "markdown")) {
+      saveMarkdownDocToCloud(retryTab.id, retryTab.markdownDoc);
       return;
     }
     cloudFlushImmediatelyRef.current = true;
@@ -788,6 +798,7 @@ export function useDocumentPersistence({
     saveDrawingToCloud,
     queueSketchSave,
     saveThinkingBoardToCloud,
+    saveMarkdownDocToCloud,
     saveCloudDiagramNow,
     navigateToChapter,
     fileManagerBridgeRef,

@@ -524,7 +524,9 @@ export default function DesktopAppHeader({
   const activeIsTodoTab = Boolean(activeWorkspaceTab?.isTodoTab);
   const activeIsSystemDesignTab = activeWorkspaceTab?.type === "system-design";
   // The Thinking Board has its own zoom pill (bottom-left), so the header's Excalidraw zoom reset would be a second, dead control.
-  const activeIsThinkingTab = activeWorkspaceTab?.type === "thinking" || activeWorkspaceTab?.mode === "thinking";
+  const activeIsThinkingTab = activeWorkspaceTab?.type === "thinking" || activeWorkspaceTab?.mode === "thinking"
+    // The Markdown tab has no Excalidraw viewport either, so the canvas zoom control would be dead there too.
+    || activeWorkspaceTab?.type === "markdown" || activeWorkspaceTab?.mode === "markdown";
   const activeCanvasTabName = activeWorkspaceTab?.name || currentDocumentName;
   const [documentNameDraft, setDocumentNameDraft] = useState(activeCanvasTabName);
   const cancelDocumentRenameRef = useRef(false);
