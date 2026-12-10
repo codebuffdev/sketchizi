@@ -412,3 +412,7 @@
 }
 
 .tb-dock-sep { width: 1px; align-self: stretch; margin: 6px 2px; background: var(--tb-border, rgba(255,255,255,0.1)); }
+
+/* Brain dump panel (BrainDumpPanel.css): clear the app's header rail and the bottom-right status cluster. */
+.tb-root .bd-panel { --bd-right: var(--tb-right); --bd-bottom: 72px; }
+.tb-card.is-dimmed { opacity: 0.28; transition: opacity 0.15s ease; }

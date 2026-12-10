@@ -1,14 +1,15 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   CLUSTER_COLORS, CLUSTER_COLOR_IDS, EDGE_LABEL_PRESETS, MAX_ZOOM, MIN_ZOOM, SEMANTIC_TYPES, SEMANTIC_TYPE_IDS,
-  addCard, addCluster, addEdge, addScratch, assignClusters, bezierBetween, cardsToTaskInputs, clusterMemberIds, createHistory, deleteCards,
-  deleteCluster, deleteEdge, dropAllScratch, dropScratch, duplicateScratch, parseScratchTag, scratchType, updateScratch, duplicateCards, edgeGeometry, fitViewport, moveCards, moveCluster, normalizeBoard,
+  addCard, addCluster, addEdge, addScratchDrafts, assignClusters, bezierBetween, cardsToTaskInputs, clusterMemberIds, createHistory, deleteCards,
+  deleteCluster, deleteEdge, dropAllScratch, dropScratch, duplicateCards, edgeGeometry, fitViewport, moveCards, moveCluster, normalizeBoard,
   normalizeTag, parseBody, pickAnchors, pushHistory, redo, removeScratch, screenToWorld, spawnChild, spawnSibling, taskProgress,
   toggleCheckbox, undo, unresolvedQuestions, updateCard, updateCluster, updateEdge, worldToScreen, zoomAt,
 } from "./thinkingModel.js";
 import { taskActions } from "../tasks/useTaskStore.js";
 import { frameworkById, layoutFramework } from "./frameworksData.js";
 import { insertFramework as placeFramework } from "./frameworkInsert.js";
+import BrainDumpPanel, { extractTags } from "./BrainDumpPanel.tsx";
 import TopActionBar from "./TopActionBar.jsx";
 import FrameworkGalleryModal from "./FrameworkGalleryModal.jsx";
 import ExportPreviewModal from "./ExportPreviewModal.jsx";
@@ -18,14 +19,6 @@ import "./thinking-frameworks.css";
 const SAVE_DEBOUNCE_MS = 400;
 const LINK_DRAG_THRESHOLD = 24;
 const DRAWER_WIDTH = 372;
-const THINKING_PROMPTS = [
-  "What am I assuming here?",
-  "What would prove this wrong?",
-  "What is the smallest next step?",
-  "Who is affected, and how?",
-  "What am I avoiding?",
-];
-const MOD_LABEL = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || "") ? "⌘" : "Ctrl";
 const TOP_INSET = 112; // top bar (60px offset + ~40px bar) plus breathing room: new and fitted content stays below it
 const BOTTOM_INSET = 84; // zoom pill / tool dock row
 const SIDE_INSET = 16;
@@ -67,7 +60,7 @@ const ICONS = {
 // ---------------------------------------------------------------------------------------------------------------------
 // Card
 
-const Card = memo(function Card({ card, selected, editing, linkable, openQuestion, actions }) {
+const Card = memo(function Card({ card, selected, editing, linkable, openQuestion, dimmed, actions }) {
   const rootRef = useRef(null);
   const titleRef = useRef(null);
   const bodyRef = useRef(null);
@@ -96,7 +89,7 @@ const Card = memo(function Card({ card, selected, editing, linkable, openQuestio
   return (
     <div
       ref={rootRef}
-      className={`tb-card is-${card.type}${selected ? " is-selected" : ""}${editing ? " is-editing" : ""}${linkable ? " is-linkable" : ""}`}
+      className={`tb-card is-${card.type}${selected ? " is-selected" : ""}${editing ? " is-editing" : ""}${linkable ? " is-linkable" : ""}${dimmed ? " is-dimmed" : ""}`}
       data-card={card.id}
       style={{ left: card.x, top: card.y, width: card.width, "--accent": card.color || type.color }}
       onPointerDown={(event) => actions.cardPointerDown(event, card.id)}
@@ -764,13 +757,18 @@ export default function ThinkingBoard({
 
   // ---- derived ----
   const cardsById = useMemo(() => new Map(board.cards.map((card) => [card.id, card])), [board.cards]);
-  const [queueFilter, setQueueFilter] = useState("all");
-  const queueCounts = useMemo(() => board.scratchpad.reduce((acc, item) => { const t = scratchType(item); acc[t] = (acc[t] || 0) + 1; return acc; }, {}), [board.scratchpad]);
-  const visibleQueue = useMemo(() => (queueFilter === "all" ? board.scratchpad : board.scratchpad.filter((item) => scratchType(item) === queueFilter)), [board.scratchpad, queueFilter]);
-  const boardOutline = useMemo(() => [...board.cards].sort((a, b) => a.y - b.y || a.x - b.x), [board.cards]);
-  const typeCounts = useMemo(() => board.cards.reduce((acc, card) => { acc[card.type] = (acc[card.type] || 0) + 1; return acc; }, {}), [board.cards]);
   const openQuestions = useMemo(() => unresolvedQuestions(board), [board.cards, board.edges]); // eslint-disable-line react-hooks/exhaustive-deps
   const openIds = useMemo(() => new Set(openQuestions.map((card) => card.id)), [openQuestions]);
+  // Brain dump panel adapters: the panel is store-agnostic, so map the board's scratchpad and cards onto its shapes.
+  const [typeFilter, setTypeFilter] = useState(null);
+  const dumpItems = useMemo(() => board.scratchpad.map((item) => {
+    const { text, tags } = extractTags(item.text); // tags ride inline in the stored text (dropScratch reads them from there)
+    return { id: item.id, text, tags, type: SEMANTIC_TYPES[item.type] ? item.type : null, createdAt: item.createdAt };
+  }), [board.scratchpad]);
+  const dumpCards = useMemo(() => board.cards.map((card) => ({
+    id: card.id, type: card.type, title: card.title, x: card.x, y: card.y, width: card.width, height: card.height,
+    resolved: card.type === "question" && !openIds.has(card.id),
+  })), [board.cards, openIds]);
   const counts = useMemo(() => {
     const map = new Map();
     board.cards.forEach((card) => { if (card.clusterId) map.set(card.clusterId, (map.get(card.clusterId) || 0) + 1); });
@@ -885,6 +883,7 @@ export default function ThinkingBoard({
               editing={editing?.id === card.id ? editing.field : null}
               linkable={Boolean(link && link.targetId === card.id) || (tool === "connect" && connectFrom && connectFrom !== card.id)}
               openQuestion={openIds.has(card.id)}
+              dimmed={Boolean(typeFilter) && card.type !== typeFilter}
             />
           ))}
 
@@ -994,199 +993,45 @@ export default function ThinkingBoard({
         </button>
       </div>
 
-      {/* brain-dump drawer */}
-      <aside className={`tb-drawer${drawerOpen ? " is-open" : ""}`} aria-label="Brain-dump scratchpad" aria-hidden={!drawerOpen} inert={!drawerOpen ? "" : undefined}>
-        <div className="tb-drawer-head">
-          <h2>Brain dump</h2>
-          <span className="tb-drawer-count">{board.scratchpad.length} waiting</span>
-          <kbd className="tb-drawer-kbd" title="Toggle the brain dump">B</kbd>
-          <button type="button" className="tb-icon-btn is-small" aria-label="Close brain dump" title="Close" onClick={() => setDrawerOpen(false)}><Icon size={13}>{ICONS.close}</Icon></button>
-        </div>
-        <ScratchInput
-          onAdd={(value, type) => commit((b) => addScratch(b, value, Date.now(), type))}
-          onAddAndPlace={(value, type) => {
+      {/* brain-dump panel */}
+      {drawerOpen && (
+        <BrainDumpPanel
+          items={dumpItems}
+          boardCards={dumpCards}
+          filter={typeFilter}
+          onFilterChange={setTypeFilter}
+          onClose={() => setDrawerOpen(false)}
+          onAdd={(drafts) => commit((b) => addScratchDrafts(b, drafts))}
+          onAddAndPlace={(drafts) => {
             const before = boardRef.current;
-            const added = addScratch(before, value, Date.now(), type);
+            const added = addScratchDrafts(before, drafts);
             const newIds = added.scratchpad.slice(before.scratchpad.length).map((item) => item.id);
             if (!newIds.length) return;
             const c = centerPoint();
             const placed = dropAllScratch(added, c.x - 130, c.y - 56, Date.now(), 3, newIds);
             commit(placed.board); setSelected(placed.cards.map((card) => card.id));
           }}
+          onRemove={(id) => commit((b) => removeScratch(b, id))}
+          onPlace={(id, type, at) => {
+            // A pointer drag reports a screen point; a click on a type pill places at the centre of the free canvas.
+            const p = at ? stagePoint(at.clientX, at.clientY) : null;
+            const c = p ? { x: p.x - 130, y: p.y - 24 } : (() => { const m = centerPoint(); return { x: m.x - 130, y: m.y - 56 }; })();
+            const dropped = dropScratch(boardRef.current, id, c.x, c.y, Date.now(), type);
+            if (dropped.card) { commit(dropped.board); setSelected([dropped.card.id]); }
+          }}
+          onPlaceAll={() => {
+            const c = centerPoint();
+            const dropped = dropAllScratch(boardRef.current, c.x - 290, c.y - 90, Date.now(), 3);
+            if (dropped.cards.length) { commit(dropped.board); setSelected(dropped.cards.map((card) => card.id)); }
+          }}
+          onJumpToCard={(card) => focusCard(card)}
         />
-        {board.scratchpad.length > 0 && (
-          <div className="tb-queue-filters" role="tablist" aria-label="Filter thoughts by type">
-            <button type="button" role="tab" aria-selected={queueFilter === "all"} className={`tb-filter${queueFilter === "all" ? " is-on" : ""}`} onClick={() => setQueueFilter("all")}>All <b>{board.scratchpad.length}</b></button>
-            {Object.values(SEMANTIC_TYPES).map((type) => (
-              <button key={type.id} type="button" role="tab" aria-selected={queueFilter === type.id} aria-label={`${type.label} (${queueCounts[type.id] || 0})`} className={`tb-filter${queueFilter === type.id ? " is-on" : ""}${queueCounts[type.id] ? "" : " is-empty"}`} style={{ "--chip": type.color }} onClick={() => setQueueFilter(type.id)} title={`${type.label}: ${queueCounts[type.id] || 0}`}>
-                <i aria-hidden="true" />{queueFilter === type.id ? type.label : null}<b>{queueCounts[type.id] || 0}</b>
-              </button>
-            ))}
-            <button type="button" className="tb-link-btn" disabled={!visibleQueue.length} onClick={() => {
-              const c = centerPoint();
-              const dropped = dropAllScratch(boardRef.current, c.x - 290, c.y - 90, Date.now(), 3, visibleQueue.map((item) => item.id));
-              if (dropped.cards.length) { commit(dropped.board); setSelected(dropped.cards.map((card) => card.id)); }
-            }}>Place all</button>
-          </div>
-        )}
-        <ul className="tb-queue">
-          {board.scratchpad.length === 0 && (
-            <li className="tb-queue-empty">
-              <strong>Get it out of your head</strong>
-              <p>Capture first, organise later. Nothing here needs to be tidy.</p>
-              <ul>
-                <li><kbd>Enter</kbd> adds a thought, <kbd>Shift</kbd>+<kbd>Enter</kbd> a line break, <kbd>{MOD_LABEL}</kbd>+<kbd>Enter</kbd> adds and places it</li>
-                <li>Start with <b>/q</b>, <b>/n</b>, <b>/i</b> or <b>/h</b> to tag it; paste a list for one thought per line</li>
-                <li><b>#tags</b> carry over to the card</li>
-              </ul>
-            </li>
-          )}
-          {board.scratchpad.length > 0 && visibleQueue.length === 0 && <li className="tb-queue-none">No {SEMANTIC_TYPES[queueFilter].label.toLowerCase()} thoughts waiting.</li>}
-          {[...visibleQueue].reverse().map((item) => (
-            <ScratchItem
-              key={item.id} item={item}
-              onType={(type) => commit((b) => updateScratch(b, item.id, { type }))}
-              onEdit={(value) => commit((b) => updateScratch(b, item.id, { text: value }))}
-              onDuplicate={() => commit((b) => duplicateScratch(b, item.id))}
-              onDelete={() => commit((b) => removeScratch(b, item.id))}
-              onPlace={() => {
-                const c = centerPoint();
-                const dropped = dropScratch(boardRef.current, item.id, c.x - 130, c.y - 56);
-                if (dropped.card) { commit(dropped.board); setSelected([dropped.card.id]); }
-              }}
-            />
-          ))}
-        </ul>
-        {board.scratchpad.length <= 2 && (
-          <div className="tb-prompts">
-            <h3>Need a nudge?</h3>
-            <div>
-              {THINKING_PROMPTS.map((prompt) => (
-                <button key={prompt} type="button" className="tb-prompt" title="Add to the queue" onClick={() => commit((b) => addScratch(b, prompt, Date.now(), "question"))}>{prompt}</button>
-              ))}
-            </div>
-          </div>
-        )}
-        <div className="tb-drawer-foot" aria-label="Board summary">
-          <div className="tb-drawer-foot-row">
-            <h3>On the board</h3>
-            <div className="tb-drawer-stats">
-              {Object.values(SEMANTIC_TYPES).map((type) => (
-                <span key={type.id} style={{ "--chip": type.color }} title={`${typeCounts[type.id] || 0} ${type.label}${(typeCounts[type.id] || 0) === 1 ? "" : "s"}`}>
-                  <i aria-hidden="true" /><b>{typeCounts[type.id] || 0}</b>
-                </span>
-              ))}
-            </div>
-          </div>
-          {boardOutline.length === 0 ? (
-            <p className="tb-outline-empty">Nothing on the board yet. Cards you place show up here, and clicking one jumps to it.</p>
-          ) : (
-            <ul className="tb-outline">
-              {boardOutline.map((card) => (
-                <li key={card.id}>
-                  <button type="button" className={`tb-outline-row${selected.includes(card.id) ? " is-on" : ""}`} style={{ "--chip": SEMANTIC_TYPES[card.type]?.color || "#64748B" }} onClick={() => focusCard(card)} title={card.title || "Untitled"}>
-                    <i aria-hidden="true" /><span>{card.title || "Untitled"}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {openQuestions.length > 0 && <button type="button" className="tb-open-chip" onClick={nextOpenQuestion}>{openQuestions.length} open {openQuestions.length === 1 ? "question" : "questions"} · jump to next →</button>}
-        </div>
-      </aside>
+      )}
 
       {modal?.type === "gallery" && <FrameworkGalleryModal onClose={() => setModal(null)} onAdd={insertFramework} />}
       {modal?.type === "send" && (
         <ExportPreviewModal board={board} selectedIds={selected} initialKind={modal.kind} onClose={() => setModal(null)} onAddToTodo={addCheckedToTodo} />
       )}
-    </div>
-  );
-}
-
-function ScratchItem({ item, onType, onEdit, onDuplicate, onDelete, onPlace }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(item.text);
-  const current = scratchType(item);
-  const info = SEMANTIC_TYPES[current];
-  const finish = (save) => {
-    setEditing(false);
-    if (save && draft.trim() && draft.trim() !== item.text) onEdit(draft);
-    else setDraft(item.text);
-  };
-  return (
-    <li className="tb-queue-item" title="Drag onto the board" draggable={!editing} style={{ "--chip": info.color }}
-      onDragStart={(event) => { event.dataTransfer.setData("application/x-sketchizi-scratch", item.id); event.dataTransfer.effectAllowed = "move"; }}>
-      <div className="tb-queue-body">
-        {editing ? (
-          <textarea
-            className="tb-queue-edit" autoFocus rows={2} value={draft} aria-label="Edit thought"
-            onChange={(event) => setDraft(event.target.value)} onBlur={() => finish(true)}
-            onKeyDown={(event) => { event.stopPropagation(); if (event.key === "Escape") { event.preventDefault(); finish(false); } else if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); finish(true); } }}
-          />
-        ) : (
-          <p className="tb-queue-text" title="Double-click to edit" onDoubleClick={() => { setDraft(item.text); setEditing(true); }}>{item.text}</p>
-        )}
-        <div className="tb-queue-foot">
-          <div className="tb-queue-types" role="group" aria-label="Place on the board as">
-            {Object.values(SEMANTIC_TYPES).map((type) => (
-              <button key={type.id} type="button" className={`tb-dot${type.id === current ? " is-on" : ""}`} aria-pressed={type.id === current} aria-label={type.label} style={{ "--chip": type.color }} title={`${type.label}: ${type.hint}`} onClick={() => onType(type.id)}>
-                <i aria-hidden="true" />{type.id === current ? type.label : null}
-              </button>
-            ))}
-          </div>
-          <div className="tb-queue-actions">
-            <button type="button" className="tb-icon-btn is-small" aria-label="Duplicate thought" title="Duplicate" onClick={onDuplicate}><Icon size={13}>{ICONS.copy}</Icon></button>
-            <button type="button" className="tb-icon-btn is-small is-danger" aria-label={`Remove “${item.text}”`} title="Remove" onClick={onDelete}><Icon size={13}>{ICONS.trash}</Icon></button>
-          </div>
-          <button type="button" className="tb-btn tb-place-btn" title="Place on canvas" onClick={onPlace}><Icon size={13}>{ICONS.place}</Icon>Place</button>
-        </div>
-      </div>
-    </li>
-  );
-}
-
-function ScratchInput({ onAdd, onAddAndPlace }) {
-  const [value, setValue] = useState("");
-  const [type, setType] = useState(null);
-  const submit = (place) => {
-    if (!value.trim()) return;
-    (place ? onAddAndPlace : onAdd)(value, type);
-    setValue("");
-  };
-  const change = (next) => {
-    // "/q why is this slow?" tags the thought as you type and drops the tag from the text.
-    const tagged = parseScratchTag(next);
-    if (tagged.type && !next.includes("\n")) { setType(tagged.type); setValue(tagged.text); return; }
-    setValue(next);
-  };
-  return (
-    <div className="tb-capture-wrap">
-      <div className="tb-capture-field">
-        <textarea
-          className="tb-capture" rows={3} value={value} placeholder="Dump your thoughts… (Enter to add, / to tag)" aria-label="Capture a thought"
-          onChange={(event) => change(event.target.value)}
-          onPaste={(event) => {
-            const pasted = event.clipboardData.getData("text");
-            if (pasted.includes("\n")) { event.preventDefault(); onAdd(pasted, type); }
-          }}
-          onKeyDown={(event) => {
-            event.stopPropagation();
-            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); submit(true); }
-            else if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); submit(false); }
-          }}
-        />
-        <kbd className="tb-capture-kbd">{MOD_LABEL} + Enter to place</kbd>
-      </div>
-      <div className="tb-capture-row">
-        <div className="tb-capture-types" role="group" aria-label="Tag the next thought as">
-          {Object.values(SEMANTIC_TYPES).map((t) => (
-            <button key={t.id} type="button" className={`tb-dot${type === t.id ? " is-on" : ""}`} aria-pressed={type === t.id} aria-label={t.label} style={{ "--chip": t.color }} title={`${t.label}: ${t.hint}`} onClick={() => setType(type === t.id ? null : t.id)}>
-              <i aria-hidden="true" />{type === t.id ? t.label : null}
-            </button>
-          ))}
-        </div>
-        <button type="button" className="tb-btn is-primary tb-add-btn" disabled={!value.trim()} onClick={() => submit(false)}><Icon size={14}>{ICONS.plus}</Icon>Add</button>
-      </div>
     </div>
   );
 }

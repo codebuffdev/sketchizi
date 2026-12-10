@@ -581,6 +581,21 @@ export function addScratch(board, raw, now = Date.now(), type = null) {
   return touch({ ...board, scratchpad: [...board.scratchpad, ...items] }, now);
 }
 
+/**
+ * Adds structured thoughts from the Brain dump composer: one item per draft (a multi-line draft stays one thought).
+ * `{ text, type, tags }`. Tags are stored inline as "#tag" so dropScratch keeps turning them into card tags.
+ */
+export function addScratchDrafts(board, drafts, now = Date.now()) {
+  const items = (Array.isArray(drafts) ? drafts : []).map((draft) => {
+    const tags = [...new Set((draft?.tags ?? []).map(normalizeTag).filter(Boolean))];
+    const body = String(draft?.text ?? "").trim();
+    const full = text([body, ...tags.map((tag) => `#${tag}`)].filter(Boolean).join(" "), 500);
+    return { id: makeId("s", now), text: full, createdAt: isoNow(now), ...(SEMANTIC_TYPES[draft?.type] ? { type: draft.type } : {}) };
+  }).filter((item) => item.text);
+  if (!items.length) return board;
+  return touch({ ...board, scratchpad: [...board.scratchpad, ...items] }, now);
+}
+
 /** Edits a queued thought's text and/or type (null clears the type back to the automatic suggestion). */
 export function updateScratch(board, itemId, patch, now = Date.now()) {
   if (!board.scratchpad.some((item) => item.id === itemId)) return board;

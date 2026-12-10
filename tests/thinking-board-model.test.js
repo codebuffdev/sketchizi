@@ -370,3 +370,21 @@ test("the Focus (Zen) pill is available on Thinking Board tabs, without the Map 
   const css = read("src/features/thinking/thinking.css");
   assert.match(css, /\.app\.is-thinking-active \.tb-status \{ right: calc\(var\(--tb-right\) \+ 48px\); \}/);
 });
+
+test("addScratchDrafts keeps a multi-line draft as one thought and carries tags through placement", async () => {
+  const model = await import("../src/features/thinking/thinkingModel.js");
+  let board = model.createBoard({ now: 1 });
+  board = model.addScratchDrafts(board, [
+    { text: "first line\nsecond line", type: "hypothesis", tags: ["Perf", "perf", "api"] },
+    { text: "plain?", type: null, tags: [] },
+    { text: "   ", type: "note", tags: [] },
+  ], 2);
+  assert.equal(board.scratchpad.length, 2);
+  assert.equal(board.scratchpad[0].type, "hypothesis");
+  assert.equal(board.scratchpad[1].type, undefined);
+  assert.match(board.scratchpad[0].text, /first line\nsecond line #perf #api$/);
+  const dropped = model.dropScratch(board, board.scratchpad[0].id, 0, 0, 3);
+  assert.equal(dropped.card.type, "hypothesis");
+  assert.deepEqual(dropped.card.tags, ["perf", "api"]);
+  assert.equal(model.addScratchDrafts(board, [], 4), board);
+});
