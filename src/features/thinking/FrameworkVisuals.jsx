@@ -1,5 +1,7 @@
 import { CLUSTER_COLORS, SEMANTIC_TYPES } from "./thinkingModel.js";
 import { layoutFramework } from "./frameworksData.js";
+import { buildConnectors, layoutMindMap } from "./mindmap/mindMapLayout.ts";
+import { createMindMap } from "./mindmap/mindMapModel.ts";
 
 const GLYPHS = {
   layers: <><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="m3 13 9 5 9-5" /></>,
@@ -10,6 +12,7 @@ const GLYPHS = {
   quadrant: <><rect x="4" y="4" width="16" height="16" rx="2.5" /><path d="M12 4v16M4 12h16" /></>,
   tree: <><circle cx="12" cy="5" r="2" /><circle cx="6" cy="19" r="2" /><circle cx="18" cy="19" r="2" /><path d="M12 7v4M12 11H6v6M12 11h6v6" /></>,
   arrows: <><rect x="3" y="8" width="5" height="8" rx="1.5" /><rect x="16" y="8" width="5" height="8" rx="1.5" /><path d="M10 12h4m-1.5-2 2 2-2 2" /></>,
+  mindmap: <><circle cx="12" cy="12" r="2.6" /><circle cx="4.8" cy="6" r="1.6" /><circle cx="19.2" cy="6" r="1.6" /><circle cx="19.2" cy="18" r="1.6" /><circle cx="4.8" cy="18" r="1.6" /><path d="M10 10.6 6.2 7M14 10.6 17.8 7M14 13.4l3.8 3.6M10 13.4 6.2 17" /></>,
   compass: <><circle cx="12" cy="12" r="8.5" /><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z" /></>,
 };
 
@@ -32,7 +35,25 @@ export function FrameworkTile({ framework, size = 36 }) {
 }
 
 /** Miniature of what the framework adds: its zones, starter cards and links, drawn from the same layout the board uses. */
+function MindMapDiagram({ framework }) {
+  const probe = createMindMap({ id: "thumb", branches: ["A", "B", "C", "D", "E"] });
+  const placed = layoutMindMap(probe.nodes);
+  const pad = 18;
+  const { bounds } = placed;
+  return (
+    <svg className="tb-fw-diagram" viewBox={`${bounds.x - pad} ${bounds.y - pad} ${bounds.width + pad * 2} ${bounds.height + pad * 2}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={`${framework.title} layout: a central topic with colour-coded branches`}>
+      {buildConnectors(placed.nodes).map((c) => <path key={c.id} d={c.ribbon} fill={c.color} fillOpacity="0.9" />)}
+      {placed.nodes.map((n) => (
+        n.depth === 0
+          ? <rect key={n.id} x={n.x} y={n.y} width={n.w} height={n.h} rx="14" fill="var(--tb-surface)" stroke="var(--tb-border-strong)" strokeWidth="4" />
+          : <rect key={n.id} x={n.x} y={n.y} width={n.w} height={n.h} rx="10" fill={n.color} fillOpacity="0.22" stroke={n.color} strokeWidth="3" />
+      ))}
+    </svg>
+  );
+}
+
 export function FrameworkDiagram({ framework }) {
+  if (framework.kind === "mindmap") return <MindMapDiagram framework={framework} />;
   const layout = layoutFramework(framework);
   const pad = 24;
   const byKey = new Map(layout.cards.map((c) => [c.key, c]));

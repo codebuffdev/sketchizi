@@ -1,0 +1,98 @@
+/* Mind map layer. Lives inside .tb-world, so it inherits the board's --tb-* tokens and light / dark switch. */
+
+.mm-map {
+  --mm-surface: #ffffff;
+  --mm-ink: #334155;
+  --mm-text: #1e293b;
+  --mm-muted: #64748b;
+  --mm-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 8px 24px rgba(15, 23, 42, 0.12);
+  position: absolute; width: 0; height: 0; pointer-events: none;
+}
+/* Dark board: keep the same hierarchy, swap the white card for the board's raised surface. */
+.is-dark .mm-map {
+  --mm-surface: var(--tb-surface-2);
+  --mm-ink: #94a3b8;
+  --mm-text: var(--tb-text);
+  --mm-muted: var(--tb-text-2);
+  --mm-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 10px 28px rgba(0, 0, 0, 0.4);
+}
+
+.mm-links { position: absolute; left: 0; top: 0; z-index: 3; overflow: visible; pointer-events: none; }
+.mm-link { stroke: none; }
+
+.mm-node {
+  --mm-c: #334155;
+  --mm-maxw: 220px;
+  position: absolute; left: 0; top: 0; z-index: 9; box-sizing: border-box; width: max-content; max-width: var(--mm-maxw);
+  display: flex; align-items: center; gap: 7px; margin: 0; color: var(--mm-text); font-family: var(--tb-font);
+  pointer-events: auto; user-select: none; cursor: default; outline: none; will-change: transform;
+}
+.mm-node.is-selected { z-index: 11; }
+.mm-node.is-editing { user-select: text; }
+
+.mm-label { min-width: 1ch; white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal; text-align: left; }
+.mm-label.is-empty { color: var(--mm-muted); font-style: italic; font-weight: 400; }
+
+/* ---- root: elevated card ---- */
+.mm-node.is-root {
+  padding: 14px 22px; border: 2px solid var(--mm-ink); border-radius: 16px; background: var(--mm-surface); box-shadow: var(--mm-shadow);
+  font-size: 18px; line-height: 24px; font-weight: 600; justify-content: center; text-align: center; cursor: grab;
+}
+.mm-node.is-root:active { cursor: grabbing; }
+.mm-node.is-root .mm-label { text-align: center; }
+
+/* ---- level 1: tinted pill in the branch colour ---- */
+.mm-node.is-branch {
+  padding: 7px 14px; border: 1.5px solid var(--mm-c); border-radius: 12px; font-size: 14.5px; line-height: 20px; font-weight: 600;
+  background: color-mix(in srgb, var(--mm-c) 13%, var(--mm-surface)); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+/* ---- level 2+: airy underlined label ---- */
+.mm-node.is-leaf {
+  padding: 4px 6px; border-bottom: 2px solid var(--mm-c); border-radius: 3px 3px 0 0; font-size: 13px; line-height: 18px; font-weight: 450;
+  background: transparent;
+}
+.mm-node.is-leaf::before { content: ""; position: absolute; left: 0; top: 18%; bottom: 3px; width: 2px; border-radius: 2px; background: var(--mm-c); opacity: 0.35; }
+.mm-node.is-leaf.is-left::before { left: auto; right: 0; }
+.mm-node.is-leaf { padding-left: 9px; }
+.mm-node.is-leaf.is-left { padding-left: 6px; padding-right: 9px; }
+.mm-node.is-leaf:hover { background: color-mix(in srgb, var(--mm-c) 8%, transparent); }
+
+/* ---- selection / drop target ---- */
+.mm-node:focus-visible, .mm-node.is-selected { outline: 2px solid var(--mm-c); outline-offset: 3px; }
+.mm-node.is-root:focus-visible, .mm-node.is-root.is-selected { outline-color: var(--tb-accent, #0d9488); }
+.mm-node.is-leaf.is-selected { border-radius: 6px; background: color-mix(in srgb, var(--mm-c) 10%, transparent); }
+.mm-node.is-drop { outline: 2px dashed var(--mm-c); outline-offset: 4px; background-color: color-mix(in srgb, var(--mm-c) 18%, var(--mm-surface)); }
+.mm-node.is-root.is-drop { outline-color: var(--tb-accent, #0d9488); }
+
+/* ---- semantic marker (from the Brain dump) ---- */
+.mm-marker {
+  flex: none; padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, var(--mk) 16%, transparent); color: var(--mk);
+  font-size: 9.5px; line-height: 14px; font-weight: 650; letter-spacing: 0.05em; text-transform: uppercase;
+}
+.is-dark .mm-marker { color: color-mix(in srgb, var(--mk) 70%, #fff); }
+
+/* ---- inline editor: a hidden ghost sizes the box, the textarea overlays it ---- */
+.mm-label.is-editing { position: relative; display: inline-grid; min-width: 3ch; }
+.mm-ghost { grid-area: 1 / 1; visibility: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mm-edit {
+  grid-area: 1 / 1; width: 100%; min-width: 0; margin: 0; padding: 0; resize: none; overflow: hidden; border: 0; outline: none;
+  background: transparent; color: inherit; font: inherit; line-height: inherit; text-align: inherit; caret-color: var(--mm-c);
+  user-select: text;
+}
+
+/* ---- collapse / expand badge, at the outer edge of a parent ---- */
+.mm-toggle {
+  position: absolute; left: 100%; top: 50%; z-index: 2; display: grid; place-items: center; min-width: 18px; height: 18px; margin: 0 0 0 5px; padding: 0;
+  border: 1.5px solid var(--mm-c); border-radius: 999px; background: var(--mm-surface); color: var(--mm-c);
+  font: 700 12px/1 var(--tb-font); transform: translateY(-50%); cursor: pointer; opacity: 0; transition: opacity 0.12s, background 0.12s;
+}
+.mm-node.is-leaf .mm-toggle { top: calc(100% - 1px); }
+.mm-node.is-left .mm-toggle { left: auto; right: 100%; margin: 0 5px 0 0; }
+.mm-node:hover > .mm-toggle, .mm-node.is-selected > .mm-toggle, .mm-node:focus-within > .mm-toggle, .mm-toggle:focus-visible { opacity: 1; }
+.mm-toggle::after { content: ""; position: absolute; inset: -6px -9px; } /* bridges the gap to the node so the badge does not vanish on the way */
+.mm-toggle:hover { opacity: 1; background: color-mix(in srgb, var(--mm-c) 16%, var(--mm-surface)); }
+.mm-toggle.is-count { opacity: 1; padding: 0 6px; background: var(--mm-c); color: #fff; font-size: 10.5px; letter-spacing: 0.01em; }
+.mm-toggle.is-count:hover { background: color-mix(in srgb, var(--mm-c) 85%, #000); }
+
+@media (prefers-reduced-motion: reduce) { .mm-toggle { transition: none; } }

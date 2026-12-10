@@ -10,11 +10,11 @@ import { addCard, addEdge, createBoard, SEMANTIC_TYPE_IDS } from "../src/feature
 const T = 1_700_000_000_000;
 const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
-test("there are nine frameworks, three per category, with unique ids", () => {
-  assert.equal(FRAMEWORKS.length, 9);
-  assert.equal(new Set(FRAMEWORKS.map((fw) => fw.id)).size, 9);
-  for (const category of FRAMEWORK_CATEGORIES) assert.equal(frameworksInCategory(category.id).length, 3, category.label);
-  assert.equal(frameworksInCategory("all").length, 9);
+test("there are ten frameworks (three per category, plus the Mind Map under Plan & Structure), with unique ids", () => {
+  assert.equal(FRAMEWORKS.length, 10);
+  assert.equal(new Set(FRAMEWORKS.map((fw) => fw.id)).size, 10);
+  for (const category of FRAMEWORK_CATEGORIES) assert.equal(frameworksInCategory(category.id).length, category.id === "plan" ? 4 : 3, category.label);
+  assert.equal(frameworksInCategory("all").length, 10);
 });
 
 test("every starter card uses a real card type and every edge points at a real card", () => {
@@ -39,8 +39,8 @@ test("the spec's card types per framework", () => {
   assert.deepEqual(types("gap-analysis", "target"), ["hypothesis"]);
 });
 
-test("quick picks are the four core frameworks, in order, and First-Principles is the recommended one", () => {
-  assert.deepEqual(quickPickFrameworks().map((fw) => fw.id), ["first-principles", "five-whys", "pre-mortem", "pros-cons-unknowns"]);
+test("quick picks are the four core frameworks plus Mind Map, in order, and First-Principles is the recommended one", () => {
+  assert.deepEqual(quickPickFrameworks().map((fw) => fw.id), ["first-principles", "five-whys", "pre-mortem", "pros-cons-unknowns", "mind-map"]);
   assert.deepEqual(FRAMEWORKS.filter((fw) => fw.recommended).map((fw) => fw.id), ["first-principles"]);
 });
 
@@ -48,7 +48,7 @@ test("search matches title, description and category, ignoring case", () => {
   assert.deepEqual(searchFrameworks("swot").map((fw) => fw.id), ["swot"]);
   assert.ok(searchFrameworks("ROOT CAUSE").some((fw) => fw.id === "five-whys"));
   assert.equal(searchFrameworks("debug").length, 3); // category label "Debug & Root Cause"
-  assert.equal(searchFrameworks("  ").length, 9);
+  assert.equal(searchFrameworks("  ").length, 10);
   assert.equal(searchFrameworks("zzzz").length, 0);
 });
 
@@ -100,7 +100,7 @@ test("5 Whys builds the chain Symptom -> Why 1..4 -> Root Cause", () => {
   assert.deepEqual(order, ["note", "question", "question", "question", "question", "insight"]);
 });
 
-test("every framework inserts cleanly, and inserting all nine onto one board never overlaps existing nodes", () => {
+test("every framework inserts cleanly, and inserting all ten onto one board never overlaps existing nodes", () => {
   let board = createBoard({ now: T });
   board = addCard(board, { title: "Existing", x: 0, y: 0 }, T).board;
   const existingId = board.cards[0].id;

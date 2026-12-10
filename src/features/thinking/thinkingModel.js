@@ -12,7 +12,11 @@
  * @typedef {{ id: string, title: string, color: "slate"|"teal"|"amber"|"indigo", x: number, y: number,
  *   width: number, height: number }} ThinkingCluster
  * @typedef {{ id: string, text: string, createdAt: string }} ScratchpadItem
+ * @typedef {import("./mindmap/mindMapModel.ts").MindMap} MindMap  Mind maps ride on the board as `board.mindMaps`.
  */
+
+import { createMindMap, findMapContaining, addChild, mindMapBounds, normalizeMindMaps, starterMapFrame, thoughtToNodeInput } from "./mindmap/mindMapModel.ts";
+import { mindMapsToMarkdown } from "./mindmap/mindMapMarkdown.ts";
 
 export const SCHEMA_VERSION = 1;
 
@@ -92,6 +96,7 @@ export function createBoard({ title = "Untitled board", now = Date.now() } = {})
     edges: [],
     clusters: [],
     scratchpad: [],
+    mindMaps: [],
     viewport: { panX: 0, panY: 0, zoom: 1 },
     createdAt: isoNow(now),
     updatedAt: isoNow(now),
@@ -150,6 +155,7 @@ export function normalizeBoard(raw, now = Date.now()) {
     edges,
     clusters,
     scratchpad,
+    mindMaps: normalizeMindMaps(raw.mindMaps),
     viewport: { panX: finite(viewport.panX, 0), panY: finite(viewport.panY, 0), zoom: clamp(finite(viewport.zoom, 1), MIN_ZOOM, MAX_ZOOM) },
     createdAt: typeof raw.createdAt === "string" ? raw.createdAt : isoNow(now),
     updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : isoNow(now),
@@ -181,6 +187,7 @@ export function contentBounds(board) {
   const rects = [
     ...board.cards.map((card) => ({ x: card.x, y: card.y, w: card.width, h: card.height })),
     ...board.clusters.map((cluster) => ({ x: cluster.x, y: cluster.y, w: cluster.width, h: cluster.height })),
+    ...(board.mindMaps || []).map((map) => { const b = mindMapBounds(map); return { x: b.x, y: b.y, w: b.width, h: b.height }; }),
   ];
   if (!rects.length) return null;
   const minX = Math.min(...rects.map((r) => r.x));
@@ -281,6 +288,7 @@ export function findFreeRect(board, x, y, width, height, { gap = CARD_GAP, step 
   const obstacles = [
     ...board.clusters.map((cluster) => ({ x: cluster.x, y: cluster.y, w: cluster.width, h: cluster.height })),
     ...board.cards.map(cardRect),
+    ...(board.mindMaps || []).map((map) => { const b = mindMapBounds(map); return { x: b.x, y: b.y, w: b.width, h: b.height }; }),
   ];
   const free = (px, py) => !obstacles.some((rect) => overlaps({ x: px, y: py, w: width, h: height }, rect, gap));
   if (free(x, y)) return { x, y };
@@ -669,6 +677,39 @@ export function dropAllScratch(board, x, y, now = Date.now(), columns = 3, onlyI
 }
 
 // ---------------------------------------------------------------------------------------------------------
+// mind maps
+
+/**
+ * Drops a queued thought onto a mind map node: it becomes a child branch there (inheriting that branch's colour,
+ * carrying a semantic marker when it was typed or is a question) and leaves the queue. One undoable step.
+ */
+export function attachScratchToMindNode(board, nodeId, itemId, now = Date.now()) {
+  const item = board.scratchpad.find((entry) => entry.id === itemId);
+  const map = findMapContaining(board.mindMaps || [], nodeId);
+  if (!item || !map) return { board, node: null };
+  const added = addChild(map, nodeId, thoughtToNodeInput({ text: item.text, type: SEMANTIC_TYPES[item.type] ? item.type : null }));
+  if (!added.ok) return { board, node: null };
+  const next = touch({ ...board, mindMaps: board.mindMaps.map((m) => (m.id === map.id ? added.map : m)) }, now);
+  return { board: removeScratch(next, itemId, now), node: added.node };
+}
+
+/** Replaces one mind map (or removes it with `null`) and returns the new board. */
+export function setMindMaps(board, maps, now = Date.now()) {
+  return maps === board.mindMaps ? board : touch({ ...board, mindMaps: maps }, now);
+}
+
+/**
+ * Adds a starter mind map (root + three editable branches) with its top-left near (x, y), in the nearest free
+ * rectangle, so nothing already on the board is replaced or covered.
+ */
+export function insertMindMap(board, x, y, now = Date.now()) {
+  const frame = starterMapFrame();
+  const free = findFreeRect(board, x, y, frame.width, frame.height);
+  const map = createMindMap({ x: free.x + frame.rootOffset.x, y: free.y + frame.rootOffset.y });
+  return { board: touch({ ...board, mindMaps: [...(board.mindMaps || []), map] }, now), map, rect: { x: free.x, y: free.y, width: frame.width, height: frame.height } };
+}
+
+// ---------------------------------------------------------------------------------------------------------
 // templates: inserted at a point, never destructive
 
 function placeStages(board, stages, originX, originY, now) {
@@ -737,8 +778,19 @@ export function cardsToTaskInputs(cards) {
   }));
 }
 
-/** Pages-friendly outline: one heading per cluster, insights promoted to sub-headings, the rest as bullets. */
+/**
+ * Pages-friendly outline. Mind maps serialize as hierarchical Markdown (`# Root`, `## Level 1`, `- Level 2`, nested
+ * bullets). A board with only mind maps exports just those; a mixed board lists the mind maps first, then the card outline.
+ */
 export function toMarkdownOutline(board) {
+  const maps = mindMapsToMarkdown(board.mindMaps || []);
+  if (!maps) return toCardOutline(board);
+  if (!board.cards.length && !board.clusters.length) return maps;
+  return `${maps}\n${toCardOutline(board)}`;
+}
+
+/** One heading per cluster, insights promoted to sub-headings, the rest as bullets. */
+function toCardOutline(board) {
   const lines = [`# ${board.title || "Thinking board"}`, ""];
   const render = (cards) => {
     const out = [];

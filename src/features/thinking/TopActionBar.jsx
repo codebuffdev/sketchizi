@@ -73,7 +73,7 @@ export default function TopActionBar({ menu, onMenu, onAddFramework, onExploreMo
               <strong>Todo</strong><span>All hypotheses and insights become tasks</span>
             </button>
             <button type="button" role="menuitem" className="tb-menu-item" onClick={() => onOpenSend("outline")}>
-              <strong>Outline for Pages</strong><span>Copy as Markdown, grouped by cluster</span>
+              <strong>Outline for Pages</strong><span>Copy as Markdown: clusters, and mind maps as nested headings</span>
             </button>
           </div>
         )}

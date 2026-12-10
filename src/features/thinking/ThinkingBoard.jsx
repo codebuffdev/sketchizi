@@ -1,15 +1,16 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   CLUSTER_COLORS, CLUSTER_COLOR_IDS, EDGE_LABEL_PRESETS, MAX_ZOOM, MIN_ZOOM, SEMANTIC_TYPES, SEMANTIC_TYPE_IDS,
-  addCard, addCluster, addEdge, addScratchDrafts, assignClusters, bezierBetween, cardsToTaskInputs, clusterMemberIds, createHistory, deleteCards,
+  addCard, addCluster, addEdge, addScratchDrafts, assignClusters, attachScratchToMindNode, bezierBetween, cardsToTaskInputs, clusterMemberIds, createHistory, deleteCards,
   deleteCluster, deleteEdge, dropAllScratch, dropScratch, duplicateCards, edgeGeometry, fitViewport, moveCards, moveCluster, normalizeBoard,
   normalizeTag, parseBody, pickAnchors, pushHistory, redo, removeScratch, screenToWorld, spawnChild, spawnSibling, taskProgress,
-  toggleCheckbox, undo, unresolvedQuestions, updateCard, updateCluster, updateEdge, worldToScreen, zoomAt,
+  setMindMaps, toggleCheckbox, undo, unresolvedQuestions, updateCard, updateCluster, updateEdge, worldToScreen, zoomAt,
 } from "./thinkingModel.js";
 import { taskActions } from "../tasks/useTaskStore.js";
 import { frameworkById, layoutFramework } from "./frameworksData.js";
 import { insertFramework as placeFramework } from "./frameworkInsert.js";
 import BrainDumpPanel, { extractTags } from "./BrainDumpPanel.tsx";
+import MindMapLayer from "./mindmap/MindMapLayer.tsx";
 import TopActionBar from "./TopActionBar.jsx";
 import FrameworkGalleryModal from "./FrameworkGalleryModal.jsx";
 import ExportPreviewModal from "./ExportPreviewModal.jsx";
@@ -24,6 +25,7 @@ const BOTTOM_INSET = 84; // zoom pill / tool dock row
 const SIDE_INSET = 16;
 const RIGHT_RAIL_INSET = 64; // the app's right-hand header rail (desktop) so content is not tucked behind it
 const SIDES = ["top", "right", "bottom", "left"];
+const NO_MAPS = Object.freeze([]);
 
 // Calls always reach the latest handlers while the object identity stays fixed, so memoised cards never re-render
 // just because a parent callback was recreated.
@@ -210,6 +212,8 @@ export default function ThinkingBoard({
   const [board, setBoardState] = useState(initial);
   const [view, setViewState] = useState(initial.viewport);
   const [selected, setSelectedState] = useState([]);
+  const [mmSel, setMmSel] = useState(null); // selected mind map node id (cards and mind map nodes are never selected together)
+  const [mmEditing, setMmEditing] = useState(null);
   const [selectedEdge, setSelectedEdge] = useState(null);
   const [editing, setEditing] = useState(null); // { id, field }
   const [tool, setTool] = useState("select");
@@ -246,7 +250,10 @@ export default function ThinkingBoard({
   const propsRef = useRef({});
   propsRef.current = { onChange };
 
-  const setSelected = useCallback((ids) => { selectedRef.current = ids; setSelectedState(ids); }, []);
+  const setSelected = useCallback((ids) => {
+    selectedRef.current = ids; setSelectedState(ids);
+    if (ids.length) { setMmSel(null); setMmEditing(null); }
+  }, []);
   const setView = useCallback((next) => { viewRef.current = next; setViewState(next); dirtyRef.current = true; scheduleSave(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- persistence: local state is authoritative while the board is open; the tab gets a debounced copy ----
@@ -313,7 +320,7 @@ export default function ThinkingBoard({
     historyRef.current = result.history;
     setBoard(result.board);
     setSelected(selectedRef.current.filter((id) => result.board.cards.some((card) => card.id === id)));
-    setEditing(null); setSelectedEdge(null); setHistoryTick((n) => n + 1);
+    setEditing(null); setMmEditing(null); setSelectedEdge(null); setHistoryTick((n) => n + 1);
   }, [setBoard, setSelected]);
   const doRedo = useCallback(() => {
     gestureRef.current = null;
@@ -321,7 +328,7 @@ export default function ThinkingBoard({
     if (result.board === boardRef.current) return;
     historyRef.current = result.history;
     setBoard(result.board);
-    setEditing(null); setSelectedEdge(null); setHistoryTick((n) => n + 1);
+    setEditing(null); setMmEditing(null); setSelectedEdge(null); setHistoryTick((n) => n + 1);
   }, [setBoard]);
 
   // ---- stage size ----
@@ -437,6 +444,7 @@ export default function ThinkingBoard({
     commit(result.board);
     setSelected([]); setMenu(null); setModal(null); setDismissedEmpty(true);
     if (result.rect) revealRect(result.rect);
+    if (result.rootId) { setSelectedEdge(null); setMmSel(result.rootId); setMmEditing(null); } // a mind map: land on its root, ready for Tab
     flash(`Added ${framework.title} to the board.`);
   }, [centerPoint, commit, flash, revealRect, setSelected]);
 
@@ -471,6 +479,24 @@ export default function ThinkingBoard({
     setModal(null);
   }, [flash]);
 
+  // ---- mind maps: the layer renders and edits; the board owns selection, undo and the Brain dump hand-off ----
+  const mmSelect = useCallback((id) => {
+    setMmSel(id);
+    if (id) { setSelected([]); setSelectedEdge(null); setEdgeMenu(null); setMenu(null); setTagDraft(null); }
+    else setMmEditing(null);
+  }, [setSelected]);
+  const mmChange = useCallback((maps, mode = "commit") => {
+    if (mode === "live") setBoard(setMindMaps(boardRef.current, maps));
+    else commit((b) => setMindMaps(b, maps));
+  }, [commit, setBoard]);
+  const mmGesture = useCallback((phase) => { if (phase === "begin") beginGesture(); else endGesture(); }, [beginGesture, endGesture]);
+  const mmDropThought = useCallback((nodeId, thoughtId) => {
+    const result = attachScratchToMindNode(boardRef.current, nodeId, thoughtId);
+    if (!result.node) return;
+    commit(result.board);
+    flash("Added to the mind map.");
+  }, [commit, flash]);
+
   // ---- pointer: pan, drag, link, resize ----
   const trackPointer = useCallback((event, { move, up }) => {
     const onMove = (e) => move(e);
@@ -489,7 +515,7 @@ export default function ThinkingBoard({
     // ---- stage ----
     stagePointerDown(event) {
       if (event.button !== 0 && event.button !== 1) return;
-      if (event.target.closest("[data-card], .tb-cluster-head, .tb-cluster-resize, .tb-edge-hit, .tb-edge-label, .tb-toolbar, .tb-menu")) return;
+      if (event.target.closest("[data-card], [data-mm-node], .tb-cluster-head, .tb-cluster-resize, .tb-edge-hit, .tb-edge-label, .tb-toolbar, .tb-menu")) return;
       setMenu(null); setEdgeMenu(null); setTagDraft(null);
       const start = { x: event.clientX, y: event.clientY, panX: viewRef.current.panX, panY: viewRef.current.panY, moved: false };
       setPanning(true);
@@ -503,14 +529,14 @@ export default function ThinkingBoard({
         up: () => {
           setPanning(false);
           if (!start.moved) {
-            setSelected([]); setSelectedEdge(null); setEditing(null); setConnectFrom(null);
+            setSelected([]); setSelectedEdge(null); setEditing(null); setConnectFrom(null); setMmSel(null); setMmEditing(null);
             if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
           }
         },
       });
     },
     stageDoubleClick(event) {
-      if (event.target.closest("[data-card], .tb-cluster-head, .tb-edge-hit, .tb-edge-label, .tb-toolbar, .tb-menu")) return;
+      if (event.target.closest("[data-card], [data-mm-node], .tb-cluster-head, .tb-edge-hit, .tb-edge-label, .tb-toolbar, .tb-menu")) return;
       const p = stagePoint(event.clientX, event.clientY);
       createCardAt(p.x - 130, p.y - 24);
     },
@@ -706,13 +732,19 @@ export default function ThinkingBoard({
         if (state.modal) { own(() => setModal(null)); return; } // works even from inside the modal's search or checkboxes
         if (typing) return;
         if (state.tool === "connect" || connectFromRef.current) { own(() => { setConnectFrom(null); setTool("select"); }); return; }
-        own(() => { setSelected([]); setSelectedEdge(null); setEdgeMenu(null); setMenu(null); setTagDraft(null); });
+        own(() => {
+          setSelected([]); setSelectedEdge(null); setEdgeMenu(null); setMenu(null); setTagDraft(null); setMmSel(null); setMmEditing(null);
+          // Release keyboard focus from a mind map node so Tab moves on instead of growing the map.
+          if (document.activeElement instanceof HTMLElement && document.activeElement.closest("[data-mm-node]")) document.activeElement.blur();
+        });
         return;
       }
       if (typing) return;
       if (target instanceof Element && target.closest("[role=dialog], .tb-menu, .tb-drawer")) return;
       if (mod && key === "z") return own(event.shiftKey ? doRedo : doUndo);
       if (mod && key === "y") return own(doRedo);
+      // Mind map nodes own their keys (Tab, Enter, arrows, Space, Delete...): the layer handles them on the focused node.
+      if (target instanceof Element && target.closest("[data-mm-node]")) return;
       if (mod && key === "d") return own(() => { if (selectedRef.current.length) { const copy = duplicateCards(boardRef.current, selectedRef.current); commit(copy.board); setSelected(copy.cards.map((c) => c.id)); } });
       if (mod && key === "a") return own(() => setSelected(boardRef.current.cards.map((c) => c.id)));
       if (mod || event.altKey) return;
@@ -777,7 +809,10 @@ export default function ThinkingBoard({
   const edgeGeoms = useMemo(() => board.edges.map((edge) => ({ edge, geometry: edgeGeometry(board, edge) })).filter((item) => item.geometry), [board]);
   // The action bar (with the type picker) stays up while a card is being edited, so a new card's type can be chosen right away.
   const single = selected.length === 1 && !dragging ? cardsById.get(selected[0]) : null;
-  const isEmpty = !board.cards.length && !board.clusters.length;
+  const mindMaps = board.mindMaps || NO_MAPS;
+  const isEmpty = !board.cards.length && !board.clusters.length && !mindMaps.length;
+  // A selection can outlive its node (undo, delete elsewhere): only hand the layer ids that still exist.
+  const mmSelectedId = useMemo(() => (mmSel && mindMaps.some((m) => m.nodes.some((n) => n.id === mmSel)) ? mmSel : null), [mmSel, mindMaps]);
   const canUndo = historyRef.current.past.length > 0;
   const canRedo = historyRef.current.future.length > 0;
   const zoomPercent = Math.round(view.zoom * 100);
@@ -862,6 +897,20 @@ export default function ThinkingBoard({
       >
         <div className="tb-world" style={{ transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})` }}>
           {board.clusters.map((cluster) => <Cluster key={cluster.id} cluster={cluster} count={counts.get(cluster.id) || 0} actions={actions} />)}
+
+          <MindMapLayer
+            maps={mindMaps}
+            selectedId={mmSelectedId}
+            editingId={mmSelectedId ? mmEditing : null}
+            zoom={view.zoom}
+            onSelect={mmSelect}
+            onEditingChange={setMmEditing}
+            onChange={mmChange}
+            onGesture={mmGesture}
+            onDropThought={mmDropThought}
+            onReveal={revealRect}
+            onNotice={flash}
+          />
 
           <svg className="tb-edges" width="1" height="1" aria-hidden="true">
             <defs>
@@ -954,6 +1003,9 @@ export default function ThinkingBoard({
           </div>
         )}
 
+        {mmSelectedId && !mmEditing && !showHint && (
+          <div className="tb-hint" role="status">Tab child · Enter sibling · Space edit · / collapse · Del remove · arrows move</div>
+        )}
         {showHint && (
           <div className="tb-hint" role="status">
             {link ? "Release on a card to connect, or on empty canvas to add a connected card" : connectFrom ? "Now click the card to connect to" : "Click a card to start a connector. Esc to stop."}
@@ -1013,6 +1065,9 @@ export default function ThinkingBoard({
           }}
           onRemove={(id) => commit((b) => removeScratch(b, id))}
           onPlace={(id, type, at) => {
+            // Released over a mind map node: attach it there as a child branch instead of making a loose card.
+            const nodeEl = at ? document.elementFromPoint(at.clientX, at.clientY)?.closest?.("[data-mm-node]") : null;
+            if (nodeEl?.dataset.mmNode) { mmDropThought(nodeEl.dataset.mmNode, id); return; }
             // A pointer drag reports a screen point; a click on a type pill places at the centre of the free canvas.
             const p = at ? stagePoint(at.clientX, at.clientY) : null;
             const c = p ? { x: p.x - 130, y: p.y - 24 } : (() => { const m = centerPoint(); return { x: m.x - 130, y: m.y - 56 }; })();

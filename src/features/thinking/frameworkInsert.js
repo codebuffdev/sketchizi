@@ -3,7 +3,7 @@
  * Placement reuses the model's `findFreeRect`, which treats existing clusters and cards as obstacles, so adding a
  * second framework, or one onto a busy board, never lands on top of existing nodes.
  */
-import { addCard, addCluster, addEdge, assignClusters, findFreeRect } from "./thinkingModel.js";
+import { addCard, addCluster, addEdge, assignClusters, findFreeRect, insertMindMap } from "./thinkingModel.js";
 import { frameworkById, layoutFramework } from "./frameworksData.js";
 
 /**
@@ -11,10 +11,15 @@ import { frameworkById, layoutFramework } from "./frameworksData.js";
  * @param framework a framework object or its id
  * @param x, y      preferred top-left in world coordinates
  * @returns `{ board, cardIds, clusterIds, rect }`; the board is returned unchanged for an unknown framework.
+ *          A mind map framework also returns `mindMapId` and `rootId` so the view can select the new root.
  */
 export function insertFramework(board, framework, x, y, now = Date.now()) {
   const fw = typeof framework === "string" ? frameworkById(framework) : framework;
   if (!fw) return { board, cardIds: [], clusterIds: [], rect: null };
+  if (fw.kind === "mindmap") {
+    const placed = insertMindMap(board, x, y, now);
+    return { board: placed.board, cardIds: [], clusterIds: [], rect: placed.rect, mindMapId: placed.map.id, rootId: placed.map.nodes[0].id };
+  }
   const layout = layoutFramework(fw);
   const free = findFreeRect(board, x, y, layout.width, layout.height);
 

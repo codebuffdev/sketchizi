@@ -6,6 +6,7 @@
  * is "find a free rectangle of that size, then offset everything into it" (see frameworkInsert.js).
  */
 import { DEFAULT_CARD_HEIGHT, DEFAULT_CARD_WIDTH } from "./thinkingModel.js";
+import { starterMapFrame } from "./mindmap/mindMapModel.ts";
 
 export const FRAMEWORK_CATEGORIES = Object.freeze([
   { id: "debug", label: "Debug & Root Cause" },
@@ -165,6 +166,20 @@ export const FRAMEWORKS = Object.freeze([
     ],
     edges: [],
   },
+  {
+    // Not a zones-and-cards framework: it spawns a mind map (root + three branches) instead. `kind` tells the
+    // insert code, the layout and the gallery thumbnail to take the mind-map path; `zones` stays empty so generic code is safe.
+    id: "mind-map",
+    kind: "mindmap",
+    title: "Mind Map",
+    category: "plan",
+    quickPick: 5,
+    icon: "mindmap",
+    accent: "insight",
+    description: "Central topic radiating into color-coded branches & sub-ideas",
+    zones: [],
+    edges: [],
+  },
 ]);
 
 export const frameworkById = (id) => FRAMEWORKS.find((fw) => fw.id === id) || null;
@@ -191,6 +206,10 @@ export function frameworksInCategory(categoryId, list = FRAMEWORKS) {
  * the same row share a height, so quadrants line up.
  */
 export function layoutFramework(framework) {
+  if (framework.kind === "mindmap") {
+    const { width, height } = starterMapFrame();
+    return { width, height, zones: [], cards: [], edges: [] };
+  }
   const sizes = framework.zones.map((zone) => {
     const perRow = zone.cols || 1;
     const rows = Math.ceil(zone.cards.length / perRow);
