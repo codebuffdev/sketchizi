@@ -1,6 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowDownRight, ArrowUpRight, Menu, X, MoveUpRight, Plus } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Menu, X, MoveUpRight, Plus, Camera, Trash2 } from 'lucide-react';
+const PdfReader = lazy(() => import('./PdfReader.jsx'));
 import './styles.css';
 
 const projects = [
@@ -31,23 +32,41 @@ function ProjectCard({p,i,onOpen}){
   </button>
 }
 
-function PaperViewer({p}){
-  const [state,setState]=useState('checking');
-  useEffect(()=>{
-    let alive=true;setState('checking');
-    fetch(p.pdf,{method:'HEAD'}).then(r=>{const t=r.headers.get('content-type')||'';if(alive)setState(r.ok&&t.includes('pdf')?'ok':'missing')}).catch(()=>alive&&setState('missing'));
-    return()=>{alive=false};
-  },[p.pdf]);
-  return <div className="dhatu-project">
-    <div className="dhatu-heading">
-      <span className="eyebrow">PROJECT {p.id} / {p.year} · {p.category.toUpperCase()}</span>
-      <h2>{p.title}</h2>
-      <p>{p.description}</p>
-      {state==='ok'&&<div className="dhatu-actions"><a href={p.pdf} target="_blank" rel="noreferrer">OPEN PDF <ArrowUpRight size={15}/></a><a href={p.pdf} download>DOWNLOAD PDF <ArrowDownRight size={15}/></a></div>}
-    </div>
-    {state==='ok'&&<><div className="pdf-frame-wrap"><iframe className="pdf-frame" src={`${p.pdf}#view=FitH`} title={`${p.title} — research paper`}/></div><p className="pdf-note">Research paper · PDF</p></>}
-    {state==='checking'&&<p className="pdf-note" style={{textAlign:'center'}}>LOADING PAPER…</p>}
-    {state==='missing'&&<div className="modal-placeholder"><span>PAPER NOT ADDED YET</span><p>Place the PDF at <code>public{p.pdf}</code> and it will appear here automatically.</p></div>}
+
+const PHOTO_KEY='ds-profile-photo';
+const PHOTO_FILES=['/profile.jpg','/profile.png','/profile.webp'];
+const editMode=typeof window!=='undefined'&&new URLSearchParams(window.location.search).has('edit');
+
+function shrinkImage(file,max=900){
+  return new Promise((resolve,reject)=>{
+    const url=URL.createObjectURL(file);const img=new Image();
+    img.onload=()=>{const r=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);resolve(c.toDataURL('image/jpeg',.86))};
+    img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('bad image'))};img.src=url;
+  });
+}
+
+function HeroPortrait(){
+  const input=useRef(null);
+  const [uploaded,setUploaded]=useState(()=>{try{return localStorage.getItem(PHOTO_KEY)}catch{return null}});
+  const [fileIdx,setFileIdx]=useState(0);
+  const [error,setError]=useState('');
+  const src=uploaded||(fileIdx<PHOTO_FILES.length?PHOTO_FILES[fileIdx]:null);
+  const [loaded,setLoaded]=useState(false);
+  const hasPhoto=!!src&&loaded;
+  const canEdit=editMode||!hasPhoto;
+  const pick=async e=>{
+    const f=e.target.files?.[0];e.target.value='';if(!f)return;
+    if(!f.type.startsWith('image/')){setError('Please choose an image file.');return}
+    try{const data=await shrinkImage(f);setLoaded(false);setUploaded(data);setError('');try{localStorage.setItem(PHOTO_KEY,data)}catch{setError('Photo shown for this visit only (browser storage full). Save it as public/profile.jpg to keep it.')}}
+    catch{setError('Could not read that image.')}
+  };
+  const remove=()=>{try{localStorage.removeItem(PHOTO_KEY)}catch{};setUploaded(null);setLoaded(false);setFileIdx(0);setError('')};
+  return <div className={`portrait ${hasPhoto?'has-photo':''}`}>
+    <input ref={input} type="file" accept="image/*" hidden onChange={pick}/>
+    {src&&<img className="portrait-img" src={src} alt="Portrait of Debanjan Sinha" onLoad={()=>setLoaded(true)} onError={()=>{setLoaded(false);uploaded?setUploaded(null):setFileIdx(i=>i+1)}} style={{opacity:loaded?1:0}}/>}
+    {!hasPhoto&&<button className="portrait-empty" onClick={()=>input.current.click()} aria-label="Upload profile photo"><Camera size={24}/><span>ADD YOUR PHOTO</span><small>JPG · PNG · WEBP</small></button>}
+    {hasPhoto&&canEdit&&<div className="portrait-tools"><button onClick={()=>input.current.click()} aria-label="Replace photo"><Camera size={15}/> REPLACE</button>{uploaded&&<button onClick={remove} aria-label="Remove photo"><Trash2 size={15}/></button>}</div>}
+    {error&&<p className="portrait-error">{error}</p>}
   </div>
 }
 
@@ -63,13 +82,13 @@ function App(){
   return <div className="site-shell">
     <header className="topbar"><a className="wordmark" href="#top" onClick={closeMenu}>DS<span>®</span></a><span className="top-note">DESIGNER / THINKER / MAKER</span><nav className={menuOpen?'nav nav-open':'nav'}><a href="#work" onClick={closeMenu}>Work <span>01</span></a><a href="#about" onClick={closeMenu}>About <span>02</span></a><a href="#contact" onClick={closeMenu}>Contact <span>03</span></a></nav><button className="menu-toggle" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Toggle navigation">{menuOpen?<X size={20}/>:<Menu size={20}/>}</button></header>
     <main id="top">
-      <section className="hero section-pad"><div className="hero-kicker"><span className="dot"/> AVAILABLE FOR SELECT PROJECTS <span className="hero-year">2026 — 27</span></div><h1>Designing<br/>with <em>intent.</em></h1><div className="hero-bottom"><p className="hero-intro">I’m <strong>Debanjan Sinha</strong> — a visual communication designer exploring the space between ideas, images and experiences.</p><a className="round-link" href="#work" aria-label="Scroll to selected work"><ArrowDownRight size={25}/></a><div className="hero-location"><span>BASED IN INDIA</span><br/>M.DES · IIT HYDERABAD</div></div><div className="hero-rule"/></section>
+      <section className="hero section-pad"><HeroPortrait/><div className="hero-kicker"><span className="dot"/> AVAILABLE FOR SELECT PROJECTS <span className="hero-year">2026 — 27</span></div><h1>Designing<br/>with <em>intent.</em></h1><div className="hero-bottom"><p className="hero-intro">I’m <strong>Debanjan Sinha</strong> — a visual communication designer exploring the space between ideas, images and experiences.</p><a className="round-link" href="#work" aria-label="Scroll to selected work"><ArrowDownRight size={25}/></a><div className="hero-location"><span>BASED IN INDIA</span><br/>M.DES · IIT HYDERABAD</div></div><div className="hero-rule"/></section>
       <section className="work-section section-pad" id="work"><div className="section-heading"><div><span className="eyebrow">01 / SELECTED WORK</span><h2>A few things<br/><em>made with meaning.</em></h2></div><p className="section-aside">A collection of explorations, questions<br/>and visual outcomes from 2024–26.</p></div><div className="filter-row" aria-label="Filter projects">{filters.map(f=><button key={f} onClick={()=>setActive(f)} className={active===f?'filter active':'filter'}>{f}</button>)}</div><div className="project-grid">{visible.map((p,i)=><ProjectCard key={p.id} p={p} i={i} onOpen={setSelected}/>)}</div><div className="work-foot"><span>SHOWING {String(visible.length).padStart(2,'0')} PROJECTS</span><span>MORE EXPERIMENTS IN PROGRESS <Plus size={13}/></span></div></section>
       <section className="about-section section-pad" id="about"><div className="about-top"><span className="eyebrow">02 / A LITTLE ABOUT ME</span><span className="about-stamp">CURIOUS<br/>BY NATURE<br/><b>✳</b></span></div><div className="about-grid"><h2>Curiosity is<br/>my favourite<br/><em>tool.</em></h2><div className="about-copy"><p className="about-lead">I believe good design starts with paying attention — to people, to context, and to the little details that often go unnoticed.</p><p>Currently in my final year of the Master of Design programme at IIT Hyderabad, I work across visual identity, editorial design, information design and digital experiences. I enjoy moving between research and making, finding the right visual language for each problem.</p><p>This portfolio is a growing record of questions explored, ideas tested and things brought to life.</p><div className="education"><span className="eyebrow">CURRENTLY</span><div><strong>Master of Design (M.Des)</strong><span>Visual Communication · IIT Hyderabad</span><span>2024 — 2026</span></div></div></div></div><div className="about-bottom"><span>OBSERVE CLOSELY. MAKE THOUGHTFULLY.</span><span>✳</span></div></section>
       <section className="approach-section section-pad"><span className="eyebrow">03 / WHAT I LIKE TO WORK ON</span><div className="approach-list">{['Visual identity & branding','Editorial & publication design','Information & data visualisation','Digital experiences','Art direction & image making'].map((x,i)=><div className="approach-item" key={x}><span>0{i+1}</span><h3>{x}</h3><ArrowUpRight size={20}/></div>)}</div></section>
       <section className="contact-section section-pad" id="contact"><div className="contact-kicker"><span className="dot"/> HAVE A GOOD QUESTION OR PROJECT?</div><h2>Let’s make<br/>something <em>matter.</em></h2><div className="contact-bottom"><div><span className="eyebrow">GET IN TOUCH</span><button className="email-link" onClick={copyEmail}>{emailCopied?'EMAIL COPIED':'debanjan.sinha@example.com'} <ArrowUpRight size={18}/></button><span className="email-note">Replace this placeholder with your real email.</span></div><div className="social-links"><a href="https://www.linkedin.com/" target="_blank" rel="noreferrer">LINKEDIN <MoveUpRight size={13}/></a><a href="https://www.behance.net/" target="_blank" rel="noreferrer">BEHANCE <MoveUpRight size={13}/></a><a href="mailto:debanjan.sinha@example.com">EMAIL <MoveUpRight size={13}/></a></div></div></section>
     </main><footer className="footer section-pad"><a className="wordmark" href="#top">DS<span>®</span></a><span>DESIGNED WITH CURIOSITY · © 2026</span><a href="#top">BACK TO TOP ↑</a></footer>
-    {selected&&<div className="modal-backdrop" onClick={()=>setSelected(null)}><article className="project-modal" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setSelected(null)} aria-label="Close project"><X/></button><PaperViewer p={selected}/></article></div>}
+    {selected&&<Suspense fallback={null}><PdfReader p={selected} onClose={()=>setSelected(null)}/></Suspense>}
   </div>
 }
 
