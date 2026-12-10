@@ -7,7 +7,7 @@ const LOCAL_ICON_PATH = "/api/eraser-icon";
 // files that are gone. It is NOT refreshed from the network on its own: only a new service worker version
 // (the build changes this file on every deployment) replaces it.
 const SHELL_URL = "/";
-const STATIC_ASSETS = ["/manifest.webmanifest", "/sketchizi-favicon.svg", "/sketchizi-icon.svg", "/sketchizi-icon-192.png", "/sketchizi-icon-512.png"];
+const STATIC_ASSETS = ["/manifest.webmanifest", "/favicon.ico", "/sketchizi-favicon.svg", "/sketchizi-icon.svg", "/sketchizi-icon-192.png", "/sketchizi-icon-512.png"];
 // Injected at build time by scripts/vite-precache-plugin.mjs: { static: [...entry bundles + css + fonts], lazy: [...code-split chunks] }.
 // Empty in development.
 /*PRECACHE:BEGIN*/const PRECACHE = {"static":[],"lazy":[]};/*PRECACHE:END*/

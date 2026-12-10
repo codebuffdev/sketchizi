@@ -50,7 +50,13 @@
 }
 /* The app's right-hand header rail (avatar, menu, AI...) floats over every workspace on desktop. Reserve its column. */
 @media (min-width: 1025px) {
-  .tb-root { --tb-right: calc(var(--header-rail-right, 12px) + var(--header-rail-width, 36px) + 12px); }
+  .tb-root {
+    --tb-right: calc(var(--header-rail-right, 12px) + var(--header-rail-width, 36px) + 12px);
+    /* Sit on the same row as the app's tab strip and right-hand rail (both use --header-top). */
+    --tb-top: var(--header-top, 18px);
+  }
+  /* The app header controls are 40px tall; match it so the Frameworks | Send to pill is centred on the same line. */
+  .tb-topbar-center.tb-actionbar { height: var(--header-top-control-height, 40px); box-sizing: border-box; align-items: center; }
 }
 .tb-root *, .tb-root *::before, .tb-root *::after { box-sizing: border-box; }
 .tb-root button, .tb-root input, .tb-root textarea { font: inherit; color: inherit; }
