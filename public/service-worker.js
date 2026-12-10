@@ -1,4 +1,4 @@
-const APP_CACHE = "sketchizi-v1.11.0";
+const APP_CACHE = "sketchizi-v1.12.0";
 const ERASER_CACHE = "sketchizi-eraser-icons-v4";
 const LOCAL_ICON_PATH = "/api/eraser-icon";
 

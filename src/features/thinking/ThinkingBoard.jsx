@@ -1,13 +1,19 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  CLUSTER_COLORS, CLUSTER_COLOR_IDS, EDGE_LABEL_PRESETS, MAX_ZOOM, MIN_ZOOM, SEMANTIC_TYPES, SEMANTIC_TYPE_IDS, TEMPLATES,
+  CLUSTER_COLORS, CLUSTER_COLOR_IDS, EDGE_LABEL_PRESETS, MAX_ZOOM, MIN_ZOOM, SEMANTIC_TYPES, SEMANTIC_TYPE_IDS,
   addCard, addCluster, addEdge, addScratch, assignClusters, bezierBetween, cardsToTaskInputs, clusterMemberIds, createHistory, deleteCards,
-  deleteCluster, deleteEdge, dropAllScratch, dropScratch, duplicateScratch, parseScratchTag, scratchType, updateScratch, duplicateCards, edgeGeometry, fitViewport, insertTemplate, moveCards, moveCluster, normalizeBoard,
+  deleteCluster, deleteEdge, dropAllScratch, dropScratch, duplicateScratch, parseScratchTag, scratchType, updateScratch, duplicateCards, edgeGeometry, fitViewport, moveCards, moveCluster, normalizeBoard,
   normalizeTag, parseBody, pickAnchors, pushHistory, redo, removeScratch, screenToWorld, spawnChild, spawnSibling, taskProgress,
-  toMarkdownOutline, toggleCheckbox, undo, unresolvedQuestions, updateCard, updateCluster, updateEdge, worldToScreen, zoomAt,
+  toggleCheckbox, undo, unresolvedQuestions, updateCard, updateCluster, updateEdge, worldToScreen, zoomAt,
 } from "./thinkingModel.js";
 import { taskActions } from "../tasks/useTaskStore.js";
+import { frameworkById, layoutFramework } from "./frameworksData.js";
+import { insertFramework as placeFramework } from "./frameworkInsert.js";
+import TopActionBar from "./TopActionBar.jsx";
+import FrameworkGalleryModal from "./FrameworkGalleryModal.jsx";
+import ExportPreviewModal from "./ExportPreviewModal.jsx";
 import "./thinking.css";
+import "./thinking-frameworks.css";
 
 const SAVE_DEBOUNCE_MS = 400;
 const LINK_DRAG_THRESHOLD = 24;
@@ -223,6 +229,7 @@ export default function ThinkingBoard({
   const drawerOpenRef = useRef(drawerOpen);
   drawerOpenRef.current = drawerOpen;
   const [menu, setMenu] = useState(null); // "frameworks" | "export"
+  const [modal, setModal] = useState(null); // { type: "gallery" } | { type: "send", kind: "todo" | "outline" }
   const [dismissedEmpty, setDismissedEmpty] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [panning, setPanning] = useState(false);
@@ -426,12 +433,19 @@ export default function ThinkingBoard({
     setView({ ...fitted, panX: fitted.panX + r.left, panY: fitted.panY + r.top });
   }, [setView, visibleRect]);
 
-  const insertFramework = useCallback((templateId) => {
+  // Adds a framework centred on the visible canvas. The model picks the nearest free rectangle, so nothing already on
+  // the board is covered; we only scroll or zoom if the result would land off-screen.
+  const insertFramework = useCallback((frameworkId) => {
+    const framework = frameworkById(frameworkId);
+    if (!framework) return;
+    const size = layoutFramework(framework);
     const c = centerPoint();
-    commit(insertTemplate(boardRef.current, templateId, c.x - 520, c.y - 60));
-    setMenu(null); setDismissedEmpty(true);
-    window.requestAnimationFrame(fit);
-  }, [centerPoint, commit, fit]);
+    const result = placeFramework(boardRef.current, framework, c.x - size.width / 2, c.y - size.height / 2);
+    commit(result.board);
+    setSelected([]); setMenu(null); setModal(null); setDismissedEmpty(true);
+    if (result.rect) revealRect(result.rect);
+    flash(`Added ${framework.title} to the board.`);
+  }, [centerPoint, commit, flash, revealRect, setSelected]);
 
   const zoomBy = useCallback((factor) => {
     const { width, height } = sizeRef.current;
@@ -457,11 +471,11 @@ export default function ThinkingBoard({
     setMenu(null);
   }, [flash]);
 
-  const copyOutline = useCallback(async () => {
-    const markdown = toMarkdownOutline(boardRef.current);
-    try { await navigator.clipboard.writeText(markdown); flash("Outline copied as Markdown. Paste it into a Page."); }
-    catch { flash("Could not reach the clipboard. Allow clipboard access and try again."); }
-    setMenu(null);
+  const addCheckedToTodo = useCallback((inputs) => {
+    const title = boardRef.current.title;
+    inputs.forEach((input) => taskActions.addTask({ ...input, notes: input.notes ? `${input.notes}\n\nFrom Thinking Board “${title}”` : `From Thinking Board “${title}”` }));
+    flash(`Added ${inputs.length} ${inputs.length === 1 ? "task" : "tasks"} to Todo.`);
+    setModal(null);
   }, [flash]);
 
   // ---- pointer: pan, drag, link, resize ----
@@ -684,7 +698,7 @@ export default function ThinkingBoard({
 
   // ---- keyboard (capture phase so hidden-canvas shortcuts and app-level handlers never see board keys) ----
   const keyState = useRef({});
-  keyState.current = { active, tool, selectedEdge, editing };
+  keyState.current = { active, tool, selectedEdge, editing, modal };
   useEffect(() => {
     const onKey = (event) => {
       const state = keyState.current;
@@ -696,6 +710,7 @@ export default function ThinkingBoard({
       const own = (fn) => { event.preventDefault(); event.stopPropagation(); fn(); };
 
       if (event.key === "Escape") {
+        if (state.modal) { own(() => setModal(null)); return; } // works even from inside the modal's search or checkboxes
         if (typing) return;
         if (state.tool === "connect" || connectFromRef.current) { own(() => { setConnectFrom(null); setTool("select"); }); return; }
         own(() => { setSelected([]); setSelectedEdge(null); setEdgeMenu(null); setMenu(null); setTagDraft(null); });
@@ -822,38 +837,15 @@ export default function ThinkingBoard({
     <div className={`tb-root ${isDarkTheme ? "is-dark" : "is-light"}`} data-testid="thinking-board" aria-label="Thinking Board">
       {/* top bar */}
       <header className="tb-topbar">
-        <div className="tb-topbar-center">
-          <div className="tb-menu-wrap">
-            <button type="button" className={`tb-btn${menu === "frameworks" ? " is-on" : ""}`} aria-haspopup="menu" aria-expanded={menu === "frameworks"} onClick={() => setMenu(menu === "frameworks" ? null : "frameworks")}>
-              <Icon size={15}>{ICONS.frame}</Icon>Frameworks
-            </button>
-            {menu === "frameworks" && (
-              <div className="tb-menu" role="menu">
-                <p className="tb-menu-note">Adds to this board. Nothing is replaced.</p>
-                {TEMPLATES.filter((t) => t.id !== "blank").map((template) => (
-                  <button key={template.id} type="button" role="menuitem" className="tb-menu-item" onClick={() => insertFramework(template.id)}>
-                    <strong>{template.label}</strong><span>{template.description}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-          <div className="tb-menu-wrap">
-            <button type="button" className={`tb-btn${menu === "export" ? " is-on" : ""}`} aria-haspopup="menu" aria-expanded={menu === "export"} onClick={() => setMenu(menu === "export" ? null : "export")}>
-              <Icon size={15}>{ICONS.export}</Icon>Send to
-            </button>
-            {menu === "export" && (
-              <div className="tb-menu" role="menu">
-                <button type="button" role="menuitem" className="tb-menu-item" onClick={sendToTodo}>
-                  <strong>Todo</strong><span>{selected.length ? `${selected.length} selected ${selected.length === 1 ? "card" : "cards"}` : "All hypotheses and insights"} become tasks</span>
-                </button>
-                <button type="button" role="menuitem" className="tb-menu-item" onClick={copyOutline}>
-                  <strong>Outline for Pages</strong><span>Copy as Markdown, grouped by cluster</span>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
+        <TopActionBar
+          menu={menu}
+          onMenu={setMenu}
+          onAddFramework={insertFramework}
+          onExploreMore={() => { setMenu(null); setModal({ type: "gallery" }); }}
+          onOpenSend={(kind) => { setMenu(null); setModal({ type: "send", kind }); }}
+          frameworkIcon={ICONS.frame}
+          exportIcon={ICONS.export}
+        />
       </header>
 
       {/* stage */}
@@ -985,7 +977,7 @@ export default function ThinkingBoard({
       <div className="tb-status" role="group" aria-label="Board status">
         {openQuestions.length > 0 && (
           <button type="button" className="tb-open-chip" onClick={nextOpenQuestion} title="Jump to the next question with no insight or hypothesis linked">
-            {openQuestions.length} open {openQuestions.length === 1 ? "question" : "questions"}
+            {openQuestions.length} open {openQuestions.length === 1 ? "question" : "questions"} · jump to next
           </button>
         )}
       </div>
@@ -1102,6 +1094,11 @@ export default function ThinkingBoard({
           {openQuestions.length > 0 && <button type="button" className="tb-open-chip" onClick={nextOpenQuestion}>{openQuestions.length} open {openQuestions.length === 1 ? "question" : "questions"} · jump to next →</button>}
         </div>
       </aside>
+
+      {modal?.type === "gallery" && <FrameworkGalleryModal onClose={() => setModal(null)} onAdd={insertFramework} />}
+      {modal?.type === "send" && (
+        <ExportPreviewModal board={board} selectedIds={selected} initialKind={modal.kind} onClose={() => setModal(null)} onAddToTodo={addCheckedToTodo} />
+      )}
     </div>
   );
 }

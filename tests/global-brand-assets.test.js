@@ -27,7 +27,7 @@ test("canvas menu retains its hamburger while both studios use the Sketchizi bra
   assert.match(read("../src/features/docker-compose/ui/DockerComposeStudio.jsx"), /src="\/sketchizi-icon\.svg"/);
 });
 
-test("logo and favicon SVGs contain the Sketchizi artwork", () => {
+test("logo, icon and favicon SVGs embed the Sketchizi artwork", () => {
   assert.match(read("../public/sketchizi-logo.svg"), /Sketchizi/);
-  assert.match(read("../public/sketchizi-icon.svg"), /fill-rule="evenodd"/);
+  assert.match(read("../public/sketchizi-icon.svg"), /<image [^>]*data:image\/png;base64,/);
 });

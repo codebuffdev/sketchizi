@@ -233,7 +233,8 @@
 
 /* v1.9.2 — use the local Sketchizi brand mark in the restore surface. */
 .sketch-restore-mark {
-  background: transparent;
+  background: #fff;
+  overflow: hidden;
 }
 .sketch-restore-mark img {
   display: block;

@@ -38,6 +38,8 @@
 }
 
 .phone-access-brand img {
+  background: #fff;
+  border-radius: 10px;
   display: block;
   width: 40px;
   height: 40px;
