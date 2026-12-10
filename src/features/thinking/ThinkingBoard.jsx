@@ -10,7 +10,7 @@ import { taskActions } from "../tasks/useTaskStore.js";
 import { frameworkById, layoutFramework } from "./frameworksData.js";
 import { insertFramework as placeFramework } from "./frameworkInsert.js";
 import BrainDumpPanel, { extractTags } from "./BrainDumpPanel.tsx";
-import MindMapLayer from "./mindmap/MindMapLayer.tsx";
+import MindMapLayer, { MM_KEYS } from "./mindmap/MindMapLayer.tsx";
 import TopActionBar from "./TopActionBar.jsx";
 import FrameworkGalleryModal from "./FrameworkGalleryModal.jsx";
 import ExportPreviewModal from "./ExportPreviewModal.jsx";
@@ -745,6 +745,8 @@ export default function ThinkingBoard({
       if (mod && key === "y") return own(doRedo);
       // Mind map nodes own their keys (Tab, Enter, arrows, Space, Delete...): the layer handles them on the focused node.
       if (target instanceof Element && target.closest("[data-mm-node]")) return;
+      // While a mind map node is selected the layer owns Tab / Enter / Delete / Space / arrows, wherever focus happens to be.
+      if (mmActiveRef.current && !mod && MM_KEYS.has(event.key)) return;
       if (mod && key === "d") return own(() => { if (selectedRef.current.length) { const copy = duplicateCards(boardRef.current, selectedRef.current); commit(copy.board); setSelected(copy.cards.map((c) => c.id)); } });
       if (mod && key === "a") return own(() => setSelected(boardRef.current.cards.map((c) => c.id)));
       if (mod || event.altKey) return;
@@ -809,10 +811,12 @@ export default function ThinkingBoard({
   const edgeGeoms = useMemo(() => board.edges.map((edge) => ({ edge, geometry: edgeGeometry(board, edge) })).filter((item) => item.geometry), [board]);
   // The action bar (with the type picker) stays up while a card is being edited, so a new card's type can be chosen right away.
   const single = selected.length === 1 && !dragging ? cardsById.get(selected[0]) : null;
+  const mmActiveRef = useRef(false);
   const mindMaps = board.mindMaps || NO_MAPS;
   const isEmpty = !board.cards.length && !board.clusters.length && !mindMaps.length;
   // A selection can outlive its node (undo, delete elsewhere): only hand the layer ids that still exist.
   const mmSelectedId = useMemo(() => (mmSel && mindMaps.some((m) => m.nodes.some((n) => n.id === mmSel)) ? mmSel : null), [mmSel, mindMaps]);
+  mmActiveRef.current = Boolean(mmSelectedId && !mmEditing);
   const canUndo = historyRef.current.past.length > 0;
   const canRedo = historyRef.current.future.length > 0;
   const zoomPercent = Math.round(view.zoom * 100);
@@ -910,6 +914,7 @@ export default function ThinkingBoard({
             onDropThought={mmDropThought}
             onReveal={revealRect}
             onNotice={flash}
+            enabled={active}
           />
 
           <svg className="tb-edges" width="1" height="1" aria-hidden="true">

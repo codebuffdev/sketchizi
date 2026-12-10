@@ -96,3 +96,14 @@
 .mm-toggle.is-count:hover { background: color-mix(in srgb, var(--mm-c) 85%, #000); }
 
 @media (prefers-reduced-motion: reduce) { .mm-toggle { transition: none; } }
+
+/* ---- floating node actions: the mouse route to everything the keyboard does ---- */
+.mm-toolbar {
+  position: absolute; z-index: 20; display: flex; gap: 2px; padding: 3px; white-space: nowrap; transform-origin: 50% 100%; pointer-events: auto;
+  border: 1px solid var(--tb-border-strong); border-radius: 10px; background: var(--tb-glass); backdrop-filter: blur(10px); box-shadow: var(--tb-shadow);
+}
+.mm-toolbar button {
+  padding: 4px 8px; border: 0; border-radius: 7px; background: transparent; color: var(--tb-text); font: 500 12px/1 var(--tb-font); cursor: pointer;
+}
+.mm-toolbar button:hover { background: var(--tb-surface-2); }
+.mm-toolbar button.is-danger { color: var(--tb-danger); }

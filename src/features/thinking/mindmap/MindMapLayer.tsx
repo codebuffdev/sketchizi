@@ -58,7 +58,12 @@ export interface MindMapLayerProps {
   /** Ask the board to scroll a world rectangle into view (after keyboard growth or navigation). */
   onReveal?: (rect: Rect) => void;
   onNotice?: (message: string) => void;
+  /** False while the board's tab is hidden: keyboard shortcuts are then ignored. Default true. */
+  enabled?: boolean;
 }
+
+/** Keys the layer owns while a node is selected. The board checks the same list so it never swallows them first. */
+export const MM_KEYS: ReadonlySet<string> = new Set(["Tab", "Enter", "Delete", "Backspace", " ", "F2", "/", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 
 // ---------------------------------------------------------------------------------------------------------
 // animated layout
@@ -189,10 +194,14 @@ function NodeEditor({ text, onDone }: { text: string; onDone: (outcome: EditOutc
 // ---------------------------------------------------------------------------------------------------------
 // one node
 
+export type ToolbarAction = "child" | "sibling" | "edit" | "toggle" | "delete";
+
 interface NodeActions {
   pointerDown: (event: ReactPointerEvent<HTMLElement>, id: string) => void;
   doubleClick: (id: string) => void;
-  keyDown: (event: KeyboardEvent<HTMLElement>, id: string) => void;
+  /** Runs a shortcut for the selected node. Returns true when the key was ours. */
+  handleKey: (key: string, shift: boolean, id: string) => boolean;
+  run: (kind: ToolbarAction, id: string) => void;
   focus: (id: string) => void;
   toggle: (id: string) => void;
   finishEdit: (id: string, outcome: EditOutcome) => void;
@@ -258,7 +267,6 @@ const MindNodeView = memo(function MindNodeView({ data, shown, selected, editing
       }}
       onPointerDown={(event) => actions.pointerDown(event, id)}
       onDoubleClick={(event) => { event.stopPropagation(); actions.doubleClick(id); }}
-      onKeyDown={(event) => actions.keyDown(event, id)}
       onFocus={() => actions.focus(id)}
       onDragOver={(event) => actions.dragOver(event, id)}
       onDragLeave={() => actions.dragLeave(id)}
@@ -295,9 +303,10 @@ interface MapViewProps {
   editingId: string | null;
   dropId: string | null;
   actions: NodeActions;
+  zoom: number;
 }
 
-const MindMapView = memo(function MindMapView({ map, sizes, selectedId, editingId, dropId, actions }: MapViewProps) {
+const MindMapView = memo(function MindMapView({ map, sizes, selectedId, editingId, dropId, actions, zoom }: MapViewProps) {
   const layout = useMemo(() => layoutMindMap(map.nodes, { sizes }), [map.nodes, sizes]);
   const shown = useTweenedNodes(layout);
   const dataById = useMemo(() => new Map(map.nodes.map((n) => [n.id, n] as const)), [map.nodes]);
@@ -310,6 +319,8 @@ const MindMapView = memo(function MindMapView({ map, sizes, selectedId, editingI
   const opacityById = new Map(shown.map((n) => [n.id, n.opacity] as const));
   const hasSelection = selectedId !== null && dataById.has(selectedId);
   const root = rootOf(map);
+  const picked = selectedId && !editingId ? shown.find((n) => n.id === selectedId && n.opacity > 0.9) : undefined;
+  const pickedData = picked ? dataById.get(picked.id) : undefined;
 
   return (
     <div className="mm-map" style={{ left: map.x, top: map.y }} role="tree" aria-label={`Mind map: ${root?.text || "Central topic"}`}>
@@ -331,6 +342,23 @@ const MindMapView = memo(function MindMapView({ map, sizes, selectedId, editingI
           />
         );
       })}
+      {picked && pickedData && (
+        <div
+          className="mm-toolbar"
+          role="toolbar"
+          aria-label="Node actions"
+          data-nodrag=""
+          style={{ left: picked.x + picked.w / 2, top: picked.y - 10 / zoom, transform: `translate(-50%, -100%) scale(${1 / zoom})` }}
+          onPointerDown={(event) => event.stopPropagation()}
+          onDoubleClick={(event) => event.stopPropagation()}
+        >
+          <button type="button" tabIndex={-1} title="Add child (Tab)" onClick={() => actions.run("child", picked.id)}>{picked.depth === 0 ? "+ Branch" : "+ Child"}</button>
+          {picked.depth > 0 && <button type="button" tabIndex={-1} title="Add sibling below (Enter)" onClick={() => actions.run("sibling", picked.id)}>+ Sibling</button>}
+          <button type="button" tabIndex={-1} title="Edit text (Space)" onClick={() => actions.run("edit", picked.id)}>Edit</button>
+          {picked.depth > 0 && picked.hasChildren && <button type="button" tabIndex={-1} title="Collapse or expand (/)" onClick={() => actions.run("toggle", picked.id)}>{picked.collapsed ? "Expand" : "Collapse"}</button>}
+          <button type="button" tabIndex={-1} className="is-danger" title="Delete (Del)" onClick={() => actions.run("delete", picked.id)}>{picked.depth === 0 ? "Delete map" : "Delete"}</button>
+        </div>
+      )}
     </div>
   );
 });
@@ -502,28 +530,31 @@ export default memo(function MindMapLayer(props: MindMapLayerProps) {
 
       doubleClick: (id) => { L().onSelect(id); L().onEditingChange(id); },
 
-      keyDown: (event, id) => {
-        if (event.target !== event.currentTarget) return; // keys typed inside the editor or on the toggle are not ours
-        if (event.ctrlKey || event.metaKey || event.altKey) return;
-        const own = (fn: () => void) => { event.preventDefault(); event.stopPropagation(); fn(); };
+      handleKey: (key, shift, id) => {
         const map = mapFor(id);
-        if (!map) return;
-        switch (event.key) {
+        if (!map) return false;
+        switch (key) {
           case "Tab":
-            return own(() => {
-              if (event.shiftKey) { const parent = nodeOf(map, id)?.parentId; if (parent) select(parent, true); return; }
-              create(id, "child");
-            });
-          case "Enter": return own(() => create(id, "sibling"));
-          case " ": case "F2": return own(() => L().onEditingChange(id));
-          case "Delete": case "Backspace": return own(() => remove(id));
-          case "/": return own(() => actions.toggle(id));
-          case "ArrowUp": return own(() => navigate(id, "up"));
-          case "ArrowDown": return own(() => navigate(id, "down"));
-          case "ArrowLeft": return own(() => navigate(id, "left"));
-          case "ArrowRight": return own(() => navigate(id, "right"));
-          default:
+            if (shift) { const parent = nodeOf(map, id)?.parentId; if (parent) select(parent, true); } else create(id, "child");
+            return true;
+          case "Enter": create(id, "sibling"); return true;
+          case " ": case "F2": L().onEditingChange(id); return true;
+          case "Delete": case "Backspace": remove(id); return true;
+          case "/": actions.toggle(id); return true;
+          case "ArrowUp": navigate(id, "up"); return true;
+          case "ArrowDown": navigate(id, "down"); return true;
+          case "ArrowLeft": navigate(id, "left"); return true;
+          case "ArrowRight": navigate(id, "right"); return true;
+          default: return false;
         }
+      },
+
+      run: (kind, id) => {
+        if (kind === "child") create(id, "child");
+        else if (kind === "sibling") create(id, "sibling");
+        else if (kind === "edit") L().onEditingChange(id);
+        else if (kind === "toggle") actions.toggle(id);
+        else remove(id);
       },
 
       toggle: (id) => {
@@ -591,6 +622,27 @@ export default memo(function MindMapLayer(props: MindMapLayerProps) {
     };
   }, [reportSize]);
 
+  // Shortcuts follow the SELECTION, not DOM focus, so a lost focus (a toolbar click, a popover closing) never kills Tab / Enter / Delete.
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      const L = latest.current;
+      if (L.enabled === false || !L.selectedId || L.editingId) return;
+      if (event.ctrlKey || event.metaKey || event.altKey || !MM_KEYS.has(event.key)) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target) {
+        if (target.closest("input, textarea, select, [contenteditable='true']")) return; // typing is never ours
+        if (target.closest("[role=dialog], .tb-menu, .tb-drawer, .tb-modal-backdrop")) return;
+        if (target.closest("button, a, [role=menuitem]") && !target.closest("[data-mm-node]")) return; // Enter / Space on some other button
+      }
+      if (!actions.handleKey(event.key, event.shiftKey, L.selectedId)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [actions]);
+
   if (!maps.length) return null;
   return (
     <>
@@ -603,6 +655,7 @@ export default memo(function MindMapLayer(props: MindMapLayerProps) {
           editingId={editingId}
           dropId={dropId}
           actions={actions}
+          zoom={props.zoom || 1}
         />
       ))}
     </>
