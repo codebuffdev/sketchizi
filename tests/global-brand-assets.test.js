@@ -54,7 +54,7 @@ test("app icons are generated from the Sketchizi logo: every size exists, square
 
 test("icon references are cache-busted and the iOS home-screen icon is wired", () => {
   const html = read("../index.html");
-  assert.match(html, /rel="apple-touch-icon"[^>]*href="\/apple-touch-icon\.png\?v=gold-s-3"/);
+  assert.match(html, /rel="apple-touch-icon"[^>]*href="\/apple-touch-icon\.png\?v=gold-s-4"/);
   assert.doesNotMatch(html, /sketchizi-icon-192\.png/);
   const manifest = read("../public/manifest.webmanifest");
   assert.doesNotMatch(manifest, /gold-s-2/);

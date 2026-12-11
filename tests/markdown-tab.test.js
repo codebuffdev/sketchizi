@@ -259,3 +259,137 @@ test("editor wiring: edit/source toggle, slash menu, no split panes", async () =
   assert.doesNotMatch(src, /mdt-preview-pane/);
   assert.match(src, /Ctrl\/Cmd\+\//);
 });
+
+/* ---------------- colours, images, select-all, bottom bar ---------------- */
+import { MARKDOWN_COLORS, colorMarkdown, stripColorTags } from "../src/features/markdown/markdownDocModel.js";
+import { colorAllBlocks, makeBlock, removeBlockRange } from "../src/features/markdown/markdownBlocksModel.js";
+import {
+  collapseDataImages, dataUrlBytes, expandDataImages, fitWithin, imageTitleFromWidth, imageToMarkdown, imageWidthFromTitle, parseImageLine,
+} from "../src/features/markdown/markdownImages.js";
+
+test("colour runs parse (nested, with bold inside) and unknown colours fall back to plain text", () => {
+  const [run] = parseInlineNodes('<span data-tc="red" data-bg="yellow">hi **there**</span>');
+  assert.equal(run.t, "color");
+  assert.equal(run.tc, "red");
+  assert.equal(run.bg, "yellow");
+  assert.ok(run.children.some((n) => n.t === "strong"));
+  const nested = parseInlineNodes('<span data-tc="red">a <span data-bg="blue">b</span> c</span> tail');
+  assert.equal(nested.length, 2);
+  assert.equal(nested[0].children.find((n) => n.t === "color").bg, "blue");
+  const unknown = parseInlineNodes('<span data-tc="chartreuse">x</span>');
+  assert.deepEqual(unknown.map((n) => n.t), ["text"]);
+  assert.equal(unknown[0].text, "x");
+  const unclosed = parseInlineNodes('<span data-tc="red">never closed');
+  assert.ok(unclosed.every((n) => n.t === "text"));
+});
+
+test("colour tags are not counted as words or characters", () => {
+  const plain = documentStats("hello world");
+  const coloured = documentStats('<span data-tc="red">hello</span> <span data-bg="yellow">world</span>');
+  assert.equal(coloured.words, plain.words);
+  assert.equal(coloured.characters, plain.characters);
+  assert.equal(stripColorTags('<span data-tc="red" data-bg="blue">x</span>'), "x");
+});
+
+test("colourMarkdown wraps a run, and Default clears colours", () => {
+  assert.equal(colorMarkdown("hi", { tc: "red" }), '<span data-tc="red">hi</span>');
+  assert.equal(colorMarkdown("hi", { tc: "red", bg: "yellow" }), '<span data-tc="red" data-bg="yellow">hi</span>');
+  assert.equal(colorMarkdown('<span data-tc="red">hi</span>', { tc: "default" }), "hi");
+  assert.equal(colorMarkdown("   ", { tc: "red" }), "   ");
+  assert.equal(MARKDOWN_COLORS.length, 9);
+});
+
+test("coloured text survives a trip through blocks and back", () => {
+  const md = 'one <span data-tc="green">two</span> three\n';
+  assert.equal(blocksToMarkdown(blocksFromMarkdown(md)), md);
+  const painted = colorAllBlocks(blocksFromMarkdown("# Title\n\n- item\n\n| a | b |\n| --- | --- |\n| 1 | 2 |"), { bg: "yellow" });
+  assert.match(blocksToMarkdown(painted), /# <span data-bg="yellow">Title<\/span>/);
+  assert.match(blocksToMarkdown(painted), /- <span data-bg="yellow">item<\/span>/);
+  assert.match(blocksToMarkdown(painted), /<span data-bg="yellow">1<\/span>/);
+});
+
+test("an image alone on a line is an image block that round-trips, with its width", () => {
+  const md = '# T\n\n![a cat](https://x.y/c.png "md-width=40%")\n\nafter\n';
+  const blocks = blocksFromMarkdown(md);
+  assert.deepEqual(types(blocks), ["heading1", "image", "paragraph"]);
+  assert.equal(blocks[1].width, 40);
+  assert.equal(blocks[1].alt, "a cat");
+  assert.equal(blocksToMarkdown(blocks), md);
+  // inside a sentence it stays inline text, and a trailing image block always leaves a line to type on
+  assert.equal(blocksFromMarkdown("see ![i](https://x.y/c.png) here")[0].type, "paragraph");
+  assert.equal(blocksFromMarkdown("![i](https://x.y/c.png)").at(-1).type, "paragraph");
+});
+
+test("image helpers: width titles, awkward URLs, captions", () => {
+  assert.equal(imageWidthFromTitle("md-width=60%"), 60);
+  assert.equal(imageWidthFromTitle("md-width=100%"), null);
+  assert.equal(imageWidthFromTitle("md-width=2%"), 10);
+  assert.equal(imageWidthFromTitle("a tooltip"), null);
+  assert.equal(imageTitleFromWidth(null), "");
+  assert.equal(imageTitleFromWidth(50), "md-width=50%");
+  assert.equal(imageToMarkdown({ alt: "a [b]\nc", src: "my pic (1).png" }), "![a b c](<my pic (1).png>)");
+  assert.deepEqual(parseImageLine("![x](<my pic.png>)"), { alt: "x", src: "my pic.png", width: null });
+  assert.equal(parseImageLine("text ![x](a.png)"), null);
+  assert.equal(parseImageLine("![x](a.png)\n![y](b.png)"), null);
+  assert.deepEqual(fitWithin(4000, 2000, 1600), { width: 1600, height: 800 });
+  assert.deepEqual(fitWithin(300, 200, 1600), { width: 300, height: 200 });
+  assert.equal(dataUrlBytes("data:image/png;base64,QUJD"), 3);
+});
+
+test("Source view swaps embedded pictures for short tokens and restores them exactly", () => {
+  const big = `data:image/webp;base64,${"A".repeat(5000)}`;
+  const md = `intro\n\n![one](${big})\n\n![two](${big})\n\n![three](data:image/png;base64,QUJD)\n`;
+  const store = new Map();
+  const shown = collapseDataImages(md, store);
+  assert.ok(shown.length < 200);
+  assert.equal(store.size, 2); // the same picture twice shares one token
+  assert.equal(expandDataImages(shown, store), md);
+  assert.equal(expandDataImages("![x](sketchizi-image:99)", store), "![x](sketchizi-image:99)");
+  // the editor still treats the expanded text as image blocks
+  assert.deepEqual(types(blocksFromMarkdown(md)), ["paragraph", "image", "image", "image", "paragraph"]);
+});
+
+test("deleting across blocks removes dividers, images and tables caught in the range", () => {
+  const blocks = blocksFromMarkdown("alpha\n\n---\n\n![i](https://x.y/c.png)\n\nbeta");
+  const [a, hr, img, b] = blocks;
+  const merged = removeBlockRange(blocks, a.id, b.id, "al", "ta", { startText: true, endText: true, caret: 2 });
+  assert.deepEqual(types(merged.blocks), ["paragraph"]);
+  assert.equal(merged.blocks[0].md, "alta");
+  assert.deepEqual(merged.focus, { key: a.id, pos: 2 });
+  // starting on a divider: it goes, and the end block keeps only its tail
+  const fromHr = removeBlockRange(blocks, hr.id, b.id, "", "ta", { startText: false, endText: true });
+  assert.deepEqual(types(fromHr.blocks), ["paragraph", "paragraph"]);
+  assert.equal(fromHr.blocks[1].md, "ta");
+  // ending on an image: it goes too, the start keeps its head
+  const toImg = removeBlockRange(blocks, a.id, img.id, "al", "", { startText: true, endText: false, caret: 2 });
+  assert.equal(toImg.blocks[0].md, "al");
+  assert.equal(toImg.blocks.at(-1).md, "beta");
+  assert.equal(makeBlock("image", { src: "s" }).type, "image");
+});
+
+test("select-all, colour, image and bottom-bar wiring", async () => {
+  const [src, css] = await Promise.all([read("../src/features/markdown/MarkdownTab.jsx"), read("../src/features/markdown/markdown-tab.css")]);
+  // Ctrl/Cmd+A is claimed before the hidden canvas can swallow it, then Delete / typing / cut / paste act on the whole page
+  assert.match(src, /window\.addEventListener\("keydown", onKeyDown, true\)/);
+  assert.match(src, /stopImmediatePropagation\(\);\s*selectEverything\(\)/);
+  assert.match(src, /live\.cut = /);
+  assert.match(src, /live\.paste = /);
+  assert.match(src, /is-all-selected/);
+  // colours: toolbar menu with both palettes
+  assert.match(src, /Text color/);
+  assert.match(src, /Background color/);
+  assert.match(src, /applyInlineColor/);
+  // images: picker, paste, drop, no more window.prompt for the URL
+  assert.match(src, /ImagePicker/);
+  assert.match(src, /clipboardData\.files/);
+  assert.match(src, /dataTransfer\?\.files/);
+  assert.doesNotMatch(src, /window\.prompt\("Image URL"/);
+  // the formatting tools live in the bottom bar now, not above the page
+  assert.doesNotMatch(src, /className="mdt-toolbar"/);
+  assert.match(src, /className="mdt-bar mdt-status"/);
+  assert.match(css, /\.mdt-menu \{[^}]*bottom: calc\(100% \+ 8px\)/);
+  for (const c of MARKDOWN_COLORS) {
+    assert.match(css, new RegExp(`\\.mdt-root\\.is-dark \\[data-tc="${c.id}"\\]`));
+    assert.match(css, new RegExp(`\\.mdt-root\\.is-light \\[data-bg="${c.id}"\\]`));
+  }
+});

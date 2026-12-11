@@ -1,16 +1,19 @@
 import { createElement, memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  continueListOnEnter, documentStats, extractOutline, inlineToPlainText, markdownFileName, normalizeMarkdownDoc, parseInlineNodes,
-  parseMarkdownBlocks, sanitizeUrl, slugify, withMarkdownText,
+  MARKDOWN_COLORS, colorById, continueListOnEnter, documentStats, extractOutline, inlineToPlainText, markdownFileName, normalizeMarkdownDoc,
+  parseInlineNodes, parseMarkdownBlocks, sanitizeUrl, slugify, withMarkdownText,
 } from "./markdownDocModel.js";
 import {
-  addTableColumn, addTableRow, backspaceAtStart, blocksFromMarkdown, blocksToMarkdown, convertBlock, detectBlockShortcut, detectEnterShortcut,
-  detectTaskShortcut, ensureBlocks, indentListItem, insertAfter, isTextBlock, listLabels, makeBlock, mergeNext, mergeRange, outlineFromBlocks,
-  pasteBlocks, removeBlock, removeTableColumn, removeTableRow, replaceBlock, splitBlock, updateTableCell,
+  addTableColumn, addTableRow, backspaceAtStart, blocksFromMarkdown, blocksToMarkdown, colorAllBlocks, convertBlock, detectBlockShortcut,
+  detectEnterShortcut, detectTaskShortcut, ensureBlocks, indentListItem, insertAfter, isTextBlock, listLabels, makeBlock, mergeNext,
+  outlineFromBlocks, pasteBlocks, removeBlock, removeBlockRange, removeTableColumn, removeTableRow, replaceBlock, splitBlock, updateTableCell,
 } from "./markdownBlocksModel.js";
 import {
-  applyInlineFormat, caretInfo, caretOnEdgeLine, domToMarkdown, inlineToHtml, mdAfterPoint, mdBeforePoint, setCaret, splitMdAtCaret, tryInlineShortcut,
+  applyInlineColor, applyInlineFormat, caretInfo, caretOnEdgeLine, domToMarkdown, inlineToHtml, mdAfterPoint, mdBeforePoint, setCaret, splitMdAtCaret,
+  tryInlineShortcut,
 } from "./inlineEditing.js";
+import { IMAGE_ACCEPT, fileToImage, isImageFile } from "./imageFiles.js";
+import { IMAGE_WIDTH_PRESETS, MIN_IMAGE_WIDTH, collapseDataImages, expandDataImages, imageWidthFromTitle } from "./markdownImages.js";
 import { renderMermaid } from "../canvas/markdownBox/mermaidRender.js";
 import "./markdown-tab.css";
 
@@ -35,6 +38,11 @@ const ICONS = {
   fileCode: <><path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-10z" /><path d="M14 3.5v5h5" /></>,
   undo: <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />,
   redo: <path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" />,
+  image: <><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="m4.5 17.5 5-5 4 4 2.5-2.5 3.5 3.5" /></>,
+  color: <><path d="m7 15 5-10 5 10M8.8 11.5h6.4" /><path d="M5 20h14" strokeWidth="2.6" /></>,
+  trash: <path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" />,
+  replace: <path d="M4 8h13l-3-3M20 16H7l3 3" />,
+  chevron: <path d="m6 9 6 6 6-6" />,
 };
 
 /* ------------------------------------------------------------------ block menu / slash menu */
@@ -205,10 +213,128 @@ const BlockView = memo(function BlockView({ block, label, ops, registry, theme }
       );
     case "code": return <CodeBlock block={block} ops={ops} registry={registry} theme={theme} />;
     case "table": return <TableBlock block={block} ops={ops} registry={registry} />;
+    case "image": return <ImageBlock block={block} ops={ops} registry={registry} />;
     default:
       return <div className="mdb" data-block-id={block.id}><Editable {...text({ className: "mdb-edit mdb-p", placeholder: "Type '/' for commands" })} /></div>;
   }
 });
+
+/* ------------------------------------------------------------------ images */
+
+/** Upload / link chooser. Opened by the slash menu, the toolbar, or "Replace" on an image. */
+function ImagePicker({ busy, error, onFiles, onLink, onClose }) {
+  const [tab, setTab] = useState("upload");
+  const [url, setUrl] = useState("https://");
+  const [over, setOver] = useState(false);
+  const [localError, setLocalError] = useState("");
+  const fileRef = useRef(null);
+  const urlRef = useRef(null);
+  useEffect(() => { if (tab === "link") urlRef.current?.focus(); }, [tab]);
+  useEffect(() => {
+    const onKey = (event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onClose(); } };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [onClose]);
+  const submitLink = () => {
+    const safe = sanitizeUrl(url, { image: true });
+    if (!safe || /^https?:\/\/$/i.test(safe)) { setLocalError("Enter a full image link starting with http:// or https://"); return; }
+    setLocalError("");
+    onLink(safe);
+  };
+  const message = localError || error;
+  return (
+    <div className="mdt-imgdlg-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="mdt-imgdlg" role="dialog" aria-modal="true" aria-label="Insert image">
+        <div className="mdt-imgdlg-tabs" role="tablist">
+          <button type="button" role="tab" aria-selected={tab === "upload"} className={tab === "upload" ? "is-on" : ""} onClick={() => setTab("upload")}>Upload</button>
+          <button type="button" role="tab" aria-selected={tab === "link"} className={tab === "link" ? "is-on" : ""} onClick={() => setTab("link")}>Link</button>
+          <button type="button" className="mdt-imgdlg-close" onClick={onClose} aria-label="Close">×</button>
+        </div>
+        {tab === "upload" ? (
+          <label
+            className={`mdt-imgdlg-drop${over ? " is-over" : ""}`}
+            onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+            onDrop={(e) => { e.preventDefault(); setOver(false); onFiles(Array.from(e.dataTransfer.files || [])); }}
+          >
+            <input ref={fileRef} type="file" accept={IMAGE_ACCEPT} multiple hidden onChange={(e) => { onFiles(Array.from(e.target.files || [])); e.target.value = ""; }} />
+            <Icon size={22}>{ICONS.image}</Icon>
+            <strong>{busy ? "Adding image…" : "Choose an image"}</strong>
+            <span>{busy ? "Large photos are resized so the page stays light." : "or drop, or paste one here — PNG, JPG, GIF, WebP, AVIF"}</span>
+          </label>
+        ) : (
+          <div className="mdt-imgdlg-link">
+            <input
+              ref={urlRef} value={url} spellCheck={false} aria-label="Image link" placeholder="Paste an image link…"
+              onChange={(e) => { setUrl(e.target.value); setLocalError(""); }}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submitLink(); } }}
+            />
+            <button type="button" className="mdt-imgdlg-go" onClick={submitLink}>Insert</button>
+          </div>
+        )}
+        {message && <p className="mdt-imgdlg-error" role="alert">{message}</p>}
+      </div>
+    </div>
+  );
+}
+
+/** A picture on its own line: click to select, drag the corner to resize, type a caption (it is also the alt text). */
+function ImageBlock({ block, ops, registry }) {
+  const frameRef = useRef(null);
+  const holderRef = useRef(null);
+  const [broken, setBroken] = useState(false);
+  useEffect(() => { setBroken(false); }, [block.src]);
+  const setRef = useCallback((el) => {
+    if (el) { holderRef.current = el; registry.set(block.id, el); }
+    else { if (registry.get(block.id) === holderRef.current) registry.delete(block.id); holderRef.current = null; }
+  }, [block.id, registry]);
+
+  const startResize = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const holder = holderRef.current;
+    const frame = frameRef.current;
+    if (!holder || !frame) return;
+    const full = holder.clientWidth || 1;
+    const startX = event.clientX;
+    const startWidth = frame.getBoundingClientRect().width;
+    const move = (e) => {
+      const pct = Math.max(MIN_IMAGE_WIDTH, Math.min(100, Math.round(((startWidth + (e.clientX - startX)) / full) * 100)));
+      ops.setImage(block.id, { width: pct >= 100 ? null : pct });
+    };
+    const stop = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", stop); };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", stop);
+  };
+  const currentWidth = block.width || 100;
+  const keep = (e) => e.preventDefault();
+
+  return (
+    <div
+      ref={setRef} className="mdb mdb-image" data-block-id={block.id} tabIndex={0} role="group" aria-label={block.alt ? `Image: ${block.alt}` : "Image"}
+      onKeyDown={(e) => ops.hrKey(e, block)} onFocus={() => ops.focus(block.id)}
+    >
+      <div className="mdb-image-frame" ref={frameRef} style={block.width ? { width: `${block.width}%` } : undefined}>
+        {broken
+          ? <div className="mdb-image-broken">This image could not be loaded.<small>{block.src.startsWith("data:") ? "The embedded picture is damaged." : block.src}</small></div>
+          : <img src={block.src} alt={block.alt} draggable={false} referrerPolicy="no-referrer" onError={() => setBroken(true)} />}
+        <div className="mdb-image-tools" role="toolbar" aria-label="Image tools">
+          {IMAGE_WIDTH_PRESETS.map((pct) => (
+            <button key={pct} type="button" className={currentWidth === pct ? "is-on" : ""} onMouseDown={keep} onClick={() => ops.setImage(block.id, { width: pct === 100 ? null : pct }, "struct")} aria-label={`Width ${pct}%`}>{pct}%</button>
+          ))}
+          <span className="mdt-sep" aria-hidden="true" />
+          <button type="button" onMouseDown={keep} onClick={() => ops.replaceImage(block.id)} aria-label="Replace image" title="Replace image"><Icon size={14}>{ICONS.replace}</Icon></button>
+          <button type="button" className="is-danger" onMouseDown={keep} onClick={() => ops.removeBlock(block)} aria-label="Delete image" title="Delete image"><Icon size={14}>{ICONS.trash}</Icon></button>
+        </div>
+        <span className="mdb-image-grip" onPointerDown={startResize} role="separator" aria-label="Drag to resize" />
+      </div>
+      <input
+        className="mdb-image-caption" value={block.alt} placeholder="Add a caption" spellCheck aria-label="Image caption"
+        onChange={(e) => ops.setImage(block.id, { alt: e.target.value.replace(/[\[\]\n\r]/g, "") })} onFocus={() => ops.focus(block.id)}
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); ops.afterBlock(block); } else if (e.key === "Escape") { e.preventDefault(); holderRef.current?.focus(); } }}
+      />
+    </div>
+  );
+}
 
 /* ------------------------------------------------------------------ export helpers */
 
@@ -222,7 +348,17 @@ function inlineHtml(nodes) {
     if (n.t === "em") return `<em>${inlineHtml(n.children)}</em>`;
     if (n.t === "del") return `<del>${inlineHtml(n.children)}</del>`;
     if (n.t === "link") { const h = sanitizeUrl(n.href); return h ? `<a href="${escapeHtml(h)}">${inlineHtml(n.children)}</a>` : inlineHtml(n.children); }
-    if (n.t === "image") { const s = sanitizeUrl(n.src, { image: true }); return s ? `<img src="${escapeHtml(s)}" alt="${escapeHtml(n.alt)}">` : ""; }
+    if (n.t === "image") {
+      const s = sanitizeUrl(n.src, { image: true });
+      const w = imageWidthFromTitle(n.title);
+      return s ? `<img src="${escapeHtml(s)}" alt="${escapeHtml(n.alt)}"${w ? ` style="width:${w}%"` : ""}>` : "";
+    }
+    if (n.t === "color") {
+      const color = n.tc && colorById(n.tc)?.text[0];
+      const fill = n.bg && colorById(n.bg)?.bg[0];
+      const style = [color && `color:${color}`, fill && `background:${fill}`].filter(Boolean).join(";");
+      return style ? `<span style="${style}">${inlineHtml(n.children)}</span>` : inlineHtml(n.children);
+    }
     return "";
   }).join("");
 }
@@ -257,19 +393,30 @@ function downloadText(filename, text, mime) {
 
 const plainOf = (md) => inlineToPlainText(parseInlineNodes(md));
 
+const NAV_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown", "Escape"]);
+const isNativeField = (el) => el instanceof Element && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT");
+/** Where focus should land when entering a block from above (start) or below (end). Tables are focused cell by cell. */
+const entryKey = (b, atEnd) => (b.type === "table" ? `${b.id}:${atEnd ? b.rows.length - 1 : -1}:0` : b.id);
+
 function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageLabel = "This device", onChange }) {
+  // Embedded pictures are long data: URLs; the Source view shows short tokens for them (see markdownImages.js).
+  const imgStore = useRef(new Map()).current;
   const [init] = useState(() => {
     const d = normalizeMarkdownDoc(docProp);
-    return { d, blocks: blocksFromMarkdown(d.text) };
+    return { d, blocks: blocksFromMarkdown(d.text), source: collapseDataImages(d.text, imgStore) };
   });
   const [mode, setMode] = useState(init.d.viewMode);
   const [blocks, setBlocks] = useState(init.blocks);
-  const [sourceText, setSourceText] = useState(init.d.text);
+  const [sourceText, setSourceText] = useState(init.source);
   const [outlineOpen, setOutlineOpen] = useState(true);
   const [activeId, setActiveId] = useState(null);
   const [menu, setMenu] = useState(false);
   const [slash, setSlash] = useState(null);
   const [toast, setToast] = useState("");
+  const [colorMenu, setColorMenu] = useState(false);
+  const [allSelected, setAllSelected] = useState(false);
+  const [imageDialog, setImageDialog] = useState(null); // { replaceId, error }
+  const [imageBusy, setImageBusy] = useState(false);
 
   const docRef = useRef(init.d);
   const blocksRef = useRef(init.blocks);
@@ -283,9 +430,13 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
   const pendingFocus = useRef(null);
   const activeIdRef = useRef(null);
   const slashRef = useRef(null);
+  const allSelRef = useRef(false);
+  const imageDialogRef = useRef(null);
+  const live = useRef({}).current; // window-level handlers, re-pointed every render so they never go stale
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   slashRef.current = slash;
+  imageDialogRef.current = imageDialog;
   const theme = isDarkTheme ? "dark" : "light";
 
   const flushSave = useCallback(() => {
@@ -298,7 +449,8 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
   }, []);
   useEffect(() => flushSave, [flushSave]);
 
-  const flash = useCallback((message) => { setToast(message); window.setTimeout(() => setToast(""), 1600); }, []);
+  const flash = useCallback((message) => { setToast(message); window.setTimeout(() => setToast(""), 2400); }, []);
+  const setAll = useCallback((value) => { allSelRef.current = value; setAllSelected(value); }, []);
 
   /** Every change goes through here: history, state, pending caret, debounced save. */
   const apply = useCallback((next, { record = "struct", focus } = {}) => {
@@ -378,13 +530,62 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
     setSlash(null);
     if (!open) return;
     if (item.id === "image") {
-      const url = window.prompt("Image URL", "https://");
-      const safe = url && sanitizeUrl(url, { image: true });
-      apply(replaceBlock(blocksRef.current, open.id, { md: safe ? `![](${safe})` : "" }), { focus: { key: open.id, pos: "end" } });
+      // Clear the "/image" text first so the picture replaces it, then ask what to insert.
+      activeIdRef.current = open.id;
+      apply(replaceBlock(blocksRef.current, open.id, { md: "" }), { focus: { key: open.id, pos: "start" } });
+      setImageDialog({ replaceId: null, error: "" });
       return;
     }
     convertTo(open.id, item.spec, { md: "" });
   };
+
+  /** Puts finished images into the page: over an empty paragraph, after the active block, or in place of `replaceId`. */
+  const insertImages = (images, replaceId = null) => {
+    if (!images.length) return;
+    const list = blocksRef.current;
+    const target = replaceId && find(replaceId);
+    if (target && target.type === "image") {
+      const [first, ...rest] = images;
+      let next = replaceBlock(list, replaceId, { src: first.src, alt: first.alt || target.alt });
+      if (rest.length) next = insertAfter(next, replaceId, rest.map((img) => makeBlock("image", img)));
+      apply(next, { focus: { key: replaceId, pos: "end" } });
+      return;
+    }
+    const anchorId = activeIdRef.current && find(activeIdRef.current) ? activeIdRef.current : list[list.length - 1].id;
+    const anchor = find(anchorId);
+    const made = images.map((img) => makeBlock("image", img));
+    const replacing = anchor.type === "paragraph" && !anchor.md;
+    const at = indexOf(anchorId);
+    const next = [...list];
+    next.splice(replacing ? at : at + 1, replacing ? 1 : 0, ...made);
+    const lastAt = next.indexOf(made[made.length - 1]);
+    const after = next[lastAt + 1];
+    let focusId;
+    if (after && after.type === "paragraph" && !after.md) focusId = after.id;
+    else { const extra = makeBlock("paragraph"); next.splice(lastAt + 1, 0, extra); focusId = extra.id; }
+    apply(next, { focus: { key: focusId, pos: "start" } });
+  };
+
+  /** Files from the picker, a paste or a drop: shrink them, then insert. Failures are reported, never thrown. */
+  const handleImageFiles = async (files, { replaceId = null, anchorId = null } = {}) => {
+    const picked = files.filter(isImageFile);
+    if (!picked.length) { setImageDialog((d) => (d ? { ...d, error: "That is not an image file." } : d)); flash("That is not an image file."); return; }
+    if (anchorId) activeIdRef.current = anchorId;
+    setImageBusy(true);
+    const images = [];
+    let failure = "";
+    for (const file of picked) {
+      try { images.push(await fileToImage(file)); } catch (err) { failure = err?.message || "Could not add that image."; }
+    }
+    setImageBusy(false);
+    if (images.length) { setImageDialog(null); insertImages(images, replaceId); }
+    if (failure) { setImageDialog((d) => (d ? { ...d, error: failure } : d)); flash(failure); }
+  };
+  const closeImageDialog = useCallback(() => {
+    setImageDialog(null);
+    const id = activeIdRef.current;
+    if (id) focusKey(id, "end");
+  }, [focusKey]);
 
   /* ---- per-block operations (identity-stable; closures read refs, so they never go stale) ---- */
   const ops = useRef({}).current;
@@ -479,6 +680,9 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
   ops.paste = (e, block, el) => {
     e.preventDefault();
     const text = e.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n");
+    const files = Array.from(e.clipboardData.files || []).filter(isImageFile);
+    // A copied picture arrives as a file; a copied spreadsheet cell arrives as text AND a picture, so text wins.
+    if (!text && files.length) { handleImageFiles(files, { anchorId: block.id }); return; }
     if (!text) return;
     const parsed = blocksFromMarkdown(text);
     const simple = !text.includes("\n") && parsed.length === 1 && parsed[0].type === "paragraph";
@@ -507,16 +711,22 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
     else if (e.key === "Escape" || (e.key === "Enter" && (e.metaKey || e.ctrlKey))) { e.preventDefault(); sibling(block.id, 1); }
   };
 
+  ops.removeBlock = (block) => {
+    const prev = blocksRef.current[indexOf(block.id) - 1];
+    const list = removeBlock(blocksRef.current, block.id);
+    apply(list, { focus: { key: entryKey(prev ?? list[0], Boolean(prev)), pos: prev ? "end" : "start" } });
+  };
+  ops.afterBlock = (block) => {
+    const fresh = makeBlock("paragraph");
+    apply(insertAfter(blocksRef.current, block.id, [fresh]), { focus: { key: fresh.id, pos: "start" } });
+  };
+  ops.setImage = (id, patch, record = "type") => apply(replaceBlock(blocksRef.current, id, patch), { record });
+  ops.replaceImage = (id) => { activeIdRef.current = id; setImageDialog({ replaceId: id, error: "" }); };
   ops.hrKey = (e, block) => {
-    if (e.key === "Backspace" || e.key === "Delete") {
-      e.preventDefault();
-      const prev = blocksRef.current[indexOf(block.id) - 1];
-      apply(removeBlock(blocksRef.current, block.id), { focus: { key: prev?.id ?? blocksRef.current[0].id, pos: "end" } });
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      const fresh = makeBlock("paragraph");
-      apply(insertAfter(blocksRef.current, block.id, [fresh]), { focus: { key: fresh.id, pos: "start" } });
-    } else if (e.key === "ArrowUp") { e.preventDefault(); sibling(block.id, -1); }
+    if (e.target !== e.currentTarget) return; // keys typed in an image caption belong to the caption
+    if (e.key === "Backspace" || e.key === "Delete") { e.preventDefault(); ops.removeBlock(block); }
+    else if (e.key === "Enter") { e.preventDefault(); ops.afterBlock(block); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); sibling(block.id, -1); }
     else if (e.key === "ArrowDown") { e.preventDefault(); sibling(block.id, 1); }
   };
 
@@ -569,16 +779,18 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
     if (!a || !b || a === b || !rootRef.current.contains(a) || !rootRef.current.contains(b)) return null;
     return { a: a.dataset.blockId, b: b.dataset.blockId, range };
   };
-  const deleteAcross = () => {
+  const deleteAcross = (insert = "") => {
     const sel = crossSelection();
     if (!sel) return false;
-    const startEl = registry.get(sel.a);
-    const endEl = registry.get(sel.b);
-    if (!startEl || !endEl || startEl.getAttribute("contenteditable") !== "true" || endEl.getAttribute("contenteditable") !== "true") return true;
-    const head = mdBeforePoint(startEl, sel.range.startContainer, sel.range.startOffset);
-    const tail = mdAfterPoint(endEl, sel.range.endContainer, sel.range.endOffset);
-    const res = mergeRange(blocksRef.current, sel.a, sel.b, head.md, tail);
-    if (res) apply(res.blocks, { focus: { key: sel.a, pos: head.length } });
+    const isText = (id) => registry.get(id)?.getAttribute?.("contenteditable") === "true";
+    const startText = isText(sel.a);
+    const endText = isText(sel.b);
+    const head = startText ? mdBeforePoint(registry.get(sel.a), sel.range.startContainer, sel.range.startOffset) : { md: "", length: 0 };
+    const tail = endText ? mdAfterPoint(registry.get(sel.b), sel.range.endContainer, sel.range.endOffset) : "";
+    // Typing over a selection replaces it: the typed character goes where the selection began.
+    const typed = startText ? insert : "";
+    const res = removeBlockRange(blocksRef.current, sel.a, sel.b, head.md + typed, tail, { startText, endText, caret: head.length + typed.length });
+    if (res) apply(res.blocks, { focus: res.focus });
     return true;
   };
 
@@ -590,10 +802,134 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
     return el && rootRef.current?.contains(el) ? el : null;
   };
   const format = (kind) => {
+    if (allSelRef.current) return; // inline marks need a real text selection inside one block
     let el = currentEditable();
     if (!el && activeIdRef.current) { const target = registry.get(activeIdRef.current); if (target?.getAttribute?.("contenteditable") === "true") { setCaret(target, "end"); el = target; } }
     if (el) applyInlineFormat(kind, el, () => window.prompt("Link URL", "https://"));
   };
+  const applyColor = (patch) => {
+    setColorMenu(false);
+    if (allSelRef.current) { apply(colorAllBlocks(blocksRef.current, patch)); return; }
+    let el = currentEditable();
+    if (!el && activeIdRef.current) {
+      const target = registry.get(activeIdRef.current);
+      if (target?.getAttribute?.("contenteditable") === "true") el = target;
+    }
+    if (el) applyInlineColor(el, patch); else flash("Click into some text first");
+  };
+
+  /* ---- select all: one press selects the whole page, and Delete / typing / cut / paste then act on all of it ---- */
+  const selectEverything = () => {
+    const root = rootRef.current;
+    if (!root) return;
+    const sel = window.getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(root);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    setSlash(null);
+    setAll(true);
+  };
+  const replaceAll = (text) => {
+    const para = makeBlock("paragraph", { md: text });
+    setSlash(null);
+    setAll(false);
+    apply([para], { focus: { key: para.id, pos: "end" } });
+  };
+  const inPage = (target) => target === document.body || target === document.documentElement || Boolean(target.closest?.(".mdt-root"));
+  live.keydown = (e) => {
+    if (modeRef.current !== "edit" || imageDialogRef.current) return;
+    const target = e.target instanceof Element ? e.target : document.body;
+    if (!inPage(target)) return;
+    const native = isNativeField(target);
+    const mod = e.ctrlKey || e.metaKey;
+    const k = String(e.key).toLowerCase();
+    if (mod && !e.altKey && !e.shiftKey && k === "a") {
+      if (native) return; // inside a code block / caption / link box the browser selects just that field
+      // The hidden canvas also listens for Ctrl+A (select all shapes) and would swallow it, so claim it here first.
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      selectEverything();
+      return;
+    }
+    if (!allSelRef.current) return;
+    if (native) { setAll(false); return; }
+    if (e.isComposing) return;
+    if (mod) { if (k === "z" || k === "y") setAll(false); return; } // copy / cut / paste arrive as their own events
+    if (NAV_KEYS.has(e.key)) { setAll(false); return; }
+    if (e.key === "Backspace" || e.key === "Delete" || e.key === "Enter") {
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      replaceAll("");
+      return;
+    }
+    if (e.key.length === 1 && !e.altKey) {
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      replaceAll(e.key);
+    }
+  };
+  const ownsClipboard = (e) => {
+    if (!allSelRef.current || modeRef.current !== "edit" || imageDialogRef.current) return false;
+    const target = e.target instanceof Element ? e.target : document.body;
+    return inPage(target) && !isNativeField(target);
+  };
+  live.copy = (e) => {
+    if (!ownsClipboard(e)) return;
+    e.preventDefault(); e.stopPropagation();
+    e.clipboardData.setData("text/plain", blocksToMarkdown(blocksRef.current));
+    flash("Copied the whole page");
+  };
+  live.cut = (e) => {
+    if (!ownsClipboard(e)) return;
+    e.preventDefault(); e.stopPropagation();
+    e.clipboardData.setData("text/plain", blocksToMarkdown(blocksRef.current));
+    replaceAll("");
+  };
+  live.paste = (e) => {
+    if (!ownsClipboard(e)) return;
+    e.preventDefault(); e.stopPropagation();
+    const text = (e.clipboardData.getData("text/plain") || "").replace(/\r\n?/g, "\n");
+    setAll(false);
+    if (!text) return;
+    const parsed = blocksFromMarkdown(text);
+    const last = parsed[parsed.length - 1];
+    apply(parsed, { focus: { key: entryKey(last, false), pos: "end" } });
+  };
+  live.selection = () => {
+    if (!allSelRef.current) return;
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || sel.isCollapsed || !rootRef.current?.contains(sel.anchorNode)) setAll(false);
+  };
+  useEffect(() => {
+    if (!active) return undefined;
+    const onKeyDown = (e) => live.keydown(e);
+    const onCopy = (e) => live.copy(e);
+    const onCut = (e) => live.cut(e);
+    const onPaste = (e) => live.paste(e);
+    const onSelection = () => live.selection();
+    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("copy", onCopy, true);
+    window.addEventListener("cut", onCut, true);
+    window.addEventListener("paste", onPaste, true);
+    document.addEventListener("selectionchange", onSelection);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("copy", onCopy, true);
+      window.removeEventListener("cut", onCut, true);
+      window.removeEventListener("paste", onPaste, true);
+      document.removeEventListener("selectionchange", onSelection);
+    };
+  }, [active, live]);
+
+  /* ---- toolbar menus close when you click elsewhere or press Escape ---- */
+  useEffect(() => {
+    if (!menu && !colorMenu) return undefined;
+    const close = () => { setMenu(false); setColorMenu(false); };
+    const onDown = (e) => { if (!e.target.closest?.("[data-mdt-menu]")) close(); };
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    document.addEventListener("mousedown", onDown, true);
+    document.addEventListener("keydown", onKey, true);
+    return () => { document.removeEventListener("mousedown", onDown, true); document.removeEventListener("keydown", onKey, true); };
+  }, [menu, colorMenu]);
+
   const convertActive = (spec) => {
     setMenu(false);
     const id = activeIdRef.current;
@@ -621,7 +957,7 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
     if (e.key === "Backspace" || e.key === "Delete" || (!mod && (e.key === "Enter" || e.key.length === 1))) {
       e.preventDefault();
       e.stopPropagation();
-      deleteAcross();
+      deleteAcross(!mod && e.key.length === 1 ? e.key : "");
     }
   };
   const onRootCut = (e) => {
@@ -637,12 +973,13 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
     if (modeRef.current === "edit") {
       const text = blocksToMarkdown(blocksRef.current);
       docRef.current = { ...withMarkdownText(docRef.current, text), viewMode: "source" };
-      setSourceText(text);
+      setSourceText(collapseDataImages(text, imgStore));
       modeRef.current = "source";
       setMode("source");
     } else {
-      const next = blocksFromMarkdown(sourceText);
-      docRef.current = { ...withMarkdownText(docRef.current, sourceText), viewMode: "edit" };
+      const full = expandDataImages(sourceText, imgStore);
+      const next = blocksFromMarkdown(full);
+      docRef.current = { ...withMarkdownText(docRef.current, full), viewMode: "edit" };
       blocksRef.current = next;
       undoRef.current = [];
       redoRef.current = [];
@@ -651,8 +988,9 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
       setMode("edit");
     }
     setSlash(null);
+    setAll(false);
     onChangeRef.current?.(docRef.current);
-  }, [flushSave, sourceText]);
+  }, [flushSave, sourceText, imgStore, setAll]);
 
   useEffect(() => {
     if (!active) return undefined;
@@ -669,7 +1007,7 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
       event.preventDefault();
       el.setRangeText("  ", el.selectionStart, el.selectionEnd, "end");
       setSourceText(el.value);
-      queueSave(el.value);
+      queueSave(expandDataImages(el.value, imgStore));
     } else if (event.key === "Enter" && !event.shiftKey && !event.metaKey && !event.ctrlKey && el.selectionStart === el.selectionEnd) {
       const result = continueListOnEnter(el.value, el.selectionStart);
       if (result) {
@@ -677,7 +1015,7 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
         el.value = result.value;
         el.setSelectionRange(result.caret, result.caret);
         setSourceText(result.value);
-        queueSave(result.value);
+        queueSave(expandDataImages(result.value, imgStore));
       }
     }
   };
@@ -695,9 +1033,9 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
     const s = t.spec;
     return s.type === activeBlock.type && (s.type !== "heading" || s.level === activeBlock.level)
       && (s.type !== "li" || (s.ordered === activeBlock.ordered && (s.checked === null) === (activeBlock.checked === null)));
-  })?.label ?? (activeBlock.type === "code" ? "Code" : activeBlock.type === "table" ? "Table" : "Text")) : "Text";
+  })?.label ?? (activeBlock.type === "code" ? "Code" : activeBlock.type === "table" ? "Table" : activeBlock.type === "image" ? "Image" : "Text")) : "Text";
   const copyText = (what, text) => navigator.clipboard?.writeText(text).then(() => flash(`${what} copied`)).catch(() => flash("Copy failed"));
-  const fullText = () => (modeRef.current === "source" ? sourceText : blocksToMarkdown(blocksRef.current));
+  const fullText = () => (modeRef.current === "source" ? expandDataImages(sourceText, imgStore) : blocksToMarkdown(blocksRef.current));
   const items = slash ? filterSlash(slash.query) : [];
 
   const jumpTo = (id) => registry.get(id)?.scrollIntoView({ block: "start", behavior: "smooth" });
@@ -720,50 +1058,6 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
 
   return (
     <div className={`mdt-root ${isDarkTheme ? "is-dark" : "is-light"}`} data-testid="markdown-tab" aria-label="Markdown page">
-      <div className="mdt-toolbar" role="toolbar" aria-label="Markdown formatting">
-        <div className="mdt-group">
-          {mode === "edit" && (
-            <>
-              <div className="mdt-menu-wrap">
-                <button type="button" className="mdt-btn mdt-btn-text" onMouseDown={keepSelection} onClick={() => setMenu((v) => !v)} aria-haspopup="menu" aria-expanded={menu} title="Turn into…">
-                  <span>{activeLabel}</span><Icon size={12}><path d="m6 9 6 6 6-6" /></Icon>
-                </button>
-                {menu && (
-                  <div className="mdt-menu" role="menu" onMouseLeave={() => setMenu(false)}>
-                    {BLOCK_TYPES.map((t) => (
-                      <button key={t.id} type="button" role="menuitem" onMouseDown={keepSelection} onClick={() => convertActive(t.spec)}>
-                        <span>{t.label}</span><kbd>{t.hint}</kbd>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <span className="mdt-sep" aria-hidden="true" />
-              {tools.map((tool) => (
-                <button key={tool.id} type="button" className="mdt-btn" title={tool.label} aria-label={tool.label} onMouseDown={keepSelection} onClick={() => format(tool.id)}><Icon>{tool.icon}</Icon></button>
-              ))}
-              <span className="mdt-sep" aria-hidden="true" />
-              <button type="button" className="mdt-btn" title="Insert table" aria-label="Insert table" onMouseDown={keepSelection} onClick={() => insertSpec({ type: "table" })}><Icon>{ICONS.table}</Icon></button>
-              <button type="button" className="mdt-btn" title="Insert code block" aria-label="Insert code block" onMouseDown={keepSelection} onClick={() => insertSpec({ type: "code", lang: "" })}><Icon>{ICONS.fileCode}</Icon></button>
-              <button type="button" className="mdt-btn" title="Insert divider" aria-label="Insert divider" onMouseDown={keepSelection} onClick={() => insertSpec({ type: "hr" })}><Icon>{ICONS.hr}</Icon></button>
-              <span className="mdt-sep" aria-hidden="true" />
-              <button type="button" className="mdt-btn" title="Undo (Ctrl/Cmd+Z)" aria-label="Undo" onMouseDown={keepSelection} onClick={undo}><Icon>{ICONS.undo}</Icon></button>
-              <button type="button" className="mdt-btn" title="Redo (Ctrl/Cmd+Shift+Z)" aria-label="Redo" onMouseDown={keepSelection} onClick={redo}><Icon>{ICONS.redo}</Icon></button>
-            </>
-          )}
-          {mode === "source" && <span className="mdt-hint">Editing raw Markdown</span>}
-        </div>
-        <div className="mdt-group">
-          <button type="button" className={`mdt-btn mdt-btn-text ${mode === "source" ? "is-on" : ""}`} onClick={toggleSource} aria-pressed={mode === "source"} title="Show Markdown source (Ctrl/Cmd+/)">
-            <Icon size={14}>{ICONS.source}</Icon><span>Source</span>
-          </button>
-          <button type="button" className={`mdt-btn ${outlineOpen ? "is-on" : ""}`} onClick={() => setOutlineOpen((v) => !v)} title="Outline" aria-label="Toggle outline" aria-pressed={outlineOpen}><Icon>{ICONS.outline}</Icon></button>
-          <button type="button" className="mdt-btn" onClick={() => copyText("Markdown", fullText())} title="Copy Markdown" aria-label="Copy Markdown"><Icon>{ICONS.copy}</Icon></button>
-          <button type="button" className="mdt-btn" onClick={() => downloadText(markdownFileName(docRef.current.title), fullText(), "text/markdown")} title="Download .md" aria-label="Download Markdown file"><Icon>{ICONS.download}</Icon></button>
-          <button type="button" className="mdt-btn mdt-btn-text" onClick={() => downloadText(markdownFileName(docRef.current.title).replace(/\.md$/, ".html"), markdownToHtmlDocument(docRef.current.title, fullText()), "text/html")} title="Export as HTML">HTML</button>
-        </div>
-      </div>
-
       <div className="mdt-body">
         {outlineOpen && (
           <nav className="mdt-outline" aria-label="Document outline">
@@ -778,8 +1072,20 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
           </nav>
         )}
         {mode === "edit" ? (
-          <div className="mdt-editor">
-            <article ref={rootRef} className="mdt-paper mdt-doc" data-testid="markdown-editor" onKeyDownCapture={onRootKeyDownCapture} onCut={onRootCut}>
+          <div
+            className="mdt-editor"
+            onDragOver={(e) => { if (Array.from(e.dataTransfer?.types || []).includes("Files")) e.preventDefault(); }}
+            onDrop={(e) => {
+              const files = Array.from(e.dataTransfer?.files || []).filter(isImageFile);
+              if (!files.length) return;
+              e.preventDefault();
+              handleImageFiles(files, { anchorId: e.target.closest?.("[data-block-id]")?.dataset.blockId || null });
+            }}
+          >
+            <article
+              ref={rootRef} className={`mdt-paper mdt-doc${allSelected ? " is-all-selected" : ""}`} data-testid="markdown-editor"
+              onKeyDownCapture={onRootKeyDownCapture} onCut={onRootCut} onMouseDown={() => { if (allSelRef.current) setAll(false); }}
+            >
               {blocks.map((block) => (
                 <BlockView key={`${block.id}:${block.type}${block.level || ""}`} block={block} label={labels.get(block.id)} ops={ops} registry={registry} theme={theme} />
               ))}
@@ -790,7 +1096,7 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
           <div className="mdt-pane mdt-source-pane">
             <textarea
               className="mdt-source" value={sourceText} spellCheck aria-label="Markdown source" placeholder="Write Markdown here…"
-              onChange={(e) => { setSourceText(e.target.value); queueSave(e.target.value); }} onKeyDown={onSourceKeyDown}
+              onChange={(e) => { setSourceText(e.target.value); queueSave(expandDataImages(e.target.value, imgStore)); }} onKeyDown={onSourceKeyDown}
             />
           </div>
         )}
@@ -806,13 +1112,84 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
         </div>
       )}
 
-      <div className="mdt-status" role="status">
-        <span>{stats.words.toLocaleString()} words</span>
-        <span>{stats.characters.toLocaleString()} characters</span>
-        {stats.readingMinutes > 0 && <span>{stats.readingMinutes} min read</span>}
-        <span className="mdt-status-spacer" />
-        {toast && <span className="mdt-toast">{toast}</span>}
-        <span>Saved on {storageLabel}</span>
+      {imageDialog && (
+        <ImagePicker
+          busy={imageBusy} error={imageDialog.error} onClose={closeImageDialog}
+          onFiles={(files) => handleImageFiles(files, { replaceId: imageDialog.replaceId })}
+          onLink={(src) => { const replaceId = imageDialog.replaceId; setImageDialog(null); insertImages([{ src, alt: "" }], replaceId); }}
+        />
+      )}
+
+      <div className="mdt-bar mdt-status" role="toolbar" aria-label="Markdown formatting">
+        <div className="mdt-group mdt-bar-tools">
+          {mode === "edit" ? (
+            <>
+              <div className="mdt-menu-wrap" data-mdt-menu>
+                <button type="button" className="mdt-btn mdt-btn-text" onMouseDown={keepSelection} onClick={() => { setColorMenu(false); setMenu((v) => !v); }} aria-haspopup="menu" aria-expanded={menu} title="Turn into…">
+                  <span>{activeLabel}</span><Icon size={12}>{ICONS.chevron}</Icon>
+                </button>
+                {menu && (
+                  <div className="mdt-menu" role="menu">
+                    {BLOCK_TYPES.map((t) => (
+                      <button key={t.id} type="button" role="menuitem" onMouseDown={keepSelection} onClick={() => convertActive(t.spec)}>
+                        <span>{t.label}</span><kbd>{t.hint}</kbd>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <span className="mdt-sep" aria-hidden="true" />
+              {tools.map((tool) => (
+                <button key={tool.id} type="button" className="mdt-btn" title={tool.label} aria-label={tool.label} onMouseDown={keepSelection} onClick={() => format(tool.id)}><Icon>{tool.icon}</Icon></button>
+              ))}
+              <div className="mdt-menu-wrap" data-mdt-menu>
+                <button type="button" className="mdt-btn mdt-btn-color" onMouseDown={keepSelection} onClick={() => { setMenu(false); setColorMenu((v) => !v); }} aria-haspopup="menu" aria-expanded={colorMenu} title="Text & background color" aria-label="Text and background color">
+                  <Icon>{ICONS.color}</Icon><Icon size={11}>{ICONS.chevron}</Icon>
+                </button>
+                {colorMenu && (
+                  <div className="mdt-menu mdt-color-menu" role="menu" aria-label="Colors">
+                    <div className="mdt-color-title">Text color</div>
+                    {[{ id: "default", label: "Default" }, ...MARKDOWN_COLORS].map((c) => (
+                      <button key={`t-${c.id}`} type="button" role="menuitem" onMouseDown={keepSelection} onClick={() => applyColor({ tc: c.id })}>
+                        <span className="mdt-swatch" data-tc={c.id}>A</span><span>{c.label}</span>
+                      </button>
+                    ))}
+                    <div className="mdt-color-title">Background color</div>
+                    {[{ id: "default", label: "Default" }, ...MARKDOWN_COLORS].map((c) => (
+                      <button key={`b-${c.id}`} type="button" role="menuitem" onMouseDown={keepSelection} onClick={() => applyColor({ bg: c.id })}>
+                        <span className="mdt-swatch" data-bg={c.id}>A</span><span>{c.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <span className="mdt-sep" aria-hidden="true" />
+              <button type="button" className="mdt-btn" title="Insert image" aria-label="Insert image" onMouseDown={keepSelection} onClick={() => setImageDialog({ replaceId: null, error: "" })}><Icon>{ICONS.image}</Icon></button>
+              <button type="button" className="mdt-btn" title="Insert table" aria-label="Insert table" onMouseDown={keepSelection} onClick={() => insertSpec({ type: "table" })}><Icon>{ICONS.table}</Icon></button>
+              <button type="button" className="mdt-btn" title="Insert code block" aria-label="Insert code block" onMouseDown={keepSelection} onClick={() => insertSpec({ type: "code", lang: "" })}><Icon>{ICONS.fileCode}</Icon></button>
+              <button type="button" className="mdt-btn" title="Insert divider" aria-label="Insert divider" onMouseDown={keepSelection} onClick={() => insertSpec({ type: "hr" })}><Icon>{ICONS.hr}</Icon></button>
+              <span className="mdt-sep" aria-hidden="true" />
+              <button type="button" className="mdt-btn" title="Undo (Ctrl/Cmd+Z)" aria-label="Undo" onMouseDown={keepSelection} onClick={undo}><Icon>{ICONS.undo}</Icon></button>
+              <button type="button" className="mdt-btn" title="Redo (Ctrl/Cmd+Shift+Z)" aria-label="Redo" onMouseDown={keepSelection} onClick={redo}><Icon>{ICONS.redo}</Icon></button>
+            </>
+          ) : <span className="mdt-hint">Editing raw Markdown</span>}
+        </div>
+        <div className="mdt-group mdt-bar-actions">
+          <button type="button" className={`mdt-btn mdt-btn-text ${mode === "source" ? "is-on" : ""}`} onClick={toggleSource} aria-pressed={mode === "source"} title="Show Markdown source (Ctrl/Cmd+/)">
+            <Icon size={14}>{ICONS.source}</Icon><span>Source</span>
+          </button>
+          <button type="button" className={`mdt-btn ${outlineOpen ? "is-on" : ""}`} onClick={() => setOutlineOpen((v) => !v)} title="Outline" aria-label="Toggle outline" aria-pressed={outlineOpen}><Icon>{ICONS.outline}</Icon></button>
+          <button type="button" className="mdt-btn" onClick={() => copyText("Markdown", fullText())} title="Copy Markdown" aria-label="Copy Markdown"><Icon>{ICONS.copy}</Icon></button>
+          <button type="button" className="mdt-btn" onClick={() => downloadText(markdownFileName(docRef.current.title), fullText(), "text/markdown")} title="Download .md" aria-label="Download Markdown file"><Icon>{ICONS.download}</Icon></button>
+          <button type="button" className="mdt-btn mdt-btn-text" onClick={() => downloadText(markdownFileName(docRef.current.title).replace(/\.md$/, ".html"), markdownToHtmlDocument(docRef.current.title, fullText()), "text/html")} title="Export as HTML">HTML</button>
+        </div>
+        <div className="mdt-bar-meta" role="status">
+          <span>{stats.words.toLocaleString()} words</span>
+          <span className="mdt-bar-optional">{stats.characters.toLocaleString()} characters</span>
+          {stats.readingMinutes > 0 && <span className="mdt-bar-optional">{stats.readingMinutes} min read</span>}
+          {toast && <span className="mdt-toast">{toast}</span>}
+          <span>Saved on {storageLabel}</span>
+        </div>
       </div>
     </div>
   );

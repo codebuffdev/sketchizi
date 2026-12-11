@@ -2,7 +2,8 @@
 // the rendered form of its inline Markdown (<strong>, <em>, <a> ...). domToMarkdown() is the reverse mapping, so the
 // stored text is always plain Markdown. Every function guards `document`/`window` so importing this in Node is safe.
 
-import { parseInlineNodes, sanitizeUrl } from "./markdownDocModel.js";
+import { isColorId, parseInlineNodes, sanitizeUrl } from "./markdownDocModel.js";
+import { imageWidthFromTitle } from "./markdownImages.js";
 
 const ZWSP = "\u200b";
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -24,9 +25,14 @@ function nodesToHtml(nodes) {
       }
       case "image": {
         const src = sanitizeUrl(n.src, { image: true });
+        const width = imageWidthFromTitle(n.title);
         return src
-          ? `<img src="${esc(src)}" alt="${esc(n.alt)}" contenteditable="false" draggable="false" referrerpolicy="no-referrer">`
+          ? `<img src="${esc(src)}" alt="${esc(n.alt)}"${width ? ` style="width:${width}%"` : ""} contenteditable="false" draggable="false" referrerpolicy="no-referrer">`
           : esc(`![${n.alt}](${n.src})`);
+      }
+      case "color": {
+        const attrs = `${n.tc ? ` data-tc="${n.tc}"` : ""}${n.bg ? ` data-bg="${n.bg}"` : ""}`;
+        return `<span${attrs}>${nodesToHtml(n.children)}</span>`;
       }
       default: return "";
     }
@@ -36,7 +42,7 @@ export const inlineToHtml = (md) => nodesToHtml(parseInlineNodes(md));
 
 /* ------------------------------------------------------------------ html -> markdown */
 
-const isFormatting = (n) => n.t === "strong" || n.t === "em" || n.t === "del" || n.t === "code" || n.t === "image"
+const isFormatting = (n) => n.t === "strong" || n.t === "em" || n.t === "del" || n.t === "code" || n.t === "image" || n.t === "color"
   || (n.t === "link" && n.children[0]?.text !== n.href);
 
 /** Literal text that would be re-read as formatting gets its markers escaped; ordinary text is left alone. */
@@ -70,6 +76,12 @@ function walk(node) {
     case "A": {
       const href = node.getAttribute("href");
       return href && inner.trim() ? `[${inner}](${href})` : inner;
+    }
+    case "SPAN": {
+      const tc = node.getAttribute("data-tc");
+      const bg = node.getAttribute("data-bg");
+      const attrs = `${tc && isColorId(tc) ? ` data-tc="${tc}"` : ""}${bg && isColorId(bg) ? ` data-bg="${bg}"` : ""}`;
+      return attrs && inner ? `<span${attrs}>${inner}</span>` : inner;
     }
     case "DIV": case "P": return inner; // stray wrappers from paste are flattened
     default: return inner;
@@ -284,4 +296,131 @@ export function applyInlineFormat(kind, el, ask = () => null) {
     return true;
   }
   return false;
+}
+
+/* ------------------------------------------------------------------ colour */
+
+const isColorSpan = (n) => n.nodeType === 1 && n.tagName === "SPAN" && (n.hasAttribute("data-tc") || n.hasAttribute("data-bg"));
+
+/** Drops inline elements an edit left empty, and merges the text nodes it split. */
+function tidy(el) {
+  el.querySelectorAll("span, strong, em, del, b, i, s, u, code, a").forEach((n) => {
+    if (!n.textContent.replace(/\u200b/g, "") && !n.querySelector("img")) n.remove();
+  });
+  el.normalize();
+}
+
+/**
+ * A selection can begin at the very end of one text node, or finish at the very start of another, while visibly covering
+ * only the text between. Move such boundaries inward so "which run is this inside?" gets the answer the eye gives.
+ */
+function snapToText(el, range) {
+  const texts = [];
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) texts.push(walker.currentNode);
+  const { startContainer: sc, startOffset: so, endContainer: ec, endOffset: eo } = range;
+  if (sc.nodeType === 3 && so === sc.data.length) {
+    const next = texts[texts.indexOf(sc) + 1];
+    if (next) range.setStart(next, 0);
+  }
+  if (ec.nodeType === 3 && eo === 0) {
+    const prev = texts[texts.indexOf(ec) - 1];
+    if (prev) range.setEnd(prev, prev.data.length);
+  }
+  if (range.collapsed && !(sc === ec && so === eo)) { range.setStart(sc, so); range.setEnd(ec, eo); } // never turn a real selection into a caret
+}
+
+/**
+ * Colours the selection inside `el` (the whole block when nothing is selected, as Notion does).
+ * `tc` / `bg`: a colour id, "default" (explicitly un-coloured) or undefined (leave that part alone).
+ * Re-colouring an existing run edits it in place instead of nesting spans. Returns true when it changed the DOM.
+ */
+export function applyInlineColor(el, { tc, bg } = {}) {
+  if (!el || (tc === undefined && bg === undefined)) return false;
+  const sel = window.getSelection();
+  let range = currentRange(el);
+  if (!range || range.collapsed) {
+    if (!el.textContent.replace(/\u200b/g, "")) return false;
+    range = document.createRange();
+    range.selectNodeContents(el);
+  }
+  snapToText(el, range);
+  const wanted = { "data-tc": tc, "data-bg": bg };
+  const elementOf = (node) => (node.nodeType === 1 ? node : node.parentElement);
+
+  /** Sets / removes the colour attributes on `span`. "default" only needs writing when an outer run would otherwise show through. */
+  const paint = (span, context) => {
+    Object.entries(wanted).forEach(([attr, value]) => {
+      if (value === undefined) return;
+      const outer = value === "default" ? context?.closest(`span[${attr}]`) : null;
+      const inherits = Boolean(outer && el.contains(outer) && outer.getAttribute(attr) !== "default");
+      if (value === "default" && !inherits) span.removeAttribute(attr); else span.setAttribute(attr, value);
+    });
+    return isColorSpan(span);
+  };
+  const finish = (first, last) => {
+    tidy(el);
+    if (first && last && el.contains(first) && el.contains(last)) {
+      const keep = document.createRange();
+      if (first === last && first.nodeType === 1) keep.selectNodeContents(first);
+      else { keep.setStartBefore(first); keep.setEndAfter(last); }
+      sel.removeAllRanges();
+      sel.addRange(keep);
+    }
+    notifyInput(el);
+    return true;
+  };
+  const unwrap = (span) => {
+    const kids = Array.from(span.childNodes);
+    span.replaceWith(...kids);
+    return kids;
+  };
+
+  // (a) The selection covers a whole existing run: change that run.
+  const host = elementOf(range.commonAncestorContainer)?.closest("span[data-tc], span[data-bg]");
+  if (host && el.contains(host)) {
+    // "Covers the whole run" is judged on its text, so a selection that starts / ends inside the first / last text node still counts.
+    const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+    let firstText = null;
+    let lastText = null;
+    while (walker.nextNode()) { firstText = firstText || walker.currentNode; lastText = walker.currentNode; }
+    const whole = document.createRange();
+    if (firstText) { whole.setStart(firstText, 0); whole.setEnd(lastText, lastText.data.length); } else whole.selectNodeContents(host);
+    if (range.compareBoundaryPoints(0, whole) <= 0 && range.compareBoundaryPoints(2, whole) >= 0) {
+      if (paint(host, host.parentElement)) return finish(host, host);
+      const kids = unwrap(host);
+      return finish(kids[0], kids[kids.length - 1]);
+    }
+  }
+
+  const frag = range.extractContents();
+  // Inside the cut piece, colour runs lose the attribute being replaced; runs left with nothing are unwrapped.
+  frag.querySelectorAll("span[data-tc], span[data-bg]").forEach((span) => {
+    if (tc !== undefined) span.removeAttribute("data-tc");
+    if (bg !== undefined) span.removeAttribute("data-bg");
+    if (!isColorSpan(span)) span.replaceWith(...Array.from(span.childNodes));
+  });
+  const around = elementOf(range.startContainer);
+
+  // (b) The cut piece is exactly one run: re-colour it rather than wrapping it a second time.
+  const pieces = Array.from(frag.childNodes).filter((n) => n.nodeType !== 3 || n.data);
+  const only = pieces.length === 1 && isColorSpan(pieces[0]) ? pieces[0] : null;
+  if (only) {
+    range.insertNode(frag);
+    if (paint(only, around)) return finish(only, only);
+    const kids = unwrap(only);
+    return finish(kids[0], kids[kids.length - 1]);
+  }
+
+  // (c) Otherwise wrap the cut piece in a new run (or just put it back when "default" had nothing to override).
+  const span = document.createElement("span");
+  const colored = paint(span, around);
+  if (colored) {
+    span.appendChild(frag);
+    range.insertNode(span);
+    return finish(span, span);
+  }
+  const kids = Array.from(frag.childNodes);
+  range.insertNode(frag);
+  return finish(kids[0], kids[kids.length - 1]);
 }

@@ -67,12 +67,75 @@ export function sanitizeUrl(url, { image = false } = {}) {
   return scheme === "http" || scheme === "https" || scheme === "mailto" || scheme === "tel" ? value : "";
 }
 
+
+/* ------------------------------------------------------------------ colours (Notion-style) */
+
+/**
+ * Text / background colours. A coloured run is stored as `<span data-tc="red" data-bg="yellow">text</span>` so the
+ * Markdown stays portable and the editor can pick a shade that suits the light or dark page (see markdown-tab.css).
+ * `text` / `bg` hold [light, dark] values; the HTML export uses the light ones.
+ */
+export const MARKDOWN_COLORS = Object.freeze([
+  { id: "gray", label: "Gray", text: ["#787774", "#9b9b9b"], bg: ["#f1f1ef", "#454b4e"] },
+  { id: "brown", label: "Brown", text: ["#9f6b53", "#ba856f"], bg: ["#f4eeee", "#434040"] },
+  { id: "orange", label: "Orange", text: ["#d9730d", "#c77d48"], bg: ["#fbecdd", "#594a3a"] },
+  { id: "yellow", label: "Yellow", text: ["#cb912f", "#ca9849"], bg: ["#fbf3db", "#59563b"] },
+  { id: "green", label: "Green", text: ["#448361", "#529e72"], bg: ["#edf3ec", "#354c4b"] },
+  { id: "blue", label: "Blue", text: ["#337ea9", "#5e87c9"], bg: ["#e7f3f8", "#364954"] },
+  { id: "purple", label: "Purple", text: ["#9065b0", "#9d68d3"], bg: ["#f6f3f9", "#443f57"] },
+  { id: "pink", label: "Pink", text: ["#c14c8a", "#d15796"], bg: ["#faf1f5", "#533b4c"] },
+  { id: "red", label: "Red", text: ["#d44c47", "#df5452"], bg: ["#fdebec", "#594141"] },
+]);
+const COLOR_IDS = new Set(MARKDOWN_COLORS.map((c) => c.id));
+/** "default" is a real value: it overrides a colour inherited from an outer run. */
+export const isColorId = (id) => id === "default" || COLOR_IDS.has(id);
+export const colorById = (id) => MARKDOWN_COLORS.find((c) => c.id === id) || null;
+
+const COLOR_OPEN_RE = /^<span((?:\s+data-(?:tc|bg)="[a-z]+")+)\s*>/;
+const COLOR_TAG_RE = /<\/?span(?:\s+data-(?:tc|bg)="[a-z]+")*\s*>/g;
+export const stripColorTags = (text) => String(text ?? "").replace(COLOR_TAG_RE, "");
+
+/** Reads `data-tc="x" data-bg="y"` into { tc, bg } (unknown names dropped); null when neither survives. */
+function parseColorAttrs(attrs) {
+  const tc = attrs.match(/data-tc="([a-z]+)"/)?.[1];
+  const bg = attrs.match(/data-bg="([a-z]+)"/)?.[1];
+  const out = {};
+  if (tc && isColorId(tc)) out.tc = tc;
+  if (bg && isColorId(bg)) out.bg = bg;
+  return out.tc || out.bg ? out : null;
+}
+
+/** Index range of the `</span>` that closes the run whose content starts at `from` (nested spans are counted). */
+function findSpanClose(text, from) {
+  const re = /<span\b|<\/span>/g;
+  re.lastIndex = from;
+  let depth = 1;
+  let m;
+  while ((m = re.exec(text))) {
+    depth += m[0] === "</span>" ? -1 : 1;
+    if (depth === 0) return { start: m.index, end: m.index + m[0].length };
+  }
+  return null;
+}
+
+/**
+ * Colours a whole run of inline Markdown. `tc` / `bg`: a colour id, "default" or undefined (leave alone).
+ * Picking "default" clears every colour on the run, which is what resetting means in a page editor.
+ */
+export function colorMarkdown(md, { tc, bg } = {}) {
+  const text = String(md ?? "");
+  if (!text.trim()) return text;
+  if (tc === "default" || bg === "default") return stripColorTags(text);
+  const attrs = [tc && isColorId(tc) ? ` data-tc="${tc}"` : "", bg && isColorId(bg) ? ` data-bg="${bg}"` : ""].join("");
+  return attrs ? `<span${attrs}>${text}</span>` : text;
+}
+
 /* ------------------------------------------------------------------ inline */
 
 const ESCAPABLE = /[\\`*_{}[\]()#+\-.!|~>]/;
 
 /**
- * Inline Markdown -> a tree of plain nodes: { t: "text"|"code"|"strong"|"em"|"del"|"link"|"image"|"br", ... }.
+ * Inline Markdown -> a tree of plain nodes: { t: "text"|"code"|"strong"|"em"|"del"|"link"|"image"|"color"|"br", ... }.
  * Unmatched markers stay literal so half-typed Markdown never disappears.
  */
 export function parseInlineNodes(source) {
@@ -100,6 +163,17 @@ export function parseInlineNodes(source) {
     }
     if (ch === "[" && (m = rest.match(/^\[((?:[^\[\]\\]|\\.)+)\]\(\s*(<[^>]*>|[^)\s]+)(?:\s+"([^"]*)")?\s*\)/))) {
       flush(); out.push({ t: "link", href: m[2].replace(/^<|>$/g, ""), title: m[3] || "", children: parseInlineNodes(m[1]) }); i += m[0].length; continue;
+    }
+    if (ch === "<" && (m = rest.match(COLOR_OPEN_RE))) {
+      const close = findSpanClose(text, i + m[0].length);
+      if (close) {
+        const inner = parseInlineNodes(text.slice(i + m[0].length, close.start));
+        const attrs = parseColorAttrs(m[1]);
+        flush();
+        if (attrs) out.push({ t: "color", ...attrs, children: inner }); else out.push(...inner);
+        i = close.end;
+        continue;
+      }
     }
     if (ch === "<" && (m = rest.match(/^<((?:https?:\/\/|mailto:)[^\s<>]+)>/i))) {
       flush(); out.push({ t: "link", href: m[1], title: "", children: [{ t: "text", text: m[1] }] }); i += m[0].length; continue;
@@ -292,7 +366,7 @@ export function extractOutline(source) {
 }
 
 export function documentStats(source) {
-  const text = String(source ?? "");
+  const text = stripColorTags(source);
   const trimmed = text.trim();
   const words = trimmed ? (trimmed.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []).length : 0;
   return { characters: text.length, words, lines: text ? text.split("\n").length : 0, readingMinutes: words ? Math.max(1, Math.round(words / 220)) : 0 };

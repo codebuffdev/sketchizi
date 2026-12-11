@@ -3,6 +3,7 @@ import { exportToBlob, exportToSvg } from "@excalidraw/excalidraw";
 import { infraGraph, isSystemDesignEdge, isSystemDesignNode, readGraph } from "../../features/system-design/sceneModel.js";
 import { simulateTraffic } from "../../features/system-design/trafficSimulator.js";
 import { buildSystemDesignSvg, svgToCanvas } from "../../features/system-design/exportSystemDesignImage.js";
+import { MAX_EMBED_CHARS, buildDiagramMarkdown, buildDiagramModel, buildMarkdownPackage, safeBaseName } from "../../features/export/markdownExport.js";
 
 const EMPTY_SNAPSHOT = Object.freeze({ elements: [] });
 const noopSubscribe = () => () => {};
@@ -143,9 +144,76 @@ export default function ExportStudioModal({ isOpen, onClose, apiRef, filename = 
     } catch (error) { console.error(error); setStatusMessage("Failed to download SVG"); }
     finally { setBusy(false); }
   };
-  const handleCopyMarkdown = () => {
-    navigator.clipboard?.writeText(`![${filename}](./${filename}.png)`);
-    setStatusMessage("✓ Copied Markdown snippet!");
+  const blobToDataUri = (blob) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("Unable to encode image"));
+    reader.readAsDataURL(blob);
+  });
+  const getMarkdownModel = () => {
+    const data = getExportData();
+    if (!data?.elements.length) throw new Error("No elements to export");
+    const ids = new Set(data.elements.map((element) => element.id));
+    const graph = exportOnlySelected
+      ? { nodes: systemGraph.nodes.filter((node) => ids.has(node.id)), edges: systemGraph.edges.filter((edge) => ids.has(edge.from) && ids.has(edge.to)) }
+      : systemGraph;
+    return buildDiagramModel({ graph, elements: data.elements });
+  };
+  /** Self-contained Markdown: Base64 image + Mermaid + component/connection text. Never a relative file path. */
+  const buildSelfContainedMarkdown = async () => {
+    const model = getMarkdownModel();
+    let imageRef = "";
+    for (const attempt of scale === 1 ? [1] : [scale, 1]) { // retry at 1x when the data URI is too large to paste reliably
+      const uri = await blobToDataUri(await makePngAtScale(attempt));
+      if (uri.length <= MAX_EMBED_CHARS) { imageRef = uri; break; }
+    }
+    return { markdown: buildDiagramMarkdown({ title: filename, imageRef, model }), embedded: Boolean(imageRef) };
+  };
+  const makePngAtScale = async (value) => {
+    if (systemSvg) {
+      const canvas = await svgToCanvas(await getCombinedSystemSvg(), value);
+      return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Unable to encode PNG")), "image/png"));
+    }
+    const data = getExportData();
+    if (!data?.elements.length) throw new Error("No elements to export");
+    return exportToBlob({ elements: data.elements, appState: { ...data.appState, exportScale: value }, files: data.files, mimeType: "image/png" });
+  };
+  const saveBlob = (blob, name) => {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url; link.download = name; link.click();
+    URL.revokeObjectURL(url);
+  };
+  const embedNote = (embedded) => embedded ? "" : " Image was too large to embed, so the diagram is included as Mermaid + text; use the ZIP for the picture.";
+  const handleCopyMarkdown = async () => {
+    setBusy(true); setStatusMessage("Building Markdown…");
+    try {
+      const { markdown, embedded } = await buildSelfContainedMarkdown();
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard API not supported in this browser");
+      await navigator.clipboard.writeText(markdown);
+      setStatusMessage(`✓ Copied self-contained Markdown.${embedNote(embedded)}`);
+    } catch (error) { console.error(error); setStatusMessage(error.message === "Clipboard API not supported in this browser" || error.message === "No elements to export" ? error.message : "Failed to copy Markdown"); }
+    finally { setBusy(false); }
+  };
+  const handleDownloadMarkdown = async () => {
+    setBusy(true); setStatusMessage("Building Markdown…");
+    try {
+      const { markdown, embedded } = await buildSelfContainedMarkdown();
+      saveBlob(new Blob([markdown], { type: "text/markdown;charset=utf-8" }), `${safeBaseName(filename)}.md`);
+      setStatusMessage(`✓ Markdown (.md) downloaded.${embedNote(embedded)}`);
+    } catch (error) { console.error(error); setStatusMessage(error.message === "No elements to export" ? error.message : "Failed to download Markdown"); }
+    finally { setBusy(false); }
+  };
+  const handleDownloadMarkdownZip = async () => {
+    setBusy(true); setStatusMessage("Building package…");
+    try {
+      const model = getMarkdownModel();
+      const pngBytes = new Uint8Array(await (await makePng()).arrayBuffer());
+      const pkg = buildMarkdownPackage({ title: filename, pngBytes, model });
+      saveBlob(new Blob([pkg.zip], { type: "application/zip" }), pkg.zipName);
+      setStatusMessage("✓ Markdown package (.zip) downloaded — import it in Notion via Import → Markdown & CSV.");
+    } catch (error) { console.error(error); setStatusMessage(error.message === "No elements to export" ? error.message : "Failed to download Markdown package"); }
+    finally { setBusy(false); }
   };
 
   return (
@@ -166,7 +234,9 @@ export default function ExportStudioModal({ isOpen, onClose, apiRef, filename = 
           {systemSvg && <div className="sketchizi-export-control-group"><label className="sketchizi-export-label">Diagram preview</label><div className="sketchizi-system-export-preview" style={{ background: bgMode === "transparent" ? "repeating-conic-gradient(#ddd 0% 25%, #fff 0% 50%) 50% / 16px 16px" : bgMode === "dark" ? "#12141c" : "#fff" }} dangerouslySetInnerHTML={{ __html: systemSvg }} /></div>}
           <div className="sketchizi-export-control-group"><label className="sketchizi-export-checkbox-label"><input type="checkbox" checked={exportOnlySelected} onChange={(event) => setExportOnlySelected(event.target.checked)} /><span>Export selected elements only</span></label></div>
           <div className="sketchizi-export-primary-action"><button type="button" className="sketchizi-export-copy-btn" onClick={handleCopyToClipboard} disabled={busy}><span>Copy Image to Clipboard</span></button></div>
-          <div className="sketchizi-export-downloads-row"><button type="button" className="sketchizi-export-sub-btn" onClick={handleDownloadPng} disabled={busy}>Download PNG</button><button type="button" className="sketchizi-export-sub-btn" onClick={handleDownloadSvg} disabled={busy}>Download SVG</button><button type="button" className="sketchizi-export-sub-btn" onClick={handleCopyMarkdown}>Copy Markdown</button></div>
+          <div className="sketchizi-export-downloads-row"><button type="button" className="sketchizi-export-sub-btn" onClick={handleDownloadPng} disabled={busy}>Download PNG</button><button type="button" className="sketchizi-export-sub-btn" onClick={handleDownloadSvg} disabled={busy}>Download SVG</button></div>
+          <div className="sketchizi-export-control-group"><label className="sketchizi-export-label">Markdown (not an image export)</label></div>
+          <div className="sketchizi-export-downloads-row"><button type="button" className="sketchizi-export-sub-btn" onClick={handleCopyMarkdown} disabled={busy} title="Copies the full Markdown (embedded image + Mermaid + text) to the clipboard">Copy as Markdown</button><button type="button" className="sketchizi-export-sub-btn" onClick={handleDownloadMarkdown} disabled={busy} title="Self-contained .md file">Download .md</button><button type="button" className="sketchizi-export-sub-btn" onClick={handleDownloadMarkdownZip} disabled={busy} title=".md + image in a ZIP, for Notion Import">Download .zip</button></div>
           {statusMessage && <div className="sketchizi-export-status" role="status">{statusMessage}</div>}
         </div>
       </section>

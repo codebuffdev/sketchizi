@@ -4,7 +4,8 @@
 // the whole list round-trips to ordinary Markdown through blocksFromMarkdown / blocksToMarkdown. That Markdown
 // string is what is stored on the tab, so files stay portable and the Source toggle is just a different view.
 
-import { parseMarkdownBlocks } from "./markdownDocModel.js";
+import { colorMarkdown, parseMarkdownBlocks } from "./markdownDocModel.js";
+import { imageToMarkdown, parseImageLine } from "./markdownImages.js";
 
 let counter = 0;
 export const newBlockId = () => `b${Date.now().toString(36)}${(counter += 1).toString(36)}`;
@@ -20,6 +21,7 @@ export function makeBlock(type, props = {}) {
     case "quote": return { id, type, md: props.md || "" };
     case "code": return { id, type, lang: props.lang || "", code: props.code || "" };
     case "hr": return { id, type };
+    case "image": return { id, type, src: props.src || "", alt: props.alt || "", width: props.width || null };
     case "table": return {
       id, type,
       header: props.header || ["", ""], align: props.align || [], rows: props.rows || [["", ""]],
@@ -33,7 +35,7 @@ export function ensureBlocks(blocks) {
   const list = Array.isArray(blocks) ? blocks.filter(Boolean) : [];
   if (!list.length) return [makeBlock("paragraph")];
   const last = list[list.length - 1];
-  return last.type === "code" || last.type === "hr" || last.type === "table" ? [...list, makeBlock("paragraph")] : list;
+  return last.type === "code" || last.type === "hr" || last.type === "table" || last.type === "image" ? [...list, makeBlock("paragraph")] : list;
 }
 
 /* ------------------------------------------------------------------ markdown <-> blocks */
@@ -44,8 +46,10 @@ export function blocksFromMarkdown(text) {
   const out = [];
   for (const b of parseMarkdownBlocks(source)) {
     if (b.type === "heading") out.push(makeBlock("heading", { level: b.level, md: b.text }));
-    else if (b.type === "paragraph") out.push(makeBlock("paragraph", { md: b.text }));
-    else if (b.type === "hr") out.push(makeBlock("hr"));
+    else if (b.type === "paragraph") {
+      const image = parseImageLine(b.text); // a line that is only an image becomes an image block
+      out.push(image ? makeBlock("image", image) : makeBlock("paragraph", { md: b.text }));
+    } else if (b.type === "hr") out.push(makeBlock("hr"));
     else if (b.type === "code" || b.type === "mermaid") out.push(makeBlock("code", { lang: b.lang, code: b.code }));
     else if (b.type === "table") {
       const width = b.header.length;
@@ -102,6 +106,7 @@ export function blocksToMarkdown(blocks) {
       const fence = b.code.includes("```") ? "~~~" : "```";
       text = `${fence}${b.lang}\n${b.code}\n${fence}`;
     } else if (b.type === "hr") text = "---";
+    else if (b.type === "image") { if (!b.src) continue; text = imageToMarkdown(b); }
     else if (b.type === "table") {
       const sep = b.header.map((_, c) => ({ center: ":---:", right: "---:", left: ":---" }[b.align[c]] || "---"));
       text = [tableRow(b.header), tableRow(sep), ...b.rows.map((r) => tableRow(b.header.map((_, c) => r[c] ?? "")))].join("\n");
@@ -163,6 +168,7 @@ export function convertBlock(blocks, id, spec) {
   switch (spec.type) {
     case "code": next = makeBlock("code", { id, lang: spec.lang ?? "", code: spec.code ?? text }); break;
     case "hr": next = makeBlock("hr", { id }); break;
+    case "image": next = makeBlock("image", { id, src: spec.src, alt: spec.alt, width: spec.width }); break;
     case "table": next = makeBlock("table", { id }); break;
     case "heading": next = makeBlock("heading", { id, level: spec.level || 1, md: text }); break;
     case "li": next = makeBlock("li", { id, ordered: spec.ordered, number: spec.number, checked: spec.checked ?? null, depth: old.type === "li" ? old.depth : 0, md: text }); break;
@@ -278,6 +284,34 @@ export function mergeRange(blocks, startId, endId, before, after) {
   if (!isTextBlock(startBlock) || !isTextBlock(blocks[e])) return null;
   const list = [...blocks.slice(0, s), { ...startBlock, md: before + after }, ...blocks.slice(e + 1)];
   return { blocks: ensureBlocks(list), focus: { key: startId, pos: "keep" } };
+}
+
+/**
+ * Deletes everything from `startId` to `endId` (inclusive of both ends' selected parts). Text blocks at the ends keep
+ * their unselected head / tail and are joined; a divider, image, table or code block at an end goes entirely.
+ * `head` / `tail` are the Markdown left of the selection start / right of the selection end; `caret` is where the caret lands.
+ */
+export function removeBlockRange(blocks, startId, endId, head, tail, { startText, endText, caret = 0 } = {}) {
+  const s = indexOfId(blocks, startId);
+  const e = indexOfId(blocks, endId);
+  if (s < 0 || e < 0 || e <= s) return null;
+  const keep = [];
+  let focus = null;
+  if (startText && endText) { keep.push({ ...blocks[s], md: head + tail }); focus = { key: startId, pos: caret }; }
+  else if (startText) { keep.push({ ...blocks[s], md: head }); focus = { key: startId, pos: caret }; }
+  else if (endText) { keep.push({ ...blocks[e], md: tail }); focus = { key: endId, pos: "start" }; }
+  const list = ensureBlocks([...blocks.slice(0, s), ...keep, ...blocks.slice(e + 1)]);
+  return { blocks: list, focus: focus || { key: list[Math.min(s, list.length - 1)].id, pos: "start" } };
+}
+
+/** Colours every text block (and table cell) at once - what "select all, then pick a colour" does. */
+export function colorAllBlocks(blocks, patch) {
+  const paint = (md) => colorMarkdown(md, patch);
+  return blocks.map((b) => {
+    if (isTextBlock(b)) return { ...b, md: paint(b.md) };
+    if (b.type === "table") return { ...b, header: b.header.map(paint), rows: b.rows.map((r) => r.map(paint)) };
+    return b;
+  });
 }
 
 /* ------------------------------------------------------------------ tables */
