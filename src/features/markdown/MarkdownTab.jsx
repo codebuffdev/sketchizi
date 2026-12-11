@@ -1,16 +1,21 @@
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { createElement, memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  continueListOnEnter, documentStats, extractOutline, insertBlock, insertLink, markdownFileName, normalizeMarkdownDoc,
-  parseInlineNodes, parseMarkdownBlocks, sanitizeUrl, setHeadingLevel, slugify, toggleLinePrefix, toggleTaskAtLine, withMarkdownText,
-  withMarkdownViewMode, wrapSelection,
+  continueListOnEnter, documentStats, extractOutline, inlineToPlainText, markdownFileName, normalizeMarkdownDoc, parseInlineNodes,
+  parseMarkdownBlocks, sanitizeUrl, slugify, withMarkdownText,
 } from "./markdownDocModel.js";
+import {
+  addTableColumn, addTableRow, backspaceAtStart, blocksFromMarkdown, blocksToMarkdown, convertBlock, detectBlockShortcut, detectEnterShortcut,
+  detectTaskShortcut, ensureBlocks, indentListItem, insertAfter, isTextBlock, listLabels, makeBlock, mergeNext, mergeRange, outlineFromBlocks,
+  pasteBlocks, removeBlock, removeTableColumn, removeTableRow, replaceBlock, splitBlock, updateTableCell,
+} from "./markdownBlocksModel.js";
+import {
+  applyInlineFormat, caretInfo, caretOnEdgeLine, domToMarkdown, inlineToHtml, mdAfterPoint, mdBeforePoint, setCaret, splitMdAtCaret, tryInlineShortcut,
+} from "./inlineEditing.js";
 import { renderMermaid } from "../canvas/markdownBox/mermaidRender.js";
-import { tokenizeCode } from "../canvas/codeBlock/codeTokenizer.js";
-import { languageForFilename } from "../canvas/codeBlock/codeLanguages.js";
-import { getCodeTheme, isItalicToken } from "../canvas/codeBlock/codeSyntaxTheme.js";
 import "./markdown-tab.css";
 
 const SAVE_DEBOUNCE_MS = 400;
+const HISTORY_LIMIT = 200;
 
 const Icon = ({ children, size = 16 }) => (
   <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
@@ -21,76 +26,43 @@ const ICONS = {
   strike: <><path d="M5 12h14" /><path d="M16.5 7.5C16 6 14.3 5 12 5c-2.6 0-4 1.2-4 3 0 1.4 1 2.2 3 2.8M8 16.5C8.6 18 10.2 19 12.3 19c2.5 0 4-1.2 4-3 0-.5-.1-.9-.3-1.2" /></>,
   code: <path d="m9 7-5 5 5 5M15 7l5 5-5 5" />,
   link: <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1" />,
-  quote: <path d="M6 7h4v4c0 3-1.5 5-4 6M14 7h4v4c0 3-1.5 5-4 6" />,
-  ul: <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />,
-  ol: <path d="M10 6h10M10 12h10M10 18h10M4 5.5 5 5v3M4 14.5c0-1 2-1 2 0 0 .8-2 1.5-2 2.5h2" />,
-  task: <><rect x="4" y="4" width="16" height="16" rx="3" /><path d="m8.5 12 2.5 2.5 4.5-5" /></>,
   table: <><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><path d="M3.5 10h17M3.5 15h17M9.5 4.5v15" /></>,
-  image: <><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><circle cx="9" cy="10" r="1.5" /><path d="m4 18 5-5 4 4 2.5-2.5L20 19" /></>,
   hr: <path d="M4 12h16" />,
   source: <path d="m8 8-4 4 4 4M16 8l4 4-4 4" />,
-  split: <><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><path d="M12 4.5v15" /></>,
-  preview: <><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="2.8" /></>,
   outline: <path d="M4 6h16M8 12h12M12 18h8" />,
   download: <><path d="M12 4v11M8 11l4 4 4-4" /><path d="M5 19h14" /></>,
   copy: <><rect x="8.5" y="8.5" width="11" height="11" rx="2" /><path d="M5.5 15.5v-9a2 2 0 0 1 2-2h9" /></>,
   fileCode: <><path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-10z" /><path d="M14 3.5v5h5" /></>,
+  undo: <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />,
+  redo: <path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" />,
 };
 
-/* ------------------------------------------------------------------ preview rendering */
+/* ------------------------------------------------------------------ block menu / slash menu */
 
-function Inline({ nodes }) {
-  return nodes.map((node, index) => {
-    switch (node.t) {
-      case "text": return node.text;
-      case "br": return <br key={index} />;
-      case "code": return <code key={index} className="mdt-inline-code">{node.text}</code>;
-      case "strong": return <strong key={index}><Inline nodes={node.children} /></strong>;
-      case "em": return <em key={index}><Inline nodes={node.children} /></em>;
-      case "del": return <del key={index}><Inline nodes={node.children} /></del>;
-      case "link": {
-        const href = sanitizeUrl(node.href);
-        if (!href) return <span key={index}><Inline nodes={node.children} /></span>;
-        const external = /^https?:/i.test(href);
-        return <a key={index} href={href} title={node.title || undefined} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}><Inline nodes={node.children} /></a>;
-      }
-      case "image": {
-        const src = sanitizeUrl(node.src, { image: true });
-        return src
-          ? <img key={index} className="mdt-img" src={src} alt={node.alt} title={node.title || undefined} loading="lazy" referrerPolicy="no-referrer" />
-          : <span key={index} className="mdt-img-blocked" title="Only http(s) and embedded images are shown">🖼 {node.alt || "image"}</span>;
-      }
-      default: return null;
-    }
-  });
-}
+const BLOCK_TYPES = [
+  { id: "text", label: "Text", hint: "Plain paragraph", spec: { type: "paragraph" }, words: "paragraph text plain" },
+  { id: "h1", label: "Heading 1", hint: "# ", spec: { type: "heading", level: 1 }, words: "heading title h1" },
+  { id: "h2", label: "Heading 2", hint: "## ", spec: { type: "heading", level: 2 }, words: "heading h2 subtitle" },
+  { id: "h3", label: "Heading 3", hint: "### ", spec: { type: "heading", level: 3 }, words: "heading h3" },
+  { id: "bullet", label: "Bulleted list", hint: "- ", spec: { type: "li", ordered: false, checked: null }, words: "bullet list ul unordered" },
+  { id: "number", label: "Numbered list", hint: "1. ", spec: { type: "li", ordered: true, number: 1, checked: null }, words: "number ordered list ol" },
+  { id: "todo", label: "To-do list", hint: "[] ", spec: { type: "li", ordered: false, checked: false }, words: "todo task checkbox check" },
+  { id: "quote", label: "Quote", hint: "> ", spec: { type: "quote" }, words: "quote blockquote callout" },
+];
+const SLASH_ITEMS = [
+  ...BLOCK_TYPES,
+  { id: "code", label: "Code block", hint: "```", spec: { type: "code", lang: "" }, words: "code snippet pre" },
+  { id: "mermaid", label: "Diagram", hint: "Mermaid", spec: { type: "code", lang: "mermaid", code: "graph TD\n  A[Start] --> B[Next]" }, words: "diagram mermaid flowchart chart" },
+  { id: "table", label: "Table", hint: "Rows & columns", spec: { type: "table" }, words: "table grid" },
+  { id: "hr", label: "Divider", hint: "---", spec: { type: "hr" }, words: "divider line hr separator rule" },
+  { id: "image", label: "Image", hint: "From a link", spec: null, words: "image picture photo img" },
+];
+const filterSlash = (query) => {
+  const q = String(query || "").trim().toLowerCase();
+  return q ? SLASH_ITEMS.filter((item) => item.label.toLowerCase().includes(q) || item.words.includes(q)) : SLASH_ITEMS;
+};
 
-const InlineText = ({ text }) => <Inline nodes={useMemo(() => parseInlineNodes(text), [text])} />;
-
-function CodeView({ code, lang, theme }) {
-  const [copied, setCopied] = useState(false);
-  const palette = getCodeTheme(theme);
-  const lines = useMemo(() => tokenizeCode(code, languageForFilename(`x.${lang || "txt"}`)), [code, lang]);
-  const copy = () => {
-    navigator.clipboard?.writeText(code).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1200); }).catch(() => {});
-  };
-  return (
-    <div className="mdt-code">
-      <div className="mdt-code-bar">
-        <span>{lang || "text"}</span>
-        <button type="button" onClick={copy} aria-label="Copy code">{copied ? "Copied" : "Copy"}</button>
-      </div>
-      <pre>
-        {lines.map((tokens, row) => (
-          <span key={row} className="mdt-code-line">
-            {tokens.map((token, i) => <span key={i} style={{ color: palette.tokens[token.type] || palette.tokens.plain, fontStyle: isItalicToken(token.type) ? "italic" : undefined }}>{token.text}</span>)}
-            {"\n"}
-          </span>
-        ))}
-      </pre>
-    </div>
-  );
-}
+/* ------------------------------------------------------------------ small views */
 
 function MermaidView({ code, theme }) {
   const [entry, setEntry] = useState(undefined);
@@ -101,72 +73,141 @@ function MermaidView({ code, theme }) {
     return () => { alive = false; };
   }, [code, theme]);
   if (entry) return <div className="mdt-mermaid" dangerouslySetInnerHTML={{ __html: entry.svg }} />;
+  return <div className="mdt-mermaid mdt-mermaid-fallback">{entry === undefined ? "Rendering diagram…" : "Diagram could not be drawn. Check the syntax above."}</div>;
+}
+
+/**
+ * One editable text run. Content lives in the DOM while you type (so the caret never jumps); React only rewrites
+ * the DOM when the stored Markdown differs from what the DOM already says (type change, undo, merge...).
+ */
+function Editable({ md, tag = "div", className, placeholder, regKey, registry, onMd, onKey, onPaste, onFocus }) {
+  const elRef = useRef(null);
+  const setRef = useCallback((el) => {
+    if (el) { elRef.current = el; registry.set(regKey, el); }
+    else { if (registry.get(regKey) === elRef.current) registry.delete(regKey); elRef.current = null; }
+  }, [regKey, registry]);
+
+  useLayoutEffect(() => {
+    const el = elRef.current;
+    if (el && domToMarkdown(el) !== md) el.innerHTML = inlineToHtml(md);
+  }, [md]);
+
+  const handleInput = () => {
+    const el = elRef.current;
+    if (!el) return;
+    tryInlineShortcut(el);
+    const value = domToMarkdown(el);
+    // A browser leaves a stray <br> in an emptied block, which would hide the placeholder.
+    if (!value && el.innerHTML && !el.querySelector("img")) el.innerHTML = "";
+    onMd(value, el);
+  };
+  const handlePaste = (event) => {
+    if (onPaste) { onPaste(event, elRef.current); return; }
+    event.preventDefault();
+    const text = event.clipboardData.getData("text/plain").replace(/\s*\n\s*/g, " ");
+    if (text) document.execCommand("insertText", false, text);
+  };
+  const handleClick = (event) => {
+    const anchor = event.target.closest?.("a");
+    if (anchor && (event.metaKey || event.ctrlKey)) { event.preventDefault(); window.open(anchor.href, "_blank", "noopener,noreferrer"); }
+  };
+
+  return createElement(tag, {
+    ref: setRef, className, contentEditable: true, suppressContentEditableWarning: true, spellCheck: true, role: "textbox", "aria-multiline": true,
+    "data-placeholder": placeholder, onInput: handleInput, onFocus, onClick: handleClick,
+    onKeyDown: (event) => onKey?.(event, elRef.current), onPaste: handlePaste,
+  });
+}
+
+function CodeBlock({ block, ops, registry, theme }) {
+  const areaRef = useRef(null);
+  const [copied, setCopied] = useState(false);
+  const setRef = useCallback((el) => {
+    if (el) { areaRef.current = el; registry.set(block.id, el); }
+    else { if (registry.get(block.id) === areaRef.current) registry.delete(block.id); areaRef.current = null; }
+  }, [block.id, registry]);
+  useLayoutEffect(() => {
+    const area = areaRef.current;
+    if (area) { area.style.height = "auto"; area.style.height = `${area.scrollHeight}px`; }
+  }, [block.code]);
+  const copy = () => navigator.clipboard?.writeText(block.code).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1200); }).catch(() => {});
   return (
-    <div className="mdt-mermaid mdt-mermaid-fallback">
-      <CodeView code={code} lang="mermaid" theme={theme} />
-      <span>{entry === undefined ? "Rendering diagram…" : "Diagram could not be drawn, showing source"}</span>
+    <div className="mdb mdb-codeblock" data-block-id={block.id}>
+      <div className="mdt-code-bar">
+        <input className="mdb-lang" value={block.lang} placeholder="language" spellCheck={false} aria-label="Code language" onChange={(e) => ops.setCode(block.id, { lang: e.target.value.trim().toLowerCase() })} onFocus={() => ops.focus(block.id)} />
+        <button type="button" onClick={copy} aria-label="Copy code">{copied ? "Copied" : "Copy"}</button>
+      </div>
+      <textarea
+        ref={setRef} className="mdb-code-text" value={block.code} rows={1} spellCheck={false} placeholder="Write code…" aria-label="Code"
+        onChange={(e) => ops.setCode(block.id, { code: e.target.value })} onKeyDown={(e) => ops.codeKey(e, block, e.currentTarget)} onFocus={() => ops.focus(block.id)}
+      />
+      {block.lang === "mermaid" && block.code.trim() && <MermaidView code={block.code} theme={theme} />}
     </div>
   );
 }
 
-function Blocks({ blocks, theme, headingIds, onToggleTask }) {
-  return blocks.map((block, index) => {
-    const key = `${block.line}-${index}`;
-    const common = { "data-line": block.line };
-    switch (block.type) {
-      case "heading": {
-        const Tag = `h${block.level}`;
-        return <Tag key={key} id={headingIds.get(block.line)} className="mdt-h" {...common}><InlineText text={block.text} /></Tag>;
-      }
-      case "paragraph": return <p key={key} {...common}><InlineText text={block.text} /></p>;
-      case "quote": return <blockquote key={key} {...common}><Blocks blocks={block.children} theme={theme} headingIds={headingIds} onToggleTask={onToggleTask} /></blockquote>;
-      case "hr": return <hr key={key} {...common} />;
-      case "code": return <div key={key} {...common}><CodeView code={block.code} lang={block.lang} theme={theme} /></div>;
-      case "mermaid": return <div key={key} {...common}><MermaidView code={block.code} theme={theme} /></div>;
-      case "table":
-        return (
-          <div key={key} className="mdt-table-wrap" {...common}>
-            <table>
-              <thead><tr>{block.header.map((cell, c) => <th key={c} style={{ textAlign: block.align[c] }}><InlineText text={cell} /></th>)}</tr></thead>
-              <tbody>{block.rows.map((row, r) => <tr key={r}>{block.header.map((_, c) => <td key={c} style={{ textAlign: block.align[c] }}><InlineText text={row[c] ?? ""} /></td>)}</tr>)}</tbody>
-            </table>
-          </div>
-        );
-      case "list": {
-        const counters = [];
-        return (
-          <ul key={key} className="mdt-list" {...common}>
-            {block.items.map((item, i) => {
-              let marker = null;
-              if (item.checked === null) {
-                if (item.ordered) {
-                  counters[item.depth] = (counters[item.depth] ?? item.number - 1) + 1;
-                  counters.length = item.depth + 1;
-                  marker = `${counters[item.depth]}.`;
-                } else { counters.length = Math.min(counters.length, item.depth); marker = item.depth % 2 ? "◦" : "•"; }
-              }
-              return (
-                <li key={i} data-line={item.line} data-done={item.checked ? "true" : undefined} style={{ marginLeft: item.depth * 22 }}>
-                  {item.checked !== null
-                    ? <input type="checkbox" checked={item.checked} onChange={() => onToggleTask(item.line)} aria-label={item.checked ? "Mark task not done" : "Mark task done"} />
-                    : <span className="mdt-marker" aria-hidden="true">{marker}</span>}
-                  <span className="mdt-li-text"><InlineText text={item.text} /></span>
-                </li>
-              );
-            })}
-          </ul>
-        );
-      }
-      default: return null;
-    }
-  });
+function TableBlock({ block, ops, registry }) {
+  const width = block.header.length;
+  const cell = (r, c, md, Tag) => (
+    <Tag key={c} style={{ textAlign: block.align[c] }}>
+      <Editable
+        md={md} className="mdb-edit mdb-cell" regKey={`${block.id}:${r}:${c}`} registry={registry} placeholder={r < 0 ? "Header" : ""}
+        onMd={(value) => ops.cell(block.id, r, c, value)} onKey={(e, el) => ops.cellKey(e, block, r, c, el)} onFocus={() => ops.focus(block.id)}
+      />
+    </Tag>
+  );
+  return (
+    <div className="mdb mdb-table" data-block-id={block.id}>
+      <div className="mdt-table-wrap">
+        <table>
+          <thead><tr>{block.header.map((h, c) => cell(-1, c, h, "th"))}</tr></thead>
+          <tbody>{block.rows.map((row, r) => <tr key={r}>{Array.from({ length: width }, (_, c) => cell(r, c, row[c] ?? "", "td"))}</tr>)}</tbody>
+        </table>
+      </div>
+      <div className="mdb-table-tools" role="toolbar" aria-label="Table tools">
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => ops.tableOp(block.id, "addRow")}>+ Row</button>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => ops.tableOp(block.id, "addCol")}>+ Column</button>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => ops.tableOp(block.id, "delRow")} disabled={block.rows.length < 2}>− Row</button>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => ops.tableOp(block.id, "delCol")} disabled={width < 2}>− Column</button>
+        <button type="button" className="is-danger" onMouseDown={(e) => e.preventDefault()} onClick={() => ops.tableOp(block.id, "delete")}>Delete table</button>
+      </div>
+    </div>
+  );
 }
 
-const Preview = memo(function Preview({ text, theme, onToggleTask }) {
-  const blocks = useMemo(() => parseMarkdownBlocks(text), [text]);
-  const headingIds = useMemo(() => new Map(extractOutline(text).map((h) => [h.line, h.id])), [text]);
-  if (!text.trim()) return <p className="mdt-empty">Nothing to preview yet. Start typing Markdown.</p>;
-  return <Blocks blocks={blocks} theme={theme} headingIds={headingIds} onToggleTask={onToggleTask} />;
+const BlockView = memo(function BlockView({ block, label, ops, registry, theme }) {
+  const text = (extra) => ({
+    md: block.md, registry, regKey: block.id,
+    onMd: (value, el) => ops.onMd(block.id, value, el), onKey: (e, el) => ops.key(e, block, el),
+    onPaste: (e, el) => ops.paste(e, block, el), onFocus: () => ops.focus(block.id), ...extra,
+  });
+  switch (block.type) {
+    case "heading":
+      return <div className="mdb" data-block-id={block.id}><Editable {...text({ tag: `h${block.level}`, className: "mdb-edit mdt-h", placeholder: `Heading ${block.level}` })} /></div>;
+    case "li":
+      return (
+        <div className="mdb mdb-li" data-block-id={block.id} data-done={block.checked ? "true" : undefined} style={{ paddingLeft: block.depth * 24 }}>
+          {block.checked !== null
+            ? <input type="checkbox" checked={block.checked} onChange={() => ops.toggleTask(block.id)} aria-label={block.checked ? "Mark not done" : "Mark done"} />
+            : <span className="mdt-marker" aria-hidden="true">{label}</span>}
+          <Editable {...text({ className: "mdb-edit mdb-li-text", placeholder: "List item" })} />
+        </div>
+      );
+    case "quote":
+      return <div className="mdb mdb-quote" data-block-id={block.id}><Editable {...text({ className: "mdb-edit", placeholder: "Quote" })} /></div>;
+    case "hr":
+      return (
+        <div
+          className="mdb mdb-hr" data-block-id={block.id} tabIndex={0} role="separator"
+          ref={(el) => { if (el) registry.set(block.id, el); else registry.delete(block.id); }}
+          onKeyDown={(e) => ops.hrKey(e, block)} onFocus={() => ops.focus(block.id)}
+        ><hr /></div>
+      );
+    case "code": return <CodeBlock block={block} ops={ops} registry={registry} theme={theme} />;
+    case "table": return <TableBlock block={block} ops={ops} registry={registry} />;
+    default:
+      return <div className="mdb" data-block-id={block.id}><Editable {...text({ className: "mdb-edit mdb-p", placeholder: "Type '/' for commands" })} /></div>;
+  }
 });
 
 /* ------------------------------------------------------------------ export helpers */
@@ -214,213 +255,512 @@ function downloadText(filename, text, mime) {
 
 /* ------------------------------------------------------------------ main component */
 
-const MODES = [
-  { id: "source", label: "Source", icon: ICONS.source, key: "1" },
-  { id: "split", label: "Split", icon: ICONS.split, key: "2" },
-  { id: "preview", label: "Preview", icon: ICONS.preview, key: "3" },
-];
-
-const TOOLS = [
-  { id: "bold", label: "Bold (Ctrl/Cmd+B)", icon: ICONS.bold },
-  { id: "italic", label: "Italic (Ctrl/Cmd+I)", icon: ICONS.italic },
-  { id: "strike", label: "Strikethrough", icon: ICONS.strike },
-  { id: "code", label: "Inline code", icon: ICONS.code },
-  { id: "link", label: "Link (Ctrl/Cmd+K)", icon: ICONS.link },
-  "sep",
-  { id: "quote", label: "Quote", icon: ICONS.quote },
-  { id: "ul", label: "Bulleted list", icon: ICONS.ul },
-  { id: "ol", label: "Numbered list", icon: ICONS.ol },
-  { id: "task", label: "Task list", icon: ICONS.task },
-  "sep",
-  { id: "table", label: "Table", icon: ICONS.table },
-  { id: "image", label: "Image", icon: ICONS.image },
-  { id: "codeblock", label: "Code block", icon: ICONS.fileCode },
-  { id: "hr", label: "Divider", icon: ICONS.hr },
-];
+const plainOf = (md) => inlineToPlainText(parseInlineNodes(md));
 
 function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageLabel = "This device", onChange }) {
-  const [doc, setDoc] = useState(() => normalizeMarkdownDoc(docProp));
+  const [init] = useState(() => {
+    const d = normalizeMarkdownDoc(docProp);
+    return { d, blocks: blocksFromMarkdown(d.text) };
+  });
+  const [mode, setMode] = useState(init.d.viewMode);
+  const [blocks, setBlocks] = useState(init.blocks);
+  const [sourceText, setSourceText] = useState(init.d.text);
   const [outlineOpen, setOutlineOpen] = useState(true);
-  const [headingMenu, setHeadingMenu] = useState(false);
+  const [activeId, setActiveId] = useState(null);
+  const [menu, setMenu] = useState(false);
+  const [slash, setSlash] = useState(null);
   const [toast, setToast] = useState("");
-  const textareaRef = useRef(null);
-  const previewRef = useRef(null);
-  const docRef = useRef(doc);
+
+  const docRef = useRef(init.d);
+  const blocksRef = useRef(init.blocks);
+  const modeRef = useRef(init.d.viewMode);
+  const registry = useRef(new Map()).current;
+  const rootRef = useRef(null);
   const timerRef = useRef(null);
-  const syncingRef = useRef(null);
+  const undoRef = useRef([]);
+  const redoRef = useRef([]);
+  const lastTypeRef = useRef(0);
+  const pendingFocus = useRef(null);
+  const activeIdRef = useRef(null);
+  const slashRef = useRef(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  slashRef.current = slash;
   const theme = isDarkTheme ? "dark" : "light";
 
-  // Push edits up (debounced) so the tab, local storage and cloud session all see them.
-  const commit = useCallback((next) => {
-    docRef.current = next;
-    setDoc(next);
+  const flushSave = useCallback(() => {
+    if (timerRef.current) { window.clearTimeout(timerRef.current); timerRef.current = null; onChangeRef.current?.(docRef.current); }
+  }, []);
+  const queueSave = useCallback((text) => {
+    docRef.current = withMarkdownText(docRef.current, text);
     if (timerRef.current) window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => { timerRef.current = null; onChangeRef.current?.(docRef.current); }, SAVE_DEBOUNCE_MS);
   }, []);
-  useEffect(() => () => {
-    if (timerRef.current) { window.clearTimeout(timerRef.current); onChangeRef.current?.(docRef.current); }
-  }, []);
-
-  const deferredText = useDeferredValue(doc.text);
-  const outline = useMemo(() => extractOutline(deferredText), [deferredText]);
-  const stats = useMemo(() => documentStats(deferredText), [deferredText]);
-  const showSource = doc.viewMode !== "preview";
-  const showPreview = doc.viewMode !== "source";
+  useEffect(() => flushSave, [flushSave]);
 
   const flash = useCallback((message) => { setToast(message); window.setTimeout(() => setToast(""), 1600); }, []);
 
-  const applyEdit = useCallback((result) => {
-    if (!result) return;
-    commit(withMarkdownText(docRef.current, result.value));
-    window.requestAnimationFrame(() => {
-      const el = textareaRef.current;
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(result.start, result.end ?? result.start);
-    });
-  }, [commit]);
-
-  const runTool = useCallback((id) => {
-    const el = textareaRef.current;
-    if (!el) return;
-    if (docRef.current.viewMode === "preview") commit(withMarkdownViewMode(docRef.current, "split"));
-    const { value, selectionStart: s, selectionEnd: e } = el;
-    switch (id) {
-      case "bold": return applyEdit(wrapSelection(value, s, e, "**"));
-      case "italic": return applyEdit(wrapSelection(value, s, e, "*"));
-      case "strike": return applyEdit(wrapSelection(value, s, e, "~~"));
-      case "code": return applyEdit(wrapSelection(value, s, e, "`", "`", "code"));
-      case "link": return applyEdit(insertLink(value, s, e));
-      case "quote": return applyEdit(toggleLinePrefix(value, s, e, "> "));
-      case "ul": return applyEdit(toggleLinePrefix(value, s, e, "- "));
-      case "ol": return applyEdit(toggleLinePrefix(value, s, e, "", { numbered: true }));
-      case "task": return applyEdit(toggleLinePrefix(value, s, e, "- [ ] "));
-      case "hr": return applyEdit(insertBlock(value, s, e, "---\n"));
-      case "image": return applyEdit(insertBlock(value, s, e, "![alt text](https://)", [2, 10]));
-      case "codeblock": return applyEdit(insertBlock(value, s, e, "```js\ncode\n```\n", [6, 10]));
-      case "table": return applyEdit(insertBlock(value, s, e, "| Column A | Column B |\n| --- | --- |\n| Cell | Cell |\n", [2, 10]));
-      default: return null;
-    }
-  }, [applyEdit, commit]);
-
-  const setMode = useCallback((mode) => commit(withMarkdownViewMode(docRef.current, mode)), [commit]);
-
-  const onKeyDown = (event) => {
-    const mod = event.ctrlKey || event.metaKey;
-    const el = event.currentTarget;
-    if (mod && !event.shiftKey && !event.altKey) {
-      const k = event.key.toLowerCase();
-      if (k === "b") { event.preventDefault(); return runTool("bold"); }
-      if (k === "i") { event.preventDefault(); return runTool("italic"); }
-      if (k === "k") { event.preventDefault(); return runTool("link"); }
-    }
-    if (event.key === "Tab" && !mod) {
-      event.preventDefault();
-      const { value, selectionStart: s, selectionEnd: e } = el;
-      const lineStart = value.lastIndexOf("\n", s - 1) + 1;
-      const inList = /^\s*([-*+]|\d+[.)])\s/.test(value.slice(lineStart, value.indexOf("\n", s) === -1 ? value.length : value.indexOf("\n", s)));
-      if (event.shiftKey || inList) {
-        const nl = value.indexOf("\n", e);
-        const block = value.slice(lineStart, nl === -1 ? value.length : nl).split("\n");
-        const out = block.map((l) => (event.shiftKey ? l.replace(/^( {1,2}|\t)/, "") : `  ${l}`));
-        const text = out.join("\n");
-        return applyEdit({ value: value.slice(0, lineStart) + text + value.slice(nl === -1 ? value.length : nl), start: lineStart, end: lineStart + text.length });
+  /** Every change goes through here: history, state, pending caret, debounced save. */
+  const apply = useCallback((next, { record = "struct", focus } = {}) => {
+    const list = ensureBlocks(next);
+    if (record) {
+      const typing = record === "type";
+      const now = Date.now();
+      if (!(typing && lastTypeRef.current && now - lastTypeRef.current < 700)) {
+        undoRef.current.push(blocksRef.current);
+        if (undoRef.current.length > HISTORY_LIMIT) undoRef.current.shift();
+        redoRef.current = [];
       }
-      return applyEdit({ value: `${value.slice(0, s)}  ${value.slice(e)}`, start: s + 2, end: s + 2 });
+      lastTypeRef.current = typing ? now : 0;
     }
-    if (event.key === "Enter" && !mod && !event.shiftKey && el.selectionStart === el.selectionEnd) {
-      const result = continueListOnEnter(el.value, el.selectionStart);
-      if (result) { event.preventDefault(); applyEdit({ value: result.value, start: result.caret, end: result.caret }); }
+    blocksRef.current = list;
+    setBlocks(list);
+    if (focus) pendingFocus.current = focus;
+    queueSave(blocksToMarkdown(list));
+  }, [queueSave]);
+
+  useEffect(() => {
+    const request = pendingFocus.current;
+    if (!request) return;
+    pendingFocus.current = null;
+    const el = registry.get(request.key);
+    if (el) setCaret(el, request.pos);
+  });
+
+  const focusKey = useCallback((key, pos) => {
+    const el = registry.get(key);
+    if (el) setCaret(el, pos); else pendingFocus.current = { key, pos };
+  }, [registry]);
+
+  const timeTravel = useCallback((from, to) => {
+    const target = from.current.pop();
+    if (!target) return;
+    to.current.push(blocksRef.current);
+    blocksRef.current = target;
+    lastTypeRef.current = 0;
+    setBlocks(target);
+    queueSave(blocksToMarkdown(target));
+    const keep = activeIdRef.current;
+    if (keep && target.some((b) => b.id === keep)) pendingFocus.current = { key: keep, pos: "end" };
+  }, [queueSave]);
+  const undo = useCallback(() => timeTravel(undoRef, redoRef), [timeTravel]);
+  const redo = useCallback(() => timeTravel(redoRef, undoRef), [timeTravel]);
+
+  const find = (id) => blocksRef.current.find((b) => b.id === id);
+  const indexOf = (id) => blocksRef.current.findIndex((b) => b.id === id);
+  const run = (res) => { if (res) apply(res.blocks, { focus: res.focus }); };
+
+  /** Turns the block `id` into `spec`, then puts the caret where you would expect to keep typing. */
+  const convertTo = (id, spec, { md } = {}) => {
+    const next = convertBlock(blocksRef.current, id, md === undefined ? spec : { ...spec, md });
+    const i = next.findIndex((b) => b.id === id);
+    let key = id;
+    let pos = md === undefined ? "end" : "start";
+    if (spec.type === "table") { key = `${id}:-1:0`; pos = "start"; }
+    else if (spec.type === "hr") { key = next[i + 1]?.id ?? id; pos = "start"; }
+    else if (spec.type === "code") pos = "start";
+    apply(next, { focus: { key, pos } });
+  };
+
+  /** Inserts a table / divider / code block / diagram at the caret (replacing an empty paragraph). */
+  const insertSpec = (spec) => {
+    const id = activeIdRef.current && find(activeIdRef.current) ? activeIdRef.current : blocksRef.current[blocksRef.current.length - 1].id;
+    const b = find(id);
+    if (b && b.type === "paragraph" && !b.md) { convertTo(id, spec, { md: "" }); return; }
+    const made = makeBlock(spec.type, spec);
+    const extra = spec.type === "hr" ? [makeBlock("paragraph")] : [];
+    const focusKey = spec.type === "table" ? `${made.id}:-1:0` : spec.type === "hr" ? extra[0].id : made.id;
+    apply(insertAfter(blocksRef.current, id, [made, ...extra]), { focus: { key: focusKey, pos: "start" } });
+  };
+
+  const chooseSlash = (item) => {
+    const open = slashRef.current;
+    setSlash(null);
+    if (!open) return;
+    if (item.id === "image") {
+      const url = window.prompt("Image URL", "https://");
+      const safe = url && sanitizeUrl(url, { image: true });
+      apply(replaceBlock(blocksRef.current, open.id, { md: safe ? `![](${safe})` : "" }), { focus: { key: open.id, pos: "end" } });
+      return;
+    }
+    convertTo(open.id, item.spec, { md: "" });
+  };
+
+  /* ---- per-block operations (identity-stable; closures read refs, so they never go stale) ---- */
+  const ops = useRef({}).current;
+  ops.focus = (id) => { activeIdRef.current = id; setActiveId(id); };
+
+  ops.onMd = (id, md, el) => {
+    const cur = find(id);
+    if (!cur) return;
+    if (cur.type === "paragraph") {
+      const shortcut = detectBlockShortcut(el.textContent);
+      if (shortcut) { setSlash(null); convertTo(id, shortcut, { md: "" }); return; }
+      const m = md.match(/^\/([\w ]{0,14})$/);
+      if (m) {
+        const r = el.getBoundingClientRect();
+        setSlash((s) => ({ id, query: m[1], x: r.left, y: r.bottom + 4, index: s && s.id === id && s.query === m[1] ? s.index : 0 }));
+      } else if (slashRef.current?.id === id) setSlash(null);
+    } else if (cur.type === "li" && cur.checked === null) {
+      const task = detectTaskShortcut(el.textContent);
+      if (task !== null) { apply(replaceBlock(blocksRef.current, id, { checked: task, md: "" }), { focus: { key: id, pos: "start" } }); return; }
+    }
+    if (md !== cur.md) apply(replaceBlock(blocksRef.current, id, { md }), { record: "type" });
+  };
+
+  const sibling = (id, dir) => {
+    const list = blocksRef.current;
+    const t = list[list.findIndex((b) => b.id === id) + dir];
+    if (!t) return;
+    const key = t.type === "table" ? `${t.id}:${dir > 0 ? -1 : t.rows.length - 1}:0` : t.id;
+    focusKey(key, dir > 0 ? "start" : "end");
+  };
+
+  ops.backspace = (block) => {
+    const i = indexOf(block.id);
+    const prev = blocksRef.current[i - 1];
+    const prevEl = prev && registry.get(prev.id);
+    const res = backspaceAtStart(blocksRef.current, block.id);
+    if (!res) return;
+    if (res.join && prevEl) res.focus = { key: res.join, pos: prevEl.textContent.length };
+    run(res);
+  };
+
+  ops.key = (e, block, el) => {
+    const open = slashRef.current;
+    if (open && open.id === block.id) {
+      const items = filterSlash(open.query);
+      if ((e.key === "ArrowDown" || e.key === "ArrowUp") && items.length) {
+        e.preventDefault();
+        const d = e.key === "ArrowDown" ? 1 : -1;
+        setSlash((s) => s && { ...s, index: (s.index + d + items.length) % items.length });
+        return;
+      }
+      if (e.key === "Enter" && items.length) { e.preventDefault(); chooseSlash(items[Math.min(open.index, items.length - 1)]); return; }
+      if (e.key === "Escape") { e.preventDefault(); setSlash(null); return; }
+    }
+    if (e.nativeEvent.isComposing) return;
+    const plain = !e.metaKey && !e.ctrlKey && !e.altKey;
+    const info = caretInfo(el);
+    if (e.key === "Enter" && e.shiftKey && plain === true && (block.type === "paragraph" || block.type === "quote")) {
+      e.preventDefault();
+      document.execCommand("insertLineBreak");
+      return;
+    }
+    if (e.key === "Enter" && plain) {
+      e.preventDefault();
+      if (block.type === "paragraph") {
+        const shortcut = detectEnterShortcut(el.textContent);
+        if (shortcut) { convertTo(block.id, shortcut, { md: "" }); return; }
+      }
+      const { before, after } = splitMdAtCaret(el);
+      run(splitBlock(blocksRef.current, block.id, before, after));
+      return;
+    }
+    if (e.key === "Backspace" && plain && info?.collapsed && info.atStart) { e.preventDefault(); ops.backspace(block); return; }
+    if (e.key === "Delete" && plain && info?.collapsed && info.atEnd) {
+      e.preventDefault();
+      const res = mergeNext(blocksRef.current, block.id);
+      if (res) { res.focus = { key: block.id, pos: el.textContent.length }; run(res); }
+      return;
+    }
+    if (e.key === "Tab" && block.type === "li") {
+      e.preventDefault();
+      apply(indentListItem(blocksRef.current, block.id, e.shiftKey ? -1 : 1), { focus: { key: block.id, pos: info?.atStart ? "start" : "end" } });
+      return;
+    }
+    if (!plain || e.shiftKey) return;
+    if (e.key === "ArrowUp" && info?.collapsed && caretOnEdgeLine(el, -1)) { e.preventDefault(); sibling(block.id, -1); }
+    else if (e.key === "ArrowDown" && info?.collapsed && caretOnEdgeLine(el, 1)) { e.preventDefault(); sibling(block.id, 1); }
+    else if (e.key === "ArrowLeft" && info?.collapsed && info.atStart) { e.preventDefault(); sibling(block.id, -1); }
+    else if (e.key === "ArrowRight" && info?.collapsed && info.atEnd) { e.preventDefault(); sibling(block.id, 1); }
+  };
+
+  ops.paste = (e, block, el) => {
+    e.preventDefault();
+    const text = e.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n");
+    if (!text) return;
+    const parsed = blocksFromMarkdown(text);
+    const simple = !text.includes("\n") && parsed.length === 1 && parsed[0].type === "paragraph";
+    if (simple) { document.execCommand("insertText", false, text); return; }
+    const { before, after } = splitMdAtCaret(el);
+    run(pasteBlocks(blocksRef.current, block.id, before, after, text));
+  };
+
+  ops.toggleTask = (id) => {
+    const b = find(id);
+    if (b) apply(replaceBlock(blocksRef.current, id, { checked: !b.checked }));
+  };
+  ops.setCode = (id, patch) => apply(replaceBlock(blocksRef.current, id, patch), { record: "type" });
+
+  ops.codeKey = (e, block, area) => {
+    const plain = !e.metaKey && !e.ctrlKey && !e.altKey;
+    if (e.key === "Tab" && !e.shiftKey) {
+      e.preventDefault();
+      area.setRangeText("  ", area.selectionStart, area.selectionEnd, "end");
+      ops.setCode(block.id, { code: area.value });
+    } else if (e.key === "Backspace" && !area.value && plain) {
+      e.preventDefault();
+      convertTo(block.id, { type: "paragraph" }, { md: "" });
+    } else if (e.key === "ArrowUp" && plain && area.selectionStart === 0 && area.selectionEnd === 0) { e.preventDefault(); sibling(block.id, -1); }
+    else if (e.key === "ArrowDown" && plain && area.selectionStart === area.value.length) { e.preventDefault(); sibling(block.id, 1); }
+    else if (e.key === "Escape" || (e.key === "Enter" && (e.metaKey || e.ctrlKey))) { e.preventDefault(); sibling(block.id, 1); }
+  };
+
+  ops.hrKey = (e, block) => {
+    if (e.key === "Backspace" || e.key === "Delete") {
+      e.preventDefault();
+      const prev = blocksRef.current[indexOf(block.id) - 1];
+      apply(removeBlock(blocksRef.current, block.id), { focus: { key: prev?.id ?? blocksRef.current[0].id, pos: "end" } });
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const fresh = makeBlock("paragraph");
+      apply(insertAfter(blocksRef.current, block.id, [fresh]), { focus: { key: fresh.id, pos: "start" } });
+    } else if (e.key === "ArrowUp") { e.preventDefault(); sibling(block.id, -1); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); sibling(block.id, 1); }
+  };
+
+  ops.cell = (id, r, c, md) => apply(updateTableCell(blocksRef.current, id, r, c, md), { record: "type" });
+  ops.cellKey = (e, block, r, c, el) => {
+    if (e.nativeEvent.isComposing) return;
+    const width = block.header.length;
+    const last = block.rows.length - 1;
+    const go = (row, col) => focusKey(`${block.id}:${row}:${col}`, "end");
+    const addRowThen = (col) => apply(addTableRow(blocksRef.current, block.id), { focus: { key: `${block.id}:${last + 1}:${col}`, pos: "start" } });
+    if (e.key === "Tab") {
+      e.preventDefault();
+      if (e.shiftKey) { if (c > 0) go(r, c - 1); else if (r > -1) go(r - 1, width - 1); else sibling(block.id, -1); }
+      else if (c < width - 1) go(r, c + 1);
+      else if (r < last) go(r + 1, 0);
+      else addRowThen(0);
+    } else if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      if (r < last) go(r + 1, c); else addRowThen(c);
+    } else if (e.key === "ArrowUp" && !e.shiftKey && caretOnEdgeLine(el, -1)) {
+      e.preventDefault();
+      if (r > -1) go(r - 1, c); else sibling(block.id, -1);
+    } else if (e.key === "ArrowDown" && !e.shiftKey && caretOnEdgeLine(el, 1)) {
+      e.preventDefault();
+      if (r < last) go(r + 1, c); else sibling(block.id, 1);
+    }
+  };
+  ops.tableOp = (id, op) => {
+    const b = find(id);
+    if (!b) return;
+    const list = blocksRef.current;
+    if (op === "addRow") apply(addTableRow(list, id), { focus: { key: `${id}:${b.rows.length}:0`, pos: "start" } });
+    else if (op === "addCol") apply(addTableColumn(list, id), { focus: { key: `${id}:-1:${b.header.length}`, pos: "start" } });
+    else if (op === "delRow") apply(removeTableRow(list, id, b.rows.length - 1));
+    else if (op === "delCol") apply(removeTableColumn(list, id, b.header.length - 1));
+    else if (op === "delete") {
+      const prev = list[list.findIndex((x) => x.id === id) - 1];
+      apply(removeBlock(list, id), { focus: { key: prev?.id ?? list[0].id, pos: "end" } });
     }
   };
 
-  // Mode shortcuts work from anywhere in the tab while it is the active surface.
+  /* ---- selection that spans several blocks ---- */
+  const crossSelection = () => {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || sel.isCollapsed || !rootRef.current) return null;
+    const range = sel.getRangeAt(0);
+    const owner = (n) => (n.nodeType === 1 ? n : n.parentElement)?.closest("[data-block-id]");
+    const a = owner(range.startContainer);
+    const b = owner(range.endContainer);
+    if (!a || !b || a === b || !rootRef.current.contains(a) || !rootRef.current.contains(b)) return null;
+    return { a: a.dataset.blockId, b: b.dataset.blockId, range };
+  };
+  const deleteAcross = () => {
+    const sel = crossSelection();
+    if (!sel) return false;
+    const startEl = registry.get(sel.a);
+    const endEl = registry.get(sel.b);
+    if (!startEl || !endEl || startEl.getAttribute("contenteditable") !== "true" || endEl.getAttribute("contenteditable") !== "true") return true;
+    const head = mdBeforePoint(startEl, sel.range.startContainer, sel.range.startOffset);
+    const tail = mdAfterPoint(endEl, sel.range.endContainer, sel.range.endOffset);
+    const res = mergeRange(blocksRef.current, sel.a, sel.b, head.md, tail);
+    if (res) apply(res.blocks, { focus: { key: sel.a, pos: head.length } });
+    return true;
+  };
+
+  /* ---- formatting (toolbar + shortcuts) ---- */
+  const currentEditable = () => {
+    const sel = window.getSelection();
+    const node = sel?.anchorNode;
+    const el = node && (node.nodeType === 1 ? node : node.parentElement)?.closest('[contenteditable="true"]');
+    return el && rootRef.current?.contains(el) ? el : null;
+  };
+  const format = (kind) => {
+    let el = currentEditable();
+    if (!el && activeIdRef.current) { const target = registry.get(activeIdRef.current); if (target?.getAttribute?.("contenteditable") === "true") { setCaret(target, "end"); el = target; } }
+    if (el) applyInlineFormat(kind, el, () => window.prompt("Link URL", "https://"));
+  };
+  const convertActive = (spec) => {
+    setMenu(false);
+    const id = activeIdRef.current;
+    const b = id && find(id);
+    if (!b || !isTextBlock(b)) return;
+    if (spec.type === "heading" && b.type === "heading" && b.level === spec.level) { convertTo(id, { type: "paragraph" }); return; }
+    convertTo(id, spec);
+  };
+
+  const onRootKeyDownCapture = (e) => {
+    if (e.target.tagName === "INPUT") return;
+    const mod = e.metaKey || e.ctrlKey;
+    const inTextarea = e.target.tagName === "TEXTAREA";
+    if (mod && !e.altKey && !inTextarea) {
+      const k = e.key.toLowerCase();
+      if (k === "z") { e.preventDefault(); e.stopPropagation(); if (e.shiftKey) redo(); else undo(); return; }
+      if (k === "y") { e.preventDefault(); e.stopPropagation(); redo(); return; }
+      if (k === "b" && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); format("bold"); return; }
+      if (k === "i" && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); format("italic"); return; }
+      if (k === "k" && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); format("link"); return; }
+      if (k === "x" && e.shiftKey) { e.preventDefault(); e.stopPropagation(); format("strike"); return; }
+      if (k === "e" && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); format("code"); return; }
+    }
+    if (!crossSelection()) return;
+    if (e.key === "Backspace" || e.key === "Delete" || (!mod && (e.key === "Enter" || e.key.length === 1))) {
+      e.preventDefault();
+      e.stopPropagation();
+      deleteAcross();
+    }
+  };
+  const onRootCut = (e) => {
+    if (!crossSelection()) return;
+    e.preventDefault();
+    e.clipboardData.setData("text/plain", window.getSelection().toString());
+    deleteAcross();
+  };
+
+  /* ---- source toggle ---- */
+  const toggleSource = useCallback(() => {
+    flushSave();
+    if (modeRef.current === "edit") {
+      const text = blocksToMarkdown(blocksRef.current);
+      docRef.current = { ...withMarkdownText(docRef.current, text), viewMode: "source" };
+      setSourceText(text);
+      modeRef.current = "source";
+      setMode("source");
+    } else {
+      const next = blocksFromMarkdown(sourceText);
+      docRef.current = { ...withMarkdownText(docRef.current, sourceText), viewMode: "edit" };
+      blocksRef.current = next;
+      undoRef.current = [];
+      redoRef.current = [];
+      setBlocks(next);
+      modeRef.current = "edit";
+      setMode("edit");
+    }
+    setSlash(null);
+    onChangeRef.current?.(docRef.current);
+  }, [flushSave, sourceText]);
+
   useEffect(() => {
     if (!active) return undefined;
     const onKey = (event) => {
-      if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
-      const mode = MODES.find((m) => m.key === event.key);
-      if (!mode) return;
-      event.preventDefault();
-      setMode(mode.id);
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key === "/") { event.preventDefault(); toggleSource(); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, setMode]);
+  }, [active, toggleSource]);
 
-  const toggleTask = useCallback((line) => {
-    const next = toggleTaskAtLine(docRef.current.text, line);
-    if (next !== docRef.current.text) commit(withMarkdownText(docRef.current, next));
-  }, [commit]);
-
-  // Proportional scroll sync in split view; whichever pane the pointer is over drives the other.
-  const syncScroll = (from) => (event) => {
-    if (doc.viewMode !== "split") return;
-    if (syncingRef.current && syncingRef.current !== from) { syncingRef.current = null; return; }
-    const src = event.currentTarget;
-    const dst = from === "source" ? previewRef.current : textareaRef.current;
-    if (!dst) return;
-    const ratio = src.scrollTop / Math.max(1, src.scrollHeight - src.clientHeight);
-    syncingRef.current = from;
-    dst.scrollTop = ratio * (dst.scrollHeight - dst.clientHeight);
-    window.requestAnimationFrame(() => { syncingRef.current = null; });
-  };
-
-  const jumpToHeading = (item) => {
-    if (showPreview && previewRef.current) {
-      const target = previewRef.current.querySelector(`[id="${CSS.escape(item.id)}"]`);
-      target?.scrollIntoView({ block: "start", behavior: "smooth" });
-    }
-    if (showSource && textareaRef.current) {
-      const el = textareaRef.current;
-      const offset = el.value.split("\n").slice(0, item.line).reduce((n, l) => n + l.length + 1, 0);
-      el.focus({ preventScroll: true });
-      el.setSelectionRange(offset, offset);
-      const lh = parseFloat(getComputedStyle(el).lineHeight) || 24;
-      el.scrollTop = Math.max(0, item.line * lh - 40);
+  const onSourceKeyDown = (event) => {
+    const el = event.currentTarget;
+    if (event.key === "Tab") {
+      event.preventDefault();
+      el.setRangeText("  ", el.selectionStart, el.selectionEnd, "end");
+      setSourceText(el.value);
+      queueSave(el.value);
+    } else if (event.key === "Enter" && !event.shiftKey && !event.metaKey && !event.ctrlKey && el.selectionStart === el.selectionEnd) {
+      const result = continueListOnEnter(el.value, el.selectionStart);
+      if (result) {
+        event.preventDefault();
+        el.value = result.value;
+        el.setSelectionRange(result.caret, result.caret);
+        setSourceText(result.value);
+        queueSave(result.value);
+      }
     }
   };
 
-  const copyText = (label, text) => navigator.clipboard?.writeText(text).then(() => flash(`${label} copied`)).catch(() => flash("Copy failed"));
+  /* ---- derived ---- */
+  const deferredBlocks = useDeferredValue(blocks);
+  const labels = useMemo(() => listLabels(blocks), [blocks]);
+  const outline = useMemo(() => outlineFromBlocks(deferredBlocks, plainOf), [deferredBlocks]);
+  const currentText = mode === "source" ? sourceText : null;
+  const deferredText = useMemo(() => currentText ?? blocksToMarkdown(deferredBlocks), [currentText, deferredBlocks]);
+  const stats = useMemo(() => documentStats(deferredText), [deferredText]);
+  const minLevel = outline.length ? Math.min(...outline.map((h) => h.level)) : 1;
+  const activeBlock = blocks.find((b) => b.id === activeId);
+  const activeLabel = activeBlock ? (BLOCK_TYPES.find((t) => {
+    const s = t.spec;
+    return s.type === activeBlock.type && (s.type !== "heading" || s.level === activeBlock.level)
+      && (s.type !== "li" || (s.ordered === activeBlock.ordered && (s.checked === null) === (activeBlock.checked === null)));
+  })?.label ?? (activeBlock.type === "code" ? "Code" : activeBlock.type === "table" ? "Table" : "Text")) : "Text";
+  const copyText = (what, text) => navigator.clipboard?.writeText(text).then(() => flash(`${what} copied`)).catch(() => flash("Copy failed"));
+  const fullText = () => (modeRef.current === "source" ? sourceText : blocksToMarkdown(blocksRef.current));
+  const items = slash ? filterSlash(slash.query) : [];
 
-  const level = Math.min(...(outline.length ? outline.map((h) => h.level) : [1]));
+  const jumpTo = (id) => registry.get(id)?.scrollIntoView({ block: "start", behavior: "smooth" });
+  const focusEnd = () => {
+    const list = blocksRef.current;
+    const last = list[list.length - 1];
+    if (isTextBlock(last) && !last.md && last.type === "paragraph") { focusKey(last.id, "end"); return; }
+    const fresh = makeBlock("paragraph");
+    apply(insertAfter(list, last.id, [fresh]), { focus: { key: fresh.id, pos: "start" } });
+  };
+
+  const tools = [
+    { id: "bold", label: "Bold (Ctrl/Cmd+B)", icon: ICONS.bold },
+    { id: "italic", label: "Italic (Ctrl/Cmd+I)", icon: ICONS.italic },
+    { id: "strike", label: "Strikethrough (Ctrl/Cmd+Shift+X)", icon: ICONS.strike },
+    { id: "code", label: "Inline code (Ctrl/Cmd+E)", icon: ICONS.code },
+    { id: "link", label: "Link (Ctrl/Cmd+K)", icon: ICONS.link },
+  ];
+  const keepSelection = (e) => e.preventDefault();
 
   return (
-    <div className={`mdt-root ${isDarkTheme ? "is-dark" : "is-light"}`} data-testid="markdown-tab" aria-label="Markdown editor">
+    <div className={`mdt-root ${isDarkTheme ? "is-dark" : "is-light"}`} data-testid="markdown-tab" aria-label="Markdown page">
       <div className="mdt-toolbar" role="toolbar" aria-label="Markdown formatting">
         <div className="mdt-group">
-          <div className="mdt-menu-wrap">
-            <button type="button" className="mdt-btn mdt-btn-text" onClick={() => setHeadingMenu((v) => !v)} aria-haspopup="menu" aria-expanded={headingMenu} title="Heading level">
-              <span>Aa</span><Icon size={12}><path d="m6 9 6 6 6-6" /></Icon>
-            </button>
-            {headingMenu && (
-              <div className="mdt-menu" role="menu" onMouseLeave={() => setHeadingMenu(false)}>
-                {[1, 2, 3, 4, 5, 6, 0].map((lvl) => (
-                  <button key={lvl} type="button" role="menuitem" onClick={() => { setHeadingMenu(false); const el = textareaRef.current; if (el) applyEdit(setHeadingLevel(el.value, el.selectionStart, el.selectionEnd, lvl)); }}>
-                    {lvl ? `Heading ${lvl}` : "Paragraph"}
-                  </button>
-                ))}
+          {mode === "edit" && (
+            <>
+              <div className="mdt-menu-wrap">
+                <button type="button" className="mdt-btn mdt-btn-text" onMouseDown={keepSelection} onClick={() => setMenu((v) => !v)} aria-haspopup="menu" aria-expanded={menu} title="Turn into…">
+                  <span>{activeLabel}</span><Icon size={12}><path d="m6 9 6 6 6-6" /></Icon>
+                </button>
+                {menu && (
+                  <div className="mdt-menu" role="menu" onMouseLeave={() => setMenu(false)}>
+                    {BLOCK_TYPES.map((t) => (
+                      <button key={t.id} type="button" role="menuitem" onMouseDown={keepSelection} onClick={() => convertActive(t.spec)}>
+                        <span>{t.label}</span><kbd>{t.hint}</kbd>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-          {TOOLS.map((tool, i) => tool === "sep"
-            ? <span key={`s${i}`} className="mdt-sep" aria-hidden="true" />
-            : <button key={tool.id} type="button" className="mdt-btn" title={tool.label} aria-label={tool.label} onMouseDown={(e) => e.preventDefault()} onClick={() => runTool(tool.id)}><Icon>{tool.icon}</Icon></button>)}
+              <span className="mdt-sep" aria-hidden="true" />
+              {tools.map((tool) => (
+                <button key={tool.id} type="button" className="mdt-btn" title={tool.label} aria-label={tool.label} onMouseDown={keepSelection} onClick={() => format(tool.id)}><Icon>{tool.icon}</Icon></button>
+              ))}
+              <span className="mdt-sep" aria-hidden="true" />
+              <button type="button" className="mdt-btn" title="Insert table" aria-label="Insert table" onMouseDown={keepSelection} onClick={() => insertSpec({ type: "table" })}><Icon>{ICONS.table}</Icon></button>
+              <button type="button" className="mdt-btn" title="Insert code block" aria-label="Insert code block" onMouseDown={keepSelection} onClick={() => insertSpec({ type: "code", lang: "" })}><Icon>{ICONS.fileCode}</Icon></button>
+              <button type="button" className="mdt-btn" title="Insert divider" aria-label="Insert divider" onMouseDown={keepSelection} onClick={() => insertSpec({ type: "hr" })}><Icon>{ICONS.hr}</Icon></button>
+              <span className="mdt-sep" aria-hidden="true" />
+              <button type="button" className="mdt-btn" title="Undo (Ctrl/Cmd+Z)" aria-label="Undo" onMouseDown={keepSelection} onClick={undo}><Icon>{ICONS.undo}</Icon></button>
+              <button type="button" className="mdt-btn" title="Redo (Ctrl/Cmd+Shift+Z)" aria-label="Redo" onMouseDown={keepSelection} onClick={redo}><Icon>{ICONS.redo}</Icon></button>
+            </>
+          )}
+          {mode === "source" && <span className="mdt-hint">Editing raw Markdown</span>}
         </div>
         <div className="mdt-group">
-          <div className="mdt-seg" role="tablist" aria-label="View mode">
-            {MODES.map((mode) => (
-              <button key={mode.id} type="button" role="tab" aria-selected={doc.viewMode === mode.id} className={doc.viewMode === mode.id ? "is-on" : ""} onClick={() => setMode(mode.id)} title={`${mode.label} (Ctrl/Cmd+${mode.key})`}>
-                <Icon size={14}>{mode.icon}</Icon><span>{mode.label}</span>
-              </button>
-            ))}
-          </div>
+          <button type="button" className={`mdt-btn mdt-btn-text ${mode === "source" ? "is-on" : ""}`} onClick={toggleSource} aria-pressed={mode === "source"} title="Show Markdown source (Ctrl/Cmd+/)">
+            <Icon size={14}>{ICONS.source}</Icon><span>Source</span>
+          </button>
           <button type="button" className={`mdt-btn ${outlineOpen ? "is-on" : ""}`} onClick={() => setOutlineOpen((v) => !v)} title="Outline" aria-label="Toggle outline" aria-pressed={outlineOpen}><Icon>{ICONS.outline}</Icon></button>
-          <button type="button" className="mdt-btn" onClick={() => copyText("Markdown", doc.text)} title="Copy Markdown" aria-label="Copy Markdown"><Icon>{ICONS.copy}</Icon></button>
-          <button type="button" className="mdt-btn" onClick={() => downloadText(markdownFileName(doc.title), doc.text, "text/markdown")} title="Download .md" aria-label="Download Markdown file"><Icon>{ICONS.download}</Icon></button>
-          <button type="button" className="mdt-btn mdt-btn-text" onClick={() => downloadText(markdownFileName(doc.title).replace(/\.md$/, ".html"), markdownToHtmlDocument(doc.title, doc.text), "text/html")} title="Export as HTML">HTML</button>
+          <button type="button" className="mdt-btn" onClick={() => copyText("Markdown", fullText())} title="Copy Markdown" aria-label="Copy Markdown"><Icon>{ICONS.copy}</Icon></button>
+          <button type="button" className="mdt-btn" onClick={() => downloadText(markdownFileName(docRef.current.title), fullText(), "text/markdown")} title="Download .md" aria-label="Download Markdown file"><Icon>{ICONS.download}</Icon></button>
+          <button type="button" className="mdt-btn mdt-btn-text" onClick={() => downloadText(markdownFileName(docRef.current.title).replace(/\.md$/, ".html"), markdownToHtmlDocument(docRef.current.title, fullText()), "text/html")} title="Export as HTML">HTML</button>
         </div>
       </div>
 
@@ -431,40 +771,44 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
             {outline.length === 0
               ? <p className="mdt-outline-empty">Headings you add appear here.</p>
               : outline.map((item) => (
-                <button key={item.id} type="button" className="mdt-outline-item" style={{ paddingLeft: 10 + (item.level - level) * 14 }} onClick={() => jumpToHeading(item)} title={item.text}>
+                <button key={item.id} type="button" className="mdt-outline-item" style={{ paddingLeft: 10 + (item.level - minLevel) * 14 }} onClick={() => mode === "edit" && jumpTo(item.id)} title={item.text}>
                   {item.text || "(empty heading)"}
                 </button>
               ))}
           </nav>
         )}
-        {showSource && (
+        {mode === "edit" ? (
+          <div className="mdt-editor">
+            <article ref={rootRef} className="mdt-paper mdt-doc" data-testid="markdown-editor" onKeyDownCapture={onRootKeyDownCapture} onCut={onRootCut}>
+              {blocks.map((block) => (
+                <BlockView key={`${block.id}:${block.type}${block.level || ""}`} block={block} label={labels.get(block.id)} ops={ops} registry={registry} theme={theme} />
+              ))}
+              <div className="mdt-tail" onMouseDown={(e) => { e.preventDefault(); focusEnd(); }} aria-hidden="true" />
+            </article>
+          </div>
+        ) : (
           <div className="mdt-pane mdt-source-pane">
             <textarea
-              ref={textareaRef}
-              className="mdt-source"
-              value={doc.text}
-              spellCheck
-              placeholder="Write Markdown here…"
-              aria-label="Markdown source"
-              onChange={(event) => commit(withMarkdownText(docRef.current, event.target.value))}
-              onKeyDown={onKeyDown}
-              onScroll={syncScroll("source")}
+              className="mdt-source" value={sourceText} spellCheck aria-label="Markdown source" placeholder="Write Markdown here…"
+              onChange={(e) => { setSourceText(e.target.value); queueSave(e.target.value); }} onKeyDown={onSourceKeyDown}
             />
-          </div>
-        )}
-        {showPreview && (
-          <div className="mdt-pane mdt-preview-pane" ref={previewRef} onScroll={syncScroll("preview")}>
-            <article className="mdt-paper" data-testid="markdown-preview">
-              <Preview text={deferredText} theme={theme} onToggleTask={toggleTask} />
-            </article>
           </div>
         )}
       </div>
 
+      {slash && items.length > 0 && (
+        <div className="mdt-slash" role="listbox" aria-label="Insert block" style={{ left: Math.max(8, Math.min(slash.x, window.innerWidth - 268)), top: Math.min(slash.y, window.innerHeight - 320) }}>
+          {items.map((item, i) => (
+            <button key={item.id} type="button" role="option" aria-selected={i === slash.index} className={i === slash.index ? "is-on" : ""} onMouseDown={(e) => { e.preventDefault(); chooseSlash(item); }} onMouseEnter={() => setSlash((s) => s && { ...s, index: i })}>
+              <span>{item.label}</span><kbd>{item.hint}</kbd>
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="mdt-status" role="status">
         <span>{stats.words.toLocaleString()} words</span>
         <span>{stats.characters.toLocaleString()} characters</span>
-        <span>{stats.lines.toLocaleString()} lines</span>
         {stats.readingMinutes > 0 && <span>{stats.readingMinutes} min read</span>}
         <span className="mdt-status-spacer" />
         {toast && <span className="mdt-toast">{toast}</span>}

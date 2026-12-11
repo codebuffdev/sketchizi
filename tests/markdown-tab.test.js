@@ -88,7 +88,9 @@ test("Enter continues lists and quotes, and ends them on an empty item", () => {
 test("document normalisation, stats and file names", () => {
   const doc = normalizeMarkdownDoc({ text: 5, viewMode: "nope", title: "  " }, "Fallback");
   assert.equal(doc.text, "");
-  assert.equal(doc.viewMode, "split");
+  assert.equal(doc.viewMode, "edit");
+  assert.equal(normalizeMarkdownDoc({ viewMode: "split" }).viewMode, "edit");
+  assert.equal(normalizeMarkdownDoc({ viewMode: "source" }).viewMode, "source");
   assert.equal(doc.title, "Fallback");
   assert.equal(createMarkdownDoc({ title: "T" }).text, STARTER_MARKDOWN);
   assert.equal(documentStats("one two  three\nfour").words, 4);
@@ -125,4 +127,135 @@ test("App wiring: new-tab menu, startup chooser, hidden canvas, cloud save", asy
   const icon = await read("../src/features/workspace/WorkspaceModeIcon.jsx");
   assert.match(icon, /markdown: \{/);
   assert.match(icon, /tab\?\.type === "markdown" \|\| tab\?\.mode === "markdown"\) return "markdown"/);
+});
+
+/* ---------------- Notion-style block editor model ---------------- */
+import {
+  addTableRow, backspaceAtStart, blocksFromMarkdown, blocksToMarkdown, convertBlock, detectBlockShortcut, detectEnterShortcut,
+  detectTaskShortcut, indentListItem, listLabels, mergeNext, mergeRange, pasteBlocks, splitBlock, updateTableCell,
+} from "../src/features/markdown/markdownBlocksModel.js";
+
+const types = (blocks) => blocks.map((b) => b.type + (b.level || ""));
+
+test("blocks round-trip to identical Markdown", () => {
+  assert.equal(blocksToMarkdown(blocksFromMarkdown(STARTER_MARKDOWN)), STARTER_MARKDOWN);
+  const nested = "- a\n  - b\n    - c\n- d\n\n1. x\n2. y\n\n> one\n>\n> two\n";
+  assert.equal(blocksToMarkdown(blocksFromMarkdown(nested)), nested);
+});
+
+test("typing shortcuts: # - 1. [] > and Enter-on ``` / ---", () => {
+  assert.deepEqual(detectBlockShortcut("## "), { type: "heading", level: 2 });
+  assert.deepEqual(detectBlockShortcut("#\u00a0"), { type: "heading", level: 1 });
+  assert.equal(detectBlockShortcut("####### "), null);
+  assert.equal(detectBlockShortcut("#hashtag "), null);
+  assert.deepEqual(detectBlockShortcut("- "), { type: "li", ordered: false, checked: null });
+  assert.deepEqual(detectBlockShortcut("3. "), { type: "li", ordered: true, number: 3, checked: null });
+  assert.equal(detectBlockShortcut("[] ").checked, false);
+  assert.equal(detectBlockShortcut("- [x] ").checked, true);
+  assert.deepEqual(detectBlockShortcut("> "), { type: "quote" });
+  assert.equal(detectBlockShortcut("hello "), null);
+  assert.equal(detectTaskShortcut("[ ] "), false);
+  assert.equal(detectTaskShortcut("[x] "), true);
+  assert.deepEqual(detectEnterShortcut("```js"), { type: "code", lang: "js" });
+  assert.deepEqual(detectEnterShortcut("---"), { type: "hr" });
+  assert.equal(detectEnterShortcut("plain"), null);
+});
+
+test("converting a block keeps its text and id", () => {
+  const [p] = blocksFromMarkdown("hello");
+  const [h] = convertBlock([p], p.id, { type: "heading", level: 2 });
+  assert.equal(h.id, p.id);
+  assert.equal(h.md, "hello");
+  assert.equal(blocksToMarkdown([h]), "## hello\n");
+  const back = convertBlock([h], h.id, { type: "paragraph" });
+  assert.equal(blocksToMarkdown(back), "hello\n");
+});
+
+test("Enter splits, continues lists, and exits on an empty item", () => {
+  const [p] = blocksFromMarkdown("hello world");
+  const split = splitBlock([p], p.id, "hello ", "world");
+  assert.deepEqual(split.blocks.map((b) => b.md), ["hello ", "world"]);
+  assert.equal(split.focus.pos, "start");
+  const [h] = blocksFromMarkdown("# Title");
+  assert.equal(splitBlock([h], h.id, "Title", "").blocks[1].type, "paragraph");
+  const [li] = blocksFromMarkdown("- [x] done");
+  const next = splitBlock([li], li.id, "done", "").blocks[1];
+  assert.equal(next.type, "li");
+  assert.equal(next.checked, false);
+  const empty = { ...li, md: "", checked: null };
+  assert.equal(splitBlock([empty], empty.id, "", "").blocks[0].type, "paragraph");
+  const nested = { ...empty, depth: 1 };
+  assert.equal(splitBlock([nested], nested.id, "", "").blocks[0].depth, 0);
+});
+
+test("Backspace at the start: un-format first, then merge upwards", () => {
+  const blocks = blocksFromMarkdown("# Head\n\ntail");
+  const merged = backspaceAtStart(blocks, blocks[1].id);
+  assert.equal(merged.blocks.length, 1);
+  assert.equal(merged.blocks[0].md, "Headtail");
+  assert.equal(merged.join, blocks[0].id);
+  const unformat = backspaceAtStart(blocks, blocks[0].id);
+  assert.equal(unformat.blocks[0].type, "paragraph");
+  assert.equal(backspaceAtStart([blocks[1]], blocks[1].id), null);
+  const withRule = blocksFromMarkdown("---\n\ntext");
+  assert.deepEqual(backspaceAtStart(withRule, withRule[1].id).blocks.map((b) => b.type), ["paragraph"]); // divider removed, text kept
+  assert.equal(mergeNext(blocks.slice(1), blocks[1].id), null);
+  const two = blocksFromMarkdown("a\n\nb");
+  assert.equal(mergeNext(two, two[0].id).blocks[0].md, "ab");
+});
+
+test("list numbering is per run and per depth, and Tab indents under the item above", () => {
+  const blocks = blocksFromMarkdown("1. a\n2. b\n  - x\n3. c\n\ntext\n\n5. d\n6. e");
+  const labels = listLabels(blocks);
+  const ordered = blocks.filter((b) => b.ordered).map((b) => labels.get(b.id));
+  assert.deepEqual(ordered, ["1.", "2.", "3.", "5.", "6."]);
+  const [a, b] = blocksFromMarkdown("- a\n- b");
+  assert.equal(indentListItem([a, b], a.id, 1)[0].depth, 0); // first item cannot indent
+  assert.equal(indentListItem([a, b], b.id, 1)[1].depth, 1);
+  assert.equal(indentListItem([a, { ...b, depth: 1 }], b.id, -1)[1].depth, 0);
+});
+
+test("paste splices parsed Markdown blocks in at the caret", () => {
+  const [p] = blocksFromMarkdown("ab");
+  const res = pasteBlocks([p], p.id, "a", "b", "# T\n\n- x\n- y");
+  assert.deepEqual(types(res.blocks), ["paragraph", "heading1", "li", "li", "paragraph"]);
+  assert.equal(res.blocks[0].md, "a");
+  assert.equal(res.blocks.at(-1).md, "b");
+  const [empty] = blocksFromMarkdown("");
+  assert.deepEqual(types(pasteBlocks([empty], empty.id, "", "", "# T").blocks), ["heading1"]);
+});
+
+test("deleting across blocks merges the ends", () => {
+  const blocks = blocksFromMarkdown("alpha\n\nbeta\n\ngamma");
+  const res = mergeRange(blocks, blocks[0].id, blocks[2].id, "al", "mma");
+  assert.equal(res.blocks.length, 1);
+  assert.equal(res.blocks[0].md, "almma");
+  assert.equal(mergeRange(blocksFromMarkdown("a\n\n```\nx\n```"), blocks[0].id, "nope", "", ""), null);
+});
+
+test("tables: edit cells, add rows, keep a trailing line to type on", () => {
+  let blocks = blocksFromMarkdown("| A | B |\n| --- | :---: |\n| 1 | 2 |");
+  const t = blocks[0];
+  blocks = updateTableCell(blocks, t.id, 0, 1, "two | pipe");
+  blocks = updateTableCell(blocks, t.id, -1, 0, "Head");
+  blocks = addTableRow(blocks, t.id);
+  const md = blocksToMarkdown(blocks);
+  assert.match(md, /\| Head \| B \|/);
+  assert.match(md, /\| --- \| :---: \|/);
+  assert.match(md, /\| 1 \| two \\\| pipe \|/);
+  assert.equal(blocks.at(-1).type, "paragraph"); // something to type after the table
+  assert.equal(blocksFromMarkdown(md)[0].rows[0][1], "two | pipe");
+});
+
+test("empty paragraphs are not written out; an empty document serialises to nothing", () => {
+  assert.equal(blocksToMarkdown(blocksFromMarkdown("")), "");
+  assert.equal(blocksToMarkdown(blocksFromMarkdown("a\n\nb")), "a\n\nb\n");
+});
+
+test("editor wiring: edit/source toggle, slash menu, no split panes", async () => {
+  const src = await read("../src/features/markdown/MarkdownTab.jsx");
+  assert.match(src, /toggleSource/);
+  assert.match(src, /mdt-slash/);
+  assert.doesNotMatch(src, /mdt-preview-pane/);
+  assert.match(src, /Ctrl\/Cmd\+\//);
 });

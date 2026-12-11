@@ -167,3 +167,70 @@
   .mdt-toolbar, .mdt-outline, .mdt-source-pane, .mdt-status { display: none !important; }
   .mdt-root { position: static; padding: 0; background: #fff; color: #000; }
 }
+
+/* ================= Notion-style page editor ================= */
+.mdt-editor { flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; background: var(--mdt-bg); }
+.mdt-doc { min-height: 100%; padding-bottom: 40px; cursor: text; }
+.mdt-hint { padding: 0 8px; color: var(--mdt-text-2); font-size: 12px; }
+.mdt-tail { height: 30vh; min-height: 120px; }
+
+.mdb { position: relative; margin: 0; }
+.mdb-edit { outline: none; min-height: 1.75em; white-space: pre-wrap; overflow-wrap: anywhere; caret-color: var(--mdt-accent); border-radius: 4px; }
+.mdb-edit::selection, .mdb-edit *::selection { background: color-mix(in srgb, var(--mdt-accent) 35%, transparent); }
+/* Placeholders: always on headings, only on the focused empty line for body text. */
+.mdb-edit:empty::before { content: attr(data-placeholder); color: var(--mdt-text-2); opacity: 0; pointer-events: none; }
+.mdb-edit:empty:focus::before, h1.mdb-edit:empty::before, h2.mdb-edit:empty::before, h3.mdb-edit:empty::before,
+h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before { opacity: 0.55; }
+.mdb-p { margin: 0.2em 0; }
+.mdb-edit a { color: var(--mdt-link); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; cursor: text; }
+.mdb-edit code { padding: 0.12em 0.4em; border-radius: 5px; background: var(--mdt-inline-code); font: 0.85em var(--mdt-mono); }
+.mdb-edit img { max-width: 100%; height: auto; border-radius: 8px; vertical-align: middle; }
+.mdb-edit del { color: var(--mdt-text-2); }
+
+.mdb h1.mdt-h, .mdb h2.mdt-h, .mdb h3.mdt-h, .mdb h4.mdt-h, .mdb h5.mdt-h, .mdb h6.mdt-h { margin: 1.1em 0 0.35em; }
+.mdb:first-child h1.mdt-h, .mdb:first-child h2.mdt-h { margin-top: 0; }
+
+.mdb-li { display: flex; align-items: baseline; gap: 10px; margin: 0.12em 0; }
+.mdb-li .mdt-marker { flex: none; min-width: 1.4em; color: var(--mdt-text-2); text-align: right; user-select: none; }
+.mdb-li input[type="checkbox"] { flex: none; width: 17px; height: 17px; margin: 0 4px 0 0; align-self: center; accent-color: var(--mdt-accent); cursor: pointer; }
+.mdb-li-text { flex: 1; min-width: 0; }
+.mdb-li[data-done="true"] .mdb-li-text { color: var(--mdt-text-2); text-decoration: line-through; }
+
+.mdb-quote { margin: 0.2em 0; padding: 0.05em 0 0.05em 1.1em; border-left: 4px solid var(--mdt-accent); color: var(--mdt-quote); }
+
+.mdb-hr { padding: 14px 0; border-radius: 6px; outline: none; cursor: pointer; }
+.mdb-hr hr { margin: 0; border: 0; height: 1px; background: var(--mdt-border-strong); }
+.mdb-hr:focus { background: color-mix(in srgb, var(--mdt-accent) 14%, transparent); }
+
+.mdb-codeblock { margin: 0.7em 0; border: 1px solid var(--mdt-border); border-radius: 10px; background: var(--mdt-code-bg); overflow: hidden; }
+.mdb-lang { width: 9em; border: 0; outline: none; background: transparent; color: var(--mdt-text-2); font: 600 11px var(--mdt-sans); text-transform: uppercase; letter-spacing: 0.06em; }
+.mdb-lang::placeholder { text-transform: none; letter-spacing: 0; opacity: 0.6; }
+.mdb-code-text {
+  display: block; width: 100%; min-height: 3em; margin: 0; padding: 12px 16px; border: 0; outline: none; resize: none; overflow: hidden;
+  background: transparent; color: var(--mdt-text); font: 13.5px/1.6 var(--mdt-mono); tab-size: 2; white-space: pre; overflow-x: auto; caret-color: var(--mdt-accent);
+}
+.mdb-codeblock .mdt-mermaid { margin: 0; padding: 12px; border-top: 1px solid var(--mdt-border); background: var(--mdt-paper); }
+
+.mdb-table { margin: 0.8em 0; }
+.mdb-cell { min-height: 1.5em; white-space: pre-wrap; }
+.mdb-table th .mdb-cell { font-weight: 700; }
+.mdb-table-tools { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; opacity: 0; transition: opacity 0.12s; }
+.mdb-table:hover .mdb-table-tools, .mdb-table:focus-within .mdb-table-tools { opacity: 1; }
+.mdb-table-tools button { padding: 3px 9px; border: 1px solid var(--mdt-border); border-radius: 7px; background: var(--mdt-surface); color: var(--mdt-text-2); font-size: 12px; }
+.mdb-table-tools button:hover:not(:disabled) { color: var(--mdt-text); border-color: var(--mdt-border-strong); }
+.mdb-table-tools button:disabled { opacity: 0.4; cursor: default; }
+.mdb-table-tools .is-danger:hover { color: #ff6b6b; }
+
+/* menus: block type + slash */
+.mdt-menu button, .mdt-slash button { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.mdt-menu kbd, .mdt-slash kbd { color: var(--mdt-text-2); font: 11px var(--mdt-mono); }
+.mdt-slash {
+  position: fixed; z-index: 60; width: 260px; max-height: 300px; overflow: auto; padding: 4px;
+  border: 1px solid var(--mdt-border-strong); border-radius: 12px; background: var(--mdt-surface); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+}
+.mdt-slash button { width: 100%; padding: 7px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--mdt-text); text-align: left; }
+.mdt-slash button.is-on { background: color-mix(in srgb, var(--mdt-accent) 18%, transparent); }
+
+/* The tab is one writing surface now: no side-by-side panes. */
+.mdt-source-pane { flex: 1 1 0; }
+@media print { .mdt-editor { overflow: visible; } .mdb-table-tools, .mdt-tail { display: none; } }

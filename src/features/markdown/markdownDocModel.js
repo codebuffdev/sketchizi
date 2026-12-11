@@ -6,7 +6,8 @@
 // and it understands images, nested block quotes, footnote-free GFM, autolinks and hard line breaks.
 
 export const MARKDOWN_SCHEMA_VERSION = 1;
-export const MARKDOWN_VIEW_MODES = Object.freeze(["source", "split", "preview"]);
+// "edit" = the Notion-style page you type into; "source" = the raw Markdown text (toggled by a button).
+export const MARKDOWN_VIEW_MODES = Object.freeze(["edit", "source"]);
 
 export const STARTER_MARKDOWN = `# Welcome to Markdown
 
@@ -33,7 +34,7 @@ const greet = (name) => \`Hello, \${name}!\`;
 
 export function createMarkdownDoc({ title = "Markdown", text = STARTER_MARKDOWN } = {}) {
   const now = new Date().toISOString();
-  return { schema: MARKDOWN_SCHEMA_VERSION, title, text, viewMode: "split", createdAt: now, updatedAt: now };
+  return { schema: MARKDOWN_SCHEMA_VERSION, title, text, viewMode: "edit", createdAt: now, updatedAt: now };
 }
 
 export function normalizeMarkdownDoc(doc, fallbackTitle = "Markdown") {
@@ -43,7 +44,8 @@ export function normalizeMarkdownDoc(doc, fallbackTitle = "Markdown") {
     schema: MARKDOWN_SCHEMA_VERSION,
     title: typeof base.title === "string" && base.title.trim() ? base.title : fallbackTitle,
     text: typeof base.text === "string" ? base.text : "",
-    viewMode: MARKDOWN_VIEW_MODES.includes(base.viewMode) ? base.viewMode : "split",
+    // Older documents saved "split"/"preview"; both open in the page editor now.
+    viewMode: base.viewMode === "source" ? "source" : "edit",
     createdAt: typeof base.createdAt === "string" ? base.createdAt : now,
     updatedAt: typeof base.updatedAt === "string" ? base.updatedAt : now,
   };
