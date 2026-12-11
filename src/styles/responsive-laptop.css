@@ -231,9 +231,10 @@
 
 /* v1.0.16 — native menu settings polish */
 
-/* v1.9.2 — use the local Sketchizi brand mark in the restore surface. */
+/* v1.9.2 — use the local Sketchizi brand mark in the restore surface.
+   The mark is a self-contained dark tile with rounded corners, so it needs no white backing. */
 .sketch-restore-mark {
-  background: #fff;
+  background: transparent;
   overflow: hidden;
 }
 .sketch-restore-mark img {
