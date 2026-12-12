@@ -21,6 +21,8 @@ import { HIGHLIGHT_CHAR_LIMIT, codeLanguageFor, highlightLines } from "./codeHig
 import { clearMatches, paintMatches, textRangesIn } from "./findDom.js";
 import { wrapIndex } from "./findReplace.js";
 import CustomColor from "./CustomColor.jsx";
+import MarkdownMinimap from "./MarkdownMinimap.jsx";
+import { readMinimapPref, writeMinimapPref } from "./minimapModel.js";
 import { fitPopover } from "./popoverFit.js";
 import "./markdown-tab.css";
 
@@ -40,6 +42,7 @@ const ICONS = {
   hr: <path d="M4 12h16" />,
   source: <path d="m8 8-4 4 4 4M16 8l4 4-4 4" />,
   outline: <path d="M4 6h16M8 12h12M12 18h8" />,
+  minimap: <><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><path d="M14.5 4.5v15M17.5 8.5h0M17.5 11.5h0M17.5 14.5h0" /></>,
   download: <><path d="M12 4v11M8 11l4 4 4-4" /><path d="M5 19h14" /></>,
   copy: <><rect x="8.5" y="8.5" width="11" height="11" rx="2" /><path d="M5.5 15.5v-9a2 2 0 0 1 2-2h9" /></>,
   fileCode: <><path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-10z" /><path d="M14 3.5v5h5" /></>,
@@ -517,6 +520,7 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
   const [blocks, setBlocks] = useState(init.blocks);
   const [sourceText, setSourceText] = useState(init.source);
   const [outlineOpen, setOutlineOpen] = useState(true);
+  const [minimapOpen, setMinimapOpen] = useState(readMinimapPref);
   const [activeId, setActiveId] = useState(null);
   const [menu, setMenu] = useState(false);
   const [slash, setSlash] = useState(null);
@@ -545,6 +549,8 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
   const modeRef = useRef(init.d.viewMode);
   const registry = useRef(new Map()).current;
   const rootRef = useRef(null);
+  const mdtRootRef = useRef(null); // the .mdt-root element (theme variables the minimap paints with)
+  const editorScrollRef = useRef(null); // the scrolling page area the minimap follows
   const timerRef = useRef(null);
   const undoRef = useRef([]);
   const redoRef = useRef([]);
@@ -1452,7 +1458,7 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
   const keepSelection = (e) => e.preventDefault();
 
   return (
-    <div className={`mdt-root ${isDarkTheme ? "is-dark" : "is-light"}`} data-typing-font={typingFont || undefined} data-testid="markdown-tab" aria-label="Markdown page">
+    <div ref={mdtRootRef} className={`mdt-root ${isDarkTheme ? "is-dark" : "is-light"}${minimapOpen && mode === "edit" ? " has-minimap" : ""}`} data-typing-font={typingFont || undefined} data-testid="markdown-tab" aria-label="Markdown page">
       <div className="mdt-body">
         {outlineOpen && (
           <nav className="mdt-outline" aria-label="Document outline">
@@ -1467,8 +1473,9 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
           </nav>
         )}
         {mode === "edit" ? (
+          <>
           <div
-            className="mdt-editor"
+            ref={editorScrollRef} className="mdt-editor"
             onDragOver={(e) => { if (onBlockDragOver(e)) return; if (Array.from(e.dataTransfer?.types || []).includes("Files")) e.preventDefault(); }}
             onDrop={(e) => {
               if (onBlockDrop(e)) return;
@@ -1488,6 +1495,8 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
               <div className="mdt-tail" onMouseDown={(e) => { e.preventDefault(); focusEnd(); }} aria-hidden="true" />
             </article>
           </div>
+          {minimapOpen && <MarkdownMinimap editorRef={editorScrollRef} articleRef={rootRef} rootRef={mdtRootRef} version={deferredBlocks} theme={theme} />}
+          </>
         ) : (
           <div className="mdt-pane mdt-source-pane">
             <textarea
@@ -1688,6 +1697,12 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
           {toast && <span className="mdt-toast">{toast}</span>}
           <span>Saved on {storageLabel}</span>
         </div>
+        {mode === "edit" && (
+          <button
+            type="button" className={`mdt-btn mdt-minimap-btn ${minimapOpen ? "is-on" : ""}`} data-testid="markdown-minimap-toggle"
+            onClick={() => { const next = !minimapOpen; writeMinimapPref(next); setMinimapOpen(next); }} title="Minimap" aria-label="Toggle minimap" aria-pressed={minimapOpen}
+          ><Icon>{ICONS.minimap}</Icon></button>
+        )}
         {onToggleZen && (
           <>
             <span className="mdt-sep" aria-hidden="true" />

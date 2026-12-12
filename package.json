@@ -12,6 +12,7 @@
     "report:build-assets": "node scripts/report-build-assets.mjs",
     "sync:eraser": "node scripts/sync-eraser-icons.mjs",
     "collaboration-server": "node server/collaboration-server.mjs",
+    "test:markdown-minimap": "node --test tests/markdown-minimap.test.js",
     "test:markdown-blocks": "node --test tests/markdown-blocks-model.test.js",
     "test:networking": "node --test tests/networking.test.js",
     "test:icon-styling": "node --test src/features/icon-library/styling/__tests__/*.test.js",
