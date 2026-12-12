@@ -5,7 +5,7 @@ import {
 } from "./markdownDocModel.js";
 import {
   CALLOUT_KINDS, insertTableAt, moveBlock, moveBlockTo, tableFromRows, tableFromTsv,
-  addTableColumn, addTableRow, backspaceAtStart, blocksFromMarkdown, blocksToMarkdown, colorAllBlocks, convertBlock, detectBlockShortcut,
+  addTableColumn, addTableRow, backspaceAtStart, blocksFromMarkdown, blocksToMarkdown, colorAllBlocks, convertBlock, detectBlockShortcut, duplicateBlock,
   detectEnterShortcut, detectTaskShortcut, ensureBlocks, indentListItem, insertAfter, isTextBlock, listLabels, makeBlock, mergeNext,
   outlineFromBlocks, pasteBlocks, removeBlock, removeBlockRange, removeTableColumn, removeTableRow, replaceBlock, splitBlock, updateTableCell,
 } from "./markdownBlocksModel.js";
@@ -52,6 +52,7 @@ const ICONS = {
   trash: <path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" />,
   replace: <path d="M4 8h13l-3-3M20 16H7l3 3" />,
   chevron: <path d="m6 9 6 6 6-6" />,
+  sparkle: <path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.3l-1.9-5.5-5.6-1.9L10.1 9 12 3.5Z" />,
   focus: <><circle cx="12" cy="12" r="3" /><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" /></>,
   search: <><circle cx="11" cy="11" r="6" /><path d="m16 16 4 4" /></>,
   up: <path d="m6 15 6-6 6 6" />,
@@ -218,15 +219,41 @@ function CalloutTitle({ block, ops }) {
   );
 }
 
-/** Notion-style gutter: "+" adds a block below, the grip drags the block (Alt+Up / Alt+Down moves it from the keyboard). */
+/** Notion-style gutter: "+" adds a block below; the grip drags the block (Alt+Up / Alt+Down moves it from the keyboard)
+ *  and, when clicked instead of dragged, opens Duplicate / Delete. */
 function Handle({ block, ops }) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e) => { if (!wrapRef.current?.contains(e.target)) setOpen(false); };
+    const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setOpen(false); } };
+    document.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("keydown", onKey, true);
+    return () => { document.removeEventListener("pointerdown", onDown, true); document.removeEventListener("keydown", onKey, true); };
+  }, [open]);
+  const run = (action) => { setOpen(false); action(block); };
   return (
-    <div className="mdb-handle" contentEditable={false}>
+    <div className={`mdb-handle${open ? " is-open" : ""}`} contentEditable={false} ref={wrapRef}>
       <button type="button" className="mdb-handle-btn" tabIndex={-1} aria-label="Add a block below" title="Add a block below" onMouseDown={(e) => e.preventDefault()} onClick={() => ops.afterBlock(block)}>+</button>
       <span
-        className="mdb-handle-btn mdb-grip" role="button" tabIndex={-1} draggable aria-label="Drag to move this block" title="Drag to move · Alt+↑ / Alt+↓"
-        onDragStart={(e) => ops.dragStart(e, block)} onDragEnd={() => ops.dragEnd()}
+        className="mdb-handle-btn mdb-grip" role="button" tabIndex={-1} draggable aria-label="Block options. Drag to move" aria-haspopup="menu" aria-expanded={open}
+        title="Click for options · Drag to move · Alt+↑ / Alt+↓"
+        onClick={() => setOpen((value) => !value)}
+        onDragStart={(e) => { setOpen(false); ops.dragStart(e, block); }} onDragEnd={() => ops.dragEnd()}
       >⠿</span>
+      {open && (
+        <div className="mdb-menu" role="menu" aria-label="Block options" onMouseDown={(e) => e.preventDefault()}>
+          <button type="button" role="menuitem" onClick={() => run(ops.duplicateBlock)}>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></svg>
+            <span>Duplicate</span>
+          </button>
+          <button type="button" role="menuitem" className="is-danger" onClick={() => run(ops.removeBlock)}>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>
+            <span>Delete</span>
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -543,7 +570,7 @@ const isNativeField = (el) => el instanceof Element && (el.tagName === "INPUT" |
 /** Where focus should land when entering a block from above (start) or below (end). Tables are focused cell by cell. */
 const entryKey = (b, atEnd) => (b.type === "table" ? `${b.id}:${atEnd ? b.rows.length - 1 : -1}:0` : b.id);
 
-function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageLabel = "This device", onChange, isZen = false, onToggleZen = null }) {
+function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageLabel = "This device", onChange, isZen = false, onToggleZen = null, aiOpen = false, onToggleAi = null }) {
   // Embedded pictures are long data: URLs; the Source view shows short tokens for them (see markdownImages.js).
   const imgStore = useRef(new Map()).current;
   const [init] = useState(() => {
@@ -910,6 +937,12 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
     const prev = blocksRef.current[indexOf(block.id) - 1];
     const list = removeBlock(blocksRef.current, block.id);
     apply(list, { focus: { key: entryKey(prev ?? list[0], Boolean(prev)), pos: prev ? "end" : "start" } });
+  };
+  ops.duplicateBlock = (block) => {
+    const result = duplicateBlock(blocksRef.current, block.id);
+    if (!result) return;
+    const copy = result.blocks.find((b) => b.id === result.copyId);
+    apply(result.blocks, { focus: { key: copy?.type === "table" ? `${copy.id}:-1:0` : result.copyId, pos: "end" } });
   };
   ops.afterBlock = (block) => {
     const fresh = makeBlock("paragraph");
@@ -1753,6 +1786,9 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
             type="button" className={`mdt-btn mdt-minimap-btn ${minimapOpen ? "is-on" : ""}`} data-testid="markdown-minimap-toggle"
             onClick={() => setMinimapOpen((v) => !v)} title="Minimap" aria-label="Toggle minimap" aria-pressed={minimapOpen}
           ><Icon>{ICONS.minimap}</Icon></button>
+        )}
+        {isZen && onToggleAi && (
+          <button type="button" className={`mdt-btn mdt-ai-btn ${aiOpen ? "is-on" : ""}`} onClick={onToggleAi} title="AI Assistant (Alt+A)" aria-label="AI Assistant" aria-expanded={aiOpen} aria-keyshortcuts="Alt+A"><Icon>{ICONS.sparkle}</Icon></button>
         )}
         {onToggleZen && (
           <>

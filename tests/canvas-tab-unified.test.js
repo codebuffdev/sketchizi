@@ -33,3 +33,27 @@ test("the pin on the active tab is a line glyph, not the colour emoji", () => {
   assert.match(pinButton, /<PinGlyph \/>/);
   assert.doesNotMatch(pinButton, /📌/);
 });
+
+test("the chapter badge is rendered in the top-controls row, outside the tab dock", () => {
+  const header = read("src/components/app/DesktopAppHeader.jsx");
+  const controls = header.indexOf('className="desktop-app-top-controls"');
+  const badge = header.indexOf('className="desktop-app-chapter-badge"');
+  const tabsEnd = header.indexOf("showAddButton");
+  assert.ok(badge > controls && controls > tabsEnd);
+  assert.equal(header.split('className="desktop-app-chapter-badge"').length - 1, 1);
+});
+
+test("the new-canvas menu opens rightwards and is clamped inside the window", () => {
+  assert.match(css, /canvas-tabs-create-menu,[^{]*canvas-tabs-closed-menu \{\s*left: 0;\s*right: auto;/);
+  assert.match(tabs, /window\.innerWidth - width - margin/);
+});
+
+test("in Markdown zen mode the AI button lives in the bottom bar, not as a top-right capsule over the minimap", () => {
+  const appSrc = read("src/App.jsx");
+  const zen = read("src/components/app/ZenHud.jsx");
+  const md = read("src/features/markdown/MarkdownTab.jsx");
+  assert.match(appSrc, /showZenAiCapsule=\{!isMarkdownTabActive\}/);
+  assert.match(zen, /showZenAiCapsule && <button/);
+  assert.match(md, /isZen && onToggleAi/);
+  assert.match(appSrc, /onToggleAi=\{toggleAiAsk\}\s*\n\s*\/>/);
+});

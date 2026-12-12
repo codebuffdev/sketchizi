@@ -1278,15 +1278,16 @@ export default function DesktopAppHeader({
           showAddButton
           newTabMode={activeIsSystemDesignTab ? "system-design" : canvasMode === "pages" ? "pages" : "canvas"}
         />
+      </div>
+
+      <div className="desktop-app-top-controls">
+        {/* Chapter position lives with the view controls, not inside the tab track. */}
         {chapterNav && (
           <span className="desktop-app-chapter-badge" title={`Chapter ${chapterNav.index + 1} of ${chapterNav.total}`}>
             <span aria-hidden="true">{formatChapterShortLabel(chapterNav.index + 1)} · {chapterNav.index + 1}/{chapterNav.total}</span>
             <span className="desktop-app-chapter-badge-sr">Chapter {chapterNav.index + 1} of {chapterNav.total}</span>
           </span>
         )}
-      </div>
-
-      <div className="desktop-app-top-controls">
         <DeveloperModeTrigger onClick={() => { setOpenMenu(null); onBeforeOpenPanel?.(); onOpenByodbModal?.(); }} />
         {!activeIsTodoTab && !activeIsThinkingTab && canvasApi && (
           <CanvasZoomControl

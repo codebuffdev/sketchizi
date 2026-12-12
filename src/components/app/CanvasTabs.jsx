@@ -430,6 +430,24 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
   }, [anyMenuOpen]);
 
 
+  // The "+" and "recently closed" menus open to the right of their button and are nudged back inside the window,
+  // so a bar with a single tab (the buttons sit near the left edge) or a narrow window never clips them.
+  useLayoutEffect(() => {
+    const menu = createMenuOpen ? createMenuRef.current : closedMenuOpen ? rootRef.current?.querySelector(".canvas-tabs-closed-menu") : null;
+    const wrap = menu?.parentElement;
+    if (!menu || !wrap) return undefined;
+    const place = () => {
+      const margin = 8;
+      const wrapLeft = wrap.getBoundingClientRect().left;
+      const width = menu.offsetWidth;
+      const left = Math.max(margin, Math.min(wrapLeft, window.innerWidth - width - margin));
+      menu.style.left = `${Math.round(left - wrapLeft)}px`;
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [createMenuOpen, closedMenuOpen]);
+
   useEffect(() => {
     if (!createMenuOpen) return undefined;
     createMenuRef.current?.querySelector("[role='menuitem']")?.focus();

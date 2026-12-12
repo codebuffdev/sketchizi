@@ -245,3 +245,45 @@
 @media (prefers-reduced-motion: reduce) {
   .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active > * { transition-duration: 0ms !important; }
 }
+
+/* ---------- Chapter badge: a standalone control in the top-right row, not part of the tab track ---------- */
+@media (min-width: 1025px) {
+  .app.canvas-first-header .desktop-app-top-controls .desktop-app-chapter-badge {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+    height: var(--top-control-size) !important;
+    margin: 0;
+    padding: 0 11px;
+    border: 1px solid var(--ui-border, #d8dce5);
+    border-radius: var(--top-control-radius);
+    background: var(--ui-surface-solid, #fff);
+    color: var(--ui-text-muted, #5b6070);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .01em;
+    opacity: 1;
+    cursor: default;
+    user-select: none;
+  }
+  .app.theme-dark.canvas-first-header .desktop-app-top-controls .desktop-app-chapter-badge {
+    border-color: rgb(148 163 184 / 18%);
+    background: #161a22;
+    color: #aab1c0;
+  }
+}
+/* Phones dissolve the top row; the Pages navigator already shows the chapter there. */
+@media (max-width: 1024px) {
+  .app.canvas-first-header .desktop-app-top-controls .desktop-app-chapter-badge { display: none; }
+}
+
+/* ---------- "New canvas" menu: opens rightwards from the + (CanvasTabs.jsx keeps it inside the window) ---------- */
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-menu,
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-closed-menu {
+  left: 0;
+  right: auto;
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+  transform-origin: top left;
+}

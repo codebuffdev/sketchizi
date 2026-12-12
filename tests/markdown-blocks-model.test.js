@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   CALLOUT_KINDS, blocksFromMarkdown, blocksToMarkdown, blockSpan, convertBlock, insertTableAt, makeBlock, moveBlock, moveBlockTo, parseTsv,
-  splitBlock, tableFromRows, tableFromTsv,
+  splitBlock, tableFromRows, tableFromTsv, duplicateBlock,
 } from "../src/features/markdown/markdownBlocksModel.js";
 import { findIndices, replaceAllIn, wrapIndex } from "../src/features/markdown/findReplace.js";
 import { codeLanguageFor, highlightLines } from "../src/features/markdown/codeHighlight.js";
@@ -210,4 +210,27 @@ test("code highlighting: aliases resolve, unknown languages stay plain, tokens r
   const types = new Set(lines.flat().map((t) => t.type));
   assert.ok(types.has("keyword") && types.has("string") && types.has("comment") && types.has("number"));
   assert.deepEqual([...new Set(highlightLines("plain words", "").flat().map((t) => t.type))], ["plain"]);
+});
+
+test("duplicateBlock copies a block below itself with a fresh id", () => {
+  const blocks = blocksFromMarkdown("# Title\n\nFirst\n\nLast");
+  const target = blocks[1];
+  const { blocks: next, copyId } = duplicateBlock(blocks, target.id);
+  assert.equal(next.length, blocks.length + 1);
+  assert.equal(next[2].id, copyId);
+  assert.notEqual(copyId, target.id);
+  assert.equal(next[2].md, target.md);
+  assert.equal(new Set(next.map((b) => b.id)).size, next.length);
+  assert.equal(duplicateBlock(blocks, "missing"), null);
+});
+
+test("duplicateBlock carries nested list items and deep-copies tables", () => {
+  const list = blocksFromMarkdown("- a\n  - b\n- c");
+  const { blocks: next } = duplicateBlock(list, list[0].id);
+  assert.equal(blocksToMarkdown(next).trim(), "- a\n  - b\n- a\n  - b\n- c");
+  const table = blocksFromMarkdown("| x | y |\n| - | - |\n| 1 | 2 |");
+  const { blocks: withCopy, copyId } = duplicateBlock(table, table[0].id);
+  const copy = withCopy.find((b) => b.id === copyId);
+  copy.rows[0][0] = "changed";
+  assert.equal(table[0].rows[0][0], "1");
 });

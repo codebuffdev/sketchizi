@@ -206,6 +206,20 @@ export function removeBlock(blocks, id) {
   return ensureBlocks(blocks.filter((b) => b.id !== id));
 }
 
+/** Copies a block (and the list items nested under it) right below itself, with fresh ids. Returns { blocks, copyId } or null. */
+export function duplicateBlock(blocks, id) {
+  const i = indexOfId(blocks, id);
+  if (i < 0) return null;
+  const [start, end] = blockSpan(blocks, i);
+  const copies = blocks.slice(start, end).map((b) => ({
+    ...b,
+    id: newBlockId(),
+    ...(b.type === "table" ? { header: [...b.header], align: [...(b.align || [])], rows: b.rows.map((row) => [...row]) } : {}),
+  }));
+  const list = [...blocks.slice(0, end), ...copies, ...blocks.slice(end)];
+  return { blocks: ensureBlocks(list), copyId: copies[0].id };
+}
+
 /** Enter inside a block. Returns { blocks, focus: { key, pos } }. */
 export function splitBlock(blocks, id, before, after) {
   const i = indexOfId(blocks, id);

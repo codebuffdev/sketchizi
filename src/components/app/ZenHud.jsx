@@ -5,9 +5,10 @@ import MapDock from "./MapDock.jsx";
  * Bottom-right dock: the Todo pill and the Map pill sit immediately left of the Zen pill
  * (Zen is always present; Map is hidden, and its radar unmounted, in Zen
  * Mode). Also renders the standalone top-right AI capsule that replaces the
- * header's AI pill while Zen Mode hides the header.
+ * header's AI pill while Zen Mode hides the header (Markdown tabs turn it off and
+ * put an AI button in their own bottom bar instead, clear of the minimap).
  */
-export default function ZenHud({ hidden = false, showZenPill = true, isZenMode, onToggleZen, aiOpen, onToggleAi, mapProps = null, onOpenTodo = null }) {
+export default function ZenHud({ hidden = false, showZenPill = true, showZenAiCapsule = true, isZenMode, onToggleZen, aiOpen, onToggleAi, mapProps = null, onOpenTodo = null }) {
   if (hidden) return null;
   return (
     <>
@@ -45,7 +46,7 @@ export default function ZenHud({ hidden = false, showZenPill = true, isZenMode, 
           </svg>
         </button>}
       </div>
-      <button
+      {showZenAiCapsule && <button
         type="button"
         className={`sk-zen-ai-capsule${isZenMode ? " is-visible" : ""}${aiOpen ? " is-active" : ""}`}
         onClick={onToggleAi}
@@ -57,7 +58,7 @@ export default function ZenHud({ hidden = false, showZenPill = true, isZenMode, 
       >
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.3l-1.9-5.5-5.6-1.9L10.1 9 12 3.5Z" /></svg>
         <span>AI</span>
-      </button>
+      </button>}
     </>
   );
 }

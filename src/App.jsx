@@ -2445,6 +2445,8 @@ function App() {
               onChange={(doc) => updateMarkdownDoc(activeMarkdownTab.id, doc)}
               isZen={isZenMode}
               onToggleZen={toggleZenMode}
+              aiOpen={aiAskOpen}
+              onToggleAi={toggleAiAsk}
             />
           )}
           {activeWorkspaceTabId.startsWith("todo:") && (
@@ -2660,6 +2662,7 @@ function App() {
           isZenMode={isZenMode}
           onToggleZen={toggleZenMode}
           showZenPill={!isMarkdownTabActive}
+          showZenAiCapsule={!isMarkdownTabActive}
           aiOpen={aiAskOpen}
           onToggleAi={toggleAiAsk}
           onOpenTodo={isThinkingTabActive || isMarkdownTabActive ? null : openTodoTab}
