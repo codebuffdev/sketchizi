@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import { sanitizeTabAppState, createCanvasTabId } from "../features/workspace/tabSnapshot.js";
-import { saveCanvasTabs, saveClosedTabs, loadClosedTabs, loadCanvasTabs, saveCanvasTabsPagehideBackup } from "../persistence.js";
+import { saveCanvasTabs, saveClosedTabs, loadClosedTabs, loadCanvasTabs, saveCanvasTabsPagehideBackup, clearSketch } from "../persistence.js";
 import { getPages, pageSkeleton, DEFAULT_PAGE_SIZE } from "../features/pages/pageModel.js";
 import { logger } from "../logging/logger";
 import { isValidCanvasStartDate, createTabDates, getLocalDateString, normalizeTabDates } from "../features/canvas/canvasStartDate.js";
@@ -587,6 +587,8 @@ export function useWorkspaceTabs({
     });
     liveApi?.history?.clear?.();
     setSavedSketch(null);
+    // The stored legacy sketch must go too, or a refresh would restore it as if it were an open canvas.
+    clearSketch().catch(() => {});
     setCurrentFile(null);
     canvasTabsRef.current = [];
     activeCanvasIdRef.current = "";
@@ -917,6 +919,20 @@ export function useWorkspaceTabs({
         activeCanvasIdRef.current = activeId;
         setActiveCanvasId(activeId);
         if (activeTab.snapshot || activeTab.type === "pages") applyCanvasTabSnapshot(activeTab);
+      } else if (Array.isArray(stored) && !cloudDiagramId) {
+        // The saved manifest is an explicit empty list: the previous session ended with no open tab (the last one
+        // was closed). Honour that and land on the welcome page instead of inventing a fresh "Canvas 1".
+        canvasTabsRef.current = [];
+        setCanvasTabs([]);
+        activeCanvasIdRef.current = "";
+        setActiveCanvasId("");
+        setActiveWorkspaceTabId("");
+        // A leftover legacy sketch would otherwise count as restored content and suppress the chooser.
+        setSavedSketch(null);
+        clearSketch().catch(() => {});
+        handleExcalidrawAPI(null);
+        startupChoiceMadeRef.current = false;
+        setStartupChooserOpen(true);
       } else {
         const initial = {
           id: "canvas-1", name: "Canvas 1", ...createTabDates(), todoItems: [], todoTabOpen: false, todoTabActive: false, dirty: false,
