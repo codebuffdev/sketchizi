@@ -807,7 +807,8 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
     if (cur.type === "paragraph") {
       const shortcut = detectBlockShortcut(el.textContent);
       if (shortcut) { setSlash(null); convertTo(id, shortcut, { md: "" }); return; }
-      const m = md.match(/^\/([\w ]{0,14})$/);
+      // Match the visible text: a typing font or colour wraps "/" in a <span>, so `md` is not a bare slash.
+      const m = el.textContent.replace(/\u200b/g, "").replace(/\u00a0/g, " ").match(/^\/([\w ]{0,14})$/);
       if (m) {
         const r = el.getBoundingClientRect();
         setSlash((s) => ({ id, query: m[1], x: r.left, y: r.bottom + 4, index: s && s.id === id && s.query === m[1] ? s.index : 0 }));
