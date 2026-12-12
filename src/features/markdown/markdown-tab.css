@@ -176,6 +176,18 @@
 
 /* ================= Notion-style page editor ================= */
 .mdt-editor { flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; background: var(--mdt-bg); }
+/* VS Code style scrollbar: slim, square, no arrow buttons, a translucent thumb that firms up on hover. */
+.mdt-editor::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+.mdt-editor::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+.mdt-editor::-webkit-scrollbar-track, .mdt-editor::-webkit-scrollbar-corner { background: transparent; }
+.mdt-editor::-webkit-scrollbar-thumb { background: rgba(121, 121, 121, 0.4); border: 0; border-radius: 0; }
+.mdt-editor::-webkit-scrollbar-thumb:hover { background: rgba(121, 121, 121, 0.7); }
+.mdt-editor::-webkit-scrollbar-thumb:active { background: rgba(121, 121, 121, 0.85); }
+.mdt-root.is-light .mdt-editor::-webkit-scrollbar-thumb { background: rgba(100, 100, 100, 0.35); }
+.mdt-root.is-light .mdt-editor::-webkit-scrollbar-thumb:hover { background: rgba(100, 100, 100, 0.6); }
+@supports not selector(::-webkit-scrollbar) {
+  .mdt-editor { scrollbar-width: thin; scrollbar-color: rgba(121, 121, 121, 0.45) transparent; }
+}
 .mdt-doc { min-height: 100%; padding-bottom: 40px; cursor: text; }
 .mdt-hint { padding: 0 8px; color: var(--mdt-text-2); font-size: 12px; }
 .mdt-tail { height: 30vh; min-height: 120px; }

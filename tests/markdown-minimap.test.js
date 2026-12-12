@@ -106,4 +106,6 @@ test("MarkdownTab mounts the minimap inside the editor area and puts its toggle 
   assert.ok(tab.indexOf("markdown-minimap-toggle") < tab.indexOf("mdt-zen-btn"), "toggle sits before the focus button");
   assert.match(css, /\.mdt-root\.has-minimap \.mdt-editor \{ scrollbar-width: none; \}/, "the minimap replaces the native scrollbar");
   assert.doesNotMatch(css, /\.mdt-minimap \{[^}]*border-left/, "no divider: it belongs to the editor");
+  assert.match(css, /\.mdt-editor::-webkit-scrollbar-button \{ display: none;/, "the page scrollbar has no arrow buttons");
+  assert.match(css, /\.mdt-editor::-webkit-scrollbar-thumb \{[^}]*border-radius: 0/, "square, VS Code style thumb");
 });
