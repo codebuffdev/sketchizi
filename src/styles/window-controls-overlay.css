@@ -1,0 +1,31 @@
+/* Installed desktop app with the title bar hidden: the menu button and tabs sit in the title bar itself. */
+@media (display-mode: window-controls-overlay) {
+  /* drag strip: the empty part of the title bar still moves the window */
+  body::before {
+    content: ""; position: fixed; z-index: 1; app-region: drag; -webkit-app-region: drag;
+    left: env(titlebar-area-x, 0px); top: env(titlebar-area-y, 0px);
+    width: env(titlebar-area-width, 100%); height: env(titlebar-area-height, 33px);
+  }
+  body :is(button, a, input, select, textarea, [role="button"], [role="tab"], [role="menu"], [role="dialog"], [contenteditable="true"]),
+  .app .desktop-app-canvas-tabs-topbar .canvas-tabs-bar { app-region: no-drag; -webkit-app-region: no-drag; }
+
+  .app .desktop-app-menu-trigger-floating {
+    top: calc(env(titlebar-area-y, 0px) + (env(titlebar-area-height, 33px) - 28px) / 2) !important;
+    left: calc(env(titlebar-area-x, 0px) + 6px) !important;
+    width: 28px !important; height: 28px !important; min-width: 0 !important; min-height: 0 !important;
+  }
+  .app .desktop-app-canvas-tabs-topbar {
+    top: env(titlebar-area-y, 0px) !important;
+    left: calc(env(titlebar-area-x, 0px) + 40px) !important;
+    height: env(titlebar-area-height, 33px) !important;
+    max-width: calc(env(titlebar-area-width, 100%) - 200px) !important;
+    display: flex; align-items: center; margin: 0 !important;
+  }
+  .app .desktop-app-canvas-tabs-topbar .canvas-tabs-bar { padding: 0; border: 0; background: transparent; box-shadow: none; }
+  .app .desktop-app-canvas-tabs-topbar .canvas-tabs-list { height: 28px; }
+  .app .desktop-app-canvas-tabs-topbar .canvas-tab-item { min-height: 26px; height: 28px; }
+
+  /* right-hand controls drop below the window buttons */
+  .app .desktop-app-header.desktop-app-header-right-rail,
+  .app .desktop-app-top-controls { margin-top: env(titlebar-area-height, 33px); }
+}

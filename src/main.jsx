@@ -23,6 +23,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import "@excalidraw/excalidraw/index.css";
 import "./styles.css";
+import "./styles/window-controls-overlay.css";
 import "./styles/icon-panel-v2.css";
 import "./styles/icon-panel-compact.css";
 import "./styles/canvas-feedback-overlays.css";
@@ -70,3 +71,9 @@ const offlineHost = document.createElement("div");
 offlineHost.id = "offline-status-root";
 document.body.appendChild(offlineHost);
 ReactDOM.createRoot(offlineHost).render(<ErrorBoundary><OfflineStatusLayer /></ErrorBoundary>);
+
+// Keep the window buttons' background in step with the app theme (used by the installed desktop app).
+new MutationObserver((changes) => {
+  const app = changes.map((c) => c.target).find((t) => t.classList?.contains("app"));
+  if (app) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", app.classList.contains("theme-dark") ? "#101114" : "#f5f6f8");
+}).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"] });
