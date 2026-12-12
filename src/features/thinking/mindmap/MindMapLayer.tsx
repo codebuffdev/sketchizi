@@ -557,7 +557,7 @@ export default memo(function MindMapLayer(props: MindMapLayerProps) {
         ids = groupOf(map, id);
         ids.forEach((n) => { const el = elements.current.get(n); if (el) el.dataset.dragging = ""; });
         ghost = document.createElement("div");
-        ghost.className = "mm-drag-ghost";
+        ghost.className = "pointer-events-none fixed left-0 top-0 z-[10000] max-w-[240px] truncate rounded-[10px] bg-slate-700 px-3 py-1.5 font-sans text-[13px] font-semibold text-white opacity-90";
         ghost.textContent = ids.length > 1 ? `${ids.length} topics` : nodeOf(map, id)?.text || "New idea";
         document.body.appendChild(ghost);
         frame = window.requestAnimationFrame(scroll);
@@ -857,9 +857,10 @@ export default memo(function MindMapLayer(props: MindMapLayerProps) {
   return (
     <>
       {finding && props.enabled !== false && createPortal(
-        <div className="mm-find" role="search" onPointerDown={(event) => event.stopPropagation()}>
+        <div className="fixed left-1/2 top-[72px] z-[10000] flex -translate-x-1/2 items-center gap-2 rounded-[10px] bg-slate-700 px-2.5 py-1.5 font-sans text-[13px] text-white shadow-xl" role="search" onPointerDown={(event) => event.stopPropagation()}>
           <input
             autoFocus
+            className="w-[200px] border-0 bg-transparent font-[inherit] text-inherit outline-none"
             value={query}
             placeholder="Find a topic"
             aria-label="Find a topic"
@@ -871,7 +872,7 @@ export default memo(function MindMapLayer(props: MindMapLayerProps) {
             }}
           />
           <span>{needle ? (hits.length ? `${Math.max(0, hit) + 1}/${hits.length}` : "No match") : "Enter"}</span>
-          <button type="button" aria-label="Close search" onClick={() => setFinding(false)}>×</button>
+          <button type="button" aria-label="Close search" className="cursor-pointer border-0 bg-transparent text-base text-inherit" onClick={() => setFinding(false)}>×</button>
         </div>,
         document.body,
       )}

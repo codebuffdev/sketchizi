@@ -201,18 +201,38 @@ export function layoutMindMap(nodes: readonly MindNodeData[], options: LayoutOpt
     return childrenOf(node).reduce((sum, child) => sum + 1 + descendantCount(child, guard), 0);
   };
 
-  const heightMemo = new Map<string, number>();
-  const subtreeHeight = (node: MindNodeData, depth: number, guard = new Set<string>()): number => {
-    const cached = heightMemo.get(node.id);
-    if (cached !== undefined) return cached;
-    if (guard.has(node.id)) return sizeOf(node, depth).h;
+  /** Where the connector line sits inside a node: its underline (level 2+) or its middle. */
+  const lineAt = (h: number, depth: number) => (depth >= 2 ? h - 1 : h / 2);
+  /** A vertical stack of subtrees: its height, and the midpoint of the first and last connector lines. */
+  const stackOf = (kids: MindNodeData[], depth: number, guard: Set<string>) => {
+    const gap = gapY(depth, metrics);
+    let height = 0, first = 0, last = 0;
+    kids.forEach((kid, i) => {
+      const e = extent(kid, depth, guard);
+      if (i) height += gap;
+      last = height + e.up;
+      if (!i) first = last;
+      height += e.up + e.down;
+    });
+    return { height, mid: (first + last) / 2 };
+  };
+  const extentMemo = new Map<string, { up: number; down: number }>();
+  /** How far a subtree reaches above and below its own connector line. */
+  const extent = (node: MindNodeData, depth: number, guard = new Set<string>()): { up: number; down: number } => {
+    const cached = extentMemo.get(node.id);
+    if (cached) return cached;
+    const h = sizeOf(node, depth).h;
+    const own = { up: lineAt(h, depth), down: h - lineAt(h, depth) };
+    if (guard.has(node.id)) return own;
     guard.add(node.id);
-    const own = sizeOf(node, depth).h;
     const kids = shownChildren(node);
-    const stack = kids.reduce((sum, kid, i) => sum + subtreeHeight(kid, depth + 1, guard) + (i ? gapY(depth + 1, metrics) : 0), 0);
-    const total = Math.max(own, stack);
-    heightMemo.set(node.id, total);
-    return total;
+    if (kids.length) {
+      const stack = stackOf(kids, depth + 1, guard);
+      own.up = Math.max(own.up, stack.mid);
+      own.down = Math.max(own.down, stack.height - stack.mid);
+    }
+    extentMemo.set(node.id, own);
+    return own;
   };
 
   const placed: PlacedNode[] = [];
@@ -233,31 +253,23 @@ export function layoutMindMap(nodes: readonly MindNodeData[], options: LayoutOpt
     if (visited.has(node.id)) return;
     visited.add(node.id);
     const { w, h } = sizeOf(node, depth);
-    const block = subtreeHeight(node, depth);
+    const line = top + extent(node, depth).up;
     const x = side === "right" ? inner : inner - w;
     const outer = side === "right" ? x + w : x;
     const kids = shownChildren(node).filter((kid) => !visited.has(kid.id));
-    let centre = top + block / 2;
     if (kids.length) {
-      const gap = gapY(depth + 1, metrics);
-      const total = kids.reduce((sum, kid, i) => sum + subtreeHeight(kid, depth + 1) + (i ? gap : 0), 0);
-      let cursor = top + (block - total) / 2;
-      const centres: number[] = [];
+      let cursor = line - stackOf(kids, depth + 1, new Set()).mid;
       const childInner = side === "right" ? outer + gapX(depth + 1, metrics) : outer - gapX(depth + 1, metrics);
       for (const kid of kids) {
-        const kidBlock = subtreeHeight(kid, depth + 1);
+        const e = extent(kid, depth + 1);
         place(kid, depth + 1, side, childInner, cursor, color, colorIndex);
-        const kidPlaced = byId.get(kid.id);
-        centres.push(kidPlaced ? kidPlaced.y + kidPlaced.h / 2 : cursor + kidBlock / 2);
-        cursor += kidBlock + gap;
+        cursor += e.up + e.down + gapY(depth + 1, metrics);
       }
-      const mid = (centres[0] + centres[centres.length - 1]) / 2;
-      centre = Math.min(Math.max(mid, top + h / 2), top + block - h / 2);
     }
     const collapsed = Boolean(node.collapsed) && childrenOf(node).length > 0;
     // Insert before its children so the output stays in tree order.
     const entry: PlacedNode = {
-      id: node.id, parentId: node.parentId, depth, side, x, y: centre - h / 2, w, h, color, colorIndex,
+      id: node.id, parentId: node.parentId, depth, side, x, y: line - lineAt(h, depth), w, h, color, colorIndex,
       hasChildren: childrenOf(node).length > 0, collapsed, hiddenCount: collapsed ? descendantCount(node) : 0,
     };
     const at = placed.findIndex((p) => p.parentId === node.id);
@@ -281,13 +293,13 @@ export function layoutMindMap(nodes: readonly MindNodeData[], options: LayoutOpt
     const group = level1.filter((node) => sides.get(node.id) === side);
     if (!group.length) continue;
     const gap = gapY(1, metrics);
-    const total = group.reduce((sum, node, i) => sum + subtreeHeight(node, 1) + (i ? gap : 0), 0);
-    let cursor = -total / 2;
+    let cursor = -stackOf(group, 1, new Set()).mid; // lines, not boxes, are centred on the root
     const inner = side === "right" ? rootPlaced.x + rootPlaced.w + gapX(1, metrics) : rootPlaced.x - gapX(1, metrics);
     for (const node of group) {
       const ci = colorIndexes.get(node.id) ?? 0;
       place(node, 1, side, inner, cursor, BRANCH_PALETTE[((ci % BRANCH_PALETTE.length) + BRANCH_PALETTE.length) % BRANCH_PALETTE.length], ci);
-      cursor += subtreeHeight(node, 1) + gap;
+      const e = extent(node, 1);
+      cursor += e.up + e.down + gap;
     }
   }
 
@@ -372,9 +384,10 @@ export function buildConnectors(nodes: readonly PlacedNode[], taper: number = DE
     const parent = byId.get(node.parentId);
     if (!parent) continue;
     const weight = connectorWeight(node.depth);
+    const end = node.depth >= 2 ? 1 : taper; // no taper where the line continues as an underline
     out.push({
       id: node.id, parentId: parent.id, depth: node.depth, color: node.color, weight,
-      ...connectorGeometry(outerAnchor(parent, node.side), innerAnchor(node), weight, taper),
+      ...connectorGeometry(outerAnchor(parent, node.side), innerAnchor(node), weight, end),
     });
   }
   return out;

@@ -1,3 +1,4 @@
+import "./tailwind.css";
 // Recover open tabs when a deployment removes a lazy-loaded, hashed Vite chunk.
 // This commonly happens when an editor tab stays open across a new deployment.
 if (typeof window !== "undefined") {

@@ -98,20 +98,27 @@
     "test:responsive:full": "node tests/responsive/scripts/run-responsive.mjs full",
     "test:responsive:discover": "node tests/responsive/scripts/discover-breakpoints.mjs",
     "test:responsive:contract": "node --test tests/responsive-qa-suite.test.js",
-    "postbuild": "node scripts/generate-community-seo-pages.mjs"
+    "postbuild": "node scripts/generate-community-seo-pages.mjs",
+    "typecheck": "tsc"
   },
   "dependencies": {
+    "@excalidraw/common": "0.18.0-c0ad61c",
+    "@excalidraw/element": "0.18.0-c0ad61c",
     "@excalidraw/excalidraw": "0.18.0-c0ad61c",
     "mermaid": "^11.4.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "ws": "^8.18.0",
-    "yaml": "^2.8.3",
-    "@excalidraw/common": "0.18.0-c0ad61c",
-    "@excalidraw/element": "0.18.0-c0ad61c"
+    "yaml": "^2.8.3"
   },
   "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.1",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.6.3",
     "vite": "^5.4.8"
   }
 }
