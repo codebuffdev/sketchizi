@@ -1473,7 +1473,7 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
           </nav>
         )}
         {mode === "edit" ? (
-          <>
+          <div className="mdt-editor-wrap">
           <div
             ref={editorScrollRef} className="mdt-editor"
             onDragOver={(e) => { if (onBlockDragOver(e)) return; if (Array.from(e.dataTransfer?.types || []).includes("Files")) e.preventDefault(); }}
@@ -1496,7 +1496,7 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
             </article>
           </div>
           {minimapOpen && <MarkdownMinimap editorRef={editorScrollRef} articleRef={rootRef} rootRef={mdtRootRef} version={deferredBlocks} theme={theme} />}
-          </>
+          </div>
         ) : (
           <div className="mdt-pane mdt-source-pane">
             <textarea

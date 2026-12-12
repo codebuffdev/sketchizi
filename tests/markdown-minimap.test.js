@@ -2,58 +2,87 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
-  MINIMAP_PREF_KEY, hitsThumb, minimapScaleX, minimapScaleY, readMinimapPref, scrollTopForPointer, textLineBars, thumbGeometry, writeMinimapPref,
+  MINIMAP_PREF_KEY, hitsThumb, minimapLayout, minimapScaleX, minimapScaleY, readMinimapPref, scrollTopForPoint, scrollTopForThumbTop, wordBars, writeMinimapPref,
 } from "../src/features/markdown/minimapModel.js";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-test("horizontal scale squeezes the page into the strip; bad widths give 0", () => {
-  assert.equal(minimapScaleX(880, 88), 0.1);
+test("the text column is squeezed into the strip at one fixed scale; bad widths give 0", () => {
+  assert.equal(minimapScaleX(1000, 100), 0.1);
   assert.equal(minimapScaleX(0), 0);
   assert.equal(minimapScaleX(NaN), 0);
 });
 
-test("short pages keep the true scale, long pages are squeezed to fit the strip", () => {
-  assert.equal(minimapScaleY({ docHeight: 500, trackHeight: 800, scaleX: 0.1 }), 0.1);
-  assert.equal(minimapScaleY({ docHeight: 4000, trackHeight: 400, scaleX: 0.1 }), 0.1);
-  assert.equal(minimapScaleY({ docHeight: 8000, trackHeight: 400, scaleX: 0.1 }), 0.05);
-  assert.equal(minimapScaleY({ docHeight: 0, trackHeight: 400, scaleX: 0.1 }), 0.1);
+test("the vertical scale matches the horizontal one; only a gigantic page is squeezed", () => {
+  assert.equal(minimapScaleY({ docHeight: 5000, scaleX: 0.15 }), 0.15);
+  assert.equal(minimapScaleY({ docHeight: 100000, scaleX: 0.15, maxHeight: 8000 }), 0.08);
+  assert.equal(minimapScaleY({ docHeight: 0, scaleX: 0.15 }), 0.15);
 });
 
-test("the slider follows the scroll position and never leaves the page", () => {
-  const base = { clientHeight: 600, docHeight: 3000, scaleY: 0.1 };
-  assert.deepEqual(thumbGeometry({ ...base, scrollTop: 0 }), { top: 0, height: 60 });
-  assert.deepEqual(thumbGeometry({ ...base, scrollTop: 1200 }), { top: 120, height: 60 });
-  assert.equal(thumbGeometry({ ...base, scrollTop: 99999 }).top, 240); // clamped to the last screenful
-  assert.equal(thumbGeometry({ ...base, scrollTop: -50 }).top, 0);
-  // a page shorter than the window: the slider covers exactly the page
-  assert.deepEqual(thumbGeometry({ clientHeight: 600, docHeight: 300, scrollTop: 0, scaleY: 0.1 }), { top: 0, height: 30 });
+test("short page: the miniature fits the strip, so it stays at the top and the slider tracks the scroll 1:1", () => {
+  const base = { clientHeight: 600, docHeight: 1500, trackHeight: 800, scaleY: 0.1 };
+  const top = minimapLayout({ ...base, scrollTop: 0 });
+  assert.equal(top.offset, 0);
+  assert.equal(top.thumbTop, 0);
+  assert.equal(top.thumbHeight, 60);
+  assert.equal(minimapLayout({ ...base, scrollTop: 900 }).thumbTop, 90);
+  assert.equal(minimapLayout({ ...base, scrollTop: 99999 }).thumbTop, 90); // clamped to the last screenful
 });
 
-test("clicking centres the view on the pointer; dragging keeps the grab point", () => {
-  const base = { scaleY: 0.1, clientHeight: 600, docHeight: 3000 };
-  assert.equal(scrollTopForPointer({ ...base, y: 150 }), 1200); // 1500 - 300
-  assert.equal(scrollTopForPointer({ ...base, y: 0 }), 0);
-  assert.equal(scrollTopForPointer({ ...base, y: 290 }), 2400); // clamped to the end
-  assert.equal(scrollTopForPointer({ ...base, y: 100, grab: 20 }), 800); // slider top at 80px
-  assert.equal(scrollTopForPointer({ ...base, y: 100, scaleY: 0 }), 0);
+test("long page: the miniature scrolls with the editor so the slider always has room", () => {
+  const base = { clientHeight: 600, docHeight: 10000, trackHeight: 500, scaleY: 0.1 }; // miniature is 1000px tall in a 500px strip
+  const start = minimapLayout({ ...base, scrollTop: 0 });
+  assert.equal(start.offset, 0);
+  const end = minimapLayout({ ...base, scrollTop: 9400 });
+  assert.equal(end.offset, 500); // miniature slid up by its overflow
+  assert.equal(end.thumbTop + end.thumbHeight, 500); // slider rests on the bottom of the strip
+  const mid = minimapLayout({ ...base, scrollTop: 4700 });
+  assert.ok(mid.thumbTop >= 0 && mid.thumbTop + mid.thumbHeight <= 500);
+});
+
+test("page shorter than the window: no travel, slider covers the page", () => {
+  const l = minimapLayout({ clientHeight: 600, docHeight: 300, trackHeight: 800, scaleY: 0.1, scrollTop: 0 });
+  assert.equal(l.thumbHeight, 30);
+  assert.equal(l.travel, 0);
+  assert.equal(scrollTopForThumbTop(20, l), 0);
+});
+
+test("dragging the slider is the exact inverse of the layout, short and long pages", () => {
+  for (const trackHeight of [800, 500]) {
+    const base = { clientHeight: 600, docHeight: 10000, trackHeight, scaleY: 0.1 };
+    for (const scrollTop of [0, 1234, 4700, 9400]) {
+      const l = minimapLayout({ ...base, scrollTop });
+      assert.ok(Math.abs(scrollTopForThumbTop(l.thumbTop, l) - scrollTop) < 1e-6, `${trackHeight}/${scrollTop}`);
+    }
+  }
+});
+
+test("clicking centres the view on the spot under the pointer", () => {
+  const l = minimapLayout({ clientHeight: 600, docHeight: 3000, trackHeight: 800, scaleY: 0.1, scrollTop: 0 });
+  assert.equal(scrollTopForPoint(150, l), 1200); // 1500 - 300
+  assert.equal(scrollTopForPoint(0, l), 0);
+  assert.equal(scrollTopForPoint(290, l), 2400); // clamped to the end
+  assert.equal(scrollTopForPoint(10, { ...l, scaleY: 0 }), 0);
 });
 
 test("pressing on the slider drags it, pressing elsewhere jumps", () => {
-  const thumb = { top: 100, height: 60 };
-  assert.equal(hitsThumb(100, thumb), true);
-  assert.equal(hitsThumb(160, thumb), true);
-  assert.equal(hitsThumb(99, thumb), false);
-  assert.equal(hitsThumb(161, thumb), false);
+  const l = { thumbTop: 100, thumbHeight: 60 };
+  assert.equal(hitsThumb(100, l), true);
+  assert.equal(hitsThumb(160, l), true);
+  assert.equal(hitsThumb(99, l), false);
+  assert.equal(hitsThumb(161, l), false);
 });
 
-test("text becomes full-width bars with a shorter last line; empty text draws nothing", () => {
-  const spec = { boxWidth: 400, lineHeight: 30, charWidth: 8 };
-  assert.deepEqual(textLineBars({ ...spec, chars: 0, boxHeight: 30 }), []);
-  assert.deepEqual(textLineBars({ ...spec, chars: 10, boxHeight: 30 }), [{ line: 0, width: 80 }]);
-  const wrapped = textLineBars({ ...spec, chars: 70, boxHeight: 60 }); // 560px of text in a 400px box
-  assert.deepEqual(wrapped, [{ line: 0, width: 400 }, { line: 1, width: 160 }]);
-  assert.equal(textLineBars({ ...spec, chars: 1, boxHeight: 30 })[0].width, 16); // never thinner than two characters
+test("text becomes word-shaped bars that wrap where the page wraps", () => {
+  const spec = { boxWidth: 100, boxHeight: 60, lineHeight: 30, charWidth: 10 };
+  assert.deepEqual(wordBars({ ...spec, text: "" }), []);
+  assert.deepEqual(wordBars({ ...spec, text: "  \n " }), []);
+  assert.deepEqual(wordBars({ ...spec, text: "ab cd" }), [{ line: 0, x: 0, width: 20 }, { line: 0, x: 30, width: 20 }]);
+  const wrapped = wordBars({ ...spec, text: "aaaaa bbbbb cc" }); // 50 + gap 10 + 50 = 110 > 100, so the second word drops down
+  assert.deepEqual(wrapped.map((b) => [b.line, b.x, b.width]), [[0, 0, 50], [1, 0, 50], [1, 60, 20]]);
+  assert.deepEqual(wordBars({ ...spec, text: "a b c d e f g h i j k l m n o p" }).filter((b) => b.line > 1), []); // past the box's real lines
+  assert.equal(wordBars({ ...spec, text: "x".repeat(50) })[0].width, 100); // never wider than the box
+  assert.equal(wordBars({ ...spec, text: "aaaaa bbbbb", wrap: false }).every((b) => b.line === 0), true);
 });
 
 test("the on/off choice persists and defaults to on", () => {
@@ -68,10 +97,13 @@ test("the on/off choice persists and defaults to on", () => {
   assert.equal(readMinimapPref({ getItem() { throw new Error("denied"); } }), true);
 });
 
-test("MarkdownTab mounts the minimap in edit mode and puts its toggle in the status bar", async () => {
+test("MarkdownTab mounts the minimap inside the editor area and puts its toggle in the status bar", async () => {
   const tab = await read("../src/features/markdown/MarkdownTab.jsx");
-  assert.match(tab, /<MarkdownMinimap /);
+  const css = await read("../src/features/markdown/markdown-tab.css");
+  assert.ok(tab.indexOf('className="mdt-editor-wrap"') < tab.indexOf("<MarkdownMinimap "), "minimap sits inside the editor wrapper");
   assert.match(tab, /data-testid="markdown-minimap-toggle"/);
   assert.ok(tab.indexOf("markdown-minimap-toggle") > tab.indexOf('className="mdt-bar-meta"'), "toggle sits after the word count / saved status");
   assert.ok(tab.indexOf("markdown-minimap-toggle") < tab.indexOf("mdt-zen-btn"), "toggle sits before the focus button");
+  assert.match(css, /\.mdt-root\.has-minimap \.mdt-editor \{ scrollbar-width: none; \}/, "the minimap replaces the native scrollbar");
+  assert.doesNotMatch(css, /\.mdt-minimap \{[^}]*border-left/, "no divider: it belongs to the editor");
 });

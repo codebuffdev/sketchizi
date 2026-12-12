@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  MINIMAP_PAD, MINIMAP_WIDTH, hitsThumb, minimapScaleX, minimapScaleY, scrollTopForPointer, textLineBars, thumbGeometry,
+  MINIMAP_PAD, MINIMAP_WIDTH, hitsThumb, minimapLayout, minimapScaleX, minimapScaleY, scrollTopForPoint, scrollTopForThumbTop, wordBars,
 } from "./minimapModel.js";
 
 const cssVar = (el, name, fallback) => getComputedStyle(el).getPropertyValue(name).trim() || fallback;
 
-/** Paints the whole page as a miniature: headings bright, text as grey bars, code / tables / images as blocks. */
+/** Paints the whole page as a miniature: headings bright, text as word-shaped bars, code / tables / images as blocks. */
 function paint(canvas, { editor, article, root, scaleX, scaleY, width, height }) {
   const dpr = window.devicePixelRatio || 1;
-  canvas.width = Math.round(width * dpr);
-  canvas.height = Math.round(height * dpr);
+  canvas.width = Math.max(1, Math.round(width * dpr));
+  canvas.height = Math.max(1, Math.round(height * dpr));
   canvas.style.width = `${width}px`;
   canvas.style.height = `${height}px`;
   const ctx = canvas.getContext("2d");
@@ -24,8 +24,10 @@ function paint(canvas, { editor, article, root, scaleX, scaleY, width, height })
 
   const editorTop = editor.getBoundingClientRect().top;
   const articleRect = article.getBoundingClientRect();
+  const articleStyle = getComputedStyle(article);
+  const contentLeft = articleRect.left + (parseFloat(articleStyle.paddingLeft) || 0);
   const originY = -editorTop + editor.scrollTop; // converts a viewport y into a page y
-  const px = (clientX) => MINIMAP_PAD + (clientX - articleRect.left) * scaleX;
+  const px = (clientX) => MINIMAP_PAD + (clientX - contentLeft) * scaleX;
   const py = (clientY) => (clientY + originY) * scaleY;
 
   const bar = (x, y, w, h, color, alpha) => {
@@ -33,9 +35,14 @@ function paint(canvas, { editor, article, root, scaleX, scaleY, width, height })
     ctx.fillStyle = color;
     ctx.fillRect(x, y, Math.max(w, 1), Math.max(h, 1));
   };
+  /** Word bars for one block of text; `top` and `left` are viewport coordinates of its box. */
+  const words = (str, box, { color, alpha, thick, charWidth, lineHeight, wrap = true }) => {
+    for (const b of wordBars({ text: str, boxWidth: box.width, boxHeight: wrap ? box.height : 0, lineHeight, charWidth, wrap })) {
+      bar(px(box.left + b.x), py(box.top + b.line * lineHeight + lineHeight * ((1 - thick) / 2)), b.width * scaleX, lineHeight * thick * scaleY, color, alpha);
+    }
+  };
 
-  const blocks = article.querySelectorAll(":scope > [data-block-id]");
-  for (const block of blocks) {
+  for (const block of article.querySelectorAll(":scope > [data-block-id]")) {
     const r = block.getBoundingClientRect();
     if (!r.height) continue;
     const classes = block.classList;
@@ -43,33 +50,29 @@ function paint(canvas, { editor, article, root, scaleX, scaleY, width, height })
     if (classes.contains("mdb-hr")) { bar(px(r.left), py(r.top + r.height / 2), r.width * scaleX, 1, border, 1); continue; }
 
     if (classes.contains("mdb-image")) {
-      const frame = block.querySelector(".mdb-image-frame") || block;
-      const f = frame.getBoundingClientRect();
+      const f = (block.querySelector(".mdb-image-frame") || block).getBoundingClientRect();
       bar(px(f.left), py(f.top), f.width * scaleX, f.height * scaleY, accent, 0.35);
       continue;
     }
     if (classes.contains("mdb-table")) {
-      const wrap = (block.querySelector("table") || block).getBoundingClientRect();
-      bar(px(wrap.left), py(wrap.top), wrap.width * scaleX, wrap.height * scaleY, muted, 0.22);
-      for (const row of block.querySelectorAll("tr")) {
-        const rr = row.getBoundingClientRect();
-        bar(px(rr.left), py(rr.top), rr.width * scaleX, 1, border, 1);
+      const t = (block.querySelector("table") || block).getBoundingClientRect();
+      bar(px(t.left), py(t.top), t.width * scaleX, t.height * scaleY, muted, 0.2);
+      for (const cell of block.querySelectorAll("th, td")) {
+        const c = cell.getBoundingClientRect();
+        const lh = 24;
+        words(cell.textContent, { left: c.left + 12, top: c.top + (c.height - lh) / 2, width: c.width - 24, height: lh }, { color: muted, alpha: 0.7, thick: 0.5, charWidth: 7.5, lineHeight: lh, wrap: false });
       }
       continue;
     }
     if (classes.contains("mdb-codeblock")) {
-      bar(px(r.left), py(r.top), r.width * scaleX, r.height * scaleY, muted, 0.16);
+      bar(px(r.left), py(r.top), r.width * scaleX, r.height * scaleY, muted, 0.14);
       const area = block.querySelector("textarea");
       if (area) {
         const a = area.getBoundingClientRect();
-        const lines = (area.value || "").split("\n");
         const lh = parseFloat(getComputedStyle(area).lineHeight) || 21.6;
-        const cw = 8.1;
-        lines.forEach((line, i) => {
-          const len = line.trim().length;
-          if (!len) return;
-          const lead = (line.length - line.trimStart().length) * cw;
-          bar(px(a.left + 16 + lead), py(a.top + 12 + i * lh + lh * 0.2), Math.min(len * cw, a.width - 32) * scaleX, lh * 0.6 * scaleY, accent, 0.7);
+        (area.value || "").split("\n").forEach((line, i) => {
+          const lead = (line.length - line.trimStart().length) * 8.1;
+          words(line, { left: a.left + 16 + lead, top: a.top + 12 + i * lh, width: a.width - 32 - lead, height: lh }, { color: accent, alpha: 0.75, thick: 0.55, charWidth: 8.1, lineHeight: lh, wrap: false });
         });
       }
       continue;
@@ -82,36 +85,31 @@ function paint(canvas, { editor, article, root, scaleX, scaleY, width, height })
     const style = getComputedStyle(edit);
     const fontSize = parseFloat(style.fontSize) || 16;
     const lineHeight = parseFloat(style.lineHeight) || fontSize * 1.75;
-    const bars = textLineBars({ chars: (edit.textContent || "").length, boxWidth: e.width, boxHeight: e.height, lineHeight, charWidth: fontSize * (heading ? 0.58 : 0.5) });
-    const quote = classes.contains("mdb-quote");
-    if (quote) bar(px(r.left), py(r.top), 2, r.height * scaleY, accent, 0.8);
+    if (classes.contains("mdb-quote")) bar(px(r.left), py(r.top), 2.5, r.height * scaleY, accent, 0.8);
     const mark = classes.contains("mdb-li") ? block.querySelector('input[type="checkbox"], .mdt-marker') : null;
     if (mark) {
       const m = mark.getBoundingClientRect();
       bar(px(m.left), py(e.top + lineHeight * 0.3), Math.max(m.width * scaleX, 2), lineHeight * 0.4 * scaleY, accent, 0.8);
     }
-    const color = heading ? text : muted;
-    const alpha = heading ? 0.95 : 0.6;
-    const thick = heading ? 0.8 : 0.5;
-    for (const b of bars) {
-      bar(px(e.left), py(e.top + b.line * lineHeight + lineHeight * ((1 - thick) / 2)), b.width * scaleX, lineHeight * thick * scaleY, color, alpha);
-    }
+    words(edit.textContent, e, heading
+      ? { color: text, alpha: 0.95, thick: 0.85, charWidth: fontSize * 0.56, lineHeight }
+      : { color: muted, alpha: 0.7, thick: 0.5, charWidth: fontSize * 0.5, lineHeight });
   }
   ctx.globalAlpha = 1;
 }
 
 /**
- * Right-edge overview of the page, VS Code style: a miniature of every block with a slider showing what is on screen.
- * Click anywhere to jump, drag the slider to scrub. Redraws when the text, the page size or the theme change.
+ * VS Code style overview that lives inside the editor, on its right edge: a miniature of the whole page with a slider
+ * for what is on screen. It stands in for the native scrollbar (hidden while it is open): click to jump, drag the
+ * slider to scrub, scroll the wheel over it. Redraws when the text, the page size or the theme change.
  */
 export default function MarkdownMinimap({ editorRef, articleRef, rootRef, version, theme }) {
   const trackRef = useRef(null);
   const canvasRef = useRef(null);
-  const geoRef = useRef({ scaleY: 0, clientHeight: 0, docHeight: 0 });
+  const geoRef = useRef({ clientHeight: 0, docHeight: 0, trackHeight: 0, scaleY: 0, layout: minimapLayout({}) });
   const dragRef = useRef(null);
   const frameRef = useRef(0);
-  const [thumb, setThumb] = useState({ top: 0, height: 0 });
-  const [scrollable, setScrollable] = useState(false);
+  const [view, setView] = useState({ thumbTop: 0, thumbHeight: 0, offset: 0, percent: 0, scrollable: false });
 
   const measure = useCallback((redraw) => {
     const editor = editorRef.current;
@@ -123,13 +121,16 @@ export default function MarkdownMinimap({ editorRef, articleRef, rootRef, versio
     const docHeight = editor.scrollHeight;
     const clientHeight = editor.clientHeight;
     const trackHeight = track.clientHeight;
-    const scaleX = minimapScaleX(article.getBoundingClientRect().width);
-    const scaleY = minimapScaleY({ docHeight, trackHeight, scaleX });
-    geoRef.current = { scaleY, clientHeight, docHeight };
-    if (redraw) paint(canvas, { editor, article, root, scaleX, scaleY, width: track.clientWidth, height: trackHeight });
-    const next = thumbGeometry({ scrollTop: editor.scrollTop, clientHeight, docHeight, scaleY });
-    setThumb((prev) => (Math.abs(prev.top - next.top) < 0.25 && Math.abs(prev.height - next.height) < 0.25 ? prev : next));
-    setScrollable(docHeight > clientHeight + 1);
+    const articleStyle = getComputedStyle(article);
+    const contentWidth = article.getBoundingClientRect().width - (parseFloat(articleStyle.paddingLeft) || 0) - (parseFloat(articleStyle.paddingRight) || 0);
+    const scaleX = minimapScaleX(contentWidth);
+    const scaleY = minimapScaleY({ docHeight, scaleX });
+    const layout = minimapLayout({ scrollTop: editor.scrollTop, clientHeight, docHeight, trackHeight, scaleY });
+    geoRef.current = { clientHeight, docHeight, trackHeight, scaleY, layout };
+    if (redraw) paint(canvas, { editor, article, root, scaleX, scaleY, width: track.clientWidth, height: Math.max(1, Math.ceil(layout.contentHeight)) });
+    canvas.style.transform = `translateY(${-layout.offset}px)`;
+    const next = { thumbTop: layout.thumbTop, thumbHeight: layout.thumbHeight, offset: layout.offset, percent: Math.round(layout.fraction * 100), scrollable: docHeight > clientHeight + 1 };
+    setView((prev) => (Math.abs(prev.thumbTop - next.thumbTop) < 0.25 && Math.abs(prev.thumbHeight - next.thumbHeight) < 0.25 && prev.percent === next.percent && prev.scrollable === next.scrollable ? prev : next));
   }, [editorRef, articleRef, rootRef]);
 
   const schedule = useCallback((redraw) => {
@@ -166,24 +167,31 @@ export default function MarkdownMinimap({ editorRef, articleRef, rootRef, versio
   }, [editorRef, articleRef, schedule]);
 
   const localY = (event) => event.clientY - trackRef.current.getBoundingClientRect().top;
-  const scrollToPointer = (y, grab) => {
-    const editor = editorRef.current;
-    if (!editor) return;
-    const { scaleY, clientHeight, docHeight } = geoRef.current;
-    editor.scrollTop = scrollTopForPointer({ y, scaleY, clientHeight, docHeight, grab });
-  };
+  const layoutFor = (scrollTop) => minimapLayout({ ...geoRef.current, scrollTop });
   const onPointerDown = (event) => {
-    if (event.button !== 0) return;
+    const editor = editorRef.current;
+    if (event.button !== 0 || !editor) return;
     event.preventDefault(); // keep the caret where it was in the page
     const y = localY(event);
-    const current = thumbGeometry({ scrollTop: editorRef.current?.scrollTop || 0, ...geoRef.current });
-    const grab = hitsThumb(y, current) ? y - current.top : current.height / 2;
+    const now = geoRef.current.layout;
+    let grab;
+    if (hitsThumb(y, now)) grab = y - now.thumbTop;
+    else {
+      const to = scrollTopForPoint(y, now);
+      editor.scrollTop = to;
+      const after = layoutFor(to);
+      grab = Math.min(Math.max(y - after.thumbTop, 0), after.thumbHeight);
+    }
     dragRef.current = grab;
     event.currentTarget.setPointerCapture?.(event.pointerId);
-    scrollToPointer(y, grab);
   };
-  const onPointerMove = (event) => { if (dragRef.current !== null) scrollToPointer(localY(event), dragRef.current); };
+  const onPointerMove = (event) => {
+    const editor = editorRef.current;
+    if (dragRef.current === null || !editor) return;
+    editor.scrollTop = scrollTopForThumbTop(localY(event) - dragRef.current, geoRef.current.layout);
+  };
   const stopDrag = (event) => { dragRef.current = null; event.currentTarget.releasePointerCapture?.(event.pointerId); };
+  const onWheel = (event) => { editorRef.current?.scrollBy({ top: event.deltaY, left: 0 }); };
   const onKeyDown = (event) => {
     const editor = editorRef.current;
     if (!editor) return;
@@ -195,15 +203,14 @@ export default function MarkdownMinimap({ editorRef, articleRef, rootRef, versio
   };
 
   return (
-    <aside className={`mdt-minimap${scrollable ? " is-scrollable" : ""}`} style={{ width: MINIMAP_WIDTH }} aria-label="Page minimap" data-testid="markdown-minimap">
+    <aside className={`mdt-minimap${view.scrollable ? " is-scrollable" : ""}`} style={{ width: MINIMAP_WIDTH }} aria-label="Page minimap" data-testid="markdown-minimap">
       <div
         ref={trackRef} className="mdt-minimap-track" role="scrollbar" aria-orientation="vertical" tabIndex={0} aria-label="Scroll the page"
-        aria-valuemin={0} aria-valuemax={100}
-        aria-valuenow={Math.round((thumb.top / Math.max(geoRef.current.scaleY * Math.max(geoRef.current.docHeight - geoRef.current.clientHeight, 1), 1)) * 100) || 0}
-        onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={stopDrag} onPointerCancel={stopDrag} onKeyDown={onKeyDown}
+        aria-valuemin={0} aria-valuemax={100} aria-valuenow={view.percent}
+        onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={stopDrag} onPointerCancel={stopDrag} onWheel={onWheel} onKeyDown={onKeyDown}
       >
         <canvas ref={canvasRef} className="mdt-minimap-canvas" aria-hidden="true" />
-        <div className="mdt-minimap-thumb" style={{ transform: `translateY(${thumb.top}px)`, height: thumb.height }} aria-hidden="true" />
+        <div className="mdt-minimap-thumb" style={{ transform: `translateY(${view.thumbTop}px)`, height: view.thumbHeight }} aria-hidden="true" />
       </div>
     </aside>
   );
