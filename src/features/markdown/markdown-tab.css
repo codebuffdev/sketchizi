@@ -192,6 +192,25 @@
 .mdt-hint { padding: 0 8px; color: var(--mdt-text-2); font-size: 12px; }
 .mdt-tail { height: 30vh; min-height: 120px; }
 
+/* ---- empty page guide: a quiet starting reference under the empty first line ---- */
+.mdt-guide { margin: 28px 0 0; padding: 0; font: 13px/1.5 var(--mdt-sans); color: var(--mdt-text-2); cursor: default; user-select: none; -webkit-user-select: none; }
+.mdt-guide-title { margin: 0 0 10px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; }
+.mdt-guide-starts { display: flex; flex-wrap: wrap; gap: 8px; }
+.mdt-guide-starts button {
+  display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border: 1px solid var(--mdt-border); border-radius: 8px;
+  background: transparent; color: var(--mdt-text); font-size: 13px;
+}
+.mdt-guide-starts button:hover { background: var(--mdt-inline-code); border-color: var(--mdt-border-strong); }
+.mdt-guide-starts button.is-primary { border-color: color-mix(in srgb, var(--mdt-accent) 45%, transparent); background: color-mix(in srgb, var(--mdt-accent) 12%, transparent); }
+.mdt-guide-starts button.is-primary:hover { background: color-mix(in srgb, var(--mdt-accent) 22%, transparent); }
+.mdt-guide kbd { font: 11px var(--mdt-mono); color: var(--mdt-text-2); }
+.mdt-guide-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px 24px; margin: 22px 0 0; padding-top: 16px; border-top: 1px solid var(--mdt-border); }
+.mdt-guide-keys > div { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.mdt-guide-keys dt { flex: none; min-width: 74px; margin: 0; }
+.mdt-guide-keys dt kbd { padding: 1px 6px; border: 1px solid var(--mdt-border-strong); border-radius: 5px; background: var(--mdt-inline-code); color: var(--mdt-text); white-space: nowrap; }
+.mdt-guide-keys dd { margin: 0; }
+@media print { .mdt-guide { display: none; } }
+
 /* ---- minimap: lives inside the editor, VS Code style. Same background, no divider; it stands in for the scrollbar ---- */
 .mdt-editor-wrap { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; background: var(--mdt-bg); }
 .mdt-editor-wrap > .mdt-editor { flex: 1 1 0; }

@@ -1,6 +1,6 @@
 import { createElement, memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  MARKDOWN_COLORS, MARKDOWN_FONTS, colorValue, fontCss, continueListOnEnter, documentStats, extractOutline, inlineToPlainText, markdownFileName, normalizeMarkdownDoc,
+  STARTER_MARKDOWN, MARKDOWN_COLORS, MARKDOWN_FONTS, colorValue, fontCss, continueListOnEnter, documentStats, extractOutline, inlineToPlainText, markdownFileName, normalizeMarkdownDoc,
   parseInlineNodes, parseMarkdownBlocks, sanitizeUrl, slugify, withMarkdownText,
 } from "./markdownDocModel.js";
 import {
@@ -22,7 +22,6 @@ import { clearMatches, paintMatches, textRangesIn } from "./findDom.js";
 import { wrapIndex } from "./findReplace.js";
 import CustomColor from "./CustomColor.jsx";
 import MarkdownMinimap from "./MarkdownMinimap.jsx";
-import { readMinimapPref, writeMinimapPref } from "./minimapModel.js";
 import { fitPopover } from "./popoverFit.js";
 import "./markdown-tab.css";
 
@@ -93,6 +92,41 @@ const filterSlash = (query) => {
   const q = String(query || "").trim().toLowerCase();
   return q ? SLASH_ITEMS.filter((item) => item.label.toLowerCase().includes(q) || item.words.includes(q)) : SLASH_ITEMS;
 };
+
+/* ------------------------------------------------------------------ empty page guide */
+
+/** What an empty page offers: one click to start from the sample page, or from a block. Shown only while the page has no text. */
+const GUIDE_STARTS = [
+  { id: "starter", label: "Sample page", hint: "See what works" },
+  { id: "h1", label: "Heading", hint: "# " },
+  { id: "todo", label: "To-do list", hint: "[] " },
+  { id: "table", label: "Table", hint: "Rows & columns" },
+  { id: "code", label: "Code block", hint: "```" },
+  { id: "mermaid", label: "Diagram", hint: "Mermaid" },
+];
+const GUIDE_SHORTCUTS = [
+  ["/", "insert any block"], ["# ", "heading"], ["- ", "bullet list"], ["[] ", "to-do"], ["> ", "quote"], ["```", "code block"],
+  ["Ctrl/Cmd + B / I / K", "bold / italic / link"], ["Ctrl/Cmd + /", "show Markdown source"], ["Ctrl/Cmd + F", "find & replace"], ["Alt + ↑ / ↓", "move a block"],
+];
+const isEmptyPage = (list) => list.length === 1 && list[0].type === "paragraph" && !list[0].md;
+
+function EmptyGuide({ onStart }) {
+  return (
+    <section className="mdt-guide" contentEditable={false} aria-label="Getting started" data-testid="markdown-empty-guide">
+      <p className="mdt-guide-title">Start typing, or begin with…</p>
+      <div className="mdt-guide-starts">
+        {GUIDE_STARTS.map((item) => (
+          <button key={item.id} type="button" className={item.id === "starter" ? "is-primary" : ""} onMouseDown={(e) => e.preventDefault()} onClick={() => onStart(item.id)}>
+            <span>{item.label}</span><kbd>{item.hint}</kbd>
+          </button>
+        ))}
+      </div>
+      <dl className="mdt-guide-keys">
+        {GUIDE_SHORTCUTS.map(([keys, what]) => (<div key={keys}><dt><kbd>{keys}</kbd></dt><dd>{what}</dd></div>))}
+      </dl>
+    </section>
+  );
+}
 
 /* ------------------------------------------------------------------ small views */
 
@@ -520,7 +554,7 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
   const [blocks, setBlocks] = useState(init.blocks);
   const [sourceText, setSourceText] = useState(init.source);
   const [outlineOpen, setOutlineOpen] = useState(true);
-  const [minimapOpen, setMinimapOpen] = useState(readMinimapPref);
+  const [minimapOpen, setMinimapOpen] = useState(true); // always on for a new tab; the toggle only affects this tab
   const [activeId, setActiveId] = useState(null);
   const [menu, setMenu] = useState(false);
   const [slash, setSlash] = useState(null);
@@ -656,6 +690,22 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
     const extra = spec.type === "hr" ? [makeBlock("paragraph")] : [];
     const focusKey = spec.type === "table" ? `${made.id}:-1:0` : spec.type === "hr" ? extra[0].id : made.id;
     apply(insertAfter(blocksRef.current, id, [made, ...extra]), { focus: { key: focusKey, pos: "start" } });
+  };
+
+  /** A button on the empty-page guide: the sample page, or one starting block. */
+  const startFromGuide = (id) => {
+    if (id === "starter") {
+      const parsed = blocksFromMarkdown(STARTER_MARKDOWN);
+      apply(parsed, { focus: { key: entryKey(parsed[parsed.length - 1], true), pos: "end" } });
+      return;
+    }
+    const first = blocksRef.current[0];
+    if (!first) return;
+    activeIdRef.current = first.id;
+    const item = SLASH_ITEMS.find((x) => x.id === id);
+    if (!item?.spec) return;
+    if (item.spec.type === "table" || item.spec.type === "code") { insertSpec(item.spec); return; }
+    convertTo(first.id, item.spec, { md: "" });
   };
 
   const chooseSlash = (item) => {
@@ -1492,6 +1542,7 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
               {blocks.map((block) => (
                 <BlockView key={`${block.id}:${block.type}${block.level || ""}`} block={block} label={labels.get(block.id)} ops={ops} registry={registry} theme={theme} />
               ))}
+              {isEmptyPage(blocks) && <EmptyGuide onStart={startFromGuide} />}
               <div className="mdt-tail" onMouseDown={(e) => { e.preventDefault(); focusEnd(); }} aria-hidden="true" />
             </article>
           </div>
@@ -1700,7 +1751,7 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
         {mode === "edit" && (
           <button
             type="button" className={`mdt-btn mdt-minimap-btn ${minimapOpen ? "is-on" : ""}`} data-testid="markdown-minimap-toggle"
-            onClick={() => { const next = !minimapOpen; writeMinimapPref(next); setMinimapOpen(next); }} title="Minimap" aria-label="Toggle minimap" aria-pressed={minimapOpen}
+            onClick={() => setMinimapOpen((v) => !v)} title="Minimap" aria-label="Toggle minimap" aria-pressed={minimapOpen}
           ><Icon>{ICONS.minimap}</Icon></button>
         )}
         {onToggleZen && (

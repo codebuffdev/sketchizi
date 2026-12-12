@@ -3,7 +3,6 @@
 export const MINIMAP_WIDTH = 124; // outer width of the strip, in CSS px
 export const MINIMAP_PAD = 6; // padding each side inside the strip
 export const MAX_CONTENT_HEIGHT = 8000; // canvas budget: a huge page is squeezed rather than painted without limit
-export const MINIMAP_PREF_KEY = "sketchizi:markdown-minimap";
 
 const finite = (n, fallback = 0) => (Number.isFinite(n) ? n : fallback);
 const clamp = (n, lo, hi) => Math.min(Math.max(n, lo), hi);
@@ -79,11 +78,4 @@ export function wordBars({ text, boxWidth, boxHeight, lineHeight, charWidth, wra
     x += width + charWidth;
   }
   return bars;
-}
-
-export function readMinimapPref(storage = typeof window !== "undefined" ? window.localStorage : null) {
-  try { return storage?.getItem(MINIMAP_PREF_KEY) !== "off"; } catch { return true; }
-}
-export function writeMinimapPref(on, storage = typeof window !== "undefined" ? window.localStorage : null) {
-  try { storage?.setItem(MINIMAP_PREF_KEY, on ? "on" : "off"); } catch { /* private mode: the choice just will not persist */ }
 }

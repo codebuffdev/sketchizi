@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
-  MINIMAP_PREF_KEY, hitsThumb, minimapLayout, minimapScaleX, minimapScaleY, readMinimapPref, scrollTopForPoint, scrollTopForThumbTop, wordBars, writeMinimapPref,
+  hitsThumb, minimapLayout, minimapScaleX, minimapScaleY, scrollTopForPoint, scrollTopForThumbTop, wordBars,
 } from "../src/features/markdown/minimapModel.js";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
@@ -85,16 +85,10 @@ test("text becomes word-shaped bars that wrap where the page wraps", () => {
   assert.equal(wordBars({ ...spec, text: "aaaaa bbbbb", wrap: false }).every((b) => b.line === 0), true);
 });
 
-test("the on/off choice persists and defaults to on", () => {
-  const store = new Map();
-  const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
-  assert.equal(readMinimapPref(storage), true);
-  writeMinimapPref(false, storage);
-  assert.equal(store.get(MINIMAP_PREF_KEY), "off");
-  assert.equal(readMinimapPref(storage), false);
-  writeMinimapPref(true, storage);
-  assert.equal(readMinimapPref(storage), true);
-  assert.equal(readMinimapPref({ getItem() { throw new Error("denied"); } }), true);
+test("the minimap is on by default for every new tab and no saved choice can turn it off", async () => {
+  const tab = await read("../src/features/markdown/MarkdownTab.jsx");
+  assert.match(tab, /\[minimapOpen, setMinimapOpen\] = useState\(true\)/);
+  assert.doesNotMatch(tab, /localStorage|MinimapPref/);
 });
 
 test("MarkdownTab mounts the minimap inside the editor area and puts its toggle in the status bar", async () => {
@@ -108,4 +102,11 @@ test("MarkdownTab mounts the minimap inside the editor area and puts its toggle 
   assert.doesNotMatch(css, /\.mdt-minimap \{[^}]*border-left/, "no divider: it belongs to the editor");
   assert.match(css, /\.mdt-editor::-webkit-scrollbar-button \{ display: none;/, "the page scrollbar has no arrow buttons");
   assert.match(css, /\.mdt-editor::-webkit-scrollbar-thumb \{[^}]*border-radius: 0/, "square, VS Code style thumb");
+});
+
+test("an empty page shows a starting guide that never becomes part of the document", async () => {
+  const tab = await read("../src/features/markdown/MarkdownTab.jsx");
+  assert.match(tab, /isEmptyPage\(blocks\) && <EmptyGuide/, "shown only while the page is a single empty paragraph");
+  assert.match(tab, /<section className="mdt-guide" contentEditable=\{false\}/, "not editable, so it is never read back as text");
+  assert.match(tab, /blocksFromMarkdown\(STARTER_MARKDOWN\)/, "the sample page is one click away");
 });
