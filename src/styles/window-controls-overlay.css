@@ -18,14 +18,40 @@
     top: env(titlebar-area-y, 0px) !important;
     left: calc(env(titlebar-area-x, 0px) + 40px) !important;
     height: env(titlebar-area-height, 33px) !important;
-    max-width: calc(env(titlebar-area-width, 100%) - 200px) !important;
+    max-width: calc(env(titlebar-area-width, 100%) - 300px) !important;
     display: flex; align-items: center; margin: 0 !important;
   }
   .app .desktop-app-canvas-tabs-topbar .canvas-tabs-bar { padding: 0; border: 0; background: transparent; box-shadow: none; }
   .app .desktop-app-canvas-tabs-topbar .canvas-tabs-list { height: 28px; }
   .app .desktop-app-canvas-tabs-topbar .canvas-tab-item { min-height: 26px; height: 28px; }
 
-  /* right-hand controls drop below the window buttons */
-  .app .desktop-app-header.desktop-app-header-right-rail,
-  .app .desktop-app-top-controls { margin-top: env(titlebar-area-height, 33px); }
+  /* right-hand controls share the title bar, just left of the window buttons */
+  body .app.canvas-first-header {
+    --wco-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 4px);
+    --wco-top: env(titlebar-area-y, 0px);
+    --wco-h: env(titlebar-area-height, 33px);
+  }
+  body .app.canvas-first-header .desktop-app-top-controls {
+    --top-control-size: 28px; --top-row-height: var(--wco-h); --top-control-radius: 8px;
+    top: var(--wco-top) !important; right: calc(var(--wco-right) + 68px) !important; height: var(--wco-h) !important;
+    margin: 0 !important; gap: 4px; align-items: center;
+  }
+  body .app.canvas-first-header .desktop-app-top-controls :is(.desktop-app-developer-trigger, .desktop-app-workspace-button, .ai-ask-toggle) {
+    height: 28px !important; min-height: 0 !important; width: 28px !important; min-width: 0 !important;
+  }
+  /* collapsed rail (avatar and "...") lies flat in the bar */
+  body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) {
+    top: var(--wco-top) !important; right: var(--wco-right) !important; bottom: auto !important;
+    flex-direction: row !important; align-items: center; gap: 4px;
+    width: auto !important; min-width: 0 !important; height: var(--wco-h) !important; min-height: 0 !important;
+    margin: 0 !important; padding: 0 !important; transform: none !important; translate: none !important;
+    border: 0 !important; background: transparent !important; box-shadow: none !important;
+  }
+  body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) :is(.auth-control-root button, .desktop-app-header-reveal-handle) {
+    height: 28px !important; min-height: 0 !important; width: 28px !important; min-width: 0 !important; margin: 0 !important;
+  }
+  /* opened, the rail stays vertical and starts under the bar */
+  body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) {
+    margin-top: var(--wco-h);
+  }
 }
