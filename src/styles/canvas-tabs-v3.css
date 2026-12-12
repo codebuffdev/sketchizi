@@ -185,19 +185,23 @@
 /* the +N button in the collapsed bar reads as a quiet count pill */
 .app .canvas-tabs-bar.is-collapsed.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-overflow-trigger { position: relative; background: var(--tv-hover) !important; font-variant-numeric: tabular-nums; }
 
-/* attention dot: only a dot, never an auto-expand */
+/* attention dot: only a dot, never an auto-expand. Kept quiet: a tab you are not looking at must not pull the eye
+   while you work. Unsaved changes get a small, dimmed, ring-less dot; only a real error is a little stronger. */
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-overflow-dot {
   position: absolute;
-  top: 3px;
-  right: 3px;
-  width: 7px;
-  height: 7px;
+  top: 5px;
+  right: 5px;
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
-  background: #f59e0b;
-  box-shadow: 0 0 0 2px var(--tv-surface-solid, rgb(23 24 29));
+  background: #b9893a;
+  opacity: 0.55;
+  box-shadow: none;
   pointer-events: none;
+  transition: opacity 0.15s ease;
 }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-overflow-dot.is-error { background: #ef4444; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-overflow-trigger:is(:hover, :focus-visible, .is-open) .canvas-tabs-overflow-dot { opacity: 0.9; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-overflow-dot.is-error { width: 5px; height: 5px; background: #d05a5a; opacity: 0.85; }
 .app:not(.theme-dark) .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar { --tv-surface-solid: rgb(250 250 252); }
 @media (prefers-reduced-motion: reduce) {
   .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-collapse svg { transition: none; }
