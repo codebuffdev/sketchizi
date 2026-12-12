@@ -1,57 +1,183 @@
-/* Installed desktop app with the title bar hidden: the menu button and tabs sit in the title bar itself. */
+/*
+ * Installed desktop app with "Window Controls Overlay" turned on (the ˅ button in the title bar):
+ * the menu button, tabs and view controls live IN the title bar, in one flat row:
+ *
+ *   [☰] [ tabs … ]  ·········· drag space ··········  [<>] [100%] [☁] [✦] [avatar] [⋯] | browser buttons
+ *
+ * Everything is sized from the env(titlebar-area-*) values the browser reports, so it follows the real
+ * title-bar height / overlay width on every OS and zoom level. The bar strip uses the same colours as
+ * <meta name="theme-color"> (set in main.jsx), so it blends with the part of the bar the browser draws.
+ */
 @media (display-mode: window-controls-overlay) {
-  /* drag strip: the empty part of the title bar still moves the window */
+  :root {
+    --wco-x: env(titlebar-area-x, 0px);
+    --wco-y: env(titlebar-area-y, 0px);
+    --wco-w: env(titlebar-area-width, 100%);
+    --wco-h: env(titlebar-area-height, 33px);
+    /* width the browser keeps on the right for its own icons + minimise/maximise/close */
+    --wco-overlay-w: calc(100vw - var(--wco-x) - var(--wco-w));
+    --wco-btn: 26px;
+    --wco-inset: calc((var(--wco-h) - var(--wco-btn)) / 2);
+    --wco-rail-w: 58px; /* avatar + "⋯" */
+    --wco-left-w: 38px; /* menu button + gap, tabs start after this */
+    --wco-bar-bg: #f5f6f8;
+    --wco-bar-line: rgba(15, 23, 42, 0.09);
+    --wco-hover: rgba(15, 23, 42, 0.07);
+    --wco-press: rgba(15, 23, 42, 0.12);
+    --wco-tab-bg: #ffffff;
+    --wco-tab-line: rgba(15, 23, 42, 0.1);
+    --wco-text: #1f2937;
+    --wco-muted: #5b6472;
+  }
+  :root:has(.app.theme-dark) {
+    --wco-bar-bg: #101114;
+    --wco-bar-line: rgba(255, 255, 255, 0.07);
+    --wco-hover: rgba(255, 255, 255, 0.08);
+    --wco-press: rgba(255, 255, 255, 0.14);
+    --wco-tab-bg: rgba(255, 255, 255, 0.09);
+    --wco-tab-line: rgba(255, 255, 255, 0.1);
+    --wco-text: #e6e8ec;
+    --wco-muted: #a3a9b4;
+  }
+
+  /* ── the bar itself: a solid strip that is also the drag handle for the window ───────────── */
   body::before {
-    content: ""; position: fixed; z-index: 1; app-region: drag; -webkit-app-region: drag;
-    left: env(titlebar-area-x, 0px); top: env(titlebar-area-y, 0px);
-    width: env(titlebar-area-width, 100%); height: env(titlebar-area-height, 33px);
+    content: ""; position: fixed; z-index: 600; pointer-events: auto;
+    app-region: drag; -webkit-app-region: drag;
+    left: var(--wco-x); top: var(--wco-y); width: var(--wco-w); height: var(--wco-h);
+    box-sizing: border-box; background: var(--wco-bar-bg); border-bottom: 1px solid var(--wco-bar-line);
   }
   body :is(button, a, input, select, textarea, [role="button"], [role="tab"], [role="menu"], [role="dialog"], [contenteditable="true"]),
-  .app .desktop-app-canvas-tabs-topbar .canvas-tabs-bar { app-region: no-drag; -webkit-app-region: no-drag; }
+  html:root body .app .desktop-app-canvas-tabs-topbar .canvas-tabs-bar { app-region: no-drag; -webkit-app-region: no-drag; }
 
-  .app .desktop-app-menu-trigger-floating {
-    top: calc(env(titlebar-area-y, 0px) + (env(titlebar-area-height, 33px) - 28px) / 2) !important;
-    left: calc(env(titlebar-area-x, 0px) + 6px) !important;
-    width: 28px !important; height: 28px !important; min-width: 0 !important; min-height: 0 !important;
+  /* everything below uses this prefix so it out-ranks the older per-feature header rules */
+  /* ── ☰ menu button ─────────────────────────────────────────────────────────────────────── */
+  html:root body .app.canvas-first-header .desktop-app-menu-trigger-floating {
+    position: fixed !important;
+    top: calc(var(--wco-y) + var(--wco-inset)) !important; left: calc(var(--wco-x) + 6px) !important;
+    right: auto !important; bottom: auto !important; transform: none !important; margin: 0 !important;
+    width: var(--wco-btn) !important; height: var(--wco-btn) !important; min-width: 0 !important; min-height: 0 !important;
+    padding: 0 !important; display: grid !important; place-items: center;
+    border: 0 !important; border-radius: 7px !important; background: transparent !important;
+    box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+    color: var(--wco-text) !important;
   }
-  .app .desktop-app-canvas-tabs-topbar {
-    top: env(titlebar-area-y, 0px) !important;
-    left: calc(env(titlebar-area-x, 0px) + 40px) !important;
-    height: env(titlebar-area-height, 33px) !important;
-    max-width: calc(env(titlebar-area-width, 100%) - 300px) !important;
-    display: flex; align-items: center; margin: 0 !important;
-  }
-  .app .desktop-app-canvas-tabs-topbar .canvas-tabs-bar { padding: 0; border: 0; background: transparent; box-shadow: none; }
-  .app .desktop-app-canvas-tabs-topbar .canvas-tabs-list { height: 28px; }
-  .app .desktop-app-canvas-tabs-topbar .canvas-tab-item { min-height: 26px; height: 28px; }
+  html:root body .app.canvas-first-header .desktop-app-menu-trigger-floating svg { width: 16px !important; height: 16px !important; }
+  html:root body .app.canvas-first-header .desktop-app-menu-trigger-floating:hover { background: var(--wco-hover) !important; }
+  html:root body .app.canvas-first-header .desktop-app-menu-trigger-floating:is(:active, .active) { background: var(--wco-press) !important; }
 
-  /* right-hand controls share the title bar, just left of the window buttons */
-  body .app.canvas-first-header {
-    --wco-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 4px);
-    --wco-top: env(titlebar-area-y, 0px);
-    --wco-h: env(titlebar-area-height, 33px);
+  /* ── tabs ──────────────────────────────────────────────────────────────────────────────── */
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar {
+    position: fixed !important;
+    top: var(--wco-y) !important; left: calc(var(--wco-x) + var(--wco-left-w)) !important; right: auto !important; bottom: auto !important;
+    height: var(--wco-h) !important; min-height: 0 !important; max-height: var(--wco-h) !important;
+    margin: 0 !important; padding: 0 !important; transform: none !important;
+    /* leave room for the right-hand controls so the tab strip collapses into its overflow menu instead of overlapping */
+    max-width: max(140px, calc(var(--wco-w) - var(--wco-left-w) - var(--wco-ctl-w, 196px) - var(--wco-rail-w) - 20px)) !important;
+    display: flex !important; align-items: center;
+    border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important;
+    backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
   }
-  body .app.canvas-first-header .desktop-app-top-controls {
-    --top-control-size: 28px; --top-row-height: var(--wco-h); --top-control-radius: 8px;
-    top: var(--wco-top) !important; right: calc(var(--wco-right) + 68px) !important; height: var(--wco-h) !important;
-    margin: 0 !important; gap: 4px; align-items: center;
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tabs-bar {
+    height: calc(var(--wco-h) - 6px) !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; gap: 2px !important;
+    border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important;
+    backdrop-filter: none !important; align-items: center;
   }
-  body .app.canvas-first-header .desktop-app-top-controls :is(.desktop-app-developer-trigger, .desktop-app-workspace-button, .ai-ask-toggle) {
-    height: 28px !important; min-height: 0 !important; width: 28px !important; min-width: 0 !important;
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tabs-list {
+    height: calc(var(--wco-h) - 6px) !important; min-height: 0 !important; gap: 2px !important; padding: 0 !important; align-items: center;
+    border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important;
+    backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
   }
-  /* collapsed rail (avatar and "...") lies flat in the bar */
-  body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) {
-    top: var(--wco-top) !important; right: var(--wco-right) !important; bottom: auto !important;
-    flex-direction: row !important; align-items: center; gap: 4px;
-    width: auto !important; min-width: 0 !important; height: var(--wco-h) !important; min-height: 0 !important;
-    margin: 0 !important; padding: 0 !important; transform: none !important; translate: none !important;
-    border: 0 !important; background: transparent !important; box-shadow: none !important;
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tab-item {
+    height: calc(var(--wco-h) - 6px) !important; min-height: 0 !important; margin: 0 !important; align-items: center;
+    border: 1px solid transparent !important; border-radius: 7px !important; background: transparent !important; box-shadow: none !important;
+    color: var(--wco-muted);
   }
-  body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) :is(.auth-control-root button, .desktop-app-header-reveal-handle) {
-    height: 28px !important; min-height: 0 !important; width: 28px !important; min-width: 0 !important; margin: 0 !important;
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tab-item:hover:not(.is-active) { background: var(--wco-hover) !important; color: var(--wco-text); }
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tab-item.is-active {
+    background: var(--wco-tab-bg) !important; border-color: var(--wco-tab-line) !important; color: var(--wco-text);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08) !important;
   }
-  /* opened, the rail stays vertical and starts under the bar */
-  body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) {
-    margin-top: var(--wco-h);
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tab-item > .canvas-tab {
+    height: 100% !important; min-height: 0 !important; padding-block: 0 !important; background: transparent !important;
+    box-shadow: none !important; border: 0 !important; font-size: 12px; align-items: center;
+  }
+  /* small actions inside the tab (history, download, rename, close …) and the + button */
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tab-item :is(.canvas-tab-inline-badge, .canvas-tab-download, .canvas-tab-inline-rename, .canvas-tab-close),
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tab-item :is(.canvas-version-btn, .canvas-tab-download-button, .desktop-app-document-rename, .canvas-tab-close) {
+    width: 22px !important; height: 22px !important; min-width: 0 !important; min-height: 0 !important;
+  }
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tabs-bar :is(.canvas-tabs-add, .canvas-tabs-closed-trigger, .canvas-tabs-overflow-trigger) {
+    height: 24px !important; min-height: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; border-radius: 7px !important;
+  }
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tabs-bar .canvas-tabs-add { width: 24px !important; min-width: 0 !important; padding: 0 !important; }
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tabs-bar :is(.canvas-tabs-add, .canvas-tabs-closed-trigger, .canvas-tabs-overflow-trigger):hover { background: var(--wco-hover) !important; }
+
+  /* ── right-hand view controls: <> · 100% · cloud · AI ──────────────────────────────────── */
+  html:root body .app.canvas-first-header .desktop-app-top-controls {
+    position: fixed !important;
+    top: var(--wco-y) !important; bottom: auto !important; left: auto !important;
+    right: calc(var(--wco-overlay-w) + var(--wco-rail-w) + 10px) !important;
+    height: var(--wco-h) !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; transform: none !important;
+    display: flex !important; align-items: center; justify-content: flex-end; gap: 2px !important; width: auto !important;
+    border: 0 !important; background: transparent !important; box-shadow: none !important; backdrop-filter: none !important;
+  }
+  /* the AI / workspace / developer buttons are driven by --sk-ic-* tokens: make them flat, bar-coloured ghost buttons */
+  html:root body .app.canvas-first-header .desktop-app-top-controls {
+    --sk-ic-bg: transparent; --sk-ic-border: transparent; --sk-ic-shadow: none;
+    --sk-ic-bg-hover: var(--wco-hover); --sk-ic-border-hover: transparent;
+    --sk-ic-text: var(--wco-muted); --sk-ic-text-hover: var(--wco-text);
+    --sk-ic-dot-ring: var(--wco-bar-bg);
+  }
+  /* geometry: the doubled class out-ranks the 36px `!important` rules in ai-trigger-icon.css / canvas-top-controls.css */
+  html:root body .app.canvas-first-header .desktop-app-top-controls.desktop-app-top-controls :is(.ai-ask-toggle.is-icon-only, .desktop-app-workspace-button.is-icon-only, .desktop-app-developer-trigger) {
+    flex: 0 0 var(--wco-btn) !important; width: var(--wco-btn) !important; min-width: 0 !important;
+    height: var(--wco-btn) !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important;
+    border-radius: 7px !important; border: 0 !important; box-shadow: none !important;
+    backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  }
+  html:root body .app.canvas-first-header .desktop-app-top-controls.desktop-app-top-controls .desktop-app-developer-trigger { background: transparent !important; color: var(--wco-muted) !important; }
+  html:root body .app.canvas-first-header .desktop-app-top-controls.desktop-app-top-controls .desktop-app-developer-trigger:hover { background: var(--wco-hover) !important; color: var(--wco-text) !important; }
+  html:root body .app.canvas-first-header .desktop-app-top-controls.desktop-app-top-controls .desktop-app-global-ai-control {
+    width: var(--wco-btn) !important; min-width: 0 !important; height: var(--wco-btn) !important; margin: 0 !important; padding: 0 !important;
+    display: grid; place-items: center; background: transparent !important; box-shadow: none !important; border: 0 !important;
+  }
+  /* zoom readout ("100%") */
+  html:root body .app.canvas-first-header .desktop-app-top-controls.desktop-app-top-controls :is(.desktop-app-zoom-wrap, .desktop-app-zoom-control) {
+    height: var(--wco-btn) !important; min-height: 0 !important; margin: 0 !important; width: auto !important; min-width: 0 !important;
+    border: 0 !important; border-radius: 7px !important; background: transparent !important; box-shadow: none !important; backdrop-filter: none !important;
+  }
+  html:root body .app.canvas-first-header .desktop-app-top-controls.desktop-app-top-controls .desktop-app-zoom-control :is(button, input) {
+    height: var(--wco-btn) !important; min-height: 0 !important; padding: 0 7px !important; border-radius: 7px !important;
+    background: transparent !important; box-shadow: none !important; border: 0 !important;
+    font-size: 12px; font-weight: 600; color: var(--wco-text) !important;
+  }
+  html:root body .app.canvas-first-header .desktop-app-top-controls.desktop-app-top-controls .desktop-app-zoom-control :is(button, input):hover { background: var(--wco-hover) !important; }
+  html:root body .app.canvas-first-header .desktop-app-top-controls svg { width: 16px; height: 16px; }
+
+  /* ── account + "⋯" (collapsed utility rail) lie flat in the bar, right next to the browser's buttons ── */
+  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) {
+    position: fixed !important; top: var(--wco-y) !important; bottom: auto !important; left: auto !important;
+    right: calc(var(--wco-overlay-w) + 4px) !important;
+    flex-direction: row !important; align-items: center; justify-content: flex-end; gap: 2px;
+    width: var(--wco-rail-w) !important; min-width: 0 !important; max-width: var(--wco-rail-w) !important;
+    height: var(--wco-h) !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important;
+    transform: none !important; translate: none !important; overflow: visible;
+    border: 0 !important; background: transparent !important; box-shadow: none !important; backdrop-filter: none !important;
+  }
+  html:root body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) :is(.auth-control-root, .auth-control-root button, .desktop-app-header-reveal-handle) {
+    height: var(--wco-btn) !important; min-height: 0 !important; width: var(--wco-btn) !important; min-width: 0 !important; margin: 0 !important;
+    border-radius: 7px; box-shadow: none !important; background: transparent !important; border-color: transparent !important;
+  }
+  html:root body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) .auth-control-root button { border-radius: 50%; }
+  html:root body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) .desktop-app-header-reveal-handle { color: var(--wco-muted) !important; }
+  html:root body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) .desktop-app-header-reveal-handle:hover { background: var(--wco-hover) !important; color: var(--wco-text) !important; }
+
+  /* rail hidden (windows ≤ 1024px keep the account in the settings popover) or opened: don't reserve its slot in the bar */
+  html:root body .app.canvas-first-header:is(:has(.desktop-app-header-right-rail.is-hidden:not(.is-rail-collapsed)), :has(.desktop-app-header-reveal-handle.is-expanded)) { --wco-rail-w: 0px; }
+
+  /* opened, the rail stays a vertical panel and starts under the bar; the view controls slide right to use the gap */
+  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) {
+    top: calc(var(--wco-y) + var(--wco-h) + 8px) !important; margin-top: 0 !important;
   }
 }
