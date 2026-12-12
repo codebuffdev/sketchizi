@@ -465,3 +465,5 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 .mdt-float-fonts { width: 190px; max-width: 190px; padding: 5px; box-sizing: border-box; }
 .mdt-float-fonts button { display: flex; width: 100%; padding: 7px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--mdt-text); text-align: left; cursor: pointer; }
 .mdt-float-fonts button:hover { background: var(--mdt-inline-code); }
+.mdt-font-check { margin-left: auto; color: var(--mdt-accent); font-style: normal; font-size: 13px; }
+.mdt-font-menu button, .mdt-float-fonts button { gap: 10px; }

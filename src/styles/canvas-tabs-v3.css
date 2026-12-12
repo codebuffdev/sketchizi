@@ -3,11 +3,10 @@
  * Loaded right after canvas-tab-refined.css. Delete the import in App.jsx to go back to v2.
  *
  *   idle    [ ∞ Canvas 1 ]  [ M↓ Markdown 3 ]  [ M↓ Markdown 4 ● × ]  [ + ]
- *                                                  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔  accent underline = active
  *   hover   [ M↓ Markdown 4 ● ⟲ ⤓ ✎ ⌄ 📌 │ × ]   the action cluster opens only while you are on the active tab
  *
  *  - one flat track: no glass, no nested pills, no accent border or glow
- *  - the only colour is a short underline in the canvas type's accent, plus a tinted icon on the active tab
+ *  - the active tab is a raised pill; the only colour is the canvas type's accent on its icon
  *  - the active tab rests as name + status + close; the five secondary actions appear on hover / focus
  *  - "+" is a quiet ghost button inside the track, not a second pill
  */
@@ -21,7 +20,9 @@
   --tv-text-hover: #1b1e27;
   --tv-title: #14161c;
   --tv-hover: rgb(15 23 42 / 5%);
-  --tv-active-base: rgb(15 23 42 / 7%);
+  --tv-active-base: #ffffff;
+  --tv-active-ring: rgb(15 23 42 / 10%);
+  --tv-active-shadow: rgb(15 23 42 / 14%);
   --tv-ctl: transparent;
   --tv-ctl-hover: rgb(15 23 42 / 8%);
 }
@@ -33,7 +34,9 @@
   --tv-text-hover: #f1f2f6;
   --tv-title: #f5f6fa;
   --tv-hover: rgb(255 255 255 / 5%);
-  --tv-active-base: rgb(255 255 255 / 8%);
+  --tv-active-base: #272a33;
+  --tv-active-ring: rgb(255 255 255 / 11%);
+  --tv-active-shadow: rgb(0 0 0 / 45%);
   --tv-ctl: transparent;
   --tv-ctl-hover: rgb(255 255 255 / 10%);
 }
@@ -75,22 +78,11 @@
 }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-name { font-weight: 500; }
 
-/* ---------- Active tab: soft fill + a short accent underline ---------- */
+/* ---------- Active tab: a raised pill (lighter fill, hairline ring, soft lift) ---------- */
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.is-active {
   border: 0 !important;
   background: var(--tv-active-base) !important;
-  box-shadow: none !important;
-}
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.is-active::after {
-  content: "";
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 0;
-  height: 2px;
-  border-radius: 2px 2px 0 0;
-  background: rgb(var(--tv-ink));
-  pointer-events: none;
+  box-shadow: inset 0 0 0 1px var(--tv-active-ring), 0 1px 3px var(--tv-active-shadow) !important;
 }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-name { color: var(--tv-title) !important; font-weight: 600; }
 /* the icon loses its tinted tile: just the accent colour */

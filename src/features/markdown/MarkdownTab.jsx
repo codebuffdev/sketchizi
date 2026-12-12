@@ -10,7 +10,7 @@ import {
   outlineFromBlocks, pasteBlocks, removeBlock, removeBlockRange, removeTableColumn, removeTableRow, replaceBlock, splitBlock, updateTableCell,
 } from "./markdownBlocksModel.js";
 import {
-  applyInlineColor, applyInlineFormat, caretInfo, caretOffset, caretOnEdgeLine, domToMarkdown, inlineToHtml, mdAfterPoint, mdBeforePoint, setCaret, splitMdAtCaret,
+  applyInlineColor, applyInlineFormat, applyTypingFont, caretInfo, caretOffset, caretOnEdgeLine, domToMarkdown, inlineToHtml, mdAfterPoint, mdBeforePoint, setCaret, splitMdAtCaret,
   tryInlineShortcut,
 } from "./inlineEditing.js";
 import { IMAGE_ACCEPT, fileToImage, isImageFile } from "./imageFiles.js";
@@ -121,9 +121,10 @@ function Editable({ md, tag = "div", className, placeholder, regKey, registry, o
     if (el && domToMarkdown(el) !== md) el.innerHTML = inlineToHtml(md);
   }, [md]);
 
-  const handleInput = () => {
+  const handleInput = (event) => {
     const el = elRef.current;
     if (!el) return;
+    applyTypingFont(el, el.closest?.(".mdt-root")?.getAttribute("data-typing-font"), event.nativeEvent);
     tryInlineShortcut(el);
     const value = domToMarkdown(el);
     // A browser leaves a stray <br> in an emptied block, which would hide the placeholder.
@@ -522,6 +523,7 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
   const [toast, setToast] = useState("");
   const [colorMenu, setColorMenu] = useState(false);
   const [fontMenu, setFontMenu] = useState(false);
+  const [typingFont, setTypingFont] = useState(null); // the font new text is typed in (per tab); null = the page default
   const [floatFont, setFloatFont] = useState(false);
   const [allSelected, setAllSelected] = useState(false);
   const [imageDialog, setImageDialog] = useState(null); // { replaceId, error }
@@ -999,6 +1001,7 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
     if (el) applyInlineFormat(kind, el, () => window.prompt("Link URL", "https://"));
   };
   const applyColor = (patch) => {
+    if (patch.ff !== undefined) setTypingFont(patch.ff === "default" ? null : patch.ff);
     setColorMenu(false);
     setFloatColor(false);
     setFontMenu(false);
@@ -1449,7 +1452,7 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
   const keepSelection = (e) => e.preventDefault();
 
   return (
-    <div className={`mdt-root ${isDarkTheme ? "is-dark" : "is-light"}`} data-testid="markdown-tab" aria-label="Markdown page">
+    <div className={`mdt-root ${isDarkTheme ? "is-dark" : "is-light"}`} data-typing-font={typingFont || undefined} data-testid="markdown-tab" aria-label="Markdown page">
       <div className="mdt-body">
         {outlineOpen && (
           <nav className="mdt-outline" aria-label="Document outline">
@@ -1512,7 +1515,7 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
               <div role="menu" aria-label="Fonts" className={`mdt-float-colors mdt-float-fonts ${floatBar.top < 200 ? "is-below" : ""}`}>
                 <button type="button" role="menuitem" onClick={() => applyColor({ ff: "default" })}><span>Default</span></button>
                 {MARKDOWN_FONTS.map((f) => (
-                  <button key={f.id} type="button" role="menuitem" onClick={() => applyColor({ ff: f.id })}><span style={{ fontFamily: f.css }}>{f.label}</span></button>
+                  <button key={f.id} type="button" role="menuitem" onClick={() => applyColor({ ff: f.id })}><span style={{ fontFamily: f.css }}>{f.label}</span>{typingFont === f.id && <i className="mdt-font-check" aria-hidden="true">✓</i>}</button>
                 ))}
               </div>
             )}
@@ -1628,7 +1631,7 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
                     <button type="button" role="menuitem" onMouseDown={keepSelection} onClick={() => applyColor({ ff: "default" })}><span>Default</span></button>
                     {MARKDOWN_FONTS.map((f) => (
                       <button key={f.id} type="button" role="menuitem" onMouseDown={keepSelection} onClick={() => applyColor({ ff: f.id })}>
-                        <span style={{ fontFamily: f.css }}>{f.label}</span>
+                        <span style={{ fontFamily: f.css }}>{f.label}</span>{typingFont === f.id && <i className="mdt-font-check" aria-hidden="true">✓</i>}
                       </button>
                     ))}
                   </div>

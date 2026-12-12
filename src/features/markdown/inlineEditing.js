@@ -443,6 +443,30 @@ export function applyInlineColor(el, { tc, bg, ff } = {}) {
   return finish(kids[0], kids[kids.length - 1]);
 }
 
+/**
+ * "Typing font": when a font has been chosen for the page, the first character typed into an EMPTY block is wrapped in
+ * that font's run and the caret stays inside it, so the rest of the line (and every new line) continues in it.
+ * Typing into existing text never changes: it keeps following the text around the caret.
+ * `ff` is the chosen font id (null / "default" = no typing font). Returns true when it wrapped.
+ */
+export function applyTypingFont(el, ff, nativeEvent) {
+  if (!el || !ff || ff === "default" || !isFontId(ff) || !fontCss(ff)) return false;
+  if (!nativeEvent || nativeEvent.isComposing || nativeEvent.inputType !== "insertText" || !nativeEvent.data) return false;
+  const typed = nativeEvent.data;
+  const text = el.textContent.replace(/\u200b/g, "");
+  if (text !== typed || el.querySelector("span[data-ff], img, code")) return false;
+  const sel = window.getSelection();
+  const node = sel?.anchorNode;
+  if (!node || node.nodeType !== 3 || !el.contains(node)) return false;
+  const span = document.createElement("span");
+  span.setAttribute("data-ff", ff);
+  span.style.fontFamily = fontCss(ff);
+  node.parentNode.insertBefore(span, node);
+  span.appendChild(node);
+  sel.collapse(node, node.data.length);
+  return true;
+}
+
 /** Characters between the start of `el` and the caret, in the same units setCaret() takes. */
 export function caretOffset(el) {
   const range = currentRange(el);

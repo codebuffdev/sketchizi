@@ -53,3 +53,17 @@ test("the toolbars expose the font menu", () => {
   assert.match(tab, /applyColor\(\{ ff: f\.id \}\)/);
   assert.match(tab, /aria-label="Fonts"/);
 });
+
+test("choosing a font also sets the typing font for new text, per tab", () => {
+  const tab = read("src/features/markdown/MarkdownTab.jsx");
+  assert.match(tab, /setTypingFont\(patch\.ff === "default" \? null : patch\.ff\)/);
+  assert.match(tab, /data-typing-font=\{typingFont \|\| undefined\}/);
+  assert.match(tab, /applyTypingFont\(el, el\.closest\?\.\("\.mdt-root"\)\?\.getAttribute\("data-typing-font"\), event\.nativeEvent\)/);
+});
+
+test("the typing font only wraps the first character of an empty block", () => {
+  const src = read("src/features/markdown/inlineEditing.js");
+  assert.match(src, /export function applyTypingFont/);
+  assert.match(src, /text !== typed/); // existing text is never restyled
+  assert.match(src, /sel\.collapse\(node, node\.data\.length\)/); // the caret stays inside the run
+});

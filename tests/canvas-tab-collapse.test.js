@@ -33,3 +33,8 @@ test("the toggle is an accessible, pressed-state button and v3 styles are loaded
   assert.match(css, /canvas-tabs-overflow-dot\.is-error/);
   assert.match(app, /canvas-tabs-v3\.css/);
 });
+
+test("the active tab is a raised pill, not underlined", () => {
+  assert.doesNotMatch(css, /is-active::after/);
+  assert.match(css, /--tv-active-ring/);
+});
