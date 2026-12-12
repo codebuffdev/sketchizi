@@ -77,6 +77,19 @@ function useVisibleTabLimit() {
   return limit;
 }
 
+const COLLAPSE_KEY = "sketchizi.tabs.collapsed";
+
+// The collapsed/expanded choice survives reloads. Storage can throw (private mode, blocked cookies): fall back to expanded.
+function useCollapsedPreference() {
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return typeof window !== "undefined" && window.localStorage.getItem(COLLAPSE_KEY) === "1"; } catch { return false; }
+  });
+  useEffect(() => {
+    try { window.localStorage.setItem(COLLAPSE_KEY, collapsed ? "1" : "0"); } catch { /* keep going without persistence */ }
+  }, [collapsed]);
+  return [collapsed, setCollapsed];
+}
+
 // Floating name card for an inactive tab. Portaled to <body> so the bar's overflow can never clip it.
 function TabHoverCard({ preview, anchorRect, open, instant, dark, id }) {
   const cardRef = useRef(null);
@@ -182,12 +195,16 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
   const overflowMenuRef = useRef(null);
   const [overflowPosition, setOverflowPosition] = useState(null);
   const visibleLimit = useVisibleTabLimit();
+  const [collapsedPref, setCollapsed] = useCollapsedPreference();
+  // Nothing to collapse into with a single tab, so the bar stays expanded (the preference is kept for later).
+  const collapsed = collapsedPref && tabs.length > 1;
   const isPinnedTab = (tab) => Boolean(tab?.pinned && !tab.isTodoTab);
   const pinnedCount = tabs.filter(isPinnedTab).length;
   const atPinLimit = pinnedCount >= MAX_PINNED_TABS;
   // Pinned tabs are always on screen, at the far left. The remaining slots show
   // a window of the unpinned tabs that keeps the active one in view.
   const visibleTabs = useMemo(() => {
+    if (collapsed) return [tabs.find((tab) => tab.id === activeId) || tabs[0]].filter(Boolean);
     const pinned = tabs.filter(isPinnedTab);
     const unpinned = tabs.filter((tab) => !isPinnedTab(tab));
     const slots = Math.max(1, visibleLimit - pinned.length);
@@ -195,10 +212,22 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
     const activeIndex = Math.max(0, unpinned.findIndex((tab) => tab.id === activeId));
     const start = Math.min(Math.max(0, activeIndex - (slots - 1)), unpinned.length - slots);
     return [...pinned, ...unpinned.slice(start, start + slots)];
-  }, [tabs, activeId, visibleLimit]);
+  }, [tabs, activeId, visibleLimit, collapsed]);
   const visibleIds = new Set(visibleTabs.map((tab) => tab.id));
   const hiddenTabs = tabs.filter((tab) => !visibleIds.has(tab.id));
   const hiddenCount = hiddenTabs.length;
+  // While collapsed, a tab that needs attention is flagged on the +N button with a dot only: no auto-expand.
+  const hiddenAttention = useMemo(() => {
+    if (!collapsed) return null;
+    let level = null;
+    for (const tab of hiddenTabs) {
+      if (tab.isTodoTab || !tab.syncMeta) continue;
+      const status = getTabStatusClass(tab.syncMeta);
+      if (status === "is-error" || status === "is-conflict") return "error";
+      if (status === "is-pending" || status === "is-draft") level = "pending";
+    }
+    return level;
+  }, [collapsed, hiddenTabs]);
   const [dragState, setDragState] = useState(null);
   const latestRef = useRef({});
   latestRef.current = { tabs, onSelect, onReorder, disabled };
@@ -574,13 +603,13 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
   };
 
   return (
-    <div className="canvas-tabs-bar" role="tablist" aria-label="Workspace tabs" ref={rootRef} onContextMenu={(event) => { if (!closedTabs.length || !onReopenClosedTab) return; event.preventDefault(); setOverflowOpen(false); setActiveMenuOpen(false); setClosedMenuOpen(true); }}>
+    <div className={`canvas-tabs-bar${collapsed ? " is-collapsed" : ""}`} role="tablist" aria-label="Workspace tabs" ref={rootRef} onContextMenu={(event) => { if (!closedTabs.length || !onReopenClosedTab) return; event.preventDefault(); setOverflowOpen(false); setActiveMenuOpen(false); setClosedMenuOpen(true); }}>
       <div className="canvas-tabs-list">
         {visibleTabs.map(renderTab)}
         <div className="canvas-tab-controls-group">
         {hiddenCount > 0 && (
           <div className="canvas-tabs-overflow">
-            <button ref={overflowTriggerRef} type="button" className={`canvas-tabs-overflow-trigger${overflowOpen ? " is-open" : ""}`} aria-haspopup="menu" aria-expanded={overflowOpen} onClick={() => setOverflowOpen((open) => !open)}>+{hiddenCount}</button>
+            <button ref={overflowTriggerRef} type="button" className={`canvas-tabs-overflow-trigger${overflowOpen ? " is-open" : ""}`} aria-haspopup="menu" aria-expanded={overflowOpen} onClick={() => setOverflowOpen((open) => !open)} aria-label={`Show ${hiddenCount} other tab${hiddenCount === 1 ? "" : "s"}${hiddenAttention === "error" ? " (a tab has an error)" : hiddenAttention === "pending" ? " (a tab has unsaved changes)" : ""}`}>+{hiddenCount}{hiddenAttention && <i className={`canvas-tabs-overflow-dot is-${hiddenAttention}`} aria-hidden="true" />}</button>
             {overflowOpen && typeof document !== "undefined" && createPortal(
               <div
                 ref={overflowMenuRef}
@@ -669,6 +698,14 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
               </div>
             )}
           </div>
+        )}
+        {(tabs.length > 1 || collapsedPref) && (
+          <button type="button" className={`canvas-tabs-collapse${collapsed ? " is-collapsed" : ""}`}
+            aria-label={collapsed ? "Expand tab bar" : "Collapse tab bar"} aria-pressed={collapsed} title={collapsed ? "Show all tabs" : "Collapse to the active tab"}
+            onClick={() => { setOverflowOpen(false); setActiveMenuOpen(false); setClosedMenuOpen(false); setCreateMenuOpen(false); dismissHoverPreview(); setCollapsed((value) => !value); }}
+            disabled={disabled}>
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m10 4-4 4 4 4" /></svg>
+          </button>
         )}
         </div>
       </div>
