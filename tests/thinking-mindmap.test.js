@@ -365,3 +365,12 @@ test("Outline for Pages: mind-map-only boards export just the hierarchical Markd
   assert.ok(md.startsWith("# Central topic\n"));
   assert.ok(md.indexOf("## Branch 3") < md.indexOf("A loose idea"));
 });
+
+test("copying a branch and pasting it keeps its shape", async () => {
+  const m = await import("../src/features/thinking/mindmap/mindMapModel.ts");
+  const map = m.createMindMap({ rootText: "R", branches: [] });
+  const rootId = map.nodes[0].id;
+  const first = m.pasteOutline(map, rootId, "- A\n  - B\n- C");
+  assert.equal(first.count, 3);
+  assert.equal(m.branchToOutline(first.map, rootId), "R\n  A\n    B\n  C");
+});

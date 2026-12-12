@@ -489,7 +489,12 @@ export default function ThinkingBoard({
     if (mode === "live") setBoard(setMindMaps(boardRef.current, maps));
     else commit((b) => setMindMaps(b, maps));
   }, [commit, setBoard]);
-  const mmGesture = useCallback((phase) => { if (phase === "begin") beginGesture(); else endGesture(); }, [beginGesture, endGesture]);
+  const mmGesture = useCallback((phase) => {
+    if (phase === "begin") beginGesture();
+    else if (phase === "end") endGesture();
+    else if (gestureRef.current) { const start = gestureRef.current; gestureRef.current = null; setBoard(start); }
+  }, [beginGesture, endGesture, setBoard]);
+  const mmPan = useCallback((dx, dy) => setView({ ...viewRef.current, panX: viewRef.current.panX + dx, panY: viewRef.current.panY + dy }), [setView]);
   const mmDropThought = useCallback((nodeId, thoughtId) => {
     const result = attachScratchToMindNode(boardRef.current, nodeId, thoughtId);
     if (!result.node) return;
@@ -913,6 +918,7 @@ export default function ThinkingBoard({
             onGesture={mmGesture}
             onDropThought={mmDropThought}
             onReveal={revealRect}
+            onPan={mmPan}
             onNotice={flash}
             enabled={active}
           />

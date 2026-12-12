@@ -13,14 +13,15 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { DragEvent, KeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import {
-  DEFAULT_METRICS, buildConnectors, layoutMindMap, levelOf,
+  BRANCH_PALETTE, DEFAULT_METRICS, buildConnectors, layoutMindMap, levelOf,
   type MindMapLayout, type PlacedNode, type Rect, type Size,
 } from "./mindMapLayout.ts";
 import {
   addChild, addSibling, cleanNodeText, childrenOf, deleteNode, descendantIds, findMapContaining, moveMap, nodeOf, rootOf,
-  toggleCollapsed, updateNode,
+  toggleCollapsed, updateNode, moveNode, ancestorIds, type DropWhere, branchToOutline, pasteOutline,
   type MarkerType, type MindMap, type MindNodeData,
 } from "./mindMapModel.ts";
+import { createPortal } from "react-dom";
 import "./MindMapLayer.css";
 
 /** Same payload the Brain dump panel puts on an HTML5 drag, and the board's own stage drop reads. */
@@ -52,11 +53,13 @@ export interface MindMapLayerProps {
   /** `commit` is one undo step; `live` updates without history (used inside a drag gesture). */
   onChange: (maps: MindMap[], mode?: "commit" | "live") => void;
   /** Wraps a continuous gesture (dragging a map) into a single undo step. */
-  onGesture: (phase: "begin" | "end") => void;
+  onGesture: (phase: "begin" | "end" | "cancel") => void;
   /** A Brain dump thought was dropped on a node: attach it there as a child branch. */
   onDropThought: (nodeId: string, thoughtId: string) => void;
   /** Ask the board to scroll a world rectangle into view (after keyboard growth or navigation). */
   onReveal?: (rect: Rect) => void;
+  /** Pan the board by screen pixels (used while dragging near an edge). */
+  onPan?: (dx: number, dy: number) => void;
   onNotice?: (message: string) => void;
   /** False while the board's tab is hidden: keyboard shortcuts are then ignored. Default true. */
   enabled?: boolean;
@@ -142,8 +145,8 @@ function useTweenedNodes(layout: MindMapLayout): Shown[] {
 
 type EditOutcome = { kind: "save" | "cancel" | "child" | "blur"; text: string };
 
-function NodeEditor({ text, onDone }: { text: string; onDone: (outcome: EditOutcome) => void }) {
-  const [draft, setDraft] = useState(text);
+function NodeEditor({ text, seed, onDone }: { text: string; seed?: string; onDone: (outcome: EditOutcome) => void }) {
+  const [draft, setDraft] = useState(seed ?? text);
   const area = useRef<HTMLTextAreaElement>(null);
   const finished = useRef(false);
   const draftRef = useRef(draft);
@@ -153,7 +156,7 @@ function NodeEditor({ text, onDone }: { text: string; onDone: (outcome: EditOutc
     const node = area.current;
     if (!node) return;
     node.focus({ preventScroll: true });
-    node.setSelectionRange(0, node.value.length);
+    node.setSelectionRange(seed ? node.value.length : 0, node.value.length);
   }, []);
 
   const finish = (kind: EditOutcome["kind"]) => {
@@ -194,7 +197,7 @@ function NodeEditor({ text, onDone }: { text: string; onDone: (outcome: EditOutc
 // ---------------------------------------------------------------------------------------------------------
 // one node
 
-export type ToolbarAction = "child" | "sibling" | "edit" | "toggle" | "delete";
+export type ToolbarAction = "find" | "child" | "sibling" | "edit" | "toggle" | "delete";
 
 interface NodeActions {
   pointerDown: (event: ReactPointerEvent<HTMLElement>, id: string) => void;
@@ -208,6 +211,8 @@ interface NodeActions {
   dragOver: (event: DragEvent<HTMLElement>, id: string) => void;
   dragLeave: (id: string) => void;
   drop: (event: DragEvent<HTMLElement>, id: string) => void;
+  color: (id: string, index: number) => void;
+  seed: (id: string) => string | undefined;
   size: (id: string, w: number, h: number) => void;
   register: (id: string, el: HTMLElement | null) => void;
 }
@@ -274,7 +279,7 @@ const MindNodeView = memo(function MindNodeView({ data, shown, selected, editing
     >
       {marker && <span className="mm-marker" style={{ ["--mk" as string]: marker.color }}>{marker.label}</span>}
       {editing
-        ? <NodeEditor text={data.text} onDone={(outcome) => actions.finishEdit(id, outcome)} />
+        ? <NodeEditor text={data.text} seed={actions.seed(id)} onDone={(outcome) => actions.finishEdit(id, outcome)} />
         : <span className={`mm-label${data.text ? "" : " is-empty"}`}>{label}</span>}
       {shown.depth > 0 && shown.hasChildren && (
         <button
@@ -302,11 +307,12 @@ interface MapViewProps {
   selectedId: string | null;
   editingId: string | null;
   dropId: string | null;
+  marks: ReadonlySet<string>;
   actions: NodeActions;
   zoom: number;
 }
 
-const MindMapView = memo(function MindMapView({ map, sizes, selectedId, editingId, dropId, actions, zoom }: MapViewProps) {
+const MindMapView = memo(function MindMapView({ map, sizes, selectedId, editingId, dropId, marks, actions, zoom }: MapViewProps) {
   const layout = useMemo(() => layoutMindMap(map.nodes, { sizes }), [map.nodes, sizes]);
   const shown = useTweenedNodes(layout);
   const dataById = useMemo(() => new Map(map.nodes.map((n) => [n.id, n] as const)), [map.nodes]);
@@ -334,7 +340,7 @@ const MindMapView = memo(function MindMapView({ map, sizes, selectedId, editingI
             key={node.id}
             data={data}
             shown={node}
-            selected={selectedId === node.id}
+            selected={selectedId === node.id || marks.has(node.id)}
             editing={editingId === node.id}
             dropTarget={dropId === node.id}
             tabbable={selectedId === node.id || (!hasSelection && node.depth === 0)}
@@ -356,6 +362,10 @@ const MindMapView = memo(function MindMapView({ map, sizes, selectedId, editingI
           {picked.depth > 0 && <button type="button" tabIndex={-1} title="Add sibling below (Enter)" onClick={() => actions.run("sibling", picked.id)}>+ Sibling</button>}
           <button type="button" tabIndex={-1} title="Edit text (Space)" onClick={() => actions.run("edit", picked.id)}>Edit</button>
           {picked.depth > 0 && picked.hasChildren && <button type="button" tabIndex={-1} title="Collapse or expand (/)" onClick={() => actions.run("toggle", picked.id)}>{picked.collapsed ? "Expand" : "Collapse"}</button>}
+          <button type="button" tabIndex={-1} title="Find a topic (Ctrl+F)" onClick={() => actions.run("find", picked.id)}>Find</button>
+          {picked.depth === 1 && BRANCH_PALETTE.map((color, i) => (
+            <button key={color} type="button" tabIndex={-1} className="mm-swatch" style={{ background: color }} title={`Branch colour ${i + 1}`} aria-label={`Branch colour ${i + 1}`} onClick={() => actions.color(picked.id, i)} />
+          ))}
           <button type="button" tabIndex={-1} className="is-danger" title="Delete (Del)" onClick={() => actions.run("delete", picked.id)}>{picked.depth === 0 ? "Delete map" : "Delete"}</button>
         </div>
       )}
@@ -373,6 +383,13 @@ export default memo(function MindMapLayer(props: MindMapLayerProps) {
   const [sizes, setSizes] = useState<ReadonlyMap<string, Size>>(new Map());
   const [dropId, setDropId] = useState<string | null>(null);
 
+  const [marks, setMarks] = useState<ReadonlySet<string>>(new Set()); // extra topics picked with Shift+click
+  const marksRef = useRef(marks);
+  marksRef.current = marks;
+  useEffect(() => { setMarks(new Set()); }, [selectedId]);
+  const [finding, setFinding] = useState(false);
+  const [query, setQuery] = useState("");
+  const [hit, setHit] = useState(0);
   const latest = useRef(props);
   latest.current = props;
   const sizesRef = useRef(sizes);
@@ -380,6 +397,7 @@ export default memo(function MindMapLayer(props: MindMapLayerProps) {
   const elements = useRef(new Map<string, HTMLElement>());
   const fresh = useRef<string | null>(null); // a node created this edit session; discarded if left empty
   const reveal = useRef<string | null>(null);
+  const typed = useRef<{ id: string; char: string } | null>(null);
   const pendingSizes = useRef(new Map<string, Size>());
   const sizeFrame = useRef(0);
 
@@ -420,6 +438,13 @@ export default memo(function MindMapLayer(props: MindMapLayerProps) {
     props.onReveal({ x: map.x + placed.x - 24, y: map.y + placed.y - 24, width: placed.w + 48, height: placed.h + 48 });
   }, [maps, sizes, props.onReveal]);
 
+  /** The selected and Shift+clicked topics of one map, without the root or anything already inside another. */
+  const groupOf = (map: MindMap, id: string): string[] => {
+    const all = new Set([id, ...marksRef.current, ...(latest.current.selectedId ? [latest.current.selectedId] : [])]);
+    const inside = new Set([...all].flatMap((n) => descendantIds(map, n)));
+    return map.nodes.filter((n) => n.parentId !== null && all.has(n.id) && !inside.has(n.id)).map((n) => n.id);
+  };
+
   const actions = useMemo<NodeActions>(() => {
     const L = () => latest.current;
     const mapFor = (id: string) => findMapContaining(L().maps, id);
@@ -435,6 +460,7 @@ export default memo(function MindMapLayer(props: MindMapLayerProps) {
       const result = kind === "child" ? addChild(map, id) : addSibling(map, id);
       if (!result.ok) return;
       fresh.current = result.node.id;
+      L().onGesture("begin"); // adding and naming a topic is one undo step
       replace(result.map, map.id);
       reveal.current = result.node.id;
       L().onSelect(result.node.id);
@@ -476,6 +502,13 @@ export default memo(function MindMapLayer(props: MindMapLayerProps) {
     const remove = (id: string) => {
       const map = mapFor(id);
       if (!map) return;
+      if (marksRef.current.size) {
+        const next = groupOf(map, id).reduce((acc, n) => deleteNode(acc, n).map ?? acc, map);
+        replace(next, map.id);
+        setMarks(new Set());
+        select(rootOf(next)?.id ?? null);
+        return;
+      }
       const result = deleteNode(map, id);
       if (result.map === null) {
         replace(null, map.id);
@@ -489,19 +522,102 @@ export default memo(function MindMapLayer(props: MindMapLayerProps) {
       select(result.nextId, true);
     };
 
+    const dragBranch = (x0: number, y0: number, id: string) => {
+      const source = elements.current.get(id);
+      const stage = source?.closest(".tb-stage")?.getBoundingClientRect();
+      let moved = false, frame = 0, x = x0, y = y0;
+      let ids: string[] = [];
+      let ghost: HTMLDivElement | null = null;
+      let drop: { el: HTMLElement; id: string; where: DropWhere; side: "left" | "right" } | null = null;
+      const clear = () => { if (drop) delete drop.el.dataset.drop; drop = null; };
+      const aim = () => {
+        clear();
+        const el = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-mm-node]");
+        const target = el?.dataset.mmNode;
+        const map = mapFor(id);
+        if (!el || !target || !map || !nodeOf(map, target) || ids.some((n) => n === target || descendantIds(map, n).includes(target))) return;
+        const box = el.getBoundingClientRect();
+        const ry = (y - box.top) / box.height;
+        const where: DropWhere = el.dataset.depth === "0" ? "child" : ry < 0.3 ? "before" : ry > 0.7 ? "after" : "child";
+        drop = { el, id: target, where, side: x < box.left + box.width / 2 ? "left" : "right" };
+        el.dataset.drop = where;
+      };
+      // Pans the board while the pointer rests near an edge of the stage.
+      const scroll = () => {
+        frame = window.requestAnimationFrame(scroll);
+        if (!stage) return;
+        const push = (p: number, lo: number, hi: number) => (p < lo + 56 ? 12 : p > hi - 56 ? -12 : 0);
+        const dx = push(x, stage.left, stage.right), dy = push(y, stage.top, stage.bottom);
+        if (dx || dy) { L().onPan?.(dx, dy); aim(); }
+      };
+      const start = () => {
+        const map = mapFor(id);
+        if (!map) return;
+        moved = true;
+        ids = groupOf(map, id);
+        ids.forEach((n) => { const el = elements.current.get(n); if (el) el.dataset.dragging = ""; });
+        ghost = document.createElement("div");
+        ghost.className = "mm-drag-ghost";
+        ghost.textContent = ids.length > 1 ? `${ids.length} topics` : nodeOf(map, id)?.text || "New idea";
+        document.body.appendChild(ghost);
+        frame = window.requestAnimationFrame(scroll);
+      };
+      const onMove = (e: PointerEvent) => {
+        x = e.clientX; y = e.clientY;
+        if (!moved && Math.hypot(x - x0, y - y0) < 5) return;
+        if (!moved) start();
+        if (ghost) ghost.style.transform = `translate(${x + 14}px, ${y + 12}px)`;
+        aim();
+      };
+      const finish = (apply: boolean) => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onCancel);
+        window.removeEventListener("keydown", onEsc, true);
+        window.cancelAnimationFrame(frame);
+        ghost?.remove();
+        ids.forEach((n) => { const el = elements.current.get(n); if (el) delete el.dataset.dragging; });
+        const hit = drop;
+        clear();
+        const map = mapFor(id);
+        if (!apply || !hit || !map) return;
+        const order = hit.where === "after" ? [...ids].reverse() : ids;
+        const next = order.reduce((acc, n) => moveNode(acc, n, hit.id, hit.where, hit.side), map);
+        if (next !== map) replace(next, map.id);
+      };
+      const onUp = () => finish(true);
+      const onCancel = () => finish(false);
+      const onEsc = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") finish(false); };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onCancel);
+      window.addEventListener("keydown", onEsc, true);
+    };
+
     return {
       register: (id, el) => { if (el) elements.current.set(id, el); else elements.current.delete(id); },
       size: reportSize,
+      color: (id, index) => { const map = mapFor(id); if (map) { const next = updateNode(map, id, { colorIndex: index }); if (next !== map) replace(next, map.id); } },
+      seed: (id) => (typed.current?.id === id ? typed.current.char : undefined),
       focus: (id) => { if (L().selectedId !== id) L().onSelect(id); },
 
       pointerDown: (event, id) => {
         if (event.button !== 0) return;
         if ((event.target as HTMLElement).closest("textarea")) return;
         event.stopPropagation();
-        if (L().selectedId !== id) L().onSelect(id);
+        const picked = L().selectedId;
+        if (event.shiftKey && picked && !L().editingId && mapFor(picked)?.nodes.some((n) => n.id === id)) {
+          event.preventDefault();
+          if (id !== picked) setMarks((m) => { const next = new Set(m); if (!next.delete(id)) next.add(id); return next; });
+          return;
+        }
+        const grouped = marksRef.current.size > 0 && (id === picked || marksRef.current.has(id));
+        if (grouped) event.preventDefault();
+        else { setMarks(new Set()); if (picked !== id) L().onSelect(id); }
         if (L().editingId && L().editingId !== id) L().onEditingChange(null);
         const map = mapFor(id);
-        if (!map || rootOf(map)?.id !== id || L().editingId === id) return;
+        if (!map || L().editingId === id) return;
+        if (rootOf(map)?.id !== id) { dragBranch(event.clientX, event.clientY, id); return; }
         // Dragging the root moves the whole map; a click just selects.
         const start = { x: event.clientX, y: event.clientY, moved: false };
         let last = { x: event.clientX, y: event.clientY };
@@ -545,12 +661,17 @@ export default memo(function MindMapLayer(props: MindMapLayerProps) {
           case "ArrowDown": navigate(id, "down"); return true;
           case "ArrowLeft": navigate(id, "left"); return true;
           case "ArrowRight": navigate(id, "right"); return true;
-          default: return false;
+          default:
+            if (key.length !== 1) return false;
+            typed.current = { id, char: key };
+            L().onEditingChange(id);
+            return true;
         }
       },
 
       run: (kind, id) => {
-        if (kind === "child") create(id, "child");
+        if (kind === "find") setFinding(true);
+        else if (kind === "child") create(id, "child");
         else if (kind === "sibling") create(id, "sibling");
         else if (kind === "edit") L().onEditingChange(id);
         else if (kind === "toggle") actions.toggle(id);
@@ -570,6 +691,7 @@ export default memo(function MindMapLayer(props: MindMapLayerProps) {
       },
 
       finishEdit: (id, outcome) => {
+        typed.current = null;
         const map = mapFor(id);
         const wasFresh = fresh.current === id;
         if (wasFresh) fresh.current = null;
@@ -583,14 +705,18 @@ export default memo(function MindMapLayer(props: MindMapLayerProps) {
         // Cancelling, or leaving a brand-new node empty, discards it instead of leaving a blank bubble behind.
         if ((outcome.kind === "cancel" || !text) && wasFresh && !node.text && !isRoot) {
           const result = deleteNode(map, id);
-          if (result.map) { replace(result.map, map.id); if (outcome.kind !== "blur") L().onSelect(result.nextId); }
+          L().onGesture("cancel"); // as if it was never added: no undo entry
+          if (outcome.kind !== "blur") L().onSelect(result.nextId);
           return;
         }
         let next = outcome.kind !== "cancel" && text ? updateNode(map, id, { text }) : map;
         if (outcome.kind === "child") {
           const grown = addChild(next, id);
           if (grown.ok) {
+            if (next !== map) replace(next, map.id);
+            if (wasFresh) L().onGesture("end");
             fresh.current = grown.node.id;
+            L().onGesture("begin");
             reveal.current = grown.node.id;
             replace(grown.map, map.id);
             L().onSelect(grown.node.id);
@@ -599,6 +725,7 @@ export default memo(function MindMapLayer(props: MindMapLayerProps) {
           }
         }
         if (next !== map) replace(next, map.id);
+        if (wasFresh) L().onGesture("end");
         // Focus returns to the node so Tab / Enter keep flowing. A blur means the person clicked elsewhere: leave selection to that click.
         if (outcome.kind !== "blur") L().onSelect(id);
       },
@@ -622,12 +749,95 @@ export default memo(function MindMapLayer(props: MindMapLayerProps) {
     };
   }, [reportSize]);
 
+  // Safety net: never leave an undo gesture open if the editor goes away without finishing.
+  useEffect(() => {
+    if (fresh.current && fresh.current !== editingId) { fresh.current = null; latest.current.onGesture("end"); }
+  }, [editingId]);
+
+  // Copy / cut / paste branches with the system clipboard.
+  useEffect(() => {
+    const onClipboard = (event: globalThis.ClipboardEvent) => {
+      const L = latest.current;
+      const id = L.selectedId;
+      if (L.enabled === false || !id || L.editingId || !event.clipboardData) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest("input, textarea, select, [contenteditable='true'], [role=dialog], .tb-drawer")) return;
+      if (event.type !== "paste" && window.getSelection()?.isCollapsed === false) return; // highlighted page text wins
+      const map = findMapContaining(L.maps, id);
+      if (!map) return;
+      const put = (next: MindMap) => L.onChange(L.maps.map((m) => (m.id === map.id ? next : m)), "commit");
+      if (event.type === "paste") {
+        const result = pasteOutline(map, id, event.clipboardData.getData("text/plain"));
+        if (!result.firstId) return;
+        put(result.map);
+        reveal.current = result.firstId;
+        L.onSelect(result.firstId);
+        L.onNotice?.(`Pasted ${result.count} ${result.count === 1 ? "topic" : "topics"}.`);
+      } else {
+        const group = marksRef.current.size ? groupOf(map, id) : [id];
+        event.clipboardData.setData("text/plain", group.map((n) => branchToOutline(map, n)).join("\n"));
+        if (event.type === "cut" && nodeOf(map, id)?.parentId) {
+          const next = group.reduce((acc, n) => deleteNode(acc, n).map ?? acc, map);
+          put(next);
+          setMarks(new Set());
+          L.onSelect(rootOf(next)?.id ?? null);
+        } else L.onNotice?.("Branch copied.");
+      }
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    const types = ["copy", "cut", "paste"] as const;
+    types.forEach((type) => window.addEventListener(type, onClipboard, true));
+    return () => types.forEach((type) => window.removeEventListener(type, onClipboard, true));
+  }, []);
+
+  // Save the open editor BEFORE a click elsewhere re-renders and unmounts it (an unmount fires no blur).
+  useEffect(() => {
+    const onDown = (event: globalThis.PointerEvent) => {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && active.classList.contains("mm-edit") && event.target !== active) active.blur();
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    return () => window.removeEventListener("pointerdown", onDown, true);
+  }, []);
+
+  // Ctrl/Cmd+F finds a topic while one is selected; otherwise the browser's own find still works.
+  useEffect(() => {
+    const onFind = (event: globalThis.KeyboardEvent) => {
+      const L = latest.current;
+      if (L.enabled === false || !L.selectedId || L.editingId || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "f") return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      setFinding(true);
+    };
+    window.addEventListener("keydown", onFind, true);
+    return () => window.removeEventListener("keydown", onFind, true);
+  }, []);
+
+  const needle = query.trim().toLowerCase();
+  const hits = finding && needle ? maps.flatMap((m) => m.nodes.filter((n) => n.text.toLowerCase().includes(needle)).map((n) => n.id)) : [];
+  /** Selects a match, opening any collapsed parents on the way. */
+  const jump = (index: number) => {
+    if (!hits.length) return;
+    const at = (index + hits.length) % hits.length;
+    setHit(at);
+    const id = hits[at];
+    let map = findMapContaining(maps, id);
+    if (!map) return;
+    const before = map;
+    for (const parent of ancestorIds(map, id).slice(1)) map = toggleCollapsed(map, parent, false);
+    if (map !== before) props.onChange(maps.map((m) => (m.id === before.id ? (map as MindMap) : m)), "commit");
+    props.onSelect(id);
+    const placed = layoutMindMap(map.nodes, { sizes }).byId.get(id);
+    if (placed) props.onReveal?.({ x: map.x + placed.x - 80, y: map.y + placed.y - 80, width: placed.w + 160, height: placed.h + 160 });
+  };
+
   // Shortcuts follow the SELECTION, not DOM focus, so a lost focus (a toolbar click, a popover closing) never kills Tab / Enter / Delete.
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
       const L = latest.current;
       if (L.enabled === false || !L.selectedId || L.editingId) return;
-      if (event.ctrlKey || event.metaKey || event.altKey || !MM_KEYS.has(event.key)) return;
+      if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || !(MM_KEYS.has(event.key) || event.key.length === 1)) return;
       const target = event.target instanceof Element ? event.target : null;
       if (target) {
         if (target.closest("input, textarea, select, [contenteditable='true']")) return; // typing is never ours
@@ -646,6 +856,25 @@ export default memo(function MindMapLayer(props: MindMapLayerProps) {
   if (!maps.length) return null;
   return (
     <>
+      {finding && props.enabled !== false && createPortal(
+        <div className="mm-find" role="search" onPointerDown={(event) => event.stopPropagation()}>
+          <input
+            autoFocus
+            value={query}
+            placeholder="Find a topic"
+            aria-label="Find a topic"
+            onChange={(event) => { setQuery(event.target.value); setHit(-1); }}
+            onKeyDown={(event) => {
+              event.stopPropagation();
+              if (event.key === "Enter") { event.preventDefault(); jump(hit < 0 ? 0 : hit + (event.shiftKey ? -1 : 1)); }
+              if (event.key === "Escape") setFinding(false);
+            }}
+          />
+          <span>{needle ? (hits.length ? `${Math.max(0, hit) + 1}/${hits.length}` : "No match") : "Enter"}</span>
+          <button type="button" aria-label="Close search" onClick={() => setFinding(false)}>×</button>
+        </div>,
+        document.body,
+      )}
       {maps.map((map) => (
         <MindMapView
           key={map.id}
@@ -654,6 +883,7 @@ export default memo(function MindMapLayer(props: MindMapLayerProps) {
           selectedId={selectedId}
           editingId={editingId}
           dropId={dropId}
+          marks={marks}
           actions={actions}
           zoom={props.zoom || 1}
         />

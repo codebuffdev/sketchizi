@@ -293,3 +293,69 @@ export function thoughtToNodeInput(thought: { text: string; type?: MarkerType | 
   const marker = explicit ?? (/\?\s*$/.test(text) ? "question" : null);
   return { text, marker };
 }
+
+export type DropWhere = "child" | "before" | "after";
+
+/** Moves a branch under, above or below `targetId`. `side` applies when it lands directly on the root. */
+export function moveNode(map: MindMap, id: string, targetId: string, where: DropWhere, side?: Side): MindMap {
+  const node = nodeOf(map, id);
+  const target = nodeOf(map, targetId);
+  if (!node || !target || node.parentId === null || id === targetId) return map;
+  const below = descendantIds(map, id);
+  if (below.includes(targetId)) return map; // never into its own branch
+  const place: DropWhere = target.parentId === null ? "child" : where;
+  const parentId = place === "child" ? target.id : (target.parentId as string);
+  const moving = new Set([id, ...below]);
+  const block = map.nodes.filter((n) => moving.has(n.id));
+  const rest: MindMap = { ...map, nodes: map.nodes.filter((n) => !moving.has(n.id)) };
+  const { side: oldSide, colorIndex: oldColor, ...bare } = node;
+  let head: MindNodeData = { ...bare, parentId };
+  if (parentId === rootOf(map)?.id) {
+    const sides = resolveSides(childrenOf(map, parentId));
+    head = { ...head, side: (place === "child" ? side : sides.get(targetId)) ?? oldSide ?? pickSide(rest), colorIndex: oldColor ?? pickColorIndex(rest) };
+  }
+  const nodes = rest.nodes.map((n) => {
+    if (n.id !== parentId || !n.collapsed) return n;
+    const { collapsed: _c, ...open } = n;
+    return open;
+  });
+  let at = nodes.findIndex((n) => n.id === targetId);
+  if (place !== "before") {
+    const last = [targetId, ...descendantIds(rest, targetId)].pop();
+    at = nodes.findIndex((n) => n.id === last) + 1;
+  }
+  nodes.splice(at, 0, head, ...block.filter((n) => n.id !== id));
+  return { ...map, nodes };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// clipboard: a branch travels as an indented outline
+
+export const MAX_PASTE_NODES = 300;
+
+export function branchToOutline(map: MindMap, id: string, depth = 0): string {
+  const node = nodeOf(map, id);
+  if (!node) return "";
+  return [`${"  ".repeat(depth)}${node.text}`, ...childrenOf(map, id).map((c) => branchToOutline(map, c.id, depth + 1))].join("\n");
+}
+
+/** Adds an indented outline (or bullet list) under `parentId`. */
+export function pasteOutline(map: MindMap, parentId: string, outline: string): { map: MindMap; firstId: string | null; count: number } {
+  let next = map;
+  let firstId: string | null = null;
+  let count = 0;
+  const stack: { indent: number; id: string }[] = [];
+  for (const line of outline.split(/\r?\n/)) {
+    const text = cleanNodeText(line.trim().replace(/^(?:[-*+\u2022]|\d+[.)]|#{1,6})\s+/, ""));
+    if (!text || count >= MAX_PASTE_NODES) continue;
+    const indent = (line.match(/^\s*/) as RegExpMatchArray)[0].replace(/\t/g, "    ").length;
+    while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
+    const added = addChild(next, stack.length ? stack[stack.length - 1].id : parentId, { text });
+    if (!added.ok) break;
+    next = added.map;
+    firstId ??= added.node.id;
+    count += 1;
+    stack.push({ indent, id: added.node.id });
+  }
+  return { map: next, firstId, count };
+}
