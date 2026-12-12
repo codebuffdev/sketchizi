@@ -57,3 +57,11 @@ test("in Markdown zen mode the AI button lives in the bottom bar, not as a top-r
   assert.match(md, /isZen && onToggleAi/);
   assert.match(appSrc, /onToggleAi=\{toggleAiAsk\}\s*\n\s*\/>/);
 });
+
+test("the welcome chooser is never opened automatically over restored tabs", () => {
+  const appSrc = read("src/App.jsx");
+  assert.match(appSrc, /if \(!tabsReadyRef\.current\) return;/);
+  assert.match(appSrc, /if \(hasOpenTabsRef\.current\) \{ startupChoiceMadeRef\.current = true; return; \}/);
+  assert.match(appSrc, /startupAutoOpenRef\.current = true; setStartupChooserOpen\(true\)/);
+  assert.match(appSrc, /!startupAutoOpenRef\.current \|\| !hasOpenTabsRef\.current/);
+});

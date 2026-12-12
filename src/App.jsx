@@ -150,6 +150,9 @@ function App() {
   // Welcome screen docked Developer bar: re-derived on every render, so it updates the moment Developer Mode is entered.
   const welcomeDev = deriveWelcomeDevFooter({ mode: activeStorageMode, url: getCustomBackendConfig().url });
   const startupChoiceMadeRef = useRef(false);
+  const startupAutoOpenRef = useRef(false); // the chooser was opened by the empty-scene check, not by a person asking for it
+  const hasOpenTabsRef = useRef(false);
+  const tabsReadyRef = useRef(false);
   const [designStudioOpen, setDesignStudioOpen] = useState(false);
   const [dockerStudioOpen, setDockerStudioOpen] = useState(false);
   const [kubernetesStudioOpen, setKubernetesStudioOpen] = useState(false);
@@ -861,13 +864,16 @@ function App() {
       setStartupChooserOpen(false);
       return;
     }
-    if (!startupChoiceMadeRef.current) setStartupChooserOpen(true);
+    // A restored Markdown / Thinking / other non-drawing tab has an empty Excalidraw scene: that is not a request to pick a canvas.
+    if (!tabsReadyRef.current) return; // wait until the saved tabs are known; the effect below re-runs this once they are
+    if (hasOpenTabsRef.current) { startupChoiceMadeRef.current = true; return; }
+    if (!startupChoiceMadeRef.current) { startupAutoOpenRef.current = true; setStartupChooserOpen(true); }
   }, [cloudDiagramId, collaborationCanEdit, savedSketch]);
 
   useEffect(() => {
     if (!sketchReady || !apiReady || cloudDiagramId || !collaborationCanEdit) return;
     syncStartupChooser(apiRef.current?.getSceneElements?.() || [], true);
-  }, [apiReady, cloudDiagramId, collaborationCanEdit, savedSketch, sketchReady, syncStartupChooser]);
+  }, [apiReady, canvasTabsReady, cloudDiagramId, collaborationCanEdit, savedSketch, sketchReady, syncStartupChooser]);
 
   const sceneActivityObserverRef = useRef(null);
   if (!sceneActivityObserverRef.current) sceneActivityObserverRef.current = createSceneObserver();
@@ -2112,6 +2118,17 @@ function App() {
       window.removeEventListener("keydown", handleWelcomeKeyDown, true);
     };
   }, [isWelcomeOrDashboardOpen]);
+
+  // Tabs finishing their restore after the empty-scene check already opened the chooser: close it. A chooser a person
+  // opened on purpose ("New" from a tab) is never auto-closed.
+  tabsReadyRef.current = Boolean(canvasTabsReady);
+  hasOpenTabsRef.current = canvasTabsReady && canvasTabs.length > 0;
+  useEffect(() => {
+    if (!startupChooserOpen || !startupAutoOpenRef.current || !hasOpenTabsRef.current) return;
+    startupChoiceMadeRef.current = true;
+    startupAutoOpenRef.current = false;
+    setStartupChooserOpen(false);
+  }, [startupChooserOpen, canvasTabsReady, canvasTabs.length]);
 
   // "Start with" opened over an existing tab (e.g. from the Thinking Board) needs a way back that is not a new canvas.
   useEffect(() => {

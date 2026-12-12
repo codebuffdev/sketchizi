@@ -304,3 +304,184 @@
   .startup-canvas-option, .startup-canvas-option-icon { transition: none; }
   .startup-canvas-option:hover, .startup-canvas-option:focus-visible { transform: none; }
 }
+
+
+/* ==========================================================================
+   Welcome v2: bento layout, dot-grid stage, left-aligned cards.
+   Markup and class names are unchanged; this block is the final word on look.
+   ========================================================================== */
+.startup-canvas-backdrop {
+  background:
+    radial-gradient(circle at 1px 1px, rgb(255 255 255 / 7%) 1px, transparent 0) 0 0 / 22px 22px,
+    rgb(7 9 12 / 62%);
+  backdrop-filter: blur(10px) saturate(120%);
+}
+.app.theme-light .startup-canvas-backdrop,
+.app[data-theme="light"] .startup-canvas-backdrop {
+  background:
+    radial-gradient(circle at 1px 1px, rgb(20 25 32 / 9%) 1px, transparent 0) 0 0 / 22px 22px,
+    rgb(238 240 243 / 72%);
+}
+
+.startup-canvas-chooser,
+.app[data-theme="dark"] .startup-canvas-chooser {
+  width: min(960px, calc(100vw - 32px));
+  border-radius: 22px;
+  border-color: rgb(255 255 255 / 9%);
+  background:
+    radial-gradient(70% 60% at 50% -10%, rgb(124 156 255 / 11%), transparent 70%),
+    #14171c;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 40%), 0 30px 80px rgb(0 0 0 / 50%);
+}
+.app.theme-light .startup-canvas-chooser,
+.app[data-theme="light"] .startup-canvas-chooser {
+  border-color: #e1e4e8;
+  background:
+    radial-gradient(70% 60% at 50% -10%, rgb(99 102 241 / 8%), transparent 70%),
+    #fcfcfd;
+  box-shadow: 0 0 0 1px rgb(20 25 32 / 4%), 0 30px 70px rgb(25 30 38 / 18%);
+}
+
+.startup-canvas-body { padding: 34px 36px 30px; }
+
+/* Header */
+.startup-canvas-header { margin-bottom: 26px; align-items: flex-start; }
+.startup-canvas-heading { gap: 6px; }
+.startup-canvas-eyebrow {
+  display: inline-flex; align-items: center; gap: 9px;
+  font: 700 11px/1 system-ui, sans-serif; letter-spacing: .18em; text-transform: uppercase;
+  color: var(--ui-muted, #a1a6ae);
+}
+.startup-canvas-eyebrow::before {
+  content: ""; width: 18px; height: 18px; border-radius: 6px;
+  background: conic-gradient(from 210deg, #818cf8, #38bdf8, #34d399, #818cf8);
+  box-shadow: 0 0 0 3px rgb(129 140 248 / 16%);
+}
+.startup-canvas-chooser .startup-canvas-header h2 {
+  margin: 6px 0 0; font: 750 34px/1.08 system-ui, sans-serif; letter-spacing: -.035em;
+}
+.startup-canvas-lede { margin-top: 4px; font-size: 14px; max-width: 46ch; }
+.app.theme-light .startup-canvas-eyebrow, .app[data-theme="light"] .startup-canvas-eyebrow { color: #5b626b; }
+
+/* Bento grid: 2 large / 3 compact / 2 large */
+.startup-canvas-options:not(.startup-canvas-options-open) {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+.startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option {
+  grid-column: span 2;
+  align-items: flex-start; justify-content: flex-start; text-align: left;
+  min-height: 136px; padding: 18px 18px 16px; gap: 6px;
+  border-radius: 16px;
+  border-color: rgb(255 255 255 / 8%);
+  background: rgb(255 255 255 / 3%);
+}
+.startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option-infinity,
+.startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option-pages,
+.startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option-thinking,
+.startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option-markdown {
+  grid-column: span 3;
+  display: grid; grid-template-columns: auto 1fr; column-gap: 16px; row-gap: 3px;
+  align-content: center; align-items: center;
+  min-height: 112px;
+}
+.startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option-infinity .startup-canvas-option-icon,
+.startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option-pages .startup-canvas-option-icon,
+.startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option-thinking .startup-canvas-option-icon,
+.startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option-markdown .startup-canvas-option-icon {
+  grid-row: 1 / span 2; width: 52px; height: 52px; border-radius: 15px;
+}
+.startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option-infinity .startup-canvas-option-label,
+.startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option-pages .startup-canvas-option-label,
+.startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option-thinking .startup-canvas-option-label,
+.startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option-markdown .startup-canvas-option-label { align-self: end; }
+.startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option-infinity .startup-canvas-option-desc,
+.startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option-pages .startup-canvas-option-desc,
+.startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option-thinking .startup-canvas-option-desc,
+.startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option-markdown .startup-canvas-option-desc { align-self: start; max-width: 34ch; }
+
+.startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option-markdown { grid-column: span 3; }
+
+/* Compact cards: icon on top, a little air before the text */
+.startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option-todo .startup-canvas-option-icon,
+.startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option-system .startup-canvas-option-icon,
+.startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option-story .startup-canvas-option-icon { margin-bottom: 10px; }
+
+/* Card chrome */
+.startup-canvas-option::before {
+  inset: 0; height: auto; opacity: 0; border-radius: inherit;
+  background: radial-gradient(90% 120% at 0% 0%, rgb(var(--accent) / 16%), transparent 65%);
+}
+.startup-canvas-option::after {
+  content: "\2197"; position: absolute; top: 14px; right: 16px;
+  font: 500 15px/1 system-ui, sans-serif; color: rgb(var(--accent));
+  opacity: 0; transform: translate(-4px, 4px); transition: opacity 160ms ease, transform 160ms ease;
+}
+.startup-canvas-option-wide::after { top: 50%; margin-top: -8px; }
+.startup-canvas-option:hover::after, .startup-canvas-option:focus-visible::after { opacity: 1; transform: none; }
+.startup-canvas-option > * { position: relative; z-index: 1; }
+.startup-canvas-option-icon {
+  border-radius: 12px; background: rgb(var(--accent) / 14%);
+  box-shadow: inset 0 0 0 1px rgb(var(--accent) / 22%);
+}
+.startup-canvas-option-label { font: 680 15px/1.2 system-ui, sans-serif; letter-spacing: -.01em; }
+.startup-canvas-option-desc { max-width: 26ch; font-size: 12px; line-height: 1.5; }
+.startup-canvas-option:hover, .startup-canvas-option:focus-visible {
+  transform: translateY(-3px);
+  border-color: rgb(var(--accent) / 55%);
+  background: rgb(var(--accent) / 6%);
+  box-shadow: 0 14px 30px rgb(0 0 0 / 28%), 0 0 0 1px rgb(var(--accent) / 20%);
+}
+.app.theme-light .startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option,
+.app[data-theme="light"] .startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option {
+  border-color: #e3e6ea; background: #fff;
+}
+.app.theme-light .startup-canvas-option:hover, .app[data-theme="light"] .startup-canvas-option:hover,
+.app.theme-light .startup-canvas-option:focus-visible, .app[data-theme="light"] .startup-canvas-option:focus-visible {
+  background: rgb(var(--accent) / 6%); border-color: rgb(var(--accent) / 55%);
+  box-shadow: 0 14px 28px rgb(25 30 38 / 12%);
+}
+.startup-canvas-option-system:hover, .startup-canvas-option-system:focus-visible { --accent: 16 185 129; }
+
+/* Section labels get a hairline */
+.startup-canvas-subtitle {
+  display: flex; align-items: center; gap: 12px; margin: 28px 0 12px;
+  font-size: 11px; letter-spacing: .12em; opacity: .55;
+}
+.startup-canvas-subtitle::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: .25; }
+
+/* File row: quieter, so the canvas choices stay the hero */
+.startup-canvas-options-open .startup-canvas-option-wide {
+  min-height: 68px; padding: 12px 16px; border-radius: 14px; background: transparent; border-style: dashed;
+}
+.startup-canvas-options-open .startup-canvas-option-wide .startup-canvas-option-icon { width: 38px; height: 38px; }
+.startup-canvas-options-open .startup-canvas-option.is-dev-storage { border-style: solid; }
+
+/* Dev bar keeps its pinned colours; just tighten its padding to the new body */
+.startup-canvas-devbar { padding: 13px 36px; }
+
+/* Responsive */
+@media (max-width: 1023px) {
+  .startup-canvas-chooser, .app[data-theme="dark"] .startup-canvas-chooser, .app[data-theme="light"] .startup-canvas-chooser { width: min(600px, calc(100vw - 32px)); }
+  .startup-canvas-options:not(.startup-canvas-options-open) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option,
+  .startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option-infinity,
+  .startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option-pages,
+  .startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option-thinking { grid-column: span 1; }
+  .startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option-markdown { grid-column: 1 / -1; }
+  .startup-canvas-body { padding: 28px 24px 24px; }
+  .startup-canvas-devbar { padding: 12px 24px; }
+}
+@media (max-width: 560px) {
+  .startup-canvas-chooser .startup-canvas-header h2 { font-size: 27px; }
+  .startup-canvas-body { padding: 22px 16px 18px; }
+  .startup-canvas-devbar { padding: 12px 16px; }
+  .startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option { min-height: 120px; padding: 14px; }
+}
+@media (max-width: 360px) {
+  .startup-canvas-options:not(.startup-canvas-options-open) { grid-template-columns: 1fr; }
+  .startup-canvas-options:not(.startup-canvas-options-open) > .startup-canvas-option-markdown { grid-column: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .startup-canvas-option::after { transition: none; transform: none; }
+}
