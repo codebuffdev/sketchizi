@@ -90,6 +90,7 @@ import "./styles/ai-ask.css";
 import "./features/design/design.css";
 import "./features/workspace/workspace.css";
 import "./styles/startup-canvas-chooser.css";
+import packageJson from "../package.json";
 import { getLocalDateString } from "./features/canvas/canvasStartDate.js";
 import { chapterActivityStore, createSceneObserver } from "./features/canvas/chapterActivity.js";
 import { attachWelcomeIngestGuard, elementsAddedSince } from "./features/canvas/welcomeSurfaceGuard.js";
@@ -120,13 +121,13 @@ import "./styles/responsive-fluid.css"; // must stay the LAST stylesheet import
 
 // Welcome screen cards. Descriptions are real text (not CSS pseudo-content) so they are readable by assistive tech.
 const STARTUP_CANVAS_CHOICES = [
-  { mode: "infinite", accent: "infinity", label: "Infinity", description: "A freeform canvas with no page boundaries.", icon: <path d="M3 12c2.2-5.8 5.2-5.8 9 0s6.8 5.8 9 0c-2.2-5.8-5.2-5.8-9 0S5.2 17.8 3 12Z" /> },
-  { mode: "pages", accent: "pages", label: "Pages", description: "Organize your work across separate pages.", icon: <><rect x="5" y="3.5" width="12" height="15" rx="1.5" /><path d="M8 7.5h6M8 11h6M8 14.5h4" /><path d="M9 20.5h10a1 1 0 0 0 1-1v-13" /></> },
-  { mode: "todo", accent: "todo", label: "Todo", description: "Plan and track tasks for your canvas.", icon: <><rect x="4" y="3.5" width="16" height="17" rx="2" /><path d="m7.5 9 1.5 1.5L12 7.5M14 9h3M7.5 15l1.5 1.5 3-3M14 15h3" /></> },
-  { mode: "system-design", accent: "system", className: "startup-canvas-option-system-design", label: "System Design", description: "Architect systems, simulate load & export stacks.", icon: <><rect x="9" y="3" width="6" height="5" rx="1" /><rect x="3" y="16" width="6" height="5" rx="1" /><rect x="15" y="16" width="6" height="5" rx="1" /><path d="M12 8v4M6 16v-4h12v4" /></> },
-  { mode: "storyboards", accent: "story", className: "startup-canvas-option-storyboards", label: "Storyboards", description: "Sequence multi-frame boards & step-by-step walkthroughs.", icon: <><rect x="3" y="4" width="18" height="11" rx="1.5" /><path d="M3 19.5h4.5M9.75 19.5h4.5M16.5 19.5H21" /></> },
-  { mode: "thinking", accent: "thinking", className: "startup-canvas-option-thinking", label: "Thinking Board", description: "Brainstorm, connect ideas, and map out messy thoughts.", icon: <><circle cx="5.5" cy="12" r="2.4" /><circle cx="18.5" cy="5.5" r="2.4" /><circle cx="18.5" cy="18.5" r="2.4" /><path d="M7.8 11c4-.3 5-4.5 9-4.6M7.8 13c4 .3 5 4.5 9 4.7" /></> },
-  { mode: "markdown", accent: "markdown", className: "startup-canvas-option-markdown", label: "Markdown", description: "Write Markdown with a live, MarkText-style preview.", icon: <><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M6 15V9l3 3.5L12 9v6M16.5 9v6m0 0-2-2m2 2 2-2" /></> },
+  { mode: "infinite", accent: "infinity", tag: "Freeform", art: <><rect x="2" y="2" width="96" height="80" rx="7" /><circle cx="22" cy="32" r="5" /><rect x="52" y="14" width="10" height="10" rx="2" /><rect x="68" y="50" width="10" height="10" rx="2" /><rect x="42" y="56" width="10" height="10" rx="2" /><path d="M27 31C38 30 42 19 52 19M27 35c8 6 12 14 15 21M52 61h16" /><path d="M4 44c5-3 9-5 14-7" strokeDasharray="3 3" /></>, label: "Infinity", description: "A freeform canvas with no page boundaries.", icon: <path d="M3 12c2.2-5.8 5.2-5.8 9 0s6.8 5.8 9 0c-2.2-5.8-5.2-5.8-9 0S5.2 17.8 3 12Z" /> },
+  { mode: "pages", accent: "pages", tag: "Structured", art: <><path d="M6 8h34l10 10v62H6z" /><path d="M40 8v10h10" /><rect x="12" y="24" width="26" height="16" rx="2" /><path d="M12 48h30M12 56h30M12 64h20" /><path d="M56 22h18l10 10v48H56z" /><path d="M74 22v10h10" /><path d="M62 42h16M62 50h16M62 58h10" /></>, label: "Pages", description: "Organize your work across separate pages.", icon: <><rect x="5" y="3.5" width="12" height="15" rx="1.5" /><path d="M8 7.5h6M8 11h6M8 14.5h4" /><path d="M9 20.5h10a1 1 0 0 0 1-1v-13" /></> },
+  { mode: "todo", accent: "todo", tag: "Tasks", art: <><rect x="2" y="4" width="96" height="74" rx="6" /><path d="M10 12h18M42 12h18M74 12h18" /><rect x="8" y="20" width="22" height="14" rx="3" /><rect x="40" y="20" width="22" height="14" rx="3" /><rect x="72" y="20" width="22" height="14" rx="3" /><rect x="8" y="40" width="22" height="14" rx="3" /><rect x="40" y="40" width="22" height="14" rx="3" /><rect x="8" y="60" width="22" height="14" rx="3" /><path d="m47 27 3 3 6-6" /></>, label: "Todo", description: "Plan and track tasks for your canvas.", icon: <><rect x="4" y="3.5" width="16" height="17" rx="2" /><path d="m7.5 9 1.5 1.5L12 7.5M14 9h3M7.5 15l1.5 1.5 3-3M14 15h3" /></> },
+  { mode: "system-design", accent: "system", tag: "Architecture", art: <><ellipse cx="20" cy="32" rx="16" ry="6" /><path d="M4 32v18c0 3.3 7 6 16 6s16-2.7 16-6V32" /><rect x="66" y="4" width="30" height="26" rx="3" /><path d="M66 13h30M66 22h30" /><rect x="66" y="46" width="30" height="26" rx="3" /><path d="M66 55h30M66 64h30" /><path d="M36 40h8c8 0 8-23 16-23h6M36 46h8c8 0 8 29 16 29h6" /></>, className: "startup-canvas-option-system-design", label: "System Design", description: "Architect systems, simulate load & export stacks.", icon: <><rect x="9" y="3" width="6" height="5" rx="1" /><rect x="3" y="16" width="6" height="5" rx="1" /><rect x="15" y="16" width="6" height="5" rx="1" /><path d="M12 8v4M6 16v-4h12v4" /></> },
+  { mode: "storyboards", accent: "story", tag: "Sequential", art: <><rect x="4" y="6" width="28" height="22" rx="3" /><rect x="36" y="6" width="28" height="22" rx="3" /><rect x="68" y="6" width="28" height="22" rx="3" /><path d="M6 34h24M38 34h24M70 34h24" /><rect x="4" y="42" width="28" height="22" rx="3" /><rect x="36" y="42" width="28" height="22" rx="3" /><rect x="68" y="42" width="28" height="22" rx="3" /><path d="M6 70h24M38 70h24M70 70h24" /></>, className: "startup-canvas-option-storyboards", label: "Storyboards", description: "Sequence multi-frame boards & step-by-step walkthroughs.", icon: <><rect x="3" y="4" width="18" height="11" rx="1.5" /><path d="M3 19.5h4.5M9.75 19.5h4.5M16.5 19.5H21" /></> },
+  { mode: "thinking", accent: "thinking", tag: "Brainstorm", art: <><rect x="34" y="30" width="32" height="16" rx="8" /><rect x="2" y="10" width="16" height="9" rx="4.5" /><rect x="2" y="57" width="16" height="9" rx="4.5" /><rect x="80" y="6" width="18" height="9" rx="4.5" /><rect x="80" y="34" width="18" height="9" rx="4.5" /><rect x="80" y="62" width="18" height="9" rx="4.5" /><path d="M34 38C26 38 24 15 18 15M34 38C26 38 24 62 18 62M66 38C74 38 74 11 80 11M66 38h14M66 38C74 38 74 66 80 66" /></>, className: "startup-canvas-option-thinking", label: "Thinking Board", description: "Brainstorm, connect ideas, and map out messy thoughts.", icon: <><circle cx="5.5" cy="12" r="2.4" /><circle cx="18.5" cy="5.5" r="2.4" /><circle cx="18.5" cy="18.5" r="2.4" /><path d="M7.8 11c4-.3 5-4.5 9-4.6M7.8 13c4 .3 5 4.5 9 4.7" /></> },
+  { mode: "markdown", accent: "markdown", tag: "Documentation", art: <><rect x="14" y="2" width="72" height="80" rx="5" /><path d="m24 14-5 4 5 4M36 14l5 4-5 4M32 12l-3 12" /><path d="M20 34h20" strokeWidth="3" /><path d="M46 34h20M20 43h46M20 52h34" /><path d="m24 64-5 4 5 4M36 64l5 4-5 4" /></>, className: "startup-canvas-option-markdown", label: "Markdown", description: "Write Markdown with a live, MarkText-style preview.", icon: <><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M6 15V9l3 3.5L12 9v6M16.5 9v6m0 0-2-2m2 2 2-2" /></> },
 ];
 
 function App() {
@@ -2551,14 +2552,25 @@ function App() {
           <section className="startup-canvas-chooser" role="dialog" aria-modal="true" aria-labelledby="startup-canvas-title">
             <div className="startup-canvas-body">
             <div className="startup-canvas-header">
+              <div className="startup-canvas-topbar">
+                <div className="startup-canvas-brand">
+                  <img className="startup-canvas-logo" src="/sketchizi-icon.svg" alt="" width="28" height="28" />
+                  <span className="startup-canvas-eyebrow">Sketchizi</span>
+                  <span className="startup-canvas-version">v{String(packageJson.version || "").split(".").slice(0, 2).join(".")}</span>
+                </div>
+                <div className="startup-canvas-topbar-actions">
+                  {welcomeDev.badge && (
+                    <span className="startup-canvas-dev-badge" role="status"><span className="startup-canvas-dev-dot is-pulsing" aria-hidden="true" />{welcomeDev.badge}</span>
+                  )}
+                  <button type="button" className="startup-canvas-icon-btn" onClick={openDashboard} aria-label="Search saved files" title="Search saved files">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg>
+                  </button>
+                </div>
+              </div>
               <div className="startup-canvas-heading">
-                <span className="startup-canvas-eyebrow">Sketchizi</span>
                 <h2 id="startup-canvas-title">Start with</h2>
                 <p className="startup-canvas-lede">Pick a canvas to create something new, or continue where you left off.</p>
               </div>
-              {welcomeDev.badge && (
-                <span className="startup-canvas-dev-badge" role="status"><span className="startup-canvas-dev-dot is-pulsing" aria-hidden="true" />{welcomeDev.badge}</span>
-              )}
             </div>
             <div className="startup-canvas-options">
               {STARTUP_CANVAS_CHOICES.map((choice) => (
@@ -2566,6 +2578,8 @@ function App() {
                   <span className="startup-canvas-option-icon"><svg viewBox="0 0 24 24" aria-hidden="true">{choice.icon}</svg></span>
                   <span className="startup-canvas-option-label">{choice.label}</span>
                   <span className="startup-canvas-option-desc">{choice.description}</span>
+                  <span className="startup-canvas-option-tag" aria-hidden="true">{choice.tag}</span>
+                  <svg className="startup-canvas-option-art" viewBox="0 0 100 84" aria-hidden="true" focusable="false">{choice.art}</svg>
                 </button>
               ))}
             </div>
@@ -2593,6 +2607,7 @@ function App() {
                   <span className="startup-canvas-option-label">Open Local File</span>
                   <span className="startup-canvas-option-desc">From this device</span>
                 </span>
+                <span className="startup-canvas-option-action" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 15V5M8 9l4-4 4 4M5 15v3.5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5V15" /></svg>Import</span>
               </button>
               <button type="button" className={`startup-canvas-option startup-canvas-option-wide${welcomeDev.connected ? " is-dev-storage" : ""}`} onClick={openDashboard} data-storage-target={welcomeDev.connected ? "dev" : "cloud"}>
                 <span className="startup-canvas-option-icon">
@@ -2604,6 +2619,7 @@ function App() {
                   <span className="startup-canvas-option-label">{welcomeDev.openRemote.label}</span>
                   <span className="startup-canvas-option-desc">{welcomeDev.openRemote.hint}</span>
                 </span>
+                <span className="startup-canvas-option-action" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>{welcomeDev.connected ? "Browse" : "Connect"}</span>
               </button>
             </div>
             </div>
@@ -2615,7 +2631,7 @@ function App() {
                 <span className="startup-canvas-devbar-tagline">{welcomeDev.tagline}</span>
               </div>
               <button type="button" className="startup-canvas-devbar-cta" onClick={() => setByodbModalOpen(true)}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7.5" ry="3" /><path d="M4.5 5.5v6.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V5.5M4.5 12v6.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V12" /></svg>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 6l-3 12" /></svg>
                 <span>{welcomeDev.cta}</span>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
               </button>
