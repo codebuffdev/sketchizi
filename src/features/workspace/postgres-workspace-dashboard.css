@@ -101,6 +101,24 @@
 .pgw-thumb { position: relative; height: 112px; background-color: #121212; background-image: linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px); background-size: 18px 18px; border-bottom: 1px solid rgba(255,255,255,.07); }
 .pgw-thumb-svg { position: absolute; inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); }
 .pgw-thumb-empty { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; color: #4b5563; }
+/* Markdown chapter: the top of the page, in miniature */
+.pgw-thumb-page { position: absolute; inset: 26px 14px 0; overflow: hidden; display: flex; flex-direction: column; gap: 3px; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+.pgw-thumb-page p, .pgw-thumb-page code { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pgw-page-h { color: #e6e9ef; font-weight: 700; line-height: 1.25; }
+.pgw-page-h1 { font-size: 13px; }
+.pgw-page-h2 { font-size: 11px; }
+.pgw-page-h3 { font-size: 10px; }
+.pgw-page-p, .pgw-page-item { color: #8b94a5; font-size: 9px; line-height: 1.35; }
+.pgw-page-p.is-quote { padding-left: 6px; border-left: 2px solid #5b7cff; }
+.pgw-page-item { display: flex; align-items: center; gap: 5px; }
+.pgw-page-item i { flex: none; width: 7px; height: 7px; border: 1px solid #6b7488; border-radius: 2px; }
+.pgw-page-item i.is-bullet { width: 4px; height: 4px; border: 0; border-radius: 50%; background: #6b7488; }
+.pgw-page-item i.is-done { border-color: #5b7cff; background: #5b7cff; }
+.pgw-page-item span { overflow: hidden; text-overflow: ellipsis; }
+.pgw-page-item span.is-struck { text-decoration: line-through; opacity: 0.6; }
+.pgw-page-code { padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,.06); color: #9fb4ff; font: 8.5px/1.4 ui-monospace, Consolas, monospace; }
+.pgw-page-table { padding: 2px 6px; border: 1px solid rgba(255,255,255,.14); border-radius: 3px; color: #8b94a5; font-size: 8.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pgw-thumb-page hr { width: 100%; margin: 2px 0; border: 0; height: 1px; background: rgba(255,255,255,.14); }
 .pgw-thumb-badge { position: absolute; top: 8px; left: 8px; background: rgba(18,18,18,.8); }
 .pgw-open-pill { position: absolute; top: 8px; right: 8px; padding: 2px 9px; border-radius: 999px; font-size: 11px; background: rgba(255,255,255,.1); opacity: 0; transition: opacity .15s; }
 .pgw-card:hover .pgw-open-pill, .pgw-card:focus-visible .pgw-open-pill { opacity: 1; } .pgw-open-pill.is-active { opacity: 1; background: #8fa3bd; color: #111317; font-weight: 600; }

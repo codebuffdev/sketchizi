@@ -15,6 +15,8 @@ import { diagramLimitMessage, isAtDiagramLimit } from "./diagramLimit.js";
 import {
   buildChapterExport, buildProjectBundle, countNodes, formatRelativeTime, latestActivity, projectBundleFilename, searchWorkspace, sidecarPortLabel,
 } from "./workspaceExport.js";
+import { readMarkdownText } from "./cloudTabMode.js";
+import { markdownPreviewRows, markdownWordsLabel } from "./markdownChapterPreview.js";
 import "./postgres-workspace-dashboard.css";
 
 const VIEW_KEY = "sketchizi.pgWorkspace.view.v1";
@@ -79,6 +81,31 @@ function useChapterDocument(chapter, enabled) {
   return doc;
 }
 
+/** A Markdown chapter: the top of the page in miniature (its text lives in the document extensions, not as shapes). */
+function MiniPage({ text }) {
+  const rows = markdownPreviewRows(text);
+  if (!rows.length) return <div className="pgw-thumb-empty" aria-hidden="true">Empty page</div>;
+  return (
+    <div className="pgw-thumb-page" aria-hidden="true">
+      {rows.map((row, index) => {
+        if (row.kind === "divider") return <hr key={index} />;
+        if (row.kind === "table") return <div key={index} className="pgw-page-table"><span>{row.text}</span></div>;
+        if (row.kind === "code") return <code key={index} className="pgw-page-code">{row.text}</code>;
+        if (row.kind === "item") {
+          return (
+            <p key={index} className="pgw-page-item" style={{ paddingLeft: row.depth * 8 }}>
+              <i className={row.checked === null ? "is-bullet" : row.checked ? "is-done" : "is-todo"} />
+              <span className={row.checked ? "is-struck" : ""}>{row.text}</span>
+            </p>
+          );
+        }
+        if (row.kind === "heading") return <p key={index} className={`pgw-page-h pgw-page-h${Math.min(row.level, 3)}`}>{row.text}</p>;
+        return <p key={index} className={`pgw-page-p${row.quote ? " is-quote" : ""}`}>{row.text}</p>;
+      })}
+    </div>
+  );
+}
+
 function MiniCanvas({ document }) {
   const elements = (Array.isArray(document?.elements) ? document.elements : []).filter((el) => el && !el.isDeleted).slice(0, 160);
   if (!elements.length) return <div className="pgw-thumb-empty" aria-hidden="true">{document ? "Empty canvas" : ""}</div>;
@@ -137,6 +164,7 @@ function InlineName({ value, label, onCommit, onCancel }) {
 function ChapterItem({ chapter, owner, variant, showOwner, isCurrent, renaming, confirming, busy, downloading, onOpen, onStartRename, onCommitRename, onCancelRename, onDownload, onDuplicate, onAskDelete, onCancelDelete, onConfirmDelete }) {
   const doc = useChapterDocument(chapter, true);
   const bytes = getDiagramBytes(chapter, readSizeCache()) ?? computeDocumentBytes(doc);
+  const markdownText = doc ? readMarkdownText(doc) : null; // null for a canvas chapter
   const nodes = doc ? countNodes(doc) : null;
   const name = chapter.name || chapter.title || "Untitled";
   const label = formatChapterLabel(chapter.chapterNumber);
@@ -152,7 +180,7 @@ function ChapterItem({ chapter, owner, variant, showOwner, isCurrent, renaming, 
   const nameNode = renaming
     ? <InlineName value={name} label="Chapter name" onCommit={onCommitRename} onCancel={onCancelRename} />
     : <b className="pgw-chapter-name" title={name} onDoubleClick={(event) => { event.stopPropagation(); if (!busy) onStartRename(); }}>{name}</b>;
-  const meta = `${Number.isFinite(bytes) ? formatBytes(bytes) : "— KB"} · ${nodes === null ? "— nodes" : `${nodes} node${nodes === 1 ? "" : "s"}`}`;
+  const meta = `${Number.isFinite(bytes) ? formatBytes(bytes) : "— KB"} · ${markdownText !== null ? markdownWordsLabel(markdownText) : nodes === null ? "— nodes" : `${nodes} node${nodes === 1 ? "" : "s"}`}`;
   const onKeyDown = (event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onOpen(); } };
   const confirmBar = confirming && (
     <div className="pgw-confirm" role="alertdialog" aria-label={`Delete ${label}?`} onClick={(event) => event.stopPropagation()}>
@@ -178,7 +206,7 @@ function ChapterItem({ chapter, owner, variant, showOwner, isCurrent, renaming, 
   return (
     <article className={`pgw-card${isCurrent ? " is-current" : ""}`} role="button" tabIndex={0} onClick={onOpen} onKeyDown={onKeyDown} data-chapter-id={chapter.id}>
       <div className="pgw-thumb">
-        <MiniCanvas document={doc} />
+        {markdownText !== null ? <MiniPage text={markdownText} /> : <MiniCanvas document={doc} />}
         <span className="pgw-badge pgw-thumb-badge">{label}</span>
         <span className={`pgw-open-pill${isCurrent ? " is-active" : ""}`}>{isCurrent ? "Active" : "Open"}</span>
       </div>

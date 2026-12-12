@@ -99,6 +99,13 @@ export function resolveCloudTabMode(document) {
   return hasOrderedFrame ? STORYBOARD_TAB_MODE : "";
 }
 
+/** The Markdown text stored in a cloud document, or null when the document is not a Markdown chapter. */
+export function readMarkdownText(document) {
+  if (resolveCloudTabMode(document) !== MARKDOWN_TAB_MODE) return null;
+  const text = document?.extensions?.[CLOUD_TAB_MODE_KEY]?.[MARKDOWN_DOC_KEY]?.text;
+  return typeof text === "string" ? text : "";
+}
+
 /** Tab fields to merge when a loaded document resolves to a mode; empty object otherwise. */
 export function tabPatchForMode(mode, document = null) {
   if (mode === THINKING_TAB_MODE) {
