@@ -424,3 +424,13 @@ export function applyInlineColor(el, { tc, bg } = {}) {
   range.insertNode(frag);
   return finish(kids[0], kids[kids.length - 1]);
 }
+
+/** Characters between the start of `el` and the caret, in the same units setCaret() takes. */
+export function caretOffset(el) {
+  const range = currentRange(el);
+  if (!range) return "end";
+  const pre = document.createRange();
+  pre.selectNodeContents(el);
+  pre.setEnd(range.startContainer, range.startOffset);
+  return pre.toString().length;
+}

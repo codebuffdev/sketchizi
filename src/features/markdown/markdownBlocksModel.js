@@ -11,6 +11,11 @@ let counter = 0;
 export const newBlockId = () => `b${Date.now().toString(36)}${(counter += 1).toString(36)}`;
 
 export const TEXT_TYPES = Object.freeze(["paragraph", "heading", "li", "quote"]);
+
+/** GitHub-style alerts: `> [!NOTE]` on the first line of a block quote. They stay valid Markdown everywhere else. */
+export const CALLOUT_KINDS = Object.freeze(["note", "tip", "important", "warning", "caution"]);
+const CALLOUT_RE = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*(.*)$/i;
+export const isCalloutKind = (kind) => CALLOUT_KINDS.includes(kind);
 export const isTextBlock = (block) => Boolean(block) && TEXT_TYPES.includes(block.type);
 
 export function makeBlock(type, props = {}) {
@@ -18,7 +23,7 @@ export function makeBlock(type, props = {}) {
   switch (type) {
     case "heading": return { id, type, level: props.level || 1, md: props.md || "" };
     case "li": return { id, type, ordered: Boolean(props.ordered), number: props.number || 1, checked: props.checked ?? null, depth: props.depth || 0, md: props.md || "" };
-    case "quote": return { id, type, md: props.md || "" };
+    case "quote": return { id, type, md: props.md || "", callout: isCalloutKind(props.callout) ? props.callout : null };
     case "code": return { id, type, lang: props.lang || "", code: props.code || "" };
     case "hr": return { id, type };
     case "image": return { id, type, src: props.src || "", alt: props.alt || "", width: props.width || null };
@@ -58,7 +63,13 @@ export function blocksFromMarkdown(text) {
       for (const item of b.items) out.push(makeBlock("li", { ordered: item.ordered, number: item.number, checked: item.checked, depth: item.depth, md: item.text }));
     } else if (b.type === "quote") {
       let current = [];
-      const flush = () => { if (current.length) { out.push(makeBlock("quote", { md: current.join("\n") })); current = []; } };
+      const flush = () => {
+        if (!current.length) return;
+        const head = current[0].match(CALLOUT_RE);
+        if (head) out.push(makeBlock("quote", { callout: head[1].toLowerCase(), md: [head[2], ...current.slice(1)].filter((line, n) => n > 0 || line).join("\n") }));
+        else out.push(makeBlock("quote", { md: current.join("\n") }));
+        current = [];
+      };
       for (const line of lines.slice(b.line, b.endLine + 1)) {
         const bare = line.replace(/^ {0,3}> ?/, "");
         if (!bare.trim()) flush(); else current.push(bare);
@@ -101,8 +112,12 @@ export function blocksToMarkdown(blocks) {
     else if (b.type === "li") {
       const marker = b.ordered ? labels.get(b.id) : "-";
       text = `${"  ".repeat(b.depth)}${marker} ${b.checked === null ? "" : b.checked ? "[x] " : "[ ] "}${b.md}`.trimEnd();
-    } else if (b.type === "quote") text = b.md.split("\n").map((line) => (line ? `> ${line}` : ">")).join("\n");
-    else if (b.type === "code") {
+    } else if (b.type === "quote") {
+      const callout = isCalloutKind(b.callout);
+      const lines = callout && !b.md ? [] : b.md.split("\n").map((line) => (line ? `> ${line}` : ">"));
+      if (callout) lines.unshift(`> [!${b.callout.toUpperCase()}]`);
+      text = lines.join("\n");
+    } else if (b.type === "code") {
       const fence = b.code.includes("```") ? "~~~" : "```";
       text = `${fence}${b.lang}\n${b.code}\n${fence}`;
     } else if (b.type === "hr") text = "---";
@@ -172,6 +187,7 @@ export function convertBlock(blocks, id, spec) {
     case "table": next = makeBlock("table", { id }); break;
     case "heading": next = makeBlock("heading", { id, level: spec.level || 1, md: text }); break;
     case "li": next = makeBlock("li", { id, ordered: spec.ordered, number: spec.number, checked: spec.checked ?? null, depth: old.type === "li" ? old.depth : 0, md: text }); break;
+    case "quote": next = makeBlock("quote", { id, md: text, callout: spec.callout ?? null }); break;
     default: next = makeBlock(spec.type, { id, md: text });
   }
   const list = [...blocks];
@@ -207,7 +223,7 @@ export function splitBlock(blocks, id, before, after) {
   }
   let nb;
   if (b.type === "li") nb = makeBlock("li", { ordered: b.ordered, number: (b.number || 1) + 1, checked: b.checked === null ? null : false, depth: b.depth, md: after });
-  else if (b.type === "quote") nb = makeBlock("quote", { md: after });
+  else if (b.type === "quote") nb = makeBlock(b.callout ? "paragraph" : "quote", { md: after });
   else nb = makeBlock("paragraph", { md: after });
   const list = [...blocks];
   list[i] = { ...b, md: before };
@@ -340,3 +356,97 @@ export const removeTableColumn = (blocks, id, c) => blocks.map((b) => (b.id === 
 export const outlineFromBlocks = (blocks, plain) => blocks
   .filter((b) => b.type === "heading")
   .map((b) => ({ id: b.id, level: b.level, text: plain(b.md) }));
+
+/* ------------------------------------------------------------------ moving blocks */
+
+/** A list item travels with the deeper items nested under it; every other block travels alone. Returns [start, end). */
+export function blockSpan(blocks, index) {
+  const b = blocks[index];
+  if (!b) return [index, index];
+  let end = index + 1;
+  if (b.type === "li") while (end < blocks.length && blocks[end].type === "li" && blocks[end].depth > b.depth) end += 1;
+  return [index, end];
+}
+
+/** Moves a block (with its nested list items) one place up (-1) or down (+1). Returns the new list, or null at an edge. */
+export function moveBlock(blocks, id, dir) {
+  const i = indexOfId(blocks, id);
+  if (i < 0) return null;
+  const [start, end] = blockSpan(blocks, i);
+  if (dir < 0) {
+    if (start === 0) return null;
+    let p = start - 1;
+    const b = blocks[i];
+    if (b.type === "li") while (p > 0 && blocks[p].type === "li" && blocks[p].depth > b.depth) p -= 1;
+    return ensureBlocks([...blocks.slice(0, p), ...blocks.slice(start, end), ...blocks.slice(p, start), ...blocks.slice(end)]);
+  }
+  if (end >= blocks.length) return null;
+  const [, nextEnd] = blockSpan(blocks, end);
+  return ensureBlocks([...blocks.slice(0, start), ...blocks.slice(end, nextEnd), ...blocks.slice(start, end), ...blocks.slice(nextEnd)]);
+}
+
+/** Drag-and-drop: moves `id` (and its nested items) before or after `targetId`. Null when it would not change anything. */
+export function moveBlockTo(blocks, id, targetId, after) {
+  const from = indexOfId(blocks, id);
+  const to = indexOfId(blocks, targetId);
+  if (from < 0 || to < 0 || id === targetId) return null;
+  const [start, end] = blockSpan(blocks, from);
+  if (to >= start && to < end) return null; // dropped onto itself or its own children
+  const moving = blocks.slice(start, end);
+  const rest = [...blocks.slice(0, start), ...blocks.slice(end)];
+  const at = rest.findIndex((b) => b.id === targetId);
+  let insertAt = after ? at + 1 : at;
+  if (after && blocks[to].type === "li") { // dropping below a list item means below its nested items too
+    while (insertAt < rest.length && rest[insertAt].type === "li" && rest[insertAt].depth > blocks[to].depth) insertAt += 1;
+  }
+  const list = [...rest.slice(0, insertAt), ...moving, ...rest.slice(insertAt)];
+  const same = list.every((b, n) => b === blocks[n]);
+  return same ? null : ensureBlocks(list);
+}
+
+/* ------------------------------------------------------------------ spreadsheet / HTML table paste */
+
+/** Rows of cell text -> a table block. The first row becomes the header; ragged rows are padded. Null when it is not table-shaped. */
+export function tableFromRows(rows) {
+  const grid = (rows || []).map((r) => r.map((c) => String(c ?? "").replace(/\s*\n\s*/g, " ").trim()));
+  const width = Math.max(0, ...grid.map((r) => r.length));
+  if (grid.length < 1 || width < 2) return null;
+  const pad = (r) => Array.from({ length: width }, (_, c) => r[c] ?? "");
+  const [header, ...body] = grid.map(pad);
+  return makeBlock("table", { header, rows: body.length ? body : [Array(width).fill("")] });
+}
+
+/** Parses tab-separated text (what Excel / Sheets put on the clipboard, with quoted cells). Null unless >= 2 columns on every line. */
+export function parseTsv(text) {
+  const src = String(text ?? "").replace(/\r\n?/g, "\n").replace(/\n+$/, "");
+  if (!src.includes("\t")) return null;
+  const rows = [];
+  let row = [];
+  let cell = "";
+  let quoted = false;
+  for (let i = 0; i < src.length; i += 1) {
+    const ch = src[i];
+    if (quoted) {
+      if (ch === '"' && src[i + 1] === '"') { cell += '"'; i += 1; }
+      else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"' && cell === "") quoted = true;
+    else if (ch === "\t") { row.push(cell); cell = ""; }
+    else if (ch === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += ch;
+  }
+  row.push(cell);
+  rows.push(row);
+  return rows.every((r) => r.length >= 2) ? rows : null;
+}
+export const tableFromTsv = (text) => { const rows = parseTsv(text); return rows ? tableFromRows(rows) : null; };
+
+/** Inserts a table where a paste landed: replaces an empty paragraph, otherwise goes after the block. */
+export function insertTableAt(blocks, id, table) {
+  const i = indexOfId(blocks, id);
+  const cur = blocks[i];
+  const list = [...blocks];
+  if (cur && cur.type === "paragraph" && !cur.md.trim()) list[i] = table;
+  else list.splice(i < 0 ? list.length : i + 1, 0, table);
+  return { blocks: ensureBlocks(list), focus: { key: `${table.id}:-1:0`, pos: "start" } };
+}

@@ -4,17 +4,22 @@ import {
   parseInlineNodes, parseMarkdownBlocks, sanitizeUrl, slugify, withMarkdownText,
 } from "./markdownDocModel.js";
 import {
+  CALLOUT_KINDS, insertTableAt, moveBlock, moveBlockTo, tableFromRows, tableFromTsv,
   addTableColumn, addTableRow, backspaceAtStart, blocksFromMarkdown, blocksToMarkdown, colorAllBlocks, convertBlock, detectBlockShortcut,
   detectEnterShortcut, detectTaskShortcut, ensureBlocks, indentListItem, insertAfter, isTextBlock, listLabels, makeBlock, mergeNext,
   outlineFromBlocks, pasteBlocks, removeBlock, removeBlockRange, removeTableColumn, removeTableRow, replaceBlock, splitBlock, updateTableCell,
 } from "./markdownBlocksModel.js";
 import {
-  applyInlineColor, applyInlineFormat, caretInfo, caretOnEdgeLine, domToMarkdown, inlineToHtml, mdAfterPoint, mdBeforePoint, setCaret, splitMdAtCaret,
+  applyInlineColor, applyInlineFormat, caretInfo, caretOffset, caretOnEdgeLine, domToMarkdown, inlineToHtml, mdAfterPoint, mdBeforePoint, setCaret, splitMdAtCaret,
   tryInlineShortcut,
 } from "./inlineEditing.js";
 import { IMAGE_ACCEPT, fileToImage, isImageFile } from "./imageFiles.js";
 import { IMAGE_WIDTH_PRESETS, MIN_IMAGE_WIDTH, collapseDataImages, expandDataImages, imageWidthFromTitle } from "./markdownImages.js";
 import { renderMermaid } from "../canvas/markdownBox/mermaidRender.js";
+import { getCodeTheme, isItalicToken } from "../canvas/codeBlock/codeSyntaxTheme.js";
+import { HIGHLIGHT_CHAR_LIMIT, codeLanguageFor, highlightLines } from "./codeHighlight.js";
+import { clearMatches, paintMatches, textRangesIn } from "./findDom.js";
+import { wrapIndex } from "./findReplace.js";
 import "./markdown-tab.css";
 
 const SAVE_DEBOUNCE_MS = 400;
@@ -43,6 +48,11 @@ const ICONS = {
   trash: <path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" />,
   replace: <path d="M4 8h13l-3-3M20 16H7l3 3" />,
   chevron: <path d="m6 9 6 6 6-6" />,
+  focus: <><circle cx="12" cy="12" r="3" /><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" /></>,
+  search: <><circle cx="11" cy="11" r="6" /><path d="m16 16 4 4" /></>,
+  up: <path d="m6 15 6-6 6 6" />,
+  down: <path d="m6 9 6 6 6-6" />,
+  close: <path d="M6 6l12 12M18 6 6 18" />,
 };
 
 /* ------------------------------------------------------------------ block menu / slash menu */
@@ -55,10 +65,19 @@ const BLOCK_TYPES = [
   { id: "bullet", label: "Bulleted list", hint: "- ", spec: { type: "li", ordered: false, checked: null }, words: "bullet list ul unordered" },
   { id: "number", label: "Numbered list", hint: "1. ", spec: { type: "li", ordered: true, number: 1, checked: null }, words: "number ordered list ol" },
   { id: "todo", label: "To-do list", hint: "[] ", spec: { type: "li", ordered: false, checked: false }, words: "todo task checkbox check" },
-  { id: "quote", label: "Quote", hint: "> ", spec: { type: "quote" }, words: "quote blockquote callout" },
+  { id: "quote", label: "Quote", hint: "> ", spec: { type: "quote" }, words: "quote blockquote" },
+  { id: "callout", label: "Callout", hint: "> [!NOTE]", spec: { type: "quote", callout: "note" }, words: "callout note alert admonition info" },
 ];
+const CALLOUT_META = Object.freeze({
+  note: { label: "Note", icon: "ℹ" }, tip: { label: "Tip", icon: "✦" }, important: { label: "Important", icon: "!" },
+  warning: { label: "Warning", icon: "▲" }, caution: { label: "Caution", icon: "✕" },
+});
+const CALLOUT_SLASH = CALLOUT_KINDS.filter((kind) => kind !== "note").map((kind) => ({
+  id: `callout-${kind}`, label: `Callout: ${CALLOUT_META[kind].label}`, hint: `[!${kind.toUpperCase()}]`, spec: { type: "quote", callout: kind }, words: `callout alert ${kind}`,
+}));
 const SLASH_ITEMS = [
   ...BLOCK_TYPES,
+  ...CALLOUT_SLASH,
   { id: "code", label: "Code block", hint: "```", spec: { type: "code", lang: "" }, words: "code snippet pre" },
   { id: "mermaid", label: "Diagram", hint: "Mermaid", spec: { type: "code", lang: "mermaid", code: "graph TD\n  A[Start] --> B[Next]" }, words: "diagram mermaid flowchart chart" },
   { id: "table", label: "Table", hint: "Rows & columns", spec: { type: "table" }, words: "table grid" },
@@ -127,6 +146,51 @@ function Editable({ md, tag = "div", className, placeholder, regKey, registry, o
   });
 }
 
+/** The callout's header: click it to pick the type, which also sets the colour (Note blue, Tip green, Important purple, Warning amber, Caution red). */
+function CalloutTitle({ block, ops }) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e) => { if (!wrapRef.current?.contains(e.target)) setOpen(false); };
+    const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setOpen(false); } };
+    document.addEventListener("mousedown", onDown, true);
+    window.addEventListener("keydown", onKey, true);
+    return () => { document.removeEventListener("mousedown", onDown, true); window.removeEventListener("keydown", onKey, true); };
+  }, [open]);
+  const meta = CALLOUT_META[block.callout];
+  return (
+    <div className="mdb-callout-head" contentEditable={false} ref={wrapRef}>
+      <button type="button" className="mdb-callout-title" onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((v) => !v)} aria-haspopup="menu" aria-expanded={open} title="Change callout type and color">
+        <span aria-hidden="true">{meta.icon}</span>{meta.label}<Icon size={11}>{ICONS.chevron}</Icon>
+      </button>
+      {open && (
+        <div className="mdb-callout-menu mdt-menu" role="menu" aria-label="Callout type">
+          {CALLOUT_KINDS.map((kind) => (
+            <button key={kind} type="button" role="menuitemradio" aria-checked={kind === block.callout} className={kind === block.callout ? "is-on" : ""}
+              onMouseDown={(e) => e.preventDefault()} onClick={() => { setOpen(false); ops.setCallout(block.id, kind); }}>
+              <span className={`mdb-callout-dot is-${kind}`} aria-hidden="true" />{CALLOUT_META[kind].label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Notion-style gutter: "+" adds a block below, the grip drags the block (Alt+Up / Alt+Down moves it from the keyboard). */
+function Handle({ block, ops }) {
+  return (
+    <div className="mdb-handle" contentEditable={false}>
+      <button type="button" className="mdb-handle-btn" tabIndex={-1} aria-label="Add a block below" title="Add a block below" onMouseDown={(e) => e.preventDefault()} onClick={() => ops.afterBlock(block)}>+</button>
+      <span
+        className="mdb-handle-btn mdb-grip" role="button" tabIndex={-1} draggable aria-label="Drag to move this block" title="Drag to move · Alt+↑ / Alt+↓"
+        onDragStart={(e) => ops.dragStart(e, block)} onDragEnd={() => ops.dragEnd()}
+      >⠿</span>
+    </div>
+  );
+}
+
 function CodeBlock({ block, ops, registry, theme }) {
   const areaRef = useRef(null);
   const [copied, setCopied] = useState(false);
@@ -138,17 +202,34 @@ function CodeBlock({ block, ops, registry, theme }) {
     const area = areaRef.current;
     if (area) { area.style.height = "auto"; area.style.height = `${area.scrollHeight}px`; }
   }, [block.code]);
+  const language = codeLanguageFor(block.lang);
+  const lines = useMemo(() => (language === "plain" || block.code.length > HIGHLIGHT_CHAR_LIMIT ? null : highlightLines(block.code, block.lang)), [block.code, block.lang, language]);
+  const vars = useMemo(() => Object.fromEntries(Object.entries(getCodeTheme(theme).tokens).map(([k, v]) => [`--tk-${k}`, v])), [theme]);
   const copy = () => navigator.clipboard?.writeText(block.code).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1200); }).catch(() => {});
   return (
     <div className="mdb mdb-codeblock" data-block-id={block.id}>
+      <Handle block={block} ops={ops} />
       <div className="mdt-code-bar">
         <input className="mdb-lang" value={block.lang} placeholder="language" spellCheck={false} aria-label="Code language" onChange={(e) => ops.setCode(block.id, { lang: e.target.value.trim().toLowerCase() })} onFocus={() => ops.focus(block.id)} />
         <button type="button" onClick={copy} aria-label="Copy code">{copied ? "Copied" : "Copy"}</button>
       </div>
+      <div className="mdb-code-wrap" style={vars}>
+      {lines && (
+        <pre className="mdb-code-hl" aria-hidden="true">
+          {lines.map((tokens, row) => (
+            <span key={row}>
+              {tokens.map((t, i) => (t.type === "plain" ? t.text : <span key={i} className={`tk tk-${t.type}${isItalicToken(t.type) ? " is-italic" : ""}`}>{t.text}</span>))}
+              {row < lines.length - 1 ? "\n" : ""}
+            </span>
+          ))}
+          {"\u200b"}
+        </pre>
+      )}
       <textarea
-        ref={setRef} className="mdb-code-text" value={block.code} rows={1} spellCheck={false} placeholder="Write code…" aria-label="Code"
+        ref={setRef} className={`mdb-code-text${lines ? " is-hl" : ""}`} value={block.code} rows={1} spellCheck={false} placeholder="Write code…" aria-label="Code"
         onChange={(e) => ops.setCode(block.id, { code: e.target.value })} onKeyDown={(e) => ops.codeKey(e, block, e.currentTarget)} onFocus={() => ops.focus(block.id)}
       />
+      </div>
       {block.lang === "mermaid" && block.code.trim() && <MermaidView code={block.code} theme={theme} />}
     </div>
   );
@@ -166,6 +247,7 @@ function TableBlock({ block, ops, registry }) {
   );
   return (
     <div className="mdb mdb-table" data-block-id={block.id}>
+      <Handle block={block} ops={ops} />
       <div className="mdt-table-wrap">
         <table>
           <thead><tr>{block.header.map((h, c) => cell(-1, c, h, "th"))}</tr></thead>
@@ -191,31 +273,40 @@ const BlockView = memo(function BlockView({ block, label, ops, registry, theme }
   });
   switch (block.type) {
     case "heading":
-      return <div className="mdb" data-block-id={block.id}><Editable {...text({ tag: `h${block.level}`, className: "mdb-edit mdt-h", placeholder: `Heading ${block.level}` })} /></div>;
+      return <div className="mdb" data-block-id={block.id}><Handle block={block} ops={ops} /><Editable {...text({ tag: `h${block.level}`, className: "mdb-edit mdt-h", placeholder: `Heading ${block.level}` })} /></div>;
     case "li":
       return (
         <div className="mdb mdb-li" data-block-id={block.id} data-done={block.checked ? "true" : undefined} style={{ paddingLeft: block.depth * 24 }}>
+          <Handle block={block} ops={ops} />
           {block.checked !== null
             ? <input type="checkbox" checked={block.checked} onChange={() => ops.toggleTask(block.id)} aria-label={block.checked ? "Mark not done" : "Mark done"} />
             : <span className="mdt-marker" aria-hidden="true">{label}</span>}
           <Editable {...text({ className: "mdb-edit mdb-li-text", placeholder: "List item" })} />
         </div>
       );
-    case "quote":
-      return <div className="mdb mdb-quote" data-block-id={block.id}><Editable {...text({ className: "mdb-edit", placeholder: "Quote" })} /></div>;
+    case "quote": {
+      const kind = block.callout;
+      return (
+        <div className={`mdb mdb-quote${kind ? ` mdb-callout is-${kind}` : ""}`} data-block-id={block.id}>
+          <Handle block={block} ops={ops} />
+          {kind && <CalloutTitle block={block} ops={ops} />}
+          <Editable {...text({ className: "mdb-edit", placeholder: kind ? "Write a note…" : "Quote" })} />
+        </div>
+      );
+    }
     case "hr":
       return (
         <div
           className="mdb mdb-hr" data-block-id={block.id} tabIndex={0} role="separator"
           ref={(el) => { if (el) registry.set(block.id, el); else registry.delete(block.id); }}
           onKeyDown={(e) => ops.hrKey(e, block)} onFocus={() => ops.focus(block.id)}
-        ><hr /></div>
+        ><Handle block={block} ops={ops} /><hr /></div>
       );
     case "code": return <CodeBlock block={block} ops={ops} registry={registry} theme={theme} />;
     case "table": return <TableBlock block={block} ops={ops} registry={registry} />;
     case "image": return <ImageBlock block={block} ops={ops} registry={registry} />;
     default:
-      return <div className="mdb" data-block-id={block.id}><Editable {...text({ className: "mdb-edit mdb-p", placeholder: "Type '/' for commands" })} /></div>;
+      return <div className="mdb" data-block-id={block.id}><Handle block={block} ops={ops} /><Editable {...text({ className: "mdb-edit mdb-p", placeholder: "Type '/' for commands" })} /></div>;
   }
 });
 
@@ -313,6 +404,7 @@ function ImageBlock({ block, ops, registry }) {
       ref={setRef} className="mdb mdb-image" data-block-id={block.id} tabIndex={0} role="group" aria-label={block.alt ? `Image: ${block.alt}` : "Image"}
       onKeyDown={(e) => ops.hrKey(e, block)} onFocus={() => ops.focus(block.id)}
     >
+      <Handle block={block} ops={ops} />
       <div className="mdb-image-frame" ref={frameRef} style={block.width ? { width: `${block.width}%` } : undefined}>
         {broken
           ? <div className="mdb-image-broken">This image could not be loaded.<small>{block.src.startsWith("data:") ? "The embedded picture is damaged." : block.src}</small></div>
@@ -391,6 +483,18 @@ function downloadText(filename, text, mime) {
 
 /* ------------------------------------------------------------------ main component */
 
+/** A table from a copied spreadsheet range: Excel / Sheets / web tables carry an HTML table, and always tab-separated text. */
+function tableFromClipboard(html, text) {
+  if (html && /<table[\s>]/i.test(html) && typeof DOMParser !== "undefined") {
+    const table = new DOMParser().parseFromString(html, "text/html").querySelector("table");
+    if (table) {
+      const made = tableFromRows(Array.from(table.rows).map((tr) => Array.from(tr.cells).map((td) => td.textContent)));
+      if (made) return made;
+    }
+  }
+  return tableFromTsv(text);
+}
+
 const plainOf = (md) => inlineToPlainText(parseInlineNodes(md));
 
 const NAV_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown", "Escape"]);
@@ -398,7 +502,7 @@ const isNativeField = (el) => el instanceof Element && (el.tagName === "INPUT" |
 /** Where focus should land when entering a block from above (start) or below (end). Tables are focused cell by cell. */
 const entryKey = (b, atEnd) => (b.type === "table" ? `${b.id}:${atEnd ? b.rows.length - 1 : -1}:0` : b.id);
 
-function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageLabel = "This device", onChange }) {
+function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageLabel = "This device", onChange, isZen = false, onToggleZen = null }) {
   // Embedded pictures are long data: URLs; the Source view shows short tokens for them (see markdownImages.js).
   const imgStore = useRef(new Map()).current;
   const [init] = useState(() => {
@@ -417,6 +521,14 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
   const [allSelected, setAllSelected] = useState(false);
   const [imageDialog, setImageDialog] = useState(null); // { replaceId, error }
   const [imageBusy, setImageBusy] = useState(false);
+  const [floatColor, setFloatColor] = useState(false);
+  const [floatBar, setFloatBar] = useState(null); // { x, top, bottom } of the current text selection
+  const [findOpen, setFindOpen] = useState(false);
+  const [findQ, setFindQ] = useState("");
+  const [findR, setFindR] = useState("");
+  const [findCs, setFindCs] = useState(false);
+  const [showRepl, setShowRepl] = useState(false);
+  const [findInfo, setFindInfo] = useState({ count: 0, index: -1 });
 
   const docRef = useRef(init.d);
   const blocksRef = useRef(init.blocks);
@@ -432,6 +544,11 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
   const slashRef = useRef(null);
   const allSelRef = useRef(false);
   const imageDialogRef = useRef(null);
+  const dragRef = useRef(null); // id of the block being dragged by its grip
+  const dropRef = useRef(null); // { id, after, el }
+  const findIdxRef = useRef(0);
+  const findScrollRef = useRef(false);
+  const findInputRef = useRef(null);
   const live = useRef({}).current; // window-level handlers, re-pointed every render so they never go stale
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -641,6 +758,11 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
       if (e.key === "Escape") { e.preventDefault(); setSlash(null); return; }
     }
     if (e.nativeEvent.isComposing) return;
+    if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+      e.preventDefault();
+      ops.move(block, e.key === "ArrowUp" ? -1 : 1, { key: block.id, pos: caretOffset(el) });
+      return;
+    }
     const plain = !e.metaKey && !e.ctrlKey && !e.altKey;
     const info = caretInfo(el);
     if (e.key === "Enter" && e.shiftKey && plain === true && (block.type === "paragraph" || block.type === "quote")) {
@@ -684,6 +806,8 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
     // A copied picture arrives as a file; a copied spreadsheet cell arrives as text AND a picture, so text wins.
     if (!text && files.length) { handleImageFiles(files, { anchorId: block.id }); return; }
     if (!text) return;
+    const table = tableFromClipboard(e.clipboardData.getData("text/html"), text);
+    if (table) { run(insertTableAt(blocksRef.current, block.id, table)); return; }
     const parsed = blocksFromMarkdown(text);
     const simple = !text.includes("\n") && parsed.length === 1 && parsed[0].type === "paragraph";
     if (simple) { document.execCommand("insertText", false, text); return; }
@@ -698,6 +822,11 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
   ops.setCode = (id, patch) => apply(replaceBlock(blocksRef.current, id, patch), { record: "type" });
 
   ops.codeKey = (e, block, area) => {
+    if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+      e.preventDefault();
+      ops.move(block, e.key === "ArrowUp" ? -1 : 1, { key: block.id, pos: area.selectionStart });
+      return;
+    }
     const plain = !e.metaKey && !e.ctrlKey && !e.altKey;
     if (e.key === "Tab" && !e.shiftKey) {
       e.preventDefault();
@@ -720,10 +849,31 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
     const fresh = makeBlock("paragraph");
     apply(insertAfter(blocksRef.current, block.id, [fresh]), { focus: { key: fresh.id, pos: "start" } });
   };
+  ops.move = (block, dir, focus) => {
+    const next = moveBlock(blocksRef.current, block.id, dir);
+    if (next) apply(next, { focus: focus || { key: block.type === "table" ? `${block.id}:-1:0` : block.id, pos: "end" } });
+  };
+  ops.setCallout = (id, kind) => {
+    const b = find(id);
+    if (b && b.type === "quote" && CALLOUT_KINDS.includes(kind) && b.callout !== kind) apply(replaceBlock(blocksRef.current, id, { callout: kind }));
+  };
+  ops.dragStart = (e, block) => {
+    dragRef.current = block.id;
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/x-mdt-block", block.id);
+    const el = e.currentTarget.closest("[data-block-id]");
+    if (el) { e.dataTransfer.setDragImage(el, 0, 0); el.classList.add("is-dragging"); }
+  };
+  ops.dragEnd = () => {
+    dragRef.current = null;
+    if (dropRef.current) { dropRef.current.el.classList.remove("is-drop-before", "is-drop-after"); dropRef.current = null; }
+    rootRef.current?.querySelectorAll(".is-dragging").forEach((el) => el.classList.remove("is-dragging"));
+  };
   ops.setImage = (id, patch, record = "type") => apply(replaceBlock(blocksRef.current, id, patch), { record });
   ops.replaceImage = (id) => { activeIdRef.current = id; setImageDialog({ replaceId: id, error: "" }); };
   ops.hrKey = (e, block) => {
     if (e.target !== e.currentTarget) return; // keys typed in an image caption belong to the caption
+    if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); ops.move(block, e.key === "ArrowUp" ? -1 : 1, { key: block.id, pos: "start" }); return; }
     if (e.key === "Backspace" || e.key === "Delete") { e.preventDefault(); ops.removeBlock(block); }
     else if (e.key === "Enter") { e.preventDefault(); ops.afterBlock(block); }
     else if (e.key === "ArrowUp") { e.preventDefault(); sibling(block.id, -1); }
@@ -736,6 +886,11 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
     const width = block.header.length;
     const last = block.rows.length - 1;
     const go = (row, col) => focusKey(`${block.id}:${row}:${col}`, "end");
+    if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+      e.preventDefault();
+      ops.move(block, e.key === "ArrowUp" ? -1 : 1, { key: `${block.id}:${r}:${c}`, pos: "end" });
+      return;
+    }
     const addRowThen = (col) => apply(addTableRow(blocksRef.current, block.id), { focus: { key: `${block.id}:${last + 1}:${col}`, pos: "start" } });
     if (e.key === "Tab") {
       e.preventDefault();
@@ -766,6 +921,34 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
       const prev = list[list.findIndex((x) => x.id === id) - 1];
       apply(removeBlock(list, id), { focus: { key: prev?.id ?? list[0].id, pos: "end" } });
     }
+  };
+
+  /* ---- drag a block by its grip: the line shows where it will land ---- */
+  const onBlockDragOver = (e) => {
+    if (!dragRef.current) return false;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    const els = Array.from(rootRef.current?.querySelectorAll(":scope > [data-block-id]") || []);
+    if (!els.length) return true;
+    let el = els.find((x) => { const r = x.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+    const after = !el;
+    if (!el) el = els[els.length - 1];
+    const prev = dropRef.current;
+    if (prev && (prev.el !== el || prev.after !== after)) prev.el.classList.remove("is-drop-before", "is-drop-after");
+    el.classList.add(after ? "is-drop-after" : "is-drop-before");
+    el.classList.remove(after ? "is-drop-before" : "is-drop-after");
+    dropRef.current = { id: el.dataset.blockId, after, el };
+    return true;
+  };
+  const onBlockDrop = (e) => {
+    const id = dragRef.current;
+    if (!id) return false;
+    e.preventDefault();
+    const target = dropRef.current;
+    ops.dragEnd();
+    const next = target && moveBlockTo(blocksRef.current, id, target.id, target.after);
+    if (next) apply(next);
+    return true;
   };
 
   /* ---- selection that spans several blocks ---- */
@@ -809,6 +992,7 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
   };
   const applyColor = (patch) => {
     setColorMenu(false);
+    setFloatColor(false);
     if (allSelRef.current) { apply(colorAllBlocks(blocksRef.current, patch)); return; }
     let el = currentEditable();
     if (!el && activeIdRef.current) {
@@ -849,6 +1033,11 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
       // The hidden canvas also listens for Ctrl+A (select all shapes) and would swallow it, so claim it here first.
       e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
       selectEverything();
+      return;
+    }
+    if (mod && !e.altKey && !e.shiftKey && (k === "f" || k === "h")) {
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      openFind(k === "h");
       return;
     }
     if (!allSelRef.current) return;
@@ -919,6 +1108,28 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
     };
   }, [active, live]);
 
+  /* ---- Escape always closes the "/" menu, wherever focus is ---- */
+  const slashOpen = Boolean(slash);
+  useEffect(() => {
+    if (!slashOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      setSlash(null);
+      const id = activeIdRef.current;
+      if (id && !document.activeElement?.isContentEditable) focusKey(id, "end");
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [slashOpen]);
+
+  useEffect(() => {
+    if (!floatColor) return undefined;
+    const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setFloatColor(false); } };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [floatColor]);
+
   /* ---- toolbar menus close when you click elsewhere or press Escape ---- */
   useEffect(() => {
     if (!menu && !colorMenu) return undefined;
@@ -967,6 +1178,113 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
     deleteAcross();
   };
 
+  /* ---- find & replace ---- */
+  const findTargets = () => {
+    const keys = [];
+    for (const b of blocksRef.current) {
+      if (b.type === "table") {
+        b.header.forEach((_, c) => keys.push(`${b.id}:-1:${c}`));
+        b.rows.forEach((row, r) => b.header.forEach((_, c) => keys.push(`${b.id}:${r}:${c}`)));
+      } else if (b.type === "code" || isTextBlock(b)) keys.push(b.id);
+    }
+    return keys.map((k) => registry.get(k)).filter(Boolean);
+  };
+  const computeMatches = () => {
+    const out = [];
+    if (!findQ) return out;
+    for (const el of findTargets()) {
+      if (el.tagName === "TEXTAREA") {
+        const hay = findCs ? el.value : el.value.toLowerCase();
+        const needle = findCs ? findQ : findQ.toLowerCase();
+        for (let at = hay.indexOf(needle); at !== -1; at = hay.indexOf(needle, at + needle.length)) out.push({ el, area: true, start: at, end: at + needle.length });
+      } else for (const range of textRangesIn(el, findQ, findCs)) out.push({ el, range });
+    }
+    return out;
+  };
+  const refreshFind = (move = 0, scroll = false) => {
+    const matches = computeMatches();
+    const index = matches.length ? wrapIndex(findIdxRef.current + move, matches.length) : -1;
+    findIdxRef.current = Math.max(index, 0);
+    paintMatches(matches.filter((m) => m.range).map((m) => m.range), matches[index]?.range);
+    setFindInfo((prev) => (prev.count === matches.length && prev.index === index ? prev : { count: matches.length, index }));
+    const current = matches[index];
+    if (scroll && current) (current.range ? current.range.startContainer.parentElement : current.el)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    return matches;
+  };
+  const stepFind = (dir) => { refreshFind(dir, true); };
+  const replaceMatch = (m) => {
+    if (m.area) {
+      m.el.setRangeText(findR, m.start, m.end, "end");
+      const id = m.el.closest("[data-block-id]")?.dataset.blockId;
+      if (id) ops.setCode(id, { code: m.el.value });
+      return;
+    }
+    m.el.focus();
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(m.range);
+    if (findR) document.execCommand("insertText", false, findR); else document.execCommand("delete");
+  };
+  const replaceCurrent = () => {
+    const matches = computeMatches();
+    const m = matches[findInfo.index >= 0 ? findInfo.index : 0];
+    if (!m) return;
+    replaceMatch(m);
+    findInputRef.current?.focus();
+  };
+  const replaceEvery = () => {
+    const matches = computeMatches();
+    if (!matches.length) return;
+    for (let k = matches.length - 1; k >= 0; k -= 1) replaceMatch(matches[k]);
+    flash(`Replaced ${matches.length} ${matches.length === 1 ? "match" : "matches"}`);
+    findInputRef.current?.focus();
+  };
+  const openFind = (withReplace) => {
+    const picked = window.getSelection()?.toString() || "";
+    if (picked && !picked.includes("\n") && picked.length < 80) { setFindQ(picked); findIdxRef.current = 0; findScrollRef.current = true; }
+    if (withReplace) setShowRepl(true);
+    setFindOpen(true);
+    window.requestAnimationFrame(() => { findInputRef.current?.focus(); findInputRef.current?.select(); });
+  };
+  const closeFind = () => {
+    setFindOpen(false);
+    clearMatches();
+    const id = activeIdRef.current;
+    if (id) focusKey(id, "end");
+  };
+  useEffect(() => {
+    if (!findOpen || mode !== "edit") { clearMatches(); return; }
+    const scroll = findScrollRef.current;
+    findScrollRef.current = false;
+    refreshFind(0, scroll);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [findOpen, findQ, findCs, blocks, mode]);
+  useEffect(() => clearMatches, []);
+
+  /* ---- floating format toolbar over a text selection ---- */
+  useEffect(() => {
+    if (!active || mode !== "edit") { setFloatBar(null); setFloatColor(false); return undefined; }
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const sel = window.getSelection();
+      if (!sel || !sel.rangeCount || sel.isCollapsed || allSelRef.current) { setFloatBar(null); setFloatColor(false); return; }
+      const range = sel.getRangeAt(0);
+      const node = range.commonAncestorContainer;
+      const el = (node.nodeType === 1 ? node : node.parentElement)?.closest('[contenteditable="true"]');
+      if (!el || !rootRef.current?.contains(el)) { setFloatBar(null); return; }
+      const r = range.getBoundingClientRect();
+      if (!r.width && !r.height) { setFloatBar(null); return; }
+      const next = { x: Math.round(r.left + r.width / 2), top: Math.round(r.top), bottom: Math.round(r.bottom) };
+      setFloatBar((prev) => (prev && prev.x === next.x && prev.top === next.top ? prev : next));
+    };
+    const schedule = () => { if (!frame) frame = window.requestAnimationFrame(update); };
+    document.addEventListener("selectionchange", schedule);
+    window.addEventListener("scroll", schedule, true);
+    window.addEventListener("resize", schedule);
+    return () => { document.removeEventListener("selectionchange", schedule); window.removeEventListener("scroll", schedule, true); window.removeEventListener("resize", schedule); if (frame) window.cancelAnimationFrame(frame); };
+  }, [active, mode]);
+
   /* ---- source toggle ---- */
   const toggleSource = useCallback(() => {
     flushSave();
@@ -989,6 +1307,7 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
     }
     setSlash(null);
     setAll(false);
+    setFindOpen(false);
     onChangeRef.current?.(docRef.current);
   }, [flushSave, sourceText, imgStore, setAll]);
 
@@ -1031,7 +1350,7 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
   const activeBlock = blocks.find((b) => b.id === activeId);
   const activeLabel = activeBlock ? (BLOCK_TYPES.find((t) => {
     const s = t.spec;
-    return s.type === activeBlock.type && (s.type !== "heading" || s.level === activeBlock.level)
+    return s.type === activeBlock.type && (s.type !== "quote" || Boolean(s.callout) === Boolean(activeBlock.callout)) && (s.type !== "heading" || s.level === activeBlock.level)
       && (s.type !== "li" || (s.ordered === activeBlock.ordered && (s.checked === null) === (activeBlock.checked === null)));
   })?.label ?? (activeBlock.type === "code" ? "Code" : activeBlock.type === "table" ? "Table" : activeBlock.type === "image" ? "Image" : "Text")) : "Text";
   const copyText = (what, text) => navigator.clipboard?.writeText(text).then(() => flash(`${what} copied`)).catch(() => flash("Copy failed"));
@@ -1074,8 +1393,9 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
         {mode === "edit" ? (
           <div
             className="mdt-editor"
-            onDragOver={(e) => { if (Array.from(e.dataTransfer?.types || []).includes("Files")) e.preventDefault(); }}
+            onDragOver={(e) => { if (onBlockDragOver(e)) return; if (Array.from(e.dataTransfer?.types || []).includes("Files")) e.preventDefault(); }}
             onDrop={(e) => {
+              if (onBlockDrop(e)) return;
               const files = Array.from(e.dataTransfer?.files || []).filter(isImageFile);
               if (!files.length) return;
               e.preventDefault();
@@ -1102,8 +1422,73 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
         )}
       </div>
 
+      {floatBar && mode === "edit" && !imageDialog && (
+        <div
+          className="mdt-float" role="toolbar" aria-label="Format selection" onMouseDown={keepSelection}
+          style={{ left: Math.max(130, Math.min(floatBar.x, window.innerWidth - 130)), ...(floatBar.top < 120 ? { top: floatBar.bottom + 8 } : { top: floatBar.top - 8, transform: "translate(-50%, -100%)" }) }}
+        >
+          {tools.map((tool) => (
+            <button key={tool.id} type="button" className="mdt-btn" title={tool.label} aria-label={tool.label} onClick={() => format(tool.id)}><Icon size={15}>{tool.icon}</Icon></button>
+          ))}
+          <span className="mdt-sep" aria-hidden="true" />
+          <div className="mdt-float-colorwrap" data-mdt-menu>
+            <button type="button" className={`mdt-btn mdt-btn-color ${floatColor ? "is-on" : ""}`} onClick={() => setFloatColor((v) => !v)} aria-haspopup="menu" aria-expanded={floatColor} title="Text & background color" aria-label="Text and background color">
+              <Icon size={15}>{ICONS.color}</Icon><Icon size={10}>{ICONS.chevron}</Icon>
+            </button>
+            {floatColor && (
+              <div className={`mdt-float-colors ${floatBar.top < 120 ? "is-below" : ""}`} role="menu" aria-label="Colors">
+                <div className="mdt-color-title">Text</div>
+                <div className="mdt-float-swatches">
+                  {[{ id: "default", label: "Default" }, ...MARKDOWN_COLORS].map((c) => (
+                    <button key={`t-${c.id}`} type="button" role="menuitem" className="mdt-swatch" data-tc={c.id} title={`Text: ${c.label}`} aria-label={`Text color ${c.label}`} onClick={() => applyColor({ tc: c.id })}>A</button>
+                  ))}
+                </div>
+                <div className="mdt-color-title">Background</div>
+                <div className="mdt-float-swatches">
+                  {[{ id: "default", label: "Default" }, ...MARKDOWN_COLORS].map((c) => (
+                    <button key={`b-${c.id}`} type="button" role="menuitem" className="mdt-swatch" data-bg={c.id} title={`Background: ${c.label}`} aria-label={`Background color ${c.label}`} onClick={() => applyColor({ bg: c.id })}>A</button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {findOpen && mode === "edit" && (
+        <div className="mdt-find" role="search" aria-label="Find and replace">
+          <div className="mdt-find-row">
+            <button type="button" className={`mdt-btn mdt-find-toggle ${showRepl ? "is-on" : ""}`} onClick={() => setShowRepl((v) => !v)} aria-pressed={showRepl} aria-label="Toggle replace" title="Replace (Ctrl/Cmd+H)"><Icon size={13}>{ICONS.chevron}</Icon></button>
+            <input
+              ref={findInputRef} className="mdt-find-input" value={findQ} placeholder="Find" aria-label="Find" spellCheck={false}
+              onChange={(e) => { findIdxRef.current = 0; findScrollRef.current = true; setFindQ(e.target.value); }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") { e.preventDefault(); stepFind(e.shiftKey ? -1 : 1); }
+                else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeFind(); }
+              }}
+            />
+            <span className="mdt-find-count" role="status" aria-live="polite">{findQ ? (findInfo.count ? `${findInfo.index + 1} / ${findInfo.count}` : "No results") : ""}</span>
+            <button type="button" className={`mdt-btn mdt-btn-text ${findCs ? "is-on" : ""}`} onClick={() => { findScrollRef.current = true; setFindCs((v) => !v); }} aria-pressed={findCs} title="Match case" aria-label="Match case">Aa</button>
+            <button type="button" className="mdt-btn" onClick={() => stepFind(-1)} disabled={!findInfo.count} aria-label="Previous match" title="Previous (Shift+Enter)"><Icon size={14}>{ICONS.up}</Icon></button>
+            <button type="button" className="mdt-btn" onClick={() => stepFind(1)} disabled={!findInfo.count} aria-label="Next match" title="Next (Enter)"><Icon size={14}>{ICONS.down}</Icon></button>
+            <button type="button" className="mdt-btn" onClick={closeFind} aria-label="Close find" title="Close (Esc)"><Icon size={14}>{ICONS.close}</Icon></button>
+          </div>
+          {showRepl && (
+            <div className="mdt-find-row">
+              <input
+                className="mdt-find-input" value={findR} placeholder="Replace with" aria-label="Replace with" spellCheck={false}
+                onChange={(e) => setFindR(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); replaceCurrent(); } else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeFind(); } }}
+              />
+              <button type="button" className="mdt-btn mdt-btn-text" onClick={replaceCurrent} disabled={!findInfo.count}>Replace</button>
+              <button type="button" className="mdt-btn mdt-btn-text" onClick={replaceEvery} disabled={!findInfo.count}>All</button>
+            </div>
+          )}
+        </div>
+      )}
+
       {slash && items.length > 0 && (
-        <div className="mdt-slash" role="listbox" aria-label="Insert block" style={{ left: Math.max(8, Math.min(slash.x, window.innerWidth - 268)), top: Math.min(slash.y, window.innerHeight - 320) }}>
+        <div className="mdt-slash" role="listbox" aria-label="Insert block" onMouseDown={keepSelection} style={{ left: Math.max(8, Math.min(slash.x, window.innerWidth - 268)), top: Math.min(slash.y, window.innerHeight - 320) }}>
           {items.map((item, i) => (
             <button key={item.id} type="button" role="option" aria-selected={i === slash.index} className={i === slash.index ? "is-on" : ""} onMouseDown={(e) => { e.preventDefault(); chooseSlash(item); }} onMouseEnter={() => setSlash((s) => s && { ...s, index: i })}>
               <span>{item.label}</span><kbd>{item.hint}</kbd>
@@ -1178,6 +1563,7 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
           <button type="button" className={`mdt-btn mdt-btn-text ${mode === "source" ? "is-on" : ""}`} onClick={toggleSource} aria-pressed={mode === "source"} title="Show Markdown source (Ctrl/Cmd+/)">
             <Icon size={14}>{ICONS.source}</Icon><span>Source</span>
           </button>
+          {mode === "edit" && <button type="button" className={`mdt-btn ${findOpen ? "is-on" : ""}`} onClick={() => (findOpen ? closeFind() : openFind(false))} title="Find and replace (Ctrl/Cmd+F)" aria-label="Find and replace" aria-pressed={findOpen}><Icon>{ICONS.search}</Icon></button>}
           <button type="button" className={`mdt-btn ${outlineOpen ? "is-on" : ""}`} onClick={() => setOutlineOpen((v) => !v)} title="Outline" aria-label="Toggle outline" aria-pressed={outlineOpen}><Icon>{ICONS.outline}</Icon></button>
           <button type="button" className="mdt-btn" onClick={() => copyText("Markdown", fullText())} title="Copy Markdown" aria-label="Copy Markdown"><Icon>{ICONS.copy}</Icon></button>
           <button type="button" className="mdt-btn" onClick={() => downloadText(markdownFileName(docRef.current.title), fullText(), "text/markdown")} title="Download .md" aria-label="Download Markdown file"><Icon>{ICONS.download}</Icon></button>
@@ -1190,6 +1576,12 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
           {toast && <span className="mdt-toast">{toast}</span>}
           <span>Saved on {storageLabel}</span>
         </div>
+        {onToggleZen && (
+          <>
+            <span className="mdt-sep" aria-hidden="true" />
+            <button type="button" className={`mdt-btn mdt-zen-btn ${isZen ? "is-on" : ""}`} onClick={onToggleZen} title={isZen ? "Exit focus mode (Alt+Z)" : "Focus mode (Alt+Z)"} aria-label={isZen ? "Exit focus mode" : "Focus mode"} aria-pressed={isZen}><Icon>{ICONS.focus}</Icon></button>
+          </>
+        )}
       </div>
     </div>
   );

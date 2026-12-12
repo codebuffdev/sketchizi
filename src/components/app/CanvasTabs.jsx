@@ -536,7 +536,9 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
       {activeId === tab.id && !tab.isTodoTab && activeDownloadAction}
       {activeId === tab.id && activeRenameAction && <span className="canvas-tab-inline-rename">{activeRenameAction}</span>}
       {activeId === tab.id && activeMenu && <button type="button" className={`canvas-tab-menu-trigger${activeMenuOpen ? " is-open" : ""}`} aria-label="Canvas options" aria-haspopup="dialog" aria-expanded={activeMenuOpen} title="Canvas options" onClick={(event) => { event.stopPropagation(); setOverflowOpen(false); setActiveMenuOpen((open) => !open); }} disabled={disabled}><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>}
-      {onTogglePin && !tab.isTodoTab && (
+      {/* Pin lives on the active tab (and on tabs already pinned, to unpin) and in the right-click menu.
+          Inactive tabs never render it, so hovering one to switch shows only the tab and its close button. */}
+      {onTogglePin && !tab.isTodoTab && (activeId === tab.id || pinned) && (
         <button
           type="button"
           key={pinned ? `pin-${pinPulse.count}` : "pin"}

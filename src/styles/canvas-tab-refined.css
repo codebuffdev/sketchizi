@@ -1,0 +1,90 @@
+/*
+ * Canvas tabs, refinement pass (presentation only; loaded right after canvas-tabs-v2.css).
+ *
+ *   Hovering a tab you are about to switch to shows ONLY the tab and its close button:
+ *
+ *     idle     [ ◇ Markdown 1  ○ ]        the status dot sits in the right-hand slot
+ *     hover    [ ◇ Markdown 1  × ]        the same slot swaps to the close button (no layout shift)
+ *
+ *   Pin and rename never appear on an inactive tab (CanvasTabs.jsx does not render the pin there either).
+ *   They live on the active tab's action cluster and in the right-click menu. Because the close button
+ *   is the only thing that appears, the cluster no longer fights for room with the tab name.
+ */
+
+/* ---------- Inactive tab: one slot at the right edge, dot <-> close ---------- */
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active):not(.is-pinned) .canvas-tab-close {
+  top: 50% !important;
+  right: 5px !important;
+  width: 18px !important;
+  height: 18px !important;
+  min-width: 18px !important;
+  margin: 0 !important;
+  border-radius: 6px !important;
+  transform: translateY(-50%) scale(.85);
+  transition: opacity 140ms ease, transform 160ms cubic-bezier(.22, 1, .36, 1), background-color 120ms ease, color 120ms ease !important;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active):not(.is-pinned):is(:hover, :focus-within) .canvas-tab-close {
+  transform: translateY(-50%) scale(1);
+}
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active):not(.is-pinned) .canvas-tab-close:active:not(:disabled) {
+  transform: translateY(-50%) scale(.88);
+}
+
+/* The status dot / cloud badge hands its slot to the close button while the tab is hovered or focused. */
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active) :is(.canvas-tab-status-dot, .canvas-tab-sync) {
+  transition: opacity 120ms ease;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active):not(.is-pinned):is(:hover, :focus-within) :is(.canvas-tab-status-dot, .canvas-tab-sync) {
+  opacity: 0;
+}
+
+/* Only one 18px button now, so the name fades out over ~26px instead of the old two-button 44px. */
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active):not(.is-pinned):is(:hover, :focus-within) .canvas-tab-name {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent calc(100% - 14px));
+  mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent calc(100% - 14px));
+}
+
+/* Belt and braces: if a pin button is ever rendered on an inactive, unpinned tab, never show it. */
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active):not(.is-pinned) .canvas-tab-pin { display: none !important; }
+
+/* A clearer "this will switch tabs" affordance. */
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active) > .canvas-tab { cursor: pointer; }
+
+/* ---------- Active tab: calmer action cluster ---------- */
+/* Secondary actions rest at a lower weight and come to full strength when you reach for the tab. */
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active :is(
+  .canvas-version-btn,
+  .canvas-tab-download-button,
+  .canvas-tab-inline-rename .desktop-app-document-rename,
+  .canvas-tab-menu-trigger,
+  .canvas-tab-pin:not(.is-pinned)
+) {
+  opacity: .62;
+  transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease, transform 140ms ease;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active:is(:hover, :focus-within) :is(
+  .canvas-version-btn,
+  .canvas-tab-download-button,
+  .canvas-tab-inline-rename .desktop-app-document-rename,
+  .canvas-tab-menu-trigger,
+  .canvas-tab-pin
+),
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active :is(.canvas-tab-menu-trigger.is-open, .canvas-tab-pin.is-pinned) {
+  opacity: 1;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-cluster-divider { opacity: .7; margin: 0 3px; }
+
+/* Touch has no hover: keep the old always-visible close, laid out inline. */
+@media (hover: none) {
+  .app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active):not(.is-pinned) .canvas-tab-close {
+    position: static !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+  .app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active) :is(.canvas-tab-status-dot, .canvas-tab-sync) { opacity: 1 !important; }
+  .app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active :is(.canvas-version-btn, .canvas-tab-download-button, .canvas-tab-menu-trigger, .canvas-tab-pin) { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item .canvas-tab-close { transition: none !important; }
+}

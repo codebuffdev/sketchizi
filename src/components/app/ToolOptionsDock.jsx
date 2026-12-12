@@ -514,11 +514,12 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
       if (document.querySelector('.auth-account-trigger[aria-expanded="true"]')) return;
       const target = event.target;
       // Let Escape close an open dock menu first, and never steal it from
-      // editable controls. The Primary Dock palette uses role="dialog", but
+      // editable controls (the Markdown tab's text blocks are contenteditable, so `.mdt-root` is listed:
+      // without it the "/" menu, find bar and callout picker could never be closed with Escape). The Primary Dock palette uses role="dialog", but
       // Escape there must still clear the element selection and restore the
       // full dock; treating every dialog as protected swallowed that action.
       if (alignPopoverOpen || iconPanelOpen || target?.closest?.(
-        "input, textarea, select, .sk-tool-choice-menu, .sk-tool-layer-menu, .sk-tool-align-popover, .sk-icon-appearance-popover, .sketchizi-tool-sidebar-child-rail, [role='menu']",
+        "input, textarea, select, .mdt-root, .sk-tool-choice-menu, .sk-tool-layer-menu, .sk-tool-align-popover, .sk-icon-appearance-popover, .sketchizi-tool-sidebar-child-rail, [role='menu']",
       )) return;
 
       // Capture Escape before Excalidraw consumes it so selection is cleared consistently.

@@ -7,7 +7,7 @@ import MapDock from "./MapDock.jsx";
  * Mode). Also renders the standalone top-right AI capsule that replaces the
  * header's AI pill while Zen Mode hides the header.
  */
-export default function ZenHud({ hidden = false, isZenMode, onToggleZen, aiOpen, onToggleAi, mapProps = null, onOpenTodo = null }) {
+export default function ZenHud({ hidden = false, showZenPill = true, isZenMode, onToggleZen, aiOpen, onToggleAi, mapProps = null, onOpenTodo = null }) {
   if (hidden) return null;
   return (
     <>
@@ -28,7 +28,7 @@ export default function ZenHud({ hidden = false, isZenMode, onToggleZen, aiOpen,
           </button>
         )}
         {!isZenMode && mapProps && <MapDock {...mapProps} />}
-        <button
+        {showZenPill && <button
           type="button"
           className={`sk-zen-pill${isZenMode ? " is-active" : ""}`}
           onClick={onToggleZen}
@@ -43,7 +43,7 @@ export default function ZenHud({ hidden = false, isZenMode, onToggleZen, aiOpen,
             <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
             <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
           </svg>
-        </button>
+        </button>}
       </div>
       <button
         type="button"

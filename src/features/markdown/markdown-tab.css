@@ -10,7 +10,7 @@
   --mdt-text-2: #8d96a6;
   --mdt-code-bg: #0f1218;
   --mdt-inline-code: rgba(255, 255, 255, 0.08);
-  --mdt-quote: #5b6478;
+  --mdt-quote: #a3adc0;
   --mdt-link: #8fb0ff;
   --mdt-top: 60px;
   --mdt-right: 12px;
@@ -35,19 +35,23 @@
   --mdt-text-2: #626c7e;
   --mdt-code-bg: #f4f6f9;
   --mdt-inline-code: rgba(15, 23, 42, 0.07);
-  --mdt-quote: #8a93a5;
+  --mdt-quote: #4a5468;
   --mdt-link: #2f54d6;
 }
 .mdt-root *, .mdt-root *::before, .mdt-root *::after { box-sizing: border-box; }
-.mdt-root button, .mdt-root textarea { font: inherit; color: inherit; }
+.mdt-root button, .mdt-root textarea { color: inherit; }
+/* :where() keeps this reset at the lowest specificity so .mdb-code-text, .mdt-source, .mdt-btn-text... can set their own font. */
+:where(.mdt-root) :is(button, textarea) { font: inherit; }
 .mdt-root button { cursor: pointer; }
 .mdt-root :focus-visible { outline: 2px solid var(--mdt-accent); outline-offset: 2px; }
+/* Writing surfaces show a caret, not a form-field box. The active block gets a faint bar instead (see .mdb:focus-within). */
+.mdt-root :is(.mdb-edit, .mdb-cell, .mdb-code-text, .mdb-lang, .mdb-image-caption, .mdt-source):focus-visible { outline: none; }
 
 /* Desktop: keep chrome clear of the app's right-hand header rail (same variables the Thinking Board uses). */
 @media (min-width: 1001px) {
   .mdt-root { --mdt-right: calc(var(--header-rail-right, 12px) + var(--header-rail-width, 36px) + 12px); }
-  /* The Focus (Zen) pill is a 40px circle at the bottom-right corner; keep the status bar text clear of it. */
-  .app.is-markdown-active .mdt-status { padding-right: 68px; }
+  /* The floating Focus pill is hidden on Markdown tabs (its button is the last item of this bar), so no corner to dodge. */
+  .app.is-markdown-active .mdt-status { padding-right: 14px; }
 }
 /* The header zoom pill is hidden on Markdown tabs, and it is what normally hides Excalidraw's native zoom row,
    so hide that row explicitly or the hidden canvas's "100%" leaks through under the editor. */
@@ -207,17 +211,31 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 .mdb-codeblock { margin: 0.7em 0; border: 1px solid var(--mdt-border); border-radius: 10px; background: var(--mdt-code-bg); overflow: hidden; }
 .mdb-lang { width: 9em; border: 0; outline: none; background: transparent; color: var(--mdt-text-2); font: 600 11px var(--mdt-sans); text-transform: uppercase; letter-spacing: 0.06em; }
 .mdb-lang::placeholder { text-transform: none; letter-spacing: 0; opacity: 0.6; }
-.mdb-code-text {
-  display: block; width: 100%; min-height: 3em; margin: 0; padding: 12px 16px; border: 0; outline: none; resize: none; overflow: hidden;
-  background: transparent; color: var(--mdt-text); font: 13.5px/1.6 var(--mdt-mono); tab-size: 2; white-space: pre; overflow-x: auto; caret-color: var(--mdt-accent);
+.mdb-code-wrap { position: relative; }
+.mdb-code-text, .mdb-code-hl {
+  display: block; width: 100%; min-height: 3em; margin: 0; padding: 12px 16px; border: 0; resize: none; overflow: hidden;
+  font: 13.5px/1.6 var(--mdt-mono); letter-spacing: 0; tab-size: 2; white-space: pre-wrap; overflow-wrap: break-word; word-break: normal;
 }
+.mdb-code-text { outline: none; background: transparent; color: var(--mdt-text); caret-color: var(--mdt-accent); }
+/* Highlighting: a coloured copy sits under a transparent textarea, so typing, selection and undo stay native. */
+.mdb-code-hl { position: absolute; inset: 0; z-index: 0; pointer-events: none; color: var(--tk-plain, var(--mdt-text)); }
+.mdt-root .mdb-code-text.is-hl { position: relative; z-index: 1; color: transparent; }
+.mdt-root .mdb-code-text.is-hl::placeholder { color: var(--mdt-text-2); }
+.mdt-root .mdb-code-text.is-hl::selection { background: color-mix(in srgb, var(--mdt-accent) 35%, transparent); }
+.tk-keyword { color: var(--tk-keyword); } .tk-type { color: var(--tk-type); } .tk-string { color: var(--tk-string); } .tk-number { color: var(--tk-number); }
+.tk-function { color: var(--tk-function); } .tk-decorator { color: var(--tk-decorator); } .tk-operator { color: var(--tk-operator); }
+.tk-punctuation { color: var(--tk-punctuation); } .tk-comment { color: var(--tk-comment); } .tk-property { color: var(--tk-property); }
+.tk-tag { color: var(--tk-tag); } .tk-attr { color: var(--tk-attr); }
+.tk.is-italic { font-style: italic; }
 .mdb-codeblock .mdt-mermaid { margin: 0; padding: 12px; border-top: 1px solid var(--mdt-border); background: var(--mdt-paper); }
 
-.mdb-table { margin: 0.8em 0; }
+.mdb-table { position: relative; margin: 0.6em 0; }
+.mdb-table .mdt-table-wrap { margin: 0; }
 .mdb-cell { min-height: 1.5em; white-space: pre-wrap; }
 .mdb-table th .mdb-cell { font-weight: 700; }
-.mdb-table-tools { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; opacity: 0; transition: opacity 0.12s; }
-.mdb-table:hover .mdb-table-tools, .mdb-table:focus-within .mdb-table-tools { opacity: 1; }
+/* The tools used to take ~30px of invisible height under every table (the oversized gap). They now float over the next block only while visible. */
+.mdb-table-tools { position: absolute; left: 0; top: 100%; z-index: 5; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+.mdb-table:hover .mdb-table-tools, .mdb-table:focus-within .mdb-table-tools { opacity: 1; pointer-events: auto; }
 .mdb-table-tools button { padding: 3px 9px; border: 1px solid var(--mdt-border); border-radius: 7px; background: var(--mdt-surface); color: var(--mdt-text-2); font-size: 12px; }
 .mdb-table-tools button:hover:not(:disabled) { color: var(--mdt-text); border-color: var(--mdt-border-strong); }
 .mdb-table-tools button:disabled { opacity: 0.4; cursor: default; }
@@ -342,3 +360,81 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 .mdt-doc.is-all-selected .mdb-image-frame { outline: 2px solid color-mix(in srgb, var(--mdt-accent) 60%, transparent); outline-offset: 2px; }
 @media print { .mdb-image-tools, .mdb-image-grip, .mdb-image-caption:placeholder-shown { display: none; } }
 
+
+/* ------------------------------------------------------------ active block bar */
+.mdb:not(.mdb-codeblock):not(.mdb-table):not(.mdb-hr):not(.mdb-image):focus-within::after {
+  content: ""; position: absolute; left: -12px; top: 0.2em; bottom: 0.2em; width: 3px; border-radius: 3px;
+  background: color-mix(in srgb, var(--mdt-accent) 45%, transparent); pointer-events: none;
+}
+.mdb-codeblock:focus-within { border-color: color-mix(in srgb, var(--mdt-accent) 55%, var(--mdt-border)); }
+
+/* ------------------------------------------------------------ callouts */
+.mdb-callout { --co: var(--mdt-accent); margin: 0.6em 0; padding: 0.6em 1em 0.65em 1em; border: 1px solid color-mix(in srgb, var(--co) 28%, transparent);
+  border-left: 4px solid var(--co); border-radius: 8px; background: color-mix(in srgb, var(--co) 9%, transparent); color: var(--mdt-text); }
+.mdb-callout.is-note { --co: #4f8cff; } .mdb-callout.is-tip { --co: #2fb170; } .mdb-callout.is-important { --co: #a06bff; }
+.mdb-callout.is-warning { --co: #e0a020; } .mdb-callout.is-caution { --co: #e5534b; }
+.mdb-callout-title { display: inline-flex; align-items: center; gap: 0.5em; margin: 0 0 0.2em; padding: 0; border: 0; background: transparent;
+  color: var(--co); font: 700 0.85em var(--mdt-sans); letter-spacing: 0.04em; text-transform: uppercase; user-select: none; }
+.mdt-root .mdb-callout-title { color: var(--co); }
+.mdb-callout-title:hover { filter: brightness(1.15); }
+.mdb-callout .mdb-edit { color: var(--mdt-text); }
+
+/* ------------------------------------------------------------ block handle + drag & drop */
+.mdb-handle { position: absolute; left: -68px; top: 0.15em; z-index: 3; display: flex; gap: 1px; opacity: 0; transition: opacity 0.12s; user-select: none; }
+.mdb:hover > .mdb-handle, .mdb:focus-within > .mdb-handle, .mdb-li:hover .mdb-handle { opacity: 1; }
+.mdb-handle-btn { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px;
+  background: transparent; color: var(--mdt-text-2); font: 600 16px/1 var(--mdt-sans); cursor: pointer; }
+.mdb-handle-btn:hover { background: var(--mdt-inline-code); color: var(--mdt-text); }
+.mdb-grip { cursor: grab; font-size: 15px; } .mdb-grip:active { cursor: grabbing; }
+.mdb-li { position: relative; }
+.mdb.is-dragging { opacity: 0.45; }
+.mdb.is-drop-before { box-shadow: 0 -2px 0 0 var(--mdt-accent); }
+.mdb.is-drop-after { box-shadow: 0 2px 0 0 var(--mdt-accent); }
+@media (max-width: 1100px), (pointer: coarse) { .mdb-handle { display: none; } }
+
+/* ------------------------------------------------------------ floating format toolbar */
+.mdt-float { position: fixed; z-index: 55; display: flex; gap: 2px; padding: 3px; transform: translateX(-50%);
+  border: 1px solid var(--mdt-border-strong); border-radius: 10px; background: var(--mdt-surface); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35); }
+.mdt-float .mdt-btn { width: 30px; height: 28px; }
+@media print { .mdt-float, .mdt-find, .mdb-handle { display: none; } }
+
+/* ------------------------------------------------------------ find & replace */
+.mdt-find { position: absolute; z-index: 20; top: calc(var(--mdt-top) + 10px); right: calc(var(--mdt-right) + 16px); display: flex; flex-direction: column; gap: 6px;
+  padding: 8px; border: 1px solid var(--mdt-border-strong); border-radius: 12px; background: var(--mdt-surface); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35); max-width: calc(100% - 24px); }
+.mdt-find-row { display: flex; align-items: center; gap: 4px; }
+.mdt-find-input { width: 200px; min-width: 0; padding: 5px 9px; border: 1px solid var(--mdt-border); border-radius: 8px; outline: none; background: var(--mdt-paper); color: var(--mdt-text); font: 13px var(--mdt-sans); }
+.mdt-find-input:focus { border-color: var(--mdt-accent); }
+.mdt-find-count { min-width: 4.8em; color: var(--mdt-text-2); font: 12px var(--mdt-sans); text-align: center; white-space: nowrap; }
+.mdt-find-toggle svg { transition: transform 0.12s; transform: rotate(-90deg); } .mdt-find-toggle.is-on svg { transform: none; }
+.mdt-find .mdt-btn:disabled { opacity: 0.4; cursor: default; }
+::highlight(mdt-find) { background-color: color-mix(in srgb, #f5c542 38%, transparent); color: inherit; }
+::highlight(mdt-find-current) { background-color: #f59e0b; color: #1a1300; }
+.mdt-root.is-light .mdb-callout-title { color: color-mix(in srgb, var(--co) 52%, #111); }
+
+/* callout type / colour picker */
+.mdb-callout-head { position: relative; display: inline-block; }
+.mdb-callout-title { cursor: pointer; border-radius: 6px; padding: 1px 4px 1px 0; }
+.mdb-callout-title:hover { filter: none; background: color-mix(in srgb, var(--co) 14%, transparent); }
+.mdb-callout-menu { top: calc(100% + 4px); bottom: auto; min-width: 150px; z-index: 30; }
+.mdb-callout-menu button { display: flex; align-items: center; gap: 9px; }
+.mdb-callout-menu button.is-on { background: var(--mdt-inline-code); font-weight: 600; }
+.mdb-callout-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--co); flex: none; }
+.mdb-callout-dot.is-note { --co: #4f8cff; } .mdb-callout-dot.is-tip { --co: #2fb170; } .mdb-callout-dot.is-important { --co: #a06bff; }
+.mdb-callout-dot.is-warning { --co: #e0a020; } .mdb-callout-dot.is-caution { --co: #e5534b; }
+
+/* colours in the floating toolbar */
+.mdt-float-colorwrap { position: relative; display: flex; }
+.mdt-float-colors { position: absolute; z-index: 5; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 280px; padding: 8px 10px 10px;
+  border: 1px solid var(--mdt-border-strong); border-radius: 12px; background: var(--mdt-surface); box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4); }
+.mdt-float-colors.is-below { bottom: auto; top: calc(100% + 10px); }
+.mdt-float-colors .mdt-color-title { padding: 2px 0 6px; }
+.mdt-float-swatches { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+.mdt-float-swatches .mdt-swatch { width: 26px; height: 26px; padding: 0; cursor: pointer; background: transparent; }
+.mdt-float-swatches .mdt-swatch:hover { border-color: var(--mdt-accent); }
+
+/* "/" menu: keep it from looking like a white OS list on dark */
+.mdt-slash { scrollbar-width: thin; scrollbar-color: var(--mdt-border-strong) transparent; }
+
+/* Focus mode (toggled from the bar): the page gets the whole window */
+.app.is-zen-mode .mdt-root { --mdt-top: 14px; }
+.app.is-zen-mode .mdt-outline { display: none; }

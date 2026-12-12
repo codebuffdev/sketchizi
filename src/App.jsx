@@ -111,6 +111,7 @@ import "./styles/hamburger-always-available.css"; // hamburger trigger/drawer us
 import "./styles/canvas-tab-pill-redesign.css"; // active tab pill: charcoal/emerald polish + Download action
 import "./styles/canvas-tab-track-redesign.css"; // floating multi-tab track: glass 36px track, 28px tab pills, +/↺ controls
 import "./styles/canvas-tabs-v2.css"; // tab redesign: per-canvas-type accent, glowing active pill + indicator, refined controls and menus
+import "./styles/canvas-tab-refined.css"; // hover on a tab to switch shows only the tab + close (no pin/rename); calmer active cluster
 import "./styles/ai-trigger-icon.css"; // icon-only AI Assistant trigger (extra-class selectors beat earlier HUD rules)
 import "./styles/compact-hud.css"; // compact laptop HUD + auto-fade (after every other HUD sheet)
 import "./styles/responsive-fluid.css"; // must stay the LAST stylesheet import
@@ -2440,6 +2441,8 @@ function App() {
               isDarkTheme={isDarkTheme}
               storageLabel={activeStorageMode === "custom_postgres" ? "Postgres" : activeStorageMode === "cloud" ? "Cloud" : "This device"}
               onChange={(doc) => updateMarkdownDoc(activeMarkdownTab.id, doc)}
+              isZen={isZenMode}
+              onToggleZen={toggleZenMode}
             />
           )}
           {activeWorkspaceTabId.startsWith("todo:") && (
@@ -2654,6 +2657,7 @@ function App() {
         <ZenHud
           isZenMode={isZenMode}
           onToggleZen={toggleZenMode}
+          showZenPill={!isMarkdownTabActive}
           aiOpen={aiAskOpen}
           onToggleAi={toggleAiAsk}
           onOpenTodo={isThinkingTabActive || isMarkdownTabActive ? null : openTodoTab}
