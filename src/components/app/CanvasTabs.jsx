@@ -62,6 +62,15 @@ function ReopenGlyph() {
   );
 }
 
+function PinGlyph() {
+  return (
+    <svg className="canvas-tab-pin-glyph" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 17v5" />
+      <path d="M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.7l-1.8-.9A2 2 0 0 1 15 10.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+    </svg>
+  );
+}
+
 function CloseGlyph() {
   return <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg>;
 }
@@ -578,7 +587,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
           title={pinLabel}
           onClick={(event) => { event.stopPropagation(); setOverflowOpen(false); requestPinToggle(tab.id); }}
           disabled={disabled}
-        ><span aria-hidden="true">📌</span></button>
+        ><PinGlyph /></button>
       )}
       {activeId === tab.id && !tab.isTodoTab && onClose && !pinned && <span className="canvas-tab-cluster-divider" aria-hidden="true" />}
       {onClose && !pinned && <button type="button" className="canvas-tab-close" aria-label={`Close ${tab.name}`} title={`Close ${tab.name}`} onClick={(event) => { event.stopPropagation(); setOverflowOpen(false); onClose(tab.id); }} disabled={disabled}><CloseGlyph /></button>}

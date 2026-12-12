@@ -1,0 +1,247 @@
+/*
+ * Canvas tabs, unified active pill (presentation only).
+ * Loaded right after canvas-tabs-v3.css. Delete the import in App.jsx to fall back to v3.
+ *
+ *   rest    [ M↓ Markdown 3 ☁  × ]                     name hugs its content, no empty gap, no stray divider
+ *   hover   [ M↓ Markdown 3 ☁  ⟲ ⤓ ✎ ⌄ ⚲ │ × ]         one 24px control grid, 14px line icons, 2px rhythm
+ *
+ * What was off before:
+ *   - the pill kept a 155px floor and let the title button grow, so the rest state had a hole between the
+ *     title and the divider, and the divider + close were visible with nothing to divide
+ *   - controls were 20 / 28px depending on which sheet won, icons 13 / 14 / 15px, and the pin was a colour emoji
+ *   - the cluster opened with max-width on buttons while their wrappers kept width and margin, so the pill
+ *     jumped and the controls never landed on the same baseline
+ *
+ * Every rule here uses four `.canvas-tabs-bar` classes so it out-ranks the eight older tab sheets.
+ */
+
+/* ---------- Geometry tokens ---------- */
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar {
+  --tu-pill-h: 28px;
+  --tu-btn: 24px;
+  --tu-icon: 14px;
+  --tu-gap: 1px; /* margin on each side of an expanded control = 2px between neighbours */
+  --tu-ease: cubic-bezier(.22, 1, .36, 1);
+  --tu-ctl-color: var(--tv-text);
+  --tu-ctl-hover-bg: var(--tv-ctl-hover);
+  --tu-accent: rgb(var(--tv-ink, 52 211 153));
+}
+
+/* ---------- Pill: one row, one height, content-sized ---------- */
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.is-active {
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  flex: 0 0 auto !important;
+  gap: 0 !important;
+  min-width: 0 !important;
+  height: var(--tu-pill-h) !important;
+  min-height: var(--tu-pill-h) !important;
+  padding: 0 4px 0 10px !important;
+  border-radius: 9px !important;
+}
+
+/* title button: hugs name + status, never stretches into the free space */
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active > .canvas-tab {
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+  height: var(--tu-btn) !important;
+  margin: 0 4px 0 0 !important;
+  padding: 0 !important;
+  gap: 8px !important;
+  align-items: center !important;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-icon {
+  flex: 0 0 var(--tu-icon) !important;
+  width: var(--tu-icon) !important;
+  height: var(--tu-icon) !important;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-name {
+  min-width: 0 !important;
+  max-width: 220px !important;
+  font-size: 12.5px;
+  line-height: var(--tu-btn);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* cloud badge and status dot share one 14px slot so they sit on the same centre line as the icon */
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-sync {
+  flex: 0 0 var(--tu-icon);
+  width: var(--tu-icon);
+  height: var(--tu-icon);
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-sync svg { width: 13px; height: 13px; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-status-dot { margin: 0 4px; }
+
+/* ---------- Controls: one 24px grid ---------- */
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active :is(
+  .canvas-version-btn,
+  .canvas-tab-download-button,
+  .canvas-tab-inline-rename .desktop-app-document-rename,
+  .canvas-tab-menu-trigger,
+  .canvas-tab-pin,
+  .canvas-tab-close
+) {
+  position: relative;
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 var(--tu-btn) !important;
+  width: var(--tu-btn) !important;
+  min-width: var(--tu-btn) !important;
+  height: var(--tu-btn) !important;
+  min-height: var(--tu-btn) !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 7px !important;
+  background: transparent !important;
+  color: var(--tu-ctl-color) !important;
+  font-size: 0;
+  line-height: 1;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active :is(
+  .canvas-version-btn,
+  .canvas-tab-download-button,
+  .canvas-tab-inline-rename .desktop-app-document-rename,
+  .canvas-tab-menu-trigger,
+  .canvas-tab-pin,
+  .canvas-tab-close
+) svg {
+  display: block;
+  width: var(--tu-icon) !important;
+  height: var(--tu-icon) !important;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active :is(
+  .canvas-version-btn,
+  .canvas-tab-download-button,
+  .canvas-tab-inline-rename .desktop-app-document-rename,
+  .canvas-tab-menu-trigger,
+  .canvas-tab-pin
+):hover:not(:disabled) {
+  background: var(--tu-ctl-hover-bg) !important;
+  color: var(--tv-text-hover) !important;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-download-button:is(:hover, .is-done):not(:disabled),
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-pin.is-pinned { color: var(--tu-accent) !important; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-pin.is-pinned { background: color-mix(in srgb, var(--tu-accent) 14%, transparent) !important; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-close:hover:not(:disabled) {
+  color: #f87171 !important;
+  background: rgb(248 113 113 / 14%) !important;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active :is(
+  .canvas-version-btn,
+  .canvas-tab-download-button,
+  .canvas-tab-inline-rename .desktop-app-document-rename,
+  .canvas-tab-menu-trigger,
+  .canvas-tab-pin,
+  .canvas-tab-close
+):focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--tu-accent) 55%, transparent) !important;
+}
+
+/* wrappers: no chrome of their own, they only carry the 24px slot */
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active :is(.canvas-tab-inline-badge, .canvas-tab-download, .canvas-tab-inline-rename, .canvas-start-date-wrap--tab) {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+/* pin: the colour emoji is replaced by the same line glyph family as the other controls */
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-pin .canvas-tab-pin-glyph { display: block; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-pin:not(.is-pinned) .canvas-tab-pin-glyph { transform: rotate(45deg); }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-pin.is-pinned .canvas-tab-pin-glyph { fill: currentColor; }
+
+/* ---------- Divider: only exists while the cluster is open ---------- */
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-cluster-divider {
+  flex: 0 0 1px;
+  width: 1px;
+  height: 14px;
+  margin: 0 4px 0 3px !important;
+  background: var(--tv-border);
+  opacity: 1 !important;
+}
+.app.theme-dark .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-cluster-divider { background: rgb(255 255 255 / 14%); }
+
+/* the close button always sits flush right, never inside a different gap than the cluster */
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active > button.canvas-tab-close { margin: 0 0 0 2px !important; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active > button.canvas-tab-pin.is-pinned { margin: 0 1px !important; }
+
+/* ---------- Rest / hover: collapse by width (not max-width) so no margin or padding is left behind ---------- */
+@media (hover: hover) {
+  /* rest: every secondary control is 0 wide, 0 margin, invisible and inert */
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active > :is(
+    .canvas-tab-inline-badge,
+    .canvas-tab-download,
+    .canvas-tab-inline-rename,
+    .canvas-tab-menu-trigger,
+    .canvas-tab-pin:not(.is-pinned),
+    .canvas-tab-cluster-divider
+  ) {
+    flex-basis: 0 !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    max-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden;
+    opacity: 0 !important;
+    pointer-events: none;
+    transition: width 180ms var(--tu-ease), flex-basis 180ms var(--tu-ease), max-width 180ms var(--tu-ease), margin 180ms var(--tu-ease), opacity 120ms ease;
+  }
+  /* the buttons inside a collapsed wrapper stay full size; the wrapper clips them */
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active :is(
+    .canvas-version-btn,
+    .canvas-tab-download-button,
+    .canvas-tab-inline-rename .desktop-app-document-rename
+  ) {
+    max-width: none !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+
+  /* open: pointer on the tab, keyboard focus inside it, or anything it opened (history, export menu, options, rename) */
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active:is(:hover, :focus-within, :has([aria-expanded="true"], .canvas-tab-menu-trigger.is-open, .canvas-tab-rename-input)) > :is(
+    .canvas-tab-inline-badge,
+    .canvas-tab-download,
+    .canvas-tab-inline-rename,
+    .canvas-tab-menu-trigger,
+    .canvas-tab-pin:not(.is-pinned)
+  ) {
+    flex-basis: var(--tu-btn) !important;
+    width: var(--tu-btn) !important;
+    min-width: var(--tu-btn) !important;
+    max-width: var(--tu-btn) !important;
+    margin: 0 var(--tu-gap) !important;
+    overflow: visible;
+    opacity: 1 !important;
+    pointer-events: auto;
+  }
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active:is(:hover, :focus-within, :has([aria-expanded="true"], .canvas-tab-menu-trigger.is-open, .canvas-tab-rename-input)) > .canvas-tab-cluster-divider {
+    flex-basis: 1px !important;
+    width: 1px !important;
+    min-width: 1px !important;
+    max-width: 1px !important;
+    margin: 0 4px 0 3px !important;
+    opacity: 1 !important;
+  }
+  /* while renaming, the input needs real room instead of a 24px slot */
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active:has(.canvas-tab-rename-input) > .canvas-tab-inline-rename {
+    flex: 0 1 160px !important;
+    width: 160px !important;
+    min-width: 96px !important;
+    max-width: 200px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active > * { transition-duration: 0ms !important; }
+}
