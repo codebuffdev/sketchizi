@@ -2,7 +2,7 @@
 // the rendered form of its inline Markdown (<strong>, <em>, <a> ...). domToMarkdown() is the reverse mapping, so the
 // stored text is always plain Markdown. Every function guards `document`/`window` so importing this in Node is safe.
 
-import { isColorId, parseInlineNodes, sanitizeUrl } from "./markdownDocModel.js";
+import { fontCss, isColorId, isCustomColor, isFontId, parseInlineNodes, sanitizeUrl } from "./markdownDocModel.js";
 import { imageWidthFromTitle } from "./markdownImages.js";
 
 const ZWSP = "\u200b";
@@ -31,8 +31,10 @@ function nodesToHtml(nodes) {
           : esc(`![${n.alt}](${n.src})`);
       }
       case "color": {
-        const attrs = `${n.tc ? ` data-tc="${n.tc}"` : ""}${n.bg ? ` data-bg="${n.bg}"` : ""}`;
-        return `<span${attrs}>${nodesToHtml(n.children)}</span>`;
+        const attrs = `${n.tc ? ` data-tc="${n.tc}"` : ""}${n.bg ? ` data-bg="${n.bg}"` : ""}${n.ff ? ` data-ff="${n.ff}"` : ""}`;
+        // Named colours are styled by markdown-tab.css; custom #rrggbb values carry their own inline style.
+        const style = [isCustomColor(n.tc) && `color:${n.tc}`, isCustomColor(n.bg) && `background-color:${n.bg}`, n.ff && fontCss(n.ff) && `font-family:${fontCss(n.ff).replace(/"/g, "'")}`].filter(Boolean).join(";");
+        return `<span${attrs}${style ? ` style="${style}"` : ""}>${nodesToHtml(n.children)}</span>`;
       }
       default: return "";
     }
@@ -80,7 +82,8 @@ function walk(node) {
     case "SPAN": {
       const tc = node.getAttribute("data-tc");
       const bg = node.getAttribute("data-bg");
-      const attrs = `${tc && isColorId(tc) ? ` data-tc="${tc}"` : ""}${bg && isColorId(bg) ? ` data-bg="${bg}"` : ""}`;
+      const ff = node.getAttribute("data-ff");
+      const attrs = `${tc && isColorId(tc) ? ` data-tc="${tc}"` : ""}${bg && isColorId(bg) ? ` data-bg="${bg}"` : ""}${ff && isFontId(ff) ? ` data-ff="${ff}"` : ""}`;
       return attrs && inner ? `<span${attrs}>${inner}</span>` : inner;
     }
     case "DIV": case "P": return inner; // stray wrappers from paste are flattened
@@ -300,10 +303,24 @@ export function applyInlineFormat(kind, el, ask = () => null) {
 
 /* ------------------------------------------------------------------ colour */
 
-const isColorSpan = (n) => n.nodeType === 1 && n.tagName === "SPAN" && (n.hasAttribute("data-tc") || n.hasAttribute("data-bg"));
+const isColorSpan = (n) => n.nodeType === 1 && n.tagName === "SPAN" && (n.hasAttribute("data-tc") || n.hasAttribute("data-bg") || n.hasAttribute("data-ff"));
+
+/** Keeps a run's inline style in step with its colour attributes: custom `#rrggbb` values are painted inline, named ones by CSS. */
+function syncColorStyle(span) {
+  const tc = span.getAttribute("data-tc");
+  const bg = span.getAttribute("data-bg");
+  const color = isCustomColor(tc) ? tc : "";
+  const fill = isCustomColor(bg) ? bg : "";
+  const family = fontCss(span.getAttribute("data-ff")) || "";
+  if (color || span.style.color) span.style.color = color;
+  if (fill || span.style.backgroundColor) span.style.backgroundColor = fill;
+  if (family || span.style.fontFamily) span.style.fontFamily = family;
+  if (!span.getAttribute("style")) span.removeAttribute("style");
+}
 
 /** Drops inline elements an edit left empty, and merges the text nodes it split. */
 function tidy(el) {
+  el.querySelectorAll("span[data-tc], span[data-bg], span[data-ff]").forEach(syncColorStyle);
   el.querySelectorAll("span, strong, em, del, b, i, s, u, code, a").forEach((n) => {
     if (!n.textContent.replace(/\u200b/g, "") && !n.querySelector("img")) n.remove();
   });
@@ -332,11 +349,11 @@ function snapToText(el, range) {
 
 /**
  * Colours the selection inside `el` (the whole block when nothing is selected, as Notion does).
- * `tc` / `bg`: a colour id, "default" (explicitly un-coloured) or undefined (leave that part alone).
+ * `tc` / `bg` / `ff`: a colour (or font) id, "default" (explicitly un-coloured) or undefined (leave that part alone).
  * Re-colouring an existing run edits it in place instead of nesting spans. Returns true when it changed the DOM.
  */
-export function applyInlineColor(el, { tc, bg } = {}) {
-  if (!el || (tc === undefined && bg === undefined)) return false;
+export function applyInlineColor(el, { tc, bg, ff } = {}) {
+  if (!el || (tc === undefined && bg === undefined && ff === undefined)) return false;
   const sel = window.getSelection();
   let range = currentRange(el);
   if (!range || range.collapsed) {
@@ -345,7 +362,7 @@ export function applyInlineColor(el, { tc, bg } = {}) {
     range.selectNodeContents(el);
   }
   snapToText(el, range);
-  const wanted = { "data-tc": tc, "data-bg": bg };
+  const wanted = { "data-tc": tc, "data-bg": bg, "data-ff": ff };
   const elementOf = (node) => (node.nodeType === 1 ? node : node.parentElement);
 
   /** Sets / removes the colour attributes on `span`. "default" only needs writing when an outer run would otherwise show through. */
@@ -377,7 +394,7 @@ export function applyInlineColor(el, { tc, bg } = {}) {
   };
 
   // (a) The selection covers a whole existing run: change that run.
-  const host = elementOf(range.commonAncestorContainer)?.closest("span[data-tc], span[data-bg]");
+  const host = elementOf(range.commonAncestorContainer)?.closest("span[data-tc], span[data-bg], span[data-ff]");
   if (host && el.contains(host)) {
     // "Covers the whole run" is judged on its text, so a selection that starts / ends inside the first / last text node still counts.
     const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
@@ -395,9 +412,10 @@ export function applyInlineColor(el, { tc, bg } = {}) {
 
   const frag = range.extractContents();
   // Inside the cut piece, colour runs lose the attribute being replaced; runs left with nothing are unwrapped.
-  frag.querySelectorAll("span[data-tc], span[data-bg]").forEach((span) => {
+  frag.querySelectorAll("span[data-tc], span[data-bg], span[data-ff]").forEach((span) => {
     if (tc !== undefined) span.removeAttribute("data-tc");
     if (bg !== undefined) span.removeAttribute("data-bg");
+    if (ff !== undefined) span.removeAttribute("data-ff");
     if (!isColorSpan(span)) span.replaceWith(...Array.from(span.childNodes));
   });
   const around = elementOf(range.startContainer);

@@ -1,6 +1,6 @@
 import { createElement, memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  MARKDOWN_COLORS, colorById, continueListOnEnter, documentStats, extractOutline, inlineToPlainText, markdownFileName, normalizeMarkdownDoc,
+  MARKDOWN_COLORS, MARKDOWN_FONTS, colorValue, fontCss, continueListOnEnter, documentStats, extractOutline, inlineToPlainText, markdownFileName, normalizeMarkdownDoc,
   parseInlineNodes, parseMarkdownBlocks, sanitizeUrl, slugify, withMarkdownText,
 } from "./markdownDocModel.js";
 import {
@@ -20,6 +20,8 @@ import { getCodeTheme, isItalicToken } from "../canvas/codeBlock/codeSyntaxTheme
 import { HIGHLIGHT_CHAR_LIMIT, codeLanguageFor, highlightLines } from "./codeHighlight.js";
 import { clearMatches, paintMatches, textRangesIn } from "./findDom.js";
 import { wrapIndex } from "./findReplace.js";
+import CustomColor from "./CustomColor.jsx";
+import { fitPopover } from "./popoverFit.js";
 import "./markdown-tab.css";
 
 const SAVE_DEBOUNCE_MS = 400;
@@ -446,9 +448,10 @@ function inlineHtml(nodes) {
       return s ? `<img src="${escapeHtml(s)}" alt="${escapeHtml(n.alt)}"${w ? ` style="width:${w}%"` : ""}>` : "";
     }
     if (n.t === "color") {
-      const color = n.tc && colorById(n.tc)?.text[0];
-      const fill = n.bg && colorById(n.bg)?.bg[0];
-      const style = [color && `color:${color}`, fill && `background:${fill}`].filter(Boolean).join(";");
+      const color = n.tc && colorValue(n.tc, "text");
+      const fill = n.bg && colorValue(n.bg, "bg");
+      const family = n.ff && fontCss(n.ff);
+      const style = [color && `color:${color}`, fill && `background:${fill}`, family && `font-family:${family.replace(/"/g, "'")}`].filter(Boolean).join(";");
       return style ? `<span style="${style}">${inlineHtml(n.children)}</span>` : inlineHtml(n.children);
     }
     return "";
@@ -518,10 +521,15 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
   const [slash, setSlash] = useState(null);
   const [toast, setToast] = useState("");
   const [colorMenu, setColorMenu] = useState(false);
+  const [fontMenu, setFontMenu] = useState(false);
+  const [floatFont, setFloatFont] = useState(false);
   const [allSelected, setAllSelected] = useState(false);
   const [imageDialog, setImageDialog] = useState(null); // { replaceId, error }
   const [imageBusy, setImageBusy] = useState(false);
   const [floatColor, setFloatColor] = useState(false);
+  const [colorFit, setColorFit] = useState({ below: false, maxHeight: null, dx: 0 }); // where the floating colour popover sits so it is never cut off
+  const floatColorWrapRef = useRef(null);
+  const floatColorsRef = useRef(null);
   const [floatBar, setFloatBar] = useState(null); // { x, top, bottom } of the current text selection
   const [findOpen, setFindOpen] = useState(false);
   const [findQ, setFindQ] = useState("");
@@ -993,6 +1001,8 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
   const applyColor = (patch) => {
     setColorMenu(false);
     setFloatColor(false);
+    setFontMenu(false);
+    setFloatFont(false);
     if (allSelRef.current) { apply(colorAllBlocks(blocksRef.current, patch)); return; }
     let el = currentEditable();
     if (!el && activeIdRef.current) {
@@ -1002,7 +1012,26 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
     if (el) applyInlineColor(el, patch); else flash("Click into some text first");
   };
 
-  /* ---- select all: one press selects the whole page, and Delete / typing / cut / paste then act on all of it ---- */
+  /* ---- select all: press 1 selects the block the cursor is in, press 2 selects the whole page; Delete / typing / cut / paste then act on all of it ---- */
+  // Returns true when it selected the current block. Returns false when there is no block to narrow to, or the
+  // block is already fully selected (or empty), so the caller escalates to the whole page.
+  const selectCurrentBlock = () => {
+    const el = currentEditable();
+    if (!el) return false;
+    const sel = window.getSelection();
+    const full = document.createRange();
+    full.selectNodeContents(el);
+    if (full.collapsed) return false;
+    if (sel.rangeCount) {
+      const cur = sel.getRangeAt(0);
+      const coversBlock = cur.compareBoundaryPoints(Range.START_TO_START, full) <= 0 && cur.compareBoundaryPoints(Range.END_TO_END, full) >= 0;
+      if (coversBlock) return false;
+    }
+    sel.removeAllRanges();
+    sel.addRange(full);
+    setSlash(null);
+    return true;
+  };
   const selectEverything = () => {
     const root = rootRef.current;
     if (!root) return;
@@ -1029,10 +1058,16 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
     const mod = e.ctrlKey || e.metaKey;
     const k = String(e.key).toLowerCase();
     if (mod && !e.altKey && !e.shiftKey && k === "a") {
-      if (native) return; // inside a code block / caption / link box the browser selects just that field
+      if (native) {
+        // inside a code block / caption / link box the first press lets the browser select just that field;
+        // once the field is fully selected, the next press widens to the whole page.
+        const full = typeof target.value === "string" && target.selectionStart === 0 && target.selectionEnd === target.value.length;
+        if (!full) return;
+      }
       // The hidden canvas also listens for Ctrl+A (select all shapes) and would swallow it, so claim it here first.
       e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-      selectEverything();
+      if (!native && !allSelRef.current && selectCurrentBlock()) return; // press 1: this block only
+      selectEverything(); // press 2 (block already selected): the whole page
       return;
     }
     if (mod && !e.altKey && !e.shiftKey && (k === "f" || k === "h")) {
@@ -1132,14 +1167,28 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
 
   /* ---- toolbar menus close when you click elsewhere or press Escape ---- */
   useEffect(() => {
-    if (!menu && !colorMenu) return undefined;
-    const close = () => { setMenu(false); setColorMenu(false); };
+    if (!menu && !colorMenu && !fontMenu) return undefined;
+    const close = () => { setMenu(false); setColorMenu(false); setFontMenu(false); };
     const onDown = (e) => { if (!e.target.closest?.("[data-mdt-menu]")) close(); };
     const onKey = (e) => { if (e.key === "Escape") close(); };
     document.addEventListener("mousedown", onDown, true);
     document.addEventListener("keydown", onKey, true);
     return () => { document.removeEventListener("mousedown", onDown, true); document.removeEventListener("keydown", onKey, true); };
-  }, [menu, colorMenu]);
+  }, [menu, colorMenu, fontMenu]);
+
+  /* ---- make sure the web fonts are on hand before a menu previews them ---- */
+  useEffect(() => {
+    if (!fontMenu && !floatFont) return;
+    MARKDOWN_FONTS.forEach((f) => document.fonts?.load(`16px ${f.css.split(",")[0]}`, "Aa").catch(() => {}));
+  }, [fontMenu, floatFont]);
+
+  /* the floating font menu closes on Escape like the colour one */
+  useEffect(() => {
+    if (!floatFont) return undefined;
+    const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setFloatFont(false); } };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [floatFont]);
 
   const convertActive = (spec) => {
     setMenu(false);
@@ -1261,14 +1310,38 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
   }, [findOpen, findQ, findCs, blocks, mode]);
   useEffect(() => clearMatches, []);
 
+  /* ---- keep the floating colour popover on screen: flip it above/below the toolbar, cap its height, nudge it sideways ---- */
+  useLayoutEffect(() => {
+    if (!floatColor || !floatBar) return undefined;
+    const fit = () => {
+      const wrap = floatColorWrapRef.current;
+      const pop = floatColorsRef.current;
+      if (!wrap || !pop) return;
+      const a = wrap.getBoundingClientRect();
+      const next = fitPopover({
+        anchor: { left: a.left, right: a.right, top: a.top, bottom: a.bottom },
+        popup: { width: pop.offsetWidth, height: Math.max(pop.offsetHeight, pop.scrollHeight) },
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+        preferBelow: floatBar.top < 120,
+      });
+      setColorFit((prev) => (prev.below === next.below && prev.maxHeight === next.maxHeight && prev.dx === next.dx ? prev : next));
+    };
+    fit();
+    const pop = floatColorsRef.current;
+    const observer = typeof ResizeObserver === "function" && pop ? new ResizeObserver(fit) : null; // the custom picker grows the popover
+    observer?.observe(pop);
+    window.addEventListener("resize", fit);
+    return () => { observer?.disconnect(); window.removeEventListener("resize", fit); };
+  }, [floatColor, floatBar?.x, floatBar?.top, floatBar?.bottom]);
+
   /* ---- floating format toolbar over a text selection ---- */
   useEffect(() => {
-    if (!active || mode !== "edit") { setFloatBar(null); setFloatColor(false); return undefined; }
+    if (!active || mode !== "edit") { setFloatBar(null); setFloatColor(false); setFloatFont(false); return undefined; }
     let frame = 0;
     const update = () => {
       frame = 0;
       const sel = window.getSelection();
-      if (!sel || !sel.rangeCount || sel.isCollapsed || allSelRef.current) { setFloatBar(null); setFloatColor(false); return; }
+      if (!sel || !sel.rangeCount || sel.isCollapsed || allSelRef.current) { setFloatBar(null); setFloatColor(false); setFloatFont(false); return; }
       const range = sel.getRangeAt(0);
       const node = range.commonAncestorContainer;
       const el = (node.nodeType === 1 ? node : node.parentElement)?.closest('[contenteditable="true"]');
@@ -1432,23 +1505,42 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
           ))}
           <span className="mdt-sep" aria-hidden="true" />
           <div className="mdt-float-colorwrap" data-mdt-menu>
-            <button type="button" className={`mdt-btn mdt-btn-color ${floatColor ? "is-on" : ""}`} onClick={() => setFloatColor((v) => !v)} aria-haspopup="menu" aria-expanded={floatColor} title="Text & background color" aria-label="Text and background color">
+            <button type="button" className={`mdt-btn mdt-btn-color ${floatFont ? "is-on" : ""}`} onClick={() => { setFloatColor(false); setFloatFont((v) => !v); }} aria-haspopup="menu" aria-expanded={floatFont} title="Font" aria-label="Font">
+              <span className="mdt-font-aa">Aa</span><Icon size={10}>{ICONS.chevron}</Icon>
+            </button>
+            {floatFont && (
+              <div role="menu" aria-label="Fonts" className={`mdt-float-colors mdt-float-fonts ${floatBar.top < 200 ? "is-below" : ""}`}>
+                <button type="button" role="menuitem" onClick={() => applyColor({ ff: "default" })}><span>Default</span></button>
+                {MARKDOWN_FONTS.map((f) => (
+                  <button key={f.id} type="button" role="menuitem" onClick={() => applyColor({ ff: f.id })}><span style={{ fontFamily: f.css }}>{f.label}</span></button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="mdt-float-colorwrap" data-mdt-menu ref={floatColorWrapRef}>
+            <button type="button" className={`mdt-btn mdt-btn-color ${floatColor ? "is-on" : ""}`} onClick={() => { setFloatFont(false); setFloatColor((v) => !v); }} aria-haspopup="menu" aria-expanded={floatColor} title="Text & background color" aria-label="Text and background color">
               <Icon size={15}>{ICONS.color}</Icon><Icon size={10}>{ICONS.chevron}</Icon>
             </button>
             {floatColor && (
-              <div className={`mdt-float-colors ${floatBar.top < 120 ? "is-below" : ""}`} role="menu" aria-label="Colors">
+              <div
+                ref={floatColorsRef} role="menu" aria-label="Colors"
+                className={`mdt-float-colors is-fitted ${colorFit.below ? "is-below" : ""}`}
+                style={{ transform: `translateX(calc(-50% + ${colorFit.dx}px))`, ...(colorFit.maxHeight ? { maxHeight: colorFit.maxHeight, overflowY: "auto" } : null) }}
+              >
                 <div className="mdt-color-title">Text</div>
                 <div className="mdt-float-swatches">
                   {[{ id: "default", label: "Default" }, ...MARKDOWN_COLORS].map((c) => (
                     <button key={`t-${c.id}`} type="button" role="menuitem" className="mdt-swatch" data-tc={c.id} title={`Text: ${c.label}`} aria-label={`Text color ${c.label}`} onClick={() => applyColor({ tc: c.id })}>A</button>
                   ))}
                 </div>
+                <CustomColor kind="tc" onApply={(hex) => applyColor({ tc: hex })} />
                 <div className="mdt-color-title">Background</div>
                 <div className="mdt-float-swatches">
                   {[{ id: "default", label: "Default" }, ...MARKDOWN_COLORS].map((c) => (
                     <button key={`b-${c.id}`} type="button" role="menuitem" className="mdt-swatch" data-bg={c.id} title={`Background: ${c.label}`} aria-label={`Background color ${c.label}`} onClick={() => applyColor({ bg: c.id })}>A</button>
                   ))}
                 </div>
+                <CustomColor kind="bg" onApply={(hex) => applyColor({ bg: hex })} />
               </div>
             )}
           </div>
@@ -1510,7 +1602,7 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
           {mode === "edit" ? (
             <>
               <div className="mdt-menu-wrap" data-mdt-menu>
-                <button type="button" className="mdt-btn mdt-btn-text" onMouseDown={keepSelection} onClick={() => { setColorMenu(false); setMenu((v) => !v); }} aria-haspopup="menu" aria-expanded={menu} title="Turn into…">
+                <button type="button" className="mdt-btn mdt-btn-text" onMouseDown={keepSelection} onClick={() => { setColorMenu(false); setFontMenu(false); setMenu((v) => !v); }} aria-haspopup="menu" aria-expanded={menu} title="Turn into…">
                   <span>{activeLabel}</span><Icon size={12}>{ICONS.chevron}</Icon>
                 </button>
                 {menu && (
@@ -1528,7 +1620,22 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
                 <button key={tool.id} type="button" className="mdt-btn" title={tool.label} aria-label={tool.label} onMouseDown={keepSelection} onClick={() => format(tool.id)}><Icon>{tool.icon}</Icon></button>
               ))}
               <div className="mdt-menu-wrap" data-mdt-menu>
-                <button type="button" className="mdt-btn mdt-btn-color" onMouseDown={keepSelection} onClick={() => { setMenu(false); setColorMenu((v) => !v); }} aria-haspopup="menu" aria-expanded={colorMenu} title="Text & background color" aria-label="Text and background color">
+                <button type="button" className="mdt-btn mdt-btn-text mdt-btn-font" onMouseDown={keepSelection} onClick={() => { setMenu(false); setColorMenu(false); setFontMenu((v) => !v); }} aria-haspopup="menu" aria-expanded={fontMenu} title="Font" aria-label="Font">
+                  <span className="mdt-font-aa">Aa</span><Icon size={11}>{ICONS.chevron}</Icon>
+                </button>
+                {fontMenu && (
+                  <div className="mdt-menu mdt-font-menu" role="menu" aria-label="Fonts">
+                    <button type="button" role="menuitem" onMouseDown={keepSelection} onClick={() => applyColor({ ff: "default" })}><span>Default</span></button>
+                    {MARKDOWN_FONTS.map((f) => (
+                      <button key={f.id} type="button" role="menuitem" onMouseDown={keepSelection} onClick={() => applyColor({ ff: f.id })}>
+                        <span style={{ fontFamily: f.css }}>{f.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="mdt-menu-wrap" data-mdt-menu>
+                <button type="button" className="mdt-btn mdt-btn-color" onMouseDown={keepSelection} onClick={() => { setMenu(false); setFontMenu(false); setColorMenu((v) => !v); }} aria-haspopup="menu" aria-expanded={colorMenu} title="Text & background color" aria-label="Text and background color">
                   <Icon>{ICONS.color}</Icon><Icon size={11}>{ICONS.chevron}</Icon>
                 </button>
                 {colorMenu && (
@@ -1539,12 +1646,14 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
                         <span className="mdt-swatch" data-tc={c.id}>A</span><span>{c.label}</span>
                       </button>
                     ))}
+                    <CustomColor kind="tc" onApply={(hex) => applyColor({ tc: hex })} />
                     <div className="mdt-color-title">Background color</div>
                     {[{ id: "default", label: "Default" }, ...MARKDOWN_COLORS].map((c) => (
                       <button key={`b-${c.id}`} type="button" role="menuitem" onMouseDown={keepSelection} onClick={() => applyColor({ bg: c.id })}>
                         <span className="mdt-swatch" data-bg={c.id}>A</span><span>{c.label}</span>
                       </button>
                     ))}
+                    <CustomColor kind="bg" onApply={(hex) => applyColor({ bg: hex })} />
                   </div>
                 )}
               </div>

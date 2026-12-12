@@ -88,21 +88,69 @@ export const MARKDOWN_COLORS = Object.freeze([
 ]);
 const COLOR_IDS = new Set(MARKDOWN_COLORS.map((c) => c.id));
 /** "default" is a real value: it overrides a colour inherited from an outer run. */
-export const isColorId = (id) => id === "default" || COLOR_IDS.has(id);
+/** A custom colour is stored as a plain `#rrggbb` value in the same attribute: `<span data-tc="#ff8800">`. */
+const CUSTOM_COLOR_RE = /^#[0-9a-f]{6}$/i;
+export const isCustomColor = (id) => typeof id === "string" && CUSTOM_COLOR_RE.test(id);
+export const isColorId = (id) => id === "default" || COLOR_IDS.has(id) || isCustomColor(id);
 export const colorById = (id) => MARKDOWN_COLORS.find((c) => c.id === id) || null;
+/** The CSS value for a colour id: `part` is "text" or "bg"; named colours have a [light, dark] pair, custom ones a single value. */
+export const colorValue = (id, part = "text", dark = false) => (isCustomColor(id) ? id.toLowerCase() : colorById(id)?.[part]?.[dark ? 1 : 0] || null);
 
-const COLOR_OPEN_RE = /^<span((?:\s+data-(?:tc|bg)="[a-z]+")+)\s*>/;
-const COLOR_TAG_RE = /<\/?span(?:\s+data-(?:tc|bg)="[a-z]+")*\s*>/g;
+/* ------------------------------------------------------------------ fonts */
+
+/**
+ * Inline fonts share the coloured-run span: `<span data-ff="kalam">text</span>`. The ids match the text dock's font list
+ * (Kalam, Excalifont, Comic Shanns, JetBrains Mono, Handwritten) so a page can use the same faces as the canvas.
+ */
+export const MARKDOWN_FONTS = Object.freeze([
+  { id: "kalam", label: "Kalam", css: '"Kalam", cursive' },
+  { id: "excalifont", label: "Excalifont", css: '"Excalifont", "Virgil", cursive' },
+  { id: "comic-shanns", label: "Comic Shanns", css: '"Comic Shanns", "Comic Sans MS", cursive' },
+  { id: "mono", label: "JetBrains Mono", css: '"JetBrains Mono", ui-monospace, monospace' },
+  { id: "handwritten", label: "Handwritten", css: '"Virgil", "Excalifont", cursive' },
+]);
+const FONT_IDS = new Set(MARKDOWN_FONTS.map((f) => f.id));
+export const isFontId = (id) => id === "default" || FONT_IDS.has(id);
+export const fontById = (id) => MARKDOWN_FONTS.find((f) => f.id === id) || null;
+export const fontCss = (id) => fontById(id)?.css || null;
+
+const COLOR_VALUE = "(?:[a-z]+|#[0-9a-fA-F]{6})";
+const FONT_VALUE = "[a-z]+(?:-[a-z]+)*";
+const RUN_ATTR = `\\s+(?:data-(?:tc|bg)="${COLOR_VALUE}"|data-ff="${FONT_VALUE}")`;
+const COLOR_OPEN_RE = new RegExp(`^<span((?:${RUN_ATTR})+)\\s*>`);
+const COLOR_TAG_RE = new RegExp(`<\\/?span(?:${RUN_ATTR})*\\s*>`, "g");
 export const stripColorTags = (text) => String(text ?? "").replace(COLOR_TAG_RE, "");
 
-/** Reads `data-tc="x" data-bg="y"` into { tc, bg } (unknown names dropped); null when neither survives. */
+/** Reads `data-tc="x" data-bg="y" data-ff="z"` into { tc, bg, ff } (unknown names dropped); null when none survives. */
 function parseColorAttrs(attrs) {
-  const tc = attrs.match(/data-tc="([a-z]+)"/)?.[1];
-  const bg = attrs.match(/data-bg="([a-z]+)"/)?.[1];
+  const lower = (v) => (v && v.startsWith("#") ? v.toLowerCase() : v);
+  const tc = lower(attrs.match(/data-tc="([a-z]+|#[0-9a-fA-F]{6})"/)?.[1]);
+  const bg = lower(attrs.match(/data-bg="([a-z]+|#[0-9a-fA-F]{6})"/)?.[1]);
+  const ff = attrs.match(/data-ff="([a-z]+(?:-[a-z]+)*)"/)?.[1];
   const out = {};
   if (tc && isColorId(tc)) out.tc = tc;
   if (bg && isColorId(bg)) out.bg = bg;
-  return out.tc || out.bg ? out : null;
+  if (ff && isFontId(ff)) out.ff = ff;
+  return out.tc || out.bg || out.ff ? out : null;
+}
+
+/** Removes only the font attribute from every run, dropping runs that carried nothing else (colours survive a font reset). */
+export function stripFontTags(text) {
+  const src = String(text ?? "");
+  const re = new RegExp(`<span((?:${RUN_ATTR})+)\\s*>|<\\/span>`, "g");
+  const stack = [];
+  let out = "";
+  let last = 0;
+  let m;
+  while ((m = re.exec(src))) {
+    out += src.slice(last, m.index);
+    last = m.index + m[0].length;
+    if (m[0] === "</span>") { out += stack.pop() === false ? "" : "</span>"; continue; }
+    const kept = m[1].replace(/\s+data-ff="[^"]*"/g, "");
+    stack.push(Boolean(kept.trim()));
+    out += kept.trim() ? `<span${kept}>` : "";
+  }
+  return out + src.slice(last);
 }
 
 /** Index range of the `</span>` that closes the run whose content starts at `from` (nested spans are counted). */
@@ -122,11 +170,12 @@ function findSpanClose(text, from) {
  * Colours a whole run of inline Markdown. `tc` / `bg`: a colour id, "default" or undefined (leave alone).
  * Picking "default" clears every colour on the run, which is what resetting means in a page editor.
  */
-export function colorMarkdown(md, { tc, bg } = {}) {
-  const text = String(md ?? "");
+export function colorMarkdown(md, { tc, bg, ff } = {}) {
+  let text = String(md ?? "");
   if (!text.trim()) return text;
   if (tc === "default" || bg === "default") return stripColorTags(text);
-  const attrs = [tc && isColorId(tc) ? ` data-tc="${tc}"` : "", bg && isColorId(bg) ? ` data-bg="${bg}"` : ""].join("");
+  if (ff === "default") return stripFontTags(text);
+  const attrs = [tc && isColorId(tc) ? ` data-tc="${tc}"` : "", bg && isColorId(bg) ? ` data-bg="${bg}"` : "", ff && isFontId(ff) ? ` data-ff="${ff}"` : ""].join("");
   return attrs ? `<span${attrs}>${text}</span>` : text;
 }
 

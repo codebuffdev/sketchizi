@@ -371,7 +371,8 @@ test("select-all, colour, image and bottom-bar wiring", async () => {
   const [src, css] = await Promise.all([read("../src/features/markdown/MarkdownTab.jsx"), read("../src/features/markdown/markdown-tab.css")]);
   // Ctrl/Cmd+A is claimed before the hidden canvas can swallow it, then Delete / typing / cut / paste act on the whole page
   assert.match(src, /window\.addEventListener\("keydown", onKeyDown, true\)/);
-  assert.match(src, /stopImmediatePropagation\(\);\s*selectEverything\(\)/);
+  // first press narrows to the current block, the next press (block already selected) selects the whole page
+  assert.match(src, /stopImmediatePropagation\(\);\s*if \(!native && !allSelRef\.current && selectCurrentBlock\(\)\) return;[^\n]*\n\s*selectEverything\(\);/);
   assert.match(src, /live\.cut = /);
   assert.match(src, /live\.paste = /);
   assert.match(src, /is-all-selected/);
