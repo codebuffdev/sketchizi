@@ -1,6 +1,0 @@
-*.log
-.env
-target/
-
-# Local Postgres data from docker compose; never commit or send to the Docker builder
-sketchizi-pgdata/
