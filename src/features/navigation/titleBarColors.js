@@ -7,7 +7,7 @@
  * be the same colour or a seam shows where they meet, so keep these values in step with that file.
  */
 export const TITLE_BAR_COLORS = Object.freeze({
-  dark: "#0d0f13",
+  dark: "#0b0d11",
   light: "#f5f6f8",
 });
 
