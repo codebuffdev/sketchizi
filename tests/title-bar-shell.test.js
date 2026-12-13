@@ -77,3 +77,23 @@ test("the title bar's breadcrumb + \"N Open\" switcher is wired in and only exis
   assert.match(nav, /neighborTabId\(tabs, activeId, 1\)/);
   assert.match(nav, /\{tabs\.length\} Open/, "the pill shows how many tabs are open");
 });
+
+test("opening the utility rail (the \"⋯\") never reflows the title bar: it drops a panel below instead", () => {
+  const css = read("src/styles/window-controls-overlay.css");
+  // The account slot is only released when the rail is not docked at all, never because it was opened.
+  assert.doesNotMatch(css, /:has\(\.desktop-app-header-reveal-handle\.is-expanded\)\) \{ --wco-rail-w: 0px; \}/);
+  assert.match(css, /:has\(\.desktop-app-header-right-rail\.is-hidden:not\(\.is-rail-collapsed\)\) \{ --wco-rail-w: 0px; \}/);
+  // Opened, the header stays on the bar's own row (not pushed below it) ...
+  const opened = css.match(/\.desktop-app-header-right-rail:has\(\.desktop-app-header-reveal-handle\.is-expanded\) \{[^}]*\}/);
+  assert.ok(opened, "an opened-rail rule exists");
+  assert.match(opened[0], /top: var\(--wco-y\) !important/);
+  assert.doesNotMatch(opened[0], /--wco-h\) \+ 8px/);
+  // ... and the utilities sit on a panel that hangs under the bar.
+  assert.match(css, /is-expanded\)::before \{[^}]*top: calc\(var\(--wco-h\) \+ 6px\)/);
+});
+
+test("Esc closes the open utility rail from inside it", () => {
+  const jsx = read("src/components/app/DesktopAppHeader.jsx");
+  assert.match(jsx, /closeOnEscape/);
+  assert.match(jsx, /desktop-app-rail-toggle"\)\?\.focus/);
+});

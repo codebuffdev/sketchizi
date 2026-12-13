@@ -407,6 +407,23 @@ export default function DesktopAppHeader({
     // Once the rail is collapsed, hover/click stickiness no longer applies.
     if (!headerVisible) { railHoverOpenedRef.current = false; railStickyRef.current = false; }
   }, [headerVisible]);
+  // Esc closes the open utility rail while focus is inside it (the toggle keeps focus, so a keyboard user is
+  // never left with a panel they cannot dismiss). Open popovers handle their own Esc first, so skip those.
+  useEffect(() => {
+    if (!headerVisible || headerPinned || typeof document === "undefined") return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const header = headerRef.current;
+      if (!header || !header.contains(document.activeElement)) return;
+      if (header.querySelector('[aria-expanded="true"]:not(.desktop-app-rail-toggle)')) return;
+      railStickyRef.current = false;
+      railHoverOpenedRef.current = false;
+      setHeaderVisible(false);
+      header.querySelector(".desktop-app-rail-toggle")?.focus?.();
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [headerVisible, headerPinned]);
   // Hover-expand is isolated to the "..." toggle. Entering the dock itself or the
   // avatar never opens the rail; once open, moving through the revealed icons keeps
   // it open and moving back onto the avatar collapses it.
