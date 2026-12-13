@@ -392,57 +392,46 @@
   html:root body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) .desktop-app-header-reveal-handle:hover { background: var(--wco-hover) !important; color: var(--wco-text) !important; }
 
   /* ── opened rail: a drop-down panel that hangs from the "⋯" ────────────────────────────────────────────────────
-     Nothing in the bar moves. The header stays pinned to the bar's own row, so the avatar and "⋯" keep their exact
-     slot (row 1 of a two-column grid); every utility lands in one column below, on a floating panel (the ::before)
-     that is anchored under the "⋯" and sits just clear of the bar's bottom line. */
+     Nothing in the bar moves. The header element itself becomes the panel (a plain column that hugs its icons, so
+     there is no spacing to fight with) and sits just under the bar, centred beneath the "⋯". Only the avatar and
+     the "⋯" are lifted out of it and pinned to the exact bar slot they occupy when the rail is closed. */
   html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) {
-    position: fixed !important; top: var(--wco-y) !important; bottom: auto !important; left: auto !important;
-    right: calc(var(--wco-overlay-w) + 6px) !important;
-    display: grid !important; flex-direction: initial !important;
-    grid-template-columns: 28px 32px; grid-template-rows: var(--wco-h); grid-auto-rows: 36px;
-    column-gap: 8px; row-gap: 6px; justify-content: end; align-items: center; justify-items: center; align-content: start;
-    width: var(--wco-rail-w) !important; min-width: 0 !important; max-width: var(--wco-rail-w) !important;
+    position: fixed !important; top: calc(var(--wco-y) + var(--wco-h) + 6px) !important; bottom: auto !important; left: auto !important;
+    right: calc(var(--wco-overlay-w) + 2px) !important;
+    display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: flex-start !important;
+    gap: 6px !important; box-sizing: border-box;
+    width: 40px !important; min-width: 0 !important; max-width: 40px !important;
     height: auto !important; min-height: 0 !important; max-height: none !important;
-    margin: 0 !important; padding: 0 0 10px !important; transform: none !important; translate: none !important;
-    overflow: visible !important; border: 0 !important; border-radius: 0 !important;
-    background: transparent !important; box-shadow: none !important; backdrop-filter: none !important;
-    /* the header box is wider than the panel: let only the real controls and the panel catch the pointer */
-    pointer-events: none !important;
+    margin: 0 !important; padding: 8px 0 !important; transform: none !important; translate: none !important; overflow: visible !important;
+    border: 1px solid var(--wco-field-line) !important; border-radius: 12px !important;
+    background: var(--wco-menu-bg) !important; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35) !important; backdrop-filter: none !important;
+    pointer-events: auto !important;
   }
-  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) :is(.auth-control-root, .desktop-app-header-reveal-handle, .desktop-app-library-toggle, .desktop-app-nav-button, .desktop-app-menu-trigger, .desktop-app-save-status-wrap, .desktop-app-start-collaboration-button, .sketchizi-header-grid, .desktop-app-save-to-cloud-button, .desktop-app-theme-toggle, .properties-toggle, .ai-ask-toggle, .sketchizi-more-tools-header, .desktop-app-search-button, .desktop-app-header-pin-button, .desktop-app-header-action-divider, .desktop-app-chapter-rail, .collaboration-header-status) { pointer-events: auto !important; }
-  /* avatar + "⋯": identical sizes to the closed state, so they do not jump */
-  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) :is(.auth-control-root, .auth-control-root button) {
-    width: 28px !important; height: 28px !important; min-width: 0 !important; min-height: 0 !important; flex: 0 0 28px;
-    margin: 0 !important; border-radius: 50%; box-shadow: none !important; background: transparent !important; border-color: transparent !important;
+  /* avatar + "⋯": same size and same place as the closed state (fixed to the bar row, right-aligned) */
+  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) .auth-control-root {
+    position: fixed !important; z-index: 1;
+    top: calc(var(--wco-y) + (var(--wco-h) - 28px) / 2) !important; right: calc(var(--wco-overlay-w) + 6px + var(--wco-btn) + 8px) !important; left: auto !important; bottom: auto !important;
+    width: 28px !important; height: 28px !important; min-width: 0 !important; min-height: 0 !important; margin: 0 !important;
+  }
+  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) .auth-control-root button {
+    width: 28px !important; height: 28px !important; min-width: 0 !important; min-height: 0 !important; margin: 0 !important;
+    border-radius: 50%; box-shadow: none !important; background: transparent !important; border-color: transparent !important;
   }
   html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) .desktop-app-header-reveal-handle {
+    position: fixed !important; z-index: 1; inset: auto !important;
+    top: calc(var(--wco-y) + (var(--wco-h) - var(--wco-btn)) / 2) !important; right: calc(var(--wco-overlay-w) + 6px) !important;
     width: var(--wco-btn) !important; height: var(--wco-btn) !important; min-width: 0 !important; min-height: 0 !important; max-width: none !important; max-height: none !important;
     margin: 0 !important; border-radius: 7px; box-shadow: none !important;
     background: var(--wco-press) !important; color: var(--wco-text) !important;   /* "pressed": this is what the panel hangs from */
   }
-  /* the panel surface */
-  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded)::before {
-    content: ""; position: absolute; z-index: -1; pointer-events: auto;
-    top: calc(var(--wco-h) + 6px); bottom: 0; right: -2px; width: 40px; box-sizing: border-box;
-    border: 1px solid var(--wco-field-line); border-radius: 12px; background: var(--wco-menu-bg);
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
-  }
-  /* spacer between the bar row and the first utility (was a hairline in the old vertical rail) */
-  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) .desktop-app-rail-divider {
-    display: block !important; grid-column: 1 / -1; width: 100% !important; height: 4px !important; margin: 0 !important; background: none !important; opacity: 0 !important;
-  }
-  /* every utility: one column, centred in the panel under the "⋯" */
-  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) :is(.desktop-app-library-toggle, .desktop-app-nav-button, .desktop-app-menu-trigger, .desktop-app-save-status-wrap, .desktop-app-start-collaboration-button, .sketchizi-header-grid, .desktop-app-save-to-cloud-button, .desktop-app-theme-toggle, .properties-toggle, .ai-ask-toggle, .sketchizi-more-tools-header, .desktop-app-search-button, .desktop-app-header-pin-button, .desktop-app-header-action-divider, .desktop-app-chapter-rail, .collaboration-header-status) {
-    grid-column: 1 / -1; justify-self: end; margin: 0 !important; margin-right: 0 !important;
-  }
-  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) .desktop-app-header-action-divider { margin-right: 8px !important; }
-  /* a short drop-in so the panel reads as coming out of the "⋯" */
+  /* the spacer that separated avatar/"⋯" from the tools is not needed: the panel starts below them */
+  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) .desktop-app-rail-divider { display: none !important; }
+  /* a short drop-in so the tools read as coming out of the "⋯" (the header itself is not animated: its avatar and
+     "⋯" children are fixed to the bar and must not blink) */
   @keyframes wco-rail-drop { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
-  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded)::before,
-  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) :is(.desktop-app-library-toggle, .desktop-app-nav-button, .desktop-app-menu-trigger, .desktop-app-save-status-wrap, .desktop-app-start-collaboration-button, .sketchizi-header-grid, .desktop-app-save-to-cloud-button, .desktop-app-theme-toggle, .properties-toggle, .ai-ask-toggle, .sketchizi-more-tools-header, .desktop-app-search-button, .desktop-app-header-pin-button, .desktop-app-header-action-divider, .desktop-app-chapter-rail, .collaboration-header-status) { animation: wco-rail-drop 160ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) :is(.desktop-app-library-toggle, .desktop-app-nav-button, .desktop-app-save-status-wrap, .desktop-app-start-collaboration-button, .sketchizi-header-grid, .desktop-app-save-to-cloud-button, .desktop-app-theme-toggle, .properties-toggle, .ai-ask-toggle, .sketchizi-more-tools-header, .desktop-app-header-pin-button) { animation: wco-rail-drop 160ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
   @media (prefers-reduced-motion: reduce) {
-    html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded)::before,
-    html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) :is(.desktop-app-library-toggle, .desktop-app-nav-button, .desktop-app-menu-trigger, .desktop-app-save-status-wrap, .desktop-app-start-collaboration-button, .sketchizi-header-grid, .desktop-app-save-to-cloud-button, .desktop-app-theme-toggle, .properties-toggle, .ai-ask-toggle, .sketchizi-more-tools-header, .desktop-app-search-button, .desktop-app-header-pin-button, .desktop-app-header-action-divider, .desktop-app-chapter-rail, .collaboration-header-status) { animation: none; }
+    html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) :is(.desktop-app-library-toggle, .desktop-app-nav-button, .desktop-app-save-status-wrap, .desktop-app-start-collaboration-button, .sketchizi-header-grid, .desktop-app-save-to-cloud-button, .desktop-app-theme-toggle, .properties-toggle, .ai-ask-toggle, .sketchizi-more-tools-header, .desktop-app-header-pin-button) { animation: none; }
   }
 
   /* ── layout v3: breadcrumb left · active tab + [+] centre · tools right ─────────────────────────────────────────

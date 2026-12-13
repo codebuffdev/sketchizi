@@ -83,13 +83,15 @@ test("opening the utility rail (the \"⋯\") never reflows the title bar: it dro
   // The account slot is only released when the rail is not docked at all, never because it was opened.
   assert.doesNotMatch(css, /:has\(\.desktop-app-header-reveal-handle\.is-expanded\)\) \{ --wco-rail-w: 0px; \}/);
   assert.match(css, /:has\(\.desktop-app-header-right-rail\.is-hidden:not\(\.is-rail-collapsed\)\) \{ --wco-rail-w: 0px; \}/);
-  // Opened, the header stays on the bar's own row (not pushed below it) ...
+  // Opened, the header becomes the panel just below the bar ...
   const opened = css.match(/\.desktop-app-header-right-rail:has\(\.desktop-app-header-reveal-handle\.is-expanded\) \{[^}]*\}/);
   assert.ok(opened, "an opened-rail rule exists");
-  assert.match(opened[0], /top: var\(--wco-y\) !important/);
-  assert.doesNotMatch(opened[0], /--wco-h\) \+ 8px/);
-  // ... and the utilities sit on a panel that hangs under the bar.
-  assert.match(css, /is-expanded\)::before \{[^}]*top: calc\(var\(--wco-h\) \+ 6px\)/);
+  assert.match(opened[0], /top: calc\(var\(--wco-y\) \+ var\(--wco-h\) \+ 6px\) !important/);
+  // ... while the "⋯" stays pinned to the bar row.
+  const dots = css.match(/is-expanded\) \.desktop-app-header-reveal-handle \{[^}]*\}/);
+  assert.ok(dots, "the open toggle keeps its own rule");
+  assert.match(dots[0], /position: fixed !important/);
+  assert.match(dots[0], /top: calc\(var\(--wco-y\) \+ \(var\(--wco-h\)/);
 });
 
 test("Esc closes the open utility rail from inside it", () => {
