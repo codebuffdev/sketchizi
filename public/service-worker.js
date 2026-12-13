@@ -1,0 +1,126 @@
+const APP_CACHE = "sketchizi-v1.12.0";
+const ERASER_CACHE = "sketchizi-eraser-icons-v4";
+const LOCAL_ICON_PATH = "/api/eraser-icon";
+
+// The app shell is the page every navigation falls back to when the network is unavailable or too slow.
+// It is stored together with the bundles it references (same cache, same version), so it can never point at
+// files that are gone. It is NOT refreshed from the network on its own: only a new service worker version
+// (the build changes this file on every deployment) replaces it.
+const SHELL_URL = "/";
+const STATIC_ASSETS = ["/manifest.webmanifest", "/favicon.ico", "/sketchizi-favicon.svg", "/sketchizi-icon.svg", "/sketchizi-icon-192.png", "/sketchizi-icon-512.png", "/apple-touch-icon.png"];
+// Injected at build time by scripts/vite-precache-plugin.mjs: { static: [...entry bundles + css + fonts], lazy: [...code-split chunks] }.
+// Empty in development.
+/*PRECACHE:BEGIN*/const PRECACHE = {"static":[],"lazy":[]};/*PRECACHE:END*/
+// A slow connection must not hold the app hostage: after this long the cached shell is shown instead.
+const NAVIGATION_TIMEOUT_MS = 4000;
+
+async function cacheAll(cache, urls) {
+  await Promise.allSettled(urls.map(async (url) => {
+    const response = await fetch(url, { cache: "reload" });
+    if (response.ok) await cache.put(url, response);
+  }));
+}
+
+self.addEventListener("install", (event) => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(APP_CACHE);
+    // The shell is mandatory: without it there is nothing to open offline, so a failure fails the install and retries later.
+    const shell = await fetch(SHELL_URL, { cache: "reload" });
+    // A redirected response cannot answer a navigation request, so it is never stored as the shell.
+    if (!shell.ok || shell.redirected) throw new Error("App shell unavailable");
+    await cache.put(SHELL_URL, shell);
+    // Everything else is best effort: one missing file must not block the install.
+    await cacheAll(cache, [...STATIC_ASSETS, ...PRECACHE.static]);
+    await self.skipWaiting();
+  })());
+});
+
+// Code-split features (studios, diagram engines) are warmed in the background once the app is idle,
+// so they are available offline without making the first install heavy.
+self.addEventListener("message", (event) => {
+  const type = event.data && event.data.type;
+  if (type === "SKIP_WAITING") self.skipWaiting();
+  if (type === "WARM_CACHE") {
+    event.waitUntil(caches.open(APP_CACHE).then((cache) => cacheAll(cache, PRECACHE.lazy)));
+  }
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) => Promise.all(
+      keys
+        .filter((key) => key !== APP_CACHE && key !== ERASER_CACHE)
+        .map((key) => caches.delete(key))
+    )).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  if (event.request.method !== "GET") return;
+  const url = new URL(event.request.url);
+
+  // Personalized APIs must always reach the network. Never cache sessions,
+  // CSRF tokens, workspace projects/diagrams, AI responses, or diagram context.
+  if (url.origin === self.location.origin && [
+    "/api/auth", "/api/ai", "/api/workspace",
+  ].some((prefix) => url.pathname === prefix || url.pathname.startsWith(prefix + "/"))) return;
+
+  if (url.origin === self.location.origin && url.pathname === LOCAL_ICON_PATH) {
+    event.respondWith((async () => {
+      const cache = await caches.open(ERASER_CACHE);
+      const cached = await cache.match(event.request);
+      if (cached) return cached;
+      try {
+        const response = await fetch(event.request);
+        if (response.ok) await cache.put(event.request, response.clone());
+        return response;
+      } catch (error) {
+        const fallback = await cache.match(event.request);
+        if (fallback) return fallback;
+        throw error;
+      }
+    })());
+    return;
+  }
+
+  if (url.origin !== self.location.origin) return;
+
+  // Always fetch document navigations from Cloudflare first so a deployment is picked up immediately. When the network is
+  // down or slower than NAVIGATION_TIMEOUT_MS the cached app shell is served instead, which is what lets an
+  // installed app open offline. The shell is only ever the one stored together with its own bundles (see above).
+  if (event.request.mode === "navigate" || event.request.destination === "document") {
+    event.respondWith((async () => {
+      const cache = await caches.open(APP_CACHE);
+      const shell = await cache.match(SHELL_URL);
+      const network = fetch(event.request);
+      try {
+        if (!shell) return await network;
+        const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("slow")), NAVIGATION_TIMEOUT_MS));
+        return await Promise.race([network, timeout]);
+      } catch (error) {
+        network.catch(() => {});
+        if (shell) return shell;
+        return new Response("Sketchizi is offline. Reconnect and reload.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+      }
+    })());
+    return;
+  }
+
+  // App scripts, styles, and other same-origin assets use network-first so
+  // deployments cannot remain hidden behind a previously cached bundle.
+  // Keep the current response cached for offline fallback only.
+  event.respondWith((async () => {
+    try {
+      const response = await fetch(event.request);
+      if (response?.ok) {
+        const cache = await caches.open(APP_CACHE);
+        await cache.put(event.request, response.clone());
+      }
+      return response;
+    } catch (error) {
+      const cached = await caches.match(event.request);
+      if (cached) return cached;
+      throw error;
+    }
+  })());
+});

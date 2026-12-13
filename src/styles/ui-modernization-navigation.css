@@ -1,0 +1,85 @@
+/* Phase 18: make viewport navigation easier to discover without replacing Excalidraw controls. */
+.app .excalidraw .zoom-actions .Stack_horizontal .sketchizi-fit-content-button {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 34px;
+  width: 34px;
+  min-width: 34px;
+  height: 32px;
+  min-height: 32px;
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--ui-border-soft, rgb(120 128 145 / 22%));
+  border-radius: 0 7px 7px 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, opacity 120ms ease;
+}
+.app .excalidraw .zoom-actions .Stack_horizontal .sketchizi-fit-content-button:hover:not(:disabled) {
+  background: var(--ui-hover, rgb(120 128 145 / 12%));
+  color: var(--ui-accent, var(--accent-bright));
+}
+.app .excalidraw .zoom-actions .Stack_horizontal .sketchizi-fit-content-button:focus-visible {
+  outline: 2px solid var(--ui-accent, var(--accent-bright));
+  outline-offset: 2px;
+}
+.app .excalidraw .zoom-actions .Stack_horizontal .sketchizi-fit-content-button:disabled {
+  opacity: .38;
+  cursor: not-allowed;
+}
+.app .excalidraw .zoom-actions button:disabled,
+.app .excalidraw .undo-redo-buttons button:disabled,
+.app .excalidraw .undo-button:disabled,
+.app .excalidraw .redo-button:disabled,
+.app .excalidraw .undo-button[aria-disabled="true"],
+.app .excalidraw .redo-button[aria-disabled="true"] {
+  opacity: .38;
+  cursor: not-allowed;
+}
+.app .excalidraw .zoom-actions button:not(:disabled):hover,
+.app .excalidraw .undo-redo-buttons button:not(:disabled):hover {
+  filter: brightness(1.04);
+}
+@media (prefers-reduced-motion: reduce) {
+  .app .excalidraw .zoom-actions .Stack_horizontal .sketchizi-fit-content-button { transition: none; }
+}
+
+
+/* Keep only the zoom percentage; Excalidraw 0.18 uses these button class names. */
+.app .excalidraw .zoom-actions .zoom-out-button,
+.app .excalidraw .zoom-actions .zoom-in-button {
+  display: none !important;
+}
+.app .excalidraw .zoom-actions .reset-zoom-button {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: auto !important;
+  min-width: 48px !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  margin: 0 !important;
+  padding: 0 9px !important;
+  border: 1px solid var(--ui-border-soft, rgb(120 128 145 / 28%)) !important;
+  border-radius: 8px !important;
+  background: var(--ui-surface, #fff) !important;
+  color: var(--ui-text, #394253) !important;
+  box-shadow: 0 1px 3px rgb(20 28 44 / 7%);
+  font-size: 11px !important;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650 !important;
+  line-height: 1;
+}
+.app .excalidraw .zoom-actions .reset-zoom-button:hover:not(:disabled) {
+  border-color: var(--ui-accent, var(--accent-bright)) !important;
+  background: var(--ui-hover, #f5f4ff) !important;
+  color: var(--ui-accent, var(--accent-bright)) !important;
+}
+html[data-sketchizi-theme="dark"] .app .excalidraw .zoom-actions .reset-zoom-button {
+  border-color: #3a4353 !important;
+  background: #1b2230 !important;
+  color: #e5eaf3 !important;
+}

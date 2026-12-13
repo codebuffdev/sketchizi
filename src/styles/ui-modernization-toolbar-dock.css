@@ -1,0 +1,4368 @@
+/* UI Modernization 12 — intentional canvas toolbar dock.
+   Presentation only: all native Excalidraw buttons, shortcuts and handlers remain untouched. */
+.app .desktop-canvas-region .excalidraw .App-toolbar-container,
+.app .excalidraw .App-toolbar-container {
+  padding: 0 !important;
+}
+
+.app .desktop-canvas-region .excalidraw .Island.App-toolbar,
+.app .excalidraw .Island.App-toolbar {
+  --sk-toolbar-ink: #e7e9f2;
+  --sk-toolbar-muted: #a8adbd;
+  --sk-toolbar-surface: #1b1e27;
+  --sk-toolbar-border: #353a49;
+  --sk-toolbar-hover: #2a2e3b;
+  --sk-toolbar-active: #356f82;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 62px;
+  padding: 8px 12px !important;
+  border: 1px solid var(--sk-toolbar-border) !important;
+  border-radius: 18px !important;
+  background: linear-gradient(180deg, #232631 0%, var(--sk-toolbar-surface) 100%) !important;
+  box-shadow: 0 18px 44px rgb(0 0 0 / 28%), 0 2px 6px rgb(0 0 0 / 22%), inset 0 1px 0 rgb(255 255 255 / 5%) !important;
+  color: var(--sk-toolbar-ink);
+  backdrop-filter: blur(22px) saturate(135%);
+  -webkit-backdrop-filter: blur(22px) saturate(135%);
+}
+
+.app .desktop-canvas-region .excalidraw .App-toolbar .ToolIcon,
+.app .excalidraw .App-toolbar .ToolIcon {
+  margin: 0 !important;
+}
+
+.app .desktop-canvas-region .excalidraw .App-toolbar .ToolIcon__icon,
+.app .desktop-canvas-region .excalidraw .App-toolbar .dropdown-menu-button,
+.app .excalidraw .App-toolbar .ToolIcon__icon,
+.app .excalidraw .App-toolbar .dropdown-menu-button {
+  width: 42px !important;
+  min-width: 42px !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent !important;
+  border-radius: 12px !important;
+  background: transparent !important;
+  color: var(--sk-toolbar-muted, #a8adbd);
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
+}
+
+.app .desktop-canvas-region .excalidraw .App-toolbar .ToolIcon__icon:hover,
+.app .desktop-canvas-region .excalidraw .App-toolbar .dropdown-menu-button:hover,
+.app .excalidraw .App-toolbar .ToolIcon__icon:hover,
+.app .excalidraw .App-toolbar .dropdown-menu-button:hover {
+  border-color: #454b60 !important;
+  background: var(--sk-toolbar-hover, #2a2e3b) !important;
+  color: #fff !important;
+}
+
+.app .desktop-canvas-region .excalidraw .App-toolbar .ToolIcon.active .ToolIcon__icon,
+.app .desktop-canvas-region .excalidraw .App-toolbar .ToolIcon:has(input:checked) .ToolIcon__icon,
+.app .excalidraw .App-toolbar .ToolIcon.active .ToolIcon__icon,
+.app .excalidraw .App-toolbar .ToolIcon:has(input:checked) .ToolIcon__icon {
+  border-color: #6c9aaa !important;
+  background: linear-gradient(145deg, #477f91, #356779) !important;
+  color: #fff !important;
+  box-shadow: 0 3px 9px rgb(45 101 119 / 24%), inset 0 1px 0 rgb(255 255 255 / 18%) !important;
+}
+
+.app .desktop-canvas-region .excalidraw .App-toolbar .ToolIcon__icon:focus-visible,
+.app .desktop-canvas-region .excalidraw .App-toolbar .dropdown-menu-button:focus-visible,
+.app .excalidraw .App-toolbar .ToolIcon__icon:focus-visible,
+.app .excalidraw .App-toolbar .dropdown-menu-button:focus-visible {
+  outline: 2px solid var(--accent-bright) !important;
+  outline-offset: 2px !important;
+}
+
+.app .desktop-canvas-region .excalidraw .App-toolbar .ToolIcon__keybinding,
+.app .excalidraw .App-toolbar .ToolIcon__keybinding {
+  color: #858b9e;
+  opacity: .9;
+}
+
+.app.theme-dark .desktop-canvas-region .excalidraw .Island.App-toolbar,
+.app.theme-dark .excalidraw .Island.App-toolbar {
+  border-color: #353a49 !important;
+  background: linear-gradient(180deg, #232631 0%, #191c24 100%) !important;
+}
+
+.app.theme-light .desktop-canvas-region .excalidraw .Island.App-toolbar,
+.app.theme-light .excalidraw .Island.App-toolbar {
+  --sk-toolbar-ink: #222638;
+  --sk-toolbar-muted: #626b7d;
+  --sk-toolbar-surface: #fff;
+  --sk-toolbar-border: #dce1eb;
+  --sk-toolbar-hover: #f0efff;
+  border-color: #dce1eb !important;
+  background: linear-gradient(180deg, #fff 0%, #f8f9fc 100%) !important;
+  box-shadow: 0 16px 38px rgb(24 32 56 / 13%), 0 2px 6px rgb(24 32 56 / 7%), inset 0 1px 0 #fff !important;
+}
+
+.app.theme-light .desktop-canvas-region .excalidraw .App-toolbar .ToolIcon.active .ToolIcon__icon,
+.app.theme-light .desktop-canvas-region .excalidraw .App-toolbar .ToolIcon:has(input:checked) .ToolIcon__icon,
+.app.theme-light .excalidraw .App-toolbar .ToolIcon.active .ToolIcon__icon,
+.app.theme-light .excalidraw .App-toolbar .ToolIcon:has(input:checked) .ToolIcon__icon {
+  color: #fff !important;
+}
+
+@media (max-width: 700px) {
+  .app .desktop-canvas-region .excalidraw .Island.App-toolbar,
+  .app .excalidraw .Island.App-toolbar {
+    min-height: 54px;
+    gap: 3px;
+    padding: 6px 8px !important;
+    border-radius: 15px !important;
+  }
+
+  .app .desktop-canvas-region .excalidraw .App-toolbar .ToolIcon__icon,
+  .app .desktop-canvas-region .excalidraw .App-toolbar .dropdown-menu-button,
+  .app .excalidraw .App-toolbar .ToolIcon__icon,
+  .app .excalidraw .App-toolbar .dropdown-menu-button {
+    width: 38px !important;
+    min-width: 38px !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    border-radius: 10px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app .excalidraw .App-toolbar .ToolIcon__icon,
+  .app .excalidraw .App-toolbar .dropdown-menu-button {
+    transition: none !important;
+  }
+}
+
+/* Native-toolbar dock refinements: the inserted grip is the only drag target. */
+.app .excalidraw .App-toolbar[data-sketchizi-dock="true"] {
+  gap: 5px;
+}
+
+.app .excalidraw .App-toolbar .sketchizi-dock-grip {
+  display: inline-flex;
+  flex: 0 0 12px;
+  width: 12px;
+  min-width: 12px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  margin: 0 1px 0 0;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 3px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #777f92;
+  cursor: grab;
+  touch-action: none;
+}
+
+/* The dock is locked by default; the Tools menu explicitly unlocks dragging. */
+.app .excalidraw .App-toolbar-container[data-sketchizi-dock-locked="true"] .sketchizi-dock-grip {
+  cursor: default;
+}
+
+.app .excalidraw .App-toolbar-container[data-sketchizi-dock-locked="true"] .sketchizi-dock-grip:hover {
+  background: transparent;
+  color: #777f92;
+}
+
+.app .excalidraw .App-toolbar .sketchizi-dock-grip:hover {
+  background: rgb(127 135 155 / 13%);
+  color: #c9cde0;
+}
+
+.app .excalidraw .App-toolbar .sketchizi-dock-grip:active {
+  cursor: grabbing;
+}
+
+.app .excalidraw .App-toolbar .sketchizi-dock-grip span {
+  display: block;
+  width: 2px;
+  height: 2px;
+  flex: 0 0 2px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 4px 0 0 currentColor;
+}
+
+.app .excalidraw .App-toolbar .sketchizi-dock-separator {
+  display: inline-block;
+  flex: 0 0 1px;
+  align-self: stretch;
+  width: 1px;
+  min-height: 24px;
+  margin: 0 4px;
+  background: rgb(143 151 173 / 24%);
+}
+
+.app.theme-light .excalidraw .App-toolbar .sketchizi-dock-grip {
+  color: #8b92a3;
+}
+
+.app.theme-light .excalidraw .App-toolbar .sketchizi-dock-grip:hover {
+  color: #555e72;
+  background: #eef0f7;
+}
+
+.app.theme-light .excalidraw .App-toolbar .sketchizi-dock-separator {
+  background: #dfe3ec;
+}
+
+@media (max-width: 760px) {
+  .app .excalidraw .App-toolbar .sketchizi-dock-grip {
+    display: none;
+  }
+
+  .app .excalidraw .App-toolbar .sketchizi-dock-separator {
+    margin-inline: 2px;
+  }
+}
+
+
+/* UI Modernization 14 — resilient dock positioning and mobile reachability. */
+.app .excalidraw .App-toolbar .sketchizi-dock-grip:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  .app .excalidraw .App-toolbar-container {
+    width: min(calc(100vw - 16px), max-content) !important;
+    max-width: calc(100vw - 16px) !important;
+  }
+
+  .app .excalidraw .Island.App-toolbar[data-sketchizi-dock="true"] {
+    box-sizing: border-box;
+    max-width: calc(100vw - 16px) !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    flex-wrap: nowrap !important;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x;
+  }
+
+  .app .excalidraw .Island.App-toolbar[data-sketchizi-dock="true"]::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* UI Modernization 16 — hard reset native button chrome on the compact grip.
+   Excalidraw/global button rules otherwise leave a tall outlined button even
+   when the grip's own background and border are declared transparent. */
+.app .excalidraw .App-toolbar button.sketchizi-dock-grip {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  flex: 0 0 8px !important;
+  width: 8px !important;
+  min-width: 8px !important;
+  max-width: 8px !important;
+  height: 20px !important;
+  min-height: 20px !important;
+  max-height: 20px !important;
+  padding: 0 !important;
+  margin: 0 1px 0 0 !important;
+  border: 0 !important;
+  outline: 0 !important;
+  border-radius: 3px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #777f92 !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: visible !important;
+}
+
+.app .excalidraw .App-toolbar button.sketchizi-dock-grip span {
+  display: block !important;
+  width: 2px !important;
+  min-width: 2px !important;
+  height: 2px !important;
+  min-height: 2px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: currentColor !important;
+  box-shadow: 4px 0 0 currentColor !important;
+}
+
+.app .excalidraw .App-toolbar button.sketchizi-dock-grip:hover {
+  background: rgb(127 135 155 / 10%) !important;
+  color: #c9cde0 !important;
+}
+
+.app.theme-light .excalidraw .App-toolbar button.sketchizi-dock-grip {
+  color: #8b92a3 !important;
+}
+
+.app .excalidraw .App-toolbar button.sketchizi-dock-grip:focus-visible {
+  outline: 2px solid var(--accent-bright) !important;
+  outline-offset: 2px !important;
+}
+
+
+
+/* UI Modernization 14 — edge docking: snap to either side and stack tools vertically. */
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] {
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  width: 62px !important;
+  min-width: 62px !important;
+  min-height: 0 !important;
+  height: max-content !important;
+  max-height: calc(100vh - 16px) !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  flex-wrap: nowrap !important;
+  gap: 5px !important;
+  padding: 10px 8px !important;
+  scrollbar-width: none;
+}
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"]::-webkit-scrollbar { display: none; }
+.app .excalidraw .App-toolbar[data-sketchizi-orientation="vertical"] .sketchizi-dock-separator {
+  flex: 0 0 1px;
+  width: 28px;
+  min-height: 1px;
+  height: 1px;
+  margin: 3px 0;
+}
+.app .excalidraw .App-toolbar[data-sketchizi-orientation="vertical"] .sketchizi-dock-grip {
+  flex: 0 0 24px;
+  width: 24px;
+  min-width: 24px;
+  height: 12px;
+  min-height: 12px;
+  margin: 0 0 2px;
+  flex-direction: row;
+}
+.app .excalidraw .App-toolbar[data-sketchizi-orientation="vertical"] .ToolIcon,
+.app .excalidraw .App-toolbar[data-sketchizi-orientation="vertical"] .ToolIcon__icon,
+.app .excalidraw .App-toolbar[data-sketchizi-orientation="vertical"] .dropdown-menu-button {
+  flex-shrink: 0;
+}
+
+/* UI Modernization 15 — let the vertical dock's parent grow with the toolbar.
+   The native container otherwise retains the horizontal dock's compact box and
+   clips every tool beyond the first row when the toolbar is rotated. */
+.app .excalidraw .App-toolbar-container:has(.App-toolbar[data-sketchizi-orientation="vertical"]) {
+  display: block !important;
+  box-sizing: border-box !important;
+  width: max-content !important;
+  min-width: 0 !important;
+  max-width: 78px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: calc(100vh - 16px) !important;
+  overflow: visible !important;
+  padding: 0 !important;
+}
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] {
+  box-sizing: border-box !important;
+  display: flex !important;
+  width: 62px !important;
+  min-width: 62px !important;
+  max-width: 62px !important;
+  height: max-content !important;
+  min-height: 0 !important;
+  max-height: calc(100vh - 16px) !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+}
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] > * {
+  visibility: visible !important;
+  opacity: 1 !important;
+  flex-shrink: 0 !important;
+}
+
+
+/* UI Modernization 16 — vertical edge dock: reflow Excalidraw's internal tool groups,
+   not just the outer Island. Some Excalidraw versions wrap buttons in horizontal rows. */
+.app .excalidraw .App-toolbar-container:has(.App-toolbar[data-sketchizi-orientation="vertical"]) {
+  position: fixed !important;
+  display: block !important;
+  box-sizing: border-box !important;
+  width: 78px !important;
+  min-width: 78px !important;
+  max-width: 78px !important;
+  height: auto !important;
+  max-height: calc(100dvh - 16px) !important;
+  overflow: visible !important;
+}
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  box-sizing: border-box !important;
+  width: 62px !important;
+  min-width: 62px !important;
+  max-width: 62px !important;
+  height: auto !important;
+  max-height: calc(100dvh - 16px) !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  flex-wrap: nowrap !important;
+}
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] > div:not(.sketchizi-dock-grip),
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] > fieldset,
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] > ul {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 5px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+  flex: 0 0 auto !important;
+}
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] .ToolIcon,
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] .ToolIcon__icon,
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] .dropdown-menu-button,
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] button:not(.sketchizi-dock-grip) {
+  display: inline-flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  flex: 0 0 auto !important;
+  flex-shrink: 0 !important;
+}
+
+/* UI Modernization 20 — edge-aware dock tooltips and consistent interactions.
+   Tooltips are mounted at document.body so vertical-dock overflow never clips them. */
+.app .excalidraw .App-toolbar .ToolIcon__icon,
+.app .excalidraw .App-toolbar .dropdown-menu-button {
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+.app .excalidraw .App-toolbar .ToolIcon__icon:disabled,
+.app .excalidraw .App-toolbar .dropdown-menu-button:disabled {
+  opacity: .38 !important;
+  cursor: not-allowed !important;
+  box-shadow: none !important;
+}
+.app .excalidraw .App-toolbar .ToolIcon__icon:focus-visible,
+.app .excalidraw .App-toolbar .dropdown-menu-button:focus-visible {
+  outline: 2px solid var(--accent-bright) !important;
+  outline-offset: 2px !important;
+  z-index: 2;
+}
+.sketchizi-toolbar-tooltip {
+  position: fixed;
+  z-index: 100000;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 6px 9px;
+  border: 1px solid #3d4252;
+  border-radius: 7px;
+  background: #20232d;
+  color: #f3f4fa;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
+  font: 500 12px/1.35 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 110ms ease;
+}
+.sketchizi-toolbar-tooltip.theme-light {
+  border-color: #d8deea;
+  background: #252938;
+  color: #fff;
+  box-shadow: 0 8px 24px rgb(20 26 44 / 20%);
+}
+.sketchizi-toolbar-tooltip.theme-dark {
+  border-color: #3d4252;
+  background: #20232d;
+  color: #f3f4fa;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app .excalidraw .App-toolbar .ToolIcon__icon,
+  .app .excalidraw .App-toolbar .dropdown-menu-button,
+  .sketchizi-toolbar-tooltip { transition: none !important; }
+}
+
+
+/* Sketchizi quick-access tool: Bucket Fill. */
+.app .desktop-canvas-region .excalidraw .App-toolbar .sketchizi-dock-quick-tool,
+.app .excalidraw .App-toolbar .sketchizi-dock-quick-tool {
+  box-sizing: border-box;
+  width: 34px;
+  min-width: 34px;
+  flex: 0 0 34px;
+  position: relative;
+  height: 34px;
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding: 0;
+  background: transparent;
+  color: var(--sk-toolbar-muted, #a8adbd);
+  font: inherit;
+  font-size: 18px;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.app .desktop-canvas-region .excalidraw .App-toolbar .sketchizi-dock-quick-tool:hover,
+.app .excalidraw .App-toolbar .sketchizi-dock-quick-tool:hover,
+.app .desktop-canvas-region .excalidraw .App-toolbar .sketchizi-dock-quick-tool:focus-visible,
+.app .excalidraw .App-toolbar .sketchizi-dock-quick-tool:focus-visible {
+  border-color: #454b60;
+  background: var(--sk-toolbar-hover, #2a2e3b);
+  color: #fff;
+  outline: none;
+}
+.app .desktop-canvas-region .excalidraw .App-toolbar .sketchizi-dock-quick-tool:focus-visible,
+.app .excalidraw .App-toolbar .sketchizi-dock-quick-tool:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent-bright);
+}
+@media (prefers-reduced-motion: reduce) {
+  .app .desktop-canvas-region .excalidraw .App-toolbar .sketchizi-dock-quick-tool,
+  .app .excalidraw .App-toolbar .sketchizi-dock-quick-tool {
+    transition: none;
+  }
+}
+
+/* Bucket Fill occupies a compact dock group beside native drawing tools. */
+.app .desktop-canvas-region .excalidraw .App-toolbar .sketchizi-dock-quick-tools,
+.app .excalidraw .App-toolbar .sketchizi-dock-quick-tools {
+  display: inline-flex !important;
+  flex: 0 0 auto !important;
+  flex-shrink: 0 !important;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  width: max-content;
+  min-width: max-content;
+  min-height: 34px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  visibility: visible;
+  opacity: 1;
+}
+
+
+/* Compact dock: reduce the overall shell width and tool dimensions without
+   changing the available tools or their keyboard shortcuts. */
+.app .desktop-canvas-region .excalidraw .Island.App-toolbar[data-sketchizi-dock="true"],
+.app .excalidraw .Island.App-toolbar[data-sketchizi-dock="true"] {
+  box-sizing: border-box !important;
+  width: max-content !important;
+  min-width: 0 !important;
+  min-height: 48px !important;
+  padding: 5px 8px !important;
+  gap: 3px !important;
+  border-radius: 14px !important;
+}
+
+.app .desktop-canvas-region .excalidraw .App-toolbar[data-sketchizi-dock="true"] .ToolIcon__icon,
+.app .desktop-canvas-region .excalidraw .App-toolbar[data-sketchizi-dock="true"] .dropdown-menu-button,
+.app .excalidraw .App-toolbar[data-sketchizi-dock="true"] .ToolIcon__icon,
+.app .excalidraw .App-toolbar[data-sketchizi-dock="true"] .dropdown-menu-button {
+  width: 34px !important;
+  min-width: 34px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  border-radius: 9px !important;
+}
+
+.app .excalidraw .App-toolbar[data-sketchizi-dock="true"] .sketchizi-dock-grip {
+  margin-right: 0 !important;
+}
+
+.app .excalidraw .App-toolbar-container {
+  width: max-content !important;
+  min-width: 0 !important;
+  max-width: calc(100vw - 16px) !important;
+}
+
+@media (max-width: 700px) {
+  .app .excalidraw .Island.App-toolbar[data-sketchizi-dock="true"] {
+    min-height: 44px !important;
+    padding: 4px 6px !important;
+    gap: 2px !important;
+  }
+
+  .app .excalidraw .App-toolbar[data-sketchizi-dock="true"] .ToolIcon__icon,
+  .app .excalidraw .App-toolbar[data-sketchizi-dock="true"] .dropdown-menu-button {
+    width: 31px !important;
+    min-width: 31px !important;
+    height: 31px !important;
+    min-height: 31px !important;
+  }
+}
+
+
+/* Compact navigation cluster: zoom and history controls should match the
+   reduced drawing dock rather than retaining Excalidraw's larger defaults. */
+.app .excalidraw .zoom-actions,
+.app .excalidraw .undo-redo-buttons {
+  gap: 3px !important;
+}
+
+.app .excalidraw .zoom-actions button,
+.app .excalidraw .undo-redo-buttons button,
+.app .excalidraw .zoom-actions .ToolIcon__icon,
+.app .excalidraw .undo-redo-buttons .ToolIcon__icon {
+  box-sizing: border-box !important;
+  width: 34px !important;
+  min-width: 34px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 5px !important;
+  border-radius: 9px !important;
+}
+
+.app .excalidraw .zoom-actions .reset-zoom,
+.app .excalidraw .zoom-actions button[aria-label*="zoom"],
+.app .excalidraw .zoom-actions button[title*="zoom"] {
+  min-width: 34px !important;
+}
+
+.app .excalidraw .zoom-actions,
+.app .excalidraw .undo-redo-buttons {
+  min-height: 42px !important;
+  padding: 4px !important;
+  border-radius: 12px !important;
+}
+
+@media (max-width: 700px) {
+  .app .excalidraw .zoom-actions button,
+  .app .excalidraw .undo-redo-buttons button,
+  .app .excalidraw .zoom-actions .ToolIcon__icon,
+  .app .excalidraw .undo-redo-buttons .ToolIcon__icon {
+    width: 31px !important;
+    min-width: 31px !important;
+    height: 31px !important;
+    min-height: 31px !important;
+  }
+}
+
+
+/* Final compactness pass: tighter shell and group spacing, with readable 34px
+   targets and unchanged active/focus states. */
+.app .excalidraw .Island.App-toolbar[data-sketchizi-dock="true"] {
+  min-height: 42px !important;
+  padding: 3px 6px !important;
+  gap: 1px !important;
+}
+
+.app .excalidraw .App-toolbar[data-sketchizi-dock="true"] .ToolIcon,
+.app .excalidraw .App-toolbar[data-sketchizi-dock="true"] .sketchizi-dock-quick-tools {
+  margin-inline: 0 !important;
+}
+
+.app .excalidraw .App-toolbar[data-sketchizi-dock="true"] .sketchizi-dock-separator {
+  margin-inline: 2px !important;
+  min-height: 20px !important;
+}
+
+.app .excalidraw .App-toolbar[data-sketchizi-dock="true"] .sketchizi-dock-grip {
+  height: 18px !important;
+  min-height: 18px !important;
+}
+
+.app .excalidraw .zoom-actions,
+.app .excalidraw .undo-redo-buttons {
+  gap: 2px !important;
+  min-height: 38px !important;
+  padding: 3px !important;
+}
+
+@media (max-width: 700px) {
+  .app .excalidraw .Island.App-toolbar[data-sketchizi-dock="true"] {
+    min-height: 38px !important;
+    padding: 3px 5px !important;
+    gap: 1px !important;
+  }
+}
+
+
+/* Match the dock wrapper to the right-side header rail.
+   Keep all tool controls frameless inside one continuous rectangular surface. */
+.app .desktop-canvas-region .excalidraw .Island.App-toolbar[data-sketchizi-dock="true"],
+.app .excalidraw .Island.App-toolbar[data-sketchizi-dock="true"],
+.app.theme-light .desktop-canvas-region .excalidraw .Island.App-toolbar[data-sketchizi-dock="true"],
+.app.theme-light .excalidraw .Island.App-toolbar[data-sketchizi-dock="true"] {
+  border: 1px solid var(--ui-border, #dfe3eb) !important;
+  border-radius: 12px !important;
+  background: color-mix(in srgb, var(--ui-surface-solid, #fff) 55%, transparent) !important;
+  box-shadow: 0 4px 16px rgb(15 23 42 / 8%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding: 4px 8px !important;
+}
+
+.app.theme-dark .desktop-canvas-region .excalidraw .Island.App-toolbar[data-sketchizi-dock="true"],
+.app.theme-dark .excalidraw .Island.App-toolbar[data-sketchizi-dock="true"] {
+  border-color: rgb(60 68 78 / 65%) !important;
+  background: rgb(32 38 46 / 55%) !important;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 16%) !important;
+}
+
+
+/* Primary Dock: remove descriptive hover hints and keep compact shortcuts
+   visible on the tool buttons at all times. */
+.app .excalidraw .App-toolbar[data-sketchizi-dock="true"] .ToolIcon {
+  position: relative !important;
+}
+.app .excalidraw .App-toolbar[data-sketchizi-dock="true"] .ToolIcon__keybinding {
+  display: block !important;
+  position: absolute !important;
+  right: 2px !important;
+  bottom: 1px !important;
+  z-index: 2 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  font-size: 8px !important;
+  font-weight: 600 !important;
+  line-height: 9px !important;
+  letter-spacing: -0.02em !important;
+  opacity: 0.9 !important;
+  pointer-events: none !important;
+  white-space: nowrap !important;
+}
+
+
+/* Selection styling lives in a compact, canvas-adjacent toolbar instead of
+   requiring the large Properties panel for everyday appearance adjustments. */
+.app .contextual-formatting-toolbar {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  gap: 5px !important;
+  width: max-content !important;
+  max-width: min(760px, calc(100vw - 20px)) !important;
+  min-width: 0 !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  padding: 5px 7px !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  scrollbar-width: thin;
+}
+
+.app .contextual-formatting-toolbar .contextual-formatting-group {
+  display: inline-flex !important;
+  align-items: center !important;
+  flex: 0 0 auto !important;
+  gap: 3px !important;
+  padding-right: 5px !important;
+  border-right: 1px solid rgb(148 163 184 / 22%) !important;
+}
+
+.app .contextual-formatting-toolbar .contextual-formatting-group:last-child {
+  border-right: 0 !important;
+  padding-right: 0 !important;
+}
+
+.app .contextual-formatting-toolbar .contextual-formatting-group > button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 25px !important;
+  min-width: 25px !important;
+  height: 25px !important;
+  min-height: 25px !important;
+  padding: 3px !important;
+  border: 1px solid transparent !important;
+  border-radius: 5px !important;
+  background: transparent !important;
+  color: var(--sk-toolbar-ink, #e7e9f2) !important;
+  font-size: 10px !important;
+  line-height: 1 !important;
+}
+
+.app .contextual-formatting-toolbar .contextual-formatting-group > button:hover,
+.app .contextual-formatting-toolbar .contextual-formatting-group > button.is-selected {
+  background: color-mix(in srgb, var(--accent-bright) 20%, transparent) !important;
+  border-color: color-mix(in srgb, var(--accent-bright) 45%, transparent) !important;
+}
+
+.app .contextual-formatting-toolbar .contextual-opacity label {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  color: var(--sk-toolbar-muted, #a8adbd) !important;
+  font-size: 10px !important;
+}
+
+.app .contextual-formatting-toolbar .contextual-opacity input[type="range"] {
+  width: 64px !important;
+  max-width: 64px !important;
+  accent-color: var(--accent-bright);
+}
+
+.app .contextual-formatting-toolbar .contextual-properties-button {
+  width: auto !important;
+  min-width: 30px !important;
+  gap: 3px !important;
+}
+
+@media (max-width: 700px) {
+  .app .contextual-formatting-toolbar {
+    max-width: calc(100vw - 16px) !important;
+    gap: 3px !important;
+    padding: 4px !important;
+  }
+
+  .app .contextual-formatting-toolbar .contextual-formatting-group > button {
+    width: 24px !important;
+    min-width: 24px !important;
+    height: 24px !important;
+    min-height: 24px !important;
+  }
+}
+
+
+/* Keep Excalidraw's "Scroll back to content" action clear of the compact
+   bottom-centered tool dock. The control remains available above the dock. */
+.app .excalidraw .scroll-back-to-content,
+.app .excalidraw .Island.scroll-back-to-content,
+.app .excalidraw [class*="scroll-back-to-content"] {
+  bottom: calc(var(--sketchizi-dock-clearance, 64px) + env(safe-area-inset-bottom, 0px)) !important;
+  z-index: 20 !important;
+}
+
+@media (max-height: 620px) {
+  .app .excalidraw .scroll-back-to-content,
+  .app .excalidraw .Island.scroll-back-to-content,
+  .app .excalidraw [class*="scroll-back-to-content"] {
+    bottom: calc(var(--sketchizi-dock-clearance, 56px) + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+
+/* Keep contextual controls readable even when the canvas theme class is
+   applied by Excalidraw rather than the outer application wrapper. */
+.app .contextual-formatting-toolbar {
+  box-sizing: border-box !important;
+  min-height: 38px !important;
+  padding: 4px 6px !important;
+  gap: 5px !important;
+  border: 1px solid rgb(127 127 127 / 28%) !important;
+  border-radius: 8px !important;
+  background: var(--contextual-toolbar-surface, rgb(248 249 252 / 96%)) !important;
+  box-shadow: 0 3px 12px rgb(0 0 0 / 12%) !important;
+  color: #20242c !important;
+  isolation: isolate !important;
+}
+
+.app .contextual-formatting-toolbar .contextual-formatting-group {
+  border-right-color: rgb(55 65 81 / 24%) !important;
+}
+
+.app .contextual-formatting-toolbar .contextual-formatting-group > button {
+  flex: 0 0 auto !important;
+  width: 28px !important;
+  min-width: 28px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  color: #20242c !important;
+  font-size: 12px !important;
+  font-weight: 650 !important;
+  opacity: 1 !important;
+}
+
+.app .contextual-formatting-toolbar .contextual-formatting-group > button:hover {
+  background: color-mix(in srgb, var(--accent-primary) 12%, transparent) !important;
+  border-color: color-mix(in srgb, var(--accent-primary) 45%, transparent) !important;
+}
+
+.app .contextual-formatting-toolbar .contextual-formatting-group > button.is-selected,
+.app .contextual-formatting-toolbar .contextual-formatting-group > button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent-primary) 18%, transparent) !important;
+  border-color: var(--accent-primary) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-primary) 22%, transparent) !important;
+}
+
+.app .contextual-formatting-toolbar .contextual-color-swatch {
+  border: 1px solid rgb(31 41 55 / 35%) !important;
+}
+
+.app .contextual-formatting-toolbar .contextual-color-swatch.is-selected,
+.app .contextual-formatting-toolbar .contextual-color-swatch[aria-pressed="true"] {
+  outline: 2px solid var(--accent-primary) !important;
+  outline-offset: 1px !important;
+  border-color: #ffffff !important;
+}
+
+.app .contextual-formatting-toolbar .contextual-opacity label {
+  color: #4b5563 !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+}
+
+.app .contextual-formatting-toolbar .contextual-opacity input[type="range"] {
+  min-width: 54px !important;
+  accent-color: var(--accent-primary) !important;
+}
+
+/* Explicit dark-canvas selectors; avoid depending on a theme class on .app. */
+.app:has(.excalidraw.theme--dark) .contextual-formatting-toolbar,
+.app:has(.excalidraw [class*="theme--dark"]) .contextual-formatting-toolbar,
+.app.theme-dark .contextual-formatting-toolbar,
+.app[data-theme="dark"] .contextual-formatting-toolbar {
+  --contextual-toolbar-surface: rgb(28 31 40 / 98%);
+  color: #f3f4f8 !important;
+  border-color: rgb(226 232 240 / 28%) !important;
+  background: var(--contextual-toolbar-surface) !important;
+  box-shadow: 0 3px 14px rgb(0 0 0 / 35%) !important;
+}
+
+.app:has(.excalidraw.theme--dark) .contextual-formatting-toolbar .contextual-formatting-group > button,
+.app:has(.excalidraw [class*="theme--dark"]) .contextual-formatting-toolbar .contextual-formatting-group > button,
+.app.theme-dark .contextual-formatting-toolbar .contextual-formatting-group > button,
+.app[data-theme="dark"] .contextual-formatting-toolbar .contextual-formatting-group > button {
+  color: #f3f4f8 !important;
+}
+
+.app:has(.excalidraw.theme--dark) .contextual-formatting-toolbar .contextual-formatting-group,
+.app:has(.excalidraw [class*="theme--dark"]) .contextual-formatting-toolbar .contextual-formatting-group,
+.app.theme-dark .contextual-formatting-toolbar .contextual-formatting-group,
+.app[data-theme="dark"] .contextual-formatting-toolbar .contextual-formatting-group {
+  border-right-color: rgb(226 232 240 / 30%) !important;
+}
+
+.app:has(.excalidraw.theme--dark) .contextual-formatting-toolbar .contextual-opacity label,
+.app:has(.excalidraw [class*="theme--dark"]) .contextual-formatting-toolbar .contextual-opacity label,
+.app.theme-dark .contextual-formatting-toolbar .contextual-opacity label,
+.app[data-theme="dark"] .contextual-formatting-toolbar .contextual-opacity label {
+  color: #cbd5e1 !important;
+}
+
+.app .contextual-formatting-toolbar button:focus-visible,
+.app .contextual-formatting-toolbar input:focus-visible {
+  outline: 2px solid var(--accent-bright) !important;
+  outline-offset: 2px !important;
+}
+
+
+/* Preserve the canvas-native, frameless treatment: contrast belongs to each
+   control, not to a surrounding card. */
+.app .contextual-formatting-toolbar {
+  min-height: 38px !important;
+  padding: 3px 4px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+.app .contextual-formatting-toolbar .contextual-formatting-group > button {
+  background: rgb(100 116 139 / 10%) !important;
+  border: 1px solid rgb(71 85 105 / 34%) !important;
+  border-radius: 5px !important;
+}
+
+.app .contextual-formatting-toolbar .contextual-formatting-group > button:hover {
+  background: color-mix(in srgb, var(--accent-primary) 18%, transparent) !important;
+  border-color: var(--accent-primary) !important;
+}
+
+.app .contextual-formatting-toolbar .contextual-formatting-group > button.is-selected,
+.app .contextual-formatting-toolbar .contextual-formatting-group > button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent-primary) 22%, transparent) !important;
+  border-color: var(--accent-primary) !important;
+}
+
+.app:has(.excalidraw.theme--dark) .contextual-formatting-toolbar,
+.app:has(.excalidraw [class*="theme--dark"]) .contextual-formatting-toolbar,
+.app.theme-dark .contextual-formatting-toolbar,
+.app[data-theme="dark"] .contextual-formatting-toolbar {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.app:has(.excalidraw.theme--dark) .contextual-formatting-toolbar .contextual-formatting-group > button,
+.app:has(.excalidraw [class*="theme--dark"]) .contextual-formatting-toolbar .contextual-formatting-group > button,
+.app.theme-dark .contextual-formatting-toolbar .contextual-formatting-group > button,
+.app[data-theme="dark"] .contextual-formatting-toolbar .contextual-formatting-group > button {
+  background: rgb(226 232 240 / 9%) !important;
+  border-color: rgb(226 232 240 / 35%) !important;
+  color: #f8fafc !important;
+}
+
+.app:has(.excalidraw.theme--dark) .contextual-formatting-toolbar .contextual-formatting-group > button:hover,
+.app:has(.excalidraw [class*="theme--dark"]) .contextual-formatting-toolbar .contextual-formatting-group > button:hover,
+.app.theme-dark .contextual-formatting-toolbar .contextual-formatting-group > button:hover,
+.app[data-theme="dark"] .contextual-formatting-toolbar .contextual-formatting-group > button:hover,
+.app:has(.excalidraw.theme--dark) .contextual-formatting-toolbar .contextual-formatting-group > button.is-selected,
+.app:has(.excalidraw [class*="theme--dark"]) .contextual-formatting-toolbar .contextual-formatting-group > button.is-selected,
+.app.theme-dark .contextual-formatting-toolbar .contextual-formatting-group > button.is-selected,
+.app[data-theme="dark"] .contextual-formatting-toolbar .contextual-formatting-group > button.is-selected {
+  background: color-mix(in srgb, var(--accent-bright) 24%, transparent) !important;
+  border-color: var(--accent-bright) !important;
+}
+
+
+/* Color controls must retain their actual swatch colors. Generic button
+   surface rules above intentionally style regular controls, but must never
+   overwrite the background of stroke/fill color choices. */
+.app .contextual-formatting-toolbar .contextual-formatting-group > button.contextual-color-swatch {
+  background: var(--swatch-color, transparent) !important;
+  background-color: var(--swatch-color, transparent) !important;
+  background-image: none !important;
+  border: 1px solid rgb(31 41 55 / 40%) !important;
+  opacity: 1 !important;
+}
+
+.app .contextual-formatting-toolbar .contextual-formatting-group > button.contextual-color-swatch:hover {
+  background: var(--swatch-color, transparent) !important;
+  background-color: var(--swatch-color, transparent) !important;
+  outline: 2px solid color-mix(in srgb, var(--accent-primary) 70%, transparent) !important;
+  outline-offset: 1px !important;
+}
+
+.app .contextual-formatting-toolbar .contextual-formatting-group > button.contextual-color-swatch.is-selected,
+.app .contextual-formatting-toolbar .contextual-formatting-group > button.contextual-color-swatch[aria-pressed="true"] {
+  background: var(--swatch-color, transparent) !important;
+  background-color: var(--swatch-color, transparent) !important;
+  border: 2px solid var(--accent-primary) !important;
+  outline: 1px solid #ffffff !important;
+  outline-offset: 1px !important;
+}
+
+.app .contextual-formatting-toolbar .contextual-formatting-group > button.contextual-color-swatch.is-transparent {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: linear-gradient(135deg, transparent 44%, #dc2626 46%, #dc2626 53%, transparent 55%) !important;
+  color: #20242c !important;
+}
+
+.app:has(.excalidraw.theme--dark) .contextual-formatting-toolbar .contextual-formatting-group > button.contextual-color-swatch,
+.app:has(.excalidraw [class*="theme--dark"]) .contextual-formatting-toolbar .contextual-formatting-group > button.contextual-color-swatch,
+.app.theme-dark .contextual-formatting-toolbar .contextual-formatting-group > button.contextual-color-swatch,
+.app[data-theme="dark"] .contextual-formatting-toolbar .contextual-formatting-group > button.contextual-color-swatch {
+  background: var(--swatch-color, transparent) !important;
+  background-color: var(--swatch-color, transparent) !important;
+  border-color: rgb(226 232 240 / 45%) !important;
+}
+
+.app:has(.excalidraw.theme--dark) .contextual-formatting-toolbar .contextual-formatting-group > button.contextual-color-swatch.is-transparent,
+.app:has(.excalidraw [class*="theme--dark"]) .contextual-formatting-toolbar .contextual-formatting-group > button.contextual-color-swatch.is-transparent,
+.app.theme-dark .contextual-formatting-toolbar .contextual-formatting-group > button.contextual-color-swatch.is-transparent,
+.app[data-theme="dark"] .contextual-formatting-toolbar .contextual-formatting-group > button.contextual-color-swatch.is-transparent {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: linear-gradient(135deg, transparent 44%, #f87171 46%, #f87171 53%, transparent 55%) !important;
+  color: #f8fafc !important;
+}
+
+
+/* Native custom-color picker integrated with the compact swatch row. */
+.app .contextual-formatting-toolbar .contextual-custom-color {
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 28px !important;
+  width: 28px !important;
+  height: 28px !important;
+  border: 1px solid rgb(71 85 105 / 42%) !important;
+  border-radius: 5px !important;
+  background: rgb(100 116 139 / 10%) !important;
+  color: var(--contextual-ink, #20242c) !important;
+  font-size: 22px !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+  overflow: hidden !important;
+}
+
+.app .contextual-formatting-toolbar .contextual-custom-color:hover {
+  background: color-mix(in srgb, var(--accent-primary) 14%, transparent) !important;
+  border-color: var(--accent-primary) !important;
+}
+
+.app .contextual-formatting-toolbar .contextual-custom-color input[type="color"] {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  padding: 0 !important;
+  border: 0 !important;
+  opacity: 0.01 !important;
+  cursor: pointer !important;
+}
+
+.app:has(.excalidraw.theme--dark) .contextual-formatting-toolbar .contextual-custom-color,
+.app:has(.excalidraw [class*="theme--dark"]) .contextual-formatting-toolbar .contextual-custom-color,
+.app.theme-dark .contextual-formatting-toolbar .contextual-custom-color,
+.app[data-theme="dark"] .contextual-formatting-toolbar .contextual-custom-color {
+  color: #f8fafc !important;
+  border-color: rgb(226 232 240 / 35%) !important;
+  background: rgb(226 232 240 / 9%) !important;
+}
+
+
+/* Keep the contextual toolbar inside the visible canvas on narrow windows
+   and browser zoom levels. If all controls cannot fit, scroll the control row. */
+.app .contextual-formatting-toolbar {
+  box-sizing: border-box !important;
+  width: max-content !important;
+  max-width: calc(100vw - 16px) !important;
+  min-width: 0 !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  overscroll-behavior-x: contain !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: rgb(148 163 184 / 55%) transparent !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+}
+
+.app .contextual-formatting-toolbar .contextual-formatting-group {
+  flex: 0 0 auto !important;
+  min-width: max-content !important;
+  flex-wrap: nowrap !important;
+}
+
+.app .contextual-formatting-toolbar .contextual-formatting-group > button,
+.app .contextual-formatting-toolbar .contextual-custom-color {
+  flex-shrink: 0 !important;
+}
+
+.app .contextual-formatting-toolbar::-webkit-scrollbar {
+  height: 4px !important;
+}
+
+.app .contextual-formatting-toolbar::-webkit-scrollbar-thumb {
+  background: rgb(148 163 184 / 55%) !important;
+  border-radius: 999px !important;
+}
+
+@media (max-width: 480px) {
+  .app .contextual-formatting-toolbar {
+    max-width: calc(100vw - 12px) !important;
+  }
+}
+
+
+/* A fixed available-width box prevents the control row's intrinsic width from
+   escaping its containing canvas at high zoom or in narrow browser windows. */
+.app .contextual-formatting-toolbar {
+  box-sizing: border-box !important;
+  width: min(520px, calc(100vw - 16px)) !important;
+  max-width: min(520px, calc(100vw - 16px)) !important;
+  min-width: 0 !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+}
+
+.app .contextual-formatting-toolbar .contextual-formatting-group {
+  flex: 0 0 auto !important;
+  width: max-content !important;
+  min-width: max-content !important;
+}
+
+
+/* Keep Excalidraw's native Scroll back to content action outside the dock. */
+.app .excalidraw .sketchizi-scroll-back-control {
+  position: fixed !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  width: max-content !important;
+  min-width: 148px !important;
+  max-width: none !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  margin: 0 !important;
+  padding: 0 12px !important;
+  white-space: nowrap !important;
+  word-break: keep-all !important;
+  overflow: visible !important;
+  border: 1px solid var(--sk-toolbar-border, rgb(128 128 128 / 25%)) !important;
+  border-radius: 12px !important;
+  background: var(--sk-toolbar-surface, var(--ui-surface, #fff)) !important;
+  color: var(--sk-toolbar-ink, currentColor) !important;
+  box-shadow: 0 8px 20px rgb(0 0 0 / 12%) !important;
+  z-index: 10020 !important;
+}
+.app .excalidraw .sketchizi-scroll-back-control:hover {
+  background: var(--sk-toolbar-hover, rgb(128 128 128 / 12%)) !important;
+}
+.app .excalidraw .sketchizi-scroll-back-control:focus-visible {
+  outline: 2px solid var(--ui-accent, var(--accent-bright)) !important;
+  outline-offset: 2px !important;
+}
+
+
+/* Icon-triggered formatting popovers: the rail stays compact; only one
+   settings group is shown at a time beside it. */
+.app .contextual-formatting-toolbar {
+  position: absolute !important;
+  display: block !important;
+  width: 44px !important;
+  min-width: 44px !important;
+  max-width: 44px !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  isolation: isolate !important;
+}
+.app .contextual-formatting-toolbar .format-icon-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 44px;
+  padding: 6px;
+  border: 1px solid var(--format-rail-border, #dfe3eb);
+  border-radius: 14px;
+  background: var(--format-rail-surface, rgb(255 255 255 / 96%));
+  box-shadow: 0 6px 20px rgb(0 0 0 / 12%);
+  backdrop-filter: blur(12px);
+}
+.app .contextual-formatting-toolbar .format-icon-button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 32px !important;
+  min-width: 32px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 !important;
+  border: 1px solid transparent !important;
+  border-radius: 9px !important;
+  background: transparent !important;
+  color: var(--format-rail-ink, #343946) !important;
+  font: inherit !important;
+  font-size: 16px !important;
+  font-weight: 650 !important;
+  line-height: 1 !important;
+  cursor: pointer;
+}
+.app .contextual-formatting-toolbar .format-icon-button:hover {
+  background: var(--format-rail-hover, #f0f1f6) !important;
+}
+.app .contextual-formatting-toolbar .format-icon-button.is-active,
+.app .contextual-formatting-toolbar .format-icon-button[aria-expanded="true"] {
+  background: #e5e2ff !important;
+  border-color: #c7c0ff !important;
+  color: var(--accent-primary) !important;
+}
+.app .contextual-formatting-toolbar .format-options-popover {
+  position: absolute;
+  top: 0;
+  z-index: 10040;
+  box-sizing: border-box;
+  width: min(320px, calc(100vw - 72px));
+  max-height: min(520px, calc(100vh - 32px));
+  overflow: auto;
+  padding: 14px;
+  border: 1px solid var(--format-popover-border, #e0e4ec);
+  border-radius: 14px;
+  background: var(--format-popover-surface, #fff);
+  color: var(--format-popover-ink, #292d36);
+  box-shadow: 0 12px 34px rgb(0 0 0 / 18%);
+}
+.app .contextual-formatting-toolbar .format-options-popover.side-right {
+  left: calc(100% + 10px);
+  right: auto;
+}
+.app .contextual-formatting-toolbar .format-options-popover.side-left {
+  right: calc(100% + 10px);
+  left: auto;
+}
+.app .contextual-formatting-toolbar .format-popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 0 0 10px;
+  border-bottom: 1px solid var(--format-popover-divider, #eceef3);
+  font-size: 13px;
+}
+.app .contextual-formatting-toolbar .format-popover-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--format-option-surface, #f2f3f7);
+  color: inherit;
+  font-size: 20px;
+  cursor: pointer;
+}
+.app .contextual-formatting-toolbar .format-option-section + .format-option-section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--format-popover-divider, #eceef3);
+}
+.app .contextual-formatting-toolbar .format-option-label {
+  margin: 0 0 8px;
+  color: var(--format-popover-muted, #656b78);
+  font-size: 11px;
+  font-weight: 650;
+}
+.app .contextual-formatting-toolbar .format-sub-label {
+  margin-top: 12px;
+}
+.app .contextual-formatting-toolbar .format-option-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.app .contextual-formatting-toolbar .format-option-swatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  padding: 0;
+  border: 1px solid rgb(31 41 55 / 24%);
+  border-radius: 7px;
+  background: var(--swatch-color, #fff);
+  color: #4b5563;
+  cursor: pointer;
+}
+.app .contextual-formatting-toolbar .format-option-swatch.is-selected {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+  /* var(--accent-primary) halo: follows the color under the caret / highlight in the text editor */
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent-primary) 28%, transparent), 0 0 0 1px var(--accent-primary);
+}
+.app .contextual-formatting-toolbar .format-option-swatch.is-transparent {
+  background: repeating-conic-gradient(#e5e7eb 0% 25%, #fff 0% 50%) 50% / 10px 10px;
+}
+.app .contextual-formatting-toolbar .format-custom-color {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 30px;
+  box-sizing: border-box;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  border: 1px solid #d9dde6;
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--custom-color-value, #7c3aed);
+  color: #fff;
+  cursor: pointer;
+}
+.app .contextual-formatting-toolbar .format-custom-color-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: 17px;
+  line-height: 1;
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 45%);
+  pointer-events: none;
+}
+.app .contextual-formatting-toolbar .format-custom-color input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  opacity: 0;
+  border: 0;
+  cursor: pointer;
+}
+.app .contextual-formatting-toolbar .format-option-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 38px;
+  height: 36px;
+  padding: 0 9px;
+  border: 1px solid var(--format-option-border, #e1e4ec);
+  border-radius: 8px;
+  background: var(--format-option-surface, #f4f5f8);
+  color: var(--format-popover-ink, #292d36);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.app .contextual-formatting-toolbar .format-option-button:hover,
+.app .contextual-formatting-toolbar .format-option-button.is-selected {
+  border-color: var(--accent-bright);
+  background: #e8e5ff;
+  color: var(--accent-primary);
+}
+.app .contextual-formatting-toolbar .format-font-families .format-option-button {
+  min-width: 34px;
+  padding: 0 8px;
+}
+.app .contextual-formatting-toolbar .format-custom-size {
+  margin-top: 10px;
+  color: var(--format-popover-muted, #656b78);
+  font-size: 12px;
+}
+.app .contextual-formatting-toolbar .format-opacity-control {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) 32px;
+  align-items: center;
+  gap: 10px;
+}
+.app .contextual-formatting-toolbar .format-opacity-control input {
+  width: 100%;
+  accent-color: var(--accent-bright);
+}
+.app .contextual-formatting-toolbar .format-more-properties {
+  margin-top: 14px;
+  padding: 8px 10px;
+  border: 1px solid var(--format-option-border, #e1e4ec);
+  border-radius: 8px;
+  background: var(--format-option-surface, #f4f5f8);
+  color: inherit;
+  cursor: pointer;
+}
+.app.theme-dark .contextual-formatting-toolbar,
+.app:has(.excalidraw.theme--dark) .contextual-formatting-toolbar {
+  --format-rail-surface: #20232c;
+  --format-rail-border: #3b4050;
+  --format-rail-ink: #edf0f7;
+  --format-rail-hover: #303544;
+  --format-popover-surface: #20232c;
+  --format-popover-border: #3b4050;
+  --format-popover-ink: #edf0f7;
+  --format-popover-muted: #b0b6c4;
+  --format-popover-divider: #3b4050;
+  --format-option-surface: #2b303d;
+  --format-option-border: #454b5b;
+}
+.app .contextual-formatting-toolbar button:focus-visible,
+.app .contextual-formatting-toolbar input:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+@media (max-width: 700px) {
+  .app .contextual-formatting-toolbar .format-options-popover {
+    width: min(300px, calc(100vw - 64px));
+    max-height: calc(100vh - 24px);
+    padding: 12px;
+  }
+}
+
+
+/* Custom background color and rectangle edge controls in the floating Stroke popover */
+.app .contextual-formatting-toolbar .format-custom-fill-color {
+  margin-left: 2px;
+}
+.app .contextual-formatting-toolbar .format-edge-button {
+  width: 34px;
+  min-width: 34px;
+  padding: 0;
+}
+.app .contextual-formatting-toolbar .format-edge-square,
+.app .contextual-formatting-toolbar .format-edge-rounded {
+  display: block;
+  width: 15px;
+  height: 15px;
+  border: 1.5px solid currentColor;
+  box-sizing: border-box;
+}
+.app .contextual-formatting-toolbar .format-edge-rounded {
+  border-radius: 5px;
+}
+
+
+/* Arrow-specific controls in the floating Stroke popover */
+.app .contextual-formatting-toolbar .format-arrowhead-row {
+  align-items: flex-end;
+  gap: 8px;
+}
+.app .contextual-formatting-toolbar .format-arrowhead-control {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--text-secondary, #aeb4c2);
+  font-size: 11px;
+}
+.app .contextual-formatting-toolbar .format-arrowhead-control select {
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  border: 1px solid var(--border-color, #424653);
+  border-radius: 8px;
+  padding: 5px 7px;
+  background: var(--panel-bg, #292c36);
+  color: var(--text-primary, #f2f3f7);
+  font: inherit;
+}
+
+/* Only expose the dock drag grip while the dock is unlocked. */
+.app .excalidraw .App-toolbar-container[data-sketchizi-dock-locked="true"] .App-toolbar .sketchizi-dock-grip {
+  display: none !important;
+}
+
+.app .excalidraw .App-toolbar-container[data-sketchizi-dock-locked="false"] .App-toolbar .sketchizi-dock-grip {
+  display: inline-flex !important;
+}
+
+
+/* UI Enhancements for Contextual Formatting Dock & Popovers */
+.app .contextual-formatting-toolbar .format-icon-button {
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease !important;
+}
+.app .contextual-formatting-toolbar .format-icon-button:hover {
+  transform: scale(1.05);
+}
+.app .contextual-formatting-toolbar .format-icon-button:active {
+  transform: scale(0.95);
+}
+.app .contextual-formatting-toolbar .format-icon-button.is-active,
+.app .contextual-formatting-toolbar .format-icon-button[aria-expanded="true"] {
+  background: linear-gradient(135deg, #ede9fe 0%, #e0d9ff 100%) !important;
+  border-color: var(--accent-bright) !important;
+  color: var(--accent-primary) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-primary) 40%, transparent), 0 2px 8px color-mix(in srgb, var(--accent-primary) 22%, transparent) !important;
+}
+.app.theme-dark .contextual-formatting-toolbar .format-icon-button.is-active,
+.app.theme-dark .contextual-formatting-toolbar .format-icon-button[aria-expanded="true"] {
+  background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-primary) 100%) !important;
+  border-color: var(--accent-bright) !important;
+  color: #f1eeff !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-bright) 40%, transparent), 0 2px 10px color-mix(in srgb, var(--accent-bright) 30%, transparent) !important;
+}
+.app .contextual-formatting-toolbar .format-options-popover {
+  backdrop-filter: blur(18px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.26), 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+  animation: formatting-popover-enter 0.16s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+@keyframes formatting-popover-enter {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.app .contextual-formatting-toolbar .format-option-swatch {
+  transition: transform 0.15s ease, box-shadow 0.15s ease !important;
+}
+.app .contextual-formatting-toolbar .format-option-swatch {
+  position: relative;
+  filter: none !important;
+  opacity: 1 !important;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease !important;
+}
+.app .contextual-formatting-toolbar .format-option-swatch:hover {
+  transform: scale(1.18) !important;
+  box-shadow: 0 0 0 2px rgb(15 23 42 / 16%) !important;
+  z-index: 2;
+}
+.app .contextual-formatting-toolbar .format-option-swatch.is-selected {
+  box-shadow: 0 0 0 2px var(--format-popover-surface, #fff), 0 0 0 4px var(--accent-bright) !important;
+  transform: scale(1.12) !important;
+  outline: none !important;
+  z-index: 1;
+}
+.app .contextual-formatting-toolbar .format-option-swatch.is-selected:hover { transform: scale(1.18) !important; z-index: 3; }
+.app .contextual-formatting-toolbar .format-custom-color.is-rainbow {
+  background: conic-gradient(from 0deg, #ef4444, #f59e0b, #eab308, #22c55e, #06b6d4, #6366f1, #d946ef, #ef4444);
+}
+.app .contextual-formatting-toolbar .format-option-button {
+  transition: all 0.14s ease !important;
+}
+.app .contextual-formatting-toolbar .format-option-button:hover {
+  transform: translateY(-1px);
+}
+.app .contextual-formatting-toolbar .format-option-button.is-selected {
+  background: #ede9fe !important;
+  border-color: var(--accent-bright) !important;
+  color: var(--accent-primary) !important;
+}
+.app.theme-dark .contextual-formatting-toolbar .format-option-button.is-selected {
+  background: var(--accent-primary) !important;
+  border-color: var(--accent-bright) !important;
+  color: #f1eeff !important;
+}
+
+/* UI/UX Enhancement Suite: Dock Hotkey KBD Badges */
+.sketchizi-dock-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin-left: 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  vertical-align: middle;
+}
+.sketchizi-toolbar-tooltip.theme-light .sketchizi-dock-kbd {
+  border-color: rgba(255, 255, 255, 0.3);
+  border-bottom-color: rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+
+/* UI/UX Enhancement Suite: Font Size dual badges and direct number stepper */
+.app .contextual-formatting-toolbar .format-font-size-grid {
+  display: flex;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.app .contextual-formatting-toolbar .format-size-button {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 42px;
+  padding: 2px 6px;
+  line-height: 1.15;
+}
+.app .contextual-formatting-toolbar .format-size-name {
+  font-weight: 650;
+  font-size: 13px;
+}
+.app .contextual-formatting-toolbar .format-size-sub {
+  font-size: 9.5px;
+  opacity: 0.75;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+}
+.app .contextual-formatting-toolbar .format-custom-size {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.app .contextual-formatting-toolbar .format-size-input-wrapper {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+  border: 1px solid var(--format-option-border, #e1e4ec);
+  border-radius: 6px;
+  background: var(--format-option-surface, #f4f5f8);
+  padding: 0 6px;
+  height: 32px;
+}
+.app.theme-dark .contextual-formatting-toolbar .format-size-input-wrapper {
+  border-color: #3b4050;
+  background: #1b1e27;
+}
+.app .contextual-formatting-toolbar .format-size-input-val {
+  width: 44px;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: right;
+  padding: 0 2px 0 0;
+  outline: none;
+}
+.app .contextual-formatting-toolbar .format-size-input-unit {
+  font-size: 10px;
+  opacity: 0.6;
+  margin-left: 2px;
+  user-select: none;
+}
+
+/* UI/UX Enhancement Suite: Opacity Presets */
+.app .contextual-formatting-toolbar .format-opacity-presets-row {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.app .contextual-formatting-toolbar .format-opacity-preset-btn {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 0 4px;
+}
+
+/* UI/UX Enhancement Suite: Multi-Selection Alignment */
+.app .contextual-formatting-toolbar .format-alignment-section .format-option-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.app .contextual-formatting-toolbar .format-alignment-section .format-option-row:last-child {
+  grid-template-columns: repeat(2, 1fr);
+}
+.app .contextual-formatting-toolbar .format-alignment-section .format-option-button {
+  width: 100%;
+  min-width: 0;
+  font-size: 11px;
+  gap: 4px;
+}
+
+
+/* Keep every native and custom dock control on one shared center line.
+   The compact native controls are 34px; custom quick tools now use the same
+   footprint so their wrapper cannot lift or visually offset the dock row. */
+.app .excalidraw .Island.App-toolbar[data-sketchizi-dock="true"] {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+}
+
+.app .excalidraw .Island.App-toolbar[data-sketchizi-dock="true"] > .ToolIcon,
+.app .excalidraw .Island.App-toolbar[data-sketchizi-dock="true"] > .dropdown-menu-button,
+.app .excalidraw .Island.App-toolbar[data-sketchizi-dock="true"] > .sketchizi-dock-grip,
+.app .excalidraw .Island.App-toolbar[data-sketchizi-dock="true"] > .sketchizi-dock-separator,
+.app .excalidraw .Island.App-toolbar[data-sketchizi-dock="true"] > .sketchizi-dock-quick-tools {
+  align-self: center !important;
+  box-sizing: border-box !important;
+}
+
+.app .excalidraw .Island.App-toolbar[data-sketchizi-dock="true"] .sketchizi-dock-quick-tools {
+  display: inline-flex !important;
+  align-items: center !important;
+  min-height: 34px !important;
+}
+
+.app .excalidraw .Island.App-toolbar[data-sketchizi-dock="true"] .sketchizi-dock-quick-tool {
+  box-sizing: border-box !important;
+  width: 34px !important;
+  min-width: 34px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  flex: 0 0 34px !important;
+  align-self: center !important;
+}
+
+
+/* Match the canvas dock's outer surface to the right-side header rail.
+   Keep all native tool groups frameless inside one continuous container. */
+.app .excalidraw .Island.App-toolbar[data-sketchizi-dock="true"] {
+  border: 1px solid var(--ui-border, #dfe3eb) !important;
+  border-radius: 12px !important;
+  background: color-mix(in srgb, var(--ui-surface-solid, #fff) 55%, transparent) !important;
+  box-shadow: 0 4px 16px rgb(15 23 42 / 8%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding: 4px 8px !important;
+}
+
+.app.theme-dark .excalidraw .Island.App-toolbar[data-sketchizi-dock="true"] {
+  border-color: rgb(60 68 78 / 65%) !important;
+  background: rgb(32 38 46 / 55%) !important;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 16%) !important;
+}
+
+
+/* Keep only the zoom percentage in the bottom-left navigation area.
+   Zoom actions and history remain available through their existing shortcuts. */
+.app .excalidraw .zoom-actions .zoom-out,
+.app .excalidraw .zoom-actions .zoom-in,
+.app .excalidraw .zoom-actions .sketchizi-fit-content-button,
+.app .excalidraw .undo-redo-buttons {
+  display: none !important;
+}
+
+.app .excalidraw .zoom-actions {
+  min-height: 0 !important;
+  height: auto !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.app .excalidraw .zoom-actions .reset-zoom {
+  box-sizing: border-box !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 2px 5px !important;
+  border: 0 !important;
+  border-radius: 5px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+
+/* Grouped dock refinement: separators clarify tool families without
+   introducing nested pills or changing Excalidraw's native control order. */
+.app .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] {
+  --sk-dock-group-divider: rgb(137 151 165 / 34%);
+  column-gap: 5px;
+}
+
+.app .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] > .sketchizi-dock-separator {
+  flex: 0 0 1px;
+  width: 1px;
+  min-height: 22px;
+  align-self: center;
+  margin: 0 6px;
+  border-radius: 1px;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    var(--sk-dock-group-divider) 18%,
+    var(--sk-dock-group-divider) 82%,
+    transparent 100%
+  );
+}
+
+.app.theme-light .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] {
+  --sk-dock-group-divider: rgb(104 119 135 / 30%);
+}
+
+.app.theme-dark .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] {
+  --sk-dock-group-divider: rgb(174 185 201 / 25%);
+}
+
+.app .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] .ToolIcon.active .ToolIcon__icon,
+.app .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] .ToolIcon:has(input:checked) .ToolIcon__icon {
+  border-color: #6c9aaa !important;
+  background: linear-gradient(145deg, #477f91, #356779) !important;
+  box-shadow: 0 3px 9px rgb(45 101 119 / 24%), inset 0 1px 0 rgb(255 255 255 / 18%) !important;
+}
+
+.app.theme-light .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] .ToolIcon.active .ToolIcon__icon,
+.app.theme-light .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] .ToolIcon:has(input:checked) .ToolIcon__icon {
+  color: #fff !important;
+}
+
+@media (max-width: 760px) {
+  .app .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] > .sketchizi-dock-separator {
+    margin-inline: 3px;
+    min-height: 18px;
+  }
+}
+
+
+/* Make the tool families read as separate compact clusters, not one flat row.
+   Each native control remains in place; only its visual surface and group spacing change. */
+.app .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] {
+  --sk-dock-cluster-surface: rgb(104 119 135 / 8%);
+  --sk-dock-cluster-border: rgb(104 119 135 / 13%);
+  column-gap: 0 !important;
+  row-gap: 0 !important;
+}
+
+.app .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] [data-sketchizi-tool-group] {
+  position: relative;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 36px !important;
+  min-width: 36px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  margin: 0 2px !important;
+  border: 1px solid var(--sk-dock-cluster-border) !important;
+  border-radius: 9px !important;
+  background: var(--sk-dock-cluster-surface) !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%) !important;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease !important;
+}
+
+.app .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] [data-sketchizi-tool-group]:hover {
+  background: rgb(104 119 135 / 15%) !important;
+  border-color: rgb(104 119 135 / 28%) !important;
+}
+
+.app .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] [data-sketchizi-tool-group="navigation"] {
+  --sk-dock-cluster-surface: rgb(79 125 139 / 13%);
+  --sk-dock-cluster-border: rgb(79 125 139 / 25%);
+}
+
+.app .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] [data-sketchizi-group-start="true"] {
+  margin-left: 7px !important;
+}
+
+.app .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] > .sketchizi-dock-separator {
+  display: none !important;
+}
+
+.app .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] > .sketchizi-dock-separator + [data-sketchizi-tool-group] {
+  margin-left: 7px !important;
+}
+
+.app .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] [data-sketchizi-tool-group] .ToolIcon__icon {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.app .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] [data-sketchizi-tool-group].active,
+.app .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] [data-sketchizi-tool-group]:has(input:checked) {
+  border-color: #477f91 !important;
+  background: #477f91 !important;
+  box-shadow: 0 2px 7px rgb(45 101 119 / 22%), inset 0 1px 0 rgb(255 255 255 / 20%) !important;
+}
+
+.app .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] [data-sketchizi-tool-group].active .ToolIcon__icon,
+.app .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] [data-sketchizi-tool-group]:has(input:checked) .ToolIcon__icon {
+  color: #fff !important;
+}
+
+.app.theme-dark .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] {
+  --sk-dock-cluster-surface: rgb(255 255 255 / 5%);
+  --sk-dock-cluster-border: rgb(255 255 255 / 9%);
+}
+
+.app.theme-dark .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] [data-sketchizi-tool-group="navigation"] {
+  --sk-dock-cluster-surface: rgb(90 151 169 / 15%);
+  --sk-dock-cluster-border: rgb(90 151 169 / 25%);
+}
+
+@media (max-width: 760px) {
+  .app .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] [data-sketchizi-tool-group] {
+    width: 32px !important;
+    min-width: 32px !important;
+    height: 32px !important;
+    min-height: 32px !important;
+    margin-inline: 1px !important;
+  }
+  .app .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] [data-sketchizi-group-start="true"] {
+    margin-left: 4px !important;
+  }
+}
+
+
+/* Jojo-style contextual tool dock: tool defaults and selected-object controls
+   stay in one compact horizontal strip at the bottom of the canvas. */
+.app .sketchizi-tool-options-dock {
+  position: absolute;
+  z-index: 10045;
+  left: 50%;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  max-width: calc(100% - 112px);
+  min-height: 48px;
+  padding: 6px 10px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid #3a414b;
+  border-radius: 13px;
+  background: rgb(28 32 38 / 96%);
+  box-shadow: 0 8px 26px rgb(0 0 0 / 22%), inset 0 1px 0 rgb(255 255 255 / 5%);
+  color: #e7e9ed;
+  transform: translateX(-50%);
+  scrollbar-width: none;
+  backdrop-filter: blur(16px);
+}
+.app .sketchizi-tool-options-dock::-webkit-scrollbar { display: none; }
+.app .sk-tool-dock-context {
+  flex: 0 0 auto;
+  padding: 0 7px 0 2px;
+  color: #aeb5bf;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: .035em;
+  white-space: nowrap;
+}
+.app .sk-tool-dock-group {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding-left: 8px;
+  border-left: 1px solid #414852;
+}
+.app .sk-tool-option-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 27px;
+  height: 28px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #c6ccd4;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.app .sk-tool-option-button:hover { background: #343b44; color: #fff; }
+.app .sk-tool-option-button.is-active {
+  border-color: #68727d;
+  background: #414a54;
+  color: #fff;
+}
+.app .sk-tool-color-dot {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  padding: 0;
+  border: 2px solid #6a737d;
+  border-radius: 50%;
+  background: var(--tool-color);
+  cursor: pointer;
+}
+.app .sk-tool-color-dot.is-active { outline: 2px solid #e5e9ee; outline-offset: 2px; }
+.app .sk-tool-color-control {
+  position: relative;
+  display: inline-flex;
+  width: 25px;
+  height: 25px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid #5a636e;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.app .sk-tool-color-swatch { width: 15px; height: 15px; border: 1px solid #aeb5bf; border-radius: 4px; color: #e7e9ed; font-size: 12px; text-align: center; line-height: 14px; }
+.app .sk-tool-color-control input { position: absolute; inset: -5px; width: 35px; height: 35px; opacity: 0; cursor: pointer; }
+.app .sketchizi-tool-options-dock select {
+  height: 28px;
+  max-width: 118px;
+  padding: 0 6px;
+  border: 1px solid #4a535e;
+  border-radius: 7px;
+  background: #252b32;
+  color: #dce1e7;
+  font-size: 11px;
+}
+
+/* Icon-first contextual selectors: the native select remains the interactive
+   and accessible control while its visible face is a compact SVG preview. */
+.app .sketchizi-tool-options-dock .sk-tool-icon-select {
+  position: relative;
+  display: inline-flex;
+  width: 34px;
+  min-width: 34px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #d5dbe2;
+  cursor: pointer;
+}
+.app .sketchizi-tool-options-dock .sk-tool-icon-select:hover,
+.app .sketchizi-tool-options-dock .sk-tool-icon-select:focus-within {
+  border-color: #59636e;
+  background: #343b44;
+  color: #fff;
+}
+.app .sk-tool-icon-select-preview {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.app .sk-tool-icon-select-preview svg {
+  width: 19px;
+  height: 19px;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.app .sk-tool-icon-select-chevron {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: .72;
+  pointer-events: none;
+}
+.app .sketchizi-tool-options-dock .sk-tool-icon-select select {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  opacity: 0;
+  cursor: pointer;
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-icon-select {
+  color: #39434d;
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-icon-select:hover,
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-icon-select:focus-within {
+  border-color: #c4ccd4;
+  background: #e9edf1;
+  color: #202830;
+}
+@media (max-width: 760px) {
+  .app .sketchizi-tool-options-dock .sk-tool-icon-select {
+    width: 31px;
+    min-width: 31px;
+    height: 28px;
+  }
+  .app .sk-tool-icon-select-preview,
+  .app .sk-tool-icon-select-preview svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+.app .sketchizi-tool-options-dock input[type="range"] { width: 76px; accent-color: #aeb7c1; }
+.app .sk-tool-dock-opacity-value { min-width: 31px; color: #b8c0c9; font-size: 10px; text-align: right; }
+.app .excalidraw .App-menu__left { display: none !important; }
+@media (max-width: 760px) {
+  .app .sketchizi-tool-options-dock { bottom: 10px; max-width: calc(100% - 82px); gap: 5px; padding: 5px 7px; }
+  .app .sk-tool-dock-context { display: none; }
+  .app .sk-tool-dock-group { padding-left: 5px; gap: 3px; }
+}
+
+/* Contextual dock polish — neutral, theme-aware, and deliberately compact. */
+.app .sketchizi-tool-options-dock {
+  --sk-options-surface: rgb(27 30 35 / 97%);
+  --sk-options-border: #414750;
+  --sk-options-ink: #e6e9ed;
+  --sk-options-muted: #a7afb9;
+  --sk-options-hover: #363d46;
+  --sk-options-selected: #4a535e;
+  min-height: 46px;
+  gap: 6px;
+  padding: 5px 9px;
+  border-color: var(--sk-options-border);
+  border-radius: 12px;
+  background: var(--sk-options-surface);
+  color: var(--sk-options-ink);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 28%), 0 2px 5px rgb(0 0 0 / 18%), inset 0 1px 0 rgb(255 255 255 / 6%);
+  backdrop-filter: blur(20px) saturate(115%);
+  -webkit-backdrop-filter: blur(20px) saturate(115%);
+}
+
+.app .sk-tool-dock-context {
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
+  margin-right: 1px;
+  padding: 0 9px;
+  border: 1px solid rgb(255 255 255 / 8%);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 5%);
+  color: #d7dce2;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+}
+
+.app .sk-tool-dock-group {
+  min-height: 28px;
+  gap: 4px;
+  padding-left: 8px;
+  border-left-color: rgb(255 255 255 / 12%);
+}
+
+.app .sk-tool-option-button {
+  min-width: 28px;
+  height: 28px;
+  padding-inline: 7px;
+  border-color: transparent;
+  border-radius: 8px;
+  color: var(--sk-options-muted);
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.app .sk-tool-option-button:hover {
+  border-color: rgb(255 255 255 / 10%);
+  background: var(--sk-options-hover);
+  color: #fff;
+}
+
+.app .sk-tool-option-button.is-active {
+  border-color: #737d88;
+  background: var(--sk-options-selected);
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 9%);
+}
+
+.app .sk-tool-option-button:focus-visible,
+.app .sk-tool-color-dot:focus-visible,
+.app .sk-tool-color-control:focus-within,
+.app .sketchizi-tool-options-dock select:focus-visible,
+.app .sketchizi-tool-options-dock input:focus-visible {
+  outline: 2px solid #aeb7c1;
+  outline-offset: 2px;
+}
+
+.app .sk-tool-color-dot {
+  width: 18px;
+  height: 18px;
+  flex-basis: 18px;
+  border: 1px solid rgb(255 255 255 / 34%);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 22%);
+}
+
+.app .sk-tool-color-dot.is-active {
+  outline: 2px solid #e5e9ee;
+  outline-offset: 2px;
+}
+
+.app .sk-tool-color-control {
+  width: 27px;
+  height: 27px;
+  border-color: #606a75;
+  border-radius: 8px;
+  background: #30363e;
+}
+
+.app .sketchizi-tool-options-dock select {
+  min-width: 74px;
+  height: 28px;
+  padding: 0 22px 0 8px;
+  border-color: #505963;
+  border-radius: 8px;
+  background-color: #292f36;
+  color: #e1e5e9;
+  font-size: 11px;
+}
+
+.app .sketchizi-tool-options-dock input[type="range"] {
+  width: 82px;
+  accent-color: #b7c0c9;
+  cursor: ew-resize;
+}
+
+.app .sk-tool-dock-opacity-value {
+  color: #c3cad2;
+  font-variant-numeric: tabular-nums;
+}
+
+.app.theme-light .sketchizi-tool-options-dock {
+  --sk-options-surface: rgb(250 251 252 / 97%);
+  --sk-options-border: #d7dce2;
+  --sk-options-ink: #252b32;
+  --sk-options-muted: #59636e;
+  --sk-options-hover: #e9edf1;
+  --sk-options-selected: #dce2e8;
+  box-shadow: 0 10px 28px rgb(25 32 40 / 13%), 0 2px 5px rgb(25 32 40 / 7%), inset 0 1px 0 #fff;
+}
+
+.app.theme-light .sk-tool-dock-context {
+  border-color: #e0e4e8;
+  background: #f0f2f4;
+  color: #414a54;
+}
+
+.app.theme-light .sk-tool-dock-group {
+  border-left-color: #dce1e6;
+}
+
+.app.theme-light .sk-tool-option-button {
+  color: #59636e;
+}
+
+.app.theme-light .sk-tool-option-button:hover {
+  border-color: #d7dde3;
+  background: #e9edf1;
+  color: #20262d;
+}
+
+.app.theme-light .sk-tool-option-button.is-active {
+  border-color: #aeb7c1;
+  background: #dce2e8;
+  color: #20262d;
+  box-shadow: inset 0 1px 0 #fff;
+}
+
+.app.theme-light .sk-tool-color-dot {
+  border-color: rgb(32 38 45 / 28%);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 80%);
+}
+
+.app.theme-light .sk-tool-color-dot.is-active {
+  outline-color: #3b444e;
+}
+
+.app.theme-light .sk-tool-color-control {
+  border-color: #c5ccd3;
+  background: #f2f4f6;
+}
+
+.app.theme-light .sk-tool-color-swatch {
+  border-color: #68727d;
+  color: #303943;
+}
+
+.app.theme-light .sketchizi-tool-options-dock select {
+  border-color: #cbd2d9;
+  background-color: #f5f6f8;
+  color: #303943;
+}
+
+.app.theme-light .sk-tool-dock-opacity-value {
+  color: #59636e;
+}
+
+@media (max-width: 760px) {
+  .app .sketchizi-tool-options-dock {
+    left: 50%;
+    bottom: 9px;
+    max-width: calc(100% - 76px);
+    min-height: 42px;
+    gap: 4px;
+    padding: 4px 6px;
+  }
+  .app .sk-tool-dock-context {
+    display: none;
+  }
+  .app .sk-tool-dock-group {
+    min-height: 26px;
+    gap: 3px;
+    padding-left: 5px;
+  }
+  .app .sk-tool-option-button {
+    min-width: 26px;
+    height: 26px;
+    padding-inline: 5px;
+  }
+  .app .sketchizi-tool-options-dock select {
+    max-width: 100px;
+    min-width: 64px;
+    height: 26px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app .sk-tool-option-button {
+    transition: none;
+  }
+}
+
+/* Keep the primary tool dock visually aligned with the neutral contextual dock. */
+.app .desktop-canvas-region .excalidraw .Island.App-toolbar,
+.app .excalidraw .Island.App-toolbar {
+  --sk-toolbar-muted: #aeb5be;
+  --sk-toolbar-hover: #343a42;
+  --sk-toolbar-active: #59616b;
+}
+
+.app .desktop-canvas-region .excalidraw .App-toolbar .ToolIcon__icon:hover,
+.app .desktop-canvas-region .excalidraw .App-toolbar .dropdown-menu-button:hover,
+.app .excalidraw .App-toolbar .ToolIcon__icon:hover,
+.app .excalidraw .App-toolbar .dropdown-menu-button:hover {
+  border-color: #59616b !important;
+  background: #343a42 !important;
+  color: #fff !important;
+}
+
+.app .desktop-canvas-region .excalidraw .App-toolbar .ToolIcon.active .ToolIcon__icon,
+.app .desktop-canvas-region .excalidraw .App-toolbar .ToolIcon:has(input:checked) .ToolIcon__icon,
+.app .excalidraw .App-toolbar .ToolIcon.active .ToolIcon__icon,
+.app .excalidraw .App-toolbar .ToolIcon:has(input:checked) .ToolIcon__icon {
+  border-color: #747e89 !important;
+  background: linear-gradient(145deg, #626b76, #4a535e) !important;
+  color: #fff !important;
+  box-shadow: 0 3px 9px rgb(0 0 0 / 22%), inset 0 1px 0 rgb(255 255 255 / 13%) !important;
+}
+
+.app .desktop-canvas-region .excalidraw .App-toolbar .ToolIcon__icon:focus-visible,
+.app .desktop-canvas-region .excalidraw .App-toolbar .dropdown-menu-button:focus-visible,
+.app .excalidraw .App-toolbar .ToolIcon__icon:focus-visible,
+.app .excalidraw .App-toolbar .dropdown-menu-button:focus-visible {
+  outline: 2px solid #c0c7cf !important;
+  outline-offset: 2px !important;
+}
+
+.app .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] [data-sketchizi-tool-group="navigation"] {
+  --sk-dock-cluster-surface: rgb(255 255 255 / 5%);
+  --sk-dock-cluster-border: rgb(255 255 255 / 10%);
+}
+
+.app.theme-light .desktop-canvas-region .excalidraw .Island.App-toolbar,
+.app.theme-light .excalidraw .Island.App-toolbar {
+  --sk-toolbar-muted: #626b75;
+  --sk-toolbar-hover: #e9edf1;
+  --sk-toolbar-active: #59616b;
+}
+
+.app.theme-light .desktop-canvas-region .excalidraw .App-toolbar .ToolIcon__icon:hover,
+.app.theme-light .desktop-canvas-region .excalidraw .App-toolbar .dropdown-menu-button:hover,
+.app.theme-light .excalidraw .App-toolbar .ToolIcon__icon:hover,
+.app.theme-light .excalidraw .App-toolbar .dropdown-menu-button:hover {
+  border-color: #cbd2d9 !important;
+  background: #e9edf1 !important;
+  color: #252b32 !important;
+}
+
+.app.theme-light .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] [data-sketchizi-tool-group="navigation"] {
+  --sk-dock-cluster-surface: rgb(32 38 45 / 5%);
+  --sk-dock-cluster-border: rgb(32 38 45 / 10%);
+}
+
+.app .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] [data-sketchizi-tool-group].active,
+.app .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] [data-sketchizi-tool-group]:has(input:checked) {
+  border-color: #747e89 !important;
+  background: #59616b !important;
+  box-shadow: 0 2px 7px rgb(0 0 0 / 20%), inset 0 1px 0 rgb(255 255 255 / 12%) !important;
+}
+
+.app.theme-light .desktop-canvas-region .excalidraw .App-toolbar .ToolIcon.active .ToolIcon__icon,
+.app.theme-light .desktop-canvas-region .excalidraw .App-toolbar .ToolIcon:has(input:checked) .ToolIcon__icon,
+.app.theme-light .excalidraw .App-toolbar .ToolIcon.active .ToolIcon__icon,
+.app.theme-light .excalidraw .App-toolbar .ToolIcon:has(input:checked) .ToolIcon__icon {
+  border-color: #747e89 !important;
+  background: linear-gradient(145deg, #626b76, #4a535e) !important;
+  color: #fff !important;
+  box-shadow: 0 3px 9px rgb(0 0 0 / 18%), inset 0 1px 0 rgb(255 255 255 / 14%) !important;
+}
+
+.app.theme-light .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] [data-sketchizi-tool-group].active,
+.app.theme-light .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] [data-sketchizi-tool-group]:has(input:checked) {
+  border-color: #aeb7c1 !important;
+  background: #dce2e8 !important;
+  box-shadow: inset 0 1px 0 #fff !important;
+}
+
+.app.theme-light .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] [data-sketchizi-tool-group].active .ToolIcon__icon,
+.app.theme-light .excalidraw .App-toolbar[data-sketchizi-dock-layout="grouped"] [data-sketchizi-tool-group]:has(input:checked) .ToolIcon__icon {
+  color: #252b32 !important;
+}
+
+/* The contextual dock identifies its active tool visually, not with a text label. */
+.app .sketchizi-tool-options-dock .sk-tool-dock-context { display: inline-flex; }
+
+.app .sketchizi-tool-options-dock .sk-tool-dock-context {
+  box-sizing: border-box;
+  width: 30px;
+  min-width: 30px;
+  height: 28px;
+  min-height: 28px;
+  justify-content: center;
+  margin: 0 2px 0 0;
+  padding: 0;
+  border: 1px solid var(--sk-options-border, #414750);
+  border-radius: 8px;
+  background: var(--sk-options-hover, #363d46);
+  color: var(--sk-options-ink, #e6e9ed);
+  text-transform: none;
+}
+
+.app .sketchizi-tool-options-dock .sk-tool-dock-shape-icon {
+  display: block;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+}
+
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-dock-context {
+  border-color: #d7dce2;
+  background: #e9edf1;
+  color: #303943;
+}
+
+
+
+/* Stroke widths are communicated by line weight, not numeric labels. */
+.app .sk-tool-stroke-width-icon {
+  display: block;
+  width: 20px;
+  height: 20px;
+  overflow: visible;
+}
+
+/* Primary Dock density pass: remove shell and group whitespace without
+   shrinking the 34px tool targets or changing the bottom contextual dock. */
+.app .excalidraw .App-toolbar-container:has(.App-toolbar[data-sketchizi-orientation="vertical"]) {
+  width: 48px !important;
+  min-width: 48px !important;
+  max-width: 48px !important;
+}
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] {
+  box-sizing: border-box !important;
+  width: 44px !important;
+  min-width: 44px !important;
+  max-width: 44px !important;
+  gap: 2px !important;
+  padding: 3px !important;
+}
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] [data-sketchizi-tool-group] {
+  box-sizing: border-box !important;
+  width: 34px !important;
+  min-width: 34px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] .ToolIcon,
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] .ToolIcon__icon,
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] .dropdown-menu-button,
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] .sketchizi-dock-quick-tool {
+  box-sizing: border-box !important;
+  width: 34px !important;
+  min-width: 34px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 !important;
+}
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] .sketchizi-dock-separator {
+  width: 22px !important;
+  min-height: 1px !important;
+  height: 1px !important;
+  margin: 1px 0 !important;
+}
+
+/* Remove the extra vertical gap directly between the dock lock grip and Hand tool. */
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] {
+  row-gap: 0 !important;
+}
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] > .sketchizi-dock-grip {
+  margin-bottom: 0 !important;
+}
+
+/* Compact every vertical Primary Dock layer: the spacing was coming from
+   Excalidraw's nested tool wrappers and grouped-button margins, not just Island padding. */
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] {
+  gap: 0 !important;
+  row-gap: 0 !important;
+}
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] > div:not(.sketchizi-dock-grip),
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] > fieldset,
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] > ul {
+  gap: 0 !important;
+  row-gap: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] [data-sketchizi-tool-group] {
+  margin: 0 !important;
+}
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] [data-sketchizi-group-start="true"] {
+  margin-top: 0 !important;
+  margin-left: 0 !important;
+}
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] > .sketchizi-dock-separator {
+  margin: 1px 0 !important;
+}
+
+
+/* Keep Bucket Fill directly adjacent to Eraser in the vertical Primary Dock.
+   The quick-tools wrapper is inserted after Eraser; remove any inherited
+   block margins/spacing on that exact boundary as well as inside the wrapper. */
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] > .sketchizi-dock-quick-tools {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 0 !important;
+  row-gap: 0 !important;
+  width: 34px !important;
+  min-width: 34px !important;
+  height: auto !important;
+  min-height: 34px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] > .sketchizi-dock-quick-tools .sketchizi-dock-quick-tool {
+  flex: 0 0 34px !important;
+  width: 34px !important;
+  min-width: 34px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] > .sketchizi-dock-quick-tools,
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] > .sketchizi-dock-quick-tools + * {
+  scroll-margin: 0 !important;
+}
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] > :has(+ .sketchizi-dock-quick-tools) {
+  margin-block: 0 !important;
+  padding-block: 0 !important;
+}
+
+
+/* The remaining Lock/Hand gap came from the grip's 24px flex-basis.
+   Collapse the grip's vertical footprint; keep its horizontal drag hit area. */
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] > .sketchizi-dock-grip {
+  box-sizing: border-box !important;
+  flex: 0 0 10px !important;
+  width: 24px !important;
+  min-width: 24px !important;
+  height: 10px !important;
+  min-height: 10px !important;
+  max-height: 10px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  gap: 0 !important;
+}
+
+
+/* Eraser and Bucket Fill are direct controls; the native three-dot
+   overflow menu is redundant in this compact dock. */
+.app .excalidraw .App-toolbar > .dropdown-menu-button,
+.app .excalidraw .App-toolbar [data-sketchizi-hide-overflow-tools="true"] {
+  display: none !important;
+}
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] > :has(+ .sketchizi-dock-quick-tools) {
+  flex: 0 0 34px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="vertical"] > .sketchizi-dock-quick-tools {
+  flex: 0 0 34px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  line-height: 0 !important;
+  border: 0 !important;
+}
+
+
+/* Primary Dock is permanently expanded: every native tool stays visible. */
+.app .excalidraw .Island.App-toolbar {
+  height: auto !important;
+  min-height: 38px !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+.app .excalidraw .Island.App-toolbar > * {
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+
+/* Text Contextual Dock: precise, editable font sizing in a compact control. */
+.app .sketchizi-tool-options-dock .sk-tool-text-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 30px;
+  padding: 2px 3px;
+  border: 1px solid var(--sk-options-border, #414750);
+  border-radius: 9px;
+  background: var(--sk-options-hover, #292f36);
+}
+.app .sketchizi-tool-options-dock .sk-tool-text-size-step {
+  display: inline-flex;
+  width: 25px;
+  height: 25px;
+  flex: 0 0 25px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--sk-options-ink, #e6e9ed);
+  font: 500 17px/1 system-ui, sans-serif;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.app .sketchizi-tool-options-dock .sk-tool-text-size-step:hover:not(:disabled) {
+  background: var(--sk-options-selected, #4a535e);
+  color: #fff;
+}
+.app .sketchizi-tool-options-dock .sk-tool-text-size-step:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+.app .sketchizi-tool-options-dock .sk-tool-text-size-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 54px;
+  color: var(--sk-options-muted, #a7afb9);
+  font-size: 10px;
+}
+.app .sketchizi-tool-options-dock .sk-tool-text-size-input input {
+  box-sizing: border-box;
+  width: 38px;
+  min-width: 38px;
+  height: 25px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 4px;
+  outline: 0;
+  background: transparent;
+  color: var(--sk-options-ink, #e6e9ed);
+  font: 600 12px/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.app .sketchizi-tool-options-dock .sk-tool-text-size-input input::-webkit-inner-spin-button,
+.app .sketchizi-tool-options-dock .sk-tool-text-size-input input::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+.app .sketchizi-tool-options-dock .sk-tool-text-size-input input:focus-visible {
+  outline: 1px solid #aeb7c1;
+  outline-offset: 1px;
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-text-size {
+  border-color: #cbd2d9;
+  background: #f0f2f4;
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-text-size-step {
+  color: #424b55;
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-text-size-step:hover:not(:disabled) {
+  background: #dce2e8;
+  color: #20262d;
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-text-size-input {
+  color: #59636e;
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-text-size-input input {
+  color: #252b32;
+}
+@media (max-width: 760px) {
+  .app .sketchizi-tool-options-dock .sk-tool-text-size {
+    min-height: 28px;
+    padding: 1px 2px;
+  }
+  .app .sketchizi-tool-options-dock .sk-tool-text-size-step {
+    width: 23px;
+    height: 23px;
+    flex-basis: 23px;
+  }
+}
+
+
+/* Text Contextual Dock: make the font picker read as a dedicated typography control. */
+.app .sketchizi-tool-options-dock .sk-tool-font-family {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  height: 34px;
+  min-width: 148px;
+  padding: 0 10px;
+  position: relative;
+  border: 1px solid var(--sk-options-border, #414750);
+  border-radius: 9px;
+  background: linear-gradient(180deg, var(--sk-options-hover, #343a42), #252b32);
+  color: var(--sk-options-ink, #e6e9ed);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+.app .sketchizi-tool-options-dock .sk-tool-font-family:hover {
+  border-color: #737e89;
+  background: var(--sk-options-selected, #414a54);
+}
+.app .sketchizi-tool-options-dock .sk-tool-font-family:focus-within {
+  border-color: #9ba6b2;
+  box-shadow: 0 0 0 2px rgb(155 166 178 / 16%);
+}
+.app .sketchizi-tool-options-dock .sk-tool-font-family-select {
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--sk-options-ink, #e6e9ed);
+  font: 550 12px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.app .sketchizi-tool-options-dock .sk-tool-font-family-select option {
+  background: #252b32;
+  color: #e6e9ed;
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-font-family {
+  border-color: #cbd2d9;
+  background: linear-gradient(180deg, #fff, #f0f2f4);
+  color: #252b32;
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-font-family:hover {
+  border-color: #aeb7c1;
+  background: #e9edf1;
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-font-family:focus-within {
+  border-color: #7d8995;
+  box-shadow: 0 0 0 2px rgb(90 103 116 / 12%);
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-font-family-select {
+  color: #252b32;
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-font-family-select option {
+  background: #fff;
+  color: #252b32;
+}
+@media (max-width: 760px) {
+  .app .sketchizi-tool-options-dock .sk-tool-font-family {
+    min-width: 128px;
+    height: 30px;
+    gap: 0;
+    padding: 0 8px;
+  }
+  .app .sketchizi-tool-options-dock .sk-tool-font-family-select {
+    height: 28px;
+    font-size: 11px;
+  }
+}
+
+
+/* Text font picker: the transparent native select covers the entire visual control,
+   so every point on the button opens the font menu (not just the text label). */
+.app .sketchizi-tool-options-dock .sk-tool-font-family {
+  position: relative;
+  cursor: pointer;
+  overflow: hidden;
+}
+.app .sketchizi-tool-options-dock .sk-tool-font-family-current {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--sk-options-ink, #e6e9ed);
+  font: 550 12px/1 system-ui, sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.app .sketchizi-tool-options-dock .sk-tool-font-family-select {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-font-family-current {
+  color: #252b32;
+}
+
+/* Text layer-order menu. */
+.app .sketchizi-tool-options-dock .sk-tool-layer-control {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.app .sketchizi-tool-options-dock .sk-tool-layer-trigger {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--sk-options-border, #414750);
+  border-radius: 9px;
+  background: var(--sk-options-hover, #292f36);
+  color: var(--sk-options-ink, #e6e9ed);
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.app .sketchizi-tool-options-dock .sk-tool-layer-trigger:hover,
+.app .sketchizi-tool-options-dock .sk-tool-layer-trigger.is-active {
+  border-color: #737e89;
+  background: var(--sk-options-selected, #414a54);
+  color: #fff;
+}
+.app .sketchizi-tool-options-dock .sk-tool-layer-trigger:focus-visible {
+  outline: 2px solid #9ba6b2;
+  outline-offset: 2px;
+}
+/* Refined layer arrangement menu */
+.app .sketchizi-tool-options-dock .sk-tool-layer-menu {
+  z-index: 1000;
+  display: flex;
+  width: 276px;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px;
+  border: 1px solid #424b56;
+  border-radius: 13px;
+  background: #20252c;
+  box-shadow: 0 16px 42px rgb(0 0 0 / 42%), 0 2px 8px rgb(0 0 0 / 24%);
+  color: #edf0f3;
+  animation: sk-layer-menu-enter 120ms ease-out;
+}
+.app .sk-tool-layer-menu-heading {
+  padding: 4px 9px 8px;
+  color: #929daa;
+  font: 650 10px/1.2 system-ui, sans-serif;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.app .sk-tool-layer-menu button {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  min-height: 38px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #e5e9ee;
+  font: 500 12px/1 system-ui, sans-serif;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.app .sk-tool-layer-menu button > svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: #9ca8b5;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.app .sk-tool-layer-menu button:hover,
+.app .sk-tool-layer-menu button:focus-visible {
+  outline: 0;
+  border-color: #46515d;
+  background: #303943;
+  color: #fff;
+}
+.app .sk-tool-layer-menu button:hover > svg,
+.app .sk-tool-layer-menu button:focus-visible > svg {
+  stroke: #dbe3eb;
+}
+.app .sk-tool-layer-menu kbd {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 6px;
+  border: 1px solid #424c58;
+  border-radius: 5px;
+  background: #292f37;
+  color: #aeb8c3;
+  font: 10px/1 system-ui, sans-serif;
+  white-space: nowrap;
+}
+.app .sk-tool-layer-menu kbd i {
+  color: #778391;
+  font-style: normal;
+}
+.app .sk-tool-layer-menu-divider {
+  height: 1px;
+  margin: 3px 5px;
+  background: #39424c;
+}
+.app.theme-light .sk-tool-layer-menu {
+  border-color: #d3dae1;
+  background: #fff;
+  box-shadow: 0 16px 42px rgb(28 39 51 / 18%), 0 2px 8px rgb(28 39 51 / 8%);
+  color: #202832;
+}
+.app.theme-light .sk-tool-layer-menu-heading { color: #7b8793; }
+.app.theme-light .sk-tool-layer-menu button { color: #303943; }
+.app.theme-light .sk-tool-layer-menu button > svg { stroke: #788592; }
+.app.theme-light .sk-tool-layer-menu button:hover,
+.app.theme-light .sk-tool-layer-menu button:focus-visible {
+  border-color: #dce2e8;
+  background: #f0f3f6;
+  color: #141b22;
+}
+.app.theme-light .sk-tool-layer-menu button:hover > svg,
+.app.theme-light .sk-tool-layer-menu button:focus-visible > svg { stroke: #394653; }
+.app.theme-light .sk-tool-layer-menu kbd {
+  border-color: #d9dfe5;
+  background: #f4f6f8;
+  color: #5d6874;
+}
+.app.theme-light .sk-tool-layer-menu kbd i { color: #9aa4ae; }
+.app.theme-light .sk-tool-layer-menu-divider { background: #e3e7eb; }
+@keyframes sk-layer-menu-enter {
+  from { opacity: 0; transform: translateY(4px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.app .sketchizi-tool-options-dock .sk-tool-layer-trigger:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+
+/* Final Text Contextual Dock controls. The layer menu is portalled into .app
+   so theme scoping and the dock's design tokens apply consistently. */
+.app .sketchizi-tool-options-dock .sk-tool-font-family {
+  min-width: 154px;
+  padding: 0 34px 0 12px;
+  border: 1px solid #48515c;
+  border-radius: 9px;
+  background: #292f37;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%);
+}
+.app .sketchizi-tool-options-dock .sk-tool-font-family:hover {
+  border-color: #778391;
+  background: #343c46;
+}
+.app .sketchizi-tool-options-dock .sk-tool-font-family-current {
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .005em;
+}
+.app .sketchizi-tool-options-dock .sk-tool-font-family-chevron {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: #aeb8c3;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.app .sketchizi-tool-options-dock .sk-tool-font-family:hover .sk-tool-font-family-chevron {
+  stroke: #f0f3f6;
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-font-family {
+  border-color: #cbd2d9;
+  background: #f5f7f9;
+  box-shadow: inset 0 1px 0 #fff;
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-font-family:hover {
+  border-color: #aeb7c1;
+  background: #e9edf1;
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-font-family-chevron {
+  stroke: #596571;
+}
+
+/* Layer arrangement menu — deliberate command-menu hierarchy, icon tiles,
+   balanced shortcut keycaps, and clear separation of stacking directions. */
+.app .sk-tool-layer-menu {
+  z-index: 10050;
+  box-sizing: border-box;
+  display: flex;
+  width: 292px;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px;
+  border: 1px solid #424b56;
+  border-radius: 15px;
+  background: #20252c;
+  box-shadow: 0 22px 58px rgb(0 0 0 / 48%), 0 4px 14px rgb(0 0 0 / 25%), inset 0 1px 0 rgb(255 255 255 / 5%);
+  color: #edf1f5;
+  transform-origin: bottom left;
+  animation: sk-layer-menu-enter 150ms cubic-bezier(.2,.8,.2,1);
+}
+.app .sk-tool-layer-menu-header {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 5px 6px 12px;
+  margin-bottom: 3px;
+  border-bottom: 1px solid #343c46;
+}
+.app .sk-tool-layer-menu-header-icon {
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #4a5662;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #343e49, #29313a);
+  color: #dce4ec;
+}
+.app .sk-tool-layer-menu-header-icon svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.55;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.app .sk-tool-layer-menu-title-wrap {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+.app .sk-tool-layer-menu-title-wrap strong {
+  color: #f1f4f7;
+  font: 650 13px/1.1 system-ui, sans-serif;
+  letter-spacing: -.01em;
+}
+.app .sk-tool-layer-menu-title-wrap small {
+  color: #8f9ba8;
+  font: 450 10px/1.2 system-ui, sans-serif;
+}
+.app .sk-tool-layer-menu-section-label {
+  padding: 7px 7px 3px;
+  color: #8793a0;
+  font: 700 9px/1.2 system-ui, sans-serif;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.app .sk-tool-layer-menu button {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  min-height: 43px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: #dfe5eb;
+  font: 550 12px/1 system-ui, sans-serif;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 130ms ease, border-color 130ms ease, color 130ms ease, transform 130ms ease;
+}
+.app .sk-tool-layer-menu button:hover,
+.app .sk-tool-layer-menu button:focus-visible {
+  outline: 0;
+  border-color: #46515d;
+  background: linear-gradient(100deg, #343e49, #2d353e);
+  color: #fff;
+}
+.app .sk-tool-layer-menu button:active { transform: scale(.99); }
+.app .sk-tool-layer-action-icon {
+  display: inline-flex;
+  width: 29px;
+  height: 29px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #414c58;
+  border-radius: 8px;
+  background: #2b333c;
+  color: #aebbc8;
+  transition: background 130ms ease, border-color 130ms ease, color 130ms ease;
+}
+.app .sk-tool-layer-action-icon svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.55;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.app .sk-tool-layer-menu button:hover .sk-tool-layer-action-icon,
+.app .sk-tool-layer-menu button:focus-visible .sk-tool-layer-action-icon {
+  border-color: #647383;
+  background: #414d5a;
+  color: #eef3f8;
+}
+.app .sk-tool-layer-action-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app .sk-tool-layer-menu kbd {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #9ba7b3;
+  font: 10px/1 system-ui, sans-serif;
+}
+.app .sk-tool-layer-menu kbd span {
+  display: inline-flex;
+  min-width: 17px;
+  height: 19px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+  border: 1px solid #46515d;
+  border-bottom-color: #566371;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #343c46, #2b323b);
+  color: #c2ccd6;
+  font: 550 9px/1 system-ui, sans-serif;
+  box-shadow: 0 1px 0 rgb(0 0 0 / 28%);
+}
+.app .sk-tool-layer-menu kbd i {
+  color: #697582;
+  font: normal 9px/1 system-ui, sans-serif;
+}
+.app .sk-tool-layer-menu-divider {
+  height: 1px;
+  margin: 5px 5px 2px;
+  background: #343d47;
+}
+.app.theme-light .sk-tool-layer-menu {
+  border-color: #d4dce4;
+  background: #fbfcfd;
+  box-shadow: 0 22px 58px rgb(26 37 49 / 20%), 0 4px 14px rgb(26 37 49 / 10%), inset 0 1px 0 #fff;
+  color: #202832;
+}
+.app.theme-light .sk-tool-layer-menu-header { border-bottom-color: #e4e8ed; }
+.app.theme-light .sk-tool-layer-menu-header-icon {
+  border-color: #d7dfe6;
+  background: linear-gradient(145deg, #f1f4f7, #e7ecf1);
+  color: #465360;
+}
+.app.theme-light .sk-tool-layer-menu-title-wrap strong { color: #202832; }
+.app.theme-light .sk-tool-layer-menu-title-wrap small { color: #788491; }
+.app.theme-light .sk-tool-layer-menu-section-label { color: #84909c; }
+.app.theme-light .sk-tool-layer-menu button { color: #34404c; }
+.app.theme-light .sk-tool-layer-menu button:hover,
+.app.theme-light .sk-tool-layer-menu button:focus-visible {
+  border-color: #dbe2e8;
+  background: linear-gradient(100deg, #f0f3f6, #e9eef2);
+  color: #18212a;
+}
+.app.theme-light .sk-tool-layer-action-icon {
+  border-color: #dce3e9;
+  background: #f1f4f7;
+  color: #667482;
+}
+.app.theme-light .sk-tool-layer-menu button:hover .sk-tool-layer-action-icon,
+.app.theme-light .sk-tool-layer-menu button:focus-visible .sk-tool-layer-action-icon {
+  border-color: #cbd5de;
+  background: #e1e8ee;
+  color: #344250;
+}
+.app.theme-light .sk-tool-layer-menu kbd span {
+  border-color: #d7dfe6;
+  border-bottom-color: #c7d1da;
+  background: linear-gradient(180deg, #fff, #f0f3f6);
+  color: #566371;
+  box-shadow: 0 1px 0 rgb(35 48 61 / 8%);
+}
+.app.theme-light .sk-tool-layer-menu kbd i { color: #a0aab4; }
+.app.theme-light .sk-tool-layer-menu-divider { background: #e3e8ed; }
+@media (prefers-reduced-motion: reduce) {
+  .app .sk-tool-layer-menu { animation: none; }
+}
+
+
+/* Compact pass: no headings, categories, or separator rules in the layer menu. */
+.app .sk-tool-layer-menu {
+  width: 258px;
+  gap: 2px;
+  padding: 5px;
+  border-radius: 11px;
+  box-shadow: 0 14px 34px rgb(0 0 0 / 38%), 0 2px 7px rgb(0 0 0 / 18%);
+}
+.app .sk-tool-layer-menu button {
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  min-height: 35px;
+  gap: 9px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 11.5px;
+}
+.app .sk-tool-layer-action-icon {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #aeb9c5;
+}
+.app .sk-tool-layer-action-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.app .sk-tool-layer-menu button:hover .sk-tool-layer-action-icon,
+.app .sk-tool-layer-menu button:focus-visible .sk-tool-layer-action-icon {
+  border: 0;
+  background: transparent;
+  color: #f2f5f8;
+}
+.app .sk-tool-layer-menu kbd {
+  gap: 2px;
+}
+.app .sk-tool-layer-menu kbd span {
+  min-width: 15px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 8px;
+}
+.app .sk-tool-layer-menu kbd i { font-size: 8px; }
+.app.theme-light .sk-tool-layer-menu {
+  box-shadow: 0 14px 34px rgb(26 37 49 / 17%), 0 2px 7px rgb(26 37 49 / 8%);
+}
+.app.theme-light .sk-tool-layer-action-icon {
+  border: 0;
+  background: transparent;
+  color: #6a7784;
+}
+.app.theme-light .sk-tool-layer-menu button:hover .sk-tool-layer-action-icon,
+.app.theme-light .sk-tool-layer-menu button:focus-visible .sk-tool-layer-action-icon {
+  border: 0;
+  background: transparent;
+  color: #344250;
+}
+
+/* Font family picker: understated typography control, not a large boxed button. */
+.app .sketchizi-tool-options-dock label.sk-tool-font-family {
+  box-sizing: border-box;
+  display: inline-flex;
+  position: relative;
+  width: 136px;
+  min-width: 136px;
+  height: 32px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 9px 0 10px;
+  overflow: hidden;
+  border: 1px solid #414a54;
+  border-radius: 7px;
+  background: #252b32;
+  color: #e5e9ed;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.app .sketchizi-tool-options-dock label.sk-tool-font-family:hover {
+  border-color: #687582;
+  background: #303740;
+}
+.app .sketchizi-tool-options-dock .sk-tool-font-family-current {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: inherit;
+  font: 500 11.5px/1 system-ui, sans-serif;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app .sketchizi-tool-options-dock .sk-tool-font-family-chevron {
+  position: static;
+  display: block;
+  flex: 0 0 13px;
+  width: 13px;
+  height: 13px;
+  transform: none;
+  stroke: #9ca8b4;
+}
+.app .sketchizi-tool-options-dock label.sk-tool-font-family:hover .sk-tool-font-family-chevron {
+  stroke: #e2e8ee;
+}
+.app .sketchizi-tool-options-dock .sk-tool-font-family-select {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.app.theme-light .sketchizi-tool-options-dock label.sk-tool-font-family {
+  border-color: #d0d7de;
+  background: #f7f8fa;
+  color: #29323b;
+}
+.app.theme-light .sketchizi-tool-options-dock label.sk-tool-font-family:hover {
+  border-color: #aeb9c4;
+  background: #edf1f4;
+}
+.app.theme-light .sketchizi-tool-options-dock .sk-tool-font-family-chevron {
+  stroke: #697784;
+}
+@media (max-width: 760px) {
+  .app .sketchizi-tool-options-dock label.sk-tool-font-family {
+    width: 124px;
+    min-width: 124px;
+    height: 30px;
+  }
+}
+
+
+/* Unified contextual choice menu — one control language for every dropdown. */
+.app .sketchizi-tool-options-dock .sk-tool-choice { position: relative; display: inline-flex; align-items: center; }
+.app .sketchizi-tool-options-dock .sk-tool-choice-trigger {
+  box-sizing: border-box; display: inline-flex; width: 42px; min-width: 42px; height: 38px;
+  align-items: center; justify-content: center; gap: 2px; padding: 0 4px;
+  border: 1px solid var(--sk-options-border, #414750); border-radius: 8px;
+  background: var(--sk-options-hover, #292f36); color: var(--sk-options-ink, #e6e9ed);
+  cursor: pointer; transition: background-color 130ms ease, border-color 130ms ease, box-shadow 130ms ease;
+}
+.app .sketchizi-tool-options-dock .sk-tool-choice-trigger:hover,
+.app .sketchizi-tool-options-dock .sk-tool-choice-trigger[aria-expanded="true"] {
+  border-color: #778491; background: #343c45; box-shadow: 0 2px 6px rgb(0 0 0 / 16%);
+}
+.app .sketchizi-tool-options-dock .sk-tool-choice-trigger:focus-visible { outline: 2px solid #8997a5; outline-offset: 2px; }
+.app .sk-tool-choice-trigger-glyph { display: inline-flex; width: 25px; height: 25px; align-items: center; justify-content: center; pointer-events: none; }
+.app .sk-tool-choice-trigger-glyph > svg { width: 23px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.app .sk-tool-choice-chevron { width: 9px; height: 9px; flex: 0 0 9px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: transform 140ms ease; }
+.app .sk-tool-choice-chevron.is-open { transform: rotate(180deg); }
+.sk-tool-choice-menu {
+  z-index: 2147483000; box-sizing: border-box; display: grid;
+  grid-template-columns: repeat( auto-fit, minmax(66px, 1fr) ); gap: 4px;
+  width: min(308px, calc(100vw - 16px)); max-height: min(260px, calc(100vh - 24px)); overflow: auto;
+  padding: 7px; border: 1px solid #46515d; border-radius: 11px; background: #242a31;
+  color: #e8edf2; box-shadow: 0 16px 42px rgb(0 0 0 / 42%), 0 3px 10px rgb(0 0 0 / 22%);
+  animation: sk-tool-choice-enter 130ms cubic-bezier(.2,.8,.2,1) both;
+}
+.sk-tool-choice-option {
+  box-sizing: border-box; display: flex; min-width: 0; min-height: 58px; flex-direction: column;
+  align-items: center; justify-content: center; gap: 5px; padding: 6px 4px;
+  border: 1px solid transparent; border-radius: 7px; background: transparent; color: #cbd3dc;
+  font: 500 10px/1.15 system-ui, sans-serif; cursor: pointer; transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.sk-tool-choice-option:hover, .sk-tool-choice-option:focus-visible, .sk-tool-choice-option.is-selected {
+  outline: 0; border-color: #596674; background: #353e48; color: #fff;
+}
+.sk-tool-choice-option.is-selected { box-shadow: inset 0 0 0 1px rgb(185 199 212 / 12%); }
+.sk-tool-choice-option-glyph { display: inline-flex; width: 32px; height: 25px; align-items: center; justify-content: center; }
+.sk-tool-choice-option-glyph > svg { width: 30px; height: 23px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sk-tool-choice-option-glyph .sk-tool-option-font-glyph { font-size: 17px; }
+.sk-tool-choice-option-label { display: block; max-width: 100%; overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.app.theme-light .sk-tool-choice-trigger { border-color: #d0d7de; background: #f3f5f7; color: #34404b; }
+.app.theme-light .sk-tool-choice-trigger:hover, .app.theme-light .sk-tool-choice-trigger[aria-expanded="true"] { border-color: #aeb9c4; background: #e8edf1; }
+.sk-tool-choice-menu:where(.app.theme-light, .theme-light, body.theme-light) { border-color: #cbd3db; background: #fff; color: #26313b; box-shadow: 0 16px 42px rgb(28 39 51 / 20%), 0 3px 10px rgb(28 39 51 / 10%); }
+.app.theme-light ~ .sk-tool-choice-menu, body:has(.app.theme-light) .sk-tool-choice-menu { border-color: #cbd3db; background: #fff; color: #26313b; }
+.app.theme-light ~ .sk-tool-choice-menu .sk-tool-choice-option, body:has(.app.theme-light) .sk-tool-choice-menu .sk-tool-choice-option { color: #46525e; }
+.app.theme-light ~ .sk-tool-choice-menu .sk-tool-choice-option:hover,
+.app.theme-light ~ .sk-tool-choice-menu .sk-tool-choice-option:focus-visible,
+.app.theme-light ~ .sk-tool-choice-menu .sk-tool-choice-option.is-selected,
+body:has(.app.theme-light) .sk-tool-choice-menu .sk-tool-choice-option:hover,
+body:has(.app.theme-light) .sk-tool-choice-menu .sk-tool-choice-option:focus-visible,
+body:has(.app.theme-light) .sk-tool-choice-menu .sk-tool-choice-option.is-selected { border-color: #cbd4dd; background: #edf1f4; color: #1f2932; }
+@keyframes sk-tool-choice-enter { from { opacity: 0; transform: translateY(-4px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .app .sk-tool-choice-trigger, .sk-tool-choice-option { transition: none; } .sk-tool-choice-menu { animation: none; } }
+
+
+/* Compact contextual dock: remove decorative dividers and reclaim unused space. */
+.app .sketchizi-tool-options-dock {
+  gap: 4px !important;
+  min-height: 38px !important;
+  padding: 3px 6px !important;
+  border-radius: 10px !important;
+}
+
+.app .sk-tool-dock-context {
+  padding: 0 4px 0 1px !important;
+  font-size: 10px !important;
+}
+
+.app .sk-tool-dock-group {
+  gap: 2px !important;
+  min-height: 26px !important;
+  padding-left: 3px !important;
+  border-left: 0 !important;
+}
+
+.app .sk-tool-option-button {
+  min-width: 25px !important;
+  height: 26px !important;
+  padding: 0 4px !important;
+  border-radius: 6px !important;
+  font-size: 11px !important;
+}
+
+.app .sk-tool-color-dot {
+  width: 15px !important;
+  height: 15px !important;
+  flex-basis: 15px !important;
+}
+
+.app .sk-tool-color-control {
+  width: 22px !important;
+  height: 22px !important;
+  border-radius: 6px !important;
+}
+
+.app .sk-tool-color-swatch {
+  width: 13px !important;
+  height: 13px !important;
+}
+
+.app .sketchizi-tool-options-dock select {
+  height: 26px !important;
+  padding: 0 4px !important;
+  font-size: 10px !important;
+}
+
+.app .sketchizi-tool-options-dock .sk-tool-icon-select {
+  width: 30px !important;
+  min-width: 30px !important;
+  height: 26px !important;
+}
+
+.app .sketchizi-tool-options-dock .sk-tool-layer-trigger {
+  width: 30px !important;
+  height: 30px !important;
+}
+
+.app .sketchizi-tool-options-dock .sk-tool-choice-trigger {
+  width: 36px !important;
+  min-width: 36px !important;
+  height: 32px !important;
+  padding: 0 3px !important;
+}
+
+@media (max-width: 760px) {
+  .app .sketchizi-tool-options-dock {
+    gap: 3px !important;
+    min-height: 36px !important;
+    padding: 3px 5px !important;
+    max-width: calc(100% - 24px) !important;
+  }
+
+  .app .sk-tool-dock-group {
+    gap: 1px !important;
+    padding-left: 2px !important;
+  }
+}
+
+/* Primary Dock default placement: horizontal, centered along the canvas bottom. */
+.app .excalidraw .App-toolbar-container:has(.App-toolbar[data-sketchizi-orientation="horizontal"]) {
+  position: fixed !important;
+  width: max-content !important;
+  min-width: 0 !important;
+  max-width: calc(100vw - 16px) !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="horizontal"] {
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: max-content !important;
+  min-width: 0 !important;
+  max-width: calc(100vw - 16px) !important;
+  height: auto !important;
+  min-height: 62px !important;
+  max-height: none !important;
+  overflow: visible !important;
+  flex-wrap: nowrap !important;
+}
+.app .excalidraw .Island.App-toolbar[data-sketchizi-orientation="horizontal"] > * {
+  visibility: visible !important;
+  opacity: 1 !important;
+  flex-shrink: 0 !important;
+}
+@media (max-width: 760px) {
+  .app .excalidraw .App-toolbar-container:has(.App-toolbar[data-sketchizi-orientation="horizontal"]) {
+    position: static !important;
+    width: min(calc(100vw - 16px), max-content) !important;
+    max-width: calc(100vw - 16px) !important;
+  }
+}
+
+
+/* Contextual formatting controls use the bottom-center workspace slot. */
+.app .canvas:has(.sketchizi-tool-options-dock) .App-toolbar-container {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+.app .canvas .sketchizi-tool-options-dock {
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  width: max-content !important;
+  max-width: calc(100vw - 16px) !important;
+  overflow-x: auto !important;
+  overflow-y: visible !important;
+  z-index: 10030 !important;
+}
+
+/* Excalidraw's text editor checks the exact pointerdown target for
+   .properties-trigger (it does not use closest()). Make nested glyphs and
+   labels transparent to hit-testing so clicks land on the marked button. */
+.properties-trigger > *,
+.properties-trigger * {
+  pointer-events: none !important;
+}
+
+
+
+/* Sketchizi Primary Dock: compact, icon-only vertical tool rail. */
+.app .sketchizi-primary-dock {
+  position: fixed;
+  z-index: 10035;
+  left: 12px;
+  top: 50%;
+  display: flex;
+  box-sizing: border-box;
+  width: 42px;
+  max-height: calc(100dvh - 28px);
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 8px 5px;
+  border: 1px solid #e5e8eb;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 97%);
+  box-shadow: 0 5px 18px rgb(25 33 42 / 9%), 0 1px 3px rgb(25 33 42 / 5%);
+  color: #59636d;
+  transform: translateY(-50%);
+  scrollbar-width: none;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.app .sketchizi-primary-dock::-webkit-scrollbar { display: none; }
+.app .sketchizi-primary-dock-group {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.app .sketchizi-primary-dock-tool {
+  position: relative;
+  display: inline-flex;
+  box-sizing: border-box;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #626d77;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease, transform 120ms ease;
+}
+.app .sketchizi-primary-dock-tool > svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  overflow: visible;
+}
+.app .sketchizi-primary-dock-tool:hover:not(:disabled) {
+  border-color: #e8ebee;
+  background: #f3f5f7;
+  color: #202830;
+}
+.app .sketchizi-primary-dock-tool:active:not(:disabled) { transform: scale(.94); }
+.app .sketchizi-primary-dock-tool.is-active {
+  border-color: #202326;
+  background: #202326;
+  color: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 18%);
+}
+.app .sketchizi-primary-dock-tool:focus-visible {
+  outline: 2px solid #8a9cf5;
+  outline-offset: 2px;
+}
+.app .sketchizi-primary-dock-tool:disabled {
+  cursor: not-allowed;
+  opacity: .42;
+}
+.app .sketchizi-primary-dock.is-dark {
+  border-color: #343d46;
+  background: rgb(32 39 46 / 97%);
+  box-shadow: 0 5px 20px rgb(0 0 0 / 28%), 0 1px 3px rgb(0 0 0 / 20%);
+  color: #c2cbd3;
+}
+.app .sketchizi-primary-dock.is-dark .sketchizi-primary-dock-tool { color: #b0bac3; }
+.app .sketchizi-primary-dock.is-dark .sketchizi-primary-dock-tool:hover:not(:disabled) {
+  border-color: #414b55;
+  background: #303943;
+  color: #f4f6f8;
+}
+.app .sketchizi-primary-dock.is-dark .sketchizi-primary-dock-tool.is-active {
+  border-color: #f0f2f4;
+  background: #f0f2f4;
+  color: #20272e;
+}
+@media (max-width: 760px) {
+  .app .sketchizi-primary-dock {
+    left: 8px;
+    max-height: calc(100dvh - 112px);
+    padding: 7px 4px;
+  }
+  .app .sketchizi-primary-dock-tool {
+    width: 31px;
+    min-width: 31px;
+    height: 31px;
+    min-height: 31px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app .sketchizi-primary-dock-tool { transition: none; }
+}
+
+
+/* The standalone Sketchizi dock is now the only primary drawing dock.
+   Keep Excalidraw's native toolbar mounted internally for API compatibility,
+   but remove it from the visible and interactive UI. */
+.app .canvas .excalidraw .App-toolbar-container {
+  display: none !important;
+}
+
+
+/* Contextual dock refinement: softer surface, clearer controls, and calm motion. */
+.app .sketchizi-tool-options-dock {
+  --sk-context-bg: rgb(25 29 35 / 94%);
+  --sk-context-border: rgb(190 202 216 / 16%);
+  --sk-context-ink: #edf1f5;
+  --sk-context-muted: #aeb8c4;
+  --sk-context-hover: rgb(255 255 255 / 9%);
+  --sk-context-active: rgb(255 255 255 / 13%);
+  --sk-context-focus: #9bbce8;
+  gap: 5px !important; min-height: 42px !important; padding: 5px 8px !important;
+  border: 1px solid var(--sk-context-border) !important; border-radius: 13px !important;
+  background: var(--sk-context-bg) !important; color: var(--sk-context-ink) !important;
+  box-shadow: 0 12px 34px rgb(0 0 0 / 24%), 0 2px 8px rgb(0 0 0 / 12%), inset 0 1px 0 rgb(255 255 255 / 7%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(135%); backdrop-filter: blur(22px) saturate(135%);
+  animation: sk-context-dock-in 190ms cubic-bezier(.2,.75,.25,1) both;
+  overscroll-behavior-x: contain; scrollbar-width: none;
+}
+.app .sketchizi-tool-options-dock::-webkit-scrollbar { display: none; }
+.app .sk-tool-dock-context {
+  min-height: 28px; padding-inline: 7px !important; border: 0; border-radius: 8px;
+  background: rgb(255 255 255 / 6%); color: var(--sk-context-ink); font-size: 10px; letter-spacing: .055em;
+}
+.app .sk-tool-dock-group { gap: 3px !important; padding-left: 3px !important; border: 0 !important; }
+.app .sk-tool-option-button, .app .sk-tool-choice-trigger, .app .sk-tool-layer-trigger, .app .sk-tool-text-size-step {
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease, transform 140ms ease !important;
+}
+.app .sk-tool-option-button { min-width: 28px !important; height: 28px !important; border-radius: 8px !important; color: var(--sk-context-muted); }
+.app .sk-tool-option-button:hover, .app .sk-tool-choice-trigger:hover, .app .sk-tool-layer-trigger:hover, .app .sk-tool-text-size-step:hover:not(:disabled) {
+  border-color: transparent; background: var(--sk-context-hover); color: var(--sk-context-ink);
+}
+.app .sk-tool-option-button:active, .app .sk-tool-choice-trigger:active, .app .sk-tool-layer-trigger:active, .app .sk-tool-text-size-step:active:not(:disabled) { transform: scale(.96); }
+.app .sk-tool-option-button.is-active, .app .sk-tool-choice-trigger[aria-expanded="true"] {
+  border-color: rgb(190 210 235 / 24%); background: var(--sk-context-active); color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / 8%);
+}
+.app .sk-tool-color-dot {
+  width: 17px !important; height: 17px !important; flex-basis: 17px !important;
+  border: 1px solid rgb(255 255 255 / 38%) !important; box-shadow: 0 1px 3px rgb(0 0 0 / 22%);
+  transition: transform 140ms ease, outline-color 140ms ease, box-shadow 140ms ease;
+}
+.app .sk-tool-color-dot:hover { transform: scale(1.18); z-index: 2; box-shadow: 0 0 0 2px rgb(255 255 255 / 28%); background: var(--tool-color); filter: none; opacity: 1; }
+.app.theme-light .sk-tool-color-dot:hover { box-shadow: 0 0 0 2px rgb(15 23 42 / 16%); }
+.app .sk-tool-color-dot.is-active { outline: none; transform: scale(1.12); z-index: 1; box-shadow: 0 0 0 2px #1c1f26, 0 0 0 4px var(--accent-bright); }
+.app.theme-light .sk-tool-color-dot.is-active { box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--accent-bright); }
+.app .sk-tool-color-swatch.is-rainbow { background: conic-gradient(from 0deg, #ef4444, #f59e0b, #eab308, #22c55e, #06b6d4, #6366f1, #d946ef, #ef4444); }
+.app .sk-tool-color-control, .app .sk-tool-choice-trigger, .app .sk-tool-layer-trigger {
+  border-color: var(--sk-context-border); border-radius: 8px; background: rgb(255 255 255 / 3%);
+}
+.app .sk-tool-color-control:hover { border-color: rgb(190 210 235 / 42%); }
+.app .sketchizi-tool-options-dock input[type="range"] { accent-color: #a9c6ec; cursor: pointer; }
+.app .sketchizi-tool-options-dock input[type="number"] { color: var(--sk-context-ink); font-variant-numeric: tabular-nums; }
+.app .sk-tool-dock-opacity-value { color: var(--sk-context-muted); }
+.app .sketchizi-tool-options-dock :focus-visible, .sk-tool-choice-menu :focus-visible { outline: 2px solid var(--sk-context-focus); outline-offset: 2px; }
+.sk-tool-choice-menu {
+  border-color: rgb(190 202 216 / 20%); border-radius: 12px; background: rgb(27 31 37 / 97%);
+  box-shadow: 0 18px 48px rgb(0 0 0 / 34%), 0 3px 10px rgb(0 0 0 / 15%);
+  -webkit-backdrop-filter: blur(20px) saturate(130%); backdrop-filter: blur(20px) saturate(130%);
+}
+.sk-tool-choice-option { border-radius: 8px; }
+.sk-tool-choice-option:hover, .sk-tool-choice-option:focus-visible, .sk-tool-choice-option.is-selected {
+  border-color: rgb(190 210 235 / 20%); background: rgb(255 255 255 / 9%);
+}
+.app.theme-light .sketchizi-tool-options-dock {
+  --sk-context-bg: rgb(255 255 255 / 94%); --sk-context-border: rgb(46 58 72 / 13%);
+  --sk-context-ink: #27313c; --sk-context-muted: #65717e;
+  --sk-context-hover: rgb(38 53 69 / 7%); --sk-context-active: rgb(38 53 69 / 10%); --sk-context-focus: #477fc1;
+  box-shadow: 0 12px 34px rgb(35 47 60 / 13%), 0 2px 8px rgb(35 47 60 / 7%), inset 0 1px 0 #fff !important;
+}
+.app.theme-light .sk-tool-dock-context { background: rgb(38 53 69 / 6%); }
+.app.theme-light .sk-tool-option-button.is-active, .app.theme-light .sk-tool-choice-trigger[aria-expanded="true"] { color: #1e2934; }
+.app.theme-light .sk-tool-color-control, .app.theme-light .sk-tool-choice-trigger, .app.theme-light .sk-tool-layer-trigger { background: rgb(38 53 69 / 3%); }
+.app.theme-light .sketchizi-tool-options-dock input[type="number"] { color: #27313c; }
+.app.theme-light .sk-tool-choice-menu {
+  border-color: rgb(46 58 72 / 14%); background: rgb(255 255 255 / 97%); color: #27313c;
+  box-shadow: 0 18px 48px rgb(35 47 60 / 17%), 0 3px 10px rgb(35 47 60 / 8%);
+}
+.app.theme-light .sk-tool-choice-option { color: #53606d; }
+.app.theme-light .sk-tool-choice-option:hover, .app.theme-light .sk-tool-choice-option:focus-visible, .app.theme-light .sk-tool-choice-option.is-selected {
+  border-color: rgb(46 58 72 / 12%); background: rgb(38 53 69 / 7%); color: #202a34;
+}
+@keyframes sk-context-dock-in { from { opacity: 0; translate: 0 7px; scale: .985; } to { opacity: 1; translate: 0 0; scale: 1; } }
+@media (max-width: 760px) {
+  .app .sketchizi-tool-options-dock { gap: 3px !important; min-height: 38px !important; padding: 4px 6px !important; border-radius: 11px !important; }
+  .app .sk-tool-dock-group { gap: 2px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app .sketchizi-tool-options-dock { animation: none !important; }
+  .app .sketchizi-tool-options-dock *, .sk-tool-choice-menu, .sk-tool-choice-option { transition: none !important; animation: none !important; }
+}
+
+
+/* Hamburger-open state: replace the full rail with a compact active-tool launcher. */
+.app .sketchizi-dock-launcher-wrap {
+  position: fixed;
+  z-index: 10036;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.app .sketchizi-dock-launcher {
+  display: inline-flex;
+  min-width: 112px;
+  height: 42px;
+  align-items: center;
+  gap: 9px;
+  padding: 0 11px;
+  border: 1px solid #dfe3eb;
+  border-radius: 13px;
+  background: rgb(255 255 255 / 96%);
+  color: #293342;
+  box-shadow: 0 8px 26px rgb(22 32 48 / 15%), 0 2px 5px rgb(22 32 48 / 7%);
+  cursor: pointer;
+  backdrop-filter: blur(18px);
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+.app .sketchizi-dock-launcher:hover { transform: translateY(-1px); box-shadow: 0 11px 30px rgb(22 32 48 / 19%); }
+.app .sketchizi-dock-launcher > svg:first-child { width: 19px; height: 19px; color: var(--accent-primary); }
+.app .sketchizi-dock-launcher > span { flex: 1; text-align: left; font: 600 12px/1 system-ui, sans-serif; }
+.app .sketchizi-dock-launcher > svg:last-child { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.app .sketchizi-dock-quick-palette {
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 50%;
+  width: 236px;
+  max-height: min(420px, calc(100dvh - 32px));
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid rgb(125 135 155 / 22%);
+  border-radius: 16px;
+  background: rgb(255 255 255 / 97%);
+  color: #293342;
+  box-shadow: 0 18px 48px rgb(20 28 44 / 20%), 0 4px 12px rgb(20 28 44 / 9%);
+  transform: translateY(-50%);
+  backdrop-filter: blur(22px) saturate(140%);
+  animation: sketchizi-dock-palette-in 150ms cubic-bezier(.2,.8,.2,1) both;
+}
+.app .sketchizi-dock-quick-palette-heading { display:flex; align-items:center; justify-content:space-between; padding:2px 3px 9px; font:600 11px/1 system-ui,sans-serif; letter-spacing:.04em; text-transform:uppercase; color:#7a8493; }
+.app .sketchizi-dock-quick-palette-heading button { width:24px; height:24px; border:0; border-radius:7px; background:transparent; color:inherit; font-size:19px; cursor:pointer; }
+.app .sketchizi-dock-quick-palette-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
+.app .sketchizi-dock-quick-palette .sketchizi-primary-dock-tool { width:auto; min-width:0; height:58px; min-height:58px; flex-direction:column; gap:5px; border-radius:10px; color:#5c6674; }
+.app .sketchizi-dock-quick-palette .sketchizi-primary-dock-tool > svg { width:21px; height:21px; }
+.app .sketchizi-dock-tool-label { max-width:100%; overflow:hidden; font:500 9px/1.1 system-ui,sans-serif; text-overflow:ellipsis; white-space:nowrap; }
+.app .sketchizi-dock-quick-palette .sketchizi-primary-dock-tool.is-active { border-color:#d9d3ff; background:#efedff; color:var(--accent-primary); box-shadow:none; }
+.app .sketchizi-dock-launcher-wrap.is-dark .sketchizi-dock-launcher,
+.app .sketchizi-dock-launcher-wrap.is-dark .sketchizi-dock-quick-palette { border-color:#394352; background:rgb(29 35 44 / 97%); color:#edf1f6; }
+.app .sketchizi-dock-launcher-wrap.is-dark .sketchizi-dock-quick-palette-heading { color:#9da8b7; }
+.app .sketchizi-dock-launcher-wrap.is-dark .sketchizi-dock-quick-palette .sketchizi-primary-dock-tool { color:#c2cbd6; }
+.app .sketchizi-dock-launcher-wrap.is-dark .sketchizi-dock-quick-palette .sketchizi-primary-dock-tool.is-active { border-color:#514b86; background:#34304f; color:#d7d0ff; }
+@keyframes sketchizi-dock-palette-in { from { opacity:0; transform:translate(-5px,-50%) scale(.98); } to { opacity:1; transform:translate(0,-50%) scale(1); } }
+@media (max-width:760px) {
+  .app .sketchizi-dock-launcher-wrap { left:8px; }
+  .app .sketchizi-dock-quick-palette { left:0; top:auto; bottom:calc(100% + 9px); transform:none; }
+  @keyframes sketchizi-dock-palette-in { from { opacity:0; transform:translateY(5px) scale(.98); } to { opacity:1; transform:translateY(0) scale(1); } }
+}
+@media (prefers-reduced-motion:reduce) { .app .sketchizi-dock-launcher,.app .sketchizi-dock-quick-palette { transition:none; animation:none; } }
+
+
+/* Circular radial tool selector for the hamburger-collapsed dock. */
+.app .sketchizi-dock-quick-palette { position:absolute; left:calc(100% + 14px); top:50%; width:292px; height:292px; border:1px solid rgb(125 135 155 / 24%); border-radius:50%; background:radial-gradient(circle at 50% 42%,rgb(255 255 255 / 99%),rgb(247 248 252 / 97%) 72%); color:#293342; box-shadow:0 20px 56px rgb(20 28 44 / 22%),0 4px 14px rgb(20 28 44 / 10%),inset 0 1px 0 rgb(255 255 255 / 90%); transform:translateY(-50%); backdrop-filter:blur(24px) saturate(150%); animation:sketchizi-dock-palette-in 190ms cubic-bezier(.2,.8,.2,1) both; }
+.app .sketchizi-dock-quick-palette::before { content:""; position:absolute; inset:38px; border:1px dashed rgb(125 135 155 / 22%); border-radius:50%; pointer-events:none; }
+.app .sketchizi-dock-radial-hub { position:absolute; z-index:1; left:50%; top:50%; width:104px; height:104px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; border:1px solid #e4e0ff; border-radius:50%; background:linear-gradient(145deg,#fff 5%,#f0eeff 100%); color:var(--accent-primary); box-shadow:0 5px 18px color-mix(in srgb, var(--accent-primary) 13%, transparent),inset 0 1px 0 #fff; transform:translate(-50%,-50%); }
+.app .sketchizi-dock-radial-hub > svg { width:25px; height:25px; }
+.app .sketchizi-dock-radial-hub > span { max-width:88px; overflow:hidden; font:650 11px/1.1 system-ui,sans-serif; text-overflow:ellipsis; white-space:nowrap; }
+.app .sketchizi-dock-radial-hub > small { font:700 7px/1 system-ui,sans-serif; letter-spacing:.11em; opacity:.58; }
+.app .sketchizi-dock-radial-tools { position:absolute; inset:0; }
+.app .sketchizi-dock-radial-tools .sketchizi-primary-dock-tool { position:absolute; left:50%; top:50%; width:42px; height:42px; min-height:42px; display:flex; align-items:center; justify-content:center; padding:0; border:1px solid rgb(139 148 166 / 24%); border-radius:50%; background:rgb(255 255 255 / 96%); color:#596474; box-shadow:0 3px 10px rgb(30 40 58 / 10%); transform:translate(-50%,-50%) rotate(var(--tool-angle)) translateY(-116px) rotate(var(--tool-counter-angle)); transition:background 140ms ease,border-color 140ms ease,color 140ms ease,box-shadow 140ms ease,scale 140ms ease; }
+.app .sketchizi-dock-radial-tools .sketchizi-primary-dock-tool:hover { z-index:2; scale:1.13; border-color:var(--accent-bright); background:#f3f1ff; color:var(--accent-primary); box-shadow:0 6px 16px color-mix(in srgb, var(--accent-primary) 18%, transparent); }
+.app .sketchizi-dock-radial-tools .sketchizi-primary-dock-tool.is-active { border:2px solid var(--accent-bright); background:var(--accent-primary); color:#fff; box-shadow:0 0 0 5px color-mix(in srgb, var(--accent-primary) 13%, transparent),0 5px 14px color-mix(in srgb, var(--accent-primary) 25%, transparent); }
+.app .sketchizi-dock-radial-tools .sketchizi-primary-dock-tool > svg { width:19px; height:19px; }
+.app .sketchizi-dock-radial-tools .sketchizi-dock-tool-label { display:none; }
+.app .sketchizi-dock-radial-close { position:absolute; right:37px; top:37px; width:25px; height:25px; border:1px solid rgb(125 135 155 / 22%); border-radius:50%; background:rgb(255 255 255 / 90%); color:#778191; font-size:17px; line-height:1; cursor:pointer; }
+.app .sketchizi-dock-launcher-wrap.is-dark .sketchizi-dock-quick-palette { background:radial-gradient(circle at 50% 42%,rgb(43 51 63 / 99%),rgb(27 33 42 / 98%) 72%); }
+.app .sketchizi-dock-launcher-wrap.is-dark .sketchizi-dock-quick-palette::before { border-color:rgb(190 199 214 / 18%); }
+.app .sketchizi-dock-launcher-wrap.is-dark .sketchizi-dock-radial-hub { border-color:#514b86; background:linear-gradient(145deg,#34304f,#29263f); color:#d7d0ff; }
+.app .sketchizi-dock-launcher-wrap.is-dark .sketchizi-dock-radial-tools .sketchizi-primary-dock-tool { border-color:#46505e; background:#303946; color:#c2cbd6; }
+.app .sketchizi-dock-launcher-wrap.is-dark .sketchizi-dock-radial-tools .sketchizi-primary-dock-tool.is-active { border-color:var(--accent-bright); background:var(--accent-primary); color:#fff; }
+.app .sketchizi-dock-launcher-wrap.is-dark .sketchizi-dock-radial-close { border-color:#46505e; background:#303946; color:#d1d8e2; }
+@keyframes sketchizi-dock-palette-in { from { opacity:0; transform:translate(-5px,-50%) scale(.94); } to { opacity:1; transform:translate(0,-50%) scale(1); } }
+@media (max-width:760px) { .app .sketchizi-dock-quick-palette { left:0; top:auto; bottom:calc(100% + 9px); transform:scale(.86); transform-origin:bottom left; } }
+@media (prefers-reduced-motion:reduce) { .app .sketchizi-dock-radial-tools .sketchizi-primary-dock-tool { transition:none; } }
+
+/* Canvas Todo List companion */
+.app .sketchizi-primary-dock-utility-group { margin-top: 5px; padding-top: 6px; border-top: 1px solid #e4e8ed; }
+.app .sketchizi-primary-dock-tool.sketchizi-todo-dock-trigger.is-active { border-color:#1877f2; background:#e7f0ff; color:#0866ff; box-shadow:none; }
+.app .sketchizi-primary-dock.is-dark .sketchizi-primary-dock-utility-group { border-color:#3b4652; }
+.app .sketchizi-primary-dock.is-dark .sketchizi-todo-dock-trigger.is-active { border-color:#477fc7; background:#263b58; color:#8ab4f8; }
+.app .sketchizi-todo-popover { position:fixed; z-index:10050; left:64px; top:50%; transform:translateY(-50%); width:min(390px,calc(100vw - 88px)); max-height:min(620px,calc(100dvh - 32px)); overflow:auto; box-sizing:border-box; padding:18px; border:1px solid #e1e5eb; border-radius:18px; background:#fff; color:#202833; box-shadow:0 18px 52px rgb(24 36 52 / 18%),0 3px 10px rgb(24 36 52 / 8%); }
+.app .sketchizi-todo-header,.app .sketchizi-todo-title,.app .sketchizi-todo-footer { display:flex; align-items:center; justify-content:space-between; }
+.app .sketchizi-todo-title { justify-content:flex-start; gap:11px; font:650 19px/1.2 system-ui,sans-serif; }
+.app .sketchizi-todo-title-icon { display:grid; width:34px; height:34px; place-items:center; border:2px solid #1877f2; border-radius:10px; color:#0866ff; font-size:21px; }
+.app .sketchizi-todo-close,.app .sketchizi-todo-action { border:0; background:transparent; color:#687483; cursor:pointer; }
+.app .sketchizi-todo-close { width:30px; height:30px; border-radius:8px; font-size:24px; }
+.app .sketchizi-todo-add { display:flex; gap:8px; margin:18px 0 12px; padding:7px; border:1px solid #dce3ed; border-radius:13px; background:#f7f9fc; }
+.app .sketchizi-todo-add input,.app .sketchizi-todo-edit { min-width:0; flex:1; border:0; outline:0; background:transparent; color:inherit; font:14px system-ui,sans-serif; }
+.app .sketchizi-todo-add button { width:40px; height:40px; border:0; border-radius:10px; background:#0866ff; color:white; font-size:25px; cursor:pointer; }
+.app .sketchizi-todo-add button:disabled { opacity:.45; cursor:default; }
+.app .sketchizi-todo-list { display:flex; flex-direction:column; gap:3px; }
+.app .sketchizi-todo-task { display:flex; min-height:42px; align-items:center; gap:9px; padding:3px 2px; border-radius:8px; }
+.app .sketchizi-todo-task:hover { background:#f6f8fa; }
+.app .sketchizi-todo-grip { color:#9aa4af; cursor:grab; font-size:18px; user-select:none; }
+.app .sketchizi-todo-task input[type=checkbox] { width:18px; height:18px; flex:0 0 18px; margin:0; accent-color:#16a34a; cursor:pointer; }
+.app .sketchizi-todo-task-text { min-width:0; flex:1; overflow-wrap:anywhere; border:0; padding:5px 0; background:transparent; color:#202833; text-align:left; font:14px/1.35 system-ui,sans-serif; cursor:text; }
+.app .sketchizi-todo-task.is-completed .sketchizi-todo-task-text { color:#7b8794; text-decoration:line-through; }
+.app .sketchizi-todo-action { width:25px; height:27px; border-radius:6px; font-size:17px; }
+.app .sketchizi-todo-action:hover { background:#eaf1fb; color:#0866ff; }
+.app .sketchizi-todo-action.is-delete:hover { background:#fff0f0; color:#dc2626; }
+.app .sketchizi-todo-edit { border-bottom:1px solid #1877f2; padding:5px 0; }
+.app .sketchizi-todo-empty { margin:12px 0; color:#8a95a2; font:13px system-ui,sans-serif; text-align:center; }
+.app .sketchizi-todo-footer { margin-top:12px; padding-top:12px; border-top:1px solid #e5e9ef; }
+.app .sketchizi-todo-completed-toggle,.app .sketchizi-todo-clear { border:0; background:transparent; cursor:pointer; font:600 13px system-ui,sans-serif; }
+.app .sketchizi-todo-completed-toggle { display:flex; align-items:center; gap:8px; color:#15803d; }
+.app .sketchizi-todo-completed-toggle span { color:#4b5563; font-size:19px; }
+.app .sketchizi-todo-clear { color:#0866ff; }
+.app .sketchizi-todo-popover.is-dark { border-color:#3b4652; background:#202832; color:#edf2f7; box-shadow:0 18px 52px rgb(0 0 0 / 38%); }
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-add { border-color:#3b4652; background:#293440; }
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-task-text { color:#e5ebf2; }
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-task.is-completed .sketchizi-todo-task-text { color:#99a5b3; }
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-task:hover { background:#293440; }
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-footer { border-color:#3b4652; }
+@media(max-width:520px) { .app .sketchizi-todo-popover { left:54px; width:calc(100vw - 64px); padding:14px; } }
+
+.app .sketchizi-primary-dock-tool.sketchizi-todo-menu-trigger { position:fixed; z-index:10035; left:12px; top:calc(50% + 48px); width:38px; min-width:38px; height:38px; min-height:38px; border:1px solid #e5e8eb; border-radius:11px; background:rgb(255 255 255 / 97%); box-shadow:0 5px 18px rgb(25 33 42 / 9%); }
+.app .sketchizi-primary-dock-tool.sketchizi-todo-menu-trigger.is-active { border-color:#1877f2; background:#e7f0ff; color:#0866ff; }
+.app.theme-dark .sketchizi-primary-dock-tool.sketchizi-todo-menu-trigger { border-color:#3b4652; background:#202832; color:#b0bac3; }
+
+
+/* Todo List — refined to the approved compact companion-panel design. */
+.app .sketchizi-todo-popover {
+  width: min(336px, calc(100vw - 84px));
+  max-height: min(560px, calc(100dvh - 32px));
+  padding: 17px;
+  border: 1px solid #e5eaf0;
+  border-radius: 16px;
+  background: #fff;
+  color: #1c2733;
+  box-shadow: 0 14px 38px rgb(18 35 55 / 16%), 0 2px 7px rgb(18 35 55 / 6%);
+}
+.app .sketchizi-todo-header { margin-bottom: 15px; }
+.app .sketchizi-todo-title { gap: 10px; font-size: 15px; }
+.app .sketchizi-todo-title > span:last-child { display:flex; flex-direction:column; gap:3px; }
+.app .sketchizi-todo-title strong { font-size:15px; font-weight:700; letter-spacing:-.02em; }
+.app .sketchizi-todo-title small { color:#84909d; font-size:11px; font-weight:500; }
+.app .sketchizi-todo-title-icon { width:32px; height:32px; border:0; border-radius:10px; background:#eaf2ff; color:#0866ff; }
+.app .sketchizi-todo-close { display:grid; place-items:center; width:28px; height:28px; border-radius:8px; color:#8b96a3; font-size:21px; }
+.app .sketchizi-todo-close:hover { background:#f0f3f7; color:#344252; }
+.app .sketchizi-todo-progress { margin:0 0 15px; }
+.app .sketchizi-todo-progress-meta { display:flex; align-items:center; justify-content:space-between; margin-bottom:7px; color:#8793a0; font:500 10px/1.2 system-ui,sans-serif; }
+.app .sketchizi-todo-progress-meta strong { color:#536171; font-weight:650; }
+.app .sketchizi-todo-progress-track { height:5px; overflow:hidden; border-radius:99px; background:#edf1f5; }
+.app .sketchizi-todo-progress-track span { display:block; height:100%; border-radius:inherit; background:#16a34a; transition:width 160ms ease; }
+.app .sketchizi-todo-add { align-items:center; gap:8px; margin:0 0 17px; padding:5px 6px 5px 11px; border:1px solid #e3e9f0; border-radius:11px; background:#f8fafc; }
+.app .sketchizi-todo-add > span { color:#0866ff; font-size:19px; line-height:1; }
+.app .sketchizi-todo-add input { font-size:12px; }
+.app .sketchizi-todo-add input::placeholder { color:#9aa5b1; }
+.app .sketchizi-todo-add button { width:auto; height:31px; padding:0 11px; border-radius:8px; background:#0866ff; font-size:11px; font-weight:650; }
+.app .sketchizi-todo-section-heading { display:flex; align-items:center; gap:7px; margin:0 0 7px; color:#344252; font:650 11px/1.2 system-ui,sans-serif; }
+.app .sketchizi-todo-section-heading span,.app .sketchizi-todo-completed-toggle em { display:inline-flex; min-width:18px; height:18px; align-items:center; justify-content:center; padding:0 5px; border-radius:99px; background:#f0f3f6; color:#778493; font:650 10px/1 system-ui,sans-serif; font-style:normal; }
+.app .sketchizi-todo-list { gap:2px; }
+.app .sketchizi-todo-task { min-height:38px; gap:8px; padding:3px 5px; border-radius:8px; }
+.app .sketchizi-todo-task:hover { background:#f6f8fb; }
+.app .sketchizi-todo-task.is-dragging { opacity:.45; }
+.app .sketchizi-todo-grip { color:#b4bec8; font-size:15px; opacity:0; transition:opacity 120ms ease; }
+.app .sketchizi-todo-task:hover .sketchizi-todo-grip,.app .sketchizi-todo-task:focus-within .sketchizi-todo-grip { opacity:1; }
+.app .sketchizi-todo-task input[type=checkbox] { width:16px; height:16px; flex-basis:16px; accent-color:#16a34a; }
+.app .sketchizi-todo-task-text { color:#354252; font-size:12px; line-height:1.4; }
+.app .sketchizi-todo-task.is-completed .sketchizi-todo-task-text { color:#9aa5af; }
+.app .sketchizi-todo-row-actions { display:flex; align-items:center; gap:2px; opacity:0; transition:opacity 120ms ease; }
+.app .sketchizi-todo-task:hover .sketchizi-todo-row-actions,.app .sketchizi-todo-task:focus-within .sketchizi-todo-row-actions { opacity:1; }
+.app .sketchizi-todo-action { width:23px; height:23px; font-size:14px; }
+.app .sketchizi-todo-action.is-done { color:#16a34a; }
+.app .sketchizi-todo-action.is-done:hover { background:#e8f7ed; color:#15803d; }
+.app .sketchizi-todo-action.is-delete:hover { background:#fff0f0; color:#dc2626; }
+.app .sketchizi-todo-empty { padding:13px 8px; color:#98a3af; font-size:11px; }
+.app .sketchizi-todo-footer { margin-top:13px; padding-top:11px; border-top:1px solid #edf0f4; }
+.app .sketchizi-todo-completed-toggle { gap:8px; color:#536171; font-size:11px; font-weight:650; }
+.app .sketchizi-todo-completed-toggle > span { display:inline-block; color:#8995a2; font-size:19px; line-height:10px; transform:rotate(0); transition:transform 120ms ease; }
+.app .sketchizi-todo-completed-toggle > span.is-open { transform:rotate(90deg); }
+.app .sketchizi-todo-completed-toggle em { background:#eaf7ee; color:#16803d; }
+.app .sketchizi-todo-clear { color:#8b96a3; font-size:10px; font-weight:600; }
+.app .sketchizi-todo-clear:hover { color:#0866ff; }
+.app .sketchizi-todo-popover.is-dark { border-color:#354252; background:#202832; color:#e8edf3; }
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-title small,
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-progress-meta { color:#98a5b4; }
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-progress-meta strong { color:#d0d8e1; }
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-title-icon { background:#263b58; color:#8ab4f8; }
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-close:hover,
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-task:hover { background:#2a3542; }
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-add { border-color:#3b4652; background:#293440; }
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-add input,
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-task-text { color:#e5ebf2; }
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-section-heading { color:#d5dde6; }
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-section-heading span,
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-completed-toggle em { background:#34414e; color:#b5c0cc; }
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-footer { border-color:#354252; }
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-completed-toggle { color:#c3ced9; }
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-progress-track { background:#354252; }
+@media (hover:none) {
+  .app .sketchizi-todo-grip,.app .sketchizi-todo-row-actions { opacity:1; }
+}
+
+
+/* Dedicated Todo workspace tab */
+.desktop-canvas-view { display: contents; }
+.desktop-canvas-view-hidden { display: none !important; }
+.app .sketchizi-todo-workspace {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background: var(--color-surface, #f7f9fc);
+}
+.app .sketchizi-todo-popover.is-full-page {
+  position: relative;
+  inset: auto;
+  left: auto;
+  top: auto;
+  transform: none;
+  width: min(920px, calc(100% - 64px));
+  max-height: none;
+  overflow: visible;
+  box-sizing: border-box;
+  margin: 38px auto;
+  padding: 30px;
+  border: 1px solid #e5eaf0;
+  border-radius: 18px;
+  background: #fff;
+  color: #1c2733;
+  box-shadow: 0 8px 28px rgb(18 35 55 / 7%);
+}
+.app .sketchizi-todo-popover.is-full-page .sketchizi-todo-header { margin-bottom: 24px; }
+.app .sketchizi-todo-popover.is-full-page .sketchizi-todo-title strong { font-size: 22px; }
+.app .sketchizi-todo-popover.is-full-page .sketchizi-todo-title small { font-size: 12px; }
+.app .sketchizi-todo-popover.is-full-page .sketchizi-todo-title-icon { width: 42px; height: 42px; }
+.app .sketchizi-todo-popover.is-full-page .sketchizi-todo-progress { margin-bottom: 24px; }
+.app .sketchizi-todo-popover.is-full-page .sketchizi-todo-progress-track { height: 7px; }
+.app .sketchizi-todo-popover.is-full-page .sketchizi-todo-add { margin-bottom: 25px; padding: 8px 9px 8px 14px; }
+.app .sketchizi-todo-popover.is-full-page .sketchizi-todo-add input { font-size: 14px; }
+.app .sketchizi-todo-popover.is-full-page .sketchizi-todo-add button { height: 38px; padding: 0 16px; font-size: 12px; }
+.app .sketchizi-todo-popover.is-full-page .sketchizi-todo-section-heading { margin-bottom: 12px; font-size: 13px; }
+.app .sketchizi-todo-popover.is-full-page .sketchizi-todo-task { min-height: 46px; padding: 5px 8px; }
+.app .sketchizi-todo-popover.is-full-page .sketchizi-todo-task-text { font-size: 14px; }
+.app .sketchizi-todo-popover.is-full-page .sketchizi-todo-footer { margin-top: 22px; padding-top: 17px; }
+.app .sketchizi-todo-popover.is-full-page .sketchizi-todo-completed-toggle { font-size: 13px; }
+.app .sketchizi-todo-popover.is-full-page.is-dark { border-color: #354252; background: #202832; color: #e8edf3; box-shadow: 0 8px 28px rgb(0 0 0 / 18%); }
+@media (max-width: 760px) {
+  .app .sketchizi-todo-popover.is-full-page { width: calc(100% - 28px); margin: 14px auto; padding: 18px; }
+}
+
+.app .desktop-canvas-region { position: relative; }
+.canvas-tab-todo-icon { color: #16a34a; }
+.app.theme-dark .canvas-tab-todo-icon { color: #4ade80; }
+
+ 
+/* Completed tasks — compact summary row with a calm, expandable history. */
+.app .sketchizi-todo-completed-section {
+  margin-top: 14px;
+  border-top: 1px solid #e8edf2;
+}
+.app .sketchizi-todo-completed-toggle {
+  display: flex;
+  width: 100%;
+  min-height: 46px;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 2px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #344252;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+.app .sketchizi-todo-completed-toggle:hover {
+  background: #f7f9fb;
+}
+.app .sketchizi-todo-completed-mark {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  place-items: center;
+  border-radius: 9px;
+  background: #eaf7ee;
+  color: #16803d;
+}
+.app .sketchizi-todo-completed-toggle strong {
+  font-size: 12px;
+  font-weight: 700;
+}
+.app .sketchizi-todo-completed-toggle em {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: #eaf7ee;
+  color: #16803d;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+}
+.app .sketchizi-todo-completed-hint {
+  margin-left: auto;
+  color: #8995a2;
+  font-size: 10px;
+  font-weight: 550;
+}
+.app .sketchizi-todo-completed-chevron {
+  display: inline-block;
+  color: #8995a2;
+  font-size: 20px;
+  line-height: 1;
+  transition: transform 160ms ease;
+}
+.app .sketchizi-todo-completed-section.is-open .sketchizi-todo-completed-chevron {
+  transform: rotate(90deg);
+}
+.app .sketchizi-todo-completed-content {
+  padding: 5px 0 2px 4px;
+  animation: sketchizi-completed-reveal 160ms ease both;
+}
+.app .sketchizi-todo-completed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.app .sketchizi-todo-completed-list .sketchizi-todo-task {
+  padding-left: 7px;
+}
+.app .sketchizi-todo-completed-list .sketchizi-todo-task-text {
+  color: #8995a2;
+  text-decoration: line-through;
+  text-decoration-color: #b8c1ca;
+}
+.app .sketchizi-todo-completed-list .sketchizi-todo-row-actions {
+  opacity: 0;
+}
+.app .sketchizi-todo-completed-list .sketchizi-todo-task:hover .sketchizi-todo-row-actions,
+.app .sketchizi-todo-completed-list .sketchizi-todo-task:focus-within .sketchizi-todo-row-actions {
+  opacity: 1;
+}
+.app .sketchizi-todo-completed-empty {
+  padding: 12px 8px 10px 40px;
+  color: #98a3af;
+  font-size: 11px;
+}
+.app .sketchizi-todo-completed-content .sketchizi-todo-clear {
+  margin: 5px 0 0 35px;
+  padding: 4px 0;
+  color: #8995a2;
+  font-size: 10px;
+}
+.app .sketchizi-todo-completed-content .sketchizi-todo-clear:hover {
+  color: #0866ff;
+}
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-completed-section {
+  border-color: #354252;
+}
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-completed-toggle {
+  color: #d5dde6;
+}
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-completed-toggle:hover {
+  background: #2a3542;
+}
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-completed-mark,
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-completed-toggle em {
+  background: #203d2d;
+  color: #72d69a;
+}
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-completed-hint,
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-completed-chevron,
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-completed-empty {
+  color: #9aa7b5;
+}
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-completed-list .sketchizi-todo-task-text {
+  color: #9aa7b5;
+  text-decoration-color: #657180;
+}
+.app .sketchizi-todo-popover.is-full-page .sketchizi-todo-completed-toggle {
+  min-height: 54px;
+}
+.app .sketchizi-todo-popover.is-full-page .sketchizi-todo-completed-toggle strong {
+  font-size: 13px;
+}
+@keyframes sketchizi-completed-reveal {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app .sketchizi-todo-completed-chevron,
+  .app .sketchizi-todo-completed-content { transition: none; animation: none; }
+}
+
+
+/* Todo quick-add: keep the input caret, but never draw a focus highlight around the field. */
+.app .sketchizi-todo-add:focus-within {
+  border-color: #e3e9f0;
+  outline: none;
+  box-shadow: none;
+}
+.app .sketchizi-todo-add input:focus,
+.app .sketchizi-todo-add input:focus-visible {
+  border: 0;
+  outline: none;
+  box-shadow: none;
+}
+.app .sketchizi-todo-popover.is-dark .sketchizi-todo-add:focus-within {
+  border-color: #3b4652;
+  outline: none;
+  box-shadow: none;
+}
+
+
+/* Todo tasks that match an open canvas title navigate to that canvas instead of entering edit mode. */
+.app .sketchizi-todo-task-text.is-canvas-link { color:#0866ff; cursor:pointer; }
+.app .sketchizi-todo-task-text.is-canvas-link:hover { text-decoration:underline; text-underline-offset:3px; }
+.app .sketchizi-todo-canvas-link-icon { display:inline-block; margin-left:6px; color:#7b8794; font-size:12px; text-decoration:none; vertical-align:1px; }
+.app .sketchizi-todo-task.is-completed .sketchizi-todo-task-text.is-canvas-link { color:#6b9bdc; }
+.app.theme-dark .sketchizi-todo-task-text.is-canvas-link { color:#78adff; }
+.app.theme-dark .sketchizi-todo-canvas-link-icon { color:#9aa8b8; }
+
+/* Keep the Todo quick-add field visually quiet while preserving its text caret.
+   The app-wide input focus rules are more specific, so explicitly override them here. */
+.app form.sketchizi-todo-add:focus,
+.app form.sketchizi-todo-add:focus-within,
+.app .sketchizi-todo-popover form.sketchizi-todo-add:focus-within,
+.app .sketchizi-todo-workspace form.sketchizi-todo-add:focus-within {
+  border-color: #e3e9f0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+}
+.app form.sketchizi-todo-add input,
+.app form.sketchizi-todo-add input:focus,
+.app form.sketchizi-todo-add input:focus-visible,
+.app .sketchizi-todo-popover form.sketchizi-todo-add input:focus,
+.app .sketchizi-todo-workspace form.sketchizi-todo-add input:focus-visible {
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+}
+.app .sketchizi-todo-popover.is-dark form.sketchizi-todo-add:focus-within,
+.app .sketchizi-todo-workspace:has(.sketchizi-todo-popover.is-dark) form.sketchizi-todo-add:focus-within {
+  border-color: #3b4652 !important;
+}
+
+
+
+/* First-class Todo canvas: the workspace is the surface, not a floating card. */
+.app .sketchizi-todo-workspace {
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  padding: 0;
+  background: #f7f9fc;
+}
+.app .sketchizi-todo-workspace:has(.sketchizi-todo-popover.is-dark) {
+  background: #171f29;
+}
+.app .sketchizi-todo-popover.is-full-page {
+  width: 100%;
+  max-width: 1120px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 44px clamp(28px, 5vw, 76px) 64px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #1c2733;
+}
+.app .sketchizi-todo-popover.is-full-page.is-dark {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #e8edf3;
+}
+.app .sketchizi-todo-popover.is-full-page .sketchizi-todo-header {
+  padding-bottom: 20px;
+  border-bottom: 1px solid #e5eaf0;
+}
+.app .sketchizi-todo-popover.is-full-page.is-dark .sketchizi-todo-header {
+  border-color: #354252;
+}
+.app .sketchizi-todo-popover.is-full-page .sketchizi-todo-section-heading {
+  margin-top: 8px;
+}
+@media (max-width: 760px) {
+  .app .sketchizi-todo-popover.is-full-page {
+    width: 100%;
+    padding: 28px 22px 48px;
+  }
+}
+
+
+/* The app header is absolutely positioned over the workspace. Keep the full-page
+   Todo surface below the header/tab strip instead of letting its first row sit
+   underneath the canvas title and tab controls. */
+.app .sketchizi-todo-workspace {
+  top: calc(82px + var(--safe-top, 0px));
+  bottom: 0;
+  box-sizing: border-box;
+}
+@media (max-width: 760px) {
+  .app .sketchizi-todo-workspace {
+    top: calc(68px + var(--safe-top, 0px));
+  }
+}
+
+/* Contextual toolbar: selected option buttons use the same soft indigo tint
+   as the dock (replaces the dark navy fill in the light theme). */
+.app.theme-light .contextual-formatting-toolbar .format-option-button.is-selected,
+.app.theme-light .contextual-formatting-toolbar .format-icon-button.is-active {
+  background: color-mix(in srgb, var(--accent-primary) 12%, transparent) !important;
+  border-color: color-mix(in srgb, var(--accent-primary) 35%, transparent) !important;
+  color: var(--accent-primary) !important;
+}
+.app.theme-dark .contextual-formatting-toolbar .format-option-button.is-selected,
+.app.theme-dark .contextual-formatting-toolbar .format-icon-button.is-active {
+  background: color-mix(in srgb, var(--accent-bright) 20%, transparent) !important;
+  border-color: color-mix(in srgb, var(--accent-bright) 45%, transparent) !important;
+  color: #c7d2fe !important;
+}

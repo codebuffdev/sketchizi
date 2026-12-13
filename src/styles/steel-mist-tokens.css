@@ -1,0 +1,22 @@
+/* Steel Mist accent tokens. Loaded globally (styles.css) so every surface that used to hard-code
+   indigo / violet / purple (tab bar, popovers, dock, canvas selections, community pages) shares one source.
+   Dark:  #6E85A3 / #90A6C2   Light: #526B8A / #415875 */
+:root,
+.app.theme-light,
+html[data-sketchizi-theme="light"] {
+  --accent-primary: #526B8A;
+  --accent-bright: #415875;
+  --accent-soft: rgba(82, 107, 138, 0.12);
+  --accent-border: rgba(82, 107, 138, 0.28);
+  --accent-contrast: #FFFFFF;
+}
+.app.theme-dark,
+.app[data-theme="dark"],
+html[data-sketchizi-theme="dark"],
+html[data-sketchizi-theme="dark"] .app {
+  --accent-primary: #6E85A3;
+  --accent-bright: #90A6C2;
+  --accent-soft: rgba(110, 133, 163, 0.16);
+  --accent-border: rgba(144, 166, 194, 0.32);
+  --accent-contrast: #0F1318;
+}
