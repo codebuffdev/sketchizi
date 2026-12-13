@@ -437,6 +437,24 @@
     html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) :is(.desktop-app-library-toggle, .desktop-app-nav-button, .desktop-app-save-status-wrap, .desktop-app-start-collaboration-button, .sketchizi-header-grid, .desktop-app-save-to-cloud-button, .desktop-app-theme-toggle, .properties-toggle, .ai-ask-toggle, .sketchizi-more-tools-header, .desktop-app-header-pin-button) { animation: none; }
   }
 
+  /* ── signed out: the "Sign in" control ────────────────────────────────────────────────────────────────────────────
+     Signed in, the slot holds a 28px avatar. Signed out it holds a bare person glyph whose legacy padding (0 11px) was
+     squeezing the icon to nothing inside the forced 28px box, so the slot looked empty. Draw it as an obvious button of
+     the same size and shape as the avatar: outlined circle, muted glyph, brighter on hover. Closed and opened rail alike. */
+  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail .auth-control-root .auth-header-button.auth-header-sign-in-icon.auth-header-sign-in-icon,
+  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) .auth-control-root .auth-header-button.auth-header-sign-in-icon.auth-header-sign-in-icon {
+    display: inline-flex !important; align-items: center; justify-content: center; box-sizing: border-box;
+    width: 28px !important; height: 28px !important; min-width: 0 !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important;
+    border: 1px solid var(--wco-field-line) !important; border-radius: 50% !important; box-shadow: none !important;
+    background: var(--wco-chip-bg) !important; color: var(--wco-text) !important; opacity: 1 !important; cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail .auth-control-root .auth-header-button.auth-header-sign-in-icon.auth-header-sign-in-icon:hover,
+  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) .auth-control-root .auth-header-button.auth-header-sign-in-icon.auth-header-sign-in-icon:hover {
+    background: var(--wco-hover) !important; border-color: var(--wco-accent) !important;
+  }
+  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail .auth-control-root .auth-header-sign-in-icon svg { display: block; width: 16px !important; height: 16px !important; flex: 0 0 16px; }
+
   /* ── layout v3: breadcrumb left · active tab + [+] centre · tools right ─────────────────────────────────────────
      The inactive tabs live in the "N Open" menu (src/components/app/TitleBarWorkspaceNav.jsx), so the strip only
      keeps the active tab and the [+] button, centred in the bar. The command palette is unchanged: Ctrl/Cmd+K,

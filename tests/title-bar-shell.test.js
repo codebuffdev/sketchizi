@@ -106,3 +106,13 @@ test("the installed app's default (overlay off, plain standalone window) gets th
   // fallbacks must not clobber the real env() values when the overlay is on
   assert.match(css, /@media \(display-mode: standalone\) and \(not \(display-mode: window-controls-overlay\)\) \{\s*:root \{[^}]*--wco-h: 48px/);
 });
+
+test("the signed-out \"Sign in\" control is drawn as a visible 28px button, not squeezed to nothing", () => {
+  const css = read("src/styles/window-controls-overlay.css");
+  const rule = css.match(/\.auth-header-sign-in-icon\.auth-header-sign-in-icon \{[^}]*\}/);
+  assert.ok(rule, "a dedicated sign-in rule exists");
+  assert.match(rule[0], /width: 28px !important/);
+  assert.match(rule[0], /padding: 0 !important/);   // the legacy 0 11px padding is what hid the glyph
+  assert.match(rule[0], /border: 1px solid/);
+  assert.match(css, /\.auth-header-sign-in-icon svg \{[^}]*width: 16px/);
+});
