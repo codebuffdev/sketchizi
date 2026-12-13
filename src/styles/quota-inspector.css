@@ -1,5 +1,5 @@
 /* Admin Usage & Quotas dashboard. Inherits the --ad-* tokens (and dark variant) from .admin-diag-backdrop. */
-.admin-diag.aq { width: min(980px, 100%); }
+.admin-diag.aq { width: min(1120px, 100%); }
 .aq-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .aq-toolbar-spacer { flex: 1 1 auto; }
 .aq-stamp { font-size: 11px; }
@@ -22,14 +22,23 @@
 .aq-tiles em { color: var(--ad-muted); font-size: 11px; font-style: normal; }
 .aq-tiles .is-alert { border-color: #d9961b; background: rgba(217, 150, 27, 0.14); }
 
-.aq-chart { display: flex; align-items: flex-end; gap: 3px; height: 84px; padding-top: 4px; }
-.aq-chart-col { display: flex; align-items: flex-end; flex: 1 1 0; min-width: 2px; height: 100%; }
-.aq-chart-stack { display: flex; flex-direction: column; width: 100%; min-height: 2px; border-radius: 3px 3px 0 0; overflow: hidden; }
+.aq-chart-wrap { display: flex; gap: 10px; }
+.aq-chart-scale { display: flex; flex-direction: column; justify-content: space-between; height: 112px; padding-bottom: 22px; color: var(--ad-muted); font-size: 10px; text-align: right; font-variant-numeric: tabular-nums; }
+.aq-chart-body { flex: 1 1 auto; min-width: 0; }
+.aq-chart { display: flex; align-items: flex-end; justify-content: space-between; gap: 6px; height: 112px; padding: 0 2px; border-bottom: 1px solid var(--ad-border); background: repeating-linear-gradient(to top, transparent 0, transparent calc(25% - 1px), color-mix(in srgb, var(--ad-border) 55%, transparent) calc(25% - 1px), color-mix(in srgb, var(--ad-border) 55%, transparent) 25%); }
+.aq-chart.is-dense { gap: 2px; }
+.aq-chart-col { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; flex: 1 1 0; min-width: 2px; max-width: 56px; height: 100%; padding-bottom: 22px; box-sizing: border-box; }
+.aq-chart-stack { display: flex; flex-direction: column; width: 100%; min-height: 2px; border-radius: 4px 4px 0 0; overflow: hidden; }
+.aq-chart-col.is-empty .aq-chart-stack { opacity: 0.35; }
 .aq-chart-stack i { display: block; min-height: 0; }
 .aq-chart-stack .is-ok { background: var(--accent-primary); }
 .aq-chart-stack .is-rejected { background: #d64545; }
-.aq-chart-axis { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; color: var(--ad-muted); font-size: 11px; }
-.aq-legend i { display: inline-block; width: 8px; height: 8px; margin: 0 3px 0 6px; border-radius: 2px; }
+.aq-chart-col:hover .aq-chart-stack { filter: brightness(1.15); }
+.aq-chart-value { margin-bottom: 2px; color: var(--ad-text); font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.aq-chart-day { position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%); color: var(--ad-muted); font-size: 10px; white-space: nowrap; }
+.aq-legend { margin-top: 6px; color: var(--ad-muted); font-size: 11px; }
+.aq-legend i { display: inline-block; width: 8px; height: 8px; margin: 0 4px 0 8px; border-radius: 2px; }
+.aq-legend i:first-child { margin-left: 0; }
 .aq-legend i.is-ok { background: var(--accent-primary); }
 .aq-legend i.is-rejected { background: #d64545; }
 
@@ -38,20 +47,23 @@
 .aq-filters select { padding: 6px 8px; border: 1px solid var(--ad-border); border-radius: 8px; background: var(--ad-bg); color: var(--ad-text); font: inherit; }
 .aq-check { display: inline-flex; align-items: center; gap: 6px; color: var(--ad-text); font-size: 12px; cursor: pointer; }
 
-.aq-table-wrap { max-width: 100%; overflow-x: auto; border: 1px solid var(--ad-border); border-radius: 8px; background: var(--ad-bg); }
-.aq-table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 12px; }
+.aq-table-wrap { max-width: 100%; max-height: min(46vh, 420px); overflow: auto; color-scheme: light; border: 1px solid var(--ad-border); border-radius: 8px; background: var(--ad-bg); }
+.aq-table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 12px; }
 .aq-table th, .aq-table td { padding: 7px 10px; border-bottom: 1px solid var(--ad-border); text-align: left; vertical-align: middle; }
 .aq-table tbody tr:last-child > * { border-bottom: 0; }
 .aq-table thead th { position: sticky; top: 0; z-index: 1; background: var(--ad-card); }
 .aq-sort { padding: 0; border: 0; background: transparent; color: var(--ad-muted); font: 700 11px inherit; text-transform: uppercase; letter-spacing: 0.04em; cursor: pointer; white-space: nowrap; }
 .aq-sort:hover { color: var(--ad-text); }
-.aq-account { display: flex; align-items: center; gap: 8px; min-width: 190px; font-weight: 600; }
+.aq-account { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 600; }
+.aq-identity { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.aq-name { overflow: hidden; max-width: 220px; color: var(--ad-muted); font-size: 11px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 .aq-table tbody th { font-weight: inherit; }
-.aq-email { overflow: hidden; max-width: 220px; text-overflow: ellipsis; white-space: nowrap; }
-.aq-when { color: var(--ad-muted); white-space: nowrap; }
+.aq-email { overflow: hidden; max-width: 240px; text-overflow: ellipsis; white-space: nowrap; }
+.aq-when { color: var(--ad-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .aq-table tr.is-over { background: rgba(214, 69, 69, 0.08); }
 
-.aq-meter { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 120px; }
+.aq-meter { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; min-width: 104px; }
+.aq-meter.is-zero .aq-meter-text { color: var(--ad-muted); }
 .aq-meter-bar { display: block; flex: 1 0 100%; height: 5px; border-radius: 999px; background: var(--ad-border); overflow: hidden; }
 .aq-meter-bar i { display: block; height: 100%; background: #2f9e5b; }
 .aq-meter.is-warn .aq-meter-bar i { background: #d9961b; }
@@ -68,3 +80,7 @@
 /* Two admin buttons in the profile popover stack instead of squeezing side by side. */
 .auth-build-strip { flex-wrap: wrap; }
 .auth-build-strip .auth-build-diagnostics { flex: 1 1 100%; }
+
+.admin-diag-backdrop.is-dark .aq-table-wrap { color-scheme: dark; }
+.aq-table tbody tr:hover > * { background: color-mix(in srgb, var(--ad-card) 70%, transparent); }
+@media (max-width: 760px) { .aq-chart-scale { display: none; } .aq-chart-value { display: none; } }

@@ -61,6 +61,24 @@ export function formatCount(value) {
   return n === null ? "—" : n.toLocaleString("en-US");
 }
 
+/** "just now", "5m ago", "3h ago", "2d ago", else null (caller falls back to a date). Pure: `now` is injectable. */
+export function formatRelative(iso, now = Date.now()) {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return null;
+  const seconds = Math.max(0, Math.round((now - t) / 1000));
+  if (seconds < 60) return "just now";
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
+  if (seconds < 86400 * 45) return `${Math.floor(seconds / 86400)}d ago`;
+  return null;
+}
+
+/** "2026-12-06" -> "Dec 6" (UTC, so the label matches the server's day buckets). Unparseable input is returned as is. */
+export function formatDayLabel(date) {
+  const t = Date.parse(`${date}T00:00:00Z`);
+  return Number.isNaN(t) ? String(date) : new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+}
+
 // ---- meters ------------------------------------------------------------------------------------
 
 /**

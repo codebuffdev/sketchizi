@@ -205,3 +205,16 @@ test("wiring: profile strip, lazy modal, gated mount, dev gateway, stylesheet", 
   assert.match(read("../src/styles.css"), /quota-inspector\.css/);
   assert.match(read("../src/features/admin/quotaInspector/useQuotaUsage.js"), /credentials: "include"/);
 });
+
+test("formatRelative and formatDayLabel", () => {
+  const now = Date.parse("2026-12-13T12:00:00Z");
+  assert.equal(model.formatRelative("2026-12-13T11:59:40Z", now), "just now");
+  assert.equal(model.formatRelative("2026-12-13T11:55:00Z", now), "5m ago");
+  assert.equal(model.formatRelative("2026-12-13T09:00:00Z", now), "3h ago");
+  assert.equal(model.formatRelative("2026-12-11T12:00:00Z", now), "2d ago");
+  assert.equal(model.formatRelative("2026-09-01T12:00:00Z", now), null, "old dates fall back to a calendar date");
+  assert.equal(model.formatRelative("nope", now), null);
+  assert.equal(model.formatRelative("2026-12-14T12:00:00Z", now), "just now", "clock skew never yields a negative age");
+  assert.equal(model.formatDayLabel("2026-12-06"), "Dec 6");
+  assert.equal(model.formatDayLabel("garbage"), "garbage");
+});

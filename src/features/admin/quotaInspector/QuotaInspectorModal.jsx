@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { canAccessFeature } from "../../../config/privileges.js";
 import { useQuotaUsage } from "./useQuotaUsage.js";
 import {
-  DEFAULT_QUOTA_RANGE, METER_DEFS, QUOTA_RANGES, buildAccountRows, filterAndSortRows, formatBytes, formatCount,
+  DEFAULT_QUOTA_RANGE, METER_DEFS, QUOTA_RANGES, buildAccountRows, filterAndSortRows, formatBytes, formatCount, formatDayLabel, formatRelative,
   meterPercent, rowsToCsv, summarizeRows,
 } from "./quotaModel.js";
 
@@ -26,6 +26,7 @@ const COLUMNS = [
 ];
 
 const formatters = Object.fromEntries(METER_DEFS.map((def) => [def.key, def.format]));
+const formatLastActive = (iso) => formatRelative(iso) ?? formatWhen(iso, { dateStyle: "medium" });
 const formatWhen = (iso, style = { dateStyle: "medium", timeStyle: "short" }) => { const t = Date.parse(iso); return Number.isNaN(t) ? "—" : new Date(t).toLocaleString(undefined, style); };
 const SORT_LABELS = { risk: "highest usage", email: "account", role: "role", projects: "projects", storage: "storage", ai: "AI questions", repos: "GitHub repos", lastActive: "last active" };
 
@@ -42,7 +43,7 @@ export function Meter({ meter, format }) {
   const text = describeMeter(meter, format);
   const capped = meter.level === "ok" || meter.level === "warn" || meter.level === "critical" || meter.level === "over";
   return (
-    <div className={`aq-meter is-${meter.level}`}>
+    <div className={`aq-meter is-${meter.level}${meter.used === 0 ? " is-zero" : ""}`}>
       {capped && (
         <span className="aq-meter-bar" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={meterPercent(meter)} aria-valuetext={`${text}${flag ? `, ${flag}` : ""}`}>
           <i style={{ width: `${meterPercent(meter)}%` }} />
@@ -56,25 +57,33 @@ export function Meter({ meter, format }) {
 
 function AiSeriesChart({ series, total, rejected }) {
   if (!series.length) return <p className="admin-diag-muted">No AI activity reported for this range.</p>;
-  const peak = series.reduce((best, p) => (p.questions + p.rejected > best.questions + best.rejected ? p : best), series[0]);
-  const max = Math.max(1, ...series.map((p) => p.questions + p.rejected));
-  const label = `AI questions per day over ${series.length} days. ${total ?? series.reduce((a, p) => a + p.questions, 0)} total, ${rejected ?? series.reduce((a, p) => a + p.rejected, 0)} rejected. Peak ${peak.questions + peak.rejected} on ${peak.date}.`;
+  // The backend does not record refused requests; only draw the "rejected" layer when some were reported.
+  const showRejected = (rejected ?? 0) > 0 || series.some((p) => p.rejected > 0);
+  const stack = (p) => p.questions + (showRejected ? p.rejected : 0);
+  const peak = series.reduce((best, p) => (stack(p) > stack(best) ? p : best), series[0]);
+  const max = Math.max(1, stack(peak));
+  const dense = series.length > 14;
+  const tickEvery = dense ? Math.ceil(series.length / 8) : 1;
+  const label = `AI questions per day over ${series.length} days. ${total ?? series.reduce((a, p) => a + p.questions, 0)} total${showRejected ? `, ${rejected ?? series.reduce((a, p) => a + p.rejected, 0)} rejected` : ""}. Peak ${stack(peak)} on ${peak.date}.`;
   return (
-    <div role="img" aria-label={label}>
-      <div className="aq-chart">
-        {series.map((p) => (
-          <div key={p.date} className="aq-chart-col" title={`${p.date}: ${p.questions} answered, ${p.rejected} rejected`}>
-            <span className="aq-chart-stack" style={{ height: `${((p.questions + p.rejected) / max) * 100}%` }}>
-              {p.rejected > 0 && <i className="is-rejected" style={{ flexGrow: p.rejected }} />}
-              <i className="is-ok" style={{ flexGrow: Math.max(p.questions, 0.0001) }} />
-            </span>
-          </div>
-        ))}
-      </div>
-      <div className="aq-chart-axis" aria-hidden="true">
-        <span>{series[0].date}</span>
-        <span className="aq-legend"><i className="is-ok" /> answered <i className="is-rejected" /> rejected · peak {peak.questions + peak.rejected}</span>
-        <span>{series.at(-1).date}</span>
+    <div className="aq-chart-wrap" role="img" aria-label={label}>
+      <div className="aq-chart-scale" aria-hidden="true"><span>{formatCount(max)}</span><span>0</span></div>
+      <div className="aq-chart-body">
+        <div className={`aq-chart${dense ? " is-dense" : ""}`}>
+          {series.map((p, index) => (
+            <div key={p.date} className={`aq-chart-col${stack(p) === 0 ? " is-empty" : ""}`} title={`${formatDayLabel(p.date)}: ${p.questions} answered${showRejected ? `, ${p.rejected} rejected` : ""}`}>
+              {!dense && stack(p) > 0 && <span className="aq-chart-value">{formatCount(stack(p))}</span>}
+              <span className="aq-chart-stack" style={{ height: `${(stack(p) / max) * 100}%` }}>
+                {showRejected && p.rejected > 0 && <i className="is-rejected" style={{ flexGrow: p.rejected }} />}
+                <i className="is-ok" style={{ flexGrow: Math.max(p.questions, 0.0001) }} />
+              </span>
+              <span className="aq-chart-day" aria-hidden="true">{index % tickEvery === 0 || index === series.length - 1 ? formatDayLabel(p.date) : ""}</span>
+            </div>
+          ))}
+        </div>
+        <div className="aq-legend" aria-hidden="true">
+          <i className="is-ok" /> answered{showRejected && <><i className="is-rejected" /> rejected</>} · peak {formatCount(stack(peak))} on {formatDayLabel(peak.date)}
+        </div>
       </div>
     </div>
   );
@@ -113,6 +122,9 @@ export default function QuotaInspectorModal({ role, open, onClose }) {
     [rows, query, roleFilter, onlyNearLimit, sort],
   );
   const summary = useMemo(() => summarizeRows(rows), [rows]);
+  // GitHub repo usage is optional in the payload: drop the column instead of showing a wall of "—".
+  const showRepos = useMemo(() => rows.some((row) => row.meters.repos.used !== null), [rows]);
+  const columns = useMemo(() => COLUMNS.filter((col) => col.key !== "repos" || showRepos), [showRepos]);
 
   const toggleSort = useCallback((key) => {
     setSort((prev) => (prev.key === key ? { key, dir: prev.dir === "asc" ? "desc" : "asc" } : { key, dir: DEFAULT_DIRECTION[key] || "desc" }));
@@ -195,7 +207,7 @@ export default function QuotaInspectorModal({ role, open, onClose }) {
                   <table className="aq-table">
                     <thead>
                       <tr>
-                        {COLUMNS.map((col) => {
+                        {columns.map((col) => {
                           const current = sort.key === col.key;
                           return (
                             <th key={col.key} scope="col" aria-sort={current ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
@@ -213,14 +225,17 @@ export default function QuotaInspectorModal({ role, open, onClose }) {
                         <tr key={row.id} className={`is-${row.worstLevel}`}>
                           <th scope="row">
                             <div className="aq-account">
-                              <span className="aq-email" title={row.email || row.id}>{row.email || row.id}</span>
+                              <span className="aq-identity">
+                                <span className="aq-email" title={row.email || row.name || row.id}>{row.email || row.name || row.id}</span>
+                                {row.email && row.name && row.name !== row.email && <span className="aq-name" title={row.name}>{row.name}</span>}
+                              </span>
                               <b className={`auth-role-pill auth-role-pill-${row.role}`}>{row.role.toUpperCase()}</b>
                             </div>
                           </th>
-                          {["projects", "storage", "ai", "repos"].map((key) => (
+                          {["projects", "storage", "ai", ...(showRepos ? ["repos"] : [])].map((key) => (
                             <td key={key}><Meter meter={row.meters[key]} format={formatters[key]} /></td>
                           ))}
-                          <td className="aq-when">{row.lastActiveAt ? formatWhen(row.lastActiveAt) : "—"}</td>
+                          <td className="aq-when" title={row.lastActiveAt ? formatWhen(row.lastActiveAt) : undefined}>{row.lastActiveAt ? formatLastActive(row.lastActiveAt) : "—"}</td>
                         </tr>
                       ))}
                     </tbody>
