@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import CanvasPages from "../../features/pages/CanvasPages.jsx";
 import CanvasTabs from "./CanvasTabs.jsx";
+import useTitlebarLayoutSync from "./useTitlebarLayoutSync.js";
 import TitleBarWorkspaceNav from "./TitleBarWorkspaceNav.jsx";
 import CanvasStartDate from "./CanvasStartDate.jsx";
 import CanvasTabDownload from "./CanvasTabDownload.jsx";
@@ -378,6 +379,7 @@ export default function DesktopAppHeader({
     return () => query.removeEventListener?.("change", update);
   }, []);
   const headerRef = useRef(null);
+  useTitlebarLayoutSync(headerRef);
   const headerCollapseTimerRef = useRef(null);
   const railHoverTimerRef = useRef(null);
   const railHoverOpenedRef = useRef(false);

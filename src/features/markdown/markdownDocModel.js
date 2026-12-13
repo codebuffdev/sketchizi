@@ -64,7 +64,7 @@ export function sanitizeUrl(url, { image = false } = {}) {
   const scheme = value.match(/^([a-z][a-z0-9+.-]*):/i)?.[1]?.toLowerCase();
   if (!scheme) return value; // relative path
   if (image) return scheme === "http" || scheme === "https" || (scheme === "data" && /^data:image\/(png|jpe?g|gif|webp|avif);/i.test(value)) ? value : "";
-  return scheme === "http" || scheme === "https" || scheme === "mailto" || scheme === "tel" ? value : "";
+  return scheme === "http" || scheme === "https" || scheme === "mailto" || scheme === "tel" || scheme === "sketchizi" ? value : "";
 }
 
 

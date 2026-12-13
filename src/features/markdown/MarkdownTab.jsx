@@ -5,7 +5,7 @@ import {
 } from "./markdownDocModel.js";
 import {
   CALLOUT_KINDS, insertTableAt, moveBlock, moveBlockTo, tableFromRows, tableFromTsv,
-  addTableColumn, addTableRow, backspaceAtStart, blocksFromMarkdown, blocksToMarkdown, colorAllBlocks, convertBlock, detectBlockShortcut, duplicateBlock,
+  addTableColumn, addTableRow, backspaceAtStart, ensureBlockAnchor, blocksFromMarkdown, blocksToMarkdown, colorAllBlocks, convertBlock, detectBlockShortcut, duplicateBlock,
   detectEnterShortcut, detectTaskShortcut, ensureBlocks, indentListItem, insertAfter, isTextBlock, listLabels, makeBlock, mergeNext,
   outlineFromBlocks, pasteBlocks, removeBlock, removeBlockRange, removeTableColumn, removeTableRow, replaceBlock, splitBlock, updateTableCell,
 } from "./markdownBlocksModel.js";
@@ -13,6 +13,7 @@ import {
   applyInlineColor, applyInlineFormat, applyTypingFont, caretInfo, caretOffset, caretOnEdgeLine, domToMarkdown, inlineToHtml, mdAfterPoint, mdBeforePoint, setCaret, splitMdAtCaret,
   tryInlineShortcut,
 } from "./inlineEditing.js";
+import ImageLightbox from "./ImageLightbox.jsx";
 import { IMAGE_ACCEPT, fileToImage, isImageFile } from "./imageFiles.js";
 import { IMAGE_WIDTH_PRESETS, MIN_IMAGE_WIDTH, collapseDataImages, expandDataImages, imageWidthFromTitle } from "./markdownImages.js";
 import { renderMermaid } from "../canvas/markdownBox/mermaidRender.js";
@@ -23,6 +24,9 @@ import { wrapIndex } from "./findReplace.js";
 import CustomColor from "./CustomColor.jsx";
 import MarkdownMinimap from "./MarkdownMinimap.jsx";
 import { fitPopover } from "./popoverFit.js";
+import { applyInlineLink } from "./inlineEditing.js";
+import { ensureAnchor, listLinkTargets } from "../links/anchors.js";
+import { flashElement, registerMarkdownEditor, takePendingReveal } from "../links/linkBridge.js";
 import "./markdown-tab.css";
 
 const SAVE_DEBOUNCE_MS = 400;
@@ -570,7 +574,7 @@ const isNativeField = (el) => el instanceof Element && (el.tagName === "INPUT" |
 /** Where focus should land when entering a block from above (start) or below (end). Tables are focused cell by cell. */
 const entryKey = (b, atEnd) => (b.type === "table" ? `${b.id}:${atEnd ? b.rows.length - 1 : -1}:0` : b.id);
 
-function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageLabel = "This device", onChange, isZen = false, onToggleZen = null, aiOpen = false, onToggleAi = null }) {
+function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStatus = null, doc: docProp, active = true, isDarkTheme = true, storageLabel = "This device", onChange, isZen = false, onToggleZen = null, aiOpen = false, onToggleAi = null }) {
   // Embedded pictures are long data: URLs; the Source view shows short tokens for them (see markdownImages.js).
   const imgStore = useRef(new Map()).current;
   const [init] = useState(() => {
@@ -593,6 +597,8 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
   const [allSelected, setAllSelected] = useState(false);
   const [imageDialog, setImageDialog] = useState(null); // { replaceId, error }
   const [imageBusy, setImageBusy] = useState(false);
+  const [lightbox, setLightbox] = useState(null); // { src, alt } — double-click an image for a closer look
+  const closeLightbox = useCallback(() => setLightbox(null), []);
   const [floatColor, setFloatColor] = useState(false);
   const [colorFit, setColorFit] = useState({ below: false, maxHeight: null, dx: 0 }); // where the floating colour popover sits so it is never cut off
   const floatColorWrapRef = useRef(null);
@@ -1451,6 +1457,77 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
     return () => { document.removeEventListener("selectionchange", schedule); window.removeEventListener("scroll", schedule, true); window.removeEventListener("resize", schedule); if (frame) window.cancelAnimationFrame(frame); };
   }, [active, mode]);
 
+  /* ---- links: the app shell reads text, anchors blocks, inserts links and reveals targets through the bridge ---- */
+  const linkCaptureRef = useRef(null);
+  live.link = {
+    getText: () => (modeRef.current === "source" ? docRef.current.text : blocksToMarkdown(blocksRef.current)),
+    /** Remembers the caret / selection before the picker steals focus. True when a text caret was found. */
+    capture: () => {
+      let el = currentEditable();
+      if (!el && activeIdRef.current) { const target = registry.get(activeIdRef.current); if (target?.getAttribute?.("contenteditable") === "true") el = target; }
+      const sel = window.getSelection();
+      const range = el && sel?.rangeCount && el.contains(sel.getRangeAt(0).startContainer) ? sel.getRangeAt(0).cloneRange() : null;
+      linkCaptureRef.current = el ? { el, range } : null;
+      return Boolean(linkCaptureRef.current);
+    },
+    insertLink: (href, label) => {
+      const cap = linkCaptureRef.current;
+      linkCaptureRef.current = null;
+      if (!cap?.el?.isConnected) return false;
+      cap.el.focus();
+      if (cap.range) { const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(cap.range); } else setCaret(cap.el, "end");
+      return applyInlineLink(cap.el, href, label);
+    },
+    /** Gives the block that starts at `line` a link anchor and returns its id ("" when there is no such block). */
+    anchorLine: (line) => {
+      const text = live.link.getText();
+      const targets = listLinkTargets(text);
+      const target = targets.find((t) => t.line === line);
+      if (!target) return "";
+      if (target.anchorId) return target.anchorId;
+      if (modeRef.current === "source") {
+        const res = ensureAnchor(text, line);
+        docRef.current = withMarkdownText(docRef.current, res.text);
+        setSourceText(collapseDataImages(res.text, imgStore));
+        queueSave(res.text);
+        return res.id;
+      }
+      // Same order as listLinkTargets, so the n-th target is the n-th linkable block. Edited in place: block ids and the caret stay.
+      const linkable = blocksRef.current.filter((b) => b.type === "heading" || b.type === "code" || b.type === "table" || (b.type === "paragraph" && b.md.trim()));
+      const block = linkable[targets.indexOf(target)];
+      if (block && block.type === target.type) {
+        const res = ensureBlockAnchor(blocksRef.current, block.id);
+        if (res.anchor) apply(res.blocks, { record: null });
+        return res.anchor;
+      }
+      const res = ensureAnchor(text, line);
+      apply(blocksFromMarkdown(res.text), { record: null });
+      return res.id;
+    },
+    reveal: (part) => {
+      if (!part || part.kind !== "block") return false;
+      const block = blocksRef.current.find((b) => b.anchor === part.id);
+      const el = block && rootRef.current?.querySelector(`[data-block-id="${block.id}"]`);
+      return flashElement(el);
+    },
+  };
+  useEffect(() => registerMarkdownEditor({
+    getText: () => live.link.getText(),
+    capture: () => live.link.capture(),
+    insertLink: (href, label) => live.link.insertLink(href, label),
+    anchorLine: (line) => live.link.anchorLine(line),
+    reveal: (part) => live.link.reveal(part),
+  }), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const part = takePendingReveal(tabId);
+    if (!part) return undefined;
+    const t = window.setTimeout(() => live.link.reveal(part), 250); // after the first paint of the freshly opened tab
+    return () => window.clearTimeout(t);
+  }, [tabId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { // mark links whose target is gone
+    rootRef.current?.querySelectorAll('a[href^="sketchizi://"]').forEach((a) => a.setAttribute("data-link-status", linkStatus?.(a.getAttribute("href")) || "ok"));
+  });
+
   /* ---- source toggle ---- */
   const toggleSource = useCallback(() => {
     flushSave();
@@ -1572,6 +1649,19 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
             <article
               ref={rootRef} className={`mdt-paper mdt-doc${allSelected ? " is-all-selected" : ""}`} data-testid="markdown-editor"
               onKeyDownCapture={onRootKeyDownCapture} onCut={onRootCut} onMouseDown={() => { if (allSelRef.current) setAll(false); }}
+              onClick={(event) => {
+                const link = event.target instanceof Element ? event.target.closest('a[href^="sketchizi://"]') : null;
+                if (!link || !onOpenLink) return;
+                event.preventDefault();
+                onOpenLink(link.getAttribute("href"));
+              }}
+              onDoubleClick={(event) => {
+                const img = event.target instanceof Element ? event.target.closest("img") : null;
+                if (!img || !img.getAttribute("src")) return;
+                event.preventDefault();
+                window.getSelection?.()?.removeAllRanges();
+                setLightbox({ src: img.currentSrc || img.src, alt: img.getAttribute("alt") || "" });
+              }}
             >
               {blocks.map((block) => (
                 <BlockView key={`${block.id}:${block.type}${block.level || ""}`} block={block} label={labels.get(block.id)} ops={ops} registry={registry} theme={theme} />
@@ -1579,6 +1669,14 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
               {isEmptyPage(blocks) && <EmptyGuide onStart={startFromGuide} />}
               <div className="mdt-tail" onMouseDown={(e) => { e.preventDefault(); focusEnd(); }} aria-hidden="true" />
             </article>
+            {backlinks?.length > 0 && (
+              <footer className="mdt-linkedfrom" aria-label="Linked from">
+                <span className="mdt-linkedfrom-label">Linked from</span>
+                {backlinks.map((item) => (
+                  <button key={item.key} type="button" className="mdt-linkedfrom-chip" onClick={() => onOpenLink?.(item.address)}>{item.label}</button>
+                ))}
+              </footer>
+            )}
           </div>
           {minimapOpen && <MarkdownMinimap editorRef={editorScrollRef} articleRef={rootRef} rootRef={mdtRootRef} version={deferredBlocks} theme={theme} />}
           </div>
@@ -1685,6 +1783,8 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
           ))}
         </div>
       )}
+
+      {lightbox && <ImageLightbox src={lightbox.src} alt={lightbox.alt} onClose={closeLightbox} />}
 
       {imageDialog && (
         <ImagePicker

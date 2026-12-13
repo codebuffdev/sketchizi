@@ -1,4 +1,5 @@
 import { DEFAULT_FONT_FAMILY_ID, normalizeFontFamilyId } from "./features/canvas/fontFamilyDefaults.js";
+import { requestFileName } from "./features/files/fileNameDialogService.js";
 
 // File/folder based Open & Save for Sketchizi drawings.
 //
@@ -358,17 +359,24 @@ export function pickDrawingViaInput() {
   });
 }
 
-export function chooseFallbackSaveName(suggestedName) {
+export async function chooseFallbackSaveName(suggestedName) {
   const suggested = ensureExtension(suggestedName);
-  const entered = window.prompt("Save drawing as", suggested);
-  if (entered === null) {
+  const entered = await requestFileName({
+    title: "Save drawing as",
+    description: "Your browser can't pick a save location, so the file is downloaded with this name.",
+    label: "File name",
+    defaultValue: suggested,
+    confirmLabel: "Save",
+  });
+  if (entered === null || entered === undefined) {
     throw new DrawingFileError("Cancelled", "cancelled");
   }
-  const name = ensureExtension(entered.trim());
-  if (!name || name === DRAWING_EXTENSION) {
+  const typed = entered.trim();
+  // A blank name, or just an extension, is not a filename.
+  if (!typed || typed === DRAWING_EXTENSION || typed === SKETCHIZI_EXTENSION) {
     throw new DrawingFileError("A filename is required.", "invalid");
   }
-  return name;
+  return ensureExtension(typed);
 }
 
 export function downloadDrawing(name, text) {

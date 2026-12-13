@@ -28,6 +28,7 @@ import "./styles/icon-panel-v2.css";
 import "./styles/icon-panel-compact.css";
 import "./styles/canvas-feedback-overlays.css";
 import "./styles/viewport-centered-modal.css";
+import "./styles/link-picker.css";
 import "./styles/grid-spotlight.css";
 import "./styles/text-context-dock.css";
 import "./styles/ai-ask-redesign.css";

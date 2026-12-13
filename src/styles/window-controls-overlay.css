@@ -93,7 +93,11 @@
     /* the search pill is centred in the window, pushed left only when the right-hand controls need the room */
     --wco-search-left: clamp(calc(var(--wco-x) + var(--wco-left-w) + 200px), calc(50vw - var(--wco-search-w) / 2), calc(var(--wco-right-start) - var(--wco-search-w)));
     /* the active tab sits in the middle of the bar; it slides sideways only when the window is too narrow for 50% */
-    --wco-active-x: clamp(calc(var(--wco-x) + var(--wco-left-w) + var(--wco-left-end) + var(--wco-active-half)), 50vw, calc(var(--wco-right-start) - var(--wco-active-half) - 10px));
+    --wco-active-x: min(calc(var(--wco-right-start) - var(--wco-active-half) - 10px), max(calc(var(--wco-x) + var(--wco-left-w) + var(--wco-left-end) + var(--wco-active-half)), 50vw));
+    /* min(right bound, max(left bound, 50vw)): when the bar is too narrow for both, the right-hand controls keep their
+       room and the breadcrumb on the left shrinks instead (a plain clamp() lets the left bound win and slides the tab
+       underneath the controls). --wco-ctl-w and --wco-active-half are the measured widths (useTitlebarLayoutSync.js);
+       the values declared above are only the first-paint fallback. */
     /* the canvas starts below the bar */
     box-sizing: border-box;
     padding-top: calc(var(--wco-y) + var(--wco-h));
@@ -484,7 +488,7 @@
   html:root body .app.canvas-first-header .titlebar-nav {
     position: fixed; z-index: 1300; display: flex; align-items: center; gap: 10px; white-space: nowrap;
     top: var(--wco-y); left: calc(var(--wco-x) + var(--wco-left-w)); height: var(--wco-h);
-    max-width: calc(var(--wco-active-x) - var(--wco-active-half) - var(--wco-x) - var(--wco-left-w) - 12px);
+    max-width: max(0px, calc(var(--wco-active-x) - var(--wco-active-half) - var(--wco-x) - var(--wco-left-w) - 12px));
   }
   html:root body .app.canvas-first-header .titlebar-nav .tbn-crumbs { display: flex; align-items: center; gap: 4px; min-width: 0; }
   html:root body .app.canvas-first-header .titlebar-nav .tbn-crumb {

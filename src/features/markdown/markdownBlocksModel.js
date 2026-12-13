@@ -6,6 +6,7 @@
 
 import { colorMarkdown, parseMarkdownBlocks } from "./markdownDocModel.js";
 import { imageToMarkdown, parseImageLine } from "./markdownImages.js";
+import { ANCHOR_LINE_RE, anchorComment, makeAnchorId } from "../links/anchors.js";
 
 let counter = 0;
 export const newBlockId = () => `b${Date.now().toString(36)}${(counter += 1).toString(36)}`;
@@ -46,10 +47,19 @@ export function ensureBlocks(blocks) {
 /* ------------------------------------------------------------------ markdown <-> blocks */
 
 export function blocksFromMarkdown(text) {
-  const source = String(text ?? "").replace(/\r\n?/g, "\n");
+  // Link anchors (`<!-- ^a1b2 -->` on the line above a block) are blanked out so they never become a paragraph, and
+  // handed to the block that starts on the next line. Line numbers stay the same.
+  const anchorAt = new Map();
+  const source = String(text ?? "").replace(/\r\n?/g, "\n").split("\n").map((line, n) => {
+    const found = line.match(ANCHOR_LINE_RE);
+    if (!found) return line;
+    anchorAt.set(n, found[1]);
+    return "";
+  }).join("\n");
   const lines = source.split("\n");
   const out = [];
   for (const b of parseMarkdownBlocks(source)) {
+    const before = out.length;
     if (b.type === "heading") out.push(makeBlock("heading", { level: b.level, md: b.text }));
     else if (b.type === "paragraph") {
       const image = parseImageLine(b.text); // a line that is only an image becomes an image block
@@ -76,6 +86,8 @@ export function blocksFromMarkdown(text) {
       }
       flush();
     }
+    const anchor = anchorAt.get(b.line - 1);
+    if (anchor && out.length > before && out[before].type !== "li") out[before].anchor = anchor;
   }
   return ensureBlocks(out);
 }
@@ -126,6 +138,7 @@ export function blocksToMarkdown(blocks) {
       const sep = b.header.map((_, c) => ({ center: ":---:", right: "---:", left: ":---" }[b.align[c]] || "---"));
       text = [tableRow(b.header), tableRow(sep), ...b.rows.map((r) => tableRow(b.header.map((_, c) => r[c] ?? "")))].join("\n");
     } else continue;
+    if (b.anchor && b.type !== "li") text = `${anchorComment(b.anchor)}\n${text}`;
     const sameRun = prev && prev.type === "li" && b.type === "li" && (b.depth > 0 || prev.ordered === b.ordered); // a bullet list and a numbered list are two lists
     const joiner = !prev ? "" : sameRun ? "\n" : prev.type === "quote" && b.type === "quote" ? "\n>\n" : "\n\n";
     out += joiner + text;
@@ -190,6 +203,7 @@ export function convertBlock(blocks, id, spec) {
     case "quote": next = makeBlock("quote", { id, md: text, callout: spec.callout ?? null }); break;
     default: next = makeBlock(spec.type, { id, md: text });
   }
+  if (old.anchor && next.type !== "li") next.anchor = old.anchor;
   const list = [...blocks];
   list[i] = next;
   return ensureBlocks(list);
@@ -463,4 +477,15 @@ export function insertTableAt(blocks, id, table) {
   if (cur && cur.type === "paragraph" && !cur.md.trim()) list[i] = table;
   else list.splice(i < 0 ? list.length : i + 1, 0, table);
   return { blocks: ensureBlocks(list), focus: { key: `${table.id}:-1:0`, pos: "start" } };
+}
+
+/** Gives block `id` a link anchor (kept if it already has one). Returns `{ blocks, anchor }`. */
+export function ensureBlockAnchor(blocks, id, makeId = makeAnchorId) {
+  const block = blocks.find((b) => b.id === id);
+  if (!block || block.type === "li") return { blocks, anchor: "" };
+  if (block.anchor) return { blocks, anchor: block.anchor };
+  const taken = new Set(blocks.map((b) => b.anchor).filter(Boolean));
+  let anchor = makeId();
+  while (taken.has(anchor)) anchor = makeId(Math.random());
+  return { blocks: replaceBlock(blocks, id, { anchor }), anchor };
 }

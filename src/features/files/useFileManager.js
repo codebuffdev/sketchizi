@@ -442,7 +442,7 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
         // Download fallbacks do not return the final filename chosen in the
         // browser's download UI. Ask the user for the filename in Sketchizi so
         // that the name persisted for currentFile/Recent files is authoritative.
-        let name = chooseFallbackSaveName(suggested);
+        let name = await chooseFallbackSaveName(suggested);
         const saveSignature = getLiveSceneSignature(apiRef.current?.getSceneElementsIncludingDeleted?.() || apiRef.current?.getSceneElements?.() || []);
         downloadDrawing(name, currentSceneText(name));
         const snapshotId = `snapshot-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;

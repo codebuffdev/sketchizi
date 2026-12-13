@@ -5,7 +5,7 @@ import { isTransformGestureActive, selectedIdsKey } from "./features/canvas/tran
 import { getCustomBackendConfig } from "./services/storage/storageAdapter.js";
 import { deriveWelcomeDevFooter } from "./features/workspace/welcomeDevFooter.js";
 import { describeKubernetesResource, getIngressBackendServiceNames, getIngressTlsSecretNames } from "./features/kubernetes-studio/kubernetesManifestModel.js";
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import IconLibraryPanel from "./IconLibraryPanel";
 import PropertiesPanel from "./PropertiesPanel";
@@ -32,6 +32,7 @@ import MarkdownTab from "./features/markdown/MarkdownTab.jsx";
 import FrameNavigator from "./features/frames/FrameNavigator.jsx";
 import { useCollaboration } from "./features/collaboration/useCollaboration";
 import { useFileManager } from "./features/files/useFileManager";
+import FileNameDialogHost from "./features/files/FileNameDialog.jsx";
 import { useIconCatalog } from "./features/icon-library/useIconCatalog";
 import { umlIcons } from "./umlLibrary";
 import { mindMapIcons } from "./mindMapLibrary";
@@ -74,6 +75,12 @@ import { getSelectedNetworkingResource, updateNetworkingResource } from "./featu
 import { AWS_RELATIONSHIP_TYPES, getAwsRelationship, updateRelationshipType } from "./features/aws-relationships/awsRelationshipService";
 import { KUBERNETES_RELATIONSHIP_TYPES, getKubernetesRelationship, getKubernetesRelationshipGuidance, updateKubernetesRelationshipMetadata } from "./features/kubernetes-relationships/kubernetesRelationshipService";
 import CommandPalette from "./components/app/CommandPalette";
+import LinkPicker from "./components/app/LinkPicker";
+import { buildLinkAddress, parseLinkAddress, toMarkdownLink } from "./features/links/linkAddress.js";
+import { ensureAnchor, readAnchors } from "./features/links/anchors.js";
+import { backlinksFor, buildLinkIndex, resolveStatus } from "./features/links/linkIndex.js";
+import { getMarkdownEditor, setPendingReveal } from "./features/links/linkBridge.js";
+import { withMarkdownText } from "./features/markdown/markdownDocModel.js";
 import DesktopAppHeader from "./components/app/DesktopAppHeader";
 import { forceRefreshCsrfToken } from "./features/auth/csrfClient.js";
 const SystemDesignStudio = lazy(() => import("./features/system-design/SystemDesignStudio.jsx"));
@@ -279,6 +286,26 @@ function App() {
 
   const panelState = usePanelState({ apiRef, nativeMenuOpen, closeNativeMenu });
   const commandPalette = useCommandPalette({ closeNativeMenu });
+  const [linkPickerOpen, setLinkPickerOpen] = useState(false);
+  const [linkPickerTick, setLinkPickerTick] = useState(0);
+  const linkFromEditorRef = useRef(false);
+  useEffect(() => {
+    // Ctrl/Cmd+Shift+L opens "Link to…" (search tabs and the parts inside them).
+    const onKey = (event) => {
+      if (!event.shiftKey || event.altKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "l") return;
+      event.preventDefault();
+      setLinkPickerOpen((open) => {
+        if (!open) {
+          // Remember the caret in the Markdown editor (the picker takes focus) and give the picker its freshest text.
+          linkFromEditorRef.current = Boolean(getMarkdownEditor()?.capture());
+          setLinkPickerTick((n) => n + 1);
+        }
+        return !open;
+      });
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, []);
   const { commandPaletteOpen, closeCommandPalette } = commandPalette;
 
   const {
@@ -2006,6 +2033,93 @@ function App() {
     ? canvasTabs.find((tab) => tab.id === activeCanvasId && getWorkspaceTabMode(tab) === "markdown") || null
     : null;
   const isMarkdownTabActive = Boolean(activeMarkdownTab);
+
+  /* ---- links between tabs ("Link to…", click-through, backlinks) ---- */
+  // The active Markdown editor keeps unsaved text in its own state, so the picker reads that instead of the saved copy.
+  const linkPickerTabs = useMemo(() => {
+    const editor = linkPickerOpen && isMarkdownTabActive ? getMarkdownEditor() : null;
+    if (!editor) return canvasTabs;
+    return canvasTabs.map((tab) => tab.id === activeMarkdownTab.id ? { ...tab, markdownDoc: { ...tab.markdownDoc, text: editor.getText() } } : tab);
+  }, [canvasTabs, linkPickerOpen, linkPickerTick, isMarkdownTabActive, activeMarkdownTab]); // eslint-disable-line react-hooks/exhaustive-deps
+  const linkIndex = useMemo(() => buildLinkIndex(canvasTabs), [canvasTabs]);
+  const markdownBacklinks = useMemo(() => {
+    if (!activeMarkdownTab) return null;
+    const seen = new Set();
+    const items = [];
+    for (const link of backlinksFor(linkIndex, activeMarkdownTab.id)) {
+      if (link.sourceTabId === activeMarkdownTab.id || seen.has(link.sourceTabId)) continue;
+      seen.add(link.sourceTabId);
+      const source = canvasTabs.find((tab) => tab.id === link.sourceTabId);
+      items.push({ key: link.sourceTabId, label: source?.name || "Untitled", address: buildLinkAddress(link.sourceTabId) });
+    }
+    return items;
+  }, [linkIndex, canvasTabs, activeMarkdownTab]);
+  const linkStatusFor = useCallback((href) => {
+    const status = resolveStatus(canvasTabs, href);
+    const parsed = parseLinkAddress(href);
+    const editor = getMarkdownEditor();
+    if (status === "missing-part" && parsed?.part?.kind === "block" && editor && parsed.tabId === activeCanvasIdRef.current) {
+      return readAnchors(editor.getText()).has(parsed.part.id) ? "ok" : status; // unsaved anchor in the open editor
+    }
+    return status;
+  }, [canvasTabs]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const revealPart = useCallback((tabId, part) => {
+    if (!part) return;
+    if (part.kind === "block") {
+      const editor = getMarkdownEditor();
+      if (editor && activeCanvasIdRef.current === tabId) editor.reveal(part); else setPendingReveal(part, tabId);
+      return;
+    }
+    if (part.kind === "el") {
+      let tries = 0;
+      const timer = window.setInterval(() => {
+        tries += 1;
+        const api = apiRef.current;
+        const el = api?.getSceneElements?.().find((e) => e.id === part.id && !e.isDeleted);
+        if (el && activeCanvasIdRef.current === tabId) {
+          window.clearInterval(timer);
+          api.updateScene({ appState: { selectedElementIds: { [el.id]: true } } });
+          api.scrollToContent(el, { animate: true, fitToViewport: false });
+        } else if (tries > 20) window.clearInterval(timer);
+      }, 150);
+    }
+  }, []);
+
+  const openSketchiziLink = useCallback((href) => {
+    const parsed = parseLinkAddress(href);
+    if (!parsed) return;
+    const status = linkStatusFor(href);
+    if (status === "missing-tab") { showToast("That tab no longer exists.", "error"); return; }
+    if (status === "missing-part") { showToast("The linked part was deleted. Opening the tab instead.", "error"); revealPart(parsed.tabId, null); }
+    if (activeCanvasIdRef.current !== parsed.tabId) selectWorkspaceTab(parsed.tabId);
+    if (status === "ok") revealPart(parsed.tabId, parsed.part);
+  }, [linkStatusFor, revealPart, selectWorkspaceTab, showToast]);
+
+  const pickLinkTarget = useCallback((row) => {
+    setLinkPickerOpen(false);
+    const { action } = row;
+    if (action.type === "create") { createCanvasTab({ name: action.name, type: "markdown" }); return; }
+    const editor = getMarkdownEditor();
+    let part = action.part?.id ? action.part : null;
+    if (action.part?.kind === "block" && !action.part.id) { // linking to a block for the first time: give it an anchor
+      const target = canvasTabs.find((tab) => tab.id === action.tabId);
+      let anchorId = "";
+      if (editor && activeCanvasIdRef.current === action.tabId) anchorId = editor.anchorLine(action.part.line);
+      else if (target?.markdownDoc) {
+        const res = ensureAnchor(target.markdownDoc.text ?? "", action.part.line);
+        anchorId = res.id;
+        if (res.changed) updateMarkdownDoc(target.id, withMarkdownText(target.markdownDoc, res.text));
+      }
+      part = anchorId ? { kind: "block", id: anchorId } : null;
+    }
+    const address = buildLinkAddress(action.tabId, part);
+    const label = row.label.replace(/^[¶‹/› ]+/, "");
+    if (linkFromEditorRef.current && editor?.insertLink(address, label)) { showToast("Link inserted", "success"); return; }
+    selectWorkspaceTab(action.tabId); // not typing in a document: open the target and copy the link
+    revealPart(action.tabId, part);
+    navigator.clipboard?.writeText(toMarkdownLink(label, address)).then(() => showToast("Link copied", "success"), () => {});
+  }, [canvasTabs, createCanvasTab, revealPart, selectWorkspaceTab, showToast, updateMarkdownDoc]);
   const markdownDocForSave = activeMarkdownTab?.markdownDoc || null;
   const markdownSaveTabId = activeMarkdownTab?.id || "";
   const lastMarkdownSavedRef = useRef(null);
@@ -2456,6 +2570,10 @@ function App() {
           {isMarkdownTabActive && !designStudioOpen && (
             <MarkdownTab
               key={activeMarkdownTab.id}
+              tabId={activeMarkdownTab.id}
+              onOpenLink={openSketchiziLink}
+              backlinks={markdownBacklinks}
+              linkStatus={linkStatusFor}
               doc={activeMarkdownTab.markdownDoc}
               active={!startupChooserOpen}
               isDarkTheme={isDarkTheme}
@@ -2641,6 +2759,13 @@ function App() {
       )}
 
       <Suspense fallback={null}>{exportStudioOpen && <ExportStudioModal isOpen={exportStudioOpen} onClose={() => setExportStudioOpen(false)} apiRef={apiRef} isDarkTheme={isDarkTheme} filename={(currentFile?.name || cloudDocumentName || "architecture-diagram").replace(/\.[^.]+$/, "")} />}</Suspense>
+
+      <LinkPicker
+        open={linkPickerOpen}
+        tabs={linkPickerTabs}
+        onClose={() => setLinkPickerOpen(false)}
+        onPick={pickLinkTarget}
+      />
 
       <CommandPalette
         open={commandPaletteOpen}
@@ -2828,6 +2953,7 @@ function App() {
         </section>
       </div>}
       <CloudOptimizeModal prompt={cloudOptimizePrompt} isDarkTheme={isDarkTheme} onShrink={confirmCloudOptimize} onKeepLocal={keepCloudLocalOnly} />
+      <FileNameDialogHost isDarkTheme={isDarkTheme} />
       {cloudSaveDialogOpen && <CloudSaveDialog isDarkTheme={isDarkTheme} initialName={cloudSessionRef.current.active && !cloudDetached ? (cloudSessionRef.current.name || "Cloud diagram") : (currentFile?.name || "Untitled drawing")} onClose={() => setCloudSaveDialogOpen(false)} onSave={saveDrawingToCloud} onOpenByodb={() => setByodbModalOpen(true)} />}
       <Suspense fallback={null}><StorageTargetNotice isDarkTheme={isDarkTheme} onOpenStorage={() => setByodbModalOpen(true)} /></Suspense>
       {byodbModalOpen && <Suspense fallback={null}><DeveloperStudioInspector isDarkTheme={isDarkTheme} onClose={() => setByodbModalOpen(false)} onConnected={(info) => showToast(info?.mode === "custom_postgres" ? "Connected to Custom Postgres" : info?.mode === "neon_cloud" ? "Switched to Cloud storage" : "Switched to This Device storage", "success")} /></Suspense>}

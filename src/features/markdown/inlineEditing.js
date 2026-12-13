@@ -476,3 +476,21 @@ export function caretOffset(el) {
   pre.setEnd(range.startContainer, range.startOffset);
   return pre.toString().length;
 }
+
+/**
+ * Puts a link at the caret or over the selection. A selection becomes the link text; at a bare caret `label` is inserted.
+ * Used by the "Link to…" picker, which already knows the address, so nothing is asked.
+ */
+export function applyInlineLink(el, href, label = "") {
+  if (!el) return false;
+  const safe = sanitizeUrl(href);
+  if (!safe) return false;
+  const range = currentRange(el);
+  if (!range) return false;
+  if (range.collapsed) {
+    const text = String(label || href).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    document.execCommand("insertHTML", false, `<a href="${esc(safe)}">${text}</a>`);
+  } else document.execCommand("createLink", false, safe);
+  notifyInput(el);
+  return true;
+}
