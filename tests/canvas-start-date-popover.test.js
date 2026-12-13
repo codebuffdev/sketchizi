@@ -22,12 +22,13 @@ test("history section comes first and the start-date row carries title, date bad
   assert.match(jsx, /aria-expanded=\{activityOpen\}/);
 });
 
-test("picking a day keeps the popover open and filters history to that calendar day", () => {
+test("picking a day keeps the popover open and the history renders as a day-grouped timeline", () => {
   const select = jsx.slice(jsx.indexOf("const selectDate"), jsx.indexOf("const togglePopover"));
   assert.doesNotMatch(select, /setOpen\(false\)/);
-  assert.match(jsx, /toDateKey\(new Date\(entry\.startedAt\)\) === dateValue/);
-  assert.match(jsx, /formatDay\(selectedDate\)/);
-  assert.match(jsx, /No sessions recorded on this date\./);
+  assert.match(select, /setVisibleMonth\(toLocalDate\(next\)\)/);
+  assert.match(jsx, /timeline\.map\(\(group\) =>/);
+  assert.match(jsx, /key=\{group\.dateKey\}/);
+  assert.match(jsx, /No activity recorded yet\./);
 });
 
 test("dismissal on outside pointerdown and Escape is preserved", () => {
@@ -36,9 +37,11 @@ test("dismissal on outside pointerdown and Escape is preserved", () => {
 });
 
 test("themes use the specified surfaces, text, muted and active colours", () => {
-  for (const token of ["#FFFFFF", "#0F172A", "#64748B", "#181B20", "#F8FAFC", "#94A3B8", "#6D28D9", "#7C3AED"]) {
+  for (const token of ["#FFFFFF", "#0F172A", "#64748B", "#181B20", "#F8FAFC", "#94A3B8"]) {
     assert.ok(css.includes(token), `missing ${token}`);
   }
+  // The active colour follows the app accent token (graphite) rather than a hard-coded purple.
+  assert.match(css, /--sd-active: var\(--accent-primary\)/);
   assert.match(css, /\.app\.theme-dark \.canvas-start-date-popover \{[^}]*--sd-surface: #181B20/s);
   assert.match(css, /\.canvas-start-date-day\.is-selected[^{]*\{[^}]*background: var\(--sd-active\)/s);
   assert.match(css, /scrollbar-color: var\(--sd-thumb\) transparent/);

@@ -9,14 +9,14 @@ const source = await readFile(resolve(root, "src/components/app/DesktopAppHeader
 
 test("tools and search stay grouped in the header actions, with theme and AI Ask in their own global controls", () => {
   const actionsStart = source.indexOf('<div className="desktop-app-header-actions">');
-  const actionsEnd = source.indexOf("</div>\n    </header>", actionsStart);
+  const actionsEnd = source.indexOf("</header>", actionsStart);
   assert.ok(actionsStart >= 0 && actionsEnd > actionsStart, "right-side header actions should exist");
   const actions = source.slice(actionsStart, actionsEnd);
   const tools = actions.indexOf("{moreToolsToggle}");
   const search = actions.indexOf('className="desktop-app-header-icon-button desktop-app-search-button"');
   assert.ok(tools >= 0 && search > tools, "Tools control sits before command search");
   // Sign-in leads the header; AI Ask is a floating global control after it (theme lives in the hamburger menu).
-  const signIn = source.indexOf("<AuthenticationControl />");
+  const signIn = source.indexOf("<AuthenticationControl");
   assert.ok(signIn >= 0 && signIn < actionsStart);
   const aiAsk = source.indexOf('<div className="desktop-app-global-ai-control">{children}</div>');
   assert.ok(aiAsk > actionsEnd);

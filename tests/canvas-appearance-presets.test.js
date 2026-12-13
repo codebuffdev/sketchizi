@@ -1,14 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CaptureUpdateAction } from "@excalidraw/excalidraw";
-import {
+import { register } from "node:module";
+
+// The real Excalidraw bundle needs browser globals at import time (devicePixelRatio, ...), so stub the one
+// export this module uses and load the code under test afterwards.
+const stub = "export const CaptureUpdateAction = { NEVER: 'NEVER', IMMEDIATELY: 'IMMEDIATELY', EVENTUALLY: 'EVENTUALLY' };";
+register(`data:text/javascript,${encodeURIComponent(`
+  export async function resolve(specifier, context, next) {
+    if (specifier === "@excalidraw/excalidraw") return { url: "data:text/javascript,${encodeURIComponent(stub)}", shortCircuit: true };
+    return next(specifier, context);
+  }`)}`);
+const { CaptureUpdateAction } = await import("@excalidraw/excalidraw");
+const {
   applyCanvasAppearance,
   getCanvasAppearanceBackground,
   getCanvasAppearanceFromBackground,
   getCanvasAppearanceRoughness,
   getCanvasAppearanceTheme,
-} from "../src/features/navigation/canvasAppearance.js";
-import { getCanvasBackground } from "../src/features/navigation/canvasTheme.js";
+} = await import("../src/features/navigation/canvasAppearance.js");
+const { getCanvasBackground } = await import("../src/features/navigation/canvasTheme.js");
 
 test("Clean follows the existing Day/Night canvas defaults", () => {
   assert.equal(getCanvasAppearanceBackground("clean", false), getCanvasBackground(false));
@@ -54,7 +64,7 @@ test("Chalkboard updates its surface and new-element roughness", () => {
   assert.equal(update.appState.viewBackgroundColor, getCanvasAppearanceBackground("chalkboard", false));
   assert.equal(update.appState.currentItemRoughness, 2);
   assert.equal(update.captureUpdate, CaptureUpdateAction.IMMEDIATELY);
-  assert.deepEqual(Object.keys(update.appState).sort(), ["currentItemRoughness", "viewBackgroundColor"]);
+  assert.deepEqual(Object.keys(update.appState).sort(), ["currentItemRoughness", "theme", "viewBackgroundColor"]);
 });
 
 test("applying Sketch changes roughness without changing the canvas background", () => {
@@ -64,7 +74,7 @@ test("applying Sketch changes roughness without changing the canvas background",
     updateScene: (next) => { update = next; },
   };
   assert.equal(applyCanvasAppearance(api, "sketch", false), true);
-  assert.deepEqual(update.appState, { currentItemRoughness: 2 });
+  assert.deepEqual(update.appState, { currentItemRoughness: 2, theme: "light" });
   assert.equal(update.appState.viewBackgroundColor, undefined);
 });
 

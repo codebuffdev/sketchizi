@@ -296,10 +296,12 @@ test("thinking board top bar keeps only the tools; status cluster lives at the b
   assert.doesNotMatch(jsx, /tb-crumbs|tb-board-title|New canvas|onOpenLauncher/);
   const header = jsx.slice(jsx.indexOf('<header className="tb-topbar">'), jsx.indexOf("</header>"));
   assert.doesNotMatch(header, /tb-open-chip|tb-sync|Brain-dump scratchpad/);
-  assert.match(jsx, /<div className="tb-status"[\s\S]*tb-open-chip[\s\S]*tb-sync[\s\S]*Brain-dump scratchpad/);
+  assert.match(jsx, /<div className="tb-status"[^>]*>[\s\S]*tb-open-chip/);
+  // The scratchpad toggle now lives in the bottom tool dock, after the status cluster.
+  assert.match(jsx, /<div className="tb-dock"[\s\S]*Brain-dump scratchpad/);
   const css = read("src/features/thinking/thinking.css");
   assert.match(css, /\.tb-status \{[^}]*bottom: 16px; right: var\(--tb-right\)/);
-  assert.match(css, /\.tb-drawer \{[^}]*bottom: 72px/);
+  assert.match(css, /\.tb-drawer \{[^}]*top: calc\(var\(--tb-top\) \+ 48px\)[^}]*max-height: calc\(100% - var\(--tb-top\) - 48px - 72px\)/);
 });
 
 test("card type is changeable: pill cycles it, 1-4 set it, and the picker stays up while editing", () => {

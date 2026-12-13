@@ -79,7 +79,7 @@ test("canvas menu groups save, cloud, download and backup actions with clear des
   assert.match(header, /<h3>Save &amp; sync<\/h3>/);
   assert.ok(header.includes("<h3>Download &amp; export</h3>"));
   assert.match(header, /aria-label="Save locally"/);
-  assert.match(header, /aria-label="Save to Cloud Workspace"/);
+  assert.ok(header.includes('"Save to Cloud Workspace"') && header.includes('"Save to Custom Postgres"'));
   assert.ok(header.includes('aria-label={currentDocumentFileBacked ? "Save" : "Save to file…"}'));
   assert.match(header, /aria-label="Download recovery backup"/);
   assert.match(header, /aria-label="Export studio"/);

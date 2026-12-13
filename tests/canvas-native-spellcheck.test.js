@@ -25,7 +25,7 @@ test("native spellcheck is on for canvas text fields", () => {
 });
 
 test("no spellcheck=false override remains on the canvas text editors", () => {
-  for (const file of ["../src/features/canvas/nativeSpellcheck.js", "../src/features/canvas/textEditorRunsMirror.js"]) {
+  for (const file of ["../src/features/canvas/nativeSpellcheck.js"]) {
     const source = readFileSync(new URL(file, import.meta.url), "utf8");
     assert.doesNotMatch(source, /spellcheck\s*=\s*false|"spellcheck",\s*"false"/i);
   }

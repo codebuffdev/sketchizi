@@ -118,6 +118,8 @@ test("useDocumentPersistence returns its full public surface with inactive cloud
     "cloudConflictDismissed", "setCloudConflictDismissed", "cloudSaveStateRef", "chapterNav",
     "cloudSaveDialogOpen", "setCloudSaveDialogOpen", "saveDrawingToCloud", "queueSketchSave",
     "saveCloudDiagramNow", "navigateToChapter", "fileManagerBridgeRef",
+    "downloadCanvasFile", "cloudOptimizePrompt", "confirmCloudOptimize", "keepCloudLocalOnly",
+    "saveThinkingBoardToCloud", "saveMarkdownDocToCloud",
   ];
   for (const key of expected) assert.ok(key in persistence, `missing ${key}`);
   assert.equal(Object.keys(persistence).length, expected.length, "no unexpected exports");
@@ -147,6 +149,7 @@ test("useWorkspaceTabs exposes every tab and workspace operation App renders", (
     "updateCanvasTodoItems", "persistActiveCanvasSnapshot", "switchCanvasTab", "selectWorkspaceTab", "setActiveCanvasTabType", "createCanvasTab",
     "reopenClosedTab", "deleteClosedTab", "clearClosedTabs", "performCloseCanvasTab", "closeCanvasTab",
     "saveAndCloseTab", "reorderCanvasTabs", "openDashboard", "openWorkspaceDiagram", "createWorkspaceChapter",
+    "updateThinkingBoard", "updateMarkdownDoc", "togglePinCanvasTab",
   ];
   for (const key of expected) assert.equal(typeof tabs[key], "function", key);
   assert.equal(Object.keys(tabs).length, expected.length, "no unexpected exports");

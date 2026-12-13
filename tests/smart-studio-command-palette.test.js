@@ -102,11 +102,11 @@ test("header Workspace icon button toggles a quick popover instead of navigating
   const app = await read("src/App.jsx");
   const css = await read("src/styles/header-redesign.css");
   assert.match(header, /className=\{`desktop-app-workspace-button/);
-  assert.match(header, /aria-label="Open Cloud Workspace"/);
+  assert.match(header, /"Open Postgres DB Files" : "Open Cloud Workspace"/);
   assert.match(header, /"Cloud Workspace \(Synced\)" : "Cloud Workspace"/);
   assert.match(header, /setIsWorkspacePopoverOpen\(\(open\) => !open\)/);
-  // Explicit inline Folder outline icon: no icon-font / import dependency.
-  assert.match(header, /<svg\s+width="17"\s+height="17"\s+viewBox="0 0 24 24"[\s\S]*?strokeWidth="1\.75"[\s\S]*?<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7\.9/);
+  // Explicit inline cloud/database icon (saved state swaps in a check): no icon-font / import dependency.
+  assert.match(header, /<svg\s+width="16"\s+height="16"\s+viewBox="0 0 24 24"[\s\S]*?strokeWidth="1\.7"[\s\S]*?<path d="M17\.5 19H9a7 7 0 1 1 6\.71-9h1\.79a4\.5 4\.5 0 1 1 0 9Z" \/>/);
   // Popover: Escape + outside click, Full View, project pills, chapter rows, quick create.
   assert.match(popover, /event\.key !== "Escape"/);
   assert.match(popover, /pointerdown/);

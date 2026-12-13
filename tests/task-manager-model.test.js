@@ -315,10 +315,12 @@ test("floating dial: no pop-out code remains; the details card holds Pause/Resum
 test("floating dial card has a Close button that pauses the timer and hides the dial until it runs again", () => {
   const dial = src("FloatingTimerDial.jsx");
   assert.match(dial, /className="tm-dialcard-close" onClick=\{closeTimer\}/);
-  assert.match(dial, /const closeTimer = \(\) => \{ taskActions\.pauseTimer\(\); setClosed\(true\); \};/);
+  // "Closed" is persisted (shared across tabs/windows), keyed by the dismissed task id.
+  assert.match(dial, /const closeTimer = \(\) => \{ taskActions\.pauseTimer\(\); writeDismissed\(task\.id\); setDismissedId\(task\.id\); \};/);
+  assert.match(dial, /const closed = Boolean\(task\) && dismissedId === task\.id && !timer\.running;/);
   assert.match(dial, /if \(!task \|\| closed\) return null;/);
-  assert.match(dial, /if \(timer\.running\) setClosed\(false\)/, "starting the timer again brings the dial back");
-  assert.match(dial, /useEffect\(\(\) => \{ setMinimized\(false\); setClosed\(false\); \}, \[timer\.taskId\]\)/);
+  assert.match(dial, /if \(!timer\.running\) return;\s*writeDismissed\(""\);\s*setDismissedId\(""\);/, "starting the timer again brings the dial back");
+  assert.match(dial, /useEffect\(\(\) => \{ setMinimized\(false\); \}, \[timer\.taskId\]\)/);
 });
 
 test("overlays render in document.body above the host chrome", () => {

@@ -15,8 +15,8 @@ test("light palette matches the spec; dark palette keeps the existing surfaces",
   const light = css.slice(0, css.indexOf('[data-theme="dark"]'));
   const dark = css.slice(css.indexOf('[data-theme="dark"]'), css.indexOf(".cloud-save-dialog-backdrop { background"));
   for (const v of ["rgba(15, 23, 42, 0.35)", "#ffffff", "rgba(15, 23, 42, 0.1)", "0 20px 40px rgba(15, 23, 42, 0.14)", "#0f172a", "#64748b",
-    "#f8fafc", "#cbd5e1", "#7c3aed", "#6d28d9", "#f1f5f9", "#334155"]) assert.ok(light.includes(v), `light missing ${v}`);
-  for (const v of ["#181a20", "#111318", "rgba(255, 255, 255, 0.1)", "#f8fafc", "#7c3aed"]) assert.ok(dark.includes(v), `dark missing ${v}`);
+    "#f8fafc", "#cbd5e1", "#475569", "#1e293b", "#f1f5f9", "#334155"]) assert.ok(light.includes(v), `light missing ${v}`);
+  for (const v of ["#181a20", "#111318", "rgba(255, 255, 255, 0.1)", "#f8fafc", "#102a22", "#34d399"]) assert.ok(dark.includes(v), `dark missing ${v}`);
   assert.match(css, /blur\(4px\)/);
 });
 

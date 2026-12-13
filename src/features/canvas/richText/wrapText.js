@@ -1,6 +1,6 @@
 // Greedy word wrap for fixed-width text nodes. Only ever turns the space at a break into "\n" (dropping the
 // spaces that followed it) or splits a too-long word; it never changes any other character, which is what
-// keeps per-character runs mappable (see mapWrappedToOriginal in textRuns / layout.js).
+// keeps per-character runs mappable (see mapWrappedToOriginal in layout.js).
 
 export function wrapTextToWidth(text, maxWidth, measure) {
   const width = Math.max(1, maxWidth);

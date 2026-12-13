@@ -58,7 +58,7 @@ test("stroke width choices use visual line-weight icons instead of numeric label
 
 
 test("the primary dock is a React-owned left-edge dock anchored bottom-left on desktop", () => {
-  assert.match(canvas, /\{!hudSuppressed && <PrimaryDock/);
+  assert.match(canvas, /\{!hudSuppressed && !dashboardOpen && <PrimaryDock/);
   assert.match(primary, /aria-label="Drawing tools"/);
   const dockCss = readFileSyncLocal("../src/styles/ipad-radial-tool-wheel.css");
   assert.match(dockCss, /\.sketchizi-tool-sidebar \{\s*position: fixed !important;\s*left: 20px !important;[\s\S]*?bottom: 20px !important/);

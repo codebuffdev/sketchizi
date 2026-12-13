@@ -268,7 +268,7 @@ export function useDocumentPersistence({
         setCloudSaveState({ state: "error", error: error.message || `Could not save this ${label}.`, retryable: false, retryAt: 0 });
         return;
       }
-      setCloudSaveState((current) => ({ ...current, state: "saving", error: "" }));
+      setCloudSaveState((current) => (current.state === "saving" && !current.error ? current : { ...current, state: "saving", error: "" }));
       cloudSaveQueueRef.current = cloudSaveQueueRef.current.catch(() => {}).then(async () => {
         if (!isActiveCloudSession(session, cloudSessionRef.current)) return;
         const registry = cloudRevisionRegistryRef.current;

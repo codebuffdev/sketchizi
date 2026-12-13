@@ -98,6 +98,7 @@ test("New file detaches from an open Cloud Workspace diagram before clearing the
 test("cloud diagrams open in the existing editor and autosave with revision protection", async () => {
   const app = await readAppSource();
   const client = await read("../src/features/workspace/workspaceClient.js");
+  const dashboard = await read("../src/features/workspace/WorkspaceDashboard.jsx");
   assert.match(app, /cloudDiagramId/);
   assert.match(app, /workspaceClient\.getDiagram\(cloudDiagramId\)/);
   assert.match(app, /workspaceClient\.saveDiagram\(session\.diagramId, revision, \{ \.\.\.document, activityHistory:/);
@@ -107,7 +108,7 @@ test("cloud diagrams open in the existing editor and autosave with revision prot
   assert.ok(app.includes("isRevisionConflict(error)"));
   assert.ok(app.includes('state: "conflict"'));
   assert.ok(app.includes(">Reload latest version</button>"));
-  assert.match(app, /Saving to Cloud Workspace/);
+  assert.ok(app.includes("`Saving to ${target}…`") && app.includes('"Cloud Workspace"'));
   assert.match(app, />Retry save<\/button>/);
   assert.match(app, />Download backup<\/button>/);
   assert.match(dashboard, /cloudDiagramId=/);
@@ -139,7 +140,7 @@ test("editor exposes an explicit Save to Cloud action and creates a cloud diagra
   const header = await read("../src/components/app/DesktopAppHeader.jsx");
   const dialog = await read("../src/features/workspace/CloudSaveDialog.jsx");
   assert.match(header, /canvas-tabs-active-menu-action-button/);
-  assert.match(header, /aria-label="Save to Cloud Workspace"/);
+  assert.ok(header.includes('"Save to Cloud Workspace"'));
   assert.match(header, /onSaveToCloud\?\.\(\)/);
   assert.match(app, /workspaceClient\.createDiagram\(/);
   assert.match(app, /createCloudDocument\(/);
