@@ -580,7 +580,7 @@ function MarkdownTab({ doc: docProp, active = true, isDarkTheme = true, storageL
   const [mode, setMode] = useState(init.d.viewMode);
   const [blocks, setBlocks] = useState(init.blocks);
   const [sourceText, setSourceText] = useState(init.source);
-  const [outlineOpen, setOutlineOpen] = useState(true);
+  const [outlineOpen, setOutlineOpen] = useState(false);
   const [minimapOpen, setMinimapOpen] = useState(true); // always on for a new tab; the toggle only affects this tab
   const [activeId, setActiveId] = useState(null);
   const [menu, setMenu] = useState(false);
