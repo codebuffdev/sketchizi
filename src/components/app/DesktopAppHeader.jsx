@@ -11,6 +11,7 @@ import WorkspaceQuickPopover from "./WorkspaceQuickPopover.jsx";
 import PostgresWorkspaceDashboard from "../../features/workspace/PostgresWorkspaceDashboard.jsx";
 import { getCanvasBrowserTitle } from "../../features/files/documentTitle.js";
 import { getCommandPaletteShortcut } from "../../features/commands/platformShortcut.js";
+import { applyTitleBarColor } from "../../features/navigation/titleBarColors.js";
 import { BROWSER_DRAFT_LABEL } from "../../features/workspace/tabCloudState.js";
 import { formatChapterShortLabel } from "../../features/workspace/chapterSequence.js";
 import { getDbSyncView } from "../../features/workspace/syncView.js";
@@ -306,6 +307,8 @@ export default function DesktopAppHeader({
   children,
 }) {
   const paletteShortcut = useMemo(() => getCommandPaletteShortcut(), []);
+  // Keep the browser-drawn part of the installed app's title bar in the same colour as ours, from first paint on.
+  useEffect(() => { applyTitleBarColor(Boolean(isDarkTheme)); }, [isDarkTheme]);
   const [openMenu, setOpenMenu] = useState(null);
   const [gridPopoverOpen, setGridPopoverOpen] = useState(false);
   const gridPopoverRef = useRef(null);
@@ -761,6 +764,12 @@ export default function DesktopAppHeader({
     : currentDocumentFileBacked
       ? (currentDocumentDirty ? "Changes not saved to file" : "Saved to disk")
       : BROWSER_DRAFT_LABEL;
+  // Short form of the save status for the title bar ("Cloud Saved"); the full wording stays in the tab menu and tooltips.
+  const compactStatusLabel = isCloudDocument
+    ? ({ loading: "Loading…", pending: "Unsynced", saving: "Saving…", saved: isCustomPostgres ? "DB Synced" : "Cloud Saved", error: "Save failed", conflict: "Conflict" }[cloudSaveState] || "Cloud")
+    : currentDocumentFileBacked
+      ? (currentDocumentDirty ? "Unsaved" : "Saved")
+      : ({ restoring: "Restoring…", pending: "Unsaved", saving: "Saving…", error: "Save issue" }[saveState] || "Local draft");
   const lastSavedLabel = saveStatus?.lastSavedAt
     ? new Date(saveStatus.lastSavedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
     : "No successful local save yet";
@@ -833,6 +842,11 @@ export default function DesktopAppHeader({
           <path d="M4 6h16M4 12h16M4 18h16" />
         </svg>
       </button>
+      <div className="desktop-app-titlebar-brand" aria-hidden="true">
+        <img src="/sketchizi-icon.svg" alt="" width="20" height="20" draggable="false" />
+        <span>Sketchizi</span>
+      </div>
+      <span className="desktop-app-titlebar-divider" aria-hidden="true" />
       <header
         id="desktop-app-header"
         ref={headerRef}
@@ -1280,6 +1294,18 @@ export default function DesktopAppHeader({
         />
       </div>
 
+      <button
+        type="button"
+        className="desktop-app-titlebar-search"
+        onClick={() => { setOpenMenu(null); openCommandPalette?.(); }}
+        aria-label="Search or run a command"
+        title={`Search or run a command (${paletteShortcut.label} or ${paletteShortcut.secondaryLabel})`}
+      >
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3" /><path d="m16 16 4.2 4.2" /></svg>
+        <span className="desktop-app-titlebar-search-label">Search or command…</span>
+        <kbd className="desktop-app-titlebar-search-kbd">{paletteShortcut.label}</kbd>
+      </button>
+
       <div className="desktop-app-top-controls">
         {/* Chapter position lives with the view controls, not inside the tab track. */}
         {chapterNav && (
@@ -1293,6 +1319,12 @@ export default function DesktopAppHeader({
           <CanvasZoomControl
             api={canvasApi}
             onReset={() => executeCommand(commandMap.get("view.reset-zoom"))}
+            onZoomIn={canRun(commandMap.get("view.zoom-in")) ? () => executeCommand(commandMap.get("view.zoom-in")) : undefined}
+            onZoomOut={canRun(commandMap.get("view.zoom-out")) ? () => executeCommand(commandMap.get("view.zoom-out")) : undefined}
+            menuItems={["view.zoom-in", "view.zoom-out", "view.reset-zoom", "view.fit-canvas"]
+              .map((id) => commandMap.get(id))
+              .filter(canRun)
+              .map((command) => ({ id: command.id, label: command.label, shortcut: command.shortcut, onSelect: () => executeCommand(command) }))}
           />
         )}
       {/* Theme + canvas background live inside the hamburger menu (portaled into its injected slot). */}
@@ -1321,9 +1353,16 @@ export default function DesktopAppHeader({
           aria-hidden="true"
         >
           <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
-          <path d="M9.5 12.2c0-.8 1.1-1.4 2.5-1.4s2.5.6 2.5 1.4-1.1 1.4-2.5 1.4-2.5-.6-2.5-1.4Z" />
-          <path d="M9.5 12.2v2.6c0 .8 1.1 1.4 2.5 1.4s2.5-.6 2.5-1.4v-2.6" />
+          {isCloudDocument && !isCustomPostgres && cloudSaveState === "saved" ? (
+            <path className="desktop-app-workspace-saved-check" d="m9.2 13 2.2 2.2 3.6-4" />
+          ) : (
+            <>
+              <path d="M9.5 12.2c0-.8 1.1-1.4 2.5-1.4s2.5.6 2.5 1.4-1.1 1.4-2.5 1.4-2.5-.6-2.5-1.4Z" />
+              <path d="M9.5 12.2v2.6c0 .8 1.1 1.4 2.5 1.4s2.5-.6 2.5-1.4v-2.6" />
+            </>
+          )}
         </svg>
+        <span className="desktop-app-workspace-status">{compactStatusLabel}</span>
         {repoConnectionTone && (
           <span
             className={`desktop-app-workspace-button-dot is-${repoConnectionTone}`}

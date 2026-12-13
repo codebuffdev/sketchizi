@@ -1,0 +1,66 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { neighborTabId } from "../src/features/workspace/tabNeighbor.js";
+import { TITLE_BAR_COLORS, titleBarColor, applyTitleBarColor } from "../src/features/navigation/titleBarColors.js";
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const tabs = [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }];
+
+test("neighborTabId steps through the full tab order, including tabs hidden behind +N", () => {
+  assert.equal(neighborTabId(tabs, "b", 1), "c");
+  assert.equal(neighborTabId(tabs, "b", -1), "a");
+  assert.equal(neighborTabId(tabs, "c", 1), "d");
+});
+
+test("neighborTabId stops at the ends instead of wrapping", () => {
+  assert.equal(neighborTabId(tabs, "a", -1), null);
+  assert.equal(neighborTabId(tabs, "d", 1), null);
+});
+
+test("neighborTabId is safe with no tabs or an unknown active tab", () => {
+  assert.equal(neighborTabId([], "a", 1), null);
+  assert.equal(neighborTabId(undefined, "a", 1), null);
+  assert.equal(neighborTabId(tabs, "missing", 1), null);
+  assert.equal(neighborTabId([{ id: "only" }], "only", 1), null);
+});
+
+test("title bar colours: theme-color meta follows the theme", () => {
+  assert.equal(titleBarColor(true), TITLE_BAR_COLORS.dark);
+  assert.equal(titleBarColor(false), TITLE_BAR_COLORS.light);
+  const meta = { value: "", setAttribute(name, v) { assert.equal(name, "content"); this.value = v; } };
+  const doc = { querySelector: (sel) => (sel === 'meta[name="theme-color"]' ? meta : null) };
+  applyTitleBarColor(true, doc);
+  assert.equal(meta.value, TITLE_BAR_COLORS.dark);
+  applyTitleBarColor(false, doc);
+  assert.equal(meta.value, TITLE_BAR_COLORS.light);
+  assert.doesNotThrow(() => applyTitleBarColor(true, null));
+});
+
+test("the CSS bar background matches the theme-color constants (no seam beside the browser's buttons)", () => {
+  const css = read("src/styles/window-controls-overlay.css");
+  assert.ok(css.includes(`--wco-bar-bg: ${TITLE_BAR_COLORS.dark};`), "dark --wco-bar-bg must equal TITLE_BAR_COLORS.dark");
+  assert.ok(css.includes(`--wco-bar-bg: ${TITLE_BAR_COLORS.light};`), "light --wco-bar-bg must equal TITLE_BAR_COLORS.light");
+});
+
+test("the new bar pieces only exist inside Window Controls Overlay mode", () => {
+  const css = read("src/styles/window-controls-overlay.css");
+  const mediaStart = css.indexOf("@media (display-mode: window-controls-overlay)");
+  assert.ok(mediaStart > 0, "the overlay rules live in their own media block");
+  const outside = css.slice(0, mediaStart);
+  for (const cls of [".desktop-app-titlebar-brand", ".desktop-app-titlebar-divider", ".desktop-app-titlebar-search", ".canvas-tabs-nav", ".desktop-app-zoom-step", ".desktop-app-workspace-status"]) {
+    assert.ok(outside.includes(cls), `${cls} is hidden by default so browser mode is unchanged`);
+  }
+});
+
+test("the shell wires the new controls to the existing handlers", () => {
+  const header = read("src/components/app/DesktopAppHeader.jsx");
+  assert.match(header, /desktop-app-titlebar-search[\s\S]*?openCommandPalette\?\.\(\)/, "search pill opens the existing command palette");
+  assert.match(header, /view\.zoom-in/);
+  assert.match(header, /view\.zoom-out/);
+  const tabsSrc = read("src/components/app/CanvasTabs.jsx");
+  assert.match(tabsSrc, /neighborTabId\(tabs, activeId, -1\)/);
+  assert.match(tabsSrc, /neighborTabId\(tabs, activeId, 1\)/);
+  assert.match(tabsSrc, /MAX_VISIBLE_TABS/, "the three-visible-tab limit is untouched");
+  assert.match(tabsSrc, /canvas-tabs-collapse/, "the collapse control still exists");
+});

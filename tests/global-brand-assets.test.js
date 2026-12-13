@@ -19,10 +19,12 @@ test("PWA manifest uses the unified dark brand theme and scalable icon", () => {
   assert.ok(manifest.icons.some((icon) => icon.src === "/sketchizi-icon.svg" && icon.type === "image/svg+xml"));
 });
 
-test("canvas menu retains its hamburger while both studios use the Sketchizi brand mark", () => {
+test("canvas menu retains its hamburger; the brand mark appears only in the title-bar brand block; both studios use the mark", () => {
   const header = read("../src/components/app/DesktopAppHeader.jsx");
   assert.match(header, /M4 6h16M4 12h16M4 18h16/);
-  assert.doesNotMatch(header, /sketchizi-icon\.svg/);
+  // The installed-app title bar shows "[logo] Sketchizi" next to the menu button (hidden outside window-controls-overlay mode).
+  assert.match(header, /className="desktop-app-titlebar-brand"[\s\S]*?src="\/sketchizi-icon\.svg"/);
+  assert.equal(header.match(/sketchizi-icon\.svg/g).length, 1, "the mark is used once, inside the brand block");
   assert.match(read("../src/features/kubernetes-studio/ui/KubernetesStudio.jsx"), /src="\/sketchizi-icon\.svg"/);
   assert.match(read("../src/features/docker-compose/ui/DockerComposeStudio.jsx"), /src="\/sketchizi-icon\.svg"/);
 });

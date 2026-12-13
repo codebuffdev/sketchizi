@@ -5,6 +5,7 @@ import { describeTabSync, getTabStatusClass } from "../../features/workspace/tab
 import { countLiveElements, describeClosedAt } from "../../features/workspace/closedTabs.js";
 import { HOVER_EXIT_ANIMATION_MS, buildTabPreview, computePreviewPosition, createHoverIntent } from "../../features/workspace/tabHoverPreview.js";
 import WorkspaceModeIcon from "../../features/workspace/WorkspaceModeIcon.jsx";
+import { neighborTabId } from "../../features/workspace/tabNeighbor.js";
 import { MAX_PINNED_TABS, PIN_LIMIT_MESSAGE } from "../../features/workspace/tabPinning.js";
 import { MAX_VISIBLE_TABS, TAB_ID_ATTRIBUTE, commitCanvasTextEditor, createTabPress, isPassiveBackdrop, tabIdAtPoint, visibleTabLimit } from "../../features/workspace/tabPointerGesture.js";
 
@@ -73,6 +74,14 @@ function PinGlyph() {
 
 function CloseGlyph() {
   return <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg>;
+}
+
+function NavGlyph({ direction }) {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={direction < 0 ? "m10 4-4 4 4 4" : "m6 4 4 4-4 4"} />
+    </svg>
+  );
 }
 
 function useVisibleTabLimit() {
@@ -225,6 +234,10 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
   const visibleIds = new Set(visibleTabs.map((tab) => tab.id));
   const hiddenTabs = tabs.filter((tab) => !visibleIds.has(tab.id));
   const hiddenCount = hiddenTabs.length;
+  // ‹ › in the title bar: step to the previous / next tab in the full order. The visible window follows the active tab,
+  // so stepping past the last visible tab brings a hidden one into view.
+  const prevTabId = neighborTabId(tabs, activeId, -1);
+  const nextTabId = neighborTabId(tabs, activeId, 1);
   // While collapsed, a tab that needs attention is flagged on the +N button with a dot only: no auto-expand.
   const hiddenAttention = useMemo(() => {
     if (!collapsed) return null;
@@ -623,6 +636,12 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
             <span>{pinned ? "Unpin tab" : "Pin tab"}</span>
             {pinBlocked && <small>{pinnedCount}/{MAX_PINNED_TABS} pinned</small>}
           </button>
+          {(tabs.length > 1 || collapsedPref) && (
+            <button type="button" role="menuitem" className="canvas-tab-context-collapse" onClick={() => { setTabMenuId(null); dismissHoverPreview(); setCollapsed((value) => !value); }}>
+              <span aria-hidden="true">{collapsed ? "›" : "‹"}</span>
+              <span>{collapsed ? "Expand tab bar" : "Collapse tab bar"}</span>
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -724,6 +743,12 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
                 ))}
               </div>
             )}
+          </div>
+        )}
+        {tabs.length > 1 && (
+          <div className="canvas-tabs-nav" role="group" aria-label="Switch between tabs">
+            <button type="button" className="canvas-tabs-nav-button canvas-tabs-nav-prev" aria-label="Previous tab" title="Previous tab" onClick={() => { if (prevTabId) selectTab(prevTabId); }} disabled={disabled || !prevTabId}><NavGlyph direction={-1} /></button>
+            <button type="button" className="canvas-tabs-nav-button canvas-tabs-nav-next" aria-label="Next tab" title="Next tab" onClick={() => { if (nextTabId) selectTab(nextTabId); }} disabled={disabled || !nextTabId}><NavGlyph direction={1} /></button>
           </div>
         )}
         {(tabs.length > 1 || collapsedPref) && (

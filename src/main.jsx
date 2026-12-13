@@ -39,6 +39,7 @@ import { installResponsiveShell } from "./features/device/responsiveShell.js";
 import OfflineStatusLayer from "./features/offline/OfflineStatusLayer.jsx";
 import { startOfflineSync } from "./features/offline/startOfflineSync.js";
 import { registerServiceWorker } from "./pwa/registerServiceWorker.js";
+import { applyTitleBarColor } from "./features/navigation/titleBarColors.js";
 import { DASHBOARD_RETURN_URL, isLegacyWorkspacePath } from "./features/workspace/dashboardOpenState.js";
 
 installGlobalErrorHandlers();
@@ -75,5 +76,5 @@ ReactDOM.createRoot(offlineHost).render(<ErrorBoundary><OfflineStatusLayer /></E
 // Keep the window buttons' background in step with the app theme (used by the installed desktop app).
 new MutationObserver((changes) => {
   const app = changes.map((c) => c.target).find((t) => t.classList?.contains("app"));
-  if (app) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", app.classList.contains("theme-dark") ? "#101114" : "#f5f6f8");
+  if (app) applyTitleBarColor(app.classList.contains("theme-dark"));
 }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"] });
