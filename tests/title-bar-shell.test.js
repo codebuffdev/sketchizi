@@ -64,3 +64,16 @@ test("the shell wires the new controls to the existing handlers", () => {
   assert.match(tabsSrc, /MAX_VISIBLE_TABS/, "the three-visible-tab limit is untouched");
   assert.match(tabsSrc, /canvas-tabs-collapse/, "the collapse control still exists");
 });
+
+test("the title bar's breadcrumb + \"N Open\" switcher is wired in and only exists in Window Controls Overlay mode", () => {
+  const css = read("src/styles/window-controls-overlay.css");
+  const mediaStart = css.indexOf("@media (display-mode: window-controls-overlay)");
+  assert.ok(css.slice(0, mediaStart).includes(".titlebar-nav"), ".titlebar-nav is hidden outside the overlay mode");
+  const header = read("src/components/app/DesktopAppHeader.jsx");
+  assert.match(header, /<TitleBarWorkspaceNav[\s\S]*?onSelect=\{onSelectCanvasTab\}/, "selecting a tab uses the existing handler");
+  assert.match(header, /<TitleBarWorkspaceNav[\s\S]*?onReopenClosedTab=\{onReopenClosedTab\}/, "recently closed tabs are reopened with the existing handler");
+  const nav = read("src/components/app/TitleBarWorkspaceNav.jsx");
+  assert.match(nav, /neighborTabId\(tabs, activeId, -1\)/);
+  assert.match(nav, /neighborTabId\(tabs, activeId, 1\)/);
+  assert.match(nav, /\{tabs\.length\} Open/, "the pill shows how many tabs are open");
+});

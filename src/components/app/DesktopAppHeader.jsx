@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import CanvasPages from "../../features/pages/CanvasPages.jsx";
 import CanvasTabs from "./CanvasTabs.jsx";
+import TitleBarWorkspaceNav from "./TitleBarWorkspaceNav.jsx";
 import CanvasStartDate from "./CanvasStartDate.jsx";
 import CanvasTabDownload from "./CanvasTabDownload.jsx";
 import HamburgerAppearanceBlock from "../../features/navigation/HamburgerAppearanceBlock.jsx";
@@ -847,6 +848,21 @@ export default function DesktopAppHeader({
         <span>Sketchizi</span>
       </div>
       <span className="desktop-app-titlebar-divider" aria-hidden="true" />
+      <TitleBarWorkspaceNav
+        tabs={canvasTabs}
+        activeId={activeCanvasId}
+        onSelect={onSelectCanvasTab}
+        onClose={(tabId) => {
+          const closingTab = canvasTabs.find((tab) => tab.id === tabId);
+          if (closingTab?.isTodoTab) onCloseTodoTab?.(closingTab.canvasId);
+          else onCloseCanvasTab?.(tabId);
+        }}
+        closedTabs={closedTabs}
+        onReopenClosedTab={onReopenClosedTab}
+        projectLabel={(Array.isArray(workspaceProjects) ? workspaceProjects.find((project) => project?.id === activeCloudProjectId)?.name : "") || "Personal"}
+        locationLabel={isCloudDocument ? (isCustomPostgres ? "Postgres" : "Cloud") : currentDocumentFileBacked ? "File" : "Drafts"}
+        onOpenWorkspace={() => { setOpenMenu(null); onBeforeOpenPanel?.(); setIsWorkspacePopoverOpen((open) => !open); }}
+      />
       <header
         id="desktop-app-header"
         ref={headerRef}
