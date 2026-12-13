@@ -381,13 +381,13 @@
     transform: none !important; translate: none !important; overflow: visible;
     border: 0 !important; background: transparent !important; box-shadow: none !important; backdrop-filter: none !important;
   }
-  html:root body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) :is(.auth-control-root, .auth-control-root button, .desktop-app-header-reveal-handle) {
+  html:root body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) :is(.auth-control-root, .auth-control-root :is(.auth-account-trigger, .auth-header-button), .desktop-app-header-reveal-handle) {
     height: var(--wco-btn) !important; min-height: 0 !important; width: var(--wco-btn) !important; min-width: 0 !important; margin: 0 !important;
     border-radius: 7px; box-shadow: none !important; background: transparent !important; border-color: transparent !important;
   }
-  html:root body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) .auth-control-root button { border-radius: 50%; }
+  html:root body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) .auth-control-root :is(.auth-account-trigger, .auth-header-button) { border-radius: 50%; }
   /* avatar: 28px circle (the design's magenta "S"); "⋯" keeps the 32px hit area */
-  html:root body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) :is(.auth-control-root, .auth-control-root button) {
+  html:root body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) :is(.auth-control-root, .auth-control-root :is(.auth-account-trigger, .auth-header-button)) {
     width: 28px !important; height: 28px !important; flex: 0 0 28px;
   }
   html:root body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) .desktop-app-header-reveal-handle { transition: background-color 150ms ease, color 150ms ease; }
@@ -416,7 +416,7 @@
     top: calc(var(--wco-y) + (var(--wco-h) - 28px) / 2) !important; right: calc(var(--wco-overlay-w) + 6px + var(--wco-btn) + 8px) !important; left: auto !important; bottom: auto !important;
     width: 28px !important; height: 28px !important; min-width: 0 !important; min-height: 0 !important; margin: 0 !important;
   }
-  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) .auth-control-root button {
+  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) .auth-control-root :is(.auth-account-trigger, .auth-header-button) {
     width: 28px !important; height: 28px !important; min-width: 0 !important; min-height: 0 !important; margin: 0 !important;
     border-radius: 50%; box-shadow: none !important; background: transparent !important; border-color: transparent !important;
   }
@@ -551,4 +551,11 @@
    also answers to `standalone` and would otherwise overwrite the real values the browser reports. */
 @media (display-mode: standalone) and (not (display-mode: window-controls-overlay)) {
   :root { --wco-x: 0px; --wco-y: 0px; --wco-w: 100vw; --wco-h: 48px; --wco-overlay-w: 0px; }
+}
+
+/* The account dropdown lives inside .auth-control-root. Its buttons (Diagnostics, Usage & Quotas, Sign out, GitHub)
+   must keep their normal menu-item geometry; the 28px avatar sizing above only targets the trigger buttons. */
+@media (display-mode: window-controls-overlay), (display-mode: standalone) {
+  html:root body .app .auth-control-root .auth-account-menu .auth-build-strip { flex-wrap: wrap; height: auto; }
+  html:root body .app .auth-control-root .auth-account-menu button { flex-shrink: 0; white-space: nowrap; }
 }
