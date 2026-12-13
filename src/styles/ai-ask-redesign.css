@@ -9,7 +9,7 @@
  */
 
 /* ── 1. never run underneath the title bar ─────────────────────────────────────────────── */
-@media (display-mode: window-controls-overlay) and (min-width: 768px) {
+@media ((display-mode: window-controls-overlay) or (display-mode: standalone)) and (min-width: 768px) {
   html:root body .app .ai-ask-panel.ai-ask-panel {
     top: calc(var(--wco-y, 0px) + var(--wco-h, 48px) + 10px) !important;
     bottom: 10px !important;

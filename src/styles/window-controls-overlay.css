@@ -9,8 +9,11 @@
  * <meta name="theme-color"> (src/features/navigation/titleBarColors.js), so it blends with the part of the bar
  * the browser draws. The canvas starts directly below the bar (see "workspace" below) instead of sitting under it.
  *
- * Outside this mode (normal browser tab, plain standalone window) none of the new pieces are shown, so those
- * layouts are unchanged.
+ * The same bar is also the DEFAULT look of the installed app: a PWA always opens with the overlay switched off
+ * (the browser draws its own title strip and the web page starts below it; the overlay is a per-user toggle a web app
+ * cannot turn on). In that plain `standalone` window the identical bar is drawn at the top of the page, so the app
+ * looks the same before and after the toggle is used. In a normal browser tab (display-mode: browser) none of the
+ * new pieces are shown, so that layout is unchanged.
  */
 
 /* ── pieces that only exist in the title bar: hidden everywhere else ─────────────────────────── */
@@ -23,7 +26,7 @@
 .desktop-app-zoom-menu,
 .desktop-app-workspace-status { display: none; }
 
-@media (display-mode: window-controls-overlay) {
+@media (display-mode: window-controls-overlay), (display-mode: standalone) {
   :root {
     --wco-x: env(titlebar-area-x, 0px);
     --wco-y: env(titlebar-area-y, 0px);
@@ -523,4 +526,11 @@
   }
   html:root body .app.canvas-first-header .titlebar-nav .tbn-open-item:is(:hover, :focus-within) .tbn-open-close { opacity: 1; }
   html:root body .app.canvas-first-header .titlebar-nav .tbn-open-close:hover { background: var(--wco-press); color: var(--wco-text); }
+}
+
+/* Plain installed window (overlay switched off): there is no env(titlebar-area-*), so the bar is a 48px strip at the
+   top of the page with nothing reserved for browser buttons. Not applied when the overlay is on, because that mode
+   also answers to `standalone` and would otherwise overwrite the real values the browser reports. */
+@media (display-mode: standalone) and (not (display-mode: window-controls-overlay)) {
+  :root { --wco-x: 0px; --wco-y: 0px; --wco-w: 100vw; --wco-h: 48px; --wco-overlay-w: 0px; }
 }

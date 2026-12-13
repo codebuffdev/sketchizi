@@ -99,3 +99,10 @@ test("Esc closes the open utility rail from inside it", () => {
   assert.match(jsx, /closeOnEscape/);
   assert.match(jsx, /desktop-app-rail-toggle"\)\?\.focus/);
 });
+
+test("the installed app's default (overlay off, plain standalone window) gets the same title bar", () => {
+  const css = read("src/styles/window-controls-overlay.css");
+  assert.match(css, /@media \(display-mode: window-controls-overlay\), \(display-mode: standalone\) \{/);
+  // fallbacks must not clobber the real env() values when the overlay is on
+  assert.match(css, /@media \(display-mode: standalone\) and \(not \(display-mode: window-controls-overlay\)\) \{\s*:root \{[^}]*--wco-h: 48px/);
+});
