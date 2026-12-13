@@ -1,0 +1,10 @@
+# Profile for the local docker-compose sidecar: keeps the single-user BYODB setup light.
+spring:
+  mail:
+    host: ""
+management:
+  health:
+    mail:
+      enabled: false
+app:
+  mode: local

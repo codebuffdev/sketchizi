@@ -1,0 +1,190 @@
+server:
+    port: ${PORT:8080}
+    address: 0.0.0.0
+    forward-headers-strategy: framework
+    max-http-request-header-size: 16KB
+    servlet:
+        session:
+            cookie:
+                name: SESSION
+                http-only: true
+                secure: ${COOKIE_SECURE:true}
+                same-site: lax
+                path: /
+    error:
+        include-message: never
+        include-stacktrace: never
+        include-binding-errors: never
+
+spring:
+    application:
+        name: sketchizi-backend
+
+    sql:
+        init:
+            mode: always
+            continue-on-error: false
+
+    datasource:
+        url: ${DATABASE_URL}
+        username: ${DATABASE_USERNAME}
+        password: ${DATABASE_PASSWORD}
+        driver-class-name: org.postgresql.Driver
+        hikari:
+            maximum-pool-size: ${DB_POOL_SIZE:5}
+            minimum-idle: 0
+            connection-timeout: 30000
+            validation-timeout: 5000
+            idle-timeout: 240000
+            max-lifetime: 1500000
+
+    session:
+        store-type: jdbc
+        timeout: 7d
+        jdbc:
+            initialize-schema: never
+            table-name: SPRING_SESSION
+
+    security:
+        oauth2:
+            client:
+                registration:
+                    google:
+                        client-id: ${GOOGLE_CLIENT_ID}
+                        client-secret: ${GOOGLE_CLIENT_SECRET}
+                        scope:
+                            - openid
+                            - profile
+                            - email
+                        redirect-uri: "${PUBLIC_BASE_URL}/api/auth/oauth2/callback/{registrationId}"
+                    github:
+                        client-id: ${GITHUB_CLIENT_ID:github-oauth-not-configured}
+                        client-secret: ${GITHUB_CLIENT_SECRET:github-oauth-not-configured}
+                        client-name: GitHub
+                        authorization-grant-type: authorization_code
+                        redirect-uri: "${PUBLIC_BASE_URL}/api/auth/oauth2/callback/{registrationId}"
+                        scope:
+                            - read:user
+                            - user:email
+                provider:
+                    github:
+                        authorization-uri: https://github.com/login/oauth/authorize
+                        token-uri: https://github.com/login/oauth/access_token
+                        user-info-uri: https://api.github.com/user
+                        user-name-attribute: id
+                    google:
+                        issuer-uri: https://accounts.google.com
+
+    flyway:
+        enabled: true
+        locations: classpath:db/migration
+        schemas:
+            - sketchizi_ai
+        default-schema: sketchizi_ai
+        create-schemas: true
+
+    ai:
+        # Built-in AI Ask uses Groq's OpenAI-compatible API and GPT-OSS 120B.
+        # Gemini remains available for the user's existing BYOK flow below.
+        model:
+            chat: openai
+        openai:
+            base-url: ${GROQ_BASE_URL:https://api.groq.com/openai}
+            api-key: ${GROQ_API_KEY:}
+            chat:
+                options:
+                    model: ${GROQ_MODEL:openai/gpt-oss-120b}
+                    max-completion-tokens: ${GROQ_MAX_COMPLETION_TOKENS:4096}
+        google:
+            genai:
+                api-key: ${GEMINI_API_KEY:}
+                chat:
+                    model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
+                    max-output-tokens: ${GEMINI_MAX_OUTPUT_TOKENS:2048}
+        retry:
+            max-attempts: 1
+
+    jackson:
+        deserialization:
+            fail-on-unknown-properties: false
+
+    servlet:
+        multipart:
+            max-file-size: ${TEAM_CV_MAX_SIZE:5MB}
+            max-request-size: ${TEAM_REQUEST_MAX_SIZE:6MB}
+    mail:
+        host: ${SMTP_HOST:}
+        port: ${SMTP_PORT:587}
+        username: ${SMTP_USERNAME:}
+        password: ${SMTP_PASSWORD:}
+        properties:
+            mail.smtp.auth: ${SMTP_AUTH:true}
+            mail.smtp.starttls.enable: ${SMTP_STARTTLS:true}
+
+management:
+    health:
+        mail:
+            enabled: ${SMTP_HEALTH_ENABLED:false}
+    endpoints:
+        web:
+            exposure:
+                include: health
+    endpoint:
+        health:
+            show-details: never
+
+app:
+    mode: ${SKETCHIZI_MODE:cloud}
+    team-applications:
+        recipient: ${TEAM_APPLICATION_RECIPIENT:}
+        sender: ${TEAM_APPLICATION_SENDER:}
+        max-cv-bytes: ${TEAM_CV_MAX_BYTES:5242880}
+    admin-google-subjects: ${ADMIN_GOOGLE_SUBJECTS:}
+    entitlements:
+        # Free is fixed at 3 diagrams / 2 MiB per diagram; admins are unlimited.
+        pro-diagram-limit: ${PRO_WORKSPACE_DIAGRAM_LIMIT:50}
+        pro-document-bytes: ${PRO_WORKSPACE_DOCUMENT_BYTES:10485760}
+    frontend-origin: ${FRONTEND_ORIGIN:https://sketchizi.pages.dev}
+    security:
+        # XSRF-TOKEN cookie SameSite: auto (None+Secure when FRONTEND_ORIGIN differs from PUBLIC_BASE_URL, else Lax), none, lax, strict.
+        csrf-cookie-same-site: ${CSRF_COOKIE_SAMESITE:auto}
+    auth:
+        github-enabled: ${GITHUB_OAUTH_ENABLED:false}
+    github:
+        repository-authorization-enabled: ${GITHUB_REPOSITORY_AUTHORIZATION_ENABLED:false}
+        token-encryption-key: ${GITHUB_TOKEN_ENCRYPTION_KEY:}
+    workspace:
+        # Comma-separated admin emails (env APP_WORKSPACE_ADMIN_EMAILS). Google identities only; case-insensitive.
+        admin-emails: ${APP_WORKSPACE_ADMIN_EMAILS:}
+        files:
+            split-writes: ${WORKSPACE_FILES_SPLIT_WRITES:false}
+            decoded-storage: ${WORKSPACE_FILES_DECODED_STORAGE:false}
+            backfill-enabled: ${WORKSPACE_FILES_BACKFILL_ENABLED:false}
+    collaboration:
+        allowed-origins: "${COLLAB_ALLOWED_ORIGINS:https://sketchizi.pages.dev}"
+
+    identity:
+        audience: sketchizi-ai
+        hmac-secret: ${AI_IDENTITY_HMAC_SECRET:}
+
+    limits:
+        max-request-body-bytes: ${AI_MAX_REQUEST_BODY_BYTES:921600}
+        max-elements: ${AI_MAX_DIAGRAM_ELEMENTS:1500}
+        max-diagram-context-chars: ${AI_MAX_DIAGRAM_CONTEXT_CHARS:180000}
+        max-question-chars: ${AI_MAX_QUESTION_CHARS:4000}
+        max-history-messages: ${AI_MAX_HISTORY_MESSAGES:12}
+        max-history-chars: ${AI_MAX_HISTORY_CHARS:48000}
+        max-requests-per-minute: ${AI_MAX_REQUESTS_PER_MINUTE:60}
+        max-submissions-per-minute: ${AI_MAX_SUBMISSIONS_PER_MINUTE:10}
+        max-concurrent-requests: ${AI_MAX_CONCURRENT_REQUESTS:2}
+        reservation-lease-seconds: ${AI_RESERVATION_LEASE_SECONDS:120}
+        conversation-question-limit: ${AI_CONVERSATION_QUESTION_LIMIT:5}
+        account-question-limit: ${AI_ACCOUNT_QUESTION_LIMIT:10}
+        account-window-hours: ${AI_ACCOUNT_WINDOW_HOURS:12}
+        provider-timeout-seconds: ${AI_PROVIDER_TIMEOUT_SECONDS:45}
+        max-answer-chars: ${AI_MAX_ANSWER_CHARS:16000}
+
+logging:
+    level:
+        root: INFO
+        org.springframework.security: WARN

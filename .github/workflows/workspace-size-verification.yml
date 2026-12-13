@@ -1,0 +1,62 @@
+name: Workspace size verification
+
+on:
+  pull_request:
+    paths:
+      - 'src/main/resources/db/migration/**'
+      - 'src/main/java/dev/sketchizi/workspace/**'
+      - 'src/test/java/dev/sketchizi/workspace/**'
+      - '.github/workflows/workspace-size-verification.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  workspace-size:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start PostgreSQL and verify the size migration
+        run: |
+          docker run --detach --name workspace-db -e POSTGRES_PASSWORD=test postgres:16-alpine
+          # The postgres image first starts a temporary init server that listens only on the Unix
+          # socket, then stops it and starts the real server. A socket-based pg_isready can succeed
+          # against the temporary server, so psql then fails with "No such file or directory" on
+          # /run/postgresql/.s.PGSQL.5432. Waiting over TCP only succeeds for the final server.
+          ready=false
+          for attempt in $(seq 1 60); do
+            if docker exec workspace-db pg_isready -h 127.0.0.1 -p 5432 -U postgres; then ready=true; break; fi
+            sleep 1
+          done
+          if [ "$ready" != "true" ]; then
+            echo "PostgreSQL did not become ready in time" >&2
+            docker logs workspace-db >&2
+            exit 1
+          fi
+          docker exec workspace-db psql -U postgres -v ON_ERROR_STOP=1 -c 'CREATE SCHEMA sketchizi_ai'
+          for migration in src/main/resources/db/migration/V8__cloud_workspace.sql src/main/resources/db/migration/V9__workspace_admin_document_size.sql; do
+            docker exec -i workspace-db psql -U postgres -v ON_ERROR_STOP=1 < "$migration"
+          done
+          docker exec -i workspace-db psql -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+          INSERT INTO sketchizi_ai.workspace_projects (id, owner_subject, name)
+          VALUES ('00000000-0000-0000-0000-000000000001', 'test', 'Size test');
+          INSERT INTO sketchizi_ai.workspace_diagrams
+              (project_id, owner_subject, name, format, document, serialized_bytes)
+          VALUES ('00000000-0000-0000-0000-000000000001', 'test', 'Large drawing',
+                  'excalidraw', jsonb_build_object('payload', repeat('x', 2100000)), 2100015);
+          UPDATE sketchizi_ai.workspace_diagrams SET serialized_bytes = 3500000;
+          DO $$
+          BEGIN
+              BEGIN
+                  UPDATE sketchizi_ai.workspace_diagrams SET serialized_bytes = 0;
+                  RAISE EXCEPTION 'Expected zero-byte drawing to be rejected';
+              EXCEPTION WHEN check_violation THEN
+                  NULL;
+              END;
+          END;
+          $$;
+          SQL
+      - name: Remove PostgreSQL container
+        if: always()
+        run: docker rm --force workspace-db || true

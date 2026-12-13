@@ -1,31 +1,48 @@
 services:
-    - type: web
-      name: sketchizi-auth
-      runtime: docker
-      rootDir: auth-service
-      dockerfilePath: Dockerfile
-      dockerContext: .
-      healthCheckPath: /actuator/health
-      envVars:
-          - key: SPRING_PROFILES_ACTIVE
-            value: prod
-          - key: COOKIE_SECURE
-            value: "true"
-          - key: PUBLIC_BASE_URL
-            value: https://sketchizi.pages.dev
-          - key: FRONTEND_ORIGIN
-            value: https://sketchizi.pages.dev
-          - key: DB_POOL_SIZE
-            value: "5"
-          - key: DATABASE_URL
-            sync: false
-          - key: DATABASE_USERNAME
-            sync: false
-          - key: DATABASE_PASSWORD
-            sync: false
-          - key: GOOGLE_CLIENT_ID
-            sync: false
-          - key: GOOGLE_CLIENT_SECRET
-            sync: false
-          - key: COLLAB_HOST_TOKEN_SECRET
-            sync: false
+  - type: web
+    name: sketchizi-unified-backend
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: PORT
+        value: 8080
+      - key: COOKIE_SECURE
+        value: true
+      # Render injects RENDER_GIT_COMMIT and RENDER_GIT_REPO_SLUG; the commit subject is then looked up on GitHub.
+      # Set GITHUB_BACKEND_REPO (owner/name) to override the slug; add GITHUB_TOKEN for private repos.
+      - key: FRONTEND_ORIGIN
+        value: https://sketchizi.pages.dev
+      - key: DB_POOL_SIZE
+        value: 5
+      - key: WORKSPACE_FILES_SPLIT_WRITES
+        value: false
+      - key: WORKSPACE_FILES_DECODED_STORAGE
+        value: false
+      - key: WORKSPACE_FILES_BACKFILL_ENABLED
+        value: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_USERNAME
+        sync: false
+      - key: DATABASE_PASSWORD
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: AI_IDENTITY_HMAC_SECRET
+        sync: false
+      - key: COLLAB_HOST_TOKEN_SECRET
+        sync: false
+      - key: COLLAB_ALLOWED_ORIGINS
+        value: https://sketchizi.pages.dev
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
+      - key: GEMINI_API_KEY
+        sync: false
