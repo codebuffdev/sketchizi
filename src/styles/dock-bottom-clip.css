@@ -1,7 +1,0 @@
-/* Keep bottom-center docks above the OS taskbar when an installed PWA window extends beneath it.
-   --sk-bottom-clip is measured in responsiveShell.js (0px in a normal browser tab). */
-.app .canvas .sketchizi-tool-sidebar.sk-primary-dock.sk-primary-dock,
-.app .sketchizi-tool-options-dock.sketchizi-tool-options-dock.sketchizi-tool-options-dock,
-.app .canvas .sketchizi-tool-options-dock {
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px) + var(--sk-bottom-clip, 0px)) !important;
-}

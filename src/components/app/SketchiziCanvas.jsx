@@ -735,7 +735,13 @@ export default function SketchiziCanvas({
         const dockRect = dock.getBoundingClientRect();
         const maxWidth = Math.max(0, canvasRect.width - 16);
         const left = canvasRect.left + (canvasRect.width - Math.min(dockRect.width, maxWidth)) / 2;
-        const top = Math.max(canvasRect.top + 8, canvasRect.bottom - dockRect.height - 16);
+        // In the installed PWA the canvas box can extend below the visible viewport (OS taskbar / title-bar overlay),
+        // so never anchor the dock lower than the real viewport bottom.
+        const viewportBottom = window.visualViewport
+          ? window.visualViewport.offsetTop + window.visualViewport.height
+          : window.innerHeight;
+        const anchorBottom = Math.min(canvasRect.bottom, viewportBottom || canvasRect.bottom);
+        const top = Math.max(canvasRect.top + 8, anchorBottom - dockRect.height - 16);
         dock.style.setProperty("position", "fixed", "important");
         dock.style.setProperty("left", `${left}px`, "important");
         dock.style.setProperty("top", `${top}px`, "important");

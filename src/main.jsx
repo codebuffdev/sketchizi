@@ -32,7 +32,6 @@ import "./styles/link-picker.css";
 import "./styles/grid-spotlight.css";
 import "./styles/text-context-dock.css";
 import "./styles/ai-ask-redesign.css";
-import "./styles/dock-bottom-clip.css";
 import App from "./App.jsx";
 import CommunityApp from "./features/community/CommunityApp.jsx";
 import ErrorBoundary from "./ErrorBoundary.jsx";
