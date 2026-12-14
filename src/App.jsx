@@ -2909,7 +2909,7 @@ function App() {
         <ZenHud
           isZenMode={isZenMode}
           onToggleZen={toggleZenMode}
-          showZenPill={!isMarkdownTabActive}
+          showZenPill={!isMarkdownTabActive || isZenMode}
           showZenAiCapsule={!isMarkdownTabActive}
           aiOpen={aiAskOpen}
           onToggleAi={toggleAiAsk}
