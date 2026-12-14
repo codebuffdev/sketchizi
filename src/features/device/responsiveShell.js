@@ -127,6 +127,15 @@ export function installResponsiveShell(win = typeof window !== "undefined" ? win
     root.dataset.orientation = width > height ? "landscape" : "portrait";
     root.style.setProperty("--app-vw", `${width}px`);
     root.style.setProperty("--app-vh", `${height}px`);
+    // Installed PWA windows can extend under the OS taskbar; find how much is hidden so bottom docks stay visible.
+    let clip = 0;
+    const installed = win.matchMedia?.("(display-mode: standalone), (display-mode: window-controls-overlay)")?.matches;
+    if (installed && win.screen && Number.isFinite(win.screenY) && win.outerHeight) {
+      const workBottom = (win.screen.availTop || 0) + win.screen.availHeight;
+      const winBottom = win.screenY + win.outerHeight;
+      clip = Math.max(0, Math.round(winBottom - workBottom - 8)); // ~8px = invisible maximize border
+    }
+    root.style.setProperty("--sk-bottom-clip", `${clip}px`);
     // On-screen keyboard height, so sheets/dialogs can lift above it.
     const keyboard = vv ? Math.max(0, Math.round(height - vv.height - vv.offsetTop)) : 0;
     root.style.setProperty("--keyboard-inset", `${keyboard}px`);
