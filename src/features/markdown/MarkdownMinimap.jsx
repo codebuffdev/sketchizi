@@ -147,7 +147,7 @@ export default function MarkdownMinimap({ editorRef, articleRef, rootRef, versio
   const geoRef = useRef({ clientHeight: 0, docHeight: 0, trackHeight: 0, scaleY: 0, layout: minimapLayout({}) });
   const dragRef = useRef(null);
   const frameRef = useRef(0);
-  const [view, setView] = useState({ thumbTop: 0, thumbHeight: 0, offset: 0, percent: 0, scrollable: false });
+  const [view, setView] = useState({ thumbTop: 0, thumbHeight: 0, offset: 0, percent: 0, scrollable: false, cardHeight: 0 });
   const [tip, setTip] = useState(null); // { y, label }: the section under the pointer
 
   const measure = useCallback((redraw) => {
@@ -168,8 +168,10 @@ export default function MarkdownMinimap({ editorRef, articleRef, rootRef, versio
     geoRef.current = { clientHeight, docHeight, trackHeight, scaleY, layout };
     if (redraw) paint(canvas, { editor, article, root, scaleX, scaleY, width: track.clientWidth, height: Math.max(1, Math.ceil(layout.contentHeight)) });
     canvas.style.transform = `translateY(${-layout.offset}px)`;
-    const next = { thumbTop: layout.thumbTop, thumbHeight: layout.thumbHeight, offset: layout.offset, percent: Math.round(layout.fraction * 100), scrollable: docHeight > clientHeight + 1 };
-    setView((prev) => (Math.abs(prev.thumbTop - next.thumbTop) < 0.25 && Math.abs(prev.thumbHeight - next.thumbHeight) < 0.25 && prev.percent === next.percent && prev.scrollable === next.scrollable ? prev : next));
+    // The card is only as tall as the miniature (up to the space there is), so a short page gets a small card, not a column.
+    const cardHeight = Math.round(Math.min(layout.contentHeight + 8, trackHeight));
+    const next = { thumbTop: layout.thumbTop, thumbHeight: layout.thumbHeight, offset: layout.offset, percent: Math.round(layout.fraction * 100), scrollable: docHeight > clientHeight + 1, cardHeight };
+    setView((prev) => (Math.abs(prev.thumbTop - next.thumbTop) < 0.25 && Math.abs(prev.thumbHeight - next.thumbHeight) < 0.25 && prev.percent === next.percent && prev.scrollable === next.scrollable && prev.cardHeight === next.cardHeight ? prev : next));
   }, [editorRef, articleRef, rootRef]);
 
   const schedule = useCallback((redraw) => {
@@ -270,8 +272,10 @@ export default function MarkdownMinimap({ editorRef, articleRef, rootRef, versio
         aria-valuemin={0} aria-valuemax={100} aria-valuenow={view.percent}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={stopDrag} onPointerCancel={stopDrag} onPointerLeave={() => setTip(null)} onWheel={onWheel} onKeyDown={onKeyDown}
       >
-        <canvas ref={canvasRef} className="mdt-minimap-canvas" aria-hidden="true" />
-        <div className="mdt-minimap-thumb" style={{ transform: `translateY(${view.thumbTop}px)`, height: view.thumbHeight }} aria-hidden="true" />
+        <div className="mdt-minimap-card" style={{ height: view.cardHeight || undefined }}>
+          <canvas ref={canvasRef} className="mdt-minimap-canvas" aria-hidden="true" />
+          <div className="mdt-minimap-thumb" style={{ transform: `translateY(${view.thumbTop}px)`, height: view.thumbHeight }} aria-hidden="true" />
+        </div>
       </div>
       {tip && <div className="mdt-minimap-tip" style={{ top: 12 + tip.y }} aria-hidden="true">{tip.label}</div>}
     </aside>
