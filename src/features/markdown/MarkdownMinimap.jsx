@@ -35,11 +35,29 @@ function paint(canvas, { editor, article, root, scaleX, scaleY, width, height })
     ctx.fillStyle = color;
     ctx.fillRect(x, y, Math.max(w, 1), Math.max(h, 1));
   };
-  /** Word bars for one block of text; `top` and `left` are viewport coordinates of its box. */
+  /** Rounded bar: text and blocks read as soft shapes instead of hard-edged rectangles. */
+  const pill = (x, y, w, h, color, alpha, radius = 1.5) => {
+    const width = Math.max(w, 1.5);
+    const height = Math.max(h, 1.5);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, width, height, Math.min(radius, width / 2, height / 2)); else ctx.rect(x, y, width, height);
+    ctx.fill();
+  };
+  const dot = (x, y, radius, color, alpha) => {
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  /** Word bars for one block of text; `top` and `left` are viewport coordinates of its box. `color` may be a function of the word index. */
   const words = (str, box, { color, alpha, thick, charWidth, lineHeight, wrap = true }) => {
-    for (const b of wordBars({ text: str, boxWidth: box.width, boxHeight: wrap ? box.height : 0, lineHeight, charWidth, wrap })) {
-      bar(px(box.left + b.x), py(box.top + b.line * lineHeight + lineHeight * ((1 - thick) / 2)), b.width * scaleX, lineHeight * thick * scaleY, color, alpha);
-    }
+    const list = wordBars({ text: str, boxWidth: box.width, boxHeight: wrap ? box.height : 0, lineHeight, charWidth, wrap });
+    list.forEach((b, i) => {
+      pill(px(box.left + b.x), py(box.top + b.line * lineHeight + lineHeight * ((1 - thick) / 2)), b.width * scaleX, lineHeight * thick * scaleY, typeof color === "function" ? color(i) : color, alpha);
+    });
   };
 
   for (const block of article.querySelectorAll(":scope > [data-block-id]")) {
@@ -49,30 +67,42 @@ function paint(canvas, { editor, article, root, scaleX, scaleY, width, height })
 
     if (classes.contains("mdb-hr")) { bar(px(r.left), py(r.top + r.height / 2), r.width * scaleX, 1, border, 1); continue; }
 
+    if (classes.contains("mdb-diagram-embed")) { // a live canvas diagram: a tinted card with three linked nodes
+      const x = px(r.left), y = py(r.top), w = r.width * scaleX, h = r.height * scaleY;
+      pill(x, y, w, h, accent, 0.16, 3);
+      const nodeW = w * 0.2, nodeH = Math.min(h * 0.3, 9), cy = y + h / 2;
+      bar(x + w * 0.2, cy, w * 0.6, 1, accent, 0.5);
+      [0.1, 0.4, 0.7].forEach((at) => pill(x + w * at, cy - nodeH / 2, nodeW, nodeH, accent, 0.65, 2));
+      continue;
+    }
     if (classes.contains("mdb-image")) {
       const f = (block.querySelector(".mdb-image-frame") || block).getBoundingClientRect();
-      bar(px(f.left), py(f.top), f.width * scaleX, f.height * scaleY, accent, 0.35);
+      pill(px(f.left), py(f.top), f.width * scaleX, f.height * scaleY, accent, 0.3, 3);
       continue;
     }
     if (classes.contains("mdb-table")) {
       const t = (block.querySelector("table") || block).getBoundingClientRect();
-      bar(px(t.left), py(t.top), t.width * scaleX, t.height * scaleY, muted, 0.2);
+      pill(px(t.left), py(t.top), t.width * scaleX, t.height * scaleY, muted, 0.16, 2);
+      const header = block.querySelector("tr");
+      if (header) { const h = header.getBoundingClientRect(); pill(px(h.left), py(h.top), h.width * scaleX, h.height * scaleY, muted, 0.18, 2); }
       for (const cell of block.querySelectorAll("th, td")) {
         const c = cell.getBoundingClientRect();
         const lh = 24;
-        words(cell.textContent, { left: c.left + 12, top: c.top + (c.height - lh) / 2, width: c.width - 24, height: lh }, { color: muted, alpha: 0.7, thick: 0.5, charWidth: 7.5, lineHeight: lh, wrap: false });
+        const isHeader = cell.tagName === "TH";
+        words(cell.textContent, { left: c.left + 12, top: c.top + (c.height - lh) / 2, width: c.width - 24, height: lh }, { color: isHeader ? text : muted, alpha: isHeader ? 0.8 : 0.6, thick: 0.5, charWidth: 7.5, lineHeight: lh, wrap: false });
       }
       continue;
     }
     if (classes.contains("mdb-codeblock")) {
-      bar(px(r.left), py(r.top), r.width * scaleX, r.height * scaleY, muted, 0.14);
+      pill(px(r.left), py(r.top), r.width * scaleX, r.height * scaleY, muted, 0.13, 3);
       const area = block.querySelector("textarea");
       if (area) {
         const a = area.getBoundingClientRect();
         const lh = parseFloat(getComputedStyle(area).lineHeight) || 21.6;
         (area.value || "").split("\n").forEach((line, i) => {
           const lead = (line.length - line.trimStart().length) * 8.1;
-          words(line, { left: a.left + 16 + lead, top: a.top + 12 + i * lh, width: a.width - 32 - lead, height: lh }, { color: accent, alpha: 0.75, thick: 0.55, charWidth: 8.1, lineHeight: lh, wrap: false });
+          // the first word of a line (keyword, call) is tinted, the rest stays quiet: reads like highlighted code
+          words(line, { left: a.left + 16 + lead, top: a.top + 12 + i * lh, width: a.width - 32 - lead, height: lh }, { color: (n) => (n === 0 ? accent : muted), alpha: 0.8, thick: 0.55, charWidth: 8.1, lineHeight: lh, wrap: false });
         });
       }
       continue;
@@ -85,15 +115,23 @@ function paint(canvas, { editor, article, root, scaleX, scaleY, width, height })
     const style = getComputedStyle(edit);
     const fontSize = parseFloat(style.fontSize) || 16;
     const lineHeight = parseFloat(style.lineHeight) || fontSize * 1.75;
-    if (classes.contains("mdb-quote")) bar(px(r.left), py(r.top), 2.5, r.height * scaleY, accent, 0.8);
+    if (classes.contains("mdb-quote")) pill(px(r.left), py(r.top), 2.5, r.height * scaleY, accent, 0.85, 1.2);
     const mark = classes.contains("mdb-li") ? block.querySelector('input[type="checkbox"], .mdt-marker') : null;
     if (mark) {
       const m = mark.getBoundingClientRect();
-      bar(px(m.left), py(e.top + lineHeight * 0.3), Math.max(m.width * scaleX, 2), lineHeight * 0.4 * scaleY, accent, 0.8);
+      const cx = px(m.left + m.width / 2), cy = py(e.top + lineHeight / 2);
+      if (mark.tagName === "INPUT") pill(cx - 2.2, cy - 2.2, 4.4, 4.4, accent, mark.checked ? 0.9 : 0.4, 1.2);
+      else dot(cx, cy, 1.5, accent, 0.85);
     }
-    words(edit.textContent, e, heading
-      ? { color: text, alpha: 0.95, thick: 0.85, charWidth: fontSize * 0.56, lineHeight }
-      : { color: muted, alpha: 0.7, thick: 0.5, charWidth: fontSize * 0.5, lineHeight });
+    if (heading) {
+      // H1 / H2 are tinted so the page's structure shows at a glance; deeper levels stay neutral.
+      const level = Number(/^H(\d)$/.exec(edit.tagName)?.[1]) || 3;
+      words(edit.textContent, e, level <= 2
+        ? { color: accent, alpha: level === 1 ? 1 : 0.85, thick: level === 1 ? 0.9 : 0.78, charWidth: fontSize * 0.56, lineHeight }
+        : { color: text, alpha: 0.85, thick: 0.68, charWidth: fontSize * 0.56, lineHeight });
+    } else {
+      words(edit.textContent, e, { color: muted, alpha: 0.62, thick: 0.46, charWidth: fontSize * 0.5, lineHeight });
+    }
   }
   ctx.globalAlpha = 1;
 }
@@ -110,6 +148,7 @@ export default function MarkdownMinimap({ editorRef, articleRef, rootRef, versio
   const dragRef = useRef(null);
   const frameRef = useRef(0);
   const [view, setView] = useState({ thumbTop: 0, thumbHeight: 0, offset: 0, percent: 0, scrollable: false });
+  const [tip, setTip] = useState(null); // { y, label }: the section under the pointer
 
   const measure = useCallback((redraw) => {
     const editor = editorRef.current;
@@ -185,9 +224,31 @@ export default function MarkdownMinimap({ editorRef, articleRef, rootRef, versio
     dragRef.current = grab;
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
+  /** The last heading at or above the page position under the pointer, so hovering the strip names the section. */
+  const sectionAt = (y) => {
+    const editor = editorRef.current;
+    const article = articleRef.current;
+    const { layout } = geoRef.current;
+    if (!editor || !article || !(layout.scaleY > 0)) return "";
+    const pageY = (y + layout.offset) / layout.scaleY;
+    const editorTop = editor.getBoundingClientRect().top;
+    let label = "";
+    for (const h of article.querySelectorAll(".mdt-h")) {
+      if (h.getBoundingClientRect().top - editorTop + editor.scrollTop > pageY) break;
+      label = h.textContent.trim() || label;
+    }
+    return label;
+  };
   const onPointerMove = (event) => {
     const editor = editorRef.current;
-    if (dragRef.current === null || !editor) return;
+    if (!editor) return;
+    if (dragRef.current === null) {
+      const y = localY(event);
+      const label = sectionAt(y);
+      setTip(label ? { y, label } : null);
+      return;
+    }
+    setTip(null);
     editor.scrollTop = scrollTopForThumbTop(localY(event) - dragRef.current, geoRef.current.layout);
   };
   const stopDrag = (event) => { dragRef.current = null; event.currentTarget.releasePointerCapture?.(event.pointerId); };
@@ -207,11 +268,12 @@ export default function MarkdownMinimap({ editorRef, articleRef, rootRef, versio
       <div
         ref={trackRef} className="mdt-minimap-track" role="scrollbar" aria-orientation="vertical" tabIndex={0} aria-label="Scroll the page"
         aria-valuemin={0} aria-valuemax={100} aria-valuenow={view.percent}
-        onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={stopDrag} onPointerCancel={stopDrag} onWheel={onWheel} onKeyDown={onKeyDown}
+        onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={stopDrag} onPointerCancel={stopDrag} onPointerLeave={() => setTip(null)} onWheel={onWheel} onKeyDown={onKeyDown}
       >
         <canvas ref={canvasRef} className="mdt-minimap-canvas" aria-hidden="true" />
         <div className="mdt-minimap-thumb" style={{ transform: `translateY(${view.thumbTop}px)`, height: view.thumbHeight }} aria-hidden="true" />
       </div>
+      {tip && <div className="mdt-minimap-tip" style={{ top: 12 + tip.y }} aria-hidden="true">{tip.label}</div>}
     </aside>
   );
 }

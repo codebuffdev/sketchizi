@@ -1,14 +1,15 @@
 /** Geometry for the Markdown page minimap (VS Code style). Pure functions: no DOM, tested in tests/markdown-minimap.test.js. */
 
-export const MINIMAP_WIDTH = 124; // outer width of the strip, in CSS px
-export const MINIMAP_PAD = 6; // padding each side inside the strip
+export const MINIMAP_WIDTH = 142; // outer width of the strip, in CSS px
+export const MINIMAP_INSET_X = 16; // breathing room around the card (6 on the page side, 10 on the window edge); keep in sync with .mdt-minimap-track in the CSS
+export const MINIMAP_PAD = 7; // padding each side inside the card
 export const MAX_CONTENT_HEIGHT = 8000; // canvas budget: a huge page is squeezed rather than painted without limit
 
 const finite = (n, fallback = 0) => (Number.isFinite(n) ? n : fallback);
 const clamp = (n, lo, hi) => Math.min(Math.max(n, lo), hi);
 
 /** The page's text column is squeezed into the strip's drawing width. One fixed scale, whatever the page length. */
-export function minimapScaleX(contentWidth, drawWidth = MINIMAP_WIDTH - MINIMAP_PAD * 2) {
+export function minimapScaleX(contentWidth, drawWidth = MINIMAP_WIDTH - MINIMAP_INSET_X - MINIMAP_PAD * 2) {
   const w = finite(contentWidth);
   return w > 0 ? drawWidth / w : 0;
 }

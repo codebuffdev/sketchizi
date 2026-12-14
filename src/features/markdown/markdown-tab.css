@@ -217,17 +217,34 @@
 .mdt-root.has-minimap .mdt-editor { scrollbar-width: none; }
 .mdt-root.has-minimap .mdt-editor::-webkit-scrollbar { display: none; }
 .mdt-minimap { flex: none; position: relative; min-height: 0; background: var(--mdt-bg); user-select: none; -webkit-user-select: none; }
-.mdt-minimap-track { position: absolute; inset: 10px 0 0 0; overflow: hidden; cursor: default; touch-action: none; }
-.mdt-minimap-track:focus-visible { outline-offset: -2px; }
+/* The track is a soft card (inset keeps room around it; sizes mirror MINIMAP_INSET_X in minimapModel.js). */
+.mdt-minimap-track {
+  position: absolute; inset: 12px 10px 14px 6px; overflow: hidden; cursor: pointer; touch-action: none;
+  border-radius: 10px; background: var(--mdt-surface); box-shadow: inset 0 0 0 1px var(--mdt-border);
+  transition: box-shadow 0.15s, background 0.15s;
+}
+.mdt-minimap:hover .mdt-minimap-track { box-shadow: inset 0 0 0 1px var(--mdt-border-strong); }
+.mdt-minimap-track:focus-visible { outline: 2px solid var(--mdt-accent); outline-offset: 2px; }
 .mdt-minimap-canvas { position: absolute; left: 0; top: 0; display: block; pointer-events: none; will-change: transform; }
-.mdt-minimap-thumb { position: absolute; left: 0; right: 0; top: 0; pointer-events: none; opacity: 0; background: rgba(128, 134, 148, 0.16); transition: opacity 0.15s, background 0.15s; }
+/* The slider is the window onto the page: a faint tint with a crisp accent edge, so it reads on top of the miniature. */
+.mdt-minimap-thumb {
+  position: absolute; left: 0; right: 0; top: 0; pointer-events: none; opacity: 0; cursor: grab; border-radius: 6px;
+  background: rgba(124, 156, 255, 0.1); background: color-mix(in srgb, var(--mdt-accent) 11%, transparent);
+  box-shadow: inset 2px 0 0 var(--mdt-accent), inset 0 0 0 1px rgba(124, 156, 255, 0.35); box-shadow: inset 2px 0 0 var(--mdt-accent), inset 0 0 0 1px color-mix(in srgb, var(--mdt-accent) 38%, transparent);
+  transition: opacity 0.15s, background 0.15s;
+}
 .mdt-minimap.is-scrollable .mdt-minimap-thumb { opacity: 1; }
-.mdt-minimap.is-scrollable:hover .mdt-minimap-thumb, .mdt-minimap-track:focus-visible .mdt-minimap-thumb { background: rgba(128, 134, 148, 0.28); }
-.mdt-minimap-track:active .mdt-minimap-thumb { background: rgba(128, 134, 148, 0.4); }
-.mdt-root.is-light .mdt-minimap-thumb { background: rgba(70, 80, 100, 0.12); }
-.mdt-root.is-light .mdt-minimap.is-scrollable:hover .mdt-minimap-thumb { background: rgba(70, 80, 100, 0.22); }
+.mdt-minimap.is-scrollable:hover .mdt-minimap-thumb, .mdt-minimap-track:focus-visible .mdt-minimap-thumb { background: rgba(124, 156, 255, 0.18); background: color-mix(in srgb, var(--mdt-accent) 20%, transparent); }
+.mdt-minimap-track:active .mdt-minimap-thumb { background: rgba(124, 156, 255, 0.28); background: color-mix(in srgb, var(--mdt-accent) 30%, transparent); }
+/* Names the section under the pointer, to the left of the strip. */
+.mdt-minimap-tip {
+  position: absolute; right: calc(100% - 6px); z-index: 5; max-width: 240px; padding: 4px 10px; transform: translateY(-50%);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none;
+  border-radius: 8px; border: 1px solid var(--mdt-border-strong); background: var(--mdt-surface); color: var(--mdt-text);
+  font: 600 12px/1.4 var(--mdt-sans); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+}
 /* the find box floats over the page's right edge: keep it clear of the strip */
-.mdt-root.has-minimap .mdt-find { right: calc(var(--mdt-right) + 16px + 124px); }
+.mdt-root.has-minimap .mdt-find { right: calc(var(--mdt-right) + 16px + 142px); }
 
 .mdb { position: relative; margin: 0; }
 .mdb-edit { outline: none; min-height: 1.75em; white-space: pre-wrap; overflow-wrap: anywhere; caret-color: var(--mdt-accent); border-radius: 4px; }
@@ -498,6 +515,17 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 /* Focus mode (toggled from the bar): the page gets the whole window */
 .app.is-zen-mode .mdt-root { --mdt-top: 14px; }
 .app.is-zen-mode .mdt-outline { display: none; }
+/* Focus mode is just the page: the formatting / status bar and the minimap go away (the minimap is also unmounted in the component).
+   Leaving focus mode is Esc or Alt+Z; a hint says so for a few seconds after entering. */
+.app.is-zen-mode .mdt-root .mdt-bar, .app.is-zen-mode .mdt-root .mdt-minimap { display: none; }
+.mdt-zen-hint {
+  position: absolute; left: 50%; bottom: 18px; z-index: 6; transform: translateX(-50%); padding: 6px 14px; pointer-events: none;
+  border-radius: 999px; border: 1px solid var(--mdt-border-strong); background: var(--mdt-surface); color: var(--mdt-text-2);
+  font: 500 12px/1.4 var(--mdt-sans); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+  animation: mdt-zen-hint 3.6s ease forwards;
+}
+@keyframes mdt-zen-hint { 0% { opacity: 0; transform: translate(-50%, 6px); } 10%, 75% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, 0); visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .mdt-zen-hint { animation-duration: 3.6s; animation-name: mdt-zen-hint-fade; } @keyframes mdt-zen-hint-fade { 0%, 75% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } } }
 
 /* ------------------------------------------------------------ custom colour (spectrum picker inside the colour menus) */
 .mdt-custom-color { display: grid; gap: 6px; padding: 2px 0 4px; }

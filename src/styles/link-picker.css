@@ -43,6 +43,12 @@ a[href^="sketchizi://"][data-link-status^="missing"]::after { content: " missing
 .sk-diagram-card span { opacity: 0.7; }
 .sk-diagram-card button { text-align: left; background: none; border: 0; padding: 0; color: #9aa4f5; font: inherit; cursor: pointer; }
 .sk-diagram-open { position: absolute; top: 8px; right: 8px; padding: 2px 10px; border-radius: 8px; border: 1px solid rgba(120, 130, 240, 0.4); background: rgba(20, 24, 40, 0.9); color: #b9c0ff; font: 12px system-ui, sans-serif; cursor: pointer; }
+/* .mdt-root button { color: inherit } would win over the rule above, so the colours are repeated with higher specificity, per theme. */
+.mdt-root .sk-diagram-open { background: rgba(20, 24, 40, 0.92); color: #c9cfff; border-color: rgba(140, 150, 255, 0.5); }
+.mdt-root.is-light .sk-diagram-open { background: #ffffff; color: #3340b8; border-color: rgba(51, 64, 184, 0.45); box-shadow: 0 1px 4px rgba(20, 24, 60, 0.18); }
+.mdt-root .sk-diagram-open:hover { filter: brightness(1.12); }
+.mdt-root.is-light .sk-diagram-open:hover { background: #eef0ff; filter: none; }
+.mdt-root .sk-diagram-open:focus-visible { outline: 2px solid var(--mdt-accent); outline-offset: 2px; }
 .mdb-diagram-embed { margin: 10px 0; border: 1px solid var(--mdt-border, rgba(255,255,255,0.1)); border-radius: 12px; overflow: hidden; }
 .mdb-diagram-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; font-size: 12px; opacity: 0.85; border-bottom: 1px solid var(--mdt-border, rgba(255,255,255,0.1)); }
 

@@ -1647,7 +1647,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const keepSelection = (e) => e.preventDefault();
 
   return (
-    <div ref={mdtRootRef} className={`mdt-root ${isDarkTheme ? "is-dark" : "is-light"}${minimapOpen && mode === "edit" ? " has-minimap" : ""}`} data-typing-font={typingFont || undefined} data-testid="markdown-tab" aria-label="Markdown page">
+    <div ref={mdtRootRef} className={`mdt-root ${isDarkTheme ? "is-dark" : "is-light"}${minimapOpen && !isZen && mode === "edit" ? " has-minimap" : ""}`} data-typing-font={typingFont || undefined} data-testid="markdown-tab" aria-label="Markdown page">
       <div className="mdt-body">
         {outlineOpen && (
           <nav className="mdt-outline" aria-label="Document outline">
@@ -1706,7 +1706,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
               </footer>
             )}
           </div>
-          {minimapOpen && <MarkdownMinimap editorRef={editorScrollRef} articleRef={rootRef} rootRef={mdtRootRef} version={deferredBlocks} theme={theme} />}
+          {minimapOpen && !isZen && <MarkdownMinimap editorRef={editorScrollRef} articleRef={rootRef} rootRef={mdtRootRef} version={deferredBlocks} theme={theme} />}
           </div>
         ) : (
           <div className="mdt-pane mdt-source-pane">
@@ -1822,6 +1822,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
         />
       )}
 
+      {isZen && <div key="zen-hint" className="mdt-zen-hint" role="status">Focus mode · press Esc or Alt+Z to exit</div>}
       <div className="mdt-bar mdt-status" role="toolbar" aria-label="Markdown formatting">
         <div className="mdt-group mdt-bar-tools">
           {mode === "edit" ? (
