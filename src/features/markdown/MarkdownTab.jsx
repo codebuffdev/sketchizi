@@ -27,7 +27,7 @@ import { fitPopover } from "./popoverFit.js";
 import { applyInlineLink } from "./inlineEditing.js";
 import DiagramView from "../links/DiagramView.jsx";
 import { ensureAnchor, listLinkTargets } from "../links/anchors.js";
-import { flashElement, getLinkHost, registerMarkdownEditor, takePendingReveal } from "../links/linkBridge.js";
+import { flashElement, getLinkHost, registerMarkdownEditor, scrollWithin, takePendingReveal } from "../links/linkBridge.js";
 import "./markdown-tab.css";
 
 const SAVE_DEBOUNCE_MS = 400;
@@ -1384,7 +1384,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
     paintMatches(matches.filter((m) => m.range).map((m) => m.range), matches[index]?.range);
     setFindInfo((prev) => (prev.count === matches.length && prev.index === index ? prev : { count: matches.length, index }));
     const current = matches[index];
-    if (scroll && current) (current.range ? current.range.startContainer.parentElement : current.el)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    if (scroll && current) scrollWithin(editorScrollRef.current, current.range ? current.range.startContainer.parentElement : current.el, "center");
     return matches;
   };
   const stepFind = (dir) => { refreshFind(dir, true); };
@@ -1628,7 +1628,9 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const fullText = () => (modeRef.current === "source" ? expandDataImages(sourceText, imgStore) : blocksToMarkdown(blocksRef.current));
   const items = slash ? filterSlash(slash.query) : [];
 
-  const jumpTo = (id) => registry.get(id)?.scrollIntoView({ block: "start", behavior: "smooth" });
+  // Scrolls only the page area. Element.scrollIntoView also scrolls every outer container, which pushed the whole editor
+  // (outline, bottom bar) up by the header's height when an outline entry was clicked.
+  const jumpTo = (id) => scrollWithin(editorScrollRef.current, registry.get(id), "start");
   const focusEnd = () => {
     const list = blocksRef.current;
     const last = list[list.length - 1];

@@ -130,3 +130,18 @@ test("canvas-only picker (for diagram embeds) lists canvas tabs and frames, not 
   assert.deepEqual(all, ["Login flow"]);
   assert.deepEqual(buildPickerResults(tabs, "over", { canvasOnly: true }).flat.map((r) => r.hint), ["Frame", "Create"]);
 });
+
+import { scrollWithin } from "../src/features/links/linkBridge.js";
+
+test("scrollWithin moves only the given scroller, to the top or the middle of the target", () => {
+  const calls = [];
+  const scroller = { scrollTop: 400, getBoundingClientRect: () => ({ top: 100, height: 600 }), scrollTo: (o) => calls.push(o) };
+  const el = { getBoundingClientRect: () => ({ top: 900, height: 40 }) };
+  assert.equal(scrollWithin(scroller, el, "start"), true);
+  assert.equal(calls[0].top, 400 + (900 - 100 - 16)); // target 16px below the scroller's top edge
+  scrollWithin(scroller, el, "center");
+  assert.equal(calls[1].top, 400 + (900 + 20 - (100 + 300)));
+  scrollWithin({ ...scroller, scrollTop: 10 }, { getBoundingClientRect: () => ({ top: 0, height: 10 }) }, "start");
+  assert.equal(calls[2].top, 0, "never scrolls above the top");
+  assert.equal(scrollWithin(null, el), false);
+});

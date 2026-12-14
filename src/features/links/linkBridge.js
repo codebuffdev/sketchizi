@@ -21,10 +21,24 @@ export function takePendingReveal(tabId) {
   return found.part;
 }
 
+/**
+ * Scrolls `scroller` (and nothing else) so `el` sits at its top or middle. Unlike el.scrollIntoView, this never scrolls the
+ * outer containers: those are clipped by design, but scrollIntoView still moves them and shifts the whole editor.
+ */
+export function scrollWithin(scroller, el, block = "start", { margin = 16, behavior = "smooth" } = {}) {
+  if (!scroller || !el) return false;
+  const box = scroller.getBoundingClientRect();
+  const rect = el.getBoundingClientRect();
+  const delta = block === "center" ? rect.top + rect.height / 2 - (box.top + box.height / 2) : rect.top - box.top - margin;
+  scroller.scrollTo({ top: Math.max(0, scroller.scrollTop + delta), behavior });
+  return true;
+}
+
 /** Scrolls an element to the middle and flashes it. The CSS class does the animation. */
 export function flashElement(el) {
   if (!el) return false;
-  el.scrollIntoView({ block: "center", behavior: "smooth" });
+  const scroller = el.closest(".mdt-editor");
+  if (scroller) scrollWithin(scroller, el, "center"); else el.scrollIntoView({ block: "center", behavior: "smooth" });
   el.classList.remove("sk-link-flash");
   void el.offsetWidth; // restart the animation if it is already running
   el.classList.add("sk-link-flash");
