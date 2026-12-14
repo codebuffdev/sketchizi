@@ -101,3 +101,32 @@ test("sketchizi links are allowed as links, not as images", () => {
   assert.equal(sanitizeUrl("sketchizi://tab/t1", { image: true }), "");
   assert.equal(sanitizeUrl("javascript:alert(1)"), "");
 });
+
+import { describeAddress } from "../src/features/links/linkIndex.js";
+
+test("thinking cards: picker rows, status and labels", () => {
+  const tabs = [{ id: "tb", name: "Board", type: "thinking", thinkingBoard: { cards: [{ id: "c1", title: "Rotate keys", body: "" }] } }];
+  const { flat } = buildPickerResults(tabs, "rotate");
+  assert.deepEqual(flat[0].action, { type: "link", tabId: "tb", part: { kind: "card", id: "c1" } });
+  assert.equal(resolveStatus(tabs, buildLinkAddress("tb", { kind: "card", id: "c1" })), "ok");
+  assert.equal(resolveStatus(tabs, buildLinkAddress("tb", { kind: "card", id: "zz" })), "missing-part");
+  assert.equal(describeAddress(tabs, buildLinkAddress("tb", { kind: "card", id: "c1" })).label, "Board · Rotate keys");
+});
+
+test("describeAddress reads like the picker", () => {
+  const { text, id } = ensureAnchor("# Sessions\n", 0);
+  const tabs = [{ id: "doc", name: "Auth", type: "markdown", markdownDoc: { text } }, { id: "f", name: "Flow", snapshot: { elements: [{ id: "s", text: "Auth Service" }] } }];
+  assert.equal(describeAddress(tabs, buildLinkAddress("doc", { kind: "block", id })).label, "Auth · ¶ Sessions");
+  assert.equal(describeAddress(tabs, buildLinkAddress("f", { kind: "el", id: "s" })).label, "Flow · Auth Service");
+  assert.equal(describeAddress(tabs, buildLinkAddress("nope")).status, "missing-tab");
+});
+
+test("canvas-only picker (for diagram embeds) lists canvas tabs and frames, not docs", () => {
+  const tabs = [
+    { id: "doc", name: "Auth", type: "markdown", markdownDoc: { text: "# x\n" } },
+    { id: "f", name: "Login flow", snapshot: { elements: [{ id: "fr", type: "frame", name: "Overview" }] } },
+  ];
+  const all = buildPickerResults(tabs, "", { canvasOnly: true }).flat.map((r) => r.label);
+  assert.deepEqual(all, ["Login flow"]);
+  assert.deepEqual(buildPickerResults(tabs, "over", { canvasOnly: true }).flat.map((r) => r.hint), ["Frame", "Create"]);
+});

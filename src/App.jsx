@@ -9,7 +9,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { createPortal } from "react-dom";
 import IconLibraryPanel from "./IconLibraryPanel";
 import PropertiesPanel from "./PropertiesPanel";
-import { CaptureUpdateAction, convertToExcalidrawElements, getCommonBounds, restoreElements } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, convertToExcalidrawElements, getCommonBounds, newElementWith, restoreElements } from "@excalidraw/excalidraw";
 import { usePanelState } from "./features/navigation/usePanelState";
 import { useNativeSketchiziMenu } from "./features/navigation/useNativeSketchiziMenu";
 import { registerExportStudioShortcut } from "./features/navigation/exportStudioShortcut.js";
@@ -78,8 +78,10 @@ import CommandPalette from "./components/app/CommandPalette";
 import LinkPicker from "./components/app/LinkPicker";
 import { buildLinkAddress, parseLinkAddress, toMarkdownLink } from "./features/links/linkAddress.js";
 import { ensureAnchor, readAnchors } from "./features/links/anchors.js";
-import { backlinksFor, buildLinkIndex, resolveStatus } from "./features/links/linkIndex.js";
-import { getMarkdownEditor, setPendingReveal } from "./features/links/linkBridge.js";
+import { backlinksFor, buildLinkIndex, describeAddress, resolveStatus } from "./features/links/linkIndex.js";
+import SplitPane from "./features/links/SplitPane.jsx";
+import { getActiveSelectedElementIds } from "./features/canvas/selectedElementIds.js";
+import { flashElement, getMarkdownEditor, notifyLinkHost, setLinkHost, setPendingReveal } from "./features/links/linkBridge.js";
 import { withMarkdownText } from "./features/markdown/markdownDocModel.js";
 import DesktopAppHeader from "./components/app/DesktopAppHeader";
 import { forceRefreshCsrfToken } from "./features/auth/csrfClient.js";
@@ -288,24 +290,42 @@ function App() {
   const commandPalette = useCommandPalette({ closeNativeMenu });
   const [linkPickerOpen, setLinkPickerOpen] = useState(false);
   const [linkPickerTick, setLinkPickerTick] = useState(0);
+  const [linkPickerMode, setLinkPickerMode] = useState("link"); // "link" | "diagram" (pick a canvas to embed)
   const linkFromEditorRef = useRef(false);
+  const linkFromElementRef = useRef(""); // the selected canvas shape the link will be attached to
+  const diagramPickRef = useRef(null);
+  const [splitOpen, setSplitOpen] = useState(false);
+  const [splitTarget, setSplitTarget] = useState(null); // { tabId, elementId }
+
+  /** Opens "Link to…": remembers the caret in a Markdown doc, or the selected canvas shape, as the place the link goes. */
+  const openLinkPickerNow = useCallback((mode = "link", onDiagram = null) => {
+    linkFromEditorRef.current = mode === "link" && Boolean(getMarkdownEditor()?.capture());
+    const selected = mode === "link" && !getMarkdownEditor() ? getActiveSelectedElementIds(apiRef.current?.getAppState?.().selectedElementIds) : [];
+    linkFromElementRef.current = selected.length === 1 ? selected[0] : "";
+    diagramPickRef.current = onDiagram;
+    setLinkPickerMode(mode);
+    setLinkPickerTick((n) => n + 1);
+    setLinkPickerOpen(true);
+  }, []);
+  const toggleSplitView = useCallback(() => setSplitOpen((open) => !open), []);
+  const linkPickerOpenRef = useRef(false);
+  linkPickerOpenRef.current = linkPickerOpen;
   useEffect(() => {
-    // Ctrl/Cmd+Shift+L opens "Link to…" (search tabs and the parts inside them).
+    // Ctrl/Cmd+Shift+L opens "Link to…"; Ctrl/Cmd+Shift+\ toggles the split view next to a document.
     const onKey = (event) => {
-      if (!event.shiftKey || event.altKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "l") return;
-      event.preventDefault();
-      setLinkPickerOpen((open) => {
-        if (!open) {
-          // Remember the caret in the Markdown editor (the picker takes focus) and give the picker its freshest text.
-          linkFromEditorRef.current = Boolean(getMarkdownEditor()?.capture());
-          setLinkPickerTick((n) => n + 1);
-        }
-        return !open;
-      });
+      if (!event.shiftKey || event.altKey || !(event.ctrlKey || event.metaKey)) return;
+      const key = event.key.toLowerCase();
+      if (key === "l") {
+        event.preventDefault();
+        if (linkPickerOpenRef.current) setLinkPickerOpen(false); else openLinkPickerNow("link");
+      } else if (key === "\\" || key === "|") {
+        event.preventDefault();
+        toggleSplitView();
+      }
     };
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
-  }, []);
+  }, [openLinkPickerNow, toggleSplitView]);
   const { commandPaletteOpen, closeCommandPalette } = commandPalette;
 
   const {
@@ -840,6 +860,8 @@ function App() {
   });
   const commands = createSketchiziCommandRegistry({
     apiRef,
+    openLinkPicker: () => openLinkPickerNow("link"),
+    toggleSplitView,
     canEdit: collaborationCanEdit,
     selectedCount,
     themeMode,
@@ -2071,6 +2093,15 @@ function App() {
       if (editor && activeCanvasIdRef.current === tabId) editor.reveal(part); else setPendingReveal(part, tabId);
       return;
     }
+    if (part.kind === "card") { // the thinking board mounts after the tab switch, so wait for the card to appear
+      let tries = 0;
+      const timer = window.setInterval(() => {
+        tries += 1;
+        const el = document.querySelector(`[data-card="${part.id}"]`);
+        if (el) { window.clearInterval(timer); flashElement(el); } else if (tries > 20) window.clearInterval(timer);
+      }, 150);
+      return;
+    }
     if (part.kind === "el") {
       let tries = 0;
       const timer = window.setInterval(() => {
@@ -2091,16 +2122,53 @@ function App() {
     if (!parsed) return;
     const status = linkStatusFor(href);
     if (status === "missing-tab") { showToast("That tab no longer exists.", "error"); return; }
-    if (status === "missing-part") { showToast("The linked part was deleted. Opening the tab instead.", "error"); revealPart(parsed.tabId, null); }
+    if (status === "missing-part") { showToast("The linked part was deleted. Opening the tab instead.", "error"); }
+    const target = canvasTabs.find((tab) => tab.id === parsed.tabId);
+    const targetIsCanvas = target && !target.isTodoTab && !["markdown", "thinking"].includes(target.type || target.mode);
+    // With the split view open next to a document, links to a canvas show up in the right pane instead of leaving the doc.
+    if (splitOpen && isMarkdownTabActive && targetIsCanvas) {
+      setSplitTarget({ tabId: parsed.tabId, elementId: status === "ok" && parsed.part?.kind === "el" ? parsed.part.id : null });
+      return;
+    }
     if (activeCanvasIdRef.current !== parsed.tabId) selectWorkspaceTab(parsed.tabId);
     if (status === "ok") revealPart(parsed.tabId, parsed.part);
-  }, [linkStatusFor, revealPart, selectWorkspaceTab, showToast]);
+  }, [canvasTabs, linkStatusFor, revealPart, selectWorkspaceTab, showToast, splitOpen, isMarkdownTabActive]);
+
+  const addLinkToElement = useCallback((elementId, address) => {
+    const api = apiRef.current;
+    if (!api) return false;
+    const all = api.getSceneElementsIncludingDeleted();
+    const current = all.find((e) => e.id === elementId && !e.isDeleted);
+    if (!current) return false;
+    const existing = Array.isArray(current.customData?.links) ? current.customData.links : [];
+    if (existing.includes(address)) return true;
+    const updated = newElementWith(current, { customData: { ...current.customData, links: [...existing, address] } });
+    api.updateScene({ elements: all.map((e) => (e.id === current.id ? updated : e)), captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+    return true;
+  }, []);
 
   const pickLinkTarget = useCallback((row) => {
     setLinkPickerOpen(false);
     const { action } = row;
-    if (action.type === "create") { createCanvasTab({ name: action.name, type: "markdown" }); return; }
     const editor = getMarkdownEditor();
+    const label = row.label.replace(/^[¶‹/› ]+/, "");
+
+    // Embedding a canvas diagram in a document: the editor asked for an address, so hand it over.
+    if (linkPickerMode === "diagram") {
+      const pick = diagramPickRef.current;
+      diagramPickRef.current = null;
+      if (action.type === "link" && pick) pick(buildLinkAddress(action.tabId, action.part?.kind === "el" ? action.part : null));
+      return;
+    }
+
+    if (action.type === "create") { // make the tab, then link to it from wherever the caret or the selected shape was
+      const id = createCanvasTab({ name: action.name, type: "markdown" });
+      if (!id) return;
+      const address = buildLinkAddress(id);
+      if (linkFromEditorRef.current && editor?.insertLink(address, action.name)) showToast(`Created “${action.name}” and linked to it`, "success");
+      return;
+    }
+
     let part = action.part?.id ? action.part : null;
     if (action.part?.kind === "block" && !action.part.id) { // linking to a block for the first time: give it an anchor
       const target = canvasTabs.find((tab) => tab.id === action.tabId);
@@ -2114,12 +2182,24 @@ function App() {
       part = anchorId ? { kind: "block", id: anchorId } : null;
     }
     const address = buildLinkAddress(action.tabId, part);
-    const label = row.label.replace(/^[¶‹/› ]+/, "");
+
     if (linkFromEditorRef.current && editor?.insertLink(address, label)) { showToast("Link inserted", "success"); return; }
-    selectWorkspaceTab(action.tabId); // not typing in a document: open the target and copy the link
+    if (linkFromElementRef.current && addLinkToElement(linkFromElementRef.current, address)) { showToast("Shape linked", "success"); return; }
+    selectWorkspaceTab(action.tabId); // not typing in a document or holding a shape: open the target and copy the link
     revealPart(action.tabId, part);
     navigator.clipboard?.writeText(toMarkdownLink(label, address)).then(() => showToast("Link copied", "success"), () => {});
-  }, [canvasTabs, createCanvasTab, revealPart, selectWorkspaceTab, showToast, updateMarkdownDoc]);
+  }, [canvasTabs, createCanvasTab, linkPickerMode, addLinkToElement, revealPart, selectWorkspaceTab, showToast, updateMarkdownDoc]);
+
+  // The link host: how overlays deep in the tree (canvas pills, diagram embeds, the split pane) read tabs and open links.
+  const linkHostRef = useRef({});
+  linkHostRef.current = { tabs: canvasTabs, open: openSketchiziLink };
+  useEffect(() => setLinkHost({
+    getTabs: () => linkHostRef.current.tabs,
+    describe: (address) => describeAddress(linkHostRef.current.tabs, address),
+    open: (address) => linkHostRef.current.open(address),
+    openDiagramPicker: (onPick) => openLinkPickerNow("diagram", onPick),
+  }), [openLinkPickerNow]);
+  useEffect(() => { notifyLinkHost(); }, [canvasTabs]);
   const markdownDocForSave = activeMarkdownTab?.markdownDoc || null;
   const markdownSaveTabId = activeMarkdownTab?.id || "";
   const lastMarkdownSavedRef = useRef(null);
@@ -2322,7 +2402,7 @@ function App() {
   const noOpenCanvas = canvasTabsReady && canvasTabs.length === 0;
 
   return (
-    <div className={`${isDarkTheme ? "app theme-dark" : "app theme-light"} ${legacyPanelClasses.join(" ")} ${nativeMenuOpen ? "native-menu-open" : ""} ${aiAskOpen ? "ai-ask-open" : ""} ${isZenMode ? "is-zen-mode" : ""} ${startupChooserOpen ? "startup-chooser-active" : ""} ${isThinkingTabActive ? "is-thinking-active" : ""} ${isMarkdownTabActive ? "is-markdown-active" : ""} canvas-first-header sk-compact-hud`} data-theme={isDarkTheme ? "dark" : "light"} data-welcome-open={isWelcomeOrDashboardOpen ? "true" : "false"} data-open-panel={activeLeftPanel === "iconLibrary" ? "icon-library" : activeRightPanel === "properties" ? "properties" : activeTransientPanel || "none"} data-left-panel={activeLeftPanel || "none"} data-right-panel={activeRightPanel || "none"}>
+    <div className={`${isDarkTheme ? "app theme-dark" : "app theme-light"} ${legacyPanelClasses.join(" ")} ${nativeMenuOpen ? "native-menu-open" : ""} ${aiAskOpen ? "ai-ask-open" : ""} ${isZenMode ? "is-zen-mode" : ""} ${startupChooserOpen ? "startup-chooser-active" : ""} ${isThinkingTabActive ? "is-thinking-active" : ""} ${isMarkdownTabActive ? "is-markdown-active" : ""} ${isMarkdownTabActive && splitOpen ? "is-md-split" : ""} canvas-first-header sk-compact-hud`} data-theme={isDarkTheme ? "dark" : "light"} data-welcome-open={isWelcomeOrDashboardOpen ? "true" : "false"} data-open-panel={activeLeftPanel === "iconLibrary" ? "icon-library" : activeRightPanel === "properties" ? "properties" : activeTransientPanel || "none"} data-left-panel={activeLeftPanel || "none"} data-right-panel={activeRightPanel || "none"}>
       {cloudSessionRef.current.active && !cloudDetached && <div className={`cloud-editor-save-status cloud-editor-save-status-${cloudSaveState.state}`} hidden={cloudSaveState.state === "conflict" && cloudConflictDismissed} role={["error", "conflict"].includes(cloudSaveState.state) ? "alert" : "status"}>
         <span className="cloud-editor-save-status-text">{(() => { const target = activeStorageMode === "custom_postgres" ? "Postgres" : "Cloud Workspace"; return cloudSaveState.state === "loading" ? `Loading from ${target}…` : cloudSaveState.state === "pending" || cloudSaveState.state === "saving" ? `Saving to ${target}…` : cloudSaveState.state === "saved" ? `Saved to ${target}` : cloudSaveState.state === "error" && cloudSaveState.retryable ? `Can't reach ${target} — your edits are kept in this browser. ${cloudSaveState.error}` : ["error", "conflict"].includes(cloudSaveState.state) ? cloudSaveState.error : ""; })()}</span>
         <span className="cloud-editor-save-status-actions">
@@ -2567,6 +2647,15 @@ function App() {
               onChange={(board) => updateThinkingBoard(activeThinkingTab.id, board)}
             />
           )}
+          {isMarkdownTabActive && !designStudioOpen && splitOpen && (
+            <SplitPane
+              tabs={canvasTabs}
+              target={splitTarget}
+              onTarget={setSplitTarget}
+              onOpenTab={(tabId) => { setSplitOpen(false); selectWorkspaceTab(tabId); }}
+              onClose={() => setSplitOpen(false)}
+            />
+          )}
           {isMarkdownTabActive && !designStudioOpen && (
             <MarkdownTab
               key={activeMarkdownTab.id}
@@ -2763,6 +2852,7 @@ function App() {
       <LinkPicker
         open={linkPickerOpen}
         tabs={linkPickerTabs}
+        mode={linkPickerMode}
         onClose={() => setLinkPickerOpen(false)}
         onPick={pickLinkTarget}
       />

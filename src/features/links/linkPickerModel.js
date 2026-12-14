@@ -16,9 +16,9 @@ const matches = (haystack, needle) => !needle || String(haystack ?? "").toLowerC
  * `{ type: "link", tabId, part|null }` or `{ type: "create", name }`. Parts with no anchor yet link as `{ kind: "block", line }`
  * so the caller can ensureAnchor() on pick.
  */
-export function buildPickerResults(tabs, query, { limitPerTab = 6 } = {}) {
+export function buildPickerResults(tabs, query, { limitPerTab = 6, canvasOnly = false } = {}) {
   const needle = String(query ?? "").trim().toLowerCase();
-  const list = (Array.isArray(tabs) ? tabs : []).filter((t) => t?.id);
+  const list = (Array.isArray(tabs) ? tabs : []).filter((t) => t?.id && (!canvasOnly || ["canvas", "frames"].includes(tabKind(t))));
   const sections = [];
 
   const tabRows = list.filter((t) => matches(t.name, needle)).map((t) => ({
@@ -29,7 +29,19 @@ export function buildPickerResults(tabs, query, { limitPerTab = 6 } = {}) {
 
   for (const tab of list) {
     const rows = [];
-    if (tab.type === "markdown" || tab.mode === "markdown") {
+    if (tab.type === "thinking" || tab.mode === "thinking") {
+      for (const card of tab.thinkingBoard?.cards ?? []) {
+        const label = card.title || String(card.body ?? "").slice(0, 60);
+        if (!label || !needle || !(matches(card.title, needle) || matches(card.body, needle))) continue;
+        rows.push({ id: `card:${tab.id}:${card.id}`, label, hint: "Card", action: { type: "link", tabId: tab.id, part: { kind: "card", id: card.id } } });
+      }
+    } else if (canvasOnly) {
+      for (const el of (tab.snapshot?.elements ?? tab.elements ?? []).filter((e) => e && !e.isDeleted && e.type === "frame")) {
+        const label = el.name || "Frame";
+        if (!matches(label, needle) || !needle) continue;
+        rows.push({ id: `frame:${tab.id}:${el.id}`, label, hint: "Frame", action: { type: "link", tabId: tab.id, part: { kind: "el", id: el.id } } });
+      }
+    } else if (tab.type === "markdown" || tab.mode === "markdown") {
       for (const target of listLinkTargets(tab.markdownDoc?.text ?? "")) {
         if (!needle || !matches(target.label, needle)) continue;
         rows.push({

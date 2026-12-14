@@ -14,6 +14,7 @@ import SlashMenu from "./SlashMenu";
 import { attachRichTextEditor } from "../../features/canvas/richText/richEditor.js";
 import ShapeMeasurements from "./ShapeMeasurements";
 import RectangleTitles from "./RectangleTitles";
+import CanvasLinkPills from "./CanvasLinkPills";
 import ArrowVertexEditor from "./ArrowVertexEditor";
 import CodeBlockLayer from "./CodeBlockLayer";
 import MarkdownBoxLayer from "./MarkdownBoxLayer";
@@ -1132,6 +1133,7 @@ export default function SketchiziCanvas({
         pageContext={pageContext}
         canEdit={canEdit && !viewModeEnabled}
       />
+      <CanvasLinkPills api={apiRef.current} canvasRootRef={canvasRootRef} elements={visibleSceneElements} canEdit={canEdit && !viewModeEnabled} />
       <CodeBlockLayer apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit} viewModeEnabled={viewModeEnabled || hudSuppressed} canvasTheme={getCanvasAppearanceTheme(activeAppearance, isDarkTheme)} sceneKey={savedSketch} />
       <MarkdownBoxLayer apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit} viewModeEnabled={viewModeEnabled || hudSuppressed} canvasTheme={getCanvasAppearanceTheme(activeAppearance, isDarkTheme)} sceneKey={savedSketch} />
       <TextSizeIndicator apiRef={apiRef} canvasRootRef={canvasRootRef} selectedElements={selectedElements} canvasRevision={canvasRevision} />

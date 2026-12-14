@@ -25,8 +25,9 @@ import CustomColor from "./CustomColor.jsx";
 import MarkdownMinimap from "./MarkdownMinimap.jsx";
 import { fitPopover } from "./popoverFit.js";
 import { applyInlineLink } from "./inlineEditing.js";
+import DiagramView from "../links/DiagramView.jsx";
 import { ensureAnchor, listLinkTargets } from "../links/anchors.js";
-import { flashElement, registerMarkdownEditor, takePendingReveal } from "../links/linkBridge.js";
+import { flashElement, getLinkHost, registerMarkdownEditor, takePendingReveal } from "../links/linkBridge.js";
 import "./markdown-tab.css";
 
 const SAVE_DEBOUNCE_MS = 400;
@@ -84,10 +85,28 @@ const CALLOUT_META = Object.freeze({
 const CALLOUT_SLASH = CALLOUT_KINDS.filter((kind) => kind !== "note").map((kind) => ({
   id: `callout-${kind}`, label: `Callout: ${CALLOUT_META[kind].label}`, hint: `[!${kind.toUpperCase()}]`, spec: { type: "quote", callout: kind }, words: `callout alert ${kind}`,
 }));
+/** A live diagram of a canvas tab is stored as a fenced block, so the file stays plain Markdown: ```sketchizi-diagram + the tab's address. */
+const DIAGRAM_LANG = "sketchizi-diagram";
+
+function DiagramEmbedBlock({ block, ops }) {
+  const host = getLinkHost();
+  const address = block.code.trim().split("\n")[0] || "";
+  const label = host?.describe(address).label || "Diagram";
+  return (
+    <div className="mdb mdb-diagram-embed" data-block-id={block.id} contentEditable={false} tabIndex={0} role="group" aria-label={`Diagram: ${label}`}
+      onDoubleClick={() => host?.open(address)}>
+      <Handle block={block} ops={ops} />
+      <div className="mdb-diagram-head"><span>Diagram · {label} (live)</span></div>
+      <DiagramView address={address} onOpenTab={() => host?.open(address)} />
+    </div>
+  );
+}
+
 const SLASH_ITEMS = [
   ...BLOCK_TYPES,
   ...CALLOUT_SLASH,
   { id: "code", label: "Code block", hint: "```", spec: { type: "code", lang: "" }, words: "code snippet pre" },
+  { id: "canvas-diagram", label: "Canvas diagram", hint: "Live view of a canvas tab", spec: { type: "code", lang: DIAGRAM_LANG, code: "" }, words: "diagram canvas embed live sketch drawing" },
   { id: "mermaid", label: "Diagram", hint: "Mermaid", spec: { type: "code", lang: "mermaid", code: "graph TD\n  A[Start] --> B[Next]" }, words: "diagram mermaid flowchart chart" },
   { id: "table", label: "Table", hint: "Rows & columns", spec: { type: "table" }, words: "table grid" },
   { id: "hr", label: "Divider", hint: "---", spec: { type: "hr" }, words: "divider line hr separator rule" },
@@ -373,7 +392,7 @@ const BlockView = memo(function BlockView({ block, label, ops, registry, theme }
           onKeyDown={(e) => ops.hrKey(e, block)} onFocus={() => ops.focus(block.id)}
         ><Handle block={block} ops={ops} /><hr /></div>
       );
-    case "code": return <CodeBlock block={block} ops={ops} registry={registry} theme={theme} />;
+    case "code": return block.lang === DIAGRAM_LANG ? <DiagramEmbedBlock block={block} ops={ops} /> : <CodeBlock block={block} ops={ops} registry={registry} theme={theme} />;
     case "table": return <TableBlock block={block} ops={ops} registry={registry} />;
     case "image": return <ImageBlock block={block} ops={ops} registry={registry} />;
     default:
@@ -750,6 +769,15 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
       activeIdRef.current = open.id;
       apply(replaceBlock(blocksRef.current, open.id, { md: "" }), { focus: { key: open.id, pos: "start" } });
       setImageDialog({ replaceId: null, error: "" });
+      return;
+    }
+    if (item.id === "canvas-diagram") {
+      // Clear the "/diagram" text, then ask which canvas tab (or frame) to show; picking turns this paragraph into the embed.
+      const host = getLinkHost();
+      activeIdRef.current = open.id;
+      apply(replaceBlock(blocksRef.current, open.id, { md: "" }), { focus: { key: open.id, pos: "start" } });
+      if (!host?.openDiagramPicker) { flash("Diagram embeds are not available here"); return; }
+      host.openDiagramPicker((address) => convertTo(open.id, { type: "code", lang: DIAGRAM_LANG, code: address }, { md: "" }));
       return;
     }
     convertTo(open.id, item.spec, { md: "" });

@@ -521,6 +521,7 @@ export function useWorkspaceTabs({
     const nextTabs = [...currentTabs, nextTab];
     persistCanvasTabs(nextTabs);
     switchCanvasTab(id);
+    return id; // callers that want to link to the new tab need its id
   }, [apiRef, captureCanvasTabSnapshot, persistCanvasTabs, switchCanvasTab]);
 
   // Recent files open in their own tab. `focusExisting` jumps to a tab that

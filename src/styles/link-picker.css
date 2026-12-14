@@ -30,3 +30,28 @@ a[href^="sketchizi://"][data-link-status^="missing"]::after { content: " missing
 .mdt-linkedfrom-label { opacity: 0.65; }
 .mdt-linkedfrom-chip { padding: 3px 10px; border-radius: 8px; border: 1px solid rgba(120, 130, 240, 0.35); background: rgba(120, 130, 240, 0.12); color: inherit; font: inherit; cursor: pointer; }
 .mdt-linkedfrom-chip:hover { background: rgba(120, 130, 240, 0.22); }
+
+/* Diagram embed + split view */
+.sk-diagram { position: relative; overflow: auto; border-radius: 10px; background: var(--mdt-code-bg, #0f1218); }
+.sk-diagram-svg { line-height: 0; }
+.sk-diagram-svg svg { background: #fff; }
+.sk-diagram-empty { padding: 28px 16px; text-align: center; opacity: 0.7; font-size: 13px; }
+.sk-diagram-hit { position: absolute; pointer-events: none; }
+.sk-diagram-hit.is-selected { outline: 2px solid #8c96ff; outline-offset: 2px; border-radius: 6px; box-shadow: 0 0 0 6px rgba(140, 150, 255, 0.2); }
+.sk-diagram-pill { position: absolute; left: 0; bottom: 100%; margin-bottom: 4px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: auto; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(120, 130, 240, 0.5); background: #1c2040; color: #b9c0ff; font: 11px/1.4 system-ui, sans-serif; cursor: pointer; }
+.sk-diagram-card { position: absolute; left: 0; top: calc(100% + 10px); z-index: 2; min-width: 220px; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; pointer-events: auto; border-radius: 10px; border: 1px solid #2a2f45; background: #141824; color: #e6e8f0; font: 12px/1.4 system-ui, sans-serif; }
+.sk-diagram-card span { opacity: 0.7; }
+.sk-diagram-card button { text-align: left; background: none; border: 0; padding: 0; color: #9aa4f5; font: inherit; cursor: pointer; }
+.sk-diagram-open { position: absolute; top: 8px; right: 8px; padding: 2px 10px; border-radius: 8px; border: 1px solid rgba(120, 130, 240, 0.4); background: rgba(20, 24, 40, 0.9); color: #b9c0ff; font: 12px system-ui, sans-serif; cursor: pointer; }
+.mdb-diagram-embed { margin: 10px 0; border: 1px solid var(--mdt-border, rgba(255,255,255,0.1)); border-radius: 12px; overflow: hidden; }
+.mdb-diagram-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; font-size: 12px; opacity: 0.85; border-bottom: 1px solid var(--mdt-border, rgba(255,255,255,0.1)); }
+
+.sk-split-pane { position: absolute; top: 0; right: 0; bottom: 0; width: var(--sk-split-width, 44%); z-index: 4; display: flex; flex-direction: column; padding-top: 60px; background: #0c0e14; color: #e6e8f0; border-left: 1px solid #222740; }
+.sk-split-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; font: 12px system-ui, sans-serif; }
+.sk-split-kicker { letter-spacing: 0.1em; opacity: 0.6; }
+.sk-split-head select, .sk-split-head button { background: #151a28; color: inherit; border: 1px solid #2a2f45; border-radius: 8px; padding: 4px 8px; font: inherit; cursor: pointer; }
+.sk-split-head select { flex: 1; min-width: 0; }
+.sk-split-body { flex: 1; min-height: 0; padding: 8px 14px; overflow: auto; }
+.sk-split-body .sk-diagram { max-height: none; }
+.sk-split-foot { padding: 8px 14px; font: 11px system-ui, sans-serif; opacity: 0.55; }
+.app.is-md-split .mdt-root { right: var(--sk-split-width, 44%); }

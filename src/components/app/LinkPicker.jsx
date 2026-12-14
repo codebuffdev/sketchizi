@@ -3,13 +3,13 @@ import { createPortal } from "react-dom";
 import { buildPickerResults } from "../../features/links/linkPickerModel.js";
 
 /** "Link to…" picker: search tabs and the parts inside them (headings, code blocks, shapes), or create a new tab. */
-export default function LinkPicker({ open, tabs, onClose, onPick }) {
+export default function LinkPicker({ open, tabs, mode = "link", onClose, onPick }) {
   const inputRef = useRef(null);
   const listRef = useRef(null);
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
 
-  const { sections, flat } = useMemo(() => buildPickerResults(tabs, query), [tabs, query]);
+  const { sections, flat } = useMemo(() => buildPickerResults(tabs, query, { canvasOnly: mode === "diagram" }), [tabs, query, mode]);
 
   useEffect(() => { if (open) { setQuery(""); setIndex(0); requestAnimationFrame(() => inputRef.current?.focus()); } }, [open]);
   useEffect(() => { setIndex(0); }, [query]);
@@ -29,8 +29,8 @@ export default function LinkPicker({ open, tabs, onClose, onPick }) {
     <div className="link-picker-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <div className="link-picker" role="dialog" aria-modal="true" aria-label="Link to" onKeyDown={onKeyDown}>
         <div className="link-picker-head">
-          <span className="link-picker-title">Link to…</span>
-          <input ref={inputRef} className="link-picker-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search tabs, headings, code, shapes" aria-label="Search link targets" />
+          <span className="link-picker-title">{mode === "diagram" ? "Embed diagram…" : "Link to…"}</span>
+          <input ref={inputRef} className="link-picker-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={mode === "diagram" ? "Search canvas tabs and frames" : "Search tabs, headings, code, shapes"} aria-label="Search link targets" />
           <span className="link-picker-esc">Esc to close</span>
         </div>
         <div className="link-picker-list" ref={listRef} role="listbox">

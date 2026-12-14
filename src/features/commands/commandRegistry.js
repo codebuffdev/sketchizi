@@ -22,6 +22,8 @@ const MORE_TOOL_COMMANDS = [
 export function createSketchiziCommandRegistry(context) {
   const {
     apiRef,
+    openLinkPicker,
+    toggleSplitView,
     canEdit,
     selectedCount,
     themeMode,
@@ -407,6 +409,28 @@ export function createSketchiziCommandRegistry(context) {
       available: () => canEdit && typeof insertArchitecturePack === "function",
       execute: () => insertArchitecturePack(pack),
     })),
+    {
+      id: "links.linkTo",
+      label: "Link to…",
+      description: "Link to a tab, heading, code block, shape or card (Ctrl/Cmd+Shift+L)",
+      keywords: ["link", "backlink", "reference", "connect", "anchor"],
+      category: "Tools",
+      shortcut: "",
+      icon: "↗",
+      available: () => typeof openLinkPicker === "function",
+      execute: () => openLinkPicker?.(),
+    },
+    {
+      id: "links.splitView",
+      label: "Toggle split view",
+      description: "Show a canvas next to the open document (Ctrl/Cmd+Shift+\\)",
+      keywords: ["split", "side by side", "doc", "canvas", "diagram", "pane"],
+      category: "View",
+      shortcut: "",
+      icon: "◫",
+      available: () => typeof toggleSplitView === "function",
+      execute: () => toggleSplitView?.(),
+    },
     {
       id: "application.shortcuts",
       label: "Keyboard Shortcuts",

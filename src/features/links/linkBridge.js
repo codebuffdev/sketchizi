@@ -31,3 +31,15 @@ export function flashElement(el) {
   window.setTimeout(() => el.classList.remove("sk-link-flash"), 1800);
   return true;
 }
+
+/**
+ * The app shell registers a "link host" so overlays that live deep in the tree (canvas pills, diagram embeds, the split
+ * pane) can read tab data and open links without prop drilling. `subscribe` fires whenever the tabs change.
+ *   host = { getTabs(), describe(address), open(address), openDiagramPicker(cb), subscribe(fn) }
+ */
+let host = null;
+const listeners = new Set();
+export function setLinkHost(next) { host = next; return () => { if (host === next) host = null; }; }
+export const getLinkHost = () => host;
+export const subscribeLinkHost = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
+export const notifyLinkHost = () => listeners.forEach((fn) => { try { fn(); } catch { /* a bad listener must not stop the others */ } });

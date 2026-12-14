@@ -2,7 +2,7 @@
 // Gives backlinks ("Linked from") and missing-link checks without opening every tab.
 
 import { parseLinkAddress } from "./linkAddress.js";
-import { readAnchors } from "./anchors.js";
+import { listLinkTargets, readAnchors } from "./anchors.js";
 
 const MD_LINK_RE = /\[([^\]]*)\]\((sketchizi:\/\/tab\/[^)\s]+)\)/g;
 const isMarkdown = (tab) => tab?.type === "markdown" || tab?.mode === "markdown";
@@ -62,5 +62,32 @@ export function resolveStatus(tabs, address) {
   if (!part) return "ok";
   if (part.kind === "block") return readAnchors(tab.markdownDoc?.text ?? "").has(part.id) ? "ok" : "missing-part";
   if (part.kind === "el") return liveElements(tab).some((e) => e.id === part.id) ? "ok" : "missing-part";
-  return "ok"; // todo items and thinking cards are checked by their own tab types later
+  if (part.kind === "card") return (tab.thinkingBoard?.cards ?? []).some((c) => c.id === part.id) ? "ok" : "missing-part";
+  return "ok"; // todo items are not linkable yet
+}
+
+/**
+ * What to show for an address: `{ status, label, kind, tabName }`. Labels read like the picker rows: a tab name,
+ * a heading's text, a shape's text, a card's title.
+ */
+export function describeAddress(tabs, address) {
+  const parsed = parseLinkAddress(address);
+  const status = resolveStatus(tabs, address);
+  if (!parsed) return { status, label: "Invalid link", kind: "tab", tabName: "" };
+  const tab = (Array.isArray(tabs) ? tabs : []).find((t) => t?.id === parsed.tabId);
+  const tabName = tab?.name || "Untitled";
+  const part = parsed.part;
+  if (!part || !tab) return { status, label: tabName, kind: "tab", tabName };
+  let label = "";
+  if (part.kind === "block") {
+    const target = listLinkTargets(tab.markdownDoc?.text ?? "").find((t) => t.anchorId === part.id);
+    label = target ? (target.type === "heading" ? "¶ " : target.type === "code" ? "‹/› " : "") + target.label : "";
+    if (part.lines) label = `${label || "Code"}:${part.lines.join("-")}`;
+  } else if (part.kind === "el") {
+    const el = liveElements(tab).find((e) => e.id === part.id);
+    label = el ? (el.text || el.customData?.label || (el.type === "frame" ? el.name : "") || "Shape") : "";
+  } else if (part.kind === "card") {
+    label = (tab.thinkingBoard?.cards ?? []).find((c) => c.id === part.id)?.title || "";
+  }
+  return { status, label: label ? `${tabName} · ${label}` : tabName, kind: part.kind, tabName };
 }
