@@ -29,6 +29,7 @@ import { fitPopover } from "./popoverFit.js";
 import { detectPastedCode, fenceCode, inlineCodeHtml } from "./pasteCode.js";
 import { MD_FONT_DEFAULT, MD_FONT_MAX, MD_FONT_MIN, MD_FONT_PRESETS, clampFontSize, headingSizes, loadFontSize, saveFontSize } from "./fontSize.js";
 import { applyInlineLink } from "./inlineEditing.js";
+import { markdownToNotion } from "./notionExport.js";
 import DiagramView from "../links/DiagramView.jsx";
 import { STATIC_ADDRESS, buildEmbedCode, parseEmbedCode } from "../links/embedPayload.js";
 import { ensureAnchor, listLinkTargets } from "../links/anchors.js";
@@ -1746,6 +1747,13 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   })?.label ?? (activeBlock.type === "code" ? "Code" : activeBlock.type === "table" ? "Table" : activeBlock.type === "image" ? "Image" : "Text")) : "Text";
   const copyText = (what, text) => navigator.clipboard?.writeText(text).then(() => flash(`${what} copied`)).catch(() => flash("Copy failed"));
   const fullText = () => (modeRef.current === "source" ? expandDataImages(sourceText, imgStore) : blocksToMarkdown(blocksRef.current));
+  // Notion turns pasted Markdown into real blocks, so "export" is one click here and one Ctrl/Cmd+V there.
+  const copyForNotion = () => {
+    const { markdown, skippedImages } = markdownToNotion(fullText());
+    const note = skippedImages ? ` (${skippedImages} embedded image${skippedImages === 1 ? "" : "s"} left as a placeholder; add them in Notion)` : "";
+    if (!navigator.clipboard?.writeText) { flash("Copy failed"); return; }
+    navigator.clipboard.writeText(markdown).then(() => flash(`Copied for Notion: paste it into a page${note}`)).catch(() => flash("Copy failed"));
+  };
   const items = slash ? filterSlash(slash.query) : [];
 
   // Scrolls only the page area. Element.scrollIntoView also scrolls every outer container, which pushed the whole editor
@@ -2104,6 +2112,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
               <button type="button" className="mdt-btn" onClick={() => copyText("Markdown", fullText())} title="Copy Markdown" aria-label="Copy Markdown"><Icon>{ICONS.copy}</Icon></button>
               <button type="button" className="mdt-btn" onClick={() => downloadText(markdownFileName(docRef.current.title), fullText(), "text/markdown")} title="Download .md" aria-label="Download Markdown file"><Icon>{ICONS.download}</Icon></button>
               <button type="button" className="mdt-btn mdt-btn-text" onClick={() => downloadText(markdownFileName(docRef.current.title).replace(/\.md$/, ".html"), markdownToHtmlDocument(docRef.current.title, fullText(), fontSize), "text/html")} title="Export as HTML">HTML</button>
+              <button type="button" className="mdt-btn mdt-btn-text" data-testid="markdown-export-notion" onClick={copyForNotion} title="Copy as a Notion page: paste it into any Notion page" aria-label="Copy for Notion">Notion</button>
             </div>
             {(isZen && onToggleAi) || onToggleZen ? (
               <div className="mdt-cluster mdt-cluster-focus" role="group" aria-label="Focus">
