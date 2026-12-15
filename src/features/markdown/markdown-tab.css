@@ -589,21 +589,22 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
    code block, table and the source pane is derived from it, so one number rescales the whole page proportionally. */
 .mdt-btn-size { gap: 2px; padding: 0 6px; }
 .mdt-size-value { min-width: 1.5em; font: 600 12px/1 var(--mdt-sans); font-variant-numeric: tabular-nums; text-align: right; }
-.mdt-size-menu { width: 236px; padding: 12px; }
+.mdt-size-menu { box-sizing: border-box; width: 244px; max-width: calc(100vw - 24px); padding: 12px; }
 .mdt-size-title { margin: 0 0 8px; color: var(--mdt-text-2); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
-.mdt-size-row { display: flex; align-items: center; gap: 6px; }
-.mdt-size-step { display: grid; place-items: center; flex: none; width: 30px; height: 30px; padding: 0; border: 1px solid var(--mdt-border-strong); border-radius: 8px; background: var(--mdt-paper); color: var(--mdt-text); font: 600 16px/1 var(--mdt-sans); cursor: pointer; }
-.mdt-size-step:hover:not(:disabled) { background: var(--mdt-inline-code); }
-.mdt-size-step:disabled { opacity: 0.4; cursor: default; }
-.mdt-size-input { flex: 1 1 auto; min-width: 0; height: 30px; padding: 0 6px; border: 1px solid var(--mdt-border-strong); border-radius: 8px; outline: none; background: var(--mdt-paper); color: var(--mdt-text); font: 600 14px var(--mdt-sans); text-align: center; -moz-appearance: textfield; }
-.mdt-size-input::-webkit-outer-spin-button, .mdt-size-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.mdt-size-input:focus-visible { border-color: var(--mdt-accent); }
+.mdt-size-row { display: flex; align-items: center; gap: 6px; width: 100%; }
+/* `.mdt-menu button` (display:block; width:100%; no border) out-ranks a bare class, so the size controls are scoped under .mdt-size-menu. */
+.mdt-size-menu .mdt-size-step { display: grid; place-items: center; flex: none; width: 32px; height: 32px; min-width: 32px; padding: 0; gap: 0; border: 1px solid var(--mdt-border-strong); border-radius: 8px; background: var(--mdt-paper); color: var(--mdt-text); font: 600 17px/1 var(--mdt-sans); text-align: center; cursor: pointer; }
+.mdt-size-menu .mdt-size-step:hover:not(:disabled) { background: var(--mdt-inline-code); }
+.mdt-size-menu .mdt-size-step:disabled { opacity: 0.4; cursor: default; }
+.mdt-size-menu .mdt-size-input { box-sizing: border-box; display: block; flex: 1 1 auto; width: auto; min-width: 0; height: 32px; padding: 0 6px; border: 1px solid var(--mdt-border-strong); border-radius: 8px; outline: none; background: var(--mdt-paper); color: var(--mdt-text); font: 600 14px var(--mdt-sans); text-align: center; -moz-appearance: textfield; }
+.mdt-size-menu .mdt-size-input::-webkit-outer-spin-button, .mdt-size-menu .mdt-size-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.mdt-size-menu .mdt-size-input:focus-visible { border-color: var(--mdt-accent); }
 .mdt-size-unit { color: var(--mdt-text-2); font-size: 12px; }
 .mdt-size-range { display: block; width: 100%; margin: 12px 0 8px; accent-color: var(--mdt-accent); }
-.mdt-size-presets { display: flex; gap: 4px; }
-.mdt-size-presets button { flex: 1; justify-content: center; padding: 4px 0; border: 1px solid var(--mdt-border); border-radius: 7px; background: transparent; color: var(--mdt-text-2); font: 600 12px var(--mdt-sans); cursor: pointer; }
-.mdt-size-presets button:hover { background: var(--mdt-inline-code); color: var(--mdt-text); }
-.mdt-size-presets button.is-on { border-color: var(--mdt-accent); background: color-mix(in srgb, var(--mdt-accent) 14%, transparent); color: var(--mdt-accent); }
+.mdt-size-presets { display: flex; gap: 4px; width: 100%; }
+.mdt-size-menu .mdt-size-presets button { flex: 1; justify-content: center; padding: 4px 0; border: 1px solid var(--mdt-border); border-radius: 7px; background: transparent; color: var(--mdt-text-2); font: 600 12px var(--mdt-sans); cursor: pointer; }
+.mdt-size-menu .mdt-size-presets button:hover { background: var(--mdt-inline-code); color: var(--mdt-text); }
+.mdt-size-menu .mdt-size-presets button.is-on { border-color: var(--mdt-accent); background: color-mix(in srgb, var(--mdt-accent) 14%, transparent); color: var(--mdt-accent); }
 .mdt-size-scale { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 10px 0 8px; padding: 7px 4px; border-radius: 8px; background: var(--mdt-inline-code); color: var(--mdt-text-2); font: 11px var(--mdt-sans); text-align: center; }
 .mdt-size-scale span { display: flex; flex-direction: column; gap: 1px; }
 .mdt-size-scale b { color: var(--mdt-text); font-size: 10px; letter-spacing: 0.05em; }
