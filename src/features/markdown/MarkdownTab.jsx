@@ -1727,6 +1727,9 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
         if (!el) continue;
         if (el.getBoundingClientRect().top <= line) current = item.id; else break;
       }
+      // At the very bottom the last headings can't reach the top line (the page has no more room to scroll), so the
+      // last heading wins once the page is scrolled all the way down.
+      if (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 2) current = outline[outline.length - 1].id;
       setOutlineActive((prev) => (prev === current ? prev : current));
     };
     const schedule = () => { if (!frame) frame = window.requestAnimationFrame(update); };
