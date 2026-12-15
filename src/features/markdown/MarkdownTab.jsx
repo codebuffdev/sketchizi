@@ -7,7 +7,7 @@ import {
   CALLOUT_KINDS, insertTableAt, moveBlock, moveBlockTo, tableFromRows, tableFromTsv,
   addTableColumn, addTableRow, backspaceAtStart, ensureBlockAnchor, blocksFromMarkdown, blocksToMarkdown, colorAllBlocks, convertBlock, detectBlockShortcut, duplicateBlock,
   detectEnterShortcut, detectTaskShortcut, ensureBlocks, indentListItem, insertAfter, isTextBlock, listLabels, makeBlock, mergeNext,
-  outlineFromBlocks, pasteBlocks, withTypingFont, fontAboveBlock, removeBlock, removeBlockRange, removeTableColumn, removeTableRow, replaceBlock, splitBlock, updateTableCell,
+  outlineFromBlocks, pasteBlocks, withTypingFont, fontAboveBlock, outlineGuides, removeBlock, removeBlockRange, removeTableColumn, removeTableRow, replaceBlock, splitBlock, updateTableCell,
 } from "./markdownBlocksModel.js";
 import {
   applyInlineColor, applyInlineFormat, applyTypingFont, caretInfo, caretOffset, caretOnEdgeLine, domToMarkdown, inlineToHtml, mdAfterPoint, mdBeforePoint, setCaret, splitMdAtCaret,
@@ -73,6 +73,8 @@ const ICONS = {
 };
 
 /* ------------------------------------------------------------------ block menu / slash menu */
+
+const LAST_COLOR_KEY = "sketchizi.markdown.lastColor";
 
 // True when a block is already the list kind `spec` describes (bulleted, numbered or to-do).
 const isSameList = (block, spec) => Boolean(block) && spec.type === "li" && block.type === "li"
@@ -635,6 +637,13 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const [sizeDraft, setSizeDraft] = useState(null); // what is typed in the size box while it is being edited
   const [fontSize, setFontSizeState] = useState(loadFontSize); // base text size in px, shared by every Markdown tab and kept across reloads
   const setFontSize = useCallback((value) => { const next = clampFontSize(value); setFontSizeState(next); saveFontSize(next); }, []);
+  // The last text / background colour picked from a colour menu; Ctrl+Shift+H re-applies it to the current selection.
+  const lastColorRef = useRef(null);
+  if (lastColorRef.current === null) {
+    let saved = null;
+    try { saved = JSON.parse(window.localStorage.getItem(LAST_COLOR_KEY) || "null"); } catch { /* storage unavailable: start empty */ }
+    lastColorRef.current = saved && (typeof saved.tc === "string" || typeof saved.bg === "string") ? saved : false;
+  }
   const [typingFont, setTypingFont] = useState(null); // the font new text is typed in (per tab); null = the page default
   const [floatFont, setFloatFont] = useState(false);
   const [allSelected, setAllSelected] = useState(false);
@@ -1172,6 +1181,13 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
     if (el) applyInlineFormat(kind, el, () => window.prompt("Link URL", "https://"));
   };
   const applyColor = (patch) => {
+    const picked = {};
+    if (typeof patch.tc === "string" && patch.tc !== "default") picked.tc = patch.tc;
+    if (typeof patch.bg === "string" && patch.bg !== "default") picked.bg = patch.bg;
+    if (picked.tc || picked.bg) {
+      lastColorRef.current = picked;
+      try { window.localStorage.setItem(LAST_COLOR_KEY, JSON.stringify(picked)); } catch { /* storage unavailable: remembered for this session only */ }
+    }
     if (patch.ff !== undefined) setTypingFont(patch.ff === "default" ? null : patch.ff);
     setColorMenu(false);
     setFloatColor(false);
@@ -1185,6 +1201,13 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
       if (target?.getAttribute?.("contenteditable") === "true") el = target;
     }
     if (el) applyInlineColor(el, patch); else flash("Click into some text first");
+  };
+
+  // Ctrl+Shift+H: paint the selection with whichever colour (text or background) was picked last.
+  const applyLastColor = () => {
+    const last = lastColorRef.current;
+    if (!last) { flash("Pick a text or background colour first"); return; }
+    applyColor(last);
   };
 
   /* ---- select all: press 1 selects the block the cursor is in, press 2 selects the whole page; Delete / typing / cut / paste then act on all of it ---- */
@@ -1391,6 +1414,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
       if (k === "k" && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); format("link"); return; }
       if (k === "x" && e.shiftKey) { e.preventDefault(); e.stopPropagation(); format("strike"); return; }
       if (k === "e" && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); format("code"); return; }
+      if (k === "h" && e.shiftKey) { e.preventDefault(); e.stopPropagation(); applyLastColor(); return; }
     }
     if (!crossSelection()) return;
     if (e.key === "Backspace" || e.key === "Delete" || (!mod && (e.key === "Enter" || e.key.length === 1))) {
@@ -1669,7 +1693,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const currentText = mode === "source" ? sourceText : null;
   const deferredText = useMemo(() => currentText ?? blocksToMarkdown(deferredBlocks), [currentText, deferredBlocks]);
   const stats = useMemo(() => documentStats(deferredText), [deferredText]);
-  const minLevel = outline.length ? Math.min(...outline.map((h) => h.level)) : 1;
+  const guides = useMemo(() => outlineGuides(outline.map((h) => h.level)), [outline]);
   // Outline scroll-spy: the last heading that has reached the top of the page area is the one being read.
   useEffect(() => {
     if (!outlineOpen || mode !== "edit") return undefined;
@@ -1750,13 +1774,16 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
               </div>
             ) : (
               <ol className="mdt-outline-list">
-                {outline.map((item) => {
-                  const depth = item.level - minLevel;
+                {outline.map((item, n) => {
+                  const g = guides[n];
                   const active = item.id === outlineActive;
                   return (
-                    <li key={item.id}>
+                    <li key={item.id} className={`mdt-ol-row lv-${Math.min(g.depth, 3)}${active ? " is-active" : ""}`} style={{ "--d": g.depth }}>
+                      {g.elbow && <span className="mdt-ol-elbow" aria-hidden="true" />}
+                      {g.lines.map((ln) => <span key={`${ln.c}-${ln.kind}`} className={`mdt-ol-line ${ln.kind}`} style={{ "--c": ln.c }} aria-hidden="true" />)}
+                      <span className="mdt-ol-dot" aria-hidden="true" />
                       <button
-                        type="button" className={`mdt-outline-item lv-${Math.min(depth, 3)}${active ? " is-active" : ""}`} style={{ "--lv": Math.min(depth, 5) }}
+                        type="button" className="mdt-outline-item"
                         aria-current={active ? "location" : undefined} title={item.text}
                         onClick={() => { if (mode === "edit") { setOutlineActive(item.id); jumpTo(item.id); } }}
                       >

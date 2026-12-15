@@ -234,3 +234,28 @@ test("duplicateBlock carries nested list items and deep-copies tables", () => {
   copy.rows[0][0] = "changed";
   assert.equal(table[0].rows[0][0], "1");
 });
+
+import { backspaceAtStart, indentListItem, listLabels } from "../src/features/markdown/markdownBlocksModel.js";
+
+test("lists: a nested numbered run starts at 1, not at the number it was split from", () => {
+  const blocks = blocksFromMarkdown("1. a\n2. b\n3. c");
+  const indented = indentListItem(blocks, blocks[1].id, 1);
+  const labels = listLabels(indented);
+  assert.deepEqual(indented.map((b) => labels.get(b.id)), ["1.", "1.", "2."]);
+  assert.equal(roundTrip(blocksToMarkdown(indented)), "1. a\n  1. b\n2. c\n");
+});
+
+test("lists: removing the first numbered item restarts the rest at 1", () => {
+  const blocks = blocksFromMarkdown("1. head\n2. x\n3. y");
+  const res = backspaceAtStart(blocks, blocks[0].id);
+  const labels = listLabels(res.blocks);
+  assert.deepEqual(res.blocks.slice(1).map((b) => labels.get(b.id)), ["1.", "2."]);
+});
+
+test("lists: '- ' sub-lines of a paragraph become nested bullets under the numbered line", () => {
+  const p = makeBlock("paragraph", { md: "Traditional approach:\n• Extract properties from image\n• IF yellow AND soft THEN ripe banana" });
+  const out = convertBlock([p], p.id, { type: "li", ordered: true, number: 1 });
+  assert.deepEqual(out.map((b) => [b.ordered, b.depth, b.md]), [
+    [true, 0, "Traditional approach:"], [false, 1, "Extract properties from image"], [false, 1, "IF yellow AND soft THEN ripe banana"],
+  ]);
+});

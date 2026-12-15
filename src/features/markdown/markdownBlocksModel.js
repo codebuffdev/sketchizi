@@ -100,7 +100,9 @@ export function listLabels(blocks) {
     if (b.type !== "li") { counters = []; continue; }
     if (b.ordered) {
       counters.length = Math.min(counters.length, b.depth + 1);
-      counters[b.depth] = counters[b.depth] === undefined ? (b.number || 1) : counters[b.depth] + 1;
+      // A nested run always starts at 1 (its stored `number` is stale: it was copied from the sibling it was split from).
+      // Only a top-level run honours its own start number ("5. " typed on purpose).
+      counters[b.depth] = counters[b.depth] === undefined ? (b.depth > 0 ? 1 : (b.number || 1)) : counters[b.depth] + 1;
       map.set(b.id, `${counters[b.depth]}.`);
     } else {
       counters.length = Math.min(counters.length, b.depth);
@@ -205,6 +207,9 @@ export function splitMdLines(md) {
   return out;
 }
 
+const GLYPH_RE = /^[•·◦▪‣∙●○] ?\S/;
+const GLYPH_STRIP_RE = /^((?:<[^>]+>)*)[•·◦▪‣∙●○] ?/;
+
 export function convertBlock(blocks, id, spec) {
   const i = indexOfId(blocks, id);
   if (i < 0) return blocks;
@@ -215,7 +220,20 @@ export function convertBlock(blocks, id, spec) {
   if (spec.type === "li" && spec.md === undefined && old.type !== "li" && old.type !== "code" && typeof old.md === "string" && old.md.includes("\n")) {
     const lines = splitMdLines(old.md);
     if (lines.length > 1) {
-      const items = lines.map((md, n) => makeBlock("li", { ...(n === 0 ? { id } : {}), ordered: spec.ordered, number: spec.ordered ? (spec.number ?? 1) + n : spec.number, checked: spec.checked ?? null, depth: 0, md }));
+      // Lines that start with a typed bullet glyph ("• x") are sub-points of the plain line above them: they become
+      // nested bullets with the glyph removed, instead of numbered items that still carry a literal "•".
+      const glyph = (md) => GLYPH_RE.test(md.replace(/^(?:<[^>]+>)*/, ""));
+      const hasParent = !glyph(lines[0]);
+      let top = 0;
+      const items = lines.map((raw, n) => {
+        const nested = hasParent && n > 0 && glyph(raw);
+        const md = glyph(raw) ? raw.replace(GLYPH_STRIP_RE, "$1") : raw;
+        const item = nested
+          ? makeBlock("li", { ordered: false, checked: null, depth: 1, md })
+          : makeBlock("li", { ...(n === 0 ? { id } : {}), ordered: spec.ordered, number: spec.ordered ? (spec.number ?? 1) + top : spec.number, checked: spec.checked ?? null, depth: 0, md });
+        if (!nested) top += 1;
+        return item;
+      });
       return ensureBlocks([...blocks.slice(0, i), ...items, ...blocks.slice(i + 1)]);
     }
   }
@@ -232,6 +250,12 @@ export function convertBlock(blocks, id, spec) {
   if (old.anchor && next.type !== "li") next.anchor = old.anchor;
   const list = [...blocks];
   list[i] = next;
+  // Taking an item out of a numbered list (Backspace / Enter on an empty item) must not leave the items below it
+  // counting on from the old number: the first one after the gap starts a new run at 1.
+  if (old.type === "li" && old.ordered && !(next.type === "li" && next.ordered && next.depth === old.depth)) {
+    const after = list[i + 1];
+    if (after && after.type === "li" && after.ordered && after.depth === old.depth) list[i + 1] = { ...after, number: 1 };
+  }
   return ensureBlocks(list);
 }
 
@@ -326,7 +350,52 @@ export function indentListItem(blocks, id, delta) {
   const prev = blocks[i - 1];
   const max = prev && prev.type === "li" ? prev.depth + 1 : 0;
   const depth = Math.max(0, Math.min(delta > 0 ? max : 6, b.depth + delta));
-  return depth === b.depth ? blocks : replaceBlock(blocks, id, { depth });
+  if (depth === b.depth) return blocks;
+  return replaceBlock(blocks, id, depth > b.depth && b.ordered ? { depth, number: 1 } : { depth });
+}
+
+/**
+ * Branch layout for the outline tree. `levels` are the headings' levels in document order. Each heading hangs off the
+ * nearest earlier heading with a smaller level (so an H1 followed by an H3 is one step deeper, not two). Returns, per
+ * heading, its tree `depth`, whether it `hasChildren`, whether it is the `first` root, and the `lines` to draw in its
+ * row as { c: column, kind: "full" | "up" | "down" } plus `elbow` (a curved branch in column depth-1) for non-roots.
+ * Column c is the x of depth-c dots: a heading at depth d >= 1 branches off column d-1 and its dot sits in column d.
+ */
+export function outlineGuides(levels) {
+  const n = levels.length;
+  const depth = [];
+  const ancestors = []; // per item: indices of its ancestors, root first
+  const stack = [];
+  levels.forEach((level, i) => {
+    while (stack.length && levels[stack[stack.length - 1]] >= level) stack.pop();
+    depth[i] = stack.length;
+    ancestors[i] = stack.slice();
+    stack.push(i);
+  });
+  const hasChildren = (i) => i + 1 < n && depth[i + 1] > depth[i];
+  const isLast = (i) => {
+    for (let j = i + 1; j < n; j += 1) if (depth[j] <= depth[i]) return depth[j] < depth[i];
+    return true;
+  };
+  return levels.map((_, i) => {
+    const d = depth[i];
+    const lines = [];
+    const kids = hasChildren(i);
+    if (d === 0) {
+      if (i > 0) lines.push({ c: 0, kind: "up" });
+      if (kids || !isLast(i)) lines.push({ c: 0, kind: "down" });
+      return { depth: 0, hasChildren: kids, elbow: false, lines };
+    }
+    const root = ancestors[i][0];
+    // columns of the ancestors' sibling chains that keep running past this row
+    for (let k = 1; k < d; k += 1) {
+      const running = !isLast(ancestors[i][k]) || (k === 1 && !isLast(root));
+      if (running) lines.push({ c: k - 1, kind: "full" });
+    }
+    if (!isLast(i) || (d === 1 && !isLast(root))) lines.push({ c: d - 1, kind: "down" });
+    if (kids) lines.push({ c: d, kind: "down" });
+    return { depth: d, hasChildren: kids, elbow: true, lines };
+  });
 }
 
 /**
