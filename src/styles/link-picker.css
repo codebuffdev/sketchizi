@@ -66,6 +66,7 @@ a[href^="sketchizi://"][data-link-status^="missing"]::after { content: " missing
 /* The border and clipping live on the inner frame: clipping the block itself would cut off the drag/add handle that sits in the left gutter. */
 .mdb-diagram-embed { margin: 10px 0; }
 .mdb-diagram-frame { border: 1px solid var(--mdt-border, rgba(255,255,255,0.1)); border-radius: 12px; overflow: hidden; }
+.mdb-diagram-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .mdb-diagram-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; font-size: 12px; opacity: 0.85; border-bottom: 1px solid var(--mdt-border, rgba(255,255,255,0.1)); }
 
 .sk-split-pane { position: absolute; top: 0; right: 0; bottom: 0; width: var(--sk-split-width, 44%); z-index: 4; display: flex; flex-direction: column; padding-top: 60px; background: #0c0e14; color: #e6e8f0; border-left: 1px solid #222740; }
@@ -77,3 +78,12 @@ a[href^="sketchizi://"][data-link-status^="missing"]::after { content: " missing
 .sk-split-body .sk-diagram { max-height: none; }
 .sk-split-foot { padding: 8px 14px; font: 11px system-ui, sans-serif; opacity: 0.55; }
 .app.is-md-split .mdt-root { right: var(--sk-split-width, 44%); }
+
+/* Buttons that live in the embed's header row (portaled there by DiagramView) instead of floating over the picture. */
+.sk-diagram-tools.is-inline { position: static; opacity: 1; display: flex; gap: 6px; }
+.sk-diagram-open.is-inline { position: static; }
+.mdb-diagram-head { min-height: 36px; }
+.mdb-diagram-actions .sk-diagram-tools button, .mdb-diagram-actions .sk-diagram-open { padding: 2px 10px; line-height: 1.5; white-space: nowrap; }
+.mdb-diagram-actions .sk-diagram-tools button { opacity: 1; }
+.mdt-root.is-light .mdb-diagram-actions .sk-diagram-tools button { background: #ffffff; color: #3340b8; border-color: rgba(51, 64, 184, 0.45); }
+.mdt-root.is-light .mdb-diagram-actions .sk-diagram-tools button:hover { background: #eef0ff; }

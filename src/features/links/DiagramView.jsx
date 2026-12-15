@@ -27,7 +27,7 @@ const signature = (elements) => elements.length + ":" + elements.reduce((sum, e)
  * the tabs change. With `interactive`, shapes that carry links get a pill you can click, and `highlightId` marks a shape
  * and lists everything it links to. Used by the `/diagram` embed in documents and by the split view.
  */
-export default function DiagramView({ address, highlightId = null, interactive = false, maxHeight = 380, onOpenTab = null, embedded = null, onSnapshot = null, onFreeze = null, zoomable = false }) {
+export default function DiagramView({ address, highlightId = null, interactive = false, maxHeight = 380, onOpenTab = null, embedded = null, onSnapshot = null, onFreeze = null, zoomable = false, toolsTarget = null }) {
   const containerRef = useRef(null);
   const sigRef = useRef("");
   const [, setTick] = useState(0);
@@ -132,6 +132,18 @@ export default function DiagramView({ address, highlightId = null, interactive =
     }
   }
 
+  const inline = Boolean(toolsTarget);
+  const toolsNode = picture && (zoomable || editAsCanvas || (source === "live" && onFreeze)) ? (
+    <div className={`sk-diagram-tools${inline ? " is-inline" : ""}`}>
+      {zoomable && <button type="button" onClick={() => setZoomed(true)} title="Enlarge (or right-click the diagram)">Enlarge</button>}
+      {editAsCanvas && <button type="button" onClick={editAsCanvas} title="Open a copy of this diagram as a new, editable canvas">Edit as canvas</button>}
+      {source === "live" && onFreeze && <button type="button" onClick={() => onFreeze(picture)} title="Turn into a static picture that no longer follows the canvas">Freeze</button>}
+    </div>
+  ) : null;
+  const openNode = onOpenTab && source === "live" && !isStatic
+    ? <button type="button" className={`sk-diagram-open${inline ? " is-inline" : ""}`} onClick={() => onOpenTab(parsed.tabId)}>Open ↗</button>
+    : null;
+
   return (
     <div className="sk-diagram" style={{ maxHeight }}
       onContextMenu={zoomable && picture ? (event) => { event.preventDefault(); event.stopPropagation(); setZoomed(true); } : undefined}>
@@ -148,13 +160,7 @@ export default function DiagramView({ address, highlightId = null, interactive =
         </div>
       )}
       {isStatic && cached && <div className="sk-diagram-banner"><span>Static copy{cached.name ? <> of <b>{cached.name}</b></> : ""}. It does not follow any canvas.</span></div>}
-      {picture && (zoomable || editAsCanvas || (source === "live" && onFreeze)) && (
-        <div className="sk-diagram-tools">
-          {zoomable && <button type="button" onClick={() => setZoomed(true)} title="Enlarge (or right-click the diagram)">Enlarge</button>}
-          {editAsCanvas && <button type="button" onClick={editAsCanvas} title="Open a copy of this diagram as a new, editable canvas">Edit as canvas</button>}
-          {source === "live" && onFreeze && <button type="button" onClick={() => onFreeze(picture)} title="Turn into a static picture that no longer follows the canvas">Freeze</button>}
-        </div>
-      )}
+      {!toolsTarget && toolsNode}
       <div ref={containerRef} className="sk-diagram-svg" aria-busy={busy} />
       {busy && source !== "none" && (
         <div className={drawn ? "sk-diagram-updating" : "sk-diagram-loading"} role="status" aria-live="polite">
@@ -183,12 +189,13 @@ export default function DiagramView({ address, highlightId = null, interactive =
           </div>
         );
       })}
+      {toolsTarget && createPortal(<>{toolsNode}{openNode}</>, toolsTarget)}
       {zoomed && picture && createPortal(
         <ImageLightbox src={svgToDataUri(picture.svg)} alt={picture.name || "Diagram"} fill onClose={() => setZoomed(false)}
           actions={editAsCanvas ? [{ label: "Edit as new canvas", onClick: () => { setZoomed(false); editAsCanvas(); } }] : []} />,
         document.body,
       )}
-      {onOpenTab && source === "live" && !isStatic && <button type="button" className="sk-diagram-open" onClick={() => onOpenTab(parsed.tabId)}>Open ↗</button>}
+      {!toolsTarget && openNode}
     </div>
   );
 }

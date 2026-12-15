@@ -29,10 +29,10 @@ import { fitPopover } from "./popoverFit.js";
 import { detectPastedCode, fenceCode, inlineCodeHtml } from "./pasteCode.js";
 import { MD_FONT_DEFAULT, MD_FONT_MAX, MD_FONT_MIN, MD_FONT_PRESETS, clampFontSize, headingSizes, loadFontSize, saveFontSize } from "./fontSize.js";
 import { applyInlineLink } from "./inlineEditing.js";
-import { markdownToNotion } from "./notionExport.js";
+import { markdownToNotion, markdownToNotionHtml } from "./notionExport.js";
 import DiagramView from "../links/DiagramView.jsx";
-import { collectDiagramCodes, diagramHtml, isDiagramBlock } from "../links/diagramExport.js";
-import { resolveDiagramPictures, svgToPngBlob } from "../links/diagramPicture.js";
+import { collectDiagramCodes, diagramHtml, hasPicture, isDiagramBlock } from "../links/diagramExport.js";
+import { resolveDiagramPictures, svgToPngDataUri } from "../links/diagramPicture.js";
 import { STATIC_ADDRESS, buildEmbedCode, parseEmbedCode } from "../links/embedPayload.js";
 import { ensureAnchor, listLinkTargets } from "../links/anchors.js";
 import { flashElement, getLinkHost, registerMarkdownEditor, scrollWithin, takePendingReveal } from "../links/linkBridge.js";
@@ -108,6 +108,7 @@ const DIAGRAM_LANG = "sketchizi-diagram";
 
 function DiagramEmbedBlock({ block, ops }) {
   const host = getLinkHost();
+  const [actionsSlot, setActionsSlot] = useState(null); // the header row's right side: DiagramView portals its buttons here
   const { address, snapshot } = parseEmbedCode(block.code);
   const isStatic = address === STATIC_ADDRESS;
   const label = isStatic ? (snapshot?.name || "Static diagram") : host?.describe(address).label || "Diagram";
@@ -120,8 +121,8 @@ function DiagramEmbedBlock({ block, ops }) {
       onDoubleClick={() => { if (!isStatic) host?.open(address); }}>
       <Handle block={block} ops={ops} />
       <div className="mdb-diagram-frame">
-        <div className="mdb-diagram-head"><span>Diagram · {label} ({isStatic ? "static" : "live"})</span></div>
-        <DiagramView address={address} zoomable embedded={snapshot} onSnapshot={saveSnapshot} onFreeze={freeze} onOpenTab={isStatic ? null : () => host?.open(address)} />
+        <div className="mdb-diagram-head"><span>Diagram · {label} ({isStatic ? "static" : "live"})</span><div className="mdb-diagram-actions" ref={setActionsSlot} /></div>
+        <DiagramView toolsTarget={actionsSlot} address={address} zoomable embedded={snapshot} onSnapshot={saveSnapshot} onFreeze={freeze} onOpenTab={isStatic ? null : () => host?.open(address)} />
       </div>
     </div>
   );
@@ -592,12 +593,6 @@ export function markdownToHtmlDocument(title, text, baseSize = 17, pictures = ne
   const ids = new Map(extractOutline(text).map((h) => [h.line, h.id]));
   const body = blocksHtml(parseMarkdownBlocks(text), ids, pictures);
   return `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title>\n<style>body{max-width:760px;margin:40px auto;padding:0 20px;font:${clampFontSize(baseSize, 17)}px/1.7 Georgia,'Times New Roman',serif;color:#1f2328}code,pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em}pre{background:#f6f8fa;padding:14px 16px;border-radius:8px;overflow:auto}:not(pre)>code{background:#eff1f3;padding:.1em .35em;border-radius:4px}blockquote{margin:1em 0;padding:.1em 1em;border-left:4px solid #d0d7de;color:#57606a}table{border-collapse:collapse}th,td{border:1px solid #d0d7de;padding:6px 12px}img{max-width:100%}figure.diagram{margin:1.2em 0;text-align:center}figure.diagram img{max-width:100%;height:auto}figcaption{font-size:.8em;color:#57606a}.diagram-missing{color:#57606a;font-style:italic}h1,h2{border-bottom:1px solid #eaeef2;padding-bottom:.25em}</style></head><body>\n${body}\n</body></html>\n`;
-}
-function downloadBlob(filename, blob) {
-  const url = URL.createObjectURL(blob);
-  const a = Object.assign(document.createElement("a"), { href: url, download: filename });
-  document.body.appendChild(a); a.click(); a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function downloadText(filename, text, mime) {
   const url = URL.createObjectURL(new Blob([text], { type: `${mime};charset=utf-8` }));
@@ -1784,21 +1779,38 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
     const pictures = await embedPictures(text);
     downloadText(markdownFileName(docRef.current.title).replace(/\.md$/, ".html"), markdownToHtmlDocument(docRef.current.title, text, fontSize, pictures), "text/html");
   };
+  // One click here, one Ctrl/Cmd+V in Notion: the clipboard carries rich HTML (diagrams as PNG data: URIs, embedded pictures,
+  // lists, tables, code) next to a Markdown text fallback. Nothing is downloaded.
   const copyForNotion = async () => {
     if (!navigator.clipboard?.writeText) { flash("Copy failed"); return; }
     const text = fullText();
-    const { markdown, skippedImages, diagrams = [], missingDiagrams = 0 } = markdownToNotion(text, { pictures: await embedPictures(text) });
-    try { await navigator.clipboard.writeText(markdown); } catch { flash("Copy failed"); return; }
-    // Pasted text cannot carry a picture, so each diagram is saved as a PNG: drop it onto the matching placeholder in Notion.
-    let saved = 0;
-    for (const d of diagrams) {
-      const blob = await svgToPngBlob(d.svg);
-      if (blob) { downloadBlob(`${d.fileBase}.png`, blob); saved += 1; }
+    const pictures = await embedPictures(text);
+    const pngs = new Map();
+    await Promise.all([...pictures].map(async ([code, picture]) => {
+      if (!hasPicture(picture)) return;
+      const uri = await svgToPngDataUri(picture.svg);
+      if (uri) pngs.set(code, uri);
+    }));
+    const { markdown } = markdownToNotion(text, { pictures });
+    const { html, images, diagramsEmbedded, diagramsMissing } = markdownToNotionHtml(text, { pictures, pngs });
+    const total = collectDiagramCodes(parseMarkdownBlocks(text)).length;
+    let rich = false;
+    try {
+      if (typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
+        await navigator.clipboard.write([new ClipboardItem({
+          "text/html": new Blob([html], { type: "text/html" }),
+          "text/plain": new Blob([markdown], { type: "text/plain" }),
+        })]);
+        rich = true;
+      }
+    } catch { rich = false; }
+    if (!rich) {
+      try { await navigator.clipboard.writeText(markdown); } catch { flash("Copy failed"); return; }
     }
     const notes = [];
-    if (skippedImages) notes.push(`${skippedImages} embedded image${skippedImages === 1 ? "" : "s"} left as a placeholder`);
-    if (saved) notes.push(`${saved} diagram${saved === 1 ? "" : "s"} downloaded as PNG: drop ${saved === 1 ? "it" : "them"} on the [Diagram] line${saved === 1 ? "" : "s"}`);
-    if (diagrams.length - saved + missingDiagrams > 0) notes.push(`${diagrams.length - saved + missingDiagrams} diagram${diagrams.length - saved + missingDiagrams === 1 ? "" : "s"} had no picture to export`);
+    if (rich && (images || diagramsEmbedded)) notes.push(`${images + diagramsEmbedded} picture${images + diagramsEmbedded === 1 ? "" : "s"} included`);
+    if (!rich && (images || total)) notes.push("this browser cannot copy pictures, so they are left as text placeholders");
+    if (rich && diagramsMissing) notes.push(`${diagramsMissing} diagram${diagramsMissing === 1 ? "" : "s"} had no picture to export`);
     flash(`Copied for Notion: paste it into a page${notes.length ? ` (${notes.join("; ")})` : ""}`);
   };
   const items = slash ? filterSlash(slash.query) : [];

@@ -121,3 +121,114 @@ export function markdownToNotion(source, { pictures } = {}) {
   if (stats.diagrams.length || stats.missingDiagrams) { result.diagrams = stats.diagrams; result.missingDiagrams = stats.missingDiagrams; }
   return result;
 }
+
+
+/* ------------------------------------------------------------------ rich HTML flavour (one paste, pictures included) */
+// The clipboard can carry text/html next to text/plain. Notion reads the HTML, so headings, lists, tables, code AND
+// pictures (diagrams as PNG data: URIs, pictures embedded in the page) arrive in a single Ctrl/Cmd+V - no files to drop.
+
+const escHtml = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+function inlineHtml(nodes, stats) {
+  return (nodes || []).map((n) => {
+    if (n.t === "text") return escHtml(n.text);
+    if (n.t === "br") return "<br>";
+    if (n.t === "code") return `<code>${escHtml(n.text)}</code>`;
+    if (n.t === "strong") return `<strong>${inlineHtml(n.children, stats)}</strong>`;
+    if (n.t === "em") return `<em>${inlineHtml(n.children, stats)}</em>`;
+    if (n.t === "del") return `<s>${inlineHtml(n.children, stats)}</s>`;
+    if (n.t === "u") return `<u>${inlineHtml(n.children, stats)}</u>`;
+    if (n.t === "color") return inlineHtml(n.children, stats); // colours / fonts do not survive a Notion paste
+    if (n.t === "link") {
+      const href = sanitizeUrl(n.href);
+      const label = inlineHtml(n.children, stats);
+      return href ? `<a href="${escHtml(href)}">${label}</a>` : label;
+    }
+    if (n.t === "image") {
+      const src = sanitizeUrl(n.src, { image: true });
+      if (!src) return n.alt ? escHtml(`[Image: ${n.alt}]`) : "[Image]";
+      stats.images += 1;
+      return `<img src="${escHtml(src)}" alt="${escHtml(n.alt)}">`;
+    }
+    return "";
+  }).join("");
+}
+
+/** Real nested <ul>/<ol> from the flat item list (each item has a depth). */
+function listHtml(items, stats) {
+  let html = "";
+  const stack = [];
+  for (const it of items) {
+    const tag = it.ordered ? "ol" : "ul";
+    const level = Math.max(0, it.depth || 0) + 1;
+    while (stack.length > level) html += `</li></${stack.pop()}>`;
+    if (stack.length === level) {
+      html += "</li>";
+      if (stack[level - 1] !== tag) { html += `</${stack.pop()}>`; }
+    }
+    while (stack.length < level) {
+      const start = it.ordered && stack.length === 0 && it.number > 1 ? ` start="${it.number}"` : "";
+      html += `<${tag}${start}>`;
+      stack.push(tag);
+      if (stack.length < level) html += "<li>";
+    }
+    const task = it.checked === null || it.checked === undefined ? "" : `<input type="checkbox"${it.checked ? " checked" : ""}> `;
+    html += `<li>${task}${inlineHtml(parseInlineNodes(it.text), stats)}`;
+  }
+  while (stack.length) html += `</li></${stack.pop()}>`;
+  return html;
+}
+
+function blocksHtml(list, stats) {
+  const out = [];
+  for (const b of list) {
+    if (b.type === "heading") {
+      const level = Math.min(3, b.level);
+      out.push(`<h${level}>${inlineHtml(parseInlineNodes(b.text), stats)}</h${level}>`);
+    } else if (b.type === "paragraph") {
+      const text = inlineHtml(parseInlineNodes(b.text), stats);
+      if (text.trim()) out.push(`<p>${text}</p>`);
+    } else if (b.type === "quote") {
+      const first = b.children[0];
+      const callout = first?.type === "paragraph" && first.text.match(CALLOUT_RE);
+      const kids = callout ? [{ ...first, text: first.text.slice(callout[0].length).trim() }, ...b.children.slice(1)] : b.children;
+      const label = callout ? `<p><strong>${escHtml(callout[1][0].toUpperCase() + callout[1].slice(1).toLowerCase())}</strong></p>` : "";
+      out.push(`<blockquote>${label}${blocksHtml(kids, stats).join("")}</blockquote>`);
+    } else if (b.type === "hr") {
+      out.push("<hr>");
+    } else if (isDiagramBlock(b)) {
+      const picture = stats.pictures?.get(b.code);
+      const index = stats.diagramCount + 1;
+      stats.diagramCount = index;
+      const label = diagramLabel(picture, index);
+      const png = stats.pngs?.get(b.code);
+      if (png) { stats.diagramsEmbedded += 1; out.push(`<img src="${escHtml(png)}" alt="${escHtml(label)}">`); }
+      else { stats.diagramsMissing += 1; out.push(`<p>${escHtml(`[Diagram ${index}: ${label} (picture unavailable)]`)}</p>`); }
+    } else if (b.type === "code" || b.type === "mermaid") {
+      out.push(`<pre><code${b.lang ? ` class="language-${escHtml(b.lang)}"` : ""}>${escHtml(b.code)}</code></pre>`);
+    } else if (b.type === "table") {
+      const cell = (tag, c, i) => `<${tag}>${inlineHtml(parseInlineNodes(c), stats)}</${tag}>`;
+      out.push(`<table><thead><tr>${b.header.map((c, i) => cell("th", c, i)).join("")}</tr></thead><tbody>${b.rows.map((r) => `<tr>${b.header.map((_, i) => cell("td", r[i] ?? "", i)).join("")}</tr>`).join("")}</tbody></table>`);
+    } else if (b.type === "list") {
+      out.push(listHtml(b.items, stats));
+    }
+  }
+  return out;
+}
+
+/**
+ * Rich HTML for the clipboard's text/html slot.
+ * @param {string} source
+ * @param {{ pictures?: Map<string, object|null>, pngs?: Map<string, string> }} [options]
+ *   `pictures` = the diagram pictures (for their names); `pngs` = Map(embed fence body -> "data:image/png;base64,...")
+ * @returns {{ html: string, images: number, diagramsEmbedded: number, diagramsMissing: number }}
+ */
+export function markdownToNotionHtml(source, { pictures, pngs } = {}) {
+  const clean = String(source ?? "").replace(/\r\n?/g, "\n").split("\n").map((line) => (ANCHOR_LINE_RE.test(line) ? "" : line)).join("\n");
+  const stats = { images: 0, diagramCount: 0, diagramsEmbedded: 0, diagramsMissing: 0, pictures, pngs };
+  const body = blocksHtml(parseMarkdownBlocks(clean), stats).join("\n");
+  return {
+    html: `<meta charset="utf-8"><!--StartFragment-->${body}<!--EndFragment-->`,
+    images: stats.images, diagramsEmbedded: stats.diagramsEmbedded, diagramsMissing: stats.diagramsMissing,
+  };
+}

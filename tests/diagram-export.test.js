@@ -51,5 +51,6 @@ test("file names are safe", () => {
 test("the Markdown tab resolves pictures before exporting HTML and Notion", () => {
   const src = readFileSync(new URL("../src/features/markdown/MarkdownTab.jsx", import.meta.url), "utf8");
   assert.match(src, /markdownToHtmlDocument\(docRef\.current\.title, text, fontSize, pictures\)/);
-  assert.match(src, /markdownToNotion\(text, \{ pictures: await embedPictures\(text\) \}\)/);
+  assert.match(src, /const pictures = await embedPictures\(text\)/);
+  assert.match(src, /markdownToNotionHtml\(text, \{ pictures, pngs \}\)/);
 });

@@ -68,3 +68,22 @@ export async function svgToPngBlob(svg, scale = 2) {
     } finally { URL.revokeObjectURL(url); }
   } catch { return null; }
 }
+
+/**
+ * The PNG of an SVG as a `data:image/png;base64,...` string, so it can travel inside pasted HTML (one paste, no files).
+ * Wide diagrams are scaled down so the clipboard payload stays reasonable. Returns "" when the browser cannot draw it.
+ */
+export async function svgToPngDataUri(svg, { scale = 2, maxWidth = 2000 } = {}) {
+  try {
+    const { width } = svgSize(svg);
+    const fit = width > 0 ? Math.min(scale, maxWidth / width) : scale;
+    const blob = await svgToPngBlob(svg, Math.max(0.25, fit));
+    if (!blob) return "";
+    return await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
+      reader.onerror = () => resolve("");
+      reader.readAsDataURL(blob);
+    });
+  } catch { return ""; }
+}
