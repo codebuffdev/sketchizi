@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { PALETTE_COUNT, PALETTE_PRIMITIVES, filterPalette } from "./features/system-design/primitives.js";
 import "./features/system-design/systemDesignPalette.css";
 import { PaletteBadge } from "./features/system-design/PrimitiveIcon.jsx";
@@ -10,95 +10,55 @@ import {
   getSubcategoryOptions,
   iconSelectionKey,
   loadStoredViewMode,
-  mixAllIcons,
   resolveDisplayedIcons,
   sourceLabel,
 } from "./features/icon-library/iconPanelUtils";
 import { SKETCH_CATEGORIES, sketchCategoryCounts, sketchIcons } from "./features/icon-library/sketch/sketchIconCatalog.js";
+import { buildAllIcons, indexByKey, refreshStoredIcon } from "./features/icon-library/catalog/iconCatalog.js";
+import { getIconSource, sourceIdOf } from "./features/icon-library/catalog/iconSources.js";
+import { searchIcons } from "./features/icon-library/catalog/iconSearchIndex.js";
+import VirtualIconGrid from "./features/icon-library/VirtualIconGrid.jsx";
+import SkIcon from "./ui/icons/SkIcon.jsx";
+
+const COLLECTION_STORAGE_KEY = "sketchizi:icon-library-collection:v1";
+const INCLUDE_STORAGE_KEY = "sketchizi:icon-library-include:v1";
+const REMEMBERED_SOURCES = new Set(["all", "eraser", "aws", "kubernetes", "networking", "uml", "mindmaps", "sketch", "system-design"]);
+
+function readStored(key, fallback) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) || "null");
+    return value ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeStored(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {}
+}
+
+// Broken or unreachable artwork shows a neutral placeholder instead of a broken-image glyph.
+function handleArtworkError(event) {
+  const img = event.currentTarget;
+  if (img.dataset.failed) return;
+  img.dataset.failed = "1";
+  img.closest(".sk-icon-stage")?.classList.add("is-missing");
+}
+
+function attributionLine(icon) {
+  const source = getIconSource(sourceIdOf(icon));
+  return source ? `${source.label} · ${source.attribution}` : "";
+}
+
+// Collection glyphs: brand collections keep their official logos; Sketchizi's own collections use the UI family.
+const COLLECTION_GLYPHS = { networking: "network", mindmaps: "mindmap", uml: "uml", sketch: "pencil", eraser: "library", "system-design": "components" };
 
 function SourceCategoryIcon({ id }) {
-  const common = {
-    viewBox: "0 0 24 24",
-    width: 14,
-    height: 14,
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 1.85,
-    strokeLinecap: "round",
-    strokeLinejoin: "round",
-    "aria-hidden": true,
-    focusable: "false",
-  };
-  switch (id) {
-    case "aws":
-      return (
-        <img
-          className="sk-source-brand-icon sk-source-brand-icon-aws"
-          src="/icons/aws.svg"
-          alt=""
-          aria-hidden="true"
-        />
-      );
-    case "networking":
-      return (
-        <svg {...common}>
-          <circle cx="12" cy="12" r="2.8" fill="currentColor" />
-          <circle cx="5" cy="5" r="2" />
-          <circle cx="19" cy="5" r="2" />
-          <circle cx="5" cy="19" r="2" />
-          <circle cx="19" cy="19" r="2" />
-          <path d="m9.8 9.8-3.2-3.2m7.6 3.2 3.2-3.2m-7.6 7.6-3.2 3.2m7.6-3.2 3.2 3.2" />
-        </svg>
-      );
-    case "kubernetes":
-      return (
-        <img
-          className="sk-source-brand-icon sk-source-brand-icon-k8s"
-          src="/icons/k8s-kubernetes.svg"
-          alt=""
-          aria-hidden="true"
-        />
-      );
-    case "mindmaps":
-      return (
-        <svg {...common}>
-          <rect x="8.5" y="9" width="7" height="6" rx="1.6" />
-          <circle cx="4" cy="5" r="1.6" />
-          <circle cx="20" cy="5" r="1.6" />
-          <circle cx="4" cy="19" r="1.6" />
-          <circle cx="20" cy="19" r="1.6" />
-          <path d="m5.3 6.1 3.4 3.2m9.9-3.2-3.3 3.2M5.3 17.9l3.4-3.2m9.9 3.2-3.3-3.2" />
-        </svg>
-      );
-    case "uml":
-      return (
-        <svg {...common}>
-          <rect x="8" y="3" width="8" height="5" rx="1" />
-          <path d="M12 8v4M5 12h14M5 12v2M12 12v2M19 12v2" />
-          <rect x="2.5" y="14" width="5.5" height="6.5" rx="1" />
-          <rect x="9.25" y="14" width="5.5" height="6.5" rx="1" />
-          <rect x="16" y="14" width="5.5" height="6.5" rx="1" />
-        </svg>
-      );
-    case "sketch":
-      return (
-        <svg {...common}>
-          <path d="M4.2 17.6c.3-1.1 1-1.9 1.9-2.6L15.4 4.8c.8-.9 2.1-.9 2.9-.1s.8 2.1 0 2.9L8.4 17.4c-.8.7-1.7 1.1-2.9 1.2l-1.8.3Z" />
-          <path d="m13.6 6.7 3.6 3.6M3.8 21c3.2-.9 5.3.8 8.2.2 2.8-.6 5.2.3 8.2-.2" />
-        </svg>
-      );
-    case "eraser":
-      return (
-        <svg {...common}>
-          <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
-          <circle cx="17" cy="7" r="3.5" />
-          <path d="M7 14.5 10.5 20.5h-7Z" />
-          <rect x="13.5" y="14" width="7" height="6.5" rx="1.5" />
-        </svg>
-      );
-    default:
-      return null;
-  }
+  if (id === "aws") return <img className="sk-source-brand-icon sk-source-brand-icon-aws" src="/icons/aws.svg" alt="" aria-hidden="true" />;
+  if (id === "kubernetes") return <img className="sk-source-brand-icon sk-source-brand-icon-k8s" src="/icons/k8s-kubernetes.svg" alt="" aria-hidden="true" />;
+  return <SkIcon name={COLLECTION_GLYPHS[id] || "library"} size={16} />;
 }
 
 function renderHighlightedText(text, query) {
@@ -159,6 +119,13 @@ export default function IconLibraryPanel({
   initialSource = "all",
 }) {
   const [activeSource, setActiveSource] = useState("all");
+  // Specialized collections (AWS, Kubernetes) stay out of All Icons unless the user includes them.
+  const [includedSpecialized, setIncludedSpecialized] = useState(() => {
+    const stored = readStored(INCLUDE_STORAGE_KEY, []);
+    return Array.isArray(stored) ? stored.filter((id) => id === "aws" || id === "kubernetes") : [];
+  });
+  // Ranking runs on a deferred copy of the query so typing never waits on a large result set.
+  const deferredSearch = useDeferredValue(search);
   const [activeSketchCategory, setActiveSketchCategory] = useState("All");
   const [viewMode, setViewMode] = useState(loadStoredViewMode);
   const [selectedIconId, setSelectedIconId] = useState(null);
@@ -190,10 +157,36 @@ export default function IconLibraryPanel({
     const { total, groups } = filterPalette(search);
     return { total, groups: groups.map((group) => ({ ...group, items: group.items.map((item) => byKind.get(item.kind)).filter(Boolean) })) };
   }, [systemDesignIcons, search]);
+  const iconsBySource = useMemo(() => ({
+    eraser: eraserCatalog || [],
+    sketch: sketchIcons,
+    uml: umlIcons || [],
+    mindmaps: mindMapIcons || [],
+    networking: networkingIcons || [],
+    "system-design": systemDesignIcons,
+    aws: awsIcons || [],
+    kubernetes: kubernetesIcons || [],
+  }), [eraserCatalog, umlIcons, mindMapIcons, networkingIcons, systemDesignIcons, awsIcons, kubernetesIcons]);
   const allIcons = useMemo(
-    () => mixAllIcons([eraserCatalog, awsIcons, kubernetesIcons, mindMapIcons, umlIcons, networkingIcons, sketchIcons, systemDesignIcons]),
-    [eraserCatalog, awsIcons, kubernetesIcons, mindMapIcons, umlIcons, networkingIcons, systemDesignIcons],
+    () => buildAllIcons(iconsBySource, { include: includedSpecialized }),
+    [iconsBySource, includedSpecialized],
   );
+  const totalIconCount = useMemo(
+    () => Object.values(iconsBySource).reduce((sum, items) => sum + items.length, 0),
+    [iconsBySource],
+  );
+  // Saved and recent entries are stored copies; resolve them against the live catalog by their stable key so a
+  // refreshed collection (new artwork URL) is used, with the stored copy as the fallback.
+  const iconsByKey = useMemo(() => indexByKey(Object.values(iconsBySource)), [iconsBySource]);
+  const liveFavorites = useMemo(() => (favorites || []).map((icon) => refreshStoredIcon(icon, iconsByKey)), [favorites, iconsByKey]);
+  const liveRecentIcons = useMemo(() => (recentIcons || []).map((icon) => refreshStoredIcon(icon, iconsByKey)), [recentIcons, iconsByKey]);
+  const toggleIncluded = (sourceId) => {
+    setIncludedSpecialized((current) => {
+      const next = current.includes(sourceId) ? current.filter((id) => id !== sourceId) : [...current, sourceId];
+      writeStored(INCLUDE_STORAGE_KEY, next);
+      return next;
+    });
+  };
 
   useEffect(() => {
     try {
@@ -226,6 +219,7 @@ export default function IconLibraryPanel({
 
   const chooseSource = (source) => {
     setActiveSource(source);
+    if (!assignmentMode && REMEMBERED_SOURCES.has(source)) writeStored(COLLECTION_STORAGE_KEY, source);
     setIconDisplayLimit(120);
     if (source !== "kubernetes") setActiveKubernetesCategory("All");
     if (source !== "aws") setActiveAwsCategory("All");
@@ -284,7 +278,7 @@ export default function IconLibraryPanel({
   };
 
   const displayedIcons = useMemo(() => {
-    const query = search.trim();
+    const query = deferredSearch.trim();
     if (activeSource === "system-design") return systemDesignPalette.groups.flatMap((group) => group.items);
     if (activeSource === "all" || activeSource === "eraser" || activeSource === "favorites" || activeSource === "recent") {
       return resolveDisplayedIcons({
@@ -293,8 +287,8 @@ export default function IconLibraryPanel({
         allIcons,
         eraserCatalog,
         visibleIcons,
-        favorites,
-        recentIcons,
+        favorites: liveFavorites,
+        recentIcons: liveRecentIcons,
       });
     }
     if (["aws", "kubernetes", "networking", "uml", "mindmaps"].includes(activeSource) || activeSource === "sketch") {
@@ -304,8 +298,8 @@ export default function IconLibraryPanel({
         allIcons,
         eraserCatalog,
         visibleIcons,
-        favorites,
-        recentIcons,
+        favorites: liveFavorites,
+        recentIcons: liveRecentIcons,
         awsIcons,
         activeAwsCategory,
         kubernetesIcons,
@@ -323,17 +317,17 @@ export default function IconLibraryPanel({
       allIcons,
       eraserCatalog,
       visibleIcons,
-      favorites,
-      recentIcons,
+      favorites: liveFavorites,
+      recentIcons: liveRecentIcons,
     });
   }, [
     activeSource,
-    search,
+    deferredSearch,
     allIcons,
     eraserCatalog,
     visibleIcons,
-    favorites,
-    recentIcons,
+    liveFavorites,
+    liveRecentIcons,
     awsIcons,
     activeAwsCategory,
     kubernetesIcons,
@@ -347,7 +341,16 @@ export default function IconLibraryPanel({
   ]);
 
   const assignmentIcons = assignmentMode ? displayedIcons.filter((icon) => icon.source !== "system-design") : displayedIcons;
-  const shownIcons = assignmentIcons.slice(0, iconDisplayLimit);
+  const shownIcons = assignmentIcons;
+  // When All Icons hides a specialized collection, say how many matches it holds instead of silently dropping them.
+  const hiddenMatches = useMemo(() => {
+    const query = deferredSearch.trim();
+    if (activeSource !== "all" || !query) return [];
+    return ["aws", "kubernetes"]
+      .filter((id) => !includedSpecialized.includes(id))
+      .map((id) => ({ id, count: searchIcons(iconsBySource[id], query).length }))
+      .filter((entry) => entry.count > 0);
+  }, [activeSource, deferredSearch, includedSpecialized, iconsBySource]);
 
   const renderIconCard = (icon) => {
                 const favorite = isFavorite(icon);
@@ -358,6 +361,7 @@ export default function IconLibraryPanel({
                 return (
                   <div
                     key={`${icon.category || icon.source}-${icon.id}`}
+                    data-virtual-item=""
                     className={`icon-card library-icon-card sk-icon-card ${isDragging ? "is-drag-source" : ""} ${isSelected ? "is-selected" : ""} ${favorite ? "has-favorite" : ""}`}
                     onPointerDown={(event) => { if (!assignmentMode) handleIconPointerDown(event, icon); }}
                     onMouseDown={(event) => { if (!assignmentMode) handleIconMouseDown(event, icon); }}
@@ -371,12 +375,12 @@ export default function IconLibraryPanel({
                         setSelectedIconId(selectionKey);
                         handleIconClick(icon);
                       }}
-                      title={assignmentMode ? `Assign ${icon.name} to ${assignmentTargetLabel}` : `${icon.name} — Click or drag onto canvas`}
+                      title={assignmentMode ? `Assign ${icon.name} to ${assignmentTargetLabel}` : [`${icon.name} — Click or drag onto canvas`, attributionLine(icon)].filter(Boolean).join("\n")}
                       aria-label={assignmentMode ? `Assign ${icon.name} to node` : `Add ${icon.name} to canvas`}
                       aria-pressed={isSelected}
                     >
                       <span className="icon-preview library-icon-preview sk-icon-stage">
-                        {icon.source === "system-design" ? <PaletteBadge kind={icon.kind} /> : <img src={icon.src} alt="" draggable={false} loading="lazy" />}
+                        {icon.source === "system-design" ? <PaletteBadge kind={icon.kind} /> : <img src={icon.src} alt="" draggable={false} loading="lazy" decoding="async" onError={handleArtworkError} />}
                       </span>
                       <span className="library-icon-card-content sk-icon-card-text">
                         <span className="icon-name sk-icon-name">
@@ -403,9 +407,7 @@ export default function IconLibraryPanel({
                           toggleFavorite(icon);
                         }}
                       >
-                        <svg viewBox="0 0 16 16" width="12" height="12" fill={favorite ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true">
-                          <path d="m8 2 1.85 3.75 4.15.6-3 2.92.71 4.13L8 11.45 4.29 13.4 5 9.27 2 6.35l4.15-.6Z" />
-                        </svg>
+                        <SkIcon name={favorite ? "star-filled" : "star"} size={12} />
                       </button>
 
                       <button
@@ -422,9 +424,7 @@ export default function IconLibraryPanel({
                           handleIconClick(icon);
                         }}
                       >
-                        <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-                          <path d="M8 3.25v9.5M3.25 8h9.5" />
-                        </svg>
+                        <SkIcon name="plus" size={12} strokeWidth={2} />
                       </button>
                     </div>
                   </div>
@@ -443,7 +443,12 @@ export default function IconLibraryPanel({
     { id: "all", label: "All" },
   ];
   useEffect(() => {
-    if (initialSource && initialSource !== activeSource) chooseSource(initialSource);
+    // An explicit source (e.g. System Design for node assignment) wins; otherwise reopen the last collection used.
+    const remembered = readStored(COLLECTION_STORAGE_KEY, "all");
+    const target = initialSource && initialSource !== "all"
+      ? initialSource
+      : !assignmentMode && REMEMBERED_SOURCES.has(remembered) ? remembered : "all";
+    if (target !== activeSource) chooseSource(target);
   }, [initialSource]);
 
   const collectionTitle = getActiveCollectionTitle(activeSource);
@@ -452,7 +457,7 @@ export default function IconLibraryPanel({
       <header className="sk-icon-panel-header">
         <div className="sk-icon-panel-heading">
           <h2 className="sk-icon-panel-title">{assignmentMode ? "Assign Icon to Node" : "Icon Library"}</h2>
-          <span className="sk-icon-panel-count" aria-label={`${allIcons.length.toLocaleString()} available icons`}>({allIcons.length.toLocaleString()})</span>
+          <span className="sk-icon-panel-count" aria-label={`${totalIconCount.toLocaleString()} available icons`}>({totalIconCount.toLocaleString()})</span>
         </div>
 
         <div className="sk-icon-panel-header-controls">
@@ -465,12 +470,7 @@ export default function IconLibraryPanel({
               aria-pressed={viewMode === "grid"}
               title="Grid view"
             >
-              <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-                <rect x="2" y="2" width="4.8" height="4.8" rx="1" />
-                <rect x="9.2" y="2" width="4.8" height="4.8" rx="1" />
-                <rect x="2" y="9.2" width="4.8" height="4.8" rx="1" />
-                <rect x="9.2" y="9.2" width="4.8" height="4.8" rx="1" />
-              </svg>
+              <SkIcon name="grid" size={13} />
             </button>
             <button
               type="button"
@@ -480,9 +480,7 @@ export default function IconLibraryPanel({
               aria-pressed={viewMode === "list"}
               title="List view"
             >
-              <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
-                <path d="M2.5 4h11M2.5 8h11M2.5 12h11" />
-              </svg>
+              <SkIcon name="list" size={13} />
             </button>
           </div>
 
@@ -493,19 +491,14 @@ export default function IconLibraryPanel({
             aria-label="Close icon library"
             title="Close (Esc)"
           >
-            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
-              <path d="M3.5 3.5 12.5 12.5M12.5 3.5 3.5 12.5" />
-            </svg>
+            <SkIcon name="close" size={13} />
           </button>
         </div>
       </header>
 
       <div className="library-panel-body library-panel-redesign-body sk-icon-panel-body">
         <div className="search-wrap library-search-wrap sk-search-wrap">
-          <svg className="library-search-icon sk-search-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="10.8" cy="10.8" r="6.8" />
-            <path d="m16 16 4.5 4.5" />
-          </svg>
+          <SkIcon name="search" className="library-search-icon sk-search-icon" size={15} />
           <input
             ref={searchRef}
             className="search sk-search-input"
@@ -539,7 +532,7 @@ export default function IconLibraryPanel({
               aria-label="Clear icon search"
               title="Clear search"
             >
-              ×
+              <SkIcon name="close" size={12} />
             </button>
           ) : (
             <kbd className="sk-search-kbd" aria-hidden="true">/</kbd>
@@ -642,6 +635,25 @@ export default function IconLibraryPanel({
           </select>
         </div>
 
+        {activeSource === "all" && (
+          <div className="sk-include-bar" role="group" aria-label="Collections searched by All icons">
+            <span className="sk-include-label">Also search</span>
+            {["aws", "kubernetes"].map((id) => (
+              <button
+                key={id}
+                type="button"
+                className={`sk-include-chip ${includedSpecialized.includes(id) ? "is-on" : ""}`}
+                aria-pressed={includedSpecialized.includes(id)}
+                onClick={() => toggleIncluded(id)}
+                title={`${includedSpecialized.includes(id) ? "Remove" : "Include"} ${getIconSource(id).label} in All icons`}
+              >
+                {includedSpecialized.includes(id) && <SkIcon name="check" size={11} strokeWidth={2} />}
+                Include {getIconSource(id).shortLabel || getIconSource(id).label}
+              </button>
+            ))}
+          </div>
+        )}
+
         {activeSource === "mindmaps" && createStarterMindMap && !search.trim() && (
           <div className="sk-quick-starter-bar">
             <button
@@ -695,6 +707,17 @@ export default function IconLibraryPanel({
           {activeSource === "system-design"
             ? <span className="sk-pal-count">COMPONENTS <b>{systemDesignPalette.total}</b></span>
             : <>{displayedIcons.length.toLocaleString()} {search.trim() ? "results" : "icons"}{activeSource !== "all" ? ` · ${collectionTitle}` : ""}</>}
+          {hiddenMatches.map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              className="sk-hidden-matches"
+              onClick={() => toggleIncluded(entry.id)}
+              title={`Include ${getIconSource(entry.id).label} in All icons`}
+            >
+              +{entry.count.toLocaleString()} in {getIconSource(entry.id).shortLabel || getIconSource(entry.id).label}
+            </button>
+          ))}
         </div>
         <section className="icons library-results sk-icon-results" aria-label="Icon results">
           {remoteLoading && activeSource === "eraser" && displayedIcons.length === 0 ? (
@@ -711,18 +734,15 @@ export default function IconLibraryPanel({
               ))}
             </div>
           ) : shownIcons.length > 0 ? (
-            <div
-              ref={iconListRef}
+            <VirtualIconGrid
+              gridRef={iconListRef}
               className={`icon-grid library-icon-grid sk-icon-grid ${viewMode === "list" ? "is-list-view" : "is-grid-view"}`}
-              onScroll={(event) => {
-                const el = event.currentTarget;
-                if (el.scrollTop + el.clientHeight >= el.scrollHeight - 240) {
-                  setIconDisplayLimit((limit) => Math.min(limit + 120, displayedIcons.length));
-                }
-              }}
-            >
-              {shownIcons.map(renderIconCard)}
-            </div>
+              items={shownIcons}
+              renderItem={renderIconCard}
+              columns={viewMode === "list" ? 1 : 3}
+              estimatedRowHeight={viewMode === "list" ? 42 : 84}
+              resetKey={`${activeSource}|${deferredSearch}|${viewMode}|${activeAwsCategory}|${activeKubernetesCategory}|${activeSketchCategory}|${includedSpecialized.join(",")}`}
+            />
           ) : (
             <div className="empty library-empty sk-icon-empty">
               <p className="sk-icon-empty-title">

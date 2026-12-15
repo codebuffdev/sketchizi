@@ -438,3 +438,83 @@
   border-color: var(--skp-border) !important;
   box-shadow: var(--skp-shadow) !important;
 }
+
+/* ── Collection scope: specialized collections opted into All icons ───────────────────────────── */
+.app .library-panel-redesign.sk-icon-panel .sk-include-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 22px;
+  padding: 0 2px;
+}
+.app .library-panel-redesign.sk-icon-panel .sk-include-label {
+  color: var(--skp-text-faint);
+  font-size: 10.5px;
+  margin-right: 2px;
+}
+.app .library-panel-redesign.sk-icon-panel .sk-include-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px !important;
+  min-height: 20px !important;
+  padding: 0 7px !important;
+  border: 1px solid var(--skp-border) !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  color: var(--skp-text-muted) !important;
+  font-size: 10.5px !important;
+  font-weight: 540;
+  cursor: pointer;
+}
+.app .library-panel-redesign.sk-icon-panel .sk-include-chip:hover {
+  border-color: var(--skp-border-strong) !important;
+  color: var(--skp-text) !important;
+}
+.app .library-panel-redesign.sk-icon-panel .sk-include-chip.is-on {
+  background: var(--skp-accent-soft) !important;
+  border-color: var(--skp-border-strong) !important;
+  color: var(--skp-text) !important;
+}
+.app .library-panel-redesign.sk-icon-panel .sk-hidden-matches {
+  margin-left: 6px;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--skp-text-muted) !important;
+  font: inherit !important;
+  text-decoration: underline dotted;
+  cursor: pointer;
+}
+.app .library-panel-redesign.sk-icon-panel .sk-hidden-matches:hover {
+  color: var(--skp-text) !important;
+}
+
+/* Virtualized grid: spacer rows stand in for off-screen rows. */
+.app .library-panel-redesign.sk-icon-panel .sk-virtual-spacer {
+  pointer-events: none;
+}
+
+/* Artwork that failed to load: neutral placeholder, original file untouched. */
+.app .library-panel-redesign.sk-icon-panel .sk-icon-stage.is-missing img {
+  visibility: hidden;
+}
+.app .library-panel-redesign.sk-icon-panel .sk-icon-stage.is-missing {
+  position: relative;
+}
+.app .library-panel-redesign.sk-icon-panel .sk-icon-stage.is-missing::after {
+  content: "";
+  position: absolute;
+  inset: 28%;
+  border: 1.5px dashed var(--skp-text-faint);
+  border-radius: 4px;
+  opacity: 0.6;
+}
+
+/* Interface icon family */
+.sk-ui-icon {
+  display: inline-block;
+  flex: 0 0 auto;
+  vertical-align: middle;
+}

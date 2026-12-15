@@ -9,6 +9,7 @@ import { kubernetesIcons } from "../../kubernetesArchitectureLibrary";
 import { networkingResourceDefinitions } from "../../networkingResourceDefinitions.js";
 import { networkingIconSvg } from "../networking/networkingIconArtwork.js";
 import { sketchIcons } from "./sketch/sketchIconCatalog.js";
+import { searchIcons } from "./catalog/iconSearchIndex.js";
 
 export function useIconCatalog() {
   const [activeCategory, setActiveCategory] = useState("Eraser Icons");
@@ -95,21 +96,8 @@ export function useIconCatalog() {
       return;
     }
 
-    setRemoteIcons(base.filter((icon) => {
-      const haystack = [
-        icon.name,
-        icon.id,
-        icon.subtitle,
-        icon.category,
-        icon.source,
-        ...(Array.isArray(icon.tags) ? icon.tags : []),
-        ...(Array.isArray(icon.searchAliases) ? icon.searchAliases : []),
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      return haystack.includes(query);
-    }));
+    // Same cached, ranked index the panel uses (no per-keystroke re-normalizing of thousands of names).
+    setRemoteIcons(searchIcons(base, query));
   }, [eraserCatalog, search, activeCategory, activeAwsCategory, activeKubernetesCategory, networkingIcons]);
 
   const syncEraserLibrary = async () => {

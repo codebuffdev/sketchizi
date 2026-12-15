@@ -1,3 +1,5 @@
+import { buildSearchIndex, normalizeSearchValue, scorePrepared, searchIcons } from "./catalog/iconSearchIndex.js";
+
 export const VIEW_MODE_STORAGE_KEY = "sketchizi:icon-panel-view-mode:v1";
 export const SEARCH_STORAGE_KEY = "sketchizi:icon-library-recent-searches:v1";
 
@@ -48,14 +50,9 @@ export function iconMetaLine(icon) {
   return source;
 }
 
-export function normalizeSearchValue(value) {
-  return String(value || "")
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-}
+// Search lives in the catalog index (normalized once per list, synonym-aware). These keep their old names so every
+// caller and test keeps working.
+export { normalizeSearchValue };
 
 export function iconSearchText(icon) {
   return [
@@ -74,46 +71,11 @@ export function iconSearchText(icon) {
 }
 
 export function scoreIconSearchMatch(icon, query) {
-  const normalizedQuery = normalizeSearchValue(query);
-  if (!normalizedQuery) return 0;
-
-  const name = normalizeSearchValue(icon?.name);
-  const id = normalizeSearchValue(icon?.id);
-  const aliases = (Array.isArray(icon?.searchAliases) ? icon.searchAliases : []).map(normalizeSearchValue);
-  const tags = (Array.isArray(icon?.tags) ? icon.tags : []).map(normalizeSearchValue);
-  const words = name.split(" ");
-
-  if (name === normalizedQuery) return 1000;
-  if (id === normalizedQuery) return 950;
-  if (aliases.includes(normalizedQuery)) return 900;
-  if (name.startsWith(normalizedQuery)) return 850;
-  if (words.includes(normalizedQuery)) return 825;
-  if (words.some((word) => word.startsWith(normalizedQuery))) return 800;
-  if (name.includes(normalizedQuery)) return 750;
-  if (aliases.some((alias) => alias.startsWith(normalizedQuery))) return 700;
-  if (aliases.some((alias) => alias.includes(normalizedQuery))) return 650;
-  if (tags.some((tag) => tag === normalizedQuery)) return 600;
-  if (tags.some((tag) => tag.includes(normalizedQuery))) return 500;
-
-  const metadata = normalizeSearchValue(
-    [icon?.subtitle, icon?.category, icon?.source, icon?.catalog].filter(Boolean).join(" "),
-  );
-  if (metadata.includes(normalizedQuery)) return 250;
-
-  const queryWords = normalizedQuery.split(" ").filter(Boolean);
-  const haystack = normalizeSearchValue(iconSearchText(icon));
-  return queryWords.length && queryWords.every((word) => haystack.includes(word)) ? 100 : 0;
+  return scorePrepared(buildSearchIndex([icon])[0], normalizeSearchValue(query));
 }
 
 export function rankIconSearchResults(icons, query) {
-  const list = Array.isArray(icons) ? icons : [];
-  const normalizedQuery = normalizeSearchValue(query);
-  if (!normalizedQuery) return list;
-  return list
-    .map((icon, index) => ({ icon, index, score: scoreIconSearchMatch(icon, normalizedQuery) }))
-    .filter((item) => item.score > 0)
-    .sort((a, b) => b.score - a.score || a.index - b.index)
-    .map((item) => item.icon);
+  return searchIcons(Array.isArray(icons) ? icons : [], query);
 }
 
 export function getHighlightSegments(text, query) {
