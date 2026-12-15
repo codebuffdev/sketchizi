@@ -621,6 +621,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const [blocks, setBlocks] = useState(init.blocks);
   const [sourceText, setSourceText] = useState(init.source);
   const [outlineOpen, setOutlineOpen] = useState(false);
+  const [outlineActive, setOutlineActive] = useState(null); // the heading whose section is at the top of the page
   const [minimapOpen, setMinimapOpen] = useState(true); // always on for a new tab; the toggle only affects this tab
   const [activeId, setActiveId] = useState(null);
   const [menu, setMenu] = useState(false);
@@ -1666,6 +1667,33 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const deferredText = useMemo(() => currentText ?? blocksToMarkdown(deferredBlocks), [currentText, deferredBlocks]);
   const stats = useMemo(() => documentStats(deferredText), [deferredText]);
   const minLevel = outline.length ? Math.min(...outline.map((h) => h.level)) : 1;
+  // Outline scroll-spy: the last heading that has reached the top of the page area is the one being read.
+  useEffect(() => {
+    if (!outlineOpen || mode !== "edit") return undefined;
+    const scroller = editorScrollRef.current;
+    if (!scroller || !outline.length) { setOutlineActive(null); return undefined; }
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const line = scroller.getBoundingClientRect().top + 40;
+      let current = outline[0].id;
+      for (const item of outline) {
+        const el = registry.get(item.id);
+        if (!el) continue;
+        if (el.getBoundingClientRect().top <= line) current = item.id; else break;
+      }
+      setOutlineActive((prev) => (prev === current ? prev : current));
+    };
+    const schedule = () => { if (!frame) frame = window.requestAnimationFrame(update); };
+    update();
+    scroller.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      scroller.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, [outlineOpen, mode, outline, registry]);
   const activeBlock = blocks.find((b) => b.id === activeId);
   const activeLabel = activeBlock ? (BLOCK_TYPES.find((t) => {
     const s = t.spec;
@@ -1706,14 +1734,35 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
       <div className="mdt-body">
         {outlineOpen && (
           <nav className="mdt-outline" aria-label="Document outline">
-            <div className="mdt-outline-title">Outline</div>
-            {outline.length === 0
-              ? <p className="mdt-outline-empty">Headings you add appear here.</p>
-              : outline.map((item) => (
-                <button key={item.id} type="button" className="mdt-outline-item" style={{ paddingLeft: 10 + (item.level - minLevel) * 14 }} onClick={() => mode === "edit" && jumpTo(item.id)} title={item.text}>
-                  {item.text || "(empty heading)"}
-                </button>
-              ))}
+            <div className="mdt-outline-head">
+              <span className="mdt-outline-title">Outline</span>
+              {outline.length > 0 && <span className="mdt-outline-count" aria-label={`${outline.length} headings`}>{outline.length}</span>}
+            </div>
+            {outline.length === 0 ? (
+              <div className="mdt-outline-empty">
+                <Icon size={22}>{ICONS.outline}</Icon>
+                <strong>No headings yet</strong>
+                <span>Start a line with # (or press / and pick a heading) and it shows up here.</span>
+              </div>
+            ) : (
+              <ol className="mdt-outline-list">
+                {outline.map((item) => {
+                  const depth = item.level - minLevel;
+                  const active = item.id === outlineActive;
+                  return (
+                    <li key={item.id}>
+                      <button
+                        type="button" className={`mdt-outline-item lv-${Math.min(depth, 3)}${active ? " is-active" : ""}`} style={{ "--lv": Math.min(depth, 5) }}
+                        aria-current={active ? "location" : undefined} title={item.text}
+                        onClick={() => { if (mode === "edit") { setOutlineActive(item.id); jumpTo(item.id); } }}
+                      >
+                        <span className="mdt-outline-text">{item.text || "(empty heading)"}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
           </nav>
         )}
         {mode === "edit" ? (

@@ -83,15 +83,40 @@
 /* ---- layout ---- */
 .mdt-body { flex: 1 1 auto; min-height: 0; display: flex; }
 .mdt-outline {
-  flex: none; width: 220px; overflow: auto; padding: 12px 6px; border-right: 1px solid var(--mdt-border); background: var(--mdt-surface);
+  flex: none; width: 252px; overflow: auto; padding: 18px 10px 24px 14px; border-right: 1px solid var(--mdt-border); background: var(--mdt-surface);
+  scrollbar-width: thin; scrollbar-color: var(--mdt-border-strong) transparent;
 }
-.mdt-outline-title { padding: 0 10px 8px; color: var(--mdt-text-2); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
-.mdt-outline-empty { margin: 0; padding: 0 10px; color: var(--mdt-text-2); font-size: 12px; }
+.mdt-outline-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px 14px; }
+.mdt-outline-title { color: var(--mdt-text-2); font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+.mdt-outline-count {
+  min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--mdt-inline-code); color: var(--mdt-text-2);
+  font-size: 11px; font-weight: 600; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums;
+}
+.mdt-outline-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 0 6px; padding: 14px; border: 1px dashed var(--mdt-border-strong); border-radius: 12px; color: var(--mdt-text-2); font-size: 12px; line-height: 1.5; }
+.mdt-outline-empty strong { color: var(--mdt-text); font-size: 13px; font-weight: 600; }
+/* a tree: one rail down the left, a dot per heading, deeper headings indent and quieten */
+.mdt-outline-list { position: relative; margin: 0; padding: 0; list-style: none; }
+.mdt-outline-list::before { content: ""; position: absolute; left: 11px; top: 10px; bottom: 10px; width: 1px; background: var(--mdt-border-strong); opacity: 0.7; }
 .mdt-outline-item {
-  display: block; width: 100%; padding: 5px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--mdt-text-2);
-  text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  position: relative; display: block; width: 100%; margin: 1px 0; padding: 6px 10px 6px calc(30px + var(--lv, 0) * 14px); border: 0; border-radius: 8px;
+  background: transparent; color: var(--mdt-text-2); text-align: left; font-size: 12.5px; line-height: 1.4;
+  transition: background-color 120ms ease, color 120ms ease;
 }
-.mdt-outline-item:hover { background: var(--mdt-inline-code); color: var(--mdt-text); }
+.mdt-outline-item::before {
+  content: ""; position: absolute; top: 12px; left: 8px; width: 7px; height: 7px; border-radius: 50%; box-sizing: border-box;
+  background: var(--mdt-surface); border: 1.5px solid var(--mdt-border-strong); transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+.mdt-outline-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.mdt-outline-item.lv-0 { color: var(--mdt-text); font-size: 13px; font-weight: 600; }
+.mdt-outline-item.lv-0::before { top: 11px; left: 7px; width: 9px; height: 9px; }
+.mdt-outline-item.lv-1 { color: var(--mdt-text); opacity: 0.88; }
+.mdt-outline-item.lv-3 { font-size: 12px; }
+.mdt-outline-item:hover { background: var(--mdt-inline-code); color: var(--mdt-text); opacity: 1; }
+.mdt-outline-item:hover::before { border-color: var(--mdt-accent); }
+.mdt-outline-item.is-active { background: color-mix(in srgb, var(--mdt-accent) 13%, transparent); color: var(--mdt-accent); opacity: 1; }
+.mdt-outline-item.is-active.lv-0 { color: var(--mdt-accent); }
+.mdt-outline-item.is-active::before { background: var(--mdt-accent); border-color: var(--mdt-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--mdt-accent) 22%, transparent); }
+.mdt-outline-item:focus-visible { outline: 2px solid var(--mdt-accent); outline-offset: -2px; }
 .mdt-pane { flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; }
 .mdt-source-pane { display: flex; background: var(--mdt-bg); }
 .mdt-pane + .mdt-pane { border-left: 1px solid var(--mdt-border); }
