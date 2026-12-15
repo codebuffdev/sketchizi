@@ -1,13 +1,13 @@
 import { createElement, memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  STARTER_MARKDOWN, MARKDOWN_COLORS, MARKDOWN_FONTS, colorValue, fontCss, continueListOnEnter, documentStats, extractOutline, inlineToPlainText, markdownFileName, normalizeMarkdownDoc,
+  STARTER_MARKDOWN, MARKDOWN_COLORS, MARKDOWN_FONTS, colorValue, fontCss, isFontId, continueListOnEnter, documentStats, extractOutline, inlineToPlainText, markdownFileName, normalizeMarkdownDoc,
   parseInlineNodes, parseMarkdownBlocks, sanitizeUrl, slugify, withMarkdownText,
 } from "./markdownDocModel.js";
 import {
   CALLOUT_KINDS, insertTableAt, moveBlock, moveBlockTo, tableFromRows, tableFromTsv,
   addTableColumn, addTableRow, backspaceAtStart, ensureBlockAnchor, blocksFromMarkdown, blocksToMarkdown, colorAllBlocks, convertBlock, detectBlockShortcut, duplicateBlock,
   detectEnterShortcut, detectTaskShortcut, ensureBlocks, indentListItem, insertAfter, isTextBlock, listLabels, makeBlock, mergeNext,
-  outlineFromBlocks, pasteBlocks, removeBlock, removeBlockRange, removeTableColumn, removeTableRow, replaceBlock, splitBlock, updateTableCell,
+  outlineFromBlocks, pasteBlocks, withTypingFont, removeBlock, removeBlockRange, removeTableColumn, removeTableRow, replaceBlock, splitBlock, updateTableCell,
 } from "./markdownBlocksModel.js";
 import {
   applyInlineColor, applyInlineFormat, applyTypingFont, caretInfo, caretOffset, caretOnEdgeLine, domToMarkdown, inlineToHtml, mdAfterPoint, mdBeforePoint, setCaret, splitMdAtCaret,
@@ -965,11 +965,21 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
       return;
     }
     if (code) { document.execCommand("insertHTML", false, inlineCodeHtml(text)); return; }
+    // Pasted text follows the page's active font, exactly as typed text does.
+    const rootFont = el.closest?.(".mdt-root")?.getAttribute("data-typing-font");
+    const font = rootFont && isFontId(rootFont) && rootFont !== "default" ? rootFont : null;
     const parsed = blocksFromMarkdown(text);
     const simple = !text.includes("\n") && parsed.length === 1 && parsed[0].type === "paragraph";
-    if (simple) { document.execCommand("insertText", false, text); return; }
+    if (simple) {
+      // Inside a run that already has a font the text inherits it, as typing does; elsewhere it gets the active font.
+      const anchor = window.getSelection()?.anchorNode;
+      const inFontRun = (anchor?.nodeType === 1 ? anchor : anchor?.parentElement)?.closest?.("span[data-ff]");
+      if (font && !inFontRun) document.execCommand("insertHTML", false, `<span data-ff="${font}" style="font-family:${escapeHtml(fontCss(font))}">${escapeHtml(text)}</span>`);
+      else document.execCommand("insertText", false, text);
+      return;
+    }
     const { before, after } = splitMdAtCaret(el);
-    run(pasteBlocks(blocksRef.current, block.id, before, after, text));
+    run(pasteBlocks(blocksRef.current, block.id, before, after, text, { font }));
   };
 
   ops.toggleTask = (id) => {
@@ -1271,7 +1281,8 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
     setAll(false);
     if (!text) return;
     const code = detectPastedCode({ text, html: e.clipboardData.getData("text/html"), vscode: e.clipboardData.getData("vscode-editor-data") });
-    const parsed = blocksFromMarkdown(code?.multiline ? fenceCode(text, code.lang) : text);
+    const rootFont = mdtRootRef.current?.getAttribute("data-typing-font");
+    const parsed = withTypingFont(blocksFromMarkdown(code?.multiline ? fenceCode(text, code.lang) : text), rootFont && isFontId(rootFont) ? rootFont : null);
     const last = parsed[parsed.length - 1];
     apply(parsed, { focus: { key: entryKey(last, false), pos: "end" } });
   };

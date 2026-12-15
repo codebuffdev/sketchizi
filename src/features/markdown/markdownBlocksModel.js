@@ -303,12 +303,21 @@ export function indentListItem(blocks, id, delta) {
   return depth === b.depth ? blocks : replaceBlock(blocks, id, { depth });
 }
 
-/** Multi-line paste: splices parsed Markdown blocks in at the caret. */
-export function pasteBlocks(blocks, id, before, after, text) {
+/**
+ * Puts pasted text in the page's active ("typing") font: every text block that has content and no font of its own
+ * is wrapped in that font's run. Code, tables, images and dividers are left alone. `ff` null / "default" changes nothing.
+ */
+export function withTypingFont(blocks, ff) {
+  if (!ff || ff === "default") return blocks;
+  return blocks.map((b) => (isTextBlock(b) && b.md && b.md.trim() && !/data-ff="/.test(b.md) ? { ...b, md: colorMarkdown(b.md, { ff }) } : b));
+}
+
+/** Multi-line paste: splices parsed Markdown blocks in at the caret. `font` is the active typing font id, if any. */
+export function pasteBlocks(blocks, id, before, after, text, { font } = {}) {
   const i = indexOfId(blocks, id);
   const cur = blocks[i];
   if (!cur) return null;
-  const mid = blocksFromMarkdown(text).filter((b, n, all) => !(b.type === "paragraph" && !b.md && n === all.length - 1 && all.length > 1));
+  const mid = withTypingFont(blocksFromMarkdown(text), font).filter((b, n, all) => !(b.type === "paragraph" && !b.md && n === all.length - 1 && all.length > 1));
   const pieces = [];
   if (before.trim() || (!isTextBlock(cur))) pieces.push({ ...cur, md: before });
   pieces.push(...mid);

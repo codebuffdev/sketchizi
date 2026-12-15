@@ -11,7 +11,7 @@ import { useEffect } from "react";
  *   --wco-active-half half the width of the active-tab group    (how far the centre group extends sideways)
  * The CSS then keeps the group clear of the controls. It is a no-op outside the installed-app title bar.
  */
-const TITLEBAR_QUERY = "(display-mode: window-controls-overlay), (display-mode: standalone)";
+const TITLEBAR_QUERY = "(display-mode: window-controls-overlay), (display-mode: standalone), (display-mode: fullscreen)";
 const CONTROLS_SELECTOR = ".desktop-app-top-controls";
 const ACTIVE_GROUP_SELECTOR = ".desktop-app-canvas-tabs-topbar";
 
