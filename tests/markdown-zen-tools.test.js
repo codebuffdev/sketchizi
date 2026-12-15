@@ -29,3 +29,17 @@ test("focus mode no longer force-hides the outline or minimap", async () => {
   assert.doesNotMatch(css, /is-zen-mode \.mdt-root \.mdt-minimap/);
   assert.match(css, /\.app\.is-zen-mode \.mdt-root \.mdt-bar \{ display: none; \}/);
 });
+
+test("bottom bar keeps related tools together: View = outline, minimap, find, source; Copy/export after it", async () => {
+  const full = await read("src/features/markdown/MarkdownTab.jsx");
+  const tab = full.slice(full.indexOf('className="mdt-bar mdt-status"')); // only the bar, not the find panel above it
+  const at = (needle) => { const i = tab.indexOf(needle); assert.ok(i > 0, needle); return i; };
+  const view = at('aria-label="View"');
+  assert.ok(view < at("mdt-outline-btn") && at("mdt-outline-btn") < at("markdown-minimap-toggle"));
+  assert.ok(at("markdown-minimap-toggle") < at('aria-label="Find and replace"') && at('aria-label="Find and replace"') < at('title="Show Markdown source'));
+  assert.ok(at('title="Show Markdown source') < at('aria-label="Copy and export"') && at('aria-label="Copy and export"') < at('aria-label="Copy Markdown"'));
+  // editing side: history, block + lists, text marks, font / size / colour, insert
+  const order = ['aria-label="History"', 'aria-label="Block type and lists"', 'aria-label="Text formatting"', 'aria-label="Font, size and color"', 'aria-label="Insert"'].map(at);
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
+  assert.ok(at('aria-label="Insert"') < view, "editing tools come before the view / export tools");
+});

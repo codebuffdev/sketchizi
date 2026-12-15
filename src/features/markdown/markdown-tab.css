@@ -188,23 +188,42 @@
 
 /* ---- bottom bar ---- */
 .mdt-bar {
-  flex: none; position: relative; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px;
-  padding: 5px 12px; border-top: 1px solid var(--mdt-border); background: var(--mdt-surface); color: var(--mdt-text-2); font-size: 11.5px;
+  flex: none; position: relative; z-index: 5; display: flex; flex-direction: column; align-items: stretch;
+  border-top: 1px solid var(--mdt-border); background: var(--mdt-surface); color: var(--mdt-text-2); font-size: 11.5px;
 }
-.mdt-bar-tools { flex: 1 1 auto; min-width: 0; }
-.mdt-bar-meta { display: flex; align-items: center; gap: 14px; margin-left: auto; white-space: nowrap; }
+/* tier 1: tools. Editing on the left (history, block, text, style, insert); the page, copy / export and focus on the right. */
+.mdt-bar-main { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 14px 6px; }
+.mdt-bar-tools { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.mdt-bar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+/* a cluster is one idea: its buttons sit in a soft pill so related tools read as a unit (replaces the hairline separators) */
+.mdt-cluster {
+  display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 11px;
+  background: color-mix(in srgb, var(--mdt-text) 5%, transparent); border: 1px solid var(--mdt-border);
+}
+.mdt-cluster .mdt-btn { height: 28px; min-width: 28px; border-radius: 8px; }
+.mdt-cluster .mdt-btn-text { padding: 0 9px; }
+.mdt-cluster .mdt-menu-wrap { margin-right: 0; }
+/* tier 2: a slim status strip, so the counts never fight the tools for room */
+.mdt-bar-foot { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 3px 14px 6px; font-size: 11px; line-height: 16px; }
+.mdt-bar-meta { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+.mdt-bar-meta span + span::before { content: "·"; margin-right: 12px; opacity: 0.55; }
+.mdt-bar-meta .mdt-toast::before { content: none; }
+.mdt-saved { white-space: nowrap; opacity: 0.85; }
+.mdt-saved::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: #34d399; vertical-align: 1px; }
 .mdt-toast { color: var(--mdt-accent); font-weight: 600; }
 .mdt-btn-color { gap: 1px; padding: 0 4px; }
 
 @media (max-width: 820px) {
-  .mdt-outline, .mdt-minimap, .mdt-minimap-btn { display: none; }
+  .mdt-outline, .mdt-minimap, .mdt-minimap-btn, .mdt-outline-btn { display: none; }
   .mdt-seg button span { display: none; }
   .mdt-body { flex-direction: column; }
   .mdt-pane + .mdt-pane { border-left: 0; border-top: 1px solid var(--mdt-border); }
   .mdt-paper { font-size: var(--mdt-fs, 16px); }
   .mdt-bar-optional { display: none; }
-  .mdt-bar { gap: 2px 8px; padding: 4px 8px; }
-  .mdt-bar-meta { width: 100%; justify-content: space-between; gap: 8px; }
+  .mdt-bar-main { gap: 6px 8px; padding: 6px 8px 4px; }
+  .mdt-bar-tools, .mdt-bar-right { gap: 6px; }
+  .mdt-bar-right { margin-left: 0; }
+  .mdt-bar-foot { padding: 2px 8px 5px; gap: 8px; }
 }
 @media print {
   .mdt-minimap, .mdt-bar, .mdt-outline, .mdt-source-pane, .mdt-status { display: none !important; }

@@ -96,7 +96,7 @@ test("MarkdownTab mounts the minimap inside the editor area and puts its toggle 
   const css = await read("../src/features/markdown/markdown-tab.css");
   assert.ok(tab.indexOf('className="mdt-editor-wrap"') < tab.indexOf("<MarkdownMinimap "), "minimap sits inside the editor wrapper");
   assert.match(tab, /data-testid="markdown-minimap-toggle"/);
-  assert.ok(tab.indexOf("markdown-minimap-toggle") > tab.indexOf('className="mdt-bar-meta"'), "toggle sits after the word count / saved status");
+  assert.ok(tab.indexOf("markdown-minimap-toggle") > tab.indexOf("mdt-outline-btn"), "toggle sits right after the outline toggle, in the View cluster");
   assert.ok(tab.indexOf("markdown-minimap-toggle") < tab.indexOf("mdt-zen-btn"), "toggle sits before the focus button");
   assert.match(css, /\.mdt-root\.has-minimap \.mdt-editor \{ scrollbar-width: none; \}/, "the minimap replaces the native scrollbar");
   assert.doesNotMatch(css, /\.mdt-minimap \{[^}]*border-left/, "no divider: it belongs to the editor");

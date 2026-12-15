@@ -55,6 +55,7 @@ const ICONS = {
   minimap: <><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><path d="M14.5 4.5v15M17.5 8.5h0M17.5 11.5h0M17.5 14.5h0" /></>,
   download: <><path d="M12 4v11M8 11l4 4 4-4" /><path d="M5 19h14" /></>,
   copy: <><rect x="8.5" y="8.5" width="11" height="11" rx="2" /><path d="M5.5 15.5v-9a2 2 0 0 1 2-2h9" /></>,
+  codeBlock: <><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><path d="m10 10-2.5 2 2.5 2M14 10l2.5 2-2.5 2" /></>,
   fileCode: <><path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-10z" /><path d="M14 3.5v5h5" /></>,
   undo: <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />,
   redo: <path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" />,
@@ -1982,138 +1983,149 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
       )}
       {isZen && <div key="zen-hint" className="mdt-zen-hint" role="status">Focus mode · press Esc or Alt+Z to exit</div>}
       <div className="mdt-bar mdt-status" role="toolbar" aria-label="Markdown formatting">
-        <div className="mdt-group mdt-bar-tools">
-          {mode === "edit" ? (
-            <>
-              <div className="mdt-menu-wrap" data-mdt-menu>
-                <button type="button" className="mdt-btn mdt-btn-text" onMouseDown={keepSelection} onClick={() => { setColorMenu(false); setFontMenu(false); setSizeMenu(false); setMenu((v) => !v); }} aria-haspopup="menu" aria-expanded={menu} title="Turn into…">
-                  <span>{activeLabel}</span><Icon size={12}>{ICONS.chevron}</Icon>
-                </button>
-                {menu && (
-                  <div className="mdt-menu" role="menu">
-                    {BLOCK_TYPES.map((t) => (
-                      <button key={t.id} type="button" role="menuitem" onMouseDown={keepSelection} onClick={() => convertActive(t.spec)}>
-                        <span>{t.label}</span><kbd>{t.hint}</kbd>
-                      </button>
-                    ))}
+        <div className="mdt-bar-main">
+          <div className="mdt-bar-tools">
+            {mode === "edit" ? (
+              <>
+                {/* editing, left to right: history -> what the block is -> how the text looks -> what to insert */}
+                <div className="mdt-cluster" role="group" aria-label="History">
+                  <button type="button" className="mdt-btn" title="Undo (Ctrl/Cmd+Z)" aria-label="Undo" onMouseDown={keepSelection} onClick={undo}><Icon>{ICONS.undo}</Icon></button>
+                  <button type="button" className="mdt-btn" title="Redo (Ctrl/Cmd+Shift+Z)" aria-label="Redo" onMouseDown={keepSelection} onClick={redo}><Icon>{ICONS.redo}</Icon></button>
+                </div>
+                <div className="mdt-cluster" role="group" aria-label="Block type and lists">
+                  <div className="mdt-menu-wrap" data-mdt-menu>
+                    <button type="button" className="mdt-btn mdt-btn-text" onMouseDown={keepSelection} onClick={() => { setColorMenu(false); setFontMenu(false); setSizeMenu(false); setMenu((v) => !v); }} aria-haspopup="menu" aria-expanded={menu} title="Turn into…">
+                      <span>{activeLabel}</span><Icon size={12}>{ICONS.chevron}</Icon>
+                    </button>
+                    {menu && (
+                      <div className="mdt-menu" role="menu">
+                        {BLOCK_TYPES.map((t) => (
+                          <button key={t.id} type="button" role="menuitem" onMouseDown={keepSelection} onClick={() => convertActive(t.spec)}>
+                            <span>{t.label}</span><kbd>{t.hint}</kbd>
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-              <span className="mdt-sep" aria-hidden="true" />
-              {tools.map((tool) => (
-                <button key={tool.id} type="button" className="mdt-btn" title={tool.label} aria-label={tool.label} onMouseDown={keepSelection} onClick={() => format(tool.id)}><Icon>{tool.icon}</Icon></button>
-              ))}
-              <span className="mdt-sep" aria-hidden="true" />
-              {LIST_TOOLS.map((tool) => {
-                const on = isSameList(activeBlock, tool.spec);
-                return <button key={tool.id} type="button" className={`mdt-btn${on ? " is-on" : ""}`} title={tool.label} aria-label={tool.label} aria-pressed={on} data-testid={`markdown-list-${tool.id}`} onMouseDown={keepSelection} onClick={() => convertActive(tool.spec)}><Icon>{tool.icon}</Icon></button>;
-              })}
-              <span className="mdt-sep" aria-hidden="true" />
-              <div className="mdt-menu-wrap" data-mdt-menu>
-                <button type="button" className="mdt-btn mdt-btn-text mdt-btn-font" onMouseDown={keepSelection} onClick={() => { setMenu(false); setColorMenu(false); setSizeMenu(false); setFontMenu((v) => !v); }} aria-haspopup="menu" aria-expanded={fontMenu} title="Font" aria-label="Font">
-                  <span className="mdt-font-aa">Aa</span><Icon size={11}>{ICONS.chevron}</Icon>
-                </button>
-                {fontMenu && (
-                  <div className="mdt-menu mdt-font-menu" role="menu" aria-label="Fonts">
-                    <button type="button" role="menuitem" onMouseDown={keepSelection} onClick={() => applyColor({ ff: "default" })}><span>Default</span></button>
-                    {MARKDOWN_FONTS.map((f) => (
-                      <button key={f.id} type="button" role="menuitem" onMouseDown={keepSelection} onClick={() => applyColor({ ff: f.id })}>
-                        <span style={{ fontFamily: f.css }}>{f.label}</span>{typingFont === f.id && <i className="mdt-font-check" aria-hidden="true">✓</i>}
-                      </button>
-                    ))}
+                  {LIST_TOOLS.map((tool) => {
+                    const on = isSameList(activeBlock, tool.spec);
+                    return <button key={tool.id} type="button" className={`mdt-btn${on ? " is-on" : ""}`} title={tool.label} aria-label={tool.label} aria-pressed={on} data-testid={`markdown-list-${tool.id}`} onMouseDown={keepSelection} onClick={() => convertActive(tool.spec)}><Icon>{tool.icon}</Icon></button>;
+                  })}
+                </div>
+                <div className="mdt-cluster" role="group" aria-label="Text formatting">
+                  {tools.map((tool) => (
+                    <button key={tool.id} type="button" className="mdt-btn" title={tool.label} aria-label={tool.label} onMouseDown={keepSelection} onClick={() => format(tool.id)}><Icon>{tool.icon}</Icon></button>
+                  ))}
+                </div>
+                <div className="mdt-cluster" role="group" aria-label="Font, size and color">
+                  <div className="mdt-menu-wrap" data-mdt-menu>
+                    <button type="button" className="mdt-btn mdt-btn-text mdt-btn-font" onMouseDown={keepSelection} onClick={() => { setMenu(false); setColorMenu(false); setSizeMenu(false); setFontMenu((v) => !v); }} aria-haspopup="menu" aria-expanded={fontMenu} title="Font" aria-label="Font">
+                      <span className="mdt-font-aa">Aa</span><Icon size={11}>{ICONS.chevron}</Icon>
+                    </button>
+                    {fontMenu && (
+                      <div className="mdt-menu mdt-font-menu" role="menu" aria-label="Fonts">
+                        <button type="button" role="menuitem" onMouseDown={keepSelection} onClick={() => applyColor({ ff: "default" })}><span>Default</span></button>
+                        {MARKDOWN_FONTS.map((f) => (
+                          <button key={f.id} type="button" role="menuitem" onMouseDown={keepSelection} onClick={() => applyColor({ ff: f.id })}>
+                            <span style={{ fontFamily: f.css }}>{f.label}</span>{typingFont === f.id && <i className="mdt-font-check" aria-hidden="true">✓</i>}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-              <div className="mdt-menu-wrap" data-mdt-menu>
-                <button type="button" className={`mdt-btn mdt-btn-text mdt-btn-size${sizeMenu ? " is-on" : ""}`} onClick={() => { setMenu(false); setColorMenu(false); setFontMenu(false); setSizeMenu((v) => !v); }} aria-haspopup="dialog" aria-expanded={sizeMenu} title="Text size (headings scale with it)" aria-label={`Text size, ${fontSize} pixels`}>
-                  <span className="mdt-size-value">{fontSize}</span><Icon size={11}>{ICONS.chevron}</Icon>
-                </button>
-                {sizeMenu && (
-                  <div className="mdt-menu mdt-size-menu" role="dialog" aria-label="Text size">
-                    <div className="mdt-size-title">Text size</div>
-                    <div className="mdt-size-row">
-                      <button type="button" className="mdt-size-step" aria-label="Decrease text size" disabled={fontSize <= MD_FONT_MIN} onClick={() => { setSizeDraft(null); setFontSize(fontSize - 1); }}>−</button>
-                      <input type="number" className="mdt-size-input" aria-label="Text size in pixels" min={MD_FONT_MIN} max={MD_FONT_MAX} value={sizeDraft ?? fontSize} onChange={(e) => { const raw = e.target.value; setSizeDraft(raw); const n = Number(raw); if (raw !== "" && n >= MD_FONT_MIN && n <= MD_FONT_MAX) setFontSize(n); }} onBlur={() => { if (sizeDraft !== null) setFontSize(sizeDraft === "" ? fontSize : sizeDraft); setSizeDraft(null); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } else if (e.key === "Escape") { setSizeDraft(null); setSizeMenu(false); } }} />
-                      <span className="mdt-size-unit">px</span>
-                      <button type="button" className="mdt-size-step" aria-label="Increase text size" disabled={fontSize >= MD_FONT_MAX} onClick={() => { setSizeDraft(null); setFontSize(fontSize + 1); }}>+</button>
-                    </div>
-                    <input type="range" className="mdt-size-range" aria-label="Text size slider" min={MD_FONT_MIN} max={MD_FONT_MAX} step="1" value={fontSize} onChange={(e) => setFontSize(e.target.value)} />
-                    <div className="mdt-size-presets">
-                      {MD_FONT_PRESETS.map((n) => <button key={n} type="button" className={fontSize === n ? "is-on" : ""} onClick={() => setFontSize(n)}>{n}</button>)}
-                    </div>
-                    <div className="mdt-size-scale" aria-hidden="true">
-                      {Object.entries(headingSizes(fontSize)).slice(0, 4).map(([tag, px]) => <span key={tag}><b>{tag.toUpperCase()}</b>{px}</span>)}
-                    </div>
-                    <button type="button" className="mdt-size-reset" disabled={fontSize === MD_FONT_DEFAULT} onClick={() => setFontSize(MD_FONT_DEFAULT)}>Reset to {MD_FONT_DEFAULT}px</button>
+                  <div className="mdt-menu-wrap" data-mdt-menu>
+                    <button type="button" className={`mdt-btn mdt-btn-text mdt-btn-size${sizeMenu ? " is-on" : ""}`} onClick={() => { setMenu(false); setColorMenu(false); setFontMenu(false); setSizeMenu((v) => !v); }} aria-haspopup="dialog" aria-expanded={sizeMenu} title="Text size (headings scale with it)" aria-label={`Text size, ${fontSize} pixels`}>
+                      <span className="mdt-size-value">{fontSize}</span><Icon size={11}>{ICONS.chevron}</Icon>
+                    </button>
+                    {sizeMenu && (
+                      <div className="mdt-menu mdt-size-menu" role="dialog" aria-label="Text size">
+                        <div className="mdt-size-title">Text size</div>
+                        <div className="mdt-size-row">
+                          <button type="button" className="mdt-size-step" aria-label="Decrease text size" disabled={fontSize <= MD_FONT_MIN} onClick={() => { setSizeDraft(null); setFontSize(fontSize - 1); }}>−</button>
+                          <input type="number" className="mdt-size-input" aria-label="Text size in pixels" min={MD_FONT_MIN} max={MD_FONT_MAX} value={sizeDraft ?? fontSize} onChange={(e) => { const raw = e.target.value; setSizeDraft(raw); const n = Number(raw); if (raw !== "" && n >= MD_FONT_MIN && n <= MD_FONT_MAX) setFontSize(n); }} onBlur={() => { if (sizeDraft !== null) setFontSize(sizeDraft === "" ? fontSize : sizeDraft); setSizeDraft(null); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } else if (e.key === "Escape") { setSizeDraft(null); setSizeMenu(false); } }} />
+                          <span className="mdt-size-unit">px</span>
+                          <button type="button" className="mdt-size-step" aria-label="Increase text size" disabled={fontSize >= MD_FONT_MAX} onClick={() => { setSizeDraft(null); setFontSize(fontSize + 1); }}>+</button>
+                        </div>
+                        <input type="range" className="mdt-size-range" aria-label="Text size slider" min={MD_FONT_MIN} max={MD_FONT_MAX} step="1" value={fontSize} onChange={(e) => setFontSize(e.target.value)} />
+                        <div className="mdt-size-presets">
+                          {MD_FONT_PRESETS.map((n) => <button key={n} type="button" className={fontSize === n ? "is-on" : ""} onClick={() => setFontSize(n)}>{n}</button>)}
+                        </div>
+                        <div className="mdt-size-scale" aria-hidden="true">
+                          {Object.entries(headingSizes(fontSize)).slice(0, 4).map(([tag, px]) => <span key={tag}><b>{tag.toUpperCase()}</b>{px}</span>)}
+                        </div>
+                        <button type="button" className="mdt-size-reset" disabled={fontSize === MD_FONT_DEFAULT} onClick={() => setFontSize(MD_FONT_DEFAULT)}>Reset to {MD_FONT_DEFAULT}px</button>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-              <div className="mdt-menu-wrap" data-mdt-menu>
-                <button type="button" className="mdt-btn mdt-btn-color" onMouseDown={keepSelection} onClick={() => { setMenu(false); setFontMenu(false); setSizeMenu(false); setColorMenu((v) => !v); }} aria-haspopup="menu" aria-expanded={colorMenu} title="Text & background color" aria-label="Text and background color">
-                  <Icon>{ICONS.color}</Icon><Icon size={11}>{ICONS.chevron}</Icon>
-                </button>
-                {colorMenu && (
-                  <div className="mdt-menu mdt-color-menu" role="menu" aria-label="Colors">
-                    <div className="mdt-color-title">Text color</div>
-                    {[{ id: "default", label: "Default" }, ...MARKDOWN_COLORS].map((c) => (
-                      <button key={`t-${c.id}`} type="button" role="menuitem" onMouseDown={keepSelection} onClick={() => applyColor({ tc: c.id })}>
-                        <span className="mdt-swatch" data-tc={c.id}>A</span><span>{c.label}</span>
-                      </button>
-                    ))}
-                    <CustomColor kind="tc" onApply={(hex) => applyColor({ tc: hex })} />
-                    <div className="mdt-color-title">Background color</div>
-                    {[{ id: "default", label: "Default" }, ...MARKDOWN_COLORS].map((c) => (
-                      <button key={`b-${c.id}`} type="button" role="menuitem" onMouseDown={keepSelection} onClick={() => applyColor({ bg: c.id })}>
-                        <span className="mdt-swatch" data-bg={c.id}>A</span><span>{c.label}</span>
-                      </button>
-                    ))}
-                    <CustomColor kind="bg" onApply={(hex) => applyColor({ bg: hex })} />
+                  <div className="mdt-menu-wrap" data-mdt-menu>
+                    <button type="button" className="mdt-btn mdt-btn-color" onMouseDown={keepSelection} onClick={() => { setMenu(false); setFontMenu(false); setSizeMenu(false); setColorMenu((v) => !v); }} aria-haspopup="menu" aria-expanded={colorMenu} title="Text & background color" aria-label="Text and background color">
+                      <Icon>{ICONS.color}</Icon><Icon size={11}>{ICONS.chevron}</Icon>
+                    </button>
+                    {colorMenu && (
+                      <div className="mdt-menu mdt-color-menu" role="menu" aria-label="Colors">
+                        <div className="mdt-color-title">Text color</div>
+                        {[{ id: "default", label: "Default" }, ...MARKDOWN_COLORS].map((c) => (
+                          <button key={`t-${c.id}`} type="button" role="menuitem" onMouseDown={keepSelection} onClick={() => applyColor({ tc: c.id })}>
+                            <span className="mdt-swatch" data-tc={c.id}>A</span><span>{c.label}</span>
+                          </button>
+                        ))}
+                        <CustomColor kind="tc" onApply={(hex) => applyColor({ tc: hex })} />
+                        <div className="mdt-color-title">Background color</div>
+                        {[{ id: "default", label: "Default" }, ...MARKDOWN_COLORS].map((c) => (
+                          <button key={`b-${c.id}`} type="button" role="menuitem" onMouseDown={keepSelection} onClick={() => applyColor({ bg: c.id })}>
+                            <span className="mdt-swatch" data-bg={c.id}>A</span><span>{c.label}</span>
+                          </button>
+                        ))}
+                        <CustomColor kind="bg" onApply={(hex) => applyColor({ bg: hex })} />
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-              <span className="mdt-sep" aria-hidden="true" />
-              <button type="button" className="mdt-btn" title="Insert image" aria-label="Insert image" onMouseDown={keepSelection} onClick={() => setImageDialog({ replaceId: null, error: "" })}><Icon>{ICONS.image}</Icon></button>
-              <button type="button" className="mdt-btn" title="Insert table" aria-label="Insert table" onMouseDown={keepSelection} onClick={() => insertSpec({ type: "table" })}><Icon>{ICONS.table}</Icon></button>
-              <button type="button" className="mdt-btn" title="Insert code block" aria-label="Insert code block" onMouseDown={keepSelection} onClick={() => insertSpec({ type: "code", lang: "" })}><Icon>{ICONS.fileCode}</Icon></button>
-              <button type="button" className="mdt-btn" title="Insert divider" aria-label="Insert divider" onMouseDown={keepSelection} onClick={() => insertSpec({ type: "hr" })}><Icon>{ICONS.hr}</Icon></button>
-              <span className="mdt-sep" aria-hidden="true" />
-              <button type="button" className="mdt-btn" title="Undo (Ctrl/Cmd+Z)" aria-label="Undo" onMouseDown={keepSelection} onClick={undo}><Icon>{ICONS.undo}</Icon></button>
-              <button type="button" className="mdt-btn" title="Redo (Ctrl/Cmd+Shift+Z)" aria-label="Redo" onMouseDown={keepSelection} onClick={redo}><Icon>{ICONS.redo}</Icon></button>
-            </>
-          ) : <span className="mdt-hint">Editing raw Markdown</span>}
-        </div>
-        <div className="mdt-group mdt-bar-actions">
-          <button type="button" className={`mdt-btn mdt-btn-text ${mode === "source" ? "is-on" : ""}`} onClick={toggleSource} aria-pressed={mode === "source"} title="Show Markdown source (Ctrl/Cmd+/)">
+                </div>
+                <div className="mdt-cluster" role="group" aria-label="Insert">
+                  <button type="button" className="mdt-btn" title="Insert image" aria-label="Insert image" onMouseDown={keepSelection} onClick={() => setImageDialog({ replaceId: null, error: "" })}><Icon>{ICONS.image}</Icon></button>
+                  <button type="button" className="mdt-btn" title="Insert table" aria-label="Insert table" onMouseDown={keepSelection} onClick={() => insertSpec({ type: "table" })}><Icon>{ICONS.table}</Icon></button>
+                  <button type="button" className="mdt-btn" title="Insert code block" aria-label="Insert code block" onMouseDown={keepSelection} onClick={() => insertSpec({ type: "code", lang: "" })}><Icon>{ICONS.codeBlock}</Icon></button>
+                  <button type="button" className="mdt-btn" title="Insert divider" aria-label="Insert divider" onMouseDown={keepSelection} onClick={() => insertSpec({ type: "hr" })}><Icon>{ICONS.hr}</Icon></button>
+                </div>
+              </>
+            ) : <span className="mdt-hint">Editing raw Markdown</span>}
+          </div>
+          <div className="mdt-bar-right">
+            {/* around the page: panels and search, then the source view, then taking the text elsewhere, then focus */}
+            <div className="mdt-cluster" role="group" aria-label="View">
+              <button type="button" className={`mdt-btn mdt-outline-btn ${outlineOpen ? "is-on" : ""}`} onClick={() => setOutlineOpen((v) => !v)} title="Outline" aria-label="Toggle outline" aria-pressed={outlineOpen}><Icon>{ICONS.outline}</Icon></button>
+              {mode === "edit" && <button type="button" className={`mdt-btn mdt-minimap-btn ${minimapOpen ? "is-on" : ""}`} data-testid="markdown-minimap-toggle" onClick={() => setMinimapOpen((v) => !v)} title="Minimap" aria-label="Toggle minimap" aria-pressed={minimapOpen}><Icon>{ICONS.minimap}</Icon></button>}
+              {mode === "edit" && <button type="button" className={`mdt-btn ${findOpen ? "is-on" : ""}`} onClick={() => (findOpen ? closeFind() : openFind(false))} title="Find and replace (Ctrl/Cmd+F)" aria-label="Find and replace" aria-pressed={findOpen}><Icon>{ICONS.search}</Icon></button>}
+              <button type="button" className={`mdt-btn mdt-btn-text ${mode === "source" ? "is-on" : ""}`} onClick={toggleSource} aria-pressed={mode === "source"} title="Show Markdown source (Ctrl/Cmd+/)">
             <Icon size={14}>{ICONS.source}</Icon><span>Source</span>
           </button>
-          {mode === "edit" && <button type="button" className={`mdt-btn ${findOpen ? "is-on" : ""}`} onClick={() => (findOpen ? closeFind() : openFind(false))} title="Find and replace (Ctrl/Cmd+F)" aria-label="Find and replace" aria-pressed={findOpen}><Icon>{ICONS.search}</Icon></button>}
-          <button type="button" className={`mdt-btn ${outlineOpen ? "is-on" : ""}`} onClick={() => setOutlineOpen((v) => !v)} title="Outline" aria-label="Toggle outline" aria-pressed={outlineOpen}><Icon>{ICONS.outline}</Icon></button>
-          <button type="button" className="mdt-btn" onClick={() => copyText("Markdown", fullText())} title="Copy Markdown" aria-label="Copy Markdown"><Icon>{ICONS.copy}</Icon></button>
-          <button type="button" className="mdt-btn" onClick={() => downloadText(markdownFileName(docRef.current.title), fullText(), "text/markdown")} title="Download .md" aria-label="Download Markdown file"><Icon>{ICONS.download}</Icon></button>
-          <button type="button" className="mdt-btn mdt-btn-text" onClick={() => downloadText(markdownFileName(docRef.current.title).replace(/\.md$/, ".html"), markdownToHtmlDocument(docRef.current.title, fullText(), fontSize), "text/html")} title="Export as HTML">HTML</button>
+            </div>
+            <div className="mdt-cluster" role="group" aria-label="Copy and export">
+              <button type="button" className="mdt-btn" onClick={() => copyText("Markdown", fullText())} title="Copy Markdown" aria-label="Copy Markdown"><Icon>{ICONS.copy}</Icon></button>
+              <button type="button" className="mdt-btn" onClick={() => downloadText(markdownFileName(docRef.current.title), fullText(), "text/markdown")} title="Download .md" aria-label="Download Markdown file"><Icon>{ICONS.download}</Icon></button>
+              <button type="button" className="mdt-btn mdt-btn-text" onClick={() => downloadText(markdownFileName(docRef.current.title).replace(/\.md$/, ".html"), markdownToHtmlDocument(docRef.current.title, fullText(), fontSize), "text/html")} title="Export as HTML">HTML</button>
+            </div>
+            {(isZen && onToggleAi) || onToggleZen ? (
+              <div className="mdt-cluster" role="group" aria-label="Focus">
+                {isZen && onToggleAi && (
+                  <button type="button" className={`mdt-btn mdt-ai-btn ${aiOpen ? "is-on" : ""}`} onClick={onToggleAi} title="AI Assistant (Alt+A)" aria-label="AI Assistant" aria-expanded={aiOpen} aria-keyshortcuts="Alt+A"><Icon>{ICONS.sparkle}</Icon></button>
+                )}
+                {onToggleZen && (
+                  <button type="button" className={`mdt-btn mdt-zen-btn ${isZen ? "is-on" : ""}`} onClick={onToggleZen} title={isZen ? "Exit focus mode (Alt+Z)" : "Focus mode (Alt+Z)"} aria-label={isZen ? "Exit focus mode" : "Focus mode"} aria-pressed={isZen}><Icon>{ICONS.focus}</Icon></button>
+                )}
+              </div>
+            ) : null}
+          </div>
         </div>
-        <div className="mdt-bar-meta" role="status">
-          <span>{stats.words.toLocaleString()} words</span>
-          <span className="mdt-bar-optional">{stats.characters.toLocaleString()} characters</span>
-          {stats.readingMinutes > 0 && <span className="mdt-bar-optional">{stats.readingMinutes} min read</span>}
-          {toast && <span className="mdt-toast">{toast}</span>}
-          <span>Saved on {storageLabel}</span>
+        <div className="mdt-bar-foot">
+          <div className="mdt-bar-meta" role="status">
+            <span>{stats.words.toLocaleString()} words</span>
+            <span className="mdt-bar-optional">{stats.characters.toLocaleString()} characters</span>
+            {stats.readingMinutes > 0 && <span className="mdt-bar-optional">{stats.readingMinutes} min read</span>}
+            {toast && <span className="mdt-toast">{toast}</span>}
+          </div>
+          <span className="mdt-saved">Saved on {storageLabel}</span>
         </div>
-        {mode === "edit" && (
-          <button
-            type="button" className={`mdt-btn mdt-minimap-btn ${minimapOpen ? "is-on" : ""}`} data-testid="markdown-minimap-toggle"
-            onClick={() => setMinimapOpen((v) => !v)} title="Minimap" aria-label="Toggle minimap" aria-pressed={minimapOpen}
-          ><Icon>{ICONS.minimap}</Icon></button>
-        )}
-        {isZen && onToggleAi && (
-          <button type="button" className={`mdt-btn mdt-ai-btn ${aiOpen ? "is-on" : ""}`} onClick={onToggleAi} title="AI Assistant (Alt+A)" aria-label="AI Assistant" aria-expanded={aiOpen} aria-keyshortcuts="Alt+A"><Icon>{ICONS.sparkle}</Icon></button>
-        )}
-        {onToggleZen && (
-          <>
-            <span className="mdt-sep" aria-hidden="true" />
-            <button type="button" className={`mdt-btn mdt-zen-btn ${isZen ? "is-on" : ""}`} onClick={onToggleZen} title={isZen ? "Exit focus mode (Alt+Z)" : "Focus mode (Alt+Z)"} aria-label={isZen ? "Exit focus mode" : "Focus mode"} aria-pressed={isZen}><Icon>{ICONS.focus}</Icon></button>
-          </>
-        )}
       </div>
     </div>
   );
