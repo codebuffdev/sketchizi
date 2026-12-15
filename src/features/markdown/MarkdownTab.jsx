@@ -1742,6 +1742,23 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
       window.removeEventListener("resize", schedule);
     };
   }, [showOutline, mode, outline, registry]);
+  // Keep the editor pinned to its frame. Focusing or revealing an element can scroll the app's outer overflow:hidden
+  // containers (the canvas region, .app, body) by the title-bar height, which lifts the whole editor and leaves an empty
+  // band under the bottom bar. Only the page area (.mdt-editor) is meant to scroll, so put every ancestor back at 0.
+  useEffect(() => {
+    const root = mdtRootRef.current;
+    if (!root) return undefined;
+    const ancestors = [];
+    for (let el = root.parentElement; el; el = el.parentElement) ancestors.push(el);
+    const reset = (el) => { if (el.scrollTop || el.scrollLeft) { el.scrollTop = 0; el.scrollLeft = 0; } };
+    const listeners = ancestors.map((el) => {
+      const onScroll = () => reset(el);
+      el.addEventListener("scroll", onScroll, { passive: true });
+      reset(el);
+      return [el, onScroll];
+    });
+    return () => listeners.forEach(([el, onScroll]) => el.removeEventListener("scroll", onScroll));
+  }, []);
   const activeBlock = blocks.find((b) => b.id === activeId);
   const activeLabel = activeBlock ? (BLOCK_TYPES.find((t) => {
     const s = t.spec;
