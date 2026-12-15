@@ -30,6 +30,8 @@ import { detectPastedCode, fenceCode, inlineCodeHtml } from "./pasteCode.js";
 import { MD_FONT_DEFAULT, MD_FONT_MAX, MD_FONT_MIN, MD_FONT_PRESETS, clampFontSize, headingSizes, loadFontSize, saveFontSize } from "./fontSize.js";
 import { applyInlineLink } from "./inlineEditing.js";
 import { markdownToNotion, markdownToNotionHtml } from "./notionExport.js";
+import NotionPublishDialog, { takePendingPublish } from "../notion/NotionPublishDialog.jsx";
+import { takeNotionOAuthResult } from "../notion/NotionIntegrationSettings.jsx";
 import DiagramView from "../links/DiagramView.jsx";
 import { collectDiagramCodes, diagramHtml, hasPicture, isDiagramBlock } from "../links/diagramExport.js";
 import { resolveDiagramPictures, svgToPngDataUri } from "../links/diagramPicture.js";
@@ -622,7 +624,7 @@ const isNativeField = (el) => el instanceof Element && (el.tagName === "INPUT" |
 /** Where focus should land when entering a block from above (start) or below (end). Tables are focused cell by cell. */
 const entryKey = (b, atEnd) => (b.type === "table" ? `${b.id}:${atEnd ? b.rows.length - 1 : -1}:0` : b.id);
 
-function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStatus = null, doc: docProp, active = true, isDarkTheme = true, storageLabel = "This device", onChange, isZen = false, onToggleZen = null, aiOpen = false, onToggleAi = null }) {
+function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStatus = null, doc: docProp, active = true, isDarkTheme = true, storageLabel = "This device", storageMode = "local", onChange, isZen = false, onToggleZen = null, aiOpen = false, onToggleAi = null }) {
   // Embedded pictures are long data: URLs; the Source view shows short tokens for them (see markdownImages.js).
   const imgStore = useRef(new Map()).current;
   const [init] = useState(() => {
@@ -646,6 +648,12 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const [menu, setMenu] = useState(false);
   const [slash, setSlash] = useState(null);
   const [toast, setToast] = useState("");
+  // Write in Notion: null = closed; { resume } reopens it after a Notion authorization round trip.
+  const [notionDialog, setNotionDialog] = useState(() => {
+    const pending = tabId ? takePendingPublish(tabId) : null;
+    if (!pending) return null;
+    return { resume: { jobId: pending.jobId || "", message: takeNotionOAuthResult(null) } };
+  });
   const [colorMenu, setColorMenu] = useState(false);
   const [fontMenu, setFontMenu] = useState(false);
   const [sizeMenu, setSizeMenu] = useState(false);
@@ -2171,7 +2179,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
               <button type="button" className="mdt-btn" onClick={() => copyText("Markdown", fullText())} title="Copy Markdown" aria-label="Copy Markdown"><Icon>{ICONS.copy}</Icon></button>
               <button type="button" className="mdt-btn" onClick={() => downloadText(markdownFileName(docRef.current.title), fullText(), "text/markdown")} title="Download .md" aria-label="Download Markdown file"><Icon>{ICONS.download}</Icon></button>
               <button type="button" className="mdt-btn mdt-btn-text" onClick={exportHtml} title="Export as HTML">HTML</button>
-              <button type="button" className="mdt-btn mdt-btn-text" data-testid="markdown-export-notion" onClick={copyForNotion} title="Copy as a Notion page: paste it into any Notion page" aria-label="Copy for Notion">Notion</button>
+              <button type="button" className="mdt-btn mdt-btn-text" data-testid="markdown-export-notion" onClick={() => setNotionDialog({ resume: null })} title="Write in Notion: publish this document and its diagrams to a Notion page" aria-label="Write in Notion">Notion</button>
             </div>
             {(isZen && onToggleAi) || onToggleZen ? (
               <div className="mdt-cluster mdt-cluster-focus" role="group" aria-label="Focus">
@@ -2195,6 +2203,18 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
           <span className="mdt-saved">Saved on {storageLabel}</span>
         </div>
       </div>
+      {notionDialog && (
+        <NotionPublishDialog
+          tabId={tabId}
+          title={docRef.current.title}
+          getMarkdown={fullText}
+          isDarkTheme={isDarkTheme}
+          storageMode={storageMode}
+          resume={notionDialog.resume}
+          onCopyFallback={copyForNotion}
+          onClose={() => setNotionDialog(null)}
+        />
+      )}
     </div>
   );
 }

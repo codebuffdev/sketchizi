@@ -1,0 +1,42 @@
+# Write in Notion (frontend)
+
+Publishes a Markdown document and selected canvases to Notion pages through the Sketchizi backend. Architecture, API
+contract, environment variables, Notion OAuth setup and deployment are documented in the backend repository
+(`NOTION_INTEGRATION.md`).
+
+## Entry points
+
+- **Account menu → Integrations → Notion**: `src/features/notion/NotionIntegrationSettings.jsx`
+- **Markdown tab → Notion** (button labelled "Write in Notion"): `src/features/notion/NotionPublishDialog.jsx`. This replaces the
+  clipboard copy as the primary Notion action. "Copy for pasting into Notion" is still offered inside the dialog
+  when Notion is not connected.
+
+## Files
+
+| File | Role |
+|---|---|
+| `functions/api/notion/[[path]].js` | Pages gateway to the backend: same-origin and CSRF checks for writes, JSON or raw image bodies only, OAuth redirects passed through, never cached |
+| `src/features/notion/notionClient.js` | API client (session cookie and CSRF; never sees Notion tokens) |
+| `src/features/notion/notionSnapshot.js` | Pure snapshot builder: document identity, canvas candidates and order, picture extraction, Markdown rewriting, sizes |
+| `NotionPublishDialog.jsx` | Destination → Content → Preview → Publish flow, reconnect and resume |
+| `NotionDestinationPicker.jsx` | Search, recent pages, parent context, pagination |
+| `NotionCanvasSelector.jsx`, `NotionImageWarnings.jsx` | Canvas selection with sizes; explicit "continue without oversized images" |
+| `NotionPublishPreview.jsx` | Renders the server-stored snapshot and its compatibility warnings |
+| `NotionPublishProgress.jsx` | Job polling, retry, resume, recreate section, reconnect |
+| `NotionPublishedDestinations.jsx`, `NotionPublishingHistory.jsx` | Linked pages (Open, Update, History, Remove link) and history |
+| `NotionConnectionStatus.jsx`, `NotionDialogShell.jsx`, `notion.css` | Shared UI |
+
+Small edits elsewhere:
+
+- `MarkdownTab.jsx`: the Notion button opens the dialog; adds the `storageMode` prop.
+- `App.jsx`: passes `storageMode`; handles `?sketchiziTab=<id>` deep links from Notion; archives Notion links when a
+  document is deleted.
+- `useWorkspaceTabs.js`: archives Notion links when a closed tab is permanently removed.
+- `AuthenticationControl.jsx`: adds the Integrations → Notion entry.
+- `public/service-worker.js`: `/api/notion` bypasses the service worker, like `/api/auth` and `/api/workspace`.
+
+## Tests
+
+- `npm run test:notion`: snapshot builder, gateway, client and UI render tests (also part of `npm run test:all`).
+- `PW_CHANNEL=chrome npx --prefix e2e playwright test -c e2e/playwright.config.js e2e/notion-publish.spec.js`: browser
+  flows with the backend mocked at the network layer.

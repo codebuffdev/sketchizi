@@ -61,8 +61,9 @@ self.addEventListener("fetch", (event) => {
 
   // Personalized APIs must always reach the network. Never cache sessions,
   // CSRF tokens, workspace projects/diagrams, AI responses, or diagram context.
+  // Notion: OAuth connect/callback are top-level navigations that must reach the backend, never the app shell.
   if (url.origin === self.location.origin && [
-    "/api/auth", "/api/ai", "/api/workspace",
+    "/api/auth", "/api/ai", "/api/workspace", "/api/notion",
   ].some((prefix) => url.pathname === prefix || url.pathname.startsWith(prefix + "/"))) return;
 
   if (url.origin === self.location.origin && url.pathname === LOCAL_ICON_PATH) {

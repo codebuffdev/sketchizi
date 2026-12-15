@@ -28,6 +28,7 @@ import { createFramesScaffold } from "../features/frames/frameElements.js";
 import { createBoard as createThinkingBoard } from "../features/thinking/thinkingModel.js";
 import { createMarkdownDoc } from "../features/markdown/markdownDocModel.js";
 import { orderTabsByPin, togglePinTab, PIN_LIMIT_MESSAGE } from "../features/workspace/tabPinning.js";
+import { archiveDeletedDocument } from "../features/notion/notionClient.js";
 
 /**
  * Tab & workspace lifecycle, phase 2: everything that acts on the open canvas tabs.
@@ -720,12 +721,17 @@ export function useWorkspaceTabs({
   }, [captureCanvasTabSnapshot, persistCanvasTabs, showToast, switchCanvasTab]);
 
   const deleteClosedTab = useCallback((closedId) => {
+    const removed = closedTabsRef.current.find((item) => item?.closedId === closedId);
     commitClosedTabs(removeClosedTab(closedTabsRef.current, closedId));
+    // Permanently deleted: archive its Notion publishing links (Notion pages are never deleted).
+    if (removed?.originalId) archiveDeletedDocument(`local:${removed.originalId}`);
   }, [commitClosedTabs]);
 
   const clearClosedTabs = useCallback(() => {
     dismissClosedTabToast();
+    const removed = closedTabsRef.current;
     commitClosedTabs([]);
+    for (const item of removed) if (item?.originalId) archiveDeletedDocument(`local:${item.originalId}`);
   }, [commitClosedTabs, dismissClosedTabToast]);
 
   useEffect(() => {

@@ -58,10 +58,13 @@ test("empty page gives an empty string", () => {
   assert.deepEqual(markdownToNotion(""), { markdown: "", skippedImages: 0 });
 });
 
-test("the Notion button is wired in the Markdown tab next to HTML", () => {
+test("the Notion button is wired in the Markdown tab next to HTML and opens Write in Notion", () => {
   const src = readFileSync(new URL("../src/features/markdown/MarkdownTab.jsx", import.meta.url), "utf8");
   assert.match(src, /import \{ markdownToNotion, markdownToNotionHtml \} from "\.\/notionExport\.js"/);
-  assert.match(src, /data-testid="markdown-export-notion"[^>]*onClick=\{copyForNotion\}/);
+  // Direct publishing is the primary action; the clipboard copy is only offered inside the dialog as a fallback.
+  assert.match(src, /data-testid="markdown-export-notion"[^>]*onClick=\{\(\) => setNotionDialog\(\{ resume: null \}\)\}[^>]*aria-label="Write in Notion"/);
+  assert.doesNotMatch(src, /data-testid="markdown-export-notion"[^>]*onClick=\{copyForNotion\}/);
+  assert.match(src, /onCopyFallback=\{copyForNotion\}/);
   assert.ok(src.indexOf('title="Export as HTML"') < src.indexOf('data-testid="markdown-export-notion"'));
 });
 

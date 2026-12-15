@@ -105,6 +105,7 @@ import { getLocalDateString } from "./features/canvas/canvasStartDate.js";
 import { chapterActivityStore, createSceneObserver } from "./features/canvas/chapterActivity.js";
 import { attachWelcomeIngestGuard, elementsAddedSince } from "./features/canvas/welcomeSurfaceGuard.js";
 import { deleteDocument } from "./persistence.js";
+import { archiveDeletedDocument } from "./features/notion/notionClient.js";
 import "./styles/canvas-tabs.css";
 import "./styles/canvas-tabs-dock.css";
 import "./styles/contextual-dock-polish.css";
@@ -657,6 +658,8 @@ function App() {
         nextTab.snapshot.elements.some(element => element?.type === "frame" && element.customData?.sketchiziPage && !element.isDeleted);
       const needsFreshCanvas = tabsBeforeClose.length <= 1;
       await deleteDocument(activeTab.id);
+      // Deleting a document never deletes its Notion pages: only its publishing links are archived.
+      archiveDeletedDocument(`local:${activeTab.id}`);
       if (needsFreshCanvas) createCanvasTab({ name: "Canvas 1" });
       performCloseCanvasTab(activeTab.id, { keepDraft: false });
       if (needsFreshCanvas || !nextTabHasPages) {
@@ -2138,6 +2141,21 @@ function App() {
     if (status === "ok") revealPart(parsed.tabId, parsed.part);
   }, [canvasTabs, linkStatusFor, revealPart, selectWorkspaceTab, showToast, splitOpen, isMarkdownTabActive]);
 
+  // "Edit in Sketchizi" links published to Notion: ?sketchiziTab=<id> opens that document's tab in this browser.
+  useEffect(() => {
+    if (!canvasTabsReady) return;
+    const url = new URL(window.location.href);
+    const linkedTabId = url.searchParams.get("sketchiziTab");
+    const fromMarker = url.searchParams.has("notionManaged");
+    if (!linkedTabId && !fromMarker) return;
+    url.searchParams.delete("sketchiziTab");
+    if (fromMarker) { url.searchParams.delete("notionManaged"); url.searchParams.delete("target"); }
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    if (!linkedTabId || !/^[A-Za-z0-9_-]{1,200}$/.test(linkedTabId)) return;
+    if (canvasTabs.some((tab) => tab.id === linkedTabId)) openSketchiziLink(`sketchizi://tab/${linkedTabId}`);
+    else showToast("That document is stored in another browser. Open it there, or keep it in Cloud Workspace to open it anywhere.", "error");
+  }, [canvasTabsReady]); // eslint-disable-line react-hooks/exhaustive-deps -- once, after the tabs are restored
+
   const addLinkToElement = useCallback((elementId, address) => {
     const api = apiRef.current;
     if (!api) return false;
@@ -2683,6 +2701,7 @@ function App() {
               active={!startupChooserOpen}
               isDarkTheme={isDarkTheme}
               storageLabel={activeStorageMode === "custom_postgres" ? "Postgres" : activeStorageMode === "cloud" ? "Cloud" : "This device"}
+              storageMode={activeStorageMode}
               onChange={(doc) => updateMarkdownDoc(activeMarkdownTab.id, doc)}
               isZen={isZenMode}
               onToggleZen={toggleZenMode}
