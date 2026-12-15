@@ -1,0 +1,70 @@
+// Browser side of diagram export: find or draw the picture for an embed, and turn it into a PNG.
+// Best source first: the open canvas tab (freshest), then the copy saved in the document, then the archived tab
+// ("recently closed"), then this browser's last-drawn cache. Static embeds only ever use their saved copy.
+
+import { parseLinkAddress } from "./linkAddress.js";
+import { STATIC_ADDRESS, parseEmbedCode } from "./embedPayload.js";
+import { loadEmbedSnapshot } from "./diagramEmbedCache.js";
+import { svgForViewing, svgSize } from "./embedToCanvas.js";
+
+const PADDING = 12;
+const storageOrNull = () => { try { return window.localStorage; } catch { return null; } };
+
+/** SVG text of a tab (or one frame of it). Keeps its real width and height, unlike the on-screen embed. */
+export async function renderTabSvg(tab, partId = null) {
+  const elements = (tab?.snapshot?.elements ?? []).filter((e) => e && !e.isDeleted);
+  const frame = partId ? elements.find((e) => e.id === partId && e.type === "frame") : null;
+  if (!elements.length) return "";
+  const { exportToSvg } = await import("@excalidraw/excalidraw");
+  const state = tab.snapshot?.appState ?? {};
+  const svg = await exportToSvg({
+    elements, files: tab.snapshot?.files ?? {}, exportPadding: PADDING,
+    appState: { exportBackground: true, exportEmbedScene: true, viewBackgroundColor: state.viewBackgroundColor || "#ffffff", exportWithDarkMode: state.theme === "dark" },
+    ...(frame ? { exportingFrame: frame } : {}),
+  });
+  return svg.outerHTML;
+}
+
+/** `{ svg, name } | null` for one embed fence body. Never throws. */
+export async function pictureForEmbed(code, host) {
+  const { address, snapshot } = parseEmbedCode(code);
+  if (address === STATIC_ADDRESS) return snapshot ? { svg: snapshot.svg, name: snapshot.name } : null;
+  const parsed = parseLinkAddress(address);
+  const partId = parsed?.part?.kind === "el" ? parsed.part.id : null;
+  const liveTab = host?.getTabs?.().find((t) => t.id === parsed?.tabId) ?? null;
+  const closed = !liveTab ? host?.getClosedTab?.(parsed?.tabId) ?? null : null;
+  const tab = liveTab ?? (closed ? { id: parsed.tabId, name: closed.name, snapshot: closed.snapshot } : null);
+  if (tab) {
+    try {
+      const svg = await renderTabSvg(tab, partId);
+      if (svg) return { svg, name: tab.name || snapshot?.name || "" };
+    } catch { /* fall back to a saved copy */ }
+  }
+  if (snapshot) return { svg: snapshot.svg, name: snapshot.name };
+  const cached = loadEmbedSnapshot(storageOrNull(), address);
+  return cached ? { svg: cached.svg, name: cached.name } : null;
+}
+
+/** Resolves every embed code to its picture: `Map(code -> { svg, name } | null)`. */
+export async function resolveDiagramPictures(codes, host) {
+  const entries = await Promise.all(codes.map(async (code) => [code, await pictureForEmbed(code, host)]));
+  return new Map(entries);
+}
+
+/** Draws the SVG onto a canvas and returns a PNG Blob (2x for crispness), or null when the browser cannot. */
+export async function svgToPngBlob(svg, scale = 2) {
+  try {
+    const { width, height } = svgSize(svg);
+    const url = URL.createObjectURL(new Blob([svgForViewing(svg)], { type: "image/svg+xml;charset=utf-8" }));
+    try {
+      const img = new Image();
+      await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = url; });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      return await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    } finally { URL.revokeObjectURL(url); }
+  } catch { return null; }
+}

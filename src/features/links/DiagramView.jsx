@@ -33,6 +33,7 @@ export default function DiagramView({ address, highlightId = null, interactive =
   const [, setTick] = useState(0);
   const [drawn, setDrawn] = useState(null); // { bounds: [minX, minY, maxX, maxY], elements }
   const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(true); // true while a picture is being drawn from the canvas (big canvases take a moment)
   const [zoomed, setZoomed] = useState(false);
   const host = getLinkHost();
   const parsed = parseLinkAddress(address);
@@ -52,14 +53,15 @@ export default function DiagramView({ address, highlightId = null, interactive =
   const elements = liveOf(tab);
   const sig = `${source}|${tab?.id}|${partId}|${signature(elements)}|${tab?.snapshot?.appState?.viewBackgroundColor}`;
   useEffect(() => {
-    if (!tab || sig === sigRef.current) return undefined;
+    if (!tab || sig === sigRef.current) { setBusy(false); return undefined; }
     let cancelled = false;
+    setBusy(true);
     const timer = window.setTimeout(async () => {
       try {
         const { exportToSvg, getCommonBounds } = await import("@excalidraw/excalidraw");
         const frame = partId ? elements.find((e) => e.id === partId && e.type === "frame") : null;
         const scope = frame ? [frame] : elements;
-        if (!scope.length) { if (!cancelled) { containerRef.current?.replaceChildren(); setDrawn({ bounds: null, elements: [] }); } return; }
+        if (!scope.length) { if (!cancelled) { containerRef.current?.replaceChildren(); setDrawn({ bounds: null, elements: [] }); setBusy(false); } return; }
         const state = tab.snapshot?.appState ?? {};
         const svg = await exportToSvg({
           elements, files: tab.snapshot?.files ?? {}, exportPadding: PADDING,
@@ -81,7 +83,8 @@ export default function DiagramView({ address, highlightId = null, interactive =
         sigRef.current = sig;
         setFailed(false);
         setDrawn({ bounds: getCommonBounds(scope), elements: scope === elements ? elements : elements });
-      } catch { if (!cancelled) setFailed(true); }
+        setBusy(false);
+      } catch { if (!cancelled) { setFailed(true); setBusy(false); } }
     }, 150);
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -152,7 +155,13 @@ export default function DiagramView({ address, highlightId = null, interactive =
           {source === "live" && onFreeze && <button type="button" onClick={() => onFreeze(picture)} title="Turn into a static picture that no longer follows the canvas">Freeze</button>}
         </div>
       )}
-      <div ref={containerRef} className="sk-diagram-svg" />
+      <div ref={containerRef} className="sk-diagram-svg" aria-busy={busy} />
+      {busy && source !== "none" && (
+        <div className={drawn ? "sk-diagram-updating" : "sk-diagram-loading"} role="status" aria-live="polite">
+          <span className="sk-diagram-spinner" aria-hidden="true" />
+          {drawn ? "Updating…" : "Drawing diagram… large canvases can take a few seconds"}
+        </div>
+      )}
       {failed && <div className="sk-diagram-empty">The diagram could not be drawn.</div>}
       {drawn && drawn.bounds === null && <div className="sk-diagram-empty">This canvas is empty.</div>}
       {overlays.map(({ el, links, box }) => {

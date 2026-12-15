@@ -31,6 +31,8 @@ import { MD_FONT_DEFAULT, MD_FONT_MAX, MD_FONT_MIN, MD_FONT_PRESETS, clampFontSi
 import { applyInlineLink } from "./inlineEditing.js";
 import { markdownToNotion } from "./notionExport.js";
 import DiagramView from "../links/DiagramView.jsx";
+import { collectDiagramCodes, diagramHtml, isDiagramBlock } from "../links/diagramExport.js";
+import { resolveDiagramPictures, svgToPngBlob } from "../links/diagramPicture.js";
 import { STATIC_ADDRESS, buildEmbedCode, parseEmbedCode } from "../links/embedPayload.js";
 import { ensureAnchor, listLinkTargets } from "../links/anchors.js";
 import { flashElement, getLinkHost, registerMarkdownEditor, scrollWithin, takePendingReveal } from "../links/linkBridge.js";
@@ -569,12 +571,13 @@ function inlineHtml(nodes) {
     return "";
   }).join("");
 }
-function blocksHtml(blocks, ids) {
+function blocksHtml(blocks, ids, pictures = new Map(), counter = { n: 0 }) {
   return blocks.map((b) => {
     if (b.type === "heading") return `<h${b.level} id="${escapeHtml(ids.get(b.line) || slugify(b.text))}">${inlineHtml(parseInlineNodes(b.text))}</h${b.level}>`;
     if (b.type === "paragraph") return `<p>${inlineHtml(parseInlineNodes(b.text))}</p>`;
-    if (b.type === "quote") return `<blockquote>${blocksHtml(b.children, ids)}</blockquote>`;
+    if (b.type === "quote") return `<blockquote>${blocksHtml(b.children, ids, pictures, counter)}</blockquote>`;
     if (b.type === "hr") return "<hr>";
+    if (isDiagramBlock(b)) { counter.n += 1; return diagramHtml(b.code, pictures.get(b.code), counter.n); }
     if (b.type === "code" || b.type === "mermaid") return `<pre><code${b.lang ? ` class="language-${escapeHtml(b.lang)}"` : ""}>${escapeHtml(b.code)}</code></pre>`;
     if (b.type === "table") return `<table><thead><tr>${b.header.map((c, i) => `<th${b.align[i] ? ` style="text-align:${b.align[i]}"` : ""}>${inlineHtml(parseInlineNodes(c))}</th>`).join("")}</tr></thead><tbody>${b.rows.map((r) => `<tr>${b.header.map((_, i) => `<td${b.align[i] ? ` style="text-align:${b.align[i]}"` : ""}>${inlineHtml(parseInlineNodes(r[i] ?? ""))}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
     if (b.type === "list") {
@@ -584,10 +587,17 @@ function blocksHtml(blocks, ids) {
     return "";
   }).join("\n");
 }
-export function markdownToHtmlDocument(title, text, baseSize = 17) {
+/** `pictures` = Map(embed fence body -> { svg, name }) from resolveDiagramPictures; without it canvas diagrams show as "unavailable". */
+export function markdownToHtmlDocument(title, text, baseSize = 17, pictures = new Map()) {
   const ids = new Map(extractOutline(text).map((h) => [h.line, h.id]));
-  const body = blocksHtml(parseMarkdownBlocks(text), ids);
-  return `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title>\n<style>body{max-width:760px;margin:40px auto;padding:0 20px;font:${clampFontSize(baseSize, 17)}px/1.7 Georgia,'Times New Roman',serif;color:#1f2328}code,pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em}pre{background:#f6f8fa;padding:14px 16px;border-radius:8px;overflow:auto}:not(pre)>code{background:#eff1f3;padding:.1em .35em;border-radius:4px}blockquote{margin:1em 0;padding:.1em 1em;border-left:4px solid #d0d7de;color:#57606a}table{border-collapse:collapse}th,td{border:1px solid #d0d7de;padding:6px 12px}img{max-width:100%}h1,h2{border-bottom:1px solid #eaeef2;padding-bottom:.25em}</style></head><body>\n${body}\n</body></html>\n`;
+  const body = blocksHtml(parseMarkdownBlocks(text), ids, pictures);
+  return `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title>\n<style>body{max-width:760px;margin:40px auto;padding:0 20px;font:${clampFontSize(baseSize, 17)}px/1.7 Georgia,'Times New Roman',serif;color:#1f2328}code,pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em}pre{background:#f6f8fa;padding:14px 16px;border-radius:8px;overflow:auto}:not(pre)>code{background:#eff1f3;padding:.1em .35em;border-radius:4px}blockquote{margin:1em 0;padding:.1em 1em;border-left:4px solid #d0d7de;color:#57606a}table{border-collapse:collapse}th,td{border:1px solid #d0d7de;padding:6px 12px}img{max-width:100%}figure.diagram{margin:1.2em 0;text-align:center}figure.diagram img{max-width:100%;height:auto}figcaption{font-size:.8em;color:#57606a}.diagram-missing{color:#57606a;font-style:italic}h1,h2{border-bottom:1px solid #eaeef2;padding-bottom:.25em}</style></head><body>\n${body}\n</body></html>\n`;
+}
+function downloadBlob(filename, blob) {
+  const url = URL.createObjectURL(blob);
+  const a = Object.assign(document.createElement("a"), { href: url, download: filename });
+  document.body.appendChild(a); a.click(); a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function downloadText(filename, text, mime) {
   const url = URL.createObjectURL(new Blob([text], { type: `${mime};charset=utf-8` }));
@@ -1768,11 +1778,28 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const copyText = (what, text) => navigator.clipboard?.writeText(text).then(() => flash(`${what} copied`)).catch(() => flash("Copy failed"));
   const fullText = () => (modeRef.current === "source" ? expandDataImages(sourceText, imgStore) : blocksToMarkdown(blocksRef.current));
   // Notion turns pasted Markdown into real blocks, so "export" is one click here and one Ctrl/Cmd+V there.
-  const copyForNotion = () => {
-    const { markdown, skippedImages } = markdownToNotion(fullText());
-    const note = skippedImages ? ` (${skippedImages} embedded image${skippedImages === 1 ? "" : "s"} left as a placeholder; add them in Notion)` : "";
+  const embedPictures = async (text) => resolveDiagramPictures(collectDiagramCodes(parseMarkdownBlocks(text)), getLinkHost());
+  const exportHtml = async () => {
+    const text = fullText();
+    const pictures = await embedPictures(text);
+    downloadText(markdownFileName(docRef.current.title).replace(/\.md$/, ".html"), markdownToHtmlDocument(docRef.current.title, text, fontSize, pictures), "text/html");
+  };
+  const copyForNotion = async () => {
     if (!navigator.clipboard?.writeText) { flash("Copy failed"); return; }
-    navigator.clipboard.writeText(markdown).then(() => flash(`Copied for Notion: paste it into a page${note}`)).catch(() => flash("Copy failed"));
+    const text = fullText();
+    const { markdown, skippedImages, diagrams = [], missingDiagrams = 0 } = markdownToNotion(text, { pictures: await embedPictures(text) });
+    try { await navigator.clipboard.writeText(markdown); } catch { flash("Copy failed"); return; }
+    // Pasted text cannot carry a picture, so each diagram is saved as a PNG: drop it onto the matching placeholder in Notion.
+    let saved = 0;
+    for (const d of diagrams) {
+      const blob = await svgToPngBlob(d.svg);
+      if (blob) { downloadBlob(`${d.fileBase}.png`, blob); saved += 1; }
+    }
+    const notes = [];
+    if (skippedImages) notes.push(`${skippedImages} embedded image${skippedImages === 1 ? "" : "s"} left as a placeholder`);
+    if (saved) notes.push(`${saved} diagram${saved === 1 ? "" : "s"} downloaded as PNG: drop ${saved === 1 ? "it" : "them"} on the [Diagram] line${saved === 1 ? "" : "s"}`);
+    if (diagrams.length - saved + missingDiagrams > 0) notes.push(`${diagrams.length - saved + missingDiagrams} diagram${diagrams.length - saved + missingDiagrams === 1 ? "" : "s"} had no picture to export`);
+    flash(`Copied for Notion: paste it into a page${notes.length ? ` (${notes.join("; ")})` : ""}`);
   };
   const items = slash ? filterSlash(slash.query) : [];
 
@@ -2131,7 +2158,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
             <div className="mdt-cluster" role="group" aria-label="Copy and export">
               <button type="button" className="mdt-btn" onClick={() => copyText("Markdown", fullText())} title="Copy Markdown" aria-label="Copy Markdown"><Icon>{ICONS.copy}</Icon></button>
               <button type="button" className="mdt-btn" onClick={() => downloadText(markdownFileName(docRef.current.title), fullText(), "text/markdown")} title="Download .md" aria-label="Download Markdown file"><Icon>{ICONS.download}</Icon></button>
-              <button type="button" className="mdt-btn mdt-btn-text" onClick={() => downloadText(markdownFileName(docRef.current.title).replace(/\.md$/, ".html"), markdownToHtmlDocument(docRef.current.title, fullText(), fontSize), "text/html")} title="Export as HTML">HTML</button>
+              <button type="button" className="mdt-btn mdt-btn-text" onClick={exportHtml} title="Export as HTML">HTML</button>
               <button type="button" className="mdt-btn mdt-btn-text" data-testid="markdown-export-notion" onClick={copyForNotion} title="Copy as a Notion page: paste it into any Notion page" aria-label="Copy for Notion">Notion</button>
             </div>
             {(isZen && onToggleAi) || onToggleZen ? (

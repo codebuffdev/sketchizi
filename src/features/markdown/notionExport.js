@@ -8,9 +8,12 @@
 //   - link anchors (<!-- ^a1b2 -->)                                      -> removed
 //   - pictures embedded in the page (data: URLs are far too large to paste) -> a "[Image: caption]" line, counted in `skippedImages`
 //   - heading levels 4-6 (Notion has three)                              -> heading 3
+//   - canvas diagrams (```sketchizi-diagram) cannot travel inside pasted text -> a "[Diagram N: name - file.png]" line; the
+//     pictures come back in `diagrams` so the caller can hand them over as files to drop into Notion
 
 import { parseInlineNodes, parseMarkdownBlocks, sanitizeUrl } from "./markdownDocModel.js";
 import { ANCHOR_LINE_RE } from "../links/anchors.js";
+import { diagramFileBase, diagramLabel, hasPicture, isDiagramBlock } from "../links/diagramExport.js";
 
 const CALLOUT_RE = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]/i;
 const escapeText = (s) => String(s).replace(/([\\`*_~[\]])/g, "\\$1");
@@ -66,6 +69,18 @@ function blocks(list, stats) {
       out.push(body.split("\n").map((line) => (line ? `> ${line}` : ">")).join("\n"));
     } else if (b.type === "hr") {
       out.push("---");
+    } else if (isDiagramBlock(b)) {
+      const picture = stats.pictures?.get(b.code);
+      const index = stats.diagrams.length + stats.missingDiagrams + 1;
+      const label = diagramLabel(picture, index);
+      if (hasPicture(picture)) {
+        const fileBase = diagramFileBase(label, index);
+        stats.diagrams.push({ label, svg: picture.svg, fileBase });
+        out.push(`[Diagram ${index}: ${escapeText(label)} (${fileBase}.png)]`);
+      } else {
+        stats.missingDiagrams += 1;
+        out.push(`[Diagram ${index}: ${escapeText(label)} (picture unavailable)]`);
+      }
     } else if (b.type === "code" || b.type === "mermaid") {
       const fence = b.code.includes("```") ? "~~~" : "```";
       out.push(`${fence}${b.lang || ""}\n${b.code}\n${fence}`);
@@ -92,10 +107,17 @@ function blocks(list, stats) {
   return out;
 }
 
-/** @returns {{ markdown: string, skippedImages: number }} */
-export function markdownToNotion(source) {
+/**
+ * @param {string} source
+ * @param {{ pictures?: Map<string, { svg: string, name?: string } | null> }} [options] pictures of the page's diagram embeds, by fence body
+ * @returns {{ markdown: string, skippedImages: number, diagrams?: { label: string, svg: string, fileBase: string }[], missingDiagrams?: number }}
+ *   `diagrams` / `missingDiagrams` are present only when the page has diagram embeds.
+ */
+export function markdownToNotion(source, { pictures } = {}) {
   const clean = String(source ?? "").replace(/\r\n?/g, "\n").split("\n").map((line) => (ANCHOR_LINE_RE.test(line) ? "" : line)).join("\n");
-  const stats = { skippedImages: 0 };
+  const stats = { skippedImages: 0, diagrams: [], missingDiagrams: 0, pictures };
   const markdown = blocks(parseMarkdownBlocks(clean), stats).join("\n\n");
-  return { markdown: markdown ? `${markdown}\n` : "", skippedImages: stats.skippedImages };
+  const result = { markdown: markdown ? `${markdown}\n` : "", skippedImages: stats.skippedImages };
+  if (stats.diagrams.length || stats.missingDiagrams) { result.diagrams = stats.diagrams; result.missingDiagrams = stats.missingDiagrams; }
+  return result;
 }
