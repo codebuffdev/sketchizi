@@ -2106,7 +2106,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
               <button type="button" className="mdt-btn mdt-btn-text" onClick={() => downloadText(markdownFileName(docRef.current.title).replace(/\.md$/, ".html"), markdownToHtmlDocument(docRef.current.title, fullText(), fontSize), "text/html")} title="Export as HTML">HTML</button>
             </div>
             {(isZen && onToggleAi) || onToggleZen ? (
-              <div className="mdt-cluster" role="group" aria-label="Focus">
+              <div className="mdt-cluster mdt-cluster-focus" role="group" aria-label="Focus">
                 {isZen && onToggleAi && (
                   <button type="button" className={`mdt-btn mdt-ai-btn ${aiOpen ? "is-on" : ""}`} onClick={onToggleAi} title="AI Assistant (Alt+A)" aria-label="AI Assistant" aria-expanded={aiOpen} aria-keyshortcuts="Alt+A"><Icon>{ICONS.sparkle}</Icon></button>
                 )}
