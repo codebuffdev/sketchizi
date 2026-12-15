@@ -26,6 +26,7 @@ import MarkdownMinimap from "./MarkdownMinimap.jsx";
 import { fitPopover } from "./popoverFit.js";
 import { applyInlineLink } from "./inlineEditing.js";
 import DiagramView from "../links/DiagramView.jsx";
+import { STATIC_ADDRESS, buildEmbedCode, parseEmbedCode } from "../links/embedPayload.js";
 import { ensureAnchor, listLinkTargets } from "../links/anchors.js";
 import { flashElement, getLinkHost, registerMarkdownEditor, scrollWithin, takePendingReveal } from "../links/linkBridge.js";
 import "./markdown-tab.css";
@@ -90,14 +91,19 @@ const DIAGRAM_LANG = "sketchizi-diagram";
 
 function DiagramEmbedBlock({ block, ops }) {
   const host = getLinkHost();
-  const address = block.code.trim().split("\n")[0] || "";
-  const label = host?.describe(address).label || "Diagram";
+  const { address, snapshot } = parseEmbedCode(block.code);
+  const isStatic = address === STATIC_ADDRESS;
+  const label = isStatic ? (snapshot?.name || "Static diagram") : host?.describe(address).label || "Diagram";
+  // Keep the address, replace the picture: called whenever the live canvas drew something new.
+  const saveSnapshot = (picture) => ops.setCode(block.id, { code: buildEmbedCode(address, picture) });
+  // Freeze: drop the link, keep the picture, so nothing can ever break or change it.
+  const freeze = (picture) => ops.setCode(block.id, { code: buildEmbedCode(STATIC_ADDRESS, picture) });
   return (
     <div className="mdb mdb-diagram-embed" data-block-id={block.id} contentEditable={false} tabIndex={0} role="group" aria-label={`Diagram: ${label}`}
-      onDoubleClick={() => host?.open(address)}>
+      onDoubleClick={() => { if (!isStatic) host?.open(address); }}>
       <Handle block={block} ops={ops} />
-      <div className="mdb-diagram-head"><span>Diagram · {label} (live)</span></div>
-      <DiagramView address={address} onOpenTab={() => host?.open(address)} />
+      <div className="mdb-diagram-head"><span>Diagram · {label} ({isStatic ? "static" : "live"})</span></div>
+      <DiagramView address={address} embedded={snapshot} onSnapshot={saveSnapshot} onFreeze={freeze} onOpenTab={isStatic ? null : () => host?.open(address)} />
     </div>
   );
 }

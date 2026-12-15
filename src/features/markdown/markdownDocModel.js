@@ -415,7 +415,8 @@ export function extractOutline(source) {
 }
 
 export function documentStats(source) {
-  const text = stripColorTags(source);
+  // A diagram embed carries its saved picture as one long base64 line; that is data, not writing.
+  const text = stripColorTags(source).replace(/^svg: [A-Za-z0-9+/=]{40,}$/gm, "");
   const trimmed = text.trim();
   const words = trimmed ? (trimmed.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []).length : 0;
   return { characters: text.length, words, lines: text ? text.split("\n").length : 0, readingMinutes: words ? Math.max(1, Math.round(words / 220)) : 0 };

@@ -1,17 +1,30 @@
 import { useEffect, useRef, useState } from "react";
 import { getLinkHost, subscribeLinkHost } from "./linkBridge.js";
 import { parseLinkAddress } from "./linkAddress.js";
+import { STATIC_ADDRESS, snapshotChanged } from "./embedPayload.js";
+import { forgetEmbedSnapshot, loadEmbedSnapshot, sanitizeSvgMarkup, saveEmbedSnapshot } from "./diagramEmbedCache.js";
+
+const storageOrNull = () => { try { return window.localStorage; } catch { return null; } };
 
 const PADDING = 12;
 const liveOf = (tab) => (tab?.snapshot?.elements ?? []).filter((e) => e && !e.isDeleted);
 const signature = (elements) => elements.length + ":" + elements.reduce((sum, e) => (sum + (e.version || 0) * 31 + (e.versionNonce || 0)) % 1e9, 0);
 
 /**
+ * Where the picture comes from, best first:
+ *   live      the open tab
+ *   archived  the tab was closed but is still in "recently closed": same picture, plus a one-click Restore
+ *   cached    the archive is gone too: the last picture this embed ever drew, plus a banner
+ *   missing   nothing at all was ever drawn for it
+ * The embed never silently loses the picture while any of the first three exists.
+ */
+
+/**
  * A live, read-only picture of a canvas tab (or one frame of it), drawn from the tab's saved scene and redrawn whenever
  * the tabs change. With `interactive`, shapes that carry links get a pill you can click, and `highlightId` marks a shape
  * and lists everything it links to. Used by the `/diagram` embed in documents and by the split view.
  */
-export default function DiagramView({ address, highlightId = null, interactive = false, maxHeight = 380, onOpenTab = null }) {
+export default function DiagramView({ address, highlightId = null, interactive = false, maxHeight = 380, onOpenTab = null, embedded = null, onSnapshot = null, onFreeze = null }) {
   const containerRef = useRef(null);
   const sigRef = useRef("");
   const [, setTick] = useState(0);
@@ -19,13 +32,21 @@ export default function DiagramView({ address, highlightId = null, interactive =
   const [failed, setFailed] = useState(false);
   const host = getLinkHost();
   const parsed = parseLinkAddress(address);
-  const tab = host?.getTabs().find((t) => t.id === parsed?.tabId) ?? null;
+  const liveTab = host?.getTabs().find((t) => t.id === parsed?.tabId) ?? null;
+  const closed = !liveTab ? host?.getClosedTab?.(parsed?.tabId) ?? null : null;
+  // `tab` is whatever can be drawn from: the open tab, or the archived copy of it (same { id, snapshot } shape).
+  const tab = liveTab ?? (closed ? { id: parsed.tabId, name: closed.name, snapshot: closed.snapshot } : null);
+  const source = liveTab ? "live" : closed ? "archived" : "none";
+  const isStatic = address === STATIC_ADDRESS;
+  // Best picture when there is no source: the copy saved inside the document, then this browser's cache.
+  const cached = source === "none" ? (embedded ?? (isStatic ? null : loadEmbedSnapshot(storageOrNull(), address))) : null;
+  const lastSvgRef = useRef("");
   const partId = parsed?.part?.kind === "el" ? parsed.part.id : null;
 
   useEffect(() => subscribeLinkHost(() => setTick((n) => n + 1)), []);
 
   const elements = liveOf(tab);
-  const sig = `${tab?.id}|${partId}|${signature(elements)}|${tab?.snapshot?.appState?.viewBackgroundColor}`;
+  const sig = `${source}|${tab?.id}|${partId}|${signature(elements)}|${tab?.snapshot?.appState?.viewBackgroundColor}`;
   useEffect(() => {
     if (!tab || sig === sigRef.current) return undefined;
     let cancelled = false;
@@ -45,6 +66,13 @@ export default function DiagramView({ address, highlightId = null, interactive =
         svg.removeAttribute("width");
         svg.removeAttribute("height");
         svg.style.cssText = "width:100%;height:auto;display:block";
+        if (source !== "none") {
+          const picture = { svg: svg.outerHTML, name: tab.name || "", at: Date.now() };
+          lastSvgRef.current = picture;
+          saveEmbedSnapshot(storageOrNull(), address, picture);
+          // Write the picture into the document itself, so it travels with it and outlives the source canvas.
+          if (onSnapshot && snapshotChanged(embedded, picture)) onSnapshot(picture);
+        }
         containerRef.current.replaceChildren(svg);
         sigRef.current = sig;
         setFailed(false);
@@ -54,8 +82,27 @@ export default function DiagramView({ address, highlightId = null, interactive =
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!parsed) return <div className="sk-diagram-empty">This diagram link is not valid.</div>;
-  if (!tab) return <div className="sk-diagram-empty">Diagram unavailable: the tab was deleted.</div>;
+  // No source at all: draw the last known picture, if this embed ever drew one.
+  useEffect(() => {
+    if (source !== "none" || !cached || !containerRef.current) return;
+    const doc = new DOMParser().parseFromString(sanitizeSvgMarkup(cached.svg), "image/svg+xml");
+    const svg = doc.documentElement;
+    if (!svg || svg.nodeName.toLowerCase() !== "svg" || doc.querySelector("parsererror")) return;
+    svg.removeAttribute("width");
+    svg.removeAttribute("height");
+    svg.style.cssText = "width:100%;height:auto;display:block";
+    containerRef.current.replaceChildren(document.importNode(svg, true));
+  }, [source, cached?.at]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!parsed && !isStatic) return <div className="sk-diagram-empty">This diagram link is not valid.</div>;
+  if (source === "none" && !cached) {
+    return (
+      <div className="sk-diagram-empty" role="status">
+        <strong>This diagram’s source canvas is gone.</strong>
+        <span>It was closed and is no longer in recently closed canvases, and this document never drew a copy of it.</span>
+      </div>
+    );
+  }
 
   // Pills sit over the picture; positions are percentages of the exported size so they follow the SVG's scaling.
   const overlays = [];
@@ -76,6 +123,22 @@ export default function DiagramView({ address, highlightId = null, interactive =
 
   return (
     <div className="sk-diagram" style={{ maxHeight }}>
+      {source === "archived" && (
+        <div className="sk-diagram-banner" role="status">
+          <span>The source canvas <b>{closed.name || "Untitled"}</b> is closed. Showing its saved copy.</span>
+          {host?.reopenClosed && <button type="button" onClick={() => host.reopenClosed(closed.closedId)}>Restore canvas</button>}
+        </div>
+      )}
+      {source === "none" && cached && !isStatic && (
+        <div className="sk-diagram-banner is-stale" role="status">
+          <span>The source canvas{cached.name ? <> <b>{cached.name}</b></> : ""} no longer exists. Showing the picture saved {embedded ? "in this document" : "in this browser"}{cached.at ? ` (${new Date(cached.at).toLocaleDateString()})` : ""}. It cannot update.</span>
+          {onFreeze && <button type="button" onClick={() => onFreeze(cached)} title="Keep this picture as a permanent static diagram">Keep as static</button>}
+        </div>
+      )}
+      {isStatic && cached && <div className="sk-diagram-banner"><span>Static copy{cached.name ? <> of <b>{cached.name}</b></> : ""}. It does not follow any canvas.</span></div>}
+      {source === "live" && onFreeze && lastSvgRef.current && (
+        <button type="button" className="sk-diagram-freeze" onClick={() => onFreeze(lastSvgRef.current)} title="Turn into a static picture that no longer follows the canvas">Freeze</button>
+      )}
       <div ref={containerRef} className="sk-diagram-svg" />
       {failed && <div className="sk-diagram-empty">The diagram could not be drawn.</div>}
       {drawn && drawn.bounds === null && <div className="sk-diagram-empty">This canvas is empty.</div>}
@@ -98,7 +161,7 @@ export default function DiagramView({ address, highlightId = null, interactive =
           </div>
         );
       })}
-      {onOpenTab && <button type="button" className="sk-diagram-open" onClick={() => onOpenTab(parsed.tabId)}>Open ↗</button>}
+      {onOpenTab && source === "live" && !isStatic && <button type="button" className="sk-diagram-open" onClick={() => onOpenTab(parsed.tabId)}>Open ↗</button>}
     </div>
   );
 }

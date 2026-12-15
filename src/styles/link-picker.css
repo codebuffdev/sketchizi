@@ -36,6 +36,13 @@ a[href^="sketchizi://"][data-link-status^="missing"]::after { content: " missing
 .sk-diagram-svg { line-height: 0; }
 .sk-diagram-svg svg { background: #fff; }
 .sk-diagram-empty { padding: 28px 16px; text-align: center; opacity: 0.7; font-size: 13px; }
+.sk-diagram-empty strong { display: block; margin-bottom: 4px; }
+.sk-diagram-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; font: 12px/1.4 system-ui, sans-serif; color: #e6e8f0; background: #1c2040; border-bottom: 1px solid #2a2f45; }
+.sk-diagram-banner.is-stale { background: #3a2a14; border-bottom-color: #5a4220; color: #f3e3c7; }
+.sk-diagram-banner button { flex: none; padding: 3px 10px; border-radius: 8px; border: 1px solid rgba(140, 150, 255, 0.5); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.sk-diagram-banner button:hover { filter: brightness(1.2); }
+.sk-diagram-freeze { position: absolute; top: 8px; right: 70px; z-index: 1; padding: 2px 10px; border-radius: 8px; border: 1px solid rgba(120, 130, 240, 0.4); background: rgba(20, 24, 40, 0.9); color: #b9c0ff; font: 12px system-ui, sans-serif; cursor: pointer; opacity: 0; transition: opacity .15s; }
+.sk-diagram:hover .sk-diagram-freeze, .sk-diagram-freeze:focus-visible { opacity: 1; }
 .sk-diagram-hit { position: absolute; pointer-events: none; }
 .sk-diagram-hit.is-selected { outline: 2px solid #8c96ff; outline-offset: 2px; border-radius: 6px; box-shadow: 0 0 0 6px rgba(140, 150, 255, 0.2); }
 .sk-diagram-pill { position: absolute; left: 0; bottom: 100%; margin-bottom: 4px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: auto; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(120, 130, 240, 0.5); background: #1c2040; color: #b9c0ff; font: 11px/1.4 system-ui, sans-serif; cursor: pointer; }

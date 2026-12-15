@@ -5,6 +5,8 @@ import { parseLinkAddress } from "./linkAddress.js";
 import { listLinkTargets, readAnchors } from "./anchors.js";
 
 const MD_LINK_RE = /\[([^\]]*)\]\((sketchizi:\/\/tab\/[^)\s]+)\)/g;
+// A live diagram embed is a fenced block, not a [text](link), so it needs its own pattern to count as a reference.
+const DIAGRAM_FENCE_RE = /```sketchizi-diagram[ \t]*\r?\n[ \t]*(sketchizi:\/\/tab\/[^\s`]+)/g;
 const isMarkdown = (tab) => tab?.type === "markdown" || tab?.mode === "markdown";
 
 const liveElements = (tab) => {
@@ -20,6 +22,9 @@ export function collectTabLinks(tab) {
     const text = String(tab.markdownDoc?.text ?? "");
     for (const m of text.matchAll(MD_LINK_RE)) {
       links.push({ sourceTabId: tab.id, sourceKind: "markdown", sourceId: "", text: m[1], address: m[2] });
+    }
+    for (const m of text.matchAll(DIAGRAM_FENCE_RE)) {
+      links.push({ sourceTabId: tab.id, sourceKind: "embed", sourceId: "", text: "Diagram embed", address: m[1] });
     }
   } else {
     for (const el of liveElements(tab)) {
@@ -50,6 +55,11 @@ export function buildLinkIndex(tabs) {
 export function backlinksFor(index, tabId, part = null) {
   if (part) return index.byTarget.get(`${tabId}#${part.kind}=${part.id}`) ?? [];
   return index.links.filter((l) => parseLinkAddress(l.address).tabId === tabId);
+}
+
+/** Ids of tabs that some document embeds or links to. Used to keep their archived copies from being evicted. */
+export function referencedTabIds(tabs) {
+  return new Set(buildLinkIndex(tabs).links.map((l) => parseLinkAddress(l.address).tabId));
 }
 
 /** "ok", "missing-tab" or "missing-part": a deleted target shows a missing link instead of failing silently. */

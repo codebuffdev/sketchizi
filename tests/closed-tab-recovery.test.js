@@ -88,14 +88,20 @@ test("the list keeps the newest 15, newest first, without duplicates", () => {
   assert.equal(removeClosedTab(list, list[0].closedId).length, MAX_CLOSED_TABS - 1);
 });
 
-test("restoring gives a unique id, the saved title and a dirty browser draft", () => {
+test("restoring keeps the original tab id so embeds and links re-bind, and gives the saved title and a dirty browser draft", () => {
   const record = buildClosedTabRecord(tab("a", [el("1")]), null, 5);
   const restored = restoreClosedTab(record, ["canvas-1000", "canvas-1000-2"], 1000);
-  assert.equal(restored.id, "canvas-1000-3");
+  assert.equal(restored.id, "a");
   assert.equal(restored.name, "Canvas a");
   assert.equal(restored.dirty, true);
   assert.equal(restored.snapshot.elements.length, 1);
   assert.equal(restoreClosedTab(null), null);
+});
+
+test("restoring falls back to a fresh unique id only when the original is already open", () => {
+  const record = buildClosedTabRecord(tab("a", [el("1")]), null, 5);
+  const restored = restoreClosedTab(record, ["a", "canvas-1000", "canvas-1000-2"], 1000);
+  assert.equal(restored.id, "canvas-1000-3");
 });
 
 test("malformed stored entries are dropped after a reload", () => {

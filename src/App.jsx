@@ -15,7 +15,7 @@ import { useNativeSketchiziMenu } from "./features/navigation/useNativeSketchizi
 import { registerExportStudioShortcut } from "./features/navigation/exportStudioShortcut.js";
 import { useMoreTools } from "./features/navigation/useMoreTools";
 import { useSketchiziPreferences } from "./features/navigation/useSketchiziPreferences";
-import { countLiveElements, describeClosedAt } from "./features/workspace/closedTabs.js";
+import { countLiveElements, describeClosedAt, findClosedByOriginalId } from "./features/workspace/closedTabs.js";
 import { getInitialThemeMode } from "./features/navigation/themePreference.js";
 import { applyCanvasAppearance, getCanvasAppearanceFromBackground, getCanvasAppearanceRoughness } from "./features/navigation/canvasAppearance.js";
 import { useSketchiziEscape, useSketchiziCanvasDismissal } from "./features/navigation/useSketchiziEscape";
@@ -2192,14 +2192,17 @@ function App() {
 
   // The link host: how overlays deep in the tree (canvas pills, diagram embeds, the split pane) read tabs and open links.
   const linkHostRef = useRef({});
-  linkHostRef.current = { tabs: canvasTabs, open: openSketchiziLink };
+  linkHostRef.current = { tabs: canvasTabs, open: openSketchiziLink, closed: closedTabs, reopenClosed: reopenClosedTab };
   useEffect(() => setLinkHost({
     getTabs: () => linkHostRef.current.tabs,
+    // Archived copy of a closed tab, so an embed can still draw it (and offer Restore) after the tab is gone.
+    getClosedTab: (tabId) => findClosedByOriginalId(linkHostRef.current.closed, tabId),
+    reopenClosed: (closedId) => linkHostRef.current.reopenClosed(closedId),
     describe: (address) => describeAddress(linkHostRef.current.tabs, address),
     open: (address) => linkHostRef.current.open(address),
     openDiagramPicker: (onPick) => openLinkPickerNow("diagram", onPick),
   }), [openLinkPickerNow]);
-  useEffect(() => { notifyLinkHost(); }, [canvasTabs]);
+  useEffect(() => { notifyLinkHost(); }, [canvasTabs, closedTabs]);
   const markdownDocForSave = activeMarkdownTab?.markdownDoc || null;
   const markdownSaveTabId = activeMarkdownTab?.id || "";
   const lastMarkdownSavedRef = useRef(null);
@@ -2933,7 +2936,7 @@ function App() {
 
       {closedTabToast && (
         <div className="sketchizi-toast closed-tab-toast" role="status" aria-live="polite" key={closedTabToast.id}>
-          <span>Closed “{closedTabToast.name}” (saved in local drafts)</span>
+          <span>Closed “{closedTabToast.name}” (saved in local drafts){closedTabToast.usedBy ? `. Used in ${closedTabToast.usedBy} document${closedTabToast.usedBy === 1 ? "" : "s"}, which keep a saved picture.` : ""}</span>
           <button type="button" onClick={() => reopenClosedTab(closedTabToast.closedId)}>Reopen Tab</button>
         </div>
       )}

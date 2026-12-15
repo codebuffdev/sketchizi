@@ -14,6 +14,7 @@
     "collaboration-server": "node server/collaboration-server.mjs",
     "test:markdown-minimap": "node --test tests/markdown-minimap.test.js",
     "test:links": "node --test tests/links.test.js",
+    "test:diagram-embed": "node --test tests/diagram-embed-resilience.test.js tests/closed-tab-recovery.test.js",
     "test:markdown-blocks": "node --test tests/markdown-blocks-model.test.js",
     "test:networking": "node --test tests/networking.test.js",
     "test:icon-styling": "node --test src/features/icon-library/styling/__tests__/*.test.js",

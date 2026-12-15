@@ -13,6 +13,7 @@ import { createCloudDocument } from "../features/workspace/cloudDocument.js";
 import { workspaceClient } from "../features/workspace/workspaceClient.js";
 import { registerTabOwners, tabBelongsToProvider } from "../features/workspace/diagramOwnership.js";
 import { resolveRemoteTarget } from "../services/storage/storageTargets.js";
+import { referencedTabIds, backlinksFor, buildLinkIndex } from "../features/links/linkIndex.js";
 import { normalizeClosedTabs, buildClosedTabRecord, pushClosedTab, restoreClosedTab, removeClosedTab, isTabBackedByFileOrCloud } from "../features/workspace/closedTabs.js";
 import { chapterActivityStore } from "../features/canvas/chapterActivity.js";
 import { normalizeCloudDiagramResponse } from "../features/workspace/cloudDiagramPayload.js";
@@ -638,7 +639,8 @@ export function useWorkspaceTabs({
     const liveSnapshot = tabId === activeCanvasIdRef.current && apiRef.current ? captureCanvasTabSnapshot() : null;
     const record = buildClosedTabRecord(tab, liveSnapshot || tab.snapshot);
     if (!record) return null;
-    commitClosedTabs(pushClosedTab(closedTabsRef.current, record));
+    // Tabs that a document still embeds or links to are kept past the normal 15-item cap, so those embeds stay recoverable.
+    commitClosedTabs(pushClosedTab(closedTabsRef.current, record, undefined, referencedTabIds(canvasTabsRef.current)));
     return record;
   }, [captureCanvasTabSnapshot, commitClosedTabs]);
 
@@ -650,7 +652,9 @@ export function useWorkspaceTabs({
 
   const showClosedTabToast = useCallback((record) => {
     if (closedTabToastTimerRef.current) window.clearTimeout(closedTabToastTimerRef.current);
-    setClosedTabToast({ closedId: record.closedId, name: record.name, id: Date.now() });
+    // Documents that embed or link this canvas keep working: they show its saved copy until it is restored.
+    const usedBy = new Set(backlinksFor(buildLinkIndex(canvasTabsRef.current), record.originalId).map((l) => l.sourceTabId)).size;
+    setClosedTabToast({ closedId: record.closedId, name: record.name, usedBy, id: Date.now() });
     closedTabToastTimerRef.current = window.setTimeout(() => {
       closedTabToastTimerRef.current = null;
       setClosedTabToast(null);

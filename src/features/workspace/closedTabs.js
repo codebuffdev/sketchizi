@@ -60,11 +60,33 @@ export function buildClosedTabRecord(tab, snapshot, now = Date.now()) {
   };
 }
 
-/** Newest first, de-duplicated by closedId, capped at MAX_CLOSED_TABS. */
-export function pushClosedTab(list, record, max = MAX_CLOSED_TABS) {
+/** Hard ceiling, even counting records kept because a document still embeds them. */
+export const MAX_PROTECTED_CLOSED_TABS = 40;
+
+/**
+ * Newest first, de-duplicated by closedId, capped at MAX_CLOSED_TABS.
+ * `protectedIds` (tab ids still embedded or linked from a document) are never evicted by the normal cap, so a diagram
+ * embed can always be recovered; only MAX_PROTECTED_CLOSED_TABS bounds the list in that case.
+ */
+export function pushClosedTab(list, record, max = MAX_CLOSED_TABS, protectedIds = null) {
   const current = Array.isArray(list) ? list : [];
   if (!record) return current.slice(0, max);
-  return [record, ...current.filter((item) => item?.closedId !== record.closedId)].slice(0, max);
+  const next = [record, ...current.filter((item) => item?.closedId !== record.closedId)];
+  const keep = protectedIds instanceof Set && protectedIds.size ? (item) => protectedIds.has(item?.originalId) : () => false;
+  let free = max;
+  const kept = next.filter((item, index) => {
+    if (index === 0) { free -= 1; return true; }
+    if (keep(item)) return true;
+    if (free > 0) { free -= 1; return true; }
+    return false;
+  });
+  return kept.slice(0, Math.max(max, MAX_PROTECTED_CLOSED_TABS));
+}
+
+/** The newest archived copy of a tab that has since been closed, or null. Lets an embed find its source by tab id. */
+export function findClosedByOriginalId(list, tabId) {
+  if (!tabId) return null;
+  return (Array.isArray(list) ? list : []).find((item) => item?.originalId === tabId) ?? null;
 }
 
 export function removeClosedTab(list, closedId) {
@@ -79,12 +101,19 @@ export function normalizeClosedTabs(list, max = MAX_CLOSED_TABS) {
     .slice(0, max);
 }
 
-/** Turn a closed record back into an open tab with a fresh, unique id. */
+/**
+ * Turn a closed record back into an open tab. It keeps the tab's ORIGINAL id when that id is free, so every diagram
+ * embed and link that points at `sketchizi://tab/<id>` finds it again without anyone editing a document. A fresh,
+ * unique id is used only when the original is taken (for example the same tab was reopened twice).
+ */
 export function restoreClosedTab(record, existingIds = [], now = Date.now()) {
   if (!record?.snapshot) return null;
   const taken = new Set(existingIds);
-  let id = `canvas-${now}`;
-  for (let n = 2; taken.has(id); n += 1) id = `canvas-${now}-${n}`;
+  let id = typeof record.originalId === "string" && record.originalId && !taken.has(record.originalId) ? record.originalId : "";
+  if (!id) {
+    id = `canvas-${now}`;
+    for (let n = 2; taken.has(id); n += 1) id = `canvas-${now}-${n}`;
+  }
   return {
     ...(record.tab || {}),
     id,
