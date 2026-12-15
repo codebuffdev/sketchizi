@@ -125,6 +125,7 @@ import "./styles/canvas-tabs-v2.css"; // tab redesign: per-canvas-type accent, g
 import "./styles/canvas-tab-refined.css"; // hover on a tab to switch shows only the tab + close (no pin/rename); calmer active cluster
 import "./styles/canvas-tabs-v3.css"; // quiet tabs: flat track, accent underline on the active tab, action cluster only on hover
 import "./styles/canvas-tab-unified.css"; // active pill: one 24px control grid, content-sized rest state, no stray divider, line pin glyph
+import "./styles/canvas-tab-stable.css"; // active tab never resizes: its controls float under it on hover instead of widening the pill
 import "./styles/ai-trigger-icon.css"; // icon-only AI Assistant trigger (extra-class selectors beat earlier HUD rules)
 import "./styles/compact-hud.css"; // compact laptop HUD + auto-fade (after every other HUD sheet)
 import "./styles/responsive-fluid.css"; // must stay the LAST stylesheet import

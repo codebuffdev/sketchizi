@@ -1,0 +1,127 @@
+/*
+ * Canvas tabs: a stable active tab (presentation only).
+ * Loaded right after canvas-tab-unified.css. Delete the import in App.jsx to fall back to it.
+ *
+ * Problem: the active tab grew by ~150px on hover or focus to reveal its controls (Save to DB, history, download,
+ * rename, options, pin). The tab strip is centred, so every hover resized the tab, squeezed its name to "Canvas ...",
+ * and slid the whole strip sideways. :focus-within also left it stuck open after a click.
+ *
+ * Fix: CanvasTabs.jsx puts those controls in one `.canvas-tab-actions` container. Where hover exists it now floats
+ * just under the tab (position:absolute, so it takes no layout space) and opens after a short hover intent. The tab
+ * keeps exactly the size it has at rest: name, status dot, and the close button. On touch there is no hover, so the
+ * container is `display: contents` and the controls stay inline exactly as before.
+ *
+ * Specificity: five `.canvas-tabs-bar` classes out-rank the older sheets, which collapse these controls with
+ * width/max-width/opacity !important (v3 and unified) and would otherwise leave the floating strip empty.
+ */
+
+.app .canvas-tabs-bar .canvas-tab-item.is-active > .canvas-tab-actions { display: contents; }
+
+@media (hover: hover) {
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.is-active {
+    position: relative;
+  }
+
+  /* the floating strip: closed by default, no layout footprint */
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active > .canvas-tab-actions {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 60;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px;
+    border: 1px solid var(--tv-border, rgb(255 255 255 / 10%));
+    border-radius: 11px;
+    background: var(--tv-surface, rgb(20 21 26 / 96%));
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    box-shadow: var(--tv-shadow, 0 8px 24px -10px rgb(0 0 0 / 65%));
+    white-space: nowrap;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(-3px);
+    transition: opacity 100ms ease 90ms, transform 100ms ease 90ms, visibility 0s linear 190ms;
+  }
+  /* invisible bridge so moving the pointer from the tab down to the strip never closes it */
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active > .canvas-tab-actions::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -8px;
+    height: 8px;
+  }
+
+  /* open: pointer on the tab or strip (after a short hover intent), keyboard focus inside, or something it opened */
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active:is(
+    :hover,
+    :focus-visible,
+    :has(:focus-visible),
+    :has([aria-expanded="true"], .canvas-tab-menu-trigger.is-open, .canvas-tab-rename-input)
+  ) > .canvas-tab-actions {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: none;
+    transition: opacity 120ms ease 220ms, transform 120ms ease 220ms, visibility 0s linear 220ms;
+  }
+  /* things the user opened (history, export menu, options, rename) open the strip at once */
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active:is(
+    :has([aria-expanded="true"], .canvas-tab-menu-trigger.is-open, .canvas-tab-rename-input)
+  ) > .canvas-tab-actions {
+    transition-delay: 0s;
+  }
+
+  /* undo the older "collapse to 0 width and hide" rules for everything inside the strip */
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active > .canvas-tab-actions :is(
+    .canvas-tab-db-pill,
+    .canvas-tab-inline-badge,
+    .canvas-tab-download,
+    .canvas-tab-inline-rename,
+    .canvas-tab-menu-trigger,
+    .canvas-tab-pin,
+    .canvas-version-btn,
+    .canvas-tab-download-button,
+    .canvas-tab-inline-rename .desktop-app-document-rename
+  ) {
+    max-width: none !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    overflow: visible;
+    transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+  }
+  /* wrappers size to their content again; the 24px buttons inside keep the unified grid */
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active > .canvas-tab-actions > :is(
+    .canvas-tab-inline-badge,
+    .canvas-tab-download,
+    .canvas-tab-inline-rename
+  ) {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active > .canvas-tab-actions > :is(.canvas-tab-menu-trigger, .canvas-tab-pin) {
+    margin: 0 !important;
+  }
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active > .canvas-tab-actions > .canvas-tab-db-pill {
+    margin: 0 4px 0 0 !important;
+  }
+  /* while renaming, the input needs real room */
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active > .canvas-tab-actions > .canvas-tab-inline-rename:has(.canvas-tab-rename-input) {
+    flex: 0 0 180px !important;
+    width: 180px !important;
+  }
+
+  /* nothing at rest or on hover may change the tab's own width any more */
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active > .canvas-tab-cluster-divider { display: none !important; }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: reduce) {
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active > .canvas-tab-actions { transition-duration: 0ms !important; transition-delay: 0s !important; transform: none; }
+}

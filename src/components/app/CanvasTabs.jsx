@@ -600,26 +600,47 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
         {tab.isTodoTab && tab.badgeCount > 0 && <span className="canvas-tab-count-badge" aria-label={`${tab.badgeCount} open tasks`}>{tab.badgeCount}</span>}
         {tab.syncMeta?.sourceType === "cloud" ? <TabSyncBadge meta={tab.syncMeta} /> : tab.isTodoTab ? null : activeId === tab.id ? <span className={`canvas-tab-status-dot ${activeStatusClass}`} role="status" aria-label={activeStatusLabel} title={activeStatusLabel} /> : tab.syncMeta && <span className={`canvas-tab-status-dot ${getTabStatusClass(tab.syncMeta)}`} role="status" aria-label={describeTabSync(tab.syncMeta)} title={describeTabSync(tab.syncMeta)} />}
       </button>
-      {activeId === tab.id && !tab.isTodoTab && activeQuickSaveAction}
-      {activeId === tab.id && !tab.isTodoTab && activeBadge && <span className="canvas-tab-inline-badge">{activeBadge}</span>}
-      {activeId === tab.id && !tab.isTodoTab && activeDownloadAction}
-      {activeId === tab.id && activeRenameAction && <span className="canvas-tab-inline-rename">{activeRenameAction}</span>}
-      {activeId === tab.id && activeMenu && <button type="button" className={`canvas-tab-menu-trigger${activeMenuOpen ? " is-open" : ""}`} aria-label="Canvas options" aria-haspopup="dialog" aria-expanded={activeMenuOpen} title="Canvas options" onClick={(event) => { event.stopPropagation(); setOverflowOpen(false); setActiveMenuOpen((open) => !open); }} disabled={disabled}><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>}
-      {/* Pin lives on the active tab (and on tabs already pinned, to unpin) and in the right-click menu.
-          Inactive tabs never render it, so hovering one to switch shows only the tab and its close button. */}
-      {onTogglePin && !tab.isTodoTab && (activeId === tab.id || pinned) && (
-        <button
-          type="button"
-          key={pinned ? `pin-${pinPulse.count}` : "pin"}
-          className={`canvas-tab-pin${pinned ? " is-pinned" : ""}${pinBlocked ? " is-blocked" : ""}${pinned && pinPulse.on ? " is-pulsing" : ""}`}
-          aria-label={pinLabel}
-          aria-pressed={pinned}
-          aria-disabled={pinBlocked || undefined}
-          title={pinLabel}
-          onClick={(event) => { event.stopPropagation(); setOverflowOpen(false); requestPinToggle(tab.id); }}
-          disabled={disabled}
-        ><PinGlyph /></button>
+      {/* The active tab's secondary controls live in ONE container. On hover-capable devices it floats under the tab
+          (see canvas-tab-stable.css), so showing it never changes the tab's width and the centred tab strip never
+          shifts. On touch it is display:contents and the controls stay inline as before. */}
+      {activeId === tab.id && (
+        <div className="canvas-tab-actions">
+          {activeId === tab.id && !tab.isTodoTab && activeQuickSaveAction}
+          {activeId === tab.id && !tab.isTodoTab && activeBadge && <span className="canvas-tab-inline-badge">{activeBadge}</span>}
+          {activeId === tab.id && !tab.isTodoTab && activeDownloadAction}
+          {activeId === tab.id && activeRenameAction && <span className="canvas-tab-inline-rename">{activeRenameAction}</span>}
+          {activeId === tab.id && activeMenu && <button type="button" className={`canvas-tab-menu-trigger${activeMenuOpen ? " is-open" : ""}`} aria-label="Canvas options" aria-haspopup="dialog" aria-expanded={activeMenuOpen} title="Canvas options" onClick={(event) => { event.stopPropagation(); setOverflowOpen(false); setActiveMenuOpen((open) => !open); }} disabled={disabled}><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>}
+          {/* Pin lives on the active tab (and on tabs already pinned, to unpin) and in the right-click menu.
+              Inactive tabs never render it, so hovering one to switch shows only the tab and its close button. */}
+          {onTogglePin && !tab.isTodoTab && (activeId === tab.id || pinned) && !pinned && (
+          <button
+            type="button"
+            key={pinned ? `pin-${pinPulse.count}` : "pin"}
+            className={`canvas-tab-pin${pinned ? " is-pinned" : ""}${pinBlocked ? " is-blocked" : ""}${pinned && pinPulse.on ? " is-pulsing" : ""}`}
+            aria-label={pinLabel}
+            aria-pressed={pinned}
+            aria-disabled={pinBlocked || undefined}
+            title={pinLabel}
+            onClick={(event) => { event.stopPropagation(); setOverflowOpen(false); requestPinToggle(tab.id); }}
+            disabled={disabled}
+          ><PinGlyph /></button>
+        )}
+        </div>
       )}
+      {/* A pinned tab keeps its pin inline, outside the floating strip, so the pinned state is visible at rest. */}
+      {onTogglePin && !tab.isTodoTab && (activeId === tab.id || pinned) && pinned && (
+          <button
+            type="button"
+            key={pinned ? `pin-${pinPulse.count}` : "pin"}
+            className={`canvas-tab-pin${pinned ? " is-pinned" : ""}${pinBlocked ? " is-blocked" : ""}${pinned && pinPulse.on ? " is-pulsing" : ""}`}
+            aria-label={pinLabel}
+            aria-pressed={pinned}
+            aria-disabled={pinBlocked || undefined}
+            title={pinLabel}
+            onClick={(event) => { event.stopPropagation(); setOverflowOpen(false); requestPinToggle(tab.id); }}
+            disabled={disabled}
+          ><PinGlyph /></button>
+        )}
       {activeId === tab.id && !tab.isTodoTab && onClose && !pinned && <span className="canvas-tab-cluster-divider" aria-hidden="true" />}
       {onClose && !pinned && <button type="button" className="canvas-tab-close" aria-label={`Close ${tab.name}`} title={`Close ${tab.name}`} onClick={(event) => { event.stopPropagation(); setOverflowOpen(false); onClose(tab.id); }} disabled={disabled}><CloseGlyph /></button>}
       {tabMenuId === tab.id && (
