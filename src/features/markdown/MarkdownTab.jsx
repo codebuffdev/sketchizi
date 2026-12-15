@@ -24,6 +24,7 @@ import { wrapIndex } from "./findReplace.js";
 import CustomColor from "./CustomColor.jsx";
 import MarkdownMinimap from "./MarkdownMinimap.jsx";
 import { fitPopover } from "./popoverFit.js";
+import { detectPastedCode, fenceCode, inlineCodeHtml } from "./pasteCode.js";
 import { MD_FONT_DEFAULT, MD_FONT_MAX, MD_FONT_MIN, MD_FONT_PRESETS, clampFontSize, headingSizes, loadFontSize, saveFontSize } from "./fontSize.js";
 import { applyInlineLink } from "./inlineEditing.js";
 import DiagramView from "../links/DiagramView.jsx";
@@ -59,6 +60,9 @@ const ICONS = {
   trash: <path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" />,
   replace: <path d="M4 8h13l-3-3M20 16H7l3 3" />,
   chevron: <path d="m6 9 6 6 6-6" />,
+  listBullet: <><path d="M9.5 6.5H20M9.5 12H20M9.5 17.5H20" /><circle cx="4.8" cy="6.5" r="1" fill="currentColor" /><circle cx="4.8" cy="12" r="1" fill="currentColor" /><circle cx="4.8" cy="17.5" r="1" fill="currentColor" /></>,
+  listNumber: <><path d="M10 6.5h10M10 12h10M10 17.5h10" /><path d="M4.2 5.2 5.4 4.5v4M4 13.9c0-.8 1.9-.8 1.9.1 0 .8-1.9 1.6-1.9 2.5h2M4 18.8h1.6l-.9 1.1c.7-.1 1.2.2 1.2.8 0 .6-.6 1-1.4.8" strokeWidth="1.3" /></>,
+  listTodo: <><rect x="3.5" y="4.5" width="5" height="5" rx="1.2" /><path d="m4.7 7 1.1 1.1L7.6 6" /><rect x="3.5" y="14.5" width="5" height="5" rx="1.2" /><path d="M12 7h8M12 17h8" /></>,
   sparkle: <path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.3l-1.9-5.5-5.6-1.9L10.1 9 12 3.5Z" />,
   focus: <><circle cx="12" cy="12" r="3" /><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" /></>,
   search: <><circle cx="11" cy="11" r="6" /><path d="m16 16 4 4" /></>,
@@ -68,6 +72,10 @@ const ICONS = {
 };
 
 /* ------------------------------------------------------------------ block menu / slash menu */
+
+// True when a block is already the list kind `spec` describes (bulleted, numbered or to-do).
+const isSameList = (block, spec) => Boolean(block) && spec.type === "li" && block.type === "li"
+  && Boolean(spec.ordered) === Boolean(block.ordered) && (spec.checked === null) === (block.checked === null || block.checked === undefined);
 
 const BLOCK_TYPES = [
   { id: "text", label: "Text", hint: "Plain paragraph", spec: { type: "paragraph" }, words: "paragraph text plain" },
@@ -949,6 +957,14 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
     if (!text) return;
     const table = tableFromClipboard(e.clipboardData.getData("text/html"), text);
     if (table) { run(insertTableAt(blocksRef.current, block.id, table)); return; }
+    // Pasted code never takes the active typing font: a block of it becomes a code block, a one-line snippet from an editor inline code.
+    const code = detectPastedCode({ text, html: e.clipboardData.getData("text/html"), vscode: e.clipboardData.getData("vscode-editor-data") });
+    if (code?.multiline) {
+      const { before, after } = splitMdAtCaret(el);
+      run(pasteBlocks(blocksRef.current, block.id, before, after, fenceCode(text, code.lang)));
+      return;
+    }
+    if (code) { document.execCommand("insertHTML", false, inlineCodeHtml(text)); return; }
     const parsed = blocksFromMarkdown(text);
     const simple = !text.includes("\n") && parsed.length === 1 && parsed[0].type === "paragraph";
     if (simple) { document.execCommand("insertText", false, text); return; }
@@ -1254,7 +1270,8 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
     const text = (e.clipboardData.getData("text/plain") || "").replace(/\r\n?/g, "\n");
     setAll(false);
     if (!text) return;
-    const parsed = blocksFromMarkdown(text);
+    const code = detectPastedCode({ text, html: e.clipboardData.getData("text/html"), vscode: e.clipboardData.getData("vscode-editor-data") });
+    const parsed = blocksFromMarkdown(code?.multiline ? fenceCode(text, code.lang) : text);
     const last = parsed[parsed.length - 1];
     apply(parsed, { focus: { key: entryKey(last, false), pos: "end" } });
   };
@@ -1337,6 +1354,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
     const b = id && find(id);
     if (!b || !isTextBlock(b)) return;
     if (spec.type === "heading" && b.type === "heading" && b.level === spec.level) { convertTo(id, { type: "paragraph" }); return; }
+    if (isSameList(b, spec)) { convertTo(id, { type: "paragraph" }); return; } // pressing the active list button again turns the item back into text
     convertTo(id, spec);
   };
 
@@ -1660,6 +1678,11 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
     { id: "code", label: "Inline code (Ctrl/Cmd+E)", icon: ICONS.code },
     { id: "link", label: "Link (Ctrl/Cmd+K)", icon: ICONS.link },
   ];
+  const LIST_TOOLS = [
+    { id: "bullet", label: "Bulleted list (- )", icon: ICONS.listBullet, spec: BLOCK_TYPES.find((t) => t.id === "bullet").spec },
+    { id: "number", label: "Numbered list (1. )", icon: ICONS.listNumber, spec: BLOCK_TYPES.find((t) => t.id === "number").spec },
+    { id: "todo", label: "To-do list ([] )", icon: ICONS.listTodo, spec: BLOCK_TYPES.find((t) => t.id === "todo").spec },
+  ];
   const keepSelection = (e) => e.preventDefault();
 
   return (
@@ -1861,6 +1884,12 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
               {tools.map((tool) => (
                 <button key={tool.id} type="button" className="mdt-btn" title={tool.label} aria-label={tool.label} onMouseDown={keepSelection} onClick={() => format(tool.id)}><Icon>{tool.icon}</Icon></button>
               ))}
+              <span className="mdt-sep" aria-hidden="true" />
+              {LIST_TOOLS.map((tool) => {
+                const on = isSameList(activeBlock, tool.spec);
+                return <button key={tool.id} type="button" className={`mdt-btn${on ? " is-on" : ""}`} title={tool.label} aria-label={tool.label} aria-pressed={on} data-testid={`markdown-list-${tool.id}`} onMouseDown={keepSelection} onClick={() => convertActive(tool.spec)}><Icon>{tool.icon}</Icon></button>;
+              })}
+              <span className="mdt-sep" aria-hidden="true" />
               <div className="mdt-menu-wrap" data-mdt-menu>
                 <button type="button" className="mdt-btn mdt-btn-text mdt-btn-font" onMouseDown={keepSelection} onClick={() => { setMenu(false); setColorMenu(false); setSizeMenu(false); setFontMenu((v) => !v); }} aria-haspopup="menu" aria-expanded={fontMenu} title="Font" aria-label="Font">
                   <span className="mdt-font-aa">Aa</span><Icon size={11}>{ICONS.chevron}</Icon>
