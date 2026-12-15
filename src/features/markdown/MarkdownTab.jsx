@@ -7,7 +7,7 @@ import {
   CALLOUT_KINDS, insertTableAt, moveBlock, moveBlockTo, tableFromRows, tableFromTsv,
   addTableColumn, addTableRow, backspaceAtStart, ensureBlockAnchor, blocksFromMarkdown, blocksToMarkdown, colorAllBlocks, convertBlock, detectBlockShortcut, duplicateBlock,
   detectEnterShortcut, detectTaskShortcut, ensureBlocks, indentListItem, insertAfter, isTextBlock, listLabels, makeBlock, mergeNext,
-  outlineFromBlocks, pasteBlocks, withTypingFont, removeBlock, removeBlockRange, removeTableColumn, removeTableRow, replaceBlock, splitBlock, updateTableCell,
+  outlineFromBlocks, pasteBlocks, withTypingFont, fontAboveBlock, removeBlock, removeBlockRange, removeTableColumn, removeTableRow, replaceBlock, splitBlock, updateTableCell,
 } from "./markdownBlocksModel.js";
 import {
   applyInlineColor, applyInlineFormat, applyTypingFont, caretInfo, caretOffset, caretOnEdgeLine, domToMarkdown, inlineToHtml, mdAfterPoint, mdBeforePoint, setCaret, splitMdAtCaret,
@@ -965,15 +965,18 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
       return;
     }
     if (code) { document.execCommand("insertHTML", false, inlineCodeHtml(text)); return; }
-    // Pasted text follows the page's active font, exactly as typed text does.
+    // Pasted text follows the font the page is being written in, exactly as typed text does:
+    // the font picked from the menu, else the font run the caret sits in, else (in an empty block) the text just above.
     const rootFont = el.closest?.(".mdt-root")?.getAttribute("data-typing-font");
-    const font = rootFont && isFontId(rootFont) && rootFont !== "default" ? rootFont : null;
+    const pickedFont = rootFont && isFontId(rootFont) && rootFont !== "default" ? rootFont : null;
+    const anchor = window.getSelection()?.anchorNode;
+    const inFontRun = (anchor?.nodeType === 1 ? anchor : anchor?.parentElement)?.closest?.("span[data-ff]");
+    const emptyBlock = !el.textContent.replace(/\u200b/g, "").trim();
+    const font = pickedFont || inFontRun?.getAttribute("data-ff") || (emptyBlock ? fontAboveBlock(blocksRef.current, block.id) : null);
     const parsed = blocksFromMarkdown(text);
     const simple = !text.includes("\n") && parsed.length === 1 && parsed[0].type === "paragraph";
     if (simple) {
       // Inside a run that already has a font the text inherits it, as typing does; elsewhere it gets the active font.
-      const anchor = window.getSelection()?.anchorNode;
-      const inFontRun = (anchor?.nodeType === 1 ? anchor : anchor?.parentElement)?.closest?.("span[data-ff]");
       if (font && !inFontRun) document.execCommand("insertHTML", false, `<span data-ff="${font}" style="font-family:${escapeHtml(fontCss(font))}">${escapeHtml(text)}</span>`);
       else document.execCommand("insertText", false, text);
       return;

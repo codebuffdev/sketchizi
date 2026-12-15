@@ -4,7 +4,7 @@
 // the whole list round-trips to ordinary Markdown through blocksFromMarkdown / blocksToMarkdown. That Markdown
 // string is what is stored on the tab, so files stay portable and the Source toggle is just a different view.
 
-import { colorMarkdown, parseMarkdownBlocks } from "./markdownDocModel.js";
+import { colorMarkdown, isFontId, parseMarkdownBlocks } from "./markdownDocModel.js";
 import { imageToMarkdown, parseImageLine } from "./markdownImages.js";
 import { ANCHOR_LINE_RE, anchorComment, makeAnchorId } from "../links/anchors.js";
 
@@ -310,6 +310,22 @@ export function indentListItem(blocks, id, delta) {
 export function withTypingFont(blocks, ff) {
   if (!ff || ff === "default") return blocks;
   return blocks.map((b) => (isTextBlock(b) && b.md && b.md.trim() && !/data-ff="/.test(b.md) ? { ...b, md: colorMarkdown(b.md, { ff }) } : b));
+}
+
+/**
+ * The font of the text just above block `id`: the last font run in the nearest earlier text block that has any content.
+ * Used when text is pasted into an empty block, so it carries on in the font the page is being written in.
+ * Returns null when that text is in the page's default font.
+ */
+export function fontAboveBlock(blocks, id) {
+  const i = indexOfId(blocks, id);
+  for (let n = i - 1; n >= 0; n -= 1) {
+    const b = blocks[n];
+    if (!isTextBlock(b) || !b.md || !b.md.trim()) continue;
+    const found = [...b.md.matchAll(/data-ff="([a-z]+(?:-[a-z]+)*)"/g)].map((m) => m[1]).filter((f) => f !== "default" && isFontId(f));
+    return found.length ? found[found.length - 1] : null;
+  }
+  return null;
 }
 
 /** Multi-line paste: splices parsed Markdown blocks in at the caret. `font` is the active typing font id, if any. */
