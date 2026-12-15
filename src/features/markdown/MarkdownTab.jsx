@@ -42,6 +42,7 @@ const Icon = ({ children, size = 16 }) => (
 const ICONS = {
   bold: <path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z" />,
   italic: <path d="M14 5h-4M14 19h-4M15 5 9 19" />,
+  underline: <path d="M7 4v7a5 5 0 0 0 10 0V4M5 20h14" />,
   strike: <><path d="M5 12h14" /><path d="M16.5 7.5C16 6 14.3 5 12 5c-2.6 0-4 1.2-4 3 0 1.4 1 2.2 3 2.8M8 16.5C8.6 18 10.2 19 12.3 19c2.5 0 4-1.2 4-3 0-.5-.1-.9-.3-1.2" /></>,
   code: <path d="m9 7-5 5 5 5M15 7l5 5-5 5" />,
   link: <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1" />,
@@ -546,6 +547,7 @@ function inlineHtml(nodes) {
     if (n.t === "strong") return `<strong>${inlineHtml(n.children)}</strong>`;
     if (n.t === "em") return `<em>${inlineHtml(n.children)}</em>`;
     if (n.t === "del") return `<del>${inlineHtml(n.children)}</del>`;
+    if (n.t === "u") return `<u>${inlineHtml(n.children)}</u>`;
     if (n.t === "link") { const h = sanitizeUrl(n.href); return h ? `<a href="${escapeHtml(h)}">${inlineHtml(n.children)}</a>` : inlineHtml(n.children); }
     if (n.t === "image") {
       const s = sanitizeUrl(n.src, { image: true });
@@ -1385,6 +1387,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
       if (k === "y") { e.preventDefault(); e.stopPropagation(); redo(); return; }
       if (k === "b" && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); format("bold"); return; }
       if (k === "i" && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); format("italic"); return; }
+      if (k === "u" && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); format("underline"); return; }
       if (k === "k" && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); format("link"); return; }
       if (k === "x" && e.shiftKey) { e.preventDefault(); e.stopPropagation(); format("strike"); return; }
       if (k === "e" && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); format("code"); return; }
@@ -1718,6 +1721,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const tools = [
     { id: "bold", label: "Bold (Ctrl/Cmd+B)", icon: ICONS.bold },
     { id: "italic", label: "Italic (Ctrl/Cmd+I)", icon: ICONS.italic },
+    { id: "underline", label: "Underline (Ctrl/Cmd+U)", icon: ICONS.underline },
     { id: "strike", label: "Strikethrough (Ctrl/Cmd+Shift+X)", icon: ICONS.strike },
     { id: "code", label: "Inline code (Ctrl/Cmd+E)", icon: ICONS.code },
     { id: "link", label: "Link (Ctrl/Cmd+K)", icon: ICONS.link },

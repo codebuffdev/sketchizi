@@ -295,6 +295,7 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 .mdb-edit code { padding: 0.12em 0.4em; border-radius: 5px; background: var(--mdt-inline-code); font: 0.85em var(--mdt-mono); }
 .mdb-edit img { max-width: 100%; height: auto; border-radius: 8px; vertical-align: middle; }
 .mdb-edit del { color: var(--mdt-text-2); }
+.mdb-edit u { text-decoration-line: underline; text-decoration-thickness: 1.5px; text-underline-offset: 0.2em; }
 
 .mdb h1.mdt-h, .mdb h2.mdt-h, .mdb h3.mdt-h, .mdb h4.mdt-h, .mdb h5.mdt-h, .mdb h6.mdt-h { margin: 1.1em 0 0.35em; }
 .mdb:first-child h1.mdt-h, .mdb:first-child h2.mdt-h { margin-top: 0; }

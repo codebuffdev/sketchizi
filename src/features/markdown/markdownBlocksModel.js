@@ -196,10 +196,11 @@ export function splitMdLines(md) {
   const out = [];
   String(md ?? "").split("\n").forEach((line) => {
     const prefix = open.join("");
-    for (const m of line.matchAll(/<span\b[^>]*>|<\/span>/g)) {
-      if (m[0] === "</span>") open.pop(); else open.push(m[0]);
+    for (const m of line.matchAll(/<span\b[^>]*>|<u>|<\/span>|<\/u>/gi)) {
+      if (m[0].startsWith("</")) open.pop(); else open.push(m[0]);
     }
-    if (line.trim()) out.push(`${prefix}${line}${"</span>".repeat(open.length)}`);
+    const closing = open.map((tag) => (/^<u>$/i.test(tag) ? "</u>" : "</span>")).reverse().join("");
+    if (line.trim()) out.push(`${prefix}${line}${closing}`);
   });
   return out;
 }

@@ -15,7 +15,7 @@ Write on the left, read on the right. Everything here is **plain Markdown** you 
 
 ## What works
 
-- [x] Headings, **bold**, *italic*, ~~strike~~ and \`inline code\`
+- [x] Headings, **bold**, *italic*, <u>underline</u>, ~~strike~~ and \`inline code\`
 - [x] Task lists you can click in the preview
 - [ ] Tables, quotes, code blocks and images
 
@@ -184,7 +184,7 @@ export function colorMarkdown(md, { tc, bg, ff } = {}) {
 const ESCAPABLE = /[\\`*_{}[\]()#+\-.!|~>]/;
 
 /**
- * Inline Markdown -> a tree of plain nodes: { t: "text"|"code"|"strong"|"em"|"del"|"link"|"image"|"color"|"br", ... }.
+ * Inline Markdown -> a tree of plain nodes: { t: "text"|"code"|"strong"|"em"|"del"|"u"|"link"|"image"|"color"|"br", ... }.
  * Unmatched markers stay literal so half-typed Markdown never disappears.
  */
 export function parseInlineNodes(source) {
@@ -223,6 +223,9 @@ export function parseInlineNodes(source) {
         i = close.end;
         continue;
       }
+    }
+    if (ch === "<" && (m = rest.match(/^<u>(?=[^\s<])([\s\S]*?)<\/u>/i))) {
+      flush(); out.push({ t: "u", children: parseInlineNodes(m[1]) }); i += m[0].length; continue;
     }
     if (ch === "<" && (m = rest.match(/^<((?:https?:\/\/|mailto:)[^\s<>]+)>/i))) {
       flush(); out.push({ t: "link", href: m[1], title: "", children: [{ t: "text", text: m[1] }] }); i += m[0].length; continue;

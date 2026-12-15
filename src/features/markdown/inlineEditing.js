@@ -19,6 +19,7 @@ function nodesToHtml(nodes) {
       case "strong": return `<strong>${nodesToHtml(n.children)}</strong>`;
       case "em": return `<em>${nodesToHtml(n.children)}</em>`;
       case "del": return `<del>${nodesToHtml(n.children)}</del>`;
+      case "u": return `<u>${nodesToHtml(n.children)}</u>`;
       case "link": {
         const href = sanitizeUrl(n.href);
         return href ? `<a href="${esc(href)}"${n.title ? ` title="${esc(n.title)}"` : ""}>${nodesToHtml(n.children)}</a>` : nodesToHtml(n.children);
@@ -44,7 +45,7 @@ export const inlineToHtml = (md) => nodesToHtml(parseInlineNodes(md));
 
 /* ------------------------------------------------------------------ html -> markdown */
 
-const isFormatting = (n) => n.t === "strong" || n.t === "em" || n.t === "del" || n.t === "code" || n.t === "image" || n.t === "color"
+const isFormatting = (n) => n.t === "strong" || n.t === "em" || n.t === "del" || n.t === "u" || n.t === "code" || n.t === "image" || n.t === "color"
   || (n.t === "link" && n.children[0]?.text !== n.href);
 
 /** Literal text that would be re-read as formatting gets its markers escaped; ordinary text is left alone. */
@@ -53,9 +54,9 @@ function escapeLiteral(text) {
   return parseInlineNodes(text).some(isFormatting) ? text.replace(/([\\*_~`[\]])/g, "\\$1") : text;
 }
 
-function wrapMark(mark, inner) {
+function wrapMark(mark, inner, closeMark = mark) {
   const m = inner.match(/^(\s*)([\s\S]*?)(\s*)$/);
-  return m[2] ? `${m[1]}${mark}${m[2]}${mark}${m[3]}` : inner;
+  return m[2] ? `${m[1]}${mark}${m[2]}${closeMark}${m[3]}` : inner;
 }
 
 function walk(node) {
@@ -75,6 +76,7 @@ function walk(node) {
     case "B": case "STRONG": return wrapMark("**", inner);
     case "I": case "EM": return wrapMark("*", inner);
     case "S": case "STRIKE": case "DEL": return wrapMark("~~", inner);
+    case "U": return wrapMark("<u>", inner, "</u>");
     case "A": {
       const href = node.getAttribute("href");
       return href && inner.trim() ? `[${inner}](${href})` : inner;
@@ -261,13 +263,14 @@ export function tryInlineShortcut(el) {
 
 const notifyInput = (el) => el.dispatchEvent(new Event("input", { bubbles: true }));
 
-/** Applies bold/italic/strike/code/link to the selection inside an editable element. Returns true if handled. */
+/** Applies bold/italic/underline/strike/code/link to the selection inside an editable element. Returns true if handled. */
 export function applyInlineFormat(kind, el, ask = () => null) {
   if (!el) return false;
   try { document.execCommand("styleWithCSS", false, false); } catch { /* old engines */ }
   if (kind === "bold") return document.execCommand("bold");
   if (kind === "italic") return document.execCommand("italic");
   if (kind === "strike") return document.execCommand("strikeThrough");
+  if (kind === "underline") return document.execCommand("underline");
   const range = currentRange(el);
   if (!range) return false;
   if (kind === "code") {
