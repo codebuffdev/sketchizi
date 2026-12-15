@@ -99,7 +99,7 @@
 .mdt-source {
   flex: 1; width: 100%; resize: none; border: 0; outline: none !important; box-shadow: none !important; background: transparent;
   padding: 28px clamp(16px, 4vw, 48px) 80px; color: var(--mdt-text);
-  font: 14px/1.75 var(--mdt-mono); tab-size: 2; caret-color: var(--mdt-accent);
+  font: calc(var(--mdt-fs, 17px) * 0.82)/1.75 var(--mdt-mono); tab-size: 2; caret-color: var(--mdt-accent);
 }
 .mdt-source::placeholder { color: var(--mdt-text-2); }
 
@@ -107,7 +107,7 @@
 .mdt-preview-pane { background: var(--mdt-bg); }
 .mdt-paper {
   max-width: 800px; margin: 0 auto; padding: 36px clamp(18px, 4vw, 56px) 96px;
-  font: 17px/1.75 var(--mdt-serif); color: var(--mdt-text); overflow-wrap: anywhere;
+  font: var(--mdt-fs, 17px)/1.75 var(--mdt-serif); color: var(--mdt-text); overflow-wrap: anywhere;
 }
 .mdt-paper > :first-child { margin-top: 0; }
 .mdt-paper p { margin: 0 0 1em; white-space: pre-line; }
@@ -134,7 +134,7 @@
 .mdt-list input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 0; align-self: center; accent-color: var(--mdt-accent); cursor: pointer; }
 
 .mdt-table-wrap { margin: 1.1em 0; overflow-x: auto; }
-.mdt-paper table { border-collapse: collapse; font: 15px/1.5 var(--mdt-sans); min-width: 50%; }
+.mdt-paper table { border-collapse: collapse; font: calc(var(--mdt-fs, 17px) * 0.88)/1.5 var(--mdt-sans); min-width: 50%; }
 .mdt-paper th, .mdt-paper td { padding: 7px 14px; border: 1px solid var(--mdt-border-strong); }
 .mdt-paper th { background: var(--mdt-inline-code); font-weight: 700; }
 .mdt-paper tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--mdt-inline-code) 45%, transparent); }
@@ -143,7 +143,7 @@
 .mdt-code-bar { display: flex; align-items: center; justify-content: space-between; padding: 5px 12px; border-bottom: 1px solid var(--mdt-border); color: var(--mdt-text-2); font: 600 11px var(--mdt-sans); text-transform: uppercase; letter-spacing: 0.06em; }
 .mdt-code-bar button { border: 0; background: transparent; color: var(--mdt-text-2); font: inherit; text-transform: none; letter-spacing: 0; }
 .mdt-code-bar button:hover { color: var(--mdt-text); }
-.mdt-code pre { margin: 0; padding: 14px 16px; overflow: auto; font: 13.5px/1.6 var(--mdt-mono); }
+.mdt-code pre { margin: 0; padding: 14px 16px; overflow: auto; font: calc(var(--mdt-fs, 17px) * 0.8)/1.6 var(--mdt-mono); }
 .mdt-code-line { white-space: pre; }
 .mdt-mermaid { margin: 1.1em 0; text-align: center; overflow-x: auto; }
 .mdt-mermaid svg { max-width: 100%; height: auto; }
@@ -164,7 +164,7 @@
   .mdt-seg button span { display: none; }
   .mdt-body { flex-direction: column; }
   .mdt-pane + .mdt-pane { border-left: 0; border-top: 1px solid var(--mdt-border); }
-  .mdt-paper { font-size: 16px; }
+  .mdt-paper { font-size: var(--mdt-fs, 16px); }
   .mdt-bar-optional { display: none; }
   .mdt-bar { gap: 2px 8px; padding: 4px 8px; }
   .mdt-bar-meta { width: 100%; justify-content: space-between; gap: 8px; }
@@ -292,7 +292,7 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 .mdb-code-wrap { position: relative; }
 .mdb-code-text, .mdb-code-hl {
   display: block; width: 100%; min-height: 3em; margin: 0; padding: 12px 16px; border: 0; resize: none; overflow: hidden;
-  font: 13.5px/1.6 var(--mdt-mono); letter-spacing: 0; tab-size: 2; white-space: pre-wrap; overflow-wrap: break-word; word-break: normal;
+  font: calc(var(--mdt-fs, 17px) * 0.8)/1.6 var(--mdt-mono); letter-spacing: 0; tab-size: 2; white-space: pre-wrap; overflow-wrap: break-word; word-break: normal;
 }
 .mdb-code-text { outline: none; background: transparent; color: var(--mdt-text); caret-color: var(--mdt-accent); }
 /* Highlighting: a coloured copy sits under a transparent textarea, so typing, selection and undo stay native. */
@@ -583,3 +583,30 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 .mdt-lightbox-close:hover { background: var(--mdt-paper); border-color: var(--mdt-accent); }
 .mdt-lightbox-close:focus-visible { outline: 2px solid var(--mdt-accent); outline-offset: 2px; }
 .mdt-doc img { cursor: zoom-in; }
+
+/* ---- text size control (bottom bar) ----
+   --mdt-fs is the base size. It is only set on .mdt-root once the size differs from the default, and every heading,
+   code block, table and the source pane is derived from it, so one number rescales the whole page proportionally. */
+.mdt-btn-size { gap: 2px; padding: 0 6px; }
+.mdt-size-value { min-width: 1.5em; font: 600 12px/1 var(--mdt-sans); font-variant-numeric: tabular-nums; text-align: right; }
+.mdt-size-menu { width: 236px; padding: 12px; }
+.mdt-size-title { margin: 0 0 8px; color: var(--mdt-text-2); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.mdt-size-row { display: flex; align-items: center; gap: 6px; }
+.mdt-size-step { display: grid; place-items: center; flex: none; width: 30px; height: 30px; padding: 0; border: 1px solid var(--mdt-border-strong); border-radius: 8px; background: var(--mdt-paper); color: var(--mdt-text); font: 600 16px/1 var(--mdt-sans); cursor: pointer; }
+.mdt-size-step:hover:not(:disabled) { background: var(--mdt-inline-code); }
+.mdt-size-step:disabled { opacity: 0.4; cursor: default; }
+.mdt-size-input { flex: 1 1 auto; min-width: 0; height: 30px; padding: 0 6px; border: 1px solid var(--mdt-border-strong); border-radius: 8px; outline: none; background: var(--mdt-paper); color: var(--mdt-text); font: 600 14px var(--mdt-sans); text-align: center; -moz-appearance: textfield; }
+.mdt-size-input::-webkit-outer-spin-button, .mdt-size-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.mdt-size-input:focus-visible { border-color: var(--mdt-accent); }
+.mdt-size-unit { color: var(--mdt-text-2); font-size: 12px; }
+.mdt-size-range { display: block; width: 100%; margin: 12px 0 8px; accent-color: var(--mdt-accent); }
+.mdt-size-presets { display: flex; gap: 4px; }
+.mdt-size-presets button { flex: 1; justify-content: center; padding: 4px 0; border: 1px solid var(--mdt-border); border-radius: 7px; background: transparent; color: var(--mdt-text-2); font: 600 12px var(--mdt-sans); cursor: pointer; }
+.mdt-size-presets button:hover { background: var(--mdt-inline-code); color: var(--mdt-text); }
+.mdt-size-presets button.is-on { border-color: var(--mdt-accent); background: color-mix(in srgb, var(--mdt-accent) 14%, transparent); color: var(--mdt-accent); }
+.mdt-size-scale { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 10px 0 8px; padding: 7px 4px; border-radius: 8px; background: var(--mdt-inline-code); color: var(--mdt-text-2); font: 11px var(--mdt-sans); text-align: center; }
+.mdt-size-scale span { display: flex; flex-direction: column; gap: 1px; }
+.mdt-size-scale b { color: var(--mdt-text); font-size: 10px; letter-spacing: 0.05em; }
+.mdt-size-menu .mdt-size-reset { display: block; width: 100%; justify-content: center; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--mdt-text-2); font: 600 12px var(--mdt-sans); text-align: center; cursor: pointer; }
+.mdt-size-menu .mdt-size-reset:hover:not(:disabled) { background: var(--mdt-inline-code); color: var(--mdt-text); }
+.mdt-size-menu .mdt-size-reset:disabled { opacity: 0.45; cursor: default; }

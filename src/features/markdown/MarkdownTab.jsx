@@ -24,6 +24,7 @@ import { wrapIndex } from "./findReplace.js";
 import CustomColor from "./CustomColor.jsx";
 import MarkdownMinimap from "./MarkdownMinimap.jsx";
 import { fitPopover } from "./popoverFit.js";
+import { MD_FONT_DEFAULT, MD_FONT_MAX, MD_FONT_MIN, MD_FONT_PRESETS, clampFontSize, headingSizes, loadFontSize, saveFontSize } from "./fontSize.js";
 import { applyInlineLink } from "./inlineEditing.js";
 import DiagramView from "../links/DiagramView.jsx";
 import { STATIC_ADDRESS, buildEmbedCode, parseEmbedCode } from "../links/embedPayload.js";
@@ -568,10 +569,10 @@ function blocksHtml(blocks, ids) {
     return "";
   }).join("\n");
 }
-export function markdownToHtmlDocument(title, text) {
+export function markdownToHtmlDocument(title, text, baseSize = 17) {
   const ids = new Map(extractOutline(text).map((h) => [h.line, h.id]));
   const body = blocksHtml(parseMarkdownBlocks(text), ids);
-  return `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title>\n<style>body{max-width:760px;margin:40px auto;padding:0 20px;font:17px/1.7 Georgia,'Times New Roman',serif;color:#1f2328}code,pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em}pre{background:#f6f8fa;padding:14px 16px;border-radius:8px;overflow:auto}:not(pre)>code{background:#eff1f3;padding:.1em .35em;border-radius:4px}blockquote{margin:1em 0;padding:.1em 1em;border-left:4px solid #d0d7de;color:#57606a}table{border-collapse:collapse}th,td{border:1px solid #d0d7de;padding:6px 12px}img{max-width:100%}h1,h2{border-bottom:1px solid #eaeef2;padding-bottom:.25em}</style></head><body>\n${body}\n</body></html>\n`;
+  return `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title>\n<style>body{max-width:760px;margin:40px auto;padding:0 20px;font:${clampFontSize(baseSize, 17)}px/1.7 Georgia,'Times New Roman',serif;color:#1f2328}code,pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em}pre{background:#f6f8fa;padding:14px 16px;border-radius:8px;overflow:auto}:not(pre)>code{background:#eff1f3;padding:.1em .35em;border-radius:4px}blockquote{margin:1em 0;padding:.1em 1em;border-left:4px solid #d0d7de;color:#57606a}table{border-collapse:collapse}th,td{border:1px solid #d0d7de;padding:6px 12px}img{max-width:100%}h1,h2{border-bottom:1px solid #eaeef2;padding-bottom:.25em}</style></head><body>\n${body}\n</body></html>\n`;
 }
 function downloadText(filename, text, mime) {
   const url = URL.createObjectURL(new Blob([text], { type: `${mime};charset=utf-8` }));
@@ -619,6 +620,10 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const [toast, setToast] = useState("");
   const [colorMenu, setColorMenu] = useState(false);
   const [fontMenu, setFontMenu] = useState(false);
+  const [sizeMenu, setSizeMenu] = useState(false);
+  const [sizeDraft, setSizeDraft] = useState(null); // what is typed in the size box while it is being edited
+  const [fontSize, setFontSizeState] = useState(loadFontSize); // base text size in px, shared by every Markdown tab and kept across reloads
+  const setFontSize = useCallback((value) => { const next = clampFontSize(value); setFontSizeState(next); saveFontSize(next); }, []);
   const [typingFont, setTypingFont] = useState(null); // the font new text is typed in (per tab); null = the page default
   const [floatFont, setFloatFont] = useState(false);
   const [allSelected, setAllSelected] = useState(false);
@@ -1137,6 +1142,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
     setColorMenu(false);
     setFloatColor(false);
     setFontMenu(false);
+    setSizeMenu(false);
     setFloatFont(false);
     if (allSelRef.current) { apply(colorAllBlocks(blocksRef.current, patch)); return; }
     let el = currentEditable();
@@ -1303,7 +1309,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   /* ---- toolbar menus close when you click elsewhere or press Escape ---- */
   useEffect(() => {
     if (!menu && !colorMenu && !fontMenu) return undefined;
-    const close = () => { setMenu(false); setColorMenu(false); setFontMenu(false); };
+    const close = () => { setMenu(false); setColorMenu(false); setFontMenu(false); setSizeMenu(false); };
     const onDown = (e) => { if (!e.target.closest?.("[data-mdt-menu]")) close(); };
     const onKey = (e) => { if (e.key === "Escape") close(); };
     document.addEventListener("mousedown", onDown, true);
@@ -1657,7 +1663,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const keepSelection = (e) => e.preventDefault();
 
   return (
-    <div ref={mdtRootRef} className={`mdt-root ${isDarkTheme ? "is-dark" : "is-light"}${minimapOpen && !isZen && mode === "edit" ? " has-minimap" : ""}`} data-typing-font={typingFont || undefined} data-testid="markdown-tab" aria-label="Markdown page">
+    <div ref={mdtRootRef} className={`mdt-root ${isDarkTheme ? "is-dark" : "is-light"}${minimapOpen && !isZen && mode === "edit" ? " has-minimap" : ""}`} data-typing-font={typingFont || undefined} style={fontSize === MD_FONT_DEFAULT ? undefined : { "--mdt-fs": `${fontSize}px` }} data-testid="markdown-tab" aria-label="Markdown page">
       <div className="mdt-body">
         {outlineOpen && (
           <nav className="mdt-outline" aria-label="Document outline">
@@ -1838,7 +1844,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
           {mode === "edit" ? (
             <>
               <div className="mdt-menu-wrap" data-mdt-menu>
-                <button type="button" className="mdt-btn mdt-btn-text" onMouseDown={keepSelection} onClick={() => { setColorMenu(false); setFontMenu(false); setMenu((v) => !v); }} aria-haspopup="menu" aria-expanded={menu} title="Turn into…">
+                <button type="button" className="mdt-btn mdt-btn-text" onMouseDown={keepSelection} onClick={() => { setColorMenu(false); setFontMenu(false); setSizeMenu(false); setMenu((v) => !v); }} aria-haspopup="menu" aria-expanded={menu} title="Turn into…">
                   <span>{activeLabel}</span><Icon size={12}>{ICONS.chevron}</Icon>
                 </button>
                 {menu && (
@@ -1856,7 +1862,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
                 <button key={tool.id} type="button" className="mdt-btn" title={tool.label} aria-label={tool.label} onMouseDown={keepSelection} onClick={() => format(tool.id)}><Icon>{tool.icon}</Icon></button>
               ))}
               <div className="mdt-menu-wrap" data-mdt-menu>
-                <button type="button" className="mdt-btn mdt-btn-text mdt-btn-font" onMouseDown={keepSelection} onClick={() => { setMenu(false); setColorMenu(false); setFontMenu((v) => !v); }} aria-haspopup="menu" aria-expanded={fontMenu} title="Font" aria-label="Font">
+                <button type="button" className="mdt-btn mdt-btn-text mdt-btn-font" onMouseDown={keepSelection} onClick={() => { setMenu(false); setColorMenu(false); setSizeMenu(false); setFontMenu((v) => !v); }} aria-haspopup="menu" aria-expanded={fontMenu} title="Font" aria-label="Font">
                   <span className="mdt-font-aa">Aa</span><Icon size={11}>{ICONS.chevron}</Icon>
                 </button>
                 {fontMenu && (
@@ -1871,7 +1877,31 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
                 )}
               </div>
               <div className="mdt-menu-wrap" data-mdt-menu>
-                <button type="button" className="mdt-btn mdt-btn-color" onMouseDown={keepSelection} onClick={() => { setMenu(false); setFontMenu(false); setColorMenu((v) => !v); }} aria-haspopup="menu" aria-expanded={colorMenu} title="Text & background color" aria-label="Text and background color">
+                <button type="button" className={`mdt-btn mdt-btn-text mdt-btn-size${sizeMenu ? " is-on" : ""}`} onClick={() => { setMenu(false); setColorMenu(false); setFontMenu(false); setSizeMenu((v) => !v); }} aria-haspopup="dialog" aria-expanded={sizeMenu} title="Text size (headings scale with it)" aria-label={`Text size, ${fontSize} pixels`}>
+                  <span className="mdt-size-value">{fontSize}</span><Icon size={11}>{ICONS.chevron}</Icon>
+                </button>
+                {sizeMenu && (
+                  <div className="mdt-menu mdt-size-menu" role="dialog" aria-label="Text size">
+                    <div className="mdt-size-title">Text size</div>
+                    <div className="mdt-size-row">
+                      <button type="button" className="mdt-size-step" aria-label="Decrease text size" disabled={fontSize <= MD_FONT_MIN} onClick={() => { setSizeDraft(null); setFontSize(fontSize - 1); }}>−</button>
+                      <input type="number" className="mdt-size-input" aria-label="Text size in pixels" min={MD_FONT_MIN} max={MD_FONT_MAX} value={sizeDraft ?? fontSize} onChange={(e) => { const raw = e.target.value; setSizeDraft(raw); const n = Number(raw); if (raw !== "" && n >= MD_FONT_MIN && n <= MD_FONT_MAX) setFontSize(n); }} onBlur={() => { if (sizeDraft !== null) setFontSize(sizeDraft === "" ? fontSize : sizeDraft); setSizeDraft(null); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } else if (e.key === "Escape") { setSizeDraft(null); setSizeMenu(false); } }} />
+                      <span className="mdt-size-unit">px</span>
+                      <button type="button" className="mdt-size-step" aria-label="Increase text size" disabled={fontSize >= MD_FONT_MAX} onClick={() => { setSizeDraft(null); setFontSize(fontSize + 1); }}>+</button>
+                    </div>
+                    <input type="range" className="mdt-size-range" aria-label="Text size slider" min={MD_FONT_MIN} max={MD_FONT_MAX} step="1" value={fontSize} onChange={(e) => setFontSize(e.target.value)} />
+                    <div className="mdt-size-presets">
+                      {MD_FONT_PRESETS.map((n) => <button key={n} type="button" className={fontSize === n ? "is-on" : ""} onClick={() => setFontSize(n)}>{n}</button>)}
+                    </div>
+                    <div className="mdt-size-scale" aria-hidden="true">
+                      {Object.entries(headingSizes(fontSize)).slice(0, 4).map(([tag, px]) => <span key={tag}><b>{tag.toUpperCase()}</b>{px}</span>)}
+                    </div>
+                    <button type="button" className="mdt-size-reset" disabled={fontSize === MD_FONT_DEFAULT} onClick={() => setFontSize(MD_FONT_DEFAULT)}>Reset to {MD_FONT_DEFAULT}px</button>
+                  </div>
+                )}
+              </div>
+              <div className="mdt-menu-wrap" data-mdt-menu>
+                <button type="button" className="mdt-btn mdt-btn-color" onMouseDown={keepSelection} onClick={() => { setMenu(false); setFontMenu(false); setSizeMenu(false); setColorMenu((v) => !v); }} aria-haspopup="menu" aria-expanded={colorMenu} title="Text & background color" aria-label="Text and background color">
                   <Icon>{ICONS.color}</Icon><Icon size={11}>{ICONS.chevron}</Icon>
                 </button>
                 {colorMenu && (
@@ -1912,7 +1942,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
           <button type="button" className={`mdt-btn ${outlineOpen ? "is-on" : ""}`} onClick={() => setOutlineOpen((v) => !v)} title="Outline" aria-label="Toggle outline" aria-pressed={outlineOpen}><Icon>{ICONS.outline}</Icon></button>
           <button type="button" className="mdt-btn" onClick={() => copyText("Markdown", fullText())} title="Copy Markdown" aria-label="Copy Markdown"><Icon>{ICONS.copy}</Icon></button>
           <button type="button" className="mdt-btn" onClick={() => downloadText(markdownFileName(docRef.current.title), fullText(), "text/markdown")} title="Download .md" aria-label="Download Markdown file"><Icon>{ICONS.download}</Icon></button>
-          <button type="button" className="mdt-btn mdt-btn-text" onClick={() => downloadText(markdownFileName(docRef.current.title).replace(/\.md$/, ".html"), markdownToHtmlDocument(docRef.current.title, fullText()), "text/html")} title="Export as HTML">HTML</button>
+          <button type="button" className="mdt-btn mdt-btn-text" onClick={() => downloadText(markdownFileName(docRef.current.title).replace(/\.md$/, ".html"), markdownToHtmlDocument(docRef.current.title, fullText(), fontSize), "text/html")} title="Export as HTML">HTML</button>
         </div>
         <div className="mdt-bar-meta" role="status">
           <span>{stats.words.toLocaleString()} words</span>
