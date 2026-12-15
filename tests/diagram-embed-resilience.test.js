@@ -136,3 +136,34 @@ test("the saved picture does not inflate word or character counts", () => {
   assert.equal(withEmbed.words, without.words);
   assert.ok(withEmbed.characters < without.characters + 5);
 });
+
+import { svgSize, svgForViewing, svgToDataUri, imageScene } from "../src/features/links/embedToCanvas.js";
+
+const STORED = '<svg version="1.1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 260" style="width:100%;height:auto;display:block"><rect/></svg>';
+
+test("a stored picture gets its real size back so it can be enlarged", () => {
+  assert.deepEqual(svgSize(STORED), { width: 420, height: 260 });
+  const view = svgForViewing(STORED);
+  assert.match(view, /width="420" height="260"/);
+  assert.doesNotMatch(view, /style=/);
+  assert.match(view, /viewBox="0 0 420 260"/);
+  assert.match(svgToDataUri(STORED), /^data:image\/svg\+xml;charset=utf-8,%3Csvg/);
+});
+
+test("size falls back to width/height, then to a safe default", () => {
+  assert.deepEqual(svgSize('<svg width="300" height="150"></svg>'), { width: 300, height: 150 });
+  assert.deepEqual(svgSize("<svg></svg>"), { width: 800, height: 600 });
+  assert.match(svgForViewing("<svg><rect/></svg>"), /xmlns="http:\/\/www.w3.org\/2000\/svg"/);
+});
+
+test("a picture with no editable scene opens as one image element with its file", () => {
+  const scene = imageScene(STORED, { id: "img", now: 7 });
+  assert.equal(scene.editable, false);
+  assert.equal(scene.elements.length, 1);
+  assert.equal(scene.elements[0].type, "image");
+  assert.deepEqual([scene.elements[0].width, scene.elements[0].height], [420, 260]);
+  assert.equal(scene.elements[0].fileId, "img-file");
+  assert.match(scene.files["img-file"].dataURL, /^data:image\/svg\+xml;base64,/);
+  const decoded = Buffer.from(scene.files["img-file"].dataURL.split(",")[1], "base64").toString("utf8");
+  assert.match(decoded, /<rect\/>/);
+});

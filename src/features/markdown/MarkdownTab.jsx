@@ -102,8 +102,10 @@ function DiagramEmbedBlock({ block, ops }) {
     <div className="mdb mdb-diagram-embed" data-block-id={block.id} contentEditable={false} tabIndex={0} role="group" aria-label={`Diagram: ${label}`}
       onDoubleClick={() => { if (!isStatic) host?.open(address); }}>
       <Handle block={block} ops={ops} />
-      <div className="mdb-diagram-head"><span>Diagram · {label} ({isStatic ? "static" : "live"})</span></div>
-      <DiagramView address={address} embedded={snapshot} onSnapshot={saveSnapshot} onFreeze={freeze} onOpenTab={isStatic ? null : () => host?.open(address)} />
+      <div className="mdb-diagram-frame">
+        <div className="mdb-diagram-head"><span>Diagram · {label} ({isStatic ? "static" : "live"})</span></div>
+        <DiagramView address={address} zoomable embedded={snapshot} onSnapshot={saveSnapshot} onFreeze={freeze} onOpenTab={isStatic ? null : () => host?.open(address)} />
+      </div>
     </div>
   );
 }

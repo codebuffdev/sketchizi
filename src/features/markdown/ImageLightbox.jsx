@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
  * Esc, the close button, or a click on the dimmed backdrop closes it; clicking the picture toggles between
  * "fit to window" and actual size (scrollable).
  */
-export default function ImageLightbox({ src, alt = "", onClose }) {
+export default function ImageLightbox({ src, alt = "", onClose, fill = false, actions = [] }) {
   const closeRef = useRef(null);
   const [actualSize, setActualSize] = useState(false);
   const [broken, setBroken] = useState(false);
@@ -33,7 +33,7 @@ export default function ImageLightbox({ src, alt = "", onClose }) {
         <button ref={closeRef} type="button" className="mdt-lightbox-close" onClick={onClose} aria-label="Close image preview" title="Close (Esc)">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
         </button>
-        <div className={`mdt-lightbox-stage${actualSize ? " is-actual" : ""}`}>
+        <div className={`mdt-lightbox-stage${actualSize ? " is-actual" : ""}${fill ? " is-fill" : ""}`}>
           {broken
             ? <div className="mdt-lightbox-broken">This image could not be loaded.</div>
             : (
@@ -45,6 +45,11 @@ export default function ImageLightbox({ src, alt = "", onClose }) {
             )}
         </div>
         {alt && <p className="mdt-lightbox-caption">{alt}</p>}
+        {actions.length > 0 && (
+          <div className="mdt-lightbox-actions">
+            {actions.map((a) => <button key={a.label} type="button" onClick={a.onClick}>{a.label}</button>)}
+          </div>
+        )}
       </div>
     </div>
   );

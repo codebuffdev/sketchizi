@@ -15,6 +15,7 @@ import { useNativeSketchiziMenu } from "./features/navigation/useNativeSketchizi
 import { registerExportStudioShortcut } from "./features/navigation/exportStudioShortcut.js";
 import { useMoreTools } from "./features/navigation/useMoreTools";
 import { useSketchiziPreferences } from "./features/navigation/useSketchiziPreferences";
+import { sceneFromEmbedSvg } from "./features/links/embedToCanvas.js";
 import { countLiveElements, describeClosedAt, findClosedByOriginalId } from "./features/workspace/closedTabs.js";
 import { getInitialThemeMode } from "./features/navigation/themePreference.js";
 import { applyCanvasAppearance, getCanvasAppearanceFromBackground, getCanvasAppearanceRoughness } from "./features/navigation/canvasAppearance.js";
@@ -552,6 +553,7 @@ function App() {
     setActiveCanvasTabType,
     createCanvasTab,
     reopenClosedTab,
+    openSceneAsNewCanvas,
     deleteClosedTab,
     clearClosedTabs,
     performCloseCanvasTab,
@@ -2192,10 +2194,19 @@ function App() {
 
   // The link host: how overlays deep in the tree (canvas pills, diagram embeds, the split pane) read tabs and open links.
   const linkHostRef = useRef({});
-  linkHostRef.current = { tabs: canvasTabs, open: openSketchiziLink, closed: closedTabs, reopenClosed: reopenClosedTab };
+  // Pull a document's saved diagram picture out as an editable canvas, even when its source canvas is long gone.
+  const openSvgAsCanvas = useCallback(async ({ svg, name }) => {
+    try {
+      const scene = await sceneFromEmbedSvg(svg);
+      if (!openSceneAsNewCanvas({ name, scene })) throw new Error("empty scene");
+      if (!scene.editable) showToast("Opened as an image: this picture was saved before editable data was kept", "info");
+    } catch { showToast("Could not open this diagram as a canvas", "error"); }
+  }, [openSceneAsNewCanvas, showToast]);
+  linkHostRef.current = { openSvgAsCanvas, tabs: canvasTabs, open: openSketchiziLink, closed: closedTabs, reopenClosed: reopenClosedTab };
   useEffect(() => setLinkHost({
     getTabs: () => linkHostRef.current.tabs,
     // Archived copy of a closed tab, so an embed can still draw it (and offer Restore) after the tab is gone.
+    openSvgAsCanvas: (picture) => linkHostRef.current.openSvgAsCanvas(picture),
     getClosedTab: (tabId) => findClosedByOriginalId(linkHostRef.current.closed, tabId),
     reopenClosed: (closedId) => linkHostRef.current.reopenClosed(closedId),
     describe: (address) => describeAddress(linkHostRef.current.tabs, address),

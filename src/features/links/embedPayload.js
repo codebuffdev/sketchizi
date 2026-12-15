@@ -13,7 +13,7 @@
 // Pure, so it runs in Node tests.
 
 export const STATIC_ADDRESS = "static";
-export const MAX_EMBED_SVG_CHARS = 250_000; // SVG text; base64 adds a third
+export const MAX_EMBED_SVG_CHARS = 600_000; // SVG text including its embedded scene; base64 adds a third
 
 const toBase64 = (text) => {
   const bytes = new TextEncoder().encode(text);

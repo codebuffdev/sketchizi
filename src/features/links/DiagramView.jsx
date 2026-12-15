@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { getLinkHost, subscribeLinkHost } from "./linkBridge.js";
 import { parseLinkAddress } from "./linkAddress.js";
 import { STATIC_ADDRESS, snapshotChanged } from "./embedPayload.js";
+import { svgToDataUri } from "./embedToCanvas.js";
+import ImageLightbox from "../markdown/ImageLightbox.jsx";
 import { forgetEmbedSnapshot, loadEmbedSnapshot, sanitizeSvgMarkup, saveEmbedSnapshot } from "./diagramEmbedCache.js";
 
 const storageOrNull = () => { try { return window.localStorage; } catch { return null; } };
@@ -24,12 +27,13 @@ const signature = (elements) => elements.length + ":" + elements.reduce((sum, e)
  * the tabs change. With `interactive`, shapes that carry links get a pill you can click, and `highlightId` marks a shape
  * and lists everything it links to. Used by the `/diagram` embed in documents and by the split view.
  */
-export default function DiagramView({ address, highlightId = null, interactive = false, maxHeight = 380, onOpenTab = null, embedded = null, onSnapshot = null, onFreeze = null }) {
+export default function DiagramView({ address, highlightId = null, interactive = false, maxHeight = 380, onOpenTab = null, embedded = null, onSnapshot = null, onFreeze = null, zoomable = false }) {
   const containerRef = useRef(null);
   const sigRef = useRef("");
   const [, setTick] = useState(0);
   const [drawn, setDrawn] = useState(null); // { bounds: [minX, minY, maxX, maxY], elements }
   const [failed, setFailed] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
   const host = getLinkHost();
   const parsed = parseLinkAddress(address);
   const liveTab = host?.getTabs().find((t) => t.id === parsed?.tabId) ?? null;
@@ -59,7 +63,7 @@ export default function DiagramView({ address, highlightId = null, interactive =
         const state = tab.snapshot?.appState ?? {};
         const svg = await exportToSvg({
           elements, files: tab.snapshot?.files ?? {}, exportPadding: PADDING,
-          appState: { exportBackground: true, viewBackgroundColor: state.viewBackgroundColor || "#ffffff", exportWithDarkMode: state.theme === "dark" },
+          appState: { exportBackground: true, exportEmbedScene: true, viewBackgroundColor: state.viewBackgroundColor || "#ffffff", exportWithDarkMode: state.theme === "dark" },
           ...(frame ? { exportingFrame: frame } : {}),
         });
         if (cancelled || !containerRef.current) return;
@@ -104,6 +108,10 @@ export default function DiagramView({ address, highlightId = null, interactive =
     );
   }
 
+  // The picture currently on screen, whatever its source. It powers enlarge and "edit as canvas".
+  const picture = source !== "none" ? lastSvgRef.current || null : cached;
+  const editAsCanvas = picture && host?.openSvgAsCanvas ? () => host.openSvgAsCanvas(picture) : null;
+
   // Pills sit over the picture; positions are percentages of the exported size so they follow the SVG's scaling.
   const overlays = [];
   if (drawn?.bounds && interactive) {
@@ -122,7 +130,8 @@ export default function DiagramView({ address, highlightId = null, interactive =
   }
 
   return (
-    <div className="sk-diagram" style={{ maxHeight }}>
+    <div className="sk-diagram" style={{ maxHeight }}
+      onContextMenu={zoomable && picture ? (event) => { event.preventDefault(); event.stopPropagation(); setZoomed(true); } : undefined}>
       {source === "archived" && (
         <div className="sk-diagram-banner" role="status">
           <span>The source canvas <b>{closed.name || "Untitled"}</b> is closed. Showing its saved copy.</span>
@@ -136,8 +145,12 @@ export default function DiagramView({ address, highlightId = null, interactive =
         </div>
       )}
       {isStatic && cached && <div className="sk-diagram-banner"><span>Static copy{cached.name ? <> of <b>{cached.name}</b></> : ""}. It does not follow any canvas.</span></div>}
-      {source === "live" && onFreeze && lastSvgRef.current && (
-        <button type="button" className="sk-diagram-freeze" onClick={() => onFreeze(lastSvgRef.current)} title="Turn into a static picture that no longer follows the canvas">Freeze</button>
+      {picture && (zoomable || editAsCanvas || (source === "live" && onFreeze)) && (
+        <div className="sk-diagram-tools">
+          {zoomable && <button type="button" onClick={() => setZoomed(true)} title="Enlarge (or right-click the diagram)">Enlarge</button>}
+          {editAsCanvas && <button type="button" onClick={editAsCanvas} title="Open a copy of this diagram as a new, editable canvas">Edit as canvas</button>}
+          {source === "live" && onFreeze && <button type="button" onClick={() => onFreeze(picture)} title="Turn into a static picture that no longer follows the canvas">Freeze</button>}
+        </div>
       )}
       <div ref={containerRef} className="sk-diagram-svg" />
       {failed && <div className="sk-diagram-empty">The diagram could not be drawn.</div>}
@@ -161,6 +174,11 @@ export default function DiagramView({ address, highlightId = null, interactive =
           </div>
         );
       })}
+      {zoomed && picture && createPortal(
+        <ImageLightbox src={svgToDataUri(picture.svg)} alt={picture.name || "Diagram"} fill onClose={() => setZoomed(false)}
+          actions={editAsCanvas ? [{ label: "Edit as new canvas", onClick: () => { setZoomed(false); editAsCanvas(); } }] : []} />,
+        document.body,
+      )}
       {onOpenTab && source === "live" && !isStatic && <button type="button" className="sk-diagram-open" onClick={() => onOpenTab(parsed.tabId)}>Open ↗</button>}
     </div>
   );

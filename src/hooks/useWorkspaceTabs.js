@@ -686,6 +686,39 @@ export function useWorkspaceTabs({
     return true;
   }, [captureCanvasTabSnapshot, commitClosedTabs, dismissClosedTabToast, persistCanvasTabs, showToast, switchCanvasTab]);
 
+  // Open a scene (shapes + files) as a brand-new, editable canvas tab. Used to pull a diagram out of a document when its
+  // source canvas no longer exists. The scene is copied, so nothing is linked back to the document.
+  const openSceneAsNewCanvas = useCallback(({ name, scene }) => {
+    if (!scene?.elements?.length) return false;
+    const currentTabs = canvasTabsRef.current;
+    const activeId = activeCanvasIdRef.current;
+    const currentSnapshot = apiRef.current && activeId
+      ? captureCanvasTabSnapshot()
+      : (currentTabs.find((tab) => tab.id === activeId)?.snapshot || null);
+    const syncedTabs = currentTabs.map((tab) => tab.id === activeId && currentSnapshot ? { ...tab, snapshot: currentSnapshot } : tab);
+    const id = createCanvasTabId(syncedTabs.map((tab) => tab.id));
+    const base = String(name || "Diagram").trim() || "Diagram";
+    const taken = new Set(syncedTabs.map((tab) => tab.name));
+    let label = `${base} (copy)`;
+    for (let n = 2; taken.has(label); n += 1) label = `${base} (copy ${n})`;
+    const nextTab = {
+      id, name: label, type: "canvas", mode: "infinity",
+      ...createTabDates(), todoItems: [], todoTabOpen: false, todoTabActive: false, dirty: true,
+      snapshot: {
+        elements: scene.elements,
+        appState: sanitizeTabAppState({ ...(scene.appState || {}), viewBackgroundColor: scene.appState?.viewBackgroundColor || "#ffffff" }),
+        files: scene.files || {}, metadata: {}, extensions: {}, format: "excalidraw",
+        systemDesign: { ...DEFAULT_SYSTEM_DESIGN_TAB_STATE },
+        file: null, cloudSession: { active: false, diagramId: "", projectId: "", revision: null, name: "" },
+        cloudDetached: true, cloudSaveState: { state: "inactive", error: "" }, cloudDocumentName: "Cloud diagram",
+      },
+    };
+    persistCanvasTabs([...syncedTabs, nextTab]);
+    switchCanvasTab(id);
+    showToast(`Opened “${label}” as a new canvas`);
+    return true;
+  }, [captureCanvasTabSnapshot, persistCanvasTabs, showToast, switchCanvasTab]);
+
   const deleteClosedTab = useCallback((closedId) => {
     commitClosedTabs(removeClosedTab(closedTabsRef.current, closedId));
   }, [commitClosedTabs]);
@@ -1229,6 +1262,7 @@ export function useWorkspaceTabs({
     setActiveCanvasTabType,
     createCanvasTab,
     reopenClosedTab,
+    openSceneAsNewCanvas,
     deleteClosedTab,
     clearClosedTabs,
     performCloseCanvasTab,
