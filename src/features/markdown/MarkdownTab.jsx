@@ -748,6 +748,8 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
     const i = next.findIndex((b) => b.id === id);
     let key = id;
     let pos = md === undefined ? "end" : "start";
+    // A multi-line paragraph turned into a list leaves the caret on the last new item.
+    if (spec.type === "li" && md === undefined && next.length > blocksRef.current.length) key = next[i + next.length - blocksRef.current.length].id;
     if (spec.type === "table") { key = `${id}:-1:0`; pos = "start"; }
     else if (spec.type === "hr") { key = next[i + 1]?.id ?? id; pos = "start"; }
     else if (spec.type === "code") pos = "start";

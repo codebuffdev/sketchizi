@@ -187,12 +187,37 @@ const indexOfId = (blocks, id) => blocks.findIndex((b) => b.id === id);
 export const replaceBlock = (blocks, id, patch) => blocks.map((b) => (b.id === id ? { ...b, ...patch } : b));
 
 /** Turns a block into another type, keeping its text. spec: { type, level?, ordered?, number?, checked?, lang?, code?, md? }. */
+/**
+ * Splits a block's inline Markdown at its line breaks, one string per non-empty line. A colour / font run that spans a
+ * break is closed at the end of its line and reopened on the next, so every line stays valid on its own.
+ */
+export function splitMdLines(md) {
+  const open = [];
+  const out = [];
+  String(md ?? "").split("\n").forEach((line) => {
+    const prefix = open.join("");
+    for (const m of line.matchAll(/<span\b[^>]*>|<\/span>/g)) {
+      if (m[0] === "</span>") open.pop(); else open.push(m[0]);
+    }
+    if (line.trim()) out.push(`${prefix}${line}${"</span>".repeat(open.length)}`);
+  });
+  return out;
+}
+
 export function convertBlock(blocks, id, spec) {
   const i = indexOfId(blocks, id);
   if (i < 0) return blocks;
   const old = blocks[i];
   const text = spec.md !== undefined ? spec.md : old.type === "code" ? old.code : old.md ?? "";
   let next;
+  // A paragraph holding several lines (soft line breaks) becomes one list item per line, not one item with a ragged tail.
+  if (spec.type === "li" && spec.md === undefined && old.type !== "li" && old.type !== "code" && typeof old.md === "string" && old.md.includes("\n")) {
+    const lines = splitMdLines(old.md);
+    if (lines.length > 1) {
+      const items = lines.map((md, n) => makeBlock("li", { ...(n === 0 ? { id } : {}), ordered: spec.ordered, number: spec.ordered ? (spec.number ?? 1) + n : spec.number, checked: spec.checked ?? null, depth: 0, md }));
+      return ensureBlocks([...blocks.slice(0, i), ...items, ...blocks.slice(i + 1)]);
+    }
+  }
   switch (spec.type) {
     case "code": next = makeBlock("code", { id, lang: spec.lang ?? "", code: spec.code ?? text }); break;
     case "hr": next = makeBlock("hr", { id }); break;
