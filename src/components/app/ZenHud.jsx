@@ -8,7 +8,7 @@ import MapDock from "./MapDock.jsx";
  * header's AI pill while Zen Mode hides the header (Markdown tabs turn it off and
  * put an AI button in their own bottom bar instead, clear of the minimap).
  */
-export default function ZenHud({ hidden = false, showZenPill = true, showZenAiCapsule = true, isZenMode, onToggleZen, aiOpen, onToggleAi, mapProps = null, onOpenTodo = null }) {
+export default function ZenHud({ hidden = false, showZenPill = true, showZenAiCapsule = true, showMarkdownZenTools = false, isZenMode, onToggleZen, aiOpen, onToggleAi, mapProps = null, onOpenTodo = null }) {
   if (hidden) return null;
   return (
     <>
@@ -29,6 +29,8 @@ export default function ZenHud({ hidden = false, showZenPill = true, showZenAiCa
           </button>
         )}
         {!isZenMode && mapProps && <MapDock {...mapProps} />}
+        {/* Markdown tabs portal their outline / minimap toggles in here (see MarkdownTab), so they share the dock's gap and pill size. */}
+        {isZenMode && showMarkdownZenTools && <div className="sk-hud-zen-tools" data-md-zen-tools="" />}
         {showZenPill && <button
           type="button"
           className={`sk-zen-pill${isZenMode ? " is-active" : ""}`}

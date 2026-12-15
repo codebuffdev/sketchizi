@@ -1,6 +1,7 @@
 /* Markdown tab: a MarkText-style writing surface (outline, source, paper preview). Chrome only uses --mdt-accent. */
 .mdt-root {
-  --mdt-accent: #7c9cff;
+  --mdt-accent: #c7cedb; /* neutral silver instead of blue */
+  --mdt-on-accent: #0f1115;
   --mdt-bg: #0f1115;
   --mdt-surface: #151821;
   --mdt-paper: #181b24;
@@ -25,7 +26,8 @@
   -webkit-font-smoothing: antialiased;
 }
 .mdt-root.is-light {
-  --mdt-accent: #3b5bdb;
+  --mdt-accent: #2b3242;
+  --mdt-on-accent: #ffffff;
   --mdt-bg: #eef0f4;
   --mdt-surface: #f8f9fb;
   --mdt-paper: #ffffff;
@@ -83,7 +85,7 @@
 /* ---- layout ---- */
 .mdt-body { flex: 1 1 auto; min-height: 0; display: flex; }
 .mdt-outline {
-  flex: none; width: 252px; overflow: auto; padding: 18px 10px 24px 14px; border-right: 1px solid var(--mdt-border); background: transparent; /* same page as the document */
+  flex: none; width: 252px; overflow: auto; padding: 18px 10px 24px 14px; border-right: 0; background: transparent; /* same page as the document, no divider */
   scrollbar-width: thin; scrollbar-color: var(--mdt-border-strong) transparent;
 }
 .mdt-outline-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px 14px; }
@@ -275,14 +277,14 @@
 /* The slider is the window onto the page: a faint tint with a crisp accent edge, so it reads on top of the miniature. */
 .mdt-minimap-thumb {
   position: absolute; left: 0; right: 0; top: 0; pointer-events: none; opacity: 0; cursor: grab; border-radius: 6px;
-  background: rgba(124, 156, 255, 0.1); background: color-mix(in srgb, var(--mdt-accent) 11%, transparent);
-  box-shadow: inset 2px 0 0 var(--mdt-accent), inset 0 0 0 1px rgba(124, 156, 255, 0.35); box-shadow: inset 2px 0 0 var(--mdt-accent), inset 0 0 0 1px color-mix(in srgb, var(--mdt-accent) 38%, transparent);
+  background: rgba(199, 206, 219, 0.1); background: color-mix(in srgb, var(--mdt-accent) 11%, transparent);
+  box-shadow: inset 2px 0 0 var(--mdt-accent), inset 0 0 0 1px rgba(199, 206, 219, 0.35); box-shadow: inset 2px 0 0 var(--mdt-accent), inset 0 0 0 1px color-mix(in srgb, var(--mdt-accent) 38%, transparent);
   transition: opacity 0.15s, background 0.15s;
 }
 .mdt-minimap.is-scrollable .mdt-minimap-thumb { opacity: 0.7; }
 .mdt-minimap.is-scrollable:hover .mdt-minimap-thumb { opacity: 1; }
-.mdt-minimap.is-scrollable:hover .mdt-minimap-thumb, .mdt-minimap-track:focus-visible .mdt-minimap-thumb { background: rgba(124, 156, 255, 0.18); background: color-mix(in srgb, var(--mdt-accent) 20%, transparent); }
-.mdt-minimap-track:active .mdt-minimap-thumb { background: rgba(124, 156, 255, 0.28); background: color-mix(in srgb, var(--mdt-accent) 30%, transparent); }
+.mdt-minimap.is-scrollable:hover .mdt-minimap-thumb, .mdt-minimap-track:focus-visible .mdt-minimap-thumb { background: rgba(199, 206, 219, 0.18); background: color-mix(in srgb, var(--mdt-accent) 20%, transparent); }
+.mdt-minimap-track:active .mdt-minimap-thumb { background: rgba(199, 206, 219, 0.28); background: color-mix(in srgb, var(--mdt-accent) 30%, transparent); }
 /* Names the section under the pointer, to the left of the strip. */
 .mdt-minimap-tip {
   position: absolute; right: calc(100% - 6px); z-index: 5; max-width: 240px; padding: 4px 10px; transform: translateY(-50%);
@@ -464,7 +466,7 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 .mdt-imgdlg-link { display: flex; gap: 8px; }
 .mdt-imgdlg-link input { flex: 1; min-width: 0; height: 36px; padding: 0 10px; border: 1px solid var(--mdt-border-strong); border-radius: 9px; outline: none; background: var(--mdt-bg); color: var(--mdt-text); }
 .mdt-imgdlg-link input:focus { border-color: var(--mdt-accent); }
-.mdt-imgdlg-go { padding: 0 16px; border: 0; border-radius: 9px; background: var(--mdt-accent); color: #fff; font-weight: 700; }
+.mdt-imgdlg-go { padding: 0 16px; border: 0; border-radius: 9px; background: var(--mdt-accent); color: var(--mdt-on-accent); font-weight: 700; }
 .mdt-imgdlg-error { margin: 10px 2px 2px; color: #ff6b6b; font-size: 12.5px; }
 
 /* ================= Select all ================= */
@@ -562,10 +564,17 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 
 /* Focus mode (toggled from the bar): the page gets the whole window */
 .app.is-zen-mode .mdt-root { --mdt-top: 14px; }
-.app.is-zen-mode .mdt-outline { display: none; }
-/* Focus mode is just the page: the formatting / status bar and the minimap go away (the minimap is also unmounted in the component).
-   Leaving focus mode is Esc or Alt+Z; a hint says so for a few seconds after entering. */
-.app.is-zen-mode .mdt-root .mdt-bar, .app.is-zen-mode .mdt-root .mdt-minimap { display: none; }
+/* Focus mode is just the page: the formatting / status bar goes away. The outline and minimap start off and are switched
+   on from the two buttons beside the focus button (portalled into the HUD dock). Leaving focus mode is Esc or Alt+Z;
+   a hint says so for a few seconds after entering. */
+.app.is-zen-mode .mdt-root .mdt-bar { display: none; }
+.app.is-zen-mode .mdt-minimap-track { bottom: 76px; } /* keep the minimap clear of the HUD dock */
+.sk-hud-zen-tools { display: contents; } /* the two buttons become flex items of the dock, so gap and size match the focus pill */
+.app .sk-zen-pill.sk-zen-tool:hover { color: var(--hud-ink); }
+.app .sk-zen-pill.sk-zen-tool.is-on {
+  color: var(--hud-ink); background: color-mix(in srgb, var(--hud-ink) 16%, var(--hud-bg)) !important;
+  border-color: color-mix(in srgb, var(--hud-ink) 45%, transparent) !important;
+}
 .mdt-zen-hint {
   position: absolute; left: 50%; bottom: 18px; z-index: 6; transform: translateX(-50%); padding: 6px 14px; pointer-events: none;
   border-radius: 999px; border: 1px solid var(--mdt-border-strong); background: var(--mdt-surface); color: var(--mdt-text-2);
@@ -584,7 +593,7 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 .mdt-custom-pop .sk-td-sv { height: 104px; }
 .mdt-custom-pop .sk-td-spectrum-foot code { color: var(--mdt-text); }
 .mdt-custom-pop .sk-td-chip { border-color: var(--mdt-border-strong); }
-.mdt-custom-color .mdt-custom-apply { justify-content: center; width: 100%; padding: 6px 10px; border: 0; border-radius: 8px; background: var(--mdt-accent); color: #fff; font: 650 12px var(--mdt-sans); cursor: pointer; }
+.mdt-custom-color .mdt-custom-apply { justify-content: center; width: 100%; padding: 6px 10px; border: 0; border-radius: 8px; background: var(--mdt-accent); color: var(--mdt-on-accent); font: 650 12px var(--mdt-sans); cursor: pointer; }
 .mdt-custom-color .mdt-custom-apply:hover { filter: brightness(1.08); }
 .mdt-custom-recent { display: flex; flex-wrap: wrap; gap: 6px; }
 .mdt-custom-color .mdt-custom-recent button { width: 18px; height: 18px; min-width: 0; padding: 0; border: 1px solid var(--mdt-border-strong); border-radius: 50%; cursor: pointer; }

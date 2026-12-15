@@ -2927,6 +2927,7 @@ function App() {
           onToggleZen={toggleZenMode}
           showZenPill={!isMarkdownTabActive || isZenMode}
           showZenAiCapsule={!isMarkdownTabActive}
+          showMarkdownZenTools={isMarkdownTabActive}
           aiOpen={aiAskOpen}
           onToggleAi={toggleAiAsk}
           onOpenTodo={isThinkingTabActive || isMarkdownTabActive ? null : openTodoTab}

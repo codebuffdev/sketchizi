@@ -17,7 +17,7 @@ function paint(canvas, { editor, article, root, scaleX, scaleY, width, height })
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, width, height);
 
-  const accent = cssVar(root, "--mdt-accent", "#7c9cff");
+  const accent = cssVar(root, "--mdt-accent", "#c7cedb");
   const text = cssVar(root, "--mdt-text", "#e4e8ef");
   const muted = cssVar(root, "--mdt-text-2", "#8d96a6");
   const border = cssVar(root, "--mdt-border-strong", "rgba(255,255,255,.18)");

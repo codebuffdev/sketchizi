@@ -1,4 +1,5 @@
 import { createElement, memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   STARTER_MARKDOWN, MARKDOWN_COLORS, MARKDOWN_FONTS, colorValue, fontCss, isFontId, continueListOnEnter, documentStats, extractOutline, inlineToPlainText, markdownFileName, normalizeMarkdownDoc,
   parseInlineNodes, parseMarkdownBlocks, sanitizeUrl, slugify, withMarkdownText,
@@ -14,6 +15,7 @@ import {
   tryInlineShortcut,
 } from "./inlineEditing.js";
 import ImageLightbox from "./ImageLightbox.jsx";
+import { loadLastColor, saveLastColor } from "./lastColor.js";
 import { IMAGE_ACCEPT, fileToImage, isImageFile } from "./imageFiles.js";
 import { IMAGE_WIDTH_PRESETS, MIN_IMAGE_WIDTH, collapseDataImages, expandDataImages, imageWidthFromTitle } from "./markdownImages.js";
 import { renderMermaid } from "../canvas/markdownBox/mermaidRender.js";
@@ -74,7 +76,6 @@ const ICONS = {
 
 /* ------------------------------------------------------------------ block menu / slash menu */
 
-const LAST_COLOR_KEY = "sketchizi.markdown.lastColor";
 
 // True when a block is already the list kind `spec` describes (bulleted, numbered or to-do).
 const isSameList = (block, spec) => Boolean(block) && spec.type === "li" && block.type === "li"
@@ -624,9 +625,16 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const [mode, setMode] = useState(init.d.viewMode);
   const [blocks, setBlocks] = useState(init.blocks);
   const [sourceText, setSourceText] = useState(init.source);
-  const [outlineOpen, setOutlineOpen] = useState(false);
+  const [outlineOpen, setOutlineOpen] = useState(true); // the outline starts open; the toolbar button toggles it per tab
   const [outlineActive, setOutlineActive] = useState(null); // the heading whose section is at the top of the page
+  // Focus mode keeps its own outline / minimap switches (both start off: focus mode is just the page) so toggling them
+  // there never changes what the normal view shows.
+  const [zenOutlineOpen, setZenOutlineOpen] = useState(false);
+  const [zenMinimapOpen, setZenMinimapOpen] = useState(false);
+  const [zenToolsSlot, setZenToolsSlot] = useState(null); // the spot in the HUD dock next to the focus button
   const [minimapOpen, setMinimapOpen] = useState(true); // always on for a new tab; the toggle only affects this tab
+  const showOutline = isZen ? zenOutlineOpen : outlineOpen; // what is on screen: focus mode has its own switches
+  const showMinimap = isZen ? zenMinimapOpen : minimapOpen;
   const [activeId, setActiveId] = useState(null);
   const [menu, setMenu] = useState(false);
   const [slash, setSlash] = useState(null);
@@ -638,12 +646,8 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const [fontSize, setFontSizeState] = useState(loadFontSize); // base text size in px, shared by every Markdown tab and kept across reloads
   const setFontSize = useCallback((value) => { const next = clampFontSize(value); setFontSizeState(next); saveFontSize(next); }, []);
   // The last text / background colour picked from a colour menu; Ctrl+Shift+H re-applies it to the current selection.
-  const lastColorRef = useRef(null);
-  if (lastColorRef.current === null) {
-    let saved = null;
-    try { saved = JSON.parse(window.localStorage.getItem(LAST_COLOR_KEY) || "null"); } catch { /* storage unavailable: start empty */ }
-    lastColorRef.current = saved && (typeof saved.tc === "string" || typeof saved.bg === "string") ? saved : false;
-  }
+  const lastColorRef = useRef(undefined);
+  if (lastColorRef.current === undefined) lastColorRef.current = loadLastColor();
   const [typingFont, setTypingFont] = useState(null); // the font new text is typed in (per tab); null = the page default
   const [floatFont, setFloatFont] = useState(false);
   const [allSelected, setAllSelected] = useState(false);
@@ -1186,7 +1190,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
     if (typeof patch.bg === "string" && patch.bg !== "default") picked.bg = patch.bg;
     if (picked.tc || picked.bg) {
       lastColorRef.current = picked;
-      try { window.localStorage.setItem(LAST_COLOR_KEY, JSON.stringify(picked)); } catch { /* storage unavailable: remembered for this session only */ }
+      saveLastColor(picked);
     }
     if (patch.ff !== undefined) setTypingFont(patch.ff === "default" ? null : patch.ff);
     setColorMenu(false);
@@ -1687,6 +1691,17 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   };
 
   /* ---- derived ---- */
+  // Focus mode: the HUD dock (rendered by App) holds an empty slot beside the focus button; the outline / minimap buttons are portalled into it.
+  useLayoutEffect(() => {
+    if (!isZen) { setZenToolsSlot(null); return undefined; }
+    let frame = 0;
+    const find = () => {
+      const slot = document.querySelector("[data-md-zen-tools]");
+      if (slot) setZenToolsSlot(slot); else frame = window.requestAnimationFrame(find);
+    };
+    find();
+    return () => { if (frame) window.cancelAnimationFrame(frame); };
+  }, [isZen]);
   const deferredBlocks = useDeferredValue(blocks);
   const labels = useMemo(() => listLabels(blocks), [blocks]);
   const outline = useMemo(() => outlineFromBlocks(deferredBlocks, plainOf), [deferredBlocks]);
@@ -1694,9 +1709,10 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const deferredText = useMemo(() => currentText ?? blocksToMarkdown(deferredBlocks), [currentText, deferredBlocks]);
   const stats = useMemo(() => documentStats(deferredText), [deferredText]);
   const guides = useMemo(() => outlineGuides(outline.map((h) => h.level)), [outline]);
+  const outlinePosition = Math.max(1, outline.findIndex((h) => h.id === outlineActive) + 1); // which heading is being read (1-based)
   // Outline scroll-spy: the last heading that has reached the top of the page area is the one being read.
   useEffect(() => {
-    if (!outlineOpen || mode !== "edit") return undefined;
+    if (!showOutline || mode !== "edit") return undefined;
     const scroller = editorScrollRef.current;
     if (!scroller || !outline.length) { setOutlineActive(null); return undefined; }
     let frame = 0;
@@ -1720,7 +1736,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
       scroller.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
     };
-  }, [outlineOpen, mode, outline, registry]);
+  }, [showOutline, mode, outline, registry]);
   const activeBlock = blocks.find((b) => b.id === activeId);
   const activeLabel = activeBlock ? (BLOCK_TYPES.find((t) => {
     const s = t.spec;
@@ -1758,13 +1774,13 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const keepSelection = (e) => e.preventDefault();
 
   return (
-    <div ref={mdtRootRef} className={`mdt-root ${isDarkTheme ? "is-dark" : "is-light"}${minimapOpen && !isZen && mode === "edit" ? " has-minimap" : ""}`} data-typing-font={typingFont || undefined} style={fontSize === MD_FONT_DEFAULT ? undefined : { "--mdt-fs": `${fontSize}px` }} data-testid="markdown-tab" aria-label="Markdown page">
+    <div ref={mdtRootRef} className={`mdt-root ${isDarkTheme ? "is-dark" : "is-light"}${showMinimap && mode === "edit" ? " has-minimap" : ""}`} data-typing-font={typingFont || undefined} style={fontSize === MD_FONT_DEFAULT ? undefined : { "--mdt-fs": `${fontSize}px` }} data-testid="markdown-tab" aria-label="Markdown page">
       <div className="mdt-body">
-        {outlineOpen && (
+        {showOutline && (
           <nav className="mdt-outline" aria-label="Document outline">
             <div className="mdt-outline-head">
               <span className="mdt-outline-title">Outline</span>
-              {outline.length > 0 && <span className="mdt-outline-count" aria-label={`${outline.length} headings`}>{outline.length}</span>}
+              {outline.length > 0 && <span className="mdt-outline-count" aria-label={`Heading ${outlinePosition} of ${outline.length}`} title={`Heading ${outlinePosition} of ${outline.length}`}>{outlinePosition}/{outline.length}</span>}
             </div>
             {outline.length === 0 ? (
               <div className="mdt-outline-empty">
@@ -1841,7 +1857,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
               </footer>
             )}
           </div>
-          {minimapOpen && !isZen && <MarkdownMinimap editorRef={editorScrollRef} articleRef={rootRef} rootRef={mdtRootRef} version={deferredBlocks} theme={theme} />}
+          {showMinimap && mode === "edit" && <MarkdownMinimap editorRef={editorScrollRef} articleRef={rootRef} rootRef={mdtRootRef} version={deferredBlocks} theme={theme} />}
           </div>
         ) : (
           <div className="mdt-pane mdt-source-pane">
@@ -1957,6 +1973,13 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
         />
       )}
 
+      {isZen && zenToolsSlot && createPortal(
+        <>
+          <button type="button" className={`sk-zen-pill sk-zen-tool${zenOutlineOpen ? " is-on" : ""}`} onClick={() => setZenOutlineOpen((v) => !v)} title="Outline" aria-label="Toggle outline" aria-pressed={zenOutlineOpen} data-testid="markdown-zen-outline-toggle"><Icon size={16}>{ICONS.outline}</Icon></button>
+          {mode === "edit" && <button type="button" className={`sk-zen-pill sk-zen-tool${zenMinimapOpen ? " is-on" : ""}`} onClick={() => setZenMinimapOpen((v) => !v)} title="Minimap" aria-label="Toggle minimap" aria-pressed={zenMinimapOpen} data-testid="markdown-zen-minimap-toggle"><Icon size={16}>{ICONS.minimap}</Icon></button>}
+        </>,
+        zenToolsSlot,
+      )}
       {isZen && <div key="zen-hint" className="mdt-zen-hint" role="status">Focus mode · press Esc or Alt+Z to exit</div>}
       <div className="mdt-bar mdt-status" role="toolbar" aria-label="Markdown formatting">
         <div className="mdt-group mdt-bar-tools">
