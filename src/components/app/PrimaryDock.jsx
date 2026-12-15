@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { strokeWidthAppStatePatch } from "../../features/canvas/strokeWidthKey.js";
-import { insertPresetShape } from "../../features/canvas/presetShapeInsertion.js";
+import { focusVisibleCanvas, insertPresetShape } from "../../features/canvas/presetShapeInsertion.js";
 import { DockIcon } from "./primaryDockIcons.jsx";
 import {
   HIGHLIGHTER_DEFAULTS,
@@ -30,6 +30,7 @@ import {
   shortcutLabelsForTool,
 } from "../../features/commands/keyboardShortcutRegistry.js";
 import { INSERT_IMAGE_EVENT } from "../../features/canvas/imageImport/imageImportModel.js";
+import { inertAttr } from "../../utils/inertAttribute.js";
 
 // Grace period before the dock collapses after the pointer leaves it.
 const COLLAPSE_GRACE_MS = 3000;
@@ -412,6 +413,13 @@ export default function PrimaryDock({
   const chooseChild = (child, { keepOpen = false } = {}) => {
     rememberChild(child);
     runChild(child);
+    // A preset is inserted and selected straight away, so the canvas (not the dock button) must hold focus for
+    // Delete, arrow keys, Enter and Ctrl+Z to act on it. Other tools keep the dock's focus return for keyboard users.
+    if (child.kind === "preset") {
+      if (!keepOpen) collapseDock(false);
+      window.requestAnimationFrame(() => focusVisibleCanvas());
+      return;
+    }
     if (!keepOpen) collapseDock();
   };
 
@@ -557,7 +565,7 @@ export default function PrimaryDock({
       className={`sketchizi-tool-sidebar${isDarkTheme ? " is-dark" : ""}${nativeMenuOpen ? " is-menu-open" : ""}${expanded ? " is-expanded" : ""}`}
       aria-label="Drawing tools"
       aria-hidden={nativeMenuOpen}
-      inert={nativeMenuOpen}
+      inert={inertAttr(nativeMenuOpen)}
       data-canvas-revision={canvasRevision}
       onMouseEnter={hoverExpand}
       onMouseLeave={hoverCollapse}
@@ -584,7 +592,7 @@ export default function PrimaryDock({
         </div>
       )}
 
-      <div className="sketchizi-tool-sidebar-list" id="sketchizi-tool-sidebar-list" role="toolbar" aria-orientation="vertical" aria-label="All drawing tools" inert={!expanded}>
+      <div className="sketchizi-tool-sidebar-list" id="sketchizi-tool-sidebar-list" role="toolbar" aria-orientation="vertical" aria-label="All drawing tools" inert={inertAttr(!expanded)}>
         {renderSlots.map((slot, slotIndex) => {
           const grouped = isGroupedSlot(slot);
           const isPinnedSlot = Boolean(slot.pinned);

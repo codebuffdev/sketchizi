@@ -138,7 +138,7 @@ test("Primary Dock hides key letters at rest and shows them only in tooltips", (
 test("Primary Dock keeps the active tool visible and reveals the full dock on hover or keyboard focus", () => {
   assert.match(primary, /onMouseEnter=\{hoverExpand\}/);
   assert.match(primary, /onMouseLeave=\{hoverCollapse\}/);
-  assert.match(primary, /inert=\{!expanded\}/);
+  assert.match(primary, /inert=\{inertAttr\(!expanded\)\}/);
   assert.match(primary, /aria-label=\{`Active tool: \$\{pillChild\.label\}\. Expand drawing tools`\}/);
   assert.match(primary, /aria-expanded=\{expanded\}/);
   assert.match(primary, /handleExpandClick/);

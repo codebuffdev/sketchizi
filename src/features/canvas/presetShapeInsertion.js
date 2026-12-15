@@ -41,3 +41,15 @@ export function insertPresetShape(api, kind) {
   api.setActiveTool?.({ type: "selection" });
   return inserted;
 }
+
+/**
+ * Give keyboard focus to the visible canvas. Excalidraw only handles its shortcuts (Delete, arrows, Ctrl+Z, Enter to
+ * edit a label) while focus is inside its container, so after inserting and selecting a shape from UI chrome the
+ * canvas must take focus or those keys silently do nothing.
+ */
+export function focusVisibleCanvas(doc = globalThis.document) {
+  const containers = [...(doc?.querySelectorAll?.(".excalidraw.excalidraw-container") || [])];
+  const target = containers.find((node) => node.offsetParent !== null || node.getClientRects?.().length) || containers[0];
+  target?.focus?.({ preventScroll: true });
+  return Boolean(target);
+}

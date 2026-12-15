@@ -92,7 +92,7 @@ test("Capability 5: Sticky Note Rapid Flow auto-spawns notes on Tab and Enter", 
   const mockApi = {
     getAppState: () => ({ selectedElementIds: { "note-1": true } }),
     getSceneElements: () => [
-      { id: "note-1", type: "rectangle", x: 100, y: 100, width: 160, height: 160, backgroundColor: "#fff000" }
+      { id: "note-1", type: "rectangle", x: 100, y: 100, width: 160, height: 160, backgroundColor: "#fff000", customData: { isNote: true }, boundElements: [{ id: "label-1", type: "text" }], index: "a0" }
     ],
     updateScene: (params) => { updatedScene = params; }
   };
@@ -124,4 +124,33 @@ test("Capability 5: Sticky Note Rapid Flow auto-spawns notes on Tab and Enter", 
   assert.equal(handledEnter, true, "Enter event handled");
   const noteBelow = updatedScene.elements[1];
   assert.equal(noteBelow.y, 100 + 160 + 24, "Placed below with 24px gap");
+
+  // The new note is its own element: fresh id, no shared label binding, no copied index, its own undo step.
+  assert.notEqual(noteBelow.id, "note-1");
+  assert.equal(noteBelow.boundElements, null);
+  assert.equal(noteBelow.index, null);
+  assert.equal(updatedScene.captureUpdate, "IMMEDIATELY");
+  assert.deepEqual(updatedScene.appState.selectedElementIds, { [noteBelow.id]: true });
+});
+
+test("Sticky Note Rapid Flow leaves ordinary filled shapes, text editing and focused controls alone", () => {
+  const run = (element, event = {}, appState = {}) => {
+    let updated = null;
+    const api = {
+      getAppState: () => ({ selectedElementIds: { [element.id]: true }, ...appState }),
+      getSceneElements: () => [element],
+      updateScene: (params) => { updated = params; },
+    };
+    const handled = handleStickyNoteRapidFlow({ key: "Tab", preventDefault() {}, stopPropagation() {}, target: { tagName: "CANVAS" }, ...event }, api);
+    return { handled, updated };
+  };
+  const filledRect = { id: "r", type: "rectangle", x: 0, y: 0, width: 100, height: 80, backgroundColor: "#a5d8ff" };
+  assert.deepEqual(run(filledRect), { handled: false, updated: null });
+  const note = { ...filledRect, id: "n", customData: { isNote: true } };
+  assert.equal(run(note, {}, { editingTextElement: { id: "t" } }).handled, false);
+  assert.equal(run(note, { target: { tagName: "DIV", closest: (sel) => (sel.includes("menu") ? {} : null) } }).handled, false);
+  assert.equal(run(note, { target: { tagName: "BUTTON", closest: () => null } }).handled, true);
+  assert.equal(run(note, { ctrlKey: true }).handled, false);
+  assert.equal(run(note, { defaultPrevented: true }).handled, false);
+  assert.equal(run(note).handled, true);
 });

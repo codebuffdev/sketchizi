@@ -22,6 +22,7 @@ import { RemoteCursors, RemoteSelections } from "./CollaborationPresence";
 import { getCanvasAppearanceBackground, getCanvasAppearanceRoughness, getCanvasAppearanceTheme } from "../../features/navigation/canvasAppearance.js";
 import { DEFAULT_FONT_FAMILY_ID, normalizeFontFamilyId } from "../../features/canvas/fontFamilyDefaults.js";
 import { handleStickyNoteRapidFlow } from "../../features/canvas/stickyNoteFlow.js";
+import { attachNudgeHistory } from "../../features/canvas/nudgeHistory.js";
 import { applyMarkdownListEdit, getListPasteEdit, getListRenumberEdit, getMarkdownListEdit, getMarkdownHeadingInputEdit } from "../../features/canvas/markdownListShortcuts.js";
 import { getScrollBackPlacement } from "../../features/canvas/scrollBackPlacement.js";
 import { stripLegacyTextRuns } from "../../features/canvas/legacyTextRuns.js";
@@ -1031,8 +1032,16 @@ export default function SketchiziCanvas({
       if (!apiRef?.current || !canEdit || viewModeEnabled) return;
       handleStickyNoteRapidFlow(event, apiRef.current);
     };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    // Capture phase: with a sticky note selected, Tab / Enter belong to the rapid flow wherever focus is. In the bubble
+    // phase Excalidraw saw Enter first whenever the canvas had focus (it opened the label editor instead), so the flow
+    // only worked by accident while focus sat on a toolbar button.
+    window.addEventListener("keydown", handleKeyDown, true);
+    return () => window.removeEventListener("keydown", handleKeyDown, true);
+  }, [apiRef, canEdit, viewModeEnabled]);
+
+  useEffect(() => {
+    if (!canEdit || viewModeEnabled) return undefined;
+    return attachNudgeHistory(() => apiRef?.current);
   }, [apiRef, canEdit, viewModeEnabled]);
 
   // Coalesce high-frequency pointer events before updating collaboration

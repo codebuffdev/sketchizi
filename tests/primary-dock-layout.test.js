@@ -16,8 +16,8 @@ test("primary tool dock is anchored at the bottom-left and expands upward", () =
 test("primary dock keeps the active tool visible while collapsed", () => {
   assert.match(component, /sketchizi-tool-sidebar-active/);
   assert.match(component, /Active tool: \$\{pillChild\.label\}/);
-  assert.match(component, /inert=\{!expanded\}/);
-  assert.doesNotMatch(component, /inert=\{expanded\}/);
+  assert.match(component, /inert=\{inertAttr\(!expanded\)\}/);
+  assert.doesNotMatch(component, /inert=\{(inertAttr\()?expanded\)?\}/);
 });
 
 test("primary dock preserves native, custom and image tool activation; Todo/Bucket/Draw-to-Shape left the dock", async () => {

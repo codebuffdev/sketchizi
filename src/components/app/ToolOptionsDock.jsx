@@ -25,6 +25,7 @@ import useIconDirectClick from "../../features/icon-library/styling/useIconDirec
 import IconEditTrigger from "./IconEditTrigger.jsx";
 import TextContextDock from "./textDock/TextContextDock.jsx";
 import { registerHostFonts } from "../../features/canvas/richText/hostFonts.js";
+import { inertAttr } from "../../utils/inertAttribute.js";
 
 // Clicking a swatch must never blur the text editor: blur fires before click and
 // collapses the highlight. Native inputs keep their default behavior.
@@ -519,8 +520,12 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
       // Escape there must still clear the element selection and restore the
       // full dock; treating every dialog as protected swallowed that action.
       if (alignPopoverOpen || iconPanelOpen || target?.closest?.(
-        "input, textarea, select, .mdt-root, .sk-tool-choice-menu, .sk-tool-layer-menu, .sk-tool-align-popover, .sk-icon-appearance-popover, .sketchizi-tool-sidebar-child-rail, [role='menu']",
+        "input, textarea, select, [contenteditable='true'], [contenteditable=''], .mdt-root, .sk-tool-choice-menu, .sk-tool-layer-menu, .sk-tool-align-popover, .sk-icon-appearance-popover, .sketchizi-tool-sidebar-child-rail, [role='menu']",
       )) return;
+      // While a text element is being edited, Escape belongs to the editor: it commits the text and leaves edit mode.
+      // Free text nodes are edited in a contenteditable rich editor (not a textarea), so the guard above is not
+      // enough on its own; swallowing Escape here left the editor open, and Delete / Ctrl+Z then acted on the text.
+      if (target?.isContentEditable || apiRef?.current?.getAppState?.()?.editingTextElement) return;
 
       // Capture Escape before Excalidraw consumes it so selection is cleared consistently.
       event.preventDefault();
@@ -1202,7 +1207,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
       aria-label={`${title} options`}
       data-tool={type}
       aria-hidden={!(dockOpen && isVisible)}
-      inert={!(dockOpen && isVisible)}
+      inert={inertAttr(!(dockOpen && isVisible))}
       onMouseDown={preserveTextEditorFocus ? keepTextSelection : undefined}
       onMouseEnter={expandDock}
       onMouseLeave={scheduleDockCollapse}
