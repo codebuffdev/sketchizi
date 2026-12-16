@@ -132,7 +132,26 @@ function DiagramEmbedBlock({ block, ops }) {
 }
 
 const TODAY_TOKEN = /(^|\s)@today$/i;
-const formatToday = () => new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+const formatDay = (offsetDays = 0) => {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return d.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+};
+const formatToday = () => formatDay(0);
+const formatNow = () => new Date().toLocaleString(undefined, { year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
+/** "@" suggestions: each item's `text()` is what replaces the typed "@word". */
+const AT_ITEMS = [
+  { id: "today", label: "Today", words: "today date", text: formatToday },
+  { id: "tomorrow", label: "Tomorrow", words: "tomorrow date", text: () => formatDay(1) },
+  { id: "yesterday", label: "Yesterday", words: "yesterday date", text: () => formatDay(-1) },
+  { id: "now", label: "Now", words: "now time date current", text: formatNow },
+];
+const AT_TRIGGER = /(?:^|\s)@([a-z]{0,10})$/i;
+const filterAt = (query) => {
+  const q = String(query || "").trim().toLowerCase();
+  return (q ? AT_ITEMS.filter((item) => item.label.toLowerCase().startsWith(q) || item.words.includes(q)) : AT_ITEMS).map((item) => ({ ...item, hint: item.text() }));
+};
+const menuItems = (open) => (open ? (open.kind === "at" ? filterAt(open.query) : filterSlash(open.query)) : []);
 
 const SLASH_ITEMS = [
   ...BLOCK_TYPES,
@@ -830,6 +849,15 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
     const open = slashRef.current;
     setSlash(null);
     if (!open) return;
+    if (open.kind === "at") {
+      // Swap the typed "@word" for the chosen date.
+      const cur = find(open.id);
+      if (!cur) return;
+      const md = String(cur.md ?? "").replace(/(^|\s)@[A-Za-z]{0,10}$/, `$1${item.text()}`);
+      activeIdRef.current = open.id;
+      apply(replaceBlock(blocksRef.current, open.id, { md }), { focus: { key: open.id, pos: "end" }, record: "type" });
+      return;
+    }
     if (item.id === "image") {
       // Clear the "/image" text first so the picture replaces it, then ask what to insert.
       activeIdRef.current = open.id;
@@ -910,6 +938,17 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
       setSlash(null);
       return;
     }
+    // "@" opens date suggestions (Today, Tomorrow, Yesterday, Now) at the caret.
+    if (cur.type !== "code") {
+      const visible = el.textContent.replace(/\u200b/g, "").replace(/\u00a0/g, " ");
+      const at = visible.match(AT_TRIGGER);
+      if (at) {
+        const sel = window.getSelection();
+        let r = sel && sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : null;
+        if (!r || (!r.width && !r.height && !r.bottom)) r = el.getBoundingClientRect();
+        setSlash((cur2) => ({ id, kind: "at", query: at[1], x: r.left, y: r.bottom + 4, index: cur2 && cur2.id === id && cur2.kind === "at" && cur2.query === at[1] ? cur2.index : 0 }));
+      } else if (slashRef.current?.id === id && slashRef.current.kind === "at") setSlash(null);
+    }
     if (cur.type === "paragraph") {
       const shortcut = detectBlockShortcut(el.textContent);
       if (shortcut) { setSlash(null); convertTo(id, shortcut, { md: "" }); return; }
@@ -918,7 +957,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
       if (m) {
         const r = el.getBoundingClientRect();
         setSlash((s) => ({ id, query: m[1], x: r.left, y: r.bottom + 4, index: s && s.id === id && s.query === m[1] ? s.index : 0 }));
-      } else if (slashRef.current?.id === id) setSlash(null);
+      } else if (slashRef.current?.id === id && slashRef.current.kind !== "at") setSlash(null);
     } else if (cur.type === "li" && cur.checked === null) {
       const task = detectTaskShortcut(el.textContent);
       if (task !== null) { apply(replaceBlock(blocksRef.current, id, { checked: task, md: "" }), { focus: { key: id, pos: "start" } }); return; }
@@ -947,7 +986,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   ops.key = (e, block, el) => {
     const open = slashRef.current;
     if (open && open.id === block.id) {
-      const items = filterSlash(open.query);
+      const items = menuItems(open);
       if ((e.key === "ArrowDown" || e.key === "ArrowUp") && items.length) {
         e.preventDefault();
         const d = e.key === "ArrowDown" ? 1 : -1;
@@ -1848,7 +1887,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
     if (rich && diagramsMissing) notes.push(`${diagramsMissing} diagram${diagramsMissing === 1 ? "" : "s"} had no picture to export`);
     flash(`Copied for Notion: paste it into a page${notes.length ? ` (${notes.join("; ")})` : ""}`);
   };
-  const items = slash ? filterSlash(slash.query) : [];
+  const items = slash ? menuItems(slash) : [];
 
   // Scrolls only the page area. Element.scrollIntoView also scrolls every outer container, which pushed the whole editor
   // (outline, bottom bar) up by the header's height when an outline entry was clicked.
@@ -2057,7 +2096,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
       )}
 
       {slash && items.length > 0 && (
-        <div ref={slashMenuRef} className="mdt-slash" role="listbox" aria-label="Insert block" onMouseDown={keepSelection} style={{ left: Math.max(8, Math.min(slash.x, window.innerWidth - 268)), top: Math.min(slash.y, window.innerHeight - 320) }}>
+        <div ref={slashMenuRef} className="mdt-slash" role="listbox" aria-label={slash.kind === "at" ? "Insert date" : "Insert block"} onMouseDown={keepSelection} style={{ left: Math.max(8, Math.min(slash.x, window.innerWidth - 268)), top: Math.min(slash.y, window.innerHeight - 320) }}>
           {items.map((item, i) => (
             <button key={item.id} type="button" role="option" aria-selected={i === slash.index} className={i === slash.index ? "is-on" : ""} onMouseDown={(e) => { e.preventDefault(); chooseSlash(item); }} onMouseEnter={() => setSlash((s) => s && { ...s, index: i })}>
               <span>{item.label}</span><kbd>{item.hint}</kbd>
