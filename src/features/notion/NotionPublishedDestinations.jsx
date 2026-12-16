@@ -1,6 +1,7 @@
 import { useState } from "react";
 import NotionPublishingHistory from "./NotionPublishingHistory.jsx";
 import { notionClient } from "./notionClient.js";
+import { isUnconfirmed, pageTitleOf } from "./notionTitles.js";
 
 const STATUS = { SUCCESS: ["Up to date", "is-ok"], PARTIAL: ["Partial", "is-warn"], FAILED: ["Failed", "is-error"], PAUSED_AUTH: ["Paused", "is-warn"], RUNNING: ["Publishing…", ""], QUEUED: ["Queued", ""] };
 
@@ -35,14 +36,15 @@ export default function NotionPublishedDestinations({ targets, selectedTargetId,
       {error && <div className="notion-alert is-error">{error}</div>}
       <ul className="notion-list">
         {targets.map((target) => {
-          const [label, tone] = STATUS[target.lastJobStatus] || ["", ""];
+          const [label, tone] = target.lastJobStatus === "FAILED" && isUnconfirmed(target.lastJobErrorCode)
+            ? ["Check page", "is-warn"] : STATUS[target.lastJobStatus] || ["", ""];
           const unavailable = !target.available;
           return (
             <li key={target.id}>
               <div className={`notion-row${selectedTargetId === target.id ? " is-selected" : ""}`}>
                 <span className="notion-icon" aria-hidden="true">📄</span>
                 <span className="notion-row-main">
-                  <span className="notion-row-title">{target.notionPageTitle || "Notion page"}</span>
+                  <span className="notion-row-title">{pageTitleOf(target)}</span>
                   <span className="notion-row-sub">
                     {unavailable ? (target.availability === "needs_reconnect" ? "Reconnect Notion to update this page" : `In workspace “${target.workspaceName}”, which is not connected`)
                       : `${target.workspaceName || "Notion"}${target.lastPublishedVersion ? ` · version ${target.lastPublishedVersion}` : ""}${target.lastPublishedAt ? ` · ${new Date(target.lastPublishedAt).toLocaleString()}` : ""}`}
@@ -60,7 +62,7 @@ export default function NotionPublishedDestinations({ targets, selectedTargetId,
               </div>
               {confirm === target.id && (
                 <div className="notion-row" style={{ paddingTop: 0 }}>
-                  <span className="notion-row-main notion-muted">Remove the link to “{target.notionPageTitle}”? The Notion page stays exactly as it is; Sketchizi just stops updating it.</span>
+                  <span className="notion-row-main notion-muted">Remove the link to “{pageTitleOf(target)}”? The Notion page stays exactly as it is; Sketchizi just stops updating it.</span>
                   <button type="button" className="notion-btn is-small is-danger" onClick={() => remove(target)} disabled={busy === target.id}>Remove link</button>
                   <button type="button" className="notion-btn is-small" onClick={() => setConfirm("")}>Cancel</button>
                 </div>

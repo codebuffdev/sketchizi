@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { notionClient } from "./notionClient.js";
+import { isUnconfirmed, pageTitleOf } from "./notionTitles.js";
 
 const TERMINAL = new Set(["SUCCESS", "PARTIAL", "FAILED", "PAUSED_AUTH"]);
 const STEP_LABELS = {
@@ -71,7 +72,7 @@ export default function NotionPublishProgress({ jobId, onReconnect, onFinished }
         <span className="notion-muted">{retrying ? `${job.errorMessage} (attempt ${job.attempts + 1})` : STEP_LABELS[job.step] || "Publishing…"} {job.totalSteps ? `· step ${job.currentStep} of ${job.totalSteps}` : ""}</span>
       )}
       {job.status === "SUCCESS" && (
-        <div className="notion-alert is-ok"><strong>Published to Notion</strong>Version {job.documentVersion} of “{job.notionPageTitle || "the document"}” is live.{" "}
+        <div className="notion-alert is-ok"><strong>Published to Notion</strong>Version {job.documentVersion} of “{pageTitleOf(job, "the document")}” is live.{" "}
           {job.notionPageUrl && <a href={job.notionPageUrl} target="_blank" rel="noreferrer noopener">Open in Notion</a>}</div>
       )}
       {job.status === "PARTIAL" && (
@@ -90,7 +91,8 @@ export default function NotionPublishProgress({ jobId, onReconnect, onFinished }
         </div>
       )}
       {job.status === "FAILED" && (
-        <div className="notion-alert is-error" role="alert"><strong>Publishing stopped</strong>{job.errorMessage}
+        <div className={`notion-alert ${isUnconfirmed(job.errorCode) ? "is-warn" : "is-error"}`} role="alert">
+          <strong>{isUnconfirmed(job.errorCode) ? "Published, but not confirmed" : "Publishing stopped"}</strong>{job.errorMessage}
           {job.resumable && (
             <div style={{ marginTop: 8, display: "flex", gap: 8, flexWrap: "wrap" }}>
               {!job.canRecreateSection && <button type="button" className="notion-btn is-small is-primary" onClick={() => resume(false)} disabled={busy}>Resume</button>}

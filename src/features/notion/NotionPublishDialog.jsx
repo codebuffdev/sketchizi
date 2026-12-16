@@ -16,6 +16,7 @@ import {
 import { getLinkHost } from "../links/linkBridge.js";
 import { pictureForEmbed, renderTabSvg, svgToPngBlob } from "../links/diagramPicture.js";
 import { getWorkspaceTabMode } from "../workspace/WorkspaceModeIcon.jsx";
+import { pageTitleOf } from "./notionTitles.js";
 
 const PENDING_KEY = "sketchizi.notion.pendingPublish";
 const STEPS = [["destination", "Destination"], ["content", "Content"], ["preview", "Preview"], ["progress", "Publish"]];
@@ -254,7 +255,7 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, isDarkT
     return { mode: "CREATE", parentPageId: destination.parent.id };
   };
 
-  const destinationLabel = destination.mode === "target" ? `Update “${destination.target?.notionPageTitle || "linked page"}”`
+  const destinationLabel = destination.mode === "target" ? `Update “${pageTitleOf(destination.target, "linked page")}”`
     : destination.mode === "existing" ? `Existing page “${destination.page?.title || "Untitled"}”`
     : destination.mode === "create" ? `New page in “${destination.parent?.title || "Untitled"}”` : "—";
 
@@ -327,7 +328,7 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, isDarkT
             {targets.some((t) => t.available) && (
               <label className={destination.mode === "target" ? "is-selected" : ""}>
                 <input type="radio" name="notion-dest" checked={destination.mode === "target"} onChange={() => setDestination({ mode: "target", target: destination.target || targets.find((t) => t.available), page: null, parent: null })} />
-                <span>Update a linked page<small>{destination.mode === "target" && destination.target ? `“${destination.target.notionPageTitle}” — only the Sketchizi section is replaced` : "Choose Update on a linked page above"}</small></span>
+                <span>Update a linked page<small>{destination.mode === "target" && destination.target ? `“${pageTitleOf(destination.target, "linked page")}” — only the Sketchizi section is replaced` : "Choose Update on a linked page above"}</small></span>
               </label>
             )}
             <label className={destination.mode === "create" ? "is-selected" : ""}>
