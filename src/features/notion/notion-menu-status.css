@@ -1,9 +1,16 @@
-/* Connection state shown on the account menu's Integrations › Notion row. */
-.auth-account-menu-item .notion-menu-label { flex: 1 1 auto; min-width: 0; }
+/* Connection state on the account menu's Integrations › Notion row. The selector is deliberately specific: the generic
+   menu-button rules (no-shrink, centred content in installed/standalone mode) otherwise squeeze this row. */
+html:root body .app .auth-account-menu .auth-account-menu-item.notion-menu-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; justify-content: stretch;
+  column-gap: 10px; width: 100%; text-align: left; white-space: normal; flex-shrink: 1;
+}
+.notion-menu-row .notion-menu-text { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.notion-menu-row .notion-menu-label { font-size: 12px; font-weight: 600; line-height: 1.3; }
+.notion-menu-row .notion-menu-workspace { font-size: 10px; line-height: 1.3; color: var(--ui-text-muted, #8b90a5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .notion-menu-status {
-  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; max-width: 150px;
-  padding: 2px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 650; line-height: 1.5;
-  background: rgb(148 163 184 / 16%); color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  justify-self: end; display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 10px; border-radius: 999px; font-size: 10.5px; font-weight: 650; line-height: 1.4; white-space: nowrap;
+  background: rgb(148 163 184 / 16%); color: #64748b;
 }
 .notion-menu-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .7; flex: 0 0 6px; }
 .notion-menu-status.is-connected { background: rgb(16 185 129 / 16%); color: #059669; }

@@ -334,11 +334,14 @@ export default function AuthenticationControl({ getElementCount }) {
               )}
               <div className="auth-github-repository-section">
                 <strong>Integrations</strong>
-                <button className="auth-account-menu-item" type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); setNotionSettings({ message: null }); }}>
-                  <span className="notion-menu-label">Notion</span>
+                <button className="auth-account-menu-item notion-menu-row" type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); setNotionSettings({ message: null }); }}>
+                  <span className="notion-menu-text">
+                    <span className="notion-menu-label">Notion</span>
+                    {notionState.status?.connected && notionState.status.workspaceName ? <span className="notion-menu-workspace">{notionState.status.workspaceName}</span> : null}
+                  </span>
                   {(() => {
                     const info = describeNotionMenuStatus(notionState);
-                    return info ? <span className={`notion-menu-status is-${info.kind}`} data-testid="notion-menu-status" title={info.title || info.label}>{info.kind === "connected" && notionState.status?.workspaceName ? `Connected · ${notionState.status.workspaceName}` : info.label}</span> : null;
+                    return info ? <span className={`notion-menu-status is-${info.kind}`} data-testid="notion-menu-status" title={info.title || info.label}>{info.label}</span> : null;
                   })()}
                 </button>
               </div>
