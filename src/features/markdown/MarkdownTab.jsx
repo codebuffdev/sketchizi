@@ -36,7 +36,7 @@ import { takeNotionOAuthResult } from "../notion/NotionIntegrationSettings.jsx";
 import DiagramView from "../links/DiagramView.jsx";
 import { collectDiagramCodes, diagramHtml, hasPicture, isDiagramBlock } from "../links/diagramExport.js";
 import { resolveDiagramPictures, svgToPngDataUri } from "../links/diagramPicture.js";
-import { STATIC_ADDRESS, buildEmbedCode, parseEmbedCode } from "../links/embedPayload.js";
+import { STATIC_ADDRESS, buildEmbedCode, parseEmbedCaption, parseEmbedCode, withEmbedCaption } from "../links/embedPayload.js";
 import { ensureAnchor, listLinkTargets } from "../links/anchors.js";
 import { flashElement, getLinkHost, registerMarkdownEditor, scrollWithin, takePendingReveal } from "../links/linkBridge.js";
 import "./markdown-tab.css";
@@ -111,22 +111,35 @@ const DIAGRAM_LANG = "sketchizi-diagram";
 
 function DiagramEmbedBlock({ block, ops }) {
   const host = getLinkHost();
+  const holderRef = useRef(null);
   const [actionsSlot, setActionsSlot] = useState(null); // the header row's right side: DiagramView portals its buttons here
   const { address, snapshot } = parseEmbedCode(block.code);
+  const caption = parseEmbedCaption(block.code);
+  const codeRef = useRef(block.code); // the picture refreshes asynchronously: always keep the newest caption
+  codeRef.current = block.code;
   const isStatic = address === STATIC_ADDRESS;
   const label = isStatic ? (snapshot?.name || "Static diagram") : host?.describe(address).label || "Diagram";
-  // Keep the address, replace the picture: called whenever the live canvas drew something new.
-  const saveSnapshot = (picture) => ops.setCode(block.id, { code: buildEmbedCode(address, picture) });
-  // Freeze: drop the link, keep the picture, so nothing can ever break or change it.
-  const freeze = (picture) => ops.setCode(block.id, { code: buildEmbedCode(STATIC_ADDRESS, picture) });
+  // Keep the address and the caption, replace the picture: called whenever the live canvas drew something new.
+  const saveSnapshot = (picture) => ops.setCode(block.id, { code: withEmbedCaption(buildEmbedCode(address, picture), parseEmbedCaption(codeRef.current)) });
+  // Freeze: drop the link, keep the picture and caption, so nothing can ever break or change it.
+  const freeze = (picture) => ops.setCode(block.id, { code: withEmbedCaption(buildEmbedCode(STATIC_ADDRESS, picture), parseEmbedCaption(codeRef.current)) });
+  const setCaption = (text) => ops.setCode(block.id, { code: withEmbedCaption(block.code, text) });
   return (
-    <div className="mdb mdb-diagram-embed" data-block-id={block.id} contentEditable={false} tabIndex={0} role="group" aria-label={`Diagram: ${label}`}
-      onDoubleClick={() => { if (!isStatic) host?.open(address); }}>
+    <div ref={holderRef} className="mdb mdb-diagram-embed" data-block-id={block.id} contentEditable={false} tabIndex={0} role="group" aria-label={`Diagram: ${caption || label}`}
+      onDoubleClick={(e) => { if (e.target.closest?.(".mdb-diagram-caption")) return; if (!isStatic) host?.open(address); }}>
       <Handle block={block} ops={ops} />
       <div className="mdb-diagram-frame">
         <div className="mdb-diagram-head"><span>Diagram · {label} ({isStatic ? "static" : "live"})</span><div className="mdb-diagram-actions" ref={setActionsSlot} /></div>
         <DiagramView toolsTarget={actionsSlot} address={address} zoomable embedded={snapshot} onSnapshot={saveSnapshot} onFreeze={freeze} onOpenTab={isStatic ? null : () => host?.open(address)} />
       </div>
+      <input
+        className="mdb-image-caption mdb-diagram-caption" value={caption} placeholder="Add a caption" spellCheck aria-label="Diagram caption"
+        onChange={(e) => setCaption(e.target.value)} onFocus={() => ops.focus(block.id)}
+        onKeyDown={(e) => {
+          e.stopPropagation(); // typing here belongs to the caption, not to the block's shortcuts
+          if (e.key === "Enter") { e.preventDefault(); ops.afterBlock(block); } else if (e.key === "Escape") { e.preventDefault(); holderRef.current?.focus(); }
+        }}
+      />
     </div>
   );
 }
@@ -1422,6 +1435,77 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
     };
   }, [active, live]);
 
+  /* ---- drag-select across blocks ----
+     Every block is its own contentEditable, and the browser keeps a mouse selection that starts inside one of them
+     inside it: dragging from one line into the next selected nothing more. Once a drag leaves the block it started
+     in, the selection is set from the press point to the point under the pointer (a programmatic selection may span
+     blocks). Typing, Backspace / Delete, cut and copy then act on it through crossSelection / deleteAcross. */
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!active || !root) return undefined;
+    const editableHost = (node) => {
+      const el = node && (node.nodeType === 1 ? node : node.parentElement);
+      const host = el?.closest?.('[contenteditable="true"]');
+      return host && root.contains(host) && host.closest("[data-block-id]") ? host : null;
+    };
+    const pointAt = (x, y) => {
+      if (typeof document.caretPositionFromPoint === "function") {
+        const p = document.caretPositionFromPoint(x, y);
+        return p?.offsetNode ? { node: p.offsetNode, offset: p.offset } : null;
+      }
+      const r = document.caretRangeFromPoint?.(x, y);
+      return r ? { node: r.startContainer, offset: r.startOffset } : null;
+    };
+    let drag = null;
+    let frame = 0;
+    let pending = null;
+    const extend = () => {
+      frame = 0;
+      if (!drag || !pending) return;
+      const { x, y } = pending;
+      // Keep the pointer inside the page horizontally so the margins still pick the nearest line.
+      const box = root.getBoundingClientRect();
+      const point = pointAt(Math.min(Math.max(x, box.left + 1), box.right - 1), y);
+      const host = point && editableHost(point.node);
+      if (!host) return; // over a handle, a gap or an embed: keep the last good end point
+      if (!drag.crossed && host === drag.host) return; // still inside one block: the browser's own selection is right
+      drag.crossed = true;
+      const sel = window.getSelection();
+      try { sel?.setBaseAndExtent(drag.anchor.node, drag.anchor.offset, point.node, point.offset); } catch { /* node gone */ }
+    };
+    const onPointerDown = (e) => {
+      drag = null;
+      if (e.button !== 0 || e.pointerType === "touch" || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (modeRef.current !== "edit") return;
+      const host = editableHost(e.target);
+      const anchor = host && pointAt(e.clientX, e.clientY);
+      if (!anchor || !host.contains(anchor.node)) return;
+      drag = { host, anchor, crossed: false };
+    };
+    const onPointerMove = (e) => {
+      if (!drag) return;
+      if (!(e.buttons & 1)) { drag = null; return; }
+      pending = { x: e.clientX, y: e.clientY };
+      if (!frame) frame = requestAnimationFrame(extend);
+    };
+    const onPointerUp = () => {
+      if (drag?.crossed && pending) extend(); // the release point is the final end of the selection
+      drag = null;
+      pending = null;
+    };
+    root.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("pointermove", onPointerMove, true);
+    window.addEventListener("pointerup", onPointerUp, true);
+    window.addEventListener("pointercancel", onPointerUp, true);
+    return () => {
+      root.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("pointermove", onPointerMove, true);
+      window.removeEventListener("pointerup", onPointerUp, true);
+      window.removeEventListener("pointercancel", onPointerUp, true);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [active, mode]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /* ---- keep the keyboard-highlighted "/" item inside the scrollable list ---- */
   const slashIndex = slash?.index;
   useLayoutEffect(() => {
@@ -1510,11 +1594,32 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
       deleteAcross(!mod && e.key.length === 1 ? e.key : "");
     }
   };
+  // The text of a selection that spans blocks, one block per line. Selection.toString() stops at the first block
+  // when the selection crosses editable blocks, so each block's share of the range is read on its own.
+  const crossText = (range) => {
+    const parts = [];
+    for (const el of rootRef.current?.querySelectorAll('[contenteditable="true"]') || []) {
+      if (!el.closest("[data-block-id]") || !range.intersectsNode(el)) continue;
+      const part = document.createRange();
+      part.selectNodeContents(el);
+      if (range.compareBoundaryPoints(Range.START_TO_START, part) > 0) part.setStart(range.startContainer, range.startOffset);
+      if (range.compareBoundaryPoints(Range.END_TO_END, part) < 0) part.setEnd(range.endContainer, range.endOffset);
+      parts.push(part.toString());
+    }
+    return parts.join("\n");
+  };
   const onRootCut = (e) => {
-    if (!crossSelection()) return;
+    const sel = crossSelection();
+    if (!sel) return;
     e.preventDefault();
-    e.clipboardData.setData("text/plain", window.getSelection().toString());
+    e.clipboardData.setData("text/plain", crossText(sel.range));
     deleteAcross();
+  };
+  const onRootCopy = (e) => {
+    const sel = crossSelection();
+    if (!sel) return;
+    e.preventDefault();
+    e.clipboardData.setData("text/plain", crossText(sel.range));
   };
 
   /* ---- find & replace ---- */
@@ -1980,7 +2085,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
           >
             <article
               ref={rootRef} className={`mdt-paper mdt-doc${allSelected ? " is-all-selected" : ""}`} data-testid="markdown-editor"
-              onKeyDownCapture={onRootKeyDownCapture} onCut={onRootCut} onMouseDown={() => { if (allSelRef.current) setAll(false); }}
+              onKeyDownCapture={onRootKeyDownCapture} onCut={onRootCut} onCopy={onRootCopy} onMouseDown={() => { if (allSelRef.current) setAll(false); }}
               onClick={(event) => {
                 const link = event.target instanceof Element ? event.target.closest('a[href^="sketchizi://"]') : null;
                 if (!link || !onOpenLink) return;

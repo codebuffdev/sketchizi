@@ -14,6 +14,7 @@
 import { parseInlineNodes, parseMarkdownBlocks, sanitizeUrl } from "./markdownDocModel.js";
 import { ANCHOR_LINE_RE } from "../links/anchors.js";
 import { diagramFileBase, diagramLabel, hasPicture, isDiagramBlock } from "../links/diagramExport.js";
+import { parseEmbedCaption } from "../links/embedPayload.js";
 
 const CALLOUT_RE = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]/i;
 const escapeText = (s) => String(s).replace(/([\\`*_~[\]])/g, "\\$1");
@@ -72,7 +73,7 @@ function blocks(list, stats) {
     } else if (isDiagramBlock(b)) {
       const picture = stats.pictures?.get(b.code);
       const index = stats.diagrams.length + stats.missingDiagrams + 1;
-      const label = diagramLabel(picture, index);
+      const label = parseEmbedCaption(b.code).trim() || diagramLabel(picture, index);
       if (hasPicture(picture)) {
         const fileBase = diagramFileBase(label, index);
         stats.diagrams.push({ label, svg: picture.svg, fileBase });
@@ -200,9 +201,14 @@ function blocksHtml(list, stats) {
       const picture = stats.pictures?.get(b.code);
       const index = stats.diagramCount + 1;
       stats.diagramCount = index;
-      const label = diagramLabel(picture, index);
+      const caption = parseEmbedCaption(b.code).trim();
+      const label = caption || diagramLabel(picture, index);
       const png = stats.pngs?.get(b.code);
-      if (png) { stats.diagramsEmbedded += 1; out.push(`<img src="${escHtml(png)}" alt="${escHtml(label)}">`); }
+      if (png) {
+        stats.diagramsEmbedded += 1;
+        out.push(`<img src="${escHtml(png)}" alt="${escHtml(label)}">`);
+        if (caption) out.push(`<p><em>${escHtml(caption)}</em></p>`);
+      }
       else { stats.diagramsMissing += 1; out.push(`<p>${escHtml(`[Diagram ${index}: ${label} (picture unavailable)]`)}</p>`); }
     } else if (b.type === "code" || b.type === "mermaid") {
       out.push(`<pre><code${b.lang ? ` class="language-${escHtml(b.lang)}"` : ""}>${escHtml(b.code)}</code></pre>`);

@@ -94,10 +94,10 @@ test("the selected default font family survives drawing save/reload", () => {
   assert.equal(restored.appState.currentItemFontFamily, 8);
 });
 
-test("an invalid saved default font falls back safely to Excalifont", () => {
+test("an invalid saved default font falls back safely to Kalam", () => {
   const json = serializeDrawing({ elements: [], appState: { currentItemFontFamily: 42 }, files: {} });
   const restored = parseDrawing(json);
-  assert.equal(restored.appState.currentItemFontFamily, 5);
+  assert.equal(restored.appState.currentItemFontFamily, 4);
 });
 
 test("Kalam is exposed as a custom text font and its web font is loaded", async () => {

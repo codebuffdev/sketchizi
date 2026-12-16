@@ -5,7 +5,7 @@
 // diagram. Here the pure parts live (find the embeds, name them, build the HTML); the browser part is in diagramPicture.js.
 // Pure (no DOM, no React) so it runs in Node tests.
 
-import { parseEmbedCode, STATIC_ADDRESS } from "./embedPayload.js";
+import { parseEmbedCaption, parseEmbedCode, STATIC_ADDRESS } from "./embedPayload.js";
 import { svgToDataUri } from "./embedToCanvas.js";
 import { sanitizeSvgMarkup } from "./diagramEmbedCache.js";
 
@@ -42,7 +42,7 @@ const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").
  */
 export function diagramHtml(code, picture, index = 1) {
   const { address } = parseEmbedCode(code);
-  const label = diagramLabel(picture, index);
+  const label = parseEmbedCaption(code).trim() || diagramLabel(picture, index); // the user's caption wins over the canvas name
   if (!hasPicture(picture)) {
     return `<p class="diagram-missing">[Diagram unavailable: ${esc(address === STATIC_ADDRESS ? label : label)}]</p>`;
   }

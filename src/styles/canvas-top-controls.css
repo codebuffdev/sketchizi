@@ -452,3 +452,6 @@
 .app.theme-dark.canvas-first-header .desktop-app-top-controls .desktop-app-developer-trigger.is-custom_postgres {
   color: #e6e9ef !important;
 }
+
+/* One-click light / dark switch beside the zoom control. */
+.desktop-app-theme-quick-toggle { flex: 0 0 auto; }

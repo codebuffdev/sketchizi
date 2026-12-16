@@ -9,7 +9,7 @@
 // The backend converts that to Notion blocks; nothing here talks to Notion.
 
 import { parseMarkdownBlocks } from "../markdown/markdownDocModel.js";
-import { parseEmbedCode, STATIC_ADDRESS } from "../links/embedPayload.js";
+import { parseEmbedCaption, parseEmbedCode, STATIC_ADDRESS } from "../links/embedPayload.js";
 import { parseLinkAddress } from "../links/linkAddress.js";
 import { DIAGRAM_LANG, collectDiagramCodes } from "../links/diagramExport.js";
 
@@ -76,7 +76,8 @@ export function collectCanvasCandidates(markdown, tabs = [], { markdownTabId = "
       code,
       tabId: parsed?.tabId || "",
       tab: tab || null,
-      name: String(tab?.name || snapshot?.name || "").trim() || `Diagram ${index + 1}`,
+      // A caption the user typed under the embed names the picture in Notion (it becomes the image caption there).
+      name: parseEmbedCaption(code).trim() || String(tab?.name || snapshot?.name || "").trim() || `Diagram ${index + 1}`,
       embedded: true,
       defaultSelected: true,
     });

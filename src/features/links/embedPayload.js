@@ -52,5 +52,26 @@ export function buildEmbedCode(address, snapshot = null) {
   return lines.join("\n");
 }
 
+// A caption is one more optional `caption: <text>` line. It is kept apart from parse/build above so the picture can be
+// refreshed (buildEmbedCode) without touching it: callers re-apply it with withEmbedCaption.
+export const MAX_EMBED_CAPTION_CHARS = 300;
+const cleanCaption = (text) => String(text ?? "").replace(/[\r\n]+/g, " ").slice(0, MAX_EMBED_CAPTION_CHARS);
+
+/** The caption stored in an embed fence body ("" when there is none). */
+export function parseEmbedCaption(code) {
+  for (const line of String(code ?? "").split(/\r?\n/).slice(1)) {
+    if (/^caption\s*:/.test(line)) return line.slice(line.indexOf(":") + 1).replace(/^ /, "");
+  }
+  return "";
+}
+
+/** The same fence body with its caption set (or removed when blank). The address stays on line 1. */
+export function withEmbedCaption(code, caption) {
+  const lines = String(code ?? "").split(/\r?\n/);
+  const rest = lines.slice(1).filter((line) => !/^caption\s*:/.test(line));
+  const text = cleanCaption(caption);
+  return [lines[0] || "", ...(text.trim() ? [`caption: ${text}`] : []), ...rest].join("\n");
+}
+
 /** True when writing `snapshot` would change what the document already holds. */
 export const snapshotChanged = (current, next) => !current || current.svg !== next.svg || (current.name || "") !== (next.name || "");

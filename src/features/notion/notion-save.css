@@ -101,6 +101,9 @@
 .nsv-dest-search:focus-within .nsv-dest-search-icon { color: var(--nsv-blue); }
 .nsv-dest-search input:focus::placeholder { color: var(--nsv-muted); }
 .nsv-panel .nsv-dest-search input:focus, .nsv-panel .nsv-dest-search input:focus-visible { outline: none; box-shadow: none; }
+/* The app-wide focus ring (styles.css, `.app :is(... input ...):focus-visible`, !important) also drew a rounded box
+   around this field. The search row shows focus itself (tinted row + blue underline), so the ring is turned off here. */
+.app .nsv-panel .nsv-dest-search input[type="search"]:is(:focus, :focus-visible) { outline: none !important; box-shadow: none !important; border-radius: 0; }
 @media (prefers-reduced-motion: reduce) { .nsv-dest-search, .nsv-dest-search::after { transition: none; } }
 .nsv-dest-search input::-webkit-search-cancel-button { display: none; }
 .nsv-dest-create { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--nsv-ink); font-size: 13.5px; font-weight: 500; cursor: pointer; white-space: nowrap; }

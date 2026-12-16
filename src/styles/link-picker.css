@@ -110,3 +110,9 @@ a[href^="sketchizi://"][data-link-status^="missing"]::after { content: " missing
 .mdb-diagram-actions .sk-diagram-tools button { opacity: 1; }
 .mdt-root.is-light .mdb-diagram-actions .sk-diagram-tools button { background: #ffffff; color: #3340b8; border-color: rgba(51, 64, 184, 0.45); }
 .mdt-root.is-light .mdb-diagram-actions .sk-diagram-tools button:hover { background: #eef0ff; }
+
+/* Diagram caption: same look as an image caption, shown on hover / focus until it has text. */
+.mdb-diagram-embed:hover .mdb-diagram-caption, .mdb-diagram-embed:focus .mdb-diagram-caption, .mdb-diagram-embed:focus-within .mdb-diagram-caption { opacity: 1; }
+@media print { .mdb-diagram-caption:placeholder-shown { display: none; } }
+/* Captions read as plain text under the picture: no app-wide focus ring box around them while typing. */
+.app .mdt-root :is(.mdb-image-caption, .mdb-diagram-caption):is(:focus, :focus-visible) { outline: none !important; box-shadow: none !important; }

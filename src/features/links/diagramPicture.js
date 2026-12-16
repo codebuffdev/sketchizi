@@ -55,10 +55,16 @@ export async function resolveDiagramPictures(codes, host) {
 export async function svgToPngBlob(svg, scale = 2) {
   try {
     const { width, height } = svgSize(svg);
-    const url = URL.createObjectURL(new Blob([svgForViewing(svg)], { type: "image/svg+xml;charset=utf-8" }));
+    // An SVG drawn through <img> cannot reach the page's fonts: put every face its text uses inside it first.
+    // Loaded on demand: it bundles font files, which only the browser build can import.
+    const { embedSvgFonts } = await import("./svgFontEmbed.js");
+    const withFonts = await embedSvgFonts(svgForViewing(svg));
+    const url = URL.createObjectURL(new Blob([withFonts], { type: "image/svg+xml;charset=utf-8" }));
     try {
       const img = new Image();
       await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = url; });
+      // Embedded fonts are decoded asynchronously; give them a moment so the first draw does not use the fallback.
+      if (typeof img.decode === "function") await img.decode().catch(() => {});
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(width * scale));
       canvas.height = Math.max(1, Math.round(height * scale));
