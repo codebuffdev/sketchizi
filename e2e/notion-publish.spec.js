@@ -65,7 +65,7 @@ test("Write in Notion: create a page under a chosen parent, preview, publish and
   const backend = mockBackend(page);
   await openMarkdownDocument(page, "# Notion launch notes\n\n#### Small heading\n\nShip **it**.\n\n- one\n- two");
 
-  await page.getByRole("button", { name: "Write in Notion" }).click();
+  await page.getByRole("button", { name: "Save to Notion" }).click();
   const dialog = page.getByRole("dialog", { name: "Write in Notion" });
   await expect(dialog).toBeVisible();
   await dialog.getByText("Create a new page").click();
@@ -101,7 +101,7 @@ test("oversized pictures require an explicit choice and leave a placeholder refe
   const backend = mockBackend(page, { limit: 10 * 1024 });
   const picture = "A".repeat(40 * 1024); // 30 KB once decoded
   await openMarkdownDocument(page, `# Photos\n\n![huge photo](data:image/png;base64,${picture})\n\nAfter`);
-  await page.getByRole("button", { name: "Write in Notion" }).click();
+  await page.getByRole("button", { name: "Save to Notion" }).click();
   const dialog = page.getByRole("dialog", { name: "Write in Notion" });
   await dialog.getByText("Create a new page").click();
   await dialog.getByRole("button", { name: /Engineering/ }).click();
@@ -124,7 +124,7 @@ test("oversized pictures require an explicit choice and leave a placeholder refe
 test("not connected: the dialog offers Connect Notion and the clipboard copy only as a fallback", async ({ page }) => {
   mockBackend(page, { connected: false });
   await openMarkdownDocument(page, "# Doc\n\ntext");
-  await page.getByRole("button", { name: "Write in Notion" }).click();
+  await page.getByRole("button", { name: "Save to Notion" }).click();
   const dialog = page.getByRole("dialog", { name: "Write in Notion" });
   await expect(dialog.getByRole("button", { name: "Connect Notion" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Copy for pasting into Notion instead" })).toBeVisible();

@@ -2186,7 +2186,6 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
               <button type="button" className="mdt-btn" onClick={() => copyText("Markdown", fullText())} title="Copy Markdown" aria-label="Copy Markdown"><Icon>{ICONS.copy}</Icon></button>
               <button type="button" className="mdt-btn" onClick={() => downloadText(markdownFileName(docRef.current.title), fullText(), "text/markdown")} title="Download .md" aria-label="Download Markdown file"><Icon>{ICONS.download}</Icon></button>
               <button type="button" className="mdt-btn mdt-btn-text" onClick={exportHtml} title="Export as HTML">HTML</button>
-              <button type="button" className="mdt-btn mdt-btn-text" data-testid="markdown-export-notion" onClick={() => setNotionDialog({ resume: null })} title="Write in Notion: publish this document and its diagrams to a Notion page" aria-label="Write in Notion">Notion</button>
             </div>
             {(isZen && onToggleAi) || onToggleZen ? (
               <div className="mdt-cluster mdt-cluster-focus" role="group" aria-label="Focus">
