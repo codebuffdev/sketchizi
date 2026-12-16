@@ -6,6 +6,7 @@ import useTitlebarLayoutSync from "./useTitlebarLayoutSync.js";
 import TitleBarWorkspaceNav from "./TitleBarWorkspaceNav.jsx";
 import CanvasStartDate from "./CanvasStartDate.jsx";
 import CanvasTabDownload from "./CanvasTabDownload.jsx";
+import NotionTabButton from "../../features/notion/NotionTabButton.jsx";
 import HamburgerAppearanceBlock from "../../features/navigation/HamburgerAppearanceBlock.jsx";
 import CanvasZoomControl from "./CanvasZoomControl.jsx";
 import AuthenticationControl from "../../features/auth/AuthenticationControl.jsx";
@@ -1251,6 +1252,8 @@ export default function DesktopAppHeader({
           activeQuickSaveAction={activeTabQuickSaveAction}
           activeRenameAction={activeTabRenameAction}
           activeDownloadAction={<CanvasTabDownload name={activeCanvasTabName} api={canvasApi} onDownload={onDownloadCanvas} onOpenExportStudio={onOpenExportStudio} />}
+          // Markdown has its own Notion button in the editor bar.
+          activeNotionAction={activeWorkspaceTab?.type !== "markdown" ? <NotionTabButton /> : null}
           activeMenu={
             <div className="canvas-tabs-active-menu-content">
               <div className="canvas-tabs-active-menu-heading">

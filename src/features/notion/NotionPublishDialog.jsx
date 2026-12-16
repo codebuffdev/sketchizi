@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import NotionDialogShell from "./NotionDialogShell.jsx";
 import NotionConnectionStatus from "./NotionConnectionStatus.jsx";
 import NotionDestinationPicker from "./NotionDestinationPicker.jsx";
+import NotionRoute from "./NotionRoute.jsx";
+import NotionDestinationTabs from "./NotionDestinationTabs.jsx";
 import NotionCanvasSelector from "./NotionCanvasSelector.jsx";
 import NotionImageWarnings from "./NotionImageWarnings.jsx";
 import NotionPublishPreview from "./NotionPublishPreview.jsx";
@@ -47,7 +49,7 @@ export function takePendingPublish(tabId) {
  * 3. Preview: rendered from the snapshot the server stored, with compatibility warnings.
  * 4. Publish: a durable server job; progress, retry/resume and reconnect are handled here.
  */
-export default function NotionPublishDialog({ tabId, title, getMarkdown, isDarkTheme = true, storageMode = "local", onClose, onCopyFallback = null, resume = null }) {
+export default function NotionPublishDialog({ tabId, title, getMarkdown, getContent = null, isDarkTheme = true, storageMode = "local", onClose, onCopyFallback = null, resume = null }) {
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const host = getLinkHost();
   const tab = host?.getTabs?.().find((t) => t.id === tabId) || { id: tabId };
@@ -118,7 +120,8 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, isDarkT
   const exportCanvas = useCallback(async (candidate) => {
     try {
       let svg = "";
-      if (candidate.kind === "embed") svg = (await pictureForEmbed(candidate.code, getLinkHost()))?.svg || "";
+      if (candidate.render) svg = (await candidate.render()) || "";
+      else if (candidate.kind === "embed") svg = (await pictureForEmbed(candidate.code, getLinkHost()))?.svg || "";
       else if (candidate.tab) svg = await renderTabSvg(candidate.tab);
       if (!svg || !svg.startsWith("<svg")) return { status: "unavailable", bytes: 0 };
       const blob = await svgToPngBlob(svg, 2);
@@ -137,9 +140,11 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, isDarkT
   }, [exportCanvas]);
 
   const startContent = () => {
-    const markdown = String(getMarkdown() ?? "");
+    // Markdown tabs pass their text; other tabs pass ready-made content (see notionTabContent.js).
+    const content = getContent ? getContent() : null;
+    const markdown = content ? content.markdown : String(getMarkdown() ?? "");
     const tabs = getLinkHost()?.getTabs?.() || [];
-    const candidates = collectCanvasCandidates(markdown, tabs, { markdownTabId: tabId, getMode: getWorkspaceTabMode });
+    const candidates = content ? content.candidates : collectCanvasCandidates(markdown, tabs, { markdownTabId: tabId, getMode: getWorkspaceTabMode });
     const images = extractDataImages(markdown).map((img, i) => ({ ...img, key: `img-${i + 1}`, label: img.alt ? `Picture “${img.alt}”` : `Picture ${i + 1}` }));
     const initial = new Set(candidates.filter((c) => c.defaultSelected).map((c) => c.key));
     setCapture({ markdown, title: String(title || "Untitled"), capturedAt: new Date(), candidates, images });
@@ -259,6 +264,16 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, isDarkT
     : destination.mode === "existing" ? `Existing page “${destination.page?.title || "Untitled"}”`
     : destination.mode === "create" ? `New page in “${destination.parent?.title || "Untitled"}”` : "—";
 
+  const sourceTitle = String(title || "Untitled");
+  const route = destination.mode === "target" && destination.target ? { title: pageTitleOf(destination.target, "linked page"), note: "Linked page", relation: "replaces section" }
+    : destination.mode === "existing" && destination.page ? { title: destination.page.title || "Untitled", note: "Existing page", relation: "adds section" }
+    : destination.mode === "create" && destination.parent ? { title: "New page", note: `Inside “${destination.parent.title || "Untitled"}”`, relation: "creates page" } : null;
+
+  const selectMode = (mode) => {
+    if (mode === "target") setDestination({ mode: "target", target: destination.target || targets.find((t) => t.available) || null, page: null, parent: null });
+    else setDestination({ mode, target: null, page: null, parent: null });
+  };
+
   const publish = async () => {
     if (!snapshot) return;
     setBusy("publish");
@@ -315,41 +330,26 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, isDarkT
     body = (
       <>
         {message && <div className={`notion-alert is-${message.kind === "ok" ? "ok" : "error"}`}>{message.text}</div>}
-        <NotionPublishedDestinations
-          targets={targets}
-          selectedTargetId={destination.mode === "target" ? destination.target?.id : ""}
-          onUpdate={(target) => setDestination({ mode: "target", target, page: null, parent: null })}
-          onRemoved={(target) => { if (destination.target?.id === target.id) setDestination({ mode: "", target: null, page: null, parent: null }); loadTargets(); }}
-          onShowJob={(id) => { if (id) { setJobId(id); setPhase("progress"); } }}
-        />
-        <div className="notion-section">
-          <h3>Publish to</h3>
-          <div className="notion-choice" role="radiogroup" aria-label="Destination">
-            {targets.some((t) => t.available) && (
-              <label className={destination.mode === "target" ? "is-selected" : ""}>
-                <input type="radio" name="notion-dest" checked={destination.mode === "target"} onChange={() => setDestination({ mode: "target", target: destination.target || targets.find((t) => t.available), page: null, parent: null })} />
-                <span>Update a linked page<small>{destination.mode === "target" && destination.target ? `“${pageTitleOf(destination.target, "linked page")}” — only the Sketchizi section is replaced` : "Choose Update on a linked page above"}</small></span>
-              </label>
-            )}
-            <label className={destination.mode === "create" ? "is-selected" : ""}>
-              <input type="radio" name="notion-dest" checked={destination.mode === "create"} onChange={() => setDestination({ mode: "create", target: null, page: null, parent: null })} />
-              <span>Create a new page<small>Choose the parent page it goes under</small></span>
-            </label>
-            <label className={destination.mode === "existing" ? "is-selected" : ""}>
-              <input type="radio" name="notion-dest" checked={destination.mode === "existing"} onChange={() => setDestination({ mode: "existing", target: null, page: null, parent: null })} />
-              <span>Publish into an existing page<small>Your page's content is kept; Sketchizi adds its own section at the end</small></span>
-            </label>
-          </div>
-        </div>
+        <NotionRoute sourceTitle={sourceTitle} destination={route} />
+        <NotionDestinationTabs mode={destination.mode} linkedCount={targets.length} onSelect={selectMode} />
+        {destination.mode === "target" && (
+          <NotionPublishedDestinations
+            targets={targets}
+            selectedTargetId={destination.target?.id || ""}
+            onUpdate={(target) => setDestination({ mode: "target", target, page: null, parent: null })}
+            onRemoved={(target) => { if (destination.target?.id === target.id) setDestination({ mode: "", target: null, page: null, parent: null }); loadTargets(); }}
+            onShowJob={(id) => { if (id) { setJobId(id); setPhase("progress"); } }}
+          />
+        )}
         {destination.mode === "create" && <NotionDestinationPicker purpose="parent" selectedId={destination.parent?.id} onSelect={(page) => setDestination({ mode: "create", parent: page, page: null, target: null })} />}
         {destination.mode === "existing" && <NotionDestinationPicker purpose="page" selectedId={destination.page?.id} onSelect={(page) => setDestination({ mode: "existing", page, parent: null, target: null })} />}
-        <details className="notion-section"><summary className="notion-muted" style={{ cursor: "pointer" }}>Publishing history</summary><NotionPublishingHistory documentId={identity.documentId} refreshKey={refreshKey} /></details>
+        <details className="notion-section notion-disclosure"><summary>Publishing history</summary><NotionPublishingHistory documentId={identity.documentId} refreshKey={refreshKey} /></details>
         {error && <div className="notion-alert is-error">{error}</div>}
       </>
     );
     footer = (
       <>
-        <span className="notion-muted"><NotionConnectionStatus status={status} /></span>
+        <span className="notion-connection"><NotionConnectionStatus status={status} /></span>
         <span className="notion-spacer" />
         <button type="button" className="notion-btn" onClick={onClose}>Cancel</button>
         <button type="button" className="notion-btn is-primary" disabled={!destinationReady} onClick={startContent}>Next</button>
@@ -358,6 +358,7 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, isDarkT
   } else if (phase === "content") {
     body = (
       <>
+        {route && <NotionRoute sourceTitle={sourceTitle} destination={route} />}
         <div className="notion-note">Content captured at {capture.capturedAt.toLocaleTimeString()}. Edits you make after this are not included in this publish.{" "}
           <button type="button" className="notion-link-btn" onClick={startContent}>Capture again</button></div>
         <div className="notion-stats">
@@ -392,6 +393,7 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, isDarkT
   } else if (phase === "preview" && snapshot) {
     body = (
       <>
+        {route && <NotionRoute sourceTitle={sourceTitle} destination={route} />}
         <NotionPublishPreview snapshot={snapshot} assetUrls={assetUrls} destinationLabel={destinationLabel} />
         {error && <div className="notion-alert is-error">{error}</div>}
       </>
@@ -425,7 +427,16 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, isDarkT
   return (
     <NotionDialogShell
       title="Write in Notion"
-      subtitle={<span className="notion-steps">{STEPS.map(([id, label], i) => <span key={id} className={i === currentStep ? "is-current" : ""}>{i + 1}. {label}{i < STEPS.length - 1 ? " ›" : ""}</span>)}</span>}
+      subtitle={currentStep >= 0 ? (
+        <ol className="notion-stepper" aria-label="Publishing steps">
+          {STEPS.map(([id, label], i) => (
+            <li key={id} className={i === currentStep ? "is-current" : i < currentStep ? "is-done" : ""} aria-current={i === currentStep ? "step" : undefined}>
+              <span className="notion-step-dot" aria-hidden="true">{i < currentStep ? "✓" : i + 1}</span>
+              <span className="notion-step-label">{label}</span>
+            </li>
+          ))}
+        </ol>
+      ) : null}
       onClose={onClose}
       isDarkTheme={isDarkTheme}
       footer={footer}

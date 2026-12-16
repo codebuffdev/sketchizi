@@ -11,6 +11,10 @@ contract, environment variables, Notion OAuth setup and deployment are documente
   clipboard copy as the primary Notion action. "Copy for pasting into Notion" is still offered inside the dialog
   when Notion is not connected.
 
+- **Every other tab (not Todo) → Save to Notion** (next to Download on the active tab): `NotionTabPublish.jsx` opens the
+  same dialog with content from `notionTabContent.js`: one picture per canvas, page or frame; System Design cards as an
+  architecture diagram; a Thinking Board as its text outline.
+
 ## Files
 
 | File | Role |

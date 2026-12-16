@@ -174,7 +174,7 @@ function TabSwitcherHud({ tabs, activeId }) {
   );
 }
 
-export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCreate, onClose, onReorder, onTogglePin, switcher = null, onRename, closedTabs = [], onReopenClosedTab, onDeleteClosedTab, onClearClosedTabs, activeMenu = null, activeBadge = null, activeRenameAction = null, activeDownloadAction = null, activeQuickSaveAction = null, activeStatusClass = "is-saved", activeStatusLabel = "Saved", disabled = false, showAddButton = true, previewWorkspaceName = "", previewStorageLabel = "Cloud" }) {
+export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCreate, onClose, onReorder, onTogglePin, switcher = null, onRename, closedTabs = [], onReopenClosedTab, onDeleteClosedTab, onClearClosedTabs, activeMenu = null, activeBadge = null, activeRenameAction = null, activeDownloadAction = null, activeNotionAction = null, activeQuickSaveAction = null, activeStatusClass = "is-saved", activeStatusLabel = "Saved", disabled = false, showAddButton = true, previewWorkspaceName = "", previewStorageLabel = "Cloud" }) {
   // Saved "Frames N" tabs read as "Storyboard N"; stored ids, type and mode are untouched.
   const tabs = useMemo(() => (storedTabs || []).map((tab) => { const name = getTabLabel(tab); return name === tab.name ? tab : { ...tab, name }; }), [storedTabs]);
   const [overflowOpen, setOverflowOpen] = useState(false);
@@ -208,6 +208,25 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
   const tabMenuRef = useRef(null);
   const rootRef = useRef(null);
   const createMenuRef = useRef(null);
+  // The active tab's floating control strip hangs leftwards from the tab, so under the first tabs it (and the rename
+  // box centred on it) would leave the screen. Measure after every render and on size changes, then nudge it back.
+  useLayoutEffect(() => {
+    const strip = rootRef.current?.querySelector(".canvas-tab-item.is-active > .canvas-tab-actions");
+    if (!strip) return undefined;
+    const keepOnScreen = () => {
+      const input = strip.querySelector(".canvas-tab-rename-input");
+      const lefts = [strip, input].filter(Boolean).map((node) => node.getBoundingClientRect()).filter((rect) => rect.width).map((rect) => rect.left);
+      if (!lefts.length) return;
+      const current = parseFloat(strip.style.getPropertyValue("--canvas-tab-strip-shift")) || 0;
+      const next = Math.max(0, Math.ceil(8 - (Math.min(...lefts) - current)));
+      if (next !== current) strip.style.setProperty("--canvas-tab-strip-shift", `${next}px`);
+    };
+    keepOnScreen();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(keepOnScreen);
+    observer?.observe(strip);
+    window.addEventListener("resize", keepOnScreen);
+    return () => { observer?.disconnect(); window.removeEventListener("resize", keepOnScreen); };
+  });
   const createTriggerRef = useRef(null);
   const overflowTriggerRef = useRef(null);
   const overflowMenuRef = useRef(null);
@@ -608,6 +627,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
           {activeId === tab.id && !tab.isTodoTab && activeQuickSaveAction}
           {activeId === tab.id && !tab.isTodoTab && activeBadge && <span className="canvas-tab-inline-badge">{activeBadge}</span>}
           {activeId === tab.id && !tab.isTodoTab && activeDownloadAction}
+          {activeId === tab.id && !tab.isTodoTab && activeNotionAction}
           {activeId === tab.id && activeRenameAction && <span className="canvas-tab-inline-rename">{activeRenameAction}</span>}
           {activeId === tab.id && activeMenu && <button type="button" className={`canvas-tab-menu-trigger${activeMenuOpen ? " is-open" : ""}`} aria-label="Canvas options" aria-haspopup="dialog" aria-expanded={activeMenuOpen} title="Canvas options" onClick={(event) => { event.stopPropagation(); setOverflowOpen(false); setActiveMenuOpen((open) => !open); }} disabled={disabled}><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>}
           {/* Pin lives on the active tab (and on tabs already pinned, to unpin) and in the right-click menu.

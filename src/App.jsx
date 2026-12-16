@@ -30,6 +30,7 @@ import useHudAutoFade from "./features/hud/useHudAutoFade.js";
 import { getWorkspaceTabMode } from "./features/workspace/WorkspaceModeIcon.jsx";
 import ThinkingBoard from "./features/thinking/ThinkingBoard.jsx";
 import MarkdownTab from "./features/markdown/MarkdownTab.jsx";
+import NotionTabPublish from "./features/notion/NotionTabPublish.jsx";
 import FrameNavigator from "./features/frames/FrameNavigator.jsx";
 import { useCollaboration } from "./features/collaboration/useCollaboration";
 import { useFileManager } from "./features/files/useFileManager";
@@ -2679,6 +2680,20 @@ function App() {
               isDarkTheme={isDarkTheme}
               storageLabel={activeStorageMode === "custom_postgres" ? "Postgres" : activeStorageMode === "cloud" ? "Cloud" : "This device"}
               onChange={(board) => updateThinkingBoard(activeThinkingTab.id, board)}
+            />
+          )}
+          {canvasTabsReady && !isTodoTabActive && (
+            <NotionTabPublish
+              tabId={activeCanvasId}
+              isDarkTheme={isDarkTheme}
+              storageMode={activeStorageMode}
+              getTab={() => {
+                const tab = canvasTabs.find((item) => item.id === activeCanvasId);
+                const api = apiRef.current;
+                if (!tab || !api || ["markdown", "thinking"].includes(getWorkspaceTabMode(tab))) return tab || null;
+                // The stored tab can lag behind the canvas, so publish the live scene.
+                return { ...tab, snapshot: { ...tab.snapshot, elements: api.getSceneElements(), appState: api.getAppState(), files: api.getFiles() } };
+              }}
             />
           )}
           {isMarkdownTabActive && !designStudioOpen && splitOpen && (

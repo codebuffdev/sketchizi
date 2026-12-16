@@ -5,7 +5,7 @@ import { formatBytes } from "./notionSnapshot.js";
  * Shows each exported image's size and flags images over the limit.
  */
 export default function NotionCanvasSelector({ canvases, selected, exports, limitBytes, onToggle, onSetAll }) {
-  if (!canvases.length) return <div className="notion-note">This document has no canvases or embedded diagrams.</div>;
+  if (!canvases.length) return <div className="notion-note">There are no canvas pictures in this publish.</div>;
   const allSelected = canvases.every((c) => selected.has(c.key));
   return (
     <div className="notion-section">
@@ -24,7 +24,7 @@ export default function NotionCanvasSelector({ canvases, selected, exports, limi
                 <input type="checkbox" checked={isOn} onChange={() => onToggle(canvas.key)} aria-label={`Publish ${canvas.name}`} />
                 <span className="notion-row-main">
                   <span className="notion-row-title">{canvas.name}</span>
-                  <span className="notion-row-sub">{canvas.embedded ? "Embedded in the page" : "Canvas tab — added after the text"}</span>
+                  <span className="notion-row-sub">{canvas.note || (canvas.embedded ? "Embedded in the page" : "Canvas tab — added after the text")}</span>
                 </span>
                 {isOn && !exported && <span className="notion-badge">Exporting…</span>}
                 {isOn && exported?.status === "unavailable" && <span className="notion-badge is-warn">No picture</span>}

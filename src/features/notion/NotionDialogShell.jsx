@@ -23,7 +23,7 @@ export default function NotionDialogShell({ title, subtitle, onClose, isDarkThem
         <header className="notion-dialog-header">
           <div>
             <h2 id={id}>{title}</h2>
-            {subtitle && <p>{subtitle}</p>}
+            {subtitle && <div className="notion-dialog-sub">{subtitle}</div>}
           </div>
           <button type="button" className="notion-dialog-close" onClick={onClose} aria-label="Close">×</button>
         </header>
