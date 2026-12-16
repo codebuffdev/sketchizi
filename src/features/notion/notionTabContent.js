@@ -21,7 +21,7 @@ export function buildTabNotionContent(tab, mode, { renderSvg = renderTabSvg } = 
   }
 
   const elements = liveElements(tab);
-  if (!elements.length) return { markdown: "", candidates: [] };
+  if (!elements.length) return { markdown: "", candidates: [], notes: [] };
   const tabName = oneLine(tab?.name) || "Untitled canvas";
   const whole = () => [{ name: tabName, note: "The whole canvas", render: () => renderSvg(tab) }];
 
@@ -43,5 +43,33 @@ export function buildTabNotionContent(tab, mode, { renderSvg = renderTabSvg } = 
   const markdown = candidates
     .map((c) => `${candidates.length > 1 ? `## ${c.name}\n\n` : ""}\`\`\`sketchizi-canvas\n${c.key}\n\`\`\``)
     .join("\n\n");
-  return { markdown, candidates };
+  return { markdown, candidates, notes: canvasNotes(elements) };
+}
+
+/**
+ * The canvas's written notes (text elements, sticky and shape labels) in reading order: top to bottom, then left to
+ * right. Used by the "Page blocks" format, which publishes them as Notion text instead of a picture.
+ */
+export function canvasNotes(elements) {
+  const seen = new Set();
+  return (elements || [])
+    .filter((e) => e && !e.isDeleted && e.type === "text" && oneLine(e.text || e.originalText))
+    .map((e) => {
+      const container = e.containerId ? elements.find((c) => c && c.id === e.containerId) : null;
+      const anchor = container || e;
+      return { text: String(e.text || e.originalText).trim(), x: Number(anchor.x) || 0, y: Number(anchor.y) || 0 };
+    })
+    .sort((a, b) => (Math.abs(a.y - b.y) > 24 ? a.y - b.y : a.x - b.x))
+    .map((n) => n.text)
+    .filter((text) => { const key = oneLine(text).toLowerCase(); if (seen.has(key)) return false; seen.add(key); return true; });
+}
+
+/** Notes as Notion-friendly Markdown: one bullet per note, multi-line notes kept as indented lines. */
+export function notesToMarkdown(notes, heading = "") {
+  if (!notes?.length) return "";
+  const bullets = notes.map((text) => {
+    const [first, ...rest] = String(text).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    return [`- ${first}`, ...rest.map((l) => `  ${l}`)].join("\n");
+  });
+  return `${heading ? `## ${heading}\n\n` : ""}${bullets.join("\n")}`;
 }

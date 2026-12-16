@@ -35,5 +35,20 @@ test("a thinking board is published as text", () => {
 });
 
 test("an empty canvas has nothing to publish", () => {
-  assert.deepEqual(buildTabNotionContent(tab([]), "canvas"), { markdown: "", candidates: [] });
+  assert.deepEqual(buildTabNotionContent(tab([]), "canvas"), { markdown: "", candidates: [], notes: [] });
+});
+
+test("canvas notes are read top to bottom, then left to right, without repeats, for the Page blocks format", async () => {
+  const { canvasNotes, notesToMarkdown } = await import("../src/features/notion/notionTabContent.js");
+  const els = [
+    { id: "b", type: "text", text: "Launch timeline", x: 300, y: 400 },
+    { id: "a", type: "text", text: "User persona", x: 0, y: 100 },
+    { id: "box", type: "rectangle", x: 200, y: 90 },
+    { id: "c", type: "text", text: "Core MVP\nfeatures", containerId: "box", x: 210, y: 120 },
+    { id: "d", type: "text", text: "user persona", x: 0, y: 600 },
+    { id: "e", type: "text", text: "gone", x: 0, y: 0, isDeleted: true },
+  ];
+  assert.deepEqual(canvasNotes(els), ["User persona", "Core MVP\nfeatures", "Launch timeline"]);
+  assert.equal(notesToMarkdown(["One", "Two\nlines"]), "- One\n- Two\n  lines");
+  assert.equal(notesToMarkdown([]), "");
 });

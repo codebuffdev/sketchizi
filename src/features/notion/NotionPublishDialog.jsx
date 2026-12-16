@@ -1,27 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import NotionDialogShell from "./NotionDialogShell.jsx";
-import NotionConnectionStatus from "./NotionConnectionStatus.jsx";
-import NotionDestinationPicker from "./NotionDestinationPicker.jsx";
-import NotionRoute from "./NotionRoute.jsx";
-import NotionDestinationTabs from "./NotionDestinationTabs.jsx";
+import NotionSavePanel from "./NotionSavePanel.jsx";
+import NotionDestinationField from "./NotionDestinationField.jsx";
 import NotionCanvasSelector from "./NotionCanvasSelector.jsx";
 import NotionImageWarnings from "./NotionImageWarnings.jsx";
-import NotionPublishPreview from "./NotionPublishPreview.jsx";
 import NotionPublishProgress from "./NotionPublishProgress.jsx";
-import NotionPublishedDestinations from "./NotionPublishedDestinations.jsx";
 import NotionPublishingHistory from "./NotionPublishingHistory.jsx";
 import { notionClient, rememberPublishedDocument } from "./notionClient.js";
 import {
   DEFAULT_IMAGE_LIMIT_BYTES, buildSnapshotMarkdown, canvasEditUrl, collectCanvasCandidates, dataUriToBytes, documentIdentity,
-  extractDataImages, formatBytes, newIdempotencyKey, safeFilename, utf8Bytes,
+  extractDataImages, formatBytes, newIdempotencyKey, safeFilename,
 } from "./notionSnapshot.js";
+import { notesToMarkdown } from "./notionTabContent.js";
 import { getLinkHost } from "../links/linkBridge.js";
 import { pictureForEmbed, renderTabSvg, svgToPngBlob } from "../links/diagramPicture.js";
 import { getWorkspaceTabMode } from "../workspace/WorkspaceModeIcon.jsx";
 import { pageTitleOf } from "./notionTitles.js";
 
 const PENDING_KEY = "sketchizi.notion.pendingPublish";
-const STEPS = [["destination", "Destination"], ["content", "Content"], ["preview", "Preview"], ["progress", "Publish"]];
+const PREFS_KEY = "sketchizi.notion.savePrefs";
 
 /** Remembers which document to reopen the dialog for after a Notion OAuth round trip. */
 export function rememberPendingPublish(tabId, jobId = "") {
@@ -40,43 +36,82 @@ export function takePendingPublish(tabId) {
   } catch { return null; }
 }
 
+function readPrefs() {
+  try { return { includeLink: true, openAfter: true, ...JSON.parse(window.localStorage.getItem(PREFS_KEY) || "{}") }; } catch { return { includeLink: true, openAfter: true }; }
+}
+function writePrefs(prefs) {
+  try { window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* ignore */ }
+}
+
+const FormatIcon = {
+  image: <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="1.5" /><circle cx="7.25" cy="8" r="1.4" /><path d="m3 14 4.25-3.75 3 2.5 2.75-2.25L17 13.5" /></svg>,
+  live: <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d="M8.5 11.5a3 3 0 0 0 4.24 0l2.5-2.5a3 3 0 0 0-4.24-4.24l-.75.75" /><path d="M11.5 8.5a3 3 0 0 0-4.24 0l-2.5 2.5a3 3 0 0 0 4.24 4.24l.75-.75" /></svg>,
+  blocks: <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d="M5.5 2.75h6.25L15.5 6.5v10a.75.75 0 0 1-.75.75h-9.25a.75.75 0 0 1-.75-.75v-13a.75.75 0 0 1 .75-.75Z" /><path d="M11.5 2.75V6.5h4M7.5 10h5M7.5 12.75h5M7.5 15.25h3" /></svg>,
+};
+const PropIcon = {
+  source: <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" aria-hidden="true"><rect x="2.75" y="3" width="5.5" height="4.5" rx="1" /><rect x="11.75" y="12.5" width="5.5" height="4.5" rx="1" /><path d="M8.25 5.25h2.5a1.5 1.5 0 0 1 1.5 1.5v5.75" /></svg>,
+  pictures: <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="1.5" /><path d="m3 14 4.25-3.75 3 2.5 2.75-2.25L17 13.5" /></svg>,
+  size: <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true"><path d="M10 3v10M6 9.5 10 13.5l4-4M4 16.5h12" /></svg>,
+  time: <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="M10 6v4.25l2.75 1.75" /></svg>,
+  history: <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 10a6.5 6.5 0 1 0 1.9-4.6L3.5 7.25" /><path d="M3.5 3.75v3.5H7M10 6.5v3.75l2.5 1.5" /></svg>,
+  chevron: <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5.5 12 4.5-4.5 4.5 4.5" /></svg>,
+};
+
 /**
- * Markdown/Export → Write in Notion.
+ * Save to Notion — one Notion-styled panel under the top-bar button.
  *
- * 1. Destination: update a linked page, publish to an existing Notion page, or create a page under a chosen parent.
- * 2. Content: the document is captured once (later edits are not included); choose canvases; review sizes. Images
- *    over the limit need an explicit "continue without" — nothing is compressed or dropped silently.
- * 3. Preview: rendered from the snapshot the server stored, with compatibility warnings.
- * 4. Publish: a durable server job; progress, retry/resume and reconnect are handled here.
+ * Format (picture of each canvas, or its notes / the document as Notion blocks) → destination (breadcrumb + search;
+ * "Create new page in Notion" on creates a page inside the chosen one, off adds Sketchizi's section to it; linked
+ * pages update in place) → title → Save. The content is captured when the panel opens. Images over the size limit
+ * still need an explicit "continue without" — nothing is compressed or dropped silently. Publishing is a durable
+ * server job; its progress, retry/resume and reconnect are shown in the same panel.
  */
 export default function NotionPublishDialog({ tabId, title, getMarkdown, getContent = null, isDarkTheme = true, storageMode = "local", onClose, onCopyFallback = null, resume = null }) {
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const host = getLinkHost();
   const tab = host?.getTabs?.().find((t) => t.id === tabId) || { id: tabId };
   const identity = useMemo(() => documentIdentity(tab, { storageMode, origin }), [tab, storageMode, origin]);
+  const sourceTitle = String(title || "Untitled");
 
   const [status, setStatus] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [phase, setPhase] = useState(resume?.jobId ? "progress" : "destination");
+  const [phase, setPhase] = useState(resume?.jobId ? "progress" : "compose");
   const [message, setMessage] = useState(resume?.message || null);
   const [targets, setTargets] = useState([]);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [destination, setDestination] = useState({ mode: "", target: null, page: null, parent: null });
+  const [destination, setDestination] = useState({ mode: "", target: null, page: null });
   const [capture, setCapture] = useState(null);
+  const [format, setFormat] = useState("");
   const [selected, setSelected] = useState(new Set());
   const [exports, setExports] = useState(new Map());
   const [acceptOversized, setAcceptOversized] = useState(false);
-  const [snapshot, setSnapshot] = useState(null);
-  const [assetUrls, setAssetUrls] = useState(new Map());
-  const [idempotencyKey, setIdempotencyKey] = useState("");
+  const [pageTitle, setPageTitle] = useState(sourceTitle);
+  const [prefs, setPrefs] = useState(readPrefs);
+  const [detailsOpen, setDetailsOpen] = useState(true);
+  const [picturesOpen, setPicturesOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [thumbUrl, setThumbUrl] = useState("");
   const [jobId, setJobId] = useState(resume?.jobId || "");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const urlsRef = useRef([]);
+  const openAfterRef = useRef(false);
 
   const limit = status?.imageWarningLimitBytes || DEFAULT_IMAGE_LIMIT_BYTES;
+  const connected = Boolean(status?.connected);
 
   useEffect(() => () => urlsRef.current.forEach((u) => URL.revokeObjectURL(u)), []);
+  const blobUrlsRef = useRef(new WeakMap());
+  const objectUrl = (blob) => {
+    const known = blobUrlsRef.current.get(blob);
+    if (known) return known;
+    const u = URL.createObjectURL(blob);
+    urlsRef.current.push(u);
+    blobUrlsRef.current.set(blob, u);
+    return u;
+  };
+
+  const updatePrefs = (patch) => setPrefs((current) => { const next = { ...current, ...patch }; writePrefs(next); return next; });
 
   const loadTargets = useCallback(async () => {
     if (!identity.documentId) return;
@@ -92,7 +127,7 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
         setStatus(next);
         if (next.connected) await loadTargets();
       } catch (e) {
-        if (!cancelled) setError(e.code === "unauthorized" ? "Sign in to Sketchizi to publish to Notion." : e.message);
+        if (!cancelled) setError(e.code === "unauthorized" ? "Sign in to Sketchizi to save to Notion." : e.message);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -100,11 +135,11 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
     return () => { cancelled = true; };
   }, [loadTargets]);
 
-  // Default destination: the most recently published linked page.
+  // A page this document was published to before is the default: saving again updates it.
   useEffect(() => {
     if (destination.mode || !targets.length) return;
     const first = targets.find((t) => t.available);
-    if (first) setDestination({ mode: "target", target: first, page: null, parent: null });
+    if (first) setDestination({ mode: "target", target: first, page: null });
   }, [targets, destination.mode]);
 
   const startConnect = (jobToResume = "") => {
@@ -139,22 +174,49 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
     }
   }, [exportCanvas]);
 
-  const startContent = () => {
+  const captureContent = useCallback(() => {
     // Markdown tabs pass their text; other tabs pass ready-made content (see notionTabContent.js).
     const content = getContent ? getContent() : null;
-    const markdown = content ? content.markdown : String(getMarkdown() ?? "");
+    const markdown = content ? String(content.markdown || "") : String(getMarkdown?.() ?? "");
     const tabs = getLinkHost()?.getTabs?.() || [];
-    const candidates = content ? content.candidates : collectCanvasCandidates(markdown, tabs, { markdownTabId: tabId, getMode: getWorkspaceTabMode });
-    const images = extractDataImages(markdown).map((img, i) => ({ ...img, key: `img-${i + 1}`, label: img.alt ? `Picture “${img.alt}”` : `Picture ${i + 1}` }));
+    const candidates = content ? content.candidates || [] : collectCanvasCandidates(markdown, tabs, { markdownTabId: tabId, getMode: getWorkspaceTabMode });
+    const kind = !content ? "markdown" : candidates.length ? "canvas" : "text";
+    const images = kind === "markdown"
+      ? extractDataImages(markdown).map((img, i) => ({ ...img, key: `img-${i + 1}`, label: img.alt ? `Picture “${img.alt}”` : `Picture ${i + 1}` }))
+      : [];
     const initial = new Set(candidates.filter((c) => c.defaultSelected).map((c) => c.key));
-    setCapture({ markdown, title: String(title || "Untitled"), capturedAt: new Date(), candidates, images });
+    setCapture({ kind, markdown, notes: content?.notes || [], candidates, images, capturedAt: new Date() });
+    setFormat((current) => current || (kind === "canvas" ? "image" : "blocks"));
     setSelected(initial);
     setExports(new Map());
     setAcceptOversized(false);
-    setSnapshot(null);
-    setPhase("content");
     ensureExported(candidates.filter((c) => initial.has(c.key)));
-  };
+  }, [getContent, getMarkdown, tabId, ensureExported]);
+
+  useEffect(() => {
+    if (connected && identity.documentId && !capture && phase === "compose") captureContent();
+  }, [connected, identity.documentId, capture, phase, captureContent]);
+
+  // Thumbnail beside the page title: the first selected picture, as Notion would show it.
+  useEffect(() => {
+    if (!capture) return;
+    const first = capture.candidates.find((c) => selected.has(c.key) && exports.get(c.key)?.status === "ok");
+    setThumbUrl(first ? objectUrl(exports.get(first.key).blob) : "");
+  }, [capture, selected, exports]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const formats = useMemo(() => {
+    const kind = capture?.kind;
+    return [
+      { id: "image", label: "High-Res Image Embed", note: "Embed static visual canvas snapshot",
+        available: kind === "canvas", reason: kind === "canvas" ? "" : "Available for canvases" },
+      { id: "live", label: "Live Interactive Embed", note: "Live updating canvas block in Notion", available: false, reason: "Coming soon" },
+      { id: "blocks", label: "Export as Notion Page Blocks", note: kind === "canvas" ? "Convert canvas notes to Notion blocks" : "Convert markdown to Notion blocks",
+        available: kind !== "canvas" || (capture?.notes?.length || 0) > 0, reason: "This canvas has no text notes" },
+    ];
+  }, [capture]);
+
+  // Pictures go out with the image format, and with a Markdown document (its embedded diagrams stay in place).
+  const usesPictures = capture && (capture.kind === "markdown" || (capture.kind === "canvas" && format === "image"));
 
   const toggleCanvas = (key) => {
     setSelected((current) => {
@@ -175,7 +237,7 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
   };
 
   const report = useMemo(() => {
-    if (!capture) return { oversized: [], unsupported: [], totalBytes: 0, pending: false, docBytes: 0 };
+    if (!capture || !usesPictures) return { oversized: [], unsupported: [], totalBytes: 0, pending: false };
     const oversized = [];
     let totalBytes = 0;
     let pending = false;
@@ -192,95 +254,73 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
       else if (img.bytes > limit) oversized.push({ key: img.key, label: img.label, bytes: img.bytes });
       else totalBytes += img.bytes;
     }
-    return { oversized, unsupported, totalBytes, pending, docBytes: utf8Bytes(capture.markdown.replace(/data:image\/[^)\s]+/g, "")) };
-  }, [capture, selected, exports, limit]);
+    return { oversized, unsupported, totalBytes, pending };
+  }, [capture, usesPictures, selected, exports, limit]);
 
-  /* ---------------------------------------------------------------- snapshot + preview */
+  /* ---------------------------------------------------------------- save = snapshot + publish */
 
-  const buildPreview = async () => {
+  const destinationPayload = () => {
+    if (destination.mode === "target") return { mode: "UPDATE", targetId: destination.target.id };
+    if (destination.mode === "existing") return { mode: "UPDATE", notionPageId: destination.page.id };
+    return { mode: "CREATE", parentPageId: destination.page.id };
+  };
+
+  const snapshotMarkdown = () => {
+    if (capture.kind === "canvas" && format === "blocks") return notesToMarkdown(capture.notes);
+    return capture.markdown;
+  };
+
+  const save = async () => {
     if (!capture) return;
-    setBusy("preview");
     setError("");
     try {
-      const urls = new Map();
-      const addUrl = (assetId, blob) => { const u = URL.createObjectURL(blob); urlsRef.current.push(u); urls.set(assetId, u); };
+      setBusy(usesPictures && capture.candidates.some((c) => selected.has(c.key)) ? "Uploading pictures…" : "Preparing…");
       const canvasKeyForCode = new Map();
       const canvases = [];
+      const imageAssetIds = [];
+      const imageSrcForUri = new Map();
       for (const c of capture.candidates) {
         if (c.kind === "embed") canvasKeyForCode.set(c.code, c.key);
         const exported = exports.get(c.key);
         const editTab = c.tab || null;
-        const editUrl = editTab ? canvasEditUrl(editTab, { storageMode, origin }) : identity.editUrl;
-        if (!selected.has(c.key)) { canvases.push({ canvasId: c.key, name: c.name, order: c.order, status: "NOT_SELECTED", editUrl }); continue; }
-        if (!exported || exported.status !== "ok") { canvases.push({ canvasId: c.key, name: c.name, order: c.order, status: "UNAVAILABLE", editUrl }); continue; }
-        if (exported.bytes > limit) { canvases.push({ canvasId: c.key, name: c.name, order: c.order, status: "EXCLUDED_OVERSIZED", bytes: exported.bytes, editUrl }); continue; }
+        const editUrl = prefs.includeLink ? (editTab ? canvasEditUrl(editTab, { storageMode, origin }) : identity.editUrl) : undefined;
+        const base = { canvasId: c.key, name: c.name, order: c.order, ...(editUrl ? { editUrl } : {}) };
+        if (!usesPictures || !selected.has(c.key)) { canvases.push({ ...base, status: "NOT_SELECTED" }); continue; }
+        if (!exported || exported.status !== "ok") { canvases.push({ ...base, status: "UNAVAILABLE" }); continue; }
+        if (exported.bytes > limit) { canvases.push({ ...base, status: "EXCLUDED_OVERSIZED", bytes: exported.bytes }); continue; }
         const uploaded = await notionClient.uploadAsset(exported.blob, safeFilename(c.name));
-        addUrl(uploaded.assetId, exported.blob);
-        canvases.push({ canvasId: c.key, name: c.name, order: c.order, status: "INCLUDED", assetId: uploaded.assetId, editUrl, bytes: exported.bytes });
+        canvases.push({ ...base, status: "INCLUDED", assetId: uploaded.assetId, bytes: exported.bytes });
       }
-      const imageSrcForUri = new Map();
-      const imageAssetIds = [];
       for (const img of capture.images) {
         if (!img.publishable) { imageSrcForUri.set(img.uri, `sketchizi-unsupported:${img.mime}`); continue; }
         if (img.bytes > limit) { imageSrcForUri.set(img.uri, `sketchizi-omitted:${img.bytes}`); continue; }
         const blob = new Blob([dataUriToBytes(img.uri)], { type: img.mime });
         const uploaded = await notionClient.uploadAsset(blob, safeFilename(img.alt || "picture", img.mime.split("/")[1] === "jpeg" ? "jpg" : img.mime.split("/")[1]));
-        addUrl(uploaded.assetId, blob);
         imageSrcForUri.set(img.uri, `sketchizi-asset:${uploaded.assetId}`);
         imageAssetIds.push(uploaded.assetId);
       }
+      setBusy("Saving to Notion…");
       const tabs = getLinkHost()?.getTabs?.() || [];
-      const markdown = buildSnapshotMarkdown(capture.markdown, {
+      const markdown = buildSnapshotMarkdown(snapshotMarkdown(), {
         canvasKeyForCode, imageSrcForUri,
-        linkForTab: (linkedTabId) => { const linked = tabs.find((t) => t.id === linkedTabId); return linked ? canvasEditUrl(linked, { storageMode, origin }) : ""; },
+        linkForTab: (linkedTabId) => {
+          if (!prefs.includeLink) return "";
+          const linked = tabs.find((t) => t.id === linkedTabId);
+          return linked ? canvasEditUrl(linked, { storageMode, origin }) : "";
+        },
       });
       const stored = await notionClient.createSnapshot({
         documentId: identity.documentId,
         documentUpdatedAt: capture.capturedAt.toISOString(),
-        title: capture.title,
+        title: pageTitle.trim() || sourceTitle,
         markdown,
         documentEditUrl: identity.editUrl,
         canvases,
         imageAssetIds,
       });
-      setAssetUrls(urls);
-      setSnapshot(stored);
-      setIdempotencyKey(newIdempotencyKey());
-      setPhase("preview");
-    } catch (e) {
-      setError(e.code === "image_too_large" ? `${e.message}` : e.message);
-    } finally {
-      setBusy("");
-    }
-  };
-
-  const destinationPayload = () => {
-    if (destination.mode === "target") return { mode: "UPDATE", targetId: destination.target.id };
-    if (destination.mode === "existing") return { mode: "UPDATE", notionPageId: destination.page.id };
-    return { mode: "CREATE", parentPageId: destination.parent.id };
-  };
-
-  const destinationLabel = destination.mode === "target" ? `Update “${pageTitleOf(destination.target, "linked page")}”`
-    : destination.mode === "existing" ? `Existing page “${destination.page?.title || "Untitled"}”`
-    : destination.mode === "create" ? `New page in “${destination.parent?.title || "Untitled"}”` : "—";
-
-  const sourceTitle = String(title || "Untitled");
-  const route = destination.mode === "target" && destination.target ? { title: pageTitleOf(destination.target, "linked page"), note: "Linked page", relation: "replaces section" }
-    : destination.mode === "existing" && destination.page ? { title: destination.page.title || "Untitled", note: "Existing page", relation: "adds section" }
-    : destination.mode === "create" && destination.parent ? { title: "New page", note: `Inside “${destination.parent.title || "Untitled"}”`, relation: "creates page" } : null;
-
-  const selectMode = (mode) => {
-    if (mode === "target") setDestination({ mode: "target", target: destination.target || targets.find((t) => t.available) || null, page: null, parent: null });
-    else setDestination({ mode, target: null, page: null, parent: null });
-  };
-
-  const publish = async () => {
-    if (!snapshot) return;
-    setBusy("publish");
-    setError("");
-    try {
-      const job = await notionClient.publish({ snapshotId: snapshot.snapshotId, destination: destinationPayload(), idempotencyKey });
+      const job = await notionClient.publish({ snapshotId: stored.snapshotId, destination: destinationPayload(), idempotencyKey: newIdempotencyKey() });
       rememberPublishedDocument(identity.documentId);
+      openAfterRef.current = prefs.openAfter;
       setJobId(job.jobId);
       setPhase("progress");
     } catch (e) {
@@ -291,158 +331,182 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
     }
   };
 
-  const onFinished = useCallback(() => { loadTargets(); setRefreshKey((k) => k + 1); }, [loadTargets]);
+  const onFinished = useCallback((job) => {
+    loadTargets();
+    setRefreshKey((k) => k + 1);
+    if (openAfterRef.current && job?.notionPageUrl && (job.status === "SUCCESS" || job.status === "PARTIAL")) {
+      openAfterRef.current = false;
+      try { window.open(job.notionPageUrl, "_blank", "noopener,noreferrer"); } catch { /* the panel still shows "Open in Notion" */ }
+    }
+  }, [loadTargets]);
+
+  const saveAgain = () => { setPhase("compose"); setJobId(""); setMessage(null); setCapture(null); loadTargets(); };
 
   /* ---------------------------------------------------------------- render */
 
-  const connected = Boolean(status?.connected);
-  const destinationReady = (destination.mode === "target" && destination.target) || (destination.mode === "existing" && destination.page) || (destination.mode === "create" && destination.parent);
-  const contentReady = capture && !report.pending && (report.oversized.length === 0 || acceptOversized);
+  const destinationReady = (destination.mode === "target" && destination.target) || ((destination.mode === "create" || destination.mode === "existing") && destination.page);
+  const formatReady = formats.find((f) => f.id === format)?.available;
+  const canSave = capture && destinationReady && formatReady && !report.pending && (report.oversized.length === 0 || acceptOversized) && !busy;
+  const titleEditable = destination.mode !== "target";
+  const destinationHint = destination.mode === "target" ? "Updates the Sketchizi section of this linked page. Anything else on the page stays as it is."
+    : destination.mode === "existing" && destination.page ? `Adds a Sketchizi section to the end of “${destination.page.title || "Untitled"}”. Its content is kept.`
+    : destination.mode === "create" && destination.page ? `Creates a new page inside “${destination.page.title || "Untitled"}”.`
+    : "Choose the Notion page to save into. Only pages shared with Sketchizi are listed.";
+
+  const subtitle = loading ? <span>Checking your Notion connection…</span>
+    : connected ? (
+      <span>
+        Connected to Workspace: {status.workspaceName || "Notion workspace"}
+        {status.accountEmail || status.ownerEmail ? <> · Account: {status.accountEmail || status.ownerEmail}</> : null}{" "}
+        <button type="button" className="nsv-switch" onClick={() => startConnect()}>[Switch]</button>
+      </span>
+    )
+    : status?.needsReconnect ? <span>Reconnect needed{status.workspaceName ? ` · ${status.workspaceName}` : ""}</span>
+    : <span>Not connected</span>;
 
   let body;
   let footer;
   if (loading) {
-    body = <div className="notion-muted">Checking your Notion connection…</div>;
-    footer = <><span className="notion-spacer" /><button type="button" className="notion-btn" onClick={onClose}>Cancel</button></>;
+    body = <div className="nsv-muted nsv-pad">Checking your Notion connection…</div>;
+    footer = <><button type="button" className="nsv-btn" onClick={onClose}>Cancel</button><span className="nsv-spacer" /></>;
   } else if (!identity.documentId) {
-    body = <div className="notion-alert is-error">This document cannot be published yet. Save it first, then try again.</div>;
-    footer = <><span className="notion-spacer" /><button type="button" className="notion-btn" onClick={onClose}>Close</button></>;
+    body = <div className="nsv-alert is-error">This document cannot be saved to Notion yet. Save it first, then try again.</div>;
+    footer = <><span className="nsv-spacer" /><button type="button" className="nsv-btn" onClick={onClose}>Close</button></>;
   } else if (!connected && phase !== "progress") {
     body = (
       <>
-        <div className="notion-section"><h3>Notion</h3><NotionConnectionStatus status={status} /></div>
-        {error && <div className="notion-alert is-error">{error}</div>}
+        {error && <div className="nsv-alert is-error">{error}</div>}
         {status?.configured ? (
-          <div className="notion-note">Connect your Notion workspace to publish this document and its diagrams to a Notion page, and update it later.
-            In Notion's authorization screen, choose the pages Sketchizi may publish into. Your Notion token stays on the Sketchizi server.</div>
-        ) : status && <div className="notion-note">The Notion integration is not configured on this Sketchizi server.</div>}
-      </>
-    );
-    footer = (
-      <>
-        {onCopyFallback && <button type="button" className="notion-link-btn" onClick={() => { onCopyFallback(); onClose(); }}>Copy for pasting into Notion instead</button>}
-        <span className="notion-spacer" />
-        <button type="button" className="notion-btn" onClick={onClose}>Cancel</button>
-        {status?.configured && <button type="button" className="notion-btn is-primary" onClick={() => startConnect()}>{status?.needsReconnect ? "Reconnect Notion" : "Connect Notion"}</button>}
-      </>
-    );
-  } else if (phase === "destination") {
-    body = (
-      <>
-        {message && <div className={`notion-alert is-${message.kind === "ok" ? "ok" : "error"}`}>{message.text}</div>}
-        <NotionRoute sourceTitle={sourceTitle} destination={route} />
-        <NotionDestinationTabs mode={destination.mode} linkedCount={targets.length} onSelect={selectMode} />
-        {destination.mode === "target" && (
-          <NotionPublishedDestinations
-            targets={targets}
-            selectedTargetId={destination.target?.id || ""}
-            onUpdate={(target) => setDestination({ mode: "target", target, page: null, parent: null })}
-            onRemoved={(target) => { if (destination.target?.id === target.id) setDestination({ mode: "", target: null, page: null, parent: null }); loadTargets(); }}
-            onShowJob={(id) => { if (id) { setJobId(id); setPhase("progress"); } }}
-          />
-        )}
-        {destination.mode === "create" && <NotionDestinationPicker purpose="parent" selectedId={destination.parent?.id} onSelect={(page) => setDestination({ mode: "create", parent: page, page: null, target: null })} />}
-        {destination.mode === "existing" && <NotionDestinationPicker purpose="page" selectedId={destination.page?.id} onSelect={(page) => setDestination({ mode: "existing", page, parent: null, target: null })} />}
-        <details className="notion-section notion-disclosure"><summary>Publishing history</summary><NotionPublishingHistory documentId={identity.documentId} refreshKey={refreshKey} /></details>
-        {error && <div className="notion-alert is-error">{error}</div>}
-      </>
-    );
-    footer = (
-      <>
-        <span className="notion-connection"><NotionConnectionStatus status={status} /></span>
-        <span className="notion-spacer" />
-        <button type="button" className="notion-btn" onClick={onClose}>Cancel</button>
-        <button type="button" className="notion-btn is-primary" disabled={!destinationReady} onClick={startContent}>Next</button>
-      </>
-    );
-  } else if (phase === "content") {
-    body = (
-      <>
-        {route && <NotionRoute sourceTitle={sourceTitle} destination={route} />}
-        <div className="notion-note">Content captured at {capture.capturedAt.toLocaleTimeString()}. Edits you make after this are not included in this publish.{" "}
-          <button type="button" className="notion-link-btn" onClick={startContent}>Capture again</button></div>
-        <div className="notion-stats">
-          <span>Document: <b>{formatBytes(report.docBytes)}</b></span>
-          <span>Canvases selected: <b>{selected.size}</b></span>
-          <span>Images to upload: <b>{formatBytes(report.totalBytes)}</b></span>
-          <span>Limit per image: <b>{formatBytes(limit)}</b></span>
-        </div>
-        <div className="notion-section"><h3>Canvases</h3>
-          <NotionCanvasSelector canvases={capture.candidates} selected={selected} exports={exports} limitBytes={limit} onToggle={toggleCanvas} onSetAll={setAllCanvases} />
-        </div>
-        {capture.images.length > 0 && (
-          <div className="notion-section"><h3>Pictures in the page</h3>
-            <ul className="notion-list">{capture.images.map((img) => (
-              <li key={img.key} className="notion-row"><span className="notion-row-main"><span className="notion-row-title">{img.label}</span></span>
-                <span className={`notion-badge${img.bytes > limit || !img.publishable ? " is-error" : ""}`}>{formatBytes(img.bytes)}{!img.publishable ? " · unsupported format" : img.bytes > limit ? " · over limit" : ""}</span></li>
-            ))}</ul>
+          <div className="nsv-connect">
+            <p><strong>Connect your Notion workspace</strong></p>
+            <p className="nsv-muted">Save this {capture?.kind === "markdown" ? "document" : "board"} to a Notion page and update it later. In Notion’s authorization screen,
+              choose the pages Sketchizi may save into. Your Notion token stays on the Sketchizi server.</p>
           </div>
-        )}
-        <NotionImageWarnings oversized={report.oversized} unsupported={report.unsupported} limitBytes={limit} accepted={acceptOversized} onAcceptChange={setAcceptOversized} />
-        {error && <div className="notion-alert is-error">{error}</div>}
+        ) : status && <div className="nsv-alert">The Notion integration is not configured on this Sketchizi server.</div>}
+        {onCopyFallback && <button type="button" className="nsv-textbtn" onClick={() => { onCopyFallback(); onClose(); }}>Copy for pasting into Notion instead</button>}
       </>
     );
     footer = (
       <>
-        <button type="button" className="notion-btn" onClick={() => setPhase("destination")} disabled={busy === "preview"}>Back</button>
-        <span className="notion-spacer" />
-        <button type="button" className="notion-btn" onClick={onClose} disabled={busy === "preview"}>Cancel</button>
-        <button type="button" className="notion-btn is-primary" onClick={buildPreview} disabled={!contentReady || busy === "preview"}>{busy === "preview" ? "Preparing preview…" : report.pending ? "Exporting diagrams…" : "Preview"}</button>
+        <button type="button" className="nsv-btn" onClick={onClose}>Cancel</button>
+        <span className="nsv-spacer" />
+        {status?.configured && <button type="button" className="nsv-btn nsv-btn-primary" onClick={() => startConnect()}>{status?.needsReconnect ? "Reconnect Notion" : "Connect Notion"}</button>}
       </>
     );
-  } else if (phase === "preview" && snapshot) {
+  } else if (phase === "compose") {
+    const pictureCount = capture?.candidates.length || 0;
     body = (
       <>
-        {route && <NotionRoute sourceTitle={sourceTitle} destination={route} />}
-        <NotionPublishPreview snapshot={snapshot} assetUrls={assetUrls} destinationLabel={destinationLabel} />
-        {error && <div className="notion-alert is-error">{error}</div>}
+        {message && <div className={`nsv-alert is-${message.kind === "ok" ? "ok" : "error"}`}>{message.text}</div>}
+
+        <div className="nsv-formats" role="radiogroup" aria-label="Format">
+          {formats.map((f) => (
+            <label key={f.id} className={`nsv-format${format === f.id ? " is-selected" : ""}${f.available ? "" : " is-disabled"}`} title={f.available ? "" : f.reason}>
+              <input type="radio" name="nsv-format" value={f.id} checked={format === f.id} disabled={!f.available} onChange={() => setFormat(f.id)} />
+              <span className="nsv-format-icon">{FormatIcon[f.id]}</span>
+              <span className="nsv-format-text">
+                <span className="nsv-format-label">{f.label}</span>
+                <span className="nsv-format-note">{f.id === "live" && !f.available && <em className="nsv-soon">Soon</em>}{f.available || f.id === "live" ? f.note : f.reason}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+
+        <section className="nsv-field">
+          <h3 className="nsv-label">Save Destination</h3>
+          <NotionDestinationField destination={destination} targets={targets} workspaceName={status?.workspaceName || ""} onChange={setDestination} />
+          <p className="nsv-hint">{destinationHint}</p>
+        </section>
+
+        <section className="nsv-field">
+          <h3 className="nsv-label" id="nsv-title-label">Page Title</h3>
+          <div className="nsv-titlebox">
+            <span className={`nsv-thumb${thumbUrl ? "" : " is-empty"}`} aria-hidden="true">{thumbUrl ? <img src={thumbUrl} alt="" /> : FormatIcon[format === "image" ? "image" : "blocks"]}</span>
+            {titleEditable ? (
+              <input className="nsv-titleinput" aria-labelledby="nsv-title-label" value={pageTitle} onChange={(event) => setPageTitle(event.target.value)} placeholder={sourceTitle} />
+            ) : (
+              <span className="nsv-titleinput is-readonly">{pageTitleOf(destination.target, sourceTitle)}<span className="nsv-muted"> · linked page</span></span>
+            )}
+          </div>
+        </section>
+
+        <section className="nsv-props">
+          <button type="button" className="nsv-props-head" aria-expanded={detailsOpen} onClick={() => setDetailsOpen((v) => !v)}>
+            <span>Details</span><span className={`nsv-props-chevron${detailsOpen ? "" : " is-closed"}`}>{PropIcon.chevron}</span>
+          </button>
+          {detailsOpen && capture && (
+            <dl className="nsv-proplist">
+              <div><dt>{PropIcon.source}Source</dt><dd>{sourceTitle}</dd></div>
+              {usesPictures && pictureCount > 0 && (
+                <div>
+                  <dt>{PropIcon.pictures}Pictures</dt>
+                  <dd>
+                    <button type="button" className="nsv-chip is-button" aria-expanded={picturesOpen} onClick={() => setPicturesOpen((v) => !v)}>
+                      {selected.size} of {pictureCount} {pictureCount === 1 ? "canvas" : "canvases"}
+                    </button>
+                    {report.pending && <span className="nsv-muted"> Rendering…</span>}
+                  </dd>
+                </div>
+              )}
+              {picturesOpen && usesPictures && (
+                <div className="nsv-prop-wide">
+                  <NotionCanvasSelector canvases={capture.candidates} selected={selected} exports={exports} limitBytes={limit} onToggle={toggleCanvas} onSetAll={setAllCanvases} />
+                </div>
+              )}
+              {usesPictures && <div><dt>{PropIcon.size}Upload size</dt><dd>{formatBytes(report.totalBytes)} <span className="nsv-muted">· up to {formatBytes(limit)} per image</span></dd></div>}
+              {!usesPictures && capture.kind === "canvas" && <div><dt>{PropIcon.pictures}Notes</dt><dd>{capture.notes.length} text {capture.notes.length === 1 ? "block" : "blocks"}</dd></div>}
+              <div><dt>{PropIcon.time}Captured</dt><dd>{capture.capturedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} <button type="button" className="nsv-textbtn" onClick={captureContent}>Capture again</button></dd></div>
+              <div>
+                <dt>{PropIcon.history}History</dt>
+                <dd><button type="button" className="nsv-textbtn" aria-expanded={historyOpen} onClick={() => setHistoryOpen((v) => !v)}>{historyOpen ? "Hide" : "Show"} publishing history</button></dd>
+              </div>
+              {historyOpen && <div className="nsv-prop-wide"><NotionPublishingHistory documentId={identity.documentId} refreshKey={refreshKey} /></div>}
+            </dl>
+          )}
+        </section>
+
+        <NotionImageWarnings oversized={report.oversized} unsupported={report.unsupported} limitBytes={limit} accepted={acceptOversized} onAcceptChange={setAcceptOversized} />
+
+        <div className="nsv-checks">
+          <label className="nsv-check"><input type="checkbox" checked={prefs.includeLink} onChange={(event) => updatePrefs({ includeLink: event.target.checked })} /><span>Include link back to Sketchizi canvas</span></label>
+          <label className="nsv-check"><input type="checkbox" checked={prefs.openAfter} onChange={(event) => updatePrefs({ openAfter: event.target.checked })} /><span>Open in Notion after saving</span></label>
+        </div>
+        {error && <div className="nsv-alert is-error" role="alert">{error}</div>}
       </>
     );
     footer = (
       <>
-        <button type="button" className="notion-btn" onClick={() => setPhase("content")} disabled={busy === "publish"}>Back</button>
-        <span className="notion-spacer" />
-        <button type="button" className="notion-btn" onClick={onClose} disabled={busy === "publish"}>Cancel</button>
-        <button type="button" className="notion-btn is-primary" onClick={publish} disabled={busy === "publish"}>{busy === "publish" ? "Starting…" : "Publish to Notion"}</button>
+        <button type="button" className="nsv-btn" onClick={onClose} disabled={Boolean(busy)}>Cancel</button>
+        <span className="nsv-spacer" />
+        {(busy || report.pending) && <span className="nsv-spinner" role="status" aria-label={busy || "Rendering pictures…"} title={busy || "Rendering pictures…"} />}
+        <button type="button" className="nsv-btn nsv-btn-primary" onClick={save} disabled={!canSave}>
+          <span className="nsv-mark is-small" aria-hidden="true" />{busy ? busy : "Save to Notion"}
+        </button>
       </>
     );
   } else {
     body = (
       <>
-        {message && <div className={`notion-alert is-${message.kind === "ok" ? "ok" : "error"}`}>{message.text}</div>}
-        {jobId ? <NotionPublishProgress jobId={jobId} onFinished={onFinished} onReconnect={(job) => startConnect(job.jobId)} /> : <div className="notion-muted">Nothing is being published.</div>}
-        <div className="notion-note">You can close this window: publishing continues on the Sketchizi server. Reopen “Write in Notion” to see its status.</div>
+        {message && <div className={`nsv-alert is-${message.kind === "ok" ? "ok" : "error"}`}>{message.text}</div>}
+        {jobId ? <NotionPublishProgress jobId={jobId} onFinished={onFinished} onReconnect={(job) => startConnect(job.jobId)} /> : <div className="nsv-muted">Nothing is being saved.</div>}
+        <p className="nsv-hint">You can close this panel: saving continues on the Sketchizi server. Open Save to Notion again to see its status.</p>
       </>
     );
     footer = (
       <>
-        <button type="button" className="notion-btn" onClick={() => { setPhase("destination"); setJobId(""); setMessage(null); loadTargets(); }}>Publish again</button>
-        <span className="notion-spacer" />
-        <button type="button" className="notion-btn is-primary" onClick={onClose}>Close</button>
+        <button type="button" className="nsv-btn" onClick={saveAgain}>Save again</button>
+        <span className="nsv-spacer" />
+        <button type="button" className="nsv-btn nsv-btn-primary" onClick={onClose}>Done</button>
       </>
     );
   }
 
-  const currentStep = STEPS.findIndex(([id]) => id === phase);
+  const footnote = phase === "compose" && connected
+    ? `Saved items appear in ${destination.mode === "target" ? `“${pageTitleOf(destination.target, "your linked page")}”` : destination.page ? `“${destination.page.title || "Untitled"}”` : "the page you choose"} in Notion.`
+    : null;
   return (
-    <NotionDialogShell
-      title="Write in Notion"
-      subtitle={currentStep >= 0 ? (
-        <ol className="notion-stepper" aria-label="Publishing steps">
-          {STEPS.map(([id, label], i) => (
-            <li key={id} className={i === currentStep ? "is-current" : i < currentStep ? "is-done" : ""} aria-current={i === currentStep ? "step" : undefined}>
-              <span className="notion-step-dot" aria-hidden="true">{i < currentStep ? "✓" : i + 1}</span>
-              <span className="notion-step-label">{label}</span>
-            </li>
-          ))}
-        </ol>
-      ) : null}
-      onClose={onClose}
-      isDarkTheme={isDarkTheme}
-      footer={footer}
-      labelId="notion-publish-title"
-    >
+    <NotionSavePanel title="Save to Notion" subtitle={subtitle} onClose={onClose} isDarkTheme={isDarkTheme} footer={footer} footnote={footnote} labelId="notion-publish-title">
       {body}
-    </NotionDialogShell>
+    </NotionSavePanel>
   );
 }

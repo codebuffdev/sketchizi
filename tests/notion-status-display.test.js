@@ -12,7 +12,8 @@ test("a destination without a recorded title never renders as “null”", () =>
   assert.equal(pageTitleOf({ notionPageTitle: "  Markdown 1 " }), "Markdown 1");
   const dialog = read("../src/features/notion/NotionPublishDialog.jsx");
   assert.doesNotMatch(dialog, /destination\.target\.notionPageTitle\}/);
-  assert.match(dialog, /pageTitleOf\(destination\.target, "linked page"\)/);
+  assert.match(dialog, /pageTitleOf\(destination\.target, "your linked page"\)/);
+  assert.match(read("../src/features/notion/NotionDestinationField.jsx"), /pageTitleOf\(t, "Linked page"\)/);
 });
 
 test("content Notion received but Sketchizi could not confirm shows as a warning, not a red failure", () => {

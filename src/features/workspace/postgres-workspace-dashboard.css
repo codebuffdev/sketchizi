@@ -42,7 +42,7 @@
 .pgw-project-form input, .pgw-inline-input, .pgw-search input { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); border-radius: 8px; color: inherit; font: inherit; font-size: 13px; padding: 7px 9px; min-width: 0; }
 .pgw-project-form > div { display: flex; justify-content: flex-end; gap: 6px; }
 .pgw-project-form button, .pgw-btn, .pgw-confirm button { height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04); font-size: 12.5px; }
-.is-primary { background: #8fa3bd !important; border-color: #8fa3bd !important; color: #111317 !important; font-weight: 600; }
+.pgw-root .is-primary { background: #8fa3bd !important; border-color: #8fa3bd !important; color: #111317 !important; font-weight: 600; }
 .pgw-projects { list-style: none; margin: 0; padding: 0 8px; flex: 1; overflow-y: auto; }
 .pgw-project { width: 100%; display: flex; align-items: center; gap: 9px; padding: 8px 10px; border: 1px solid transparent; border-radius: 9px; background: transparent; text-align: left; font-size: 13px; }
 .pgw-project:hover { background: rgba(255,255,255,.05); }

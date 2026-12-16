@@ -122,9 +122,10 @@ test("Remove link never deletes the Notion page (client calls only the mapping e
 
 test("publishing reads a frozen capture: later edits are not part of the active snapshot", () => {
   const dialog = read("../src/features/notion/NotionPublishDialog.jsx");
-  const start = dialog.slice(dialog.indexOf("const startContent"), dialog.indexOf("const toggleCanvas"));
-  assert.match(start, /const markdown = content \? content\.markdown : String\(getMarkdown\(\) \?\? ""\)/);
-  const preview = dialog.slice(dialog.indexOf("const buildPreview"), dialog.indexOf("const destinationPayload"));
-  assert.doesNotMatch(preview, /getMarkdown\(/, "the preview/snapshot use the capture, never the live editor");
-  assert.match(preview, /buildSnapshotMarkdown\(capture\.markdown/);
+  const start = dialog.slice(dialog.indexOf("const captureContent"), dialog.indexOf("const toggleCanvas"));
+  assert.match(start, /const markdown = content \? String\(content\.markdown \|\| ""\) : String\(getMarkdown\?\.\(\) \?\? ""\)/);
+  const save = dialog.slice(dialog.indexOf("const snapshotMarkdown"), dialog.indexOf("const onFinished"));
+  assert.doesNotMatch(save, /getMarkdown\(|getContent\(/, "the snapshot uses the capture, never the live editor");
+  assert.match(save, /buildSnapshotMarkdown\(snapshotMarkdown\(\)/);
+  assert.match(save, /return capture\.markdown/);
 });

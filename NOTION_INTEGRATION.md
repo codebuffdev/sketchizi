@@ -22,7 +22,9 @@ contract, environment variables, Notion OAuth setup and deployment are documente
 | `functions/api/notion/[[path]].js` | Pages gateway to the backend: same-origin and CSRF checks for writes, JSON or raw image bodies only, OAuth redirects passed through, never cached |
 | `src/features/notion/notionClient.js` | API client (session cookie and CSRF; never sees Notion tokens) |
 | `src/features/notion/notionSnapshot.js` | Pure snapshot builder: document identity, canvas candidates and order, picture extraction, Markdown rewriting, sizes |
-| `NotionPublishDialog.jsx` | Destination → Content → Preview → Publish flow, reconnect and resume |
+| `NotionPublishDialog.jsx` | Save to Notion panel: format (image / page blocks; live embed shown as “Soon”) → destination → title → Save; progress, reconnect and resume |
+| `NotionSavePanel.jsx`, `notion-save.css` | Notion-styled dropdown frame anchored under the top-bar button (sheet on small screens) |
+| `NotionDestinationField.jsx` | Breadcrumb + search + “Create new page in Notion” switch (on: new page inside; off: add section to the page); linked pages first |
 | `NotionDestinationPicker.jsx` | Search, recent pages, parent context, pagination |
 | `NotionCanvasSelector.jsx`, `NotionImageWarnings.jsx` | Canvas selection with sizes; explicit "continue without oversized images" |
 | `NotionPublishPreview.jsx` | Renders the server-stored snapshot and its compatibility warnings |

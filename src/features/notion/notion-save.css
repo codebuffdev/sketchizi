@@ -1,0 +1,195 @@
+/* Save to Notion panel. Notion's own visual language: warm greys (#37352F ink), hairline borders, 6–10px radii,
+   its three-layer popover shadow, black primary action. Scoped to .nsv-*; the shared .notion-* pieces it reuses
+   (canvas selector, image warnings, progress, history) read the --nd-* tokens set here. */
+
+.nsv-layer { position: fixed; inset: 0; z-index: 2147483200; background: rgb(15 15 15 / 6%); }
+.nsv-layer.is-centered { display: flex; align-items: flex-start; justify-content: center; padding: 72px 16px 16px; }
+
+.nsv-panel {
+  --nsv-bg: #fff; --nsv-ink: #37352f; --nsv-strong: #191919; --nsv-muted: rgb(55 53 47 / 65%); --nsv-faint: rgb(55 53 47 / 45%);
+  --nsv-line: rgb(55 53 47 / 9%); --nsv-line-strong: rgb(55 53 47 / 16%); --nsv-hover: rgb(55 53 47 / 6%); --nsv-soft: #f7f7f5;
+  --nsv-blue: #2383e2; --nsv-blue-soft: rgb(35 131 226 / 7%); --nsv-blue-line: rgb(35 131 226 / 45%);
+  --nsv-primary: #191919; --nsv-primary-ink: #fff; --nsv-green: #448361;
+  --nd-bg: var(--nsv-bg); --nd-card: var(--nsv-soft); --nd-ink: var(--nsv-ink); --nd-muted: var(--nsv-muted); --nd-line: var(--nsv-line-strong); --nd-soft: var(--nsv-hover);
+  --nd-accent: var(--nsv-blue); --nd-accent-ink: #fff; --nd-accent-soft: var(--nsv-blue-soft);
+  --nd-warn: #9f6b53; --nd-warn-bg: #fbf3db; --nd-bad: #c4554d; --nd-bad-bg: #fdebec; --nd-ok: #448361; --nd-ok-bg: #edf3ec;
+  position: absolute;
+  width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 88px);
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--nsv-bg); color: var(--nsv-ink);
+  border-radius: 12px;
+  box-shadow: rgb(15 15 15 / 5%) 0 0 0 1px, rgb(15 15 15 / 10%) 0 3px 6px, rgb(15 15 15 / 20%) 0 9px 24px;
+  font: 14px/1.45 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", Helvetica, "Apple Color Emoji", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  outline: none;
+  animation: nsv-in .14s ease-out;
+}
+.nsv-layer.is-centered .nsv-panel { position: relative; }
+.nsv-panel.is-dark {
+  --nsv-bg: #252525; --nsv-ink: rgb(255 255 255 / 81%); --nsv-strong: rgb(255 255 255 / 92%); --nsv-muted: rgb(255 255 255 / 46%); --nsv-faint: rgb(255 255 255 / 32%);
+  --nsv-line: rgb(255 255 255 / 9%); --nsv-line-strong: rgb(255 255 255 / 14%); --nsv-hover: rgb(255 255 255 / 5.5%); --nsv-soft: #2f2f2f;
+  --nsv-blue: #529cca; --nsv-blue-soft: rgb(82 156 202 / 12%); --nsv-blue-line: rgb(82 156 202 / 55%);
+  --nsv-primary: rgb(255 255 255 / 90%); --nsv-primary-ink: #191919; --nsv-green: #4dab9a;
+  --nd-warn: #ca9849; --nd-warn-bg: #3a3122; --nd-bad: #ff7369; --nd-bad-bg: #3b2228; --nd-ok: #4dab9a; --nd-ok-bg: #1f3330; --nd-accent-ink: #191919;
+  box-shadow: rgb(15 15 15 / 10%) 0 0 0 1px, rgb(15 15 15 / 20%) 0 3px 6px, rgb(15 15 15 / 40%) 0 9px 24px;
+}
+@keyframes nsv-in { from { opacity: 0; transform: translateY(-4px) scale(.99); } to { opacity: 1; transform: none; } }
+
+.nsv-panel button, .nsv-panel input { font: inherit; color: inherit; }
+.nsv-panel :is(button, input, label, summary):focus-visible { outline: 2px solid var(--nsv-blue-line); outline-offset: 1px; border-radius: 6px; }
+
+/* Notion mark: the app's existing artwork as a mask, so it takes the text colour. */
+.nsv-mark { display: inline-block; flex: none; background-color: currentColor;
+  -webkit-mask: url("/icons/save-to-notion.png") center / contain no-repeat; mask: url("/icons/save-to-notion.png") center / contain no-repeat; }
+.nsv-mark.is-small { width: 15px; height: 15px; }
+
+/* Header */
+.nsv-header { display: flex; align-items: center; gap: 12px; padding: 16px 20px 14px; border-bottom: 1px solid var(--nsv-line); }
+.nsv-logo { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 8px; color: var(--nsv-strong); background: var(--nsv-bg); box-shadow: inset 0 0 0 1.5px var(--nsv-strong); }
+.nsv-header-text { min-width: 0; }
+.nsv-header h2 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.3; color: var(--nsv-strong); letter-spacing: -.003em; }
+.nsv-header-sub { margin-top: 2px; font-size: 12px; color: var(--nsv-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nsv-switch { border: 0; background: none; padding: 0; color: var(--nsv-blue); font-weight: 500; cursor: pointer; }
+.nsv-switch:hover { text-decoration: underline; }
+
+/* Body */
+.nsv-body { padding: 14px 20px 14px; overflow: auto; display: flex; flex-direction: column; gap: 14px; overscroll-behavior: contain; }
+.nsv-pad { padding: 8px 0; }
+.nsv-muted { color: var(--nsv-muted); }
+.nsv-hint { margin: 0; font-size: 12px; color: var(--nsv-muted); }
+.nsv-field { display: flex; flex-direction: column; gap: 6px; }
+.nsv-label { margin: 0; font-size: 12px; font-weight: 600; color: var(--nsv-muted); letter-spacing: .01em; }
+.nsv-textbtn { border: 0; background: none; padding: 0; color: var(--nsv-muted); font-size: inherit; text-decoration: underline; text-decoration-color: var(--nsv-line-strong); text-underline-offset: 2px; cursor: pointer; }
+.nsv-textbtn:hover { color: var(--nsv-ink); text-decoration-color: currentColor; }
+
+/* Format: three option cards in one tray, the chosen one lifted like a Notion segmented control. */
+.nsv-formats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 3px; border-radius: 10px; background: var(--nsv-soft); box-shadow: inset 0 0 0 1px var(--nsv-line); }
+.nsv-format { position: relative; display: flex; gap: 8px; padding: 9px 10px; border-radius: 8px; cursor: pointer; transition: background-color .12s, box-shadow .12s; }
+.nsv-format input { position: absolute; opacity: 0; pointer-events: none; }
+.nsv-format:hover:not(.is-disabled):not(.is-selected) { background: var(--nsv-hover); }
+.nsv-format.is-selected { background: var(--nsv-bg); box-shadow: rgb(15 15 15 / 6%) 0 0 0 1px, rgb(15 15 15 / 8%) 0 1px 3px; }
+.nsv-format.is-disabled { cursor: not-allowed; }
+.nsv-format.is-disabled .nsv-format-icon, .nsv-format.is-disabled .nsv-format-label { opacity: .5; }
+.nsv-format:has(input:focus-visible) { outline: 2px solid var(--nsv-blue-line); outline-offset: 1px; }
+.nsv-format-icon { flex: none; margin-top: 1px; color: var(--nsv-ink); }
+.nsv-format-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nsv-format-label { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; line-height: 1.25; color: var(--nsv-strong); }
+.nsv-format-note { font-size: 11.5px; line-height: 1.35; color: var(--nsv-muted); }
+.nsv-soon { display: inline-block; margin-right: 5px; vertical-align: 1px; font-style: normal; font-size: 10px; font-weight: 600; padding: 0 5px; border-radius: 4px; background: var(--nsv-hover); color: var(--nsv-muted); line-height: 16px; }
+
+/* Destination: breadcrumb on top, search row below, one bordered box like Notion's "Move to". */
+.nsv-dest { position: relative; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--nsv-line-strong); background: var(--nsv-bg); }
+.nsv-dest-crumbs { width: 100%; display: flex; align-items: center; gap: 2px; min-height: 42px; padding: 6px 10px; border: 0; background: transparent; border-radius: 8px 8px 0 0; cursor: pointer; text-align: left; overflow: hidden; }
+.nsv-dest-crumbs:hover { background: var(--nsv-hover); }
+.nsv-crumb { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--nsv-ink); font-size: 14px; }
+.nsv-crumb:not(:last-of-type) { flex: 0 1 auto; }
+.nsv-crumb:last-of-type { flex: 0 1 auto; font-weight: 500; color: var(--nsv-strong); }
+.nsv-crumb.is-placeholder { color: var(--nsv-faint); }
+.nsv-crumb-sep { display: inline-flex; color: var(--nsv-faint); margin: 0 4px 0 2px; }
+.nsv-crumb-icon { display: inline-flex; flex: none; color: var(--nsv-muted); }
+.nsv-crumb-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nsv-dest-chevron { margin-left: auto; padding-left: 8px; display: inline-flex; color: var(--nsv-muted); }
+.nsv-dest-search { display: flex; align-items: center; gap: 8px; padding: 0 6px 0 10px; height: 38px; border-top: 1px solid var(--nsv-line); }
+.nsv-dest-search-icon { display: inline-flex; color: var(--nsv-faint); }
+.nsv-dest-search input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; outline: none; font-size: 14px; }
+.nsv-dest-search input::placeholder { color: var(--nsv-faint); }
+.nsv-dest-search input::-webkit-search-cancel-button { display: none; }
+.nsv-dest-create { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--nsv-ink); font-size: 13.5px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.nsv-dest-create:hover { background: var(--nsv-hover); }
+.nsv-dest-create.is-on { color: var(--nsv-blue); }
+.nsv-dest-create.is-on:hover { background: var(--nsv-blue-soft); }
+
+.nsv-dest-menu { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 5; max-height: 280px; overflow: auto; padding: 6px 4px; border-radius: 8px; background: var(--nsv-bg);
+  box-shadow: rgb(15 15 15 / 5%) 0 0 0 1px, rgb(15 15 15 / 10%) 0 3px 6px, rgb(15 15 15 / 20%) 0 9px 24px; }
+.nsv-dest-menu ul { list-style: none; margin: 0; padding: 0; }
+.nsv-menu-label { padding: 6px 10px 4px; font-size: 11.5px; font-weight: 500; color: var(--nsv-muted); }
+.nsv-menu-empty { padding: 10px; font-size: 13px; color: var(--nsv-muted); }
+.nsv-menu-empty.is-error { color: var(--nd-bad); }
+.nsv-menu-more { display: block; width: calc(100% - 8px); margin: 4px; padding: 6px; border: 0; border-radius: 6px; background: transparent; color: var(--nsv-muted); cursor: pointer; }
+.nsv-menu-more:hover { background: var(--nsv-hover); color: var(--nsv-ink); }
+.nsv-option { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 4px 8px; border: 0; border-radius: 6px; background: transparent; text-align: left; cursor: pointer; }
+.nsv-option:hover { background: var(--nsv-hover); }
+.nsv-option.is-selected { background: var(--nsv-blue-soft); }
+.nsv-option-main { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
+.nsv-option-title { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nsv-option-sub { flex: none; max-width: 45%; font-size: 12px; color: var(--nsv-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nsv-option-check { display: inline-flex; color: var(--nsv-blue); }
+.nsv-pageicon { width: 20px; height: 20px; flex: none; display: grid; place-items: center; font-size: 15px; line-height: 1; }
+.nsv-pageicon.is-glyph { color: var(--nsv-muted); }
+.nsv-pageicon img { width: 18px; height: 18px; border-radius: 3px; object-fit: cover; }
+.nsv-crumb-icon .nsv-pageicon { width: 18px; height: 18px; font-size: 14px; }
+
+/* Page title: thumbnail of the first picture next to a big, borderless Notion title. */
+.nsv-titlebox { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--nsv-line-strong); }
+.nsv-titlebox:focus-within { box-shadow: inset 0 0 0 1px var(--nsv-blue-line), 0 0 0 3px var(--nsv-blue-soft); }
+.nsv-thumb { width: 88px; height: 54px; flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 6px; background: var(--nsv-soft); box-shadow: inset 0 0 0 1px var(--nsv-line); color: var(--nsv-faint); }
+.nsv-thumb img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.nsv-titleinput { flex: 1; min-width: 0; align-self: stretch; padding: 0 4px; border: 0; background: transparent; outline: none; font-size: 17px; font-weight: 600; color: var(--nsv-strong); }
+.nsv-titleinput.is-readonly { display: flex; align-items: center; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nsv-titleinput.is-readonly .nsv-muted { font-weight: 400; font-size: 13px; margin-left: 4px; }
+
+/* Details: Notion's property list (icon + grey name on the left, value on the right). */
+.nsv-props { display: flex; flex-direction: column; }
+.nsv-props-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 0; border: 0; background: none; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--nsv-strong); }
+.nsv-props-chevron { display: inline-flex; color: var(--nsv-muted); transition: transform .15s; }
+.nsv-props-chevron.is-closed { transform: rotate(180deg); }
+.nsv-proplist { margin: 4px 0 0; display: flex; flex-direction: column; }
+.nsv-proplist > div { display: grid; grid-template-columns: 140px minmax(0, 1fr); align-items: center; min-height: 30px; }
+.nsv-proplist dt { display: flex; align-items: center; gap: 8px; color: var(--nsv-muted); font-size: 14px; }
+.nsv-proplist dt svg { flex: none; color: var(--nsv-faint); }
+.nsv-proplist dd { margin: 0; min-width: 0; font-size: 14px; color: var(--nsv-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nsv-proplist > .nsv-prop-wide { display: block; padding: 4px 0 8px; }
+.nsv-chip { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 4px; background: var(--nsv-hover); border: 0; font-size: 13px; color: var(--nsv-ink); }
+.nsv-chip.is-button { cursor: pointer; }
+.nsv-chip.is-button:hover { background: var(--nsv-line-strong); }
+
+/* Checkboxes: Notion's filled-blue square. */
+.nsv-checks { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--nsv-line); }
+.nsv-check { display: inline-flex; align-items: center; gap: 10px; width: fit-content; font-size: 14px; color: var(--nsv-ink); cursor: pointer; }
+.nsv-check input { appearance: none; -webkit-appearance: none; margin: 0; width: 16px; height: 16px; flex: none; border-radius: 3px; box-shadow: inset 0 0 0 1.5px var(--nsv-line-strong); background: var(--nsv-bg); display: grid; place-items: center; cursor: pointer; transition: background-color .1s; }
+.nsv-check input:checked { background: var(--nsv-blue); box-shadow: none; }
+.nsv-check input:checked::after { content: ""; width: 9px; height: 5px; margin-top: -2px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg); }
+.nsv-check input:focus-visible { outline: 2px solid var(--nsv-blue-line); outline-offset: 2px; }
+
+.nsv-alert { padding: 8px 10px; border-radius: 6px; background: var(--nsv-soft); font-size: 13px; }
+.nsv-alert.is-error { background: var(--nd-bad-bg); color: var(--nd-bad); }
+.nsv-alert.is-ok { background: var(--nd-ok-bg); color: var(--nd-ok); }
+.nsv-connect p { margin: 0 0 6px; }
+.nsv-connect strong { color: var(--nsv-strong); font-weight: 600; }
+
+/* Footer */
+.nsv-footer { padding: 12px 20px 14px; border-top: 1px solid var(--nsv-line); }
+.nsv-footer-row { display: flex; align-items: center; gap: 10px; }
+.nsv-spacer { flex: 1; }
+.nsv-footnote { margin: 10px 0 0; font-size: 12px; color: var(--nsv-muted); }
+.nsv-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 34px; padding: 0 14px; border: 0; border-radius: 6px; background: var(--nsv-bg); color: var(--nsv-ink);
+  box-shadow: inset 0 0 0 1px var(--nsv-line-strong); font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap; transition: background-color .12s, opacity .12s; }
+.nsv-btn:hover:not(:disabled) { background: var(--nsv-hover); }
+.nsv-btn.nsv-btn-primary { background: var(--nsv-primary); color: var(--nsv-primary-ink); box-shadow: none; font-weight: 600; }
+.nsv-btn.nsv-btn-primary:hover:not(:disabled) { background: var(--nsv-primary); opacity: .88; }
+.nsv-btn:disabled { opacity: .4; cursor: not-allowed; }
+.nsv-spinner { width: 18px; height: 18px; flex: none; border-radius: 50%; border: 2px solid var(--nsv-line-strong); border-top-color: var(--nsv-ink); animation: nsv-spin .8s linear infinite; }
+@keyframes nsv-spin { to { transform: rotate(360deg); } }
+
+/* The shared pieces inside this panel: quieter, Notion-like. */
+.nsv-panel .notion-list { border-color: var(--nsv-line-strong); border-radius: 8px; background: var(--nsv-bg); }
+.nsv-panel .notion-row { padding: 7px 10px; font-size: 13.5px; }
+.nsv-panel .notion-btn { border-radius: 6px; height: 30px; font-weight: 500; }
+.nsv-panel .notion-btn.is-primary { background: var(--nsv-primary); color: var(--nsv-primary-ink); border-color: var(--nsv-primary); }
+.nsv-panel .notion-alert { border-radius: 6px; font-size: 13px; }
+.nsv-panel .notion-progress > div { background: var(--nsv-blue); }
+
+/* Top-bar button stays pressed while its panel is open. */
+.desktop-app-notion-trigger.is-notion-open, .sk-zen-tool.is-notion-open { background: var(--ui-hover-bg, rgb(55 53 47 / 8%)) !important; color: var(--ui-text, inherit) !important; }
+
+@media (max-width: 639px) {
+  .nsv-layer.is-centered { padding: 0; align-items: flex-end; }
+  .nsv-panel { width: 100%; max-height: 92vh; border-radius: 12px 12px 0 0; }
+  .nsv-formats { grid-template-columns: 1fr; }
+  .nsv-proplist > div { grid-template-columns: 116px minmax(0, 1fr); }
+  .nsv-dest-create span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nsv-panel, .nsv-spinner { animation: none; }
+  .nsv-format, .nsv-btn, .nsv-props-chevron { transition: none; }
+}

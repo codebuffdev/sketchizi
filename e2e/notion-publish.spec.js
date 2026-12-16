@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
-// End-to-end "Write in Notion" flows in a real browser. The Sketchizi backend is mocked at the network layer
-// (page.route), so the test exercises the real UI, snapshot building, uploads, preview and progress polling.
+// End-to-end "Save to Notion" flows in a real browser. The Sketchizi backend is mocked at the network layer
+// (page.route), so the test exercises the real UI, snapshot building, uploads and progress polling.
 // Set PW_CHANNEL=chrome to use an installed Chrome instead of Playwright's bundled Chromium.
 if (process.env.PW_CHANNEL) test.use({ channel: process.env.PW_CHANNEL });
 
@@ -61,39 +61,54 @@ async function openMarkdownDocument(page, text, { stayInSource = false } = {}) {
   if (!stayInSource) await page.getByRole("button", { name: /Source/ }).click();
 }
 
-test("Write in Notion: create a page under a chosen parent, preview, publish and see progress", async ({ page }) => {
+test("Save to Notion: create a page inside a chosen page and see progress", async ({ page }) => {
   const backend = mockBackend(page);
   await openMarkdownDocument(page, "# Notion launch notes\n\n#### Small heading\n\nShip **it**.\n\n- one\n- two");
 
   await page.getByRole("button", { name: "Save to Notion" }).click();
-  const dialog = page.getByRole("dialog", { name: "Write in Notion" });
+  const dialog = page.getByRole("dialog", { name: "Save to Notion" });
   await expect(dialog).toBeVisible();
-  await dialog.getByText("Create a new page").click();
+  await expect(dialog.getByText(/Connected to Workspace: Acme/)).toBeVisible();
+  // A Markdown document goes out as Notion blocks; the image format is for canvases.
+  await expect(dialog.getByRole("radio", { name: /Export as Notion Page Blocks/ })).toBeChecked();
+  await expect(dialog.getByRole("radio", { name: /Live Interactive Embed/ })).toBeDisabled();
+
+  const save = dialog.getByRole("button", { name: "Save to Notion" });
+  await expect(save).toBeDisabled();
+  await dialog.getByRole("button", { name: "Choose a save destination" }).click();
   await dialog.getByRole("button", { name: /Engineering/ }).click();
-  await dialog.getByRole("button", { name: "Next" }).click();
+  await expect(dialog.getByText(/Creates a new page inside “Engineering”/)).toBeVisible();
+  await dialog.getByLabel("Page Title").fill("Launch notes");
+  await dialog.getByText("Open in Notion after saving").click(); // keep the test in one tab
 
-  await expect(dialog.getByText(/Content captured at/)).toBeVisible();
-  await expect(dialog.getByText("This document has no canvases or embedded diagrams.")).toBeVisible();
-  await dialog.getByRole("button", { name: "Preview" }).click();
-
-  const preview = dialog.getByLabel("Notion page preview");
-  await expect(preview).toBeVisible();
-  await expect(preview.locator("h1").first()).toBeVisible();
-  await expect(dialog.getByText(/headings 4–6 are published as heading 3/)).toBeVisible();
-  await expect(dialog.getByText(/New page in “Engineering”/)).toBeVisible();
-
-  await dialog.getByRole("button", { name: "Publish to Notion" }).click();
+  await save.click();
   await expect(dialog.getByText("Published to Notion")).toBeVisible({ timeout: 15_000 });
   await expect(dialog.getByRole("link", { name: "Open in Notion" }).first()).toHaveAttribute("href", "https://www.notion.so/new-page");
 
   expect(backend.publish.destination).toEqual({ mode: "CREATE", parentPageId: PARENT.id });
   expect(backend.publish.idempotencyKey).toMatch(/^pub-/);
   expect(backend.snapshot.markdown).toContain("Ship **it**.");
+  expect(backend.snapshot.title).toBe("Launch notes");
   expect(backend.snapshot.documentId).toMatch(/^local:/);
   for (const req of backend.requests.filter((r) => r.path.startsWith("/api/notion") && r.method !== "GET")) {
     expect(req.headers["x-xsrf-token"], `${req.method} ${req.path} carries CSRF`).toBe("csrf-e2e");
   }
   expect(JSON.stringify(backend.requests)).not.toMatch(/access_token|Bearer /);
+});
+
+test("turning off “Create new page” adds the Sketchizi section to the chosen page", async ({ page }) => {
+  const backend = mockBackend(page);
+  await openMarkdownDocument(page, "# Doc\n\ntext");
+  await page.getByRole("button", { name: "Save to Notion" }).click();
+  const dialog = page.getByRole("dialog", { name: "Save to Notion" });
+  await dialog.getByRole("button", { name: "Choose a save destination" }).click();
+  await dialog.getByRole("button", { name: /Engineering/ }).click();
+  await dialog.getByRole("button", { name: "Create new page in Notion" }).click();
+  await expect(dialog.getByText(/Adds a Sketchizi section to the end of “Engineering”/)).toBeVisible();
+  await dialog.getByText("Open in Notion after saving").click();
+  await dialog.getByRole("button", { name: "Save to Notion" }).click();
+  await expect(dialog.getByText("Published to Notion")).toBeVisible({ timeout: 15_000 });
+  expect(backend.publish.destination).toEqual({ mode: "UPDATE", notionPageId: PARENT.id });
 });
 
 test("oversized pictures require an explicit choice and leave a placeholder reference", async ({ page }) => {
@@ -102,30 +117,29 @@ test("oversized pictures require an explicit choice and leave a placeholder refe
   const picture = "A".repeat(40 * 1024); // 30 KB once decoded
   await openMarkdownDocument(page, `# Photos\n\n![huge photo](data:image/png;base64,${picture})\n\nAfter`);
   await page.getByRole("button", { name: "Save to Notion" }).click();
-  const dialog = page.getByRole("dialog", { name: "Write in Notion" });
-  await dialog.getByText("Create a new page").click();
+  const dialog = page.getByRole("dialog", { name: "Save to Notion" });
+  await dialog.getByRole("button", { name: "Choose a save destination" }).click();
   await dialog.getByRole("button", { name: /Engineering/ }).click();
-  await dialog.getByRole("button", { name: "Next" }).click();
 
   await expect(dialog.getByText(/1 image is larger than 10 KB/)).toBeVisible();
   await expect(dialog.getByText(/Picture “huge photo” — 30 KB/)).toBeVisible();
-  const previewButton = dialog.getByRole("button", { name: "Preview" });
-  await expect(previewButton).toBeDisabled();
+  const save = dialog.getByRole("button", { name: "Save to Notion" });
+  await expect(save).toBeDisabled();
   await dialog.getByText("Continue without the oversized image").click();
-  await expect(previewButton).toBeEnabled();
-  await previewButton.click();
-  await expect(dialog.getByLabel("Notion page preview")).toBeVisible();
-  await expect(dialog.getByText(/Image “huge photo” not published/)).toBeVisible();
+  await expect(save).toBeEnabled();
+  await dialog.getByText("Open in Notion after saving").click();
+  await save.click();
+  await expect(dialog.getByText("Published to Notion")).toBeVisible({ timeout: 15_000 });
   expect(backend.snapshot.markdown).toMatch(/!\[huge photo\]\(sketchizi-omitted:\d+\)/);
   expect(backend.snapshot.markdown).not.toContain("data:image");
   expect(backend.requests.some((r) => r.path === "/api/notion/assets")).toBe(false);
 });
 
-test("not connected: the dialog offers Connect Notion and the clipboard copy only as a fallback", async ({ page }) => {
+test("not connected: the panel offers Connect Notion and the clipboard copy only as a fallback", async ({ page }) => {
   mockBackend(page, { connected: false });
   await openMarkdownDocument(page, "# Doc\n\ntext");
   await page.getByRole("button", { name: "Save to Notion" }).click();
-  const dialog = page.getByRole("dialog", { name: "Write in Notion" });
+  const dialog = page.getByRole("dialog", { name: "Save to Notion" });
   await expect(dialog.getByRole("button", { name: "Connect Notion" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Copy for pasting into Notion instead" })).toBeVisible();
 });
