@@ -41,6 +41,20 @@ function viaJson(value) {
 }
 
 /**
+ * Stamp owners and sanitize each tab's snapshot (shallow; no deep copy). Writing this straight to IndexedDB is
+ * the fast path: IndexedDB makes its own copy of the value, so cloning it first only doubled the cost of every
+ * save. When IndexedDB still refuses the value, prepareTabsForPersistence below degrades tab by tab.
+ */
+export function sanitizeTabsForPersistence(tabs) {
+  const stamped = stampTabOwners(tabs);
+  return (Array.isArray(stamped) ? stamped : []).map((tab) => (
+    tab && typeof tab === "object" && tab.snapshot && typeof tab.snapshot === "object"
+      ? { ...tab, snapshot: sanitizeTabSnapshot(tab.snapshot) }
+      : tab
+  ));
+}
+
+/**
  * Return a copy of `tabs` that is guaranteed to be structured-cloneable so that
  * one bad tab can never make IndexedDB reject the whole manifest (which also
  * carries every tab's Todo items). Degradation order per tab:

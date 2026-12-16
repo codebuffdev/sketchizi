@@ -1,3 +1,4 @@
+import { hasNonCanvasMutation } from "../canvas/canvasMutationChurn.js";
 /**
  * Responsive shell runtime.
  *
@@ -195,7 +196,9 @@ export function installResponsiveShell(win = typeof window !== "undefined" ? win
 
   if (doc.body) {
     insets = readSafeInsets(doc);
-    const observer = new win.MutationObserver(scheduleClamp);
+    // Popovers are HTML outside the canvas: skip batches that are pure canvas churn (overlay styles change on
+    // every frame of a drag, and each clamp pass forces a layout).
+    const observer = new win.MutationObserver((records) => { if (hasNonCanvasMutation(records)) scheduleClamp(); });
     observer.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "aria-expanded", "open", "style"] });
     cleanups.push(() => observer.disconnect());
   }

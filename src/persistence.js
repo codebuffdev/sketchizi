@@ -1,5 +1,5 @@
 import { DEFAULT_FONT_FAMILY_ID, normalizeFontFamilyId } from "./features/canvas/fontFamilyDefaults.js";
-import { prepareTabsForPersistence } from "./features/workspace/tabSnapshot.js";
+import { prepareTabsForPersistence, sanitizeTabsForPersistence } from "./features/workspace/tabSnapshot.js";
 
 const DB_NAME = "sketchizi-local-state";
 const DB_VERSION = 4;
@@ -124,18 +124,21 @@ export function withDocumentMetadata(payload, documentMetadata = {}) {
 
 /** Build the record stored for the active autosaved document. Keep extension data
  * verbatim so Sketchizi metadata and unrelated vendor extensions survive reloads. */
-export function buildSketchPersistenceRecord({ elements, appState, files, metadata = {}, extensions = {}, format = "excalidraw" } = {}) {
+export function buildSketchPersistenceRecord({ elements, appState, files, metadata = {}, extensions = {}, format = "excalidraw" } = {}, { clone = true } = {}) {
+  // `clone: false` is only for callers that hand the record to IndexedDB in the same synchronous step: put()
+  // copies the value itself, so a second deep copy of every element (and image) only made each save slower.
+  const copy = clone ? structuredClone : (value) => value;
   return {
     id: DOCUMENT_ID,
     savedAt: Date.now(),
     format,
-    metadata: metadata && typeof metadata === "object" && !Array.isArray(metadata) ? structuredClone(metadata) : {},
-    extensions: extensions && typeof extensions === "object" && !Array.isArray(extensions) ? structuredClone(extensions) : {},
-    elements: Array.isArray(elements) ? structuredClone(elements) : [],
+    metadata: metadata && typeof metadata === "object" && !Array.isArray(metadata) ? copy(metadata) : {},
+    extensions: extensions && typeof extensions === "object" && !Array.isArray(extensions) ? copy(extensions) : {},
+    elements: Array.isArray(elements) ? copy(elements) : [],
     // Snapshot mutable scene data before the asynchronous IndexedDB write begins.
     // Otherwise a caller editing the live arrays/objects can change the payload
     // after it has been prepared for persistence.
-    files: files && typeof files === "object" ? structuredClone(files) : {},
+    files: files && typeof files === "object" ? copy(files) : {},
     appState: {
       viewBackgroundColor: appState?.viewBackgroundColor,
       scrollX: appState?.scrollX || 0,
@@ -171,7 +174,8 @@ export async function saveSketch({ elements, appState, files, metadata = {}, ext
         fn(value);
       };
 
-      const record = buildSketchPersistenceRecord({ elements, appState, files, metadata, extensions, format });
+      // put() below copies the record synchronously, so the live scene cannot change the payload afterwards.
+      const record = buildSketchPersistenceRecord({ elements, appState, files, metadata, extensions, format }, { clone: false });
 
       let transaction;
       try {
@@ -268,7 +272,15 @@ export async function saveCanvasTabs(tabs) {
   try {
     return await new Promise((resolve, reject) => {
       const transaction = db.transaction(STORE_NAME, "readwrite");
-      transaction.objectStore(STORE_NAME).put({ tabs: structuredClone(prepareTabsForPersistence(tabs)), savedAt }, "canvas-tabs-manifest");
+      const store = transaction.objectStore(STORE_NAME);
+      // Fast path: IndexedDB copies the sanitized tabs itself (one copy instead of three). Only a value it cannot
+      // clone takes the per-tab degrade path, which keeps every tab's Todo items even if a snapshot must go.
+      try {
+        store.put({ tabs: sanitizeTabsForPersistence(tabs), savedAt }, "canvas-tabs-manifest");
+      } catch (error) {
+        if (error?.name !== "DataCloneError") throw error;
+        store.put({ tabs: prepareTabsForPersistence(tabs), savedAt }, "canvas-tabs-manifest");
+      }
       transaction.oncomplete = () => resolve(true);
       transaction.onerror = () => reject(toPersistenceError(transaction.error, "Unable to save open canvases.", "write"));
       transaction.onabort = () => reject(toPersistenceError(transaction.error, "Unable to save open canvases.", "write"));

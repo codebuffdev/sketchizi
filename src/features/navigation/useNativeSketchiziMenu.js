@@ -3,6 +3,7 @@ import { countLiveElements, describeClosedAt } from "../workspace/closedTabs.js"
 import { getRecentFileActivityLabel, getRecentFileAvailability, getRecentFileOriginLabel, getRecentFileTypeLabel } from "../files/recentFilePresentation.js";
 import { getRecentFolderActivityLabel, getRecentFolderAvailability, getRecentFolderTypeLabel } from "../files/recentFolderPresentation.js";
 import { getWorkspaceModeIconMarkup } from "../workspace/WorkspaceModeIcon.jsx";
+import { hasNonCanvasMutation } from "../canvas/canvasMutationChurn.js";
 
 export function useNativeSketchiziMenu({
   apiRef,
@@ -636,8 +637,10 @@ export function useNativeSketchiziMenu({
     };
     const scheduleCleanup = () => { if (!frame) frame = requestAnimationFrame(cleanNativeMenu); };
     scheduleCleanup();
-    const observer = new MutationObserver(() => {
-      scheduleCleanup();
+    // Skip pure canvas churn (SVG overlays, Excalidraw's canvas wrapper): menus never render there, and the
+    // cleanup's full-document scan used to run on every frame of a drag or stroke because of it.
+    const observer = new MutationObserver((records) => {
+      if (hasNonCanvasMutation(records)) scheduleCleanup();
     });
     observer.observe(document.body, { childList: true, subtree: true });
     window.addEventListener("resize", scheduleCleanup);

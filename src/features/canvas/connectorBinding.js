@@ -524,6 +524,23 @@ export function reconcileConnectors(elements, { memory, activeIds = [], selected
   return { patches, shapePatches };
 }
 
+/**
+ * Fingerprint of everything reconcileConnectors reads. Excalidraw bumps `version` on every element change (and
+ * mutates elements in place during drags, so array identity is not enough); the sum of versions plus the count
+ * changes whenever any element changes. Pan, zoom, hover and other appState-only changes keep it identical, and
+ * reconciling identical input again is a no-op, so the caller can skip the whole-scene pass.
+ */
+export function connectorReconcileKey(elements, activeIds = [], selectedIds = []) {
+  let versions = 0;
+  let count = 0;
+  for (const element of elements || []) {
+    if (!element) continue;
+    count += 1;
+    versions += Number(element.version) || 0;
+  }
+  return `${count}:${versions}|${activeIds.filter(Boolean).join(",")}|${selectedIds.join(",")}`;
+}
+
 /** Applies reconcile output to a scene array (new array; untouched elements keep identity). */
 export function applyReconcile(elements, { patches, shapePatches }) {
   return elements.map((el) => {

@@ -203,6 +203,8 @@
   background: #fbbf24 !important;
   border: 0 !important;
   animation: canvas-tab-track-pulse 1.2s ease-in-out infinite;
+  /* Opacity + transform only: run the pulse on the compositor so it never repaints or re-lays-out the page. */
+  will-change: opacity, transform;
 }
 @keyframes canvas-tab-track-pulse {
   0%, 100% { opacity: 1; transform: scale(1); }

@@ -44,7 +44,9 @@ test("issue 4: a tab whose snapshot cannot be cloned falls back, keeping Todo it
 });
 
 test("issue 4: saveCanvasTabs and tab capture/apply go through the sanitizer", () => {
-  assert.match(persistence, /structuredClone\(prepareTabsForPersistence\(tabs\)\)/);
+  // Sanitized tabs go to IndexedDB (which copies them); a value it cannot clone degrades per tab.
+  assert.match(persistence, /store\.put\(\{ tabs: sanitizeTabsForPersistence\(tabs\), savedAt \}/);
+  assert.match(persistence, /error\?\.name !== "DataCloneError"[\s\S]{0,80}store\.put\(\{ tabs: prepareTabsForPersistence\(tabs\), savedAt \}/);
   assert.match(tabs, /appState: sanitizeTabAppState\(sceneAppState\)/);
   assert.match(tabs, /\.\.\.sanitizeTabAppState\(snapshot\.appState\), theme: globalThemeRef\.current/);
 });

@@ -25,7 +25,9 @@ test("pen color swatches show the dark-mode rendered color", async () => {
 test("preview and committed strokes share one smoothing profile", async () => {
   const engine = await read("../src/features/canvas/freeDrawEngine.js");
   assert.match(engine, /mouse: Object\.freeze\(\{ streamline: 0\.72, smoothing: 0\.78 \}\)/);
-  const previewUses = engine.match(/smoothFreeDrawPoints\(session\.previewPoints, smoothing\)/g) || [];
+  // The preview smooths incrementally (createIncrementalSmoother is proven equal to smoothFreeDrawPoints in
+  // tests/freedraw-performance.test.js); it reads the same profile as the commit.
+  const previewUses = engine.match(/session\.previewSmoother = createIncrementalSmoother\(smoothing\)/g) || [];
   const commitUses = engine.match(/smoothFreeDrawPoints\(scenePoints, getFreeDrawSmoothingProfile\(pointerType\)\.smoothing\)/g) || [];
   assert.equal(previewUses.length, 1);
   assert.equal(commitUses.length, 1);

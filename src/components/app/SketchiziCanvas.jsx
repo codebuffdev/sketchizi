@@ -27,7 +27,7 @@ import { applyMarkdownListEdit, getListPasteEdit, getListRenumberEdit, getMarkdo
 import { getScrollBackPlacement } from "../../features/canvas/scrollBackPlacement.js";
 import { stripLegacyTextRuns } from "../../features/canvas/legacyTextRuns.js";
 import { attachPasteHintGuard } from "../../features/canvas/pasteHintGuard.js";
-import { applyReconcile, connectorActivity, createConnectorMemory, reconcileConnectors } from "../../features/canvas/connectorBinding.js";
+import { applyReconcile, connectorActivity, connectorReconcileKey, createConnectorMemory, reconcileConnectors } from "../../features/canvas/connectorBinding.js";
 import { attachFocalZoom } from "../../features/canvas/focalZoom.js";
 import { attachPasteCentering } from "../../features/canvas/pasteCentering.js";
 import { workspaceFocusRect, spotlightGridPattern, workspaceCoarseGridPattern } from "../../features/canvas/gridSpotlight.js";
@@ -38,7 +38,7 @@ import { useViewportCenteredModals } from "../../features/canvas/useViewportCent
 import { useImageImport } from "../../features/canvas/imageImport/useImageImport.js";
 import ImageSizeLimitModal from "../../features/canvas/imageImport/ImageSizeLimitModal.jsx";
 import { useDashboardOpen } from "../../features/workspace/dashboardOpenState.js";
-import { createFreeDrawElementFromSamples, drawFreeDrawPreviewSample, getPointerEventSamples } from "../../features/canvas/freeDrawEngine.js";
+import { appendFreeDrawPreviewSample, createFreeDrawElementFromSamples, getPointerEventSamples, renderFreeDrawPreview } from "../../features/canvas/freeDrawEngine.js";
 
 // The docks do not follow a dragged element, so while a move / resize / rotate is running they receive a frozen
 // `canvasRevision` and, being memoised, skip every per-frame render. They catch up when the gesture settles.
@@ -78,6 +78,7 @@ export default function SketchiziCanvas({
   const drawingPointerRef = useRef(null);
   const textEditingRef = useRef(false);
   const connectorMemoryRef = useRef(createConnectorMemory());
+  const lastReconcileKeyRef = useRef("");
   const connectorReconcilingRef = useRef(false);
 
   // While a text box is open in the editor, CSS (alignment-guides.css) makes Excalidraw's own canvas
@@ -383,23 +384,52 @@ export default function SketchiziCanvas({
     let previewCanvas = null;
     let previewContext = null;
     let clearFrame = 0;
+    let renderFrame = 0;
     let session = null;
+    // The preview canvas is viewport-fixed, so client coordinates map
+    // directly to its CSS pixel coordinate space.
+    const PREVIEW_RECT = { left: 0, top: 0 };
+
+    // Only shown while a stroke is in progress: a full-viewport layer above everything costs compositing on every
+    // frame of the app even when it is empty.
+    const showPreview = (visible) => {
+      if (previewCanvas) previewCanvas.style.display = visible ? "block" : "none";
+    };
 
     const clearPreview = () => {
       if (!previewContext || !previewCanvas) return;
       previewContext.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+      if (session) session.previewBounds = null;
+    };
+
+    // Paint at most twice per frame, however many pointer samples arrive (pens, raw updates and coalesced events
+    // deliver several per frame): the first samples of a frame paint immediately, so latency stays as low as
+    // painting per sample, and any later samples in the same frame are merged into one paint on the next frame.
+    // Samples themselves only append points; each paint rebuilds the outline once.
+    let previewDirty = false;
+    const renderPreviewNow = () => {
+      previewDirty = false;
+      if (session && previewContext) renderFreeDrawPreview(previewContext, session, session.appState);
+    };
+    const schedulePreviewRender = () => {
+      if (renderFrame) {
+        previewDirty = true; // already painted this frame: merge into the next one
+        return;
+      }
+      renderPreviewNow();
+      renderFrame = requestAnimationFrame(() => {
+        renderFrame = 0;
+        if (previewDirty) renderPreviewNow();
+      });
     };
 
     const redrawPreview = () => {
       if (!session || !previewContext) return;
       clearPreview();
       session.previewPoints = [];
-      // The preview canvas is viewport-fixed, so client coordinates map
-      // directly to its CSS pixel coordinate space.
-      const rect = { left: 0, top: 0 };
-      for (const sample of session.samples) {
-        drawFreeDrawPreviewSample(previewContext, session, sample, session.appState, rect);
-      }
+      session.previewSmoother = null;
+      for (const sample of session.samples) appendFreeDrawPreviewSample(session, sample, PREVIEW_RECT);
+      renderPreviewNow();
     };
 
     const resizePreview = () => {
@@ -428,7 +458,7 @@ export default function SketchiziCanvas({
         width: "100vw",
         height: "100vh",
         pointerEvents: "none",
-        display: "block",
+        display: "none",
         visibility: "visible",
         opacity: "1",
         zIndex: "2147483647",
@@ -440,7 +470,7 @@ export default function SketchiziCanvas({
 
     const appendSamples = (activeSession, event) => {
       if (!previewContext) return;
-      const rect = { left: 0, top: 0 };
+      let changed = false;
       for (const sample of getPointerEventSamples(event)) {
         const previous = activeSession.samples[activeSession.samples.length - 1];
         if (
@@ -452,8 +482,9 @@ export default function SketchiziCanvas({
           continue;
         }
         activeSession.samples.push(sample);
-        drawFreeDrawPreviewSample(previewContext, activeSession, sample, activeSession.appState, rect);
+        if (appendFreeDrawPreviewSample(activeSession, sample, PREVIEW_RECT)) changed = true;
       }
+      if (changed) schedulePreviewRender();
     };
 
     const stopNativeEvent = (event) => {
@@ -479,6 +510,7 @@ export default function SketchiziCanvas({
         clearFrame = 0;
       }
       clearPreview();
+      showPreview(true);
       session = {
         pointerId: event.pointerId,
         useRaw: event.pointerType === "pen" && "onpointerrawupdate" in window,
@@ -490,6 +522,10 @@ export default function SketchiziCanvas({
         previewPoints: [],
       };
 
+      // The native event is stopped below, so Excalidraw never focuses its container for this stroke. Do it here:
+      // otherwise a stroke drawn first leaves focus on the page and Ctrl+Z / Delete / shortcuts do nothing.
+      const container = target.closest(".excalidraw-container");
+      if (container && !container.contains(document.activeElement)) container.focus?.({ preventScroll: true });
       try {
         target.setPointerCapture?.(event.pointerId);
       } catch {
@@ -523,6 +559,8 @@ export default function SketchiziCanvas({
       const completed = session;
       stopNativeEvent(event);
       appendSamples(completed, event);
+      // Paint the final samples now so the preview shows the whole stroke until Excalidraw paints the element.
+      renderPreviewNow();
 
       try {
         const element = createFreeDrawElementFromSamples(completed.samples, completed.appState);
@@ -544,7 +582,10 @@ export default function SketchiziCanvas({
       clearFrame = requestAnimationFrame(() => {
         clearFrame = requestAnimationFrame(() => {
           clearFrame = 0;
-          if (!session) clearPreview();
+          if (!session) {
+            clearPreview();
+            showPreview(false);
+          }
         });
       });
     };
@@ -578,6 +619,7 @@ export default function SketchiziCanvas({
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("resize", resizePreview);
       if (clearFrame) cancelAnimationFrame(clearFrame);
+      if (renderFrame) cancelAnimationFrame(renderFrame);
       previewCanvas?.remove();
       session = null;
     };
@@ -603,15 +645,19 @@ export default function SketchiziCanvas({
       // Reconcile the live scene (not the onChange snapshot) so patches are never computed from stale
       // geometry and then applied over newer elements.
       const sceneElements = connectorApi.getSceneElementsIncludingDeleted?.() || elements;
-      const result = reconcileConnectors(sceneElements, {
-        memory: connectorMemoryRef.current,
-        activeIds: [
-          appState?.newElement?.id, appState?.multiElement?.id, appState?.editingLinearElement?.elementId,
-          linear?.isDragging ? linear.elementId : null, connectorActivity.dragId,
-        ],
-        // Only a selected connector can have an endpoint edited by the user (see reconcileConnectors).
-        selectedIds: Object.keys(appState?.selectedElementIds || {}).filter((id) => appState.selectedElementIds[id]),
-      });
+      const activeIds = [
+        appState?.newElement?.id, appState?.multiElement?.id, appState?.editingLinearElement?.elementId,
+        linear?.isDragging ? linear.elementId : null, connectorActivity.dragId,
+      ];
+      // Only a selected connector can have an endpoint edited by the user (see reconcileConnectors).
+      const selectedIds = Object.keys(appState?.selectedElementIds || {}).filter((id) => appState.selectedElementIds[id]);
+      // Pan, zoom, hover and other appState-only changes leave every input of the reconcile unchanged: skip the
+      // whole-scene pass (it rebuilt several maps and a signature per shape on every such change).
+      const reconcileKey = connectorReconcileKey(sceneElements, activeIds, selectedIds);
+      const result = reconcileKey === lastReconcileKeyRef.current
+        ? { patches: new Map(), shapePatches: new Map() }
+        : reconcileConnectors(sceneElements, { memory: connectorMemoryRef.current, activeIds, selectedIds });
+      lastReconcileKeyRef.current = reconcileKey;
       if (result.patches.size || result.shapePatches.size) {
         connectorReconcilingRef.current = true;
         try {

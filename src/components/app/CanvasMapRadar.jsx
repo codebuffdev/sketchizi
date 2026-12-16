@@ -168,7 +168,12 @@ export default function CanvasMapRadar({
       viewport.x = L.drag.center.x - viewport.w / 2;
       viewport.y = L.drag.center.y - viewport.h / 2;
     }
-    const content = getContentBounds(L.elements);
+    // Content bounds only change with the elements; pan / zoom reuse them (a full scan per frame before).
+    if (L.contentFor !== L.elements) {
+      L.content = getContentBounds(L.elements);
+      L.contentFor = L.elements;
+    }
+    const content = L.content;
     // The transform is frozen for the duration of a drag so 1 radar px is
     // always the same number of world units and the lens tracks 1:1.
     const tf = L.drag
@@ -205,11 +210,28 @@ export default function CanvasMapRadar({
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
+    // The element silhouettes depend only on the elements, selection, theme, size and the radar transform. Panning
+    // inside the content (the common case) keeps all of those, so the cached layer is reused and only the lens is
+    // redrawn; the whole scene used to be redrawn for every frame of a pan or zoom.
     const selectedIds = appState.selectedElementIds || {};
-    for (const element of L.elements) {
-      if (!isDrawable(element)) continue;
-      drawElement(ctx, element, tf, L.dark, Boolean(selectedIds[element.id]));
+    const layerKey = `${tf.scale}|${tf.ox}|${tf.oy}|${tf.world?.minX}|${tf.world?.minY}|${L.dark}|${width}x${height}@${dpr}`;
+    const cache = L.layerCache || (L.layerCache = { canvas: null, key: "", elements: null, selected: null });
+    if (cache.key !== layerKey || cache.elements !== L.elements || cache.selected !== selectedIds || !cache.canvas) {
+      const layer = cache.canvas || document.createElement("canvas");
+      layer.width = canvas.width;
+      layer.height = canvas.height;
+      const layerCtx = layer.getContext("2d");
+      if (layerCtx) {
+        layerCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        layerCtx.clearRect(0, 0, width, height);
+        for (const element of L.elements) {
+          if (!isDrawable(element)) continue;
+          drawElement(layerCtx, element, tf, L.dark, Boolean(selectedIds[element.id]));
+        }
+      }
+      Object.assign(cache, { canvas: layer, key: layerKey, elements: L.elements, selected: selectedIds });
     }
+    ctx.drawImage(cache.canvas, 0, 0, width, height);
 
     // Camera lens: viewportSize / zoom in world units.
     const topLeft = worldToRadar(tf, viewport.x, viewport.y);
