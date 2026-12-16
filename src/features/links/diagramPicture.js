@@ -3,7 +3,7 @@
 // ("recently closed"), then this browser's last-drawn cache. Static embeds only ever use their saved copy.
 
 import { parseLinkAddress } from "./linkAddress.js";
-import { STATIC_ADDRESS, parseEmbedCode } from "./embedPayload.js";
+import { STATIC_ADDRESS, parseEmbedCode, parseEmbedTheme } from "./embedPayload.js";
 import { loadEmbedSnapshot } from "./diagramEmbedCache.js";
 import { svgForViewing, svgSize } from "./embedToCanvas.js";
 
@@ -11,7 +11,7 @@ const PADDING = 12;
 const storageOrNull = () => { try { return window.localStorage; } catch { return null; } };
 
 /** SVG text of a tab (or one frame of it). Keeps its real width and height, unlike the on-screen embed. */
-export async function renderTabSvg(tab, partId = null) {
+export async function renderTabSvg(tab, partId = null, theme = "") {
   const elements = (tab?.snapshot?.elements ?? []).filter((e) => e && !e.isDeleted);
   const frame = partId ? elements.find((e) => e.id === partId && e.type === "frame") : null;
   if (!elements.length) return "";
@@ -19,7 +19,7 @@ export async function renderTabSvg(tab, partId = null) {
   const state = tab.snapshot?.appState ?? {};
   const svg = await exportToSvg({
     elements, files: tab.snapshot?.files ?? {}, exportPadding: PADDING,
-    appState: { exportBackground: true, exportEmbedScene: true, viewBackgroundColor: state.viewBackgroundColor || "#ffffff", exportWithDarkMode: state.theme === "dark" },
+    appState: { exportBackground: true, exportEmbedScene: true, viewBackgroundColor: state.viewBackgroundColor || "#ffffff", exportWithDarkMode: theme ? theme === "dark" : state.theme === "dark" },
     ...(frame ? { exportingFrame: frame } : {}),
   });
   return svg.outerHTML;
@@ -36,7 +36,7 @@ export async function pictureForEmbed(code, host) {
   const tab = liveTab ?? (closed ? { id: parsed.tabId, name: closed.name, snapshot: closed.snapshot } : null);
   if (tab) {
     try {
-      const svg = await renderTabSvg(tab, partId);
+      const svg = await renderTabSvg(tab, partId, parseEmbedTheme(code));
       if (svg) return { svg, name: tab.name || snapshot?.name || "" };
     } catch { /* fall back to a saved copy */ }
   }

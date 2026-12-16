@@ -2,6 +2,25 @@ import { useEffect, useRef, useState } from "react";
 import { notionClient } from "./notionClient.js";
 import { isUnconfirmed, pageTitleOf } from "./notionTitles.js";
 
+/**
+ * Never opens Notion by itself: after a successful save it asks. "Open in Notion" is a real link the person clicks,
+ * "Not now" folds the question into a quiet link, so the page stays one click away.
+ */
+function OpenInNotionPrompt({ url }) {
+  const [dismissed, setDismissed] = useState(false);
+  if (!url) return null;
+  if (dismissed) return <a className="nsv-quiet-link" href={url} target="_blank" rel="noreferrer noopener">Open in Notion</a>;
+  return (
+    <div className="nsv-ask" role="group" aria-label="Open the Notion page">
+      <span className="nsv-ask-text">Open the page in Notion now?</span>
+      <span className="nsv-ask-actions">
+        <button type="button" className="nsv-btn" onClick={() => setDismissed(true)}>Not now</button>
+        <a className="nsv-btn nsv-btn-primary" href={url} target="_blank" rel="noreferrer noopener">Open in Notion</a>
+      </span>
+    </div>
+  );
+}
+
 const TERMINAL = new Set(["SUCCESS", "PARTIAL", "FAILED", "PAUSED_AUTH"]);
 const STEP_LABELS = {
   queued: "Waiting to start…",
@@ -72,16 +91,16 @@ export default function NotionPublishProgress({ jobId, onReconnect, onFinished }
         <span className="notion-muted">{retrying ? `${job.errorMessage} (attempt ${job.attempts + 1})` : STEP_LABELS[job.step] || "Publishing…"} {job.totalSteps ? `· step ${job.currentStep} of ${job.totalSteps}` : ""}</span>
       )}
       {job.status === "SUCCESS" && (
-        <div className="notion-alert is-ok"><strong>Published to Notion</strong>Version {job.documentVersion} of “{pageTitleOf(job, "the document")}” is live.{" "}
-          {job.notionPageUrl && <a href={job.notionPageUrl} target="_blank" rel="noreferrer noopener">Open in Notion</a>}</div>
+        <div className="notion-alert is-ok"><strong>Published to Notion</strong>Version {job.documentVersion} of “{pageTitleOf(job, "the document")}” is live.</div>
       )}
+      {job.status === "SUCCESS" && <OpenInNotionPrompt url={job.notionPageUrl} />}
       {job.status === "PARTIAL" && (
         <div className="notion-alert is-warn"><strong>Published, with some images left out</strong>
           <ul style={{ margin: "4px 0", paddingLeft: 18 }}>{(job.publishWarnings || []).map((w, i) => <li key={i}>{w.message}</li>)}</ul>
-          {job.notionPageUrl && <a href={job.notionPageUrl} target="_blank" rel="noreferrer noopener">Open in Notion</a>}
           <div style={{ marginTop: 6 }}><button type="button" className="notion-btn is-small" onClick={() => resume(false)} disabled={busy}>Try the images again</button></div>
         </div>
       )}
+      {job.status === "PARTIAL" && <OpenInNotionPrompt url={job.notionPageUrl} />}
       {job.status === "PAUSED_AUTH" && (
         <div className="notion-alert is-warn" role="alert"><strong>Publishing paused</strong>{job.errorMessage}
           <div style={{ marginTop: 8, display: "flex", gap: 8 }}>

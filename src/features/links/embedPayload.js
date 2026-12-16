@@ -73,5 +73,26 @@ export function withEmbedCaption(code, caption) {
   return [lines[0] || "", ...(text.trim() ? [`caption: ${text}`] : []), ...rest].join("\n");
 }
 
+// An embed can also pin its own picture theme (`theme: light` or `theme: dark`), independent of the source canvas.
+// Kept apart from parse/build like the caption, so refreshing the picture never drops it: re-apply with withEmbedTheme.
+export const EMBED_THEMES = Object.freeze(["light", "dark"]);
+
+/** `"light"`, `"dark"` or `""` (follow the source canvas) from an embed fence body. */
+export function parseEmbedTheme(code) {
+  for (const line of String(code ?? "").split(/\r?\n/).slice(1)) {
+    const match = /^theme\s*:\s*(light|dark)\s*$/i.exec(line);
+    if (match) return match[1].toLowerCase();
+  }
+  return "";
+}
+
+/** The same fence body with its theme set (or removed for anything but light/dark). The address stays on line 1. */
+export function withEmbedTheme(code, theme) {
+  const lines = String(code ?? "").split(/\r?\n/);
+  const rest = lines.slice(1).filter((line) => !/^theme\s*:/i.test(line));
+  const value = EMBED_THEMES.includes(theme) ? theme : "";
+  return [lines[0] || "", ...(value ? [`theme: ${value}`] : []), ...rest].join("\n");
+}
+
 /** True when writing `snapshot` would change what the document already holds. */
 export const snapshotChanged = (current, next) => !current || current.svg !== next.svg || (current.name || "") !== (next.name || "");

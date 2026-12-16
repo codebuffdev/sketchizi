@@ -36,7 +36,7 @@ import { takeNotionOAuthResult } from "../notion/NotionIntegrationSettings.jsx";
 import DiagramView from "../links/DiagramView.jsx";
 import { collectDiagramCodes, diagramHtml, hasPicture, isDiagramBlock } from "../links/diagramExport.js";
 import { resolveDiagramPictures, svgToPngDataUri } from "../links/diagramPicture.js";
-import { STATIC_ADDRESS, buildEmbedCode, parseEmbedCaption, parseEmbedCode, withEmbedCaption } from "../links/embedPayload.js";
+import { STATIC_ADDRESS, buildEmbedCode, parseEmbedCaption, parseEmbedCode, parseEmbedTheme, withEmbedCaption, withEmbedTheme } from "../links/embedPayload.js";
 import { ensureAnchor, listLinkTargets } from "../links/anchors.js";
 import { flashElement, getLinkHost, registerMarkdownEditor, scrollWithin, takePendingReveal } from "../links/linkBridge.js";
 import "./markdown-tab.css";
@@ -120,9 +120,11 @@ function DiagramEmbedBlock({ block, ops }) {
   const isStatic = address === STATIC_ADDRESS;
   const label = isStatic ? (snapshot?.name || "Static diagram") : host?.describe(address).label || "Diagram";
   // Keep the address and the caption, replace the picture: called whenever the live canvas drew something new.
-  const saveSnapshot = (picture) => ops.setCode(block.id, { code: withEmbedCaption(buildEmbedCode(address, picture), parseEmbedCaption(codeRef.current)) });
+  const rebuild = (nextAddress, picture) => withEmbedTheme(withEmbedCaption(buildEmbedCode(nextAddress, picture), parseEmbedCaption(codeRef.current)), parseEmbedTheme(codeRef.current));
+  const saveSnapshot = (picture) => ops.setCode(block.id, { code: rebuild(address, picture) });
   // Freeze: drop the link, keep the picture and caption, so nothing can ever break or change it.
-  const freeze = (picture) => ops.setCode(block.id, { code: withEmbedCaption(buildEmbedCode(STATIC_ADDRESS, picture), parseEmbedCaption(codeRef.current)) });
+  const freeze = (picture) => ops.setCode(block.id, { code: rebuild(STATIC_ADDRESS, picture) });
+  const setTheme = (next) => ops.setCode(block.id, { code: withEmbedTheme(codeRef.current, next) });
   const setCaption = (text) => ops.setCode(block.id, { code: withEmbedCaption(block.code, text) });
   return (
     <div ref={holderRef} className="mdb mdb-diagram-embed" data-block-id={block.id} contentEditable={false} tabIndex={0} role="group" aria-label={`Diagram: ${caption || label}`}
@@ -130,7 +132,7 @@ function DiagramEmbedBlock({ block, ops }) {
       <Handle block={block} ops={ops} />
       <div className="mdb-diagram-frame">
         <div className="mdb-diagram-head"><span>Diagram · {label} ({isStatic ? "static" : "live"})</span><div className="mdb-diagram-actions" ref={setActionsSlot} /></div>
-        <DiagramView toolsTarget={actionsSlot} address={address} zoomable embedded={snapshot} onSnapshot={saveSnapshot} onFreeze={freeze} onOpenTab={isStatic ? null : () => host?.open(address)} />
+        <DiagramView toolsTarget={actionsSlot} address={address} theme={parseEmbedTheme(block.code)} onThemeChange={setTheme} zoomable embedded={snapshot} onSnapshot={saveSnapshot} onFreeze={freeze} onOpenTab={isStatic ? null : () => host?.open(address)} />
       </div>
       <input
         className="mdb-image-caption mdb-diagram-caption" value={caption} placeholder="Add a caption" spellCheck aria-label="Diagram caption"

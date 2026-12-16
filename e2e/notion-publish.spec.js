@@ -79,7 +79,6 @@ test("Save to Notion: create a page inside a chosen page and see progress", asyn
   await dialog.getByRole("button", { name: /Engineering/ }).click();
   await expect(dialog.getByText(/Creates a new page inside “Engineering”/)).toBeVisible();
   await dialog.getByLabel("Page Title").fill("Launch notes");
-  await dialog.getByText("Open in Notion after saving").click(); // keep the test in one tab
 
   await save.click();
   await expect(dialog.getByText("Published to Notion")).toBeVisible({ timeout: 15_000 });
@@ -105,7 +104,6 @@ test("turning off “Create new page” adds the Sketchizi section to the chosen
   await dialog.getByRole("button", { name: /Engineering/ }).click();
   await dialog.getByRole("button", { name: "Create new page in Notion" }).click();
   await expect(dialog.getByText(/Adds a Sketchizi section to the end of “Engineering”/)).toBeVisible();
-  await dialog.getByText("Open in Notion after saving").click();
   await dialog.getByRole("button", { name: "Save to Notion" }).click();
   await expect(dialog.getByText("Published to Notion")).toBeVisible({ timeout: 15_000 });
   expect(backend.publish.destination).toEqual({ mode: "UPDATE", notionPageId: PARENT.id });
@@ -127,7 +125,6 @@ test("the page title starts as the tab's current name and can be renamed before 
   await expect(dialog.getByRole("button", { name: "Reset" })).toBeVisible();
   await dialog.getByRole("button", { name: "Choose a save destination" }).click();
   await dialog.getByRole("button", { name: /Engineering/ }).click();
-  await dialog.getByText("Open in Notion after saving").click();
   await dialog.getByRole("button", { name: "Save to Notion" }).click();
   await expect(dialog.getByText("Published to Notion")).toBeVisible({ timeout: 15_000 });
   expect(backend.snapshot.title).toBe("Rate limiter — design notes");
@@ -149,7 +146,6 @@ test("oversized pictures require an explicit choice and leave a placeholder refe
   await expect(save).toBeDisabled();
   await dialog.getByText("Continue without the oversized image").click();
   await expect(save).toBeEnabled();
-  await dialog.getByText("Open in Notion after saving").click();
   await save.click();
   await expect(dialog.getByText("Published to Notion")).toBeVisible({ timeout: 15_000 });
   expect(backend.snapshot.markdown).toMatch(/!\[huge photo\]\(sketchizi-omitted:\d+\)/);

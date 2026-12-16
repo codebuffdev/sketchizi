@@ -27,7 +27,7 @@ const signature = (elements) => elements.length + ":" + elements.reduce((sum, e)
  * the tabs change. With `interactive`, shapes that carry links get a pill you can click, and `highlightId` marks a shape
  * and lists everything it links to. Used by the `/diagram` embed in documents and by the split view.
  */
-export default function DiagramView({ address, highlightId = null, interactive = false, maxHeight = 380, onOpenTab = null, embedded = null, onSnapshot = null, onFreeze = null, zoomable = false, toolsTarget = null }) {
+export default function DiagramView({ address, highlightId = null, interactive = false, maxHeight = 380, onOpenTab = null, embedded = null, onSnapshot = null, onFreeze = null, zoomable = false, toolsTarget = null, theme = "", onThemeChange = null }) {
   const containerRef = useRef(null);
   const sigRef = useRef("");
   const [, setTick] = useState(0);
@@ -51,7 +51,9 @@ export default function DiagramView({ address, highlightId = null, interactive =
   useEffect(() => subscribeLinkHost(() => setTick((n) => n + 1)), []);
 
   const elements = liveOf(tab);
-  const sig = `${source}|${tab?.id}|${partId}|${signature(elements)}|${tab?.snapshot?.appState?.viewBackgroundColor}`;
+  // The embed's own theme wins; without one the picture follows the source canvas.
+  const dark = theme ? theme === "dark" : tab?.snapshot?.appState?.theme === "dark";
+  const sig = `${source}|${tab?.id}|${partId}|${signature(elements)}|${tab?.snapshot?.appState?.viewBackgroundColor}|${dark ? "dark" : "light"}`;
   useEffect(() => {
     if (!tab || sig === sigRef.current) { setBusy(false); return undefined; }
     let cancelled = false;
@@ -65,7 +67,7 @@ export default function DiagramView({ address, highlightId = null, interactive =
         const state = tab.snapshot?.appState ?? {};
         const svg = await exportToSvg({
           elements, files: tab.snapshot?.files ?? {}, exportPadding: PADDING,
-          appState: { exportBackground: true, exportEmbedScene: true, viewBackgroundColor: state.viewBackgroundColor || "#ffffff", exportWithDarkMode: state.theme === "dark" },
+          appState: { exportBackground: true, exportEmbedScene: true, viewBackgroundColor: state.viewBackgroundColor || "#ffffff", exportWithDarkMode: dark },
           ...(frame ? { exportingFrame: frame } : {}),
         });
         if (cancelled || !containerRef.current) return;
@@ -133,8 +135,19 @@ export default function DiagramView({ address, highlightId = null, interactive =
   }
 
   const inline = Boolean(toolsTarget);
-  const toolsNode = picture && (zoomable || editAsCanvas || (source === "live" && onFreeze)) ? (
+  // A saved copy cannot be redrawn in another theme, so the switch only exists while a canvas is there to draw from.
+  const canTheme = Boolean(onThemeChange) && source !== "none";
+  const toolsNode = picture && (zoomable || editAsCanvas || canTheme || (source === "live" && onFreeze)) ? (
     <div className={`sk-diagram-tools${inline ? " is-inline" : ""}`}>
+      {canTheme && (
+        <button type="button" className="sk-diagram-theme" onClick={() => onThemeChange(dark ? "light" : "dark")} aria-pressed={dark}
+          title={dark ? "Diagram theme: dark. Switch to light" : "Diagram theme: light. Switch to dark"}>
+          {dark
+            ? <svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M16.5 11.5A6.75 6.75 0 0 1 8.5 3.5a6.75 6.75 0 1 0 8 8Z" /></svg>
+            : <svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><circle cx="10" cy="10" r="3.4" /><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4" /></svg>}
+          <span>{dark ? "Dark" : "Light"}</span>
+        </button>
+      )}
       {zoomable && <button type="button" onClick={() => setZoomed(true)} title="Enlarge (or right-click the diagram)">Enlarge</button>}
       {editAsCanvas && <button type="button" onClick={editAsCanvas} title="Open a copy of this diagram as a new, editable canvas">Edit as canvas</button>}
       {source === "live" && onFreeze && <button type="button" onClick={() => onFreeze(picture)} title="Turn into a static picture that no longer follows the canvas">Freeze</button>}
@@ -145,7 +158,7 @@ export default function DiagramView({ address, highlightId = null, interactive =
     : null;
 
   return (
-    <div className="sk-diagram" style={{ maxHeight }}
+    <div className={`sk-diagram${dark ? " is-dark" : ""}`} style={{ maxHeight }}
       onContextMenu={zoomable && picture ? (event) => { event.preventDefault(); event.stopPropagation(); setZoomed(true); } : undefined}>
       {source === "archived" && (
         <div className="sk-diagram-banner" role="status">

@@ -37,7 +37,7 @@ export function takePendingPublish(tabId) {
 }
 
 function readPrefs() {
-  try { return { includeLink: true, openAfter: true, ...JSON.parse(window.localStorage.getItem(PREFS_KEY) || "{}") }; } catch { return { includeLink: true, openAfter: true }; }
+  try { return { includeLink: true, ...JSON.parse(window.localStorage.getItem(PREFS_KEY) || "{}") }; } catch { return { includeLink: true }; }
 }
 function writePrefs(prefs) {
   try { window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* ignore */ }
@@ -95,7 +95,6 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const urlsRef = useRef([]);
-  const openAfterRef = useRef(false);
 
   const limit = status?.imageWarningLimitBytes || DEFAULT_IMAGE_LIMIT_BYTES;
   const connected = Boolean(status?.connected);
@@ -325,7 +324,6 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
       });
       const job = await notionClient.publish({ snapshotId: stored.snapshotId, destination: destinationPayload(), idempotencyKey: newIdempotencyKey() });
       rememberPublishedDocument(identity.documentId);
-      openAfterRef.current = prefs.openAfter;
       setJobId(job.jobId);
       setPhase("progress");
     } catch (e) {
@@ -339,10 +337,7 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
   const onFinished = useCallback((job) => {
     loadTargets();
     setRefreshKey((k) => k + 1);
-    if (openAfterRef.current && job?.notionPageUrl && (job.status === "SUCCESS" || job.status === "PARTIAL")) {
-      openAfterRef.current = false;
-      try { window.open(job.notionPageUrl, "_blank", "noopener,noreferrer"); } catch { /* the panel still shows "Open in Notion" */ }
-    }
+    // Notion is never opened automatically: the progress panel asks first (see OpenInNotionPrompt).
   }, [loadTargets]);
 
   const saveAgain = () => { setPhase("compose"); setJobId(""); setMessage(null); setCapture(null); loadTargets(); };
@@ -480,7 +475,6 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
 
         <div className="nsv-checks">
           <label className="nsv-check"><input type="checkbox" checked={prefs.includeLink} onChange={(event) => updatePrefs({ includeLink: event.target.checked })} /><span>Include link back to Sketchizi canvas</span></label>
-          <label className="nsv-check"><input type="checkbox" checked={prefs.openAfter} onChange={(event) => updatePrefs({ openAfter: event.target.checked })} /><span>Open in Notion after saving</span></label>
         </div>
         {error && <div className="nsv-alert is-error" role="alert">{error}</div>}
       </>
