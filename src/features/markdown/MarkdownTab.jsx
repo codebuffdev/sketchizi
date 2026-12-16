@@ -131,7 +131,9 @@ function DiagramEmbedBlock({ block, ops }) {
   );
 }
 
-const TODAY_TOKEN = /(^|\s)@today$/i;
+// The word may sit inside a font / colour span (`<span data-ff="…">@today</span>`), so tolerate tags around it.
+const TODAY_TOKEN = /(^|[\s>\u200b])@today((?:<\/[a-z]+>|\u200b)*)$/i;
+const AT_WORD_IN_MD = /(^|[\s>\u200b])@[A-Za-z]{0,10}((?:<\/[a-z]+>|\u200b)*)$/;
 const formatDay = (offsetDays = 0) => {
   const d = new Date();
   d.setDate(d.getDate() + offsetDays);
@@ -853,7 +855,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
       // Swap the typed "@word" for the chosen date.
       const cur = find(open.id);
       if (!cur) return;
-      const md = String(cur.md ?? "").replace(/(^|\s)@[A-Za-z]{0,10}$/, `$1${item.text()}`);
+      const md = String(cur.md ?? "").replace(AT_WORD_IN_MD, `$1${item.text()}$2`);
       activeIdRef.current = open.id;
       apply(replaceBlock(blocksRef.current, open.id, { md }), { focus: { key: open.id, pos: "end" }, record: "type" });
       return;
@@ -934,7 +936,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
     if (!cur) return;
     // "@today" (any case) typed as its own word becomes today's date, e.g. "December 16, 2026".
     if (TODAY_TOKEN.test(md) && TODAY_TOKEN.test(el.textContent.replace(/\u200b/g, "").replace(/\u00a0/g, " "))) {
-      apply(replaceBlock(blocksRef.current, id, { md: md.replace(TODAY_TOKEN, `$1${formatToday()}`) }), { focus: { key: id, pos: "end" }, record: "type" });
+      apply(replaceBlock(blocksRef.current, id, { md: md.replace(TODAY_TOKEN, `$1${formatToday()}$2`) }), { focus: { key: id, pos: "end" }, record: "type" });
       setSlash(null);
       return;
     }
@@ -1888,6 +1890,15 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
     flash(`Copied for Notion: paste it into a page${notes.length ? ` (${notes.join("; ")})` : ""}`);
   };
   const items = slash ? menuItems(slash) : [];
+  // The selection toolbar's font list opens on whichever side has room (the app header covers the top ~110px) and scrolls if still too tall.
+  const fontMenuFit = (() => {
+    if (!floatBar) return { below: false, maxHeight: 340 };
+    const need = Math.min(340, (MARKDOWN_FONTS.length + 1) * 40 + 12);
+    const spaceAbove = floatBar.top - 110;
+    const spaceBelow = window.innerHeight - floatBar.bottom - 80;
+    const below = spaceAbove < need && spaceBelow > spaceAbove;
+    return { below, maxHeight: Math.max(160, Math.min(340, below ? spaceBelow : spaceAbove)) };
+  })();
 
   // Scrolls only the page area. Element.scrollIntoView also scrolls every outer container, which pushed the whole editor
   // (outline, bottom bar) up by the header's height when an outline entry was clicked.
@@ -2025,7 +2036,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
               <span className="mdt-font-aa">Aa</span><Icon size={10}>{ICONS.chevron}</Icon>
             </button>
             {floatFont && (
-              <div role="menu" aria-label="Fonts" className={`mdt-float-colors mdt-float-fonts ${floatBar.top < 200 ? "is-below" : ""}`}>
+              <div role="menu" aria-label="Fonts" className={`mdt-float-colors mdt-float-fonts ${fontMenuFit.below ? "is-below" : ""}`} style={{ maxHeight: fontMenuFit.maxHeight }}>
                 <button type="button" role="menuitem" onClick={() => applyColor({ ff: "default" })}><span>Default</span></button>
                 {MARKDOWN_FONTS.map((f) => (
                   <button key={f.id} type="button" role="menuitem" onClick={() => applyColor({ ff: f.id })}><span style={{ fontFamily: f.css }}>{f.label}</span>{typingFont === f.id && <i className="mdt-font-check" aria-hidden="true">✓</i>}</button>
