@@ -2489,6 +2489,7 @@ function App() {
         themeMode={themeMode}
         canvasApi={apiRef.current}
         aiAskOpen={aiAskOpen}
+        onToggleAiAsk={toggleAiAsk}
         onPageContextChange={handlePageContextChange}
         onWorkspaceModeChange={handleWorkspaceModeChange}
         onDeleteOnlyPage={handleDeleteOnlyPagesNotebook}
@@ -2570,21 +2571,6 @@ function App() {
           </button>
         ) : null}
       >
-        <button
-          type="button"
-          className={aiAskOpen ? "ai-ask-toggle is-icon-only active" : "ai-ask-toggle is-icon-only"}
-          onClick={() => {
-            toggleAiAsk();
-          }}
-          title="AI Assistant · Alt+A"
-          aria-label="AI Assistant"
-          aria-keyshortcuts="Alt+A"
-          aria-expanded={aiAskOpen}
-          data-tooltip="AI Assistant · Alt+A"
-        >
-          <svg className="ai-ask-toggle-sparkle" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.3l-1.9-5.5-5.6-1.9L10.1 9 12 3.5Z" /></svg>
-          {aiAskOpen ? <span className="ai-ask-toggle-dot" aria-hidden="true" /> : null}
-        </button>
 
       </DesktopAppHeader>
 

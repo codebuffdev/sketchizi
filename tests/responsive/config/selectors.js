@@ -60,7 +60,7 @@ export const SEL = {
   minimap: ".sk-map-popover",
   zoomControl: ".desktop-app-zoom-control",
 
-  aiToggle: ".ai-ask-toggle",
+  aiToggle: ".ai-ask-toggle, button[aria-label='AI Assistant']",
   aiPanel: ".ai-ask-panel",
   aiMessages: ".ai-ask-messages",
   aiComposer: ".ai-ask-composer",

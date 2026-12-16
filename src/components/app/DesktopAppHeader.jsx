@@ -171,7 +171,7 @@ function DeveloperModeIcon() {
   );
 }
 
-function DeveloperModeTrigger({ onClick }) {
+function useDeveloperMode() {
   const [mode, setMode] = useState(() => getActiveStorageMode());
   // Reachability of the Custom Postgres target as seen by real requests; never assumed.
   const { health } = useStorageTarget();
@@ -202,24 +202,51 @@ function DeveloperModeTrigger({ onClick }) {
   const connectionNote = connection === "unavailable"
     ? `Cannot reach the database${health.error ? `: ${health.error}` : "."}`
     : connection === "connected" ? "Connected" : connection === "checking" ? "Checking connection…" : "Connection not checked yet";
+  const title = isDevCustom
+    ? `Developer Mode active (${activeLabel}) — ${connectionNote}. Click to open the Studio Inspector`
+    : "Developer Mode — Studio Inspector";
+  const ariaLabel = isDevCustom ? `Developer Mode active: ${activeLabel}` : "Developer Mode";
+  return { isDevCustom, activeLabel, connection, title, ariaLabel };
+}
+
+/** Top bar: Developer Mode only shows here while a custom database connection is active (it carries the live status). */
+function DeveloperModeTrigger({ onClick }) {
+  const { isDevCustom, activeLabel, connection, title, ariaLabel } = useDeveloperMode();
+  if (!isDevCustom) return null;
   return (
     <button
       type="button"
-      className={`desktop-app-developer-trigger${isDevCustom ? " is-active is-custom_postgres" : ""}`}
+      className="desktop-app-developer-trigger is-active is-custom_postgres"
       onClick={onClick}
-      title={isDevCustom
-        ? `Developer Mode active (${activeLabel}) — ${connectionNote}. Click to open the Studio Inspector`
-        : "Developer Mode — Studio Inspector"}
-      aria-label={isDevCustom ? `Developer Mode active: ${activeLabel}` : "Developer Mode"}
+      title={title}
+      aria-label={ariaLabel}
     >
       <DeveloperModeIcon />
-      {isDevCustom && (
-        <>
-          <span>{activeLabel}</span>
-          <span className={`desktop-app-storage-pill-dot is-${connection}`} aria-hidden="true" />
-        </>
-      )}
+      <span>{activeLabel}</span>
+      <span className={`desktop-app-storage-pill-dot is-${connection}`} aria-hidden="true" />
     </button>
+  );
+}
+
+/** Side rail: Developer Mode is always reachable here. */
+function DeveloperModeRailButton({ onClick }) {
+  const { isDevCustom, title, ariaLabel } = useDeveloperMode();
+  return (
+    <div className="sketchizi-header-grid desktop-app-rail-tool">
+      <button
+        type="button"
+        className={`sketchizi-header-grid-trigger desktop-app-rail-dev${isDevCustom ? " is-active" : ""}`}
+        onClick={onClick}
+        title={title}
+        aria-label={ariaLabel}
+        data-tooltip={isDevCustom ? "Developer Mode (active)" : "Developer Mode"}
+      >
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <polyline points="16 18 22 12 16 6" />
+          <polyline points="8 6 2 12 8 18" />
+        </svg>
+      </button>
+    </div>
   );
 }
 
@@ -308,6 +335,7 @@ export default function DesktopAppHeader({
   minimapOpen = false,
   isZenMode = false,
   children,
+  onToggleAiAsk,
 }) {
   const paletteShortcut = useMemo(() => getCommandPaletteShortcut(), []);
   // Keep the browser-drawn part of the installed app's title bar in the same colour as ours, from first paint on.
@@ -1088,7 +1116,25 @@ export default function DesktopAppHeader({
         </button>
       )}
 
+      {/* AI Assistant lives in the rail (Alt+A still toggles it). */}
+      <div className="sketchizi-header-grid desktop-app-rail-tool">
+        <button
+          type="button"
+          className={`sketchizi-header-grid-trigger desktop-app-rail-ai${aiAskOpen ? " is-active" : ""}`}
+          onClick={() => { setOpenMenu(null); onToggleAiAsk?.(); }}
+          title="AI Assistant · Alt+A"
+          aria-label="AI Assistant"
+          aria-keyshortcuts="Alt+A"
+          aria-expanded={Boolean(aiAskOpen)}
+          data-tooltip="AI Assistant · Alt+A"
+        >
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.3l-1.9-5.5-5.6-1.9L10.1 9 12 3.5Z" /></svg>
+        </button>
+      </div>
+
       <span className="desktop-app-header-action-divider" aria-hidden="true" />
+
+      <DeveloperModeRailButton onClick={() => { setOpenMenu(null); onBeforeOpenPanel?.(); onOpenByodbModal?.(); }} />
 
       <div className="sketchizi-header-grid" ref={gridPopoverRef}>
         <button type="button" className={gridEnabled ? "sketchizi-header-grid-trigger is-active" : "sketchizi-header-grid-trigger"}
@@ -1432,7 +1478,7 @@ export default function DesktopAppHeader({
         activeProjectId={activeCloudProjectId}
         activeChapterId={activeCloudDiagramId}
       />
-      <div className="desktop-app-global-ai-control">{children}</div>
+      {children ? <div className="desktop-app-global-ai-control">{children}</div> : null}
       </div>
     </>
   );
