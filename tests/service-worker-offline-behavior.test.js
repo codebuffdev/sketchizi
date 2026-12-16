@@ -120,3 +120,22 @@ test("WARM_CACHE downloads the lazy chunks on demand", async () => {
   await new Promise((resolve) => sw.handlers.message({ data: { type: "WARM_CACHE" }, waitUntil: (p) => p.then(resolve) }));
   assert.ok([...sw.stores.values()][0].has("https://app.test/assets/studio-abc.js"));
 });
+
+test("hashed bundles come from the cache without touching the network", async () => {
+  const sw = boot();
+  await sw.install();
+  sw.requested.length = 0;
+  const response = await sw.get("/assets/index-abc.js");
+  assert.equal(response.body, "installed:/assets/index-abc.js");
+  assert.equal(sw.requested.length, 0);
+});
+
+test("a second WARM_CACHE does not download the lazy chunks again", async () => {
+  const sw = boot();
+  await sw.install();
+  const warm = () => new Promise((resolve) => sw.handlers.message({ data: { type: "WARM_CACHE" }, waitUntil: (p) => p.then(resolve) }));
+  await warm();
+  sw.requested.length = 0;
+  await warm();
+  assert.equal(sw.requested.length, 0);
+});

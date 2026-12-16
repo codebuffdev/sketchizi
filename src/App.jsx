@@ -88,6 +88,8 @@ import { getActiveSelectedElementIds } from "./features/canvas/selectedElementId
 import { flashElement, getMarkdownEditor, notifyLinkHost, setLinkHost, setPendingReveal } from "./features/links/linkBridge.js";
 import { withMarkdownText } from "./features/markdown/markdownDocModel.js";
 import DesktopAppHeader from "./components/app/DesktopAppHeader";
+import GridSetupDialog from "./components/app/GridSetupDialog.jsx";
+import "./styles/grid-setup-dialog.css";
 import { forceRefreshCsrfToken } from "./features/auth/csrfClient.js";
 const SystemDesignStudio = lazy(() => import("./features/system-design/SystemDesignStudio.jsx"));
 const DockerComposeStudio = lazy(() => import("./features/docker-compose/ui/DockerComposeStudio.jsx"));
@@ -187,7 +189,8 @@ function App() {
   const [gridStyle, setGridStyle] = useState(() => {
     try {
       const stored = window.localStorage.getItem("sketchizi-grid-style");
-      return ["normal", "focus", "local", "dots", "ruled"].includes(stored) ? stored : "normal";
+      // "ruled" (Ruled Paper) was retired; a stored value falls back to the plain Grid.
+      return ["normal", "focus", "local", "dots"].includes(stored) ? stored : "normal";
     } catch { return "normal"; }
   });
   useEffect(() => {
@@ -737,6 +740,66 @@ function App() {
 
   const canvasTools = useCanvasTools({ apiRef, gridEnabled, setGridEnabled, gridSize, setGridSize, connectionMode, setConnectionMode, selectedConnector, setSelectedConnector, selectedElements, canEdit: collaborationCanEdit, toolStylePresets: toolStyles });
   const { toggleGrid, activateArrowTool, activateSelectionTool, applyToSelected, applyToSelectedArrow, updateSingleSelected, firstSelected, hasTextSelection, hasArrowSelection, hasShapeSelection } = canvasTools;
+
+  /* ---- per-tab background grid ---- */
+  // Each canvas tab remembers its own pattern ({ style, enabled }) so choosing Dots
+  // on one tab no longer changes every other tab. Tabs saved before this existed
+  // simply keep the last-used pattern until someone changes it on that tab.
+  const gridTabIdRef = useRef(null);
+  useEffect(() => {
+    if (!canvasTabsReady || !activeCanvasId) return;
+    if (gridTabIdRef.current === activeCanvasId) return;
+    // The tab being left keeps the pattern it was showing, even if it predates per-tab grids.
+    const previousId = gridTabIdRef.current;
+    const previousTab = previousId ? canvasTabsRef.current.find((tab) => tab.id === previousId) : null;
+    if (previousTab && !previousTab.grid && getWorkspaceTabMode(previousTab) === "canvas") {
+      persistCanvasTabs(canvasTabsRef.current.map((tab) => tab.id === previousId
+        ? { ...tab, grid: { style: gridStyle, enabled: gridEnabled } }
+        : tab));
+    }
+    gridTabIdRef.current = activeCanvasId;
+    const tabGrid = canvasTabsRef.current.find((tab) => tab.id === activeCanvasId)?.grid;
+    if (!tabGrid) return;
+    if (["normal", "focus", "local", "dots"].includes(tabGrid.style)) setGridStyle(tabGrid.style);
+    if (typeof tabGrid.enabled === "boolean") setGridEnabled(tabGrid.enabled);
+  }, [activeCanvasId, canvasTabsReady]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const tabId = activeCanvasIdRef.current;
+    if (!tabId || gridTabIdRef.current !== tabId) return; // a tab switch is still applying that tab's grid
+    const tab = canvasTabsRef.current.find((item) => item.id === tabId);
+    if (!tab || getWorkspaceTabMode(tab) !== "canvas") return;
+    if (tab.grid?.style === gridStyle && tab.grid?.enabled === gridEnabled) return;
+    persistCanvasTabs(canvasTabsRef.current.map((item) => item.id === tabId
+      ? { ...item, grid: { style: gridStyle, enabled: gridEnabled } }
+      : item));
+  }, [gridStyle, gridEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // New Infinity tabs carry `gridSetupPending` until the person picks a grid.
+  const gridSetupTab = canvasTabsReady && apiReady && collaborationCanEdit && !startupChooserOpen
+    ? canvasTabs.find((tab) => tab.id === activeCanvasId && tab.gridSetupPending && getWorkspaceTabMode(tab) === "canvas") || null
+    : null;
+  const gridSetupInitialRef = useRef(null);
+  if (gridSetupTab && gridSetupInitialRef.current?.tabId !== gridSetupTab.id) {
+    let snap = false;
+    try { snap = Boolean(apiRef.current?.getAppState?.()?.gridModeEnabled); } catch { /* Canvas not ready. */ }
+    gridSetupInitialRef.current = { tabId: gridSetupTab.id, style: gridStyle, enabled: gridEnabled, snap };
+  }
+  const previewGridSetup = useCallback(({ style, enabled }) => {
+    setGridStyle(style);
+    setGridEnabled(enabled);
+  }, []);
+  const confirmGridSetup = useCallback(({ style, enabled, snap }) => {
+    const tabId = gridSetupInitialRef.current?.tabId || activeCanvasIdRef.current;
+    setGridStyle(style);
+    setGridEnabled(enabled);
+    try { apiRef.current?.updateScene?.({ appState: { gridModeEnabled: Boolean(snap) }, captureUpdate: CaptureUpdateAction.NEVER }); } catch { /* Canvas not ready. */ }
+    persistCanvasTabs(canvasTabsRef.current.map((tab) => {
+      if (tab.id !== tabId) return tab;
+      const { gridSetupPending: _done, ...rest } = tab;
+      return { ...rest, grid: { style, enabled } };
+    }));
+    gridSetupInitialRef.current = null;
+  }, [persistCanvasTabs]);
   const selectedAwsResource = getSelectedAwsResource(selectedElements);
   const selectedAwsResourceDefinition = getAwsResourceDefinitionById(selectedAwsResource?.definitionId);
   const selectedKubernetesResource = getSelectedKubernetesResource(selectedElements);
@@ -1124,7 +1187,7 @@ function App() {
   // hand off to the normal file-open flow once its editor is mounted.
   const openLocalFileFromStartup = useCallback(() => {
     startupChoiceMadeRef.current = true;
-    if (canvasTabsRef.current.length === 0) createCanvasTab();
+    if (canvasTabsRef.current.length === 0) createCanvasTab({ gridSetup: false });
     setStartupChooserOpen(false);
     const startedAt = Date.now();
     const attempt = () => {
@@ -1161,7 +1224,7 @@ function App() {
     const openLocalFileInNewTab = () => {
       startupChoiceMadeRef.current = true;
       setStartupChooserOpen(false);
-      createCanvasTab();
+      createCanvasTab({ gridSetup: false });
       const createdId = activeCanvasIdRef.current;
       persistCanvasTabs(canvasTabsRef.current.map((tab) => tab.id === createdId ? { ...tab, type: "canvas" } : tab));
       window.requestAnimationFrame(() => {
@@ -2824,6 +2887,17 @@ function App() {
           )}
         </aside>
       </div>
+
+      {gridSetupTab && gridSetupInitialRef.current && (
+        <GridSetupDialog
+          key={gridSetupTab.id}
+          initialStyle={gridSetupInitialRef.current.style}
+          initialEnabled={gridSetupInitialRef.current.enabled}
+          initialSnap={gridSetupInitialRef.current.snap}
+          onPreview={previewGridSetup}
+          onConfirm={confirmGridSetup}
+        />
+      )}
 
       {startupChooserOpen && sketchReady && (apiReady || noOpenCanvas) && (!cloudDiagramId || noOpenCanvas) && collaborationCanEdit && (
         <div className="startup-canvas-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && canvasTabs.length > 0) { startupChoiceMadeRef.current = true; setStartupChooserOpen(false); } }}>

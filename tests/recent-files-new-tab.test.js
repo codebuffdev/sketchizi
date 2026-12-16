@@ -17,7 +17,7 @@ test("Recent files open in a new editor tab, focusing an already-open tab instea
   assert.match(open, /recentId: id/);
   // The tab layer provides both actions and is wired through App.
   assert.match(tabs, /focusExisting: \(recentId\)/);
-  assert.match(tabs, /createCanvasTab\(\{ name: label \|\| undefined \}\)/);
+  assert.match(tabs, /createCanvasTab\(\{ name: label \|\| undefined, gridSetup: false \}\)/);
   assert.match(tabs, /file\.id === recentId \|\| file\.recentId === recentId/);
   assert.match(app, /recentFileTabsRef/);
 });

@@ -481,7 +481,7 @@ export function useWorkspaceTabs({
     persistCanvasTabs(canvasTabsRef.current.map((tab) => tab.id === tabId ? { ...tab, todoTabActive: false } : tab));
   }, [persistCanvasTabs, switchCanvasTab]);
 
-  const createCanvasTab = useCallback(({ name: requestedName, type: requestedType = "canvas", activate = true } = {}) => {
+  const createCanvasTab = useCallback(({ name: requestedName, type: requestedType = "canvas", activate = true, gridSetup = true } = {}) => {
     const currentSnapshot = apiRef.current
       ? captureCanvasTabSnapshot()
       : (canvasTabsRef.current.find((tab) => tab.id === activeCanvasIdRef.current)?.snapshot || null);
@@ -509,6 +509,8 @@ export function useWorkspaceTabs({
       type: isPagesTab ? "pages" : requestedType,
       mode: requestedMode,
       ...createTabDates(), todoItems: [], todoTabOpen: false, todoTabActive: false, dirty: false,
+      // A blank Infinity canvas asks which background grid it should use the first time it is shown.
+      ...(requestedMode === "infinity" && gridSetup ? { gridSetupPending: true } : {}),
       ...(isMarkdownTab ? { markdownDoc: createMarkdownDoc({ title: requestedName || `Markdown ${nextMarkdownNumber}` }) } : {}),
       ...(isThinkingTab ? { thinkingBoard: createThinkingBoard({ title: requestedName || `Thinking Board ${nextThinkingNumber}` }) } : {}),
       snapshot: isPagesTab ? createDefaultPagesSnapshot(apiRef.current) : {
@@ -545,7 +547,7 @@ export function useWorkspaceTabs({
       create: (name) => {
         if (!apiRef.current) return false;
         const label = String(name || "").replace(/\.(excalidraw|sketchizi)(\.json)?$|\.json$/i, "").trim();
-        createCanvasTab({ name: label || undefined });
+        createCanvasTab({ name: label || undefined, gridSetup: false });
         return true;
       },
     };

@@ -12,12 +12,19 @@ const STATIC_ASSETS = ["/manifest.webmanifest", "/favicon.ico", "/sketchizi-favi
 // Empty in development.
 /*PRECACHE:BEGIN*/const PRECACHE = {"static":[],"lazy":[]};/*PRECACHE:END*/
 // A slow connection must not hold the app hostage: after this long the cached shell is shown instead.
-const NAVIGATION_TIMEOUT_MS = 4000;
+const NAVIGATION_TIMEOUT_MS = 2000;
+
+// Build output and fonts carry a content hash in their names: a cached copy never goes stale.
+const isImmutablePath = (path) => path.startsWith("/assets/") || path.startsWith("/fonts/");
+// The host answers a missing file with index.html (status 200). That must never stand in for a script or font.
+const isUsableAsset = (response) => Boolean(response?.ok) && !(response.headers?.get("content-type") || "").includes("text/html");
 
 async function cacheAll(cache, urls) {
   await Promise.allSettled(urls.map(async (url) => {
+    // Already downloaded on an earlier launch or deployment: do not fetch it again.
+    if (isImmutablePath(url) && isUsableAsset(await cache.match(url, { ignoreVary: true }))) return;
     const response = await fetch(url, { cache: "reload" });
-    if (response.ok) await cache.put(url, response);
+    if (isImmutablePath(url) ? isUsableAsset(response) : response.ok) await cache.put(url, response);
   }));
 }
 
@@ -107,7 +114,20 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // App scripts, styles, and other same-origin assets use network-first so
+  // Hashed bundles and fonts: serve from the cache at once, so a reload does not wait for the network.
+  if (isImmutablePath(url.pathname)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(APP_CACHE);
+      const cached = await cache.match(event.request, { ignoreVary: true });
+      if (isUsableAsset(cached)) return cached;
+      const response = await fetch(event.request);
+      if (isUsableAsset(response)) event.waitUntil(cache.put(event.request, response.clone()).catch(() => {}));
+      return response;
+    })());
+    return;
+  }
+
+  // Other same-origin assets have stable names, so they use network-first so
   // deployments cannot remain hidden behind a previously cached bundle.
   // Keep the current response cached for offline fallback only.
   event.respondWith((async () => {

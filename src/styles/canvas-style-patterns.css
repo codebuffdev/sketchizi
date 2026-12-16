@@ -7,18 +7,9 @@
   background-position: var(--sk-grid-offset-x) var(--sk-grid-offset-y);
 }
 .app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-dots-style::after,
-.app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-ruled-style::after,
 .app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-columns-style::after,
 .app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-coordinates-style::after {
   display: none !important;
-}
-.app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-ruled-style::before {
-  inset: 0;
-  background-image:
-    linear-gradient(to right, transparent 0, transparent 63px, rgb(205 105 105 / 34%) 64px, transparent 65px),
-    repeating-linear-gradient(to bottom, transparent 0, transparent 31px, rgb(90 132 180 / 38%) 32px, transparent 33px);
-  background-size: 100% 100%, 100% 33px;
-  background-position: 0 0, 0 var(--sk-grid-offset-y);
 }
 .app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-columns-style::before {
   inset: 0;
@@ -43,11 +34,6 @@
 .app.theme-dark .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-dots-style::before {
   background-image: radial-gradient(circle, rgb(180 198 220 / 24%) 0.8px, transparent 1.2px);
 }
-.app.theme-dark .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-ruled-style::before {
-  background-image:
-    linear-gradient(to right, transparent 0, transparent 63px, rgb(220 125 125 / 40%) 64px, transparent 65px),
-    repeating-linear-gradient(to bottom, transparent 0, transparent 31px, rgb(120 165 210 / 42%) 32px, transparent 33px);
-}
 .app.theme-dark .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-columns-style::before {
   background-image: repeating-linear-gradient(to right, transparent 0, transparent calc(8.333333% - 1px), rgb(145 185 220 / 48%) calc(8.333333% - 1px), rgb(145 185 220 / 48%) 8.333333%);
 }
@@ -67,13 +53,6 @@
 }
 .sketchizi-grid-preview.is-dots::after,
 .sketchizi-grid-preview.is-coordinates::after { display: none; }
-.sketchizi-grid-preview.is-ruled {
-  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 10px, rgb(110 155 195 / 75%) 11px, transparent 12px);
-  background-size: 100% 12px;
-}
-.sketchizi-grid-preview.is-ruled::after {
-  content: ""; position: absolute; inset: 0 auto 0 10px; width: 1px; background: rgb(205 105 105 / 75%);
-}
 .sketchizi-grid-preview.is-columns {
   background-image: repeating-linear-gradient(to right, transparent 0, transparent calc(25% - 1px), rgb(110 155 195 / 75%) calc(25% - 1px), rgb(110 155 195 / 75%) 25%);
 }
@@ -278,7 +257,6 @@
   --csp-thumb-bg: rgba(255, 255, 255, 0.04);
   --csp-thumb-line: rgba(170, 182, 210, 0.5);
   --csp-thumb-accent: var(--accent-bright);
-  --csp-thumb-margin: rgba(235, 115, 115, 0.75);
   width: min(348px, calc(100vw - 24px));
   box-sizing: border-box;
   padding: 16px;
@@ -306,7 +284,6 @@
   --csp-thumb-bg: rgba(15, 23, 42, 0.03);
   --csp-thumb-line: rgba(71, 85, 105, 0.45);
   --csp-thumb-accent: var(--accent-bright);
-  --csp-thumb-margin: rgba(220, 80, 80, 0.7);
   border: 1px solid rgba(15, 23, 42, 0.08);
   background: rgba(255, 255, 255, 0.98);
   box-shadow: 0 20px 48px rgba(15, 23, 42, 0.18);
@@ -402,9 +379,9 @@
 .csp-snap.is-on .csp-snap-dot::after { transform: translateX(8px); }
 
 /* Pattern cards */
-.csp-pattern-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; transition: opacity 200ms ease; }
+.csp-pattern-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; transition: opacity 200ms ease; }
 .csp-pattern-grid.is-dimmed { opacity: 0.42; }
-.csp-pattern-card { padding: 10px 8px; justify-items: center; text-align: center; gap: 0; }
+.csp-pattern-card { padding: 10px 4px; justify-items: center; text-align: center; gap: 0; }
 .csp-pattern-card strong { margin-top: 8px; font-size: 11.5px; line-height: 1.2; }
 .csp-pattern-card small { margin-top: 2px; font-size: 10px; line-height: 1.2; }
 .csp-pattern-card .csp-check { top: 6px; right: 6px; }
@@ -413,7 +390,6 @@
 .csp-thumb-lines { stroke: var(--csp-thumb-line); }
 .csp-thumb-lines .csp-thumb-accent { stroke: var(--csp-thumb-accent); stroke-width: 1.4; fill: none; }
 .csp-thumb-lines .csp-thumb-dot { fill: var(--csp-thumb-line); stroke: none; }
-.csp-thumb-lines .csp-thumb-margin { stroke: var(--csp-thumb-margin); }
 
 /* Browse templates */
 .csp-template-btn {

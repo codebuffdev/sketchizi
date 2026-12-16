@@ -89,9 +89,12 @@ test("Canvas patterns menu contains only grid patterns, not appearance presets",
   const menuContent = header.slice(Math.max(0, patternsStart - 500), patternsStart + 2200);
   assert.match(menuContent, /Canvas patterns/);
   assert.match(menuContent, /CANVAS_PATTERN_OPTIONS/);
-  assert.match(header, /"Focus Grid"/);
-  assert.match(header, /"Dot Grid"/);
-  assert.match(header, /"Local Focus"/);
+  // The pattern list lives in a shared module used by the header and the new-tab grid picker.
+  const patterns = await read("../src/features/canvas/canvasPatterns.jsx");
+  assert.match(header, /from "..\/..\/features\/canvas\/canvasPatterns.jsx"/);
+  assert.match(patterns, /"Focus Grid"/);
+  assert.match(patterns, /"Dot Grid"/);
+  assert.match(patterns, /"Local Focus"/);
   assert.doesNotMatch(header + menuContent, /Appearance preset|Chalkboard|Hand-drawn, expressive strokes/);
   assert.match(styles, /\.app\.theme-light \.sketchizi-header-grid-popover/);
   assert.match(styles, /\.app\.theme-dark \.sketchizi-header-grid-popover/);
@@ -109,7 +112,7 @@ test("Canvas Style popover shows selectable view cards, inline snap toggle and n
   assert.match(header, /Browse templates/);
   assert.doesNotMatch(header, /Grid displays a uniform pattern across the canvas/);
   assert.match(styles, /width: min\(348px/);
-  assert.match(styles, /grid-template-columns: repeat\(3, 1fr\)/);
+  assert.match(styles, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
   assert.match(styles, /transform-origin: top right/);
   assert.match(styles, /cubic-bezier\(0\.22, 1, 0\.36, 1\)/);
   assert.match(styles, /cubic-bezier\(0\.4, 0, 1, 1\)/);

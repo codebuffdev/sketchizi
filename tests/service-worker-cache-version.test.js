@@ -13,7 +13,7 @@ test('service-worker application cache version matches the application version',
 });
 
 test('service-worker application assets are network-first with cached offline fallback', () => {
-  assert.match(serviceWorker, /App scripts, styles, and other same-origin assets use network-first/);
+  assert.match(serviceWorker, /Other same-origin assets have stable names, so they use network-first/);
   assert.match(serviceWorker, /const response = await fetch\(event\.request\)/);
   assert.match(serviceWorker, /const cached = await caches\.match\(event\.request\)/);
   assert.doesNotMatch(serviceWorker, /return cached \|\| network/);

@@ -191,7 +191,7 @@ export default function SketchiziCanvas({
     // underneath the selected custom pattern.
     const showGrid = !!gridEnabled && pageContext?.mode !== "pages";
     node.classList.toggle("is-grid-enabled", !!showGrid);
-    ["normal", "focus", "local", "dots", "ruled", "columns", "coordinates"].forEach((style) => {
+    ["normal", "focus", "local", "dots", "columns", "coordinates"].forEach((style) => {
       node.classList.toggle(`is-${style}-style`, gridStyle === style);
     });
 
