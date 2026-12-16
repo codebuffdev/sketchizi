@@ -5,6 +5,19 @@ import { ROLE_PRIVILEGES, USER_ROLES, resolveUserRole } from "../../config/privi
 import { AdminBuildStrip, RolePill } from "./ProfileIdentity.jsx";
 import AdminDiagnosticsModal from "../../components/AdminDiagnosticsModal.jsx";
 import NotionIntegrationSettings, { takeNotionOAuthResult } from "../notion/NotionIntegrationSettings.jsx";
+import { notionClient } from "../notion/notionClient.js";
+import "../notion/notion-menu-status.css";
+
+/** Reduces the server's Notion status to what the account menu shows next to "Notion". */
+function describeNotionMenuStatus(state) {
+  if (state.loading && !state.status) return { kind: "loading", label: "Checking…" };
+  const status = state.status;
+  if (!status) return null; // unreachable or signed out: show nothing rather than a wrong state
+  if (!status.configured) return { kind: "unavailable", label: "Unavailable" };
+  if (status.connected) return { kind: "connected", label: "Connected", title: status.workspaceName ? `Connected to ${status.workspaceName}` : "Connected" };
+  if (status.needsReconnect) return { kind: "reconnect", label: "Reconnect" };
+  return { kind: "connect", label: "Connect" };
+}
 
 // Admin-only and rarely opened: keep it out of the main bundle for everyone else.
 const QuotaInspectorModal = lazy(() => import("../admin/quotaInspector/QuotaInspectorModal.jsx"));
@@ -20,6 +33,7 @@ export default function AuthenticationControl({ getElementCount }) {
     const result = takeNotionOAuthResult("notionSettings");
     return result ? { message: result } : null;
   });
+  const [notionState, setNotionState] = useState({ status: null, loading: false });
   const [loginError, setLoginError] = useState("");
   // Keep both sign-in choices visible while provider discovery is unavailable.
   // A successful provider response below still hides any provider not configured.
@@ -173,6 +187,18 @@ export default function AuthenticationControl({ getElementCount }) {
     };
   }, [profileMenuOpen]);
 
+  // Refresh the Notion connection whenever the account menu opens or the Notion settings close (connect/disconnect there).
+  const notionSettingsOpen = Boolean(notionSettings);
+  useEffect(() => {
+    if (!profileMenuOpen || notionSettingsOpen || auth.status !== "authenticated") return undefined;
+    const controller = new AbortController();
+    setNotionState((current) => ({ ...current, loading: true }));
+    notionClient.status(controller.signal)
+      .then((status) => { if (!controller.signal.aborted) setNotionState({ status, loading: false }); })
+      .catch((error) => { if (error?.name !== "AbortError" && !controller.signal.aborted) setNotionState({ status: null, loading: false }); });
+    return () => controller.abort();
+  }, [profileMenuOpen, notionSettingsOpen, auth.status]);
+
   const retryAuthStatus = async () => {
     invalidateCurrentUserCache();
     setAuth({ status: "loading", user: null, error: "" });
@@ -309,7 +335,11 @@ export default function AuthenticationControl({ getElementCount }) {
               <div className="auth-github-repository-section">
                 <strong>Integrations</strong>
                 <button className="auth-account-menu-item" type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); setNotionSettings({ message: null }); }}>
-                  <span>Notion</span>
+                  <span className="notion-menu-label">Notion</span>
+                  {(() => {
+                    const info = describeNotionMenuStatus(notionState);
+                    return info ? <span className={`notion-menu-status is-${info.kind}`} data-testid="notion-menu-status" title={info.title || info.label}>{info.kind === "connected" && notionState.status?.workspaceName ? `Connected · ${notionState.status.workspaceName}` : info.label}</span> : null;
+                  })()}
                 </button>
               </div>
               <AdminBuildStrip role={accountRole} onOpenDiagnostics={() => { setProfileMenuOpen(false); setDiagnosticsOpen(true); }} onOpenQuotas={() => { setProfileMenuOpen(false); setQuotasOpen(true); }} />
