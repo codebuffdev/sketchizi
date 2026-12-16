@@ -71,7 +71,8 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
   const host = getLinkHost();
   const tab = host?.getTabs?.().find((t) => t.id === tabId) || { id: tabId };
   const identity = useMemo(() => documentIdentity(tab, { storageMode, origin }), [tab, storageMode, origin]);
-  const sourceTitle = String(title || "Untitled");
+  // The tab's current name is what people see and rename; a Markdown document's own title can lag behind it.
+  const sourceTitle = String(tab?.name || "").trim() || String(title || "").trim() || "Untitled";
 
   const [status, setStatus] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -347,7 +348,6 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
   const destinationReady = (destination.mode === "target" && destination.target) || ((destination.mode === "create" || destination.mode === "existing") && destination.page);
   const formatReady = formats.find((f) => f.id === format)?.available;
   const canSave = capture && destinationReady && formatReady && !report.pending && (report.oversized.length === 0 || acceptOversized) && !busy;
-  const titleEditable = destination.mode !== "target";
   const destinationHint = destination.mode === "target" ? "Updates the Sketchizi section of this linked page. Anything else on the page stays as it is."
     : destination.mode === "existing" && destination.page ? `Adds a Sketchizi section to the end of “${destination.page.title || "Untitled"}”. Its content is kept.`
     : destination.mode === "create" && destination.page ? `Creates a new page inside “${destination.page.title || "Untitled"}”.`
@@ -422,13 +422,17 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
           <h3 className="nsv-label" id="nsv-title-label">Page Title</h3>
           <div className="nsv-titlebox">
             <span className={`nsv-thumb${thumbUrl ? "" : " is-empty"}`} aria-hidden="true">{thumbUrl ? <img src={thumbUrl} alt="" /> : FormatIcon[format === "image" ? "image" : "blocks"]}</span>
-            {titleEditable ? (
-              <input className="nsv-titleinput" aria-labelledby="nsv-title-label" value={pageTitle} onChange={(event) => setPageTitle(event.target.value)} placeholder={sourceTitle} />
-            ) : (
-              <span className="nsv-titleinput is-readonly">{pageTitleOf(destination.target, sourceTitle)}<span className="nsv-muted"> · linked page</span></span>
-            )}
+            <input className="nsv-titleinput" aria-labelledby="nsv-title-label" value={pageTitle} onChange={(event) => setPageTitle(event.target.value)}
+              onBlur={() => { if (!pageTitle.trim()) setPageTitle(sourceTitle); }} placeholder={sourceTitle} maxLength={200} spellCheck />
+            {pageTitle.trim() !== sourceTitle ? (
+              <button type="button" className="nsv-titlereset" onClick={() => setPageTitle(sourceTitle)} title={`Use the tab name “${sourceTitle}”`}>Reset</button>
+            ) : <span className="nsv-titlepen" aria-hidden="true" title="Click to rename"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12.75 4.25 15.75 7.25 7.5 15.5H4.5v-3Z" /><path d="m11 6 3 3" /></svg></span>}
           </div>
         </section>
+
+        {destination.mode === "target" && pageTitleOf(destination.target, "") && pageTitleOf(destination.target, "") !== (pageTitle.trim() || sourceTitle) && (
+          <p className="nsv-hint nsv-title-note">Currently “{pageTitleOf(destination.target, "")}” in Notion.</p>
+        )}
 
         <section className="nsv-props">
           <button type="button" className="nsv-props-head" aria-expanded={detailsOpen} onClick={() => setDetailsOpen((v) => !v)}>

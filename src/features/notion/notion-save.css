@@ -125,6 +125,11 @@
 .nsv-thumb { width: 88px; height: 54px; flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 6px; background: var(--nsv-soft); box-shadow: inset 0 0 0 1px var(--nsv-line); color: var(--nsv-faint); }
 .nsv-thumb img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
 .nsv-titleinput { flex: 1; min-width: 0; align-self: stretch; padding: 0 4px; border: 0; background: transparent; outline: none; font-size: 17px; font-weight: 600; color: var(--nsv-strong); }
+.nsv-titlepen { flex: none; display: inline-flex; margin-right: 6px; color: var(--nsv-faint); }
+.nsv-titlebox:hover .nsv-titlepen, .nsv-titlebox:focus-within .nsv-titlepen { color: var(--nsv-muted); }
+.nsv-titlereset { flex: none; margin-right: 4px; height: 26px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--nsv-muted); font-size: 12.5px; cursor: pointer; }
+.nsv-titlereset:hover { background: var(--nsv-hover); color: var(--nsv-ink); }
+.nsv-title-note { margin-top: -8px; }
 .nsv-titleinput.is-readonly { display: flex; align-items: center; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .nsv-titleinput.is-readonly .nsv-muted { font-weight: 400; font-size: 13px; margin-left: 4px; }
 

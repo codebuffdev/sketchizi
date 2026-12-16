@@ -111,6 +111,28 @@ test("turning off “Create new page” adds the Sketchizi section to the chosen
   expect(backend.publish.destination).toEqual({ mode: "UPDATE", notionPageId: PARENT.id });
 });
 
+test("the page title starts as the tab's current name and can be renamed before saving", async ({ page }) => {
+  const backend = mockBackend(page);
+  await openMarkdownDocument(page, "# Rate limiter (LLD + HLD)\n\ntext");
+  await page.getByRole("tab", { selected: true }).dblclick();
+  const rename = page.locator(".canvas-tab-rename-input");
+  await rename.fill("Rate Limiter System");
+  await rename.press("Enter");
+
+  await page.getByRole("button", { name: "Save to Notion" }).click();
+  const dialog = page.getByRole("dialog", { name: "Save to Notion" });
+  const title = dialog.getByLabel("Page Title");
+  await expect(title).toHaveValue("Rate Limiter System");
+  await title.fill("Rate limiter — design notes");
+  await expect(dialog.getByRole("button", { name: "Reset" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Choose a save destination" }).click();
+  await dialog.getByRole("button", { name: /Engineering/ }).click();
+  await dialog.getByText("Open in Notion after saving").click();
+  await dialog.getByRole("button", { name: "Save to Notion" }).click();
+  await expect(dialog.getByText("Published to Notion")).toBeVisible({ timeout: 15_000 });
+  expect(backend.snapshot.title).toBe("Rate limiter — design notes");
+});
+
 test("oversized pictures require an explicit choice and leave a placeholder reference", async ({ page }) => {
   // The threshold is configurable on the server (NOTION_IMAGE_WARNING_LIMIT_BYTES); a 10 KB limit keeps this test fast.
   const backend = mockBackend(page, { limit: 10 * 1024 });
