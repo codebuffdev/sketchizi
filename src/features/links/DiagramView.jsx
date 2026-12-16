@@ -141,11 +141,14 @@ export default function DiagramView({ address, highlightId = null, interactive =
     <div className={`sk-diagram-tools${inline ? " is-inline" : ""}`}>
       {canTheme && (
         <button type="button" className="sk-diagram-theme" onClick={() => onThemeChange(dark ? "light" : "dark")} aria-pressed={dark}
-          title={dark ? "Diagram theme: dark. Switch to light" : "Diagram theme: light. Switch to dark"}>
-          {dark
-            ? <svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M16.5 11.5A6.75 6.75 0 0 1 8.5 3.5a6.75 6.75 0 1 0 8 8Z" /></svg>
-            : <svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><circle cx="10" cy="10" r="3.4" /><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4" /></svg>}
-          <span>{dark ? "Dark" : "Light"}</span>
+          aria-label={dark ? "Switch this diagram to light theme" : "Switch this diagram to dark theme"}
+          title={dark ? "Switch this diagram to light theme" : "Switch this diagram to dark theme"}>
+          {/* Same sun / moon as the top bar's theme switch, but this one only repaints this diagram. */}
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            {dark
+              ? <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4" /></>
+              : <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" />}
+          </svg>
         </button>
       )}
       {zoomable && <button type="button" onClick={() => setZoomed(true)} title="Enlarge (or right-click the diagram)">Enlarge</button>}
