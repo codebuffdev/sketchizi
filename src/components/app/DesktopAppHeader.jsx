@@ -1252,8 +1252,6 @@ export default function DesktopAppHeader({
           activeQuickSaveAction={activeTabQuickSaveAction}
           activeRenameAction={activeTabRenameAction}
           activeDownloadAction={<CanvasTabDownload name={activeCanvasTabName} api={canvasApi} onDownload={onDownloadCanvas} onOpenExportStudio={onOpenExportStudio} />}
-          // Markdown has its own Notion button in the editor bar.
-          activeNotionAction={activeWorkspaceTab?.type !== "markdown" ? <NotionTabButton /> : null}
           activeMenu={
             <div className="canvas-tabs-active-menu-content">
               <div className="canvas-tabs-active-menu-heading">
@@ -1353,6 +1351,8 @@ export default function DesktopAppHeader({
           </span>
         )}
         <DeveloperModeTrigger onClick={() => { setOpenMenu(null); onBeforeOpenPanel?.(); onOpenByodbModal?.(); }} />
+        {/* Save to Notion works for every document tab (canvas, pages, frames, system design, thinking, markdown). */}
+        {!activeIsTodoTab && <NotionTabButton />}
         {!activeIsTodoTab && !activeIsThinkingTab && canvasApi && (
           <CanvasZoomControl
             api={canvasApi}

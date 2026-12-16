@@ -6,7 +6,7 @@ import { NOTION_PUBLISH_EVENT } from "./NotionTabButton.jsx";
 import { getWorkspaceTabMode } from "../workspace/WorkspaceModeIcon.jsx";
 
 /**
- * Hosts "Save to Notion" for every tab except Markdown (which has its own button and dialog) and Todo.
+ * Hosts the top-bar "Save to Notion" for every tab except Markdown (MarkdownTab answers the same event with its own dialog) and Todo.
  * `getTab` returns the active tab with its live scene, so what is published is what is on screen.
  */
 export default function NotionTabPublish({ tabId, getTab, isDarkTheme, storageMode }) {

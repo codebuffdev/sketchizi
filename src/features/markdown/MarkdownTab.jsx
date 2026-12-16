@@ -31,6 +31,7 @@ import { MD_FONT_DEFAULT, MD_FONT_MAX, MD_FONT_MIN, MD_FONT_PRESETS, clampFontSi
 import { applyInlineLink } from "./inlineEditing.js";
 import { markdownToNotion, markdownToNotionHtml } from "./notionExport.js";
 import NotionPublishDialog, { takePendingPublish } from "../notion/NotionPublishDialog.jsx";
+import { NOTION_PUBLISH_EVENT } from "../notion/NotionTabButton.jsx";
 import { takeNotionOAuthResult } from "../notion/NotionIntegrationSettings.jsx";
 import DiagramView from "../links/DiagramView.jsx";
 import { collectDiagramCodes, diagramHtml, hasPicture, isDiagramBlock } from "../links/diagramExport.js";
@@ -654,6 +655,12 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
     if (!pending) return null;
     return { resume: { jobId: pending.jobId || "", message: takeNotionOAuthResult(null) } };
   });
+  // The top bar's "Save to Notion" button announces itself with an event; this tab is the one on screen, so it answers.
+  useEffect(() => {
+    const open = () => setNotionDialog((current) => current || { resume: null });
+    window.addEventListener(NOTION_PUBLISH_EVENT, open);
+    return () => window.removeEventListener(NOTION_PUBLISH_EVENT, open);
+  }, []);
   const [colorMenu, setColorMenu] = useState(false);
   const [fontMenu, setFontMenu] = useState(false);
   const [sizeMenu, setSizeMenu] = useState(false);

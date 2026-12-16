@@ -1,0 +1,11 @@
+/* Top-bar "Save to Notion" glyph: the supplied artwork used as a mask, so it follows the button's text colour
+   (dark ink on light themes, light ink on dark themes, accent on hover) instead of being a fixed black bitmap. */
+.desktop-app-notion-trigger { flex: 0 0 auto; }
+.desktop-app-notion-glyph {
+  display: block;
+  width: 18px;
+  height: 18px;
+  background-color: currentColor;
+  -webkit-mask: url("/icons/save-to-notion.png") center / contain no-repeat;
+  mask: url("/icons/save-to-notion.png") center / contain no-repeat;
+}
