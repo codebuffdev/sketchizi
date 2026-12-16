@@ -17,6 +17,8 @@ import { useMoreTools } from "./features/navigation/useMoreTools";
 import { useSketchiziPreferences } from "./features/navigation/useSketchiziPreferences";
 import { sceneFromEmbedSvg } from "./features/links/embedToCanvas.js";
 import { countLiveElements, describeClosedAt, findClosedByOriginalId } from "./features/workspace/closedTabs.js";
+import { WELCOME_CATEGORIES, WELCOME_INTENTS, filterWelcomeGroups } from "./features/workspace/welcomeCatalog.js";
+import { getCommandPaletteShortcut, isCommandPaletteShortcut } from "./features/commands/platformShortcut.js";
 import { getInitialThemeMode } from "./features/navigation/themePreference.js";
 import { applyCanvasAppearance, getCanvasAppearanceFromBackground, getCanvasAppearanceRoughness } from "./features/navigation/canvasAppearance.js";
 import { useSketchiziEscape, useSketchiziCanvasDismissal } from "./features/navigation/useSketchiziEscape";
@@ -160,6 +162,10 @@ function App() {
     } catch { return { mode: "infinite", page: null, pageCount: 0 }; }
   });
   const [startupChooserOpen, setStartupChooserOpen] = useState(false);
+  // Welcome screen: category tab / intent chip and the search box filter the canvas cards.
+  const [welcomeCategory, setWelcomeCategory] = useState("all");
+  const [welcomeQuery, setWelcomeQuery] = useState("");
+  const welcomeSearchRef = useRef(null);
   const [byodbModalOpen, setByodbModalOpen] = useState(false);
   const { mode: activeStorageMode } = useStorageTarget();
   // Welcome screen docked Developer bar: re-derived on every render, so it updates the moment Developer Mode is entered.
@@ -2360,6 +2366,28 @@ function App() {
     setStartupChooserOpen(false);
   }, [startupChooserOpen, canvasTabsReady, canvasTabs.length]);
 
+  // Each time the welcome screen opens it starts unfiltered.
+  useEffect(() => {
+    if (!startupChooserOpen) return;
+    setWelcomeCategory("all");
+    setWelcomeQuery("");
+  }, [startupChooserOpen]);
+
+  // While the welcome screen is open, Ctrl/Cmd+K focuses its search box (the command palette has nothing to act on
+  // yet). Window capture runs before the palette's document listener; it is detached once a canvas is chosen.
+  useEffect(() => {
+    if (!startupChooserOpen) return undefined;
+    const onKeyDown = (event) => {
+      if (!isCommandPaletteShortcut(event) || !welcomeSearchRef.current) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      welcomeSearchRef.current.focus();
+      welcomeSearchRef.current.select();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [startupChooserOpen]);
+
   // "Start with" opened over an existing tab (e.g. from the Thinking Board) needs a way back that is not a new canvas.
   useEffect(() => {
     if (!startupChooserOpen || canvasTabs.length === 0) return undefined;
@@ -2805,27 +2833,87 @@ function App() {
                   {welcomeDev.badge && (
                     <span className="startup-canvas-dev-badge" role="status"><span className="startup-canvas-dev-dot is-pulsing" aria-hidden="true" />{welcomeDev.badge}</span>
                   )}
-                  <button type="button" className="startup-canvas-icon-btn" onClick={openDashboard} aria-label="Search saved files" title="Search saved files">
+                  <label className="startup-canvas-search">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg>
-                  </button>
+                    <input
+                      ref={welcomeSearchRef}
+                      type="search"
+                      value={welcomeQuery}
+                      onChange={(event) => setWelcomeQuery(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape" && welcomeQuery) {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          setWelcomeQuery("");
+                        } else if (event.key === "Enter") {
+                          // Enter opens the first matching canvas.
+                          const first = filterWelcomeGroups(STARTUP_CANVAS_CHOICES, { category: welcomeCategory, query: welcomeQuery })[0]?.choices[0];
+                          if (first) { event.preventDefault(); chooseStartupCanvas(first.mode); }
+                        }
+                      }}
+                      placeholder="Search canvas types, templates, or goals… (e.g., mindmap, flowchart, notes)"
+                      aria-label="Search canvas types, templates, or goals"
+                      autoComplete="off"
+                      spellCheck={false}
+                    />
+                    <kbd aria-hidden="true">{getCommandPaletteShortcut().label}</kbd>
+                  </label>
                 </div>
               </div>
               <div className="startup-canvas-heading">
-                <h2 id="startup-canvas-title">Start with</h2>
-                <p className="startup-canvas-lede">Pick a canvas to create something new, or continue where you left off.</p>
+                <h2 id="startup-canvas-title">Pick a canvas to create something new, or continue where you left off!</h2>
               </div>
             </div>
-            <div className="startup-canvas-options">
-              {STARTUP_CANVAS_CHOICES.map((choice) => (
-                <button key={choice.mode} type="button" className={`startup-canvas-option startup-canvas-option-${choice.accent}${choice.className ? ` ${choice.className}` : ""}`} onClick={() => chooseStartupCanvas(choice.mode)}>
-                  <span className="startup-canvas-option-icon"><svg viewBox="0 0 24 24" aria-hidden="true">{choice.icon}</svg></span>
-                  <span className="startup-canvas-option-label">{choice.label}</span>
-                  <span className="startup-canvas-option-desc">{choice.description}</span>
-                  <span className="startup-canvas-option-tag" aria-hidden="true">{choice.tag}</span>
-                  <svg className="startup-canvas-option-art" viewBox="0 0 100 84" aria-hidden="true" focusable="false">{choice.art}</svg>
+            <div className="startup-canvas-filters" role="toolbar" aria-label="Canvas categories">
+              {WELCOME_CATEGORIES.map((category) => (
+                <button key={category.id} type="button" className={`startup-canvas-filter${welcomeCategory === category.id ? " is-active" : ""}`} aria-pressed={welcomeCategory === category.id} onClick={() => setWelcomeCategory(category.id)}>
+                  {category.emoji && <span className="startup-canvas-filter-emoji" aria-hidden="true">{category.emoji}</span>}
+                  {category.label}
                 </button>
               ))}
             </div>
+            <div className="startup-canvas-intents">
+              <span className="startup-canvas-intents-label">What are you working on today?</span>
+              <div className="startup-canvas-intent-chips">
+                {WELCOME_INTENTS.map((intent) => (
+                  <button key={intent.category} type="button" className={`startup-canvas-intent startup-canvas-intent-${intent.category}${welcomeCategory === intent.category ? " is-active" : ""}`} aria-pressed={welcomeCategory === intent.category} onClick={() => setWelcomeCategory((current) => (current === intent.category ? "all" : intent.category))}>
+                    {intent.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {(() => {
+              const groups = filterWelcomeGroups(STARTUP_CANVAS_CHOICES, { category: welcomeCategory, query: welcomeQuery });
+              if (!groups.length) {
+                return (
+                  <div className="startup-canvas-empty" role="status">
+                    <strong>No canvas matches “{welcomeQuery.trim()}”.</strong>
+                    <button type="button" onClick={() => { setWelcomeQuery(""); setWelcomeCategory("all"); }}>Show all canvases</button>
+                  </div>
+                );
+              }
+              const filtered = welcomeCategory !== "all" || welcomeQuery.trim() !== "";
+              return (
+                <div className={`startup-canvas-groups${filtered ? " is-filtered" : ""}`}>
+                  {groups.map(({ group, choices }) => (
+                    <section key={group.id} className={`startup-canvas-group startup-canvas-group-${group.id}`} aria-labelledby={`startup-canvas-group-${group.id}`}>
+                      <h3 className="startup-canvas-subtitle startup-canvas-group-title" id={`startup-canvas-group-${group.id}`}>{group.title}</h3>
+                      <div className="startup-canvas-options" style={{ "--cards": choices.length }}>
+                        {choices.map((choice) => (
+                          <button key={choice.mode} type="button" className={`startup-canvas-option startup-canvas-option-${choice.accent}${choice.className ? ` ${choice.className}` : ""}`} onClick={() => chooseStartupCanvas(choice.mode)}>
+                            <span className="startup-canvas-option-icon"><svg viewBox="0 0 24 24" aria-hidden="true">{choice.icon}</svg></span>
+                            <span className="startup-canvas-option-label">{choice.label}</span>
+                            <span className="startup-canvas-option-desc">{choice.description}</span>
+                            <span className="startup-canvas-option-tag" aria-hidden="true">{choice.tag}</span>
+                            <svg className="startup-canvas-option-art" viewBox="0 0 100 84" aria-hidden="true" focusable="false">{choice.art}</svg>
+                          </button>
+                        ))}
+                      </div>
+                    </section>
+                  ))}
+                </div>
+              );
+            })()}
             {closedTabs.length > 0 && (
               <>
                 <h3 className="startup-canvas-subtitle">Local drafts · recently closed</h3>
@@ -2870,7 +2958,7 @@ function App() {
               <div className="startup-canvas-devbar-status">
                 <span className={`startup-canvas-dev-dot is-${welcomeDev.dot}`} aria-hidden="true" />
                 <span>Storage: <strong>{welcomeDev.storage}</strong></span>
-                <span className="startup-canvas-devbar-sep" aria-hidden="true">·</span>
+                <span className="startup-canvas-devbar-sep" aria-hidden="true" />
                 <span className="startup-canvas-devbar-tagline">{welcomeDev.tagline}</span>
               </div>
               <button type="button" className="startup-canvas-devbar-cta" onClick={() => setByodbModalOpen(true)}>

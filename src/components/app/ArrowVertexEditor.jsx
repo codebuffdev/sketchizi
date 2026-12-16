@@ -8,7 +8,6 @@ import {
   insertVertex,
   moveVertex,
   removeVertex,
-  segmentAngleDegrees,
   softSnapAngle,
 } from "../../features/canvas/arrowRouting.js";
 import {
@@ -134,8 +133,8 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
     } else {
       const anchor = drag.index === 0 ? points[1] : points[drag.index - 1];
       const angle = softSnapAngle(anchor, raw, { disabled: event.altKey || event.metaKey });
-      target = angle.point;
-      badge = { text: `${Math.round(angle.angle)}°`, snapped: angle.snapped };
+      target = angle.point; // the 15° snap still applies, but the angle is not shown
+      badge = null;
     }
     const next = moveVertex(points, drag.index, target);
     const binding = isEnd ? { [drag.index === 0 ? "start" : "end"]: snap || null } : null;
@@ -145,7 +144,7 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
       shape: snap?.shape || null,
       ports: snap ? getConnectionPorts(snap.shape) : [],
       snapPort: snap,
-      badge: { ...badge, x: client.x, y: client.y },
+      badge: badge ? { ...badge, x: client.x, y: client.y } : null,
     });
   }, [apiRef]);
 
@@ -234,6 +233,9 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
     liveAppState?.zenModeEnabled ? "zen" : "",
   ].join("|");
   useEffect(() => {
+    const tool = liveAppState?.activeTool?.type;
+    // Leaving the arrow / line tools (or changing selection) must not leave connection markers behind.
+    if (!dragRef.current && tool !== "arrow" && tool !== "line") { setHint((current) => (current ? null : current)); return; }
     setHint((current) => (current?.badge ? { ...current, badge: null } : current));
   }, [gestureResetKey]);
 
@@ -262,7 +264,9 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
       frame = 0;
       const api = apiRef?.current;
       const view = getView(api);
-      if (!api || !view || !latest || !isDrawingTool(view.state) || dragRef.current) return;
+      if (!api || !view || !latest || dragRef.current) return;
+      // Port dots, target outline and anchor ring belong to the arrow / line tools only.
+      if (!isDrawingTool(view.state)) { setHint((current) => (current ? null : current)); return; }
       const draft = view.state.multiElement || view.state.newElement;
       if (draft && LINEAR_TYPES.has(draft.type)) drawRef.current = { ...drawRef.current, id: draft.id, alt: isBypass(latest) };
       const raw = toScene(view, latest.clientX, latest.clientY);
@@ -279,12 +283,8 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
       } else if (snap) {
         const client = toClient(view, snap.point);
         badge = { text: snap.portSnapped ? "Port Snap" : "Edge Snap", snapped: true, x: client.x, y: client.y };
-      } else if (draft && LINEAR_TYPES.has(draft.type) && draft.points?.length >= 2) {
-        const points = getAbsolutePoints(draft);
-        const anchor = points[points.length - 2];
-        const angle = softSnapAngle(anchor, raw, { disabled: isBypass(latest) });
-        badge = { text: `${Math.round(segmentAngleDegrees(anchor, angle.point)) % 360}°`, snapped: angle.snapped, x: latest.clientX, y: latest.clientY };
       }
+      // No angle readout while drawing lines / arrows; only the Port / Edge snap label above is shown.
       // Without a snap, still preview the ports of the shape the cursor is approaching (~3x reach).
       const nearby = snap ? snap.shape : shapes.find((shape) => {
         const b = normalizeBounds(shape);
@@ -319,6 +319,7 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
       if (state?.multiElement || state?.newElement) return; // still drawing
       drawRef.current = { id: null, alt: false, stickyId: null };
       clearAngleHud(); // creation committed
+      setHint(null); // the connection is made: drop the port dots, outline and anchor ring
       const element = api.getSceneElements().find((el) => el.id === id);
       if (!element || element.isDeleted || !LINEAR_TYPES.has(element.type) || element.elbowed) return;
       const view = getView(api);
@@ -385,6 +386,8 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
   if (!view) return null;
   const { state } = view;
   const drawing = Boolean(state.multiElement || state.newElement);
+  // Connection markers are only valid during an arrow / line gesture or a handle drag.
+  const hintActive = Boolean(dragRef.current) || ["arrow", "line"].includes(state.activeTool?.type);
   const selectedIds = Object.keys(state.selectedElementIds || {}).filter((id) => state.selectedElementIds[id]);
   const element = selectedIds.length === 1 ? liveElements(api).find((el) => el.id === selectedIds[0]) : null;
   const editable = element && LINEAR_TYPES.has(element.type) && !element.elbowed && !element.locked &&
@@ -425,13 +428,13 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
           />
         );
       })}
-      {hint?.shape && <TargetOutline shape={hint.shape} view={view} />}
-      {hint?.ports?.map((port) => {
+      {hintActive && hint?.shape && <TargetOutline shape={hint.shape} view={view} />}
+      {hintActive && hint?.ports?.map((port) => {
         const c = toClient(view, port);
         const active = hint.snapPort?.portSnapped && hint.snapPort.shapeId === port.shapeId && hint.snapPort.side === port.side;
         return <span key={`${port.shapeId}-${port.side}`} className={`sk-arrow-port${active ? " is-active" : ""}`} style={{ left: c.x, top: c.y }} />;
       })}
-      {hint?.snapPort && (() => {
+      {hintActive && hint?.snapPort && (() => {
         const c = toClient(view, hint.snapPort.point);
         return <span className="sk-arrow-anchor-ring" style={{ left: c.x, top: c.y }} />;
       })()}

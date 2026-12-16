@@ -535,3 +535,215 @@
 }
 
 .app .startup-canvas-chooser .startup-canvas-options-open .startup-canvas-option-wide .startup-canvas-option-desc { font-size: 13.5px; }
+
+/* ==========================================================================
+   Welcome v4: search bar, category tabs, intent chips, grouped sections.
+   Grid of sections (12 columns): Brainstorm & Ideate | Design & Architecture
+   (2 cards each) on the first row, Planning & Tasks (1) | Writing &
+   Documentation (2) on the second, so every card has the same width per row.
+   ========================================================================== */
+.startup-canvas-chooser, .app[data-theme="dark"] .startup-canvas-chooser, .app[data-theme="light"] .startup-canvas-chooser { width: min(1160px, calc(100vw - 32px)); max-width: none; }
+.app[data-theme="dark"] .startup-canvas-chooser { background: #0e1015; border-color: rgb(255 255 255 / 8%); }
+.app .startup-canvas-chooser .startup-canvas-body { padding: 0 40px 32px; }
+
+/* ---- Top bar: brand | search, full-width divider ---- */
+.app .startup-canvas-chooser .startup-canvas-header { margin-bottom: 0; }
+.app .startup-canvas-chooser .startup-canvas-topbar {
+  margin: 0 -40px 40px; padding: 22px 40px; gap: 24px;
+  border-bottom: 1px solid rgb(255 255 255 / 7%);
+}
+.app.theme-light .startup-canvas-chooser .startup-canvas-topbar, .app[data-theme="light"] .startup-canvas-chooser .startup-canvas-topbar { border-bottom-color: #e6e8ec; }
+.app .startup-canvas-chooser .startup-canvas-topbar-actions { flex: 1; justify-content: flex-end; min-width: 0; }
+.startup-canvas-search {
+  display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; max-width: 540px; height: 42px; padding: 0 8px 0 14px;
+  border-radius: 12px; border: 1px solid rgb(255 255 255 / 11%); background: rgb(255 255 255 / 3%); color: #9aa3ae;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease; cursor: text;
+}
+.startup-canvas-search:focus-within { border-color: rgb(129 140 248 / 70%); background: rgb(255 255 255 / 5%); box-shadow: 0 0 0 3px rgb(129 140 248 / 18%); }
+.startup-canvas-search svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+/* The pill itself shows focus (:focus-within), so the field drops the app-wide focus ring. */
+.app .startup-canvas-chooser .startup-canvas-search input, .app .startup-canvas-chooser .startup-canvas-search input:focus, .app.canvas-first-header .startup-canvas-chooser .startup-canvas-search input:focus-visible {
+  -webkit-appearance: none; appearance: none; box-shadow: none; border: 0; border-radius: 0; outline: none; background: transparent;
+}
+.startup-canvas-search input {
+  flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: transparent;
+  color: #e5e7eb; font: 400 14px/1 system-ui, sans-serif; text-overflow: ellipsis;
+}
+.startup-canvas-search input::placeholder { color: #8a929c; }
+.startup-canvas-search input::-webkit-search-cancel-button { display: none; }
+.startup-canvas-search kbd {
+  flex: none; padding: 4px 7px; border-radius: 7px; border: 1px solid rgb(255 255 255 / 12%); background: rgb(255 255 255 / 5%);
+  color: #9aa3ae; font: 500 11.5px/1 system-ui, sans-serif;
+}
+.app.theme-light .startup-canvas-search, .app[data-theme="light"] .startup-canvas-search { border-color: #e3e6ea; background: #fff; color: #6b7280; }
+.app.theme-light .startup-canvas-search input, .app[data-theme="light"] .startup-canvas-search input { color: #1f252c; }
+.app.theme-light .startup-canvas-search kbd, .app[data-theme="light"] .startup-canvas-search kbd { border-color: #e3e6ea; background: #f6f7f9; color: #6b7280; }
+
+/* ---- Heading ---- */
+.app .startup-canvas-chooser .startup-canvas-header h2 { font: 700 26px/1.25 system-ui, sans-serif; letter-spacing: -.02em; color: #f3f4f6; }
+.app.theme-light .startup-canvas-chooser .startup-canvas-header h2, .app[data-theme="light"] .startup-canvas-chooser .startup-canvas-header h2 { color: #0f172a; }
+
+/* ---- Category tabs ---- */
+.startup-canvas-filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 28px 0 18px; }
+.startup-canvas-filter {
+  display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 15px; cursor: pointer;
+  border-radius: 12px; border: 1px solid rgb(255 255 255 / 10%); background: transparent; color: #c4c9d1;
+  font: 500 14.5px/1 system-ui, sans-serif; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.startup-canvas-filter:hover { border-color: rgb(255 255 255 / 20%); color: #f3f4f6; }
+.startup-canvas-filter:focus-visible { outline: 2px solid #818cf8; outline-offset: 2px; }
+.startup-canvas-filter.is-active { border-color: rgb(255 255 255 / 26%); background: rgb(255 255 255 / 8%); color: #fff; font-weight: 600; }
+.startup-canvas-filter-emoji { font-size: 15px; line-height: 1; }
+.app.theme-light .startup-canvas-filter, .app[data-theme="light"] .startup-canvas-filter { border-color: #e3e6ea; color: #4b5563; background: #fff; }
+.app.theme-light .startup-canvas-filter.is-active, .app[data-theme="light"] .startup-canvas-filter.is-active { border-color: #9aa3ae; background: #f1f2f5; color: #0f172a; }
+
+/* ---- "What are you working on today?" ---- */
+.startup-canvas-intents {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 14px 18px;
+  border-radius: 16px; border: 1px solid rgb(255 255 255 / 8%); background: rgb(255 255 255 / 2%);
+}
+.startup-canvas-intents-label { font: 500 15px/1.3 system-ui, sans-serif; color: #e5e7eb; }
+.startup-canvas-intent-chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.startup-canvas-intent {
+  --chip: 148 163 184; height: 32px; padding: 0 14px; cursor: pointer; border-radius: 999px;
+  border: 1px solid rgb(var(--chip) / 38%); background: rgb(var(--chip) / 12%); color: rgb(var(--chip));
+  font: 500 14px/1 system-ui, sans-serif; transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+.startup-canvas-intent-brainstorm { --chip: 167 139 250; }
+.startup-canvas-intent-planning { --chip: 251 191 36; }
+.startup-canvas-intent-architecture { --chip: 52 211 153; }
+.startup-canvas-intent-writing { --chip: 96 165 250; }
+.startup-canvas-intent:hover { background: rgb(var(--chip) / 20%); border-color: rgb(var(--chip) / 60%); }
+.startup-canvas-intent:focus-visible { outline: 2px solid rgb(var(--chip)); outline-offset: 2px; }
+.startup-canvas-intent.is-active { background: rgb(var(--chip) / 26%); border-color: rgb(var(--chip)); box-shadow: 0 0 0 3px rgb(var(--chip) / 14%); }
+.app.theme-light .startup-canvas-intents, .app[data-theme="light"] .startup-canvas-intents { border-color: #e6e8ec; background: #fff; }
+.app.theme-light .startup-canvas-intents-label, .app[data-theme="light"] .startup-canvas-intents-label { color: #1f252c; }
+.app.theme-light .startup-canvas-intent-brainstorm, .app[data-theme="light"] .startup-canvas-intent-brainstorm { --chip: 109 40 217; }
+.app.theme-light .startup-canvas-intent-planning, .app[data-theme="light"] .startup-canvas-intent-planning { --chip: 180 83 9; }
+.app.theme-light .startup-canvas-intent-architecture, .app[data-theme="light"] .startup-canvas-intent-architecture { --chip: 4 120 87; }
+.app.theme-light .startup-canvas-intent-writing, .app[data-theme="light"] .startup-canvas-intent-writing { --chip: 29 78 216; }
+
+/* ---- Sections ---- */
+.startup-canvas-groups { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 28px; margin-top: 8px; }
+.startup-canvas-group { min-width: 0; }
+.startup-canvas-group-brainstorm, .startup-canvas-group-architecture { grid-column: span 6; }
+.startup-canvas-group-planning { grid-column: span 4; }
+.startup-canvas-group-writing { grid-column: span 8; }
+.startup-canvas-groups.is-filtered > .startup-canvas-group { grid-column: 1 / -1; }
+.app .startup-canvas-chooser .startup-canvas-group-title { margin: 30px 0 14px; font: 600 13px/1.3 system-ui, sans-serif; letter-spacing: .14em; opacity: .72; }
+.app .startup-canvas-chooser .startup-canvas-group .startup-canvas-options { display: grid; grid-template-columns: repeat(var(--cards, 2), minmax(0, 1fr)); gap: 16px; }
+.app .startup-canvas-chooser .startup-canvas-groups.is-filtered .startup-canvas-group .startup-canvas-options { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+
+/* ---- Cards (first row: tall; second row: icon + title on one line) ---- */
+.app .startup-canvas-chooser .startup-canvas-group .startup-canvas-options > .startup-canvas-option {
+  grid-column: auto; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start;
+  min-height: 172px; padding: 20px 22px; gap: 0; text-align: left; border-radius: 18px; border-width: 1.5px;
+}
+.app .startup-canvas-chooser .startup-canvas-group .startup-canvas-option .startup-canvas-option-icon {
+  grid-row: auto; width: 42px; height: 42px; margin: 0 0 18px; border-radius: 12px;
+}
+.app .startup-canvas-chooser .startup-canvas-group .startup-canvas-option .startup-canvas-option-icon svg { width: 22px; height: 22px; }
+.app .startup-canvas-chooser .startup-canvas-group .startup-canvas-option .startup-canvas-option-label { align-self: auto; margin: 0 0 8px; font: 700 19px/1.2 system-ui, sans-serif; letter-spacing: -.015em; }
+.app .startup-canvas-chooser .startup-canvas-group .startup-canvas-option .startup-canvas-option-desc { align-self: auto; max-width: 23ch; font: 400 14px/1.5 system-ui, sans-serif; }
+.app .startup-canvas-chooser .startup-canvas-group .startup-canvas-option .startup-canvas-option-tag { top: 18px; right: 18px; padding: 4px 11px; font-size: 12.5px; }
+.app .startup-canvas-chooser .startup-canvas-group .startup-canvas-option > .startup-canvas-option-art {
+  display: block; top: auto; right: 14px; bottom: -4px; width: 78px; opacity: .9;
+}
+/* Text wraps before the art, as in the design */
+.app .startup-canvas-chooser .startup-canvas-group .startup-canvas-option .startup-canvas-option-desc { position: relative; z-index: 1; max-width: calc(100% - 64px); }
+
+.app .startup-canvas-chooser :is(.startup-canvas-group-planning, .startup-canvas-group-writing) .startup-canvas-options > .startup-canvas-option {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 14px;
+  align-items: center; min-height: 128px;
+}
+.app .startup-canvas-chooser :is(.startup-canvas-group-planning, .startup-canvas-group-writing) .startup-canvas-option .startup-canvas-option-label { padding-right: 116px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app .startup-canvas-chooser :is(.startup-canvas-group-planning, .startup-canvas-group-writing) .startup-canvas-option .startup-canvas-option-icon { margin: 0; }
+.app .startup-canvas-chooser :is(.startup-canvas-group-planning, .startup-canvas-group-writing) .startup-canvas-option .startup-canvas-option-label { margin: 0; }
+.app .startup-canvas-chooser :is(.startup-canvas-group-planning, .startup-canvas-group-writing) .startup-canvas-option .startup-canvas-option-desc { grid-column: 1 / -1; align-self: start; margin-top: 14px; max-width: calc(100% - 96px); }
+.app .startup-canvas-chooser :is(.startup-canvas-group-planning, .startup-canvas-group-writing) .startup-canvas-option > .startup-canvas-option-art { width: 92px; bottom: -4px; right: 22px; }
+
+/* Dark: deep tinted panels with an accent rim, as in the design */
+.app[data-theme="dark"] .startup-canvas-chooser .startup-canvas-group .startup-canvas-option {
+  border-color: rgb(var(--accent) / 34%);
+  background:
+    radial-gradient(70% 90% at 0% 0%, rgb(var(--accent) / 15%), transparent 70%),
+    radial-gradient(60% 80% at 100% 100%, rgb(var(--accent) / 12%), transparent 70%),
+    #12151b;
+}
+.app[data-theme="dark"] .startup-canvas-chooser .startup-canvas-group .startup-canvas-option:hover,
+.app[data-theme="dark"] .startup-canvas-chooser .startup-canvas-group .startup-canvas-option:focus-visible {
+  border-color: rgb(var(--accent) / 62%);
+  background:
+    radial-gradient(70% 90% at 0% 0%, rgb(var(--accent) / 22%), transparent 70%),
+    radial-gradient(60% 80% at 100% 100%, rgb(var(--accent) / 18%), transparent 70%),
+    #141820;
+  box-shadow: 0 16px 34px rgb(0 0 0 / 45%), 0 0 0 1px rgb(var(--accent) / 20%);
+}
+.app[data-theme="dark"] .startup-canvas-chooser .startup-canvas-group .startup-canvas-option .startup-canvas-option-tag { background: rgb(var(--accent) / 12%); border-color: rgb(var(--accent) / 40%); }
+.app[data-theme="dark"] .startup-canvas-chooser .startup-canvas-group .startup-canvas-option-desc { color: #b4bcc7; }
+.app[data-theme="dark"] .startup-canvas-chooser .startup-canvas-group .startup-canvas-option > .startup-canvas-option-art { fill: rgb(var(--accent) / 10%); stroke: rgb(var(--accent) / 90%); }
+
+/* ---- Empty search result ---- */
+.startup-canvas-empty {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 28px; padding: 22px;
+  border-radius: 16px; border: 1px dashed rgb(255 255 255 / 16%); color: #c4c9d1; font: 400 14px/1.4 system-ui, sans-serif;
+}
+.startup-canvas-empty button {
+  height: 34px; padding: 0 14px; border-radius: 10px; cursor: pointer; border: 1px solid rgb(255 255 255 / 14%);
+  background: rgb(255 255 255 / 5%); color: #e5e7eb; font: 500 13.5px/1 system-ui, sans-serif;
+}
+.app.theme-light .startup-canvas-empty, .app[data-theme="light"] .startup-canvas-empty { border-color: #cfd4da; color: #4b5563; }
+.app.theme-light .startup-canvas-empty button, .app[data-theme="light"] .startup-canvas-empty button { border-color: #d5d8dc; background: #fff; color: #1f252c; }
+
+/* ---- Existing-file row and footer, in the design's tones ---- */
+.app[data-theme="dark"] .startup-canvas-chooser .startup-canvas-options-open .startup-canvas-option-wide { background: #12151b; border-color: rgb(255 255 255 / 9%); min-height: 96px; padding: 16px 22px; }
+.app[data-theme="dark"] .startup-canvas-chooser .startup-canvas-options-open .startup-canvas-option-wide .startup-canvas-option-label { font-size: 19px; }
+.app .startup-canvas-chooser > .startup-canvas-body > .startup-canvas-subtitle { margin-top: 34px; font-size: 13px; letter-spacing: .14em; opacity: .72; }
+.app[data-theme="dark"] .startup-canvas-chooser .startup-canvas-devbar { background: #0e1015; border-top-color: rgb(255 255 255 / 7%); padding: 18px 40px; }
+.startup-canvas-chooser .startup-canvas-devbar-sep { display: inline-block; width: 1px; height: 16px; background: currentColor; opacity: .5; }
+
+/* ---- Responsive ---- */
+@media (max-width: 1023px) {
+  .startup-canvas-chooser, .app[data-theme="dark"] .startup-canvas-chooser, .app[data-theme="light"] .startup-canvas-chooser { width: min(760px, calc(100vw - 32px)); }
+  .app .startup-canvas-chooser .startup-canvas-body { padding: 0 24px 24px; }
+  .app .startup-canvas-chooser .startup-canvas-topbar { margin: 0 -24px 28px; padding: 18px 24px; }
+  .startup-canvas-groups > .startup-canvas-group { grid-column: 1 / -1; }
+  .app .startup-canvas-chooser .startup-canvas-group .startup-canvas-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app .startup-canvas-chooser .startup-canvas-group-title { margin-top: 24px; }
+  .app[data-theme="dark"] .startup-canvas-chooser .startup-canvas-devbar { padding: 14px 24px; }
+}
+@media (max-width: 720px) {
+  .app .startup-canvas-chooser .startup-canvas-topbar { flex-wrap: wrap; }
+  .app .startup-canvas-chooser .startup-canvas-topbar-actions { flex-basis: 100%; }
+  .startup-canvas-search { max-width: none; }
+  .startup-canvas-search kbd { display: none; }
+  .app .startup-canvas-chooser .startup-canvas-header h2 { font-size: 22px; }
+  .startup-canvas-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 22px -24px 14px; padding: 0 24px 2px; }
+  .startup-canvas-filters::-webkit-scrollbar { display: none; }
+  .startup-canvas-filter { flex: none; }
+}
+@media (max-width: 560px) {
+  .app .startup-canvas-chooser .startup-canvas-body { padding: 0 16px 18px; }
+  .app .startup-canvas-chooser .startup-canvas-topbar { margin: 0 -16px 22px; padding: 14px 16px; }
+  .startup-canvas-filters { margin: 18px -16px 12px; padding: 0 16px 2px; }
+  .app .startup-canvas-chooser .startup-canvas-group .startup-canvas-options,
+  .app .startup-canvas-chooser .startup-canvas-groups.is-filtered .startup-canvas-group .startup-canvas-options { grid-template-columns: 1fr; }
+  .app .startup-canvas-chooser .startup-canvas-group .startup-canvas-options > .startup-canvas-option { min-height: 0; padding-right: 22px; }
+  .app .startup-canvas-chooser .startup-canvas-group .startup-canvas-option .startup-canvas-option-desc { max-width: none; }
+  .app .startup-canvas-chooser .startup-canvas-group .startup-canvas-option > .startup-canvas-option-art { display: none; }
+  .startup-canvas-intents { padding: 12px 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .startup-canvas-search, .startup-canvas-filter, .startup-canvas-intent { transition: none; }
+}
+
+/* The global modal frame caps every dialog at 960px; the welcome screen's two-row section grid needs the design's width on desktop. */
+@media (min-width: 1024px) {
+  :root .app .startup-canvas-backdrop > .startup-canvas-chooser[role="dialog"] { max-width: calc(100vw - 32px); }
+}
+/* The app-wide focus ring is !important; inside the pill the ring is drawn by .startup-canvas-search:focus-within instead. */
+.app .startup-canvas-chooser .startup-canvas-search input:focus-visible { outline: none !important; box-shadow: none !important; }
+/* Cards in a row share one height, and the search pill takes the room the design gives it. */
+.startup-canvas-groups > .startup-canvas-group { display: flex; flex-direction: column; }
+.app .startup-canvas-chooser .startup-canvas-groups > .startup-canvas-group > .startup-canvas-options { flex: 1; }
+.app .startup-canvas-chooser .startup-canvas-search { max-width: 640px; }
