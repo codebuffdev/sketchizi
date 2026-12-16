@@ -1,3 +1,8 @@
+# Only Sketchizi itself may put its pages in a frame (blocks clickjacking from other sites).
+/*
+  Content-Security-Policy: frame-ancestors 'self'
+  X-Frame-Options: SAMEORIGIN
+
 # Keep account-specific, administrative, and user-submitted pages out of search indexes.
 /feedback*
   X-Robots-Tag: noindex, nofollow

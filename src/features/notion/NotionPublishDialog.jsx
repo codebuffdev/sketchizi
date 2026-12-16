@@ -45,7 +45,6 @@ function writePrefs(prefs) {
 
 const FormatIcon = {
   image: <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="1.5" /><circle cx="7.25" cy="8" r="1.4" /><path d="m3 14 4.25-3.75 3 2.5 2.75-2.25L17 13.5" /></svg>,
-  live: <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d="M8.5 11.5a3 3 0 0 0 4.24 0l2.5-2.5a3 3 0 0 0-4.24-4.24l-.75.75" /><path d="M11.5 8.5a3 3 0 0 0-4.24 0l-2.5 2.5a3 3 0 0 0 4.24 4.24l.75-.75" /></svg>,
   blocks: <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d="M5.5 2.75h6.25L15.5 6.5v10a.75.75 0 0 1-.75.75h-9.25a.75.75 0 0 1-.75-.75v-13a.75.75 0 0 1 .75-.75Z" /><path d="M11.5 2.75V6.5h4M7.5 10h5M7.5 12.75h5M7.5 15.25h3" /></svg>,
 };
 const PropIcon = {
@@ -186,7 +185,9 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
       ? extractDataImages(markdown).map((img, i) => ({ ...img, key: `img-${i + 1}`, label: img.alt ? `Picture “${img.alt}”` : `Picture ${i + 1}` }))
       : [];
     const initial = new Set(candidates.filter((c) => c.defaultSelected).map((c) => c.key));
-    setCapture({ kind, markdown, notes: content?.notes || [], candidates, images, capturedAt: new Date() });
+    // A canvas tab with nothing drawn yields no pictures and no text; say so instead of offering to save a blank page.
+    const empty = Boolean(content) && !candidates.length && !markdown.trim() && !(content.notes || []).length;
+    setCapture({ kind, markdown, notes: content?.notes || [], candidates, images, empty, capturedAt: new Date() });
     setFormat((current) => current || (kind === "canvas" ? "image" : "blocks"));
     setSelected(initial);
     setExports(new Map());
@@ -210,11 +211,14 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
     return [
       { id: "image", label: "High-Res Image Embed", note: "Embed static visual canvas snapshot",
         available: kind === "canvas", reason: kind === "canvas" ? "" : "Available for canvases" },
-      { id: "live", label: "Live Interactive Embed", note: "Live updating canvas block in Notion", available: false, reason: "Coming soon" },
       { id: "blocks", label: "Export as Notion Page Blocks", note: kind === "canvas" ? "Convert canvas notes to Notion blocks" : "Convert markdown to Notion blocks",
         available: kind !== "canvas" || (capture?.notes?.length || 0) > 0, reason: "This canvas has no text notes" },
     ];
   }, [capture]);
+
+  // Only formats that can actually be used are offered, and the picker disappears when there is no real choice
+  // (a plain Markdown document can only be exported as page blocks).
+  const visibleFormats = formats.filter((f) => f.available);
 
   // Pictures go out with the image format, and with a Markdown document (its embedded diagrams stay in place).
   const usesPictures = capture && (capture.kind === "markdown" || (capture.kind === "canvas" && format === "image"));
@@ -347,7 +351,7 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
 
   const destinationReady = (destination.mode === "target" && destination.target) || ((destination.mode === "create" || destination.mode === "existing") && destination.page);
   const formatReady = formats.find((f) => f.id === format)?.available;
-  const canSave = capture && destinationReady && formatReady && !report.pending && (report.oversized.length === 0 || acceptOversized) && !busy;
+  const canSave = capture && !capture.empty && destinationReady && formatReady && !report.pending && (report.oversized.length === 0 || acceptOversized) && !busy;
   const destinationHint = destination.mode === "target" ? "Updates the Sketchizi section of this linked page. Anything else on the page stays as it is."
     : destination.mode === "existing" && destination.page ? `Adds a Sketchizi section to the end of “${destination.page.title || "Untitled"}”. Its content is kept.`
     : destination.mode === "create" && destination.page ? `Creates a new page inside “${destination.page.title || "Untitled"}”.`
@@ -398,19 +402,22 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
     body = (
       <>
         {message && <div className={`nsv-alert is-${message.kind === "ok" ? "ok" : "error"}`}>{message.text}</div>}
+        {capture?.empty && <div className="nsv-alert is-error" role="alert">This canvas is empty, so there is nothing to save yet. Draw or write something on it, then open Save to Notion again.</div>}
 
-        <div className="nsv-formats" role="radiogroup" aria-label="Format">
-          {formats.map((f) => (
+        {visibleFormats.length > 1 && (
+        <div className="nsv-formats" role="radiogroup" aria-label="Format" style={{ "--nsv-cols": visibleFormats.length }}>
+          {visibleFormats.map((f) => (
             <label key={f.id} className={`nsv-format${format === f.id ? " is-selected" : ""}${f.available ? "" : " is-disabled"}`} title={f.available ? "" : f.reason}>
               <input type="radio" name="nsv-format" value={f.id} checked={format === f.id} disabled={!f.available} onChange={() => setFormat(f.id)} />
               <span className="nsv-format-icon">{FormatIcon[f.id]}</span>
               <span className="nsv-format-text">
                 <span className="nsv-format-label">{f.label}</span>
-                <span className="nsv-format-note">{f.id === "live" && !f.available && <em className="nsv-soon">Soon</em>}{f.available || f.id === "live" ? f.note : f.reason}</span>
+                <span className="nsv-format-note">{f.available ? f.note : f.reason}</span>
               </span>
             </label>
           ))}
         </div>
+        )}
 
         <section className="nsv-field">
           <h3 className="nsv-label">Save Destination</h3>

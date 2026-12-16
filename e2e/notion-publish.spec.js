@@ -71,7 +71,7 @@ test("Save to Notion: create a page inside a chosen page and see progress", asyn
   await expect(dialog.getByText(/Connected to Workspace: Acme/)).toBeVisible();
   // A Markdown document goes out as Notion blocks; the image format is for canvases.
   await expect(dialog.getByRole("radio", { name: /Export as Notion Page Blocks/ })).toBeChecked();
-  await expect(dialog.getByRole("radio", { name: /Live Interactive Embed/ })).toBeDisabled();
+  await expect(dialog.getByText(/Live Interactive Embed/)).toHaveCount(0);
 
   const save = dialog.getByRole("button", { name: "Save to Notion" });
   await expect(save).toBeDisabled();

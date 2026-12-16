@@ -63,7 +63,7 @@
 .nsv-textbtn:hover { color: var(--nsv-ink); text-decoration-color: currentColor; }
 
 /* Format: three option cards in one tray, the chosen one lifted like a Notion segmented control. */
-.nsv-formats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 3px; border-radius: 10px; background: var(--nsv-soft); box-shadow: inset 0 0 0 1px var(--nsv-line); }
+.nsv-formats { display: grid; grid-template-columns: repeat(var(--nsv-cols, 3), minmax(0, 1fr)); gap: 2px; padding: 3px; border-radius: 10px; background: var(--nsv-soft); box-shadow: inset 0 0 0 1px var(--nsv-line); }
 .nsv-format { position: relative; display: flex; gap: 8px; padding: 9px 10px; border-radius: 8px; cursor: pointer; transition: background-color .12s, box-shadow .12s; }
 .nsv-format input { position: absolute; opacity: 0; pointer-events: none; }
 .nsv-format:hover:not(.is-disabled):not(.is-selected) { background: var(--nsv-hover); }
@@ -75,7 +75,6 @@
 .nsv-format-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .nsv-format-label { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; line-height: 1.25; color: var(--nsv-strong); }
 .nsv-format-note { font-size: 11.5px; line-height: 1.35; color: var(--nsv-muted); }
-.nsv-soon { display: inline-block; margin-right: 5px; vertical-align: 1px; font-style: normal; font-size: 10px; font-weight: 600; padding: 0 5px; border-radius: 4px; background: var(--nsv-hover); color: var(--nsv-muted); line-height: 16px; }
 
 /* Destination: breadcrumb on top, search row below, one bordered box like Notion's "Move to". */
 .nsv-dest { position: relative; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--nsv-line-strong); background: var(--nsv-bg); }
@@ -92,7 +91,17 @@
 .nsv-dest-search { display: flex; align-items: center; gap: 8px; padding: 0 6px 0 10px; height: 38px; border-top: 1px solid var(--nsv-line); }
 .nsv-dest-search-icon { display: inline-flex; color: var(--nsv-faint); }
 .nsv-dest-search input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; outline: none; font-size: 14px; }
-.nsv-dest-search input::placeholder { color: var(--nsv-faint); }
+.nsv-dest-search input::placeholder { color: var(--nsv-faint); transition: color .15s ease; }
+/* The global focus ring boxed the field inside its own row. The row itself carries focus instead:
+   a soft tint, a brighter icon and a thin accent line along the bottom edge. */
+.nsv-dest-search { position: relative; border-radius: 0 0 8px 8px; transition: background-color .15s ease; }
+.nsv-dest-search::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 2px; border-radius: 2px; background: var(--nsv-blue); transform: scaleX(0); transform-origin: left; transition: transform .2s ease; pointer-events: none; }
+.nsv-dest-search:focus-within { background: var(--nsv-hover); }
+.nsv-dest-search:focus-within::after { transform: scaleX(1); }
+.nsv-dest-search:focus-within .nsv-dest-search-icon { color: var(--nsv-blue); }
+.nsv-dest-search input:focus::placeholder { color: var(--nsv-muted); }
+.nsv-panel .nsv-dest-search input:focus, .nsv-panel .nsv-dest-search input:focus-visible { outline: none; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .nsv-dest-search, .nsv-dest-search::after { transition: none; } }
 .nsv-dest-search input::-webkit-search-cancel-button { display: none; }
 .nsv-dest-create { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--nsv-ink); font-size: 13.5px; font-weight: 500; cursor: pointer; white-space: nowrap; }
 .nsv-dest-create:hover { background: var(--nsv-hover); }
