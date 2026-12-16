@@ -2187,6 +2187,13 @@ function App() {
       const pick = diagramPickRef.current;
       diagramPickRef.current = null;
       if (action.type === "link" && pick) pick(buildLinkAddress(action.tabId, action.part?.kind === "el" ? action.part : null));
+      else if (action.type === "create" && pick) {
+        // No canvas to embed yet: make one in the background so the document stays open, embed it, and say where it is.
+        const id = createCanvasTab({ name: action.name || undefined, type: "canvas", activate: false });
+        if (!id) return;
+        pick(buildLinkAddress(id));
+        showToast(`Created ${action.name ? `“${action.name}”` : "a new canvas"} and embedded it. Open it from the diagram to draw.`, "success");
+      }
       return;
     }
 

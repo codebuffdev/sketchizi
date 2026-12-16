@@ -481,7 +481,7 @@ export function useWorkspaceTabs({
     persistCanvasTabs(canvasTabsRef.current.map((tab) => tab.id === tabId ? { ...tab, todoTabActive: false } : tab));
   }, [persistCanvasTabs, switchCanvasTab]);
 
-  const createCanvasTab = useCallback(({ name: requestedName, type: requestedType = "canvas" } = {}) => {
+  const createCanvasTab = useCallback(({ name: requestedName, type: requestedType = "canvas", activate = true } = {}) => {
     const currentSnapshot = apiRef.current
       ? captureCanvasTabSnapshot()
       : (canvasTabsRef.current.find((tab) => tab.id === activeCanvasIdRef.current)?.snapshot || null);
@@ -522,7 +522,7 @@ export function useWorkspaceTabs({
     };
     const nextTabs = [...currentTabs, nextTab];
     persistCanvasTabs(nextTabs);
-    switchCanvasTab(id);
+    if (activate) switchCanvasTab(id); // activate:false adds the tab in the background (e.g. a diagram embedded from a document)
     return id; // callers that want to link to the new tab need its id
   }, [apiRef, captureCanvasTabSnapshot, persistCanvasTabs, switchCanvasTab]);
 

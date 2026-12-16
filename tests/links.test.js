@@ -127,7 +127,9 @@ test("canvas-only picker (for diagram embeds) lists canvas tabs and frames, not 
     { id: "f", name: "Login flow", snapshot: { elements: [{ id: "fr", type: "frame", name: "Overview" }] } },
   ];
   const all = buildPickerResults(tabs, "", { canvasOnly: true }).flat.map((r) => r.label);
-  assert.deepEqual(all, ["Login flow"]);
+  assert.deepEqual(all, ["Login flow", "+ New canvas"]); // a diagram can always be created on the spot
+  assert.deepEqual(buildPickerResults([], "", { canvasOnly: true }).flat.map((r) => r.action.type), ["create"]);
+  assert.equal(buildPickerResults(tabs, "Rate", { canvasOnly: true }).flat.at(-1).label, "+ New canvas called “Rate”…");
   assert.deepEqual(buildPickerResults(tabs, "over", { canvasOnly: true }).flat.map((r) => r.hint), ["Frame", "Create"]);
 });
 

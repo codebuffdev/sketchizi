@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useExclusiveTabPanel } from "./tabPanelExclusive.js";
 import { createPortal } from "react-dom";
 import { getTabDisplayName, getTabLabel } from "../../features/workspace/tabLabel.js";
 import { describeTabSync, getTabStatusClass } from "../../features/workspace/tabCloudState.js";
@@ -179,6 +180,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
   const tabs = useMemo(() => (storedTabs || []).map((tab) => { const name = getTabLabel(tab); return name === tab.name ? tab : { ...tab, name }; }), [storedTabs]);
   const [overflowOpen, setOverflowOpen] = useState(false);
   const [activeMenuOpen, setActiveMenuOpen] = useState(false);
+  useExclusiveTabPanel("canvas-options", activeMenuOpen, () => setActiveMenuOpen(false)); // never open together with the activity history panel
   const [closedMenuOpen, setClosedMenuOpen] = useState(false);
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
   const [tabMenuId, setTabMenuId] = useState(null);

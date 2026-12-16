@@ -131,6 +131,9 @@ function DiagramEmbedBlock({ block, ops }) {
   );
 }
 
+const TODAY_TOKEN = /(^|\s)@today$/i;
+const formatToday = () => new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+
 const SLASH_ITEMS = [
   ...BLOCK_TYPES,
   ...CALLOUT_SLASH,
@@ -703,6 +706,8 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const pendingFocus = useRef(null);
   const activeIdRef = useRef(null);
   const slashRef = useRef(null);
+  const slashMenuRef = useRef(null);
+  const slashKeyNavRef = useRef(false); // true when the highlight moved by keyboard (hover must not scroll the list)
   const allSelRef = useRef(false);
   const imageDialogRef = useRef(null);
   const dragRef = useRef(null); // id of the block being dragged by its grip
@@ -899,6 +904,12 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   ops.onMd = (id, md, el) => {
     const cur = find(id);
     if (!cur) return;
+    // "@today" (any case) typed as its own word becomes today's date, e.g. "December 16, 2026".
+    if (TODAY_TOKEN.test(md) && TODAY_TOKEN.test(el.textContent.replace(/\u200b/g, "").replace(/\u00a0/g, " "))) {
+      apply(replaceBlock(blocksRef.current, id, { md: md.replace(TODAY_TOKEN, `$1${formatToday()}`) }), { focus: { key: id, pos: "end" }, record: "type" });
+      setSlash(null);
+      return;
+    }
     if (cur.type === "paragraph") {
       const shortcut = detectBlockShortcut(el.textContent);
       if (shortcut) { setSlash(null); convertTo(id, shortcut, { md: "" }); return; }
@@ -940,6 +951,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
       if ((e.key === "ArrowDown" || e.key === "ArrowUp") && items.length) {
         e.preventDefault();
         const d = e.key === "ArrowDown" ? 1 : -1;
+        slashKeyNavRef.current = true;
         setSlash((s) => s && { ...s, index: (s.index + d + items.length) % items.length });
         return;
       }
@@ -1368,6 +1380,14 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
       document.removeEventListener("selectionchange", onSelection);
     };
   }, [active, live]);
+
+  /* ---- keep the keyboard-highlighted "/" item inside the scrollable list ---- */
+  const slashIndex = slash?.index;
+  useLayoutEffect(() => {
+    if (!slashKeyNavRef.current) return;
+    slashKeyNavRef.current = false;
+    slashMenuRef.current?.querySelector("button.is-on")?.scrollIntoView({ block: "nearest" });
+  }, [slashIndex]);
 
   /* ---- Escape always closes the "/" menu, wherever focus is ---- */
   const slashOpen = Boolean(slash);
@@ -2037,7 +2057,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
       )}
 
       {slash && items.length > 0 && (
-        <div className="mdt-slash" role="listbox" aria-label="Insert block" onMouseDown={keepSelection} style={{ left: Math.max(8, Math.min(slash.x, window.innerWidth - 268)), top: Math.min(slash.y, window.innerHeight - 320) }}>
+        <div ref={slashMenuRef} className="mdt-slash" role="listbox" aria-label="Insert block" onMouseDown={keepSelection} style={{ left: Math.max(8, Math.min(slash.x, window.innerWidth - 268)), top: Math.min(slash.y, window.innerHeight - 320) }}>
           {items.map((item, i) => (
             <button key={item.id} type="button" role="option" aria-selected={i === slash.index} className={i === slash.index ? "is-on" : ""} onMouseDown={(e) => { e.preventDefault(); chooseSlash(item); }} onMouseEnter={() => setSlash((s) => s && { ...s, index: i })}>
               <span>{item.label}</span><kbd>{item.hint}</kbd>
@@ -2060,6 +2080,8 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
         <>
           <button type="button" className={`sk-zen-pill sk-zen-tool${zenOutlineOpen ? " is-on" : ""}`} onClick={() => setZenOutlineOpen((v) => !v)} title="Outline" aria-label="Toggle outline" aria-pressed={zenOutlineOpen} data-testid="markdown-zen-outline-toggle"><Icon size={16}>{ICONS.outline}</Icon></button>
           {mode === "edit" && <button type="button" className={`sk-zen-pill sk-zen-tool${zenMinimapOpen ? " is-on" : ""}`} onClick={() => setZenMinimapOpen((v) => !v)} title="Minimap" aria-label="Toggle minimap" aria-pressed={zenMinimapOpen} data-testid="markdown-zen-minimap-toggle"><Icon size={16}>{ICONS.minimap}</Icon></button>}
+          {/* The top bar is hidden in focus mode, so Save to Notion stays reachable from the dock. */}
+          <button type="button" className="sk-zen-pill sk-zen-tool" onClick={() => setNotionDialog((current) => current || { resume: null })} title="Save to Notion" aria-label="Save to Notion" data-testid="markdown-zen-save-to-notion"><span className="desktop-app-notion-glyph" aria-hidden="true" /></button>
         </>,
         zenToolsSlot,
       )}

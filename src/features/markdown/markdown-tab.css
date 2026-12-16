@@ -577,7 +577,7 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 .mdt-float-swatches .mdt-swatch:hover { border-color: var(--mdt-accent); }
 
 /* "/" menu: keep it from looking like a white OS list on dark */
-.mdt-slash { scrollbar-width: thin; scrollbar-color: var(--mdt-border-strong) transparent; }
+.mdt-slash { scrollbar-width: thin; scrollbar-color: var(--mdt-border-strong) transparent; scroll-padding: 4px; }
 
 /* Focus mode (toggled from the bar): the page gets the whole window */
 .app.is-zen-mode .mdt-root { --mdt-top: 14px; }

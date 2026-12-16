@@ -61,8 +61,12 @@ export function buildPickerResults(tabs, query, { limitPerTab = 6, canvasOnly = 
     if (rows.length) sections.push({ title: `Inside ${tab.name || "Untitled"}`, rows: rows.slice(0, limitPerTab) });
   }
 
-  if (needle && !list.some((t) => String(t.name ?? "").trim().toLowerCase() === needle)) {
-    sections.push({ title: "", rows: [{ id: "create", label: `+ New tab called “${String(query).trim()}”…`, hint: "Create", action: { type: "create", name: String(query).trim() } }] });
+  if (canvasOnly && !needle) {
+    // Embedding a diagram: with no canvas yet (or none that fits) you can still make one right here.
+    sections.push({ title: "", rows: [{ id: "create", label: "+ New canvas", hint: "Create", action: { type: "create", name: "" } }] });
+  } else if (needle && !list.some((t) => String(t.name ?? "").trim().toLowerCase() === needle)) {
+    const label = canvasOnly ? `+ New canvas called “${String(query).trim()}”…` : `+ New tab called “${String(query).trim()}”…`;
+    sections.push({ title: "", rows: [{ id: "create", label, hint: "Create", action: { type: "create", name: String(query).trim() } }] });
   }
   return { sections, flat: sections.flatMap((s) => s.rows) };
 }
