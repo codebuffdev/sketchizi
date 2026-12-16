@@ -59,7 +59,7 @@
     "test:workspace-hooks": "node --import ./tests/register-sync-test-loader.mjs --test tests/workspace-hooks-render.test.js tests/cloud-document-safety.test.js tests/stability-tab-creation.test.js tests/stability-tab-persistence.test.js tests/closed-tab-recovery.test.js tests/last-tab-close.test.js",
     "test:studio-roundtrip": "node --test tests/studio-roundtrip-kubernetes.test.js tests/studio-roundtrip-compose.test.js tests/studio-yaml-error-handling.test.js",
     "test:icons": "node --test tests/icon-catalog.test.js tests/ui-icons.test.js tests/icon-panel-utils.test.js tests/icon-library-layout.test.js tests/icon-library-compact.test.js tests/icon-library-toast-layout.test.js",
-    "test:notion": "node --test tests/notion-status-display.test.js tests/notion-snapshot.test.js tests/notion-gateway.test.js tests/notion-client.test.js tests/notion-ui.test.js tests/markdown-notion-export.test.js tests/notion-ui-polish.test.js tests/notion-tab-content.test.js tests/notion-no-auto-open.test.js",
+    "test:notion": "node --test tests/notion-live.test.js tests/notion-status-display.test.js tests/notion-snapshot.test.js tests/notion-gateway.test.js tests/notion-client.test.js tests/notion-ui.test.js tests/markdown-notion-export.test.js tests/notion-ui-polish.test.js tests/notion-tab-content.test.js tests/notion-no-auto-open.test.js",
     "test:markdown-export": "node --test tests/markdown-export.test.js tests/export-studio-system-design.test.js",
     "test:image-import": "node --test tests/image-import.test.js",
     "test:container-auto-expand": "node --test tests/container-auto-expand.test.js",

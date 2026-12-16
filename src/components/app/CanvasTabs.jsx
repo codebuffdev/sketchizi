@@ -784,6 +784,29 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
                     <span className="canvas-tabs-create-option-copy"><strong>{option.title}</strong><small>{option.subtitle}</small></span>
                   </button>
                 ))}
+                <button type="button" role="menuitem" tabIndex={-1}
+                  className="canvas-tabs-create-option canvas-tabs-create-option--notion"
+                  onClick={() => { setCreateMenuOpen(false); onCreate?.({ type: "notion-open", mode: "markdown" }); }}
+                  onKeyDown={(event) => {
+                    const items = Array.from(createMenuRef.current?.querySelectorAll("[role='menuitem']") || []);
+                    const currentIndex = items.indexOf(event.currentTarget);
+                    let nextIndex = null;
+                    if (event.key === "ArrowDown") nextIndex = (currentIndex + 1) % items.length;
+                    else if (event.key === "ArrowUp") nextIndex = (currentIndex - 1 + items.length) % items.length;
+                    else if (event.key === "Home") nextIndex = 0;
+                    else if (event.key === "End") nextIndex = items.length - 1;
+                    if (nextIndex !== null) {
+                      event.preventDefault();
+                      items.forEach((item, itemIndex) => { item.tabIndex = itemIndex === nextIndex ? 0 : -1; });
+                      items[nextIndex]?.focus();
+                    }
+                  }}>
+                  <svg className="canvas-tabs-create-option-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="3.5" y="3.5" width="17" height="17" rx="3.5" />
+                    <path d="M8.5 16.5v-9l7 9v-9" />
+                  </svg>
+                  <span className="canvas-tabs-create-option-copy"><strong>Open from Notion</strong><small>Edit a Notion page here; changes sync both ways</small></span>
+                </button>
               </div>
             )}
           </div>

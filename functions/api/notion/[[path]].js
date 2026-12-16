@@ -96,7 +96,8 @@ export async function onRequest({ request, env }) {
   if (cookieHeader) headers.set("cookie", cookieHeader);
   headers.set("x-request-id", requestId);
 
-  const uploads = request.method === "POST" && (targetPath === "/api/notion/assets" || targetPath === "/api/notion/snapshots");
+  // Uploads and live-document syncs (which may write many blocks at Notion's rate limit) get more time.
+  const uploads = request.method === "POST" && (targetPath === "/api/notion/assets" || targetPath === "/api/notion/snapshots" || targetPath === "/api/notion/live/sync");
   try {
     const init = { method: request.method, headers, redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(uploads ? 60000 : 30000) };
     if (mutating && request.body) {

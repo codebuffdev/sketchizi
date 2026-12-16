@@ -664,7 +664,7 @@ const isNativeField = (el) => el instanceof Element && (el.tagName === "INPUT" |
 /** Where focus should land when entering a block from above (start) or below (end). Tables are focused cell by cell. */
 const entryKey = (b, atEnd) => (b.type === "table" ? `${b.id}:${atEnd ? b.rows.length - 1 : -1}:0` : b.id);
 
-function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStatus = null, doc: docProp, active = true, isDarkTheme = true, storageLabel = "This device", storageMode = "local", onChange, isZen = false, onToggleZen = null, aiOpen = false, onToggleAi = null }) {
+function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStatus = null, doc: docProp, active = true, isDarkTheme = true, storageLabel = "This device", storageMode = "local", onChange, isZen = false, onToggleZen = null, aiOpen = false, onToggleAi = null, externalUpdate = null, topBanner = null }) {
   // Embedded pictures are long data: URLs; the Source view shows short tokens for them (see markdownImages.js).
   const imgStore = useRef(new Map()).current;
   const [init] = useState(() => {
@@ -789,6 +789,25 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
     if (focus) pendingFocus.current = focus;
     queueSave(blocksToMarkdown(list));
   }, [queueSave]);
+
+  // Text that arrives from outside the editor (a live Notion page that changed in Notion). `apply` receives the
+  // editor's latest text, including typing not saved yet, and returns the text to show (or null to keep it).
+  // The change is undoable and saved at once; `onApplied` learns the text as the editor stores it.
+  // An update addressed to this tab is applied once, also when it arrived while the tab was not on screen.
+  const externalNonceRef = useRef(null);
+  useEffect(() => {
+    if (!externalUpdate || externalUpdate.nonce === externalNonceRef.current) return;
+    if (externalUpdate.tabId && externalUpdate.tabId !== tabId) return;
+    externalNonceRef.current = externalUpdate.nonce;
+    if (timerRef.current) { window.clearTimeout(timerRef.current); timerRef.current = null; }
+    const latest = docRef.current.text;
+    const next = externalUpdate.apply?.(latest);
+    if (typeof next !== "string" || next === latest) { externalUpdate.onApplied?.(latest, false); return; }
+    apply(blocksFromMarkdown(next), { record: "struct" });
+    setSourceText(collapseDataImages(docRef.current.text, imgStore));
+    flushSave();
+    externalUpdate.onApplied?.(docRef.current.text, true);
+  }, [externalUpdate, tabId, apply, flushSave, imgStore]);
 
   useEffect(() => {
     const request = pendingFocus.current;
@@ -2035,6 +2054,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
 
   return (
     <div ref={mdtRootRef} className={`mdt-root ${isDarkTheme ? "is-dark" : "is-light"}${showMinimap && mode === "edit" ? " has-minimap" : ""}`} data-typing-font={typingFont || undefined} style={fontSize === MD_FONT_DEFAULT ? undefined : { "--mdt-fs": `${fontSize}px` }} data-testid="markdown-tab" aria-label="Markdown page">
+      {topBanner}
       <div className="mdt-body">
         {showOutline && (
           <nav className="mdt-outline" aria-label="Document outline">

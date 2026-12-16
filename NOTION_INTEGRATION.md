@@ -15,6 +15,13 @@ contract, environment variables, Notion OAuth setup and deployment are documente
   same dialog with content from `notionTabContent.js`: one picture per canvas, page or frame; System Design cards as an
   architecture diagram; a Thinking Board as its text outline.
 
+- **New tab (+) → Open from Notion**: `NotionOpenDialog.jsx` opens a Notion page as a Markdown tab that stays in sync
+  with Notion (two-way). The tab keeps `tab.notionLive` (page id, base, last synced text). `useNotionLiveSync` in
+  `NotionLiveBar.jsx` saves edits a moment after typing stops, polls Notion every 15 s while the tab is visible and has
+  nothing unsaved, and shows the bar above the editor (synced / unsaved / saving / conflict with Keep mine or Keep
+  Notion's / reconnect, Open in Notion, auto-save switch, Stop syncing). Merging happens on the backend; see
+  “Live documents” in the backend's `NOTION_INTEGRATION.md`.
+
 ## Files
 
 | File | Role |
@@ -31,6 +38,9 @@ contract, environment variables, Notion OAuth setup and deployment are documente
 | `NotionPublishProgress.jsx` | Job polling, retry, resume, recreate section, reconnect |
 | `NotionPublishedDestinations.jsx`, `NotionPublishingHistory.jsx` | Linked pages (Open, Update, History, Remove link) and history |
 | `NotionConnectionStatus.jsx`, `NotionDialogShell.jsx`, `notion.css` | Shared UI |
+| `notionLive.js` | Live documents: tab state, unsaved-change check, sync request, re-applying typing done during a sync |
+| `NotionLiveBar.jsx`, `notion-live.css` | `useNotionLiveSync` (auto-save, polling, conflicts) and the bar above a live tab |
+| `NotionOpenDialog.jsx` | Open from Notion: page picker or pasted link |
 
 Small edits elsewhere:
 
@@ -39,6 +49,9 @@ Small edits elsewhere:
   document is deleted.
 - `useWorkspaceTabs.js`: archives Notion links when a closed tab is permanently removed.
 - `AuthenticationControl.jsx`: adds the Integrations → Notion entry.
+- `MarkdownTab.jsx`: `externalUpdate` (text pushed from Notion, applied once, undoable) and `topBanner` props.
+- `CanvasTabs.jsx`: “Open from Notion” in the new-tab menu. `useWorkspaceTabs.js`: `createCanvasTab({ markdownText, extra })`
+  and `updateNotionLive`.
 - `public/service-worker.js`: `/api/notion` bypasses the service worker, like `/api/auth` and `/api/workspace`.
 
 ## Tests

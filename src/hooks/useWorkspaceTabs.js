@@ -273,6 +273,18 @@ export function useWorkspaceTabs({
     persistCanvasTabs(canvasTabsRef.current.map((tab) => tab.id === tabId ? { ...tab, markdownDoc } : tab));
   }, [persistCanvasTabs]);
 
+  // Live Notion documents keep their sync state on the tab (`tab.notionLive`), next to the Markdown text.
+  // `name` follows a rename made in Notion (the page title is the tab name).
+  const updateNotionLive = useCallback((tabId, update, { name } = {}) => {
+    persistCanvasTabs(canvasTabsRef.current.map((tab) => {
+      if (tab.id !== tabId) return tab;
+      const next = typeof update === "function" ? update(tab.notionLive || null) : update;
+      const renamed = typeof name === "string" && name.trim() ? { name: name.trim().slice(0, 120) } : {};
+      if (next === null) { const { notionLive: _removed, ...rest } = tab; return { ...rest, ...renamed }; }
+      return { ...tab, ...renamed, notionLive: next };
+    }));
+  }, [persistCanvasTabs]);
+
   const persistActiveCanvasSnapshot = useCallback((elements, appState) => {
     if (!canvasTabsRestoredRef.current) return;
     const snapshot = captureCanvasTabSnapshot(elements, appState);
@@ -481,7 +493,7 @@ export function useWorkspaceTabs({
     persistCanvasTabs(canvasTabsRef.current.map((tab) => tab.id === tabId ? { ...tab, todoTabActive: false } : tab));
   }, [persistCanvasTabs, switchCanvasTab]);
 
-  const createCanvasTab = useCallback(({ name: requestedName, type: requestedType = "canvas", activate = true, gridSetup = true } = {}) => {
+  const createCanvasTab = useCallback(({ name: requestedName, type: requestedType = "canvas", activate = true, gridSetup = true, markdownText, extra } = {}) => {
     const currentSnapshot = apiRef.current
       ? captureCanvasTabSnapshot()
       : (canvasTabsRef.current.find((tab) => tab.id === activeCanvasIdRef.current)?.snapshot || null);
@@ -511,7 +523,9 @@ export function useWorkspaceTabs({
       ...createTabDates(), todoItems: [], todoTabOpen: false, todoTabActive: false, dirty: false,
       // A blank Infinity canvas asks which background grid it should use the first time it is shown.
       ...(requestedMode === "infinity" && gridSetup ? { gridSetupPending: true } : {}),
-      ...(isMarkdownTab ? { markdownDoc: createMarkdownDoc({ title: requestedName || `Markdown ${nextMarkdownNumber}` }) } : {}),
+      ...(isMarkdownTab ? { markdownDoc: createMarkdownDoc({ title: requestedName || `Markdown ${nextMarkdownNumber}`, ...(typeof markdownText === "string" ? { text: markdownText } : {}) }) } : {}),
+      // Extra tab fields set at creation, e.g. `notionLive` for a document opened from Notion (see features/notion/notionLive.js).
+      ...(extra && typeof extra === "object" ? extra : {}),
       ...(isThinkingTab ? { thinkingBoard: createThinkingBoard({ title: requestedName || `Thinking Board ${nextThinkingNumber}` }) } : {}),
       snapshot: isPagesTab ? createDefaultPagesSnapshot(apiRef.current) : {
         elements: framesScaffold?.elements || [],
@@ -1264,6 +1278,7 @@ export function useWorkspaceTabs({
     updateCanvasTodoItems,
     updateThinkingBoard,
     updateMarkdownDoc,
+    updateNotionLive,
     persistActiveCanvasSnapshot,
     switchCanvasTab,
     selectWorkspaceTab,

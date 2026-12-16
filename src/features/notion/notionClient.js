@@ -65,6 +65,10 @@ export const notionClient = {
   history: ({ documentId, targetId, limit = 20 } = {}) =>
     request(`/history?limit=${limit}${documentId ? `&documentId=${enc(documentId)}` : ""}${targetId ? `&targetId=${enc(targetId)}` : ""}`),
   archiveDocument: (documentId) => request("/documents/archive", { method: "POST", body: { documentId } }),
+  /* Live documents ("Open from Notion"): read a page as Markdown, poll its revision, merge and write back. */
+  livePage: (pageId, signal) => request(`/live/page?pageId=${enc(pageId)}`, { signal }),
+  liveRevision: (pageId, signal) => request(`/live/revision?pageId=${enc(pageId)}`, { signal }),
+  liveSync: (body, signal) => request("/live/sync", { method: "POST", body, signal }),
 };
 
 /* ------------------------------------------------------------------ remembered publications (this browser) */

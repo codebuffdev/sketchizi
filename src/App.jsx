@@ -33,6 +33,9 @@ import { getWorkspaceTabMode } from "./features/workspace/WorkspaceModeIcon.jsx"
 import ThinkingBoard from "./features/thinking/ThinkingBoard.jsx";
 import MarkdownTab from "./features/markdown/MarkdownTab.jsx";
 import NotionTabPublish from "./features/notion/NotionTabPublish.jsx";
+import NotionOpenDialog from "./features/notion/NotionOpenDialog.jsx";
+import { useNotionLiveSync } from "./features/notion/NotionLiveBar.jsx";
+import { findLiveTab } from "./features/notion/notionLive.js";
 import FrameNavigator from "./features/frames/FrameNavigator.jsx";
 import { useCollaboration } from "./features/collaboration/useCollaboration";
 import { useFileManager } from "./features/files/useFileManager";
@@ -560,6 +563,7 @@ function App() {
     updateCanvasTodoItems,
     updateThinkingBoard,
     updateMarkdownDoc,
+    updateNotionLive,
     persistActiveCanvasSnapshot,
     switchCanvasTab,
     selectWorkspaceTab,
@@ -2133,6 +2137,19 @@ function App() {
     : null;
   const isMarkdownTabActive = Boolean(activeMarkdownTab);
 
+  /* ---- Open from Notion: a Markdown tab that stays in sync with a Notion page ---- */
+  const [notionOpenDialog, setNotionOpenDialog] = useState(false);
+  const notionLive = useNotionLiveSync({ tab: activeMarkdownTab, active: isMarkdownTabActive && !startupChooserOpen, onUpdateLive: updateNotionLive });
+  const openNotionPageInTab = useCallback(({ title, markdown, notionLive: live }) => {
+    const existing = findLiveTab(canvasTabsRef.current, live.pageId);
+    if (existing) { selectWorkspaceTab(existing.id); showToast(`“${existing.name}” is already open.`); return; }
+    createCanvasTab({ name: title, type: "markdown", markdownText: markdown, extra: { notionLive: live } });
+  }, [canvasTabsRef, createCanvasTab, selectWorkspaceTab, showToast]);
+  const createCanvasTabOrOpenNotion = useCallback((options) => {
+    if (options?.type === "notion-open") { setNotionOpenDialog(true); return null; }
+    return createCanvasTab(options);
+  }, [createCanvasTab]);
+
   /* ---- links between tabs ("Link to…", click-through, backlinks) ---- */
   // The active Markdown editor keeps unsaved text in its own state, so the picker reads that instead of the saved copy.
   const linkPickerTabs = useMemo(() => {
@@ -2634,7 +2651,7 @@ function App() {
         canvasDateDisabled={!collaborationCanEdit}
         onSelectCanvasTab={selectWorkspaceTab}
         onCloseTodoTab={closeTodoTab}
-        onCreateCanvasTab={createCanvasTab}
+        onCreateCanvasTab={createCanvasTabOrOpenNotion}
         onReorderCanvasTabs={reorderCanvasTabs}
         onTogglePinCanvasTab={togglePinCanvasTab}
         tabSwitcher={tabSwitcher}
@@ -2809,11 +2826,16 @@ function App() {
               storageLabel={activeStorageMode === "custom_postgres" ? "Postgres" : activeStorageMode === "cloud" ? "Cloud" : "This device"}
               storageMode={activeStorageMode}
               onChange={(doc) => updateMarkdownDoc(activeMarkdownTab.id, doc)}
+              externalUpdate={notionLive.externalUpdate}
+              topBanner={notionLive.banner}
               isZen={isZenMode}
               onToggleZen={toggleZenMode}
               aiOpen={aiAskOpen}
               onToggleAi={toggleAiAsk}
             />
+          )}
+          {notionOpenDialog && (
+            <NotionOpenDialog isDarkTheme={isDarkTheme} onClose={() => setNotionOpenDialog(false)} onOpened={openNotionPageInTab} />
           )}
           {activeWorkspaceTabId.startsWith("todo:") && (
             <>

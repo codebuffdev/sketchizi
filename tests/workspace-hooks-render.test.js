@@ -149,7 +149,7 @@ test("useWorkspaceTabs exposes every tab and workspace operation App renders", (
     "updateCanvasTodoItems", "persistActiveCanvasSnapshot", "switchCanvasTab", "selectWorkspaceTab", "setActiveCanvasTabType", "createCanvasTab",
     "reopenClosedTab", "deleteClosedTab", "clearClosedTabs", "performCloseCanvasTab", "closeCanvasTab",
     "saveAndCloseTab", "reorderCanvasTabs", "openDashboard", "openWorkspaceDiagram", "createWorkspaceChapter",
-    "updateThinkingBoard", "updateMarkdownDoc", "togglePinCanvasTab",
+    "updateThinkingBoard", "updateMarkdownDoc", "updateNotionLive", "togglePinCanvasTab",
   ];
   for (const key of expected) assert.equal(typeof tabs[key], "function", key);
   assert.equal(Object.keys(tabs).length, expected.length, "no unexpected exports");
