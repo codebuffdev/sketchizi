@@ -2984,6 +2984,7 @@ function App() {
         open={linkPickerOpen}
         tabs={linkPickerTabs}
         mode={linkPickerMode}
+        isDarkTheme={isDarkTheme}
         onClose={() => setLinkPickerOpen(false)}
         onPick={pickLinkTarget}
       />

@@ -1,23 +1,46 @@
-.link-picker-backdrop { position: fixed; inset: 0; z-index: 9000; display: flex; align-items: flex-start; justify-content: center; padding-top: 12vh; background: rgba(8, 10, 14, 0.55); backdrop-filter: blur(3px); }
-.link-picker { width: min(640px, calc(100vw - 32px)); max-height: 70vh; display: flex; flex-direction: column; border-radius: 18px; border: 1px solid #2a2f45; background: #121620; color: #e6e8f0; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5); overflow: hidden; font: 14px/1.4 system-ui, sans-serif; }
-.link-picker-head { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid #222740; }
-.link-picker-title { color: #9aa4f5; font-size: 16px; white-space: nowrap; }
-.link-picker-input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: inherit; font-size: 16px; }
-.link-picker-input::placeholder { color: #6b7290; }
-.link-picker-esc { color: #7c84a3; font-size: 12px; white-space: nowrap; }
-.link-picker-list { overflow-y: auto; padding: 6px 8px 10px; }
-.link-picker-section { padding: 12px 12px 4px; color: #7c84a3; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
-.link-picker-row { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 16px; padding: 9px 12px; border: 0; border-radius: 10px; background: transparent; color: inherit; text-align: left; cursor: pointer; font: inherit; }
-.link-picker-row[data-active="true"] { background: #212545; }
-.link-picker-row.is-create { color: #8c94b3; }
-.link-picker-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.link-picker-hint { color: #8c94b3; font-size: 12px; white-space: nowrap; }
-.link-picker-empty { padding: 20px; color: #8c94b3; text-align: center; }
-@media (prefers-color-scheme: light) {
-  .link-picker { background: #fff; color: #1d2130; border-color: #d9dcea; }
-  .link-picker-head { border-color: #e6e8f2; }
-  .link-picker-row[data-active="true"] { background: #eceefc; }
+/* Link / embed picker. Colours are tokens on .link-picker; the backdrop's data-theme (from the app theme, not the OS) flips them. */
+.link-picker-backdrop { position: fixed; inset: 0; z-index: 9000; display: flex; align-items: flex-start; justify-content: center; padding-top: 14vh; background: rgba(6, 8, 14, 0.5); backdrop-filter: blur(4px); }
+.link-picker-backdrop[data-theme="light"] { background: rgba(28, 32, 51, 0.24); }
+.link-picker {
+  --lp-bg: #141824; --lp-fg: #e8eaf3; --lp-muted: #8b93b0; --lp-line: #232943; --lp-hover: #1a1f35; --lp-active: #202649;
+  --lp-accent: #99a4ff; --lp-accent-soft: rgba(153, 164, 255, 0.14); --lp-key: #1c2138; --lp-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
+  width: min(580px, calc(100vw - 32px)); max-height: min(520px, 72vh); display: flex; flex-direction: column; overflow: hidden;
+  border-radius: 16px; border: 1px solid var(--lp-line); background: var(--lp-bg); color: var(--lp-fg); box-shadow: var(--lp-shadow), 0 0 0 1px rgba(255, 255, 255, 0.02) inset;
+  font: 14px/1.4 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; animation: lp-in 0.14s ease-out;
 }
+.link-picker-backdrop[data-theme="light"] .link-picker {
+  --lp-bg: #ffffff; --lp-fg: #1c2033; --lp-muted: #646b86; --lp-line: #e6e8f2; --lp-hover: #f5f6fc; --lp-active: #eceefc;
+  --lp-accent: #4350d6; --lp-accent-soft: rgba(67, 80, 214, 0.1); --lp-key: #f1f2f8; --lp-shadow: 0 28px 80px rgba(28, 32, 60, 0.22);
+}
+@keyframes lp-in { from { opacity: 0; transform: translateY(6px) scale(0.985); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .link-picker { animation: none; } }
+
+.link-picker-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--lp-line); }
+.link-picker-search-icon { flex: none; color: var(--lp-muted); }
+.link-picker .link-picker-input, .link-picker .link-picker-input:focus, .link-picker .link-picker-input:focus-visible { flex: 1; min-width: 0; padding: 0; background: transparent; border: 0; border-radius: 0; outline: 0; box-shadow: none; color: inherit; font: 500 16px/1.3 inherit; }
+.link-picker-input::placeholder { color: var(--lp-muted); font-weight: 400; }
+.link-picker-mode { flex: none; padding: 3px 10px; border-radius: 999px; background: var(--lp-accent-soft); color: var(--lp-accent); font-size: 12px; font-weight: 600; white-space: nowrap; }
+
+.link-picker-list { overflow-y: auto; padding: 6px; scrollbar-width: thin; scrollbar-color: var(--lp-line) transparent; }
+.link-picker-section { padding: 10px 10px 4px; color: var(--lp-muted); font-size: 12px; font-weight: 600; }
+.link-picker-group.is-actions { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--lp-line); }
+.link-picker-group.is-actions:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.link-picker-row { position: relative; display: flex; width: 100%; align-items: center; gap: 12px; padding: 7px 10px; border: 0; border-radius: 10px; background: transparent; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.link-picker-row[data-active="true"] { background: var(--lp-active); }
+.link-picker-row[data-active="true"]::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 3px; background: var(--lp-accent); }
+.link-picker-icon { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--lp-key); color: var(--lp-muted); }
+.link-picker-row[data-active="true"] .link-picker-icon { background: var(--lp-accent-soft); color: var(--lp-accent); }
+.link-picker-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.link-picker-hint { flex: none; color: var(--lp-muted); font-size: 12px; white-space: nowrap; }
+.link-picker-enter, .link-picker-foot kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--lp-line); background: var(--lp-key); color: var(--lp-muted); font: 600 11px/1 inherit; }
+.link-picker-row.is-create { color: var(--lp-accent); }
+.link-picker-row.is-create .link-picker-label { font-weight: 600; }
+.link-picker-row.is-create .link-picker-icon { background: var(--lp-accent-soft); color: var(--lp-accent); }
+.link-picker-empty { padding: 18px 12px 12px; color: var(--lp-muted); text-align: center; }
+
+.link-picker-foot { display: flex; gap: 18px; padding: 9px 16px; border-top: 1px solid var(--lp-line); color: var(--lp-muted); font-size: 12px; }
+.link-picker-foot span { display: inline-flex; align-items: center; gap: 5px; }
+.link-picker-foot kbd { min-width: 20px; height: 20px; }
 
 /* Links between tabs, inside the Markdown editor */
 a[href^="sketchizi://"] { color: #9aa4f5; background: rgba(120, 130, 240, 0.12); border: 1px solid rgba(120, 130, 240, 0.28); border-radius: 6px; padding: 0 6px; text-decoration: none; cursor: pointer; }
