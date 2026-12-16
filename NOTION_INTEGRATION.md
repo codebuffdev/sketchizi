@@ -40,7 +40,7 @@ contract, environment variables, Notion OAuth setup and deployment are documente
 | `NotionConnectionStatus.jsx`, `NotionDialogShell.jsx`, `notion.css` | Shared UI |
 | `notionLive.js` | Live documents: tab state, unsaved-change check, sync request, re-applying typing done during a sync |
 | `NotionLiveBar.jsx`, `notion-live.css` | `useNotionLiveSync` (auto-save, polling, conflicts) and the bar above a live tab |
-| `NotionOpenDialog.jsx` | Open from Notion: page picker or pasted link |
+| `NotionOpenDialog.jsx`, `notion-open.css`, `notionOpenModel.js` | Open from Notion picker: search or paste a link, filters (All Recent, Favorites = pages pinned in this browser, Pages, Databases = database rows, Shared with Me = every page shared with the connection), recently opened, keyboard navigation |
 
 Small edits elsewhere:
 

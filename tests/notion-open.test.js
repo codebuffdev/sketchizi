@@ -1,0 +1,58 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { register } from "node:module";
+import { buildSections, isNotionLink, shortAgo, whenText } from "../src/features/notion/notionOpenModel.js";
+
+const NOW = Date.parse("2026-12-17T12:00:00Z");
+const page = (id, extra = {}) => ({ id, title: `Page ${id}`, parent: { type: "workspace" }, lastEditedTime: "2026-12-17T10:00:00Z", ...extra });
+
+test("links and ids are recognised as Notion links; search text is not", () => {
+  assert.ok(isNotionLink("https://www.notion.so/acme/Plan-1f2e3d4c5b6a47898abcdef012345678"));
+  assert.ok(isNotionLink("1f2e3d4c5b6a47898abcdef012345678"));
+  assert.ok(!isNotionLink("rate limiter"));
+});
+
+test("times read like the design: 2h ago, 1d ago, Oct 12", () => {
+  assert.equal(shortAgo("2026-12-17T10:00:00Z", NOW), "2h ago");
+  assert.equal(shortAgo("2026-12-16T12:00:00Z", NOW), "1d ago");
+  assert.equal(shortAgo("2026-10-12T12:00:00Z", NOW), "Oct 12");
+  assert.equal(whenText({ when: "2026-12-14T12:00:00Z", whenLabel: "Opened" }, NOW), "Opened 3d ago");
+});
+
+test("All Recent shows pinned, then opened here, then edited in Notion, each page once", () => {
+  const pinned = [{ id: "p1", title: "Pinned", path: ["Eng"] }];
+  const opened = [{ id: "o1", title: "Opened", path: [], openedAt: "2026-12-15T12:00:00Z" }, { id: "p1", title: "Pinned", path: [] }];
+  const server = { recentDestinations: [page("o1")], recentlyEdited: [page("e1"), page("p1")] };
+  const sections = buildSections({ filter: "recent", query: "", pinned, opened, server });
+  assert.deepEqual(sections.map((s) => s.title), ["Pinned & Favorites", "Recently opened", "Recently edited in Notion"]);
+  assert.deepEqual(sections.map((s) => s.rows.map((r) => r.page.id)), [["p1"], ["o1"], ["e1"]]);
+  assert.equal(sections[0].rows[0].pinned, true);
+});
+
+test("Pages and Databases split ordinary pages from database rows", () => {
+  const all = [page("a"), page("b", { isDatabaseRow: true, parent: { type: "database_id" } })];
+  const base = { query: "", pinned: [], opened: [], server: null, all };
+  assert.deepEqual(buildSections({ ...base, filter: "pages" })[0].rows.map((r) => r.page.id), ["a"]);
+  assert.deepEqual(buildSections({ ...base, filter: "databases" })[0].rows.map((r) => r.page.id), ["b"]);
+  assert.equal(buildSections({ ...base, filter: "shared" })[0].rows.length, 2);
+  assert.deepEqual(buildSections({ ...base, filter: "favorites" }), []);
+});
+
+test("the picker renders the design: header, account, search, chips, sections, Open on the highlighted row", async () => {
+  register("./fixtures/notion-jsx-loader.mjs", import.meta.url);
+  const React = (await import("react")).default;
+  const { renderToString } = await import("react-dom/server");
+  const { NotionOpenView } = await import("../src/features/notion/NotionOpenDialog.jsx");
+  const sections = buildSections({ filter: "recent", query: "", pinned: [{ id: "p1", title: "Rate Limiter System Design", path: ["Engineering", "Architecture"], isDatabaseRow: true }], opened: [], server: { recentlyEdited: [page("e1")] } });
+  const noop = () => {};
+  const html = renderToString(React.createElement(NotionOpenView, {
+    status: { configured: true, connected: true, workspaceName: "Personal Workspace" }, query: "", filter: "recent", sections, selectedKey: "p1",
+    openingKey: "", loading: false, error: "", notice: null, onQuery: noop, onFilter: noop, onSelect: noop, onOpen: noop, onOpenLink: noop,
+    onTogglePin: noop, onRefresh: noop, onClose: noop,
+  })).replace(/<!-- -->/g, "");
+  for (const text of ["Open from Notion", "Personal Workspace", "Connected", "Open Link", "All Recent", "Favorites", "Shared with Me",
+    "Pinned &amp; Favorites", "Recently edited in Notion", "Engineering &gt; Architecture", "Database", "Enter to Open", "Esc to Close"]) {
+    assert.ok(html.includes(text), text);
+  }
+  assert.equal((html.match(/class="nop-open"/g) || []).length, 1, "Open shows on the highlighted row only");
+});
