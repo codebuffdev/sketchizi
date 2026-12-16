@@ -2512,6 +2512,13 @@ function App() {
     apiRef.current?.updateScene?.({ appState: { zenModeEnabled: isZenMode } });
   }, [isZenMode, activeCanvasId]);
 
+  // A stable object, so the canvas does not see a "new" page context on every App render.
+  const activeCanvasPageMode = (canvasTabsReady ? getWorkspaceTabMode(canvasTabs.find((tab) => tab.id === activeCanvasId)) : canvasPageContext.mode) === "pages" ? "pages" : "infinite";
+  const activeCanvasPageContext = useMemo(
+    () => ({ ...canvasPageContext, mode: activeCanvasPageMode }),
+    [canvasPageContext, activeCanvasPageMode],
+  );
+
   if (!sketchReady) {
     return (
       <div className={isDarkTheme ? "app theme-dark" : "app theme-light"}>
@@ -2707,7 +2714,7 @@ function App() {
             nativeMenuOpen={nativeMenuOpen}
             savedSketch={savedSketch}
             isDarkTheme={isDarkTheme}
-            pageContext={{ ...canvasPageContext, mode: (canvasTabsReady ? getWorkspaceTabMode(canvasTabs.find(tab => tab.id === activeCanvasId)) : canvasPageContext.mode) === "pages" ? "pages" : "infinite" }}
+            pageContext={activeCanvasPageContext}
             key={activeCanvasId}
             canvasId={activeCanvasId}
             onToolStyleChange={toolStyles.recordToolStyle}

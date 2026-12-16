@@ -178,7 +178,16 @@ export default function SketchiziCanvas({
   }, [selectedElements]);
 
 
+  // The grid painter reads its inputs through a ref so its identity never changes. It used to be a
+  // useCallback over savedSketch / pageContext / grid settings, and App passes a fresh pageContext
+  // object on every render. Each App render (selecting the element you are about to drag is one)
+  // therefore re-ran the gesture effect below mid-drag: its cleanup cleared drawingPointerRef, which
+  // switched the per-frame canvasRevision bump back on, and it removed and re-inserted the grid
+  // layer. The whole canvas and every overlay then re-rendered and re-measured on every pointer move.
+  const gridPaintInputsRef = useRef(null);
+  gridPaintInputsRef.current = { savedSketch, gridEnabled, gridStyle, pageContext };
   const paintWorkspaceGrid = useCallback(() => {
+    const { savedSketch, gridEnabled, gridStyle, pageContext } = gridPaintInputsRef.current;
     const root = canvasRootRef.current;
     const node = spotlightNodeRef.current;
     if (!root || !node?.isConnected) return;
@@ -250,7 +259,11 @@ export default function SketchiziCanvas({
     node.style.setProperty("--sk-grid-focus-top", `${focus.top}px`);
     node.style.setProperty("--sk-grid-focus-width", `${focus.width}px`);
     node.style.setProperty("--sk-grid-focus-height", `${focus.height}px`);
-  }, [apiRef, savedSketch, gridEnabled, gridStyle, pageContext]);
+  }, [apiRef]);
+  // Grid settings, the loaded sketch and the page mode only need a repaint, never a re-attach.
+  const pageMode = pageContext?.mode;
+  const pageId = pageContext?.page?.id;
+  useEffect(() => { paintWorkspaceGrid(); }, [paintWorkspaceGrid, savedSketch, gridEnabled, gridStyle, pageMode, pageId]);
 
   useEffect(() => {
     const root = canvasRootRef.current;

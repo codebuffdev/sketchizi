@@ -11,9 +11,11 @@ export default function TextSizeIndicator({
   selectedElements = [],
   canvasRevision = 0,
 }) {
-  const [, setTick] = useState(0);
+  const [tick, setTick] = useState(0);
 
-  // Re-render smoothly while user is dragging, resizing, or panning
+  // Follow the element while the user drags, resizes or pans. The canvas deliberately does not publish a new
+  // canvasRevision for every pointer sample of a gesture, so this layer keeps its own once-per-frame tick.
+  // Plain hovering (no button held) moves nothing, so it never re-renders this layer.
   useEffect(() => {
     const root = canvasRootRef?.current;
     if (!root) return undefined;
@@ -27,7 +29,7 @@ export default function TextSizeIndicator({
       });
     };
 
-    const handlePointerMove = () => schedule();
+    const handlePointerMove = (event) => { if (event.buttons) schedule(); };
     const handleWheel = () => schedule();
 
     window.addEventListener("pointermove", handlePointerMove, { passive: true });
@@ -155,7 +157,7 @@ export default function TextSizeIndicator({
         title: measurement.title,
       };
     });
-  }, [apiRef, canvasRootRef, selectedElements, canvasRevision]);
+  }, [apiRef, canvasRootRef, selectedElements, canvasRevision, tick]);
 
   if (indicators.length === 0) return null;
 

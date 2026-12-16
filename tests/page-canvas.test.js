@@ -209,5 +209,8 @@ test('Pages tabs are routed by tab identity and repaired before the Pages worksp
  assert.match(pages, /pageMaskForRender = fallbackPage \? fallbackPageMask : pageMask/);
  assert.match(pages, /const livePages = api\?\.getSceneElementsIncludingDeleted\?\.\(\) \|\| \[\]/);
  assert.match(app, /workspaceMode=\{canvasTabsReady \? getWorkspaceTabMode/);
- assert.match(app, /pageContext=\{\{ \.\.\.canvasPageContext, mode: \(canvasTabsReady/);
+ // The canvas page mode still follows the tab identity; the object is memoised so it keeps one identity per mode.
+ assert.match(app, /const activeCanvasPageMode = \(canvasTabsReady \? getWorkspaceTabMode/);
+ assert.match(app, /\(\) => \(\{ \.\.\.canvasPageContext, mode: activeCanvasPageMode \}\)/);
+ assert.match(app, /pageContext=\{activeCanvasPageContext\}/);
 });

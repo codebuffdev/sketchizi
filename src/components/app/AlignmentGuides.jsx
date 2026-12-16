@@ -309,12 +309,16 @@ export default function AlignmentGuides({ canvasRootRef, apiRef, canEdit, viewMo
       ))}
     </svg>
   ) : null;
+  // Guides come and go many times during one drag. Mounting them straight under the canvas root made every
+  // appearance a document-level change: the app's :has() rules restyled <html>/<body> and the document-wide
+  // menu / popover observers re-scanned the page. A permanent, box-less wrapper keeps that churn local to it,
+  // and data-canvas-churn tells those observers it can never hold a menu.
   return (
-    <>
+    <div className="sketchizi-guides-layer" data-canvas-churn="" aria-hidden="true" style={{ display: "contents" }}>
       {dragSvg}
       {spacing && <SpacingOverlay spacing={spacing} overlay={overlay} />}
       {placement && <PlacementRuler placement={placement} overlay={overlay} />}
-    </>
+    </div>
   );
 }
 
