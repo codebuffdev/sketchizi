@@ -35,7 +35,9 @@ import MarkdownTab from "./features/markdown/MarkdownTab.jsx";
 import NotionTabPublish from "./features/notion/NotionTabPublish.jsx";
 import NotionOpenDialog from "./features/notion/NotionOpenDialog.jsx";
 import { useNotionLiveSync } from "./features/notion/NotionLiveBar.jsx";
-import { findLiveTab } from "./features/notion/notionLive.js";
+import { createNotionLive, findLiveTab } from "./features/notion/notionLive.js";
+import { notionClient } from "./features/notion/notionClient.js";
+import { rememberOpened } from "./features/notion/notionOpenModel.js";
 import FrameNavigator from "./features/frames/FrameNavigator.jsx";
 import { useCollaboration } from "./features/collaboration/useCollaboration";
 import { useFileManager } from "./features/files/useFileManager";
@@ -2145,6 +2147,30 @@ function App() {
     if (existing) { selectWorkspaceTab(existing.id); showToast(`“${existing.name}” is already open.`); return; }
     createCanvasTab({ name: title, type: "markdown", markdownText: markdown, extra: { notionLive: live } });
   }, [canvasTabsRef, createCanvasTab, selectWorkspaceTab, showToast]);
+  // A Notion page link clicked inside a synced document (sub-pages, linked pages) opens as its own synced tab.
+  const notionLinkOpeningRef = useRef(false);
+  const openNotionLinkInTab = useCallback(async (href) => {
+    const match = /([0-9a-f]{32})(?:[?#].*)?$/i.exec(String(href || "").replace(/-/g, ""));
+    if (!match) { window.open(href, "_blank", "noopener,noreferrer"); return; }
+    const existing = findLiveTab(canvasTabsRef.current, match[1]);
+    if (existing) { selectWorkspaceTab(existing.id); return; }
+    if (notionLinkOpeningRef.current) return;
+    notionLinkOpeningRef.current = true;
+    showToast("Opening the page from Notion…");
+    try {
+      const opened = await notionClient.livePage(match[1]);
+      const again = findLiveTab(canvasTabsRef.current, opened.pageId);
+      if (again) { selectWorkspaceTab(again.id); return; }
+      rememberOpened({ id: opened.pageId, title: opened.title, url: opened.url });
+      createCanvasTab({ name: opened.title || "Untitled", type: "markdown", markdownText: opened.markdown || "", extra: { notionLive: createNotionLive(opened) } });
+    } catch (error) {
+      showToast(error?.code === "notion_page_not_accessible"
+        ? "Sketchizi can't open that page: share it with Sketchizi in Notion first."
+        : error?.message || "Could not open that Notion page.", "error");
+    } finally {
+      notionLinkOpeningRef.current = false;
+    }
+  }, [canvasTabsRef, createCanvasTab, selectWorkspaceTab, showToast]);
   const createCanvasTabOrOpenNotion = useCallback((options) => {
     if (options?.type === "notion-open") { setNotionOpenDialog(true); return null; }
     return createCanvasTab(options);
@@ -2828,6 +2854,7 @@ function App() {
               onChange={(doc) => updateMarkdownDoc(activeMarkdownTab.id, doc)}
               externalUpdate={notionLive.externalUpdate}
               topBanner={notionLive.banner}
+              onOpenNotionLink={activeMarkdownTab.notionLive ? openNotionLinkInTab : null}
               isZen={isZenMode}
               onToggleZen={toggleZenMode}
               aiOpen={aiAskOpen}

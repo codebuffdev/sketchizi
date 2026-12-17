@@ -173,7 +173,7 @@ export function NotionOpenView({
 
       <footer className="nop-foot">
         <span className="nop-keys"><Svg size={15}>{I.arrows}</Svg>Navigate<span className="nop-dot">•</span><Svg size={15}>{I.enter}</Svg>Enter to Open<span className="nop-dot">•</span>Esc to Close</span>
-        <span className="nop-note"><Svg size={20}>{I.info}</Svg>Text, lists, headings, and code sync directly. Databases &amp; sub-pages link to Notion.</span>
+        <span className="nop-note"><Svg size={20}>{I.info}</Svg>Text, lists, headings, and code sync directly. Sub-pages show as links: click one to open it here.</span>
       </footer>
     </section>
   );

@@ -664,7 +664,7 @@ const isNativeField = (el) => el instanceof Element && (el.tagName === "INPUT" |
 /** Where focus should land when entering a block from above (start) or below (end). Tables are focused cell by cell. */
 const entryKey = (b, atEnd) => (b.type === "table" ? `${b.id}:${atEnd ? b.rows.length - 1 : -1}:0` : b.id);
 
-function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStatus = null, doc: docProp, active = true, isDarkTheme = true, storageLabel = "This device", storageMode = "local", onChange, isZen = false, onToggleZen = null, aiOpen = false, onToggleAi = null, externalUpdate = null, topBanner = null }) {
+function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStatus = null, doc: docProp, active = true, isDarkTheme = true, storageLabel = "This device", storageMode = "local", onChange, isZen = false, onToggleZen = null, aiOpen = false, onToggleAi = null, externalUpdate = null, topBanner = null, onOpenNotionLink = null }) {
   // Embedded pictures are long data: URLs; the Source view shows short tokens for them (see markdownImages.js).
   const imgStore = useRef(new Map()).current;
   const [init] = useState(() => {
@@ -2109,6 +2109,16 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
               ref={rootRef} className={`mdt-paper mdt-doc${allSelected ? " is-all-selected" : ""}`} data-testid="markdown-editor"
               onKeyDownCapture={onRootKeyDownCapture} onCut={onRootCut} onCopy={onRootCopy} onMouseDown={() => { if (allSelRef.current) setAll(false); }}
               onClick={(event) => {
+                // Documents opened from Notion: a link to a Notion page (a sub-page, or a page linked in the text) opens
+                // that page here as its own synced tab. Ctrl/⌘-click opens it in Notion instead.
+                const notionLink = onOpenNotionLink && event.target instanceof Element ? event.target.closest('a[href^="https://www.notion.so/"]') : null;
+                if (notionLink) {
+                  event.preventDefault();
+                  const href = notionLink.getAttribute("href");
+                  if (event.metaKey || event.ctrlKey) window.open(href, "_blank", "noopener,noreferrer");
+                  else onOpenNotionLink(href);
+                  return;
+                }
                 const link = event.target instanceof Element ? event.target.closest('a[href^="sketchizi://"]') : null;
                 if (!link || !onOpenLink) return;
                 event.preventDefault();
