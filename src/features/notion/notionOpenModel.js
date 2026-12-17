@@ -19,9 +19,13 @@ const OPENED_KEY = "sketchizi.notion.recentlyOpened";
 const MAX_PINNED = 30;
 const MAX_OPENED = 20;
 
-const NOTION_LINK = /^(https?:\/\/)?([a-z0-9-]+\.)?(notion\.so|notion\.site)\/\S+|^[0-9a-f]{32}$|^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Page links from every Notion domain: notion.so, www.notion.so, app.notion.com, notion.com, <team>.notion.site.
+// The page id is the last 32-hex (or dashed UUID) in the path; query strings like ?source=copy_link are ignored.
+const NOTION_LINK = /^(https?:\/\/)?([a-z0-9-]+\.)*(notion\.so|notion\.site|notion\.com)\/\S*?[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}/i;
+const BARE_ID = /^([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+export const NOTION_PAGE_HREF = /^https?:\/\/([a-z0-9-]+\.)*(notion\.so|notion\.site|notion\.com)\/\S*?[0-9a-f]{32}/i;
 
-export const isNotionLink = (text) => NOTION_LINK.test(String(text || "").trim());
+export const isNotionLink = (text) => { const t = String(text || "").trim(); return NOTION_LINK.test(t) || BARE_ID.test(t); };
 export const pageKey = (id) => String(id || "").replace(/-/g, "").toLowerCase();
 
 /* ------------------------------------------------------------------ browser stores */

@@ -2111,7 +2111,8 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
               onClick={(event) => {
                 // Documents opened from Notion: a link to a Notion page (a sub-page, or a page linked in the text) opens
                 // that page here as its own synced tab. Ctrl/⌘-click opens it in Notion instead.
-                const notionLink = onOpenNotionLink && event.target instanceof Element ? event.target.closest('a[href^="https://www.notion.so/"]') : null;
+                const anyLink = onOpenNotionLink && event.target instanceof Element ? event.target.closest("a[href]") : null;
+                const notionLink = anyLink && /^https?:\/\/([a-z0-9-]+\.)*(notion\.so|notion\.site|notion\.com)\/\S*?[0-9a-f]{32}/i.test(anyLink.getAttribute("href").replace(/-/g, "")) ? anyLink : null;
                 if (notionLink) {
                   event.preventDefault();
                   const href = notionLink.getAttribute("href");

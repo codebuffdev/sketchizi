@@ -56,3 +56,15 @@ test("the picker renders the design: header, account, search, chips, sections, O
   }
   assert.equal((html.match(/class="nop-open"/g) || []).length, 1, "Open shows on the highlighted row only");
 });
+
+test("page links from every Notion domain are recognised, including app.notion.com share links", () => {
+  for (const link of [
+    "https://app.notion.com/p/codebuffdev/S-18-19-Dependency-pulling-2fa666f386ae8040a697f1a0ec7c2f77?source=copy_link",
+    "https://www.notion.so/codebuffdev/S-18-19-Dependency-pulling-2fa666f386ae8040a697f1a0ec7c2f77",
+    "notion.so/2fa666f386ae8040a697f1a0ec7c2f77",
+    "https://acme.notion.site/Plan-2fa666f386ae8040a697f1a0ec7c2f77",
+    "2fa666f3-86ae-8040-a697-f1a0ec7c2f77",
+  ]) assert.ok(isNotionLink(link), link);
+  assert.ok(!isNotionLink("https://example.com/2fa666f386ae8040a697f1a0ec7c2f77"));
+  assert.ok(!isNotionLink("https://app.notion.com/p/codebuffdev"));
+});

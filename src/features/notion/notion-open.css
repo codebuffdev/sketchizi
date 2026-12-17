@@ -20,7 +20,7 @@
   --nop-accent: #5b5cf0;
   --nop-accent-hi: #6d6ef7;
   --nop-accent-ink: #fff;
-  --nop-accent-ring: rgb(91 92 240 / 35%);
+  --nop-accent-ring: rgb(91 92 240 / 22%);
   --nop-ok: #3ccf74;
   --nop-info-bg: #121a2e;
   --nop-info-line: #26355d;
@@ -38,12 +38,19 @@
 }
 .nop.is-light {
   --nop-bg: #ffffff; --nop-raise: #f6f7fb; --nop-row-hover: #f3f4f9; --nop-ink: #151827; --nop-muted: #5f6780; --nop-faint: #8a91a6;
-  --nop-line: #e5e7ef; --nop-line-strong: #d8dbe6; --nop-accent: #4f50e6; --nop-accent-hi: #5f60ee; --nop-accent-ring: rgb(79 80 230 / 22%);
+  --nop-line: #e5e7ef; --nop-line-strong: #d8dbe6; --nop-accent: #4f50e6; --nop-accent-hi: #5f60ee; --nop-accent-ring: rgb(79 80 230 / 16%);
   --nop-ok: #1f9d55; --nop-info-bg: #f1f4ff; --nop-info-line: #cfd8fb; --nop-info-ink: #27304d; --nop-info-icon: #4f6ee6;
   box-shadow: 0 40px 120px rgb(16 20 40 / 26%);
 }
 .nop button { font: inherit; color: inherit; }
-.nop button:focus-visible, .nop input:focus-visible { outline: 2px solid var(--nop-accent-hi); outline-offset: 2px; }
+/* The app's global keyboard ring (styles.css, .app … :focus-visible, !important) is a double ring with a white halo.
+   Inside this dialog: no ring on the search text (its box shows focus), a single quiet ring on buttons. */
+.app .nop .nop-search input, .app .nop .nop-search input:focus, .app .nop .nop-search input:focus-visible,
+.nop .nop-search input:focus, .nop .nop-search input:focus-visible { outline: none !important; box-shadow: none !important; border-radius: 0 !important; }
+.app .nop :is(button, a[href]):focus-visible, .nop :is(button, a[href]):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--nop-accent-hi) 80%, transparent) !important; outline-offset: 2px !important; box-shadow: none !important;
+}
+.app .nop .nop-row :is(button):focus-visible { outline-offset: 1px !important; }
 .nop-svg { flex: none; display: block; }
 .nop-dot { margin: 0 9px; color: var(--nop-faint); }
 
@@ -74,9 +81,11 @@
 
 /* Search */
 .nop-search-row { display: flex; gap: 12px; padding: 24px 28px 0; }
-.nop-search { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 12px 0 16px; border: 2px solid var(--nop-line-strong); border-radius: 13px; background: var(--nop-bg); color: var(--nop-muted); cursor: text; transition: border-color .12s, box-shadow .12s; }
-.nop-search:focus-within { border-color: var(--nop-accent); box-shadow: 0 0 0 4px var(--nop-accent-ring); }
-.nop-search input { flex: 1 1 auto; min-width: 0; height: 100%; border: 0; outline: none !important; background: transparent; color: var(--nop-ink); font: inherit; font-size: 16.5px; }
+.nop-search { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 12px 0 16px; border: 1px solid var(--nop-line-strong); border-radius: 13px; background: var(--nop-raise); color: var(--nop-muted); cursor: text; transition: border-color .15s, box-shadow .15s, background-color .15s; }
+.nop-search:hover { border-color: color-mix(in srgb, var(--nop-accent) 35%, var(--nop-line-strong)); }
+/* One focus treatment for the whole field: the box lights up, the text inside has no ring of its own. */
+.nop-search:focus-within { background: var(--nop-bg); border-color: color-mix(in srgb, var(--nop-accent) 70%, transparent); box-shadow: 0 0 0 3px var(--nop-accent-ring), 0 6px 24px rgb(0 0 0 / 18%); color: var(--nop-ink); }
+.nop-search input { flex: 1 1 auto; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0 !important; border-radius: 0; outline: none !important; box-shadow: none !important; background: transparent !important; color: var(--nop-ink); font: inherit; font-size: 16.5px; }
 .nop-search input::placeholder { color: var(--nop-faint); }
 .nop-search kbd { flex: none; padding: 3px 7px; border-radius: 7px; background: var(--nop-raise); border: 1px solid var(--nop-line); color: var(--nop-muted); font: 600 12px/1.3 ui-sans-serif, system-ui, sans-serif; }
 .nop-primary { flex: none; height: 52px; padding: 0 22px; border: 0; border-radius: 13px; background: var(--nop-accent); color: var(--nop-accent-ink) !important; font-weight: 650 !important; font-size: 16px !important; cursor: pointer; white-space: nowrap; }

@@ -565,3 +565,11 @@
   html:root body .app .auth-control-root .auth-account-menu .auth-build-strip { flex-wrap: wrap; height: auto; }
   html:root body .app .auth-control-root .auth-account-menu button { flex-shrink: 0; white-space: nowrap; }
 }
+
+/* Markdown documents in the installed app: the workspace already starts below the title bar, so the 60px the editor
+   keeps for the browser layout's floating header (--mdt-top) is empty space. Start the page right below the bar;
+   a Notion sync bar, when present, sits flush under it. Zen mode keeps its own value. */
+@media (display-mode: window-controls-overlay), (display-mode: standalone), (display-mode: fullscreen) {
+  html:root body .app.canvas-first-header:not(.is-zen-mode) .mdt-root { --mdt-top: 10px; }
+  html:root body .app.canvas-first-header:not(.is-zen-mode) .mdt-root:has(> .nlive-bar) { --mdt-top: 0px; }
+}
