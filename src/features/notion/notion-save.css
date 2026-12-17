@@ -111,7 +111,7 @@
 .nsv-dest-create.is-on { color: var(--nsv-blue); }
 .nsv-dest-create.is-on:hover { background: var(--nsv-blue-soft); }
 
-.nsv-dest-menu { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 5; max-height: 280px; overflow: auto; padding: 6px 4px; border-radius: 8px; background: var(--nsv-bg);
+.nsv-dest-menu { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 5; max-height: 340px; overflow: auto; padding: 6px 4px; border-radius: 8px; background: var(--nsv-bg);
   box-shadow: rgb(15 15 15 / 5%) 0 0 0 1px, rgb(15 15 15 / 10%) 0 3px 6px, rgb(15 15 15 / 20%) 0 9px 24px; }
 .nsv-dest-menu ul { list-style: none; margin: 0; padding: 0; }
 .nsv-menu-label { padding: 6px 10px 4px; font-size: 11.5px; font-weight: 500; color: var(--nsv-muted); }
@@ -220,3 +220,22 @@
 .nsv-quiet-link, .nsv-quiet-link:visited { display: inline-block; margin-top: 8px; font-size: 13px; color: var(--nsv-blue); text-decoration: none; }
 .nsv-quiet-link:hover { text-decoration: underline; }
 .nsv-ask .nsv-btn:focus-visible, .nsv-quiet-link:focus-visible { outline: 2px solid var(--nsv-blue); outline-offset: 2px; }
+
+/* Destination picker: full path under each title, matched words, and browsing sub-pages like folders. */
+.nsv-option-row { display: flex; align-items: stretch; gap: 2px; }
+.nsv-option-row > .nsv-option { flex: 1 1 auto; min-width: 0; }
+.nsv-option:disabled { cursor: default; opacity: .7; }
+.nsv-option-main.is-stacked { flex-direction: column; align-items: flex-start; gap: 1px; }
+.nsv-option-main.is-stacked .nsv-option-title { max-width: 100%; }
+.nsv-option-main.is-stacked .nsv-option-sub { max-width: 100%; flex: none; }
+.nsv-match { padding: 0; background: transparent; color: inherit; font-weight: 650; text-decoration: underline; text-decoration-color: var(--nsv-blue); text-underline-offset: 3px; }
+.nsv-option-browse { flex: none; width: 30px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--nsv-muted); cursor: pointer; }
+.nsv-option-browse:hover { background: var(--nsv-hover); color: inherit; }
+.nsv-browse-trail { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px 6px 6px; border-bottom: 1px solid var(--nsv-border, rgba(127, 127, 127, .2)); }
+.nsv-browse-step { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
+.nsv-browse-back, .nsv-browse-crumb { border: 0; border-radius: 5px; background: transparent; color: var(--nsv-muted); font: inherit; font-size: 12.5px; padding: 3px 6px; cursor: pointer; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nsv-browse-back { display: inline-flex; align-items: center; padding: 3px 4px; }
+.nsv-browse-back:hover, .nsv-browse-crumb:hover { background: var(--nsv-hover); color: inherit; }
+.nsv-browse-crumb.is-current { color: inherit; font-weight: 600; }
+.nsv-browse-choose { width: calc(100% - 8px); margin: 6px 4px 2px; display: flex; align-items: center; gap: 8px; padding: 7px 10px; border: 1px dashed var(--nsv-blue); border-radius: 6px; background: var(--nsv-blue-soft); color: inherit; font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.nsv-browse-choose span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

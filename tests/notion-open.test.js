@@ -81,3 +81,19 @@ test("search results put the best title match first (exact, then starts with, th
   const sections = buildSections({ filter: "recent", query: "QNA: Why Java8?", pinned: [], opened: [], server: null, results });
   assert.equal(sections[0].rows[0].page.title, "QNA: Why Java8?");
 });
+
+test("Save to Notion: each result shows its full path, the matched words, and a › to browse inside", async () => {
+  register("./fixtures/notion-jsx-loader.mjs", import.meta.url);
+  const React = (await import("react")).default;
+  const { renderToString } = await import("react-dom/server");
+  const { Highlighted, pageLocation, destinationCrumbs } = await import("../src/features/notion/NotionDestinationField.jsx");
+  const page = { id: "p1", title: "Rate Limiter System Design", path: ["Engineering", "Architecture", "System Design"], parent: { type: "page_id", title: "System Design" } };
+  assert.equal(pageLocation(page), "Engineering › Architecture › System Design");
+  assert.equal(pageLocation({ parent: { type: "page_id", title: "Parent" } }), "Parent", "older replies without a path still show the parent");
+  assert.deepEqual(destinationCrumbs({ mode: "create", page }, "codebuffdev"), ["codebuffdev", "Engineering", "Architecture", "System Design", "Rate Limiter System Design"]);
+  const html = renderToString(React.createElement("span", null, React.createElement(Highlighted, { text: "Rate Limiter System Design", query: "system design" })));
+  assert.match(html, /<mark class="nsv-match">System<\/mark> <mark class="nsv-match">Design<\/mark>/);
+  const source = (await import("node:fs")).readFileSync(new URL("../src/features/notion/NotionDestinationField.jsx", import.meta.url), "utf8");
+  assert.match(source, /rankByTitle\(state\.pages, query\)/, "search results are ranked by title match");
+  assert.match(source, /notionClient\.childPages\(page\.id\)/, "› lists the pages inside");
+});

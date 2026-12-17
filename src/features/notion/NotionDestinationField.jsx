@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { notionClient } from "./notionClient.js";
 import { pageTitleOf } from "./notionTitles.js";
+import { normalizeTitle, rankByTitle } from "./notionOpenModel.js";
 
 const Icon = {
   folder: <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" aria-hidden="true"><path d="M2.75 5.5a1 1 0 0 1 1-1h3.6l1.6 1.75h7.3a1 1 0 0 1 1 1v7.25a1 1 0 0 1-1 1H3.75a1 1 0 0 1-1-1Z" /></svg>,
@@ -10,6 +11,8 @@ const Icon = {
   chevron: <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5.5 8 4.5 4.5L14.5 8" /></svg>,
   sep: <svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m8 5 5 5-5 5" /></svg>,
   plus: <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11" /></svg>,
+  forward: <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m8 5 5 5-5 5" /></svg>,
+  back: <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m12 5-5 5 5 5" /></svg>,
   check: <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4.75 10.25 3.5 3.5 7-7.5" /></svg>,
 };
 
@@ -26,6 +29,22 @@ function parentTitle(page) {
   return parent.title || "";
 }
 
+/** Where a page sits: its full path from the backend ("Engineering › Architecture"), else its parent's title. */
+export function pageLocation(page) {
+  if (Array.isArray(page?.path) && page.path.length) return page.path.join(" › ");
+  return parentTitle(page);
+}
+
+/** The title with the searched words in bold (case and punctuation ignored), so the reason for a match is visible. */
+export function Highlighted({ text, query }) {
+  const title = String(text || "Untitled");
+  const words = normalizeTitle(query).split(" ").filter((w) => w.length > 0);
+  if (!words.length) return title;
+  const escaped = words.sort((a, b) => b.length - a.length).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const parts = title.split(new RegExp(`(${escaped.join("|")})`, "gi"));
+  return parts.map((part, i) => (i % 2 === 1 ? <mark key={i} className="nsv-match">{part}</mark> : part));
+}
+
 /** The breadcrumb segments for the current destination, like Notion's own path display. */
 export function destinationCrumbs(destination, workspaceName = "") {
   if (destination.mode === "target" && destination.target) {
@@ -33,8 +52,8 @@ export function destinationCrumbs(destination, workspaceName = "") {
   }
   const page = destination.page;
   if (!page) return [];
-  const parent = parentTitle(page);
-  return [workspaceName || "Workspace", ...(parent ? [parent] : []), page.title || "Untitled"];
+  const path = Array.isArray(page.path) && page.path.length ? page.path : (parentTitle(page) ? [parentTitle(page)] : []);
+  return [workspaceName || "Workspace", ...path, page.title || "Untitled"];
 }
 
 /**
@@ -47,7 +66,10 @@ export default function NotionDestinationField({ destination, targets = [], work
   const [query, setQuery] = useState("");
   const [state, setState] = useState({ loading: true, error: "", pages: [], cursor: null, recent: null });
   const [loadingMore, setLoadingMore] = useState(false);
+  // Browsing sub-pages like folders: the pages opened so far (deepest last) and the current listing.
+  const [browse, setBrowse] = useState({ trail: [], loading: false, error: "", pages: [] });
   const requestRef = useRef(0);
+  const browseRef = useRef(0);
   const rootRef = useRef(null);
   const inputRef = useRef(null);
   const defaultedRef = useRef(false);
@@ -103,11 +125,35 @@ export default function NotionDestinationField({ destination, targets = [], work
     }
   };
 
+  const openFolder = async (page, trail) => {
+    const id = ++browseRef.current;
+    setBrowse({ trail, loading: true, error: "", pages: [] });
+    try {
+      const result = await notionClient.childPages(page.id);
+      if (id !== browseRef.current) return;
+      // The listing knows the page's full path: keep it on the trail so choosing it shows the right breadcrumb.
+      const self = result.page ? { ...page, ...result.page } : page;
+      setBrowse({ trail: [...trail.slice(0, -1), self], loading: false, error: "", pages: result.pages || [] });
+    } catch (error) {
+      if (id !== browseRef.current) return;
+      setBrowse({ trail, loading: false, error: error?.message || "Could not list the sub-pages.", pages: [] });
+    }
+  };
+  const browseInto = (page) => { setQuery(""); openFolder(page, [...browse.trail, page]); };
+  const browseTo = (index) => {
+    if (index < 0) { browseRef.current++; setBrowse({ trail: [], loading: false, error: "", pages: [] }); return; }
+    const trail = browse.trail.slice(0, index + 1);
+    openFolder(trail[trail.length - 1], trail);
+  };
+  const browsing = browse.trail.length > 0 && !query.trim();
+  const browsed = browsing ? browse.trail[browse.trail.length - 1] : null;
+
   const createNew = destination.mode !== "existing";
   const pick = (page) => {
     onChange?.({ mode: createNew ? "create" : "existing", page, target: null });
     setOpen(false);
     setQuery("");
+    browseTo(-1);
   };
   const pickTarget = (target) => {
     onChange?.({ mode: "target", target, page: null });
@@ -129,18 +175,31 @@ export default function NotionDestinationField({ destination, targets = [], work
   const selectedPageId = destination.page?.id || "";
   const selectedTargetId = destination.mode === "target" ? destination.target?.id : "";
 
-  const pageRow = (page, key) => (
-    <li key={key} role="option" aria-selected={selectedPageId === page.id}>
-      <button type="button" className={`nsv-option${selectedPageId === page.id ? " is-selected" : ""}`} onClick={() => pick(page)}>
-        <PageIcon icon={page.icon} />
-        <span className="nsv-option-main">
-          <span className="nsv-option-title">{page.title || "Untitled"}</span>
-          {parentTitle(page) && <span className="nsv-option-sub">{parentTitle(page)}</span>}
-        </span>
-        {selectedPageId === page.id && <span className="nsv-option-check">{Icon.check}</span>}
-      </button>
-    </li>
-  );
+  // A row: click to choose the page; › to see the pages inside it. Inline databases can be opened but not chosen.
+  const pageRow = (page, key, { showLocation = true } = {}) => {
+    const location = showLocation ? pageLocation(page) : "";
+    return (
+      <li key={key} role="option" aria-selected={selectedPageId === page.id} className="nsv-option-row">
+        <button type="button" className={`nsv-option${selectedPageId === page.id ? " is-selected" : ""}`} onClick={() => (page.isDatabase ? null : pick(page))}
+          disabled={page.isDatabase} title={page.isDatabase ? "A database cannot hold the page: open one of its pages in Notion" : location ? `${location} › ${page.title}` : page.title}>
+          <PageIcon icon={page.icon} />
+          <span className="nsv-option-main is-stacked">
+            <span className="nsv-option-title"><Highlighted text={page.title} query={query} /></span>
+            {(location || page.isDatabaseRow || page.isDatabase) && (
+              <span className="nsv-option-sub">{page.isDatabase ? "Database" : location}{page.isDatabaseRow ? `${location ? " · " : ""}in a database` : ""}</span>
+            )}
+          </span>
+          {selectedPageId === page.id && <span className="nsv-option-check">{Icon.check}</span>}
+        </button>
+        {!page.isDatabase && (
+          <button type="button" className="nsv-option-browse" onClick={() => browseInto(page)} aria-label={`Show pages inside ${page.title || "Untitled"}`} title="Show pages inside">
+            {Icon.forward}
+          </button>
+        )}
+      </li>
+    );
+  };
+  const ranked = rankByTitle(state.pages, query);
   const linked = targets.filter((t) => t.available !== false);
   const recentDestinations = state.recent?.recentDestinations || [];
   const recentlyEdited = state.recent?.recentlyEdited || [];
@@ -169,8 +228,30 @@ export default function NotionDestinationField({ destination, targets = [], work
         </button>
       </div>
       {open && (
-        <div className="nsv-dest-menu" role="listbox" aria-label="Notion pages" aria-busy={state.loading}>
-          {!query.trim() && linked.length > 0 && (
+        <div className="nsv-dest-menu" role="listbox" aria-label="Notion pages" aria-busy={browsing ? browse.loading : state.loading}>
+          {browsing && (
+            <div className="nsv-browse">
+              <div className="nsv-browse-trail" role="navigation" aria-label="Browsing">
+                <button type="button" className="nsv-browse-back" onClick={() => browseTo(browse.trail.length - 2)} aria-label="Back">{Icon.back}</button>
+                <button type="button" className="nsv-browse-crumb" onClick={() => browseTo(-1)}>All pages</button>
+                {browse.trail.map((p, i) => (
+                  <span key={`${p.id}-${i}`} className="nsv-browse-step">
+                    <span className="nsv-crumb-sep">{Icon.sep}</span>
+                    <button type="button" className={`nsv-browse-crumb${i === browse.trail.length - 1 ? " is-current" : ""}`} onClick={() => browseTo(i)}>{p.title || "Untitled"}</button>
+                  </span>
+                ))}
+              </div>
+              <button type="button" className="nsv-browse-choose" onClick={() => pick(browsed)}>
+                {Icon.check}<span>Save {createNew ? "inside" : "to"} “{browsed.title || "Untitled"}”</span>
+              </button>
+              {browse.loading && <div className="nsv-menu-empty">Loading pages inside…</div>}
+              {!browse.loading && browse.error && <div className="nsv-menu-empty is-error" role="alert">{browse.error}</div>}
+              {!browse.loading && !browse.error && (browse.pages.length
+                ? <><div className="nsv-menu-label">Pages inside</div><ul>{browse.pages.map((p) => pageRow(p, `b-${p.id}`, { showLocation: false }))}</ul></>
+                : <div className="nsv-menu-empty">No sub-pages here. Choose this page, or go back.</div>)}
+            </div>
+          )}
+          {!browsing && !query.trim() && linked.length > 0 && (
             <>
               <div className="nsv-menu-label">Linked to this document</div>
               <ul>{linked.map((t) => (
@@ -187,19 +268,20 @@ export default function NotionDestinationField({ destination, targets = [], work
               ))}</ul>
             </>
           )}
-          {state.loading && <div className="nsv-menu-empty">Loading pages…</div>}
-          {!state.loading && state.error && <div className="nsv-menu-empty is-error" role="alert">{state.error}</div>}
-          {!state.loading && !state.error && state.recent && (
+          {!browsing && state.loading && <div className="nsv-menu-empty">Loading pages…</div>}
+          {!browsing && !state.loading && state.error && <div className="nsv-menu-empty is-error" role="alert">{state.error}</div>}
+          {!browsing && !state.loading && !state.error && state.recent && (
             <>
               {recentDestinations.length > 0 && <><div className="nsv-menu-label">Recently used with Sketchizi</div><ul>{recentDestinations.map((p) => pageRow(p, `r-${p.id}`))}</ul></>}
-              <div className="nsv-menu-label">Recently edited in Notion</div>
+              <div className="nsv-menu-label">Recently edited in Notion · › shows the pages inside</div>
               {recentlyEdited.length ? <ul>{recentlyEdited.map((p) => pageRow(p, `e-${p.id}`))}</ul>
                 : <div className="nsv-menu-empty">No pages are shared with Sketchizi yet. In Notion, open a page’s ••• menu → Connections and add Sketchizi.</div>}
             </>
           )}
-          {!state.loading && !state.error && !state.recent && (state.pages.length ? (
+          {!browsing && !state.loading && !state.error && !state.recent && (state.pages.length ? (
             <>
-              <ul>{state.pages.map((p) => pageRow(p, p.id))}</ul>
+              <div className="nsv-menu-label">Best matches first · › shows the pages inside</div>
+              <ul>{ranked.map((p) => pageRow(p, p.id))}</ul>
               {state.cursor && <button type="button" className="nsv-menu-more" onClick={loadMore} disabled={loadingMore}>{loadingMore ? "Loading…" : "Load more"}</button>}
             </>
           ) : <div className="nsv-menu-empty">No pages shared with Sketchizi match “{query}”.</div>)}
