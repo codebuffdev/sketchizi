@@ -9,7 +9,8 @@
 //   ```
 //
 // The picture then travels with the document (file, cloud, another device) and survives the source canvas being
-// deleted. An address of `static` means the diagram was frozen on purpose: it has no source and never updates.
+// deleted. An address of `static` means the diagram was frozen on purpose: it never updates. A frozen diagram keeps
+// the canvas it came from in a `from: <address>` line, so it can be unfrozen (linked to that canvas again) later.
 // Pure, so it runs in Node tests.
 
 export const STATIC_ADDRESS = "static";
@@ -96,3 +97,23 @@ export function withEmbedTheme(code, theme) {
 
 /** True when writing `snapshot` would change what the document already holds. */
 export const snapshotChanged = (current, next) => !current || current.svg !== next.svg || (current.name || "") !== (next.name || "");
+
+// Where a frozen diagram came from: `from: sketchizi://tab/...`. Kept apart from parse/build like the caption and the
+// theme, so refreshing the picture never drops it. Only meaningful while the address is `static`.
+
+/** The canvas address a frozen diagram was frozen from ("" when unknown, e.g. frozen by an older version). */
+export function parseEmbedFrom(code) {
+  for (const line of String(code ?? "").split(/\r?\n/).slice(1)) {
+    const match = /^from\s*:\s*(sketchizi:\/\/\S+)\s*$/.exec(line);
+    if (match) return match[1];
+  }
+  return "";
+}
+
+/** The same fence body with its origin set (or removed when blank). The address stays on line 1. */
+export function withEmbedFrom(code, from) {
+  const lines = String(code ?? "").split(/\r?\n/);
+  const rest = lines.slice(1).filter((line) => !/^from\s*:/.test(line));
+  const value = /^sketchizi:\/\/\S+$/.test(String(from || "").trim()) ? String(from).trim() : "";
+  return [lines[0] || "", ...(value ? [`from: ${value}`] : []), ...rest].join("\n");
+}

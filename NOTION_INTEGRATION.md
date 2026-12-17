@@ -49,7 +49,9 @@ Small edits elsewhere:
   document is deleted.
 - `useWorkspaceTabs.js`: archives Notion links when a closed tab is permanently removed.
 - `AuthenticationControl.jsx`: adds the Integrations → Notion entry.
-- `MarkdownTab.jsx`: `externalUpdate` (text pushed from Notion, applied once, undoable) and `topBanner` props.
+- `MarkdownTab.jsx`: `externalUpdate` (text pushed from Notion, applied once, undoable), `topBanner`, `onOpenNotionLink`
+  (a Notion page link opens as a synced tab) and `onOpenExternalLink` (web links, bookmarks and files open in a new
+  browser tab; files stored in Notion get a fresh link first, since Notion's file links expire) props.
 - `CanvasTabs.jsx`: “Open from Notion” in the new-tab menu. `useWorkspaceTabs.js`: `createCanvasTab({ markdownText, extra })`
   and `updateNotionLive`.
 - `public/service-worker.js`: `/api/notion` bypasses the service worker, like `/api/auth` and `/api/workspace`.

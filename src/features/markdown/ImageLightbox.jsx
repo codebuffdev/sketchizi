@@ -1,14 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { svgForViewing } from "../links/embedToCanvas.js";
+import { sanitizeSvgMarkup } from "../links/diagramEmbedCache.js";
 
 /**
  * Pop-over for a closer look at a picture in the Markdown tab (opened by double-clicking an image).
  * Esc, the close button, or a click on the dimmed backdrop closes it; clicking the picture toggles between
- * "fit to window" and actual size (scrollable).
+ * "fit to window" and actual size (scrollable). With `svg` (diagram markup) the picture is drawn inline instead of as an
+ * <img>, so it keeps the fonts the page has loaded (an SVG shown as an image cannot load fonts).
  */
-export default function ImageLightbox({ src, alt = "", onClose, fill = false, actions = [] }) {
+export default function ImageLightbox({ src = "", svg = "", alt = "", onClose, fill = false, actions = [] }) {
   const closeRef = useRef(null);
   const [actualSize, setActualSize] = useState(false);
   const [broken, setBroken] = useState(false);
+  const inlineSvg = useMemo(() => (svg ? sanitizeSvgMarkup(svgForViewing(svg)) : ""), [svg]);
 
   useEffect(() => {
     const previous = document.activeElement;
@@ -34,7 +38,14 @@ export default function ImageLightbox({ src, alt = "", onClose, fill = false, ac
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
         </button>
         <div className={`mdt-lightbox-stage${actualSize ? " is-actual" : ""}${fill ? " is-fill" : ""}`}>
-          {broken
+          {inlineSvg ? (
+            <div
+              className="mdt-lightbox-svg" role="img" aria-label={alt || "Diagram"}
+              onClick={() => setActualSize((value) => !value)}
+              title={actualSize ? "Click to fit the window" : "Click for actual size"}
+              dangerouslySetInnerHTML={{ __html: inlineSvg }}
+            />
+          ) : broken
             ? <div className="mdt-lightbox-broken">This image could not be loaded.</div>
             : (
               <img

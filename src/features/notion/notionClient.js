@@ -69,6 +69,7 @@ export const notionClient = {
   livePage: (pageId, signal) => request(`/live/page?pageId=${enc(pageId)}`, { signal }),
   liveRevision: (pageId, signal) => request(`/live/revision?pageId=${enc(pageId)}`, { signal }),
   liveSync: (body, signal) => request("/live/sync", { method: "POST", body, signal }),
+  liveFile: (blockId, signal) => request(`/live/file?blockId=${enc(blockId)}`, { signal }),
 };
 
 /* ------------------------------------------------------------------ remembered publications (this browser) */

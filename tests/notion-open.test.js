@@ -68,3 +68,16 @@ test("page links from every Notion domain are recognised, including app.notion.c
   assert.ok(!isNotionLink("https://example.com/2fa666f386ae8040a697f1a0ec7c2f77"));
   assert.ok(!isNotionLink("https://app.notion.com/p/codebuffdev"));
 });
+
+test("search results put the best title match first (exact, then starts with, then contains)", async () => {
+  const { rankByTitle, titleScore } = await import("../src/features/notion/notionOpenModel.js");
+  const results = [
+    "k8s namespace", "Java 8: March-18-2014", "QNA: LambdaExpression ?", "QNA: Why Java8? (old)", "QNA: Why Java8?", "Why Java8 matters",
+  ].map((title, i) => ({ id: String(i), title }));
+  assert.deepEqual(rankByTitle(results, "QNA: Why Java8?").map((p) => p.title).slice(0, 3), ["QNA: Why Java8?", "QNA: Why Java8? (old)", "Why Java8 matters"]);
+  assert.equal(titleScore("QNA: Why Java8?", "qna why java8"), 5, "case and punctuation do not matter");
+  assert.equal(titleScore("k8s namespace", "QNA: Why Java8?"), 0);
+  // The highlighted (first) row is the exact match, so Enter opens it.
+  const sections = buildSections({ filter: "recent", query: "QNA: Why Java8?", pinned: [], opened: [], server: null, results });
+  assert.equal(sections[0].rows[0].page.title, "QNA: Why Java8?");
+});

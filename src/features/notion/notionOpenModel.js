@@ -103,8 +103,8 @@ export function buildSections({ filter, query, pinned, opened, server, all, resu
 
   if (query.trim()) {
     const q = query.trim().toLowerCase();
-    if (filter === "favorites") return section("results", "Pinned", "star", rows(pinned.filter((p) => p.title.toLowerCase().includes(q)), "pinnedAt"));
-    return section("results", "Results", "search", rows(results || [], "lastEditedTime"));
+    if (filter === "favorites") return section("results", "Pinned", "star", rows(rankByTitle(pinned.filter((p) => titleScore(p.title, q) > 0), q), "pinnedAt"));
+    return section("results", "Results", "search", rows(rankByTitle(results || [], q), "lastEditedTime"));
   }
   if (filter === "favorites") return section("pinned", "Pinned & Favorites", "star", rows(pinned, "pinnedAt"));
   if (filter === "recent") {
@@ -119,6 +119,39 @@ export function buildSections({ filter, query, pinned, opened, server, all, resu
   }
   const label = filter === "pages" ? "Pages" : filter === "databases" ? "Database pages" : "Shared with Sketchizi";
   return section(filter, label, filter === "databases" ? "database" : filter === "shared" ? "share" : "page", rows(all || [], "lastEditedTime"));
+}
+
+/* ------------------------------------------------------------------ title ranking */
+
+/** Lower case, punctuation as spaces, single spaces: "QNA: Why Java8?" -> "qna why java8". */
+export function normalizeTitle(text) {
+  return String(text || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+/**
+ * How well a title matches the search text (higher is better): exact 5, starts with 4, contains the whole text 3,
+ * contains every word 2, some words between 1 and 2 (more words found is higher), none 0.
+ */
+export function titleScore(title, query) {
+  const t = normalizeTitle(title);
+  const q = normalizeTitle(query);
+  if (!q) return 0;
+  if (t === q) return 5;
+  if (t.startsWith(q)) return 4;
+  if (` ${t} `.includes(` ${q}`) || t.includes(q)) return 3;
+  const words = q.split(" ");
+  const have = words.filter((w) => t.includes(w)).length;
+  if (have === words.length) return 2;
+  return have > 0 ? 1 + (have - 1) / words.length : 0; // more of the words found ranks higher
+}
+
+/** Best title matches first; pages that match equally keep the order Notion returned them in. */
+export function rankByTitle(pages, query) {
+  return (Array.isArray(pages) ? pages : [])
+    .map((page, index) => ({ page, index, score: titleScore(page?.title, query) }))
+    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .map((entry) => entry.page);
 }
 
 function section(id, title, icon, items) {

@@ -36,7 +36,7 @@ import { takeNotionOAuthResult } from "../notion/NotionIntegrationSettings.jsx";
 import DiagramView from "../links/DiagramView.jsx";
 import { collectDiagramCodes, diagramHtml, hasPicture, isDiagramBlock } from "../links/diagramExport.js";
 import { resolveDiagramPictures, svgToPngDataUri } from "../links/diagramPicture.js";
-import { STATIC_ADDRESS, buildEmbedCode, parseEmbedCaption, parseEmbedCode, parseEmbedTheme, withEmbedCaption, withEmbedTheme } from "../links/embedPayload.js";
+import { STATIC_ADDRESS, buildEmbedCode, parseEmbedCaption, parseEmbedCode, parseEmbedFrom, parseEmbedTheme, withEmbedCaption, withEmbedFrom, withEmbedTheme } from "../links/embedPayload.js";
 import { ensureAnchor, listLinkTargets } from "../links/anchors.js";
 import { flashElement, getLinkHost, registerMarkdownEditor, scrollWithin, takePendingReveal } from "../links/linkBridge.js";
 import "./markdown-tab.css";
@@ -122,8 +122,11 @@ function DiagramEmbedBlock({ block, ops }) {
   // Keep the address and the caption, replace the picture: called whenever the live canvas drew something new.
   const rebuild = (nextAddress, picture) => withEmbedTheme(withEmbedCaption(buildEmbedCode(nextAddress, picture), parseEmbedCaption(codeRef.current)), parseEmbedTheme(codeRef.current));
   const saveSnapshot = (picture) => ops.setCode(block.id, { code: rebuild(address, picture) });
-  // Freeze: drop the link, keep the picture and caption, so nothing can ever break or change it.
-  const freeze = (picture) => ops.setCode(block.id, { code: rebuild(STATIC_ADDRESS, picture) });
+  // Freeze: stop following the canvas, keep the picture and caption, and remember the canvas so it can be unfrozen.
+  const freeze = (picture) => ops.setCode(block.id, { code: withEmbedFrom(rebuild(STATIC_ADDRESS, picture), address === STATIC_ADDRESS ? "" : address) });
+  // Unfreeze / relink: follow a canvas again (the one it was frozen from, or a canvas just made from the picture).
+  const relink = (nextAddress) => ops.setCode(block.id, { code: withEmbedFrom(rebuild(nextAddress, snapshot), "") });
+  const origin = isStatic ? parseEmbedFrom(block.code) : "";
   const setTheme = (next) => ops.setCode(block.id, { code: withEmbedTheme(codeRef.current, next) });
   const setCaption = (text) => ops.setCode(block.id, { code: withEmbedCaption(block.code, text) });
   return (
@@ -132,7 +135,7 @@ function DiagramEmbedBlock({ block, ops }) {
       <Handle block={block} ops={ops} />
       <div className="mdb-diagram-frame">
         <div className="mdb-diagram-head"><span>Diagram · {label} ({isStatic ? "static" : "live"})</span><div className="mdb-diagram-actions" ref={setActionsSlot} /></div>
-        <DiagramView toolsTarget={actionsSlot} address={address} theme={parseEmbedTheme(block.code)} onThemeChange={setTheme} zoomable embedded={snapshot} onSnapshot={saveSnapshot} onFreeze={freeze} onOpenTab={isStatic ? null : () => host?.open(address)} />
+        <DiagramView toolsTarget={actionsSlot} address={address} theme={parseEmbedTheme(block.code)} onThemeChange={setTheme} zoomable embedded={snapshot} onSnapshot={saveSnapshot} onFreeze={freeze} origin={origin} onRelink={relink} onOpenTab={isStatic ? null : () => host?.open(address)} />
       </div>
       <input
         className="mdb-image-caption mdb-diagram-caption" value={caption} placeholder="Add a caption" spellCheck aria-label="Diagram caption"
@@ -664,7 +667,7 @@ const isNativeField = (el) => el instanceof Element && (el.tagName === "INPUT" |
 /** Where focus should land when entering a block from above (start) or below (end). Tables are focused cell by cell. */
 const entryKey = (b, atEnd) => (b.type === "table" ? `${b.id}:${atEnd ? b.rows.length - 1 : -1}:0` : b.id);
 
-function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStatus = null, doc: docProp, active = true, isDarkTheme = true, storageLabel = "This device", storageMode = "local", onChange, isZen = false, onToggleZen = null, aiOpen = false, onToggleAi = null, externalUpdate = null, topBanner = null, onOpenNotionLink = null }) {
+function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStatus = null, doc: docProp, active = true, isDarkTheme = true, storageLabel = "This device", storageMode = "local", onChange, isZen = false, onToggleZen = null, aiOpen = false, onToggleAi = null, externalUpdate = null, topBanner = null, onOpenNotionLink = null, onOpenExternalLink = null }) {
   // Embedded pictures are long data: URLs; the Source view shows short tokens for them (see markdownImages.js).
   const imgStore = useRef(new Map()).current;
   const [init] = useState(() => {
@@ -2111,13 +2114,19 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
               onClick={(event) => {
                 // Documents opened from Notion: a link to a Notion page (a sub-page, or a page linked in the text) opens
                 // that page here as its own synced tab. Ctrl/⌘-click opens it in Notion instead.
-                const anyLink = onOpenNotionLink && event.target instanceof Element ? event.target.closest("a[href]") : null;
+                const anyLink = (onOpenNotionLink || onOpenExternalLink) && event.target instanceof Element ? event.target.closest("a[href]") : null;
                 const notionLink = anyLink && /^https?:\/\/([a-z0-9-]+\.)*(notion\.so|notion\.site|notion\.com)\/\S*?[0-9a-f]{32}/i.test(anyLink.getAttribute("href").replace(/-/g, "")) ? anyLink : null;
                 if (notionLink) {
                   event.preventDefault();
                   const href = notionLink.getAttribute("href");
                   if (event.metaKey || event.ctrlKey) window.open(href, "_blank", "noopener,noreferrer");
                   else onOpenNotionLink(href);
+                  return;
+                }
+                // Any other web link (a site, a bookmark, a PDF or file stored in Notion) opens in a new browser tab.
+                if (anyLink && onOpenExternalLink && /^https?:\/\//i.test(anyLink.getAttribute("href") || "")) {
+                  event.preventDefault();
+                  onOpenExternalLink(anyLink.getAttribute("href"));
                   return;
                 }
                 const link = event.target instanceof Element ? event.target.closest('a[href^="sketchizi://"]') : null;

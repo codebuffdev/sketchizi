@@ -637,6 +637,13 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 .mdt-lightbox-stage.is-actual img { max-width: none; max-height: none; cursor: zoom-out; }
 .mdt-lightbox-stage.is-fill img { width: min(96vw, 1600px); background: #fff; }
 .mdt-lightbox-stage.is-fill.is-actual img { width: auto; }
+/* Diagrams are drawn inline (keeps their fonts): the same fit / actual-size behaviour as an image. */
+.mdt-lightbox-svg { display: block; cursor: zoom-in; line-height: 0; }
+.mdt-lightbox-svg > svg { display: block; max-width: min(96vw, 1600px); max-height: calc(100vh - 120px); width: auto; height: auto; }
+.mdt-lightbox-stage.is-fill .mdt-lightbox-svg > svg { width: min(96vw, 1600px); }
+.mdt-lightbox-stage.is-actual .mdt-lightbox-svg { cursor: zoom-out; }
+.mdt-lightbox-stage.is-actual .mdt-lightbox-svg > svg { max-width: none; max-height: none; }
+.mdt-lightbox-stage.is-fill.is-actual .mdt-lightbox-svg > svg { width: auto; }
 .mdt-lightbox-actions { display: flex; gap: 8px; }
 .mdt-lightbox-actions button { padding: 6px 14px; border-radius: 9px; border: 1px solid var(--mdt-border-strong); background: var(--mdt-surface); color: var(--mdt-text); font: 13px system-ui, sans-serif; cursor: pointer; }
 .mdt-lightbox-actions button:hover { border-color: var(--mdt-accent); }

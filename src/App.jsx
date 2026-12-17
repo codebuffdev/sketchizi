@@ -2171,6 +2171,22 @@ function App() {
       notionLinkOpeningRef.current = false;
     }
   }, [canvasTabsRef, createCanvasTab, selectWorkspaceTab, showToast]);
+  // Web links in a synced document open in a new browser tab. Files stored in Notion (PDFs, attachments) have links
+  // that expire after about an hour, so those get a fresh link first; the tab is opened right away so the browser
+  // does not block it as a pop-up.
+  const openExternalLinkFromNotion = useCallback((href) => {
+    const match = /#sketchizi-block=([0-9a-f]{32})$/i.exec(href || "");
+    if (!match) { window.open(href, "_blank", "noopener,noreferrer"); return; }
+    const tab = window.open("about:blank", "_blank");
+    if (tab) tab.opener = null;
+    notionClient.liveFile(match[1])
+      .then(({ url }) => { if (tab) tab.location.replace(url); else window.open(url, "_blank", "noopener,noreferrer"); })
+      .catch((error) => {
+        const fallback = href.replace(/#sketchizi-block=[0-9a-f]{32}$/i, "");
+        if (tab) tab.location.replace(fallback);
+        showToast(error?.message ? `Couldn't refresh the file link: ${error.message}` : "Couldn't refresh the file link.", "error");
+      });
+  }, [showToast]);
   const createCanvasTabOrOpenNotion = useCallback((options) => {
     if (options?.type === "notion-open") { setNotionOpenDialog(true); return null; }
     return createCanvasTab(options);
@@ -2335,18 +2351,21 @@ function App() {
   // The link host: how overlays deep in the tree (canvas pills, diagram embeds, the split pane) read tabs and open links.
   const linkHostRef = useRef({});
   // Pull a document's saved diagram picture out as an editable canvas, even when its source canvas is long gone.
-  const openSvgAsCanvas = useCallback(async ({ svg, name }) => {
+  // Returns the new canvas's id (or null), so a frozen diagram can be linked to the canvas made from it.
+  const openSvgAsCanvas = useCallback(async ({ svg, name }, { asCopy = true } = {}) => {
     try {
       const scene = await sceneFromEmbedSvg(svg);
-      if (!openSceneAsNewCanvas({ name, scene })) throw new Error("empty scene");
+      const id = openSceneAsNewCanvas({ name, scene, asCopy });
+      if (!id) throw new Error("empty scene");
       if (!scene.editable) showToast("Opened as an image: this picture was saved before editable data was kept", "info");
-    } catch { showToast("Could not open this diagram as a canvas", "error"); }
+      return id;
+    } catch { showToast("Could not open this diagram as a canvas", "error"); return null; }
   }, [openSceneAsNewCanvas, showToast]);
   linkHostRef.current = { openSvgAsCanvas, tabs: canvasTabs, open: openSketchiziLink, closed: closedTabs, reopenClosed: reopenClosedTab };
   useEffect(() => setLinkHost({
     getTabs: () => linkHostRef.current.tabs,
     // Archived copy of a closed tab, so an embed can still draw it (and offer Restore) after the tab is gone.
-    openSvgAsCanvas: (picture) => linkHostRef.current.openSvgAsCanvas(picture),
+    openSvgAsCanvas: (picture, options) => linkHostRef.current.openSvgAsCanvas(picture, options),
     getClosedTab: (tabId) => findClosedByOriginalId(linkHostRef.current.closed, tabId),
     reopenClosed: (closedId) => linkHostRef.current.reopenClosed(closedId),
     describe: (address) => describeAddress(linkHostRef.current.tabs, address),
@@ -2855,6 +2874,7 @@ function App() {
               externalUpdate={notionLive.externalUpdate}
               topBanner={notionLive.banner}
               onOpenNotionLink={activeMarkdownTab.notionLive ? openNotionLinkInTab : null}
+              onOpenExternalLink={activeMarkdownTab.notionLive ? openExternalLinkFromNotion : null}
               isZen={isZenMode}
               onToggleZen={toggleZenMode}
               aiOpen={aiAskOpen}

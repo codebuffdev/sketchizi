@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { getLinkHost, subscribeLinkHost } from "./linkBridge.js";
-import { parseLinkAddress } from "./linkAddress.js";
+import { buildLinkAddress, parseLinkAddress } from "./linkAddress.js";
 import { STATIC_ADDRESS, snapshotChanged } from "./embedPayload.js";
-import { svgToDataUri } from "./embedToCanvas.js";
 import ImageLightbox from "../markdown/ImageLightbox.jsx";
 import { forgetEmbedSnapshot, loadEmbedSnapshot, sanitizeSvgMarkup, saveEmbedSnapshot } from "./diagramEmbedCache.js";
 
@@ -27,7 +26,7 @@ const signature = (elements) => elements.length + ":" + elements.reduce((sum, e)
  * the tabs change. With `interactive`, shapes that carry links get a pill you can click, and `highlightId` marks a shape
  * and lists everything it links to. Used by the `/diagram` embed in documents and by the split view.
  */
-export default function DiagramView({ address, highlightId = null, interactive = false, maxHeight = 380, onOpenTab = null, embedded = null, onSnapshot = null, onFreeze = null, zoomable = false, toolsTarget = null, theme = "", onThemeChange = null }) {
+export default function DiagramView({ address, highlightId = null, interactive = false, maxHeight = 380, onOpenTab = null, embedded = null, onSnapshot = null, onFreeze = null, zoomable = false, toolsTarget = null, theme = "", onThemeChange = null, origin = "", onRelink = null }) {
   const containerRef = useRef(null);
   const sigRef = useRef("");
   const [, setTick] = useState(0);
@@ -113,9 +112,31 @@ export default function DiagramView({ address, highlightId = null, interactive =
     );
   }
 
-  // The picture currently on screen, whatever its source. It powers enlarge and "edit as canvas".
+  // The picture currently on screen, whatever its source. It powers enlarge and editing.
   const picture = source !== "none" ? lastSvgRef.current || null : cached;
-  const editAsCanvas = picture && host?.openSvgAsCanvas ? () => host.openSvgAsCanvas(picture) : null;
+
+  // A diagram that no longer follows a canvas (frozen, or its canvas is gone) can be edited again:
+  //  - Unfreeze: it was frozen from a canvas that still exists (open, or in recently closed): follow that canvas again.
+  //  - Edit as canvas: otherwise, turn the picture into a new canvas and follow that one, so edits show up here.
+  const originParsed = origin ? parseLinkAddress(origin) : null;
+  const originOpen = originParsed ? host?.getTabs().find((t) => t.id === originParsed.tabId) ?? null : null;
+  const originClosed = originParsed && !originOpen ? host?.getClosedTab?.(originParsed.tabId) ?? null : null;
+  const detached = source === "none" && Boolean(picture);
+  const unfreeze = detached && onRelink && (originOpen || originClosed)
+    ? () => {
+      if (originClosed) host?.reopenClosed?.(originClosed.closedId); // restored with its original id, so the link holds
+      onRelink(origin);
+      if (originOpen) host?.open(origin);
+    }
+    : null;
+  const editAsCanvas = detached && !unfreeze && onRelink && host?.openSvgAsCanvas
+    ? async () => {
+      const id = await host.openSvgAsCanvas(picture, { asCopy: false });
+      if (id) onRelink(buildLinkAddress(id));
+    }
+    : null;
+  // Without a document to relink (the split view), "edit" can only make an independent copy.
+  const copyAsCanvas = detached && !onRelink && host?.openSvgAsCanvas ? () => host.openSvgAsCanvas(picture) : null;
 
   // Pills sit over the picture; positions are percentages of the exported size so they follow the SVG's scaling.
   const overlays = [];
@@ -137,7 +158,7 @@ export default function DiagramView({ address, highlightId = null, interactive =
   const inline = Boolean(toolsTarget);
   // A saved copy cannot be redrawn in another theme, so the switch only exists while a canvas is there to draw from.
   const canTheme = Boolean(onThemeChange) && source !== "none";
-  const toolsNode = picture && (zoomable || editAsCanvas || canTheme || (source === "live" && onFreeze)) ? (
+  const toolsNode = picture && (zoomable || unfreeze || editAsCanvas || copyAsCanvas || canTheme || (source === "live" && onFreeze)) ? (
     <div className={`sk-diagram-tools${inline ? " is-inline" : ""}`}>
       {canTheme && (
         <button type="button" className="sk-diagram-theme" onClick={() => onThemeChange(dark ? "light" : "dark")} aria-pressed={dark}
@@ -152,7 +173,9 @@ export default function DiagramView({ address, highlightId = null, interactive =
         </button>
       )}
       {zoomable && <button type="button" onClick={() => setZoomed(true)} title="Enlarge (or right-click the diagram)">Enlarge</button>}
-      {editAsCanvas && <button type="button" onClick={editAsCanvas} title="Open a copy of this diagram as a new, editable canvas">Edit as canvas</button>}
+      {unfreeze && <button type="button" onClick={unfreeze} title={`Follow ${originOpen?.name || originClosed?.name || "the canvas"} again and open it to edit`}>Unfreeze</button>}
+      {editAsCanvas && <button type="button" onClick={editAsCanvas} title="Turn this picture into a canvas you can edit; this diagram then follows that canvas">Edit as canvas</button>}
+      {copyAsCanvas && <button type="button" onClick={copyAsCanvas} title="Open a copy of this diagram as a new canvas">Copy as canvas</button>}
       {source === "live" && onFreeze && <button type="button" onClick={() => onFreeze(picture)} title="Turn into a static picture that no longer follows the canvas">Freeze</button>}
     </div>
   ) : null;
@@ -175,7 +198,11 @@ export default function DiagramView({ address, highlightId = null, interactive =
           {onFreeze && <button type="button" onClick={() => onFreeze(cached)} title="Keep this picture as a permanent static diagram">Keep as static</button>}
         </div>
       )}
-      {isStatic && cached && <div className="sk-diagram-banner"><span>Static copy{cached.name ? <> of <b>{cached.name}</b></> : ""}. It does not follow any canvas.</span></div>}
+      {isStatic && cached && (
+        <div className="sk-diagram-banner">
+          <span>Frozen copy{cached.name ? <> of <b>{cached.name}</b></> : ""}. {unfreeze ? "Unfreeze to follow the canvas again." : "Edit as canvas to make it editable again."}</span>
+        </div>
+      )}
       {!toolsTarget && toolsNode}
       <div ref={containerRef} className="sk-diagram-svg" aria-busy={busy} />
       {busy && source !== "none" && (
@@ -207,8 +234,14 @@ export default function DiagramView({ address, highlightId = null, interactive =
       })}
       {toolsTarget && createPortal(<>{toolsNode}{openNode}</>, toolsTarget)}
       {zoomed && picture && createPortal(
-        <ImageLightbox src={svgToDataUri(picture.svg)} alt={picture.name || "Diagram"} fill onClose={() => setZoomed(false)}
-          actions={editAsCanvas ? [{ label: "Edit as new canvas", onClick: () => { setZoomed(false); editAsCanvas(); } }] : []} />,
+        // Drawn as inline SVG (not an <img>): an image cannot load fonts, so the canvas's hand-drawn fonts would be lost.
+        <ImageLightbox svg={picture.svg} alt={picture.name || "Diagram"} fill onClose={() => setZoomed(false)}
+          actions={[
+            ...(source === "live" && onOpenTab ? [{ label: "Open canvas", onClick: () => { setZoomed(false); onOpenTab(parsed.tabId); } }] : []),
+            ...(unfreeze ? [{ label: "Unfreeze", onClick: () => { setZoomed(false); unfreeze(); } }] : []),
+            ...(editAsCanvas ? [{ label: "Edit as canvas", onClick: () => { setZoomed(false); editAsCanvas(); } }] : []),
+            ...(copyAsCanvas ? [{ label: "Copy as canvas", onClick: () => { setZoomed(false); copyAsCanvas(); } }] : []),
+          ]} />,
         document.body,
       )}
       {!toolsTarget && openNode}

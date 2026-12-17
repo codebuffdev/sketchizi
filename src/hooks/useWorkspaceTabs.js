@@ -705,7 +705,8 @@ export function useWorkspaceTabs({
 
   // Open a scene (shapes + files) as a brand-new, editable canvas tab. Used to pull a diagram out of a document when its
   // source canvas no longer exists. The scene is copied, so nothing is linked back to the document.
-  const openSceneAsNewCanvas = useCallback(({ name, scene }) => {
+  // Returns the new tab's id (truthy) or false. `asCopy: false` names it after the picture instead of "… (copy)".
+  const openSceneAsNewCanvas = useCallback(({ name, scene, asCopy = true }) => {
     if (!scene?.elements?.length) return false;
     const currentTabs = canvasTabsRef.current;
     const activeId = activeCanvasIdRef.current;
@@ -716,8 +717,8 @@ export function useWorkspaceTabs({
     const id = createCanvasTabId(syncedTabs.map((tab) => tab.id));
     const base = String(name || "Diagram").trim() || "Diagram";
     const taken = new Set(syncedTabs.map((tab) => tab.name));
-    let label = `${base} (copy)`;
-    for (let n = 2; taken.has(label); n += 1) label = `${base} (copy ${n})`;
+    let label = asCopy ? `${base} (copy)` : base;
+    for (let n = 2; taken.has(label); n += 1) label = asCopy ? `${base} (copy ${n})` : `${base} ${n}`;
     const nextTab = {
       id, name: label, type: "canvas", mode: "infinity",
       ...createTabDates(), todoItems: [], todoTabOpen: false, todoTabActive: false, dirty: true,
@@ -733,7 +734,7 @@ export function useWorkspaceTabs({
     persistCanvasTabs([...syncedTabs, nextTab]);
     switchCanvasTab(id);
     showToast(`Opened “${label}” as a new canvas`);
-    return true;
+    return id;
   }, [captureCanvasTabSnapshot, persistCanvasTabs, showToast, switchCanvasTab]);
 
   const deleteClosedTab = useCallback((closedId) => {
