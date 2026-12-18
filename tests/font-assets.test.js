@@ -106,5 +106,7 @@ test("Kalam is exposed as a custom text font and its web font is loaded", async 
   assert.match(dock, /FONT_FAMILY\.Kalam = 4/);
   assert.match(dock, /\[4, "Kalam"\]/);
   assert.match(dock, /document\.fonts\?\.load\('16px "Kalam"'/);
-  assert.match(styles, /fonts\.googleapis\.com\/css2\?family=Kalam/);
+  const main = await readFile(path.join(root, "src/main.jsx"), "utf8");
+  assert.match(main, /import "@fontsource\/kalam\/400\.css";/);
+  assert.doesNotMatch(styles, /@import\s+url\("https?:/);
 });

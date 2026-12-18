@@ -1943,17 +1943,3 @@ html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .
 }
 @keyframes workspace-popover-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 
-/* Cloud Workspace button artwork (alpha mask tinted by the button's text colour). */
-.desktop-app-workspace-button .desktop-app-workspace-icon {
-  display: block;
-  flex: 0 0 24px;
-  width: 24px;
-  height: 24px;
-  background-color: currentColor;
-  pointer-events: none;
-}
-.app.canvas-first-header.sk-compact-hud .desktop-app-top-controls .desktop-app-workspace-button .desktop-app-workspace-icon {
-  flex-basis: 22px;
-  width: 22px;
-  height: 22px;
-}
