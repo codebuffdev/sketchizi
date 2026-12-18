@@ -186,8 +186,11 @@ test("the sketch record skips its own copy only when IndexedDB copies it in the 
 test("the minimap radar reuses its element layer while only the camera moves", () => {
   const radar = read("src/components/app/CanvasMapRadar.jsx");
   assert.match(radar, /if \(L\.contentFor !== L\.elements\)/);
-  assert.match(radar, /cache\.key !== layerKey \|\| cache\.elements !== L\.elements \|\| cache\.selected !== selectedIds/);
-  assert.match(radar, /ctx\.drawImage\(cache\.canvas, 0, 0, width, height\)/);
+  // The layer is drawn in scene space and only placed for the current transform: a pan / zoom that changes the radar
+  // transform reuses it, and while elements keep changing it is rebuilt at most every LAYER_REBUILD_MS.
+  assert.match(radar, /const mustRebuild = !cache\.canvas \|\| cache\.key !== styleKey \|\| scaleDrift > 0\.2 \|\| !cache\.world;/);
+  assert.match(radar, /if \(!mustRebuild && contentChanged && now - cache\.builtAt < LAYER_REBUILD_MS\)/);
+  assert.match(radar, /const origin = worldToRadar\(tf, cache\.world\.minX, cache\.world\.minY\);/);
 });
 
 test("the grid fill layer does nothing on frames with nothing to paint or clear", () => {

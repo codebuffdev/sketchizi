@@ -189,6 +189,7 @@ function Axis({ axis }) {
     <div
       className={`sketchizi-scrollzone is-${name}${enabled ? "" : " is-disabled"}${awake ? " is-awake" : ""}${dragging ? " is-dragging" : ""}`}
       ref={axis.trackRef}
+      data-canvas-churn=""
       role="scrollbar"
       aria-label={`Canvas ${name} position`}
       aria-orientation={name}

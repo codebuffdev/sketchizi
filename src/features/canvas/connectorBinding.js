@@ -333,7 +333,16 @@ export function recomputeBoundConnector(connector, byId) {
 
 /* ---------- scene reconcile: move / resize / undo / redo / duplicate ---------- */
 
-export const createConnectorMemory = () => ({ ids: null, sig: new Map(), ends: new Map() });
+export const createConnectorMemory = () => ({ ids: null, sig: new Map(), ends: new Map(), ver: null, byId: null, byShape: null, connIdx: null, prevTargets: null, pendingEnds: null, pass: 0 });
+
+/**
+ * What "changed since the last reconcile" means: the version (Excalidraw bumps it on every edit) plus the geometry,
+ * deletion, endpoints and binding targets, so a scene edited without a version bump is still noticed.
+ */
+function changeFingerprint(el) {
+  const pts = Array.isArray(el.points) && el.points.length ? el.points[el.points.length - 1] : null;
+  return `${el.version}|${el.x}|${el.y}|${el.width}|${el.height}|${el.angle || 0}|${el.isDeleted ? 1 : 0}|${pts ? `${pts[0]},${pts[1]},${el.points.length}` : ""}|${el.startBinding?.elementId || ""}|${el.endBinding?.elementId || ""}|${el.customData?.[BINDING_DATA_KEY] ? 1 : 0}`;
+}
 
 const shapeSig = (el) => `${el.x}|${el.y}|${el.width}|${el.height}|${el.angle || 0}|${el.roundness?.type ?? ""}`;
 const DEVIATION = 0.5;
@@ -357,7 +366,7 @@ const MOVED_EPS = 0.01;
  * shape cannot overwrite each other, and a second pass is a no-op. Lines are never listed (not natively bindable);
  * arrows being drawn / dragged and non-arrow entries (bound text) are left alone.
  */
-function syncBoundElements(all, live, patches, activeIds) {
+function syncBoundElements(all, live, patches, activeIds, candidates = null) {
   const wanted = new Map();
   const arrowById = new Map();
   for (const el of all) if (el?.type === "arrow") arrowById.set(el.id, el);
@@ -374,6 +383,7 @@ function syncBoundElements(all, live, patches, activeIds) {
   }
   const out = new Map();
   for (const shape of shapes.values()) {
+    if (candidates && !candidates.has(shape.id)) continue;
     const current = Array.isArray(shape.boundElements) ? shape.boundElements : [];
     const want = wanted.get(shape.id) || new Set();
     const next = [];
@@ -392,6 +402,42 @@ function syncBoundElements(all, live, patches, activeIds) {
       changed = true;
     }
     if (changed) out.set(shape.id, { boundElements: next });
+  }
+  return out;
+}
+
+/**
+ * syncBoundElements for a few shapes, using the shape -> connector index instead of scanning every arrow: the arrows
+ * wanted on a shape are the live arrows the index lists for it (final bindings of this pass).
+ */
+function syncBoundElementsFor(candidates, byId, byShape, activeIds) {
+  const out = new Map();
+  for (const shapeId of candidates) {
+    const shape = byId.get(shapeId);
+    if (!shape || shape.isDeleted || !isConnectableShape(shape)) continue;
+    const want = new Set();
+    for (const id of byShape.get(shapeId) || []) {
+      const el = byId.get(id);
+      if (el && el.type === "arrow" && !el.isDeleted) want.add(id);
+    }
+    const current = Array.isArray(shape.boundElements) ? shape.boundElements : [];
+    const next = [];
+    const seen = new Set();
+    let changed = false;
+    for (const entry of current) {
+      const arrow = entry?.type === "arrow" ? byId.get(entry.id) : null;
+      const arrowLive = arrow && arrow.type === "arrow" ? arrow : null;
+      const stale = arrowLive && !arrowLive.isDeleted && !activeIds.has(arrowLive.id) && !want.has(arrowLive.id);
+      if (stale || (arrowLive && seen.has(arrowLive.id))) { changed = true; continue; }
+      if (arrowLive) seen.add(arrowLive.id);
+      next.push(entry);
+    }
+    for (const id of want) {
+      if (seen.has(id) || activeIds.has(id)) continue;
+      next.push({ id, type: "arrow" });
+      changed = true;
+    }
+    if (changed) out.set(shapeId, { boundElements: next });
   }
   return out;
 }
@@ -420,24 +466,114 @@ export function reconcileConnectors(elements, { memory, activeIds = [], selected
   const mem = memory || createConnectorMemory();
   if (!mem.ends) mem.ends = new Map(); // memory objects created before `ends` existed
   const all = elements || [];
-  const byIdAll = new Map(all.map((el) => [el.id, el]));
-  const live = all.filter((el) => el && !el.isDeleted);
   const isFirst = mem.ids === null;
-  const newIds = new Set(isFirst ? [] : live.filter((el) => !mem.ids.has(el.id)).map((el) => el.id));
-  const newShapes = live.filter((el) => newIds.has(el.id) && isConnectableShape(el));
+  // One pass over the scene builds the id map, the live list, the new ids and the change set (several separate
+  // passes before; on a large board this bookkeeping was most of a drag frame's reconcile time).
+  // Same object at the same version as last pass = unchanged (no work); anything else is compared by fingerprint,
+  // which is only built for elements that are new or changed.
+  // The version map and the id map are kept between passes and updated in place: rebuilding two maps of the whole
+  // scene on every drag frame cost more than the reconcile itself on a large board.
+  const incremental = !isFirst && mem.ver instanceof Map && mem.byId instanceof Map;
+  const nextVer = incremental ? mem.ver : new Map();
+  const byIdAll = incremental ? mem.byId : new Map();
+  const changedIds = new Set();
+  const pass = (mem.pass = (mem.pass || 0) + 1);
+  for (const el of all) {
+    if (!el) continue;
+    const rec = incremental ? nextVer.get(el.id) : undefined;
+    if (rec && rec.ref === el && rec.v === el.version) { rec.pass = pass; continue; }
+    const fp = changeFingerprint(el);
+    nextVer.set(el.id, { ref: el, v: el.version, fp, pass });
+    byIdAll.set(el.id, el);
+    if (incremental && (!rec || rec.fp !== fp)) changedIds.add(el.id);
+  }
+  // Anything not seen in this pass left the scene.
+  for (const [id, rec] of nextVer) {
+    if (rec.pass === pass) continue;
+    nextVer.delete(id);
+    byIdAll.delete(id);
+    if (incremental) changedIds.add(id);
+  }
+  mem.byId = byIdAll;
+  // Incremental pass: Excalidraw bumps `version` on every change (also when it mutates during a drag), so an element
+  // whose version matches the last pass is unchanged. A connector is only re-examined when it, or a shape it is bound
+  // to, changed; every other connector keeps last pass's (correct) result. On a large board a drag used to recompute
+  // every connector on every frame. The first pass (no memory yet) examines everything.
+  const changed = (id) => !incremental || changedIds.has(id);
   const active = new Set(activeIds.filter(Boolean));
   const selected = new Set(selectedIds.filter(Boolean));
-  const nextEnds = new Map();
 
-  for (const connector of live) {
+  // Shape -> connectors bound to it, kept between passes and updated only for connectors that changed. With it a pass
+  // visits just the changed connectors and those bound to changed shapes instead of every connector on the board.
+  const connectorTargets = (el) => {
+    if (!el || el.isDeleted || !CONNECTOR_TYPES.has(el.type)) return null;
+    const b = readConnectorBindings(el);
+    const ids = [b.start?.elementId, b.end?.elementId].filter(Boolean);
+    return ids.length ? ids : null;
+  };
+  const reindex = (id, el) => {
+    for (const shapeId of mem.connIdx.get(id) || []) {
+      const set = mem.byShape.get(shapeId);
+      if (set) { set.delete(id); if (!set.size) mem.byShape.delete(shapeId); }
+    }
+    const ids = connectorTargets(el);
+    if (!ids) { mem.connIdx.delete(id); return; }
+    mem.connIdx.set(id, ids);
+    for (const shapeId of ids) {
+      if (!mem.byShape.has(shapeId)) mem.byShape.set(shapeId, new Set());
+      mem.byShape.get(shapeId).add(id);
+    }
+  };
+  const indexed = incremental && mem.byShape instanceof Map && mem.connIdx instanceof Map;
+  if (!indexed) {
+    mem.byShape = new Map();
+    mem.connIdx = new Map();
+    for (const el of all) if (el && CONNECTOR_TYPES.has(el.type)) reindex(el.id, el);
+  } else {
+    for (const id of changedIds) reindex(id, byIdAll.get(id));
+  }
+
+  // New ids and the live list are only needed in full (first) passes or when something was added.
+  let live = null;
+  const getLive = () => (live || (live = all.filter((el) => el && !el.isDeleted)));
+  const newIds = new Set();
+  if (!isFirst) {
+    for (const id of (incremental ? changedIds : nextVer.keys())) {
+      const el = byIdAll.get(id);
+      if (el && !el.isDeleted && !mem.ids.has(id)) newIds.add(id);
+    }
+  }
+  const newShapes = newIds.size ? getLive().filter((el) => newIds.has(el.id) && isConnectableShape(el)) : [];
+
+  // Connectors to examine this pass.
+  let work;
+  if (incremental) {
+    const ids = new Set(mem.pendingEnds || []);
+    for (const id of changedIds) {
+      const el = byIdAll.get(id);
+      if (el && CONNECTOR_TYPES.has(el.type)) ids.add(id);
+      for (const c of mem.byShape.get(id) || []) ids.add(c);
+    }
+    work = [];
+    for (const id of ids) { const el = byIdAll.get(id); if (el && !el.isDeleted) work.push(el); }
+  } else {
+    work = getLive();
+  }
+  // Ends recorded by the last pass stay valid for everything not examined now.
+  const nextEnds = incremental ? mem.ends : new Map();
+  if (incremental) for (const id of changedIds) { const el = byIdAll.get(id); if (!el || el.isDeleted) nextEnds.delete(id); }
+  const pendingEnds = new Set();
+
+  for (const connector of work) {
+    const before = mem.ends.get(connector.id);
+    if (incremental) nextEnds.delete(connector.id);
     if (!movable(connector)) continue;
-    if (active.has(connector.id)) { mem.ends.delete(connector.id); continue; }
+    if (active.has(connector.id)) { mem.ends.delete(connector.id); pendingEnds.add(connector.id); continue; }
     const bindings = readConnectorBindings(connector);
     if (!bindings.start && !bindings.end) continue;
     let current = connector;
     const points = getAbsolutePoints(connector).map((p) => ({ ...p }));
-    if (points.length < 2) continue;
-    const before = mem.ends.get(connector.id);
+    if (points.length < 2) { pendingEnds.add(connector.id); continue; }
     let pointsChanged = false; let dirty = false;
     const isNewConnector = newIds.has(connector.id);
 
@@ -517,9 +653,60 @@ export function reconcileConnectors(elements, { memory, activeIds = [], selected
     nextEnds.set(connector.id, { start: points[0], end: points[points.length - 1] });
   }
 
-  const shapePatches = syncBoundElements(all, live, patches, active);
-  mem.ids = new Set(live.map((el) => el.id));
-  mem.sig = new Map(live.filter((el) => isConnectableShape(el)).map((el) => [el.id, shapeSig(el)]));
+  // Patched connectors' final bindings go into the index (a rebind or unbind moves them between shapes).
+  const shapesBefore = new Map();
+  for (const [id, patch] of patches) {
+    shapesBefore.set(id, mem.connIdx.get(id) || []);
+    if ("startBinding" in patch || "endBinding" in patch || "customData" in patch) reindex(id, { ...byIdAll.get(id), ...patch });
+  }
+
+  // boundElements only need checking on shapes that changed, or that an arrow bound to, left, or moved on.
+  let shapePatches;
+  if (incremental) {
+    const candidates = new Set();
+    for (const id of changedIds) {
+      const el = byIdAll.get(id);
+      if (el && isConnectableShape(el)) candidates.add(id);
+      if (!el || el.type === "arrow") {
+        for (const t of mem.connIdx.get(id) || []) candidates.add(t);
+        for (const t of mem.prevTargets?.get(id) || []) candidates.add(t);
+      }
+    }
+    for (const [id, before] of shapesBefore) {
+      for (const t of before) candidates.add(t);
+      for (const t of mem.connIdx.get(id) || []) candidates.add(t);
+    }
+    shapePatches = candidates.size ? syncBoundElementsFor(candidates, byIdAll, mem.byShape, active) : new Map();
+  } else {
+    shapePatches = syncBoundElements(all, getLive(), patches, active);
+  }
+
+  if (!incremental) mem.ids = new Set(getLive().map((el) => el.id));
+  else {
+    for (const id of changedIds) {
+      const el = byIdAll.get(id);
+      if (el && !el.isDeleted) mem.ids.add(id); else mem.ids.delete(id);
+    }
+  }
+  if (incremental) {
+    for (const id of changedIds) {
+      const el = byIdAll.get(id);
+      if (el && !el.isDeleted && isConnectableShape(el)) mem.sig.set(id, shapeSig(el));
+      else mem.sig.delete(id);
+    }
+  } else {
+    mem.sig = new Map(getLive().filter((el) => isConnectableShape(el)).map((el) => [el.id, shapeSig(el)]));
+  }
+  // Arrow -> shapes it was bound to at the end of this pass: if the arrow is later removed outright, the shapes it
+  // listed still get their boundElements tidied.
+  mem.prevTargets = new Map([...mem.connIdx].filter(([id]) => byIdAll.get(id)?.type === "arrow"));
+  mem.pendingEnds = pendingEnds;
+  // The patched elements will come back changed; they are examined once more next pass (a no-op re-check).
+  for (const id of [...patches.keys(), ...shapePatches.keys()]) {
+    const rec = nextVer.get(id);
+    if (rec) { rec.v = NaN; rec.fp = null; } // re-examined next pass, whether or not the patch was applied
+  }
+  mem.ver = nextVer;
   mem.ends = nextEnds;
   return { patches, shapePatches };
 }

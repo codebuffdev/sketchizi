@@ -51,7 +51,7 @@ export default function ShapeMeasurements({ apiRef, selectedElements, canvasRevi
   // A true circle has one radius; an ellipse has two semi-axes.
   const isCircle = isEllipse && Math.abs(bounds.width - bounds.height) <= 0.01 * Math.max(bounds.width, bounds.height);
   return createPortal(
-    <div className="sk-shape-measurements" aria-hidden="true" style={{ "--sk-measure-canvas-bg": isDarkTheme ? "#12181c" : "#ffffff" }}>
+    <div className="sk-shape-measurements" aria-hidden="true" data-canvas-churn="" style={{ "--sk-measure-canvas-bg": isDarkTheme ? "#12181c" : "#ffffff" }}>
       {isEllipse ? (
         <>
           <svg className="sk-shape-radius-guide" style={{ left: x, top: y, width, height }}

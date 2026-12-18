@@ -3,6 +3,7 @@ import { toCanvasArrowhead } from "./arrowheads.js";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { getActiveSelectedElementIds } from "./selectedElementIds.js";
 import { stripLegacyTextRuns } from "./legacyTextRuns.js";
+import { elementsVersionKey } from "./elementsVersionKey.js";
 import {
   DEFAULT_FONT_FAMILY_ID,
   detectFontFamilyPreferenceChange,
@@ -64,6 +65,7 @@ export function useExcalidrawScene({
     architectureFrameRef.current = null;
   }, []);
 
+  const lastSceneKeyRef = useRef("");
   return useCallback((elements, appState) => {
     const diagnosticsEnabled = syncDiagnosticsEnabled();
     const callbackStartedAt = diagnosticsEnabled ? syncDiagnosticNow() : 0;
@@ -82,7 +84,13 @@ export function useExcalidrawScene({
     }
 
     try {
-      const skipRelationshipSync = remoteUpdate || intermediateFreeDraw;
+      // Pan, zoom, hover and selection changes leave every element as it was. The whole-scene passes below (AWS /
+      // Kubernetes relationship sync, legacy text runs and arrowheads, architecture analysis, font map) can only find
+      // something when an element changed, so they are skipped when the elements are exactly as on the last run.
+      const sceneKey = `${canEdit ? 1 : 0}|${elementsVersionKey(elements)}`;
+      const elementsUnchanged = !remoteUpdate && sceneKey === lastSceneKeyRef.current;
+      lastSceneKeyRef.current = sceneKey;
+      const skipRelationshipSync = remoteUpdate || intermediateFreeDraw || elementsUnchanged;
 
       const awsRelationshipSync = canEdit && !skipRelationshipSync
         ? measureSyncDiagnostic("client.awsRelationshipSync", { elementCount: elements?.length || 0 }, () => syncAwsRelationshipMetadata(elements))
@@ -91,18 +99,17 @@ export function useExcalidrawScene({
         ? measureSyncDiagnostic("client.kubernetesRelationshipSync", { elementCount: awsRelationshipSync.elements?.length || 0 }, () => syncKubernetesRelationshipMetadata(awsRelationshipSync.elements))
         : { elements: awsRelationshipSync.elements, changed: false };
       const effectiveElements = kubernetesRelationshipSync.elements;
-      onDocumentSceneChange(effectiveElements);
+      if (!elementsUnchanged) onDocumentSceneChange(effectiveElements);
       // Legacy per-run text colors are gone: flatten any saved/remote `runs` back to single-color text.
-      const legacyRuns = canEdit && !remoteUpdate ? stripLegacyTextRuns(apiRef.current?.getSceneElementsIncludingDeleted?.() || effectiveElements) : { changed: false };
+      const legacyRuns = canEdit && !remoteUpdate && !elementsUnchanged ? stripLegacyTextRuns(apiRef.current?.getSceneElementsIncludingDeleted?.() || effectiveElements) : { changed: false };
       if (legacyRuns.changed) apiRef.current?.updateScene({ elements: legacyRuns.elements, captureUpdate: CaptureUpdateAction.NEVER });
       const relationshipSyncChanged = awsRelationshipSync.changed || kubernetesRelationshipSync.changed;
-      scheduleArchitectureSceneChange(effectiveElements);
+      if (!elementsUnchanged) scheduleArchitectureSceneChange(effectiveElements);
       if (relationshipSyncChanged) {
         apiRef.current?.updateScene({ elements: effectiveElements, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
       }
       const selectedIds = getActiveSelectedElementIds(appState.selectedElementIds);
-      const effectiveElementsById = new Map(effectiveElements.map((element) => [element.id, element]));
-      const elementById = selectedIds.length ? effectiveElementsById : null;
+      const elementById = selectedIds.length ? new Map(effectiveElements.map((element) => [element.id, element])) : null;
       const selected = selectedIds.map((id) => elementById?.get(id)).filter(Boolean);
 
       const selectedConnector = selected.length === 1 && (selected[0]?.type === "arrow" || selected[0]?.type === "line")
@@ -146,7 +153,7 @@ export function useExcalidrawScene({
         appState: liveAppState,
         previousTextFontFamilies: previousTextFontFamiliesRef.current,
         elements: effectiveElements,
-        ignoreElementChanges: Boolean(remoteUpdate),
+        ignoreElementChanges: Boolean(remoteUpdate) || elementsUnchanged,
       });
       // A font restored from (or saved to) the Text tool preset is a deliberate
       // choice: adopt it so the reconciliation below does not revert it.
@@ -183,14 +190,14 @@ export function useExcalidrawScene({
         openPopup: reconciledAppState.openPopup,
         currentItemFontFamily: normalizeFontFamilyId(reconciledAppState.currentItemFontFamily),
       };
-      previousTextFontFamiliesRef.current = getTextFontFamilyMap(effectiveElements);
+      if (!elementsUnchanged || !previousTextFontFamiliesRef.current) previousTextFontFamiliesRef.current = getTextFontFamilyMap(effectiveElements);
 
       // Legacy "dot" arrowheads (saved files, older presets) are not drawn as a
       // circle by this Excalidraw build and fall back to the V-chevron. Convert
       // them to the supported circle value once; nothing matches afterwards, so
       // this cannot loop.
       if (canEdit && !remoteUpdate && api?.updateScene) {
-        const legacyDot = effectiveElements.some((element) =>
+        const legacyDot = !elementsUnchanged && effectiveElements.some((element) =>
           !element.isDeleted && (element.startArrowhead === "dot" || element.endArrowhead === "dot"));
         const stateStart = reconciledAppState.currentItemStartArrowhead;
         const stateEnd = reconciledAppState.currentItemEndArrowhead;

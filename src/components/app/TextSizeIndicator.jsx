@@ -162,7 +162,7 @@ export default function TextSizeIndicator({
   if (indicators.length === 0) return null;
 
   return (
-    <div className="sketchizi-text-size-layer" aria-hidden="true">
+    <div className="sketchizi-text-size-layer" aria-hidden="true" data-canvas-churn="">
       {indicators.map((ind) => (
         <div
           key={ind.id}

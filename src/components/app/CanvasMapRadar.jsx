@@ -19,6 +19,7 @@ import {
 const FALLBACK_SIZE = { width: 228, height: 124 };
 const ARROW_KEY_STEP = 0.12; // fraction of the camera moved per arrow press
 const CLICK_SLOP_PX = 3; // press-and-release within this distance is a click, not a drag
+const LAYER_REBUILD_MS = 120; // silhouettes redraw at most this often while elements keep changing
 
 function readFallbackViewport() {
   const rect = document.querySelector(".excalidraw")?.getBoundingClientRect();
@@ -210,28 +211,54 @@ export default function CanvasMapRadar({
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
-    // The element silhouettes depend only on the elements, selection, theme, size and the radar transform. Panning
-    // inside the content (the common case) keeps all of those, so the cached layer is reused and only the lens is
-    // redrawn; the whole scene used to be redrawn for every frame of a pan or zoom.
+    // The element silhouettes are drawn once, in scene space (content bounds), into a cached layer and then placed for
+    // the current transform with one drawImage. Panning or zooming the canvas changes the radar transform whenever the
+    // view goes past the content edge; that used to redraw every element on every frame. The layer is rebuilt only when
+    // the elements / selection / theme / size change (at most every LAYER_REBUILD_MS while they keep changing) or when
+    // the radar scale drifts far enough from the layer's to look soft.
     const selectedIds = appState.selectedElementIds || {};
-    const layerKey = `${tf.scale}|${tf.ox}|${tf.oy}|${tf.world?.minX}|${tf.world?.minY}|${L.dark}|${width}x${height}@${dpr}`;
-    const cache = L.layerCache || (L.layerCache = { canvas: null, key: "", elements: null, selected: null });
-    if (cache.key !== layerKey || cache.elements !== L.elements || cache.selected !== selectedIds || !cache.canvas) {
+    const cache = L.layerCache || (L.layerCache = { canvas: null, key: "", elements: null, selected: null, builtAt: 0, scale: 0, world: null });
+    const now = performance.now();
+    const styleKey = `${L.dark}|${width}x${height}@${dpr}`;
+    const scaleDrift = cache.scale ? Math.abs(tf.scale / cache.scale - 1) : Infinity;
+    const contentChanged = cache.elements !== L.elements || cache.selected !== selectedIds;
+    const mustRebuild = !cache.canvas || cache.key !== styleKey || scaleDrift > 0.2 || !cache.world;
+    if (!mustRebuild && contentChanged && now - cache.builtAt < LAYER_REBUILD_MS) {
+      if (!L.trailingRebuild) L.trailingRebuild = setTimeout(() => { L.trailingRebuild = 0; if (!frameRef.current) frameRef.current = requestAnimationFrame(drawRef.current); }, LAYER_REBUILD_MS);
+    } else if (mustRebuild || contentChanged) {
+      const layerScale = tf.scale;
+      const world = content
+        ? { minX: content.minX, minY: content.minY, w: Math.max(1, content.maxX - content.minX), h: Math.max(1, content.maxY - content.minY) }
+        : null;
       const layer = cache.canvas || document.createElement("canvas");
-      layer.width = canvas.width;
-      layer.height = canvas.height;
-      const layerCtx = layer.getContext("2d");
-      if (layerCtx) {
-        layerCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        layerCtx.clearRect(0, 0, width, height);
-        for (const element of L.elements) {
-          if (!isDrawable(element)) continue;
-          drawElement(layerCtx, element, tf, L.dark, Boolean(selectedIds[element.id]));
+      const margin = 4; // radar px around the content so strokes on the edge are not clipped
+      if (world) {
+        layer.width = Math.max(1, Math.ceil((world.w * layerScale + margin * 2) * dpr));
+        layer.height = Math.max(1, Math.ceil((world.h * layerScale + margin * 2) * dpr));
+        const layerCtx = layer.getContext("2d");
+        if (layerCtx) {
+          layerCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          layerCtx.clearRect(0, 0, layer.width, layer.height);
+          const layerTf = { scale: layerScale, ox: margin, oy: margin, world: { minX: world.minX, minY: world.minY } };
+          for (const element of L.elements) {
+            if (!isDrawable(element)) continue;
+            drawElement(layerCtx, element, layerTf, L.dark, Boolean(selectedIds[element.id]));
+          }
         }
       }
-      Object.assign(cache, { canvas: layer, key: layerKey, elements: L.elements, selected: selectedIds });
+      Object.assign(cache, { canvas: layer, key: styleKey, elements: L.elements, selected: selectedIds, builtAt: now, scale: layerScale, world, margin });
     }
-    ctx.drawImage(cache.canvas, 0, 0, width, height);
+    if (cache.canvas && cache.world) {
+      const k = tf.scale / cache.scale;
+      const origin = worldToRadar(tf, cache.world.minX, cache.world.minY);
+      ctx.drawImage(
+        cache.canvas,
+        origin.x - cache.margin * k,
+        origin.y - cache.margin * k,
+        (cache.canvas.width / dpr) * k,
+        (cache.canvas.height / dpr) * k,
+      );
+    }
 
     // Camera lens: viewportSize / zoom in world units.
     const topLeft = worldToRadar(tf, viewport.x, viewport.y);
@@ -253,6 +280,8 @@ export default function CanvasMapRadar({
     setIsEmpty((current) => (current === empty ? current : empty));
   }, [apiRef, resolveFrame]);
 
+  const drawRef = useRef(draw);
+  drawRef.current = draw;
   const schedule = useCallback(() => {
     if (!frameRef.current) frameRef.current = requestAnimationFrame(draw);
   }, [draw]);
@@ -298,6 +327,8 @@ export default function CanvasMapRadar({
       if (typeof unsubscribe === "function") unsubscribe();
       if (frameRef.current) cancelAnimationFrame(frameRef.current);
       frameRef.current = 0;
+      if (L.trailingRebuild) clearTimeout(L.trailingRebuild);
+      L.trailingRebuild = 0;
     };
   }, [apiRef, schedule]);
 

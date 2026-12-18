@@ -285,6 +285,8 @@ export function useWorkspaceTabs({
     }));
   }, [persistCanvasTabs]);
 
+  // Pending idle-time save of the tabs manifest (see persistActiveCanvasSnapshot); pagehide treats it as unsaved.
+  const canvasTabsIdleSaveRef = useRef(null);
   const persistActiveCanvasSnapshot = useCallback((elements, appState) => {
     if (!canvasTabsRestoredRef.current) return;
     const snapshot = captureCanvasTabSnapshot(elements, appState);
@@ -311,9 +313,17 @@ export function useWorkspaceTabs({
     if (canvasTabsSaveTimerRef.current) window.clearTimeout(canvasTabsSaveTimerRef.current);
     canvasTabsSaveTimerRef.current = window.setTimeout(() => {
       canvasTabsSaveTimerRef.current = null;
-      saveCanvasTabs(canvasTabsRef.current).catch((error) => {
-        logger.warn("Canvas tabs could not be saved", { category: "persistence", error });
-      });
+      // IndexedDB copies every tab's scene on the main thread: wait for an idle moment (at most 1.5 s) so a short
+      // pause in a pan or drag never turns into a hitch.
+      const save = () => {
+        canvasTabsIdleSaveRef.current = null;
+        saveCanvasTabs(canvasTabsRef.current).catch((error) => {
+          logger.warn("Canvas tabs could not be saved", { category: "persistence", error });
+        });
+      };
+      if (canvasTabsIdleSaveRef.current !== null) window.cancelIdleCallback?.(canvasTabsIdleSaveRef.current);
+      if (typeof window.requestIdleCallback === "function") canvasTabsIdleSaveRef.current = window.requestIdleCallback(save, { timeout: 1500 });
+      else save();
     }, 450);
   }, [captureCanvasTabSnapshot]);
 
@@ -590,6 +600,10 @@ export function useWorkspaceTabs({
     if (canvasTabsSaveTimerRef.current) {
       window.clearTimeout(canvasTabsSaveTimerRef.current);
       canvasTabsSaveTimerRef.current = null;
+    }
+    if (canvasTabsIdleSaveRef.current !== null) {
+      window.cancelIdleCallback?.(canvasTabsIdleSaveRef.current);
+      canvasTabsIdleSaveRef.current = null;
     }
     // Detach first so clearing the scene below cannot queue an empty save.
     cloudDetachedRef.current = true;
@@ -1230,7 +1244,7 @@ export function useWorkspaceTabs({
   useEffect(() => {
     const flushCanvasTabs = () => {
       if (!canvasTabsRestoredRef.current) return;
-      const pending = canvasTabsSaveTimerRef.current !== null;
+      const pending = canvasTabsSaveTimerRef.current !== null || canvasTabsIdleSaveRef.current !== null;
       const latest = captureOpenCanvasTabs();
       canvasTabsRef.current = latest;
       if (pending || cloudSessionRef.current.active) saveCanvasTabsPagehideBackup(latest);

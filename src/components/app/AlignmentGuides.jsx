@@ -5,6 +5,7 @@ import {
 import {
   calculateAlignmentGuides, calculateEqualSpacingGuides, calculateTextBaselineGuides, selectDisplayGuides, getGuideRenderAxis, sceneToCanvasPixel,
   calculatePlacementGuides, clientToScene, PLACEMENT_TOOLS, PLACEMENT_SNAP_TOOLS,
+  elementsNearViewport,
 } from "../../features/canvas/alignmentGuides.js";
 
 const EMPTY_GUIDES = [];
@@ -148,7 +149,8 @@ export default function AlignmentGuides({ canvasRootRef, apiRef, canEdit, viewMo
       if (!api) return;
       const appState = api.getAppState?.() || {};
       const selectedIds = new Set(Object.entries(appState.selectedElementIds || {}).filter(([, selected]) => selected).map(([id]) => id));
-      const elements = api.getSceneElements?.() || [];
+      // Only what is on (or near) screen can show a guide; the whole board used to be tested every frame.
+      const elements = elementsNearViewport(api.getSceneElements?.() || [], appState, selectedIds);
       const zoom = Math.max(0.1, Number(appState.zoom?.value ?? appState.zoom) || 1);
       const rootRect = root.getBoundingClientRect();
       const viewport = root.querySelector('.excalidraw');

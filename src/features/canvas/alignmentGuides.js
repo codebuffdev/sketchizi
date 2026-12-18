@@ -17,6 +17,31 @@ function overlaps(aStart, aEnd, bStart, bEnd) {
   return Math.min(aEnd, bEnd) >= Math.max(aStart, bStart);
 }
 
+/**
+ * Elements worth testing for guides during a drag: the selection plus whatever lies in or near the visible area.
+ * A guide to something off screen cannot be seen, and on a large board testing every element on every drag frame
+ * was a large share of the frame. `margin` is a fraction of the viewport added on each side.
+ */
+export function elementsNearViewport(elements, appState, selectedIds, margin = 0.5) {
+  if (!Array.isArray(elements)) return [];
+  const zoom = Math.max(0.05, Number(appState?.zoom?.value ?? appState?.zoom) || 1);
+  const width = Number(appState?.width) || 0;
+  const height = Number(appState?.height) || 0;
+  if (!width || !height) return elements;
+  const viewW = width / zoom;
+  const viewH = height / zoom;
+  const left = -(Number(appState.scrollX) || 0) - viewW * margin;
+  const top = -(Number(appState.scrollY) || 0) - viewH * margin;
+  const right = left + viewW * (1 + 2 * margin);
+  const bottom = top + viewH * (1 + 2 * margin);
+  return elements.filter((element) => {
+    if (!element) return false;
+    if (selectedIds?.has?.(element.id)) return true;
+    const b = getElementBounds(element);
+    return b.right >= left && b.left <= right && b.bottom >= top && b.top <= bottom;
+  });
+}
+
 /** Detect edge and center alignments in scene coordinates. */
 export function calculateAlignmentGuides(elements, selectedIds, tolerance = ALIGNMENT_TOLERANCE) {
   if (!Array.isArray(elements) || !(selectedIds instanceof Set) || !selectedIds.size) return [];
@@ -27,34 +52,35 @@ export function calculateAlignmentGuides(elements, selectedIds, tolerance = ALIG
   const movingBounds = moving.map(getElementBounds);
   const guides = [];
   const seen = new Set();
+  // Same candidates and order as before (each moving edge/centre against each target edge/centre, x then y), compared
+  // as plain numbers: nothing is allocated unless a pair is within tolerance. This runs for every element near the
+  // view on every drag frame.
+  const movingX = movingBounds.map((b) => [b.left, b.centerX, b.right]);
+  const movingY = movingBounds.map((b) => [b.top, b.centerY, b.bottom]);
   for (const element of stationary) {
     const target = getElementBounds(element);
-    for (const movingBox of movingBounds) {
-      const candidates = [
-        ["x", movingBox.left, target.left], ["x", movingBox.left, target.centerX],
-        ["x", movingBox.left, target.right], ["x", movingBox.centerX, target.left],
-        ["x", movingBox.centerX, target.centerX], ["x", movingBox.centerX, target.right],
-        ["x", movingBox.right, target.left], ["x", movingBox.right, target.centerX],
-        ["x", movingBox.right, target.right],
-        ["y", movingBox.top, target.top], ["y", movingBox.top, target.centerY],
-        ["y", movingBox.top, target.bottom], ["y", movingBox.centerY, target.top],
-        ["y", movingBox.centerY, target.centerY], ["y", movingBox.centerY, target.bottom],
-        ["y", movingBox.bottom, target.top], ["y", movingBox.bottom, target.centerY],
-        ["y", movingBox.bottom, target.bottom],
-      ];
-      for (const [axis, from, to] of candidates) {
-        const distance = Math.abs(from - to);
-        if (distance > tolerance) continue;
-        // Smart guides should align objects even when they do not overlap on the perpendicular axis.
-        const key = axis + ":" + Math.round(to * 100) / 100;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        const all = movingBounds.concat(target);
-        guides.push({
-          axis, position: to, kind: "alignment", distance,
-          start: axis === "x" ? Math.min(...all.map((b) => b.top)) - 12 : Math.min(...all.map((b) => b.left)) - 12,
-          end: axis === "x" ? Math.max(...all.map((b) => b.bottom)) + 12 : Math.max(...all.map((b) => b.right)) + 12,
-        });
+    const targetX = [target.left, target.centerX, target.right];
+    const targetY = [target.top, target.centerY, target.bottom];
+    for (let m = 0; m < movingBounds.length; m += 1) {
+      for (const [axis, froms, tos] of [["x", movingX[m], targetX], ["y", movingY[m], targetY]]) {
+        for (let i = 0; i < 3; i += 1) {
+          for (let j = 0; j < 3; j += 1) {
+            const from = froms[i];
+            const to = tos[j];
+            const distance = Math.abs(from - to);
+            if (distance > tolerance) continue;
+            // Smart guides should align objects even when they do not overlap on the perpendicular axis.
+            const key = axis + ":" + Math.round(to * 100) / 100;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            const all = movingBounds.concat(target);
+            guides.push({
+              axis, position: to, kind: "alignment", distance,
+              start: axis === "x" ? Math.min(...all.map((b) => b.top)) - 12 : Math.min(...all.map((b) => b.left)) - 12,
+              end: axis === "x" ? Math.max(...all.map((b) => b.bottom)) + 12 : Math.max(...all.map((b) => b.right)) + 12,
+            });
+          }
+        }
       }
     }
   }
