@@ -573,3 +573,57 @@
   html:root body .app.canvas-first-header:not(.is-zen-mode) .mdt-root { --mdt-top: 10px; }
   html:root body .app.canvas-first-header:not(.is-zen-mode) .mdt-root:has(> .nlive-bar) { --mdt-top: 0px; }
 }
+
+/* ── Zen (Focus) mode in the installed app ───────────────────────────────────────────────────────────────────────
+   Zen sweeps the header chrome out, but the 48px title bar itself stays. Two things belong in it:
+     1. the canvas name: the active tab (+ [+]) stays visible in the centre of the bar, same spot as outside Zen;
+     2. the AI button: the floating top-right capsule (top: 20px / right: 20px) collides with the browser's own
+        buttons here, so it is moved INTO the bar as a flat chip, just left of those buttons.
+   Browser tabs (display-mode: browser) are untouched: the capsule keeps its floating position there.
+   Markdown tabs already keep the tab strip (hud-capsules.css) and have their own AI button, so they are not affected. */
+@media (display-mode: window-controls-overlay), (display-mode: standalone), (display-mode: fullscreen) {
+  /* 1. canvas name stays visible (same override the Markdown zen rule uses, for every tab type) */
+  html:root body .app.canvas-first-header.is-zen-mode .desktop-app-canvas-tabs-topbar {
+    translate: 0 0; scale: 1; opacity: 1; filter: none; visibility: visible; pointer-events: auto !important;
+    transition: translate 240ms var(--hud-ease-in), scale 240ms var(--hud-ease-in), opacity 240ms var(--hud-ease-in), filter 240ms var(--hud-ease-in), visibility 0s;
+  }
+  /* inactive tabs, the rail and the extras stay out of the bar's centre group in Zen: only the active tab + [+] */
+
+  /* 2. AI capsule -> flat chip inside the bar */
+  html:root body .app.canvas-first-header.is-zen-mode .sk-zen-ai-capsule {
+    top: calc(var(--wco-y) + (var(--wco-h) - var(--wco-btn)) / 2);
+    right: calc(var(--wco-overlay-w) + 12px);
+    height: var(--wco-btn);
+    padding: 0 12px;
+    gap: 6px;
+    border-radius: 8px;
+    font-size: 12px;
+    background: var(--wco-chip-bg) !important;
+    border: 1px solid var(--wco-chip-line) !important;
+    box-shadow: none !important;
+    backdrop-filter: none; -webkit-backdrop-filter: none;
+    color: var(--wco-muted);
+    z-index: 1304; /* above the bar (600) and the brand / breadcrumb (1300) */
+    app-region: no-drag; -webkit-app-region: no-drag;
+    transition: opacity 240ms var(--hud-ease-in) 60ms, transform 240ms var(--hud-ease-in) 60ms, visibility 0s, background-color 150ms ease, color 150ms ease;
+  }
+  html:root body .app.canvas-first-header.is-zen-mode .sk-zen-ai-capsule:hover { background: var(--wco-hover) !important; color: var(--wco-text); }
+  html:root body .app.canvas-first-header.is-zen-mode .sk-zen-ai-capsule.is-active { color: var(--wco-accent); background: var(--wco-tab-bg) !important; border-color: var(--wco-tab-line) !important; }
+  html:root body .app.canvas-first-header.is-zen-mode .sk-zen-ai-capsule svg { width: 15px; height: 15px; }
+}
+
+/* The AI drawer (top: 14px) overlaps the bar on desktop widths: keep the chip clear of it while it is open
+   (the old floating capsule did the same with its own right offset). Below 761px the drawer starts under the bar. */
+@media ((display-mode: window-controls-overlay) or (display-mode: standalone) or (display-mode: fullscreen)) and (min-width: 1025px) {
+  html:root body .app.canvas-first-header.is-zen-mode.ai-ask-open .sk-zen-ai-capsule {
+    right: calc(var(--ai-ask-panel-right, 14px) + var(--ai-ask-panel-width, 430px) + 12px);
+  }
+}
+@media ((display-mode: window-controls-overlay) or (display-mode: standalone) or (display-mode: fullscreen)) and (min-width: 761px) and (max-width: 1024px) {
+  html:root body .app.canvas-first-header.is-zen-mode.ai-ask-open .sk-zen-ai-capsule {
+    right: calc(14px + var(--ai-ask-panel-width, 430px) + 12px);
+  }
+}
+@media ((display-mode: window-controls-overlay) or (display-mode: standalone) or (display-mode: fullscreen)) and (max-width: 760px) {
+  html:root body .app.canvas-first-header.is-zen-mode.ai-ask-open .sk-zen-ai-capsule { right: calc(var(--wco-overlay-w) + 12px); }
+}
