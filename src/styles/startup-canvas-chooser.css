@@ -747,3 +747,42 @@
 .startup-canvas-groups > .startup-canvas-group { display: flex; flex-direction: column; }
 .app .startup-canvas-chooser .startup-canvas-groups > .startup-canvas-group > .startup-canvas-options { flex: 1; }
 .app .startup-canvas-chooser .startup-canvas-search { max-width: 640px; }
+
+/* ---- Fit-to-viewport: no needless scrollbar on the welcome card ----
+   The body used to cap itself at 100vh - 100px while the Dev footer sat outside it,
+   so the card overflowed and the body scrolled even when only a few pixels were over.
+   The card is now a flex column: the footer keeps its natural height and the body takes
+   exactly the remaining space, scrolling only if the content genuinely cannot fit. */
+.app .startup-canvas-backdrop > .startup-canvas-chooser[role="dialog"] {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 32px);
+}
+.app .startup-canvas-chooser > .startup-canvas-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 18%) transparent;
+}
+.app .startup-canvas-chooser > .startup-canvas-devbar { flex: none; }
+
+/* Short viewports (laptops, browser zoom): tighten vertical rhythm so everything fits without scrolling. */
+@media (min-width: 1024px) and (max-height: 900px) {
+  .app .startup-canvas-chooser > .startup-canvas-body { padding-top: 20px; padding-bottom: 18px; }
+  .app .startup-canvas-chooser .startup-canvas-header { margin-bottom: 14px; }
+  .app .startup-canvas-chooser .startup-canvas-topbar { margin-bottom: 12px; }
+  .app .startup-canvas-chooser .startup-canvas-filters { margin: 14px 0 12px; }
+  .app .startup-canvas-chooser .startup-canvas-intents { padding: 10px 16px; margin-bottom: 0; }
+  .app .startup-canvas-chooser .startup-canvas-group .startup-canvas-options > .startup-canvas-option { min-height: 0; padding-top: 14px; padding-bottom: 14px; }
+  .app .startup-canvas-chooser .startup-canvas-group-title { margin-top: 16px; }
+  .app .startup-canvas-chooser > .startup-canvas-body > .startup-canvas-subtitle { margin-top: 18px; margin-bottom: 10px; }
+  .app .startup-canvas-chooser .startup-canvas-options-open .startup-canvas-option-wide,
+  .app[data-theme="dark"] .startup-canvas-chooser .startup-canvas-options-open .startup-canvas-option-wide { min-height: 0; padding-top: 10px; padding-bottom: 10px; }
+  .app .startup-canvas-chooser > .startup-canvas-devbar,
+  .app[data-theme="dark"] .startup-canvas-chooser .startup-canvas-devbar { padding-top: 10px; padding-bottom: 10px; }
+}
+.app.theme-light .startup-canvas-chooser > .startup-canvas-body,
+.app[data-theme="light"] .startup-canvas-chooser > .startup-canvas-body { scrollbar-color: rgb(20 25 32 / 22%) transparent; }
