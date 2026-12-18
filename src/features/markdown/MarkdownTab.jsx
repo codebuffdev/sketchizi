@@ -25,6 +25,7 @@ import { HIGHLIGHT_CHAR_LIMIT, codeLanguageFor, highlightLines } from "./codeHig
 import { clearMatches, paintMatches, textRangesIn } from "./findDom.js";
 import { wrapIndex } from "./findReplace.js";
 import CustomColor from "./CustomColor.jsx";
+import CodeLangIcon from "./CodeLangIcon.jsx";
 import MarkdownMinimap from "./MarkdownMinimap.jsx";
 import { fitPopover } from "./popoverFit.js";
 import { detectPastedCode, fenceCode, inlineCodeHtml } from "./pasteCode.js";
@@ -374,7 +375,7 @@ function CodeBlock({ block, ops, registry, theme }) {
       <div className="mdt-code-bar">
         {/* File name (Test.java, index.html): stored as title="…" on the fence; fills the language when it is empty. */}
         <span className="mdb-filename-wrap">
-          <svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true"><path d="M5.5 2.75h6.25L15.5 6.5v10a.75.75 0 0 1-.75.75h-9.25a.75.75 0 0 1-.75-.75v-13a.75.75 0 0 1 .75-.75Z" /><path d="M11.5 2.75V6.5h4" /></svg>
+          <CodeLangIcon lang={block.lang} filename={block.title} />
           <input
             className="mdb-filename" value={block.title || ""} placeholder="File name" spellCheck={false} aria-label="File name"
             size={Math.max(9, Math.min(40, (block.title || "").length + 1))}

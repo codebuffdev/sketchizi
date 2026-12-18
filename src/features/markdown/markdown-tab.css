@@ -352,7 +352,8 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 .mdb-filename-wrap:focus-within, .mdb-filename-wrap:hover { background: var(--mdt-inline-code, rgba(127, 127, 127, 0.12)); }
 .mdb-filename { min-width: 0; max-width: 32ch; border: 0; outline: none; background: transparent; color: var(--mdt-text); font: 600 12.5px ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0; text-transform: none; }
 .mdb-filename::placeholder { color: var(--mdt-text-2); font-weight: 500; opacity: 0.55; }
-.mdb-filename-wrap:has(.mdb-filename:placeholder-shown) svg { opacity: 0.55; }
+.mdb-filename-wrap:has(.mdb-filename:placeholder-shown) svg:not(.mdt-lang-icon) { opacity: 0.55; }
+.mdb-filename-wrap .mdt-lang-icon { flex: 0 0 auto; display: block; }
 .mdb-filename-wrap + .mdb-lang { width: 7em; }
 .mdb-code-wrap { position: relative; }
 .mdb-code-text, .mdb-code-hl {
