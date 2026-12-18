@@ -426,7 +426,7 @@
  *    hovering or using a HUD control or an open popover/modal never fades.
  * ------------------------------------------------------------------ */
 .app.canvas-first-header.sk-compact-hud:not(.is-zen-mode) :is(
-  .desktop-app-menu-trigger-floating, .desktop-app-canvas-tabs-topbar, .desktop-app-top-controls,
+  .desktop-app-menu-trigger-floating, .desktop-app-workspace-trigger, .desktop-app-canvas-tabs-topbar, .desktop-app-top-controls,
   .desktop-app-header-right-rail, .sketchizi-tool-sidebar, .sketchizi-tool-options-dock, .sk-hud-dock
 ) {
   /* Zen's slide/blur transitions are preserved; opacity is always 150ms. */
@@ -442,7 +442,7 @@
 }
 
 html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-compact-hud:not(.is-zen-mode):not(.startup-chooser-active) :is(
-  .desktop-app-menu-trigger-floating, .desktop-app-canvas-tabs-topbar, .desktop-app-top-controls,
+  .desktop-app-menu-trigger-floating, .desktop-app-workspace-trigger, .desktop-app-canvas-tabs-topbar, .desktop-app-top-controls,
   .desktop-app-header-right-rail, .sketchizi-tool-sidebar, .sketchizi-tool-options-dock:not(.is-collapsed),
   .sk-hud-dock, .sk-zen-ai-capsule
 ) {
@@ -451,7 +451,7 @@ html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-co
 }
 /* Children that opt back into pointer events must not catch the stroke either. */
 html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-compact-hud:not(.is-zen-mode) :is(
-  .desktop-app-menu-trigger-floating, .desktop-app-canvas-tabs-topbar, .desktop-app-top-controls,
+  .desktop-app-menu-trigger-floating, .desktop-app-workspace-trigger, .desktop-app-canvas-tabs-topbar, .desktop-app-top-controls,
   .desktop-app-header-right-rail, .sketchizi-tool-sidebar, .sketchizi-tool-options-dock, .sk-hud-dock
 ) * {
   pointer-events: none !important;
@@ -467,42 +467,90 @@ html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-co
 }
 
 /* ------------------------------------------------------------------ *
- * Workspace button beside the hamburger (moved out of the right rail)
+ * 8. Workspace button beside the hamburger (moved out of the right rail)
+ *    Desktop browsers only. Narrow screens and the installed-app title-bar
+ *    layouts keep the Workspace button in the rail.
+ *    Standalone class (not `-floating`) so the title-bar overrides never touch it.
  * ------------------------------------------------------------------ */
 .desktop-app-workspace-trigger { display: none; }
-@media (min-width: 1025px) {
-  .app.canvas-first-header.sk-compact-hud.sk-compact-hud .desktop-app-menu-trigger-floating.desktop-app-workspace-trigger {
-    display: grid !important;
-    top: var(--header-top) !important;
-    left: calc(var(--ch-edge) + var(--safe-left, 0px) + var(--ch-pill-h) + var(--ch-pill-gap)) !important;
-    width: var(--ch-pill-h) !important;
-    min-width: var(--ch-pill-h) !important;
-    max-width: var(--ch-pill-h) !important;
-    height: var(--ch-pill-h) !important;
-    min-height: var(--ch-pill-h) !important;
-    max-height: var(--ch-pill-h) !important;
-    border-radius: var(--ch-pill-radius) !important;
-    position: fixed !important;
+
+@media (min-width: 1025px) and (display-mode: browser) {
+  .app.canvas-first-header.sk-compact-hud .desktop-app-workspace-trigger {
+    position: fixed;
+    z-index: 10060;
+    top: var(--header-top);
+    left: calc(var(--ch-edge) + var(--safe-left, 0px) + var(--ch-pill-h) + var(--ch-pill-gap));
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    width: var(--ch-pill-h);
+    min-width: var(--ch-pill-h);
+    height: var(--ch-pill-h);
+    min-height: var(--ch-pill-h);
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--ui-border, #e2e5ed);
+    border-radius: var(--ch-pill-radius);
+    background: #fff;
+    color: #596078;
+    box-shadow: 0 1px 2px rgb(31 36 55 / 3%);
+    cursor: pointer;
+    pointer-events: auto;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
   }
-  .app.canvas-first-header.sk-compact-hud .desktop-app-workspace-trigger svg { width: 16px; height: 16px; }
-  .desktop-app-workspace-trigger { position: relative; }
-  .desktop-app-workspace-trigger .desktop-app-workspace-button-dot { position: absolute; top: 5px; right: 5px; }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-workspace-trigger svg { display: block; width: 16px; height: 16px; }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-workspace-trigger:hover,
+  .app.canvas-first-header.sk-compact-hud .desktop-app-workspace-trigger.is-open {
+    border-color: #e0dafe;
+    background: var(--sk-ui-accent-soft, #f1eeff);
+    color: var(--sk-ui-accent, #6965db);
+  }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-workspace-trigger:focus-visible {
+    outline: 2px solid var(--sk-ui-accent, #6965db);
+    outline-offset: 2px;
+  }
+  /* Same dark surface as the hamburger beside it. */
+  .app.theme-dark.canvas-first-header.sk-compact-hud .desktop-app-workspace-trigger {
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #191e2a;
+    color: #94a3b8;
+    box-shadow: none;
+  }
+  .app.theme-dark.canvas-first-header.sk-compact-hud .desktop-app-workspace-trigger:hover,
+  .app.theme-dark.canvas-first-header.sk-compact-hud .desktop-app-workspace-trigger.is-open {
+    border-color: rgba(255, 255, 255, 0.12);
+    background: #1e2433;
+    color: #f1f5f9;
+  }
+  /* Connection dot (green = connected, amber = offline). */
+  .desktop-app-workspace-trigger-dot {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: #10b981;
+    box-shadow: 0 0 0 1.5px #fff;
+    pointer-events: none;
+  }
+  .desktop-app-workspace-trigger-dot.is-disconnected { background: #f59e0b; }
+  .app.theme-dark .desktop-app-workspace-trigger-dot { background: #34d399; box-shadow: 0 0 0 1.5px #191e2a; }
+  .app.theme-dark .desktop-app-workspace-trigger-dot.is-disconnected { background: #fbbf24; }
 
   /* Tabs start after both buttons. */
   .app.canvas-first-header.sk-compact-hud .desktop-app-canvas-tabs-topbar {
     left: calc(var(--ch-edge) + var(--safe-left, 0px) + (var(--ch-pill-h) + var(--ch-pill-gap)) * 2);
     max-width: calc(100vw - var(--ch-edge) * 2 - (var(--ch-pill-h) + var(--ch-pill-gap)) * 2 - var(--ch-right-cluster) - var(--safe-left, 0px) - var(--safe-right, 0px));
   }
-
-}
-@media (min-width: 1025px) and (display-mode: browser) {
+  /* The rail copy is redundant here. */
   .app.canvas-first-header .desktop-app-rail-tool:has(> .desktop-app-rail-workspace) { display: none; }
-}
-/* Narrow screens keep the Workspace button in the rail. */
-@media (max-width: 1024px) {
-  .app.canvas-first-header.sk-compact-hud.sk-compact-hud .desktop-app-menu-trigger-floating.desktop-app-workspace-trigger { display: none !important; }
-}
-/* Title-bar (installed app) layout has its own Workspace entry and keeps the rail button. */
-@media (display-mode: window-controls-overlay), (display-mode: standalone), (display-mode: fullscreen) {
-  .app.canvas-first-header.sk-compact-hud.sk-compact-hud .desktop-app-menu-trigger-floating.desktop-app-workspace-trigger { display: none !important; }
+
+  /* Zen mode sweeps it out with the rest of the chrome. */
+  .app.is-zen-mode .desktop-app-workspace-trigger {
+    translate: 0 -14px;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none !important;
+  }
 }

@@ -543,7 +543,7 @@ export default function DesktopAppHeader({
   // `/?dashboard=1` (OAuth return, legacy /workspace links) opens the Dashboard once on load.
   useEffect(() => { if (consumeDashboardDeepLink()) void openDashboardOverlayRef.current(); }, []);
   const workspaceButtonRef = useRef(null);
-  // The Workspace popover anchors to whichever trigger opened it (top-left button on desktop, rail button otherwise).
+  // The Workspace popover anchors to whichever trigger opened it (button beside the hamburger, or the rail button).
   const workspaceAnchorRef = useRef(null);
   const activeWorkspaceTab = canvasTabs.find((tab) => tab.id === activeCanvasId);
   const activeIsTodoTab = Boolean(activeWorkspaceTab?.isTodoTab);
@@ -870,10 +870,10 @@ export default function DesktopAppHeader({
           <path d="M4 6h16M4 12h16M4 18h16" />
         </svg>
       </button>
-      {/* Cloud Workspace / Postgres files: sits beside the hamburger on desktop (the right rail keeps it on narrow screens). */}
+      {/* Cloud Workspace / Postgres files: sits beside the hamburger in desktop browsers (the rail keeps it on narrow screens and in the installed-app title bar). */}
       <button
         type="button"
-        className={`desktop-app-menu-trigger desktop-app-menu-trigger-floating desktop-app-workspace-trigger${isCustomPostgres ? " is-db-files" : ""}${isCloudDocument ? " is-synced" : ""}${isWorkspacePopoverOpen ? " active is-open" : ""}`}
+        className={`desktop-app-workspace-trigger${isCustomPostgres ? " is-db-files" : ""}${isCloudDocument ? " is-synced" : ""}${isWorkspacePopoverOpen ? " is-open" : ""}`}
         onClick={(event) => { workspaceAnchorRef.current = event.currentTarget; setOpenMenu(null); onBeforeOpenPanel?.(); setIsWorkspacePopoverOpen((open) => !open); }}
         aria-label={isCustomPostgres ? "Open Postgres DB Files" : "Open Cloud Workspace"}
         aria-haspopup="dialog"
@@ -882,7 +882,7 @@ export default function DesktopAppHeader({
       >
         {isWorkspacePopoverOpen ? <WorkspaceOpenIcon /> : <WorkspaceClosedIcon />}
         {repoConnectionTone && (
-          <span className={`desktop-app-workspace-button-dot is-${repoConnectionTone}`} data-connection={repoConnectionTone} aria-hidden="true" />
+          <span className={`desktop-app-workspace-trigger-dot is-${repoConnectionTone}`} aria-hidden="true" />
         )}
       </button>
       <div className="desktop-app-titlebar-brand" aria-hidden="true">

@@ -25,6 +25,7 @@ const CANVAS_SELECTOR = ".excalidraw canvas, canvas.excalidraw__canvas";
 const HUD_SELECTOR = [
   ".desktop-app-header",
   ".desktop-app-menu-trigger-floating",
+  ".desktop-app-workspace-trigger",
   ".desktop-app-canvas-tabs-topbar",
   ".desktop-app-top-controls",
   ".sketchizi-tool-sidebar",
