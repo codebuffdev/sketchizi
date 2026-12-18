@@ -41,9 +41,9 @@ test("nothing on hover or focus may change the active tab's own width", () => {
   assert.doesNotMatch(hover, /\.canvas-tab-item\.is-active:is\(:hover, :focus-within/, "the old :focus-within trigger left the tab stuck open after a click");
 });
 
-test("the stylesheet loads after the unified sheet and before the final one", () => {
-  const unified = app.indexOf('canvas-tab-unified.css"');
+test("the stylesheet loads before the Graphite skin and the final sheet", () => {
   const stable = app.indexOf('canvas-tab-stable.css"');
+  const graphite = app.indexOf('canvas-tabs-graphite.css"');
   const last = app.indexOf('responsive-fluid.css"');
-  assert.ok(unified > 0 && unified < stable && stable < last);
+  assert.ok(stable > 0 && stable < graphite && graphite < last);
 });

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const tabs = read("src/components/app/CanvasTabs.jsx");
-const css = read("src/styles/canvas-tabs-v3.css");
+const css = read("src/styles/canvas-tabs-graphite.css");
 const app = read("src/App.jsx");
 
 test("the collapsed choice is persisted and tolerates blocked storage", () => {
@@ -26,15 +26,15 @@ test("a hidden tab needing attention gets a dot on +N and does not expand the ba
   assert.doesNotMatch(effects, /setCollapsed\(false\)/);
 });
 
-test("the toggle is an accessible, pressed-state button and v3 styles are loaded", () => {
+test("the toggle is an accessible, pressed-state button and the Graphite tab styles are loaded", () => {
   assert.match(tabs, /aria-label=\{collapsed \? "Expand tab bar" : "Collapse tab bar"\}/);
   assert.match(tabs, /aria-pressed=\{collapsed\}/);
   assert.match(css, /\.canvas-tabs-collapse/);
   assert.match(css, /canvas-tabs-overflow-dot\.is-error/);
-  assert.match(app, /canvas-tabs-v3\.css/);
+  assert.match(app, /canvas-tabs-graphite\.css/);
 });
 
 test("the active tab is a raised pill, not underlined", () => {
   assert.doesNotMatch(css, /is-active::after/);
-  assert.match(css, /--tv-active-ring/);
+  assert.match(css, /\.canvas-tab-item\.is-active \{\s*background: var\(--gt-raised\);\s*box-shadow: inset 0 0 0 1px var\(--gt-raised-border\);/);
 });

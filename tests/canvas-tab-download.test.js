@@ -8,7 +8,7 @@ const tabs = read("src/components/app/CanvasTabs.jsx");
 const header = read("src/components/app/DesktopAppHeader.jsx");
 const download = read("src/components/app/CanvasTabDownload.jsx");
 const persistence = read("src/features/persistence/useSketchPersistence.js");
-const css = read("src/styles/canvas-tab-pill-redesign.css");
+const css = read("src/styles/canvas-tabs-graphite.css");
 const app = read("src/App.jsx");
 
 test("download filename is the slugified chapter name + .sketchizi.json", () => {
@@ -44,30 +44,24 @@ test("the Todo tab never shows the Download action", () => {
   assert.match(tabs, /activeId === tab\.id && !tab\.isTodoTab && activeDownloadAction/);
 });
 
-test("pill tokens: container, status dots, Save to DB and saved badge", () => {
-  assert.match(css, /height: 40px !important;/);
-  assert.match(css, /padding: 0 10px !important;/);
-  assert.match(css, /border-radius: 12px !important;/);
-  assert.match(css, /--tp-bg: #13171e;/);
-  assert.match(css, /--tp-border: #262d3a;/);
-  assert.match(css, /border: 1\.75px solid #fbbf24;/);
-  assert.match(css, /is-saved \{\s*background: #34d399 !important;/);
-  assert.match(css, /--tp-save-bg: #1b212c;/);
-  assert.match(css, /--tp-save-hover: #232b38;/);
-  assert.match(css, /--tp-save-border: #2f3847;/);
-  assert.match(css, /--tp-ok-bg: #102a22;[\s\S]*--tp-ok-border: #1e5241;[\s\S]*--tp-ok-text: #34d399;/);
+test("Graphite tokens: one set for light and one for dark, status dots use them", () => {
+  assert.match(css, /--gt-island: #ffffff;/);
+  assert.match(css, /\.app\.theme-dark \.canvas-tabs-bar,[^{]*\{[^}]*--gt-island: #15161c;/s);
+  assert.match(css, /--gt-accent: #6d5ce8;/);
+  assert.match(css, /--gt-accent: #a99bff;/);
+  assert.match(css, /\.canvas-tab-status-dot\.is-saved \{ background: var\(--gt-saved\); \}/);
+  assert.match(css, /\.canvas-tab-status-dot:is\(\.is-pending, \.is-draft, \.is-dirty\) \{ background: var\(--gt-pending\); \}/);
+  assert.match(css, /\.canvas-tab-status-dot\.is-error \{ background: var\(--gt-error\); \}/);
 });
 
-test("utility icons are all 28px with a 16px hairline before Close; Close hovers rose", () => {
-  assert.match(css, /\.canvas-tab-close\s*\) \{[^}]*width: 28px !important;[^}]*height: 28px !important;[^}]*border-radius: 8px !important;/);
+test("the active tab's utility icons (history, download, rename) are 26px ghost buttons; Download turns violet when done", () => {
   for (const cls of ["canvas-version-btn", "canvas-tab-download-button", "desktop-app-document-rename", "canvas-tab-menu-trigger", "canvas-tab-pin"]) assert.ok(css.includes(cls), cls);
-  assert.match(css, /\.canvas-tab-cluster-divider \{[^}]*width: 1px;[^}]*height: 16px;[^}]*margin: 0 2px;/);
-  assert.match(css, /canvas-tab-close:hover:not\(:disabled\) \{\s*color: #fb7185 !important;\s*background: rgb\(244 63 94 \/ 10%\)/);
-  assert.match(css, /gap: 2px !important;/);
-  assert.match(css, /rgb\(16 185 129 \/ 40%\)/);
+  assert.match(css, /\.canvas-tab-inline-rename \.desktop-app-document-rename\n\) \{[^}]*width: 26px !important;[^}]*height: 26px !important;[^}]*background: transparent !important;/);
+  assert.match(css, /\.canvas-tab-download-button\.is-done \{ color: var\(--gt-accent\) !important; \}/);
+  assert.match(css, /\.canvas-tab-cluster-divider \{ display: none; \}/);
 });
 
 test("stylesheet loads before compact-hud.css", () => {
   const at = (n) => app.indexOf(`./styles/${n}`);
-  assert.ok(at("canvas-tab-pill-redesign.css") > 0 && at("canvas-tab-pill-redesign.css") < at("compact-hud.css"));
+  assert.ok(at("canvas-tabs-graphite.css") > 0 && at("canvas-tabs-graphite.css") < at("compact-hud.css"));
 });

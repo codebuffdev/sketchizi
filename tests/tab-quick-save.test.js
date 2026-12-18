@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 const header = readFileSync(new URL("../src/components/app/DesktopAppHeader.jsx", import.meta.url), "utf8");
 const tabs = readFileSync(new URL("../src/components/app/CanvasTabs.jsx", import.meta.url), "utf8");
-const panelCss = readFileSync(new URL("../src/styles/canvas-tab-v4.css", import.meta.url), "utf8");
+const panelCss = readFileSync(new URL("../src/styles/canvas-tabs-graphite.css", import.meta.url), "utf8");
 const stableCss = readFileSync(new URL("../src/styles/canvas-tab-stable.css", import.meta.url), "utf8");
 
 test("a local tab shows a one-click cloud save (icon only), no Local chip", () => {

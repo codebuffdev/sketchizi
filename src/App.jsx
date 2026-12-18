@@ -132,14 +132,8 @@ import "./styles/steel-mist.css"; // Steel Mist accent tokens + tab/menu/dock po
 import "./styles/canvas-tab-hover-preview.css"; // inactive-tab hover lift + name pop-out card
 import "./styles/zen-exit-collision.css"; // Zen: hide Excalidraw's native exit pill; our Zen toggle stays fixed
 import "./styles/hamburger-always-available.css"; // hamburger trigger/drawer usable on the Todo tab and with the Map open
-import "./styles/canvas-tab-pill-redesign.css"; // active tab pill: charcoal/emerald polish + Download action
-import "./styles/canvas-tab-track-redesign.css"; // floating multi-tab track: glass 36px track, 28px tab pills, +/↺ controls
-import "./styles/canvas-tabs-v2.css"; // tab redesign: per-canvas-type accent, glowing active pill + indicator, refined controls and menus
-import "./styles/canvas-tab-refined.css"; // hover on a tab to switch shows only the tab + close (no pin/rename); calmer active cluster
-import "./styles/canvas-tabs-v3.css"; // quiet tabs: flat track, accent underline on the active tab, action cluster only on hover
-import "./styles/canvas-tab-unified.css"; // active pill: one 24px control grid, content-sized rest state, no stray divider, line pin glyph
 import "./styles/canvas-tab-stable.css"; // active tab never resizes: its controls float under it on hover instead of widening the pill
-import "./styles/canvas-tab-v4.css"; // quiet capsule: tinted icon tile, accent underline, tinted save chip, grouped action strip
+import "./styles/canvas-tabs-graphite.css"; // Graphite tabs: the one visual layer for the tab strip (replaces pill/track/v2/refined/v3/unified/v4)
 import "./styles/ai-trigger-icon.css"; // icon-only AI Assistant trigger (extra-class selectors beat earlier HUD rules)
 import "./styles/compact-hud.css"; // compact laptop HUD + auto-fade (after every other HUD sheet)
 import "./styles/responsive-fluid.css"; // must stay the LAST stylesheet import

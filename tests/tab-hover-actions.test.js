@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const tabs = read("src/components/app/CanvasTabs.jsx");
-const css = read("src/styles/canvas-tab-refined.css");
+const css = read("src/styles/canvas-tabs-graphite.css");
 const app = read("src/App.jsx");
 
 test("the pin button is only rendered on the active tab or an already pinned tab", () => {
@@ -16,13 +16,13 @@ test("pin is still reachable from the right-click menu", () => {
   assert.match(tabs, /onContextMenu=\{\(event\) => \{\s*if \(tab\.isTodoTab \|\| !onTogglePin\) return;/);
 });
 
-test("inactive tabs swap the status dot for the close button on hover", () => {
-  assert.match(css, /:not\(\.is-active\):not\(\.is-pinned\):is\(:hover, :focus-within\) :is\(\.canvas-tab-status-dot, \.canvas-tab-sync\) \{\s*opacity: 0;/);
-  assert.match(css, /\.canvas-tab-pin \{ display: none !important; \}/);
+test("inactive tabs keep a fixed width: close fades in on hover instead of being added", () => {
+  assert.match(css, /:not\(\.is-active\) > \.canvas-tab-close \{ opacity: 0; \}/);
+  assert.match(css, /\.canvas-tab:not\(\.is-active\) \.canvas-tab-status-dot\.is-saved \{ display: none; \}/);
 });
 
-test("the refinement sheet loads after canvas-tabs-v2.css and before the final sheet", () => {
+test("the Graphite sheet loads after canvas-tab-stable.css and before the final sheet", () => {
   const at = (n) => app.indexOf(`./styles/${n}`);
-  assert.ok(at("canvas-tabs-v2.css") < at("canvas-tab-refined.css"));
-  assert.ok(at("canvas-tab-refined.css") < at("responsive-fluid.css"));
+  assert.ok(at("canvas-tab-stable.css") < at("canvas-tabs-graphite.css"));
+  assert.ok(at("canvas-tabs-graphite.css") < at("responsive-fluid.css"));
 });

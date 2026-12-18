@@ -1,6 +1,6 @@
 /*
  * Canvas tabs: a stable active tab (presentation only).
- * Loaded right after canvas-tab-unified.css. Delete the import in App.jsx to fall back to it.
+ * Loaded right before canvas-tabs-graphite.css, which skins the strip this file positions.
  *
  * Problem: the active tab grew by ~150px on hover or focus to reveal its controls (Save to DB, history, download,
  * rename, options, pin). The tab strip is centred, so every hover resized the tab, squeezed its name to "Canvas ...",

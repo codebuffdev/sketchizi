@@ -1,0 +1,480 @@
+/*
+ * Canvas tabs: "Graphite" (presentation only; CanvasTabs.jsx is untouched).
+ *
+ *   [ ∞ Canvas 1 ] [ ✦ User Journey ● ⌄ ] [ ▤ Pages 2 ]  │ +2  ↺  ⊞  ‹
+ *
+ * One floating island holds the tabs. Inactive tabs are plain text; the active tab is a raised pill with a
+ * violet icon. Close (×) appears on hover/focus only. Every colour comes from the --gt-* tokens below, so the
+ * whole strip is retuned in one place for light and dark.
+ *
+ * This file REPLACES the old visual layers (canvas-tab-pill-redesign, -track-redesign, -tabs-v2, -refined,
+ * -tabs-v3, -unified, -v4). Still loaded underneath: canvas-tabs.css + canvas-tabs-dock.css (base layout and
+ * menus) and canvas-tab-stable.css (the active tab's action strip floats under it on hover).
+ *
+ * Specificity: `.app .canvas-tabs-bar` x4 beats compact-hud.css, which loads after this file.
+ */
+
+/* ---------- tokens ---------- */
+.app .canvas-tabs-bar,
+.canvas-tabs-overflow-menu-portal {
+  --gt-island: #ffffff;
+  --gt-island-border: #e4e6ee;
+  --gt-island-shadow: 0 6px 20px rgb(32 36 56 / 8%), 0 1px 2px rgb(32 36 56 / 5%);
+  --gt-raised: #f3f2fe;
+  --gt-raised-border: #dcd7fb;
+  --gt-hover: #f2f3f7;
+  --gt-ink: #202438;
+  --gt-text: #4c5266;
+  --gt-muted: #6b7186;
+  --gt-line: #e4e6ee;
+  --gt-accent: #6d5ce8;
+  --gt-accent-soft: #ece9fd;
+  --gt-saved: #20a86a;
+  --gt-pending: #c98a12;
+  --gt-error: #dc4a4a;
+  --gt-focus: 0 0 0 2px #6d5ce8;
+  /* consumed by canvas-tab-stable.css for the floating action strip */
+  --tv-surface: var(--gt-island);
+  --tv-border: var(--gt-island-border);
+  --tv-shadow: 0 12px 30px rgb(20 25 48 / 14%);
+}
+.app.theme-dark .canvas-tabs-bar,
+:root:has(.app.theme-dark) .canvas-tabs-overflow-menu-portal {
+  --gt-island: #15161c;
+  --gt-island-border: #262833;
+  --gt-island-shadow: 0 10px 30px rgb(0 0 0 / 40%);
+  --gt-raised: #1f2029;
+  --gt-raised-border: #30323f;
+  --gt-hover: #1c1d24;
+  --gt-ink: #ecedf2;
+  --gt-text: #b4b8c4;
+  --gt-muted: #8b90a0;
+  --gt-line: #262833;
+  --gt-accent: #a99bff;
+  --gt-accent-soft: #2a2550;
+  --gt-saved: #3dd68c;
+  --gt-pending: #f0b44c;
+  --gt-error: #f07171;
+  --gt-focus: 0 0 0 2px #a99bff;
+  --tv-shadow: 0 16px 40px rgb(0 0 0 / 50%);
+}
+
+/* ---------- the island ---------- */
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: calc(var(--ch-pill-h, 34px) + 2px) !important;
+  min-height: 0 !important;
+  padding: 2px;
+  border: 1px solid var(--gt-island-border);
+  border-radius: 12px;
+  background: var(--gt-island);
+  box-shadow: var(--gt-island-shadow);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* ---------- one tab ---------- */
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  height: calc(var(--ch-pill-h, 34px) - 4px) !important;
+  min-height: 0 !important;
+  min-width: 0;
+  margin: 0;
+  padding: 0 4px 0 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  box-shadow: none;
+  transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:hover { background: var(--gt-hover); }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active {
+  background: var(--gt-raised);
+  box-shadow: inset 0 0 0 1px var(--gt-raised-border);
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item::before,
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item::after,
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab::before,
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab::after { display: none; content: none; }
+
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: 190px;
+  height: 100%;
+  margin: 0;
+  padding: 0 6px 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--gt-muted);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  outline: none;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab:hover,
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:hover .canvas-tab { color: var(--gt-ink); background: transparent; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab.is-active { color: var(--gt-ink); font-weight: 600; background: transparent; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab:focus-visible { box-shadow: var(--gt-focus); }
+
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-name {
+  min-width: 0;
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab.is-active .canvas-tab-name { max-width: 160px; }
+
+/* icon: no tile, muted at rest, violet when active */
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab .canvas-tab-icon,
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab > svg:first-child {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: currentColor;
+  opacity: .85;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab.is-active .canvas-tab-icon,
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab.is-active > svg:first-child { color: var(--gt-accent); opacity: 1; }
+
+/* status dot / cloud glyph / todo count */
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-status-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--gt-muted);
+  box-shadow: none;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-status-dot.is-saved { background: var(--gt-saved); }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-status-dot:is(.is-pending, .is-draft, .is-dirty) { background: var(--gt-pending); }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-status-dot.is-error { background: var(--gt-error); }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab:not(.is-active) .canvas-tab-status-dot.is-saved { display: none; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-sync { color: var(--gt-muted); background: transparent; border: 0; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-sync.is-error { color: var(--gt-error); }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-count-badge {
+  min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+  background: var(--gt-accent-soft); color: var(--gt-accent); font-size: 10px; font-weight: 600; line-height: 16px; text-align: center;
+}
+
+/* ---------- small ghost buttons inside a tab: save-to-cloud, options ⌄, pin, close ---------- */
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-inline-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tab-cloud-save, .canvas-tab-menu-trigger, .canvas-tab-pin, .canvas-tab-close) {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  min-width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--gt-muted);
+  opacity: 1;
+  cursor: pointer;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tab-cloud-save, .canvas-tab-menu-trigger, .canvas-tab-pin, .canvas-tab-close) svg { width: 13px; height: 13px; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tab-cloud-save, .canvas-tab-menu-trigger, .canvas-tab-pin, .canvas-tab-close):hover,
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-menu-trigger.is-open {
+  background: var(--gt-hover);
+  color: var(--gt-ink);
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active :is(.canvas-tab-cloud-save, .canvas-tab-menu-trigger, .canvas-tab-close):hover { background: var(--gt-island); }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-cloud-save { color: var(--gt-accent); }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-pin.is-pinned { color: var(--gt-accent); }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tab-cloud-save, .canvas-tab-menu-trigger, .canvas-tab-pin, .canvas-tab-close):focus-visible { outline: none; box-shadow: var(--gt-focus); }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-cluster-divider { display: none; }
+
+/* Close: always on the active tab; on other tabs only while hovered or focused (fixed width, so nothing shifts). */
+@media (hover: hover) {
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active) > .canvas-tab-close { opacity: 0; }
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active):is(:hover, :focus-within) > .canvas-tab-close { opacity: 1; }
+}
+
+/* Active tab's floating action strip (positioned by canvas-tab-stable.css): history, download, rename, pin, DB pill. */
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active :is(
+  .canvas-version-btn,
+  .canvas-tab-download-button,
+  .canvas-tab-inline-rename .desktop-app-document-rename
+) {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  flex: 0 0 26px;
+  width: 26px !important;
+  min-width: 26px !important;
+  height: 26px !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 7px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--gt-muted) !important;
+  opacity: 1 !important;
+  cursor: pointer;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active > .canvas-tab-actions :is(.canvas-tab-pin, .canvas-tab-menu-trigger) { width: 26px; min-width: 26px; height: 26px; border-radius: 7px; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active :is(
+  .canvas-version-btn,
+  .canvas-tab-download-button,
+  .canvas-tab-inline-rename .desktop-app-document-rename
+):hover:not(:disabled) {
+  background: var(--gt-hover) !important;
+  color: var(--gt-ink) !important;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-download-button.is-done { color: var(--gt-accent) !important; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active :is(
+  .canvas-version-btn,
+  .canvas-tab-download-button,
+  .canvas-tab-inline-rename .desktop-app-document-rename
+):focus-visible { outline: none; box-shadow: var(--gt-focus) !important; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-inline-rename { display: inline-flex; align-items: center; flex: 0 0 auto; margin: 0; padding: 0; background: transparent; border: 0; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-close:hover { color: var(--gt-error); }
+/* DB pill keeps its state colours from canvas-tabs.css; only its size is set here. */
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-db-pill {
+  height: 26px; padding: 0 9px; gap: 6px; border-radius: 7px; font-size: 11.5px; font-weight: 600;
+}
+
+/* Drag-reorder feedback */
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-drag-source { opacity: .45; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-drop-target { box-shadow: inset 2px 0 0 var(--gt-accent); }
+
+/* ---------- trailing controls: +N, recently closed, new, prev/next, collapse ---------- */
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-controls-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  height: 100%;
+  margin: 0 0 0 4px;
+  padding: 0 0 0 5px;
+  border: 0;
+  border-left: 1px solid var(--gt-line);
+  border-radius: 0;
+  background: transparent;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-controls-group:empty { display: none; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-overflow-trigger, .canvas-tabs-closed-trigger, .canvas-tabs-add, .canvas-tabs-nav-button, .canvas-tabs-collapse) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 24px;
+  width: auto;
+  height: 24px;
+  margin: 0;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--gt-muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-add, .canvas-tabs-nav-button, .canvas-tabs-collapse) { width: 24px; padding: 0; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-overflow-trigger, .canvas-tabs-closed-trigger, .canvas-tabs-add, .canvas-tabs-nav-button, .canvas-tabs-collapse):hover:not(:disabled),
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-overflow-trigger, .canvas-tabs-closed-trigger, .canvas-tabs-add).is-open {
+  background: var(--gt-hover);
+  color: var(--gt-ink);
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-overflow-trigger, .canvas-tabs-closed-trigger, .canvas-tabs-add, .canvas-tabs-nav-button, .canvas-tabs-collapse):focus-visible { outline: none; box-shadow: var(--gt-focus); }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-nav-button, .canvas-tabs-collapse):disabled { opacity: .35; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-nav { gap: 1px; margin: 0; padding: 0; border: 0; background: transparent; } /* shown only in the installed-app title bar (window-controls-overlay.css) */
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-add-icon { width: 15px; height: 15px; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-closed-count {
+  min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; background: var(--gt-hover); color: var(--gt-text); font-size: 10px; line-height: 15px;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-overflow-dot.is-error { background: var(--gt-error); }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-overflow-dot.is-pending { background: var(--gt-pending); }
+
+/* ---------- menus: new canvas, recently closed, +N (portal), tab options, right-click ---------- */
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-create-menu, .canvas-tabs-closed-menu, .canvas-tabs-active-menu, .canvas-tab-context-menu),
+.canvas-tabs-overflow-menu-portal.canvas-tabs-overflow-menu-portal {
+  border: 1px solid var(--gt-island-border);
+  border-radius: 12px;
+  background: var(--gt-island);
+  color: var(--gt-ink);
+  box-shadow: var(--tv-shadow);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-create-menu, .canvas-tabs-closed-menu, .canvas-tab-context-menu) [role="menuitem"],
+.canvas-tabs-overflow-menu-portal.canvas-tabs-overflow-menu-portal [role="menuitem"] {
+  border-radius: 8px;
+  background: transparent;
+  color: var(--gt-ink);
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-create-menu, .canvas-tabs-closed-menu, .canvas-tab-context-menu) [role="menuitem"]:is(:hover, :focus-visible),
+.canvas-tabs-overflow-menu-portal.canvas-tabs-overflow-menu-portal [role="menuitem"]:is(:hover, :focus-visible),
+.canvas-tabs-overflow-menu-portal.canvas-tabs-overflow-menu-portal [role="menuitem"].is-active {
+  background: var(--gt-hover);
+  outline: none;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-create-menu, .canvas-tabs-closed-menu) :is(small, .canvas-tabs-closed-heading span),
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-eyebrow { color: var(--gt-muted); }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-eyebrow { font-size: 10.5px; font-weight: 600; letter-spacing: .08em; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option-icon {
+  box-sizing: border-box;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  color: var(--gt-accent);
+  background: var(--gt-accent-soft);
+  border: 0;
+  border-radius: 8px;
+}
+
+/* ---------- sizing (was spread across track-redesign / v2 / v4) ---------- */
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list { max-width: none; flex-wrap: nowrap; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item:not(.is-active) { flex: 0 1 auto; min-width: 96px; max-width: 176px; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.is-active { flex: 0 0 auto; max-width: 280px; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active) > .canvas-tab { flex: 1 1 auto; }
+@media (max-width: 1099px) {
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item:not(.is-active):not(.is-pinned) { min-width: 84px; max-width: 128px; }
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab.is-active .canvas-tab-name { max-width: 104px; }
+}
+@media (max-width: 759px) {
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar { max-width: calc(100vw - 150px); }
+}
+
+/* Neutralise the older hover "lift" (canvas-tab-hover-preview.css) and the close button's divider (canvas-tabs.css). */
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active),
+.app.theme-dark .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active) {
+  transform: none;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none !important;
+  transition: background-color 120ms ease !important;
+  will-change: auto;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active):hover,
+.app.theme-dark .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active):hover {
+  transform: none;
+  background: var(--gt-hover) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-close::before { display: none; content: none; }
+
+/* Touch: no hover, so close stays visible. */
+@media (hover: none) {
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active) > .canvas-tab-close { opacity: 1; }
+}
+
+/* ---------- menu placement (was canvas-tab-v4 / canvas-tab-unified) ---------- */
+@media (min-width: 521px) {
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar > .canvas-tabs-active-menu {
+    top: calc(100% + 8px);
+    left: 0;
+    right: auto;
+    z-index: 55;
+    transform: none;
+    width: min(368px, calc(100vw - 24px));
+    max-height: calc(100dvh - 120px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 14px;
+    animation: gt-menu-in 160ms cubic-bezier(.2, .7, .2, 1) both;
+  }
+}
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-create-menu, .canvas-tabs-closed-menu) {
+  left: 0;
+  right: auto;
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+  transform-origin: top left;
+}
+@keyframes gt-menu-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+/* ---------- hover card (name + save state when hovering another tab) ---------- */
+.canvas-tab-hover-card.canvas-tab-hover-card {
+  border: 1px solid #e4e6ee;
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 12px 30px rgb(20 25 48 / 14%);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.canvas-tab-hover-card.canvas-tab-hover-card.is-dark {
+  border-color: #262833;
+  background: #15161c;
+  box-shadow: 0 16px 40px rgb(0 0 0 / 50%);
+}
+.canvas-tab-hover-card.is-dark .canvas-tab-hover-card-meta { color: #8b90a0; }
+
+/* ---------- not a tab rule: the Pages chapter badge in the top-right controls.
+   It lived in canvas-tab-unified.css; moved here unchanged when that file was retired. ---------- */
+@media (min-width: 1025px) {
+  .app.canvas-first-header .desktop-app-top-controls .desktop-app-chapter-badge {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+    height: var(--top-control-size) !important;
+    margin: 0;
+    padding: 0 11px;
+    border: 1px solid var(--ui-border, #d8dce5);
+    border-radius: var(--top-control-radius);
+    background: var(--ui-surface-solid, #fff);
+    color: var(--ui-text-muted, #5b6070);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .01em;
+    opacity: 1;
+    cursor: default;
+    user-select: none;
+  }
+  .app.theme-dark.canvas-first-header .desktop-app-top-controls .desktop-app-chapter-badge {
+    border-color: rgb(148 163 184 / 18%);
+    background: #161a22;
+    color: #aab1c0;
+  }
+}
+@media (max-width: 1024px) {
+  .app.canvas-first-header .desktop-app-top-controls .desktop-app-chapter-badge { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item { transition: none !important; }
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar > .canvas-tabs-active-menu { animation: none; }
+}
