@@ -766,12 +766,6 @@ export default function DesktopAppHeader({
     : currentDocumentFileBacked
       ? (currentDocumentDirty ? "Changes not saved to file" : "Saved to disk")
       : BROWSER_DRAFT_LABEL;
-  // Short form of the save status for the title bar ("Cloud Saved"); the full wording stays in the tab menu and tooltips.
-  const compactStatusLabel = isCloudDocument
-    ? ({ loading: "Loading…", pending: "Unsynced", saving: "Saving…", saved: isCustomPostgres ? "DB Synced" : "Cloud Saved", error: "Save failed", conflict: "Conflict" }[cloudSaveState] || "Cloud")
-    : currentDocumentFileBacked
-      ? (currentDocumentDirty ? "Unsaved" : "Saved")
-      : ({ restoring: "Restoring…", pending: "Unsaved", saving: "Saving…", error: "Save issue" }[saveState] || "Local draft");
   const lastSavedLabel = saveStatus?.lastSavedAt
     ? new Date(saveStatus.lastSavedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
     : "No successful local save yet";
@@ -1084,6 +1078,30 @@ export default function DesktopAppHeader({
         </button>
       )}
 
+      <div className="sketchizi-header-grid desktop-app-rail-tool">
+        {/* Cloud Workspace / Postgres files, in the rail (icon only). Ctrl/Cmd+K still opens the command palette. */}
+        <button
+          ref={workspaceButtonRef}
+          type="button"
+          className={`sketchizi-header-grid-trigger desktop-app-rail-workspace desktop-app-workspace-button is-icon-only${isCustomPostgres ? " is-db-files" : ""}${isCloudDocument ? " is-synced" : ""}${isWorkspacePopoverOpen ? " is-open" : ""}`}
+          onClick={() => { setOpenMenu(null); onBeforeOpenPanel?.(); setIsWorkspacePopoverOpen((open) => !open); }}
+          aria-label={isCustomPostgres ? "Open Postgres DB Files" : "Open Cloud Workspace"}
+          aria-haspopup="dialog"
+          aria-expanded={isWorkspacePopoverOpen}
+          title={isCustomPostgres ? "Open boards stored in Custom Postgres" : isCloudDocument ? "Cloud Workspace (Synced)" : "Cloud Workspace"}
+          data-tooltip={isCustomPostgres ? "Postgres DB Files" : "Cloud Workspace"}
+        >
+          {isWorkspacePopoverOpen ? <WorkspaceOpenIcon /> : <WorkspaceClosedIcon />}
+          {repoConnectionTone && (
+            <span
+              className={`desktop-app-workspace-button-dot is-${repoConnectionTone}`}
+              data-connection={repoConnectionTone}
+              aria-hidden="true"
+            />
+          )}
+        </button>
+      </div>
+
       {/* AI Assistant lives in the rail (Alt+A still toggles it). */}
       <div className="sketchizi-header-grid desktop-app-rail-tool">
         <button
@@ -1382,28 +1400,6 @@ export default function DesktopAppHeader({
         )}
       {/* Theme + canvas background live inside the hamburger menu (portaled into its injected slot). */}
       <HamburgerAppearanceBlock setThemeMode={setThemeMode} themeMode={themeMode} isDarkTheme={isDarkTheme} canvasAppearance={canvasAppearance} onCanvasAppearanceChange={onCanvasAppearanceChange} api={canvasApi} canEdit={canEditCanvas} />
-      {/* Workspace quick switcher. Ctrl/Cmd+K still opens the command palette
-          globally (useCommandPalette) and the menu keeps "Search Commands". */}
-      <button
-        ref={workspaceButtonRef}
-        type="button"
-        className={`desktop-app-workspace-button is-icon-only${isCustomPostgres ? " is-db-files" : ""}${isCloudDocument ? " is-synced" : ""}${isWorkspacePopoverOpen ? " is-open" : ""}`}
-        onClick={() => { setOpenMenu(null); onBeforeOpenPanel?.(); setIsWorkspacePopoverOpen((open) => !open); }}
-        aria-label={isCustomPostgres ? "Open Postgres DB Files" : "Open Cloud Workspace"}
-        aria-haspopup="dialog"
-        aria-expanded={isWorkspacePopoverOpen}
-        title={isCustomPostgres ? "Open boards stored in Custom Postgres" : isCloudDocument ? "Cloud Workspace (Synced)" : "Cloud Workspace"}
-      >
-        {isWorkspacePopoverOpen ? <WorkspaceOpenIcon /> : <WorkspaceClosedIcon />}
-        <span className="desktop-app-workspace-status">{compactStatusLabel}</span>
-        {repoConnectionTone && (
-          <span
-            className={`desktop-app-workspace-button-dot is-${repoConnectionTone}`}
-            data-connection={repoConnectionTone}
-            aria-hidden="true"
-          />
-        )}
-      </button>
       <WorkspaceQuickPopover
         open={isWorkspacePopoverOpen}
         anchorRef={workspaceButtonRef}

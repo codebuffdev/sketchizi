@@ -1,3 +1,4 @@
+import { decideCloseTabShortcut, isCloseTabShortcut, isReopenTabShortcut, latestClosedTabId } from "./features/workspace/closeTabShortcut.js";
 import { planComposeDiagram, composeCardDetails } from "./features/docker-compose/composeDiagramLayout.js";
 import { useStorageTarget } from "./services/storage/useStorageTarget.js";
 import { createTrailingCoalescer, isCoalescibleTextEdit, textEditSignature } from "./features/canvas/textEditCoalescing.js";
@@ -2491,6 +2492,39 @@ function App() {
   // opened on purpose ("New" from a tab) is never auto-closed.
   tabsReadyRef.current = Boolean(canvasTabsReady);
   hasOpenTabsRef.current = canvasTabsReady && canvasTabs.length > 0;
+
+  // Ctrl/Cmd+W closes the active Sketchizi tab; with none left the browser gets the key (see closeTabShortcut.js).
+  const closeShortcutStateRef = useRef(null);
+  closeShortcutStateRef.current = {
+    ready: Boolean(canvasTabsReady), tabs: canvasTabs, activeId: activeWorkspaceTabId, prompt: closeTabPrompt,
+    closeCanvasTab, closeTodoTab, performCloseCanvasTab, setCloseTabPrompt, closedTabs, reopenClosedTab,
+  };
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.defaultPrevented) return;
+      const state = closeShortcutStateRef.current;
+      if (isReopenTabShortcut(event)) {
+        // Ctrl/Cmd+Shift+T: reopen the last closed tab. With nothing to reopen the browser keeps its own shortcut.
+        const closedId = latestClosedTabId(state.closedTabs);
+        if (!closedId) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.repeat) state.reopenClosedTab(closedId);
+        return;
+      }
+      if (!isCloseTabShortcut(event)) return;
+      const decision = decideCloseTabShortcut(state);
+      if (decision.action === "browser") return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.repeat) return; // holding the keys must not close every tab in one go
+      if (decision.action === "close") state.closeCanvasTab(decision.tabId);
+      else if (decision.action === "close-todo") state.closeTodoTab(decision.canvasId);
+      else if (decision.action === "close-keep") { state.setCloseTabPrompt?.(null); state.performCloseCanvasTab(decision.tabId); }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, []);
   useEffect(() => {
     if (!startupChooserOpen || !startupAutoOpenRef.current || !hasOpenTabsRef.current) return;
     startupChoiceMadeRef.current = true;

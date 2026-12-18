@@ -16,6 +16,8 @@ const SHORTCUTS = [
   ["Alt", "Arrow drawing / handle drag: skip angle snap"],
   ["Alt + click", "Delete a bend on a selected arrow"],
   ["Ctrl+Tab / Ctrl+Shift+Tab", "Next / previous tab (Ctrl+] / Ctrl+[ also work)"],
+  ["Ctrl+W", "Close the current tab (desktop app / Firefox; press again on the save prompt to keep it in Local Drafts)"],
+  ["Ctrl+Shift+T", "Reopen the last closed tab"],
   ["Right-click a tab", "Pin tab / Unpin tab (up to 2 pinned)"],
   ["V, then V again", "Toggle Select <-> Lasso"],
   ["Right-click / long-press a flyout tool", "Pin it to the dock (up to 4); right-click a pinned tool to unpin"],

@@ -81,11 +81,21 @@ export default function WorkspaceQuickPopover({
     || projects[0] || null;
   const knownSignedIn = typeof isAuthenticated === "boolean" ? isAuthenticated : (authUser ? true : undefined);
 
-  // Anchor below the right edge of the button; clamp inside the viewport.
+  // Anchor below the right edge of the button; clamp inside the viewport. When the button sits in the vertical
+  // right-side rail, open to the LEFT of the rail, level with the button, so the rest of the rail stays usable.
   const place = useCallback(() => {
-    const rect = anchorRef?.current?.getBoundingClientRect?.();
+    const anchor = anchorRef?.current;
+    const rect = anchor?.getBoundingClientRect?.();
     if (!rect) return;
     const width = Math.min(POPOVER_WIDTH, window.innerWidth - VIEWPORT_GAP);
+    const rail = anchor.closest?.(".desktop-app-header-right-rail");
+    if (rail) {
+      const railLeft = rail.getBoundingClientRect().left;
+      const right = Math.max(EDGE_GAP, Math.min(window.innerWidth - railLeft + 8, window.innerWidth - width - EDGE_GAP));
+      const top = Math.max(EDGE_GAP, Math.min(rect.top - 6, window.innerHeight - 320));
+      setPosition({ top, right, width });
+      return;
+    }
     const right = Math.max(EDGE_GAP, Math.min(window.innerWidth - rect.right, window.innerWidth - width - EDGE_GAP));
     setPosition({ top: rect.bottom + 8, right, width });
   }, [anchorRef]);
