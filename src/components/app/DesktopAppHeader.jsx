@@ -543,6 +543,8 @@ export default function DesktopAppHeader({
   // `/?dashboard=1` (OAuth return, legacy /workspace links) opens the Dashboard once on load.
   useEffect(() => { if (consumeDashboardDeepLink()) void openDashboardOverlayRef.current(); }, []);
   const workspaceButtonRef = useRef(null);
+  // The Workspace popover anchors to whichever trigger opened it (top-left button on desktop, rail button otherwise).
+  const workspaceAnchorRef = useRef(null);
   const activeWorkspaceTab = canvasTabs.find((tab) => tab.id === activeCanvasId);
   const activeIsTodoTab = Boolean(activeWorkspaceTab?.isTodoTab);
   const activeIsSystemDesignTab = activeWorkspaceTab?.type === "system-design";
@@ -868,6 +870,21 @@ export default function DesktopAppHeader({
           <path d="M4 6h16M4 12h16M4 18h16" />
         </svg>
       </button>
+      {/* Cloud Workspace / Postgres files: sits beside the hamburger on desktop (the right rail keeps it on narrow screens). */}
+      <button
+        type="button"
+        className={`desktop-app-menu-trigger desktop-app-menu-trigger-floating desktop-app-workspace-trigger${isCustomPostgres ? " is-db-files" : ""}${isCloudDocument ? " is-synced" : ""}${isWorkspacePopoverOpen ? " active is-open" : ""}`}
+        onClick={(event) => { workspaceAnchorRef.current = event.currentTarget; setOpenMenu(null); onBeforeOpenPanel?.(); setIsWorkspacePopoverOpen((open) => !open); }}
+        aria-label={isCustomPostgres ? "Open Postgres DB Files" : "Open Cloud Workspace"}
+        aria-haspopup="dialog"
+        aria-expanded={isWorkspacePopoverOpen}
+        title={isCustomPostgres ? "Open boards stored in Custom Postgres" : isCloudDocument ? "Cloud Workspace (Synced)" : "Cloud Workspace"}
+      >
+        {isWorkspacePopoverOpen ? <WorkspaceOpenIcon /> : <WorkspaceClosedIcon />}
+        {repoConnectionTone && (
+          <span className={`desktop-app-workspace-button-dot is-${repoConnectionTone}`} data-connection={repoConnectionTone} aria-hidden="true" />
+        )}
+      </button>
       <div className="desktop-app-titlebar-brand" aria-hidden="true">
         <img src="/sketchizi-icon.svg" alt="" width="20" height="20" draggable="false" />
         <span>Sketchizi</span>
@@ -886,7 +903,7 @@ export default function DesktopAppHeader({
         onReopenClosedTab={onReopenClosedTab}
         projectLabel={(Array.isArray(workspaceProjects) ? workspaceProjects.find((project) => project?.id === activeCloudProjectId)?.name : "") || "Personal"}
         locationLabel={isCloudDocument ? (isCustomPostgres ? "Postgres" : "Cloud") : currentDocumentFileBacked ? "File" : "Drafts"}
-        onOpenWorkspace={() => { setOpenMenu(null); onBeforeOpenPanel?.(); setIsWorkspacePopoverOpen((open) => !open); }}
+        onOpenWorkspace={() => { workspaceAnchorRef.current = workspaceButtonRef.current; setOpenMenu(null); onBeforeOpenPanel?.(); setIsWorkspacePopoverOpen((open) => !open); }}
       />
       <header
         id="desktop-app-header"
@@ -1102,7 +1119,7 @@ export default function DesktopAppHeader({
           ref={workspaceButtonRef}
           type="button"
           className={`sketchizi-header-grid-trigger desktop-app-rail-workspace desktop-app-workspace-button is-icon-only${isCustomPostgres ? " is-db-files" : ""}${isCloudDocument ? " is-synced" : ""}${isWorkspacePopoverOpen ? " is-open" : ""}`}
-          onClick={() => { setOpenMenu(null); onBeforeOpenPanel?.(); setIsWorkspacePopoverOpen((open) => !open); }}
+          onClick={(event) => { workspaceAnchorRef.current = event.currentTarget; setOpenMenu(null); onBeforeOpenPanel?.(); setIsWorkspacePopoverOpen((open) => !open); }}
           aria-label={isCustomPostgres ? "Open Postgres DB Files" : "Open Cloud Workspace"}
           aria-haspopup="dialog"
           aria-expanded={isWorkspacePopoverOpen}
@@ -1420,7 +1437,7 @@ export default function DesktopAppHeader({
       <HamburgerAppearanceBlock setThemeMode={setThemeMode} themeMode={themeMode} isDarkTheme={isDarkTheme} canvasAppearance={canvasAppearance} onCanvasAppearanceChange={onCanvasAppearanceChange} api={canvasApi} canEdit={canEditCanvas} />
       <WorkspaceQuickPopover
         open={isWorkspacePopoverOpen}
-        anchorRef={workspaceButtonRef}
+        anchorRef={workspaceAnchorRef}
         isDark={Boolean(isDarkTheme)}
         activeProjectId={activeCloudProjectId}
         activeDiagramId={activeCloudDiagramId}

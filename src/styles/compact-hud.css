@@ -465,3 +465,44 @@ html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-co
     transition-duration: 1ms !important;
   }
 }
+
+/* ------------------------------------------------------------------ *
+ * Workspace button beside the hamburger (moved out of the right rail)
+ * ------------------------------------------------------------------ */
+.desktop-app-workspace-trigger { display: none; }
+@media (min-width: 1025px) {
+  .app.canvas-first-header.sk-compact-hud.sk-compact-hud .desktop-app-menu-trigger-floating.desktop-app-workspace-trigger {
+    display: grid !important;
+    top: var(--header-top) !important;
+    left: calc(var(--ch-edge) + var(--safe-left, 0px) + var(--ch-pill-h) + var(--ch-pill-gap)) !important;
+    width: var(--ch-pill-h) !important;
+    min-width: var(--ch-pill-h) !important;
+    max-width: var(--ch-pill-h) !important;
+    height: var(--ch-pill-h) !important;
+    min-height: var(--ch-pill-h) !important;
+    max-height: var(--ch-pill-h) !important;
+    border-radius: var(--ch-pill-radius) !important;
+    position: fixed !important;
+  }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-workspace-trigger svg { width: 16px; height: 16px; }
+  .desktop-app-workspace-trigger { position: relative; }
+  .desktop-app-workspace-trigger .desktop-app-workspace-button-dot { position: absolute; top: 5px; right: 5px; }
+
+  /* Tabs start after both buttons. */
+  .app.canvas-first-header.sk-compact-hud .desktop-app-canvas-tabs-topbar {
+    left: calc(var(--ch-edge) + var(--safe-left, 0px) + (var(--ch-pill-h) + var(--ch-pill-gap)) * 2);
+    max-width: calc(100vw - var(--ch-edge) * 2 - (var(--ch-pill-h) + var(--ch-pill-gap)) * 2 - var(--ch-right-cluster) - var(--safe-left, 0px) - var(--safe-right, 0px));
+  }
+
+}
+@media (min-width: 1025px) and (display-mode: browser) {
+  .app.canvas-first-header .desktop-app-rail-tool:has(> .desktop-app-rail-workspace) { display: none; }
+}
+/* Narrow screens keep the Workspace button in the rail. */
+@media (max-width: 1024px) {
+  .app.canvas-first-header.sk-compact-hud.sk-compact-hud .desktop-app-menu-trigger-floating.desktop-app-workspace-trigger { display: none !important; }
+}
+/* Title-bar (installed app) layout has its own Workspace entry and keeps the rail button. */
+@media (display-mode: window-controls-overlay), (display-mode: standalone), (display-mode: fullscreen) {
+  .app.canvas-first-header.sk-compact-hud.sk-compact-hud .desktop-app-menu-trigger-floating.desktop-app-workspace-trigger { display: none !important; }
+}

@@ -96,6 +96,12 @@ export default function WorkspaceQuickPopover({
       setPosition({ top, right, width });
       return;
     }
+    // A trigger in the left half of the screen (the button beside the hamburger) opens rightwards from its left edge.
+    if (rect.left + rect.width / 2 < window.innerWidth / 2) {
+      const left = Math.max(EDGE_GAP, Math.min(rect.left, window.innerWidth - width - EDGE_GAP));
+      setPosition({ top: rect.bottom + 8, left, width });
+      return;
+    }
     const right = Math.max(EDGE_GAP, Math.min(window.innerWidth - rect.right, window.innerWidth - width - EDGE_GAP));
     setPosition({ top: rect.bottom + 8, right, width });
   }, [anchorRef]);
@@ -424,7 +430,7 @@ export default function WorkspaceQuickPopover({
     className: `workspace-popover${isDark ? " is-dark" : ""}`,
     role: "dialog",
     "aria-label": "Cloud Workspace: Switch chapters without leaving the editor",
-    style: { top: position.top, right: position.right, width: position.width },
+    style: position.left != null ? { top: position.top, left: position.left, right: "auto", width: position.width } : { top: position.top, right: position.right, width: position.width },
   };
   const searchIcon = <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>;
 
