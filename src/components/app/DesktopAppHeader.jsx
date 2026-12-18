@@ -378,11 +378,14 @@ export default function DesktopAppHeader({
       headerCollapseTimerRef.current = null;
     }
   };
+  // The Cloud Workspace popover opens from the rail: while it is open the rail never auto-collapses (the pointer is
+  // in the popover, outside the rail), and closing the rail closes the popover (effect below).
+  const workspacePopoverOpenRef = useRef(false);
   const scheduleHeaderCollapse = (delay = 5000) => {
     clearHeaderCollapseTimer();
     headerCollapseTimerRef.current = window.setTimeout(() => {
       headerCollapseTimerRef.current = null;
-      if (!headerPinned) setHeaderVisible(false);
+      if (!headerPinned && !workspacePopoverOpenRef.current) setHeaderVisible(false);
     }, delay);
   };
   useEffect(() => () => { clearHeaderCollapseTimer(); clearRailHoverTimer(); }, []);
@@ -433,7 +436,7 @@ export default function DesktopAppHeader({
   };
   const handleRailPointerLeave = () => {
     clearRailHoverTimer();
-    if (headerPinned || railStickyRef.current) return;
+    if (headerPinned || railStickyRef.current || workspacePopoverOpenRef.current) return;
     scheduleHeaderCollapse(railDesktop ? 1200 : 5000);
   };
   const toggleRail = () => {
@@ -493,6 +496,21 @@ export default function DesktopAppHeader({
     _tick: retryTick,
   });
   const [isWorkspacePopoverOpen, setIsWorkspacePopoverOpen] = useState(false);
+  workspacePopoverOpenRef.current = isWorkspacePopoverOpen;
+  // Closing the rail closes the Cloud Workspace popover that was opened from it.
+  useEffect(() => {
+    if (!headerVisible) setIsWorkspacePopoverOpen(false);
+  }, [headerVisible]);
+  // When the popover closes on its own (outside click, Esc, opening a file) a rail that was only hover-opened
+  // folds away again as usual.
+  const prevWorkspacePopoverOpenRef = useRef(false);
+  useEffect(() => {
+    const wasOpen = prevWorkspacePopoverOpenRef.current;
+    prevWorkspacePopoverOpenRef.current = isWorkspacePopoverOpen;
+    if (wasOpen && !isWorkspacePopoverOpen && headerVisible && !headerPinned && !railStickyRef.current) {
+      scheduleHeaderCollapse(railDesktop ? 1200 : 5000);
+    }
+  }, [isWorkspacePopoverOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   // The full-screen Dashboard is the one place to browse Cloud / Postgres files. It is an overlay, so the
   // canvas and every open tab stay mounted. The popover's "Dashboard ↗", the startup chooser's "Open Cloud
   // File", the Cloud Files menu tile and the cloud status bar all end up here via requestOpenDashboard().
