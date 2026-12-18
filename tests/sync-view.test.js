@@ -38,3 +38,10 @@ test("retry delay backs off and caps at 30s plus jitter", () => {
   assert.deepEqual([0, 1, 2, 3, 4, 9].map((n) => nextRetryDelayMs(n, none)), [2000, 4000, 8000, 16000, 30000, 30000]);
   assert.ok(nextRetryDelayMs(9, () => 1) <= 37500);
 });
+
+test("cloud target words the same states for the Cloud Workspace", () => {
+  assert.equal(getDbSyncView({ saveState: "saved", target: "cloud" }).label, "Saved · Cloud");
+  assert.match(getDbSyncView({ saveState: "saving", target: "cloud" }).title, /Cloud Workspace/);
+  assert.equal(getDbSyncView({ saveState: "conflict", target: "cloud" }).action, "resolve");
+  assert.equal(getDbSyncView({ saveState: "saved" }).label, "Saved · Postgres");
+});

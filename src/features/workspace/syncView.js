@@ -21,7 +21,21 @@ export function nextRetryDelayMs(attempt, random = Math.random) {
   return Math.round(base * (1 + random() * 0.25));
 }
 
-export function getDbSyncView({ saveState = "inactive", online = true, retryable = false, retryInSec = null, pendingChanges = 0 } = {}) {
+export function getDbSyncView({ saveState = "inactive", online = true, retryable = false, retryInSec = null, pendingChanges = 0, target = "postgres" } = {}) {
+  const view = postgresSyncView({ saveState, online, retryable, retryInSec, pendingChanges });
+  if (target !== "cloud") return view;
+  // Same states for the Cloud Workspace, worded for it.
+  const cloud = {
+    loading: { title: "Loading from your Cloud Workspace" },
+    saving: { title: "Saving to your Cloud Workspace" },
+    saved: { label: "Saved · Cloud", title: "Changes are auto-saved to your Cloud Workspace. Click to save now." },
+    offline: { title: "Cannot reach the Cloud Workspace. Your edits stay in this browser and will sync when it is back. Click to retry now." },
+    idle: { label: "Cloud", title: "Synced with your Cloud Workspace" },
+  }[view.key];
+  return cloud ? { ...view, ...cloud } : view;
+}
+
+function postgresSyncView({ saveState, online, retryable, retryInSec, pendingChanges }) {
   switch (saveState) {
     case "loading":
       return { key: "loading", label: "Syncing…", tone: "busy", disabled: true, action: "none", title: "Loading from your Postgres database" };

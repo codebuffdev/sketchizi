@@ -310,7 +310,7 @@
     color: var(--ui-text, #252631);
   }
   .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .desktop-app-rail-toggle.is-expanded svg {
-    transform: rotate(90deg);
+    transform: rotate(180deg);
   }
   .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .desktop-app-rail-toggle:focus-visible {
     outline: 2px solid var(--ui-accent, var(--accent-primary));

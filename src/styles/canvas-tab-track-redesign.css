@@ -336,3 +336,35 @@
 @media (max-width: 759px) {
   .app .canvas-tabs-bar.canvas-tabs-bar { max-width: calc(100vw - 150px); }
 }
+
+/* ---------- One-click save, icon-only: amber "local" / "file" mark + cloud-upload (or DB) button on the active tab ---------- */
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-quick-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 2px;
+  flex: 0 0 auto;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-quick-save :is(.canvas-tab-local-chip, .canvas-tab-db-pill) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px !important;
+  min-width: 22px;
+  height: 22px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 6px !important;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-local-chip {
+  border: 1px solid rgb(217 119 6 / 28%);
+  background: rgb(245 158 11 / 10%);
+  color: #b45309;
+  cursor: help;
+}
+.app.theme-dark .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-local-chip {
+  border-color: rgb(251 191 36 / 26%);
+  background: rgb(251 191 36 / 9%);
+  color: #fbbf24;
+}
+.app .canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-quick-save svg { width: 13px; height: 13px; flex: 0 0 13px; }
