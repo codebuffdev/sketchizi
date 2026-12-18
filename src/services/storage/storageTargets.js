@@ -146,7 +146,7 @@ export function resolveRemoteTarget() {
 }
 
 export function providerLabel(key) {
-  return String(key || "").startsWith(STORAGE_MODES.CUSTOM) ? "Custom Postgres" : "Cloud Workspace";
+  return String(key || "").startsWith(STORAGE_MODES.CUSTOM) ? "Custom Postgres" : "Saved Files";
 }
 
 /* ---------------------------- health (in memory only) ---------------------------- */

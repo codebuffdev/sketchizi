@@ -107,7 +107,7 @@ export default function CloudSaveDialog({ initialName, onClose, onSave, isDarkTh
       <section className="cloud-save-dialog" role="dialog" aria-modal="true" aria-labelledby="cloud-save-dialog-title">
         <div className="cloud-save-dialog-header">
           <div>
-            <h2 id="cloud-save-dialog-title">{chooseDestination ? "Choose Storage Destination" : isLocalPostgres ? "Save Board to Postgres" : "Save to Cloud Workspace"}</h2>
+            <h2 id="cloud-save-dialog-title">{chooseDestination ? "Choose Storage Destination" : isLocalPostgres ? "Save Board to Postgres" : "Save to Saved Files"}</h2>
             <p>{chooseDestination
               ? "Select where to persist your canvases, storyboards, and tasks."
               : isLocalPostgres

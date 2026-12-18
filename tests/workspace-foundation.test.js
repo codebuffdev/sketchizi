@@ -85,7 +85,7 @@ test("service worker always sends Workspace API requests to the network", async 
   assert.match(source, /Personalized APIs must always reach the network/);
 });
 
-test("New file detaches from an open Cloud Workspace diagram before clearing the canvas", async () => {
+test("New file detaches from an open Saved Files diagram before clearing the canvas", async () => {
   const files = await read("../src/features/files/useFileManager.js");
   const app = await readAppSource();
   assert.match(files, /dispatchEvent\(new CustomEvent\("sketchizi:detach-cloud-document"\)\)/);
@@ -109,7 +109,7 @@ test("cloud diagrams open in the existing editor and autosave with revision prot
   assert.ok(app.includes("isRevisionConflict(error)"));
   assert.ok(app.includes('state: "conflict"'));
   assert.ok(app.includes(">Reload latest version</button>"));
-  assert.ok(app.includes("`Saving to ${target}…`") && app.includes('"Cloud Workspace"'));
+  assert.ok(app.includes("`Saving to ${target}…`") && app.includes('"Saved Files"'));
   assert.match(app, />Retry save<\/button>/);
   assert.match(app, />Download backup<\/button>/);
   assert.match(dashboard, /cloudDiagramId=/);
@@ -141,13 +141,13 @@ test("editor exposes an explicit Save to Cloud action and creates a cloud diagra
   const header = await read("../src/components/app/DesktopAppHeader.jsx");
   const dialog = await read("../src/features/workspace/CloudSaveDialog.jsx");
   assert.match(header, /canvas-tabs-active-menu-action-button/);
-  assert.ok(header.includes('"Save to Cloud Workspace"'));
+  assert.ok(header.includes('"Save to Saved Files"'));
   assert.match(header, /onSaveToCloud\?\.\(\)/);
   assert.match(app, /workspaceClient\.createDiagram\(/);
   assert.match(app, /createCloudDocument\(/);
   assert.match(app, /searchParams\.set\("cloudDiagramId", diagram\.id\)/);
   assert.match(dialog, /workspaceClient\.listProjects\(\)/);
-  assert.match(dialog, /Save to Cloud Workspace/);
+  assert.match(dialog, /Save to Saved Files/);
 });
 
 
@@ -158,11 +158,11 @@ test("Workspace API requests time out instead of leaving save operations pending
   assert.match(client, /REQUEST_TIMEOUT_MS = 12000/);
   assert.match(client, /signal: timeoutSignal\(timeout\)/);
   assert.match(await read("../src/features/auth/csrfClient.js"), /AbortSignal\.timeout\(FETCH_TIMEOUT_MS\)/);
-  assert.match(client, /Cloud Workspace request timed out/);
+  assert.match(client, /Saved Files request timed out/);
   assert.doesNotMatch(dialog, /MAX_DOCUMENT_BYTES/);
   assert.match(app, /resolveCloudLimitBytes\(limits\)/);
   assert.match(app, /inspectCloudPayload\(/);
-  assert.match(app, /Cloud Workspace limit/);
+  assert.match(app, /Saved Files limit/);
 });
 
 

@@ -12,7 +12,7 @@ test("floating segmented header separates navigation, workspace and utilities", 
   const right = header.indexOf('desktop-app-header-island-right');
   const headerEnd = header.indexOf("</header>");
   assert.ok(left >= 0 && center > left && right > center && right < headerEnd);
-  // The Cloud Workspace button is a rail tool (icon only, no status text) in the right island; the document identity
+  // The Saved Files button is a rail tool (icon only, no status text) in the right island; the document identity
   // stays a floating sibling of the segmented header.
   const workspaceButton = header.indexOf("desktop-app-rail-workspace desktop-app-workspace-button");
   const identity = header.indexOf("desktop-app-document-title-float");

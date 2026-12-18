@@ -23,7 +23,7 @@ export function deriveWelcomeDevFooter({ mode = STORAGE_MODES.LOCAL, url = "" } 
   const port = endpointPortLabel(url);
   const storage = connected
     ? (port ? `Custom Postgres (${port})` : "Custom Postgres")
-    : mode === STORAGE_MODES.CLOUD ? "Cloud Workspace" : "Local Browser Storage";
+    : mode === STORAGE_MODES.CLOUD ? "Saved Files" : "Local Browser Storage";
   return {
     connected,
     dot: connected ? "on" : "off",
@@ -34,6 +34,6 @@ export function deriveWelcomeDevFooter({ mode = STORAGE_MODES.LOCAL, url = "" } 
     // The "open an existing remote file" card follows the active storage: dev storage while Developer Mode is connected.
     openRemote: connected
       ? { label: "Open Dev Storage", hint: port ? `Browse Postgres ${port}` : "Browse your Postgres database", icon: "database" }
-      : { label: "Open Cloud File", hint: "Browse your Cloud Workspace", icon: "cloud" },
+      : { label: "Open Cloud File", hint: "Browse your Saved Files", icon: "cloud" },
   };
 }

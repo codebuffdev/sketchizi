@@ -202,7 +202,7 @@ test("a blocked cross-provider save is neither a revision conflict nor an endles
   assert.equal(error.code, "storage_target_mismatch");
   assert.equal(isRevisionConflict(error), false);
   assert.equal(isRetryableSaveError(error), false);
-  assert.match(error.message, /belongs to Cloud Workspace/);
+  assert.match(error.message, /belongs to Saved Files/);
 });
 
 test("the reverse direction is guarded too: a Custom Postgres diagram is not saved to Cloud", async () => {

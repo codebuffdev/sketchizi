@@ -51,8 +51,8 @@ export function findTabByCloudDocId(tabs, cloudDocId) {
 export function describeTabSync(meta) {
   if (meta.sourceType === "local") return describeLocalTabStatus(meta);
   switch (meta.syncStatus) {
-    case "synced": return "Synced to Cloud Workspace";
-    case "syncing": return "Syncing to Cloud Workspace…";
+    case "synced": return "Synced to Saved Files";
+    case "syncing": return "Syncing to Saved Files…";
     case "dirty": return "Changes waiting to sync";
     case "error": return meta.error ? `Sync error: ${meta.error}` : "Sync error — will retry";
     default: return "Cloud canvas";

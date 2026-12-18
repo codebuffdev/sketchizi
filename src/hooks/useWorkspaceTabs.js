@@ -967,7 +967,7 @@ export function useWorkspaceTabs({
             ...tab,
             snapshot: {
               ...tab.snapshot,
-              cloudSaveState: { state: "error", error: "Could not refresh this diagram from Cloud Workspace. Showing the last cached copy." },
+              cloudSaveState: { state: "error", error: "Could not refresh this diagram from Saved Files. Showing the last cached copy." },
             },
           };
         }
@@ -1183,7 +1183,7 @@ export function useWorkspaceTabs({
         await new Promise((resolve) => setTimeout(resolve, 60));
       }
       if (["error", "conflict", "pending", "saving"].includes(cloudSaveStateRef.current.state)
-        && !window.confirm("This chapter has changes that are not saved to Cloud Workspace. Switch chapters anyway?")) return false;
+        && !window.confirm("This chapter has changes that are not saved to Saved Files. Switch chapters anyway?")) return false;
     }
     if (canvasTabsRestoredRef.current) {
       const latest = captureOpenCanvasTabs();
@@ -1222,14 +1222,14 @@ export function useWorkspaceTabs({
     }
     const limits = await workspaceClient.getLimits();
     if (isAtDiagramLimit(limits)) {
-      throw new Error("Your Cloud Workspace diagram limit has been reached. Delete a diagram before creating another.");
+      throw new Error("Your Saved Files diagram limit has been reached. Delete a diagram before creating another.");
     }
     const createdResult = await workspaceClient.createDiagram({
       projectId: project.id, name: chapterName, format: "excalidraw",
       document: { elements: [], appState: {}, files: {}, metadata: {}, extensions: {} },
     });
     const created = createdResult?.diagram || createdResult;
-    if (!created?.id) throw new Error("Cloud Workspace did not return the new chapter.");
+    if (!created?.id) throw new Error("Saved Files did not return the new chapter.");
     const chapters = resolveChapterSequence(currentDiagrams, readChapterLayout(project.id));
     const next = appendChapter(chapters, { ...created, name: created.name || chapterName, chapterStatus: "up-next" });
     writeChapterLayout(project.id, buildChapterLayout(next));

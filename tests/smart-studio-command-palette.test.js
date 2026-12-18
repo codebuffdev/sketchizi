@@ -102,8 +102,8 @@ test("header Workspace icon button toggles a quick popover instead of navigating
   const app = await read("src/App.jsx");
   const css = await read("src/styles/header-redesign.css");
   assert.match(header, /className=\{`desktop-app-workspace-button/);
-  assert.match(header, /"Open Postgres DB Files" : "Open Cloud Workspace"/);
-  assert.match(header, /"Cloud Workspace \(Synced\)" : "Cloud Workspace"/);
+  assert.match(header, /"Open Postgres DB Files" : "Open Saved Files"/);
+  assert.match(header, /"Saved Files \(Synced\)" : "Saved Files"/);
   assert.match(header, /setIsWorkspacePopoverOpen\(\(open\) => !open\)/);
   // Explicit inline cloud/database icon (saved state swaps in a check): no icon-font / import dependency.
   assert.match(header, /\{isWorkspacePopoverOpen \? <WorkspaceOpenIcon \/> : <WorkspaceClosedIcon \/>\}/);

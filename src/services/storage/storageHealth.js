@@ -31,7 +31,7 @@ export async function checkStorageTargetHealth(mode = getActiveStorageMode()) {
     const message = describe(error, mode === STORAGE_MODES.CUSTOM
       ? "Could not reach your Custom Postgres. If you use the local sidecar, check that `docker compose up -d` is running."
       : mode === STORAGE_MODES.CLOUD
-        ? "Could not reach Cloud Workspace. Check your connection; the service may still be waking up."
+        ? "Could not reach Saved Files. Check your connection; the service may still be waking up."
         : "Could not reach this storage target.");
     setTargetHealth(mode, { status: "unavailable", error: message });
     return { ok: false, error: message };

@@ -347,7 +347,7 @@ export default function WorkspaceQuickPopover({
     // AuthenticationControl listens for this and opens the existing sign-in dialog.
     window.dispatchEvent(new CustomEvent("sketchizi:auth-required", {
       detail: {
-        message: "Sign in to access Cloud Workspace. Your projects and diagrams are saved to your account.",
+        message: "Sign in to access Saved Files. Your projects and diagrams are saved to your account.",
         returnTo: window.location.pathname + window.location.search + window.location.hash,
       },
     }));
@@ -387,7 +387,7 @@ export default function WorkspaceQuickPopover({
           <span className="workspace-popover-auth-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M7 18H6a4 4 0 1 1 .8-7.9A6 6 0 0 1 18.5 9 4.5 4.5 0 0 1 18 18h-1" /></svg>
           </span>
-          <strong>Sign in to access Cloud Workspace</strong>
+          <strong>Sign in to access Saved Files</strong>
           <p>Sync your multi-chapter system design flows across devices.</p>
           <button type="button" className="workspace-popover-primary workspace-popover-auth-primary" onClick={signIn}>Sign in</button>
           <button type="button" className="workspace-popover-link" onClick={() => { onClose?.(); onOpenLocalDrafts?.(); }}>Open Local Drafts</button>
@@ -399,7 +399,7 @@ export default function WorkspaceQuickPopover({
     if (!projects.length && stale) {
       return (
         <div className="workspace-popover-banner" role="status">
-          <span>{error === "timeout" ? "Connection took too long" : "Cloud Workspace is unavailable right now"}</span>
+          <span>{error === "timeout" ? "Connection took too long" : "Saved Files is unavailable right now"}</span>
           <button type="button" onClick={retry}>Retry</button>
         </div>
       );
@@ -429,7 +429,7 @@ export default function WorkspaceQuickPopover({
     ref: popoverRef,
     className: `workspace-popover${isDark ? " is-dark" : ""}`,
     role: "dialog",
-    "aria-label": "Cloud Workspace: Switch chapters without leaving the editor",
+    "aria-label": "Saved Files: Switch chapters without leaving the editor",
     style: position.left != null ? { top: position.top, left: position.left, right: "auto", width: position.width } : { top: position.top, right: position.right, width: position.width },
   };
   const searchIcon = <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>;
@@ -439,7 +439,7 @@ export default function WorkspaceQuickPopover({
     return createPortal(
       <div {...dialogProps}>
         <div className="workspace-popover-topbar" title="Switch chapters without leaving the editor">
-          <span className="workspace-popover-title"><span className="workspace-popover-dot" aria-hidden="true">●</span> {storageMode === "custom_postgres" ? "Postgres Files" : "Cloud Workspace"}</span>
+          <span className="workspace-popover-title"><span className="workspace-popover-dot" aria-hidden="true">●</span> {storageMode === "custom_postgres" ? "Postgres Files" : "Saved Files"}</span>
           {authState !== "anon" && (
             <button type="button" className="workspace-popover-full" aria-label="Open Dashboard" title="Open Dashboard" onClick={() => { onClose?.(); onOpenDashboard?.(); }}>Dashboard ↗</button>
           )}

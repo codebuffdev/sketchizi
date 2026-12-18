@@ -23,7 +23,7 @@ const NOTION_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "ima
 
 const cleanOrigin = (origin) => String(origin || "").replace(/\/+$/, "");
 
-/** True when the tab is a Cloud Workspace document of Sketchizi's own cloud (not a custom Postgres). */
+/** True when the tab is a Saved Files document of Sketchizi's own cloud (not a custom Postgres). */
 function cloudDiagramIdOf(tab, storageMode) {
   const session = tab?.snapshot?.cloudSession;
   if (storageMode !== "cloud" || tab?.snapshot?.cloudDetached === true) return "";
@@ -32,7 +32,7 @@ function cloudDiagramIdOf(tab, storageMode) {
 
 /**
  * The document's publishing identity and its "open in Sketchizi" link.
- * Cloud Workspace documents use their diagram id (stable on every device, new for a duplicate); other documents use
+ * Saved Files documents use their diagram id (stable on every device, new for a duplicate); other documents use
  * their tab id (stable in this browser, new for a copy). Either way a duplicate never inherits Notion mappings.
  */
 export function documentIdentity(tab, { storageMode = "local", origin = "" } = {}) {

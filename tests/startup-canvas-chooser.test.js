@@ -73,7 +73,7 @@ test("welcome card docks a Developer status bar: storage readout, BYODB tagline 
 
   const { deriveWelcomeDevFooter, endpointPortLabel } = await import("../src/features/workspace/welcomeDevFooter.js");
   const local = deriveWelcomeDevFooter({ mode: "local_browser", url: "" });
-  assert.deepEqual(local, { connected: false, dot: "off", storage: "Local Browser Storage", tagline: "Go limitless with BYODB", cta: "Configure Dev Mode", badge: null, openRemote: { label: "Open Cloud File", hint: "Browse your Cloud Workspace", icon: "cloud" } });
+  assert.deepEqual(local, { connected: false, dot: "off", storage: "Local Browser Storage", tagline: "Go limitless with BYODB", cta: "Configure Dev Mode", badge: null, openRemote: { label: "Open Cloud File", hint: "Browse your Saved Files", icon: "cloud" } });
   const on = deriveWelcomeDevFooter({ mode: "custom_postgres", url: "http://localhost:8090" });
   assert.deepEqual(on, { connected: true, dot: "on", storage: "Custom Postgres (:8090)", tagline: "Go limitless with BYODB", cta: "Manage Dev Mode", badge: "Postgres :8090 Active", openRemote: { label: "Open Dev Storage", hint: "Browse Postgres :8090", icon: "database" } });
   assert.equal(deriveWelcomeDevFooter({ mode: "custom_postgres", url: "" }).storage, "Custom Postgres", "external URI has no sidecar port");

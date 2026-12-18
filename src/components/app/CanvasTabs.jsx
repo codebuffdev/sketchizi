@@ -621,7 +621,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
         {tab.isTodoTab && tab.badgeCount > 0 && <span className="canvas-tab-count-badge" aria-label={`${tab.badgeCount} open tasks`}>{tab.badgeCount}</span>}
         {tab.syncMeta?.sourceType === "cloud" ? <TabSyncBadge meta={tab.syncMeta} /> : tab.isTodoTab ? null : activeId === tab.id ? <span className={`canvas-tab-status-dot ${activeStatusClass}`} role="status" aria-label={activeStatusLabel} title={activeStatusLabel} /> : tab.syncMeta && <span className={`canvas-tab-status-dot ${getTabStatusClass(tab.syncMeta)}`} role="status" aria-label={describeTabSync(tab.syncMeta)} title={describeTabSync(tab.syncMeta)} />}
       </button>
-      {/* Always visible on the active tab: one-click save to the Cloud Workspace / Postgres, and the tab options dropdown. */}
+      {/* Always visible on the active tab: one-click save to the Saved Files / Postgres, and the tab options dropdown. */}
       {activeId === tab.id && ((!tab.isTodoTab && activeStorageAction) || activeMenu) && (
         <span className="canvas-tab-inline-tools">
           {!tab.isTodoTab && activeStorageAction}

@@ -10,7 +10,7 @@ const stableCss = readFileSync(new URL("../src/styles/canvas-tab-stable.css", im
 test("a local tab shows a one-click cloud save (icon only), no Local chip", () => {
   assert.match(header, /const activeTabStorageAction = !quickSaveSupported \|\| isCloudDocument \? null/);
   assert.match(header, /className="canvas-tab-cloud-save"/);
-  assert.match(header, /aria-label=\{isCustomPostgres \? "Save to Postgres" : "Save to Cloud Workspace"\}/);
+  assert.match(header, /aria-label=\{isCustomPostgres \? "Save to Postgres" : "Save to Saved Files"\}/);
   assert.doesNotMatch(header, /canvas-tab-local-chip/);
   assert.match(header, /activeStorageAction=\{activeTabStorageAction\}/);
 });

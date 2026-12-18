@@ -51,7 +51,7 @@ export default function CloudOptimizeModal({ prompt, isDarkTheme = false, onShri
         </dl>
         <p id="cloud-optimize-message" className="image-limit-message">
           {feasible
-            ? `Cloud Workspace accepts diagrams up to ${formatBytes(maxBytes)}. Shrinking keeps the original pixel dimensions where possible, preserves transparency and layout, and only scales an image down if it still doesn’t fit. Your local copy stays untouched until you save.`
+            ? `Saved Files accepts diagrams up to ${formatBytes(maxBytes)}. Shrinking keeps the original pixel dimensions where possible, preserves transparency and layout, and only scales an image down if it still doesn’t fit. Your local copy stays untouched until you save.`
             : `Even with every embedded image optimized this diagram cannot fit in ${formatBytes(maxBytes)}. You can keep it saved locally only.`}
         </p>
         <div className="image-limit-actions">

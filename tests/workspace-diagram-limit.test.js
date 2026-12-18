@@ -22,6 +22,6 @@ test("diagram_limit_reached message mentions the upgrade when roles are provided
 });
 
 test("server wording that already mentions the upgrade is not repeated", () => {
-  const text = "Cloud Workspace allows up to 3 diagrams on the Free plan. Delete a diagram, or upgrade to Pro.";
+  const text = "Saved Files allows up to 3 diagrams on the Free plan. Delete a diagram, or upgrade to Pro.";
   assert.equal(describeDiagramLimitError({ error: text, requiredRole: "pro", currentRole: "free" }), text);
 });

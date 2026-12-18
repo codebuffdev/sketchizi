@@ -40,5 +40,5 @@ test("issue 3: a failed load of a background tab does not overwrite the active t
 
 test("issue 3: a failed startup refresh marks the cached cloud tab with a visible error", () => {
   const block = app.slice(app.indexOf("A cloud canvas could not be refreshed during startup"));
-  assert.match(block.slice(0, 900), /cloudSaveState: \{ state: "error", error: "Could not refresh this diagram from Cloud Workspace/);
+  assert.match(block.slice(0, 900), /cloudSaveState: \{ state: "error", error: "Could not refresh this diagram from Saved Files/);
 });

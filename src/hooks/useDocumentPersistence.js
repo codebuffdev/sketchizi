@@ -136,7 +136,7 @@ export function useDocumentPersistence({
     if (!api?.getSceneElements) throw new Error("The editor is not ready to save this drawing.");
     const limits = await workspaceClient.getLimits();
     if (isAtDiagramLimit(limits)) {
-      throw new Error("Your Cloud Workspace diagram limit has been reached. Delete a cloud diagram before saving another.");
+      throw new Error("Your Saved Files diagram limit has been reached. Delete a cloud diagram before saving another.");
     }
     const activeTab = () => canvasTabsRef.current.find((tab) => tab.id === activeCanvasIdRef.current) || null;
     let document = createCloudDocument({
@@ -186,7 +186,7 @@ export function useDocumentPersistence({
       document = createCloudDocument({ api, metadata: documentMetadataRef.current, tab: activeTab() });
       const optimizedBytes = measureCloudPayloadBytes(document);
       if (optimizedBytes > maxBytes) {
-        throw new Error(`After optimizing, this drawing is still ${formatBytes(optimizedBytes)}, above the ${formatBytes(maxBytes)} Cloud Workspace limit. Remove some content or keep it local only.`);
+        throw new Error(`After optimizing, this drawing is still ${formatBytes(optimizedBytes)}, above the ${formatBytes(maxBytes)} Saved Files limit. Remove some content or keep it local only.`);
       }
       showToast(`Optimized images: ${formatBytes(report.totalBytes)} → ${formatBytes(optimizedBytes)}`, "success");
     }
@@ -198,11 +198,11 @@ export function useDocumentPersistence({
       document: { ...document, activityHistory: chapterActivityStore.historyForSave(localActivityId), activityUpdatedAt: chapterActivityStore.updatedAtForSave(localActivityId) },
     });
     const diagram = result?.diagram || result;
-    if (!diagram?.id) throw new Error("Cloud Workspace did not return the saved diagram ID.");
+    if (!diagram?.id) throw new Error("Saved Files did not return the saved diagram ID.");
     chapterActivityStore.adopt(localActivityId, diagram.id);
     chapterActivityStore.mergeServer(diagram.id, diagram);
     setCloudSaveDialogOpen(false);
-    showToast("Saved to Cloud Workspace", "success");
+    showToast("Saved to Saved Files", "success");
     cloudSessionRef.current = { active: true, diagramId: diagram.id, projectId, revision: diagram.revision ?? result?.revision ?? 0, name: diagram.name || name.trim() };
     cloudSceneReadyRef.current = true;
     cloudDetachedRef.current = false;
@@ -368,7 +368,7 @@ export function useDocumentPersistence({
         setCloudSaveState({ state: "saved", error: "", lastSavedAt: Date.now() });
         if (cloudManualSaveRequestedRef.current) {
           cloudManualSaveRequestedRef.current = false;
-          showToast("Saved to Cloud Workspace", "success");
+          showToast("Saved to Saved Files", "success");
         }
       }).catch(async (error) => {
         // Bookkeeping only, and independent of the UI guard below: even when the tab was switched away, the queued
@@ -566,7 +566,7 @@ export function useDocumentPersistence({
       await new Promise((resolve) => setTimeout(resolve, 60));
     }
     if (["error", "conflict", "pending", "saving"].includes(cloudSaveStateRef.current.state)
-      && !window.confirm("This chapter has changes that are not saved to Cloud Workspace. Switch chapters anyway?")) return;
+      && !window.confirm("This chapter has changes that are not saved to Saved Files. Switch chapters anyway?")) return;
     const usedAt = new Date().toISOString();
     recordWorkspaceItemOpened(target.id, usedAt);
     await Promise.race([

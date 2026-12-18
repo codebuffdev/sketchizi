@@ -1,4 +1,4 @@
-// Chapter sequence model for Cloud Workspace projects.
+// Chapter sequence model for Saved Files projects.
 //
 // A project's diagrams form an ordered list of "chapters" (CH 01, CH 02, ...).
 // Sequence position (`orderIndex`) is deliberately decoupled from activity

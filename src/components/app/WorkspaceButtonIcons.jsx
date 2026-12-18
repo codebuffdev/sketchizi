@@ -1,5 +1,5 @@
 /**
- * Cloud Workspace button icons (top bar, next to the zoom badge): an archive box.
+ * Saved Files button icons (top bar, next to the zoom badge): an archive box.
  *  - WorkspaceClosedIcon: closed box, while the workspace peek is closed
  *  - WorkspaceOpenIcon:   lid lifted, while the peek is open
  * Plain stroked SVGs drawn with `currentColor`, so both themes work.

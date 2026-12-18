@@ -702,7 +702,7 @@ function App() {
       throw error;
     }
     if (cloudSessionRef.current.active && !cloudDetachedRef.current) {
-      if (!cloudSessionRef.current.active) throw new Error("The Cloud Workspace document is still loading.");
+      if (!cloudSessionRef.current.active) throw new Error("The Saved Files document is still loading.");
       try {
         const previousName = cloudSessionRef.current.name;
         const result = await workspaceClient.updateDiagram(cloudSessionRef.current.diagramId, { name: normalizedName });
@@ -2680,7 +2680,7 @@ function App() {
   return (
     <div className={`${isDarkTheme ? "app theme-dark" : "app theme-light"} ${legacyPanelClasses.join(" ")} ${nativeMenuOpen ? "native-menu-open" : ""} ${aiAskOpen ? "ai-ask-open" : ""} ${isZenMode ? "is-zen-mode" : ""} ${startupChooserOpen ? "startup-chooser-active" : ""} ${isThinkingTabActive ? "is-thinking-active" : ""} ${isMarkdownTabActive ? "is-markdown-active" : ""} ${isMarkdownTabActive && splitOpen ? "is-md-split" : ""} canvas-first-header sk-compact-hud`} data-theme={isDarkTheme ? "dark" : "light"} data-welcome-open={isWelcomeOrDashboardOpen ? "true" : "false"} data-open-panel={activeLeftPanel === "iconLibrary" ? "icon-library" : activeRightPanel === "properties" ? "properties" : activeTransientPanel || "none"} data-left-panel={activeLeftPanel || "none"} data-right-panel={activeRightPanel || "none"}>
       {cloudSessionRef.current.active && !cloudDetached && <div className={`cloud-editor-save-status cloud-editor-save-status-${cloudSaveState.state}`} hidden={cloudSaveState.state === "conflict" && cloudConflictDismissed} role={["error", "conflict"].includes(cloudSaveState.state) ? "alert" : "status"}>
-        <span className="cloud-editor-save-status-text">{(() => { const target = activeStorageMode === "custom_postgres" ? "Postgres" : "Cloud Workspace"; return cloudSaveState.state === "loading" ? `Loading from ${target}…` : cloudSaveState.state === "pending" || cloudSaveState.state === "saving" ? `Saving to ${target}…` : cloudSaveState.state === "saved" ? `Saved to ${target}` : cloudSaveState.state === "error" && cloudSaveState.retryable ? `Can't reach ${target} — your edits are kept in this browser. ${cloudSaveState.error}` : ["error", "conflict"].includes(cloudSaveState.state) ? cloudSaveState.error : ""; })()}</span>
+        <span className="cloud-editor-save-status-text">{(() => { const target = activeStorageMode === "custom_postgres" ? "Postgres" : "Saved Files"; return cloudSaveState.state === "loading" ? `Loading from ${target}…` : cloudSaveState.state === "pending" || cloudSaveState.state === "saving" ? `Saving to ${target}…` : cloudSaveState.state === "saved" ? `Saved to ${target}` : cloudSaveState.state === "error" && cloudSaveState.retryable ? `Can't reach ${target} — your edits are kept in this browser. ${cloudSaveState.error}` : ["error", "conflict"].includes(cloudSaveState.state) ? cloudSaveState.error : ""; })()}</span>
         <span className="cloud-editor-save-status-actions">
           {cloudSaveState.state === "error" && <>
             <button type="button" className="is-primary" onClick={async () => {
@@ -3342,7 +3342,7 @@ function App() {
               <p className="canvas-tab-close-name">{closeTabPrompt.name}</p>
               <p id="canvas-tab-close-description">
                 {closeTabPrompt.cloudBacked
-                  ? "This canvas has changes that haven’t synced to your Cloud Workspace yet."
+                  ? "This canvas has changes that haven’t synced to your Saved Files yet."
                   : closeTabPrompt.fileBacked
                     ? "This canvas has changes that haven’t been saved to its file yet."
                     : "This canvas only exists as a draft in this browser. Save it to a file to keep a permanent copy."}
@@ -3359,7 +3359,7 @@ function App() {
               {!closeTabPrompt.cloudBacked && !closeTabPrompt.fileBacked && (
                 <button type="button" className="canvas-tab-close-choice" onClick={() => { setCloseTabPrompt(null); if (!closeTabPrompt.isActive) switchCanvasTab(closeTabPrompt.tabId); setCloudSaveDialogOpen(true); }}>
                   <strong>Save to cloud…</strong>
-                  <small>Opens the Cloud Workspace save dialog; the tab stays open</small>
+                  <small>Opens the Saved Files save dialog; the tab stays open</small>
                 </button>
               )}
               <button type="button" className={`canvas-tab-close-choice${closeTabPrompt.cloudBacked ? " is-primary" : ""}`} autoFocus={closeTabPrompt.cloudBacked} onClick={() => {

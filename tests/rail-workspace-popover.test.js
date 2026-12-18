@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 const header = readFileSync(new URL("../src/components/app/DesktopAppHeader.jsx", import.meta.url), "utf8");
 
-test("closing the right-side rail closes the Cloud Workspace popover", () => {
+test("closing the right-side rail closes the Saved Files popover", () => {
   assert.match(header, /useEffect\(\(\) => \{\s*if \(!headerVisible\) setIsWorkspacePopoverOpen\(false\);\s*\}, \[headerVisible\]\);/);
 });
 

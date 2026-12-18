@@ -48,7 +48,7 @@ const activeCacheKey = () => cacheKeyFor(resolveRemoteTarget().key);
 
 function requestFailure(error, fallback) {
   if (error?.name === "TimeoutError" || error?.name === "AbortError") {
-    const timeoutError = new Error("The Cloud Workspace request timed out. Check your connection and whether the diagram appeared in Cloud Workspace before trying again.");
+    const timeoutError = new Error("The Saved Files request timed out. Check your connection and whether the diagram appeared in Saved Files before trying again.");
     timeoutError.code = "workspace_timeout";
     return timeoutError;
   }
@@ -141,7 +141,7 @@ async function performRequest(target, path, { method = "GET", body, headers = {}
     if (customTarget.dbUri) customHeaders.set("X-Sketchizi-DB-Config", customTarget.dbUri);
     // A self-hosted sidecar's CORS allowlist rarely includes Idempotency-Key, and one unlisted header makes the browser
     // block the whole request ("Failed to fetch") while ordinary saves keep working. The same client id already travels
-    // in the request body, so the header is only sent to hosted targets (Cloud Workspace / the hosted Postgres proxy).
+    // in the request body, so the header is only sent to hosted targets (Saved Files / the hosted Postgres proxy).
     if (customTarget.url) customHeaders.delete("idempotency-key");
     const isRemoteProxy = !customTarget.url;
     let response;
@@ -215,7 +215,7 @@ async function performRequest(target, path, { method = "GET", body, headers = {}
         signal: timeoutSignal(timeout),
       });
     } catch (error) {
-      const failure = requestFailure(error, "Cloud Workspace is temporarily unavailable.");
+      const failure = requestFailure(error, "Saved Files is temporarily unavailable.");
       if (attempt >= attempts || failure.code !== "workspace_timeout") throw failure;
       continue;
     }

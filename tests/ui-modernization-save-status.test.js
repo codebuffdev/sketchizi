@@ -59,7 +59,7 @@ test("save status stylesheet is imported with the other stylesheets before CSS r
 test("document identity distinguishes cloud-backed drawings from local files in the active-tab menu", () => {
   assert.match(header, /const storageLocation = isCloudDocument \? "Cloud" : currentDocumentFileBacked \? "File" : "Browser"/);
   assert.match(header, /className="desktop-app-document-location"[^>]*>\{storageLocation\}/);
-  assert.match(header, /isCloudDocument \? "Cloud Workspace" : currentDocumentFileBacked \? "Saved to disk" : "Browser draft"/);
+  assert.match(header, /isCloudDocument \? "Saved Files" : currentDocumentFileBacked \? "Saved to disk" : "Browser draft"/);
   assert.match(header, /currentDocumentFileBacked \? \(currentDocumentDirty \? "Unsaved file changes" : "Saved to disk"\)/);
 });
 
@@ -79,14 +79,14 @@ test("canvas menu groups save, cloud, download and backup actions with clear des
   assert.match(header, /<h3>Save &amp; sync<\/h3>/);
   assert.ok(header.includes("<h3>Download &amp; export</h3>"));
   assert.match(header, /aria-label="Save locally"/);
-  assert.ok(header.includes('"Save to Cloud Workspace"') && header.includes('"Save to Custom Postgres"'));
+  assert.ok(header.includes('"Save to Saved Files"') && header.includes('"Save to Custom Postgres"'));
   assert.ok(header.includes('aria-label={currentDocumentFileBacked ? "Save" : "Save to file…"}'));
   assert.match(header, /aria-label="Download recovery backup"/);
   assert.match(header, /aria-label="Export studio"/);
   assert.ok(header.includes("Export studio..."));
   assert.match(header, /Choose PNG, SVG, clipboard and export settings/);
   assert.match(header, /Keep a copy on this device/);
-  assert.match(header, /Sync with your Cloud Workspace/);
+  assert.match(header, /Sync with your Saved Files/);
   assert.match(tabStyles, /\.canvas-tabs-active-menu-action-copy/);
   assert.match(tabStyles, /\.canvas-tabs-action-state\.is-saved/);
 });

@@ -1,4 +1,4 @@
-/* "Save to Cloud Workspace" dialog (and its nested "Create Cloud project"
+/* "Save to Saved Files" dialog (and its nested "Create Cloud project"
    panel): themed from tokens that live on the backdrop itself. The component
    sets data-theme="light" | "dark" on the backdrop, so the dialog keeps the
    right palette even if it is ever rendered in a portal outside `.app`. */

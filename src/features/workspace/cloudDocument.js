@@ -1,6 +1,6 @@
 import { putCachedFiles } from "./binaryFileCache.js";
 import { withTabModeExtension, isThinkingTab, isMarkdownTab } from "./cloudTabMode.js";
-const EMPTY_CANVAS_MESSAGE = "This canvas is empty. Add at least one element before saving to Cloud Workspace.";
+const EMPTY_CANVAS_MESSAGE = "This canvas is empty. Add at least one element before saving to Saved Files.";
 
 // Excalidraw appState contains runtime-only values (for example, collaborators
 // is a Map). Persist only the stable, JSON-safe presentation settings.

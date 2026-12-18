@@ -63,7 +63,7 @@ test("the sliders/preferences button is gone and the pill row sits left of the d
   const row = block(css, ".app.canvas-first-header.sk-compact-hud .desktop-app-top-controls {");
   assert.match(row, /right:\s*calc\(var\(--header-rail-right\) \+ var\(--ch-rail-w\) \+ var\(--ch-cluster-gap\)\)/);
   // The remaining pills are still rendered by the header, in order.
-  // (The Cloud Workspace button moved into the right-side rail; see floating-segmented-header.test.js.)
+  // (The Saved Files button moved into the right-side rail; see floating-segmented-header.test.js.)
   const order = ["<CanvasZoomControl", "desktop-app-global-ai-control"];
   let at = header.indexOf("desktop-app-top-controls\"");
   for (const marker of order) {

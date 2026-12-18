@@ -1,7 +1,7 @@
 // Persistent per-chapter activity history.
 //
 // Dual-layer storage: every chapter record ({ createdAt, updatedAt, history }) lives in localStorage under
-// its chapter id and is merged with the Cloud Workspace record (by session id) on load and on every save.
+// its chapter id and is merged with the Saved Files record (by session id) on load and on every save.
 // Session entries: { id, dateKey, startedAt, endedAt, durationMinutes, summary, elementDelta }.
 
 export const SESSION_WINDOW_MS = 30 * 60 * 1000;
@@ -329,7 +329,7 @@ export const chapterActivityStore = {
     commit(id, { ...record, history: applyActivity(record.history, { chapterId: id, now, viewedOnly: true }) });
   },
 
-  /** Merge a Cloud Workspace chapter payload. Server createdAt is authoritative; updatedAt only moves forward. */
+  /** Merge a Saved Files chapter payload. Server createdAt is authoritative; updatedAt only moves forward. */
   mergeServer(id, server) {
     if (!id || !server || typeof server !== "object") return;
     const record = load(id);

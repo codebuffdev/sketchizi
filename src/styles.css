@@ -933,7 +933,7 @@
 }
 
 
-/* Explicit Cloud Workspace save action */
+/* Explicit Saved Files save action */
 .desktop-app-save-to-cloud-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:30px;padding:0 10px;border:1px solid var(--accent-primary);border-radius:8px;background:#211e3b;color:#e7e2ff;font:600 11px/1 system-ui,sans-serif;white-space:nowrap;cursor:pointer;flex:0 0 auto}
 .desktop-app-save-to-cloud-button:hover:not(:disabled){border-color:var(--accent-bright);background:var(--accent-primary)}
 .desktop-app-save-to-cloud-button:disabled{opacity:.55;cursor:wait}

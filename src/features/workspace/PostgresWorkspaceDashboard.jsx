@@ -568,7 +568,7 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
           <span aria-hidden="true">←</span> Back to Canvas{activeChapterLabel && <span className="pgw-badge">{activeChapterLabel}</span>}
         </button>
         <div className="pgw-topbar-right">
-          <span className="pgw-conn"><i aria-hidden="true" />{isPostgres ? <>Dev - Postgres{portLabel}</> : "Cloud Workspace"}</span>
+          <span className="pgw-conn"><i aria-hidden="true" />{isPostgres ? <>Dev - Postgres{portLabel}</> : "Saved Files"}</span>
         </div>
       </div>
 
@@ -582,7 +582,7 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
             <aside className="pgw-sidebar" aria-label="Projects">
               <div className="pgw-brand">
                 <span className="pgw-brand-icon"><DatabaseIcon /></span>
-                <span className="pgw-brand-text"><b>{isPostgres ? "Workspace DB" : "Cloud Workspace"}</b><small><i aria-hidden="true" />{isPostgres ? <>Postgres{portLabel}</> : "Synced to your account"}</small></span>
+                <span className="pgw-brand-text"><b>{isPostgres ? "Workspace DB" : "Saved Files"}</b><small><i aria-hidden="true" />{isPostgres ? <>Postgres{portLabel}</> : "Synced to your account"}</small></span>
                 <span className="pgw-pill">SKETCHIZI</span>
               </div>
               <div className="pgw-side-head">
@@ -677,7 +677,7 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
                     {!renamingProject && active && <button type="button" className="pgw-mini-icon" onClick={() => setRenamingProject(true)} aria-label="Rename workspace project" title="Rename workspace project"><PencilIcon /></button>}
                     <span className="pgw-synced"><CheckIcon /> Synced</span>
                   </div>
-                  <p>{active?.description || (isPostgres ? "Chapters stored in your Postgres database." : "Chapters stored in your Cloud Workspace.")}</p>
+                  <p>{active?.description || (isPostgres ? "Chapters stored in your Postgres database." : "Chapters stored in your Saved Files.")}</p>
                   <div className="pgw-kpis">
                     <div><small>Chapters</small><b className="pgw-mono">{searching ? hits.length : chapters.length}</b></div>
                     <div><small>Project Size</small><b className="pgw-mono">{projectBytes === null ? "—" : formatBytes(projectBytes)}</b></div>

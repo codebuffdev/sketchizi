@@ -45,7 +45,7 @@ export function formatBytes(bytes) {
 }
 
 // ---- storage-aware policy -------------------------------------------------
-// Size limits protect Cloud Workspace only. A local canvas imports any image at full quality;
+// Size limits protect Saved Files only. A local canvas imports any image at full quality;
 // the limit is enforced at import time on cloud-backed canvases and once, up front, when a local
 // canvas is saved to the cloud (see cloudPayloadPolicy.js).
 
@@ -61,7 +61,7 @@ export function enforcesImportLimit(storageMode) {
   return storageMode !== STORAGE_MODE_LOCAL;
 }
 
-/** Limit for a Cloud Workspace account from /limits: admin 4 MB, otherwise the server's value, Pro unlimited client-side, else 2 MB. */
+/** Limit for a Saved Files account from /limits: admin 4 MB, otherwise the server's value, Pro unlimited client-side, else 2 MB. */
 export function resolveCloudLimitBytes(limits) {
   if (limits?.admin) return ADMIN_MAX_IMAGE_SIZE;
   // maxDocumentBytes is the whole-document cap /limits should report; maxImageSizeBytes is the older name.

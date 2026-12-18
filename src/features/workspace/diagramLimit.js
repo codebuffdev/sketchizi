@@ -25,14 +25,14 @@ export function isAtDiagramLimit(limits) {
 export function diagramLimitMessage(limits, action = "creating another") {
   const limit = resolveDiagramLimit(limits);
   const cap = Number.isFinite(limit) ? limit : DEFAULT_DIAGRAM_LIMIT;
-  return `You can save up to ${cap} diagrams in Cloud Workspace. Delete a diagram before ${action}.`;
+  return `You can save up to ${cap} diagrams in Saved Files. Delete a diagram before ${action}.`;
 }
 
 /** Friendly text for a server-side diagram_limit_reached error (payload carries requiredRole / currentRole). */
 export function describeDiagramLimitError(payload) {
   const base = typeof payload?.error === "string" && payload.error
     ? payload.error
-    : "Your Cloud Workspace diagram limit has been reached.";
+    : "Your Saved Files diagram limit has been reached.";
   const required = typeof payload?.requiredRole === "string" ? payload.requiredRole.toLowerCase() : "";
   const current = typeof payload?.currentRole === "string" ? payload.currentRole.toLowerCase() : "";
   if (/upgrade|\bpro\b/i.test(base)) return base; // the server text already explains the upgrade

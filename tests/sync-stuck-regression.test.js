@@ -17,7 +17,7 @@ const SCOPE = "cloud#user-1";
 const el = (id, version = 1) => ({ id, version, versionNonce: version });
 const doc = (...elements) => ({ elements, files: {}, appState: {}, metadata: {}, extensions: {}, format: "excalidraw" });
 const httpError = (status, extra = {}) => Object.assign(new Error(`HTTP ${status}`), { status, ...extra });
-const timeoutError = () => Object.assign(new Error("The Cloud Workspace request timed out."), { code: "workspace_timeout" });
+const timeoutError = () => Object.assign(new Error("The Saved Files request timed out."), { code: "workspace_timeout" });
 
 function fakeServer() {
   const s = {

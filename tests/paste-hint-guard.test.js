@@ -5,7 +5,7 @@ import { createHintTimer, isEditableTarget, isPasteAsSingleElementShortcut, PAST
 test("matches Excalidraw's hint text across Ctrl/Cmd wording and line breaks", () => {
   assert.ok(PASTE_HINT_PATTERN.test("Use Ctrl+Shift+V to paste as a single element,\nor paste into an existing text editor"));
   assert.ok(PASTE_HINT_PATTERN.test("Use ⌘+Shift+V to paste as a single element"));
-  assert.ok(!PASTE_HINT_PATTERN.test("Saved to Cloud Workspace"));
+  assert.ok(!PASTE_HINT_PATTERN.test("Saved to Saved Files"));
 });
 test("single timer: restarting never leaks the previous timer", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });

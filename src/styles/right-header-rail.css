@@ -613,7 +613,7 @@
 }
 
 
-/* Keep Cloud Workspace save integrated at the right edge of the canvas title. */
+/* Keep Saved Files save integrated at the right edge of the canvas title. */
 @media (min-width: 521px) {
   .app.canvas-first-header .desktop-app-document-title-float {
     max-width: min(500px, calc(100vw - 180px));

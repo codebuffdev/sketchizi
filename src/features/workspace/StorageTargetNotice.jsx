@@ -7,7 +7,7 @@ import "./storage-target-notice.css";
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const TARGET_NAME = {
   [STORAGE_MODES.LOCAL]: "This Device storage",
-  [STORAGE_MODES.CLOUD]: "Cloud Workspace",
+  [STORAGE_MODES.CLOUD]: "Saved Files",
   [STORAGE_MODES.CUSTOM]: "Developer Mode (Custom Postgres)",
 };
 

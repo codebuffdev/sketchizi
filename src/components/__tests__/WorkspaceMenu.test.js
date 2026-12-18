@@ -28,7 +28,7 @@ test("Pages action seeds a typed Pages tab before switching the active tab", () 
   assert.doesNotMatch(app, /requestAnimationFrame\(\(\) => \{[\s\S]*?choose-canvas-mode.*?pages/);
 });
 
-test("Cloud Files keeps the existing Cloud Workspace navigation flow", () => {
+test("Cloud Files keeps the existing Saved Files navigation flow", () => {
   assert.match(menu, /data-sketchizi-open-dashboard/);
   assert.match(menu, /bind\(recentMenu\?\.querySelector\("\[data-sketchizi-open-dashboard\]"\), "bound", openDashboard\)/);
   assert.doesNotMatch(menu, /sketchizi:workspace-open-cloud-file/);
