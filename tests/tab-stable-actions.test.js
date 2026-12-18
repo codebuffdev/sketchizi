@@ -10,9 +10,13 @@ const app = read("../src/App.jsx");
 test("the active tab's secondary controls live in one container, in their original order", () => {
   const open = tabs.indexOf('className="canvas-tab-actions"');
   assert.ok(open > 0);
-  const order = ["activeQuickSaveAction", "canvas-tab-inline-badge", "activeDownloadAction", "canvas-tab-inline-rename", "canvas-tab-menu-trigger", "canvas-tab-pin$"]
+  const order = ["activeQuickSaveAction", "canvas-tab-inline-badge", "activeDownloadAction", "canvas-tab-inline-rename", "canvas-tab-pin$"]
     .map((needle) => tabs.indexOf(needle, open));
-  assert.ok(order.every((i) => i > 0) && order.every((i, n) => n === 0 || order[n - 1] < i), "quick save, history, download, rename, options, pin");
+  assert.ok(order.every((i) => i > 0) && order.every((i, n) => n === 0 || order[n - 1] < i), "quick save, history, download, rename, pin");
+  // the options dropdown is always visible, inline in the tab, before the hover strip
+  const inline = tabs.indexOf('className="canvas-tab-inline-tools"');
+  const trigger = tabs.indexOf("canvas-tab-menu-trigger", inline);
+  assert.ok(inline > 0 && inline < trigger && trigger < open);
   assert.ok(tabs.indexOf("canvas-tab-close", tabs.indexOf("canvas-tab-cluster-divider")) > 0, "the close button stays outside the container");
 });
 

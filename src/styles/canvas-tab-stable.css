@@ -126,3 +126,13 @@
 @media (hover: hover) and (prefers-reduced-motion: reduce) {
   .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active > .canvas-tab-actions { transition-duration: 0ms !important; transition-delay: 0s !important; transform: none; }
 }
+
+/* While the tab options panel is open the floating action strip stays closed, so it never covers the panel. */
+@media (hover: hover) {
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active.is-active:has(> .canvas-tab-inline-tools > .canvas-tab-menu-trigger.is-open) > .canvas-tab-actions {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: none;
+  }
+}

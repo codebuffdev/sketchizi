@@ -793,9 +793,9 @@ export default function DesktopAppHeader({
   // One-click save, on the active canvas tab: shows where the canvas lives now ("Local" = this browser,
   // "File" = a file on disk) and saves it to the Cloud Workspace, or to Postgres in dev mode, in one click.
   // Once it is a cloud/Postgres document the same spot shows its live sync state instead.
-  const activeTabMode = activeWorkspaceTab?.type || "canvas"; // App passes each tab with its workspace mode as `type`
-  const quickSaveSupported = !activeWorkspaceTab?.isTodoTab && activeTabMode !== "markdown" && activeTabMode !== "thinking";
-  const remoteName = isCustomPostgres ? "Postgres" : "Cloud Workspace";
+  // Every tab type saves to the cloud (Markdown / Thinking ride in the document's extensions), except Notion-backed
+  // tabs, which already sync to their Notion page, and the Todo pseudo-tab.
+  const quickSaveSupported = !activeWorkspaceTab?.isTodoTab && !activeWorkspaceTab?.notionLive;
   const activeTabQuickSaveAction = !quickSaveSupported || !isCloudDocument ? null : (
     <button
       type="button"
@@ -813,47 +813,27 @@ export default function DesktopAppHeader({
       <span>{dbSyncView.label}</span>
     </button>
   );
-  // Always visible next to the tab name (not in the hover toolbar), so "this only lives here" is never hidden.
+  // Always visible next to the tab name (not in the hover toolbar): one click saves a local tab to the cloud / Postgres.
   const activeTabStorageAction = !quickSaveSupported || isCloudDocument ? null : (
-    <span className="canvas-tab-quick-save" data-storage={storageLocation.toLowerCase()}>
-      <span
-        className="canvas-tab-local-chip"
-        role="img"
-        aria-label={currentDocumentFileBacked ? "Saved to a file on this device" : "Saved locally in this browser"}
-        title={currentDocumentFileBacked
-          ? `Saved to a file on this device. Save to ${remoteName} to open it anywhere.`
-          : `Autosaved in this browser on this device only. Save to ${remoteName} to back it up and open it anywhere.`}
-      >
-        {currentDocumentFileBacked ? (
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z" /><path d="M14 3v5h5" />
-          </svg>
-        ) : (
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <rect x="3" y="4" width="18" height="12" rx="2" /><path d="M2 20h20" />
-          </svg>
-        )}
-      </span>
-      <button
-        type="button"
-        className="canvas-tab-db-pill is-unsaved is-icon-only"
-        onClick={(e) => { e.stopPropagation(); onSaveToCloud?.(); }}
-        title={isCustomPostgres ? "Save to DB: save this canvas to your connected Postgres database" : "Save to Cloud: save this canvas to your Cloud Workspace"}
-        aria-label={isCustomPostgres ? "Save to Postgres" : "Save to Cloud Workspace"}
-      >
-        {isCustomPostgres ? (
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <ellipse cx="12" cy="5" rx="9" ry="3" />
-            <path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5" />
-            <path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3" />
-          </svg>
-        ) : (
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 17.8 10 4 4 0 0 1 17 18" /><path d="m9 14 3-3 3 3" /><path d="M12 11v9" />
-          </svg>
-        )}
-      </button>
-    </span>
+    <button
+      type="button"
+      className="canvas-tab-cloud-save"
+      onClick={(e) => { e.stopPropagation(); onSaveToCloud?.(); }}
+      title={isCustomPostgres ? "Save to DB: this tab is only on this device. Save it to your connected Postgres database" : "Save to Cloud: this tab is only on this device. Save it to your Cloud Workspace"}
+      aria-label={isCustomPostgres ? "Save to Postgres" : "Save to Cloud Workspace"}
+    >
+      {isCustomPostgres ? (
+        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <ellipse cx="12" cy="5" rx="9" ry="3" />
+          <path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5" />
+          <path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 17.8 10 4 4 0 0 1 17 18" /><path d="m9 14 3-3 3 3" /><path d="M12 11v9" />
+        </svg>
+      )}
+    </button>
   );
 
   return (

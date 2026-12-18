@@ -621,8 +621,13 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
         {tab.isTodoTab && tab.badgeCount > 0 && <span className="canvas-tab-count-badge" aria-label={`${tab.badgeCount} open tasks`}>{tab.badgeCount}</span>}
         {tab.syncMeta?.sourceType === "cloud" ? <TabSyncBadge meta={tab.syncMeta} /> : tab.isTodoTab ? null : activeId === tab.id ? <span className={`canvas-tab-status-dot ${activeStatusClass}`} role="status" aria-label={activeStatusLabel} title={activeStatusLabel} /> : tab.syncMeta && <span className={`canvas-tab-status-dot ${getTabStatusClass(tab.syncMeta)}`} role="status" aria-label={describeTabSync(tab.syncMeta)} title={describeTabSync(tab.syncMeta)} />}
       </button>
-      {/* Where the active canvas lives ("Local" / "File") + one-click save to the Cloud Workspace or Postgres. Always visible. */}
-      {activeId === tab.id && !tab.isTodoTab && activeStorageAction}
+      {/* Always visible on the active tab: one-click save to the Cloud Workspace / Postgres, and the tab options dropdown. */}
+      {activeId === tab.id && ((!tab.isTodoTab && activeStorageAction) || activeMenu) && (
+        <span className="canvas-tab-inline-tools">
+          {!tab.isTodoTab && activeStorageAction}
+          {activeMenu && <button type="button" className={`canvas-tab-menu-trigger${activeMenuOpen ? " is-open" : ""}`} aria-label="Canvas options" aria-haspopup="dialog" aria-expanded={activeMenuOpen} title={activeMenuOpen ? "Close tab options" : "Tab options"} onClick={(event) => { event.stopPropagation(); setOverflowOpen(false); setActiveMenuOpen((open) => !open); }} disabled={disabled}><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>}
+        </span>
+      )}
       {/* The active tab's secondary controls live in ONE container. On hover-capable devices it floats under the tab
           (see canvas-tab-stable.css), so showing it never changes the tab's width and the centred tab strip never
           shifts. On touch it is display:contents and the controls stay inline as before. */}
@@ -633,7 +638,6 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
           {activeId === tab.id && !tab.isTodoTab && activeDownloadAction}
           {activeId === tab.id && !tab.isTodoTab && activeNotionAction}
           {activeId === tab.id && activeRenameAction && <span className="canvas-tab-inline-rename">{activeRenameAction}</span>}
-          {activeId === tab.id && activeMenu && <button type="button" className={`canvas-tab-menu-trigger${activeMenuOpen ? " is-open" : ""}`} aria-label="Canvas options" aria-haspopup="dialog" aria-expanded={activeMenuOpen} title="Canvas options" onClick={(event) => { event.stopPropagation(); setOverflowOpen(false); setActiveMenuOpen((open) => !open); }} disabled={disabled}><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>}
           {/* Pin lives on the active tab (and on tabs already pinned, to unpin) and in the right-click menu.
               Inactive tabs never render it, so hovering one to switch shows only the tab and its close button. */}
           {onTogglePin && !tab.isTodoTab && (activeId === tab.id || pinned) && !pinned && (

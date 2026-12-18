@@ -20,11 +20,12 @@ test("Download sits between History (start-date badge) and Rename in the active 
   const badge = tabs.indexOf("canvas-tab-inline-badge");
   const dl = tabs.indexOf("activeDownloadAction}", badge);
   const rename = tabs.indexOf("canvas-tab-inline-rename", badge);
-  const menu = tabs.indexOf("canvas-tab-menu-trigger", badge);
   const pin = tabs.indexOf("canvas-tab-pin${", badge);
   const divider = tabs.indexOf("canvas-tab-cluster-divider");
   const close = tabs.indexOf('className="canvas-tab-close"', divider);
-  assert.ok(badge < dl && dl < rename && rename < menu && menu < pin && pin < divider && divider < close);
+  // the options dropdown moved inline into the tab (canvas-tab-inline-tools), ahead of the hover strip
+  const menu = tabs.indexOf("canvas-tab-menu-trigger");
+  assert.ok(menu < badge && badge < dl && dl < rename && rename < pin && pin < divider && divider < close);
   assert.match(header, /activeDownloadAction=\{<CanvasTabDownload name=\{activeCanvasTabName\} api=\{canvasApi\} onDownload=\{onDownloadCanvas\}/);
 });
 
