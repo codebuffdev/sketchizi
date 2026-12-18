@@ -106,7 +106,7 @@ test("header Workspace icon button toggles a quick popover instead of navigating
   assert.match(header, /"Cloud Workspace \(Synced\)" : "Cloud Workspace"/);
   assert.match(header, /setIsWorkspacePopoverOpen\(\(open\) => !open\)/);
   // Explicit inline cloud/database icon (saved state swaps in a check): no icon-font / import dependency.
-  assert.match(header, /<svg\s+width="16"\s+height="16"\s+viewBox="0 0 24 24"[\s\S]*?strokeWidth="1\.7"[\s\S]*?<path d="M17\.5 19H9a7 7 0 1 1 6\.71-9h1\.79a4\.5 4\.5 0 1 1 0 9Z" \/>/);
+  assert.match(header, /\{isWorkspacePopoverOpen \? <WorkspaceOpenIcon \/> : <WorkspaceClosedIcon \/>\}/);
   // Popover: Escape + outside click, Full View, project pills, chapter rows, quick create.
   assert.match(popover, /event\.key !== "Escape"/);
   assert.match(popover, /pointerdown/);

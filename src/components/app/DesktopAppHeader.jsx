@@ -1,3 +1,4 @@
+import { WorkspaceClosedIcon, WorkspaceOpenIcon } from "./WorkspaceButtonIcons.jsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import CanvasPages from "../../features/pages/CanvasPages.jsx";
@@ -1376,27 +1377,7 @@ export default function DesktopAppHeader({
         aria-expanded={isWorkspacePopoverOpen}
         title={isCustomPostgres ? "Open boards stored in Custom Postgres" : isCloudDocument ? "Cloud Workspace (Synced)" : "Cloud Workspace"}
       >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.7"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
-          {isCloudDocument && !isCustomPostgres && cloudSaveState === "saved" ? (
-            <path className="desktop-app-workspace-saved-check" d="m9.2 13 2.2 2.2 3.6-4" />
-          ) : (
-            <>
-              <path d="M9.5 12.2c0-.8 1.1-1.4 2.5-1.4s2.5.6 2.5 1.4-1.1 1.4-2.5 1.4-2.5-.6-2.5-1.4Z" />
-              <path d="M9.5 12.2v2.6c0 .8 1.1 1.4 2.5 1.4s2.5-.6 2.5-1.4v-2.6" />
-            </>
-          )}
-        </svg>
+        {isWorkspacePopoverOpen ? <WorkspaceOpenIcon /> : <WorkspaceClosedIcon />}
         <span className="desktop-app-workspace-status">{compactStatusLabel}</span>
         {repoConnectionTone && (
           <span
