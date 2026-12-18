@@ -265,7 +265,20 @@ export function inlineToPlainText(nodes) {
 
 /* ------------------------------------------------------------------ blocks */
 
-const FENCE_RE = /^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)[^`]*$/;
+const FENCE_RE = /^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)([^`]*)$/;
+
+/**
+ * The info string after a code fence: the language, then optional attributes. A file name is kept as title="…"
+ * (```java title="Test.java"), the convention most Markdown tools use; ``` title="x" has a name and no language.
+ */
+export function parseFenceInfo(first = "", rest = "") {
+  let lang = String(first || "");
+  let tail = String(rest || "");
+  if (lang.includes("=")) { tail = `${lang}${tail}`; lang = ""; }
+  const m = /(?:^|\s)(?:title|filename|file)\s*=\s*(?:"([^"]*)"|'([^']*)'|(\S+))/i.exec(tail);
+  const title = m ? (m[1] ?? m[2] ?? m[3] ?? "").trim() : "";
+  return { lang: lang.toLowerCase(), title };
+}
 const HEADING_RE = /^ {0,3}(#{1,6})[ \t]+(.*?)[ \t]*#*[ \t]*$/;
 const HR_RE = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 const QUOTE_RE = /^ {0,3}>[ ]?(.*)$/;
@@ -318,8 +331,8 @@ export function parseMarkdownBlocks(source, lineOffset = 0) {
       const body = [];
       let j = i + 1;
       while (j < lines.length && !closeRe.test(lines[j])) { body.push(lines[j]); j += 1; }
-      const lang = (fence[2] || "").toLowerCase();
-      blocks.push({ type: lang === "mermaid" ? "mermaid" : "code", lang, code: body.join("\n"), line: at, endLine: lineOffset + Math.min(j, lines.length - 1) });
+      const { lang, title } = parseFenceInfo(fence[2], fence[3]);
+      blocks.push({ type: lang === "mermaid" ? "mermaid" : "code", lang, title, code: body.join("\n"), line: at, endLine: lineOffset + Math.min(j, lines.length - 1) });
       i = j + 1;
       continue;
     }

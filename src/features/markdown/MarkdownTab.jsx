@@ -15,6 +15,7 @@ import {
   tryInlineShortcut,
 } from "./inlineEditing.js";
 import ImageLightbox from "./ImageLightbox.jsx";
+import { closeBracket, cleanFileName, enterWithIndent, indentLines, languageForFileName, selectLineThenBlock } from "./codeEditing.js";
 import { loadLastColor, saveLastColor } from "./lastColor.js";
 import { IMAGE_ACCEPT, fileToImage, isImageFile } from "./imageFiles.js";
 import { IMAGE_WIDTH_PRESETS, MIN_IMAGE_WIDTH, collapseDataImages, expandDataImages, imageWidthFromTitle } from "./markdownImages.js";
@@ -371,6 +372,21 @@ function CodeBlock({ block, ops, registry, theme }) {
     <div className="mdb mdb-codeblock" data-block-id={block.id}>
       <Handle block={block} ops={ops} />
       <div className="mdt-code-bar">
+        {/* File name (Test.java, index.html): stored as title="…" on the fence; fills the language when it is empty. */}
+        <span className="mdb-filename-wrap">
+          <svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true"><path d="M5.5 2.75h6.25L15.5 6.5v10a.75.75 0 0 1-.75.75h-9.25a.75.75 0 0 1-.75-.75v-13a.75.75 0 0 1 .75-.75Z" /><path d="M11.5 2.75V6.5h4" /></svg>
+          <input
+            className="mdb-filename" value={block.title || ""} placeholder="File name" spellCheck={false} aria-label="File name"
+            size={Math.max(9, Math.min(40, (block.title || "").length + 1))}
+            onChange={(e) => {
+              const title = cleanFileName(e.target.value);
+              const lang = !block.lang ? languageForFileName(title) : "";
+              ops.setCode(block.id, lang ? { title, lang } : { title });
+            }}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); registry.get(block.id)?.focus(); } }}
+            onFocus={() => ops.focus(block.id)}
+          />
+        </span>
         <input className="mdb-lang" value={block.lang} placeholder="language" spellCheck={false} aria-label="Code language" onChange={(e) => ops.setCode(block.id, { lang: e.target.value.trim().toLowerCase() })} onFocus={() => ops.focus(block.id)} />
         <button type="button" onClick={copy} aria-label="Copy code">{copied ? "Copied" : "Copy"}</button>
       </div>
@@ -624,7 +640,7 @@ function blocksHtml(blocks, ids, pictures = new Map(), counter = { n: 0 }) {
     if (b.type === "quote") return `<blockquote>${blocksHtml(b.children, ids, pictures, counter)}</blockquote>`;
     if (b.type === "hr") return "<hr>";
     if (isDiagramBlock(b)) { counter.n += 1; return diagramHtml(b.code, pictures.get(b.code), counter.n); }
-    if (b.type === "code" || b.type === "mermaid") return `<pre><code${b.lang ? ` class="language-${escapeHtml(b.lang)}"` : ""}>${escapeHtml(b.code)}</code></pre>`;
+    if (b.type === "code" || b.type === "mermaid") return `${b.title ? `<div class="code-title">${escapeHtml(b.title)}</div>` : ""}<pre${b.title ? ` data-title="${escapeHtml(b.title)}"` : ""}><code${b.lang ? ` class="language-${escapeHtml(b.lang)}"` : ""}>${escapeHtml(b.code)}</code></pre>`;
     if (b.type === "table") return `<table><thead><tr>${b.header.map((c, i) => `<th${b.align[i] ? ` style="text-align:${b.align[i]}"` : ""}>${inlineHtml(parseInlineNodes(c))}</th>`).join("")}</tr></thead><tbody>${b.rows.map((r) => `<tr>${b.header.map((_, i) => `<td${b.align[i] ? ` style="text-align:${b.align[i]}"` : ""}>${inlineHtml(parseInlineNodes(r[i] ?? ""))}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
     if (b.type === "list") {
       const tag = b.items[0]?.ordered ? "ol" : "ul";
@@ -637,7 +653,7 @@ function blocksHtml(blocks, ids, pictures = new Map(), counter = { n: 0 }) {
 export function markdownToHtmlDocument(title, text, baseSize = 17, pictures = new Map()) {
   const ids = new Map(extractOutline(text).map((h) => [h.line, h.id]));
   const body = blocksHtml(parseMarkdownBlocks(text), ids, pictures);
-  return `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title>\n<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&display=swap">\n<style>body{max-width:760px;margin:40px auto;padding:0 20px;font:${clampFontSize(baseSize, 17)}px/1.7 Kalam,Georgia,'Times New Roman',serif;color:#1f2328}code,pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em}pre{background:#f6f8fa;padding:14px 16px;border-radius:8px;overflow:auto}:not(pre)>code{background:#eff1f3;padding:.1em .35em;border-radius:4px}blockquote{margin:1em 0;padding:.1em 1em;border-left:4px solid #d0d7de;color:#57606a}table{border-collapse:collapse}th,td{border:1px solid #d0d7de;padding:6px 12px}img{max-width:100%}figure.diagram{margin:1.2em 0;text-align:center}figure.diagram img{max-width:100%;height:auto}figcaption{font-size:.8em;color:#57606a}.diagram-missing{color:#57606a;font-style:italic}h1,h2{border-bottom:1px solid #eaeef2;padding-bottom:.25em}</style></head><body>\n${body}\n</body></html>\n`;
+  return `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title>\n<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&display=swap">\n<style>body{max-width:760px;margin:40px auto;padding:0 20px;font:${clampFontSize(baseSize, 17)}px/1.7 Kalam,Georgia,'Times New Roman',serif;color:#1f2328}code,pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em}pre{background:#f6f8fa;padding:14px 16px;border-radius:8px;overflow:auto}:not(pre)>code{background:#eff1f3;padding:.1em .35em;border-radius:4px}blockquote{margin:1em 0;padding:.1em 1em;border-left:4px solid #d0d7de;color:#57606a}table{border-collapse:collapse}th,td{border:1px solid #d0d7de;padding:6px 12px}img{max-width:100%}figure.diagram{margin:1.2em 0;text-align:center}figure.diagram img{max-width:100%;height:auto}figcaption{font-size:.8em;color:#57606a}.diagram-missing{color:#57606a;font-style:italic}h1,h2{border-bottom:1px solid #eaeef2;padding-bottom:.25em}.code-title{font:600 .8em ui-monospace,Menlo,Consolas,monospace;color:#57606a;margin:1em 0 -.6em;padding:6px 16px;background:#eef1f4;border-radius:8px 8px 0 0}.code-title+pre{border-top-left-radius:0;border-top-right-radius:0}</style></head><body>\n${body}\n</body></html>\n`;
 }
 function downloadText(filename, text, mime) {
   const url = URL.createObjectURL(new Blob([text], { type: `${mime};charset=utf-8` }));
@@ -1121,17 +1137,48 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   };
   ops.setCode = (id, patch) => apply(replaceBlock(blocksRef.current, id, patch), { record: "type" });
 
+  // Writes an edit from codeEditing.js into the textarea: only the changed span is replaced, then the selection.
+  const applyCodeEdit = (area, block, edit) => {
+    const before = area.value;
+    const after = edit.value;
+    let head = 0;
+    while (head < before.length && head < after.length && before[head] === after[head]) head += 1;
+    let tail = 0;
+    while (tail < before.length - head && tail < after.length - head && before[before.length - 1 - tail] === after[after.length - 1 - tail]) tail += 1;
+    if (before !== after) area.setRangeText(after.slice(head, after.length - tail), head, before.length - tail);
+    area.setSelectionRange(edit.start, edit.end);
+    if (before !== after) ops.setCode(block.id, { code: area.value });
+  };
+
   ops.codeKey = (e, block, area) => {
+    if (e.nativeEvent?.isComposing) return;
     if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
       e.preventDefault();
       ops.move(block, e.key === "ArrowUp" ? -1 : 1, { key: block.id, pos: area.selectionStart });
       return;
     }
     const plain = !e.metaKey && !e.ctrlKey && !e.altKey;
-    if (e.key === "Tab" && !e.shiftKey) {
+    // Ctrl/Cmd+A: the current line first, the whole block on the second press.
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "a") {
       e.preventDefault();
-      area.setRangeText("  ", area.selectionStart, area.selectionEnd, "end");
-      ops.setCode(block.id, { code: area.value });
+      e.stopPropagation();
+      applyCodeEdit(area, block, selectLineThenBlock(area.value, area.selectionStart, area.selectionEnd));
+      return;
+    }
+    // Enter keeps the indentation (one level deeper after an opening bracket or a trailing colon).
+    if (e.key === "Enter" && plain) {
+      e.preventDefault();
+      applyCodeEdit(area, block, enterWithIndent(area.value, area.selectionStart, area.selectionEnd));
+      return;
+    }
+    // A closing bracket typed on an otherwise empty line steps back one level.
+    if (!e.metaKey && !e.ctrlKey && (e.key === "}" || e.key === "]" || e.key === ")")) {
+      const edit = closeBracket(area.value, area.selectionStart, area.selectionEnd, e.key);
+      if (edit) { e.preventDefault(); applyCodeEdit(area, block, edit); return; }
+    }
+    if (e.key === "Tab" && plain) {
+      e.preventDefault();
+      applyCodeEdit(area, block, indentLines(area.value, area.selectionStart, area.selectionEnd, e.shiftKey));
     } else if (e.key === "Backspace" && !area.value && plain) {
       e.preventDefault();
       convertTo(block.id, { type: "paragraph" }, { md: "" });

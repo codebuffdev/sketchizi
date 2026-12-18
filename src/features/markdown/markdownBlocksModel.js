@@ -25,7 +25,7 @@ export function makeBlock(type, props = {}) {
     case "heading": return { id, type, level: props.level || 1, md: props.md || "" };
     case "li": return { id, type, ordered: Boolean(props.ordered), number: props.number || 1, checked: props.checked ?? null, depth: props.depth || 0, md: props.md || "" };
     case "quote": return { id, type, md: props.md || "", callout: isCalloutKind(props.callout) ? props.callout : null };
-    case "code": return { id, type, lang: props.lang || "", code: props.code || "" };
+    case "code": return { id, type, lang: props.lang || "", code: props.code || "", ...(props.title ? { title: String(props.title) } : {}) };
     case "hr": return { id, type };
     case "image": return { id, type, src: props.src || "", alt: props.alt || "", width: props.width || null };
     case "table": return {
@@ -65,7 +65,7 @@ export function blocksFromMarkdown(text) {
       const image = parseImageLine(b.text); // a line that is only an image becomes an image block
       out.push(image ? makeBlock("image", image) : makeBlock("paragraph", { md: b.text }));
     } else if (b.type === "hr") out.push(makeBlock("hr"));
-    else if (b.type === "code" || b.type === "mermaid") out.push(makeBlock("code", { lang: b.lang, code: b.code }));
+    else if (b.type === "code" || b.type === "mermaid") out.push(makeBlock("code", { lang: b.lang, code: b.code, title: b.title }));
     else if (b.type === "table") {
       const width = b.header.length;
       out.push(makeBlock("table", { header: b.header, align: b.align, rows: b.rows.map((r) => Array.from({ length: width }, (_, c) => r[c] ?? "")) }));
@@ -133,7 +133,9 @@ export function blocksToMarkdown(blocks) {
       text = lines.join("\n");
     } else if (b.type === "code") {
       const fence = b.code.includes("```") ? "~~~" : "```";
-      text = `${fence}${b.lang}\n${b.code}\n${fence}`;
+      // A file name goes on the fence line as title="…" (quotes, backticks and line breaks are never stored in it).
+      const title = String(b.title || "").replace(/[\r\n"`]/g, "").trim();
+      text = `${fence}${b.lang}${title ? ` title="${title}"` : ""}\n${b.code}\n${fence}`;
     } else if (b.type === "hr") text = "---";
     else if (b.type === "image") { if (!b.src) continue; text = imageToMarkdown(b); }
     else if (b.type === "table") {
