@@ -1,3 +1,4 @@
+import { notionOpenFailure, readNotionOpenLink, stripNotionOpenLink } from "./features/notion/notionLinkParams.js";
 import { decideCloseTabShortcut, isCloseTabShortcut, isReopenTabShortcut, latestClosedTabId } from "./features/workspace/closeTabShortcut.js";
 import { planComposeDiagram, composeCardDetails } from "./features/docker-compose/composeDiagramLayout.js";
 import { useStorageTarget } from "./services/storage/useStorageTarget.js";
@@ -2271,19 +2272,58 @@ function App() {
     if (status === "ok") revealPart(parsed.tabId, parsed.part);
   }, [canvasTabs, linkStatusFor, revealPart, selectWorkspaceTab, showToast, splitOpen, isMarkdownTabActive]);
 
-  // "Edit in Sketchizi" links published to Notion: ?sketchiziTab=<id> opens that document's tab in this browser.
+  // "Open the document in Sketchizi" links published to Notion (see notionLinkParams.js):
+  //  - ?sketchiziTab=<id> opens that tab when this browser has it (the browser that published the document);
+  //  - otherwise ?notionPage=<id> opens the Notion page itself as a synced Sketchizi document, in any browser, for
+  //    anyone whose Notion connection can see the page. Sign-in and Notion connect return here with the link intact.
   useEffect(() => {
     if (!canvasTabsReady) return;
-    const url = new URL(window.location.href);
-    const linkedTabId = url.searchParams.get("sketchiziTab");
-    const fromMarker = url.searchParams.has("notionManaged");
-    if (!linkedTabId && !fromMarker) return;
-    url.searchParams.delete("sketchiziTab");
-    if (fromMarker) { url.searchParams.delete("notionManaged"); url.searchParams.delete("target"); }
-    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
-    if (!linkedTabId || !/^[A-Za-z0-9_-]{1,200}$/.test(linkedTabId)) return;
-    if (canvasTabs.some((tab) => tab.id === linkedTabId)) openSketchiziLink(`sketchizi://tab/${linkedTabId}`);
-    else showToast("That document is stored in another browser. Open it there, or keep it in Cloud Workspace to open it anywhere.", "error");
+    const link = readNotionOpenLink(window.location.href);
+    if (!link) return;
+    const clearLink = () => {
+      window.history.replaceState(window.history.state, "", stripNotionOpenLink(window.location.href));
+    };
+    if (link.tabId && canvasTabs.some((tab) => tab.id === link.tabId)) {
+      clearLink();
+      openSketchiziLink(`sketchizi://tab/${link.tabId}`);
+      return;
+    }
+    if (!link.pageId) {
+      clearLink();
+      if (link.tabId) showToast("That document is stored in another browser. Update it to Notion again from Sketchizi so its link opens anywhere.", "error");
+      return;
+    }
+    const existing = findLiveTab(canvasTabs, link.pageId);
+    if (existing) { clearLink(); selectWorkspaceTab(existing.id); return; }
+    let cancelled = false;
+    showToast("Opening the page from Notion…");
+    notionClient.livePage(link.pageId).then((opened) => {
+      if (cancelled) return;
+      clearLink();
+      const again = findLiveTab(canvasTabsRef.current, opened.pageId);
+      if (again) { selectWorkspaceTab(again.id); return; }
+      rememberOpened({ id: opened.pageId, title: opened.title, url: opened.url });
+      createCanvasTab({ name: opened.title || "Untitled", type: "markdown", markdownText: opened.markdown || "", extra: { notionLive: createNotionLive(opened) } });
+    }).catch((error) => {
+      if (cancelled) return;
+      const next = notionOpenFailure(error);
+      if (next.action === "sign-in") {
+        // Keep the link in the address: signing in returns here and the page opens.
+        window.dispatchEvent(new CustomEvent("sketchizi:auth-required", {
+          detail: { message: next.message, returnTo: window.location.pathname + window.location.search + window.location.hash },
+        }));
+        return;
+      }
+      if (next.action === "connect") {
+        // Keep the link: Notion's Connect returns to this address and the page opens.
+        showToast(next.message);
+        setNotionOpenDialog(true);
+        return;
+      }
+      clearLink();
+      showToast(next.message, "error");
+    });
+    return () => { cancelled = true; };
   }, [canvasTabsReady]); // eslint-disable-line react-hooks/exhaustive-deps -- once, after the tabs are restored
 
   const addLinkToElement = useCallback((elementId, address) => {
