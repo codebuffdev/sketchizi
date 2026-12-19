@@ -19,7 +19,7 @@ import { useMoreTools } from "./features/navigation/useMoreTools";
 import { useSketchiziPreferences } from "./features/navigation/useSketchiziPreferences";
 import { sceneFromEmbedSvg } from "./features/links/embedToCanvas.js";
 import { countLiveElements, describeClosedAt, findClosedByOriginalId } from "./features/workspace/closedTabs.js";
-import { WELCOME_CATEGORIES, WELCOME_INTENTS, filterWelcomeGroups } from "./features/workspace/welcomeCatalog.js";
+import { WELCOME_CATEGORIES, filterWelcomeGroups } from "./features/workspace/welcomeCatalog.js";
 import { getCommandPaletteShortcut, isCommandPaletteShortcut } from "./features/commands/platformShortcut.js";
 import { getInitialThemeMode } from "./features/navigation/themePreference.js";
 import { applyCanvasAppearance, getCanvasAppearanceFromBackground, getCanvasAppearanceRoughness } from "./features/navigation/canvasAppearance.js";
@@ -3086,26 +3086,16 @@ function App() {
                 </div>
               </div>
               <div className="startup-canvas-heading">
-                <h2 id="startup-canvas-title">Pick a canvas to create something new, or continue where you left off!</h2>
+                <h2 id="startup-canvas-title">What would you like to create today?</h2>
+                <p className="startup-canvas-lede">Pick a canvas or continue where you left off</p>
               </div>
             </div>
             <div className="startup-canvas-filters" role="toolbar" aria-label="Canvas categories">
               {WELCOME_CATEGORIES.map((category) => (
                 <button key={category.id} type="button" className={`startup-canvas-filter${welcomeCategory === category.id ? " is-active" : ""}`} aria-pressed={welcomeCategory === category.id} onClick={() => setWelcomeCategory(category.id)}>
-                  {category.emoji && <span className="startup-canvas-filter-emoji" aria-hidden="true">{category.emoji}</span>}
                   {category.label}
                 </button>
               ))}
-            </div>
-            <div className="startup-canvas-intents">
-              <span className="startup-canvas-intents-label">What are you working on today?</span>
-              <div className="startup-canvas-intent-chips">
-                {WELCOME_INTENTS.map((intent) => (
-                  <button key={intent.category} type="button" className={`startup-canvas-intent startup-canvas-intent-${intent.category}${welcomeCategory === intent.category ? " is-active" : ""}`} aria-pressed={welcomeCategory === intent.category} onClick={() => setWelcomeCategory((current) => (current === intent.category ? "all" : intent.category))}>
-                    {intent.label}
-                  </button>
-                ))}
-              </div>
             </div>
             {(() => {
               const groups = filterWelcomeGroups(STARTUP_CANVAS_CHOICES, { category: welcomeCategory, query: welcomeQuery });

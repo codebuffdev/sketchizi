@@ -6,6 +6,7 @@ import {
 import {
   addChild, addSibling, childrenOf, createMindMap, deleteNode, depthOf, descendantIds, mindMapBounds, moveMap, normalizeMindMaps, rootOf,
   starterMapFrame, thoughtToNodeInput, toggleCollapsed, updateNode,
+  placeNodeAt, hasManualPlacement, resetPlacement, moveNode,
 } from "../src/features/thinking/mindmap/mindMapModel.ts";
 import { mindMapToMarkdown } from "../src/features/thinking/mindmap/mindMapMarkdown.ts";
 import { FRAMEWORKS, frameworkById, layoutFramework } from "../src/features/thinking/frameworksData.js";
@@ -373,4 +374,84 @@ test("copying a branch and pasting it keeps its shape", async () => {
   const first = m.pasteOutline(map, rootId, "- A\n  - B\n- C");
   assert.equal(first.count, 3);
   assert.equal(m.branchToOutline(first.map, rootId), "R\n  A\n    B\n  C");
+});
+
+
+// ---------------------------------------------------------------------------------------------------------
+// free placement: a topic dropped in empty space stays where it was dropped
+
+function threeLevel() {
+  let map = createMindMap({ id: "p", branches: [] });
+  const root = rootOf(map).id;
+  const a = addChild(map, root, { text: "Alpha" }); map = a.map;
+  const b = addChild(map, root, { text: "Beta" }); map = b.map;
+  const a1 = addChild(map, a.node.id, { text: "Alpha child" }); map = a1.map;
+  const a2 = addChild(map, a1.node.id, { text: "Alpha grandchild" }); map = a2.map;
+  return { map, root, a: a.node.id, b: b.node.id, a1: a1.node.id, a2: a2.node.id };
+}
+
+test("placeNodeAt puts a sub-node exactly where it is dropped", () => {
+  const { map, a1 } = threeLevel();
+  const before = layoutMindMap(map.nodes).byId.get(a1);
+  const moved = placeNodeAt(map, a1, before.x + 40, before.y + 130);
+  const after = layoutMindMap(moved.nodes).byId.get(a1);
+  assert.ok(Math.abs(after.x - (before.x + 40)) <= 1 && Math.abs(after.y - (before.y + 130)) <= 1);
+});
+
+test("a manually placed topic carries its sub-branch and leaves siblings where they were", () => {
+  const { map, a1, a2, b } = threeLevel();
+  const L0 = layoutMindMap(map.nodes);
+  const moved = placeNodeAt(map, a1, L0.byId.get(a1).x + 25, L0.byId.get(a1).y - 90);
+  const L1 = layoutMindMap(moved.nodes);
+  assert.equal(Math.round(L1.byId.get(a2).x - L0.byId.get(a2).x), 25);
+  assert.equal(Math.round(L1.byId.get(a2).y - L0.byId.get(a2).y), -90);
+  assert.deepEqual([L1.byId.get(b).x, L1.byId.get(b).y], [L0.byId.get(b).x, L0.byId.get(b).y]);
+});
+
+test("connectors follow a manually placed topic", () => {
+  const { map, a1 } = threeLevel();
+  const L0 = layoutMindMap(map.nodes);
+  const moved = placeNodeAt(map, a1, L0.byId.get(a1).x + 60, L0.byId.get(a1).y + 200);
+  const L1 = layoutMindMap(moved.nodes);
+  const end = innerAnchor(L1.byId.get(a1));
+  const c = buildConnectors(L1.nodes).find((k) => k.id === a1);
+  assert.ok(c.d.endsWith(`${Math.round(end.x * 10) / 10} ${Math.round(end.y * 10) / 10}`));
+});
+
+test("dragging a branch across the root switches its side and keeps it at the drop point", () => {
+  const { map, a } = threeLevel();
+  const start = layoutMindMap(map.nodes).byId.get(a);
+  assert.equal(start.side, "right");
+  const moved = placeNodeAt(map, a, -400, 60);
+  const now = layoutMindMap(moved.nodes).byId.get(a);
+  assert.equal(now.side, "left");
+  assert.ok(Math.abs(now.x - -400) <= 1 && Math.abs(now.y - 60) <= 1); // offsets are stored in whole pixels
+});
+
+test("resetPlacement hands the branch back to the automatic layout", () => {
+  const { map, a1 } = threeLevel();
+  const L0 = layoutMindMap(map.nodes);
+  const moved = placeNodeAt(map, a1, L0.byId.get(a1).x + 10, L0.byId.get(a1).y + 99);
+  assert.equal(hasManualPlacement(moved, a1), true);
+  assert.equal(hasManualPlacement(moved, rootOf(moved).id), true);
+  const tidy = resetPlacement(moved, rootOf(moved).id);
+  assert.equal(hasManualPlacement(tidy, a1), false);
+  assert.deepEqual(layoutMindMap(tidy.nodes).nodes.map((n) => [n.id, n.x, n.y]), L0.nodes.map((n) => [n.id, n.x, n.y]));
+});
+
+test("re-parenting a placed topic drops its manual offset; offsets survive save and load", () => {
+  const { map, a1, b } = threeLevel();
+  const L0 = layoutMindMap(map.nodes);
+  const placed = placeNodeAt(map, a1, L0.byId.get(a1).x + 10, L0.byId.get(a1).y + 99);
+  const [round] = normalizeMindMaps(JSON.parse(JSON.stringify([placed])));
+  assert.equal(hasManualPlacement(round, a1), true);
+  const moved = moveNode(placed, a1, b, "child");
+  assert.equal(hasManualPlacement(moved, a1), false);
+});
+
+test("junk offsets are discarded on load", () => {
+  const { map, a1 } = threeLevel();
+  const dirty = { ...map, nodes: map.nodes.map((n) => (n.id === a1 ? { ...n, dx: "x", dy: Infinity } : n)) };
+  const [clean] = normalizeMindMaps([dirty]);
+  assert.equal(hasManualPlacement(clean, a1), false);
 });

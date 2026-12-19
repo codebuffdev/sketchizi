@@ -50,10 +50,12 @@ test("welcome markup wires search, filters, intents and the empty state", () => 
   assert.match(app, /type="search"/);
   assert.match(app, /Search canvas types, templates, or goals… \(e\.g\., mindmap, flowchart, notes\)/);
   assert.match(app, /getCommandPaletteShortcut\(\)\.label/);
-  assert.match(app, /Pick a canvas to create something new, or continue where you left off!/);
+  assert.match(app, /What would you like to create today\?/);
+  assert.match(app, /Pick a canvas or continue where you left off/);
   assert.match(app, /role="toolbar" aria-label="Canvas categories"/);
   assert.match(app, /aria-pressed=\{/);
-  assert.match(app, /What are you working on today\?/);
+  // The quick-starter chips repeated the category switch, so the markup carries the switch only.
+  assert.doesNotMatch(app, /What are you working on today\?/);
   assert.match(app, /startup-canvas-empty/);
   assert.match(app, /onClick=\{\(\) => chooseStartupCanvas\(choice\.mode\)\}/);
 });

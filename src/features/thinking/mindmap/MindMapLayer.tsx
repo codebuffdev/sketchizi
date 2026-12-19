@@ -19,6 +19,7 @@ import {
 import {
   addChild, addSibling, cleanNodeText, childrenOf, deleteNode, descendantIds, findMapContaining, moveMap, nodeOf, rootOf,
   toggleCollapsed, updateNode, moveNode, ancestorIds, type DropWhere, branchToOutline, pasteOutline,
+  placeNodeAt, hasManualPlacement, resetPlacement,
   type MarkerType, type MindMap, type MindNodeData,
 } from "./mindMapModel.ts";
 import { createPortal } from "react-dom";
@@ -81,7 +82,7 @@ const prefersReducedMotion = () => typeof window !== "undefined" && typeof windo
  * slide into the nearest surviving ancestor and fade. Connectors are rebuilt from the animated rectangles every
  * frame, so they stay attached to the nodes throughout.
  */
-function useTweenedNodes(layout: MindMapLayout): Shown[] {
+function useTweenedNodes(layout: MindMapLayout, instant = false): Shown[] {
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const shown = useRef<Map<string, Shown>>(new Map());
   const frame = useRef(0);
@@ -94,7 +95,8 @@ function useTweenedNodes(layout: MindMapLayout): Shown[] {
       shown.current = new Map(layout.nodes.map((n) => [n.id, { ...n, opacity: 1 }] as const));
       redraw();
     };
-    if (prefersReducedMotion() || prev.size === 0) { snap(); return undefined; }
+    // `instant`: a topic is being dragged by hand, so it must stay glued to the pointer instead of easing toward it.
+    if (instant || prefersReducedMotion() || prev.size === 0) { snap(); return undefined; }
 
     interface Step { from: Shown; to: Shown }
     const steps = new Map<string, Step>();
@@ -197,7 +199,7 @@ function NodeEditor({ text, seed, onDone }: { text: string; seed?: string; onDon
 // ---------------------------------------------------------------------------------------------------------
 // one node
 
-export type ToolbarAction = "find" | "child" | "sibling" | "edit" | "toggle" | "delete";
+export type ToolbarAction = "find" | "child" | "sibling" | "edit" | "toggle" | "delete" | "tidy";
 
 interface NodeActions {
   pointerDown: (event: ReactPointerEvent<HTMLElement>, id: string) => void;
@@ -311,11 +313,13 @@ interface MapViewProps {
   marks: ReadonlySet<string>;
   actions: NodeActions;
   zoom: number;
+  /** True while a topic is being placed by hand: layout changes apply immediately (no easing). */
+  placing: boolean;
 }
 
-const MindMapView = memo(function MindMapView({ map, sizes, selectedId, editingId, dropId, marks, actions, zoom }: MapViewProps) {
+const MindMapView = memo(function MindMapView({ map, sizes, selectedId, editingId, dropId, marks, actions, zoom, placing }: MapViewProps) {
   const layout = useMemo(() => layoutMindMap(map.nodes, { sizes }), [map.nodes, sizes]);
-  const shown = useTweenedNodes(layout);
+  const shown = useTweenedNodes(layout, placing);
   const dataById = useMemo(() => new Map(map.nodes.map((n) => [n.id, n] as const)), [map.nodes]);
   // Nodes that are fading out (a collapse or delete) are gone from the data but still drawn: remember their text.
   const remembered = useRef(new Map<string, MindNodeData>());
@@ -364,6 +368,9 @@ const MindMapView = memo(function MindMapView({ map, sizes, selectedId, editingI
           <button type="button" tabIndex={-1} title="Edit text (Space)" onClick={() => actions.run("edit", picked.id)}>Edit</button>
           {picked.depth > 0 && picked.hasChildren && <button type="button" tabIndex={-1} title="Collapse or expand (/)" onClick={() => actions.run("toggle", picked.id)}>{picked.collapsed ? "Expand" : "Collapse"}</button>}
           <button type="button" tabIndex={-1} title="Find a topic (Ctrl+F)" onClick={() => actions.run("find", picked.id)}>Find</button>
+          {hasManualPlacement(map, picked.id) && (
+            <button type="button" tabIndex={-1} title={picked.depth === 0 ? "Re-arrange every topic automatically" : "Snap this branch back to the automatic layout"} onClick={() => actions.run("tidy", picked.id)}>{picked.depth === 0 ? "Tidy up" : "Reset position"}</button>
+          )}
           {picked.depth === 1 && BRANCH_PALETTE.map((color, i) => (
             <button key={color} type="button" tabIndex={-1} className="mm-swatch" style={{ background: color }} title={`Branch colour ${i + 1}`} aria-label={`Branch colour ${i + 1}`} onClick={() => actions.color(picked.id, i)} />
           ))}
@@ -383,6 +390,7 @@ export default memo(function MindMapLayer(props: MindMapLayerProps) {
   const { maps, selectedId, editingId } = props;
   const [sizes, setSizes] = useState<ReadonlyMap<string, Size>>(new Map());
   const [dropId, setDropId] = useState<string | null>(null);
+  const [placing, setPlacing] = useState(false);
 
   const [marks, setMarks] = useState<ReadonlySet<string>>(new Set()); // extra topics picked with Shift+click
   const marksRef = useRef(marks);
@@ -523,51 +531,84 @@ export default memo(function MindMapLayer(props: MindMapLayerProps) {
       select(result.nextId, true);
     };
 
+    /**
+     * Drag a topic (with its whole sub-branch, or every Shift-picked topic):
+     *  - release it ON another topic and it is re-parented there (top / bottom edge = before / after, middle = child);
+     *  - release it anywhere else and it STAYS where you dropped it (a manual offset on top of the tidy layout).
+     * Hold Alt to skip re-parenting and always just place it. Esc cancels. The whole gesture is one undo step.
+     */
     const dragBranch = (x0: number, y0: number, id: string) => {
       const source = elements.current.get(id);
       const stage = source?.closest(".tb-stage")?.getBoundingClientRect();
-      let moved = false, frame = 0, x = x0, y = y0;
+      let moved = false, frame = 0, x = x0, y = y0, lastX = x0, lastY = y0, alt = false;
       let ids: string[] = [];
-      let ghost: HTMLDivElement | null = null;
+      let flagged: string[] = [];
+      let base: MindMap | null = null; // the map as it was when the drag began
+      const starts = new Map<string, { x: number; y: number }>(); // each dragged topic's top-left at the start (map space)
+      const travel = { x: 0, y: 0 }; // how far the pointer has dragged, in world pixels (includes edge auto-pan)
       let drop: { el: HTMLElement; id: string; where: DropWhere; side: "left" | "right" } | null = null;
       const clear = () => { if (drop) delete drop.el.dataset.drop; drop = null; };
       const aim = () => {
         clear();
+        if (alt) return; // Alt = place freely, never re-parent
         const el = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-mm-node]");
         const target = el?.dataset.mmNode;
         const map = mapFor(id);
-        if (!el || !target || !map || !nodeOf(map, target) || ids.some((n) => n === target || descendantIds(map, n).includes(target))) return;
+        if (!el || !target || !map || !nodeOf(map, target) || flagged.includes(target)) return;
         const box = el.getBoundingClientRect();
         const ry = (y - box.top) / box.height;
         const where: DropWhere = el.dataset.depth === "0" ? "child" : ry < 0.3 ? "before" : ry > 0.7 ? "after" : "child";
         drop = { el, id: target, where, side: x < box.left + box.width / 2 ? "left" : "right" };
         el.dataset.drop = where;
       };
-      // Pans the board while the pointer rests near an edge of the stage.
+      /** Live placement: every dragged topic sits at its start position plus the distance travelled. */
+      const follow = () => {
+        if (!base) return;
+        const sizes = sizesRef.current;
+        const next = ids.reduce((acc, n) => {
+          const from = starts.get(n);
+          return from ? placeNodeAt(acc, n, from.x + travel.x, from.y + travel.y, { sizes }) : acc;
+        }, base);
+        replace(next, base.id, "live");
+      };
+      // Pans the board while the pointer rests near an edge of the stage; the topic stays under the pointer.
       const scroll = () => {
         frame = window.requestAnimationFrame(scroll);
         if (!stage) return;
         const push = (p: number, lo: number, hi: number) => (p < lo + 56 ? 12 : p > hi - 56 ? -12 : 0);
         const dx = push(x, stage.left, stage.right), dy = push(y, stage.top, stage.bottom);
-        if (dx || dy) { L().onPan?.(dx, dy); aim(); }
+        if (dx || dy) {
+          const z = L().zoom || 1;
+          L().onPan?.(dx, dy);
+          travel.x -= dx / z; travel.y -= dy / z;
+          follow();
+          aim();
+        }
       };
       const start = () => {
         const map = mapFor(id);
         if (!map) return;
         moved = true;
+        base = map;
         ids = groupOf(map, id);
-        ids.forEach((n) => { const el = elements.current.get(n); if (el) el.dataset.dragging = ""; });
-        ghost = document.createElement("div");
-        ghost.className = "pointer-events-none fixed left-0 top-0 z-[10000] max-w-[240px] truncate rounded-[10px] bg-slate-700 px-3 py-1.5 font-sans text-[13px] font-semibold text-white opacity-90";
-        ghost.textContent = ids.length > 1 ? `${ids.length} topics` : nodeOf(map, id)?.text || "New idea";
-        document.body.appendChild(ghost);
+        const here = layoutMindMap(map.nodes, { sizes: sizesRef.current });
+        ids.forEach((n) => { const p = here.byId.get(n); if (p) starts.set(n, { x: p.x, y: p.y }); });
+        // Everything that travels with the drag is ignored by hit-testing, so the topic under the pointer is always a real target.
+        flagged = ids.flatMap((n) => [n, ...descendantIds(map, n)]);
+        flagged.forEach((n) => { const el = elements.current.get(n); if (el) el.dataset.dragging = ""; });
+        L().onGesture("begin");
+        setPlacing(true);
         frame = window.requestAnimationFrame(scroll);
       };
       const onMove = (e: PointerEvent) => {
-        x = e.clientX; y = e.clientY;
+        x = e.clientX; y = e.clientY; alt = e.altKey;
         if (!moved && Math.hypot(x - x0, y - y0) < 5) return;
         if (!moved) start();
-        if (ghost) ghost.style.transform = `translate(${x + 14}px, ${y + 12}px)`;
+        if (!base) return;
+        const z = L().zoom || 1;
+        travel.x += (x - lastX) / z; travel.y += (y - lastY) / z;
+        lastX = x; lastY = y;
+        follow();
         aim();
       };
       const finish = (apply: boolean) => {
@@ -576,15 +617,19 @@ export default memo(function MindMapLayer(props: MindMapLayerProps) {
         window.removeEventListener("pointercancel", onCancel);
         window.removeEventListener("keydown", onEsc, true);
         window.cancelAnimationFrame(frame);
-        ghost?.remove();
-        ids.forEach((n) => { const el = elements.current.get(n); if (el) delete el.dataset.dragging; });
+        flagged.forEach((n) => { const el = elements.current.get(n); if (el) delete el.dataset.dragging; });
         const hit = drop;
         clear();
-        const map = mapFor(id);
-        if (!apply || !hit || !map) return;
-        const order = hit.where === "after" ? [...ids].reverse() : ids;
-        const next = order.reduce((acc, n) => moveNode(acc, n, hit.id, hit.where, hit.side), map);
-        if (next !== map) replace(next, map.id);
+        if (!moved || !base) return;
+        setPlacing(false);
+        if (!apply) { L().onGesture("cancel"); return; } // snaps everything back, no undo entry
+        if (hit) {
+          const order = hit.where === "after" ? [...ids].reverse() : ids;
+          const next = order.reduce((acc, n) => moveNode(acc, n, hit.id, hit.where, hit.side), base);
+          replace(next, base.id); // re-parented: laid out afresh under its new parent
+        }
+        // else: the live placement already on the board is the result
+        L().onGesture("end");
       };
       const onUp = () => finish(true);
       const onCancel = () => finish(false);
@@ -676,6 +721,7 @@ export default memo(function MindMapLayer(props: MindMapLayerProps) {
         else if (kind === "sibling") create(id, "sibling");
         else if (kind === "edit") L().onEditingChange(id);
         else if (kind === "toggle") actions.toggle(id);
+        else if (kind === "tidy") { const map = mapFor(id); if (map) { const next = resetPlacement(map, id); if (next !== map) replace(next, map.id); } }
         else remove(id);
       },
 
@@ -893,6 +939,7 @@ export default memo(function MindMapLayer(props: MindMapLayerProps) {
           marks={marks}
           actions={actions}
           zoom={props.zoom || 1}
+          placing={placing}
         />
       ))}
     </>

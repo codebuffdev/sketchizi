@@ -198,6 +198,58 @@ export function toggleCollapsed(map: MindMap, id: string, force?: boolean): Mind
 
 export const moveMap = (map: MindMap, dx: number, dy: number): MindMap => (dx || dy ? { ...map, x: map.x + dx, y: map.y + dy } : map);
 
+// ---------------------------------------------------------------------------------------------------------
+// free placement
+
+/**
+ * Puts a topic's top-left corner at (`x`, `y`), relative to the root's centre, by storing the difference from where
+ * the tidy layout would put it. Its sub-branch follows. A level-1 branch dropped across the root switches sides.
+ * Needs the same `sizes` the view lays out with, so the stored offset matches what is on screen.
+ */
+export function placeNodeAt(map: MindMap, id: string, x: number, y: number, options: LayoutOptions = {}): MindMap {
+  const node = nodeOf(map, id);
+  const root = rootOf(map);
+  if (!node || !root || node.parentId === null) return map;
+  const here = layoutMindMap(map.nodes, options).byId.get(id);
+  if (!here) return map; // hidden inside a collapsed branch
+  let next = map;
+  if (node.parentId === root.id) {
+    const side: Side = x + here.w / 2 < 0 ? "left" : "right";
+    if (here.side !== side) next = updateNode(next, id, { side });
+  }
+  const without = (m: MindMap): MindMap => ({ ...m, nodes: m.nodes.map((n) => { if (n.id !== id) return n; const { dx: _dx, dy: _dy, ...rest } = n; return rest; }) });
+  // where the layout would put it with no offset of its own (ancestors' offsets still count)
+  const auto = layoutMindMap(without(next).nodes, options).byId.get(id);
+  if (!auto) return map;
+  const dx = Math.round(x - auto.x);
+  const dy = Math.round(y - auto.y);
+  const nodes = next.nodes.map((n) => {
+    if (n.id !== id) return n;
+    const { dx: _dx, dy: _dy, ...rest } = n;
+    return { ...rest, ...(dx ? { dx } : {}), ...(dy ? { dy } : {}) };
+  });
+  return JSON.stringify(nodes) === JSON.stringify(map.nodes) ? map : { ...next, nodes };
+}
+
+/** True when `id` or anything inside its branch has been placed by hand (for the root: anywhere in the map). */
+export function hasManualPlacement(map: MindMap, id: string): boolean {
+  const scope = new Set(nodeOf(map, id)?.parentId === null ? map.nodes.map((n) => n.id) : [id, ...descendantIds(map, id)]);
+  return map.nodes.some((n) => scope.has(n.id) && n.parentId !== null && Boolean(n.dx || n.dy));
+}
+
+/** Clears manual placement on `id` and its whole branch, so the tidy layout takes over again. The root clears the whole map. */
+export function resetPlacement(map: MindMap, id: string): MindMap {
+  const scope = new Set(nodeOf(map, id)?.parentId === null ? map.nodes.map((n) => n.id) : [id, ...descendantIds(map, id)]);
+  let changed = false;
+  const nodes = map.nodes.map((n) => {
+    if (!scope.has(n.id) || (!n.dx && !n.dy)) return n;
+    changed = true;
+    const { dx: _dx, dy: _dy, ...rest } = n;
+    return rest;
+  });
+  return changed ? { ...map, nodes } : map;
+}
+
 export interface DeleteResult {
   /** The map without the branch, or null when the root itself was deleted (the whole map goes). */
   map: MindMap | null;
@@ -258,6 +310,8 @@ export function normalizeMindMaps(raw: unknown): MindMap[] {
         ...(n.side === "left" || n.side === "right" ? { side: n.side as Side } : {}),
         ...(Number.isInteger(n.colorIndex) ? { colorIndex: n.colorIndex as number } : {}),
         ...(MARKER_TYPES.includes(n.marker as MarkerType) ? { marker: n.marker as MarkerType } : {}),
+        ...(typeof n.dx === "number" && Number.isFinite(n.dx) && Math.round(n.dx) !== 0 ? { dx: Math.round(n.dx) } : {}),
+        ...(typeof n.dy === "number" && Number.isFinite(n.dy) && Math.round(n.dy) !== 0 ? { dy: Math.round(n.dy) } : {}),
       });
     }
     if (!cleaned.length) continue;
@@ -309,7 +363,8 @@ export function moveNode(map: MindMap, id: string, targetId: string, where: Drop
   const moving = new Set([id, ...below]);
   const block = map.nodes.filter((n) => moving.has(n.id));
   const rest: MindMap = { ...map, nodes: map.nodes.filter((n) => !moving.has(n.id)) };
-  const { side: oldSide, colorIndex: oldColor, ...bare } = node;
+  // A re-parented topic is laid out afresh under its new parent, so any manual placement is dropped.
+  const { side: oldSide, colorIndex: oldColor, dx: _dx, dy: _dy, ...bare } = node;
   let head: MindNodeData = { ...bare, parentId };
   if (parentId === rootOf(map)?.id) {
     const sides = resolveSides(childrenOf(map, parentId));

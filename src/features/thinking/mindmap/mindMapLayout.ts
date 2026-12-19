@@ -24,6 +24,12 @@ export interface MindNodeData {
   colorIndex?: number;
   /** Optional semantic marker, set when a thought is promoted from the Brain dump. */
   marker?: MarkerType | null;
+  /**
+   * Manual placement: how far the person has dragged this node away from where the tidy layout puts it (world px).
+   * The offset is inherited, so a node's whole sub-branch travels with it. Absent / 0 = fully automatic.
+   */
+  dx?: number;
+  dy?: number;
 }
 
 export interface Size { w: number; h: number }
@@ -303,11 +309,42 @@ export function layoutMindMap(nodes: readonly MindNodeData[], options: LayoutOpt
     }
   }
 
+  applyManualOffsets(nodes, placed);
+
   const minX = Math.min(...placed.map((n) => n.x));
   const minY = Math.min(...placed.map((n) => n.y));
   const maxX = Math.max(...placed.map((n) => n.x + n.w));
   const maxY = Math.max(...placed.map((n) => n.y + n.h));
   return { rootId: root.id, nodes: placed, byId, bounds: { x: minX, y: minY, width: maxX - minX, height: maxY - minY } };
+}
+
+/**
+ * Applies the person's manual placement on top of the tidy layout. A node's final position is its automatic
+ * position plus its own offset plus the offsets of every ancestor, so dragging a topic carries its sub-branch
+ * with it and siblings keep their reserved slots (nothing reflows underneath the drag).
+ */
+function applyManualOffsets(data: readonly MindNodeData[], placed: PlacedNode[]): void {
+  if (!data.some((n) => n.dx || n.dy)) return;
+  const byId = new Map(data.map((n) => [n.id, n] as const));
+  const memo = new Map<string, Point>();
+  const total = (id: string, guard = new Set<string>()): Point => {
+    const cached = memo.get(id);
+    if (cached) return cached;
+    const node = byId.get(id);
+    if (!node || guard.has(id)) return { x: 0, y: 0 };
+    guard.add(id);
+    // the root has no offset of its own and never inherits one
+    const up = node.parentId !== null && byId.has(node.parentId) ? total(node.parentId, guard) : { x: 0, y: 0 };
+    const own = node.parentId === null ? { x: 0, y: 0 } : { x: Number(node.dx) || 0, y: Number(node.dy) || 0 };
+    const out = { x: up.x + own.x, y: up.y + own.y };
+    memo.set(id, out);
+    return out;
+  };
+  for (const n of placed) {
+    const shift = total(n.id);
+    n.x += shift.x;
+    n.y += shift.y;
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------
