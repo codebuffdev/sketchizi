@@ -649,8 +649,8 @@ export default function IconLibraryPanel({
                 onClick={() => toggleIncluded(id)}
                 title={`${includedSpecialized.includes(id) ? "Remove" : "Include"} ${getIconSource(id).label} in All icons`}
               >
-                {includedSpecialized.includes(id) && <SkIcon name="check" size={11} strokeWidth={2} />}
-                Include {getIconSource(id).shortLabel || getIconSource(id).label}
+                {includedSpecialized.includes(id) ? <SkIcon name="check" size={11} strokeWidth={2} /> : <span aria-hidden="true">+</span>}
+                {getIconSource(id).shortLabel || getIconSource(id).label}
               </button>
             ))}
           </div>

@@ -152,7 +152,7 @@ test("panel wiring: All icons uses the catalog with opt-in specialized collectio
   const source = readFileSync(new URL("../src/IconLibraryPanel.jsx", import.meta.url), "utf8");
   assert.match(source, /buildAllIcons\(iconsBySource, \{ include: includedSpecialized \}\)/);
   assert.match(source, /<VirtualIconGrid/);
-  assert.match(source, /Include \{getIconSource\(id\)\.shortLabel/);
+  assert.match(source, /\{getIconSource\(id\)\.shortLabel \|\| getIconSource\(id\)\.label\}/);
   assert.match(source, /onError=\{handleArtworkError\}/);
   assert.match(source, /refreshStoredIcon\(icon, iconsByKey\)/);
   assert.doesNotMatch(source, /mixAllIcons\(/);

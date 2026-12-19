@@ -444,6 +444,7 @@
   flex: 0 0 auto;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 4px;
   min-height: 22px;
   padding: 0 2px;
@@ -452,6 +453,7 @@
   color: var(--skp-text-faint);
   font-size: 10.5px;
   margin-right: 2px;
+  white-space: nowrap;
 }
 .app .library-panel-redesign.sk-icon-panel .sk-include-chip {
   display: inline-flex;
@@ -466,6 +468,7 @@
   color: var(--skp-text-muted) !important;
   font-size: 10.5px !important;
   font-weight: 540;
+  white-space: nowrap;
   cursor: pointer;
 }
 .app .library-panel-redesign.sk-icon-panel .sk-include-chip:hover {
