@@ -67,9 +67,12 @@ test("welcome layout: a Continue rail beside one flat canvas grid, responsive", 
   assert.match(app, /className="startup-canvas-options startup-canvas-options-canvases"/);
   assert.ok(app.indexOf('className="startup-canvas-rail"') < app.indexOf('className="startup-canvas-body"'), "the rail comes first in reading order");
   assert.doesNotMatch(app, /startup-canvas-group-title/, "section headings repeated the category switch");
-  // Drafts sit in the rail, above the file actions and the storage foot.
-  assert.ok(app.indexOf('aria-label="Local drafts · recently closed"') < app.indexOf("Open a file"));
-  assert.ok(app.indexOf("Open a file") < app.indexOf('className="startup-canvas-devbar"'));
+  // Drafts sit in the rail above the storage foot; the two open-file buttons are square icons beside the heading.
+  assert.ok(app.indexOf('aria-label="Local drafts · recently closed"') < app.indexOf('className="startup-canvas-devbar"'));
+  assert.doesNotMatch(app, /Open a file<\/h3>/);
+  assert.ok(app.indexOf('className="startup-canvas-open-actions"') > app.indexOf('id="startup-canvas-title"'));
+  assert.ok(app.indexOf('className="startup-canvas-open-actions"') < app.indexOf('className="startup-canvas-filters"'));
+  assert.match(css, /\.startup-canvas-open-btn\.startup-canvas-option-wide \{[^}]*width: 44px; height: 44px/);
   assert.match(css, /\.startup-canvas-layout \{[^}]*grid-template-columns: 296px minmax\(0, 1fr\)/);
   assert.match(css, /\.startup-canvas-options-canvases \{ grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
   // Seven canvases + the wide Infinity card fill a 4 x 2 grid exactly, so there is no orphan row.

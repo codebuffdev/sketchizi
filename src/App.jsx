@@ -3110,29 +3110,6 @@ function App() {
                   ) : (
                     <p className="startup-canvas-rail-empty">Canvases you close show up here, so you can pick up where you left off.</p>
                   )}
-                  <h3 className="startup-canvas-rail-title">Open a file</h3>
-                  <div className="startup-canvas-options startup-canvas-options-open">
-                    <button type="button" className="startup-canvas-option startup-canvas-option-wide" onClick={openLocalFileFromStartup}>
-                      <span className="startup-canvas-option-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h4l2 2.5h6a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z"/></svg></span>
-                      <span className="startup-canvas-option-text">
-                        <span className="startup-canvas-option-label">Open Local File</span>
-                        <span className="startup-canvas-option-desc">From this device</span>
-                      </span>
-                      <span className="startup-canvas-option-action" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 15V5M8 9l4-4 4 4M5 15v3.5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5V15" /></svg>Import</span>
-                    </button>
-                    <button type="button" className={`startup-canvas-option startup-canvas-option-wide${welcomeDev.connected ? " is-dev-storage" : ""}`} onClick={openDashboard} data-storage-target={welcomeDev.connected ? "dev" : "cloud"}>
-                      <span className="startup-canvas-option-icon">
-                        {welcomeDev.openRemote.icon === "database"
-                          ? <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7.5" ry="3" /><path d="M4.5 5.5v6.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V5.5M4.5 12v6.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V12" /></svg>
-                          : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h9.5a3.5 3.5 0 0 0 .6-6.95A5.5 5.5 0 0 0 6.4 9.6 4.2 4.2 0 0 0 7 18Z"/></svg>}
-                      </span>
-                      <span className="startup-canvas-option-text">
-                        <span className="startup-canvas-option-label">{welcomeDev.openRemote.label}</span>
-                        <span className="startup-canvas-option-desc">{welcomeDev.openRemote.hint}</span>
-                      </span>
-                      <span className="startup-canvas-option-action" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>{welcomeDev.connected ? "Browse" : "Connect"}</span>
-                    </button>
-                  </div>
                 </div>
                 <footer className="startup-canvas-devbar" aria-label="Developer mode">
                   <div className="startup-canvas-devbar-status">
@@ -3149,8 +3126,22 @@ function App() {
               </aside>
               <div className="startup-canvas-body">
                 <div className="startup-canvas-heading">
-                  <h2 id="startup-canvas-title">What would you like to create today?</h2>
-                  <p className="startup-canvas-lede">Pick a canvas or continue where you left off</p>
+                  <div className="startup-canvas-heading-text">
+                    <h2 id="startup-canvas-title">What would you like to create today?</h2>
+                    <p className="startup-canvas-lede">Pick a canvas or continue where you left off</p>
+                  </div>
+                  <div className="startup-canvas-open-actions" role="group" aria-label="Open an existing file">
+                    <button type="button" className="startup-canvas-open-btn startup-canvas-option startup-canvas-option-wide" onClick={openLocalFileFromStartup} aria-label="Open Local File" title="Open Local File: from this device">
+                      <span className="startup-canvas-option-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h4l2 2.5h6a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z"/></svg></span>
+                    </button>
+                    <button type="button" className={`startup-canvas-open-btn startup-canvas-option startup-canvas-option-wide${welcomeDev.connected ? " is-dev-storage" : ""}`} onClick={openDashboard} data-storage-target={welcomeDev.connected ? "dev" : "cloud"} aria-label={welcomeDev.openRemote.label} title={`${welcomeDev.openRemote.label}: ${welcomeDev.openRemote.hint}`}>
+                      <span className="startup-canvas-option-icon">
+                        {welcomeDev.openRemote.icon === "database"
+                          ? <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7.5" ry="3" /><path d="M4.5 5.5v6.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V5.5M4.5 12v6.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V12" /></svg>
+                          : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h9.5a3.5 3.5 0 0 0 .6-6.95A5.5 5.5 0 0 0 6.4 9.6 4.2 4.2 0 0 0 7 18Z"/></svg>}
+                      </span>
+                    </button>
+                  </div>
                 </div>
                 <div className="startup-canvas-filters" role="toolbar" aria-label="Canvas categories">
                   {WELCOME_CATEGORIES.map((category) => (
