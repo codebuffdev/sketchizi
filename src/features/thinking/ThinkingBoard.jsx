@@ -25,7 +25,7 @@ import "./sketch-layer.css";
 const SAVE_DEBOUNCE_MS = 400;
 const LINK_DRAG_THRESHOLD = 24;
 const DRAWER_WIDTH = 372;
-const TOP_INSET = 112; // top bar (60px offset + ~40px bar) plus breathing room: new and fitted content stays below it
+const TOP_INSET = 112; // clears the app tab strip and right rail: new and fitted content stays below it
 const BOTTOM_INSET = 84; // zoom pill / tool dock row
 const SIDE_INSET = 16;
 const RIGHT_RAIL_INSET = 64; // the app's right-hand header rail (desktop) so content is not tucked behind it
@@ -1129,19 +1129,6 @@ export default function ThinkingBoard({
 
   return (
     <div className={`tb-root ${isDarkTheme ? "is-dark" : "is-light"}`} data-testid="thinking-board" aria-label="Thinking Board">
-      {/* top bar */}
-      <header className="tb-topbar">
-        <TopActionBar
-          menu={menu}
-          onMenu={setMenu}
-          onAddFramework={insertFramework}
-          onExploreMore={() => { setMenu(null); setModal({ type: "gallery" }); }}
-          onOpenSend={(kind) => { setMenu(null); setModal({ type: "send", kind }); }}
-          frameworkIcon={ICONS.frame}
-          exportIcon={ICONS.export}
-        />
-      </header>
-
       {/* stage */}
       <div
         ref={stageRef}
@@ -1365,6 +1352,17 @@ export default function ThinkingBoard({
         <button type="button" className={`tb-dock-btn${tool === "eraser" ? " is-on" : ""}`} aria-pressed={tool === "eraser"} title="Eraser (E) · removes ink strokes" onClick={() => switchTool("eraser")}><Icon>{ICONS.eraser}</Icon><kbd>E</kbd></button>
         <button type="button" className={`tb-dock-btn${tool === "text" ? " is-on" : ""}`} aria-pressed={tool === "text"} title="Text (T) · click anywhere to write" onClick={() => switchTool("text")}><Icon>{ICONS.text}</Icon><kbd>T</kbd></button>
         <button type="button" className={`tb-dock-btn${tool === "sticky" ? " is-on" : ""}`} aria-pressed={tool === "sticky"} title="Sticky note (S) · Tab inside one adds the next" onClick={() => switchTool("sticky")}><Icon>{ICONS.sticky}</Icon><kbd>S</kbd></button>
+        <span className="tb-dock-sep" aria-hidden="true" />
+        {/* Frameworks and Send to live in the dock as icons; their popovers open upwards. */}
+        <TopActionBar
+          menu={menu}
+          onMenu={setMenu}
+          onAddFramework={insertFramework}
+          onExploreMore={() => { setMenu(null); setModal({ type: "gallery" }); }}
+          onOpenSend={(kind) => { setMenu(null); setModal({ type: "send", kind }); }}
+          frameworkIcon={ICONS.frame}
+          exportIcon={ICONS.export}
+        />
         <span className="tb-dock-sep" aria-hidden="true" />
         <button type="button" className={`tb-dock-btn${drawerOpen ? " is-on" : ""}`} aria-pressed={drawerOpen} aria-label="Brain-dump scratchpad" title="Brain-dump scratchpad" onClick={() => setDrawerOpen(!drawerOpen)}>
           <Icon>{ICONS.drawer}</Icon>{board.scratchpad.length > 0 && <b className="tb-badge">{board.scratchpad.length}</b>}

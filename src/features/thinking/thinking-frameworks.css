@@ -1,11 +1,11 @@
 /* Thinking Board: Frameworks popover, framework gallery, Send-to preview. Uses the board's own tokens (--tb-*), so it follows light and dark. */
 
 /* ---- action bar ---- */
-.tb-actionbar { gap: 2px; }
-.tb-actionbar .tb-btn { gap: 6px; }
-.tb-bar-divider { align-self: center; width: 1px; height: 18px; background: var(--tb-border-strong); }
-.tb-chev { display: inline-flex; margin-left: 1px; color: var(--tb-text-2); transition: transform 0.14s ease; }
-.tb-chev.is-open { transform: rotate(180deg); }
+/* Frameworks / Send to are icon buttons inside the tool dock; the wrapper adds no box of its own. */
+.tb-dock-actions { display: contents; }
+.tb-dock-actions .tb-menu-wrap { display: flex; }
+/* Popovers open upwards from the dock, centred on their button and kept inside the viewport. */
+.tb-dock .tb-menu--up { top: auto; bottom: calc(100% + 14px); left: 50%; transform: translateX(-50%); max-width: calc(100vw - 24px); }
 .tb-send-pop { min-width: 280px; }
 
 /* ---- frameworks popover ---- */

@@ -5,12 +5,12 @@ import { FrameworkTile } from "./FrameworkVisuals.jsx";
 const Svg = ({ children, size = 14 }) => (
   <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
 );
-const Chevron = ({ open }) => <span className={`tb-chev${open ? " is-open" : ""}`}><Svg size={12}><path d="m6 9 6 6 6-6" /></Svg></span>;
 
 /**
- * Floating `Frameworks | Send to` pill. Stateless about the board: it reports choices upwards and the board decides
- * what to insert or which preview to open. `menu` is "frameworks" | "export" | null and is owned by the board so it
- * can close the popover on canvas clicks.
+ * `Frameworks` and `Send to` as icon buttons that sit inside the board's tool dock (bottom-centre); their popovers
+ * open upwards. Stateless about the board: it reports choices upwards and the board decides what to insert or which
+ * preview to open. `menu` is "frameworks" | "export" | null and is owned by the board so it can close the popover on
+ * canvas clicks.
  */
 export default function TopActionBar({ menu, onMenu, onAddFramework, onExploreMore, onOpenSend, frameworkIcon, exportIcon }) {
   const rootRef = useRef(null);
@@ -31,13 +31,13 @@ export default function TopActionBar({ menu, onMenu, onAddFramework, onExploreMo
   const onKeyDown = (event) => { if (event.key === "Escape") { event.stopPropagation(); onMenu(null); } };
 
   return (
-    <div className="tb-topbar-center tb-actionbar" ref={rootRef} onKeyDown={onKeyDown}>
+    <div className="tb-dock-actions" ref={rootRef} onKeyDown={onKeyDown}>
       <div className="tb-menu-wrap">
-        <button type="button" className={`tb-btn${menu === "frameworks" ? " is-on" : ""}`} aria-haspopup="dialog" aria-expanded={menu === "frameworks"} onClick={() => onMenu(menu === "frameworks" ? null : "frameworks")}>
-          <Svg size={15}>{frameworkIcon}</Svg>Frameworks<Chevron open={menu === "frameworks"} />
+        <button type="button" className={`tb-dock-btn${menu === "frameworks" ? " is-on" : ""}`} aria-haspopup="dialog" aria-expanded={menu === "frameworks"} aria-label="Frameworks" title="Frameworks" onClick={() => onMenu(menu === "frameworks" ? null : "frameworks")}>
+          <Svg size={16}>{frameworkIcon}</Svg>
         </button>
         {menu === "frameworks" && (
-          <div className="tb-menu tb-fw-pop" role="dialog" aria-label="Frameworks">
+          <div className="tb-menu tb-menu--up tb-fw-pop" role="dialog" aria-label="Frameworks">
             <label className="tb-fw-search">
               <Svg size={14}><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4-4" /></Svg>
               <input ref={searchRef} type="text" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search frameworks..." aria-label="Search frameworks" autoComplete="off" spellCheck={false} />
@@ -62,13 +62,12 @@ export default function TopActionBar({ menu, onMenu, onAddFramework, onExploreMo
           </div>
         )}
       </div>
-      <span className="tb-bar-divider" aria-hidden="true" />
       <div className="tb-menu-wrap">
-        <button type="button" className={`tb-btn${menu === "export" ? " is-on" : ""}`} aria-haspopup="menu" aria-expanded={menu === "export"} onClick={() => onMenu(menu === "export" ? null : "export")}>
-          <Svg size={15}>{exportIcon}</Svg>Send to<Chevron open={menu === "export"} />
+        <button type="button" className={`tb-dock-btn${menu === "export" ? " is-on" : ""}`} aria-haspopup="menu" aria-expanded={menu === "export"} aria-label="Send to" title="Send to" onClick={() => onMenu(menu === "export" ? null : "export")}>
+          <Svg size={16}>{exportIcon}</Svg>
         </button>
         {menu === "export" && (
-          <div className="tb-menu tb-send-pop" role="menu" aria-label="Send to">
+          <div className="tb-menu tb-menu--up tb-send-pop" role="menu" aria-label="Send to">
             <button type="button" role="menuitem" className="tb-menu-item" onClick={() => onOpenSend("todo")}>
               <strong>Todo</strong><span>All hypotheses and insights become tasks</span>
             </button>
