@@ -5,6 +5,7 @@ import { useStorageTarget } from "./services/storage/useStorageTarget.js";
 import { createTrailingCoalescer, isCoalescibleTextEdit, textEditSignature } from "./features/canvas/textEditCoalescing.js";
 import { isTransformGestureActive, selectedIdsKey } from "./features/canvas/transformGesture.js";
 import { getCustomBackendConfig } from "./services/storage/storageAdapter.js";
+import AuthenticationControl from "./features/auth/AuthenticationControl.jsx";
 import { deriveWelcomeDevFooter } from "./features/workspace/welcomeDevFooter.js";
 import { describeKubernetesResource, getIngressBackendServiceNames, getIngressTlsSecretNames } from "./features/kubernetes-studio/kubernetesManifestModel.js";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -2484,6 +2485,8 @@ function App() {
       const isEditingText = target instanceof Element && target.closest("input, textarea, select, [contenteditable='true'], [role='textbox'], .monaco-editor, .cm-editor");
 
       if (event.key === "Tab") {
+        // The sign-in dialog is portaled to <body>, outside the welcome surface: don't pull focus back out of it.
+        if (target instanceof Element && target.closest(".auth-dialog-backdrop")) return;
         const surface = getWelcomeSurface();
         if (!surface) return;
         const focusable = Array.from(surface.querySelectorAll(focusableSelector))
@@ -3083,6 +3086,9 @@ function App() {
                     />
                     <kbd aria-hidden="true">{getCommandPaletteShortcut().label}</kbd>
                   </label>
+                  <div className="startup-canvas-auth">
+                    <AuthenticationControl handlesAuthRequired={false} getElementCount={() => (apiRef.current?.getSceneElements?.() || []).length} />
+                  </div>
                 </div>
               </div>
               <div className="startup-canvas-heading">

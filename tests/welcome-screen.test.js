@@ -68,3 +68,21 @@ test("welcome styles keep the two-row section grid and are responsive", () => {
   assert.match(css, /\.startup-canvas-search:focus-within/);
   assert.match(css, /\.startup-canvas-chooser \.startup-canvas-devbar-sep/);
 });
+
+test("welcome top bar hosts the sign-in control without duplicating the header's dialog", () => {
+  assert.match(app, /import AuthenticationControl from "\.\/features\/auth\/AuthenticationControl\.jsx"/);
+  assert.match(app, /className="startup-canvas-auth"[\s\S]{0,200}<AuthenticationControl handlesAuthRequired=\{false\}/);
+  // The control sits after the search pill, as in the design mock-up.
+  assert.ok(app.indexOf('className="startup-canvas-search"') < app.indexOf('className="startup-canvas-auth"'));
+  // The sign-in dialog lives in <body>; the welcome Tab-trap must not steal focus from it.
+  assert.match(app, /target\.closest\("\.auth-dialog-backdrop"\)/);
+  assert.match(css, /\.startup-canvas-auth \.auth-control-root \{ position: static;/);
+});
+
+test("welcome screen hides the Saved Files buttons from the title bar and rail", () => {
+  assert.match(css, /\.app\[data-welcome-open="true"\] \.desktop-app-workspace-trigger,/);
+  assert.match(css, /\.app\[data-welcome-open="true"\] \.desktop-app-rail-workspace \{/);
+  // Same rule block as the other hidden canvas chrome (display: none !important).
+  const block = css.slice(css.indexOf('.app[data-welcome-open="true"] .sketchizi-tool-sidebar'));
+  assert.ok(block.indexOf("desktop-app-workspace-trigger") < block.indexOf("display: none !important"));
+});

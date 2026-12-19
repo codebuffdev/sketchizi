@@ -22,7 +22,12 @@ function describeNotionMenuStatus(state) {
 // Admin-only and rarely opened: keep it out of the main bundle for everyone else.
 const QuotaInspectorModal = lazy(() => import("../admin/quotaInspector/QuotaInspectorModal.jsx"));
 
-export default function AuthenticationControl({ getElementCount }) {
+/**
+ * `handlesAuthRequired` (default true): whether this instance opens its dialog on the global
+ * "sketchizi:auth-required" event. The welcome screen mounts a second control beside the app header's,
+ * and passes false so only one dialog opens.
+ */
+export default function AuthenticationControl({ getElementCount, handlesAuthRequired = true }) {
   const [auth, setAuth] = useState({ status: "loading", user: null, error: "" });
   const [dialogOpen, setDialogOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -52,7 +57,15 @@ export default function AuthenticationControl({ getElementCount }) {
       });
       setDialogOpen(true);
     };
-    window.addEventListener("sketchizi:auth-required", openForHost);
+    if (handlesAuthRequired) window.addEventListener("sketchizi:auth-required", openForHost);
+    // The header and the welcome screen each mount a control: when one signs out, the other re-reads the session.
+    const syncFromOtherInstance = () => {
+      invalidateCurrentUserCache();
+      fetchCurrentUser()
+        .then(({ authenticated, user }) => setAuth({ status: authenticated ? "authenticated" : "anonymous", user, error: "" }))
+        .catch(() => { /* keep the current state; the focus/visibility recheck will retry */ });
+    };
+    window.addEventListener("sketchizi:auth-changed", syncFromOtherInstance);
     const currentUrl = new URL(window.location.href);
     const repoConnected = currentUrl.searchParams.get("githubRepoConnected");
     const repoError = currentUrl.searchParams.get("githubRepoError");
@@ -101,8 +114,12 @@ export default function AuthenticationControl({ getElementCount }) {
           setAuth({ status: "unavailable", user: null, error: error.message || "Sign-in status is temporarily unavailable. You can keep using Sketchizi." });
         }
       });
-    return () => { controller.abort(); window.removeEventListener("sketchizi:auth-required", openForHost); };
-  }, []);
+    return () => {
+      controller.abort();
+      window.removeEventListener("sketchizi:auth-required", openForHost);
+      window.removeEventListener("sketchizi:auth-changed", syncFromOtherInstance);
+    };
+  }, [handlesAuthRequired]);
 
   useEffect(() => {
     if (auth.status !== "authenticated") {
@@ -281,6 +298,7 @@ export default function AuthenticationControl({ getElementCount }) {
     try {
       await signOut();
       setAuth({ status: "anonymous", user: null, error: "" });
+      window.dispatchEvent(new CustomEvent("sketchizi:auth-changed"));
     } catch (error) {
       setAuth((current) => ({ ...current, error: error.message || "Sign-out failed." }));
     } finally { setBusy(false); }

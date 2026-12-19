@@ -37,7 +37,10 @@
 .app[data-welcome-open="true"] .desktop-app-zoom-control,
 .app[data-welcome-open="true"] .desktop-app-zoom-menu,
 .app[data-welcome-open="true"] .excalidraw .App-toolbar-container,
-.app[data-welcome-open="true"] .excalidraw .zoom-actions {
+.app[data-welcome-open="true"] .excalidraw .zoom-actions,
+/* Saved Files buttons (title bar + utility rail): the welcome screen has its own Open Local / Cloud File actions. */
+.app[data-welcome-open="true"] .desktop-app-workspace-trigger,
+.app[data-welcome-open="true"] .desktop-app-rail-workspace {
   display: none !important;
   visibility: hidden !important;
   pointer-events: none !important;
@@ -338,4 +341,37 @@
 @media (prefers-reduced-motion: reduce) {
   .startup-canvas-search, .startup-canvas-filter, .app .startup-canvas-chooser .startup-canvas-option,
   .app .startup-canvas-chooser .startup-canvas-option > .startup-canvas-option-art, .startup-canvas-devbar-cta { transition: none; }
+}
+
+/* ---- Top bar: account / sign-in (right of the search pill) ---- */
+.startup-canvas-auth { position: relative; display: flex; align-items: center; flex: none; }
+/* auth.css pins .auth-control-root to the viewport corner on phones; here it belongs in the bar. */
+.app .startup-canvas-chooser .startup-canvas-auth .auth-control-root { position: static; z-index: auto; }
+.app .startup-canvas-chooser .startup-canvas-auth .auth-account-control { position: relative; }
+
+.app .startup-canvas-chooser .startup-canvas-auth .auth-header-sign-in-icon,
+.app .startup-canvas-chooser .startup-canvas-auth .auth-account-trigger {
+  width: 38px; height: 38px; min-width: 38px; min-height: 38px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 10px; border: 1px solid var(--w-line); background: var(--w-raised); color: var(--w-muted);
+  cursor: pointer; transition: border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+.app .startup-canvas-chooser .startup-canvas-auth .auth-header-sign-in-icon:hover,
+.app .startup-canvas-chooser .startup-canvas-auth .auth-account-trigger:hover { border-color: var(--w-line-strong); color: var(--w-text); background: var(--w-raised); }
+.app .startup-canvas-chooser .startup-canvas-auth .auth-header-sign-in-icon:focus-visible,
+.app .startup-canvas-chooser .startup-canvas-auth .auth-account-trigger:focus-visible { outline: none; border-color: rgb(var(--w-focus) / 70%); box-shadow: 0 0 0 3px rgb(var(--w-focus) / 18%); }
+.app .startup-canvas-chooser .startup-canvas-auth .auth-account-trigger { overflow: hidden; }
+.app .startup-canvas-chooser .startup-canvas-auth .auth-account-avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
+
+/* Keep the account menu anchored under the trigger (auth.css makes it viewport-fixed on phones). */
+.app .startup-canvas-chooser .startup-canvas-auth .auth-account-menu {
+  position: absolute; top: calc(100% + 8px); right: 0; left: auto;
+  width: min(280px, calc(100vw - 32px)); max-height: min(70dvh, 520px); z-index: 20;
+}
+/* Short, non-wrapping status text so a failed sign-in never reflows the bar. */
+.app .startup-canvas-chooser .startup-canvas-auth .auth-inline-error { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: 8px; }
+
+/* On phones the topbar-actions row wraps under the brand: keep search and the account button on one line. */
+@media (max-width: 640px) {
+  .app .startup-canvas-chooser .startup-canvas-topbar-actions { flex-wrap: nowrap; }
 }
