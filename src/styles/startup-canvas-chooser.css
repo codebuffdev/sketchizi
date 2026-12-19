@@ -157,7 +157,7 @@
 @media (prefers-reduced-motion: reduce) { .startup-canvas-dev-dot.is-pulsing { animation: none; } }
 
 /* ---- Heading ---- */
-.startup-canvas-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin: 0; }
+.startup-canvas-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0; }
 .startup-canvas-heading-text { min-width: 0; }
 .app .startup-canvas-chooser .startup-canvas-heading h2 { margin: 0; font: 650 28px/1.15 system-ui, sans-serif; letter-spacing: -.025em; color: var(--w-text); }
 .startup-canvas-lede { margin: 8px 0 0; font: 400 15px/1.5 system-ui, sans-serif; color: var(--w-muted); }
@@ -372,12 +372,15 @@
 }
 
 /* ---- Open an existing file: two square icon buttons at the top right of the canvas pane ---- */
-.startup-canvas-open-actions { display: flex; flex: none; gap: 10px; }
+.startup-canvas-open-actions { display: flex; flex: none; align-items: center; gap: 10px; }
 .app .startup-canvas-chooser .startup-canvas-open-btn.startup-canvas-option-wide {
-  display: grid; place-items: center; width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 12px; cursor: pointer;
+  /* Reset the canvas-card grid (areas/columns) these buttons inherit, so the icon centers in the square. */
+  display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+  grid-template-columns: none; grid-template-areas: none; gap: 0;
+  width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; margin: 0; border-radius: 12px; cursor: pointer;
 }
-.app .startup-canvas-chooser .startup-canvas-open-btn > .startup-canvas-option-icon { width: 24px; height: 24px; margin: 0; border: 0; background: transparent; color: var(--w-muted); }
-.app .startup-canvas-chooser .startup-canvas-open-btn .startup-canvas-option-icon svg { width: 22px; height: 22px; }
+.app .startup-canvas-chooser .startup-canvas-open-btn > .startup-canvas-option-icon { grid-area: auto; display: grid; place-items: center; align-self: center; width: 24px; height: 24px; margin: 0; padding: 0; border: 0; background: transparent; color: var(--w-muted); }
+.app .startup-canvas-chooser .startup-canvas-open-btn .startup-canvas-option-icon svg { display: block; width: 22px; height: 22px; }
 .app .startup-canvas-chooser .startup-canvas-open-btn:hover > .startup-canvas-option-icon { color: var(--w-text); }
 .app .startup-canvas-chooser .startup-canvas-open-btn.is-dev-storage > .startup-canvas-option-icon { color: #34d399; }
 .app.theme-light .startup-canvas-chooser .startup-canvas-open-btn.is-dev-storage > .startup-canvas-option-icon, .app[data-theme="light"] .startup-canvas-chooser .startup-canvas-open-btn.is-dev-storage > .startup-canvas-option-icon { color: #047857; }
