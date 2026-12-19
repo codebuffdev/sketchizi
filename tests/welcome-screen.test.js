@@ -60,11 +60,22 @@ test("welcome markup wires search, filters, intents and the empty state", () => 
   assert.match(app, /onClick=\{\(\) => chooseStartupCanvas\(choice\.mode\)\}/);
 });
 
-test("welcome styles keep the two-row section grid and are responsive", () => {
-  assert.match(css, /\.startup-canvas-groups \{ display: grid; grid-template-columns: repeat\(12, minmax\(0, 1fr\)\)/);
-  assert.match(css, /\.startup-canvas-group-planning \{ grid-column: span 4; \}/);
-  assert.match(css, /\.startup-canvas-group-writing \{ grid-column: span 8; \}/);
-  assert.match(css, /\.startup-canvas-groups\.is-filtered > \.startup-canvas-group \{ grid-column: 1 \/ -1; \}/);
+test("welcome layout: a Continue rail beside one flat canvas grid, responsive", () => {
+  // Rail (drafts, open file, storage) + main pane; the canvases are one grid, not per-section blocks.
+  assert.match(app, /className="startup-canvas-layout"/);
+  assert.match(app, /<aside className="startup-canvas-rail"/);
+  assert.match(app, /className="startup-canvas-options startup-canvas-options-canvases"/);
+  assert.ok(app.indexOf('className="startup-canvas-rail"') < app.indexOf('className="startup-canvas-body"'), "the rail comes first in reading order");
+  assert.doesNotMatch(app, /startup-canvas-group-title/, "section headings repeated the category switch");
+  // Drafts sit in the rail, above the file actions and the storage foot.
+  assert.ok(app.indexOf('aria-label="Local drafts · recently closed"') < app.indexOf("Open a file"));
+  assert.ok(app.indexOf("Open a file") < app.indexOf('className="startup-canvas-devbar"'));
+  assert.match(css, /\.startup-canvas-layout \{[^}]*grid-template-columns: 296px minmax\(0, 1fr\)/);
+  assert.match(css, /\.startup-canvas-options-canvases \{ grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
+  // Seven canvases + the wide Infinity card fill a 4 x 2 grid exactly, so there is no orphan row.
+  assert.match(css, /\.startup-canvas-groups:not\(\.is-filtered\) \.startup-canvas-option-infinity \{ grid-column: span 2; \}/);
+  assert.match(css, /max-width: 1179px/);
+  assert.match(css, /max-width: 1023px/);
   assert.match(css, /\.startup-canvas-search:focus-within/);
   assert.match(css, /\.startup-canvas-chooser \.startup-canvas-devbar-sep/);
 });

@@ -3049,7 +3049,6 @@ function App() {
       {startupChooserOpen && sketchReady && (apiReady || noOpenCanvas) && (!cloudDiagramId || noOpenCanvas) && collaborationCanEdit && (
         <div className="startup-canvas-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && canvasTabs.length > 0) { startupChoiceMadeRef.current = true; setStartupChooserOpen(false); } }}>
           <section className="startup-canvas-chooser" role="dialog" aria-modal="true" aria-labelledby="startup-canvas-title">
-            <div className="startup-canvas-body">
             <div className="startup-canvas-header">
               <div className="startup-canvas-topbar">
                 <div className="startup-canvas-brand">
@@ -3091,35 +3090,91 @@ function App() {
                   </div>
                 </div>
               </div>
-              <div className="startup-canvas-heading">
-                <h2 id="startup-canvas-title">What would you like to create today?</h2>
-                <p className="startup-canvas-lede">Pick a canvas or continue where you left off</p>
-              </div>
             </div>
-            <div className="startup-canvas-filters" role="toolbar" aria-label="Canvas categories">
-              {WELCOME_CATEGORIES.map((category) => (
-                <button key={category.id} type="button" className={`startup-canvas-filter${welcomeCategory === category.id ? " is-active" : ""}`} aria-pressed={welcomeCategory === category.id} onClick={() => setWelcomeCategory(category.id)}>
-                  {category.label}
-                </button>
-              ))}
-            </div>
-            {(() => {
-              const groups = filterWelcomeGroups(STARTUP_CANVAS_CHOICES, { category: welcomeCategory, query: welcomeQuery });
-              if (!groups.length) {
-                return (
-                  <div className="startup-canvas-empty" role="status">
-                    <strong>No canvas matches “{welcomeQuery.trim()}”.</strong>
-                    <button type="button" onClick={() => { setWelcomeQuery(""); setWelcomeCategory("all"); }}>Show all canvases</button>
+            <div className="startup-canvas-layout">
+              <aside className="startup-canvas-rail" aria-label="Continue and open files">
+                <div className="startup-canvas-rail-scroll">
+                  <h3 className="startup-canvas-rail-title">Continue{closedTabs.length > 0 && <span className="startup-canvas-rail-count">{closedTabs.length}</span>}</h3>
+                  {closedTabs.length > 0 ? (
+                    <ul className="startup-canvas-drafts" aria-label="Local drafts · recently closed">
+                      {closedTabs.map((record) => (
+                        <li className="startup-canvas-draft" key={record.closedId}>
+                          <button type="button" className="startup-canvas-draft-open" onClick={() => reopenClosedTab(record.closedId)} title={`Reopen ${record.name}`}>
+                            <strong>{record.name}</strong>
+                            <small>{describeClosedAt(record)} · {countLiveElements(record)} elements · browser draft</small>
+                          </button>
+                          <button type="button" className="startup-canvas-draft-delete" aria-label={`Delete draft ${record.name}`} title="Delete this draft permanently" onClick={() => deleteClosedTab(record.closedId)}>×</button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="startup-canvas-rail-empty">Canvases you close show up here, so you can pick up where you left off.</p>
+                  )}
+                  <h3 className="startup-canvas-rail-title">Open a file</h3>
+                  <div className="startup-canvas-options startup-canvas-options-open">
+                    <button type="button" className="startup-canvas-option startup-canvas-option-wide" onClick={openLocalFileFromStartup}>
+                      <span className="startup-canvas-option-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h4l2 2.5h6a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z"/></svg></span>
+                      <span className="startup-canvas-option-text">
+                        <span className="startup-canvas-option-label">Open Local File</span>
+                        <span className="startup-canvas-option-desc">From this device</span>
+                      </span>
+                      <span className="startup-canvas-option-action" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 15V5M8 9l4-4 4 4M5 15v3.5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5V15" /></svg>Import</span>
+                    </button>
+                    <button type="button" className={`startup-canvas-option startup-canvas-option-wide${welcomeDev.connected ? " is-dev-storage" : ""}`} onClick={openDashboard} data-storage-target={welcomeDev.connected ? "dev" : "cloud"}>
+                      <span className="startup-canvas-option-icon">
+                        {welcomeDev.openRemote.icon === "database"
+                          ? <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7.5" ry="3" /><path d="M4.5 5.5v6.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V5.5M4.5 12v6.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V12" /></svg>
+                          : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h9.5a3.5 3.5 0 0 0 .6-6.95A5.5 5.5 0 0 0 6.4 9.6 4.2 4.2 0 0 0 7 18Z"/></svg>}
+                      </span>
+                      <span className="startup-canvas-option-text">
+                        <span className="startup-canvas-option-label">{welcomeDev.openRemote.label}</span>
+                        <span className="startup-canvas-option-desc">{welcomeDev.openRemote.hint}</span>
+                      </span>
+                      <span className="startup-canvas-option-action" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>{welcomeDev.connected ? "Browse" : "Connect"}</span>
+                    </button>
                   </div>
-                );
-              }
-              const filtered = welcomeCategory !== "all" || welcomeQuery.trim() !== "";
-              return (
-                <div className={`startup-canvas-groups${filtered ? " is-filtered" : ""}`}>
-                  {groups.map(({ group, choices }) => (
-                    <section key={group.id} className={`startup-canvas-group startup-canvas-group-${group.id}`} aria-labelledby={`startup-canvas-group-${group.id}`}>
-                      <h3 className="startup-canvas-subtitle startup-canvas-group-title" id={`startup-canvas-group-${group.id}`}>{group.title}</h3>
-                      <div className="startup-canvas-options" style={{ "--cards": choices.length }}>
+                </div>
+                <footer className="startup-canvas-devbar" aria-label="Developer mode">
+                  <div className="startup-canvas-devbar-status">
+                    <span className={`startup-canvas-dev-dot is-${welcomeDev.dot}`} aria-hidden="true" />
+                    <span>Storage: <strong>{welcomeDev.storage}</strong></span>
+                  </div>
+                  <span className="startup-canvas-devbar-tagline">{welcomeDev.tagline}</span>
+                  <button type="button" className="startup-canvas-devbar-cta" onClick={() => setByodbModalOpen(true)}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 6l-3 12" /></svg>
+                    <span>{welcomeDev.cta}</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
+                  </button>
+                </footer>
+              </aside>
+              <div className="startup-canvas-body">
+                <div className="startup-canvas-heading">
+                  <h2 id="startup-canvas-title">What would you like to create today?</h2>
+                  <p className="startup-canvas-lede">Pick a canvas or continue where you left off</p>
+                </div>
+                <div className="startup-canvas-filters" role="toolbar" aria-label="Canvas categories">
+                  {WELCOME_CATEGORIES.map((category) => (
+                    <button key={category.id} type="button" className={`startup-canvas-filter${welcomeCategory === category.id ? " is-active" : ""}`} aria-pressed={welcomeCategory === category.id} onClick={() => setWelcomeCategory(category.id)}>
+                      {category.label}
+                    </button>
+                  ))}
+                </div>
+                {(() => {
+                  const groups = filterWelcomeGroups(STARTUP_CANVAS_CHOICES, { category: welcomeCategory, query: welcomeQuery });
+                  if (!groups.length) {
+                    return (
+                      <div className="startup-canvas-empty" role="status">
+                        <strong>No canvas matches “{welcomeQuery.trim()}”.</strong>
+                        <button type="button" onClick={() => { setWelcomeQuery(""); setWelcomeCategory("all"); }}>Show all canvases</button>
+                      </div>
+                    );
+                  }
+                  const filtered = welcomeCategory !== "all" || welcomeQuery.trim() !== "";
+                  // One flat grid: the category switch already says what each canvas is for, so section headings only repeated it.
+                  const choices = groups.flatMap((entry) => entry.choices);
+                  return (
+                    <div className={`startup-canvas-groups${filtered ? " is-filtered" : ""}`}>
+                      <div className="startup-canvas-options startup-canvas-options-canvases">
                         {choices.map((choice) => (
                           <button key={choice.mode} type="button" className={`startup-canvas-option startup-canvas-option-${choice.accent}${choice.className ? ` ${choice.className}` : ""}`} onClick={() => chooseStartupCanvas(choice.mode)}>
                             <span className="startup-canvas-option-icon"><svg viewBox="0 0 24 24" aria-hidden="true">{choice.icon}</svg></span>
@@ -3130,64 +3185,11 @@ function App() {
                           </button>
                         ))}
                       </div>
-                    </section>
-                  ))}
-                </div>
-              );
-            })()}
-            {closedTabs.length > 0 && (
-              <>
-                <h3 className="startup-canvas-subtitle">Local drafts · recently closed</h3>
-                <ul className="startup-canvas-drafts" aria-label="Local drafts">
-                  {closedTabs.map((record) => (
-                    <li className="startup-canvas-draft" key={record.closedId}>
-                      <button type="button" className="startup-canvas-draft-open" onClick={() => reopenClosedTab(record.closedId)} title={`Reopen ${record.name}`}>
-                        <strong>{record.name}</strong>
-                        <small>{describeClosedAt(record)} · {countLiveElements(record)} elements · browser draft</small>
-                      </button>
-                      <button type="button" className="startup-canvas-draft-delete" aria-label={`Delete draft ${record.name}`} title="Delete this draft permanently" onClick={() => deleteClosedTab(record.closedId)}>×</button>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-            <h3 className="startup-canvas-subtitle">Or open an existing file</h3>
-            <div className="startup-canvas-options startup-canvas-options-open">
-              <button type="button" className="startup-canvas-option startup-canvas-option-wide" onClick={openLocalFileFromStartup}>
-                <span className="startup-canvas-option-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h4l2 2.5h6a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z"/></svg></span>
-                <span className="startup-canvas-option-text">
-                  <span className="startup-canvas-option-label">Open Local File</span>
-                  <span className="startup-canvas-option-desc">From this device</span>
-                </span>
-                <span className="startup-canvas-option-action" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 15V5M8 9l4-4 4 4M5 15v3.5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5V15" /></svg>Import</span>
-              </button>
-              <button type="button" className={`startup-canvas-option startup-canvas-option-wide${welcomeDev.connected ? " is-dev-storage" : ""}`} onClick={openDashboard} data-storage-target={welcomeDev.connected ? "dev" : "cloud"}>
-                <span className="startup-canvas-option-icon">
-                  {welcomeDev.openRemote.icon === "database"
-                    ? <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7.5" ry="3" /><path d="M4.5 5.5v6.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V5.5M4.5 12v6.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V12" /></svg>
-                    : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h9.5a3.5 3.5 0 0 0 .6-6.95A5.5 5.5 0 0 0 6.4 9.6 4.2 4.2 0 0 0 7 18Z"/></svg>}
-                </span>
-                <span className="startup-canvas-option-text">
-                  <span className="startup-canvas-option-label">{welcomeDev.openRemote.label}</span>
-                  <span className="startup-canvas-option-desc">{welcomeDev.openRemote.hint}</span>
-                </span>
-                <span className="startup-canvas-option-action" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>{welcomeDev.connected ? "Browse" : "Connect"}</span>
-              </button>
-            </div>
-            </div>
-            <footer className="startup-canvas-devbar" aria-label="Developer mode">
-              <div className="startup-canvas-devbar-status">
-                <span className={`startup-canvas-dev-dot is-${welcomeDev.dot}`} aria-hidden="true" />
-                <span>Storage: <strong>{welcomeDev.storage}</strong></span>
-                <span className="startup-canvas-devbar-sep" aria-hidden="true" />
-                <span className="startup-canvas-devbar-tagline">{welcomeDev.tagline}</span>
+                    </div>
+                  );
+                })()}
               </div>
-              <button type="button" className="startup-canvas-devbar-cta" onClick={() => setByodbModalOpen(true)}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 6l-3 12" /></svg>
-                <span>{welcomeDev.cta}</span>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
-              </button>
-            </footer>
+            </div>
           </section>
         </div>
       )}

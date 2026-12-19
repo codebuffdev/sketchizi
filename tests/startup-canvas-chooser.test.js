@@ -46,7 +46,7 @@ test("Storyboards startup choice opens its own frames-type tab and no blank canv
   assert.ok(branch < handler.indexOf("createCanvasTab({ type: mode ==="), "storyboards branches before the blank-canvas fallback");
   assert.match(handler, /mode === "storyboards"\) \{\s*setStartupChooserOpen\(false\);\s*createCanvasTab\(\{ type: "frames" \}\);\s*return;/);
   assert.match(chooserCss, /max-width: 1023px/);
-  assert.match(chooserCss, /width: min\(1120px/);
+  assert.match(chooserCss, /width: min\(1240px/);
 });
 
 test("Thinking Board startup choice opens its own thinking tab and no blank canvas first", () => {
@@ -66,9 +66,10 @@ test("welcome card docks a Developer status bar: storage readout, BYODB tagline 
   // The trigger opens the Custom Postgres drawer, and the 5-card grid + 2-button file row are untouched.
   assert.match(appSource, /className="startup-canvas-devbar-cta" onClick=\{\(\) => setByodbModalOpen\(true\)\}/);
   assert.equal((appSource.match(/startup-canvas-option startup-canvas-option-wide/g) || []).length, 2);
-  assert.match(chooserCss, /\.startup-canvas-devbar \{[^}]*background: #131519/);
-  assert.match(chooserCss, /\.startup-canvas-devbar \{[^}]*border-top: 1px solid rgba\(255, 255, 255, \.07\)/);
-  assert.match(chooserCss, /width: min\(1120px/);
+  // The status bar is the foot of the left rail, not a full-width strip under the canvases.
+  assert.match(chooserCss, /\.startup-canvas-devbar \{[^}]*flex-direction: column[^}]*border-top: 1px solid var\(--w-line\)/);
+  assert.match(chooserCss, /\.startup-canvas-layout \{[^}]*grid-template-columns: 296px minmax\(0, 1fr\)/);
+  assert.match(chooserCss, /width: min\(1240px/);
   assert.match(chooserCss, /\.app\.startup-chooser-active \.byodb-inspector[^{]*\{ z-index: 1900/, "the drawer must open above the welcome backdrop");
 
   const { deriveWelcomeDevFooter, endpointPortLabel } = await import("../src/features/workspace/welcomeDevFooter.js");
