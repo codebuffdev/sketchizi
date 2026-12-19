@@ -1,5 +1,5 @@
 import { convertToExcalidrawElements } from "@excalidraw/excalidraw";
-import { DEFAULT_FRAME_SIZE, FRAME_GAP, FRAME_ORDER_KEY, FRAME_TOOLBAR_INSET, getFrameViewport } from "./frameModel.js";
+import { DEFAULT_FRAME_SIZE, FRAME_GAP, FRAME_ORDER_KEY, FRAME_TOOLBAR_INSET, FRAME_DOCK_INSET, FRAME_EDIT_HEIGHT_FACTOR, getFrameViewport } from "./frameModel.js";
 
 /** One native Excalidraw frame element (empty), numbered for the storyboard order. */
 export function createFrameElement({ x, y, width, height, name, order }) {
@@ -30,7 +30,7 @@ export function createFramesScaffold(viewport = {}) {
   };
   const frame = createFrameElement({ x: 0, y: 0, ...DEFAULT_FRAME_SIZE, name: "Frame 1", order: 1 });
   // Same fit the navigator uses, so Frame 1 opens focused exactly as it will look after any hop.
-  const view = getFrameViewport(frame, size, { maxZoom: 2, neighbourGap: FRAME_GAP, topInset: FRAME_TOOLBAR_INSET });
+  const view = getFrameViewport(frame, size, { maxZoom: 2, neighbourGap: FRAME_GAP, topInset: FRAME_TOOLBAR_INSET, bottomInset: FRAME_DOCK_INSET, heightFactor: FRAME_EDIT_HEIGHT_FACTOR });
   return {
     elements: [frame],
     appState: view

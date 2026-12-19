@@ -20,8 +20,13 @@ export const FRAME_FIT_FACTOR = 0.82;
 // Present mode treats the frame as a slide: it fills more of the stage.
 export const PRESENT_FIT_FACTOR = 0.92;
 export const FRAME_GRID_SIZE = 28;
-// Canvas px reserved at the top in edit mode for the docked frame toolbar (+ the frame's name label).
-export const FRAME_TOOLBAR_INSET = 64;
+// Edit mode reserves fixed bands (canvas px) so the framed view never runs under the HUD:
+//  - top: the docked frame toolbar plus the frame's name label,
+//  - bottom: the contextual tool-options dock and its margin.
+// The frame then fills the band between them (FRAME_EDIT_HEIGHT_FACTOR) instead of a % margin.
+export const FRAME_TOOLBAR_INSET = 88;
+export const FRAME_DOCK_INSET = 72;
+export const FRAME_EDIT_HEIGHT_FACTOR = 0.98;
 
 // Camera timing (ms). Reduced-motion users get an instant cut (see frameCamera.js).
 export const CAMERA_DURATION_MS = 560;
@@ -115,11 +120,19 @@ export function getCurrentFrameIndex(frames, appState) {
  * stays narrower than that gap, so an adjacent frame never peeks in on wide
  * windows. The frame always stays fully visible (that wins on ultra-wide screens).
  */
-export function getFrameViewport(frame, size, { factor = FRAME_FIT_FACTOR, minZoom = 0.05, maxZoom = 2, neighbourGap = 0, topInset = 0 } = {}) {
+export function getFrameViewport(frame, size, { factor = FRAME_FIT_FACTOR, minZoom = 0.05, maxZoom = 2, neighbourGap = 0, topInset = 0, bottomInset = 0, heightFactor = factor } = {}) {
   if (!frame || !(size?.width > 0) || !(size?.height > 0)) return null;
-  const inset = Math.min(Math.max(0, Number(topInset) || 0), size.height * 0.4);
-  const availableHeight = size.height - inset;
-  const fit = Math.min((size.width * factor) / frame.width, (availableHeight * factor) / frame.height);
+  // Never let the reserved bands eat more than half the viewport (small windows).
+  let inset = Math.max(0, Number(topInset) || 0);
+  let bottom = Math.max(0, Number(bottomInset) || 0);
+  const reserved = inset + bottom;
+  if (reserved > size.height * 0.5) {
+    const k = (size.height * 0.5) / reserved;
+    inset *= k;
+    bottom *= k;
+  }
+  const availableHeight = size.height - inset - bottom;
+  const fit = Math.min((size.width * factor) / frame.width, (availableHeight * heightFactor) / frame.height);
   let zoom = Math.min(maxZoom, Math.max(minZoom, fit));
   if (neighbourGap > 0) {
     const whole = Math.min(size.width / frame.width, availableHeight / frame.height);
@@ -129,7 +142,7 @@ export function getFrameViewport(frame, size, { factor = FRAME_FIT_FACTOR, minZo
   return {
     zoom,
     scrollX: size.width / (2 * zoom) - (frame.x + frame.width / 2),
-    // The frame is centred in the area below the reserved top inset.
+    // The frame is centred in the band between the reserved top and bottom insets.
     scrollY: (inset + availableHeight / 2) / zoom - (frame.y + frame.height / 2),
   };
 }

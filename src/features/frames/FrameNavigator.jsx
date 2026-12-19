@@ -4,6 +4,8 @@ import {
   CAMERA_DURATION_MS,
   FRAME_FIT_FACTOR,
   FRAME_TOOLBAR_INSET,
+  FRAME_DOCK_INSET,
+  FRAME_EDIT_HEIGHT_FACTOR,
   FRAME_GAP,
   PRESENT_CAMERA_DURATION_MS,
   PRESENT_FIT_FACTOR,
@@ -76,6 +78,8 @@ export default function FrameNavigator({ apiRef, apiReady, activeCanvasId, isDar
       maxZoom: 2,
       neighbourGap: FRAME_GAP,
       topInset: present ? 0 : FRAME_TOOLBAR_INSET,
+      bottomInset: present ? 0 : FRAME_DOCK_INSET,
+      heightFactor: present ? PRESENT_FIT_FACTOR : FRAME_EDIT_HEIGHT_FACTOR,
     });
     if (!viewport) return;
     lockRef.current = { id: frame.id, until: Infinity };
