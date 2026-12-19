@@ -20,13 +20,25 @@ export const FRAME_FIT_FACTOR = 0.82;
 // Present mode treats the frame as a slide: it fills more of the stage.
 export const PRESENT_FIT_FACTOR = 0.92;
 export const FRAME_GRID_SIZE = 28;
-// Edit mode reserves fixed bands (canvas px) so the framed view never runs under the HUD:
-//  - top: the docked frame toolbar plus the frame's name label,
-//  - bottom: the contextual tool-options dock and its margin.
-// The frame then fills the band between them (FRAME_EDIT_HEIGHT_FACTOR) instead of a % margin.
-export const FRAME_TOOLBAR_INSET = 88;
-export const FRAME_DOCK_INSET = 72;
-export const FRAME_EDIT_HEIGHT_FACTOR = 0.98;
+// Edit mode fits the frame into the band of the *window* between the docked toolbar (top) and the
+// contextual tool-options dock (bottom). Measured in client px, then converted to canvas px, because
+// the canvas starts below the title bar (offsetTop) while Excalidraw reports the full window height.
+export const FRAME_TOOLBAR_GAP = 10;          // clearance under the toolbar (the name label sits beside it)
+export const FRAME_DOCK_RESERVE = 64;         // window-bottom strip kept clear for the dock + clearance
+export const FRAME_FALLBACK_TOOLBAR_BOTTOM = 108; // title bar (48) + gap (12) + toolbar (~46) + slack
+export const FRAME_EDIT_HEIGHT_FACTOR = 1;
+
+/**
+ * Canvas-space insets {topInset, bottomInset} for edit-mode fitting.
+ * @param {{toolbarBottom?:number, windowHeight:number, offsetTop?:number, canvasHeight:number}} m  client px
+ */
+export function getEditInsets({ toolbarBottom, windowHeight, offsetTop = 0, canvasHeight }) {
+  const topClient = (Number(toolbarBottom) || FRAME_FALLBACK_TOOLBAR_BOTTOM) + FRAME_TOOLBAR_GAP;
+  const bottomClient = windowHeight - FRAME_DOCK_RESERVE;
+  const topInset = Math.max(0, topClient - offsetTop);
+  const bottomInset = Math.max(0, offsetTop + canvasHeight - bottomClient);
+  return { topInset, bottomInset };
+}
 
 // Camera timing (ms). Reduced-motion users get an instant cut (see frameCamera.js).
 export const CAMERA_DURATION_MS = 560;

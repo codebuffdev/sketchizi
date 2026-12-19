@@ -3,9 +3,9 @@ import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import {
   CAMERA_DURATION_MS,
   FRAME_FIT_FACTOR,
-  FRAME_TOOLBAR_INSET,
-  FRAME_DOCK_INSET,
+  DEFAULT_FRAME_SIZE,
   FRAME_EDIT_HEIGHT_FACTOR,
+  getEditInsets,
   FRAME_GAP,
   PRESENT_CAMERA_DURATION_MS,
   PRESENT_FIT_FACTOR,
@@ -22,6 +22,7 @@ import { EMPTY_BOARD, readBoard } from "./frameBoard.js";
 import { createFrameElement } from "./frameElements.js";
 import { createCameraController } from "./frameCamera.js";
 import FrameStage from "./FrameStage.jsx";
+import useFrameContainment from "./useFrameContainment.js";
 import "./frames.css";
 
 const Glyph = ({ children, size = 16 }) => (
@@ -73,12 +74,18 @@ export default function FrameNavigator({ apiRef, apiReady, activeCanvasId, isDar
     const api = apiRef.current;
     if (!api || !frame) return;
     const state = api.getAppState();
+    // Edit mode: fit into the real on-screen band between the toolbar and the contextual dock.
+    const insets = present ? { topInset: 0, bottomInset: 0 } : getEditInsets({
+      toolbarBottom: rootRef.current?.getBoundingClientRect().bottom,
+      windowHeight: window.innerHeight,
+      offsetTop: Number(state.offsetTop) || 0,
+      canvasHeight: state.height,
+    });
     const viewport = getFrameViewport(frame, { width: state.width, height: state.height }, {
       factor: present ? PRESENT_FIT_FACTOR : FRAME_FIT_FACTOR,
       maxZoom: 2,
       neighbourGap: FRAME_GAP,
-      topInset: present ? 0 : FRAME_TOOLBAR_INSET,
-      bottomInset: present ? 0 : FRAME_DOCK_INSET,
+      ...insets,
       heightFactor: present ? PRESENT_FIT_FACTOR : FRAME_EDIT_HEIGHT_FACTOR,
     });
     if (!viewport) return;
@@ -125,6 +132,35 @@ export default function FrameNavigator({ apiRef, apiReady, activeCanvasId, isDar
     });
     showToast?.(`Added ${name}`);
   }, [apiRef, canEdit, goToFrame, showToast]);
+
+  // Everything lives inside frames: no starting work in the gaps, strays are pulled back in.
+  useFrameContainment({ apiRef, apiReady, activeCanvasId, canEdit, presenting, showToast });
+
+  // A storyboard never opens empty: if the tab's scene has no frames and no content at all (a brand-new
+  // board, or one whose saved scene loaded blank), seed "Frame 1" and focus it. Boards that still hold
+  // other content are left alone, so a frame the user deliberately deleted is never forced back.
+  useEffect(() => {
+    if (!apiReady || !canEdit) return undefined;
+    const api = apiRef.current;
+    if (!api?.getSceneElements) return undefined;
+    // Wait a beat: on a tab switch the saved scene is restored just after the API reports ready.
+    const timer = setTimeout(() => {
+      const live = api.getSceneElements() || [];
+      if (getBoardFrames(live).length > 0) return;
+      if (live.some((element) => !element.isDeleted)) return;
+      const created = createFrameElement({ x: 0, y: 0, ...DEFAULT_FRAME_SIZE, name: "Frame 1", order: 1 });
+      api.updateScene({
+        elements: [...(api.getSceneElementsIncludingDeleted?.() || []), created],
+        appState: { selectedElementIds: {} },
+        captureUpdate: CaptureUpdateAction.NEVER, // not an undo step: undo must not remove the default frame
+      });
+      requestAnimationFrame(() => {
+        const fresh = getBoardFrames(api.getSceneElements()).find((frame) => frame.id === created.id) || created;
+        goToFrame(fresh);
+      });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [apiRef, apiReady, canEdit, activeCanvasId, goToFrame]);
 
   // Jump popover: close on outside press / Escape.
   useEffect(() => {

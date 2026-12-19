@@ -62,15 +62,26 @@ export default function FrameStage({ apiRef, apiReady, activeCanvasId, isDarkThe
       const left = Number(state.offsetLeft) || 0;
       const top = Number(state.offsetTop) || 0;
       const grid = gridRef.current;
+      const { frames, index } = readBoard(api, lockRef?.current);
       if (grid) {
         const step = FRAME_GRID_SIZE * zoom;
         const mod = (value) => ((value % step) + step) % step;
-        grid.style.cssText = `left:${left}px;top:${top}px;width:${state.width}px;height:${state.height}px;` +
-          `background-size:${step}px ${step}px;background-position:${mod((Number(state.scrollX) || 0) * zoom)}px ${mod((Number(state.scrollY) || 0) * zoom)}px;`;
+        const scrollX = Number(state.scrollX) || 0;
+        const scrollY = Number(state.scrollY) || 0;
+        // The grid exists only inside frames: clip the overlay to the union of the frame rectangles
+        // (coordinates are relative to the overlay, which sits at the canvas origin).
+        const clip = frames.length
+          ? `path("${frames.map((frame) => {
+            const x = ((frame.x + scrollX) * zoom).toFixed(1);
+            const y = ((frame.y + scrollY) * zoom).toFixed(1);
+            return `M${x} ${y}h${(frame.width * zoom).toFixed(1)}v${(frame.height * zoom).toFixed(1)}h${(-frame.width * zoom).toFixed(1)}z`;
+          }).join("")}")`
+          : "inset(100%)";
+        grid.style.cssText = `left:${left}px;top:${top}px;width:${state.width}px;height:${state.height}px;clip-path:${clip};` +
+          `background-size:${step}px ${step}px;background-position:${mod(scrollX * zoom)}px ${mod(scrollY * zoom)}px;`;
       }
       const ring = ringRef.current;
       if (ring) {
-        const { frames, index } = readBoard(api, lockRef?.current);
         const rect = frames[index] ? getFrameScreenRect(frames[index], state) : null;
         ring.style.cssText = rect
           ? `display:block;left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px;`
