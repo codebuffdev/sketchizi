@@ -141,24 +141,24 @@ test("connectors: a cubic Bézier with horizontal tangents, tapering from the we
   assert.equal(left.d, "M 0 0 C -50 0, -50 -40, -100 -40");
 });
 
-test("anchors: level 2+ labels connect along their underline, root and level 1 through the middle", () => {
+test("anchors: every level is a card, so connectors meet each node at its vertical middle", () => {
   const box = (depth, side) => ({ depth, side, x: 100, y: 50, w: 80, h: 30 });
   assert.deepEqual(innerAnchor(box(1, "right")), { x: 100, y: 65 });
   assert.deepEqual(outerAnchor(box(1, "right")), { x: 180, y: 65 });
-  assert.deepEqual(innerAnchor(box(3, "left")), { x: 180, y: 79 });
-  assert.deepEqual(outerAnchor(box(3, "left")), { x: 100, y: 79 });
+  assert.deepEqual(innerAnchor(box(3, "left")), { x: 180, y: 65 });
+  assert.deepEqual(outerAnchor(box(3, "left")), { x: 100, y: 65 });
   assert.deepEqual(outerAnchor(box(0, "root"), "left"), { x: 100, y: 65 });
 });
 
 // ---------------------------------------------------------------------------------------------------------
 // model
 
-test("model: the starter map is a root with three branches, alternating sides with distinct palette colours", () => {
+test("model: the starter map is a root with four branches, two per side, with distinct palette colours", () => {
   const map = createMindMap({ x: 10, y: 20 });
   const branches = childrenOf(map, rootOf(map).id);
-  assert.equal(branches.length, 3);
-  assert.deepEqual(branches.map((b) => b.side), ["right", "left", "right"]);
-  assert.equal(new Set(branches.map((b) => b.colorIndex)).size, 3);
+  assert.equal(branches.length, 4);
+  assert.deepEqual(branches.map((b) => b.side), ["right", "left", "right", "left"]);
+  assert.equal(new Set(branches.map((b) => b.colorIndex)).size, 4);
   assert.equal(map.x, 10); assert.equal(map.y, 20);
 });
 
@@ -203,7 +203,7 @@ test("model: new level-1 branches take the lighter side and the first unused col
 });
 
 test("model: deleting removes the whole branch and picks the next sibling, else previous, else parent; the root removes the map", () => {
-  let map = createMindMap({ id: "m" });
+  let map = createMindMap({ id: "m", branches: ["Branch 1", "Branch 2", "Branch 3"] });
   const root = rootOf(map).id;
   const [b1, b2, b3] = childrenOf(map, root);
   map = addChild(map, b2.id, { text: "kid" }).map;
@@ -297,14 +297,14 @@ test("the Mind Map framework is listed, searchable, and its layout is a safe, no
   assert.ok(Number.isFinite(layout.height) && layout.height > 0);
 });
 
-test("inserting the Mind Map adds a root with three branches, replaces nothing, and lands in free space", () => {
+test("inserting the Mind Map adds a root with four branches, replaces nothing, and lands in free space", () => {
   let board = createBoard({ now: T });
   board = addCard(board, { title: "Existing", x: 0, y: 0 }, T).board;
   const cardsBefore = board.cards;
   const result = insertFramework(board, "mind-map", 0, 0, T);
   assert.equal(result.board.cards, cardsBefore, "cards are untouched");
   assert.equal(result.board.mindMaps.length, 1);
-  assert.equal(childrenOf(result.board.mindMaps[0], result.rootId).length, 3);
+  assert.equal(childrenOf(result.board.mindMaps[0], result.rootId).length, 4);
   const rect = mindMapBounds(result.board.mindMaps[0]);
   assert.ok(!overlap({ x: rect.x, y: rect.y, w: rect.width, h: rect.height }, { x: 0, y: 0, w: 260, h: 112 }), "does not land on the existing card");
   // a second one stacks into more free space instead of on the first
@@ -359,11 +359,11 @@ test("dropping a Brain dump thought on a node adds a child branch there and clea
 
 test("Outline for Pages: mind-map-only boards export just the hierarchical Markdown; mixed boards list maps first", () => {
   let { board } = insertFramework(createBoard({ now: T, title: "Board" }), "mind-map", 0, 0, T);
-  assert.equal(toMarkdownOutline(board), "# Central topic\n\n## Branch 1\n\n## Branch 2\n\n## Branch 3\n");
+  assert.equal(toMarkdownOutline(board), "# Central topic\n\n## Branch 1\n\n## Branch 2\n\n## Branch 3\n\n## Branch 4\n");
   board = addCard(board, { title: "A loose idea", x: 2000, y: 0 }, T).board;
   const md = toMarkdownOutline(board);
   assert.ok(md.startsWith("# Central topic\n"));
-  assert.ok(md.indexOf("## Branch 3") < md.indexOf("A loose idea"));
+  assert.ok(md.indexOf("## Branch 4") < md.indexOf("A loose idea"));
 });
 
 test("copying a branch and pasting it keeps its shape", async () => {

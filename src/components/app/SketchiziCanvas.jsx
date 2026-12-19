@@ -31,6 +31,7 @@ import { applyReconcile, connectorActivity, connectorReconcileKey, createConnect
 import { attachFocalZoom } from "../../features/canvas/focalZoom.js";
 import { attachPasteCentering } from "../../features/canvas/pasteCentering.js";
 import { workspaceFocusRect, spotlightGridPattern, workspaceCoarseGridPattern } from "../../features/canvas/gridSpotlight.js";
+import { getLiveSelectedElements } from "../../features/canvas/liveSelection.js";
 import { useContainerAutoExpand } from "../../features/canvas/containerAutoExpand/useContainerAutoExpand.js";
 import { createTrailingCoalescer, isCoalescibleTextEdit, textEditSignature } from "../../features/canvas/textEditCoalescing.js";
 import { isTransformGestureActive } from "../../features/canvas/transformGesture.js";
@@ -245,7 +246,8 @@ export default function SketchiziCanvas({
       : null;
     const focus = workspaceFocusRect({
       elements: api?.getSceneElements?.() || savedSketch?.elements || [],
-      selectedElements: spotlightSelectedRef.current,
+      // Live selection, not the (coalesced) React snapshot, so the focus patch stays on the shape while it moves.
+      selectedElements: getLiveSelectedElements(api, spotlightSelectedRef.current),
       state,
       width: rect.width,
       height: rect.height,
@@ -278,7 +280,23 @@ export default function SketchiziCanvas({
         paintWorkspaceGrid();
       });
     };
+    // The focus patch follows a shape while it is dragged / resized: React re-renders are paused while the pointer
+    // is down, so repaint (DOM only, one per frame) straight from Excalidraw's change stream when something is selected.
+    let unsubscribeScene = null;
+    let followedApi = null;
+    const followScene = () => {
+      const api = apiRef?.current;
+      if (api === followedApi || !api?.onChange) return; // already following this editor instance
+      unsubscribeScene?.();
+      followedApi = api;
+      unsubscribeScene = api.onChange((_elements, appState) => {
+        if (appState?.newElement?.type === "freedraw") return;
+        const ids = appState?.selectedElementIds || {};
+        if (Object.keys(ids).some((id) => ids[id])) schedulePaint();
+      });
+    };
     const attach = () => {
+      followScene();
       const wrapper = root.querySelector(".excalidraw__canvas-wrapper");
       if (!wrapper || layer?.parentElement === wrapper) return;
       layer?.remove();
@@ -296,6 +314,7 @@ export default function SketchiziCanvas({
       if (!canEdit || viewModeEnabled || !isDrawingCanvas(event.target) ||
         (event.pointerType === "mouse" && event.button !== 0)) return;
       drawingPointerRef.current = event.pointerId;
+      followScene();
       // A local drawing gesture has no need to publish this user's remote
       // cursor. Cancel any queued presence update so it cannot compete with
       // the active pointer stream.
@@ -365,6 +384,7 @@ export default function SketchiziCanvas({
     window.addEventListener("resize", schedulePaint, { passive: true });
     return () => {
       observer.disconnect();
+      unsubscribeScene?.();
       root.removeEventListener("pointerdown", onPointerDown, true);
 
       window.removeEventListener("pointerup", onPointerEnd, true);

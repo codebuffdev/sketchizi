@@ -4,7 +4,7 @@
  * It renders inside the board's transformed `.tb-world` layer, so everything here is in WORLD coordinates and the
  * board's pan / zoom apply for free. Two sub-layers per map:
  *   - an SVG layer of tapered Bézier connectors (one filled ribbon per branch, coloured by its level-1 ancestor)
- *   - an HTML layer of nodes (root card, level-1 pills, level-2+ underlined labels)
+ *   - an HTML layer of nodes (root card, level-1 pills, level-2+ soft cards)
  *
  * Data flows one way: the board owns the maps, selection and editing state; this component renders them,
  * turns key presses and drops into new `MindMap[]` values via the pure model, and reports them with `onChange`.

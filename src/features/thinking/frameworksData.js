@@ -167,7 +167,7 @@ export const FRAMEWORKS = Object.freeze([
     edges: [],
   },
   {
-    // Not a zones-and-cards framework: it spawns a mind map (root + three branches) instead. `kind` tells the
+    // Not a zones-and-cards framework: it spawns a mind map (root + four branches) instead. `kind` tells the
     // insert code, the layout and the gallery thumbnail to take the mind-map path; `zones` stays empty so generic code is safe.
     id: "mind-map",
     kind: "mindmap",

@@ -1,6 +1,7 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import "./ShapeMeasurements.css";
+import { getLiveSelectedElements, getDisplayedCanvasBackground } from "../../features/canvas/liveSelection.js";
 
 
 const CM_PER_CSS_PX = 2.54 / 96;
@@ -28,10 +29,42 @@ export function getSelectedShapeBounds(elements) {
   return { left, top, width, height, angle: shape.angle || 0, type: shape.type };
 }
 
+// With a transparent scene background the colour on screen is whatever the canvas root (or an ancestor) paints.
+function paintedBackgroundOf(node) {
+  for (let el = node; el && el.nodeType === 1; el = el.parentElement) {
+    const color = getComputedStyle(el).backgroundColor;
+    if (color && color !== "transparent" && !/rgba\([^)]*,\s*0\)$/.test(color)) return color;
+  }
+  return null;
+}
+
 export default function ShapeMeasurements({ apiRef, selectedElements, canvasRevision, viewModeEnabled, canvasRootRef, isDarkTheme }) {
-  const bounds = useMemo(() => getSelectedShapeBounds(selectedElements), [selectedElements, canvasRevision]);
+  // Geometry comes from the live scene, not the `selectedElements` snapshot: that snapshot is refreshed by a
+  // coalesced pipeline and can lag behind a moved / resized shape, which left the labels stranded beside it.
+  // `selectedElements` and `canvasRevision` are only the re-render triggers.
+  const api = apiRef?.current;
+  // SketchiziCanvas pauses its own re-renders while the pointer is down (to keep freehand ink fast), so during a
+  // drag / resize nothing would move these labels. Follow Excalidraw's change stream directly instead: one
+  // state tick per animation frame, and only while a single shape is selected.
+  const [liveTick, setLiveTick] = useState(0);
+  useEffect(() => {
+    if (!api?.onChange) return undefined;
+    let frame = 0;
+    const unsubscribe = api.onChange((_elements, appState) => {
+      if (frame || !appState || appState.newElement?.type === "freedraw") return;
+      const ids = appState.selectedElementIds || {};
+      if (!Object.keys(ids).some((id) => ids[id])) return;
+      frame = requestAnimationFrame(() => { frame = 0; setLiveTick((tick) => tick + 1); });
+    });
+    return () => { unsubscribe?.(); if (frame) cancelAnimationFrame(frame); };
+  }, [api]);
+  const bounds = useMemo(
+    () => getSelectedShapeBounds(getLiveSelectedElements(api, selectedElements)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [api, selectedElements, canvasRevision, liveTick],
+  );
   if (viewModeEnabled || !bounds || Math.abs(bounds.angle) > 0.001) return null;
-  const state = apiRef?.current?.getAppState?.();
+  const state = api?.getAppState?.();
   if (!state) return null;
   const zoom = typeof state.zoom === "number" ? state.zoom : state.zoom?.value ?? 1;
   const scrollX = state.scrollX ?? 0;
@@ -51,7 +84,7 @@ export default function ShapeMeasurements({ apiRef, selectedElements, canvasRevi
   // A true circle has one radius; an ellipse has two semi-axes.
   const isCircle = isEllipse && Math.abs(bounds.width - bounds.height) <= 0.01 * Math.max(bounds.width, bounds.height);
   return createPortal(
-    <div className="sk-shape-measurements" aria-hidden="true" data-canvas-churn="" style={{ "--sk-measure-canvas-bg": isDarkTheme ? "#12181c" : "#ffffff" }}>
+    <div className="sk-shape-measurements" aria-hidden="true" data-canvas-churn="" style={{ "--sk-measure-canvas-bg": getDisplayedCanvasBackground(state) || paintedBackgroundOf(canvasRootRef?.current) || (isDarkTheme ? "#121212" : "#ffffff") }}>
       {isEllipse ? (
         <>
           <svg className="sk-shape-radius-guide" style={{ left: x, top: y, width, height }}

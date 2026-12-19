@@ -47,17 +47,18 @@
   background: color-mix(in srgb, var(--mm-c) 13%, var(--mm-surface)); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
 }
 
-/* ---- level 2+: airy underlined label ---- */
+/* ---- level 2+: soft card in the branch colour (lighter than the level-1 pill) ---- */
 .mm-node.is-leaf {
-  padding: 4px 6px; border-bottom: 2px solid var(--mm-c); border-radius: 3px 3px 0 0; font-size: 13px; line-height: 18px; font-weight: 450;
-  background: transparent;
+  padding: 5px 11px; border: 1px solid color-mix(in srgb, var(--mm-c) 50%, transparent); border-radius: 9px;
+  font-size: 13.5px; line-height: 18px; font-weight: 500;
+  background: color-mix(in srgb, var(--mm-c) 7%, var(--mm-surface));
 }
-.mm-node.is-leaf:hover { background: color-mix(in srgb, var(--mm-c) 8%, transparent); }
+.mm-node.is-leaf:hover { background: color-mix(in srgb, var(--mm-c) 13%, var(--mm-surface)); }
 
 /* ---- selection / drop target ---- */
 .mm-node:focus-visible, .mm-node.is-selected { outline: 2px solid var(--mm-c); outline-offset: 3px; }
 .mm-node.is-root:focus-visible, .mm-node.is-root.is-selected { outline-color: var(--tb-accent, #0d9488); }
-.mm-node.is-leaf.is-selected { border-radius: 6px; background: color-mix(in srgb, var(--mm-c) 10%, transparent); }
+.mm-node.is-leaf.is-selected { background: color-mix(in srgb, var(--mm-c) 13%, var(--mm-surface)); }
 .mm-node.is-drop { outline: 2px dashed var(--mm-c); outline-offset: 4px; background-color: color-mix(in srgb, var(--mm-c) 18%, var(--mm-surface)); }
 .mm-node.is-root.is-drop { outline-color: var(--tb-accent, #0d9488); }
 
@@ -83,7 +84,6 @@
   border: 1.5px solid var(--mm-c); border-radius: 999px; background: var(--mm-surface); color: var(--mm-c);
   font: 700 12px/1 var(--tb-font); transform: translateY(-50%); cursor: pointer; opacity: 0; transition: opacity 0.12s, background 0.12s;
 }
-.mm-node.is-leaf .mm-toggle { top: calc(100% - 1px); }
 .mm-node.is-left .mm-toggle { left: auto; right: 100%; margin: 0 5px 0 0; }
 .mm-node:hover > .mm-toggle, .mm-node.is-selected > .mm-toggle, .mm-node:focus-within > .mm-toggle, .mm-toggle:focus-visible { opacity: 1; }
 .mm-toggle::after { content: ""; position: absolute; inset: -6px -9px; } /* bridges the gap to the node so the badge does not vanish on the way */
@@ -111,4 +111,4 @@
 .mm-node[data-drop="before"] { box-shadow: 0 -4px 0 var(--tb-accent, #0d9488); }
 .mm-node[data-drop="after"] { box-shadow: 0 4px 0 var(--tb-accent, #0d9488); }
 .mm-toolbar button.mm-swatch { width: 14px; height: 14px; margin: 3px 1px 0; padding: 0; border-radius: 999px; }
-.mm-node.is-leaf:not([data-depth="2"]) { border-bottom-width: 1.5px; }
+.mm-node.is-leaf:not([data-depth="2"]) { border-style: dashed; } /* level 3+: same card, lighter edge */

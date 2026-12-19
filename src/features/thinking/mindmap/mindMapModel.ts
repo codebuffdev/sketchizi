@@ -22,7 +22,8 @@ export interface MindMap {
 export const MARKER_TYPES: readonly MarkerType[] = ["note", "question", "insight", "hypothesis"];
 export const MAX_NODE_TEXT = 200;
 export const DEFAULT_ROOT_TEXT = "Central topic";
-export const STARTER_BRANCHES: readonly string[] = ["Branch 1", "Branch 2", "Branch 3"];
+// Four, so a new map starts balanced: two branches on each side of the centre.
+export const STARTER_BRANCHES: readonly string[] = ["Branch 1", "Branch 2", "Branch 3", "Branch 4"];
 
 let counter = 0;
 export function makeNodeId(prefix = "mn"): string {

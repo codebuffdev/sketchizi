@@ -56,13 +56,13 @@ export interface LayoutMetrics {
 export const DEFAULT_METRICS: LayoutMetrics = {
   root: { font: 18, lineHeight: 24, padX: 22, padY: 14, border: 2, bar: 0, minWidth: 120, maxWidth: 280 },
   branch: { font: 14.5, lineHeight: 20, padX: 14, padY: 7, border: 1.5, bar: 0, minWidth: 72, maxWidth: 240 },
-  leaf: { font: 13, lineHeight: 18, padX: 6, padY: 4, border: 0, bar: 2, minWidth: 40, maxWidth: 220 },
+  leaf: { font: 13.5, lineHeight: 18, padX: 11, padY: 5, border: 1, bar: 0, minWidth: 44, maxWidth: 220 },
   gapX: [72, 56, 48],
-  gapY: [22, 10],
+  gapY: [22, 12],
 };
 
-/** Muted branch palette: steel blue, sage teal, warm ochre, muted indigo, slate rose. */
-export const BRANCH_PALETTE: readonly string[] = ["#47698a", "#3b7a75", "#b47b38", "#5e6496", "#8c5868"];
+/** Branch palette: violet, blue, teal, amber, rose. Mid-tones, so they read on the light and the dark board. */
+export const BRANCH_PALETTE: readonly string[] = ["#7c6cf0", "#3b82f6", "#14a39a", "#e0952b", "#e0607e"];
 export const ROOT_COLOR = "#334155";
 
 /** Connector stroke weight by the depth of the CHILD end: root→L1 3px, L1→L2 2px, L3+ 1.5px. */
@@ -201,8 +201,8 @@ export function layoutMindMap(nodes: readonly MindNodeData[], options: LayoutOpt
     return childrenOf(node).reduce((sum, child) => sum + 1 + descendantCount(child, guard), 0);
   };
 
-  /** Where the connector line sits inside a node: its underline (level 2+) or its middle. */
-  const lineAt = (h: number, depth: number) => (depth >= 2 ? h - 1 : h / 2);
+  /** Where the connector line meets a node: its vertical middle, at every level. */
+  const lineAt = (h: number, _depth: number) => h / 2;
   /** A vertical stack of subtrees: its height, and the midpoint of the first and last connector lines. */
   const stackOf = (kids: MindNodeData[], depth: number, guard: Set<string>) => {
     const gap = gapY(depth, metrics);
@@ -315,8 +315,8 @@ export function layoutMindMap(nodes: readonly MindNodeData[], options: LayoutOpt
 
 type Box = Pick<PlacedNode, "depth" | "side" | "x" | "y" | "w" | "h">;
 
-/** Level 2+ nodes are underlined labels: connectors run along the underline. Root and level 1 use the vertical middle. */
-const anchorY = (n: Box): number => (n.depth >= 2 ? n.y + n.h - 1 : n.y + n.h / 2);
+/** Every node is a card, so connectors meet it at its vertical middle. */
+const anchorY = (n: Box): number => n.y + n.h / 2;
 
 /** Where a connector ENTERS a node: the edge that faces the root. */
 export function innerAnchor(n: Box): Point {
@@ -384,10 +384,9 @@ export function buildConnectors(nodes: readonly PlacedNode[], taper: number = DE
     const parent = byId.get(node.parentId);
     if (!parent) continue;
     const weight = connectorWeight(node.depth);
-    const end = node.depth >= 2 ? 1 : taper; // no taper where the line continues as an underline
     out.push({
       id: node.id, parentId: parent.id, depth: node.depth, color: node.color, weight,
-      ...connectorGeometry(outerAnchor(parent, node.side), innerAnchor(node), weight, end),
+      ...connectorGeometry(outerAnchor(parent, node.side), innerAnchor(node), weight, taper),
     });
   }
   return out;
