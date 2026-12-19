@@ -175,3 +175,16 @@
   .pgw-toolbar { flex-wrap: wrap; }
   .pgw-search { flex: 1 1 100%; }
 }
+
+/* Installed app with Window Controls Overlay: the browser draws its own buttons (extensions, minimise, maximise, close)
+   over the right end of the page. env(titlebar-area-*) is the part left for the app, so keep the bar's content inside it.
+   Without the overlay the env() fallbacks make every value below collapse to the normal bar (16px side padding, 52px high). */
+.pgw-topbar {
+  height: max(52px, env(titlebar-area-height, 0px));
+  padding-left: max(16px, env(titlebar-area-x, 0px));
+  padding-right: max(16px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px));
+}
+@media (display-mode: window-controls-overlay) {
+  .pgw-topbar { -webkit-app-region: drag; app-region: drag; }
+  .pgw-topbar button, .pgw-topbar a, .pgw-topbar input, .pgw-topbar .pgw-conn { -webkit-app-region: no-drag; app-region: no-drag; }
+}
