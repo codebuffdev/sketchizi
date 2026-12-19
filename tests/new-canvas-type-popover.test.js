@@ -32,3 +32,21 @@ test("new canvas picker uses compact tab-bar styling and sits below the plus con
   assert.ok(styles.includes(".canvas-tabs-create-option:focus-visible"));
   assert.ok(styles.includes(".app.theme-dark .canvas-tabs-create-menu"));
 });
+
+test("New Canvas menu gives every canvas type its own icon accent (graphite layer must not flatten them)", () => {
+  const tabs = read("../src/components/app/CanvasTabs.jsx");
+  const graphite = read("../src/styles/canvas-tabs-graphite.css");
+  const modes = [...tabs.matchAll(/\{ mode: "([a-z-]+)", type:/g)].map((m) => m[1]);
+  assert.ok(modes.length >= 6);
+  const accents = new Map();
+  for (const mode of [...modes, "notion"]) {
+    const dark = graphite.match(new RegExp(`^\\.app \\.canvas-tabs-bar(?:\\.canvas-tabs-bar){3} \\.canvas-tabs-create-option--${mode} \\{ --co: ([\\d ]+); \\}`, "m"));
+    const light = graphite.match(new RegExp(`^\\.app\\.theme-light \\.canvas-tabs-bar(?:\\.canvas-tabs-bar){3} \\.canvas-tabs-create-option--${mode} \\{ --co: ([\\d ]+); \\}`, "m"));
+    assert.ok(dark, `dark accent for ${mode}`);
+    assert.ok(light, `light accent for ${mode}`);
+    accents.set(mode, dark[1]);
+  }
+  assert.equal(new Set([...accents].filter(([m]) => m !== "notion").map(([, c]) => c)).size, modes.length, "no two canvas types share an accent");
+  // The icon tile reads the per-type accent, at the same specificity as the shared graphite rule.
+  assert.match(graphite, /\.canvas-tabs-create-option\[class\*="canvas-tabs-create-option--"\] \.canvas-tabs-create-option-icon \{\s*color: rgb\(var\(--co/);
+});

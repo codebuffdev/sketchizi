@@ -14,9 +14,13 @@
   display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border: 1px solid var(--tb-border);
   border-radius: 9px; background: var(--tb-surface-2); color: var(--tb-text-2);
 }
-.tb-fw-search:focus-within { border-color: var(--tb-accent); }
-.tb-root .tb-fw-search input, .tb-root .tb-fw-search input:focus, .tb-root .tb-fw-search input:focus-visible {
-  flex: 1; min-width: 0; border: 0; outline: none !important; box-shadow: none !important; background: transparent; color: var(--tb-text); font: inherit; font-size: 12.5px;
+/* No focus border on the search field: it is auto-focused on open, so a ring would show every time. */
+.tb-fw-search:focus-within { border-color: var(--tb-border); box-shadow: none; outline: none; }
+.app .tb-root .tb-fw-search input, .app .tb-root .tb-fw-search input:hover, .app .tb-root .tb-fw-search input:focus, .app .tb-root .tb-fw-search input:focus-visible, .app .tb-root .tb-fw-search input:active {
+  flex: 1; min-width: 0; height: 100%; padding: 0; margin: 0;
+  -webkit-appearance: none; appearance: none;
+  border: 0 !important; border-radius: 0 !important; outline: none !important; box-shadow: none !important;
+  background: transparent !important; color: var(--tb-text); font: inherit; font-size: 12.5px;
 }
 .tb-fw-label { margin: 6px 4px 0; color: var(--tb-text-2); font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; }
 .tb-fw-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: min(52vh, 380px); overflow-y: auto; }

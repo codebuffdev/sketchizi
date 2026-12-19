@@ -1,4 +1,5 @@
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import {
   FRAMEWORKS, FRAMEWORK_CATEGORIES, frameworkById, frameworksInCategory, layoutFramework, quickPickFrameworks, searchFrameworks,
@@ -164,4 +165,14 @@ test("the outline groups by zone and card type", () => {
   const md = toMarkdownOutline(board);
   for (const heading of ["## Strengths", "## Weaknesses", "## Opportunities", "## Threats"]) assert.ok(md.includes(heading), heading);
   assert.ok(md.indexOf("## Strengths") < md.indexOf("## Weaknesses"));
+});
+
+test("frameworks search field shows no focus border (wrapper or input)", () => {
+  const css = readFileSync(new URL("../src/features/thinking/thinking-frameworks.css", import.meta.url), "utf8");
+  // The wrapper keeps its normal border while the auto-focused input is active.
+  assert.match(css, /\.tb-fw-search:focus-within \{ border-color: var\(--tb-border\);/);
+  assert.doesNotMatch(css, /\.tb-fw-search:focus-within \{ border-color: var\(--tb-accent\)/);
+  // The input is borderless and ringless in every state, with !important to beat app-wide input focus styles.
+  assert.match(css, /\.app \.tb-root \.tb-fw-search input:focus-visible/);
+  assert.match(css, /border: 0 !important;[^}]*outline: none !important;[^}]*box-shadow: none !important;/);
 });
