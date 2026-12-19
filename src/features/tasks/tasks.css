@@ -497,6 +497,12 @@ input.sketchizi-quick-input:focus, input.sketchizi-quick-input:focus-visible { o
 .tm-header .tm-pill-btn:has(kbd) { padding: 0 12px; }
 .tm-header .tm-pill-btn kbd { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 
+/* Dotted background by default (light); the dark theme sets its own dots below. */
+.tm-root {
+  background-image: radial-gradient(rgb(100 116 139 / .22) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
 /* Dark-first surfaces */
 .tm-theme.is-dark { --tm-canvas: #0a0e17; }
 .tm-theme.is-dark .tm-root, .tm-theme.is-dark.tm-root {

@@ -778,7 +778,9 @@ function App() {
   }, [gridStyle, gridEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // New Infinity tabs carry `gridSetupPending` until the person picks a grid.
+  // The Todo workspace sits on top of a canvas tab but has its own dotted background, so it never asks for a grid.
   const gridSetupTab = canvasTabsReady && apiReady && collaborationCanEdit && !startupChooserOpen
+    && !String(activeWorkspaceTabId || "").startsWith("todo:")
     ? canvasTabs.find((tab) => tab.id === activeCanvasId && tab.gridSetupPending && getWorkspaceTabMode(tab) === "canvas") || null
     : null;
   const gridSetupInitialRef = useRef(null);
