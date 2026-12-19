@@ -89,7 +89,7 @@ export const RESERVED_COMBOS = Object.freeze([
   { combo: "\\", reason: "Toggle the dock" },
   { combo: "/", reason: "Open icon library" },
   { combo: "?", reason: "Show keyboard shortcuts" },
-  { combo: "S", reason: "Excalidraw color panel (blocked while an element is selected)" },
+  { combo: "S", reason: "Excalidraw color panel (always blocked on the canvas)" },
   { combo: "Alt+Z", reason: "Zen mode" },
   { combo: "Alt+Shift+Z", reason: "Shadowed by the Zen handler (matches Alt+Z)" },
   { combo: "Mod+R", reason: "Browser reload" },

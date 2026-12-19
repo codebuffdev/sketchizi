@@ -631,7 +631,8 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
       {/* The active tab's secondary controls live in ONE container. On hover-capable devices it floats under the tab
           (see canvas-tab-stable.css), so showing it never changes the tab's width and the centred tab strip never
           shifts. On touch it is display:contents and the controls stay inline as before. */}
-      {activeId === tab.id && (
+      {/* The Todo tab has no rename or pin of its own (the pencil would rename the canvas underneath), so it gets no floating strip. */}
+      {activeId === tab.id && !tab.isTodoTab && (
         <div className="canvas-tab-actions">
           {activeId === tab.id && !tab.isTodoTab && activeQuickSaveAction}
           {activeId === tab.id && !tab.isTodoTab && activeBadge && <span className="canvas-tab-inline-badge">{activeBadge}</span>}

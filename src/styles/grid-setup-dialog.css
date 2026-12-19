@@ -8,8 +8,12 @@
   place-items: center;
   padding: 16px;
   background: rgb(8 10 14 / 10%);
+  /* Click-through: only the card is interactive, so the tab bar (close, switch, new tab) and the
+     rest of the chrome stay usable while the picker is open. Closing the tab dismisses the picker. */
+  pointer-events: none;
 }
 .grid-setup-card {
+  pointer-events: auto;
   --gs-text: #eceef4;
   --gs-muted: rgba(236, 238, 244, 0.56);
   --gs-hairline: rgba(255, 255, 255, 0.1);

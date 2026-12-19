@@ -155,7 +155,7 @@ export default function SketchiziCanvas({
   }, [pagesMode]);
 
   // Excalidraw assigns "S" to its styling/color panel. While ANY element is
-  // selected (shapes, text, images, ...), swallow the shortcut so the panel
+  // selected (shapes, text, images, ...) or a drawing tool is armed, swallow the shortcut so the panel
   // does not pop open. Window capture runs before Excalidraw's handlers.
   // Exceptions: typing in an input/textarea/contentEditable (so "s" types
   // normally) and an already-open color popover (where "s" picks a swatch).
@@ -168,15 +168,14 @@ export default function SketchiziCanvas({
       if (textEditingRef.current) return;
       const root = canvasRootRef.current;
       if (root?.querySelector(".color-picker-popup, .color-picker__popover, .color-picker-content")) return;
-      const hasSelection = selectedElements.some((element) => element && !element.isDeleted);
-      if (!hasSelection) return;
+      // Also blocked with nothing selected: pressing a shape tool key (e.g. D) and then S used to open the panel.
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation?.();
     };
     window.addEventListener("keydown", handleSelectionShortcut, true);
     return () => window.removeEventListener("keydown", handleSelectionShortcut, true);
-  }, [selectedElements]);
+  }, []);
 
 
   // The grid painter reads its inputs through a ref so its identity never changes. It used to be a
