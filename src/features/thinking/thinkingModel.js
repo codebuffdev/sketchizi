@@ -7,7 +7,7 @@
 /**
  * @typedef {"note"|"question"|"insight"|"hypothesis"} SemanticType
  * @typedef {{ id: string, type: SemanticType, title: string, body: string, tags: string[], x: number, y: number,
- *   width: number, height: number, color: string|null, clusterId: string|null, createdAt: string, updatedAt: string }} ThinkingCard
+ *   width: number, height: number, color: string|null, clusterId: string|null, unlinked: boolean, createdAt: string, updatedAt: string }} ThinkingCard
  * @typedef {{ id: string, sourceId: string, targetId: string, label: string }} ThinkingEdge
  * @typedef {{ id: string, title: string, color: "slate"|"teal"|"amber"|"indigo", x: number, y: number,
  *   width: number, height: number }} ThinkingCluster
@@ -117,6 +117,7 @@ function normalizeCard(raw, now) {
     height: Math.max(48, finite(raw.height, DEFAULT_CARD_HEIGHT)),
     color: normalizeHexColor(raw.color),
     clusterId: typeof raw.clusterId === "string" ? raw.clusterId : null,
+    unlinked: raw.unlinked === true,
     createdAt: typeof raw.createdAt === "string" ? raw.createdAt : isoNow(now),
     updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : isoNow(now),
   };
@@ -265,12 +266,49 @@ export function assignClusters(board, cardIds = null) {
   const cards = board.cards.map((card) => {
     if (only && !only.has(card.id)) return card;
     const hit = clusterAtPoint(board.clusters, card.x + card.width / 2, card.y + card.height / 2);
+    // A card the person deliberately unlinked stays free while it still sits over a cluster; once it is carried
+    // clear of every cluster the opt-out expires, so dropping it back in later links it again.
+    if (card.unlinked && hit) return card.clusterId === null ? card : { ...card, clusterId: null };
     const clusterId = hit ? hit.id : null;
-    if (clusterId === card.clusterId) return card;
+    const unlinked = card.unlinked && hit ? true : false;
+    if (clusterId === card.clusterId && unlinked === Boolean(card.unlinked)) return card;
     changed = true;
-    return { ...card, clusterId };
+    return { ...card, clusterId, unlinked };
   });
   return changed ? { ...board, cards } : board;
+}
+
+/** The cluster whose area holds the card's centre (the smallest one), whether or not the card is linked to it. */
+export function clusterUnderCard(board, card) {
+  return clusterAtPoint(board.clusters, card.x + card.width / 2, card.y + card.height / 2);
+}
+
+/** Explicitly links cards to a cluster, so the cluster carries them when it moves. Clears any earlier unlink. */
+export function linkCardsToCluster(board, cardIds, clusterId, now = Date.now()) {
+  if (!board.clusters.some((cluster) => cluster.id === clusterId)) return board;
+  const ids = new Set(cardIds);
+  let changed = false;
+  const cards = board.cards.map((card) => {
+    if (!ids.has(card.id) || (card.clusterId === clusterId && !card.unlinked)) return card;
+    changed = true;
+    return { ...card, clusterId, unlinked: false, updatedAt: isoNow(now) };
+  });
+  return changed ? touch({ ...board, cards }, now) : board;
+}
+
+/**
+ * Releases cards from their cluster without moving them. A card still resting over a cluster is flagged `unlinked`
+ * so automatic grouping does not pull it straight back in.
+ */
+export function unlinkCards(board, cardIds, now = Date.now()) {
+  const ids = new Set(cardIds);
+  let changed = false;
+  const cards = board.cards.map((card) => {
+    if (!ids.has(card.id) || !card.clusterId) return card;
+    changed = true;
+    return { ...card, clusterId: null, unlinked: true, updatedAt: isoNow(now) };
+  });
+  return changed ? touch({ ...board, cards }, now) : board;
 }
 
 export function clusterMemberIds(board, clusterId) {
@@ -406,6 +444,7 @@ export function addCard(board, input = {}, now = Date.now()) {
     height,
     color: normalizeHexColor(input.color),
     clusterId: null,
+    unlinked: false,
     createdAt: isoNow(now),
     updatedAt: isoNow(now),
   };

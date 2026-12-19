@@ -421,3 +421,62 @@ test("moving only the wrapper frame leaves its cards behind", () => {
   assert.equal(moved.cards.find((c) => c.id === inside.card.id).x, 40);
   assert.equal(assignClusters(moved).cards.find((c) => c.id === inside.card.id).clusterId, null, "the card is released once the frame is gone");
 });
+
+test("a card dropped into a cluster links on drop, travels with the cluster, and is released when dragged out", () => {
+  let board = createBoard({ now: T });
+  const loose = addCard(board, { x: 900, y: 900, avoidOverlap: false }, T); board = loose.board;
+  const cluster = addCluster(board, { x: 0, y: 0, width: 600, height: 400 }, T); board = cluster.board;
+  const id = loose.card.id;
+  const at = (b) => b.cards.find((c) => c.id === id);
+  assert.equal(at(board).clusterId, null);
+  // drag the card into the cluster (cards move alone), then the drop re-checks membership
+  board = assignClusters(model.moveCards(board, [id], -800, -700, T), [id]);
+  assert.equal(at(board).clusterId, cluster.cluster.id, "dropped inside: linked");
+  const carried = model.moveCluster(board, cluster.cluster.id, 50, 20, T);
+  assert.equal(at(carried).x, at(board).x + 50, "the cluster carries its linked card");
+  // drag it back out
+  const out = assignClusters(model.moveCards(board, [id], 1200, 0, T), [id]);
+  assert.equal(at(out).clusterId, null, "dropped outside: released");
+});
+
+test("unlink keeps a card in place without letting auto-grouping pull it back; link and moving clear re-link it", () => {
+  let board = createBoard({ now: T });
+  const cluster = addCluster(board, { x: 0, y: 0, width: 600, height: 400 }, T); board = cluster.board;
+  const inside = addCard(board, { x: 40, y: 80, avoidOverlap: false }, T); board = inside.board;
+  const id = inside.card.id;
+  const at = (b) => b.cards.find((c) => c.id === id);
+  const home = cluster.cluster.id;
+  assert.equal(at(board).clusterId, home);
+
+  board = model.unlinkCards(board, [id], T);
+  assert.equal(at(board).clusterId, null);
+  assert.equal(at(board).unlinked, true);
+  assert.equal(at(board).x, 40, "unlinking never moves the card");
+  assert.equal(at(assignClusters(board)).clusterId, null, "a resize or re-assign does not re-link an unlinked card");
+  const frameMoved = model.moveCluster(board, home, 100, 0, T);
+  assert.equal(at(frameMoved).x, 40, "the cluster no longer carries it");
+
+  assert.equal(model.clusterUnderCard(board, at(board)).id, home, "it still rests over the cluster");
+  board = model.linkCardsToCluster(board, [id], home, T);
+  assert.equal(at(board).clusterId, home);
+  assert.equal(at(board).unlinked, false);
+
+  // unlink, carry it clear of every cluster, then drop it back in: the opt-out has expired, so it links again
+  board = model.unlinkCards(board, [id], T);
+  board = assignClusters(model.moveCards(board, [id], 2000, 0, T), [id]);
+  assert.equal(at(board).unlinked, false, "the opt-out expires once the card leaves all clusters");
+  board = assignClusters(model.moveCards(board, [id], -2000, 0, T), [id]);
+  assert.equal(at(board).clusterId, home);
+});
+
+test("link and unlink are no-ops for unknown clusters, loose cards and already-correct state", () => {
+  let board = createBoard({ now: T });
+  const cluster = addCluster(board, { x: 0, y: 0, width: 600, height: 400 }, T); board = cluster.board;
+  const inside = addCard(board, { x: 40, y: 80, avoidOverlap: false }, T); board = inside.board;
+  assert.equal(model.linkCardsToCluster(board, [inside.card.id], "nope", T), board);
+  assert.equal(model.linkCardsToCluster(board, [inside.card.id], cluster.cluster.id, T), board, "already linked");
+  const loose = addCard(board, { x: 3000, y: 3000, avoidOverlap: false }, T);
+  assert.equal(model.unlinkCards(loose.board, [loose.card.id], T), loose.board, "nothing to unlink");
+  const stored = normalizeBoard(JSON.parse(JSON.stringify(model.unlinkCards(board, [inside.card.id], T))), T);
+  assert.equal(stored.cards[0].unlinked, true, "the flag survives a save/load round trip");
+});

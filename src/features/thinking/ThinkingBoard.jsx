@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   CLUSTER_COLORS, CLUSTER_COLOR_IDS, EDGE_LABEL_PRESETS, MAX_ZOOM, MIN_ZOOM, SEMANTIC_TYPES, SEMANTIC_TYPE_IDS,
-  addCard, addCluster, addEdge, addScratchDrafts, assignClusters, attachScratchToMindNode, bezierBetween, cardsToTaskInputs, clusterMemberIds, createHistory, deleteCards,
+  addCard, addCluster, addEdge, addScratchDrafts, assignClusters, attachScratchToMindNode, bezierBetween, cardsToTaskInputs, clusterMemberIds, clusterUnderCard, linkCardsToCluster, unlinkCards, createHistory, deleteCards,
   deleteCluster, deleteEdge, dropAllScratch, dropScratch, duplicateCards, edgeGeometry, fitViewport, moveCards, moveCluster, normalizeBoard,
   normalizeTag, parseBody, pickAnchors, pushHistory, redo, removeScratch, screenToWorld, spawnChild, spawnSibling, taskProgress,
   setMindMaps, toggleCheckbox, undo, unresolvedQuestions, updateCard, updateCluster, updateEdge, worldToScreen, zoomAt, moveCardsWithWrappers, moveClusterFrame } from "./thinkingModel.js";
@@ -41,6 +41,7 @@ const ICONS = {
   select: <path d="m5 3 14 8-6 2-2 6L5 3Z" />,
   hand: <><path d="M18 11V6a2 2 0 0 0-4 0v5" /><path d="M14 10V4a2 2 0 0 0-4 0v6" /><path d="M10 10.5V6a2 2 0 0 0-4 0v8" /><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" /></>,
   link: <><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>,
+  unlink: <><path d="m18.84 12.25 1.72-1.71a5 5 0 0 0-.12-7.07 5 5 0 0 0-6.95 0l-1.72 1.71" /><path d="m5.17 11.75-1.71 1.71a5 5 0 0 0 .12 7.07 5 5 0 0 0 6.95 0l1.71-1.71" /><path d="M8 2v3M2 8h3M16 19v3M19 16h3" /></>,
   card: <><rect x="4" y="5" width="16" height="14" rx="2.5" /><path d="M12 9.5v5M9.5 12h5" /></>,
   cluster: <rect x="3.5" y="4.5" width="17" height="15" rx="3.5" strokeDasharray="3 3" />,
   connect: <><circle cx="6" cy="7" r="2.4" /><circle cx="18" cy="17" r="2.4" /><path d="M8.2 8.2c4 .5 3 6.5 7.6 7.5" /></>,
@@ -606,8 +607,9 @@ export default function ThinkingBoard({
       setSelected(ids); setSelectedEdge(null);
       if (editing && editing.id !== id) setEditing(null);
       if (!ids.includes(id)) return;
-      const together = moveTogetherRef.current !== event.altKey; // Alt flips the mode for this drag only
-      const drag = { x: event.clientX, y: event.clientY, moved: false, ids, together };
+      // A card moves on its own so it can be dragged out of (or into) a cluster. Alt carries the whole cluster with it.
+      const carryWrapper = event.altKey;
+      const drag = { x: event.clientX, y: event.clientY, moved: false, ids };
       trackPointer(event, {
         move: (e) => {
           const dxs = e.clientX - drag.x; const dys = e.clientY - drag.y;
@@ -616,11 +618,12 @@ export default function ThinkingBoard({
             drag.moved = true; beginGesture(); setDragging(true);
           }
           const zoom = viewRef.current.zoom;
-          setBoard((drag.together ? moveCardsWithWrappers : moveCards)(boardRef.current, drag.ids, dxs / zoom, dys / zoom));
+          setBoard((carryWrapper ? moveCardsWithWrappers : moveCards)(boardRef.current, drag.ids, dxs / zoom, dys / zoom));
           drag.x = e.clientX; drag.y = e.clientY;
         },
         up: () => {
-          if (drag.moved) { if (!drag.together) setBoard(assignClusters(boardRef.current, drag.ids)); endGesture(); setDragging(false); }
+          // Dropped inside a cluster: linked (the cluster now carries it). Dropped outside: released.
+          if (drag.moved) { setBoard(assignClusters(boardRef.current, drag.ids)); endGesture(); setDragging(false); }
         },
       });
     },
@@ -868,6 +871,8 @@ export default function ThinkingBoard({
   const edgeGeoms = useMemo(() => board.edges.map((edge) => ({ edge, geometry: edgeGeometry(board, edge) })).filter((item) => item.geometry), [board]);
   // The action bar (with the type picker) stays up while a card is being edited, so a new card's type can be chosen right away.
   const single = selected.length === 1 && !dragging ? cardsById.get(selected[0]) : null;
+  const linkedCluster = single && single.clusterId ? board.clusters.find((c) => c.id === single.clusterId) || null : null;
+  const overCluster = single && !linkedCluster ? clusterUnderCard(board, single) : null; // resting on a cluster it is not linked to
   const mmActiveRef = useRef(false);
   const mindMaps = board.mindMaps || NO_MAPS;
   const isEmpty = !board.cards.length && !board.clusters.length && !mindMaps.length;
@@ -1036,6 +1041,16 @@ export default function ThinkingBoard({
               <input autoFocus className="tb-tag-input" value={tagDraft} placeholder="#tag" aria-label="New tag" onChange={(event) => setTagDraft(event.target.value)}
                 onKeyDown={(event) => { event.stopPropagation(); if (event.key === "Enter") submitTag(); if (event.key === "Escape") setTagDraft(null); }} onBlur={submitTag} />
             )}
+            {linkedCluster && (
+              <button type="button" className="tb-tool-btn is-linked" aria-label={`Unlink from ${linkedCluster.title || "cluster"}`}
+                title={`Linked to “${linkedCluster.title || "Cluster"}”: it moves with the cluster. Click to unlink (the card stays where it is).`}
+                onClick={() => commit((b) => unlinkCards(b, [single.id]))}><Icon size={14}>{ICONS.unlink}</Icon>Unlink</button>
+            )}
+            {overCluster && (
+              <button type="button" className="tb-tool-btn" aria-label={`Link to ${overCluster.title || "cluster"}`}
+                title={`Link to “${overCluster.title || "Cluster"}” so they move together`}
+                onClick={() => commit((b) => linkCardsToCluster(b, [single.id], overCluster.id))}><Icon size={14}>{ICONS.link}</Icon>Link</button>
+            )}
             <button type="button" className="tb-tool-btn" aria-label="Duplicate card" title="Duplicate (Ctrl+D)" onClick={() => { const copy = duplicateCards(boardRef.current, [single.id]); commit(copy.board); setSelected(copy.cards.map((c) => c.id)); }}><Icon size={14}>{ICONS.copy}</Icon></button>
             <button type="button" className="tb-tool-btn" aria-label="Send to Todo" title="Send to Todo" onClick={sendToTodo}><Icon size={14}>{ICONS.todo}</Icon></button>
             <button type="button" className="tb-tool-btn is-danger" aria-label="Delete card" title="Delete (Del)" onClick={deleteSelection}><Icon size={14}>{ICONS.trash}</Icon></button>
@@ -1104,7 +1119,7 @@ export default function ThinkingBoard({
         <button type="button" className={`tb-dock-btn${tool === "pan" ? " is-on" : ""}`} aria-pressed={tool === "pan"} title="Pan (H) · or hold Space and drag" onClick={() => { setTool(tool === "pan" ? "select" : "pan"); setConnectFrom(null); }}><Icon>{ICONS.hand}</Icon><kbd>H</kbd></button>
         <button type="button" className="tb-dock-btn" title="New card (N)" onClick={newCardAtCenter}><Icon>{ICONS.card}</Icon><kbd>N</kbd></button>
         <button type="button" className="tb-dock-btn" title="New cluster (C)" onClick={newClusterAtCenter}><Icon>{ICONS.cluster}</Icon><kbd>C</kbd></button>
-        <button type="button" className={`tb-dock-btn${moveTogether ? " is-on" : ""}`} aria-pressed={moveTogether} title={moveTogether ? "Cards move with their wrapper (G). Hold Alt while dragging to move one alone." : "Cards and wrappers move separately (G). Hold Alt while dragging to move them together."} onClick={() => setMoveTogether((on) => !on)}><Icon>{ICONS.link}</Icon><kbd>G</kbd></button>
+        <button type="button" className={`tb-dock-btn${moveTogether ? " is-on" : ""}`} aria-pressed={moveTogether} title={moveTogether ? "Clusters carry their linked cards (G). Hold Alt while dragging a cluster to move only the frame." : "Clusters move without their cards (G). Hold Alt while dragging a cluster to carry its cards."} onClick={() => setMoveTogether((on) => !on)}><Icon>{ICONS.link}</Icon><kbd>G</kbd></button>
         <button type="button" className={`tb-dock-btn${tool === "connect" ? " is-on" : ""}`} aria-pressed={tool === "connect"} title="Connect cards (L)" onClick={() => setTool(tool === "connect" ? "select" : "connect")}><Icon>{ICONS.connect}</Icon><kbd>L</kbd></button>
         <span className="tb-dock-sep" aria-hidden="true" />
         <button type="button" className={`tb-dock-btn${drawerOpen ? " is-on" : ""}`} aria-pressed={drawerOpen} aria-label="Brain-dump scratchpad" title="Brain-dump scratchpad" onClick={() => setDrawerOpen(!drawerOpen)}>
