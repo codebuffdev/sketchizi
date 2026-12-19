@@ -511,6 +511,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   useEffect(() => {
     const handleEscapeToPrimaryDock = (event) => {
       if (event.key !== "Escape") return;
+      if (document.querySelector(".app.is-thinking-active")) return; // the Thinking Board handles its own Escape
       if (document.querySelector(".app.is-zen-mode") && !document.querySelector(".sketchizi-tool-sidebar.is-expanded")) return;
       if (document.querySelector('.auth-account-trigger[aria-expanded="true"]')) return;
       const target = event.target;

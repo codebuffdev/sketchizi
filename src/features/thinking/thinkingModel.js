@@ -17,6 +17,7 @@
 
 import { createMindMap, findMapContaining, addChild, mindMapBounds, normalizeMindMaps, starterMapFrame, thoughtToNodeInput } from "./mindmap/mindMapModel.ts";
 import { mindMapsToMarkdown } from "./mindmap/mindMapMarkdown.ts";
+import { normalizeStrokes, normalizeTexts, sketchRects } from "./sketchLayer.js";
 
 export const SCHEMA_VERSION = 1;
 
@@ -97,6 +98,8 @@ export function createBoard({ title = "Untitled board", now = Date.now() } = {})
     clusters: [],
     scratchpad: [],
     mindMaps: [],
+    strokes: [],
+    texts: [],
     viewport: { panX: 0, panY: 0, zoom: 1 },
     createdAt: isoNow(now),
     updatedAt: isoNow(now),
@@ -157,6 +160,8 @@ export function normalizeBoard(raw, now = Date.now()) {
     clusters,
     scratchpad,
     mindMaps: normalizeMindMaps(raw.mindMaps),
+    strokes: normalizeStrokes(raw.strokes, now),
+    texts: normalizeTexts(raw.texts, now),
     viewport: { panX: finite(viewport.panX, 0), panY: finite(viewport.panY, 0), zoom: clamp(finite(viewport.zoom, 1), MIN_ZOOM, MAX_ZOOM) },
     createdAt: typeof raw.createdAt === "string" ? raw.createdAt : isoNow(now),
     updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : isoNow(now),
@@ -189,6 +194,7 @@ export function contentBounds(board) {
     ...board.cards.map((card) => ({ x: card.x, y: card.y, w: card.width, h: card.height })),
     ...board.clusters.map((cluster) => ({ x: cluster.x, y: cluster.y, w: cluster.width, h: cluster.height })),
     ...(board.mindMaps || []).map((map) => { const b = mindMapBounds(map); return { x: b.x, y: b.y, w: b.width, h: b.height }; }),
+    ...sketchRects(board),
   ];
   if (!rects.length) return null;
   const minX = Math.min(...rects.map((r) => r.x));

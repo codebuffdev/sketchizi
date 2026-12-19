@@ -103,7 +103,8 @@
     "test:responsive:discover": "node tests/responsive/scripts/discover-breakpoints.mjs",
     "test:responsive:contract": "node --test tests/responsive-qa-suite.test.js",
     "postbuild": "node scripts/generate-community-seo-pages.mjs",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "test:thinking": "node --test tests/thinking-board-model.test.js tests/thinking-frameworks.test.js tests/thinking-mindmap.test.js tests/thinking-sketch-layer.test.js"
   },
   "dependencies": {
     "@excalidraw/common": "0.18.0-c0ad61c",

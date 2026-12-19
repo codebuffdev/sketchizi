@@ -13,8 +13,14 @@ import MindMapLayer, { MM_KEYS } from "./mindmap/MindMapLayer.tsx";
 import TopActionBar from "./TopActionBar.jsx";
 import FrameworkGalleryModal from "./FrameworkGalleryModal.jsx";
 import ExportPreviewModal from "./ExportPreviewModal.jsx";
+import {
+  HIGHLIGHTER_COLORS, INK_COLORS, INK_WIDTHS, STICKY_SIZE, addStroke, addText, deleteSketchItems, duplicateSketchItems, eraseStrokesAt,
+  isSketchId, isTextId, moveSketchItems, pruneEmptyText, sketchItemsInRect, stickyToCardInput, updateText,
+} from "./sketchLayer.js";
+import { InkLayer, SketchOptionsBar, SketchText, SketchTextToolbar } from "./SketchItems.jsx";
 import "./thinking.css";
 import "./thinking-frameworks.css";
+import "./sketch-layer.css";
 
 const SAVE_DEBOUNCE_MS = 400;
 const LINK_DRAG_THRESHOLD = 24;
@@ -59,7 +65,16 @@ const ICONS = {
   close: <path d="m6 6 12 12M18 6 6 18" />,
   frame: <><rect x="3.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" /><path d="M10.5 7h3a2 2 0 0 1 2 2v4.5" /></>,
   export: <><path d="M12 15V4M8 8l4-4 4 4" /><path d="M5 14v4.5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5V14" /></>,
+  pen: <><path d="M12 20h9" /><path d="M16.4 3.6a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></>,
+  highlighter: <><path d="m9 11-6 6v3h9l3-3" /><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4" /></>,
+  eraser: <><path d="m7 21-4.3-4.3a1 1 0 0 1 0-1.4l9.6-9.6a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L11 21" /><path d="M22 21H7M5 11l9 9" /></>,
+  text: <><path d="M4 7V5h16v2" /><path d="M9 19h6M12 5v14" /></>,
+  sticky: <><path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5Z" /><path d="M15 3v5a1 1 0 0 0 1 1h5" /></>,
 };
+
+// Tools that draw or place things: while one is active a capture layer sits over the board and takes every press.
+const SKETCH_TOOLS = new Set(["pen", "highlighter", "eraser", "text", "sticky"]);
+const ERASER_RADIUS = 10; // screen px
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Card
@@ -219,6 +234,17 @@ export default function ThinkingBoard({
   const [selectedEdge, setSelectedEdge] = useState(null);
   const [editing, setEditing] = useState(null); // { id, field }
   const [tool, setTool] = useState("select");
+  const isSketchTool = SKETCH_TOOLS.has(tool);
+  // Remembered per brush, like a real pencil case: switching to the highlighter and back keeps the pen as it was.
+  const [ink, setInk] = useState({ pen: { color: INK_COLORS[0], width: INK_WIDTHS.pen[1] }, highlighter: { color: HIGHLIGHTER_COLORS[0], width: INK_WIDTHS.highlighter[1] } });
+  const inkRef = useRef(ink);
+  inkRef.current = ink;
+  const [stickyColor, setStickyColor] = useState("yellow");
+  const [textSize, setTextSize] = useState("m");
+  const [textFont, setTextFont] = useState("sans");
+  const [liveStroke, setLiveStroke] = useState(null); // { kind, color, width, points } while the pointer is down
+  const [eraserAt, setEraserAt] = useState(null); // screen-space eraser ring
+  const [textEditing, setTextEditing] = useState(null); // id of the text / sticky being typed into
   const [connectFrom, setConnectFrom] = useState(null);
   const [link, setLink] = useState(null); // live connector being dragged from a handle
   const [edgeMenu, setEdgeMenu] = useState(null);
@@ -465,8 +491,8 @@ export default function ThinkingBoard({
     if (selectedEdge) { commit((b) => deleteEdge(b, selectedEdge)); setSelectedEdge(null); return; }
     const ids = selectedRef.current;
     if (!ids.length) return;
-    commit((b) => deleteCards(b, ids));
-    setSelected([]); setEditing(null);
+    commit((b) => deleteSketchItems(deleteCards(b, ids), ids));
+    setSelected([]); setEditing(null); setTextEditing(null);
   }, [commit, selectedEdge, setSelected]);
 
   const sendToTodo = useCallback(() => {
@@ -528,14 +554,14 @@ export default function ThinkingBoard({
     // ---- stage ----
     stagePointerDown(event) {
       if (event.button !== 0 && event.button !== 1) return;
-      if (event.target.closest("[data-card], [data-mm-node], .tb-cluster-head, .tb-cluster-resize, .tb-edge-hit, .tb-edge-label, .tb-toolbar, .tb-menu")) return;
+      if (event.target.closest("[data-card], [data-mm-node], [data-tbtext], .tb-ink-hit, .tb-cluster-head, .tb-cluster-resize, .tb-edge-hit, .tb-edge-label, .tb-toolbar, .tb-menu, .tb-sketch-options")) return;
       setMenu(null); setEdgeMenu(null); setTagDraft(null);
       // Stop the browser from starting a text selection (which highlights the whole canvas) while dragging on empty space.
       if (event.button === 1) event.preventDefault();
       window.getSelection?.()?.removeAllRanges();
       const panMode = event.button === 1 || tool === "pan" || spaceRef.current;
       const clearAll = () => {
-        setSelected([]); setSelectedEdge(null); setEditing(null); setConnectFrom(null); setMmSel(null); setMmEditing(null);
+        setSelected([]); setSelectedEdge(null); setEditing(null); setTextEditing(null); setConnectFrom(null); setMmSel(null); setMmEditing(null);
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       };
       if (!panMode) {
@@ -553,7 +579,8 @@ export default function ThinkingBoard({
             const left = Math.min(a.x, b.x); const right = Math.max(a.x, b.x); const top = Math.min(a.y, b.y); const bottom = Math.max(a.y, b.y);
             const hits = boardRef.current.cards
               .filter((card) => card.x < right && card.x + card.width > left && card.y < bottom && card.y + card.height > top)
-              .map((card) => card.id);
+              .map((card) => card.id)
+              .concat(sketchItemsInRect(boardRef.current, { left, right, top, bottom }));
             const next = Array.from(new Set([...base, ...hits]));
             const prev = selectedRef.current;
             if (next.length !== prev.length || next.some((id, i) => id !== prev[i])) setSelected(next);
@@ -581,7 +608,8 @@ export default function ThinkingBoard({
       });
     },
     stageDoubleClick(event) {
-      if (event.target.closest("[data-card], [data-mm-node], .tb-cluster-head, .tb-edge-hit, .tb-edge-label, .tb-toolbar, .tb-menu")) return;
+      if (SKETCH_TOOLS.has(tool)) return;
+      if (event.target.closest("[data-card], [data-mm-node], [data-tbtext], .tb-ink-hit, .tb-cluster-head, .tb-edge-hit, .tb-edge-label, .tb-toolbar, .tb-menu, .tb-sketch-options")) return;
       const p = stagePoint(event.clientX, event.clientY);
       createCardAt(p.x - 130, p.y - 24);
     },
@@ -592,6 +620,137 @@ export default function ThinkingBoard({
       const p = stagePoint(event.clientX, event.clientY);
       const dropped = dropScratch(boardRef.current, id, p.x - 130, p.y - 24);
       if (dropped.card) { commit(dropped.board); setSelected([dropped.card.id]); }
+    },
+
+    // ---- sketch layer: ink, eraser, text and sticky placement ----
+    sketchPointerDown(event) {
+      // Space or middle button still pans while a drawing tool is active.
+      if (event.button === 1 || spaceRef.current) { handlers.stagePointerDown(event); return; }
+      if (event.button !== 0) return;
+      event.preventDefault(); event.stopPropagation();
+      setMenu(null); setEdgeMenu(null); setTagDraft(null); setEditing(null); setSelectedEdge(null);
+      window.getSelection?.()?.removeAllRanges();
+      const p = stagePoint(event.clientX, event.clientY);
+
+      if (tool === "pen" || tool === "highlighter") {
+        const style = inkRef.current[tool];
+        const live = { kind: tool, color: style.color, width: style.width, points: [[p.x, p.y]] };
+        const minStep = 0.75 / viewRef.current.zoom;
+        let frame = 0;
+        setSelected([]);
+        setLiveStroke({ ...live, points: live.points.slice() });
+        const push = (e) => {
+          const samples = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
+          for (const sample of samples.length ? samples : [e]) {
+            const q = stagePoint(sample.clientX, sample.clientY);
+            const last = live.points[live.points.length - 1];
+            if (Math.hypot(q.x - last[0], q.y - last[1]) >= minStep) live.points.push([q.x, q.y]);
+          }
+          if (!frame) frame = window.requestAnimationFrame(() => { frame = 0; setLiveStroke({ ...live, points: live.points.slice() }); });
+        };
+        trackPointer(event, {
+          move: push,
+          up: () => {
+            window.cancelAnimationFrame(frame);
+            setLiveStroke(null);
+            const result = addStroke(boardRef.current, live);
+            if (result.stroke) commit(result.board);
+          },
+        });
+        return;
+      }
+
+      if (tool === "eraser") {
+        const stageRect = stageRef.current.getBoundingClientRect();
+        beginGesture();
+        const eraseAt = (clientX, clientY) => {
+          const q = stagePoint(clientX, clientY);
+          const next = eraseStrokesAt(boardRef.current, q.x, q.y, ERASER_RADIUS / viewRef.current.zoom);
+          if (next !== boardRef.current) setBoard(next);
+          setEraserAt({ x: clientX - stageRect.left, y: clientY - stageRect.top });
+        };
+        eraseAt(event.clientX, event.clientY);
+        trackPointer(event, {
+          move: (e) => {
+            const samples = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
+            for (const sample of samples.length ? samples : [e]) eraseAt(sample.clientX, sample.clientY);
+          },
+          up: () => { endGesture(); setEraserAt(null); },
+        });
+        return;
+      }
+
+      if (tool === "text" || tool === "sticky") {
+        const sticky = tool === "sticky";
+        const created = addText(boardRef.current, sticky
+          ? { style: "sticky", x: p.x - STICKY_SIZE / 2, y: p.y - STICKY_SIZE / 2, color: stickyColor }
+          : { style: "text", x: p.x, y: p.y - 14, size: textSize, font: textFont });
+        if (!created.text) { flash("This board has reached its text limit."); return; }
+        commit(created.board);
+        setTool("select");
+        setSelected([created.text.id]);
+        setTextEditing(created.text.id);
+      }
+    },
+    sketchPointerMove(event) {
+      if (tool !== "eraser") return;
+      const rect = stageRef.current.getBoundingClientRect();
+      setEraserAt({ x: event.clientX - rect.left, y: event.clientY - rect.top });
+    },
+    /** Select and drag for strokes, texts and stickies (mixed selections with cards move together). */
+    sketchItemPointerDown(event, id) {
+      if (event.button !== 0) return;
+      event.stopPropagation();
+      setMenu(null); setEdgeMenu(null); setTagDraft(null); setEditing(null); setSelectedEdge(null);
+      if (textEditing && textEditing !== id) setTextEditing(null);
+      let ids = selectedRef.current;
+      if (event.shiftKey) ids = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
+      else if (!ids.includes(id)) ids = [id];
+      setSelected(ids);
+      if (!ids.includes(id)) return;
+      const drag = { x: event.clientX, y: event.clientY, moved: false };
+      trackPointer(event, {
+        move: (e) => {
+          const dxs = e.clientX - drag.x; const dys = e.clientY - drag.y;
+          if (!drag.moved) {
+            if (Math.hypot(dxs, dys) < 3) return;
+            drag.moved = true; beginGesture(); setDragging(true);
+          }
+          const zoom = viewRef.current.zoom;
+          setBoard(moveSketchItems(moveCards(boardRef.current, ids, dxs / zoom, dys / zoom), ids, dxs / zoom, dys / zoom));
+          drag.x = e.clientX; drag.y = e.clientY;
+        },
+        up: () => { if (drag.moved) { setBoard(assignClusters(boardRef.current, ids)); endGesture(); setDragging(false); } },
+      });
+    },
+    textPointerDown(event, id) { handlers.sketchItemPointerDown(event, id); },
+    editText(id) { setSelected([id]); setTextEditing(id); },
+    patchText(id, patch) { setBoard(updateText(boardRef.current, id, patch)); },
+    endTextEdit(id) {
+      editDepthRef.current = Math.max(0, editDepthRef.current - 1);
+      // An empty text label disappears when you click away (folded into the same undo step as its creation).
+      const pruned = pruneEmptyText(boardRef.current, id);
+      if (pruned !== boardRef.current) { setBoard(pruned); setSelected(selectedRef.current.filter((x) => x !== id)); }
+      window.setTimeout(() => { if (editDepthRef.current === 0) endGesture(); }, 0);
+      setTextEditing((current) => (current === id ? null : current));
+    },
+    measureText(id, width, height) {
+      const item = (boardRef.current.texts || []).find((t) => t.id === id);
+      if (!item || (Math.abs(item.width - width) <= 1 && Math.abs(item.height - height) <= 1)) return;
+      const next = updateText(boardRef.current, id, { width, height });
+      boardRef.current = next; setBoardState(next); // layout, not an edit: no undo step, no save churn
+    },
+    nextSticky(id, direction) {
+      const item = (boardRef.current.texts || []).find((t) => t.id === id);
+      if (!item) return;
+      const gap = 16;
+      const at = direction === "below" ? { x: item.x, y: item.y + item.height + gap } : { x: item.x + item.width + gap, y: item.y };
+      const created = addText(boardRef.current, { style: "sticky", color: item.color, ...at });
+      if (!created.text) return;
+      setBoard(created.board); // same gesture as the sticky being typed in: one undo step for the burst
+      setSelected([created.text.id]);
+      setTextEditing(created.text.id);
+      revealRect({ x: at.x, y: at.y, width: item.width, height: item.height });
     },
 
     // ---- cards ----
@@ -606,6 +765,7 @@ export default function ThinkingBoard({
       else if (!ids.includes(id)) ids = [id];
       setSelected(ids); setSelectedEdge(null);
       if (editing && editing.id !== id) setEditing(null);
+      setTextEditing(null);
       if (!ids.includes(id)) return;
       // A card moves on its own so it can be dragged out of (or into) a cluster. Alt carries the whole cluster with it.
       const carryWrapper = event.altKey;
@@ -618,7 +778,7 @@ export default function ThinkingBoard({
             drag.moved = true; beginGesture(); setDragging(true);
           }
           const zoom = viewRef.current.zoom;
-          setBoard((carryWrapper ? moveCardsWithWrappers : moveCards)(boardRef.current, drag.ids, dxs / zoom, dys / zoom));
+          setBoard(moveSketchItems((carryWrapper ? moveCardsWithWrappers : moveCards)(boardRef.current, drag.ids, dxs / zoom, dys / zoom), drag.ids, dxs / zoom, dys / zoom));
           drag.x = e.clientX; drag.y = e.clientY;
         },
         up: () => {
@@ -767,6 +927,15 @@ export default function ThinkingBoard({
   // ---- keyboard (capture phase so hidden-canvas shortcuts and app-level handlers never see board keys) ----
   const keyState = useRef({});
   keyState.current = { active, tool, selectedEdge, editing, modal };
+  const switchTool = useCallback((next) => {
+    setConnectFrom(null); setEditing(null); setTextEditing(null);
+    if (SKETCH_TOOLS.has(next)) { setSelected([]); setSelectedEdge(null); setMmSel(null); }
+    setTool((current) => {
+      // P toggles between pen and highlighter once a brush is in hand; every other key toggles back to Select.
+      if (next === "pen" && (current === "pen" || current === "highlighter")) return current === "pen" ? "highlighter" : "pen";
+      return current === next ? "select" : next;
+    });
+  }, []);
   useEffect(() => {
     const onKey = (event) => {
       const state = keyState.current;
@@ -780,7 +949,7 @@ export default function ThinkingBoard({
       if (event.key === "Escape") {
         if (state.modal) { own(() => setModal(null)); return; } // works even from inside the modal's search or checkboxes
         if (typing) return;
-        if (state.tool === "connect" || connectFromRef.current) { own(() => { setConnectFrom(null); setTool("select"); }); return; }
+        if (state.tool === "connect" || connectFromRef.current || SKETCH_TOOLS.has(state.tool)) { own(() => { setConnectFrom(null); setTool("select"); setEraserAt(null); }); return; }
         own(() => {
           setSelected([]); setSelectedEdge(null); setEdgeMenu(null); setMenu(null); setTagDraft(null); setMmSel(null); setMmEditing(null);
           // Release keyboard focus from a mind map node so Tab moves on instead of growing the map.
@@ -801,11 +970,22 @@ export default function ThinkingBoard({
       if (target instanceof Element && target.closest("[data-mm-node]")) return;
       // While a mind map node is selected the layer owns Tab / Enter / Delete / Space / arrows, wherever focus happens to be.
       if (mmActiveRef.current && !mod && MM_KEYS.has(event.key)) return;
-      if (mod && key === "d") return own(() => { if (selectedRef.current.length) { const copy = duplicateCards(boardRef.current, selectedRef.current); commit(copy.board); setSelected(copy.cards.map((c) => c.id)); } });
-      if (mod && key === "a") return own(() => setSelected(boardRef.current.cards.map((c) => c.id)));
+      if (mod && key === "d") return own(() => {
+        if (!selectedRef.current.length) return;
+        const copy = duplicateCards(boardRef.current, selectedRef.current);
+        const sketchCopy = duplicateSketchItems(copy.board, selectedRef.current);
+        commit(sketchCopy.board); setSelected([...copy.cards.map((c) => c.id), ...sketchCopy.ids]);
+      });
+      if (mod && key === "a") return own(() => setSelected([
+        ...boardRef.current.cards.map((c) => c.id), ...(boardRef.current.strokes || []).map((s) => s.id), ...(boardRef.current.texts || []).map((t) => t.id),
+      ]));
       if (mod || event.altKey) return;
       if (!event.shiftKey && key === "b") return own(() => setDrawerOpen((open) => !open));
       if (event.key === "Delete" || event.key === "Backspace") return own(deleteSelection);
+      if (event.key === "Enter" && selectedRef.current.length === 1 && isTextId(selectedRef.current[0])) {
+        return own(() => setTextEditing(selectedRef.current[0]));
+      }
+      if ((event.key === "Tab" || event.key === "Enter" || event.key === "F2") && selectedRef.current.length === 1 && isSketchId(selectedRef.current[0])) return;
       if (event.key === "Tab" && selectedRef.current.length === 1) {
         return own(() => {
           const result = spawnChild(boardRef.current, selectedRef.current[0]);
@@ -836,6 +1016,10 @@ export default function ThinkingBoard({
       if (key === "n") return own(newCardAtCenter);
       if (key === "c") return own(newClusterAtCenter);
       if (key === "l") return own(() => setTool((t) => { setConnectFrom(null); return t === "connect" ? "select" : "connect"; }));
+      if (key === "p") return own(() => switchTool("pen"));
+      if (key === "e") return own(() => switchTool("eraser"));
+      if (key === "t") return own(() => switchTool("text"));
+      if (key === "s") return own(() => switchTool("sticky"));
     };
     const onKeyUp = (event) => { if (event.code === "Space" && spaceRef.current) { spaceRef.current = false; setSpaceHeld(false); } };
     const onBlur = () => { if (spaceRef.current) { spaceRef.current = false; setSpaceHeld(false); } };
@@ -843,11 +1027,11 @@ export default function ThinkingBoard({
     window.addEventListener("keyup", onKeyUp, true);
     window.addEventListener("blur", onBlur);
     return () => { window.removeEventListener("keydown", onKey, true); window.removeEventListener("keyup", onKeyUp, true); window.removeEventListener("blur", onBlur); };
-  }, [commit, deleteSelection, doRedo, doUndo, fit, newCardAtCenter, newClusterAtCenter, setSelected]);
+  }, [commit, deleteSelection, doRedo, doUndo, fit, newCardAtCenter, newClusterAtCenter, setSelected, switchTool]);
   const connectFromRef = useRef(null);
   connectFromRef.current = connectFrom;
 
-  useEffect(() => { if (tool !== "connect") setConnectFrom(null); }, [tool]);
+  useEffect(() => { if (tool !== "connect") setConnectFrom(null); if (tool !== "eraser") setEraserAt(null); }, [tool]);
 
   // ---- derived ----
   const cardsById = useMemo(() => new Map(board.cards.map((card) => [card.id, card])), [board.cards]);
@@ -875,7 +1059,17 @@ export default function ThinkingBoard({
   const overCluster = single && !linkedCluster ? clusterUnderCard(board, single) : null; // resting on a cluster it is not linked to
   const mmActiveRef = useRef(false);
   const mindMaps = board.mindMaps || NO_MAPS;
-  const isEmpty = !board.cards.length && !board.clusters.length && !mindMaps.length;
+  const strokes = board.strokes || NO_MAPS;
+  const texts = board.texts || NO_MAPS;
+  const isEmpty = !board.cards.length && !board.clusters.length && !mindMaps.length && !strokes.length && !texts.length;
+  const singleText = selected.length === 1 && !dragging && !textEditing && !isSketchTool && isTextId(selected[0]) ? texts.find((t) => t.id === selected[0]) || null : null;
+  const textToolbarPos = singleText ? worldToScreen(view, singleText.x + singleText.width / 2, singleText.y) : null;
+  const makeCardFromText = () => {
+    if (!singleText) return;
+    const created = addCard(deleteSketchItems(boardRef.current, [singleText.id]), { ...stickyToCardInput(singleText), avoidOverlap: false });
+    commit(created.board); setSelected([created.card.id]);
+    flash("Turned into a card. Press 1-4 to change its type.");
+  };
   // A selection can outlive its node (undo, delete elsewhere): only hand the layer ids that still exist.
   const mmSelectedId = useMemo(() => (mmSel && mindMaps.some((m) => m.nodes.some((n) => n.id === mmSel)) ? mmSel : null), [mmSel, mindMaps]);
   mmActiveRef.current = Boolean(mmSelectedId && !mmEditing);
@@ -931,6 +1125,7 @@ export default function ThinkingBoard({
   const menuPos = menuEdge ? worldToScreen(view, menuEdge.geometry.mid.x, menuEdge.geometry.mid.y) : null;
 
   const showHint = tool === "connect" || link;
+  const sketchHint = { pen: "Drawing · P switches to the highlighter · Esc to finish", highlighter: "Highlighting · P switches to the pen · Esc to finish", eraser: "Erasing ink · Esc to finish", text: "Click to place text", sticky: "Click to drop a sticky" }[tool];
 
   return (
     <div className={`tb-root ${isDarkTheme ? "is-dark" : "is-light"}`} data-testid="thinking-board" aria-label="Thinking Board">
@@ -950,7 +1145,7 @@ export default function ThinkingBoard({
       {/* stage */}
       <div
         ref={stageRef}
-        className={`tb-stage${panning ? " is-panning" : ""}${tool === "connect" ? " is-connecting" : ""}${tool === "pan" || spaceHeld ? " is-hand" : ""}${marquee ? " is-marquee" : ""}`}
+        className={`tb-stage${panning ? " is-panning" : ""}${tool === "connect" ? " is-connecting" : ""}${tool === "pan" || spaceHeld ? " is-hand" : ""}${marquee ? " is-marquee" : ""}${isSketchTool ? ` is-sketching is-tool-${tool}` : ""}`}
         style={{
           backgroundSize: `${24 * view.zoom}px ${24 * view.zoom}px`,
           backgroundPosition: `${view.panX}px ${view.panY}px`,
@@ -1004,6 +1199,17 @@ export default function ThinkingBoard({
             />
           ))}
 
+          <InkLayer kind="highlighter" strokes={strokes} live={liveStroke} selectedIds={selected} interactive={tool === "select"} isDark={isDarkTheme}
+            onStrokePointerDown={actions.sketchItemPointerDown} />
+
+          {texts.map((item) => (
+            <SketchText key={item.id} item={item} actions={actions} interactive={!isSketchTool}
+              selected={selected.includes(item.id)} editing={textEditing === item.id} />
+          ))}
+
+          <InkLayer kind="pen" strokes={strokes} live={liveStroke} selectedIds={selected} interactive={tool === "select"} isDark={isDarkTheme}
+            onStrokePointerDown={actions.sketchItemPointerDown} />
+
           {edgeGeoms.map(({ edge, geometry }) => (
             <button
               key={edge.id} type="button"
@@ -1017,6 +1223,21 @@ export default function ThinkingBoard({
             >{edge.label}</button>
           ))}
         </div>
+
+        {isSketchTool && (
+          <div className="tb-sketch-capture" aria-hidden="true"
+            onPointerDown={actions.sketchPointerDown} onPointerMove={actions.sketchPointerMove} onPointerLeave={() => { if (tool === "eraser") setEraserAt(null); }} />
+        )}
+        {eraserAt && <div className="tb-eraser-ring" aria-hidden="true" style={{ left: eraserAt.x, top: eraserAt.y, width: ERASER_RADIUS * 2, height: ERASER_RADIUS * 2 }} />}
+
+        {singleText && textToolbarPos && (
+          <SketchTextToolbar item={singleText} pos={textToolbarPos} Icon={Icon} icons={ICONS}
+            onColor={(color) => commit((b) => updateText(b, singleText.id, { color }))}
+            onSize={(size) => commit((b) => updateText(b, singleText.id, { size }))}
+            onFont={(font) => commit((b) => updateText(b, singleText.id, { font }))}
+            onMakeCard={makeCardFromText}
+            onDelete={deleteSelection} />
+        )}
 
         {marquee && <div className="tb-marquee" aria-hidden="true" style={{ left: Math.min(marquee.x0, marquee.x1), top: Math.min(marquee.y0, marquee.y1), width: Math.abs(marquee.x1 - marquee.x0), height: Math.abs(marquee.y1 - marquee.y0) }} />}
 
@@ -1072,7 +1293,7 @@ export default function ThinkingBoard({
           </div>
         )}
 
-        {isEmpty && !dismissedEmpty && (
+        {isEmpty && !dismissedEmpty && !isSketchTool && (
           <div className="tb-empty">
             <h2>Start with a messy thought</h2>
             <p>Double-click anywhere to add a card, or dump raw ideas into the scratchpad and sort them later.</p>
@@ -1091,6 +1312,7 @@ export default function ThinkingBoard({
             {link ? "Release on a card to connect, or on empty canvas to add a connected card" : connectFrom ? "Now click the card to connect to" : "Click a card to start a connector. Esc to stop."}
           </div>
         )}
+        {sketchHint && !showHint && <div className="tb-hint" role="status">{sketchHint}</div>}
         {notice && <div className="tb-toast" role="status">{notice}</div>}
       </div>
 
@@ -1113,6 +1335,19 @@ export default function ThinkingBoard({
         )}
       </div>
 
+      {isSketchTool && (
+        <SketchOptionsBar
+          tool={tool} isDark={isDarkTheme} ink={ink}
+          onInk={(kind, patch) => {
+            if (kind === "tool") { setTool(patch); return; }
+            setInk((current) => ({ ...current, [kind]: { ...current[kind], ...patch } }));
+          }}
+          stickyColor={stickyColor} onStickyColor={setStickyColor}
+          textSize={textSize} onTextSize={setTextSize}
+          textFont={textFont} onTextFont={setTextFont}
+        />
+      )}
+
       {/* tool dock (bottom-centre) */}
       <div className="tb-dock" role="toolbar" aria-label="Board tools">
         <button type="button" className={`tb-dock-btn${tool === "select" ? " is-on" : ""}`} aria-pressed={tool === "select"} title="Select (V) · drag empty space to box-select" onClick={() => { setTool("select"); setConnectFrom(null); }}><Icon>{ICONS.select}</Icon><kbd>V</kbd></button>
@@ -1121,6 +1356,15 @@ export default function ThinkingBoard({
         <button type="button" className="tb-dock-btn" title="New cluster (C)" onClick={newClusterAtCenter}><Icon>{ICONS.cluster}</Icon><kbd>C</kbd></button>
         <button type="button" className={`tb-dock-btn${moveTogether ? " is-on" : ""}`} aria-pressed={moveTogether} title={moveTogether ? "Clusters carry their linked cards (G). Hold Alt while dragging a cluster to move only the frame." : "Clusters move without their cards (G). Hold Alt while dragging a cluster to carry its cards."} onClick={() => setMoveTogether((on) => !on)}><Icon>{ICONS.link}</Icon><kbd>G</kbd></button>
         <button type="button" className={`tb-dock-btn${tool === "connect" ? " is-on" : ""}`} aria-pressed={tool === "connect"} title="Connect cards (L)" onClick={() => setTool(tool === "connect" ? "select" : "connect")}><Icon>{ICONS.connect}</Icon><kbd>L</kbd></button>
+        <span className="tb-dock-sep" aria-hidden="true" />
+        <button type="button" className={`tb-dock-btn${tool === "pen" || tool === "highlighter" ? " is-on" : ""}`} aria-pressed={tool === "pen" || tool === "highlighter"}
+          title={tool === "highlighter" ? "Highlighter (P switches to the pen)" : "Pen (P) · press P again for the highlighter"} onClick={() => switchTool("pen")}>
+          <Icon>{tool === "highlighter" ? ICONS.highlighter : ICONS.pen}</Icon><kbd>P</kbd>
+          {(tool === "pen" || tool === "highlighter") && <i className="tb-dock-ink" style={{ background: ink[tool].color }} aria-hidden="true" />}
+        </button>
+        <button type="button" className={`tb-dock-btn${tool === "eraser" ? " is-on" : ""}`} aria-pressed={tool === "eraser"} title="Eraser (E) · removes ink strokes" onClick={() => switchTool("eraser")}><Icon>{ICONS.eraser}</Icon><kbd>E</kbd></button>
+        <button type="button" className={`tb-dock-btn${tool === "text" ? " is-on" : ""}`} aria-pressed={tool === "text"} title="Text (T) · click anywhere to write" onClick={() => switchTool("text")}><Icon>{ICONS.text}</Icon><kbd>T</kbd></button>
+        <button type="button" className={`tb-dock-btn${tool === "sticky" ? " is-on" : ""}`} aria-pressed={tool === "sticky"} title="Sticky note (S) · Tab inside one adds the next" onClick={() => switchTool("sticky")}><Icon>{ICONS.sticky}</Icon><kbd>S</kbd></button>
         <span className="tb-dock-sep" aria-hidden="true" />
         <button type="button" className={`tb-dock-btn${drawerOpen ? " is-on" : ""}`} aria-pressed={drawerOpen} aria-label="Brain-dump scratchpad" title="Brain-dump scratchpad" onClick={() => setDrawerOpen(!drawerOpen)}>
           <Icon>{ICONS.drawer}</Icon>{board.scratchpad.length > 0 && <b className="tb-badge">{board.scratchpad.length}</b>}

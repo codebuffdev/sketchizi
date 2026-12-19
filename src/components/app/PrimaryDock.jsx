@@ -438,7 +438,8 @@ export default function PrimaryDock({
         platform,
         canEdit: shortcutRef.current.canEdit,
         isEditingCanvasText: () => Boolean(apiRef.current?.getAppState?.()?.editingTextElement),
-        isBlocked: () => Boolean(document.querySelector(".startup-canvas-chooser, .design-studio-screen")),
+        // The Thinking Board owns its own single-key tools (V H N C G L P E T S); the hidden canvas dock must not eat them.
+        isBlocked: () => Boolean(document.querySelector(".startup-canvas-chooser, .design-studio-screen, .app.is-thinking-active")),
       }),
       activate: (definition) => {
         // Plain V is Select; pressing it again while Select is already active toggles Lasso (and back).

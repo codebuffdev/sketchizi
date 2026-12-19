@@ -1,0 +1,88 @@
+/* Thinking Board sketch layer: ink, eraser, floating text, sticky notes, and the tool option bar. */
+
+/* ---- ink: pen strokes above cards so you can circle and annotate them; highlighter strokes underneath ---- */
+.tb-ink { position: absolute; left: 0; top: 0; z-index: 12; overflow: visible; pointer-events: none; }
+.tb-ink.is-highlighter-layer { z-index: 8; } /* under text (9) and cards (10) */
+.tb-ink-line { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.tb-ink-stroke.is-highlighter .tb-ink-line, .tb-ink-line.is-highlighter { opacity: 0.42; mix-blend-mode: normal; }
+.tb-root.is-light .tb-ink-stroke.is-highlighter .tb-ink-line, .tb-root.is-light .tb-ink-line.is-highlighter { mix-blend-mode: multiply; opacity: 0.55; }
+.tb-ink-hit { fill: none; stroke: transparent; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.tb-ink.is-interactive .tb-ink-hit { pointer-events: stroke; cursor: move; }
+.tb-ink-halo { fill: none; stroke: var(--tb-accent); stroke-opacity: 0.28; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---- capture layer while a sketch tool is active ---- */
+.tb-sketch-capture { position: absolute; inset: 0; z-index: 25; touch-action: none; }
+.is-tool-pen .tb-sketch-capture, .is-tool-highlighter .tb-sketch-capture { cursor: crosshair; }
+.is-tool-eraser .tb-sketch-capture { cursor: none; }
+.is-tool-text .tb-sketch-capture { cursor: text; }
+.is-tool-sticky .tb-sketch-capture { cursor: copy; }
+.tb-stage.is-hand .tb-sketch-capture { cursor: grab; }
+.tb-eraser-ring {
+  position: absolute; z-index: 26; transform: translate(-50%, -50%); border: 1.5px solid var(--tb-text); border-radius: 50%;
+  background: color-mix(in srgb, var(--tb-text) 10%, transparent); pointer-events: none;
+}
+
+/* ---- floating text ---- */
+.tb-sketch-text { position: absolute; z-index: 9; cursor: move; }
+.tb-sketch-text.is-inert { pointer-events: none; }
+.tb-sketch-text.is-text { min-width: 24px; max-width: 640px; padding: 2px 4px; border-radius: 6px; color: var(--tb-text); font-family: var(--tb-font); line-height: 1.3; }
+.tb-sketch-text.is-text.is-size-l { font-weight: 650; letter-spacing: -0.015em; }
+.tb-sketch-text.is-text.is-size-m { font-weight: 550; }
+.tb-sketch-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.tb-sketch-text.is-text .tb-sketch-body { width: max-content; max-width: 632px; }
+.tb-sketch-text.is-selected { outline: 1.5px solid var(--tb-accent); outline-offset: 2px; }
+.tb-sketch-text.is-editing { cursor: text; outline: 1.5px dashed color-mix(in srgb, var(--tb-accent) 70%, transparent); outline-offset: 2px; }
+.tb-sketch-input {
+  display: block; width: 100%; min-width: 180px; margin: 0; padding: 0; border: 0; outline: 0; resize: none; overflow: hidden;
+  background: transparent; color: inherit; font: inherit; line-height: inherit; letter-spacing: inherit;
+}
+.tb-sketch-text.is-text .tb-sketch-input { min-width: 220px; }
+
+/* ---- fonts (text and stickies): Sans or Kalam ---- */
+.tb-sketch-text.is-text.is-font-kalam { font-family: "Kalam", var(--tb-font); font-weight: 400; letter-spacing: 0; }
+.tb-sketch-text.is-text.is-font-kalam.is-size-l { font-weight: 700; }
+.tb-font-opt.is-font-kalam { font-family: "Kalam", var(--tb-font); font-size: 13px; }
+
+/* ---- sticky notes ---- */
+.tb-sketch-text.is-sticky {
+  box-sizing: border-box; padding: 14px 14px 18px; border-radius: 3px 3px 14px 3px;
+  background: var(--sticky, #fef08a); color: #1f2937; font: 17px/1.35 "Kalam", var(--tb-font);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.06), 0 8px 18px -8px rgba(0, 0, 0, 0.45);
+  transform: rotate(-0.6deg); transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.tb-sketch-text.is-sticky:nth-child(3n) { transform: rotate(0.7deg); }
+.tb-sketch-text.is-sticky.is-selected, .tb-sketch-text.is-sticky.is-editing { transform: none; box-shadow: 0 0 0 2px var(--tb-accent), 0 12px 24px -10px rgba(0, 0, 0, 0.5); outline: 0; }
+.tb-sketch-text.is-sticky.is-font-sans { font: 15px/1.4 var(--tb-font); }
+.tb-sketch-text.is-sticky .tb-sketch-body.is-empty { color: rgba(31, 41, 55, 0.4); }
+.tb-sketch-text.is-sticky .tb-sketch-input { min-width: 0; }
+.tb-sketch-text.is-sticky .tb-sketch-input::placeholder { color: rgba(31, 41, 55, 0.4); }
+
+/* ---- option bar (floats above the dock) ---- */
+.tb-sketch-options {
+  position: absolute; z-index: 41; left: 50%; bottom: 72px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 5px 8px;
+  border: 1px solid var(--tb-border-strong); border-radius: 12px; background: var(--tb-glass); backdrop-filter: blur(14px); box-shadow: var(--tb-shadow);
+  white-space: nowrap; max-width: calc(100% - 24px); overflow-x: auto;
+}
+.tb-sketch-tip { padding: 0 4px; color: var(--tb-text-2); font-size: 12px; }
+.tb-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--tb-surface-2); }
+.tb-seg button { height: 24px; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; color: var(--tb-text-2); font-size: 12px; }
+.tb-seg button:hover { color: var(--tb-text); }
+.tb-seg button.is-on { background: var(--tb-surface); color: var(--tb-text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
+.tb-swatch { width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: transparent; display: grid; place-items: center; flex: none; }
+.tb-swatch::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--sw); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18); }
+.tb-swatch.is-square::before { border-radius: 3px; }
+.tb-swatch:hover::before { transform: scale(1.12); }
+.tb-swatch.is-on::before { box-shadow: 0 0 0 2px var(--tb-surface), 0 0 0 3.5px var(--sw); }
+.tb-width { width: 26px; height: 24px; padding: 0 5px; border: 0; border-radius: 6px; background: transparent; display: grid; place-items: center; }
+.tb-width i { display: block; width: 100%; border-radius: 99px; background: var(--tb-text-2); }
+.tb-width:hover { background: var(--tb-surface-2); }
+.tb-width.is-on { background: color-mix(in srgb, var(--tb-accent) 16%, transparent); }
+.tb-width.is-on i { background: var(--tb-accent); }
+
+/* Current ink colour under the pen button. */
+.tb-dock-ink { position: absolute; left: 50%; bottom: 3px; width: 14px; height: 3px; margin-left: -10px; border-radius: 99px; }
+
+@media (max-width: 640px) {
+  .tb-sketch-tip { display: none; }
+  .tb-sketch-options { bottom: 66px; }
+}

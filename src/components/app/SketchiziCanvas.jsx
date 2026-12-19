@@ -163,6 +163,7 @@ export default function SketchiziCanvas({
     const handleSelectionShortcut = (event) => {
       if (event.key?.toLowerCase() !== "s" ||
         event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      if (document.querySelector(".app.is-thinking-active")) return; // S is the Thinking Board's sticky-note tool
       if (event.target instanceof Element &&
         event.target.closest("input, textarea, select, [contenteditable='true']")) return;
       if (textEditingRef.current) return;
