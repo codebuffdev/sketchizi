@@ -10,8 +10,8 @@ import { awsIcons } from "../src/awsArchitectureLibrary.js";
 
 const icon = (source, id, name, extra = {}) => ({ id, name, source, src: `/${source}/${id}.svg`, ...extra });
 
-test("sources: AWS and Kubernetes are specialized; every source carries attribution", () => {
-  assert.deepEqual([...SPECIALIZED_SOURCE_IDS].sort(), ["aws", "kubernetes"]);
+test("sources: AWS, Kubernetes and System Design are specialized; every source carries attribution", () => {
+  assert.deepEqual([...SPECIALIZED_SOURCE_IDS].sort(), ["aws", "kubernetes", "system-design"]);
   assert.ok(GENERAL_SOURCE_IDS.includes("eraser") && GENERAL_SOURCE_IDS.includes("sketch"));
   for (const id of [...GENERAL_SOURCE_IDS, ...SPECIALIZED_SOURCE_IDS]) {
     const source = getIconSource(id);
@@ -19,6 +19,8 @@ test("sources: AWS and Kubernetes are specialized; every source carries attribut
   }
   assert.deepEqual(allIconsSourceIds([]), [...GENERAL_SOURCE_IDS]);
   assert.deepEqual(allIconsSourceIds(["aws"]), [...GENERAL_SOURCE_IDS, "aws"]);
+  assert.ok(!GENERAL_SOURCE_IDS.includes("system-design"));
+  assert.ok(allIconsSourceIds(["system-design"]).includes("system-design"));
 });
 
 test("sources: legacy spellings map to one source id", () => {

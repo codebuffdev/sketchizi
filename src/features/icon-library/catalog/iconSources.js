@@ -59,7 +59,7 @@ export const ICON_SOURCE_DEFINITIONS = Object.freeze([
     id: "system-design",
     label: "System Design",
     shortLabel: "System Design",
-    kind: "general",
+    kind: "specialized",
     origin: "bundled",
     attribution: "Sketchizi system-design components",
     license: "Original Sketchizi artwork.",

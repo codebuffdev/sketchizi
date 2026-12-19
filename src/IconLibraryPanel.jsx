@@ -22,6 +22,8 @@ import SkIcon from "./ui/icons/SkIcon.jsx";
 
 const COLLECTION_STORAGE_KEY = "sketchizi:icon-library-collection:v1";
 const INCLUDE_STORAGE_KEY = "sketchizi:icon-library-include:v1";
+// Collections that stay out of All Icons until the person adds them with an "Include …" chip.
+const INCLUDABLE_SOURCES = ["aws", "kubernetes", "system-design"];
 const REMEMBERED_SOURCES = new Set(["all", "eraser", "aws", "kubernetes", "networking", "uml", "mindmaps", "sketch", "system-design"]);
 
 function readStored(key, fallback) {
@@ -119,10 +121,10 @@ export default function IconLibraryPanel({
   initialSource = "all",
 }) {
   const [activeSource, setActiveSource] = useState("all");
-  // Specialized collections (AWS, Kubernetes) stay out of All Icons unless the user includes them.
+  // Specialized collections (AWS, Kubernetes, System Design) stay out of All Icons unless the user includes them.
   const [includedSpecialized, setIncludedSpecialized] = useState(() => {
     const stored = readStored(INCLUDE_STORAGE_KEY, []);
-    return Array.isArray(stored) ? stored.filter((id) => id === "aws" || id === "kubernetes") : [];
+    return Array.isArray(stored) ? stored.filter((id) => INCLUDABLE_SOURCES.includes(id)) : [];
   });
   // Ranking runs on a deferred copy of the query so typing never waits on a large result set.
   const deferredSearch = useDeferredValue(search);
@@ -346,7 +348,7 @@ export default function IconLibraryPanel({
   const hiddenMatches = useMemo(() => {
     const query = deferredSearch.trim();
     if (activeSource !== "all" || !query) return [];
-    return ["aws", "kubernetes"]
+    return INCLUDABLE_SOURCES
       .filter((id) => !includedSpecialized.includes(id))
       .map((id) => ({ id, count: searchIcons(iconsBySource[id], query).length }))
       .filter((entry) => entry.count > 0);
@@ -638,7 +640,7 @@ export default function IconLibraryPanel({
         {activeSource === "all" && (
           <div className="sk-include-bar" role="group" aria-label="Collections searched by All icons">
             <span className="sk-include-label">Also search</span>
-            {["aws", "kubernetes"].map((id) => (
+            {INCLUDABLE_SOURCES.map((id) => (
               <button
                 key={id}
                 type="button"
