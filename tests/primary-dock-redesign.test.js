@@ -207,21 +207,20 @@ test("dock preferences round-trip, validate against the live slots, and survive 
 
 /* ------------------------------------------------------------------ wiring */
 
-test("PrimaryDock wires persistence, pinning (context menu + long press), the recents strip and variant icons", () => {
+test("PrimaryDock wires persistence, pinning (context menu + long press) and variant icons; there is no recent-tools strip", () => {
   const dock = read("../src/components/app/PrimaryDock.jsx");
   assert.match(dock, /loadDockPreferences\(\)/);
-  assert.match(dock, /saveDockPreferences\(\{ slotMemory, pins, recents \}\)/);
+  assert.match(dock, /saveDockPreferences\(\{ slotMemory, pins, recents: \[\] \}\)/);
   assert.match(dock, /onContextMenu=\{\(event\) => \{ event\.preventDefault\(\); togglePinChild\(child\); \}\}/);
   assert.match(dock, /onContextMenu=\{isPinnedSlot \?/);
   assert.match(dock, /LONG_PRESS_PIN_MS/);
   assert.match(dock, /longPressedIdRef\.current === child\.id/);
-  assert.match(dock, /sketchizi-tool-sidebar-recents/);
-  assert.match(dock, /visibleRecents\(\{ recents, pins, slotMemory/);
+  assert.doesNotMatch(dock, /sketchizi-tool-sidebar-recents/, "the recent-tools strip was removed from the dock");
   assert.match(dock, /selectedVariantId/);
   assert.match(dock, /role="status"/);
-  assert.match(dock, /setRecents\(\(list\) => pushRecent\(list, child\.id\)\)/);
+  assert.doesNotMatch(dock, /pushRecent|visibleRecents/);
   const css = read("../src/styles/ipad-radial-tool-wheel.css");
-  for (const selector of [".sketchizi-tool-sidebar-recents", ".sketchizi-tool-sidebar-recent", ".sketchizi-tool-sidebar-pin-note", ".sketchizi-tool-sidebar-button.is-pinned"]) {
+  for (const selector of [".sketchizi-tool-sidebar-pin-note", ".sketchizi-tool-sidebar-button.is-pinned"]) {
     assert.ok(css.includes(selector), `${selector} is styled`);
   }
 });

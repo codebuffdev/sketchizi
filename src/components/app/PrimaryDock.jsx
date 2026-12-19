@@ -10,7 +10,6 @@ import {
   findSlot,
   isGroupedSlot,
   isPersistentTool,
-  pushRecent,
   resolveActiveChild,
   resolveSelectToggle,
   sectionBreakAfter,
@@ -19,7 +18,6 @@ import {
   tooltipLabelWithShortcuts,
   tooltipShortcutText,
   variantChildIdForElement,
-  visibleRecents,
 } from "./primaryDockModel.js";
 import { loadDockPreferences, saveDockPreferences } from "./dockPreferences.js";
 import {
@@ -80,11 +78,10 @@ export default function PrimaryDock({
   const [activeTool, setActiveTool] = useState(() => apiRef.current?.getAppState?.()?.activeTool?.type || "selection");
   const [customTool, setCustomTool] = useState(null);
   const [expanded, setExpanded] = useState(false);
-  // Personal dock state survives reloads: the variant each slot remembers, pinned favourites, recent tools.
+  // Personal dock state survives reloads: the variant each slot remembers, pinned favourites.
   const [initialPrefs] = useState(() => loadDockPreferences());
   const [slotMemory, setSlotMemory] = useState(initialPrefs.slotMemory);
   const [pins, setPins] = useState(initialPrefs.pins);
-  const [recents, setRecents] = useState(initialPrefs.recents);
   const [pinNote, setPinNote] = useState(null);
   const [openSlotId, setOpenSlotId] = useState(null);
   const [railArrowOffset, setRailArrowOffset] = useState(0);
@@ -165,7 +162,7 @@ export default function PrimaryDock({
     [pinNoteTimerRef, longPressTimerRef].forEach(clearTimer);
   }, []);
 
-  useEffect(() => { saveDockPreferences({ slotMemory, pins, recents }); }, [slotMemory, pins, recents]);
+  useEffect(() => { saveDockPreferences({ slotMemory, pins, recents: [] }); }, [slotMemory, pins]);
 
   /* ---------------------------------------------------------------- selection-derived presentation */
   const appState = apiRef.current?.getAppState?.() || {};
@@ -383,7 +380,6 @@ export default function PrimaryDock({
 
   const rememberChild = (child) => {
     setSlotMemory((memory) => (memory[child.slotId] === child.id ? memory : { ...memory, [child.slotId]: child.id }));
-    setRecents((list) => pushRecent(list, child.id));
   };
 
   /* ---------------------------------------------------------------- pinned favourites */
@@ -455,7 +451,6 @@ export default function PrimaryDock({
   }, [apiRef, platform]);
 
   const renderSlots = dockRenderSlots(pins);
-  const recentChildren = visibleRecents({ recents, pins, slotMemory, activeChildId: activeChild?.id || null });
   const rememberedChild = (slot) => findChild(slotMemory[slot.id]) || slot.tools[0];
 
   const handleSlotClick = (slot, event) => {
@@ -573,25 +568,6 @@ export default function PrimaryDock({
         if (!event.currentTarget.contains(event.relatedTarget) && !pinnedRef.current) scheduleCollapse();
       }}
     >
-      {expanded && recentChildren.length > 0 && (
-        <div className="sketchizi-tool-sidebar-recents" role="toolbar" aria-orientation="horizontal" aria-label="Recent tools">
-          {recentChildren.map((child) => (
-            <button
-              key={child.id}
-              type="button"
-              className="sketchizi-tool-sidebar-recent"
-              aria-label={`Recent tool: ${child.label}`}
-              data-tool={child.id}
-              data-tip={tooltipLabel(child)}
-              disabled={!canEdit}
-              onClick={() => chooseChild(child)}
-            >
-              <DockIcon name={child.id} size={18} />
-            </button>
-          ))}
-        </div>
-      )}
-
       <div className="sketchizi-tool-sidebar-list" id="sketchizi-tool-sidebar-list" role="toolbar" aria-orientation="vertical" aria-label="All drawing tools" inert={inertAttr(!expanded)}>
         {renderSlots.map((slot, slotIndex) => {
           const grouped = isGroupedSlot(slot);
