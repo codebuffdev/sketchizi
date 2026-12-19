@@ -25,8 +25,12 @@
   --mm-maxw: 220px;
   position: absolute; left: 0; top: 0; z-index: 9; box-sizing: border-box; width: max-content; max-width: var(--mm-maxw);
   display: flex; align-items: center; gap: 7px; margin: 0; color: var(--mm-text); font-family: var(--tb-font);
-  pointer-events: auto; user-select: none; cursor: default; outline: none; will-change: transform;
+  pointer-events: auto; user-select: none; cursor: default; outline: none;
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; font-kerning: normal;
+  font-synthesis: none; font-variant-ligatures: none;
 }
+/* will-change only while dragging: a permanent compositor layer inside the scaled board rasterises the text as a bitmap and blurs it. */
+.mm-node[data-dragging] { will-change: transform; }
 .mm-node.is-selected { z-index: 11; }
 .mm-node.is-editing { user-select: text; }
 
@@ -36,21 +40,21 @@
 /* ---- root: elevated card ---- */
 .mm-node.is-root {
   padding: 14px 22px; border: 2px solid var(--mm-ink); border-radius: 16px; background: var(--mm-surface); box-shadow: var(--mm-shadow);
-  font-size: 18px; line-height: 24px; font-weight: 600; justify-content: center; text-align: center; cursor: grab;
+  font-size: 18px; line-height: 24px; font-weight: 650; letter-spacing: 0.003em; justify-content: center; text-align: center; cursor: grab;
 }
 .mm-node.is-root:active { cursor: grabbing; }
 .mm-node.is-root .mm-label { text-align: center; }
 
 /* ---- level 1: tinted pill in the branch colour ---- */
 .mm-node.is-branch {
-  padding: 7px 14px; border: 1.5px solid var(--mm-c); border-radius: 12px; font-size: 14.5px; line-height: 20px; font-weight: 600;
+  padding: 7px 14px; border: 1.5px solid var(--mm-c); border-radius: 12px; font-size: 14.5px; line-height: 20px; font-weight: 600; letter-spacing: 0.004em;
   background: color-mix(in srgb, var(--mm-c) 13%, var(--mm-surface)); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
 }
 
 /* ---- level 2+: soft card in the branch colour (lighter than the level-1 pill) ---- */
 .mm-node.is-leaf {
   padding: 5px 11px; border: 1px solid color-mix(in srgb, var(--mm-c) 50%, transparent); border-radius: 9px;
-  font-size: 13.5px; line-height: 18px; font-weight: 500;
+  font-size: 13.5px; line-height: 18px; font-weight: 500; letter-spacing: 0.006em;
   background: color-mix(in srgb, var(--mm-c) 7%, var(--mm-surface));
 }
 .mm-node.is-leaf:hover { background: color-mix(in srgb, var(--mm-c) 13%, var(--mm-surface)); }
@@ -112,3 +116,31 @@
 .mm-node[data-drop="after"] { box-shadow: 0 4px 0 var(--tb-accent, #0d9488); }
 .mm-toolbar button.mm-swatch { width: 14px; height: 14px; margin: 3px 1px 0; padding: 0; border-radius: 999px; }
 .mm-node.is-leaf:not([data-depth="2"]) { border-style: dashed; } /* level 3+: same card, lighter edge */
+
+/* Find-a-topic bar. Portaled to <body>, so it carries its own colours instead of the board's --tb-* tokens. */
+.mm-find {
+  --f-bg: rgba(22, 27, 34, 0.94); --f-border: rgba(255, 255, 255, 0.14); --f-text: #e6edf3; --f-muted: #8b949e; --f-accent: #2dd4bf;
+  position: fixed; left: 50%; top: 76px; z-index: 10000; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px; min-width: 300px; padding: 6px 8px 6px 12px;
+  border: 1px solid var(--f-border); border-radius: 999px; background: var(--f-bg); color: var(--f-text);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4); font: 13px/1.3 Inter, ui-sans-serif, system-ui, sans-serif;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+.mm-find.is-light {
+  --f-bg: rgba(255, 255, 255, 0.96); --f-border: rgba(15, 23, 42, 0.16); --f-text: #0f172a; --f-muted: #64748b; --f-accent: #0d9488;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+}
+.mm-find:focus-within { border-color: var(--f-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--f-accent) 22%, transparent), 0 8px 28px rgba(0, 0, 0, 0.3); }
+.mm-find-icon { flex: none; color: var(--f-muted); }
+.mm-find-input { flex: 1; min-width: 0; padding: 4px 0; border: 0; background: transparent; color: inherit; font: inherit; outline: none; box-shadow: none; }
+.mm-find-input::placeholder { color: var(--f-muted); }
+.mm-find-count { flex: none; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--f-accent) 16%, transparent); color: var(--f-accent); font: 600 11px/1.4 "JetBrains Mono", ui-monospace, Consolas, monospace; }
+.mm-find-count.is-empty { background: rgba(248, 113, 113, 0.16); color: #f87171; }
+.mm-find-kbd { flex: none; padding: 1px 6px; border: 1px solid var(--f-border); border-radius: 5px; color: var(--f-muted); font: 500 10.5px/1.5 "JetBrains Mono", ui-monospace, Consolas, monospace; }
+.mm-find-close { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--f-muted); cursor: pointer; }
+.mm-find-close:hover { background: color-mix(in srgb, var(--f-text) 10%, transparent); color: var(--f-text); }
+
+/* dark board: full-contrast labels (the tinted fills made the leaf text read grey) */
+.is-dark .mm-node.is-leaf, .is-dark .mm-node.is-branch { color: #f1f5f9; }
+.is-dark .mm-node.is-leaf { font-weight: 550; }

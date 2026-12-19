@@ -40,6 +40,7 @@ const Icon = ({ children, size = 16 }) => (
 );
 const ICONS = {
   select: <path d="m5 3 14 8-6 2-2 6L5 3Z" />,
+  hand: <><path d="M18 11V6a2 2 0 0 0-4 0v5" /><path d="M14 10V4a2 2 0 0 0-4 0v6" /><path d="M10 10.5V6a2 2 0 0 0-4 0v8" /><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" /></>,
   card: <><rect x="4" y="5" width="16" height="14" rx="2.5" /><path d="M12 9.5v5M9.5 12h5" /></>,
   cluster: <rect x="3.5" y="4.5" width="17" height="15" rx="3.5" strokeDasharray="3 3" />,
   connect: <><circle cx="6" cy="7" r="2.4" /><circle cx="18" cy="17" r="2.4" /><path d="M8.2 8.2c4 .5 3 6.5 7.6 7.5" /></>,
@@ -230,6 +231,9 @@ export default function ThinkingBoard({
   const [dismissedEmpty, setDismissedEmpty] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [panning, setPanning] = useState(false);
+  const [marquee, setMarquee] = useState(null); // screen-space box-select rectangle, relative to the stage
+  const [spaceHeld, setSpaceHeld] = useState(false);
+  const spaceRef = useRef(false);
   const [notice, setNotice] = useState("");
   const [, setSaveState] = useState("saved");
   const [, setHistoryTick] = useState(0);
@@ -522,6 +526,41 @@ export default function ThinkingBoard({
       if (event.button !== 0 && event.button !== 1) return;
       if (event.target.closest("[data-card], [data-mm-node], .tb-cluster-head, .tb-cluster-resize, .tb-edge-hit, .tb-edge-label, .tb-toolbar, .tb-menu")) return;
       setMenu(null); setEdgeMenu(null); setTagDraft(null);
+      // Stop the browser from starting a text selection (which highlights the whole canvas) while dragging on empty space.
+      if (event.button === 1) event.preventDefault();
+      window.getSelection?.()?.removeAllRanges();
+      const panMode = event.button === 1 || tool === "pan" || spaceRef.current;
+      const clearAll = () => {
+        setSelected([]); setSelectedEdge(null); setEditing(null); setConnectFrom(null); setMmSel(null); setMmEditing(null);
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      };
+      if (!panMode) {
+        // Plain drag on empty canvas = box-select cards (hold Shift to add to the current selection).
+        const stageRect = stageRef.current.getBoundingClientRect();
+        const origin = { x: event.clientX, y: event.clientY, moved: false };
+        const base = event.shiftKey ? selectedRef.current : [];
+        trackPointer(event, {
+          move: (e) => {
+            if (!origin.moved && Math.hypot(e.clientX - origin.x, e.clientY - origin.y) < 4) return;
+            if (!origin.moved) { origin.moved = true; setMmSel(null); setMmEditing(null); setSelectedEdge(null); setEditing(null); if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); }
+            window.getSelection?.()?.removeAllRanges();
+            setMarquee({ x0: origin.x - stageRect.left, y0: origin.y - stageRect.top, x1: e.clientX - stageRect.left, y1: e.clientY - stageRect.top });
+            const a = stagePoint(origin.x, origin.y); const b = stagePoint(e.clientX, e.clientY);
+            const left = Math.min(a.x, b.x); const right = Math.max(a.x, b.x); const top = Math.min(a.y, b.y); const bottom = Math.max(a.y, b.y);
+            const hits = boardRef.current.cards
+              .filter((card) => card.x < right && card.x + card.width > left && card.y < bottom && card.y + card.height > top)
+              .map((card) => card.id);
+            const next = Array.from(new Set([...base, ...hits]));
+            const prev = selectedRef.current;
+            if (next.length !== prev.length || next.some((id, i) => id !== prev[i])) setSelected(next);
+          },
+          up: () => {
+            setMarquee(null);
+            if (!origin.moved && !event.shiftKey) clearAll();
+          },
+        });
+        return;
+      }
       const start = { x: event.clientX, y: event.clientY, panX: viewRef.current.panX, panY: viewRef.current.panY, moved: false };
       setPanning(true);
       trackPointer(event, {
@@ -533,10 +572,7 @@ export default function ThinkingBoard({
         },
         up: () => {
           setPanning(false);
-          if (!start.moved) {
-            setSelected([]); setSelectedEdge(null); setEditing(null); setConnectFrom(null); setMmSel(null); setMmEditing(null);
-            if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-          }
+          if (!start.moved && event.button === 0) clearAll();
         },
       });
     },
@@ -746,6 +782,11 @@ export default function ThinkingBoard({
       }
       if (typing) return;
       if (target instanceof Element && target.closest("[role=dialog], .tb-menu, .tb-drawer")) return;
+      if (event.code === "Space" && !mod && !(target instanceof Element && target.closest("[data-mm-node], button, a, [role=menuitem]"))) {
+        event.preventDefault(); // no page scroll; hold Space and drag to pan
+        if (!spaceRef.current) { spaceRef.current = true; setSpaceHeld(true); }
+        return;
+      }
       if (mod && key === "z") return own(event.shiftKey ? doRedo : doUndo);
       if (mod && key === "y") return own(doRedo);
       // Mind map nodes own their keys (Tab, Enter, arrows, Space, Delete...): the layer handles them on the focused node.
@@ -782,12 +823,17 @@ export default function ThinkingBoard({
       if (event.shiftKey && event.key === "!") return own(fit);
       if (event.shiftKey) return;
       if (key === "v") return own(() => { setTool("select"); setConnectFrom(null); });
+      if (key === "h") return own(() => { setTool((t) => (t === "pan" ? "select" : "pan")); setConnectFrom(null); });
       if (key === "n") return own(newCardAtCenter);
       if (key === "c") return own(newClusterAtCenter);
       if (key === "l") return own(() => setTool((t) => { setConnectFrom(null); return t === "connect" ? "select" : "connect"; }));
     };
+    const onKeyUp = (event) => { if (event.code === "Space" && spaceRef.current) { spaceRef.current = false; setSpaceHeld(false); } };
+    const onBlur = () => { if (spaceRef.current) { spaceRef.current = false; setSpaceHeld(false); } };
     window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
+    window.addEventListener("keyup", onKeyUp, true);
+    window.addEventListener("blur", onBlur);
+    return () => { window.removeEventListener("keydown", onKey, true); window.removeEventListener("keyup", onKeyUp, true); window.removeEventListener("blur", onBlur); };
   }, [commit, deleteSelection, doRedo, doUndo, fit, newCardAtCenter, newClusterAtCenter, setSelected]);
   const connectFromRef = useRef(null);
   connectFromRef.current = connectFrom;
@@ -893,7 +939,7 @@ export default function ThinkingBoard({
       {/* stage */}
       <div
         ref={stageRef}
-        className={`tb-stage${panning ? " is-panning" : ""}${tool === "connect" ? " is-connecting" : ""}`}
+        className={`tb-stage${panning ? " is-panning" : ""}${tool === "connect" ? " is-connecting" : ""}${tool === "pan" || spaceHeld ? " is-hand" : ""}${marquee ? " is-marquee" : ""}`}
         style={{
           backgroundSize: `${24 * view.zoom}px ${24 * view.zoom}px`,
           backgroundPosition: `${view.panX}px ${view.panY}px`,
@@ -960,6 +1006,8 @@ export default function ThinkingBoard({
             >{edge.label}</button>
           ))}
         </div>
+
+        {marquee && <div className="tb-marquee" aria-hidden="true" style={{ left: Math.min(marquee.x0, marquee.x1), top: Math.min(marquee.y0, marquee.y1), width: Math.abs(marquee.x1 - marquee.x0), height: Math.abs(marquee.y1 - marquee.y0) }} />}
 
         {/* screen-space overlays */}
         {single && toolbarPos && (
@@ -1046,7 +1094,8 @@ export default function ThinkingBoard({
 
       {/* tool dock (bottom-centre) */}
       <div className="tb-dock" role="toolbar" aria-label="Board tools">
-        <button type="button" className={`tb-dock-btn${tool === "select" ? " is-on" : ""}`} aria-pressed={tool === "select"} title="Select and pan (V)" onClick={() => { setTool("select"); setConnectFrom(null); }}><Icon>{ICONS.select}</Icon><kbd>V</kbd></button>
+        <button type="button" className={`tb-dock-btn${tool === "select" ? " is-on" : ""}`} aria-pressed={tool === "select"} title="Select (V) · drag empty space to box-select" onClick={() => { setTool("select"); setConnectFrom(null); }}><Icon>{ICONS.select}</Icon><kbd>V</kbd></button>
+        <button type="button" className={`tb-dock-btn${tool === "pan" ? " is-on" : ""}`} aria-pressed={tool === "pan"} title="Pan (H) · or hold Space and drag" onClick={() => { setTool(tool === "pan" ? "select" : "pan"); setConnectFrom(null); }}><Icon>{ICONS.hand}</Icon><kbd>H</kbd></button>
         <button type="button" className="tb-dock-btn" title="New card (N)" onClick={newCardAtCenter}><Icon>{ICONS.card}</Icon><kbd>N</kbd></button>
         <button type="button" className="tb-dock-btn" title="New cluster (C)" onClick={newClusterAtCenter}><Icon>{ICONS.cluster}</Icon><kbd>C</kbd></button>
         <button type="button" className={`tb-dock-btn${tool === "connect" ? " is-on" : ""}`} aria-pressed={tool === "connect"} title="Connect cards (L)" onClick={() => setTool(tool === "connect" ? "select" : "connect")}><Icon>{ICONS.connect}</Icon><kbd>L</kbd></button>

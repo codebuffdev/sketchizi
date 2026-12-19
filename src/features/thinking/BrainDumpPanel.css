@@ -195,3 +195,37 @@
   .bd-panel { animation: none; }
   .bd-panel * { transition: none !important; }
 }
+
+/* ---- dark board: the panel follows the board's theme (.tb-root.is-dark) instead of staying white ---- */
+.tb-root.is-dark .bd-panel {
+  --bd-surface: #111419;
+  --bd-surface-2: #161b22;
+  --bd-border: rgba(255, 255, 255, 0.08);
+  --bd-border-strong: rgba(255, 255, 255, 0.16);
+  --bd-hair: rgba(255, 255, 255, 0.06);
+  --bd-text: #e6edf3;
+  --bd-text-2: #b3bdc8;
+  --bd-text-3: #8b949e;
+  --bd-muted: #6e7781;
+  --bd-accent: #2dd4bf;
+  --bd-focus: #2dd4bf;
+  color-scheme: dark;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 12px 32px -8px rgba(0, 0, 0, 0.55);
+}
+.tb-root.is-dark .bd-badge { background: rgba(255, 255, 255, 0.07); }
+.tb-root.is-dark .bd-badge.is-active { background: rgba(45, 212, 191, 0.16); color: #5eead4; }
+.tb-root.is-dark .bd-composer:focus-within { box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.2); }
+.tb-root.is-dark .bd-add-btn { background: #14b8a6; color: #04201c; }
+.tb-root.is-dark .bd-add-btn:hover:not(:disabled) { background: #2dd4bf; }
+.tb-root.is-dark .bd-add-btn:disabled { background: rgba(255, 255, 255, 0.08); color: #6e7781; }
+.tb-root.is-dark .bd-body { scrollbar-color: rgba(255, 255, 255, 0.16) transparent; }
+.tb-root.is-dark .bd-body::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); }
+.tb-root.is-dark .bd-card:hover { box-shadow: 0 4px 14px -6px rgba(0, 0, 0, 0.6); }
+.tb-root.is-dark .bd-grip { color: #4b5563; }
+.tb-root.is-dark .bd-remove:hover { background: rgba(248, 113, 113, 0.16); color: #f87171; }
+.tb-root.is-dark .bd-place:hover, .tb-root.is-dark .bd-place:focus-visible,
+.tb-root.is-dark .bd-place.is-suggested:hover { background: color-mix(in srgb, var(--bd-type) 18%, var(--bd-surface)); border-color: color-mix(in srgb, var(--bd-type) 45%, var(--bd-surface)); }
+.tb-root.is-dark .bd-tile.is-active { background: color-mix(in srgb, var(--bd-type) 16%, var(--bd-surface)); border-color: color-mix(in srgb, var(--bd-type) 50%, var(--bd-surface)); }
+.tb-root.is-dark .bd-open-pill { border-color: rgba(251, 191, 36, 0.35); background: rgba(251, 191, 36, 0.1); color: #fbbf24; }
+.tb-root.is-dark .bd-open-pill:hover { background: rgba(251, 191, 36, 0.18); border-color: rgba(251, 191, 36, 0.5); }
+.bd-ghost.is-dark { border-color: rgba(255, 255, 255, 0.16); background: #161b22; color: #e6edf3; box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.7); }

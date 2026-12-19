@@ -506,7 +506,7 @@ export function BrainDumpPanel(props: BrainDumpPanelProps) {
       </footer>
 
       {ghost && createPortal(
-        <div className="bd-ghost" style={{ transform: `translate(${ghost.x + 12}px, ${ghost.y + 12}px)`, ["--bd-accent" as string]: THOUGHT_TYPES[ghost.type].color }}>
+        <div className={`bd-ghost${document.querySelector(".tb-root.is-dark") ? " is-dark" : ""}`} style={{ transform: `translate(${ghost.x + 12}px, ${ghost.y + 12}px)`, ["--bd-accent" as string]: THOUGHT_TYPES[ghost.type].color }}>
           {ghost.text}
         </div>,
         document.body,

@@ -134,10 +134,17 @@
 
 /* ---- stage ---- */
 .tb-stage {
-  position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none;
+  position: absolute; inset: 0; overflow: hidden; cursor: default; touch-action: none; user-select: none; -webkit-user-select: none;
   background-image: radial-gradient(circle, color-mix(in srgb, var(--tb-dot) calc(var(--dots, 1) * 100%), transparent) 1.1px, transparent 1.3px);
 }
+.tb-stage.is-hand { cursor: grab; }
 .tb-stage.is-panning { cursor: grabbing; }
+.tb-stage input, .tb-stage textarea { user-select: text; -webkit-user-select: text; }
+.tb-stage.is-marquee, .tb-stage.is-marquee * { cursor: crosshair !important; }
+.tb-marquee {
+  position: absolute; z-index: 40; pointer-events: none; border: 1px solid var(--tb-accent, #2dd4bf); border-radius: 4px;
+  background: color-mix(in srgb, var(--tb-accent, #2dd4bf) 12%, transparent);
+}
 .tb-stage.is-connecting { cursor: crosshair; }
 .tb-world { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
 

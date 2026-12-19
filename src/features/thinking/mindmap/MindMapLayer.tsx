@@ -248,7 +248,8 @@ const MindNodeView = memo(function MindNodeView({ data, shown, selected, editing
   const marker = data.marker ? MARKERS[data.marker] : null;
   const label = data.text || "New idea";
   // Left-side nodes are pinned by their right (inner) edge so real text widths never detach a connector.
-  const transform = left ? `translate(${shown.x + shown.w}px, ${shown.y}px) translateX(-100%)` : `translate(${shown.x}px, ${shown.y}px)`;
+  // Whole-pixel positions keep the text on the pixel grid; fractional translates make it look soft.
+  const transform = left ? `translate(${Math.round(shown.x + shown.w)}px, ${Math.round(shown.y)}px) translateX(-100%)` : `translate(${Math.round(shown.x)}px, ${Math.round(shown.y)}px)`;
   const cls = `mm-node is-${level}${selected ? " is-selected" : ""}${editing ? " is-editing" : ""}${dropTarget ? " is-drop" : ""}${shown.collapsed ? " is-collapsed" : ""}${left ? " is-left" : ""}`;
 
   return (
@@ -857,10 +858,11 @@ export default memo(function MindMapLayer(props: MindMapLayerProps) {
   return (
     <>
       {finding && props.enabled !== false && createPortal(
-        <div className="fixed left-1/2 top-[72px] z-[10000] flex -translate-x-1/2 items-center gap-2 rounded-[10px] bg-slate-700 px-2.5 py-1.5 font-sans text-[13px] text-white shadow-xl" role="search" onPointerDown={(event) => event.stopPropagation()}>
+        <div className={`mm-find${document.querySelector(".tb-root.is-light") ? " is-light" : ""}`} role="search" onPointerDown={(event) => event.stopPropagation()}>
+          <svg className="mm-find-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg>
           <input
             autoFocus
-            className="w-[200px] border-0 bg-transparent font-[inherit] text-inherit outline-none"
+            className="mm-find-input"
             value={query}
             placeholder="Find a topic"
             aria-label="Find a topic"
@@ -871,8 +873,12 @@ export default memo(function MindMapLayer(props: MindMapLayerProps) {
               if (event.key === "Escape") setFinding(false);
             }}
           />
-          <span>{needle ? (hits.length ? `${Math.max(0, hit) + 1}/${hits.length}` : "No match") : "Enter"}</span>
-          <button type="button" aria-label="Close search" className="cursor-pointer border-0 bg-transparent text-base text-inherit" onClick={() => setFinding(false)}>×</button>
+          {needle
+            ? <span className={`mm-find-count${hits.length ? "" : " is-empty"}`}>{hits.length ? `${Math.max(0, hit) + 1}/${hits.length}` : "No match"}</span>
+            : <kbd className="mm-find-kbd">Esc</kbd>}
+          <button type="button" aria-label="Close search" className="mm-find-close" onClick={() => setFinding(false)}>
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
         </div>,
         document.body,
       )}
