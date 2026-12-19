@@ -1,5 +1,5 @@
 /* Frames mode: floating frame navigator, jump popover, edit-stage grid + ring, present stage.
-   Steel-mist minimalism: neutral slate only, no accent hues. Only mounted for Frames tabs,
+   Steel-mist minimalism: neutral slate, with a single indigo accent on the + Frame action. Only mounted for Frames tabs,
    so none of this can touch Infinity / Pages / System Design boards. */
 
 /* ---- Tokens (light is the default; dark overrides) ---- */
@@ -12,6 +12,9 @@
   --fn-hover: rgba(15, 23, 42, 0.06);
   --fn-ring: #64748b;
   --fn-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+  --fn-accent: 79 70 229;
+  --fn-box: rgba(15, 23, 42, 0.05);
+  --fn-box-line: rgba(15, 23, 42, 0.12);
 }
 .app.theme-dark .sk-frame-nav,
 .app.theme-dark .sk-frame-presenter-controls {
@@ -22,6 +25,9 @@
   --fn-hover: rgba(255, 255, 255, 0.07);
   --fn-ring: #94a3b8;
   --fn-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --fn-accent: 129 140 248;
+  --fn-box: rgba(255, 255, 255, 0.05);
+  --fn-box-line: rgba(255, 255, 255, 0.14);
 }
 
 /* ---- Edit stage: 28px grid + active-frame ring (both non-interactive) ---- */
@@ -48,25 +54,25 @@
 .sk-frame-nav {
   position: fixed;
   left: 50%;
-  /* 20px from the bottom edge; --fn-lift (set from JS) raises it clear of the tool-options dock. */
-  bottom: calc(20px + env(safe-area-inset-bottom, 0px) + var(--fn-lift, 0px));
+  /* Docked at the top of the canvas, centred above the active frame, just under the title bar. */
+  top: calc(var(--wco-h, 48px) + 12px);
   transform: translateX(-50%);
   z-index: 40;
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 5px;
+  gap: 8px;
+  padding: 7px 9px;
   max-width: calc(100vw - 24px);
   box-sizing: border-box;
   color: var(--fn-text);
   background: var(--fn-bg);
   border: 1px solid var(--fn-border);
-  border-radius: 16px;
-  box-shadow: var(--fn-shadow);
+  border-radius: 18px;
+  box-shadow: var(--fn-shadow), 0 0 0 1px rgb(var(--fn-accent) / 7%), 0 6px 28px rgb(var(--fn-accent) / 10%);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
-  font: 500 12.5px/1 var(--font-ui, system-ui, -apple-system, "Segoe UI", sans-serif);
-  transition: opacity 150ms ease, bottom 180ms ease;
+  font: 500 13.5px/1 var(--font-ui, system-ui, -apple-system, "Segoe UI", sans-serif);
+  transition: opacity 150ms ease, top 180ms ease;
 }
 /* While the pointer is drawing / dragging on the canvas the pill steps back to 25%. */
 html[data-hud-drawing="true"] .sk-frame-nav { opacity: 0.25; pointer-events: none; }
@@ -90,21 +96,40 @@ html[data-hud-drawing="true"] .sk-frame-nav * { pointer-events: none; }
 .sk-frame-nav button:disabled,
 .sk-frame-presenter-controls button:disabled { opacity: 0.38; cursor: default; }
 
-.sk-frame-nav-btn { display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; }
-.sk-frame-nav-picker { position: relative; }
-.sk-frame-nav-current { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 9px; max-width: 260px; }
+/* Presenter bar keeps the compact steel buttons. */
+.sk-frame-presenter-controls .sk-frame-nav-btn { display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; }
 .sk-frame-nav-count { font-variant-numeric: tabular-nums; letter-spacing: 0.02em; color: var(--fn-muted); font-weight: 600; }
-.sk-frame-nav-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
-.sk-frame-nav-divider { align-self: stretch; width: 1px; margin: 5px 3px; background: var(--fn-border); }
-.sk-frame-nav-action { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; font-weight: 600; }
-/* Present is a quiet filled chip: steel, not a coloured call-to-action. */
-.sk-frame-nav-action.is-present { background: var(--fn-hover); box-shadow: inset 0 0 0 1px var(--fn-border); }
+.sk-frame-presenter-controls .sk-frame-nav-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+.sk-frame-presenter-controls .sk-frame-nav-divider { align-self: stretch; width: 1px; margin: 5px 3px; background: var(--fn-border); }
+.sk-frame-presenter-controls .sk-frame-nav-action { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; font-weight: 600; }
+
+.sk-frame-nav .sk-frame-nav-btn,
+.sk-frame-nav .sk-frame-nav-current,
+.sk-frame-nav .sk-frame-nav-action { box-shadow: inset 0 0 0 1px var(--fn-box-line); background: var(--fn-box); }
+.sk-frame-nav .sk-frame-nav-btn { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 10px; }
+.sk-frame-nav .sk-frame-nav-counter { display: inline-flex; align-items: baseline; gap: 6px; padding: 0 6px; font-variant-numeric: tabular-nums; font-size: 16px; line-height: 1; white-space: nowrap; }
+.sk-frame-nav .sk-frame-nav-counter-now { color: var(--fn-text); font-weight: 650; }
+.sk-frame-nav .sk-frame-nav-counter-sep,
+.sk-frame-nav .sk-frame-nav-counter-total { color: var(--fn-muted); font-weight: 500; }
+.sk-frame-nav .sk-frame-nav-picker { position: relative; }
+.sk-frame-nav .sk-frame-nav-current { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 11px; max-width: 240px; border-radius: 10px; font-weight: 600; }
+.sk-frame-nav .sk-frame-nav-current > svg:first-child { color: var(--fn-muted); flex: none; }
+.sk-frame-nav .sk-frame-nav-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+.sk-frame-nav .sk-frame-nav-divider { align-self: stretch; width: 1px; margin: 4px 2px; background: var(--fn-border); }
+.sk-frame-nav .sk-frame-nav-action { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 13px; border-radius: 10px; font-weight: 600; }
+/* + Frame carries the one accent: an indigo-tinted outline chip. */
+.sk-frame-nav .sk-frame-nav-action.is-add { color: rgb(var(--fn-accent)); background: rgb(var(--fn-accent) / 12%); box-shadow: inset 0 0 0 1px rgb(var(--fn-accent) / 45%); }
+.sk-frame-nav button.sk-frame-nav-action.is-add:hover:not(:disabled) { background: rgb(var(--fn-accent) / 20%); }
+.sk-frame-nav .sk-frame-nav-action.is-present { color: var(--fn-text); }
+.sk-frame-nav button.sk-frame-nav-btn:hover:not(:disabled),
+.sk-frame-nav button.sk-frame-nav-current:hover:not(:disabled),
+.sk-frame-nav button.sk-frame-nav-action.is-present:hover:not(:disabled) { background: var(--fn-hover); box-shadow: inset 0 0 0 1px var(--fn-ring); }
 
 /* ---- Jump popover ---- */
 .sk-frame-jump {
   position: absolute;
   left: 50%;
-  bottom: calc(100% + 10px);
+  top: calc(100% + 10px);
   transform: translateX(-50%);
   min-width: 232px;
   max-width: 320px;

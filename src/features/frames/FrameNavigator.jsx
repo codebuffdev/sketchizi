@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import {
   CAMERA_DURATION_MS,
   FRAME_FIT_FACTOR,
+  FRAME_TOOLBAR_INSET,
   FRAME_GAP,
   PRESENT_CAMERA_DURATION_MS,
   PRESENT_FIT_FACTOR,
@@ -25,40 +26,8 @@ const Glyph = ({ children, size = 16 }) => (
   <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
 );
 
-/** Lifts the pill above the contextual tool-options dock whenever that dock is on screen. */
-function useDockClearance(rootRef, enabled) {
-  useEffect(() => {
-    if (!enabled) return undefined;
-    const app = document.querySelector(".app");
-    let raf = 0;
-    const measure = () => {
-      raf = 0;
-      const dock = document.querySelector(".sketchizi-tool-options-dock");
-      let lift = 0;
-      if (dock) {
-        const style = getComputedStyle(dock);
-        const rect = dock.getBoundingClientRect();
-        if (style.display !== "none" && style.visibility !== "hidden" && rect.width > 0 && rect.height > 0) {
-          lift = Math.max(0, Math.ceil(window.innerHeight - rect.top) + 8 - 20);
-        }
-      }
-      rootRef.current?.style.setProperty("--fn-lift", `${lift}px`);
-    };
-    const schedule = () => { if (!raf) raf = requestAnimationFrame(measure); };
-    schedule();
-    const observer = app ? new MutationObserver(schedule) : null;
-    observer?.observe(app, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "style"] });
-    window.addEventListener("resize", schedule);
-    return () => {
-      if (raf) cancelAnimationFrame(raf);
-      observer?.disconnect();
-      window.removeEventListener("resize", schedule);
-    };
-  }, [rootRef, enabled]);
-}
-
 /**
- * Floating Frames-mode dock:  [ ← ] [ 01/03  Name ⌄ ] [ → ] | [ + Frame ] [ ▶ Present ]
+ * Floating Frames-mode dock:  [ ‹ ] 01 / 03 [ › ] | [ ▢ Name ⌄ ] [ + Frame ] | [ ▶ Present ]
  * Only mounted for Frames tabs; Infinity / Pages / System Design never render it.
  */
 export default function FrameNavigator({ apiRef, apiReady, activeCanvasId, isDarkTheme = false, canEdit = true, showToast }) {
@@ -72,7 +41,6 @@ export default function FrameNavigator({ apiRef, apiReady, activeCanvasId, isDar
   const cameraRef = useRef(null);
   if (!cameraRef.current) cameraRef.current = createCameraController(apiRef);
 
-  useDockClearance(rootRef, !presenting);
 
   const refreshBoard = useCallback(() => {
     const api = apiRef.current;
@@ -107,6 +75,7 @@ export default function FrameNavigator({ apiRef, apiReady, activeCanvasId, isDar
       factor: present ? PRESENT_FIT_FACTOR : FRAME_FIT_FACTOR,
       maxZoom: 2,
       neighbourGap: FRAME_GAP,
+      topInset: present ? 0 : FRAME_TOOLBAR_INSET,
     });
     if (!viewport) return;
     lockRef.current = { id: frame.id, until: Infinity };
@@ -182,7 +151,6 @@ export default function FrameNavigator({ apiRef, apiReady, activeCanvasId, isDar
   const { frames, index } = board;
   const total = frames.length;
   const current = frames[index];
-  const counter = useMemo(() => (total ? formatFrameCounter(index, total) : "00/00"), [index, total]);
 
   return (
     <>
@@ -192,6 +160,18 @@ export default function FrameNavigator({ apiRef, apiReady, activeCanvasId, isDar
           <button type="button" className="sk-frame-nav-btn" onClick={() => step(-1)} disabled={index <= 0} aria-label="Previous frame" title="Previous frame">
             <Glyph><path d="m15 18-6-6 6-6" /></Glyph>
           </button>
+
+          <span className="sk-frame-nav-counter" aria-live="polite" aria-label={total ? `Frame ${index + 1} of ${total}` : "No frames"}>
+            <span className="sk-frame-nav-counter-now">{total ? String(index + 1).padStart(2, "0") : "00"}</span>
+            <span className="sk-frame-nav-counter-sep" aria-hidden="true">/</span>
+            <span className="sk-frame-nav-counter-total">{String(total).padStart(2, "0")}</span>
+          </span>
+
+          <button type="button" className="sk-frame-nav-btn" onClick={() => step(1)} disabled={index < 0 || index >= total - 1} aria-label="Next frame" title="Next frame">
+            <Glyph><path d="m9 18 6-6-6-6" /></Glyph>
+          </button>
+
+          <span className="sk-frame-nav-divider" aria-hidden="true" />
 
           <div className="sk-frame-nav-picker">
             <button
@@ -203,9 +183,9 @@ export default function FrameNavigator({ apiRef, apiReady, activeCanvasId, isDar
               disabled={total === 0}
               title="Jump to frame"
             >
-              <span className="sk-frame-nav-count">{counter}</span>
+              <Glyph size={15}><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M3 9h18" /></Glyph>
               <span className="sk-frame-nav-name">{current ? getFrameLabel(current, index) : "No frames"}</span>
-              <Glyph size={14}><path d="m6 9 6 6 6-6" /></Glyph>
+              <Glyph size={13}><path d="m6 9 6 6 6-6" /></Glyph>
             </button>
             {menuOpen && (
               <JumpPopover
@@ -216,16 +196,13 @@ export default function FrameNavigator({ apiRef, apiReady, activeCanvasId, isDar
             )}
           </div>
 
-          <button type="button" className="sk-frame-nav-btn" onClick={() => step(1)} disabled={index < 0 || index >= total - 1} aria-label="Next frame" title="Next frame">
-            <Glyph><path d="m9 18 6-6-6-6" /></Glyph>
+          <button type="button" className="sk-frame-nav-action is-add" onClick={addFrame} disabled={!canEdit} title={canEdit ? "Add a new frame" : "View-only"}>
+            <Glyph size={15}><path d="M12 5v14M5 12h14" /></Glyph>
+            <span>Frame</span>
           </button>
 
           <span className="sk-frame-nav-divider" aria-hidden="true" />
 
-          <button type="button" className="sk-frame-nav-action" onClick={addFrame} disabled={!canEdit} title={canEdit ? "Add a new frame" : "View-only"}>
-            <Glyph size={14}><path d="M12 5v14M5 12h14" /></Glyph>
-            <span>Frame</span>
-          </button>
           <button type="button" className="sk-frame-nav-action is-present" onClick={startPresenting} disabled={total === 0} title="Present frame by frame (Esc to exit)">
             <Glyph size={14}><path d="m7 4 13 8-13 8z" fill="currentColor" /></Glyph>
             <span>Present</span>
