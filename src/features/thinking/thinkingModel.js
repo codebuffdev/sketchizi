@@ -350,6 +350,32 @@ export function moveCluster(board, clusterId, dx, dy, now = Date.now()) {
   return touch({ ...board, clusters, cards }, now);
 }
 
+/** Moves only the wrapper frames (the cluster and clusters nested inside it); the cards stay where they are. */
+export function moveClusterFrame(board, clusterId, dx, dy, now = Date.now()) {
+  if (!dx && !dy) return board;
+  const family = new Set(clusterFamilyIds(board, clusterId));
+  if (!family.size) return board;
+  const clusters = board.clusters.map((cluster) => (family.has(cluster.id) ? { ...cluster, x: cluster.x + dx, y: cluster.y + dy } : cluster));
+  return touch({ ...board, clusters }, now);
+}
+
+/**
+ * Moves cards together with their wrappers: every cluster that holds one of `cardIds` travels too (with its nested
+ * clusters and ALL of its cards), and any selected card that is not in a cluster just moves by itself. Nothing moves twice.
+ */
+export function moveCardsWithWrappers(board, cardIds, dx, dy, now = Date.now()) {
+  if (!dx && !dy) return board;
+  const ids = new Set(cardIds);
+  const family = new Set();
+  for (const card of board.cards) {
+    if (ids.has(card.id) && card.clusterId) for (const id of clusterFamilyIds(board, card.clusterId)) family.add(id);
+  }
+  if (!family.size) return moveCards(board, cardIds, dx, dy, now);
+  const clusters = board.clusters.map((cluster) => (family.has(cluster.id) ? { ...cluster, x: cluster.x + dx, y: cluster.y + dy } : cluster));
+  const cards = board.cards.map((card) => ((ids.has(card.id) || (card.clusterId && family.has(card.clusterId))) ? { ...card, x: card.x + dx, y: card.y + dy } : card));
+  return touch({ ...board, clusters, cards }, now);
+}
+
 /** Deleting a cluster releases its cards; it never deletes them. */
 export function deleteCluster(board, clusterId, now = Date.now()) {
   return touch({

@@ -12,6 +12,7 @@ export default function TextSizeIndicator({
   canvasRevision = 0,
 }) {
   const [tick, setTick] = useState(0);
+  const apiForEffect = apiRef?.current;
 
   // Follow the element while the user drags, resizes or pans. The canvas deliberately does not publish a new
   // canvasRevision for every pointer sample of a gesture, so this layer keeps its own once-per-frame tick.
@@ -31,18 +32,39 @@ export default function TextSizeIndicator({
 
     const handlePointerMove = (event) => { if (event.buttons) schedule(); };
     const handleWheel = () => schedule();
+    // The gesture's final geometry lands on / just after pointer-up, with no further pointermove to trigger a tick, so the
+    // badge kept showing the size from the last move sample until something else re-rendered. Re-sync a few times after release.
+    const timers = [];
+    const settle = () => {
+      schedule();
+      timers.push(window.setTimeout(schedule, 50), window.setTimeout(schedule, 200));
+    };
+    // Follow the canvas's own change stream too (resize handles, keyboard nudges, undo/redo, numeric edits).
+    const unsubscribe = apiForEffect?.onChange?.((_elements, appState) => {
+      if (!appState) return;
+      const ids = appState.selectedElementIds || {};
+      if (Object.keys(ids).some((id) => ids[id]) || appState.newElement || appState.editingLinearElement) schedule();
+    });
 
     window.addEventListener("pointermove", handlePointerMove, { passive: true });
+    window.addEventListener("pointerup", settle, true);
+    window.addEventListener("pointercancel", settle, true);
+    window.addEventListener("keyup", schedule, true);
     window.addEventListener("wheel", handleWheel, { passive: true });
     window.addEventListener("resize", schedule);
 
     return () => {
       if (frame) cancelAnimationFrame(frame);
+      timers.forEach((id) => window.clearTimeout(id));
+      if (typeof unsubscribe === "function") unsubscribe();
       window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", settle, true);
+      window.removeEventListener("pointercancel", settle, true);
+      window.removeEventListener("keyup", schedule, true);
       window.removeEventListener("wheel", handleWheel);
       window.removeEventListener("resize", schedule);
     };
-  }, [canvasRootRef]);
+  }, [canvasRootRef, apiForEffect]);
 
   const indicators = useMemo(() => {
     const api = apiRef?.current;

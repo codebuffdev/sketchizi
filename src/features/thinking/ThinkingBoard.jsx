@@ -4,8 +4,7 @@ import {
   addCard, addCluster, addEdge, addScratchDrafts, assignClusters, attachScratchToMindNode, bezierBetween, cardsToTaskInputs, clusterMemberIds, createHistory, deleteCards,
   deleteCluster, deleteEdge, dropAllScratch, dropScratch, duplicateCards, edgeGeometry, fitViewport, moveCards, moveCluster, normalizeBoard,
   normalizeTag, parseBody, pickAnchors, pushHistory, redo, removeScratch, screenToWorld, spawnChild, spawnSibling, taskProgress,
-  setMindMaps, toggleCheckbox, undo, unresolvedQuestions, updateCard, updateCluster, updateEdge, worldToScreen, zoomAt,
-} from "./thinkingModel.js";
+  setMindMaps, toggleCheckbox, undo, unresolvedQuestions, updateCard, updateCluster, updateEdge, worldToScreen, zoomAt, moveCardsWithWrappers, moveClusterFrame } from "./thinkingModel.js";
 import { taskActions } from "../tasks/useTaskStore.js";
 import { frameworkById, layoutFramework } from "./frameworksData.js";
 import { insertFramework as placeFramework } from "./frameworkInsert.js";
@@ -41,6 +40,7 @@ const Icon = ({ children, size = 16 }) => (
 const ICONS = {
   select: <path d="m5 3 14 8-6 2-2 6L5 3Z" />,
   hand: <><path d="M18 11V6a2 2 0 0 0-4 0v5" /><path d="M14 10V4a2 2 0 0 0-4 0v6" /><path d="M10 10.5V6a2 2 0 0 0-4 0v8" /><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" /></>,
+  link: <><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>,
   card: <><rect x="4" y="5" width="16" height="14" rx="2.5" /><path d="M12 9.5v5M9.5 12h5" /></>,
   cluster: <rect x="3.5" y="4.5" width="17" height="15" rx="3.5" strokeDasharray="3 3" />,
   connect: <><circle cx="6" cy="7" r="2.4" /><circle cx="18" cy="17" r="2.4" /><path d="M8.2 8.2c4 .5 3 6.5 7.6 7.5" /></>,
@@ -234,6 +234,9 @@ export default function ThinkingBoard({
   const [marquee, setMarquee] = useState(null); // screen-space box-select rectangle, relative to the stage
   const [spaceHeld, setSpaceHeld] = useState(false);
   const spaceRef = useRef(false);
+  const [moveTogether, setMoveTogether] = useState(true); // cards and their wrapper (cluster) travel as one; Alt inverts per drag
+  const moveTogetherRef = useRef(true);
+  moveTogetherRef.current = moveTogether;
   const [notice, setNotice] = useState("");
   const [, setSaveState] = useState("saved");
   const [, setHistoryTick] = useState(0);
@@ -603,7 +606,8 @@ export default function ThinkingBoard({
       setSelected(ids); setSelectedEdge(null);
       if (editing && editing.id !== id) setEditing(null);
       if (!ids.includes(id)) return;
-      const drag = { x: event.clientX, y: event.clientY, moved: false, ids };
+      const together = moveTogetherRef.current !== event.altKey; // Alt flips the mode for this drag only
+      const drag = { x: event.clientX, y: event.clientY, moved: false, ids, together };
       trackPointer(event, {
         move: (e) => {
           const dxs = e.clientX - drag.x; const dys = e.clientY - drag.y;
@@ -612,11 +616,11 @@ export default function ThinkingBoard({
             drag.moved = true; beginGesture(); setDragging(true);
           }
           const zoom = viewRef.current.zoom;
-          setBoard(moveCards(boardRef.current, drag.ids, dxs / zoom, dys / zoom));
+          setBoard((drag.together ? moveCardsWithWrappers : moveCards)(boardRef.current, drag.ids, dxs / zoom, dys / zoom));
           drag.x = e.clientX; drag.y = e.clientY;
         },
         up: () => {
-          if (drag.moved) { setBoard(assignClusters(boardRef.current, drag.ids)); endGesture(); setDragging(false); }
+          if (drag.moved) { if (!drag.together) setBoard(assignClusters(boardRef.current, drag.ids)); endGesture(); setDragging(false); }
         },
       });
     },
@@ -718,16 +722,17 @@ export default function ThinkingBoard({
       if (event.button !== 0 || event.target.closest("[data-nodrag]")) return;
       event.stopPropagation();
       setMenu(null); setEdgeMenu(null);
-      const drag = { x: event.clientX, y: event.clientY, moved: false };
+      const together = moveTogetherRef.current !== event.altKey; // off / Alt: move just the wrapper and leave its cards behind
+      const drag = { x: event.clientX, y: event.clientY, moved: false, together };
       trackPointer(event, {
         move: (e) => {
           const dxs = e.clientX - drag.x; const dys = e.clientY - drag.y;
           if (!drag.moved) { if (Math.hypot(dxs, dys) < 3) return; drag.moved = true; beginGesture(); setDragging(true); }
           const zoom = viewRef.current.zoom;
-          setBoard(moveCluster(boardRef.current, id, dxs / zoom, dys / zoom));
+          setBoard((drag.together ? moveCluster : moveClusterFrame)(boardRef.current, id, dxs / zoom, dys / zoom));
           drag.x = e.clientX; drag.y = e.clientY;
         },
-        up: () => { if (drag.moved) { endGesture(); setDragging(false); } },
+        up: () => { if (drag.moved) { if (!drag.together) setBoard(assignClusters(boardRef.current)); endGesture(); setDragging(false); } },
       });
     },
     clusterResizeDown(event, id) {
@@ -824,6 +829,7 @@ export default function ThinkingBoard({
       if (event.shiftKey) return;
       if (key === "v") return own(() => { setTool("select"); setConnectFrom(null); });
       if (key === "h") return own(() => { setTool((t) => (t === "pan" ? "select" : "pan")); setConnectFrom(null); });
+      if (key === "g") return own(() => setMoveTogether((on) => !on));
       if (key === "n") return own(newCardAtCenter);
       if (key === "c") return own(newClusterAtCenter);
       if (key === "l") return own(() => setTool((t) => { setConnectFrom(null); return t === "connect" ? "select" : "connect"; }));
@@ -1098,6 +1104,7 @@ export default function ThinkingBoard({
         <button type="button" className={`tb-dock-btn${tool === "pan" ? " is-on" : ""}`} aria-pressed={tool === "pan"} title="Pan (H) · or hold Space and drag" onClick={() => { setTool(tool === "pan" ? "select" : "pan"); setConnectFrom(null); }}><Icon>{ICONS.hand}</Icon><kbd>H</kbd></button>
         <button type="button" className="tb-dock-btn" title="New card (N)" onClick={newCardAtCenter}><Icon>{ICONS.card}</Icon><kbd>N</kbd></button>
         <button type="button" className="tb-dock-btn" title="New cluster (C)" onClick={newClusterAtCenter}><Icon>{ICONS.cluster}</Icon><kbd>C</kbd></button>
+        <button type="button" className={`tb-dock-btn${moveTogether ? " is-on" : ""}`} aria-pressed={moveTogether} title={moveTogether ? "Cards move with their wrapper (G). Hold Alt while dragging to move one alone." : "Cards and wrappers move separately (G). Hold Alt while dragging to move them together."} onClick={() => setMoveTogether((on) => !on)}><Icon>{ICONS.link}</Icon><kbd>G</kbd></button>
         <button type="button" className={`tb-dock-btn${tool === "connect" ? " is-on" : ""}`} aria-pressed={tool === "connect"} title="Connect cards (L)" onClick={() => setTool(tool === "connect" ? "select" : "connect")}><Icon>{ICONS.connect}</Icon><kbd>L</kbd></button>
         <span className="tb-dock-sep" aria-hidden="true" />
         <button type="button" className={`tb-dock-btn${drawerOpen ? " is-on" : ""}`} aria-pressed={drawerOpen} aria-label="Brain-dump scratchpad" title="Brain-dump scratchpad" onClick={() => setDrawerOpen(!drawerOpen)}>

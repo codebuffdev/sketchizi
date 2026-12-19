@@ -390,3 +390,34 @@ test("addScratchDrafts keeps a multi-line draft as one thought and carries tags 
   assert.deepEqual(dropped.card.tags, ["perf", "api"]);
   assert.equal(model.addScratchDrafts(board, [], 4), board);
 });
+
+test("dragging a card moves its wrapper and the wrapper's cards with it; loose cards just move", () => {
+  let board = createBoard({ now: T });
+  const cluster = addCluster(board, { x: 0, y: 0, width: 600, height: 400 }, T);
+  board = cluster.board;
+  const inside = addCard(board, { x: 40, y: 80, avoidOverlap: false }, T); board = inside.board;
+  const sibling = addCard(board, { x: 320, y: 80, avoidOverlap: false }, T); board = sibling.board;
+  const loose = addCard(board, { x: 1200, y: 1200, avoidOverlap: false }, T); board = loose.board;
+  assert.equal(board.cards.find((c) => c.id === inside.card.id).clusterId, cluster.cluster.id);
+  const moved = model.moveCardsWithWrappers(board, [inside.card.id], 100, 50, T);
+  const at = (b, id) => b.cards.find((c) => c.id === id);
+  assert.equal(moved.clusters[0].x, 100);
+  assert.equal(moved.clusters[0].y, 50);
+  assert.equal(at(moved, inside.card.id).x, 140);
+  assert.equal(at(moved, sibling.card.id).x, 420, "the wrapper's other cards travel too");
+  assert.equal(at(moved, loose.card.id).x, 1200, "unrelated cards stay put");
+  const alone = model.moveCardsWithWrappers(board, [loose.card.id], 10, 10, T);
+  assert.equal(alone.clusters[0].x, 0);
+  assert.equal(at(alone, loose.card.id).x, 1210);
+});
+
+test("moving only the wrapper frame leaves its cards behind", () => {
+  let board = createBoard({ now: T });
+  const cluster = addCluster(board, { x: 0, y: 0, width: 600, height: 400 }, T);
+  board = cluster.board;
+  const inside = addCard(board, { x: 40, y: 80, avoidOverlap: false }, T); board = inside.board;
+  const moved = model.moveClusterFrame(board, cluster.cluster.id, 700, 0, T);
+  assert.equal(moved.clusters[0].x, 700);
+  assert.equal(moved.cards.find((c) => c.id === inside.card.id).x, 40);
+  assert.equal(assignClusters(moved).cards.find((c) => c.id === inside.card.id).clusterId, null, "the card is released once the frame is gone");
+});

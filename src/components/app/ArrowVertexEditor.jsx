@@ -380,6 +380,38 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
     };
   }, [apiRef, canvasRootRef, enabled]);
 
+  /* ---------- keep handles glued to the line while it is resized / moved ---------- */
+  // SketchiziCanvas pauses its own re-renders while the pointer is down, so after a resize the vertex and "+" handles
+  // stayed at the old size until a late canvasRevision arrived. Follow the change stream (one render per frame) and
+  // re-sync a few times after the pointer is released.
+  const apiForEffect = apiRef?.current;
+  useEffect(() => {
+    if (!enabled || !apiForEffect?.onChange) return undefined;
+    let frame = 0;
+    const timers = [];
+    const schedule = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => { frame = 0; rerender(); });
+    };
+    const unsubscribe = apiForEffect.onChange((_elements, appState) => {
+      const ids = appState?.selectedElementIds || {};
+      if (Object.keys(ids).some((id) => ids[id])) schedule();
+    });
+    const settle = () => {
+      schedule();
+      timers.push(window.setTimeout(schedule, 50), window.setTimeout(schedule, 200));
+    };
+    window.addEventListener("pointerup", settle, true);
+    window.addEventListener("pointercancel", settle, true);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      timers.forEach((id) => window.clearTimeout(id));
+      if (typeof unsubscribe === "function") unsubscribe();
+      window.removeEventListener("pointerup", settle, true);
+      window.removeEventListener("pointercancel", settle, true);
+    };
+  }, [apiForEffect, enabled, rerender]);
+
   /* ---------- render ---------- */
   const api = apiRef?.current;
   const view = enabled ? getView(api) : null;
