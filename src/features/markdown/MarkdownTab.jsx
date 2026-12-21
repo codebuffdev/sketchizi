@@ -2473,7 +2473,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
             {stats.readingMinutes > 0 && <span className="mdt-bar-optional">{stats.readingMinutes} min read</span>}
             {toast && <span className="mdt-toast">{toast}</span>}
           </div>
-          <span className="mdt-saved">Saved on {storageLabel}</span>
+          <span className="mdt-saved" title={`Saved on ${storageLabel}`}>Saved on {storageLabel}</span>
         </div>
       </div>
       {notionDialog && (

@@ -554,3 +554,32 @@ html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-co
     pointer-events: none !important;
   }
 }
+
+/* Browser tab: the collapsed rail (avatar + toggle) lies flat in the top row instead of hanging below it.
+   The installed app has its own title bar layout (window-controls-overlay.css). */
+@media (min-width: 1025px) and (display-mode: browser) {
+  .app.canvas-first-header.sk-compact-hud:has(.desktop-app-header-right-rail.is-rail-collapsed) {
+    --ch-rail-w: 72px;
+    --header-rail-width: 72px;
+  }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header.desktop-app-header-right-rail.is-rail-collapsed {
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center !important;
+    height: var(--ch-pill-h) !important;
+    padding: 0 !important;
+  }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail.is-rail-collapsed :is(
+    .desktop-app-library-toggle, .desktop-app-nav-button, .desktop-app-save-status-wrap,
+    .desktop-app-start-collaboration-button, .sketchizi-header-grid, .desktop-app-save-to-cloud-button,
+    .desktop-app-theme-toggle, .properties-toggle, .sketchizi-more-tools-header,
+    .desktop-app-search-button, .desktop-app-header-pin-button,
+    .desktop-app-header-action-divider, .desktop-app-chapter-rail
+  ):not(.desktop-app-header-pin-button.is-active):not([aria-expanded="true"]):not(:has([aria-expanded="true"])) {
+    width: 0 !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-width: 0 !important;
+  }
+}

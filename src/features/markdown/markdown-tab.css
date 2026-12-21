@@ -212,6 +212,21 @@
 /* the long counts go first when the window is not wide enough for everything on one row */
 @media (max-width: 1700px) { .mdt-bar-optional { display: none; } }
 .mdt-toast { color: var(--mdt-accent); font-weight: 600; }
+/* Keep one row in small windows. These follow the bar's own width, so an installed window, a browser tab
+   and a side panel all behave the same. */
+.mdt-bar { container: mdt-bar / inline-size; }
+@container mdt-bar (max-width: 1240px) {
+  .mdt-saved { font-size: 0; }
+  .mdt-saved::before { margin-right: 0; }
+}
+@container mdt-bar (max-width: 1100px) {
+  .mdt-cluster + .mdt-cluster { margin-left: 4px; padding-left: 4px; }
+  .mdt-cluster .mdt-btn { min-width: 24px; padding: 0 3px; }
+}
+@container mdt-bar (max-width: 960px) {
+  .mdt-bar-meta > span:not(.mdt-toast) { display: none; }
+  .mdt-bar .mdt-btn-text > svg + span { display: none; }
+}
 .mdt-btn-color { gap: 1px; padding: 0 4px; }
 
 @media (max-width: 820px) {
