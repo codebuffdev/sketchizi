@@ -1,4 +1,5 @@
 import { notionOpenFailure, readNotionOpenLink, stripNotionOpenLink } from "./features/notion/notionLinkParams.js";
+import useZenFullscreen from "./hooks/useZenFullscreen";
 import { decideCloseTabShortcut, isCloseTabShortcut, isReopenTabShortcut, latestClosedTabId } from "./features/workspace/closeTabShortcut.js";
 import { planComposeDiagram, composeCardDetails } from "./features/docker-compose/composeDiagramLayout.js";
 import { useStorageTarget } from "./services/storage/useStorageTarget.js";
@@ -159,6 +160,7 @@ function App() {
   const [isZenMode, setIsZenMode] = useState(false);
   const isZenModeRef = useRef(false);
   const exitZenMode = useCallback(() => setIsZenMode(false), []);
+  useZenFullscreen(isZenMode, exitZenMode);
   const [canvasPageContext, setCanvasPageContext] = useState(() => {
     try {
       const restoredMode = localStorage.getItem("sketchizi.active-workspace-tab-mode") || localStorage.getItem("sketchizi.canvasView");
