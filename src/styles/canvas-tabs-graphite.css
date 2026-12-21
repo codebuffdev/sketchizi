@@ -27,12 +27,12 @@
   --gt-text: #4c5266;
   --gt-muted: #6b7186;
   --gt-line: #e4e6ee;
-  --gt-accent: #6d5ce8;
-  --gt-accent-soft: #ece9fd;
+  --gt-accent: #4b5563;
+  --gt-accent-soft: #e5e7eb;
   --gt-saved: #20a86a;
   --gt-pending: #c98a12;
   --gt-error: #dc4a4a;
-  --gt-focus: 0 0 0 2px #6d5ce8;
+  --gt-focus: 0 0 0 2px #4b5563;
   /* consumed by canvas-tab-stable.css for the floating action strip */
   --tv-surface: var(--gt-island);
   --tv-border: var(--gt-island-border);
@@ -50,12 +50,12 @@
   --gt-text: #b4b8c4;
   --gt-muted: #8b90a0;
   --gt-line: #262833;
-  --gt-accent: #a99bff;
-  --gt-accent-soft: #2a2550;
+  --gt-accent: #d1d5db;
+  --gt-accent-soft: #2f3238;
   --gt-saved: #3dd68c;
   --gt-pending: #f0b44c;
   --gt-error: #f07171;
-  --gt-focus: 0 0 0 2px #a99bff;
+  --gt-focus: 0 0 0 2px #d1d5db;
   --tv-shadow: 0 16px 40px rgb(0 0 0 / 50%);
 }
 
@@ -366,19 +366,19 @@
 }
 
 /* New-canvas menu: each canvas type keeps its own accent (same palette as the welcome screen) instead of one shared tint. */
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--infinity { --co: 139 92 246; }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--pages { --co: 14 165 233; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--infinity { --co: 148 153 163; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--pages { --co: 160 160 160; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--system-design { --co: 16 185 129; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--frames { --co: 236 72 153; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--thinking { --co: 45 212 191; }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--markdown { --co: 99 102 241; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--markdown { --co: 180 180 180; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--notion { --co: 148 163 184; }
-.app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--infinity { --co: 109 40 217; }
-.app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--pages { --co: 2 132 199; }
+.app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--infinity { --co: 75 85 99; }
+.app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--pages { --co: 75 85 99; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--system-design { --co: 5 150 105; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--frames { --co: 190 24 93; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--thinking { --co: 13 148 136; }
-.app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--markdown { --co: 67 56 202; }
+.app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--markdown { --co: 75 85 99; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--notion { --co: 71 85 105; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option[class*="canvas-tabs-create-option--"] .canvas-tabs-create-option-icon {
   color: rgb(var(--co, 148 163 184));
@@ -506,19 +506,19 @@
    Every surface that shows a tab's type icon (tab strip, overflow list, title-bar nav, tab switcher) gives each canvas type
    its own accent, matching the New Canvas menu and the welcome screen. Inactive tabs show it slightly softened; the active
    tab shows it in full. Not scoped to .app: the overflow list is portaled to <body>. !important: the title-bar sheet (window-controls-overlay.css) forces muted icons at very high specificity. */
-.canvas-tab-icon--canvas { --ti: 139 92 246; }
-.canvas-tab-icon--pages { --ti: 14 165 233; }
+.canvas-tab-icon--canvas { --ti: 148 153 163; }
+.canvas-tab-icon--pages { --ti: 160 160 160; }
 .canvas-tab-icon--system-design { --ti: 16 185 129; }
 .canvas-tab-icon--frames { --ti: 236 72 153; }
 .canvas-tab-icon--thinking { --ti: 45 212 191; }
-.canvas-tab-icon--markdown { --ti: 99 102 241; }
+.canvas-tab-icon--markdown { --ti: 180 180 180; }
 .canvas-tab-todo-icon { --ti: 245 158 11; }
-.app.theme-light .canvas-tab-icon--canvas { --ti: 109 40 217; }
-.app.theme-light .canvas-tab-icon--pages { --ti: 2 132 199; }
+.app.theme-light .canvas-tab-icon--canvas { --ti: 75 85 99; }
+.app.theme-light .canvas-tab-icon--pages { --ti: 75 85 99; }
 .app.theme-light .canvas-tab-icon--system-design { --ti: 5 150 105; }
 .app.theme-light .canvas-tab-icon--frames { --ti: 190 24 93; }
 .app.theme-light .canvas-tab-icon--thinking { --ti: 13 148 136; }
-.app.theme-light .canvas-tab-icon--markdown { --ti: 67 56 202; }
+.app.theme-light .canvas-tab-icon--markdown { --ti: 75 85 99; }
 .app.theme-light .canvas-tab-todo-icon { --ti: 180 83 9; }
 .canvas-tab-icon[class*="canvas-tab-icon--"],
 .canvas-tab-icon.canvas-tab-todo-icon { color: rgb(var(--ti, 148 163 184) / 78%) !important; opacity: 1 !important; }

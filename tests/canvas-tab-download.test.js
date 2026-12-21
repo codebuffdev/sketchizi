@@ -47,14 +47,14 @@ test("the Todo tab never shows the Download action", () => {
 test("Graphite tokens: one set for light and one for dark, status dots use them", () => {
   assert.match(css, /--gt-island: #ffffff;/);
   assert.match(css, /\.app\.theme-dark \.canvas-tabs-bar,[^{]*\{[^}]*--gt-island: #15161c;/s);
-  assert.match(css, /--gt-accent: #6d5ce8;/);
-  assert.match(css, /--gt-accent: #a99bff;/);
+  assert.match(css, /--gt-accent: #4b5563;/);
+  assert.match(css, /--gt-accent: #d1d5db;/);
   assert.match(css, /\.canvas-tab-status-dot\.is-saved \{ background: var\(--gt-saved\); \}/);
   assert.match(css, /\.canvas-tab-status-dot:is\(\.is-pending, \.is-draft, \.is-dirty\) \{ background: var\(--gt-pending\); \}/);
   assert.match(css, /\.canvas-tab-status-dot\.is-error \{ background: var\(--gt-error\); \}/);
 });
 
-test("the active tab's utility icons (history, download, rename) are 26px ghost buttons; Download turns violet when done", () => {
+test("the active tab's utility icons (history, download, rename) are 26px ghost buttons; Download uses the accent when done", () => {
   for (const cls of ["canvas-version-btn", "canvas-tab-download-button", "desktop-app-document-rename", "canvas-tab-menu-trigger", "canvas-tab-pin"]) assert.ok(css.includes(cls), cls);
   assert.match(css, /\.canvas-tab-inline-rename \.desktop-app-document-rename\n\) \{[^}]*width: 26px !important;[^}]*height: 26px !important;[^}]*background: transparent !important;/);
   assert.match(css, /\.canvas-tab-download-button\.is-done \{ color: var\(--gt-accent\) !important; \}/);
