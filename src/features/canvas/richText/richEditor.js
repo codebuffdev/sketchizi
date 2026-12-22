@@ -441,7 +441,12 @@ export function attachRichTextEditor({ apiRef }) {
     textarea.style.visibility = "hidden";
     textarea.style.pointerEvents = "none";
     // Excalidraw re-focuses its textarea after every scene update and selects/sets ranges on it.
-    textarea.focus = (options) => { s.moving = true; ce.focus(options); s.moving = false; };
+    // It also does so from a timer, which can fire after this editor has already closed: then there is nothing to focus.
+    textarea.focus = (options) => {
+      const session = s;
+      if (session?.ce !== ce) return;
+      session.moving = true; ce.focus(options); session.moving = false;
+    };
     textarea.setSelectionRange = (a, b, d) => { nativeSetSelectionRange(a, b, d); if (!s?.syncing && s?.ce === ce) setOffsets(ce, a, b); };
     textarea.select = () => { nativeSelect(); if (s?.ce === ce) setOffsets(ce, 0, textarea.value.length); };
 
