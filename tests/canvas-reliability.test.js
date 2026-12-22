@@ -53,7 +53,7 @@ test("the dock's global Escape handler leaves Escape to an active text editor", 
   const start = source.indexOf("const handleEscapeToPrimaryDock");
   const handler = source.slice(start, source.indexOf('window.addEventListener("keydown", handleEscapeToPrimaryDock', start));
   assert.match(handler, /\[contenteditable='true'\]/);
-  assert.match(handler, /target\?\.isContentEditable \|\| apiRef\?\.current\?\.getAppState\?\.\(\)\?\.editingTextElement/);
+  assert.match(handler, /target\?\.isContentEditable \|\| liveState\?\.editingTextElement/);
   // The guard must come before the handler swallows the event.
   assert.ok(handler.indexOf("editingTextElement") < handler.indexOf("event.stopImmediatePropagation"));
 });

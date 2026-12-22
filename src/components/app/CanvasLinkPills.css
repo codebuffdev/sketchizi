@@ -5,3 +5,7 @@
 .excalidraw .sk-link-card > span { opacity: 0.7; }
 .excalidraw .sk-link-card-row { display: flex; justify-content: space-between; gap: 8px; }
 .excalidraw .sk-link-card button { background: none; border: 0; padding: 0; color: #9aa4f5; font: inherit; cursor: pointer; text-align: left; }
+
+/* While something is being drawn, links and copy buttons on top of the canvas must not swallow the stroke. */
+:is([data-canvas-tool="line"], [data-canvas-tool="arrow"], [data-canvas-tool="freedraw"], [data-canvas-tool="rectangle"], [data-canvas-tool="ellipse"], [data-canvas-tool="diamond"], [data-canvas-tool="eraser"], [data-canvas-tool="frame"])
+  :is(.sk-link-pill, .sk-link-card, .sk-code-copy-chip) { pointer-events: none; }

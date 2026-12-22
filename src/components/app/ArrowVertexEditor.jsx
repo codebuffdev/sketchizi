@@ -17,11 +17,17 @@ import {
   getShapeCornerRadius,
   isConnectableShape,
   normalizeBounds,
+  readConnectorBindings,
+  resolveConnectorEnd,
+  resolveConnectorEnds,
   resolveSmartBinding,
 } from "../../features/canvas/connectorBinding.js";
 import "./ArrowVertexEditor.css";
 
 const LINEAR_TYPES = new Set(["arrow", "line"]);
+const MAX_ANGLE_SHIFT_PX = 6; // releasing the pointer never moves a line end further than this
+// updateScene replaces the whole scene: always write back deleted elements too (undo and collaboration need them).
+const wholeScene = (api) => api.getSceneElementsIncludingDeleted?.() || api.getSceneElements();
 
 const liveElements = (api) => (api?.getSceneElements?.() || []).filter((el) => el && !el.isDeleted);
 const connectableShapes = (elements) => elements.filter(isConnectableShape);
@@ -52,7 +58,7 @@ const bump = (element, patch) => ({
 
 /** Writes new absolute points (and optional end-binding changes) to one arrow / line - one pipeline for both. */
 function writePoints(api, elementId, absolutePoints, { binding = null, capture = CaptureUpdateAction.EVENTUALLY } = {}) {
-  const scene = api.getSceneElements();
+  const scene = wholeScene(api);
   const target = scene.find((el) => el.id === elementId);
   if (!target) return;
   let patch = absolutePointsToPatch(absolutePoints);
@@ -123,7 +129,11 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
     const isEnd = drag.index === 0 || drag.index === points.length - 1;
     const shapes = connectableShapes(liveElements(api));
     const bypass = isBypass(event);
-    const snap = isEnd ? resolveSmartBinding(raw, shapes, { zoom: view.zoom, bypass, excludeIds: [element.id], stickyId: drag.stickyId }) : null;
+    const isStart = drag.index === 0;
+    const snap = isEnd ? resolveConnectorEnd(raw, points[isStart ? 1 : drag.index - 1], shapes, {
+      zoom: view.zoom, bypass, excludeIds: [element.id], stickyId: drag.stickyId,
+      otherShapeId: readConnectorBindings(element)[isStart ? "end" : "start"]?.elementId ?? null,
+    }) : null;
     drag.stickyId = snap?.shapeId ?? null;
     let target = raw;
     let badge;
@@ -132,7 +142,7 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
       badge = { text: snap.portSnapped ? "Port Snap" : "Edge Snap", snapped: true };
     } else {
       const anchor = drag.index === 0 ? points[1] : points[drag.index - 1];
-      const angle = softSnapAngle(anchor, raw, { disabled: event.altKey || event.metaKey });
+      const angle = softSnapAngle(anchor, raw, { disabled: event.altKey || event.metaKey, maxShift: MAX_ANGLE_SHIFT_PX / view.zoom });
       target = angle.point; // the 15° snap still applies, but the angle is not shown
       badge = null;
     }
@@ -164,7 +174,7 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
       // One IMMEDIATELY update closes the gesture so the whole drag (including a
       // pulled-out midpoint) is a single undo step.
       api.updateScene({
-        elements: api.getSceneElements().map((el) => (el.id === drag.elementId ? bump(el, {}) : el)),
+        elements: wholeScene(api).map((el) => (el.id === drag.elementId ? bump(el, {}) : el)),
         captureUpdate: CaptureUpdateAction.IMMEDIATELY,
       });
     }
@@ -260,6 +270,12 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
 
     const isDrawingTool = (state) => ["arrow", "line"].includes(state?.activeTool?.type);
 
+    // From the first move until the finished line has been tidied up, the scene reconcile leaves it alone.
+    const trackDraft = (draft, event) => {
+      drawRef.current = { ...drawRef.current, id: draft.id, alt: isBypass(event) };
+      connectorActivity.dragId = draft.id;
+    };
+
     const computeHint = () => {
       frame = 0;
       const api = apiRef?.current;
@@ -268,12 +284,16 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
       // Port dots, target outline and anchor ring belong to the arrow / line tools only.
       if (!isDrawingTool(view.state)) { setHint((current) => (current ? null : current)); return; }
       const draft = view.state.multiElement || view.state.newElement;
-      if (draft && LINEAR_TYPES.has(draft.type)) drawRef.current = { ...drawRef.current, id: draft.id, alt: isBypass(latest) };
+      const drafting = draft && LINEAR_TYPES.has(draft.type) ? draft : null;
+      if (drafting) trackDraft(drafting, latest);
       const raw = toScene(view, latest.clientX, latest.clientY);
       const shapes = connectableShapes(liveElements(api));
-      const snap = resolveSmartBinding(raw, shapes, {
-        zoom: view.zoom, bypass: isBypass(latest), excludeIds: draft ? [draft.id] : [], stickyId: drawRef.current.stickyId,
-      });
+      const options = { zoom: view.zoom, bypass: isBypass(latest), excludeIds: draft ? [draft.id] : [], stickyId: drawRef.current.stickyId };
+      const drawn = drafting && !drafting.elbowed ? getAbsolutePoints(drafting) : [];
+      // While drawing, show only what releasing now would really attach to.
+      const snap = drawn.length > 1
+        ? resolveConnectorEnds([...drawn.slice(0, -1), raw], shapes, options).end
+        : resolveSmartBinding(raw, shapes, options);
       drawRef.current.stickyId = snap?.shapeId ?? null;
       let badge = null;
       // Badge only while a gesture is live: pointer held, or a click-by-click multi-point draft in progress.
@@ -318,6 +338,7 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
       const state = api.getAppState?.();
       if (state?.multiElement || state?.newElement) return; // still drawing
       drawRef.current = { id: null, alt: false, stickyId: null };
+      if (connectorActivity.dragId === id) connectorActivity.dragId = null;
       clearAngleHud(); // creation committed
       setHint(null); // the connection is made: drop the port dots, outline and anchor ring
       const element = api.getSceneElements().find((el) => el.id === id);
@@ -326,28 +347,35 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
       const original = getAbsolutePoints(element);
       if (original.length < 2) return;
       const points = original.map((p) => ({ ...p }));
+      const maxShift = MAX_ANGLE_SHIFT_PX / view.zoom;
       if (!alt) {
-        for (let i = 1; i < points.length - 1; i += 1) points[i] = softSnapAngle(points[i - 1], points[i]).point;
+        for (let i = 1; i < points.length - 1; i += 1) points[i] = softSnapAngle(points[i - 1], points[i], { maxShift }).point;
       }
       const shapes = connectableShapes(liveElements(api));
       const last = points.length - 1;
-      const opts = { zoom: view.zoom, bypass: alt, excludeIds: [id] };
-      const startSnap = resolveSmartBinding(points[0], shapes, opts);
-      const endSnap = resolveSmartBinding(points[last], shapes, opts);
+      const closed = last > 1 && Math.hypot(points[0].x - points[last].x, points[0].y - points[last].y) <= 8 / view.zoom;
+      const { start: startSnap, end: endSnap } = resolveConnectorEnds(points, shapes, {
+        zoom: view.zoom, bypass: alt, excludeIds: [id],
+        nativeIds: { start: element.startBinding?.elementId, end: element.endBinding?.elementId },
+      });
       if (startSnap) points[0] = { x: startSnap.x, y: startSnap.y };
       if (endSnap) points[last] = { x: endSnap.x, y: endSnap.y };
-      else if (!alt) points[last] = softSnapAngle(points[last - 1], points[last]).point;
+      else if (!alt && !closed) points[last] = softSnapAngle(points[last - 1], points[last], { maxShift }).point;
       const changed = points.some((p, i) => Math.abs(p.x - original[i].x) > 1e-6 || Math.abs(p.y - original[i].y) > 1e-6);
-      if (!changed && !startSnap && !endSnap) return;
+      if (!changed && !startSnap && !endSnap && !element.startBinding && !element.endBinding) return;
       writePoints(api, id, points, {
-        // line and arrow take the same binding path
-        binding: { ...(startSnap ? { start: startSnap } : {}), ...(endSnap ? { end: endSnap } : {}) },
+        // line and arrow take the same binding path; an end without a target loses any binding Excalidraw gave it
+        binding: { start: startSnap, end: endSnap },
         // The native commit already recorded the creation; refining it in place
         // must not add a second undo step.
         capture: CaptureUpdateAction.NEVER,
       });
     };
     const scheduleFinalize = () => {
+      // A quick stroke can end before the first animation frame has seen it.
+      const state = apiRef?.current?.getAppState?.();
+      const draft = state?.multiElement || state?.newElement;
+      if (draft && LINEAR_TYPES.has(draft.type) && drawRef.current.id !== draft.id) trackDraft(draft, latest);
       clearAngleHud(); // pointer released anywhere
       window.setTimeout(() => requestAnimationFrame(finalize), 0);
     };

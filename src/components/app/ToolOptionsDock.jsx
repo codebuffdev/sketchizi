@@ -528,7 +528,11 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
       // While a text element is being edited, Escape belongs to the editor: it commits the text and leaves edit mode.
       // Free text nodes are edited in a contenteditable rich editor (not a textarea), so the guard above is not
       // enough on its own; swallowing Escape here left the editor open, and Delete / Ctrl+Z then acted on the text.
-      if (target?.isContentEditable || apiRef?.current?.getAppState?.()?.editingTextElement) return;
+      const liveState = apiRef?.current?.getAppState?.();
+      if (target?.isContentEditable || liveState?.editingTextElement) return;
+      // A line or arrow being placed point by point: Excalidraw finishes it on Escape. Switching tools first left it
+      // half drawn, and the canvas stuck in that gesture.
+      if (liveState?.multiElement || liveState?.newElement) return;
 
       // Capture Escape before Excalidraw consumes it so selection is cleared consistently.
       event.preventDefault();

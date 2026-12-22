@@ -12,3 +12,10 @@ test("the global Escape-to-primary-dock handler never steals Escape from the Mar
   const handler = source.slice(start, source.indexOf("window.addEventListener(\"keydown\", handleEscapeToPrimaryDock", start));
   assert.match(handler, /\.closest\?\.\(\s*"[^"]*\.mdt-root[^"]*"/, "the Markdown tab root (.mdt-root) must be in the editable-surface guard");
 });
+
+test("Escape while a line is being placed is left to Excalidraw, which finishes it", () => {
+  const source = readFileSync(new URL("../src/components/app/ToolOptionsDock.jsx", import.meta.url), "utf8");
+  const start = source.indexOf("const handleEscapeToPrimaryDock");
+  const guard = source.indexOf("if (liveState?.multiElement || liveState?.newElement) return;", start);
+  assert.ok(guard > start && guard < source.indexOf("event.preventDefault()", start));
+});

@@ -218,22 +218,115 @@ export function resolveSmartBinding(point, elements, { zoom = 1, bypass = false,
   const pick = edge ?? sticky ?? contain;
   if (!pick) return null;
 
-  const { el, f, proj } = pick;
-  let local = { x: proj.x, y: proj.y };
+  return snapAt(pick.el, pick.f, pick.proj, pick.proj.signed, magnet);
+}
+
+/** Snap record for a point on the border of `el` (local coordinates), pulled onto a port when one is close. */
+function snapAt(el, f, onBorder, signed, magnet) {
+  let local = { x: onBorder.x, y: onBorder.y };
   const ports = [["top", 0, -f.b], ["right", f.a, 0], ["bottom", 0, f.b], ["left", -f.a, 0]];
   let nearest = null;
   for (const [side, x, y] of ports) {
     const d = Math.hypot(local.x - x, local.y - y);
     if (!nearest || d < nearest.d) nearest = { side, x, y, d };
   }
-  const portSnapped = nearest.d <= magnet;
+  // On a short side (a line of text is ~25px high) the corners must stay outside the pull of the middle.
+  const halfSide = nearest.side === "left" || nearest.side === "right" ? f.b : f.a;
+  const portSnapped = nearest.d <= Math.min(magnet, halfSide * 0.65);
   if (portSnapped) local = { x: nearest.x, y: nearest.y };
   const normalizedOffset = { x: clamp((local.x + f.a) / (2 * f.a), 0, 1), y: clamp((local.y + f.b) / (2 * f.b), 0, 1) };
   const world = toWorld(f, local);
   return {
     shapeId: el.id, shape: el, side: nearest.side, portSnapped, normalizedOffset,
-    point: world, x: world.x, y: world.y, distance: proj.signed,
+    point: world, x: world.x, y: world.y, distance: signed,
   };
+}
+
+/* ---------- what a whole connector means to attach to ---------- */
+
+const EXIT_DEPTH_PX = 4;          // an end deeper inside than this leaves the shape along the drawn direction
+const MAX_NATIVE_EXIT_PX = 140;   // an end inside an unfilled shape is only moved to the border over this distance
+const MIN_APPROACH = 0.2;         // cosine: an outside end must point away from the border it attaches to (~12 degrees)
+const OPPOSITE = { left: "right", right: "left", top: "bottom", bottom: "top" };
+
+/** Where the segment from `inside` to `outside` (local points) crosses the border. */
+function borderCrossing(f, inside, outside) {
+  let lo = 0; let hi = 1;
+  const at = (t) => ({ x: inside.x + (outside.x - inside.x) * t, y: inside.y + (outside.y - inside.y) * t });
+  for (let i = 0; i < 40; i += 1) {
+    const mid = (lo + hi) / 2;
+    if (projectToPerimeter(f, at(mid)).signed <= 0) lo = mid; else hi = mid;
+  }
+  return projectToPerimeter(f, at(lo));
+}
+
+/** Drops or corrects a snap according to the direction the connector arrives from (`neighbor` = the next point on it). */
+function refineByDirection(snap, raw, neighbor, z) {
+  if (!snap || !neighbor) return snap;
+  const f = frameOf(snap.shape);
+  const p = toLocal(f, raw); const n = toLocal(f, neighbor);
+  const at = projectToPerimeter(f, p);
+  const neighborOutside = projectToPerimeter(f, n).signed > 0;
+  if (at.signed < -EXIT_DEPTH_PX / z && neighborOutside) {
+    // Started or dropped on the object: attach where the line itself crosses the border, so it is not bent.
+    // Just inside the edge of an unfilled box and heading across it, the nearby edge is the one that was meant.
+    const crossing = borderCrossing(f, p, n);
+    if (!fillsArea(snap.shape) && Math.hypot(crossing.x - p.x, crossing.y - p.y) > 40 / z) return snap;
+    return snapAt(snap.shape, f, crossing, at.signed, (PORT_MAGNET_PX / 2) / z);
+  }
+  if (at.signed > 0.5 / z) {
+    // Beside the object: a line running along it (underline, divider) or across it is not a connection.
+    const nx = p.x - at.x; const ny = p.y - at.y; const dx = n.x - p.x; const dy = n.y - p.y;
+    const cos = (nx * dx + ny * dy) / ((Math.hypot(nx, ny) * Math.hypot(dx, dy)) || 1);
+    if (cos < MIN_APPROACH) return null;
+  }
+  return snap;
+}
+
+/** True when a line runs from one side of a shape to the opposite side with both ends on the border (a divider). */
+const isDivider = (a, b, z) => a.shape.type !== "text" && OPPOSITE[a.side] === b.side
+  && Math.abs(a.distance) <= EXIT_DEPTH_PX / z && Math.abs(b.distance) <= EXIT_DEPTH_PX / z;
+
+/** Binding for ONE end that is being dragged; `other` is the shape id the opposite end is attached to. */
+export function resolveConnectorEnd(raw, neighbor, elements, { otherShapeId = null, ...options } = {}) {
+  const z = Math.max(Number(options.zoom) || 1, 0.01);
+  const snap = refineByDirection(resolveSmartBinding(raw, elements, options), raw, neighbor, z);
+  if (snap && otherShapeId && snap.shapeId === otherShapeId && Math.abs(snap.distance) > EXIT_DEPTH_PX / z) return null;
+  return snap;
+}
+
+/**
+ * Bindings for both ends of a drawn line / arrow (absolute points), or null where an end stays exactly as drawn.
+ * Both ends on the same object are not a connection: an underline, a strike-through, a bracket or a sketch inside a box
+ * keeps its shape. `nativeIds` are the shapes Excalidraw itself bound the ends of an arrow to.
+ */
+export function resolveConnectorEnds(points, elements, { nativeIds = {}, ...options } = {}) {
+  const none = { start: null, end: null };
+  const last = points.length - 1;
+  if (last < 1 || options.bypass) return none;
+  const z = Math.max(Number(options.zoom) || 1, 0.01);
+  const closed = last > 1 && Math.hypot(points[0].x - points[last].x, points[0].y - points[last].y) <= 8 / z;
+  if (closed) return none;
+  const resolve = (raw, neighbor, nativeId) => {
+    const direct = resolveSmartBinding(raw, elements, options);
+    if (direct) return { direct, snap: refineByDirection(direct, raw, neighbor, z) };
+    const shape = nativeId && (elements || []).find((el) => el.id === nativeId);
+    if (!shape || !isConnectableShape(shape) || isFrameType(shape)) return { direct: null, snap: null };
+    const f = frameOf(shape);
+    const p = toLocal(f, raw); const n = toLocal(f, neighbor);
+    const depth = projectToPerimeter(f, p).signed;
+    if (depth >= 0 || projectToPerimeter(f, n).signed <= 0) return { direct: null, snap: null };
+    const crossing = borderCrossing(f, p, n);
+    if (Math.hypot(crossing.x - p.x, crossing.y - p.y) > MAX_NATIVE_EXIT_PX / z) return { direct: null, snap: null };
+    return { direct: null, snap: snapAt(shape, f, crossing, depth, (PORT_MAGNET_PX / 2) / z) };
+  };
+  const start = resolve(points[0], points[1], nativeIds.start);
+  const end = resolve(points[last], points[last - 1], nativeIds.end);
+  if (start.direct && end.direct && start.direct.shapeId === end.direct.shapeId) {
+    return isDivider(start.direct, end.direct, z) ? { start: start.direct, end: end.direct } : none;
+  }
+  if (start.snap && start.snap.shapeId === end.snap?.shapeId) return none;
+  return { start: start.snap, end: end.snap };
 }
 
 /** Anchor (world) of a stored binding on the shape's CURRENT geometry - always on the border. */

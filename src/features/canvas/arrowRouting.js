@@ -56,13 +56,14 @@ export function segmentAngleDegrees(from, to) {
 
 /**
  * Soft angle snap. The free point is pulled onto the nearest 15° ray only when it
- * is already within `tolerance` degrees of it, so any other angle stays free.
+ * is already within `tolerance` degrees of it (and moves at most `maxShift`), so any other angle stays free.
  * Returns { point, angle, snapped }. `angle` is the (possibly snapped) angle.
  */
 export function softSnapAngle(from, to, {
   tolerance = ANGLE_SNAP_DEGREES,
   step = ANGLE_SNAP_STEP_DEGREES,
   disabled = false,
+  maxShift = Infinity,
 } = {}) {
   const length = Math.hypot(to.x - from.x, to.y - from.y);
   const angle = segmentAngleDegrees(from, to);
@@ -71,8 +72,11 @@ export function softSnapAngle(from, to, {
   if (Math.abs(nearest - angle) > tolerance) return { point: { x: to.x, y: to.y }, angle, snapped: false };
   const radians = nearest / DEG;
   const exact = (value) => Math.abs(value) < 1e-9 ? 0 : value;
+  const point = { x: from.x + exact(Math.cos(radians)) * length, y: from.y + exact(Math.sin(radians)) * length };
+  // A few degrees move the end of a long line a long way; past `maxShift` the line stays where it was drawn.
+  if (Math.hypot(point.x - to.x, point.y - to.y) > maxShift) return { point: { x: to.x, y: to.y }, angle, snapped: false };
   return {
-    point: { x: from.x + exact(Math.cos(radians)) * length, y: from.y + exact(Math.sin(radians)) * length },
+    point,
     angle: nearest % 360,
     snapped: true,
   };

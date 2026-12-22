@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   anchorFromBinding, applyReconcile, createConnectorMemory, getBindingChanges, getConnectionPorts, makeBinding,
   normalizeBounds, projectOntoBorder, readConnectorBindings, recomputeBoundConnector, reconcileConnectors,
-  remapConnectorBindingIds, resolveSmartBinding,
+  remapConnectorBindingIds, resolveConnectorEnd, resolveConnectorEnds, resolveSmartBinding,
 } from "../src/features/canvas/connectorBinding.js";
 
 const box = (id, x, y, w, h, extra = {}) => ({ id, type: "rectangle", x, y, width: w, height: h, angle: 0, backgroundColor: "transparent", ...extra });
@@ -223,7 +224,6 @@ test("ports expose four cardinal midpoints", () => {
 });
 
 /* ---------- wiring checks ---------- */
-import { readFileSync } from "node:fs";
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 test("editor drives line AND arrow through resolveSmartBinding with Alt/Cmd bypass and live feedback", () => {
@@ -608,4 +608,56 @@ test("save / reload: JSON round trip keeps bindings; stripped Excalidraw records
   ed2.move("A", 0, 50); ed2.move("B", 25, -30);
   assertGlued(ed2, "a");
   assert.deepEqual(listed(ed2.get("A")), ["a"]);
+});
+
+/* ---------- drawing beside, across and inside other objects ---------- */
+
+const label = { id: "T", type: "text", x: 300, y: 300, width: 160, height: 25, angle: 0, text: "Hello" };
+const P = (x, y) => ({ x, y });
+const attachedTo = (points, shapes, options) => { const r = resolveConnectorEnds(points, shapes, options); return [r.start?.shapeId ?? null, r.end?.shapeId ?? null]; };
+
+test("lines drawn along, through or inside one object stay as drawn", () => {
+  for (const [name, a, b] of [
+    ["underline", P(300, 331), P(460, 331)], ["long underline", P(298, 331), P(700, 331)], ["strike-through", P(290, 312), P(470, 312)],
+    ["bar beside text", P(292, 295), P(292, 330)], ["inside text", P(330, 312), P(380, 312)],
+  ]) assert.deepEqual(attachedTo([a, b], [label]), [null, null], name);
+  const frame = box("B1", 300, 300, 200, 120);
+  assert.deepEqual(attachedTo([P(292, 310), P(292, 400)], [frame]), [null, null], "along a side");
+  assert.deepEqual(attachedTo([P(305, 330), P(340, 305)], [frame]), [null, null], "across a corner");
+  assert.deepEqual(attachedTo([P(320, 320), P(460, 400)], [frame], { nativeIds: { start: "B1", end: "B1" } }), [null, null], "inside an unfilled box");
+  assert.deepEqual(attachedTo([P(300, 360), P(500, 360)], [frame]), ["B1", "B1"], "a divider from side to side stays attached");
+  assert.deepEqual(attachedTo([P(300, 300), P(500, 310), P(400, 420), P(302, 302)], [frame]), [null, null], "a closed outline");
+});
+
+test("a line that starts on an object leaves it where it crosses the border, without bending", () => {
+  const { start } = resolveConnectorEnds([P(350, 312), P(650, 312)], [label]);
+  near(start.x, 460, 1e-3); assert.equal(start.side, "right");
+  const frame = box("B1", 300, 300, 200, 120);
+  const native = resolveConnectorEnds([P(400, 350), P(700, 350)], [frame], { nativeIds: { start: "B1" } }).start;
+  near(native.x, 500, 1e-3); assert.ok(Math.abs(native.y - 350) <= 10);
+  assert.equal(resolveConnectorEnds([P(400, 350), P(900, 350)], [box("Big", 0, 0, 800, 700)], { nativeIds: { start: "Big" } }).start, null, "not pulled across a large container");
+});
+
+test("a line pointing at an object still attaches; Alt keeps it free", () => {
+  assert.deepEqual(attachedTo([P(100, 100), P(192 + 200, 292)], [label]), [null, "T"]);
+  assert.deepEqual(attachedTo([P(100, 100), P(392, 292)], [label], { bypass: true }), [null, null]);
+  assert.equal(resolveConnectorEnd(P(300, 331), P(700, 331), [label]), null);
+  assert.equal(resolveConnectorEnd(P(380, 331), P(380, 500), [label]).shapeId, "T");
+});
+
+test("editing a line writes back deleted elements too", () => {
+  const editor = readFileSync(new URL("../src/components/app/ArrowVertexEditor.jsx", import.meta.url), "utf8");
+  assert.match(editor, /const wholeScene = \(api\) => api\.getSceneElementsIncludingDeleted/);
+  assert.doesNotMatch(editor, /elements: api\.getSceneElements\(\)/);
+});
+
+test("starting just inside an unfilled box attaches to the near edge, not across the box", () => {
+  const start = resolveConnectorEnds([P(320, 310), P(700, 500)], [box("B1", 300, 300, 200, 120)]).start;
+  near(start.y, 300); assert.ok(Math.abs(start.x - 320) < 1);
+});
+
+test("links drawn over the canvas do not block drawing tools", () => {
+  const css = readFileSync(new URL("../src/components/app/CanvasLinkPills.css", import.meta.url), "utf8");
+  assert.match(css, /data-canvas-tool="line"[\s\S]*\.sk-link-pill, \.sk-link-card, \.sk-code-copy-chip\) \{ pointer-events: none; \}/);
+  assert.match(readFileSync(new URL("../src/components/app/SketchiziCanvas.jsx", import.meta.url), "utf8"), /data-canvas-tool=\{/);
 });

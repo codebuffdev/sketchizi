@@ -313,7 +313,7 @@ export function calculatePlacementGuides(elements, cursor, options = {}) {
     for (const x of ref.xs) {
       const distance = Math.abs(cursor.x - x);
       if (distance <= tolerance) xCandidates.push({ ref, kind: "left", offset: 0, position: x, distance, band });
-      if (ref.indentable) for (const step of indentSteps) {
+      if (ref.indentable && tool === "text") for (const step of indentSteps) {
         const target = x + step;
         const d = Math.abs(cursor.x - target);
         if (d <= tolerance) xCandidates.push({ ref, kind: "indent", offset: step, position: target, distance: d, band });
@@ -328,6 +328,9 @@ export function calculatePlacementGuides(elements, cursor, options = {}) {
     for (const ref of refs) {
       const band = bandDistance(cursor.x, ref.bounds.left, ref.bounds.right);
       ref.ys.forEach((y, index) => {
+        // Underlining, striking or crossing text must start where the pointer is: only a line that starts beside the
+        // text is pulled, onto its middle.
+        if (ref.type === "text" && (band === 0 || index !== 1)) return;
         const distance = Math.abs(cursor.y - y);
         if (distance > tolerance) return;
         yCandidates.push({ ref, kind: index === 1 ? "center" : "edge", offset: index === 1 ? 0 : 1, position: y, distance, band });
