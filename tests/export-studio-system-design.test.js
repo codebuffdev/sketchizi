@@ -1,3 +1,4 @@
+import { canvasColorForDisplay, canvasColorForScene } from "../src/features/navigation/canvasColors.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -37,4 +38,13 @@ test("left native WORKSPACE menu continues to remove image export and canvas fin
   assert.ok(nativeMenu.includes('if (key === "f")'));
   assert.ok(!nativeMenu.includes('key === "e" && event.shiftKey'));
   assert.ok(nativeMenu.includes('window.addEventListener("keydown", onKeyDown, true)'));
+});
+
+test("dark rendering reaches ordinary shapes, on the chosen surface", () => {
+  assert.match(modal, /exportWithDarkMode: darkMode/);
+  assert.match(modal, /viewBackgroundColor: canvasColorForScene\(bgMode === "dark" \? "#12141c" : "#ffffff", darkMode\)/);
+  const channels = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+  const shown = channels(canvasColorForDisplay(canvasColorForScene("#12141c", true), true));
+  channels("#12141c").forEach((value, i) => assert.ok(Math.abs(value - shown[i]) <= 6)); // not visible to the eye
+  assert.match(modal, /if \(id !== "transparent"\) setDarkMode\(id === "dark"\)/);
 });

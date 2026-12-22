@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react
 import { infraGraph, isSystemDesignEdge, isSystemDesignNode, readGraph } from "../../features/system-design/sceneModel.js";
 import { simulateTraffic } from "../../features/system-design/trafficSimulator.js";
 import { buildSystemDesignSvg, svgToCanvas } from "../../features/system-design/exportSystemDesignImage.js";
+import { canvasColorForScene } from "../../features/navigation/canvasColors.js";
 import { exportSceneToPng, exportSceneToSvg } from "../../features/export/sceneExport.js";
 import { MAX_EMBED_CHARS, buildDiagramMarkdown, buildDiagramModel, buildMarkdownPackage, safeBaseName } from "../../features/export/markdownExport.js";
 
@@ -14,6 +15,12 @@ export default function ExportStudioModal({ isOpen, onClose, apiRef, filename = 
   const [bgMode, setBgMode] = useState(isDarkTheme ? "dark" : "light");
   const [darkMode, setDarkMode] = useState(Boolean(isDarkTheme));
   useEffect(() => { if (isOpen) { setDarkMode(Boolean(isDarkTheme)); setBgMode(isDarkTheme ? "dark" : "light"); } }, [isOpen, isDarkTheme]);
+  // Dark ink on the dark surface (or light on light) cannot be read, so a surface brings its own ink along.
+  // The checkbox still changes it, which is what a transparent background needs.
+  const chooseBackground = (id) => {
+    setBgMode(id);
+    if (id !== "transparent") setDarkMode(id === "dark");
+  };
   const [exportOnlySelected, setExportOnlySelected] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -54,7 +61,15 @@ export default function ExportStudioModal({ isOpen, onClose, apiRef, filename = 
       : allElements.filter((element) => !element.isDeleted && !element.deleted);
     return {
       elements,
-      appState: { ...appState, exportBackground: bgMode !== "transparent", viewBackgroundColor: bgMode === "dark" ? "#12141c" : "#ffffff", exportPadding: 24 },
+      appState: {
+        ...appState,
+        exportBackground: bgMode !== "transparent",
+        exportWithDarkMode: darkMode,
+        // A dark export maps every color, the background too: hand it the color that comes out
+        // as the chosen surface (#131517 for the dark one, the closest the mapping can get to #12141c).
+        viewBackgroundColor: canvasColorForScene(bgMode === "dark" ? "#12141c" : "#ffffff", darkMode),
+        exportPadding: 24,
+      },
       files: api.getFiles?.() || {},
     };
   };
@@ -225,7 +240,7 @@ export default function ExportStudioModal({ isOpen, onClose, apiRef, filename = 
             <div className="sketchizi-export-pill-row">{[1, 2, 3].map((value) => <button key={value} type="button" className={`sketchizi-export-pill ${scale === value ? "is-active" : ""}`} onClick={() => setScale(value)}>{value}× {value === 2 ? "(Retina)" : value === 3 ? "(Ultra-HD)" : "(Standard)"}</button>)}</div>
           </div>
           <div className="sketchizi-export-control-group"><label className="sketchizi-export-label">Background</label>
-            <div className="sketchizi-export-pill-row">{[{ id: "dark", label: "Dark Surface" }, { id: "light", label: "Light Surface" }, { id: "transparent", label: "Transparent" }].map((item) => <button key={item.id} type="button" className={`sketchizi-export-pill ${bgMode === item.id ? "is-active" : ""}`} onClick={() => setBgMode(item.id)}>{item.label}</button>)}</div>
+            <div className="sketchizi-export-pill-row">{[{ id: "dark", label: "Dark Surface" }, { id: "light", label: "Light Surface" }, { id: "transparent", label: "Transparent" }].map((item) => <button key={item.id} type="button" className={`sketchizi-export-pill ${bgMode === item.id ? "is-active" : ""}`} onClick={() => chooseBackground(item.id)}>{item.label}</button>)}</div>
           </div>
           <div className="sketchizi-export-control-group"><label className="sketchizi-export-checkbox-label"><input type="checkbox" checked={darkMode} onChange={(event) => setDarkMode(event.target.checked)} /><span>Dark mode rendering</span></label></div>
           {systemSvg && <div className="sketchizi-export-control-group"><label className="sketchizi-export-label">Diagram preview</label><div className="sketchizi-system-export-preview" style={{ background: bgMode === "transparent" ? "repeating-conic-gradient(#ddd 0% 25%, #fff 0% 50%) 50% / 16px 16px" : bgMode === "dark" ? "#12141c" : "#fff" }} dangerouslySetInnerHTML={{ __html: systemSvg }} /></div>}
