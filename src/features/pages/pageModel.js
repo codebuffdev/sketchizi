@@ -133,3 +133,12 @@ export function arrivedWithSavedScene(element, selected, pages, previous) {
   if (!previous.has(selected.id)) return true;
   return Boolean(element.frameId) && element.frameId !== selected.id && pages.some(page => page.id === element.frameId);
 }
+
+/** The chapter a replaced scene has open, when that is not the one shown here; null while the shown chapter is in place. */
+export function getChapterBroughtToFront(pages, shownId, savedOpenId) {
+  const atOrigin = page => Math.abs(page.x) < 0.5 && Math.abs(page.y) < 0.5;
+  const shown = pages.find(page => page.id === shownId);
+  const savedOpen = pages.find(page => page.id === savedOpenId);
+  if (!shown || !savedOpen || shown.id === savedOpen.id) return null;
+  return !atOrigin(shown) && atOrigin(savedOpen) ? savedOpen : null;
+}

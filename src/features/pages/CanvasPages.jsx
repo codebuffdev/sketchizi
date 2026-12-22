@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CaptureUpdateAction, convertToExcalidrawElements } from '@excalidraw/excalidraw';
-import { getPages, pageSkeleton, validSize, duplicatePage, getPageViewportMask, getPageFitViewport, arrivedWithSavedScene, isElementWithinPage, PAGE_MARKER } from './pageModel.js';
+import { getPages, pageSkeleton, validSize, duplicatePage, getPageViewportMask, getPageFitViewport, arrivedWithSavedScene, getChapterBroughtToFront, isElementWithinPage, PAGE_MARKER } from './pageModel.js';
 import './pages.css';
 import PagesBookWorkspace from './PagesBookWorkspace.jsx';
 
@@ -129,8 +129,15 @@ export default function CanvasPages({ api, workspaceMode = "infinite", canEdit =
         return;
       }
       const persistedActiveId = next.find(page => page.customData?.activeChapterId)?.customData?.activeChapterId;
+      // A newer save can replace the scene after an older one was shown, with another chapter in front. Follow it: the
+      // chapter known here is now parked off screen, and the guard below would undo the newer content.
+      const replacedBy = mode === 'pages' ? getChapterBroughtToFront(next, activeIdRef.current, persistedActiveId) : null;
+      if (replacedBy) {
+        activeIdRef.current = replacedBy.id;
+        setActiveId(replacedBy.id);
+      }
       const selected = next.find(p => p.id === activeIdRef.current) || next.find(p => p.id === persistedActiveId) || next[0];
-      if (mode === 'pages' && selected) {
+      if (mode === 'pages' && selected && !replacedBy) {
         const previous = new Map((sceneSnapshot.current || []).map(element => [element.id, element]));
         let rejected = false;
         const guarded = api.getSceneElementsIncludingDeleted().map(element => {

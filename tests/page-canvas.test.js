@@ -227,3 +227,13 @@ test('saved content is never mistaken for a new drawing outside the open chapter
  assert.equal(arrivedWithSavedScene({ id: 'new', frameId: null }, second, pages, known), false, 'a new stroke is still kept inside the open chapter');
  assert.equal(arrivedWithSavedScene({ id: 'new', frameId: 'gone' }, second, pages, known), false);
 });
+
+test('a replaced scene is followed to the chapter it has open, and only then', async () => {
+ const { getChapterBroughtToFront } = await import('../src/features/pages/pageModel.js');
+ const at = (id, x) => ({ id, x, y: 0 });
+ const replaced = [at('first', 20000), at('second', 0)];
+ assert.equal(getChapterBroughtToFront(replaced, 'first', 'second')?.id, 'second');
+ assert.equal(getChapterBroughtToFront(replaced, 'second', 'second'), null, 'already shown');
+ assert.equal(getChapterBroughtToFront([at('first', 0), at('second', 20000)], 'first', 'second'), null, 'the shown chapter is in place');
+ assert.equal(getChapterBroughtToFront(replaced, null, 'second'), null, 'nothing shown yet');
+});
