@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const script = readFileSync(new URL("../scripts/browser-drawing-smoke.mjs", import.meta.url), "utf8");
+const startup = readFileSync(new URL("../scripts/browser-startup.mjs", import.meta.url), "utf8");
 const workflow = readFileSync(new URL("../.github/workflows/production-build.yml", import.meta.url), "utf8");
 
 test("production verification exercises native canvas drawing and persistence", () => {
@@ -13,7 +14,8 @@ test("production verification exercises native canvas drawing and persistence", 
   assert.match(script, /objectStore\("documents"\)/);
   assert.match(script, /canvas-tabs-manifest/);
   assert.match(script, /activeTab\?\.snapshot/);
-  assert.match(script, /keyboard\.press\("v"\)/);
+  assert.match(script, /await armSelectTool\(page\)/);
+  assert.match(startup, /keyboard\.press\("v"\)/);
   assert.match(script, /keyboard\.press\("ControlOrMeta\+Quote"\)/);
   assert.match(script, /page\.reload\(/);
   assert.match(script, /sketchizi-alignment-guides line/);

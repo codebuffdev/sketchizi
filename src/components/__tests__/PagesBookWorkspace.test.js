@@ -200,7 +200,9 @@ test("Pages routing follows tab identity and hydration seeds an empty legacy Pag
   assert.match(pages, /const nextMode = workspaceMode === "pages" \? "pages" : "infinite"/);
   assert.match(app, /workspaceMode=\{canvasTabsReady \? getWorkspaceTabMode\(canvasTabs\.find\(tab => tab\.id === activeCanvasId\)\)/);
   assert.match(app, /sketchizi\.active-workspace-tab-mode/);
-  assert.match(app, /pageContext=\{\{ \.\.\.canvasPageContext, mode: \(canvasTabsReady/);
+  assert.match(app, /const activeCanvasPageMode = \(canvasTabsReady \? getWorkspaceTabMode\(canvasTabs\.find\(\(tab\) => tab\.id === activeCanvasId\)\)/);
+  assert.match(app, /\(\) => \(\{ \.\.\.canvasPageContext, mode: activeCanvasPageMode \}\)/);
+  assert.match(app, /pageContext=\{activeCanvasPageContext\}/);
   assert.match(tabs, /function createDefaultPagesSnapshot\(api, existingChapter = null\)/);
   assert.match(tabs, /chapters: \[chapter\]/);
   assert.match(tabs, /const isPagesTab = tab\?\.type === "pages"/);
@@ -226,7 +228,7 @@ test("deleting the only Pages chapter requires accessible confirmation and close
   assert.match(app, /createCanvasTab\(\{ name: "Canvas 1" \}\)/);
   assert.match(app, /mode: "infinite"/);
   assert.match(app, /nextTabHasPages/);
-  assert.match(tabs, /\(\{ name: requestedName, type: requestedType = "canvas" \} = \{\}\)/);
+  assert.match(tabs, /createCanvasTab = useCallback\(\(\{ name: requestedName, type: requestedType = "canvas"[^}]*\} = \{\}\)/);
   assert.match(persistence, /export async function deleteDocument\(id\)/);
   assert.match(persistence, /storedTabs\.filter\(tab => tab\?\.id !== id\)/);
   assert.match(persistence, /recentStore\.delete\(id\)/);

@@ -165,7 +165,7 @@ test("navigator exposes prev / picker / next / + Frame / Present", () => {
   }
 });
 
-test("steel-mist palette: exact backdrops, glass surfaces and text colours; no purple anywhere", () => {
+test("steel-mist palette: exact backdrops, glass surfaces and text colours; the one accent stays on + Frame", () => {
   assert.deepEqual(JSON.parse(JSON.stringify(FRAME_BACKDROP)), {
     dark: { edit: "#0f1115", present: "#090a0d" },
     light: { edit: "#f8fafc", present: "#f1f5f9" },
@@ -184,7 +184,16 @@ test("steel-mist palette: exact backdrops, glass surfaces and text colours; no p
   ]) assert.ok(css.includes(token), `frames.css is missing ${token}`);
 
   const source = ["frames.css", "FrameNavigator.jsx", "FrameStage.jsx", "frameModel.js"].map((f) => read(`src/features/frames/${f}`)).join("\n");
-  assert.doesNotMatch(source, /#(?:6d4fd0|8b6ff0|6965db)|purple|violet|indigo/i);
+  assert.doesNotMatch(source, /#(?:6d4fd0|8b6ff0|6965db)|purple|violet/i);
+  // The toolbar redesign gave "+ Frame" a single indigo accent: it may tint that button and the bar's shadow, nothing else.
+  assert.deepEqual([...source.matchAll(/--fn-accent: ([\d ]+);/g)].map(([, rgb]) => rgb), ["79 70 229", "129 140 248"]);
+  const rules = css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g);
+  const accented = [...rules].filter(([, , body]) => body.includes("var(--fn-accent)")).map(([, selector]) => selector.trim());
+  assert.deepEqual(accented, [
+    ".sk-frame-nav",
+    ".sk-frame-nav .sk-frame-nav-action.is-add",
+    ".sk-frame-nav button.sk-frame-nav-action.is-add:hover:not(:disabled)",
+  ]);
   // No hex or rgb(a) colour whose hue sits in the purple band.
   const hues = [...source.matchAll(/#([0-9a-f]{6})\b/gi)].map(([, hex]) => {
     const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -197,10 +206,11 @@ test("steel-mist palette: exact backdrops, glass surfaces and text colours; no p
   for (const h of hues) assert.ok(h < 250 || h > 330, `purple-band hue ${h}`);
 });
 
-test("navigator pill sits 20px from the bottom and lifts clear of the tool dock", () => {
+test("navigator is docked under the title bar and the framed view stays clear of it", () => {
   const css = read("src/features/frames/frames.css");
-  assert.match(css, /bottom: calc\(20px \+ env\(safe-area-inset-bottom, 0px\) \+ var\(--fn-lift, 0px\)\)/);
-  assert.match(read("src/features/frames/FrameNavigator.jsx"), /sketchizi-tool-options-dock/);
+  const nav = css.slice(css.indexOf("\n.sk-frame-nav {", css.indexOf("Floating navigator pill")));
+  assert.match(nav.slice(0, nav.indexOf("}")), /top: calc\(var\(--wco-h, 48px\) \+ 12px\);/);
+  assert.match(read("src/features/frames/FrameNavigator.jsx"), /present \? \{ topInset: 0, bottomInset: 0 \} : getEditInsets\(/);
 });
 
 test("present mode is a solid, grid-free slide stage that hides neighbours and frame chrome", () => {

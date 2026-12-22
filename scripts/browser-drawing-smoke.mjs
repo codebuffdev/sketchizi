@@ -1,4 +1,5 @@
 import { chromium } from "playwright";
+import { armSelectTool, createInfinityTab, openStartupCanvas } from "./browser-startup.mjs";
 
 const baseURL = process.env.SKETCHIZI_BASE_URL || "http://127.0.0.1:4173";
 
@@ -7,14 +8,6 @@ const errors = [];
 const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 const page = await context.newPage();
 page.on("pageerror", (error) => errors.push(error.message));
-
-async function dismissStartupChooser(target = page) {
-  const title = target.getByRole("heading", { name: "Start with" });
-  await title.waitFor({ timeout: 15000 });
-  const chooser = target.getByRole("dialog").filter({ has: title });
-  await chooser.getByRole("button", { name: "Infinity" }).click();
-  await chooser.waitFor({ state: "detached" });
-}
 
 async function ensureHeaderVisible() {
   const reveal = page.locator(".desktop-app-header-reveal-handle");
@@ -118,7 +111,7 @@ try {
   const appRequests = (url) => url.origin === new URL(baseURL).origin;
   if (previousBuild) await page.route(appRequests, usePreviousBuild);
   await page.goto(baseURL + "/?editor=1", { waitUntil: "networkidle", timeout: 60000 });
-  await dismissStartupChooser();
+  await openStartupCanvas(page);
   const viewport = page.locator(".excalidraw");
   await viewport.waitFor({ state: "visible" });
   // Do not draw while IndexedDB restoration is still replacing the scene.
@@ -146,13 +139,13 @@ try {
   console.log("PASS: native canvas drag creates a rectangle and autosaves it to IndexedDB.");
 
   // Select the unfilled rectangle by its visible outline and confirm the editor exposes shape actions.
-  await page.keyboard.press("v");
+  await armSelectTool(page);
   await page.mouse.click(x + 56, y + 2);
   await page.getByText("Selected shape actions", { exact: true }).waitFor();
   console.log("PASS: Selection exposes contextual actions for the drawn shape.");
 
   // Move the selected unfilled rectangle by dragging its visible outline.
-  await page.keyboard.press("v");
+  await armSelectTool(page);
   await page.evaluate((original) => { window.__drawingSmokeOriginalBounds = original; }, { id: drawn.id, x: drawn.x, y: drawn.y });
   await page.mouse.move(x + 56, y + 2);
   await page.mouse.down();
@@ -193,7 +186,7 @@ try {
   }
   // Hit-test the restored shape on the actual canvas. A stored snapshot can
   // exist even when the editor has restored a different scene.
-  await page.keyboard.press("v");
+  await armSelectTool(page);
   await page.mouse.click(x + 82, y + 64);
   await page.getByText("Selected shape actions", { exact: true }).waitFor();
   console.log("PASS: the restored rectangle is selectable and native grid survives browser reload.");
@@ -213,14 +206,13 @@ try {
     await page.mouse.up();
     await page.reload({ waitUntil: "networkidle", timeout: 60000 });
     await viewport.waitFor({ state: "visible" });
-    await page.keyboard.press("v");
+    await armSelectTool(page);
     await page.mouse.click(quickX + 50, quickY + 2);
     await page.getByText("Selected shape actions", { exact: true }).waitFor();
     console.log("PASS: a rectangle survives immediate reload and remains selectable.");
 
-    await page.getByRole("button", { name: "Create new tab" }).click();
-    await page.getByRole("menuitem", { name: /Infinity/ }).click();
-    const secondTab = page.locator('.canvas-tab[title="Canvas 2"]');
+    await createInfinityTab(page);
+    const secondTab = page.getByRole("tab", { name: /^Canvas 2/ });
     await secondTab.waitFor();
     const secondX = Math.round(bounds.x + bounds.width * 0.42);
     const secondY = Math.round(bounds.y + bounds.height * 0.64);
@@ -238,11 +230,11 @@ try {
     await page.reload({ waitUntil: "networkidle", timeout: 60000 });
     await secondTab.waitFor();
     if (await secondTab.getAttribute("aria-selected") !== "true") throw new Error("Reload did not activate Canvas 2.");
-    await page.keyboard.press("v");
+    await armSelectTool(page);
     await page.mouse.click(secondX + 65, secondY + 2);
     await page.getByText("Selected shape actions", { exact: true }).waitFor();
-    await page.getByRole("tab").and(page.getByTitle("Canvas 1", { exact: true })).click();
-    await page.keyboard.press("v");
+    await page.getByRole("tab", { name: /^Canvas 1/ }).click();
+    await armSelectTool(page);
     await page.mouse.click(quickX + 50, quickY + 2);
     await page.getByText("Selected shape actions", { exact: true }).waitFor();
     console.log("PASS: both canvas tabs restore their own selectable drawings.");
@@ -252,7 +244,7 @@ try {
       try {
         const failingPage = await failingContext.newPage();
         await failingPage.goto(baseURL + "/?editor=1", { waitUntil: "networkidle", timeout: 60000 });
-        await dismissStartupChooser(failingPage);
+        await openStartupCanvas(failingPage);
         const failureViewport = failingPage.locator(".excalidraw");
         await failureViewport.waitFor({ state: "visible" });
         const failureBounds = await failureViewport.boundingBox();

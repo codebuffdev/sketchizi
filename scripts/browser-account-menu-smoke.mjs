@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { openStartupCanvas } from './browser-startup.mjs';
 
 const browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
 try {
@@ -16,11 +17,7 @@ try {
         await route.fulfill({ json: body });
       });
       await page.goto(`${process.env.SKETCHIZI_BASE_URL || 'http://127.0.0.1:4173'}/?editor=1`);
-      const chooser = page.getByRole('dialog').filter({
-        has: page.getByRole('heading', { name: 'Start with' }),
-      });
-      await chooser.getByRole('button', { name: 'Infinity' }).click();
-      await chooser.waitFor({ state: 'detached' });
+      await openStartupCanvas(page);
 
       const header = page.locator('.desktop-app-header');
       if (width >= 1025 || (width >= 521 && width < 1025)) {

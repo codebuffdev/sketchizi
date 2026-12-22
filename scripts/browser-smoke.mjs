@@ -1,4 +1,5 @@
 import { chromium } from "playwright";
+import { armSelectTool, chooseWelcomeOption, createInfinityTab, openStartupCanvas } from "./browser-startup.mjs";
 
 const baseURL = process.env.SKETCHIZI_BASE_URL || "http://127.0.0.1:4173";
 const browser = await chromium.launch({ headless: true });
@@ -8,14 +9,6 @@ const makePage = async (viewport) => {
   const page = await context.newPage();
   page.on("pageerror", (error) => errors.push(error.message));
   return { context, page };
-};
-
-const dismissStartupChooser = async (page) => {
-  const title = page.getByRole("heading", { name: "Start with" });
-  await title.waitFor({ timeout: 15000 });
-  const chooser = page.getByRole("dialog").filter({ has: title });
-  await chooser.getByRole("button", { name: "Infinity" }).click();
-  await chooser.waitFor({ state: "detached" });
 };
 
 const ensureHeaderVisible = async (page) => {
@@ -66,11 +59,24 @@ const openStudioFromCommandPalette = async (page, commandLabel) => {
 };
 
 try {
+  // Closing the last tab leads to the welcome screen, a reload keeps it there, and choosing Infinity opens a new canvas.
+  const welcome = await makePage({ width: 1280, height: 800 });
+  await welcome.page.goto(`${baseURL}/?editor=1`, { waitUntil: "networkidle", timeout: 60000 });
+  await openStartupCanvas(welcome.page);
+  await welcome.page.getByRole("button", { name: "Close Canvas 1" }).click();
+  await welcome.page.locator(".startup-canvas-chooser").waitFor({ timeout: 15000 });
+  await welcome.page.reload({ waitUntil: "networkidle", timeout: 60000 });
+  await chooseWelcomeOption(welcome.page, "Infinity");
+  await welcome.page.locator(".canvas-tab.is-active").waitFor({ timeout: 15000 });
+  await welcome.page.locator(".excalidraw").waitFor({ timeout: 30000 });
+  await welcome.context.close();
+  console.log("PASS: closing the last tab shows the welcome screen, and it opens a new canvas.");
+
   // Template journey at desktop width, then verify the creation screen at narrow widths.
   const desktop = await makePage({ width: 1440, height: 1000 });
   const page = desktop.page;
   await page.goto(`${baseURL}/?editor=1`, { waitUntil: "networkidle", timeout: 60000 });
-  await dismissStartupChooser(page);
+  await openStartupCanvas(page);
   await openDesignStudio(page);
   await page.getByRole("tab", { name: "AWS architecture" }).click();
   await page.getByRole("button", { name: /Three-Tier AWS Web Application/i }).waitFor();
@@ -98,16 +104,14 @@ try {
   console.log("PASS: lazy Kubernetes Studio opens and closes from the command palette.");
 
   // A populated canvas stays intact while the plus action opens a new canvas tab.
-  await page.getByRole("button", { name: "Create new tab" }).click();
-  await page.locator(".excalidraw").waitFor({ timeout: 30000 });
+  await createInfinityTab(page);
   console.log("PASS: Create new tab opens a separate editable canvas.");
 
   // A fresh browser context validates the blank-canvas startup flow.
   const blank = await makePage({ width: 1280, height: 800 });
   await blank.page.goto(`${baseURL}/?editor=1`, { waitUntil: "networkidle", timeout: 60000 });
-  await dismissStartupChooser(blank.page);
-  await blank.page.getByRole("button", { name: "Create new tab" }).click();
-  await blank.page.locator(".excalidraw").waitFor({ timeout: 30000 });
+  await openStartupCanvas(blank.page);
+  await createInfinityTab(blank.page);
   console.log("PASS: the canvas-tab add action opens an editable canvas.");
 
   // System Design connector UX: drag from a generous port hit area to any
@@ -133,6 +137,18 @@ try {
   })));
   if (initialCards.some((item) => item.width !== "204px" || item.height !== "88px")) {
     throw new Error(`System Design cards do not use the 204x88 minimum: ${JSON.stringify(initialCards)}`);
+  }
+  // Library clicks stack new cards 24px apart, each covering most of the one below. Spread them out, topmost first.
+  for (const [index, [x, y]] of [[3, [860, 520]], [2, [360, 520]], [1, [860, 260]], [0, [360, 260]]]) {
+    const box = await cards.nth(index).boundingBox();
+    await blank.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await blank.page.mouse.down();
+    await blank.page.mouse.move(x, y, { steps: 8 });
+    await blank.page.mouse.up();
+    await blank.page.waitForFunction(([cardIndex, targetX, targetY]) => {
+      const rect = document.querySelectorAll(".sd-node[data-node-id]")[cardIndex].getBoundingClientRect();
+      return Math.abs(rect.x + rect.width / 2 - targetX) < 30 && Math.abs(rect.y + rect.height / 2 - targetY) < 30;
+    }, [index, x, y]);
   }
   const sourceBox = await cards.nth(0).boundingBox();
   if (!sourceBox) throw new Error("Connector source card has no hit area.");
@@ -210,7 +226,7 @@ try {
   // the same keyboard shortcut users have before opening header-only actions.
   await ensureHeaderVisible(blank.page);
 
-  const aiToggle = blank.page.getByRole("button", { name: "AI Ask", exact: true });
+  const aiToggle = blank.page.getByRole("button", { name: "AI Assistant", exact: true });
   const railToggle = blank.page.locator(".desktop-app-header-reveal-handle");
   const aiDrawer = blank.page.locator(".ai-ask-panel");
   const rail = blank.page.locator(".desktop-app-header-right-rail");
@@ -345,9 +361,8 @@ try {
   // Isolate drawing interactions from unrelated smoke checks.
   const gridSession = await makePage({ width: 1280, height: 800 });
   await gridSession.page.goto(`${baseURL}/?editor=1`, { waitUntil: "networkidle", timeout: 60000 });
-  await dismissStartupChooser(gridSession.page);
-  await gridSession.page.getByRole("button", { name: "Create new tab" }).click();
-  await gridSession.page.locator(".excalidraw").waitFor({ timeout: 30000 });
+  await openStartupCanvas(gridSession.page);
+  await createInfinityTab(gridSession.page);
   const drawingTools = gridSession.page.getByRole("navigation", { name: "Drawing tools" });
   // The dock has grouped parent slots and nested child rails. Open Shapes by
   // hovering its parent, then select Bucket Fill from the Shapes tools rail.
@@ -494,7 +509,7 @@ try {
   if (!afterIdle.active || !twoLines(afterIdle.baseImage)) {
     throw new Error(`Grid disappeared even though the drawing has content: ${JSON.stringify(afterIdle)}`);
   }
-  await gridSession.page.keyboard.press("v");
+  await armSelectTool(gridSession.page);
   await gridSession.page.mouse.click(x - 120, y - 100);
   await gridSession.page.keyboard.press("g");
   await focusGrid.waitFor({ state: "hidden" });
@@ -568,7 +583,7 @@ try {
   // Exercise the creation screen in a narrow desktop / mobile-sized viewport.
   const responsive = await makePage({ width: 390, height: 844 });
   await responsive.page.goto(`${baseURL}/?editor=1`, { waitUntil: "networkidle", timeout: 60000 });
-  await dismissStartupChooser(responsive.page);
+  await openStartupCanvas(responsive.page);
   await openDesignStudio(responsive.page);
   await responsive.page.getByRole("button", { name: "Start blank" }).waitFor();
   const overflow = await responsive.page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
@@ -585,9 +600,9 @@ try {
     body: JSON.stringify({ authenticated: false, user: null }),
   }));
   await authLayout.page.goto(`${baseURL}/?editor=1`, { waitUntil: "networkidle", timeout: 60000 });
-  await dismissStartupChooser(authLayout.page);
+  await openStartupCanvas(authLayout.page);
   await ensureHeaderVisible(authLayout.page);
-  const aiAskToggle = authLayout.page.getByRole("button", { name: "AI Ask", exact: true });
+  const aiAskToggle = authLayout.page.getByRole("button", { name: "AI Assistant", exact: true });
   if (await aiAskToggle.getAttribute("aria-expanded") === "true") await aiAskToggle.click({ force: true });
   await authLayout.page.waitForFunction(() => !document.querySelector(".app")?.classList.contains("ai-ask-open"));
   await authLayout.page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -642,13 +657,13 @@ try {
     await route.fulfill({ json: responses[pathname] ?? {} });
   });
   await cloudTabs.page.goto(`${baseURL}/?editor=1&cloudDiagramId=cloud-1&cloudProjectId=test-project`);
-  const firstCloudTab = cloudTabs.page.getByRole("tab").and(cloudTabs.page.getByTitle(diagrams[0].name, { exact: true }));
-  const secondCloudTab = cloudTabs.page.getByRole("tab").and(cloudTabs.page.getByTitle(diagrams[1].name, { exact: true }));
+  const firstCloudTab = cloudTabs.page.getByRole("tab", { name: diagrams[0].name });
+  const secondCloudTab = cloudTabs.page.getByRole("tab", { name: diagrams[1].name });
   await firstCloudTab.waitFor();
   await cloudTabs.page.getByRole("button", { name: "Open application menu" }).click();
   await cloudTabs.page.getByRole("button", { name: "Cloud Files", exact: true }).click();
-  await cloudTabs.page.locator(`[data-chapter-id="${diagrams[1].id}"]`)
-    .getByRole("button", { name: "Open", exact: true }).click();
+  // The whole card opens the chapter; its small buttons rename, download, copy and delete.
+  await cloudTabs.page.locator(`[data-chapter-id="${diagrams[1].id}"] .pgw-thumb`).click();
   await secondCloudTab.waitFor();
   await firstCloudTab.click();
   // These are clean, already-loaded cloud documents. No save is expected until

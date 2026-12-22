@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { openStartupCanvas } from './browser-startup.mjs';
 const browser = await chromium.launch({headless:true});
 const page = await browser.newPage({viewport:{width:1440,height:1000},deviceScaleFactor:2});
 const errors = [];
@@ -33,15 +34,6 @@ async function chooseCanvasMode(mode) {
 }
 const pages = es => es.filter(e=>e.type==='frame' && e.customData?.sketchiziPage);
 const canvasStyle = () => page.getByRole('button',{name:'Canvas style',exact:true});
-async function chooseStartupPages() {
- const title = page.getByRole('heading', { name: 'Start with' });
- // The editor's saved indicator can render before the startup chooser. Wait
- // for the chooser instead of accidentally proceeding underneath its backdrop.
- await title.waitFor({ state: 'visible', timeout: 20000 });
- const chooser = page.locator('.startup-canvas-chooser');
- await chooser.locator('.startup-canvas-option').nth(1).click();
- await chooser.waitFor({ state: 'detached', timeout: 15000 });
-}
 async function ensureHeaderVisible() {
  const reveal = page.locator('.desktop-app-header-reveal-handle');
  await reveal.waitFor({ state: 'attached', timeout: 15000 });
@@ -53,7 +45,7 @@ async function ensureHeaderVisible() {
  // depending on a pinned state that can vary across desktop header layouts.
 }
 async function closeAiAskIfOpen() {
- const toggle = page.getByRole('button', { name: 'AI Ask', exact: true });
+ const toggle = page.getByRole('button', { name: 'AI Assistant', exact: true });
  if (await toggle.getAttribute('aria-expanded') === 'true') await toggle.click({ force: true });
  await page.waitForFunction(() => !document.querySelector('.app')?.classList.contains('ai-ask-open'));
 }
@@ -61,7 +53,7 @@ try {
  await page.route('**/api/**',r=>r.fulfill({json:{authenticated:false,user:null}}));
  await page.goto(`${process.env.SKETCHIZI_BASE_URL || 'http://127.0.0.1:4173'}/?editor=1`);
  await page.locator('.excalidraw').waitFor();
- await chooseStartupPages();
+ await openStartupCanvas(page);
  await ensureHeaderVisible();
  // The canvas document menu must make every save/download/export action obvious.
  assert.equal(await page.getByRole('button',{name:'Rename canvas'}).count(),1,'Rename must sit beside the active canvas title');

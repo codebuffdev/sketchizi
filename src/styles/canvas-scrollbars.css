@@ -24,6 +24,10 @@
 }
 .sketchizi-scrollzone.is-vertical { right: 2px; top: 64px; bottom: 64px; width: 22px; }
 .sketchizi-scrollzone.is-horizontal { bottom: 2px; left: 72px; right: 72px; height: 22px; }
+/* The AI drawer pushes the header rail onto the canvas edge: keep the zone beside the rail, not over its buttons. */
+@media (min-width: 1025px) {
+  .app.ai-ask-open .sketchizi-scrollzone.is-vertical { right: 40px; }
+}
 .sketchizi-scrollzone.is-disabled { display: none; pointer-events: none; }
 
 .sketchizi-scroll-thumb {

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const workflow = await readFile(new URL("../.github/workflows/production-build.yml", import.meta.url), "utf8");
+const startup = await readFile(new URL("../scripts/browser-startup.mjs", import.meta.url), "utf8");
 const script = await readFile(new URL("../scripts/browser-smoke.mjs", import.meta.url), "utf8");
 
 test("production workflow installs Chromium and runs the browser smoke after build", () => {
@@ -55,7 +56,8 @@ test("browser smoke covers blank canvas and narrow viewport overflow", () => {
 test("browser smoke follows the current canvas and DevOps entry points", () => {
   assert.match(script, /getByRole\("button", \{ name: "Canvas style" \}\)/);
   assert.match(script, /getByRole\("button", \{ name: "Browse templates" \}\)/);
-  assert.match(script, /getByRole\("button", \{ name: "Create new tab" \}\)/);
+  assert.match(script, /await createInfinityTab\(page\)/);
+  assert.match(startup, /getByRole\("button", \{ name: "Create new tab" \}\)/);
   assert.match(script, /getByRole\("button", \{ name: "DevOps" \}\)/);
   assert.match(script, /getByRole\("menu", \{ name: "DevOps tools" \}\)/);
 });
