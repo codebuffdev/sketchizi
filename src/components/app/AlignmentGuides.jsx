@@ -304,10 +304,12 @@ export default function AlignmentGuides({ canvasRootRef, apiRef, canEdit, viewMo
 
   const dragSvg = guides.length ? (
     <svg className="sketchizi-alignment-guides" style={{ left: overlay.left, top: overlay.top, width: overlay.width, height: overlay.height }} viewBox={"0 0 " + Math.max(1, overlay.width) + " " + Math.max(1, overlay.height)} aria-hidden="true" focusable="false">
+      {/* Keys must not contain the position: a moving guide would be removed and re-added on every pointer move, and each
+          DOM insertion makes the browser re-evaluate the app-wide :has() rules. */}
       {guides.map((guide, index) => guide.displayAxis === "x" ? (
-        <line key={guide.kind + guide.axis + guide.screenPosition + index} data-guide-kind={guide.kind || "alignment"} x1={guide.screenPosition} x2={guide.screenPosition} y1={guide.screenStart} y2={guide.screenEnd} />
+        <line key={`${guide.kind}-${guide.axis}-${index}`} data-guide-kind={guide.kind || "alignment"} x1={guide.screenPosition} x2={guide.screenPosition} y1={guide.screenStart} y2={guide.screenEnd} />
       ) : (
-        <line key={guide.kind + guide.axis + guide.screenPosition + index} data-guide-kind={guide.kind || "alignment"} x1={guide.screenStart} x2={guide.screenEnd} y1={guide.screenPosition} y2={guide.screenPosition} />
+        <line key={`${guide.kind}-${guide.axis}-${index}`} data-guide-kind={guide.kind || "alignment"} x1={guide.screenStart} x2={guide.screenEnd} y1={guide.screenPosition} y2={guide.screenPosition} />
       ))}
     </svg>
   ) : null;
