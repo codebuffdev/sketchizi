@@ -1,5 +1,6 @@
 import { createElement, memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useFlushOnLeave } from "../../hooks/useFlushOnLeave.js";
 import {
   STARTER_MARKDOWN, MARKDOWN_COLORS, MARKDOWN_FONTS, colorValue, fontCss, isFontId, continueListOnEnter, documentStats, extractOutline, inlineToPlainText, markdownFileName, normalizeMarkdownDoc,
   parseInlineNodes, parseMarkdownBlocks, sanitizeUrl, slugify, withMarkdownText,
@@ -787,6 +788,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
     timerRef.current = window.setTimeout(() => { timerRef.current = null; onChangeRef.current?.(docRef.current); }, SAVE_DEBOUNCE_MS);
   }, []);
   useEffect(() => flushSave, [flushSave]);
+  useFlushOnLeave(flushSave);
 
   const flash = useCallback((message) => { setToast(message); window.setTimeout(() => setToast(""), 2400); }, []);
   const setAll = useCallback((value) => { allSelRef.current = value; setAllSelected(value); }, []);

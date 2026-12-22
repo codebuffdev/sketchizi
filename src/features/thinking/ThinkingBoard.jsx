@@ -5,6 +5,7 @@ import {
   deleteCluster, deleteEdge, dropAllScratch, dropScratch, duplicateCards, edgeGeometry, fitViewport, moveCards, moveCluster, normalizeBoard,
   normalizeTag, parseBody, pickAnchors, pushHistory, redo, removeScratch, screenToWorld, spawnChild, spawnSibling, taskProgress,
   setMindMaps, toggleCheckbox, undo, unresolvedQuestions, updateCard, updateCluster, updateEdge, worldToScreen, zoomAt, moveCardsWithWrappers, moveClusterFrame } from "./thinkingModel.js";
+import { useFlushOnLeave } from "../../hooks/useFlushOnLeave.js";
 import { taskActions } from "../tasks/useTaskStore.js";
 import { frameworkById, layoutFramework } from "./frameworksData.js";
 import { insertFramework as placeFramework } from "./frameworkInsert.js";
@@ -304,11 +305,8 @@ export default function ThinkingBoard({
     window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(flushSave, SAVE_DEBOUNCE_MS);
   }
-  useEffect(() => {
-    const onHide = () => flushSave();
-    window.addEventListener("pagehide", onHide);
-    return () => { window.removeEventListener("pagehide", onHide); flushSave(); };
-  }, [flushSave]);
+  useEffect(() => flushSave, [flushSave]);
+  useFlushOnLeave(flushSave);
 
   const setBoard = useCallback((next) => {
     boardRef.current = next;

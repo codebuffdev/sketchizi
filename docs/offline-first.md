@@ -21,7 +21,10 @@ with the server copy when the connection returns. Nothing is silently dropped.
 1. The editor builds the cloud document and **writes it to the outbox first**, then sends the request.
 2. On success the entry is acknowledged and removed. On a network failure it stays; the editor's own
    retry/backoff continues, and the background engine takes over when the editor is idle or closed.
-3. The outbox keeps **one entry per diagram** (the latest scene), so it grows with the number of diagrams
+3. Leaving the page sends a waiting save at once. An edit that is not in the outbox by then is also copied to
+   `localStorage` (`unloadJournal.js`), the only write certain to finish while a page closes. The next page moves
+   the copy into the outbox before it opens the diagram.
+4. The outbox keeps **one entry per diagram** (the latest scene), so it grows with the number of diagrams
    touched, not with the number of edits.
 
 Entries are scoped to *storage target + signed-in account*. They are never replayed under another

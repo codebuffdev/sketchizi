@@ -65,6 +65,7 @@ export function createOutbox({ store, now = () => Date.now(), channel = null } =
         document,
         seq: (existing?.seq || 0) + 1,
         createdAt: existing?.createdAt ?? now(),
+        editedAt: now(), // unlike updatedAt, not moved by retries and status changes
         // A newer edit resets the retry clock but not "since when has this been failing": that only ends with a real ack.
         failingSince: existing?.failingSince || 0,
         attempts: 0, nextAttemptAt: 0, lastError: existing?.lastError || "", status: "pending",

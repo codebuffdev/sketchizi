@@ -8,6 +8,7 @@ import { restoreElements, CaptureUpdateAction, convertToExcalidrawElements } fro
 import { hydrateFilesSync, hydrateMissingFromCache } from "../features/workspace/binaryFileCache.js";
 import { isShapeCreationActive, isTransformGestureActive } from "../features/canvas/transformGesture.js";
 import { EDIT_SAVE_DELAY_MS, VIEW_SAVE_DELAY_MS, isViewOnlyChange, planTabSave, shouldWaitForGesture, snapshotContent } from "../features/workspace/tabSavePolicy.js";
+import { flushOpenEditors } from "./useFlushOnLeave.js";
 import { sceneFingerprint } from "../features/workspace/cloudSaveGuard.js";
 import { hasCloudSceneChange, allowsEmptyCloudSave } from "../features/workspace/cloudSavePolicy.js";
 import { isPristineCanvas } from "../features/workspace/tabClose.js";
@@ -1271,6 +1272,7 @@ export function useWorkspaceTabs({
   useEffect(() => {
     const flushCanvasTabs = () => {
       if (!canvasTabsRestoredRef.current) return;
+      flushOpenEditors();
       const pending = canvasTabsSaveTimerRef.current !== null || canvasTabsIdleSaveRef.current !== null;
       const latest = captureOpenCanvasTabs();
       canvasTabsRef.current = latest;

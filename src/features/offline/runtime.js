@@ -8,6 +8,8 @@
  */
 import { createOfflineStore } from "./kvStore.js";
 import { createOutbox, newClientId } from "./outbox.js";
+import { createUnloadJournal } from "./unloadJournal.js";
+import { getCachedFiles } from "../workspace/binaryFileCache.js";
 import { createBaseTracker, createDiagramCache, isOfflineFailure } from "./diagramCache.js";
 import { elementSignatures } from "./sceneMerge.js";
 import { classifyFailure } from "./syncEngine.js";
@@ -59,11 +61,23 @@ function createLayer() {
   const identityState = { value: typeof window === "undefined" ? null : readIdentity() };
 
   /** storage target + person. null = unknown (signed out / never signed in) -> offline layer stays out of the way. */
-  async function getScope() {
+  function currentScope() {
     const target = resolveRemoteTarget();
     const identity = identityState.value || (target.kind === "custom" ? "device" : null);
     return identity ? `${target.key}#${identity}` : null;
   }
+  const getScope = async () => currentScope();
+
+  const journal = createUnloadJournal({
+    outbox,
+    // Images left out of the copy: from this device's image cache, else from the last server copy opened here.
+    loadFiles: async ({ scope, diagramId }, fileIds) => {
+      const server = (await cache.recall(scope, diagramId))?.response;
+      const known = (server?.diagram || server)?.document?.files || {};
+      const cached = await getCachedFiles(fileIds);
+      return Object.fromEntries(fileIds.map((id) => [id, cached[id] || known[id]]).filter(([, file]) => file));
+    },
+  });
 
   function setIdentity(value) {
     const next = value ? String(value) : null;
@@ -99,7 +113,19 @@ function createLayer() {
     engine: null,
     isOfflineFailure,
 
-    readDiagram: async (id, fetchRemote) => cache.read({ scope: await getScope(), id, fetchRemote }),
+    readDiagram: async (id, fetchRemote) => {
+      await journal.restoreAll();
+      return cache.read({ scope: await getScope(), id, fetchRemote });
+    },
+
+    /** The page is going away with an edit that is not in the outbox: keep a copy, synchronously. */
+    keepForNextPage({ diagramId, projectId, name, format, baseRevision, document }) {
+      return journal.put({ scope: currentScope(), diagramId, projectId, name, format, baseRevision, baseSigs: baseTracker.sigsFor(diagramId), document });
+    },
+    /** The page came back from the browser's back/forward cache and still holds the edit itself. */
+    forgetKept(diagramId) { const scope = currentScope(); if (scope) journal.remove(scope, diagramId); },
+    /** Queues edits left by closed pages, except for a diagram this page is saving right now. */
+    restoreKept: () => journal.restoreAll({ skip: (id) => outbox.isClaimed(id) }),
 
     /**
      * Metadata writes (rename, chapter order, last-opened) are idempotent merges, so one that failed because the

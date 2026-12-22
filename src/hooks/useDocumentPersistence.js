@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushOpenEditors } from "./useFlushOnLeave.js";
 import { useSketchPersistence } from "../features/persistence/useSketchPersistence";
 import { createRevisionRegistry, createSceneFingerprinter, sceneFingerprint, isRevisionConflict, classifyConflict } from "../features/workspace/cloudSaveGuard.js";
 import { isRetryableSaveError, nextRetryDelayMs } from "../features/workspace/syncView.js";
@@ -63,6 +64,9 @@ export function useDocumentPersistence({
   const retryCloudSaveRef = useRef(null);
   const cloudSaveQueueRef = useRef(Promise.resolve());
   const cloudFlushImmediatelyRef = useRef(false);
+  // The debounced save that is waiting for its timer, and the edit that is not yet safe in the outbox or on the server.
+  const waitingCloudSaveRef = useRef(null);
+  const unsafeCloudEditRef = useRef(null);
   const cloudLoadStartedRef = useRef(false);
   const cloudHydrationPendingTabIdRef = useRef("");
 
@@ -124,6 +128,7 @@ export function useDocumentPersistence({
         window.clearTimeout(cloudSaveTimerRef.current);
         cloudSaveTimerRef.current = null;
       }
+      unsafeCloudEditRef.current = null;
       cloudSessionRef.current = { active: false, diagramId: "", projectId: "", revision: null, name: "" };
       cloudFlushImmediatelyRef.current = false;
       setCloudSaveState({ state: "inactive", error: "" });
@@ -251,12 +256,13 @@ export function useDocumentPersistence({
   // Thinking Board edits never touch the Excalidraw scene, so the scene-driven autosave above never fires for
   // them. This saves the board (carried in document.extensions) to the active cloud session, debounced.
   const thinkingSaveTimerRef = useRef(null);
+  const waitingTabContentSaveRef = useRef(null);
   const saveTabContentToCloud = useCallback((tabId, content, tabPatch, label) => {
     if (!content || !cloudSessionRef.current.active || cloudDetachedRef.current) return;
     const session = cloudSessionRef.current;
     if (thinkingSaveTimerRef.current) window.clearTimeout(thinkingSaveTimerRef.current);
     setCloudSaveState((current) => (current.state === "pending" && !current.error ? current : { ...current, state: "pending", error: "" }));
-    thinkingSaveTimerRef.current = window.setTimeout(() => {
+    const run = () => {
       thinkingSaveTimerRef.current = null;
       if (!isActiveCloudSession(session, cloudSessionRef.current)) return;
       const api = apiRef.current;
@@ -269,8 +275,12 @@ export function useDocumentPersistence({
         setCloudSaveState({ state: "error", error: error.message || `Could not save this ${label}.`, retryable: false, retryAt: 0 });
         return;
       }
+      const unsafeEdit = { session, document };
+      unsafeCloudEditRef.current = unsafeEdit;
+      const markSafe = () => { if (unsafeCloudEditRef.current === unsafeEdit) unsafeCloudEditRef.current = null; };
       setCloudSaveState((current) => (current.state === "saving" && !current.error ? current : { ...current, state: "saving", error: "" }));
       cloudSaveQueueRef.current = cloudSaveQueueRef.current.catch(() => {}).then(async () => {
+        if (!isActiveCloudSession(session, cloudSessionRef.current)) markSafe();
         if (!isActiveCloudSession(session, cloudSessionRef.current)) return;
         const registry = cloudRevisionRegistryRef.current;
         const revision = registry.effective(session.diagramId, session.revision);
@@ -278,6 +288,7 @@ export function useDocumentPersistence({
         const savedRevision = result && result.revision !== undefined && result.revision !== null
           ? result.revision
           : (typeof revision === "number" ? revision + 1 : revision);
+        markSafe();
         registry.note(session.diagramId, savedRevision);
         session.revision = savedRevision;
         if (!isActiveCloudSession(session, cloudSessionRef.current)) return;
@@ -286,7 +297,9 @@ export function useDocumentPersistence({
         if (!isActiveCloudSession(session, cloudSessionRef.current)) return;
         setCloudSaveState({ state: "error", error: error?.message || `Could not save this ${label}.`, retryable: isRetryableSaveError(error), retryAt: 0 });
       });
-    }, 900);
+    };
+    waitingTabContentSaveRef.current = run;
+    thinkingSaveTimerRef.current = window.setTimeout(run, 900);
   }, [apiRef, canvasTabsRef]);
   const saveThinkingBoardToCloud = useCallback((tabId, board) => saveTabContentToCloud(tabId, board, { thinkingBoard: board }, "Thinking Board"), [saveTabContentToCloud]);
   const saveMarkdownDocToCloud = useCallback((tabId, markdownDoc) => saveTabContentToCloud(tabId, markdownDoc, { markdownDoc }, "Markdown document"), [saveTabContentToCloud]);
@@ -338,7 +351,7 @@ export function useDocumentPersistence({
       allowEmpty: allowsEmptyCloudSave(elements),
     });
     if (cloudSaveTimerRef.current) window.clearTimeout(cloudSaveTimerRef.current);
-    cloudSaveTimerRef.current = window.setTimeout(() => {
+    const run = () => {
       cloudSaveTimerRef.current = null;
       if (!isActiveCloudSession(session, cloudSessionRef.current)) return;
       let document;
@@ -355,9 +368,13 @@ export function useDocumentPersistence({
       setCloudSaveState((current) => (current.state === "saving" && !current.error ? current : { ...current, state: "saving", error: "" }));
       // The queued copy of THIS request: failures are recorded against it, and only a server-confirmed save removes it.
       let pendingEntry = null;
+      const unsafeEdit = { session, document };
+      unsafeCloudEditRef.current = unsafeEdit;
+      const markSafe = () => { if (unsafeCloudEditRef.current === unsafeEdit) unsafeCloudEditRef.current = null; };
       cloudSaveQueueRef.current = cloudSaveQueueRef.current.catch(() => {}).then(async () => {
         // The user may have created a new local drawing while a previous
         // cloud save was waiting in the queue. Never send that stale request.
+        if (!isActiveCloudSession(session, cloudSessionRef.current)) markSafe();
         if (!isActiveCloudSession(session, cloudSessionRef.current)) return;
         const registry = cloudRevisionRegistryRef.current;
         const revision = registry.effective(session.diagramId, session.revision);
@@ -369,7 +386,9 @@ export function useDocumentPersistence({
           diagramId: session.diagramId, projectId: session.projectId, name: session.name, format: document.format, baseRevision: revision,
           document: { ...document, activityHistory: chapterActivityStore.historyForSave(session.diagramId), activityUpdatedAt: chapterActivityStore.updatedAtForSave(session.diagramId) },
         });
+        if (pendingEntry) markSafe();
         const result = await workspaceClient.saveDiagram(session.diagramId, revision, { ...document, activityHistory: chapterActivityStore.historyForSave(session.diagramId), activityUpdatedAt: chapterActivityStore.updatedAtForSave(session.diagramId) });
+        markSafe();
         // Record the new revision even if this tab was switched away meanwhile;
         // a stale snapshot copy would otherwise send an old if-match later.
         const savedRevision = result && result.revision !== undefined && result.revision !== null
@@ -492,7 +511,9 @@ export function useDocumentPersistence({
         setCloudConflictDismissed(false);
         showConflict();
       };
-    }, cloudFlushImmediatelyRef.current ? 0 : 700);
+    };
+    waitingCloudSaveRef.current = run;
+    cloudSaveTimerRef.current = window.setTimeout(run, cloudFlushImmediatelyRef.current ? 0 : 700);
   }, [apiRef, cloudDiagramId, documentMetadataRef, queueLocalSketchSave, showToast]);
 
   // The background sync (offline outbox) can finish a save for the open diagram while the editor is idle:
@@ -734,11 +755,29 @@ export function useDocumentPersistence({
 
   useEffect(() => {
     const flushPendingCloudSave = () => {
+      flushOpenEditors();
       if (!cloudSessionRef.current.active || cloudDetachedRef.current || !apiRef.current) return;
       const api = apiRef.current;
       cloudFlushImmediatelyRef.current = true;
       queueSketchSave(api.getSceneElementsIncludingDeleted?.() || api.getSceneElements?.() || [], api.getAppState?.() || {});
       cloudFlushImmediatelyRef.current = false;
+      // The call above skips a scene that is already waiting for its timer, and timers do not run once the page closes.
+      if (cloudSaveTimerRef.current) { window.clearTimeout(cloudSaveTimerRef.current); waitingCloudSaveRef.current?.(); }
+      if (thinkingSaveTimerRef.current) { window.clearTimeout(thinkingSaveTimerRef.current); waitingTabContentSaveRef.current?.(); }
+    };
+    const onPageHide = () => {
+      flushPendingCloudSave();
+      const unsafe = unsafeCloudEditRef.current;
+      if (!unsafe) return;
+      const { session, document } = unsafe;
+      getOfflineLayer().keepForNextPage({
+        diagramId: session.diagramId, projectId: session.projectId, name: session.name, format: document.format,
+        baseRevision: cloudRevisionRegistryRef.current.effective(session.diagramId, session.revision),
+        document: { ...document, activityHistory: chapterActivityStore.historyForSave(session.diagramId), activityUpdatedAt: chapterActivityStore.updatedAtForSave(session.diagramId) },
+      });
+    };
+    const onPageShow = (event) => {
+      if (event.persisted && cloudSessionRef.current.active) getOfflineLayer().forgetKept(cloudSessionRef.current.diagramId);
     };
     const retryIfWaiting = () => {
       const current = cloudSaveStateRef.current;
@@ -756,13 +795,15 @@ export function useDocumentPersistence({
       event.returnValue = "";
     };
     const onShowConflict = () => setCloudConflictDismissed(false);
-    window.addEventListener("pagehide", flushPendingCloudSave);
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pageshow", onPageShow);
     window.addEventListener("online", retryIfWaiting);
     window.addEventListener("beforeunload", onBeforeUnload);
     window.addEventListener("sketchizi:show-cloud-conflict", onShowConflict);
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
-      window.removeEventListener("pagehide", flushPendingCloudSave);
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onPageShow);
       window.removeEventListener("online", retryIfWaiting);
       window.removeEventListener("beforeunload", onBeforeUnload);
       window.removeEventListener("sketchizi:show-cloud-conflict", onShowConflict);

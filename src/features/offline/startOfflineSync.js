@@ -60,7 +60,7 @@ export function startOfflineSync() {
   });
   layer.engine = engine;
 
-  const kick = (reason, force = false) => { engine.flush({ reason, force }).catch(() => {}); };
+  const kick = (reason, force = false) => { layer.restoreKept().then(() => engine.flush({ reason, force })).catch(() => {}); };
   const refreshThenKick = (reason) => { layer.refreshIdentity().finally(() => kick(reason)); };
 
   window.addEventListener("online", () => refreshThenKick("online"));
