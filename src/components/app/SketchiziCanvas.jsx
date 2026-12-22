@@ -40,6 +40,7 @@ import { useViewportCenteredModals } from "../../features/canvas/useViewportCent
 import { useImageImport } from "../../features/canvas/imageImport/useImageImport.js";
 import ImageSizeLimitModal from "../../features/canvas/imageImport/ImageSizeLimitModal.jsx";
 import { useDashboardOpen } from "../../features/workspace/dashboardOpenState.js";
+import { attachNewShapeStrokeWidth } from "../../features/canvas/newShapeStrokeWidth.js";
 import { appendFreeDrawPreviewSample, createFreeDrawElementFromSamples, getPointerEventSamples, renderFreeDrawPreview } from "../../features/canvas/freeDrawEngine.js";
 
 // The docks do not follow a dragged element, so while a move / resize / rotate is running they receive a frozen
@@ -286,6 +287,7 @@ export default function SketchiziCanvas({
     // The focus patch follows a shape while it is dragged / resized: React re-renders are paused while the pointer
     // is down, so repaint (DOM only, one per frame) straight from Excalidraw's change stream when something is selected.
     let unsubscribeScene = null;
+    let detachStrokeWidth = null;
     let followedApi = null;
     const followScene = () => {
       const api = apiRef?.current;
@@ -297,6 +299,8 @@ export default function SketchiziCanvas({
         const ids = appState?.selectedElementIds || {};
         if (Object.keys(ids).some((id) => ids[id])) schedulePaint();
       });
+      detachStrokeWidth?.();
+      detachStrokeWidth = attachNewShapeStrokeWidth(api);
     };
     const attach = () => {
       followScene();
@@ -387,6 +391,7 @@ export default function SketchiziCanvas({
     window.addEventListener("resize", schedulePaint, { passive: true });
     return () => {
       observer.disconnect();
+      detachStrokeWidth?.();
       unsubscribeScene?.();
       root.removeEventListener("pointerdown", onPointerDown, true);
 
