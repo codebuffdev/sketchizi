@@ -1,8 +1,6 @@
-import {
-  applyDarkModeFilter,
-  getStrokeWidthByKey,
-} from "@excalidraw/common";
+import { applyDarkModeFilter } from "@excalidraw/common";
 import { getFreedrawOutlinePoints, newFreeDrawElement } from "@excalidraw/element";
+import { getFreeDrawElementWidth } from "./freeDrawStrokeWidth.js";
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
@@ -63,11 +61,6 @@ export function resolveFreeDrawPreviewColor(color, theme) {
     return base;
   }
 }
-
-const getAdjustedFreeDrawStrokeWidth = (strokeWidthKey) => {
-  const width = getStrokeWidthByKey("freedraw", strokeWidthKey || "medium");
-  return strokeWidthKey === "medium" || !strokeWidthKey ? width * 0.8 * 0.9 * 0.85 : width;
-};
 
 export function getPointerEventSamples(event) {
   let coalesced = [];
@@ -188,7 +181,7 @@ export function renderFreeDrawPreview(context, session, appState) {
   // pressure, streamline, easing, and end-cap geometry.
   const variability = appState?.currentItemStrokeVariability || "variable";
   const streamline = getAdjustedFreeDrawStreamline(session.pointerType);
-  const strokeWidth = getAdjustedFreeDrawStrokeWidth(appState?.currentItemStrokeWidthKey);
+  const strokeWidth = getFreeDrawElementWidth(appState);
   const smoothedPoints = session.previewSmoother?.points || [];
   const points = new Array(smoothedPoints.length);
   const pressures = session.simulatePressure ? [] : new Array(smoothedPoints.length);
@@ -308,7 +301,7 @@ export function createFreeDrawElementFromSamples(samples, appState) {
     strokeColor: appState.currentItemStrokeColor,
     backgroundColor: appState.currentItemBackgroundColor,
     fillStyle: appState.currentItemFillStyle,
-    strokeWidth: getAdjustedFreeDrawStrokeWidth(appState.currentItemStrokeWidthKey),
+    strokeWidth: getFreeDrawElementWidth(appState),
     strokeStyle: appState.currentItemStrokeStyle,
     roughness: appState.currentItemRoughness,
     opacity: appState.currentItemOpacity,

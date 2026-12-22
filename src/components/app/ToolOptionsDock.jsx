@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import usePresence from "../../features/hud/usePresence.js";
 import { CaptureUpdateAction, FONT_FAMILY } from "@excalidraw/excalidraw";
 import { strokeWidthAppStatePatch } from "../../features/canvas/strokeWidthKey.js";
+import { freeDrawDisplayWidth } from "../../features/canvas/freeDrawStrokeWidth.js";
 import { normalizeToolKey } from "../../features/canvas/toolStylePresets.js";
 import { TEXT_FORMAT_DEFAULTS, applyTextFormat, applyTextWrap, canChangeTextWrap, normalizeTextAlign, textWrapModeOf } from "../../features/canvas/textFormatting.js";
 import { convertTextToMarkdownBox } from "../../features/canvas/markdownBox/markdownBoxScene.js";
@@ -401,7 +402,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const strokeColor = String(current("strokeColor", "currentItemStrokeColor", "#1e1e1e")).toLowerCase();
   const gridFill = isSelection ? getGridFill(first) : null;
   const fillColor = gridFill ? gridFill.color.toLowerCase() : String(current("backgroundColor", "currentItemBackgroundColor", "transparent")).toLowerCase();
-  const strokeWidth = Number(current("strokeWidth", "currentItemStrokeWidth", 2)) || 1;
+  const strokeWidth = isSelection && first?.type === "freedraw" ? freeDrawDisplayWidth(first.strokeWidth) : Number(current("strokeWidth", "currentItemStrokeWidth", 2)) || 1;
   const strokeStyle = current("strokeStyle", "currentItemStrokeStyle", "solid");
   const fillStyle = gridFill ? "grid" : current("fillStyle", "currentItemFillStyle", "solid");
   const opacity = Number(current("opacity", "currentItemOpacity", 100));

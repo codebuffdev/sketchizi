@@ -1,4 +1,5 @@
 import { toUiArrowhead } from "./features/canvas/arrowheads.js";
+import { freeDrawDisplayWidth } from "./features/canvas/freeDrawStrokeWidth.js";
 export default function PropertiesPanel({
   selectedCount, propertiesOpen, setPropertiesOpen, firstSelected, hasShapeSelection,
   hasArrowSelection, hasTextSelection, applyToSelected, applyToSelectedArrow, updateSingleSelected,
@@ -258,7 +259,7 @@ export default function PropertiesPanel({
                 <button
                   key={value}
                   type="button"
-                  className={Number(firstSelected?.strokeWidth) === value ? "selected" : ""}
+                  className={(firstSelected?.type === "freedraw" ? freeDrawDisplayWidth(firstSelected.strokeWidth) : Number(firstSelected?.strokeWidth)) === value ? "selected" : ""}
                   aria-label={`${value}px stroke`}
                   title={`${value}px`}
                   onClick={() => applyToSelected({ strokeWidth: value })}

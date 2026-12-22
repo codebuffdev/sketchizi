@@ -4,6 +4,7 @@ import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { DEFAULT_FONT_FAMILY_ID } from "../../features/canvas/fontFamilyDefaults.js";
 import { SMART_THEMES, applySmartThemeToElements } from "../../features/canvas/smartThemePalettes.js";
 import { strokeWidthAppStatePatch } from "../../features/canvas/strokeWidthKey.js";
+import { freeDrawDisplayWidth } from "../../features/canvas/freeDrawStrokeWidth.js";
 import { normalizeToolKey } from "../../features/canvas/toolStylePresets.js";
 import { normalizeArrowheadPatch, swapArrowheadsPatch, toUiArrowhead } from "../../features/canvas/arrowheads.js";
 import { getRoutingMode, getRoutingPatch } from "../../features/canvas/arrowRouting.js";
@@ -392,7 +393,7 @@ export default function ContextualFormattingToolbar({
   const baseStroke = (toolMode ? appState.currentItemStrokeColor : ((noteSelection ? firstTextFormattingElement?.strokeColor : null) || first?.customData?.iconColor || first?.strokeColor))?.toLowerCase() || "#2f2f33";
   const currentStroke = baseStroke;
   const currentFill = (toolMode ? appState.currentItemBackgroundColor : (noteSelection ? firstNoteBackgroundElement?.backgroundColor : first?.backgroundColor))?.toLowerCase() || "transparent";
-  const currentStrokeWidth = Number(toolMode ? appState.currentItemStrokeWidth : (first?.strokeWidth ?? appState.currentItemStrokeWidth)) || 1;
+  const currentStrokeWidth = !toolMode && first?.type === "freedraw" ? freeDrawDisplayWidth(first.strokeWidth) : Number(toolMode ? appState.currentItemStrokeWidth : (first?.strokeWidth ?? appState.currentItemStrokeWidth)) || 1;
   const currentFontSize = Number(toolMode ? appState.currentItemFontSize : (firstTextFormattingElement?.fontSize ?? appState.currentItemFontSize)) || 20;
   const currentFontFamily = Number(toolMode ? appState.currentItemFontFamily : (firstTextFormattingElement?.fontFamily ?? appState.currentItemFontFamily)) || DEFAULT_FONT_FAMILY_ID;
   const currentTextAlign = (toolMode ? appState.currentItemTextAlign : firstTextFormattingElement?.textAlign) || appState.currentItemTextAlign || "left";

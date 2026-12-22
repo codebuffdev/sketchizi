@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { getActiveSelectedElementIds } from "./selectedElementIds.js";
 import { normalizeArrowheadPatch } from "./arrowheads.js";
+import { freeDrawStoredWidth } from "./freeDrawStrokeWidth.js";
 import { getRoutingPatch } from "./arrowRouting.js";
 
 // Mirrors an arrowhead change onto appState so the next arrow inherits it.
@@ -92,7 +93,8 @@ export function useCanvasTools({ apiRef, gridEnabled, setGridEnabled, gridSize, 
       if (!selectedIds.has(element.id)) return element;
       // Keep library image assets untouched until recoloring can preserve Excalidraw file references safely.
       if (element.type === "image" && (element.customData?.iconId || element.customData?.diagramIcon)) return element;
-      return { ...element, ...patch, version: element.version + 1, versionNonce: Math.floor(Math.random() * 2147483647), updated: now };
+      const penWidth = element.type === "freedraw" && "strokeWidth" in patch ? { strokeWidth: freeDrawStoredWidth(patch.strokeWidth) } : null;
+      return { ...element, ...patch, ...penWidth, version: element.version + 1, versionNonce: Math.floor(Math.random() * 2147483647), updated: now };
     });
 
     const arrowheadState = arrowheadAppStatePatch(patch);

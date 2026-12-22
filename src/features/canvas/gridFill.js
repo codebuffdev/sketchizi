@@ -8,6 +8,7 @@
  * and GridFillLayer paints the lines. `getFillStyle()` reports "grid" for the
  * UI. Pure canvas/geometry code, no DOM, so it is unit-testable.
  */
+import { freeDrawStoredWidth } from "./freeDrawStrokeWidth.js";
 export const GRID_GAP_MIN = 12;
 export const GRID_GAP_MAX = 48;
 export const GRID_GAP_DEFAULT = 24;
@@ -45,6 +46,8 @@ export function applyStylePatch(element, patch) {
   const { gridGap, gridWeight, ...rest } = patch;
   const grid = getGridFill(element);
   const next = { ...element, ...rest };
+  // The pen stores its width on its own scale; the patch is in dock pixels.
+  if (element.type === "freedraw" && "strokeWidth" in rest) next.strokeWidth = freeDrawStoredWidth(rest.strokeWidth);
   const withGrid = (g) => { next.customData = { ...(element.customData || {}), gridFill: g }; };
   const dropGrid = () => {
     const { gridFill, ...others } = element.customData || {};
