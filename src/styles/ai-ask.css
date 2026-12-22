@@ -552,3 +552,11 @@
   .ai-ask-message.user { margin-left: 12px; }
   .ai-ask-message.assistant { margin-right: 4px; }
 }
+
+/* Controls placed against the window stay inside the workspace the open panel leaves free. */
+@media (min-width: 1025px) {
+  .app.ai-ask-open .sk-frame-nav.sk-frame-nav { left: calc(var(--ai-ask-workspace-width) / 2); max-width: calc(var(--ai-ask-workspace-width) - 24px); }
+}
+
+/* The collapsed rail has room for the account and its toggle only; the open panel has its own close button. */
+.app.canvas-first-header.sk-compact-hud.ai-ask-open .desktop-app-header-right-rail.is-rail-collapsed .sketchizi-header-grid.desktop-app-rail-tool:has(.desktop-app-rail-ai) { display: none !important; }

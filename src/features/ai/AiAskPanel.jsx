@@ -2,17 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useDrawerPresence } from "../navigation/useDrawerPresence";
 import { fetchCurrentUser, startGoogleSignIn } from "../auth/authClient.js";
 import { aiApiRequest, aiApiRequestWithTimeout, createRequestId } from "./aiApiClient.js";
-import { buildDiagramContext } from "./diagramContextBuilder.js";
-import { appendAssistantOnce, classifyChatFailure, classifyRequestStatus, classifyStatusLookupError, shouldShowRequestRecoveryNotice, upsertUserMessage } from "./aiRequestLifecycle.js";
+import { aiSurface, buildAiContext } from "./workspaceContextBuilder.js";
+import { appendAssistantOnce, classifyChatFailure, classifyRequestStatus, classifyStatusLookupError, recentHistory, shouldShowRequestRecoveryNotice, upsertUserMessage } from "./aiRequestLifecycle.js";
 
 const TRANSCRIPT_KEY = "sketchizi.aiAsk.transcript.v1";
 const BYOK_KEY = "sketchizi.aiAsk.byokKey.v1";
-const STARTER_PROMPTS = [
-  "Summarize this diagram.",
-  "Explain the main data flow.",
-  "What architectural risks do you see?",
-  "What important components might be missing?",
-];
 const EMPTY_STATE = { schemaVersion: 1, accountId: null, conversationId: null, messages: [], provider: "builtin", draft: "", pendingRequest: null, retryAttempt: null, newAnswerQuestion: null };
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -239,7 +233,7 @@ function withRequestDiagnostics(message, error) {
   return details.length ? `${message} (${details.join(" · ")})` : message;
 }
 
-export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, saveTimerRef, pageContext = null }) {
+export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, saveTimerRef, pageContext = null, mode = "canvas", getTabContent = null }) {
   const presence = useDrawerPresence(open);
   const [auth, setAuth] = useState({ status: "loading", user: null, error: "" });
   const [chat, setChat] = useState(() => readTranscript());
@@ -261,12 +255,13 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
   const [announcement, setAnnouncement] = useState("");
   const [authAttempt, setAuthAttempt] = useState(0);
   const [newAnswerQuestion, setNewAnswerQuestion] = useState(() => chat.newAnswerQuestion || "");
-  const inPagesMode = pageContext?.mode === "pages";
+  const surface = aiSurface(mode);
+  const inPagesMode = mode === "pages";
   const activePage = pageContext?.page || null;
   const scopeUsesCurrentPage = inPagesMode && diagramScope === "page";
   const diagramScopeDescription = scopeUsesCurrentPage
     ? `the current page${activePage?.name ? ` (${activePage.name})` : ""}`
-    : "the entire current canvas";
+    : surface.scope;
   const transcriptRef = useRef(null);
   const panelRef = useRef(null);
   const hydratedAccountRef = useRef(null);
@@ -587,14 +582,14 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
         updateChat((current) => ({ ...current, accountId: auth.user.id, conversationId }));
       }
       const api = apiRef.current;
-      if (!api?.getSceneElements) throw new Error("The canvas is still loading. Wait a moment and try again.");
-      const diagramContext = inPagesMode && diagramScope === "page"
-        ? buildDiagramContext(api.getSceneElements(), { scope: "current-page", page: activePage })
-        : buildDiagramContext(api.getSceneElements());
-      const history = chat.messages
-        .filter((message) => !(message.role === "user" && (message.messageId === messageId || message.requestId === retryAttempt?.requestId)))
-        .slice(-12)
-        .map((message) => ({ role: message.role, text: message.text.slice(0, 12000) }));
+      const readsCanvas = !["markdown", "thinking", "todo"].includes(mode);
+      if (readsCanvas && !api?.getSceneElements) throw new Error("The canvas is still loading. Wait a moment and try again.");
+      const diagramContext = buildAiContext({
+        mode,
+        ...(readsCanvas ? { elements: api.getSceneElements(), page: activePage, scope: diagramScope } : getTabContent?.()),
+      });
+      const history = recentHistory(chat.messages
+        .filter((message) => !(message.role === "user" && (message.messageId === messageId || message.requestId === retryAttempt?.requestId))));
       const payload = {
         conversationId,
         requestId,
@@ -753,7 +748,7 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
         const actionableMessage = failureCode === "provider_rate_limited"
           ? "The AI provider has temporarily reached its token-per-minute limit. Wait a short while before retrying. No successful-question allowance was consumed."
           : failureCode === "context_too_large"
-            ? "This diagram and conversation are too large for one AI request. Try asking about a smaller part of the diagram. No successful-question allowance was consumed."
+            ? "This content and conversation are too large for one AI request. Try asking about a smaller part. No successful-question allowance was consumed."
             : failureCode === "provider_configuration_error" || failureCode === "provider_auth_failed"
               ? "The AI provider rejected its credentials. The service administrator needs to check the provider configuration. No successful-question allowance was consumed."
               : failureCode === "provider_timeout"
@@ -816,7 +811,7 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
       requestInFlightRef.current = false;
       setBusy(false);
     }
-  }, [apiKey, keyApplied, auth, busy, chat, apiRef, updateChat, pendingRequest, refreshUsage, ensureConversation, usage, usageStatus, inPagesMode, diagramScope, activePage]);
+  }, [apiKey, keyApplied, auth, busy, chat, apiRef, updateChat, pendingRequest, refreshUsage, ensureConversation, usage, usageStatus, mode, getTabContent, diagramScope, activePage]);
 
   const checkPendingRequest = useCallback(async () => {
     if (!pendingRequest || !auth.user?.id || busy || requestInFlightRef.current) return;
@@ -1148,8 +1143,8 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
             {!chat.messages.length ? (
               <div className="ai-ask-empty-state">
                 <h3>What would you like to understand?</h3>
-                <p>Each question uses a fresh structured snapshot of {diagramScopeDescription}. AI Ask is read-only and never edits your diagram.</p>
-                <div className="ai-ask-starters">{STARTER_PROMPTS.map((prompt) => <button key={prompt} type="button" onClick={() => sendQuestion(prompt)} disabled={busy || Boolean(pendingRequest) || (chat.provider === "builtin" && usageStatus === "loaded" && !usage?.admin && (usage?.accountRemaining <= 0 || usage?.conversationRemaining <= 0))}>{prompt}</button>)}</div>
+                <p>Each question uses a fresh structured snapshot of {diagramScopeDescription}. AI Ask is read-only and never edits your {surface.noun}.</p>
+                <div className="ai-ask-starters">{surface.prompts.map((prompt) => <button key={prompt} type="button" onClick={() => sendQuestion(prompt)} disabled={busy || Boolean(pendingRequest) || (chat.provider === "builtin" && usageStatus === "loaded" && !usage?.admin && (usage?.accountRemaining <= 0 || usage?.conversationRemaining <= 0))}>{prompt}</button>)}</div>
               </div>
             ) : chat.messages.map((message, index) => (
               <article key={`${message.requestId || message.timestamp || index}-${message.role}-${index}`} className={`ai-ask-message ${message.role}`}>
@@ -1158,7 +1153,7 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
                 {message.role === "assistant" && <div className="ai-ask-message-actions"><button type="button" onClick={() => copyAssistantResponse(message)} title="Copy response">{copiedMessageId === (message.messageId || message.requestId || String(message.timestamp || "response")) ? "Copied" : "Copy"}</button>{message.question && <button type="button" onClick={() => sendQuestion(message.question)} disabled={busy || Boolean(pendingRequest)} title="Generate another answer to this question">Regenerate</button>}</div>}
               </article>
             ))}
-            {busy && <div className="ai-ask-thinking" role="status"><span className="ai-ask-spinner" />Analyzing the current diagram…</div>}
+            {busy && <div className="ai-ask-thinking" role="status"><span className="ai-ask-spinner" />Reading your {surface.noun}…</div>}
           </div>
 
           {shouldShowRequestRecoveryNotice({ panelError, pendingRequest, busy, retryAttempt: chat.retryAttempt, newAnswerQuestion }) && <div className="ai-ask-error" role="alert">
@@ -1170,11 +1165,11 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
             <button type="button" onClick={() => setPanelError("")} aria-label="Dismiss error">×</button>
           </div>}
           <form className="ai-ask-composer" onSubmit={(event) => { event.preventDefault(); sendQuestion(); }}>
-            <label className="ai-ask-sr-only" htmlFor="ai-ask-question">Ask a question about your diagram</label>
-            <textarea id="ai-ask-question" value={chat.draft} onChange={(event) => updateChat((current) => ({ ...current, draft: event.target.value.slice(0, 4000) }))} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendQuestion(); } }} placeholder="Ask about your diagram…" rows={3} maxLength={4000} disabled={busy || Boolean(pendingRequest) || !chat.conversationId || (chat.provider === "builtin" && !usage?.admin && (usage?.conversationRemaining <= 0 || usage?.accountRemaining <= 0))} />
+            <label className="ai-ask-sr-only" htmlFor="ai-ask-question">Ask a question about your {surface.noun}</label>
+            <textarea id="ai-ask-question" value={chat.draft} onChange={(event) => updateChat((current) => ({ ...current, draft: event.target.value.slice(0, 4000) }))} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendQuestion(); } }} placeholder={`Ask about your ${surface.noun}…`} rows={3} maxLength={4000} disabled={busy || Boolean(pendingRequest) || !chat.conversationId || (chat.provider === "builtin" && !usage?.admin && (usage?.conversationRemaining <= 0 || usage?.accountRemaining <= 0))} />
             <div className="ai-ask-composer-footer"><span>Enter to send · Shift+Enter for a new line</span><button className="ai-ask-primary" type="submit" disabled={busy || Boolean(pendingRequest) || !chat.draft.trim() || !chat.conversationId || (chat.provider === "builtin" && !usage?.admin && (usage?.conversationRemaining <= 0 || usage?.accountRemaining <= 0))}> {busy ? "Thinking…" : "Ask"} </button></div>
           </form>
-          <div className="ai-ask-privacy-note">Diagram content and recent chat are sent to {chat.provider === "byok" ? "Gemini using your key" : "Sketchizi AI"}. The AI service stores usage metadata, not prompts, responses, or diagram snapshots.</div>
+          <div className="ai-ask-privacy-note">The content of this tab and recent chat are sent to {chat.provider === "byok" ? "Gemini using your key" : "Sketchizi AI"}. The AI service stores usage metadata, not prompts, responses, or content snapshots.</div>
         </>
       )}
       <span className="ai-ask-sr-only" role="status">{announcement}</span>

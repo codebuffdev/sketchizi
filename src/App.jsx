@@ -65,6 +65,7 @@ import SketchiziCanvas from "./components/app/SketchiziCanvas";
 import FloatingTimerDial from "./features/tasks/FloatingTimerDial.jsx";
 import TaskNoticeHost from "./features/tasks/TaskNoticeHost.jsx";
 import { requestOpenTask } from "./features/tasks/taskNavigation.js";
+import { taskStore } from "./features/tasks/taskStore.js";
 import { useTaskStore } from "./features/tasks/useTaskStore.js";
 import "./styles/canvas-tab-close-dialog.css";
 import CollaborationUI from "./components/app/CollaborationUI";
@@ -2204,6 +2205,16 @@ function App() {
     return createCanvasTab(options);
   }, [createCanvasTab]);
 
+  /* ---- what AI Ask reads on this tab ---- */
+  const aiTabMode = isTodoTabActive ? "todo" : canvasTabsReady ? getWorkspaceTabMode(canvasTabs.find((tab) => tab.id === activeCanvasId)) : canvasPageContext.mode === "pages" ? "pages" : "canvas";
+  const getAiTabContent = useCallback(() => {
+    if (aiTabMode === "todo") return { tasks: taskStore.getState() };
+    if (activeThinkingTab) return { board: activeThinkingTab.thinkingBoard };
+    // The open editor can be ahead of the saved copy.
+    if (activeMarkdownTab) return { title: activeMarkdownTab.name, markdown: getMarkdownEditor()?.getText() ?? activeMarkdownTab.markdownDoc?.text ?? "" };
+    return {};
+  }, [aiTabMode, activeThinkingTab, activeMarkdownTab]);
+
   /* ---- links between tabs ("Link to…", click-through, backlinks) ---- */
   // The active Markdown editor keeps unsaved text in its own state, so the picker reads that instead of the saved copy.
   const linkPickerTabs = useMemo(() => {
@@ -3290,7 +3301,7 @@ function App() {
       )}
       {!isWelcomeOrDashboardOpen && <FloatingTimerDial isDarkTheme={isDarkTheme} onOpenTask={(taskId) => { openTodoTab(); requestOpenTask(taskId); }} />}
       <TaskNoticeHost isDarkTheme={isDarkTheme} />
-      <AiAskPanel open={aiAskOpen} onClose={() => setAiAskOpen(false)} apiRef={apiRef} persistSketchNow={persistSketchNow} saveTimerRef={saveTimerRef} pageContext={canvasPageContext} />
+      <AiAskPanel open={aiAskOpen} onClose={() => setAiAskOpen(false)} apiRef={apiRef} persistSketchNow={persistSketchNow} saveTimerRef={saveTimerRef} pageContext={canvasPageContext} mode={aiTabMode} getTabContent={getAiTabContent} />
 
       {closedTabToast && (
         <div className="sketchizi-toast closed-tab-toast" role="status" aria-live="polite" key={closedTabToast.id}>

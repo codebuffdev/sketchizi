@@ -19,6 +19,23 @@ function safeText(value, maxLength = MAX_TEXT_LENGTH) {
   return value.replace(/\u0000/g, "").slice(0, maxLength);
 }
 
+/** Splits long text into parts the AI service accepts, at line or word boundaries when there is one. Nothing is dropped. */
+export function splitText(value, size = MAX_TEXT_LENGTH) {
+  let rest = typeof value === "string" ? value.replace(/\u0000/g, "") : "";
+  const parts = [];
+  while (rest.length > size) {
+    const window = rest.slice(0, size);
+    let cut = Math.max(window.lastIndexOf("\n"), size * 0.5 > window.lastIndexOf("\n") ? window.lastIndexOf(" ") : -1);
+    if (cut < size * 0.25) cut = size;
+    // never separate the two halves of an emoji
+    if (cut === size && /[\uD800-\uDBFF]/.test(rest[cut - 1])) cut -= 1;
+    parts.push(rest.slice(0, cut));
+    rest = rest.slice(cut).replace(/^[\n ]/, "");
+  }
+  if (rest || !parts.length) parts.push(rest);
+  return parts;
+}
+
 function safeNumber(value) {
   return Number.isFinite(value) ? Math.round(value * 10) / 10 : undefined;
 }
@@ -71,11 +88,33 @@ function getResourceMetadata(element, includedResourceIds) {
   return undefined;
 }
 
+/** Text kept in an element's own data instead of a text element: System Design cards, code and Markdown boxes, titles. */
+function ownContent(element) {
+  const custom = element.customData || {};
+  const design = custom.sketchiziSystemDesign;
+  if (design?.role === "node" && design.meta) {
+    const { label, kind, text, subtitle, replicas, protocol } = design.meta;
+    return [
+      `${label || kind || ""}${kind && kind !== label ? ` (${kind})` : ""}`,
+      typeof subtitle === "string" ? subtitle : "",
+      typeof text === "string" ? text : "",
+      Number(replicas) > 1 ? `${replicas} replicas` : "",
+      protocol ? `Protocol: ${protocol}` : "",
+    ].filter(Boolean).join("\n");
+  }
+  if (design?.role === "edge") return typeof design.protocol === "string" ? design.protocol : "";
+  if (typeof custom.codeBlock?.code === "string") return `Code${custom.codeBlock.filename ? ` (${custom.codeBlock.filename})` : ""}:\n${custom.codeBlock.code}`;
+  if (typeof custom.markdownBox?.source === "string") return custom.markdownBox.source;
+  if (typeof custom.sketchiziRectangleTitle === "string") return custom.sketchiziRectangleTitle.trim();
+  if (element.type === "frame" && typeof element.name === "string") return element.name;
+  return "";
+}
+
 function resolveLabel(element, elementsById, textByContainer) {
   if (element.type === "text") return safeText(element.text);
   const textParts = (textByContainer.get(element.id) || []).map((text) => safeText(text.text, 800)).filter(Boolean);
   const direct = safeText(element.text || element.label?.text || "", 800);
-  const names = [...new Set([direct, ...textParts].filter(Boolean))];
+  const names = [...new Set([safeText(splitText(ownContent(element))[0]), direct, ...textParts].filter(Boolean))];
   if (names.length) return names.join(" / ").slice(0, MAX_TEXT_LENGTH);
   const metadata = element.customData || {};
   const resource = metadata.awsResource || metadata.kubernetesResource || metadata.networkingResource;
@@ -107,8 +146,9 @@ function normalizeElement(element, elementsById, textByContainer, includedResour
     record.containerElementId = safeText(element.containerId, 200);
   }
   if (element.type === "arrow" || element.type === "line") {
-    const startId = element.startBinding?.elementId;
-    const endId = element.endBinding?.elementId;
+    const design = element.customData?.sketchiziSystemDesign;
+    const startId = element.startBinding?.elementId || (design?.role === "edge" ? design.from : undefined);
+    const endId = element.endBinding?.elementId || (design?.role === "edge" ? design.to : undefined);
     record.connector = {
       sourceElementId: typeof startId === "string" && elementsById.has(startId) ? safeText(startId, 200) : null,
       targetElementId: typeof endId === "string" && elementsById.has(endId) ? safeText(endId, 200) : null,
@@ -185,19 +225,32 @@ export function buildDiagramContext(sceneElements, options = {}) {
   }
 
   const includedResourceIds = new Set();
-  const normalizedElements = liveElements.map((element) => normalizeElement(element, elementsById, textByContainer, includedResourceIds));
+  const normalizedElements = liveElements.flatMap((element) => {
+    const record = normalizeElement(element, elementsById, textByContainer, includedResourceIds);
+    const long = element.type === "text" ? element.text : ownContent(element);
+    const more = splitText(long).slice(1).map((label, index) => ({ id: `${record.id.slice(0, 180)}~${index + 2}`, type: "text", label, containerElementId: record.id }));
+    return more.length ? [record, ...more] : [record];
+  });
+  return createContextSnapshot(normalizedElements, { page: pageMetadata });
+}
+
+/** Wraps element records in the snapshot the AI service accepts, and refuses one it would reject as too large. */
+export function createContextSnapshot(elements, { page, noun = "diagram" } = {}) {
+  if (elements.length > MAX_DIAGRAM_ELEMENTS) {
+    throw new DiagramContextError(`This ${noun} has ${elements.length} parts. AI Ask currently supports up to ${MAX_DIAGRAM_ELEMENTS}; nothing was left out silently.`);
+  }
   const snapshot = {
     schemaVersion: SCHEMA_VERSION,
     snapshotId: globalThis.crypto?.randomUUID?.() || `snapshot-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
     capturedAt: new Date().toISOString(),
-    scope: pageMetadata ? "current-page" : "complete-current-canvas",
-    ...(pageMetadata ? { page: pageMetadata } : {}),
-    elementCount: normalizedElements.length,
-    elements: normalizedElements,
+    scope: page ? "current-page" : "complete-current-canvas",
+    ...(page ? { page } : {}),
+    elementCount: elements.length,
+    elements,
   };
   const encoded = JSON.stringify(snapshot);
   if (encoded.length > MAX_DIAGRAM_CONTEXT_CHARS) {
-    throw new DiagramContextError(`The diagram context is too large (${encoded.length.toLocaleString()} characters). No diagram elements were omitted; reduce the diagram size and try again.`);
+    throw new DiagramContextError(`This ${noun} is too large for AI Ask (${encoded.length.toLocaleString()} characters). Nothing was sent; reduce its size and try again.`);
   }
   return snapshot;
 }

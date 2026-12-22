@@ -63,6 +63,20 @@ export function classifyChatFailure(error, chatPostWasAttempted) {
 }
 
 /** Adds a fresh user message or updates the existing bubble for a retry attempt. */
+/** The newest messages that fit the service's limits (12 messages, 48,000 characters together with the question). */
+export function recentHistory(messages, maxMessages = 12, maxChars = 40_000) {
+  const kept = [];
+  let chars = 0;
+  for (const message of [...messages].reverse().slice(0, maxMessages)) {
+    const text = message.text.slice(0, 12000);
+    if (!text.trim()) continue;
+    if (chars + text.length > maxChars) break;
+    chars += text.length;
+    kept.unshift({ role: message.role, text });
+  }
+  return kept;
+}
+
 export function upsertUserMessage(messages, nextMessage, replaceMessageId = null) {
   if (replaceMessageId) {
     const index = messages.findIndex((message) => message.role === "user" &&
