@@ -6,6 +6,8 @@ import { logger } from "../logging/logger";
 import { isValidCanvasStartDate, createTabDates, getLocalDateString, normalizeTabDates } from "../features/canvas/canvasStartDate.js";
 import { restoreElements, CaptureUpdateAction, convertToExcalidrawElements } from "@excalidraw/excalidraw";
 import { hydrateFilesSync, hydrateMissingFromCache } from "../features/workspace/binaryFileCache.js";
+import { isShapeCreationActive, isTransformGestureActive } from "../features/canvas/transformGesture.js";
+import { EDIT_SAVE_DELAY_MS, VIEW_SAVE_DELAY_MS, isViewOnlyChange, planTabSave, shouldWaitForGesture, snapshotContent } from "../features/workspace/tabSavePolicy.js";
 import { sceneFingerprint } from "../features/workspace/cloudSaveGuard.js";
 import { hasCloudSceneChange, allowsEmptyCloudSave } from "../features/workspace/cloudSavePolicy.js";
 import { isPristineCanvas } from "../features/workspace/tabClose.js";
@@ -198,6 +200,10 @@ export function useWorkspaceTabs({
     };
   }, [apiRef, currentFileRef, getCurrentFileSceneSignature, toolStyles, systemDesignRef]);
 
+  // The write that canvasTabsSaveTimerRef / canvasTabsIdleSaveRef has pending: "edit", or "view" (camera only).
+  const pendingTabSaveKindRef = useRef("edit");
+  const unsavedTabsSinceRef = useRef(0);
+  const savedContentRef = useRef(null);
   const persistCanvasTabs = useCallback((nextTabs) => {
     // Pinned tabs always sit at the far left and never exceed the pin cap.
     const normalizedTabs = orderTabsByPin(nextTabs).map((tab) => ({ ...tab, active: tab.id === activeCanvasIdRef.current }));
@@ -208,8 +214,10 @@ export function useWorkspaceTabs({
       localStorage.setItem("sketchizi.active-workspace-tab-mode", activeTab?.type === "pages" || activeTab?.type === "page" ? "pages" : "infinite");
     } catch { /* The IndexedDB tab manifest remains authoritative. */ }
     if (canvasTabsSaveTimerRef.current) window.clearTimeout(canvasTabsSaveTimerRef.current);
+    pendingTabSaveKindRef.current = "edit";
     canvasTabsSaveTimerRef.current = window.setTimeout(() => {
       canvasTabsSaveTimerRef.current = null;
+      unsavedTabsSinceRef.current = 0;
       saveCanvasTabs(canvasTabsRef.current).catch((error) => {
         logger.warn("Canvas tabs could not be saved", { category: "persistence", error });
       });
@@ -310,22 +318,41 @@ export function useWorkspaceTabs({
     // on every scene event can feed a render loop back into the editor while
     // a cloud document is being restored.
     canvasTabsRef.current = next;
+    const content = snapshotContent(activeCanvasIdRef.current, snapshot, !pristine);
+    const plan = planTabSave({
+      viewOnly: isViewOnlyChange(savedContentRef.current, content),
+      savePending: canvasTabsSaveTimerRef.current !== null || canvasTabsIdleSaveRef.current !== null,
+      pendingKind: pendingTabSaveKindRef.current,
+    });
+    savedContentRef.current = content;
+    if (plan === "keep") return;
+    pendingTabSaveKindRef.current = plan === "later" ? "view" : "edit";
+    if (!unsavedTabsSinceRef.current) unsavedTabsSinceRef.current = Date.now();
     if (canvasTabsSaveTimerRef.current) window.clearTimeout(canvasTabsSaveTimerRef.current);
-    canvasTabsSaveTimerRef.current = window.setTimeout(() => {
+    const saveWhenDue = () => {
       canvasTabsSaveTimerRef.current = null;
+      const live = apiRef.current?.getAppState?.();
+      const gestureActive = isTransformGestureActive(live) || isShapeCreationActive(live);
+      if (shouldWaitForGesture({ gestureActive, unsavedSince: unsavedTabsSinceRef.current, now: Date.now() })) {
+        canvasTabsSaveTimerRef.current = window.setTimeout(saveWhenDue, EDIT_SAVE_DELAY_MS);
+        return;
+      }
       // IndexedDB copies every tab's scene on the main thread: wait for an idle moment (at most 1.5 s) so a short
       // pause in a pan or drag never turns into a hitch.
       const save = () => {
         canvasTabsIdleSaveRef.current = null;
+        unsavedTabsSinceRef.current = 0;
         saveCanvasTabs(canvasTabsRef.current).catch((error) => {
+          savedContentRef.current = null; // the next change of any kind retries promptly
           logger.warn("Canvas tabs could not be saved", { category: "persistence", error });
         });
       };
       if (canvasTabsIdleSaveRef.current !== null) window.cancelIdleCallback?.(canvasTabsIdleSaveRef.current);
       if (typeof window.requestIdleCallback === "function") canvasTabsIdleSaveRef.current = window.requestIdleCallback(save, { timeout: 1500 });
       else save();
-    }, 450);
-  }, [captureCanvasTabSnapshot]);
+    };
+    canvasTabsSaveTimerRef.current = window.setTimeout(saveWhenDue, plan === "later" ? VIEW_SAVE_DELAY_MS : EDIT_SAVE_DELAY_MS);
+  }, [apiRef, captureCanvasTabSnapshot]);
 
   const applyCanvasTabSnapshot = useCallback((tab) => {
     const api = apiRef.current;

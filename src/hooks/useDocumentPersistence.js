@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSketchPersistence } from "../features/persistence/useSketchPersistence";
-import { createRevisionRegistry, sceneFingerprint, isRevisionConflict, classifyConflict } from "../features/workspace/cloudSaveGuard.js";
+import { createRevisionRegistry, createSceneFingerprinter, sceneFingerprint, isRevisionConflict, classifyConflict } from "../features/workspace/cloudSaveGuard.js";
 import { isRetryableSaveError, nextRetryDelayMs } from "../features/workspace/syncView.js";
 import { useChapterNavigation, buildChapterEditorUrl } from "../features/workspace/useChapterNavigation.js";
 import { workspaceClient, workspaceTransport } from "../features/workspace/workspaceClient.js";
@@ -9,7 +9,7 @@ import { mergeScenes, describeMerge } from "../features/offline/sceneMerge.js";
 import { ownerOf } from "../features/workspace/diagramOwnership.js";
 import { resolveRemoteTarget } from "../services/storage/storageTargets.js";
 import { useStorageTarget } from "../services/storage/useStorageTarget.js";
-import { createCloudDocument, sanitizeCloudAppState } from "../features/workspace/cloudDocument.js";
+import { cacheSceneFiles, createCloudDocument, sanitizeCloudAppState } from "../features/workspace/cloudDocument.js";
 import { resolveCloudTabMode, tabPatchForMode } from "../features/workspace/cloudTabMode.js";
 import { saveCanvasTabs } from "../persistence.js";
 import { getPages } from "../features/pages/pageModel.js";
@@ -79,6 +79,7 @@ export function useDocumentPersistence({
 
   // diagramId -> { saved, queued }: structural fingerprints of the last saved / in-flight scene.
   const cloudFingerprintsRef = useRef(new Map());
+  const [fingerprintScene] = useState(createSceneFingerprinter);
   const [cloudConflictDismissed, setCloudConflictDismissed] = useState(false);
   const cloudSaveStateRef = useRef(cloudSaveState);
   cloudSaveStateRef.current = cloudSaveState;
@@ -308,7 +309,7 @@ export function useDocumentPersistence({
     // and risks racing itself into a false revision conflict.
     const guardId = cloudSessionRef.current.diagramId;
     const guardFiles = apiRef.current?.getFiles?.() || {};
-    const fingerprint = sceneFingerprint(elements, guardFiles);
+    const fingerprint = fingerprintScene(elements, guardFiles);
     const known = cloudFingerprintsRef.current.get(guardId) || {};
     if (!cloudManualSaveRequestedRef.current && (fingerprint === known.queued || fingerprint === known.saved)) return;
     cloudFingerprintsRef.current.set(guardId, { ...known, queued: fingerprint });
@@ -320,13 +321,19 @@ export function useDocumentPersistence({
     const session = cloudSessionRef.current;
     const api = apiRef.current;
     if (!api || !Array.isArray(elements)) return;
-    const document = createCloudDocument({
+    const savedAppState = appState || api.getAppState?.() || {};
+    const savedMetadata = documentMetadataRef.current;
+    const savedTab = canvasTabsRef.current.find((tab) => tab.id === activeCanvasIdRef.current) || null;
+    // Building the document serializes the whole scene to measure its size, so it waits until the save is due and a
+    // burst of edits pays for it once. Images are cached right away: the page may close before then.
+    cacheSceneFiles(elements, guardFiles);
+    const buildDocument = () => createCloudDocument({
       api,
       elements,
-      appState: appState || api.getAppState?.() || {},
-      metadata: documentMetadataRef.current,
+      appState: savedAppState,
+      metadata: savedMetadata,
       // Storyboards tabs record their mode so a reload reopens them as Storyboards.
-      tab: canvasTabsRef.current.find((tab) => tab.id === activeCanvasIdRef.current) || null,
+      tab: savedTab,
       // Deleting every element of an existing cloud diagram is a real edit.
       allowEmpty: allowsEmptyCloudSave(elements),
     });
@@ -334,6 +341,17 @@ export function useDocumentPersistence({
     cloudSaveTimerRef.current = window.setTimeout(() => {
       cloudSaveTimerRef.current = null;
       if (!isActiveCloudSession(session, cloudSessionRef.current)) return;
+      let document;
+      try {
+        document = buildDocument();
+      } catch (error) {
+        // Not queued after all: the next change must be allowed to try again.
+        cloudManualSaveRequestedRef.current = false;
+        const current = cloudFingerprintsRef.current.get(session.diagramId) || {};
+        cloudFingerprintsRef.current.set(session.diagramId, { ...current, queued: current.saved });
+        setCloudSaveState({ state: "error", error: error.message || "Could not save this cloud diagram.", retryable: false, retryAt: 0 });
+        return;
+      }
       setCloudSaveState((current) => (current.state === "saving" && !current.error ? current : { ...current, state: "saving", error: "" }));
       // The queued copy of THIS request: failures are recorded against it, and only a server-confirmed save removes it.
       let pendingEntry = null;

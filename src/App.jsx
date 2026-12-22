@@ -3,7 +3,7 @@ import { decideCloseTabShortcut, isCloseTabShortcut, isReopenTabShortcut, latest
 import { planComposeDiagram, composeCardDetails } from "./features/docker-compose/composeDiagramLayout.js";
 import { useStorageTarget } from "./services/storage/useStorageTarget.js";
 import { createTrailingCoalescer, isCoalescibleTextEdit, textEditSignature } from "./features/canvas/textEditCoalescing.js";
-import { isTransformGestureActive, selectedIdsKey } from "./features/canvas/transformGesture.js";
+import { isShapeCreationActive, isTransformGestureActive, selectedIdsKey } from "./features/canvas/transformGesture.js";
 import { getCustomBackendConfig } from "./services/storage/storageAdapter.js";
 import AuthenticationControl from "./features/auth/AuthenticationControl.jsx";
 import { deriveWelcomeDevFooter } from "./features/workspace/welcomeDevFooter.js";
@@ -1096,13 +1096,15 @@ function App() {
     // Keeping that work out of the pointer stream reduces pen latency.
     if (appState?.newElement?.type === "freedraw") return;
 
-    // Mid move / resize / rotate of the same selection: only the latest scene is kept and the pipeline
+    // Mid move / resize / rotate of the same selection, or pulling out a new shape: only the latest scene is kept and the pipeline
     // waits for the gesture to settle. A change of selection (the pointer-down that picks the element)
     // and the final change when the gesture ends both fall through and run immediately.
     const selectionKey = selectedIdsKey(appState);
     const selectionUnchanged = selectionKey === lastGestureSelectionRef.current;
     lastGestureSelectionRef.current = selectionKey;
-    if (isTransformGestureActive(appState) && selectionUnchanged && !collaborationRemoteUpdateRef.current) {
+    const transforming = isTransformGestureActive(appState) && selectionUnchanged;
+    const creating = isShapeCreationActive(appState) && selectionUnchanged;
+    if ((transforming || creating) && !collaborationRemoteUpdateRef.current) {
       transformCoalescerRef.current.schedule(elements, appState, activeCanvasIdRef.current);
       return;
     }

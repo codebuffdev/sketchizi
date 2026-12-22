@@ -1,4 +1,5 @@
 // Guards that keep the cloud auto-save from conflicting with itself.
+import { elementsVersionKey } from "../canvas/elementsVersionKey.js";
 
 /**
  * Structural fingerprint of a scene: live element ids with version/versionNonce
@@ -21,6 +22,22 @@ export function sceneFingerprint(elements, files = {}) {
     h2 = Math.imul(h2 ^ c, 0x85ebca6b) >>> 0;
   }
   return `${parts.length}:${fileIds.length}:${h1.toString(16)}${h2.toString(16)}`;
+}
+
+/**
+ * sceneFingerprint with a one-entry memory. One scene change asks for it more than once, and pan / zoom ask for an
+ * unchanged scene. Excalidraw edits elements in place but always raises their version, so the same array with the
+ * same version total is the same scene.
+ */
+export function createSceneFingerprinter() {
+  let last = null;
+  return (elements, files = {}) => {
+    const versions = elementsVersionKey(elements);
+    const fileIds = Object.keys(files || {}).join(",");
+    if (last && last.elements === elements && last.versions === versions && last.fileIds === fileIds) return last.fingerprint;
+    last = { elements, versions, fileIds, fingerprint: sceneFingerprint(elements, files) };
+    return last.fingerprint;
+  };
 }
 
 /** Latest revision this browser tab knows per diagram; survives stale session copies. */

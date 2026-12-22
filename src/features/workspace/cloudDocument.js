@@ -1,4 +1,4 @@
-import { putCachedFiles } from "./binaryFileCache.js";
+import { getCachedFileSync, putCachedFiles } from "./binaryFileCache.js";
 import { withTabModeExtension, isThinkingTab, isMarkdownTab } from "./cloudTabMode.js";
 const EMPTY_CANVAS_MESSAGE = "This canvas is empty. Add at least one element before saving to Saved Files.";
 
@@ -25,6 +25,23 @@ export function measureCloudPayloadBytes(payload) {
   return typeof Blob === "function" ? new Blob([text]).size : new TextEncoder().encode(text).length;
 }
 
+/** The binary files the live elements use. */
+function referencedFiles(liveElements, availableFiles) {
+  const files = {};
+  for (const { fileId } of liveElements) {
+    if (typeof fileId === "string" && fileId && Object.prototype.hasOwnProperty.call(availableFiles, fileId)) files[fileId] = availableFiles[fileId];
+  }
+  return files;
+}
+
+/** Keep the local binary cache warm, so reopening the diagram is instant and an image outlives a page closed before its save. */
+export function cacheSceneFiles(elements, availableFiles = {}) {
+  const files = referencedFiles((elements || []).filter((element) => element && !element.isDeleted), availableFiles);
+  // This runs on every edit: write an image once, not each time.
+  const uncached = Object.entries(files).filter(([id, file]) => getCachedFileSync(id)?.dataURL !== file?.dataURL);
+  putCachedFiles(Object.fromEntries(uncached)).catch(() => {});
+}
+
 export function createCloudDocument({
   api,
   elements,
@@ -47,20 +64,7 @@ export function createCloudDocument({
     throw new Error(EMPTY_CANVAS_MESSAGE);
   }
 
-  const availableFiles = api.getFiles?.() || {};
-  const referencedFileIds = new Set(
-    liveElements
-      .map((element) => element.fileId)
-      .filter((fileId) => typeof fileId === "string" && fileId.length > 0),
-  );
-  const files = {};
-  for (const fileId of referencedFileIds) {
-    if (Object.prototype.hasOwnProperty.call(availableFiles, fileId)) {
-      files[fileId] = availableFiles[fileId];
-    }
-  }
-
-  // Keep the local binary cache warm so reopening this diagram is instant.
+  const files = referencedFiles(liveElements, api.getFiles?.() || {});
   putCachedFiles(files).catch(() => {});
 
   const savedElements = liveElements.map((element) =>

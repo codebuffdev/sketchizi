@@ -22,6 +22,16 @@ export function isTransformGestureActive(appState) {
 }
 
 /**
+ * True while a new shape, line or arrow is being pulled out with the pointer. Like a move, only the final geometry
+ * matters outside the canvas. Freehand and text have their own paths. The pointer must be down: Excalidraw also keeps
+ * newElement set between the clicks of a multi-point line, where every click is an edit of its own.
+ */
+export function isShapeCreationActive(appState) {
+  const type = appState?.newElement?.type;
+  return Boolean(type) && type !== "freedraw" && type !== "text" && appState.cursorButton === "down" && !appState.multiElement;
+}
+
+/**
  * Stable key for *which* elements are selected (ids only, never versions). A gesture that changes
  * the selection (for example the pointer-down that selects the element about to be dragged) must
  * still run the normal pipeline straight away, so callers compare this key between changes.
