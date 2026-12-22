@@ -111,7 +111,7 @@ export default function SketchiziCanvas({
   // Excalidraw's "paste as a single element" hint: own a single timer and dismiss it on
   // paste-into-editor, Ctrl+Shift+V, canvas click, Escape, tab switch and unmount.
   useEffect(() => attachPasteHintGuard({ apiRef }), [apiRef]);
-  // Pasted text/elements land in the middle of the visible viewport, not at a stale cursor position.
+  // Pasted text/elements land at the cursor, or in the middle of the view when the cursor is not on the canvas.
   useEffect(() => {
     if (!canEdit || viewModeEnabled) return undefined;
     return attachPasteCentering({ apiRef, neverCapture: CaptureUpdateAction.NEVER });

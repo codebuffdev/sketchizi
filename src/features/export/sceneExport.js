@@ -7,6 +7,8 @@ import { textOf } from "../canvas/richText/charModel.js";
 import { decorationOverflow, decorationsMarkup, hasDecorations, paintDecorations } from "./sceneDecorations.js";
 
 const DEFAULT_PADDING = 10; // Excalidraw's own default
+const MAX_CANVAS_SIDE = 16384;
+const MAX_CANVAS_AREA = 16384 * 16384;
 const SVG_NS = "http://www.w3.org/2000/svg";
 const isFrame = (element) => element.type === "frame" || element.type === "magicframe";
 
@@ -76,8 +78,32 @@ function withMappedColors(context, mapColor) {
   });
 }
 
-/** PNG only. */
+/** Largest scale up to `wanted` at which a picture still fits in a canvas every current browser can encode. */
+export function fitScale(width, height, wanted) {
+  return Math.min(wanted, MAX_CANVAS_SIDE / Math.max(width, height), Math.sqrt(MAX_CANVAS_AREA / (width * height)));
+}
+
+/** PNG at `scale` times the drawing's size. */
 export async function exportSceneToBlob(options) {
+  return (await exportSceneToPng(options)).blob;
+}
+
+/** Same, as `{ blob, scale }`: a huge canvas comes out at the largest scale that fits, never less than 1. */
+export async function exportSceneToPng({ scale: wanted = 1, ...request }) {
+  let scale = wanted;
+  // Excalidraw ignores appState.exportScale here; the size of the canvas it draws on is what decides.
+  const options = wanted === 1 ? request : {
+    ...request,
+    getDimensions: (width, height) => {
+      scale = Math.max(1, fitScale(width, height, wanted));
+      return { width: width * scale, height: height * scale, scale };
+    },
+  };
+  const blob = await drawPng(options);
+  return { blob, scale };
+}
+
+async function drawPng(options) {
   const { exportToBlob } = await import("@excalidraw/excalidraw");
   if (!hasDecorations(options.elements)) return exportToBlob(options);
   const scene = await prepare(options);

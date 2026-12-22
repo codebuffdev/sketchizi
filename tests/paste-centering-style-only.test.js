@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { boundsOf, centerElements, centeringDelta, createPasteStagger, viewportCenterScene, STAGGER_PX } from "../src/features/canvas/pasteCentering.js";
+import { attachPasteCentering, boundsOf, centerElements, centeringDelta, createPasteStagger, viewportCenterScene, STAGGER_PX } from "../src/features/canvas/pasteCentering.js";
 import { commitStyleScene, isGeometryPreservingPatch, restoreGeometry } from "../src/features/canvas/styleOnlyUpdate.js";
 
 const state = { width: 1000, height: 600, scrollX: -400, scrollY: 250, zoom: { value: 2 } };
@@ -49,4 +49,56 @@ test("commitStyleScene keeps position and camera even if the scene update drifts
   assert.deepEqual([scene[0].x, scene[0].y, scene[0].width], [120, -40, 200]);
   assert.deepEqual([app.scrollX, app.scrollY, app.zoom.value], [-400, 250, 2]);
   assert.equal(scene[0].strokeColor, "#2563EB");
+});
+
+function pasteHarness() {
+  const listeners = {};
+  let scene = [];
+  let under = "canvas";
+  const app = { width: 1000, height: 600, scrollX: 0, scrollY: 0, zoom: { value: 1 } };
+  const doc = {
+    activeElement: null,
+    addEventListener: (type, fn) => { listeners[type] = fn; },
+    removeEventListener: (type) => { delete listeners[type]; },
+    elementFromPoint: () => ({ matches: () => under === "canvas" }),
+  };
+  const api = { getAppState: () => app, getSceneElementsIncludingDeleted: () => scene, updateScene: ({ elements }) => { scene = elements; } };
+  const detach = attachPasteCentering({ apiRef: { current: api }, doc });
+  let id = 0;
+  return {
+    listeners, detach,
+    hoverUi: () => { under = "ui"; },
+    move: (x, y) => listeners.pointermove({ clientX: x, clientY: y }),
+    leave: () => listeners.pointerout({ pointerType: "mouse", relatedTarget: null }),
+    // Excalidraw reads the clipboard asynchronously, then adds the element at its own last pointer position.
+    async paste(x, y) {
+      listeners.paste({ target: null, clipboardData: { files: [] } });
+      const element = { id: `p${id += 1}`, type: "text", text: "hi", x, y, width: 100, height: 20, version: 1 };
+      scene = [...scene, element];
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      const { x: left, y: top } = scene.find((item) => item.id === element.id);
+      return [left, top];
+    },
+  };
+}
+
+test("a paste stays at the cursor, and repeated copies step aside instead of hiding each other", async () => {
+  const h = pasteHarness();
+  h.move(150, 110);
+  assert.deepEqual(await h.paste(100, 100), [100, 100]);
+  assert.deepEqual(await h.paste(100, 100), [120, 120]);
+  h.move(350, 110);
+  assert.deepEqual(await h.paste(300, 100), [300, 100]);
+  h.detach();
+  assert.deepEqual(Object.keys(h.listeners), []);
+});
+
+test("without a cursor on the canvas a paste is centered in the view", async () => {
+  const h = pasteHarness();
+  assert.deepEqual(await h.paste(0, 0), [450, 290]); // the pointer never moved
+  h.move(150, 110); h.leave();
+  assert.deepEqual(await h.paste(100, 5), [470, 310]);
+  h.move(150, 110); h.hoverUi();
+  assert.deepEqual(await h.paste(100, 5), [490, 330]);
+  h.detach();
 });

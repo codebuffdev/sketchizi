@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react
 import { infraGraph, isSystemDesignEdge, isSystemDesignNode, readGraph } from "../../features/system-design/sceneModel.js";
 import { simulateTraffic } from "../../features/system-design/trafficSimulator.js";
 import { buildSystemDesignSvg, svgToCanvas } from "../../features/system-design/exportSystemDesignImage.js";
-import { exportSceneToBlob, exportSceneToSvg } from "../../features/export/sceneExport.js";
+import { exportSceneToPng, exportSceneToSvg } from "../../features/export/sceneExport.js";
 import { MAX_EMBED_CHARS, buildDiagramMarkdown, buildDiagramModel, buildMarkdownPackage, safeBaseName } from "../../features/export/markdownExport.js";
 
 const EMPTY_SNAPSHOT = Object.freeze({ elements: [] });
@@ -54,7 +54,7 @@ export default function ExportStudioModal({ isOpen, onClose, apiRef, filename = 
       : allElements.filter((element) => !element.isDeleted && !element.deleted);
     return {
       elements,
-      appState: { ...appState, exportBackground: bgMode !== "transparent", viewBackgroundColor: bgMode === "dark" ? "#12141c" : "#ffffff", exportScale: scale, exportPadding: 24 },
+      appState: { ...appState, exportBackground: bgMode !== "transparent", viewBackgroundColor: bgMode === "dark" ? "#12141c" : "#ffffff", exportPadding: 24 },
       files: api.getFiles?.() || {},
     };
   };
@@ -95,37 +95,43 @@ export default function ExportStudioModal({ isOpen, onClose, apiRef, filename = 
     return nativeMarkup.replace(root, expandedRoot).replace(/<\/svg>\s*$/, "<g>" + inner + "</g></svg>");
   };
 
-  const makePng = async () => {
+  /** `{ blob, scale }`: `scale` is what the picture really has (a huge canvas may not fit at the requested one). */
+  const makePng = async (value = scale) => {
     if (systemSvg) {
       const combinedSvg = await getCombinedSystemSvg();
-      const canvas = await svgToCanvas(combinedSvg, scale);
-      return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Unable to encode PNG")), "image/png"));
+      const canvas = await svgToCanvas(combinedSvg, value);
+      return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve({ blob, scale: value }) : reject(new Error("Unable to encode PNG")), "image/png"));
     }
     const data = getExportData();
     if (!data?.elements.length) throw new Error("No elements to export");
-    return exportSceneToBlob({ elements: data.elements, appState: data.appState, files: data.files, mimeType: "image/png" });
+    return exportSceneToPng({ elements: data.elements, appState: data.appState, files: data.files, mimeType: "image/png", scale: value });
   };
-  const downloadBlob = (blob, extension) => {
+  const scaleLabel = (value) => `${Math.floor(value * 10) / 10}x`;
+  const scaleNote = (value) => (value < scale ? ` at ${scaleLabel(value)}, the largest size this canvas allows` : "");
+  const downloadBlob = (blob, extension, pngScale = scale) => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = extension === "png" ? `${filename}_${scale}x.png` : `${filename}.svg`;
+    link.download = extension === "png" ? `${filename}_${scaleLabel(pngScale)}.png` : `${filename}.svg`;
     link.click();
     URL.revokeObjectURL(url);
   };
   const handleCopyToClipboard = async () => {
     setBusy(true); setStatusMessage("Generating image…");
     try {
-      const blob = await makePng();
+      const { blob, scale: actual } = await makePng();
       if (!navigator.clipboard?.write || !window.ClipboardItem) throw new Error("Clipboard API not supported in this browser");
       await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-      setStatusMessage("✓ Copied PNG to clipboard!");
+      setStatusMessage(`✓ Copied PNG to clipboard${scaleNote(actual) || "!"}`);
     } catch (error) { console.error(error); setStatusMessage(error.message === "Clipboard API not supported in this browser" ? error.message : "Failed to copy image"); }
     finally { setBusy(false); }
   };
   const handleDownloadPng = async () => {
     setBusy(true);
-    try { downloadBlob(await makePng(), "png"); setStatusMessage("✓ PNG downloaded"); }
+    try {
+      const { blob, scale: actual } = await makePng();
+      downloadBlob(blob, "png", actual); setStatusMessage(`✓ PNG downloaded${scaleNote(actual)}`);
+    }
     catch (error) { console.error(error); setStatusMessage("Failed to download PNG"); }
     finally { setBusy(false); }
   };
@@ -164,19 +170,10 @@ export default function ExportStudioModal({ isOpen, onClose, apiRef, filename = 
     const model = getMarkdownModel();
     let imageRef = "";
     for (const attempt of scale === 1 ? [1] : [scale, 1]) { // retry at 1x when the data URI is too large to paste reliably
-      const uri = await blobToDataUri(await makePngAtScale(attempt));
+      const uri = await blobToDataUri((await makePng(attempt)).blob);
       if (uri.length <= MAX_EMBED_CHARS) { imageRef = uri; break; }
     }
     return { markdown: buildDiagramMarkdown({ title: filename, imageRef, model }), embedded: Boolean(imageRef) };
-  };
-  const makePngAtScale = async (value) => {
-    if (systemSvg) {
-      const canvas = await svgToCanvas(await getCombinedSystemSvg(), value);
-      return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Unable to encode PNG")), "image/png"));
-    }
-    const data = getExportData();
-    if (!data?.elements.length) throw new Error("No elements to export");
-    return exportSceneToBlob({ elements: data.elements, appState: { ...data.appState, exportScale: value }, files: data.files, mimeType: "image/png" });
   };
   const saveBlob = (blob, name) => {
     const url = URL.createObjectURL(blob);
@@ -208,7 +205,7 @@ export default function ExportStudioModal({ isOpen, onClose, apiRef, filename = 
     setBusy(true); setStatusMessage("Building package…");
     try {
       const model = getMarkdownModel();
-      const pngBytes = new Uint8Array(await (await makePng()).arrayBuffer());
+      const pngBytes = new Uint8Array(await (await makePng()).blob.arrayBuffer());
       const pkg = buildMarkdownPackage({ title: filename, pngBytes, model });
       saveBlob(new Blob([pkg.zip], { type: "application/zip" }), pkg.zipName);
       setStatusMessage("✓ Markdown package (.zip) downloaded — import it in Notion via Import → Markdown & CSV.");

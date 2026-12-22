@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { decorationOverflow, decorationsMarkup, hasDecorations } from "../src/features/export/sceneDecorations.js";
+import { fitScale } from "../src/features/export/sceneExport.js";
 import { createSvgContext, splitColor } from "../src/features/export/svgContext.js";
 
 const measureText = (font, text) => ({ width: String(text).length * 10, fontBoundingBoxAscent: 16, fontBoundingBoxDescent: 4 });
@@ -79,7 +80,15 @@ test("the SVG context writes corners, alpha colors and nested state", () => {
 test("every picture path goes through the shared export", () => {
   for (const file of ["features/export/quickCanvasExport.js", "components/app/ExportStudioModal.jsx", "features/links/diagramPicture.js", "features/links/DiagramView.jsx"]) {
     const source = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
-    assert.match(source, /exportSceneTo(Svg|Blob)/, file);
+    assert.match(source, /exportSceneTo(Svg|Blob|Png)/, file);
     assert.doesNotMatch(source, /\bexportTo(Svg|Blob)\b/, file);
   }
+});
+
+test("a PNG is drawn at the requested scale, reduced only when no browser could encode it", () => {
+  assert.equal(fitScale(1000, 800, 3), 3);
+  assert.equal(fitScale(10000, 100, 2), 1.6384);
+  assert.ok(fitScale(12000, 12000, 3) * 12000 <= 16384);
+  const studio = readFileSync(new URL("../src/components/app/ExportStudioModal.jsx", import.meta.url), "utf8");
+  assert.match(studio, /exportSceneToPng\(\{[^}]*scale: value \}\)/);
 });
