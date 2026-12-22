@@ -13,7 +13,7 @@ async function openCanvas(page) {
   const chooser = page.locator(".startup-canvas-option").first();
   if (await chooser.isVisible({ timeout: 4000 }).catch(() => false)) await chooser.click();
   await expect(page.locator(".excalidraw").first()).toBeVisible({ timeout: 20_000 });
-  await page.locator(".excalidraw canvas").first().click({ position: { x: 600, y: 400 } });
+  await page.locator(".excalidraw canvas.interactive").first().click({ position: { x: 600, y: 400 } });
 }
 const activeTool = (page) => page.evaluate(() => document.querySelector(".sketchizi-tool-sidebar-active")?.getAttribute("aria-label") || "");
 
@@ -31,10 +31,9 @@ test("Alt+Shift+U activates Rounded Rectangle with the sub-dock closed, and the 
   await expect(page.locator(RAIL)).toHaveCount(0);
   await page.keyboard.press("Alt+Shift+U");
   await expect.poll(() => activeTool(page)).toMatch(/Rounded Rectangle/);
-  await page.locator(`${DOCK} .sketchizi-tool-sidebar-active`).hover();
-  await page.locator(`${DOCK} .sketchizi-tool-sidebar-button[data-slot="shapes"]`).hover();
+  await page.locator(`${DOCK} .sketchizi-tool-sidebar-button[data-slot="shapes"]`).click();
   await expect(page.locator(`${RAIL} [data-tool="rounded-rectangle"]`)).toHaveClass(/is-active/);
-  await expect(page.locator(`${RAIL} [data-tool="rounded-rectangle"]`)).toHaveAttribute("data-tip", /Alt\+Shift\+U|⌥⇧U/);
+  await expect(page.locator(`${RAIL} [data-tool="rounded-rectangle"]`)).toHaveAttribute("title", /Alt\+Shift\+U|⌥⇧U/);
 });
 
 test("Alt+Shift+Q and Alt+Shift+S pick Double / Dashed Arrow", async ({ page }) => {

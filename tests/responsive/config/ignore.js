@@ -16,8 +16,7 @@ export const IGNORE = {
   touchTarget: [
     ".style-swatch",
     ".format-option-swatch",
-    ".sk-tool-color-swatch",
-    ".sk-tool-color-dot",
+    ".sk-opt-swatch",
     ".swatch-row button",
     "p a, li a, .community-footer a",
   ],

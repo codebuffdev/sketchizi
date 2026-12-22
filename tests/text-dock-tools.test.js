@@ -8,6 +8,7 @@ import { plainTextToMarkdown } from "../src/features/canvas/markdownBox/textToMa
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const dock = read("../src/components/app/ToolOptionsDock.jsx");
+const textDock = read("../src/components/app/textDock/TextContextDock.jsx");
 const text = (extra = {}) => ({
   id: "t", type: "text", x: 100, y: 50, width: 80, height: 25, text: "hello world", originalText: "hello world",
   fontSize: 20, fontFamily: 5, lineHeight: 1.25, textAlign: "left", ...extra,
@@ -115,17 +116,15 @@ test("Markdown the author typed is not escaped", () => {
 
 /* ------------------------------------------------------------------ wiring */
 
-test("the Text tools group exposes case, wrap and Markdown conversion", () => {
-  const group = dock.slice(dock.indexOf('<DockGroup label="Text tools">'), dock.indexOf('<DockGroup label="Shape modifiers & layers">'));
-  assert.match(group, /<DockSelect label="Text case" value=\{null\} onChange=\{updateTextCase\} preserveFocus disabled=\{!hasTextTarget\}/);
-  assert.match(group, /<DockSelect label="Text wrap" value=\{textWrap\} onChange=\{updateTextWrap\} preserveFocus disabled=\{!wrapTargets\.length\}/);
-  assert.match(group, /aria-label="Convert to Markdown box" disabled=\{!canConvertToMarkdown\}/);
-  assert.match(group, /onMouseDown=\{keepTextSelection\} onClick=\{convertToMarkdownBox\}/);
+test("case, wrap and Markdown conversion are in the More panel", () => {
+  assert.match(textDock, /label="Text case" disabled=\{!target\} onChange=\{setCase\}/);
+  assert.match(textDock, /label="Text wrap" value=\{textWrap\} onChange=\{onTextWrap\}/);
+  assert.match(textDock, /aria-label="Convert to Markdown box"[^\n]*disabled=\{!canConvertToMarkdown\}[^\n]*onClick=\{convertToMarkdownBox\}/);
+  assert.match(dock, /onTextWrap=\{wrapTargets\.length \? updateTextWrap : null\}/);
 });
 
 test("all text edits share one path; Markdown conversion needs one free, non-editing text box", () => {
   assert.match(dock, /const mapTextTargets = \(transform\) =>/);
-  assert.match(dock, /applyTextCase\(element, mode, \{ measure: measureTextBlock \}\)/);
   assert.match(dock, /applyTextWrap\(element, mode, \{ measure: measureTextBlock \}\)/);
   assert.match(dock, /isSelection && !editingTextElement && selected\.length === 1\s+&& canChangeTextWrap\(selected\[0\]\)/);
 });
@@ -138,12 +137,4 @@ test("conversion replaces the text in one undoable scene update and carries grou
   assert.match(fn, /captureUpdate: CaptureUpdateAction\.IMMEDIATELY/);
   assert.match(fn, /groupIds: textElement\.groupIds \|\| \[\], frameId: textElement\.frameId \?\? null/);
   assert.match(fn, /style: \{ preset: "plain" \}/);
-});
-
-test("the new controls neither reintroduce inline runs nor lack styles", () => {
-  assert.ok(!/TEXT_RUNS_CHANGED|applyColorToElement|withoutRuns|getTextEditSelection/.test(dock));
-  const css = read("../src/styles/contextual-dock-polish.css");
-  assert.ok(css.includes(".sk-tool-text-markdown"));
-  assert.match(dock, /name\.includes\("text case"\)/);
-  assert.match(dock, /name\.includes\("text wrap"\)/);
 });

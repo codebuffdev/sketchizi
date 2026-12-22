@@ -60,5 +60,5 @@ test("the dock's global Escape handler leaves Escape to an active text editor", 
 
 test("inserting a preset from the dock hands keyboard focus to the canvas", () => {
   const dock = read("../src/components/app/PrimaryDock.jsx");
-  assert.match(dock, /child\.kind === "preset"[\s\S]{0,200}collapseDock\(false\)[\s\S]{0,120}focusVisibleCanvas\(\)/);
+  assert.match(dock, /fromKeyboard && child\.kind !== "preset"\)[^\n]*\n\s*else focusVisibleCanvas\(\);/);
 });

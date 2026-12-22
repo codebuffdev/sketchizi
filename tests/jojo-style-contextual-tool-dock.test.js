@@ -16,16 +16,13 @@ test("Sketchizi mounts its own contextual tool options dock in the canvas", () =
   assert.doesNotMatch(canvas, /<ContextualFormattingToolbar/);
 });
 
-test("the bottom dock exposes compact tool-specific controls, not a properties inspector", () => {
+test("the options bar shows the everyday choices and keeps the rest in one More panel", () => {
   assert.match(dock, /sketchizi-tool-options-dock/);
-  assert.doesNotMatch(dock, /function ContextShapeIcon|<ContextShapeIcon/);
-  assert.doesNotMatch(dock, /sk-tool-dock-context/);
-  assert.match(dock, /<DockGroup label=\{isText \? "Text color" : isShape \|\| isHighlighter \? "Color & fill" : "Stroke color"\}>/);
-  assert.doesNotMatch(dock, /<span className="sk-tool-dock-context">\{title\}<\/span>/);
-  assert.match(dock, /Stroke color/);
-  assert.match(dock, /isShape \|\| isHighlighter \? "Color & fill"/);
-  assert.match(dock, /Arrowheads/);
   assert.doesNotMatch(dock, /PropertiesPanel|properties-panel/);
+  const more = dock.slice(dock.indexOf("const moreRows = ("), dock.indexOf("align & arrange (2 or more"));
+  for (const row of ["Fill style", "Corners", "Path", "Start", "End", "Direction", "Pressure", "Sketchiness"]) assert.ok(more.includes(`<PanelRow label="${row}">`), row);
+  assert.match(more, /<OpacityRow/);
+  for (const visible of ["{colorControls}", "{widthControls}", "{styleControls}"]) assert.ok(dock.includes(visible), visible);
 });
 
 test("Excalidraw's native selection properties panel is suppressed", () => {
@@ -39,29 +36,26 @@ test("Escape returns from contextual options to the primary selection dock", () 
   assert.match(dock, /setCustomTool\(null\)/);
 });
 
-test("both docks use a neutral theme-aware visual system with visible keyboard focus", () => {
-  assert.match(css, /Contextual dock polish/);
-  assert.match(css, /\.app\.theme-light \.sketchizi-tool-options-dock/);
-  assert.match(css, /\.sk-tool-option-button:focus-visible/);
-  assert.match(css, /Unify primary dock with neutral graphite styling|primary tool dock visually aligned/);
-  assert.match(css, /#626b76/);
-  assert.match(css, /#c0c7cf/);
+test("both docks share one set of theme colors and a visible keyboard focus", () => {
+  const sheet = readFileSyncLocal("../src/styles/drawing-dock.css");
+  assert.match(sheet, /\n\.app \{\s*--dd-surface: #fff;/);
+  assert.match(sheet, /\.app\.theme-dark \{\s*--dd-surface:/);
+  assert.match(sheet, /:focus-visible,[\s\S]*?outline: 2px solid var\(--dd-accent\)/);
+  const app = readFileSyncLocal("../src/App.jsx");
+  assert.ok(app.indexOf("drawing-dock.css") > app.indexOf("compact-hud.css"));
 });
 
 
-test("stroke width choices use visual line-weight icons instead of numeric labels", () => {
-  assert.match(dock, /sk-tool-choice-value/);
-  assert.match(dock, /String\(label\)\.toLowerCase\(\)\.includes\("width"\)/);
-  assert.match(dock, /<DockSelect label=\{isDraw \? "Stroke width \/ thinning preset" : "Stroke width"\}/);
-  assert.match(dock, /<span className="sk-tool-choice-value">\{selected.value\}px<\/span>/);
+test("widths and line styles are drawn as lines, and an unusual width keeps its own button", () => {
+  assert.match(dock, /glyph: <LineSample width=\{width\}/);
+  assert.match(dock, /glyph: <LineSample dash=\{value\}/);
+  assert.match(dock, /WIDTHS\.includes\(strokeWidth\) \? WIDTHS : \[\.\.\.WIDTHS, strokeWidth\]/);
 });
 
 
 test("the primary dock is a React-owned left-edge dock anchored bottom-left on desktop", () => {
   assert.match(canvas, /\{!hudSuppressed && !dashboardOpen && <PrimaryDock/);
   assert.match(primary, /aria-label="Drawing tools"/);
-  const dockCss = readFileSyncLocal("../src/styles/ipad-radial-tool-wheel.css");
-  assert.match(dockCss, /\.sketchizi-tool-sidebar \{\s*position: fixed !important;\s*left: 20px !important;[\s\S]*?bottom: 20px !important/);
   assert.doesNotMatch(canvas, /sketchiziDockPositioned|sketchiziOrientation/);
 });
 
@@ -71,12 +65,6 @@ test("font family changes target the text element currently being edited", () =>
   assert.match(dock, /const isSelection = selected\.length > 0 \|\| Boolean\(isText && editingTextElement\?\.id\)/);
   assert.match(dock, /if \(isText && activeEditingText\?\.id\) ids\.add\(activeEditingText\.id\)/);
   assert.match(dock, /const first = selected\[0\] \|\| editingTextElement/);
-});
-
-test("font family picker exposes the supported Excalidraw font families", () => {
-  // The original five keep their order; Virgil, Nunito and Liberation Sans (bundled in public/fonts) follow.
-  assert.match(dock, /\[\[3, "Cascadia"\], \[4, "Kalam"\], \[5, "Excalifont"\], \[7, "Lilita One"\], \[8, "Comic Shanns"\], \[1, "Virgil"\], \[6, "Nunito"\], \[9, "Liberation Sans"\]\]/);
-  assert.match(dock, /currentItemFontFamily", 5/);
 });
 
 test("the left Primary Dock removes excess shell and group spacing without shrinking tool targets", () => {
@@ -124,27 +112,20 @@ test("the Primary Dock lists its own tools (no native overflow control) in 11 sl
 });
 
 
-test("Primary Dock hides key letters at rest and shows them only in tooltips", () => {
-  assert.match(primary, /sketchizi-tool-sidebar-key/); // Steel Mist: 9px mono hints on the rail
-  assert.match(primary, /data-tip=\{tooltipLabel\(child\)\}/);
-  assert.doesNotMatch(primary, /\stitle=\{/);
+test("shortcut letters are shown in the menus and tooltips, not on the buttons", () => {
+  assert.match(primary, /className="sketchizi-tool-sidebar-key"/);
+  const list = primary.slice(primary.indexOf('className="sketchizi-tool-sidebar-list"'), primary.indexOf("{openSlot && ("));
+  assert.doesNotMatch(list, /sketchizi-tool-sidebar-key/);
+  assert.match(primary, /tooltipLabelWithShortcuts\(shown, platform\)/);
   const model = readFileSyncLocal("../src/components/app/primaryDockModel.js");
   assert.match(model, /keyHint is ONLY set where the key really triggers the tool/);
-  const keyCss = readFileSyncLocal("../src/styles/ipad-radial-tool-wheel.css");
-  assert.match(keyCss, /\.sketchizi-tool-sidebar-child::after \{[\s\S]*?content: attr\(data-tip\)/);
 });
 
 
-test("Primary Dock keeps the active tool visible and reveals the full dock on hover or keyboard focus", () => {
-  assert.match(primary, /onMouseEnter=\{hoverExpand\}/);
-  assert.match(primary, /onMouseLeave=\{hoverCollapse\}/);
-  assert.match(primary, /inert=\{inertAttr\(!expanded\)\}/);
+test("the folded dock still shows the active tool", () => {
+  assert.match(primary, /inert=\{inertAttr\(!showAll\)\}/);
   assert.match(primary, /aria-label=\{`Active tool: \$\{pillChild\.label\}\. Expand drawing tools`\}/);
-  assert.match(primary, /aria-expanded=\{expanded\}/);
+  assert.match(primary, /hidden=\{showAll\}/);
   assert.match(primary, /handleExpandClick/);
-  assert.match(primary, /firstSlotButtonRef\.current\?\.focus\(\)/);
   assert.doesNotMatch(canvas, /sketchizi-dock-collapse-toggle|sketchizi-primary-dock-collapsed/);
-  const dockCss = readFileSyncLocal("../src/styles/ipad-radial-tool-wheel.css");
-  assert.match(dockCss, /\.sketchizi-tool-sidebar:not\(\.is-expanded\) \{ border-radius: 22px; \}/);
-  assert.match(dockCss, /width: 44px;/);
 });

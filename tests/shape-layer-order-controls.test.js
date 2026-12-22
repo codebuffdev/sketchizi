@@ -4,22 +4,13 @@ import { readFileSync } from "node:fs";
 
 const dock = readFileSync(new URL("../src/components/app/ToolOptionsDock.jsx", import.meta.url), "utf8");
 
-test("shape, arrow, and line contextual docks reuse the existing text layer-order control", () => {
-  assert.match(dock, /const isShape = \["rectangle", "diamond", "ellipse"\]\.includes\(type\)/);
-  assert.match(dock, /const isLine = \["line", "arrow"\]\.includes\(type\)/);
-  // One shared layer-order control is rendered for every tool except freehand
-  // draw, laser and eraser-style fill tools, so shapes, arrows and lines get it.
-  assert.match(dock, /const noLayerForTool = isDraw \|\| isLaser \|\| \(isFill && !isHighlighter\)/);
-  assert.match(dock, /const layerOrderControl = !noLayerForTool \? \(/);
-  assert.equal((dock.match(/\{layerOrderControl\}/g) || []).length, 1);
+test("one layer-order row serves every tool, and appears once something is selected", () => {
+  assert.equal((dock.match(/<LayerRow\b/g) || []).length, 1);
+  assert.match(dock, /\{hasLayerTarget && <LayerRow onMove=\{moveLayers\} \/>\}/);
 });
 
-test("shape layer-order menu retains all four existing stacking actions and shortcuts", () => {
-  for (const action of ["Bring to front", "Bring forward", "Send backward", "Send to back"]) {
-    assert.ok(dock.includes(action), `Missing layer action: ${action}`);
-  }
-  assert.match(dock, /moveLayers\("front"\)/);
-  assert.match(dock, /moveLayers\("forward"\)/);
-  assert.match(dock, /moveLayers\("backward"\)/);
-  assert.match(dock, /moveLayers\("back"\)/);
+test("the layer row keeps all four stacking actions", () => {
+  const parts = readFileSync(new URL("../src/components/app/optionsBar/optionsBarParts.jsx", import.meta.url), "utf8");
+  for (const action of ["send to back", "send backward", "bring forward", "bring to front"]) assert.ok(parts.includes(action), `Missing layer action: ${action}`);
+  for (const value of ["back", "backward", "forward", "front"]) assert.ok(parts.includes(`value: "${value}"`), value);
 });

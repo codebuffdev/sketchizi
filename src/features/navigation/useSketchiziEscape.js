@@ -8,7 +8,7 @@ import { useEffect } from "react";
  * can consume Escape before Excalidraw's own keyboard handling. When nothing
  * Sketchizi-owned is open, the event is left completely untouched.
  */
-const FLOATING_POPOVER_SELECTOR = ".sk-tool-choice-menu, .sk-tool-layer-menu, .sk-tool-opacity-popover, .sk-tool-font-size-presets, .canvas-start-date-popover";
+const FLOATING_POPOVER_SELECTOR = ".sk-opt-panel, .sketchizi-tool-sidebar-child-rail, .canvas-start-date-popover";
 const BARE_CANVAS_SELECTOR = "canvas.excalidraw__canvas, canvas.interactive";
 
 export function useSketchiziEscape({
@@ -50,8 +50,7 @@ export function useSketchiziEscape({
       };
 
       // Layer 1: transient floating popovers/dropdowns. The command palette is
-      // closed here; the tool popovers (calendar, opacity, font size presets,
-      // tool menus) own their own Escape handling, so leave the event alone and
+      // closed here; the tool popovers (calendar, tool menus, style options) own their own Escape handling, so leave the event alone and
       // keep every drawer open for a later press.
       if (commandPaletteOpen) {
         consumeEscape(closeCommandPalette);

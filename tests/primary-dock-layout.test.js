@@ -4,20 +4,21 @@ import { readFile } from "node:fs/promises";
 import { ALL_CHILDREN } from "../src/components/app/primaryDockModel.js";
 
 const component = await readFile(new URL("../src/components/app/PrimaryDock.jsx", import.meta.url), "utf8");
-const styles = await readFile(new URL("../src/styles/ipad-radial-tool-wheel.css", import.meta.url), "utf8");
+const styles = await readFile(new URL("../src/styles/drawing-dock.css", import.meta.url), "utf8");
 
-test("primary tool dock is anchored at the bottom-left and expands upward", () => {
-  assert.match(styles, /\.sketchizi-tool-sidebar\s*\{[^}]*left:\s*16px;[^}]*bottom:\s*58px;/s);
-  assert.match(styles, /\.sketchizi-tool-sidebar\.is-expanded \.sketchizi-tool-sidebar-list/);
-  assert.match(styles, /max-height:\s*calc\(100dvh - 112px - 60px\)/);
-  assert.match(styles, /\.sketchizi-tool-sidebar-collapsed/);
+test("on a phone the tools are one row along the bottom, and their menus open above the options row", () => {
+  assert.match(styles, /\.sketchizi-tool-sidebar\.is-row \{[^}]*bottom: calc\(8px \+ var\(--safe-bottom, 0px\)\)/);
+  assert.match(styles, /\.is-row\.is-expanded \.sketchizi-tool-sidebar-list \{ flex-direction: row/);
+  assert.match(styles, /\.is-row \.sketchizi-tool-sidebar-child-rail \{\s*left: 0; right: 0; bottom: calc\(100% \+ 8px\)/);
+  assert.match(styles, /:has\(\.sketchizi-tool-options-dock\.is-open\.is-compact\) \.sketchizi-tool-sidebar\.is-row \.sketchizi-tool-sidebar-child-rail \{ bottom: calc\(100% \+ 78px\)/);
+  assert.match(component, /const showAll = expanded \|\| isRow;/, "the phone row is never folded away");
 });
 
 test("primary dock keeps the active tool visible while collapsed", () => {
   assert.match(component, /sketchizi-tool-sidebar-active/);
   assert.match(component, /Active tool: \$\{pillChild\.label\}/);
-  assert.match(component, /inert=\{inertAttr\(!expanded\)\}/);
-  assert.doesNotMatch(component, /inert=\{(inertAttr\()?expanded\)?\}/);
+  assert.match(component, /inert=\{inertAttr\(!showAll\)\}/);
+  assert.doesNotMatch(component, /inert=\{(inertAttr\()?showAll\)?\}/);
 });
 
 test("primary dock preserves native, custom and image tool activation; Todo/Bucket/Draw-to-Shape left the dock", async () => {
@@ -40,10 +41,7 @@ test("primary dock exposes keyboard hints only for supported, non-colliding shor
   assert.match(component, /tooltipLabel/);
 });
 
-test("expanded dock collapses automatically without a redundant text control", () => {
-  assert.doesNotMatch(component, /sketchizi-tool-sidebar-collapse(?=["\\s])/);
-  assert.match(component, /onMouseLeave=\{hoverCollapse\}/);
-  assert.match(component, /setTimeout\(\(\) => \{/);
+test("folding and unfolding hands the keyboard focus on", () => {
   assert.match(component, /requestAnimationFrame\(\(\) => firstSlotButtonRef\.current\?\.focus\(\)\)/);
-  assert.match(component, /requestAnimationFrame\(\(\) => activeButtonRef\.current\?\.focus\(\)\)/);
+  assert.match(component, /className="sketchizi-tool-sidebar-expand"[\s\S]*?aria-expanded=\{showAll\}/);
 });

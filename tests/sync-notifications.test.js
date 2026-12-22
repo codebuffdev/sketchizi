@@ -154,11 +154,13 @@ test("14. the sync layer sits above the HUD dock footprint and below its z-index
   const dock = ruleBody(read("src/styles/map-dock.css"), ".app .sk-hud-dock");
   const dockBottomEdge = px(dock, "bottom");
   const dockZ = Number((/z-index:\s*(\d+)/.exec(dock) || [])[1]);
-  // Tallest thing sharing the bottom edge: the Zen/Map/Todo pills (40px circles, map-dock.css) and the centred tool dock (46px, hud-capsules.css).
+  // Tallest thing sharing the bottom edge: the Zen/Map/Todo pills (40px circles, map-dock.css) and the options bar (36px controls, 5px padding, border).
   const pillHeight = Number((/Globe left of Focus \((\d+)px circles\)/.exec(read("src/styles/map-dock.css")) || [])[1]);
-  const centreDock = Number((/\.sketchizi-tool-options-dock \{[^}]*?height:\s*(\d+)px !important/.exec(read("src/styles/hud-capsules.css")) || [])[1]);
+  const centreDock = 48;
+  assert.match(read("src/styles/drawing-dock.css"), /\.sk-opt-bar \{[^}]*padding: 5px 8px/);
+  assert.match(read("src/styles/drawing-dock.css"), /\.sk-offline-layer[^{]*\{ --sk-sync-clearance: calc\(var\(--dd-rows\) \+ 56px\); \}/, "on phones the notices rise with the buttons");
   const dockTallest = Math.max(pillHeight, centreDock);
-  assert.ok(pillHeight === 40 && centreDock === 46, `pill ${pillHeight}px, centre dock ${centreDock}px read from their CSS`);
+  assert.equal(pillHeight, 40, "pill height read from its CSS");
   assert.ok(dockBottomEdge > 0 && dockZ > 0, "dock geometry was read from its CSS");
   const clearance = px(layer, "--sk-sync-clearance");
   assert.ok(clearance >= dockBottomEdge + dockTallest, `clearance ${clearance}px must clear ${dockBottomEdge + dockTallest}px`);

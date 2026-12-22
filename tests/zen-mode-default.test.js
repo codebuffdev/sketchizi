@@ -26,6 +26,6 @@ test("contextual tool options dock remains available when Zen Mode is explicitly
   assert.match(source, /\{!hudSuppressed && <ToolOptionsDock /);
   assert.doesNotMatch(source, /zenModeEnabled[^\n]*&&[^\n]*<ToolOptionsDock/);
   const dock = await readFile(resolve(root, "src/components/app/ToolOptionsDock.jsx"), "utf8");
-  // In Zen Mode, Escape only returns to the primary dock when it is expanded.
-  assert.match(dock, /document\.querySelector\("\.app\.is-zen-mode"\) && !document\.querySelector\("\.sketchizi-tool-sidebar\.is-expanded"\)/);
+  // In Zen Mode, Escape leaves Zen Mode and does not also change the tool.
+  assert.match(dock, /document\.querySelector\("\.app\.is-zen-mode"\)\) return;/);
 });

@@ -49,9 +49,7 @@ const OPEN_POPOVER_SELECTOR = [
   ".sk-map-popover",
   ".auth-account-menu",
   ".desktop-app-dropdown",
-  ".sk-tool-opacity-popover",
-  ".sk-tool-choice-menu",
-  ".sk-tool-layer-menu",
+  ".sk-opt-panel",
 ].join(",");
 
 export function isHudAutoFadeEnabled(storage) {

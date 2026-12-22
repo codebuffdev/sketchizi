@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  ALL_CHILDREN, DOCK_SLOTS, MAX_PINNED, defaultSlotMemory, dockRenderSlots, findChild, findSlot, isGroupedSlot,
+  ALL_CHILDREN, DOCK_SLOTS, MAX_PINNED, activeDockSlotId, defaultSlotMemory, dockLayoutSlots, findChild, findSlot, isGroupedSlot,
   isPinnable, pinnedSlots, pushRecent, resolveActiveChild, resolveSelectToggle, sanitizePins, sectionBreakAfter,
   togglePin, tooltipLabel, variantChildIdForElement, visibleRecents,
 } from "../src/components/app/primaryDockModel.js";
@@ -35,7 +35,51 @@ test("child ids are unique and every child has its own icon glyph", () => {
   assert.equal(new Set(ids).size, ids.length);
   const icons = read("../src/components/app/primaryDockIcons.jsx");
   const hasIcon = (id) => new RegExp(`^  (?:"${id}"|${id}): <`, "m").test(icons);
-  for (const id of [...ids, "pin"]) assert.ok(hasIcon(id), `missing icon for ${id}`);
+  for (const id of [...ids, "pin", "more", "hide-tools", "show-tools"]) assert.ok(hasIcon(id), `missing icon for ${id}`);
+});
+
+/* ------------------------------------------------------------------ what the dock shows */
+
+test("seven everyday tools, then the user's pins, the tool last picked from More, and More", () => {
+  const ids = (options) => dockLayoutSlots(options).map((slot) => slot.id);
+  const everyday = ["selection", "hand", "shapes", "connectors", "freehand", "text", "eraser"];
+  assert.deepEqual(ids(), [...everyday, "more"]);
+  assert.deepEqual(ids({ pins: ["dashed-arrow", "lasso"], moreTool: "sticky-note" }), [...everyday, "pin:dashed-arrow", "pin:lasso", "recent", "more"]);
+  assert.deepEqual(ids({ pins: ["sticky-note"], moreTool: "sticky-note" }), [...everyday, "pin:sticky-note", "more"], "a pinned tool is not shown twice");
+  assert.deepEqual(ids({ moreTool: "rectangle" }), [...everyday, "more"], "only More tools can be the extra button");
+  // One divider: after the drawing tools, before the eraser.
+  const slots = dockLayoutSlots({ pins: ["lasso"], moreTool: "line" });
+  assert.deepEqual(slots.filter((slot, i) => sectionBreakAfter(slot, i, slots)).map((slot) => slot.id), ["text"]);
+});
+
+test("no tool is lost: every tool of the catalogue is on a button or in a menu, on every screen", () => {
+  for (const compact of [false, true]) {
+    const reachable = new Set(dockLayoutSlots({ compact }).flatMap((slot) => slot.tools.map((tool) => tool.id)));
+    assert.deepEqual(ALL_CHILDREN.map((tool) => tool.id).filter((id) => !reachable.has(id)), []);
+  }
+  const more = dockLayoutSlots().at(-1);
+  assert.deepEqual(more.groups.map((group) => [group.label, group.tools.map((tool) => tool.id)]), [
+    ["Lines", ["line", "dashed-line", "dotted-line", "smart-line"]],
+    ["Blocks", ["markdown-box", "sticky-note", "code-block"]],
+    ["Insert", ["image", "frame"]],
+  ]);
+});
+
+test("a phone always has eight buttons; pinned tools lead the More menu", () => {
+  const slots = dockLayoutSlots({ pins: ["dashed-arrow", "lasso"], moreTool: "line", compact: true });
+  assert.equal(slots.length, 8);
+  assert.deepEqual(slots.at(-1).groups[0].tools.map((tool) => tool.id), ["dashed-arrow", "lasso"]);
+});
+
+test("exactly one button is lit for the tool in use", () => {
+  const lit = (options, id) => activeDockSlotId(dockLayoutSlots(options), findChild(id));
+  assert.equal(lit({}, "ellipse"), "shapes");
+  assert.equal(lit({}, "line"), "more");
+  assert.equal(lit({ moreTool: "line" }, "dashed-line"), "recent", "the extra button shows the kind of line in use");
+  assert.equal(lit({ moreTool: "frame" }, "line"), "more");
+  assert.equal(lit({ pins: ["line"], moreTool: "dashed-line" }, "line"), "pin:line");
+  assert.equal(lit({ pins: ["lasso"] }, "lasso"), "selection");
+  assert.equal(activeDockSlotId(dockLayoutSlots(), null), null);
 });
 
 /* ------------------------------------------------------------------ line variants */
@@ -125,8 +169,8 @@ test("only flyout tools are pinnable; pins are unique, validated and capped", ()
   assert.equal(isPinnable("dashed-arrow"), true);
   assert.equal(isPinnable("highlighter"), true);
   assert.equal(isPinnable("laser"), true);
-  assert.equal(isPinnable("text"), false, "single-tool slots are already one click away");
-  assert.equal(isPinnable("frame"), false);
+  assert.equal(isPinnable("text"), false, "single-tool buttons are already one click away");
+  assert.equal(isPinnable("frame"), true, "everything in the More menu can be pinned");
   assert.equal(isPinnable("nope"), false);
   assert.deepEqual(sanitizePins(["dashed-arrow", "dashed-arrow", "text", 7, null, "lasso"]), ["dashed-arrow", "lasso"]);
   assert.deepEqual(sanitizePins("nope"), []);
@@ -147,19 +191,10 @@ test("only flyout tools are pinnable; pins are unique, validated and capped", ()
   assert.ok(!removed.pins.includes("lasso"));
 });
 
-test("pinned tools render as single-tool slots in their own section after the built-ins", () => {
-  const pins = ["dashed-arrow", "lasso"];
-  const slots = pinnedSlots(pins);
+test("pinned tools render as single-tool slots", () => {
+  const slots = pinnedSlots(["dashed-arrow", "lasso"]);
   assert.deepEqual(slots.map((s) => s.id), ["pin:dashed-arrow", "pin:lasso"]);
-  assert.ok(slots.every((s) => s.section === "P" && s.pinned && s.tools.length === 1 && !isGroupedSlot(s)));
-  const all = dockRenderSlots(pins);
-  assert.equal(all.length, DOCK_SLOTS.length + 2);
-  assert.equal(new Set(all.map((s) => s.id)).size, all.length);
-  // Divider between the last built-in section and the pinned section, and none after the last pin.
-  const breaks = all.map((s, i) => Number(sectionBreakAfter(s, i, all)));
-  assert.equal(breaks[DOCK_SLOTS.length - 1], 1);
-  assert.equal(breaks[all.length - 1], 0);
-  assert.deepEqual(dockRenderSlots([]).map((s) => s.id), DOCK_SLOTS.map((s) => s.id));
+  assert.ok(slots.every((s) => s.pinned && s.tools.length === 1 && !isGroupedSlot(s)));
 });
 
 /* ------------------------------------------------------------------ recent tools */
@@ -181,15 +216,20 @@ test("recent tools: newest first, unique, capped; the strip only shows tools tha
 
 test("dock preferences round-trip, validate against the live slots, and survive corrupt storage", () => {
   const storage = memoryStorage();
-  assert.deepEqual(loadDockPreferences(storage), { slotMemory: defaultSlotMemory(), pins: [], recents: [] });
+  assert.deepEqual(loadDockPreferences(storage), { slotMemory: defaultSlotMemory(), pins: [], recents: [], moreTool: null, folded: false });
 
-  const prefs = { slotMemory: { ...defaultSlotMemory(), connectors: "dashed-arrow", line: "smart-line" }, pins: ["lasso", "text", "hexagon"], recents: ["lasso", "hexagon"] };
+  const prefs = { slotMemory: { ...defaultSlotMemory(), connectors: "dashed-arrow", line: "smart-line" }, pins: ["lasso", "text", "hexagon"], recents: ["lasso", "hexagon"], moreTool: "sticky-note", folded: true };
   assert.equal(saveDockPreferences(prefs, storage), true);
   const loaded = loadDockPreferences(storage);
   assert.equal(loaded.slotMemory.connectors, "dashed-arrow");
   assert.equal(loaded.slotMemory.line, "smart-line");
   assert.deepEqual(loaded.pins, ["lasso", "hexagon"], "unpinnable ids are dropped");
   assert.deepEqual(loaded.recents, ["lasso", "hexagon"]);
+  assert.deepEqual([loaded.moreTool, loaded.folded], ["sticky-note", true]);
+  // Preferences saved before the More menu existed still load, with the dock open.
+  storage.data[DOCK_PREFERENCES_KEY] = JSON.stringify({ slotMemory: { shapes: "ellipse" }, pins: ["lasso"], recents: [] });
+  const older = loadDockPreferences(storage);
+  assert.deepEqual([older.slotMemory.shapes, older.pins, older.moreTool, older.folded], ["ellipse", ["lasso"], null, false]);
 
   // A child remembered under the wrong slot, an unknown slot, and junk are all ignored.
   const memory = sanitizeSlotMemory({ connectors: "dashed-line", line: "dotted-line", ghost: "x", shapes: 4 });
@@ -199,8 +239,8 @@ test("dock preferences round-trip, validate against the live slots, and survive 
   assert.equal("ghost" in memory, false);
 
   storage.data[DOCK_PREFERENCES_KEY] = "{not json";
-  assert.deepEqual(loadDockPreferences(storage), { slotMemory: defaultSlotMemory(), pins: [], recents: [] });
-  assert.deepEqual(loadDockPreferences(null), { slotMemory: defaultSlotMemory(), pins: [], recents: [] });
+  assert.deepEqual(loadDockPreferences(storage), { slotMemory: defaultSlotMemory(), pins: [], recents: [], moreTool: null, folded: false });
+  assert.deepEqual(loadDockPreferences(null), { slotMemory: defaultSlotMemory(), pins: [], recents: [], moreTool: null, folded: false });
   assert.equal(saveDockPreferences(prefs, null), false);
   assert.equal(saveDockPreferences(prefs, { setItem() { throw new Error("quota"); } }), false);
 });
@@ -210,16 +250,16 @@ test("dock preferences round-trip, validate against the live slots, and survive 
 test("PrimaryDock wires persistence, pinning (context menu + long press) and variant icons; there is no recent-tools strip", () => {
   const dock = read("../src/components/app/PrimaryDock.jsx");
   assert.match(dock, /loadDockPreferences\(\)/);
-  assert.match(dock, /saveDockPreferences\(\{ slotMemory, pins, recents: \[\] \}\)/);
+  assert.match(dock, /saveDockPreferences\(\{ slotMemory, pins, recents: \[\], moreTool, folded: !expanded \}\)/);
   assert.match(dock, /onContextMenu=\{\(event\) => \{ event\.preventDefault\(\); togglePinChild\(child\); \}\}/);
-  assert.match(dock, /onContextMenu=\{isPinnedSlot \?/);
+  assert.match(dock, /onContextMenu=\{slot\.pinned \?/);
   assert.match(dock, /LONG_PRESS_PIN_MS/);
   assert.match(dock, /longPressedIdRef\.current === child\.id/);
   assert.doesNotMatch(dock, /sketchizi-tool-sidebar-recents/, "the recent-tools strip was removed from the dock");
   assert.match(dock, /selectedVariantId/);
   assert.match(dock, /role="status"/);
   assert.doesNotMatch(dock, /pushRecent|visibleRecents/);
-  const css = read("../src/styles/ipad-radial-tool-wheel.css");
+  const css = read("../src/styles/drawing-dock.css");
   for (const selector of [".sketchizi-tool-sidebar-pin-note", ".sketchizi-tool-sidebar-button.is-pinned"]) {
     assert.ok(css.includes(selector), `${selector} is styled`);
   }

@@ -1,30 +1,45 @@
-# Primary Dock redesign
+# Drawing dock and options bar
 
-Layout (11 built-in slots, 3 sections, + optional user-pinned section `P`):
+## Tools
 
-| Section | Slot | Tools |
-|---|---|---|
-| A | Select | Select, Lasso (`V` again toggles) |
-| A | Pan & Present | Hand, Laser pointer |
-| B | Shapes | Rectangle, Rounded, Ellipse, Diamond, Triangle, Hexagon, Cylinder, Funnel, Bucket fill |
-| B | Arrow | Arrow, Double, Curved, Elbow, Dashed |
-| B | **Line** | Line (`L`), Dashed, Dotted, Connector line (orthogonal, snaps to shapes) |
-| B | Pen | Fine pencil, Highlighter |
-| B | Text | Text (plain text only) |
-| B | **Blocks** | Markdown box, Sticky note, Code block (`C`) |
-| B | Image | Upload image |
-| B | **Frame** | Frame |
-| C | Eraser | Eraser |
-| P | Pinned | up to 4 tools pinned from flyouts |
+The dock is open from the start and stays open; only the user hides it (chevron or `\`), and that is remembered.
+Every button with a small corner triangle has a menu that names its tools and their keys.
 
-* Todo List left the tool dock (it is a workspace action) and is now a pill next to the Map pill in the bottom-right HUD.
-* The slot icon mirrors the last-used variant, or the variant of the selected element (a dashed arrow / connector line shows its own glyph).
-* Pin a flyout tool: right-click (or the context-menu key), or long-press on touch. Right-click a pinned tool to unpin. Max 4.
-* A recents strip (up to 3 tools) floats above the expanded dock; it only lists tools that would otherwise cost a flyout trip.
-* Slot variants, pins and recents persist in `localStorage` under `sketchizi.primaryDock.v1` (validated on load).
-* New sub-tool chords: Connector line `Alt+Shift+3`, Dashed line `Alt+Shift+4`, Dotted line `Alt+Shift+5`.
-* Bare `Shift+V` stays Excalidraw's "flip vertical", so Lasso is `V` pressed again (or `Alt+Shift+H`).
+| Button | Tools |
+|---|---|
+| Select | Select, Lasso (`V` again toggles) |
+| Pan & Present | Hand, Laser pointer |
+| Shapes | Rectangle, Rounded, Ellipse, Diamond, Triangle, Hexagon, Cylinder, Funnel, Bucket fill |
+| Arrow | Arrow, Double, Curved, Elbow, Dashed |
+| Pen | Fine pencil, Highlighter |
+| Text | Text |
+| *divider* | |
+| Eraser | Eraser |
+| Pinned (optional) | up to 4 tools the user pinned |
+| Last from More (optional) | the tool last picked from More |
+| More | Lines: Line (`L`), Dashed, Dotted, Connector. Blocks: Markdown box, Sticky note, Code block (`C`). Insert: Image, Frame |
 
-Code: `primaryDockModel.js` (slots, variants, pins, recents), `dockPreferences.js` (persistence),
-`PrimaryDock.jsx`, `ZenHud.jsx`, styles at the end of `styles/ipad-radial-tool-wheel.css`.
-Tests: `tests/primary-dock-redesign.test.js`.
+* A click arms the kind used last and opens the menu to change it. Presets (triangle, hexagon...) insert a shape when picked, so a remembered preset only opens the menu.
+* The button shows the last-used kind, or the kind of the selected element.
+* Pin a tool: right-click it in a menu (or the context-menu key), or long-press on touch. Right-click a pinned tool to unpin.
+* Kinds, pins, the last More tool and the folded state persist in `localStorage` under `sketchizi.primaryDock.v1` (validated on load).
+* Chords for every tool: `keyboardShortcutRegistry.js`. Bare `Shift+V` stays Excalidraw's "flip vertical", so Lasso is `V` pressed again.
+* To-do List is a workspace action: it is a round button at the bottom right, not a tool.
+
+## Options bar
+
+Bottom centre: colors, width and line style as visible buttons; everything else in one "More" panel of labelled rows.
+Text has colors, size and alignment in the bar. Align & Arrange appears with two or more elements selected.
+
+## Narrow screens
+
+* Phone (`DOCK_ROW_QUERY`): the tools are one row of eight along the bottom; pinned tools move into More. The first tap arms a tool, the next opens its menu.
+* Below 1024px (`OPTIONS_COMPACT_QUERY`): the options are labelled buttons that open small sheets. On an upright phone they sit above the tools, on its side beside them.
+* The round buttons, undo / redo and sync notices rise above these rows (`--dd-rows`).
+
+## Code
+
+`primaryDockModel.js` (tool catalogue, `dockLayoutSlots`), `dockPreferences.js`, `PrimaryDock.jsx`, `ToolOptionsDock.jsx`, `textDock/TextContextDock.jsx`,
+`optionsBar/optionsBarParts.jsx` (shared controls), `useDockLayout.js` (breakpoints), `contextualDockPlacement.js` (position), `features/hud/popoverEscape.js`,
+and one stylesheet: `styles/drawing-dock.css`.
+Tests: `tests/drawing-dock.test.js`, `tests/primary-dock-redesign.test.js`, `e2e/primary-dock.spec.js`.

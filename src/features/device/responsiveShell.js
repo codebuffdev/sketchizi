@@ -19,7 +19,6 @@ export const BREAKPOINTS = Object.freeze({ tablet: 768, desktop: 1024 });
 
 /** Popover-style surfaces that are positioned by feature CSS and may overflow. */
 export const POPOVER_SELECTOR = [
-  ".sk-tool-choice-menu",
   ".sketchizi-more-tools-menu",
   ".desktop-app-dropdown",
   ".workspace-popover-menu",

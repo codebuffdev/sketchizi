@@ -20,8 +20,6 @@ test('dock window listeners are removed by the same effect that adds them', () =
   assert.match(dock, /window\.removeEventListener\("click", clearCustomTool, true\)/);
 });
 
-test('pending collapse timers are cancelled on unmount and before rescheduling', () => {
-  assert.match(dock, /useEffect\(\(\) => \(\) => \{\s*\[collapseTimerRef, openTimerRef, closeTimerRef, tooltipTimerRef\]\.forEach\(clearTimer\);\s*\}, \[\]\)/);
-  assert.match(dock, /const scheduleCollapse = \(\) => \{\s*cancelCollapseTimer\(\);/);
-  assert.match(dock, /collapseTimerRef\.current = null;/);
+test('pending dock timers are cancelled on unmount', () => {
+  assert.match(dock, /useEffect\(\(\) => \(\) => \{\s*\[tooltipTimerRef, pinNoteTimerRef, longPressTimerRef\]\.forEach\(clearTimer\);\s*\}, \[\]\)/);
 });

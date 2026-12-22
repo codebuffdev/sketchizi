@@ -132,7 +132,6 @@ import { deleteDocument } from "./persistence.js";
 import { archiveDeletedDocument } from "./features/notion/notionClient.js";
 import "./styles/canvas-tabs.css";
 import "./styles/canvas-tabs-dock.css";
-import "./styles/contextual-dock-polish.css";
 import "./styles/todo-canvas-polish.css";
 import "./features/tasks/tasks.css";
 import "./styles/canvas-top-controls.css";
@@ -149,6 +148,7 @@ import "./styles/canvas-tabs-graphite.css"; // Graphite tabs: the one visual lay
 import "./styles/ai-trigger-icon.css"; // icon-only AI Assistant trigger (extra-class selectors beat earlier HUD rules)
 import "./styles/compact-hud.css"; // compact laptop HUD + auto-fade (after every other HUD sheet)
 import "./styles/narrow-hud.css"; // phones / narrow windows: the compact HUD sized for touch
+import "./styles/drawing-dock.css"; // drawing tools + options bar (the only sheet that styles them)
 import "./styles/responsive-fluid.css"; // must stay the LAST stylesheet import
 
 // Welcome screen cards. Descriptions are real text (not CSS pseudo-content) so they are readable by assistive tech.

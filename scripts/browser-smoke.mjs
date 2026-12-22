@@ -364,35 +364,20 @@ try {
   await openStartupCanvas(gridSession.page);
   await createInfinityTab(gridSession.page);
   const drawingTools = gridSession.page.getByRole("navigation", { name: "Drawing tools" });
-  // The dock has grouped parent slots and nested child rails. Open Shapes by
-  // hovering its parent, then select Bucket Fill from the Shapes tools rail.
-  await drawingTools.locator(".sketchizi-tool-sidebar-active").hover();
-  await gridSession.page.waitForFunction(() =>
-    document.querySelector(".sketchizi-tool-sidebar")?.classList.contains("is-expanded"),
-  );
-  await drawingTools.locator('.tool-slot[data-slot="shapes"] > .sketchizi-tool-sidebar-badge').click();
-  const shapesRail = drawingTools.getByRole("toolbar", { name: "Shapes tools" });
-  await shapesRail.waitFor({ state: "visible", timeout: 10000 });
-  await shapesRail.getByRole("button", { name: "Bucket Fill", exact: true }).click();
+  // The dock starts open. A click on Shapes arms the last shape and opens its menu, where Bucket Fill is.
+  await gridSession.page.locator(".sketchizi-tool-sidebar.is-expanded").waitFor();
+  await drawingTools.locator('[data-slot="shapes"]').click();
+  const shapesMenu = drawingTools.getByRole("toolbar", { name: "Shapes tools" });
+  await shapesMenu.getByRole("button", { name: "Bucket Fill", exact: true }).click();
   await drawingTools.getByRole("button", { name: /Bucket Fill/, exact: false, pressed: true }).waitFor();
-  await gridSession.page.waitForFunction(() =>
-    !document.querySelector(".sketchizi-tool-sidebar")?.classList.contains("is-expanded"),
-  );
+  await shapesMenu.waitFor({ state: "detached" });
 
-  // Re-open the dock and use the Selection child rail to return to Select.
-  await drawingTools.locator(".sketchizi-tool-sidebar-active").hover();
-  await gridSession.page.waitForFunction(() =>
-    document.querySelector(".sketchizi-tool-sidebar")?.classList.contains("is-expanded"),
-  );
-  await drawingTools.locator('.tool-slot[data-slot="selection"] > .sketchizi-tool-sidebar-button').hover();
-  const selectionRail = drawingTools.getByRole("toolbar", { name: "Select tools" });
-  await selectionRail.waitFor({ state: "visible", timeout: 10000 });
-  await selectionRail.getByRole("button", { name: "Select", exact: true }).click();
+  // Back to Select through its menu; the dock stays open all along.
+  await drawingTools.locator('[data-slot="selection"]').click();
+  await drawingTools.getByRole("toolbar", { name: "Select tools" }).getByRole("button", { name: "Select", exact: true }).click();
   await drawingTools.getByRole("button", { name: /Select/, exact: false, pressed: true }).waitFor();
-  await gridSession.page.waitForFunction(() =>
-    !document.querySelector(".sketchizi-tool-sidebar")?.classList.contains("is-expanded"),
-  );
-  console.log("PASS: nested dock rails open and Bucket Fill/Select tools activate.");
+  await gridSession.page.locator(".sketchizi-tool-sidebar.is-expanded").waitFor();
+  console.log("PASS: dock menus open and Bucket Fill/Select tools activate.");
   const focusGrid = gridSession.page.locator(".desktop-canvas-region .sketchizi-grid-spotlight");
   await focusGrid.waitFor({ state: "attached", timeout: 12000 });
   // Normalize the UI state so the OFF assertion tests the toggle, not a saved default.

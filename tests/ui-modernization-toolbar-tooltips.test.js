@@ -8,7 +8,7 @@ const primaryDock = readFileSync(new URL('../src/components/app/PrimaryDock.jsx'
 
 test('dock hover labels use accessible names and available shortcut hints', () => {
   assert.match(primaryDock, /aria-label=\{child\.label\}/);
-  assert.match(primaryDock, /data-tip=\{tooltipLabel\(child\)\}/);
+  assert.match(primaryDock, /title=\{tooltipLabelWithShortcuts\(child, platform\)\}/);
   // Native zoom/undo/redo controls get a title only when they have none.
   assert.match(canvas, /if \(!button\.getAttribute\("title"\)\) button\.setAttribute\("title", title\)/);
   assert.match(canvas, /if \(!button\.getAttribute\("aria-label"\)\) button\.setAttribute\("aria-label", "Scroll back to content"\)/);

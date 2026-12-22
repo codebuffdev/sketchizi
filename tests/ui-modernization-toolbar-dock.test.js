@@ -67,9 +67,9 @@ test('dock orders slots by section and keeps a purple active accent', () => {
 });
 
 
-test('slot sections render as distinct clusters separated by 20px dividers', () => {
+test('slot sections render as distinct clusters separated by a divider', () => {
   const primary = readFileSync(new URL('../src/components/app/PrimaryDock.jsx', import.meta.url), 'utf8');
-  assert.match(primary, /\{sectionBreakAfter\(slot, slotIndex, renderSlots\) && <div className="sketchizi-tool-sidebar-divider" aria-hidden="true" \/>\}/);
+  assert.match(primary, /\{sectionBreakAfter\(slot, slotIndex, renderSlots\) && !isRow && <div className="sketchizi-tool-sidebar-divider" aria-hidden="true" \/>\}/);
   assert.match(css, /\[data-sketchizi-tool-group\][\s\S]*?border-radius:\s*9px/);
   assert.match(css, /\[data-sketchizi-tool-group="navigation"\]/);
 });

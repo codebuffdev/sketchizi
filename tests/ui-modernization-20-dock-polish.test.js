@@ -8,10 +8,9 @@ const css = readFileSync(new URL('../src/styles/ui-modernization-toolbar-dock.cs
 test('dock labels never depend on a custom body-level tooltip that could be clipped', () => {
   const primary = readFileSync(new URL('../src/components/app/PrimaryDock.jsx', import.meta.url), 'utf8');
   assert.doesNotMatch(canvas, /document\.body\.appendChild\(toolbarTooltip\)|toolbarTooltip\.remove\(\)/);
-  // Tooltips are DOM descendants of the dock (never portalled) and native titles are not used.
-  assert.match(primary, /data-tip=\{tooltipLabel\(child\)\}/);
+  // Tooltips are DOM descendants of the dock (never portalled).
   assert.match(primary, /className="sketchizi-tool-sidebar-tooltip" role="tooltip"/);
-  assert.doesNotMatch(primary, /createPortal|\stitle=\{/);
+  assert.doesNotMatch(primary, /createPortal/);
 });
 
 test('dock buttons preserve accessible names and release their window listeners on cleanup', () => {

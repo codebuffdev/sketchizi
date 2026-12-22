@@ -326,27 +326,6 @@
   }
 }
 
-/* Keep the active-tool trigger independent from the centered properties pill. */
-.app .sketchizi-tool-sidebar {
-  position: fixed !important;
-  left: calc(20px + var(--safe-left, 0px)) !important;
-  right: auto !important;
-  bottom: calc(20px + var(--safe-bottom, 0px)) !important;
-  top: auto !important;
-  transform: none !important;
-}
-
-
-/* Active tool trigger stays independently pinned to the lower-left corner. */
-.app .sketchizi-tool-sidebar {
-  position: fixed !important;
-  left: calc(20px + var(--safe-left, 0px)) !important;
-  right: auto !important;
-  bottom: calc(20px + var(--safe-bottom, 0px)) !important;
-  top: auto !important;
-  transform: none !important;
-}
-
 /* The shared pill rules force position: static; the Workspace button needs a
    positioned box so its synced status dot anchors to its corner. */
 .app.canvas-first-header .desktop-app-top-controls .desktop-app-workspace-button {

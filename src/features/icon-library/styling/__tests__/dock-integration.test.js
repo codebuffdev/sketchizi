@@ -92,11 +92,12 @@ test("ToolOptionsDock wires Icon Appearance: hook before the early return, trigg
   assert.match(dock, /sk-icon-appearance-popover/);
 });
 
-test("icon-only selection hides element stroke/fill/opacity groups but keeps layers and Align", () => {
+test("icon-only selection hides element stroke/fill groups but keeps layers and Align", () => {
   const dock = read("components/app/ToolOptionsDock.jsx");
-  assert.match(dock, /\{!iconOnlySelection && <>\{<DockGroup label=\{isText \? "Text color"/);
-  assert.match(dock, /\{!iconOnlySelection && <DockGroup label="Opacity">/);
-  assert.match(dock, /Shape modifiers & layers/);
+  assert.match(dock, /\{!iconOnlySelection && <>\s*\{colorControls\}/);
+  assert.match(dock, /\{!iconOnlySelection && <PanelButton label="Color"/);
+  assert.match(dock, /\{hasLayerTarget && <LayerRow/);
+  assert.match(dock, /name="Align & Arrange"/);
 });
 
 test("panel styles ship with the dock popover (the inspector's own primitives are styled)", () => {

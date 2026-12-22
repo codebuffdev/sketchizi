@@ -35,8 +35,7 @@ async function drawRectangle(page, from = [500, 300], to = [700, 450]) {
 }
 
 async function insertStickyFromDock(page) {
-  await page.locator(".sketchizi-tool-sidebar-active").hover();
-  await page.locator('.sketchizi-tool-sidebar [data-slot="blocks"]').first().hover();
+  await page.locator('.sketchizi-tool-sidebar [data-slot="more"]').click();
   await page.locator('.sketchizi-tool-sidebar-child-rail [data-tool="sticky-note"]').click();
   await page.mouse.move(1200, 820);
   await page.waitForTimeout(200);
@@ -145,13 +144,13 @@ test("Tab on an ordinary filled shape does not duplicate it", async ({ page }) =
   expect((await state(page)).elements).toHaveLength(count);
 });
 
-test("collapsed dock list is inert, and React no longer warns about the attribute", async ({ page }) => {
+test("the folded dock list is inert, and React no longer warns about the attribute", async ({ page }) => {
   const warnings = [];
   page.on("console", (m) => { if (/non-boolean attribute/.test(m.text())) warnings.push(m.text()); });
   await openCanvas(page);
-  await expect(page.locator(".sketchizi-tool-sidebar-list")).toHaveAttribute("inert", "");
-  await page.locator(".sketchizi-tool-sidebar-active").hover();
   await expect(page.locator(".sketchizi-tool-sidebar-list")).not.toHaveAttribute("inert", /.*/);
+  await page.locator(".sketchizi-tool-sidebar-expand").click();
+  await expect(page.locator(".sketchizi-tool-sidebar-list")).toHaveAttribute("inert", "");
   expect(warnings).toEqual([]);
 });
 

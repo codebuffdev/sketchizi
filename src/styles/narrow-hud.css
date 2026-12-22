@@ -114,8 +114,3 @@
 }
 /* These workspaces have their own undo, or nothing to undo on the canvas behind them. */
 .app:is(:has(.mdt-root), :has(.tb-root), .is-todo-active) .excalidraw .App-bottom-bar { display: none !important; }
-
-/* The 40px touch minimum (styles.css) stretched the colour dots into ovals. */
-.app.canvas-first-header.sk-compact-hud .sketchizi-tool-options-dock .sk-tool-color-dot { min-width: 0; min-height: 0; }
-/* Centred content that is wider than the bar would hide its first buttons beyond the scroll start. */
-.app .canvas .sketchizi-tool-options-dock { justify-content: safe center !important; }

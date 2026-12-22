@@ -142,23 +142,14 @@ test("bound text remains centered in its parent box after the parent is arranged
   assert.equal(label.y + label.height / 2, parent.y + parent.height / 2);
 });
 
-test("ToolOptionsDock exposes the Align trigger, upward portal, and live selection action", async () => {
+test("ToolOptionsDock exposes the Align panel and the live selection action", async () => {
   const source = await readFile(new URL("../../components/app/ToolOptionsDock.jsx", import.meta.url), "utf8");
-  const styles = await readFile(new URL("../../styles/contextual-dock-polish.css", import.meta.url), "utf8");
-  assert.ok(source.includes('title="Align & Arrange"'));
-  assert.ok(source.includes('width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8"'));
-  assert.ok(source.includes("M5 4v16M8 7h11M8 12h8M8 17h11"));
-  assert.ok(source.includes("document.body,"));
-  assert.ok(source.includes("onMouseDown={(event) => event.stopPropagation()}"));
+  assert.ok(source.includes('name="Align & Arrange"'));
+  for (const layout of ["horizontal", "vertical", "square", "rectangle", "left", "centerHorizontal", "right", "top", "centerVertical", "bottom"]) assert.ok(source.includes(`["${layout}", "`), layout);
   assert.ok(source.includes("api.getSceneElements?.()"));
   assert.ok(source.includes("selectedElementIds"));
   assert.ok(source.includes("applyAlignmentToSelection(api, layout"));
   assert.ok(source.includes("captureUpdate: CaptureUpdateAction.IMMEDIATELY"));
   const utility = await readFile(new URL("../alignElements.js", import.meta.url), "utf8");
   assert.ok(utility.includes("commitToHistory: true"));
-  assert.ok(styles.includes("width: 34px;"));
-  assert.ok(styles.includes("height: 34px;"));
-  assert.ok(styles.includes("background: rgba(148, 163, 184, .14)"));
-  assert.ok(styles.includes("z-index: 1000"));
-  assert.ok(styles.includes("transform: translateX(-50%)"));
 });

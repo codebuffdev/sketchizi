@@ -460,7 +460,7 @@ export function attachRichTextEditor({ apiRef }) {
     ce.addEventListener("blur", (event) => {
       if (!s || s.ce !== ce || s.moving) return;
       // Focus moving into the text dock (the custom font size field) must not commit the node; the field hands focus back.
-      if (event.relatedTarget instanceof Element && event.relatedTarget.closest(".sk-td, .sk-td-pop")) return;
+      if (event.relatedTarget instanceof Element && event.relatedTarget.closest(".sk-td")) return;
       closeSlash();
       textarea.onblur?.(event); // same commit path as a textarea blur
     });

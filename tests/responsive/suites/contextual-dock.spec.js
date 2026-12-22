@@ -41,7 +41,7 @@ test.describe("D · Contextual formatting dock", () => {
     await drawFixtureScene(qa);
     await selectRectA(qa);
     if (!(await dockVisible(page))) return qa.gap("Contextual dock", "dock unavailable");
-    const triggers = [SEL.toolChoiceTrigger, SEL.alignTrigger, SEL.layerTrigger, SEL.colorControl, SEL.formattingOptionsButton];
+    const triggers = [SEL.moreOptionsTrigger, SEL.alignTrigger, SEL.colorControl, SEL.formattingOptionsButton];
     let opened = 0;
     for (const sel of triggers) {
       const t = page.locator(sel).first();

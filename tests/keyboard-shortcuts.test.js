@@ -12,7 +12,7 @@ import {
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const dockSource = read("../src/components/app/PrimaryDock.jsx");
-const css = read("../src/styles/ipad-radial-tool-wheel.css");
+const css = read("../src/styles/drawing-dock.css");
 
 const ev = (over = {}) => ({ key: "", code: "", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, repeat: false, isComposing: false, defaultPrevented: false, target: { tagName: "DIV", closest: () => null }, ...over });
 const press = (d, over = {}) => d.modifiers.alt
@@ -192,7 +192,7 @@ test("activating any sub-tool highlights it in the sub-dock and updates the prim
 
 test("tool configuration is not reset: keyboard path reuses runChild (record/preset logic) untouched", () => {
   assert.match(dockSource, /const chooseChildFromKeyboard = \(child\) => \{\s*rememberChild\(child\);\s*runChild\(child\);\s*\};/);
-  assert.match(dockSource, /const chooseChild = \(child, \{ keepOpen = false \} = \{\}\) => \{\s*rememberChild\(child\);\s*runChild\(child\);/);
+  assert.match(dockSource, /const chooseChild = \(child, event\) => \{\s*rememberChild\(child\);\s*runChild\(child\);/);
   // runChild is where style records / highlighter save-restore live; shortcuts add no style writes of their own.
   const from = dockSource.indexOf("keyboard shortcuts */");
   const to = dockSource.indexOf("const rememberedChild");
@@ -234,9 +234,8 @@ test("tooltips show shortcuts: legacy format preserved, registry chords appended
   assert.equal(tooltipLabelWithShortcuts(findChildById("line"), "other"), "Line (L) · Alt+Shift+L");
   assert.equal(tooltipLabelWithShortcuts(findChildById("arrow"), "other"), "Arrow (A) · Alt+Shift+A");
   assert.equal(tooltipLabelWithShortcuts(findChildById("lasso"), "other"), "Lasso Select (V again) · Alt+Shift+H");
-  assert.match(dockSource, /data-tip=\{tooltipLabel\(child\)\}/);
+  assert.match(dockSource, /title=\{tooltipLabelWithShortcuts\(child, platform\)\}/);
   assert.match(dockSource, /aria-keyshortcuts=/);
-  assert.match(css, /content: attr\(data-tip\) attr\(data-shortcut-tail\);/);
 });
 
 function luminance(hex) {
@@ -245,16 +244,15 @@ function luminance(hex) {
 }
 const contrast = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
 
-test("tooltip is readable in Light and Dark Mode (fixed dark surface, white text, dark-mode outline)", () => {
-  const tip = css.match(/\.sketchizi-tool-sidebar-tooltip,\s*\.sketchizi-tool-sidebar-child::after \{([^}]*)\}/)?.[1] || "";
-  const full = (h) => (h && h.length === 4 ? `#${[...h.slice(1)].map((c) => c + c).join("")}` : h);
-  const bg = full(tip.match(/background:\s*(#[0-9a-f]{3,6})\b/i)?.[1]);
-  const fg = full(tip.match(/[^-]color:\s*(#[0-9a-f]{3,6})\b/i)?.[1]);
-  assert.ok(bg && fg);
-  assert.ok(contrast(bg, fg) >= 7, `tooltip contrast ${contrast(bg, fg).toFixed(1)}`);
-  // The tooltip rule is theme-independent, so light and dark share it; dark mode only adds an outline.
-  assert.match(css, /\.sketchizi-tool-sidebar\.is-dark \.sketchizi-tool-sidebar-child::after \{ box-shadow: 0 0 0 1px #3F3F46; \}/);
-  assert.ok(contrast(bg, "#3F3F46") < contrast(bg, fg), "outline is subtle, text is not");
+test("tooltips and menu text are readable in Light and Dark Mode", () => {
+  assert.match(css, /background: var\(--dd-ink\); color: var\(--dd-surface\)/, "tooltips are inverted");
+  for (const block of [css.match(/\n\.app \{([^}]*)\}/)[1], css.match(/\n\.app\.theme-dark \{([^}]*)\}/)[1]]) {
+    const token = (name) => { const hex = block.match(new RegExp(`--dd-${name}: (#[0-9a-f]{3,6})`))[1]; return hex.length === 4 ? `#${[...hex.slice(1)].map((c) => c + c).join("")}` : hex; };
+    assert.ok(contrast(token("ink"), token("surface")) >= 7);
+    assert.ok(contrast(token("muted"), token("surface")) >= 4.5);
+    assert.ok(contrast(token("on-accent"), token("accent")) >= 4.5);
+    assert.ok(contrast(token("ink"), token("tint")) >= 7);
+  }
 });
 
 test("Help dialog lists registry shortcuts and Properties moved off plain P", () => {

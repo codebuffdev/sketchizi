@@ -29,8 +29,9 @@ test("compact HUD is the default: root class, stylesheet order, auto-fade hook",
   assert.ok(imports.indexOf("compact-hud") > imports.indexOf("hud-capsules"));
   assert.ok(imports.indexOf("compact-hud") > imports.indexOf("map-dock"));
   assert.equal(imports.at(-1), "responsive-fluid", "responsive-fluid must stay last");
-  assert.equal(imports.at(-2), "narrow-hud", "phone overrides sit on top of the compact HUD");
-  assert.equal(imports.at(-3), "compact-hud");
+  assert.equal(imports.at(-2), "drawing-dock", "the drawing dock and its options bar are laid out in one sheet");
+  assert.equal(imports.at(-3), "narrow-hud", "phone overrides sit on top of the compact HUD");
+  assert.equal(imports.at(-4), "compact-hud");
 });
 
 test("laptop tokens: 10px edge, 30px pills, 12px type, 6px gaps", () => {
@@ -96,24 +97,12 @@ test("rail collapses to avatar + toggle and expands via the header", () => {
   assert.match(css, /:not\(:has\(\[aria-expanded="true"\]\)\)/);
 });
 
-test("bottom-left dock trigger is a 44x60 capsule at the 10px corner", () => {
-  assert.match(css, /--ch-dock-trigger:\s*44px/);
-  const collapsed = block(css, ".sketchizi-tool-sidebar:not(.is-expanded) {");
-  assert.match(collapsed, /width:\s*var\(--ch-dock-trigger\)/);
-  assert.match(collapsed, /height:\s*var\(--ch-dock-trigger-h\)/);
-  const corner = block(css, ".app.canvas-first-header.sk-compact-hud .sketchizi-tool-sidebar {");
-  assert.match(corner, /left:\s*calc\(var\(--ch-edge\)/);
-  assert.match(corner, /bottom:\s*calc\(var\(--ch-edge\)/);
-});
-
-test("bottom-right pills and centre dock hug the same edge without colliding", () => {
+test("bottom-right pills hug the shared edge", () => {
   const dock = block(css, ".app.canvas-first-header.sk-compact-hud .sk-hud-dock {");
   assert.match(dock, /right:\s*calc\(var\(--ch-edge\)/);
   assert.match(dock, /bottom:\s*calc\(var\(--ch-edge\)/);
   const pills = block(css, ".app.canvas-first-header.sk-compact-hud .sk-map-pill,\n  .app.canvas-first-header.sk-compact-hud .sk-zen-pill {");
   assert.match(pills, /height:\s*var\(--ch-pill-h\)/);
-  const centre = block(css, ".app.canvas-first-header.sk-compact-hud .sketchizi-tool-options-dock {");
-  assert.match(centre, /max-width:\s*calc\(100vw - 2 \* \(var\(--ch-edge\) \+ var\(--ch-dock-gutter\)\)\)/);
 });
 
 test("below 1280px the Edited pill condenses to icon + short badge", () => {

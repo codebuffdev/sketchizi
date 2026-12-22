@@ -72,6 +72,8 @@ export default function SketchiziCanvas({
   const collaborationCursorFrameRef = useRef(0);
   const pendingCollaborationCursorRef = useRef(null);
   const [canvasRevision, setCanvasRevision] = useState(0);
+  // The dock button in use ("rounded-rectangle", "highlighter"...); the options bar names it on phones.
+  const [dockToolId, setDockToolId] = useState(null);
   const canvasRevisionFrameRef = useRef(0);
   const gestureActiveRef = useRef(false);
   const dockRevisionRef = useRef(0);
@@ -820,9 +822,14 @@ export default function SketchiziCanvas({
           ? window.visualViewport.offsetTop + window.visualViewport.height
           : window.innerHeight;
         const anchorBottom = Math.min(canvasRect.bottom, viewportBottom || canvasRect.bottom);
+        const bar = dock.querySelector(".sk-opt-bar");
+        const tools = root.querySelector(".sketchizi-tool-sidebar");
+        const toolsRect = tools?.getBoundingClientRect();
         const { left, top, maxWidth } = placeContextualDock({
+          toolRowTop: tools?.classList.contains("is-row") ? toolsRect.top : null,
+          toolsRight: toolsRect?.width ? toolsRect.right : canvasRect.left,
           canvasLeft: canvasRect.left, canvasTop: canvasRect.top, canvasWidth: canvasRect.width, bottom: anchorBottom,
-          contentWidth: Math.max(dockRect.width, dock.scrollWidth), dockHeight: dockRect.height,
+          contentWidth: bar ? dockRect.width - bar.clientWidth + bar.scrollWidth : dockRect.width, dockHeight: dockRect.height,
         });
         dock.style.setProperty("position", "fixed", "important");
         dock.style.setProperty("left", `${left}px`, "important");
@@ -1202,6 +1209,7 @@ export default function SketchiziCanvas({
         nativeMenuOpen={nativeMenuOpen}
         onToolStyleChange={onToolStyleChange}
         onOpenTodoTab={onOpenTodoTab}
+        onActiveToolChange={setDockToolId}
       />}
       <Excalidraw
         // Preserve the drawing background when restoring a scene.
@@ -1214,7 +1222,7 @@ export default function SketchiziCanvas({
         onChange={handleSceneChange}
         onScrollChange={handleViewportChange}
       />
-      {!hudSuppressed && <ToolOptionsDock apiRef={apiRef} selectedElements={selectedElements} onClearSelection={onClearSelection} canvasRevision={dockRevisionRef.current} canEdit={canEdit && !viewModeEnabled} onToolStyleChange={onToolStyleChange} />}
+      {!hudSuppressed && <ToolOptionsDock apiRef={apiRef} selectedElements={selectedElements} onClearSelection={onClearSelection} canvasRevision={dockRevisionRef.current} canEdit={canEdit && !viewModeEnabled} onToolStyleChange={onToolStyleChange} dockToolId={dockToolId} />}
       <GridFillLayer apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} />
       <RichTextOverlay apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit && !viewModeEnabled} />
       <TextWidthHandle apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit && !viewModeEnabled} />

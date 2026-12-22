@@ -256,7 +256,7 @@ test("existing toolbar compatibility: one dock, no second toolbar, inspector rea
   // placement hook runs before the early return so hook order never changes
   assert.ok(dock.indexOf("useIconInspectorPlacement({") < dock.indexOf("if (!isVisible && !dockPresence.mounted) return iconInlineUi;"));
   // existing formatting controls are still there
-  for (const kept of ["Shape modifiers & layers", 'label="Opacity"', "Text color", "Align"]) assert.ok(dock.includes(kept), `dock lost: ${kept}`);
+  for (const kept of ["<LayerRow", "<OpacityRow", "<TextContextDock", "Align"]) assert.ok(dock.includes(kept), `dock lost: ${kept}`);
   // the inspector is placed from the live selection, and the engine is reused rather than reimplemented
   assert.match(dock, /iconScreenRect\(\[iconSingle\], appState\)/);
   const panel = read("components/app/IconAppearancePanel.jsx");

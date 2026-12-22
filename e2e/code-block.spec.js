@@ -16,18 +16,22 @@ async function openCanvas(page) {
 }
 
 async function placeCard(page) {
-  await page.keyboard.press("c");
+  // The canvas must be up and the tool armed before the click that places the card.
+  await expect(page.locator(".excalidraw canvas.interactive")).toBeVisible();
+  await expect(async () => {
+    await page.keyboard.press("c");
+    await expect(page.locator(`${DOCK} .sketchizi-tool-sidebar-active`)).toHaveAttribute("aria-label", /Code Block/, { timeout: 500 });
+  }).toPass();
   await page.mouse.click(600, 300);
   await expect(page.locator(EDITOR)).toBeVisible();
 }
 
-test("T flyout lists Text, Sticky Note and Code Block (C)", async ({ page }) => {
+test("the More menu lists the block tools, Code Block with its key", async ({ page }) => {
   await openCanvas(page);
-  await page.locator(`${DOCK} .sketchizi-tool-sidebar-active`).hover();
-  await page.locator(`${DOCK} .sketchizi-tool-sidebar-button[data-slot="text"]`).hover();
+  await page.locator(`${DOCK} .sketchizi-tool-sidebar-button[data-slot="more"]`).click();
   const rail = page.locator(`${DOCK} .sketchizi-tool-sidebar-child-rail`);
-  await expect(rail.locator("button")).toHaveCount(3);
-  await expect(rail.locator('[data-tool="code-block"]')).toHaveAttribute("data-tip", "Code Block (C)");
+  await expect(rail.getByRole("group", { name: "Blocks" }).locator("button")).toHaveCount(3);
+  await expect(rail.locator('[data-tool="code-block"]')).toHaveText("Code BlockC");
 });
 
 test("C places an editable test.ts card with a TS badge", async ({ page }) => {

@@ -23,12 +23,8 @@
   --ch-rail-w: 36px;
   --ch-rail-btn: 28px;
   --ch-rail-gap: 2px;
-  --ch-dock-trigger: 44px;
-  --ch-dock-trigger-h: 60px;
   /* Space reserved for the top-right cluster so the tab row never collides. */
   --ch-right-cluster: 290px;
-  /* Space reserved on each side of the bottom-centre contextual dock. */
-  --ch-dock-gutter: 190px;
   --ch-fade-opacity: 0.08;
   --ch-fade-ms: 150ms;
 }
@@ -41,7 +37,6 @@
     --ch-pill-font: 12px;
     --ch-pill-radius: 9px;
     --ch-right-cluster: 270px;
-    --ch-dock-gutter: 170px;
   }
 }
 
@@ -367,22 +362,7 @@
   }
 }
 
-/* ------------------------------------------------------------------ *
- * 5. Bottom-left tool dock: 44 x 60 capsule trigger, expands on hover/click
- * ------------------------------------------------------------------ */
-@media screen {
-  .app.canvas-first-header.sk-compact-hud .sketchizi-tool-sidebar {
-    left: calc(var(--ch-edge) + var(--safe-left, 0px)) !important;
-    bottom: calc(var(--ch-edge) + var(--safe-bottom, 0px)) !important;
-    max-height: calc(100dvh - var(--header-top) - var(--ch-pill-h) - var(--ch-edge) - var(--safe-bottom, 0px) - 12px) !important;
-  }
-  .app.canvas-first-header.sk-compact-hud .sketchizi-tool-sidebar:not(.is-expanded) {
-    width: var(--ch-dock-trigger);
-    height: var(--ch-dock-trigger-h);
-    padding: 6px 0 0;
-    border-radius: 999px;
-  }
-}
+/* 5. The drawing dock and its options bar are laid out in drawing-dock.css. */
 
 /* ------------------------------------------------------------------ *
  * 6. Bottom-right: Map + Zen pills
@@ -410,13 +390,6 @@
     right: calc(var(--ch-edge) + var(--safe-right, 0px));
     height: var(--ch-pill-h);
   }
-
-  /* Centre contextual dock: hug the bottom margin and stay clear of both the
-     left trigger and the right Map/Zen pills. */
-  .app.canvas-first-header.sk-compact-hud .sketchizi-tool-options-dock {
-    bottom: calc(var(--ch-edge) + var(--safe-bottom, 0px)) !important;
-    max-width: calc(100vw - 2 * (var(--ch-edge) + var(--ch-dock-gutter))) !important;
-  }
 }
 
 /* ------------------------------------------------------------------ *
@@ -432,10 +405,6 @@
   /* Zen's slide/blur transitions are preserved; opacity is always 150ms. */
   transition: opacity var(--ch-fade-ms) ease, translate 240ms var(--hud-ease-in, ease), scale 240ms var(--hud-ease-in, ease),
     filter 240ms var(--hud-ease-in, ease), visibility 0s;
-}
-.app.canvas-first-header.sk-compact-hud:not(.is-zen-mode) .sketchizi-tool-sidebar {
-  transition: opacity var(--ch-fade-ms) ease, border-radius 160ms var(--sk-dock-ease, ease), box-shadow 160ms ease,
-    background-color 160ms ease;
 }
 .app.canvas-first-header.sk-compact-hud:not(.is-zen-mode) .desktop-app-header-right-rail {
   transition: opacity var(--ch-fade-ms) ease, visibility .18s linear;

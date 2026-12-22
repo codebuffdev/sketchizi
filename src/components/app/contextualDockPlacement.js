@@ -1,16 +1,30 @@
-// Where the style bar (stroke, fill, width...) of the current tool sits: bottom centre, or one row up when the window is
-// too narrow for it to share the bottom row with the tool button (left) and the Quick to-do / Map / Focus buttons (right).
+// Where the options bar (colours, width, style...) of the current tool sits: bottom centre beside the vertical tools,
+// one row up when the window is too narrow for that, or directly above the row of tools on a phone.
 
 const EDGE = 8;
-const BOTTOM_GAP = 16;
-export const DOCK_SIDE_CLEARANCE = 160; // the wider of the two corner groups, mirrored because the bar is centred
-export const DOCK_RAISED_LEFT = 60; // clears the open tool palette, which grows upward from the bottom-left corner
-export const DOCK_RAISED_GAP = 66; // clears the bottom row of round buttons
+const BOTTOM_GAP = 10;
+const TOOLS_GAP = 10; // between the options bar and the drawing tools
+export const DOCK_SIDE_CLEARANCE = 140; // the wider of the two corner groups, mirrored because the bar is centred
+export const DOCK_RAISED_GAP = 56; // clears the bottom row of round buttons
 
-/** All values in CSS px. `contentWidth` is the bar's full width, before it is limited or scrolled. */
-export function placeContextualDock({ canvasLeft = 0, canvasTop = 0, canvasWidth, bottom, contentWidth, dockHeight }) {
+/**
+ * All values in CSS px. `contentWidth` is the bar's full width, before it is limited or scrolled. `toolRowTop` is the
+ * top of the phone's row of tools, or null when the tools stand along the left edge up to `toolsRight`.
+ */
+export function placeContextualDock({
+  canvasLeft = 0, canvasTop = 0, canvasWidth, bottom, contentWidth, dockHeight, toolRowTop = null, toolsRight = canvasLeft,
+}) {
+  const clampTop = (top) => Math.max(canvasTop + EDGE, top);
+  if (toolRowTop !== null) {
+    const maxWidth = Math.max(0, canvasWidth - EDGE * 2);
+    const width = Math.min(contentWidth, maxWidth);
+    // A phone on its side has room for the options beside the tools, in the same row.
+    const beside = toolsRight + TOOLS_GAP;
+    if (beside + width <= canvasLeft + canvasWidth - EDGE) return { raised: false, maxWidth, left: beside, top: clampTop(toolRowTop - 3) };
+    return { raised: true, maxWidth, left: canvasLeft + (canvasWidth - width) / 2, top: clampTop(toolRowTop - TOOLS_GAP + 2 - dockHeight) };
+  }
   const raised = contentWidth > canvasWidth - DOCK_SIDE_CLEARANCE * 2;
-  const inset = raised ? DOCK_RAISED_LEFT : EDGE;
+  const inset = raised ? Math.max(EDGE, toolsRight - canvasLeft + TOOLS_GAP) : EDGE;
   const maxWidth = Math.max(0, canvasWidth - inset - EDGE);
   const width = Math.min(contentWidth, maxWidth);
   const centred = canvasLeft + (canvasWidth - width) / 2;
@@ -18,6 +32,6 @@ export function placeContextualDock({ canvasLeft = 0, canvasTop = 0, canvasWidth
     raised,
     maxWidth,
     left: Math.max(canvasLeft + inset, Math.min(centred, canvasLeft + canvasWidth - EDGE - width)),
-    top: Math.max(canvasTop + EDGE, bottom - dockHeight - (raised ? DOCK_RAISED_GAP : BOTTOM_GAP)),
+    top: clampTop(bottom - dockHeight - (raised ? DOCK_RAISED_GAP : BOTTOM_GAP)),
   };
 }

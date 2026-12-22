@@ -9,7 +9,7 @@ import { buildPresetSkeleton, presetPoints, PRESET_KINDS } from "../src/features
 import { filterStyleForTool, stylePatchToAppState } from "../src/features/canvas/toolStylePresets.js";
 
 const dock = readFileSync(new URL("../src/components/app/PrimaryDock.jsx", import.meta.url), "utf8");
-const css = readFileSync(new URL("../src/styles/ipad-radial-tool-wheel.css", import.meta.url), "utf8");
+const css = readFileSync(new URL("../src/styles/drawing-dock.css", import.meta.url), "utf8");
 
 test("11 slots in three sections with the specified children", () => {
   assert.equal(DOCK_SLOTS.length, 11);
@@ -98,30 +98,22 @@ test("highlighter uses the brief's 14 / 38 style and the existing save/restore f
   assert.match(dock, /sketchizi:clear-custom-tool/);
 });
 
-test("child rail structure: a DOM child of the nav, outside the inert list, no portal", () => {
+test("tool menus are part of the dock, beside its scrolling list, and never cover the options bar", () => {
   assert.doesNotMatch(dock, /createPortal/);
-  const listStart = dock.indexOf('className="sketchizi-tool-sidebar-list"');
-  const slotStart = dock.indexOf('className="tool-slot"', listStart);
-  const railStart = dock.indexOf('className="sketchizi-tool-sidebar-child-rail sub-dock"', slotStart);
-  assert.ok(listStart >= 0 && slotStart > listStart && railStart > slotStart, "rail must be nested in its owning tool slot inside the list");
+  const list = dock.slice(dock.indexOf('className="sketchizi-tool-sidebar-list"'), dock.indexOf("{openSlot && ("));
+  assert.doesNotMatch(list, /sketchizi-tool-sidebar-child-rail/, "inside the scrolling list the menu would be clipped");
   assert.match(dock, /event\.pointerType !== "mouse"/);
-  assert.match(dock, /CHILD_OPEN_INTENT_MS = 90/);
-  assert.match(dock, /CHILD_CLOSE_GRACE_MS = 160/);
-  assert.match(dock, /SINGLE_TOOLTIP_DELAY_MS = 180/);
-  assert.match(dock, /const idealTop = buttonRect\.top \+ buttonRect\.height \/ 2 - railHeight \/ 2/);
+  assert.match(dock, /TOOLTIP_DELAY_MS = 180/);
+  assert.match(dock, /window\.innerHeight - MENU_BOTTOM_CLEARANCE - menu\.offsetHeight/);
 });
 
-test("parent tooltips are only produced for single-tool slots and never while a rail is open", () => {
-  assert.match(dock, /if \(!openSlotRef\.current\) setTooltip/);
+test("tooltips give way to an open menu and are not used by touch", () => {
   assert.match(dock, /\{tooltip && !openSlotId && \(/);
-  const groupedBranch = dock.slice(dock.indexOf("if (isGroupedSlot(slot)) {"), dock.indexOf("// Single slot"));
-  assert.doesNotMatch(groupedBranch, /setTooltip\(\{/);
+  assert.match(dock, /if \(event\.pointerType !== "mouse" \|\| isRow\) return;/);
 });
 
-test("no breakpoint makes the dock, rail or bridge a scroll container", () => {
-  assert.match(css, /overflow: visible !important/);
-  for (const file of ["responsive-fluid", "canvas-top-controls", "hud-capsules"]) {
-    const text = readFileSync(new URL(`../src/styles/${file}.css`, import.meta.url), "utf8");
-    assert.doesNotMatch(text, /sketchizi-tool-sidebar-list[^{]*\{[^}]*overflow-x:\s*auto/);
-  }
+test("the dock itself never clips its menus", () => {
+  const rail = css.match(/\n\.sketchizi-tool-sidebar \{([^}]*)\}/)[1];
+  assert.doesNotMatch(rail, /overflow/);
+  assert.doesNotMatch(css, /sketchizi-tool-sidebar-list[^{]*\{[^}]*overflow-x:\s*auto/);
 });

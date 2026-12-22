@@ -22,22 +22,18 @@ test("canvas mounts the editor, overlay, width handle and slash menu", () => {
 });
 
 test("dock controls keep focus in the editor: every control prevents the mouse-down focus steal", () => {
-  assert.match(textDock, /const keep = \(event\) =>/);
-  assert.equal((textDock.match(/onMouseDown=\{keep\}/g) || []).length >= 20, true);
+  for (const button of textDock.match(/<button\b[\s\S]*?<\/button>/g)) assert.match(button, /onMouseDown=\{keepFocus\}/, button.slice(0, 90));
   // The font size field is the ONE native input: it must hand focus back to the editor and never commit it on its own.
   assert.equal((textDock.match(/<input\b/g) || []).length, 1, "only the font size field is a native input");
   assert.match(textDock, /editorBridge\.session\?\.refocus\(\)/);
-  assert.match(editor, /relatedTarget\.closest\("\.sk-td, \.sk-td-pop"\)\) return;/, "editor ignores a blur that moves into the dock");
+  assert.match(editor, /relatedTarget\.closest\("\.sk-td"\)\) return;/, "editor ignores a blur that moves into the dock");
 });
 
-test("dock order and spec'd controls are present", () => {
-  const order = ["Text color", "Typography", "Font size", "Strikethrough", "Alignment", "Line height and lists", "Reset formatting", "Layer order", "Opacity"];
-  let at = -1;
-  for (const label of order) {
-    const next = textDock.indexOf(label, at + 1);
-    assert.ok(next > at, `${label} comes after the previous control`);
-    at = next;
-  }
+test("every text control is present, everyday ones in the bar", () => {
+  for (const label of ["Text color", "Font size", "Alignment", "Text presets", "Font", "Line height", "List type", "Text case", "Text wrap", "Strikethrough", "Reset formatting", "Convert to Markdown box", "Badge fill"]) assert.ok(textDock.includes(label), label);
+  assert.match(textDock, /<LayerRow/);
+  assert.match(textDock, /<OpacityRow/);
+  assert.match(textDock, /<>\{swatches\}<Separator \/>\{stepper\}<Separator \/>\{aligns\}<Separator \/>\{moreButton\}<\/>/);
   assert.doesNotMatch(textDock, /aria-label="Bold"|aria-label="Code"/, "Bold and Code are shortcut / markdown only");
 });
 

@@ -6,9 +6,11 @@ import {
   applyTextFormat, isTextFormatDefault, nearestLineSpacing, normalizeTextAlign, resetTextFormat,
 } from "../src/features/canvas/textFormatting.js";
 import { normalizeFontFamilyId } from "../src/features/canvas/fontFamilyDefaults.js";
+import { DOCK_FONTS } from "../src/features/canvas/richText/textDockModel.js";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const dock = read("../src/components/app/ToolOptionsDock.jsx");
+const textDock = read("../src/components/app/textDock/TextContextDock.jsx");
 
 const text = (extra = {}) => ({
   id: "t", type: "text", x: 100, y: 50, width: 80, height: 50, text: "one\ntwo", originalText: "one\ntwo",
@@ -109,14 +111,10 @@ test("reset defaults agree with the text tool's factory preset", async () => {
 
 /* ------------------------------------------------------------------ dock wiring */
 
-test("every font offered in the dock is a supported Excalidraw id with a glyph preview", () => {
-  const list = dock.match(/const FONT_FAMILIES = (\[\[[\s\S]*?\]\]);/)[1];
-  const ids = [...list.matchAll(/\[(\d+),/g)].map((m) => Number(m[1]));
-  assert.deepEqual(ids.sort((a, b) => a - b), [1, 3, 4, 5, 6, 7, 8, 9]);
-  for (const id of ids) {
-    assert.notEqual(normalizeFontFamilyId(id), null, `font id ${id}`);
-    assert.match(dock, new RegExp(`\\n\\s+${id}: '"[A-Za-z ]+"`), `glyph family for ${id}`);
-  }
+test("every font offered in the dock is a supported Excalidraw id, named in its own face", () => {
+  assert.deepEqual(DOCK_FONTS.map((font) => font.label), ["Kalam", "Excalifont", "Comic Shanns", "JetBrains Mono", "Handwritten"]);
+  for (const font of DOCK_FONTS) assert.ok(normalizeFontFamilyId(font.fontFamily) !== null || font.id === "mono", font.id);
+  assert.match(textDock, /style: \{ fontFamily: item\.css \}/);
 });
 
 test("new fonts ship with the app", () => {
@@ -127,16 +125,10 @@ test("new fonts ship with the app", () => {
   }
 });
 
-test("alignment, line spacing and reset controls are wired into the Typography group", () => {
-  const typography = dock.slice(dock.indexOf('<DockGroup label="Typography">'), dock.indexOf('<DockGroup label="Shape modifiers & layers">'));
-  assert.match(typography, /role="group" aria-label="Text alignment"/);
-  assert.match(typography, /TEXT_ALIGNMENTS\.map/);
-  assert.match(typography, /aria-pressed=\{textAlign === value\}/);
-  assert.match(typography, /<DockSelect label="Line spacing"[\s\S]*?preserveFocus disabled=\{!hasTextTarget\}/);
-  assert.match(typography, /aria-label="Reset text formatting"[\s\S]*?onClick=\{resetTextFormatting\}/);
-  // Buttons must not blur the text editor and collapse the highlight.
-  assert.match(typography, /aria-label=\{label\} title=\{label\} onMouseDown=\{keepTextSelection\} onClick=\{\(\) => updateTextAlign\(value\)\}/);
-  assert.match(typography, /onMouseDown=\{keepTextSelection\} onClick=\{resetTextFormatting\}/);
+test("alignment, line spacing and reset are wired in", () => {
+  assert.match(textDock, /label="Alignment" value=\{liveAlign\} onChange=\{\(value\) => updateTextFormat\(\{ textAlign: value \}, \{ textAlign: value \}\)\}/);
+  assert.match(textDock, /label="Line height" value=\{lineHeight\} onChange=\{\(value\) => updateTextFormat\(\{ lineHeight: value \}\)\}/);
+  assert.match(textDock, /aria-label=\{resetLabel\}[^\n]*onClick=\{reset\}/);
 });
 
 test("text formatting goes through one path that only touches text elements and records undo", () => {
@@ -151,12 +143,4 @@ test("text formatting goes through one path that only touches text elements and 
 test("the dock does not bring the removed inline-runs feature back", () => {
   assert.ok(!/TEXT_RUNS_CHANGED|applyColorToElement|withoutRuns|getTextEditSelection/.test(dock));
   assert.ok(!/features\/canvas\/(textRuns|runsDom|textEditorRunsMirror|richTextRender|textSelectionTracker)/.test(dock));
-});
-
-test("glyph and styles exist for the new controls", () => {
-  assert.match(dock, /name\.includes\("line spacing"\)/);
-  const css = read("../src/styles/contextual-dock-polish.css");
-  for (const needle of [".sk-tool-text-align-button.is-active", ".sk-tool-text-reset", ".app.theme-light .sketchizi-tool-options-dock .sk-tool-text-align-button"]) {
-    assert.ok(css.includes(needle), needle);
-  }
 });

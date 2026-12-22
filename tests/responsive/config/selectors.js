@@ -25,11 +25,10 @@ export const SEL = {
 
   toolOptionsDock: ".sketchizi-tool-options-dock",
   contextualToolbar: ".contextual-formatting-toolbar",
-  contextualPopovers: ".format-options-popover, .sk-tool-choice-menu, .sk-tool-align-popover, .sk-tool-layer-menu, .sk-tool-opacity-popover",
-  toolChoiceTrigger: ".sk-tool-choice-trigger",
-  alignTrigger: ".sk-tool-align-trigger",
-  layerTrigger: ".sk-tool-layer-trigger",
-  colorControl: ".sk-tool-color-control, .format-custom-color",
+  contextualPopovers: ".format-options-popover, .sk-opt-panel",
+  moreOptionsTrigger: ".sketchizi-tool-options-dock [aria-label='More options']",
+  alignTrigger: ".sketchizi-tool-options-dock [aria-label='Align & Arrange']",
+  colorControl: ".sketchizi-tool-options-dock .sk-opt-open.is-stacked[aria-label*='olor'], .format-custom-color",
   formattingOptionsButton: "button[aria-label='Formatting options']",
 
   tabsBar: ".canvas-tabs-bar",

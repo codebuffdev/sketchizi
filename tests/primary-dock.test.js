@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 
 const dock = readFileSync(new URL("../src/components/app/PrimaryDock.jsx", import.meta.url), "utf8");
 const canvas = readFileSync(new URL("../src/components/app/SketchiziCanvas.jsx", import.meta.url), "utf8");
-const sidebarCss = readFileSync(new URL("../src/styles/ipad-radial-tool-wheel.css", import.meta.url), "utf8");
+const sidebarCss = readFileSync(new URL("../src/styles/drawing-dock.css", import.meta.url), "utf8");
 
 test("primary dock renders the 11-slot tool set with Bucket Fill and Todo List", () => {
   assert.equal(DOCK_SLOTS.length, 11);
@@ -20,21 +20,16 @@ test("primary dock renders the 11-slot tool set with Bucket Fill and Todo List",
   assert.match(canvas, /onOpenTodoTab=\{onOpenTodoTab\}/);
   assert.match(dock, /sketchizi-tool-sidebar/);
   assert.match(dock, /setActiveTool/);
-  assert.match(dock, /onMouseEnter=\{hoverExpand\}/);
-  assert.match(dock, /className="sketchizi-tool-sidebar-active"[\s\S]*?onMouseEnter=\{hoverExpand\}/);
-  assert.match(dock, /onMouseLeave=\{hoverCollapse\}/);
   assert.doesNotMatch(dock, /sketchizi-radial-wheel|Move tool wheel|setPointerCapture|tuckedOffset/);
 });
 
-test("sidebar stays a left-edge, vertically centred, scrollable floating rail", () => {
-  const rail = sidebarCss.match(/\.sketchizi-tool-sidebar\s*\{([^}]*)\}/)?.[1] || "";
-  assert.match(rail, /position:\s*fixed/);
-  assert.match(rail, /left:\s*16px/);
-  assert.match(rail, /bottom:\s*58px/);
-  assert.match(rail, /max-height:\s*calc\(100dvh - 112px\)/);
-  assert.match(sidebarCss, /\.sketchizi-tool-sidebar\.is-expanded \.sketchizi-tool-sidebar-list/);
-  assert.match(sidebarCss, /overflow-y:\s*auto/);
-  assert.match(sidebarCss, /backdrop-filter:\s*blur/);
+test("the tools stand along the left edge, anchored bottom-left, and scroll when the window is short", () => {
+  const rail = sidebarCss.match(/\n\.sketchizi-tool-sidebar \{([^}]*)\}/)?.[1] || "";
+  assert.match(rail, /position: fixed/);
+  assert.match(rail, /left: calc\(var\(--ch-edge, 14px\) \+ var\(--safe-left, 0px\)\)/);
+  assert.match(rail, /bottom: calc\(var\(--ch-edge, 14px\) \+ var\(--safe-bottom, 0px\)\)/);
+  assert.match(rail, /max-height: calc\(100dvh/);
+  assert.match(sidebarCss, /\.sketchizi-tool-sidebar\.is-expanded \.sketchizi-tool-sidebar-list \{[^}]*overflow: hidden auto/);
   assert.match(sidebarCss, /\.sketchizi-tool-sidebar-button\.is-active/);
 });
 
@@ -49,18 +44,10 @@ test("sidebar hides while the hamburger menu is open to prevent overlap", () => 
   assert.match(sidebarCss, /pointer-events: none/);
 });
 
-test("dock waits three seconds after pointer leaves and cancels collapse on re-entry", () => {
-  assert.match(dock, /const COLLAPSE_GRACE_MS = 3000;/);
-  assert.match(dock, /collapseTimerRef\.current = window\.setTimeout\([\s\S]*?\}, COLLAPSE_GRACE_MS\)/);
-  assert.match(dock, /const expandDock = \(\) => \{[\s\S]*?cancelCollapseTimer\(\)/);
-});
-
-
-test("selecting a tool collapses the dock immediately and clears the pending hover timer", () => {
-  assert.match(dock, /const collapseDock = useCallback\(\(returnFocus = true\) => \{\s*cancelCollapseTimer\(\);[\s\S]*?setExpanded\(false\)/);
-  assert.match(dock, /const chooseChild = \(child, \{ keepOpen = false \} = \{\}\) => \{[\s\S]*?if \(!keepOpen\) collapseDock\(\);/);
-});
-
-test("changing the active tool (e.g. via keyboard shortcut) collapses the dock without stealing focus, except while a touch-pinned rail is open", () => {
-  assert.match(dock, /if \(previousActiveIdRef\.current === activeId\) return;\s*previousActiveIdRef\.current = activeId;\s*if \(pinnedRef\.current\) return;[\s\S]*?setExpanded\(false\);\s*\}, \[activeId, closeRail\]\)/);
+test("the dock starts open and only the user hides it: no hover, timer or tool choice folds it", () => {
+  assert.match(dock, /useState\(!initialPrefs\.folded\)/);
+  assert.equal(dock.match(/setExpanded\(/g).length, 1, "toggleExpanded is the only thing that folds or opens the dock");
+  assert.doesNotMatch(dock, /onMouseEnter|onMouseLeave|COLLAPSE_GRACE_MS|scheduleCollapse/);
+  assert.match(dock, /aria-label=\{showAll \? "Hide tools" : "Show all tools"\}/);
+  assert.match(dock, /event\.key !== "\\\\"/, "the backslash shortcut still toggles it");
 });

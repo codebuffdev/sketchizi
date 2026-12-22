@@ -5,8 +5,6 @@ import { readFileSync } from "node:fs";
 const component = readFileSync(new URL("../src/components/app/CanvasScrollbars.jsx", import.meta.url), "utf8");
 const styles = readFileSync(new URL("../src/styles/canvas-scrollbars.css", import.meta.url), "utf8");
 const canvas = readFileSync(new URL("../src/components/app/SketchiziCanvas.jsx", import.meta.url), "utf8");
-const dock = readFileSync(new URL("../src/components/app/PrimaryDock.jsx", import.meta.url), "utf8");
-const dockStyles = readFileSync(new URL("../src/styles/ipad-radial-tool-wheel.css", import.meta.url), "utf8");
 
 test("infinite canvas scrollbars are mounted and drive the Excalidraw camera on both axes", () => {
   assert.match(canvas, /<CanvasScrollbars apiRef=\{apiRef\}/);
@@ -41,13 +39,4 @@ test("scrollbars are invisible at rest, hover-revealed, slim pills with adaptive
   assert.match(styles, /min-height: 36px/);
   for (const colour of ["rgba(100, 116, 139, 0.30)", "rgba(148, 163, 184, 0.28)", "color-mix(in srgb, var(--accent-primary) 72%, transparent)", "color-mix(in srgb, var(--accent-bright) 78%, transparent)"]) assert.ok(styles.includes(colour), colour);
   assert.doesNotMatch(styles, /scroll-behavior:\s*smooth|backdrop-filter|box-shadow:\s*0/);
-});
-
-test("primary dock uses a centered glass capsule and clamps its child rail", () => {
-  assert.match(dock, /CHILD_CLOSE_GRACE_MS = 160/);
-  assert.match(dock, /window\.innerHeight - 16 - railHeight/);
-  assert.match(dockStyles, /left: 24px !important/);
-  assert.match(dockStyles, /top: 50% !important/);
-  assert.match(dockStyles, /backdrop-filter: blur\(14px\)/);
-  assert.match(dockStyles, /--arrow-offset/);
 });

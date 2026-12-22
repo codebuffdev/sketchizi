@@ -53,23 +53,14 @@ test("preferences hook re-exports the recent custom color API", () => {
 test("dock renders recent custom swatches before the picker and keeps the 7 presets", () => {
   const dock = read("../src/components/app/ToolOptionsDock.jsx");
   assert.match(dock, /const COLORS = \["#1e1e1e", "#7c828d", "#e05252", "#d9820b", "#3a9663", "#2b79c2", "#ffffff"\]/);
-  assert.match(dock, /<RecentCustomSwatches[\s\S]{0,200}\/>\s*<ColorPicker label="Custom stroke color"/);
+  assert.match(dock, /<RecentCustomSwatches[\s\S]{0,200}\/>\s*<ColorPicker label=\{`Custom/);
   assert.match(dock, /title="Custom color \(click to pick\)"/);
   assert.match(dock, /is-rainbow/);
 });
 
-test("swatch CSS never darkens on hover and uses the scale + ring treatment", () => {
-  const polish = read("../src/styles/contextual-dock-polish.css");
-  const hover = polish.match(/button\.sk-tool-color-dot:hover[^{]*\{([^}]*)\}/);
-  assert.ok(hover, "dock swatch hover rule exists");
-  assert.match(hover[1], /transform: scale\(1\.18\)/);
-  assert.match(hover[1], /background: var\(--tool-color\) !important/);
-  assert.match(hover[1], /filter: none !important/);
-  assert.doesNotMatch(hover[1], /brightness|opacity: 0?\.\d/);
-  const active = polish.match(/button\.sk-tool-color-dot\.is-active,[^{]*\{([^}]*)\}/);
-  assert.ok(active, "dock selected rule exists");
-  assert.match(active[1], /transform: scale\(1\.12\)/);
-  assert.match(active[1], /0 0 0 2px var\(--sk-swatch-surface\), 0 0 0 4px var\(--sk-swatch-ring\)/);
-  assert.match(polish, /--sk-swatch-ring: var\(--accent-bright\)/);
-  assert.match(polish, /--sk-swatch-ring: var\(--accent-bright\)/);
+test("a swatch keeps its exact color on hover and marks the selected one with a ring", () => {
+  const css = read("../src/styles/drawing-dock.css");
+  assert.match(css, /\.sk-opt-dot \{[^}]*background: var\(--sw\)/);
+  assert.match(css, /\.sk-opt-swatch\.is-active \{ box-shadow: inset 0 0 0 2px var\(--dd-accent\); \}/);
+  assert.doesNotMatch(css, /\.sk-opt-(swatch|dot)[^{]*:hover[^{]*\{[^}]*(filter|opacity|--sw)/);
 });

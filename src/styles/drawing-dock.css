@@ -1,0 +1,236 @@
+/* The drawing tools and the options bar of the tool in use (docs/primary-dock-redesign.md).
+ *
+ * Single source of truth for .sketchizi-tool-sidebar* (tools) and .sketchizi-tool-options-dock / .sk-opt-* (options).
+ *   Computer: tools stand along the left edge, options sit bottom centre.
+ *   Phone (.is-row): tools are one row along the bottom, options a row of labelled buttons above it.
+ * The options bar's position is computed in contextualDockPlacement.js. */
+
+.app {
+  --dd-surface: #fff;
+  --dd-line: #dfe3e8;
+  --dd-ink: #1f2933;
+  --dd-muted: #59636f;
+  --dd-hover: #f0f2f5;
+  --dd-accent: #4a617e;
+  --dd-on-accent: #fff;
+  --dd-tint: #e3e9f1;
+  --dd-shadow: 0 6px 20px rgb(30 41 59 / 12%), 0 1px 3px rgb(30 41 59 / 8%);
+}
+.app.theme-dark {
+  --dd-surface: #1d2127;
+  --dd-line: #343b45;
+  --dd-ink: #e8ebef;
+  --dd-muted: #a7b0bc;
+  --dd-hover: #2a3038;
+  --dd-accent: #a9c0de;
+  --dd-on-accent: #14181f;
+  --dd-tint: #33404f;
+  --dd-shadow: 0 6px 20px rgb(0 0 0 / 45%);
+}
+
+.sketchizi-tool-sidebar,
+.sketchizi-tool-options-dock { font: 500 14px/1.2 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--dd-ink); user-select: none; -webkit-user-select: none; }
+.sketchizi-tool-sidebar *,
+.sketchizi-tool-options-dock * { box-sizing: border-box; }
+/* The app gives every button a 40px minimum on touch screens; here the sizes are set per control. */
+.app :is(.sketchizi-tool-sidebar, .sketchizi-tool-options-dock) button {
+  min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation;
+}
+.app :is(.sketchizi-tool-sidebar, .sketchizi-tool-options-dock) button:disabled { opacity: .4; cursor: default; }
+.app :is(.sketchizi-tool-sidebar, .sketchizi-tool-options-dock) :is(button, [role="slider"]):focus-visible,
+.app .sketchizi-tool-options-dock .sk-opt-swatch:focus-within:has(input:focus-visible) { outline: 2px solid var(--dd-accent); outline-offset: 1px; }
+
+/* ------------------------------------------------------------------ tools */
+.sketchizi-tool-sidebar {
+  position: fixed;
+  z-index: 10040;
+  left: calc(var(--ch-edge, 14px) + var(--safe-left, 0px));
+  bottom: calc(var(--ch-edge, 14px) + var(--safe-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  max-height: calc(100dvh - var(--header-top, 14px) - var(--ch-pill-h, 40px) - var(--ch-edge, 14px) - var(--safe-bottom, 0px) - 12px);
+  padding: 5px;
+  border: 1px solid var(--dd-line);
+  border-radius: 16px;
+  background: var(--dd-surface);
+  box-shadow: var(--dd-shadow);
+}
+.sketchizi-tool-sidebar.is-menu-open { opacity: 0; visibility: hidden; pointer-events: none; }
+.sketchizi-tool-sidebar-list { display: none; }
+.sketchizi-tool-sidebar.is-expanded .sketchizi-tool-sidebar-list {
+  display: flex; flex: 0 1 auto; flex-direction: column; align-items: center; gap: 2px; min-height: 0; overflow: hidden auto; scrollbar-width: none;
+}
+.sketchizi-tool-sidebar-list::-webkit-scrollbar { display: none; }
+.app .sketchizi-tool-sidebar :is(.sketchizi-tool-sidebar-button, .sketchizi-tool-sidebar-active) {
+  position: relative; display: grid; flex: 0 0 auto; place-items: center; width: 44px; height: 44px; border-radius: 11px; transition: background-color .12s;
+}
+.app .sketchizi-tool-sidebar .sketchizi-tool-sidebar-active[hidden] { display: none; }
+.app .sketchizi-tool-sidebar :is(.sketchizi-tool-sidebar-button, .sketchizi-tool-sidebar-expand):hover:not(:disabled, .is-open) { background: var(--dd-hover); }
+.app .sketchizi-tool-sidebar .sketchizi-tool-sidebar-button.is-open { background: var(--dd-tint); }
+.app .sketchizi-tool-sidebar :is(.sketchizi-tool-sidebar-button.is-active, .sketchizi-tool-sidebar-active),
+.app .sketchizi-tool-sidebar .sketchizi-tool-sidebar-button.is-active:hover:not(:disabled) { background: var(--dd-accent); color: var(--dd-on-accent); }
+.app .sketchizi-tool-sidebar .sketchizi-tool-sidebar-button:focus-visible { outline-offset: -2px; }
+.app .sketchizi-tool-sidebar .sketchizi-tool-sidebar-button.is-active:focus-visible { box-shadow: inset 0 0 0 4px var(--dd-on-accent); }
+/* A small corner mark: this tool has a menu of kinds. */
+.sketchizi-tool-sidebar-button.has-children::after {
+  content: ""; position: absolute; right: 5px; bottom: 5px; border: solid transparent; border-width: 0 0 6px 6px; border-bottom-color: currentColor; opacity: .55;
+}
+.sketchizi-tool-sidebar-button.is-pinned::after { content: ""; position: absolute; right: 6px; top: 6px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .55; }
+.sketchizi-tool-sidebar-divider { flex: 0 0 1px; width: 28px; margin: 4px 0; background: var(--dd-line); }
+.app .sketchizi-tool-sidebar .sketchizi-tool-sidebar-expand {
+  display: grid; flex: 0 0 28px; place-items: center; width: 44px; height: 28px; margin-top: 2px; border-radius: 9px; color: var(--dd-muted);
+}
+
+/* menus: icon, name, shortcut */
+.sketchizi-tool-sidebar-child-rail {
+  position: absolute; z-index: 1; left: calc(100% + 10px); width: 236px; max-height: calc(100dvh - 84px); padding: 6px; overflow: hidden auto; overscroll-behavior: contain;
+  border: 1px solid var(--dd-line); border-radius: 14px; background: var(--dd-surface); box-shadow: var(--dd-shadow); animation: sk-dd-in .12s ease-out;
+}
+@keyframes sk-dd-in { from { opacity: 0; } to { opacity: 1; } }
+.app .sketchizi-tool-sidebar .sketchizi-tool-sidebar-child {
+  display: flex; align-items: center; gap: 11px; width: 100%; height: 38px; padding: 0 10px; border-radius: 9px; text-align: left;
+}
+.app .sketchizi-tool-sidebar .sketchizi-tool-sidebar-child:hover:not(:disabled, .is-active) { background: var(--dd-hover); }
+.app .sketchizi-tool-sidebar .sketchizi-tool-sidebar-child.is-active { background: var(--dd-tint); }
+.sketchizi-tool-sidebar-child svg { flex: 0 0 auto; }
+.sketchizi-tool-sidebar-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sketchizi-tool-sidebar-pinned { display: grid; color: var(--dd-muted); }
+.sketchizi-tool-sidebar-key { flex: 0 0 auto; color: var(--dd-muted); font-size: 12px; }
+.sketchizi-tool-sidebar-heading { padding: 9px 10px 5px; color: var(--dd-muted); font-size: 12px; font-weight: 600; }
+.sketchizi-tool-sidebar-group:first-child > .sketchizi-tool-sidebar-heading { padding-top: 5px; }
+
+.sketchizi-tool-sidebar-tooltip,
+.sketchizi-tool-sidebar-pin-note {
+  position: absolute; left: calc(100% + 10px); z-index: 2; padding: 7px 10px; border-radius: 8px; background: var(--dd-ink); color: var(--dd-surface); font-size: 13px; white-space: nowrap; pointer-events: none;
+}
+.sketchizi-tool-sidebar-tooltip { transform: translateY(-50%); }
+.sketchizi-tool-sidebar-pin-note { bottom: 0; }
+
+/* phone: one row */
+.sketchizi-tool-sidebar.is-row {
+  left: 50%; translate: -50% 0; bottom: calc(8px + var(--safe-bottom, 0px)); width: min(396px, calc(100vw - 16px)); max-height: none; padding: 4px; border-radius: 18px;
+}
+.sketchizi-tool-sidebar.is-row.is-expanded .sketchizi-tool-sidebar-list { flex-direction: row; width: 100%; overflow: visible; }
+.app .sketchizi-tool-sidebar.is-row .sketchizi-tool-sidebar-button { flex: 1 1 0; width: auto; height: 46px; border-radius: 13px; }
+.app .sketchizi-tool-sidebar.is-row .sketchizi-tool-sidebar-child { height: 44px; }
+.sketchizi-tool-sidebar.is-row .sketchizi-tool-sidebar-child-rail {
+  left: 0; right: 0; bottom: calc(100% + 8px); width: auto; max-height: calc(100dvh - 150px - var(--safe-bottom, 0px)); border-radius: 18px;
+}
+/* The options row sits directly above the tools, so a tool menu opens above both. */
+.app:has(.sketchizi-tool-options-dock.is-open.is-compact) .sketchizi-tool-sidebar.is-row .sketchizi-tool-sidebar-child-rail { bottom: calc(100% + 78px); max-height: calc(100dvh - 220px - var(--safe-bottom, 0px)); }
+.sketchizi-tool-sidebar.is-row .sketchizi-tool-sidebar-pin-note { left: 50%; bottom: calc(100% + 78px); translate: -50% 0; }
+/* A phone on its side is short: menus use two columns. */
+@media (max-height: 519.98px) {
+  .sketchizi-tool-sidebar.is-row .sketchizi-tool-sidebar-group { display: grid; grid-template-columns: 1fr 1fr; }
+  .sketchizi-tool-sidebar.is-row .sketchizi-tool-sidebar-heading { grid-column: 1 / -1; }
+  .sketchizi-tool-sidebar.is-row .sketchizi-tool-sidebar-child-rail,
+  .app:has(.sketchizi-tool-options-dock.is-open.is-compact) .sketchizi-tool-sidebar.is-row .sketchizi-tool-sidebar-child-rail { max-height: calc(100dvh - 122px - var(--safe-bottom, 0px)); bottom: calc(100% + 8px); }
+}
+
+/* ------------------------------------------------------------------ options bar */
+.sketchizi-tool-options-dock {
+  position: fixed; box-sizing: border-box; width: max-content;
+  border: 1px solid var(--dd-line); border-radius: 16px; background: var(--dd-surface); box-shadow: var(--dd-shadow); transition: opacity .15s ease;
+}
+.sketchizi-tool-options-dock.is-collapsed { opacity: 0; pointer-events: none; }
+.sk-opt-bar { display: flex; align-items: center; gap: 4px; padding: 5px 8px; overflow: auto hidden; scrollbar-width: none; border-radius: inherit; }
+.sk-opt-bar::-webkit-scrollbar { display: none; }
+.sk-opt-bar > * { flex: 0 0 auto; }
+.sk-opt-sep { width: 1px; height: 24px; margin: 0 5px; background: var(--dd-line); }
+
+.sk-opt-choices { display: flex; flex-wrap: wrap; gap: 2px; }
+.sk-opt-bar .sk-opt-choices { flex-wrap: nowrap; }
+.app .sketchizi-tool-options-dock .sk-opt-choice {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 36px; padding: 0 12px; border-radius: 9px; white-space: nowrap; transition: background-color .12s;
+}
+.app .sketchizi-tool-options-dock .sk-opt-choice.has-glyph { min-width: 38px; padding: 0 5px; }
+.app .sketchizi-tool-options-dock :is(.sk-opt-choice, .sk-opt-open):hover:not(:disabled, .is-active, .is-open) { background: var(--dd-hover); }
+.app .sketchizi-tool-options-dock .sk-opt-choice.is-active,
+.app .sketchizi-tool-options-dock .sk-opt-open.is-open { background: var(--dd-tint); }
+
+.sk-opt-swatches { display: flex; align-items: center; }
+.app .sketchizi-tool-options-dock .sk-opt-swatch { position: relative; display: grid; place-items: center; flex: 0 0 34px; width: 34px; height: 36px; border-radius: 9px; cursor: pointer; }
+.app .sketchizi-tool-options-dock .sk-opt-swatch:hover { background: var(--dd-hover); }
+.app .sketchizi-tool-options-dock .sk-opt-swatch.is-active { box-shadow: inset 0 0 0 2px var(--dd-accent); }
+.sk-opt-dot { display: block; width: 22px; height: 22px; border-radius: 50%; background: var(--sw); box-shadow: inset 0 0 0 1px rgb(128 136 148 / 45%); }
+.sk-opt-dot.is-rainbow { background: conic-gradient(#e05252, #d9a20b, #3a9663, #2b9ac2, #6a5acd, #c2508f, #e05252); }
+.sk-opt-dot.is-none { background: linear-gradient(135deg, transparent 46%, #e05252 46% 54%, transparent 54%); }
+.sk-opt-swatch.is-custom input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+/* Text with a badge behind it: the badge color carries a small square. */
+.sk-opt-swatch.is-badge::after { content: ""; position: absolute; right: 3px; bottom: 4px; width: 9px; height: 9px; border: 2px solid var(--dd-surface); border-radius: 3px; background: var(--dd-accent); }
+
+.app .sketchizi-tool-options-dock .sk-opt-open { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 36px; padding: 0 12px 0 10px; border-radius: 9px; white-space: nowrap; }
+.sk-opt-open-glyph { display: grid; place-items: center; height: 22px; }
+
+/* the panel above the bar */
+.sk-opt-panel {
+  position: absolute; z-index: 1; right: 0; bottom: calc(100% + 10px); display: grid; gap: 8px; width: 440px; max-width: calc(100vw - 16px); max-height: calc(100dvh - 180px); padding: 14px 16px; overflow: hidden auto; overscroll-behavior: contain;
+  border: 1px solid var(--dd-line); border-radius: 16px; background: var(--dd-surface); box-shadow: var(--dd-shadow); animation: sk-dd-in .12s ease-out;
+}
+.sk-opt-panel.is-spectrum { width: 252px; }
+.sk-opt-row { display: grid; grid-template-columns: 86px minmax(0, 1fr); align-items: center; }
+.sk-opt-row-label { color: var(--dd-muted); font-size: 13px; }
+.sk-opt-row-body { display: flex; align-items: center; min-width: 0; }
+.sk-opt-row .sk-opt-choices { margin-left: -4px; }
+.app .sketchizi-tool-options-dock .sk-opt-row .sk-opt-choice { height: 34px; padding: 0 9px; }
+.sk-opt-value { flex: 0 0 44px; text-align: right; font-variant-numeric: tabular-nums; }
+.sk-opt-slider { position: relative; flex: 1 1 auto; margin: 0 8px; height: 28px; border-radius: 8px; cursor: pointer; touch-action: none; }
+.sk-opt-slider::before { content: ""; position: absolute; inset: 12px 0; border-radius: 2px; background: var(--dd-line); }
+.sk-opt-slider-fill { position: absolute; left: 0; top: 12px; height: 4px; border-radius: 2px; background: var(--dd-accent); }
+.sk-opt-slider-knob { position: absolute; top: 5px; width: 18px; height: 18px; margin-left: -9px; border: 2px solid var(--dd-surface); border-radius: 50%; background: var(--dd-accent); box-shadow: 0 0 0 1px var(--dd-accent); }
+
+/* narrow screens: every group of the bar is a labelled button that opens a small sheet */
+.sketchizi-tool-options-dock.is-compact { border-radius: 18px; }
+.is-compact .sk-opt-bar { gap: 2px; padding: 4px; }
+.app .sketchizi-tool-options-dock .sk-opt-open.is-stacked { flex-direction: column; gap: 3px; min-width: 62px; height: 52px; padding: 0 6px; border-radius: 13px; font-size: 13px; }
+.is-compact .sk-opt-panel { right: auto; left: 50%; translate: -50% 0; width: min(420px, calc(100vw - 16px)); padding: 12px; border-radius: 18px; max-height: calc(100dvh - 230px); }
+.is-compact .sk-opt-row { grid-template-columns: 84px minmax(0, 1fr); }
+.app .sketchizi-tool-options-dock.is-compact .sk-opt-row .sk-opt-choice { height: 42px; padding: 0 9px; }
+.app .sketchizi-tool-options-dock.is-compact .sk-opt-row .sk-opt-choice.has-glyph { min-width: 42px; }
+.is-compact .sk-opt-swatches { flex-wrap: wrap; justify-content: center; }
+.is-compact .sk-opt-panel.is-color { justify-items: center; }
+.app .sketchizi-tool-options-dock.is-compact .sk-opt-swatch { flex-basis: 38px; width: 38px; height: 44px; }
+.is-compact .sk-opt-swatch .sk-opt-dot { width: 26px; height: 26px; }
+.is-compact .sk-opt-panel.is-samples { justify-items: center; }
+.app .sketchizi-tool-options-dock.is-compact .is-samples .sk-opt-choice { flex-direction: column; gap: 3px; min-width: 76px; height: 54px; font-size: 13px; }
+.is-compact .sk-opt-slider { height: 42px; }
+.is-compact .sk-opt-slider::before { inset: 19px 0; }
+.is-compact .sk-opt-slider-fill { top: 19px; }
+.is-compact .sk-opt-slider-knob { top: 11px; width: 20px; height: 20px; margin-left: -10px; }
+@media (max-width: 359.98px) { .app .sketchizi-tool-options-dock .sk-opt-open.is-stacked { min-width: 56px; padding: 0 3px; } }
+
+/* A phone on its side is short: the options stand beside the tools instead of above them. */
+@media (max-height: 519.98px) {
+  .is-compact .sk-opt-panel { max-height: calc(100dvh - 84px); }
+}
+@media (max-height: 519.98px) and (min-width: 700px) {
+  .sketchizi-tool-sidebar.is-row { left: calc(8px + var(--safe-left, 0px)); translate: none; }
+  .is-compact .sk-opt-panel { left: auto; right: 0; translate: none; }
+}
+
+/* ------------------------------------------------------------------ Excalidraw's own tablet strip
+   On tablet-sized canvases Excalidraw adds a strip on the left with its color and style buttons, which the options bar
+   already has, and Duplicate, Delete and more for a selection, which have no other button. Only those stay, clear of the tools. */
+.app .excalidraw .compact-shape-actions-island:not(:has(.compact-action-item > .ToolIcon_type_button)),
+.app .excalidraw .compact-action-item:not(:has(> .ToolIcon_type_button), .compact-action-item:has(> .ToolIcon_type_button) ~ *) { display: none; }
+.app .excalidraw .compact-shape-actions-island { width: auto; margin-left: 60px; }
+.app .excalidraw .compact-shape-actions { flex-direction: row; }
+
+/* ------------------------------------------------------------------ the corner buttons make room on phones */
+@media (max-width: 767.98px), (max-height: 519.98px) {
+  .app { --dd-rows: 66px; }
+  .app:has(.sketchizi-tool-options-dock.is-open) { --dd-rows: 136px; }
+  .app.canvas-first-header.sk-compact-hud:has(.sketchizi-tool-sidebar) .sk-hud-dock { bottom: calc(var(--dd-rows) + 4px + var(--safe-bottom, 0px)) !important; }
+  .app:has(.sketchizi-tool-sidebar) .excalidraw .App-bottom-bar { inset: auto auto calc(var(--dd-rows) + 4px + var(--safe-bottom, 0px)) calc(8px + var(--safe-left, 0px)); }
+  .app:has(.sketchizi-tool-sidebar) .sk-offline-layer, .app:has(.sketchizi-tool-sidebar) ~ * .sk-offline-layer { --sk-sync-clearance: calc(var(--dd-rows) + 56px); }
+  .app:has(.sketchizi-tool-sidebar-child-rail, .sk-opt-panel) :is(.sk-hud-dock, .excalidraw .App-bottom-bar) { visibility: hidden; }
+}
+@media (max-height: 519.98px) and (min-width: 700px) {
+  .app:has(.sketchizi-tool-options-dock.is-open) { --dd-rows: 66px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sketchizi-tool-sidebar-child-rail, .sk-opt-panel { animation: none; }
+  .sketchizi-tool-options-dock { transition: none; }
+}

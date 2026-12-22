@@ -117,9 +117,9 @@ html, body {
   :root .properties-panel { max-width: 420px; }
 }
 
-/* An open tool tray owns the bottom edge; tuck the minimap away meanwhile. */
+/* An open tool menu or options sheet owns the bottom edge; tuck the minimap away meanwhile. */
 @media (max-width: 1023.98px) {
-  :root .app:has(.sketchizi-tool-sidebar.is-expanded) .minimap { opacity: 0; pointer-events: none; }
+  :root .app:has(.sketchizi-tool-sidebar-child-rail, .sk-opt-panel) .minimap { opacity: 0; pointer-events: none; }
 }
 
 /* Dim floating chrome while a finger or pen is drawing. */
@@ -307,7 +307,6 @@ html, body {
  * 8. Popovers: never wider/taller than the visible viewport
  *    (responsiveShell.js adds a final translate() clamp near the edges)
  * ------------------------------------------------------------------ */
-:root .sk-tool-choice-menu,
 :root .sketchizi-more-tools-menu,
 :root .desktop-app-dropdown,
 :root .workspace-popover-menu,
@@ -319,9 +318,6 @@ html, body {
   max-height: calc(100dvh - 16px - var(--rf-safe-top) - var(--rf-safe-bottom));
   overflow: auto;
   overscroll-behavior: contain;
-}
-:root .sk-tool-choice-menu[data-kind="line-geometry"] {
-  width: min(204px, calc(100dvw - 16px));
 }
 
 /* ------------------------------------------------------------------ *

@@ -69,10 +69,9 @@ test("phone sheets cap at 65dvh and touch targets are 44px", () => {
   assert.match(css, /\(min-width:\s*768px\)\s*and\s*\(max-width:\s*1023\.98px\)/);
 });
 
-test("dock is tap-to-toggle on hover-less devices", () => {
-  assert.match(dock, /\(hover: none\)/);
-  assert.match(dock, /if \(!canHover\(\) && expanded\) \{ collapseDock\(\); return; \}/);
-  assert.doesNotMatch(dock, /onMouseEnter=\{expandDock\}/);
+test("on a phone the first tap arms a tool and the next opens its menu", () => {
+  assert.match(dock, /if \(isRow && arm\) \{ closeMenu\(\); return; \}/);
+  assert.doesNotMatch(dock, /onMouseEnter/);
   // The old horizontally scrolling tray reshape must stay gone.
   assert.doesNotMatch(css, /sketchizi-tool-sidebar-list[^}]*overflow-x:\s*auto/);
 });

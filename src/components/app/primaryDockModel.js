@@ -1,6 +1,6 @@
 /**
- * Data model for the Primary Dock: 11 built-in slots in 3 sections, plus an optional
- * user "Pinned" section (section "P") and a "recent tools" strip.
+ * Data model for the Primary Dock. DOCK_SLOTS is the full tool catalogue (11 slots); dockLayoutSlots() decides
+ * what the dock shows: seven everyday tools, the user's pinned tools, the tool last picked from "More", and "More".
  *
  * Framework-free so slot/child structure, shortcut hints and active-tool
  * resolution can be unit-tested in plain Node.
@@ -30,7 +30,7 @@ export const DOCK_SLOTS = Object.freeze([
   { id: "selection", label: "Select", section: "A", tools: [
     { id: "select", label: "Select", kind: "tool", tool: "selection", keyHint: "V" },
     // Bare Shift+V is Excalidraw's "flip vertical", so Lasso is reached by pressing V again (see PrimaryDock).
-    { id: "lasso", label: "Lasso Select", kind: "tool", tool: "lasso", tip: "V again" },
+    { id: "lasso", label: "Lasso Select", short: "Lasso", kind: "tool", tool: "lasso", tip: "V again" },
   ] },
   // Pan + Present: the laser pointer is a presenting tool, so it lives next to Hand rather than the Eraser.
   { id: "hand", label: "Pan & Present", section: "A", tools: [
@@ -39,12 +39,12 @@ export const DOCK_SLOTS = Object.freeze([
   ] },
   { id: "shapes", label: "Shapes", section: "B", tools: [
     { id: "rectangle", label: "Rectangle", kind: "tool", tool: "rectangle", keyHint: "R", record: { targets: ["rectangle"], patch: { roundness: null } } },
-    { id: "rounded-rectangle", label: "Rounded Rectangle", kind: "tool", tool: "rectangle", record: { targets: ["rectangle"], patch: { roundness: { type: 3 } } } },
+    { id: "rounded-rectangle", label: "Rounded Rectangle", short: "Rounded", kind: "tool", tool: "rectangle", record: { targets: ["rectangle"], patch: { roundness: { type: 3 } } } },
     { id: "ellipse", label: "Ellipse", kind: "tool", tool: "ellipse", keyHint: "O" },
     { id: "diamond", label: "Diamond", kind: "tool", tool: "diamond" },
     { id: "triangle", label: "Triangle", kind: "preset", preset: "triangle" },
     { id: "hexagon", label: "Hexagon", kind: "preset", preset: "hexagon" },
-    { id: "cylinder", label: "Cylinder / Database", kind: "preset", preset: "cylinder" },
+    { id: "cylinder", label: "Cylinder / Database", short: "Database", kind: "preset", preset: "cylinder" },
     { id: "funnel", label: "Funnel", kind: "preset", preset: "funnel" },
     { id: "bucketfill", label: "Bucket Fill", kind: "custom", tool: "bucketfill", keyHint: "B" },
   ] },
@@ -62,10 +62,10 @@ export const DOCK_SLOTS = Object.freeze([
     { id: "dashed-line", label: "Dashed Line", kind: "tool", tool: "line", record: { targets: ["line"], patch: { ...LINE_BASE, strokeStyle: "dashed" } } },
     { id: "dotted-line", label: "Dotted Line", kind: "tool", tool: "line", record: { targets: ["line"], patch: { ...LINE_BASE, strokeStyle: "dotted" } } },
     // Connector line: orthogonal routing; like every Sketchizi line it snaps and stays glued to shapes (Smart Connect).
-    { id: "smart-line", label: "Connector Line (snaps to shapes)", kind: "tool", tool: "line", record: { targets: ["line"], patch: { ...LINE_BASE, lineGeometry: "elbow" } } },
+    { id: "smart-line", label: "Connector Line (snaps to shapes)", short: "Connector", kind: "tool", tool: "line", record: { targets: ["line"], patch: { ...LINE_BASE, lineGeometry: "elbow" } } },
   ] },
   { id: "freehand", label: "Pen", section: "B", tools: [
-    { id: "pen", label: "Fine Pencil", kind: "tool", tool: "freedraw" },
+    { id: "pen", label: "Fine Pencil", short: "Pencil", kind: "tool", tool: "freedraw" },
     { id: "highlighter", label: "Highlighter", kind: "highlighter", tool: "freedraw" },
   ] },
   // Plain text only; the richer "block" objects live in their own slot below.
@@ -74,14 +74,14 @@ export const DOCK_SLOTS = Object.freeze([
   ] },
   { id: "blocks", label: "Blocks", section: "B", tools: [
     // Click-to-place live-preview Markdown + Mermaid text box (see features/canvas/markdownBox).
-    { id: "markdown-box", label: "Markdown Text Box", kind: "custom", tool: "markdownbox" },
+    { id: "markdown-box", label: "Markdown Text Box", short: "Markdown box", kind: "custom", tool: "markdownbox" },
     { id: "sticky-note", label: "Sticky Note", kind: "preset", preset: "sticky-note" },
     // Click-to-place syntax-highlighted code card (see features/canvas/codeBlock).
     { id: "code-block", label: "Code Block", kind: "custom", tool: "codeblock", keyHint: "C" },
   ] },
   { id: "media", label: "Image", section: "B", tools: [
     // Sketchizi exposes the image tool on the I shortcut.
-    { id: "image", label: "Upload Image", kind: "tool", tool: "image", keyHint: "I" },
+    { id: "image", label: "Upload Image", short: "Image", kind: "tool", tool: "image", keyHint: "I" },
   ] },
   // Frames are for navigation / grouping, not media, so they get their own slot.
   { id: "frame", label: "Frame", section: "B", tools: [
@@ -105,7 +105,7 @@ export function defaultSlotMemory() {
   return Object.fromEntries(DOCK_SLOTS.map((slot) => [slot.id, slot.tools[0].id]));
 }
 
-/** Section break after the last slot of A and B. */
+/** True where the next slot belongs to another section (a divider goes there). */
 export function sectionBreakAfter(slot, index, list = DOCK_SLOTS) {
   const next = list[index + 1];
   return Boolean(next && next.section !== slot.section);
@@ -206,12 +206,12 @@ export const MAX_PINNED = 4;
 export const MAX_RECENTS_STORED = 8;
 export const MAX_RECENTS_SHOWN = 3;
 
-/** Only tools that live inside a flyout can be pinned: single-tool slots are already one click away. */
+/** Only tools that live inside a menu can be pinned: the single-tool buttons are already one click away. */
 export function isPinnable(childId) {
   const child = findChild(childId);
   if (!child || child.kind === "action") return false;
   const slot = findSlot(child.slotId);
-  return Boolean(slot && isGroupedSlot(slot));
+  return Boolean(slot && (isGroupedSlot(slot) || isMoreChild(child)));
 }
 
 export function sanitizePins(list) {
@@ -236,7 +236,7 @@ export function togglePin(pins, childId) {
   return { pins: [...current, childId], pinned: true, reason: null };
 }
 
-/** Pinned children rendered as single-tool slots in their own section ("P"). */
+/** Pinned children as single-tool slots. */
 export function pinnedSlots(pins) {
   return sanitizePins(pins).map((id) => {
     const child = findChild(id);
@@ -244,9 +244,55 @@ export function pinnedSlots(pins) {
   });
 }
 
-/** Built-in slots followed by the pinned section, in render order. */
-export function dockRenderSlots(pins) {
-  return [...DOCK_SLOTS, ...pinnedSlots(pins)];
+/* ------------------------------------------------------------------ what the dock shows */
+
+/** Tools used less often. They keep their own catalogue slots (memory, shortcuts) and share the "More tools" menu. */
+export const MORE_GROUPS = Object.freeze([
+  { label: "Lines", slotIds: ["line"] },
+  { label: "Blocks", slotIds: ["blocks"] },
+  { label: "Insert", slotIds: ["media", "frame"] },
+]);
+const MORE_SLOT_IDS = new Set(MORE_GROUPS.flatMap((group) => group.slotIds));
+const EVERYDAY_SLOTS = DOCK_SLOTS.filter((slot) => !MORE_SLOT_IDS.has(slot.id));
+
+export const isMoreChild = (child) => Boolean(child && MORE_SLOT_IDS.has(child.slotId));
+export const sanitizeMoreTool = (childId) => (typeof childId === "string" && isMoreChild(findChild(childId)) ? childId : null);
+
+/**
+ * The buttons of the dock, in order. `compact` (phones) is one row of eight, so pinned tools move into the More menu
+ * and the last More tool shows on the More button itself.
+ * Sections only place the divider: "D" is the drawing tools, "E" everything after it.
+ */
+export function dockLayoutSlots({ pins = [], moreTool = null, compact = false } = {}) {
+  const everyday = EVERYDAY_SLOTS.map((slot) => ({ ...slot, section: slot.id === "eraser" ? "E" : "D" }));
+  const pinned = pinnedSlots(pins);
+  const recent = findChild(sanitizeMoreTool(moreTool));
+  const groups = MORE_GROUPS.map((group) => ({
+    label: group.label,
+    tools: ALL_CHILDREN.filter((child) => group.slotIds.includes(child.slotId)),
+  }));
+  if (compact && pinned.length) groups.unshift({ label: "Pinned", tools: pinned.map((slot) => slot.tools[0]) });
+  const more = { id: "more", label: "More tools", section: "E", more: true, groups, tools: groups.flatMap((group) => group.tools) };
+  if (compact) return [...everyday, more];
+  const showRecent = recent && !pinned.some((slot) => slot.tools[0].id === recent.id);
+  return [
+    ...everyday,
+    ...pinned.map((slot) => ({ ...slot, section: "E" })),
+    ...(showRecent ? [{ id: "recent", label: recent.label, section: "E", recent: true, tools: [recent] }] : []),
+    more,
+  ];
+}
+
+/** Which button of the dock is lit for the active tool. Exactly one: a pinned button first, then its own slot. */
+export function activeDockSlotId(slots, activeChild) {
+  if (!activeChild) return null;
+  const own = slots.find((slot) => !slot.pinned && !slot.more && !slot.recent && slot.id === activeChild.slotId);
+  if (own) return own.id;
+  const pinned = slots.find((slot) => slot.pinned && slot.tools[0].id === activeChild.id);
+  if (pinned) return pinned.id;
+  const recent = slots.find((slot) => slot.recent && slot.tools[0].slotId === activeChild.slotId);
+  if (recent) return recent.id;
+  return isMoreChild(activeChild) ? "more" : null;
 }
 
 /* ------------------------------------------------------------------ recent tools */

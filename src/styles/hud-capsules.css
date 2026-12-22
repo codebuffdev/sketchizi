@@ -24,7 +24,6 @@
 }
 
 /* ---------- Shared glass surface ---------- */
-.app .sketchizi-tool-options-dock,
 .app .sk-zen-pill,
 .app .sk-zen-ai-capsule {
   background: var(--hud-bg) !important;
@@ -36,51 +35,10 @@
 }
 
 /* ---------- Bottom-center contextual dock ---------- */
-.app .sketchizi-tool-options-dock {
-  left: 50% !important;
-  bottom: calc(20px + var(--safe-bottom, 0px)) !important;
-  height: 46px !important;
-  min-height: 46px !important;
-  padding: 5px !important;
-  gap: 6px !important;
-  border-radius: 9999px !important;
-  max-width: calc(100vw - 300px) !important;
-  transform: translate(-50%, 0);
-  transform-origin: 50% 100%;
-  opacity: 1;
-  filter: blur(0);
-}
-.app .sketchizi-tool-options-dock.is-open {
-  animation: sk-hud-dock-in 240ms var(--hud-ease-in) both;
-  pointer-events: auto;
-}
-.app .sketchizi-tool-options-dock.is-collapsed {
-  animation: sk-hud-dock-out 150ms var(--hud-ease-out) both;
-  pointer-events: none !important;
-}
-@keyframes sk-hud-dock-in {
-  from { opacity: 0; transform: translate(-50%, 12px) scale(0.96); filter: blur(4px); }
-  to   { opacity: 1; transform: translate(-50%, 0) scale(1); filter: blur(0); }
-}
-@keyframes sk-hud-dock-out {
-  from { opacity: 1; transform: translate(-50%, 0) scale(1); filter: blur(0); }
-  to   { opacity: 0; transform: translate(-50%, 12px) scale(0.96); filter: blur(4px); }
-}
-.app .sketchizi-tool-options-dock .sk-tool-dock-group {
-  background: var(--hud-inner) !important;
-  border: 0 !important;
-  animation: sk-hud-pop 180ms var(--hud-ease-in) both !important;
-}
 @keyframes sk-hud-pop {
   from { opacity: 0; transform: scale(0.92); }
   to   { opacity: 1; transform: scale(1); }
 }
-/* Opacity ring pill */
-.app .sketchizi-tool-options-dock .sk-tool-opacity-scrubber {
-  height: 36px; padding: 0 10px; gap: 7px; border-radius: 9999px;
-  overflow: visible; cursor: ew-resize;
-}
-.app .sketchizi-tool-options-dock .sk-tool-dock-opacity-value { font-size: 12px; font-variant-numeric: tabular-nums; }
 
 /* ---------- Bottom-right Zen pill ---------- */
 .app .sk-zen-pill {
@@ -181,22 +139,10 @@
 }
 
 /* ---------- Popovers: scale from trigger origin ---------- */
-.app .sk-tool-opacity-popover,
-.sk-tool-choice-menu,
-.sk-tool-layer-menu,
-.app .sk-tool-font-size-presets,
 .app .canvas-start-date-popover {
   animation: sk-hud-popover-in 200ms var(--hud-ease-in) both;
 }
-.app .sk-tool-opacity-popover { transform-origin: 100% 100%; }
-.sk-tool-choice-menu { transform-origin: 50% 0; }
-.sk-tool-layer-menu { transform-origin: 0 100%; }
-.app .sk-tool-font-size-presets { transform-origin: 50% 100%; }
 
-.app .sk-tool-opacity-popover.is-closing,
-.sk-tool-choice-menu.is-closing,
-.sk-tool-layer-menu.is-closing,
-.app .sk-tool-font-size-presets.is-closing,
 .app .canvas-start-date-popover.is-closing {
   animation: sk-hud-popover-out 130ms var(--hud-ease-out) both;
   pointer-events: none;
@@ -209,19 +155,11 @@
   from { opacity: 1; transform: scale(1) translateY(0); }
   to   { opacity: 0; transform: scale(0.93) translateY(6px); }
 }
-/* the font preset menu is centred with translateX; keep that while animating */
-.app .sketchizi-tool-options-dock .sk-tool-font-size-presets { transform: none; left: 50%; translate: -50% 0; }
 
 /* ---------- Date stepper ---------- */
 .app .canvas-start-date-popover { transform-origin: 100% 0; }
 
 @media (prefers-reduced-motion: reduce) {
-  .app .sketchizi-tool-options-dock,
-  .app .sketchizi-tool-options-dock .sk-tool-dock-group,
-  .app .sk-tool-opacity-popover,
-  .sk-tool-choice-menu,
-  .sk-tool-layer-menu,
-  .app .sk-tool-font-size-presets,
   .app .canvas-start-date-popover { animation-duration: 1ms !important; }
 }
 

@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 /**
- * Primary Dock: child rail, tooltips, collapse timing, scrollbars and the real
+ * Primary Dock: menus, tooltips, folding, scrollbars and the real
  * Excalidraw element each tool produces (read back from IndexedDB:
  * db "sketchizi-local-state", store "documents", record "canvas-tabs-manifest").
  *
@@ -20,19 +20,11 @@ async function openCanvas(page) {
   await expect(page.locator(DOCK)).toBeVisible();
 }
 
-/** Mouse: hover the pill. Touch: tap it. */
-async function expandDock(page, touch) {
-  if (await page.locator(DOCK + ".is-expanded").count()) return;
-  if (touch) await page.locator(PILL).tap(); else await page.locator(PILL).hover();
-  await expect(page.locator(DOCK)).toHaveClass(/is-expanded/);
-}
-
 const slot = (page, id) => page.locator(`${DOCK} .sketchizi-tool-sidebar-button[data-slot="${id}"]`);
 
-/** Open a grouped slot's child rail the way the input mode does. */
+/** Click (or tap) a button and make sure its menu is open. */
 async function openRail(page, touch, slotId) {
-  await expandDock(page, touch);
-  if (touch) await slot(page, slotId).tap(); else await slot(page, slotId).hover();
+  if (touch) await slot(page, slotId).tap(); else await slot(page, slotId).click();
   await expect(page.locator(RAIL)).toBeVisible();
 }
 
@@ -87,31 +79,24 @@ for (const mode of ["mouse", "touch"]) {
     test.use({ hasTouch: touch });
     test.beforeEach(async ({ page }) => { await openCanvas(page); });
 
-    test("child rail opens, a child becomes the active tool, the parent icon follows, parent tooltip is suppressed", async ({ page }) => {
+    test("the dock starts open; a tool's menu names its kinds and the button follows the choice", async ({ page }) => {
+      await expect(page.locator(DOCK)).toHaveClass(/is-expanded/);
       await openRail(page, touch, "shapes");
-      await expect(page.locator(`${DOCK} .sketchizi-tool-sidebar-tooltip`)).toHaveCount(0);
-      if (touch) {
-        // Touch must not close on the synthetic pointerleave: still open after 600ms.
-        await page.waitForTimeout(600);
-        await expect(page.locator(RAIL)).toBeVisible();
-      }
+      await expect(page.locator(PILL)).toHaveAttribute("aria-label", /Rectangle/); // the click armed the tool too
+      await expect(page.locator(`${RAIL} [data-tool="ellipse"]`)).toHaveText(/Ellipse/);
       const rail = await page.locator(RAIL).boundingBox();
       const dock = await page.locator(DOCK).boundingBox();
-      expect(rail.width).toBeCloseTo(44, 0);
       expect(rail.x).toBeGreaterThanOrEqual(dock.x + dock.width - 1);
-
       const child = page.locator(`${RAIL} [data-tool="ellipse"]`);
       if (touch) await child.tap(); else await child.click();
-      await expect(page.locator(PILL)).toHaveAttribute("aria-label", /Ellipse/);
-      await expandDock(page, touch);
+      await expect(page.locator(RAIL)).toHaveCount(0);
       await expect(slot(page, "shapes")).toHaveAttribute("aria-label", /Shapes: Ellipse/);
+      await expect(page.locator(DOCK)).toHaveClass(/is-expanded/);
     });
 
-    test("child rail closes on Escape and returns focus to its slot", async ({ page }) => {
-      await expandDock(page, touch);
+    test("the menu works from the keyboard and Escape returns focus to its button", async ({ page }) => {
       await slot(page, "connectors").focus();
       await page.keyboard.press("Enter");
-      await expect(page.locator(RAIL)).toBeVisible();
       await expect(page.locator(`${RAIL} button`).first()).toBeFocused();
       await page.keyboard.press("ArrowDown");
       await expect(page.locator(`${RAIL} button`).nth(1)).toBeFocused();
@@ -120,63 +105,54 @@ for (const mode of ["mouse", "touch"]) {
       await expect(slot(page, "connectors")).toBeFocused();
     });
 
-    test("child rail closes on an outside tap/click", async ({ page }) => {
+    test("the menu closes on a press outside it", async ({ page }) => {
       await openRail(page, touch, "shapes");
-      if (touch) await page.locator(".excalidraw canvas").first().tap({ position: { x: 600, y: 200 } });
-      else { await page.mouse.move(900, 300); await page.waitForTimeout(400); }
+      if (touch) await page.touchscreen.tap(800, 200); else await page.mouse.click(800, 200);
       await expect(page.locator(RAIL)).toHaveCount(0);
     });
 
-    test("dock, rail and bridge never produce horizontal scroll", async ({ page }) => {
-      for (const slotId of ["shapes", "connectors", "freehand"]) {
+    test("a tool from More stays one click away", async ({ page }) => {
+      await pickChild(page, touch, "more", "dashed-line");
+      await expect(slot(page, "recent")).toHaveAttribute("aria-label", "Dashed Line");
+      await expect(slot(page, "recent")).toHaveAttribute("aria-pressed", "true");
+      await page.reload();
+      await expect(slot(page, "recent")).toHaveAttribute("aria-label", "Dashed Line");
+    });
+
+    test("dock and menus never scroll sideways or cover the options bar", async ({ page }) => {
+      for (const slotId of ["shapes", "connectors", "more"]) {
         await openRail(page, touch, slotId);
         const result = await page.evaluate(() => {
-          const overflowing = (el) => el && el.scrollWidth > el.clientWidth + 1;
+          const overflowing = (selector) => { const el = document.querySelector(selector); return el.scrollWidth > el.clientWidth + 1; };
+          const bar = document.querySelector(".sketchizi-tool-options-dock.is-open")?.getBoundingClientRect();
           return {
-            dock: overflowing(document.querySelector(".sketchizi-tool-sidebar")),
-            list: overflowing(document.querySelector(".sketchizi-tool-sidebar-list")),
-            rail: overflowing(document.querySelector(".sketchizi-tool-sidebar-child-rail")),
-            bridge: overflowing(document.querySelector(".sketchizi-tool-sidebar-hover-bridge")),
+            list: overflowing(".sketchizi-tool-sidebar-list"),
+            rail: overflowing(".sketchizi-tool-sidebar-child-rail"),
+            covers: Boolean(bar) && document.querySelector(".sketchizi-tool-sidebar-child-rail").getBoundingClientRect().bottom > bar.top,
           };
         });
-        expect(result).toEqual({ dock: false, list: false, rail: false, bridge: false });
+        expect(result).toEqual({ list: false, rail: false, covers: false });
+        await page.keyboard.press("Escape");
       }
     });
 
-    test("single slots show a parent tooltip after ~180ms (mouse only)", async ({ page }) => {
+    test("a tooltip names the button after a moment (mouse only)", async ({ page }) => {
       test.skip(touch, "hover tooltips are mouse-only");
-      await expandDock(page, touch);
       await slot(page, "hand").hover();
       await expect(page.locator(`${DOCK} .sketchizi-tool-sidebar-tooltip`)).toHaveText(/Pan Canvas \(H\)/);
-      await slot(page, "shapes").hover();
+      await openRail(page, touch, "shapes");
       await expect(page.locator(`${DOCK} .sketchizi-tool-sidebar-tooltip`)).toHaveCount(0);
     });
 
-    test("collapses 3s after the pointer leaves and re-entry cancels it (mouse only)", async ({ page }) => {
-      test.skip(touch, "timed hover collapse is mouse-only");
-      await expandDock(page, touch);
-      await page.mouse.move(900, 300);
-      await page.waitForTimeout(2000);
-      await expect(page.locator(DOCK)).toHaveClass(/is-expanded/);
-      await slot(page, "hand").hover(); // re-enter cancels the pending collapse
-      await page.waitForTimeout(2000);
-      await expect(page.locator(DOCK)).toHaveClass(/is-expanded/);
-      await page.mouse.move(900, 300);
-      await page.waitForTimeout(2600);
-      await expect(page.locator(DOCK)).toHaveClass(/is-expanded/);
-      await expect(page.locator(DOCK)).not.toHaveClass(/is-expanded/, { timeout: 1500 });
-    });
-
-    test("chevron cap and backslash collapse immediately", async ({ page }) => {
-      await expandDock(page, touch);
+    test("only the chevron and backslash hide the tools, and that is remembered", async ({ page }) => {
       const cap = page.locator(`${DOCK} .sketchizi-tool-sidebar-expand`);
       if (touch) await cap.tap(); else await cap.click();
       await expect(page.locator(DOCK)).not.toHaveClass(/is-expanded/);
-      await page.locator(".excalidraw canvas").first().focus().catch(() => {});
+      await expect(page.locator(PILL)).toBeVisible();
+      await page.reload();
+      await expect(page.locator(DOCK)).not.toHaveClass(/is-expanded/);
       await page.keyboard.press("\\");
       await expect(page.locator(DOCK)).toHaveClass(/is-expanded/);
-      await page.keyboard.press("\\");
-      await expect(page.locator(DOCK)).not.toHaveClass(/is-expanded/);
     });
 
     // [slot, child, predicate over persisted elements, description]
@@ -190,7 +166,7 @@ for (const mode of ["mouse", "touch"]) {
       ["connectors", "curved-arrow", (e) => e.type === "arrow" && !e.elbowed && Boolean(e.roundness), "curved arrow"],
       ["connectors", "elbow-arrow", (e) => e.type === "arrow" && e.elbowed === true, "elbow arrow"],
       ["connectors", "dashed-arrow", (e) => e.type === "arrow" && e.strokeStyle === "dashed", "dashed arrow"],
-      ["connectors", "line", (e) => e.type === "line", "line"],
+      ["more", "line", (e) => e.type === "line", "line"],
       ["freehand", "pen", (e) => e.type === "freedraw" && e.opacity === 100, "pen stroke"],
       ["freehand", "highlighter", (e) => e.type === "freedraw" && e.opacity === 38, "highlighter stroke (opacity 38)"],
     ];
@@ -222,26 +198,15 @@ for (const mode of ["mouse", "touch"]) {
     });
 
     test("inserts a sticky note flagged as a note", async ({ page }) => {
-      await pickChild(page, touch, "text", "sticky-note");
+      await pickChild(page, touch, "more", "sticky-note");
       await waitForElements(page, (e) => e.type === "rectangle" && e.customData?.isNote === true, "persisted sticky note");
     });
 
-    test("lasso, laser and embed activate their real Excalidraw tools", async ({ page }) => {
-      for (const [slotId, childId, label] of [["selection", "lasso", /Lasso/], ["eraser", "laser", /Laser/], ["magic", "embed", /Embed/]]) {
+    test("lasso and laser activate their real Excalidraw tools", async ({ page }) => {
+      for (const [slotId, childId, label] of [["selection", "lasso", /Lasso/], ["hand", "laser", /Laser/]]) {
         await pickChild(page, touch, slotId, childId);
         await expect(page.locator(PILL)).toHaveAttribute("aria-label", label);
       }
-    });
-
-    test("Magic Assist opens the AI panel", async ({ page }) => {
-      await pickChild(page, touch, "magic", "ai-assist");
-      await expect(page.locator(".ai-ask-panel")).toBeVisible();
-    });
-
-    test("Library & Templates opens the icon library panel", async ({ page }) => {
-      await expandDock(page, touch);
-      if (touch) await slot(page, "library").tap(); else await slot(page, "library").click();
-      await expect(page.locator(".library-panel")).toBeVisible();
     });
   });
 }

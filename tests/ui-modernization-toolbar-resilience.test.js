@@ -7,14 +7,13 @@ const css = readFileSync(new URL('../src/styles/ui-modernization-toolbar-dock.cs
 
 test('dock is keyboard operable and stays within the viewport', () => {
   const dock = readFileSync(new URL('../src/components/app/PrimaryDock.jsx', import.meta.url), 'utf8');
-  const dockCss = readFileSync(new URL('../src/styles/ipad-radial-tool-wheel.css', import.meta.url), 'utf8');
-  assert.match(dock, /onBlurCapture=\{\(event\) => \{\s*if \(!event\.currentTarget\.contains\(event\.relatedTarget\) && !pinnedRef\.current\) scheduleCollapse\(\);/);
+  const dockCss = readFileSync(new URL('../src/styles/drawing-dock.css', import.meta.url), 'utf8');
   assert.match(dock, /firstSlotButtonRef\.current\?\.focus\(\)/);
   assert.match(dock, /aria-label=\{`Active tool: \$\{pillChild\.label\}\. Expand drawing tools`\}/);
   // Enter/ArrowRight open the child rail and focus its first child; Escape closes it.
-  assert.match(dock, /event\.key === "Enter" \|\| event\.key === "ArrowRight"/);
-  assert.match(dock, /event\.key !== "Escape"/);
-  assert.match(dockCss, /max-height: calc\(100dvh - 112px\)/);
+  assert.match(dock, /event\.key === "Enter" \|\| event\.key === into/);
+  assert.match(dock, /closeOnEscape\(\(\) => \{[\s\S]*?slotButtonRefs\.current\[slotId\]\?\.focus\(\)/);
+  assert.match(dockCss, /max-height: calc\(100dvh - var\(--header-top/);
   assert.doesNotMatch(canvas, /clampDockToViewport/);
 });
 

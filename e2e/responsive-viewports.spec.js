@@ -77,20 +77,16 @@ for (const vp of VIEWPORTS) {
     });
 
     if (vp.touch) {
-      test("dock trigger toggles on tap and tools keep the 32px design size", async ({ page }) => {
+      test("the tools are open, big enough to tap, and one tap arms one", async ({ page }) => {
         await openCanvas(page);
         const dock = page.locator(".sketchizi-tool-sidebar").first();
-        await dock.waitFor({ timeout: 20_000 });
-        const trigger = dock.locator(".sketchizi-tool-sidebar-active").first();
-        await trigger.tap();
-        await expect(dock).toHaveClass(/is-expanded/);
-        const sizes = await dock.locator(".sketchizi-tool-sidebar-list .sketchizi-tool-sidebar-button").evaluateAll(
-          (els) => els.map((e) => { const r = e.getBoundingClientRect(); return Math.min(r.width, r.height); }),
-        );
-        // 32px visuals by design (brief); coarse pointers get a 36px hit area via ::before.
-        expect(Math.min(...sizes)).toBeGreaterThanOrEqual(32);
-        await dock.locator(".sketchizi-tool-sidebar-expand").tap();
-        await expect(dock).not.toHaveClass(/is-expanded/);
+        await expect(dock).toHaveClass(/is-expanded/, { timeout: 20_000 });
+        const buttons = dock.locator(".sketchizi-tool-sidebar-list .sketchizi-tool-sidebar-button");
+        const sizes = await buttons.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { width: r.width, height: r.height }; }));
+        expect(Math.min(...sizes.map((size) => size.height))).toBeGreaterThanOrEqual(44);
+        expect(Math.min(...sizes.map((size) => size.width))).toBeGreaterThanOrEqual(36);
+        await dock.locator('[data-slot="shapes"]').tap();
+        await expect(dock.locator('[data-slot="shapes"]')).toHaveAttribute("aria-pressed", "true");
       });
     }
   });
