@@ -404,8 +404,9 @@ export default function PrimaryDock({
         platform,
         canEdit: shortcutRef.current.canEdit,
         isEditingCanvasText: () => Boolean(apiRef.current?.getAppState?.()?.editingTextElement),
+        // Other tabs hide the canvas: their keys (and Shift+D / D for the theme) are not the dock's.
         // The Thinking Board owns its own single-key tools (V H N C G L P E T S); the hidden canvas dock must not eat them.
-        isBlocked: () => Boolean(document.querySelector(".startup-canvas-chooser, .design-studio-screen, .app.is-thinking-active")),
+        isBlocked: () => Boolean(document.querySelector(".startup-canvas-chooser, .design-studio-screen, .app.is-thinking-active, .desktop-canvas-view-hidden")),
       }),
       activate: (definition) => {
         // Plain V is Select; pressing it again while Select is already active toggles Lasso (and back).

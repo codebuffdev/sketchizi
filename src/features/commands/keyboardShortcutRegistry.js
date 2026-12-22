@@ -20,7 +20,9 @@
  *               (same code path as a mouse click: PrimaryDock.chooseChild)
  *   "owner"  -> the key is registered here for labels and conflict detection,
  *               but an existing dedicated handler performs it (C arms Code Block in CodeBlockLayer)
- *   "native" -> performed by Excalidraw itself (O, B, K legacy hints)
+ *
+ * No tool key is left to Excalidraw: it only listens while the canvas has the keyboard focus, so on a freshly opened
+ * canvas O did nothing and D changed the theme instead of picking the Diamond.
  */
 import { isMacPlatform } from "./platformShortcut.js";
 
@@ -54,10 +56,11 @@ const PRIMARY = [
   def("primary", "line", "line", "L"),
   // Lasso has no key of its own: bare Shift+V is Excalidraw's "flip vertical". Instead V toggles Select <-> Lasso
   // (PrimaryDock.activate) and Lasso keeps its Alt+Shift+H chord below.
-  // Legacy plain hints already shown in the dock; performed by Excalidraw.
-  def("primary", "ellipse", "shapes", "O", { handler: "native" }),
-  def("primary", "bucketfill", "shapes", "B", { handler: "native" }),
-  def("primary", "laser", "hand", "K", { handler: "native" }),
+  def("primary", "ellipse", "shapes", "O"),
+  // Shift+D is the theme.
+  def("primary", "diamond", "shapes", "D"),
+  def("primary", "bucketfill", "shapes", "B"),
+  def("primary", "laser", "hand", "K"),
 ];
 
 /** Alt+Shift chords: one per sub-dock tool (30 tools). */
@@ -82,7 +85,7 @@ export const SHORTCUT_DEFINITIONS = Object.freeze([...PRIMARY, ...SUB].map((d) =
  * browser. No definition may use one. Signatures are canonical (see signature()).
  */
 export const RESERVED_COMBOS = Object.freeze([
-  { combo: "D", reason: "Toggle dark/light theme" },
+  { combo: "Shift+D", reason: "Toggle dark/light theme" },
   { combo: "G", reason: "Toggle canvas pattern" },
   { combo: "M", reason: "Pin / unpin the Map" },
   { combo: "F", reason: "Fit diagram to viewport" },

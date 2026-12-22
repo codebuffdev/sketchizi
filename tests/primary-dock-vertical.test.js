@@ -53,9 +53,9 @@ test("only persistent tools are re-activated by a touch tap on the parent", () =
 
 test("shortcut hints exist only on real, non-colliding keys and appear in tooltip labels", () => {
   assert.equal(tooltipLabel(ALL_CHILDREN.find((c) => c.id === "rectangle")), "Rectangle (R)");
-  assert.equal(tooltipLabel(ALL_CHILDREN.find((c) => c.id === "diamond")), "Diamond");
+  assert.equal(tooltipLabel(ALL_CHILDREN.find((c) => c.id === "diamond")), "Diamond (D)");
   const hinted = ALL_CHILDREN.filter((c) => c.keyHint).map((c) => c.keyHint);
-  for (const k of ["D", "G", "P", "M", "F", "X", "U", "Y", "W", "S", "Q"]) assert.ok(!hinted.includes(k), `${k} must not be hinted`);
+  for (const k of ["G", "P", "M", "F", "X", "U", "Y", "W", "S", "Q"]) assert.ok(!hinted.includes(k), `${k} must not be hinted`);
 });
 
 test("closed preset polygons repeat their first point and use the specified vertex counts", () => {

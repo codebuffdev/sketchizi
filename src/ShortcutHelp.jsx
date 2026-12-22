@@ -6,7 +6,7 @@ const SHORTCUTS = [
   ["Ctrl+Shift+P", "Open command palette"],
   ["/", "Open icon library & focus search"],
   ["Shift+P", "Toggle Properties (when selected)"],
-  ["D", "Toggle Dark / Light theme"],
+  ["Shift+D", "Toggle Dark / Light theme"],
   ["G", "Toggle canvas pattern"],
   ["M", "Pin / unpin the Map"],
   ["1", "Fit all content (while the Map is open)"],

@@ -15,7 +15,7 @@
  *   "action"      -> opens a workspace surface
  *
  * keyHint is ONLY set where the key really triggers the tool and is not also
- * bound by an app-level handler (useSketchiziPreferences.js binds D, G, P, M, F).
+ * bound by an app-level handler (useSketchiziPreferences.js binds Shift+D, Shift+P, G, M, F).
  * "C" is owned by CodeBlockLayer (window keydown, ignored while typing).
  */
 
@@ -41,7 +41,7 @@ export const DOCK_SLOTS = Object.freeze([
     { id: "rectangle", label: "Rectangle", kind: "tool", tool: "rectangle", keyHint: "R", record: { targets: ["rectangle"], patch: { roundness: null } } },
     { id: "rounded-rectangle", label: "Rounded Rectangle", short: "Rounded", kind: "tool", tool: "rectangle", record: { targets: ["rectangle"], patch: { roundness: { type: 3 } } } },
     { id: "ellipse", label: "Ellipse", kind: "tool", tool: "ellipse", keyHint: "O" },
-    { id: "diamond", label: "Diamond", kind: "tool", tool: "diamond" },
+    { id: "diamond", label: "Diamond", kind: "tool", tool: "diamond", keyHint: "D" },
     { id: "triangle", label: "Triangle", kind: "preset", preset: "triangle" },
     { id: "hexagon", label: "Hexagon", kind: "preset", preset: "hexagon" },
     { id: "cylinder", label: "Cylinder / Database", short: "Database", kind: "preset", preset: "cylinder" },

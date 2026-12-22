@@ -56,7 +56,7 @@ test("shortcut conflict detection: no duplicates and no reserved combos", () => 
   // The detector itself works.
   const dup = [...SHORTCUT_DEFINITIONS, { ...SHORTCUT_DEFINITIONS[0], id: "x" }];
   assert.equal(findShortcutConflicts(dup).duplicates.length, 1);
-  const clash = [{ id: "t", scope: "primary", toolId: "t", key: "D", modifiers: {}, handler: "dock" }];
+  const clash = [{ id: "t", scope: "primary", toolId: "t", key: "D", modifiers: { shift: true }, handler: "dock" }];
   assert.equal(findShortcutConflicts(clash).reserved.length, 1);
   assert.ok(RESERVED_COMBOS.some((r) => r.combo === "Alt+Z"));
 });
@@ -158,15 +158,19 @@ test("dispatcher activates every dock-owned primary and sub-tool directly (no su
 });
 const findChildById = (id) => ALL_CHILDREN.find((c) => c.id === id);
 
-test("owner/native shortcuts (C, O, B, K) are labelled but never intercepted by the dock listener", () => {
+test("C is labelled but left to the Code Block layer", () => {
   const h = harness();
-  for (const id of ["code-block", "ellipse", "bucketfill", "laser"]) {
-    const d = primary(id);
-    assert.notEqual(d.handler, "dock", id);
-    const calls = h.fire(press(d));
-    assert.deepEqual(calls, { prevent: 0, stop: 0, stopImmediate: 0 });
-  }
+  assert.equal(primary("code-block").handler, "owner");
+  assert.deepEqual(h.fire(press(primary("code-block"))), { prevent: 0, stop: 0, stopImmediate: 0 });
   assert.deepEqual(h.activated, []);
+});
+
+test("O, D, B and K work without the canvas having the focus; Shift+D stays the theme", () => {
+  const h = harness();
+  for (const id of ["ellipse", "diamond", "bucketfill", "laser"]) assert.equal(h.fire(press(primary(id), { target: { tagName: "BODY", closest: () => null } })).prevent, 1, id);
+  assert.deepEqual(h.activated, ["ellipse", "diamond", "bucketfill", "laser"]);
+  assert.equal(h.fire(press(primary("diamond"), { key: "D", shiftKey: true })).prevent, 0);
+  assert.ok(SHORTCUT_DEFINITIONS.every((d) => d.handler !== "native"), "Excalidraw only hears keys while the canvas is focused");
 });
 
 test("dispatcher stays silent when typing, editing canvas text, read-only, or a welcome surface is open", () => {

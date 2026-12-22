@@ -192,7 +192,7 @@ export function createSketchiziCommandRegistry(context) {
       description: "Toggle Sketchizi's light and dark theme",
       keywords: ["theme", "dark", "light", "appearance"],
       category: "View",
-      shortcut: "D",
+      shortcut: "Shift+D",
       icon: themeMode === "dark" ? "☀" : "☾",
       available: () => true,
       execute: () => setThemeMode((mode) => mode === "dark" ? "light" : "dark"),
