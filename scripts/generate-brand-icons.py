@@ -54,8 +54,10 @@ def png_bytes(img: Image.Image) -> bytes:
     return buf.getvalue()
 
 
-def svg_wrapper(img: Image.Image, label: str = "Sketchizi", size: int = 512) -> str:
-    data = base64.b64encode(png_bytes(img.resize((size, size), Image.LANCZOS))).decode()
+def svg_wrapper(img: Image.Image, label: str = "Sketchizi", size: int = 512, pixels: int | None = None) -> str:
+    """`pixels` is the resolution of the embedded bitmap when it can be smaller than the nominal size."""
+    pixels = pixels or size
+    data = base64.b64encode(png_bytes(img.resize((pixels, pixels), Image.LANCZOS))).decode()
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 {size} {size}" '
         f'width="{size}" height="{size}" role="img" aria-label="{label}">\n  <title>{label}</title>\n'
@@ -90,7 +92,8 @@ def main() -> None:
     # SVG wrappers (PNG embedded) used inside the app UI: rounded tile with transparent corners.
     tile = rounded(full.resize((1024, 1024), Image.LANCZOS), 0.2)
     (PUBLIC / "sketchizi-icon.svg").write_text(svg_wrapper(tile, size=512))
-    (PUBLIC / "sketchizi-logo.svg").write_text(svg_wrapper(tile, size=512))
+    # Shown at 38-44 px on the loading and phone screens: 192 px stays sharp at 4x and keeps the first load light.
+    (PUBLIC / "sketchizi-logo.svg").write_text(svg_wrapper(tile, size=512, pixels=192))
     (PUBLIC / "diagramly-logo.svg").write_text(svg_wrapper(tile, size=512))
     (PUBLIC / "sketchizi-favicon.svg").write_text(svg_wrapper(rounded(tight.resize((256, 256), Image.LANCZOS), 0.2), size=256))
     print("wrote svg wrappers")
