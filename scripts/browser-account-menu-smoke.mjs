@@ -20,15 +20,12 @@ try {
       await openStartupCanvas(page);
 
       const header = page.locator('.desktop-app-header');
-      if (width >= 1025 || (width >= 521 && width < 1025)) {
-        await page.keyboard.press('Control+Shift+H');
-      }
+      // Pin the rail open: unpinned, it slides shut on its own timer and carries the avatar with it.
       if (width >= 521) {
-        const pin = header.locator('.desktop-app-header-pin-button');
-        if (await pin.count()) {
-          if (await pin.getAttribute('aria-pressed') !== 'true') await pin.click({ force: true });
-          await pin.waitFor({ state: 'attached' });
-        }
+        const pin = page.locator('.desktop-app-header-pin-button');
+        await pin.waitFor({ state: 'attached' });
+        if (await pin.getAttribute('aria-pressed') !== 'true') await pin.evaluate((button) => button.click());
+        await page.waitForFunction(() => document.querySelector('.desktop-app-header')?.getAttribute('aria-hidden') === 'false');
       }
 
       const trigger = header.getByRole('button', { name: 'Open account menu' });
@@ -39,6 +36,12 @@ try {
       }, theme);
       // Let the header finish moving and scroll the trigger into view before measuring.
       await trigger.click({ trial: true });
+      await page.waitForFunction(() => {
+        const { x, y } = document.querySelector('[aria-label="Open account menu"]').getBoundingClientRect();
+        const settled = window.__accountTrigger;
+        if (!settled || settled.x !== x || settled.y !== y) window.__accountTrigger = { x, y, since: performance.now() };
+        return performance.now() - window.__accountTrigger.since > 700;
+      });
       const before = await trigger.boundingBox();
       await trigger.click();
       const menu = page.getByRole('menu', { name: 'Account menu' });

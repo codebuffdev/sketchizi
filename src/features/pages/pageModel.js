@@ -123,3 +123,13 @@ export function isElementWithinPage(element, page) {
   return left >= page.x - epsilon && top >= page.y - epsilon &&
     right <= page.x + page.width + epsilon && bottom <= page.y + page.height + epsilon;
 }
+
+/**
+ * Pages mode removes a newly drawn element that falls outside the open chapter. Saved content also looks new when a
+ * notebook loads into an already mounted editor, and it must never be removed: either the open chapter itself was not
+ * in the previous scene (the whole scene was replaced), or the element already belongs to another chapter.
+ */
+export function arrivedWithSavedScene(element, selected, pages, previous) {
+  if (!previous.has(selected.id)) return true;
+  return Boolean(element.frameId) && element.frameId !== selected.id && pages.some(page => page.id === element.frameId);
+}

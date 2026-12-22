@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CaptureUpdateAction, convertToExcalidrawElements } from '@excalidraw/excalidraw';
-import { getPages, pageSkeleton, validSize, duplicatePage, getPageViewportMask, getPageFitViewport, isElementWithinPage, PAGE_MARKER } from './pageModel.js';
+import { getPages, pageSkeleton, validSize, duplicatePage, getPageViewportMask, getPageFitViewport, arrivedWithSavedScene, isElementWithinPage, PAGE_MARKER } from './pageModel.js';
 import './pages.css';
 import PagesBookWorkspace from './PagesBookWorkspace.jsx';
 
@@ -57,6 +57,8 @@ function runAfterCanvasLayoutSettles(api, callback) {
   return () => window.cancelAnimationFrame(frame);
 }
 
+const LOADING_PAGE_ID = "pages-loading-placeholder";
+
 export default function CanvasPages({ api, workspaceMode = "infinite", canEdit = true, aiPanelOpen = false, onPageContextChange, onWorkspaceModeChange, bookTitle, onRenameBookTitle, onDeleteOnlyPage }) {
   const [mode, setMode] = useState(() => workspaceMode === "pages" ? "pages" : "infinite");
   const [pages, setPages] = useState([]);
@@ -82,7 +84,7 @@ export default function CanvasPages({ api, workspaceMode = "infinite", canEdit =
   const sceneSnapshot = useRef(null);
   // Keep a bounded paper sheet mounted while an empty Pages tab hydrates its first scene.
   const fallbackPage = mode === "pages" && pages.length === 0 ? {
-    id: "pages-loading-placeholder",
+    id: LOADING_PAGE_ID,
     type: "frame",
     name: "Untitled Page",
     x: 0,
@@ -137,6 +139,7 @@ export default function CanvasPages({ api, workspaceMode = "infinite", canEdit =
               (element.type === 'frame' && element.customData?.[PAGE_MARKER])) return element;
           const before = previous.get(element.id);
           if (!before) {
+            if (arrivedWithSavedScene(element, selected, next, previous)) return element;
             if (isElementWithinPage(element, selected)) {
               return element.frameId === selected.id ? element : { ...element, frameId: selected.id };
             }
@@ -275,9 +278,10 @@ export default function CanvasPages({ api, workspaceMode = "infinite", canEdit =
 
   const fit = page => {
     if (!page || !api) return;
-    const previousChapterId = activeIdRef.current;
+    // The loading placeholder is not a chapter. Recording it as the open one would make the notebook reopen on its first
+    // chapter instead of the one the user left.
+    if (page.id === LOADING_PAGE_ID) { fitViewportToPage(page); return; }
     let elements = api.getSceneElementsIncludingDeleted();
-    const currentPage = getPages(elements).find(item => item.id === previousChapterId);
     const moveChapter = (sourcePage, targetX, targetY) => {
       const dx = targetX - sourcePage.x;
       const dy = targetY - sourcePage.y;
@@ -295,16 +299,17 @@ export default function CanvasPages({ api, workspaceMode = "infinite", canEdit =
       });
     };
 
-    // Pages mode uses a fixed (0, 0) camera. Park the outgoing chapter to the
-    // right of the document and move the incoming chapter to the viewport
-    // origin, preserving every element's relative geometry and frame binding.
-    if (currentPage && currentPage.id !== page.id &&
-        Math.abs(currentPage.x) < 0.5 && Math.abs(currentPage.y) < 0.5) {
+    // Pages mode uses a fixed (0, 0) camera. Park every other chapter found there
+    // (normally just the outgoing one) to the right of the document and move the
+    // incoming chapter to the viewport origin, preserving every element's relative
+    // geometry and frame binding.
+    for (const other of getPages(elements)) {
+      if (other.id === page.id || Math.abs(other.x) >= 0.5 || Math.abs(other.y) >= 0.5) continue;
       const right = elements.filter(element => !element.isDeleted).reduce(
         (maximum, element) => Math.max(maximum, Number(element.x || 0) + Math.abs(Number(element.width || 0))),
         0,
       );
-      moveChapter(currentPage, right + 10000, 0);
+      moveChapter(other, right + 10000, 0);
     }
     const targetPage = getPages(elements).find(item => item.id === page.id) || page;
     moveChapter(targetPage, 0, 0);

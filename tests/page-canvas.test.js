@@ -214,3 +214,16 @@ test('Pages tabs are routed by tab identity and repaired before the Pages worksp
  assert.match(app, /\(\) => \(\{ \.\.\.canvasPageContext, mode: activeCanvasPageMode \}\)/);
  assert.match(app, /pageContext=\{activeCanvasPageContext\}/);
 });
+
+test('saved content is never mistaken for a new drawing outside the open chapter', async () => {
+ const { arrivedWithSavedScene } = await import('../src/features/pages/pageModel.js');
+ const [first, second] = [{ id: 'first' }, { id: 'second' }];
+ const pages = [first, second];
+ const known = new Map([['first', first], ['second', second]]);
+ const onFirst = { id: 'shape', frameId: 'first' };
+ assert.equal(arrivedWithSavedScene(onFirst, second, pages, new Map()), true, 'the notebook just loaded');
+ assert.equal(arrivedWithSavedScene({ id: 'shape', frameId: null }, second, pages, new Map()), true, 'unframed saved content too');
+ assert.equal(arrivedWithSavedScene(onFirst, second, pages, known), true, 'content of another chapter arriving late');
+ assert.equal(arrivedWithSavedScene({ id: 'new', frameId: null }, second, pages, known), false, 'a new stroke is still kept inside the open chapter');
+ assert.equal(arrivedWithSavedScene({ id: 'new', frameId: 'gone' }, second, pages, known), false);
+});

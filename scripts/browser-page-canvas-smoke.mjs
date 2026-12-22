@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { openStartupCanvas } from './browser-startup.mjs';
+import { createInfinityTab, openStartupCanvas } from './browser-startup.mjs';
 const browser = await chromium.launch({headless:true});
 const page = await browser.newPage({viewport:{width:1440,height:1000},deviceScaleFactor:2});
+page.setDefaultTimeout(15000);
 const errors = [];
 page.on('pageerror', error => errors.push(error.message));
 async function scene() {
@@ -33,16 +34,23 @@ async function chooseCanvasMode(mode) {
  else await page.getByRole('navigation', { name: 'Chapter navigation' }).waitFor({ state: 'detached' });
 }
 const pages = es => es.filter(e=>e.type==='frame' && e.customData?.sketchiziPage);
+// Theme lives in the application menu.
+async function chooseTheme(name) {
+ await page.getByRole('button',{name:'Open application menu'}).click();
+ const menu = page.locator('.dropdown-menu-container').first();
+ await menu.waitFor({state:'visible'});
+ await menu.getByRole('button',{name,exact:true}).or(menu.getByRole('radio',{name,exact:true})).first().click();
+ await page.waitForFunction(theme => document.querySelector('.app')?.classList.contains(`theme-${theme}`), name.toLowerCase());
+ if (await menu.isVisible()) await page.getByRole('button',{name:'Close application menu'}).click();
+ await menu.waitFor({state:'detached'});
+}
 const canvasStyle = () => page.getByRole('button',{name:'Canvas style',exact:true});
 async function ensureHeaderVisible() {
- const reveal = page.locator('.desktop-app-header-reveal-handle');
- await reveal.waitFor({ state: 'attached', timeout: 15000 });
- if (await page.locator('.desktop-app-header').getAttribute('aria-hidden') !== 'false') {
-  await reveal.click({ force: true });
- }
+ // Pinning both opens the rail and stops it from auto-hiding. Its reveal handle also opens on hover, so a click there can close it again.
+ const pin = page.locator('.desktop-app-header-pin-button');
+ await pin.waitFor({ state: 'attached' });
+ if (await pin.getAttribute('aria-pressed') !== 'true') await pin.evaluate(button => button.click());
  await page.waitForFunction(() => document.querySelector('.desktop-app-header')?.getAttribute('aria-hidden') === 'false');
- // The header auto-hides after canvas interaction; reveal it on demand instead of
- // depending on a pinned state that can vary across desktop header layouts.
 }
 async function closeAiAskIfOpen() {
  const toggle = page.getByRole('button', { name: 'AI Assistant', exact: true });
@@ -56,8 +64,6 @@ try {
  await openStartupCanvas(page);
  await ensureHeaderVisible();
  // The canvas document menu must make every save/download/export action obvious.
- assert.equal(await page.getByRole('button',{name:'Rename canvas'}).count(),1,'Rename must sit beside the active canvas title');
- await ensureHeaderVisible();
  await page.getByRole('button',{name:'Canvas options'}).click();
  const documentMenu = page.getByRole('dialog',{name:'Canvas options'});
  await documentMenu.waitFor({state:'visible'});
@@ -68,6 +74,7 @@ try {
  assert(await documentMenu.getByText('Download & export',{exact:true}).count()===1,'Download and export actions must have a clear section heading');
  await page.getByRole('button',{name:'Canvas options'}).click();
  await documentMenu.waitFor({state:'detached'});
+ await ensureHeaderVisible();
  assert.equal(await canvasStyle().count(),1,'Header must render one Canvas style control');
  await chooseCanvasMode('pages');
  await page.getByRole('navigation',{name:'Chapter navigation'}).waitFor();
@@ -113,7 +120,7 @@ try {
  assert.equal(layerOrder.sheet, '0');
  assert.equal(layerOrder.texture, '0');
  assert.equal(layerOrder.drawing, '1');
- assert.equal(layerOrder.header, '10040');
+ assert(Number(layerOrder.header) > Number(layerOrder.drawing), 'The chapter header must sit above the drawing canvas');
  assert.match(await page.locator('.pages-chapter-eyebrow').innerText(), /^01\s*·$/s, 'Eyebrow must show the page number and separator before its editable title input');
  assert.equal(await page.getByRole('textbox', { name: 'Book / notebook title' }).count(), 1, 'Book title must be inline editable in the eyebrow');
  const editorialActions = page.locator('.pages-editorial-actions');
@@ -145,6 +152,7 @@ try {
  await bookTitleInput.press('Enter');
  await page.waitForFunction(() => document.querySelector('.canvas-tab.is-active .canvas-tab-name')?.textContent.trim() === 'System Design Notes');
  // Renaming from the top tab must flow back into the eyebrow input as well.
+ await page.locator('.canvas-tab.is-active').hover(); // the tab's actions float under it on hover
  await page.getByRole('button', { name: 'Rename canvas' }).click();
  const topTabNameInput = page.getByRole('textbox', { name: 'Canvas name' });
  await topTabNameInput.fill('Page 1');
@@ -191,23 +199,16 @@ try {
  assert.equal(await page.getByRole('button', { name: 'Scroll back to content', exact: true }).count(), 0, 'Pages mode must not show Excalidraw scroll-back affordance');
  // Verify both themes update the Pages workspace without leaving the mode.
  await ensureHeaderVisible();
- await page.getByRole('button',{name:'Appearance and canvas background'}).click();
- await page.getByRole('button',{name:'Light',exact:true}).click();
- await page.waitForFunction(()=>document.querySelector('.app')?.classList.contains('theme-light'));
+ await chooseTheme('Light');
  assert.equal(await page.locator('.pages-book-sheet').evaluate(el=>getComputedStyle(el).backgroundColor), 'rgb(255, 255, 255)', 'Full-bleed paper must switch to the light theme');
- await page.getByRole('button',{name:'Dark',exact:true}).click();
- await page.waitForFunction(()=>document.querySelector('.app')?.classList.contains('theme-dark'));
+ await chooseTheme('Dark');
  assert.equal(await page.locator('.pages-book-sheet').evaluate(el=>getComputedStyle(el).backgroundColor), 'rgb(15, 20, 29)', 'Full-bleed paper must switch to the dark theme');
- await page.mouse.click(8, 8);
- await page.getByRole('dialog', { name: 'Appearance and canvas background' }).waitFor({ state: 'detached' });
  await page.locator('.canvas-pages-chapter-trigger').click();
  const darkTriggerBounds = await page.locator('.canvas-pages-chapter-trigger').boundingBox();
  const darkPopoverBounds = await page.getByRole('dialog', { name: 'Chapters Index' }).boundingBox();
  assert(darkTriggerBounds && darkPopoverBounds && darkPopoverBounds.y >= darkTriggerBounds.y + darkTriggerBounds.height,
   'Dark-theme chapter index popover must also open downward below the header');
  await page.locator('.canvas-pages-chapter-trigger').click();
- await ensureHeaderVisible();
- await page.getByRole('button',{name:'Appearance and canvas background'}).click();
  // Draw through the actual canvas, then ensure the new shape belongs to this page.
  await page.mouse.click(500,400); // Focus the canvas before using its tool shortcut.
  await page.keyboard.press('r');
@@ -237,6 +238,10 @@ try {
  await page.reload();
  await page.getByRole('navigation',{name:'Chapter navigation'}).waitFor();
  await ensureHeaderVisible();
+ // The notebook reopens on the chapter that was left, and the drawing on the other chapter is still there.
+ await page.waitForFunction(()=>document.querySelector('.canvas-pages-navigation')?.textContent.includes('02 / 02'));
+ await page.waitForTimeout(1500);
+ assert((await scene()).some(e=>e.type==='rectangle' && !e.customData?.sketchiziPagePaper), 'Reload must keep drawings on chapters that are not open');
  await closeAiAskIfOpen();
  await chooseCanvasMode('infinite');
  assert.equal(await page.getByRole('navigation',{name:'Chapter navigation'}).count(),0);
@@ -279,16 +284,16 @@ try {
  assert.equal((await page.locator('.canvas-pages-chapter-trigger').textContent()).trim().startsWith('01 / 01'), true,
   'Cancel must preserve the sole page');
  // Keep an adjacent Canvas tab open so confirmation must activate it.
- await page.getByRole('button', { name: 'Create new tab' }).click();
- await page.waitForFunction(() => document.querySelector('.canvas-tab.is-active .canvas-tab-name')?.textContent.trim() === 'Canvas 1');
+ await createInfinityTab(page);
+ const adjacentTabName = (await page.locator('.canvas-tab.is-active .canvas-tab-name').textContent()).trim();
  await chooseCanvasMode('infinite');
  await page.getByRole('tab').filter({ hasText: 'Page 1' }).click();
  await page.waitForFunction(() => document.querySelector('.canvas-tab.is-active .canvas-tab-name')?.textContent.trim() === 'Page 1');
  await chooseCanvasMode('pages');
  await page.getByRole('button', { name: 'Delete', exact: true }).click();
  await page.getByRole('dialog', { name: 'Delete "Page 1"?' }).getByRole('button', { name: 'Delete & Close' }).click();
- await page.waitForFunction(() => document.querySelector('.canvas-tab.is-active .canvas-tab-name')?.textContent.trim() === 'Canvas 1',
-  { timeout: 10000 });
+ await page.waitForFunction(name => document.querySelector('.canvas-tab.is-active .canvas-tab-name')?.textContent.trim() === name,
+  adjacentTabName, { timeout: 10000 });
  assert.equal(await page.locator('.pages-book-workspace').count(), 0, 'Confirmed deletion must close Pages mode with the notebook tab');
 
  // Exercise the restored document-tab Export Studio against a real System Design graph.
@@ -316,6 +321,8 @@ try {
  await exportStudio.getByRole('button',{name:'Download SVG'}).waitFor({state:'visible'});
  await exportStudio.getByRole('button',{name:'Close export studio'}).click();
 
+ // Playwright scrolls a clicked element into view, which can shift this overflow-hidden region; a mouse click never does.
+ await page.locator('.desktop-canvas-region').evaluate(region => { region.scrollTop = 0; });
  // The Excalidraw WORKSPACE hamburger keeps both built-in actions stripped.
  await ensureHeaderVisible();
  await page.getByRole('button',{name:'Open application menu'}).click();
@@ -341,8 +348,8 @@ try {
  await page.waitForFunction(() => document.querySelector('.canvas-pages-chapter-trigger')?.textContent.trim().startsWith('01 / 01'));
 
  // Rapidly alternate between the Pages tab and an existing Canvas tab.
- await page.getByRole('tab').filter({hasText:'Canvas 1'}).click();
- await page.waitForFunction(() => document.querySelector('.canvas-tab.is-active .canvas-tab-name')?.textContent.trim() === 'Canvas 1');
+ await page.getByRole('tab').filter({hasText:adjacentTabName}).click();
+ await page.waitForFunction(name => document.querySelector('.canvas-tab.is-active .canvas-tab-name')?.textContent.trim() === name, adjacentTabName);
  await page.locator('.pages-book-workspace').waitFor({state:'detached'});
  await page.getByRole('tab').filter({hasText:createdPagesTabName}).click();
  await page.getByRole('navigation', { name: 'Chapter navigation' }).waitFor({state:'visible'});
