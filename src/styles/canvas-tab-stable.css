@@ -9,7 +9,8 @@
  * Fix: CanvasTabs.jsx puts those controls in one `.canvas-tab-actions` container. Where hover exists it now floats
  * just under the tab (position:absolute, so it takes no layout space) and opens after a short hover intent. The tab
  * keeps exactly the size it has at rest: name, status dot, and the close button. On touch there is no hover, so the
- * container is `display: contents` and the controls stay inline exactly as before.
+ * container is `display: contents` and the controls stay inline exactly as before, except on phones and tablets, where they
+ * do not fit: there the strip opens when the active tab is tapped.
  *
  * Specificity: five `.canvas-tabs-bar` classes out-rank the older sheets, which collapse these controls with
  * width/max-width/opacity !important (v3 and unified) and would otherwise leave the floating strip empty.
@@ -17,7 +18,7 @@
 
 .app .canvas-tabs-bar .canvas-tab-item.is-active > .canvas-tab-actions { display: contents; }
 
-@media (hover: hover) {
+@media (hover: hover), (max-width: 1279.98px) {
   .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.is-active {
     position: relative;
   }
@@ -128,11 +129,21 @@
 }
 
 /* While the tab options panel is open the floating action strip stays closed, so it never covers the panel. */
-@media (hover: hover) {
+@media (hover: hover), (max-width: 1279.98px) {
   .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active.is-active:has(> .canvas-tab-inline-tools > .canvas-tab-menu-trigger.is-open) > .canvas-tab-actions {
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
     transition: none;
+  }
+}
+
+/* Phones: tapping the active tab opens its strip (a tap leaves the tab focused or, on iOS, hovered). */
+@media (hover: none) and (max-width: 1279.98px) {
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active:has(> .canvas-tab:focus) > .canvas-tab-actions {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: none;
   }
 }

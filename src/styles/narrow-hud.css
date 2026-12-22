@@ -1,0 +1,117 @@
+/* Phones and narrow windows: the same compact HUD as every other width (compact-hud.css), sized for touch and
+ * reduced to what fits. Loaded right after compact-hud.css.
+ *
+ *   < 768px   36px controls, one bottom row
+ *   <= 520px  top row = menu, tabs, rail toggle. Saved Files, account, zoom and Save to Notion open from the toggle.
+ */
+/* Below 1024px the AI panel is a drawer or sheet over the page (responsive-fluid.css), so nothing moves aside for it. */
+@media (max-width: 1023.98px) {
+  .app.canvas-first-header.sk-compact-hud.ai-ask-open { --header-rail-right: calc(var(--ch-edge) + var(--safe-right, 0px)); }
+}
+
+@media (max-width: 767.98px) {
+  .app.canvas-first-header.sk-compact-hud {
+    --ch-edge: 8px;
+    --ch-pill-h: 36px;
+    --ch-pill-gap: 6px;
+    --ch-cluster-gap: 6px;
+    --ch-rail-w: 44px;
+    --ch-rail-btn: 36px;
+    --ch-right-cluster: 206px;
+  }
+  .app.canvas-first-header.sk-compact-hud:has(.desktop-app-header-right-rail.is-rail-collapsed) {
+    --ch-rail-w: 80px;
+    --header-rail-width: 80px;
+  }
+  /* responsive-fluid.css gives every header button a 44px minimum, which overflows the rail's slots. */
+  :root .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail :is(button, [role="button"]):not(.auth-account-menu *, .desktop-app-dropdown *, .sketchizi-header-grid-popover *) {
+    min-width: 0;
+    min-height: 0;
+  }
+  /* auth.css pins the account button to the window corner at this width; here it is an item of the rail. */
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .auth-control-root { position: static; }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail :is(.auth-header-button, .auth-account-trigger) {
+    width: var(--ch-rail-btn) !important;
+    height: var(--ch-rail-btn) !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+}
+
+@media (max-width: 520px) {
+  .app.canvas-first-header.sk-compact-hud:has(.desktop-app-header-right-rail.is-rail-collapsed) {
+    --ch-rail-w: 44px;
+    --header-rail-width: 44px;
+  }
+  .app.canvas-first-header.sk-compact-hud {
+    --ch-right-cluster: 50px;
+  }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail.is-rail-collapsed .auth-control-root.auth-control-root { display: none !important; }
+
+  /* Saved Files is in the rail (one tap away), so the tabs get its place. */
+  .app.canvas-first-header.sk-compact-hud.sk-compact-hud .desktop-app-workspace-trigger { display: none; }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .desktop-app-rail-tool:has(> .desktop-app-rail-workspace) { display: flex; }
+  .app.canvas-first-header.sk-compact-hud.sk-compact-hud .desktop-app-canvas-tabs-topbar {
+    left: calc(var(--ch-edge) + var(--safe-left, 0px) + var(--ch-pill-h) + var(--ch-pill-gap));
+    max-width: calc(100vw - var(--ch-edge) * 2 - var(--ch-pill-h) - var(--ch-pill-gap) - var(--ch-right-cluster) - var(--safe-left, 0px) - var(--safe-right, 0px));
+  }
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar { max-width: 100%; }
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list { min-width: 0; }
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.is-active { flex: 0 1 auto !important; min-width: 0 !important; }
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active > .canvas-tab { flex: 0 1 auto !important; min-width: 0 !important; }
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-name { min-width: 24px !important; }
+  /* Only the active tab is shown here (the rest are behind "+1"), so there is nothing to collapse. */
+  .app .canvas-tabs-bar .canvas-tabs-collapse { display: none !important; }
+
+  /* The active tab's options menu spans the screen. */
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar > .canvas-tabs-active-menu {
+    left: calc(-1 * (var(--ch-pill-h) + var(--ch-pill-gap)));
+    width: calc(100vw - var(--ch-edge) * 2 - var(--safe-left, 0px) - var(--safe-right, 0px));
+    max-height: calc(100dvh - 74px - var(--safe-top, 0px) - var(--safe-bottom, 0px));
+  }
+
+  /* Zoom and Save to Notion: a second row, shown while the rail is open. */
+  .app.canvas-first-header.sk-compact-hud .desktop-app-top-controls { top: calc(var(--header-top) + var(--ch-pill-h) + var(--ch-pill-gap)); }
+  .app.canvas-first-header.sk-compact-hud:has(.desktop-app-header-right-rail.is-rail-collapsed) .desktop-app-top-controls > :is(.desktop-app-notion-trigger, .desktop-app-zoom-wrap, .desktop-app-settings-wrap) { display: none; }
+}
+
+/* Smallest phones: saving is also in the tab's options menu, so the name gets that room. */
+@media (max-width: 379.98px) {
+  .app .canvas-tabs-bar .canvas-tab-inline-tools .canvas-tab-cloud-save { display: none !important; }
+}
+
+/* Excalidraw's own phone layout (it picks it from the canvas size: phones upright and sideways, narrow windows). Sketchizi's dock, menu and rail replace its toolbar, menu
+   button and library button; only undo / redo have no other home on a phone, so they stay, beside the tool button. */
+.app .excalidraw .App-bottom-bar {
+  position: fixed;
+  inset: auto auto calc(var(--ch-edge, 8px) + var(--safe-bottom, 0px)) calc(var(--ch-edge, 8px) + 52px + var(--safe-left, 0px));
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  transform: none;
+  align-items: flex-start;
+}
+.app .excalidraw .App-bottom-bar > .App-toolbar,
+.app .excalidraw .App-bottom-bar .mobile-shape-actions > :first-child:not(:last-child) { display: none !important; }
+.app .excalidraw .App-bottom-bar .mobile-shape-actions {
+  width: auto;
+  justify-content: flex-start;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.app .excalidraw .App-top-bar :is(.main-menu-trigger, .default-sidebar-trigger, .sidebar-trigger__label-element) {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+/* These workspaces have their own undo, or nothing to undo on the canvas behind them. */
+.app:is(:has(.mdt-root), :has(.tb-root), .is-todo-active) .excalidraw .App-bottom-bar { display: none !important; }
+
+/* The 40px touch minimum (styles.css) stretched the colour dots into ovals. */
+.app.canvas-first-header.sk-compact-hud .sketchizi-tool-options-dock .sk-tool-color-dot { min-width: 0; min-height: 0; }
+/* Centred content that is wider than the bar would hide its first buttons beyond the scroll start. */
+.app .canvas .sketchizi-tool-options-dock { justify-content: safe center !important; }

@@ -38,7 +38,7 @@
   max-width: min(820px, calc(100vw - 180px));
   overflow: visible;
 }
-@media (min-width: 1025px) {
+@media screen {
   .app.canvas-first-header .canvas-tabs-dock.desktop-app-document-title-float {
     height: var(--header-top-control-height, 40px);
     min-height: var(--header-top-control-height, 40px);

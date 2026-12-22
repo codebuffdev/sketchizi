@@ -22,6 +22,7 @@
   --gt-island-shadow: 0 6px 20px rgb(32 36 56 / 8%), 0 1px 2px rgb(32 36 56 / 5%);
   --gt-raised: #f3f2fe;
   --gt-raised-border: #dcd7fb;
+  --gt-raised-shadow: 0 1px 2px rgb(32 36 56 / 14%), 0 3px 8px rgb(32 36 56 / 16%);
   --gt-hover: #f2f3f7;
   --gt-ink: #202438;
   --gt-text: #4c5266;
@@ -45,6 +46,7 @@
   --gt-island-shadow: 0 10px 30px rgb(0 0 0 / 40%);
   --gt-raised: #1f2029;
   --gt-raised-border: #30323f;
+  --gt-raised-shadow: 0 1px 2px rgb(0 0 0 / 50%), 0 3px 9px rgb(0 0 0 / 55%);
   --gt-hover: #1c1d24;
   --gt-ink: #ecedf2;
   --gt-text: #b4b8c4;
@@ -101,7 +103,7 @@
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:hover { background: var(--gt-hover); }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active {
   background: var(--gt-raised);
-  box-shadow: inset 0 0 0 1px var(--gt-raised-border);
+  box-shadow: inset 0 0 0 1px var(--gt-raised-border), var(--gt-raised-shadow);
 }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item::before,
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item::after,
@@ -426,7 +428,7 @@
 }
 
 /* ---------- menu placement (was canvas-tab-v4 / canvas-tab-unified) ---------- */
-@media (min-width: 521px) {
+@media screen {
   .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar > .canvas-tabs-active-menu {
     top: calc(100% + 8px);
     left: 0;

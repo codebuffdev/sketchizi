@@ -17,6 +17,8 @@ const subscribe = (callback) => {
   window.addEventListener(EVENT, callback);
   return () => window.removeEventListener(EVENT, callback);
 };
+/** For keyboard handlers: while the Dashboard covers the canvas, canvas shortcuts must leave the keys to it. */
+export const isDashboardOpen = () => getSnapshot();
 const getSnapshot = () => typeof document !== "undefined" && document.documentElement.getAttribute(ATTR) === "open";
 
 export function useDashboardOpen() {

@@ -83,7 +83,7 @@ async function rejectDuplicateDiagramName({ method, targetPath, body, backendOri
     }
     if (!projectId || !/^[A-Za-z0-9_-]{1,200}$/.test(projectId)) return jsonError(400, "A valid project is required to check diagram names.", "invalid_project", requestId);
     const listUrl = new URL("/api/workspace/projects/" + encodeURIComponent(projectId) + "/diagrams", backendOrigin);
-    const listResponse = await fetch(listUrl, { headers, cache: "no-store", signal: AbortSignal.timeout(10000) });
+    const listResponse = await fetch(listUrl, { headers, cache: "no-store", signal: AbortSignal.timeout(30000) });
     if (!listResponse.ok) throw new Error("lookup_failed");
     const diagrams = unwrapDiagrams(await listResponse.json());
     if (!diagrams) throw new Error("unexpected_diagram_list_shape");
@@ -151,7 +151,9 @@ export async function onRequest({ request, env }) {
   if (duplicateResponse) return duplicateResponse;
   const writesDrawing = (request.method === "POST" && targetPath === "/api/workspace/diagrams")
     || (request.method === "PUT" && /^\/api\/workspace\/diagrams\/[^/]+$/.test(targetPath));
-  const signal = AbortSignal.timeout(writesDrawing ? 45000 : 15000);
+  // A project's file list carries every document with its images: 15 s cut large projects off and hid their files.
+  const listsDrawings = request.method === "GET" && /^\/api\/workspace\/projects\/[^/]+\/diagrams$/.test(targetPath);
+  const signal = AbortSignal.timeout(writesDrawing || listsDrawings ? 45000 : 15000);
   try {
     const init = { method: request.method, headers, redirect: "manual", cache: "no-store", signal };
     if (!["GET", "HEAD"].includes(request.method) && request.body !== null) {

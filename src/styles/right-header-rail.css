@@ -1,5 +1,5 @@
 /* Desktop controls float down the right edge. Tablet/phone keep their layout. */
-@media (min-width: 1025px) {
+@media screen {
   .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail {
     display: flex !important;
     flex-direction: column;
@@ -161,7 +161,7 @@
   }
 }
 
-@media (min-width: 1025px) and (max-height: 700px) {
+@media (max-height: 700px) {
   .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail {
     overflow-y: auto !important;
     overflow-x: hidden !important;
@@ -172,7 +172,7 @@
 /* Keep the canvas identity independent from the right-side control rail.
    It remains visible when the rail is hidden. Desktop placement is aligned
    immediately after the fixed hamburger control below. */
-@media (min-width: 521px) {
+@media screen {
   .app.canvas-first-header .desktop-app-document-title-float {
     position: absolute;
     z-index: 621;
@@ -276,7 +276,7 @@
 }
 
 /* Keep inner groups frameless so the rail has one continuous outer surface. */
-@media (min-width: 1025px) {
+@media screen {
   .app.canvas-first-header .desktop-app-header-right-rail > .desktop-app-header-island {
     padding: 2px 0;
     border: 0 !important;
@@ -291,7 +291,7 @@
 
 /* Flatten the header's legacy horizontal groups into one vertical control rail.
    Every interactive control gets the same 36px slot and shared centerline. */
-@media (min-width: 1025px) {
+@media screen {
   .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail {
     display: flex !important;
     flex-direction: column !important;
@@ -450,14 +450,14 @@
 }
 
 /* Scroll from the first control when the complete rail cannot fit vertically. */
-@media (min-width: 1025px) and (max-height: 700px) {
+@media (max-height: 700px) {
   .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail {
     justify-content: flex-start !important;
   }
 }
 
 /* Share geometry so title, login and rail stay aligned across auth states. */
-@media (min-width: 1025px) {
+@media screen {
   .app.canvas-first-header {
     --header-rail-width: 72px;
     --header-rail-right: calc(18px + var(--safe-right, 0px));
@@ -504,7 +504,7 @@
    drawer by changing their own z-index, so lift the rail context while AI is
    open. Pages mode gives the drawer a higher canvas layer and needs a matching
    rail layer above it. */
-@media (min-width: 1025px) {
+@media screen {
   .app.canvas-first-header.ai-ask-open .desktop-app-header.desktop-app-header-right-rail {
     z-index: 1201 !important;
   }
@@ -519,7 +519,7 @@
 
 /* Keep the application menu accessible at the top-left, independent of the
    right-side floating header rail and its hide/reveal behaviour. */
-@media (min-width: 1025px) {
+@media screen {
   .app.canvas-first-header .desktop-app-menu-trigger-floating {
     position: fixed !important;
     top: calc(14px + var(--safe-top, 0px)) !important;
@@ -576,7 +576,7 @@
 
 
 /* Integrate local download/save controls into the canvas title container. */
-@media (min-width: 521px) {
+@media screen {
   .app.canvas-first-header .desktop-app-document-title-float {
     max-width: min(460px, calc(100vw - 180px));
     gap: 8px;
@@ -614,7 +614,7 @@
 
 
 /* Keep Saved Files save integrated at the right edge of the canvas title. */
-@media (min-width: 521px) {
+@media screen {
   .app.canvas-first-header .desktop-app-document-title-float {
     max-width: min(500px, calc(100vw - 180px));
     gap: 8px;
@@ -639,7 +639,7 @@
 
 
 /* Keep the complete canvas-title group beside the hamburger control. */
-@media (min-width: 1025px) {
+@media screen {
   .app.canvas-first-header .desktop-app-document-title-float {
     left: calc(14px + var(--safe-left, 0px) + 40px + 10px);
     right: auto;
@@ -668,7 +668,7 @@
 
 
 /* Keep the right rail top-anchored while centering each control horizontally. */
-@media (min-width: 1025px) {
+@media screen {
   .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail {
     top: var(--header-top, calc(18px + var(--safe-top, 0px))) !important;
     bottom: auto !important;
@@ -679,7 +679,7 @@
 
 /* Desktop rail reveal is a compact top-right dropdown control. The rail
    opens downward from this anchor and collapses five seconds after hover ends. */
-@media (min-width: 1025px) {
+@media screen {
   .app.canvas-first-header .desktop-app-header-reveal-handle {
     display: inline-flex !important;
     position: fixed;
@@ -722,7 +722,7 @@
 
 /* Refine the collapsed rail trigger so it feels native to the compact
    Sketchizi header controls rather than like a separate floating widget. */
-@media (min-width: 1025px) {
+@media screen {
   .app.canvas-first-header .desktop-app-header-reveal-handle {
     width: 32px;
     height: 32px;
@@ -781,7 +781,7 @@
 
 /* Slim the desktop right-side header rail: lighter frame, tighter spacing,
    and smaller control targets without changing control order or behavior. */
-@media (min-width: 1025px) {
+@media screen {
   .app.canvas-first-header {
     --header-rail-width: 64px;
   }
@@ -830,7 +830,7 @@
 
 
 /* Further tighten the outer rail container itself around its 32px controls. */
-@media (min-width: 1025px) {
+@media screen {
   .app.canvas-first-header {
     --header-rail-width: 48px;
   }
@@ -852,7 +852,7 @@
 
 /* Keep the header icons at their original 36px control size. Remove container
    padding and excess gaps instead of shrinking the controls themselves. */
-@media (min-width: 1025px) {
+@media screen {
   .app.canvas-first-header {
     --header-rail-width: 40px;
   }
@@ -892,7 +892,7 @@
 
 
 /* Match the Sliders trigger's full control bounds to the shared 40px top row. */
-@media (min-width: 1025px) {
+@media screen {
   .app.canvas-first-header .desktop-app-header-reveal-handle {
     top: var(--header-top, calc(18px + var(--safe-top, 0px))) !important;
     right: var(--header-rail-right, calc(18px + var(--safe-right, 0px))) !important;
@@ -911,7 +911,7 @@
 
 
 /* Global appearance control sits immediately left of the right-rail header toggle. */
-@media (min-width: 1025px) {
+@media screen {
   .app.canvas-first-header .desktop-app-global-theme-control {
     position: fixed;
     top: var(--header-top, calc(18px + var(--safe-top, 0px)));
@@ -929,7 +929,7 @@
 /* AI Ask is a canvas-level control, paired with the global Appearance control.
    It is deliberately outside the auto-hiding rail so opening the AI drawer
    never relocates either canvas control into the drawer. */
-@media (min-width: 1025px) {
+@media screen {
   .app.canvas-first-header .desktop-app-global-ai-control {
     position: fixed;
     top: var(--header-top, calc(18px + var(--safe-top, 0px)));
@@ -950,49 +950,6 @@
     border-radius: 8px;
   }
 }
-@media (max-width: 1024px) {
-  .app.canvas-first-header .desktop-app-global-ai-control {
-    position: fixed;
-    top: calc(12px + var(--safe-top, 0px));
-    right: calc(12px + var(--safe-right, 0px));
-    z-index: 1303;
-  }
-
-  .app.canvas-first-header .desktop-app-global-theme-control {
-    position: fixed;
-    top: calc(12px + var(--safe-top, 0px));
-    right: calc(58px + var(--safe-right, 0px));
-    z-index: 1302;
-  }
-}
-
-@media (min-width: 521px) and (max-width: 1024px) {
-  .app.canvas-first-header .desktop-app-header-right-rail {
-    top: calc(58px + var(--safe-top, 0px));
-  }
-
-  .app.canvas-first-header .desktop-app-header-right-rail .auth-control-root {
-    position: relative;
-    inset: auto;
-    pointer-events: auto;
-  }
-
-  .app.canvas-first-header .desktop-app-header-right-rail .auth-account-menu {
-    left: 0;
-    right: auto;
-  }
-}
-
-@media (max-width: 520px) {
-  .app.canvas-first-header .desktop-app-global-ai-control {
-    right: calc(56px + var(--safe-right, 0px));
-  }
-
-  .app.canvas-first-header .desktop-app-global-theme-control {
-    right: calc(102px + var(--safe-right, 0px));
-  }
-}
-
 /* Shared rectangular geometry for the canvas shell and its floating controls. */
 .app.canvas-first-header .desktop-app-global-theme-control .theme-toggle,
 .app.canvas-first-header .desktop-app-workspace-button,
@@ -1006,7 +963,7 @@
 }
 
 /* The canvas rail follows the drawer edge as the drawer is resized. */
-@media (min-width: 1025px) {
+@media screen {
   .app.canvas-first-header.ai-ask-open {
     --header-rail-right: calc(var(--ai-ask-panel-right) + var(--ai-ask-panel-width) + 10px);
   }
@@ -1033,7 +990,7 @@
   }
 }
 
-@media (min-width: 1025px) {
+@media screen {
   .app.canvas-first-header:has(.desktop-app-header:not(.is-hidden), .desktop-app-header.is-hidden)
     .desktop-context-region .desktop-validation-host {
     padding-top: calc(var(--header-top) + 2 * (var(--header-top-control-height) + var(--header-control-gap)));
@@ -1060,7 +1017,7 @@
 
 
 /* Canvas tab mockup: a clean navigation row with its own context toolbar below. */
-@media (min-width: 521px) {
+@media screen {
   .app.canvas-first-header .desktop-app-canvas-tabs-topbar {
     top: calc(18px + var(--safe-top, 0px));
     left: calc(14px + var(--safe-left, 0px) + 40px + 10px);
@@ -1179,7 +1136,7 @@
 
 /* Option 2 removes the persistent second toolbar; actions live in the active-tab popover. */
 .app.canvas-first-header .desktop-app-canvas-context-toolbar { display: none !important; }
-@media (min-width: 521px) {
+@media screen {
   .app.canvas-first-header .desktop-app-canvas-tabs-topbar {
     max-width: min(820px, calc(100vw - 180px - var(--safe-left, 0px) - var(--safe-right, 0px)));
   }

@@ -154,6 +154,8 @@ html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .
 .sketchizi-tool-sidebar-badge:disabled { opacity: .38; cursor: not-allowed; }
 .sketchizi-tool-sidebar-badge::before { content: ""; position: absolute; inset: -6px; }
 @media (pointer: coarse) { .sketchizi-tool-sidebar-badge::before { inset: -8px; } }
+/* styles.css gives every button a 40px minimum on touch; on the option badges that covered the tools they belong to. */
+.app .sketchizi-tool-sidebar .sketchizi-tool-sidebar-badge.sketchizi-tool-sidebar-badge { min-width: 0; min-height: 0; }
 
 /* Horizontal sub-tool flyout. */
 .sketchizi-tool-sidebar-list > .tool-slot > .sub-dock[data-orientation="horizontal"] {

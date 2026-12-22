@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { placeContextualDock } from "./contextualDockPlacement.js";
 import { CaptureUpdateAction, Excalidraw } from "@excalidraw/excalidraw";
 import ShortcutHelp from "../../ShortcutHelp";
 import ToolOptionsDockBase from "./ToolOptionsDock";
@@ -806,22 +807,23 @@ export default function SketchiziCanvas({
     const root = canvasRootRef.current;
     if (!root) return undefined;
     let frame = 0;
-    const placeContextualDock = () => {
+    const positionContextualDock = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const dock = root.querySelector(".sketchizi-tool-options-dock");
         if (!dock) return;
         const canvasRect = root.getBoundingClientRect();
         const dockRect = dock.getBoundingClientRect();
-        const maxWidth = Math.max(0, canvasRect.width - 16);
-        const left = canvasRect.left + (canvasRect.width - Math.min(dockRect.width, maxWidth)) / 2;
         // In the installed PWA the canvas box can extend below the visible viewport (OS taskbar / title-bar overlay),
         // so never anchor the dock lower than the real viewport bottom.
         const viewportBottom = window.visualViewport
           ? window.visualViewport.offsetTop + window.visualViewport.height
           : window.innerHeight;
         const anchorBottom = Math.min(canvasRect.bottom, viewportBottom || canvasRect.bottom);
-        const top = Math.max(canvasRect.top + 8, anchorBottom - dockRect.height - 16);
+        const { left, top, maxWidth } = placeContextualDock({
+          canvasLeft: canvasRect.left, canvasTop: canvasRect.top, canvasWidth: canvasRect.width, bottom: anchorBottom,
+          contentWidth: Math.max(dockRect.width, dock.scrollWidth), dockHeight: dockRect.height,
+        });
         dock.style.setProperty("position", "fixed", "important");
         dock.style.setProperty("left", `${left}px`, "important");
         dock.style.setProperty("top", `${top}px`, "important");
@@ -834,20 +836,20 @@ export default function SketchiziCanvas({
     };
     // Overlays that follow a dragged element mutate the DOM every frame; re-measuring the dock for each of those
     // forces a layout per frame, so placement waits until the gesture settles.
-    const observer = new MutationObserver(() => { if (!gestureActiveRef.current) placeContextualDock(); });
+    const observer = new MutationObserver(() => { if (!gestureActiveRef.current) positionContextualDock(); });
     observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
     const resizeObserver = typeof ResizeObserver !== "undefined"
-      ? new ResizeObserver(placeContextualDock)
+      ? new ResizeObserver(positionContextualDock)
       : null;
     resizeObserver?.observe(root);
-    window.addEventListener("resize", placeContextualDock);
-    window.addEventListener("scroll", placeContextualDock, true);
-    placeContextualDock();
+    window.addEventListener("resize", positionContextualDock);
+    window.addEventListener("scroll", positionContextualDock, true);
+    positionContextualDock();
     return () => {
       observer.disconnect();
       resizeObserver?.disconnect();
-      window.removeEventListener("resize", placeContextualDock);
-      window.removeEventListener("scroll", placeContextualDock, true);
+      window.removeEventListener("resize", positionContextualDock);
+      window.removeEventListener("scroll", positionContextualDock, true);
       cancelAnimationFrame(frame);
       const dock = root.querySelector(".sketchizi-tool-options-dock");
       if (dock) ["position", "left", "top", "right", "bottom", "transform", "z-index", "max-width"].forEach((property) => dock.style.removeProperty(property));

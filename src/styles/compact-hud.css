@@ -48,7 +48,7 @@
 /* ------------------------------------------------------------------ *
  * 1. Shared row tokens (feed the legacy rules that already read them)
  * ------------------------------------------------------------------ */
-@media (min-width: 1025px) {
+@media screen {
   .app.canvas-first-header.sk-compact-hud {
     --top-control-size: var(--ch-pill-h);
     --top-row-height: var(--ch-pill-h);
@@ -68,7 +68,7 @@
 /* ------------------------------------------------------------------ *
  * 2. Top-left: Menu, active chapter tab, "+"
  * ------------------------------------------------------------------ */
-@media (min-width: 1025px) {
+@media screen {
   .app.canvas-first-header.sk-compact-hud .desktop-app-menu-trigger-floating {
     top: var(--header-top) !important;
     left: calc(var(--ch-edge) + var(--safe-left, 0px)) !important;
@@ -116,7 +116,7 @@
 /* ------------------------------------------------------------------ *
  * 3. Top-right: Edited, zoom, theme, Workspace, AI, settings
  * ------------------------------------------------------------------ */
-@media (min-width: 1025px) {
+@media screen {
   /* The dock owns the top-right corner; the pill row sits immediately to its left. */
   .app.canvas-first-header.sk-compact-hud .desktop-app-top-controls {
     top: var(--header-top);
@@ -154,7 +154,7 @@
 
 /* Narrow laptops: "Edited 6m ago" -> calendar icon + "6m". The full text stays
    in the button's tooltip / aria-label and in the click popover. */
-@media (min-width: 1025px) and (max-width: 1279px) {
+@media (max-width: 1279px) {
   .app.canvas-first-header.sk-compact-hud {
     --ch-right-cluster: 250px;
   }
@@ -176,7 +176,7 @@
  * ------------------------------------------------------------------ */
 .desktop-app-rail-toggle { display: none; }
 
-@media (min-width: 1025px) {
+@media screen {
   .app.canvas-first-header.sk-compact-hud .desktop-app-header.desktop-app-header-right-rail {
     top: var(--header-top) !important;
     right: var(--header-rail-right) !important;
@@ -370,7 +370,7 @@
 /* ------------------------------------------------------------------ *
  * 5. Bottom-left tool dock: 44 x 60 capsule trigger, expands on hover/click
  * ------------------------------------------------------------------ */
-@media (min-width: 1025px) {
+@media screen {
   .app.canvas-first-header.sk-compact-hud .sketchizi-tool-sidebar {
     left: calc(var(--ch-edge) + var(--safe-left, 0px)) !important;
     bottom: calc(var(--ch-edge) + var(--safe-bottom, 0px)) !important;
@@ -387,7 +387,7 @@
 /* ------------------------------------------------------------------ *
  * 6. Bottom-right: Map + Zen pills
  * ------------------------------------------------------------------ */
-@media (min-width: 1025px) {
+@media screen {
   .app.canvas-first-header.sk-compact-hud .sk-hud-dock {
     right: calc(var(--ch-edge) + var(--safe-right, 0px)) !important;
     bottom: calc(var(--ch-edge) + var(--safe-bottom, 0px)) !important;
@@ -474,7 +474,7 @@ html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-co
  * ------------------------------------------------------------------ */
 .desktop-app-workspace-trigger { display: none; }
 
-@media (min-width: 1025px) and (display-mode: browser) {
+@media (display-mode: browser) {
   .app.canvas-first-header.sk-compact-hud .desktop-app-workspace-trigger {
     position: fixed;
     z-index: 10060;
@@ -557,7 +557,7 @@ html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-co
 
 /* Browser tab: the collapsed rail (avatar + toggle) lies flat in the top row instead of hanging below it.
    The installed app has its own title bar layout (window-controls-overlay.css). */
-@media (min-width: 1025px) and (display-mode: browser) {
+@media (display-mode: browser) {
   .app.canvas-first-header.sk-compact-hud:has(.desktop-app-header-right-rail.is-rail-collapsed) {
     --ch-rail-w: 72px;
     --header-rail-width: 72px;

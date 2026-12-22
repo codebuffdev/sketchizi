@@ -28,3 +28,7 @@
 .app .minimap { pointer-events: auto; }
 .app .sk-hud-dock { pointer-events: none; }
 .app .sk-hud-dock > * { pointer-events: auto; }
+
+/* The menu drawer lives in Excalidraw's own UI layer (z-index 4), below everything the app draws over the canvas
+   (System Design cards 30, code/Markdown boxes, frames, the Map). While the menu is open that layer goes on top. */
+.app.native-menu-open .excalidraw .layer-ui__wrapper { z-index: 10055; }

@@ -146,7 +146,7 @@ test("desktop header uses a frameless transparent surface", async () => {
   const frameless = css.slice(css.indexOf("/* Frameless header treatment"));
   assert.match(frameless, /\.app \.desktop-app-header\s*\{[\s\S]*?background: transparent !important/);
   assert.match(frameless, /box-shadow: none !important/);
-  assert.match(frameless, /@media \(min-width: 1025px\)/);
+  assert.match(frameless, /@media screen \{/, "the same header at every width");
 });
 
 

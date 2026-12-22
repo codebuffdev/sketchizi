@@ -26,14 +26,14 @@ test("a pinned tab keeps its pin inline so the pinned state is visible at rest",
 });
 
 test("where hover exists the container floats and takes no layout space", () => {
-  const hover = css.slice(css.indexOf("@media (hover: hover) {"));
+  const hover = css.slice(css.indexOf("@media (hover: hover), (max-width: 1279.98px) {"));
   assert.match(hover, /> \.canvas-tab-actions \{[^}]*position: absolute;[^}]*top: calc\(100% \+ 6px\);/s);
   assert.match(hover, /visibility: hidden;/);
-  assert.match(css, /\.canvas-tab-item\.is-active > \.canvas-tab-actions \{ display: contents; \}/, "touch keeps the old inline layout");
+  assert.match(css, /\.canvas-tab-item\.is-active > \.canvas-tab-actions \{ display: contents; \}/, "wide touch screens keep the old inline layout");
 });
 
 test("nothing on hover or focus may change the active tab's own width", () => {
-  const hover = css.slice(css.indexOf("@media (hover: hover) {"));
+  const hover = css.slice(css.indexOf("@media (hover: hover), (max-width: 1279.98px) {"));
   assert.match(hover, /> \.canvas-tab-cluster-divider \{ display: none !important; \}/);
   // the strip opens on hover, keyboard focus or an open popover, never by growing the tab
   assert.match(hover, /:hover,\s*:focus-visible,\s*:has\(:focus-visible\),/);

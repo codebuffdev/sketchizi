@@ -613,7 +613,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
           if (suppressClickRef.current) return; // this click is the tail of a reorder drag
           selectTab(tab.id);
         }}
-        onDoubleClick={() => { if (!tab.isTodoTab) { setOverflowOpen(false); setActiveMenuOpen(true); onRename?.(tab.id); } }}
+        onDoubleClick={() => { if (!tab.isTodoTab) { setOverflowOpen(false); setActiveMenuOpen(false); onRename?.(tab.id); } }}
         disabled={disabled}
       >
         {tab.isTodoTab ? <TodoGlyph /> : <WorkspaceModeIcon mode={tab.type === "page" ? "pages" : tab.type || "canvas"} className={`canvas-tab-icon canvas-tab-icon--${tab.type === "page" ? "pages" : tab.type || "canvas"}`} />}

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { setDashboardOpen } from "./dashboardOpenState.js";
 import { createPortal } from "react-dom";
-import { workspaceClient, writeWorkspaceCache } from "./workspaceClient.js";
+import { readWorkspaceCache, workspaceClient, writeWorkspaceCache } from "./workspaceClient.js";
+import { cleanProjectName, describeProjectLoadError, isProjectNameTaken, projectDeleteSummary, runLimited } from "./projectActions.js";
 import { isStaleStorageError } from "./diagramOwnership.js";
 import { useStorageTarget } from "../../services/storage/useStorageTarget.js";
 import { getCustomBackendConfig } from "../../services/storage/storageTargets.js";
@@ -162,7 +163,7 @@ function InlineName({ value, label, onCommit, onCancel }) {
 }
 
 function ChapterItem({ chapter, owner, variant, showOwner, isCurrent, renaming, confirming, busy, downloading, onOpen, onStartRename, onCommitRename, onCancelRename, onDownload, onDuplicate, onAskDelete, onCancelDelete, onConfirmDelete }) {
-  const doc = useChapterDocument(chapter, true);
+  const doc = useChapterDocument(chapter, !chapter.fromCache); // the fresh list brings its documents along, so do not fetch them twice
   const bytes = getDiagramBytes(chapter, readSizeCache()) ?? computeDocumentBytes(doc);
   const markdownText = doc ? readMarkdownText(doc) : null; // null for a canvas chapter
   const nodes = doc ? countNodes(doc) : null;
@@ -220,7 +221,8 @@ function ChapterItem({ chapter, owner, variant, showOwner, isCurrent, renaming, 
   );
 }
 
-const normalizeSlug = (value) => String(value || "").trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/-+/g, "-").replace(/^[-.]+|[-.]+$/g, "");
+/** One request per project, but only a few at a time: each reply can carry every image in the project. */
+const MAX_PARALLEL_PROJECTS = 3;
 
 /**
  * Full-screen Dashboard: the single place to browse projects and chapters, for Custom Postgres (dev) and Cloud storage alike.
@@ -248,7 +250,13 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
   const [projectForm, setProjectForm] = useState(false);
   const [slugDraft, setSlugDraft] = useState("");
   const [descDraft, setDescDraft] = useState("");
-  const [renamingProject, setRenamingProject] = useState(false);
+  // Which project name is being edited, and where the field is shown: { id, place: "header" | "sidebar" } or null.
+  const [renamingProject, setRenamingProjectState] = useState(null);
+  const renamingProjectRef = useRef(null);
+  const setRenamingProject = useCallback((next) => { renamingProjectRef.current = next; setRenamingProjectState(next); }, []);
+  const [confirmProjectId, setConfirmProjectId] = useState("");
+  const [loadErrors, setLoadErrors] = useState({}); // { [projectId]: message } for projects whose files could not be listed
+  const [retryingId, setRetryingId] = useState("");
   const [renamingChapter, setRenamingChapter] = useState("");
   const renamingChapterRef = useRef("");
   const [confirmId, setConfirmId] = useState("");
@@ -279,7 +287,7 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
   useEffect(() => {
     if (!open) return undefined;
     let cancelled = false;
-    setLoading(true); setError(""); setProjects([]); setChaptersByProject({});
+    setLoading(true); setError(""); setProjects([]); setChaptersByProject({}); setLoadErrors({});
     (async () => {
       try {
         const result = await workspaceClient.listProjects();
@@ -290,13 +298,27 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
         setActiveId((current) => rows.find((p) => p.id === activeProjectId)?.id || rows.find((p) => p.id === current)?.id || rows[0]?.id || "");
         setLoading(false);
         workspaceClient.getLimits().then((value) => { if (!cancelled) setLimits(value || {}); }).catch(() => {});
-        await Promise.allSettled(rows.map(async (row) => {
-          const rowsForProject = readDiagramRows(await workspaceClient.listDiagrams(row.id));
+        // The last known list is shown while (or if) the real one cannot be loaded.
+        const cached = readWorkspaceCache().chapters;
+        const seeded = {};
+        for (const row of rows) if (Array.isArray(cached[row.id])) seeded[row.id] = resolveChapterSequence(cached[row.id], readChapterLayout(row.id)).map((chapter) => ({ ...chapter, fromCache: true }));
+        setChaptersByProject(seeded);
+        // The project on screen first, then the rest.
+        const firstId = rows.find((p) => p.id === activeProjectId)?.id || rows[0]?.id;
+        const ordered = [...rows].sort((a, b) => Number(b.id === firstId) - Number(a.id === firstId));
+        await runLimited(ordered, MAX_PARALLEL_PROJECTS, async (row) => {
           if (cancelled) return;
-          const resolved = resolveChapterSequence(rowsForProject, readChapterLayout(row.id));
-          setChaptersByProject((current) => ({ ...current, [row.id]: resolved }));
-          writeWorkspaceCache({ chapters: { [row.id]: rowsForProject } });
-        }));
+          try {
+            const rowsForProject = readDiagramRows(await workspaceClient.listDiagrams(row.id));
+            if (cancelled) return;
+            const resolved = resolveChapterSequence(rowsForProject, readChapterLayout(row.id));
+            setChaptersByProject((current) => ({ ...current, [row.id]: resolved }));
+            writeWorkspaceCache({ chapters: { [row.id]: rowsForProject } });
+          } catch (reason) {
+            // Never let a failed request look like an empty project.
+            if (!cancelled && !isStaleStorageError(reason)) setLoadErrors((current) => ({ ...current, [row.id]: describeProjectLoadError(reason) }));
+          }
+        });
       } catch (reason) {
         if (cancelled || isStaleStorageError(reason)) return;
         setError(reason?.message || (isPostgres ? "Could not load projects from Postgres." : "Could not load your projects."));
@@ -308,8 +330,8 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
   }, [open, storageEpoch]);
 
   useEffect(() => {
-    if (!open) { setQuery(""); setProjectForm(false); setRenamingProject(false); setRenamingChapter(""); renamingChapterRef.current = ""; setConfirmId(""); }
-  }, [open]);
+    if (!open) { setQuery(""); setProjectForm(false); setRenamingProject(null); setRenamingChapter(""); renamingChapterRef.current = ""; setConfirmId(""); setConfirmProjectId(""); }
+  }, [open, setRenamingProject]);
 
   // Tell the canvas the dashboard is covering it so the floating primary dock unmounts.
   useEffect(() => {
@@ -375,7 +397,10 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
     if (!open) return undefined;
     const onKeyDown = (event) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
+      // This listener runs before the name field's own handler, so leave its Escape alone: it cancels the rename.
+      if (event.target instanceof Element && event.target.closest(".pgw-inline-edit")) return;
       event.preventDefault(); event.stopPropagation();
+      if (confirmProjectId) { setConfirmProjectId(""); return; }
       if (confirmId) { setConfirmId(""); return; }
       if (projectForm) { setProjectForm(false); return; }
       if (queryRef.current) { setQuery(""); return; }
@@ -383,7 +408,7 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
     };
     document.addEventListener("keydown", onKeyDown, true);
     return () => document.removeEventListener("keydown", onKeyDown, true);
-  }, [open, onClose, confirmId, projectForm]);
+  }, [open, onClose, confirmId, confirmProjectId, projectForm]);
 
   const active = projects.find((p) => p.id === activeId) || null;
   const chapters = chaptersByProject[activeId] || [];
@@ -397,6 +422,11 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
   const totalBytes = sumBytes(allChapters.map(bytesOf));
   const volumePct = Math.max(3, Math.min(100, ((totalBytes || 0) / VOLUME_REFERENCE_BYTES) * 100));
   const lastSync = latestActivity(chapters);
+  const confirmProject = projects.find((p) => p.id === confirmProjectId) || null;
+  const activeLoadError = active ? loadErrors[active.id] : "";
+  const activeListed = Array.isArray(chaptersByProject[activeId]);
+  const failedProjects = projects.filter((p) => loadErrors[p.id]);
+  const startProjectRename = (project, place) => { setActiveId(project.id); setQuery(""); setRenamingProject({ id: project.id, place }); };
   const activeChapterLabel = (() => {
     const found = allChapters.find((chapter) => chapter.id === activeChapterId);
     return found ? formatChapterLabel(found.chapterNumber) : "";
@@ -423,9 +453,9 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
 
   const createProject = (event) => {
     event.preventDefault();
-    const name = normalizeSlug(slugDraft);
+    const name = cleanProjectName(slugDraft);
     if (!name) return;
-    if (projects.some((p) => String(p.name).toLowerCase() === name)) { setError(`A project named "${name}" already exists.`); return; }
+    if (isProjectNameTaken(projects, name)) { setError(`A project named "${name}" already exists.`); return; }
     run(async () => {
       const created = await workspaceClient.createProject({ name, description: descDraft.trim() });
       const next = [created, ...projects].filter((row) => row?.id);
@@ -436,16 +466,48 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
     }, "Could not create project.");
   };
 
-  const commitProjectRename = (raw) => {
-    setRenamingProject(false);
-    const name = normalizeSlug(raw);
-    if (!active || !name || name === active.name) return;
-    if (projects.some((p) => p.id !== active.id && String(p.name).toLowerCase() === name)) { setError(`A project named "${name}" already exists.`); return; }
+  const commitProjectRename = (project, raw) => {
+    // Enter commits and unmounts the field, which can also fire its blur: only the first one counts.
+    if (renamingProjectRef.current?.id !== project.id) return;
+    setRenamingProject(null);
+    const name = cleanProjectName(raw);
+    if (!name || name === project.name) return;
+    if (isProjectNameTaken(projects, name, project.id)) { setError(`A project named "${name}" already exists.`); return; }
     run(async () => {
-      await workspaceClient.updateProject(active.id, { name, description: active.description || "" });
-      setProjects((rows) => rows.map((p) => (p.id === active.id ? { ...p, name } : p)));
-      showToast(`Renamed workspace to ${name}`);
-    }, "Could not rename workspace project.");
+      await workspaceClient.updateProject(project.id, { name, description: project.description || "" });
+      const next = projects.map((p) => (p.id === project.id ? { ...p, name } : p));
+      setProjects(next); writeWorkspaceCache({ projects: next });
+      showToast(`Renamed project to "${name}"`);
+    }, "Could not rename this project.");
+  };
+
+  const deleteProject = (project) => run(async () => {
+    try {
+      await workspaceClient.deleteProject(project.id);
+    } catch (reason) {
+      if (reason?.status !== 404) { setConfirmProjectId(""); throw reason; } // 404: already deleted elsewhere, so just drop it here
+    }
+    setConfirmProjectId("");
+    const index = projects.findIndex((p) => p.id === project.id);
+    const next = projects.filter((p) => p.id !== project.id);
+    setProjects(next);
+    setChaptersByProject((current) => { const { [project.id]: _removed, ...rest } = current; return rest; });
+    setLoadErrors((current) => { const { [project.id]: _removed, ...rest } = current; return rest; });
+    writeWorkspaceCache({ projects: next, chapters: { [project.id]: [] } });
+    if (activeId === project.id) setActiveId((next[index] || next[index - 1])?.id || "");
+    workspaceClient.getLimits().then((value) => setLimits(value || {})).catch(() => {});
+    showToast(`Deleted project "${project.name}"`);
+  }, "Could not delete this project.");
+
+  const retryProject = async (projectId) => {
+    if (retryingId) return;
+    setRetryingId(projectId);
+    try {
+      await loadChapters(projectId);
+      setLoadErrors((current) => { const { [projectId]: _removed, ...rest } = current; return rest; });
+    } catch (reason) {
+      if (!isStaleStorageError(reason)) setLoadErrors((current) => ({ ...current, [projectId]: describeProjectLoadError(reason) }));
+    } finally { setRetryingId(""); }
   };
 
   const assertCapacity = async () => {
@@ -591,19 +653,31 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
               </div>
               {projectForm && (
                 <form className="pgw-project-form" onSubmit={createProject}>
-                  <input autoFocus maxLength={120} value={slugDraft} onChange={(event) => setSlugDraft(event.target.value)} placeholder="project-slug" aria-label="Project slug" />
+                  <input autoFocus maxLength={120} value={slugDraft} onChange={(event) => setSlugDraft(event.target.value)} placeholder="Project name" aria-label="Project name" />
                   <input maxLength={240} value={descDraft} onChange={(event) => setDescDraft(event.target.value)} placeholder="Description (optional)" aria-label="Project description" />
-                  <div><button type="button" onClick={() => setProjectForm(false)}>Cancel</button><button type="submit" className="is-primary" disabled={busy || !normalizeSlug(slugDraft)}>Create</button></div>
+                  <div><button type="button" onClick={() => setProjectForm(false)}>Cancel</button><button type="submit" className="is-primary" disabled={busy || !cleanProjectName(slugDraft)}>Create</button></div>
                 </form>
               )}
               <ul className="pgw-projects">
                 {projects.map((project) => (
-                  <li key={project.id}>
-                    <button type="button" className={`pgw-project${project.id === activeId && !searching ? " is-selected" : ""}`} onClick={() => { setActiveId(project.id); setQuery(""); setRenamingProject(false); }} title={project.name}>
-                      <i className={project.id === activeProjectId ? "is-open" : ""} aria-hidden="true" />
-                      <span>{project.name}</span>
-                      <em>{countFor(project)}</em>
-                    </button>
+                  <li key={project.id} className="pgw-project-row">
+                    {renamingProject?.id === project.id && renamingProject.place === "sidebar" ? (
+                      <InlineName value={project.name} label="Project name" onCommit={(value) => commitProjectRename(project, value)} onCancel={() => setRenamingProject(null)} />
+                    ) : (
+                      <>
+                        <button type="button" className={`pgw-project${project.id === activeId && !searching ? " is-selected" : ""}`} onClick={() => { setActiveId(project.id); setQuery(""); setRenamingProject(null); }} onDoubleClick={() => { if (!busy) startProjectRename(project, "sidebar"); }} title={project.name}>
+                          <i className={project.id === activeProjectId ? "is-open" : ""} aria-hidden="true" />
+                          <span>{project.name}</span>
+                          {loadErrors[project.id]
+                            ? <em className="is-warning" title={`Files not loaded. ${loadErrors[project.id]}`} aria-label="Files not loaded">!</em>
+                            : <em>{countFor(project)}</em>}
+                        </button>
+                        <span className="pgw-project-actions">
+                          <button type="button" disabled={busy} onClick={() => startProjectRename(project, "sidebar")} aria-label={`Rename project ${project.name}`} title="Rename project"><PencilIcon /></button>
+                          <button type="button" className="is-danger" disabled={busy} onClick={() => setConfirmProjectId(project.id)} aria-label={`Delete project ${project.name}`} title="Delete project"><TrashIcon /></button>
+                        </span>
+                      </>
+                    )}
                   </li>
                 ))}
                 {!projects.length && !loading && <li className="pgw-muted">No projects yet.</li>}
@@ -671,31 +745,56 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
               <>
                 <header className="pgw-header">
                   <div className="pgw-title-row">
-                    {renamingProject && active
-                      ? <InlineName value={active.name} label="Workspace project name" onCommit={commitProjectRename} onCancel={() => setRenamingProject(false)} />
+                    {active && renamingProject?.id === active.id && renamingProject.place === "header"
+                      ? <InlineName value={active.name} label="Workspace project name" onCommit={(value) => commitProjectRename(active, value)} onCancel={() => setRenamingProject(null)} />
                       : <h1 title={active?.name}>{active?.name}</h1>}
-                    {!renamingProject && active && <button type="button" className="pgw-mini-icon" onClick={() => setRenamingProject(true)} aria-label="Rename workspace project" title="Rename workspace project"><PencilIcon /></button>}
-                    <span className="pgw-synced"><CheckIcon /> Synced</span>
+                    {!renamingProject && active && <button type="button" className="pgw-mini-icon" disabled={busy} onClick={() => startProjectRename(active, "header")} aria-label="Rename workspace project" title="Rename workspace project"><PencilIcon /></button>}
+                    {!renamingProject && active && <button type="button" className="pgw-mini-icon is-danger" disabled={busy} onClick={() => setConfirmProjectId(active.id)} aria-label="Delete workspace project" title="Delete workspace project"><TrashIcon /></button>}
+                    {!activeLoadError && <span className="pgw-synced"><CheckIcon /> Synced</span>}
                   </div>
                   <p>{active?.description || (isPostgres ? "Chapters stored in your Postgres database." : "Chapters stored in your Saved Files.")}</p>
                   <div className="pgw-kpis">
-                    <div><small>Chapters</small><b className="pgw-mono">{searching ? hits.length : chapters.length}</b></div>
+                    <div><small>Chapters</small><b className="pgw-mono">{searching ? hits.length : active ? countFor(active) : 0}</b></div>
                     <div><small>Project Size</small><b className="pgw-mono">{projectBytes === null ? "—" : formatBytes(projectBytes)}</b></div>
                     <div><small>Last Sync</small><b>{formatRelativeTime(lastSync)}</b></div>
                   </div>
                 </header>
 
+                {searching && failedProjects.length > 0 && <p className="pgw-muted pgw-pad-x">Not searched, because their files could not be loaded: {failedProjects.map((p) => p.name).join(", ")}.</p>}
+                {!searching && activeLoadError && (
+                  <div className="pgw-load-error" role="alert">
+                    <span><b>{activeListed ? "Showing the last list saved on this device." : "The files in this project could not be loaded."}</b> {activeLoadError} Your files are still stored.</span>
+                    <button type="button" className="pgw-btn" onClick={() => retryProject(active.id)} disabled={Boolean(retryingId)}>{retryingId === active.id ? "Loading…" : "Try again"}</button>
+                  </div>
+                )}
                 {searching && <p className="pgw-muted pgw-pad-x">{hits.length} match{hits.length === 1 ? "" : "es"} across all projects</p>}
                 {visible.length ? (
                   <div className={gridClass}>
                     {visible.map(({ project, chapter }) => <ChapterItem key={chapter.id} {...itemProps(project, chapter)} />)}
                   </div>
+                ) : !searching && active && !activeListed ? (
+                  activeLoadError ? null : <p className="pgw-muted pgw-pad" role="status">Loading this project’s files…</p>
                 ) : <p className="pgw-muted pgw-pad">{searching ? "No matching chapters or projects." : "No chapters yet. Use “+ New chapter” to add CH 01."}</p>}
               </>
             )}
           </main>
         </div>
       </div>
+      {confirmProject && (
+        <div className="pgw-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setConfirmProjectId(""); }}>
+          <div className="pgw-modal" role="alertdialog" aria-modal="true" aria-labelledby="pgw-delete-title" aria-describedby="pgw-delete-text">
+            <h2 id="pgw-delete-title">Delete “{confirmProject.name}”?</h2>
+            <p id="pgw-delete-text">{projectDeleteSummary({
+              count: loadErrors[confirmProject.id] ? null : countFor(confirmProject),
+              hasOpenChapter: confirmProject.id === activeProjectId,
+            })}</p>
+            <div>
+              <button type="button" className="pgw-btn" autoFocus onClick={() => setConfirmProjectId("")} disabled={busy}>Cancel</button>
+              <button type="button" className="pgw-btn is-delete" onClick={() => deleteProject(confirmProject)} disabled={busy}>{busy ? "Deleting…" : "Delete project"}</button>
+            </div>
+          </div>
+        </div>
+      )}
       {toast && <div className="pgw-toast" role="status" aria-live="polite">{toast}</div>}
     </div>,
     document.body,

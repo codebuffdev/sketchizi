@@ -7,6 +7,8 @@ import { getOfflineLayer } from "../offline/runtime.js";
 
 const REQUEST_TIMEOUT_MS = 12000;
 const DRAWING_WRITE_TIMEOUT_MS = 75000;
+// A project's file list carries every document with its images, so a large project needs far longer than other reads.
+const PROJECT_FILES_TIMEOUT_MS = 50000;
 
 /**
  * A free Render backend can need 30-60 s to wake. The shared token request gives up after ~25 s, so a cloud
@@ -111,6 +113,11 @@ export function readWorkspaceCache(providerKey) {
   return { projects: [], chapters: {}, savedAt: 0 };
 }
 
+/** The snapshot is a file list: whole documents (with images) would overflow localStorage and lose the snapshot entirely. */
+const withoutDocuments = (chapters) => Object.fromEntries(Object.entries(chapters).map(([projectId, rows]) => [
+  projectId, Array.isArray(rows) ? rows.map(({ document: _document, ...row }) => row) : rows,
+]));
+
 /** `providerKey` pins the write to the provider the data came from (capture it BEFORE awaiting a request). */
 export function writeWorkspaceCache(patch, providerKey) {
   try {
@@ -118,7 +125,7 @@ export function writeWorkspaceCache(patch, providerKey) {
     const current = readWorkspaceCache(providerKey || resolveRemoteTarget().key);
     const next = {
       projects: patch.projects || current.projects,
-      chapters: patch.chapters ? { ...current.chapters, ...patch.chapters } : current.chapters,
+      chapters: patch.chapters ? { ...current.chapters, ...withoutDocuments(patch.chapters) } : current.chapters,
       savedAt: Date.now(),
     };
     window.localStorage.setItem(key, JSON.stringify(next));
@@ -287,7 +294,7 @@ export const workspaceClient = Object.freeze({
   getProject: (projectId) => request(`/projects/${encodeURIComponent(projectId)}`),
   updateProject: (projectId, project) => request(`/projects/${encodeURIComponent(projectId)}`, { method: "PATCH", body: project }),
   deleteProject: (projectId) => request(`/projects/${encodeURIComponent(projectId)}`, { method: "DELETE" }),
-  listDiagrams: (projectId) => request(`/projects/${encodeURIComponent(projectId)}/diagrams`),
+  listDiagrams: (projectId) => request(`/projects/${encodeURIComponent(projectId)}/diagrams`, { timeout: PROJECT_FILES_TIMEOUT_MS }),
   createDiagram: workspaceTransport.createDiagram,
   // Read-through: the last copy opened on this device (plus unsynced local edits) is served when the server is unreachable.
   getDiagram: (diagramId) => getOfflineLayer().readDiagram(diagramId, () => rawGetDiagram(diagramId)),

@@ -147,6 +147,7 @@ import "./styles/canvas-tab-stable.css"; // active tab never resizes: its contro
 import "./styles/canvas-tabs-graphite.css"; // Graphite tabs: the one visual layer for the tab strip (replaces pill/track/v2/refined/v3/unified/v4)
 import "./styles/ai-trigger-icon.css"; // icon-only AI Assistant trigger (extra-class selectors beat earlier HUD rules)
 import "./styles/compact-hud.css"; // compact laptop HUD + auto-fade (after every other HUD sheet)
+import "./styles/narrow-hud.css"; // phones / narrow windows: the compact HUD sized for touch
 import "./styles/responsive-fluid.css"; // must stay the LAST stylesheet import
 
 // Welcome screen cards. Descriptions are real text (not CSS pseudo-content) so they are readable by assistive tech.

@@ -2,7 +2,7 @@
    Desktop and tablet controls overlay the workspace instead of reserving a
    permanent row. The Excalidraw drawing toolbar remains the canvas toolbar. */
 
-@media (min-width: 521px) {
+@media screen {
   .app.canvas-first-header {
     position: relative;
   }
@@ -412,7 +412,7 @@
 
 /* The drawing dock stays bottom-centered whether the floating application
    header is shown or hidden. Header visibility must never reposition tools. */
-@media (min-width: 521px) {
+@media screen {
   .app.canvas-first-header .App-toolbar-container {
     top: auto !important;
     right: auto !important;
@@ -452,7 +452,7 @@
 
 /* Separate save/collaboration actions from canvas utilities. */
 .desktop-app-header-action-divider { display: none; }
-@media (min-width: 1025px) {
+@media screen {
   .app.canvas-first-header .desktop-app-header-action-divider {
     display: block;
     flex: 0 0 1px;
@@ -468,7 +468,7 @@
 
 /* Keep the pin control icon-only. Straight when available to pin;
    tilted with a clear active surface when the header is pinned. */
-@media (min-width: 521px) {
+@media screen {
   .app.canvas-first-header .desktop-app-header .desktop-app-header-pin-button {
     display: inline-grid !important;
     place-items: center !important;
@@ -529,7 +529,7 @@
 
 /* Header controls should look neutral while idle; only real interaction or
    the pinned state should add emphasis. */
-@media (min-width: 521px) {
+@media screen {
   .app.canvas-first-header .desktop-app-header .desktop-app-start-collaboration-button {
     border: 1px solid transparent !important;
     background: transparent !important;

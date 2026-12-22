@@ -150,9 +150,15 @@ html[data-hud-drawing="true"] .sk-frame-nav * { pointer-events: none; }
 .sk-frame-jump-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (max-width: 640px) {
-  .sk-frame-nav-name { max-width: 84px; }
-  .sk-frame-nav-action span { display: none; }
-  .sk-frame-nav-action { padding: 0 8px; }
+  .sk-frame-nav { gap: 5px; padding: 6px; max-width: calc(100vw - 16px); }
+  .sk-frame-nav .sk-frame-nav-btn { flex: none; }
+  .sk-frame-nav .sk-frame-nav-counter { flex: none; padding: 0 2px; gap: 3px; font-size: 14px; }
+  .sk-frame-nav .sk-frame-nav-picker { flex: 0 1 auto; min-width: 0; }
+  .sk-frame-nav .sk-frame-nav-current { max-width: 100%; min-width: 0; padding: 0 8px; gap: 5px; }
+  .sk-frame-nav .sk-frame-nav-current > svg:first-child, .sk-frame-nav .sk-frame-nav-divider { display: none; }
+  .sk-frame-nav .sk-frame-nav-name, .sk-frame-presenter-controls .sk-frame-nav-name { max-width: 84px; }
+  .sk-frame-nav .sk-frame-nav-action span, .sk-frame-presenter-controls .sk-frame-nav-action span { display: none; }
+  .sk-frame-nav .sk-frame-nav-action, .sk-frame-presenter-controls .sk-frame-nav-action { flex: none; padding: 0 9px; }
 }
 
 /* ---- Present: slide stage ---- */

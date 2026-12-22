@@ -156,6 +156,13 @@ html body .ska .ska-hex {
   font: 500 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center; flex: none;
 }
 
+/* Touch screens give every button a 40px box; the colours then need the row to themselves. */
+@media (pointer: coarse), (max-width: 767.98px) {
+  html body .ska .ska-bar { flex-wrap: wrap; }
+  html body .ska .ska-swatches { flex: 1 1 100%; justify-content: space-between; gap: 2px; }
+  html body .ska .ska-swatch { min-width: 0 !important; min-height: 0 !important; width: 30px; height: 30px; }
+}
+
 /* ---------- 5. Footer: borderless action rows ---------- */
 html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-community-section {
   margin: 0 !important; padding: 8px 0 0 !important; border-top: 1px solid var(--sk-hairline) !important;

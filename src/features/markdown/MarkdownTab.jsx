@@ -414,6 +414,9 @@ function CodeBlock({ block, ops, registry, theme }) {
   );
 }
 
+/** The gutter cell in front of each table row. Its number is drawn by CSS, so it never becomes part of the document. */
+const RowNumber = ({ label }) => <td className="mdb-rownum" data-row={label} aria-hidden="true" contentEditable={false} />;
+
 function TableBlock({ block, ops, registry }) {
   const width = block.header.length;
   const cell = (r, c, md, Tag) => (
@@ -429,8 +432,8 @@ function TableBlock({ block, ops, registry }) {
       <Handle block={block} ops={ops} />
       <div className="mdt-table-wrap">
         <table>
-          <thead><tr>{block.header.map((h, c) => cell(-1, c, h, "th"))}</tr></thead>
-          <tbody>{block.rows.map((row, r) => <tr key={r}>{Array.from({ length: width }, (_, c) => cell(r, c, row[c] ?? "", "td"))}</tr>)}</tbody>
+          <thead><tr><RowNumber label="#" />{block.header.map((h, c) => cell(-1, c, h, "th"))}</tr></thead>
+          <tbody>{block.rows.map((row, r) => <tr key={r}><RowNumber label={r + 1} />{Array.from({ length: width }, (_, c) => cell(r, c, row[c] ?? "", "td"))}</tr>)}</tbody>
         </table>
       </div>
       <div className="mdb-table-tools" role="toolbar" aria-label="Table tools">

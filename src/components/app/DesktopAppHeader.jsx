@@ -342,23 +342,11 @@ export default function DesktopAppHeader({
   const [availableWidth, setAvailableWidth] = useState(0);
   // The legacy header rail is no longer the default top-right UI; it stays
   // hidden (but mounted) on desktop and tablet and opens from the settings popover.
-  const [headerVisible, setHeaderVisible] = useState(() =>
-    typeof window === "undefined" || !window.matchMedia("(min-width: 521px)").matches
-  );
+  const [headerVisible, setHeaderVisible] = useState(false);
   const [headerPinned, setHeaderPinned] = useState(false);
   // Laptop/desktop: the right utility rail stays mounted and visible as a
   // compact "avatar + •••" strip, and expands on click or hover.
-  const [railDesktop, setRailDesktop] = useState(() =>
-    typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(min-width: 1025px)").matches
-  );
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return undefined;
-    const query = window.matchMedia("(min-width: 1025px)");
-    const update = () => setRailDesktop(query.matches);
-    update();
-    query.addEventListener?.("change", update);
-    return () => query.removeEventListener?.("change", update);
-  }, []);
+  const railDesktop = true;
   const headerRef = useRef(null);
   useTitlebarLayoutSync(headerRef);
   const headerCollapseTimerRef = useRef(null);
@@ -557,9 +545,20 @@ export default function DesktopAppHeader({
   const cancelDocumentRenameRef = useRef(false);
   const documentNameInputRef = useRef(null);
   useEffect(() => {
-    if (!documentNameEditing) return;
-    documentNameInputRef.current?.focus();
-    documentNameInputRef.current?.select();
+    if (!documentNameEditing) return undefined;
+    // Double-clicking a tab opens the name field inside a strip that is still fading in. A hidden field ignores
+    // focus(), so typing went nowhere: keep trying for a moment until the field really has the focus.
+    let frame = 0;
+    const giveUpAt = performance.now() + 600;
+    const focusName = () => {
+      const input = documentNameInputRef.current;
+      if (!input) return;
+      input.focus({ preventScroll: true });
+      if (document.activeElement === input) { input.select(); return; }
+      if (performance.now() < giveUpAt) frame = window.requestAnimationFrame(focusName);
+    };
+    focusName();
+    return () => window.cancelAnimationFrame(frame);
   }, [documentNameEditing]);
 
   useEffect(() => {

@@ -13,7 +13,7 @@
   --mdt-inline-code: rgba(255, 255, 255, 0.08);
   --mdt-quote: #a3adc0;
   --mdt-link: #8fb0ff;
-  --mdt-top: 60px;
+  --mdt-top: 50px; /* ends just under the floating header */
   --mdt-right: 12px;
   --mdt-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mdt-serif: "Source Serif 4", "Iowan Old Style", Georgia, "Times New Roman", serif;
@@ -86,7 +86,7 @@
 /* ---- layout ---- */
 .mdt-body { flex: 1 1 auto; min-height: 0; display: flex; }
 .mdt-outline {
-  flex: none; width: 252px; overflow: auto; padding: 18px 10px 24px 14px; border-right: 0; background: transparent; /* same page as the document, no divider */
+  flex: none; width: clamp(180px, 17vw, 220px); overflow: auto; padding: 14px 6px 20px 10px; border-right: 0; background: transparent; /* same page as the document, no divider */
   scrollbar-width: thin; scrollbar-color: var(--mdt-border-strong) transparent;
 }
 .mdt-outline-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px 14px; }
@@ -136,7 +136,7 @@
 
 .mdt-source {
   flex: 1; width: 100%; resize: none; border: 0; outline: none !important; box-shadow: none !important; background: transparent;
-  padding: 28px clamp(16px, 4vw, 48px) 80px; color: var(--mdt-text);
+  padding: 18px clamp(16px, 3vw, 36px) 48px; color: var(--mdt-text);
   font: calc(var(--mdt-fs, 17px) * 0.82)/1.75 var(--mdt-mono); tab-size: 2; caret-color: var(--mdt-accent);
 }
 .mdt-source::placeholder { color: var(--mdt-text-2); }
@@ -144,7 +144,7 @@
 /* ---- paper preview ---- */
 .mdt-preview-pane { background: var(--mdt-bg); }
 .mdt-paper {
-  max-width: 800px; margin: 0 auto; padding: 36px clamp(18px, 4vw, 56px) 96px;
+  max-width: 1040px; margin: 0 auto; padding: 18px clamp(16px, 3vw, 36px) 48px;
   font: var(--mdt-fs, 17px)/1.75 var(--mdt-page); color: var(--mdt-text); overflow-wrap: anywhere;
 }
 .mdt-paper > :first-child { margin-top: 0; }
@@ -189,13 +189,13 @@
 
 /* ---- bottom bar ---- */
 .mdt-bar {
-  flex: none; position: relative; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px;
+  flex: none; position: relative; z-index: 5; display: flex; flex-wrap: nowrap; align-items: center; gap: 2px 10px;
   padding: 3px 10px; border-top: 1px solid var(--mdt-border); background: var(--mdt-surface); color: var(--mdt-text-2); font-size: 11px;
 }
 /* One slim row. The two wrappers dissolve into it, so the groups, the status and the focus button all sit on the same line:
    editing on the left (history, block + lists, text, style, insert), then View, Copy / export, the status text, and Focus last. */
 .mdt-bar-main, .mdt-bar-right, .mdt-bar-foot { display: contents; }
-.mdt-bar-tools { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: 2px 0; min-width: 0; }
+.mdt-bar-tools { display: flex; flex: 1 1 auto; flex-wrap: nowrap; align-items: center; gap: 2px 0; min-width: 0; }
 /* a cluster is one idea; a hairline between neighbours marks where one ends (no boxes, no extra height) */
 .mdt-cluster { display: inline-flex; align-items: center; gap: 1px; padding: 0; }
 .mdt-cluster + .mdt-cluster { margin-left: 7px; padding-left: 7px; border-left: 1px solid var(--mdt-border); }
@@ -226,8 +226,25 @@
 @container mdt-bar (max-width: 960px) {
   .mdt-bar-meta > span:not(.mdt-toast) { display: none; }
   .mdt-bar .mdt-btn-text > svg + span { display: none; }
+  /* Still one row: the tools scroll sideways instead of stacking up and eating the page. The menus are positioned against
+     the bar, outside the scroller, so they open in full. */
+  .mdt-bar-main { display: flex; flex: 1 1 auto; align-items: center; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .mdt-bar-main::-webkit-scrollbar { display: none; }
+  .mdt-bar-main .mdt-cluster { flex: none; }
+  .mdt-bar-tools { flex: none; }
+  .mdt-bar-right { display: flex; flex: none; margin-left: auto; padding-left: 4px; }
+  .mdt-bar-right > .mdt-cluster:first-child { margin-left: 0; padding-left: 4px; border-left: 1px solid var(--mdt-border); }
+  .mdt-bar-foot { display: flex; flex: none; align-items: center; gap: 8px; align-self: stretch; box-shadow: -10px 0 10px -4px var(--mdt-surface); }
+  .mdt-cluster .mdt-menu-wrap { position: static; }
+  .mdt-cluster .mdt-menu { left: 8px; right: auto; max-width: calc(100% - 16px); }
+}
+@container mdt-bar (max-width: 780px) {
+  .mdt-cluster + .mdt-cluster { margin-left: 2px; padding-left: 2px; }
+  .mdt-bar-right, .mdt-bar-right > .mdt-cluster:first-child { padding-left: 2px; }
 }
 .mdt-btn-color { gap: 1px; padding: 0 4px; }
+/* Room for the "add" and "drag" handles that sit left of each block (they are off below this width, see .mdb-handle). */
+@media (min-width: 1100.02px) and (pointer: fine) { .mdt-paper { padding-left: 60px; } }
 
 @media (max-width: 820px) {
   .mdt-outline, .mdt-minimap, .mdt-minimap-btn, .mdt-outline-btn { display: none; }
@@ -237,7 +254,10 @@
   .mdt-paper { font-size: var(--mdt-fs, 16px); }
   .mdt-bar-optional { display: none; }
   .mdt-bar { padding: 3px 8px; gap: 2px 6px; }
-  .mdt-bar-tools { flex-basis: 100%; }
+}
+/* Bigger targets for fingers, wherever the row can scroll to make room for them. */
+@media (pointer: coarse) {
+  @container mdt-bar (max-width: 960px) { .mdt-cluster .mdt-btn { min-width: 36px; height: 36px; } }
 }
 @media print {
   .mdt-minimap, .mdt-bar, .mdt-outline, .mdt-source-pane, .mdt-status { display: none !important; }
@@ -258,7 +278,7 @@
 @supports not selector(::-webkit-scrollbar) {
   .mdt-editor { scrollbar-width: thin; scrollbar-color: rgba(121, 121, 121, 0.45) transparent; }
 }
-.mdt-doc { min-height: 100%; padding-bottom: 40px; cursor: text; }
+.mdt-doc { min-height: 100%; padding-bottom: 24px; cursor: text; }
 .mdt-hint { padding: 0 8px; color: var(--mdt-text-2); font-size: 12px; }
 .mdt-tail { height: 30vh; min-height: 120px; }
 
@@ -301,6 +321,10 @@
   opacity: 1; background: var(--mdt-surface); box-shadow: inset 0 0 0 1px var(--mdt-border-strong), 0 6px 22px rgba(0, 0, 0, 0.22);
 }
 .mdt-minimap-canvas { position: absolute; left: 0; top: 0; display: block; pointer-events: none; will-change: transform; }
+/* The page is wide now, so while the minimap is on it stops just short of it instead of running underneath. */
+@media (min-width: 1240.02px) {
+  .mdt-root.has-minimap .mdt-paper { margin-right: max(134px, calc((100% - 1040px) / 2)); }
+}
 /* Too narrow for a floating card without covering text: drop it and bring back the normal scrollbar. */
 @media (max-width: 1240px) {
   .mdt-minimap { display: none; }
@@ -390,6 +414,16 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 
 .mdb-table { position: relative; margin: 0.6em 0; }
 .mdb-table .mdt-table-wrap { margin: 0; }
+/* Row numbers: display only. They come from CSS, so they are never part of the Markdown, a copy, a search or an export.
+   Sticky, so they stay in view when a wide table scrolls sideways. */
+.mdt-paper .mdb-rownum {
+  position: sticky; left: 0; z-index: 1; width: 1%; min-width: 34px; padding: 7px 9px; text-align: right; vertical-align: top; white-space: nowrap;
+  background: color-mix(in srgb, var(--mdt-text) 7%, var(--mdt-bg)); color: var(--mdt-text-2);
+  font: 600 calc(var(--mdt-fs, 17px) * 0.74)/calc(var(--mdt-fs, 17px) * 0.88 * 1.5) var(--mdt-sans); font-variant-numeric: tabular-nums; user-select: none; -webkit-user-select: none; cursor: default;
+}
+.mdt-paper tbody tr:nth-child(even) .mdb-rownum { background: color-mix(in srgb, var(--mdt-text) 7%, var(--mdt-bg)); }
+.mdb-rownum::before { content: attr(data-row); }
+.mdb-table tr:focus-within > .mdb-rownum { color: var(--mdt-text); }
 .mdb-cell { min-height: 1.5em; white-space: pre-wrap; }
 .mdb-table th .mdb-cell { font-weight: 700; }
 /* The tools used to take ~30px of invisible height under every table (the oversized gap). They now float over the next block only while visible. */

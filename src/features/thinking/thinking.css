@@ -48,13 +48,11 @@
   --tb-glass: rgba(255, 255, 255, 0.88);
   --tb-danger: #dc2626;
 }
-/* The app's right-hand header rail (avatar, menu, AI...) floats over every workspace on desktop. Reserve its column. */
-@media (min-width: 1025px) {
-  .tb-root {
-    --tb-right: calc(var(--header-rail-right, 12px) + var(--header-rail-width, 36px) + 12px);
-    /* Sit on the same row as the app's tab strip and right-hand rail (both use --header-top). */
-    --tb-top: var(--header-top, 18px);
-  }
+/* The app's right-hand header rail (avatar, menu, AI...) floats over every workspace. Reserve its column. */
+.tb-root, .tb-root.is-light {
+  --tb-right: calc(var(--header-rail-right, 12px) + var(--header-rail-width, 36px) + 12px);
+  /* Sit on the same row as the app's tab strip and right-hand rail (both use --header-top). */
+  --tb-top: var(--header-top, 18px);
 }
 .tb-root *, .tb-root *::before, .tb-root *::after { box-sizing: border-box; }
 .tb-root button, .tb-root input, .tb-root textarea { font: inherit; color: inherit; }
@@ -408,6 +406,20 @@
 @media (max-width: 1000px) {
   .tb-status { bottom: 72px; }
 }
+/* No room for undo / zoom beside the tools: they sit just above them. */
+@media (max-width: 1080px) {
+  .tb-zoom { bottom: 76px; }
+}
+/* Phones: the tools wrap to a second row instead of running off both edges (they cannot scroll: their menus would be cut). */
+@media (max-width: 680px) {
+  .tb-dock { bottom: calc(8px + var(--safe-bottom, 0px)); flex-wrap: wrap; justify-content: center; gap: 2px; width: max-content; max-width: calc(100% - 16px); }
+  .tb-dock-btn { width: 38px; height: 38px; }
+  .tb-dock-btn kbd, .tb-dock-sep { display: none; }
+  .tb-zoom { left: 8px; bottom: calc(100px + var(--safe-bottom, 0px)); }
+  .tb-status { bottom: calc(150px + var(--safe-bottom, 0px)); }
+  .app.is-thinking-active.is-thinking-active.is-thinking-active .sk-hud-dock.sk-hud-dock { bottom: calc(100px + var(--safe-bottom, 0px)) !important; }
+  .tb-root:has(> .bd-panel) .tb-zoom { display: none; } /* the open panel covers the board, undo and zoom are for the board */
+}
 @media (prefers-reduced-motion: reduce) {
   .tb-drawer, .tb-drawer.is-open, .tb-handle { transition: none; }
 }
@@ -428,4 +440,5 @@
 
 /* Brain dump panel (BrainDumpPanel.css): clear the app's header rail and the bottom-right status cluster. */
 .tb-root .bd-panel { --bd-right: var(--tb-right); --bd-bottom: 72px; }
+@media (max-width: 680px) { .tb-root .bd-panel { --bd-right: 8px; --bd-bottom: 104px; } }
 .tb-card.is-dimmed { opacity: 0.28; transition: opacity 0.15s ease; }

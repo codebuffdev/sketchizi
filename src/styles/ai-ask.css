@@ -371,7 +371,7 @@
 @media (max-width: 460px) {
   .app.ai-ask-open .ai-ask-panel { z-index: 10060; }
   .app:has(.canvas-pages-mask) .ai-ask-panel { z-index: 10060; }
-  .app:has(.canvas-pages-mask) .canvas-pages-navigation { visibility: hidden; pointer-events: none; }
+  .app.ai-ask-open:has(.canvas-pages-mask) .canvas-pages-navigation { visibility: hidden; pointer-events: none; }
   .ai-ask-scope-row { align-items: stretch; flex-direction: column; gap: 6px; }
   .ai-ask-scope-switch { display: grid; grid-template-columns: 1fr 1fr; }
 }

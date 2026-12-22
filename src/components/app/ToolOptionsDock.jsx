@@ -9,6 +9,7 @@ import { LINE_SPACINGS, TEXT_ALIGNMENTS, TEXT_CASES, TEXT_FORMAT_DEFAULTS, TEXT_
 import { convertTextToMarkdownBox } from "../../features/canvas/markdownBox/markdownBoxScene.js";
 import { measureTextBlock } from "../../features/canvas/containerAutoExpand/textMeasure.js";
 import { normalizeArrowheadPatch, swapArrowheadsPatch, toUiArrowhead } from "../../features/canvas/arrowheads.js";
+import { isDashboardOpen } from "../../features/workspace/dashboardOpenState.js";
 import { applyDarkModeFilter } from "@excalidraw/common";
 import { isHexColor } from "../../features/navigation/recentCustomColors.js";
 import { useRecentCustomColors } from "../../features/navigation/useRecentCustomColors.js";
@@ -511,6 +512,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   useEffect(() => {
     const handleEscapeToPrimaryDock = (event) => {
       if (event.key !== "Escape") return;
+      if (isDashboardOpen()) return; // the Dashboard covers the canvas and handles its own Escape
       if (document.querySelector(".app.is-thinking-active")) return; // the Thinking Board handles its own Escape
       if (document.querySelector(".app.is-zen-mode") && !document.querySelector(".sketchizi-tool-sidebar.is-expanded")) return;
       if (document.querySelector('.auth-account-trigger[aria-expanded="true"]')) return;

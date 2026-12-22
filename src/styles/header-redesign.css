@@ -1,7 +1,7 @@
 /* Sketchizi 1.10.50 — hamburger application-menu shortcut */
 .desktop-app-menu-trigger { display: none; }
 
-@media (min-width: 1025px) {
+@media screen {
   :root {
     --sketchizi-desktop-header-height: 54px;
   }
@@ -673,7 +673,7 @@
   }
 }
 
-@media (min-width: 1025px) and (max-width: 1440px) {
+@media (max-width: 1440px) {
   .desktop-app-header {
     padding-inline: 10px;
   }
@@ -1044,15 +1044,6 @@
   }
 }
 
-@media (max-width: 520px) {
-  .desktop-app-menu-trigger {
-    display: none;
-  }
-
-  .desktop-app-header-account-zone {
-    display: contents;
-  }
-}
 
 
 /* Reviews & Feedback entry point */
@@ -1084,7 +1075,7 @@
 }
 
 /* Compact desktop: the header must fit the viewport, not merely become scrollable. */
-@media (min-width: 1025px) and (max-width: 1320px) {
+@media (max-width: 1320px) {
   .desktop-app-header {
     gap: 2px;
     padding-inline: 6px;
@@ -1150,7 +1141,7 @@
   }
 }
 
-@media (min-width: 1025px) and (max-width: 1140px) {
+@media (max-width: 1140px) {
   .desktop-app-library-toggle {
     margin-right: 3px;
   }
@@ -1416,7 +1407,7 @@
 
 /* Frameless header treatment to match the minimalist drawing dock: remove
    the header strip's filled surface while retaining its divider and controls. */
-@media (min-width: 1025px) {
+@media screen {
   .app .desktop-app-header {
     background: transparent !important;
     box-shadow: none !important;
@@ -1434,7 +1425,7 @@
 
 /* Frameless header controls: make the navigation and action controls sit
    directly on the canvas/header surface instead of appearing as boxed chips. */
-@media (min-width: 1025px) {
+@media screen {
   .app .desktop-app-header .desktop-app-nav-button,
   .app .desktop-app-header .desktop-app-dropdown-trigger,
   .app .desktop-app-header .desktop-app-header-panel-actions button,
@@ -1475,7 +1466,7 @@
 /* True canvas-native header: remove the header strip, section separators and
    all idle control surfaces so labels/icons appear directly on the canvas.
    Hover/focus feedback remains subtle for discoverability and accessibility. */
-@media (min-width: 1025px) {
+@media screen {
   .app .desktop-app-header,
   .app .desktop-app-header::before,
   .app .desktop-app-header::after {

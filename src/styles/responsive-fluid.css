@@ -154,8 +154,7 @@ html, body {
   }
   /* Keyboard hints and dividers are noise on touch; the commands stay in the
      application menu (hamburger) and the command palette. */
-  :root .desktop-app-search-shortcut,
-  :root .desktop-app-header-action-divider,
+  :root .desktop-app-search-shortcut { display: none; }
   :root .desktop-app-header button,
   :root .desktop-app-header [role="button"] { min-height: var(--rf-hit); min-width: var(--rf-hit); }
 }
@@ -241,8 +240,9 @@ html, body {
   :root .properties-close,
   :root .architecture-validation-close,
   :root .more-tools-menu-close { min-width: var(--rf-hit); min-height: var(--rf-hit); }
-  /* Reserve the sheet's footprint so the dock sits above an open sheet. */
-  :root .app:has(.library-panel, .properties-panel, .ai-ask-panel) .sketchizi-tool-sidebar { opacity: 0; pointer-events: none; }
+  /* Reserve the sheet's footprint so the dock sits above an open sheet. The icon library stays mounted while closed, so only its
+     open state counts (matching the mounted panel left the drawing tools untappable on every phone). */
+  :root .app:has(.mobile-resource-open .library-panel, .properties-panel, .ai-ask-panel) .sketchizi-tool-sidebar { opacity: 0; pointer-events: none; }
 }
 
 /* ------------------------------------------------------------------ *

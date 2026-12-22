@@ -1470,7 +1470,7 @@ body:has(.app[data-canvas-view="pages"]),
 .pages-book-workspace .pages-book-canvas-zone {
   clip-path: inset(156px 0 0 0);
 }
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
   .pages-book-workspace .pages-book-canvas-zone {
     clip-path: inset(200px 0 0 0);
   }
@@ -1636,6 +1636,8 @@ body:has(.app[data-canvas-view="pages"]),
     flex-direction: column !important;
     gap: 14px !important;
   }
+  /* In a column the 420px flex-basis above would be the title's height. */
+  .pages-book-workspace .pages-editorial-copy { flex: 0 0 auto !important; }
   .pages-book-workspace .pages-editorial-actions {
     width: 100% !important;
     justify-content: flex-start !important;
@@ -1651,8 +1653,12 @@ body:has(.app[data-canvas-view="pages"]),
     padding: 0 18px 14px !important;
   }
   .pages-book-workspace .pages-header-chapter-controller .canvas-pages-chapter-trigger {
-    max-width: 42vw !important;
+    max-width: min(42vw, 100%) !important;
+    overflow: hidden;
   }
+  .pages-book-workspace .pages-header-chapter-controller .canvas-pages-chapter-index { min-width: 0; overflow: hidden; }
+  /* responsive-final.css gives the workspace its own layer on phones, which put the drawing tools under the page. */
+  html body .app:has(.pages-book-workspace) .desktop-workspace { z-index: auto !important; }
 }
 
 /* Destructive confirmation for deleting the final Pages chapter. */

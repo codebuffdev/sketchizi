@@ -56,6 +56,23 @@
 .pgw-bar { height: 5px; margin: 9px 0; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; }
 .pgw-bar span { display: block; height: 100%; border-radius: inherit; background: #34d399; transition: width .3s; }
 
+/* Rename / delete sit over the count when the row is hovered, focused or selected (always, on touch). */
+.pgw-project-row { position: relative; }
+.pgw-project-row > .pgw-inline-edit { padding: 3px 0; }
+.pgw-project-actions { position: absolute; top: 0; right: 6px; bottom: 0; display: flex; align-items: center; gap: 1px; opacity: 0; pointer-events: none; }
+.pgw-project-row:hover .pgw-project-actions, .pgw-project-row:focus-within .pgw-project-actions { opacity: 1; pointer-events: auto; }
+.pgw-project-row:hover .pgw-project, .pgw-project-row:focus-within .pgw-project { padding-right: 62px; }
+.pgw-project-row:hover .pgw-project em, .pgw-project-row:focus-within .pgw-project em { display: none; }
+@media (hover: none) {
+  .pgw-project-actions { opacity: 1; pointer-events: auto; }
+  .pgw-project-row .pgw-project, .pgw-project-row:hover .pgw-project { padding-right: 70px; }
+  .pgw-project-actions button { width: 32px; height: 32px; }
+}
+.pgw-project-actions button { display: inline-grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 7px; background: transparent; color: #9aa0aa; }
+.pgw-project-actions button:hover:not(:disabled) { background: rgba(255,255,255,.1); color: #fff; }
+.pgw-project-actions .is-danger:hover:not(:disabled), .pgw-mini-icon.is-danger:hover:not(:disabled) { background: rgba(248,113,113,.15); color: #f87171; }
+.pgw-project em.is-warning { background: rgba(251,191,36,.16); color: #fbbf24; }
+
 /* Main */
 .pgw-main { min-width: 0; min-height: 0; overflow-y: auto; padding-bottom: 28px; }
 .pgw-toolbar { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; padding: 14px 20px; position: sticky; top: 0; z-index: 2; background: rgba(22,23,27,.92); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(255,255,255,.06); }
@@ -77,6 +94,15 @@
 .pgw-btn:hover:not(:disabled) { background: rgba(255,255,255,.09); } .pgw-btn.is-primary:hover:not(:disabled) { filter: brightness(1.08); }
 .pgw-error { margin: 12px 20px 0; padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(248,113,113,.3); background: rgba(248,113,113,.08); color: #fca5a5; font-size: 13px; display: flex; justify-content: space-between; }
 .pgw-error button { border: 0; background: transparent; font-size: 16px; }
+.pgw-load-error { margin: 8px 20px 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(251,191,36,.3); background: rgba(251,191,36,.08); color: #fcd34d; font-size: 13px; line-height: 1.45; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pgw-load-error .pgw-btn { flex: none; }
+.pgw-modal-backdrop { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; padding: 16px; background: rgba(0,0,0,.55); }
+.pgw-modal { width: min(420px, 100%); padding: 20px; border-radius: 14px; border: 1px solid rgba(255,255,255,.12); background: #1b1d22; box-shadow: 0 24px 80px rgba(0,0,0,.6); }
+.pgw-modal h2 { margin: 0 0 8px; font-size: 16px; font-weight: 650; overflow-wrap: anywhere; }
+.pgw-modal p { margin: 0 0 18px; color: #b6bbc4; font-size: 13.5px; line-height: 1.5; }
+.pgw-modal > div { display: flex; justify-content: flex-end; gap: 8px; }
+.pgw-modal .is-delete { background: #b42318; border-color: #b42318; color: #fff; font-weight: 600; }
+.pgw-modal .is-delete:hover:not(:disabled) { background: #c9301f; }
 .pgw-header { padding: 18px 20px 6px; }
 .pgw-title-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .pgw-title-row h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -171,6 +197,9 @@
 .pgw-panel.is-sidebar-hidden .pgw-divider-toggle { left: 6px; transform: none; }
 @media (max-width: 760px) {
   .pgw-divider { display: none; }
+  /* Projects hidden on a wider window: keep the button that brings them back. */
+  .pgw-panel.is-sidebar-hidden .pgw-divider { display: block; width: auto; height: 34px; }
+  .pgw-panel.is-sidebar-hidden .pgw-divider-toggle { top: 6px; left: 12px; }
   .pgw-panel, .pgw-panel.is-sidebar-hidden { grid-template-columns: minmax(0, 1fr); }
   .pgw-toolbar { flex-wrap: wrap; }
   .pgw-search { flex: 1 1 100%; }

@@ -28,7 +28,7 @@ test("cloud save and the options dropdown sit inline in the tab, outside the hov
 });
 
 test("options panel opens under the tab bar from its left edge, and the hover strip stays closed while it is open", () => {
-  const panel = panelCss.slice(panelCss.indexOf("@media (min-width: 521px)"));
+  const panel = panelCss.slice(panelCss.indexOf("> .canvas-tabs-active-menu {") - 200);
   assert.match(panel, /> \.canvas-tabs-active-menu \{[^}]*top: calc\(100% \+ 8px\);[^}]*left: 0;[^}]*transform: none;/s);
   assert.match(stableCss, /:has\(> \.canvas-tab-inline-tools > \.canvas-tab-menu-trigger\.is-open\) > \.canvas-tab-actions \{[^}]*visibility: hidden;/s);
 });

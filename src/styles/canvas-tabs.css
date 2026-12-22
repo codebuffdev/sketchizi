@@ -930,11 +930,6 @@
 .app.theme-dark .canvas-tabs-action-state.is-saving,
 .app.theme-dark .canvas-tabs-action-state.is-loading { background: rgb(214 154 50 / 16%); color: #f0c477; }
 @media (max-width: 520px) {
-  .canvas-tabs-active-menu {
-    position: fixed; top: calc(60px + var(--safe-top, 0px)); left: 10px; right: 10px;
-    width: auto; max-height: calc(100dvh - 74px - var(--safe-top, 0px) - var(--safe-bottom, 0px));
-    overflow-y: auto;
-  }
   .canvas-tabs-active-menu-action-copy small { white-space: normal; }
 }
 

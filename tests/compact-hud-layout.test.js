@@ -29,7 +29,8 @@ test("compact HUD is the default: root class, stylesheet order, auto-fade hook",
   assert.ok(imports.indexOf("compact-hud") > imports.indexOf("hud-capsules"));
   assert.ok(imports.indexOf("compact-hud") > imports.indexOf("map-dock"));
   assert.equal(imports.at(-1), "responsive-fluid", "responsive-fluid must stay last");
-  assert.equal(imports.at(-2), "compact-hud");
+  assert.equal(imports.at(-2), "narrow-hud", "phone overrides sit on top of the compact HUD");
+  assert.equal(imports.at(-3), "compact-hud");
 });
 
 test("laptop tokens: 10px edge, 30px pills, 12px type, 6px gaps", () => {
@@ -116,7 +117,7 @@ test("bottom-right pills and centre dock hug the same edge without colliding", (
 });
 
 test("below 1280px the Edited pill condenses to icon + short badge", () => {
-  const narrow = block(css, "@media (min-width: 1025px) and (max-width: 1279px) {");
+  const narrow = block(css, "@media (max-width: 1279px) {");
   assert.match(narrow, /canvas-start-date-full\s*\{\s*display:\s*none/);
   assert.match(narrow, /canvas-start-date-short\s*\{\s*display:\s*inline/);
   assert.match(startDate, /canvas-start-date-full/);

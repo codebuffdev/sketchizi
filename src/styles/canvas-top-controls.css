@@ -11,7 +11,7 @@
   --top-control-radius: 10px;
 }
 
-@media (min-width: 521px) {
+@media screen {
   .app.canvas-first-header {
     --header-top: calc(12px + var(--safe-top, 0px));
     --header-rail-right: calc(12px + var(--safe-right, 0px));
@@ -313,7 +313,7 @@
 }
 
 /* Legacy rail (library, workspace, account, ...) only opens on demand, below the single row. */
-@media (min-width: 1025px) {
+@media screen {
   .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail:not(.is-hidden) {
     top: calc(var(--header-top) + var(--top-row-height) + var(--top-control-gap)) !important;
   }
@@ -325,17 +325,6 @@
     padding-top: calc(var(--header-top) + var(--top-row-height) + var(--top-control-gap));
   }
 }
-
-/* Phones keep their existing compact layout: the row dissolves so each
-   control uses its original phone positioning, and the native zoom stays. */
-@media (max-width: 520px) {
-  .app.canvas-first-header .desktop-app-top-controls { display: contents; }
-  .app.canvas-first-header .desktop-app-zoom-wrap,
-  .app.canvas-first-header .desktop-app-settings-wrap { display: none; }
-  .app.canvas-first-header .ai-ask-toggle-sparkle { display: none; }
-}
-
-
 
 /* Keep the active-tool trigger independent from the centered properties pill. */
 .app .sketchizi-tool-sidebar {
