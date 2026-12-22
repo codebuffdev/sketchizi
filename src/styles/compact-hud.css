@@ -474,7 +474,7 @@ html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-co
  * ------------------------------------------------------------------ */
 .desktop-app-workspace-trigger { display: none; }
 
-@media (display-mode: browser) {
+@media (display-mode: browser), (max-width: 767.98px) and (not (display-mode: window-controls-overlay)) {
   .app.canvas-first-header.sk-compact-hud .desktop-app-workspace-trigger {
     position: fixed;
     z-index: 10060;
@@ -557,7 +557,7 @@ html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-co
 
 /* Browser tab: the collapsed rail (avatar + toggle) lies flat in the top row instead of hanging below it.
    The installed app has its own title bar layout (window-controls-overlay.css). */
-@media (display-mode: browser) {
+@media (display-mode: browser), (max-width: 767.98px) and (not (display-mode: window-controls-overlay)) {
   .app.canvas-first-header.sk-compact-hud:has(.desktop-app-header-right-rail.is-rail-collapsed) {
     --ch-rail-w: 72px;
     --header-rail-width: 72px;

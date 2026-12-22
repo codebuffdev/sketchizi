@@ -102,9 +102,9 @@ test("Esc closes the open utility rail from inside it", () => {
 
 test("the installed app's default (overlay off, plain standalone window) gets the same title bar", () => {
   const css = read("src/styles/window-controls-overlay.css");
-  assert.match(css, /@media \(display-mode: window-controls-overlay\), \(display-mode: standalone\), \(display-mode: fullscreen\) \{/);
+  assert.match(css, /@media \(display-mode: window-controls-overlay\), \(display-mode: standalone\) and \(min-width: 768px\), \(display-mode: fullscreen\) and \(min-width: 768px\) \{/);
   // fallbacks must not clobber the real env() values when the overlay is on
-  assert.match(css, /@media \(\(display-mode: standalone\) or \(display-mode: fullscreen\)\) and \(not \(display-mode: window-controls-overlay\)\) \{\s*:root \{[^}]*--wco-h: 48px/);
+  assert.match(css, /@media \(\(display-mode: standalone\) or \(display-mode: fullscreen\)\) and \(not \(display-mode: window-controls-overlay\)\) and \(min-width: 768px\) \{\s*:root \{[^}]*--wco-h: 48px/);
 });
 
 test("the signed-out \"Sign in\" control is drawn as a visible 28px button, not squeezed to nothing", () => {

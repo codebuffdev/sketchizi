@@ -15,6 +15,8 @@
  * looks the same before and after the toggle is used. In a normal browser tab (display-mode: browser) none of the
  * new pieces are shown, so that layout is unchanged. F11 fullscreen (display-mode: fullscreen) keeps the same bar,
  * so going full screen does not swap it for the compact layout.
+ * Below 768px (the app installed on a phone) there is no room for this bar and no window buttons to share it with, so
+ * the compact browser layout is used instead; only a real overlay keeps the bar at every width.
  */
 
 /* ── pieces that only exist in the title bar: hidden everywhere else ─────────────────────────── */
@@ -27,7 +29,7 @@
 .desktop-app-zoom-menu,
 .desktop-app-workspace-status { display: none; }
 
-@media (display-mode: window-controls-overlay), (display-mode: standalone), (display-mode: fullscreen) {
+@media (display-mode: window-controls-overlay), (display-mode: standalone) and (min-width: 768px), (display-mode: fullscreen) and (min-width: 768px) {
   :root {
     --wco-x: env(titlebar-area-x, 0px);
     --wco-y: env(titlebar-area-y, 0px);
@@ -131,7 +133,27 @@
   }
   @media (max-width: 1099px) {
     html:root body .app.canvas-first-header { --wco-left-end: 150px; }
-    html:root body .app.canvas-first-header .titlebar-nav .tbn-crumb-current { display: none; }
+    html:root body .app.canvas-first-header .titlebar-nav .tbn-crumb.tbn-crumb-current { display: none; }
+  }
+  /* small windows: the list of open tabs already covers previous / next */
+  @media (max-width: 900px) {
+    html:root body .app.canvas-first-header { --wco-left-end: 110px; }
+    html:root body .app.canvas-first-header .titlebar-nav :is(.tbn-divider, .tbn-history.tbn-history) { display: none; }
+  }
+  /* with the overlay on, the browser keeps the right end of the bar, so space runs out sooner */
+  @media (max-width: 900px) and (display-mode: window-controls-overlay) {
+    html:root body .app.canvas-first-header { --wco-brand-w: 0px; --wco-left-end: 80px; }
+    html:root body .app.canvas-first-header :is(.desktop-app-titlebar-brand, .desktop-app-titlebar-divider, .titlebar-nav .tbn-crumbs) { display: none !important; }
+  }
+  /* very small overlay windows: menu, open tabs, the active tab and the account; the rest is in the menu */
+  @media (max-width: 767.98px) {
+    html:root body .app.canvas-first-header { --wco-brand-w: 0px; --wco-left-end: 80px; --wco-ctl-w: 0px !important; padding-top: calc(var(--wco-y) + var(--wco-h)) !important; }
+    html:root body .app.canvas-first-header :is(.desktop-app-titlebar-brand, .desktop-app-titlebar-divider, .titlebar-nav .tbn-crumbs, .desktop-app-top-controls.desktop-app-top-controls) { display: none !important; }
+    html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tab-name { max-width: 64px; }
+  }
+  @media (max-width: 600px) {
+    /* the active tab is the highlighted one in the "N Open" list */
+    html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.canvas-tab-item { display: none !important; }
   }
 
   /* ── the bar itself: a solid strip that is also the drag handle for the window ───────────── */
@@ -560,13 +582,13 @@
    reports no env(titlebar-area-*)): the bar is a 48px strip at the
    top of the page with nothing reserved for browser buttons. Not applied when the overlay is on, because that mode
    also answers to `standalone` and would otherwise overwrite the real values the browser reports. */
-@media ((display-mode: standalone) or (display-mode: fullscreen)) and (not (display-mode: window-controls-overlay)) {
+@media ((display-mode: standalone) or (display-mode: fullscreen)) and (not (display-mode: window-controls-overlay)) and (min-width: 768px) {
   :root { --wco-x: 0px; --wco-y: 0px; --wco-w: 100vw; --wco-h: 48px; --wco-overlay-w: 0px; }
 }
 
 /* The account dropdown lives inside .auth-control-root. Its buttons (Diagnostics, Usage & Quotas, Sign out, GitHub)
    must keep their normal menu-item geometry; the 28px avatar sizing above only targets the trigger buttons. */
-@media (display-mode: window-controls-overlay), (display-mode: standalone), (display-mode: fullscreen) {
+@media (display-mode: window-controls-overlay), (display-mode: standalone) and (min-width: 768px), (display-mode: fullscreen) and (min-width: 768px) {
   html:root body .app .auth-control-root .auth-account-menu .auth-build-strip { flex-wrap: wrap; height: auto; }
   html:root body .app .auth-control-root .auth-account-menu button { flex-shrink: 0; white-space: nowrap; }
 }
@@ -574,7 +596,7 @@
 /* Markdown documents in the installed app: the workspace already starts below the title bar, so the 60px the editor
    keeps for the browser layout's floating header (--mdt-top) is empty space. Start the page right below the bar;
    a Notion sync bar, when present, sits flush under it. Zen mode keeps its own value. */
-@media (display-mode: window-controls-overlay), (display-mode: standalone), (display-mode: fullscreen) {
+@media (display-mode: window-controls-overlay), (display-mode: standalone) and (min-width: 768px), (display-mode: fullscreen) and (min-width: 768px) {
   html:root body .app.canvas-first-header:not(.is-zen-mode) .mdt-root { --mdt-top: 10px; }
   html:root body .app.canvas-first-header:not(.is-zen-mode) .mdt-root:has(> .nlive-bar) { --mdt-top: 0px; }
 }
