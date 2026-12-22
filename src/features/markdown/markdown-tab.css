@@ -143,8 +143,11 @@
 
 /* ---- paper preview ---- */
 .mdt-preview-pane { background: var(--mdt-bg); }
+/* The page grows with the window: 77% of the space beside the outline leaves about the same gap on both sides of the
+   text. Never narrower than 1040px allows, and capped so lines stay readable on very wide screens. */
 .mdt-paper {
-  max-width: 1040px; margin: 0 auto; padding: 18px clamp(16px, 3vw, 36px) 48px;
+  --mdt-page-width: clamp(1040px, 77%, 1800px);
+  max-width: var(--mdt-page-width); margin: 0 auto; padding: 18px clamp(16px, 3vw, 36px) 48px;
   font: var(--mdt-fs, 17px)/1.75 var(--mdt-page); color: var(--mdt-text); overflow-wrap: anywhere;
 }
 .mdt-paper > :first-child { margin-top: 0; }
@@ -323,7 +326,7 @@
 .mdt-minimap-canvas { position: absolute; left: 0; top: 0; display: block; pointer-events: none; will-change: transform; }
 /* The page is wide now, so while the minimap is on it stops just short of it instead of running underneath. */
 @media (min-width: 1240.02px) {
-  .mdt-root.has-minimap .mdt-paper { margin-right: max(134px, calc((100% - 1040px) / 2)); }
+  .mdt-root.has-minimap .mdt-paper { margin-right: max(134px, calc((100% - var(--mdt-page-width)) / 2)); }
 }
 /* Too narrow for a floating card without covering text: drop it and bring back the normal scrollbar. */
 @media (max-width: 1240px) {
