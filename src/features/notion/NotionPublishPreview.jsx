@@ -116,7 +116,7 @@ export default function NotionPublishPreview({ snapshot, assetUrls, destinationL
       )}
       {info.length > 0 && <div className="notion-note">{info.map((w) => <div key={w.code}>{w.message}</div>)}</div>}
       <div className="notion-preview" aria-label="Notion page preview">
-        <div className="notion-managed">✏️ Published from Sketchizi — this section is replaced on each update; content you add above or below it in Notion is kept.</div>
+        <div className="notion-managed"><strong>✏️ Published from Sketchizi</strong><br />Future updates from Sketchizi will replace the content in this section. Notes you add above or below it are kept.</div>
         <h1>{snapshot.title}</h1>
         {renderBlocks(blocks)}
         {trailing.length > 0 && <><h2>Diagrams</h2>{trailing.map((c) => canvasFigure(c, `t-${c.canvasId}`))}</>}

@@ -2,7 +2,8 @@
  * reduced to what fits. Loaded right after compact-hud.css.
  *
  *   < 768px   36px controls, one bottom row
- *   <= 520px  top row = menu, tabs, rail toggle. Saved Files, account, zoom and Save to Notion open from the toggle.
+ *   <= 520px  top row = menu, tabs, account, rail toggle. Saved Files, zoom and Save to Notion open from the toggle.
+ *   < 350px   the account opens from the toggle too
  */
 /* Below 1024px the AI panel is a drawer or sheet over the page (responsive-fluid.css), so nothing moves aside for it. */
 @media (max-width: 1023.98px) {
@@ -40,14 +41,9 @@
 }
 
 @media (max-width: 520px) {
-  .app.canvas-first-header.sk-compact-hud:has(.desktop-app-header-right-rail.is-rail-collapsed) {
-    --ch-rail-w: 44px;
-    --header-rail-width: 44px;
-  }
   .app.canvas-first-header.sk-compact-hud {
-    --ch-right-cluster: 50px;
+    --ch-right-cluster: 86px;
   }
-  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail.is-rail-collapsed .auth-control-root.auth-control-root { display: none !important; }
 
   /* Saved Files is in the rail (one tap away), so the tabs get its place. */
   .app.canvas-first-header.sk-compact-hud.sk-compact-hud .desktop-app-workspace-trigger { display: none; }
@@ -76,9 +72,17 @@
   .app.canvas-first-header.sk-compact-hud:has(.desktop-app-header-right-rail.is-rail-collapsed) .desktop-app-top-controls > :is(.desktop-app-notion-trigger, .desktop-app-zoom-wrap, .desktop-app-settings-wrap) { display: none; }
 }
 
-/* Smallest phones: saving is also in the tab's options menu, so the name gets that room. */
-@media (max-width: 379.98px) {
+/* Phones: saving is also in the tab's options menu, so the name gets that room. */
+@media (max-width: 429.98px) {
   .app .canvas-tabs-bar .canvas-tab-inline-tools .canvas-tab-cloud-save { display: none !important; }
+}
+@media (max-width: 349.98px) {
+  .app.canvas-first-header.sk-compact-hud:has(.desktop-app-header-right-rail.is-rail-collapsed) {
+    --ch-rail-w: 44px;
+    --header-rail-width: 44px;
+  }
+  .app.canvas-first-header.sk-compact-hud { --ch-right-cluster: 50px; }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail.is-rail-collapsed .auth-control-root.auth-control-root { display: none !important; }
 }
 
 /* Excalidraw's own phone layout (it picks it from the canvas size: phones upright and sideways, narrow windows). Sketchizi's dock, menu and rail replace its toolbar, menu
