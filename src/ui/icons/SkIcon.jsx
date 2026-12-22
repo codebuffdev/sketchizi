@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { createElement, memo } from "react";
 import { UI_ICONS } from "./uiIconPaths.js";
 
 /**
@@ -6,7 +6,7 @@ import { UI_ICONS } from "./uiIconPaths.js";
  *   <SkIcon name="search" size={14} />
  * Unknown names render nothing rather than a broken glyph.
  */
-export default function SkIcon({ name, size = 16, strokeWidth = 1.75, label = "", className = "", style }) {
+function SkIcon({ name, size = 16, strokeWidth = 1.75, label = "", className = "", style }) {
   const parts = UI_ICONS[name];
   if (!parts) return null;
   return (
@@ -29,3 +29,5 @@ export default function SkIcon({ name, size = 16, strokeWidth = 1.75, label = ""
     </svg>
   );
 }
+
+export default memo(SkIcon);

@@ -6,6 +6,8 @@
  * Framework-free so every rule below can be unit-tested in plain Node.
  */
 
+import { elementsVersionKey } from "./elementsVersionKey.js";
+
 export const CONTENT_PADDING = 120; // world units of breathing room around the artwork (floor of the overscroll pad)
 // Overscroll: the scrollable range is the artwork's outer edge plus extra room past it, so a 10cm span
 // scrolls like 14cm. The ratio is the TOTAL extra (40% of the content span), split evenly across both
@@ -132,9 +134,20 @@ export const thumbLength = (axis, trackPx) => Math.min(trackPx, Math.max(MIN_THU
 /** Camera position (world units) for a thumb progress 0..1. */
 export const scrollForProgress = (axis, progress) => axis.scrollMin + Math.max(0, Math.min(1, progress)) * (axis.scrollMax - axis.scrollMin);
 
+// Both scrollbars ask on every frame of a pan, when no element has changed. Elements are edited in place, but every
+// edit raises a version.
+let lastBounds = null;
+function scrollBoundsOf(elements) {
+  const versions = elementsVersionKey(elements);
+  if (!lastBounds || lastBounds.elements !== elements || lastBounds.versions !== versions) {
+    lastBounds = { elements, versions, bounds: computePaddedScrollBounds(elements) };
+  }
+  return lastBounds.bounds;
+}
+
 /** Both axes from the scene + camera. */
 export function computeScrollState({ elements, appState = {}, width, height }) {
-  const bounds = computePaddedScrollBounds(elements);
+  const bounds = scrollBoundsOf(elements);
   const zoom = Number(appState.zoom?.value ?? appState.zoom) || 1;
   return {
     bounds,

@@ -14,6 +14,8 @@ const DARK_FILTER = "invert(93%) hue-rotate(180deg)";
 export default function RichTextOverlay({ apiRef, canvasRootRef, canvasRevision = 0, canEdit = true }) {
   const canvasRef = useRef(null);
   const paintRef = useRef(() => {});
+  // With no formatted text in the scene and nothing left on the canvas, a frame needs no layout read and no clear.
+  const paintedRef = useRef(false);
 
   paintRef.current = () => {
     const canvas = canvasRef.current;
@@ -21,6 +23,8 @@ export default function RichTextOverlay({ apiRef, canvasRootRef, canvasRevision 
     const root = canvasRootRef?.current;
     if (!canvas || !api || !root) return;
     const elements = api.getSceneElements?.() || [];
+    const hasRichText = elements.some(needsRichPaint);
+    if (!hasRichText && !paintedRef.current) return;
     const ctx = canvas.getContext("2d");
     const viewport = root.querySelector(".excalidraw") || root;
     const rect = viewport.getBoundingClientRect();
@@ -35,7 +39,8 @@ export default function RichTextOverlay({ apiRef, canvasRootRef, canvasRevision 
     canvas.style.height = `${rect.height}px`;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    if (!elements.some(needsRichPaint)) return;
+    paintedRef.current = hasRichText;
+    if (!hasRichText) return;
     const appState = api.getAppState?.() || {};
     const zoom = Number(appState.zoom?.value ?? appState.zoom) || 1;
     ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * zoom * (Number(appState.scrollX) || 0), dpr * zoom * (Number(appState.scrollY) || 0));

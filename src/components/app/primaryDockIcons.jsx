@@ -1,4 +1,4 @@
-import React from "react";
+import React, { memo } from "react";
 
 /**
  * One distinct 24x24 glyph per dock child (no shared or fallback icons).
@@ -44,10 +44,10 @@ export const DOCK_ICONS = {
   library: <><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" /><path d="M16.75 13.5v6.5M13.5 16.75H20" /></>,
 };
 
-export function DockIcon({ name, size = 20 }) {
+export const DockIcon = memo(function DockIcon({ name, size = 20 }) {
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
       {DOCK_ICONS[name]}
     </svg>
   );
-}
+});

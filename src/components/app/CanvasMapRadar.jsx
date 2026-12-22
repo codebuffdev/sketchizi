@@ -164,7 +164,7 @@ export default function CanvasMapRadar({
   const resolveFrame = useCallback(() => {
     const L = live.current;
     const appState = L.appState || apiRef.current?.getAppState?.() || {};
-    const viewport = getViewportRect(appState, readFallbackViewport());
+    const viewport = getViewportRect(appState, Number(appState.width) > 0 && Number(appState.height) > 0 ? undefined : readFallbackViewport());
     if (L.drag) {
       viewport.x = L.drag.center.x - viewport.w / 2;
       viewport.y = L.drag.center.y - viewport.h / 2;
