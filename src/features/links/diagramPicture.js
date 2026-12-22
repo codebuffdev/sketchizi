@@ -2,6 +2,7 @@
 // Best source first: the open canvas tab (freshest), then the copy saved in the document, then the archived tab
 // ("recently closed"), then this browser's last-drawn cache. Static embeds only ever use their saved copy.
 
+import { exportSceneToSvg } from "../export/sceneExport.js";
 import { parseLinkAddress } from "./linkAddress.js";
 import { STATIC_ADDRESS, parseEmbedCode, parseEmbedTheme } from "./embedPayload.js";
 import { loadEmbedSnapshot } from "./diagramEmbedCache.js";
@@ -15,9 +16,8 @@ export async function renderTabSvg(tab, partId = null, theme = "") {
   const elements = (tab?.snapshot?.elements ?? []).filter((e) => e && !e.isDeleted);
   const frame = partId ? elements.find((e) => e.id === partId && e.type === "frame") : null;
   if (!elements.length) return "";
-  const { exportToSvg } = await import("@excalidraw/excalidraw");
   const state = tab.snapshot?.appState ?? {};
-  const svg = await exportToSvg({
+  const svg = await exportSceneToSvg({
     elements, files: tab.snapshot?.files ?? {}, exportPadding: PADDING,
     appState: { exportBackground: true, exportEmbedScene: true, viewBackgroundColor: state.viewBackgroundColor || "#ffffff", exportWithDarkMode: theme ? theme === "dark" : state.theme === "dark" },
     ...(frame ? { exportingFrame: frame } : {}),

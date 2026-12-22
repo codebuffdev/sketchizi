@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { exportToBlob, exportToSvg } from "@excalidraw/excalidraw";
 import { infraGraph, isSystemDesignEdge, isSystemDesignNode, readGraph } from "../../features/system-design/sceneModel.js";
 import { simulateTraffic } from "../../features/system-design/trafficSimulator.js";
 import { buildSystemDesignSvg, svgToCanvas } from "../../features/system-design/exportSystemDesignImage.js";
+import { exportSceneToBlob, exportSceneToSvg } from "../../features/export/sceneExport.js";
 import { MAX_EMBED_CHARS, buildDiagramMarkdown, buildDiagramModel, buildMarkdownPackage, safeBaseName } from "../../features/export/markdownExport.js";
 
 const EMPTY_SNAPSHOT = Object.freeze({ elements: [] });
@@ -73,7 +73,7 @@ export default function ExportStudioModal({ isOpen, onClose, apiRef, filename = 
       darkMode, padding: 24,
     });
     if (!nativeElements.length) return overlay;
-    const nativeSvg = await exportToSvg({ elements: nativeElements, appState: data.appState, files: data.files });
+    const nativeSvg = await exportSceneToSvg({ elements: nativeElements, appState: data.appState, files: data.files });
     const nativeMarkup = new XMLSerializer().serializeToString(nativeSvg);
     if (!overlay) return nativeMarkup;
     const inner = overlay.replace(/^<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
@@ -103,7 +103,7 @@ export default function ExportStudioModal({ isOpen, onClose, apiRef, filename = 
     }
     const data = getExportData();
     if (!data?.elements.length) throw new Error("No elements to export");
-    return exportToBlob({ elements: data.elements, appState: data.appState, files: data.files, mimeType: "image/png" });
+    return exportSceneToBlob({ elements: data.elements, appState: data.appState, files: data.files, mimeType: "image/png" });
   };
   const downloadBlob = (blob, extension) => {
     const url = URL.createObjectURL(blob);
@@ -137,7 +137,7 @@ export default function ExportStudioModal({ isOpen, onClose, apiRef, filename = 
       else {
         const data = getExportData();
         if (!data?.elements.length) throw new Error("No elements to export");
-        const svg = await exportToSvg({ elements: data.elements, appState: data.appState, files: data.files });
+        const svg = await exportSceneToSvg({ elements: data.elements, appState: data.appState, files: data.files });
         blob = new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml;charset=utf-8" });
       }
       downloadBlob(blob, "svg"); setStatusMessage("✓ SVG downloaded");
@@ -176,7 +176,7 @@ export default function ExportStudioModal({ isOpen, onClose, apiRef, filename = 
     }
     const data = getExportData();
     if (!data?.elements.length) throw new Error("No elements to export");
-    return exportToBlob({ elements: data.elements, appState: { ...data.appState, exportScale: value }, files: data.files, mimeType: "image/png" });
+    return exportSceneToBlob({ elements: data.elements, appState: { ...data.appState, exportScale: value }, files: data.files, mimeType: "image/png" });
   };
   const saveBlob = (blob, name) => {
     const url = URL.createObjectURL(blob);

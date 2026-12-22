@@ -27,7 +27,7 @@ test("Export Studio subscribes to the active System Design graph and composes it
   assert.ok(modal.includes("buildSystemDesignSvg"));
   assert.ok(modal.includes("isSystemDesignNode(element)"));
   assert.ok(modal.includes("isSystemDesignEdge(element)"));
-  assert.ok(modal.includes("exportToSvg"));
+  assert.ok(modal.includes("exportSceneToSvg"));
   assert.ok(modal.includes("svgToCanvas"));
   assert.ok(modal.includes('new ClipboardItem({ "image/png": blob })'));
 });

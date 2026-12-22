@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { getLinkHost, subscribeLinkHost } from "./linkBridge.js";
 import { buildLinkAddress, parseLinkAddress } from "./linkAddress.js";
 import { STATIC_ADDRESS, snapshotChanged } from "./embedPayload.js";
+import { exportSceneToSvg } from "../export/sceneExport.js";
 import ImageLightbox from "../markdown/ImageLightbox.jsx";
 import { forgetEmbedSnapshot, loadEmbedSnapshot, sanitizeSvgMarkup, saveEmbedSnapshot } from "./diagramEmbedCache.js";
 
@@ -30,7 +31,7 @@ export default function DiagramView({ address, highlightId = null, interactive =
   const containerRef = useRef(null);
   const sigRef = useRef("");
   const [, setTick] = useState(0);
-  const [drawn, setDrawn] = useState(null); // { bounds: [minX, minY, maxX, maxY], elements }
+  const [drawn, setDrawn] = useState(null); // { view: { x, y, width, height } in scene units, elements }
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(true); // true while a picture is being drawn from the canvas (big canvases take a moment)
   const [zoomed, setZoomed] = useState(false);
@@ -59,12 +60,12 @@ export default function DiagramView({ address, highlightId = null, interactive =
     setBusy(true);
     const timer = window.setTimeout(async () => {
       try {
-        const { exportToSvg, getCommonBounds } = await import("@excalidraw/excalidraw");
+        const { getCommonBounds } = await import("@excalidraw/excalidraw");
         const frame = partId ? elements.find((e) => e.id === partId && e.type === "frame") : null;
         const scope = frame ? [frame] : elements;
-        if (!scope.length) { if (!cancelled) { containerRef.current?.replaceChildren(); setDrawn({ bounds: null, elements: [] }); setBusy(false); } return; }
+        if (!scope.length) { if (!cancelled) { containerRef.current?.replaceChildren(); setDrawn({ view: null, elements: [] }); setBusy(false); } return; }
         const state = tab.snapshot?.appState ?? {};
-        const svg = await exportToSvg({
+        const svg = await exportSceneToSvg({
           elements, files: tab.snapshot?.files ?? {}, exportPadding: PADDING,
           appState: { exportBackground: true, exportEmbedScene: true, viewBackgroundColor: state.viewBackgroundColor || "#ffffff", exportWithDarkMode: dark },
           ...(frame ? { exportingFrame: frame } : {}),
@@ -83,7 +84,12 @@ export default function DiagramView({ address, highlightId = null, interactive =
         containerRef.current.replaceChildren(svg);
         sigRef.current = sig;
         setFailed(false);
-        setDrawn({ bounds: getCommonBounds(scope), elements: scope === elements ? elements : elements });
+        const [, , viewWidth, viewHeight] = svg.getAttribute("viewBox").split(/\s+/).map(Number);
+        const [minX, , maxX, maxY] = getCommonBounds(scope);
+        // The margin can be larger than PADDING (a title or badge at the edge) or 0 (one frame), and frame names add
+        // room at the top, so the scene point at the picture's top left corner is read back from the picture.
+        const margin = (viewWidth - (maxX - minX)) / 2;
+        setDrawn({ view: { x: minX - margin, y: maxY + margin - viewHeight, width: viewWidth, height: viewHeight }, elements });
         setBusy(false);
       } catch { if (!cancelled) { setFailed(true); setBusy(false); } }
     }, 150);
@@ -140,17 +146,15 @@ export default function DiagramView({ address, highlightId = null, interactive =
 
   // Pills sit over the picture; positions are percentages of the exported size so they follow the SVG's scaling.
   const overlays = [];
-  if (drawn?.bounds && interactive) {
-    const [minX, minY, maxX, maxY] = drawn.bounds;
-    const width = maxX - minX + PADDING * 2;
-    const height = maxY - minY + PADDING * 2;
+  if (drawn?.view && interactive) {
+    const { x: left, y: top, width, height } = drawn.view;
     for (const el of drawn.elements) {
       const links = Array.isArray(el.customData?.links) ? el.customData.links : [];
       if (!links.length && el.id !== highlightId) continue;
-      if (el.x + (el.width || 0) < minX || el.x > maxX || el.y + (el.height || 0) < minY || el.y > maxY) continue; // outside a frame
+      if (el.x + (el.width || 0) < left || el.x > left + width || el.y + (el.height || 0) < top || el.y > top + height) continue; // outside a frame
       overlays.push({
         el, links,
-        box: { left: `${((el.x - minX + PADDING) / width) * 100}%`, top: `${((el.y - minY + PADDING) / height) * 100}%`, width: `${((el.width || 0) / width) * 100}%`, height: `${((el.height || 0) / height) * 100}%` },
+        box: { left: `${((el.x - left) / width) * 100}%`, top: `${((el.y - top) / height) * 100}%`, width: `${((el.width || 0) / width) * 100}%`, height: `${((el.height || 0) / height) * 100}%` },
       });
     }
   }
@@ -212,7 +216,7 @@ export default function DiagramView({ address, highlightId = null, interactive =
         </div>
       )}
       {failed && <div className="sk-diagram-empty">The diagram could not be drawn.</div>}
-      {drawn && drawn.bounds === null && <div className="sk-diagram-empty">This canvas is empty.</div>}
+      {drawn && drawn.view === null && <div className="sk-diagram-empty">This canvas is empty.</div>}
       {overlays.map(({ el, links, box }) => {
         const selected = el.id === highlightId;
         return (

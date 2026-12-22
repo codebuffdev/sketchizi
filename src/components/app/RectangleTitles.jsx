@@ -3,22 +3,12 @@ import { createPortal } from "react-dom";
 import { CaptureUpdateAction, getCommonBounds, newElementWith, sceneCoordsToViewportCoords } from "@excalidraw/excalidraw";
 import { getActiveSelectedElementIds } from "../../features/canvas/selectedElementIds.js";
 import { getPageViewportMask } from "../../features/pages/pageModel.js";
+import {
+  TITLE_GAP, TITLE_HEIGHT, TITLE_INSET, TITLE_KEY, TITLE_MAX_WIDTH, getTitle, isTitleableRectangle,
+} from "../../features/canvas/rectangleTitle.js";
 import "./RectangleTitles.css";
 
-const TITLE_KEY = "sketchiziRectangleTitle";
-const TITLE_HEIGHT = 26;
-const TITLE_INSET = 6;
-const MAX_WIDTH = 260;
 const MAX_LENGTH = 80;
-
-function isTitleableRectangle(element) {
-  return element?.type === "rectangle" && !element.isDeleted && !element.customData?.sketchiziPagePaper;
-}
-
-function getTitle(element) {
-  const value = element.customData?.[TITLE_KEY];
-  return typeof value === "string" ? value.trim() : "";
-}
 
 function getPosition(element, state, origin, visible, selected, minimumClearance) {
   const [minX, minY, maxX, maxY] = getCommonBounds([element]);
@@ -28,12 +18,12 @@ function getPosition(element, state, origin, visible, selected, minimumClearance
   if (start.x >= visible.right || end.x <= visible.left || start.y >= visible.bottom || end.y <= visible.top) return null;
 
   const left = Math.max(visible.left, start.x) + TITLE_INSET;
-  const availableWidth = Math.min(MAX_WIDTH, visible.right - left - TITLE_INSET);
+  const availableWidth = Math.min(TITLE_MAX_WIDTH, visible.right - left - TITLE_INSET);
   // Keep the title control clear of the centered rotation handle on narrow shapes.
   const widthBeforeHandle = (start.x + end.x) / 2 - left - 12;
   const aboveHandle = selected && widthBeforeHandle < Math.min(availableWidth, minimumClearance);
   const maxWidth = selected && !aboveHandle ? Math.min(availableWidth, widthBeforeHandle) : availableWidth;
-  const gap = aboveHandle ? 26 : 7;
+  const gap = aboveHandle ? 26 : TITLE_GAP;
   const top = Math.max(visible.top + 2, start.y - TITLE_HEIGHT - gap);
   if (maxWidth < 32 || top + TITLE_HEIGHT > visible.bottom) return null;
 

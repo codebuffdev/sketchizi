@@ -91,6 +91,11 @@ export function seededRandom(seed) {
   return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
 }
 
+/** Corner radius of a rounded rectangle, 0 for sharp corners. */
+export function cornerRadius({ roundness, width, height }) {
+  return roundness ? Math.min(roundness.type === 3 ? 32 : Infinity, 0.25 * Math.min(width, height)) : 0;
+}
+
 /** Interior path in the element's local (unrotated) scene coordinates. */
 export function buildShapePath(element) {
   const { x, y, width: w, height: h } = element;
@@ -100,8 +105,7 @@ export function buildShapePath(element) {
   } else if (element.type === "diamond") {
     p.moveTo(x + w / 2, y); p.lineTo(x + w, y + h / 2); p.lineTo(x + w / 2, y + h); p.lineTo(x, y + h / 2); p.closePath();
   } else {
-    const r = element.roundness
-      ? Math.min(element.roundness.type === 3 ? 32 : Infinity, 0.25 * Math.min(w, h)) : 0;
+    const r = cornerRadius(element);
     if (r > 0 && p.roundRect) p.roundRect(x, y, w, h, r); else p.rect(x, y, w, h);
   }
   return p;
