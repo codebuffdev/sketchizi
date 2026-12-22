@@ -4,14 +4,13 @@ import vm from "node:vm";
 import { readFileSync } from "node:fs";
 import { injectPrecache } from "../scripts/vite-precache-plugin.mjs";
 
-const source = injectPrecache(readFileSync(new URL("../public/service-worker.js", import.meta.url), "utf8"), {
-  static: ["/assets/index-abc.js"], lazy: ["/assets/studio-abc.js"],
-});
+const LISTS = { static: ["/assets/index-abc.js"], lazy: ["/assets/studio-abc.js"] };
+const sourceFor = (lists) => injectPrecache(readFileSync(new URL("../public/service-worker.js", import.meta.url), "utf8"), lists);
 
 /** Runs the real service worker against an in-memory Cache Storage and a scriptable network. */
-function boot({ online = true } = {}) {
+function boot({ online = true, lists = LISTS, stores = new Map() } = {}) {
   const handlers = {};
-  const stores = new Map();
+  const modes = new Map();
   const requested = [];
   const state = { online };
   const key = (input) => (typeof input === "string" ? new URL(input, "https://app.test").href : input.url);
@@ -21,7 +20,8 @@ function boot({ online = true } = {}) {
     return {
       put: async (input, response) => { map.set(key(input), response); },
       match: async (input) => map.get(key(input)),
-      keys: async () => [...map.keys()],
+      keys: async () => [...map.keys()].map((url) => ({ url })),
+      delete: async (input) => map.delete(key(input)),
     };
   };
   const caches = {
@@ -34,9 +34,10 @@ function boot({ online = true } = {}) {
   const fetch = async (input, init) => {
     const url = key(input);
     requested.push(url);
+    modes.set(new URL(url).pathname, init?.cache);
     if (!state.online) throw new TypeError("Failed to fetch");
-    // Files fetched by the install step (cache: "reload") are labelled so tests can tell them from live responses.
-    return makeResponse(`${init?.cache === "reload" ? "installed" : "network"}:${new URL(url).pathname}`);
+    // Files fetched by the install step (it always names a cache mode) are labelled so tests can tell them from live responses.
+    return makeResponse(`${init?.cache ? "installed" : "network"}:${new URL(url).pathname}`);
   };
   const self = {
     location: { origin: "https://app.test" },
@@ -44,8 +45,8 @@ function boot({ online = true } = {}) {
     skipWaiting: async () => {},
     clients: { claim: async () => {} },
   };
-  class Response { constructor(body, init = {}) { this.body = body; this.status = init.status ?? 200; this.ok = this.status < 400; } }
-  vm.runInNewContext(source, { self, caches, fetch, Response, URL, Promise, setTimeout, clearTimeout, console });
+  class Response { constructor(body, init = {}) { this.body = body; this.status = init.status ?? 200; this.ok = this.status < 400; } async json() { return JSON.parse(this.body); } }
+  vm.runInNewContext(sourceFor(lists), { self, caches, fetch, Response, URL, Promise, setTimeout, clearTimeout, console });
   const navigate = async (path = "/") => {
     let answer;
     handlers.fetch({ request: { method: "GET", url: `https://app.test${path}`, mode: "navigate", destination: "document" }, respondWith: (p) => { answer = p; } });
@@ -57,7 +58,8 @@ function boot({ online = true } = {}) {
     return answer;
   };
   const install = () => new Promise((resolve, reject) => { handlers.install({ waitUntil: (p) => p.then(resolve, reject) }); });
-  return { handlers, stores, requested, state, navigate, get, install };
+  const activate = () => new Promise((resolve, reject) => { handlers.activate({ waitUntil: (p) => p.then(resolve, reject) }); });
+  return { activate, modes, handlers, stores, requested, state, navigate, get, install };
 }
 
 test("install stores the shell and the precached bundles", async () => {
@@ -138,4 +140,40 @@ test("a second WARM_CACHE does not download the lazy chunks again", async () => 
   sw.requested.length = 0;
   await warm();
   assert.equal(sw.requested.length, 0);
+});
+
+test("install revalidates hashed bundles instead of downloading them a second time, and always refreshes the shell", async () => {
+  const sw = boot();
+  await sw.install();
+  assert.equal(sw.modes.get("/assets/index-abc.js"), "no-cache");
+  assert.equal(sw.modes.get("/"), "reload");
+  assert.equal(sw.modes.get("/manifest.webmanifest"), "reload");
+});
+
+test("activation keeps the files of the current and previous deployment and deletes older ones", async () => {
+  const stores = new Map();
+  const deploy = async (id) => {
+    const sw = boot({ stores, lists: { static: [`/assets/index-${id}.js`], lazy: [`/assets/studio-${id}.js`] } });
+    await sw.install();
+    await new Promise((resolve) => sw.handlers.message({ data: { type: "WARM_CACHE" }, waitUntil: (p) => p.then(resolve) }));
+    await sw.activate();
+    return sw;
+  };
+  const cached = () => [...[...stores.values()][0].keys()].map((url) => new URL(url).pathname).filter((path) => path.startsWith("/assets/")).sort();
+  await deploy("a");
+  await deploy("b");
+  assert.deepEqual(cached(), ["/assets/index-a.js", "/assets/index-b.js", "/assets/studio-a.js", "/assets/studio-b.js"], "a tab of the previous deployment can still load its files");
+  const last = await deploy("c");
+  assert.deepEqual(cached(), ["/assets/index-b.js", "/assets/index-c.js", "/assets/studio-b.js", "/assets/studio-c.js"]);
+  last.state.online = false;
+  assert.equal((await last.navigate("/")).body, "installed:/", "the shell survives the clean-up");
+});
+
+test("activation deletes nothing when the previous deployment is unknown", async () => {
+  const sw = boot();
+  await sw.install();
+  const cache = [...sw.stores.values()][0];
+  cache.set("https://app.test/assets/older.js", { ok: true, body: "older" });
+  await sw.activate();
+  assert.ok(cache.has("https://app.test/assets/older.js"));
 });

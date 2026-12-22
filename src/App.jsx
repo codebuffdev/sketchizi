@@ -33,8 +33,16 @@ import { useWorkspaceTabs } from "./hooks/useWorkspaceTabs";
 import { useTabSwitcher } from "./hooks/useTabSwitcher";
 import useHudAutoFade from "./features/hud/useHudAutoFade.js";
 import { getWorkspaceTabMode } from "./features/workspace/WorkspaceModeIcon.jsx";
-import ThinkingBoard from "./features/thinking/ThinkingBoard.jsx";
-import MarkdownTab from "./features/markdown/MarkdownTab.jsx";
+// These stylesheets belong to the lazy tab components below (and what they import). They stay here so the cascade order does not depend on which tab opens first.
+import "./features/thinking/BrainDumpPanel.css";
+import "./features/thinking/mindmap/MindMapLayer.css";
+import "./features/thinking/thinking.css";
+import "./features/thinking/thinking-frameworks.css";
+import "./features/thinking/sketch-layer.css";
+import "./features/notion/notion.css";
+import "./features/notion/notion-save.css";
+import "./features/notion/notion-topbar.css";
+import "./features/markdown/markdown-tab.css";
 import NotionTabPublish from "./features/notion/NotionTabPublish.jsx";
 import NotionOpenDialog from "./features/notion/NotionOpenDialog.jsx";
 import { useNotionLiveSync } from "./features/notion/NotionLiveBar.jsx";
@@ -54,7 +62,6 @@ import { useCanvasTools } from "./features/canvas/useCanvasTools";
 import { useToolStylePresets } from "./features/canvas/useToolStylePresets";
 import { useExcalidrawScene } from "./features/canvas/useExcalidrawScene";
 import SketchiziCanvas from "./components/app/SketchiziCanvas";
-import TaskManager from "./features/tasks/TaskManager.jsx";
 import FloatingTimerDial from "./features/tasks/FloatingTimerDial.jsx";
 import TaskNoticeHost from "./features/tasks/TaskNoticeHost.jsx";
 import { requestOpenTask } from "./features/tasks/taskNavigation.js";
@@ -66,6 +73,9 @@ import { useIconInsertion } from "./features/icon-library/useIconInsertion";
 import { useCommandPalette } from "./features/navigation/useCommandPalette";
 import { createSketchiziCommandRegistry } from "./features/commands/commandRegistry";
 import { insertArchitecturePack as insertArchitecturePackIntoScene } from "./features/templates/architecturePackInsertion";
+const ThinkingBoard = lazy(() => import("./features/thinking/ThinkingBoard.jsx"));
+const MarkdownTab = lazy(() => import("./features/markdown/MarkdownTab.jsx"));
+const TaskManager = lazy(() => import("./features/tasks/TaskManager.jsx"));
 const CreateDesignScreen = lazy(() => import("./features/design/ui/CreateDesignScreen.jsx"));
 import { createProfileForTemplate, createTemplateElements } from "./features/design/templates/templateRegistry.js";
 import { withDesignProfile } from "./features/design/model/designDocument.js";
@@ -2898,6 +2908,7 @@ function App() {
           {/* Stays mounted under the "Start with" chooser (it is a translucent overlay, not a replacement surface);
               unmounting here left the hidden Excalidraw view behind it, i.e. a black screen. Only the full-screen
               design catalog replaces it. Board shortcuts pause while the chooser owns the keyboard. */}
+          <Suspense fallback={<div className={`tb-root ${isDarkTheme ? "is-dark" : "is-light"}`} aria-busy="true" />}>
           {isThinkingTabActive && !designStudioOpen && (
             <ThinkingBoard
               key={activeThinkingTab.id}
@@ -2908,6 +2919,7 @@ function App() {
               onChange={(board) => updateThinkingBoard(activeThinkingTab.id, board)}
             />
           )}
+          </Suspense>
           {canvasTabsReady && !isTodoTabActive && (
             <NotionTabPublish
               tabId={activeCanvasId}
@@ -2931,6 +2943,7 @@ function App() {
               onClose={() => setSplitOpen(false)}
             />
           )}
+          <Suspense fallback={<div className={`mdt-root ${isDarkTheme ? "is-dark" : "is-light"}`} aria-busy="true" />}>
           {isMarkdownTabActive && !designStudioOpen && (
             <MarkdownTab
               key={activeMarkdownTab.id}
@@ -2954,6 +2967,7 @@ function App() {
               onToggleAi={toggleAiAsk}
             />
           )}
+          </Suspense>
           {notionOpenDialog && (
             <NotionOpenDialog isDarkTheme={isDarkTheme} onClose={() => setNotionOpenDialog(false)} onOpened={openNotionPageInTab} />
           )}
@@ -2972,8 +2986,10 @@ function App() {
                 </div>
               </nav>
               <div className="tm-workspace">
+                <Suspense fallback={<div className={`tm-root tm-theme${isDarkTheme ? " is-dark" : ""}`} aria-busy="true" />}>
                 <TaskManager isDarkTheme={isDarkTheme} canvasTabs={canvasTabs} onNavigateToCanvas={selectWorkspaceTab}
                   legacyItems={canvasTabs.find((tab) => tab.id === activeWorkspaceTabId.slice(5))?.todoItems || []} />
+                </Suspense>
               </div>
             </>
           )}

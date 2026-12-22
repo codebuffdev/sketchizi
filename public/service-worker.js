@@ -19,11 +19,35 @@ const isImmutablePath = (path) => path.startsWith("/assets/") || path.startsWith
 // The host answers a missing file with index.html (status 200). That must never stand in for a script or font.
 const isUsableAsset = (response) => Boolean(response?.ok) && !(response.headers?.get("content-type") || "").includes("text/html");
 
+// Hashed files pile up while the cache name (the app version) stays the same. On activation the files of the current
+// and the previous deployment are kept, the rest is deleted. The previous ones stay because a tab opened before the
+// deployment still runs that code and may yet load one of its code-split files.
+const DEPLOYMENT_URL = "/__sketchizi-deployment";
+async function pruneOldAssets() {
+  const cache = await caches.open(APP_CACHE);
+  const current = [...PRECACHE.static, ...PRECACHE.lazy];
+  if (!current.length) return;
+  const stored = await cache.match(DEPLOYMENT_URL);
+  const previous = stored ? await stored.json() : null;
+  // Nothing recorded yet: the files of the previous deployment are unknown, so nothing is deleted this time.
+  if (previous) {
+    const keep = new Set([...current, ...previous]);
+    const requests = await cache.keys();
+    await Promise.all(requests.map((request) => {
+      const path = new URL(request.url).pathname;
+      return path.startsWith("/assets/") && !keep.has(path) ? cache.delete(request) : false;
+    }));
+  }
+  await cache.put(DEPLOYMENT_URL, new Response(JSON.stringify(current), { headers: { "Content-Type": "application/json" } }));
+}
+
 async function cacheAll(cache, urls) {
   await Promise.allSettled(urls.map(async (url) => {
     // Already downloaded on an earlier launch or deployment: do not fetch it again.
     if (isImmutablePath(url) && isUsableAsset(await cache.match(url, { ignoreVary: true }))) return;
-    const response = await fetch(url, { cache: "reload" });
+    // The page has usually just downloaded its own bundles. "no-cache" asks the server whether that copy is still
+    // current (a 304 without a body) instead of downloading megabytes a second time, as "reload" would.
+    const response = await fetch(url, { cache: isImmutablePath(url) ? "no-cache" : "reload" });
     if (isImmutablePath(url) ? isUsableAsset(response) : response.ok) await cache.put(url, response);
   }));
 }
@@ -58,7 +82,8 @@ self.addEventListener("activate", (event) => {
       keys
         .filter((key) => key !== APP_CACHE && key !== ERASER_CACHE)
         .map((key) => caches.delete(key))
-    )).then(() => self.clients.claim())
+    )).then(() => pruneOldAssets().catch(() => {})) // housekeeping must never block the activation
+      .then(() => self.clients.claim())
   );
 });
 

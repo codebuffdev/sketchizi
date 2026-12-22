@@ -40,7 +40,6 @@ import "./styles/grid-spotlight.css";
 import "./styles/text-context-dock.css";
 import "./styles/ai-ask-redesign.css";
 import App from "./App.jsx";
-import CommunityApp from "./features/community/CommunityApp.jsx";
 import ErrorBoundary from "./ErrorBoundary.jsx";
 import PhoneAccessGate from "./PhoneAccessGate.jsx";
 import { installGlobalErrorHandlers } from "./logging/logger";
@@ -50,6 +49,9 @@ import { startOfflineSync } from "./features/offline/startOfflineSync.js";
 import { registerServiceWorker } from "./pwa/registerServiceWorker.js";
 import { applyTitleBarColor } from "./features/navigation/titleBarColors.js";
 import { DASHBOARD_RETURN_URL, isLegacyWorkspacePath } from "./features/workspace/dashboardOpenState.js";
+
+// Reviews, feedback, admin and join-team pages: never needed by the editor.
+const CommunityApp = React.lazy(() => import("./features/community/CommunityApp.jsx"));
 
 installGlobalErrorHandlers();
 installResponsiveShell();
@@ -66,7 +68,7 @@ if (typeof window !== "undefined" && isLegacyWorkspacePath(window.location.pathn
 
 function RootApp() {
   const communityRoute = /^\/(reviews|feedback|admin|join-team)(?:\/|$)/.test(window.location.pathname);
-  if (communityRoute) return <CommunityApp />;
+  if (communityRoute) return <React.Suspense fallback={null}><CommunityApp /></React.Suspense>;
   return <PhoneAccessGate><App /></PhoneAccessGate>;
 }
 

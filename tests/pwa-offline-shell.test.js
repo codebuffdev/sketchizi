@@ -8,8 +8,8 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const serviceWorker = read("../public/service-worker.js");
 const manifest = JSON.parse(read("../public/manifest.webmanifest"));
 
-const chunk = (fileName, { isEntry = false, imports = [], dynamicImports = [], css = [], assets = [], code = "x" } = {}) =>
-  [fileName, { type: "chunk", fileName, isEntry, imports, dynamicImports, code, viteMetadata: { importedCss: new Set(css), importedAssets: new Set(assets) } }];
+const chunk = (fileName, { isEntry = false, imports = [], dynamicImports = [], css = [], assets = [], code = "x", facadeModuleId = null } = {}) =>
+  [fileName, { type: "chunk", fileName, isEntry, imports, dynamicImports, code, facadeModuleId, viteMetadata: { importedCss: new Set(css), importedAssets: new Set(assets) } }];
 const asset = (fileName, source = "y") => [fileName, { type: "asset", fileName, source }];
 
 test("precache lists: entry graph is installed up front, code-split chunks are warmed later", () => {
@@ -23,6 +23,17 @@ test("precache lists: entry graph is installed up front, code-split chunks are w
   const lists = buildPrecacheLists(bundle);
   assert.deepEqual(lists.static, ["/assets/font-1.woff2", "/assets/index-1.css", "/assets/index-1.js", "/assets/vendor-1.js"]);
   assert.deepEqual(lists.lazy, ["/assets/studio-1.css", "/assets/studio-1.js"]);
+});
+
+test("precache lists: document tabs are installed up front although they load on demand; woff fallbacks are skipped", () => {
+  const lists = buildPrecacheLists(Object.fromEntries([
+    chunk("assets/index-1.js", { isEntry: true, dynamicImports: ["assets/MarkdownTab-1.js", "assets/studio-1.js"], assets: ["assets/font-1.woff", "assets/font-1.woff2"] }),
+    chunk("assets/MarkdownTab-1.js", { facadeModuleId: "/repo/src/features/markdown/MarkdownTab.jsx", imports: ["assets/shared-1.js"] }),
+    chunk("assets/shared-1.js"), chunk("assets/studio-1.js", { facadeModuleId: "/repo/src/features/studio/Studio.jsx" }),
+    asset("assets/font-1.woff"), asset("assets/font-1.woff2"),
+  ]));
+  assert.deepEqual(lists.static, ["/assets/MarkdownTab-1.js", "/assets/font-1.woff2", "/assets/index-1.js", "/assets/shared-1.js"]);
+  assert.deepEqual(lists.lazy, ["/assets/studio-1.js"]);
 });
 
 test("precache injection rewrites only the marked block and is repeatable", () => {

@@ -4,6 +4,7 @@
  * Vite hashes every bundle, so the list cannot be written by hand. After the build this plugin
  *  1. walks the bundle graph from the entry chunks: entry JS, statically imported chunks, their CSS and
  *     assets (fonts, images) are the "static" set, installed with the service worker;
+ *     The workspace tabs in OFFLINE_TABS load on demand but are in that set too: they must open offline;
  *  2. everything else (dynamic-import chunks: studios, diagram engines ...) is the "lazy" set, warmed in
  *     the background when the app is idle;
  *  3. writes both lists into dist/service-worker.js between the PRECACHE markers.
@@ -17,7 +18,11 @@ const BEGIN = "/*PRECACHE:BEGIN*/";
 const END = "/*PRECACHE:END*/";
 const MAX_FILE_BYTES = 12 * 1024 * 1024;
 
-const isCacheable = (fileName) => !/\.(map|txt|md)$/i.test(fileName) && !/^service-worker\.js$/.test(fileName);
+// Tabs that hold user documents. They are split from the entry bundle only to make the first load lighter.
+const OFFLINE_TABS = /\/src\/features\/(?:thinking\/ThinkingBoard|markdown\/MarkdownTab|tasks\/TaskManager)\.jsx$/;
+
+// .woff files are the fallback for browsers without woff2, none of which can run the app: do not store them.
+const isCacheable = (fileName) => !/\.(map|txt|md|woff)$/i.test(fileName) && !/^service-worker\.js$/.test(fileName);
 const sizeOf = (item) => (item.type === "chunk" ? Buffer.byteLength(item.code || "") : Buffer.byteLength(item.source || ""));
 
 /** Pure: Rollup output bundle -> { static, lazy } URL lists. */
@@ -34,7 +39,7 @@ export function buildPrecacheLists(bundle) {
     for (const css of meta.importedCss || []) visit(css);
     for (const asset of meta.importedAssets || []) visit(asset);
   };
-  for (const [fileName, item] of items) if (item.type === "chunk" && item.isEntry) visit(fileName);
+  for (const [fileName, item] of items) if (item.type === "chunk" && (item.isEntry || OFFLINE_TABS.test(item.facadeModuleId || ""))) visit(fileName);
 
   const toUrl = (fileName) => `/${fileName}`;
   const usable = (fileName) => isCacheable(fileName) && fileName !== "index.html" && sizeOf(items.get(fileName)) <= MAX_FILE_BYTES;
