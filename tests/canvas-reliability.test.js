@@ -58,7 +58,7 @@ test("the dock's global Escape handler leaves Escape to an active text editor", 
   assert.ok(handler.indexOf("editingTextElement") < handler.indexOf("event.stopImmediatePropagation"));
 });
 
-test("inserting a preset from the dock hands keyboard focus to the canvas", () => {
+test("choosing a tool in the dock with the mouse hands keyboard focus to the canvas", () => {
   const dock = read("../src/components/app/PrimaryDock.jsx");
-  assert.match(dock, /fromKeyboard && child\.kind !== "preset"\)[^\n]*\n\s*else focusVisibleCanvas\(\);/);
+  assert.match(dock, /fromKeyboard\)[^\n]*\n\s*else focusVisibleCanvas\(\);/);
 });

@@ -48,7 +48,8 @@ test("slot memory defaults to each slot's first tool; resolveActiveChild honours
 test("only persistent tools are re-activated by a touch tap on the parent", () => {
   assert.ok(isPersistentTool(ALL_CHILDREN.find((c) => c.id === "ellipse")));
   assert.ok(isPersistentTool(ALL_CHILDREN.find((c) => c.id === "highlighter")));
-  for (const id of ["triangle", "sticky-note", "ai-assist", "library"]) assert.ok(!isPersistentTool(ALL_CHILDREN.find((c) => c.id === id)));
+  for (const id of ["triangle", "sticky-note"]) assert.ok(isPersistentTool(ALL_CHILDREN.find((c) => c.id === id)), id);
+  for (const id of ["ai-assist", "library"]) assert.ok(!isPersistentTool(ALL_CHILDREN.find((c) => c.id === id)));
 });
 
 test("shortcut hints exist only on real, non-colliding keys and appear in tooltip labels", () => {
@@ -67,7 +68,9 @@ test("closed preset polygons repeat their first point and use the specified vert
   }
   const cyl = buildPresetSkeleton("cylinder", { cx: 0, cy: 0 });
   assert.deepEqual(cyl.map((e) => e.type), ["ellipse", "line"]);
-  assert.equal(cyl[1].points.length, 5);
+  assert.deepEqual(cyl[1].points[0], [0, 0]);
+  assert.deepEqual(cyl[1].points.at(-1), [0, 0], "the drum is closed, so a fill covers it");
+  assert.equal(cyl[1].roundness, undefined, "straight sides");
   for (const kind of PRESET_KINDS) for (const el of buildPresetSkeleton(kind)) assert.ok(["line", "ellipse", "rectangle"].includes(el.type));
 });
 

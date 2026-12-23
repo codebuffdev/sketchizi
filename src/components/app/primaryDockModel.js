@@ -9,7 +9,7 @@
  *   "tool"        -> api.setActiveTool({ type: child.tool }), optionally after
  *                    recording a style patch into the per-canvas tool presets
  *   "highlighter" -> freedraw + highlighter style (save/restore handled by the dock)
- *   "preset"      -> inserts real Excalidraw elements (see presetShapes.js)
+ *   "preset"      -> drawn by dragging, as real Excalidraw elements (see presetShapes.js)
  *   "custom"      -> activates a Sketchizi canvas tool through its event bridge
  *                    (bucketfill, codeblock, markdownbox; highlighter has its own kind)
  *   "action"      -> opens a workspace surface
@@ -20,6 +20,7 @@
  */
 
 import { shortcutLabelsForTool } from "../../features/commands/keyboardShortcutRegistry.js";
+import { presetKindOfTool, presetToolId, rigidShapeKind } from "../../features/canvas/presetShapes.js";
 
 export const HIGHLIGHTER_DEFAULTS = Object.freeze({ strokeColor: "#ffd60a", opacity: 38, strokeWidth: 14 });
 
@@ -98,8 +99,11 @@ export const isGroupedSlot = (slot) => slot.tools.length > 1;
 export const findSlot = (slotId) => DOCK_SLOTS.find((slot) => slot.id === slotId) || null;
 export const findChild = (childId) => ALL_CHILDREN.find((child) => child.id === childId) || null;
 
-/** Persistent tools can be re-activated by tapping the parent slot. Presets/actions cannot. */
-export const isPersistentTool = (child) => child?.kind === "tool" || child?.kind === "highlighter" || child?.kind === "custom";
+/** Persistent tools can be re-activated by tapping the parent slot. Actions cannot. */
+export const isPersistentTool = (child) => ["tool", "highlighter", "custom", "preset"].includes(child?.kind);
+
+/** Id of the tool a child arms, as the dock tracks it. */
+export const armedIdOfChild = (child) => (child.kind === "highlighter" ? "highlighter" : child.kind === "preset" ? presetToolId(child.preset) : child.tool);
 
 export function defaultSlotMemory() {
   return Object.fromEntries(DOCK_SLOTS.map((slot) => [slot.id, slot.tools[0].id]));
@@ -125,6 +129,8 @@ export function resolveActiveChild({ activeToolType, customTool, selectedType, s
   if (customTool === "highlighter" || customTool === "bucketfill") return findChild(customTool);
   if (customTool === "codeblock") return findChild("code-block");
   if (customTool === "markdownbox") return findChild("markdown-box");
+  const armedPreset = presetKindOfTool(activeToolType);
+  if (armedPreset) return ALL_CHILDREN.find((child) => child.preset === armedPreset) || null;
   const type = activeToolType && activeToolType !== "selection"
     ? activeToolType
     : (ELEMENT_TYPE_TO_TOOL[selectedType] || activeToolType || "selection");
@@ -133,6 +139,8 @@ export function resolveActiveChild({ activeToolType, customTool, selectedType, s
   // A selected element shows ITS variant (dashed arrow, connector line ...) rather than the last-used one.
   const selectionDriven = !activeToolType || activeToolType === "selection";
   if (selectionDriven && selectedVariantId) {
+    const shape = findChild(selectedVariantId);
+    if (shape?.kind === "preset") return shape;
     const variant = candidates.find((child) => child.id === selectedVariantId);
     if (variant) return variant;
   }
@@ -191,6 +199,8 @@ export function variantChildIdForElement(element) {
     return "arrow";
   }
   if (element.type === "line") {
+    const shape = rigidShapeKind(element);
+    if (shape) return shape === "cylinder-body" ? "cylinder" : shape;
     const geometry = element.customData?.sketchiziLineGeometry;
     if (geometry === "elbow" || geometry === "rounded-elbow") return "smart-line";
     if (dotted) return "dotted-line";

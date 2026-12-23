@@ -79,3 +79,12 @@
   pointer-events: none;
 }
 .sk-arrow-badge.is-snapped { background: var(--accent-bright); color: #fff; }
+
+/* Finished shapes (triangle, hexagon ...) on phones and tablets: a box with corners, no bend points. */
+.sk-rigid-box { position: absolute; border: 1px solid var(--accent-bright); pointer-events: none; }
+.sk-rigid-corner { width: 16px; height: 16px; border: 2px solid var(--accent-bright); border-radius: 5px; background: #fff; }
+.sk-rigid-corner::before { content: ""; position: absolute; inset: -12px; }
+/* The same drag preview layer as the handles: above the canvas, below the docks. */
+.sketchizi-shape-preview { position: fixed; inset: 0; z-index: 10020; width: 100vw; height: 100vh; overflow: visible; pointer-events: none; }
+/* "Edit line" would take a finished shape apart. */
+.has-rigid-shape .context-menu li[data-testid="toggleLinearEditor"] { display: none; }

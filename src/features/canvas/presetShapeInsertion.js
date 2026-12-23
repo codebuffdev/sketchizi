@@ -3,42 +3,54 @@ import { buildPresetSkeleton } from "./presetShapes.js";
 
 const newGroupId = () => `grp-${globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`}`;
 
-/** Scene coordinates of the middle of the visible canvas. */
-export function viewportCenter(appState = {}) {
-  const zoom = Number(appState.zoom?.value) || 1;
+/** The dock's look for the next shape. A sticky note keeps its own colors. */
+export function presetStyle(kind, appState = {}) {
+  if (kind === "sticky-note") return {};
+  const number = (value, fallback) => (Number.isFinite(Number(value ?? NaN)) ? Number(value) : fallback);
   return {
-    cx: (Number(appState.width) || 800) / 2 / zoom - (Number(appState.scrollX) || 0),
-    cy: (Number(appState.height) || 600) / 2 / zoom - (Number(appState.scrollY) || 0),
+    strokeColor: appState.currentItemStrokeColor || "#1e1e1e",
+    backgroundColor: appState.currentItemBackgroundColor || "transparent",
+    fillStyle: appState.currentItemFillStyle || "solid",
+    strokeWidth: number(appState.currentItemStrokeWidth, 2),
+    strokeStyle: appState.currentItemStrokeStyle || "solid",
+    roughness: number(appState.currentItemRoughness, 1),
+    opacity: number(appState.currentItemOpacity, 100),
   };
 }
 
+const isFrame = (element) => element?.type === "frame" || element?.type === "magicframe";
+const frameAt = (elements, { x, y }) => elements.findLast((element) => isFrame(element) && !element.isDeleted && !element.locked
+  && x >= element.x && x <= element.x + element.width && y >= element.y && y <= element.y + element.height) || null;
+
 /**
- * Insert a preset shape at the viewport centre as real, selectable elements,
- * then return to the selection tool. Returns the inserted elements, or [].
+ * Add a preset shape filling `box` (scene coordinates) as real, selected elements: one undo step. Like any shape, it
+ * belongs to the frame it was started in (`start`). Returns the added elements, or [].
  */
-export function insertPresetShape(api, kind) {
+export function insertPresetShape(api, kind, box, start = box) {
   if (!api?.updateScene || !api.getSceneElements) return [];
   const appState = api.getAppState?.() || {};
-  const skeleton = buildPresetSkeleton(kind, viewportCenter(appState));
+  const style = presetStyle(kind, appState);
+  const skeleton = buildPresetSkeleton(kind, { cx: box.x + box.width / 2, cy: box.y + box.height / 2, width: box.width, height: box.height })
+    .map((element) => ({ ...element, ...style }));
   if (!skeleton.length) return [];
 
-  let converted = convertToExcalidrawElements(skeleton);
-  let groupId = null;
-  if (kind === "cylinder") {
-    groupId = newGroupId();
-    converted = converted.map((element) => ({ ...element, groupIds: [groupId] }));
-  }
+  const scene = api.getSceneElementsIncludingDeleted?.() || api.getSceneElements();
+  const frame = frameAt(scene, start);
+  const groupId = kind === "cylinder" ? newGroupId() : null;
+  const converted = convertToExcalidrawElements(skeleton)
+    .map((element) => ({ ...element, ...(groupId ? { groupIds: [groupId] } : {}), frameId: frame?.id ?? null }));
   const inserted = restoreElements(converted, null, { deleteInvisibleElements: true });
   if (!inserted.length) return [];
 
   const selectable = inserted.filter((element) => element.type !== "text" || !element.containerId);
-  const selectedElementIds = Object.fromEntries(selectable.map((element) => [element.id, true]));
+  const keepDrawing = Boolean(appState.activeTool?.locked);
+  const at = frame ? scene.indexOf(frame) : scene.length; // a frame comes after its content
   api.updateScene({
-    elements: [...api.getSceneElements(), ...inserted],
-    appState: { selectedElementIds, selectedGroupIds: groupId ? { [groupId]: true } : {} },
+    elements: [...scene.slice(0, at), ...inserted, ...scene.slice(at)],
+    appState: keepDrawing ? {} : { selectedElementIds: Object.fromEntries(selectable.map((element) => [element.id, true])), selectedGroupIds: groupId ? { [groupId]: true } : {} },
     captureUpdate: CaptureUpdateAction.IMMEDIATELY,
   });
-  api.setActiveTool?.({ type: "selection" });
+  if (!keepDrawing) api.setActiveTool?.({ type: "selection" });
   return inserted;
 }
 

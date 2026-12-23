@@ -4,6 +4,7 @@ import {
   normalizeToolKey,
   stylePatchToAppState,
 } from "./toolStylePresets.js";
+import { styleToolTypeOf } from "./presetShapes.js";
 
 /**
  * Framework-free controller behind useToolStylePresets. It has no React or
@@ -89,7 +90,7 @@ export function createToolStyleController({ apiRef, activeCanvasIdRef, captureNe
    */
   const handleSceneChange = (appState, { canEdit = true } = {}) => {
     const canvasId = currentCanvasId();
-    const type = String(appState?.activeTool?.type || "selection").toLowerCase();
+    const type = String(styleToolTypeOf(appState?.activeTool)).toLowerCase();
 
     if (state.lastCanvasId !== canvasId) {
       // A freshly mounted canvas starts on its own tool; never "activate" it.

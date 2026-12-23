@@ -5,6 +5,7 @@ import usePresence from "../../features/hud/usePresence.js";
 import { CaptureUpdateAction, FONT_FAMILY } from "@excalidraw/excalidraw";
 import { strokeWidthAppStatePatch } from "../../features/canvas/strokeWidthKey.js";
 import { freeDrawDisplayWidth } from "../../features/canvas/freeDrawStrokeWidth.js";
+import { PRESET_SHAPE_TYPE, styleElementType, styleToolTypeOf } from "../../features/canvas/presetShapes.js";
 import { normalizeToolKey } from "../../features/canvas/toolStylePresets.js";
 import { TEXT_FORMAT_DEFAULTS, applyTextFormat, applyTextWrap, canChangeTextWrap, normalizeTextAlign, textWrapModeOf } from "../../features/canvas/textFormatting.js";
 import { convertTextToMarkdownBox } from "../../features/canvas/markdownBox/markdownBoxScene.js";
@@ -357,7 +358,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     if (previous && previous !== iconSingleId) appearanceSession.lock(previous);
   }, [iconSingleId]);
   const previousSelectionKeyRef = useRef(selectionKey);
-  const activeTool = String(appState.activeTool?.type || "selection").toLowerCase();
+  const activeTool = String(styleToolTypeOf(appState.activeTool)).toLowerCase();
   // Another selection has other options: an open panel would show controls for something no longer selected.
   useEffect(() => {
     if (previousSelectionKeyRef.current === selectionKey) return;
@@ -365,7 +366,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     closePanel();
   }, [selectionKey, closePanel]);
   const editingTextElement = appState.editingTextElement?.type === "text" ? appState.editingTextElement : null;
-  const selectionType = selected.length ? selected[0].type : editingTextElement?.type || null;
+  const selectionType = selected.length ? styleElementType(selected[0]) : editingTextElement?.type || null;
   const tool = customTool === "bucketfill" ? "bucket-fill"
     : customTool === "autoshape" ? "draw-to-shape"
       : ["note", "sticky-note", "stickynote", "notes"].includes(customTool) ? "text"
@@ -378,7 +379,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     closePanel();
   }, [tool, closePanel]);
   const type = selectionType || tool;
-  const isShape = ["rectangle", "diamond", "ellipse"].includes(type);
+  const isShape = ["rectangle", "diamond", "ellipse", PRESET_SHAPE_TYPE].includes(type);
   const isLine = ["line", "arrow"].includes(type);
   const isDraw = ["freedraw", "draw"].includes(type);
   const isText = type === "text";
@@ -435,7 +436,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     if (customTool) return [];
     if (isSelection) {
       // Sticky notes carry their own palette; keep it out of the Text preset.
-      const types = selected.filter((element) => !isNoteLikeElement(element)).map((element) => element.type);
+      const types = selected.filter((element) => !isNoteLikeElement(element)).map(styleElementType);
       if (editingTextElement?.type && !isNoteLikeElement(editingTextElement)) types.push(editingTextElement.type);
       return [...new Set(types.map(normalizeToolKey).filter(Boolean))];
     }
@@ -724,7 +725,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
 
   const title = useMemo(() => {
     if (isSelection) return selected.length > 1 ? `${selected.length} selected` : (iconOnlySelection ? "Icon" : (first?.type || "Object"));
-    return ({ rectangle: "Rectangle", diamond: "Diamond", ellipse: "Ellipse", line: "Line", arrow: "Arrow", freedraw: "Pen", text: "Text", "bucket-fill": "Bucket fill", "draw-to-shape": "Draw to shape" })[tool] || "";
+    return ({ rectangle: "Rectangle", diamond: "Diamond", ellipse: "Ellipse", line: "Line", arrow: "Arrow", freedraw: "Pen", text: "Text", "bucket-fill": "Bucket fill", "draw-to-shape": "Draw to shape", [PRESET_SHAPE_TYPE]: "Shape" })[tool] || "";
   }, [isSelection, selected.length, first?.type, tool, iconOnlySelection]);
 
   // On-canvas Icon Appearance UI for a lone Essential icon: the floating inspector (open while the icon is
@@ -798,7 +799,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   // Picking a pattern for a shape without a fill would change nothing visible, so the pattern takes the stroke color.
   const setFillStyle = (value) => update(fillColor === "transparent" ? { fillStyle: value, backgroundColor: strokeColor } : { fillStyle: value });
   const setArrowhead = (key) => (value) => update({ [key]: value === "none" ? null : value });
-  const fillStyles = FILL_STYLES.filter(([value]) => isSelection || value !== "grid");
+  const fillStyles = FILL_STYLES.filter(([value]) => (isSelection && type !== PRESET_SHAPE_TYPE) || value !== "grid");
   const shownFillStyle = fillColor === "transparent" ? null : fillStyle;
   const setCorners = (round) => update({ roundness: round ? { type: 3 } : null });
   const toggleHighlighterFill = (on) => update({ backgroundColor: !on ? "transparent" : fillColor === "transparent" ? "#ffffff" : fillColor });

@@ -26,6 +26,16 @@ Every button with a small corner triangle has a menu that names its tools and th
 * Chords for every tool: `keyboardShortcutRegistry.js`. Bare `Shift+V` stays Excalidraw's "flip vertical", so Lasso is `V` pressed again.
 * To-do List is a workspace action: it is a round button at the bottom right, not a tool.
 
+## Drawing the preset shapes
+
+Triangle, Hexagon, Database, Funnel and Sticky note are drawn like Rectangle: choose, press, drag, release (Shift keeps the
+box square, Alt draws from the middle; a plain click places a sticky note). While one is armed, Excalidraw's tool is `custom`
+with `customType: "sketchizi-shape-<kind>"` (`presetShapeDrawing.js`).
+
+The outline shapes are closed `line` elements marked with `customData.presetShape`. `rigidShapeKind()` recognises them, and
+older ones without the marker by their exact outline. They can be moved, resized and rotated but have no bend points and no
+line editor, and they use the options and remembered look of Rectangle.
+
 ## Options bar
 
 Bottom centre and short. Colors are in the bar; related options share one button that shows the current choice and opens a

@@ -1,3 +1,5 @@
+import { rigidShapeKind } from "./presetShapes.js";
+
 export const CSS_PX_PER_INCH = 96;
 export const CM_PER_INCH = 2.54;
 export const PX_PER_CM = CSS_PX_PER_INCH / CM_PER_INCH;
@@ -126,7 +128,7 @@ export function getElementMeasurement(element) {
     };
   }
 
-  if (isLinearElementType(element?.type)) {
+  if (isLinearElementType(element?.type) && !rigidShapeKind(element)) {
     const rawLengthPx = computeLinearElementLengthPx(element);
     const lengthCmValue = pxToCm(rawLengthPx);
     const label = formatLengthCm(lengthCmValue);

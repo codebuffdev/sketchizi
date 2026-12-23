@@ -6,6 +6,7 @@
  *
  * Framework-free so the swap rules can be unit-tested in plain Node.
  */
+import { presetKindOfTool } from "../../features/canvas/presetShapes.js";
 
 /** Primary Dock layout. `child` is the id in primaryDockModel's ALL_CHILDREN. */
 export const PRIMARY_BAR_ITEMS = Object.freeze([
@@ -30,7 +31,7 @@ export const STYLE_CAPABLE_TYPES = Object.freeze([
 /** Sketchizi custom tools that edit style (they drive freedraw / fill). */
 export const STYLE_CAPABLE_CUSTOM_TOOLS = Object.freeze(["bucketfill", "autoshape", "highlighter"]);
 
-const isCapableType = (type) => STYLE_CAPABLE_TYPES.includes(String(type || "").toLowerCase());
+const isCapableType = (type) => STYLE_CAPABLE_TYPES.includes(String(type || "").toLowerCase()) || ![null, "sticky-note"].includes(presetKindOfTool(type));
 
 export function isStyleCapableContext({ activeTool = "selection", customTool = null, selectedTypes = [], editingText = false } = {}) {
   if (editingText) return true;

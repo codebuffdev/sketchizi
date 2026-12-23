@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { dockSignature, resolveDockView, RETURN_TO_PRIMARY_KEYS } from "./dockViewModel.js";
+import { dockToolIdOf } from "../../features/canvas/presetShapes.js";
 import { defaultSlotMemory, resolveActiveChild } from "./primaryDockModel.js";
 
 const CUSTOM_TOOLS = ["bucketfill", "autoshape", "highlighter", "codeblock", "markdownbox"];
@@ -39,7 +40,7 @@ export default function useDockView({ apiRef, selectedElements = [], canvasRevis
       : selectedElements.filter((el) => el && !el.isDeleted && !el.deleted);
     const editing = appState.editingTextElement?.type === "text" ? appState.editingTextElement : null;
     return {
-      activeTool: String(appState.activeTool?.type || "selection").toLowerCase(),
+      activeTool: dockToolIdOf(appState.activeTool).toLowerCase(),
       customTool: customToolRef.current,
       selectedTypes: selected.map((el) => el.type),
       selectedType: selected.length > 0 && selected.every((el) => el.type === selected[0].type) ? selected[0].type : null,

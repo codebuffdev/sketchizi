@@ -22,9 +22,13 @@ import {
   resolveConnectorEnds,
   resolveSmartBinding,
 } from "../../features/canvas/connectorBinding.js";
+import { rigidShapeKind } from "../../features/canvas/presetShapes.js";
 import "./ArrowVertexEditor.css";
 
 const LINEAR_TYPES = new Set(["arrow", "line"]);
+// Excalidraw draws no selection box around lines on phones and tablets, so finished shapes get their corners from here.
+const isMobileDevice = (api) => Boolean(api?.getEditorInterface?.()?.userAgent?.isMobileDevice);
+const RIGID_MIN_SIDE = 8;
 const MAX_ANGLE_SHIFT_PX = 6; // releasing the pointer never moves a line end further than this
 // updateScene replaces the whole scene: always write back deleted elements too (undo and collaboration need them).
 const wholeScene = (api) => api.getSceneElementsIncludingDeleted?.() || api.getSceneElements();
@@ -55,6 +59,58 @@ const bump = (element, patch) => ({
   versionNonce: Math.floor(Math.random() * 2147483647),
   updated: Date.now(),
 });
+
+const boundsOfPoints = (points) => {
+  const xs = points.map((point) => point.x);
+  const ys = points.map((point) => point.y);
+  const [x, y] = [Math.min(...xs), Math.min(...ys)];
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+};
+
+const RIGID_CORNERS = [[0, 0], [1, 0], [1, 1], [0, 1]];
+function RigidShapeBox({ box, view, onCornerPointerDown }) {
+  const from = toClient(view, box);
+  return (
+    <>
+      <span className="sk-rigid-box" style={{ left: from.x, top: from.y, width: box.width * view.zoom, height: box.height * view.zoom }} />
+      {RIGID_CORNERS.map((corner) => (
+        <button key={corner.join()} type="button" tabIndex={-1} className="sk-arrow-handle sk-rigid-corner" title="Drag to resize"
+          style={{ left: from.x + corner[0] * box.width * view.zoom, top: from.y + corner[1] * box.height * view.zoom }}
+          onPointerDown={(event) => onCornerPointerDown(event, corner)} />
+      ))}
+    </>
+  );
+}
+
+/** Scales the whole outline from one corner; the opposite corner stays put. One undo step per drag. */
+function resizeRigidShape(api, element, box, [right, bottom], downEvent) {
+  downEvent.preventDefault();
+  downEvent.stopPropagation();
+  const { pointerId } = downEvent;
+  const start = getAbsolutePoints(element);
+  const anchor = { x: box.x + (right ? 0 : box.width), y: box.y + (bottom ? 0 : box.height) };
+  let points = null;
+  const onMove = (event) => {
+    if (event.pointerId !== pointerId) return;
+    const view = getView(api);
+    if (!view) return;
+    const pointer = toScene(view, event.clientX, event.clientY);
+    const width = Math.max(RIGID_MIN_SIDE, right ? pointer.x - anchor.x : anchor.x - pointer.x);
+    const height = Math.max(RIGID_MIN_SIDE, bottom ? pointer.y - anchor.y : anchor.y - pointer.y);
+    points = start.map((point) => ({ x: anchor.x + (point.x - anchor.x) * (width / box.width), y: anchor.y + (point.y - anchor.y) * (height / box.height) }));
+    writePoints(api, element.id, points);
+  };
+  const onEnd = (event) => {
+    if (event.pointerId !== pointerId) return;
+    window.removeEventListener("pointermove", onMove, true);
+    window.removeEventListener("pointerup", onEnd, true);
+    window.removeEventListener("pointercancel", onEnd, true);
+    if (points) writePoints(api, element.id, points, { capture: CaptureUpdateAction.IMMEDIATELY });
+  };
+  window.addEventListener("pointermove", onMove, true);
+  window.addEventListener("pointerup", onEnd, true);
+  window.addEventListener("pointercancel", onEnd, true);
+}
 
 /** Writes new absolute points (and optional end-binding changes) to one arrow / line - one pipeline for both. */
 function writePoints(api, elementId, absolutePoints, { binding = null, capture = CaptureUpdateAction.EVENTUALLY } = {}) {
@@ -450,7 +506,11 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
   const hintActive = Boolean(dragRef.current) || ["arrow", "line"].includes(state.activeTool?.type);
   const selectedIds = Object.keys(state.selectedElementIds || {}).filter((id) => state.selectedElementIds[id]);
   const element = selectedIds.length === 1 ? liveElements(api).find((el) => el.id === selectedIds[0]) : null;
-  const editable = element && LINEAR_TYPES.has(element.type) && !element.elbowed && !element.locked &&
+  // Triangle, hexagon ...: a shape is resized as a whole. Bending one point would break it.
+  const rigid = Boolean(element && rigidShapeKind(element));
+  const rigidBox = rigid && isMobileDevice(api) && !element.locked && !(Math.abs(Number(element.angle) || 0) > 1e-6)
+    && !drawing && state.activeTool?.type === "selection" ? boundsOfPoints(getAbsolutePoints(element)) : null;
+  const editable = element && !rigid && LINEAR_TYPES.has(element.type) && !element.elbowed && !element.locked &&
     !(Math.abs(Number(element.angle) || 0) > 1e-6) && !state.editingLinearElement && !state.selectedLinearElement?.isEditing &&
     !drawing && state.activeTool?.type === "selection";
   const points = editable ? getAbsolutePoints(element) : [];
@@ -458,6 +518,7 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
 
   const overlay = (
     <div className="sk-arrow-editor" aria-hidden="true" data-canvas-revision={canvasRevision}>
+      {rigidBox && <RigidShapeBox box={rigidBox} view={view} onCornerPointerDown={(event, corner) => resizeRigidShape(api, element, rigidBox, corner, event)} />}
       {editable && midpoints.map((mid) => {
         const c = toClient(view, mid);
         return (

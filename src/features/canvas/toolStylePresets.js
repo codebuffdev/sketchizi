@@ -1,5 +1,6 @@
 import { strokeWidthAppStatePatch } from "./strokeWidthKey.js";
 import { toCanvasArrowhead } from "./arrowheads.js";
+import { PRESET_SHAPE_TYPE } from "./presetShapes.js";
 
 /**
  * Per-canvas, per-tool style memory.
@@ -17,7 +18,7 @@ export const PRESET_TOOL_KEYS = Object.freeze([
   "rectangle", "diamond", "ellipse", "line", "arrow", "freedraw", "text",
 ]);
 
-const TOOL_ALIASES = Object.freeze({ draw: "freedraw", pen: "freedraw" });
+const TOOL_ALIASES = Object.freeze({ draw: "freedraw", pen: "freedraw", [PRESET_SHAPE_TYPE]: "rectangle" });
 
 const INK = "#1e1e1e";
 

@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { strokeWidthAppStatePatch } from "../../features/canvas/strokeWidthKey.js";
-import { focusVisibleCanvas, insertPresetShape } from "../../features/canvas/presetShapeInsertion.js";
+import { focusVisibleCanvas } from "../../features/canvas/presetShapeInsertion.js";
+import { dockToolIdOf } from "../../features/canvas/presetShapes.js";
 import { DockIcon } from "./primaryDockIcons.jsx";
 import {
   HIGHLIGHTER_DEFAULTS,
   MAX_PINNED,
   activeDockSlotId,
+  armedIdOfChild,
   dockLayoutSlots,
   findChild,
   isGroupedSlot,
@@ -72,7 +74,7 @@ export default function PrimaryDock({
   onOpenTodoTab = null,
   onActiveToolChange = null,
 }) {
-  const [activeTool, setActiveTool] = useState(() => apiRef.current?.getAppState?.()?.activeTool?.type || "selection");
+  const [activeTool, setActiveTool] = useState(() => dockToolIdOf(apiRef.current?.getAppState?.()?.activeTool));
   const [customTool, setCustomTool] = useState(null);
   // Personal dock state survives reloads: the variant each slot remembers, pinned favourites, the tool last picked
   // from More, and whether the user folded the dock.
@@ -105,8 +107,8 @@ export default function PrimaryDock({
   customToolRef.current = customTool;
 
   useEffect(() => {
-    const nextTool = apiRef.current?.getAppState?.()?.activeTool?.type;
-    if (nextTool) setActiveTool(nextTool);
+    const nextTool = apiRef.current?.getAppState?.()?.activeTool;
+    if (nextTool?.type) setActiveTool(dockToolIdOf(nextTool));
   }, [apiRef, canvasRevision]);
 
   /* ---------------------------------------------------------------- highlighter */
@@ -311,8 +313,12 @@ export default function PrimaryDock({
       return;
     }
     if (child.kind === "preset") {
-      insertPresetShape(api, child.preset);
-      setActiveTool("selection");
+      // Armed like every shape: the drag on the canvas creates it (presetShapeDrawing.js).
+      const customType = armedIdOfChild(child);
+      api?.setActiveTool?.({ type: "custom", customType });
+      api?.setCursor?.("crosshair");
+      setActiveTool(customType);
+      setCustomTool(null);
       return;
     }
     if (child.kind === "highlighter") {
@@ -376,12 +382,11 @@ export default function PrimaryDock({
     runChild(child);
     closeMenu();
     // The canvas takes the focus back, so Delete, arrow keys, Space and Ctrl+Z act on the drawing and not on the dock
-    // button. Someone moving through the dock with the keyboard stays in it, except after a preset, which is inserted
-    // and selected straight away.
+    // button. Someone moving through the dock with the keyboard stays in it.
     const fromKeyboard = event?.detail === 0;
     const slotId = openSlotRef.current;
     window.requestAnimationFrame(() => {
-      if (fromKeyboard && child.kind !== "preset") (slotButtonRefs.current[slotId] || slotButtonRefs.current.more)?.focus();
+      if (fromKeyboard) (slotButtonRefs.current[slotId] || slotButtonRefs.current.more)?.focus();
       else focusVisibleCanvas();
     });
   };
@@ -419,18 +424,18 @@ export default function PrimaryDock({
   }, [apiRef, platform]);
 
   const rememberedChild = (slot) => findChild(slotMemory[slot.id]) || slot.tools[0];
-  const isArmed = (child) => activeId === (child.kind === "highlighter" ? "highlighter" : child.tool);
+  const isArmed = (child) => activeId === armedIdOfChild(child);
 
-  // One click on a tool with several kinds arms the kind used last and opens the menu to change it. A preset (triangle,
-  // hexagon...) inserts a shape when picked, so its button only opens the menu. On a phone the first tap just arms the
-  // tool, because the menu would cover the drawing; tap again, or use the options bar, for the menu.
+  // One click on a tool with several kinds arms the kind used last and opens the menu to change it.
+  // On a phone the first tap just arms the tool, because the menu would cover the drawing; tap again, or use the options
+  // bar, for the menu.
   const handleSlotClick = (slot, event) => {
     if (!isGroupedSlot(slot)) { chooseChild(rememberedChild(slot), event); return; }
     if (openSlotRef.current === slot.id) { closeMenu(); return; }
     if (slot.more) { openForRef.current = activeId; openMenu(slot.id); return; }
     const child = rememberedChild(slot);
     const arm = isPersistentTool(child) && !isArmed(child);
-    openForRef.current = arm ? (child.kind === "highlighter" ? "highlighter" : child.tool) : activeId;
+    openForRef.current = arm ? armedIdOfChild(child) : activeId;
     if (arm) runChild(child);
     if (isRow && arm) { closeMenu(); return; }
     openMenu(slot.id);

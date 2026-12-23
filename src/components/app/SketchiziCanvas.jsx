@@ -41,6 +41,7 @@ import { useImageImport } from "../../features/canvas/imageImport/useImageImport
 import ImageSizeLimitModal from "../../features/canvas/imageImport/ImageSizeLimitModal.jsx";
 import { useDashboardOpen } from "../../features/workspace/dashboardOpenState.js";
 import { attachNewShapeStrokeWidth } from "../../features/canvas/newShapeStrokeWidth.js";
+import { attachPresetShapeDrawing, attachRigidShapeGuard } from "../../features/canvas/presetShapeDrawing.js";
 import { appendFreeDrawPreviewSample, createFreeDrawElementFromSamples, getPointerEventSamples, renderFreeDrawPreview } from "../../features/canvas/freeDrawEngine.js";
 
 // The docks do not follow a dragged element, so while a move / resize / rotate is running they receive a frozen
@@ -288,6 +289,7 @@ export default function SketchiziCanvas({
     // is down, so repaint (DOM only, one per frame) straight from Excalidraw's change stream when something is selected.
     let unsubscribeScene = null;
     let detachStrokeWidth = null;
+    let detachRigidGuard = null;
     let followedApi = null;
     const followScene = () => {
       const api = apiRef?.current;
@@ -301,6 +303,8 @@ export default function SketchiziCanvas({
       });
       detachStrokeWidth?.();
       detachStrokeWidth = attachNewShapeStrokeWidth(api);
+      detachRigidGuard?.();
+      detachRigidGuard = attachRigidShapeGuard(root, api);
     };
     const attach = () => {
       followScene();
@@ -392,6 +396,7 @@ export default function SketchiziCanvas({
     return () => {
       observer.disconnect();
       detachStrokeWidth?.();
+      detachRigidGuard?.();
       unsubscribeScene?.();
       root.removeEventListener("pointerdown", onPointerDown, true);
 
@@ -664,6 +669,13 @@ export default function SketchiziCanvas({
       previewCanvas?.remove();
       session = null;
     };
+  }, [apiRef, canEdit, viewModeEnabled]);
+
+  // Triangle, hexagon, database, funnel and sticky note: press, drag, release, like Rectangle.
+  useEffect(() => {
+    const root = canvasRootRef.current;
+    if (!root || !canEdit || viewModeEnabled) return undefined;
+    return attachPresetShapeDrawing(root, apiRef);
   }, [apiRef, canEdit, viewModeEnabled]);
 
   // Revision bump (grid + overlay repaint), connector reconcile and container auto-fit for one scene change.
