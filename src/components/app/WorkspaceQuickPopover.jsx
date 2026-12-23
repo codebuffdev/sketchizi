@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { closeOnEscape } from "../../features/hud/popoverEscape.js";
 import { createPortal } from "react-dom";
 import {
   workspaceClient,
@@ -116,27 +117,18 @@ export default function WorkspaceQuickPopover({
   // Escape and outside click close it (Escape closes the project selector first).
   useEffect(() => {
     if (!open) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key !== "Escape") return;
-      if (searchActiveRef.current) {
-        // First Esc clears the search; the next one closes.
-        event.preventDefault();
-        event.stopPropagation();
-        setQuery("");
-        return;
-      }
-      event.stopPropagation();
+    const releaseEscape = closeOnEscape(() => {
+      if (searchActiveRef.current) { setQuery(""); return; } // First Esc clears the search; the next one closes.
       onClose?.();
       anchorRef?.current?.focus?.();
-    };
+    });
     const onPointerDown = (event) => {
       if (popoverRef.current?.contains(event.target) || anchorRef?.current?.contains(event.target)) return;
       onClose?.();
     };
-    document.addEventListener("keydown", onKeyDown, true);
     document.addEventListener("pointerdown", onPointerDown, true);
     return () => {
-      document.removeEventListener("keydown", onKeyDown, true);
+      releaseEscape();
       document.removeEventListener("pointerdown", onPointerDown, true);
     };
   }, [open, onClose, anchorRef]);

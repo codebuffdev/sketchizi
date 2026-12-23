@@ -108,7 +108,7 @@ test("header Workspace icon button toggles a quick popover instead of navigating
   // Explicit inline cloud/database icon (saved state swaps in a check): no icon-font / import dependency.
   assert.match(header, /\{isWorkspacePopoverOpen \? <WorkspaceOpenIcon \/> : <WorkspaceClosedIcon \/>\}/);
   // Popover: Escape + outside click, Full View, project pills, chapter rows, quick create.
-  assert.match(popover, /event\.key !== "Escape"/);
+  assert.match(popover, /closeOnEscape\(\(\) => \{/);
   assert.match(popover, /pointerdown/);
   assert.match(popover, /Dashboard ↗/);
   assert.match(popover, /Switch chapters without leaving the editor/);

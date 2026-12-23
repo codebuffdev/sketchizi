@@ -534,7 +534,6 @@ export default function DesktopAppHeader({
   useEffect(() => subscribeDashboardRequests(() => { void openDashboardOverlayRef.current(); }), []);
   // `/?dashboard=1` (OAuth return, legacy /workspace links) opens the Dashboard once on load.
   useEffect(() => { if (consumeDashboardDeepLink()) void openDashboardOverlayRef.current(); }, []);
-  const workspaceButtonRef = useRef(null);
   // The Workspace popover anchors to whichever trigger opened it (button beside the hamburger, or the rail button).
   const workspaceAnchorRef = useRef(null);
   const activeWorkspaceTab = canvasTabs.find((tab) => tab.id === activeCanvasId);
@@ -841,7 +840,7 @@ export default function DesktopAppHeader({
           <path d="M4 6h16M4 12h16M4 18h16" />
         </svg>
       </button>
-      {/* Saved Files / Postgres files: sits beside the hamburger in desktop browsers (the rail keeps it on narrow screens and in the installed-app title bar). */}
+      {/* Saved Files / Postgres files: sits beside the hamburger, in the browser and in the installed app's title bar. */}
       <button
         type="button"
         className={`desktop-app-workspace-trigger${isCustomPostgres ? " is-db-files" : ""}${isCloudDocument ? " is-synced" : ""}${isWorkspacePopoverOpen ? " is-open" : ""}`}
@@ -858,11 +857,6 @@ export default function DesktopAppHeader({
           <span className={`desktop-app-workspace-trigger-dot is-${repoConnectionTone}`} aria-hidden="true" />
         )}
       </button>
-      <div className="desktop-app-titlebar-brand" aria-hidden="true">
-        <img src="/sketchizi-icon.svg" alt="" width="20" height="20" draggable="false" />
-        <span>Sketchizi</span>
-      </div>
-      <span className="desktop-app-titlebar-divider" aria-hidden="true" />
       <TitleBarWorkspaceNav
         tabs={canvasTabs}
         activeId={activeCanvasId}
@@ -876,7 +870,7 @@ export default function DesktopAppHeader({
         onReopenClosedTab={onReopenClosedTab}
         projectLabel={(Array.isArray(workspaceProjects) ? workspaceProjects.find((project) => project?.id === activeCloudProjectId)?.name : "") || "Personal"}
         locationLabel={isCloudDocument ? (isCustomPostgres ? "Postgres" : "Cloud") : currentDocumentFileBacked ? "File" : "Drafts"}
-        onOpenWorkspace={() => { workspaceAnchorRef.current = workspaceButtonRef.current; setOpenMenu(null); onBeforeOpenPanel?.(); setIsWorkspacePopoverOpen((open) => !open); }}
+        onOpenWorkspace={(event) => { workspaceAnchorRef.current = event.currentTarget; setOpenMenu(null); onBeforeOpenPanel?.(); setIsWorkspacePopoverOpen((open) => !open); }}
       />
       <header
         id="desktop-app-header"
@@ -1089,7 +1083,6 @@ export default function DesktopAppHeader({
       <div className="sketchizi-header-grid desktop-app-rail-tool">
         {/* Saved Files / Postgres files, in the rail (icon only). Ctrl/Cmd+K still opens the command palette. */}
         <button
-          ref={workspaceButtonRef}
           type="button"
           className={`sketchizi-header-grid-trigger desktop-app-rail-workspace desktop-app-workspace-button is-icon-only${isCustomPostgres ? " is-db-files" : ""}${isCloudDocument ? " is-synced" : ""}${isWorkspacePopoverOpen ? " is-open" : ""}`}
           onClick={(event) => { workspaceAnchorRef.current = event.currentTarget; setOpenMenu(null); onBeforeOpenPanel?.(); setIsWorkspacePopoverOpen((open) => !open); }}
@@ -1394,12 +1387,6 @@ export default function DesktopAppHeader({
           <CanvasZoomControl
             api={canvasApi}
             onReset={() => executeCommand(commandMap.get("view.reset-zoom"))}
-            onZoomIn={canRun(commandMap.get("view.zoom-in")) ? () => executeCommand(commandMap.get("view.zoom-in")) : undefined}
-            onZoomOut={canRun(commandMap.get("view.zoom-out")) ? () => executeCommand(commandMap.get("view.zoom-out")) : undefined}
-            menuItems={["view.zoom-in", "view.zoom-out", "view.reset-zoom", "view.fit-canvas"]
-              .map((id) => commandMap.get(id))
-              .filter(canRun)
-              .map((command) => ({ id: command.id, label: command.label, shortcut: command.shortcut, onSelect: () => executeCommand(command) }))}
           />
         )}
       {/* Theme + canvas background live inside the hamburger menu (portaled into its injected slot). */}

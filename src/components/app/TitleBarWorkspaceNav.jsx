@@ -8,9 +8,9 @@ import { describeClosedAt } from "../../features/workspace/closedTabs.js";
  * Left side of the installed-app title bar (shown only in Window Controls Overlay mode, see
  * src/styles/window-controls-overlay.css):
  *
- *   [📁 Workspace / Personal / Drafts ▾]  [6 Open ▾]  │ ‹ ›
+ *   [Personal / Drafts]  [6 Open ▾]  │ ‹ ›
  *
- * The breadcrumb names where the active document lives and opens the Workspace popover. "N Open" lists every
+ * The first button names where the active document lives and opens Saved Files there. "N Open" lists every
  * open tab (switch / close) plus the recently closed ones, replacing the row of inactive tabs. ‹ › step through tabs.
  */
 
@@ -19,14 +19,6 @@ const RECENTLY_CLOSED_LIMIT = 5;
 function Caret() {
   return (
     <svg className="tbn-caret" viewBox="0 0 12 12" width="9" height="9" fill="currentColor" aria-hidden="true"><path d="M2.2 4.2h7.6L6 8.6z" /></svg>
-  );
-}
-
-function FolderGlyph() {
-  return (
-    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
-    </svg>
   );
 }
 
@@ -86,19 +78,11 @@ export default function TitleBarWorkspaceNav({
 
   return (
     <div className="titlebar-nav" ref={rootRef} role="group" aria-label="Workspace and open tabs">
-      <nav className="tbn-crumbs" aria-label="Where this document lives">
-        <button type="button" className="tbn-crumb tbn-crumb-root" onClick={onOpenWorkspace} title="Open Workspace" disabled={disabled}>
-          <FolderGlyph /><span>Workspace</span>
-        </button>
-        <span className="tbn-sep" aria-hidden="true">/</span>
-        <button type="button" className="tbn-crumb tbn-crumb-project" onClick={onOpenWorkspace} title={projectLabel} disabled={disabled}>
-          <span>{projectLabel}</span>
-        </button>
-        <span className="tbn-sep" aria-hidden="true">/</span>
-        <button type="button" className="tbn-crumb tbn-crumb-current" onClick={onOpenWorkspace} title={`${locationLabel} — open Workspace`} disabled={disabled}>
-          <span>{locationLabel}</span><Caret />
-        </button>
-      </nav>
+      <button type="button" className="tbn-location" onClick={onOpenWorkspace} title={`${projectLabel} / ${locationLabel}: open Saved Files`} aria-label={`This document is in ${projectLabel}, ${locationLabel}. Open Saved Files`} aria-haspopup="dialog" disabled={disabled}>
+        <span className="tbn-location-project">{projectLabel}</span>
+        <span className="tbn-location-sep" aria-hidden="true">/</span>
+        <span className="tbn-location-place">{locationLabel}</span>
+      </button>
 
       <div className="tbn-open-wrap">
         <button

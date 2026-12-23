@@ -125,10 +125,8 @@
 }
 .app.is-zen-mode .desktop-app-top-controls * { pointer-events: none !important; }
 
-/* Zen on a Markdown tab: nothing but the tab strip. The title bar's brand, divider and workspace breadcrumb ("Workspace / Personal /
-   Drafts", "1 Open") go with the rest of the chrome, and the tab strip itself stays, in the same spot. */
-.app.is-zen-mode.is-markdown-active .desktop-app-titlebar-brand,
-.app.is-zen-mode.is-markdown-active .desktop-app-titlebar-divider,
+/* Zen on a Markdown tab: nothing but the tab strip. The title bar's location ("Personal / Drafts") and
+   "1 Open" go with the rest of the chrome, and the tab strip itself stays, in the same spot. */
 .app.is-zen-mode.is-markdown-active .titlebar-nav {
   opacity: 0; visibility: hidden; pointer-events: none !important;
   transition: opacity 220ms var(--hud-ease-out), visibility 0s linear 220ms;

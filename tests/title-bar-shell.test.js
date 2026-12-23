@@ -48,7 +48,7 @@ test("the new bar pieces only exist inside Window Controls Overlay mode", () => 
   const mediaStart = css.indexOf("@media (display-mode: window-controls-overlay)");
   assert.ok(mediaStart > 0, "the overlay rules live in their own media block");
   const outside = css.slice(0, mediaStart);
-  for (const cls of [".desktop-app-titlebar-brand", ".desktop-app-titlebar-divider", ".desktop-app-titlebar-search", ".canvas-tabs-nav", ".desktop-app-zoom-step", ".desktop-app-workspace-status"]) {
+  for (const cls of [".desktop-app-titlebar-search", ".canvas-tabs-nav", ".desktop-app-workspace-status"]) {
     assert.ok(outside.includes(cls), `${cls} is hidden by default so browser mode is unchanged`);
   }
 });
@@ -56,7 +56,7 @@ test("the new bar pieces only exist inside Window Controls Overlay mode", () => 
 test("the shell wires the new controls to the existing handlers", () => {
   const header = read("src/components/app/DesktopAppHeader.jsx");
   assert.match(header, /desktop-app-titlebar-search[\s\S]*?openCommandPalette\?\.\(\)/, "search pill opens the existing command palette");
-  assert.match(header, /view\.zoom-in/);
+  assert.match(header, /view\.zoom-in/, "zoom in and out stay in the View menu");
   assert.match(header, /view\.zoom-out/);
   const tabsSrc = read("src/components/app/CanvasTabs.jsx");
   assert.match(tabsSrc, /neighborTabId\(tabs, activeId, -1\)/);
@@ -65,7 +65,7 @@ test("the shell wires the new controls to the existing handlers", () => {
   assert.match(tabsSrc, /canvas-tabs-collapse/, "the collapse control still exists");
 });
 
-test("the title bar's breadcrumb + \"N Open\" switcher is wired in and only exists in Window Controls Overlay mode", () => {
+test("the title bar's location + \"N Open\" switcher is wired in and only exists in Window Controls Overlay mode", () => {
   const css = read("src/styles/window-controls-overlay.css");
   const mediaStart = css.indexOf("@media (display-mode: window-controls-overlay)");
   assert.ok(css.slice(0, mediaStart).includes(".titlebar-nav"), ".titlebar-nav is hidden outside the overlay mode");
@@ -115,4 +115,26 @@ test("the signed-out \"Sign in\" control is drawn as a visible 28px button, not 
   assert.match(rule[0], /padding: 0 !important/);   // the legacy 0 11px padding is what hid the glyph
   assert.match(rule[0], /border: 1px solid/);
   assert.match(css, /\.auth-header-sign-in-icon svg \{[^}]*width: 16px/);
+});
+
+test("the title bar has the browser's Saved Files and zoom buttons, and no logo", () => {
+  const css = read("src/styles/window-controls-overlay.css");
+  const header = read("src/components/app/DesktopAppHeader.jsx");
+  assert.match(css, /\.desktop-app-workspace-trigger \{\s*position: fixed;[^}]*display: grid;/, "Saved Files sits beside the menu button");
+  assert.match(css, /\.desktop-app-rail-tool:has\(> \.desktop-app-rail-workspace\) \{ display: none !important; \}/, "its copy in the rail is hidden");
+  assert.doesNotMatch(header + css, /titlebar-brand|titlebar-divider/);
+  const zoom = read("src/components/app/CanvasZoomControl.jsx");
+  assert.equal(zoom.match(/<button/g).length, 1, "one zoom button, the same in both");
+});
+
+test("where the document lives is one button that opens Saved Files under itself", () => {
+  const nav = read("src/components/app/TitleBarWorkspaceNav.jsx");
+  assert.match(nav, /className="tbn-location" onClick=\{onOpenWorkspace\}/);
+  assert.match(nav, /tbn-location-project">\{projectLabel\}[\s\S]*tbn-location-place">\{locationLabel\}/);
+  assert.match(read("src/components/app/DesktopAppHeader.jsx"), /onOpenWorkspace=\{\(event\) => \{ workspaceAnchorRef\.current = event\.currentTarget;/);
+});
+
+test("Escape closes the Saved Files panel through the shared handler, clearing a search first", () => {
+  const panel = read("src/components/app/WorkspaceQuickPopover.jsx");
+  assert.match(panel, /closeOnEscape\(\(\) => \{\s*if \(searchActiveRef\.current\) \{ setQuery\(""\); return; \}[^\n]*\n\s*onClose\?\.\(\);/);
 });

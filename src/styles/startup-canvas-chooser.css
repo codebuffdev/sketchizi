@@ -35,7 +35,6 @@
 .app[data-welcome-open="true"] .canvas-zoom-control,
 .app[data-welcome-open="true"] .desktop-app-zoom-wrap,
 .app[data-welcome-open="true"] .desktop-app-zoom-control,
-.app[data-welcome-open="true"] .desktop-app-zoom-menu,
 .app[data-welcome-open="true"] .excalidraw .App-toolbar-container,
 .app[data-welcome-open="true"] .excalidraw .zoom-actions,
 /* Saved Files buttons (title bar + utility rail): the welcome screen has its own Open Local / Cloud File actions. */
