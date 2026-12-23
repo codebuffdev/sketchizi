@@ -60,7 +60,8 @@ export default function VirtualIconGrid({
   useIsoLayoutEffect(() => {
     const node = containerRef.current;
     const card = node?.querySelector(":scope > [data-virtual-item]");
-    if (!node || !card) return;
+    // Hidden (closed drawer): every size reads 0, and a row of only its gap would make hundreds of rows "fit".
+    if (!node || !card?.offsetHeight) return;
     const style = window.getComputedStyle(node);
     const gap = parseFloat(style.rowGap) || 0;
     const row = card.offsetHeight + gap;

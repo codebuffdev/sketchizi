@@ -119,6 +119,7 @@ export default function IconLibraryPanel({
   assignmentTargetLabel = "",
   onCancelAssignment,
   initialSource = "all",
+  open = true,
 }) {
   const [activeSource, setActiveSource] = useState("all");
   // Specialized collections (AWS, Kubernetes, System Design) stay out of All Icons unless the user includes them.
@@ -722,7 +723,8 @@ export default function IconLibraryPanel({
           ))}
         </div>
         <section className="icons library-results sk-icon-results" aria-label="Icon results">
-          {remoteLoading && activeSource === "eraser" && displayedIcons.length === 0 ? (
+          {/* Nothing is listed while the drawer is closed: its artwork would be downloaded on every page load. */}
+          {!open ? null : remoteLoading && activeSource === "eraser" && displayedIcons.length === 0 ? (
             <div className="empty sk-icon-empty">Loading icons…</div>
           ) : activeSource === "system-design" && !assignmentMode && systemDesignPalette.groups.length > 0 ? (
             <div ref={iconListRef} className="sk-pal-scroll" role="list" aria-label="System Design components">

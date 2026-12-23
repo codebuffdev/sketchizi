@@ -2861,6 +2861,7 @@ function App() {
           <aside className={`desktop-resources-region sk-icon-library-portal-host ${libraryPresence.present ? "mobile-resource-open" : "mobile-resource-closed"}`} data-edge="left" data-edge-motion={libraryPresence.phase} aria-label="Resources">
           {collaborationCanEdit && (
             <IconLibraryPanel
+              open={libraryPresence.present}
               searchRef={searchRef} search={search} setSearch={setSearch} initialSource={iconLibraryInitialSource}
               activeCategory={activeCategory} setActiveCategory={setActiveCategory} activeAwsCategory={activeAwsCategory} setActiveAwsCategory={setActiveAwsCategory} activeKubernetesCategory={activeKubernetesCategory} setActiveKubernetesCategory={setActiveKubernetesCategory}
               favorites={favorites} recentIcons={recentIcons} eraserCatalog={eraserCatalog}
