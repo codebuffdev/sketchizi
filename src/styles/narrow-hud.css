@@ -72,10 +72,6 @@
   .app.canvas-first-header.sk-compact-hud:has(.desktop-app-header-right-rail.is-rail-collapsed) .desktop-app-top-controls > :is(.desktop-app-notion-trigger, .desktop-app-zoom-wrap, .desktop-app-settings-wrap) { display: none; }
 }
 
-/* Phones: saving is also in the tab's options menu, so the name gets that room. */
-@media (max-width: 429.98px) {
-  .app .canvas-tabs-bar .canvas-tab-inline-tools .canvas-tab-cloud-save { display: none !important; }
-}
 @media (max-width: 349.98px) {
   .app.canvas-first-header.sk-compact-hud:has(.desktop-app-header-right-rail.is-rail-collapsed) {
     --ch-rail-w: 44px;

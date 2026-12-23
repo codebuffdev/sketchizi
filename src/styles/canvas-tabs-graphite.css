@@ -1,10 +1,10 @@
 /*
  * Canvas tabs: "Graphite" (presentation only; CanvasTabs.jsx is untouched).
  *
- *   [ ∞ Canvas 1 ] [ ✦ User Journey ● ⌄ ] [ ▤ Pages 2 ]  │ +2  ↺  ⊞  ‹
+ *   ( ✦ User Journey ● × )  ▤ Calendar ×  |  ∞ Canvas 1 ×  |  +2  ↺  +
  *
- * One floating island holds the tabs. Inactive tabs are plain text; the active tab is a raised pill with a
- * violet icon. Close (×) appears on hover/focus only. Every colour comes from the --gt-* tokens below, so the
+ * One flat strip, no card around it. Inactive tabs are plain text split by thin dividers; the active tab is an
+ * outlined indigo pill. The strip has a borderless, translucent backing so names stay readable over a drawing. Every colour comes from the --gt-* tokens below, so the
  * whole strip is retuned in one place for light and dark.
  *
  * This file REPLACES the old visual layers (canvas-tab-pill-redesign, -track-redesign, -tabs-v2, -refined,
@@ -19,10 +19,10 @@
 .canvas-tabs-overflow-menu-portal {
   --gt-island: #ffffff;
   --gt-island-border: #e4e6ee;
-  --gt-island-shadow: 0 6px 20px rgb(32 36 56 / 8%), 0 1px 2px rgb(32 36 56 / 5%);
-  --gt-raised: #f3f2fe;
-  --gt-raised-border: #dcd7fb;
-  --gt-raised-shadow: 0 1px 2px rgb(32 36 56 / 14%), 0 3px 8px rgb(32 36 56 / 16%);
+  --gt-strip: rgb(249 250 252 / 82%);
+  --gt-raised: #eef0ff;
+  --gt-raised-border: #8b93f0;
+  --gt-divider: #cfd3de;
   --gt-hover: #f2f3f7;
   --gt-ink: #202438;
   --gt-text: #4c5266;
@@ -43,10 +43,10 @@
 :root:has(.app.theme-dark) .canvas-tabs-overflow-menu-portal {
   --gt-island: #15161c;
   --gt-island-border: #262833;
-  --gt-island-shadow: 0 10px 30px rgb(0 0 0 / 40%);
-  --gt-raised: #1f2029;
-  --gt-raised-border: #30323f;
-  --gt-raised-shadow: 0 1px 2px rgb(0 0 0 / 50%), 0 3px 9px rgb(0 0 0 / 55%);
+  --gt-strip: rgb(17 18 22 / 78%);
+  --gt-raised: #20223d;
+  --gt-raised-border: #6d74e0;
+  --gt-divider: #3a3d4b;
   --gt-hover: #1c1d24;
   --gt-ink: #ecedf2;
   --gt-text: #b4b8c4;
@@ -61,7 +61,11 @@
   --tv-shadow: 0 16px 40px rgb(0 0 0 / 50%);
 }
 
-/* ---------- the island ---------- */
+/* The Markdown page scrolls under the strip, so the backing takes that page's own colour (--mdt-bg). */
+.app.theme-light.is-markdown-active .canvas-tabs-bar { --gt-strip: rgb(238 240 244 / 88%); }
+.app.theme-dark.is-markdown-active .canvas-tabs-bar { --gt-strip: rgb(15 17 21 / 88%); }
+
+/* ---------- the strip ---------- */
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar {
   padding: 0;
   border: 0;
@@ -72,14 +76,14 @@
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 2px;
-  height: calc(var(--ch-pill-h, 34px) + 2px) !important;
+  gap: 9px;
+  height: var(--ch-pill-h, 34px) !important;
   min-height: 0 !important;
-  padding: 2px;
-  border: 1px solid var(--gt-island-border);
-  border-radius: 12px;
-  background: var(--gt-island);
-  box-shadow: var(--gt-island-shadow);
+  padding: 0;
+  border: 0;
+  border-radius: var(--ch-pill-radius, 10px);
+  background: var(--gt-strip);
+  box-shadow: none;
   font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
@@ -89,13 +93,13 @@
   display: inline-flex;
   align-items: center;
   gap: 0;
-  height: calc(var(--ch-pill-h, 34px) - 4px) !important;
+  height: 100% !important;
   min-height: 0 !important;
   min-width: 0;
   margin: 0;
   padding: 0 4px 0 0;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--ch-pill-radius, 10px);
   background: transparent;
   box-shadow: none;
   transition: background-color 120ms ease, box-shadow 120ms ease;
@@ -103,12 +107,25 @@
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:hover { background: var(--gt-hover); }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active {
   background: var(--gt-raised);
-  box-shadow: inset 0 0 0 1px var(--gt-raised-border), var(--gt-raised-shadow);
+  box-shadow: inset 0 0 0 1px var(--gt-raised-border);
 }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item::before,
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item::after,
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab::before,
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab::after { display: none; content: none; }
+/* thin divider between two plain tabs; the active pill needs none */
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active) + .canvas-tab-item:not(.is-active)::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -5px;
+  display: block;
+  width: 1px;
+  height: 16px;
+  margin-top: -8px;
+  background: var(--gt-divider);
+  pointer-events: none;
+}
 
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab {
   display: inline-flex;
@@ -117,6 +134,7 @@
   min-width: 0;
   max-width: 190px;
   height: 100%;
+  justify-content: flex-start;
   margin: 0;
   padding: 0 6px 0 10px;
   border: 0;
@@ -125,7 +143,7 @@
   box-shadow: none;
   color: var(--gt-muted);
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   letter-spacing: 0;
   outline: none;
@@ -136,15 +154,17 @@
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab:focus-visible { box-shadow: var(--gt-focus); }
 
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-name {
-  min-width: 0;
-  max-width: 130px;
+  min-width: 0 !important;
+  line-height: 1.4;
+  text-align: left;
+  max-width: 140px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab.is-active .canvas-tab-name { max-width: 160px; }
 
-/* icon: no tile, muted at rest, violet when active */
+/* icon: no tile; colours per canvas type are at the end of this file */
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab .canvas-tab-icon,
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab > svg:first-child {
   flex: none;
@@ -223,9 +243,19 @@
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tab-cloud-save, .canvas-tab-menu-trigger, .canvas-tab-pin, .canvas-tab-close):focus-visible { outline: none; box-shadow: var(--gt-focus); }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-cluster-divider { display: none; }
 
-/* Close: always on the active tab; on other tabs only while hovered or focused (fixed width, so nothing shifts). */
+/* Browser tab with a mouse: the options chevron shares one slot with the status dot, so a resting tab shows only icon, name, dot and ×,
+   and nothing changes width on hover. (The Todo tab has no dot; the installed app's title bar has its own layout.) */
+@media (hover: hover) and (display-mode: browser) {
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active:not([data-tab-mode="todo"]) > .canvas-tab .canvas-tab-status-dot { margin: 0 4px 0 3px; }
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active:not([data-tab-mode="todo"]) > .canvas-tab .canvas-tab-sync { margin: 0; }
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active:not([data-tab-mode="todo"]) > .canvas-tab-inline-tools { position: relative; z-index: 1; margin-left: -24px; opacity: 0; }
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active:not([data-tab-mode="todo"]):is(:hover, :has(:focus-visible), :has(.canvas-tab-menu-trigger.is-open)) > .canvas-tab-inline-tools { opacity: 1; }
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active:not([data-tab-mode="todo"]):has(> .canvas-tab-inline-tools):is(:hover, :has(:focus-visible), :has(.canvas-tab-menu-trigger.is-open)) > .canvas-tab :is(.canvas-tab-status-dot, .canvas-tab-sync) { opacity: 0; }
+}
+
+/* Close: on every tab, quieter on the inactive ones until they are hovered or focused. */
 @media (hover: hover) {
-  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active) > .canvas-tab-close { opacity: 0; }
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active) > .canvas-tab-close { opacity: .7; }
   .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active):is(:hover, :focus-within) > .canvas-tab-close { opacity: 1; }
 }
 
@@ -287,22 +317,23 @@
   align-items: center;
   gap: 1px;
   height: 100%;
-  margin: 0 0 0 4px;
-  padding: 0 0 0 5px;
+  position: relative;
+  margin: 0;
+  padding: 0 4px 0 6px;
   border: 0;
-  border-left: 1px solid var(--gt-line);
   border-radius: 0;
   background: transparent;
 }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-controls-group:empty { display: none; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-controls-group::before { content: ""; position: absolute; top: 50%; left: 0; width: 1px; height: 16px; margin-top: -8px; background: var(--gt-divider); }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-overflow-trigger, .canvas-tabs-closed-trigger, .canvas-tabs-add, .canvas-tabs-nav-button, .canvas-tabs-collapse) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  min-width: 24px;
+  min-width: 26px;
   width: auto;
-  height: 24px;
+  height: 26px;
   margin: 0;
   padding: 0 6px;
   border: 0;
@@ -314,7 +345,7 @@
   font-size: 12px;
   font-weight: 500;
 }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-add, .canvas-tabs-nav-button, .canvas-tabs-collapse) { width: 24px; padding: 0; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-add, .canvas-tabs-nav-button, .canvas-tabs-collapse) { width: 26px; padding: 0; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-overflow-trigger, .canvas-tabs-closed-trigger, .canvas-tabs-add, .canvas-tabs-nav-button, .canvas-tabs-collapse):hover:not(:disabled),
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-overflow-trigger, .canvas-tabs-closed-trigger, .canvas-tabs-add).is-open {
   background: var(--gt-hover);
@@ -323,7 +354,7 @@
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-overflow-trigger, .canvas-tabs-closed-trigger, .canvas-tabs-add, .canvas-tabs-nav-button, .canvas-tabs-collapse):focus-visible { outline: none; box-shadow: var(--gt-focus); }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-nav-button, .canvas-tabs-collapse):disabled { opacity: .35; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-nav { gap: 1px; margin: 0; padding: 0; border: 0; background: transparent; } /* shown only in the installed-app title bar (window-controls-overlay.css) */
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-add-icon { width: 15px; height: 15px; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-add-icon { width: 16px; height: 16px; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-closed-count {
   min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; background: var(--gt-hover); color: var(--gt-text); font-size: 10px; line-height: 15px;
 }
@@ -391,13 +422,13 @@
 }
 
 /* ---------- sizing (was spread across track-redesign / v2 / v4) ---------- */
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list { max-width: none; flex-wrap: nowrap; }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item:not(.is-active) { flex: 0 1 auto; min-width: 96px; max-width: 176px; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list { min-width: 0; max-width: none; flex-wrap: nowrap; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item:not(.is-active) { flex: 0 1 auto; min-width: 96px; max-width: 204px; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.is-active { flex: 0 0 auto; max-width: 280px; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active) > .canvas-tab { flex: 1 1 auto; }
 @media (max-width: 1099px) {
-  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item:not(.is-active):not(.is-pinned) { min-width: 84px; max-width: 128px; }
-  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab.is-active .canvas-tab-name { max-width: 104px; }
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item:not(.is-active):not(.is-pinned) { min-width: 84px; max-width: 150px; }
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab.is-active .canvas-tab-name { max-width: 120px; }
 }
 @media (max-width: 759px) {
   .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar { max-width: calc(100vw - 150px); }
@@ -527,3 +558,6 @@
 :is(.canvas-tab-item, .canvas-tab-shell, .canvas-tab, .tbn-open-item, .canvas-tab-switcher-item, .canvas-tabs-overflow-item).is-active .canvas-tab-icon[class*="canvas-tab-icon--"],
 :is(.canvas-tab-item, .canvas-tab-shell, .canvas-tab, .tbn-open-item, .canvas-tab-switcher-item, .canvas-tabs-overflow-item).is-active .canvas-tab-icon.canvas-tab-todo-icon,
 .canvas-tab:is(:hover, :focus-visible) .canvas-tab-icon[class*="canvas-tab-icon--"] { color: rgb(var(--ti, 148 163 184)) !important; }
+/* On the active pill, the types whose own accent is a neutral grey take the pill's indigo instead. */
+.app .canvas-tab-item.is-active > .canvas-tab.is-active .canvas-tab-icon:is(.canvas-tab-icon--canvas, .canvas-tab-icon--pages, .canvas-tab-icon--markdown) { color: #a5abff !important; }
+.app.theme-light .canvas-tab-item.is-active > .canvas-tab.is-active .canvas-tab-icon:is(.canvas-tab-icon--canvas, .canvas-tab-icon--pages, .canvas-tab-icon--markdown) { color: #5059d6 !important; }

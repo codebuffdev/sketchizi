@@ -8,7 +8,7 @@ import { HOVER_EXIT_ANIMATION_MS, buildTabPreview, computePreviewPosition, creat
 import WorkspaceModeIcon from "../../features/workspace/WorkspaceModeIcon.jsx";
 import { neighborTabId } from "../../features/workspace/tabNeighbor.js";
 import { MAX_PINNED_TABS, PIN_LIMIT_MESSAGE } from "../../features/workspace/tabPinning.js";
-import { MAX_VISIBLE_TABS, TAB_ID_ATTRIBUTE, commitCanvasTextEditor, createTabPress, isPassiveBackdrop, tabIdAtPoint, visibleTabLimit } from "../../features/workspace/tabPointerGesture.js";
+import { MAX_VISIBLE_TABS, MAX_VISIBLE_TABS_WIDE, TAB_ID_ATTRIBUTE, commitCanvasTextEditor, createTabPress, isPassiveBackdrop, tabIdAtPoint, visibleTabLimit } from "../../features/workspace/tabPointerGesture.js";
 
 // Anything that counts as "the canvas" for dismissal purposes: the drawing
 // surface itself plus the in-canvas Pages header, page mask and navigator.
@@ -85,14 +85,24 @@ function NavGlyph({ direction }) {
   );
 }
 
-function useVisibleTabLimit() {
-  const [limit, setLimit] = useState(() => visibleTabLimit(typeof window === "undefined" ? Infinity : window.innerWidth, MAX_VISIBLE_TABS));
+// The installed app's title bar also holds the search pill and the view controls, so it keeps the smaller maximum.
+// The AI panel sits beside the bar from 1024px up (about 500px wide, see --ai-ask-panel-width), so its width does not count as room.
+const AI_PANEL_ROOM = 500;
+function currentTabLimit(aiPanelOpen) {
+  if (typeof window === "undefined") return MAX_VISIBLE_TABS;
+  const inBrowserTab = window.matchMedia?.("(display-mode: browser)").matches;
+  const width = window.innerWidth - (aiPanelOpen && window.innerWidth >= 1024 ? AI_PANEL_ROOM : 0);
+  return visibleTabLimit(width, inBrowserTab ? MAX_VISIBLE_TABS_WIDE : MAX_VISIBLE_TABS);
+}
+
+function useVisibleTabLimit(aiPanelOpen) {
+  const [limit, setLimit] = useState(() => currentTabLimit(aiPanelOpen));
   useEffect(() => {
-    const update = () => setLimit(visibleTabLimit(window.innerWidth, MAX_VISIBLE_TABS));
+    const update = () => setLimit(currentTabLimit(aiPanelOpen));
     update();
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
-  }, []);
+  }, [aiPanelOpen]);
   return limit;
 }
 
@@ -175,7 +185,7 @@ function TabSwitcherHud({ tabs, activeId }) {
   );
 }
 
-export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCreate, onClose, onReorder, onTogglePin, switcher = null, onRename, closedTabs = [], onReopenClosedTab, onDeleteClosedTab, onClearClosedTabs, activeMenu = null, activeBadge = null, activeRenameAction = null, activeDownloadAction = null, activeNotionAction = null, activeQuickSaveAction = null, activeStorageAction = null, activeStatusClass = "is-saved", activeStatusLabel = "Saved", disabled = false, showAddButton = true, previewWorkspaceName = "", previewStorageLabel = "Cloud" }) {
+export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCreate, onClose, onReorder, onTogglePin, switcher = null, onRename, closedTabs = [], onReopenClosedTab, onDeleteClosedTab, onClearClosedTabs, activeMenu = null, activeBadge = null, activeRenameAction = null, activeDownloadAction = null, activeNotionAction = null, activeQuickSaveAction = null, activeStorageAction = null, activeStatusClass = "is-saved", activeStatusLabel = "Saved", disabled = false, showAddButton = true, previewWorkspaceName = "", previewStorageLabel = "Cloud", aiPanelOpen = false }) {
   // Saved "Frames N" tabs read as "Storyboard N"; stored ids, type and mode are untouched.
   const tabs = useMemo(() => (storedTabs || []).map((tab) => { const name = getTabLabel(tab); return name === tab.name ? tab : { ...tab, name }; }), [storedTabs]);
   const [overflowOpen, setOverflowOpen] = useState(false);
@@ -233,7 +243,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
   const overflowTriggerRef = useRef(null);
   const overflowMenuRef = useRef(null);
   const [overflowPosition, setOverflowPosition] = useState(null);
-  const visibleLimit = useVisibleTabLimit();
+  const visibleLimit = useVisibleTabLimit(aiPanelOpen);
   const [collapsedPref, setCollapsed] = useCollapsedPreference();
   // Nothing to collapse into with a single tab, so the bar stays expanded (the preference is kept for later).
   const collapsed = collapsedPref && tabs.length > 1;
@@ -621,11 +631,10 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
         {tab.isTodoTab && tab.badgeCount > 0 && <span className="canvas-tab-count-badge" aria-label={`${tab.badgeCount} open tasks`}>{tab.badgeCount}</span>}
         {tab.syncMeta?.sourceType === "cloud" ? <TabSyncBadge meta={tab.syncMeta} /> : tab.isTodoTab ? null : activeId === tab.id ? <span className={`canvas-tab-status-dot ${activeStatusClass}`} role="status" aria-label={activeStatusLabel} title={activeStatusLabel} /> : tab.syncMeta && <span className={`canvas-tab-status-dot ${getTabStatusClass(tab.syncMeta)}`} role="status" aria-label={describeTabSync(tab.syncMeta)} title={describeTabSync(tab.syncMeta)} />}
       </button>
-      {/* Always visible on the active tab: one-click save to the Saved Files / Postgres, and the tab options dropdown. */}
-      {activeId === tab.id && ((!tab.isTodoTab && activeStorageAction) || activeMenu) && (
+      {/* The tab options dropdown. With a mouse it shares one slot with the status dot: the dot at rest, the chevron on hover or focus. */}
+      {activeId === tab.id && activeMenu && (
         <span className="canvas-tab-inline-tools">
-          {!tab.isTodoTab && activeStorageAction}
-          {activeMenu && <button type="button" className={`canvas-tab-menu-trigger${activeMenuOpen ? " is-open" : ""}`} aria-label="Canvas options" aria-haspopup="dialog" aria-expanded={activeMenuOpen} title={activeMenuOpen ? "Close tab options" : "Tab options"} onClick={(event) => { event.stopPropagation(); setOverflowOpen(false); setActiveMenuOpen((open) => !open); }} disabled={disabled}><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>}
+          <button type="button" className={`canvas-tab-menu-trigger${activeMenuOpen ? " is-open" : ""}`} aria-label="Canvas options" aria-haspopup="dialog" aria-expanded={activeMenuOpen} title={activeMenuOpen ? "Close tab options" : "Tab options"} onClick={(event) => { event.stopPropagation(); setOverflowOpen(false); setActiveMenuOpen((open) => !open); }} disabled={disabled}><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>
         </span>
       )}
       {/* The active tab's secondary controls live in ONE container. On hover-capable devices it floats under the tab
@@ -634,6 +643,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
       {/* The Todo tab has no rename or pin of its own (the pencil would rename the canvas underneath), so it gets no floating strip. */}
       {activeId === tab.id && !tab.isTodoTab && (
         <div className="canvas-tab-actions">
+          {activeStorageAction}
           {activeId === tab.id && !tab.isTodoTab && activeQuickSaveAction}
           {activeId === tab.id && !tab.isTodoTab && activeBadge && <span className="canvas-tab-inline-badge">{activeBadge}</span>}
           {activeId === tab.id && !tab.isTodoTab && activeDownloadAction}
@@ -762,8 +772,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
               onClick={() => { setOverflowOpen(false); setActiveMenuOpen(false); setClosedMenuOpen(false); setCreateMenuOpen((open) => !open); }}
               disabled={disabled}>
               <svg className="canvas-tabs-add-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <rect x="3" y="3" width="18" height="18" rx="3" />
-                <path d="M12 8v8M8 12h8" />
+                <path d="M12 5v14M5 12h14" />
               </svg>
             </button>
             {createMenuOpen && (

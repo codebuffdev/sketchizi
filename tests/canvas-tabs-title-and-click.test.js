@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  TAB_DRAG_ACTIVATION_DISTANCE, createTabPress, exceedsDragActivation, isPassiveBackdrop, tabIdAtPoint, commitCanvasTextEditor, visibleTabLimit,
+  TAB_DRAG_ACTIVATION_DISTANCE, createTabPress, exceedsDragActivation, isPassiveBackdrop, tabIdAtPoint, commitCanvasTextEditor, visibleTabLimit, MAX_VISIBLE_TABS_WIDE,
 } from "../src/features/workspace/tabPointerGesture.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -67,7 +67,11 @@ test("an open Excalidraw text editor is committed (blurred) before the tab switc
 
 test("narrow windows move tabs into the +N menu instead of squeezing the active title", () => {
   assert.equal(visibleTabLimit(1440), 3);
+  assert.equal(visibleTabLimit(1440, MAX_VISIBLE_TABS_WIDE), 5);
+  assert.equal(visibleTabLimit(1300, MAX_VISIBLE_TABS_WIDE), 4);
+  assert.equal(visibleTabLimit(1200, MAX_VISIBLE_TABS_WIDE), 3);
   assert.equal(visibleTabLimit(900), 2);
   assert.equal(visibleTabLimit(600), 1);
   assert.ok(tabs.includes("visibleLimit - pinned.length"));
+  assert.match(tabs, /useVisibleTabLimit\(aiPanelOpen\)/, "an open AI panel leaves room for fewer tabs");
 });

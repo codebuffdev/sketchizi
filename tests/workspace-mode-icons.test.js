@@ -33,8 +33,7 @@ test("page tabs keep the notebook glyph while add controls use distinct plus gly
   assert.match(tabs, /WorkspaceModeIcon/);
   assert.ok(tabs.includes("tab.type"));
   assert.ok(tabs.includes("Create new tab"));
-  assert.ok(tabs.includes('<rect x="3" y="3" width="18" height="18" rx="3" />'));
-  assert.ok(tabs.includes('<path d="M12 8v8M8 12h8" />'));
+  assert.ok(tabs.includes('<path d="M12 5v14M5 12h14" />'));
   assert.ok(menu.includes('getWorkspaceModeIconMarkup("canvas")'));
   assert.ok(menu.includes('getWorkspaceModeIconMarkup("pages")'));
   assert.doesNotMatch(pages, /WorkspaceModeIcon/);

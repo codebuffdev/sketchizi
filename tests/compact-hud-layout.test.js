@@ -34,11 +34,11 @@ test("compact HUD is the default: root class, stylesheet order, auto-fade hook",
   assert.equal(imports.at(-4), "compact-hud");
 });
 
-test("laptop tokens: 10px edge, 30px pills, 12px type, 6px gaps", () => {
+test("laptop tokens: 10px edge, 34px pills, 12.5px type, 6px gaps", () => {
   const laptop = block(css, "@media (max-width: 1536px), (max-height: 900px) {");
   assert.match(laptop, /--ch-edge:\s*10px/);
-  assert.match(laptop, /--ch-pill-h:\s*30px/);
-  assert.match(laptop, /--ch-pill-font:\s*12px/);
+  assert.match(laptop, /--ch-pill-h:\s*34px/);
+  assert.match(laptop, /--ch-pill-font:\s*12\.5px/);
   assert.match(laptop, /--ch-pill-gap:\s*6px/);
 });
 

@@ -61,7 +61,7 @@ test("the shell wires the new controls to the existing handlers", () => {
   const tabsSrc = read("src/components/app/CanvasTabs.jsx");
   assert.match(tabsSrc, /neighborTabId\(tabs, activeId, -1\)/);
   assert.match(tabsSrc, /neighborTabId\(tabs, activeId, 1\)/);
-  assert.match(tabsSrc, /MAX_VISIBLE_TABS/, "the three-visible-tab limit is untouched");
+  assert.match(tabsSrc, /MAX_VISIBLE_TABS/, "the title bar keeps its three-visible-tab limit");
   assert.match(tabsSrc, /canvas-tabs-collapse/, "the collapse control still exists");
 });
 

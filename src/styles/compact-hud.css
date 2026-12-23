@@ -7,7 +7,7 @@
  * editing them. All sizes come from the --ch-* tokens below.
  *
  *   Laptop  (max-width: 1536px  OR  max-height: 900px):
- *     10px edge, 30px pills, 12px type, 6px gaps.
+ *     10px edge, 34px pills, 12.5px type, 6px gaps.
  *   Large external displays (> 1536px AND > 900px):
  *     14px edge, 34px pills, 13px type, 8px gaps.
  */
@@ -32,10 +32,10 @@
 @media (max-width: 1536px), (max-height: 900px) {
   .app.canvas-first-header.sk-compact-hud {
     --ch-edge: 10px;
-    --ch-pill-h: 30px;
+    --ch-pill-h: 34px;
     --ch-pill-gap: 6px;
-    --ch-pill-font: 12px;
-    --ch-pill-radius: 9px;
+    --ch-pill-font: 12.5px;
+    --ch-pill-radius: 10px;
     --ch-right-cluster: 270px;
   }
 }
@@ -550,5 +550,93 @@ html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-co
     margin: 0 !important;
     padding: 0 !important;
     border-width: 0 !important;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * 9. Browser tab: the top bar's end buttons (menu, Saved Files, Notion, zoom, account) are one family:
+ *    same flat surface, hairline border and icon colour. The tab strip between them is canvas-tabs-graphite.css.
+ * ------------------------------------------------------------------ */
+@media (display-mode: browser), (max-width: 767.98px) and (not (display-mode: window-controls-overlay)) {
+  .app.canvas-first-header.sk-compact-hud {
+    --tb-surface: #fff;
+    --tb-surface-hover: #f2f3f7;
+    --tb-line: #dfe2ea;
+    --tb-ink: #596078;
+    --tb-ink-strong: #2c3142;
+  }
+  .app.theme-dark.canvas-first-header.sk-compact-hud {
+    --tb-surface: #17181f;
+    --tb-surface-hover: #20222c;
+    --tb-line: #2c2f3b;
+    --tb-ink: #a7acbb;
+    --tb-ink-strong: #e6e8ef;
+  }
+  .app.canvas-first-header.canvas-first-header.sk-compact-hud.sk-compact-hud :is(
+    .desktop-app-menu-trigger-floating, .desktop-app-workspace-trigger,
+    .desktop-app-top-controls .desktop-app-notion-trigger, .desktop-app-top-controls .desktop-app-zoom-control,
+    .desktop-app-header.desktop-app-header-right-rail.is-rail-collapsed
+  ) {
+    border: 1px solid var(--tb-line) !important;
+    background: var(--tb-surface) !important;
+    box-shadow: none !important;
+    color: var(--tb-ink) !important;
+  }
+  .app.canvas-first-header.canvas-first-header.sk-compact-hud.sk-compact-hud .desktop-app-top-controls .desktop-app-zoom-control { color: var(--tb-ink-strong) !important; font-weight: 600; }
+  .app.canvas-first-header.canvas-first-header.sk-compact-hud.sk-compact-hud :is(
+    .desktop-app-menu-trigger-floating, .desktop-app-workspace-trigger,
+    .desktop-app-top-controls .desktop-app-notion-trigger, .desktop-app-top-controls .desktop-app-zoom-control
+  ):is(:hover, .is-open, [aria-expanded="true"]) {
+    background: var(--tb-surface-hover) !important;
+    color: var(--tb-ink-strong) !important;
+  }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail.is-rail-collapsed :is(.auth-header-sign-in-icon, .desktop-app-rail-toggle) { color: var(--tb-ink); }
+
+  /* The collapsed account pill has room for two icons. When the sign-in service cannot be reached, the message and
+     retry button would spill over the zoom button; an amber dot stands in for them. The sign-in dialog shows the
+     message, and the opened rail shows the retry button. */
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .auth-control-root .auth-header-sign-in-icon {
+    position: relative;
+    flex: 0 0 var(--ch-rail-btn);
+    width: var(--ch-rail-btn);
+    min-height: 0;
+    height: var(--ch-rail-btn);
+    padding: 0;
+  }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .auth-control-root .auth-inline-error,
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail.is-rail-collapsed .auth-control-root .auth-header-button.is-icon-only { display: none; }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail:not(.is-rail-collapsed) .auth-control-root:has(> .auth-header-button.is-icon-only) {
+    flex: 0 0 auto !important;
+    flex-direction: column;
+    height: auto !important;
+    max-height: none !important;
+  }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail:not(.is-rail-collapsed) .auth-control-root .auth-header-button.is-icon-only {
+    flex: 0 0 var(--ch-rail-btn);
+    width: var(--ch-rail-btn);
+    min-width: 0;
+    min-height: 0;
+    height: var(--ch-rail-btn);
+    border: 0;
+    background: transparent;
+    color: var(--tb-ink);
+  }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .auth-control-root .auth-header-button.is-icon-only svg { width: 14px; height: 14px; }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .auth-control-root:has(> .auth-inline-error) > .auth-header-sign-in-icon::after {
+    content: "";
+    position: absolute;
+    top: calc(50% - 11px);
+    right: calc(50% - 11px);
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #f59e0b;
+  }
+}
+
+/* The AI panel moves the right-hand buttons left, so the tab strip gives up the same width. */
+@media (min-width: 1024px) and (display-mode: browser) {
+  .app.canvas-first-header.sk-compact-hud.sk-compact-hud.ai-ask-open .desktop-app-canvas-tabs-topbar {
+    max-width: calc(100vw - var(--ch-edge) * 2 - (var(--ch-pill-h) + var(--ch-pill-gap)) * 2 - var(--ch-right-cluster) - var(--ai-ask-panel-right) - var(--ai-ask-panel-width));
   }
 }

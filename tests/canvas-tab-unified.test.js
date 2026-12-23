@@ -23,11 +23,11 @@ test("the retired tab layers are gone: not imported, not on disk", () => {
 
 test("the active tab is content-sized and never shrinks; inactive tabs share the remaining room", () => {
   assert.match(css, /> \.canvas-tab-item\.is-active \{ flex: 0 0 auto; max-width: 280px; \}/);
-  assert.match(css, /> \.canvas-tab-item:not\(\.is-active\) \{ flex: 0 1 auto; min-width: 96px; max-width: 176px; \}/);
+  assert.match(css, /> \.canvas-tab-item:not\(\.is-active\) \{ flex: 0 1 auto; min-width: 96px; max-width: 204px; \}/);
 });
 
-test("close shows on hover or focus on pointer devices and always on touch", () => {
-  assert.match(css, /@media \(hover: hover\) \{[^}]*:not\(\.is-active\) > \.canvas-tab-close \{ opacity: 0; \}[^}]*:is\(:hover, :focus-within\) > \.canvas-tab-close \{ opacity: 1; \}/s);
+test("close shows on every tab, quieter on inactive ones until hover or focus", () => {
+  assert.match(css, /@media \(hover: hover\) \{[^}]*:not\(\.is-active\) > \.canvas-tab-close \{ opacity: \.7; \}[^}]*:is\(:hover, :focus-within\) > \.canvas-tab-close \{ opacity: 1; \}/s);
   assert.match(css, /@media \(hover: none\) \{[^}]*> \.canvas-tab-close \{ opacity: 1; \}/s);
 });
 

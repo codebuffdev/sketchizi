@@ -13,7 +13,7 @@ test("the active tab's secondary controls live in one container, in their origin
   const order = ["activeQuickSaveAction", "canvas-tab-inline-badge", "activeDownloadAction", "canvas-tab-inline-rename", "canvas-tab-pin$"]
     .map((needle) => tabs.indexOf(needle, open));
   assert.ok(order.every((i) => i > 0) && order.every((i, n) => n === 0 || order[n - 1] < i), "quick save, history, download, rename, pin");
-  // the options dropdown is always visible, inline in the tab, before the hover strip
+  // the options dropdown is inline in the tab, before the hover strip
   const inline = tabs.indexOf('className="canvas-tab-inline-tools"');
   const trigger = tabs.indexOf("canvas-tab-menu-trigger", inline);
   assert.ok(inline > 0 && inline < trigger && trigger < open);

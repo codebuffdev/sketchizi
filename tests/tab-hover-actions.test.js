@@ -16,8 +16,8 @@ test("pin is still reachable from the right-click menu", () => {
   assert.match(tabs, /onContextMenu=\{\(event\) => \{\s*if \(tab\.isTodoTab \|\| !onTogglePin\) return;/);
 });
 
-test("inactive tabs keep a fixed width: close fades in on hover instead of being added", () => {
-  assert.match(css, /:not\(\.is-active\) > \.canvas-tab-close \{ opacity: 0; \}/);
+test("inactive tabs keep a fixed width: close is always there and only gets stronger on hover", () => {
+  assert.match(css, /:not\(\.is-active\) > \.canvas-tab-close \{ opacity: \.7; \}/);
   assert.match(css, /\.canvas-tab:not\(\.is-active\) \.canvas-tab-status-dot\.is-saved \{ display: none; \}/);
 });
 

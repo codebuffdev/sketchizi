@@ -34,7 +34,7 @@ test("the toggle is an accessible, pressed-state button and the Graphite tab sty
   assert.match(app, /canvas-tabs-graphite\.css/);
 });
 
-test("the active tab is a raised pill, not underlined", () => {
+test("the active tab is an outlined pill, not underlined", () => {
   assert.doesNotMatch(css, /is-active::after/);
-  assert.match(css, /\.canvas-tab-item\.is-active \{\s*background: var\(--gt-raised\);\s*box-shadow: inset 0 0 0 1px var\(--gt-raised-border\), var\(--gt-raised-shadow\);/);
+  assert.match(css, /\.canvas-tab-item\.is-active \{\s*background: var\(--gt-raised\);\s*box-shadow: inset 0 0 0 1px var\(--gt-raised-border\);/);
 });

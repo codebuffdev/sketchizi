@@ -12,6 +12,7 @@ export const TAB_ID_ATTRIBUTE = "data-canvas-tab-id";
 // Real modal dialogs are deliberately not listed: they are supposed to block the tab bar.
 export const PASSIVE_BACKDROP_SELECTOR = ".tm-scrim";
 export const MAX_VISIBLE_TABS = 3;
+export const MAX_VISIBLE_TABS_WIDE = 5; // browser tab, 1440px and wider
 
 export function exceedsDragActivation(dx, dy, distance = TAB_DRAG_ACTIVATION_DISTANCE) {
   return Math.hypot(dx, dy) >= distance;
@@ -63,5 +64,7 @@ export function visibleTabLimit(width, max = MAX_VISIBLE_TABS) {
   if (!Number.isFinite(width)) return max;
   if (width < 760) return 1;
   if (width < 1100) return Math.min(2, max);
+  if (width < 1280) return Math.min(3, max);
+  if (width < 1440) return Math.min(4, max);
   return max;
 }

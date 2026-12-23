@@ -19,12 +19,13 @@ test("every tab type gets it except Notion-backed tabs and the Todo tab", () => 
   assert.match(header, /const quickSaveSupported = !activeWorkspaceTab\?\.isTodoTab && !activeWorkspaceTab\?\.notionLive;/);
 });
 
-test("cloud save and the options dropdown sit inline in the tab, outside the hover-only strip", () => {
+test("the options dropdown sits inline in the tab; cloud save is first in the strip under it", () => {
   const inline = tabs.indexOf('className="canvas-tab-inline-tools"');
-  const save = tabs.indexOf("activeStorageAction}", inline);
   const trigger = tabs.indexOf("canvas-tab-menu-trigger", inline);
   const strip = tabs.indexOf('<div className="canvas-tab-actions">');
-  assert.ok(inline > 0 && inline < save && save < trigger && trigger < strip);
+  const save = tabs.indexOf("{activeStorageAction}", strip);
+  const next = tabs.indexOf("activeQuickSaveAction}", strip);
+  assert.ok(inline > 0 && inline < trigger && trigger < strip && strip < save && save < next);
 });
 
 test("options panel opens under the tab bar from its left edge, and the hover strip stays closed while it is open", () => {

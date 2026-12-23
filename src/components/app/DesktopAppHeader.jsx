@@ -826,7 +826,7 @@ export default function DesktopAppHeader({
       <span>{dbSyncView.label}</span>
     </button>
   );
-  // Always visible next to the tab name (not in the hover toolbar): one click saves a local tab to the cloud / Postgres.
+  // First in the strip under the active tab: one click saves a local tab to the cloud / Postgres.
   const activeTabStorageAction = !quickSaveSupported || isCloudDocument ? null : (
     <button
       type="button"
@@ -1293,6 +1293,7 @@ export default function DesktopAppHeader({
         aria-label="Canvas tabs"
       >
         <CanvasTabs
+          aiPanelOpen={aiAskOpen}
           tabs={canvasTabs}
           activeId={activeCanvasId}
           onSelect={onSelectCanvasTab}
