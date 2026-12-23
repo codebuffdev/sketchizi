@@ -2,7 +2,7 @@
  * Installed desktop app with "Window Controls Overlay" turned on (the ˅ button in the title bar):
  * the menu, saved files, tabs and view controls all live IN the title bar, in one flat, spacious 48px row:
  *
- *   [☰] [Saved files] Personal / Drafts [2 Open ▾] │ ‹ ›  ··  [active tab] [+]  ··  [Notion] [100%] (avatar) ⋯ │ browser buttons
+ *   [☰] [Saved files] [Tabs 2 ▾] │ ‹ ›  ··  [active tab] [+]  ··  [Notion] [100%] (avatar) ⋯ │ browser buttons
  *
  * Everything is sized from the env(titlebar-area-*) values the browser reports, so it follows the real
  * title-bar height / overlay width on every OS and zoom level. The bar uses the same colour as
@@ -79,10 +79,10 @@
     --wco-rail-w: 72px;           /* avatar + "⋯" */
     --wco-ctl-w: 100px;           /* Notion · zoom */
     --wco-search-h: 34px;
-    --wco-left-w: 102px;          /* after ☰ and Saved files */
+    --wco-left-w: 92px;           /* after ☰ and Saved files */
     --wco-search-w: clamp(190px, 18vw, 320px);
     --wco-active-half: 125px;     /* half the width of the centred group: active tab + [+] */
-    --wco-left-end: 310px;        /* width the location + "N Open" + ‹ › need on the left */
+    --wco-left-end: 200px;        /* width the open-tabs button + ‹ › need on the left */
     --wco-active-h: 34px;
     /* where the right-hand controls begin */
     --wco-right-start: calc(100vw - var(--wco-overlay-w) - var(--wco-rail-w) - var(--wco-ctl-w) - 16px);
@@ -91,7 +91,7 @@
     /* the active tab sits in the middle of the bar; it slides sideways only when the window is too narrow for 50% */
     --wco-active-x: min(calc(var(--wco-right-start) - var(--wco-active-half) - 10px), max(calc(var(--wco-x) + var(--wco-left-w) + var(--wco-left-end) + var(--wco-active-half)), 50vw));
     /* min(right bound, max(left bound, 50vw)): when the bar is too narrow for both, the right-hand controls keep their
-       room and the location on the left shrinks instead (a plain clamp() lets the left bound win and slides the tab
+       room and the group on the left shrinks instead (a plain clamp() lets the left bound win and slides the tab
        underneath the controls). --wco-ctl-w and --wco-active-half are the measured widths (useTitlebarLayoutSync.js);
        the values declared above are only the first-paint fallback. */
     /* the canvas starts below the bar */
@@ -117,29 +117,19 @@
     html:root body .app.canvas-first-header .desktop-app-top-controls.desktop-app-top-controls .desktop-app-workspace-status { display: none; }
   }
 
-  /* narrower windows: the location loses its project so the centre group and the controls keep their room */
-  @media (max-width: 1199px) {
-    html:root body .app.canvas-first-header { --wco-left-end: 240px; }
-    html:root body .app.canvas-first-header .titlebar-nav :is(.tbn-location-project, .tbn-location-sep) { display: none; }
-  }
   /* small windows: the list of open tabs already covers previous / next */
   @media (max-width: 900px) {
-    html:root body .app.canvas-first-header { --wco-left-end: 160px; }
+    html:root body .app.canvas-first-header { --wco-left-end: 130px; }
     html:root body .app.canvas-first-header .titlebar-nav :is(.tbn-divider, .tbn-history.tbn-history) { display: none; }
-  }
-  /* with the overlay on, the browser keeps the right end of the bar, so space runs out sooner */
-  @media (max-width: 900px) and (display-mode: window-controls-overlay) {
-    html:root body .app.canvas-first-header { --wco-left-end: 80px; }
-    html:root body .app.canvas-first-header .titlebar-nav .tbn-location { display: none; }
   }
   /* very small overlay windows: menu, open tabs, the active tab and the account; the rest is in the menu */
   @media (max-width: 767.98px) {
     html:root body .app.canvas-first-header { --wco-left-w: 54px; --wco-left-end: 80px; --wco-ctl-w: 0px !important; padding-top: calc(var(--wco-y) + var(--wco-h)) !important; }
-    html:root body .app.canvas-first-header :is(.desktop-app-workspace-trigger, .titlebar-nav .tbn-location, .desktop-app-top-controls.desktop-app-top-controls) { display: none !important; }
+    html:root body .app.canvas-first-header :is(.desktop-app-workspace-trigger, .titlebar-nav .tbn-open-word, .desktop-app-top-controls.desktop-app-top-controls) { display: none !important; }
     html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tab-name { max-width: 64px; }
   }
   @media (max-width: 600px) {
-    /* the active tab is the highlighted one in the "N Open" list */
+    /* the active tab is the highlighted one in the open-tabs list */
     html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.canvas-tab-item { display: none !important; }
   }
 
@@ -458,8 +448,8 @@
   }
   html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail .auth-control-root .auth-header-sign-in-icon svg { display: block; width: 16px !important; height: 16px !important; flex: 0 0 16px; }
 
-  /* ── layout v3: location left · active tab + [+] centre · tools right ─────────────────────────────────────────
-     The inactive tabs live in the "N Open" menu (src/components/app/TitleBarWorkspaceNav.jsx), so the strip only
+  /* ── layout v3: open tabs left · active tab + [+] centre · tools right ─────────────────────────────────────────
+     The inactive tabs live in the open-tabs menu (src/components/app/TitleBarWorkspaceNav.jsx), so the strip only
      keeps the active tab and the [+] button, centred in the bar. The command palette is unchanged: Ctrl/Cmd+K,
      Ctrl+Shift+P and ☰ › View › Search Commands still open it. */
   html:root body .app.canvas-first-header .desktop-app-titlebar-search { display: none !important; }
@@ -485,19 +475,17 @@
   }
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.is-active > .canvas-tab { padding-inline: 16px 4px !important; gap: 10px; }
 
-  /* ── left: Personal / Drafts   [6 Open ▾]  │ ‹ › ─────────────────────────────────────────────────── */
+  /* ── left: [Tabs 6 ▾]  │ ‹ › ─────────────────────────────────────────────────── */
   html:root body .app.canvas-first-header .titlebar-nav {
     position: fixed; z-index: 1300; display: flex; align-items: center; gap: 8px; white-space: nowrap;
     top: var(--wco-y); left: calc(var(--wco-x) + var(--wco-left-w)); height: var(--wco-h);
     max-width: max(0px, calc(var(--wco-active-x) - var(--wco-active-half) - var(--wco-x) - var(--wco-left-w) - 12px));
   }
-  html:root body .app.canvas-first-header .titlebar-nav .tbn-location {
-    display: inline-flex; align-items: center; gap: 6px; min-width: 0; height: var(--wco-btn); padding: 0 8px; margin: 0; border: 0; border-radius: 8px;
-    background: transparent; color: var(--wco-text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: background-color 150ms ease;
+  html:root body .app.canvas-first-header .titlebar-nav .tbn-tabs-icon { flex: 0 0 auto; color: var(--wco-tab-accent); }
+  html:root body .app.canvas-first-header .titlebar-nav .tbn-open-count {
+    min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 6px; background: var(--wco-press);
+    font-size: 11px; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums;
   }
-  html:root body .app.canvas-first-header .titlebar-nav .tbn-location:hover:not(:disabled) { background: var(--wco-hover); }
-  html:root body .app.canvas-first-header .titlebar-nav .tbn-location-project { min-width: 0; max-width: 150px; overflow: hidden; text-overflow: ellipsis; color: var(--wco-muted); font-weight: 500; }
-  html:root body .app.canvas-first-header .titlebar-nav .tbn-location-sep { color: var(--wco-muted); opacity: 0.5; font-weight: 400; }
   html:root body .app.canvas-first-header .titlebar-nav .tbn-caret { opacity: 0.8; flex: 0 0 auto; }
 
   html:root body .app.canvas-first-header .titlebar-nav .tbn-open-wrap { position: relative; display: inline-flex; align-items: center; }
@@ -517,7 +505,7 @@
   html:root body .app.canvas-first-header .titlebar-nav .tbn-history-btn:hover:not(:disabled) { background: var(--wco-hover); color: var(--wco-text); }
   html:root body .app.canvas-first-header .titlebar-nav .tbn-history-btn:disabled { opacity: 0.38; cursor: default; }
 
-  /* "N Open" menu */
+  /* open-tabs menu */
   html:root body .app.canvas-first-header .titlebar-nav .tbn-open-menu {
     position: absolute; top: calc(100% + 12px); left: 0; z-index: 1400; box-sizing: border-box; width: 300px; max-height: min(70vh, 460px); overflow-y: auto;
     padding: 6px; border: 1px solid var(--wco-field-line); border-radius: 12px; background: var(--wco-menu-bg);

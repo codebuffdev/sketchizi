@@ -868,9 +868,6 @@ export default function DesktopAppHeader({
         }}
         closedTabs={closedTabs}
         onReopenClosedTab={onReopenClosedTab}
-        projectLabel={(Array.isArray(workspaceProjects) ? workspaceProjects.find((project) => project?.id === activeCloudProjectId)?.name : "") || "Personal"}
-        locationLabel={isCloudDocument ? (isCustomPostgres ? "Postgres" : "Cloud") : currentDocumentFileBacked ? "File" : "Drafts"}
-        onOpenWorkspace={(event) => { workspaceAnchorRef.current = event.currentTarget; setOpenMenu(null); onBeforeOpenPanel?.(); setIsWorkspacePopoverOpen((open) => !open); }}
       />
       <header
         id="desktop-app-header"

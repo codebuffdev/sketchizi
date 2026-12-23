@@ -65,7 +65,7 @@ test("the shell wires the new controls to the existing handlers", () => {
   assert.match(tabsSrc, /canvas-tabs-collapse/, "the collapse control still exists");
 });
 
-test("the title bar's location + \"N Open\" switcher is wired in and only exists in Window Controls Overlay mode", () => {
+test("the title bar's open-tabs switcher is wired in and only exists in Window Controls Overlay mode", () => {
   const css = read("src/styles/window-controls-overlay.css");
   const mediaStart = css.indexOf("@media (display-mode: window-controls-overlay)");
   assert.ok(css.slice(0, mediaStart).includes(".titlebar-nav"), ".titlebar-nav is hidden outside the overlay mode");
@@ -75,7 +75,8 @@ test("the title bar's location + \"N Open\" switcher is wired in and only exists
   const nav = read("src/components/app/TitleBarWorkspaceNav.jsx");
   assert.match(nav, /neighborTabId\(tabs, activeId, -1\)/);
   assert.match(nav, /neighborTabId\(tabs, activeId, 1\)/);
-  assert.match(nav, /\{tabs\.length\} Open/, "the pill shows how many tabs are open");
+  assert.match(nav, /closeOnEscape\(\(\) => \{\s*setOpen\(false\);/);
+  assert.match(nav, /<TabsGlyph \/><span className="tbn-open-word">Tabs<\/span><span className="tbn-open-count">\{tabs\.length\}<\/span><Caret \/>/, "icon, word, count, arrow");
 });
 
 test("opening the utility rail (the \"⋯\") never reflows the title bar: it drops a panel below instead", () => {
@@ -127,11 +128,8 @@ test("the title bar has the browser's Saved Files and zoom buttons, and no logo"
   assert.equal(zoom.match(/<button/g).length, 1, "one zoom button, the same in both");
 });
 
-test("where the document lives is one button that opens Saved Files under itself", () => {
-  const nav = read("src/components/app/TitleBarWorkspaceNav.jsx");
-  assert.match(nav, /className="tbn-location" onClick=\{onOpenWorkspace\}/);
-  assert.match(nav, /tbn-location-project">\{projectLabel\}[\s\S]*tbn-location-place">\{locationLabel\}/);
-  assert.match(read("src/components/app/DesktopAppHeader.jsx"), /onOpenWorkspace=\{\(event\) => \{ workspaceAnchorRef\.current = event\.currentTarget;/);
+test("the title bar no longer claims a project or location it cannot know", () => {
+  assert.doesNotMatch(read("src/components/app/TitleBarWorkspaceNav.jsx"), /tbn-location|tbn-crumb|projectLabel|Personal/);
 });
 
 test("Escape closes the Saved Files panel through the shared handler, clearing a search first", () => {

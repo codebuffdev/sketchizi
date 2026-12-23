@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { closeOnEscape } from "../../features/hud/popoverEscape.js";
 import WorkspaceModeIcon from "../../features/workspace/WorkspaceModeIcon.jsx";
 import { neighborTabId } from "../../features/workspace/tabNeighbor.js";
 import { getTabDisplayName, getTabLabel } from "../../features/workspace/tabLabel.js";
@@ -8,10 +9,10 @@ import { describeClosedAt } from "../../features/workspace/closedTabs.js";
  * Left side of the installed-app title bar (shown only in Window Controls Overlay mode, see
  * src/styles/window-controls-overlay.css):
  *
- *   [Personal / Drafts]  [6 Open ▾]  │ ‹ ›
+ *   [tabs icon] Tabs 6 ▾  │ ‹ ›
  *
- * The first button names where the active document lives and opens Saved Files there. "N Open" lists every
- * open tab (switch / close) plus the recently closed ones, replacing the row of inactive tabs. ‹ › step through tabs.
+ * The button lists every open tab (switch / close) plus the recently closed ones, replacing the row of inactive
+ * tabs. ‹ › step through tabs. Where the active document is saved is in its tab's own menu.
  */
 
 const RECENTLY_CLOSED_LIMIT = 5;
@@ -19,6 +20,14 @@ const RECENTLY_CLOSED_LIMIT = 5;
 function Caret() {
   return (
     <svg className="tbn-caret" viewBox="0 0 12 12" width="9" height="9" fill="currentColor" aria-hidden="true"><path d="M2.2 4.2h7.6L6 8.6z" /></svg>
+  );
+}
+
+function TabsGlyph() {
+  return (
+    <svg className="tbn-tabs-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="8" width="14" height="12" rx="2.5" /><path d="M7.5 4H18a3 3 0 0 1 3 3v8.5" />
+    </svg>
   );
 }
 
@@ -47,9 +56,6 @@ export default function TitleBarWorkspaceNav({
   onClose,
   closedTabs = [],
   onReopenClosedTab,
-  projectLabel = "Personal",
-  locationLabel = "Drafts",
-  onOpenWorkspace,
   disabled = false,
 }) {
   const [open, setOpen] = useState(false);
@@ -58,17 +64,14 @@ export default function TitleBarWorkspaceNav({
   useEffect(() => {
     if (!open) return undefined;
     const onPointerDown = (event) => { if (!rootRef.current?.contains(event.target)) setOpen(false); };
-    const onKeyDown = (event) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
+    const releaseEscape = closeOnEscape(() => {
       setOpen(false);
-    };
+      rootRef.current?.querySelector(".tbn-open-pill")?.focus();
+    });
     document.addEventListener("pointerdown", onPointerDown, true);
-    window.addEventListener("keydown", onKeyDown, true);
     return () => {
       document.removeEventListener("pointerdown", onPointerDown, true);
-      window.removeEventListener("keydown", onKeyDown, true);
+      releaseEscape();
     };
   }, [open]);
 
@@ -77,13 +80,7 @@ export default function TitleBarWorkspaceNav({
   const recentlyClosed = closedTabs.slice(0, RECENTLY_CLOSED_LIMIT);
 
   return (
-    <div className="titlebar-nav" ref={rootRef} role="group" aria-label="Workspace and open tabs">
-      <button type="button" className="tbn-location" onClick={onOpenWorkspace} title={`${projectLabel} / ${locationLabel}: open Saved Files`} aria-label={`This document is in ${projectLabel}, ${locationLabel}. Open Saved Files`} aria-haspopup="dialog" disabled={disabled}>
-        <span className="tbn-location-project">{projectLabel}</span>
-        <span className="tbn-location-sep" aria-hidden="true">/</span>
-        <span className="tbn-location-place">{locationLabel}</span>
-      </button>
-
+    <div className="titlebar-nav" ref={rootRef} role="group" aria-label="Open tabs">
       <div className="tbn-open-wrap">
         <button
           type="button"
@@ -91,10 +88,11 @@ export default function TitleBarWorkspaceNav({
           aria-haspopup="menu"
           aria-expanded={open}
           title="Show open tabs"
+          aria-label={`Active tabs: ${tabs.length} open`}
           onClick={() => setOpen((value) => !value)}
           disabled={disabled}
         >
-          <span>{tabs.length} Open</span><Caret />
+          <TabsGlyph /><span className="tbn-open-word">Tabs</span><span className="tbn-open-count">{tabs.length}</span><Caret />
         </button>
         {open && (
           <div className="tbn-open-menu" role="menu" aria-label="Open tabs">
