@@ -28,13 +28,15 @@ Every button with a small corner triangle has a menu that names its tools and th
 
 ## Options bar
 
-Bottom centre: colors, width and line style as visible buttons; everything else in one "More" panel of labelled rows.
-Text has colors, size and alignment in the bar. Align & Arrange appears with two or more elements selected.
+Bottom centre. Every option is an icon in the bar, one click away; there is no "More" panel. Fill patterns replace width
+and line style while Fill is chosen, so the bar keeps its length. Arrow ends, layer order, and the text lists (preset, font,
+spacing, list, case) open a small strip right above their button, which closes once something is picked. Align & Arrange
+appears with two or more elements selected.
 
 ## Narrow screens
 
 * Phone (`DOCK_ROW_QUERY`): the tools are one row of eight along the bottom; pinned tools move into More. The first tap arms a tool, the next opens its menu.
-* Below 1024px (`OPTIONS_COMPACT_QUERY`): the options are labelled buttons that open small sheets. On an upright phone they sit above the tools, on its side beside them.
+* Below 1200px (`OPTIONS_COMPACT_QUERY`): the options are labelled buttons that open small sheets; "Details" holds the rest. On an upright phone they sit above the tools, on its side beside them.
 * The round buttons, undo / redo and sync notices rise above these rows (`--dd-rows`).
 
 ## Code

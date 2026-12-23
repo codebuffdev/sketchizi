@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { closeOnEscape } from "../../../features/hud/popoverEscape.js";
 
 /**
  * The pieces every options bar is built from (shapes, lines, pen and text), so they all look and behave the same:
- * visible choices instead of dropdowns, one "More" panel of labelled rows, and small sheets on narrow screens.
+ * every option is an icon in the bar, one click away; the few with long lists open a small strip right above their button.
+ * On narrow screens the groups are labelled buttons that open small sheets.
  */
 
 /**
@@ -44,6 +45,16 @@ export const ICONS = Object.freeze({
   arrange: "M5 4v16M8 7h11M8 12h8M8 17h11",
   minus: "M6 12h12",
   plus: "M6 12h12M12 6v12",
+  roundCorners: "M5 19v-6a8 8 0 0 1 8-8h6",
+  pressure: "M4 18c6-1 9-10 16-12-4 5-9 12-16 12z",
+  filled: "M5 5h14v14H5zM5 13l8-8M7 19 19 7M14 19l5-5",
+  layer: "m12 4 8 4.5-8 4.5-8-4.5zM4 14.5l8 4.5 8-4.5",
+  swap: "M6 8h13M15 4l4 4-4 4M18 16H5M9 12l-4 4 4 4",
+  list: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01",
+  spacing: "M11 6h9M11 12h9M11 18h9M5 5v14M3 7l2-2 2 2M3 17l2 2 2-2",
+  wrap: "M4 6h16M4 12h13a3 3 0 0 1 0 6h-4M15 16l-2 2 2 2M4 18h5",
+  reset: "M5 5h12M11 5 9 18M14 14l6 6M20 14l-6 6",
+  markdown: "M3 6h18v12H3zM6.5 15V9l2.5 3 2.5-3v6M16.5 9v6M14.5 13l2 2 2-2",
 });
 
 const DASHES = { solid: undefined, dashed: "7 6", dotted: "0.1 6" };
@@ -79,8 +90,37 @@ export function PanelRow({ label, children }) {
   return <div className="sk-opt-row"><span className="sk-opt-row-label" aria-hidden="true">{label}</span><div className="sk-opt-row-body">{children}</div></div>;
 }
 
-export function OptionsPanel({ label, className = "", children }) {
-  return <div className={`sk-opt-panel ${className}`} role="dialog" aria-label={label}>{children}</div>;
+/** With `anchored` the panel is a small strip centred above the button that opened it, kept inside the window. */
+export function OptionsPanel({ label, className = "", anchored = false, children }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const panel = ref.current;
+    const holder = panel?.offsetParent;
+    const button = anchored && holder?.querySelector('[aria-haspopup="dialog"][aria-expanded="true"]');
+    if (!button) return;
+    const holderBox = holder.getBoundingClientRect();
+    const buttonBox = button.getBoundingClientRect();
+    const width = panel.offsetWidth;
+    const left = Math.max(8, Math.min(buttonBox.left + buttonBox.width / 2 - width / 2, window.innerWidth - 8 - width));
+    panel.style.left = `${Math.round(left - holderBox.left - holder.clientLeft)}px`;
+  }, [anchored, label]);
+  return <div ref={ref} className={`sk-opt-panel${anchored ? " is-anchored" : ""} ${className}`} role="dialog" aria-label={label}>{children}</div>;
+}
+
+/** An icon in the bar: an on / off option (`pressed` is a boolean) or a one-shot action. */
+export function IconButton({ name, title, pressed, disabled = false, onClick, children }) {
+  return (
+    <button type="button" className={`sk-opt-choice has-glyph${pressed ? " is-active" : ""}`} aria-label={name} title={title || name} aria-pressed={pressed} disabled={disabled}
+      onMouseDown={keepFocus} onClick={onClick}>{children}</button>
+  );
+}
+
+/** An icon in the bar that opens an anchored strip. */
+export function MenuButton({ name, open, onClick, children, className = "" }) {
+  return (
+    <button type="button" className={`sk-opt-choice sk-opt-menu has-glyph${open ? " is-active" : ""} ${className}`} aria-label={name} title={name} aria-haspopup="dialog" aria-expanded={open}
+      onMouseDown={keepFocus} onClick={onClick}>{children}</button>
+  );
 }
 
 /** The button that opens a panel. On narrow screens every group of the bar is one of these, with its name underneath. */
@@ -95,16 +135,18 @@ export function PanelButton({ label, name, open, onClick, stacked = false, class
 
 export const ColorDot = ({ color }) => <span className="sk-opt-dot" style={{ "--sw": color }} aria-hidden="true" />;
 
+const LAYER_ICONS = { back: "M12 5v10M8 11l4 4 4-4M6 19h12", backward: "M12 5v14M7 14l5 5 5-5", forward: "M12 19V5M7 10l5-5 5 5", front: "M12 19V9M8 13l4-4 4 4M6 5h12" };
 const LAYER_MOVES = [
   { value: "back", label: "Bottom", name: "Bottom: send to back" },
   { value: "backward", label: "Down", name: "Down: send backward" },
   { value: "forward", label: "Up", name: "Up: bring forward" },
   { value: "front", label: "Top", name: "Top: bring to front" },
 ];
+export const LayerStrip = ({ onMove }) => <Choices label="Layer order" options={LAYER_MOVES.map((move) => ({ ...move, glyph: <OptIcon d={LAYER_ICONS[move.value]} /> }))} onChange={onMove} />;
 export const LayerRow = ({ onMove }) => <PanelRow label="Layer"><Choices label="Layer order" options={LAYER_MOVES} onChange={onMove} /></PanelRow>;
 
 /** A slider that never takes the focus from the text editor when dragged; the arrow keys work once it has the focus. */
-export function OpacityRow({ value, onChange }) {
+export function OpacitySlider({ value, onChange }) {
   const ref = useRef(null);
   const clamp = (next) => Math.round(Math.min(100, Math.max(0, next)));
   const at = (event) => {
@@ -113,7 +155,7 @@ export function OpacityRow({ value, onChange }) {
     if (next !== value) onChange(next);
   };
   return (
-    <PanelRow label="Opacity">
+    <div className="sk-opt-opacity" title="Opacity">
       <div className="sk-opt-slider" ref={ref} role="slider" tabIndex={0} aria-label="Opacity" aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} aria-valuetext={`${value}%`}
         onMouseDown={(event) => event.preventDefault()}
         onPointerDown={(event) => { if (event.button !== 0) return; event.currentTarget.setPointerCapture(event.pointerId); at(event); }}
@@ -129,6 +171,7 @@ export function OpacityRow({ value, onChange }) {
         <span className="sk-opt-slider-fill" style={{ width: `${value}%` }} /><span className="sk-opt-slider-knob" style={{ left: `${value}%` }} />
       </div>
       <span className="sk-opt-value">{value}%</span>
-    </PanelRow>
+    </div>
   );
 }
+export const OpacityRow = (props) => <PanelRow label="Opacity"><OpacitySlider {...props} /></PanelRow>;

@@ -16,10 +16,14 @@ test("Sketchizi mounts its own contextual tool options dock in the canvas", () =
   assert.doesNotMatch(canvas, /<ContextualFormattingToolbar/);
 });
 
-test("the options bar shows the everyday choices and keeps the rest in one More panel", () => {
+test("every option is in the bar on wide screens; only narrow screens have a Details sheet", () => {
   assert.match(dock, /sketchizi-tool-options-dock/);
   assert.doesNotMatch(dock, /PropertiesPanel|properties-panel/);
-  const more = dock.slice(dock.indexOf("const moreRows = ("), dock.indexOf("align & arrange (2 or more"));
+  assert.doesNotMatch(dock, /label=\{compact \? "Details" : "More"\}/);
+  const inline = dock.slice(dock.indexOf("const inlineControls = !compact"), dock.indexOf("const detailRows = compact"));
+  for (const name of ["Fill style", "Line routing", "Start arrowhead", "Swap ends", "End arrowhead", "Sketchiness", "Round corners", "Pen pressure", "Filled", "Layer order"]) assert.ok(inline.includes(name), name);
+  assert.match(dock, /<OpacitySlider value=\{opacityValue\}/);
+  const more = dock.slice(dock.indexOf("const detailRows = compact"), dock.indexOf("align & arrange (2 or more"));
   for (const row of ["Fill style", "Corners", "Path", "Start", "End", "Direction", "Pressure", "Sketchiness"]) assert.ok(more.includes(`<PanelRow label="${row}">`), row);
   assert.match(more, /<OpacityRow/);
   for (const visible of ["{colorControls}", "{widthControls}", "{styleControls}"]) assert.ok(dock.includes(visible), visible);

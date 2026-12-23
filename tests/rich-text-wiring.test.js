@@ -33,7 +33,9 @@ test("every text control is present, everyday ones in the bar", () => {
   for (const label of ["Text color", "Font size", "Alignment", "Text presets", "Font", "Line height", "List type", "Text case", "Text wrap", "Strikethrough", "Reset formatting", "Convert to Markdown box", "Badge fill"]) assert.ok(textDock.includes(label), label);
   assert.match(textDock, /<LayerRow/);
   assert.match(textDock, /<OpacityRow/);
-  assert.match(textDock, /<>\{swatches\}<Separator \/>\{stepper\}<Separator \/>\{aligns\}<Separator \/>\{moreButton\}<\/>/);
+  assert.match(textDock, /<>\{swatches\}<Separator \/>\{stepper\}<Separator \/>\{aligns\}<Separator \/>\{inlineControls\}<\/>/);
+  assert.match(textDock, /const inlineControls = !compact/);
+  assert.match(textDock, /const details = compact/);
   assert.doesNotMatch(textDock, /aria-label="Bold"|aria-label="Code"/, "Bold and Code are shortcut / markdown only");
 });
 

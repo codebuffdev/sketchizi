@@ -135,7 +135,7 @@
   border: 1px solid var(--dd-line); border-radius: 16px; background: var(--dd-surface); box-shadow: var(--dd-shadow); transition: opacity .15s ease;
 }
 .sketchizi-tool-options-dock.is-collapsed { opacity: 0; pointer-events: none; }
-.sk-opt-bar { display: flex; align-items: center; gap: 4px; padding: 5px 8px; overflow: auto hidden; scrollbar-width: none; border-radius: inherit; }
+.sk-opt-bar { display: flex; align-items: center; gap: 2px; padding: 5px 8px; overflow: auto hidden; scrollbar-width: none; border-radius: inherit; }
 .sk-opt-bar::-webkit-scrollbar { display: none; }
 .sk-opt-bar > * { flex: 0 0 auto; }
 .sk-opt-sep { width: 1px; height: 24px; margin: 0 5px; background: var(--dd-line); }
@@ -145,13 +145,13 @@
 .app .sketchizi-tool-options-dock .sk-opt-choice {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 36px; padding: 0 12px; border-radius: 9px; white-space: nowrap; transition: background-color .12s;
 }
-.app .sketchizi-tool-options-dock .sk-opt-choice.has-glyph { min-width: 38px; padding: 0 5px; }
+.app .sketchizi-tool-options-dock .sk-opt-choice.has-glyph { min-width: 34px; padding: 0 5px; }
 .app .sketchizi-tool-options-dock :is(.sk-opt-choice, .sk-opt-open):hover:not(:disabled, .is-active, .is-open) { background: var(--dd-hover); }
 .app .sketchizi-tool-options-dock .sk-opt-choice.is-active,
 .app .sketchizi-tool-options-dock .sk-opt-open.is-open { background: var(--dd-tint); }
 
 .sk-opt-swatches { display: flex; align-items: center; }
-.app .sketchizi-tool-options-dock .sk-opt-swatch { position: relative; display: grid; place-items: center; flex: 0 0 34px; width: 34px; height: 36px; border-radius: 9px; cursor: pointer; }
+.app .sketchizi-tool-options-dock .sk-opt-swatch { position: relative; display: grid; place-items: center; flex: 0 0 31px; width: 31px; height: 36px; border-radius: 9px; cursor: pointer; }
 .app .sketchizi-tool-options-dock .sk-opt-swatch:hover { background: var(--dd-hover); }
 .app .sketchizi-tool-options-dock .sk-opt-swatch.is-active { box-shadow: inset 0 0 0 2px var(--dd-accent); }
 .sk-opt-dot { display: block; width: 22px; height: 22px; border-radius: 50%; background: var(--sw); box-shadow: inset 0 0 0 1px rgb(128 136 148 / 45%); }
@@ -169,7 +169,22 @@
   position: absolute; z-index: 1; right: 0; bottom: calc(100% + 10px); display: grid; gap: 8px; width: 440px; max-width: calc(100vw - 16px); max-height: calc(100dvh - 180px); padding: 14px 16px; overflow: hidden auto; overscroll-behavior: contain;
   border: 1px solid var(--dd-line); border-radius: 16px; background: var(--dd-surface); box-shadow: var(--dd-shadow); animation: sk-dd-in .12s ease-out;
 }
+.sk-opt-panel.is-anchored { right: auto; left: 0; width: max-content; }
 .sk-opt-panel.is-spectrum { width: 252px; }
+.sk-opt-panel.is-strip { padding: 5px; border-radius: 13px; }
+.sk-opt-panel.is-column .sk-opt-choices { flex-direction: column; }
+.app .sketchizi-tool-options-dock .is-column .sk-opt-choice { justify-content: flex-start; }
+/* a button that opens a strip carries the same corner mark as the tools with a menu */
+.sk-opt-menu { position: relative; }
+.sk-opt-menu::after { content: ""; position: absolute; right: 4px; bottom: 5px; border: solid transparent; border-width: 0 0 5px 5px; border-bottom-color: currentColor; opacity: .5; }
+.sk-opt-choice .is-flipped { transform: scaleX(-1); }
+.sk-opt-opacity { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; }
+.sk-opt-bar .sk-opt-opacity { width: 130px; }
+.sk-opt-bar .sk-opt-slider { margin-right: 11px; }
+.sk-opt-bar .sk-opt-slider-knob { top: 7px; width: 14px; height: 14px; margin-left: -7px; }
+.sk-opt-bar .sk-opt-value { flex-basis: 38px; font-size: 13px; }
+.sk-td-glyph { font-size: 16px; line-height: 1; }
+.app .sketchizi-tool-options-dock .sk-td-font.has-glyph { padding: 0 14px 0 9px; }
 .sk-opt-row { display: grid; grid-template-columns: 86px minmax(0, 1fr); align-items: center; }
 .sk-opt-row-label { color: var(--dd-muted); font-size: 13px; }
 .sk-opt-row-body { display: flex; align-items: center; min-width: 0; }

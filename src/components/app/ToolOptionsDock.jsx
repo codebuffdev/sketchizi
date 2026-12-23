@@ -28,7 +28,7 @@ import IconEditTrigger from "./IconEditTrigger.jsx";
 import TextContextDock from "./textDock/TextContextDock.jsx";
 import { registerHostFonts } from "../../features/canvas/richText/hostFonts.js";
 import { inertAttr } from "../../utils/inertAttribute.js";
-import { Choices, ColorDot, ICONS, LayerRow, LineSample, OpacityRow, OptIcon, OptionsPanel, PanelButton, PanelRow, Separator, keepFocus, useOptionsPanel } from "./optionsBar/optionsBarParts.jsx";
+import { Choices, ColorDot, ICONS, IconButton, LayerRow, LayerStrip, LineSample, MenuButton, OpacityRow, OpacitySlider, OptIcon, OptionsPanel, PanelButton, PanelRow, Separator, keepFocus, useOptionsPanel } from "./optionsBar/optionsBarParts.jsx";
 import { DockIcon } from "./primaryDockIcons.jsx";
 import { findChild, findSlot } from "./primaryDockModel.js";
 import { TOGGLE_TOOL_MENU_EVENT, useCompactOptions, useDockRow } from "./useDockLayout.js";
@@ -58,6 +58,14 @@ const LINE_GEOMETRIES = [
 ];
 const ROUGHNESS = [[0, "Clean"], [1, "Slight"], [2, "Rough"]];
 const ARROWHEADS = [["none", "None"], ["arrow", "Arrow"], ["bar", "Bar"], ["dot", "Dot"]];
+const FILL_ICONS = { solid: null, hachure: "M5 5h14v14H5zM5 12l7-7M5 19 19 5M12 19l7-7", "cross-hatch": "M5 5h14v14H5zM5 12l7-7M5 19 19 5M12 19l7-7M12 5l7 7M5 5l14 14M5 12l7 7", grid: "M5 5h14v14H5zM5 9.7h14M5 14.3h14M9.7 5v14M14.3 5v14" };
+const PATH_ICONS = { straight: "M5 19 19 5", curved: "M5 19C5 9 19 15 19 5", elbow: "M5 19v-7h14V5", "rounded-elbow": "M5 19v-3a4 4 0 0 1 4-4h6a4 4 0 0 0 4-4V5" };
+const HEAD_ICONS = { none: "M4 12h16", arrow: "M4 12h16M14 6l6 6-6 6", bar: "M4 12h16M20 6v12", dot: "M4 12h10M14 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0" };
+const SKETCH_ICONS = { 0: "M5 6.5h14v11H5z", 1: "M4.5 7C9 5.8 14 7.6 19.5 6.2c-.8 4 .7 7.5 0 11.3-5-.9-9.5 .7-15.2-.2C5.3 13.5 3.8 10.5 4.5 7z", 2: "M3 7.5 21 5.8M18.5 4.5l1 15M21 16.8 4 18.5M5.5 20 4.8 4.5M5 5.5l14 2M20 8l-2 10M19 18.5 6 16.5M7 18 6.5 7" };
+const OptGlyph = ({ d, flip = false }) => (d
+  ? <span className={flip ? "is-flipped" : undefined} style={{ display: "grid" }}><OptIcon d={d} /></span>
+  : <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="15" rx="1.5" fill="currentColor" /></svg>);
+const withIcons = (pairs, icons, flip = false) => pairs.map(([value, label]) => ({ value, label, glyph: <OptGlyph d={icons[value]} flip={flip} /> }));
 const toOptions = (pairs) => pairs.map(([value, label]) => ({ value, label }));
 
 // Multi-point lines / arrows keep every waypoint when the routing style changes;
@@ -786,19 +794,48 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const styleControls = <Choices label="Stroke style" value={strokeStyle} onChange={(value) => update({ strokeStyle: value })}
     options={LINE_STYLES.map(([value, label]) => ({ value, label, name: `${label} line`, glyph: <LineSample dash={value} length={compact ? 60 : 32} />, showLabel: compact }))} />;
 
-  /* ---------------------------------------------------------------- the More panel */
+  /* ---------------------------------------------------------------- the other options */
   // Picking a pattern for a shape without a fill would change nothing visible, so the pattern takes the stroke color.
   const setFillStyle = (value) => update(fillColor === "transparent" ? { fillStyle: value, backgroundColor: strokeColor } : { fillStyle: value });
   const setArrowhead = (key) => (value) => update({ [key]: value === "none" ? null : value });
-  const moreRows = (
+  const fillStyles = FILL_STYLES.filter(([value]) => isSelection || value !== "grid");
+  const shownFillStyle = fillColor === "transparent" ? null : fillStyle;
+  const setCorners = (round) => update({ roundness: round ? { type: 3 } : null });
+  const toggleHighlighterFill = (on) => update({ backgroundColor: !on ? "transparent" : fillColor === "transparent" ? "#ffffff" : fillColor });
+  const startHead = currentArrowhead("startArrowhead", "currentItemStartArrowhead", null) || "none";
+  const endHead = currentArrowhead("endArrowhead", "currentItemEndArrowhead", "arrow") || "none";
+
+  // Wide screens: every option sits in the bar as an icon. What belongs to the fill replaces what belongs to the stroke,
+  // so the bar keeps its length.
+  const inlineControls = !compact && !iconOnlySelection && (
     <>
-      {isShape && <PanelRow label="Fill style"><Choices label="Fill style" value={fillColor === "transparent" ? null : fillStyle} onChange={setFillStyle} options={toOptions(FILL_STYLES.filter(([value]) => isSelection || value !== "grid"))} /></PanelRow>}
-      {isHighlighter && <PanelRow label="Fill"><Choices label="Fill" value={fillColor === "transparent" ? "none" : "solid"} onChange={(value) => update({ backgroundColor: value === "none" ? "transparent" : fillColor === "transparent" ? "#ffffff" : fillColor })} options={[{ value: "none", label: "No fill" }, { value: "solid", label: "Filled" }]} /></PanelRow>}
-      {showCorners && <PanelRow label="Corners"><Choices label="Corners" value={activeRoundness ? "round" : "sharp"} onChange={(value) => update({ roundness: value === "round" ? { type: 3 } : null })} options={[{ value: "sharp", label: "Sharp" }, { value: "round", label: "Round" }]} /></PanelRow>}
+      {isShape && filling && <><Choices label="Fill style" value={shownFillStyle} onChange={setFillStyle} options={withIcons(fillStyles, FILL_ICONS)} /><Separator /></>}
+      {isHighlighter && <IconButton name="Filled" pressed={fillColor !== "transparent"} onClick={() => toggleHighlighterFill(fillColor === "transparent")}><OptIcon d={ICONS.filled} /></IconButton>}
+      {isLine && <><Choices label="Line routing" value={lineGeometry} onChange={updateLineGeometry} options={withIcons(LINE_GEOMETRIES, PATH_ICONS)} /><Separator /></>}
+      {type === "arrow" && <div className="sk-opt-choices" role="group" aria-label="Arrow ends">
+        <MenuButton name={`Start arrowhead: ${startHead}`} open={openId === "start"} onClick={() => togglePanel("start")}><OptGlyph d={HEAD_ICONS[startHead] || HEAD_ICONS.arrow} flip /></MenuButton>
+        <IconButton name="Swap ends: start and end arrowheads" onClick={swapArrowheadEnds}><OptIcon d={ICONS.swap} /></IconButton>
+        <MenuButton name={`End arrowhead: ${endHead}`} open={openId === "end"} onClick={() => togglePanel("end")}><OptGlyph d={HEAD_ICONS[endHead] || HEAD_ICONS.arrow} /></MenuButton>
+      </div>}
+      {type === "arrow" && <Separator />}
+      {(isShape || isLine) && <Choices label="Sketchiness" value={roughness} onChange={(value) => update({ roughness: Number(value) })} options={withIcons(ROUGHNESS, SKETCH_ICONS)} />}
+      {showCorners && <IconButton name="Round corners" pressed={activeRoundness} onClick={() => setCorners(!activeRoundness)}><OptIcon d={ICONS.roundCorners} /></IconButton>}
+      {isDraw && <IconButton name="Pen pressure" title="Pen pressure: thicker when you press harder" pressed={Boolean(pressure)} onClick={() => update({ pressure: !pressure })}><OptIcon d={ICONS.pressure} /></IconButton>}
+      {(isShape || isLine || isDraw || isHighlighter) && <Separator />}
+    </>
+  );
+  const layerButton = !compact && hasLayerTarget && <MenuButton name="Layer order" open={openId === "layer"} onClick={() => togglePanel("layer")}><OptIcon d={ICONS.layer} /></MenuButton>;
+
+  // Narrow screens: the same options as labelled rows of the Details sheet.
+  const detailRows = compact && (
+    <>
+      {isShape && <PanelRow label="Fill style"><Choices label="Fill style" value={shownFillStyle} onChange={setFillStyle} options={toOptions(fillStyles)} /></PanelRow>}
+      {isHighlighter && <PanelRow label="Fill"><Choices label="Fill" value={fillColor === "transparent" ? "none" : "solid"} onChange={(value) => toggleHighlighterFill(value === "solid")} options={[{ value: "none", label: "No fill" }, { value: "solid", label: "Filled" }]} /></PanelRow>}
+      {showCorners && <PanelRow label="Corners"><Choices label="Corners" value={activeRoundness ? "round" : "sharp"} onChange={(value) => setCorners(value === "round")} options={[{ value: "sharp", label: "Sharp" }, { value: "round", label: "Round" }]} /></PanelRow>}
       {isLine && <PanelRow label="Path"><Choices label="Line routing" value={lineGeometry} onChange={updateLineGeometry} options={toOptions(LINE_GEOMETRIES)} /></PanelRow>}
       {type === "arrow" && <>
-        <PanelRow label="Start"><Choices label="Start arrowhead" value={currentArrowhead("startArrowhead", "currentItemStartArrowhead", null)} onChange={setArrowhead("startArrowhead")} options={toOptions(ARROWHEADS)} /></PanelRow>
-        <PanelRow label="End"><Choices label="End arrowhead" value={currentArrowhead("endArrowhead", "currentItemEndArrowhead", "arrow")} onChange={setArrowhead("endArrowhead")} options={toOptions(ARROWHEADS)} /></PanelRow>
+        <PanelRow label="Start"><Choices label="Start arrowhead" value={startHead} onChange={setArrowhead("startArrowhead")} options={toOptions(ARROWHEADS)} /></PanelRow>
+        <PanelRow label="End"><Choices label="End arrowhead" value={endHead} onChange={setArrowhead("endArrowhead")} options={toOptions(ARROWHEADS)} /></PanelRow>
         <PanelRow label="Direction"><Choices label="Arrow direction" onChange={swapArrowheadEnds} options={[{ value: "swap", label: "Swap ends", name: "Swap ends: start and end arrowheads" }]} /></PanelRow>
       </>}
       {isDraw && <PanelRow label="Pressure"><Choices label="Pen pressure" value={pressure ? "on" : "off"} onChange={(value) => update({ pressure: value === "on" })} options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]} /></PanelRow>}
@@ -837,11 +874,15 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     width: ["Width", widthControls, "is-samples"],
     style: ["Line style", styleControls, "is-samples"],
     arrange: ["Align & Arrange", arrangeRows, ""],
-    more: ["More options", moreRows, ""],
+    more: ["More options", detailRows, ""],
+    // One small strip each, above its button; picking an end closes it.
+    start: ["Start arrowhead", <Choices label="Start arrowhead" value={startHead} onChange={(value) => { setArrowhead("startArrowhead")(value); closePanel(); }} options={withIcons(ARROWHEADS, HEAD_ICONS, true)} />, "is-strip"],
+    end: ["End arrowhead", <Choices label="End arrowhead" value={endHead} onChange={(value) => { setArrowhead("endArrowhead")(value); closePanel(); }} options={withIcons(ARROWHEADS, HEAD_ICONS)} />, "is-strip"],
+    layer: ["Layer order", <LayerStrip onMove={moveLayers} />, "is-strip"],
   };
   const [panelLabel, panelContent, panelClass] = PANELS[openId] || [];
-  const moreButton = (
-    <PanelButton label={compact ? "Details" : "More"} name="More options" open={openId === "more"} stacked={compact} onClick={() => togglePanel("more")}><OptIcon d={ICONS.sliders} /></PanelButton>
+  const detailsButton = (
+    <PanelButton label="Details" name="More options" open={openId === "more"} stacked onClick={() => togglePanel("more")}><OptIcon d={ICONS.sliders} /></PanelButton>
   );
 
   return (
@@ -869,7 +910,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
         />
       ) : <>
         {/* The panel sits outside the bar: the bar may scroll sideways, and would clip it. */}
-        {openId && panelContent && <OptionsPanel label={panelLabel} className={panelClass}>{panelContent}</OptionsPanel>}
+        {openId && panelContent && <OptionsPanel label={panelLabel} className={panelClass} anchored={!compact}>{panelContent}</OptionsPanel>}
         <div className="sk-opt-bar">
         {compact ? <>
           {kindButton}
@@ -879,15 +920,17 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
           {!iconOnlySelection && showStrokeWidth && <PanelButton label="Width" name={`Width: ${strokeWidth}px`} open={openId === "width"} stacked onClick={() => togglePanel("width")}><LineSample width={strokeWidth} length={30} /></PanelButton>}
           {!iconOnlySelection && showStrokeStyle && <PanelButton label="Style" name={`Line style: ${strokeStyle}`} open={openId === "style"} stacked onClick={() => togglePanel("style")}><LineSample dash={strokeStyle} length={30} /></PanelButton>}
           {arrangeButton}
-          {moreButton}
+          {detailsButton}
         </> : <>
           {!iconOnlySelection && <>
             {colorControls}<Separator />
-            {showStrokeWidth && <>{widthControls}<Separator /></>}
-            {showStrokeStyle && <>{styleControls}<Separator /></>}
+            {showStrokeWidth && !(isShape && filling) && <>{widthControls}<Separator /></>}
+            {showStrokeStyle && !(isShape && filling) && <>{styleControls}<Separator /></>}
           </>}
+          {inlineControls}
+          <OpacitySlider value={opacityValue} onChange={(value) => update({ opacity: value })} />
+          {layerButton}
           {arrangeButton}
-          {moreButton}
         </>}
         </div>
       </>}

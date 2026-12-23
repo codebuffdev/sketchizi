@@ -116,7 +116,10 @@ test("Markdown the author typed is not escaped", () => {
 
 /* ------------------------------------------------------------------ wiring */
 
-test("case, wrap and Markdown conversion are in the More panel", () => {
+test("case, wrap and Markdown conversion are in the bar, and in the Details sheet on narrow screens", () => {
+  assert.match(textDock, /name="Text case"/);
+  assert.match(textDock, /name="Fixed width"[^\n]*pressed=\{textWrap === "fixed"\}/);
+  assert.match(textDock, /canConvertToMarkdown && <IconButton name="Convert to Markdown box"/);
   assert.match(textDock, /label="Text case" disabled=\{!target\} onChange=\{setCase\}/);
   assert.match(textDock, /label="Text wrap" value=\{textWrap\} onChange=\{onTextWrap\}/);
   assert.match(textDock, /aria-label="Convert to Markdown box"[^\n]*disabled=\{!canConvertToMarkdown\}[^\n]*onClick=\{convertToMarkdownBox\}/);
