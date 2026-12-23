@@ -266,3 +266,9 @@
   .sketchizi-tool-sidebar-child-rail, .sk-opt-panel { animation: none; }
   .sketchizi-tool-options-dock { transition: none; }
 }
+
+/* Under any open dialog, like every other control, instead of shining through on top of its backdrop. (The editor's
+   own colour picker is marked as a dialog too, and stays in the page while hidden.) */
+:root:has([aria-modal="true"]:not(.color-picker-container)) { --sk-dock-layer: 30; } /* the options dock and "Scroll back to content" */
+:root:has([aria-modal="true"]:not(.color-picker-container)) .sketchizi-tool-sidebar { z-index: 30 !important; }
+:root:has([aria-modal="true"]:not(.color-picker-container)) .sk-shape-measurements { visibility: hidden; }

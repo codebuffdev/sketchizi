@@ -859,7 +859,7 @@ export default function SketchiziCanvas({
         dock.style.setProperty("right", "auto", "important");
         dock.style.setProperty("bottom", "auto", "important");
         dock.style.setProperty("transform", "none", "important");
-        dock.style.setProperty("z-index", "10030", "important");
+        dock.style.setProperty("z-index", "var(--sk-dock-layer, 10030)", "important"); // lowered under open dialogs, drawing-dock.css
         dock.style.setProperty("max-width", `calc(${maxWidth}px)`, "important");
       });
     };
@@ -967,7 +967,7 @@ export default function SketchiziCanvas({
       button.style.setProperty("top", `${position.top}px`, "important");
       button.style.setProperty("right", "auto", "important");
       button.style.setProperty("bottom", "auto", "important");
-      button.style.setProperty("z-index", "10040", "important");
+      button.style.setProperty("z-index", "var(--sk-dock-layer, 10040)", "important");
     };
     const suppressNativeScrollBackTooltip = () => {
       document.querySelectorAll('[role="tooltip"]').forEach((tooltip) => {
