@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculateVerticalSpacing, formatGapLabel } from "../src/features/canvas/verticalSpacing.js";
+import { readFileSync } from "node:fs";
+import { calculateVerticalSpacing, formatGapLabel, hasVisibleGap } from "../src/features/canvas/verticalSpacing.js";
 
 const t = (id, x, y, w = 100, h = 20, extra = {}) => ({ id, type: "text", x, y, width: w, height: h, ...extra });
 
@@ -46,4 +47,30 @@ test("guideX is midpoint of horizontal overlap; label format", () => {
   assert.equal(r.guideX, 70);
   assert.equal(formatGapLabel(19.6), "20");
   assert.equal(formatGapLabel(42), "42px");
+});
+
+test("arrows, lines and strokes are never measured: they touch what they join", () => {
+  for (const type of ["arrow", "line", "freedraw"]) {
+    const els = [t("a", 0, 0), { ...t("link", 50, 20, 0, 60), type }, t("c", 0, 80)];
+    const r = calculateVerticalSpacing(els, "c", { snap: false });
+    assert.equal(r.gap, 60, type);
+    assert.equal(r.isEqualSpacing, false);
+    assert.equal(calculateVerticalSpacing(els, "link"), null);
+  }
+});
+
+test("a gap of 0 gets no badge", () => {
+  assert.equal(hasVisibleGap(0), false);
+  assert.equal(hasVisibleGap(0.3), false);
+  assert.equal(hasVisibleGap(null), false);
+  assert.equal(hasVisibleGap(1), true);
+});
+
+test("only a real move snaps, against what is on screen, and the badge follows the canvas", () => {
+  const guides = readFileSync(new URL("../src/components/app/AlignmentGuides.jsx", import.meta.url), "utf8");
+  assert.match(guides, /if \(appState\.selectedElementsAreBeingDragged\) moved = true;/);
+  assert.match(guides, /if \(dragging && moved\) \{/);
+  assert.match(guides, /if \(apply && result\.snapped\)/);
+  assert.match(guides, /sceneElements \|\| elementsNearViewport\(/);
+  assert.match(guides, /onChange\?\.\(scheduleUpdate\)/);
 });

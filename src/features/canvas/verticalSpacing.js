@@ -18,9 +18,14 @@ export function boxOf(element) {
   return { left, top, right: left + width, bottom: top + height, width, height };
 }
 
+// Connectors and strokes are not stacked content: an arrow touches both things it joins, so it only ever measured 0
+// (and its x / y is its first point, not its top-left corner). A frame moves with everything in it.
+const NOT_STACKED = new Set(["arrow", "line", "freedraw", "frame", "magicframe"]);
+
 /** Visible, unlocked, freely positioned elements (bound text follows its container). */
 export function isSpacingCandidate(element) {
   return Boolean(element) && !element.isDeleted && !element.deleted && !element.locked &&
+    !NOT_STACKED.has(element.type) &&
     !(element.type === "text" && element.containerId) &&
     finite(element.x) && finite(element.y);
 }
@@ -100,5 +105,8 @@ export function calculateVerticalSpacing(elements, activeId, { zoom = 1, snap = 
     active, leftGuide,
   };
 }
+
+/** Things that touch have no gap to show. */
+export const hasVisibleGap = (gap) => gap != null && Math.round(gap) > 0;
 
 export const formatGapLabel = (gap) => (gap < 20 ? `${Math.round(gap)}` : `${Math.round(gap)}px`);

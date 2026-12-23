@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  calculateVerticalSpacing, formatGapLabel, SPACING_COLOR, EQUAL_SPACING_COLOR, TICK_HALF, KEYBOARD_GUIDE_MS,
+  calculateVerticalSpacing, formatGapLabel, hasVisibleGap, SPACING_COLOR, EQUAL_SPACING_COLOR, TICK_HALF, KEYBOARD_GUIDE_MS,
 } from "../../features/canvas/verticalSpacing.js";
 import {
   calculateAlignmentGuides, calculateEqualSpacingGuides, calculateTextBaselineGuides, selectDisplayGuides, getGuideRenderAxis, sceneToCanvasPixel,
@@ -48,6 +48,8 @@ export default function AlignmentGuides({ canvasRootRef, apiRef, canEdit, viewMo
     let activePointerId = null;
     let frame = 0;
     let lastPointer = null;
+    let moved = false;          // this press really moved the selection (not a click, resize or rotate)
+    let stopWatching = null;    // unsubscribes from the scene while dragging
 
     const hidePlacement = () => setPlacement((current) => (current && current.visible ? { ...current, visible: false } : current));
 
@@ -91,6 +93,9 @@ export default function AlignmentGuides({ canvasRootRef, apiRef, canEdit, viewMo
       dragging = false;
       activePointerId = null;
       lastPointer = null;
+      moved = false;
+      stopWatching?.();
+      stopWatching = null;
       if (frame) cancelAnimationFrame(frame);
       frame = 0;
       setGuides(EMPTY_GUIDES);
@@ -99,26 +104,30 @@ export default function AlignmentGuides({ canvasRootRef, apiRef, canEdit, viewMo
       setSpacing(null);
     };
 
-    // Measure (and optionally snap) the single active element. Returns the
-    // spacing result, or null when there is nothing to measure.
-    const measureSpacing = ({ snap, showGuides, sceneElements = null }) => {
+    // Measure the single active element and, with `apply`, move it to the snapped place. While dragging nothing is
+    // written: the ruler shows where the element will settle on release. Returns null when there is nothing to measure.
+    const measureSpacing = ({ snap, apply = false, showGuides, sceneElements = null }) => {
       const api = apiRef?.current;
       if (!api) return null;
       const appState = api.getAppState?.() || {};
       const selected = Object.entries(appState.selectedElementIds || {}).filter(([, on]) => on).map(([id]) => id);
       if (selected.length !== 1) { if (showGuides) setSpacing(null); return null; }
       const zoom = Math.max(0.1, Number(appState.zoom?.value ?? appState.zoom) || 1);
-      const elements = sceneElements || api.getSceneElements?.() || [];
+      // Only what is on (or near) screen: aligning to something out of sight looks like a random jump.
+      const elements = sceneElements || elementsNearViewport(api.getSceneElements?.() || [], appState, new Set(selected));
       const result = calculateVerticalSpacing(elements, selected[0], { zoom, snap: snap && !altHeld });
       if (!result) { if (showGuides) setSpacing(null); return null; }
-      if (result.snapped) {
+      if (apply && result.snapped) {
         const target = elements.find((el) => el.id === selected[0]);
+        const dx = result.x - target.x;
+        const dy = result.y - target.y;
         // Write back the full scene including deleted elements: replacing it with only the live ones would
         // silently discard their tombstones (undo, collaboration and file merge rely on them).
         const fullScene = api.getSceneElementsIncludingDeleted?.() || elements;
         api.updateScene?.({
-          elements: fullScene.map((el) => (el.id === target.id
-            ? { ...el, x: result.x, y: result.y, version: (el.version || 0) + 1, versionNonce: Math.floor(Math.random() * 2 ** 31), updated: Date.now() }
+          // A label inside the element moves with it.
+          elements: fullScene.map((el) => (el.id === target.id || (el.type === "text" && el.containerId === target.id)
+            ? { ...el, x: el.x + dx, y: el.y + dy, version: (el.version || 0) + 1, versionNonce: Math.floor(Math.random() * 2 ** 31), updated: Date.now() }
             : el)),
         });
       }
@@ -158,7 +167,8 @@ export default function AlignmentGuides({ canvasRootRef, apiRef, canEdit, viewMo
       const viewportRect = viewport.getBoundingClientRect();
       const nextOverlay = { left: viewportRect.left - rootRect.left, top: viewportRect.top - rootRect.top, width: viewportRect.width, height: viewportRect.height };
       setOverlay((current) => (sameOverlay(current, nextOverlay) ? current : nextOverlay));
-      measureSpacing({ snap: true, showGuides: true, sceneElements: elements });
+      if (appState.selectedElementsAreBeingDragged) moved = true;
+      if (moved) measureSpacing({ snap: true, showGuides: true, sceneElements: elements });
       const tolerance = 9 / zoom;
       const found = [
         ...calculateAlignmentGuides(elements, selectedIds, tolerance),
@@ -243,6 +253,10 @@ export default function AlignmentGuides({ canvasRootRef, apiRef, canEdit, viewMo
       dragging = true;
       activePointerId = event.pointerId;
       lastPointer = { x: event.clientX, y: event.clientY };
+      // Measure after the canvas has moved the element. Pointer events arrive before that, so guides driven by them
+      // showed the previous position and stayed wrong when the pointer stopped.
+      stopWatching?.();
+      stopWatching = apiRef?.current?.onChange?.(scheduleUpdate) || null;
       scheduleUpdate();
     };
     const onPointerMove = (event) => {
@@ -266,11 +280,11 @@ export default function AlignmentGuides({ canvasRootRef, apiRef, canEdit, viewMo
         hover = null;
       }
       if (event.pointerId === activePointerId) {
-        if (dragging) {
+        if (dragging && moved) {
           // Excalidraw may write its raw drop position after our last frame;
           // re-apply the snap once it has settled, then drop every guide now.
-          measureSpacing({ snap: true, showGuides: false });
-          setTimeout(() => measureSpacing({ snap: true, showGuides: false }), 0);
+          measureSpacing({ snap: true, apply: true, showGuides: false });
+          setTimeout(() => measureSpacing({ snap: true, apply: true, showGuides: false }), 0);
         }
         clear();
       }
@@ -397,8 +411,8 @@ function SpacingOverlay({ spacing, overlay }) {
           <line data-guide-kind="left-edge" x1={leftGuide.x} x2={leftGuide.x} y1={leftGuide.y1 - 12 / zoom} y2={leftGuide.y2 + 12 / zoom}
             stroke={SPACING_COLOR} strokeWidth={sw} strokeDasharray={`${5 / zoom} ${4 / zoom}`} />
         )}
-        {prev && guideX != null && gap != null && ruler(guideX, prev.bottom, active.top, gap, "primary")}
-        {isEqualSpacing && prevPrev && prev && referenceGap != null && ruler(
+        {prev && guideX != null && hasVisibleGap(gap) && ruler(guideX, prev.bottom, active.top, gap, "primary")}
+        {isEqualSpacing && prevPrev && prev && hasVisibleGap(referenceGap) && ruler(
           (Math.max(prevPrev.left, prev.left) + Math.min(prevPrev.right, prev.right)) / 2,
           prevPrev.bottom, prev.top, referenceGap, "reference",
         )}
