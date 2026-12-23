@@ -256,33 +256,19 @@
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tab-item > .canvas-tab-close:hover { background: var(--wco-press) !important; color: var(--wco-text); }
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tab-item > .canvas-tab-cluster-divider { display: none !important; }
 
-  /* secondary actions of the selected tab (history, download, rename, options, pin …): not shown at rest so the tab
-     stays as compact as the design, revealed on hover / keyboard focus / while one of their menus is open.
-     They sit after the close button, so the tab grows to the right and the × never moves under the pointer. */
+  /* Only the name, close, the pin and the options chevron show, so the tab is the same size at rest and on hover. */
   /* (the repeated .canvas-tabs-bar out-ranks the legacy !important rule that forces these actions on for the active tab) */
-  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item > :not(.canvas-tab, .canvas-tab-close, .canvas-tab-context-menu, .canvas-tab-pin.is-pinned) {
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item > :not(.canvas-tab, .canvas-tab-close, .canvas-tab-context-menu, .canvas-tab-inline-rename, .canvas-tab-pin.is-pinned) {
     display: none !important; order: 2;
   }
-  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active:is(:hover, :has(:focus-visible), :has([aria-expanded="true"]), :has(.canvas-tab-download-menu)) { max-width: 360px; }
-  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active:is(:hover, :has(:focus-visible), :has([aria-expanded="true"]), :has(.canvas-tab-download-menu)) > :not(.canvas-tab, .canvas-tab-close, .canvas-tab-context-menu, .canvas-tab-cluster-divider) {
-    display: inline-flex !important;
-  }
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item > .canvas-tab-pin.is-pinned { order: 2; display: inline-grid !important; }
-  /* Save-to-cloud (and the options chevron) stay visible on the selected tab at rest. Revealing them only on hover made the
-     tab grow and shift under the pointer. They sit after the close button, so the × never moves either. */
+  /* the options chevron sits after the close button, so the × never moves */
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active > .canvas-tab-inline-tools {
     display: inline-flex !important; order: 2; align-items: center; margin: 0 4px 0 0;
   }
-  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tab-item :is(.canvas-tab-inline-badge, .canvas-tab-download, .canvas-tab-inline-rename, .canvas-tab-menu-trigger, .canvas-tab-pin),
-  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tab-item :is(.canvas-version-btn, .canvas-tab-download-button, .desktop-app-document-rename) {
-    min-width: 0 !important; min-height: 0 !important;
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tab-item :is(.canvas-tab-menu-trigger, .canvas-tab-pin) {
+    min-width: 0 !important; min-height: 0 !important; width: 24px !important; height: 24px !important;
   }
-  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tab-item :is(.canvas-version-btn, .canvas-tab-download-button, .desktop-app-document-rename, .canvas-tab-menu-trigger, .canvas-tab-pin) {
-    width: 24px !important; height: 24px !important;
-  }
-  /* while renaming, the name field must stay visible and usable even though the pencil is hidden */
-  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tab-item.is-active > .canvas-tab-inline-rename:has(input) { display: inline-flex !important; }
-
   /* the + button, nav arrows, overflow count */
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tabs-bar :is(.canvas-tabs-add, .canvas-tabs-closed-trigger, .canvas-tabs-overflow-trigger, .canvas-tabs-nav-button) {
     height: 28px !important; min-height: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; border-radius: 7px !important;
@@ -516,7 +502,6 @@
     box-shadow: inset 0 -1.5px 0 var(--wco-tab-accent), 0 2px 12px rgba(128, 128, 128, 0.18) !important;
   }
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.is-active > .canvas-tab { padding-inline: 16px 4px !important; gap: 10px; }
-  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.is-active:is(:hover, :has(:focus-visible), :has([aria-expanded="true"]), :has(.canvas-tab-download-menu)) { max-width: 380px; }
 
   /* ── left: Workspace / Personal / Drafts ▾   [6 Open ▾]  │ ‹ › ─────────────────────────────────────────────────── */
   html:root body .app.canvas-first-header .titlebar-nav {

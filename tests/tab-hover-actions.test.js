@@ -7,8 +7,8 @@ const tabs = read("src/components/app/CanvasTabs.jsx");
 const css = read("src/styles/canvas-tabs-graphite.css");
 const app = read("src/App.jsx");
 
-test("the pin button is only rendered on the active tab or an already pinned tab", () => {
-  assert.match(tabs, /onTogglePin && !tab\.isTodoTab && \(activeId === tab\.id \|\| pinned\) &&/);
+test("the pin button is only rendered on an already pinned tab", () => {
+  assert.match(tabs, /onTogglePin && !tab\.isTodoTab && pinned && \(/);
 });
 
 test("pin is still reachable from the right-click menu", () => {

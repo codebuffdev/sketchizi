@@ -67,11 +67,13 @@ try {
  await page.getByRole('button',{name:'Canvas options'}).click();
  const documentMenu = page.getByRole('dialog',{name:'Canvas options'});
  await documentMenu.waitFor({state:'visible'});
- for (const action of ['Save locally','Save to Saved Files','Save to file','Download recovery backup','Export studio']) {
+ for (const action of ['Save locally','Save to Saved Files','Save to file','Download recovery backup','Export studio','Rename canvas','Pin tab','Version History','Download canvas','Download as PNG','Download as SVG']) {
   assert.equal(await documentMenu.getByRole('button',{name:new RegExp(action,'i')}).count(),1,action+' must be discoverable in the canvas menu');
  }
  assert(await documentMenu.getByRole('region',{name:'Save and sync'}).getByRole('button').count()===2,'Save actions must be grouped under a named section');
- assert(await documentMenu.getByRole('region',{name:'Download and export'}).getByRole('button').count()===3,'Download and export actions must be grouped under a named section');
+ assert(await documentMenu.getByRole('region',{name:'This tab'}).getByRole('button').count()===3,'Rename, pin and version history must be grouped under a named section');
+ // Save to file, Download (with its PNG and SVG buttons), Recovery backup, Export studio
+ assert(await documentMenu.getByRole('region',{name:'Download and export'}).getByRole('button').count()===6,'Download and export actions must be grouped under a named section');
  assert(await documentMenu.getByText(/this browser only|Browser draft/).count()===1,'The menu must say the canvas is kept in this browser');
  await page.getByRole('button',{name:'Canvas options'}).click();
  await documentMenu.waitFor({state:'detached'});
@@ -153,7 +155,8 @@ try {
  await bookTitleInput.press('Enter');
  await page.waitForFunction(() => document.querySelector('.canvas-tab.is-active .canvas-tab-name')?.textContent.trim() === 'System Design Notes');
  // Renaming from the top tab must flow back into the eyebrow input as well.
- await page.locator('.canvas-tab.is-active').hover(); // the tab's actions float under it on hover
+ await page.locator('.canvas-tab.is-active').hover();
+ await page.getByRole('button', { name: 'Canvas options', exact: true }).click();
  await page.getByRole('button', { name: 'Rename canvas' }).click();
  const topTabNameInput = page.getByRole('textbox', { name: 'Canvas name' });
  await topTabNameInput.fill('Page 1');

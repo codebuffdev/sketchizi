@@ -182,17 +182,15 @@ test("collapsed dock is not slid sideways by the legacy .is-hidden translate", (
   assert.match(rail, /translate:\s*none\s*!important/);
 });
 
-test("timestamp lives inside the active tab, not the top-right row", () => {
+test("timestamp and history belong to the active tab, not the top-right row", () => {
   const rowStart = header.indexOf('desktop-app-top-controls"');
   assert.ok(rowStart > 0);
   assert.doesNotMatch(header.slice(rowStart), /<CanvasStartDate/);
-  assert.match(header, /activeBadge=\{[^}]*<CanvasStartDate variant="tab"/);
+  assert.match(header, /activeHistory=\{[^}]*<CanvasStartDate variant="tab"/);
   const tabs = read("../src/components/app/CanvasTabs.jsx");
-  assert.match(tabs, /activeId === tab\.id && !tab\.isTodoTab && activeBadge/);
-  assert.match(startDate, /event\.stopPropagation\(\);\s*togglePopover\(\)/);
+  assert.match(tabs, /activeId === tab\.id && !tab\.isTodoTab && activeHistory/);
+  assert.match(startDate, /openerRef\.current = togglePopover;/);
   assert.match(startDate, /createPortal\(popover, appRoot\)/);
-  const badgeCss = read("../src/components/app/CanvasStartDate.css");
-  // The tab badge is now a 24px Version History icon, compact enough to stay visible on phones.
-  assert.doesNotMatch(badgeCss, /@media \(max-width: 639px\)\s*\{\s*\.canvas-tab-inline-badge\s*\{\s*display:\s*none/);
-  assert.match(badgeCss, /\.canvas-version-btn\s*\{[^}]*width:\s*24px;[^}]*height:\s*24px/s);
+  // The row is in the tab menu at every width, phones included.
+  assert.match(header, /<VersionHistoryRow \{\.\.\.historyProps\}/);
 });

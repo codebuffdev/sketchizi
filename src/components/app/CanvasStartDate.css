@@ -225,72 +225,11 @@
 .canvas-activity-delta.is-remove { background: rgba(220, 38, 38, .10); color: #B91C1C; }
 .app.theme-dark .canvas-activity-delta.is-remove { background: rgba(248, 113, 113, .14); color: #FCA5A5; }
 
-/* ---------- Tab variant: Version History icon inside the active canvas tab ---------- */
-.canvas-tab-inline-badge { display: inline-flex; flex: 0 0 auto; align-items: center; min-width: 0; margin-left: 2px; }
-.app .canvas-start-date-wrap.canvas-start-date-wrap--tab { z-index: auto; height: auto; }
+/* ---------- Tab variant: opened from the tab menu's "Version history" row ---------- */
+/* On that row: the canvas changed since its history was last opened. */
+.canvas-version-dot { flex: 0 0 6px; width: 6px; height: 6px; border-radius: 999px; background: var(--accent-primary); }
 
-/* 24x24 rounded-md button; palette matches the neighbouring rename / pin / close icons. */
-.canvas-version-btn {
-  position: relative;
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: #64748b;
-  cursor: pointer;
-  transition: color .14s ease, background-color .14s ease;
-}
-.canvas-version-btn:hover, .canvas-version-btn[aria-expanded="true"] { color: #1e293b; background: rgb(241 245 249 / 80%); }
-.canvas-version-btn:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 1px; }
-.canvas-version-icon { display: block; flex: 0 0 15px; width: 15px; height: 15px; fill: none; stroke: currentColor; pointer-events: none; }
-.app.theme-dark .canvas-version-btn { color: #94a3b8; }
-.app.theme-dark .canvas-version-btn:hover, .app.theme-dark .canvas-version-btn[aria-expanded="true"] { color: #e2e8f0; background: rgb(30 41 59 / 70%); }
-
-/* 6px Steel Mist status dot, top-right of the icon; hidden until there is something unviewed. */
-.canvas-version-dot {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--accent-primary);
-  box-shadow: 0 0 0 2px #fff;
-  opacity: 0;
-  transform: scale(.4);
-  transition: opacity .15s ease, transform .15s ease;
-  pointer-events: none;
-}
-.canvas-version-dot.is-active { opacity: 1; transform: scale(1); }
-.app.theme-dark .canvas-version-dot { box-shadow: 0 0 0 2px #0f172a; }
-@media (prefers-reduced-motion: reduce) { .canvas-version-dot { transition: none; } }
-
-/* Hover tooltip (portalled; top/left set inline, centred under the icon). */
-.canvas-version-tooltip {
-  position: fixed;
-  z-index: 10080;
-  transform: translateX(-50%);
-  max-width: calc(100vw - 16px);
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: #0f172a;
-  color: #f8fafc;
-  font-size: 11px;
-  line-height: 14px;
-  font-weight: 500;
-  white-space: nowrap;
-  pointer-events: none;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, .25);
-}
-.app.theme-dark .canvas-version-tooltip { background: #e2e8f0; color: #0f172a; }
-
-/* Popover: one unified accordion, anchored under the icon (top/left set inline). */
+/* Popover: one unified accordion, anchored under the tab (top/left set inline). */
 .app .canvas-start-date-popover.canvas-start-date-popover--tab {
   position: fixed;
   right: auto;

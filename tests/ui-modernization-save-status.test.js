@@ -90,8 +90,8 @@ test("canvas menu groups save, cloud, download and backup actions, one line each
   assert.match(tabStyles, /\.canvas-tabs-action-state\.is-saved/);
 });
 
-test("canvas rename control is rendered beside the active tab name, outside its options menu", () => {
-  assert.match(tabs, /activeId === tab\.id && activeRenameAction && <span className="canvas-tab-inline-rename">/);
-  assert.match(header, /className="desktop-app-document-rename"/);
-  assert.match(tabStyles, /\.canvas-tab-inline-rename/);
+test("rename is in the tab's options menu and edits the name in place, on the tab", () => {
+  assert.match(tabs, /activeId === tab\.id && !tab\.isTodoTab && activeRenameField && <span className="canvas-tab-inline-rename">/);
+  assert.match(header, /onClick=\{\(\) => \{ close\(\); startDocumentRename\(activeCanvasTabName\); \}\} aria-label="Rename canvas"/);
+  assert.match(header, /activeRenameField=\{activeTabRenameField\}/);
 });

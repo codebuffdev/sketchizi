@@ -33,7 +33,7 @@ test("picking a day keeps the popover open and the history renders as a day-grou
 
 test("dismissal on outside pointerdown and Escape is preserved", () => {
   assert.match(jsx, /addEventListener\("pointerdown", closeOutside, true\)/);
-  assert.match(jsx, /event\.key !== "Escape"/);
+  assert.match(jsx, /closeOnEscape\(\(\) => \{\s*setOpen\(false\);/);
 });
 
 test("themes use the specified surfaces, text, muted and active colours", () => {

@@ -7,6 +7,7 @@ import { countLiveElements, describeClosedAt } from "../../features/workspace/cl
 import { HOVER_EXIT_ANIMATION_MS, buildTabPreview, computePreviewPosition, createHoverIntent } from "../../features/workspace/tabHoverPreview.js";
 import WorkspaceModeIcon from "../../features/workspace/WorkspaceModeIcon.jsx";
 import { neighborTabId } from "../../features/workspace/tabNeighbor.js";
+import { closeOnEscape as registerEscape } from "../../features/hud/popoverEscape.js";
 import { MAX_PINNED_TABS, PIN_LIMIT_MESSAGE } from "../../features/workspace/tabPinning.js";
 import { MAX_VISIBLE_TABS, MAX_VISIBLE_TABS_WIDE, TAB_ID_ATTRIBUTE, commitCanvasTextEditor, createTabPress, isPassiveBackdrop, tabIdAtPoint, visibleTabLimit } from "../../features/workspace/tabPointerGesture.js";
 
@@ -185,7 +186,7 @@ function TabSwitcherHud({ tabs, activeId }) {
   );
 }
 
-export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCreate, onClose, onReorder, onTogglePin, switcher = null, onRename, closedTabs = [], onReopenClosedTab, onDeleteClosedTab, onClearClosedTabs, activeMenu = null, activeBadge = null, activeRenameAction = null, activeDownloadAction = null, activeNotionAction = null, activeQuickSaveAction = null, activeStorageAction = null, activeStatusClass = "is-saved", activeStatusLabel = "Saved", disabled = false, showAddButton = true, previewWorkspaceName = "", previewStorageLabel = "Cloud", aiPanelOpen = false }) {
+export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCreate, onClose, onReorder, onTogglePin, switcher = null, onRename, closedTabs = [], onReopenClosedTab, onDeleteClosedTab, onClearClosedTabs, activeMenu = null, activeHistory = null, activeRenameField = null, activeStatusClass = "is-saved", activeStatusLabel = "Saved", disabled = false, showAddButton = true, previewWorkspaceName = "", previewStorageLabel = "Cloud", aiPanelOpen = false }) {
   // Saved "Frames N" tabs read as "Storyboard N"; stored ids, type and mode are untouched.
   const tabs = useMemo(() => (storedTabs || []).map((tab) => { const name = getTabLabel(tab); return name === tab.name ? tab : { ...tab, name }; }), [storedTabs]);
   const [overflowOpen, setOverflowOpen] = useState(false);
@@ -220,25 +221,6 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
   const tabMenuRef = useRef(null);
   const rootRef = useRef(null);
   const createMenuRef = useRef(null);
-  // The active tab's floating control strip hangs leftwards from the tab, so under the first tabs it (and the rename
-  // box centred on it) would leave the screen. Measure after every render and on size changes, then nudge it back.
-  useLayoutEffect(() => {
-    const strip = rootRef.current?.querySelector(".canvas-tab-item.is-active > .canvas-tab-actions");
-    if (!strip) return undefined;
-    const keepOnScreen = () => {
-      const input = strip.querySelector(".canvas-tab-rename-input");
-      const lefts = [strip, input].filter(Boolean).map((node) => node.getBoundingClientRect()).filter((rect) => rect.width).map((rect) => rect.left);
-      if (!lefts.length) return;
-      const current = parseFloat(strip.style.getPropertyValue("--canvas-tab-strip-shift")) || 0;
-      const next = Math.max(0, Math.ceil(8 - (Math.min(...lefts) - current)));
-      if (next !== current) strip.style.setProperty("--canvas-tab-strip-shift", `${next}px`);
-    };
-    keepOnScreen();
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(keepOnScreen);
-    observer?.observe(strip);
-    window.addEventListener("resize", keepOnScreen);
-    return () => { observer?.disconnect(); window.removeEventListener("resize", keepOnScreen); };
-  });
   const createTriggerRef = useRef(null);
   const overflowTriggerRef = useRef(null);
   const overflowMenuRef = useRef(null);
@@ -557,14 +539,11 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
     const closeOnOutsideInteraction = (event) => {
       if (!rootRef.current?.contains(event.target)) setActiveMenuOpen(false);
     };
-    const closeOnEscape = (event) => {
-      if (event.key === "Escape") setActiveMenuOpen(false);
-    };
+    const releaseEscape = registerEscape(() => setActiveMenuOpen(false)); // wherever the focus is
     document.addEventListener("pointerdown", closeOnOutsideInteraction, true);
-    document.addEventListener("keydown", closeOnEscape, true);
     return () => {
       document.removeEventListener("pointerdown", closeOnOutsideInteraction, true);
-      document.removeEventListener("keydown", closeOnEscape, true);
+      releaseEscape();
     };
   }, [activeMenuOpen]);
 
@@ -612,7 +591,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
   const renderTab = (tab) => {
     const pinned = isPinnedTab(tab);
     const pinBlocked = !pinned && atPinLimit;
-    const pinLabel = pinned ? `Unpin ${tab.name}` : pinBlocked ? PIN_LIMIT_MESSAGE : `Pin ${tab.name}`;
+    const pinLabel = `Unpin ${tab.name}`;
     return (
     <div
       className={`canvas-tab-item${activeId === tab.id ? " is-active" : ""}${pinned ? " is-pinned" : ""}${dragState?.id === tab.id ? " is-drag-source" : ""}${dragState && dragState.overId === tab.id && dragState.id !== tab.id ? " is-drop-target" : ""}`}
@@ -656,44 +635,18 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
           <button type="button" className={`canvas-tab-menu-trigger${activeMenuOpen ? " is-open" : ""}`} aria-label="Canvas options" aria-haspopup="dialog" aria-expanded={activeMenuOpen} title={activeMenuOpen ? "Close tab options" : "Tab options"} onClick={(event) => { event.stopPropagation(); setOverflowOpen(false); setActiveMenuOpen((open) => !open); }} disabled={disabled}><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>
         </span>
       )}
-      {/* The active tab's secondary controls live in ONE container. On hover-capable devices it floats under the tab
-          (see canvas-tab-stable.css), so showing it never changes the tab's width and the centred tab strip never
-          shifts. On touch it is display:contents and the controls stay inline as before. */}
-      {/* The Todo tab has no rename or pin of its own (the pencil would rename the canvas underneath), so it gets no floating strip. */}
-      {activeId === tab.id && !tab.isTodoTab && (
-        <div className="canvas-tab-actions">
-          {activeStorageAction}
-          {activeId === tab.id && !tab.isTodoTab && activeQuickSaveAction}
-          {activeId === tab.id && !tab.isTodoTab && activeBadge && <span className="canvas-tab-inline-badge">{activeBadge}</span>}
-          {activeId === tab.id && !tab.isTodoTab && activeDownloadAction}
-          {activeId === tab.id && !tab.isTodoTab && activeNotionAction}
-          {activeId === tab.id && activeRenameAction && <span className="canvas-tab-inline-rename">{activeRenameAction}</span>}
-          {/* Pin lives on the active tab (and on tabs already pinned, to unpin) and in the right-click menu.
-              Inactive tabs never render it, so hovering one to switch shows only the tab and its close button. */}
-          {onTogglePin && !tab.isTodoTab && (activeId === tab.id || pinned) && !pinned && (
+      {/* Everything else the active tab offers (rename, pin, history, save, download, export) is in that one menu.
+          Renaming covers the name in place, so the tab never changes size. */}
+      {activeId === tab.id && !tab.isTodoTab && activeRenameField && <span className="canvas-tab-inline-rename">{activeRenameField}</span>}
+      {activeId === tab.id && !tab.isTodoTab && activeHistory}
+      {/* A pinned tab shows its pin (click to unpin); pinning is in the tab menu and the right-click menu. */}
+      {onTogglePin && !tab.isTodoTab && pinned && (
           <button
             type="button"
-            key={pinned ? `pin-${pinPulse.count}` : "pin"}
-            className={`canvas-tab-pin${pinned ? " is-pinned" : ""}${pinBlocked ? " is-blocked" : ""}${pinned && pinPulse.on ? " is-pulsing" : ""}`}
+            key={`pin-${pinPulse.count}`}
+            className={`canvas-tab-pin is-pinned${pinPulse.on ? " is-pulsing" : ""}`}
             aria-label={pinLabel}
-            aria-pressed={pinned}
-            aria-disabled={pinBlocked || undefined}
-            title={pinLabel}
-            onClick={(event) => { event.stopPropagation(); setOverflowOpen(false); requestPinToggle(tab.id); }}
-            disabled={disabled}
-          ><PinGlyph /></button>
-        )}
-        </div>
-      )}
-      {/* A pinned tab keeps its pin inline, outside the floating strip, so the pinned state is visible at rest. */}
-      {onTogglePin && !tab.isTodoTab && (activeId === tab.id || pinned) && pinned && (
-          <button
-            type="button"
-            key={pinned ? `pin-${pinPulse.count}` : "pin"}
-            className={`canvas-tab-pin${pinned ? " is-pinned" : ""}${pinBlocked ? " is-blocked" : ""}${pinned && pinPulse.on ? " is-pulsing" : ""}`}
-            aria-label={pinLabel}
-            aria-pressed={pinned}
-            aria-disabled={pinBlocked || undefined}
+            aria-pressed
             title={pinLabel}
             onClick={(event) => { event.stopPropagation(); setOverflowOpen(false); requestPinToggle(tab.id); }}
             disabled={disabled}
@@ -725,6 +678,14 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
       )}
     </div>
     );
+  };
+
+  const activeTab = tabs.find((tab) => tab.id === activeId);
+  const activeTabPinned = Boolean(activeTab && isPinnedTab(activeTab));
+  const activeTabPin = !onTogglePin || !activeTab || activeTab.isTodoTab ? null : {
+    pinned: activeTabPinned,
+    blocked: !activeTabPinned && atPinLimit,
+    toggle: () => { setActiveMenuOpen(false); requestPinToggle(activeTab.id); },
   };
 
   return (
@@ -869,7 +830,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
         const dark = Boolean(rootRef.current?.closest(".app")?.classList.contains("theme-dark"));
         return <TabHoverCard id="canvas-tab-hover-card" preview={preview} anchorRect={hoverPreview.rect} open={hoverPreview.open} instant={hoverPreview.instant} dark={dark} />;
       })()}
-      {activeMenuOpen && activeMenu && <div className="canvas-tabs-active-menu" role="dialog" aria-label="Canvas options">{activeMenu}</div>}
+      {activeMenuOpen && activeMenu && <div className="canvas-tabs-active-menu" role="dialog" aria-label="Canvas options">{activeMenu({ close: () => setActiveMenuOpen(false), pin: activeTabPin })}</div>}
       {switcher?.open && tabs.length > 1 && <TabSwitcherHud tabs={tabs} activeId={switcher.activeId} />}
     </div>
   );

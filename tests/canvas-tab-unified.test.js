@@ -31,8 +31,8 @@ test("close shows on every tab, quieter on inactive ones until hover or focus", 
   assert.match(css, /@media \(hover: none\) \{[^}]*> \.canvas-tab-close \{ opacity: 1; \}/s);
 });
 
-test("the pin on the active tab is a line glyph, not the colour emoji", () => {
-  const pinButton = tabs.slice(tabs.indexOf('className={`canvas-tab-pin'), tabs.indexOf("canvas-tab-cluster-divider"));
+test("the pin on a pinned tab is a line glyph, not the colour emoji", () => {
+  const pinButton = tabs.slice(tabs.indexOf('className={`canvas-tab-pin is-pinned'), tabs.indexOf("canvas-tab-cluster-divider"));
   assert.match(pinButton, /<PinGlyph \/>/);
   assert.doesNotMatch(pinButton, /📌/);
 });

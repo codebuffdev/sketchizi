@@ -15,20 +15,7 @@
 /* ---------- 1. Tokens ---------- */
 /* Defined in steel-mist-tokens.css (imported globally from styles.css). */
 
-/* ---------- 2. Version History icon: Steel Mist active dot ---------- */
-.canvas-version-btn:hover,
-.canvas-version-btn[aria-expanded="true"] { color: var(--accent-bright); background: var(--accent-soft); }
-.app.theme-dark .canvas-version-btn:hover,
-.app.theme-dark .canvas-version-btn[aria-expanded="true"] { color: var(--accent-bright); background: var(--accent-soft); }
-.canvas-version-dot {
-  background: var(--accent-primary);
-  /* ring-2 */
-  box-shadow: 0 0 0 2px var(--canvas-tab-surface, #fff);
-}
-.app.theme-dark .canvas-version-dot { box-shadow: 0 0 0 2px var(--canvas-tab-surface, #0f172a); }
-/* Opening the popover dims the dot instead of snapping it off. */
-.canvas-version-btn[aria-expanded="true"] .canvas-version-dot { opacity: 0; transform: scale(.4); }
-
+/* ---------- 2. Version History ---------- */
 /* History popover: Steel Mist tokens + the "Active" badge never clips. */
 .canvas-start-date-popover {
   --sd-active: var(--accent-primary);

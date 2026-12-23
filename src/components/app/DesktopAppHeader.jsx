@@ -6,7 +6,7 @@ import CanvasTabs from "./CanvasTabs.jsx";
 import { CANVAS_PATTERN_OPTIONS, PatternThumb } from "../../features/canvas/canvasPatterns.jsx";
 import useTitlebarLayoutSync from "./useTitlebarLayoutSync.js";
 import TitleBarWorkspaceNav from "./TitleBarWorkspaceNav.jsx";
-import CanvasStartDate from "./CanvasStartDate.jsx";
+import CanvasStartDate, { VersionHistoryRow } from "./CanvasStartDate.jsx";
 import CanvasTabDownload from "./CanvasTabDownload.jsx";
 import NotionTabButton from "../../features/notion/NotionTabButton.jsx";
 import HamburgerAppearanceBlock from "../../features/navigation/HamburgerAppearanceBlock.jsx";
@@ -19,6 +19,7 @@ import { getCommandPaletteShortcut } from "../../features/commands/platformShort
 import { applyTitleBarColor } from "../../features/navigation/titleBarColors.js";
 import { BROWSER_DRAFT_LABEL } from "../../features/workspace/tabCloudState.js";
 import { formatChapterShortLabel } from "../../features/workspace/chapterSequence.js";
+import { MAX_PINNED_TABS, PIN_LIMIT_MESSAGE } from "../../features/workspace/tabPinning.js";
 import { getDbSyncView } from "../../features/workspace/syncView.js";
 import { useOfflineStatus } from "../../features/offline/useOfflineStatus.js";
 import { workspaceNameFromDbUri } from "../../features/workspace/tabHoverPreview.js";
@@ -65,12 +66,12 @@ function ViewCommandIcon({ name }) {
   return <span className="desktop-app-dropdown-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name] || paths.fit}</svg></span>;
 }
 
-const CLOUD_ACTION_STATES = { saved: "Saved", saving: "Saving…", pending: "Pending", error: "Issue", conflict: "Conflict" };
-
 function CanvasActionIcon({ name }) {
   const paths = {
     save: <><path d="M5 3h12l4 4v14H3V3h2Z" /><path d="M7 3v6h10V3M7 21v-7h10v7" /></>,
     cloud: <><path d="M7 18H6a4 4 0 1 1 .8-7.9A6 6 0 0 1 18.5 9 4.5 4.5 0 0 1 18 18h-1" /><path d="m9 14 3-3 3 3M12 11v9" /></>,
+    rename: <path d="m14 5 5 5M4 20l4.2-.9L19 8.3a2.1 2.1 0 0 0-3-3L5.2 16.1 4 20Z" />,
+    pin: <path d="M9 3h6l-.8 6.2 3.3 3.3v1.7H6.5v-1.7l3.3-3.3L9 3ZM12 14.2V21" />,
     file: <><path d="M6 2.5h8l5 5V21a.5.5 0 0 1-.5.5h-12A.5.5 0 0 1 6 21V2.5Z" /><path d="M14 2.5V8h5M12.5 11v6M10 14.8l2.5 2.5 2.5-2.5" /></>,
     download: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5M12 15V3" /></>,
     backup: <><path d="M12 3v12M7 10l5 5 5-5" /><path d="M4 19h16" /><path d="M5 6a9 9 0 0 1 14 0" /></>,
@@ -547,10 +548,11 @@ export default function DesktopAppHeader({
   const [documentNameDraft, setDocumentNameDraft] = useState(activeCanvasTabName);
   const cancelDocumentRenameRef = useRef(false);
   const documentNameInputRef = useRef(null);
+  const openHistoryRef = useRef(null);
   useEffect(() => {
     if (!documentNameEditing) return undefined;
-    // Double-clicking a tab opens the name field inside a strip that is still fading in. A hidden field ignores
-    // focus(), so typing went nowhere: keep trying for a moment until the field really has the focus.
+    // The menu or tab that started the rename can still take the focus back: keep trying for a moment until the field
+    // really has it, or typing goes nowhere.
     let frame = 0;
     const giveUpAt = performance.now() + 600;
     const focusName = () => {
@@ -793,65 +795,31 @@ export default function DesktopAppHeader({
     ? new Date(saveStatus.lastSavedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
     : "No successful local save yet";
 
-  const activeTabRenameAction = documentNameEditing ? (
+  const startDocumentRename = (name) => {
+    cancelDocumentRenameRef.current = false;
+    setDocumentNameDraft(name);
+    setDocumentNameEditing(true);
+  };
+  const activeTabRenameField = documentNameEditing ? (
     <input ref={documentNameInputRef} className="desktop-app-document-identity-name-input canvas-tab-rename-input" aria-label="Canvas name" maxLength={120} value={documentNameDraft} onChange={(event) => setDocumentNameDraft(event.target.value)} onBlur={commitDocumentRename} onKeyDown={(event) => {
       if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); }
       else if (event.key === "Escape") { event.preventDefault(); cancelDocumentRenameRef.current = true; setDocumentNameDraft(activeCanvasTabName); setDocumentNameEditing(false); }
     }} />
-  ) : (
-    <button type="button" className="desktop-app-document-rename" aria-label="Rename canvas" title="Rename canvas" onClick={() => { cancelDocumentRenameRef.current = false; setDocumentNameDraft(activeCanvasTabName); setDocumentNameEditing(true); }}>
-      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m14 5 5 5M4 20l4.2-.9L19 8.3a2.1 2.1 0 0 0-3-3L5.2 16.1 4 20Z" /></svg>
-    </button>
-  );
+  ) : null;
 
-
-
-
-  // One-click save, on the active canvas tab: shows where the canvas lives now ("Local" = this browser,
-  // "File" = a file on disk) and saves it to the Saved Files, or to Postgres in dev mode, in one click.
-  // Once it is a cloud/Postgres document the same spot shows its live sync state instead.
-  // Every tab type saves to the cloud (Markdown / Thinking ride in the document's extensions), except Notion-backed
-  // tabs, which already sync to their Notion page, and the Todo pseudo-tab.
-  const quickSaveSupported = !activeWorkspaceTab?.isTodoTab && !activeWorkspaceTab?.notionLive;
-  const activeTabQuickSaveAction = !quickSaveSupported || !isCloudDocument ? null : (
-    <button
-      type="button"
-      className={`canvas-tab-db-pill is-synced is-${dbSyncView.tone}`}
-      onClick={(e) => {
-        e.stopPropagation();
-        if (dbSyncView.action === "resolve") window.dispatchEvent(new CustomEvent("sketchizi:show-cloud-conflict"));
-        else onSaveToCloud?.();
-      }}
-      disabled={dbSyncView.disabled}
-      title={dbSyncView.title}
-      data-sync-state={dbSyncView.key}
-    >
-      <span className="canvas-tab-db-pill-dot" aria-hidden="true" />
-      <span>{dbSyncView.label}</span>
-    </button>
-  );
-  // First in the strip under the active tab: one click saves a local tab to the cloud / Postgres.
-  const activeTabStorageAction = !quickSaveSupported || isCloudDocument ? null : (
-    <button
-      type="button"
-      className="canvas-tab-cloud-save"
-      onClick={(e) => { e.stopPropagation(); onSaveToCloud?.(); }}
-      title={isCustomPostgres ? "Save to DB: this tab is only on this device. Save it to your connected Postgres database" : "Save to Cloud: this tab is only on this device. Save it to your Saved Files"}
-      aria-label={isCustomPostgres ? "Save to Postgres" : "Save to Saved Files"}
-    >
-      {isCustomPostgres ? (
-        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <ellipse cx="12" cy="5" rx="9" ry="3" />
-          <path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5" />
-          <path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3" />
-        </svg>
-      ) : (
-        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 17.8 10 4 4 0 0 1 17 18" /><path d="m9 14 3-3 3 3" /><path d="M12 11v9" />
-        </svg>
-      )}
-    </button>
-  );
+  // The menu's cloud row: saves, retries, or opens the conflict choice, and says which when it is not simply saved.
+  const cloudNeedsChoice = isCloudDocument && dbSyncView.action === "resolve";
+  const cloudRow = {
+    label: cloudNeedsChoice ? "Resolve conflict…" : isCustomPostgres ? "Save to Postgres" : "Save to cloud",
+    title: isCloudDocument ? dbSyncView.title : isCustomPostgres ? "Persist & auto-sync to your Postgres container" : "Sync with your Saved Files",
+    disabled: isCloudDocument ? dbSyncView.disabled : cloudSaveState === "loading" || cloudSaveState === "saving",
+    state: !isCloudDocument || dbSyncView.key === "idle" || cloudNeedsChoice ? "" : dbSyncView.key === "saved" ? "Saved" : dbSyncView.label,
+    run: () => {
+      if (cloudNeedsChoice) window.dispatchEvent(new CustomEvent("sketchizi:show-cloud-conflict"));
+      else onSaveToCloud?.();
+    },
+  };
+  const historyProps = !activeIsTodoTab && canvasId ? { activityKey: canvasActivityKey || canvasId } : null;
 
   return (
     <>
@@ -1316,19 +1284,14 @@ export default function DesktopAppHeader({
           }}
           onRename={(tabId) => {
             const renamedTab = canvasTabs.find((tab) => tab.id === tabId);
-            cancelDocumentRenameRef.current = false;
-            setDocumentNameDraft(renamedTab?.name || activeCanvasTabName);
-            setDocumentNameEditing(true);
+            startDocumentRename(renamedTab?.name || activeCanvasTabName);
           }}
           activeStatusClass={`is-${isCloudDocument ? cloudSaveState : currentDocumentFileBacked ? (currentDocumentDirty ? (saveState === "error" ? "error" : "pending") : "saved") : saveState === "error" ? "error" : "draft"}`}
           activeStatusLabel={documentStatusLabel}
           previewWorkspaceName={workspaceNameFromDbUri(getCustomBackendConfig().dbUri)}
           previewStorageLabel={isCustomPostgres ? "Postgres" : "Cloud"}
-          activeQuickSaveAction={activeTabQuickSaveAction}
-          activeStorageAction={activeTabStorageAction}
-          activeRenameAction={activeTabRenameAction}
-          activeDownloadAction={<CanvasTabDownload name={activeCanvasTabName} api={canvasApi} onDownload={onDownloadCanvas} onOpenExportStudio={onOpenExportStudio} />}
-          activeMenu={
+          activeRenameField={activeTabRenameField}
+          activeMenu={({ close, pin }) => (
             <div className="canvas-tabs-active-menu-content">
               <div className="canvas-tabs-active-menu-heading" title={localRecoveryHint}>
                 <strong>{activeCanvasTabName}</strong>
@@ -1345,16 +1308,32 @@ export default function DesktopAppHeader({
               </div>
 
               {/* One line per action; what each one does is its tooltip. A state shows only when it needs attention. */}
+              {/* The Todo tab has no name, pin, history or file of its own: these would act on the canvas underneath. */}
+              {!activeIsTodoTab && <section className="canvas-tabs-active-menu-actions" aria-label="This tab">
+                <button type="button" className="canvas-tabs-active-menu-action-button" onClick={() => { close(); startDocumentRename(activeCanvasTabName); }} aria-label="Rename canvas" title="Rename (or double-click the tab)">
+                  <CanvasActionIcon name="rename" />
+                  <span className="canvas-tabs-active-menu-action-copy">Rename</span>
+                </button>
+                {pin && (
+                  <button type="button" className="canvas-tabs-active-menu-action-button" onClick={pin.toggle} aria-disabled={pin.blocked || undefined} title={pin.blocked ? PIN_LIMIT_MESSAGE : "Pinned tabs stay first and cannot be closed by accident"}>
+                    <CanvasActionIcon name="pin" />
+                    <span className="canvas-tabs-active-menu-action-copy">{pin.pinned ? "Unpin tab" : "Pin tab"}</span>
+                    {pin.blocked && <span className="canvas-tabs-action-state">{MAX_PINNED_TABS} of {MAX_PINNED_TABS} pinned</span>}
+                  </button>
+                )}
+                {historyProps && <VersionHistoryRow {...historyProps} onOpen={() => { close(); openHistoryRef.current?.(); }} />}
+              </section>}
+
               <section className="canvas-tabs-active-menu-actions" aria-label="Save and sync">
                 <button type="button" className="canvas-tabs-active-menu-action-button" onClick={() => onSaveNow?.()} aria-label="Save locally" title="Keep a copy on this device">
                   <CanvasActionIcon name="save" />
                   <span className="canvas-tabs-active-menu-action-copy">Save locally</span>
                   {!localRecoveryHint && ["pending", "saving", "error"].includes(saveState) && <span className={`canvas-tabs-action-state is-${saveState}`}>{saveState === "saving" ? "Saving…" : saveState === "pending" ? "Unsaved" : "Issue"}</span>}
                 </button>
-                <button type="button" className="canvas-tabs-active-menu-action-button" onClick={() => onSaveToCloud?.()} disabled={cloudSaveState === "loading" || cloudSaveState === "saving"} aria-label={isCustomPostgres ? "Save to Custom Postgres" : "Save to Saved Files"} title={isCustomPostgres ? "Persist & auto-sync to your Postgres container" : "Sync with your Saved Files"}>
+                <button type="button" className="canvas-tabs-active-menu-action-button" onClick={() => { if (cloudNeedsChoice) close(); cloudRow.run(); }} disabled={cloudRow.disabled} aria-label={cloudNeedsChoice ? "Resolve cloud conflict" : isCustomPostgres ? "Save to Custom Postgres" : "Save to Saved Files"} title={cloudRow.title}>
                   <CanvasActionIcon name="cloud" />
-                  <span className="canvas-tabs-active-menu-action-copy">{isCustomPostgres ? "Save to Postgres" : "Save to cloud"}</span>
-                  {CLOUD_ACTION_STATES[cloudSaveState] && <span className={`canvas-tabs-action-state is-${cloudSaveState}`}>{CLOUD_ACTION_STATES[cloudSaveState]}</span>}
+                  <span className="canvas-tabs-active-menu-action-copy">{cloudRow.label}</span>
+                  {cloudRow.state && <span className={`canvas-tabs-action-state is-${dbSyncView.tone}`}>{cloudRow.state}</span>}
                 </button>
               </section>
 
@@ -1365,10 +1344,11 @@ export default function DesktopAppHeader({
                 </button>
                 {currentDocumentFileBacked && (
                   <button type="button" className="canvas-tabs-active-menu-action-button" onClick={() => onSaveAs?.()} aria-label="Save As" title="Save a separate copy to another file">
-                    <CanvasActionIcon name="download" />
+                    <CanvasActionIcon name="file" />
                     <span className="canvas-tabs-active-menu-action-copy">Save As…</span>
                   </button>
                 )}
+                {!activeIsTodoTab && <CanvasTabDownload icon={<CanvasActionIcon name="download" />} name={activeCanvasTabName} api={canvasApi} onDownload={onDownloadCanvas} />}
                 <button type="button" className="canvas-tabs-active-menu-action-button" onClick={() => onDownloadRecoveryBackup?.()} aria-label="Download recovery backup" title="Download a portable backup of this canvas">
                   <CanvasActionIcon name="backup" />
                   <span className="canvas-tabs-active-menu-action-copy">Recovery backup</span>
@@ -1380,8 +1360,8 @@ export default function DesktopAppHeader({
                 </button>
               </section>
             </div>
-          }
-          activeBadge={!activeIsTodoTab && canvasId ? <CanvasStartDate variant="tab" key={canvasActivityKey || canvasId} canvasId={canvasId} chapterKey={canvasActivityKey} title={canvasTitle} value={canvasStartDate} originalValue={canvasOriginalDate} onChange={onCanvasStartDateChange} disabled={canvasDateDisabled} api={canvasApi} /> : null}
+          )}
+          activeHistory={historyProps ? <CanvasStartDate variant="tab" openerRef={openHistoryRef} key={historyProps.activityKey} canvasId={canvasId} chapterKey={canvasActivityKey} title={canvasTitle} value={canvasStartDate} originalValue={canvasOriginalDate} onChange={onCanvasStartDateChange} disabled={canvasDateDisabled} api={canvasApi} /> : null}
           showAddButton
           newTabMode={activeIsSystemDesignTab ? "system-design" : canvasMode === "pages" ? "pages" : "canvas"}
         />

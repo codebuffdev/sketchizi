@@ -9,7 +9,7 @@
  *
  * This file REPLACES the old visual layers (canvas-tab-pill-redesign, -track-redesign, -tabs-v2, -refined,
  * -tabs-v3, -unified, -v4). Still loaded underneath: canvas-tabs.css + canvas-tabs-dock.css (base layout and
- * menus) and canvas-tab-stable.css (the active tab's action strip floats under it on hover).
+ * menus) and canvas-tab-stable.css (a tab keeps one size; rename lies over it).
  *
  * Specificity: `.app .canvas-tabs-bar` x4 beats compact-hud.css, which loads after this file.
  */
@@ -36,7 +36,7 @@
   --gt-pending: #c98a12;
   --gt-error: #dc4a4a;
   --gt-focus: 0 0 0 2px #4b5563;
-  /* consumed by canvas-tab-stable.css for the floating action strip */
+  /* shared surface tokens for the tab bar */
   --tv-surface: var(--gt-island);
   --tv-border: var(--gt-island-border);
   --tv-shadow: 0 12px 30px rgb(20 25 48 / 14%);
@@ -205,7 +205,7 @@
   border: 0;
   background: transparent;
 }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tab-cloud-save, .canvas-tab-menu-trigger, .canvas-tab-pin, .canvas-tab-close) {
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tab-menu-trigger, .canvas-tab-pin, .canvas-tab-close) {
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -222,16 +222,15 @@
   opacity: 1;
   cursor: pointer;
 }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tab-cloud-save, .canvas-tab-menu-trigger, .canvas-tab-pin, .canvas-tab-close) svg { width: 13px; height: 13px; }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tab-cloud-save, .canvas-tab-menu-trigger, .canvas-tab-pin, .canvas-tab-close):hover,
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tab-menu-trigger, .canvas-tab-pin, .canvas-tab-close) svg { width: 13px; height: 13px; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tab-menu-trigger, .canvas-tab-pin, .canvas-tab-close):hover,
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-menu-trigger.is-open {
   background: var(--gt-hover);
   color: var(--gt-ink);
 }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active :is(.canvas-tab-cloud-save, .canvas-tab-menu-trigger, .canvas-tab-close):hover { background: var(--gt-island); }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-cloud-save { color: var(--gt-accent); }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active :is(.canvas-tab-menu-trigger, .canvas-tab-close):hover { background: var(--gt-island); }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-pin.is-pinned { color: var(--gt-accent); }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tab-cloud-save, .canvas-tab-menu-trigger, .canvas-tab-pin, .canvas-tab-close):focus-visible { outline: none; box-shadow: var(--gt-focus); }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tab-menu-trigger, .canvas-tab-pin, .canvas-tab-close):focus-visible { outline: none; box-shadow: var(--gt-focus); }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-cluster-divider { display: none; }
 
 /* Browser tab with a mouse: the options chevron shares one slot with the status dot, so a resting tab shows only icon, name, dot and ×,
@@ -250,54 +249,7 @@
   .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active):is(:hover, :focus-within) > .canvas-tab-close { opacity: 1; }
 }
 
-/* Active tab's floating action strip (positioned by canvas-tab-stable.css): history, download, rename, pin, DB pill. */
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active :is(
-  .canvas-version-btn,
-  .canvas-tab-download-button,
-  .canvas-tab-inline-rename .desktop-app-document-rename
-) {
-  display: inline-flex !important;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  flex: 0 0 26px;
-  width: 26px !important;
-  min-width: 26px !important;
-  height: 26px !important;
-  min-height: 0 !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  border: 0 !important;
-  border-radius: 7px !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  color: var(--gt-muted) !important;
-  opacity: 1 !important;
-  cursor: pointer;
-  transition: color 120ms ease, background-color 120ms ease;
-}
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active > .canvas-tab-actions :is(.canvas-tab-pin, .canvas-tab-menu-trigger) { width: 26px; min-width: 26px; height: 26px; border-radius: 7px; }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active :is(
-  .canvas-version-btn,
-  .canvas-tab-download-button,
-  .canvas-tab-inline-rename .desktop-app-document-rename
-):hover:not(:disabled) {
-  background: var(--gt-hover) !important;
-  color: var(--gt-ink) !important;
-}
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-download-button.is-done { color: var(--gt-accent) !important; }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active :is(
-  .canvas-version-btn,
-  .canvas-tab-download-button,
-  .canvas-tab-inline-rename .desktop-app-document-rename
-):focus-visible { outline: none; box-shadow: var(--gt-focus) !important; }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-inline-rename { display: inline-flex; align-items: center; flex: 0 0 auto; margin: 0; padding: 0; background: transparent; border: 0; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-close:hover { color: var(--gt-error); }
-/* DB pill keeps its state colours from canvas-tabs.css; only its size is set here. */
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-db-pill {
-  height: 26px; padding: 0 9px; gap: 6px; border-radius: 7px; font-size: 11.5px; font-weight: 600;
-}
-
 /* Drag-reorder feedback */
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-drag-source { opacity: .45; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-drop-target.is-drop-target { box-shadow: inset 0 0 0 1.5px var(--gt-raised-border) !important; }

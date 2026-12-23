@@ -12,34 +12,20 @@ const panel = read("../src/components/app/VersionHistoryPanel.jsx");
 const el = (id, extra = {}) => ({ id, version: 1, isDeleted: false, ...extra });
 const T = (s) => new Date(s).getTime();
 
-test("tab variant renders an icon button with an active dot and no text pill or chevron", () => {
-  assert.match(jsx, /className="canvas-version-btn"/);
-  assert.match(jsx, /width="15" height="15"[^>]*strokeWidth="1\.75"/);
-  assert.match(jsx, /canvas-version-dot/);
-  assert.doesNotMatch(jsx, /canvas-start-date-tab-chevron/);
-  assert.doesNotMatch(jsx, /canvas-start-date--tab/);
+test("version history is a row of the tab menu: last edit, and a dot for changes not looked at yet", () => {
+  const row = jsx.slice(jsx.indexOf("export function VersionHistoryRow"), jsx.indexOf("export default function CanvasStartDate"));
+  assert.match(row, /Version history<\/span>/);
+  assert.match(row, /formatPillShortLabel\(\.\.\.args\)/);
+  assert.match(row, /hasUnviewed && <span className="canvas-version-dot"/);
+  assert.match(row, /New changes since you last looked/);
+  assert.match(css, /\.canvas-version-dot \{[^}]*width: 6px; height: 6px;[^}]*background: var\(--accent-primary\)/);
+  assert.match(jsx, /strokeWidth="1\.7"/);
 });
 
-test("icon button geometry and palette follow the tab icon spec", () => {
-  assert.match(css, /\.canvas-version-btn\s*\{[^}]*width:\s*24px;[^}]*height:\s*24px;[^}]*border-radius:\s*6px/s);
-  assert.match(css, /\.canvas-version-dot\s*\{[^}]*top:\s*4px;[^}]*right:\s*4px;[^}]*width:\s*6px;[^}]*height:\s*6px;[^}]*background:\s*var\(--accent-primary\);[^}]*0 0 0 2px #fff/s);
-  assert.match(css, /\.app\.theme-dark \.canvas-version-dot\s*\{[^}]*#0f172a/);
-  assert.match(css, /\.canvas-version-btn\s*\{[^}]*color:\s*#64748b/s);
-  assert.match(css, /\.canvas-version-btn:hover[^{]*\{\s*color:\s*#1e293b/);
-  assert.match(css, /\.app\.theme-dark \.canvas-version-btn\s*\{\s*color:\s*#94a3b8/);
-});
-
-test("tooltip waits 150ms, reads '<edited> · Version History' and is not shown while the popover is open", () => {
-  assert.match(jsx, /TOOLTIP_DELAY_MS = 150/);
-  assert.match(jsx, /\{pillLabel\} · Version History/);
-  assert.match(jsx, /tooltipPos && !open/);
-});
-
-test("clicking the icon never reaches the tab's select / drag handlers", () => {
-  assert.match(jsx, /onPointerDown=\{\(event\) => event\.stopPropagation\(\)\}/);
-  assert.match(jsx, /onDragStart=\{\(event\) => \{ event\.preventDefault\(\); event\.stopPropagation\(\); \}\}/);
-  assert.match(jsx, /event\.stopPropagation\(\);\s*togglePopover\(\)/);
-  assert.match(jsx, /draggable=\{false\}/);
+test("the menu opens the history under the tab; Escape closes it and gives the focus back", () => {
+  assert.match(jsx, /openerRef\.current = togglePopover;/);
+  assert.match(jsx, /const anchor = rootRef\.current\?\.closest\("\.canvas-tab-item"\);/);
+  assert.match(jsx, /closeOnEscape\(\(\) => \{\s*setOpen\(false\);\s*if \(inTab\) [^\n]*canvas-tab-menu-trigger[^\n]*focus\(\)/);
 });
 
 test("popover is one unified 310px accordion: Activity open, Version Control and Start Date collapsed", () => {
@@ -54,9 +40,8 @@ test("popover is one unified 310px accordion: Activity open, Version Control and
 
 test("closes on outside pointerdown and Escape; opening clears the dot", () => {
   assert.match(jsx, /addEventListener\("pointerdown", closeOutside, true\)/);
-  assert.match(jsx, /event\.key !== "Escape"/);
+  assert.match(jsx, /closeOnEscape\(\(\) => \{\s*setOpen\(false\);/);
   assert.match(jsx, /if \(inTab && open\) versionSnapshotStore\.markViewed/);
-  assert.match(jsx, /hasUnviewed && !open/);
 });
 
 test("Version Control header: Save snapshot stops propagation; Current version has an Active pill; empty state text", () => {
