@@ -1204,7 +1204,7 @@ export default function SketchiziCanvas({
       viewBackgroundColor: savedSketch?.appState?.viewBackgroundColor || getCanvasAppearanceBackground(activeAppearance, isDarkTheme),
       ...(pageContext?.mode === "pages" ? { viewBackgroundColor: "transparent" } : {}),
       currentItemRoughness: savedSketch?.appState?.currentItemRoughness ?? (savedSketch ? 1 : getCanvasAppearanceRoughness(activeAppearance)),
-      gridModeEnabled: false,
+      gridModeEnabled: Boolean(savedSketch?.appState?.gridModeEnabled),
     },
     files: savedSketch?.files || {},
   }));

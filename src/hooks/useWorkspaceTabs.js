@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef } from "react";
 import { sanitizeTabAppState, createCanvasTabId } from "../features/workspace/tabSnapshot.js";
-import { saveCanvasTabs, saveClosedTabs, loadClosedTabs, loadCanvasTabs, saveCanvasTabsPagehideBackup, clearSketch } from "../persistence.js";
+import { saveCanvasTabs, saveClosedTabs, loadClosedTabs, saveCanvasTabsPagehideBackup, clearSketch } from "../persistence.js";
 import { getPages, pageSkeleton, DEFAULT_PAGE_SIZE } from "../features/pages/pageModel.js";
 import { logger } from "../logging/logger";
-import { isValidCanvasStartDate, createTabDates, getLocalDateString, normalizeTabDates } from "../features/canvas/canvasStartDate.js";
+import { isValidCanvasStartDate, createTabDates } from "../features/canvas/canvasStartDate.js";
 import { restoreElements, CaptureUpdateAction, convertToExcalidrawElements } from "@excalidraw/excalidraw";
 import { hydrateFilesSync, hydrateMissingFromCache } from "../features/workspace/binaryFileCache.js";
 import { isShapeCreationActive, isTransformGestureActive } from "../features/canvas/transformGesture.js";
@@ -32,7 +32,9 @@ import { createBoard as createThinkingBoard } from "../features/thinking/thinkin
 import { createMarkdownDoc } from "../features/markdown/markdownDocModel.js";
 import { orderTabsByPin, togglePinTab, PIN_LIMIT_MESSAGE } from "../features/workspace/tabPinning.js";
 import { archiveDeletedDocument } from "../features/notion/notionClient.js";
-import { getCollaborationRoomId } from "../collaboration.js";
+import { getOfflineLayer } from "../features/offline/runtime.js";
+import { elementSignatures, mergeElements, mergeScenes } from "../features/offline/sceneMerge.js";
+import { hasUnsavedCloudState, isSameContent, planCloudRefresh } from "../features/workspace/startupTabs.js";
 
 /**
  * Tab & workspace lifecycle, phase 2: everything that acts on the open canvas tabs.
@@ -149,6 +151,7 @@ export function useWorkspaceTabs({
   sketchReady,
   skipDraftPromptRef,
   startupChoiceMadeRef,
+  startupTabs,
   toolStyles,
   systemDesignRef,
   recentFileTabsRef,
@@ -448,6 +451,9 @@ export function useWorkspaceTabs({
     if (type === "pages") applyCanvasTabSnapshot(nextTabs.find(tab => tab.id === tabId));
   }, [apiRef, captureCanvasTabSnapshot, persistCanvasTabs, applyCanvasTabSnapshot]);
 
+  // Cloud tabs shown from this device's copy whose server copy is not known yet: diagramId ->
+  // { revision, shown, sigs }.
+  const unconfirmedCloudRef = useRef(new Map());
   const switchCanvasTab = useCallback((nextId) => {
     if (!nextId || nextId === activeCanvasIdRef.current) return;
     const previousId = activeCanvasIdRef.current;
@@ -459,6 +465,18 @@ export function useWorkspaceTabs({
       : tab.id === nextId ? { ...tab, todoTabActive: false } : tab);
     const target = currentTabs.find((tab) => tab.id === nextId);
     if (!target) return;
+    // The server's copy of a cloud tab may still be on its way after a reload (see refreshCloudTabs). An untouched
+    // tab then has nothing to save, and an edited one is merged with the server's copy instead of replacing it.
+    const unconfirmedFor = (diagramId) => {
+      const entry = unconfirmedCloudRef.current.get(diagramId);
+      if (entry && !(cloudRevisionRegistryRef.current.get(diagramId) > Number(entry.revision))) return entry;
+      unconfirmedCloudRef.current.delete(diagramId);
+      return null;
+    };
+    const isUnconfirmedAndUntouched = (snapshot) => {
+      const entry = unconfirmedFor(cloudSessionRef.current.diagramId);
+      return Boolean(entry) && isSameContent(entry.shown, snapshot.elements) && !hasUnsavedCloudState(cloudSaveStateRef.current.state);
+    };
     // Todo is a separate workspace view. If its hidden canvas has temporarily
     // released the Excalidraw API, switch the tab state now and restore the
     // selected snapshot when the newly keyed canvas mounts.
@@ -471,7 +489,7 @@ export function useWorkspaceTabs({
     }
     if (!cloudSessionRef.current.active || cloudDetachedRef.current) {
       retryLocalSave();
-    } else if (hasCloudSceneChange(currentSnapshot?.elements)) {
+    } else if (hasCloudSceneChange(currentSnapshot?.elements) && !isUnconfirmedAndUntouched(currentSnapshot)) {
       // With no element records at all there is nothing to flush; never let an
       // empty-canvas error abort the tab switch before any state is updated.
       const session = cloudSessionRef.current;
@@ -487,21 +505,48 @@ export function useWorkspaceTabs({
       });
       if (cloudSaveTimerRef.current) window.clearTimeout(cloudSaveTimerRef.current);
       cloudSaveTimerRef.current = null;
+      // What this tab was based on, read now: the request below replaces the shared record of it.
+      const { baseTracker } = getOfflineLayer();
+      const unconfirmed = unconfirmedFor(session.diagramId);
+      const knownRevision = cloudRevisionRegistryRef.current.effective(session.diagramId, session.revision);
+      const baseSigs = unconfirmed ? unconfirmed.sigs : baseTracker.sigsFor(session.diagramId);
       cloudSaveQueueRef.current = cloudSaveQueueRef.current.catch(() => {}).then(async () => {
         const latest = await workspaceClient.getDiagram(session.diagramId);
         const latestDiagram = latest?.diagram || latest;
         const revision = latestDiagram?.revision ?? latest?.revision ?? latest?.version ?? session.revision;
-        const result = await workspaceClient.saveDiagram(session.diagramId, revision, { ...cloudDocument, activityHistory: chapterActivityStore.historyForSave(session.diagramId), activityUpdatedAt: chapterActivityStore.updatedAtForSave(session.diagramId) });
+        let savedDocument = cloudDocument;
+        // Someone else saved this diagram meanwhile: merge with their version instead of replacing it.
+        if (unconfirmed || (baseSigs && Number(revision) > Number(knownRevision))) {
+          const { document: remote } = normalizeCloudDiagramResponse(latest, session.diagramId);
+          savedDocument = mergeScenes({ local: cloudDocument, remote, baseSigs }).document;
+        }
+        const result = await workspaceClient.saveDiagram(session.diagramId, revision, { ...savedDocument, activityHistory: chapterActivityStore.historyForSave(session.diagramId), activityUpdatedAt: chapterActivityStore.updatedAtForSave(session.diagramId) });
         chapterActivityStore.mergeServer(session.diagramId, result);
         session.revision = result?.revision ?? (typeof revision === "number" ? revision + 1 : revision);
         cloudRevisionRegistryRef.current.note(session.diagramId, session.revision);
+        const merged = savedDocument === cloudDocument ? null : { elements: savedDocument.elements, files: savedDocument.files || {} };
+        unconfirmedCloudRef.current.delete(session.diagramId);
+        baseTracker.note(session.diagramId, session.revision, savedDocument.elements);
+        if (merged) {
+          const fingerprint = sceneFingerprint(merged.elements, merged.files);
+          cloudFingerprintsRef.current.set(session.diagramId, { saved: fingerprint, queued: fingerprint });
+          const api = apiRef.current;
+          // Back on this tab already: bring what came from the server into the open canvas, keeping newer edits.
+          if (activeCanvasIdRef.current === previousId && cloudSessionRef.current.diagramId === session.diagramId && api?.updateScene) {
+            cloudSessionRef.current.revision = session.revision;
+            const { elements } = mergeElements({ local: api.getSceneElements?.() || [], remote: merged.elements, baseSigs: elementSignatures(cloudDocument.elements) });
+            api.updateScene({ elements: hydrateFilesSync(api, restoreElements(elements, null, { repairBindings: true }), merged.files).elements, captureUpdate: CaptureUpdateAction.NEVER });
+          }
+        }
         const savedTabs = canvasTabsRef.current.map((tab) => tab.id === previousId
-          ? { ...tab, dirty: false, snapshot: { ...tab.snapshot, cloudSession: { ...session }, cloudSaveState: { state: "saved", error: "" } } }
+          ? { ...tab, dirty: false, snapshot: { ...tab.snapshot, ...(merged || {}), cloudSession: { ...session }, cloudSaveState: { state: "saved", error: "" } } }
           : tab);
         canvasTabsRef.current = savedTabs;
         setCanvasTabs(savedTabs);
         saveCanvasTabs(savedTabs).catch(() => {});
       }).catch((error) => {
+        // Not saved: the tab is still based on what it was based on before.
+        baseTracker.noteSigs(session.diagramId, knownRevision, baseSigs);
         const failedTabs = canvasTabsRef.current.map((tab) => tab.id === previousId
           ? { ...tab, dirty: true, snapshot: { ...tab.snapshot, cloudSaveState: { state: "error", error: error.message || "Could not save this cloud canvas." } } }
           : tab);
@@ -937,104 +982,150 @@ export function useWorkspaceTabs({
     return result;
   }, [persistCanvasTabs, showToast]);
 
-  useEffect(() => {
-    if (!sketchReady || !apiReady || canvasTabsRestoredRef.current) return;
-    let cancelled = false;
-    loadCanvasTabs().then(async (stored) => {
-      if (cancelled) return;
-      // Rehydrate every open cloud canvas, not only the active tab. Local
-      // canvases already have their complete persisted snapshots; cloud
-      // canvases must refresh from the workspace so tabs are current after
-      // a full app reload.
-      // Record each canvas's storage provider first (unstamped legacy canvases are Cloud canvases), then only
-      // refresh canvases that belong to the ACTIVE provider. The others are kept exactly as saved: never
-      // closed, never refreshed from, and never saved to, a provider that did not issue their diagram id.
-      registerTabOwners(stored);
-      const activeProviderKey = resolveRemoteTarget().key;
-      const refreshedTabs = await Promise.all((Array.isArray(stored) ? stored : []).map(async (tab) => {
-        const session = tab.snapshot?.cloudSession;
-        if (!session?.active || !session.diagramId) return tab;
-        if (!tabBelongsToProvider(tab, activeProviderKey)) return tab;
-        if (["pending", "saving", "conflict"].includes(tab.snapshot.cloudSaveState?.state)) return tab;
-        try {
-          const result = await workspaceClient.getDiagram(session.diagramId);
-          const { diagram, document, name } = normalizeCloudDiagramResponse(result, session.diagramId, { fallbackName: session.name || tab.name });
-          cloudRevisionRegistryRef.current.note(session.diagramId, diagram.revision ?? result?.revision ?? result?.version);
-          chapterActivityStore.mergeServer(diagram.id || session.diagramId, diagram);
-          return {
-            ...tab,
-            name,
-            dirty: false,
-            snapshot: {
-              ...tab.snapshot,
-              elements: document.elements,
-              appState: document.appState || {},
-              files: document.files || {},
-              metadata: document.metadata || {},
-              extensions: document.extensions || {},
-              format: document.format || diagram.format || "excalidraw",
-              cloudSession: {
-                ...session,
-                active: true,
-                diagramId: diagram.id || session.diagramId,
-                projectId: diagram.projectId || session.projectId,
-                revision: diagram.revision ?? result?.revision ?? result?.version ?? session.revision,
-                name,
-              },
-              cloudDetached: false,
-              cloudSaveState: { state: "saved", error: "" },
-              cloudDocumentName: name,
-            },
-          };
-        } catch (error) {
-          logger.warn("A cloud canvas could not be refreshed during startup", {
-            category: "persistence", diagramId: session.diagramId, error,
-          });
-          // Keep the cached copy, but make the failure visible instead of
-          // presenting stale content as if it were current.
-          return {
-            ...tab,
-            snapshot: {
-              ...tab.snapshot,
-              cloudSaveState: { state: "error", error: "Could not refresh this diagram from Saved Files. Showing the last cached copy." },
-            },
-          };
+  // Refreshes every open cloud canvas after the tabs are on screen, not only the active one: tabs must be current
+  // after a full reload, but a slow or sleeping server must not hold the whole app back.
+  const refreshCloudTabs = useCallback((loadingDiagramId) => {
+    // Only canvases that belong to the ACTIVE provider. The others are kept exactly as saved: never closed, never
+    // refreshed from, and never saved to, a provider that did not issue their diagram id.
+    const activeProviderKey = resolveRemoteTarget().key;
+    const offline = getOfflineLayer();
+    const { baseTracker } = offline;
+    // Edits an earlier page could not send. Read before this page can queue edits of its own.
+    const readUnsent = async (diagramId) => {
+      try {
+        await offline.restoreKept();
+        const scope = await offline.getScope();
+        return scope ? await offline.outbox.getSave(scope, diagramId) : null;
+      } catch { return null; }
+    };
+    for (const tab of canvasTabsRef.current) {
+      const session = tab.snapshot?.cloudSession;
+      if (!session?.active || !session.diagramId || session.diagramId === loadingDiagramId) continue;
+      if (!tabBelongsToProvider(tab, activeProviderKey)) continue;
+      const startState = tab.snapshot.cloudSaveState?.state;
+      if (hasUnsavedCloudState(startState)) continue;
+      const { diagramId } = session;
+      const isContentTab = ["thinking", "markdown"].includes(tab.type) || ["thinking", "markdown"].includes(tab.mode);
+      const shown = restoreElements(tab.snapshot.elements || [], null, { repairBindings: true });
+      const shownRevision = session.revision;
+      // What this device last knew to be on the server: the starting point for merging an edit made before the reply.
+      const entry = { revision: shownRevision, shown, sigs: startState === "saved" ? elementSignatures(shown) : null };
+      baseTracker.noteSigs(diagramId, shownRevision, entry.sigs);
+      unconfirmedCloudRef.current.set(diagramId, entry);
+      const update = (patch) => {
+        const next = canvasTabsRef.current.map((item) => (item.id === tab.id ? patch(item) : item));
+        canvasTabsRef.current = next;
+        setCanvasTabs(next);
+        saveCanvasTabs(next).catch(() => {});
+      };
+      // The live editor holds this diagram (not merely: its tab is selected and still mounting).
+      const isLive = () => activeCanvasIdRef.current === tab.id && Boolean(apiRef.current)
+        && cloudSessionRef.current.active && cloudSessionRef.current.diagramId === diagramId;
+      const readCurrent = (current) => (isLive()
+        ? { elements: apiRef.current.getSceneElementsIncludingDeleted?.() || [], state: cloudSaveStateRef.current.state }
+        : { elements: current.snapshot?.elements || [], state: current.snapshot?.cloudSaveState?.state });
+      readUnsent(diagramId).then((unsent) => {
+        if (unsent) {
+          entry.sigs = unsent.baseSigs || null;
+          baseTracker.noteSigs(diagramId, shownRevision, entry.sigs);
         }
-      }));
-      if (cancelled) return;
+        return workspaceClient.getDiagram(diagramId);
+      }).then((result) => {
+        const { diagram, document, name } = normalizeCloudDiagramResponse(result, diagramId, { fallbackName: session.name || tab.name });
+        chapterActivityStore.mergeServer(diagram.id || diagramId, diagram);
+        const current = canvasTabsRef.current.find((item) => item.id === tab.id);
+        if (!current || current.snapshot?.cloudSession?.diagramId !== diagramId) return;
+        const registry = cloudRevisionRegistryRef.current;
+        const revision = diagram.revision ?? result?.revision ?? result?.version;
+        const remoteElements = restoreElements(document.elements, null, { repairBindings: true });
+        const now = readCurrent(current);
+        const plan = planCloudRefresh({
+          shownElements: shown, currentElements: now.elements, remoteElements,
+          startState, currentState: now.state, knownRevision: registry.get(diagramId), remoteRevision: revision,
+        });
+        if (plan === "ignore") { unconfirmedCloudRef.current.delete(diagramId); return; }
+        if (plan === "keep") {
+          if (isContentTab) registry.note(diagramId, revision);
+          if (isContentTab || Number(revision) === Number(shownRevision)) { unconfirmedCloudRef.current.delete(diagramId); return; }
+          // The server moved on too. The read above made its version the merge base, which would make everything
+          // new there look deleted here: put the real starting point back so the next save merges both.
+          baseTracker.noteSigs(diagramId, shownRevision, entry.sigs);
+          return;
+        }
+        unconfirmedCloudRef.current.delete(diagramId);
+        registry.note(diagramId, revision);
+        const live = isLive();
+        const nextName = current.name === tab.name ? name : current.name;
+        const nextSession = {
+          ...session, active: true, diagramId: diagram.id || diagramId, projectId: diagram.projectId || session.projectId,
+          revision: revision ?? session.revision, name,
+        };
+        const view = live ? sanitizeTabAppState(apiRef.current.getAppState?.()) : {};
+        const refreshed = {
+          ...current,
+          name: nextName,
+          dirty: false,
+          snapshot: {
+            ...current.snapshot,
+            ...(plan === "replace" ? {
+              elements: document.elements,
+              appState: { ...(document.appState || {}), ...(live ? { scrollX: view.scrollX, scrollY: view.scrollY, zoom: view.zoom } : {}) },
+            } : {}),
+            files: { ...(plan === "same" ? current.snapshot.files : {}), ...(document.files || {}) },
+            metadata: document.metadata || {},
+            extensions: document.extensions || {},
+            format: document.format || diagram.format || "excalidraw",
+            cloudSession: nextSession,
+            cloudDetached: false,
+            cloudSaveState: { state: "saved", error: "" },
+            cloudDocumentName: name,
+          },
+        };
+        update(() => refreshed);
+        if (plan === "replace") cloudFingerprintsRef.current.delete(diagramId);
+        if (!live) return;
+        if (plan === "replace") { applyCanvasTabSnapshot(refreshed); return; }
+        // Same drawing: leave the canvas alone, only fill in images this device did not have.
+        const api = apiRef.current;
+        const hydrated = hydrateFilesSync(api, now.elements, document.files || {});
+        if (hydrated.elements.some((element, index) => element !== now.elements[index])) {
+          api.updateScene({ elements: hydrated.elements, captureUpdate: CaptureUpdateAction.NEVER });
+        }
+        documentMetadataRef.current = { metadata: refreshed.snapshot.metadata, extensions: refreshed.snapshot.extensions, format: refreshed.snapshot.format };
+        Object.assign(cloudSessionRef.current, nextSession);
+        setCloudDocumentName(name);
+        setCloudSaveState({ state: "saved", error: "" });
+      }).catch((error) => {
+        logger.warn("A cloud canvas could not be refreshed during startup", { category: "persistence", diagramId, error });
+        const current = canvasTabsRef.current.find((item) => item.id === tab.id);
+        if (!current || current.snapshot?.cloudSession?.diagramId !== diagramId || hasUnsavedCloudState(readCurrent(current).state)) return;
+        // Keep the cached copy, but make the failure visible instead of
+        // presenting stale content as if it were current.
+        const failed = { cloudSaveState: { state: "error", error: "Could not refresh this diagram from Saved Files. Showing the last cached copy." } };
+        update((item) => ({ ...item, snapshot: { ...item.snapshot, ...failed } }));
+        if (isLive()) setCloudSaveState(failed.cloudSaveState);
+      });
+    }
+  }, [apiRef, applyCanvasTabSnapshot]);
+
+  useEffect(() => {
+    // With no saved tab there is no canvas to wait for.
+    if (!sketchReady || !startupTabs || (!apiReady && !startupTabs.empty) || canvasTabsRestoredRef.current) return;
+    const { stored, empty, failed } = startupTabs;
+    if (!failed) {
+      // Record each canvas's storage provider first (unstamped legacy canvases are Cloud canvases).
+      registerTabOwners(stored);
       if (Array.isArray(stored) && stored.length) {
-        const today = getLocalDateString();
-        const restoredTabs = orderTabsByPin((refreshedTabs.length ? refreshedTabs : stored).map((tab) => {
-          const normalized = { ...tab, ...normalizeTabDates(tab, today) };
-          const hasPageChapters = (Array.isArray(normalized.chapters) && normalized.chapters.length > 0) ||
-            (Array.isArray(normalized.snapshot?.chapters) && normalized.snapshot.chapters.length > 0) ||
-            getPages(normalized.snapshot?.elements || []).length > 0;
-          if (normalized.type === "pages" || normalized.type === "page") return { ...normalized, type: "pages" };
-          if (normalized.type) return normalized;
-          return hasPageChapters ? { ...normalized, type: "pages" } : normalized;
-        }));
-        const activeId = restoredTabs.find((tab) => tab.active)?.id || restoredTabs[0].id;
-        const activeTab = restoredTabs.find((tab) => tab.id === activeId) || restoredTabs[0];
-        setActiveWorkspaceTabId(activeTab.todoTabOpen && activeTab.todoTabActive ? `todo:${activeId}` : activeId);
-        try { localStorage.setItem("sketchizi.active-workspace-tab-mode", activeTab.type === "pages" ? "pages" : "infinite"); } catch { /* Optional startup hint. */ }
-        canvasTabsRef.current = restoredTabs;
-        setCanvasTabs(restoredTabs);
-        saveCanvasTabs(restoredTabs).catch(() => {});
-        activeCanvasIdRef.current = activeId;
-        setActiveCanvasId(activeId);
-        if (activeTab.snapshot || activeTab.type === "pages") applyCanvasTabSnapshot(activeTab);
-      } else if (Array.isArray(stored) && !cloudDiagramId && !getCollaborationRoomId()) {
+        // useWorkspaceTabState already put these tabs on screen, and the effect above loaded the active one.
+        saveCanvasTabs(canvasTabsRef.current).catch(() => {});
+        const activeTab = canvasTabsRef.current.find((tab) => tab.id === activeCanvasIdRef.current);
+        try { localStorage.setItem("sketchizi.active-workspace-tab-mode", activeTab?.type === "pages" ? "pages" : "infinite"); } catch { /* Optional startup hint. */ }
+      } else if (empty) {
         // The saved manifest is an explicit empty list: the previous session ended with no open tab (the last one
-        // was closed; a collaboration link still needs a canvas to join on). Honour that and land on the welcome page instead of inventing a fresh "Canvas 1".
-        canvasTabsRef.current = [];
-        setCanvasTabs([]);
-        activeCanvasIdRef.current = "";
-        setActiveCanvasId("");
-        setActiveWorkspaceTabId("");
+        // was closed). Honour that and land on the welcome page instead of inventing a fresh "Canvas 1".
         // A leftover legacy sketch would otherwise count as restored content and suppress the chooser.
         setSavedSketch(null);
         clearSketch().catch(() => {});
-        handleExcalidrawAPI(null);
         startupChoiceMadeRef.current = false;
         setStartupChooserOpen(true);
       } else {
@@ -1140,9 +1231,7 @@ export function useWorkspaceTabs({
         saveCanvasTabs(nextTabs).catch(() => {});
         }
       }
-      canvasTabsRestoredRef.current = true;
-      setCanvasTabsReady(true);
-    }).catch(() => {
+    } else {
       const initial = { id: "canvas-1", name: "Canvas 1", ...createTabDates(), dirty: false, snapshot: captureCanvasTabSnapshot() };
       const nextTabs = cloudDiagramId ? [initial, {
         id: `cloud-${cloudDiagramId}-${Date.now()}`, name: "Cloud diagram", ...createTabDates(), dirty: false,
@@ -1177,11 +1266,11 @@ export function useWorkspaceTabs({
         });
         apiRef.current?.history?.clear?.();
       }
-      canvasTabsRestoredRef.current = true;
-      setCanvasTabsReady(true);
-    });
-    return () => { cancelled = true; };
-  }, [sketchReady, apiReady, cloudDiagramId, applyCanvasTabSnapshot, captureCanvasTabSnapshot, setSavedSketch]);
+    }
+    canvasTabsRestoredRef.current = true;
+    setCanvasTabsReady(true);
+    if (!failed) refreshCloudTabs(cloudDiagramId);
+  }, [sketchReady, apiReady, startupTabs, cloudDiagramId, applyCanvasTabSnapshot, captureCanvasTabSnapshot, refreshCloudTabs, setSavedSketch]);
 
   const captureOpenCanvasTabs = useCallback(() => {
     const activeId = activeCanvasIdRef.current;

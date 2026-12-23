@@ -208,8 +208,8 @@ test("Pages routing follows tab identity and hydration seeds an empty legacy Pag
   assert.match(tabs, /const isPagesTab = tab\?\.type === "pages"/);
   assert.match(tabs, /if \(isPagesTab && getPages\(storedElements\)\.length === 0\)/);
   assert.match(tabs, /type: "pages", snapshot/);
-  assert.match(tabs, /return hasPageChapters \? \{ \.\.\.normalized, type: "pages" \}/);
-  assert.match(tabs, /if \(activeTab\.snapshot \|\| activeTab\.type === "pages"\) applyCanvasTabSnapshot\(activeTab\)/);
+  // Recognising a legacy Pages tab is covered by tests/startup-tabs.test.js.
+  assert.match(tabs, /activeTab\.snapshot \|\| activeTab\.type === "pages" \|\| activeTab\.type === "page"\)\) applyCanvasTabSnapshot\(activeTab\)/);
 });
 
 test("deleting the only Pages chapter requires accessible confirmation and closes the notebook tab", () => {

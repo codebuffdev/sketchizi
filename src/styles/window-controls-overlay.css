@@ -418,6 +418,12 @@
     border-radius: 7px; box-shadow: none !important; background: transparent !important; border-color: transparent !important;
   }
   html:root body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) .auth-control-root :is(.auth-account-trigger, .auth-header-button) { border-radius: 50%; }
+  /* Account server unreachable: like the browser layout, only the icon with an amber dot fits here; the message and Retry are in the opened rail. */
+  html:root body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) .auth-control-root:has(> .auth-inline-error) > :is(.auth-inline-error, .auth-inline-error ~ button) { display: none !important; }
+  html:root body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) .auth-control-root:has(> .auth-inline-error) > .auth-header-sign-in-icon { position: relative !important; }
+  html:root body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) .auth-control-root:has(> .auth-inline-error) > .auth-header-sign-in-icon::after {
+    content: "" !important; display: block !important; position: absolute; top: 0; right: 0; width: 7px; height: 7px; border-radius: 50%; background: #f59e0b; pointer-events: none;
+  }
   /* avatar: 28px circle (the design's magenta "S"); "⋯" keeps the 32px hit area */
   html:root body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) :is(.auth-control-root, .auth-control-root :is(.auth-account-trigger, .auth-header-button)) {
     width: 28px !important; height: 28px !important; flex: 0 0 28px;

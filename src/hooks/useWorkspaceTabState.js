@@ -1,7 +1,8 @@
-import { useCallback, useRef, useState } from "react";
-import { createTabDates } from "../features/canvas/canvasStartDate.js";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { getCollaborationRoomId } from "../collaboration.js";
 import { readSkipLocalDraftPrompt } from "../features/navigation/useSketchiziPreferences";
-import { saveCanvasTabs } from "../persistence.js";
+import { createFirstTab, normalizeStoredTabs, pickStartupTab } from "../features/workspace/startupTabs.js";
+import { loadCanvasTabs, saveCanvasTabs } from "../persistence.js";
 
 /**
  * Tab & workspace lifecycle, phase 1: the state and refs that describe the open canvas tabs,
@@ -15,7 +16,7 @@ import { saveCanvasTabs } from "../persistence.js";
  * Moved verbatim out of App.jsx; declaration order is unchanged.
  */
 export function useWorkspaceTabState() {
-  const [canvasTabs, setCanvasTabs] = useState(() => [{ id: "canvas-1", name: "Canvas 1", ...createTabDates(), snapshot: null, dirty: false }]);
+  const [canvasTabs, setCanvasTabs] = useState(() => [createFirstTab()]);
   const [closeTabPrompt, setCloseTabPrompt] = useState(null);
   const [dontAskDraftChecked, setDontAskDraftChecked] = useState(false);
 
@@ -39,6 +40,30 @@ export function useWorkspaceTabState() {
   }, []);
   activeCanvasIdRef.current = activeCanvasId;
 
+  // The saved tabs are read as soon as the page loads, so the first thing drawn is the tab the person left open.
+  // `startupTabs` stays null until then; useWorkspaceTabs finishes the restore once the editor is up.
+  const [startupTabs, setStartupTabs] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    loadCanvasTabs().then((stored) => {
+      if (cancelled) return;
+      const cloudDiagramId = new URLSearchParams(window.location.search).get("cloudDiagramId") || "";
+      const tabs = Array.isArray(stored) ? normalizeStoredTabs(stored) : null;
+      // An empty list means every tab was closed: the welcome page. A shared or cloud link still needs a canvas.
+      const empty = Boolean(tabs) && !tabs.length && !cloudDiagramId && !getCollaborationRoomId();
+      if (tabs?.length || empty) {
+        const active = pickStartupTab(tabs, cloudDiagramId);
+        canvasTabsRef.current = tabs;
+        setCanvasTabs(tabs);
+        activeCanvasIdRef.current = active?.id || "";
+        setActiveCanvasId(active?.id || "");
+        setActiveWorkspaceTabId(active?.todoTabOpen && active.todoTabActive ? `todo:${active.id}` : active?.id || "");
+      }
+      setStartupTabs({ stored, empty, failed: false });
+    }).catch(() => { if (!cancelled) setStartupTabs({ stored: null, empty: false, failed: true }); });
+    return () => { cancelled = true; };
+  }, []);
+
   return {
     canvasTabs,
     setCanvasTabs,
@@ -57,6 +82,7 @@ export function useWorkspaceTabState() {
     setActiveCanvasId,
     activeWorkspaceTabId,
     setActiveWorkspaceTabId,
+    startupTabs,
     canvasTabsReady,
     setCanvasTabsReady,
     canvasTabsRef,

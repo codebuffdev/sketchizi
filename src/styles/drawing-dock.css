@@ -57,6 +57,12 @@
   background: var(--dd-surface);
   box-shadow: var(--dd-shadow);
 }
+/* On a short window the tools stay below the Pages header (its bottom edge: 163px, or 211px when it wraps):
+   the buttons shrink first, then the list scrolls. */
+.app:has(> .pages-book-workspace) .sketchizi-tool-sidebar { max-height: calc(100dvh - 172px - var(--ch-edge, 14px) - var(--safe-bottom, 0px)); }
+.app:has(> .pages-book-workspace) .sketchizi-tool-sidebar .sketchizi-tool-sidebar-button { height: clamp(32px, calc((100dvh - 265px) / 7.6), 44px); }
+@media (max-width: 1100px) { .app:has(> .pages-book-workspace) .sketchizi-tool-sidebar { max-height: calc(100dvh - 220px - var(--ch-edge, 14px) - var(--safe-bottom, 0px)); }
+  .app:has(> .pages-book-workspace) .sketchizi-tool-sidebar .sketchizi-tool-sidebar-button { height: clamp(32px, calc((100dvh - 313px) / 7.6), 44px); } }
 .sketchizi-tool-sidebar.is-menu-open { opacity: 0; visibility: hidden; pointer-events: none; }
 .sketchizi-tool-sidebar-list { display: none; }
 .sketchizi-tool-sidebar.is-expanded .sketchizi-tool-sidebar-list {

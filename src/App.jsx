@@ -263,6 +263,7 @@ function App() {
     canvasTabsRestoredRef,
     canvasTabsSaveTimerRef,
     commitCanvasTabs,
+    startupTabs,
   } = useWorkspaceTabState();
   // toolPresetsByCanvasId: the last style chosen for each drawing tool, kept per
   // canvas tab (and saved in the tab snapshot), restored when that tool is re-picked.
@@ -648,6 +649,7 @@ function App() {
     sketchReady,
     skipDraftPromptRef,
     startupChoiceMadeRef,
+    startupTabs,
     toolStyles,
     systemDesignRef,
     recentFileTabsRef,
@@ -2688,7 +2690,13 @@ function App() {
     [canvasPageContext, activeCanvasPageMode],
   );
 
-  if (!sketchReady) {
+  // The editor starts with the open tab's own drawing: the last-saved sketch can belong to another tab, and the editor
+  // reads its first scene a moment after starting.
+  const startupTab = startupTabs?.stored?.length ? canvasTabs.find((tab) => tab.id === activeCanvasId) : null;
+  const startupSketch = startupTab ? startupTab.snapshot : savedSketch;
+
+  // Wait for the saved tabs too (a local read): drawing a stand-in "Canvas 1" first meant starting the editor twice.
+  if (!sketchReady || !startupTabs) {
     return (
       <div className={isDarkTheme ? "app theme-dark" : "app theme-light"}>
         <div className="sketch-restore-screen" aria-live="polite">
@@ -2881,7 +2889,7 @@ function App() {
             hudSuppressed={isWelcomeOrDashboardOpen}
             storageMode={resolveStorageMode({ cloudActive: cloudSessionRef.current.active, detached: cloudDetached })}
             nativeMenuOpen={nativeMenuOpen}
-            savedSketch={savedSketch}
+            savedSketch={canvasTabsReady ? savedSketch : startupSketch}
             isDarkTheme={isDarkTheme}
             pageContext={activeCanvasPageContext}
             key={activeCanvasId}
