@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
+import { closeOnEscape } from "../features/hud/popoverEscape.js";
 import { sanitizeTabAppState, createCanvasTabId } from "../features/workspace/tabSnapshot.js";
 import { saveCanvasTabs, saveClosedTabs, loadClosedTabs, saveCanvasTabsPagehideBackup, clearSketch } from "../persistence.js";
 import { getPages, pageSkeleton, DEFAULT_PAGE_SIZE } from "../features/pages/pageModel.js";
@@ -946,15 +947,7 @@ export function useWorkspaceTabs({
 
   useEffect(() => {
     if (!closeTabPrompt) return undefined;
-    const dismissOnEscape = (event) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      event.stopImmediatePropagation?.();
-      setCloseTabPrompt(null);
-    };
-    window.addEventListener("keydown", dismissOnEscape, true);
-    return () => window.removeEventListener("keydown", dismissOnEscape, true);
+    return closeOnEscape(() => setCloseTabPrompt(null));
   }, [closeTabPrompt]);
 
   const reorderCanvasTabs = useCallback((sourceId, targetId) => {

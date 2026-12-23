@@ -1,7 +1,7 @@
 /**
  * Ctrl+W / Cmd+W closes the active Sketchizi tab instead of the browser tab.
  *  - Each press closes the active tab (same path as its × button: unsaved-draft prompt, pinned tabs stay).
- *  - Pressing it again while that prompt is open picks "Close & keep in Local Drafts" (reopen with Ctrl/Cmd+Shift+T),
+ *  - Pressing it again while that prompt is open picks "Keep as draft" (reopen with Ctrl/Cmd+Shift+T),
  *    so holding a rhythm of Ctrl+W clears every tab without ever deleting anything.
  *  - When no tabs are left the welcome screen shows; the next press is left to the browser, which closes the window.
  *

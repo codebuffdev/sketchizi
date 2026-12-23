@@ -37,7 +37,7 @@ export function useSketchiziPreferences({ apiRef, apiReady = false, closePanel, 
       return ["light", "dark", "system"].includes(resolved) ? resolved : "dark";
     });
   }, []);
-  // "Don't ask again for local drafts": closing an unsaved tab then keeps it in
+  // "Always keep as draft": closing an unsaved tab then keeps it in
   // Recently closed / Local drafts without showing the confirmation dialog.
   const [skipLocalDraftPrompt, setSkipLocalDraftPromptState] = useState(() => readSkipLocalDraftPrompt());
   const setSkipLocalDraftPrompt = useCallback((value) => {

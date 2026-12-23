@@ -127,8 +127,10 @@ test("wiring: App archives before closing, offers the 6s toast, and binds Ctrl/C
   assert.match(app, /Reopen Tab/);
   assert.match(app, /event\.shiftKey[\s\S]{0,120}key\.toLowerCase\(\) !== "t"/);
   assert.match(app, /keepDraft: false/, "Discard must skip archiving");
-  assert.match(app, /Close &amp; keep in Local Drafts/);
-  assert.match(app, /Don’t ask again for local drafts/);
+  assert.match(app, /Keep as draft/);
+  assert.match(app, /Always keep as draft/);
+  assert.match(app, /className="canvas-tab-close-dismiss" aria-label="Keep editing"/);
+  assert.match(app, /closeOnEscape\(\(\) => setCloseTabPrompt\(null\)\)/, "Escape goes through the shared handler, which other listeners cannot swallow");
   assert.match(app, /skipDraftPromptRef\.current/);
 });
 

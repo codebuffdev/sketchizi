@@ -3364,57 +3364,40 @@ function App() {
             aria-labelledby="canvas-tab-close-title"
             aria-describedby="canvas-tab-close-description"
           >
-            <div className="canvas-tab-close-dialog-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 3.5 21 19a1 1 0 0 1-.87 1.5H3.87A1 1 0 0 1 3 19l9-15.5Z" />
-                <path d="M12 9v4.5M12 17h.01" />
-              </svg>
-            </div>
-            <div className="canvas-tab-close-dialog-copy">
-              <span className="canvas-tab-close-eyebrow">{closeTabPrompt.cloudBacked || closeTabPrompt.fileBacked ? "UNSAVED CHANGES" : "BROWSER DRAFT · NOT SAVED TO A FILE"}</span>
-              <h2 id="canvas-tab-close-title">Close this canvas?</h2>
-              <p className="canvas-tab-close-name">{closeTabPrompt.name}</p>
-              <p id="canvas-tab-close-description">
-                {closeTabPrompt.cloudBacked
-                  ? "This canvas has changes that haven’t synced to your Saved Files yet."
-                  : closeTabPrompt.fileBacked
-                    ? "This canvas has changes that haven’t been saved to its file yet."
-                    : "This canvas only exists as a draft in this browser. Save it to a file to keep a permanent copy."}
-                {" "}Choose what happens to it:
-              </p>
-            </div>
+            <button type="button" className="canvas-tab-close-dismiss" aria-label="Keep editing" title="Keep editing (Esc)" onClick={() => setCloseTabPrompt(null)}>×</button>
+            <h2 id="canvas-tab-close-title" title={closeTabPrompt.name}>Close {closeTabPrompt.name}?</h2>
+            <p id="canvas-tab-close-description">
+              {closeTabPrompt.cloudBacked
+                ? "Some changes aren’t synced yet."
+                : closeTabPrompt.fileBacked
+                  ? "Some changes aren’t saved to its file."
+                  : "It’s only saved in this browser."}
+            </p>
             <div className="canvas-tab-close-choices">
               {!closeTabPrompt.cloudBacked && (
-                <button type="button" className="canvas-tab-close-choice is-primary" autoFocus onClick={() => saveAndCloseTab(closeTabPrompt)}>
-                  <strong>{closeTabPrompt.fileBacked ? "Save to file & close" : "Save to file… & close"}</strong>
-                  <small>Permanent copy on disk</small>
+                <button type="button" className="canvas-tab-close-choice" autoFocus onClick={() => saveAndCloseTab(closeTabPrompt)}>
+                  {closeTabPrompt.fileBacked ? "Save to file" : "Save to file…"}
                 </button>
               )}
               {!closeTabPrompt.cloudBacked && !closeTabPrompt.fileBacked && (
-                <button type="button" className="canvas-tab-close-choice" onClick={() => { setCloseTabPrompt(null); if (!closeTabPrompt.isActive) switchCanvasTab(closeTabPrompt.tabId); setCloudSaveDialogOpen(true); }}>
-                  <strong>Save to cloud…</strong>
-                  <small>Opens the Saved Files save dialog; the tab stays open</small>
+                <button type="button" className="canvas-tab-close-choice" title="The tab stays open" onClick={() => { setCloseTabPrompt(null); if (!closeTabPrompt.isActive) switchCanvasTab(closeTabPrompt.tabId); setCloudSaveDialogOpen(true); }}>
+                  Save to cloud…
                 </button>
               )}
-              <button type="button" className={`canvas-tab-close-choice${closeTabPrompt.cloudBacked ? " is-primary" : ""}`} autoFocus={closeTabPrompt.cloudBacked} onClick={() => {
+              <button type="button" className="canvas-tab-close-choice" title="Reopen it from Recently closed (Ctrl/Cmd+Shift+T)" autoFocus={closeTabPrompt.cloudBacked} onClick={() => {
                 if (dontAskDraftChecked) preferences.setSkipLocalDraftPrompt(true);
                 performCloseCanvasTab(closeTabPrompt.tabId);
               }}>
-                <strong>Close &amp; keep in Local Drafts</strong>
-                <small>Recoverable from Recently closed (Ctrl/Cmd+Shift+T)</small>
+                Keep as draft
               </button>
-              <button type="button" className="canvas-tab-close-choice is-danger" onClick={() => performCloseCanvasTab(closeTabPrompt.tabId, { keepDraft: false })}>
-                <strong>Discard</strong>
-                <small>Close and delete this draft</small>
+              <button type="button" className="canvas-tab-close-choice is-danger" title="This can’t be undone" onClick={() => performCloseCanvasTab(closeTabPrompt.tabId, { keepDraft: false })}>
+                {closeTabPrompt.cloudBacked || closeTabPrompt.fileBacked ? "Discard changes" : "Delete"}
               </button>
             </div>
             <label className="canvas-tab-close-remember">
               <input type="checkbox" checked={dontAskDraftChecked} onChange={(event) => setDontAskDraftChecked(event.target.checked)} />
-              <span>Don’t ask again for local drafts (always “Close &amp; keep”)</span>
+              <span>Always keep as draft</span>
             </label>
-            <div className="canvas-tab-close-dialog-actions">
-              <button type="button" className="canvas-tab-close-keep" onClick={() => setCloseTabPrompt(null)}>Keep editing</button>
-            </div>
           </section>
         </div>,
         document.body
