@@ -492,6 +492,25 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
     return () => window.removeEventListener("resize", place);
   }, [createMenuOpen, closedMenuOpen]);
 
+  // The tab options menu opens under its own tab, nudged back inside the window. Phones keep the full-width sheet
+  // from narrow-hud.css.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const menu = activeMenuOpen ? root?.querySelector(".canvas-tabs-active-menu") : null;
+    if (!menu) return undefined;
+    const place = () => {
+      const tab = root.querySelector(".canvas-tab-item.is-active");
+      if (!tab || window.matchMedia?.("(max-width: 520px)").matches) { menu.style.left = ""; return; }
+      const margin = 8;
+      const left = Math.max(margin, Math.min(tab.getBoundingClientRect().left, window.innerWidth - menu.offsetWidth - margin));
+      menu.style.left = `${Math.round(left - root.getBoundingClientRect().left)}px`;
+    };
+    place();
+    window.addEventListener("resize", place);
+    root.addEventListener("scroll", place, true); // the tab strip scrolls sideways under the open menu
+    return () => { window.removeEventListener("resize", place); root.removeEventListener("scroll", place, true); };
+  }, [activeMenuOpen, activeId, tabs]);
+
   useEffect(() => {
     if (!createMenuOpen) return undefined;
     createMenuRef.current?.querySelector("[role='menuitem']")?.focus();
