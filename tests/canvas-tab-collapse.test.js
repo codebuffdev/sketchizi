@@ -38,3 +38,9 @@ test("the active tab is an outlined pill, not underlined", () => {
   assert.doesNotMatch(css, /is-active::after/);
   assert.match(css, /\.canvas-tab-item\.is-active \{\s*background: var\(--gt-raised\);\s*box-shadow: inset 0 0 0 1px var\(--gt-raised-border\);/);
 });
+
+test("the arrow points where the tabs will go: > shows all tabs, < folds them away", () => {
+  const source = readFileSync(new URL("../src/components/app/CanvasTabs.jsx", import.meta.url), "utf8");
+  assert.match(source, /title=\{collapsed \? "Show all tabs" : "Collapse to the active tab"\}/);
+  assert.match(source, /d=\{collapsed \? "m6 4 4 4-4 4" : "m10 4-4 4 4 4"\}/);
+});
