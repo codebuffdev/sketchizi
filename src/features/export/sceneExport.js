@@ -4,6 +4,7 @@
 
 import { fontStringFor, needsRichPaint } from "../canvas/richText/layout.js";
 import { textOf } from "../canvas/richText/charModel.js";
+import { withoutComments } from "../comments/commentModel.js";
 import { decorationOverflow, decorationsMarkup, hasDecorations, paintDecorations } from "./sceneDecorations.js";
 
 const DEFAULT_PADDING = 10; // Excalidraw's own default
@@ -49,7 +50,8 @@ async function prepare(options) {
   };
 }
 
-export async function exportSceneToSvg(options) {
+export async function exportSceneToSvg(request) {
+  const options = { ...request, elements: withoutComments(request.elements) };
   const { exportToSvg } = await import("@excalidraw/excalidraw");
   if (!hasDecorations(options.elements)) return exportToSvg(options);
   const scene = await prepare(options);
@@ -103,7 +105,8 @@ export async function exportSceneToPng({ scale: wanted = 1, ...request }) {
   return { blob, scale };
 }
 
-async function drawPng(options) {
+async function drawPng(request) {
+  const options = { ...request, elements: withoutComments(request.elements) };
   const { exportToBlob } = await import("@excalidraw/excalidraw");
   if (!hasDecorations(options.elements)) return exportToBlob(options);
   const scene = await prepare(options);

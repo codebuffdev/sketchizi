@@ -83,3 +83,16 @@ test("bend handles and the line editor are off for finished shapes", () => {
   assert.match(canvas, /attachRigidShapeGuard\(root, api\)/);
   assert.match(canvas, /attachPresetShapeDrawing\(root, apiRef\)/);
 });
+
+test("cloud, person, queue, document and speech bubble are plain shapes: one outline, or a group of two, and no text", () => {
+  for (const [kind, parts] of [["cloud", 1], ["person", 2], ["queue", 2], ["document", 1], ["speech-bubble", 1]]) {
+    const shape = buildPresetSkeleton(kind);
+    assert.equal(shape.length, parts, kind);
+    assert.ok(shape.every((part) => part.type !== "text" && !part.label), `${kind} has no text`);
+    const outline = shape.at(-1);
+    assert.deepEqual(outline.points[0], [0, 0], kind);
+    assert.deepEqual(outline.points.at(-1), [0, 0], `${kind} is closed, so it can be filled`);
+    assert.ok(rigidShapeKind(outline), `${kind} cannot be bent apart`);
+    assert.equal(variantChildIdForElement(outline), kind);
+  }
+});

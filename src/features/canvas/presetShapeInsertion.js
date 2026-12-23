@@ -32,25 +32,28 @@ export function insertPresetShape(api, kind, box, start = box) {
   const style = presetStyle(kind, appState);
   const skeleton = buildPresetSkeleton(kind, { cx: box.x + box.width / 2, cy: box.y + box.height / 2, width: box.width, height: box.height })
     .map((element) => ({ ...element, ...style }));
-  if (!skeleton.length) return [];
+  return insertElements(api, skeleton, { start, keepTool: Boolean(appState.activeTool?.locked) });
+}
 
+/** Add skeleton elements as one undo step; several of them form a group. `keepTool` leaves the tool armed and selects nothing. */
+export function insertElements(api, skeleton, { start, keepTool = false }) {
+  if (!skeleton.length) return [];
   const scene = api.getSceneElementsIncludingDeleted?.() || api.getSceneElements();
   const frame = frameAt(scene, start);
-  const groupId = kind === "cylinder" ? newGroupId() : null;
+  const groupId = skeleton.length > 1 ? newGroupId() : null;
   const converted = convertToExcalidrawElements(skeleton)
     .map((element) => ({ ...element, ...(groupId ? { groupIds: [groupId] } : {}), frameId: frame?.id ?? null }));
   const inserted = restoreElements(converted, null, { deleteInvisibleElements: true });
   if (!inserted.length) return [];
 
   const selectable = inserted.filter((element) => element.type !== "text" || !element.containerId);
-  const keepDrawing = Boolean(appState.activeTool?.locked);
   const at = frame ? scene.indexOf(frame) : scene.length; // a frame comes after its content
   api.updateScene({
     elements: [...scene.slice(0, at), ...inserted, ...scene.slice(at)],
-    appState: keepDrawing ? {} : { selectedElementIds: Object.fromEntries(selectable.map((element) => [element.id, true])), selectedGroupIds: groupId ? { [groupId]: true } : {} },
+    appState: keepTool ? {} : { selectedElementIds: Object.fromEntries(selectable.map((element) => [element.id, true])), selectedGroupIds: groupId ? { [groupId]: true } : {} },
     captureUpdate: CaptureUpdateAction.IMMEDIATELY,
   });
-  if (!keepDrawing) api.setActiveTool?.({ type: "selection" });
+  if (!keepTool) api.setActiveTool?.({ type: "selection" });
   return inserted;
 }
 

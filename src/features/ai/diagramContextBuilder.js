@@ -1,3 +1,5 @@
+import { TABLE_DATA_KEY, tableToText } from "../canvas/table/tableModel.js";
+import { isCommentElement } from "../comments/commentModel.js";
 import { isElementWithinPage, PAGE_MARKER } from "../pages/pageModel.js";
 
 const SCHEMA_VERSION = 1;
@@ -104,6 +106,7 @@ function ownContent(element) {
   }
   if (design?.role === "edge") return typeof design.protocol === "string" ? design.protocol : "";
   if (typeof custom.codeBlock?.code === "string") return `Code${custom.codeBlock.filename ? ` (${custom.codeBlock.filename})` : ""}:\n${custom.codeBlock.code}`;
+  if (Array.isArray(custom[TABLE_DATA_KEY]?.rows)) return `Table:\n${tableToText(custom[TABLE_DATA_KEY])}`;
   if (typeof custom.markdownBox?.source === "string") return custom.markdownBox.source;
   if (typeof custom.sketchiziRectangleTitle === "string") return custom.sketchiziRectangleTitle.trim();
   if (element.type === "frame" && typeof element.name === "string") return element.name;
@@ -181,7 +184,7 @@ function normalizeElement(element, elementsById, textByContainer, includedResour
 /** Build a fresh, allow-listed representation from the current Excalidraw scene. */
 export function buildDiagramContext(sceneElements, options = {}) {
   if (!Array.isArray(sceneElements)) throw new DiagramContextError("The current diagram is not available. Please try again.");
-  const allLiveElements = sceneElements.filter((element) => element && !element.isDeleted && typeof element.id === "string");
+  const allLiveElements = sceneElements.filter((element) => element && !element.isDeleted && !isCommentElement(element) && typeof element.id === "string");
   let liveElements = allLiveElements;
   let pageMetadata;
   if (options.scope === "current-page") {

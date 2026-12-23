@@ -19,6 +19,8 @@ import CanvasLinkPills from "./CanvasLinkPills";
 import ArrowVertexEditor from "./ArrowVertexEditor";
 import CodeBlockLayer from "./CodeBlockLayer";
 import MarkdownBoxLayer from "./MarkdownBoxLayer";
+import TableLayer from "./TableLayer";
+import CommentLayer from "./CommentLayer";
 import { RemoteCursors, RemoteSelections } from "./CollaborationPresence";
 import { getCanvasAppearanceBackground, getCanvasAppearanceRoughness, getCanvasAppearanceTheme } from "../../features/navigation/canvasAppearance.js";
 import { DEFAULT_FONT_FAMILY_ID, normalizeFontFamilyId } from "../../features/canvas/fontFamilyDefaults.js";
@@ -42,6 +44,7 @@ import ImageSizeLimitModal from "../../features/canvas/imageImport/ImageSizeLimi
 import { useDashboardOpen } from "../../features/workspace/dashboardOpenState.js";
 import { attachNewShapeStrokeWidth } from "../../features/canvas/newShapeStrokeWidth.js";
 import { attachPresetShapeDrawing, attachRigidShapeGuard } from "../../features/canvas/presetShapeDrawing.js";
+import { attachStampPlacing } from "../../features/canvas/stampPlacement.js";
 import { appendFreeDrawPreviewSample, createFreeDrawElementFromSamples, getPointerEventSamples, renderFreeDrawPreview } from "../../features/canvas/freeDrawEngine.js";
 
 // The docks do not follow a dragged element, so while a move / resize / rotate is running they receive a frozen
@@ -675,7 +678,9 @@ export default function SketchiziCanvas({
   useEffect(() => {
     const root = canvasRootRef.current;
     if (!root || !canEdit || viewModeEnabled) return undefined;
-    return attachPresetShapeDrawing(root, apiRef);
+    const detachShapes = attachPresetShapeDrawing(root, apiRef);
+    const detachStamps = attachStampPlacing(root, apiRef);
+    return () => { detachShapes(); detachStamps(); };
   }, [apiRef, canEdit, viewModeEnabled]);
 
   // Revision bump (grid + overlay repaint), connector reconcile and container auto-fit for one scene change.
@@ -1257,6 +1262,8 @@ export default function SketchiziCanvas({
       <CanvasLinkPills api={apiRef.current} canvasRootRef={canvasRootRef} elements={visibleSceneElements} canEdit={canEdit && !viewModeEnabled} />
       <CodeBlockLayer apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit} viewModeEnabled={viewModeEnabled || hudSuppressed} canvasTheme={getCanvasAppearanceTheme(activeAppearance, isDarkTheme)} sceneKey={savedSketch} />
       <MarkdownBoxLayer apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit} viewModeEnabled={viewModeEnabled || hudSuppressed} canvasTheme={getCanvasAppearanceTheme(activeAppearance, isDarkTheme)} sceneKey={savedSketch} />
+      <TableLayer apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit} viewModeEnabled={viewModeEnabled || hudSuppressed} canvasTheme={getCanvasAppearanceTheme(activeAppearance, isDarkTheme)} sceneKey={savedSketch} />
+      {!hudSuppressed && <CommentLayer apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit && !viewModeEnabled} />}
       <TextSizeIndicator apiRef={apiRef} canvasRootRef={canvasRootRef} selectedElements={selectedElements} canvasRevision={canvasRevision} />
       <RemoteCursors participants={collaborationParticipants} selfId={collaborationSelfId} />
       <RemoteSelections participants={collaborationParticipants} selfId={collaborationSelfId} apiRef={apiRef} />

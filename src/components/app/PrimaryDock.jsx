@@ -40,8 +40,12 @@ const MENU_BOTTOM_CLEARANCE = 70;
 const MENU_TOP_CLEARANCE = 12;
 // Touch / pen long-press on a menu tool pins it (mouse + keyboard use the context menu).
 const LONG_PRESS_PIN_MS = 550;
+// A longer list of tools is shown in two columns.
+const LONG_GROUP = 10;
 const PIN_NOTE_MS = 2200;
-const CUSTOM_TOOLS = ["bucketfill", "autoshape", "highlighter", "codeblock", "markdownbox"];
+const CUSTOM_TOOLS = ["bucketfill", "autoshape", "highlighter", "codeblock", "markdownbox", "table", "commentpin"];
+// Armed for one click on the canvas; their layer disarms them.
+const CLICK_TO_PLACE_TOOLS = ["codeblock", "markdownbox", "table", "commentpin"];
 /** Single-letter shortcut shown beside a tool's name in the menus, e.g. Rectangle -> "R". */
 function dockKeyLabel(child, platform) {
   if (!child) return "";
@@ -141,14 +145,14 @@ export default function PrimaryDock({
       if (customToolRef.current === "highlighter") return;
       if (!event.target?.closest?.(".sketchizi-tool-sidebar button")) setCustomTool(null);
     };
-    // The Code Block layer disarms itself after placing a card (or on Esc).
-    const clearCodeBlockTool = () => { if (customToolRef.current === "codeblock" || customToolRef.current === "markdownbox") setCustomTool(null); };
+    // These layers disarm themselves after placing something (or on Esc).
+    const clearPlacedTool = () => { if (CLICK_TO_PLACE_TOOLS.includes(customToolRef.current)) setCustomTool(null); };
     window.addEventListener("sketchizi:activate-tool", syncCustomTool);
-    window.addEventListener("sketchizi:clear-custom-tool", clearCodeBlockTool);
+    window.addEventListener("sketchizi:clear-custom-tool", clearPlacedTool);
     window.addEventListener("click", clearCustomTool, true);
     return () => {
       window.removeEventListener("sketchizi:activate-tool", syncCustomTool);
-      window.removeEventListener("sketchizi:clear-custom-tool", clearCodeBlockTool);
+      window.removeEventListener("sketchizi:clear-custom-tool", clearPlacedTool);
       window.removeEventListener("click", clearCustomTool, true);
     };
   }, []);
@@ -297,8 +301,8 @@ export default function PrimaryDock({
       setCustomTool(null);
       window.dispatchEvent(new CustomEvent("sketchizi:clear-custom-tool"));
     }
-    // Switching away from an armed Code Block / Markdown box tool disarms it.
-    if ((customToolRef.current === "codeblock" || customToolRef.current === "markdownbox") && child.tool !== customToolRef.current) {
+    // Switching away from an armed Code Block, Markdown box, Table or Comment tool disarms it.
+    if (CLICK_TO_PLACE_TOOLS.includes(customToolRef.current) && child.tool !== customToolRef.current) {
       setCustomTool(null);
       window.dispatchEvent(new CustomEvent("sketchizi:clear-custom-tool"));
     }
@@ -312,8 +316,8 @@ export default function PrimaryDock({
       setCustomTool(child.tool);
       return;
     }
-    if (child.kind === "preset") {
-      // Armed like every shape: the drag on the canvas creates it (presetShapeDrawing.js).
+    if (child.kind === "preset" || child.kind === "stamp") {
+      // Armed like every shape: the drag (presetShapeDrawing.js) or click (stampPlacement.js) on the canvas creates it.
       const customType = armedIdOfChild(child);
       api?.setActiveTool?.({ type: "custom", customType });
       api?.setCursor?.("crosshair");
@@ -506,7 +510,7 @@ export default function PrimaryDock({
           const label = slot.more ? (isActive ? `${slot.label}: ${shown.label}` : slot.label)
             : slot.pinned ? `${shown.label} (pinned, right-click to unpin)`
               : grouped ? `${slot.label}: ${shown.label}` : shown.label;
-          const tip = slot.more ? "More tools: lines, blocks, image, frame" : tooltipLabelWithShortcuts(shown, platform);
+          const tip = slot.more ? "More tools: lines, blocks, table, image, frame" : tooltipLabelWithShortcuts(shown, platform);
           return (
             <React.Fragment key={slot.id}>
               <button
@@ -536,7 +540,7 @@ export default function PrimaryDock({
       {openSlot && (
         <div
           ref={menuRef}
-          className="sketchizi-tool-sidebar-child-rail"
+          className={`sketchizi-tool-sidebar-child-rail${menuGroups.some((group) => group.tools.length > LONG_GROUP) ? " is-wide" : ""}`}
           role="toolbar"
           aria-orientation="vertical"
           aria-label={openSlot.more ? openSlot.label : `${openSlot.label} tools`}

@@ -1,7 +1,9 @@
+import { isCommentElement } from "../comments/commentModel.js";
+
 const ALIGNMENT_TOLERANCE = 7;
 
 function isVisible(element) {
-  return element && !element.isDeleted && !element.deleted &&
+  return element && !element.isDeleted && !element.deleted && !isCommentElement(element) &&
     Number.isFinite(Number(element.x)) && Number.isFinite(Number(element.y));
 }
 

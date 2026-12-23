@@ -7,8 +7,8 @@ const dock = readFileSync(new URL("../src/components/app/PrimaryDock.jsx", impor
 const canvas = readFileSync(new URL("../src/components/app/SketchiziCanvas.jsx", import.meta.url), "utf8");
 const sidebarCss = readFileSync(new URL("../src/styles/drawing-dock.css", import.meta.url), "utf8");
 
-test("primary dock renders the 11-slot tool set with Bucket Fill and Todo List", () => {
-  assert.equal(DOCK_SLOTS.length, 11);
+test("primary dock renders the 12-slot tool set with Bucket Fill and Todo List", () => {
+  assert.equal(DOCK_SLOTS.length, 12);
   const ids = ALL_CHILDREN.map((child) => child.id);
   for (const id of ["select", "lasso", "hand", "rectangle", "rounded-rectangle", "ellipse", "diamond", "triangle", "hexagon", "cylinder", "funnel", "arrow", "double-arrow", "curved-arrow", "elbow-arrow", "dashed-arrow", "line", "pen", "highlighter", "text", "sticky-note", "image", "frame", "eraser", "laser", "bucketfill", "dashed-line", "dotted-line", "smart-line", "markdown-box"]) {
     assert.ok(ids.includes(id), "missing sidebar tool: " + id);

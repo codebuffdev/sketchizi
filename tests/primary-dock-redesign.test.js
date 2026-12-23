@@ -7,7 +7,7 @@ import {
   togglePin, tooltipLabel, variantChildIdForElement, visibleRecents,
 } from "../src/components/app/primaryDockModel.js";
 import { DOCK_PREFERENCES_KEY, loadDockPreferences, sanitizeSlotMemory, saveDockPreferences } from "../src/components/app/dockPreferences.js";
-import { SHORTCUT_DEFINITIONS, findShortcutConflicts } from "../src/features/commands/keyboardShortcutRegistry.js";
+import { SHORTCUT_DEFINITIONS, TOOLS_WITHOUT_SHORTCUT, findShortcutConflicts } from "../src/features/commands/keyboardShortcutRegistry.js";
 import { filterStyleForTool } from "../src/features/canvas/toolStylePresets.js";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -19,8 +19,8 @@ const memoryStorage = (initial = {}) => {
 /* ------------------------------------------------------------------ layout */
 
 test("slot order: Todo is gone, Frame / Blocks / Line are their own slots, Laser sits with Hand", () => {
-  assert.deepEqual(DOCK_SLOTS.map((s) => s.id), ["selection", "hand", "shapes", "connectors", "line", "freehand", "text", "blocks", "media", "frame", "eraser"]);
-  assert.deepEqual(DOCK_SLOTS.map((s) => s.section).join(""), "AABBBBBBBBC");
+  assert.deepEqual(DOCK_SLOTS.map((s) => s.id), ["selection", "hand", "shapes", "connectors", "line", "freehand", "text", "blocks", "media", "frame", "review", "eraser"]);
+  assert.deepEqual(DOCK_SLOTS.map((s) => s.section).join(""), "AABBBBBBBBBC");
   assert.deepEqual(findSlot("hand").tools.map((t) => t.id), ["hand", "laser"]);
   assert.deepEqual(findSlot("media").tools.map((t) => t.id), ["image"]);
   assert.deepEqual(findSlot("frame").tools.map((t) => t.id), ["frame"]);
@@ -40,16 +40,16 @@ test("child ids are unique and every child has its own icon glyph", () => {
 
 /* ------------------------------------------------------------------ what the dock shows */
 
-test("seven everyday tools, then the user's pins, the tool last picked from More, and More", () => {
+test("eight everyday tools, then the user's pins, the tool last picked from More, and More", () => {
   const ids = (options) => dockLayoutSlots(options).map((slot) => slot.id);
-  const everyday = ["selection", "hand", "shapes", "connectors", "freehand", "text", "eraser"];
+  const everyday = ["selection", "hand", "shapes", "connectors", "freehand", "text", "review", "eraser"];
   assert.deepEqual(ids(), [...everyday, "more"]);
   assert.deepEqual(ids({ pins: ["dashed-arrow", "lasso"], moreTool: "sticky-note" }), [...everyday, "pin:dashed-arrow", "pin:lasso", "recent", "more"]);
   assert.deepEqual(ids({ pins: ["sticky-note"], moreTool: "sticky-note" }), [...everyday, "pin:sticky-note", "more"], "a pinned tool is not shown twice");
   assert.deepEqual(ids({ moreTool: "rectangle" }), [...everyday, "more"], "only More tools can be the extra button");
   // One divider: after the drawing tools, before the eraser.
   const slots = dockLayoutSlots({ pins: ["lasso"], moreTool: "line" });
-  assert.deepEqual(slots.filter((slot, i) => sectionBreakAfter(slot, i, slots)).map((slot) => slot.id), ["text"]);
+  assert.deepEqual(slots.filter((slot, i) => sectionBreakAfter(slot, i, slots)).map((slot) => slot.id), ["review"]);
 });
 
 test("no tool is lost: every tool of the catalogue is on a button or in a menu, on every screen", () => {
@@ -60,7 +60,7 @@ test("no tool is lost: every tool of the catalogue is on a button or in a menu, 
   const more = dockLayoutSlots().at(-1);
   assert.deepEqual(more.groups.map((group) => [group.label, group.tools.map((tool) => tool.id)]), [
     ["Lines", ["line", "dashed-line", "dotted-line", "smart-line"]],
-    ["Blocks", ["markdown-box", "sticky-note", "code-block"]],
+    ["Blocks", ["markdown-box", "sticky-note", "code-block", "table"]],
     ["Insert", ["image", "frame"]],
   ]);
 });
@@ -68,6 +68,8 @@ test("no tool is lost: every tool of the catalogue is on a button or in a menu, 
 test("a phone always has eight buttons; pinned tools lead the More menu", () => {
   const slots = dockLayoutSlots({ pins: ["dashed-arrow", "lasso"], moreTool: "line", compact: true });
   assert.equal(slots.length, 8);
+  assert.deepEqual(slots.at(-1).groups.at(-1).tools.map((tool) => tool.id), findSlot("review").tools.map((tool) => tool.id), "comments and stamps are in More there");
+  assert.equal(activeDockSlotId(slots, findChild("stamp-star")), "more");
   assert.deepEqual(slots.at(-1).groups[0].tools.map((tool) => tool.id), ["dashed-arrow", "lasso"]);
 });
 
@@ -158,7 +160,7 @@ test("new sub-tools have unique chords, no conflicts, and live under their own s
   assert.equal(sub("frame").slotId, "frame");
   assert.equal(sub("laser").slotId, "hand");
   assert.deepEqual(findShortcutConflicts(), { duplicates: [], reserved: [] });
-  for (const child of ALL_CHILDREN.filter((c) => c.id !== "hand")) assert.ok(sub(child.id), `${child.id} needs a chord`);
+  for (const child of ALL_CHILDREN.filter((c) => c.id !== "hand" && !TOOLS_WITHOUT_SHORTCUT.includes(c.id))) assert.ok(sub(child.id), `${child.id} needs a chord`);
   // Bare Shift+V stays Excalidraw's flip: no definition claims it.
   assert.ok(!SHORTCUT_DEFINITIONS.some((d) => d.key === "V" && d.modifiers.shift && !d.modifiers.alt));
 });

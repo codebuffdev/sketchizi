@@ -15,9 +15,9 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 /* ------------------------------------------------------------------ dock + shortcut */
 
-test("Blocks flyout holds Markdown Text Box, Sticky Note and Code Block (C); Text is plain text only", () => {
+test("Blocks flyout holds Markdown Text Box, Sticky Note, Code Block (C) and Table; Text is plain text only", () => {
   const blocks = findSlot("blocks");
-  assert.deepEqual(blocks.tools.map((tool) => tool.id), ["markdown-box", "sticky-note", "code-block"]);
+  assert.deepEqual(blocks.tools.map((tool) => tool.id), ["markdown-box", "sticky-note", "code-block", "table"]);
   assert.deepEqual(findSlot("text").tools.map((tool) => tool.id), ["text"]);
   const code = blocks.tools[2];
   assert.equal(code.label, "Code Block");
@@ -27,7 +27,7 @@ test("Blocks flyout holds Markdown Text Box, Sticky Note and Code Block (C); Tex
   assert.ok(isPersistentTool(code));
   assert.equal(defaultSlotMemory().text, "text");
   assert.equal(defaultSlotMemory().blocks, "markdown-box");
-  assert.equal(DOCK_SLOTS.length, 11);
+  assert.equal(DOCK_SLOTS.length, 12);
 });
 
 test("an armed Code Block tool is the active dock child", () => {

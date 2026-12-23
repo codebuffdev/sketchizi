@@ -3,7 +3,7 @@ import { dockSignature, resolveDockView, RETURN_TO_PRIMARY_KEYS } from "./dockVi
 import { dockToolIdOf } from "../../features/canvas/presetShapes.js";
 import { defaultSlotMemory, resolveActiveChild } from "./primaryDockModel.js";
 
-const CUSTOM_TOOLS = ["bucketfill", "autoshape", "highlighter", "codeblock", "markdownbox"];
+const CUSTOM_TOOLS = ["bucketfill", "autoshape", "highlighter", "codeblock", "markdownbox", "table", "commentpin"];
 
 /**
  * Owns the shared bottom-center slot state. Both docks receive the result, so

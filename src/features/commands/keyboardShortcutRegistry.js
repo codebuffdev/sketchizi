@@ -63,7 +63,7 @@ const PRIMARY = [
   def("primary", "laser", "hand", "K"),
 ];
 
-/** Alt+Shift chords: one per sub-dock tool (31 tools). */
+/** Alt+Shift chords: one per sub-dock tool, except the tools without one below. */
 const SUB = [
   ["select", "selection", "V"], ["lasso", "selection", "H"],
   ["rectangle", "shapes", "R"], ["rounded-rectangle", "shapes", "U"], ["ellipse", "shapes", "O"],
@@ -73,10 +73,13 @@ const SUB = [
   ["elbow-arrow", "connectors", "J"], ["dashed-arrow", "connectors", "S"], ["line", "line", "L"],
   ["smart-line", "line", "3"], ["dashed-line", "line", "4"], ["dotted-line", "line", "5"],
   ["pen", "freehand", "P"], ["highlighter", "freehand", "M"],
-  ["text", "text", "T"], ["markdown-box", "blocks", "2"], ["sticky-note", "blocks", "K"], ["code-block", "blocks", "B"],
+  ["text", "text", "T"], ["markdown-box", "blocks", "2"], ["sticky-note", "blocks", "K"], ["code-block", "blocks", "B"], ["table", "blocks", "7"], ["comment", "review", "8"],
   ["image", "media", "I"], ["frame", "frame", "F"],
   ["eraser", "eraser", "E"], ["laser", "hand", "1"],
 ].map(([toolId, slotId, key]) => def("sub", toolId, slotId, key));
+
+/** Tools chosen from their menu only: nearly every Alt+Shift key is taken, and these can be pinned to the dock. */
+export const TOOLS_WITHOUT_SHORTCUT = Object.freeze(["cloud", "person", "queue", "document", "speech-bubble", "stamp-check", "stamp-cross", "stamp-question", "stamp-star", "stamp-number"]);
 
 export const SHORTCUT_DEFINITIONS = Object.freeze([...PRIMARY, ...SUB].map((d) => Object.freeze(d)));
 

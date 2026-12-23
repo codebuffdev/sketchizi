@@ -1,6 +1,6 @@
 /**
- * Data model for the Primary Dock. DOCK_SLOTS is the full tool catalogue (11 slots); dockLayoutSlots() decides
- * what the dock shows: seven everyday tools, the user's pinned tools, the tool last picked from "More", and "More".
+ * Data model for the Primary Dock. DOCK_SLOTS is the full tool catalogue (12 slots); dockLayoutSlots() decides
+ * what the dock shows: eight everyday tools, the user's pinned tools, the tool last picked from "More", and "More".
  *
  * Framework-free so slot/child structure, shortcut hints and active-tool
  * resolution can be unit-tested in plain Node.
@@ -10,8 +10,9 @@
  *                    recording a style patch into the per-canvas tool presets
  *   "highlighter" -> freedraw + highlighter style (save/restore handled by the dock)
  *   "preset"      -> drawn by dragging, as real Excalidraw elements (see presetShapes.js)
+ *   "stamp"       -> placed with one click, stays armed (see stamps.js)
  *   "custom"      -> activates a Sketchizi canvas tool through its event bridge
- *                    (bucketfill, codeblock, markdownbox; highlighter has its own kind)
+ *                    (bucketfill, codeblock, markdownbox, table, commentpin; highlighter has its own kind)
  *   "action"      -> opens a workspace surface
  *
  * keyHint is ONLY set where the key really triggers the tool and is not also
@@ -21,6 +22,7 @@
 
 import { shortcutLabelsForTool } from "../../features/commands/keyboardShortcutRegistry.js";
 import { presetKindOfTool, presetToolId, rigidShapeKind } from "../../features/canvas/presetShapes.js";
+import { stampKindOfTool, stampToolId } from "../../features/canvas/stamps.js";
 
 export const HIGHLIGHTER_DEFAULTS = Object.freeze({ strokeColor: "#ffd60a", opacity: 38, strokeWidth: 14 });
 
@@ -47,6 +49,11 @@ export const DOCK_SLOTS = Object.freeze([
     { id: "hexagon", label: "Hexagon", kind: "preset", preset: "hexagon" },
     { id: "cylinder", label: "Cylinder / Database", short: "Database", kind: "preset", preset: "cylinder" },
     { id: "funnel", label: "Funnel", kind: "preset", preset: "funnel" },
+    { id: "cloud", label: "Cloud", kind: "preset", preset: "cloud" },
+    { id: "person", label: "Person", kind: "preset", preset: "person" },
+    { id: "queue", label: "Queue", kind: "preset", preset: "queue" },
+    { id: "document", label: "Document", kind: "preset", preset: "document" },
+    { id: "speech-bubble", label: "Speech Bubble", kind: "preset", preset: "speech-bubble" },
     // Freehand strokes become clean shapes; Excalidraw recognises them (circle, rectangle, diamond, line, arrow).
     { id: "draw-to-shape", label: "Draw to Shape", kind: "tool", tool: "autoshape" },
     { id: "bucketfill", label: "Bucket Fill", kind: "custom", tool: "bucketfill", keyHint: "B" },
@@ -81,6 +88,8 @@ export const DOCK_SLOTS = Object.freeze([
     { id: "sticky-note", label: "Sticky Note", kind: "preset", preset: "sticky-note" },
     // Click-to-place syntax-highlighted code card (see features/canvas/codeBlock).
     { id: "code-block", label: "Code Block", kind: "custom", tool: "codeblock", keyHint: "C" },
+    // Click-to-place table (see features/canvas/table).
+    { id: "table", label: "Table", kind: "custom", tool: "table" },
   ] },
   { id: "media", label: "Image", section: "B", tools: [
     // Sketchizi exposes the image tool on the I shortcut.
@@ -89,6 +98,15 @@ export const DOCK_SLOTS = Object.freeze([
   // Frames are for navigation / grouping, not media, so they get their own slot.
   { id: "frame", label: "Frame", section: "B", tools: [
     { id: "frame", label: "Frame", kind: "tool", tool: "frame" },
+  ] },
+  // Marks for looking at a drawing together: comments (features/comments) and one-click stamps (features/canvas/stamps.js).
+  { id: "review", label: "Comment & Stamps", section: "B", tools: [
+    { id: "comment", label: "Comment", kind: "custom", tool: "commentpin" },
+    { id: "stamp-check", label: "Check Stamp", short: "Check", kind: "stamp", stamp: "check" },
+    { id: "stamp-cross", label: "Cross Stamp", short: "Cross", kind: "stamp", stamp: "cross" },
+    { id: "stamp-question", label: "Question Stamp", short: "Question", kind: "stamp", stamp: "question" },
+    { id: "stamp-star", label: "Star Stamp", short: "Star", kind: "stamp", stamp: "star" },
+    { id: "stamp-number", label: "Numbered Dots", short: "Numbers 1, 2, 3", kind: "stamp", stamp: "number" },
   ] },
   { id: "eraser", label: "Eraser", section: "C", tools: [
     { id: "eraser", label: "Eraser", kind: "tool", tool: "eraser", keyHint: "E" },
@@ -102,10 +120,10 @@ export const findSlot = (slotId) => DOCK_SLOTS.find((slot) => slot.id === slotId
 export const findChild = (childId) => ALL_CHILDREN.find((child) => child.id === childId) || null;
 
 /** Persistent tools can be re-activated by tapping the parent slot. Actions cannot. */
-export const isPersistentTool = (child) => ["tool", "highlighter", "custom", "preset"].includes(child?.kind);
+export const isPersistentTool = (child) => ["tool", "highlighter", "custom", "preset", "stamp"].includes(child?.kind);
 
 /** Id of the tool a child arms, as the dock tracks it. */
-export const armedIdOfChild = (child) => (child.kind === "highlighter" ? "highlighter" : child.kind === "preset" ? presetToolId(child.preset) : child.tool);
+export const armedIdOfChild = (child) => ({ highlighter: "highlighter", preset: presetToolId(child.preset), stamp: stampToolId(child.stamp) })[child.kind] || child.tool;
 
 export function defaultSlotMemory() {
   return Object.fromEntries(DOCK_SLOTS.map((slot) => [slot.id, slot.tools[0].id]));
@@ -131,6 +149,10 @@ export function resolveActiveChild({ activeToolType, customTool, selectedType, s
   if (customTool === "highlighter" || customTool === "bucketfill") return findChild(customTool);
   if (customTool === "codeblock") return findChild("code-block");
   if (customTool === "markdownbox") return findChild("markdown-box");
+  if (customTool === "table") return findChild("table");
+  if (customTool === "commentpin") return findChild("comment");
+  const armedStamp = stampKindOfTool(activeToolType);
+  if (armedStamp) return findChild(`stamp-${armedStamp}`);
   const armedPreset = presetKindOfTool(activeToolType);
   if (armedPreset) return ALL_CHILDREN.find((child) => child.preset === armedPreset) || null;
   const type = activeToolType && activeToolType !== "selection"
@@ -202,7 +224,7 @@ export function variantChildIdForElement(element) {
   }
   if (element.type === "line") {
     const shape = rigidShapeKind(element);
-    if (shape) return shape === "cylinder-body" ? "cylinder" : shape;
+    if (shape) return shape === "star" ? "stamp-star" : shape.replace(/-body$/, "");
     const geometry = element.customData?.sketchiziLineGeometry;
     if (geometry === "elbow" || geometry === "rounded-elbow") return "smart-line";
     if (dotted) return "dotted-line";
@@ -271,18 +293,19 @@ export const isMoreChild = (child) => Boolean(child && MORE_SLOT_IDS.has(child.s
 export const sanitizeMoreTool = (childId) => (typeof childId === "string" && isMoreChild(findChild(childId)) ? childId : null);
 
 /**
- * The buttons of the dock, in order. `compact` (phones) is one row of eight, so pinned tools move into the More menu
+ * The buttons of the dock, in order. `compact` (phones) is one row of eight, so comments, stamps and pinned tools move into the More menu
  * and the last More tool shows on the More button itself.
  * Sections only place the divider: "D" is the drawing tools, "E" everything after it.
  */
 export function dockLayoutSlots({ pins = [], moreTool = null, compact = false } = {}) {
-  const everyday = EVERYDAY_SLOTS.map((slot) => ({ ...slot, section: slot.id === "eraser" ? "E" : "D" }));
+  const everyday = EVERYDAY_SLOTS.filter((slot) => !compact || slot.id !== "review").map((slot) => ({ ...slot, section: slot.id === "eraser" ? "E" : "D" }));
   const pinned = pinnedSlots(pins);
   const recent = findChild(sanitizeMoreTool(moreTool));
   const groups = MORE_GROUPS.map((group) => ({
     label: group.label,
     tools: ALL_CHILDREN.filter((child) => group.slotIds.includes(child.slotId)),
   }));
+  if (compact) groups.push({ label: findSlot("review").label, tools: ALL_CHILDREN.filter((child) => child.slotId === "review") });
   if (compact && pinned.length) groups.unshift({ label: "Pinned", tools: pinned.map((slot) => slot.tools[0]) });
   const more = { id: "more", label: "More tools", section: "E", more: true, groups, tools: groups.flatMap((group) => group.tools) };
   if (compact) return [...everyday, more];
@@ -304,7 +327,7 @@ export function activeDockSlotId(slots, activeChild) {
   if (pinned) return pinned.id;
   const recent = slots.find((slot) => slot.recent && slot.tools[0].slotId === activeChild.slotId);
   if (recent) return recent.id;
-  return isMoreChild(activeChild) ? "more" : null;
+  return slots.find((slot) => slot.more && slot.tools.some((tool) => tool.id === activeChild.id))?.id || null;
 }
 
 /* ------------------------------------------------------------------ recent tools */

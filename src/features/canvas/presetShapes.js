@@ -10,6 +10,8 @@
  * closed `line` renders a fill depends on the pinned Excalidraw build).
  */
 
+import { stampKindOfTool } from "./stamps.js";
+
 export const PRESET_DEFAULT_SIZE = Object.freeze({ width: 160, height: 140 });
 
 const NOTE_SIZE = Object.freeze({ width: 180, height: 140 });
@@ -35,7 +37,44 @@ const lineBase = (x, y, points, extra = {}) => ({
 // Marks a line as the outline of a finished shape: it is moved, resized and rotated, never bent point by point.
 const rigid = (kind) => ({ customData: { presetShape: kind } });
 
+const lidBase = Object.freeze({
+  type: "ellipse", strokeColor: INK, backgroundColor: "transparent", fillStyle: "solid", strokeWidth: 2, roughness: 1, opacity: 100,
+});
+
 const DRUM_ARC_STEPS = 16;
+
+const arcPoints = (cx, cy, rx, ry, from, to, steps) => Array.from({ length: steps + 1 }, (_, step) => {
+  const angle = from + ((to - from) * step) / steps;
+  return [cx + rx * Math.cos(angle), cy + ry * Math.sin(angle)];
+});
+
+/** Closed outline from any points, stretched to fill w x h exactly and starting at its own first point. */
+function fitted(points, w, h) {
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
+  const [left, top] = [Math.min(...xs), Math.min(...ys)];
+  const [width, height] = [Math.max(...xs) - left, Math.max(...ys) - top];
+  const placed = points.map(([x, y]) => [((x - left) / width) * w, ((y - top) / height) * h]);
+  return [...placed, placed[0]];
+}
+
+// The outer edge of overlapping puffs, seen from the middle of the cloud, on a flat base.
+const CLOUD = (() => {
+  const puffs = [[0.19, 0.6, 0.18], [0.4, 0.4, 0.23], [0.66, 0.44, 0.19], [0.83, 0.61, 0.17], [0.5, 0.62, 0.2]];
+  const steps = 96;
+  return Array.from({ length: steps }, (_, step) => {
+    const angle = (step / steps) * 2 * Math.PI;
+    const [dx, dy] = [Math.cos(angle), Math.sin(angle)];
+    const reach = Math.max(...puffs.map(([x, y, r]) => {
+      const [ox, oy] = [x - 0.5, y - 0.6];
+      const along = ox * dx + oy * dy;
+      const inside = r * r - (ox * ox + oy * oy - along * along);
+      return inside < 0 ? 0 : along + Math.sqrt(inside);
+    }));
+    const toBase = dy > 0 ? 0.17 / dy : Infinity;
+    return toBase * Math.abs(dx) < 0.32 ? [0.5 + dx * toBase, 0.77] : [0.5 + dx * reach, Math.min(0.77, 0.6 + dy * reach)];
+  });
+})();
 
 /** Closed point lists in local (0,0)-based coordinates. */
 export function presetPoints(kind, w, h) {
@@ -57,6 +96,27 @@ export function presetPoints(kind, w, h) {
       });
       return [[0, 0], ...arc(h - 2 * ry, Math.PI, 0), ...arc(0, 0, Math.PI).slice(0, -1), [0, 0]];
     }
+    case "queue-body": {
+      // The same drum lying on its side: its lid is the ellipse on the right.
+      const rx = cylinderCapRadius(w);
+      return [[w - rx, 0], [rx, 0], ...arcPoints(rx, h / 2, rx, h / 2, -Math.PI / 2, -1.5 * Math.PI, DRUM_ARC_STEPS).slice(1), [w - rx, h],
+        ...arcPoints(w - rx, h / 2, rx, h / 2, Math.PI / 2, 1.5 * Math.PI, DRUM_ARC_STEPS).slice(1, -1), [w - rx, 0]];
+    }
+    case "cloud":
+      return fitted(CLOUD, w, h);
+    case "document": {
+      const wave = Array.from({ length: 25 }, (_, step) => [1 - step / 24, 0.88 + 0.12 * Math.sin((step / 24) * 2 * Math.PI)]);
+      return fitted([[0, 0], [1, 0], ...wave], w, h);
+    }
+    case "speech-bubble": {
+      const bottom = h * 0.78;
+      const r = Math.min(24, w * 0.18, bottom * 0.3);
+      const corner = (x, y, from) => arcPoints(x, y, r, r, from, from + Math.PI / 2, 6);
+      return fitted([...corner(w - r, r, -Math.PI / 2), ...corner(w - r, bottom - r, 0), [w * 0.44, bottom], [w * 0.22, h], [w * 0.25, bottom],
+        ...corner(r, bottom - r, Math.PI / 2), ...corner(r, r, Math.PI)], w, h);
+    }
+    case "person-body":
+      return fitted([...arcPoints(0.5, 1, 0.5, 1, -Math.PI, 0, 28)], w, h);
     default:
       return null;
   }
@@ -66,7 +126,7 @@ export const cylinderCapRadius = (h) => Math.min(h / 2, Math.max(8, Math.round(h
 
 /**
  * Skeletons for one preset centred on (cx, cy). `groupId` is required for the
- * two-element cylinder and is attached by the inserter after conversion.
+ * two-element shapes and is attached by the inserter after conversion.
  */
 export function buildPresetSkeleton(kind, { cx = 0, cy = 0, width = presetDefaultSize(kind).width, height = presetDefaultSize(kind).height } = {}) {
   const left = cx - width / 2;
@@ -81,11 +141,31 @@ export function buildPresetSkeleton(kind, { cx = 0, cy = 0, width = presetDefaul
     case "cylinder": {
       const ry = cylinderCapRadius(height);
       return [
-        {
-          type: "ellipse", x: left, y: top, width, height: ry * 2,
-          strokeColor: INK, backgroundColor: "transparent", fillStyle: "solid", strokeWidth: 2, roughness: 1, opacity: 100,
-        },
+        { ...lidBase, x: left, y: top, width, height: ry * 2 },
         lineBase(left, top + ry, presetPoints("cylinder-body", width, height), rigid("cylinder-body")),
+      ];
+    }
+    case "cloud":
+    case "document":
+    case "speech-bubble": {
+      const points = presetPoints(kind, width, height);
+      const [x, y] = points[0];
+      return [lineBase(left + x, top + y, points.map(([px, py]) => [px - x, py - y]), rigid(kind))];
+    }
+    case "queue": {
+      const rx = cylinderCapRadius(width);
+      const points = presetPoints("queue-body", width, height);
+      return [
+        { ...lidBase, x: left + width - rx * 2, y: top, width: rx * 2, height },
+        lineBase(left + width - rx, top, points.map(([px, py]) => [px - points[0][0], py]), rigid("queue-body")),
+      ];
+    }
+    case "person": {
+      const head = { width: Math.min(width, height * 0.5), height: height * 0.5 };
+      const body = presetPoints("person-body", width, height * 0.44);
+      return [
+        { ...lidBase, x: left + (width - head.width) / 2, y: top, ...head },
+        lineBase(left + body[0][0], top + height - height * 0.44 + body[0][1], body.map(([px, py]) => [px - body[0][0], py - body[0][1]]), rigid("person-body")),
       ];
     }
     case "sticky-note":
@@ -101,7 +181,7 @@ export function buildPresetSkeleton(kind, { cx = 0, cy = 0, width = presetDefaul
   }
 }
 
-export const PRESET_KINDS = Object.freeze(["triangle", "hexagon", "funnel", "cylinder", "sticky-note"]);
+export const PRESET_KINDS = Object.freeze(["triangle", "hexagon", "funnel", "cylinder", "cloud", "person", "queue", "document", "speech-bubble", "sticky-note"]);
 
 /* ------------------------------------------------------------------ the armed tool */
 
@@ -118,8 +198,8 @@ export function presetKindOfTool(tool) {
   return PRESET_KINDS.includes(kind) ? kind : null;
 }
 
-/** Tool id for the dock: the preset's id while one is armed, otherwise Excalidraw's tool type. */
-export const dockToolIdOf = (activeTool) => (presetKindOfTool(activeTool) ? activeTool.customType : activeTool?.type || "selection");
+/** Tool id for the dock: the id of an armed preset or stamp, otherwise Excalidraw's tool type. */
+export const dockToolIdOf = (activeTool) => (presetKindOfTool(activeTool) || stampKindOfTool(activeTool) ? activeTool.customType : activeTool?.type || "selection");
 
 /** Tool type for style options and remembered styles. A sticky note brings its own colors, so it has none. */
 export function styleToolTypeOf(activeTool) {
@@ -130,7 +210,7 @@ export function styleToolTypeOf(activeTool) {
 
 /* ------------------------------------------------------------------ finished shapes are not bendable */
 
-const RIGID_KINDS = Object.freeze(["triangle", "hexagon", "funnel", "cylinder-body"]);
+const RIGID_KINDS = Object.freeze(["triangle", "hexagon", "funnel", "cylinder-body", "cloud", "person-body", "queue-body", "document", "speech-bubble", "star"]);
 const SHAPE_TOLERANCE = 0.004;
 
 /** Points scaled into a 1 x 1 box, or null for a flat line. */

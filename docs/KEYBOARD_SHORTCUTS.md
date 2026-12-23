@@ -26,7 +26,7 @@ inputs/textareas/contenteditable/dialogs, during canvas text editing, on key aut
 ## Sub-dock (Alt+Shift+…)
 Select: **V** Select, **H** Lasso · Shapes: **R** Rectangle, **U** Rounded Rectangle, **O** Ellipse, **D** Diamond, **G** Triangle,
 **X** Hexagon, **Y** Cylinder, **N** Funnel, **W** Bucket Fill · Arrow: **A** Arrow, **Q** Double, **C** Curved, **J** Elbow,
-**S** Dashed, **L** Line · Pen: **P** Fine Pencil, **M** Highlighter · Text: **T** Text Block, **K** Sticky Note, **B** Code Block ·
+**S** Dashed, **L** Line · Pen: **P** Fine Pencil, **M** Highlighter · Text: **T** Text Block, **K** Sticky Note, **B** Code Block, **7** Table · Comment: **8** Comment ·
 Image: **I** Upload Image, **F** Frame · Eraser: **E** Eraser, **1** Laser Pointer.
 (Alt+Shift+Z is unused on purpose: Alt+Z is Zen mode.)
 
@@ -36,4 +36,5 @@ Image: **I** Upload Image, **F** Frame · Eraser: **E** Eraser, **1** Laser Poin
 * "Smart Flow Connector" does not exist in the dock, so `C` stays with Code Block. Reassign when that tool ships.
 * The spec's Box Marquee, Pill, Calligraphy Brush, Speech Callout, Half-Filled Circle and Area Eraser are not dock tools today;
   Pill/Circle/Straight Arrow/Straight Line/Stroke Eraser map to Rounded Rectangle/Ellipse/Arrow/Line/Eraser.
+* The stamps and the Cloud, Person, Queue, Document and Speech Bubble shapes have no shortcut (`TOOLS_WITHOUT_SHORTCUT`).
 * Adding a tool: add its id to `SUB` in the registry; `tests/keyboard-shortcuts.test.js` fails until it has a unique chord.

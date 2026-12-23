@@ -62,7 +62,7 @@ test('dock orders slots by section and keeps a purple active accent', () => {
   assert.ok(at('hand') < at('shapes') && at('shapes') < at('connectors') && at('connectors') < at('freehand'));
   assert.ok(at('freehand') < at('text') && at('text') < at('blocks') && at('blocks') < at('frame') && at('frame') < at('eraser'));
   assert.equal(at('todo'), -1, 'Todo List moved to the HUD');
-  assert.deepEqual(DOCK_SLOTS.map((slot) => slot.section).join(''), 'AABBBBBBBBC');
+  assert.deepEqual(DOCK_SLOTS.map((slot) => slot.section).join(''), 'AABBBBBBBBBC');
   assert.match(css, /data-sketchizi-dock-layout="grouped"/);
 });
 

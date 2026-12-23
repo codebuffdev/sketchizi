@@ -107,9 +107,9 @@ test("vertical Primary Dock grip has no reserved 24px space above Hand", () => {
 });
 
 
-test("the Primary Dock lists its own tools (no native overflow control) in 11 slots; removed tools are gone", () => {
+test("the Primary Dock lists its own tools (no native overflow control) in 12 slots; removed tools are gone", () => {
   assert.doesNotMatch(canvas, /sketchiziHideOverflowTools/);
-  assert.deepEqual(DOCK_SLOTS.map((slot) => slot.id), ["selection", "hand", "shapes", "connectors", "line", "freehand", "text", "blocks", "media", "frame", "eraser"]);
+  assert.deepEqual(DOCK_SLOTS.map((slot) => slot.id), ["selection", "hand", "shapes", "connectors", "line", "freehand", "text", "blocks", "media", "frame", "review", "eraser"]);
   const ids = ALL_CHILDREN.map((child) => child.id);
   for (const required of ["draw-to-shape", "bucketfill", "laser", "eraser"]) assert.ok(ids.includes(required), `${required} must remain in the dock`);
   for (const removed of ["ai-assist", "library"]) assert.ok(!ids.includes(removed), `${removed} must be absent`);
