@@ -40,7 +40,8 @@ export const DOCK_SLOTS = Object.freeze([
     { id: "hand", label: "Pan Canvas", kind: "tool", tool: "hand", keyHint: "H" },
     { id: "laser", label: "Laser Pointer", kind: "tool", tool: "laser", keyHint: "K" },
   ] },
-  { id: "shapes", label: "Shapes", section: "B", tools: [
+  // iconGrid: the menu shows only the icons, which draw the shape itself; names are tooltips.
+  { id: "shapes", label: "Shapes", section: "B", iconGrid: true, tools: [
     { id: "rectangle", label: "Rectangle", kind: "tool", tool: "rectangle", keyHint: "R", record: { targets: ["rectangle"], patch: { roundness: null } } },
     { id: "rounded-rectangle", label: "Rounded Rectangle", short: "Rounded", kind: "tool", tool: "rectangle", record: { targets: ["rectangle"], patch: { roundness: { type: 3 } } } },
     { id: "ellipse", label: "Ellipse", kind: "tool", tool: "ellipse", keyHint: "O" },

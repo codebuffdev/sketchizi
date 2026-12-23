@@ -9,7 +9,7 @@ export const DOCK_ICONS = {
   lasso: <><path d="M12 4c5 0 8 2.2 8 5s-3 5-8 5-8-2.2-8-5 3-5 8-5Z" strokeDasharray="2.6 2.2" /><path d="M7 13.2c-.7 2.7-.2 4.8 1.6 5.5 1.5.6 3.2-.6 3.2-2.1 0-1.2-1.5-1.8-2.3-.8-.7.8-.2 2.3 1.4 3.2" /></>,
   hand: <path d="M8 12V5a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v7-3a1.5 1.5 0 0 1 3 0v6c0 4-2.5 6-6 6h-2c-2 0-3.5-1-4.5-2.5L4 14a1.7 1.7 0 0 1 2.5-2.2L8 13" />,
   rectangle: <rect x="4" y="5.5" width="16" height="13" rx="0" />,
-  "rounded-rectangle": <rect x="4" y="5.5" width="16" height="13" rx="6.5" />,
+  "rounded-rectangle": <rect x="4" y="5.5" width="16" height="13" rx="4" />,
   ellipse: <circle cx="12" cy="12" r="8" />,
   diamond: <path d="m12 3 9 9-9 9-9-9 9-9Z" />,
   triangle: <path d="M12 4 21 19H3L12 4Z" />,

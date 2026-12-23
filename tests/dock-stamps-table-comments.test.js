@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { STAMP_KINDS, buildStampSkeleton, nextStampNumber, stampKindOfTool, stampToolId } from "../src/features/canvas/stamps.js";
 import { dockToolIdOf, styleToolTypeOf } from "../src/features/canvas/presetShapes.js";
-import { ALL_CHILDREN, armedIdOfChild, defaultSlotMemory, resolveActiveChild } from "../src/components/app/primaryDockModel.js";
+import { ALL_CHILDREN, DOCK_SLOTS, armedIdOfChild, defaultSlotMemory, resolveActiveChild } from "../src/components/app/primaryDockModel.js";
 import { MAX_COLUMNS, MAX_ROWS, deleteColumn, deleteRow, hitTestTable, insertColumn, insertRow, normalizeRows, parseCells, pasteCells, tableToText } from "../src/features/canvas/table/tableModel.js";
 import { measureTable, wrapCell } from "../src/features/canvas/table/tableLayout.js";
 import { COMMENT_KEY, anchorAt, commentElement, commentThreads, isCommentElement, timeAgo, withoutComments } from "../src/features/comments/commentModel.js";
@@ -125,4 +125,11 @@ test("comment times read naturally", () => {
   assert.equal(timeAgo(0, 30_000), "just now");
   assert.equal(timeAgo(0, 5 * 60_000), "5 min ago");
   assert.equal(timeAgo(0, 3 * 3600_000), "3 h ago");
+});
+
+test("the Shapes menu shows icons only; the names stay as tooltips and for screen readers", () => {
+  const dock = read("../src/components/app/PrimaryDock.jsx");
+  assert.deepEqual(DOCK_SLOTS.filter((slot) => slot.iconGrid).map((slot) => slot.id), ["shapes"]);
+  assert.match(dock, /\{!openSlot\.iconGrid && <span className="sketchizi-tool-sidebar-name">/);
+  assert.match(dock, /aria-label=\{child\.label\}\s*title=\{tooltipLabelWithShortcuts\(child, platform\)\}/);
 });

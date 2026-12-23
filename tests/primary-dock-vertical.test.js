@@ -28,7 +28,7 @@ test("every child has its own distinct icon", () => {
   assert.equal(new Set(bodies).size, bodies.length, "two sub-tools share an identical icon");
   assert.match(icons.get("ellipse"), /<circle/);
   assert.match(icons.get("rectangle"), /rx="0"/);
-  assert.match(icons.get("rounded-rectangle"), /rx="6\.5"/);
+  assert.match(icons.get("rounded-rectangle"), /rx="4"/);
   assert.match(src, /strokeWidth="1\.75"/);
   assert.match(src, /viewBox="0 0 24 24"/);
 });

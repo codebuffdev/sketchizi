@@ -106,10 +106,12 @@
 .sketchizi-tool-sidebar-key { flex: 0 0 auto; color: var(--dd-muted); font-size: 12px; }
 .sketchizi-tool-sidebar-heading { padding: 9px 10px 5px; color: var(--dd-muted); font-size: 12px; font-weight: 600; }
 .sketchizi-tool-sidebar-group:first-child > .sketchizi-tool-sidebar-heading { padding-top: 5px; }
-/* A long list (Shapes): two columns. */
-.sketchizi-tool-sidebar-child-rail.is-wide { width: 372px; }
-.sketchizi-tool-sidebar-child-rail.is-wide .sketchizi-tool-sidebar-group { display: grid; grid-template-columns: 1fr 1fr; column-gap: 2px; }
-.sketchizi-tool-sidebar-child-rail.is-wide .sketchizi-tool-sidebar-heading { grid-column: 1 / -1; }
+/* Shapes: only icons, five in a row. */
+.sketchizi-tool-sidebar-child-rail.is-icons { width: max-content; }
+.sketchizi-tool-sidebar .sketchizi-tool-sidebar-child-rail.is-icons .sketchizi-tool-sidebar-group { display: grid; grid-template-columns: repeat(5, minmax(44px, 1fr)); gap: 2px; }
+.app .sketchizi-tool-sidebar .is-icons .sketchizi-tool-sidebar-child { position: relative; justify-content: center; height: 44px; padding: 0; }
+.is-icons .sketchizi-tool-sidebar-pinned { position: absolute; top: 2px; right: 2px; }
+.is-icons .sketchizi-tool-sidebar-pinned svg { width: 10px; height: 10px; }
 .sketchizi-stamp-armed canvas.excalidraw__canvas.interactive { cursor: var(--sk-stamp-cursor) !important; }
 
 .sketchizi-tool-sidebar-tooltip,
@@ -134,7 +136,7 @@
 .sketchizi-tool-sidebar.is-row .sketchizi-tool-sidebar-pin-note { left: 50%; bottom: calc(100% + 78px); translate: -50% 0; }
 /* A phone on its side is short: menus use two columns. */
 @media (max-height: 519.98px) {
-  .sketchizi-tool-sidebar.is-row .sketchizi-tool-sidebar-group { display: grid; grid-template-columns: 1fr 1fr; }
+  .sketchizi-tool-sidebar.is-row .sketchizi-tool-sidebar-child-rail:not(.is-icons) .sketchizi-tool-sidebar-group { display: grid; grid-template-columns: 1fr 1fr; }
   .sketchizi-tool-sidebar.is-row .sketchizi-tool-sidebar-heading { grid-column: 1 / -1; }
   .sketchizi-tool-sidebar.is-row .sketchizi-tool-sidebar-child-rail,
   .app:has(.sketchizi-tool-options-dock.is-open.is-compact) .sketchizi-tool-sidebar.is-row .sketchizi-tool-sidebar-child-rail { max-height: calc(100dvh - 122px - var(--safe-bottom, 0px)); bottom: calc(100% + 8px); }

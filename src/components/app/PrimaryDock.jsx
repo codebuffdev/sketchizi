@@ -40,8 +40,8 @@ const MENU_BOTTOM_CLEARANCE = 70;
 const MENU_TOP_CLEARANCE = 12;
 // Touch / pen long-press on a menu tool pins it (mouse + keyboard use the context menu).
 const LONG_PRESS_PIN_MS = 550;
-// A longer list of tools is shown in two columns.
-const LONG_GROUP = 10;
+// Icons per row in a menu without names (Shapes).
+const ICON_COLUMNS = 5;
 const PIN_NOTE_MS = 2200;
 const CUSTOM_TOOLS = ["bucketfill", "autoshape", "highlighter", "codeblock", "markdownbox", "table", "commentpin"];
 // Armed for one click on the canvas; their layer disarms them.
@@ -480,7 +480,9 @@ export default function PrimaryDock({
   const handleChildKeyDown = (event) => {
     const buttons = [...menuRef.current.querySelectorAll("button")];
     const index = buttons.indexOf(event.currentTarget);
-    if (event.key === "ArrowDown") { event.preventDefault(); buttons[(index + 1) % buttons.length]?.focus(); }
+    const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: ICON_COLUMNS, ArrowUp: -ICON_COLUMNS }[event.key];
+    if (openSlot?.iconGrid && step && !(event.key === "ArrowLeft" && index === 0)) { event.preventDefault(); buttons[index + step]?.focus(); }
+    else if (event.key === "ArrowDown") { event.preventDefault(); buttons[(index + 1) % buttons.length]?.focus(); }
     else if (event.key === "ArrowUp") { event.preventDefault(); buttons[(index - 1 + buttons.length) % buttons.length]?.focus(); }
     else if (event.key === "ArrowLeft") {
       event.preventDefault();
@@ -540,7 +542,7 @@ export default function PrimaryDock({
       {openSlot && (
         <div
           ref={menuRef}
-          className={`sketchizi-tool-sidebar-child-rail${menuGroups.some((group) => group.tools.length > LONG_GROUP) ? " is-wide" : ""}`}
+          className={`sketchizi-tool-sidebar-child-rail${openSlot.iconGrid ? " is-icons" : ""}`}
           role="toolbar"
           aria-orientation="vertical"
           aria-label={openSlot.more ? openSlot.label : `${openSlot.label} tools`}
@@ -577,10 +579,10 @@ export default function PrimaryDock({
                     onPointerLeave={(event) => { cancelLongPress(); hideTooltip(event); }}
                     onKeyDown={handleChildKeyDown}
                   >
-                    <DockIcon name={child.id} />
-                    <span className="sketchizi-tool-sidebar-name">{child.short || child.label}</span>
+                    <DockIcon name={child.id} size={openSlot.iconGrid ? 22 : undefined} />
+                    {!openSlot.iconGrid && <span className="sketchizi-tool-sidebar-name">{child.short || child.label}</span>}
                     {isPinnedChild && <span className="sketchizi-tool-sidebar-pinned" aria-hidden="true"><DockIcon name="pin" size={14} /></span>}
-                    {keyLabel && <span className="sketchizi-tool-sidebar-key" aria-hidden="true">{keyLabel}</span>}
+                    {keyLabel && !openSlot.iconGrid && <span className="sketchizi-tool-sidebar-key" aria-hidden="true">{keyLabel}</span>}
                   </button>
                 );
               })}
