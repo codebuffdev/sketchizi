@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useState, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
+import { closeOnEscape } from "../hud/popoverEscape.js";
 import { fetchAuthProviders, fetchCurrentUser, fetchGitHubRepositoryConnection, invalidateCurrentUserCache, disconnectGitHubRepositoryConnection, signOut, startGitHubRepositoryConnection, startGitHubSignIn, startGoogleSignIn } from "./authClient.js";
 import { ROLE_PRIVILEGES, USER_ROLES, resolveUserRole } from "../../config/privileges.js";
 import { AdminBuildStrip, RolePill } from "./ProfileIdentity.jsx";
@@ -162,10 +163,8 @@ export default function AuthenticationControl({ getElementCount, handlesAuthRequ
 
   useEffect(() => {
     if (!dialogOpen) return undefined;
-    const close = (event) => { if (event.key === "Escape") setDialogOpen(false); };
-    // Capture Escape before header/editor shortcuts can stop propagation.
-    window.addEventListener("keydown", close, true);
-    return () => window.removeEventListener("keydown", close, true);
+    // Shared handler: editor shortcuts cannot take Escape first.
+    return closeOnEscape(() => setDialogOpen(false));
   }, [dialogOpen]);
 
   useLayoutEffect(() => {

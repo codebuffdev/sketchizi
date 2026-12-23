@@ -59,3 +59,12 @@ test("Excalidraw's tablet strip keeps only the actions the options bar does not 
   assert.match(css, /\.compact-action-item:not\(:has\(> \.ToolIcon_type_button\)/);
   assert.match(css, /\.compact-shape-actions-island \{[^}]*margin-left: 60px/, "and stays clear of the tools");
 });
+
+test("open windows close on Escape even with a shape selected, and ? opens one help window", () => {
+  const src = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
+  const escape = src("features/navigation/useSketchiziEscape.js");
+  for (const name of ["collaboration", "templates", "export", "design", "shortcuts"]) assert.match(escape, new RegExp(`\\n    ${name}: \\(\\) => `), name);
+  assert.match(escape, /openWindow \? closeOnEscape\(/);
+  assert.match(src("features/auth/AuthenticationControl.jsx"), /return closeOnEscape\(\(\) => setDialogOpen\(false\)\);/);
+  assert.match(src("features/navigation/useSketchiziPreferences.js"), /event\.stopImmediatePropagation\(\);\s*openPanel\("shortcuts"\);[\s\S]{0,60}addEventListener\("keydown", openShortcuts, true\)/);
+});

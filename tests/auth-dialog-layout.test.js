@@ -23,9 +23,10 @@ test('body-portalled auth backdrop centers the dialog with viewport positioning 
 });
 
 test('sign-in keeps Escape and backdrop-click dismissal', () => {
-  assert.match(auth, /event\.key === "Escape"\) setDialogOpen\(false\)/);
-  assert.match(auth, /window\.addEventListener\("keydown", close, true\)/);
-  assert.match(auth, /window\.removeEventListener\("keydown", close, true\)/);
+  assert.match(auth, /closeOnEscape\(\(\) => setDialogOpen\(false\)\)/);
+  // The shared handler listens on the window in the capture phase, before the editor can take the key.
+  const shared = readFileSync(new URL("../src/features/hud/popoverEscape.js", import.meta.url), "utf8");
+  assert.match(shared, /window\.addEventListener\("keydown", \(event\) => \{[\s\S]*?close\(\);\s*\}, true\);/);
   assert.match(auth, /aria-label="Close sign-in dialog" autoFocus/);
   assert.match(auth, /event\.target === event\.currentTarget\) setDialogOpen\(false\)/);
   assert.match(auth, /onClick=\{\(\) => setDialogOpen\(false\)\}/);

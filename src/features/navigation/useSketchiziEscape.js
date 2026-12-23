@@ -1,5 +1,6 @@
 import { isDashboardOpen } from "../workspace/dashboardOpenState.js";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { closeOnEscape } from "../hud/popoverEscape.js";
 
 /**
  * Central dismissal point for Sketchizi-owned panels/dialogs.
@@ -37,6 +38,23 @@ export function useSketchiziEscape({
   searchRef,
   apiRef,
 }) {
+  // An open window closes through the shared handler: with a shape selected, an earlier listener took Escape to clear
+  // the selection, and the window stayed open. Same order as the layers below; the command palette on top handles its own Escape.
+  const openWindow = commandPaletteOpen ? null : collaborationOpen ? "collaboration"
+    : templatesModalOpen ? "templates"
+      : exportStudioOpen ? "export"
+        : designStudioOpen ? "design"
+          : activeTransientPanel === "shortcuts" ? "shortcuts" : null;
+  const closeWindowRef = useRef(null);
+  closeWindowRef.current = {
+    collaboration: () => setCollaborationOpen(false),
+    templates: () => setTemplatesModalOpen(false),
+    export: () => setExportStudioOpen(false),
+    design: () => setDesignStudioOpen(false),
+    shortcuts: () => closePanel("shortcuts"),
+  };
+  useEffect(() => (openWindow ? closeOnEscape(() => closeWindowRef.current[openWindow]()) : undefined), [openWindow]);
+
   useEffect(() => {
     const handleKeyDown = (event) => {
       if (event.key !== "Escape" || isDashboardOpen()) return;

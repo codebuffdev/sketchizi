@@ -82,6 +82,20 @@ export function useSketchiziPreferences({ apiRef, apiReady = false, closePanel, 
     else api.scrollToContent?.(elements, { fitToViewport: true, animate: true });
   }, [apiRef]);
 
+  // Capture phase and consumed, or the editor opens its own Help window behind this one.
+  useEffect(() => {
+    const openShortcuts = (event) => {
+      if (event.key !== "?" && !(event.shiftKey && event.key === "/")) return;
+      const target = event.target;
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target?.isContentEditable) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      openPanel("shortcuts");
+    };
+    window.addEventListener("keydown", openShortcuts, true);
+    return () => window.removeEventListener("keydown", openShortcuts, true);
+  }, [openPanel]);
+
   useEffect(() => {
     const handleKeyDown = (event) => {
       const target = event.target;
@@ -89,7 +103,6 @@ export function useSketchiziPreferences({ apiRef, apiReady = false, closePanel, 
       const plainKey = !event.ctrlKey && !event.metaKey && !event.altKey;
       const key = event.key.toLowerCase();
       if (isTyping) return;
-      if (event.key === "?" || (event.shiftKey && event.key === "/")) { event.preventDefault(); openPanel("shortcuts"); return; }
       if (event.key === "/") {
         if (!canEdit) return;
         event.preventDefault();
