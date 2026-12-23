@@ -58,10 +58,10 @@ test("DevOps menu styles define a compact heading and a small-screen layout", ()
 test("document identity distinguishes cloud-backed drawings from local files", () => {
   const header = readFileSync(new URL("../src/components/app/DesktopAppHeader.jsx", import.meta.url), "utf8");
   const css = readFileSync(new URL("../src/styles/document-location.css", import.meta.url), "utf8");
-  assert.match(header, /const storageLocation = isCloudDocument \? "Cloud" : currentDocumentFileBacked \? "File" : "Browser"/);
+  // The tab menu's one status line names where the document lives: Saved Files, disk, or this browser only.
+  assert.match(header, /"Saved to disk"\)\s*: saveState === "saved" \? "Autosaved in this browser only" : `Browser draft/);
   assert.match(header, /const documentStatusLabel = isCloudDocument/);
   assert.match(header, /cloudStatusLabels\[cloudSaveState\]/);
-  assert.match(header, /aria-label="Storage location"/);
   assert.match(css, /\.desktop-app-document-location/);
   assert.match(styleEntry, /@import "\.\/styles\/document-location\.css";/);
 });

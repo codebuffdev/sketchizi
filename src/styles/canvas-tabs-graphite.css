@@ -457,7 +457,7 @@
     right: auto;
     z-index: 55;
     transform: none;
-    width: min(368px, calc(100vw - 24px));
+    width: min(256px, calc(100vw - 24px));
     max-height: calc(100dvh - 120px);
     overflow-y: auto;
     overscroll-behavior: contain;

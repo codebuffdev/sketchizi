@@ -65,10 +65,13 @@ function ViewCommandIcon({ name }) {
   return <span className="desktop-app-dropdown-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name] || paths.fit}</svg></span>;
 }
 
+const CLOUD_ACTION_STATES = { saved: "Saved", saving: "Saving…", pending: "Pending", error: "Issue", conflict: "Conflict" };
+
 function CanvasActionIcon({ name }) {
   const paths = {
     save: <><path d="M5 3h12l4 4v14H3V3h2Z" /><path d="M7 3v6h10V3M7 21v-7h10v7" /></>,
     cloud: <><path d="M7 18H6a4 4 0 1 1 .8-7.9A6 6 0 0 1 18.5 9 4.5 4.5 0 0 1 18 18h-1" /><path d="m9 14 3-3 3 3M12 11v9" /></>,
+    file: <><path d="M6 2.5h8l5 5V21a.5.5 0 0 1-.5.5h-12A.5.5 0 0 1 6 21V2.5Z" /><path d="M14 2.5V8h5M12.5 11v6M10 14.8l2.5 2.5 2.5-2.5" /></>,
     download: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5M12 15V3" /></>,
     backup: <><path d="M12 3v12M7 10l5 5 5-5" /><path d="M4 19h16" /><path d="M5 6a9 9 0 0 1 14 0" /></>,
     export: <><path d="M14 3h7v7M10 14 21 3" /><path d="M19 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6" /></>,
@@ -779,7 +782,8 @@ export default function DesktopAppHeader({
     error: "Cloud save failed",
     conflict: "Cloud save conflict",
   };
-  const storageLocation = isCloudDocument ? "Cloud" : currentDocumentFileBacked ? "File" : "Browser";
+  const localRecoveryHint = isCloudDocument || currentDocumentFileBacked ? undefined
+    : "Sketchizi autosaves this canvas in this browser on this device. Local autosave is not a cloud backup, and not a saved file: save to a file or the cloud for a permanent copy. Closed tabs stay under Recently closed.";
   const documentStatusLabel = isCloudDocument
     ? (cloudStatusLabels[cloudSaveState] || "Saved Files")
     : currentDocumentFileBacked
@@ -1326,73 +1330,54 @@ export default function DesktopAppHeader({
           activeDownloadAction={<CanvasTabDownload name={activeCanvasTabName} api={canvasApi} onDownload={onDownloadCanvas} onOpenExportStudio={onOpenExportStudio} />}
           activeMenu={
             <div className="canvas-tabs-active-menu-content">
-              <div className="canvas-tabs-active-menu-heading">
+              <div className="canvas-tabs-active-menu-heading" title={localRecoveryHint}>
                 <strong>{activeCanvasTabName}</strong>
-                <span>{documentStatusLabel}</span>
-              </div>
-              <div className="canvas-tabs-active-menu-status">
-                {isCloudDocument && <span className={`canvas-tab-status-dot is-${cloudSaveState}`} aria-label={cloudStatusLabels[cloudSaveState] || "Saved Files"} />}
-                {!isCloudDocument && !currentDocumentFileBacked && ["pending", "saving", "saved", "error"].includes(saveState) && (
-                  <span
-                    className={`desktop-app-document-identity-dirty-dot is-${saveState === "saved" ? "draft" : saveState}`}
-                    aria-label={saveState === "saved" ? "Browser draft: autosaved in this browser, not saved to a file" : saveState === "error" ? "Local save failed" : saveState === "saving" ? "Saving locally" : "Local changes waiting to be saved"}
-                    title={saveState === "saved" ? "Browser draft: autosaved in this browser, not saved to a file" : saveState === "error" ? "Local save failed" : saveState === "saving" ? "Saving locally" : "Local changes waiting to be saved"}
-                  />
-                )}
-                <span className="desktop-app-document-location" aria-label="Storage location">{storageLocation}</span>
-                <span>{isCloudDocument ? "Saved Files" : currentDocumentFileBacked ? "Saved to disk" : "Browser draft"}</span>
-                <span className="canvas-tabs-active-menu-status-detail">{isCloudDocument ? (cloudStatusLabels[cloudSaveState] || "Saved Files") : currentDocumentFileBacked ? (currentDocumentDirty ? "Unsaved file changes" : "Saved to disk") : saveStateLabel}</span>
+                <span className="canvas-tabs-active-menu-status">
+                  {isCloudDocument && <span className={`canvas-tab-status-dot is-${cloudSaveState}`} aria-hidden="true" />}
+                  {!isCloudDocument && !currentDocumentFileBacked && ["pending", "saving", "saved", "error"].includes(saveState) && (
+                    <span className={`desktop-app-document-identity-dirty-dot is-${saveState === "saved" ? "draft" : saveState}`} aria-hidden="true" />
+                  )}
+                  <span className="canvas-tabs-active-menu-status-detail">{isCloudDocument
+                    ? (cloudStatusLabels[cloudSaveState] || "Saved Files")
+                    : currentDocumentFileBacked ? (currentDocumentDirty ? "Unsaved file changes" : "Saved to disk")
+                      : saveState === "saved" ? "Autosaved in this browser only" : `Browser draft · ${saveStateLabel}`}</span>
+                </span>
               </div>
 
-              <section className="canvas-tabs-menu-section" aria-label="Save and sync">
-                <h3>Save &amp; sync</h3>
-                <div className="canvas-tabs-active-menu-actions">
-                  <button type="button" className="canvas-tabs-active-menu-action-button" onClick={() => onSaveNow?.()} aria-label="Save locally">
-                    <CanvasActionIcon name="save" />
-                    <span className="canvas-tabs-active-menu-action-copy"><strong>Save locally</strong><small>Keep a copy on this device</small></span>
-                    <span className={`canvas-tabs-action-state is-${saveState === "saved" ? "draft" : saveState}`}>{saveState === "saved" ? "Autosaved" : saveState === "saving" ? "Saving…" : saveState === "pending" ? "Unsaved" : saveState === "error" ? "Issue" : "Auto-save"}</span>
-                  </button>
-                  <button type="button" className="canvas-tabs-active-menu-action-button" onClick={() => onSaveToCloud?.()} disabled={cloudSaveState === "loading" || cloudSaveState === "saving"} aria-label={isCustomPostgres ? "Save to Custom Postgres" : "Save to Saved Files"}>
-                    <CanvasActionIcon name="cloud" />
-                    <span className="canvas-tabs-active-menu-action-copy">
-                      <strong>{isCustomPostgres ? "Save to Postgres" : "Save to cloud"}</strong>
-                      <small>{isCustomPostgres ? "Persist & auto-sync to your Postgres container" : "Sync with your Saved Files"}</small>
-                    </span>
-                    <span className={`canvas-tabs-action-state is-${cloudSaveState}`}>{cloudSaveState === "saved" ? "Saved" : cloudSaveState === "saving" ? "Saving…" : cloudSaveState === "pending" ? "Pending" : cloudSaveState === "error" ? "Issue" : cloudSaveState === "conflict" ? "Conflict" : isCustomPostgres ? "Postgres" : "Cloud"}</span>
-                  </button>
-                </div>
+              {/* One line per action; what each one does is its tooltip. A state shows only when it needs attention. */}
+              <section className="canvas-tabs-active-menu-actions" aria-label="Save and sync">
+                <button type="button" className="canvas-tabs-active-menu-action-button" onClick={() => onSaveNow?.()} aria-label="Save locally" title="Keep a copy on this device">
+                  <CanvasActionIcon name="save" />
+                  <span className="canvas-tabs-active-menu-action-copy">Save locally</span>
+                  {!localRecoveryHint && ["pending", "saving", "error"].includes(saveState) && <span className={`canvas-tabs-action-state is-${saveState}`}>{saveState === "saving" ? "Saving…" : saveState === "pending" ? "Unsaved" : "Issue"}</span>}
+                </button>
+                <button type="button" className="canvas-tabs-active-menu-action-button" onClick={() => onSaveToCloud?.()} disabled={cloudSaveState === "loading" || cloudSaveState === "saving"} aria-label={isCustomPostgres ? "Save to Custom Postgres" : "Save to Saved Files"} title={isCustomPostgres ? "Persist & auto-sync to your Postgres container" : "Sync with your Saved Files"}>
+                  <CanvasActionIcon name="cloud" />
+                  <span className="canvas-tabs-active-menu-action-copy">{isCustomPostgres ? "Save to Postgres" : "Save to cloud"}</span>
+                  {CLOUD_ACTION_STATES[cloudSaveState] && <span className={`canvas-tabs-action-state is-${cloudSaveState}`}>{CLOUD_ACTION_STATES[cloudSaveState]}</span>}
+                </button>
               </section>
 
-              <div className="canvas-tabs-recovery-note">
-                <strong>Local save &amp; recovery</strong>
-                <span>Sketchizi autosaves this canvas in this browser on this device.</span>
-                <span>Local autosave is not a cloud backup.</span>
-                <span>It is also not a saved file: save to a file or the cloud for a permanent copy. Closed tabs stay under Recently closed.</span>
-              </div>
-
-              <section className="canvas-tabs-menu-section" aria-label="Download and export">
-                <h3>Download &amp; export</h3>
-                <div className="canvas-tabs-active-menu-actions">
-                  <button type="button" className="canvas-tabs-active-menu-action-button" onClick={() => { if (currentDocumentFileBacked) onSaveToFile?.(); else onSaveAs?.(); setSaveDetailsOpen(false); }} aria-label={currentDocumentFileBacked ? "Save" : "Save to file…"}>
-                    <CanvasActionIcon name="save" />
-                    <span className="canvas-tabs-active-menu-action-copy"><strong>{currentDocumentFileBacked ? "Save" : "Save to file…"}</strong><small>{currentDocumentFileBacked ? "Save changes to this file" : "Choose where to save this canvas"}</small></span>
+              <section className="canvas-tabs-active-menu-actions" aria-label="Download and export">
+                <button type="button" className="canvas-tabs-active-menu-action-button" onClick={() => { if (currentDocumentFileBacked) onSaveToFile?.(); else onSaveAs?.(); setSaveDetailsOpen(false); }} aria-label={currentDocumentFileBacked ? "Save" : "Save to file…"} title={currentDocumentFileBacked ? "Save changes to this file" : "Choose where to save this canvas"}>
+                  <CanvasActionIcon name="file" />
+                  <span className="canvas-tabs-active-menu-action-copy">{currentDocumentFileBacked ? "Save" : "Save to file…"}</span>
+                </button>
+                {currentDocumentFileBacked && (
+                  <button type="button" className="canvas-tabs-active-menu-action-button" onClick={() => onSaveAs?.()} aria-label="Save As" title="Save a separate copy to another file">
+                    <CanvasActionIcon name="download" />
+                    <span className="canvas-tabs-active-menu-action-copy">Save As…</span>
                   </button>
-                  {currentDocumentFileBacked && (
-                    <button type="button" className="canvas-tabs-active-menu-action-button" onClick={() => onSaveAs?.()} aria-label="Save As">
-                      <CanvasActionIcon name="download" />
-                      <span className="canvas-tabs-active-menu-action-copy"><strong>Save As…</strong><small>Save a separate copy to another file</small></span>
-                    </button>
-                  )}
-                  <button type="button" className="canvas-tabs-active-menu-action-button" onClick={() => onDownloadRecoveryBackup?.()} aria-label="Download recovery backup">
-                    <CanvasActionIcon name="backup" />
-                    <span className="canvas-tabs-active-menu-action-copy"><strong>Recovery backup</strong><small>Download a portable backup of this canvas</small></span>
-                  </button>
-                  <button type="button" className="canvas-tabs-active-menu-action-button" onClick={() => { setSaveDetailsOpen(false); onOpenExportStudio?.(); }} aria-label="Export studio">
-                    <CanvasActionIcon name="export" />
-                    <span className="canvas-tabs-active-menu-action-copy"><strong>Export studio...</strong><small>Choose PNG, SVG, clipboard and export settings</small></span>
-                    <kbd className="canvas-tabs-export-shortcut-hint" aria-label="Control or Command plus Shift plus E">Ctrl+Shift+E</kbd>
-                  </button>
-                </div>
+                )}
+                <button type="button" className="canvas-tabs-active-menu-action-button" onClick={() => onDownloadRecoveryBackup?.()} aria-label="Download recovery backup" title="Download a portable backup of this canvas">
+                  <CanvasActionIcon name="backup" />
+                  <span className="canvas-tabs-active-menu-action-copy">Recovery backup</span>
+                </button>
+                <button type="button" className="canvas-tabs-active-menu-action-button" onClick={() => { setSaveDetailsOpen(false); onOpenExportStudio?.(); }} aria-label="Export studio" title="Choose PNG, SVG, clipboard and export settings">
+                  <CanvasActionIcon name="export" />
+                  <span className="canvas-tabs-active-menu-action-copy">Export studio...</span>
+                  <kbd className="canvas-tabs-export-shortcut-hint" aria-label="Control or Command plus Shift plus E">Ctrl+Shift+E</kbd>
+                </button>
               </section>
             </div>
           }

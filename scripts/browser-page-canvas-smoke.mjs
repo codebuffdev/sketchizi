@@ -70,8 +70,9 @@ try {
  for (const action of ['Save locally','Save to Saved Files','Save to file','Download recovery backup','Export studio']) {
   assert.equal(await documentMenu.getByRole('button',{name:new RegExp(action,'i')}).count(),1,action+' must be discoverable in the canvas menu');
  }
- assert(await documentMenu.getByText('Save & sync',{exact:true}).count()===1,'Save actions must have a clear section heading');
- assert(await documentMenu.getByText('Download & export',{exact:true}).count()===1,'Download and export actions must have a clear section heading');
+ assert(await documentMenu.getByRole('region',{name:'Save and sync'}).getByRole('button').count()===2,'Save actions must be grouped under a named section');
+ assert(await documentMenu.getByRole('region',{name:'Download and export'}).getByRole('button').count()===3,'Download and export actions must be grouped under a named section');
+ assert(await documentMenu.getByText(/this browser only|Browser draft/).count()===1,'The menu must say the canvas is kept in this browser');
  await page.getByRole('button',{name:'Canvas options'}).click();
  await documentMenu.waitFor({state:'detached'});
  await ensureHeaderVisible();

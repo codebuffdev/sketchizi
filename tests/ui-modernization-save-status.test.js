@@ -35,7 +35,8 @@ test("header wires Save now and recovery download to existing persistence callba
 });
 
 test("recovery details explain browser-local storage and expose current-canvas backup", () => {
-  assert.match(header, /Local save &amp; recovery/);
+  assert.match(header, /className="canvas-tabs-active-menu-heading" title=\{localRecoveryHint\}/);
+  assert.match(header, /Autosaved in this browser only/);
   assert.match(header, /autosaves this canvas in this browser on this device/);
   assert.match(header, /Download recovery backup/);
   assert.match(header, /Local autosave is not a cloud backup/);
@@ -57,16 +58,14 @@ test("save status stylesheet is imported with the other stylesheets before CSS r
 
 
 test("document identity distinguishes cloud-backed drawings from local files in the active-tab menu", () => {
-  assert.match(header, /const storageLocation = isCloudDocument \? "Cloud" : currentDocumentFileBacked \? "File" : "Browser"/);
-  assert.match(header, /className="desktop-app-document-location"[^>]*>\{storageLocation\}/);
-  assert.match(header, /isCloudDocument \? "Saved Files" : currentDocumentFileBacked \? "Saved to disk" : "Browser draft"/);
+  assert.match(header, /isCloudDocument\s+\? \(cloudStatusLabels\[cloudSaveState\] \|\| "Saved Files"\)/);
+  assert.match(header, /`Browser draft · \$\{saveStateLabel\}`/);
   assert.match(header, /currentDocumentFileBacked \? \(currentDocumentDirty \? "Unsaved file changes" : "Saved to disk"\)/);
 });
 
 test("active-tab status dot follows local autosave state, not file dirty state", () => {
   assert.match(header, /!isCloudDocument && !currentDocumentFileBacked && \["pending", "saving", "saved", "error"\]\.includes\(saveState\)/);
   assert.match(header, /desktop-app-document-identity-dirty-dot is-\$\{saveState === "saved" \? "draft" : saveState\}/);
-  assert.match(header, /Browser draft: autosaved in this browser, not saved to a file/);
   assert.match(header, /canvas-tab-status-dot is-\$\{cloudSaveState\}/);
   assert.match(styles, /\.desktop-app-document-identity-dirty-dot\.is-saved\s*\{/);
   assert.match(styles, /\.desktop-app-document-identity-dirty-dot\.is-pending/);
@@ -75,17 +74,17 @@ test("active-tab status dot follows local autosave state, not file dirty state",
 });
 
 
-test("canvas menu groups save, cloud, download and backup actions with clear descriptions", () => {
-  assert.match(header, /<h3>Save &amp; sync<\/h3>/);
-  assert.ok(header.includes("<h3>Download &amp; export</h3>"));
+test("canvas menu groups save, cloud, download and backup actions, one line each with its description as a tooltip", () => {
+  assert.match(header, /aria-label="Save and sync"/);
+  assert.match(header, /aria-label="Download and export"/);
   assert.match(header, /aria-label="Save locally"/);
   assert.ok(header.includes('"Save to Saved Files"') && header.includes('"Save to Custom Postgres"'));
   assert.ok(header.includes('aria-label={currentDocumentFileBacked ? "Save" : "Save to file…"}'));
   assert.match(header, /aria-label="Download recovery backup"/);
   assert.match(header, /aria-label="Export studio"/);
   assert.ok(header.includes("Export studio..."));
-  assert.match(header, /Choose PNG, SVG, clipboard and export settings/);
-  assert.match(header, /Keep a copy on this device/);
+  assert.match(header, /title="Choose PNG, SVG, clipboard and export settings"/);
+  assert.match(header, /title="Keep a copy on this device"/);
   assert.match(header, /Sync with your Saved Files/);
   assert.match(tabStyles, /\.canvas-tabs-active-menu-action-copy/);
   assert.match(tabStyles, /\.canvas-tabs-action-state\.is-saved/);

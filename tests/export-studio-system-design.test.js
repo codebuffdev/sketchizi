@@ -10,9 +10,9 @@ const modal = read("src/components/app/ExportStudioModal.jsx");
 const nativeMenu = read("src/features/navigation/useNativeSketchiziMenu.js");
 
 test("document tab popover restores Export Studio after Recovery backup", () => {
-  const recovery = header.indexOf("<strong>Recovery backup</strong>");
-  const studio = header.indexOf("<strong>Export studio...</strong>");
-  assert.ok(header.includes("<h3>Download &amp; export</h3>"));
+  const recovery = header.indexOf(">Recovery backup</span>");
+  const studio = header.indexOf(">Export studio...</span>");
+  assert.ok(header.includes('aria-label="Download and export"'));
   assert.ok(recovery >= 0 && studio > recovery);
   assert.ok(header.includes("Choose PNG, SVG, clipboard and export settings"));
   assert.ok(header.includes('aria-label="Export studio"'));
