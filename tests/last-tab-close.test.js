@@ -100,6 +100,8 @@ test("App wiring: last close clears scene, cloud binding, active id and unmounts
 });
 
 test("welcome chooser shows even when a cloud deep link is in the URL and the API is gone", () => {
+  // Whatever closed the last tab, an effect brings the welcome page back.
+  assert.match(app, /if \(!nothingOpen \|\| startupChooserOpen \|\| designStudioOpen\) return;\s*startupChoiceMadeRef\.current = false;\s*setStartupChooserOpen\(true\);/);
   assert.match(app, /startupChooserOpen && sketchReady && \(apiReady \|\| noOpenCanvas\) && \(!cloudDiagramId \|\| noOpenCanvas\)/);
   assert.match(app, /chooseStartupCanvas = useCallback\(\(mode\) => \{[\s\S]*canvasTabsRef\.current\.length === 0\) createCanvasTab\(/, "reopening from welcome creates the tab");
   assert.match(app, /mode: "infinite"/);
@@ -110,7 +112,7 @@ test("welcome chooser shows even when a cloud deep link is in the URL and the AP
 test("refreshing after the last tab was closed restores the welcome page, not a fresh Canvas 1", () => {
   const hook = readFileSync(new URL("../src/hooks/useWorkspaceTabs.js", import.meta.url), "utf8");
   // An explicitly empty saved manifest must not fall through to the "create canvas-1" branch.
-  const branchStart = hook.indexOf("} else if (Array.isArray(stored) && !cloudDiagramId) {");
+  const branchStart = hook.indexOf("} else if (Array.isArray(stored) && !cloudDiagramId && !getCollaborationRoomId()) {");
   const fallbackStart = hook.indexOf('id: "canvas-1", name: "Canvas 1", ...createTabDates(), todoItems');
   assert.notEqual(branchStart, -1, "missing the empty-manifest branch");
   assert.ok(branchStart < fallbackStart, "empty-manifest branch must run before the canvas-1 fallback");

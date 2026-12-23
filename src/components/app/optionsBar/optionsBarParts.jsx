@@ -3,7 +3,8 @@ import { closeOnEscape } from "../../../features/hud/popoverEscape.js";
 
 /**
  * The pieces every options bar is built from (shapes, lines, pen and text), so they all look and behave the same:
- * colors are in the bar, and related options share one button that shows the current choice and opens a small panel above it.
+ * colors are in the bar, and every other kind of option has its own button that shows the current choice and opens a small panel
+ * above it.
  * On narrow screens the groups are labelled buttons that open small sheets.
  */
 
@@ -53,6 +54,8 @@ export const ICONS = Object.freeze({
   noList: "M5 6h14M5 12h14M5 18h9",
   checklist: "M4 5.5h4v4H4zM4 14.5h4v4H4zM12 7.5h8M12 16.5h8",
   list: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01",
+  heading: "M6 5v14M18 5v14M6 12h12",
+  lineHeight: "M11 6h9M11 12h9M11 18h9M5 5v14M3 7l2-2 2 2M3 17l2 2 2-2",
   wrap: "M4 6h16M4 12h13a3 3 0 0 1 0 6h-4M15 16l-2 2 2 2M4 18h5",
   reset: "M5 5h12M11 5 9 18M14 14l6 6M20 14l-6 6",
   markdown: "M3 6h18v12H3zM6.5 15V9l2.5 3 2.5-3v6M16.5 9v6M14.5 13l2 2 2-2",

@@ -117,7 +117,7 @@ test("chapter workspace is full-bleed and removes the boxed sheet width controls
 });
 
 test("Pages paper and textures stay behind fully opaque native canvas rendering", () => {
-  assert.match(pages, /function getPagePaperBackground\(appState, isPagesMode = false\)\s*\{[\s\S]*?if \(isPagesMode\)[\s\S]*?return 'transparent'/);
+  assert.match(pages, /function getPagePaperBackground\(isPagesMode = false\)\s*\{[\s\S]*?if \(isPagesMode\)[\s\S]*?return 'transparent'/);
   assert.match(pages, /viewBackgroundColor: 'transparent'/);
   assert.match(pages, /requestExcalidrawCanvasRefresh/);
   assert.match(pages, /window\.dispatchEvent\(new Event\('resize'\)\)/);

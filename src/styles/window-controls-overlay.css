@@ -52,7 +52,7 @@
     --wco-kbd-bg: rgba(15, 23, 42, 0.07);
     --wco-tab-bg: rgba(128, 128, 128, 0.09);
     --wco-tab-line: rgba(128, 128, 128, 0.35);
-    --wco-tab-accent: #6b7280;
+    --wco-tab-accent: #0866ff;
     --wco-text: #1f2937;
     --wco-muted: #5b6472;
     --wco-accent: #374151;
@@ -71,7 +71,7 @@
     --wco-kbd-bg: rgba(255, 255, 255, 0.10);
     --wco-tab-bg: rgba(128, 128, 128, 0.10);
     --wco-tab-line: rgba(128, 128, 128, 0.30);
-    --wco-tab-accent: #9ca3af;
+    --wco-tab-accent: #2d88ff;
     --wco-text: #f8fafc;
     --wco-muted: #94a3b8;
     --wco-accent: #d1d5db;

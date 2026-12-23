@@ -491,6 +491,8 @@ html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-co
     background: #1e2433;
     color: #f1f5f9;
   }
+  /* Under an open dialog's backdrop, like every other control, instead of shining through on top of it. */
+  :root:has(:is(.collaboration-backdrop, .grid-setup-layer, .cloud-save-dialog-backdrop, .sketchizi-export-backdrop, .auth-dialog-backdrop, .canvas-replacement-backdrop, .canvas-tab-close-backdrop)) .app.canvas-first-header.sk-compact-hud :is(.desktop-app-workspace-trigger, .sketchizi-tool-sidebar) { z-index: 30 !important; }
   /* Connection dot (green = connected, amber = offline). */
   .desktop-app-workspace-trigger-dot {
     position: absolute;

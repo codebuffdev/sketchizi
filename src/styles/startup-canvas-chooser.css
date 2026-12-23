@@ -221,7 +221,7 @@
 .startup-canvas-option-system { --accent: 16 185 129; }
 .startup-canvas-option-story { --accent: 236 72 153; }
 .startup-canvas-option-thinking { --accent: 45 212 191; }
-.startup-canvas-option-markdown { --accent: 99 102 241; }
+.startup-canvas-option-markdown { --accent: 249 115 22; }
 .startup-canvas-option-system-design:hover, .startup-canvas-option-system-design:focus-visible { border-color: #059669; }
 /* Light surfaces need deeper tones of the same hues to keep the plate readable. */
 .app.theme-light .startup-canvas-option-infinity, .app[data-theme="light"] .startup-canvas-option-infinity { --accent: 109 40 217; }
@@ -230,7 +230,7 @@
 .app.theme-light .startup-canvas-option-system, .app[data-theme="light"] .startup-canvas-option-system { --accent: 5 150 105; }
 .app.theme-light .startup-canvas-option-story, .app[data-theme="light"] .startup-canvas-option-story { --accent: 190 24 93; }
 .app.theme-light .startup-canvas-option-thinking, .app[data-theme="light"] .startup-canvas-option-thinking { --accent: 13 148 136; }
-.app.theme-light .startup-canvas-option-markdown, .app[data-theme="light"] .startup-canvas-option-markdown { --accent: 67 56 202; }
+.app.theme-light .startup-canvas-option-markdown, .app[data-theme="light"] .startup-canvas-option-markdown { --accent: 194 65 12; }
 
 /* ---- Continue: recent drafts and existing files ---- */
 .app .startup-canvas-chooser .startup-canvas-drafts { max-height: none; margin: 0; overflow: visible; gap: 6px; }

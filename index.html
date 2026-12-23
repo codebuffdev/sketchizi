@@ -4,6 +4,8 @@
 		<meta charset="UTF-8" />
 		<script>window.EXCALIDRAW_ASSET_PATH = "/";</script>
 		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+		<script>try { var t = localStorage.getItem("diagram-app-theme"); if (t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.setAttribute("data-boot-theme", "dark"); } catch (e) { /* storage blocked: light */ }</script>
+		<style>html[data-boot-theme="dark"]:not(:has(#root > *)), html[data-boot-theme="dark"]:not(:has(#root > *)) body { background: #0b0f14 !important; }</style>
 		<title>Sketchizi — Free Online Diagram &amp; Architecture Designer</title>
 		<meta name="description" content="Create flowcharts, UML diagrams, and cloud architecture designs online with Sketchizi, a free diagram editor with collaboration and editable diagram files." />
 		<link rel="canonical" href="https://sketchizi.pages.dev/" />

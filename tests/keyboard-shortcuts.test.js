@@ -37,7 +37,7 @@ test("every primary dock tool has its documented plain-letter shortcut", () => {
 });
 
 test("every sub-dock tool has its own Alt+Shift chord and none is missing", () => {
-  assert.equal(subTools.length, 30);
+  assert.equal(subTools.length, 31);
   for (const child of subTools) {
     const d = sub(child.id);
     assert.ok(d, `no sub shortcut for ${child.id}`);

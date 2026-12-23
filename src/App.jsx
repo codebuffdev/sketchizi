@@ -1000,6 +1000,8 @@ function App() {
     if (appState?.activeTool?.type === "text" || appState?.editingElement) return;
     const hasLiveElements = (Array.isArray(elements) ? elements : []).some((element) => element && !element.isDeleted && !element.deleted);
     const hasRestoredElements = useRestoredFallback && (savedSketch?.elements || []).some((element) => element && !element.isDeleted && !element.deleted);
+    // With every tab closed nothing is open, whatever a late scene update still carries: the effect below shows the chooser.
+    if (tabsReadyRef.current && !hasOpenTabsRef.current) return;
     if (hasLiveElements || hasRestoredElements) {
       // Existing content means startup is already past the canvas-choice step.
       // Keep this latched: transient empty-scene updates during canvas interaction
@@ -2595,6 +2597,14 @@ function App() {
     setStartupChooserOpen(false);
   }, [startupChooserOpen, canvasTabsReady, canvasTabs.length]);
 
+  // No open tab always means the welcome page, however the last one went away; otherwise the window would stay empty.
+  const nothingOpen = sketchReady && canvasTabsReady && canvasTabs.length === 0;
+  useEffect(() => {
+    if (!nothingOpen || startupChooserOpen || designStudioOpen) return;
+    startupChoiceMadeRef.current = false;
+    setStartupChooserOpen(true);
+  }, [nothingOpen, startupChooserOpen, designStudioOpen]);
+
   // Each time the welcome screen opens it starts unfiltered.
   useEffect(() => {
     if (!startupChooserOpen) return;
@@ -3078,7 +3088,7 @@ function App() {
         />
       )}
 
-      {startupChooserOpen && sketchReady && (apiReady || noOpenCanvas) && (!cloudDiagramId || noOpenCanvas) && collaborationCanEdit && (
+      {startupChooserOpen && sketchReady && (apiReady || noOpenCanvas) && (!cloudDiagramId || noOpenCanvas) && (collaborationCanEdit || noOpenCanvas) && (
         <div className="startup-canvas-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && canvasTabs.length > 0) { startupChoiceMadeRef.current = true; setStartupChooserOpen(false); } }}>
           <section className="startup-canvas-chooser" role="dialog" aria-modal="true" aria-labelledby="startup-canvas-title">
             <div className="startup-canvas-header">

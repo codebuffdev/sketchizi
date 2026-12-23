@@ -368,7 +368,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const editingTextElement = appState.editingTextElement?.type === "text" ? appState.editingTextElement : null;
   const selectionType = selected.length ? styleElementType(selected[0]) : editingTextElement?.type || null;
   const tool = customTool === "bucketfill" ? "bucket-fill"
-    : customTool === "autoshape" ? "draw-to-shape"
+    : customTool === "autoshape" || activeTool === "autoshape" ? "draw-to-shape"
       : ["note", "sticky-note", "stickynote", "notes"].includes(customTool) ? "text"
         : ["highlighter", "area-mask", "areamask"].includes(customTool) ? customTool
           : activeTool;
@@ -806,35 +806,26 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const startHead = currentArrowhead("startArrowhead", "currentItemStartArrowhead", null) || "none";
   const endHead = currentArrowhead("endArrowhead", "currentItemEndArrowhead", "arrow") || "none";
 
-  // Wide screens: related options share one button that shows the current choice. Its panel stays open while picking, so
-  // several can be changed in one go.
+  // Wide screens: one button per kind of option. It shows the current choice and opens a small panel with only that option.
+  const showRoughness = isShape || isLine;
   const roughnessIcons = <Choices label="Sketchiness" value={roughness} onChange={(value) => update({ roughness: Number(value) })} options={withIcons(ROUGHNESS, SKETCH_ICONS)} />;
-  const linePanel = (
-    <>
-      {showStrokeWidth && widthControls}
-      {showStrokeStyle && styleControls}
-      {(isShape || isLine) && <div className="sk-opt-line-row">{roughnessIcons}
-        {showCorners && <><Separator /><IconButton name="Round corners" pressed={activeRoundness} onClick={() => setCorners(!activeRoundness)}><OptIcon d={ICONS.roundCorners} /></IconButton></>}
-      </div>}
-      {isDraw && <div className="sk-opt-line-row"><IconButton name="Pen pressure" title="Pen pressure: thicker when you press harder" pressed={Boolean(pressure)} onClick={() => update({ pressure: !pressure })}><OptIcon d={ICONS.pressure} /></IconButton></div>}
-    </>
-  );
-  const endsPanel = type === "arrow" && (
-    <div className="sk-opt-line-row">
-      <Choices label="Start arrowhead" value={startHead} onChange={setArrowhead("startArrowhead")} options={withIcons(ARROWHEADS, HEAD_ICONS, true)} /><Separator />
-      <IconButton name="Swap ends: start and end arrowheads" onClick={swapArrowheadEnds}><OptIcon d={ICONS.swap} /></IconButton><Separator />
-      <Choices label="End arrowhead" value={endHead} onChange={setArrowhead("endArrowhead")} options={withIcons(ARROWHEADS, HEAD_ICONS)} />
-    </div>
-  );
+  const headChoices = (key, label, value, flip) => <Choices label={label} value={value} onChange={setArrowhead(key)} options={withIcons(ARROWHEADS, HEAD_ICONS, flip)} />;
+  const roughnessName = ROUGHNESS.find(([value]) => value === Number(roughness))?.[1] || "Clean";
   const inlineControls = !compact && !iconOnlySelection && (
     <>
       {isShape && filling && <MenuButton name={`Fill pattern: ${shownFillStyle || "none"}`} open={openId === "pattern"} onClick={() => togglePanel("pattern")}><OptGlyph d={shownFillStyle ? FILL_ICONS[shownFillStyle] : "M5 5h14v14H5z"} /></MenuButton>}
       {isHighlighter && <IconButton name="Filled" pressed={fillColor !== "transparent"} onClick={() => toggleHighlighterFill(fillColor === "transparent")}><OptIcon d={ICONS.filled} /></IconButton>}
-      {showStrokeWidth && <MenuButton name={`Line: ${strokeWidth}px${showStrokeStyle ? ` ${strokeStyle}` : ""}`} className="is-wide" open={openId === "line"} onClick={() => togglePanel("line")}><LineSample width={strokeWidth} dash={showStrokeStyle ? strokeStyle : "solid"} length={34} /></MenuButton>}
+      {showStrokeWidth && <MenuButton name={`Width: ${strokeWidth}px`} open={openId === "width"} onClick={() => togglePanel("width")}><LineSample width={strokeWidth} length={24} /><span className="sk-opt-count">{strokeWidth}</span></MenuButton>}
+      {showStrokeStyle && <MenuButton name={`Line style: ${strokeStyle}`} open={openId === "style"} onClick={() => togglePanel("style")}><LineSample dash={strokeStyle} length={28} /></MenuButton>}
+      {showRoughness && <MenuButton name={`Sketchiness: ${roughnessName}`} open={openId === "sketch"} onClick={() => togglePanel("sketch")}><OptGlyph d={SKETCH_ICONS[roughness] || SKETCH_ICONS[0]} /></MenuButton>}
+      {showCorners && <IconButton name="Round corners" pressed={activeRoundness} onClick={() => setCorners(!activeRoundness)}><OptIcon d={ICONS.roundCorners} /></IconButton>}
+      {isDraw && <IconButton name="Pen pressure" title="Pen pressure: thicker when you press harder" pressed={Boolean(pressure)} onClick={() => update({ pressure: !pressure })}><OptIcon d={ICONS.pressure} /></IconButton>}
       {isLine && <MenuButton name={`Path: ${lineGeometry}`} open={openId === "path"} onClick={() => togglePanel("path")}><OptGlyph d={PATH_ICONS[lineGeometry] || PATH_ICONS.straight} /></MenuButton>}
-      {type === "arrow" && <MenuButton name={`Arrow ends: ${startHead} to ${endHead}`} className="is-wide" open={openId === "ends"} onClick={() => togglePanel("ends")}>
-        <OptGlyph d={HEAD_ICONS[startHead] || HEAD_ICONS.arrow} flip /><OptGlyph d={HEAD_ICONS[endHead] || HEAD_ICONS.arrow} />
-      </MenuButton>}
+      {type === "arrow" && <>
+        <MenuButton name={`Start arrowhead: ${startHead}`} open={openId === "start"} onClick={() => togglePanel("start")}><OptGlyph d={HEAD_ICONS[startHead] || HEAD_ICONS.arrow} flip /></MenuButton>
+        <MenuButton name={`End arrowhead: ${endHead}`} open={openId === "end"} onClick={() => togglePanel("end")}><OptGlyph d={HEAD_ICONS[endHead] || HEAD_ICONS.arrow} /></MenuButton>
+        <IconButton name="Swap ends: start and end arrowheads" onClick={swapArrowheadEnds}><OptIcon d={ICONS.swap} /></IconButton>
+      </>}
     </>
   );
   const layerButton = !compact && hasLayerTarget && <MenuButton name="Layer order" open={openId === "layer"} onClick={() => togglePanel("layer")}><OptIcon d={ICONS.layer} /></MenuButton>;
@@ -884,15 +875,16 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
 
   const PANELS = {
     color: ["Color", colorControls, "is-color"],
-    width: ["Width", widthControls, "is-samples"],
-    style: ["Line style", styleControls, "is-samples"],
+    width: ["Width", widthControls, compact ? "is-samples" : "is-strip"],
+    style: ["Line style", styleControls, compact ? "is-samples" : "is-strip"],
     arrange: ["Align & Arrange", arrangeRows, ""],
     more: ["More options", detailRows, ""],
-    // Wide screens: one small panel per group, above its button.
-    line: ["Line", linePanel, "is-strip"],
+    // Wide screens: one small panel per option, above its button.
+    sketch: ["Sketchiness", roughnessIcons, "is-strip"],
     pattern: ["Fill pattern", <Choices label="Fill style" value={shownFillStyle} onChange={setFillStyle} options={withIcons(fillStyles, FILL_ICONS)} />, "is-strip"],
     path: ["Path", <Choices label="Line routing" value={lineGeometry} onChange={updateLineGeometry} options={withIcons(LINE_GEOMETRIES, PATH_ICONS)} />, "is-strip"],
-    ends: ["Arrow ends", endsPanel, "is-strip"],
+    start: ["Start arrowhead", headChoices("startArrowhead", "Start arrowhead", startHead, true), "is-strip"],
+    end: ["End arrowhead", headChoices("endArrowhead", "End arrowhead", endHead, false), "is-strip"],
     opacity: ["Opacity", <OpacitySlider value={opacityValue} onChange={(value) => update({ opacity: value })} />, "is-strip"],
     layer: ["Layer order", <LayerStrip onMove={moveLayers} />, "is-strip"],
   };

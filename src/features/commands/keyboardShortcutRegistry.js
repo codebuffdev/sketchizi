@@ -63,12 +63,12 @@ const PRIMARY = [
   def("primary", "laser", "hand", "K"),
 ];
 
-/** Alt+Shift chords: one per sub-dock tool (30 tools). */
+/** Alt+Shift chords: one per sub-dock tool (31 tools). */
 const SUB = [
   ["select", "selection", "V"], ["lasso", "selection", "H"],
   ["rectangle", "shapes", "R"], ["rounded-rectangle", "shapes", "U"], ["ellipse", "shapes", "O"],
   ["diamond", "shapes", "D"], ["triangle", "shapes", "G"], ["hexagon", "shapes", "X"],
-  ["cylinder", "shapes", "Y"], ["funnel", "shapes", "N"], ["bucketfill", "shapes", "W"],
+  ["cylinder", "shapes", "Y"], ["funnel", "shapes", "N"], ["draw-to-shape", "shapes", "6"], ["bucketfill", "shapes", "W"],
   ["arrow", "connectors", "A"], ["double-arrow", "connectors", "Q"], ["curved-arrow", "connectors", "C"],
   ["elbow-arrow", "connectors", "J"], ["dashed-arrow", "connectors", "S"], ["line", "line", "L"],
   ["smart-line", "line", "3"], ["dashed-line", "line", "4"], ["dotted-line", "line", "5"],

@@ -47,6 +47,8 @@ export const DOCK_SLOTS = Object.freeze([
     { id: "hexagon", label: "Hexagon", kind: "preset", preset: "hexagon" },
     { id: "cylinder", label: "Cylinder / Database", short: "Database", kind: "preset", preset: "cylinder" },
     { id: "funnel", label: "Funnel", kind: "preset", preset: "funnel" },
+    // Freehand strokes become clean shapes; Excalidraw recognises them (circle, rectangle, diamond, line, arrow).
+    { id: "draw-to-shape", label: "Draw to Shape", kind: "tool", tool: "autoshape" },
     { id: "bucketfill", label: "Bucket Fill", kind: "custom", tool: "bucketfill", keyHint: "B" },
   ] },
   { id: "connectors", label: "Arrow", section: "B", tools: [

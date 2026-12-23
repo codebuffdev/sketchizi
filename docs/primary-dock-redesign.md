@@ -38,15 +38,15 @@ line editor, and they use the options and remembered look of Rectangle.
 
 ## Options bar
 
-Bottom centre and short. Colors are in the bar; related options share one button that shows the current choice and opens a
+Bottom centre and short. Colors are in the bar; every other kind of option has its own button that shows the current choice and opens a
 small icon panel right above it. The panel stays open while picking, so several options can be changed in one go.
 
 | Button | Options |
 |---|---|
-| Line | width, line style, sketchiness, round corners; for the pen also pressure |
+| Width, Line style, Sketchiness | one choice each; next to them the Round corners switch, or Pen pressure for the pen |
 | Fill pattern (while Fill is chosen) | solid, hachure, cross, grid |
-| Path, Arrow ends | routing; start, swap, end |
-| Font, Text style, Paragraph | font; preset, strikethrough, case, reset, to Markdown; alignment, list, line height, fixed width |
+| Path, Start arrowhead, End arrowhead | one choice each; Swap ends is a button of its own |
+| Font, Text style, Text case, Alignment, List, Line height | one choice each; strikethrough, fixed width, to Markdown and reset are buttons of their own |
 | Opacity, Layer order | slider; four moves (with something selected) |
 
 Align & Arrange appears with two or more elements selected.

@@ -32,6 +32,7 @@ import { createBoard as createThinkingBoard } from "../features/thinking/thinkin
 import { createMarkdownDoc } from "../features/markdown/markdownDocModel.js";
 import { orderTabsByPin, togglePinTab, PIN_LIMIT_MESSAGE } from "../features/workspace/tabPinning.js";
 import { archiveDeletedDocument } from "../features/notion/notionClient.js";
+import { getCollaborationRoomId } from "../collaboration.js";
 
 /**
  * Tab & workspace lifecycle, phase 2: everything that acts on the open canvas tabs.
@@ -1022,9 +1023,9 @@ export function useWorkspaceTabs({
         activeCanvasIdRef.current = activeId;
         setActiveCanvasId(activeId);
         if (activeTab.snapshot || activeTab.type === "pages") applyCanvasTabSnapshot(activeTab);
-      } else if (Array.isArray(stored) && !cloudDiagramId) {
+      } else if (Array.isArray(stored) && !cloudDiagramId && !getCollaborationRoomId()) {
         // The saved manifest is an explicit empty list: the previous session ended with no open tab (the last one
-        // was closed). Honour that and land on the welcome page instead of inventing a fresh "Canvas 1".
+        // was closed; a collaboration link still needs a canvas to join on). Honour that and land on the welcome page instead of inventing a fresh "Canvas 1".
         canvasTabsRef.current = [];
         setCanvasTabs([]);
         activeCanvasIdRef.current = "";

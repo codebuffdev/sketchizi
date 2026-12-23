@@ -5,13 +5,14 @@ import { getPages, pageSkeleton, validSize, duplicatePage, getPageViewportMask, 
 import './pages.css';
 import PagesBookWorkspace from './PagesBookWorkspace.jsx';
 
-function getPagePaperBackground(appState, isPagesMode = false) {
+function getPagePaperBackground(isPagesMode = false) {
   if (isPagesMode) {
     // The paper is CSS-painted beneath Excalidraw's native drawing canvas.
     return 'transparent';
   }
-  // Restore a normal native paper fill when the user returns to Infinite mode.
-  return appState?.theme === 'dark' ? '#111827' : '#ffffff';
+  // A normal native paper fill for Infinite mode. The same in both themes: Excalidraw darkens scene colours itself, so a
+  // dark value here would show up as a pale sheet.
+  return '#ffffff';
 }
 
 function requestExcalidrawCanvasRefresh() {
@@ -113,7 +114,9 @@ export default function CanvasPages({ api, workspaceMode = "infinite", canEdit =
       const next = getPages(elements);
       const nextTheme = appState?.theme || api.getAppState?.()?.theme || "light";
       setCanvasTheme(current => current === nextTheme ? current : nextTheme);
-      const pagePaperBackground = getPagePaperBackground(appState || api.getAppState?.(), mode === 'pages');
+      // `mode` follows the active tab one render later. Painting the paper for the old mode would flash a wrong sheet
+      // (and rewrite the chapter) on every switch to a Pages tab.
+      const pagePaperBackground = getPagePaperBackground(mode === 'pages' || workspaceMode === 'pages');
       // Native frame dragging/resizing must carry its paper surface too.
       const repairs = new Map();
       for (const e of elements) {
@@ -192,7 +195,7 @@ export default function CanvasPages({ api, workspaceMode = "infinite", canEdit =
     sync(api.getSceneElements(), api.getAppState?.());
     const unsubscribe = api.onChange(sync);
     return () => { unsubscribe(); signature.current = ''; sceneSnapshot.current = null; };
-  }, [api, canEdit, mode]);
+  }, [api, canEdit, mode, workspaceMode]);
 
   useEffect(() => { try { localStorage.setItem('sketchizi.canvasView', mode); } catch { /* View preferences are optional. */ } }, [mode]);
 

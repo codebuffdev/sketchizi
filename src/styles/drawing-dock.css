@@ -185,6 +185,7 @@
 .sk-opt-panel.is-strip .sk-opt-choices { flex-wrap: nowrap; }
 .sk-opt-line-row { display: flex; align-items: center; }
 .app .sketchizi-tool-options-dock .sk-opt-menu.is-wide { padding: 0 12px 0 6px; }
+.sk-opt-count { padding-right: 5px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .sk-opt-percent { font-size: 13px; font-variant-numeric: tabular-nums; min-width: 34px; text-align: right; }
 .sk-td-glyph { font-size: 16px; line-height: 1; }
 .app .sketchizi-tool-options-dock .sk-td-font.has-glyph { padding: 0 14px 0 9px; }

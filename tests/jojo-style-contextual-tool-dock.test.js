@@ -16,13 +16,13 @@ test("Sketchizi mounts its own contextual tool options dock in the canvas", () =
   assert.doesNotMatch(canvas, /<ContextualFormattingToolbar/);
 });
 
-test("related options share one button on wide screens; only narrow screens have a Details sheet", () => {
+test("every kind of option has its own button on wide screens; only narrow screens have a Details sheet", () => {
   assert.match(dock, /sketchizi-tool-options-dock/);
   assert.doesNotMatch(dock, /PropertiesPanel|properties-panel/);
   assert.doesNotMatch(dock, /label=\{compact \? "Details" : "More"\}/);
   const inline = dock.slice(dock.indexOf("const roughnessIcons = "), dock.indexOf("const detailRows = compact"));
-  for (const name of ["&& widthControls}", "&& styleControls}", "Fill pattern", "Path: ", "Arrow ends", "Start arrowhead", "Swap ends", "End arrowhead", "Sketchiness", "Round corners", "Pen pressure", "Filled", "Layer order"]) assert.ok(inline.includes(name), name);
-  for (const panel of ["line", "pattern", "path", "ends", "opacity", "layer"]) assert.match(dock, new RegExp(`\\n    ${panel}: \\["`), panel);
+  for (const name of ["Width: ", "Line style: ", "Fill pattern", "Path: ", "Start arrowhead", "Swap ends", "End arrowhead", "Sketchiness", "Round corners", "Pen pressure", "Filled", "Layer order"]) assert.ok(inline.includes(name), name);
+  for (const panel of ["width", "style", "sketch", "pattern", "path", "start", "end", "opacity", "layer"]) assert.match(dock, new RegExp(`\\n    ${panel}: \\["`), panel);
   assert.match(dock, /<OpacitySlider value=\{opacityValue\}/);
   const more = dock.slice(dock.indexOf("const detailRows = compact"), dock.indexOf("align & arrange (2 or more"));
   for (const row of ["Fill style", "Corners", "Path", "Start", "End", "Direction", "Pressure", "Sketchiness"]) assert.ok(more.includes(`<PanelRow label="${row}">`), row);
@@ -111,8 +111,8 @@ test("the Primary Dock lists its own tools (no native overflow control) in 11 sl
   assert.doesNotMatch(canvas, /sketchiziHideOverflowTools/);
   assert.deepEqual(DOCK_SLOTS.map((slot) => slot.id), ["selection", "hand", "shapes", "connectors", "line", "freehand", "text", "blocks", "media", "frame", "eraser"]);
   const ids = ALL_CHILDREN.map((child) => child.id);
-  for (const required of ["bucketfill", "laser", "eraser"]) assert.ok(ids.includes(required), `${required} must remain in the dock`);
-  for (const removed of ["autoshape", "ai-assist", "library"]) assert.ok(!ids.includes(removed), `${removed} must be absent`);
+  for (const required of ["draw-to-shape", "bucketfill", "laser", "eraser"]) assert.ok(ids.includes(required), `${required} must remain in the dock`);
+  for (const removed of ["ai-assist", "library"]) assert.ok(!ids.includes(removed), `${removed} must be absent`);
   assert.match(css, /\.App-toolbar > \.dropdown-menu-button[\s\S]*?display: none !important/);
 });
 

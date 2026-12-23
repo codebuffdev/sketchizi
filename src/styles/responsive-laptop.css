@@ -243,3 +243,5 @@
   height: 38px;
   object-fit: contain;
 }
+/* The restore screen follows the chosen theme, so a light workspace no longer opens through a dark page. */
+.app.theme-light > .sketch-restore-screen { --app-bg: #f8f9fa; --panel-bg: #ffffff; --panel-border: #e4e6ea; --text-muted: #5d6671; color: #14181f; }

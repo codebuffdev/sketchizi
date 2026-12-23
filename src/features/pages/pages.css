@@ -1102,6 +1102,10 @@ body:has(.app[data-canvas-view="pages"]),
 }
 
 
+/* The sheet shares its stacking level with the workspace, so whichever is added last paints on top; after a reload that can be
+   the workspace. It must not paint over the sheet: .app behind it has the same colour. */
+.app:has(> .pages-book-workspace) > .desktop-workspace.desktop-workspace { background: transparent !important; }
+
 /* Keep Excalidraw transparent so the CSS-painted chapter paper remains visible. */
 .pages-canvas-wrapper .excalidraw,
 .pages-canvas-wrapper .excalidraw .layer-ui__wrapper {

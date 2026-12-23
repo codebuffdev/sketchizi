@@ -111,8 +111,13 @@ test('Pages keeps the paper texture behind the transparent HiDPI Excalidraw canv
  const { readFile } = await import('node:fs/promises');
  const pages = await readFile(new URL('../src/features/pages/CanvasPages.jsx', import.meta.url), 'utf8');
  const styles = await readFile(new URL('../src/features/pages/pages.css', import.meta.url), 'utf8');
- assert.match(pages, /function getPagePaperBackground\(appState, isPagesMode = false\)\s*\{[\s\S]*?if \(isPagesMode\)[\s\S]*?return 'transparent'/);
+ assert.match(pages, /function getPagePaperBackground\(isPagesMode = false\)\s*\{[\s\S]*?if \(isPagesMode\)[\s\S]*?return 'transparent'/);
  assert.match(pages, /viewBackgroundColor: 'transparent'/);
+ // Never a dark literal: the drawing engine inverts it into a pale sheet. The paper follows the tab, not the lagging local mode.
+ assert.doesNotMatch(pages, /#111827/);
+ assert.match(pages, /getPagePaperBackground\(mode === 'pages' \|\| workspaceMode === 'pages'\)/);
+ // The workspace background may be later in the document than the sheet, so it must not paint over it.
+ assert.match(styles, /\.app:has\(> \.pages-book-workspace\) > \.desktop-workspace\.desktop-workspace \{ background: transparent !important; \}/);
  assert.match(pages, /pagesPreviousViewBackgroundColor/);
  assert.match(pages, /const restoreBackground = currentTheme/);
  assert.match(pages, /window\.dispatchEvent\(new Event\('resize'\)\)/);
