@@ -179,10 +179,13 @@
 .sk-opt-menu::after { content: ""; position: absolute; right: 4px; bottom: 5px; border: solid transparent; border-width: 0 0 5px 5px; border-bottom-color: currentColor; opacity: .5; }
 .sk-opt-choice .is-flipped { transform: scaleX(-1); }
 .sk-opt-opacity { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; }
-.sk-opt-bar .sk-opt-opacity { width: 130px; }
-.sk-opt-bar .sk-opt-slider { margin-right: 11px; }
-.sk-opt-bar .sk-opt-slider-knob { top: 7px; width: 14px; height: 14px; margin-left: -7px; }
-.sk-opt-bar .sk-opt-value { flex-basis: 38px; font-size: 13px; }
+.sk-opt-panel.is-strip .sk-opt-opacity { width: 212px; }
+.sk-opt-panel.is-strip .sk-opt-slider { margin: 0 14px 0 12px; }
+.sk-opt-panel.is-strip { gap: 4px; }
+.sk-opt-panel.is-strip .sk-opt-choices { flex-wrap: nowrap; }
+.sk-opt-line-row { display: flex; align-items: center; }
+.app .sketchizi-tool-options-dock .sk-opt-menu.is-wide { padding: 0 12px 0 6px; }
+.sk-opt-percent { font-size: 13px; font-variant-numeric: tabular-nums; min-width: 34px; text-align: right; }
 .sk-td-glyph { font-size: 16px; line-height: 1; }
 .app .sketchizi-tool-options-dock .sk-td-font.has-glyph { padding: 0 14px 0 9px; }
 .sk-opt-row { display: grid; grid-template-columns: 86px minmax(0, 1fr); align-items: center; }

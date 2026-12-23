@@ -16,17 +16,18 @@ test("Sketchizi mounts its own contextual tool options dock in the canvas", () =
   assert.doesNotMatch(canvas, /<ContextualFormattingToolbar/);
 });
 
-test("every option is in the bar on wide screens; only narrow screens have a Details sheet", () => {
+test("related options share one button on wide screens; only narrow screens have a Details sheet", () => {
   assert.match(dock, /sketchizi-tool-options-dock/);
   assert.doesNotMatch(dock, /PropertiesPanel|properties-panel/);
   assert.doesNotMatch(dock, /label=\{compact \? "Details" : "More"\}/);
-  const inline = dock.slice(dock.indexOf("const inlineControls = !compact"), dock.indexOf("const detailRows = compact"));
-  for (const name of ["Fill style", "Line routing", "Start arrowhead", "Swap ends", "End arrowhead", "Sketchiness", "Round corners", "Pen pressure", "Filled", "Layer order"]) assert.ok(inline.includes(name), name);
+  const inline = dock.slice(dock.indexOf("const roughnessIcons = "), dock.indexOf("const detailRows = compact"));
+  for (const name of ["&& widthControls}", "&& styleControls}", "Fill pattern", "Path: ", "Arrow ends", "Start arrowhead", "Swap ends", "End arrowhead", "Sketchiness", "Round corners", "Pen pressure", "Filled", "Layer order"]) assert.ok(inline.includes(name), name);
+  for (const panel of ["line", "pattern", "path", "ends", "opacity", "layer"]) assert.match(dock, new RegExp(`\\n    ${panel}: \\["`), panel);
   assert.match(dock, /<OpacitySlider value=\{opacityValue\}/);
   const more = dock.slice(dock.indexOf("const detailRows = compact"), dock.indexOf("align & arrange (2 or more"));
   for (const row of ["Fill style", "Corners", "Path", "Start", "End", "Direction", "Pressure", "Sketchiness"]) assert.ok(more.includes(`<PanelRow label="${row}">`), row);
   assert.match(more, /<OpacityRow/);
-  for (const visible of ["{colorControls}", "{widthControls}", "{styleControls}"]) assert.ok(dock.includes(visible), visible);
+  assert.ok(dock.includes("{colorControls}<Separator />"), "colors stay in the bar");
 });
 
 test("Excalidraw's native selection properties panel is suppressed", () => {

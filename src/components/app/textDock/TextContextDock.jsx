@@ -13,7 +13,7 @@ import { wrapTextToWidth } from "../../../features/canvas/richText/wrapText.js";
 import { measureFor } from "../../../features/canvas/richText/paint.js";
 import { measureTextBlock } from "../../../features/canvas/containerAutoExpand/textMeasure.js";
 import SpectrumPicker from "./SpectrumPicker.jsx";
-import { Choices, ColorDot, ICONS, IconButton, LayerRow, LayerStrip, MenuButton, OpacityRow, OpacitySlider, OptIcon, OptionsPanel, PanelButton, PanelRow, Separator, keepFocus, useOptionsPanel } from "../optionsBar/optionsBarParts.jsx";
+import { Choices, ColorDot, ICONS, IconButton, LayerRow, LayerStrip, MenuButton, OpacityButton, OpacityRow, OpacitySlider, OptIcon, OptionsPanel, PanelButton, PanelRow, Separator, keepFocus, useOptionsPanel } from "../optionsBar/optionsBarParts.jsx";
 
 // Nine curated presets: ink + slate neutrals, warm and cool accents, emerald, and white for dark canvases.
 export const PRESET_COLORS = Object.freeze([
@@ -262,22 +262,35 @@ export default function TextContextDock({
   const fontOptions = DOCK_FONTS.map((item) => ({ value: item.id, label: item.label, style: { fontFamily: item.css } }));
   const spacingOptions = DOCK_LINE_HEIGHTS.map((value) => ({ value, label: String(value) }));
   const pairs = (list) => list.map(([value, label]) => ({ value, label }));
-  const thenClose = (action) => (value) => { action(value); close(); };
+  const LIST_ICONS = { none: ICONS.noList, bullets: ICONS.list, checklist: ICONS.checklist };
+  const CASE_GLYPHS = { upper: "AA", lower: "aa", title: "Aa" };
+  const spacing = <Choices label="Line height" value={lineHeight} onChange={(value) => updateTextFormat({ lineHeight: value })} options={spacingOptions.map((option) => ({ ...option, title: `Line height ${option.label}` }))} />;
 
-  // Wide screens: everything is in the bar, as icons; lists open a small strip above their button.
+  // Wide screens: related options share one button; its panel stays open while picking.
+  const paragraphPanel = (
+    <>
+      <div className="sk-opt-line-row">{aligns}{target && <><Separator /><Choices label="List type" value={listType} onChange={setListType} options={LIST_TYPES.map(([value, label]) => ({ value, label: label === "None" ? "No list" : label, glyph: <OptIcon d={LIST_ICONS[value]} /> }))} /></>}</div>
+      <div className="sk-opt-line-row">{spacing}{onTextWrap && <><Separator /><IconButton name="Fixed width" title="Fixed width: wrap the text at the box" pressed={textWrap === "fixed"} onClick={() => onTextWrap(textWrap === "fixed" ? "auto" : "fixed")}><OptIcon d={ICONS.wrap} /></IconButton></>}</div>
+    </>
+  );
+  const stylePanel = (
+    <>
+      {presets}
+      <div className="sk-opt-line-row">
+        {target && <><IconButton name="Strikethrough" title={strikeTitle} pressed={strikeAll} onClick={toggleStrike}><s className="sk-td-glyph">S</s></IconButton><Separator />
+          <Choices label="Text case" onChange={setCase} options={TEXT_CASES.map(([value, label]) => ({ value, label, glyph: <span className="sk-td-glyph">{CASE_GLYPHS[value]}</span> }))} /><Separator /></>}
+        <IconButton name={resetLabel} onClick={reset}><OptIcon d={ICONS.reset} /></IconButton>
+        {canConvertToMarkdown && <IconButton name="Convert to Markdown box" onClick={convertToMarkdownBox}><OptIcon d={ICONS.markdown} /></IconButton>}
+      </div>
+    </>
+  );
   const inlineControls = !compact && (
     <>
-      <MenuButton name={`Text preset: ${preset?.label || "custom"}`} open={openId === "preset"} onClick={() => toggle("preset")}><b className="sk-td-glyph">H</b></MenuButton>
       <MenuButton name={`Font: ${font?.label || "other"}`} className="sk-td-font" open={openId === "font"} onClick={() => toggle("font")}><span style={{ fontFamily: font?.css }}>{font?.label || "Font"}</span></MenuButton>
-      <MenuButton name={`Line height: ${lineHeight}`} open={openId === "spacing"} onClick={() => toggle("spacing")}><OptIcon d={ICONS.spacing} /></MenuButton>
-      {target && <MenuButton name="List type" open={openId === "list"} onClick={() => toggle("list")}><OptIcon d={ICONS.list} /></MenuButton>}
-      {target && <MenuButton name="Text case" open={openId === "case"} onClick={() => toggle("case")}><span className="sk-td-glyph">Tt</span></MenuButton>}
-      {target && <IconButton name="Strikethrough" title={strikeTitle} pressed={strikeAll} onClick={toggleStrike}><s className="sk-td-glyph">S</s></IconButton>}
-      {onTextWrap && <IconButton name="Fixed width" title="Fixed width: wrap the text at the box" pressed={textWrap === "fixed"} onClick={() => onTextWrap(textWrap === "fixed" ? "auto" : "fixed")}><OptIcon d={ICONS.wrap} /></IconButton>}
-      <IconButton name={resetLabel} onClick={reset}><OptIcon d={ICONS.reset} /></IconButton>
-      {canConvertToMarkdown && <IconButton name="Convert to Markdown box" onClick={convertToMarkdownBox}><OptIcon d={ICONS.markdown} /></IconButton>}
+      <MenuButton name={`Text style: ${preset?.label || "custom"}`} open={openId === "style"} onClick={() => toggle("style")}><span className="sk-td-glyph">Aa</span></MenuButton>
+      <MenuButton name={`Paragraph: ${liveAlign}`} open={openId === "paragraph"} onClick={() => toggle("paragraph")}><OptIcon d={(ALIGNS.find(([value]) => value === liveAlign) || ALIGNS[0])[2]} /></MenuButton>
       <Separator />
-      <OpacitySlider value={Math.round(liveOpacity)} onChange={(value) => update({ opacity: value })} />
+      <OpacityButton value={Math.round(liveOpacity)} open={openId === "opacity"} onClick={() => toggle("opacity")} />
       {!layerDisabled && <MenuButton name="Layer order" open={openId === "layer"} onClick={() => toggle("layer")}><OptIcon d={ICONS.layer} /></MenuButton>}
     </>
   );
@@ -306,11 +319,10 @@ export default function TextContextDock({
     size: ["Text size", <>{stepper}{presets}</>, "is-samples"],
     align: ["Alignment", aligns, "is-samples"],
     more: ["More options", details, ""],
-    preset: ["Text presets", <Choices label="Text presets" value={preset?.id ?? null} onChange={thenClose(setPreset)} options={presetOptions} />, "is-strip"],
-    font: ["Font", <Choices label="Font" value={font?.id ?? null} onChange={thenClose(setFont)} options={fontOptions} />, "is-strip is-column"],
-    spacing: ["Line height", <Choices label="Line height" value={lineHeight} onChange={thenClose((value) => updateTextFormat({ lineHeight: value }))} options={spacingOptions} />, "is-strip"],
-    list: ["List type", <Choices label="List type" value={listType} onChange={thenClose(setListType)} options={pairs(LIST_TYPES)} />, "is-strip"],
-    case: ["Text case", <Choices label="Text case" onChange={thenClose(setCase)} options={pairs(TEXT_CASES)} />, "is-strip"],
+    style: ["Text style", stylePanel, "is-strip"],
+    paragraph: ["Paragraph", paragraphPanel, "is-strip"],
+    opacity: ["Opacity", <OpacitySlider value={Math.round(liveOpacity)} onChange={(value) => update({ opacity: value })} />, "is-strip"],
+    font: ["Font", <Choices label="Font" value={font?.id ?? null} onChange={(id) => { setFont(id); close(); }} options={fontOptions} />, "is-strip is-column"],
     layer: ["Layer order", <LayerStrip onMove={moveLayers} />, "is-strip"],
   };
   const [panelLabel, panelContent, panelClass] = PANELS[openId] || [];
@@ -326,7 +338,7 @@ export default function TextContextDock({
           <PanelButton label="Size" name={`Text size: ${Math.round(liveSize)}px`} open={openId === "size"} stacked onClick={() => toggle("size")}><b>{Math.round(liveSize)}</b></PanelButton>
           <PanelButton label="Align" name="Alignment" open={openId === "align"} stacked onClick={() => toggle("align")}><OptIcon d={(ALIGNS.find(([value]) => value === liveAlign) || ALIGNS[0])[2]} /></PanelButton>
           {detailsButton}
-        </> : <>{swatches}<Separator />{stepper}<Separator />{aligns}<Separator />{inlineControls}</>}
+        </> : <>{swatches}<Separator />{stepper}{inlineControls}</>}
       </div>
     </div>
   );
