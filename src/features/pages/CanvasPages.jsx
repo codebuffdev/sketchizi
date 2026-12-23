@@ -459,14 +459,17 @@ export default function CanvasPages({ api, workspaceMode = "infinite", canEdit =
     }
   }, [mode]);
 
+  // `mode` follows the active tab one render later: without the tab's own mode here, leaving Pages would fit a page
+  // onto the tab just opened and lose its pan and zoom.
+  const pagesShown = mode === 'pages' && workspaceMode === 'pages';
   useEffect(() => {
-    if (mode !== 'pages') { initialFitRef.current = false; return; }
+    if (!pagesShown) { initialFitRef.current = false; return; }
     if (!active || !api || initialFitRef.current) return;
     fit(active);
-  }, [api, mode, active?.id]);
+  }, [api, pagesShown, active?.id]);
 
   useEffect(() => {
-    if (mode !== 'pages' || !activePageRef.current || !api) { setPageMask(null); return; }
+    if (!pagesShown || !activePageRef.current || !api) { setPageMask(null); return; }
     const refresh = () => {
       const page = activePageRef.current;
       if (page) fit(page);
@@ -475,12 +478,12 @@ export default function CanvasPages({ api, workspaceMode = "infinite", canEdit =
     requestExcalidrawCanvasRefresh();
     window.addEventListener('resize', refresh);
     return () => window.removeEventListener('resize', refresh);
-  }, [api, mode, active?.id]);
+  }, [api, pagesShown, active?.id]);
 
   // Every chapter is a viewport-sized artboard. Keep its native Excalidraw
   // frame and transparent paper companion in lockstep with browser resizes.
   useEffect(() => {
-    if (mode !== 'pages' || !active || !api) return undefined;
+    if (!pagesShown || !active || !api) return undefined;
     const resizeChapter = () => {
       const page = activePageRef.current;
       if (!page) return;
@@ -502,7 +505,7 @@ export default function CanvasPages({ api, workspaceMode = "infinite", canEdit =
     resizeChapter();
     window.addEventListener('resize', resizeChapter);
     return () => window.removeEventListener('resize', resizeChapter);
-  }, [api, mode, active?.id]);
+  }, [api, pagesShown, active?.id]);
 
   const blockOutsidePage = event => { event.preventDefault(); event.stopPropagation(); };
   const update = elements => api.updateScene({ elements, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
@@ -559,9 +562,10 @@ export default function CanvasPages({ api, workspaceMode = "infinite", canEdit =
     setMode(value);
     if (syncTabType) onWorkspaceModeChange?.(value);
     if (value === 'infinite') {
+      // Another tab was opened: it brings its own pan and zoom, so the view remembered from before Pages is not its.
       setPageMask(null);
       activeIdRef.current = null;
-      api?.updateScene({ appState: { selectedElementIds: {}, selectedGroupIds: {}, ...(previousViewportRef.current || {}) }, captureUpdate: CaptureUpdateAction.NEVER });
+      api?.updateScene({ appState: { selectedElementIds: {}, selectedGroupIds: {}, ...(syncTabType ? previousViewportRef.current || {} : {}) }, captureUpdate: CaptureUpdateAction.NEVER });
       previousViewportRef.current = null;
     }
     if (value === 'pages') fit(active);

@@ -30,9 +30,10 @@ export function createFramesScaffold(viewport = {}) {
   };
   const frame = createFrameElement({ x: 0, y: 0, ...DEFAULT_FRAME_SIZE, name: "Frame 1", order: 1 });
   // Same fit the navigator uses, so Frame 1 opens focused exactly as it will look after any hop.
-  // The new tab's canvas isn't mounted yet, so size from the window; the title bar (~48px) is the canvas offset.
+  // The canvas runs under the floating header from the window's top edge, or starts below the installed app's title
+  // bar; with no live canvas to ask (a document tab is open) take the top edge.
   const windowHeight = (typeof window !== "undefined" && window.innerHeight) || size.height;
-  const insets = getEditInsets({ windowHeight, offsetTop: Number(viewport.offsetTop) || 48, canvasHeight: windowHeight });
+  const insets = getEditInsets({ windowHeight, offsetTop: Number(viewport.offsetTop) || 0, canvasHeight: windowHeight });
   const view = getFrameViewport(frame, size, { maxZoom: 2, neighbourGap: FRAME_GAP, ...insets, heightFactor: FRAME_EDIT_HEIGHT_FACTOR });
   return {
     elements: [frame],
