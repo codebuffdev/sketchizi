@@ -632,7 +632,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
       {/* The tab options dropdown. With a mouse it shares one slot with the status dot: the dot at rest, the chevron on hover or focus. */}
       {activeId === tab.id && activeMenu && (
         <span className="canvas-tab-inline-tools">
-          <button type="button" className={`canvas-tab-menu-trigger${activeMenuOpen ? " is-open" : ""}`} aria-label="Canvas options" aria-haspopup="dialog" aria-expanded={activeMenuOpen} title={activeMenuOpen ? "Close tab options" : "Tab options"} onClick={(event) => { event.stopPropagation(); setOverflowOpen(false); setActiveMenuOpen((open) => !open); }} disabled={disabled}><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>
+          <button type="button" className={`canvas-tab-menu-trigger${activeMenuOpen ? " is-open" : ""}`} aria-label="Canvas options" aria-haspopup="dialog" aria-expanded={activeMenuOpen} title={activeMenuOpen ? "Close tab options" : "Tab options"} onClick={(event) => { event.stopPropagation(); setOverflowOpen(false); setActiveMenuOpen((open) => !open); }} disabled={disabled}><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4.25 6.25 3.75 3.75 3.75-3.75" /></svg></button>
         </span>
       )}
       {/* Everything else the active tab offers (rename, pin, history, save, download, export) is in that one menu.

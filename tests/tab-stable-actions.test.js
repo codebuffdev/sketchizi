@@ -39,6 +39,12 @@ test("nothing may change the active tab's own size: renaming lies over it, histo
   assert.doesNotMatch(wco, /\.canvas-tab-item\.is-active:is\(:hover[^{]*\{ max-width/, "the installed app's title bar tab does not grow either");
 });
 
+test("the chevron's hover and open tint stays inside the tab, at any button height", () => {
+  const skin = read("../src/styles/canvas-tabs-graphite.css");
+  assert.match(skin, /\.is-active \.canvas-tab-menu-trigger \{ position: relative; background: none;/);
+  assert.match(skin, /\.is-active \.canvas-tab-menu-trigger::before \{[^}]*width: 20px;\s*height: 20px;\s*margin: auto;/s);
+});
+
 test("the stylesheet loads before the Graphite skin and the final sheet", () => {
   const stable = app.indexOf('canvas-tab-stable.css"');
   const graphite = app.indexOf('canvas-tabs-graphite.css"');
