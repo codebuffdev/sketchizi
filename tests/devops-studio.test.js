@@ -59,7 +59,8 @@ test("the studios say where the diagram goes: its own tab, or any of the open ca
   assert.match(actions, /Open in new tab/);
   const choice = await read("src/features/devops/AddToTab.jsx");
   assert.match(choice, /"Update" : "Add to"\} <span>\{tab\.name\}<\/span>/);
-  assert.match(choice, /role="menu"/, "several tabs are a list to choose from");
+  assert.match(choice, /<StudioMenu items=\{items\}/, "several tabs are a list to choose from");
+  assert.match(await read("src/features/devops/StudioMenu.jsx"), /role="menu"/);
   for (const [file, prefix] of [["docker-compose/ui/DockerComposeStudio", "docker-studio"], ["kubernetes-studio/ui/KubernetesStudio", "k8s-studio"]]) {
     assert.match(await read(`src/features/${file}.jsx`), new RegExp(`<DiagramActions prefix="${prefix}"`));
   }
@@ -121,4 +122,11 @@ test("studio colours follow the app's theme", async () => {
   ]);
   assert.match(shared, /\.app\.theme-dark :is\(\.docker-studio-overlay, \.k8s-studio-overlay\) \{/);
   for (const css of [docker, k8s]) assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i, "no fixed colour in a studio's own sheet");
+});
+
+test("a studio shows its own name only; the others wait in a list", async () => {
+  const source = await read("src/features/devops/StudioSwitch.jsx");
+  assert.match(source, /others = DEVOPS_STUDIOS\.filter\(\(\[id\]\) => id !== active\)/);
+  assert.match(source, /<StudioMenu items=\{others\}/);
+  assert.match(source, /<StudioGlyph studio=\{active\} \/><span>\{name\}<\/span>/);
 });

@@ -1,23 +1,18 @@
-import { useEffect, useRef } from "react";
 import { DEVOPS_STUDIOS } from "./devopsStudio.js";
+import StudioGlyph from "./StudioGlyph.jsx";
+import StudioMenu from "./StudioMenu.jsx";
 import "@fontsource-variable/fira-code";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/space-grotesk";
 import "./devops-studio.css";
 
-/** The switch between the studios, Docker Compose | Kubernetes | …, at the top of every studio. */
+/** The name of the open studio, at the top of it. The other studios are in its list, out of the way until asked for. */
 export default function StudioSwitch({ active, onSwitch, disabled = false }) {
-  // On a phone the names slide; the open one must be in sight.
-  const ref = useRef(null);
-  useEffect(() => {
-    const pressed = ref.current?.querySelector('[aria-pressed="true"]');
-    if (pressed) ref.current.scrollLeft = pressed.offsetLeft - ref.current.offsetLeft - (ref.current.clientWidth - pressed.offsetWidth) / 2;
-  }, [active]);
+  const name = DEVOPS_STUDIOS.find(([id]) => id === active)[1];
+  const others = DEVOPS_STUDIOS.filter(([id]) => id !== active).map(([id, label, file]) => ({ id, name: label, note: file, icon: <StudioGlyph studio={id} /> }));
   return (
-    <div ref={ref} className="devops-switch" role="group" aria-label="Diagram from a file">
-      {DEVOPS_STUDIOS.map(([id, label]) => (
-        <button key={id} type="button" aria-pressed={id === active} disabled={disabled || !onSwitch} onClick={() => { if (id !== active) onSwitch(id); }}>{label}</button>
-      ))}
-    </div>
+    <StudioMenu items={others} label="Diagram from another file" className="devops-switch" disabled={disabled || !onSwitch} onPick={onSwitch} title="Make a diagram from another kind of file">
+      <StudioGlyph studio={active} /><span>{name}</span>
+    </StudioMenu>
   );
 }

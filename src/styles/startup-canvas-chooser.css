@@ -361,6 +361,7 @@
   .app .startup-canvas-chooser .startup-canvas-options-canvases { grid-template-columns: minmax(0, 1fr); }
   .startup-canvas-file { flex-basis: 156px; gap: 7px; padding-inline: 7px; }
   .startup-canvas-file-icon { width: 27px; height: 27px; }
+  .startup-canvas-file-text strong { font-size: 13px; }
   .app .startup-canvas-chooser .startup-canvas-option > .startup-canvas-option-art { height: 84px; }
   .app .startup-canvas-chooser .startup-canvas-option > .startup-canvas-option-desc { max-width: none; }
   .app .startup-canvas-chooser .startup-canvas-option-wide { flex-wrap: wrap; }
