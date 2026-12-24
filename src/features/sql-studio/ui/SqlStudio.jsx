@@ -3,7 +3,7 @@ import StudioSwitch from "../../devops/StudioSwitch.jsx";
 import StudioTabs from "../../devops/StudioTabs.jsx";
 import StudioFindings from "../../devops/StudioFindings.jsx";
 import DiagramActions from "../../devops/DiagramActions.jsx";
-import { EDITOR_FONT_SIZE, editorGutter, replaceEditorText } from "../../devops/studioEditor.js";
+import StudioEditor, { colourLines } from "../../devops/StudioEditor.jsx";
 import { readStudioDraft, writeStudioDraft } from "../../devops/devopsStudio.js";
 import { closeOnEscape } from "../../hud/popoverEscape.js";
 import { groupFindings, summarizeGroups } from "../../studio-validation/findingGroups.js";
@@ -15,41 +15,23 @@ import { tokenizeSql } from "../sqlTokens.js";
 import { describeLink } from "../sqlWords.js";
 import "../../docker-compose/ui/docker-compose-studio.css"; // the frame, the editor and the bars are the same
 
-const LINE_HEIGHT = 1.65;
 /** A dump with its data can be huge, and only the tables are needed. */
 const MAX_FILE_BYTES = 2_000_000;
 const KEYWORDS = new Set("CREATE TABLE ALTER ADD COLUMN CONSTRAINT PRIMARY KEY FOREIGN REFERENCES UNIQUE NOT NULL DEFAULT CHECK INDEX ON DELETE UPDATE CASCADE RESTRICT SET ACTION NO IF EXISTS DROP RENAME TO TYPE AS ENUM ONLY USING GENERATED ALWAYS BY IDENTITY AUTO_INCREMENT AUTOINCREMENT INSERT INTO VALUES COMMENT IS WITH ENGINE CHARACTER COLLATE USE DATABASE GO AND OR IN BEGIN COMMIT PARTITION OF".split(" "));
 const CLASSES = { comment: "docker-yaml-comment", text: "docker-yaml-string", number: "docker-yaml-number", name: "docker-yaml-value", sign: "docker-yaml-punctuation" };
 const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 
-/** The text cut into lines of coloured pieces: [[{ text, className }]]. */
-function colourSql(sql) {
-  const lines = [[]];
-  const put = (text, className) => text.split("\n").forEach((piece, i) => { if (i) lines.push([]); if (piece) lines[lines.length - 1].push({ text: piece, className }); });
-  let at = 0;
-  tokenizeSql(sql).forEach((token) => {
-    put(sql.slice(at, token.start), "");
-    const text = sql.slice(token.start, token.end);
-    put(text, token.kind === "word" ? (KEYWORDS.has(text.toUpperCase()) ? "docker-yaml-key" : "docker-yaml-value") : CLASSES[token.kind]);
-    at = token.end;
-  });
-  put(sql.slice(at), "");
-  return lines;
-}
+const colourSql = (sql) => colourLines(sql, tokenizeSql(sql), (token, text) => (token.kind === "word" ? (KEYWORDS.has(text.toUpperCase()) ? "docker-yaml-key" : "docker-yaml-value") : CLASSES[token.kind]));
 
-/** SQL on the right, what it means on the left, and a button that draws it. Looks and works like the other two studios. */
+/** SQL on the right, what it means on the left, and a button that draws it. Looks and works like the other studios. */
 export default function SqlStudio({ onClose, onCreateDiagram, onSwitch, canvas = null, blankStart = false }) {
   const [sql, setSql] = useState(() => readStudioDraft("sql") ?? SQL_STARTER);
   const [savedSql, setSavedSql] = useState(SQL_STARTER);
-  const [fontSize, setFontSize] = useState(EDITOR_FONT_SIZE);
-  const [scrollTop, setScrollTop] = useState(0);
-  const [shown, setShown] = useState(null); // { line, sql }: the line picked on the left, until the SQL changes
   const [selected, setSelected] = useState("");
   const [tab, setTab] = useState("tables");
   const [message, setMessage] = useState(null); // { text, error }
   const fileInputRef = useRef(null);
   const editorRef = useRef(null);
-  const highlightRef = useRef(null);
 
   const schema = useMemo(() => parseSqlSchema(sql), [sql]);
   const findings = useMemo(() => checkSqlSchema(schema), [schema]);
@@ -69,17 +51,7 @@ export default function SqlStudio({ onClose, onCreateDiagram, onSwitch, canvas =
   closeRef.current = close;
   useEffect(() => closeOnEscape(() => closeRef.current()), []);
 
-  const showLine = (line) => {
-    const editor = editorRef.current;
-    if (!editor || line === undefined) return;
-    const start = sql.split("\n").slice(0, line).reduce((sum, text) => sum + text.length + 1, 0);
-    editor.focus({ preventScroll: true });
-    editor.setSelectionRange(start, start);
-    editor.scrollTop = Math.max(0, (line - 2) * fontSize * LINE_HEIGHT);
-    editor.scrollLeft = 0;
-    editor.scrollIntoView({ block: "nearest" });
-    setShown({ line, sql });
-  };
+  const showLine = (line) => editorRef.current?.showLine(line);
   const showTable = (id) => { setSelected(id); showLine(tables.find((table) => table.id === id)?.line); };
 
   const importSql = async (event) => {
@@ -114,29 +86,6 @@ export default function SqlStudio({ onClose, onCreateDiagram, onSwitch, canvas =
       close();
     } catch (cause) { setMessage({ text: cause?.message || "Could not create the diagram.", error: true }); }
   };
-  const handleKeyDown = (event) => {
-    if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-    // The new line starts where this one does, and further in after an opening bracket.
-    const editor = event.currentTarget;
-    const before = sql.slice(0, editor.selectionStart);
-    const line = before.slice(before.lastIndexOf("\n") + 1);
-    const inserted = `\n${line.match(/^\s*/)[0]}${line.trimEnd().endsWith("(") ? "  " : ""}`;
-    event.preventDefault();
-    const caret = editor.selectionStart + inserted.length;
-    const next = before + inserted + sql.slice(editor.selectionEnd);
-    replaceEditorText(editor, () => setSql(next), caret);
-  };
-
-  const coloured = useMemo(() => colourSql(sql), [sql]);
-  const lineCount = coloured.length;
-  const lineNumbers = useMemo(() => Array.from({ length: lineCount }, (_, i) => <span key={i}>{i + 1}</span>), [lineCount]);
-  const highlighted = useMemo(() => coloured.map((pieces, i) => (
-    <span className={shown?.sql === sql && shown.line === i ? "docker-yaml-line devops-shown-line" : "docker-yaml-line"} key={i}>
-      {pieces.map((piece, k) => <span key={k} className={piece.className}>{piece.text}</span>)}{"\n"}
-    </span>
-  )), [coloured, shown, sql]);
-  const text = { fontSize: `${fontSize}px`, lineHeight: LINE_HEIGHT };
-
   return <div className="docker-studio-overlay docker-studio-k8s-layout" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
     <section className="docker-studio docker-studio-yaml-first sql-studio" role="dialog" aria-modal="true" aria-labelledby="sql-studio-title">
       <header className="docker-studio-header docker-studio-header-compact">
@@ -157,24 +106,7 @@ export default function SqlStudio({ onClose, onCreateDiagram, onSwitch, canvas =
         <button type="button" className="docker-studio-close" onClick={close} aria-label="Close SQL Studio">×</button>
       </header>
       <div className="docker-studio-k8s-workspace">
-        <section className="docker-studio-yaml-pane" aria-label="SQL editor">
-          <div className="docker-studio-pane-heading">
-            <div><h2>SQL</h2></div>
-            <div className="docker-studio-font-controls">
-              <button type="button" onClick={() => setFontSize((size) => Math.max(10, size - 1))} disabled={fontSize <= 10} aria-label="Decrease SQL font size">A−</button>
-              <output>{fontSize}px</output>
-              <button type="button" onClick={() => setFontSize((size) => Math.min(20, size + 1))} disabled={fontSize >= 20} aria-label="Increase SQL font size">A+</button>
-            </div>
-          </div>
-          <div className="docker-studio-yaml-shell" style={{ "--ds-gutter": `${editorGutter(lineCount, fontSize)}px` }}>
-            <div className="docker-studio-yaml-gutter" aria-hidden="true" style={text}><div style={{ transform: `translateY(-${scrollTop}px)` }}>{lineNumbers}</div></div>
-            <pre className="docker-studio-yaml-highlight" aria-hidden="true" ref={highlightRef} style={text}>{highlighted}</pre>
-            <textarea ref={editorRef} className="docker-studio-yaml-input" aria-label="SQL" value={sql} spellCheck={false} autoCapitalize="off" autoCorrect="off" wrap="off" style={text}
-              onChange={(event) => { setSql(event.target.value); setMessage(null); }} onKeyDown={handleKeyDown}
-              onScroll={(event) => { setScrollTop(event.target.scrollTop); if (highlightRef.current) { highlightRef.current.scrollTop = event.target.scrollTop; highlightRef.current.scrollLeft = event.target.scrollLeft; } }} />
-          </div>
-          <div className="docker-studio-yaml-status"><span>{lineCount} lines</span>{schema.dialect && <span>{DIALECT_NAMES[schema.dialect]}</span>}</div>
-        </section>
+        <StudioEditor ref={editorRef} name="SQL" value={sql} onChange={(text) => { setSql(text); setMessage(null); }} colour={colourSql} opens={/\($/} status={schema.dialect && <span>{DIALECT_NAMES[schema.dialect]}</span>} />
         <aside className="docker-studio-resource-pane" aria-label="What the SQL describes">
           <StudioTabs label="SQL Studio views" active={tab} onSelect={setTab} tabs={[
             { id: "tables", label: "Tables", count: tables.length },

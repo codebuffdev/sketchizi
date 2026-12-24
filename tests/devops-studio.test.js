@@ -40,7 +40,7 @@ test("the last studio is remembered, and only a known one", () => {
   const store = memory();
   assert.equal(readLastStudio(store), "docker");
   rememberLastStudio("kubernetes", store);
-  rememberLastStudio("terraform", store);
+  rememberLastStudio("ansible", store);
   assert.equal(readLastStudio(store), "kubernetes");
   assert.equal(readLastStudio(blocked), "docker");
   assert.equal(isDevOpsStudio(null), false);

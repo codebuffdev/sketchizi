@@ -141,7 +141,8 @@ export function layoutDiagram(boxes, links, { left = 0, top = 0 } = {}) {
       let y = contentTop;
       const fallback = lanes[c].map((block) => { const own = y; y += block.height + ROW_GAP; return own; });
       const wishes = lanes[c].map((block, i) => {
-        const around = near.get(block.card.id).filter((id) => tops.has(id));
+        // Boxes stand below each other, so a card cannot line up with one in another box; only the side box can.
+        const around = near.get(block.card.id).filter((id) => tops.has(id) && (box.side || blocks.get(id).box === box));
         return (c === anchor && !box.side) || !around.length ? fallback[i] : mean(around.map(centre)) - block.card.height / 2;
       });
       // A card without connections must not push its neighbours apart: it wishes to be right after the one before.
