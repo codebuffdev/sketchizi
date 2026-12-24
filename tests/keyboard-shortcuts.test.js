@@ -196,7 +196,7 @@ test("activating any sub-tool highlights it in the sub-dock and updates the prim
 
 test("tool configuration is not reset: keyboard path reuses runChild (record/preset logic) untouched", () => {
   assert.match(dockSource, /const chooseChildFromKeyboard = \(child\) => \{\s*rememberChild\(child\);\s*runChild\(child\);\s*\};/);
-  assert.match(dockSource, /const chooseChild = \(child, event\) => \{\s*rememberChild\(child\);\s*runChild\(child\);/);
+  assert.match(dockSource, /const chooseChild = \(child, event\) => \{\s*rememberChild\(child\);\s*if \(!retypeSelection\(child\)\) runChild\(child\);/);
   // runChild is where style records / highlighter save-restore live; shortcuts add no style writes of their own.
   const from = dockSource.indexOf("keyboard shortcuts */");
   const to = dockSource.indexOf("const rememberedChild");

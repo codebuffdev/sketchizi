@@ -15,7 +15,7 @@ import { isDashboardOpen } from "../../features/workspace/dashboardOpenState.js"
 import { applyDarkModeFilter } from "@excalidraw/common";
 import { isHexColor } from "../../features/navigation/recentCustomColors.js";
 import { useRecentCustomColors } from "../../features/navigation/useRecentCustomColors.js";
-import { absolutePointsToPatch, getAbsolutePoints, getRoutingMode, getRoutingPatch, normalizeOrthogonalPath } from "../../features/canvas/arrowRouting.js";
+import { applyLineGeometryStyle, getLineGeometryStyle } from "../../features/canvas/lineGeometryStyle.js";
 import { applyAlignmentToSelection } from "../../utils/alignElements.js";
 import { commitStyleScene } from "../../features/canvas/styleOnlyUpdate.js";
 import { useIconAppearance } from "../../features/icon-library/styling/useIconAppearance.js";
@@ -68,89 +68,6 @@ const OptGlyph = ({ d, flip = false }) => (d
   : <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="15" rx="1.5" fill="currentColor" /></svg>);
 const withIcons = (pairs, icons, flip = false) => pairs.map(([value, label]) => ({ value, label, glyph: <OptGlyph d={icons[value]} flip={flip} /> }));
 const toOptions = (pairs) => pairs.map(([value, label]) => ({ value, label }));
-
-// Multi-point lines / arrows keep every waypoint when the routing style changes;
-// only 2-point elements use the compact start/end reshaping below.
-function applyWaypointGeometryStyle(element, style) {
-  const absolute = getAbsolutePoints(element);
-  let patch;
-  if (style === "curved") patch = getRoutingPatch(element, "curve");
-  else if (style === "elbow" && element.type === "arrow") patch = getRoutingPatch(element, "elbow");
-  else if (style === "elbow" || style === "rounded-elbow") {
-    patch = {
-      ...absolutePointsToPatch(normalizeOrthogonalPath(absolute)),
-      ...(element.type === "arrow" ? { elbowed: false } : {}),
-      roundness: style === "rounded-elbow" ? { type: 2 } : null,
-    };
-  } else patch = getRoutingPatch(element, "polyline");
-  return {
-    ...element,
-    ...patch,
-    customData: { ...(element.customData || {}), sketchiziLineGeometry: style },
-    version: (Number(element.version) || 0) + 1,
-    versionNonce: Math.floor(Math.random() * 2147483647),
-    updated: Date.now(),
-  };
-}
-
-function applyLineGeometryStyle(element, style) {
-  if (!element || !["line", "arrow"].includes(element.type)) return element;
-  // Arrow "Elbow" is Excalidraw's native orthogonal routing (elbowed: true), also
-  // for a fresh 2-point arrow, so it stays elbowed and re-routes when bound.
-  if (element.type === "arrow" && style === "elbow") return applyWaypointGeometryStyle(element, style);
-  if (Array.isArray(element.points) && element.points.length > 2) return applyWaypointGeometryStyle(element, style);
-  const points = Array.isArray(element.points) && element.points.length >= 2
-    ? element.points
-    : [[0, 0], [Number(element.width) || 0, Number(element.height) || 0]];
-  const start = points[0];
-  const end = points[points.length - 1];
-  let nextPoints = [start, end];
-  let roundness = null;
-
-  if (style === "curved") {
-    const dx = end[0] - start[0];
-    const dy = end[1] - start[1];
-    const length = Math.hypot(dx, dy) || 1;
-    // Bend scales with endpoint distance but stays bounded for very long arrows.
-    const offset = Math.min(120, Math.max(24, length * 0.22));
-    nextPoints = [start, [
-      (start[0] + end[0]) / 2 - (dy / length) * offset,
-      (start[1] + end[1]) / 2 + (dx / length) * offset,
-    ], end];
-    roundness = { type: 2 };
-  } else if (style === "elbow" || style === "rounded-elbow") {
-    const dx = end[0] - start[0];
-    const dy = end[1] - start[1];
-    nextPoints = [start, Math.abs(dx) >= Math.abs(dy) ? [end[0], start[1]] : [start[0], end[1]], end];
-    if (style === "rounded-elbow") roundness = { type: 2 };
-  }
-
-  const compactPoints = nextPoints.filter((point, index) =>
-    index === 0 || point[0] !== nextPoints[index - 1][0] || point[1] !== nextPoints[index - 1][1],
-  );
-  return {
-    ...element,
-    points: compactPoints,
-    roundness,
-    elbowed: element.type === "arrow" ? false : element.elbowed,
-    customData: { ...(element.customData || {}), sketchiziLineGeometry: style },
-    width: Math.max(Number(element.width) || 0, ...compactPoints.map((point) => Math.abs(point[0]))),
-    height: Math.max(Number(element.height) || 0, ...compactPoints.map((point) => Math.abs(point[1]))),
-    version: (Number(element.version) || 0) + 1,
-    versionNonce: Math.floor(Math.random() * 2147483647),
-    updated: Date.now(),
-  };
-}
-
-function getLineGeometryStyle(element) {
-  const saved = element?.customData?.sketchiziLineGeometry;
-  if (LINE_GEOMETRIES.some(([value]) => value === saved)) return saved;
-  const mode = getRoutingMode(element);
-  if (mode === "elbow") return "elbow";
-  if (mode === "curve") return element?.points?.length > 2 ? "curved" : "straight";
-  return "straight";
-}
-
 
 function isNoteLikeElement(element) {
   const data = element?.customData || {};

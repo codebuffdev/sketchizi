@@ -28,7 +28,8 @@ test("scrollbars provide hover/wheel/drag reveal, track jump, thumb drag and eas
 
 test("scrollbars are invisible at rest, hover-revealed, slim pills with adaptive day/dark colours", () => {
   assert.match(styles, /right: 2px;[^}]*width: 22px/);
-  assert.match(styles, /bottom: 2px;[^}]*height: 22px/);
+  assert.doesNotMatch(styles, /is-horizontal/, "there is no horizontal bar");
+  assert.doesNotMatch(component, /<Axis axis=\{horizontal\}/);
   assert.match(styles, /\.app\.ai-ask-open \.sketchizi-scrollzone\.is-vertical \{ right: 40px; \}/, "the zone must not cover the header rail beside the AI drawer");
   assert.match(styles, /\.sketchizi-scrollzone\.is-disabled \{ display: none; pointer-events: none; \}/);
   assert.match(styles, /opacity: 0;[\s\S]*?transition: opacity 200ms ease, width 140ms ease, height 140ms ease, background-color 140ms ease/);

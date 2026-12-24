@@ -174,7 +174,7 @@ test("Escape commits an in-progress multi-point arrow instead of switching tools
 });
 
 test("dock routing keeps waypoints of multi-point arrows", () => {
-  const dock = read("src/components/app/ToolOptionsDock.jsx");
+  const dock = read("src/features/canvas/lineGeometryStyle.js");
   assert.match(dock, /element\.points\.length > 2\) return applyWaypointGeometryStyle/);
 });
 

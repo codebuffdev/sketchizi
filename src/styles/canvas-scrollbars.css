@@ -23,7 +23,6 @@
   background: transparent;
 }
 .sketchizi-scrollzone.is-vertical { right: 2px; top: 64px; bottom: 64px; width: 22px; }
-.sketchizi-scrollzone.is-horizontal { bottom: 2px; left: 72px; right: 72px; height: 22px; }
 /* The AI drawer pushes the header rail onto the canvas edge: keep the zone beside the rail, not over its buttons. */
 @media (min-width: 1025px) {
   .app.ai-ask-open .sketchizi-scrollzone.is-vertical { right: 40px; }
@@ -43,7 +42,6 @@
   transition: opacity 200ms ease, width 140ms ease, height 140ms ease, background-color 140ms ease;
 }
 .is-vertical > .sketchizi-scroll-thumb { top: 0; right: 3px; width: 5px; min-height: 36px; }
-.is-horizontal > .sketchizi-scroll-thumb { left: 0; bottom: 3px; height: 5px; min-width: 36px; }
 
 /* Reveal: edge hover, wheel/drag wake (JS adds .is-awake for 900ms). */
 .sketchizi-scrollzone:hover > .sketchizi-scroll-thumb,
@@ -53,8 +51,6 @@
 /* Active hover / drag: widen and tint. */
 .is-vertical > .sketchizi-scroll-thumb:hover,
 .is-vertical.is-dragging > .sketchizi-scroll-thumb { width: 8px; background: var(--sk-scroll-thumb-active); }
-.is-horizontal > .sketchizi-scroll-thumb:hover,
-.is-horizontal.is-dragging > .sketchizi-scroll-thumb { height: 8px; background: var(--sk-scroll-thumb-active); }
 .sketchizi-scroll-thumb:active { cursor: grabbing; }
 
 @media (prefers-reduced-motion: reduce) {

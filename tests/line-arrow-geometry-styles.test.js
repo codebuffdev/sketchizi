@@ -12,11 +12,12 @@ test("Line and Arrow contextual docks expose all geometry styles", () => {
 });
 
 test("geometry changes update selected line and arrow points while retaining element properties", () => {
-  assert.ok(source.includes("function applyLineGeometryStyle(element, style)"));
-  assert.ok(source.includes("nextPoints = [start, ["));
-  assert.ok(source.includes("roundness = { type: 2 }"));
-  assert.ok(source.includes("...element,"));
-  assert.ok(source.includes("sketchiziLineGeometry: style"));
+  const geometry = readFileSync(new URL("../src/features/canvas/lineGeometryStyle.js", import.meta.url), "utf8");
+  assert.ok(geometry.includes("function applyLineGeometryStyle(source, style)"));
+  assert.ok(geometry.includes("nextPoints = [start, ["));
+  assert.ok(geometry.includes("roundness = { type: 2 }"));
+  assert.ok(geometry.includes("...element,"));
+  assert.ok(geometry.includes("sketchiziLineGeometry: style"));
   assert.ok(source.includes("api.updateScene({ appState: { currentItemLineGeometry: value } })"));
 });
 

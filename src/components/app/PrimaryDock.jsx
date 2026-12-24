@@ -1,7 +1,9 @@
+import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { strokeWidthAppStatePatch } from "../../features/canvas/strokeWidthKey.js";
 import { focusVisibleCanvas } from "../../features/canvas/presetShapeInsertion.js";
 import { dockToolIdOf } from "../../features/canvas/presetShapes.js";
+import { applyConnectorVariant, selectedConnectors } from "../../features/canvas/connectorVariant.js";
 import { DockIcon } from "./primaryDockIcons.jsx";
 import {
   HIGHLIGHTER_DEFAULTS,
@@ -293,6 +295,42 @@ export default function PrimaryDock({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [toggleExpanded]);
 
+  /* ---------------------------------------------------------------- change a drawn arrow / line */
+  // Pressing the Arrow button arms the tool, which empties the selection. The arrows that were selected are kept here, so
+  // a type picked in the menu that opens changes them. Drawing straight away still draws a new arrow.
+  const [retype, setRetype] = useState(null);
+  const liveConnectors = () => {
+    const found = selectedConnectors(apiRef.current?.getSceneElements?.(), apiRef.current?.getAppState?.());
+    if (!found) return null;
+    const first = apiRef.current.getSceneElements().find((element) => element.id === found.ids[0]);
+    return { ...found, variantId: variantChildIdForElement(first) };
+  };
+  useEffect(() => { if (selectionKey) setRetype(null); }, [selectionKey]);
+  useEffect(() => { if (!openSlotId && !isRow) setRetype(null); }, [openSlotId, isRow]); // a phone opens the menu with a second tap
+  useEffect(() => { if (retype && activeId !== retype.type && activeId !== "selection") setRetype(null); }, [activeId, retype]);
+
+  /** True when `child` changed the selected arrows / lines; false when it should be armed for drawing as usual. */
+  const retypeSelection = (child) => {
+    const api = apiRef.current;
+    const target = liveConnectors() || retype;
+    if (!api || !target || child.kind !== "tool" || child.tool !== target.type || !child.record) return false;
+    const ids = new Set(target.ids);
+    const targets = (api.getSceneElements?.() || []).filter((element) => ids.has(element.id));
+    // Picking the type it already has means "draw another one".
+    if (!targets.length || targets.every((element) => variantChildIdForElement(element) === child.id)) return false;
+    onToolStyleChange?.(child.record.targets, child.record.patch, { syncAppState: true });
+    api.setActiveTool?.({ type: "selection" });
+    api.updateScene?.({
+      elements: api.getSceneElementsIncludingDeleted().map((element) => (ids.has(element.id) ? applyConnectorVariant(element, child.record.patch) : element)),
+      appState: { selectedElementIds: Object.fromEntries(targets.map((element) => [element.id, true])) },
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+    setActiveTool("selection");
+    setCustomTool(null);
+    setRetype(null);
+    return true;
+  };
+
   /* ---------------------------------------------------------------- activation */
   const runChild = (child) => {
     // Leaving the highlighter for anything else restores the previous style.
@@ -383,7 +421,7 @@ export default function PrimaryDock({
 
   const chooseChild = (child, event) => {
     rememberChild(child);
-    runChild(child);
+    if (!retypeSelection(child)) runChild(child);
     closeMenu();
     // The canvas takes the focus back, so Delete, arrow keys, Space and Ctrl+Z act on the drawing and not on the dock
     // button. Someone moving through the dock with the keyboard stays in it.
@@ -440,7 +478,11 @@ export default function PrimaryDock({
     const child = rememberedChild(slot);
     const arm = isPersistentTool(child) && !isArmed(child);
     openForRef.current = arm ? armedIdOfChild(child) : activeId;
-    if (arm) runChild(child);
+    if (arm) {
+      const connectors = liveConnectors();
+      runChild(child);
+      setRetype(connectors?.type === child.tool ? connectors : null);
+    }
     if (isRow && arm) { closeMenu(); return; }
     openMenu(slot.id);
   };
@@ -552,7 +594,7 @@ export default function PrimaryDock({
             <div key={group.label || "tools"} className="sketchizi-tool-sidebar-group" role={group.label ? "group" : undefined} aria-label={group.label || undefined}>
               {group.label && <div className="sketchizi-tool-sidebar-heading" aria-hidden="true">{group.label}</div>}
               {group.tools.map((child) => {
-                const isCurrent = activeChild ? activeChild.id === child.id : false;
+                const isCurrent = (retype && retype.type === child.tool ? retype.variantId : activeChild?.id) === child.id;
                 const isPinnedChild = pins.includes(child.id);
                 const keyLabel = dockKeyLabel(child, platform) || child.tip || "";
                 return (

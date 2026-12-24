@@ -213,7 +213,7 @@ function Axis({ axis }) {
 }
 
 /**
- * Content-bounded, auto-hiding, hover-revealed floating scrollbars for the infinite canvas.
+ * Content-bounded, auto-hiding, hover-revealed vertical scrollbar for the infinite canvas.
  * Hidden (display: none) on an empty canvas or when the drawing fits the viewport on that axis.
  */
 export default function CanvasScrollbars({ apiRef, canvasRootRef, canvasRevision = 0, disabled = false }) {
@@ -247,11 +247,7 @@ export default function CanvasScrollbars({ apiRef, canvasRootRef, canvasRevision
     return () => root.removeEventListener("wheel", onWheel, true);
   }, [canvasRootRef, disabled]);
 
+  // Sideways the canvas moves with the wheel, trackpad and Hand tool only; there is no horizontal bar.
   if (disabled) return null;
-  return (
-    <>
-      <Axis axis={vertical} />
-      <Axis axis={horizontal} />
-    </>
-  );
+  return <Axis axis={vertical} />;
 }

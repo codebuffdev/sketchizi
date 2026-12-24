@@ -5,7 +5,6 @@ import { test, expect } from "@playwright/test";
  * the drawing overflows. Run: npx --prefix e2e playwright test -c e2e/playwright.config.js e2e/canvas-scrollbars.spec.js
  */
 const V = '.sketchizi-scrollzone[data-axis="vertical"]';
-const H = '.sketchizi-scrollzone[data-axis="horizontal"]';
 
 async function openCanvas(page) {
   await page.goto("/");
@@ -19,21 +18,19 @@ async function drawRect(page, from, to) {
   await page.mouse.move(...to, { steps: 8 }); await page.mouse.up();
 }
 
-test("empty canvas: neither scrollbar is displayed, and hovering the edges reveals nothing", async ({ page }) => {
+test("empty canvas: the scrollbar is not displayed, and hovering the edges reveals nothing", async ({ page }) => {
   await openCanvas(page);
   await expect(page.locator(V)).toBeHidden();
-  await expect(page.locator(H)).toBeHidden();
   await page.mouse.move(1438, 450);
   await page.mouse.move(720, 898);
   await expect(page.locator(V)).toBeHidden();
   await expect(page.locator(".sketchizi-scroll-percent, .sketchizi-scroll-step")).toHaveCount(0);
 });
 
-test("a drawing that fits the viewport keeps both scrollbars hidden", async ({ page }) => {
+test("a drawing that fits the viewport keeps the scrollbar hidden", async ({ page }) => {
   await openCanvas(page);
   await drawRect(page, [500, 300], [700, 420]);
   await expect(page.locator(V)).toBeHidden();
-  await expect(page.locator(H)).toBeHidden();
 });
 
 test("an overflowing drawing shows a vertical pill only on edge hover, widening under the pointer", async ({ page }) => {
