@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { parseAllDocuments, stringify } from "yaml";
-import { normalizeKubernetesManifest, parseKubernetesManifests } from "../kubernetesManifestModel.js";
+import { normalizeKubernetesManifest, parseKubernetesManifests, replaceManifestDocument } from "../kubernetesManifestModel.js";
 import { normalizeStudioDiagnostics } from "../../studio-validation/diagnostics.js";
 import { validateKubernetesResources } from "../validation/validateKubernetesResources.js";
 import { readZipTextFiles } from "../zipBundleReader.js";
 import { renderHelmBundle, renderKustomizeBundle } from "../browserBundleRenderer.js";
 import { summarizeKubernetesSnapshot } from "../readOnlySnapshot.js";
 import { inspectKubeLabDraft, KUBE_LAB_DRAFTS_KEY, kubeLabLessons, readKubeLabDrafts, servicePracticePods } from "../practice/kubeLab.js";
+import { kubernetesFix } from "../kubernetesFixes.js";
+import { summarizeGroups, groupFindings, worstByResource } from "../../studio-validation/findingGroups.js";
 import KubeLabPanel from "./KubeLabPanel.jsx";
+import ResourceList from "./ResourceList.jsx";
 import "./kubernetes-studio.css";
 import StudioSwitch from "../../devops/StudioSwitch.jsx";
+import StudioFindings from "../../devops/StudioFindings.jsx";
+import StudioTabs from "../../devops/StudioTabs.jsx";
 import DiagramActions from "../../devops/DiagramActions.jsx";
 import { closeOnEscape } from "../../hud/popoverEscape.js";
 import { readStudioDraft, suggestionPlacement, writeStudioDraft } from "../../devops/devopsStudio.js";
@@ -187,59 +192,6 @@ function buildCompletions(text, caret, force = false) {
 }
 
 
-function KubernetesResourceIcon({ kind }) {
-  const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round" };
-  let artwork;
-  switch (kind) {
-    case "Pod":
-      artwork = <><path {...common} d="M12 3.5 19.5 7.8v8.4L12 20.5l-7.5-4.3V7.8L12 3.5Z" /><circle {...common} cx="12" cy="12" r="2.7" /><path {...common} d="M12 5.5v3.8M17.6 8.8l-3.3 1.9M17.6 15.2l-3.3-1.9M12 18.5v-3.8M6.4 15.2l3.3-1.9M6.4 8.8l3.3 1.9" /></>;
-      break;
-    case "Deployment":
-    case "ReplicaSet":
-      artwork = <><rect {...common} x="5" y="5" width="14" height="5" rx="1.5" /><rect {...common} x="5" y="14" width="6" height="5" rx="1.5" /><rect {...common} x="13" y="14" width="6" height="5" rx="1.5" /><path {...common} d="M12 10v2M8 12h8" /></>;
-      break;
-    case "Service":
-      artwork = <><circle {...common} cx="12" cy="12" r="3" /><circle {...common} cx="5" cy="6" r="2" /><circle {...common} cx="19" cy="6" r="2" /><circle {...common} cx="5" cy="18" r="2" /><circle {...common} cx="19" cy="18" r="2" /><path {...common} d="m7 7.5 3 2.7m4 0 3-2.7m-10 9 3-2.7m4 0 3 2.7" /></>;
-      break;
-    case "StatefulSet":
-    case "DaemonSet":
-      artwork = <><path {...common} d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5v-9Z" /><path {...common} d="m4.5 7.8 7.5 4.3 7.5-4.3M12 12.1V21" /></>;
-      break;
-    case "Ingress":
-      artwork = <><path {...common} d="M4 5h16v4H4zM12 9v4M7 13h10M7 13v6m10-6v6" /><path {...common} d="m5 17 2 2 2-2m6 0 2 2 2-2" /></>;
-      break;
-    case "ConfigMap":
-    case "Secret":
-      artwork = <><path {...common} d="M7 3.5h7l4 4V20H7z" /><path {...common} d="M14 3.5V8h4M10 12h5M10 15h5" />{kind === "Secret" ? <circle {...common} cx="12.5" cy="17.5" r="1.3" /> : null}</>;
-      break;
-    case "PersistentVolume":
-    case "PersistentVolumeClaim":
-    case "StorageClass":
-      artwork = <><ellipse {...common} cx="12" cy="6" rx="7.5" ry="3" /><path {...common} d="M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3" /></>;
-      break;
-    case "Node":
-    case "Namespace":
-      artwork = <><rect {...common} x="4" y="4" width="6" height="6" rx="1" /><rect {...common} x="14" y="4" width="6" height="6" rx="1" /><rect {...common} x="9" y="14" width="6" height="6" rx="1" /><path {...common} d="M7 10v2h10v-2m-5 2v2" /></>;
-      break;
-    case "Job":
-    case "CronJob":
-      artwork = <><circle {...common} cx="12" cy="12" r="8" /><path {...common} d="M12 7v5l3.5 2M17.5 3.5l2 2" /></>;
-      break;
-    case "ServiceAccount":
-    case "Role":
-    case "ClusterRole":
-    case "RoleBinding":
-    case "ClusterRoleBinding":
-      artwork = <><circle {...common} cx="9" cy="8" r="3.2" /><path {...common} d="M3.5 19v-1.5a5.5 5.5 0 0 1 11 0V19zM16 9h5m-2.5-2.5v5" /></>;
-      break;
-    default:
-      artwork = <><rect {...common} x="4" y="4" width="16" height="16" rx="3" /><path {...common} d="M8 9h8M8 12h8M8 15h5" /></>;
-  }
-  return <svg className={"k8s-resource-icon k8s-resource-icon-" + kind.toLowerCase().replace(/[^a-z0-9]+/g, "-")} viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">{artwork}</svg>;
-}
-
-
-
 // Parsing lives in a pure module so it can be unit-tested; it never throws and
 // reports actionable, line-numbered errors through `parseError`.
 const normalizeManifest = normalizeKubernetesManifest;
@@ -305,6 +257,7 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyReso
 
   const [manifestFontSize, setManifestFontSize] = useState(12);
   const [yamlScrollTop, setYamlScrollTop] = useState(0);
+  const [shown, setShown] = useState(null); // { line, yaml }: the resource picked on the left, until the YAML changes
   const [manifestSplit, setManifestSplit] = useState(50);
   const [labSplit, setLabSplit] = useState(59);
   const previewSplit = isKubeLab ? labSplit : manifestSplit;
@@ -506,7 +459,25 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyReso
   const labResult = useMemo(() => labParsed && inspectKubeLabDraft(lesson.id, labParsed), [lesson.id, labParsed]);
   const labPassed = labChecked && labResult && !labResult.problem && labResult.failures.length === 0;
   const diagnostics = useMemo(() => normalizeStudioDiagnostics("kubernetes", parsed.issues), [parsed.issues]);
+  const checks = useMemo(() => summarizeGroups(groupFindings(diagnostics)), [diagnostics]);
+  const worst = useMemo(() => worstByResource(diagnostics), [diagnostics]);
+  // Scrolling draws the editor again; a long manifest must not be coloured again each time.
+  const highlightLine = isKubeLab ? (labResult?.highlightSelector ? labParsed.selectorLine : null) : shown?.yaml === yamlText ? shown.line : null;
+  const highlighted = useMemo(() => highlightYaml(activeYamlText, highlightLine), [activeYamlText, highlightLine]);
+  const lineCount = activeYamlText.split("\n").length;
+  const lineNumbers = useMemo(() => Array.from({ length: lineCount }, (_, index) => <span key={index}>{index + 1}</span>), [lineCount]);
 
+  const showResource = (resource) => {
+    const editor = yamlEditorRef.current;
+    if (!editor || resource?.line == null) return;
+    const start = yamlText.replace(/^\uFEFF/, "").split("\n").slice(0, resource.line).reduce((sum, line) => sum + line.length + 1, 0);
+    editor.focus({ preventScroll: true });
+    editor.setSelectionRange(start, start);
+    editor.scrollTop = Math.max(0, (resource.line - 2) * manifestFontSize * 1.65);
+    editor.scrollLeft = 0;
+    editor.scrollIntoView({ block: "nearest" });
+    setShown({ line: resource.line, yaml: yamlText });
+  };
 
   const inspectedResource = parsed.resources.find((resource) => resource.id === inspectedResourceId) || null;
   const inspectResource = (resource) => {
@@ -550,26 +521,7 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyReso
         );
         if (collision) throw new Error("A " + normalized.kind + " named '" + normalized.name + "' already exists in namespace '" + normalized.namespace + "'. Choose a unique name before applying.");
       }
-      const documents = parseAllDocuments(yamlText, { prettyErrors: true, uniqueKeys: true });
-      const targetDocument = documents[inspectedResource.documentIndex];
-      if (!targetDocument) throw new Error("The original YAML document could not be located. Reopen the inspector and try again.");
-      // Replace only the edited document's source range. Serializing every
-      // document here silently reformatted unrelated manifests and comments.
-      const sourceRange = targetDocument.range;
-      if (!Array.isArray(sourceRange) || sourceRange.length < 3
-        || !Number.isInteger(sourceRange[0]) || !Number.isInteger(sourceRange[2])
-        || sourceRange[0] < 0 || sourceRange[2] < sourceRange[0] || sourceRange[2] > yamlText.length) {
-        throw new Error("The original YAML document boundaries could not be preserved. Reopen the inspector and try again.");
-      }
-      const replacementText = stringify(editedManifest).trimEnd();
-      const suffix = yamlText.slice(sourceRange[2]);
-      const hasFollowingDocuments = documents.length > inspectedResource.documentIndex + 1;
-      // Some YAML parser ranges include the document separator. Restore one
-      // only when replacing the source range consumed it.
-      const suffixHasSeparator = /^\s*(?:#.*\n)*---(?:\s|#|$)/.test(suffix);
-      const separator = hasFollowingDocuments ? (suffixHasSeparator ? (replacementText.endsWith("\n") ? "" : "\n") : "\n---\n") : "";
-      const nextYaml = yamlText.slice(0, sourceRange[0]) + replacementText + separator + suffix;
-      const previousYaml = yamlText;
+      const nextYaml = replaceManifestDocument(yamlText, inspectedResource.documentIndex, editedManifest);
       try {
         await onApplyResourceYaml?.({ ...normalized, id: inspectedResource.id }, inspectedResource);
       } catch (callbackError) {
@@ -578,7 +530,7 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyReso
       setYamlText(nextYaml);
       setSavedYamlText(nextYaml);
       setInspectorOpen(false);
-      setNotice("Applied changes to " + normalized.kind + "/" + normalized.name + ". Revalidate the manifest set before creating the diagram.");
+      setNotice("Applied changes to " + normalized.kind + "/" + normalized.name + ".");
       setError("");
       setCompletion({ items: [], replaceStart: 0, replaceEnd: 0, selectedIndex: 0 });
     } catch (cause) {
@@ -690,7 +642,7 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyReso
       setYamlText(combinedText);
       setSavedYamlText(combinedText);
       setImportedFileNames(importedFiles.map((file) => file.name));
-      setNotice("Loaded " + importedFiles.length + " YAML file(s) and " + normalized.filter(Boolean).length + " resource(s). Review cross-resource checks before creating the diagram.");
+      setNotice("Loaded " + importedFiles.length + " YAML file(s) and " + normalized.filter(Boolean).length + " resource(s).");
       setError("");
     } catch (cause) {
       setError(cause?.message || "The selected YAML file(s) could not be read.");
@@ -726,7 +678,7 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyReso
       setBundleFiles([]);
       setBundleValuesFiles([]);
       setSelectedValuesFile("");
-      setNotice("Rendered " + resources.length + " Kubernetes resource(s) locally in your browser. Review validation, then create the diagram.");
+      setNotice("Rendered " + resources.length + " Kubernetes resource(s) locally in your browser.");
     } catch (cause) {
       setError(cause?.message || "Could not render the selected source bundle.");
       setNotice("");
@@ -764,11 +716,7 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyReso
       setError(parsed.parseError);
       return;
     }
-    const blockingIssues = parsed.issues.filter((issue) => issue.severity === "error");
-    if (blockingIssues.length) {
-      setError("Resolve " + blockingIssues.length + " manifest error(s) before creating the diagram. Warnings can be reviewed and accepted.");
-      return;
-    }
+    // Findings are about running the manifest. They never stop you from drawing it.
     try {
       if (await onCreateDiagram?.(parsed.resources, { target, name: importedFileNames.length === 1 ? importedFileNames[0].split("/").pop().replace(/\.(ya?ml|zip)$/i, "") : "" }) === false) return;
       setError("");
@@ -797,6 +745,7 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyReso
           <h1 id="k8s-studio-title" className="devops-sr-only">K8s Studio</h1>
           <img className="devops-mark" src="/sketchizi-icon.svg" alt="" />
           <StudioSwitch active="kubernetes" onSwitch={onSwitch} disabled={creatingLabDiagram} />
+          <div className="k8s-studio-header-row">
           <div className="k8s-studio-actions" role="group" aria-label="Import Kubernetes manifests">
           <button type="button" className="k8s-studio-secondary" disabled={isKubeLab} onClick={() => fileInputRef.current?.click()}>Import YAML</button>
           <input ref={fileInputRef} type="file" accept=".yaml,.yml,application/yaml,text/yaml" multiple hidden onChange={importFile} />
@@ -810,9 +759,10 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyReso
           {isKubeLab ? <button type="button" className="k8s-studio-secondary" onClick={resetLabDraft} disabled={creatingLabDiagram || labDraft === lesson.starter}>Reset draft</button>
             : <button type="button" className="k8s-studio-secondary" onClick={() => { if (hasUnsavedChanges && yamlText.trim() && !window.confirm("Clear the YAML in the editor?")) return; setYamlText(""); setSavedYamlText(""); setImportedFileNames([]); setBundleSources([]); setSelectedBundleSource(""); setBundleFile(null); setBundleFiles([]); setBundleValuesFiles([]); setSelectedValuesFile(""); setNotice(""); setError(""); }}>Clear</button>}
             {!isKubeLab && <button type="button" className="k8s-studio-secondary" onClick={exportYaml} disabled={!yamlText.trim() || Boolean(parsed.parseError)}>Export YAML</button>}
-            {!isKubeLab && <DiagramActions prefix="k8s-studio" canvas={canvas} blankStart={blankStart} disabled={!parsed.resources.length || Boolean(parsed.parseError) || parsed.issues.some((issue) => issue.severity === "error")} onCreate={createDiagram} />}
-            <button type="button" className="k8s-studio-close" onClick={requestClose} disabled={creatingLabDiagram} aria-label="Close K8s Studio">×</button>
+            {!isKubeLab && <DiagramActions prefix="k8s-studio" canvas={canvas} blankStart={blankStart} disabled={!parsed.resources.length || Boolean(parsed.parseError)} onCreate={createDiagram} />}
           </div>
+          </div>
+          <button type="button" className="k8s-studio-close" onClick={requestClose} disabled={creatingLabDiagram} aria-label="Close K8s Studio">×</button>
         </header>
 
         {!isKubeLab && bundleSources.length > 0 && (
@@ -845,8 +795,8 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyReso
                               </div>
             </div>
             <div key={isKubeLab ? lesson.id : "manifest"} className={activeYamlText ? "k8s-yaml-editor-shell has-content" : "k8s-yaml-editor-shell"}>
-              <div className="k8s-yaml-line-numbers" aria-hidden="true" style={{ fontSize: `${manifestFontSize}px`, lineHeight: 1.65 }}><div style={{ transform: "translateY(-" + yamlScrollTop + "px)" }}>{Array.from({ length: Math.max(1, activeYamlText.split(String.fromCharCode(10)).length) }, (_, index) => <span key={index}>{index + 1}</span>)}</div></div>
-              <pre className="k8s-yaml-highlight" aria-hidden="true" style={{ fontSize: `${manifestFontSize}px`, lineHeight: 1.65 }}>{highlightYaml(activeYamlText, labResult?.highlightSelector ? labParsed.selectorLine : null)}</pre>
+              <div className="k8s-yaml-line-numbers" aria-hidden="true" style={{ fontSize: `${manifestFontSize}px`, lineHeight: 1.65 }}><div style={{ transform: "translateY(-" + yamlScrollTop + "px)" }}>{lineNumbers}</div></div>
+              <pre className="k8s-yaml-highlight" aria-hidden="true" style={{ fontSize: `${manifestFontSize}px`, lineHeight: 1.65 }}>{highlighted}</pre>
               <textarea
                 ref={yamlEditorRef}
                 aria-label={isKubeLab ? "Kubernetes practice YAML" : "Kubernetes YAML manifest"}
@@ -892,31 +842,22 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyReso
                 </div>
               )}
             </div>
-            <div className="k8s-yaml-editor-status"><span>{activeYamlText.split("\n").length} lines</span><span className="devops-key-hint">Ctrl+Space suggestions</span></div>
+            <div className="k8s-yaml-editor-status"><span>{lineCount} lines</span><span className="devops-key-hint">Ctrl+Space suggestions</span></div>
           </section>
           <div className="k8s-studio-splitter" role="separator" aria-label="Resize manifest and resource preview" aria-orientation="vertical" aria-valuemin={28} aria-valuemax={72} aria-valuenow={Math.round(previewSplit)} tabIndex={0} onPointerDown={(event) => { splitDragRef.current = true; document.body.classList.add("k8s-studio-resizing"); }} onKeyDown={(event) => { if (event.key === "ArrowLeft") { event.preventDefault(); setPreviewSplit((value) => Math.max(28, value - 3)); } if (event.key === "ArrowRight") { event.preventDefault(); setPreviewSplit((value) => Math.min(72, value + 3)); } }} />
           <aside className="k8s-studio-preview">
-            <div className="k8s-studio-section-title"><div><h2>Resource preview</h2></div>{!isKubeLab && <strong>{parsed.resources.length}</strong>}</div>
-            <div className="k8s-studio-preview-tabs" role="tablist" aria-label="Resource preview views">
-              <button type="button" role="tab" aria-selected={previewTab === "resources"} className={previewTab === "resources" ? "active" : ""} onClick={() => selectPreviewTab("resources")} disabled={creatingLabDiagram}>Resources {!isKubeLab && <span>{parsed.resources.length}</span>}</button>
-              <button type="button" role="tab" aria-selected={previewTab === "validation"} className={previewTab === "validation" ? "active" : ""} onClick={() => selectPreviewTab("validation")} disabled={creatingLabDiagram}>Validation {!isKubeLab && <span>{parsed.issues?.length || 0}</span>}</button>
-              <button type="button" role="tab" id="k8s-lab-tab" aria-selected={isKubeLab} aria-controls={isKubeLab ? "k8s-lab-panel" : undefined} className={isKubeLab ? "active" : ""} onClick={() => selectPreviewTab("kube-lab")}>Kube Lab</button>
-            </div>
+            <StudioTabs label="Resource preview views" active={previewTab} disabled={creatingLabDiagram} onSelect={selectPreviewTab} tabs={[
+              { id: "resources", label: "Resources", count: isKubeLab ? null : parsed.resources.length },
+              { id: "validation", label: "Validation", count: isKubeLab ? null : checks.count, tone: checks.severity },
+              { id: "kube-lab", label: "Kube Lab", domId: "k8s-lab-tab" },
+            ]} />
             {isKubeLab && <KubeLabPanel lesson={lesson} result={labResult} checked={labChecked} diagramMessage={labDiagramMessage} busy={creatingLabDiagram} onLessonChange={selectLesson} onCheck={() => setLabChecked(true)} />}
             {!isKubeLab && parsed.parseError ? <div className="k8s-studio-error" role="alert"><strong>YAML parsing failed</strong><p>{parsed.parseError}</p></div> : null}
             {!isKubeLab && !parsed.parseError && !parsed.resources.length ? <div className="k8s-studio-empty">Resources will appear here after valid YAML is provided.</div> : null}
-            {previewTab === "validation" && parsed.issues?.length > 0 && <section className="k8s-studio-validation" aria-label="Manifest validation">
-              <div className="k8s-studio-validation-heading"><strong>Manifest checks</strong><span>{parsed.issues.filter((issue) => issue.severity === "error").length} errors · {parsed.issues.filter((issue) => issue.severity === "warning").length} warnings</span></div>
-              <ul>{diagnostics.map((issue) => <li key={issue.id} className={"k8s-studio-validation-" + issue.severity}><span>{issue.severity === "error" ? "Error" : issue.severity === "warning" ? "Warning" : "Info"}</span><div><strong>{issue.resource}</strong><p>{issue.message}</p>{parsed.resources.some((resource) => resource.kind + "/" + resource.name === issue.resource) && <button type="button" onClick={() => { const target = parsed.resources.find((resource) => resource.kind + "/" + resource.name === issue.resource); if (target) inspectResource(target); }} aria-label={"Inspect " + issue.resource}>Inspect resource</button>}<details><summary>Review suggested correction</summary><p>{issue.remediation || "Review the affected resource and update the manifest to resolve this validation finding. No changes will be applied automatically."}</p><small>Preview only — YAML remains unchanged.</small></details></div></li>)}</ul>
-            </section>}
-            {previewTab === "validation" && !parsed.parseError && !parsed.issues?.length && <div className="k8s-studio-empty" role="status">No validation findings for the current manifest.</div>}
-            {previewTab === "resources" && <div className="k8s-studio-resource-list">
-              {parsed.resources.map((resource) => <article className="k8s-studio-resource" key={resource.id}>
-                <span className={"k8s-studio-resource-glyph k8s-studio-resource-glyph-" + resource.kind.toLowerCase().replace(/[^a-z0-9]+/g, "-")}><KubernetesResourceIcon kind={resource.kind} /></span>
-                <div><strong>{resource.name}</strong><small>{resource.kind} · {resource.namespace}</small></div><button type="button" className="k8s-studio-resource-inspect" onClick={() => inspectResource(resource)}>Inspect</button>
-                {!resource.supported && <em>Generic</em>}
-              </article>)}
-            </div>}
+            {previewTab === "validation" && !parsed.parseError && parsed.resources.length > 0 && <StudioFindings findings={diagnostics} fixFor={kubernetesFix}
+              nameOf={(resource) => resource.slice(resource.indexOf("/") + 1)}
+              onOpen={(name) => showResource(parsed.resources.find((resource) => resource.kind + "/" + resource.name === name))} />}
+            {previewTab === "resources" && <ResourceList resources={parsed.resources} worst={worst} onShow={showResource} onEdit={inspectResource} />}
             {!isKubeLab && parsed.unsupported.length > 0 && <details className="k8s-studio-notes"><summary>Import notes ({parsed.unsupported.length})</summary><ul>{parsed.unsupported.map((item, index) => <li key={index}>{item}</li>)}</ul></details>}
           </aside>
         </div>

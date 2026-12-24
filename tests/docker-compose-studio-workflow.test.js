@@ -25,8 +25,8 @@ test("Compose Studio exports editor contents directly instead of rebuilding a re
 
 test("Compose Studio exposes dependency relationships and shared resources from live YAML", () => {
   assert.match(component, /dependenciesOf\(service\)/);
-  assert.match(component, /docker-studio-relationship-panel/);
-  assert.match(component, /docker-studio-shared-resources/);
+  assert.match(component, /aria-label="Dependency path explorer"/);
+  assert.match(component, /Shared resources/);
   assert.match(component, /validateComposeDocument\(composeDoc\)/);
   assert.match(component, /analyzeComposeReadiness\(composeDoc\)/);
 });

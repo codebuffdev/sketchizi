@@ -16,7 +16,7 @@ test("conversion preview exports parseable multi-document Kubernetes YAML", () =
 test("Compose Studio exposes read-only conversion preview and download", async () => {
   const source = await readFile(new URL("../src/features/docker-compose/ui/DockerComposeStudio.jsx", import.meta.url), "utf8");
   assert.match(source, /convertComposeToKubernetes\(composeDoc\)/);
-  assert.match(source, /Preview Kubernetes YAML/);
+  assert.match(source, /aria-label="Kubernetes conversion preview"/);
   assert.match(source, /Download Kubernetes YAML/);
-  assert.match(source, /No Kubernetes resources are deployed/);
+  assert.match(source, /Nothing is deployed/);
 });

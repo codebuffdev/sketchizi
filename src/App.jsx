@@ -1315,10 +1315,7 @@ function App() {
     const current = api.getSceneElementsIncludingDeleted?.() || api.getSceneElements?.() || [];
     // Its id counts from its place in the YAML, so after other edits the card can carry an older one.
     const cardId = findKubernetesCardId(current, resource.id, previous);
-    if (!cardId) {
-      showToast("This resource is not on the canvas yet. Create the diagram first, then edit its YAML.", "warning");
-      return;
-    }
+    if (!cardId) return; // Nothing is drawn yet; the studio changes its YAML all the same.
     const manifest = resource.manifest;
     const kind = String(manifest.kind || resource.kind);
     const name = String(manifest.metadata?.name || resource.name);

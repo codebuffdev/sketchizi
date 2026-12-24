@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
-import { parseAllDocuments, stringify } from "yaml";
+import { parseAllDocuments } from "yaml";
+import { replaceManifestDocument } from "../src/features/kubernetes-studio/kubernetesManifestModel.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const source = await readFile(resolve(root, "src/features/kubernetes-studio/ui/KubernetesStudio.jsx"), "utf8");
@@ -54,13 +55,14 @@ test("inspector edits validate resource identity and duplicate names before canv
   assert.match(applyFunction, /original YAML remains unchanged/);
 });
 
-test("diagram creation blocks validation errors while allowing reviewed warnings", () => {
+test("findings never stop a diagram; YAML that cannot be read does", () => {
   const start = source.indexOf("  const createDiagram = async (target) => {");
   const end = source.indexOf("\n\n  return (", start);
   assert.ok(start >= 0 && end > start, "diagram creation function should be present");
   const createFunction = source.slice(start, end);
-  assert.match(createFunction, /parsed\.issues\.filter\(\(issue\) => issue\.severity === "error"\)/);
-  assert.match(createFunction, /Warnings can be reviewed and accepted/);
+  assert.doesNotMatch(createFunction, /parsed\.issues/);
+  assert.match(createFunction, /if \(parsed\.parseError\)/);
+  assert.match(source, /disabled=\{!parsed\.resources\.length \|\| Boolean\(parsed\.parseError\)\} onCreate/);
 });
 
 test("multi-file import resets source tracking consistently when cleared", () => {
@@ -84,8 +86,7 @@ test("inspector updates replace only the edited YAML document source range", () 
   const applyStart = source.indexOf("  const applyInspectedResource = async () => {");
   const applyEnd = source.indexOf("\n  const exportYaml", applyStart);
   const applyFunction = source.slice(applyStart, applyEnd);
-  assert.match(applyFunction, /const sourceRange = targetDocument\.range/);
-  assert.match(applyFunction, /yamlText\.slice\(0, sourceRange\[0\]\) \+ replacementText \+ separator \+ suffix/);
+  assert.match(applyFunction, /replaceManifestDocument\(yamlText, inspectedResource\.documentIndex, editedManifest\)/);
   assert.doesNotMatch(applyFunction, /documents\.map\(\(document\) => document\.toString\(\)/);
   assert.match(applyFunction, /original YAML remains unchanged/);
 });
@@ -110,24 +111,32 @@ test("source-range replacement preserves unrelated manifest text and comments by
     '  token: "keep: colon"',
     "",
   ].join("\n");
-  const documents = parseAllDocuments(original, { prettyErrors: true, uniqueKeys: true });
-  assert.equal(documents.length, 2);
-  const untouchedText = original.slice(documents[1].range[0], documents[1].range[2]);
-  const edited = documents[0].toJSON();
+  const edited = parseAllDocuments(original)[0].toJSON();
   edited.data.greeting = "updated";
-  const replacement = stringify(edited).trimEnd();
-  const range = documents[0].range;
-  const suffix = original.slice(range[2]);
-  const suffixHasSeparator = /^\s*(?:#.*\n)*---(?:\s|#|$)/.test(suffix);
-  const separator = documents.length > 1 ? (suffixHasSeparator ? (replacement.endsWith("\n") ? "" : "\n") : "\n---\n") : "";
-  const next = original.slice(0, range[0]) + replacement + separator + suffix;
-  assert.ok(next.includes(untouchedText), "the untouched document's source range must remain byte-for-byte");
+  const next = replaceManifestDocument(original, 0, edited);
+  assert.ok(next.startsWith("# header comment\napiVersion: v1\n"));
+  assert.ok(next.endsWith(original.slice(original.indexOf("---"))), "the untouched document must remain byte-for-byte");
   assert.ok(next.includes("# preserve this comment exactly"));
   const reparsed = parseAllDocuments(next, { prettyErrors: true, uniqueKeys: true });
   assert.equal(reparsed.length, 2);
   assert.equal(reparsed[0].toJSON().data.greeting, "updated");
   assert.equal(reparsed[1].toJSON().metadata.name, "second");
   assert.equal(reparsed[1].toJSON().stringData.token, "keep: colon");
+});
+
+test("any document of a long manifest can be edited without touching the others", async () => {
+  const original = await readFile(resolve(root, "tests/fixtures/kubernetes-big-manifest.yaml"), "utf8");
+  const parts = original.split(/^---$/m);
+  parseAllDocuments(original).forEach((document, index) => {
+    const manifest = document.toJSON();
+    manifest.metadata.annotations = { edited: "yes" };
+    const next = replaceManifestDocument(original, index, manifest).split(/^---$/m);
+    assert.equal(next.length, parts.length, `document ${index + 1} keeps its ---`);
+    next.forEach((part, at) => { if (at !== index) assert.equal(part, parts[at]); });
+    assert.deepEqual(parseAllDocuments(next[index])[0].toJSON(), manifest);
+    assert.match(next[index], /^\n?# /, "and its comment");
+  });
+  assert.throws(() => replaceManifestDocument(original, 99, {}), /could not be located/);
 });
 
 test("YAML completion dismissal is scoped to the current line and Ctrl+Space reopens it", () => {

@@ -10,7 +10,6 @@
 .k8s-studio-editor,.k8s-studio-preview{display:flex;flex-direction:column;min-height:0;overflow:auto;padding:22px 24px}.k8s-studio-editor{border-right:1px solid var(--ds-line)}.k8s-studio-preview{background:var(--ds-surface)}
 .k8s-studio-section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}.k8s-studio-section-title>div{display:flex;align-items:center;gap:10px}.k8s-studio-section-title h2{margin:0;font-size:15px}.k8s-studio-section-title>div>span{display:grid;place-items:center;width:26px;height:26px;border-radius:7px;background:var(--ds-raised);color:var(--ds-accent);font-size:10px;font-weight:800}.k8s-studio-section-title small{color:var(--ds-muted);font-size:11px}.k8s-studio-section-title>strong{display:grid;place-items:center;min-width:27px;height:27px;border-radius:8px;background:var(--ds-raised);color:var(--ds-muted);font-size:12px}
 .k8s-studio-editor textarea{flex:1;min-height:300px;resize:none;box-sizing:border-box;width:100%;padding:16px;border:1px solid var(--ds-line);border-radius:11px;background:var(--ds-surface);color:var(--ds-ink);font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:2;outline:none}.k8s-studio-editor textarea:focus{border-color:var(--ds-accent-line);box-shadow:0 0 0 3px var(--ds-accent-soft)}.k8s-studio-help{margin:10px 0 0;color:var(--ds-muted);font-size:11px;line-height:1.6}
-.k8s-studio-resource-list{display:grid;gap:8px}.k8s-studio-resource{display:flex;align-items:center;gap:11px;padding:11px;border:1px solid var(--ds-line);border-radius:10px;background:var(--ds-raised)}.k8s-studio-resource-glyph{display:grid;place-items:center;flex:none;width:36px;height:36px;border:1px solid var(--ds-accent-line);border-radius:9px;background:var(--ds-raised);color:var(--ds-accent);font-size:10px;font-weight:850}.k8s-studio-resource>div{min-width:0;flex:1}.k8s-studio-resource strong,.k8s-studio-resource small{display:block;overflow-wrap:anywhere}.k8s-studio-resource strong{font-size:12px}.k8s-studio-resource small{margin-top:4px;color:var(--ds-muted);font-size:10px}.k8s-studio-resource em{padding:4px 6px;border-radius:6px;background:var(--ds-raised);color:var(--ds-warn);font-size:9px;font-style:normal}
 .k8s-studio-empty{padding:22px 15px;border:1px dashed var(--ds-line);border-radius:10px;color:var(--ds-muted);font-size:12px;line-height:1.6;text-align:center}.k8s-studio-error{padding:12px;border:1px solid var(--ds-danger-line);border-radius:10px;background:var(--ds-danger-soft);color:var(--ds-danger);font-size:12px}.k8s-studio-error p{margin:7px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}.k8s-studio-notes{margin-top:12px;color:var(--ds-muted);font-size:11px}.k8s-studio-notes summary{cursor:pointer}.k8s-studio-notes li{margin:6px 0;color:var(--ds-muted);overflow-wrap:anywhere}
 .k8s-studio-message{padding:10px 24px;background:var(--ds-ok-soft);color:var(--ds-ok);font-size:12px}.k8s-studio-message.error{background:var(--ds-danger-soft);color:var(--ds-danger)}
 .k8s-studio-footer{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 24px;border-top:1px solid var(--ds-line);color:var(--ds-muted);font-size:11px}.k8s-studio-footer>div{display:flex;gap:8px}
@@ -47,23 +46,7 @@
 .k8s-yaml-editor-controls small{margin-left:5px;color:var(--ds-muted);font-size:11px;white-space:nowrap}
 @media(max-width:540px){.k8s-yaml-editor-controls{gap:3px}.k8s-yaml-editor-controls small{display:none}}
 
-.k8s-studio-validation { margin: 10px 0 14px; border: 1px solid var(--k8s-border, var(--ds-line)); border-radius: 10px; background: var(--ds-surface); overflow: hidden; }
-.k8s-studio-validation-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--k8s-border, var(--ds-line)); font-size: 11px; }
-.k8s-studio-validation-heading span { color: var(--k8s-muted, var(--ds-muted)); font-size: 10px; }
-.k8s-studio-validation ul { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; max-height: 190px; overflow: auto; }
-.k8s-studio-validation li { display: flex; align-items: flex-start; gap: 8px; padding: 9px 12px; border-bottom: 1px solid var(--ds-line); }
-.k8s-studio-validation li:last-child { border-bottom: 0; }
-.k8s-studio-validation li > span { flex: 0 0 auto; min-width: 44px; padding: 3px 5px; border-radius: 5px; background: var(--ds-raised); color: var(--ds-muted); font-size: 9px; text-align: center; text-transform: uppercase; }
-.k8s-studio-validation-error > span { background: var(--ds-danger-soft) !important; color: var(--ds-danger) !important; }
-.k8s-studio-validation-warning > span { background: var(--ds-warn-soft) !important; color: var(--ds-warn) !important; }
-.k8s-studio-validation li > div { min-width: 0; }
-.k8s-studio-validation li strong { display: block; font-size: 10px; font-weight: 650; }
-.k8s-studio-validation li p { margin: 3px 0 0; color: var(--k8s-muted, var(--ds-muted)); font-size: 10px; line-height: 1.45; overflow-wrap: anywhere; }
-@media (prefers-reduced-motion: reduce) { .k8s-studio-validation * { scroll-behavior: auto; } }
-
-.k8s-studio-inspector-editor{display:block;box-sizing:border-box;width:100%;min-height:280px;flex:1;resize:vertical;padding:16px;border:0;outline:0;background:var(--ds-surface);color:var(--ds-ink);font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:2;white-space:pre;overflow:auto}.k8s-studio-inspector-editor:focus{box-shadow:inset 0 0 0 1px var(--ds-accent)}
-
-.k8s-studio-resource-inspect{flex:0 0 auto;border:1px solid var(--k8s-border,var(--ds-line));border-radius:6px;padding:5px 7px;background:transparent;color:var(--k8s-muted,var(--ds-muted));font-size:10px;cursor:pointer}.k8s-studio-resource-inspect:hover{border-color:var(--ds-accent-line);color:var(--ds-ink)}.k8s-studio-inspector-backdrop{position:fixed;inset:0;z-index:10001;display:grid;place-items:center;padding:24px;background:rgb(20 25 32 / 45%);backdrop-filter:blur(5px)}.k8s-studio-inspector{display:flex;flex-direction:column;width:min(700px,calc(100vw - 32px));max-height:min(78vh,760px);border:1px solid var(--ds-line);border-radius:14px;background:var(--ds-surface);color:var(--ds-ink);box-shadow:0 24px 70px rgb(20 25 32 / 28%);overflow:hidden}.k8s-studio-inspector header,.k8s-studio-inspector footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px}.k8s-studio-inspector header{border-bottom:1px solid var(--ds-line)}.k8s-studio-inspector header strong,.k8s-studio-inspector header small{display:block}.k8s-studio-inspector header small{margin-top:4px;color:var(--ds-muted);font-size:11px}.k8s-studio-inspector pre{margin:0;padding:16px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace}.k8s-studio-inspector footer{border-top:1px solid var(--ds-line);color:var(--ds-muted);font-size:10px}.k8s-studio-inspector footer button,.k8s-studio-inspector header button{cursor:pointer}
+.k8s-studio-inspector-editor{display:block;box-sizing:border-box;width:100%;min-height:280px;flex:1;resize:vertical;padding:16px;border:0;outline:0;background:var(--ds-surface);color:var(--ds-ink);font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:2;white-space:pre;overflow:auto}.k8s-studio-inspector-editor:focus{box-shadow:inset 0 0 0 1px var(--ds-accent)}.k8s-studio-inspector-backdrop{position:fixed;inset:0;z-index:10001;display:grid;place-items:center;padding:24px;background:rgb(20 25 32 / 45%);backdrop-filter:blur(5px)}.k8s-studio-inspector{display:flex;flex-direction:column;width:min(700px,calc(100vw - 32px));max-height:min(78vh,760px);border:1px solid var(--ds-line);border-radius:14px;background:var(--ds-surface);color:var(--ds-ink);box-shadow:0 24px 70px rgb(20 25 32 / 28%);overflow:hidden}.k8s-studio-inspector header,.k8s-studio-inspector footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px}.k8s-studio-inspector header{border-bottom:1px solid var(--ds-line)}.k8s-studio-inspector header strong,.k8s-studio-inspector header small{display:block}.k8s-studio-inspector header small{margin-top:4px;color:var(--ds-muted);font-size:11px}.k8s-studio-inspector pre{margin:0;padding:16px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace}.k8s-studio-inspector footer{border-top:1px solid var(--ds-line);color:var(--ds-muted);font-size:10px}.k8s-studio-inspector footer button,.k8s-studio-inspector header button{cursor:pointer}
 
 
 /* Resizable split between the manifest editor and resource preview. */
@@ -143,20 +126,6 @@ body.k8s-studio-resizing *{cursor:col-resize!important;user-select:none!importan
 @media(max-width:640px){.k8s-yaml-editor-shell .k8s-yaml-line-numbers{width:38px;font-size:11px}.k8s-yaml-editor-shell .k8s-yaml-line-numbers span{padding-right:8px}.k8s-studio-editor .k8s-yaml-editor-shell textarea{padding-left:50px}.k8s-yaml-editor-shell .k8s-yaml-highlight{left:39px!important}}
 
 
-/* Resource-kind iconography in the preview list. */
-.k8s-studio-resource-glyph{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:10px;border:1px solid var(--ds-line);background:var(--ds-raised);color:var(--ds-accent)}
-.k8s-studio-resource-glyph .k8s-resource-icon{display:block;width:21px;height:21px}
-.k8s-studio-resource-glyph-deployment,.k8s-studio-resource-glyph-replicaset{color:var(--ds-accent);background:var(--ds-raised);border-color:var(--ds-accent-line)}
-.k8s-studio-resource-glyph-pod{color:var(--ds-ok);background:var(--ds-ok-soft);border-color:var(--ds-ok-line)}
-.k8s-studio-resource-glyph-service,.k8s-studio-resource-glyph-ingress{color:var(--ds-accent);background:var(--ds-accent-soft);border-color:var(--ds-accent-line)}
-.k8s-studio-resource-glyph-statefulset,.k8s-studio-resource-glyph-daemonset{color:var(--ds-warn);background:var(--ds-warn-soft);border-color:var(--ds-warn-line)}
-.k8s-studio-resource-glyph-configmap,.k8s-studio-resource-glyph-secret{color:var(--ds-accent);background:var(--ds-accent-soft);border-color:var(--ds-accent-line)}
-.k8s-studio-resource-glyph-persistentvolume,.k8s-studio-resource-glyph-persistentvolumeclaim,.k8s-studio-resource-glyph-storageclass{color:var(--ds-accent);background:var(--ds-raised);border-color:var(--ds-line)}
-.k8s-studio-resource-glyph-job,.k8s-studio-resource-glyph-cronjob{color:var(--ds-ok);background:var(--ds-ok-soft);border-color:var(--ds-ok-line)}
-.k8s-studio-resource-glyph-node,.k8s-studio-resource-glyph-namespace{color:var(--ds-accent);background:var(--ds-raised);border-color:var(--ds-line)}
-.k8s-studio-resource-glyph-serviceaccount,.k8s-studio-resource-glyph-role,.k8s-studio-resource-glyph-clusterrole,.k8s-studio-resource-glyph-rolebinding,.k8s-studio-resource-glyph-clusterrolebinding{color:var(--ds-warn);background:var(--ds-warn-soft);border-color:var(--ds-warn-line)}
-
-
 /* Keep the YAML editor focus state restrained; line numbers are informational, not a selection highlight. */
 .k8s-studio-editor .k8s-yaml-editor-shell textarea:focus{border-color:var(--ds-line)!important;box-shadow:none!important;outline:none!important}
 .k8s-yaml-editor-shell .k8s-yaml-line-numbers{background:var(--ds-surface);color:var(--ds-muted);border-right-color:var(--ds-line)}
@@ -205,33 +174,8 @@ body.k8s-studio-resizing *{cursor:col-resize!important;user-select:none!importan
 .k8s-yaml-highlight .yaml-indent-level-5{--yaml-indent-bg:rgba(244,114,182,.104)}
 
 
-/* Kubernetes Studio 2.0: focused preview navigation and compact resources. */
-.k8s-studio-preview-tabs{display:flex;gap:6px;padding:10px 14px;border-bottom:1px solid var(--ds-line)}
-.k8s-studio-preview-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:1;min-width:0;padding:9px 10px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--ds-muted);font:inherit;font-size:12px;font-weight:650;cursor:pointer}
-.k8s-studio-preview-tabs button:hover{background:var(--ds-raised);color:var(--ds-ink)}
-.k8s-studio-preview-tabs button.active{background:var(--ds-accent-soft);color:var(--ds-ink);border-color:var(--ds-accent-line)}
-.k8s-studio-preview-tabs button:focus-visible{outline:2px solid var(--ds-accent-line);outline-offset:2px}
-.k8s-studio-preview-tabs button span{padding:2px 6px;border-radius:99px;background:var(--ds-raised);font-size:10px}
-.k8s-studio-preview .k8s-studio-resource-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px;padding:12px;align-content:start}
-.k8s-studio-preview .k8s-studio-resource{min-width:0;border:1px solid var(--ds-line);border-radius:10px;padding:11px;background:var(--ds-raised);flex-wrap:wrap}
-.k8s-studio-preview .k8s-studio-resource>div{min-width:0;flex:1}
-.k8s-studio-preview .k8s-studio-resource>div strong,.k8s-studio-preview .k8s-studio-resource>div small{overflow-wrap:anywhere}
-@media(max-width:700px){.k8s-studio-preview .k8s-studio-resource-list{grid-template-columns:1fr}}
-
-
 /* Kubernetes Studio polish: calm, consistent inspector and optional snapshot. */
 .k8s-studio-preview{min-width:0}
-.k8s-studio-preview .k8s-studio-validation{margin:12px;border:1px solid var(--ds-line);border-radius:11px;background:var(--ds-raised);overflow:hidden}
-.k8s-studio-preview .k8s-studio-validation-heading{padding:12px 14px;background:var(--ds-raised);border-bottom:1px solid var(--ds-line)}
-.k8s-studio-preview .k8s-studio-validation ul{margin:0;padding:0;list-style:none}
-.k8s-studio-preview .k8s-studio-validation li{padding:12px 14px;border-bottom:1px solid var(--ds-line);gap:10px}
-.k8s-studio-preview .k8s-studio-validation li:last-child{border-bottom:0}
-.k8s-studio-preview .k8s-studio-validation li>div{min-width:0;overflow-wrap:anywhere}
-.k8s-studio-preview .k8s-studio-validation li button{display:inline-flex;margin:8px 0 3px;padding:6px 10px;border:1px solid var(--ds-line);border-radius:6px;background:var(--ds-raised);color:var(--ds-ink);font:inherit;font-size:11px;cursor:pointer}
-.k8s-studio-preview .k8s-studio-validation li button:hover{background:var(--ds-raised)}
-.k8s-studio-preview .k8s-studio-validation details{margin-top:8px;border-top:1px solid var(--ds-line);padding-top:8px}
-.k8s-studio-preview .k8s-studio-validation summary{cursor:pointer;color:var(--ds-muted);font-size:11px}
-.k8s-studio-preview .k8s-studio-validation details p{line-height:1.5}
 .k8s-studio-snapshot-panel{margin:12px 16px;border:1px solid var(--ds-line);border-radius:10px;background:var(--ds-raised);overflow:hidden}
 .k8s-studio-snapshot-panel>summary{display:flex;align-items:center;gap:12px;list-style:none;padding:13px 16px;cursor:pointer;color:var(--ds-ink)}
 .k8s-studio-snapshot-panel>summary::-webkit-details-marker{display:none}
@@ -252,26 +196,6 @@ body.k8s-studio-resizing *{cursor:col-resize!important;user-select:none!importan
 .k8s-studio-snapshot-panel>ul{color:var(--ds-ink);font-size:11px;line-height:1.8}
 
 
-/* Validation view fills the available preview pane instead of a short scroll box. */
-@media(min-width:761px){
-  .k8s-studio-preview:has(.k8s-studio-preview-tabs button[aria-selected="true"]:nth-child(2)){overflow:hidden}
-  .k8s-studio-preview:has(.k8s-studio-preview-tabs button[aria-selected="true"]:nth-child(2))>.k8s-studio-validation{flex:1;min-height:0;display:flex;flex-direction:column;margin-bottom:0}
-  .k8s-studio-preview:has(.k8s-studio-preview-tabs button[aria-selected="true"]:nth-child(2))>.k8s-studio-validation>ul{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--ds-line) transparent}
-}
-
-
-/* Fix: the original 190px list cap was still clipping validation findings. */
-@media(min-width:761px){
-  .k8s-studio-preview:has(.k8s-studio-preview-tabs button[aria-selected="true"]:nth-child(2))>.k8s-studio-validation>ul{
-    max-height:none;
-    height:100%;
-    flex:1 1 auto;
-    overflow-y:auto;
-    align-content:start;
-  }
-}
-
-
 /* Single-row Kubernetes Studio toolbar: prioritize workspace height. */
 .k8s-studio .k8s-studio-header-compact{display:flex;align-items:center;gap:14px;min-height:66px;box-sizing:border-box;padding:10px 20px}
 .k8s-studio-header-compact h1{flex:none;margin:0;font-size:17px;line-height:1.2;white-space:nowrap}
@@ -279,7 +203,6 @@ body.k8s-studio-resizing *{cursor:col-resize!important;user-select:none!importan
 .k8s-studio-header-compact .k8s-studio-actions button{min-height:34px;padding:7px 12px;font-size:11px;white-space:nowrap}
 .k8s-studio-header-compact .k8s-studio-import-status{font-size:10px;color:var(--ds-muted);white-space:nowrap}
 .k8s-studio-header-end{display:flex;align-items:center;gap:9px;margin-left:auto}
-.k8s-studio-header-end .k8s-studio-close{position:static;flex:none}
 .k8s-studio-header-end .k8s-studio-secondary{min-height:34px;padding:7px 12px;font-size:11px}
 @media(max-width:900px){.k8s-studio .k8s-studio-header-compact{flex-wrap:wrap;gap:8px;padding:10px 14px}.k8s-studio-header-compact .k8s-studio-actions{order:3;flex-basis:100%;padding:0;overflow-x:auto}.k8s-studio-header-end{margin-left:auto}}
 
@@ -292,13 +215,10 @@ body.k8s-studio-resizing *{cursor:col-resize!important;user-select:none!importan
 .k8s-studio-header-compact .k8s-studio-actions .k8s-studio-primary{background:var(--ds-raised);border:1px solid var(--ds-line);color:var(--ds-ink)}
 .k8s-studio-header-compact .k8s-studio-actions .k8s-studio-primary:hover{background:var(--ds-raised)}
 .k8s-studio-header-end{margin-left:0;gap:6px}
-.k8s-studio-header-end .k8s-studio-close{width:29px;height:29px;border-radius:8px;font-size:18px}
 @media(max-width:900px){.k8s-studio .k8s-studio-header-compact{flex-wrap:wrap;padding:8px 12px}.k8s-studio-header-compact .k8s-studio-actions{order:3;flex:1 0 100%;justify-content:flex-start;overflow-x:auto;margin-left:0}.k8s-studio-header-end{margin-left:auto}}
 
 /* Kube Lab uses the existing preview pane and editor. */
 .k8s-lab-workspace .k8s-studio-section-title { margin-bottom: 10px; }
-.k8s-lab-workspace .k8s-studio-preview-tabs { padding: 4px 0 10px; }
-.k8s-lab-workspace .k8s-studio-preview-tabs button { padding-inline: 4px; }
 .k8s-lab-draft-label { border-left: 1px solid var(--ds-line); padding-left: 9px; }
 .k8s-yaml-highlight .yaml-highlight-line.k8s-lab-highlight { background: var(--ds-accent-soft); border-radius: 3px; }
 .k8s-lab { display: grid; align-content: start; gap: 12px; padding: 12px 0 4px; }

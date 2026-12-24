@@ -5,14 +5,17 @@ import { readFile } from "node:fs/promises";
 const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
 
 test("Kubernetes preview separates resources and validation without losing inspection", async () => {
-  const [studio, styles] = await Promise.all([
+  const [studio, tabs, list, findings] = await Promise.all([
     read("src/features/kubernetes-studio/ui/KubernetesStudio.jsx"),
-    read("src/features/kubernetes-studio/ui/kubernetes-studio.css"),
+    read("src/features/devops/StudioTabs.jsx"),
+    read("src/features/kubernetes-studio/ui/ResourceList.jsx"),
+    read("src/features/devops/StudioFindings.jsx"),
   ]);
-  assert.match(studio, /role="tablist" aria-label="Resource preview views"/);
+  assert.match(studio, /<StudioTabs label="Resource preview views"/);
+  assert.match(tabs, /role="tablist" aria-label=\{label\}/);
   assert.match(studio, /previewTab === "resources"/);
   assert.match(studio, /previewTab === "validation"/);
-  assert.match(studio, /inspectResource\(resource\)/);
-  assert.match(studio, /role="status">No validation findings/);
-  assert.match(styles, /grid-template-columns:repeat\(auto-fit,minmax\(190px,1fr\)\)/);
+  assert.match(studio, /onShow=\{showResource\} onEdit=\{inspectResource\}/);
+  assert.match(list, /aria-label=\{`Edit \$\{resource\.kind\}/);
+  assert.match(findings, /role="status">No problems found/);
 });

@@ -5,6 +5,7 @@
   --ds-ok: #17663a; --ds-ok-soft: #e7f5ec; --ds-ok-line: #a9d6ba;
   --ds-warn: #8a5200; --ds-warn-soft: #fff6e5; --ds-warn-line: #f0d9a8;
   --ds-danger: #b42318; --ds-danger-soft: #fdeceb; --ds-danger-line: #f0b9b4;
+  color-scheme: light;
 }
 .app.theme-dark :is(.docker-studio-overlay, .k8s-studio-overlay) {
   --ds-code: #14171c; --ds-surface: #1d2127; --ds-raised: #272d35; --ds-line: #343b45; --ds-ink: #e8ebef; --ds-muted: #a7b0bc;
@@ -12,6 +13,7 @@
   --ds-ok: #7fd3a0; --ds-ok-soft: #1c3227; --ds-ok-line: #35614a;
   --ds-warn: #f5c877; --ds-warn-soft: #2c2618; --ds-warn-line: #5a4a26;
   --ds-danger: #ff9a90; --ds-danger-soft: #3a2220; --ds-danger-line: #6e3a35;
+  color-scheme: dark;
 }
 /* The global frame for dialogs stops at 960px; a studio uses the whole window. */
 :root .app :is(.docker-studio-overlay > .docker-studio, .k8s-studio-overlay > .k8s-studio)[role="dialog"] { max-width: none; max-height: none; }
@@ -42,25 +44,154 @@
 .app :is(.docker-studio, .k8s-studio) :is(.docker-studio-header-compact, .k8s-studio-header-compact) { min-height: 54px; padding: 8px 14px; gap: 10px; }
 .app .docker-studio .docker-studio-toolbar-context :is(strong, span) { font-size: 13px; }
 .app .docker-studio .docker-studio-toolbar-context em { font-size: 12px; }
-.app .k8s-studio .k8s-studio-resource-inspect { min-height: 30px; padding: 0 10px; font-size: 13px; }
-.app .k8s-studio .k8s-studio-resource strong { font-size: 14px; }
-.app .k8s-studio .k8s-studio-resource small { font-size: 12px; }
-.app .docker-studio .docker-studio-container-card :is(small, em) { font-size: 12px; }
 .app .docker-studio .docker-studio-yaml-input { resize: none; }
 .app .k8s-studio .k8s-studio-snapshot-panel { flex: none; margin: 0; border-width: 1px 0 0; border-radius: 0; background: var(--ds-surface); }
 .app .k8s-studio .k8s-studio-snapshot-panel > summary { padding: 9px 16px; }
 .app .k8s-studio .k8s-studio-snapshot-panel[open] { max-height: 46dvh; overflow: auto; }
 
-/* Each Docker tab shows its own content; the services stayed on all four. */
-.app .docker-studio .docker-studio-resource-pane:not(.studio-tab-services) :is(.docker-studio-container-list, .docker-studio-selected-details).studio-services-only { display: none; }
-.app .docker-studio .docker-studio-validation-toggle, .app .docker-studio .docker-studio-validation-toggle :is(strong, span) { font-size: 13px; }
+
+/* Slim scrollbars in the studio's own colours; on a dark studio they were white. */
+:is(.docker-studio-overlay, .k8s-studio-overlay) * { scrollbar-width: thin; scrollbar-color: var(--ds-line) transparent; }
+
+/* The left side: tabs that stay in place, then tiles, findings or links. */
+.app .k8s-studio .k8s-studio-preview { padding: 0 16px 16px; }
+.app .k8s-studio .k8s-studio-editor { padding: 14px 16px 12px; }
+.app .docker-studio .docker-studio-resource-pane { padding: 0 16px 16px; }
+.app .docker-studio .docker-studio-resource-pane .docker-studio-selected-details { margin: 14px 0 0; padding: 14px; border-radius: 10px; }
+.app .docker-studio .docker-studio-pane-heading { min-height: 44px; background: var(--ds-surface); }
+.app .docker-studio .docker-studio-yaml-shell { background: var(--ds-surface); }
+.app .docker-studio .docker-studio-yaml-shell > .docker-studio-yaml-input:is(:focus, :focus-visible) { border-radius: 0; outline: 0 !important; box-shadow: none !important; }
+.app .devops-tabs {
+  position: sticky; top: 0; z-index: 2; flex: none; display: flex; gap: 2px; margin: 0 -16px 12px; padding: 0 12px;
+  border-bottom: 1px solid var(--ds-line); background: var(--ds-surface); overflow-x: auto; scrollbar-width: none;
+}
+.app .devops-tabs button {
+  flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 10px; border: 0; border-bottom: 2px solid transparent;
+  border-radius: 0; background: transparent; color: var(--ds-muted); font: 600 13px/1 system-ui, sans-serif; white-space: nowrap; cursor: pointer;
+}
+.app .devops-tabs button:hover { color: var(--ds-ink); }
+.app .devops-tabs button[aria-selected="true"] { border-bottom-color: var(--ds-accent); color: var(--ds-ink); }
+.app .devops-tabs button:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: -4px; border-radius: 8px; }
+.app .devops-tabs span { min-width: 20px; padding: 3px 6px; border-radius: 99px; background: var(--ds-raised); color: var(--ds-muted); font-size: 12px; text-align: center; box-sizing: border-box; }
+.app .devops-tabs .is-error { background: var(--ds-danger-soft); color: var(--ds-danger); }
+.app .devops-tabs .is-warning { background: var(--ds-warn-soft); color: var(--ds-warn); }
+.app .devops-tabs .is-ok { background: var(--ds-ok-soft); color: var(--ds-ok); }
+
+.app :is(.k8s-studio-resource-list, .devops-findings, .devops-links) h3 { margin: 16px 0 7px; color: var(--ds-muted); font: 600 13px/1.4 system-ui, sans-serif; }
+.app :is(.k8s-studio-resource-list, .devops-findings, .devops-links) h3 span { margin-left: 3px; font-weight: 400; }
+.app .k8s-studio-resource-list section:first-of-type h3, .app .devops-links h3:first-child { margin-top: 0; }
+.app .devops-search {
+  box-sizing: border-box; width: 100%; min-height: 34px; margin-bottom: 12px; padding: 0 11px; border: 1px solid var(--ds-line); border-radius: 8px;
+  background: var(--ds-surface); color: var(--ds-ink); font: 400 13px/1.2 system-ui, sans-serif;
+}
+.app .devops-search::placeholder { color: var(--ds-muted); }
+.app .devops-search:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 0; }
+.app .devops-none { margin: 0; color: var(--ds-muted); font-size: 13px; }
+
+.app .devops-tiles { flex: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(216px, 1fr)); gap: 6px; }
+.app .devops-tile { position: relative; display: flex; min-width: 0; border: 1px solid var(--ds-line); border-radius: 9px; background: var(--ds-surface); }
+.app .devops-tile:hover { border-color: var(--ds-accent-line); background: var(--ds-raised); }
+.app .devops-tile.is-selected { border-color: var(--ds-accent); background: var(--ds-accent-soft); }
+.app .devops-tile-main {
+  flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 48px; padding: 6px 10px; border: 0; border-radius: 9px;
+  background: transparent; color: var(--ds-ink); font-family: system-ui, sans-serif; text-align: left; cursor: pointer;
+}
+.app .devops-tile-main:focus-visible, .app .devops-tile-edit:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: -1px; }
+.app .devops-tile img { flex: none; width: 28px; height: 28px; object-fit: contain; }
+.app .devops-tile-main > span { flex: 1; min-width: 0; }
+.app .devops-tile :is(strong, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app .devops-tile strong { font-size: 13.5px; font-weight: 600; line-height: 1.35; }
+.app .devops-tile small { color: var(--ds-muted); font-size: 12px; line-height: 1.4; }
+.app .devops-tile i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ds-warn); }
+.app .devops-tile i.is-error { background: var(--ds-danger); }
+.app .devops-tile-edit {
+  position: absolute; top: 50%; right: 6px; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; transform: translateY(-50%);
+  border: 1px solid var(--ds-line); border-radius: 7px; background: var(--ds-surface); color: var(--ds-muted); opacity: 0; cursor: pointer;
+}
+.app .devops-tile-edit svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+.app .devops-tile:hover .devops-tile-edit, .app .devops-tile-edit:focus-visible { opacity: 1; }
+.app .devops-tile-edit:hover { color: var(--ds-ink); }
+@media (hover: none) {
+  .app .devops-tile-edit { position: static; align-self: center; width: 40px; height: 40px; border: 0; background: transparent; opacity: 1; transform: none; }
+}
+:is(.k8s-yaml-highlight, .docker-studio-yaml-highlight) :is(.yaml-highlight-line.k8s-lab-highlight, .devops-shown-line) { background: var(--ds-accent-soft); border-radius: 3px; }
+
+.app .devops-findings { color: var(--ds-ink); font-size: 13px; }
+.app .devops-findings > div:first-child h3 { margin-top: 0; }
+.app .devops-findings ul { margin: 0; padding: 0; border: 1px solid var(--ds-line); border-radius: 10px; list-style: none; }
+.app .devops-finding { padding: 10px 12px 10px 28px; border-bottom: 1px solid var(--ds-line); position: relative; }
+.app .devops-finding:last-child { border-bottom: 0; }
+.app .devops-finding::before { content: ""; position: absolute; left: 12px; top: 16px; width: 7px; height: 7px; border-radius: 50%; background: var(--ds-muted); }
+.app .devops-finding.is-error::before { background: var(--ds-danger); }
+.app .devops-finding.is-warning::before { background: var(--ds-warn); }
+.app .devops-finding p { margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.app .devops-finding details { margin-top: 7px; }
+.app .devops-finding details p { margin: 6px 0; color: var(--ds-muted); }
+.app :is(.devops-findings, .devops-convert) summary { width: fit-content; color: var(--ds-muted); font-size: 13px; cursor: pointer; }
+.app :is(.devops-findings, .devops-convert) summary:hover { color: var(--ds-ink); }
+.app .devops-findings-tips { margin-top: 16px; }
+.app .devops-findings-tips > summary h3 { display: inline; margin: 0; }
+.app .devops-findings-tips > ul { margin-top: 7px; }
+.app .devops-all-good { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--ds-ok-soft); color: var(--ds-ok); }
+.app .devops-fix { position: relative; }
+.app .devops-fix pre, .app .devops-convert pre {
+  margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--ds-raised); color: var(--ds-ink); overflow: auto;
+  font: 12px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.app .devops-fix button { position: absolute; top: 6px; right: 6px; }
+.app :is(.devops-fix, .devops-convert-head) button {
+  flex: none; min-height: 28px; padding: 0 10px; border: 1px solid var(--ds-line); border-radius: 7px; background: var(--ds-surface); color: var(--ds-ink); font-size: 12px; cursor: pointer;
+}
+.app .devops-score { margin: 0 0 12px; color: var(--ds-muted); line-height: 1.5; }
+.app .devops-score strong { color: var(--ds-ink); }
+.app .devops-score span { display: block; overflow-wrap: anywhere; }
+
+.app .devops-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.app .devops-finding .devops-chips { margin-top: 6px; }
+.app .devops-chips button {
+  max-width: 100%; min-height: 24px; padding: 0 8px; border: 1px solid var(--ds-line); border-radius: 6px; background: var(--ds-raised); color: var(--ds-ink);
+  font: 400 12px/1.2 system-ui, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
+}
+.app .devops-chips button:hover { border-color: var(--ds-accent); }
+.app .devops-chips button:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 1px; }
+.app .devops-chips button.is-more { border-color: transparent; background: transparent; color: var(--ds-muted); }
+.app .devops-chips button.is-missing { border-color: var(--ds-danger-line); background: var(--ds-danger-soft); color: var(--ds-danger); }
+.app .devops-chips > span { color: var(--ds-muted); }
+
+.app .devops-links { color: var(--ds-ink); font-size: 13px; }
+.app .devops-links dl { margin: 0; }
+.app .devops-links dl > div { display: grid; grid-template-columns: minmax(90px, 30%) minmax(0, 1fr); gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--ds-line); }
+.app .devops-links dl > div:last-child { border-bottom: 0; }
+.app .devops-links dt { padding-top: 3px; font-weight: 600; overflow-wrap: anywhere; }
+.app .devops-links dd { margin: 0; }
+.app .devops-links select { max-width: 200px; min-height: 28px; margin: 0 3px; padding: 0 6px; border: 1px solid var(--ds-line); border-radius: 7px; background: var(--ds-surface); color: var(--ds-ink); font: inherit; }
+.app .devops-link-warning { margin: 10px 0 0; color: var(--ds-danger); font-size: 13px; }
+
+.app .devops-convert { color: var(--ds-ink); font-size: 13px; }
+.app .devops-convert-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.app .devops-convert-head p { margin: 0; color: var(--ds-muted); }
+.app .devops-convert details { margin-bottom: 10px; }
+.app .devops-convert ul { margin: 8px 0 0; padding-left: 18px; color: var(--ds-muted); line-height: 1.55; }
+.app .devops-convert ul strong { color: var(--ds-ink); }
 
 /* Phones: the main button leads the row of actions, and the two panes are stacked and scroll together. */
 /* The name of the open canvas can be long; the button is not. */
 .app .devops-add-here > span { display: inline-block; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 
+.app .k8s-studio .k8s-studio-header-row { display: flex; align-items: center; gap: 10px; min-width: 0; margin-left: auto; }
+.app .k8s-studio .k8s-studio-header-compact .k8s-studio-close { position: static; flex: none; }
+@media (max-width: 900px) {
+  .app .k8s-studio .k8s-studio-header-compact .k8s-studio-close { margin-left: auto; }
+  .app .k8s-studio .k8s-studio-header-row { order: 1; flex: 1 0 100%; gap: 6px; margin-left: 0; overflow-x: auto; scrollbar-width: none; }
+  .app .k8s-studio .k8s-studio-header-row > div { display: contents; }
+  .app .k8s-studio .k8s-studio-header-row button { flex: none; }
+  .app .k8s-studio .k8s-studio-header-row .k8s-studio-primary { order: -2; }
+  .app .k8s-studio .k8s-studio-header-row .devops-add-here { order: -1; }
+}
+
 @media (max-width: 760px) {
   .app .devops-switch button { min-height: 34px; padding: 0 10px; }
+  .app .devops-chips button { min-height: 32px; padding: 0 10px; }
   .app .devops-mark, .app .devops-key-hint, .app .docker-studio .docker-studio-toolbar-context { display: none; }
   .app .docker-studio .docker-studio-header-compact .docker-studio-close { margin-left: auto; }
   .app :is(.docker-studio, .k8s-studio) :is(.docker-studio-toolbar-actions, .k8s-studio-actions, .k8s-studio-header-end) button:not([aria-label^="Close"]) { min-height: 38px; }
@@ -68,15 +199,8 @@
   .app .docker-studio .docker-studio-toolbar-actions .docker-studio-primary { order: -2; }
   .app .docker-studio .docker-studio-toolbar-actions .devops-add-here { order: -1; }
   .app .docker-studio .docker-studio-toolbar-actions { justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
-  .app .k8s-studio .k8s-studio-header-compact { flex-wrap: wrap; }
-  .app .k8s-studio .k8s-studio-header-end { display: contents; }
-  .app .k8s-studio .k8s-studio-header-compact .k8s-studio-close { margin-left: auto; order: 0; }
-  .app .k8s-studio .k8s-studio-header-end .k8s-studio-secondary { order: 3; }
-  .app .k8s-studio .k8s-studio-header-end .devops-add-here { order: 2; }
-  .app .k8s-studio .k8s-studio-header-end .k8s-studio-primary { order: 1; }
-  .app .k8s-studio .k8s-studio-header-compact .k8s-studio-actions { order: 4; flex: 1 0 100%; overflow-x: auto; }
   .app .k8s-studio .k8s-studio-workspace { display: flex; flex-direction: column; overflow-y: auto; }
   .app .k8s-studio :is(.k8s-studio-editor, .k8s-studio-preview) { flex: none; height: auto; min-height: 0; }
-  .app .k8s-studio .k8s-yaml-editor-shell { flex: none; height: 46dvh; min-height: 260px; }
+  .app .k8s-studio .k8s-yaml-editor-shell { flex: none; height: 38dvh; min-height: 220px; }
   .app .k8s-studio .k8s-lab-workspace .k8s-studio-preview { order: -1; }
 }

@@ -2,13 +2,17 @@ import { hasSelectorRequirements, matchesKubernetesSelector } from "./kubernetes
 
 export function validateKubernetesResources(resources) {
   const issues = [];
-  const expectedApiVersions = { Pod: "v1", Service: "v1", Namespace: "v1", ConfigMap: "v1", Secret: "v1", PersistentVolume: "v1", PersistentVolumeClaim: "v1", ServiceAccount: "v1", Deployment: "apps/v1", StatefulSet: "apps/v1", DaemonSet: "apps/v1", ReplicaSet: "apps/v1", Job: "batch/v1", CronJob: "batch/v1", Ingress: "networking.k8s.io/v1", NetworkPolicy: "networking.k8s.io/v1", Role: "rbac.authorization.k8s.io/v1", RoleBinding: "rbac.authorization.k8s.io/v1", ClusterRole: "rbac.authorization.k8s.io/v1", ClusterRoleBinding: "rbac.authorization.k8s.io/v1", HorizontalPodAutoscaler: "autoscaling/v2", PodDisruptionBudget: "policy/v1", StorageClass: "storage.k8s.io/v1", ResourceQuota: "v1", LimitRange: "v1" };
+  const expectedApiVersions = { Pod: "v1", Service: "v1", Namespace: "v1", ConfigMap: "v1", Secret: "v1", PersistentVolume: "v1", PersistentVolumeClaim: "v1", ServiceAccount: "v1", Deployment: "apps/v1", StatefulSet: "apps/v1", DaemonSet: "apps/v1", ReplicaSet: "apps/v1", Job: "batch/v1", CronJob: "batch/v1", Ingress: "networking.k8s.io/v1", NetworkPolicy: "networking.k8s.io/v1", Role: "rbac.authorization.k8s.io/v1", RoleBinding: "rbac.authorization.k8s.io/v1", ClusterRole: "rbac.authorization.k8s.io/v1", ClusterRoleBinding: "rbac.authorization.k8s.io/v1", HorizontalPodAutoscaler: "autoscaling/v2", PodDisruptionBudget: "policy/v1", ReplicationController: "v1", PriorityClass: "scheduling.k8s.io/v1", StorageClass: "storage.k8s.io/v1", ResourceQuota: "v1", LimitRange: "v1" };
   const add = (resource, severity, message) => issues.push({ id: resource.id + ":" + severity + ":" + message, resource: resource.name, kind: resource.kind, severity, message });
   const matches = (selector, labels) => Boolean(selector && labels && Object.keys(selector).length && Object.entries(selector).every(([key, value]) => labels[key] === value));
   const workloadLabels = (workload) => workload.kind === "Pod"
     ? workload.manifest?.metadata?.labels
     : workload.manifest?.spec?.template?.metadata?.labels;
-  const workloads = resources.filter((resource) => ["Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "Pod"].includes(resource.kind));
+  const workloads = resources.filter((resource) => ["Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "ReplicationController", "Pod"].includes(resource.kind));
+  // A LimitRange fills in the requests and limits that containers of its namespace leave out.
+  const filledIn = (namespace, field) => resources.some((candidate) => candidate.kind === "LimitRange" && candidate.namespace === namespace
+    && (Array.isArray(candidate.manifest?.spec?.limits) ? candidate.manifest.spec.limits : []).some((entry) => entry?.type === "Container"
+      && [entry[field], field === "defaultRequest" ? entry.default : null].some((values) => values?.cpu || values?.memory)));
   const seen = new Set();
   for (const resource of resources) {
     const manifest = resource.manifest || {};
@@ -57,8 +61,8 @@ export function validateKubernetesResources(resources) {
       if (container.securityContext?.privileged === true) add(resource, "warning", "Container '" + (container.name || "unnamed") + "' runs in privileged mode.");
       const requests = container.resources?.requests || {};
       const limits = container.resources?.limits || {};
-      if (!requests.cpu && !requests.memory) add(resource, "warning", "Container '" + (container.name || "unnamed") + "' has no CPU or memory requests.");
-      if (!limits.cpu && !limits.memory) add(resource, "warning", "Container '" + (container.name || "unnamed") + "' has no CPU or memory limits.");
+      if (!requests.cpu && !requests.memory && !filledIn(resource.namespace, "defaultRequest")) add(resource, "warning", "Container '" + (container.name || "unnamed") + "' has no CPU or memory requests.");
+      if (!limits.cpu && !limits.memory && !filledIn(resource.namespace, "default")) add(resource, "warning", "Container '" + (container.name || "unnamed") + "' has no CPU or memory limits.");
       const parseQuantity = (value, resourceName) => {
         if (typeof value === "number") return Number.isFinite(value) && value >= 0 ? value : null;
         if (typeof value !== "string" || !value.trim()) return null;
@@ -86,7 +90,9 @@ export function validateKubernetesResources(resources) {
           if (requestValue != null && limitValue != null && requestValue > limitValue) add(resource, "error", "Container '" + (container.name || "unnamed") + "' requests " + resourceName + " above its configured limit.");
         }
       }
-      if (!container.readinessProbe) add(resource, "warning", "Container '" + (container.name || "unnamed") + "' has no readiness probe.");
+      // Traffic waits for a readiness probe, so it means nothing for init containers and for pods that run to their end.
+      const serves = resource.kind !== "Job" && (podSpec.containers || []).includes(container);
+      if (serves && !container.readinessProbe) add(resource, "warning", "Container '" + (container.name || "unnamed") + "' has no readiness probe.");
     }
 
     if (podSpec) {
@@ -96,8 +102,9 @@ export function validateKubernetesResources(resources) {
       if (podSpec.hostPID === true) add(resource, "warning", "Pod uses hostPID, exposing the node process namespace to the workload.");
       if (podSpec.hostIPC === true) add(resource, "warning", "Pod uses hostIPC, exposing the node IPC namespace to the workload.");
       if (podSpec.automountServiceAccountToken === true) add(resource, "warning", "Pod explicitly automounts its ServiceAccount token; disable it when Kubernetes API access is not required.");
-      if (!podSecurityContext.seccompProfile?.type) add(resource, "info", "Pod does not declare a seccomp profile; consider RuntimeDefault or a tailored profile.");
-      const volumeNames = new Set();
+      if (!podSecurityContext.seccompProfile?.type && containers.some((container) => !container.securityContext?.seccompProfile?.type)) add(resource, "info", "Pod does not declare a seccomp profile; consider RuntimeDefault or a tailored profile.");
+      // A StatefulSet makes a volume for each of its claim templates.
+      const volumeNames = new Set(resource.kind === "StatefulSet" ? (Array.isArray(spec.volumeClaimTemplates) ? spec.volumeClaimTemplates : []).map((claim) => claim?.metadata?.name).filter(Boolean) : []);
       for (const volume of podSpec.volumes || []) {
         if (volume.name && volumeNames.has(volume.name)) add(resource, "error", "Pod volume name '" + volume.name + "' is duplicated.");
         if (volume.name) volumeNames.add(volume.name);
@@ -130,7 +137,7 @@ export function validateKubernetesResources(resources) {
         if (containerSecurityContext.allowPrivilegeEscalation === true) add(resource, "warning", "Container '" + (container.name || "unnamed") + "' allows privilege escalation.");
         else if (containerSecurityContext.allowPrivilegeEscalation !== false) add(resource, "info", "Container '" + (container.name || "unnamed") + "' does not explicitly disable privilege escalation.");
         if (containerSecurityContext.runAsUser === 0) add(resource, "warning", "Container '" + (container.name || "unnamed") + "' explicitly runs as root (runAsUser: 0).");
-        if (containerSecurityContext.runAsNonRoot !== true) add(resource, "info", "Container '" + (container.name || "unnamed") + "' does not enforce runAsNonRoot.");
+        if ((containerSecurityContext.runAsNonRoot ?? podSecurityContext.runAsNonRoot) !== true) add(resource, "info", "Container '" + (container.name || "unnamed") + "' does not enforce runAsNonRoot.");
         if (containerSecurityContext.readOnlyRootFilesystem !== true) add(resource, "info", "Container '" + (container.name || "unnamed") + "' does not use a read-only root filesystem.");
         const addedCapabilities = containerSecurityContext.capabilities?.add || [];
         const droppedCapabilities = containerSecurityContext.capabilities?.drop || [];
@@ -138,7 +145,6 @@ export function validateKubernetesResources(resources) {
           if (["SYS_ADMIN", "NET_ADMIN", "SYS_PTRACE", "DAC_OVERRIDE"].includes(capability)) add(resource, "warning", "Container '" + (container.name || "unnamed") + "' adds high-risk Linux capability " + capability + ".");
         }
         if (!droppedCapabilities.some((capability) => String(capability).toUpperCase() === "ALL")) add(resource, "info", "Container '" + (container.name || "unnamed") + "' does not drop all Linux capabilities.");
-        if (!containerSecurityContext.seccompProfile?.type && !podSecurityContext.seccompProfile?.type) add(resource, "info", "Container '" + (container.name || "unnamed") + "' has no seccomp profile at pod or container level.");
       }
     }
 
@@ -209,7 +215,7 @@ export function validateKubernetesResources(resources) {
       if (spec.type != null && !["ClusterIP", "NodePort", "LoadBalancer", "ExternalName"].includes(spec.type)) add(resource, "error", "Service type must be ClusterIP, NodePort, LoadBalancer, or ExternalName.");
       if (spec.type === "ExternalName" && (typeof spec.externalName !== "string" || !spec.externalName.trim())) add(resource, "error", "ExternalName Service must define spec.externalName.");
       if (spec.type !== "ExternalName" && spec.externalName != null) add(resource, "warning", "spec.externalName is only used by an ExternalName Service.");
-      if (!Array.isArray(spec.ports) || !spec.ports.length) add(resource, "error", "A Service must define at least one port.");
+      if (spec.type !== "ExternalName" && (!Array.isArray(spec.ports) || !spec.ports.length)) add(resource, "error", "A Service must define at least one port.");
       if (spec.selector && Object.keys(spec.selector).length) {
         const matchingWorkload = workloads.some((workload) => workload.namespace === resource.namespace && matches(spec.selector, workload.kind === "Pod" ? workload.manifest?.metadata?.labels : workload.manifest?.spec?.template?.metadata?.labels));
         if (!matchingWorkload) add(resource, "warning", "No workload in this manifest set matches the Service selector.");
@@ -496,7 +502,7 @@ export function validateKubernetesResources(resources) {
   // dependency warnings when a namespaced resource referenced them.
   const CLUSTER_SCOPED_KINDS = new Set([
     "Namespace", "Node", "PersistentVolume", "StorageClass", "ClusterRole",
-    "ClusterRoleBinding", "CustomResourceDefinition", "IngressClass",
+    "ClusterRoleBinding", "CustomResourceDefinition", "IngressClass", "PriorityClass",
   ]);
   const hasResource = (kind, name, namespace) => resources.some((candidate) =>
     candidate.kind === kind && candidate.name === name

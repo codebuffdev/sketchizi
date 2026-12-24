@@ -1,30 +1,20 @@
 // The drawing made from Kubernetes manifests: a box for each namespace, cards in columns from the way in to the storage,
 // and one arrow for each connection.
-import { kubernetesIcons } from "../../kubernetesArchitectureLibrary.js";
 import { BOX_PADDING, layoutDiagram } from "../devops/diagramLayout.js";
-import { INK, MUTED, TONES, arrowPart, boxPart, cardPart, fitText, measureText, shortImage, textPart } from "../devops/diagramParts.js";
+import { INK, MUTED, TONES, arrowPart, boxPart, cardPart, fitText, measureText, textPart } from "../devops/diagramParts.js";
 import { productIcon } from "../devops/productIcons.js";
 import { kubernetesLinks, pathBetween } from "./kubernetesDiagramLinks.js";
+import { CLUSTER_KINDS, WORKLOADS, kubernetesFacts, kubernetesIcon, plural, spaced, toneOf } from "./kubernetesFacts.js";
 import { describeKubernetesResource } from "./kubernetesManifestModel.js";
 
-const WORKLOADS = ["Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "Pod", "Job", "CronJob"];
-const CLUSTER_KINDS = new Set(["Node", "PersistentVolume", "StorageClass", "ClusterRole", "ClusterRoleBinding", "CustomResourceDefinition", "IngressClass", "PriorityClass"]);
 const COLUMN_NAMES = ["Entry", "Services", "Workloads", "Config & storage", "Access"];
 const BOX_COLOR = "#64748b";
 const BOX_HEADER = 112;
 const CARD_HEIGHT = 112;
 const SMALL_HEIGHT = 64;
 const CLUSTER_ROWS = 8;
-
-function toneOf(kind) {
-  if (["Ingress", "Gateway", "HTTPRoute", "IngressClass", "ServiceMonitor"].includes(kind)) return "entry";
-  if (["Service", "Endpoints", "EndpointSlice"].includes(kind)) return "service";
-  if (WORKLOADS.includes(kind)) return "workload";
-  if (["ConfigMap", "Secret"].includes(kind)) return "config";
-  if (["PersistentVolumeClaim", "PersistentVolume", "StorageClass"].includes(kind)) return "storage";
-  if (["ServiceAccount", "Role", "RoleBinding", "ClusterRole", "ClusterRoleBinding"].includes(kind)) return "access";
-  return "other";
-}
+const LONG_COLUMN = 6;
+const ALONE = 10; // The first of the columns for cards that nothing is connected to
 
 function columnOf(kind) {
   if (["Ingress", "Gateway", "HTTPRoute", "ServiceMonitor"].includes(kind)) return 0;
@@ -34,29 +24,6 @@ function columnOf(kind) {
   return 3;
 }
 const isMain = (kind) => ["entry", "service", "workload"].includes(toneOf(kind));
-
-const KIND_NAMES = { PersistentVolumeClaim: "Volume claim", PersistentVolume: "Volume", HorizontalPodAutoscaler: "Autoscaler", PodDisruptionBudget: "Disruption budget", CustomResourceDefinition: "Custom type" };
-const spaced = (kind) => KIND_NAMES[kind] || String(kind).replace(/([a-z])([A-Z])/g, (_, a, b) => `${a} ${b.toLowerCase()}`);
-const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`;
-
-/** The one or two things worth knowing about a resource. Names of keys only, never their values. */
-export function kubernetesFacts({ kind, manifest }) {
-  const spec = manifest?.spec || {};
-  const { images, ports, hosts } = describeKubernetesResource({ kind, manifest });
-  const keys = Object.keys({ ...(manifest?.data || {}), ...(manifest?.stringData || {}), ...(manifest?.binaryData || {}) }).length;
-  if (kind === "Service") return [spec.clusterIP === "None" ? "Headless" : spec.type || "ClusterIP", ports.map((port) => port.replace("/TCP", "").replace("→", " → ")).join(", ")];
-  if (kind === "Ingress") return [hosts.join(", ") || "Any host", spec.tls?.length ? "HTTPS" : ""];
-  if (kind === "CronJob") return [images.map(shortImage).join(", "), spec.schedule ? `Schedule ${spec.schedule}` : ""];
-  if (kind === "DaemonSet") return [images.map(shortImage).join(", "), "One on every node"];
-  if (kind === "Pod" || kind === "Job") return [images.map(shortImage).join(", "), ""];
-  if (WORKLOADS.includes(kind)) return [images.map(shortImage).join(", "), plural(spec.replicas ?? 1, "replica")];
-  if (kind === "ConfigMap" || kind === "Secret") return [keys ? plural(keys, "key") : "", ""];
-  if (kind === "PersistentVolumeClaim") return [spec.resources?.requests?.storage || "", ""];
-  if (kind === "PersistentVolume") return [spec.capacity?.storage || "", ""];
-  if (kind === "HorizontalPodAutoscaler") return [`${spec.minReplicas ?? 1}–${spec.maxReplicas ?? "?"} replicas`, ""];
-  if (kind === "StorageClass") return [String(manifest?.provisioner || "").split(".").slice(0, 1).join(""), ""];
-  return ["", ""];
-}
 
 /**
  * The words on a card, already shortened to fit: `{ kind, name, details }`. `small` is a card with two lines, where the
@@ -69,10 +36,6 @@ export function kubernetesCardWords(resource, { small = false, width, detailsWid
     ? { kind: fitText([kind, facts[0]].filter(Boolean).join(" · "), 13, width, measure), name: fitText(resource.name, 17, width, measure), details: "" }
     : { kind: fitText(kind, 14, width, measure), name: fitText(resource.name, 20, width, measure), details: facts.map((fact) => fitText(fact, 14, detailsWidth, measure)).join("\n") };
 }
-
-const iconNamed = (kind) => kubernetesIcons.find((icon) => icon.name === kind);
-/** The puzzle piece stands for kinds without an icon of their own, which are mostly custom ones. */
-const iconFor = (kind) => iconNamed(kind) || iconNamed("CustomResourceDefinition");
 
 /** Cards that serve just one other card hang under it: an autoscaler under its Deployment, a certificate under its Ingress. */
 function hangUnder(resources, links) {
@@ -88,6 +51,20 @@ function hangUnder(resources, links) {
     if (helper || certificate || role) under.set(resource.id, other.id);
   }
   return under;
+}
+
+/** A long column gets hard to read and makes the whole drawing tiny: its cards without any arrow move to columns of their own. */
+function spreadOut(cards, linked) {
+  const alone = [];
+  for (const column of new Set(cards.map((card) => card.column))) {
+    const mine = cards.filter((card) => card.column === column && !card.under);
+    if (mine.length > LONG_COLUMN) alone.push(...mine.filter((card) => !linked.has(card.id)));
+  }
+  const left = Math.max(0, ...[...new Set(cards.map((card) => card.column))].map((column) => cards.filter((card) => card.column === column && !alone.includes(card)).length));
+  const tall = Math.max(LONG_COLUMN - 1, left, Math.ceil(Math.sqrt(alone.length)));
+  const rows = Math.ceil(alone.length / Math.ceil(alone.length / tall)) || 1; // columns of the same height
+  alone.forEach((card, index) => { card.column = ALONE + Math.floor(index / rows); });
+  return cards;
 }
 
 /**
@@ -106,11 +83,11 @@ export function buildKubernetesScene(resources, { practice = false, newId = () =
     id: resource.id, column: CLUSTER_KINDS.has(resource.kind) ? 0 : columnOf(resource.kind), under: under.get(resource.id),
     height: isMain(resource.kind) && !under.has(resource.id) ? CARD_HEIGHT : SMALL_HEIGHT,
   });
-  const boxes = names.map((name) => ({ id: name, header: BOX_HEADER, cards: cards.filter((resource) => !CLUSTER_KINDS.has(resource.kind) && (resource.namespace || "default") === name).map(cardSpec) }));
+  const linked = new Set(links.flatMap((link) => [link.from.id, link.to.id]));
+  const boxes = names.map((name) => ({ id: name, header: BOX_HEADER, cards: spreadOut(cards.filter((resource) => !CLUSTER_KINDS.has(resource.kind) && (resource.namespace || "default") === name).map(cardSpec), linked) }));
   const clusterWide = cards.filter((resource) => CLUSTER_KINDS.has(resource.kind));
   if (clusterWide.length) {
     // Often many roles without much to connect them: more columns instead of one endless one, the connected ones first.
-    const linked = new Set(links.flatMap((link) => [link.from.id, link.to.id]));
     const own = clusterWide.map(cardSpec).sort((a, b) => Number(linked.has(b.id)) - Number(linked.has(a.id)));
     own.filter((card) => !card.under).forEach((card, index) => { card.column = Math.floor(index / CLUSTER_ROWS); });
     boxes.push({ id: "\0cluster", side: true, header: BOX_HEADER - 32, cards: own });
@@ -134,7 +111,7 @@ export function buildKubernetesScene(resources, { practice = false, newId = () =
   const image = (x, y, size, src, extra) => ({ type: "image", x, y, width: size, height: size, fileId: picture(src), status: "saved", scale: [1, 1], ...extra });
 
   const toneById = new Map(cards.map((resource) => [resource.id, toneOf(resource.kind)]));
-  const headingOf = (column, inBox) => (column === 3 && inBox.filter((card) => card.column === 3).every((card) => toneById.get(card.id) === "other") ? "Other" : COLUMN_NAMES[column]);
+  const headingOf = (column, inBox) => (column >= ALONE ? (column === ALONE ? "Not connected" : "") : column === 3 && inBox.filter((card) => card.column === 3).every((card) => toneById.get(card.id) === "other") ? "Other" : COLUMN_NAMES[column]);
   boxes.forEach((box) => {
     const rect = plan.boxes.get(box.id);
     const own = namespaces.get(box.id);
@@ -142,14 +119,14 @@ export function buildKubernetesScene(resources, { practice = false, newId = () =
     const part = (name) => ({ customData: { ...customData, kubernetesPart: name } });
     const title = box.side ? "Cluster" : box.id;
     skeleton.push(boxPart(rect, BOX_COLOR, { id: `k8s-box-${newId()}`, customData }));
-    skeleton.push(image(rect.x + BOX_PADDING, rect.y + 24, 40, iconFor(box.side ? "Node" : "Namespace").src, { customData }));
+    skeleton.push(image(rect.x + BOX_PADDING, rect.y + 24, 40, kubernetesIcon(box.side ? "Node" : "Namespace").src, { customData }));
     skeleton.push(textPart(rect.x + BOX_PADDING + 54, rect.y + 16, fitText(title, 26, rect.width - 150, measure), 26, INK, part("name")));
     skeleton.push(textPart(rect.x + BOX_PADDING + 54, rect.y + 48, `${box.side ? "Shared by all namespaces" : "Namespace"} · ${plural(box.cards.length, "resource")}`, 14, MUTED, { customData }));
     if (box.side) return;
     const used = new Map();
     box.cards.forEach((card) => used.set(plan.cards.get(card.id).column, card.under ? used.get(plan.cards.get(card.id).column) ?? null : card.column));
     used.forEach((column, index) => {
-      if (column === null || column === undefined) return;
+      if (column === null || column === undefined || !headingOf(column, box.cards)) return;
       skeleton.push(textPart(plan.columns[index] + 2, rect.y + BOX_HEADER - 30, headingOf(column, box.cards), 15, MUTED, { customData: drawing }));
     });
   });
@@ -169,7 +146,7 @@ export function buildKubernetesScene(resources, { practice = false, newId = () =
     const tone = toneOf(resource.kind);
     const [line] = TONES[tone];
     const small = rect.height === SMALL_HEIGHT;
-    const icon = iconFor(resource.kind);
+    const icon = kubernetesIcon(resource.kind);
     const customData = { ...drawing, diagramIcon: true, iconId: icon.id, iconName: resource.kind, iconCategory: icon.category, iconSource: "kubernetes", ...dataFor(resource) };
     const extra = { groupIds: [`k8s-import-${run}-${resource.id}`], customData };
     const part = (name) => ({ ...extra, customData: { ...customData, kubernetesPart: name, ...(small ? { kubernetesSmall: true } : {}) } });

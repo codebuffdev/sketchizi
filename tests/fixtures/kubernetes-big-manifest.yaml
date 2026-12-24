@@ -1,0 +1,635 @@
+# ============================================================
+# KUBERNETES BIG MANIFEST
+# Purpose: Kubernetes learning and kubectl practice
+# ============================================================
+
+# 1. NAMESPACE
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dev-environment
+  labels:
+    environment: development
+    managed-by: kubectl
+---
+# 2. RESOURCE QUOTA
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: dev-quota
+  namespace: dev-environment
+spec:
+  hard:
+    pods: "30"
+    requests.cpu: "4"
+    requests.memory: 4Gi
+    limits.cpu: "8"
+    limits.memory: 8Gi
+---
+# 3. LIMIT RANGE
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: dev-limits
+  namespace: dev-environment
+spec:
+  limits:
+    - type: Container
+      default:
+        cpu: 500m
+        memory: 256Mi
+      defaultRequest:
+        cpu: 100m
+        memory: 128Mi
+---
+# 4. CONFIGMAP
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: dev-environment
+data:
+  APP_NAME: "Kubernetes Learning App"
+  APP_ENV: "development"
+  APP_PORT: "8080"
+  LOG_LEVEL: "DEBUG"
+---
+# 5. SECRET
+apiVersion: v1
+kind: Secret
+metadata:
+  name: app-secret
+  namespace: dev-environment
+type: Opaque
+stringData:
+  DB_USERNAME: "devuser"
+  DB_PASSWORD: "change-me"
+---
+# 6. DEPLOYMENT - FRONTEND
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: dev-environment
+  labels:
+    app: frontend
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: frontend
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 1
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.27
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          envFrom:
+            - configMapRef:
+                name: app-config
+---
+# 7. SERVICE - FRONTEND
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-service
+  namespace: dev-environment
+spec:
+  type: ClusterIP
+  selector:
+    app: frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+      protocol: TCP
+---
+# 8. DEPLOYMENT - BACKEND
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: dev-environment
+  labels:
+    app: backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      containers:
+        - name: backend
+          image: hashicorp/http-echo:1.0
+          args:
+            - "-text=Hello from Kubernetes Backend"
+          ports:
+            - containerPort: 5678
+          env:
+            - name: APP_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: APP_NAME
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: app-secret
+                  key: DB_USERNAME
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+---
+# 9. SERVICE - BACKEND
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-service
+  namespace: dev-environment
+spec:
+  type: ClusterIP
+  selector:
+    app: backend
+  ports:
+    - port: 8080
+      targetPort: 5678
+---
+# 10. NODEPORT SERVICE
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-nodeport
+  namespace: dev-environment
+spec:
+  type: NodePort
+  selector:
+    app: frontend
+  ports:
+    - port: 80
+      targetPort: 80
+      nodePort: 30080
+---
+# 11. SERVICE ACCOUNT
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: app-service-account
+  namespace: dev-environment
+---
+# 12. ROLE
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: pod-reader
+  namespace: dev-environment
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "services"]
+    verbs: ["get", "list", "watch"]
+---
+# 13. ROLE BINDING
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: pod-reader-binding
+  namespace: dev-environment
+subjects:
+  - kind: ServiceAccount
+    name: app-service-account
+    namespace: dev-environment
+roleRef:
+  kind: Role
+  name: pod-reader
+  apiGroup: rbac.authorization.k8s.io
+---
+# 14. PERSISTENT VOLUME CLAIM
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: app-storage
+  namespace: dev-environment
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+# 15. STATEFULSET
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: database
+  namespace: dev-environment
+spec:
+  serviceName: database-headless
+  replicas: 2
+  selector:
+    matchLabels:
+      app: database
+  template:
+    metadata:
+      labels:
+        app: database
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: devuser
+            - name: POSTGRES_PASSWORD
+              value: change-me
+            - name: POSTGRES_DB
+              value: appdb
+          volumeMounts:
+            - name: database-data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: database-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+---
+# 16. HEADLESS SERVICE
+apiVersion: v1
+kind: Service
+metadata:
+  name: database-headless
+  namespace: dev-environment
+spec:
+  clusterIP: None
+  selector:
+    app: database
+  ports:
+    - port: 5432
+      targetPort: 5432
+---
+# 17. DAEMONSET
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: log-agent
+  namespace: dev-environment
+spec:
+  selector:
+    matchLabels:
+      app: log-agent
+  template:
+    metadata:
+      labels:
+        app: log-agent
+    spec:
+      containers:
+        - name: log-agent
+          image: busybox:1.36
+          command: ["sh", "-c", "while true; do sleep 3600; done"]
+---
+# 18. JOB
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: database-backup
+  namespace: dev-environment
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: backup
+          image: busybox:1.36
+          command: ["sh", "-c", "echo Starting backup && sleep 10 && echo Backup completed"]
+---
+# 19. CRONJOB
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cleanup-job
+  namespace: dev-environment
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: cleanup
+              image: busybox:1.36
+              command: ["sh", "-c", "echo Cleaning temporary files"]
+---
+# 20. HORIZONTAL POD AUTOSCALER
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: frontend-hpa
+  namespace: dev-environment
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: frontend
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+---
+# 21. POD DISRUPTION BUDGET
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: frontend-pdb
+  namespace: dev-environment
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: frontend
+---
+# 22. NETWORK POLICY
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: backend-network-policy
+  namespace: dev-environment
+spec:
+  podSelector:
+    matchLabels:
+      app: backend
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: frontend
+      ports:
+        - protocol: TCP
+          port: 5678
+---
+# 23. INGRESS
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: app-ingress
+  namespace: dev-environment
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: app.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend-service
+                port:
+                  number: 80
+---
+# 24. POD - DEBUG
+apiVersion: v1
+kind: Pod
+metadata:
+  name: debug-pod
+  namespace: dev-environment
+  labels:
+    app: debugging
+spec:
+  containers:
+    - name: debug
+      image: busybox:1.36
+      command: ["sh", "-c", "while true; do sleep 3600; done"]
+---
+# 25. MULTI-CONTAINER POD
+apiVersion: v1
+kind: Pod
+metadata:
+  name: multi-container-pod
+  namespace: dev-environment
+spec:
+  containers:
+    - name: web
+      image: nginx:1.27
+      ports:
+        - containerPort: 80
+    - name: sidecar
+      image: busybox:1.36
+      command: ["sh", "-c", "while true; do echo Sidecar running; sleep 30; done"]
+---
+# 26. NODE SELECTOR DEPLOYMENT
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: node-selector-app
+  namespace: dev-environment
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: node-selector-app
+  template:
+    metadata:
+      labels:
+        app: node-selector-app
+    spec:
+      nodeSelector:
+        kubernetes.io/os: linux
+      containers:
+        - name: app
+          image: nginx:1.27
+---
+# 27. INIT CONTAINER POD
+apiVersion: v1
+kind: Pod
+metadata:
+  name: init-container-pod
+  namespace: dev-environment
+spec:
+  initContainers:
+    - name: init
+      image: busybox:1.36
+      command: ["sh", "-c", "echo Initializing application && sleep 5"]
+  containers:
+    - name: main
+      image: nginx:1.27
+---
+# 28. TOLERATIONS POD
+apiVersion: v1
+kind: Pod
+metadata:
+  name: toleration-pod
+  namespace: dev-environment
+spec:
+  tolerations:
+    - key: dedicated
+      operator: Equal
+      value: dev
+      effect: NoSchedule
+  containers:
+    - name: nginx
+      image: nginx:1.27
+---
+# 29. CONFIGMAP VOLUME POD
+apiVersion: v1
+kind: Pod
+metadata:
+  name: config-volume-pod
+  namespace: dev-environment
+spec:
+  containers:
+    - name: nginx
+      image: nginx:1.27
+      volumeMounts:
+        - name: config-volume
+          mountPath: /etc/app-config
+  volumes:
+    - name: config-volume
+      configMap:
+        name: app-config
+---
+# 30. REPLICATION CONTROLLER
+apiVersion: v1
+kind: ReplicationController
+metadata:
+  name: legacy-rc
+  namespace: dev-environment
+spec:
+  replicas: 2
+  selector:
+    app: legacy-app
+  template:
+    metadata:
+      labels:
+        app: legacy-app
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.27
+---
+# 31. POD WITH SECURITY CONTEXT
+apiVersion: v1
+kind: Pod
+metadata:
+  name: secure-pod
+  namespace: dev-environment
+spec:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: app
+      image: busybox:1.36
+      command: ["sh", "-c", "sleep 3600"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+---
+# 32. PRIORITY CLASS
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: dev-high-priority
+value: 100000
+globalDefault: false
+description: "High priority for development workloads"
+---
+# 33. POD USING PRIORITY CLASS
+apiVersion: v1
+kind: Pod
+metadata:
+  name: priority-pod
+  namespace: dev-environment
+spec:
+  priorityClassName: dev-high-priority
+  containers:
+    - name: nginx
+      image: nginx:1.27
+---
+# 34. SERVICE WITH EXTERNAL NAME
+apiVersion: v1
+kind: Service
+metadata:
+  name: external-database
+  namespace: dev-environment
+spec:
+  type: ExternalName
+  externalName: example.com
+---
+# 35. DEPLOYMENT WITH STRATEGY
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rolling-app
+  namespace: dev-environment
+spec:
+  replicas: 4
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 2
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: rolling-app
+  template:
+    metadata:
+      labels:
+        app: rolling-app
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.27
+          ports:
+            - containerPort: 80

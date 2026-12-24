@@ -7,8 +7,11 @@ import { exploreComposeNetworkReachability } from "../composeNetworkReachability
 import { analyzeComposeReadiness, exportComposeReadinessReport, validateComposeDocument } from "../composeDocumentService.js";
 import { updateComposeServiceImage } from "../composeYamlEdits.js";
 import { parseComposeYaml } from "../composeYamlModel.js";
-import { composeServiceType } from "../composeServiceType.js";
+import { composeFacts, composeIcon } from "../composeDiagramScene.js";
+import { groupFindings, summarizeGroups, worstByResource } from "../../studio-validation/findingGroups.js";
 import StudioSwitch from "../../devops/StudioSwitch.jsx";
+import StudioFindings from "../../devops/StudioFindings.jsx";
+import StudioTabs from "../../devops/StudioTabs.jsx";
 import DiagramActions from "../../devops/DiagramActions.jsx";
 import { closeOnEscape } from "../../hud/popoverEscape.js";
 import { readStudioDraft, suggestionPlacement, writeStudioDraft } from "../../devops/devopsStudio.js";
@@ -139,16 +142,7 @@ function buildComposeCompletions(text, caret, force = false) {
 const STARTER = "name: ecommerce\nservices:\n  web:\n    image: nginx:1.27\n    ports:\n      - \"8080:80\"\n    depends_on:\n      api:\n        condition: service_healthy\n    networks: [frontend]\n  api:\n    build:\n      context: ./api\n    environment:\n      NODE_ENV: production\n      DATABASE_URL: ${DATABASE_URL}\n    depends_on:\n      database:\n        condition: service_healthy\n    networks: [frontend, backend]\n  database:\n    image: postgres:17\n    environment:\n      POSTGRES_DB: ecommerce\n      POSTGRES_USER: app\n      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}\n    volumes:\n      - database-data:/var/lib/postgresql/data\n    healthcheck:\n      test: [CMD-SHELL, \"pg_isready -U app -d ecommerce\"]\n      interval: 10s\n      timeout: 5s\n      retries: 5\n    networks: [backend]\nvolumes:\n  database-data: {}\nnetworks:\n  frontend: {}\n  backend:\n    internal: true\n";
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const namesOf = (value) => Array.isArray(value) ? value.map((item) => typeof item === "string" ? item : item?.source).filter(Boolean) : isRecord(value) ? Object.keys(value) : [];
-const imageOf = (service) => typeof service?.image === "string" ? service.image : typeof service?.build === "string" ? "build: " + service.build : isRecord(service?.build) ? "build: " + (service.build.context || ".") : "Image/build not configured";
 
-function ServiceIcon({ type }) {
-  if (type === "web") return <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>;
-  if (type === "database") return <svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>;
-  if (type === "worker") return <svg viewBox="0 0 24 24"><path d="M9 3h6M12 3v4M7 7h10l2 3v10H5V10l2-3Z"/><path d="M9 13h6M9 16h4"/></svg>;
-  if (type === "storage") return <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="6" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/><path d="M8 7h.01M8 17h.01"/></svg>;
-  if (type === "server") return <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="8" rx="2"/><rect x="4" y="13" width="16" height="8" rx="2"/><path d="M8 7h.01M8 17h.01M12 7h4M12 17h4"/></svg>;
-  return <svg viewBox="0 0 24 24"><path d="m12 2 8 4.5v11L12 22l-8-4.5v-11L12 2Z"/><path d="m4.5 6.8 7.5 4.3 7.5-4.3M12 11v10"/></svg>;
-}
 const dependenciesOf = (service) => namesOf(service?.depends_on);
 
 function highlightLine(line) {
@@ -172,12 +166,10 @@ export default function DockerComposeStudio({ onClose, onCreateDiagram, onSwitch
   const [selectedService, setSelectedService] = useState(() => Object.keys(parseComposeYaml(yamlText).document?.services || {})[0] || "");
   const [fontSize, setFontSize] = useState(13);
   const [scrollTop, setScrollTop] = useState(0);
+  const [shown, setShown] = useState(null); // { line, yaml }: the service picked on the left, until the YAML changes
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const [showValidation, setShowValidation] = useState(false);
   const [workspaceTab, setWorkspaceTab] = useState("services");
-  const [showConversion, setShowConversion] = useState(false);
-  const [showTrace, setShowTrace] = useState(false);
   const [completion, setCompletion] = useState({ items: [], replaceStart: 0, replaceEnd: 0, selectedIndex: 0 });
   const [dismissedCompletionLine, setDismissedCompletionLine] = useState(null);
   const [completionPosition, setCompletionPosition] = useState({ top: 44, left: 60 });
@@ -191,7 +183,7 @@ export default function DockerComposeStudio({ onClose, onCreateDiagram, onSwitch
     try { return { ...convertComposeToKubernetes(composeDoc), error: "" }; }
     catch (cause) { return { manifests: [], warnings: [], error: cause.message }; }
   }, [composeDoc, parsed.error]);
-  const conversionYaml = conversion.manifests.map((manifest) => stringify(manifest).trimEnd()).join("\n---\n") + (conversion.manifests.length ? "\n" : "");
+  const conversionYaml = conversion.manifests.map((manifest) => stringify(manifest, { aliasDuplicateObjects: false }).trimEnd()).join("\n---\n") + (conversion.manifests.length ? "\n" : "");
   const downloadConversion = () => {
     if (!conversion.manifests.length || conversion.error) return;
     const blob = new Blob([conversionYaml], { type: "application/yaml" });
@@ -207,14 +199,21 @@ export default function DockerComposeStudio({ onClose, onCreateDiagram, onSwitch
   const volumes = Object.keys(composeDoc?.volumes || {});
   const networks = Object.keys(composeDoc?.networks || {});
   const validation = useMemo(() => composeDoc ? validateComposeDocument(composeDoc) : { valid: false, findings: [] }, [composeDoc]);
-  const diagnostics = useMemo(() => normalizeStudioDiagnostics("docker-compose", validation.findings), [validation.findings]);
   const readiness = useMemo(() => composeDoc ? analyzeComposeReadiness(composeDoc) : null, [composeDoc]);
+  // The checks and the readiness report overlap a little: each finding once.
+  const diagnostics = useMemo(() => {
+    const known = new Set(validation.findings.map((finding) => finding.code + finding.path));
+    return normalizeStudioDiagnostics("docker-compose", [...validation.findings, ...(readiness?.findings || []).filter((finding) => !known.has(finding.code + finding.path))]);
+  }, [validation.findings, readiness]);
+  const checks = useMemo(() => summarizeGroups(groupFindings(diagnostics)), [diagnostics]);
+  const worst = useMemo(() => worstByResource(diagnostics), [diagnostics]);
   const edges = serviceEntries.flatMap(([from, service]) => dependenciesOf(service).map((to) => ({ from, to, exists: serviceNames.has(to) })));
   const dependencyTrace = useMemo(() => {
     if (!composeDoc || !selectedService || !Object.hasOwn(composeDoc.services, selectedService)) return null;
     try { return traceComposeDependencies(composeDoc, selectedService); }
     catch { return null; }
   }, [composeDoc, selectedService]);
+  const needed = [...new Set((dependencyTrace?.steps || []).map((step) => step.to))].filter((name) => name !== selectedService);
   const networkReachability = useMemo(() => {
     if (!composeDoc || !selectedService || !Object.hasOwn(composeDoc.services, selectedService)) return null;
     try { return exploreComposeNetworkReachability(composeDoc, selectedService); }
@@ -341,7 +340,6 @@ export default function DockerComposeStudio({ onClose, onCreateDiagram, onSwitch
   };
   const createDiagram = async (target) => {
     if (!composeDoc) { setError(parsed.error || "Fix YAML before creating a diagram."); return; }
-    if (validation.findings.some((finding) => finding.severity === "error")) { setShowValidation(true); setError("Resolve blocking Compose validation errors before creating the diagram."); return; }
     try { if (await onCreateDiagram?.(composeDoc, { target }) === false) return; setSavedYaml(yamlText); setError(""); setNotice("Diagram created from the current Compose YAML."); onClose?.(); }
     catch (cause) { setError(cause?.message || "Could not create the Compose diagram."); }
   };
@@ -364,13 +362,25 @@ export default function DockerComposeStudio({ onClose, onCreateDiagram, onSwitch
     catch (cause) { setError(cause.message); return; }
     setError(""); setNotice("Updated " + selectedService + " image in YAML.");
   };
-  const focusSelected = () => {
-    if (!editorRef.current) return;
-    const lines = yamlText.split("\n"); const line = lines.findIndex((line) => line === "  " + selectedService + ":");
-    if (line < 0) return;
-    const offset = lines.slice(0, line).reduce((sum, line) => sum + line.length + 1, 0);
-    editorRef.current.focus(); editorRef.current.setSelectionRange(offset, offset);
+  /** Shows a service in the YAML, or another part of the file that a finding is about. */
+  const showInYaml = (path) => {
+    const editor = editorRef.current;
+    const range = editor && parseDocument(yamlText, { uniqueKeys: true }).getIn(path, true)?.range;
+    if (!range) return;
+    const key = path[path.length - 1];
+    const line = yamlText.lastIndexOf("\n", yamlText.lastIndexOf(key, range[0])) + 1;
+    editor.focus({ preventScroll: true });
+    editor.setSelectionRange(line, line);
+    const number = yamlText.slice(0, line).split("\n").length - 1;
+    editor.scrollTop = Math.max(0, (number - 2) * fontSize * 1.65);
+    editor.scrollLeft = 0;
+    editor.scrollIntoView({ block: "nearest" });
+    setShown({ line: number, yaml: yamlText });
   };
+  const chooseService = (name) => { setSelectedService(name); setError(""); showInYaml(["services", name]); };
+  const highlighted = useMemo(() => yamlText.split("\n").map((line, i) => <span className={shown?.yaml === yamlText && shown.line === i ? "docker-yaml-line devops-shown-line" : "docker-yaml-line"} key={i}>{highlightLine(line)}{"\n"}</span>), [yamlText, shown]);
+  const lineCount = yamlText.split("\n").length;
+  const lineNumbers = useMemo(() => Array.from({ length: lineCount }, (_, i) => <span key={i}>{i + 1}</span>), [lineCount]);
 
   return <div className="docker-studio-overlay docker-studio-k8s-layout" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
     <section className="docker-studio docker-studio-yaml-first" role="dialog" aria-modal="true" aria-labelledby="docker-studio-title">
@@ -393,22 +403,34 @@ export default function DockerComposeStudio({ onClose, onCreateDiagram, onSwitch
         </div>
         <button type="button" className="docker-studio-close" onClick={close} aria-label="Close Docker Compose Studio">×</button>
       </header>
-      <nav className="studio-workspace-tabs" aria-label="Docker Studio views">
-        {["services", "dependencies", "validation", "conversion"].map((tab) => <button type="button" key={tab} className={workspaceTab === tab ? "active" : ""} aria-current={workspaceTab === tab ? "page" : undefined} onClick={() => { setWorkspaceTab(tab); if (tab === "validation") setShowValidation(true); if (tab === "conversion") setShowConversion(true); if (tab === "dependencies") setShowTrace(true); }}>{tab === "services" ? "Services" : tab === "dependencies" ? "Dependencies" : tab === "validation" ? "Validation" : "Convert to K8s"}</button>)}
-      </nav>
       <div className="docker-studio-k8s-workspace">
         <section className="docker-studio-yaml-pane" aria-label="Compose YAML editor">
           <div className="docker-studio-pane-heading"><div><h2>Compose YAML</h2></div><div className="docker-studio-font-controls"><button type="button" onClick={() => setFontSize((size) => Math.max(10, size - 1))} disabled={fontSize <= 10} aria-label="Decrease YAML font size">A−</button><output>{fontSize}px</output><button type="button" onClick={() => setFontSize((size) => Math.min(20, size + 1))} disabled={fontSize >= 20} aria-label="Increase YAML font size">A+</button></div></div>
-          <div className="docker-studio-yaml-shell"><div className="docker-studio-yaml-gutter" aria-hidden="true" style={{ fontSize: fontSize + "px", lineHeight: 1.65 }}><div style={{ transform: "translateY(-" + scrollTop + "px)" }}>{Array.from({ length: Math.max(1, yamlText.split("\n").length) }, (_, i) => <span key={i}>{i + 1}</span>)}</div></div><pre className="docker-studio-yaml-highlight" aria-hidden="true" style={{ fontSize: fontSize + "px", lineHeight: 1.65 }}>{yamlText.split("\n").map((line, i) => <span className="docker-yaml-line" key={i}>{highlightLine(line)}{"\n"}</span>)}</pre><textarea ref={editorRef} className="docker-studio-yaml-input" aria-label="Docker Compose YAML" spellCheck="false" autoCapitalize="off" autoCorrect="off" value={yamlText} style={{ fontSize: fontSize + "px", lineHeight: 1.65 }} onChange={(event) => { const nextText = event.target.value; setYamlText(nextText); setError(""); setNotice(""); updateCompletions(nextText, event.target.selectionStart); }} onKeyDown={handleYamlKeyDown} onClick={(event) => updateCompletions(yamlText, event.currentTarget.selectionStart)} onKeyUp={(event) => { if (completion.items.length && ["ArrowUp", "ArrowDown"].includes(event.key)) return; if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) updateCompletions(yamlText, event.currentTarget.selectionStart); }} onScroll={(event) => { setScrollTop(event.currentTarget.scrollTop); const pre = event.currentTarget.parentElement?.querySelector(".docker-studio-yaml-highlight"); if (pre) { pre.scrollTop = event.currentTarget.scrollTop; pre.scrollLeft = event.currentTarget.scrollLeft; } }} placeholder="Paste compose.yaml here…"/>{completion.items.length > 0 && <div className="docker-compose-yaml-completions" style={{ top: completionPosition.top, bottom: completionPosition.bottom, maxHeight: completionPosition.maxHeight, left: completionPosition.left }} role="listbox" aria-label="Compose YAML completions"><div className="docker-compose-yaml-completion-heading">Compose suggestions <kbd>↑</kbd><kbd>↓</kbd><kbd>Enter</kbd><kbd>Esc</kbd></div>{completion.items.map((item, index) => <button type="button" role="option" aria-selected={index === completion.selectedIndex} className={index === completion.selectedIndex ? "docker-compose-yaml-completion active" : "docker-compose-yaml-completion"} key={item.label} onMouseDown={(event) => event.preventDefault()} onClick={() => applyCompletion(item)}><strong>{item.label}</strong><small>{item.detail}</small></button>)}</div>}</div>
-          <div className="docker-studio-yaml-status"><span>{yamlText.split("\n").length} lines</span><span className="devops-key-hint">Ctrl+Space suggestions</span></div>
+          <div className="docker-studio-yaml-shell"><div className="docker-studio-yaml-gutter" aria-hidden="true" style={{ fontSize: fontSize + "px", lineHeight: 1.65 }}><div style={{ transform: "translateY(-" + scrollTop + "px)" }}>{lineNumbers}</div></div><pre className="docker-studio-yaml-highlight" aria-hidden="true" style={{ fontSize: fontSize + "px", lineHeight: 1.65 }}>{highlighted}</pre><textarea ref={editorRef} className="docker-studio-yaml-input" aria-label="Docker Compose YAML" spellCheck="false" autoCapitalize="off" autoCorrect="off" value={yamlText} style={{ fontSize: fontSize + "px", lineHeight: 1.65 }} onChange={(event) => { const nextText = event.target.value; setYamlText(nextText); setError(""); setNotice(""); updateCompletions(nextText, event.target.selectionStart); }} onKeyDown={handleYamlKeyDown} onClick={(event) => updateCompletions(yamlText, event.currentTarget.selectionStart)} onKeyUp={(event) => { if (completion.items.length && ["ArrowUp", "ArrowDown"].includes(event.key)) return; if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) updateCompletions(yamlText, event.currentTarget.selectionStart); }} onScroll={(event) => { setScrollTop(event.currentTarget.scrollTop); const pre = event.currentTarget.parentElement?.querySelector(".docker-studio-yaml-highlight"); if (pre) { pre.scrollTop = event.currentTarget.scrollTop; pre.scrollLeft = event.currentTarget.scrollLeft; } }} placeholder="Paste compose.yaml here…"/>{completion.items.length > 0 && <div className="docker-compose-yaml-completions" style={{ top: completionPosition.top, bottom: completionPosition.bottom, maxHeight: completionPosition.maxHeight, left: completionPosition.left }} role="listbox" aria-label="Compose YAML completions"><div className="docker-compose-yaml-completion-heading">Compose suggestions <kbd>↑</kbd><kbd>↓</kbd><kbd>Enter</kbd><kbd>Esc</kbd></div>{completion.items.map((item, index) => <button type="button" role="option" aria-selected={index === completion.selectedIndex} className={index === completion.selectedIndex ? "docker-compose-yaml-completion active" : "docker-compose-yaml-completion"} key={item.label} onMouseDown={(event) => event.preventDefault()} onClick={() => applyCompletion(item)}><strong>{item.label}</strong><small>{item.detail}</small></button>)}</div>}</div>
+          <div className="docker-studio-yaml-status"><span>{lineCount} lines</span><span className="devops-key-hint">Ctrl+Space suggestions</span></div>
         </section>
         <aside className={"docker-studio-resource-pane studio-tab-" + workspaceTab} aria-label="Compose workspace details">
-          <div className="docker-studio-pane-heading"><div><h2>{workspaceTab === "services" ? "Services" : workspaceTab === "dependencies" ? "Dependencies" : workspaceTab === "validation" ? "Validation" : "Kubernetes conversion"}</h2></div><strong>{workspaceTab === "services" ? serviceEntries.length : workspaceTab === "validation" ? diagnostics.length : workspaceTab === "conversion" ? conversion.manifests.length : edges.length}</strong></div>
+          <StudioTabs label="Docker Studio views" active={workspaceTab} onSelect={setWorkspaceTab} tabs={[
+            { id: "services", label: "Services", count: serviceEntries.length },
+            { id: "dependencies", label: "Dependencies", count: edges.length },
+            { id: "validation", label: "Validation", count: checks.count, tone: checks.severity },
+            { id: "conversion", label: "Convert to K8s" },
+          ]} />
           {parsed.error && <div className="docker-studio-parse-error" role="alert"><strong>YAML needs attention</strong><p>{parsed.error}</p></div>}
-          {!parsed.error && !serviceEntries.length && <div className="docker-studio-empty-check">Define services in YAML to see their containers here.</div>}
-          <div className="docker-studio-container-list studio-services-only" aria-label="Compose services">{serviceEntries.map(([name, service]) => <button key={name} type="button" className={selectedService === name ? "docker-studio-container-card selected" : "docker-studio-container-card"} onClick={() => { setSelectedService(name); setError(""); }} aria-pressed={selectedService === name}><span className="docker-studio-container-card-heading"><span className={"docker-studio-container-icon docker-studio-container-icon-" + composeServiceType(name, service)} aria-hidden="true"><ServiceIcon type={composeServiceType(name, service)} /></span><strong>{name}</strong></span><span className="docker-studio-container-copy"><small>{imageOf(service)}</small><small className="docker-studio-container-meta">{service?.ports?.length || 0} ports · {service?.volumes?.length || 0} mounts · {service?.environment ? (Array.isArray(service.environment) ? service.environment.length : Object.keys(service.environment).length) : 0} env</small></span></button>)}</div>
-          {selected && <section className="docker-studio-selected-details studio-services-only" aria-label={"Service inspector for " + selectedService}>
-            <div className="docker-studio-selected-heading"><div><span>SERVICE INSPECTOR</span><h3>{selectedService}</h3></div><button type="button" onClick={focusSelected}>Edit YAML</button></div>
+          {!parsed.error && !serviceEntries.length && workspaceTab !== "conversion" && <div className="docker-studio-empty-check">Define services in YAML to see their containers here.</div>}
+          {workspaceTab === "services" && serviceEntries.length > 0 && <div className="devops-tiles" aria-label="Compose services">{serviceEntries.map(([name, service]) => {
+            const about = composeFacts(service).join(" · ");
+            const problem = worst.get("services." + name);
+            return <article key={name} className={selectedService === name ? "devops-tile is-selected" : "devops-tile"}>
+              <button type="button" className="devops-tile-main" onClick={() => chooseService(name)} aria-pressed={selectedService === name} title={name + "\n" + about}>
+                <img src={composeIcon(name, service)} alt="" />
+                <span><strong>{name}</strong><small>{about}</small></span>
+                {problem && <i className={"is-" + problem} role="img" aria-label={problem === "error" ? "Has an error" : "Has a warning"} />}
+              </button>
+            </article>;
+          })}</div>}
+          {workspaceTab === "services" && selected && <section className="docker-studio-selected-details" aria-label={"Service inspector for " + selectedService}>
+            <div className="docker-studio-selected-heading"><div><h3>{selectedService}</h3></div><button type="button" onClick={() => showInYaml(["services", selectedService])}>Edit YAML</button></div>
             <div className="docker-studio-inspector-grid">
               <label className="docker-studio-inspector-field"><strong>Image</strong><input key={selectedService + ":" + (selected.image || "")} aria-label={"Image for " + selectedService} defaultValue={selected.image || ""} placeholder="e.g. nginx:alpine" onBlur={(event) => updateSelectedServiceImage(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} /></label>
               <div className="docker-studio-inspector-field"><strong>Ports</strong><div className="docker-studio-inspector-value">{(Array.isArray(selected.ports) ? selected.ports : []).length ? selected.ports.map((port) => typeof port === "string" ? port : [port.published, port.target].filter(Boolean).join(" → ")).join(", ") : "No published ports"}</div></div>
@@ -417,43 +439,34 @@ export default function DockerComposeStudio({ onClose, onCreateDiagram, onSwitch
               {namesOf(selected.volumes).length > 0 && <div className="docker-studio-inspector-field docker-studio-inspector-mounts"><strong>Mounts</strong><div className="docker-studio-detail-list">{namesOf(selected.volumes).map((value, i) => <span key={i}>{value}</span>)}</div></div>}
             </div>
           </section>}
-          <section className="docker-studio-relationship-panel studio-dependencies-only" aria-label="Dependency path explorer">
-            <button type="button" className="docker-studio-validation-toggle" onClick={() => setShowTrace((value) => !value)} aria-expanded={showTrace}>Explore dependencies {showTrace ? "−" : "+"}</button>
-            {showTrace && <div>
-              <p>Static Compose depends_on path for {selectedService}. This is not a live network request trace.</p>
-              {dependencyTrace?.steps.length ? dependencyTrace.steps.map((step, index) => <button type="button" key={step.from + step.to + index} className={step.exists ? "docker-studio-relationship" : "docker-studio-relationship missing"} onClick={() => { if (step.exists) setSelectedService(step.to); }}><strong>{step.from}</strong><span>→</span><strong>{step.to}</strong><small>{step.exists ? "declared dependency" : "missing service"}</small></button>) : <p>No declared downstream dependencies.</p>}
-              {dependencyTrace?.warnings.map((warning, index) => <p key={index} role="status">{warning}</p>)}
-              {dependencyTrace?.steps.length > 0 && <svg role="img" aria-label={"Declared dependency edges from " + selectedService} viewBox={"0 0 520 " + (dependencyTrace.steps.length * 68 + 16)} style={{ width: "100%", maxHeight: 360 }}>
-                {dependencyTrace.steps.map((step, index) => <g key={step.from + step.to + index} transform={"translate(0 " + (index * 68 + 8) + ")"}>
-                  <rect x="8" y="8" width="170" height="42" rx="8" fill="var(--ds-accent)" />
-                  <text x="93" y="34" textAnchor="middle" fill="var(--ds-on-accent)" fontSize="13">{step.from.slice(0, 22)}</text>
-                  <line x1="180" y1="29" x2="240" y2="29" stroke={step.exists ? "var(--ds-muted)" : "var(--ds-danger)"} strokeWidth="2" />
-                  <path d="M232 23 L240 29 L232 35" fill="none" stroke={step.exists ? "var(--ds-muted)" : "var(--ds-danger)"} strokeWidth="2" />
-                  <rect x="244" y="8" width="170" height="42" rx="8" fill={step.exists ? "var(--ds-ok)" : "var(--ds-danger)"} />
-                  <text x="329" y="34" textAnchor="middle" fill="var(--ds-on-accent)" fontSize="13">{step.to.slice(0, 22)}</text>
-                  <text x="424" y="34" fill="currentColor" fontSize="11">{step.exists ? "declared" : "missing"}</text>
-                </g>)}
-              </svg>}
-              <strong>Potential network peers</strong>
-              <p>Shared Compose networks permit possible connectivity; they do not prove HTTP traffic.</p>
-              {networkReachability?.peers.length ? networkReachability.peers.map((peer) => <button type="button" className="docker-studio-relationship" key={peer.name} onClick={() => setSelectedService(peer.name)}><strong>{selectedService}</strong><span>↔</span><strong>{peer.name}</strong><small>Shared: {peer.sharedNetworks.join(", ")}</small></button>) : <p>No other services share this service's declared networks.</p>}
-
-            </div>}
-          </section>
-          <section className="docker-studio-relationship-panel studio-dependencies-only studio-relationships-secondary" aria-label="Service relationships"><div className="docker-studio-relationship-heading"><strong>Relationships</strong><span>{edges.length}</span></div>{edges.length ? edges.map((edge, i) => <button type="button" key={edge.from + edge.to + i} className={edge.exists ? "docker-studio-relationship" : "docker-studio-relationship missing"} onClick={() => setSelectedService(edge.exists ? edge.to : edge.from)}><strong>{edge.from}</strong><span>→</span><strong>{edge.to}</strong><small>{edge.exists ? "depends on" : "missing service"}</small></button>) : <p>No service dependencies are defined.</p>}{(volumes.length > 0 || networks.length > 0) && <div className="docker-studio-shared-resources"><strong>Shared resources</strong>{volumes.map((name) => <span key={"v" + name}>Volume · {name}</span>)}{networks.map((name) => <span key={"n" + name}>Network · {name}</span>)}</div>}</section>
-      <section className={"docker-studio-validation-strip studio-bottom-panel " + (workspaceTab === "conversion" ? "studio-panel-visible" : "")} aria-label="Kubernetes conversion preview">
-        <button type="button" className="docker-studio-validation-toggle" onClick={() => setShowConversion((value) => !value)} aria-expanded={showConversion}>
-          <strong>Preview Kubernetes YAML</strong><span>{conversion.manifests.length} manifests · {conversion.warnings.length} review warnings</span><span>{showConversion ? "−" : "+"}</span>
-        </button>
-        {showConversion && <div className="docker-studio-validation-content">
-          <p>Review-only conversion. No Kubernetes resources are deployed. Unsupported Compose fields require manual migration.</p>
-          {conversion.error && <p role="alert">{conversion.error}</p>}
-          {conversion.warnings.map((warning, index) => <article key={warning.service + warning.field + index} className="docker-studio-finding warning"><strong>{warning.service}: {warning.field}</strong><p>{warning.message}</p></article>)}
-          {conversion.manifests.length > 0 && <><button type="button" onClick={downloadConversion}>Download Kubernetes YAML</button><pre style={{ maxHeight: 320, overflow: "auto", whiteSpace: "pre-wrap" }}>{conversionYaml}</pre></>}
-          {!conversion.manifests.length && !conversion.error && <p>No convertible image-backed services found.</p>}
-        </div>}
-      </section>
-      <section className={"docker-studio-validation-strip studio-bottom-panel " + (workspaceTab === "validation" ? "studio-panel-visible" : "")} aria-label="Compose validation"><button type="button" className="docker-studio-validation-toggle" onClick={() => setShowValidation((value) => !value)} aria-expanded={showValidation}><span className={parsed.error || validation.findings.some((finding) => finding.severity === "error") ? "docker-studio-validation-dot error" : "docker-studio-validation-dot"}/><strong>{parsed.error ? "YAML parse error" : validation.findings.length ? validation.findings.length + " validation findings" : "Compose checks"}</strong><span>{parsed.error ? "Fix YAML syntax to continue" : validation.findings.filter((finding) => finding.severity === "error").length + " errors · " + validation.findings.filter((finding) => finding.severity === "warning").length + " warnings"}</span><span>{showValidation ? "−" : "+"}</span></button>{showValidation && <div className="docker-studio-validation-content">{parsed.error && <p className="docker-studio-parse-error">{parsed.error}</p>}{diagnostics.map((finding) => <article key={finding.id} className={"docker-studio-finding " + finding.severity}><strong>{finding.message}</strong><small>{finding.path}</small>{finding.path?.startsWith("services.") && serviceNames.has(finding.path.split(".")[1]) && <button type="button" onClick={() => setSelectedService(finding.path.split(".")[1])} aria-label={"Select service " + finding.path.split(".")[1]}>Select service</button>}<details><summary>Review suggested correction</summary><p>{finding.remediation || "Review the affected Compose configuration and correct this validation finding."}</p><small>Preview only — YAML remains unchanged.</small></details></article>)}{readiness && <div className="docker-studio-readiness-summary"><strong>Readiness {readiness.readinessScore}/100 · {readiness.readinessGrade}</strong><span>{readiness.severityCounts.error} errors · {readiness.severityCounts.warning} warnings · {readiness.severityCounts.info} recommendations</span>{readiness.startupOrder.length > 0 && <p>Suggested startup order: {readiness.startupOrder.join(" → ")}</p>}</div>}{!parsed.error && !validation.findings.length && <p>No issues detected by the static checks.</p>}</div>}</section>
+          {workspaceTab === "dependencies" && serviceEntries.length > 0 && <section className="devops-links" aria-label="Dependency path explorer">
+            <h3>Starts after</h3>
+            {!edges.length && <p className="devops-none">No service waits for another one (depends_on).</p>}
+            <dl>{serviceEntries.filter(([, service]) => dependenciesOf(service).length).map(([name, service]) => <div key={name}>
+              <dt>{name}</dt>
+              <dd className="devops-chips">{dependenciesOf(service).map((to) => <button type="button" key={to} className={serviceNames.has(to) ? "" : "is-missing"} title={serviceNames.has(to) ? "Show " + to + " in the YAML" : to + " is not in this file"} onClick={() => chooseService(serviceNames.has(to) ? to : name)}>{to}</button>)}</dd>
+            </div>)}</dl>
+            <h3><label>Everything <select value={selected ? selectedService : ""} onChange={(event) => setSelectedService(event.target.value)} aria-label="Service to follow">{!selected && <option value="">…</option>}{serviceEntries.map(([name]) => <option key={name} value={name}>{name}</option>)}</select> needs and can reach</label></h3>
+            {selected && <dl>
+              <div><dt>Needs</dt><dd className="devops-chips">{needed.length ? needed.map((name) => <button type="button" key={name} className={serviceNames.has(name) ? "" : "is-missing"} onClick={() => { if (serviceNames.has(name)) chooseService(name); }}>{name}</button>) : <span>Nothing</span>}</dd></div>
+              <div><dt>Same network</dt><dd className="devops-chips">{networkReachability?.peers.length ? networkReachability.peers.map((peer) => <button type="button" key={peer.name} title={"Shared: " + peer.sharedNetworks.join(", ")} onClick={() => chooseService(peer.name)}>{peer.name}</button>) : <span>No other service</span>}</dd></div>
+            </dl>}
+            {dependencyTrace?.warnings.map((warning) => <p key={warning} className="devops-link-warning" role="status">{warning}</p>)}
+            {(volumes.length > 0 || networks.length > 0) && <><h3>Shared resources</h3><dl>
+              {networks.length > 0 && <div><dt>Networks</dt><dd className="devops-chips">{networks.map((name) => <button type="button" key={name} onClick={() => showInYaml(["networks", name])}>{name}</button>)}</dd></div>}
+              {volumes.length > 0 && <div><dt>Volumes</dt><dd className="devops-chips">{volumes.map((name) => <button type="button" key={name} onClick={() => showInYaml(["volumes", name])}>{name}</button>)}</dd></div>}
+            </dl></>}
+          </section>}
+          {workspaceTab === "conversion" && !parsed.error && <section className="devops-convert" aria-label="Kubernetes conversion preview">
+            <div className="devops-convert-head"><p>{conversion.manifests.length ? `${conversion.manifests.length} manifests. Nothing is deployed.` : "No service with an image to convert."}</p>
+              {conversion.manifests.length > 0 && <button type="button" onClick={downloadConversion}>Download Kubernetes YAML</button>}</div>
+            {conversion.error && <p className="devops-link-warning" role="alert">{conversion.error}</p>}
+            {conversion.warnings.length > 0 && <details><summary>{conversion.warnings.length} things to check by hand</summary><ul>{conversion.warnings.map((warning, index) => <li key={warning.service + warning.field + index}><strong>{warning.service}: {warning.field}</strong> {warning.message}</li>)}</ul></details>}
+            {conversion.manifests.length > 0 && <pre>{conversionYaml}</pre>}
+          </section>}
+          {workspaceTab === "validation" && composeDoc && <StudioFindings findings={diagnostics} nameOf={(path) => path.replace(/^services\./, "")} onOpen={(path) => { const at = path.split("."); if (at[0] === "services" && at.length > 1) chooseService(at.slice(1).join(".")); else showInYaml(at); }}>
+            {readiness && <p className="devops-score"><strong>Readiness {readiness.readinessScore}/100</strong> {readiness.readinessGrade}{readiness.startupOrder.length > 1 && <span>Start order: {readiness.startupOrder.join(" → ")}</span>}</p>}
+          </StudioFindings>}
         </aside>
       </div>
       {(error || notice) && <div className={error ? "docker-studio-message error" : "docker-studio-message"} role={error ? "alert" : "status"}>{error || notice}</div>}

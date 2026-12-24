@@ -19,7 +19,7 @@ export function kubernetesLinks(resources) {
     seen.add(key);
     links.push({ from, to, label, color, implied: label === "contains" });
   };
-  const workloads = resources.filter((resource) => ["Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "Pod", "Job", "CronJob"].includes(resource.kind));
+  const workloads = resources.filter((resource) => ["Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "ReplicationController", "Pod", "Job", "CronJob"].includes(resource.kind));
   const services = resources.filter((resource) => resource.kind === "Service");
   const ingressResources = resources.filter((resource) => resource.kind === "Ingress");
   services.forEach((service) => {
@@ -46,7 +46,7 @@ export function kubernetesLinks(resources) {
     // the default namespace; cluster-scoped resources are deliberately excluded.
     const clusterScopedKinds = new Set([
       "Namespace", "Node", "PersistentVolume", "StorageClass", "ClusterRole",
-      "ClusterRoleBinding", "CustomResourceDefinition",
+      "ClusterRoleBinding", "CustomResourceDefinition", "IngressClass", "PriorityClass",
     ]);
     resources.filter((resource) => resource.id !== namespace.id
       && !clusterScopedKinds.has(resource.kind)
@@ -123,6 +123,7 @@ export function kubernetesLinks(resources) {
       const account = resources.find((resource) => resource.kind === "ServiceAccount" && resource.name === podSpec.serviceAccountName && resource.namespace === workload.namespace);
       if (account) add(workload, account, "uses identity", "#b68bea");
     }
+    if (podSpec.priorityClassName) add(workload, resources.find((resource) => resource.kind === "PriorityClass" && resource.name === podSpec.priorityClassName), "priority", "#6e91c9");
     const hpa = resources.find((resource) => resource.kind === "HorizontalPodAutoscaler"
       && resource.namespace === workload.namespace
       && resource.manifest?.spec?.scaleTargetRef?.name === workload.name

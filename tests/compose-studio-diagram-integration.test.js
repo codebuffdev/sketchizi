@@ -15,8 +15,8 @@ test("Compose Studio tab navigation and diagram generator coexist", async () => 
     assert.ok(studio.includes('workspaceTab === "' + tab + '"'), tab + " view must be present");
   }
   assert.match(studio, /onCreateDiagram/);
-  assert.match(studio, /studio-workspace-tabs/);
-  assert.match(styles, /studio-tab-validation/);
+  assert.match(studio, /<StudioTabs label="Docker Studio views"/);
+  assert.match(styles, /docker-studio-resource-pane/);
   assert.match(app, /buildComposeScene\(composeDocument\)/);
   assert.match(scene, /planComposeDiagram\(composeDocument\)/);
   assert.match(scene, /layoutDiagram\(/);
@@ -32,5 +32,5 @@ test("Services 2.0 keeps editable image field and accessible compact inspector",
   assert.match(studio, /docker-studio-inspector-grid/);
   assert.match(studio, /onBlur=\{\(event\) => updateSelectedServiceImage\(event\.target\.value\)\}/);
   assert.match(studio, /aria-pressed=\{selectedService === name\}/);
-  assert.match(styles, /grid-template-columns:repeat\(auto-fit,minmax\(150px,1fr\)\)/);
+  assert.match(styles, /docker-studio-inspector-grid/);
 });

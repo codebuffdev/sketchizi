@@ -20,6 +20,9 @@ const NETWORK_COLORS = ["#0284c7", "#c026d3", "#ea580c", "#16a34a", "#4f46e5", "
 const iconUrl = ([color, art]) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="-4 -4 32 32"><rect x="-4" y="-4" width="32" height="32" rx="7" fill="${color}"/><g fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${art}</g></svg>`)}`;
 const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 
+/** The picture for a service: the product's logo when it is a known one, else what kind of service it is. */
+export const composeIcon = (name, service) => productIcon(service?.image)?.url || iconUrl(TYPES[composeServiceType(name, service)]);
+
 /** The one or two things worth knowing about a service. Environment variables are counted, never shown. */
 export function composeFacts(service) {
   const context = typeof service?.build === "string" ? service.build : service?.build?.context;

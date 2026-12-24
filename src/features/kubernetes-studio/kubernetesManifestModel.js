@@ -25,13 +25,14 @@ export const KUBERNETES_KIND_LABELS = Object.freeze({
   Role: "Role", ClusterRole: "ClusterRole", RoleBinding: "RoleBinding",
   ClusterRoleBinding: "ClusterRoleBinding", NetworkPolicy: "NetworkPolicy",
   HorizontalPodAutoscaler: "HorizontalPodAutoscaler", LimitRange: "LimitRange",
-  ResourceQuota: "ResourceQuota", EndpointSlice: "EndpointSlice",
+  ResourceQuota: "ResourceQuota", EndpointSlice: "EndpointSlice", ReplicationController: "ReplicationController",
+  PodDisruptionBudget: "PodDisruptionBudget", PriorityClass: "PriorityClass", IngressClass: "IngressClass",
 });
 
-export const WORKLOAD_KINDS = Object.freeze(["Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "Pod", "Job", "CronJob"]);
+export const WORKLOAD_KINDS = Object.freeze(["Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "ReplicationController", "Pod", "Job", "CronJob"]);
 export const CLUSTER_SCOPED_KINDS = Object.freeze([
   "Namespace", "Node", "PersistentVolume", "StorageClass", "ClusterRole",
-  "ClusterRoleBinding", "CustomResourceDefinition",
+  "ClusterRoleBinding", "CustomResourceDefinition", "IngressClass", "PriorityClass",
 ]);
 
 const KIND_PATTERN = /^[A-Za-z][A-Za-z0-9]*$/;
@@ -55,7 +56,7 @@ function failure(base, code, message) {
 const POD_SPEC_PATHS = {
   Pod: ["spec"],
   Deployment: ["spec", "template", "spec"], StatefulSet: ["spec", "template", "spec"],
-  DaemonSet: ["spec", "template", "spec"], ReplicaSet: ["spec", "template", "spec"],
+  DaemonSet: ["spec", "template", "spec"], ReplicaSet: ["spec", "template", "spec"], ReplicationController: ["spec", "template", "spec"],
   Job: ["spec", "template", "spec"],
   CronJob: ["spec", "jobTemplate", "spec", "template", "spec"],
 };
@@ -129,6 +130,7 @@ function buildResource(value, { kind, name, metadata }, ordinal, origin) {
   return {
     id: `${kind.toLowerCase()}-${namespace}-${name}-${ordinal}`,
     documentIndex: origin.documentIndex,
+    ...(origin.line != null ? { line: origin.line } : {}),
     ...(origin.listItemIndex != null ? { listItemIndex: origin.listItemIndex } : {}),
     kind, name, namespace,
     apiVersion: String(value.apiVersion || "unknown"),
@@ -143,6 +145,17 @@ export function normalizeKubernetesManifest(value, ordinal) {
   const normalized = normalizeResource(value, ordinal, {});
   if (!normalized.kind || !KIND_PATTERN.test(normalized.kind) || !normalized.name) return null;
   return buildResource(value, normalized, ordinal, { documentIndex: ordinal - 1 });
+}
+
+/**
+ * The YAML with one of its documents replaced. Everything around it stays as it was typed: the other documents, the
+ * lines with ---, and the comments before and after.
+ */
+export function replaceManifestDocument(yamlText, documentIndex, manifest) {
+  const range = parseAllDocuments(yamlText, { prettyErrors: true, uniqueKeys: true })[documentIndex]?.contents?.range;
+  if (!range) throw new Error("The original YAML document could not be located. Reopen the inspector and try again.");
+  const after = yamlText.slice(range[0], range[1]).match(/\s*$/)[0];
+  return yamlText.slice(0, range[0]) + stringify(manifest, { lineWidth: 0, aliasDuplicateObjects: false }).trimEnd() + after + yamlText.slice(range[1]);
 }
 
 const looksLikeCompose = (value) => isMapping(value) && !("kind" in value) && !("apiVersion" in value)
@@ -227,6 +240,17 @@ export function parseKubernetesManifests(yamlText, { locateServiceSelector = fal
     resources.push(resource);
   };
 
+  // The line each resource starts on (from 0), counted once from top to bottom.
+  let counted = 0;
+  let line = 0;
+  const lineOf = (node) => {
+    const start = node?.range?.[0];
+    if (!Number.isInteger(start) || start < counted) return null;
+    for (let at = text.indexOf("\n", counted); at >= 0 && at < start; at = text.indexOf("\n", at + 1)) line += 1;
+    counted = start;
+    return line;
+  };
+
   for (const [index, document] of documents.entries()) {
     const label = `Document ${index + 1}`;
     let value;
@@ -240,11 +264,11 @@ export function parseKubernetesManifests(yamlText, { locateServiceSelector = fal
     const listLike = isMapping(value) && typeof value.kind === "string" && /List$/.test(value.kind) && Array.isArray(value.items);
     if (listLike) {
       value.items.forEach((item, itemIndex) => {
-        accept(item, `${index + 1}.${itemIndex + 1}`, { documentIndex: index, listItemIndex: itemIndex }, `${label}, item ${itemIndex + 1} of ${value.kind}`);
+        accept(item, `${index + 1}.${itemIndex + 1}`, { documentIndex: index, listItemIndex: itemIndex, line: lineOf(document.contents?.get?.("items", true)?.items?.[itemIndex]) }, `${label}, item ${itemIndex + 1} of ${value.kind}`);
       });
       continue;
     }
-    accept(value, index + 1, { documentIndex: index }, label);
+    accept(value, index + 1, { documentIndex: index, line: lineOf(document.contents) }, label);
   }
 
   let parseError = "";
@@ -289,7 +313,7 @@ export function workloadPodLabels(resource) {
   const manifest = resource?.manifest || {};
   if (resource.kind === "Pod") return manifest.metadata?.labels;
   if (resource.kind === "CronJob") return manifest.spec?.jobTemplate?.spec?.template?.metadata?.labels;
-  return manifest.spec?.template?.metadata?.labels || manifest.spec?.selector?.matchLabels;
+  return manifest.spec?.template?.metadata?.labels || (resource.kind === "ReplicationController" ? manifest.spec?.selector : manifest.spec?.selector?.matchLabels);
 }
 
 export function workloadPodSpec(resource) {
