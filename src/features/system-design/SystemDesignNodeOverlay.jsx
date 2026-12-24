@@ -107,7 +107,8 @@ export default function SystemDesignNodeOverlay({ graph, simulation, mode, snaps
         setHoverId((current) => (current === (hit?.id || null) ? current : hit?.id || null));
       });
     };
-    const onLeave = () => setHoverId(null);
+    // Going onto a port leaves the canvas too, but not the card: hiding the ports then would let the click fall through.
+    const onLeave = (event) => { if (!event.relatedTarget?.closest?.(".sd-port")) setHoverId(null); };
     const onDouble = (event) => {
       if (!canEdit) return;
       const hit = nodeAt(nodesRef.current, toScene(event.clientX, event.clientY), null, 0, { includeSections: true });

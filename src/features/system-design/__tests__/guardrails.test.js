@@ -110,3 +110,7 @@ test("connector UX has pointer-captured ports, whole-card snapping, click-to-con
   assert.match(css, /\.sd-node \{ min-width: 204px; min-height: 88px/);
   assert.match(css, /\.sd-node-foot \.sd-status \{ flex-shrink: 0; white-space: nowrap; \}/);
 });
+
+test("moving from a card onto its port keeps the ports, so a click on one does not fall through to the canvas", () => {
+  assert.match(read(path.join(dir, "SystemDesignNodeOverlay.jsx")), /onLeave = \(event\) => \{ if \(!event\.relatedTarget\?\.closest\?\.\("\.sd-port"\)\) setHoverId\(null\); \}/);
+});
