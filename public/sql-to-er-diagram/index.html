@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SQL to ER Diagram, Free and Online | Sketchizi</title>
+<meta name="description" content="Paste CREATE TABLE statements and get an ER diagram with tables, keys and relationships. Works with PostgreSQL, MySQL, SQLite and SQL Server. Free, no account needed.">
+<link rel="canonical" href="https://sketchizi.pages.dev/sql-to-er-diagram/">
+<link rel="icon" href="/favicon.ico?v=gold-s-4" sizes="any">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Sketchizi">
+<meta property="og:title" content="SQL to ER Diagram, Free and Online | Sketchizi">
+<meta property="og:description" content="Paste CREATE TABLE statements and get an ER diagram with tables, keys and relationships. Works with PostgreSQL, MySQL, SQLite and SQL Server. Free, no account needed.">
+<meta property="og:url" content="https://sketchizi.pages.dev/sql-to-er-diagram/">
+<meta property="og:image" content="https://sketchizi.pages.dev/guide-images/sketchizi-share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A diagram on the Sketchizi canvas">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="SQL to ER Diagram, Free and Online | Sketchizi">
+<meta name="twitter:description" content="Paste CREATE TABLE statements and get an ER diagram with tables, keys and relationships. Works with PostgreSQL, MySQL, SQLite and SQL Server. Free, no account needed.">
+<meta name="twitter:image" content="https://sketchizi.pages.dev/guide-images/sketchizi-share.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"SQL to ER diagram","url":"https://sketchizi.pages.dev/sql-to-er-diagram/","isPartOf":{"@type":"WebSite","name":"Sketchizi","url":"https://sketchizi.pages.dev/"}}</script>
+<style>
+:root{color-scheme:light dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:#0b1020;color:#eef2ff}*{box-sizing:border-box}body{margin:0;line-height:1.7}.wrap{width:min(960px,calc(100% - 40px));margin:auto}header{border-bottom:1px solid #29334a;padding:18px 0}header .wrap{display:flex;align-items:center;justify-content:space-between;gap:20px}a{color:#a5b4fc}header a{font-weight:650;text-decoration:none;color:#fff}.hero{padding:76px 0 54px}.eyebrow{color:#a5b4fc;font-size:.8rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}h1{font-size:clamp(2.4rem,6vw,4.3rem);line-height:1.08;letter-spacing:-.04em;margin:14px 0 20px}h2{font-size:1.5rem;line-height:1.25;margin:0 0 12px}h3{font-size:1.08rem;line-height:1.3;margin:0 0 6px}.lead{font-size:1.2rem;color:#cbd5e1;max-width:760px}.cta{display:inline-block;margin-top:18px;background:#818cf8;color:#10142a;padding:12px 20px;border-radius:10px;font-weight:750;text-decoration:none}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px;margin:24px 0 42px}section{background:#141c30;border:1px solid #29334a;border-radius:14px;padding:24px;margin:18px 0}section p{color:#cbd5e1;margin:0 0 12px}section p:last-child{margin-bottom:0}ul,ol{color:#cbd5e1;padding-left:1.35rem;margin:12px 0 0}li{padding-left:4px;margin:7px 0}.symbol{font-weight:700;color:#eef2ff}.example{border-left:3px solid #818cf8;padding:4px 0 4px 18px;margin:16px 0;color:#cbd5e1}.faq h3{margin-top:20px}.faq h3:first-child{margin-top:0}footer{border-top:1px solid #29334a;padding:30px 0 50px;color:#aab5c8}footer nav{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px}@media(prefers-reduced-motion:no-preference){a{transition:opacity .15s}a:hover{opacity:.8}}img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid #29334a;margin:18px 0}figcaption{color:#aab5c8;font-size:.92rem}figure{margin:0 0 30px}.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;color:#cbd5e1}th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid #29334a}th{color:#eef2ff}
+pre{overflow-x:auto;background:#0b1020;border:1px solid #29334a;border-radius:10px;padding:16px;color:#dbeafe;font-size:.9rem;line-height:1.55}:not(pre)>code{color:#dbeafe;overflow-wrap:anywhere}</style>
+</head>
+<body>
+<header><div class="wrap"><a href="/">Sketchizi</a><a href="/?editor=1">Open the editor ↗</a></div></header>
+<main class="wrap">
+<div class="hero">
+  <div class="eyebrow">Free online ER diagram tool</div>
+  <h1>Turn SQL into an ER diagram</h1>
+  <p class="lead">Paste your <code>CREATE TABLE</code> statements and get a diagram of the tables, their columns and how they are linked. It works with PostgreSQL, MySQL, SQLite and SQL Server, and every table on the canvas can be moved and edited.</p>
+  <a class="cta" href="/?editor=1&amp;studio=sql">Open the SQL studio, no account needed</a>
+</div>
+<figure><img src="/guide-images/sql-er-diagram.webp" width="1400" height="782" alt="ER diagram of an online shop with customers, addresses, orders, products and payments, made from SQL"><figcaption>The example the studio opens with: a small shop with 7 tables and 8 links.</figcaption></figure>
+<section>
+  <h2>How to make an ER diagram from SQL</h2>
+  <ol>
+    <li><strong>Get your schema as SQL.</strong> A migration file or a schema dump both work. The commands for each database are below.</li>
+    <li><strong>Paste it into the <a href="/?editor=1&amp;studio=sql">SQL studio</a></strong>, or import the <code>.sql</code> file. The tables and links it found are listed beside the text.</li>
+    <li><strong>Look at the checks.</strong> The studio points out problems such as a table without a primary key.</li>
+    <li><strong>Create the diagram.</strong> It opens in a tab of its own, already laid out, or goes onto a canvas you are working on.</li>
+    <li><strong>Make it yours.</strong> Move tables, add notes and arrows, then export it as PNG or SVG.</li>
+  </ol>
+</section>
+<section>
+  <h2>Export only the schema of your database</h2>
+  <p>You need the structure, not the rows. These commands leave the data out:</p>
+  <pre><code># PostgreSQL
+pg_dump --schema-only mydb &gt; schema.sql
+
+# MySQL and MariaDB
+mysqldump --no-data mydb &gt; schema.sql
+
+# SQLite
+sqlite3 mydb.db .schema &gt; schema.sql</code></pre>
+  <p>In SQL Server Management Studio, right-click the database and choose Tasks, then Generate Scripts.</p>
+</section>
+<section>
+  <h2>A small example</h2>
+  <p>An author has many books, and a book can have many tags:</p>
+  <pre><code id="example">CREATE TABLE authors (
+  id   INT PRIMARY KEY,
+  name VARCHAR(120) NOT NULL
+);
+
+CREATE TABLE books (
+  id        INT PRIMARY KEY,
+  author_id INT NOT NULL REFERENCES authors (id),
+  title     VARCHAR(200) NOT NULL
+);
+
+CREATE TABLE tags (
+  id   INT PRIMARY KEY,
+  name VARCHAR(40) NOT NULL UNIQUE
+);
+
+CREATE TABLE book_tags (
+  book_id INT REFERENCES books (id),
+  tag_id  INT REFERENCES tags (id),
+  PRIMARY KEY (book_id, tag_id)
+);</code></pre>
+  <p>The diagram shows four tables and three links. <code>books</code> points to <code>authors</code>, which is a one-to-many relationship. <code>book_tags</code> connects <code>books</code> and <code>tags</code>, which makes a many-to-many relationship, so it is marked as a connecting table.</p>
+</section>
+<section>
+  <h2>How to read the diagram</h2>
+  <ul>
+    <li><strong>PK</strong> marks the primary key, the column that identifies a row.</li>
+    <li><strong>FK</strong> marks a foreign key, a column that points to a row in another table.</li>
+    <li><strong>A three-pronged end</strong>, also called a crow's foot, means many rows.</li>
+    <li><strong>A single bar</strong> means one row.</li>
+    <li><strong>A dashed line</strong> means the link may be empty, because the foreign key allows <code>NULL</code>.</li>
+  </ul>
+</section>
+<figure><img src="/guide-images/sql-er-diagram-walkthrough.webp" width="1400" height="782" loading="lazy" alt="The orders table and the tables linked to it lit up, with a sentence that explains them"><figcaption>One step of the walkthrough.</figcaption></figure>
+<section>
+  <h2>Let it explain the schema</h2>
+  <p>Press <strong>Walk me through it</strong> above the diagram. It lights up one table at a time and says in plain sentences what belongs to it, for example which rows are deleted along with it. That helps when you join a project, or explain a database to somebody else.</p>
+</section>
+<section>
+  <h2>What the studio checks</h2>
+  <ul>
+    <li>Tables without a primary key</li>
+    <li>Foreign keys that point to a table or column that is not there, or to a column that is not unique</li>
+    <li>Foreign keys whose type does not match the column they point to</li>
+    <li>Foreign keys without an index</li>
+    <li>Money kept in a column type that rounds</li>
+  </ul>
+</section>
+<section class="faq">
+  <h2>Questions</h2>
+  <h3>Is it free?</h3>
+  <p>Yes. You can paste SQL, create the diagram and export it without an account. Signing in is only needed to save drawings to the cloud.</p>
+  <h3>Does my SQL leave my computer?</h3>
+  <p>The SQL is read in your browser, not on a server. Your database is never contacted. If you sign in and save the diagram to the cloud, the drawing is stored there.</p>
+  <h3>Can it connect to my database?</h3>
+  <p>No. It works from SQL text only, so you never enter a password.</p>
+  <h3>Why are there no lines between my tables?</h3>
+  <p>The lines come from foreign keys. If the SQL has no <code>REFERENCES</code> or <code>FOREIGN KEY</code>, the tables are drawn without links. You can add arrows by hand.</p>
+  <h3>Does the diagram change when I edit the SQL?</h3>
+  <p>Not by itself. Create it again after a change to the SQL.</p>
+</section>
+<section>
+  <h2>More diagrams from files you already have</h2>
+  <p>Sketchizi also draws a <a href="/docker-compose-visualizer/">Docker Compose file</a> and a <a href="/kubernetes-visualizer/">Kubernetes manifest</a>. For class and sequence diagrams see the <a href="/uml-diagram-maker/">UML diagram maker</a>.</p>
+  <a class="cta" href="/?editor=1&amp;studio=sql">Turn your SQL into a diagram</a>
+</section>
+</main>
+<footer><div class="wrap">© Sketchizi · Online diagramming workspace<nav><a href="/">Home</a><a href="/online-whiteboard/">Online whiteboard</a><a href="/excalidraw-alternative/">Excalidraw alternative</a><a href="/flowchart-maker/">Flowchart maker</a><a href="/uml-diagram-maker/">UML diagram maker</a><a href="/architecture-diagrams/">Architecture diagrams</a><a href="/kubernetes-visualizer/">Kubernetes visualizer</a><a href="/docker-compose-visualizer/">Docker Compose visualizer</a><a href="/resources/">Diagramming guides</a><a href="/sql-to-er-diagram/">SQL to ER diagram</a></nav></div></footer>
+</body>
+</html>

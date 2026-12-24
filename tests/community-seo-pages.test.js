@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { readFileSync } from "node:fs";
 import { getCommunitySeo, isPrivateCommunityRoute, normalizeCommunityRoute } from "../src/features/community/communitySeo.js";
+import { parseSqlSchema } from "../src/features/sql-studio/sqlSchema.js";
 import { applyCommunityMetadata, generateCommunitySeoPages } from "../scripts/generate-community-seo-pages.mjs";
 
 const entryHtml = [
@@ -127,7 +128,7 @@ test("community pages do not inherit the homepage-only noscript summary", () => 
 });
 
 test("static content pages keep their metadata and reference an existing absolute og:image", () => {
-  for (const dir of ["resources", "excalidraw-alternative", "online-whiteboard", "flowchart-maker", "uml-diagram-maker", "architecture-diagrams", "kubernetes-visualizer", "docker-compose-visualizer"]) {
+  for (const dir of ["resources", "excalidraw-alternative", "online-whiteboard", "flowchart-maker", "uml-diagram-maker", "architecture-diagrams", "kubernetes-visualizer", "docker-compose-visualizer", "sql-to-er-diagram"]) {
     const html = readProject(`../public/${dir}/index.html`);
     assert.match(html, /<title>[^<]+<\/title>/, dir);
     assert.match(html, new RegExp(`rel="canonical" href="https://sketchizi\\.pages\\.dev/${dir}/"`), dir);
@@ -163,4 +164,14 @@ test("every page in the sitemap that is a file exists, and links between the gui
 
 test("the homepage keeps the tag that proves the site's ownership to Google", () => {
   assert.match(readProject("../index.html").split("</head>")[0], /<meta name="google-site-verification" content="[\w-]{43}" \/>/);
+});
+
+test("the SQL page is in the sitemap and the hub, opens the studio, and its example draws what it says", () => {
+  const html = readProject("../public/sql-to-er-diagram/index.html");
+  assert.match(readProject("../public/sitemap.xml"), /pages\.dev\/sql-to-er-diagram\/</);
+  assert.match(readProject("../public/resources/index.html"), /class="item" href="\/sql-to-er-diagram\/"/);
+  assert.match(html, /href="\/\?editor=1&amp;studio=sql"/);
+  for (const [, src] of html.matchAll(/<img src="([^"]+)"/g)) assert.ok(readFileSync(new URL(`../public${src}`, import.meta.url)).length > 0, src);
+  const schema = parseSqlSchema(html.match(/<code id="example">([^<]+)<\/code>/)[1]);
+  assert.deepEqual([schema.tables.length, schema.links.filter((link) => link.to).length, schema.errors.length], [4, 3, 0]);
 });
