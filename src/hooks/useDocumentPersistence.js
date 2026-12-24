@@ -305,6 +305,7 @@ export function useDocumentPersistence({
   }, [apiRef, canvasTabsRef]);
   const saveThinkingBoardToCloud = useCallback((tabId, board) => saveTabContentToCloud(tabId, board, { thinkingBoard: board }, "Thinking Board"), [saveTabContentToCloud]);
   const saveMarkdownDocToCloud = useCallback((tabId, markdownDoc) => saveTabContentToCloud(tabId, markdownDoc, { markdownDoc }, "Markdown document"), [saveTabContentToCloud]);
+  const saveNetworkLabToCloud = useCallback((tabId, networkLab) => saveTabContentToCloud(tabId, networkLab, { networkLab }, "network"), [saveTabContentToCloud]);
 
   const queueSketchSave = useCallback((elements, appState) => {
     if (!cloudSessionRef.current.active || cloudDetachedRef.current) {
@@ -554,11 +555,15 @@ export function useDocumentPersistence({
       saveMarkdownDocToCloud(activeTabNow.id, activeTabNow.markdownDoc);
       return;
     }
+    if (activeTabNow && (activeTabNow.type === "network" || activeTabNow.mode === "network")) {
+      saveNetworkLabToCloud(activeTabNow.id, activeTabNow.networkLab);
+      return;
+    }
     cloudManualSaveRequestedRef.current = true;
     cloudFlushImmediatelyRef.current = true;
     queueSketchSave(api.getSceneElements?.() || [], api.getAppState?.() || {});
     cloudFlushImmediatelyRef.current = false;
-  }, [apiRef, cloudDiagramId, queueSketchSave, saveThinkingBoardToCloud, saveMarkdownDocToCloud]);
+  }, [apiRef, cloudDiagramId, queueSketchSave, saveThinkingBoardToCloud, saveMarkdownDocToCloud, saveNetworkLabToCloud]);
 
   retryCloudSaveRef.current = () => {
     const api = apiRef.current;
@@ -570,6 +575,10 @@ export function useDocumentPersistence({
     }
     if (retryTab && (retryTab.type === "markdown" || retryTab.mode === "markdown")) {
       saveMarkdownDocToCloud(retryTab.id, retryTab.markdownDoc);
+      return;
+    }
+    if (retryTab && (retryTab.type === "network" || retryTab.mode === "network")) {
+      saveNetworkLabToCloud(retryTab.id, retryTab.networkLab);
       return;
     }
     cloudFlushImmediatelyRef.current = true;
@@ -874,6 +883,7 @@ export function useDocumentPersistence({
     queueSketchSave,
     saveThinkingBoardToCloud,
     saveMarkdownDocToCloud,
+    saveNetworkLabToCloud,
     saveCloudDiagramNow,
     navigateToChapter,
     fileManagerBridgeRef,

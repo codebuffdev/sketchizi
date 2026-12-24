@@ -128,12 +128,12 @@ test("the Saved Files panel opens on the files used last and can create every ki
   const list = (source, name) => source.match(new RegExp(`${name} = Object\\.freeze\\(([\\s\\S]*?)\\);`))[1];
   const labels = list(await read("src/features/workspace/filePreview.js"), "FILE_KIND_LABELS").match(/\w+(?=\]?: ")/g);
   const kinds = list(await read("src/features/workspace/newFileDocument.js"), "NEW_FILE_KINDS").match(/\w+/g);
-  const plain = { SYSTEM_DESIGN_TAB_MODE: "system-design", STORYBOARD_TAB_MODE: "frames", THINKING_TAB_MODE: "thinking", MARKDOWN_TAB_MODE: "markdown" };
+  const plain = { SYSTEM_DESIGN_TAB_MODE: "system-design", STORYBOARD_TAB_MODE: "frames", THINKING_TAB_MODE: "thinking", MARKDOWN_TAB_MODE: "markdown", NETWORK_TAB_MODE: "network" };
   assert.match(popover, /useState\(RECENT\)/);
   assert.match(popover, /recentFiles\(projects, chaptersByProject, RECENT_COUNT\)/);
   // The panel offers the kinds by their labels: they must be the ones a new file can be.
   assert.match(popover, /Object\.entries\(FILE_KIND_LABELS\)/);
-  assert.equal(kinds.length, 6);
+  assert.equal(kinds.length, 7);
   assert.deepEqual(labels.map((kind) => plain[kind] || kind).sort(), kinds.map((kind) => plain[kind] || kind).sort());
   assert.match(popover, /onCreateChapter\?\.\(project, name, newKind\)/);
   assert.match(tabs, /document: newFileDocument\(kind, chapterName\)/);

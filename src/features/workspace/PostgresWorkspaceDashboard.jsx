@@ -103,6 +103,21 @@ function MiniBoard({ board }) {
   );
 }
 
+/** A network: its machines and cables. */
+function MiniNetwork({ lab }) {
+  const devices = (Array.isArray(lab?.devices) ? lab.devices : []).filter((device) => Number.isFinite(device?.x) && Number.isFinite(device?.y)).slice(0, 80);
+  if (!devices.length) return <span className="pgw-thumb-note">Empty</span>;
+  const spots = new Map(devices.map((device) => [device.id, device]));
+  const x = Math.min(...devices.map((device) => device.x)) - 30, y = Math.min(...devices.map((device) => device.y)) - 30;
+  const width = Math.max(420, Math.max(...devices.map((device) => device.x)) + 154 - x), height = Math.max(240, Math.max(...devices.map((device) => device.y)) + 112 - y);
+  return (
+    <svg className="pgw-thumb-svg" viewBox={`${x} ${y} ${width} ${height}`} aria-hidden="true">
+      {(Array.isArray(lab.links) ? lab.links : []).map((link) => { const a = spots.get(link?.a?.device), b = spots.get(link?.b?.device); return a && b ? <line key={link.id} x1={a.x + 62} y1={a.y + 41} x2={b.x + 62} y2={b.y + 41} stroke="#059669" strokeWidth="4" /> : null; })}
+      {devices.map((device) => <g key={device.id}><rect x={device.x} y={device.y} width="124" height="82" rx="14" fill="var(--pgw-surface, #fff)" stroke="#059669" strokeWidth="3" /><text x={device.x + 62} y={device.y + 48} fontSize="20" textAnchor="middle" fill="currentColor">{String(device.name || "").slice(0, 11)}</text></g>)}
+    </svg>
+  );
+}
+
 /** What is inside a file, drawn once its card scrolls into view. */
 function FilePicture({ file, dark }) {
   const ref = useRef(null);
@@ -120,6 +135,7 @@ function FilePicture({ file, dark }) {
   if (preview?.failed) picture = <span className="pgw-thumb-note">No preview</span>;
   else if (preview?.text !== null && preview?.text !== undefined) picture = <MiniPage text={preview.text} />;
   else if (preview?.kind === "thinking") picture = <MiniBoard board={preview.board} />;
+  else if (preview?.kind === "network") picture = <MiniNetwork lab={preview.lab} />;
   else if (preview) picture = preview.url ? <img className="pgw-thumb-img" src={preview.url} alt="" draggable={false} /> : <span className="pgw-thumb-note">Empty</span>;
   return <span ref={ref} className={`pgw-picture${preview ? "" : " is-loading"}`}>{picture}</span>;
 }

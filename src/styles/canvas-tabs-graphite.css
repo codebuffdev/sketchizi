@@ -365,6 +365,7 @@
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--infinity { --co: 167 139 250; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--pages { --co: 56 189 248; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--system-design { --co: 16 185 129; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--network { --co: 96 165 250; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--frames { --co: 236 72 153; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--thinking { --co: 45 212 191; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--markdown { --co: 249 115 22; }
@@ -377,6 +378,7 @@
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--infinity { --co: 109 40 217; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--pages { --co: 2 132 199; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--system-design { --co: 5 150 105; }
+.app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--network { --co: 29 78 216; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--frames { --co: 190 24 93; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--thinking { --co: 13 148 136; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--markdown { --co: 194 65 12; }
@@ -515,6 +517,7 @@
 .canvas-tab-icon--canvas { --ti: 167 139 250; }
 .canvas-tab-icon--pages { --ti: 56 189 248; }
 .canvas-tab-icon--system-design { --ti: 16 185 129; }
+.canvas-tab-icon--network { --ti: 96 165 250; }
 .canvas-tab-icon--frames { --ti: 236 72 153; }
 .canvas-tab-icon--thinking { --ti: 45 212 191; }
 .canvas-tab-icon--markdown { --ti: 249 115 22; }
@@ -525,6 +528,8 @@
 .app.theme-light .canvas-tab-icon--pages { --ti: 2 132 199; }
 .workspace-popover:not(.is-dark) .canvas-tab-icon--system-design,
 .app.theme-light .canvas-tab-icon--system-design { --ti: 5 150 105; }
+.workspace-popover:not(.is-dark) .canvas-tab-icon--network,
+.app.theme-light .canvas-tab-icon--network { --ti: 29 78 216; }
 .workspace-popover:not(.is-dark) .canvas-tab-icon--frames,
 .app.theme-light .canvas-tab-icon--frames { --ti: 190 24 93; }
 .workspace-popover:not(.is-dark) .canvas-tab-icon--thinking,

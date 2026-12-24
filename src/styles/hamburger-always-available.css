@@ -18,6 +18,8 @@
   visibility: hidden;
   pointer-events: none;
 }
+/* On phones the hidden canvas keeps an undo row at the bottom left, which would show through the tab on top. */
+.app .desktop-canvas-view-hidden .excalidraw .mobile-shape-actions { display: none !important; }
 .app.native-menu-open .desktop-canvas-view-hidden .excalidraw .dropdown-menu {
   visibility: visible;
   pointer-events: auto;

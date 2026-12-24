@@ -33,7 +33,7 @@ export function hasMountableCanvas({ tabs = [], activeCanvasId = "" } = {}) {
 }
 
 
-const DEFAULT_UNTITLED_NAMES = /^(?:untitled(?: page| canvas| drawing| board)?|page [0-9]+|canvas [0-9]+|storyboard [0-9]+|markdown(?: [0-9]+)?|thinking board(?: [0-9]+)?)$/i;
+const DEFAULT_UNTITLED_NAMES = /^(?:untitled(?: page| canvas| drawing| board)?|page [0-9]+|canvas [0-9]+|storyboard [0-9]+|markdown(?: [0-9]+)?|thinking board(?: [0-9]+)?|network(?: [0-9]+)?)$/i;
 
 /** A Markdown tab still holding nothing but the starter text (or nothing at all). */
 function isUntouchedMarkdown(tab) {
@@ -66,6 +66,7 @@ export function isPristineCanvas({ tab, snapshot, elements, dirty = false } = {}
   if (tab?.notionLive) return false;
   if ((tab?.type === "markdown" || tab?.mode === "markdown") && !isUntouchedMarkdown(tab)) return false;
   if ((tab?.type === "thinking" || tab?.mode === "thinking") && !isEmptyThinkingBoard(tab.thinkingBoard)) return false;
+  if ((tab?.type === "network" || tab?.mode === "network") && tab.networkLab?.devices?.length) return false;
 
   const live = scene.filter((element) => element && !element.isDeleted);
   const authored = live.filter((element) => {

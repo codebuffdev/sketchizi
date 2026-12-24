@@ -10,6 +10,7 @@ const ICON_PATHS = {
   Frame: "M8 4v16M16 4v16M4 8h16M4 16h16",
   Markdown: "M7 3h8l4 4v14H7zM15 3v4h4M10 12h6M10 16h6",
   "Thinking board": "M12 3a6 6 0 0 0-3.5 10.9V17h7v-3.1A6 6 0 0 0 12 3zM9.5 20h5",
+  Network: "M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4",
   Todo: "M5 12l4 4 10-10",
   Card: "M5 5h14v14H5zM5 10h14",
   Heading: "M6 5v14M18 5v14M6 12h12",

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { getPages } from "../pages/pageModel.js";
 import { hasSystemDesignContent } from "../system-design/sceneModel.js";
-import { MARKDOWN_TAB_MODE, STORYBOARD_TAB_MODE, SYSTEM_DESIGN_TAB_MODE, THINKING_TAB_MODE, readMarkdownText, resolveCloudTabMode, tabPatchForMode } from "./cloudTabMode.js";
+import { MARKDOWN_TAB_MODE, NETWORK_TAB_MODE, STORYBOARD_TAB_MODE, SYSTEM_DESIGN_TAB_MODE, THINKING_TAB_MODE, readMarkdownText, resolveCloudTabMode, tabPatchForMode } from "./cloudTabMode.js";
 import { computeDocumentBytes, loadFullDocument, writeSizeCache } from "./diagramSize.js";
 import { workspaceClient } from "./workspaceClient.js";
 
@@ -12,7 +12,7 @@ const PREVIEW_HEIGHT = 400;
 const MAX_REMEMBERED = 160;
 
 export const FILE_KIND_LABELS = Object.freeze({
-  canvas: "Canvas", pages: "Pages", [SYSTEM_DESIGN_TAB_MODE]: "System design", frames: "Storyboard", thinking: "Thinking board", markdown: "Markdown page",
+  canvas: "Canvas", pages: "Pages", [SYSTEM_DESIGN_TAB_MODE]: "System design", network: "Network", frames: "Storyboard", thinking: "Thinking board", markdown: "Markdown page",
 });
 
 /** One of FILE_KIND_LABELS: what the file opens as. "" while the document is not known. */
@@ -106,6 +106,7 @@ async function makePreview(file, dark) {
   const preview = { kind, url: "", text: null, board: null };
   if (kind === MARKDOWN_TAB_MODE) preview.text = readMarkdownText(document);
   else if (kind === THINKING_TAB_MODE) preview.board = tabPatchForMode(kind, document).thinkingBoard || null;
+  else if (kind === NETWORK_TAB_MODE) preview.lab = tabPatchForMode(kind, document).networkLab || null;
   else preview.url = await drawCanvas(document, dark);
   remember(key, preview);
   return preview;

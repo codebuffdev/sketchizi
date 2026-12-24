@@ -1,5 +1,5 @@
 import { getCachedFileSync, putCachedFiles } from "./binaryFileCache.js";
-import { withTabModeExtension, isThinkingTab, isMarkdownTab } from "./cloudTabMode.js";
+import { withTabModeExtension, isThinkingTab, isMarkdownTab, isNetworkTab } from "./cloudTabMode.js";
 const EMPTY_CANVAS_MESSAGE = "This canvas is empty. Add at least one element before saving to Saved Files.";
 
 // Excalidraw appState contains runtime-only values (for example, collaborators
@@ -57,8 +57,8 @@ export function createCloudDocument({
     : (api.getSceneElements?.() || []);
   const liveElements = sourceElements.filter((element) => element && !element.isDeleted);
 
-  // A Thinking Board keeps its content on the tab, so an empty Excalidraw scene is expected, not an error.
-  if (isThinkingTab(tab) || isMarkdownTab(tab)) allowEmpty = true;
+  // A Thinking Board, Markdown or Network tab keeps its content on the tab, so an empty Excalidraw scene is expected, not an error.
+  if (isThinkingTab(tab) || isMarkdownTab(tab) || isNetworkTab(tab)) allowEmpty = true;
 
   if (!allowEmpty && liveElements.length === 0) {
     throw new Error(EMPTY_CANVAS_MESSAGE);

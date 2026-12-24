@@ -1,0 +1,87 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { applyPlan, planTargets, shorterRoutes } from "../src/features/network-lab/applyPlan.js";
+import { exampleLab } from "../src/features/network-lab/networkExample.js";
+import { patchConfig, readLab } from "../src/features/network-lab/networkModel.js";
+import { findProblems, mainAddress, ping } from "../src/features/network-lab/networkSim.js";
+import { createLab, describeLab, setLabDescriber } from "../src/features/network-lab/newLab.js";
+import { labInWords } from "../src/features/network-lab/networkWords.js";
+import { resolveCloudTabMode, tabPatchForMode, withTabModeExtension } from "../src/features/workspace/cloudTabMode.js";
+import { isPristineCanvas } from "../src/features/workspace/tabClose.js";
+import { buildAiContext } from "../src/features/ai/workspaceContextBuilder.js";
+import { buildTabNotionContent } from "../src/features/notion/notionTabContent.js";
+
+const by = (lab, name) => lab.devices.find((device) => device.name === name);
+const choice = (lab, label, network, prefix) => { const { device, port } = planTargets(lab).find((target) => target.label === label); return { device, port, network, prefix }; };
+const everyoneReachesEveryone = (lab) => {
+  const hosts = lab.devices.filter((device) => ["pc", "server"].includes(device.kind));
+  for (const from of hosts) for (const to of hosts) if (from !== to) assert.equal(ping(lab, from.id, mainAddress(to)).ok, true, `${from.name} to ${to.name}`);
+};
+
+test("planned networks go onto the routers and everything that named the old addresses follows", () => {
+  const lab = exampleLab();
+  assert.ok(planTargets(lab).some((target) => target.label === "R1 Gi0/0.10" && target.now === "192.168.10.0/24"));
+  const done = applyPlan(lab, [choice(lab, "R1 Gi0/0.10", "172.16.0.0", 25), choice(lab, "R1 Gi0/0.20", "172.16.0.128", 26), choice(lab, "R2 Gi0/0", "172.16.0.192", 27), choice(lab, "R1 Gi0/1", "172.16.0.224", 30)]);
+  assert.equal(done.error, undefined);
+  everyoneReachesEveryone(done.lab);
+  assert.equal(findProblems(done.lab).filter((problem) => problem.level !== "setup").length, 0);
+  assert.match(mainAddress(by(done.lab, "Sales-PC")), /^172\.16\.0\./, "the machine on DHCP got a new address from the moved pool");
+  assert.equal(mainAddress(by(lab, "Dev-PC")), "192.168.20.10", "the network itself is only changed when the result is used");
+  assert.ok(done.changes.some((change) => change.includes("Dev-PC")));
+});
+
+test("a plan that cannot work is refused", () => {
+  const lab = exampleLab();
+  assert.match(applyPlan(lab, []).error, /Choose/);
+  assert.match(applyPlan(lab, [choice(lab, "R1 Gi0/0.20", "172.16.0.0", 30)]).error, /room for 2 addresses/);
+  assert.match(applyPlan(lab, [choice(lab, "R1 Gi0/1", "172.16.0.0", 30), choice(lab, "R2 Gi0/1", "172.16.0.4", 30)]).error, /both ends|same network/);
+  assert.match(applyPlan(lab, [choice(lab, "R1 Gi0/1", "192.168.10.0", 30)]).error, /overlap/);
+});
+
+test("a network is stored with its tab, on this device and in the cloud", () => {
+  const networkLab = exampleLab("Office");
+  const extensions = withTabModeExtension({}, { type: "network", networkLab });
+  const document = JSON.parse(JSON.stringify({ elements: [], extensions }));
+  assert.equal(resolveCloudTabMode(document), "network");
+  assert.deepEqual(readLab(tabPatchForMode("network", document).networkLab), readLab(networkLab));
+  assert.equal(isPristineCanvas({ tab: { type: "network", networkLab: createLab() } }), true);
+  assert.equal(isPristineCanvas({ tab: { type: "network", networkLab } }), false);
+});
+
+test("AI Ask and Notion get the network in words", () => {
+  const lab = exampleLab();
+  assert.deepEqual(describeLab(lab), { devices: [], cables: [] });
+  setLabDescriber(labInWords);
+  const context = buildAiContext({ mode: "network", network: describeLab(lab) });
+  assert.equal(context.elementCount > lab.devices.length + lab.links.length, true);
+  assert.match(JSON.stringify(context), /ip route 0\.0\.0\.0/);
+  const { markdown } = buildTabNotionContent({ networkLab: lab }, "network");
+  assert.match(markdown, /## R1\n\nRouter\n\n```\nhostname R1/);
+  assert.match(markdown, /- R1 Gi0\/0 – SW1 Gi0\/1/);
+  setLabDescriber(null);
+});
+
+test("the tab loads with its first use and its content is saved like that of the other content tabs", () => {
+  const read = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
+  const app = read("App.jsx"), hook = read("hooks/useWorkspaceTabs.js");
+  assert.match(app, /const NetworkTab = lazy\(\(\) => import\(/);
+  assert.match(app, /saveNetworkLabToCloud\(networkSaveTabId, networkLabForSave\)/);
+  assert.match(hook, /isNetworkTab \? `Network \$\{nextNetworkNumber\}`/);
+  for (const path of ["App.jsx", "hooks/useWorkspaceTabs.js", "features/workspace/tabClose.js", "features/workspace/newFileDocument.js", "features/ai/workspaceContextBuilder.js", "features/notion/notionTabContent.js"]) assert.doesNotMatch(read(path), /^import .*network-lab\/(?!newLab)/m, `${path} pulls the simulator into the first load`);
+  const tab = read("features/network-lab/NetworkTab.jsx");
+  assert.match(tab, /useFlushOnLeave\(flush\)/);
+});
+
+test("several routes the same way are joined, and nothing else is", () => {
+  const start = exampleLab(), id = by(start, "R1").id, route = (net, prefix, via) => ({ net, prefix, via });
+  const lab = patchConfig(start, id, { routes: [route("10.1.0.0", 24, "10.0.0.2"), route("10.1.1.0", 24, "10.0.0.2"), route("10.1.2.0", 24, "203.0.113.1"), route("0.0.0.0", 0, "10.0.0.2")] });
+  const [found, more] = shorterRoutes(lab);
+  assert.equal(more, undefined);
+  assert.deepEqual(found.to, ["10.1.0.0/23"]);
+  assert.deepEqual(by(found.lab, "R1").config.routes.map((item) => `${item.net}/${item.prefix} ${item.via}`), ["10.1.2.0/24 203.0.113.1", "0.0.0.0/0 10.0.0.2", "10.1.0.0/23 10.0.0.2"]);
+  assert.deepEqual(shorterRoutes(start), []);
+  // A smaller network inside the group goes another way: joining the rest could take its packets along.
+  const inside = patchConfig(start, id, { routes: [route("10.1.0.0", 16, "10.0.0.2"), route("10.1.1.0", 25, "10.0.0.2"), route("10.1.1.0", 24, "203.0.113.1")] });
+  assert.deepEqual(shorterRoutes(inside), []);
+});

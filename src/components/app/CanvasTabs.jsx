@@ -28,6 +28,7 @@ const NEW_CANVAS_OPTIONS = [
   { mode: "infinity", type: "canvas", title: "Infinity", subtitle: "Freeform whiteboard without edges" },
   { mode: "pages", type: "pages", title: "Pages", subtitle: "Document in chapters" },
   { mode: "system-design", type: "system-design", title: "System Design", subtitle: "Architecture you can simulate" },
+  { mode: "network", type: "network", title: "Network", subtitle: "Connect machines and test the routes" },
   { mode: "frames", type: "frames", title: "Storyboards", subtitle: "Frames in a sequence" },
   { mode: "thinking", type: "thinking", title: "Thinking Board", subtitle: "Brainstorm and connect ideas" },
   { mode: "markdown", type: "markdown", title: "Markdown", subtitle: "Write with a live preview" },

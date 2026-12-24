@@ -7,6 +7,7 @@ import { getBoardFrames, getFrameLabel } from "../frames/frameModel.js";
 import { readGraph } from "../system-design/sceneModel.js";
 import { buildSystemDesignSvg } from "../system-design/exportSystemDesignImage.js";
 import { toMarkdownOutline } from "../thinking/thinkingModel.js";
+import { describeLab } from "../network-lab/newLab.js";
 import { renderTabSvg } from "../links/diagramPicture.js";
 
 const liveElements = (tab) => (tab?.snapshot?.elements ?? []).filter((e) => e && !e.isDeleted);
@@ -17,6 +18,15 @@ export function buildTabNotionContent(tab, mode, { renderSvg = renderTabSvg } = 
   if (mode === "thinking") {
     const board = tab?.thinkingBoard;
     const markdown = board ? toMarkdownOutline({ ...board, cards: board.cards || [], clusters: board.clusters || [] }) : "";
+    return { markdown, candidates: [] };
+  }
+
+  if (mode === "network") {
+    const { devices, cables } = describeLab(tab?.networkLab);
+    const markdown = [
+      ...devices.map((device) => `## ${oneLine(device.name)}\n\n${device.kind}\n\n\`\`\`\n${device.text}\n\`\`\``),
+      ...(cables.length ? [`## Cables\n\n${cables.map((cable) => `- ${oneLine(cable.label)}`).join("\n")}`] : []),
+    ].join("\n\n");
     return { markdown, candidates: [] };
   }
 

@@ -20,6 +20,7 @@ export const AI_SURFACES = Object.freeze({
   frames: { noun: "storyboard", scope: "the entire storyboard", prompts: ["Summarize this storyboard.", "Explain the story frame by frame.", "Which step is unclear or missing?", "Suggest a better order for the frames."] },
   markdown: { noun: "document", scope: "this document", prompts: ["Summarize this document.", "What are the key points?", "What is unclear or missing?", "Suggest a better structure."] },
   thinking: { noun: "board", scope: "this thinking board", prompts: ["Summarize this board.", "Which questions are still open?", "Which ideas contradict each other?", "What should I explore next?"] },
+  network: { noun: "network", scope: "this network", prompts: ["Explain this network.", "Why can two machines not reach each other?", "What is set up wrong or missing?", "How could the addresses be planned better?"] },
   todo: { noun: "tasks", scope: "your task list", prompts: ["Summarize my tasks.", "What should I do first?", "Which tasks are blocked, and by what?", "Break the biggest task into steps."] },
 });
 
@@ -93,6 +94,16 @@ function mindMapRecords(map, index) {
   return outline.length ? textRecords(`mindmap:${index + 1}`, "text", `Mind map ${index + 1}:\n${outline.join("\n")}`) : [];
 }
 
+/** `network` comes from `describeLab`: each machine with its settings, and the cables. */
+export function networkElements(network) {
+  if (!network?.devices?.length) return [];
+  return [
+    about("This is a computer network made of machines and cables. The settings of routers and switches are in Cisco IOS form. Lines beginning with Problem were found by the app."),
+    ...network.devices.flatMap((device) => textRecords(`machine:${device.id}`, "rectangle", lines(`${device.kind} ${device.name}`, device.text, ...device.problems.map((text) => `Problem: ${text}`)))),
+    ...network.cables.map((cable) => connector(`cable:${cable.id}`, `machine:${cable.from}`, `machine:${cable.to}`, lines(cable.label, ...cable.problems.map((text) => `Problem: ${text}`)))),
+  ];
+}
+
 export function taskElements(state) {
   const tasks = state?.tasks || [];
   if (!tasks.length) return [];
@@ -118,6 +129,7 @@ export function taskElements(state) {
 export function buildAiContext(source) {
   if (source.mode === "markdown") return createContextSnapshot(markdownElements(source.markdown, source.title), { noun: "document" });
   if (source.mode === "thinking") return createContextSnapshot(thinkingElements(source.board), { noun: "board" });
+  if (source.mode === "network") return createContextSnapshot(networkElements(source.network), { noun: "network" });
   if (source.mode === "todo") return createContextSnapshot(taskElements(source.tasks), { noun: "task list" });
   // A notebook whose active page is still being worked out is read as a whole instead of failing.
   if (source.mode === "pages" && source.scope === "page" && source.page?.id) {

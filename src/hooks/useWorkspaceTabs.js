@@ -32,6 +32,7 @@ import { resolveChapterSequence, readChapterLayout, appendChapter, writeChapterL
 import { DEFAULT_SYSTEM_DESIGN_TAB_STATE, persistSystemDesignTabState } from "../features/system-design/systemDesignTabState.js";
 import { createFramesScaffold } from "../features/frames/frameElements.js";
 import { createBoard as createThinkingBoard } from "../features/thinking/thinkingModel.js";
+import { createLab } from "../features/network-lab/newLab.js";
 import { createMarkdownDoc } from "../features/markdown/markdownDocModel.js";
 import { orderTabsByPin, togglePinTab, PIN_LIMIT_MESSAGE } from "../features/workspace/tabPinning.js";
 import { archiveDeletedDocument } from "../features/notion/notionClient.js";
@@ -236,6 +237,11 @@ export function useWorkspaceTabs({
         ...(thinkingBoard?.title?.trim() && tab.thinkingBoard?.title !== thinkingBoard.title ? { name: thinkingBoard.title.trim() } : {}),
       }
       : tab));
+  }, [persistCanvasTabs]);
+
+  // The machines and cables of a Network tab ride on it in the same way.
+  const updateNetworkLab = useCallback((tabId, networkLab) => {
+    persistCanvasTabs(canvasTabsRef.current.map((tab) => tab.id === tabId ? { ...tab, networkLab } : tab));
   }, [persistCanvasTabs]);
 
   // A Markdown tab keeps its text on the tab (like Thinking Boards). A rename in the tab bar is kept: the
@@ -548,6 +554,8 @@ export function useWorkspaceTabs({
     const isFramesTab = requestedMode === "frames";
     const isThinkingTab = requestedMode === "thinking";
     const isMarkdownTab = requestedMode === "markdown";
+    const isNetworkTab = requestedMode === "network";
+    const nextNetworkNumber = currentTabs.reduce((max, tab) => Math.max(max, Number(String(tab.name || "").match(/^Network (\d+)$/)?.[1] || 0)), 0) + 1;
     const nextMarkdownNumber = currentTabs.reduce((max, tab) => Math.max(max, Number(String(tab.name || "").match(/^Markdown (\d+)$/)?.[1] || 0)), 0) + 1;
     const nextThinkingNumber = currentTabs.reduce((max, tab) => Math.max(max, Number(String(tab.name || "").match(/^Thinking Board (\d+)$/)?.[1] || 0)), 0) + 1;
     // Storyboards keep their own counter; legacy "Frames N" tabs count too so numbers never repeat.
@@ -556,13 +564,14 @@ export function useWorkspaceTabs({
     const framesScaffold = isFramesTab ? createFramesScaffold(apiRef.current?.getAppState?.() || {}) : null;
     const nextTab = {
       id,
-      name: requestedName || (isPagesTab ? `Page ${nextNumber}` : isSystemDesignTab ? `System Design ${nextNumber}` : isFramesTab ? `Storyboard ${nextStoryboardNumber}` : isThinkingTab ? `Thinking Board ${nextThinkingNumber}` : isMarkdownTab ? `Markdown ${nextMarkdownNumber}` : `Canvas ${nextNumber}`),
+      name: requestedName || (isPagesTab ? `Page ${nextNumber}` : isSystemDesignTab ? `System Design ${nextNumber}` : isFramesTab ? `Storyboard ${nextStoryboardNumber}` : isThinkingTab ? `Thinking Board ${nextThinkingNumber}` : isMarkdownTab ? `Markdown ${nextMarkdownNumber}` : isNetworkTab ? `Network ${nextNetworkNumber}` : `Canvas ${nextNumber}`),
       type: isPagesTab ? "pages" : requestedType,
       mode: requestedMode,
       ...createTabDates(), todoItems: [], todoTabOpen: false, todoTabActive: false, dirty: false,
       // A blank Infinity canvas asks which background grid it should use the first time it is shown.
       ...(requestedMode === "infinity" && gridSetup ? { gridSetupPending: true } : {}),
       ...(isMarkdownTab ? { markdownDoc: createMarkdownDoc({ title: requestedName || `Markdown ${nextMarkdownNumber}`, ...(typeof markdownText === "string" ? { text: markdownText } : {}) }) } : {}),
+      ...(isNetworkTab ? { networkLab: createLab({ title: requestedName || `Network ${nextNetworkNumber}` }) } : {}),
       // Extra tab fields set at creation, e.g. `notionLive` for a document opened from Notion (see features/notion/notionLive.js).
       ...(extra && typeof extra === "object" ? extra : {}),
       ...(isThinkingTab ? { thinkingBoard: createThinkingBoard({ title: requestedName || `Thinking Board ${nextThinkingNumber}` }) } : {}),
@@ -952,7 +961,7 @@ export function useWorkspaceTabs({
       const startState = tab.snapshot.cloudSaveState?.state;
       if (hasUnsavedCloudState(startState)) continue;
       const { diagramId } = session;
-      const isContentTab = ["thinking", "markdown"].includes(tab.type) || ["thinking", "markdown"].includes(tab.mode);
+      const isContentTab = ["thinking", "markdown", "network"].includes(tab.type) || ["thinking", "markdown", "network"].includes(tab.mode);
       const shown = restoreElements(tab.snapshot.elements || [], null, { repairBindings: true });
       const shownRevision = session.revision;
       // What this device last knew to be on the server: the starting point for merging an edit made before the reply.
@@ -1375,6 +1384,7 @@ export function useWorkspaceTabs({
     updateCanvasTodoItems,
     updateThinkingBoard,
     updateMarkdownDoc,
+    updateNetworkLab,
     updateNotionLive,
     persistActiveCanvasSnapshot,
     switchCanvasTab,

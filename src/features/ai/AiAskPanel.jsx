@@ -582,7 +582,7 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
         updateChat((current) => ({ ...current, accountId: auth.user.id, conversationId }));
       }
       const api = apiRef.current;
-      const readsCanvas = !["markdown", "thinking", "todo"].includes(mode);
+      const readsCanvas = !["markdown", "thinking", "network", "todo"].includes(mode);
       if (readsCanvas && !api?.getSceneElements) throw new Error("The canvas is still loading. Wait a moment and try again.");
       const diagramContext = buildAiContext({
         mode,

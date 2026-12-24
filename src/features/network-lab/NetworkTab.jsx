@@ -1,0 +1,543 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useFlushOnLeave } from "../../hooks/useFlushOnLeave.js";
+import AddressPlanner from "./AddressPlanner.jsx";
+import { parseIp } from "./ipv4.js";
+import { applyFix } from "./networkFixes.js";
+import { newSession, runConfig } from "./networkCli.js";
+import { configText, shortAddress } from "./networkConfigText.js";
+import { exampleLab } from "./networkExample.js";
+import { KINDS, MAX_DEVICES, addDevice, checkConnection, connect, deviceById, duplicateDevice, isCiscoLike, kindOf, readLab, removeDevices, removeLinks } from "./networkModel.js";
+import { findProblems, mainAddress, ping, requestLease } from "./networkSim.js";
+import { setLabDescriber } from "./newLab.js";
+import { labInWords } from "./networkWords.js";
+import { Choice } from "./NetworkFields.jsx";
+import NetIcon from "./NetworkIcons.jsx";
+import NetworkSettings, { CableSettings, ProblemList } from "./NetworkSettings.jsx";
+import NetworkTerminal from "./NetworkTerminal.jsx";
+import "./network-lab.css";
+
+setLabDescriber(labInWords);
+
+const W = 124, H = 82, MIN_ZOOM = 0.25, MAX_ZOOM = 2, STEP_MS = 420, SAVE_MS = 400, HISTORY = 100;
+const PANEL = 372;
+/** Where each tab was last looked at; not part of the document, so looking around never saves. */
+const lastViews = new Map();
+const centre = (device) => ({ x: device.x + W / 2, y: device.y + H / 2 });
+const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+const isTyping = (target) => target instanceof Element && Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
+const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+/** The line of each cable, cut off at the edge of the machines. Several cables between two machines lie side by side. */
+function cableLines(lab, moved) {
+  const spots = new Map(lab.devices.map((device) => [device.id, centre({ ...device, ...moved?.[device.id] })]));
+  const pairs = new Map();
+  for (const link of lab.links) { const key = [link.a.device, link.b.device].sort().join(); pairs.set(key, [...(pairs.get(key) || []), link.id]); }
+  return new Map(lab.links.map((link) => {
+    const a = spots.get(link.a.device), b = spots.get(link.b.device), ids = [link.a.device, link.b.device].sort(), group = pairs.get(ids.join());
+    const length = Math.hypot(b.x - a.x, b.y - a.y) || 1, side = (group.indexOf(link.id) - (group.length - 1) / 2) * 20 * (ids[0] === link.a.device ? 1 : -1);
+    const ux = (b.x - a.x) / length, uy = (b.y - a.y) / length;
+    const shift = { x: -uy * side, y: ux * side };
+    // How far from the middle of a card its edge is, in this direction.
+    const edge = Math.min(W / 2 / Math.max(Math.abs(ux), 1e-6), H / 2 / Math.max(Math.abs(uy), 1e-6));
+    const from = { x: a.x + shift.x, y: a.y + shift.y }, to = { x: b.x + shift.x, y: b.y + shift.y };
+    // Labels stand beside the cable, further along when it leaves sideways so that they stay clear of the card.
+    const label = (spot, way) => ({ x: spot.x + ux * way * (edge + 12 + Math.abs(ux) * 14), y: spot.y + uy * way * (edge + 12 + Math.abs(ux) * 14) });
+    return [link.id, { from, to, a: label(from, 1), b: label(to, -1), short: length < edge * 2 + 60 }];
+  }));
+}
+
+export default function NetworkTab({ tabId, lab: stored, active = true, isDarkTheme, onChange, showToast }) {
+  const [lab, setLabState] = useState(() => readLab(stored));
+  const [view, setViewState] = useState(() => lastViews.get(tabId) || { x: 0, y: 0, zoom: 1 });
+  const [selected, setSelected] = useState([]); // machine ids
+  const [cableId, setCableId] = useState(null);
+  const [panel, setPanel] = useState(null); // "machine" | "cable" | "planner" | "problems"
+  const [part, setPart] = useState("settings");
+  const [sessions, setSessions] = useState({});
+  const [cable, setCable] = useState(null); // null, or the kind of cable in hand: "auto" | "copper" | "fibre"
+  const [pulled, setPulled] = useState(null); // { from, x, y, over, check, back }
+  const [moved, setMoved] = useState(null); // { id: { x, y } } while machines are dragged
+  const [ghost, setGhost] = useState(null);
+  const [pinging, setPinging] = useState(null); // { from, to }
+  const [result, setResult] = useState(null); // { ok, title, text, fix, at }
+  const [flight, setFlight] = useState(null); // { label, tone }
+  const [, tick] = useState(0);
+
+  const stageRef = useRef(null), packetRef = useRef(null), panelRef = useRef(null);
+  const labRef = useRef(lab), viewRef = useRef(view), history = useRef({ past: [], future: [] });
+  const saveTimer = useRef(0), dirty = useRef(false), flightId = useRef(0), backTimer = useRef(0);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  /* ---- saving: this component owns the live copy, the tab gets it a moment later ---- */
+  const flush = useCallback(() => {
+    window.clearTimeout(saveTimer.current);
+    if (!dirty.current) return;
+    dirty.current = false;
+    onChangeRef.current?.(labRef.current);
+  }, []);
+  useEffect(() => flush, [flush]);
+  useFlushOnLeave(flush);
+  const setLab = useCallback((next) => {
+    labRef.current = next;
+    setLabState(next);
+    dirty.current = true;
+    window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(flush, SAVE_MS);
+  }, [flush]);
+  const commit = useCallback((next) => {
+    if (!next || next === labRef.current) return;
+    history.current = { past: [...history.current.past, labRef.current].slice(-HISTORY), future: [] };
+    setLab(next);
+    setResult(null); // what a ping said about the network before
+  }, [setLab]);
+  const travel = (from, to) => {
+    const next = history.current[from].at(-1);
+    if (!next) return;
+    history.current = { ...history.current, [from]: history.current[from].slice(0, -1), [to]: [...history.current[to], labRef.current] };
+    setLab(next);
+    setResult(null);
+  };
+  const undo = () => travel("past", "future"), redo = () => travel("future", "past");
+
+  /* ---- view ---- */
+  const setView = useCallback((next) => { viewRef.current = next; lastViews.set(tabId, next); setViewState(next); }, [tabId]);
+  const zoomTo = useCallback((zoom, point) => {
+    const { width, height } = stageRef.current.getBoundingClientRect(), current = viewRef.current, to = clamp(zoom, MIN_ZOOM, MAX_ZOOM);
+    const at = point || { x: width / 2, y: height / 2 };
+    setView({ zoom: to, x: at.x - ((at.x - current.x) / current.zoom) * to, y: at.y - ((at.y - current.y) / current.zoom) * to });
+  }, [setView]);
+  /** Everything in the free part of the stage: below the bars and beside an open panel. */
+  const fit = useCallback((withPanel = Boolean(panelRef.current)) => {
+    const { devices } = labRef.current, box = stageRef.current?.getBoundingClientRect();
+    if (!box?.width) return;
+    const phone = box.width < 700, right = !phone && withPanel ? PANEL + 80 : phone ? 16 : 80, left = phone ? 16 : 100, top = phone ? 130 : 112, bottom = phone ? (withPanel ? box.height * 0.5 : 110) : 118;
+    const width = Math.max(120, box.width - left - right), height = Math.max(120, box.height - top - bottom);
+    if (!devices.length) { setView({ x: left + width / 2, y: top + height / 2, zoom: 1 }); return; }
+    const x1 = Math.min(...devices.map((item) => item.x)), y1 = Math.min(...devices.map((item) => item.y)), x2 = Math.max(...devices.map((item) => item.x + W)), y2 = Math.max(...devices.map((item) => item.y + H));
+    const zoom = clamp(Math.min(width / (x2 - x1), height / (y2 - y1), 1.15), MIN_ZOOM, MAX_ZOOM);
+    setView({ zoom, x: left + (width - (x2 - x1) * zoom) / 2 - x1 * zoom, y: top + (height - (y2 - y1) * zoom) / 2 - y1 * zoom });
+  }, [setView]);
+  useLayoutEffect(() => { if (!lastViews.has(tabId)) fit(false); }, [tabId, fit]);
+  const toWorld = (event) => { const box = stageRef.current.getBoundingClientRect(), { x, y, zoom } = viewRef.current; return { x: (event.clientX - box.left - x) / zoom, y: (event.clientY - box.top - y) / zoom }; };
+  useEffect(() => {
+    const stage = stageRef.current;
+    const onWheel = (event) => {
+      if (!stage.querySelector(".nl-world-area")?.contains(event.target)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const scale = event.deltaMode === 1 ? 16 : 1, box = stage.getBoundingClientRect(), current = viewRef.current;
+      if (event.ctrlKey || event.metaKey) zoomTo(current.zoom * Math.exp(-clamp(event.deltaY * scale, -60, 60) * 0.008), { x: event.clientX - box.left, y: event.clientY - box.top });
+      else setView({ ...current, x: current.x - (event.shiftKey ? event.deltaY : event.deltaX) * scale, y: current.y - (event.shiftKey ? 0 : event.deltaY) * scale });
+    };
+    stage.addEventListener("wheel", onWheel, { passive: false });
+    return () => stage.removeEventListener("wheel", onWheel);
+  }, [setView, zoomTo]);
+
+  /* ---- what is wrong ---- */
+  const problems = useMemo(() => findProblems(lab), [lab]);
+  const levels = useMemo(() => {
+    const worst = new Map(), rank = { setup: 1, warn: 2, bad: 3 };
+    for (const problem of problems) { const key = problem.link || problem.device; if ((rank[worst.get(key)] || 0) < rank[problem.level]) worst.set(key, problem.level); }
+    return worst;
+  }, [problems]);
+  const serious = problems.filter((problem) => problem.level !== "setup");
+  const lines = useMemo(() => cableLines(lab, moved), [lab, moved]);
+  const linesRef = useRef(lines);
+  linesRef.current = lines;
+  const chosen = selected.length === 1 ? deviceById(lab, selected[0]) : null;
+  const chosenCable = lab.links.find((link) => link.id === cableId) || null;
+  const shownPanel = panel === "machine" ? (chosen ? "machine" : null) : panel === "cable" ? (chosenCable ? "cable" : null) : panel;
+
+  const pick = (ids, open = true) => { setSelected(ids); setCableId(null); if (ids.length === 1 && open) setPanel("machine"); else if (panel === "machine" || panel === "cable") setPanel(null); };
+  const pickCable = (id) => { setCableId(id); setSelected([]); setPanel("cable"); };
+  const showProblem = (problem) => { if (problem.link) pickCable(problem.link); else { setPart("settings"); pick([problem.device]); } };
+
+  /* ---- packets ---- */
+  /** Moves the dot along the cables. `legs`: `[{ steps, label, tone }]`. Resolves true, or false when something else started. */
+  const fly = useCallback(async (legs) => {
+    flightId.current += 1;
+    const id = flightId.current;
+    const all = legs.filter((leg) => leg.steps.length);
+    if (!all.length || calm()) return true;
+    const long = all.reduce((sum, leg) => sum + leg.steps.length, 0), each = Math.max(170, Math.min(STEP_MS, 7000 / long));
+    for (const leg of all) {
+      setFlight({ label: leg.label, tone: leg.tone || "go" });
+      for (const step of leg.steps) {
+        const done = await new Promise((resolve) => {
+          const start = performance.now();
+          const frame = (now) => {
+            if (flightId.current !== id) { resolve(false); return; }
+            const line = linesRef.current.get(step.link), link = labRef.current.links.find((item) => item.id === step.link), t = Math.min(1, (now - start) / each), ease = t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
+            if (line && link && packetRef.current) {
+              const [a, b] = link.a.device === step.from ? [line.from, line.to] : [line.to, line.from];
+              packetRef.current.setAttribute("transform", `translate(${a.x + (b.x - a.x) * ease} ${a.y + (b.y - a.y) * ease})`);
+              packetRef.current.style.visibility = "visible";
+            }
+            if (t < 1) window.requestAnimationFrame(frame); else resolve(true);
+          };
+          window.requestAnimationFrame(frame);
+        });
+        if (!done) return false;
+      }
+    }
+    setFlight(null);
+    return true;
+  }, []);
+  useEffect(() => () => { flightId.current += 1; window.clearTimeout(backTimer.current); }, []);
+  const showPing = async (answer, from) => {
+    const start = deviceById(labRef.current, from), to = answer.target;
+    setResult(null);
+    const legs = [{ steps: answer.there?.steps || [], label: "Ping" }, { steps: answer.back?.steps || [], label: "Answer", tone: "back" }];
+    if (!await fly(legs)) return;
+    const hops = answer.there?.hops?.length || 0;
+    setResult(answer.ok ? { ok: true, text: `${start.name} reaches ${to}, and the answer comes back.`, hops } : { ok: false, text: answer.reason, fix: answer.fix, at: answer.at });
+  };
+  const showLease = async (answer, id) => {
+    setResult(null);
+    if (!await fly(answer.messages.map((message, index) => ({ steps: message.steps, label: message.name, tone: index % 2 ? "back" : "go" })))) return;
+    const { name } = deviceById(labRef.current, id) || {};
+    setResult(answer.ok ? { ok: true, text: `${name} got ${answer.lease.ip}/${answer.lease.prefix} from ${deviceById(labRef.current, answer.lease.server)?.name}${answer.relay ? `, passed on by ${answer.relay}` : ""}.` } : { ok: false, text: answer.reason, fix: answer.fix, at: id });
+  };
+  const askLease = (from, id, port) => { const answer = requestLease(from, id, port); commit(answer.lab); showLease(answer, id); };
+  const targetOf = (text) => { const named = lab.devices.find((device) => device.id === text || device.name.toLowerCase() === text.trim().toLowerCase()); return named ? mainAddress(named) : text.trim(); };
+  const sendPing = () => {
+    const from = deviceById(lab, pinging.from), named = deviceById(lab, pinging.to) || lab.devices.find((device) => device.name.toLowerCase() === pinging.to.trim().toLowerCase()), target = targetOf(pinging.to);
+    if (!from) { setResult({ ok: false, text: "Click the machine that sends the ping, then the one it goes to." }); return; }
+    if (!pinging.to.trim()) { setResult({ ok: false, text: "Choose where the ping goes." }); return; }
+    if (named && !target) { setResult({ ok: false, at: named.id, text: kindOf(named).role === "switch" ? `${named.name} only passes frames on; it has no address to ping.` : `${named.name} has no address yet.` }); return; }
+    if (parseIp(target) === null) { setResult({ ok: false, text: `“${target}” is neither a machine here nor an IP address.` }); return; }
+    showPing(ping(lab, from.id, target), from.id);
+  };
+  const fix = (repair) => { if (repair.type === "lease") { askLease(labRef.current, repair.device); return; } commit(applyFix(labRef.current, repair)); setResult(null); };
+
+  /* ---- machines ---- */
+  const place = (kind, at) => {
+    const { current } = labRef;
+    if (current.devices.length >= MAX_DEVICES) { showToast?.(`A network can have ${MAX_DEVICES} machines.`, "error"); return; }
+    const spot = at || freeSpot(current);
+    const next = addDevice(current, kind, spot);
+    commit(next.lab);
+    pick([next.device.id], window.innerWidth >= 1000);
+  };
+  const freeSpot = (current) => {
+    const box = stageRef.current.getBoundingClientRect(), { x, y, zoom } = viewRef.current;
+    const middle = { x: (box.width / 2 - (shownPanel && box.width > 900 ? PANEL / 2 : 0) - x) / zoom - W / 2, y: (box.height / 2 - y) / zoom - H / 2 };
+    for (let ring = 0; ring < 12; ring += 1) for (let index = 0; index < Math.max(1, ring * 8); index += 1) {
+      const angle = (index / Math.max(1, ring * 8)) * Math.PI * 2, spot = { x: Math.round(middle.x + Math.cos(angle) * ring * 90), y: Math.round(middle.y + Math.sin(angle) * ring * 70) };
+      if (!current.devices.some((device) => Math.abs(device.x - spot.x) < W + 30 && Math.abs(device.y - spot.y) < H + 30)) return spot;
+    }
+    return middle;
+  };
+  const remove = () => {
+    if (selected.length) commit(removeDevices(lab, selected));
+    else if (cableId) commit(removeLinks(lab, [cableId]));
+    else return;
+    pick([]); setPanel(null); setResult(null);
+  };
+  const duplicate = () => {
+    let next = lab;
+    const ids = selected.map((id) => { const made = duplicateDevice(next, id); next = made.lab; return made.device?.id; }).filter(Boolean);
+    if (ids.length) { commit(next); pick(ids); }
+  };
+  const start = () => { commit(exampleLab(lab.title)); setPanel(null); fit(false); };
+
+  /* ---- pointer ---- */
+  const follow = (event, { onMove, onEnd }) => {
+    const { pointerId } = event;
+    const move = (next) => { if (next.pointerId === pointerId) onMove(next); };
+    const end = (next) => { if (next.pointerId !== pointerId) return; stop(); onEnd(next, next.type === "pointercancel"); };
+    const stop = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", end); window.removeEventListener("pointercancel", end); };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", end); window.addEventListener("pointercancel", end);
+  };
+  const deviceUnder = (event) => document.elementsFromPoint(event.clientX, event.clientY).find((item) => item.closest?.(".nl-device") && stageRef.current.contains(item))?.closest(".nl-device")?.dataset.id || null;
+
+  const fingers = useRef(new Map());
+  const onStageDown = (event) => {
+    if (event.target.closest(".nl-device, .nl-cable-hit") && event.button === 0) return;
+    if (event.button > 1) return;
+    if (document.activeElement instanceof HTMLElement && isTyping(document.activeElement)) document.activeElement.blur();
+    event.preventDefault();
+    fingers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const first = { x: event.clientX, y: event.clientY };
+    let last = first, far = false;
+    follow(event, {
+      onMove: (next) => {
+        const spots = fingers.current, before = [...spots.values()];
+        spots.set(next.pointerId, { x: next.clientX, y: next.clientY });
+        const after = [...spots.values()], box = stageRef.current.getBoundingClientRect(), current = viewRef.current;
+        if (spots.size === 2) {
+          const gap = ([a, b]) => Math.hypot(a.x - b.x, a.y - b.y) || 1, mid = ([a, b]) => ({ x: (a.x + b.x) / 2 - box.left, y: (a.y + b.y) / 2 - box.top });
+          const [was, now] = [mid(before), mid(after)], zoom = clamp((current.zoom * gap(after)) / gap(before), MIN_ZOOM, MAX_ZOOM);
+          setView({ zoom, x: now.x - ((was.x - current.x) / current.zoom) * zoom, y: now.y - ((was.y - current.y) / current.zoom) * zoom });
+          far = true;
+        } else {
+          far ||= Math.hypot(next.clientX - first.x, next.clientY - first.y) > 4;
+          if (far) setView({ ...current, x: current.x + next.clientX - last.x, y: current.y + next.clientY - last.y });
+        }
+        last = { x: next.clientX, y: next.clientY };
+      },
+      onEnd: () => { fingers.current.delete(event.pointerId); if (!far) { pick([]); if (panel === "machine" || panel === "cable") setPanel(null); } },
+    });
+  };
+
+  /** A cable from `id` follows the pointer until it is put down on a machine. */
+  const pull = (event, id) => {
+    event.preventDefault();
+    event.stopPropagation();
+    window.clearTimeout(backTimer.current);
+    const first = { x: event.clientX, y: event.clientY };
+    const kind = cable || "auto";
+    let far = false;
+    const look = (next) => { const over = deviceUnder(next), target = over && over !== id ? over : null; return { from: id, ...toWorld(next), over: target, check: target ? checkConnection(labRef.current, { device: id }, { device: target }, kind) : null }; };
+    follow(event, {
+      onMove: (next) => { far ||= Math.hypot(next.clientX - first.x, next.clientY - first.y) > 5; if (far) setPulled(look(next)); },
+      onEnd: (next, cancelled) => {
+        const state = look(next);
+        // A click takes the cable in hand: the next machine clicked gets the other end.
+        if (!far && !cancelled) { finishOrStart(id); return; }
+        if (cancelled || !state.over) { setPulled(null); return; }
+        join(id, state.over, state);
+      },
+    });
+  };
+  const holding = pulled?.held ? pulled.from : null;
+  const finishOrStart = (id) => {
+    if (holding && holding !== id) { join(holding, id, { from: holding, ...centre(deviceById(labRef.current, id)) }); return; }
+    if (holding === id) { setPulled(null); return; }
+    setPulled({ from: id, held: true, ...centre(deviceById(labRef.current, id)) });
+  };
+  const join = (from, to, state) => {
+    const next = connect(labRef.current, { device: from }, { device: to }, cable || "auto");
+    if (next.error) {
+      // It snaps back, and says why.
+      setPulled({ ...state, held: false, back: true });
+      backTimer.current = window.setTimeout(() => setPulled(null), 260);
+      setResult({ ok: false, text: next.error, at: to });
+      return;
+    }
+    setPulled(null);
+    setResult(null);
+    commit(next.lab);
+  };
+
+  const onDeviceDown = (event, id) => {
+    if (event.button !== 0) return;
+    event.stopPropagation();
+    if (document.activeElement instanceof HTMLElement && isTyping(document.activeElement)) document.activeElement.blur();
+    if (cable || holding) { pull(event, id); return; }
+    event.preventDefault();
+    const add = event.shiftKey, ids = selected.includes(id) ? selected : add ? [...selected, id] : [id];
+    const first = toWorld(event), origin = new Map(ids.map((item) => [item, deviceById(labRef.current, item)]));
+    let spots = null;
+    follow(event, {
+      onMove: (next) => {
+        const now = toWorld(next), dx = now.x - first.x, dy = now.y - first.y;
+        if (!spots && Math.hypot(dx, dy) * viewRef.current.zoom < 4) return;
+        spots = Object.fromEntries([...origin].map(([item, device]) => [item, { x: Math.round((device.x + dx) / 10) * 10, y: Math.round((device.y + dy) / 10) * 10 }]));
+        setMoved(spots);
+      },
+      onEnd: (_, cancelled) => {
+        setMoved(null);
+        if (spots && !cancelled) { const { current } = labRef; commit({ ...current, devices: current.devices.map((device) => (spots[device.id] ? { ...device, ...spots[device.id] } : device)) }); return; }
+        if (cancelled) return;
+        if (pinging) { setPinging((now) => (!now.from || (now.from && now.to) ? { from: id, to: "" } : now.from === id ? now : { ...now, to: id })); return; }
+        pick(add ? (selected.includes(id) ? selected.filter((item) => item !== id) : ids) : [id]);
+      },
+    });
+  };
+  const onPaletteDown = (event, kind) => {
+    if (event.button !== 0) return;
+    const first = { x: event.clientX, y: event.clientY };
+    let far = false;
+    follow(event, {
+      onMove: (next) => { far ||= Math.hypot(next.clientX - first.x, next.clientY - first.y) > 6; if (far) setGhost({ kind, x: next.clientX, y: next.clientY }); },
+      onEnd: (next, cancelled) => {
+        setGhost(null);
+        if (cancelled || !far) return; // a click is handled by the button itself, also from the keyboard
+        skipClick.current = true;
+        window.setTimeout(() => { skipClick.current = false; }, 0);
+        if (document.elementFromPoint(next.clientX, next.clientY)?.closest(".nl-bar, .nl-palette, .nl-panel")) return;
+        const spot = toWorld(next);
+        place(kind, { x: Math.round(spot.x - W / 2), y: Math.round(spot.y - H / 2) });
+      },
+    });
+  };
+  const skipClick = useRef(false);
+
+  /* ---- keys ---- */
+  const keys = useRef(null);
+  keys.current = (event) => {
+    if (!active || event.defaultPrevented) return;
+    const typing = isTyping(event.target), mod = event.ctrlKey || event.metaKey, key = event.key.toLowerCase();
+    const inside = event.target === document.body || stageRef.current.contains(event.target);
+    if (!inside || typing || document.querySelector("[role=dialog][aria-modal=true]")) return;
+    const own = (run) => { event.preventDefault(); event.stopPropagation(); run(); };
+    if (event.key === "Escape") { if (pulled) own(() => setPulled(null)); else if (cable) own(() => setCable(null)); else if (pinging) own(() => { setPinging(null); setResult(null); }); else if (selected.length || shownPanel) own(() => { pick([]); setPanel(null); }); return; }
+    if (mod && key === "z") { own(event.shiftKey ? redo : undo); return; }
+    if (mod && key === "y") { own(redo); return; }
+    if (mod && key === "d" && selected.length) { own(duplicate); return; }
+    if (mod && key === "a") { own(() => pick(lab.devices.map((device) => device.id))); return; }
+    if (mod || event.altKey) return;
+    if ((event.key === "Delete" || event.key === "Backspace") && (selected.length || cableId)) { own(remove); return; }
+    if (event.key.startsWith("Arrow") && selected.length) {
+      const step = event.shiftKey ? 50 : 10, dx = event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0, dy = event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0;
+      own(() => commit({ ...lab, devices: lab.devices.map((device) => (selected.includes(device.id) ? { ...device, x: device.x + dx, y: device.y + dy } : device)) }));
+      return;
+    }
+    if (key === "c") own(() => setCable(cable ? null : "auto"));
+    else if (key === "p") own(() => togglePing());
+    else if (key === "1" && event.shiftKey || key === "!") own(() => fit());
+    else if (key === "+" || key === "=") own(() => zoomTo(viewRef.current.zoom * 1.2));
+    else if (key === "-") own(() => zoomTo(viewRef.current.zoom / 1.2));
+    else if (key === "0") own(() => zoomTo(1));
+  };
+  useEffect(() => { const onKey = (event) => keys.current(event); window.addEventListener("keydown", onKey, true); return () => window.removeEventListener("keydown", onKey, true); }, []);
+  // The app's clipboard keys belong to the hidden canvas: here they would paste shapes nobody sees.
+  useEffect(() => {
+    const guard = (event) => { if (active && !isTyping(event.target)) event.stopPropagation(); };
+    for (const type of ["copy", "cut", "paste"]) window.addEventListener(type, guard, true);
+    return () => { for (const type of ["copy", "cut", "paste"]) window.removeEventListener(type, guard, true); };
+  }, [active]);
+  const togglePing = () => {
+    setResult(null);
+    if (pinging) { setPinging(null); return; }
+    setCable(null); setPulled(null);
+    if (panel === "machine" || panel === "cable") setPanel(null);
+    setSelected([]); setCableId(null);
+    setPinging({ from: "", to: "" });
+  };
+  const openPanel = (name) => { setPanel(shownPanel === name ? null : name); setSelected([]); setCableId(null); };
+
+  const session = chosen ? sessions[chosen.id] || { state: newSession(chosen), lines: [], history: [] } : null;
+  const views = chosen ? [["settings", "Settings"], ...(kindOf(chosen).role === "internet" ? [] : [["terminal", "Terminal"]]), ...(isCiscoLike(chosen) ? [["config", "Config"]] : [])] : [];
+  const shownPart = views.some(([key]) => key === part) ? part : "settings";
+  const from = pulled && deviceById(lab, pulled.from);
+  const { past, future } = history.current;
+
+  // The machine whose panel opens must not lie under it.
+  useLayoutEffect(() => {
+    const box = stageRef.current.getBoundingClientRect(), cover = panelRef.current?.getBoundingClientRect(), current = viewRef.current;
+    if (!chosen || !cover) return;
+    const right = box.left + current.x + (chosen.x + W) * current.zoom, bottom = box.top + current.y + (chosen.y + H) * current.zoom;
+    if (box.width < 700) { if (bottom > cover.top - 12) setView({ ...current, y: current.y - (bottom - cover.top + 24) }); }
+    else if (right > cover.left - 12) setView({ ...current, x: current.x - (right - cover.left + 40) });
+  }, [chosen?.id, shownPanel, shownPart]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div ref={stageRef} className={`nl-root ${isDarkTheme ? "is-dark" : "is-light"}${cable || holding ? " is-cabling" : ""}${pinging ? " is-pinging" : ""}${shownPanel ? " has-panel" : ""}${shownPanel === "machine" && shownPart === "terminal" ? " has-terminal" : ""}`} onPointerMove={holding ? (event) => { const spot = toWorld(event); setPulled((now) => (now?.held ? { ...now, ...spot } : now)); } : undefined}>
+      <div className="nl-world-area" onPointerDown={onStageDown} onDoubleClick={(event) => { if (!event.target.closest(".nl-device, .nl-cable-hit")) fit(); }} style={{ backgroundPosition: `${view.x}px ${view.y}px`, backgroundSize: `${24 * view.zoom}px ${24 * view.zoom}px` }}>
+        <div className="nl-world" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}>
+          <svg className="nl-cables" width="1" height="1" aria-hidden="true">
+            {lab.links.map((link) => {
+              const line = lines.get(link.id), state = levels.get(link.id) || "good";
+              return (
+                <g key={link.id} className={`nl-cable is-${state} is-${link.media}${cableId === link.id ? " is-selected" : ""}`}>
+                  <line className="nl-cable-hit" x1={line.from.x} y1={line.from.y} x2={line.to.x} y2={line.to.y} onPointerDown={(event) => { if (event.button === 0) { event.stopPropagation(); pickCable(link.id); } }} />
+                  <line className="nl-cable-line" x1={line.from.x} y1={line.from.y} x2={line.to.x} y2={line.to.y} />
+                  {!line.short && <>{[[line.a, link.a], [line.b, link.b]].map(([spot, end]) => <g key={end.device} transform={`translate(${spot.x} ${spot.y})`}><rect x={-(end.port.length * 3.1 + 5)} y="-8" width={end.port.length * 6.2 + 10} height="16" rx="5" /><text textAnchor="middle" y="3.5">{end.port}</text></g>)}</>}
+                </g>
+              );
+            })}
+            {from && <line className={`nl-pull${pulled.check ? (pulled.check.ok ? " is-ok" : " is-no") : ""}${pulled.back ? " is-back" : ""}`} pathLength="1" x1={centre(from).x} y1={centre(from).y} x2={pulled.x} y2={pulled.y} />}
+          </svg>
+          {lab.devices.map((device) => {
+            const spot = moved?.[device.id] || device, address = shortAddress(device);
+            const state = levels.get(device.id), target = pulled?.over === device.id && !pulled.back;
+            return (
+              <div key={device.id} data-id={device.id} role="button" tabIndex={0} aria-pressed={selected.includes(device.id)} aria-label={`${kindOf(device).label} ${device.name}${address ? `, ${address}` : ""}`}
+                className={`nl-device is-${device.kind}${selected.includes(device.id) ? " is-selected" : ""}${target ? (pulled.check.ok ? " is-target" : " is-refused") : ""}${result && !result.ok && result.at === device.id ? " is-stop" : ""}${pinging?.from === device.id ? " is-from" : ""}${pinging?.to === device.id ? " is-to" : ""}`}
+                style={{ transform: `translate(${spot.x}px, ${spot.y}px)`, width: W, height: H }} onPointerDown={(event) => onDeviceDown(event, device.id)} onDoubleClick={() => { if (!cable && !pinging) { setPart(kindOf(device).role === "internet" ? "settings" : "terminal"); pick([device.id]); } }}
+                onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); if (cable || holding) finishOrStart(device.id); else pick([device.id]); } }}>
+                <NetIcon name={device.kind} size={26} />
+                <strong>{device.name}</strong>
+                <small>{address || (kindOf(device).role === "switch" ? "" : "no address")}</small>
+                {state && state !== "setup" && <i className={`nl-badge is-${state}`} title={problems.filter((problem) => problem.device === device.id).map((problem) => problem.text).join("\n")}>!</i>}
+                {!pinging && ["top", "right", "bottom", "left"].map((side) => <span key={side} className={`nl-plug is-${side}`} title="Drag to another machine to connect" onPointerDown={(event) => { if (event.button === 0) pull(event, device.id); }} />)}
+              </div>
+            );
+          })}
+          <svg className="nl-packets" width="1" height="1" aria-hidden="true"><g ref={packetRef} className={`nl-packet is-${flight?.tone || "go"}`} style={{ visibility: "hidden", display: flight ? undefined : "none" }}><circle r="7" /><g transform="translate(0 -20)"><rect x={-((flight?.label.length || 0) * 3.4 + 7)} y="-10" width={(flight?.label.length || 0) * 6.8 + 14} height="18" rx="6" /><text textAnchor="middle" y="3">{flight?.label}</text></g></g></svg>
+        </div>
+      </div>
+
+      {pulled?.check && !pulled.check.ok && !pulled.back && <p className="nl-refusal" style={{ left: pulled.x * view.zoom + view.x, top: pulled.y * view.zoom + view.y }}>{pulled.check.reason}</p>}
+
+      {!lab.devices.length && (
+        <div className="nl-empty"><h2>Build a network</h2><p>Drag a machine from the left, then pull a cable from its edge to another machine.</p><button type="button" className="nl-btn is-main" onClick={start}>Start with an example</button></div>
+      )}
+
+      <div className="nl-palette" role="toolbar" aria-label="Machines">
+        {Object.entries(KINDS).map(([kind, { label }]) => <button key={kind} type="button" title={`Add a ${label}`.replace("a Internet", "the Internet")} onPointerDown={(event) => onPaletteDown(event, kind)} onClick={() => { if (!skipClick.current) place(kind); }}><NetIcon name={kind} size={20} /><span>{label}</span></button>)}
+        <hr />
+        <button type="button" aria-pressed={Boolean(cable)} className={cable ? "is-on" : ""} title="Cable (C)" onClick={() => { setCable(cable ? null : "auto"); setPulled(null); setPinging(null); }}><NetIcon name="cable" size={20} /><span>Cable</span></button>
+      </div>
+
+      <div className="nl-bar" role="toolbar" aria-label="Network">
+        <button type="button" className={pinging ? "is-on" : ""} aria-pressed={Boolean(pinging)} disabled={!lab.devices.length} title="Send a ping (P)" onClick={togglePing}><NetIcon name="ping" size={16} /><span>Ping</span></button>
+        <button type="button" className={shownPanel === "planner" ? "is-on" : ""} aria-pressed={shownPanel === "planner"} title="Subnetting, VLSM and supernetting" onClick={() => openPanel("planner")}><NetIcon name="planner" size={16} /><span>Addresses</span></button>
+        <button type="button" className={`${shownPanel === "problems" ? "is-on" : ""}${serious.length ? " has-problems" : ""}`} aria-pressed={shownPanel === "problems"} title="What is wrong or not set up yet" onClick={() => openPanel("problems")}><NetIcon name="problems" size={16} /><span>Problems</span>{problems.length > 0 && <b>{problems.length}</b>}</button>
+        <hr />
+        <button type="button" className="is-icon" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!past.length} onClick={undo}><NetIcon name="undo" size={16} /></button>
+        <button type="button" className="is-icon" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!future.length} onClick={redo}><NetIcon name="redo" size={16} /></button>
+        <hr />
+        <button type="button" className="is-icon" aria-label="Zoom out" title="Zoom out (-)" onClick={() => zoomTo(view.zoom / 1.2)}>−</button>
+        <button type="button" className="nl-zoom" title="Back to 100% (0)" onClick={() => zoomTo(1)}>{Math.round(view.zoom * 100)}%</button>
+        <button type="button" className="is-icon" aria-label="Zoom in" title="Zoom in (+)" onClick={() => zoomTo(view.zoom * 1.2)}>+</button>
+        <button type="button" className="is-icon" aria-label="Show everything" title="Show everything (Shift+1)" onClick={() => fit()}><NetIcon name="fit" size={16} /></button>
+      </div>
+
+      <div className="nl-under">
+        {cable && <div className="nl-strip"><span>{holding ? `Now click the machine to connect ${deviceById(lab, holding)?.name} to.` : "Click two machines, or drag from one to the other."}</span><Choice label="Kind of cable" value={cable} options={[["auto", "Auto", "The cable that fits"], ["copper", "Copper"], ["fibre", "Fibre"]]} onChange={setCable} /><button type="button" className="nl-btn" onClick={() => { setCable(null); setPulled(null); }}>Done</button></div>}
+        {pinging && (
+          <form className="nl-strip" onSubmit={(event) => { event.preventDefault(); sendPing(); }}>
+            <label>From<select value={pinging.from} onChange={(event) => { setPinging({ ...pinging, from: event.target.value }); setResult(null); }}><option value="">click a machine</option>{lab.devices.filter((device) => kindOf(device).role !== "switch").map((device) => <option key={device.id} value={device.id}>{device.name}</option>)}</select></label>
+            <label>to<input list={`nl-targets-${tabId}`} placeholder="machine or address" spellCheck={false} value={deviceById(lab, pinging.to)?.name ?? pinging.to} onChange={(event) => { setPinging({ ...pinging, to: event.target.value }); setResult(null); }} /></label>
+            <datalist id={`nl-targets-${tabId}`}>{lab.devices.filter((device) => mainAddress(device)).map((device) => <option key={device.id} value={device.name}>{mainAddress(device)}</option>)}</datalist>
+            <button type="submit" className="nl-btn is-main">Send</button>
+            <button type="button" className="nl-icon-btn" aria-label="Close" onClick={togglePing}><NetIcon name="close" size={14} /></button>
+          </form>
+        )}
+        {result && <div className={`nl-result ${result.ok ? "is-ok" : "is-bad"}`} role="status"><p>{result.text}{result.hops > 1 ? <small> {result.hops} steps on the way.</small> : null}</p>{result.fix && <button type="button" className="nl-btn is-main" onClick={() => fix(result.fix)}>{result.fix.label}</button>}<button type="button" className="nl-icon-btn" aria-label="Close" onClick={() => setResult(null)}><NetIcon name="close" size={14} /></button></div>}
+      </div>
+
+      {shownPanel && (
+        <aside ref={panelRef} className={`nl-panel${shownPanel === "machine" && shownPart === "terminal" ? " is-terminal" : ""}`} aria-label={shownPanel === "machine" ? chosen.name : shownPanel === "cable" ? "Cable" : shownPanel === "planner" ? "Addresses" : "Problems"}>
+          <header>
+            <h2>{shownPanel === "machine" ? <><NetIcon name={chosen.kind} />{chosen.name}</> : shownPanel === "cable" ? <><NetIcon name="cable" />Cable</> : shownPanel === "planner" ? <><NetIcon name="planner" />Addresses</> : <><NetIcon name="problems" />Problems</>}</h2>
+            {shownPanel === "machine" && <><button type="button" className="nl-icon-btn" aria-label="Duplicate" title="Duplicate (Ctrl+D)" onClick={duplicate}><NetIcon name="copy" size={15} /></button><button type="button" className="nl-icon-btn" aria-label="Delete" title="Delete (Del)" onClick={remove}><NetIcon name="trash" size={15} /></button></>}
+            <button type="button" className="nl-icon-btn" aria-label="Close" title="Close (Esc)" onClick={() => { setPanel(null); }}><NetIcon name="close" size={15} /></button>
+          </header>
+          {views.length > 1 && shownPanel === "machine" && <Choice label="How to set it up" value={shownPart} options={views} onChange={setPart} />}
+          <div className="nl-panel-body">
+            {shownPanel === "machine" && shownPart === "settings" && <><DeviceProblems problems={problems.filter((problem) => problem.device === chosen.id)} onFix={fix} /><NetworkSettings key={chosen.id} lab={lab} device={chosen} commit={commit} onLease={askLease} /></>}
+            {shownPanel === "machine" && shownPart === "terminal" && <NetworkTerminal lab={lab} device={chosen} session={session} onSession={(next) => setSessions((all) => ({ ...all, [chosen.id]: next }))} onRun={(done) => { commit(done.lab); if (done.ping) showPing(done.ping, chosen.id); if (done.dhcp) showLease(done.dhcp, chosen.id); }} />}
+            {shownPanel === "machine" && shownPart === "config" && <ConfigText key={chosen.id} lab={lab} device={chosen} commit={commit} showToast={showToast} />}
+            {shownPanel === "cable" && <CableSettings key={chosenCable.id} lab={lab} link={chosenCable} problems={problems.filter((problem) => problem.link === chosenCable.id)} commit={commit} onFix={fix} onRemove={remove} />}
+            {shownPanel === "planner" && <AddressPlanner lab={lab} onApply={(next) => { commit(next); setResult({ ok: true, text: "Done. Undo brings the old settings back." }); }} />}
+            {shownPanel === "problems" && (problems.length ? <><ProblemList problems={serious} onFix={fix} onShow={showProblem} />{problems.length > serious.length && <><h3 className="nl-later">Not set up yet</h3><ProblemList problems={problems.filter((problem) => problem.level === "setup")} onFix={fix} onShow={showProblem} /></>}</> : <p className="nl-good">{lab.devices.length ? "Nothing is wrong." : "No machines yet."}</p>)}
+          </div>
+        </aside>
+      )}
+      {ghost && <div className="nl-ghost" style={{ left: ghost.x, top: ghost.y }}><NetIcon name={ghost.kind} size={26} /></div>}
+    </div>
+  );
+}
+
+const DeviceProblems = ({ problems, onFix }) => (problems.length ? <ProblemList problems={problems} onFix={onFix} /> : null);
+
+/** The whole configuration as text, to copy or to replace by pasting one. */
+function ConfigText({ lab, device, commit, showToast }) {
+  const [pasted, setPasted] = useState("");
+  const [report, setReport] = useState(null);
+  const text = configText(device, { paste: true });
+  return (
+    <div className="nl-config">
+      <div className="nl-box-head"><strong>Now</strong><button type="button" className="nl-link" onClick={() => navigator.clipboard.writeText(text).then(() => showToast?.("Configuration copied."), () => showToast?.("Could not copy. Select the text instead.", "error"))}>Copy</button></div>
+      <pre tabIndex={0}>{text}</pre>
+      <label className="nl-field">Paste a configuration<textarea className="nl-mono" rows={7} value={pasted} spellCheck={false} placeholder={"hostname R1\ninterface gi0/0\n ip address 192.168.1.1 255.255.255.0\n no shutdown"} onChange={(event) => setPasted(event.target.value)} /></label>
+      <button type="button" className="nl-btn is-main" disabled={!pasted.trim()} onClick={() => { const done = runConfig(lab, device.id, pasted); commit(done.lab); setReport(done); if (!done.problems.length) setPasted(""); }}>Run these lines</button>
+      {report && <div role="status">{report.applied > 0 && <p className="nl-good">{report.applied} {report.applied === 1 ? "line" : "lines"} applied.</p>}{report.problems.length > 0 && <><p className="nl-error">{report.problems.length} left out:</p><ul className="nl-left-out">{report.problems.map((item) => <li key={item.number}><code>{item.line.trim()}</code><small>Line {item.number}: {item.why.replace(/^% /, "")}</small></li>)}</ul></>}</div>}
+    </div>
+  );
+}

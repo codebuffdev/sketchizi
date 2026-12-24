@@ -80,6 +80,7 @@ import { useCommandPalette } from "./features/navigation/useCommandPalette";
 import { createSketchiziCommandRegistry } from "./features/commands/commandRegistry";
 import { insertArchitecturePack as insertArchitecturePackIntoScene } from "./features/templates/architecturePackInsertion";
 const ThinkingBoard = lazy(() => import("./features/thinking/ThinkingBoard.jsx"));
+const NetworkTab = lazy(() => import("./features/network-lab/NetworkTab.jsx"));
 const MarkdownTab = lazy(() => import("./features/markdown/MarkdownTab.jsx"));
 const TaskManager = lazy(() => import("./features/tasks/TaskManager.jsx"));
 const CreateDesignScreen = lazy(() => import("./features/design/ui/CreateDesignScreen.jsx"));
@@ -88,6 +89,7 @@ import { withDesignProfile } from "./features/design/model/designDocument.js";
 import { getAwsResourceDefinitionById } from "./awsResourceDefinitions";
 import { getKubernetesResourceDefinitionById } from "./kubernetesResourceDefinitions";
 import { getNetworkingResourceDefinitionById } from "./networkingResourceDefinitions.js";
+import { describeLab } from "./features/network-lab/newLab.js";
 import { workspaceClient } from "./features/workspace/workspaceClient.js";
 import { hasMountableCanvas } from "./features/workspace/tabClose.js";
 import { findDuplicateTabName } from "./features/workspace/tabLabel.js";
@@ -166,6 +168,7 @@ const STARTUP_CANVAS_CHOICES = [
   { mode: "pages", accent: "pages", tag: "Structured", art: <><path d="M6 8h34l10 10v62H6z" /><path d="M40 8v10h10" /><rect x="12" y="24" width="26" height="16" rx="2" /><path d="M12 48h30M12 56h30M12 64h20" /><path d="M56 22h18l10 10v48H56z" /><path d="M74 22v10h10" /><path d="M62 42h16M62 50h16M62 58h10" /></>, label: "Pages", description: "Organize your work across separate pages.", icon: <><rect x="5" y="3.5" width="12" height="15" rx="1.5" /><path d="M8 7.5h6M8 11h6M8 14.5h4" /><path d="M9 20.5h10a1 1 0 0 0 1-1v-13" /></> },
   { mode: "todo", accent: "todo", tag: "Tasks", art: <><rect x="2" y="4" width="96" height="74" rx="6" /><path d="M10 12h18M42 12h18M74 12h18" /><rect x="8" y="20" width="22" height="14" rx="3" /><rect x="40" y="20" width="22" height="14" rx="3" /><rect x="72" y="20" width="22" height="14" rx="3" /><rect x="8" y="40" width="22" height="14" rx="3" /><rect x="40" y="40" width="22" height="14" rx="3" /><rect x="8" y="60" width="22" height="14" rx="3" /><path d="m47 27 3 3 6-6" /></>, label: "Todo", description: "Plan and track tasks for your canvas.", icon: <><rect x="4" y="3.5" width="16" height="17" rx="2" /><path d="m7.5 9 1.5 1.5L12 7.5M14 9h3M7.5 15l1.5 1.5 3-3M14 15h3" /></> },
   { mode: "system-design", accent: "system", tag: "Architecture", art: <><ellipse cx="20" cy="32" rx="16" ry="6" /><path d="M4 32v18c0 3.3 7 6 16 6s16-2.7 16-6V32" /><rect x="66" y="4" width="30" height="26" rx="3" /><path d="M66 13h30M66 22h30" /><rect x="66" y="46" width="30" height="26" rx="3" /><path d="M66 55h30M66 64h30" /><path d="M36 40h8c8 0 8-23 16-23h6M36 46h8c8 0 8 29 16 29h6" /></>, className: "startup-canvas-option-system-design", label: "System Design", description: "Architect systems, simulate load & export stacks.", icon: <><rect x="9" y="3" width="6" height="5" rx="1" /><rect x="3" y="16" width="6" height="5" rx="1" /><rect x="15" y="16" width="6" height="5" rx="1" /><path d="M12 8v4M6 16v-4h12v4" /></> },
+  { mode: "network", accent: "network", tag: "Routing", art: <><circle cx="50" cy="14" r="10" /><path d="M40 14h20M50 4c5 5 5 15 0 20M50 4c-5 5-5 15 0 20M50 24v10" /><rect x="34" y="34" width="32" height="14" rx="3" /><path d="M40 41h.1M46 41h.1M52 41h8M40 48 18 60M50 48v12M60 48l22 12" /><rect x="6" y="60" width="24" height="16" rx="2" /><rect x="38" y="60" width="24" height="16" rx="2" /><rect x="70" y="60" width="24" height="16" rx="2" /><path d="M13 80h10M45 80h10M77 80h10" /></>, label: "Network", description: "Connect routers, switches and PCs, then test the routes.", icon: <><circle cx="12" cy="12" r="9" /><path d="M12 10V5.5m0 0-1.8 1.8M12 5.5l1.8 1.8M12 14v4.5m0 0-1.8-1.8M12 18.5l1.8-1.8M5.5 12H10m0 0-1.8-1.8M10 12l-1.8 1.8M18.5 12H14m0 0 1.8-1.8M14 12l1.8 1.8" /></> },
   { mode: "storyboards", accent: "story", tag: "Sequential", art: <><rect x="4" y="6" width="28" height="22" rx="3" /><rect x="36" y="6" width="28" height="22" rx="3" /><rect x="68" y="6" width="28" height="22" rx="3" /><path d="M6 34h24M38 34h24M70 34h24" /><rect x="4" y="42" width="28" height="22" rx="3" /><rect x="36" y="42" width="28" height="22" rx="3" /><rect x="68" y="42" width="28" height="22" rx="3" /><path d="M6 70h24M38 70h24M70 70h24" /></>, className: "startup-canvas-option-storyboards", label: "Storyboards", description: "Frame-by-frame boards and walkthroughs.", icon: <><rect x="3" y="4" width="18" height="11" rx="1.5" /><path d="M3 19.5h4.5M9.75 19.5h4.5M16.5 19.5H21" /></> },
   { mode: "thinking", accent: "thinking", tag: "Brainstorm", art: <><rect x="34" y="30" width="32" height="16" rx="8" /><rect x="2" y="10" width="16" height="9" rx="4.5" /><rect x="2" y="57" width="16" height="9" rx="4.5" /><rect x="80" y="6" width="18" height="9" rx="4.5" /><rect x="80" y="34" width="18" height="9" rx="4.5" /><rect x="80" y="62" width="18" height="9" rx="4.5" /><path d="M34 38C26 38 24 15 18 15M34 38C26 38 24 62 18 62M66 38C74 38 74 11 80 11M66 38h14M66 38C74 38 74 66 80 66" /></>, className: "startup-canvas-option-thinking", label: "Thinking Board", description: "Brainstorm, connect and sort out ideas.", icon: <><circle cx="5.5" cy="12" r="2.4" /><circle cx="18.5" cy="5.5" r="2.4" /><circle cx="18.5" cy="18.5" r="2.4" /><path d="M7.8 11c4-.3 5-4.5 9-4.6M7.8 13c4 .3 5 4.5 9 4.7" /></> },
   { mode: "markdown", accent: "markdown", tag: "Documentation", art: <><rect x="14" y="2" width="72" height="80" rx="5" /><path d="m24 14-5 4 5 4M36 14l5 4-5 4M32 12l-3 12" /><path d="M20 34h20" strokeWidth="3" /><path d="M46 34h20M20 43h46M20 52h34" /><path d="m24 64-5 4 5 4M36 64l5 4-5 4" /></>, className: "startup-canvas-option-markdown", label: "Markdown", description: "Write Markdown with a live, MarkText-style preview.", icon: <><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M6 15V9l3 3.5L12 9v6M16.5 9v6m0 0-2-2m2 2 2-2" /></> },
@@ -514,6 +517,7 @@ function App() {
     queueSketchSave,
     saveThinkingBoardToCloud,
     saveMarkdownDocToCloud,
+    saveNetworkLabToCloud,
     saveCloudDiagramNow,
     navigateToChapter,
     fileManagerBridgeRef,
@@ -636,6 +640,7 @@ function App() {
     updateCanvasTodoItems,
     updateThinkingBoard,
     updateMarkdownDoc,
+    updateNetworkLab,
     updateNotionLive,
     persistActiveCanvasSnapshot,
     switchCanvasTab,
@@ -1249,6 +1254,11 @@ function App() {
       createCanvasTab({ type: "thinking" });
       return;
     }
+    if (mode === "network") {
+      setStartupChooserOpen(false);
+      createCanvasTab({ type: "network" });
+      return;
+    }
     // Markdown is a DOM editor on its own tab, so it never borrows a blank canvas either.
     if (mode === "markdown") {
       setStartupChooserOpen(false);
@@ -1289,7 +1299,7 @@ function App() {
   useEffect(() => {
     const handleWorkspaceCanvasChoice = (event) => {
       const mode = event.detail?.mode;
-      if (mode === "infinite" || mode === "pages" || mode === "todo" || mode === "system-design" || mode === "storyboards" || mode === "thinking" || mode === "markdown") chooseStartupCanvas(mode);
+      if (mode === "infinite" || mode === "pages" || mode === "todo" || mode === "system-design" || mode === "storyboards" || mode === "thinking" || mode === "markdown" || mode === "network") chooseStartupCanvas(mode);
     };
     window.addEventListener("sketchizi:workspace-canvas-choice", handleWorkspaceCanvasChoice);
     return () => window.removeEventListener("sketchizi:workspace-canvas-choice", handleWorkspaceCanvasChoice);
@@ -1615,6 +1625,11 @@ function App() {
     ? canvasTabs.find((tab) => tab.id === activeCanvasId && getWorkspaceTabMode(tab) === "markdown") || null
     : null;
   const isMarkdownTabActive = Boolean(activeMarkdownTab);
+  // A Network tab likewise.
+  const activeNetworkTab = !isTodoTabActive && canvasTabsReady
+    ? canvasTabs.find((tab) => tab.id === activeCanvasId && getWorkspaceTabMode(tab) === "network") || null
+    : null;
+  const isNetworkTabActive = Boolean(activeNetworkTab);
 
   /* ---- Open from Notion: a Markdown tab that stays in sync with a Notion page ---- */
   const [notionOpenDialog, setNotionOpenDialog] = useState(false);
@@ -1675,10 +1690,11 @@ function App() {
   const getAiTabContent = useCallback(() => {
     if (aiTabMode === "todo") return { tasks: taskStore.getState() };
     if (activeThinkingTab) return { board: activeThinkingTab.thinkingBoard };
+    if (activeNetworkTab) return { network: describeLab(activeNetworkTab.networkLab) };
     // The open editor can be ahead of the saved copy.
     if (activeMarkdownTab) return { title: activeMarkdownTab.name, markdown: getMarkdownEditor()?.getText() ?? activeMarkdownTab.markdownDoc?.text ?? "" };
     return {};
-  }, [aiTabMode, activeThinkingTab, activeMarkdownTab]);
+  }, [aiTabMode, activeThinkingTab, activeMarkdownTab, activeNetworkTab]);
 
   /* ---- links between tabs ("Link to…", click-through, backlinks) ---- */
   // The active Markdown editor keeps unsaved text in its own state, so the picker reads that instead of the saved copy.
@@ -1748,7 +1764,7 @@ function App() {
     if (status === "missing-tab") { showToast("That tab no longer exists.", "error"); return; }
     if (status === "missing-part") { showToast("The linked part was deleted. Opening the tab instead.", "error"); }
     const target = canvasTabs.find((tab) => tab.id === parsed.tabId);
-    const targetIsCanvas = target && !target.isTodoTab && !["markdown", "thinking"].includes(target.type || target.mode);
+    const targetIsCanvas = target && !target.isTodoTab && !["markdown", "thinking", "network"].includes(target.type || target.mode);
     // With the split view open next to a document, links to a canvas show up in the right pane instead of leaving the doc.
     if (splitOpen && isMarkdownTabActive && targetIsCanvas) {
       setSplitTarget({ tabId: parsed.tabId, elementId: status === "ok" && parsed.part?.kind === "el" ? parsed.part.id : null });
@@ -1928,6 +1944,15 @@ function App() {
     lastThinkingSavedRef.current = { tabId: thinkingBoardSaveTabId, board: thinkingBoardForSave };
     saveThinkingBoardToCloud(thinkingBoardSaveTabId, thinkingBoardForSave);
   }, [thinkingBoardForSave, thinkingBoardSaveTabId, saveThinkingBoardToCloud]);
+  const networkLabForSave = activeNetworkTab?.networkLab || null;
+  const networkSaveTabId = activeNetworkTab?.id || "";
+  const lastNetworkSavedRef = useRef(null);
+  useEffect(() => {
+    if (!networkLabForSave) return;
+    const last = lastNetworkSavedRef.current;
+    lastNetworkSavedRef.current = { tabId: networkSaveTabId, lab: networkLabForSave };
+    if (last?.tabId === networkSaveTabId && last.lab !== networkLabForSave) saveNetworkLabToCloud(networkSaveTabId, networkLabForSave);
+  }, [networkLabForSave, networkSaveTabId, saveNetworkLabToCloud]);
   const isTodoTabActiveRef = useRef(false);
   const toggleAiAskRef = useRef(toggleAiAsk);
   toggleAiAskRef.current = toggleAiAsk;
@@ -2180,7 +2205,7 @@ function App() {
   const noOpenCanvas = canvasTabsReady && canvasTabs.length === 0;
 
   return (
-    <div className={`${isDarkTheme ? "app theme-dark" : "app theme-light"} ${legacyPanelClasses.join(" ")} ${nativeMenuOpen ? "native-menu-open" : ""} ${aiAskOpen ? "ai-ask-open" : ""} ${isZenMode ? "is-zen-mode" : ""} ${startupChooserOpen ? "startup-chooser-active" : ""} ${isThinkingTabActive ? "is-thinking-active" : ""} ${isMarkdownTabActive ? "is-markdown-active" : ""} ${isMarkdownTabActive && splitOpen ? "is-md-split" : ""} canvas-first-header sk-compact-hud`} data-theme={isDarkTheme ? "dark" : "light"} data-welcome-open={isWelcomeOrDashboardOpen ? "true" : "false"} data-open-panel={activeLeftPanel === "iconLibrary" ? "icon-library" : activeRightPanel === "properties" ? "properties" : activeTransientPanel || "none"} data-left-panel={activeLeftPanel || "none"} data-right-panel={activeRightPanel || "none"}>
+    <div className={`${isDarkTheme ? "app theme-dark" : "app theme-light"} ${legacyPanelClasses.join(" ")} ${nativeMenuOpen ? "native-menu-open" : ""} ${aiAskOpen ? "ai-ask-open" : ""} ${isZenMode ? "is-zen-mode" : ""} ${startupChooserOpen ? "startup-chooser-active" : ""} ${isThinkingTabActive ? "is-thinking-active" : ""} ${isMarkdownTabActive ? "is-markdown-active" : ""} ${isNetworkTabActive ? "is-network-active" : ""} ${isMarkdownTabActive && splitOpen ? "is-md-split" : ""} canvas-first-header sk-compact-hud`} data-theme={isDarkTheme ? "dark" : "light"} data-welcome-open={isWelcomeOrDashboardOpen ? "true" : "false"} data-open-panel={activeLeftPanel === "iconLibrary" ? "icon-library" : activeRightPanel === "properties" ? "properties" : activeTransientPanel || "none"} data-left-panel={activeLeftPanel || "none"} data-right-panel={activeRightPanel || "none"}>
       {cloudSessionRef.current.active && !cloudDetached && <div className={`cloud-editor-save-status cloud-editor-save-status-${cloudSaveState.state}`} hidden={cloudSaveState.state === "conflict" && cloudConflictDismissed} role={["error", "conflict"].includes(cloudSaveState.state) ? "alert" : "status"}>
         <span className="cloud-editor-save-status-text">{(() => { const target = activeStorageMode === "custom_postgres" ? "Postgres" : "Saved Files"; return cloudSaveState.state === "loading" ? `Loading from ${target}…` : cloudSaveState.state === "pending" || cloudSaveState.state === "saving" ? `Saving to ${target}…` : cloudSaveState.state === "saved" ? `Saved to ${target}` : cloudSaveState.state === "error" && cloudSaveState.retryable ? `Can't reach ${target} — your edits are kept in this browser. ${cloudSaveState.error}` : ["error", "conflict"].includes(cloudSaveState.state) ? cloudSaveState.error : ""; })()}</span>
         <span className="cloud-editor-save-status-actions">
@@ -2345,7 +2370,7 @@ function App() {
         )}
 
         <section className="desktop-canvas-region" aria-label="Canvas workspace">
-          <div className={activeWorkspaceTabId.startsWith("todo:") || isThinkingTabActive || isMarkdownTabActive ? "desktop-canvas-view-hidden" : "desktop-canvas-view"}>
+          <div className={activeWorkspaceTabId.startsWith("todo:") || isThinkingTabActive || isMarkdownTabActive || isNetworkTabActive ? "desktop-canvas-view-hidden" : "desktop-canvas-view"}>
           {canvasMounted && (
           <SketchiziCanvas
             hudSuppressed={isWelcomeOrDashboardOpen}
@@ -2414,6 +2439,11 @@ function App() {
             />
           )}
           </Suspense>
+          <Suspense fallback={<div className="desktop-canvas-view" aria-busy="true" />}>
+          {isNetworkTabActive && !designStudioOpen && (
+            <NetworkTab key={activeNetworkTab.id} tabId={activeNetworkTab.id} lab={activeNetworkTab.networkLab} active={!startupChooserOpen} isDarkTheme={isDarkTheme} showToast={showToast} onChange={(networkLab) => updateNetworkLab(activeNetworkTab.id, networkLab)} />
+          )}
+          </Suspense>
           {canvasTabsReady && !isTodoTabActive && (
             <NotionTabPublish
               tabId={activeCanvasId}
@@ -2422,7 +2452,7 @@ function App() {
               getTab={() => {
                 const tab = canvasTabs.find((item) => item.id === activeCanvasId);
                 const api = apiRef.current;
-                if (!tab || !api || ["markdown", "thinking"].includes(getWorkspaceTabMode(tab))) return tab || null;
+                if (!tab || !api || ["markdown", "thinking", "network"].includes(getWorkspaceTabMode(tab))) return tab || null;
                 // The stored tab can lag behind the canvas, so publish the live scene.
                 return { ...tab, snapshot: { ...tab.snapshot, elements: api.getSceneElements(), appState: api.getAppState(), files: api.getFiles() } };
               }}
@@ -2776,8 +2806,8 @@ function App() {
           showMarkdownZenTools={isMarkdownTabActive}
           aiOpen={aiAskOpen}
           onToggleAi={toggleAiAsk}
-          onOpenTodo={isThinkingTabActive || isMarkdownTabActive ? null : openTodoTab}
-          mapProps={isThinkingTabActive || isMarkdownTabActive ? null : {
+          onOpenTodo={isThinkingTabActive || isMarkdownTabActive || isNetworkTabActive ? null : openTodoTab}
+          mapProps={isThinkingTabActive || isMarkdownTabActive || isNetworkTabActive ? null : {
             apiRef,
             pinned: minimapOpen,
             onTogglePinned: toggleMapPinned,
