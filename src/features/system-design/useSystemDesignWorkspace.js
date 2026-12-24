@@ -14,6 +14,12 @@ import { computeAutoLayout } from "./autoLayout.js";
 import { BLUEPRINT_GRID, blueprintExtent, getBlueprint } from "./blueprints.js";
 import { createSystemDesignWorkspaceByTabId, normalizeSystemDesignTabState, readSystemDesignTabState, updateSystemDesignWorkspaceTab } from "./systemDesignTabState.js";
 
+/**
+ * Real elements from node and connector skeletons. The ids must stay as given: a connector remembers the ids of its two
+ * boxes, so with new ids it would point at nothing, and the clean-up of loose connectors would delete it.
+ */
+const createElements = (skeletons) => restoreElements(convertToExcalidrawElements(skeletons, { regenerateIds: false }), null);
+
 const newId = (prefix) => `${prefix}_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36).slice(-4)}`;
 
 function isTypingTarget(target) {
@@ -251,7 +257,7 @@ export function useSystemDesignWorkspace({ apiRef, apiReady, activeCanvasId, gri
       const target = { id, x: nodeSkeleton.x, y: nodeSkeleton.y, width: nodeSkeleton.width, height: nodeSkeleton.height };
       skeletons.push(createEdgeSkeleton(selectedNode, target, { protocol: selectedNode.protocol, ...(isAnnotationKind(kind) ? { lineStyle: "dashed" } : {}) }, newId("sdedge")));
     }
-    const created = restoreElements(convertToExcalidrawElements(skeletons), null);
+    const created = createElements(skeletons);
     // Element order is z-order in Excalidraw: a Section goes to the very back so nodes and connectors always draw over it.
     const existing = api.getSceneElementsIncludingDeleted();
     commit(isSection ? [...created, ...existing] : [...existing, ...created]);
@@ -281,7 +287,7 @@ export function useSystemDesignWorkspace({ apiRef, apiReady, activeCanvasId, gri
     const client = createNodeSkeleton("client", position, { manualRps: 10000 }, clientId);
     const sourceRect = { id: clientId, ...position, width: NODE_SIZE.width, height: NODE_SIZE.height, protocol: "HTTPS" };
     const connector = createEdgeSkeleton(sourceRect, target, { protocol: "HTTPS" }, newId("sdedge"));
-    const created = restoreElements(convertToExcalidrawElements([client, connector]), null);
+    const created = createElements([client, connector]);
     commit([...api.getSceneElementsIncludingDeleted(), ...created]);
     api.updateScene({ appState: { selectedElementIds: { [targetId]: true } }, captureUpdate: CaptureUpdateAction.NEVER });
     return clientId;
@@ -299,7 +305,7 @@ export function useSystemDesignWorkspace({ apiRef, apiReady, activeCanvasId, gri
     const annotates = isAnnotationKind(from.kind) || isAnnotationKind(to.kind);
     const skeleton = createEdgeSkeleton(from, to, { ...(ports || {}), protocol: from.protocol, ...(annotates ? { lineStyle: "dashed" } : {}) }, id);
     if (ports) skeleton.customData[CUSTOM_KEY].fixedPorts = true;
-    const created = restoreElements(convertToExcalidrawElements([skeleton]), null);
+    const created = createElements([skeleton]);
     commit([...api.getSceneElementsIncludingDeleted(), ...created]);
     return id;
   }, [apiRef, canEdit, commit]);
@@ -399,10 +405,12 @@ export function useSystemDesignWorkspace({ apiRef, apiReady, activeCanvasId, gri
       rects.get(ids.get(edge.from)), rects.get(ids.get(edge.to)),
       edge.protocol ? { protocol: edge.protocol } : {}, newId("sdedge"),
     ));
-    const created = restoreElements(convertToExcalidrawElements([...nodeSkeletons, ...edgeSkeletons]), null);
+    const created = createElements([...nodeSkeletons, ...edgeSkeletons]);
     commit([...api.getSceneElementsIncludingDeleted(), ...created]);
     api.updateScene({ appState: { selectedElementIds: {} }, captureUpdate: CaptureUpdateAction.NEVER });
     showElements(api, created.filter(isSystemDesignNode));
+    // The menu that was clicked is gone, and the focus with it: give it to the canvas so that Ctrl+Z works right away.
+    document.querySelector(".excalidraw-container")?.focus({ preventScroll: true });
     return true;
   }, [apiRef, canEdit, commit, viewportCenterScene, setEnabled]);
 

@@ -81,6 +81,11 @@ html, body {
 :root .app,
 :root .desktop-workspace,
 :root .desktop-canvas-region { overflow-x: clip; }
+/* The grid layer is taller than the canvas area. "hidden" still lets a focus or a script scroll it, which pushes the
+ * whole canvas up and leaves a blank strip below; "clip" looks the same and cannot scroll. */
+@media (min-width: 768px) {
+  :root .app .desktop-canvas-region { overflow: clip; }
+}
 
 /* ------------------------------------------------------------------ *
  * 2. Safe-area insets for floating UI (all sizes)
