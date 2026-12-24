@@ -13,6 +13,7 @@ import KubeLabPanel from "./KubeLabPanel.jsx";
 import ResourceList from "./ResourceList.jsx";
 import "./kubernetes-studio.css";
 import StudioSwitch from "../../devops/StudioSwitch.jsx";
+import { CHARACTER_WIDTH, EDITOR_FONT_SIZE, editorGutter } from "../../devops/studioEditor.js";
 import StudioFindings from "../../devops/StudioFindings.jsx";
 import StudioTabs from "../../devops/StudioTabs.jsx";
 import DiagramActions from "../../devops/DiagramActions.jsx";
@@ -255,7 +256,7 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyReso
   const [completionPosition, setCompletionPosition] = useState({ top: 44, left: 24 });
   const [dismissedCompletionLine, setDismissedCompletionLine] = useState(null);
 
-  const [manifestFontSize, setManifestFontSize] = useState(12);
+  const [manifestFontSize, setManifestFontSize] = useState(EDITOR_FONT_SIZE);
   const [yamlScrollTop, setYamlScrollTop] = useState(0);
   const [shown, setShown] = useState(null); // { line, yaml }: the resource picked on the left, until the YAML changes
   const [manifestSplit, setManifestSplit] = useState(50);
@@ -378,11 +379,11 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyReso
       const lineIndex = beforeCaret.split("\n").length - 1;
       const column = beforeCaret.length - beforeCaret.lastIndexOf("\n") - 1;
       const lineHeight = manifestFontSize * 1.65;
-      const charWidth = manifestFontSize * 0.602;
+      const charWidth = manifestFontSize * CHARACTER_WIDTH;
       const shell = editor.parentElement;
       const shellWidth = shell?.clientWidth || editor.clientWidth;
       const popupWidth = Math.min(390, Math.max(220, shellWidth - 16));
-      const desiredLeft = 16 + column * charWidth - editor.scrollLeft;
+      const desiredLeft = editorGutter(lineCount, manifestFontSize) + 17 + column * charWidth - editor.scrollLeft;
       setCompletionPosition({
         ...suggestionPlacement(16 + lineIndex * lineHeight - editor.scrollTop, 16 + (lineIndex + 1) * lineHeight - editor.scrollTop, shell?.clientHeight || editor.clientHeight),
         left: Math.max(8, Math.min(shellWidth - popupWidth - 8, desiredLeft))
@@ -794,7 +795,7 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyReso
                 <button type="button" onClick={() => setManifestFontSize((size) => Math.min(20, size + 1))} disabled={manifestFontSize >= 20} aria-label="Increase manifest font size" title="Increase font size">A+</button>
                               </div>
             </div>
-            <div key={isKubeLab ? lesson.id : "manifest"} className={activeYamlText ? "k8s-yaml-editor-shell has-content" : "k8s-yaml-editor-shell"}>
+            <div key={isKubeLab ? lesson.id : "manifest"} className={activeYamlText ? "k8s-yaml-editor-shell has-content" : "k8s-yaml-editor-shell"} style={{ "--ds-gutter": `${editorGutter(lineCount, manifestFontSize)}px` }}>
               <div className="k8s-yaml-line-numbers" aria-hidden="true" style={{ fontSize: `${manifestFontSize}px`, lineHeight: 1.65 }}><div style={{ transform: "translateY(-" + yamlScrollTop + "px)" }}>{lineNumbers}</div></div>
               <pre className="k8s-yaml-highlight" aria-hidden="true" style={{ fontSize: `${manifestFontSize}px`, lineHeight: 1.65 }}>{highlighted}</pre>
               <textarea
@@ -877,7 +878,7 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyReso
             <button type="button" className="k8s-studio-primary" disabled={!labPassed || creatingLabDiagram || (labDiagramMessage && !labDiagramMessage.error)} onClick={createLabDiagram}>{creatingLabDiagram ? "Opening…" : "Open in new tab"}</button>
           </div>
         </footer> : null}
-      {inspectorOpen && inspectedResource && <div className="k8s-studio-inspector-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setInspectorOpen(false); }}><section className="k8s-studio-inspector" role="dialog" aria-modal="true" aria-labelledby="k8s-inspector-title"><header className="k8s-studio-inspector-header"><div className="k8s-studio-inspector-identity"><span className="k8s-studio-inspector-kind">K8s Resource</span><strong id="k8s-inspector-title">{inspectedResource.kind}<span>/</span>{inspectedResource.name}</strong><small>{inspectedResource.namespace} <span>·</span> {inspectedResource.apiVersion}</small></div><button type="button" className="k8s-studio-inspector-close" aria-label="Close resource editor" onClick={() => setInspectorOpen(false)}>×</button></header><div className="k8s-studio-inspector-body"><div className="k8s-studio-inspector-editor-label"><span>Manifest YAML</span><span>{inspectorDraft.split("\n").length} lines</span></div><div className="k8s-studio-inspector-code"><div className="k8s-studio-inspector-line-numbers" aria-hidden="true"><div style={{ transform: "translateY(-" + inspectorScrollTop + "px)" }}>{Array.from({ length: Math.max(1, inspectorDraft.split("\n").length) }, (_, index) => <span key={index}>{index + 1}</span>)}</div></div><textarea className="k8s-studio-inspector-editor" aria-label={"Edit YAML for " + inspectedResource.kind + "/" + inspectedResource.name} spellCheck="false" value={inspectorDraft} onScroll={(event) => setInspectorScrollTop(event.currentTarget.scrollTop)} onChange={(event) => { setInspectorDraft(event.target.value); setError(""); }} /></div></div><footer className="k8s-studio-inspector-footer"><span className="k8s-studio-inspector-note">Edits apply to this manifest, not the live cluster.</span><div className="k8s-studio-inspector-actions"><button type="button" className="k8s-studio-secondary" onClick={copyInspectedResource}>Copy YAML</button><button type="button" className="k8s-studio-secondary" onClick={() => setInspectorOpen(false)}>Cancel</button><button type="button" className="k8s-studio-primary" onClick={applyInspectedResource}>Apply changes</button></div></footer></section></div>}
+      {inspectorOpen && inspectedResource && <div className="k8s-studio-inspector-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setInspectorOpen(false); }}><section className="k8s-studio-inspector" role="dialog" aria-modal="true" aria-labelledby="k8s-inspector-title"><header className="k8s-studio-inspector-header"><div className="k8s-studio-inspector-identity"><span className="k8s-studio-inspector-kind">K8s Resource</span><strong id="k8s-inspector-title">{inspectedResource.kind}<span>/</span>{inspectedResource.name}</strong><small>{inspectedResource.namespace} <span>·</span> {inspectedResource.apiVersion}</small></div><button type="button" className="k8s-studio-inspector-close" aria-label="Close resource editor" onClick={() => setInspectorOpen(false)}>×</button></header><div className="k8s-studio-inspector-body"><div className="k8s-studio-inspector-editor-label"><span>Manifest YAML</span><span>{inspectorDraft.split("\n").length} lines</span></div><div className="k8s-studio-inspector-code" style={{ "--ds-gutter": `${editorGutter(inspectorDraft.split("\n").length, manifestFontSize)}px` }}><div className="k8s-studio-inspector-line-numbers" aria-hidden="true" style={{ fontSize: `${manifestFontSize}px`, lineHeight: 1.65 }}><div style={{ transform: "translateY(-" + inspectorScrollTop + "px)" }}>{Array.from({ length: Math.max(1, inspectorDraft.split("\n").length) }, (_, index) => <span key={index}>{index + 1}</span>)}</div></div><textarea className="k8s-studio-inspector-editor" style={{ fontSize: `${manifestFontSize}px`, lineHeight: 1.65 }} aria-label={"Edit YAML for " + inspectedResource.kind + "/" + inspectedResource.name} spellCheck="false" value={inspectorDraft} onScroll={(event) => setInspectorScrollTop(event.currentTarget.scrollTop)} onChange={(event) => { setInspectorDraft(event.target.value); setError(""); }} /></div></div><footer className="k8s-studio-inspector-footer"><span className="k8s-studio-inspector-note">Edits apply to this manifest, not the live cluster.</span><div className="k8s-studio-inspector-actions"><button type="button" className="k8s-studio-secondary" onClick={copyInspectedResource}>Copy YAML</button><button type="button" className="k8s-studio-secondary" onClick={() => setInspectorOpen(false)}>Cancel</button><button type="button" className="k8s-studio-primary" onClick={applyInspectedResource}>Apply changes</button></div></footer></section></div>}
       </section>
     </div>
   );

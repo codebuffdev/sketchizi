@@ -15,7 +15,7 @@ export default function ResourceList({ resources, worst, onShow, onEdit }) {
   return (
     <div className="k8s-studio-resource-list">
       {(resources.length >= SEARCH_FROM || query) && <input type="search" className="devops-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`Search ${resources.length} resources`} aria-label="Search resources" />}
-      {!found.length && <p className="devops-none" role="status">Nothing matches “{query}”.</p>}
+      {resources.length > 0 && !found.length && <p className="devops-none" role="status">Nothing matches “{query}”.</p>}
       {FAMILIES.map(([family, title]) => {
         const mine = found.filter((resource) => familyOf(resource.kind) === family);
         if (!mine.length) return null;

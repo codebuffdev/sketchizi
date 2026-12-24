@@ -137,7 +137,7 @@
 
 
 /* Evidence-linked service failure summary */
-.docker-studio-failure-evidence{margin:10px 0;padding:12px;border:1px solid var(--ds-danger-line);border-radius:10px;background:var(--ds-danger-soft)}.docker-studio-failure-evidence>div{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.docker-studio-failure-evidence strong{font-size:12px;color:var(--ds-danger)}.docker-studio-failure-evidence span{font-size:10px;padding:4px 7px;border-radius:20px;background:var(--ds-danger-soft);color:var(--ds-muted)}.docker-studio-failure-evidence p{margin:8px 0;overflow-wrap:anywhere;font:11px/1.5 ui-monospace,monospace;color:var(--ds-ink)}.docker-studio-failure-evidence small{font-size:10px;line-height:1.5;color:var(--ds-muted)}
+.docker-studio-failure-evidence{margin:10px 0;padding:12px;border:1px solid var(--ds-danger-line);border-radius:10px;background:var(--ds-danger-soft)}.docker-studio-failure-evidence>div{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.docker-studio-failure-evidence strong{font-size:12px;color:var(--ds-danger)}.docker-studio-failure-evidence span{font-size:10px;padding:4px 7px;border-radius:20px;background:var(--ds-danger-soft);color:var(--ds-muted)}.docker-studio-failure-evidence p{margin:8px 0;overflow-wrap:anywhere;font:11px/1.5 var(--ds-mono);color:var(--ds-ink)}.docker-studio-failure-evidence small{font-size:10px;line-height:1.5;color:var(--ds-muted)}
 
 
 /* Service-specific next-step guidance derived from failure evidence */
@@ -180,10 +180,10 @@
 .docker-studio-font-controls{display:flex;align-items:center;gap:6px;color:var(--ds-muted);font-size:10px}
 .docker-studio-font-controls button{height:26px;min-width:28px;padding:0 5px;border:1px solid var(--ds-line);border-radius:5px;background:var(--ds-raised);color:var(--ds-ink);cursor:pointer}
 .docker-studio-font-controls button:disabled{opacity:.4;cursor:default}
-.docker-studio-yaml-shell{position:relative;flex:1;min-height:0;overflow:hidden;background:var(--ds-surface);font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
-.docker-studio-yaml-gutter{position:absolute;z-index:3;inset:0 auto 0 0;width:48px;overflow:hidden;padding:12px 9px 20px 0;box-sizing:border-box;border-right:1px solid var(--ds-line);background:var(--ds-surface);color:var(--ds-muted);text-align:right;pointer-events:none}
+.docker-studio-yaml-shell{position:relative;flex:1;min-height:0;overflow:hidden;background:var(--ds-surface);font-family:var(--ds-mono)}
+.docker-studio-yaml-gutter{position:absolute;z-index:3;inset:0 auto 0 0;width:var(--ds-gutter);overflow:hidden;padding:12px 9px 20px 0;box-sizing:border-box;border-right:1px solid var(--ds-line);background:var(--ds-surface);color:var(--ds-muted);text-align:right;pointer-events:none}
 .docker-studio-yaml-gutter span{display:block;height:1.65em}
-.docker-studio-yaml-highlight,.docker-studio-yaml-input{position:absolute;inset:0;margin:0;padding:12px 16px 20px 60px;border:0;box-sizing:border-box;white-space:pre;overflow:auto;tab-size:2;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-variant-ligatures:none;letter-spacing:0}
+.docker-studio-yaml-highlight,.docker-studio-yaml-input{position:absolute;inset:0;margin:0;padding:12px 16px 20px calc(var(--ds-gutter) + 12px);border:0;box-sizing:border-box;white-space:pre;overflow:auto;tab-size:2;font-family:var(--ds-mono);letter-spacing:0}
 .docker-studio-yaml-highlight{z-index:1;color:var(--ds-ink);pointer-events:none}
 .docker-studio-yaml-input{z-index:2;width:100%;height:100%;resize:none;background:transparent;color:transparent;-webkit-text-fill-color:transparent;caret-color:var(--ds-ink);outline:none!important;box-shadow:none!important}
 .docker-studio-yaml-input::selection{background:color-mix(in srgb,var(--ds-accent) 34%,transparent);-webkit-text-fill-color:transparent}
@@ -235,9 +235,9 @@
 .docker-studio-yaml-input::selection{background:color-mix(in srgb,var(--ds-accent) 34%,transparent)!important;-webkit-text-fill-color:var(--ds-muted)!important}
 
 
-/* Override the legacy generic textarea padding: the gutter overlays the left 48px. */
-.docker-studio .docker-studio-yaml-input{padding:12px 16px 20px 60px!important;text-indent:0!important;letter-spacing:0!important;line-height:1.65;caret-color:var(--ds-ink)!important}
-.docker-studio .docker-studio-yaml-input:focus{padding-left:60px!important;caret-color:var(--ds-ink)!important}
+/* Override the legacy generic textarea padding: the gutter overlays the left. */
+.docker-studio .docker-studio-yaml-input{padding:12px 16px 20px calc(var(--ds-gutter) + 12px)!important;text-indent:0!important;letter-spacing:0!important;line-height:1.65;caret-color:var(--ds-ink)!important}
+.docker-studio .docker-studio-yaml-input:focus{padding-left:calc(var(--ds-gutter) + 12px)!important;caret-color:var(--ds-ink)!important}
 
 
 /* Compose YAML IntelliJ-style inline completion menu. */
@@ -246,7 +246,7 @@
 .docker-compose-yaml-completion-heading{position:sticky;top:0;display:flex;align-items:center;gap:5px;padding:8px 10px;border-bottom:1px solid var(--ds-line);background:var(--ds-raised);color:var(--ds-muted);font-size:10px}
 .docker-compose-yaml-completion-heading kbd{margin-left:auto;padding:2px 4px;border:1px solid var(--ds-line);border-radius:3px;color:var(--ds-ink);font:inherit}
 .docker-compose-yaml-completion{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:8px 10px;border:0;border-bottom:1px solid var(--ds-line);background:transparent;color:var(--ds-ink);text-align:left;cursor:pointer}
-.docker-compose-yaml-completion strong{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px;font-weight:600}
+.docker-compose-yaml-completion strong{font-family:var(--ds-mono);font-size:11px;font-weight:600}
 .docker-compose-yaml-completion small{color:var(--ds-muted);font-size:10px;text-align:right}
 .docker-compose-yaml-completion:hover,.docker-compose-yaml-completion.active{background:var(--ds-accent-soft);color:var(--ds-ink)}
 .docker-compose-yaml-completion.active{box-shadow:inset 2px 0 var(--ds-accent)}

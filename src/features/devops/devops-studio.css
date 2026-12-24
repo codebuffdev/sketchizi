@@ -1,5 +1,7 @@
 /* Shared by the Docker Compose and Kubernetes studios: colours for both themes, full width, the switch between the two. */
 .docker-studio-overlay, .k8s-studio-overlay {
+  --ds-sans: "Inter Variable", Inter, system-ui, sans-serif; --ds-mono: "Fira Code Variable", "Fira Code", ui-monospace, Consolas, monospace;
+  font-family: var(--ds-sans);
   --ds-code: #fbfcfd; --ds-surface: #fff; --ds-raised: #f3f5f8; --ds-line: #dfe3e8; --ds-ink: #1f2933; --ds-muted: #59636f;
   --ds-accent: #4a617e; --ds-on-accent: #fff; --ds-accent-soft: #e3e9f1; --ds-accent-line: #a9bacf;
   --ds-ok: #17663a; --ds-ok-soft: #e7f5ec; --ds-ok-line: #a9d6ba;
@@ -18,12 +20,14 @@
 /* The global frame for dialogs stops at 960px; a studio uses the whole window. */
 :root .app :is(.docker-studio-overlay > .docker-studio, .k8s-studio-overlay > .k8s-studio)[role="dialog"] { max-width: none; max-height: none; }
 
+.app :is(.docker-studio, .k8s-studio), .app :is(.docker-studio, .k8s-studio) :where(button, input, select, summary, h1, h2, h3) { font-family: var(--ds-sans); }
+
 .devops-sr-only { position: absolute !important; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .devops-mark { flex: none; width: 26px; height: 26px; border-radius: 7px; object-fit: cover; }
 .app .devops-switch { flex: none; display: inline-flex; gap: 2px; padding: 3px; border-radius: 9px; background: var(--ds-raised); }
 .app .devops-switch button {
   min-height: 28px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; color: var(--ds-muted);
-  font: 600 13px/1 system-ui, sans-serif; white-space: nowrap; cursor: pointer;
+  font: 600 13px/1 var(--ds-sans); white-space: nowrap; cursor: pointer;
 }
 .app .devops-switch button:hover:not(:disabled) { color: var(--ds-ink); }
 .app .devops-switch button[aria-pressed="true"] { background: var(--ds-surface); color: var(--ds-ink); box-shadow: 0 1px 2px rgb(20 25 32 / 14%); }
@@ -67,7 +71,7 @@
 }
 .app .devops-tabs button {
   flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 10px; border: 0; border-bottom: 2px solid transparent;
-  border-radius: 0; background: transparent; color: var(--ds-muted); font: 600 13px/1 system-ui, sans-serif; white-space: nowrap; cursor: pointer;
+  border-radius: 0; background: transparent; color: var(--ds-muted); font: 600 13px/1 var(--ds-sans); white-space: nowrap; cursor: pointer;
 }
 .app .devops-tabs button:hover { color: var(--ds-ink); }
 .app .devops-tabs button[aria-selected="true"] { border-bottom-color: var(--ds-accent); color: var(--ds-ink); }
@@ -77,31 +81,35 @@
 .app .devops-tabs .is-warning { background: var(--ds-warn-soft); color: var(--ds-warn); }
 .app .devops-tabs .is-ok { background: var(--ds-ok-soft); color: var(--ds-ok); }
 
-.app :is(.k8s-studio-resource-list, .devops-findings, .devops-links) h3 { margin: 16px 0 7px; color: var(--ds-muted); font: 600 13px/1.4 system-ui, sans-serif; }
+.app :is(.k8s-studio-resource-list, .devops-findings, .devops-links) h3 { margin: 16px 0 7px; color: var(--ds-muted); font: 600 13px/1.4 var(--ds-sans); }
 .app :is(.k8s-studio-resource-list, .devops-findings, .devops-links) h3 span { margin-left: 3px; font-weight: 400; }
 .app .k8s-studio-resource-list section:first-of-type h3, .app .devops-links h3:first-child { margin-top: 0; }
 .app .devops-search {
   box-sizing: border-box; width: 100%; min-height: 34px; margin-bottom: 12px; padding: 0 11px; border: 1px solid var(--ds-line); border-radius: 8px;
-  background: var(--ds-surface); color: var(--ds-ink); font: 400 13px/1.2 system-ui, sans-serif;
+  background: var(--ds-surface); color: var(--ds-ink); font: 400 13px/1.2 var(--ds-sans);
 }
 .app .devops-search::placeholder { color: var(--ds-muted); }
 .app .devops-search:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 0; }
 .app .devops-none { margin: 0; color: var(--ds-muted); font-size: 13px; }
 
-.app .devops-tiles { flex: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(216px, 1fr)); gap: 6px; }
+.app :is(.docker-studio, .k8s-studio) :is(.docker-studio-font-controls, .k8s-yaml-editor-controls, .docker-studio-yaml-status, .k8s-yaml-editor-status) :is(button, output, span) { font-size: 12px; }
+.app .docker-studio .docker-studio-selected-details :is(button, span, small, label, strong) { font-size: 12px; }
+.app .k8s-studio .k8s-studio-snapshot-panel :is(strong, small) { font-size: 12.5px; }
+
+.app .devops-tiles { flex: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 6px; }
 .app .devops-tile { position: relative; display: flex; min-width: 0; border: 1px solid var(--ds-line); border-radius: 9px; background: var(--ds-surface); }
 .app .devops-tile:hover { border-color: var(--ds-accent-line); background: var(--ds-raised); }
 .app .devops-tile.is-selected { border-color: var(--ds-accent); background: var(--ds-accent-soft); }
 .app .devops-tile-main {
   flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 48px; padding: 6px 10px; border: 0; border-radius: 9px;
-  background: transparent; color: var(--ds-ink); font-family: system-ui, sans-serif; text-align: left; cursor: pointer;
+  background: transparent; color: var(--ds-ink); font-family: var(--ds-sans); text-align: left; cursor: pointer;
 }
 .app .devops-tile-main:focus-visible, .app .devops-tile-edit:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: -1px; }
 .app .devops-tile img { flex: none; width: 28px; height: 28px; object-fit: contain; }
 .app .devops-tile-main > span { flex: 1; min-width: 0; }
 .app .devops-tile :is(strong, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.app .devops-tile strong { font-size: 13.5px; font-weight: 600; line-height: 1.35; }
-.app .devops-tile small { color: var(--ds-muted); font-size: 12px; line-height: 1.4; }
+.app .devops-tile strong { font-size: 14px; font-weight: 600; line-height: 1.35; }
+.app .devops-tile small { color: var(--ds-muted); font-size: 12.5px; line-height: 1.4; }
 .app .devops-tile i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ds-warn); }
 .app .devops-tile i.is-error { background: var(--ds-danger); }
 .app .devops-tile-edit {
@@ -136,7 +144,7 @@
 .app .devops-fix { position: relative; }
 .app .devops-fix pre, .app .devops-convert pre {
   margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--ds-raised); color: var(--ds-ink); overflow: auto;
-  font: 12px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace;
+  font: 13px/1.6 var(--ds-mono);
 }
 .app .devops-fix button { position: absolute; top: 6px; right: 6px; }
 .app :is(.devops-fix, .devops-convert-head) button {
@@ -150,7 +158,7 @@
 .app .devops-finding .devops-chips { margin-top: 6px; }
 .app .devops-chips button {
   max-width: 100%; min-height: 24px; padding: 0 8px; border: 1px solid var(--ds-line); border-radius: 6px; background: var(--ds-raised); color: var(--ds-ink);
-  font: 400 12px/1.2 system-ui, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
+  font: 400 12px/1.2 var(--ds-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
 }
 .app .devops-chips button:hover { border-color: var(--ds-accent); }
 .app .devops-chips button:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 1px; }
