@@ -16,6 +16,7 @@ import { attachRichTextEditor } from "../../features/canvas/richText/richEditor.
 import ShapeMeasurements from "./ShapeMeasurements";
 import RectangleTitles from "./RectangleTitles";
 import CanvasLinkPills from "./CanvasLinkPills";
+import DiagramTour from "./DiagramTour";
 import ArrowVertexEditor from "./ArrowVertexEditor";
 import CodeBlockLayer from "./CodeBlockLayer";
 import MarkdownBoxLayer from "./MarkdownBoxLayer";
@@ -1270,6 +1271,7 @@ export default function SketchiziCanvas({
         canEdit={canEdit && !viewModeEnabled}
       />
       <CanvasLinkPills api={apiRef.current} canvasRootRef={canvasRootRef} elements={visibleSceneElements} canEdit={canEdit && !viewModeEnabled} />
+      {!hudSuppressed && !dashboardOpen && <DiagramTour api={apiRef.current} canvasRootRef={canvasRootRef} elements={visibleSceneElements} />}
       <CodeBlockLayer apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit} viewModeEnabled={viewModeEnabled || hudSuppressed} canvasTheme={getCanvasAppearanceTheme(activeAppearance, isDarkTheme)} sceneKey={savedSketch} />
       <MarkdownBoxLayer apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit} viewModeEnabled={viewModeEnabled || hudSuppressed} canvasTheme={getCanvasAppearanceTheme(activeAppearance, isDarkTheme)} sceneKey={savedSketch} />
       <TableLayer apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit} viewModeEnabled={viewModeEnabled || hudSuppressed} canvasTheme={getCanvasAppearanceTheme(activeAppearance, isDarkTheme)} sceneKey={savedSketch} />

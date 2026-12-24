@@ -1,3 +1,4 @@
+import { TOUR_EVENT, findTours } from "../diagram-tour/tourScene.js";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { resetView, zoomStep } from "../canvas/focalZoom.js";
 import { ARCHITECTURE_PACKS } from "../templates/architecturePacks.js";
@@ -175,6 +176,17 @@ export function createSketchiziCommandRegistry(context) {
       icon: "□",
       available: () => true,
       execute: fitDiagram,
+    },
+    {
+      id: "view.diagram-tour",
+      label: "Walk me through the diagram",
+      description: "Explain the diagram on this canvas step by step",
+      keywords: ["walk", "tour", "explain", "learn", "step by step", "guide", "play"],
+      category: "View",
+      shortcut: "",
+      icon: "▶",
+      available: () => findTours(apiRef.current?.getSceneElements?.() || []).length > 0,
+      execute: () => window.dispatchEvent(new CustomEvent(TOUR_EVENT)),
     },
     {
       id: "view.toggle-minimap",

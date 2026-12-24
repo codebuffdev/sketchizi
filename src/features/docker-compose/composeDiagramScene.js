@@ -5,6 +5,7 @@ import { INK, MUTED, TONES, arrowPart, boxPart, cardPart, fitText, measureText, 
 import { productIcon } from "../devops/productIcons.js";
 import { planComposeDiagram } from "./composeDiagramLayout.js";
 import { composeServiceType } from "./composeServiceType.js";
+import { composeTour } from "./composeTour.js";
 
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const TYPES = {
@@ -62,7 +63,7 @@ export function buildComposeScene(composeDocument, { newId = () => Math.random()
   const elementIds = new Map(cards.map((card, index) => [card.id, `compose-${run}-card-${index}`]));
   const skeleton = [];
   const files = new Map();
-  const add = (element) => skeleton.push({ roughness: 0, ...element, customData: { composeDiagram: true } });
+  const add = (element, data = {}) => skeleton.push({ roughness: 0, ...element, customData: { composeDiagram: true, ...data } });
   const picture = (key, dataURL) => {
     const id = `compose-icon-${key}`;
     files.set(id, { id, dataURL, mimeType: "image/svg+xml", created: now });
@@ -70,7 +71,10 @@ export function buildComposeScene(composeDocument, { newId = () => Math.random()
   };
 
   const box = plan.boxes.get("project");
-  add(boxPart(box, "#64748b"));
+  const levels = columnXs.map((x) => services.map(([name]) => name).filter((name) => positions.get(name).x === x).sort((a, b) => plan.cards.get(`service:${a}`).y - plan.cards.get(`service:${b}`).y));
+  const tour = composeTour(composeDocument, { levels, edges, volumes })
+    .map((step) => ({ ...step, show: step.show.map((id) => elementIds.get(id)), links: step.links.map((pair) => pair.map((id) => elementIds.get(id))) }));
+  add(boxPart(box, "#64748b"), tour.length ? { tour } : {});
   add({ type: "image", x: box.x + 36, y: box.y + 24, width: 40, height: 40, fileId: picture("project", productIcon("docker").url), status: "saved", scale: [1, 1] });
   add(textPart(box.x + 90, box.y + 16, fitText(composeDocument?.name || "Docker Compose", 26, box.width - 150, measure), 26, INK));
   add(textPart(box.x + 90, box.y + 48, [plural(services.length, "service"), networks.length && plural(networks.length, "network"), volumes.length && plural(volumes.length, "volume")].filter(Boolean).join(" · "), 14, MUTED));

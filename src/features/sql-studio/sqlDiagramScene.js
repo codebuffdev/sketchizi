@@ -3,6 +3,7 @@
 import { layoutDiagram } from "../devops/diagramLayout.js";
 import { INK, MUTED, TONES, arrowPart, boxPart, cardPart, fitText, measureText, textPart } from "../devops/diagramParts.js";
 import { productIcon } from "../devops/productIcons.js";
+import { sqlTour } from "./sqlTour.js";
 
 export const DIALECT_NAMES = Object.freeze({ postgres: "PostgreSQL", mysql: "MySQL", sqlserver: "SQL Server", sqlite: "SQLite" });
 const HEAD = 52;
@@ -126,13 +127,16 @@ export function buildSqlScene(schema, { newId = () => Math.random().toString(36)
   const elementIds = new Map([...cards.keys()].map((id, index) => [id, `sql-${run}-table-${index}`]));
   const skeleton = [];
   const files = new Map();
-  const add = (element) => skeleton.push({ roughness: 0, ...element, customData: { sqlDiagram: true } });
+  const add = (element, data = {}) => skeleton.push({ roughness: 0, ...element, customData: { sqlDiagram: true, ...data } });
   const picture = (key, dataURL) => {
     const id = `sql-icon-${key}`;
     files.set(id, { id, dataURL, mimeType: "image/svg+xml", created: now });
     return id;
   };
 
+  const idsOf = (step) => ({ ...step, show: step.show.map((id) => elementIds.get(id)), links: step.links.map((pair) => pair.map((id) => elementIds.get(id))) });
+  const reading = [...plan.cards].sort(([, a], [, b]) => Number(Boolean(a.loose)) - Number(Boolean(b.loose)) || a.column - b.column || a.y - b.y).map(([id]) => id);
+  const tour = sqlTour(schema, { order: reading, isJoin: (table) => isJoinTable(schema, table) }).map(idsOf);
   const logo = productIcon(schema.dialect);
   boxes.forEach((box, index) => {
     const rect = plan.boxes.get(box.id);
@@ -140,7 +144,7 @@ export function buildSqlScene(schema, { newId = () => Math.random().toString(36)
     const linkCount = links.filter((link) => link.to && mine.has(link.from)).length;
     const about = [plural(box.cards.length, "table"), linkCount && plural(linkCount, "link"), DIALECT_NAMES[schema.dialect]].filter(Boolean).join(" · ");
     const title = schemas.length > 1 ? schemas[index] || schema.name || "Default schema" : schema.name || schemas[0] || "Database";
-    add(boxPart(rect, "#64748b"));
+    add(boxPart(rect, "#64748b"), index === 0 && tour.length ? { tour } : {});
     add({ type: "image", x: rect.x + 36, y: rect.y + 24, width: 40, height: 40, fileId: picture(logo?.id || "database", logo?.url || iconUrl(TONES.storage[0], ART.database)), status: "saved", scale: [1, 1] });
     add(textPart(rect.x + 90, rect.y + 16, fitText(title, 26, rect.width - 150, measure), 26, INK));
     add(textPart(rect.x + 90, rect.y + 48, fitText(about, 14, rect.width - 110, measure), 14, MUTED));

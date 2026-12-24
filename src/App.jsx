@@ -1431,7 +1431,7 @@ function App() {
       appState: { ...api.getAppState(), selectedElementIds: {}, selectedGroupIds: {} },
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     });
-    showElements(api, getCommonBounds(created));
+    showElements(api, getCommonBounds(created), { top: 116 }); // room for "Walk me through it"
     // The studio closes with its button focused; give the focus to the canvas so that Ctrl+Z works right away.
     window.setTimeout(() => {
       if (!document.activeElement || document.activeElement === document.body) document.querySelector(".excalidraw-container")?.focus({ preventScroll: true });
