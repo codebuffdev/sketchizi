@@ -1,6 +1,7 @@
 import { DEVOPS_STUDIOS } from "./devopsStudio.js";
 import "@fontsource-variable/fira-code";
 import "@fontsource-variable/inter";
+import "@fontsource-variable/space-grotesk";
 import "./devops-studio.css";
 
 /** The Docker Compose | Kubernetes switch at the top of both studios. */

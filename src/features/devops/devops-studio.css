@@ -1,6 +1,7 @@
 /* Shared by the Docker Compose and Kubernetes studios: colours for both themes, full width, the switch between the two. */
 .docker-studio-overlay, .k8s-studio-overlay {
   --ds-sans: "Inter Variable", Inter, system-ui, sans-serif; --ds-mono: "Fira Code Variable", "Fira Code", ui-monospace, Consolas, monospace;
+  --ds-bar: "Space Grotesk Variable", var(--ds-sans);
   font-family: var(--ds-sans);
   --ds-code: #fbfcfd; --ds-surface: #fff; --ds-raised: #f3f5f8; --ds-line: #dfe3e8; --ds-ink: #1f2933; --ds-muted: #59636f;
   --ds-accent: #4a617e; --ds-on-accent: #fff; --ds-accent-soft: #e3e9f1; --ds-accent-line: #a9bacf;
@@ -21,6 +22,9 @@
 :root .app :is(.docker-studio-overlay > .docker-studio, .k8s-studio-overlay > .k8s-studio)[role="dialog"] { max-width: none; max-height: none; }
 
 .app :is(.docker-studio, .k8s-studio), .app :is(.docker-studio, .k8s-studio) :where(button, input, select, summary, h1, h2, h3) { font-family: var(--ds-sans); }
+
+/* The bars at the top have a font of their own: the header, the tabs and the title of the editor. */
+.app :is(.docker-studio, .k8s-studio) :is(.docker-studio-header-compact, .k8s-studio-header-compact, .devops-tabs, .docker-studio-pane-heading, .k8s-studio-manifest-title) :is(button, h2, strong, span, em, small, output) { font-family: var(--ds-bar); }
 
 .devops-sr-only { position: absolute !important; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .devops-mark { flex: none; width: 26px; height: 26px; border-radius: 7px; object-fit: cover; }

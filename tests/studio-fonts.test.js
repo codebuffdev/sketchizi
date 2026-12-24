@@ -6,9 +6,9 @@ import { EDITOR_FONT_SIZE, editorGutter } from "../src/features/devops/studioEdi
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const sheets = ["src/features/docker-compose/ui/docker-compose-studio.css", "src/features/kubernetes-studio/ui/kubernetes-studio.css", "src/features/devops/devops-studio.css"];
 
-test("both studios ship their fonts: Fira Code for YAML, Inter for the rest", () => {
+test("both studios ship their fonts: Fira Code for YAML, Space Grotesk for the bars, Inter for the rest", () => {
   const entry = read("src/features/devops/StudioSwitch.jsx");
-  for (const name of ["fira-code", "inter"]) {
+  for (const name of ["fira-code", "inter", "space-grotesk"]) {
     assert.match(entry, new RegExp(`import "@fontsource-variable/${name}"`));
     assert.ok(existsSync(new URL(`../node_modules/@fontsource-variable/${name}/files/${name}-latin-wght-normal.woff2`, import.meta.url)));
   }
