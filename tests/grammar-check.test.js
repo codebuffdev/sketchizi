@@ -63,7 +63,7 @@ test("the checker is only fetched for writing, runs in a worker, and never chang
   assert.match(engine, /new Worker\(new URL\("\.\/grammar\.worker\.js", import\.meta\.url\), \{ type: "module" \}\)/);
   assert.doesNotMatch(engine, /from "harper/);
   const checker = await read("../src/features/writing/writingChecker.js");
-  assert.match(checker, /if \(!list\.some\(\(field\) => words\(field\) >= MIN_WORDS\)\) return;/);
+  assert.match(checker, /if \(!list\.some\(\(field\) => wordsIn\(field\.value \?\? field\.textContent\) >= MIN_WORDS\)\) return;/);
   assert.match(checker, /CSS\.highlights\.set/);
   for (const place of [".sketchizi-rich-editor", ".excalidraw-textEditorContainer textarea", ".sk-md-live", ".mdt-root [contenteditable='true']", ".mdt-source"]) assert.ok(checker.includes(place), place);
   const app = await read("../src/App.jsx");

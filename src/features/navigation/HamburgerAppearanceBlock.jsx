@@ -24,7 +24,7 @@ const GRAMMAR_STATUS = { loading: "Getting ready…", failed: "Could not load. I
 function GrammarSwitch() {
   const { enabled, status } = useSyncExternalStore(subscribeWritingSettings, getWritingSettings);
   return (
-    <button type="button" className="ska-switch" role="switch" aria-checked={enabled} title="Underlines grammar mistakes while you write. The text stays on this device." onClick={() => setGrammarEnabled(!enabled)}>
+    <button type="button" className="ska-switch" role="switch" aria-checked={enabled} title="Underlines grammar mistakes while you write. The text stays on this device, unless you press “Check with AI”." onClick={() => setGrammarEnabled(!enabled)}>
       <span>Grammar check{enabled && GRAMMAR_STATUS[status] && <small>{GRAMMAR_STATUS[status]}</small>}</span><i aria-hidden="true" />
     </button>
   );

@@ -33,5 +33,5 @@ test("the grammar card keeps the caret in the editor", async () => {
 
 test("choosing a grammar fix does not count as a click outside a Markdown box", async () => {
   const box = await read("../src/components/app/MarkdownBoxEditor.jsx");
-  assert.match(box, /closest\("\.sk-writing-card"\)\) return;[^\n]*\n\s*if \(rootRef\.current && !rootRef\.current\.contains\(event\.target\)\) commit\(\);/);
+  assert.match(box, /closest\("\.sk-writing-card, \.sk-ai-check"\)\) return;[^\n]*\n\s*if \(rootRef\.current && !rootRef\.current\.contains\(event\.target\)\) commit\(\);/);
 });

@@ -24,3 +24,20 @@
 .app.theme-dark .sk-writing-fixes .sk-writing-ignore { border-color: transparent; }
 .app.theme-dark .sk-writing-fixes button:not(.is-first):hover { background: #272d35; }
 @media (pointer: coarse) { .sk-writing-fixes button { min-height: 36px; } }
+
+/* "Check with AI", next to the text being written. */
+.sk-ai-check {
+  position: fixed; z-index: 99990; display: inline-flex; align-items: center; gap: 5px; box-sizing: border-box; max-width: calc(100vw - 16px); min-height: 26px; margin: 0; padding: 3px 10px 3px 7px;
+  border: 1px solid #dfe3e8; border-radius: 999px; background: #fff; color: #3f4b59; box-shadow: 0 2px 8px rgb(15 23 42 / .12); font: 600 12px/1.3 "Inter Variable", Inter, system-ui, sans-serif; text-align: left; cursor: pointer;
+}
+.sk-ai-check svg { flex: none; width: 15px; height: 15px; color: #7a4fd6; }
+.sk-ai-check:hover { border-color: #b9a5e8; }
+.sk-ai-check.is-busy { cursor: progress; }
+.sk-ai-check.is-busy svg { animation: sk-ai-check 1.1s ease-in-out infinite alternate; }
+.sk-ai-check.is-failed svg { color: #b45309; }
+.app.theme-dark .sk-ai-check { border-color: #3b434e; background: #1d2127; color: #dfe4ea; box-shadow: 0 2px 8px rgb(0 0 0 / .4); }
+.app.theme-dark .sk-ai-check svg { color: #b79cf5; }
+.app.theme-dark .sk-ai-check.is-failed svg { color: #f0b35e; }
+@keyframes sk-ai-check { to { opacity: .35; } }
+@media (pointer: coarse) { .sk-ai-check { min-height: 34px; } }
+@media (prefers-reduced-motion: reduce) { .sk-ai-check.is-busy svg { animation: none; } }

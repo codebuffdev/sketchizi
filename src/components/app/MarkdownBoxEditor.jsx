@@ -83,7 +83,7 @@ export default function MarkdownBoxEditor({ session, left, top, zoom, theme, onC
 
   useEffect(() => {
     const onPointerDown = (event) => {
-      if (event.target instanceof Element && event.target.closest(".sk-writing-card")) return; // a grammar fix for this text
+      if (event.target instanceof Element && event.target.closest(".sk-writing-card, .sk-ai-check")) return; // grammar help for this text
       if (rootRef.current && !rootRef.current.contains(event.target)) commit();
     };
     document.addEventListener("pointerdown", onPointerDown, true);

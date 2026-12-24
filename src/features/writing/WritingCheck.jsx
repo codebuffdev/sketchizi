@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import AiCheckButton from "./AiCheckButton.jsx";
 import { closeOnEscape } from "../hud/popoverEscape.js";
 import { applyFix } from "./fieldText.js";
 import { explain, issueKey } from "./grammarRules.js";
@@ -23,6 +24,7 @@ const FixLabel = ({ issue, fix }) => {
 export default function WritingCheck() {
   const [card, setCard] = useState(null); // { issue, keyboard, active }
   const [place, setPlace] = useState(null);
+  const [field, setField] = useState(null); // the text that can be checked with AI
   const cardRef = useRef(null);
   const checkerRef = useRef(null);
   const current = useRef(null);
@@ -38,7 +40,7 @@ export default function WritingCheck() {
 
   useEffect(() => {
     if (!isWritingCheckSupported()) return undefined;
-    const checker = createWritingChecker({ onHide: close });
+    const checker = createWritingChecker({ onHide: close, onField: setField });
     checkerRef.current = checker;
     let timer = 0, pending = null;
     const show = (issue) => { pending = null; setCard({ issue, keyboard: false, active: -1 }); };
@@ -115,9 +117,11 @@ export default function WritingCheck() {
     setPlace({ left: Math.max(8, Math.min(word.left - 6, window.innerWidth - width - 8)), top: below ? word.bottom + 7 : Math.max(8, word.top - height - 7) });
   }, [issue]);
 
-  if (!issue) return null;
+  const aiButton = field ? <AiCheckButton key="ai" field={field} checker={checkerRef.current} hidden={Boolean(issue)} /> : null;
+  if (!issue) return aiButton;
   const keepCaret = (event) => event.preventDefault();
-  return (
+  return (<>
+    {aiButton}
     <div ref={cardRef} className="sk-writing-card" role="dialog" aria-label="Grammar suggestion" style={place || { left: 0, top: 0, visibility: "hidden" }} onMouseDown={keepCaret} onPointerDown={keepCaret}>
       <p role="status">{explain(issue.message)}</p>
       <div className="sk-writing-fixes">
@@ -127,5 +131,5 @@ export default function WritingCheck() {
         <button type="button" className="sk-writing-ignore" title="Do not show this again" onClick={() => { close(); ignoreIssue(issueKey(issue)); }}>Ignore</button>
       </div>
     </div>
-  );
+  </>);
 }
