@@ -1,3 +1,5 @@
+import { DEFAULT_FONT_FAMILY_ID } from "../../canvas/fontFamilyDefaults.js";
+
 function id(prefix) {
   const random = globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
   return `${prefix}-${random}`;
@@ -45,7 +47,7 @@ function makeNode({ role, label, type = "rectangle", x, y, width = 180, height =
     text: label,
     originalText: label,
     fontSize: 20,
-    fontFamily: 5,
+    fontFamily: DEFAULT_FONT_FAMILY_ID,
     textAlign: "center",
     verticalAlign: "middle",
     baseline: 18,

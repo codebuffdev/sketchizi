@@ -1,7 +1,9 @@
+import { DEFAULT_FONT_FAMILY_ID } from "../canvas/fontFamilyDefaults.js";
 import { contentFileId, putCachedFiles } from "../workspace/binaryFileCache.js";
 import { buildIconMetadata, isStyleableIconData } from "./styling/iconSourceRegistry.js";
 import { appearanceSession } from "./styling/iconAppearanceLifecycle.js";
-import { CaptureUpdateAction, convertToExcalidrawElements, restoreElements, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, restoreElements, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
+import { convertToExcalidrawElements } from "../canvas/convertElements.js";
 import { logger } from "../../logging/logger";
 import { insertAwsResource, isIntelligentAwsResourceIcon } from "../aws-resources/awsResourceService";
 import { insertKubernetesResource, isIntelligentKubernetesResourceIcon } from "../kubernetes-resources/kubernetesResourceService";
@@ -13,7 +15,7 @@ export function createEditableLibraryElements(icon, x, y) {
     const groups = [groupId];
     const elements = [];
     const add = (spec) => elements.push({ ...spec, groupIds: groups, customData: { ...(spec.customData || {}), diagramIcon: true, editableTemplate: true, iconId: icon.id, iconName: icon.name, iconCategory: icon.category, iconSource: source, ...buildIconMetadata(icon, "native", source) } });
-    const text = (tx, ty, tw, value, opts = {}) => add({ type: "text", x: tx, y: ty, width: tw, text: value, fontSize: opts.fontSize || 16, fontFamily: opts.fontFamily ?? 1, textAlign: opts.textAlign || "center", verticalAlign: opts.verticalAlign || "middle", strokeColor: opts.strokeColor || "#1e1e1e", backgroundColor: opts.backgroundColor || "transparent", autoResize: false });
+    const text = (tx, ty, tw, value, opts = {}) => add({ type: "text", x: tx, y: ty, width: tw, text: value, fontSize: opts.fontSize || 16, fontFamily: opts.fontFamily ?? DEFAULT_FONT_FAMILY_ID, textAlign: opts.textAlign || "center", verticalAlign: opts.verticalAlign || "middle", strokeColor: opts.strokeColor || "#1e1e1e", backgroundColor: opts.backgroundColor || "transparent", autoResize: false });
 
     const box = (bx, by, bw, bh, opts = {}) => add({ type: "rectangle", x: bx, y: by, width: bw, height: bh, strokeColor: opts.strokeColor || "#1e1e1e", backgroundColor: opts.backgroundColor || "#ffffff", fillStyle: opts.fillStyle || "solid", strokeWidth: opts.strokeWidth || 2, roughness: 0, roundness: opts.roundness ?? { type: 3 } });
     const line = (x1, y1, x2, y2, opts = {}) => {
@@ -401,7 +403,7 @@ export function createIconInserter({ apiRef, gridEnabled, gridSize, markRecently
             },
             {
               type: "text", x: x + 12, y: y + 25, width: 186, text: icon.name || "Kubernetes resource",
-              fontSize: 16, fontFamily: 1, textAlign: "center", verticalAlign: "middle",
+              fontSize: 16, fontFamily: DEFAULT_FONT_FAMILY_ID, textAlign: "center", verticalAlign: "middle",
               strokeColor: "#1e1e1e", backgroundColor: "transparent", groupIds: [groupId],
               customData: { diagramIcon: true, iconId: icon.id, iconSource: "kubernetes", kubernetesResource: resource },
             },
@@ -471,7 +473,7 @@ export function createStarterMindMap(apiRef) {
         width: node.width - 32,
         text: node.text,
         fontSize: node.accent ? 20 : 16,
-        fontFamily: 1,
+        fontFamily: DEFAULT_FONT_FAMILY_ID,
         textAlign: "center",
         verticalAlign: "middle",
         strokeColor: "#1e1e1e",

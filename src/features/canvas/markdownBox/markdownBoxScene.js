@@ -3,7 +3,8 @@
  * by renderMarkdownBoxImage() and whose Markdown lives in customData.markdownBox, so it pans, zooms, selects,
  * drags, resizes, duplicates, syncs, saves and exports like any image.
  */
-import { CaptureUpdateAction, convertToExcalidrawElements } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction } from "@excalidraw/excalidraw";
+import { convertToExcalidrawElements } from "../convertElements.js";
 import { putCachedFiles } from "../../workspace/binaryFileCache.js";
 import { renderMarkdownBoxImage } from "./markdownBoxRenderer.js";
 import { MARKDOWN_BOX_DATA_KEY, findMarkdownBoxes, markdownBoxFileId, normalizeMarkdownBoxData, isMarkdownBoxElement } from "./markdownBoxModel.js";

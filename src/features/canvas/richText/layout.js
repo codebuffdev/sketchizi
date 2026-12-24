@@ -5,11 +5,11 @@ import { BADGE_KEY, EMPTY, baseColorOf, charsFor, getBadge, getRichRuns, textOf 
 
 export const FONT_CSS = Object.freeze({
   1: "Virgil", 2: "Helvetica", 3: "Cascadia", 4: "Kalam", 5: "Excalifont", 6: "Nunito", 7: "Lilita One",
-  8: "Comic Shanns", 9: "Liberation Sans", 21: "JetBrains Mono",
+  8: "Comic Shanns", 9: "Liberation Sans", 21: "JetBrains Mono", 22: "Zed Mono",
 });
 
 export function fontStringFor(element) {
-  const family = FONT_CSS[element?.fontFamily] || FONT_CSS[5];
+  const family = FONT_CSS[element?.fontFamily] || FONT_CSS[4];
   return `${Number(element?.fontSize) || 20}px "${family}", sans-serif`;
 }
 

@@ -112,8 +112,8 @@ test("reset defaults agree with the text tool's factory preset", async () => {
 /* ------------------------------------------------------------------ dock wiring */
 
 test("every font offered in the dock is a supported Excalidraw id, named in its own face", () => {
-  assert.deepEqual(DOCK_FONTS.map((font) => font.label), ["Kalam", "Excalifont", "Comic Shanns", "JetBrains Mono", "Handwritten"]);
-  for (const font of DOCK_FONTS) assert.ok(normalizeFontFamilyId(font.fontFamily) !== null || font.id === "mono", font.id);
+  assert.deepEqual(DOCK_FONTS.map((font) => font.label), ["Kalam", "Comic Shanns", "JetBrains Mono", "Zed Mono"]);
+  for (const font of DOCK_FONTS) assert.ok(normalizeFontFamilyId(font.fontFamily) !== null, font.id);
   assert.match(textDock, /style: \{ fontFamily: item\.css \}/);
 });
 

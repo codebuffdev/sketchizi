@@ -1,4 +1,4 @@
-import { convertToExcalidrawElements } from "@excalidraw/excalidraw";
+import { convertToExcalidrawElements } from "../canvas/convertElements.js";
 import { DEFAULT_FRAME_SIZE, FRAME_GAP, FRAME_ORDER_KEY, FRAME_EDIT_HEIGHT_FACTOR, getEditInsets, getFrameViewport } from "./frameModel.js";
 
 /** One native Excalidraw frame element (empty), numbered for the storyboard order. */

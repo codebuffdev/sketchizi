@@ -1,4 +1,6 @@
-import { CaptureUpdateAction, convertToExcalidrawElements, restoreElements } from "@excalidraw/excalidraw";
+import { DEFAULT_FONT_FAMILY_ID } from "../canvas/fontFamilyDefaults.js";
+import { CaptureUpdateAction, restoreElements } from "@excalidraw/excalidraw";
+import { convertToExcalidrawElements } from "../canvas/convertElements.js";
 import { buildIconMetadata } from "../icon-library/styling/iconSourceRegistry.js";
 import { getAwsResourceDefinitionForIcon, getAwsResourceDefinitionById, getAwsResourceDefaults } from "../../awsResourceDefinitions";
 import { logger } from "../../logging/logger";
@@ -44,7 +46,7 @@ function textElement(x, y, width, text, resource, part, options = {}) {
     width,
     text,
     fontSize: options.fontSize || 14,
-    fontFamily: 1,
+    fontFamily: DEFAULT_FONT_FAMILY_ID,
     textAlign: options.textAlign || "left",
     verticalAlign: "middle",
     strokeColor: options.strokeColor || "#1e1e1e",

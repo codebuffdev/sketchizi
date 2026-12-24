@@ -22,13 +22,14 @@ if (typeof window !== "undefined") {
 import React from "react";
 import ReactDOM from "react-dom/client";
 import "@excalidraw/excalidraw/index.css";
-// Kalam (the default text font) and JetBrains Mono ship with the app, so text never waits on Google Fonts.
+// Kalam (the default text font), JetBrains Mono and Zed Mono ship with the app, so text never waits on Google Fonts.
 import "@fontsource/kalam/300.css";
 import "@fontsource/kalam/400.css";
 import "@fontsource/kalam/700.css";
 import "@fontsource/jetbrains-mono/400.css";
 import "@fontsource/jetbrains-mono/500.css";
 import "@fontsource/jetbrains-mono/700.css";
+import "./assets/fonts/zed-mono/zed-mono.css";
 import "./styles.css";
 import "./styles/window-controls-overlay.css";
 import "./styles/icon-panel-v2.css";

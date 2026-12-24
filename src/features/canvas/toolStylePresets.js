@@ -1,4 +1,5 @@
 import { strokeWidthAppStatePatch } from "./strokeWidthKey.js";
+import { newTextFontFamilyId } from "./fontFamilyDefaults.js";
 import { toCanvasArrowhead } from "./arrowheads.js";
 import { PRESET_SHAPE_TYPE } from "./presetShapes.js";
 
@@ -192,7 +193,8 @@ export function normalizeStyleValue(key, value) {
       return VALID_ARROWHEADS.has(value) ? toCanvasArrowhead(value) : undefined;
     case "fontFamily": {
       const family = Number(value);
-      return Number.isInteger(family) && family > 0 && family < 100 ? family : undefined;
+      // Remembered from before Excalifont and Handwritten were removed: fall back to the canvas font.
+      return newTextFontFamilyId(family) ?? undefined;
     }
     case "fontSize": {
       const size = Number(value);

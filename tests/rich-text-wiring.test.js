@@ -60,5 +60,5 @@ test("rich runs live under their own key, so legacy per-run color stripping is u
 test("host fonts are registered and loaded", () => {
   assert.match(dock, /registerHostFonts\(\)/);
   assert.match(read("src/main.jsx"), /import "@fontsource\/jetbrains-mono\/500\.css";/);
-  assert.match(read("src/features/canvas/fontFamilyDefaults.js"), /9, 21\]/);
+  assert.match(read("src/features/canvas/fontFamilyDefaults.js"), /9, 21, 22\]/);
 });

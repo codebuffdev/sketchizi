@@ -4,7 +4,7 @@
 // clipboard, downloads). An SVG drawn that way cannot see the page's web fonts and cannot fetch anything, so every face
 // its text uses has to be inside the SVG as a data: URL, or the text falls back to a plain system font. Excalidraw's own
 // export tries to do that, but its subsetting step can fail and then leaves an unusable URL, and it knows nothing about
-// the fonts Sketchizi adds itself (Kalam, JetBrains Mono). This module fills the gap: for every character of every
+// the fonts Sketchizi adds itself (Kalam, JetBrains Mono, Zed Mono). This module fills the gap: for every character of every
 // <text>, the first family in its font-family list with a face that covers the character is embedded, whole, from a
 // file served by the app itself (no third-party request).
 //
@@ -17,6 +17,9 @@ import monoLatin from "@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400
 import monoLatinExt from "@fontsource/jetbrains-mono/files/jetbrains-mono-latin-ext-400-normal.woff2?url";
 import monoCyrillic from "@fontsource/jetbrains-mono/files/jetbrains-mono-cyrillic-400-normal.woff2?url";
 import monoGreek from "@fontsource/jetbrains-mono/files/jetbrains-mono-greek-400-normal.woff2?url";
+import zedLatin from "../../assets/fonts/zed-mono/zed-mono-latin-italic.woff2?url";
+import zedLatinExt from "../../assets/fonts/zed-mono/zed-mono-latin-ext-italic.woff2?url";
+import zedCyrillicGreek from "../../assets/fonts/zed-mono/zed-mono-cyrillic-greek-italic.woff2?url";
 
 const LATIN = "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD";
 const LATIN_EXT = "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF";
@@ -33,6 +36,11 @@ export const HOST_FONT_FACES = Object.freeze({
     { url: monoLatinExt, unicodeRange: LATIN_EXT },
     { url: monoCyrillic, unicodeRange: "U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116" },
     { url: monoGreek, unicodeRange: "U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF" },
+  ],
+  "Zed Mono": [
+    { url: zedLatin, unicodeRange: LATIN },
+    { url: zedLatinExt, unicodeRange: "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0300-036F,U+1E00-1EFF,U+2070-20AB,U+20AD-20C0,U+2100-2121,U+2123-2190,U+2192,U+2194-2211,U+2213-2214,U+2216-23FF,U+2500-25FF,U+2610-2612,U+2713-2717" },
+    { url: zedCyrillicGreek, unicodeRange: "U+0370-03FF,U+0400-052F" },
   ],
 });
 

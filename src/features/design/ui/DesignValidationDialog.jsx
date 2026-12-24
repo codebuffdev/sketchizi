@@ -1,3 +1,4 @@
+import { DEFAULT_FONT_FAMILY_ID } from "../../canvas/fontFamilyDefaults.js";
 import { useMemo, useState } from "react";
 import { findRecommendationPosition } from "../validation/recommendationLayout.js";
 import { buildDesignImprovementReview } from "../validation/designImprovementReview.js";
@@ -79,7 +80,7 @@ export default function DesignValidationDialog({ open, onClose, apiRef, profile,
       customData: { designRole: role, role, createdFrom: "completeness-report" },
       text: role,
       fontSize: 20,
-      fontFamily: 5,
+      fontFamily: DEFAULT_FONT_FAMILY_ID,
       textAlign: "center",
       verticalAlign: "middle",
     };
@@ -132,7 +133,7 @@ export default function DesignValidationDialog({ open, onClose, apiRef, profile,
         customData: { design: { role: recommendation.role } },
         text: recommendation.role,
         fontSize: 20,
-        fontFamily: 1,
+        fontFamily: DEFAULT_FONT_FAMILY_ID,
         textAlign: "center",
         verticalAlign: "middle",
       };

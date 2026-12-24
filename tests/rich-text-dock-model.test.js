@@ -12,7 +12,7 @@ const measure = ({ text, fontSize, lineHeight }) => { const lines = text.split("
 
 test("the four semantic presets match the spec sizes", () => {
   assert.deepEqual(TYPOGRAPHY_PRESETS.map((p) => [p.label, p.fontSize]), [["Title", 28], ["Heading", 20], ["Body", 15], ["Mono Note", 13]]);
-  assert.deepEqual(DOCK_FONTS.map((f) => f.label), ["Kalam", "Excalifont", "Comic Shanns", "JetBrains Mono", "Handwritten"]);
+  assert.deepEqual(DOCK_FONTS.map((f) => f.label), ["Kalam", "Comic Shanns", "JetBrains Mono", "Zed Mono"]);
   assert.deepEqual(DOCK_LINE_HEIGHTS, [1.2, 1.5, 1.8]);
   assert.equal(nearestDockLineHeight(1.25), 1.2);
   assert.equal(nearestDockLineHeight(1.6), 1.5);
@@ -34,11 +34,11 @@ test("Title / Heading set size + bold weight + heading level; Body clears them; 
   assert.equal(applyTypographyPreset(plain, "nope"), plain, "unknown preset is a no-op");
 });
 
-test("fonts map to Excalidraw ids (Handwritten is Virgil, JetBrains Mono is the host font)", () => {
-  assert.deepEqual(DOCK_FONTS.map((f) => [f.id, f.fontFamily]), [["kalam", 4], ["excalifont", 5], ["comic-shanns", 8], ["mono", 21], ["handwritten", 1]]);
+test("fonts map to Excalidraw ids (JetBrains Mono and Zed Mono are host fonts)", () => {
+  assert.deepEqual(DOCK_FONTS.map((f) => [f.id, f.fontFamily]), [["kalam", 4], ["comic-shanns", 8], ["mono", 21], ["zed-mono", 22]]);
   assert.equal(applyDockFont(el("x"), "kalam", { measure }).fontFamily, 4);
   assert.equal(applyDockFont(el("x"), "mono", { measure }).fontFamily, 21);
-  assert.equal(applyDockFont(el("x", { fontFamily: 21 }), "handwritten", { measure }).fontFamily, 1);
+  assert.equal(applyDockFont(el("x", { fontFamily: 21 }), "zed-mono", { measure }).fontFamily, 22);
   assert.equal(applyDockFont(el("x"), "nope", { measure }).fontFamily, 5, "unknown font is a no-op");
 });
 

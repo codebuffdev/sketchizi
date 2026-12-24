@@ -1,3 +1,5 @@
+import { withAppFonts } from "../canvas/fontFamilyDefaults.js";
+
 /**
  * Insert a curated architecture pack into the live Excalidraw scene.
  *
@@ -22,7 +24,7 @@ export function buildArchitecturePackElements(pack, existingElements = [], { now
     offsetY = Math.max(100, minY);
   }
 
-  return (pack?.elements || []).map((el, idx) => ({
+  return withAppFonts(pack?.elements).map((el, idx) => ({
     ...el,
     id: `tpl-${pack.id}-${now}-${idx}`,
     x: el.x + (offsetX - 100),

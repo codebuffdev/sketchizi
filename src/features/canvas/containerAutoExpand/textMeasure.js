@@ -8,7 +8,7 @@ import * as excalidrawCommon from "@excalidraw/common";
 const FALLBACK_FAMILIES = {
   1: "Virgil", 2: "Helvetica", 3: "Cascadia", 4: "Kalam", 5: "Excalifont",
   6: "Nunito", 7: "Lilita One", 8: "Comic Shanns", 9: "Liberation Sans", 10: "Assistant",
-  21: "JetBrains Mono",
+  21: "JetBrains Mono", 22: "Zed Mono",
 };
 
 let sharedContext = null;
@@ -21,7 +21,7 @@ function getContext() {
 
 function fontString(fontSize, fontFamily) {
   if (typeof excalidrawCommon.getFontString === "function") return excalidrawCommon.getFontString({ fontSize, fontFamily });
-  return `${fontSize}px ${FALLBACK_FAMILIES[fontFamily] || "Excalifont"}, sans-serif`;
+  return `${fontSize}px ${FALLBACK_FAMILIES[fontFamily] || "Kalam"}, sans-serif`;
 }
 
 export function measureTextBlock({ text, fontSize, fontFamily, lineHeight }) {

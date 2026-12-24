@@ -7,9 +7,9 @@ import { DOCK_FONTS } from "../src/features/canvas/richText/textDockModel.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
-test("the Markdown tab offers the same five fonts, in the same order, as the text dock", () => {
+test("the Markdown tab offers the same fonts, in the same order, as the text dock", () => {
   assert.deepEqual(MARKDOWN_FONTS.map((f) => f.label), DOCK_FONTS.map((f) => f.label));
-  assert.deepEqual(MARKDOWN_FONTS.map((f) => f.label), ["Kalam", "Excalifont", "Comic Shanns", "JetBrains Mono", "Handwritten"]);
+  assert.deepEqual(MARKDOWN_FONTS.map((f) => f.label), ["Kalam", "Comic Shanns", "JetBrains Mono", "Zed Mono"]);
   for (const f of MARKDOWN_FONTS) assert.equal(f.css, DOCK_FONTS.find((d) => d.label === f.label).css);
 });
 

@@ -1,4 +1,4 @@
-import { DEFAULT_FONT_FAMILY_ID, normalizeFontFamilyId } from "./features/canvas/fontFamilyDefaults.js";
+import { DEFAULT_FONT_FAMILY_ID, newTextFontFamilyId } from "./features/canvas/fontFamilyDefaults.js";
 import { prepareTabsForPersistence, sanitizeTabsForPersistence } from "./features/workspace/tabSnapshot.js";
 
 const DB_NAME = "sketchizi-local-state";
@@ -145,7 +145,7 @@ export function buildSketchPersistenceRecord({ elements, appState, files, metada
       scrollY: appState?.scrollY || 0,
       zoom: appState?.zoom?.value || 1,
       gridModeEnabled: !!appState?.gridModeEnabled,
-      currentItemFontFamily: normalizeFontFamilyId(appState?.currentItemFontFamily) ?? DEFAULT_FONT_FAMILY_ID,
+      currentItemFontFamily: newTextFontFamilyId(appState?.currentItemFontFamily) ?? DEFAULT_FONT_FAMILY_ID,
       gridSize: appState?.gridSize,
       gridStep: appState?.gridStep,
     },

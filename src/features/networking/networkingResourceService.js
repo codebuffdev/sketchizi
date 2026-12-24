@@ -1,4 +1,6 @@
-import { CaptureUpdateAction, convertToExcalidrawElements, restoreElements } from "@excalidraw/excalidraw";
+import { DEFAULT_FONT_FAMILY_ID } from "../canvas/fontFamilyDefaults.js";
+import { CaptureUpdateAction, restoreElements } from "@excalidraw/excalidraw";
+import { convertToExcalidrawElements } from "../canvas/convertElements.js";
 import { getNetworkingResourceDefinitionForIcon, getNetworkingResourceDefinitionById, getNetworkingResourceDefaults, validateCidr } from "../../networkingResourceDefinitions.js";
 import { networkingCanvasGlyph } from "./networkingIconArtwork.js";
 export function createNetworkingResourceId() { return `networking-resource-${typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`}`; }
@@ -11,8 +13,8 @@ export function insertNetworkingResource({ api, icon, x, y, markRecentlyUsed }) 
   const groupId = networkingResourceId;
   const raw = [
     { type: "rectangle", x, y, width: 280, height: 150, strokeColor: "#2563a6", backgroundColor: "#eef6ff", fillStyle: "solid", strokeWidth: 2, roughness: 0, roundness: { type: 3 }, groupIds: [groupId], customData: { diagramIcon: true, networkingResource: resource, networkingResourcePart: "container" } },
-    { type: "text", x: x + 14, y: y + 4, width: 252, text: properties.name, fontSize: 18, fontFamily: 1, textAlign: "center", verticalAlign: "middle", strokeColor: "#16324f", backgroundColor: "transparent", autoResize: false, groupIds: [groupId], customData: { diagramIcon: true, networkingResource: resource, networkingResourcePart: "name" } },
-    { type: "text", x: x + 14, y: y + 112, width: 252, text: "Networking resource", fontSize: 13, fontFamily: 1, textAlign: "center", verticalAlign: "middle", strokeColor: "#375a7f", backgroundColor: "transparent", autoResize: false, groupIds: [groupId], customData: { diagramIcon: true, networkingResource: resource, networkingResourcePart: "details" } },
+    { type: "text", x: x + 14, y: y + 4, width: 252, text: properties.name, fontSize: 18, fontFamily: DEFAULT_FONT_FAMILY_ID, textAlign: "center", verticalAlign: "middle", strokeColor: "#16324f", backgroundColor: "transparent", autoResize: false, groupIds: [groupId], customData: { diagramIcon: true, networkingResource: resource, networkingResourcePart: "name" } },
+    { type: "text", x: x + 14, y: y + 112, width: 252, text: "Networking resource", fontSize: 13, fontFamily: DEFAULT_FONT_FAMILY_ID, textAlign: "center", verticalAlign: "middle", strokeColor: "#375a7f", backgroundColor: "transparent", autoResize: false, groupIds: [groupId], customData: { diagramIcon: true, networkingResource: resource, networkingResourcePart: "details" } },
     ...networkingCanvasGlyph(definition.resourceType, x, y + 28, groupId, resource),
   ];
   const inserted = restoreElements(convertToExcalidrawElements(raw), null, { deleteInvisibleElements: true }); const ids = inserted.map((e) => e.id);

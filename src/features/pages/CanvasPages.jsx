@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CaptureUpdateAction, convertToExcalidrawElements } from '@excalidraw/excalidraw';
+import { CaptureUpdateAction } from '@excalidraw/excalidraw';
+import { convertToExcalidrawElements } from '../canvas/convertElements.js';
 import { getPages, pageSkeleton, validSize, duplicatePage, getPageViewportMask, getPageFitViewport, arrivedWithSavedScene, getChapterBroughtToFront, isElementWithinPage, PAGE_MARKER } from './pageModel.js';
 import './pages.css';
 import PagesBookWorkspace from './PagesBookWorkspace.jsx';

@@ -12,7 +12,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { createPortal } from "react-dom";
 import IconLibraryPanel from "./IconLibraryPanel";
 import PropertiesPanel from "./PropertiesPanel";
-import { CaptureUpdateAction, convertToExcalidrawElements, getCommonBounds, newElementWith, restoreElements } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, getCommonBounds, newElementWith, restoreElements } from "@excalidraw/excalidraw";
+import { convertToExcalidrawElements } from "./features/canvas/convertElements.js";
 import { usePanelState } from "./features/navigation/usePanelState";
 import { useNativeSketchiziMenu } from "./features/navigation/useNativeSketchiziMenu";
 import { registerExportStudioShortcut } from "./features/navigation/exportStudioShortcut.js";

@@ -1,4 +1,5 @@
-import { CaptureUpdateAction, convertToExcalidrawElements, restoreElements } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, restoreElements } from "@excalidraw/excalidraw";
+import { convertToExcalidrawElements } from "./convertElements.js";
 import { buildPresetSkeleton } from "./presetShapes.js";
 
 const newGroupId = () => `grp-${globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`}`;

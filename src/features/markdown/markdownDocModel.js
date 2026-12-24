@@ -100,18 +100,23 @@ export const colorValue = (id, part = "text", dark = false) => (isCustomColor(id
 
 /**
  * Inline fonts share the coloured-run span: `<span data-ff="kalam">text</span>`. The ids match the text dock's font list
- * (Kalam, Excalifont, Comic Shanns, JetBrains Mono, Handwritten) so a page can use the same faces as the canvas.
+ * (Kalam, Comic Shanns, JetBrains Mono, Zed Mono) so a page can use the same faces as the canvas.
  */
 export const MARKDOWN_FONTS = Object.freeze([
   { id: "kalam", label: "Kalam", css: '"Kalam", cursive' },
-  { id: "excalifont", label: "Excalifont", css: '"Excalifont", "Virgil", cursive' },
   { id: "comic-shanns", label: "Comic Shanns", css: '"Comic Shanns", "Comic Sans MS", cursive' },
   { id: "mono", label: "JetBrains Mono", css: '"JetBrains Mono", ui-monospace, monospace' },
-  { id: "handwritten", label: "Handwritten", css: '"Virgil", "Excalifont", cursive' },
+  { id: "zed-mono", label: "Zed Mono", css: '"Zed Mono", ui-monospace, monospace' },
 ]);
-const FONT_IDS = new Set(MARKDOWN_FONTS.map((f) => f.id));
+/** No longer offered, but pages written in them stay readable and keep their look. */
+const RETIRED_FONTS = [
+  { id: "excalifont", css: '"Excalifont", "Virgil", cursive' },
+  { id: "handwritten", css: '"Virgil", "Excalifont", cursive' },
+];
+const ALL_FONTS = [...MARKDOWN_FONTS, ...RETIRED_FONTS];
+const FONT_IDS = new Set(ALL_FONTS.map((f) => f.id));
 export const isFontId = (id) => id === "default" || FONT_IDS.has(id);
-export const fontById = (id) => MARKDOWN_FONTS.find((f) => f.id === id) || null;
+export const fontById = (id) => ALL_FONTS.find((f) => f.id === id) || null;
 export const fontCss = (id) => fontById(id)?.css || null;
 
 const COLOR_VALUE = "(?:[a-z]+|#[0-9a-fA-F]{6})";

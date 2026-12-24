@@ -8,6 +8,7 @@ import {
   DEFAULT_FONT_FAMILY_ID,
   detectFontFamilyPreferenceChange,
   getTextFontFamilyMap,
+  newTextFontFamilyId,
   normalizeFontFamilyId,
 } from "./fontFamilyDefaults.js";
 import { syncAwsRelationshipMetadata } from "../aws-relationships/awsRelationshipService";
@@ -160,13 +161,13 @@ export function useExcalidrawScene({
       const presetFontChoice = toolStylePresets?.consumeFontOverride?.();
       const normalizedPresetFont = presetFontChoice === null || presetFontChoice === undefined
         ? null
-        : normalizeFontFamilyId(presetFontChoice);
+        : newTextFontFamilyId(presetFontChoice);
       if (normalizedPresetFont !== null) {
         preferredFontFamilyRef.current = normalizedPresetFont;
       } else if (detectedFontChoice !== null) {
         preferredFontFamilyRef.current = detectedFontChoice;
       } else if (preferredFontFamilyRef.current === null) {
-        preferredFontFamilyRef.current = normalizeFontFamilyId(liveAppState.currentItemFontFamily)
+        preferredFontFamilyRef.current = newTextFontFamilyId(liveAppState.currentItemFontFamily)
           ?? DEFAULT_FONT_FAMILY_ID;
       }
 

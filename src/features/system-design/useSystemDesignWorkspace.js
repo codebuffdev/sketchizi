@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CaptureUpdateAction, convertToExcalidrawElements, newElementWith, restoreElements } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, newElementWith, restoreElements } from "@excalidraw/excalidraw";
+import { convertToExcalidrawElements } from "../canvas/convertElements.js";
 import { getPrimitive, getPrimitiveForShortcut, isAnnotationKind } from "./primitives.js";
 import { createSceneStore } from "./sceneStore.js";
 import {

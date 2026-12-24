@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { buildIconMetadata } from "../../icon-library/styling/iconSourceRegistry.js";
-import { CaptureUpdateAction, convertToExcalidrawElements, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
+import { convertToExcalidrawElements } from "../convertElements.js";
 import { fetchCurrentUser } from "../../auth/authClient.js";
 import { putCachedFiles } from "../../workspace/binaryFileCache.js";
 import { enforcesImportLimit, formatBytes, isAdminUser, resolveMaxImageBytes } from "./imageSizePolicy.js";

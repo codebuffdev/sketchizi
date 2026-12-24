@@ -2,7 +2,8 @@
  * A table on the canvas is an `image` element painted from the cells kept in its customData, like a code block: it moves,
  * resizes, syncs, saves and exports like any image, and opens in its editor on double-click.
  */
-import { CaptureUpdateAction, convertToExcalidrawElements } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction } from "@excalidraw/excalidraw";
+import { convertToExcalidrawElements } from "../convertElements.js";
 import { putCachedFiles } from "../../workspace/binaryFileCache.js";
 import { pickRenderScale } from "../codeBlock/codeBlockRenderer.js";
 import { TABLE_DATA_KEY, findTables, normalizeTable, readTable, tableFileId } from "./tableModel.js";

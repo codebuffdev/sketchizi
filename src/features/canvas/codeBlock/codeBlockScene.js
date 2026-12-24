@@ -6,7 +6,8 @@
  * customData.codeBlock. That makes it a first-class scene element: it pans,
  * zooms, selects, drags, duplicates, syncs, saves and exports like any image.
  */
-import { CaptureUpdateAction, convertToExcalidrawElements } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction } from "@excalidraw/excalidraw";
+import { convertToExcalidrawElements } from "../convertElements.js";
 import { putCachedFiles } from "../../workspace/binaryFileCache.js";
 import { renderCodeBlockImage } from "./codeBlockRenderer.js";
 import { CODE_BLOCK_DATA_KEY, codeBlockFileId, findCodeBlocks, isCodeBlockElement, normalizeCodeBlockData } from "./codeBlockModel.js";

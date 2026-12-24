@@ -5,7 +5,8 @@ import { saveCanvasTabs, saveClosedTabs, loadClosedTabs, saveCanvasTabsPagehideB
 import { getPages, pageSkeleton, DEFAULT_PAGE_SIZE } from "../features/pages/pageModel.js";
 import { logger } from "../logging/logger";
 import { isValidCanvasStartDate, createTabDates } from "../features/canvas/canvasStartDate.js";
-import { restoreElements, CaptureUpdateAction, convertToExcalidrawElements } from "@excalidraw/excalidraw";
+import { restoreElements, CaptureUpdateAction } from "@excalidraw/excalidraw";
+import { convertToExcalidrawElements } from "../features/canvas/convertElements.js";
 import { hydrateFilesSync, hydrateMissingFromCache } from "../features/workspace/binaryFileCache.js";
 import { isShapeCreationActive, isTransformGestureActive } from "../features/canvas/transformGesture.js";
 import { EDIT_SAVE_DELAY_MS, VIEW_SAVE_DELAY_MS, isViewOnlyChange, planTabSave, shouldWaitForGesture, snapshotContent } from "../features/workspace/tabSavePolicy.js";
