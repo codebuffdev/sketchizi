@@ -13,7 +13,7 @@ import KubeLabPanel from "./KubeLabPanel.jsx";
 import ResourceList from "./ResourceList.jsx";
 import "./kubernetes-studio.css";
 import StudioSwitch from "../../devops/StudioSwitch.jsx";
-import { CHARACTER_WIDTH, EDITOR_FONT_SIZE, editorGutter } from "../../devops/studioEditor.js";
+import { CHARACTER_WIDTH, EDITOR_FONT_SIZE, editorGutter, replaceEditorText } from "../../devops/studioEditor.js";
 import StudioFindings from "../../devops/StudioFindings.jsx";
 import StudioTabs from "../../devops/StudioTabs.jsx";
 import DiagramActions from "../../devops/DiagramActions.jsx";
@@ -285,7 +285,7 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyReso
   const [savedYamlText, setSavedYamlText] = useState(STARTER);
   const [importedFileNames, setImportedFileNames] = useState([]);
   const hasUnsavedChanges = yamlText !== savedYamlText;
-  useEffect(() => { if (hasUnsavedChanges || readStudioDraft("kubernetes") !== null) writeStudioDraft("kubernetes", yamlText); }, [hasUnsavedChanges, yamlText]);
+  useEffect(() => { if (yamlText !== STARTER || readStudioDraft("kubernetes") !== null) writeStudioDraft("kubernetes", yamlText); }, [yamlText]);
   const [notice, setNotice] = useState("");
   const [bundleSources, setBundleSources] = useState([]);
   const [selectedBundleSource, setSelectedBundleSource] = useState("");
@@ -407,12 +407,8 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyReso
     const end = completion.replaceEnd;
     const nextText = activeYamlText.slice(0, start) + item.insert + activeYamlText.slice(end);
     const nextCaret = start + item.insert.length;
-    updateEditorText(nextText);
     setCompletion({ items: [], replaceStart: 0, replaceEnd: 0, selectedIndex: 0 });
-    requestAnimationFrame(() => {
-      editor.focus();
-      editor.setSelectionRange(nextCaret, nextCaret);
-    });
+    replaceEditorText(editor, () => updateEditorText(nextText), nextCaret);
   };
   const handleYamlKeyDown = (event) => {
     if (creatingLabDiagram) return;
@@ -450,9 +446,8 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyReso
       const inserted = "\n" + indentation + extraIndent;
       const nextText = activeYamlText.slice(0, editor.selectionStart) + inserted + activeYamlText.slice(editor.selectionEnd);
       const nextCaret = editor.selectionStart + inserted.length;
-      updateEditorText(nextText);
-      setCompletion({ items: [], replaceStart: 0, replaceEnd: 0, selectedIndex: 0 });
-      requestAnimationFrame(() => { editor.focus(); editor.setSelectionRange(nextCaret, nextCaret); updateCompletions(nextText, nextCaret); });
+      replaceEditorText(editor, () => updateEditorText(nextText), nextCaret);
+      updateCompletions(nextText, nextCaret);
     }
   };
   const parsed = useMemo(() => parseStudioYaml(yamlText), [yamlText]);

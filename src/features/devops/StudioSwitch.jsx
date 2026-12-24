@@ -4,7 +4,7 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/space-grotesk";
 import "./devops-studio.css";
 
-/** The Docker Compose | Kubernetes switch at the top of both studios. */
+/** The Docker Compose | Kubernetes | SQL switch at the top of every studio. */
 export default function StudioSwitch({ active, onSwitch, disabled = false }) {
   return (
     <div className="devops-switch" role="group" aria-label="DevOps Studio">

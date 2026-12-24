@@ -30,7 +30,8 @@ function settle(blocks, wishes) {
 /**
  * `boxes`: [{ id, header, side, cards: [{ id, column, height, under, width, loose, corner }] }]. A column is as wide as its
  * widest card asks for. `loose` cards go in rows below the others; `corner` cards beside the box's title when there is room,
- * else in their column. `links`: [{ from, to }] between card ids.
+ * else in their column. `links`: [{ from, to, fromAt, toAt }] between card ids; the arrow leaves and arrives in the middle of
+ * the card's side, or `fromAt` and `toAt` pixels below its top.
  * Returns `{ cards: Map id → { x, y, width, height, column, under }, boxes: Map id → rect, columns: [x], loose: Map id → top of those rows, paths: [points] }`,
  * with one path per link, null when one of its cards is missing.
  */
@@ -214,26 +215,27 @@ function routeLinks(cards, columns, widths, links) {
 
   const arriving = new Map();
   links.forEach(({ to }) => arriving.set(to, (arriving.get(to) || 0) + 1));
-  const plans = links.map(({ from, to }) => {
+  const plans = links.map(({ from, to, fromAt, toAt }) => {
     const [a, b] = [cards.get(from), cards.get(to)];
     if (!a || !b || a === b) return null;
     if (a.under === to || b.under === from) return { hang: true, a, b, up: a.under === to };
-    const [sy, ty] = [middle(a), middle(b)];
-    if (a.column === b.column) return { a, b, sy, ty, first: lane(a.column, `${from}>`, sy, ty), exit: 1, enter: 1 };
+    const [sy, ty] = [fromAt === undefined ? middle(a) : a.y + fromAt, toAt === undefined ? middle(b) : b.y + toAt];
+    const start = fromAt === undefined ? from : `${from}@${fromAt}`;
+    if (a.column === b.column) return { a, b, sy, ty, first: lane(a.column, `${start}>`, sy, ty), exit: 1, enter: 1 };
     const forward = b.column > a.column;
     const step = forward ? 1 : -1;
     const firstGap = forward ? a.column : a.column - 1;
     const lastGap = forward ? b.column - 1 : b.column;
     if (firstGap === lastGap) {
       if (Math.abs(sy - ty) < (arriving.get(to) > 1 ? 1 : 14)) return { a, b, sy, ty: sy, exit: step, enter: -step };
-      return { a, b, sy, ty, first: lane(firstGap, `${from}${step}`, sy, ty), exit: step, enter: -step };
+      return { a, b, sy, ty, first: lane(firstGap, `${start}${step}`, sy, ty), exit: step, enter: -step };
     }
     const between = [];
     for (let c = a.column + step; c !== b.column; c += step) between.push(c);
     const row = freeRow(between, ty, to);
     return {
       a, b, sy, ty, row, exit: step, enter: -step,
-      first: Math.abs(row - sy) < 2 ? null : lane(firstGap, `${from}${step}`, sy, row),
+      first: Math.abs(row - sy) < 2 ? null : lane(firstGap, `${start}${step}`, sy, row),
       last: Math.abs(row - ty) < 2 ? null : lane(lastGap, `>${to}${step}`, row, ty),
     };
   });

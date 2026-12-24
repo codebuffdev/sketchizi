@@ -37,6 +37,8 @@ function StudioGlyph({ studio }) {
     <svg className="canvas-tabs-create-option-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {studio === "docker"
         ? <><rect x="3" y="11" width="5" height="5" /><rect x="8" y="11" width="5" height="5" /><rect x="13" y="11" width="5" height="5" /><rect x="8" y="6" width="5" height="5" /><path d="M2 19.5c6 1.5 14 1.5 19-5" /></>
+        : studio === "sql"
+          ? <><ellipse cx="12" cy="6" rx="7.5" ry="3" /><path d="M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3" /></>
         : <><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="1.5" /><path d="M12 3v7.5M12 13.5V21M4.2 7.5l6.5 3.75M13.3 12.75l6.5 3.75M4.2 16.5l6.5-3.75M13.3 11.25l6.5-3.75" /></>}
     </svg>
   );
@@ -809,7 +811,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
                     onClick={() => { setCreateMenuOpen(false); onCreate?.({ type: "studio", mode: studio }); }}
                     onKeyDown={moveInCreateMenu}>
                     <StudioGlyph studio={studio} />
-                    <span className="canvas-tabs-create-option-copy"><strong>{label}</strong><small>Open {studio === "docker" ? "a Compose file" : "manifests or a Helm chart"} as a diagram</small></span>
+                    <span className="canvas-tabs-create-option-copy"><strong>{label}</strong><small>Open {studio === "docker" ? "a Compose file" : studio === "sql" ? "database tables" : "manifests or a Helm chart"} as a diagram</small></span>
                   </button>
                 ))}
               </div>

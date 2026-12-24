@@ -13,7 +13,7 @@ const CHOICES = [
   { mode: "thinking", label: "Thinking Board", description: "Brainstorm, connect ideas, and map out messy thoughts.", tag: "Brainstorm" },
   { mode: "system-design", label: "System Design", description: "Architect systems, simulate load & export stacks.", tag: "Architecture" },
   { mode: "storyboards", label: "Storyboards", description: "Sequence multi-frame boards & step-by-step walkthroughs.", tag: "Sequential" },
-  { mode: "devops", label: "DevOps Studio", description: "Turn Docker Compose & Kubernetes YAML into diagrams.", tag: "Infrastructure" },
+  { mode: "devops", label: "DevOps Studio", description: "Turn Docker Compose, Kubernetes & SQL into diagrams.", tag: "Infrastructure" },
   { mode: "todo", label: "Todo", description: "Plan and track tasks for your canvas.", tag: "Tasks" },
   { mode: "pages", label: "Pages", description: "Organize your work across separate pages.", tag: "Structured" },
   { mode: "markdown", label: "Markdown", description: "Write Markdown with a live, MarkText-style preview.", tag: "Documentation" },

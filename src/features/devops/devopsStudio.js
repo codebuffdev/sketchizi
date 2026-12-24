@@ -1,9 +1,9 @@
-// What the Docker Compose and Kubernetes studios share: which one was used last, the YAML being worked on, and where a
+// What the Docker Compose, Kubernetes and SQL studios share: which one was used last, the text being worked on, and where a
 // diagram made from it goes.
 
 const LAST_STUDIO_KEY = "sketchizi.devopsStudio.last.v1";
 const DRAFT_KEY = "sketchizi.devopsStudio.draft.v1.";
-export const DEVOPS_STUDIOS = Object.freeze([["docker", "Docker Compose"], ["kubernetes", "Kubernetes"]]);
+export const DEVOPS_STUDIOS = Object.freeze([["docker", "Docker Compose"], ["kubernetes", "Kubernetes"], ["sql", "SQL"]]);
 export const isDevOpsStudio = (id) => DEVOPS_STUDIOS.some(([known]) => known === id);
 
 const storage = (name) => { try { return globalThis[name] || null; } catch { return null; } };

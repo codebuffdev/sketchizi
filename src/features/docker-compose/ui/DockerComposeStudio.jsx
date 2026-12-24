@@ -10,7 +10,7 @@ import { parseComposeYaml } from "../composeYamlModel.js";
 import { composeFacts, composeIcon } from "../composeDiagramScene.js";
 import { groupFindings, summarizeGroups, worstByResource } from "../../studio-validation/findingGroups.js";
 import StudioSwitch from "../../devops/StudioSwitch.jsx";
-import { CHARACTER_WIDTH, EDITOR_FONT_SIZE, editorGutter } from "../../devops/studioEditor.js";
+import { CHARACTER_WIDTH, EDITOR_FONT_SIZE, editorGutter, replaceEditorText } from "../../devops/studioEditor.js";
 import StudioFindings from "../../devops/StudioFindings.jsx";
 import StudioTabs from "../../devops/StudioTabs.jsx";
 import DiagramActions from "../../devops/DiagramActions.jsx";
@@ -221,7 +221,7 @@ export default function DockerComposeStudio({ onClose, onCreateDiagram, onSwitch
     catch { return null; }
   }, [composeDoc, selectedService]);
   const dirty = yamlText !== savedYaml;
-  useEffect(() => { if (dirty || readStudioDraft("docker") !== null) writeStudioDraft("docker", yamlText); }, [dirty, yamlText]);
+  useEffect(() => { if (yamlText !== STARTER || readStudioDraft("docker") !== null) writeStudioDraft("docker", yamlText); }, [yamlText]);
   // Nothing is lost by closing: the YAML is still there when the studio is opened again.
   const close = useCallback(() => onClose?.(), [onClose]);
 
@@ -267,11 +267,10 @@ export default function DockerComposeStudio({ onClose, onCreateDiagram, onSwitch
     const start = completion.replaceStart;
     const nextText = yamlText.slice(0, start) + item.insert + yamlText.slice(completion.replaceEnd);
     const nextCaret = start + item.insert.length;
-    setYamlText(nextText);
     setError("");
     setNotice("");
     setCompletion({ items: [], replaceStart: 0, replaceEnd: 0, selectedIndex: 0 });
-    requestAnimationFrame(() => { editor.focus(); editor.setSelectionRange(nextCaret, nextCaret); });
+    replaceEditorText(editor, () => setYamlText(nextText), nextCaret);
   };
   const handleYamlKeyDown = (event) => {
     if ((event.ctrlKey || event.metaKey) && event.code === "Space") {
@@ -307,9 +306,8 @@ export default function DockerComposeStudio({ onClose, onCreateDiagram, onSwitch
       const inserted = "\n" + indentation + extraIndent;
       const nextText = yamlText.slice(0, editor.selectionStart) + inserted + yamlText.slice(editor.selectionEnd);
       const nextCaret = editor.selectionStart + inserted.length;
-      setYamlText(nextText);
-      setCompletion({ items: [], replaceStart: 0, replaceEnd: 0, selectedIndex: 0 });
-      requestAnimationFrame(() => { editor.focus(); editor.setSelectionRange(nextCaret, nextCaret); updateCompletions(nextText, nextCaret); });
+      replaceEditorText(editor, () => setYamlText(nextText), nextCaret);
+      updateCompletions(nextText, nextCaret);
     }
   };
 
