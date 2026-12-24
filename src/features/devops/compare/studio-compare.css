@@ -1,24 +1,43 @@
 /* The "Compare" view of the DevOps studios. */
-.app .devops-compare { color: var(--ds-ink); font: 400 13px/1.5 var(--ds-sans); }
-.app .devops-compare h3 { margin: 0 0 4px; font: 600 14px/1.4 var(--ds-sans); }
+.app .devops-compare { color: var(--ds-ink); font: 400 13px/1.5 var(--ds-sans); container-type: inline-size; min-height: 100%; }
 .app .devops-compare p { margin: 0; color: var(--ds-muted); }
 .app .devops-compare .is-problem { margin-top: 10px; color: var(--ds-danger); overflow-wrap: anywhere; }
-.app .devops-compare-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.app .devops-compare :is(.devops-compare-buttons, .devops-compare-result) button {
-  flex: none; min-height: 34px; padding: 0 13px; border: 1px solid var(--ds-line); border-radius: 8px; background: var(--ds-surface); color: var(--ds-ink); font: 600 13px/1 var(--ds-sans); cursor: pointer;
-}
+.app .devops-compare-result button { flex: none; min-height: 34px; padding: 0 13px; border: 1px solid var(--ds-line); border-radius: 8px; background: var(--ds-surface); color: var(--ds-ink); font: 600 13px/1 var(--ds-sans); cursor: pointer; }
 .app .devops-compare button:disabled { opacity: .5; cursor: default; }
-.app .devops-compare :is(.devops-compare-buttons, .devops-compare-result) button.is-main { border-color: var(--ds-accent); background: var(--ds-accent); color: var(--ds-on-accent); }
+.app .devops-compare button.is-main { border-color: var(--ds-accent); background: var(--ds-accent); color: var(--ds-on-accent); }
 .app .devops-compare button:focus-visible, .app .devops-compare textarea:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 1px; }
-.app .devops-compare-old { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 12px; }
-.app .devops-compare-old > span { flex: 1 1 auto; min-width: 0; color: var(--ds-muted); overflow-wrap: anywhere; }
-.app .devops-compare-old strong { color: var(--ds-ink); font-weight: 600; }
-.app .devops-compare-old button { flex: none; min-height: 28px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; color: var(--ds-muted); font: 500 13px/1 var(--ds-sans); cursor: pointer; }
-.app .devops-compare-old button:hover:not(:disabled) { background: var(--ds-raised); color: var(--ds-ink); }
+.app .devops-compare-sides { display: grid; gap: 6px; margin-bottom: 14px; }
+.app .devops-compare-sides > div { display: flex; flex-direction: column; gap: 6px; box-sizing: border-box; min-width: 0; padding: 11px 12px; border: 1px solid var(--ds-line); border-radius: 10px; background: var(--ds-code); }
+.app .devops-compare-sides > .is-empty { border: 1px dashed var(--ds-accent); }
+.app .devops-compare-sides > .is-over { border-color: var(--ds-accent); background: var(--ds-accent-soft); }
+.app .devops-compare-sides h3 { margin: 0; color: var(--ds-muted); font: 600 12px/1.4 var(--ds-sans); }
+.app .devops-compare-sides p { overflow-wrap: anywhere; }
+.app .devops-compare-sides strong { color: var(--ds-ink); font-weight: 600; font-size: 14px; }
+.app .devops-compare-sides small { margin-left: 4px; font-size: 12px; white-space: nowrap; }
+.app .devops-compare-sides > div > div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+.app .devops-compare-sides > div button { min-height: 30px; padding: 0 11px; border: 1px solid var(--ds-line); border-radius: 7px; background: var(--ds-surface); color: var(--ds-ink); font: 600 13px/1 var(--ds-sans); cursor: pointer; }
+.app .devops-compare-sides > div button:not(.is-main):hover { background: var(--ds-raised); }
+.app .devops-compare-swap { align-self: center; justify-self: center; display: grid; place-items: center; box-sizing: border-box; width: 30px; height: 30px; padding: 0; border: 0; color: var(--ds-muted); background: none; font: 400 17px/1 var(--ds-sans); }
+.app button.devops-compare-swap { border: 1px solid var(--ds-line); border-radius: 50%; color: var(--ds-ink); cursor: pointer; }
+.app button.devops-compare-swap:hover { background: var(--ds-raised); }
 .app .devops-compare textarea {
-  display: block; box-sizing: border-box; width: 100%; height: 200px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--ds-line); border-radius: 8px;
-  background: var(--ds-code); color: var(--ds-ink); font: 13px/1.6 var(--ds-mono); white-space: pre; resize: vertical;
+  display: block; box-sizing: border-box; width: 100%; height: 160px; margin: 0; padding: 8px 10px; border: 1px solid var(--ds-line); border-radius: 7px;
+  background: var(--ds-surface); color: var(--ds-ink); font: 13px/1.6 var(--ds-mono); white-space: pre; resize: vertical;
 }
+.app .devops-compare .is-empty textarea { height: 62px; resize: none; }
+.app .devops-compare textarea::placeholder { color: var(--ds-muted); font-family: var(--ds-sans); opacity: 1; }
+@container (min-width: 440px) { .app .devops-compare-sides { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); } }
+@container (max-width: 439.9px) { .app .devops-compare-swap { transform: rotate(90deg); } }
+.app .devops-compare-keep button { padding: 0; border: 0; background: none; color: var(--ds-accent); font: 600 13px/1.5 var(--ds-sans); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.app .devops-compare-example { margin-top: 22px; }
+.app .devops-compare-example h4 { margin: 0 0 8px; color: var(--ds-muted); font: 600 12px/1.4 var(--ds-sans); }
+.app .devops-compare .devops-compare-example ul { display: grid; gap: 6px; margin-bottom: 8px; }
+.app .devops-compare-example li { color: var(--ds-muted); }
+.app .devops-compare-example li strong { margin-right: 4px; color: var(--ds-ink); font-weight: 600; }
+.app .devops-compare-example i { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 8px; border-radius: 6px; font: 700 13px/1 var(--ds-sans); }
+.app .devops-compare-example .is-added i { background: var(--ds-ok-soft); color: var(--ds-ok); }
+.app .devops-compare-example .is-removed i { background: var(--ds-danger-soft); color: var(--ds-danger); }
+.app .devops-compare-example .is-changed i { background: var(--ds-warn-soft); color: var(--ds-warn); }
 .app .devops-compare-result { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .app .devops-compare-result > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .app .devops-compare-result p { display: flex; flex-wrap: wrap; gap: 6px; }

@@ -6,7 +6,10 @@ import "./studio-compare.css";
 
 const MAX_BYTES = 2_000_000;
 const SIGNS = { "+": ["+", "New"], "-": ["−", "Gone"], "~": ["~", "Changed"] };
-const readOld = (id) => { try { const kept = JSON.parse(readStudioDraft(`${id}.old`) || "null"); return kept && typeof kept.text === "string" ? kept : null; } catch { return null; } };
+const readOld = (id) => { try { const kept = JSON.parse(readStudioDraft(`${id}.old`) || "null"); return kept && typeof kept.text === "string" && kept.text.trim() ? kept : null; } catch { return null; } };
+
+const linesOf = (text) => { const count = text.split("\n").length; return `${count} line${count === 1 ? "" : "s"}`; };
+const EXAMPLE = [["added", "+", "Added", "only in the new version"], ["removed", "−", "Removed", "only in the old version"], ["changed", "~", "Changed", "in both, with what is different"]];
 
 /** The YAML files picked together as one text. */
 export async function joinYamlFiles(files) {
@@ -22,65 +25,97 @@ export async function joinYamlFiles(files) {
 export default function StudioCompare({ id, text, onText, compare, accept, join = null, tabs = [], onOpen, onCreate }) {
   const [old, setOld] = useState(() => readOld(id)); // { name, text }
   const [editing, setEditing] = useState(false);
+  const [loaded, setLoaded] = useState(null); // the file last put in the editor from here: { name, text, before }
+  const [over, setOver] = useState(""); // the side a file is dragged over
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  const sideRef = useRef("old");
   const fileRef = useRef(null);
   useEffect(() => { writeStudioDraft(`${id}.old`, old ? JSON.stringify(old) : ""); }, [id, old]);
   const typed = useDeferredValue(text);
   const oldText = useDeferredValue(old?.text ?? "");
   const comparison = useMemo(() => (oldText.trim() && typed.trim() ? compare(oldText, typed) : null), [compare, oldText, typed]);
 
-  const pick = async (event) => {
-    const files = [...(event.target.files || [])];
-    event.target.value = "";
+  const isLoaded = loaded?.text === text;
+
+  const take = async (files, side) => {
     if (!files.length) return;
     try {
+      if (files.length > 1 && !join) throw new Error("Choose one file.");
       if (files.reduce((sum, file) => sum + file.size, 0) > MAX_BYTES) throw new Error("These files are too large to compare.");
       const joined = join ? await join(files) : { text: await files[0].text(), count: 1 };
       if (!joined.text.trim()) throw new Error("The file is empty.");
-      setOld({ name: joined.count > 1 ? `${joined.count} files` : files.find((file) => !joined.skipped?.includes(file.name))?.name || files[0].name, text: joined.text });
-      setEditing(false);
+      const name = joined.count > 1 ? `${joined.count} files` : files.find((file) => !joined.skipped?.includes(file.name))?.name || files[0].name;
+      if (side === "new") { setLoaded({ name, text: joined.text, before: text }); onText(joined.text); }
+      else { setOld({ name, text: joined.text }); setEditing(false); }
       setProblem("");
     } catch (cause) { setProblem(cause?.message || "The file could not be read."); }
   };
-  const swap = () => { const now = text; onText(old.text); setOld({ name: "the text from the editor", text: now }); };
+  const choose = (side) => { sideRef.current = side; fileRef.current?.click(); };
+  const pick = (event) => { const files = [...(event.target.files || [])]; event.target.value = ""; take(files, sideRef.current); };
+  const sideAt = (event) => event.target.closest?.("[data-side]")?.dataset.side || (old ? "" : "old");
+  const drag = (event) => { if (![...event.dataTransfer.types].includes("Files")) return; event.preventDefault(); event.stopPropagation(); setOver(sideAt(event)); };
+  const drop = (event) => {
+    if (![...event.dataTransfer.types].includes("Files")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setOver("");
+    const side = sideAt(event);
+    if (side) take([...event.dataTransfer.files], side);
+  };
+  const write = (event) => {
+    const next = event.target.value;
+    setProblem("");
+    setOld(next.trim() ? { name: old?.name || "Pasted text", text: next } : null);
+    setEditing(event.nativeEvent.inputType !== "insertFromPaste" || Boolean(old));
+  };
+  const swap = () => { const now = text; onText(old.text); setOld({ name: isLoaded ? loaded.name : "Text from the editor", text: now }); setLoaded(null); };
   const draw = async (target) => {
     setBusy(true);
     try { if (await onCreate(comparison, target) === false) setBusy(false); } catch (cause) { setProblem(cause?.message || "The diagram could not be made."); setBusy(false); }
   };
-  const input = <input ref={fileRef} type="file" accept={accept} multiple={Boolean(join)} hidden onChange={pick} aria-label="Old version" />;
-
-  if (!old) {
-    return <section className="devops-compare" aria-label="Compare two versions">
-      {input}
-      <h3>Compare two versions</h3>
-      <p>The text in the editor is the new version. Where is the old one?</p>
-      <div className="devops-compare-buttons">
-        <button type="button" className="is-main" onClick={() => fileRef.current?.click()}>Choose {join ? "files" : "a file"}</button>
-        <button type="button" onClick={() => { setOld({ name: "pasted text", text: "" }); setEditing(true); }}>Paste it</button>
-        <button type="button" onClick={() => setOld({ name: "the text as it was", text })} disabled={!text.trim()} title="Then edit the text, or import the new version">Keep the current text</button>
-      </div>
-      {problem && <p className="is-problem" role="alert">{problem}</p>}
-    </section>;
-  }
-
   const counts = comparison && !comparison.error ? countChanges(comparison) : null;
-  return <section className="devops-compare" aria-label="Compare two versions">
-    {input}
-    <div className="devops-compare-old">
-      <span>Old version: <strong>{old.name}</strong></span>
-      <button type="button" onClick={() => setEditing((open) => !open)} aria-expanded={editing}>{editing ? "Hide" : "Show"}</button>
-      <button type="button" onClick={() => fileRef.current?.click()}>Other file</button>
-      <button type="button" onClick={swap} disabled={!old.text.trim()} title="The old version becomes the new one">Swap</button>
-      <button type="button" onClick={() => { setOld(null); setEditing(false); setProblem(""); }}>Remove</button>
+  const files = join ? "Choose files" : "Choose a file";
+
+  return <section className="devops-compare" aria-label="Compare two versions" onDragEnter={drag} onDragOver={drag} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOver(""); }} onDrop={drop}>
+    <input ref={fileRef} type="file" accept={accept} multiple={Boolean(join)} hidden onChange={pick} aria-label="File to compare" />
+    <div className="devops-compare-sides">
+      <div data-side="old" role="group" aria-label="Old version" className={`${old ? "" : "is-empty"}${over === "old" ? " is-over" : ""}`}>
+        <h3>Old version</h3>
+        {old && <p title={old.name}><strong>{old.name}</strong> <small>{linesOf(old.text)}</small></p>}
+        {(!old || editing) && <textarea aria-label="Text of the old version" value={old?.text || ""} spellCheck="false" autoCapitalize="off" autoCorrect="off" placeholder={`Paste it here, or drop ${join ? "files" : "a file"}`} onChange={write} />}
+        <div>
+          {!old && <button type="button" className="is-main" onClick={() => choose("old")}>{files}</button>}
+          {old && <>
+            <button type="button" onClick={() => setEditing((open) => !open)} aria-expanded={editing}>{editing ? "Hide text" : "Show text"}</button>
+            <button type="button" onClick={() => { setOld(null); setEditing(false); setProblem(""); }}>Remove</button>
+          </>}
+        </div>
+      </div>
+      {old ? <button type="button" className="devops-compare-swap" onClick={swap} aria-label="Swap old and new" title="Swap old and new">⇄</button> : <span className="devops-compare-swap" aria-hidden="true">→</span>}
+      <div data-side="new" role="group" aria-label="New version" className={over === "new" ? "is-over" : ""}>
+        <h3>New version</h3>
+        <p>{text.trim() ? <><strong>{isLoaded ? loaded.name : "Text in the editor"}</strong> <small>{linesOf(text)}</small></> : "The editor is empty."}</p>
+        <div>
+          <button type="button" onClick={() => choose("new")} title="It replaces the text in the editor">{files}</button>
+          {isLoaded && <button type="button" onClick={() => { onText(loaded.before); setLoaded(null); }} title="Bring back the text that was in the editor">Undo</button>}
+        </div>
+      </div>
     </div>
-    {editing && <textarea aria-label="Text of the old version" value={old.text} spellCheck="false" autoCapitalize="off" autoCorrect="off" placeholder="Paste the old version here" onChange={(event) => setOld({ ...old, text: event.target.value })} />}
     {problem && <p className="is-problem" role="alert">{problem}</p>}
+    {!old && <>
+      {text.trim() && <p className="devops-compare-keep">No old file? <button type="button" onClick={() => { setOld({ name: "Text before your edits", text }); setProblem(""); }}>Track my edits from now on</button></p>}
+      <div className="devops-compare-example" aria-label="What you will see">
+        <h4>What you will see</h4>
+        <ul>{EXAMPLE.map(([status, sign, word, about]) => <li key={status} className={`is-${status}`}><i aria-hidden="true">{sign}</i><strong>{word}</strong> {about}</li>)}</ul>
+        <p>And the same as a diagram, in these colours.</p>
+      </div>
+    </>}
     {comparison?.error && <p className="is-problem" role="alert">{comparison.error}</p>}
-    {!comparison && <p>{old.text.trim() ? "Write, paste or import the new version in the editor." : "Paste the old version to see what changed."}</p>}
-    {counts && <>
+    {old && !text.trim() && <p>Write the new version in the editor, or choose its file.</p>}
+    {old && counts && <>
       <div className="devops-compare-result">
-        <p role="status">{counts.all ? ["added", "removed", "changed"].filter((status) => counts[status]).map((status) => <span key={status} className={`is-${status}`}>{counts[status]} {status}</span>) : "Nothing changed. Comments and the order of the text do not count."}</p>
+        <p role="status">{counts.all ? ["added", "removed", "changed"].filter((status) => counts[status]).map((status) => <span key={status} className={`is-${status}`}>{counts[status]} {status}</span>) : old.text === text ? "Both are the same so far. Edit the text in the editor and the changes show up here." : "Nothing changed. Comments and the order of the text do not count."}</p>
         {counts.all > 0 && <div>
           <DiagramActions secondary="" primary="is-main" tabs={tabs.map((tab) => ({ ...tab, updates: false }))} newTabWords="Show as diagram" verb="Show in" disabled={busy} onCreate={draw} />
         </div>}

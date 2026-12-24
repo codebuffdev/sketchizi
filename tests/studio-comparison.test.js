@@ -160,3 +160,12 @@ test("every studio offers it", async () => {
   studios.forEach((studio) => { assert.match(studio, /id: "compare", label: "Compare"/); assert.match(studio, /<StudioCompare /); });
   assert.equal(app.match(/onCompare=\{createComparison\}/g).length, 5);
 });
+
+test("the two versions stand next to each other, and each can be given as a file", async () => {
+  const view = await read("src/features/devops/compare/StudioCompare.jsx");
+  assert.match(view, /data-side="old"/);
+  assert.match(view, /data-side="new"/);
+  assert.match(view, /choose\("old"\)/);
+  assert.match(view, /choose\("new"\)/);
+  assert.match(view, /onText\(loaded\.before\)/); // a file that replaced the text of the editor can be taken back
+});
