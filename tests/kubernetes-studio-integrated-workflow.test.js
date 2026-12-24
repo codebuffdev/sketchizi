@@ -44,7 +44,7 @@ test("K8s Studio does not replace YAML text with a re-serialized form during exp
 });
 
 test("inspector edits validate resource identity and duplicate names before canvas update", () => {
-  const applyStart = source.indexOf("  const applyInspectedResource = () => {");
+  const applyStart = source.indexOf("  const applyInspectedResource = async () => {");
   const applyEnd = source.indexOf("\n  const exportYaml", applyStart);
   assert.ok(applyStart >= 0 && applyEnd > applyStart, "inspector apply function should be present");
   const applyFunction = source.slice(applyStart, applyEnd);
@@ -81,7 +81,7 @@ test("K8s diagram relationships cover namespace membership, storage, scheduling 
 
 
 test("inspector updates replace only the edited YAML document source range", () => {
-  const applyStart = source.indexOf("  const applyInspectedResource = () => {");
+  const applyStart = source.indexOf("  const applyInspectedResource = async () => {");
   const applyEnd = source.indexOf("\n  const exportYaml", applyStart);
   const applyFunction = source.slice(applyStart, applyEnd);
   assert.match(applyFunction, /const sourceRange = targetDocument\.range/);

@@ -81,12 +81,3 @@ export function planComposeDiagram(input) {
   const height = maxResourceBottom - top + 156;
   return { positions, edges, resources, resourcePositions, cardWidth, cardHeight, left, top, resourceTop, resourceWidth, resourceHeight, resourceGap, width, height };
 }
-
-export function composeCardDetails(service) {
-  const image = service?.image || (typeof service?.build === "string" ? "Build: " + service.build : service?.build?.context ? "Build: " + service.build.context : "Image not specified");
-  const ports = (Array.isArray(service?.ports) ? service.ports : []).map((port) => typeof port === "string" || typeof port === "number" ? String(port) : [port?.published, port?.target].filter(Boolean).join(" → ")).filter(Boolean);
-  const environment = service?.environment;
-  const envCount = Array.isArray(environment) ? environment.length : environment && typeof environment === "object" ? Object.keys(environment).length : 0;
-  const details = [String(image), ports.length ? "Ports: " + ports.slice(0, 2).join(", ") : "", envCount ? envCount + " environment variables" : ""].filter(Boolean);
-  return details.map((detail) => detail.length > 37 ? detail.slice(0, 34) + "…" : detail);
-}

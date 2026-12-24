@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { attachKubernetesArrows, findKubernetesCardId, kubernetesArrowSkeleton, kubernetesLinks, syncKubernetesArrows } from "../src/features/kubernetes-studio/kubernetesDiagramLinks.js";
+import { attachArrows } from "../src/features/devops/diagramParts.js";
+import { buildMissingArrows } from "../src/features/kubernetes-studio/kubernetesDiagramScene.js";
+import { findKubernetesCardId, kubernetesLinks, syncKubernetesArrows } from "../src/features/kubernetes-studio/kubernetesDiagramLinks.js";
 
 const card = (id, kind, name, spec, y = 0) => ({
   id: `card-${id}`, type: "rectangle", x: 0, y, width: 284, height: 132, version: 1, boundElements: [],
@@ -30,8 +32,8 @@ test("a Service that now selects another workload loses the old arrow and its wo
   assert.deepEqual(live(elements), ["card-svc", "card-web", "card-api", "mine"], "arrows drawn by hand stay");
   assert.deepEqual(elements[1].boundElements, [{ id: "mine", type: "arrow" }]);
   assert.deepEqual(missing.map(({ from, to, label }) => [from.id, to.id, label]), [["svc", "api", "routes to"]]);
-  const drawn = missing.map(kubernetesArrowSkeleton);
-  const done = attachKubernetesArrows(elements, drawn, missing);
+  const drawn = buildMissingArrows(missing);
+  const done = attachArrows([...elements, ...drawn.skeleton], drawn.ties);
   const added = done.at(-1);
   assert.deepEqual([added.startBinding.elementId, added.endBinding.elementId], ["card-svc", "card-api"]);
   assert.ok(done.find((element) => element.id === "card-api").boundElements.some((bound) => bound.id === added.id));

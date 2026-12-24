@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildComposeScene } from "../src/features/docker-compose/composeDiagramScene.js";
-import { planComposeDiagram, composeCardDetails } from "../src/features/docker-compose/composeDiagramLayout.js";
+import { buildComposeScene, composeFacts } from "../src/features/docker-compose/composeDiagramScene.js";
+import { attachArrows } from "../src/features/devops/diagramParts.js";
+import { planComposeDiagram } from "../src/features/docker-compose/composeDiagramLayout.js";
 
 const compose = {
   services: {
@@ -24,9 +25,11 @@ test("networks and named volumes record actual service membership", () => {
   assert.deepEqual(plan.resources.find((item) => item.name === "backend").members, ["api", "database"]);
   assert.deepEqual(plan.resources.find((item) => item.name === "database-data").members, ["database"]);
 });
-test("long environment details are summarized, not exposed or overflowing", () => {
-  const details = composeCardDetails({ image: "registry.example.com/very/very/very/long/image-name:production", environment: { SECRET_TOKEN: "do-not-render" } });
-  assert.ok(details.every((line) => line.length <= 37));
+test("environment values are counted, never shown, and long names are cut to fit the card", () => {
+  const long = "a-service-with-a-name-that-is-much-too-long-for-its-card";
+  assert.ok(buildComposeScene({ services: { [long]: { image: "x" } } }).skeleton.some((element) => element.text?.startsWith("a-service") && element.text.endsWith("…")));
+  const details = composeFacts({ image: "registry.example.com/very/very/very/long/image-name:production", environment: { SECRET_TOKEN: "do-not-render" } });
+  assert.deepEqual(details, ["image-name:production", "1 variable"]);
   assert.ok(!details.join(" ").includes("do-not-render"));
 });
 test("cycles and absent dependencies do not crash layout", () => {
@@ -47,17 +50,17 @@ test("resource nodes are positioned close to members and inside project bounds",
 test("the drawing uses explicit text and light colours: the canvas itself turns them dark in dark mode", () => {
   const { skeleton, files } = buildComposeScene(compose);
   const texts = skeleton.filter((element) => element.type === "text");
-  assert.ok(texts.every((element) => element.fontFamily === 2 && element.strokeColor));
+  assert.ok(texts.every((element) => element.fontFamily === 4 && element.strokeColor));
   assert.ok(skeleton.every((element) => !element.label), "no shape labels, whose colour follows the theme");
   assert.ok(files.every((file) => file.dataURL.startsWith("data:image/svg+xml,")), "icons need no download");
   assert.ok(skeleton.every((element) => element.customData.composeDiagram), "tagged, so the board is recognised as Compose");
 });
 
 test("arrows are attached to the service cards, and two diagrams on one canvas share no ids", () => {
-  const [first, second] = [buildComposeScene(compose), buildComposeScene(compose)].map((scene) => scene.skeleton);
+  const [first, second] = [buildComposeScene(compose), buildComposeScene(compose)].map((scene) => attachArrows(scene.skeleton, scene.ties));
   const ids = new Set(first.map((element) => element.id).filter(Boolean));
   const arrows = first.filter((element) => element.type === "arrow");
-  assert.ok(arrows.length && arrows.every((arrow) => ids.has(arrow.start.id) && ids.has(arrow.end.id)));
+  assert.ok(arrows.length && arrows.every((arrow) => ids.has(arrow.startBinding.elementId) && ids.has(arrow.endBinding.elementId)));
   assert.ok(second.every((element) => !element.id || !ids.has(element.id)));
 });
 

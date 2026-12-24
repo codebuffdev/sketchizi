@@ -1,7 +1,6 @@
 import { showElements } from "./features/canvas/showElements.js";
 import { notionOpenFailure, readNotionOpenLink, stripNotionOpenLink } from "./features/notion/notionLinkParams.js";
 import { decideCloseTabShortcut, isCloseTabShortcut, isReopenTabShortcut, latestClosedTabId } from "./features/workspace/closeTabShortcut.js";
-import { buildComposeScene } from "./features/docker-compose/composeDiagramScene.js";
 import { diagramTabName, isDevOpsStudio, isDrawingTab, isKubernetesDiagramPart, offsetBesideDrawing, offsetInPlace, readLastStudio, rememberLastStudio, replaceKubernetesDiagram } from "./features/devops/devopsStudio.js";
 import { useStorageTarget } from "./services/storage/useStorageTarget.js";
 import { createTrailingCoalescer, isCoalescibleTextEdit, textEditSignature } from "./features/canvas/textEditCoalescing.js";
@@ -10,7 +9,7 @@ import { getCustomBackendConfig } from "./services/storage/storageAdapter.js";
 import AuthenticationControl from "./features/auth/AuthenticationControl.jsx";
 import { deriveWelcomeDevFooter } from "./features/workspace/welcomeDevFooter.js";
 import { describeKubernetesResource } from "./features/kubernetes-studio/kubernetesManifestModel.js";
-import { attachKubernetesArrows, findKubernetesCardId, kubernetesArrowSkeleton, kubernetesLinks, syncKubernetesArrows } from "./features/kubernetes-studio/kubernetesDiagramLinks.js";
+import { findKubernetesCardId, syncKubernetesArrows } from "./features/kubernetes-studio/kubernetesDiagramLinks.js";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import IconLibraryPanel from "./IconLibraryPanel";
@@ -166,6 +165,23 @@ const STARTUP_CANVAS_CHOICES = [
   { mode: "thinking", accent: "thinking", tag: "Brainstorm", art: <><rect x="34" y="30" width="32" height="16" rx="8" /><rect x="2" y="10" width="16" height="9" rx="4.5" /><rect x="2" y="57" width="16" height="9" rx="4.5" /><rect x="80" y="6" width="18" height="9" rx="4.5" /><rect x="80" y="34" width="18" height="9" rx="4.5" /><rect x="80" y="62" width="18" height="9" rx="4.5" /><path d="M34 38C26 38 24 15 18 15M34 38C26 38 24 62 18 62M66 38C74 38 74 11 80 11M66 38h14M66 38C74 38 74 66 80 66" /></>, className: "startup-canvas-option-thinking", label: "Thinking Board", description: "Brainstorm, connect ideas, and map out messy thoughts.", icon: <><circle cx="5.5" cy="12" r="2.4" /><circle cx="18.5" cy="5.5" r="2.4" /><circle cx="18.5" cy="18.5" r="2.4" /><path d="M7.8 11c4-.3 5-4.5 9-4.6M7.8 13c4 .3 5 4.5 9 4.7" /></> },
   { mode: "markdown", accent: "markdown", tag: "Documentation", art: <><rect x="14" y="2" width="72" height="80" rx="5" /><path d="m24 14-5 4 5 4M36 14l5 4-5 4M32 12l-3 12" /><path d="M20 34h20" strokeWidth="3" /><path d="M46 34h20M20 43h46M20 52h34" /><path d="m24 64-5 4 5 4M36 64l5 4-5 4" /></>, className: "startup-canvas-option-markdown", label: "Markdown", description: "Write Markdown with a live, MarkText-style preview.", icon: <><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M6 15V9l3 3.5L12 9v6M16.5 9v6m0 0-2-2m2 2 2-2" /></> },
 ];
+
+/** What draws the studios' diagrams, with its product logos: loaded when the first one is made. The text is measured, so its font too. */
+const loadStudioScenes = async () => {
+  const [parts, products, kubernetes, compose] = await Promise.all([
+    import("./features/devops/diagramParts.js"), import("./features/devops/productIcons.js"), import("./features/kubernetes-studio/kubernetesDiagramScene.js"),
+    import("./features/docker-compose/composeDiagramScene.js"), document.fonts?.load('16px "Kalam"', "Kalam").catch(() => {}),
+  ]);
+  return { ...parts, ...products, ...kubernetes, ...compose };
+};
+const svgDataUrl = (svg) => `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
+/** Elements from a studio's skeleton. The conversion gives every arrow its defaults, so their corners are put back. */
+const finishStudioElements = (skeleton) => {
+  const byId = new Map(skeleton.filter((item) => item.type === "arrow").map((item) => [item.id, item]));
+  return restoreElements(convertToExcalidrawElements(skeleton, { regenerateIds: false }), null, { deleteInvisibleElements: true })
+    .map((element) => (byId.has(element.id) ? { ...element, ...arrowFinish(byId.get(element.id)) } : element));
+};
+const arrowFinish = ({ x, y, points, width, height, customData }) => ({ x, y, points, width, height, customData, elbowed: true, fixedSegments: null, startIsSpecial: null, endIsSpecial: null });
 
 function App() {
   useHudAutoFade();
@@ -1290,7 +1306,8 @@ function App() {
     };
   }, [createCanvasTab, fileActionsRef, activeCanvasIdRef, canvasTabsRef, persistCanvasTabs, currentFileRef]);
 
-  const applyKubernetesResourceYaml = useCallback((resource, previous = resource) => {
+  const applyKubernetesResourceYaml = useCallback(async (resource, previous = resource) => {
+    const { attachArrows, buildMissingArrows, kubernetesPartPatch, productIcon } = await loadStudioScenes();
     const api = apiRef.current;
     if (!api?.updateScene || !collaborationCanEdit || !resource?.manifest) {
       throw new Error("The canvas is not ready for Kubernetes resource updates.");
@@ -1326,16 +1343,23 @@ function App() {
       kind === "ConfigMap" ? `Keys: ${dataKeys.join(", ")}` : "",
       apiVersion,
     ].filter(Boolean).slice(0, 5).join("\n");
+    const product = productIcon(images[0]);
+    const logo = product ? { id: `product-icon-${product.id}`, dataURL: product.url, mimeType: "image/svg+xml", created: Date.now() } : null;
+    if (logo) api.addFiles?.([logo]);
     const updated = current.map((element) => {
       if (element.isDeleted) return element;
       const metadata = element.customData?.kubernetesManifestResource;
       if (metadata?.properties?.manifestResourceId !== cardId) return element;
       const isTitle = element.type === "text" && String(element.text || "").startsWith(`${metadata.manifest?.kind || kind}\n`);
       const isDetails = element.type === "text" && String(element.text || "").startsWith("Namespace:");
+      const patch = element.customData.kubernetesPart
+        ? kubernetesPartPatch(element, { kind, name, manifest }, current.find((item) => item.type === "rectangle" && !item.isDeleted && item.customData?.kubernetesManifestResource?.properties?.manifestResourceId === cardId), logo?.id)
+        : null; // Diagrams made before the cards had named parts are recognised by their words.
       return {
         ...element,
-        ...(isTitle ? { text: `${kind}\n${name}`, originalText: `${kind}\n${name}` } : {}),
-        ...(isDetails ? { text: details, originalText: details } : {}),
+        ...(!patch && isTitle ? { text: `${kind}\n${name}`, originalText: `${kind}\n${name}` } : {}),
+        ...(!patch && isDetails ? { text: details, originalText: details } : {}),
+        ...patch,
         customData: {
           ...element.customData,
           kubernetesManifestResource: {
@@ -1352,8 +1376,8 @@ function App() {
     });
     // Then the arrows: the ones that still hold stay as they are, the others go, and new ones are drawn.
     const { elements: linked, missing, removed } = syncKubernetesArrows(updated);
-    const arrows = restoreElements(convertToExcalidrawElements(missing.map(kubernetesArrowSkeleton), { regenerateIds: false }), null);
-    const finalElements = attachKubernetesArrows(linked, arrows, missing);
+    const { skeleton, ties } = buildMissingArrows(missing);
+    const finalElements = attachArrows([...linked, ...finishStudioElements(skeleton)], ties);
     api.updateScene({ elements: finalElements, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
     queueSketchSave(api.getSceneElementsIncludingDeleted?.() || api.getSceneElements?.() || finalElements, api.getAppState?.() || {});
     const count = (number, what) => (number ? `, ${number} arrow${number === 1 ? "" : "s"} ${what}` : "");
@@ -1416,237 +1440,30 @@ function App() {
       showToast("No Kubernetes resources were found in the YAML.", "error");
       return false;
     }
+    // Before the tab is made, so that a lost connection does not leave an empty one.
+    const scenes = await loadStudioScenes().catch(() => null);
+    if (!scenes) {
+      showToast("The diagram could not be loaded. Check your connection and try again.", "error");
+      return false;
+    }
+    const { attachArrows, buildKubernetesScene } = scenes;
     const api = await prepareStudioCanvas(target, diagramTabName(name, "Kubernetes diagram", canvasTabsRef.current));
     if (!api) return false;
 
-    const cardWidth = 284;
-    const cardHeight = 132;
-    const gapX = 92;
-    const gapY = 78;
-    const positions = new Map();
-    const normalizedIconToken = (value) => String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-    const iconAliases = {
-      EndpointSlice: ["endpointslice", "endpoints"], PersistentVolumeClaim: ["persistentvolumeclaim", "pvc"],
-      PersistentVolume: ["persistentvolume", "pv"], StorageClass: ["storageclass"], HorizontalPodAutoscaler: ["horizontalpodautoscaler", "hpa"],
-      NetworkPolicy: ["networkpolicy"], ServiceAccount: ["serviceaccount"], ClusterRoleBinding: ["clusterrolebinding"],
-      ClusterRole: ["clusterrole"], RoleBinding: ["rolebinding"], CustomResourceDefinition: ["customresourcedefinition", "crd"],
-      PodSecurityPolicy: ["podsecuritypolicy"], ConfigMap: ["configmap"], CronJob: ["cronjob"],
-      ResourceQuota: ["resourcequota"], LimitRange: ["limitrange"],
-      ServiceMonitor: ["servicemonitor", "service"], PodDisruptionBudget: ["poddisruptionbudget", "pdb", "pod"], Deployment: ["deployment"], StatefulSet: ["statefulset"], DaemonSet: ["daemonset"],
-      ReplicaSet: ["replicaset"], Service: ["service"], Ingress: ["ingress"], Pod: ["pod"], Namespace: ["namespace"],
-      Secret: ["secret"], Job: ["job"], Node: ["node"], Role: ["role"],
-    };
-    const iconForKind = (kind) => {
-      const tokens = new Set([normalizedIconToken(kind), ...(iconAliases[kind] || [])]);
-      const candidates = kubernetesIcons.map((icon) => {
-        const id = normalizedIconToken(String(icon.id || "").replace(/^k8s:/, ""));
-        const name = normalizedIconToken(icon.name);
-        const srcName = normalizedIconToken(String(icon.src || "").split(/[/?#]/).filter(Boolean).pop() || "");
-        const category = normalizedIconToken(icon.category);
-        const exact = tokens.has(id) || tokens.has(name) || tokens.has(srcName);
-        const partial = [...tokens].some((token) => token.length >= 4 && (id.endsWith(token) || name === token || name.startsWith(token) || srcName === token || srcName.startsWith(token)));
-        return { icon, score: exact ? 100 : partial ? 60 : category === "kubernetes" && [...tokens].some((token) => id.includes(token)) ? 30 : 0 };
-      }).sort((a, b) => b.score - a.score);
-      return candidates[0]?.score ? candidates[0].icon : null;
-    };
-    const layoutRank = (resource) => {
-      const kind = resource.kind;
-      if (kind === "Ingress" || kind === "Gateway" || kind === "HTTPRoute") return 0;
-      if (kind === "Service") return 1;
-      if (["Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "Pod", "Job", "CronJob"].includes(kind)) return 2;
-      if (["PersistentVolumeClaim", "PersistentVolume", "StorageClass", "ConfigMap", "Secret", "ServiceAccount"].includes(kind)) return 3;
-      if (["HorizontalPodAutoscaler", "PodDisruptionBudget", "NetworkPolicy"].includes(kind)) return 4;
-      return 5;
-    };
-    const buckets = new Map();
-    resources.forEach((resource) => {
-      const rank = layoutRank(resource);
-      if (!buckets.has(rank)) buckets.set(rank, []);
-      buckets.get(rank).push(resource);
-    });
-    const resourcePositions = new Map();
-    const maxPerRow = 4;
-    let nextLayoutY = 90;
-    [...buckets.entries()].sort((a, b) => a[0] - b[0]).forEach(([rank, items]) => {
-      // Stable ordering makes regenerated diagrams easier to compare and groups
-      // similarly named resources instead of following YAML document order.
-      items.sort((a, b) => String(a.namespace || "default").localeCompare(String(b.namespace || "default"))
-        || String(a.kind).localeCompare(String(b.kind))
-        || String(a.name).localeCompare(String(b.name)));
-      const rowCount = Math.ceil(items.length / maxPerRow);
-      items.forEach((resource, index) => {
-        const row = Math.floor(index / maxPerRow);
-        const column = index % maxPerRow;
-        const x = 120 + column * (cardWidth + gapX);
-        const y = nextLayoutY + row * (cardHeight + 42);
-        resourcePositions.set(resource.id, { x, y, rank, row, column });
-        positions.set(resource.id, { x, y });
-      });
-      nextLayoutY += rowCount * (cardHeight + 42) + 84;
-    });
-
-    const iconAssets = await Promise.all(resources.map(async (resource) => {
-      const { x, y } = positions.get(resource.id);
-      const icon = iconForKind(resource.kind);
-      if (!icon) return { resource, x, y, icon: null, fileId: null };
+    const { skeleton, ties, icons } = buildKubernetesScene(resources, { practice });
+    // Pictures are kept inside the drawing. One that does not load leaves its card readable without it.
+    const files = await Promise.all(icons.map(async ({ fileId, src }) => {
       try {
-        const response = await fetch(icon.src, { cache: "force-cache" });
-        if (!response.ok) throw new Error(`Kubernetes icon request failed (${response.status})`);
-        const svg = await response.text();
-        const dataURL = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
-        const fileId = `k8s-import-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-        return { resource, x, y, icon, fileId, dataURL };
-      } catch (error) {
-        showToast(`Could not load the ${resource.kind} icon; using a labeled resource card instead.`, "warning");
-        return { resource, x, y, icon, fileId: null };
-      }
+        const dataURL = src.startsWith("data:") ? src : svgDataUrl(await fetch(src, { cache: "force-cache" }).then((response) => (response.ok ? response.text() : Promise.reject(new Error(String(response.status))))));
+        return { id: fileId, dataURL, mimeType: "image/svg+xml", created: Date.now(), lastRetrieved: Date.now() };
+      } catch { return null; }
     }));
-
-    const fileAssets = iconAssets.filter((asset) => asset.dataURL).map((asset) => ({
-      id: asset.fileId, dataURL: asset.dataURL, mimeType: "image/svg+xml", created: Date.now(), lastRetrieved: Date.now(),
-    }));
-    if (fileAssets.length) api.addFiles(fileAssets);
-
-    const nodes = [];
-    const resourceRectangles = new Map();
-    const resourceElementIds = new Map(resources.map((resource) => [resource.id, `k8s-resource-${Math.random().toString(36).slice(2, 13)}`]));
-    iconAssets.forEach(({ resource, x, y, icon, fileId }) => {
-      const manifest = resource.manifest || {};
-      const spec = manifest.spec || {};
-      const resourceElementId = resourceElementIds.get(resource.id);
-      const resourceGroup = `k8s-import-${practice ? resourceElementId : resource.id}`;
-      const workloadKinds = ["Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "Pod", "Job", "CronJob"];
-      const podSpec = resource.kind === "CronJob" ? spec.jobTemplate?.spec?.template?.spec
-        : resource.kind === "Job" ? spec.template?.spec
-        : ["Deployment", "StatefulSet", "DaemonSet", "ReplicaSet"].includes(resource.kind) ? spec.template?.spec
-        : spec;
-      // Null-safe summaries: sparse manifests (empty containers, odd list shapes) must not crash diagram creation.
-      const { images, ports, selector, hosts, dataKeys } = describeKubernetesResource(resource);
-      const details = [
-        `Namespace: ${resource.namespace || "default"}`,
-        workloadKinds.includes(resource.kind) ? `Replicas: ${spec.replicas ?? (resource.kind === "DaemonSet" ? "node-managed" : 1)}` : "",
-        images.length ? `Images: ${images.join(", ")}` : "",
-        resource.kind === "Service" ? `Type: ${spec.type || "ClusterIP"}` : "",
-        ports.length ? `Ports: ${ports.join(", ")}` : "",
-        selector.length ? `Selector: ${selector.join(", ")}` : "",
-        resource.kind === "Ingress" ? `Hosts: ${hosts.join(", ") || "default backend"}` : "",
-        resource.kind === "ConfigMap" ? `Keys: ${dataKeys.join(", ")}` : "",
-        resource.apiVersion || "",
-      ].filter(Boolean).slice(0, 5).join("\n");
-      const metadata = {
-        provider: "kubernetes", resourceType: String(resource.kind || "resource").toLowerCase(),
-        catalog: "kubernetes", importedFromYaml: !practice,
-        properties: { name: resource.name, namespace: resource.namespace || "default", apiVersion: resource.apiVersion, manifestResourceId: resource.id },
-        manifest,
-      };
-      const resourceMetadata = practice ? { kubernetesPracticeResource: metadata } : { kubernetesManifestResource: metadata };
-      const resourceRectangle = {
-        id: resourceElementId,
-        type: "rectangle", x, y, width: cardWidth, height: cardHeight,
-        boundElements: [],
-        strokeColor: resource.kind === "Service" ? "#0891b2" : resource.kind === "Ingress" ? "#805ad5" : "#4779bf",
-        backgroundColor: resource.kind === "Service" ? "#e6f8fb" : resource.kind === "Ingress" ? "#f1eaff" : "#eaf2ff",
-        fillStyle: "solid", strokeWidth: 1.5, roughness: 0, roundness: { type: 3 },
-        groupIds: [resourceGroup],
-        customData: { diagramIcon: true, iconId: icon?.id || null, iconName: icon?.name || resource.kind, iconCategory: icon?.category || "Kubernetes", iconSource: "kubernetes", ...resourceMetadata },
-      };
-      resourceRectangles.set(resource.id, resourceRectangle);
-      nodes.push(resourceRectangle);
-      if (fileId) {
-        nodes.push({
-          type: "image", x: x + 16, y: y + 31, width: 52, height: 52, fileId,
-          groupIds: [resourceGroup],
-          customData: { diagramIcon: true, iconId: icon.id, iconName: icon.name, iconCategory: icon.category, iconSource: "kubernetes", ...resourceMetadata },
-        });
-      } else {
-        nodes.push({
-          type: "text", x: x + 16, y: y + 34, width: 66, height: 44, text: String(resource.kind).replace(/([a-z])([A-Z])/g, "$1 $2").split(/\s+/).map((part) => part.slice(0, 1)).join("").slice(0, 4).toUpperCase(),
-          fontSize: 15, fontFamily: 2, textAlign: "center", verticalAlign: "middle", strokeColor: "#9fc5ff",
-          groupIds: [resourceGroup], customData: { diagramIcon: true, iconSource: "kubernetes", ...resourceMetadata },
-        });
-      }
-      nodes.push({
-        type: "text", x: x + 82, y: y + 14, width: cardWidth - 98, height: 38,
-        text: `${resource.kind}\n${resource.name}`, fontSize: 15, fontFamily: 2, textAlign: "left",
-        verticalAlign: "top", strokeColor: "#182b45", backgroundColor: "transparent", autoResize: false,
-        groupIds: [resourceGroup], customData: { diagramIcon: true, iconSource: "kubernetes", ...resourceMetadata },
-      });
-      nodes.push({
-        type: "text", x: x + 82, y: y + 54, width: cardWidth - 98, height: 70,
-        text: details, fontSize: 11, fontFamily: 2, textAlign: "left",
-        verticalAlign: "top", strokeColor: "#475b73", backgroundColor: "transparent", autoResize: false,
-        groupIds: [resourceGroup], customData: { diagramIcon: true, iconSource: "kubernetes", ...resourceMetadata },
-      });
-    });
-
-    const edges = [];
-    const addRelationship = (fromResource, toResource, label, color) => {
-      const from = positions.get(fromResource.id);
-      const to = positions.get(toResource.id);
-      const fromElementId = resourceElementIds.get(fromResource.id);
-      const toElementId = resourceElementIds.get(toResource.id);
-      const fromRectangle = resourceRectangles.get(fromResource.id);
-      const toRectangle = resourceRectangles.get(toResource.id);
-      if (!from || !to || !fromElementId || !toElementId || !fromRectangle || !toRectangle) return;
-      const fromCenter = { x: from.x + cardWidth / 2, y: from.y + cardHeight / 2 };
-      const toCenter = { x: to.x + cardWidth / 2, y: to.y + cardHeight / 2 };
-      const dx = toCenter.x - fromCenter.x;
-      const dy = toCenter.y - fromCenter.y;
-      if (Math.abs(dx) + Math.abs(dy) < 1) return;
-      const fromScale = 1 / Math.max(Math.abs(dx) / (cardWidth / 2), Math.abs(dy) / (cardHeight / 2));
-      const toScale = 1 / Math.max(Math.abs(dx) / (cardWidth / 2), Math.abs(dy) / (cardHeight / 2));
-      const startPoint = { x: fromCenter.x + dx * fromScale, y: fromCenter.y + dy * fromScale };
-      const endPoint = { x: toCenter.x - dx * toScale, y: toCenter.y - dy * toScale };
-      const left = Math.min(startPoint.x, endPoint.x);
-      const top = Math.min(startPoint.y, endPoint.y);
-      const arrowId = `k8s-link-${Math.random().toString(36).slice(2, 13)}`;
-      // Excalidraw requires both arrow bindings and reciprocal boundElements
-      // on the resource cards; without both, moving a card leaves a detached line.
-      fromRectangle.boundElements.push({ id: arrowId, type: "arrow" });
-      toRectangle.boundElements.push({ id: arrowId, type: "arrow" });
-      edges.push({
-        id: arrowId,
-        type: "arrow", x: left, y: top,
-        width: Math.abs(endPoint.x - startPoint.x), height: Math.abs(endPoint.y - startPoint.y),
-        points: [[startPoint.x - left, startPoint.y - top], [endPoint.x - left, endPoint.y - top]],
-        // Skeleton API uses start/end IDs to create real Excalidraw bindings.
-        start: { id: fromElementId },
-        end: { id: toElementId },
-        startBinding: { elementId: fromElementId, focus: 0, gap: 0 },
-        endBinding: { elementId: toElementId, focus: 0, gap: 0 },
-        strokeColor: color, strokeWidth: 2, roughness: 0, endArrowhead: "triangle",
-        customData: { [practice ? "kubernetesPracticeRelationship" : "kubernetesRelationship"]: { fromResourceId: fromResource.id, toResourceId: toResource.id, label } },
-        label: { text: label, fontSize: 11 },
-      });
-    };
-    kubernetesLinks(resources).forEach(({ from, to, label, color }) => addRelationship(from, to, label, color));
+    const loaded = new Set(files.filter(Boolean).map((file) => file.id));
+    if (loaded.size < icons.length) showToast("Some Kubernetes icons did not load. The diagram is complete without them.", "warning");
+    api.addFiles?.(files.filter(Boolean));
+    const created = attachArrows(finishStudioElements(skeleton.filter((element) => !element.fileId || loaded.has(element.fileId))), ties);
 
     const existing = api.getSceneElementsIncludingDeleted?.() || api.getSceneElements?.() || [];
-    // Preserve authored element IDs so the arrow start/end references remain
-    // valid when the skeletons are converted into fully qualified elements.
-    const converted = convertToExcalidrawElements([...edges, ...nodes], { regenerateIds: false });
-    const created = restoreElements(converted, null, { deleteInvisibleElements: true });
-
-    // Reapply connector bindings after Excalidraw normalizes the imported
-    // skeletons. This ensures the final restored elements reference the exact
-    // IDs of the rectangle cards that are inserted into the scene.
-    const createdById = new Map(created.map((element) => [element.id, element]));
-    edges.forEach((edge) => {
-      const arrow = createdById.get(edge.id);
-      const startElement = createdById.get(edge.startBinding?.elementId);
-      const endElement = createdById.get(edge.endBinding?.elementId);
-      if (!arrow || !startElement || !endElement) return;
-      arrow.startBinding = { elementId: startElement.id, focus: edge.startBinding?.focus ?? 0, gap: 0 };
-      arrow.endBinding = { elementId: endElement.id, focus: edge.endBinding?.focus ?? 0, gap: 0 };
-      startElement.boundElements = [
-        ...(startElement.boundElements || []).filter((binding) => binding.id !== arrow.id),
-        { id: arrow.id, type: "arrow" },
-      ];
-      endElement.boundElements = [
-        ...(endElement.boundElements || []).filter((binding) => binding.id !== arrow.id),
-        { id: arrow.id, type: "arrow" },
-      ];
-    });
     const { kept, replacedBounds } = practice ? { kept: existing, replacedBounds: null } : replaceKubernetesDiagram(existing);
     addStudioDiagram(api, kept, created, replacedBounds);
     showToast(`Kubernetes diagram ${target === "canvas" ? "added to this canvas" : "opened in its own tab"}: ${resources.length} resource${resources.length === 1 ? "" : "s"}.`);
@@ -1658,11 +1475,18 @@ function App() {
       showToast("Add at least one service before creating a diagram.", "error");
       return false;
     }
+    // Before the tab is made, so that a lost connection does not leave an empty one.
+    const scenes = await loadStudioScenes().catch(() => null);
+    if (!scenes) {
+      showToast("The diagram could not be loaded. Check your connection and try again.", "error");
+      return false;
+    }
+    const { attachArrows, buildComposeScene } = scenes;
     const api = await prepareStudioCanvas(target, diagramTabName(composeDocument.name, "Compose diagram", canvasTabsRef.current));
     if (!api) return false;
-    const { skeleton, files } = buildComposeScene(composeDocument);
+    const { skeleton, files, ties } = buildComposeScene(composeDocument);
     api.addFiles?.(files);
-    const created = restoreElements(convertToExcalidrawElements(skeleton, { regenerateIds: false }), null, { deleteInvisibleElements: true });
+    const created = attachArrows(finishStudioElements(skeleton), ties);
     addStudioDiagram(api, api.getSceneElementsIncludingDeleted?.() || [], created);
     setDockerStudioOpen(false);
     showToast(target === "canvas" ? "Compose diagram added to this canvas." : "Compose diagram opened in its own tab.");

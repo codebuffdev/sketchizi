@@ -4,7 +4,11 @@ import { getIngressBackendServiceNames, getIngressTlsSecretNames } from "./kuber
 const labelsMatch = (selector, labels) => selector && labels && Object.entries(selector).length > 0
   && Object.entries(selector).every(([key, value]) => labels[key] === value);
 
-/** The arrows between resources (`{ id, kind, name, namespace, manifest }`): `{ from, to, label, color }`, each once. */
+/**
+ * What connects resources (`{ id, kind, name, namespace, manifest }`): `{ from, to, label, color, implied }`, each once.
+ * Implied ones need no arrow: the box around a namespace shows what it contains, and one arrow is enough between a
+ * StatefulSet and its Service. Diagrams made before had arrows for these too, and those stay.
+ */
 export function kubernetesLinks(resources) {
   const links = [];
   const seen = new Set();
@@ -13,7 +17,7 @@ export function kubernetesLinks(resources) {
     const key = `${from.id}->${to.id}:${label}`;
     if (seen.has(key)) return;
     seen.add(key);
-    links.push({ from, to, label, color });
+    links.push({ from, to, label, color, implied: label === "contains" });
   };
   const workloads = resources.filter((resource) => ["Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "Pod", "Job", "CronJob"].includes(resource.kind));
   const services = resources.filter((resource) => resource.kind === "Service");
@@ -155,6 +159,9 @@ export function kubernetesLinks(resources) {
       if (account) add(binding, account, "binds identity", "#b68bea");
     });
   });
+  for (const link of links) {
+    if (link.label === "governed by" && links.some((other) => other.from === link.to && other.to === link.from)) link.implied = true;
+  }
   return links;
 }
 
@@ -197,7 +204,8 @@ export function syncKubernetesArrows(elements) {
     if (arrow) kept.add(arrow.id);
     return Boolean(arrow);
   };
-  const missing = kubernetesLinks([...cards.values()]).filter((link) => !claim(link, true)).filter((link) => !claim(link, false));
+  const missing = kubernetesLinks([...cards.values()]).filter((link) => !claim(link, true)).filter((link) => !claim(link, false))
+    .filter((link) => !link.implied);
   const gone = new Set(drawn.filter((arrow) => !kept.has(arrow.id)).map((arrow) => arrow.id));
   const removed = gone.size;
   for (const element of elements) if (gone.has(element.containerId)) gone.add(element.id);
@@ -212,36 +220,17 @@ export function syncKubernetesArrows(elements) {
   };
 }
 
-/** An arrow from the edge of one card to the edge of the other, for convertToExcalidrawElements(…, { regenerateIds: false }). */
-export function kubernetesArrowSkeleton({ from, to, label, color }) {
-  const centre = ({ element }) => [element.x + element.width / 2, element.y + element.height / 2];
-  const [sx, sy] = centre(from);
-  const [tx, ty] = centre(to);
-  const [dx, dy] = [tx - sx, ty - sy];
-  const reach = ({ element }) => 1 / Math.max(Math.abs(dx) / Math.max(element.width / 2, 1), Math.abs(dy) / Math.max(element.height / 2, 1), 1);
-  const start = [sx + dx * reach(from), sy + dy * reach(from)];
-  const end = [tx - dx * reach(to), ty - dy * reach(to)];
-  const [x, y] = [Math.min(start[0], end[0]), Math.min(start[1], end[1])];
-  return {
-    id: `k8s-link-${Math.random().toString(36).slice(2, 13)}`, type: "arrow", x, y,
-    width: Math.abs(end[0] - start[0]), height: Math.abs(end[1] - start[1]),
-    points: [[start[0] - x, start[1] - y], [end[0] - x, end[1] - y]],
-    strokeColor: color, strokeWidth: 2, roughness: 0, endArrowhead: "triangle", label: { text: label, fontSize: 11 },
-  };
-}
-
-/** Adds the new arrows, tied to their two cards, so that moving a card moves them along. `arrows` are in the order of `links`. */
-export function attachKubernetesArrows(elements, created, links) {
-  const arrows = created.filter((element) => element.type === "arrow");
-  const ties = new Map();
-  arrows.forEach((arrow, index) => {
-    const { from, to } = links[index];
-    arrow.startBinding = { elementId: from.element.id, focus: 0, gap: 0 };
-    arrow.endBinding = { elementId: to.element.id, focus: 0, gap: 0 };
-    for (const { element } of [from, to]) ties.set(element.id, [...(ties.get(element.id) || []), { id: arrow.id, type: "arrow" }]);
-  });
-  return [
-    ...elements.map((element) => (ties.has(element.id) ? changed(element, { boundElements: [...(element.boundElements || []), ...ties.get(element.id)] }) : element)),
-    ...created,
-  ];
+/** A right-angled way between two cards wherever they stand: side to side, or bottom to top when one is above the other. */
+export function pathBetween(a, b) {
+  const [ax, ay, bx, by] = [a.x + a.width / 2, a.y + a.height / 2, b.x + b.width / 2, b.y + b.height / 2];
+  const right = b.x >= a.x + a.width;
+  const left = b.x + b.width <= a.x;
+  if (right || left) {
+    const [x1, x2] = right ? [a.x + a.width, b.x] : [a.x, b.x + b.width];
+    if (Math.abs(ay - by) < 1) return [[x1, ay], [x2, by]];
+    return [[x1, ay], [(x1 + x2) / 2, ay], [(x1 + x2) / 2, by], [x2, by]];
+  }
+  const [y1, y2] = by >= ay ? [a.y + a.height, b.y] : [a.y, b.y + b.height];
+  if (Math.abs(ax - bx) < 1) return [[ax, y1], [bx, y2]];
+  return [[ax, y1], [ax, (y1 + y2) / 2], [bx, (y1 + y2) / 2], [bx, y2]];
 }

@@ -1,0 +1,202 @@
+// Where the cards of a generated diagram go, and the way each arrow takes between them. Pure: no DOM, no canvas.
+//
+// Cards stand in columns, left to right along the traffic. Boxes (a namespace, a project) are stacked; one box can stand
+// at the side. A card that only serves one other card hangs under it. Arrows run at right angles through the gaps between
+// the columns, and go around cards in columns that they pass.
+
+export const CARD_WIDTH = 264;
+export const BOX_PADDING = 36;
+export const HANG_INDENT = 30;
+const GUTTER = 116;
+const ROW_GAP = 34;
+const HANG_GAP = 16;
+const BOX_GAP = 56;
+
+const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
+
+/** Tops for blocks in this order, each as near to its wish as possible without touching the one before. */
+function settle(blocks, wishes) {
+  const down = [];
+  blocks.forEach((block, i) => down.push(i ? Math.max(wishes[i], down[i - 1] + blocks[i - 1].height + ROW_GAP) : wishes[i]));
+  const up = [];
+  for (let i = blocks.length - 1; i >= 0; i -= 1) up[i] = i === blocks.length - 1 ? wishes[i] : Math.min(wishes[i], up[i + 1] - blocks[i].height - ROW_GAP);
+  return down.map((top, i) => (top + up[i]) / 2);
+}
+
+/**
+ * `boxes`: [{ id, header, side, cards: [{ id, column, height, under }] }]; `links`: [{ from, to }] between card ids.
+ * Returns `{ cards: Map id → { x, y, width, height, column, under }, boxes: Map id → rect, columns: [x], paths: [points] }`,
+ * with one path per link, null when one of its cards is missing.
+ */
+export function layoutDiagram(boxes, links, { left = 0, top = 0 } = {}) {
+  // Columns nobody uses take no room. The box at the side comes after all others.
+  const mainColumns = [...new Set(boxes.filter((box) => !box.side).flatMap((box) => box.cards.map((card) => card.column)))].sort((a, b) => a - b);
+  const sideColumns = [...new Set(boxes.filter((box) => box.side).flatMap((box) => box.cards.map((card) => card.column)))].sort((a, b) => a - b);
+  const indexOf = (box, column) => (box.side ? mainColumns.length + sideColumns.indexOf(column) : mainColumns.indexOf(column));
+  const count = mainColumns.length + sideColumns.length;
+  const columns = [];
+  for (let c = 0; c < count; c += 1) {
+    const extra = c === mainColumns.length && mainColumns.length ? BOX_PADDING * 2 : 0;
+    columns.push(c ? columns[c - 1] + CARD_WIDTH + GUTTER + extra : left + BOX_PADDING);
+  }
+
+  const blocks = new Map(); // a card with the ones hanging under it
+  const owner = new Map();
+  boxes.forEach((box) => {
+    const ids = new Set(box.cards.map((card) => card.id));
+    box.cards.filter((card) => !ids.has(card.under)).forEach((card) => blocks.set(card.id, { card, box, column: indexOf(box, card.column), hanging: [], height: card.height }));
+    box.cards.filter((card) => ids.has(card.under)).forEach((card) => {
+      const block = blocks.get(card.under);
+      if (!block) { blocks.set(card.id, { card, box, column: indexOf(box, card.column), hanging: [], height: card.height }); return; }
+      block.hanging.push(card);
+      block.height += HANG_GAP + card.height;
+      owner.set(card.id, card.under);
+    });
+  });
+  const near = new Map([...blocks.keys()].map((id) => [id, []]));
+  links.forEach(({ from, to }) => {
+    const [a, b] = [owner.get(from) || from, owner.get(to) || to];
+    if (a === b || !blocks.has(a) || !blocks.has(b) || blocks.get(a).column === blocks.get(b).column) return;
+    near.get(a).push(b);
+    near.get(b).push(a);
+  });
+
+  const boxRects = new Map();
+  const tops = new Map();
+  const centre = (id) => tops.get(id) + blocks.get(id).card.height / 2;
+  let nextTop = top;
+  [...boxes].sort((a, b) => Number(Boolean(a.side)) - Number(Boolean(b.side))).forEach((box) => {
+    const mine = [...blocks.values()].filter((block) => block.box === box);
+    const lanes = columns.map((_, c) => mine.filter((block) => block.column === c));
+    // Order: a few sweeps that move each card towards the cards it is connected to.
+    const place = new Map();
+    const number = () => lanes.forEach((lane) => lane.forEach((block, i) => place.set(block.card.id, (i + 0.5) / lane.length)));
+    number();
+    for (let sweep = 0; sweep < 8; sweep += 1) {
+      const order = sweep % 2 ? [...lanes.keys()].reverse() : [...lanes.keys()];
+      order.forEach((c) => {
+        const score = new Map(lanes[c].map((block) => {
+          const around = near.get(block.card.id).filter((id) => place.has(id));
+          return [block, around.length ? mean(around.map((id) => place.get(id))) : place.get(block.card.id)];
+        }));
+        lanes[c].sort((a, b) => score.get(a) - score.get(b));
+        number();
+      });
+    }
+    // Heights: the tallest column stands first, the others line up with it from the inside out.
+    const tall = (lane) => lane.reduce((sum, block) => sum + block.height + ROW_GAP, 0);
+    const start = box.side ? top : nextTop;
+    const contentTop = start + box.header;
+    const used = [...lanes.keys()].filter((c) => lanes[c].length);
+    const anchor = used.reduce((best, c) => (best === undefined || tall(lanes[c]) > tall(lanes[best]) ? c : best), undefined);
+    used.sort((a, b) => Math.abs(a - anchor) - Math.abs(b - anchor)).forEach((c) => {
+      let y = contentTop;
+      const fallback = lanes[c].map((block) => { const own = y; y += block.height + ROW_GAP; return own; });
+      const wishes = lanes[c].map((block, i) => {
+        const around = near.get(block.card.id).filter((id) => tops.has(id));
+        return (c === anchor && !box.side) || !around.length ? fallback[i] : mean(around.map(centre)) - block.card.height / 2;
+      });
+      // A card without connections must not push its neighbours apart: it wishes to be right after the one before.
+      settle(lanes[c], wishes).forEach((value, i) => tops.set(lanes[c][i].card.id, value));
+    });
+    const lift = mine.length ? contentTop - Math.min(...mine.map((block) => tops.get(block.card.id))) : 0;
+    if (!box.side || lift > 0) mine.forEach((block) => tops.set(block.card.id, tops.get(block.card.id) + lift));
+    const boxTop = box.side && mine.length ? Math.min(...mine.map((block) => tops.get(block.card.id))) - box.header : start;
+    const bottom = Math.max(contentTop, ...mine.map((block) => tops.get(block.card.id) + block.height)) + BOX_PADDING;
+    const x = used.length ? columns[Math.min(...used)] - BOX_PADDING : left;
+    const right = used.length ? columns[Math.max(...used)] + CARD_WIDTH + BOX_PADDING : left + CARD_WIDTH + BOX_PADDING * 2;
+    boxRects.set(box.id, { x, y: boxTop, width: right - x, height: bottom - boxTop });
+    if (!box.side) nextTop = bottom + BOX_GAP;
+  });
+
+  const cards = new Map();
+  blocks.forEach((block, id) => {
+    let y = tops.get(id);
+    cards.set(id, { x: columns[block.column], y, width: CARD_WIDTH, height: block.card.height, column: block.column, under: null });
+    y += block.card.height;
+    block.hanging.forEach((card) => {
+      y += HANG_GAP;
+      cards.set(card.id, { x: columns[block.column] + HANG_INDENT, y, width: CARD_WIDTH - HANG_INDENT, height: card.height, column: block.column, under: id });
+      y += card.height;
+    });
+  });
+  return { cards, boxes: boxRects, columns, paths: routeLinks(cards, columns, links) };
+}
+
+function routeLinks(cards, columns, links) {
+  const middle = (card) => card.y + card.height / 2;
+  const inColumn = columns.map((_, c) => [...cards.values()].filter((card) => card.column === c));
+  // Each gap between columns has lanes: one for each card whose arrows start there, and for each that long ones end at.
+  const gaps = columns.map(() => new Map());
+  const lane = (gap, key, from, to) => {
+    const lanes = gaps[gap];
+    if (!lanes.has(key)) lanes.set(key, { from: [], to: [] });
+    lanes.get(key).from.push(from);
+    lanes.get(key).to.push(to);
+    return { gap, key };
+  };
+  const channels = [];
+  const freeRow = (between, wish, key) => {
+    const taken = between.flatMap((c) => inColumn[c].map((card) => [card.y - 14, card.y + card.height + 14]));
+    const free = (y) => taken.every(([a, b]) => y <= a || y >= b)
+      && channels.every((row) => row.key === key || Math.abs(row.y - y) >= 8 || !row.between.some((c) => between.includes(c)));
+    for (let step = 0; step < 4000; step += 2) {
+      for (const y of [wish - step, wish + step]) if (free(y)) { channels.push({ y, between, key }); return y; }
+    }
+    return wish;
+  };
+
+  const arriving = new Map();
+  links.forEach(({ to }) => arriving.set(to, (arriving.get(to) || 0) + 1));
+  const plans = links.map(({ from, to }) => {
+    const [a, b] = [cards.get(from), cards.get(to)];
+    if (!a || !b || a === b) return null;
+    if (a.under === to || b.under === from) return { hang: true, a, b, up: a.under === to };
+    const [sy, ty] = [middle(a), middle(b)];
+    if (a.column === b.column) return { a, b, sy, ty, first: lane(a.column, `${from}>`, sy, ty), exit: 1, enter: 1 };
+    const forward = b.column > a.column;
+    const step = forward ? 1 : -1;
+    const firstGap = forward ? a.column : a.column - 1;
+    const lastGap = forward ? b.column - 1 : b.column;
+    if (firstGap === lastGap) {
+      if (Math.abs(sy - ty) < (arriving.get(to) > 1 ? 1 : 14)) return { a, b, sy, ty: sy, exit: step, enter: -step };
+      return { a, b, sy, ty, first: lane(firstGap, `${from}${step}`, sy, ty), exit: step, enter: -step };
+    }
+    const between = [];
+    for (let c = a.column + step; c !== b.column; c += step) between.push(c);
+    const row = freeRow(between, ty, to);
+    return {
+      a, b, sy, ty, row, exit: step, enter: -step,
+      first: Math.abs(row - sy) < 2 ? null : lane(firstGap, `${from}${step}`, sy, row),
+      last: Math.abs(row - ty) < 2 ? null : lane(lastGap, `>${to}${step}`, row, ty),
+    };
+  });
+
+  // Upper lanes that go down stand further right, so that they do not cross the ones below them.
+  gaps.forEach((lanes, c) => {
+    const start = columns[c] + CARD_WIDTH;
+    const width = c + 1 < columns.length ? columns[c + 1] - start : BOX_PADDING;
+    const list = [...lanes.values()].map((item) => ({ item, from: mean(item.from), down: mean(item.to) >= mean(item.from) }));
+    list.sort((p, q) => Number(q.down) - Number(p.down) || (p.down ? q.from - p.from : p.from - q.from));
+    const spread = Math.min(16, (width - 28) / Math.max(1, list.length));
+    list.forEach(({ item }, i) => { item.x = start + width / 2 + (i - (list.length - 1) / 2) * spread; });
+  });
+  const laneX = (ref) => gaps[ref.gap].get(ref.key).x;
+  return plans.map((plan) => {
+    if (!plan) return null;
+    const { a, b } = plan;
+    if (plan.hang) {
+      const [child, parent] = plan.up ? [a, b] : [b, a];
+      const x = parent.x + (plan.up ? 10 : 20); // Side by side, so that arrows in both directions can be told apart.
+      const points = [[child.x, middle(child)], [x, middle(child)], [x, parent.y + parent.height]];
+      return plan.up ? points : points.reverse();
+    }
+    const startX = plan.exit > 0 ? a.x + a.width : a.x;
+    const endX = plan.enter > 0 ? b.x + b.width : b.x;
+    const points = [[startX, plan.sy]];
+    if (plan.first) points.push([laneX(plan.first), plan.sy], [laneX(plan.first), plan.row ?? plan.ty]);
+    if (plan.last) points.push([laneX(plan.last), plan.row], [laneX(plan.last), plan.ty]);
+    points.push([endX, plan.row !== undefined && !plan.last ? plan.row : plan.ty]);
+    return points;
+  });
+}

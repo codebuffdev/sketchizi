@@ -70,8 +70,9 @@ export function offsetInPlace(diagram, replaced, drawn = []) {
   return drawn.some((box) => overlap(placed, box)) ? null : [dx, dy];
 }
 
-/** Whether an element is part of a resource card that the Kubernetes studio made from YAML. */
+/** Whether an element is part of a diagram the Kubernetes studio made from YAML: a card, or a box and its headings. */
 export function isKubernetesDiagramPart(element) {
+  if (element.customData?.kubernetesDiagram && element.type !== "arrow") return true;
   const made = element.customData?.kubernetesManifestResource;
   return Boolean(made?.importedFromYaml || made?.properties?.importedFromYaml);
 }
@@ -84,7 +85,7 @@ export function replaceKubernetesDiagram(elements) {
   const live = elements.filter((element) => !element.isDeleted);
   const parts = live.filter(isKubernetesDiagramPart);
   if (!parts.length) return { kept: elements, replacedBounds: null };
-  const resources = new Set(parts.map((element) => (element.customData.kubernetesManifestResource.properties || {}).manifestResourceId).filter(Boolean));
+  const resources = new Set(parts.map((element) => element.customData.kubernetesManifestResource?.properties?.manifestResourceId).filter(Boolean));
   const cards = new Set(parts.map((element) => element.id));
   const gone = new Set(cards);
   for (const element of live) {

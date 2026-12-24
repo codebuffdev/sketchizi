@@ -9,7 +9,8 @@ import {
   roundTripComposeYaml,
 } from "../src/features/docker-compose/composeYamlModel.js";
 import { exportComposeYaml, validateComposeDocument } from "../src/features/docker-compose/composeDocumentService.js";
-import { composeCardDetails, planComposeDiagram } from "../src/features/docker-compose/composeDiagramLayout.js";
+import { composeFacts } from "../src/features/docker-compose/composeDiagramScene.js";
+import { planComposeDiagram } from "../src/features/docker-compose/composeDiagramLayout.js";
 import { convertComposeToKubernetes } from "../src/features/docker-compose/composeToKubernetes.js";
 import { namedVolumeSource, parseHostPort } from "../src/features/docker-compose/composeMountSource.js";
 
@@ -203,7 +204,7 @@ test("optional and empty fields never crash the planner, card details, validator
   assert.ok(sparse.warnings.some((warning) => warning.code === "COMPOSE_EMPTY_SERVICE"));
   assert.doesNotThrow(() => planComposeDiagram(sparse.document));
   assert.doesNotThrow(() => buildComposeCanvasState(sparse.document));
-  assert.doesNotThrow(() => Object.values(sparse.document.services).forEach((service) => composeCardDetails(service)));
+  assert.doesNotThrow(() => Object.values(sparse.document.services).forEach((service) => composeFacts(service)));
   assert.doesNotThrow(() => validateComposeDocument(sparse.document));
   assert.doesNotThrow(() => convertComposeToKubernetes(sparse.document));
   const plan = planComposeDiagram(sparse.document);

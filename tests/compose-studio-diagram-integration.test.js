@@ -19,7 +19,7 @@ test("Compose Studio tab navigation and diagram generator coexist", async () => 
   assert.match(styles, /studio-tab-validation/);
   assert.match(app, /buildComposeScene\(composeDocument\)/);
   assert.match(scene, /planComposeDiagram\(composeDocument\)/);
-  assert.match(scene, /resource\.members\.forEach/);
+  assert.match(scene, /layoutDiagram\(/);
   assert.match(planner, /resourcePositions/);
 });
 
