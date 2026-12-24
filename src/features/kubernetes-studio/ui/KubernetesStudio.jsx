@@ -10,6 +10,7 @@ import { inspectKubeLabDraft, KUBE_LAB_DRAFTS_KEY, kubeLabLessons, readKubeLabDr
 import KubeLabPanel from "./KubeLabPanel.jsx";
 import "./kubernetes-studio.css";
 import StudioSwitch from "../../devops/StudioSwitch.jsx";
+import DiagramActions from "../../devops/DiagramActions.jsx";
 import { closeOnEscape } from "../../hud/popoverEscape.js";
 import { readStudioDraft, suggestionPlacement, writeStudioDraft } from "../../devops/devopsStudio.js";
 
@@ -277,7 +278,7 @@ spec:
     - port: 80
       targetPort: 8080`;
 
-export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyResourceYaml, onSwitch }) {
+export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyResourceYaml, onSwitch, canvas = null, blankStart = false }) {
   const [previewTab, setPreviewTab] = useState("resources");
   const manifestPreviewTab = useRef("resources");
   const isKubeLab = previewTab === "kube-lab";
@@ -742,10 +743,10 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyReso
       const resources = lessonId === "services"
         ? [...labParsed.resources, ...servicePracticePods.map((pod, index) => normalizeManifest(pod, index + 2))]
         : labParsed.resources;
-      if (await onCreateDiagram?.(resources, { appendToCanvas: true }) === false) {
+      if (await onCreateDiagram?.(resources, { target: "tab", name: lesson.title, practice: true }) === false) {
         throw new Error("The canvas is unavailable. Try again when you can edit the drawing.");
       }
-      if (hasUnsavedChanges) setLabDiagramMessage({ text: "Practice diagram added to the canvas. Your manifest draft is available under Back to manifest." });
+      if (hasUnsavedChanges) setLabDiagramMessage({ text: "Practice diagram opened in a new tab. Your manifest draft is available under Back to manifest." });
       else onClose?.();
     } catch (cause) {
       setLabDiagramMessage({ text: cause?.message || "Could not create the practice diagram.", error: true });
@@ -754,7 +755,7 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyReso
     }
   };
 
-  const createDiagram = async () => {
+  const createDiagram = async (target) => {
     if (!parsed.resources.length) {
       setError(parsed.parseError || "Add at least one Kubernetes resource with kind and metadata.name.");
       return;
@@ -769,10 +770,10 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyReso
       return;
     }
     try {
-      if (await onCreateDiagram?.(parsed.resources) === false) return;
+      if (await onCreateDiagram?.(parsed.resources, { target, name: importedFileNames.length === 1 ? importedFileNames[0].split("/").pop().replace(/\.(ya?ml|zip)$/i, "") : "" }) === false) return;
       setError("");
       setSavedYamlText(yamlText);
-      setNotice(`Added ${parsed.resources.length} Kubernetes resource(s) to the canvas.`);
+      setNotice(`Made a diagram of ${parsed.resources.length} Kubernetes resource(s).`);
       onClose?.();
     } catch (cause) {
       setError(cause?.message || "Could not create the Kubernetes diagram.");
@@ -809,7 +810,7 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyReso
           {isKubeLab ? <button type="button" className="k8s-studio-secondary" onClick={resetLabDraft} disabled={creatingLabDiagram || labDraft === lesson.starter}>Reset draft</button>
             : <button type="button" className="k8s-studio-secondary" onClick={() => { if (hasUnsavedChanges && yamlText.trim() && !window.confirm("Clear the YAML in the editor?")) return; setYamlText(""); setSavedYamlText(""); setImportedFileNames([]); setBundleSources([]); setSelectedBundleSource(""); setBundleFile(null); setBundleFiles([]); setBundleValuesFiles([]); setSelectedValuesFile(""); setNotice(""); setError(""); }}>Clear</button>}
             {!isKubeLab && <button type="button" className="k8s-studio-secondary" onClick={exportYaml} disabled={!yamlText.trim() || Boolean(parsed.parseError)}>Export YAML</button>}
-            {!isKubeLab && <button type="button" className="k8s-studio-primary" disabled={!parsed.resources.length || Boolean(parsed.parseError) || parsed.issues.some((issue) => issue.severity === "error")} onClick={createDiagram}>Create diagram</button>}
+            {!isKubeLab && <DiagramActions prefix="k8s-studio" canvas={canvas} blankStart={blankStart} disabled={!parsed.resources.length || Boolean(parsed.parseError) || parsed.issues.some((issue) => issue.severity === "error")} onCreate={createDiagram} />}
             <button type="button" className="k8s-studio-close" onClick={requestClose} disabled={creatingLabDiagram} aria-label="Close K8s Studio">×</button>
           </div>
         </header>
@@ -829,7 +830,7 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyReso
             })()}</p>
             {(() => { const source = bundleSources.find((entry) => entry.path === selectedBundleSource); return source?.type === "helm" ? <div className="k8s-studio-values-row"><label htmlFor="k8s-studio-values-file">Values file</label><select id="k8s-studio-values-file" value={selectedValuesFile} onChange={(event) => setSelectedValuesFile(event.target.value)}><option value="">Chart defaults</option>{bundleValuesFiles.map((path) => <option key={path} value={path}>{path}</option>)}</select></div> : null; })()}
             <button type="button" className="k8s-studio-primary k8s-studio-render-button" onClick={renderSelectedBundle} disabled={renderingBundle || !bundleFile || !selectedBundleSource}>{renderingBundle ? "Rendering…" : "Render selected source"}</button>
-            <p>{"Rendering runs locally in your browser. The current canvas is not changed until you choose Create diagram."}</p>
+            <p>{"Rendering runs locally in your browser. The current canvas is not changed until you open the result as a diagram."}</p>
           </section>
         )}
 
@@ -932,7 +933,7 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyReso
         {isKubeLab ? <footer className="k8s-studio-footer k8s-lab-footer">
           <div>
             <button type="button" className="k8s-studio-secondary" onClick={() => selectPreviewTab(manifestPreviewTab.current)} disabled={creatingLabDiagram}>Back to manifest</button>
-            <button type="button" className="k8s-studio-primary" disabled={!labPassed || creatingLabDiagram || (labDiagramMessage && !labDiagramMessage.error)} onClick={createLabDiagram}>{creatingLabDiagram ? "Creating…" : "Create diagram"}</button>
+            <button type="button" className="k8s-studio-primary" disabled={!labPassed || creatingLabDiagram || (labDiagramMessage && !labDiagramMessage.error)} onClick={createLabDiagram}>{creatingLabDiagram ? "Opening…" : "Open in new tab"}</button>
           </div>
         </footer> : null}
       {inspectorOpen && inspectedResource && <div className="k8s-studio-inspector-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setInspectorOpen(false); }}><section className="k8s-studio-inspector" role="dialog" aria-modal="true" aria-labelledby="k8s-inspector-title"><header className="k8s-studio-inspector-header"><div className="k8s-studio-inspector-identity"><span className="k8s-studio-inspector-kind">K8s Resource</span><strong id="k8s-inspector-title">{inspectedResource.kind}<span>/</span>{inspectedResource.name}</strong><small>{inspectedResource.namespace} <span>·</span> {inspectedResource.apiVersion}</small></div><button type="button" className="k8s-studio-inspector-close" aria-label="Close resource editor" onClick={() => setInspectorOpen(false)}>×</button></header><div className="k8s-studio-inspector-body"><div className="k8s-studio-inspector-editor-label"><span>Manifest YAML</span><span>{inspectorDraft.split("\n").length} lines</span></div><div className="k8s-studio-inspector-code"><div className="k8s-studio-inspector-line-numbers" aria-hidden="true"><div style={{ transform: "translateY(-" + inspectorScrollTop + "px)" }}>{Array.from({ length: Math.max(1, inspectorDraft.split("\n").length) }, (_, index) => <span key={index}>{index + 1}</span>)}</div></div><textarea className="k8s-studio-inspector-editor" aria-label={"Edit YAML for " + inspectedResource.kind + "/" + inspectedResource.name} spellCheck="false" value={inspectorDraft} onScroll={(event) => setInspectorScrollTop(event.currentTarget.scrollTop)} onChange={(event) => { setInspectorDraft(event.target.value); setError(""); }} /></div></div><footer className="k8s-studio-inspector-footer"><span className="k8s-studio-inspector-note">Edits apply to this manifest, not the live cluster.</span><div className="k8s-studio-inspector-actions"><button type="button" className="k8s-studio-secondary" onClick={copyInspectedResource}>Copy YAML</button><button type="button" className="k8s-studio-secondary" onClick={() => setInspectorOpen(false)}>Cancel</button><button type="button" className="k8s-studio-primary" onClick={applyInspectedResource}>Apply changes</button></div></footer></section></div>}

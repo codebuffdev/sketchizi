@@ -2,7 +2,7 @@ import { showElements } from "./features/canvas/showElements.js";
 import { notionOpenFailure, readNotionOpenLink, stripNotionOpenLink } from "./features/notion/notionLinkParams.js";
 import { decideCloseTabShortcut, isCloseTabShortcut, isReopenTabShortcut, latestClosedTabId } from "./features/workspace/closeTabShortcut.js";
 import { buildComposeScene } from "./features/docker-compose/composeDiagramScene.js";
-import { isDevOpsStudio, isDrawingTab, offsetBesideDrawing, readLastStudio, rememberLastStudio } from "./features/devops/devopsStudio.js";
+import { diagramTabName, isDevOpsStudio, isDrawingTab, isKubernetesDiagramPart, offsetBesideDrawing, offsetInPlace, readLastStudio, rememberLastStudio, replaceKubernetesDiagram } from "./features/devops/devopsStudio.js";
 import { useStorageTarget } from "./services/storage/useStorageTarget.js";
 import { createTrailingCoalescer, isCoalescibleTextEdit, textEditSignature } from "./features/canvas/textEditCoalescing.js";
 import { isShapeCreationActive, isTransformGestureActive, selectedIdsKey } from "./features/canvas/transformGesture.js";
@@ -1521,10 +1521,10 @@ function App() {
   }, [collaborationCanEdit, queueSketchSave, showToast]);
 
   /**
-   * The canvas a studio's diagram goes on: the open one, or a new Canvas tab when the open tab is not for drawing (Pages,
-   * Thinking Board, Markdown) or there is none. Null when nothing can be drawn.
+   * The canvas a studio's diagram goes on: a new Canvas tab called `name`, or with target "canvas" the open one. The empty
+   * canvas behind the welcome screen is used as it is, so none is left over. Null when nothing can be drawn.
    */
-  const prepareStudioCanvas = useCallback(async () => {
+  const prepareStudioCanvas = useCallback(async (target, name) => {
     if (!collaborationCanEdit) {
       showToast("You can only view this canvas, so a diagram can't be added to it.", "error");
       return null;
@@ -1533,11 +1533,12 @@ function App() {
     setStartupChooserOpen(false);
     const tab = canvasTabsRef.current.find((item) => item.id === activeCanvasIdRef.current);
     const current = apiRef.current;
-    if (current?.updateScene && isDrawingTab(tab)) {
+    const useOpenCanvas = target === "canvas" || (startupChooserOpen && !current?.getSceneElements?.().length);
+    if (useOpenCanvas && current?.updateScene && isDrawingTab(tab)) {
       selectWorkspaceTab(tab.id); // leaves the tab's to-do list, if that is what is showing
       return current;
     }
-    createCanvasTab({ gridSetup: false });
+    createCanvasTab({ name, gridSetup: false });
     // The new tab gets an editor of its own; wait until it has loaded its empty drawing.
     for (const startedAt = Date.now(); Date.now() - startedAt < 8000;) {
       await new Promise((resolve) => window.setTimeout(resolve, 60));
@@ -1548,12 +1549,14 @@ function App() {
     }
     showToast("The new canvas did not open. Try again.", "error");
     return null;
-  }, [activeCanvasIdRef, canvasTabsRef, collaborationCanEdit, createCanvasTab, selectWorkspaceTab, showToast]);
+  }, [activeCanvasIdRef, canvasTabsRef, collaborationCanEdit, createCanvasTab, selectWorkspaceTab, showToast, startupChooserOpen]);
 
-  /** Adds a studio's diagram beside what is already on the canvas, as one step to undo, and brings it into view. */
-  const addStudioDiagram = useCallback((api, kept, created) => {
+  /** Adds a studio's diagram beside what is already on the canvas, or where the one it replaces was, as one step to undo. */
+  const addStudioDiagram = useCallback((api, kept, created, replacedBounds = null) => {
     const drawn = kept.filter((element) => !element.isDeleted);
-    const [dx, dy] = offsetBesideDrawing(getCommonBounds(created), drawn.length ? getCommonBounds(drawn) : null);
+    const drawing = drawn.length ? getCommonBounds(drawn) : null;
+    const [dx, dy] = offsetInPlace(getCommonBounds(created), replacedBounds, drawn.map((element) => getCommonBounds([element])))
+      || offsetBesideDrawing(getCommonBounds(created), drawing);
     if (dx || dy) created.forEach((element) => { element.x += dx; element.y += dy; });
     api.updateScene({
       elements: [...kept, ...created],
@@ -1561,15 +1564,19 @@ function App() {
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     });
     showElements(api, getCommonBounds(created));
+    // The studio closes with its button focused; give the focus to the canvas so that Ctrl+Z works right away.
+    window.setTimeout(() => {
+      if (!document.activeElement || document.activeElement === document.body) document.querySelector(".excalidraw-container")?.focus({ preventScroll: true });
+    }, 100);
     queueSketchSave(api.getSceneElementsIncludingDeleted?.() || created, api.getAppState?.() || {});
   }, [queueSketchSave]);
 
-  const createKubernetesDiagram = useCallback(async (resources, { appendToCanvas = false } = {}) => {
+  const createKubernetesDiagram = useCallback(async (resources, { target = "tab", name = "", practice = false } = {}) => {
     if (!Array.isArray(resources) || !resources.length) {
       showToast("No Kubernetes resources were found in the YAML.", "error");
       return false;
     }
-    const api = await prepareStudioCanvas();
+    const api = await prepareStudioCanvas(target, diagramTabName(name, "Kubernetes diagram", canvasTabsRef.current));
     if (!api) return false;
 
     const cardWidth = 284;
@@ -1669,7 +1676,7 @@ function App() {
       const manifest = resource.manifest || {};
       const spec = manifest.spec || {};
       const resourceElementId = resourceElementIds.get(resource.id);
-      const resourceGroup = `k8s-import-${appendToCanvas ? resourceElementId : resource.id}`;
+      const resourceGroup = `k8s-import-${practice ? resourceElementId : resource.id}`;
       const workloadKinds = ["Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "Pod", "Job", "CronJob"];
       const podSpec = resource.kind === "CronJob" ? spec.jobTemplate?.spec?.template?.spec
         : resource.kind === "Job" ? spec.template?.spec
@@ -1690,11 +1697,11 @@ function App() {
       ].filter(Boolean).slice(0, 5).join("\n");
       const metadata = {
         provider: "kubernetes", resourceType: String(resource.kind || "resource").toLowerCase(),
-        catalog: "kubernetes", importedFromYaml: !appendToCanvas,
+        catalog: "kubernetes", importedFromYaml: !practice,
         properties: { name: resource.name, namespace: resource.namespace || "default", apiVersion: resource.apiVersion, manifestResourceId: resource.id },
         manifest,
       };
-      const resourceMetadata = appendToCanvas ? { kubernetesPracticeResource: metadata } : { kubernetesManifestResource: metadata };
+      const resourceMetadata = practice ? { kubernetesPracticeResource: metadata } : { kubernetesManifestResource: metadata };
       const resourceRectangle = {
         id: resourceElementId,
         type: "rectangle", x, y, width: cardWidth, height: cardHeight,
@@ -1775,7 +1782,7 @@ function App() {
         startBinding: { elementId: fromElementId, focus: 0, gap: 0 },
         endBinding: { elementId: toElementId, focus: 0, gap: 0 },
         strokeColor: color, strokeWidth: 2, roughness: 0, endArrowhead: "triangle",
-        customData: { [appendToCanvas ? "kubernetesPracticeRelationship" : "kubernetesRelationship"]: { fromResourceId: fromResource.id, toResourceId: toResource.id, label } },
+        customData: { [practice ? "kubernetesPracticeRelationship" : "kubernetesRelationship"]: { fromResourceId: fromResource.id, toResourceId: toResource.id, label } },
         label: { text: label, fontSize: 11 },
       });
     };
@@ -1946,45 +1953,35 @@ function App() {
         { id: arrow.id, type: "arrow" },
       ];
     });
-    const importedResourceIds = new Set(appendToCanvas ? [] : existing.filter((element) => {
-      const metadata = element.customData?.kubernetesManifestResource;
-      return !element.isDeleted && Boolean(metadata?.importedFromYaml || metadata?.properties?.importedFromYaml);
-    }).map((element) => element.customData?.kubernetesManifestResource?.properties?.manifestResourceId).filter(Boolean));
-    const staleRelationshipIds = new Set(appendToCanvas ? [] : existing.filter((element) => {
-      const relationship = element.customData?.kubernetesRelationship;
-      return !element.isDeleted && element.type === "arrow" && relationship
-        && (importedResourceIds.has(relationship.fromResourceId) || importedResourceIds.has(relationship.toResourceId));
-    }).map((element) => element.id));
-    const retained = appendToCanvas ? existing : existing.filter((element) => {
-      if (element.isDeleted) return true;
-      const metadata = element.customData?.kubernetesManifestResource;
-      if (metadata?.importedFromYaml || metadata?.properties?.importedFromYaml) return false;
-      if (staleRelationshipIds.has(element.id)) return false;
-      return true;
-    }).map((element) => {
-      if (!Array.isArray(element.boundElements) || !element.boundElements.some((binding) => staleRelationshipIds.has(binding.id))) return element;
-      return { ...element, boundElements: element.boundElements.filter((binding) => !staleRelationshipIds.has(binding.id)), version: (element.version || 0) + 1, versionNonce: Math.floor(Math.random() * 2147483647), updated: Date.now() };
-    });
-    addStudioDiagram(api, retained, created);
-    showToast(`Created Kubernetes diagram with ${resources.length} resource${resources.length === 1 ? "" : "s"}`);
+    const { kept, replacedBounds } = practice ? { kept: existing, replacedBounds: null } : replaceKubernetesDiagram(existing);
+    addStudioDiagram(api, kept, created, replacedBounds);
+    showToast(`Kubernetes diagram ${target === "canvas" ? "added to this canvas" : "opened in its own tab"}: ${resources.length} resource${resources.length === 1 ? "" : "s"}.`);
     return true;
   }, [addStudioDiagram, prepareStudioCanvas, showToast]);
 
-  const createComposeDiagram = useCallback(async (composeDocument) => {
+  const createComposeDiagram = useCallback(async (composeDocument, { target = "tab" } = {}) => {
     if (!Object.keys(composeDocument?.services || {}).length) {
       showToast("Add at least one service before creating a diagram.", "error");
       return false;
     }
-    const api = await prepareStudioCanvas();
+    const api = await prepareStudioCanvas(target, diagramTabName(composeDocument.name, "Compose diagram", canvasTabsRef.current));
     if (!api) return false;
     const { skeleton, files } = buildComposeScene(composeDocument);
     api.addFiles?.(files);
     const created = restoreElements(convertToExcalidrawElements(skeleton, { regenerateIds: false }), null, { deleteInvisibleElements: true });
     addStudioDiagram(api, api.getSceneElementsIncludingDeleted?.() || [], created);
     setDockerStudioOpen(false);
-    showToast("Compose diagram added to the canvas.");
+    showToast(target === "canvas" ? "Compose diagram added to this canvas." : "Compose diagram opened in its own tab.");
     return true;
   }, [addStudioDiagram, prepareStudioCanvas, showToast]);
+
+  // The open canvas a studio offers to put its diagram on. Kubernetes replaces the resources it made there before.
+  const studioCanvas = useMemo(() => {
+    const tab = dockerStudioOpen || kubernetesStudioOpen ? canvasTabs.find((item) => item.id === activeCanvasId) : null;
+    if (!isDrawingTab(tab)) return null;
+    const updates = kubernetesStudioOpen && Boolean(apiRef.current?.getSceneElements?.().some(isKubernetesDiagramPart));
+    return { name: tab.name, updates };
+  }, [activeCanvasId, canvasTabs, dockerStudioOpen, kubernetesStudioOpen]);
 
   const moreToolsToggle = collaborationCanEdit ? (
     <MoreTools
@@ -3289,8 +3286,8 @@ function App() {
           onCreate={createDesignFromStudio}
         />
       )}
-      {dockerStudioOpen && <DockerComposeStudio onClose={() => setDockerStudioOpen(false)} onCreateDiagram={createComposeDiagram} onSwitch={openDevOpsStudio} />}
-      {kubernetesStudioOpen && <KubernetesStudio onClose={() => setKubernetesStudioOpen(false)} onCreateDiagram={createKubernetesDiagram} onApplyResourceYaml={applyKubernetesResourceYaml} onSwitch={openDevOpsStudio} />}
+      {dockerStudioOpen && <DockerComposeStudio onClose={() => setDockerStudioOpen(false)} onCreateDiagram={createComposeDiagram} onSwitch={openDevOpsStudio} canvas={studioCanvas} blankStart={startupChooserOpen} />}
+      {kubernetesStudioOpen && <KubernetesStudio onClose={() => setKubernetesStudioOpen(false)} onCreateDiagram={createKubernetesDiagram} onApplyResourceYaml={applyKubernetesResourceYaml} onSwitch={openDevOpsStudio} canvas={studioCanvas} blankStart={startupChooserOpen} />}
       {templatesModalOpen && (
         <ArchitectureTemplatesModal
           isOpen={templatesModalOpen}

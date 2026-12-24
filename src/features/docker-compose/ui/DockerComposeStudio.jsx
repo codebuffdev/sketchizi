@@ -9,6 +9,7 @@ import { updateComposeServiceImage } from "../composeYamlEdits.js";
 import { parseComposeYaml } from "../composeYamlModel.js";
 import { composeServiceType } from "../composeServiceType.js";
 import StudioSwitch from "../../devops/StudioSwitch.jsx";
+import DiagramActions from "../../devops/DiagramActions.jsx";
 import { closeOnEscape } from "../../hud/popoverEscape.js";
 import { readStudioDraft, suggestionPlacement, writeStudioDraft } from "../../devops/devopsStudio.js";
 import "./docker-compose-studio.css";
@@ -165,7 +166,7 @@ function highlightLine(line) {
   return <>{indentMarkup}<span className="docker-yaml-punctuation">{listMarker}</span><span className="docker-yaml-key">{key}</span><span className="docker-yaml-punctuation">{separator}</span><span className={valueClass}>{value}</span></>;
 }
 
-export default function DockerComposeStudio({ onClose, onCreateDiagram, onSwitch }) {
+export default function DockerComposeStudio({ onClose, onCreateDiagram, onSwitch, canvas = null, blankStart = false }) {
   const [yamlText, setYamlText] = useState(() => readStudioDraft("docker") ?? STARTER);
   const [savedYaml, setSavedYaml] = useState(STARTER);
   const [selectedService, setSelectedService] = useState(() => Object.keys(parseComposeYaml(yamlText).document?.services || {})[0] || "");
@@ -338,10 +339,10 @@ export default function DockerComposeStudio({ onClose, onCreateDiagram, onSwitch
     anchor.href = url; anchor.download = (composeDoc.name || "compose") + "-preflight-report.md"; anchor.click(); URL.revokeObjectURL(url);
     setNotice("Static preflight report exported. No containers were started.");
   };
-  const createDiagram = async () => {
+  const createDiagram = async (target) => {
     if (!composeDoc) { setError(parsed.error || "Fix YAML before creating a diagram."); return; }
     if (validation.findings.some((finding) => finding.severity === "error")) { setShowValidation(true); setError("Resolve blocking Compose validation errors before creating the diagram."); return; }
-    try { if (await onCreateDiagram?.(composeDoc) === false) return; setSavedYaml(yamlText); setError(""); setNotice("Diagram created from the current Compose YAML."); onClose?.(); }
+    try { if (await onCreateDiagram?.(composeDoc, { target }) === false) return; setSavedYaml(yamlText); setError(""); setNotice("Diagram created from the current Compose YAML."); onClose?.(); }
     catch (cause) { setError(cause?.message || "Could not create the Compose diagram."); }
   };
   const addService = () => {
@@ -388,7 +389,7 @@ export default function DockerComposeStudio({ onClose, onCreateDiagram, onSwitch
           <button type="button" className="docker-studio-secondary" onClick={addService} disabled={!composeDoc}>+ Service</button>
           <button type="button" className="docker-studio-secondary" onClick={exportReport} disabled={!composeDoc}>Preflight report</button>
           <button type="button" className="docker-studio-secondary" onClick={exportYaml} disabled={!composeDoc}>Export YAML</button>
-          <button type="button" className="docker-studio-primary" onClick={createDiagram} disabled={!composeDoc || Boolean(parsed.error)}>Create diagram</button>
+          <DiagramActions prefix="docker-studio" canvas={canvas} blankStart={blankStart} onCreate={createDiagram} disabled={!composeDoc || Boolean(parsed.error)} />
         </div>
         <button type="button" className="docker-studio-close" onClick={close} aria-label="Close Docker Compose Studio">×</button>
       </header>

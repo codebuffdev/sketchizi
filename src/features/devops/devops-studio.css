@@ -56,19 +56,24 @@
 .app .docker-studio .docker-studio-validation-toggle, .app .docker-studio .docker-studio-validation-toggle :is(strong, span) { font-size: 13px; }
 
 /* Phones: the main button leads the row of actions, and the two panes are stacked and scroll together. */
+/* The name of the open canvas can be long; the button is not. */
+.app .devops-add-here > span { display: inline-block; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+
 @media (max-width: 760px) {
   .app .devops-switch button { min-height: 34px; padding: 0 10px; }
   .app .devops-mark, .app .devops-key-hint, .app .docker-studio .docker-studio-toolbar-context { display: none; }
   .app .docker-studio .docker-studio-header-compact .docker-studio-close { margin-left: auto; }
   .app :is(.docker-studio, .k8s-studio) :is(.docker-studio-toolbar-actions, .k8s-studio-actions, .k8s-studio-header-end) button:not([aria-label^="Close"]) { min-height: 38px; }
   :root .app :is(.docker-studio .docker-studio-close, .k8s-studio .k8s-studio-close)[aria-label^="Close"] { width: 40px; height: 40px; }
-  .app .docker-studio .docker-studio-toolbar-actions .docker-studio-primary { order: -1; }
+  .app .docker-studio .docker-studio-toolbar-actions .docker-studio-primary { order: -2; }
+  .app .docker-studio .docker-studio-toolbar-actions .devops-add-here { order: -1; }
   .app .docker-studio .docker-studio-toolbar-actions { justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
   .app .k8s-studio .k8s-studio-header-compact { flex-wrap: wrap; }
   .app .k8s-studio .k8s-studio-header-end { display: contents; }
-  .app .k8s-studio .k8s-studio-header-compact .k8s-studio-close { margin-left: auto; order: 1; }
-  .app .k8s-studio .k8s-studio-header-end .k8s-studio-primary { order: 2; }
+  .app .k8s-studio .k8s-studio-header-compact .k8s-studio-close { margin-left: auto; order: 0; }
   .app .k8s-studio .k8s-studio-header-end .k8s-studio-secondary { order: 3; }
+  .app .k8s-studio .k8s-studio-header-end .devops-add-here { order: 2; }
+  .app .k8s-studio .k8s-studio-header-end .k8s-studio-primary { order: 1; }
   .app .k8s-studio .k8s-studio-header-compact .k8s-studio-actions { order: 4; flex: 1 0 100%; overflow-x: auto; }
   .app .k8s-studio .k8s-studio-workspace { display: flex; flex-direction: column; overflow-y: auto; }
   .app .k8s-studio :is(.k8s-studio-editor, .k8s-studio-preview) { flex: none; height: auto; min-height: 0; }

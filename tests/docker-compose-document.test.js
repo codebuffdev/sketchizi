@@ -288,7 +288,7 @@ test("Compose Studio exports a static preflight report without requiring local D
   const ui = await readFile(new URL("../src/features/docker-compose/ui/DockerComposeStudio.jsx", import.meta.url), "utf8");
   assert.match(ui, /Preflight report/);
   assert.match(ui, /Export YAML/);
-  assert.match(ui, /Create diagram/);
+  assert.match(ui, /<DiagramActions prefix="docker-studio"/);
   assert.doesNotMatch(ui, /Execution Preflight|Deployment preflight|docker compose -f compose\.yaml up|Local runner URL/);
 });
 
@@ -298,7 +298,7 @@ test("Compose Studio supports adding services and creating diagrams from valid Y
   const ui = await readFile(new URL("../src/features/docker-compose/ui/DockerComposeStudio.jsx", import.meta.url), "utf8");
   assert.match(ui, /const addService = \(\) =>/);
   assert.match(ui, /onClick=\{addService\}[^>]*>\+ Service<\/button>/);
-  assert.match(ui, /onClick=\{createDiagram\}[^>]*>Create diagram<\/button>/);
+  assert.match(ui, /<DiagramActions prefix="docker-studio"[^>]*onCreate=\{createDiagram\}/);
 });
 
 

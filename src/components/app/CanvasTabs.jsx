@@ -809,7 +809,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
                     onClick={() => { setCreateMenuOpen(false); onCreate?.({ type: "studio", mode: studio }); }}
                     onKeyDown={moveInCreateMenu}>
                     <StudioGlyph studio={studio} />
-                    <span className="canvas-tabs-create-option-copy"><strong>{label}</strong><small>Turn {studio === "docker" ? "a Compose file" : "manifests or a Helm chart"} into a diagram</small></span>
+                    <span className="canvas-tabs-create-option-copy"><strong>{label}</strong><small>Open {studio === "docker" ? "a Compose file" : "manifests or a Helm chart"} as a diagram</small></span>
                   </button>
                 ))}
               </div>

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
-  isDevOpsStudio, isDrawingTab, offsetBesideDrawing, readLastStudio, readStudioDraft, rememberLastStudio, suggestionPlacement, writeStudioDraft,
+  diagramTabName, isDevOpsStudio, isDrawingTab, offsetBesideDrawing, offsetInPlace, replaceKubernetesDiagram, readLastStudio, readStudioDraft, rememberLastStudio, suggestionPlacement, writeStudioDraft,
 } from "../src/features/devops/devopsStudio.js";
 import { composeServiceType } from "../src/features/docker-compose/composeServiceType.js";
 
@@ -50,6 +50,38 @@ test("diagrams go on canvas tabs only", () => {
   for (const type of ["canvas", "system-design", "frames", undefined]) assert.equal(isDrawingTab({ type }), true, String(type));
   for (const type of ["pages", "thinking", "markdown"]) assert.equal(isDrawingTab({ type }), false, type);
   assert.equal(isDrawingTab(undefined), false);
+});
+
+test("a diagram's tab is named after the project, and no two tabs get the same name", () => {
+  assert.equal(diagramTabName(" shop ", "Compose diagram", []), "shop");
+  assert.equal(diagramTabName("", "Compose diagram", [{ name: "Canvas 1" }]), "Compose diagram");
+  assert.equal(diagramTabName("shop", "x", [{ name: "shop" }, { name: "shop 2" }]), "shop 3");
+});
+
+test("both studios say where the diagram goes: its own tab, or the canvas that is open", async () => {
+  const actions = await read("src/features/devops/DiagramActions.jsx");
+  assert.match(actions, /Open in new tab/);
+  assert.match(actions, /"Update" : "Add to"\} <span>\{canvas\.name\}<\/span>/);
+  for (const [file, prefix] of [["docker-compose/ui/DockerComposeStudio", "docker-studio"], ["kubernetes-studio/ui/KubernetesStudio", "k8s-studio"]]) {
+    assert.match(await read(`src/features/${file}.jsx`), new RegExp(`<DiagramActions prefix="${prefix}"`));
+  }
+  assert.match(await read("src/App.jsx"), /createComposeDiagram = useCallback\(async \(composeDocument, \{ target = "tab" \}/);
+});
+
+test("updating a Kubernetes diagram takes the old one away whole and leaves the rest alone", () => {
+  const card = (id, x) => ({ id, type: "rectangle", x, y: 10, width: 100, height: 50, version: 1, customData: { kubernetesManifestResource: { importedFromYaml: true, properties: { manifestResourceId: `r-${id}` } } } });
+  const mine = { id: "mine", type: "rectangle", x: 0, y: 0, width: 5, height: 5, boundElements: [{ id: "link", type: "arrow" }, { id: "own", type: "arrow" }] };
+  const elements = [mine, card("a", 100), card("b", 300),
+    { id: "link", type: "arrow", customData: { kubernetesRelationship: { fromResourceId: "r-a", toResourceId: "r-b" } } },
+    { id: "words", type: "text", containerId: "link" }, { id: "k8s-link-old", type: "arrow", startBinding: { elementId: "a" } }, { id: "own", type: "arrow" }];
+  const { kept, replacedBounds } = replaceKubernetesDiagram(elements);
+  assert.deepEqual(kept.filter((element) => !element.isDeleted).map((element) => element.id), ["mine", "own"]);
+  assert.deepEqual(kept[0].boundElements, [{ id: "own", type: "arrow" }]);
+  assert.deepEqual(replacedBounds, [100, 10, 400, 60]);
+  assert.deepEqual(replaceKubernetesDiagram([mine]), { kept: [mine], replacedBounds: null });
+  assert.deepEqual(offsetInPlace([0, 0, 50, 50], replacedBounds), [100, 10]);
+  assert.equal(offsetInPlace([0, 0, 50, 50], replacedBounds, [[120, 20, 130, 30]]), null, "something is in the way");
+  assert.equal(offsetInPlace([0, 0, 50, 50], null), null);
 });
 
 test("suggestions open above the line when there is no room under it", () => {

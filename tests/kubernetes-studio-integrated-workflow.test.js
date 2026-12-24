@@ -55,7 +55,7 @@ test("inspector edits validate resource identity and duplicate names before canv
 });
 
 test("diagram creation blocks validation errors while allowing reviewed warnings", () => {
-  const start = source.indexOf("  const createDiagram = async () => {");
+  const start = source.indexOf("  const createDiagram = async (target) => {");
   const end = source.indexOf("\n\n  return (", start);
   assert.ok(start >= 0 && end > start, "diagram creation function should be present");
   const createFunction = source.slice(start, end);
