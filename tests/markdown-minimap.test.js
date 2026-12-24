@@ -113,6 +113,9 @@ test("an empty page shows a starting guide that never becomes part of the docume
 
 test("the page grows with the window, and the minimap keeps its room at every width", async () => {
   const css = await read("../src/features/markdown/markdown-tab.css");
-  assert.match(css, /--mdt-page-width: clamp\(1040px, 77%, 1800px\);\s*max-width: var\(--mdt-page-width\)/);
+  assert.match(css, /--mdt-page-width: 1800px;\s*max-width: var\(--mdt-page-width\)/);
+  // No empty strip between the outline and the text; focus mode keeps the page in the middle.
+  assert.match(css, /\.mdt-outline \+ \.mdt-editor-wrap \.mdt-paper \{ margin-left: 0; \}/);
+  assert.match(css, /\.app\.is-zen-mode \.mdt-paper \{ --mdt-page-width: clamp\(1040px, 77%, 1800px\); margin-left: auto; \}/);
   assert.match(css, /\.mdt-root\.has-minimap \.mdt-paper \{ margin-right: max\(134px, calc\(\(100% - var\(--mdt-page-width\)\) \/ 2\)\); \}/);
 });
