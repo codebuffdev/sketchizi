@@ -169,3 +169,9 @@ test("the two versions stand next to each other, and each can be given as a file
   assert.match(view, /choose\("new"\)/);
   assert.match(view, /onText\(loaded\.before\)/); // a file that replaced the text of the editor can be taken back
 });
+
+test("while edits are tracked, a label says so", async () => {
+  const view = await read("src/features/devops/compare/StudioCompare.jsx");
+  assert.match(view, /old\?\.tracking && <span className="devops-compare-live"[^>]*>Tracking your edits<\/span>/);
+  assert.match(view, /"Stop tracking" : "Remove"/);
+});

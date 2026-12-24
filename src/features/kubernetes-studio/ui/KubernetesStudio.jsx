@@ -234,6 +234,7 @@ spec:
       targetPort: 8080`;
 
 export default function KubernetesStudio({ onClose, onCreateDiagram, onCompare, onApplyResourceYaml, onSwitch, diagramTabs = [], blankStart = false }) {
+  const [comparing, setComparing] = useState(null); // what draws the comparison, once there is one
   const [previewTab, setPreviewTab] = useState("resources");
   const manifestPreviewTab = useRef("resources");
   const isKubeLab = previewTab === "kube-lab";
@@ -763,7 +764,7 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onCompare, 
           {isKubeLab ? <button type="button" className="k8s-studio-secondary" onClick={resetLabDraft} disabled={creatingLabDiagram || labDraft === lesson.starter}>Reset draft</button>
             : <button type="button" className="k8s-studio-secondary" onClick={() => { if (hasUnsavedChanges && yamlText.trim() && !window.confirm("Clear the YAML in the editor?")) return; setYamlText(""); setSavedYamlText(""); setImportedFileNames([]); setBundleSources([]); setSelectedBundleSource(""); setBundleFile(null); setBundleFiles([]); setBundleValuesFiles([]); setSelectedValuesFile(""); setNotice(""); setError(""); }}>Clear</button>}
             {!isKubeLab && <button type="button" className="k8s-studio-secondary" onClick={exportYaml} disabled={!yamlText.trim() || Boolean(parsed.parseError)}>Export YAML</button>}
-            {!isKubeLab && <DiagramActions prefix="k8s-studio" tabs={diagramTabs} blankStart={blankStart} disabled={!parsed.resources.length || Boolean(parsed.parseError)} onCreate={createDiagram} />}
+            {!isKubeLab && <DiagramActions prefix="k8s-studio" comparing={previewTab === "compare" ? comparing || {} : null} tabs={diagramTabs} blankStart={blankStart} disabled={!parsed.resources.length || Boolean(parsed.parseError)} onCreate={createDiagram} />}
           </div>
           </div>
           <button type="button" className="k8s-studio-close" onClick={requestClose} disabled={creatingLabDiagram} aria-label="Close K8s Studio">×</button>
@@ -857,7 +858,7 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onCompare, 
               { id: "kube-lab", label: "Kube Lab", domId: "k8s-lab-tab" },
             ]} />
             {previewTab === "compare" && <StudioCompare id="kubernetes" text={yamlText} onText={setYamlText} compare={compareKubernetes} accept=".yaml,.yml,application/yaml,text/yaml" join={joinYamlFiles}
-              onOpen={({ open }) => showResource(open)} onCreate={createComparison} tabs={diagramTabs} />}
+              onOpen={({ open }) => showResource(open)} onCreate={createComparison} onReady={setComparing} />}
             {isKubeLab && <KubeLabPanel lesson={lesson} result={labResult} checked={labChecked} diagramMessage={labDiagramMessage} busy={creatingLabDiagram} onLessonChange={selectLesson} onCheck={() => setLabChecked(true)} />}
             {!isKubeLab && parsed.parseError ? <div className="k8s-studio-error" role="alert"><strong>YAML parsing failed</strong><p>{parsed.parseError}</p></div> : null}
             {!isKubeLab && previewTab !== "compare" && !parsed.parseError && !parsed.resources.length ? <div className="k8s-studio-empty">Resources will appear here after valid YAML is provided.</div> : null}

@@ -27,6 +27,7 @@ const colourSql = (sql) => colourLines(sql, tokenizeSql(sql), (token, text) => (
 
 /** SQL on the right, what it means on the left, and a button that draws it. Looks and works like the other studios. */
 export default function SqlStudio({ onClose, onCreateDiagram, onCompare, onSwitch, diagramTabs = [], blankStart = false }) {
+  const [comparing, setComparing] = useState(null); // what draws the comparison, once there is one
   const [sql, setSql] = useState(() => readStudioDraft("sql") ?? SQL_STARTER);
   const [savedSql, setSavedSql] = useState(SQL_STARTER);
   const [selected, setSelected] = useState("");
@@ -109,7 +110,7 @@ export default function SqlStudio({ onClose, onCreateDiagram, onCompare, onSwitc
           <input ref={fileInputRef} type="file" accept=".sql,.ddl,.txt,application/sql,text/plain" hidden onChange={importSql} aria-label="Import a SQL file" />
           <button type="button" className="docker-studio-secondary" onClick={() => fileInputRef.current?.click()}>Import SQL</button>
           <button type="button" className="docker-studio-secondary" onClick={exportSql} disabled={!sql.trim()}>Export SQL</button>
-          <DiagramActions prefix="docker-studio" tabs={diagramTabs} blankStart={blankStart} onCreate={createDiagram} disabled={!tables.length} />
+          <DiagramActions prefix="docker-studio" comparing={tab === "compare" ? comparing || {} : null} tabs={diagramTabs} blankStart={blankStart} onCreate={createDiagram} disabled={!tables.length} />
         </div>
         <button type="button" className="docker-studio-close" onClick={close} aria-label="Close SQL Studio">×</button>
       </header>
@@ -122,7 +123,7 @@ export default function SqlStudio({ onClose, onCreateDiagram, onCompare, onSwitc
             { id: "validation", label: "Validation", count: checks.count, tone: checks.severity },
             { id: "compare", label: "Compare" },
           ]} />
-          {tab === "compare" && <StudioCompare id="sql" text={sql} onText={(text) => { setSql(text); setMessage(null); }} compare={compareSql} accept=".sql,.ddl,.txt,application/sql,text/plain" onOpen={(item) => showTable(item.open)} onCreate={createComparison} tabs={diagramTabs} />}
+          {tab === "compare" && <StudioCompare id="sql" text={sql} onText={(text) => { setSql(text); setMessage(null); }} compare={compareSql} accept=".sql,.ddl,.txt,application/sql,text/plain" onOpen={(item) => showTable(item.open)} onCreate={createComparison} onReady={setComparing} />}
           {!tables.length && (tab === "tables" || tab === "links") && <div className="docker-studio-empty-check">Write or paste a CREATE TABLE statement to see its table here.</div>}
           {tab === "tables" && tables.length > 0 && <div className="devops-tiles" aria-label="Tables">
             {tables.map((table) => {

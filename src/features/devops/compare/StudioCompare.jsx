@@ -1,5 +1,4 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import DiagramActions from "../DiagramActions.jsx";
 import { readStudioDraft, writeStudioDraft } from "../devopsStudio.js";
 import { STATUS_WORDS, countChanges } from "./comparison.js";
 import "./studio-compare.css";
@@ -20,17 +19,18 @@ export async function joinYamlFiles(files) {
 /**
  * The view that compares the text of a studio, the new version, with an older one. `compare(old, new)` gives a comparison
  * (see comparison.js), `join` makes one text of several files (without it one file can be picked), `onOpen(item)` shows a
- * change in the text, `onCreate(comparison, target)` draws it on a tab of its own ("tab") or one of `tabs` and gives false when that did not work, `onText` replaces the text.
+ * change in the text, `onCreate(comparison, target)` draws it on a tab of its own ("tab") or an open one and gives false when that did not work, `onText` replaces the text.
+ * The buttons that draw are those of the studio: `onReady({ draw })` gives them what to do, `onReady(null)` when there is nothing to show.
  */
-export default function StudioCompare({ id, text, onText, compare, accept, join = null, tabs = [], onOpen, onCreate }) {
-  const [old, setOld] = useState(() => readOld(id)); // { name, text }
+export default function StudioCompare({ id, text, onText, compare, accept, join = null, onOpen, onCreate, onReady }) {
+  const [old, setOld] = useState(() => readOld(id)); // { name, text, tracking } tracking: it is the text as it was when "Track my edits" was pressed
   const [editing, setEditing] = useState(false);
   const [loaded, setLoaded] = useState(null); // the file last put in the editor from here: { name, text, before }
   const [over, setOver] = useState(""); // the side a file is dragged over
-  const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const sideRef = useRef("old");
   const fileRef = useRef(null);
+  const drawingRef = useRef(false);
   useEffect(() => { writeStudioDraft(`${id}.old`, old ? JSON.stringify(old) : ""); }, [id, old]);
   const typed = useDeferredValue(text);
   const oldText = useDeferredValue(old?.text ?? "");
@@ -71,24 +71,29 @@ export default function StudioCompare({ id, text, onText, compare, accept, join 
   };
   const swap = () => { const now = text; onText(old.text); setOld({ name: isLoaded ? loaded.name : "Text from the editor", text: now }); setLoaded(null); };
   const draw = async (target) => {
-    setBusy(true);
-    try { if (await onCreate(comparison, target) === false) setBusy(false); } catch (cause) { setProblem(cause?.message || "The diagram could not be made."); setBusy(false); }
+    if (drawingRef.current) return;
+    drawingRef.current = true;
+    try { await onCreate(comparison, target); } catch (cause) { setProblem(cause?.message || "The diagram could not be made."); } finally { drawingRef.current = false; }
   };
+  const drawRef = useRef(draw);
+  drawRef.current = draw;
   const counts = comparison && !comparison.error ? countChanges(comparison) : null;
+  const ready = Boolean(counts?.all);
+  useEffect(() => { onReady(ready ? { draw: (target) => drawRef.current(target) } : null); return () => onReady(null); }, [onReady, ready]);
   const files = join ? "Choose files" : "Choose a file";
 
   return <section className="devops-compare" aria-label="Compare two versions" onDragEnter={drag} onDragOver={drag} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOver(""); }} onDrop={drop}>
     <input ref={fileRef} type="file" accept={accept} multiple={Boolean(join)} hidden onChange={pick} aria-label="File to compare" />
     <div className="devops-compare-sides">
       <div data-side="old" role="group" aria-label="Old version" className={`${old ? "" : "is-empty"}${over === "old" ? " is-over" : ""}`}>
-        <h3>Old version</h3>
+        <h3>Old version{old?.tracking && <span className="devops-compare-live" title="Everything you change in the editor from now on shows up below">Tracking your edits</span>}</h3>
         {old && <p title={old.name}><strong>{old.name}</strong> <small>{linesOf(old.text)}</small></p>}
         {(!old || editing) && <textarea aria-label="Text of the old version" value={old?.text || ""} spellCheck="false" autoCapitalize="off" autoCorrect="off" placeholder={`Paste it here, or drop ${join ? "files" : "a file"}`} onChange={write} />}
         <div>
           {!old && <button type="button" className="is-main" onClick={() => choose("old")}>{files}</button>}
           {old && <>
             <button type="button" onClick={() => setEditing((open) => !open)} aria-expanded={editing}>{editing ? "Hide text" : "Show text"}</button>
-            <button type="button" onClick={() => { setOld(null); setEditing(false); setProblem(""); }}>Remove</button>
+            <button type="button" onClick={() => { setOld(null); setEditing(false); setProblem(""); }}>{old.tracking ? "Stop tracking" : "Remove"}</button>
           </>}
         </div>
       </div>
@@ -104,7 +109,7 @@ export default function StudioCompare({ id, text, onText, compare, accept, join 
     </div>
     {problem && <p className="is-problem" role="alert">{problem}</p>}
     {!old && <>
-      {text.trim() && <p className="devops-compare-keep">No old file? <button type="button" onClick={() => { setOld({ name: "Text before your edits", text }); setProblem(""); }}>Track my edits from now on</button></p>}
+      {text.trim() && <p className="devops-compare-keep">No old file? <button type="button" onClick={() => { setOld({ name: "Text before your edits", text, tracking: true }); setProblem(""); }}>Track my edits from now on</button></p>}
       <div className="devops-compare-example" aria-label="What you will see">
         <h4>What you will see</h4>
         <ul>{EXAMPLE.map(([status, sign, word, about]) => <li key={status} className={`is-${status}`}><i aria-hidden="true">{sign}</i><strong>{word}</strong> {about}</li>)}</ul>
@@ -116,9 +121,6 @@ export default function StudioCompare({ id, text, onText, compare, accept, join 
     {old && counts && <>
       <div className="devops-compare-result">
         <p role="status">{counts.all ? ["added", "removed", "changed"].filter((status) => counts[status]).map((status) => <span key={status} className={`is-${status}`}>{counts[status]} {status}</span>) : old.text === text ? "Both are the same so far. Edit the text in the editor and the changes show up here." : "Nothing changed. Comments and the order of the text do not count."}</p>
-        {counts.all > 0 && <div>
-          <DiagramActions secondary="" primary="is-main" tabs={tabs.map((tab) => ({ ...tab, updates: false }))} newTabWords="Show as diagram" verb="Show in" disabled={busy} onCreate={draw} />
-        </div>}
       </div>
       <ul>{comparison.items.map((item, index) => <li key={index} className={`is-${item.status}`}>
         <p>{item.open ? <button type="button" onClick={() => onOpen(item)} title="Show in the text">{item.name || item.kind}</button> : <strong>{item.name || item.kind}</strong>} <small>{STATUS_WORDS[item.status]} {item.kind}</small></p>

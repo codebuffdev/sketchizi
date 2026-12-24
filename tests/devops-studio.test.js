@@ -58,9 +58,17 @@ test("the list chooses where the diagram goes, and the button names that place: 
   const actions = await read("src/features/devops/DiagramActions.jsx");
   assert.match(actions, /name: "New tab", checked: !tab/, "a new tab is the first choice and the default");
   assert.match(actions, /onPick=\{setChosen\}/, "choosing a tab draws nothing yet");
-  assert.match(actions, /onClick=\{\(\) => onCreate\(tab \? tab\.id : NEW_TAB\)\}/);
+  assert.match(actions, /onClick=\{\(\) => \(comparing \? comparing\.draw : onCreate\)\(tab \? tab\.id : NEW_TAB\)\}/);
   assert.match(actions, /tab\.updates \? "Update" : verb\} <span>\{tab\.name\}<\/span>/);
-  assert.match(await read("src/features/devops/compare/StudioCompare.jsx"), /<DiagramActions /);
+  // One pair of buttons: on "Compare" those of the studio draw the comparison, so the view has none of its own.
+  const compare = await read("src/features/devops/compare/StudioCompare.jsx");
+  assert.doesNotMatch(compare, /<DiagramActions /);
+  assert.match(compare, /onReady\(ready \? \{ draw/);
+  for (const file of ["devops/TextStudio", "docker-compose/ui/DockerComposeStudio", "kubernetes-studio/ui/KubernetesStudio", "sql-studio/ui/SqlStudio"]) {
+    const studio = await read(`src/features/${file}.jsx`);
+    assert.match(studio, /comparing=\{\w+ === "compare" \? comparing \|\| \{\} : null\}/);
+    assert.match(studio, /onReady=\{setComparing\}/);
+  }
   for (const [file, prefix] of [["docker-compose/ui/DockerComposeStudio", "docker-studio"], ["kubernetes-studio/ui/KubernetesStudio", "k8s-studio"]]) {
     assert.match(await read(`src/features/${file}.jsx`), new RegExp(`<DiagramActions prefix="${prefix}"`));
   }
