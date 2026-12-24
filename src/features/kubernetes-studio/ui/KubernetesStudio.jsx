@@ -571,7 +571,7 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyReso
       const nextYaml = yamlText.slice(0, sourceRange[0]) + replacementText + separator + suffix;
       const previousYaml = yamlText;
       try {
-        onApplyResourceYaml?.({ ...normalized, id: inspectedResource.id });
+        onApplyResourceYaml?.({ ...normalized, id: inspectedResource.id }, inspectedResource);
       } catch (callbackError) {
         throw new Error("The editor could not apply this resource change. The original YAML remains unchanged. " + (callbackError?.message || ""));
       }

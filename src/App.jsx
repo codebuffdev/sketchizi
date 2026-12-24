@@ -9,7 +9,8 @@ import { isShapeCreationActive, isTransformGestureActive, selectedIdsKey } from 
 import { getCustomBackendConfig } from "./services/storage/storageAdapter.js";
 import AuthenticationControl from "./features/auth/AuthenticationControl.jsx";
 import { deriveWelcomeDevFooter } from "./features/workspace/welcomeDevFooter.js";
-import { describeKubernetesResource, getIngressBackendServiceNames, getIngressTlsSecretNames } from "./features/kubernetes-studio/kubernetesManifestModel.js";
+import { describeKubernetesResource } from "./features/kubernetes-studio/kubernetesManifestModel.js";
+import { attachKubernetesArrows, findKubernetesCardId, kubernetesArrowSkeleton, kubernetesLinks, syncKubernetesArrows } from "./features/kubernetes-studio/kubernetesDiagramLinks.js";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import IconLibraryPanel from "./IconLibraryPanel";
@@ -1289,18 +1290,15 @@ function App() {
     };
   }, [createCanvasTab, fileActionsRef, activeCanvasIdRef, canvasTabsRef, persistCanvasTabs, currentFileRef]);
 
-  const applyKubernetesResourceYaml = useCallback((resource) => {
+  const applyKubernetesResourceYaml = useCallback((resource, previous = resource) => {
     const api = apiRef.current;
     if (!api?.updateScene || !collaborationCanEdit || !resource?.manifest) {
       throw new Error("The canvas is not ready for Kubernetes resource updates.");
     }
     const current = api.getSceneElementsIncludingDeleted?.() || api.getSceneElements?.() || [];
-    const targetElements = current.filter((element) => {
-      if (element.isDeleted) return false;
-      const metadata = element.customData?.kubernetesManifestResource;
-      return metadata?.properties?.manifestResourceId === resource.id;
-    });
-    if (!targetElements.length) {
+    // Its id counts from its place in the YAML, so after other edits the card can carry an older one.
+    const cardId = findKubernetesCardId(current, resource.id, previous);
+    if (!cardId) {
       showToast("This resource is not on the canvas yet. Create the diagram first, then edit its YAML.", "warning");
       return;
     }
@@ -1327,36 +1325,23 @@ function App() {
       kind === "Ingress" ? `Hosts: ${hosts.join(", ") || "default backend"}` : "",
       kind === "ConfigMap" ? `Keys: ${dataKeys.join(", ")}` : "",
       apiVersion,
-    ].filter(Boolean).join("\n");
-    // Remove generated connectors involving this resource before its metadata changes.
-    // Their reciprocal card bindings must be removed too, otherwise Excalidraw can retain stale
-    // boundElements references after the YAML is reapplied.
-    const staleRelationshipIds = new Set(current
-      .filter((element) => !element.isDeleted
-        && element.type === "arrow"
-        && (element.customData?.kubernetesRelationship?.fromResourceId === resource.id
-          || element.customData?.kubernetesRelationship?.toResourceId === resource.id))
-      .map((element) => element.id));
+    ].filter(Boolean).slice(0, 5).join("\n");
     const updated = current.map((element) => {
       if (element.isDeleted) return element;
-      if (staleRelationshipIds.has(element.id)) return { ...element, isDeleted: true, version: (element.version || 0) + 1, versionNonce: Math.floor(Math.random() * 0x7fffffff), updated: Date.now() };
       const metadata = element.customData?.kubernetesManifestResource;
-      if (metadata?.properties?.manifestResourceId !== resource.id) {
-        if (!Array.isArray(element.boundElements) || !element.boundElements.some((bound) => staleRelationshipIds.has(bound.id))) return element;
-        return { ...element, boundElements: element.boundElements.filter((bound) => !staleRelationshipIds.has(bound.id)), version: (element.version || 0) + 1, versionNonce: Math.floor(Math.random() * 0x7fffffff), updated: Date.now() };
-      }
-      const isTitle = element.type === "text" && String(element.text || "").startsWith(kind + "\n");
+      if (metadata?.properties?.manifestResourceId !== cardId) return element;
+      const isTitle = element.type === "text" && String(element.text || "").startsWith(`${metadata.manifest?.kind || kind}\n`);
       const isDetails = element.type === "text" && String(element.text || "").startsWith("Namespace:");
       return {
         ...element,
-        ...(isTitle ? { text: `${kind}\n${name}` } : {}),
-        ...(isDetails ? { text: details } : {}),
+        ...(isTitle ? { text: `${kind}\n${name}`, originalText: `${kind}\n${name}` } : {}),
+        ...(isDetails ? { text: details, originalText: details } : {}),
         customData: {
           ...element.customData,
           kubernetesManifestResource: {
             ...metadata,
             resourceType: kind.toLowerCase(),
-            properties: { ...metadata.properties, name, namespace, apiVersion, manifestResourceId: resource.id },
+            properties: { ...metadata.properties, name, namespace, apiVersion, manifestResourceId: cardId },
             manifest,
           },
         },
@@ -1365,159 +1350,14 @@ function App() {
         updated: Date.now(),
       };
     });
-    // Rebuild the supported generated relationships from the current canvas manifests.
-    // Keep card coordinates and authored connectors; only regenerate Kubernetes-tagged arrows.
-    const liveElements = updated.filter((element) => !element.isDeleted);
-    const cards = new Map();
-    liveElements.forEach((element) => {
-      const metadata = element.customData?.kubernetesManifestResource;
-      const resourceId = metadata?.properties?.manifestResourceId;
-      if (!resourceId || element.type !== "rectangle") return;
-      cards.set(resourceId, {
-        id: resourceId,
-        kind: metadata.manifest?.kind || metadata.resourceType,
-        name: metadata.manifest?.metadata?.name || metadata.properties?.name,
-        namespace: metadata.manifest?.metadata?.namespace || metadata.properties?.namespace || "default",
-        manifest: metadata.manifest || {},
-        element,
-      });
-    });
-    const allResources = [...cards.values()];
-    const byName = (kind, name, namespace) => allResources.find((item) => item.kind === kind && item.name === name && item.namespace === (namespace || "default"));
-    const matches = (selector, labels) => Boolean(selector && labels && Object.entries(selector).every(([key, value]) => labels[key] === value));
-    const labelsFor = (item) => item.kind === "Pod" ? item.manifest.metadata?.labels
-      : item.manifest.spec?.template?.metadata?.labels || item.manifest.spec?.selector?.matchLabels || {};
-    const relationships = [];
-    const addLink = (from, to, label, color = "#22a6b9") => {
-      if (!from || !to || from.id === to.id || relationships.some((link) => link.from.id === from.id && link.to.id === to.id && link.label === label)) return;
-      relationships.push({ from, to, label, color });
-    };
-    const workloads = allResources.filter((item) => ["Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "Pod", "Job", "CronJob"].includes(item.kind));
-    const services = allResources.filter((item) => item.kind === "Service");
-    services.forEach((service) => {
-      const selector = service.manifest.spec?.selector;
-      if (!selector || !Object.keys(selector).length) return;
-      workloads.filter((workload) => workload.namespace === service.namespace && matches(selector, labelsFor(workload)))
-        .forEach((workload) => addLink(service, workload, "routes to"));
-    });
-    allResources.filter((item) => item.kind === "Ingress").forEach((ingress) => {
-      const names = new Set((ingress.manifest.spec?.rules || []).flatMap((rule) => (rule.http?.paths || []).map((path) => path.backend?.service?.name).filter(Boolean)));
-      const defaultName = ingress.manifest.spec?.defaultBackend?.service?.name;
-      if (defaultName) names.add(defaultName);
-      names.forEach((serviceName) => addLink(ingress, byName("Service", serviceName, ingress.namespace), "routes to", "#9b78ef"));
-    });
-    allResources.filter((item) => item.kind === "Namespace").forEach((namespace) => {
-      allResources.filter((item) => item.id !== namespace.id && item.namespace === namespace.name
-        && ["Ingress", "Service", "Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "Pod", "Job", "CronJob"].includes(item.kind))
-        .forEach((item) => addLink(namespace, item, "contains", "#6e91c9"));
-    });
-    workloads.forEach((workload) => {
-      const podSpec = workload.manifest.spec?.template?.spec || workload.manifest.spec || {};
-      const refs = new Map();
-      const remember = (resourceKind, resourceName) => { if (resourceName) refs.set(resourceKind + "/" + resourceName, resourceKind); };
-      (podSpec.volumes || []).forEach((volume) => {
-        remember("PersistentVolumeClaim", volume.persistentVolumeClaim?.claimName);
-        remember("ConfigMap", volume.configMap?.name);
-        remember("Secret", volume.secret?.secretName);
-        (volume.projected?.sources || []).forEach((source) => { remember("ConfigMap", source.configMap?.name); remember("Secret", source.secret?.name); });
-      });
-      [...(podSpec.initContainers || []), ...(podSpec.containers || [])].forEach((container) => {
-        (container.envFrom || []).forEach((entry) => { remember("ConfigMap", entry.configMapRef?.name); remember("Secret", entry.secretRef?.name); });
-        (container.env || []).forEach((entry) => { remember("ConfigMap", entry.valueFrom?.configMapKeyRef?.name); remember("Secret", entry.valueFrom?.secretKeyRef?.name); });
-      });
-      refs.forEach((resourceKind, key) => {
-        const resourceName = key.slice(resourceKind.length + 1);
-        const target = byName(resourceKind, resourceName, workload.namespace);
-        if (target) addLink(workload, target, resourceKind === "PersistentVolumeClaim" ? "mounts" : "uses", "#c59b4d");
-      });
-    });
-    allResources.filter((item) => item.kind === "NetworkPolicy").forEach((policy) => {
-      const selector = policy.manifest.spec?.podSelector?.matchLabels || {};
-      workloads.filter((workload) => workload.namespace === policy.namespace && (!Object.keys(selector).length || matches(selector, labelsFor(workload))))
-        .forEach((workload) => addLink(policy, workload, "applies to", "#b68bea"));
-    });
-    allResources.filter((item) => item.kind === "ServiceMonitor").forEach((monitor) => {
-      const selector = monitor.manifest.spec?.selector?.matchLabels || {};
-      services.filter((service) => service.namespace === monitor.namespace && (!Object.keys(selector).length || matches(selector, service.manifest.metadata?.labels || {})))
-        .forEach((service) => addLink(monitor, service, "monitors", "#b68bea"));
-    });
-    allResources.filter((claim) => claim.kind === "PersistentVolumeClaim").forEach((claim) => {
-      const volume = allResources.find((item) => item.kind === "PersistentVolume" && item.manifest.spec?.claimRef?.name === claim.name
-        && (!item.manifest.spec.claimRef.namespace || item.manifest.spec.claimRef.namespace === claim.namespace));
-      if (volume) addLink(claim, volume, "bound to", "#c59b4d");
-    });
-    workloads.forEach((workload) => {
-      const podSpec = workload.manifest.spec?.template?.spec || workload.manifest.spec || {};
-      const templateLabels = workload.manifest.spec?.template?.metadata?.labels || workload.manifest.metadata?.labels || {};
-      const account = podSpec.serviceAccountName && byName("ServiceAccount", podSpec.serviceAccountName, workload.namespace);
-      if (account) addLink(workload, account, "uses identity", "#b68bea");
-      const hpa = allResources.find((item) => item.kind === "HorizontalPodAutoscaler" && item.namespace === workload.namespace
-        && item.manifest.spec?.scaleTargetRef?.name === workload.name
-        && (!item.manifest.spec.scaleTargetRef.kind || item.manifest.spec.scaleTargetRef.kind === workload.kind));
-      if (hpa) addLink(hpa, workload, "scales", "#b68bea");
-      const pdb = allResources.find((item) => item.kind === "PodDisruptionBudget" && item.namespace === workload.namespace
-        && matches(item.manifest.spec?.selector?.matchLabels || {}, templateLabels));
-      if (pdb) addLink(pdb, workload, "protects", "#b68bea");
-      if (workload.kind === "CronJob") {
-        const jobSpec = workload.manifest.spec?.jobTemplate?.spec?.template?.spec || {};
-        const names = new Set([
-          ...(jobSpec.volumes || []).flatMap((volume) => [volume.configMap?.name, volume.secret?.secretName, volume.persistentVolumeClaim?.claimName].filter(Boolean)),
-          ...(jobSpec.containers || []).flatMap((container) => [
-            ...(container.envFrom || []).flatMap((entry) => [entry.configMapRef?.name, entry.secretRef?.name].filter(Boolean)),
-            ...(container.env || []).flatMap((entry) => [entry.valueFrom?.configMapKeyRef?.name, entry.valueFrom?.secretKeyRef?.name].filter(Boolean)),
-          ]),
-        ]);
-        allResources.filter((item) => names.has(item.name) && item.namespace === workload.namespace && ["ConfigMap", "Secret", "PersistentVolumeClaim"].includes(item.kind))
-          .forEach((item) => addLink(workload, item, item.kind === "PersistentVolumeClaim" ? "mounts" : "uses", "#c59b4d"));
-      }
-    });
-    allResources.filter((binding) => ["RoleBinding", "ClusterRoleBinding"].includes(binding.kind)).forEach((binding) => {
-      const roleRef = binding.manifest.roleRef;
-      if (roleRef?.name) {
-        const role = allResources.find((item) => item.kind === roleRef.kind && item.name === roleRef.name
-          && (binding.kind === "ClusterRoleBinding" || item.namespace === binding.namespace));
-        if (role) addLink(binding, role, "grants role", "#b68bea");
-      }
-      (binding.manifest.subjects || []).filter((subject) => subject.kind === "ServiceAccount").forEach((subject) => {
-        const account = byName("ServiceAccount", subject.name, subject.namespace || binding.namespace);
-        if (account) addLink(binding, account, "binds identity", "#b68bea");
-      });
-    });
-    const relationshipArrows = relationships.map(({ from, to, label, color }) => {
-      const source = from.element;
-      const target = to.element;
-      const sx = source.x + source.width / 2;
-      const sy = source.y + source.height / 2;
-      const tx = target.x + target.width / 2;
-      const ty = target.y + target.height / 2;
-      const dx = tx - sx;
-      const dy = ty - sy;
-      const sourceScale = 1 / Math.max(Math.abs(dx) / Math.max(source.width / 2, 1), Math.abs(dy) / Math.max(source.height / 2, 1), 1);
-      const targetScale = 1 / Math.max(Math.abs(dx) / Math.max(target.width / 2, 1), Math.abs(dy) / Math.max(target.height / 2, 1), 1);
-      const startPoint = { x: sx + dx * sourceScale, y: sy + dy * sourceScale };
-      const endPoint = { x: tx - dx * targetScale, y: ty - dy * targetScale };
-      const x = Math.min(startPoint.x, endPoint.x);
-      const y = Math.min(startPoint.y, endPoint.y);
-      const id = `k8s-link-${Math.random().toString(36).slice(2, 13)}`;
-      source.boundElements = [...(source.boundElements || []), { id, type: "arrow" }];
-      target.boundElements = [...(target.boundElements || []), { id, type: "arrow" }];
-      return {
-        id, type: "arrow", x, y, width: Math.abs(endPoint.x - startPoint.x), height: Math.abs(endPoint.y - startPoint.y),
-        points: [[startPoint.x - x, startPoint.y - y], [endPoint.x - x, endPoint.y - y]],
-        start: { id: source.id }, end: { id: target.id },
-        startBinding: { elementId: source.id, focus: 0, gap: 0 }, endBinding: { elementId: target.id, focus: 0, gap: 0 },
-        strokeColor: color, strokeWidth: 2, roughness: 0, endArrowhead: "triangle",
-        customData: { kubernetesRelationship: { fromResourceId: from.id, toResourceId: to.id, label } },
-        label: { text: label, fontSize: 11 },
-        version: 1, versionNonce: Math.floor(Math.random() * 0x7fffffff), updated: Date.now(), isDeleted: false,
-        fillStyle: "solid", strokeStyle: "solid", roundness: { type: 2 }, opacity: 100, angle: 0,
-        groupIds: [], frameId: null, boundElements: null, link: null, locked: false,
-      };
-    });
-    const finalElements = [...updated, ...relationshipArrows];
+    // Then the arrows: the ones that still hold stay as they are, the others go, and new ones are drawn.
+    const { elements: linked, missing, removed } = syncKubernetesArrows(updated);
+    const arrows = restoreElements(convertToExcalidrawElements(missing.map(kubernetesArrowSkeleton), { regenerateIds: false }), null);
+    const finalElements = attachKubernetesArrows(linked, arrows, missing);
     api.updateScene({ elements: finalElements, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
     queueSketchSave(api.getSceneElementsIncludingDeleted?.() || api.getSceneElements?.() || finalElements, api.getAppState?.() || {});
-    showToast(`Updated ${kind}/${name} and rebuilt ${relationshipArrows.length} generated Kubernetes relationships.`);
+    const count = (number, what) => (number ? `, ${number} arrow${number === 1 ? "" : "s"} ${what}` : "");
+    showToast(`Updated ${kind}/${name} on the canvas${count(missing.length, "added")}${count(removed, "removed")}.`);
   }, [collaborationCanEdit, queueSketchSave, showToast]);
 
   /**
@@ -1670,8 +1510,6 @@ function App() {
     const nodes = [];
     const resourceRectangles = new Map();
     const resourceElementIds = new Map(resources.map((resource) => [resource.id, `k8s-resource-${Math.random().toString(36).slice(2, 13)}`]));
-    const labelsMatch = (selector, labels) => selector && labels && Object.entries(selector).length > 0
-      && Object.entries(selector).every(([key, value]) => labels[key] === value);
     iconAssets.forEach(({ resource, x, y, icon, fileId }) => {
       const manifest = resource.manifest || {};
       const spec = manifest.spec || {};
@@ -1742,12 +1580,7 @@ function App() {
     });
 
     const edges = [];
-    const edgePairs = new Set();
-    const addRelationship = (fromResource, toResource, label, color = "#22a6b9") => {
-      if (!fromResource || !toResource || fromResource.id === toResource.id) return;
-      const pairKey = `${fromResource.id}->${toResource.id}:${label}`;
-      if (edgePairs.has(pairKey)) return;
-      edgePairs.add(pairKey);
+    const addRelationship = (fromResource, toResource, label, color) => {
       const from = positions.get(fromResource.id);
       const to = positions.get(toResource.id);
       const fromElementId = resourceElementIds.get(fromResource.id);
@@ -1786,146 +1619,7 @@ function App() {
         label: { text: label, fontSize: 11 },
       });
     };
-    const workloads = resources.filter((resource) => ["Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "Pod", "Job", "CronJob"].includes(resource.kind));
-    const services = resources.filter((resource) => resource.kind === "Service");
-    const ingressResources = resources.filter((resource) => resource.kind === "Ingress");
-    services.forEach((service) => {
-      const selector = service.manifest?.spec?.selector;
-      if (selector && Object.keys(selector).length) {
-        workloads.forEach((workload) => {
-          const labels = workload.kind === "Pod"
-            ? workload.manifest?.metadata?.labels
-            : workload.manifest?.spec?.template?.metadata?.labels || workload.manifest?.spec?.selector?.matchLabels;
-          // A Service only selects pods in its own namespace.
-          if (workload.namespace === service.namespace && labelsMatch(selector, labels)) addRelationship(service, workload, "routes to");
-        });
-      }
-    });
-    ingressResources.forEach((ingress) => {
-      // Supports networking.k8s.io/v1 backends (backend.service.name) and legacy serviceName,
-      // tolerating null rules/paths instead of crashing.
-      getIngressBackendServiceNames(ingress.manifest).forEach((name) => addRelationship(ingress, services.find((service) => service.name === name && service.namespace === ingress.namespace), "routes to", "#9b78ef"));
-      getIngressTlsSecretNames(ingress.manifest).forEach((secretName) => addRelationship(ingress, resources.find((resource) => resource.kind === "Secret" && resource.name === secretName && resource.namespace === ingress.namespace), "uses", "#9b78ef"));
-    });
-    resources.filter((resource) => resource.kind === "Namespace").forEach((namespace) => {
-      // Namespace membership applies to every namespaced object, not just the
-      // common networking and workload kinds. Omitted metadata.namespace means
-      // the default namespace; cluster-scoped resources are deliberately excluded.
-      const clusterScopedKinds = new Set([
-        "Namespace", "Node", "PersistentVolume", "StorageClass", "ClusterRole",
-        "ClusterRoleBinding", "CustomResourceDefinition",
-      ]);
-      resources.filter((resource) => resource.id !== namespace.id
-        && !clusterScopedKinds.has(resource.kind)
-        && (resource.manifest?.metadata?.namespace || "default") === namespace.name)
-        .forEach((resource) => addRelationship(namespace, resource, "contains", "#6e91c9"));
-    });
-    resources.filter((resource) => resource.kind === "NetworkPolicy").forEach((policy) => {
-      const selector = policy.manifest?.spec?.podSelector?.matchLabels || {};
-      workloads.filter((workload) => workload.namespace === policy.namespace).forEach((workload) => {
-        const labels = workload.kind === "Pod" ? workload.manifest?.metadata?.labels
-          : workload.manifest?.spec?.template?.metadata?.labels || workload.manifest?.spec?.selector?.matchLabels;
-        if (Object.keys(selector).length === 0 || labelsMatch(selector, labels)) addRelationship(policy, workload, "applies to", "#b68bea");
-      });
-    });
-    resources.filter((resource) => resource.kind === "ServiceMonitor").forEach((monitor) => {
-      const selector = monitor.manifest?.spec?.selector?.matchLabels || {};
-      services.filter((service) => service.namespace === monitor.namespace).forEach((service) => {
-        const labels = service.manifest?.metadata?.labels || {};
-        if (Object.keys(selector).length === 0 || labelsMatch(selector, labels)) addRelationship(monitor, service, "monitors", "#b68bea");
-      });
-    });
-    resources.filter((resource) => resource.kind === "PersistentVolumeClaim").forEach((claim) => {
-      const volume = resources.find((resource) => resource.kind === "PersistentVolume"
-        && resource.manifest?.spec?.claimRef?.name === claim.name
-        && (!resource.manifest?.spec?.claimRef?.namespace || resource.manifest.spec.claimRef.namespace === claim.namespace));
-      if (volume) addRelationship(claim, volume, "bound to", "#c59b4d");
-      const storageClassName = claim.manifest?.spec?.storageClassName;
-      if (storageClassName) {
-        const storageClass = resources.find((resource) => resource.kind === "StorageClass" && resource.name === storageClassName);
-        if (storageClass) addRelationship(claim, storageClass, "provisioned by", "#c59b4d");
-      }
-    });
-    resources.filter((resource) => resource.kind === "StatefulSet").forEach((statefulSet) => {
-      const serviceName = statefulSet.manifest?.spec?.serviceName;
-      if (!serviceName) return;
-      const service = services.find((candidate) => candidate.name === serviceName && candidate.namespace === statefulSet.namespace);
-      if (service) addRelationship(statefulSet, service, "governed by", "#22a6b9");
-    });
-    resources.filter((resource) => resource.kind === "Pod" && resource.manifest?.spec?.nodeName).forEach((pod) => {
-      const node = resources.find((candidate) => candidate.kind === "Node" && candidate.name === pod.manifest.spec.nodeName);
-      if (node) addRelationship(pod, node, "runs on", "#6e91c9");
-    });
-    workloads.forEach((workload) => {
-      const podSpec = workload.kind === "CronJob"
-        ? workload.manifest?.spec?.jobTemplate?.spec?.template?.spec || {}
-        : workload.manifest?.spec?.template?.spec || workload.manifest?.spec || {};
-      const podTemplateLabels = workload.manifest?.spec?.template?.metadata?.labels || workload.manifest?.metadata?.labels || {};
-      const referencedResources = new Map();
-      const remember = (kind, name) => { if (name) referencedResources.set(kind + "/" + name, { kind, name }); };
-      (podSpec.volumes || []).forEach((volume) => {
-        remember("PersistentVolumeClaim", volume.persistentVolumeClaim?.claimName);
-        remember("ConfigMap", volume.configMap?.name);
-        remember("Secret", volume.secret?.secretName);
-        (volume.projected?.sources || []).forEach((source) => {
-          remember("ConfigMap", source.configMap?.name);
-          remember("Secret", source.secret?.name);
-        });
-      });
-      [...(podSpec.initContainers || []), ...(podSpec.containers || []), ...(podSpec.ephemeralContainers || [])].forEach((container) => {
-        (container.envFrom || []).forEach((item) => {
-          remember("ConfigMap", item.configMapRef?.name);
-          remember("Secret", item.secretRef?.name);
-        });
-        (container.env || []).forEach((item) => {
-          remember("ConfigMap", item.valueFrom?.configMapKeyRef?.name);
-          remember("Secret", item.valueFrom?.secretKeyRef?.name);
-        });
-      });
-      resources.filter((resource) => referencedResources.has(resource.kind + "/" + resource.name)
-        && resource.namespace === workload.namespace
-        && ["ConfigMap", "Secret", "PersistentVolumeClaim"].includes(resource.kind))
-        .forEach((resource) => addRelationship(workload, resource, resource.kind === "PersistentVolumeClaim" ? "mounts" : "uses", "#c59b4d"));
-      if (podSpec.serviceAccountName) {
-        const account = resources.find((resource) => resource.kind === "ServiceAccount" && resource.name === podSpec.serviceAccountName && resource.namespace === workload.namespace);
-        if (account) addRelationship(workload, account, "uses identity", "#b68bea");
-      }
-      const hpa = resources.find((resource) => resource.kind === "HorizontalPodAutoscaler"
-        && resource.namespace === workload.namespace
-        && resource.manifest?.spec?.scaleTargetRef?.name === workload.name
-        && (!resource.manifest.spec.scaleTargetRef.kind || resource.manifest.spec.scaleTargetRef.kind === workload.kind));
-      if (hpa) addRelationship(hpa, workload, "scales", "#b68bea");
-      const pdb = resources.find((resource) => resource.kind === "PodDisruptionBudget"
-        && resource.namespace === workload.namespace
-        && labelsMatch(resource.manifest?.spec?.selector?.matchLabels, podTemplateLabels));
-      if (pdb) addRelationship(pdb, workload, "protects", "#b68bea");
-      if (workload.kind === "CronJob") {
-        const jobTemplate = workload.manifest?.spec?.jobTemplate?.spec?.template?.spec || {};
-        const cronReferences = new Set([
-          ...(jobTemplate.volumes || []).flatMap((volume) => [volume.configMap?.name, volume.secret?.secretName, volume.persistentVolumeClaim?.claimName].filter(Boolean)),
-          ...(jobTemplate.containers || []).flatMap((container) => [
-            ...(container.envFrom || []).flatMap((item) => [item.configMapRef?.name, item.secretRef?.name].filter(Boolean)),
-          ]),
-        ]);
-        resources.filter((resource) => cronReferences.has(resource.name) && resource.namespace === workload.namespace
-          && ["ConfigMap", "Secret", "PersistentVolumeClaim"].includes(resource.kind))
-          .forEach((resource) => addRelationship(workload, resource, "uses", "#c59b4d"));
-      }
-    });
-    resources.filter((resource) => ["RoleBinding", "ClusterRoleBinding"].includes(resource.kind)).forEach((binding) => {
-      const roleRef = binding.manifest?.roleRef;
-      if (roleRef?.name) {
-        const targetKind = roleRef.kind;
-        const target = resources.find((resource) => resource.kind === targetKind && resource.name === roleRef.name
-          && (binding.kind === "ClusterRoleBinding" || targetKind === "ClusterRole" || resource.namespace === binding.namespace));
-        if (target) addRelationship(binding, target, "grants role", "#b68bea");
-      }
-      (binding.manifest?.subjects || []).filter((subject) => subject.kind === "ServiceAccount").forEach((subject) => {
-        const account = resources.find((resource) => resource.kind === "ServiceAccount" && resource.name === subject.name
-          && resource.namespace === (subject.namespace || binding.namespace));
-        if (account) addRelationship(binding, account, "binds identity", "#b68bea");
-      });
-    });
+    kubernetesLinks(resources).forEach(({ from, to, label, color }) => addRelationship(from, to, label, color));
 
     const existing = api.getSceneElementsIncludingDeleted?.() || api.getSceneElements?.() || [];
     // Preserve authored element IDs so the arrow start/end references remain

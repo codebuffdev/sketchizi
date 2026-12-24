@@ -141,16 +141,16 @@ test("YAML alias bombs are rejected with an actionable message instead of hangin
 });
 
 test("the Studios use the shared, tested parsers instead of inline YAML handling", async () => {
-  const [k8sStudio, composeStudio, app] = await Promise.all([
+  const [k8sStudio, composeStudio, links] = await Promise.all([
     read("src/features/kubernetes-studio/ui/KubernetesStudio.jsx"),
     read("src/features/docker-compose/ui/DockerComposeStudio.jsx"),
-    read("src/App.jsx"),
+    read("src/features/kubernetes-studio/kubernetesDiagramLinks.js"),
   ]);
   assert.match(k8sStudio, /parseKubernetesManifests\(yamlText, \{ locateServiceSelector \}\)/);
   assert.doesNotMatch(k8sStudio, /function normalizeManifest\(value, index\)/);
   assert.match(k8sStudio, /resource comes from a List/);
   assert.match(composeStudio, /parseComposeYaml\(yamlText\)/);
   assert.match(composeStudio, /parseComposeYaml\(text\)/);
-  assert.match(app, /getIngressBackendServiceNames\(ingress\.manifest\)/);
-  assert.match(app, /workload\.namespace === service\.namespace && labelsMatch\(selector, labels\)/);
+  assert.match(links, /getIngressBackendServiceNames\(ingress\.manifest\)/);
+  assert.match(links, /workload\.namespace === service\.namespace && labelsMatch\(selector, labels\)/);
 });
