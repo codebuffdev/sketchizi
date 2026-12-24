@@ -30,6 +30,7 @@ import { applyMarkdownListEdit, getListPasteEdit, getListRenumberEdit, getMarkdo
 import { getScrollBackPlacement } from "../../features/canvas/scrollBackPlacement.js";
 import { stripLegacyTextRuns } from "../../features/canvas/legacyTextRuns.js";
 import { attachPasteHintGuard } from "../../features/canvas/pasteHintGuard.js";
+import { watchHistorySteps } from "../../features/canvas/historyStep.js";
 import { applyReconcile, connectorActivity, connectorReconcileKey, createConnectorMemory, reconcileConnectors } from "../../features/canvas/connectorBinding.js";
 import { attachFocalZoom } from "../../features/canvas/focalZoom.js";
 import { attachPasteCentering } from "../../features/canvas/pasteCentering.js";
@@ -683,6 +684,13 @@ export default function SketchiziCanvas({
     return () => { detachShapes(); detachStamps(); };
   }, [apiRef, canEdit, viewModeEnabled]);
 
+  const historyStepsRef = useRef(null);
+  useEffect(() => {
+    const steps = watchHistorySteps(window);
+    historyStepsRef.current = steps;
+    return () => { steps.stop(); historyStepsRef.current = null; };
+  }, []);
+
   // Revision bump (grid + overlay repaint), connector reconcile and container auto-fit for one scene change.
   // Plain typing in a text box runs this once typing pauses instead of on every keystroke.
   const runCanvasSceneWork = useCallback((elements, appState) => {
@@ -708,7 +716,9 @@ export default function SketchiziCanvas({
         linear?.isDragging ? linear.elementId : null, connectorActivity.dragId,
       ];
       // Only a selected connector can have an endpoint edited by the user (see reconcileConnectors).
-      const selectedIds = Object.keys(appState?.selectedElementIds || {}).filter((id) => appState.selectedElementIds[id]);
+      // Undo / redo moves ends too, but never as an edit: those ends go back onto their shape.
+      const selectedIds = historyStepsRef.current?.isActive() ? []
+        : Object.keys(appState?.selectedElementIds || {}).filter((id) => appState.selectedElementIds[id]);
       // Pan, zoom, hover and other appState-only changes leave every input of the reconcile unchanged: skip the
       // whole-scene pass (it rebuilt several maps and a signature per shape on every such change).
       const reconcileKey = connectorReconcileKey(sceneElements, activeIds, selectedIds);

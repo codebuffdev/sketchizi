@@ -241,7 +241,7 @@ test("canvas reconciles bound connectors inside the scene-change hook with NEVER
   const canvas = read("src/components/app/SketchiziCanvas.jsx");
   assert.match(canvas, /reconcileConnectors\(sceneElements/);
   assert.match(canvas, /getSceneElementsIncludingDeleted\?\.\(\) \|\| elements/); // live scene, never the onChange snapshot
-  assert.match(canvas, /const selectedIds = Object\.keys\(appState\?\.selectedElementIds/);
+  assert.match(canvas, /const selectedIds = historyStepsRef\.current\?\.isActive\(\) \? \[\]\s*: Object\.keys\(appState\?\.selectedElementIds/);
   assert.match(canvas, /reconcileConnectors\(sceneElements, \{ memory: connectorMemoryRef\.current, activeIds, selectedIds \}\)/);
   // The skip key covers every reconcile input (elements, active and selected ids).
   assert.match(canvas, /connectorReconcileKey\(sceneElements, activeIds, selectedIds\)/);
