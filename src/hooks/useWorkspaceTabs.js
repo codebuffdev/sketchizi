@@ -1290,9 +1290,9 @@ export function useWorkspaceTabs({
     return () => window.removeEventListener("sketchizi:cloud-file-moved", onMoved);
   }, [canvasTabsRef, cloudSessionRef, persistCanvasTabs]);
 
-  // Appends a blank chapter to the END of the project's sequence, then opens it.
+  // Appends a blank chapter (a canvas, or another of the New file kinds) to the END of the project's sequence, then opens it.
   // Throws a readable Error so the popover can show it inline.
-  const createWorkspaceChapter = useCallback(async (project, name) => {
+  const createWorkspaceChapter = useCallback(async (project, name, kind = "canvas") => {
     const chapterName = String(name || "").trim();
     if (!project?.id || !chapterName) return;
     if (!(await prepareEditorExit())) throw new Error("The file was not created.");
@@ -1304,9 +1304,10 @@ export function useWorkspaceTabs({
     if (isAtDiagramLimit(limits)) {
       throw new Error("Your Saved Files diagram limit has been reached. Delete a diagram before creating another.");
     }
+    const { newFileDocument } = await import("../features/workspace/newFileDocument.js");
     const createdResult = await workspaceClient.createDiagram({
       projectId: project.id, name: chapterName, format: "excalidraw",
-      document: { elements: [], appState: {}, files: {}, metadata: {}, extensions: {} },
+      document: newFileDocument(kind, chapterName),
     });
     const created = createdResult?.diagram || createdResult;
     if (!created?.id) throw new Error("Saved Files did not return the new file.");

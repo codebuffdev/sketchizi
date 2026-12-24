@@ -18,10 +18,35 @@ import {
   resolveChapterSequence,
   suggestNextChapterName,
 } from "../../features/workspace/chapterSequence.js";
+import { defaultProjectId, filesLabel, lastUsedAt, recentFiles } from "../../features/workspace/dashboardModel.js";
+import { FILE_KIND_LABELS, fileKind } from "../../features/workspace/filePreview.js";
+import { formatRelativeTime } from "../../features/workspace/workspaceExport.js";
+import WorkspaceModeIcon from "../../features/workspace/WorkspaceModeIcon.jsx";
 
-const POPOVER_WIDTH = 520;
+const POPOVER_WIDTH = 600;
 const VIEWPORT_GAP = 12;
 const EDGE_GAP = 8;
+
+const RECENT = "recent"; // the entry above the projects: the files used last, across all of them
+const RECENT_COUNT = 20;
+
+const titleOf = (file) => String(file.name || file.title || "Untitled");
+/** What the file opens as. Lists read from this device have no documents, so the kind is kept beside them. "" = not known yet. */
+const kindOf = (file) => fileKind(file.document) || file.kind || "";
+const withKinds = (rows) => rows.map((row) => ({ ...row, kind: kindOf(row) }));
+
+/** The icon and colour the file's tab has. */
+const KindIcon = ({ kind }) => <WorkspaceModeIcon mode={kind} className={`canvas-tab-icon canvas-tab-icon--${kind}`} />;
+
+const RailIcon = ({ children }) => <svg className="workspace-popover-project-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>;
+const FolderIcon = () => <RailIcon><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" /></RailIcon>;
+const ClockIcon = () => <RailIcon><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></RailIcon>;
+
+/** The name with the searched part marked. */
+function MarkedName({ name, needle }) {
+  const at = needle ? name.toLowerCase().indexOf(needle) : -1;
+  return at < 0 ? name : <>{name.slice(0, at)}<mark>{name.slice(at, at + needle.length)}</mark>{name.slice(at + needle.length)}</>;
+}
 
 const readProjectRows = (result) => (Array.isArray(result) ? result : result?.projects || []);
 
@@ -55,14 +80,15 @@ export default function WorkspaceQuickPopover({
   const searchActiveRef = useRef(false);
   const [position, setPosition] = useState({ top: 56, right: 12, width: POPOVER_WIDTH });
   const [projects, setProjects] = useState([]);
-  // Project selected in the left rail ("" = the open chapter's project, else the first).
-  const [scope, setScope] = useState("");
+  // Selected in the left rail: RECENT or a project.
+  const [scope, setScope] = useState(RECENT);
   const [chaptersByProject, setChaptersByProject] = useState({});
   const [loadingProjects, setLoadingProjects] = useState(false);
   const [loadingChapters, setLoadingChapters] = useState(false);
   const [error, setError] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
+  const [newKind, setNewKind] = useState("canvas");
   const [busy, setBusy] = useState(false);
   // "checking" until we know; "authed" / "anon" afterwards.
   const [authState, setAuthState] = useState("checking");
@@ -76,9 +102,9 @@ export default function WorkspaceQuickPopover({
   const [projectNameDraft, setProjectNameDraft] = useState("");
 
   // Project whose chapters fill the right pane and that "+ New chapter" targets.
-  const project = projects.find((candidate) => candidate.id === scope)
-    || projects.find((candidate) => candidate.id === activeProjectId)
-    || projects[0] || null;
+  const recent = scope === RECENT;
+  const targetId = recent ? defaultProjectId(projects, activeProjectId) : scope;
+  const project = projects.find((candidate) => candidate.id === targetId) || projects[0] || null;
   const knownSignedIn = typeof isAuthenticated === "boolean" ? isAuthenticated : (authUser ? true : undefined);
 
   // Anchor below the right edge of the button; clamp inside the viewport. When the button sits in the vertical
@@ -134,7 +160,7 @@ export default function WorkspaceQuickPopover({
 
   // Forget a selection whose project disappeared.
   const pickProject = useCallback((rows) => {
-    setScope((current) => (!current || rows.some((row) => row.id === current) ? current : ""));
+    setScope((current) => (!current || rows.some((row) => row.id === current) ? current : RECENT));
   }, []);
 
   // Step 1 on open: resolve auth. Props win; otherwise ask the shared, cached
@@ -156,7 +182,7 @@ export default function WorkspaceQuickPopover({
   useEffect(() => {
     if (lastEpochRef.current === storageEpoch) return;
     lastEpochRef.current = storageEpoch;
-    setProjects([]); setChaptersByProject({}); setScope(""); setError(""); setStale(false);
+    setProjects([]); setChaptersByProject({}); setScope(RECENT); setError(""); setStale(false);
   }, [storageEpoch]);
 
   // Step 2 on open: seed instantly from props / localStorage so the list
@@ -167,7 +193,7 @@ export default function WorkspaceQuickPopover({
     const seeded = Array.isArray(workspaceProjects) && workspaceProjects.length ? workspaceProjects : cache.projects;
     const rows = seeded.filter((row) => row?.id);
     setProjects(rows);
-    setScope("");
+    setScope(RECENT);
     setFormOpen(false);
     setProjectFormOpen(false);
     setQuery("");
@@ -234,7 +260,7 @@ export default function WorkspaceQuickPopover({
       workspaceClient.listDiagrams(row.id)
         .then((result) => {
           if (cancelled) return;
-          const rows = readDiagramRows(result);
+          const rows = withKinds(readDiagramRows(result));
           setChaptersByProject((current) => ({ ...current, [row.id]: resolveChapterSequence(rows, readChapterLayout(row.id)) }));
           writeWorkspaceCache({ chapters: { [row.id]: rows } }, targetKey);
           setStale(false);
@@ -260,20 +286,27 @@ export default function WorkspaceQuickPopover({
   // matches across every project (owner shown only then).
   const needle = query.trim().toLowerCase();
   const searching = needle.length > 0;
-  const visibleRows = projects
-    .filter((candidate) => searching || candidate.id === project?.id)
-    .flatMap((candidate) => (chaptersByProject[candidate.id] || []).map((chapter) => ({ chapter, owner: candidate })))
-    .filter(({ chapter, owner }) => !searching
-      || String(chapter.name || chapter.title || "").toLowerCase().includes(needle)
-      || String(owner.name || "").toLowerCase().includes(needle));
+  const hasNeedle = (chapter) => Number(titleOf(chapter).toLowerCase().includes(needle));
+  const visibleRows = recent && !searching
+    ? recentFiles(projects, chaptersByProject, RECENT_COUNT).map(({ project: owner, chapter }) => ({ chapter, owner }))
+    : projects
+      .filter((candidate) => searching || candidate.id === project?.id)
+      .flatMap((candidate) => (chaptersByProject[candidate.id] || []).map((chapter) => ({ chapter, owner: candidate })))
+      .filter(({ chapter, owner }) => !searching
+        || titleOf(chapter).toLowerCase().includes(needle)
+        || String(owner.name || "").toLowerCase().includes(needle))
+      // Files that carry the word themselves come before those that only stand in a project that does.
+      .sort((a, b) => (searching ? hasNeedle(b.chapter) - hasNeedle(a.chapter) : 0));
   const visibleKey = visibleRows.map(({ chapter }) => chapter.id).join("|");
 
-  // Start the highlight on the open chapter (else the first row) whenever the list changes.
+  // Start the highlight on the open chapter (else the first row) whenever the list changes. In Recent it starts on the
+  // file used before the open one, so that Enter goes back to it.
   useEffect(() => {
     const current = visibleRows.findIndex(({ chapter }) => chapter.id === activeDiagramId);
-    setHighlight(!searching && current >= 0 ? current : 0);
+    if (recent && !searching) setHighlight(Math.max(0, visibleRows.findIndex(({ chapter }) => chapter.id !== activeDiagramId)));
+    else setHighlight(!searching && current >= 0 ? current : 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visibleKey, project?.id, searching]);
+  }, [visibleKey, scope, searching]);
 
   useEffect(() => {
     listRef.current?.querySelector?.(".is-highlighted")?.scrollIntoView?.({ block: "nearest" });
@@ -293,6 +326,7 @@ export default function WorkspaceQuickPopover({
 
   const startCreate = () => {
     setNameDraft(suggestNextChapterName(chaptersByProject[project?.id] || []));
+    setNewKind("canvas");
     setError("");
     setFormOpen(true);
   };
@@ -304,7 +338,7 @@ export default function WorkspaceQuickPopover({
     setBusy(true);
     setError("");
     try {
-      await onCreateChapter?.(project, name);
+      await onCreateChapter?.(project, name, newKind);
       onClose?.();
     } catch (reason) {
       if (isWorkspaceUnauthorized(reason)) { clearWorkspaceCache(); setAuthState("anon"); }
@@ -469,6 +503,9 @@ export default function WorkspaceQuickPopover({
 
       <div className="workspace-popover-split">
         <aside className="workspace-popover-rail" aria-label="Projects">
+          <button type="button" tabIndex={-1} aria-pressed={!searching && recent} className={`workspace-popover-project workspace-popover-recent${!searching && recent ? " is-selected" : ""}`} onClick={() => { setScope(RECENT); setQuery(""); setFormOpen(false); inputRef.current?.focus(); }}>
+            <ClockIcon /><span className="workspace-popover-project-name">Recent</span>
+          </button>
           <div className="workspace-popover-pane-head">
             <span>PROJECTS <b>{projects.length}</b></span>
             <button type="button" className="workspace-popover-add" aria-label="Create new project" title="Create New Project" onClick={() => setProjectFormOpen((value) => !value)}>+</button>
@@ -482,12 +519,13 @@ export default function WorkspaceQuickPopover({
           <ul className="workspace-popover-projects" role="listbox" aria-label="Project list">
             {projects.map((candidate) => {
               const count = countFor(candidate);
-              const selected = !searching && candidate.id === project?.id;
+              const selected = !searching && candidate.id === scope;
               return (
                 <li key={candidate.id} role="option" aria-selected={selected}>
                   <button type="button" tabIndex={-1} title={candidate.name} className={`workspace-popover-project${selected ? " is-selected" : ""}`} onClick={() => { setScope(candidate.id); setQuery(""); setFormOpen(false); inputRef.current?.focus(); }}>
-                    <span className={`workspace-popover-project-dot${holdsOpenChapter(candidate) ? " is-open" : ""}`} aria-hidden="true" />
+                    <FolderIcon />
                     <span className="workspace-popover-project-name">{candidate.name}</span>
+                    {holdsOpenChapter(candidate) && <span className="workspace-popover-project-dot" title="Holds the open file" />}
                     {count !== null && <span className="workspace-popover-project-count">{count}</span>}
                   </button>
                 </li>
@@ -506,22 +544,26 @@ export default function WorkspaceQuickPopover({
         <section className="workspace-popover-pane" aria-label="Files">
           <div className="workspace-popover-pane-head">
             <span className="workspace-popover-pane-title">
-              {searching ? "Search results" : (project?.name || "Files")}
+              {searching ? "Search results" : recent ? "Recent files" : (project?.name || "Files")}
             </span>
             <span className="workspace-popover-pane-count">
               {searching
                 ? `${visibleRows.length} match${visibleRows.length === 1 ? "" : "es"}`
-                : chapterCount !== null ? `${chapterCount} file${chapterCount === 1 ? "" : "s"}` : ""}
+                : !recent && chapterCount !== null ? filesLabel(chapterCount) : ""}
             </span>
           </div>
           <ul ref={listRef} id={listId} role="listbox" className="workspace-popover-chapters" aria-label="Files">
             {loadingChapters && !visibleRows.length && <li className="workspace-popover-note">Loading files…</li>}
             {!loadingChapters && !visibleRows.length && (
-              <li className="workspace-popover-note">{searching ? "No matching files." : "No files in this project yet."}</li>
+              <li className="workspace-popover-note">{searching ? "No matching files." : recent ? "No files yet." : "No files in this project yet."}</li>
             )}
             {visibleRows.map(({ chapter, owner }, index) => {
               const current = chapter.id === activeDiagramId;
               const bytes = getDiagramBytes(chapter, sizeCache);
+              const kind = kindOf(chapter);
+              const used = lastUsedAt(chapter);
+              // Where it is when files of several projects are listed, else what it is; and when it was last used.
+              const about = [searching || recent ? owner.name : FILE_KIND_LABELS[kind], !current && used && formatRelativeTime(used)].filter(Boolean).join(" · ");
               return (
                 <li key={chapter.id} id={`workspace-popover-row-${chapter.id}`} role="option" aria-selected={current}>
                   <button
@@ -532,12 +574,14 @@ export default function WorkspaceQuickPopover({
                     onMouseMove={() => { if (index !== highlight) setHighlight(index); }}
                     aria-current={current ? "true" : undefined}
                   >
+                    <span className="workspace-popover-chapter-icon" title={FILE_KIND_LABELS[kind]}>{kind && <KindIcon kind={kind} />}</span>
                     <span className="workspace-popover-chapter-text">
-                      <span className="workspace-popover-chapter-name">{chapter.name || chapter.title || "Untitled"}</span>
-                      {searching && <span className="workspace-popover-chapter-meta">{owner.name}</span>}
+                      <span className="workspace-popover-chapter-name" title={titleOf(chapter)}><MarkedName name={titleOf(chapter)} needle={needle} /></span>
+                      <span className="workspace-popover-chapter-meta">{about}</span>
                     </span>
-                    {bytes !== null && <span className="workspace-popover-chapter-size">{formatBytes(bytes)}</span>}
-                    <span className="workspace-popover-chapter-check" aria-hidden="true">{current ? "✓" : ""}</span>
+                    {current
+                      ? <span className="workspace-popover-chapter-now">Open now</span>
+                      : bytes !== null && <span className="workspace-popover-chapter-size">{formatBytes(bytes)}</span>}
                   </button>
                 </li>
               );
@@ -546,13 +590,19 @@ export default function WorkspaceQuickPopover({
           {error === "create-failed" && <p className="workspace-popover-note" role="status">Couldn't create that. Please try again.</p>}
           {formOpen ? (
             <form className="workspace-popover-form workspace-popover-section" onSubmit={submitCreate}>
+              <div className="workspace-popover-kinds" role="radiogroup" aria-label="Kind of file">
+                {Object.entries(FILE_KIND_LABELS).map(([kind, label]) => (
+                  <button key={kind} type="button" role="radio" aria-checked={kind === newKind} aria-label={label} title={label} className={kind === newKind ? "is-selected" : ""} onClick={() => setNewKind(kind)}><KindIcon kind={kind} /></button>
+                ))}
+                <span>{FILE_KIND_LABELS[newKind]} in {project?.name}</span>
+              </div>
               <input autoFocus maxLength={120} value={nameDraft} onChange={(event) => setNameDraft(event.target.value)} aria-label="New file name" placeholder="File name" />
               <button type="submit" className="workspace-popover-primary" disabled={busy || !nameDraft.trim()}>{busy ? "Creating…" : "Create"}</button>
             </form>
           ) : (
             <button type="button" className="workspace-popover-footer" onClick={startCreate} disabled={busy || !project}>
               <span className="workspace-popover-footer-label">+ New file in {project?.name}</span>
-              <span className="workspace-popover-footer-keys" aria-hidden="true">↑↓ ↵</span>
+              <span className="workspace-popover-footer-keys" aria-hidden="true"><kbd>↑↓</kbd> move <kbd>↵</kbd> open</span>
             </button>
           )}
         </section>
