@@ -9,12 +9,14 @@ import { describeKubernetesResource } from "./kubernetesManifestModel.js";
 
 const COLUMN_NAMES = ["Entry", "Services", "Workloads", "Config & storage", "Access"];
 const BOX_COLOR = "#64748b";
-const BOX_HEADER = 112;
+const BOX_HEADER = 124;
 const CARD_HEIGHT = 112;
+const SHORT_HEIGHT = 92; // a card with one fact
+const WIDEST = 420;
 const SMALL_HEIGHT = 64;
 const CLUSTER_ROWS = 8;
 const LONG_COLUMN = 6;
-const ALONE = 10; // The first of the columns for cards that nothing is connected to
+const NAMESPACE_RULES = ["ResourceQuota", "LimitRange"]; // They hold for the whole namespace, so they stand beside its name
 
 function columnOf(kind) {
   if (["Ingress", "Gateway", "HTTPRoute", "ServiceMonitor"].includes(kind)) return 0;
@@ -27,15 +29,25 @@ const isMain = (kind) => ["entry", "service", "workload"].includes(toneOf(kind))
 
 /**
  * The words on a card, already shortened to fit: `{ kind, name, details }`. `small` is a card with two lines, where the
- * fact goes behind the kind. `width` is the room for text.
+ * fact goes behind the kind. `width` is the room for text, `lines` how many lines the facts can take.
  */
-export function kubernetesCardWords(resource, { small = false, width, detailsWidth = width, measure = measureText }) {
+export function kubernetesCardWords(resource, { small = false, lines = 2, width, detailsWidth = width, measure = measureText }) {
   const facts = kubernetesFacts(resource).filter(Boolean);
   const kind = spaced(resource.kind);
   return small
     ? { kind: fitText([kind, facts[0]].filter(Boolean).join(" · "), 13, width, measure), name: fitText(resource.name, 17, width, measure), details: "" }
-    : { kind: fitText(kind, 14, width, measure), name: fitText(resource.name, 20, width, measure), details: facts.map((fact) => fitText(fact, 14, detailsWidth, measure)).join("\n") };
+    : { kind: fitText(kind, 14, width, measure), name: fitText(resource.name, 20, width, measure), details: (lines === 1 ? [facts.join(" · ")].filter(Boolean) : facts).map((fact) => fitText(fact, 14, detailsWidth, measure)).join("\n") };
 }
+
+/** The width a card needs to show its words whole. */
+function widthFor(resource, small, measure) {
+  const words = kubernetesCardWords(resource, { small, width: Infinity, measure });
+  const logo = !small && productIcon(describeKubernetesResource(resource).images[0]) ? 38 : 0;
+  const room = Math.max(measure(words.name, small ? 17 : 20) + logo, measure(words.kind, small ? 13 : 14), ...words.details.split("\n").map((line) => measure(line, 14)));
+  return Math.min(WIDEST, Math.ceil(room) + (small ? 38 : 46) + 42);
+}
+
+const linesIn = (card) => (card && card.height < CARD_HEIGHT ? 1 : 2);
 
 /** Cards that serve just one other card hang under it: an autoscaler under its Deployment, a certificate under its Ingress. */
 function hangUnder(resources, links) {
@@ -53,18 +65,14 @@ function hangUnder(resources, links) {
   return under;
 }
 
-/** A long column gets hard to read and makes the whole drawing tiny: its cards without any arrow move to columns of their own. */
-function spreadOut(cards, linked) {
-  const alone = [];
+/** A long column gets hard to read and makes the whole drawing tiny: its cards without any arrow go in rows below the rest. */
+function setLoose(cards, linked) {
   for (const column of new Set(cards.map((card) => card.column))) {
-    const mine = cards.filter((card) => card.column === column && !card.under);
-    if (mine.length > LONG_COLUMN) alone.push(...mine.filter((card) => !linked.has(card.id)));
+    const mine = cards.filter((card) => card.column === column && !card.under && !card.corner);
+    if (mine.length > LONG_COLUMN) mine.forEach((card) => { card.loose = !linked.has(card.id); });
   }
-  const left = Math.max(0, ...[...new Set(cards.map((card) => card.column))].map((column) => cards.filter((card) => card.column === column && !alone.includes(card)).length));
-  const tall = Math.max(LONG_COLUMN - 1, left, Math.ceil(Math.sqrt(alone.length)));
-  const rows = Math.ceil(alone.length / Math.ceil(alone.length / tall)) || 1; // columns of the same height
-  alone.forEach((card, index) => { card.column = ALONE + Math.floor(index / rows); });
-  return cards;
+  // The same kinds side by side.
+  return [...cards.filter((card) => !card.loose), ...cards.filter((card) => card.loose).sort((a, b) => WORKLOADS.indexOf(a.kind) - WORKLOADS.indexOf(b.kind))];
 }
 
 /**
@@ -79,18 +87,21 @@ export function buildKubernetesScene(resources, { practice = false, newId = () =
   const namespaces = new Map(resources.filter((resource) => resource.kind === "Namespace").map((resource) => [resource.name, resource]));
   const cards = resources.filter((resource) => resource.kind !== "Namespace");
   const names = [...new Set([...cards.filter((resource) => !CLUSTER_KINDS.has(resource.kind)).map((resource) => resource.namespace || "default"), ...namespaces.keys()])];
-  const cardSpec = (resource) => ({
-    id: resource.id, column: CLUSTER_KINDS.has(resource.kind) ? 0 : columnOf(resource.kind), under: under.get(resource.id),
-    height: isMain(resource.kind) && !under.has(resource.id) ? CARD_HEIGHT : SMALL_HEIGHT,
-  });
+  const cardSpec = (resource) => {
+    const small = !isMain(resource.kind) || under.has(resource.id);
+    return {
+      id: resource.id, kind: resource.kind, column: CLUSTER_KINDS.has(resource.kind) ? 0 : columnOf(resource.kind), under: under.get(resource.id), corner: NAMESPACE_RULES.includes(resource.kind),
+      height: small ? SMALL_HEIGHT : kubernetesFacts(resource).filter(Boolean).length > 1 ? CARD_HEIGHT : SHORT_HEIGHT, width: widthFor(resource, small, measure),
+    };
+  };
   const linked = new Set(links.flatMap((link) => [link.from.id, link.to.id]));
-  const boxes = names.map((name) => ({ id: name, header: BOX_HEADER, cards: spreadOut(cards.filter((resource) => !CLUSTER_KINDS.has(resource.kind) && (resource.namespace || "default") === name).map(cardSpec), linked) }));
+  const boxes = names.map((name) => ({ id: name, header: BOX_HEADER, cards: setLoose(cards.filter((resource) => !CLUSTER_KINDS.has(resource.kind) && (resource.namespace || "default") === name).map(cardSpec), linked) }));
   const clusterWide = cards.filter((resource) => CLUSTER_KINDS.has(resource.kind));
   if (clusterWide.length) {
     // Often many roles without much to connect them: more columns instead of one endless one, the connected ones first.
     const own = clusterWide.map(cardSpec).sort((a, b) => Number(linked.has(b.id)) - Number(linked.has(a.id)));
     own.filter((card) => !card.under).forEach((card, index) => { card.column = Math.floor(index / CLUSTER_ROWS); });
-    boxes.push({ id: "\0cluster", side: true, header: BOX_HEADER - 32, cards: own });
+    boxes.push({ id: "\0cluster", side: true, header: BOX_HEADER - 44, cards: own });
   }
   const plan = layoutDiagram(boxes, links.map((link) => ({ from: link.from.id, to: link.to.id })), { left: 80, top: 80 });
 
@@ -111,7 +122,7 @@ export function buildKubernetesScene(resources, { practice = false, newId = () =
   const image = (x, y, size, src, extra) => ({ type: "image", x, y, width: size, height: size, fileId: picture(src), status: "saved", scale: [1, 1], ...extra });
 
   const toneById = new Map(cards.map((resource) => [resource.id, toneOf(resource.kind)]));
-  const headingOf = (column, inBox) => (column >= ALONE ? (column === ALONE ? "Not connected" : "") : column === 3 && inBox.filter((card) => card.column === 3).every((card) => toneById.get(card.id) === "other") ? "Other" : COLUMN_NAMES[column]);
+  const headingOf = (column, inBox) => (column === 3 && inBox.filter((card) => card.column === 3).every((card) => toneById.get(card.id) === "other") ? "Other" : COLUMN_NAMES[column]);
   boxes.forEach((box) => {
     const rect = plan.boxes.get(box.id);
     const own = namespaces.get(box.id);
@@ -120,15 +131,16 @@ export function buildKubernetesScene(resources, { practice = false, newId = () =
     const title = box.side ? "Cluster" : box.id;
     skeleton.push(boxPart(rect, BOX_COLOR, { id: `k8s-box-${newId()}`, customData }));
     skeleton.push(image(rect.x + BOX_PADDING, rect.y + 24, 40, kubernetesIcon(box.side ? "Node" : "Namespace").src, { customData }));
-    skeleton.push(textPart(rect.x + BOX_PADDING + 54, rect.y + 16, fitText(title, 26, rect.width - 150, measure), 26, INK, part("name")));
+    skeleton.push(textPart(rect.x + BOX_PADDING + 54, rect.y + 16, fitText(title, 26, Math.min(rect.x + rect.width - 60, ...box.cards.map((card) => plan.cards.get(card.id)).filter((card) => card.corner).map((card) => card.x)) - rect.x - BOX_PADDING - 78, measure), 26, INK, part("name")));
     skeleton.push(textPart(rect.x + BOX_PADDING + 54, rect.y + 48, `${box.side ? "Shared by all namespaces" : "Namespace"} · ${plural(box.cards.length, "resource")}`, 14, MUTED, { customData }));
     if (box.side) return;
     const used = new Map();
-    box.cards.forEach((card) => used.set(plan.cards.get(card.id).column, card.under ? used.get(plan.cards.get(card.id).column) ?? null : card.column));
+    box.cards.filter((card) => !plan.cards.get(card.id).corner && !card.loose).forEach((card) => used.set(plan.cards.get(card.id).column, card.under ? used.get(plan.cards.get(card.id).column) ?? null : card.column));
     used.forEach((column, index) => {
-      if (column === null || column === undefined || !headingOf(column, box.cards)) return;
+      if (column === null || column === undefined) return;
       skeleton.push(textPart(plan.columns[index] + 2, rect.y + BOX_HEADER - 30, headingOf(column, box.cards), 15, MUTED, { customData: drawing }));
     });
+    if (plan.loose.has(box.id)) skeleton.push(textPart(rect.x + BOX_PADDING + 2, plan.loose.get(box.id) - 30, "Not connected", 15, MUTED, { customData: drawing }));
   });
 
   const elementIds = new Map(cards.map((resource) => [resource.id, `k8s-resource-${newId()}`]));
@@ -154,7 +166,7 @@ export function buildKubernetesScene(resources, { practice = false, newId = () =
     const textX = rect.x + 14 + size + 12;
     const product = small ? null : productIcon(describeKubernetesResource(resource).images[0]);
     const room = rect.x + rect.width - 12 - textX - (product ? 38 : 0);
-    const words = kubernetesCardWords(resource, { small, width: room, detailsWidth: rect.x + rect.width - 12 - textX, measure });
+    const words = kubernetesCardWords(resource, { small, lines: linesIn(rect), width: room, detailsWidth: rect.x + rect.width - 12 - textX, measure });
     skeleton.push(cardPart(rect, tone, { ...extra, id: elementIds.get(resource.id) }));
     skeleton.push(image(rect.x + 14, rect.y + (small ? (rect.height - size) / 2 : 14), size, icon.src, extra));
     skeleton.push(textPart(textX, rect.y + (small ? 9 : 10), words.kind, small ? 13 : 14, line, part("kind")));
@@ -188,7 +200,7 @@ export function kubernetesPartPatch(element, resource, card, logoId, measure = m
   const small = Boolean(element.customData.kubernetesSmall);
   const text = box
     ? (part === "name" ? fitText(resource.name, 26, card ? card.width - 150 : element.width, measure) : element.text)
-    : kubernetesCardWords(resource, { small, width: inner - (logoId && !small ? 38 : 0), detailsWidth: inner, measure })[part];
+    : kubernetesCardWords(resource, { small, lines: linesIn(card), width: inner - (logoId && !small ? 38 : 0), detailsWidth: inner, measure })[part];
   if (text === undefined || text === element.text) return {};
   const lines = text.split("\n");
   return {

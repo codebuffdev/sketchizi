@@ -47,8 +47,10 @@ export function buildComposeScene(composeDocument, { newId = () => Math.random()
   // One height for all, so that cards next to each other line up.
   const lines = Math.max(1, ...services.map(([, service]) => composeFacts(service).length));
   const height = 58 + lines * 19 + (networks.length ? 26 : 0);
-  const cards = services.map(([name]) => ({ id: `service:${name}`, column: columnXs.indexOf(positions.get(name).x), height }));
-  volumes.forEach((volume) => cards.push({ id: `volume:${volume.name}`, column: columnXs.length, height: 52, ...(volume.members.length === 1 ? { under: `service:${volume.members[0]}` } : {}) }));
+  // As wide as the words need, within reason.
+  const widthFor = (...lines) => Math.min(420, 86 + Math.ceil(Math.max(...lines.map(([text, size]) => measure(text, size)))));
+  const cards = services.map(([name, service]) => ({ id: `service:${name}`, column: columnXs.indexOf(positions.get(name).x), height, width: widthFor([name, 20], ...composeFacts(service).map((fact) => [fact, 14])) }));
+  volumes.forEach((volume) => cards.push({ id: `volume:${volume.name}`, column: columnXs.length, height: 52, width: widthFor([volume.name, 16]), ...(volume.members.length === 1 ? { under: `service:${volume.members[0]}` } : {}) }));
   const links = [
     ...edges.map(({ from, to }) => ({ from: `service:${from}`, to: `service:${to}`, color: TONES.workload[0] })),
     ...volumes.flatMap((volume) => volume.members.map((member) => ({ from: `service:${member}`, to: `volume:${volume.name}`, color: TONES.storage[0], dashed: true }))),

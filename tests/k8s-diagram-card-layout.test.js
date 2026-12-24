@@ -5,6 +5,7 @@ import { attachArrows, fitText, shortImage } from "../src/features/devops/diagra
 import { isKubernetesDiagramPart } from "../src/features/devops/devopsStudio.js";
 import { productIcon } from "../src/features/devops/productIcons.js";
 import { buildKubernetesScene, buildMissingArrows, kubernetesPartPatch } from "../src/features/kubernetes-studio/kubernetesDiagramScene.js";
+import { scheduleWords } from "../src/features/kubernetes-studio/kubernetesFacts.js";
 
 const make = (kind, name, spec = {}, more = {}) => ({
   id: `${kind}-${name}`, kind, name, namespace: "shop", apiVersion: "v1", manifest: { apiVersion: "v1", kind, metadata: { name }, spec, ...more }, ...(more.namespace ? { namespace: more.namespace } : {}),
@@ -110,4 +111,49 @@ test("logos are recognised by the image's own name only", () => {
   assert.equal(productIcon(undefined), null);
   assert.equal(shortImage("ghcr.io/me/shop/api:2.1@sha256:abc"), "api:2.1");
   assert.equal(fitText("abcdefghij", 10, 30, (text) => text.length * 5), "abcde…");
+});
+
+test("cards without connections stand in rows below the rest, quotas beside the title, all inside their box", () => {
+  const pods = Array.from({ length: 11 }, (_, i) => make("Pod", `a-rather-long-pod-name-${i}`, { containers: [{ name: "x", image: "redis:7" }] }));
+  for (const list of [[...shop, ...pods, make("ResourceQuota", "quota"), make("LimitRange", "limits")], [...pods, make("LimitRange", "limits")], [...shop, make("ResourceQuota", "quota")], [make("ResourceQuota", "quota")]]) {
+    const { skeleton } = buildKubernetesScene(list);
+    const cards = cardsIn(skeleton);
+    const [box] = boxesIn(skeleton);
+    const own = [...cards].filter(([id]) => id !== "StorageClass-fast").map(([, card]) => card);
+    assert.equal(own.length, list.filter((item) => !["Namespace", "StorageClass"].includes(item.kind)).length);
+    own.forEach((card, i) => { assert.ok(inside(card, box)); own.slice(i + 1).forEach((other) => assert.ok(apart(card, other))); });
+    const loose = own.filter((card) => card.customData.iconName === "Pod");
+    if (!loose.length) continue;
+    const title = skeleton.find((item) => item.text === "Not connected");
+    assert.ok(loose.every((card) => card.y > title.y));
+    assert.ok(new Set(loose.map((card) => card.x)).size >= 3);
+    assert.ok(skeleton.some((item) => item.text === "a-rather-long-pod-name-10"), "names are not cut off");
+    assert.ok(own.filter((card) => /Quota|LimitRange/.test(card.customData.iconName)).every((card) => card.y - box.y < 40));
+  }
+});
+
+test("an arrow to a card that hangs under another turns where the canvas would turn it", () => {
+  const { cards, paths } = layoutDiagram([{ id: "box", header: 80, cards: [{ id: "a", column: 0, height: 112 }, { id: "b", column: 1, height: 64, under: "a" }] }], [{ from: "b", to: "a" }]);
+  assert.equal(cards.get("b").x - paths[0][1][0], 42);
+  assert.ok(paths[0][1][0] > cards.get("a").x);
+});
+
+test("cards that are almost level are made level", () => {
+  const card = (id, column, height) => ({ id, column, height });
+  const { paths } = layoutDiagram([{ id: "box", header: 80, cards: [card("a", 0, 112), card("b", 1, 92), card("c", 0, 112)] }], [{ from: "a", to: "b" }]);
+  assert.equal(paths[0][0][1], paths[0].at(-1)[1]);
+});
+
+test("an edit keeps to the lines a short card has", () => {
+  const pod = make("Pod", "one", { containers: [{ name: "x", image: "redis:7" }] });
+  const { skeleton } = buildKubernetesScene([pod]);
+  const card = cardsIn(skeleton).get("Pod-one");
+  assert.equal(card.height, 92);
+  const details = skeleton.find((item) => item.customData?.kubernetesPart === "details");
+  assert.match(kubernetesPartPatch(details, { ...pod, kind: "DaemonSet", manifest: workload("one", "redis:8").manifest }, card).text, /^redis:8 · One on[^\n]*$/);
+});
+
+test("usual schedules are written in words", () => {
+  const words = { "*/5 * * * *": "Every 5 minutes", "* * * * *": "Every minute", "0 * * * *": "Every hour", "0 */6 * * *": "Every 6 hours", "30 2 * * *": "Every day at 02:30", "0 9 * * 1": "Every Monday at 09:00", "0 0 1 * *": "Monthly on day 1 at 00:00", "@daily": "Every day", "*/7 * * * *": "Schedule */7 * * * *", "0 9 * * 1-5": "Schedule 0 9 * * 1-5", "61 9 * * *": "Schedule 61 9 * * *", "": "" };
+  for (const [schedule, text] of Object.entries(words)) assert.equal(scheduleWords(schedule), text);
 });

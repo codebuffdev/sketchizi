@@ -37,6 +37,29 @@ const KIND_NAMES = { PersistentVolumeClaim: "Volume claim", PersistentVolume: "V
 export const spaced = (kind) => KIND_NAMES[kind] || String(kind).replace(/([a-z])([A-Z])/g, (_, a, b) => `${a} ${b.toLowerCase()}`);
 export const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const NAMED = { "@hourly": "Every hour", "@daily": "Every day", "@midnight": "Every day", "@weekly": "Every week", "@monthly": "Every month", "@yearly": "Every year", "@annually": "Every year" };
+/** The usual schedules in words, "*\/5 * * * *" → "Every 5 minutes"; others as they are written. */
+export function scheduleWords(schedule) {
+  const text = String(schedule || "").trim();
+  if (!text) return "";
+  if (NAMED[text]) return NAMED[text];
+  const [minute, hour, date, month, day, more] = text.split(/\s+/);
+  const number = (value, max) => /^\d{1,2}$/.test(value || "") && Number(value) <= max;
+  const at = number(minute, 59) && number(hour, 23) ? `at ${hour.padStart(2, "0")}:${minute.padStart(2, "0")}` : "";
+  if (!more && month === "*" && day) {
+    if (date === "*" && day === "*") {
+      const step = /^(?:\*|\*\/(\d+))$/;
+      if (hour === "*" && step.test(minute)) { const n = Number(minute.match(step)[1] || 1); if (n === 1) return "Every minute"; if (60 % n === 0) return `Every ${n} minutes`; }
+      if (minute === "0" && step.test(hour)) { const n = Number(hour.match(step)[1] || 1); if (n === 1) return "Every hour"; if (24 % n === 0) return `Every ${n} hours`; }
+      if (at) return `Every day ${at}`;
+    }
+    if (at && date === "*" && number(day, 7)) return `Every ${DAYS[day]} ${at}`;
+    if (at && day === "*" && number(date, 31)) return `Monthly on day ${Number(date)} ${at}`;
+  }
+  return `Schedule ${text}`;
+}
+
 /** The one or two things worth knowing about a resource. Names of keys only, never their values. */
 export function kubernetesFacts({ kind, manifest }) {
   const spec = manifest?.spec || {};
@@ -45,9 +68,13 @@ export function kubernetesFacts({ kind, manifest }) {
   if (kind === "Service" && spec.type === "ExternalName") return ["External name", String(spec.externalName || "")];
   if (kind === "Service") return [spec.clusterIP === "None" ? "Headless" : spec.type || "ClusterIP", ports.map((port) => port.replace("/TCP", "").replace("→", " → ")).join(", ")];
   if (kind === "Ingress") return [hosts.join(", ") || "Any host", spec.tls?.length ? "HTTPS" : ""];
-  if (kind === "CronJob") return [images.map(shortImage).join(", "), spec.schedule ? `Schedule ${spec.schedule}` : ""];
+  if (kind === "CronJob") return [images.map(shortImage).join(", "), scheduleWords(spec.schedule)];
   if (kind === "DaemonSet") return [images.map(shortImage).join(", "), "One on every node"];
   if (kind === "Pod" || kind === "Job") return [images.map(shortImage).join(", "), ""];
+  if (kind === "StatefulSet") {
+    const sizes = (spec.volumeClaimTemplates || []).map((claim) => claim?.spec?.resources?.requests?.storage).filter(Boolean);
+    return [images.map(shortImage).join(", "), `${plural(spec.replicas ?? 1, "replica")}${sizes.length ? `, ${sizes.join(" + ")} each` : ""}`];
+  }
   if (WORKLOADS.includes(kind)) return [images.map(shortImage).join(", "), plural(spec.replicas ?? 1, "replica")];
   if (kind === "ConfigMap" || kind === "Secret") return [keys ? plural(keys, "key") : "", ""];
   if (kind === "PersistentVolumeClaim") return [spec.resources?.requests?.storage || "", ""];
