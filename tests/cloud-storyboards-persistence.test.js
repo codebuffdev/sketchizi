@@ -42,6 +42,24 @@ test("non-storyboard tabs gain no extension keys and stale markers are cleared",
   assert.deepEqual(cleared, { keep: 1 });
 });
 
+test("a System Design file remembers what it is, and opens with its studio", async () => {
+  const saved = createCloudDocument({ api, elements: [rect("r2", null)], appState: {}, tab: { type: "system-design", mode: "system-design" } });
+  assert.equal(resolveCloudTabMode(saved), "system-design");
+  assert.deepEqual(tabPatchForMode("system-design", saved), { type: "system-design", mode: "system-design" });
+  assert.deepEqual(withTabModeExtension(saved.extensions, { type: "canvas", mode: "infinity" }), {});
+  const source = await (await import("node:fs/promises")).readFile(new URL("../src/hooks/useDocumentPersistence.js", import.meta.url), "utf8");
+  assert.match(source, /systemDesignWorkspace\?\.restoreTabState\?\.\(targetTabId, loadedSnapshot\.systemDesign\)/);
+});
+
+test("the Dashboard can create every kind of file a tab can be", async () => {
+  const read = async (path) => (await import("node:fs/promises")).readFile(new URL(path, import.meta.url), "utf8");
+  const kinds = [...(await read("../src/components/app/CanvasTabs.jsx")).matchAll(/\{ mode: "[a-z-]+", type: "([a-z-]+)", title:/g)].map((match) => match[1]);
+  const source = await read("../src/features/workspace/newFileDocument.js");
+  const { FILE_KIND_LABELS } = await import("../src/features/workspace/filePreview.js");
+  assert.deepEqual(kinds, Object.keys(FILE_KIND_LABELS));
+  assert.match(source, /"canvas", "pages", SYSTEM_DESIGN_TAB_MODE, STORYBOARD_TAB_MODE, THINKING_TAB_MODE, MARKDOWN_TAB_MODE/);
+});
+
 test("the marker survives a JSON round trip and restores the tab mode on load", () => {
   const saved = createCloudDocument({ api, elements, appState: {}, tab: { type: "frames" } });
   const wire = JSON.parse(JSON.stringify({ id: "d1", name: "Board", document: saved, revision: 3 }));

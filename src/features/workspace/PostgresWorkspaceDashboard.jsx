@@ -17,9 +17,8 @@ import { diagramLimitMessage, isAtDiagramLimit, resolveDiagramLimit } from "./di
 import {
   buildChapterExport, buildProjectBundle, formatRelativeTime, latestActivity, projectBundleFilename, searchWorkspace, sidecarPortLabel,
 } from "./workspaceExport.js";
-import { MARKDOWN_TAB_MODE, withTabModeExtension } from "./cloudTabMode.js";
+import { NEW_FILE_KINDS, newFileDocument } from "./newFileDocument.js";
 import { markdownPreviewRows } from "./markdownChapterPreview.js";
-import { createMarkdownDoc } from "../markdown/markdownDocModel.js";
 import { CLUSTER_COLORS, SEMANTIC_TYPES } from "../thinking/thinkingModel.js";
 import { FILE_KIND_LABELS, fileKind, thinkingPreview, useFilePreview } from "./filePreview.js";
 import { FILE_SORTS, defaultProjectId, filesLabel, isFileSort, lastUsedAt, recentFiles, searchProjects, sortFiles } from "./dashboardModel.js";
@@ -39,7 +38,6 @@ export const clampSidebarWidth = (value) => {
 };
 const readStored = (key) => { try { return globalThis.localStorage?.getItem(key); } catch { return null; } };
 const writeStored = (key, value) => { try { globalThis.localStorage?.setItem(key, String(value)); } catch { /* preference only */ } };
-const BLANK_DOCUMENT = { elements: [], appState: {}, files: {}, metadata: {}, extensions: {} };
 const HOME = "";
 
 const GLYPHS = {
@@ -575,9 +573,7 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
     const sequence = resolveChapterSequence(existing, readChapterLayout(project.id));
     let name = suggestNextChapterName(sequence);
     if (findDuplicateDiagramName(existing, name)) name = `${name} (${sequence.length + 1})`;
-    const document = kind === MARKDOWN_TAB_MODE
-      ? { ...BLANK_DOCUMENT, extensions: withTabModeExtension({}, { type: kind, mode: kind, markdownDoc: createMarkdownDoc({ title: name, text: "" }) }) }
-      : BLANK_DOCUMENT;
+    const document = newFileDocument(kind, name);
     const result = await workspaceClient.createDiagram({ projectId: project.id, name, format: "excalidraw", document });
     const created = result?.diagram || result;
     if (!created?.id) { await loadChapters(project.id); return; }
@@ -904,8 +900,7 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
       )}
       {menu?.kind === "new" && (
         <Menu anchor={menu.anchor} label="New file" onClose={closeMenu}>
-          <MenuItem glyph={<WorkspaceModeIcon mode="canvas" />} onClick={then(() => createFile(projects.find((p) => p.id === newFileIn), "canvas"))}>Canvas</MenuItem>
-          <MenuItem glyph={<WorkspaceModeIcon mode="markdown" />} onClick={then(() => createFile(projects.find((p) => p.id === newFileIn), MARKDOWN_TAB_MODE))}>Markdown page</MenuItem>
+          {NEW_FILE_KINDS.map((kind) => <MenuItem key={kind} glyph={<WorkspaceModeIcon mode={kind} />} onClick={then(() => createFile(projects.find((p) => p.id === newFileIn), kind))}>{FILE_KIND_LABELS[kind]}</MenuItem>)}
           {!active && <label className="pgw-menu-field">in<select value={newFileIn} onChange={(event) => setNewFileIn(event.target.value)} aria-label="Project for the new file">{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>}
         </Menu>
       )}

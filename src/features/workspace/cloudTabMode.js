@@ -13,6 +13,7 @@ export const THINKING_TAB_MODE = "thinking";
 const THINKING_BOARD_KEY = "thinkingBoard";
 export const MARKDOWN_TAB_MODE = "markdown";
 const MARKDOWN_DOC_KEY = "markdownDoc";
+export const SYSTEM_DESIGN_TAB_MODE = "system-design";
 const PAGE_MARKER = "sketchiziPage";
 const FRAME_ORDER_KEY = "frameOrder";
 
@@ -37,10 +38,15 @@ export function isMarkdownTab(tab) {
   return tab?.type === MARKDOWN_TAB_MODE || tab?.mode === MARKDOWN_TAB_MODE;
 }
 
+/** True for a tab made as System Design (not a canvas that merely has the studio open). */
+export function isSystemDesignTab(tab) {
+  return tab?.type === SYSTEM_DESIGN_TAB_MODE || tab?.mode === SYSTEM_DESIGN_TAB_MODE;
+}
+
 /**
- * Returns `extensions` with the tab mode recorded. Non-storyboard tabs are returned untouched
- * (never adding keys to existing Infinity/Pages/System Design documents), and a stale marker is
- * removed if a tab stops being a storyboard.
+ * Returns `extensions` with the tab mode recorded. Infinity and Pages tabs are returned untouched
+ * (never adding keys to their existing documents; Pages is recognised by its page frames), and a stale marker is
+ * removed when a tab changes back to one of those.
  */
 export function withTabModeExtension(extensions, tab) {
   const base = extensions && typeof extensions === "object" && !Array.isArray(extensions) ? extensions : {};
@@ -69,6 +75,9 @@ export function withTabModeExtension(extensions, tab) {
   if (isStoryboardTab(tab)) {
     return { ...base, [CLOUD_TAB_MODE_KEY]: { ...(existing && typeof existing === "object" ? existing : {}), tabMode: STORYBOARD_TAB_MODE } };
   }
+  if (isSystemDesignTab(tab)) {
+    return { ...base, [CLOUD_TAB_MODE_KEY]: { ...(existing && typeof existing === "object" ? existing : {}), tabMode: SYSTEM_DESIGN_TAB_MODE } };
+  }
   if (existing && typeof existing === "object" && "tabMode" in existing) {
     const { tabMode: _drop, ...rest } = existing;
     const next = { ...base };
@@ -86,11 +95,12 @@ const isLiveBoardFrame = (element) =>
  *  1. Explicit marker in extensions (documents saved by this version).
  *  2. Heuristic for storyboards saved before the marker existed: at least one live, non-Pages
  *     frame carrying the storyboard `frameOrder` index.
- * Returns "frames" or "" (leave the tab as a normal canvas).
+ * Returns the marked mode, "frames" or "" (leave the tab as a normal canvas).
  */
 export function resolveCloudTabMode(document) {
   if (document?.extensions?.[CLOUD_TAB_MODE_KEY]?.tabMode === THINKING_TAB_MODE) return THINKING_TAB_MODE;
   if (document?.extensions?.[CLOUD_TAB_MODE_KEY]?.tabMode === MARKDOWN_TAB_MODE) return MARKDOWN_TAB_MODE;
+  if (document?.extensions?.[CLOUD_TAB_MODE_KEY]?.tabMode === SYSTEM_DESIGN_TAB_MODE) return SYSTEM_DESIGN_TAB_MODE;
   const marked = normalizeStoryboardMode(document?.extensions?.[CLOUD_TAB_MODE_KEY]?.tabMode);
   if (marked) return marked;
   const elements = Array.isArray(document?.elements) ? document.elements : [];
@@ -116,6 +126,7 @@ export function tabPatchForMode(mode, document = null) {
     const markdownDoc = document?.extensions?.[CLOUD_TAB_MODE_KEY]?.[MARKDOWN_DOC_KEY];
     return { type: MARKDOWN_TAB_MODE, mode: MARKDOWN_TAB_MODE, ...(markdownDoc ? { markdownDoc } : {}) };
   }
+  if (mode === SYSTEM_DESIGN_TAB_MODE) return { type: mode, mode };
   const normalized = normalizeStoryboardMode(mode);
   return normalized ? { type: normalized, mode: normalized } : {};
 }

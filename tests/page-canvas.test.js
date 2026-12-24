@@ -195,7 +195,7 @@ test('Pages tabs are routed by tab identity and repaired before the Pages worksp
  const modeIcon = await readFile(new URL('../src/features/workspace/WorkspaceModeIcon.jsx', import.meta.url), 'utf8');
  const pages = await readFile(new URL('../src/features/pages/CanvasPages.jsx', import.meta.url), 'utf8');
  const header = await readFile(new URL('../src/components/app/DesktopAppHeader.jsx', import.meta.url), 'utf8');
- assert.match(tabs, /function createDefaultPagesSnapshot\(api, existingChapter = null\)/);
+ assert.match(await readFile(new URL("../src/features/pages/defaultPagesSnapshot.js", import.meta.url), "utf8"), /export function createDefaultPagesSnapshot\(api, existingChapter = null\)/);
  assert.match(tabs, /type: isPagesTab \? "pages" : requestedType/);
  assert.match(tabs, /setActiveCanvasTabType,/);
  assert.match(tabs, /if \(isPagesTab && getPages\(storedElements\)\.length === 0\)/);

@@ -11,6 +11,7 @@ const canvas = readFileSync(resolve(here, "../app/SketchiziCanvas.jsx"), "utf8")
 const app = readFileSync(resolve(here, "../../App.jsx"), "utf8");
 const persistence = readFileSync(resolve(here, "../../persistence.js"), "utf8");
 const tabs = readFileSync(resolve(here, "../../hooks/useWorkspaceTabs.js"), "utf8");
+const defaultPages = readFileSync(resolve(here, "../../features/pages/defaultPagesSnapshot.js"), "utf8");
 const styles = readFileSync(resolve(here, "../../features/pages/pages.css"), "utf8");
 
 test("New Chapter creates an isolated Excalidraw page from the header controller and chapter index", () => {
@@ -203,8 +204,8 @@ test("Pages routing follows tab identity and hydration seeds an empty legacy Pag
   assert.match(app, /const activeCanvasPageMode = \(canvasTabsReady \? getWorkspaceTabMode\(canvasTabs\.find\(\(tab\) => tab\.id === activeCanvasId\)\)/);
   assert.match(app, /\(\) => \(\{ \.\.\.canvasPageContext, mode: activeCanvasPageMode \}\)/);
   assert.match(app, /pageContext=\{activeCanvasPageContext\}/);
-  assert.match(tabs, /function createDefaultPagesSnapshot\(api, existingChapter = null\)/);
-  assert.match(tabs, /chapters: \[chapter\]/);
+  assert.match(defaultPages, /export function createDefaultPagesSnapshot\(api, existingChapter = null\)/);
+  assert.match(defaultPages, /chapters: \[chapter\]/);
   assert.match(tabs, /const isPagesTab = tab\?\.type === "pages"/);
   assert.match(tabs, /if \(isPagesTab && getPages\(storedElements\)\.length === 0\)/);
   assert.match(tabs, /type: "pages", snapshot/);

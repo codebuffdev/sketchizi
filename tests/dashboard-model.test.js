@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { defaultProjectId, filesLabel, isFileSort, lastUsedAt, recentFiles, searchProjects, sortFiles } from "../src/features/workspace/dashboardModel.js";
-import { fileKind, previewDimensions, thinkingPreview } from "../src/features/workspace/filePreview.js";
+import { fileKind, previewDimensions, previewElements, thinkingPreview } from "../src/features/workspace/filePreview.js";
 
 const day = (n) => `2026-01-${String(n).padStart(2, "0")}T10:00:00Z`;
 const files = [{ id: "a", name: "File 10", updatedAt: day(3) }, { id: "b", name: "file 2", updatedAt: day(9) }, { id: "c", name: "Alpha", updatedAt: day(5), lastOpenedAt: day(12) }];
@@ -39,7 +39,10 @@ test("project search and counts", () => {
 
 test("file kinds are read from the document, unknown until it is loaded", () => {
   const mode = (tabMode) => fileKind({ elements: [], extensions: { sketchiziWorkspace: { tabMode } } });
-  assert.deepEqual([fileKind(null), fileKind({ elements: [] }), mode("markdown"), mode("thinking"), mode("frames")], ["", "canvas", "markdown", "thinking", "frames"]);
+  assert.deepEqual([fileKind(null), fileKind({ elements: [] }), mode("markdown"), mode("thinking"), mode("frames"), mode("system-design"), mode("other")],
+    ["", "canvas", "markdown", "thinking", "frames", "system-design", "canvas"]);
+  assert.equal(fileKind({ elements: [{ type: "frame", customData: { sketchiziPage: true } }] }), "pages");
+  assert.equal(fileKind({ elements: [{ type: "frame", customData: { sketchiziPage: true }, isDeleted: true }] }), "canvas");
 });
 
 test("previews fit the card and are never enlarged more than twice", () => {
@@ -56,4 +59,15 @@ test("a thinking board preview covers its cards, whatever is stored", () => {
   assert.equal(preview.boxes.length, 2);
   assert.deepEqual([preview.x, preview.y, preview.width, preview.height], [-10, 0, 310, 150]);
   assert.equal(preview.boxes[0].color, "#123456");
+});
+
+test("a Pages preview shows the first page that has something on it", () => {
+  const page = (id, pageOrder) => ({ id, type: "frame", customData: { sketchiziPage: true, pageOrder } });
+  const paper = (id) => ({ id: `${id}-paper`, type: "rectangle", frameId: id, customData: { sketchiziPagePaper: id } });
+  const drawn = { id: "x", type: "ellipse", frameId: "two" };
+  const all = [page("two", 2), paper("two"), drawn, page("one", 1), paper("one")];
+  assert.deepEqual(previewElements(all).map(({ id, frameId }) => [id, frameId]), [["x", null]]);
+  assert.deepEqual(previewElements([page("one", 1), paper("one")]), []);
+  assert.deepEqual(previewElements([drawn, null, { id: "gone", isDeleted: true }]), [drawn]);
+  assert.deepEqual(previewElements(null), []);
 });

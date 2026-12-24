@@ -11,7 +11,8 @@ import { ownerOf } from "../features/workspace/diagramOwnership.js";
 import { resolveRemoteTarget } from "../services/storage/storageTargets.js";
 import { useStorageTarget } from "../services/storage/useStorageTarget.js";
 import { cacheSceneFiles, createCloudDocument, sanitizeCloudAppState } from "../features/workspace/cloudDocument.js";
-import { resolveCloudTabMode, tabPatchForMode } from "../features/workspace/cloudTabMode.js";
+import { SYSTEM_DESIGN_TAB_MODE, resolveCloudTabMode, tabPatchForMode } from "../features/workspace/cloudTabMode.js";
+import { DEFAULT_SYSTEM_DESIGN_TAB_STATE } from "../features/system-design/systemDesignTabState.js";
 import { saveCanvasTabs } from "../persistence.js";
 import { getPages } from "../features/pages/pageModel.js";
 import { hasCloudSceneChange, allowsEmptyCloudSave, isActiveCloudSession, resolveCloudLoadTarget } from "../features/workspace/cloudSavePolicy.js";
@@ -241,6 +242,7 @@ export function useDocumentPersistence({
       elements: sceneElements,
       appState: sceneAppState, files: activeApi?.getFiles?.() || {},
       chapters, activeChapterId,
+      systemDesign: activeApi?.systemDesignWorkspace?.getTabState?.(activeCanvasIdRef.current),
       metadata: documentMetadataRef.current?.metadata || {}, extensions: documentMetadataRef.current?.extensions || {},
       format: documentMetadataRef.current?.format || "excalidraw", file: fileManagerBridgeRef.current.currentFileRef.current || null,
       fileSceneSignature: fileManagerBridgeRef.current.getCurrentFileSceneSignature?.() || null,
@@ -663,6 +665,8 @@ export function useDocumentPersistence({
         elements, appState: document.appState || {}, files: document.files || {},
         metadata: document.metadata || {}, extensions: document.extensions || {},
         format, file: null,
+        // A System Design file opens with its studio, as it was made.
+        ...(tabModePatch.type === SYSTEM_DESIGN_TAB_MODE ? { systemDesign: { ...DEFAULT_SYSTEM_DESIGN_TAB_STATE, active: true } } : {}),
         cloudSession: { ...session }, cloudDetached: false,
         cloudSaveState: { state: "saved", error: "" }, cloudDocumentName: loadedCloudName,
       };
@@ -702,6 +706,7 @@ export function useDocumentPersistence({
         const loadedFp = sceneFingerprint(elements, document.files || {});
         cloudFingerprintsRef.current.set(session.diagramId, { saved: loadedFp, queued: loadedFp });
       }
+      if (loadedSnapshot.systemDesign) api.systemDesignWorkspace?.restoreTabState?.(targetTabId, loadedSnapshot.systemDesign);
       setCloudConflictDismissed(false);
       setCurrentFileRef.current?.(null);
       setSavedSketch({ elements, appState: document.appState || {}, files: document.files || {}, metadata: document.metadata || {}, extensions: document.extensions || {}, format });
