@@ -6,6 +6,7 @@ import path from "node:path";
 import { readFileSync } from "node:fs";
 import { getCommunitySeo, isPrivateCommunityRoute, normalizeCommunityRoute } from "../src/features/community/communitySeo.js";
 import { parseSqlSchema } from "../src/features/sql-studio/sqlSchema.js";
+import { parseTerraform } from "../src/features/terraform-studio/terraformProject.js";
 import { applyCommunityMetadata, generateCommunitySeoPages } from "../scripts/generate-community-seo-pages.mjs";
 
 const entryHtml = [
@@ -128,7 +129,7 @@ test("community pages do not inherit the homepage-only noscript summary", () => 
 });
 
 test("static content pages keep their metadata and reference an existing absolute og:image", () => {
-  for (const dir of ["resources", "excalidraw-alternative", "online-whiteboard", "flowchart-maker", "uml-diagram-maker", "architecture-diagrams", "kubernetes-visualizer", "docker-compose-visualizer", "sql-to-er-diagram"]) {
+  for (const dir of ["resources", "excalidraw-alternative", "online-whiteboard", "flowchart-maker", "uml-diagram-maker", "architecture-diagrams", "kubernetes-visualizer", "docker-compose-visualizer", "sql-to-er-diagram", "terraform-diagram"]) {
     const html = readProject(`../public/${dir}/index.html`);
     assert.match(html, /<title>[^<]+<\/title>/, dir);
     assert.match(html, new RegExp(`rel="canonical" href="https://sketchizi\\.pages\\.dev/${dir}/"`), dir);
@@ -159,6 +160,8 @@ test("every page in the sitemap that is a file exists, and links between the gui
       assert.ok(readFileSync(new URL(`../public${href.endsWith("/") ? `${href}index.html` : href}`, import.meta.url)).length, `${path} -> ${href}`);
     }
     assert.ok(html.match(/<title>([^<]+)</)[1].replace("&amp;", "&").length <= 62, path);
+    const footer = [...html.split("<footer>")[1].matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
+    assert.equal(new Set(footer).size, footer.length, `${path} links to a page twice in its footer`);
   }
 });
 
@@ -174,4 +177,15 @@ test("the SQL page is in the sitemap and the hub, opens the studio, and its exam
   for (const [, src] of html.matchAll(/<img src="([^"]+)"/g)) assert.ok(readFileSync(new URL(`../public${src}`, import.meta.url)).length > 0, src);
   const schema = parseSqlSchema(html.match(/<code id="example">([^<]+)<\/code>/)[1]);
   assert.deepEqual([schema.tables.length, schema.links.filter((link) => link.to).length, schema.errors.length], [4, 3, 0]);
+});
+
+test("the Terraform page is in the sitemap and the hub, opens the studio, and its example draws what it says", () => {
+  const html = readProject("../public/terraform-diagram/index.html");
+  assert.match(readProject("../public/sitemap.xml"), /pages\.dev\/terraform-diagram\/</);
+  assert.match(readProject("../public/resources/index.html"), /class="item" href="\/terraform-diagram\/"/);
+  assert.match(html, /href="\/\?editor=1&amp;studio=terraform"/);
+  for (const [, src] of html.matchAll(/<img src="([^"]+)"/g)) assert.ok(readFileSync(new URL(`../public${src}`, import.meta.url)).length > 0, src);
+  const project = parseTerraform(html.match(/<code id="example">([^<]+)<\/code>/)[1]);
+  assert.deepEqual([project.nodes.size, project.cards.length, project.errors.length], [6, 3, 0]);
+  assert.deepEqual(project.links.map(({ from, to, kind }) => `${from} ${kind} ${to}`).sort(), ["aws_lambda_function.invoice access aws_s3_bucket.invoices", "aws_sqs_queue.orders traffic aws_lambda_function.invoice"]);
 });

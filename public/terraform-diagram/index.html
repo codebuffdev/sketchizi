@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Terraform to Diagram, Free and Online | Sketchizi</title>
+<meta name="description" content="Paste or import .tf files and get a cloud architecture diagram with networks, resources and traffic. Works with AWS, Azure and Google Cloud. Free, no account needed.">
+<link rel="canonical" href="https://sketchizi.pages.dev/terraform-diagram/">
+<link rel="icon" href="/favicon.ico?v=gold-s-4" sizes="any">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Sketchizi">
+<meta property="og:title" content="Terraform to Diagram, Free and Online | Sketchizi">
+<meta property="og:description" content="Paste or import .tf files and get a cloud architecture diagram with networks, resources and traffic. Works with AWS, Azure and Google Cloud. Free, no account needed.">
+<meta property="og:url" content="https://sketchizi.pages.dev/terraform-diagram/">
+<meta property="og:image" content="https://sketchizi.pages.dev/guide-images/sketchizi-share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A diagram on the Sketchizi canvas">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Terraform to Diagram, Free and Online | Sketchizi">
+<meta name="twitter:description" content="Paste or import .tf files and get a cloud architecture diagram with networks, resources and traffic. Works with AWS, Azure and Google Cloud. Free, no account needed.">
+<meta name="twitter:image" content="https://sketchizi.pages.dev/guide-images/sketchizi-share.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Terraform to cloud diagram","url":"https://sketchizi.pages.dev/terraform-diagram/","isPartOf":{"@type":"WebSite","name":"Sketchizi","url":"https://sketchizi.pages.dev/"}}</script>
+<style>
+:root{color-scheme:light dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:#0b1020;color:#eef2ff}*{box-sizing:border-box}body{margin:0;line-height:1.7}.wrap{width:min(960px,calc(100% - 40px));margin:auto}header{border-bottom:1px solid #29334a;padding:18px 0}header .wrap{display:flex;align-items:center;justify-content:space-between;gap:20px}a{color:#a5b4fc}header a{font-weight:650;text-decoration:none;color:#fff}.hero{padding:76px 0 54px}.eyebrow{color:#a5b4fc;font-size:.8rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}h1{font-size:clamp(2.4rem,6vw,4.3rem);line-height:1.08;letter-spacing:-.04em;margin:14px 0 20px}h2{font-size:1.5rem;line-height:1.25;margin:0 0 12px}h3{font-size:1.08rem;line-height:1.3;margin:0 0 6px}.lead{font-size:1.2rem;color:#cbd5e1;max-width:760px}.cta{display:inline-block;margin-top:18px;background:#818cf8;color:#10142a;padding:12px 20px;border-radius:10px;font-weight:750;text-decoration:none}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px;margin:24px 0 42px}section{background:#141c30;border:1px solid #29334a;border-radius:14px;padding:24px;margin:18px 0}section p{color:#cbd5e1;margin:0 0 12px}section p:last-child{margin-bottom:0}ul,ol{color:#cbd5e1;padding-left:1.35rem;margin:12px 0 0}li{padding-left:4px;margin:7px 0}.symbol{font-weight:700;color:#eef2ff}.example{border-left:3px solid #818cf8;padding:4px 0 4px 18px;margin:16px 0;color:#cbd5e1}.faq h3{margin-top:20px}.faq h3:first-child{margin-top:0}footer{border-top:1px solid #29334a;padding:30px 0 50px;color:#aab5c8}footer nav{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px}@media(prefers-reduced-motion:no-preference){a{transition:opacity .15s}a:hover{opacity:.8}}img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid #29334a;margin:18px 0}figcaption{color:#aab5c8;font-size:.92rem}figure{margin:0 0 30px}.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;color:#cbd5e1}th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid #29334a}th{color:#eef2ff}
+pre{overflow-x:auto;background:#0b1020;border:1px solid #29334a;border-radius:10px;padding:16px;color:#dbeafe;font-size:.9rem;line-height:1.55}:not(pre)>code{color:#dbeafe;overflow-wrap:anywhere}</style>
+</head>
+<body>
+<header><div class="wrap"><a href="/">Sketchizi</a><a href="/?editor=1">Open the editor ↗</a></div></header>
+<main class="wrap">
+<div class="hero">
+  <div class="eyebrow">Free online Terraform visualizer</div>
+  <h1>Turn Terraform into a cloud diagram</h1>
+  <p class="lead">Paste your Terraform, or import the <code>.tf</code> files, and get an architecture diagram: networks as boxes, resources as cards, and arrows that show what talks to what. It works with AWS, Azure and Google Cloud, and you can move and edit everything on the canvas.</p>
+  <a class="cta" href="/?editor=1&amp;studio=terraform">Open the Terraform studio, no account needed</a>
+</div>
+<figure><img src="/guide-images/terraform-diagram.webp" width="1400" height="782" alt="AWS architecture diagram of an online shop with a VPC, load balancer, ECS service, database, queue and Lambda function, made from Terraform"><figcaption>The example the studio opens with: a small shop on AWS.</figcaption></figure>
+<section>
+  <h2>How to make a diagram from Terraform</h2>
+  <ol>
+    <li><strong>Open the <a href="/?editor=1&amp;studio=terraform">Terraform studio</a></strong> and paste your code, or choose Import .tf files and pick all the files of a folder at once.</li>
+    <li><strong>Look at what it found.</strong> Resources and links are listed beside the text. A click on one shows where it stands in the code.</li>
+    <li><strong>Check the warnings</strong>, for example a port that is open to the whole internet.</li>
+    <li><strong>Create the diagram.</strong> It opens in a tab of its own, already laid out, or goes onto a canvas you are working on.</li>
+    <li><strong>Make it yours.</strong> Move cards, add notes and arrows, then export it as PNG or SVG.</li>
+  </ol>
+  <p style="margin-top:12px">There is nothing to install, and you do not need to run <code>terraform init</code> or <code>terraform plan</code> first.</p>
+</section>
+<section>
+  <h2>A small example</h2>
+  <p>A queue starts a function, and a role allows that function to write to a bucket:</p>
+  <pre><code id="example">resource "aws_sqs_queue" "orders" {
+  name = "orders"
+}
+
+resource "aws_lambda_function" "invoice" {
+  function_name = "invoice"
+  runtime       = "python3.13"
+  handler       = "main.handler"
+  filename      = "invoice.zip"
+  role          = aws_iam_role.invoice.arn
+}
+
+resource "aws_lambda_event_source_mapping" "orders" {
+  event_source_arn = aws_sqs_queue.orders.arn
+  function_name    = aws_lambda_function.invoice.arn
+}
+
+resource "aws_s3_bucket" "invoices" {
+  bucket = "shop-invoices"
+}
+
+resource "aws_iam_role" "invoice" {
+  name               = "invoice"
+  assume_role_policy = file("lambda-role.json")
+}
+
+resource "aws_iam_role_policy" "invoice" {
+  role = aws_iam_role.invoice.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = "s3:PutObject"
+      Resource = "${aws_s3_bucket.invoices.arn}/*"
+    }]
+  })
+}</code></pre>
+  <p>The code has six resources, but the diagram has three cards: the queue, the function and the bucket. The event source mapping becomes a solid arrow from the queue to the function. The role and its policy become a dashed arrow from the function to the bucket.</p>
+</section>
+<section>
+  <h2>How to read the diagram</h2>
+  <ul>
+    <li><strong>A box with a network name</strong> is a VPC or virtual network, with its address range and subnets. Resources outside of every network stand in a box of their own.</li>
+    <li><strong>A card</strong> is a resource you would talk about, such as a load balancer, a function or a database, with facts like its size or engine.</li>
+    <li><strong>A solid arrow</strong> shows where requests, data or messages go.</li>
+    <li><strong>A dashed arrow</strong> means the resource is allowed to use the other one, or relies on it for something like a key or a secret.</li>
+    <li><strong>Left to right</strong> is the way in: DNS, edge, entry, compute, then data and messaging.</li>
+  </ul>
+  <p style="margin-top:12px">Listeners, target groups, roles, policies and route tables get no card. They would hide the picture, so they become arrows and details instead. The studio still lists them.</p>
+</section>
+<section>
+  <h2>Where the arrows come from</h2>
+  <ul>
+    <li><strong>References</strong> between resources, also through locals and through helpers such as a target group.</li>
+    <li><strong>Security groups on AWS.</strong> If the database only lets the application's group in, there is an arrow from the application to the database.</li>
+    <li><strong>IAM policies</strong> that name another resource of the project.</li>
+  </ul>
+</section>
+<figure><img src="/guide-images/terraform-diagram-walkthrough.webp" width="1400" height="782" loading="lazy" alt="The ECS service and the resources it uses lit up, with a few sentences that explain them"><figcaption>One step of the walkthrough.</figcaption></figure>
+<section>
+  <h2>Let it explain the architecture</h2>
+  <p>Press <strong>Walk me through it</strong> above the diagram. It lights up one resource at a time and says in plain sentences what it is for and what it passes on. That helps when you take over a project, or explain one to somebody who does not read Terraform.</p>
+</section>
+<section>
+  <h2>What the studio checks</h2>
+  <ul>
+    <li>SSH, Remote Desktop or database ports that are open to the whole internet</li>
+    <li>Passwords and keys written in the code</li>
+    <li>AWS databases without encryption or with a public address</li>
+    <li>S3 buckets with a public ACL</li>
+    <li>AWS policies that allow everything on everything</li>
+    <li>Resources that are declared twice, and references to something that is not in the text</li>
+  </ul>
+  <p style="margin-top:12px">These are quick hints from the text. They do not replace a security scanner.</p>
+</section>
+<section class="faq">
+  <h2>Questions</h2>
+  <h3>Is it free?</h3>
+  <p>Yes. You can paste Terraform, create the diagram and export it without an account. Signing in is only needed to save drawings to the cloud.</p>
+  <h3>Does my code leave my computer?</h3>
+  <p>The Terraform is read in your browser, not on a server, and your cloud account is never contacted. If you sign in and save the diagram to the cloud, the drawing is stored there.</p>
+  <h3>Does it read the state file or a plan?</h3>
+  <p>No, only the code. State files often hold passwords, so they are not imported, and neither are <code>.tfvars</code> files. Values that Terraform works out when it runs are missing from the diagram.</p>
+  <h3>Does it work with modules?</h3>
+  <p>Yes. Well-known modules, such as the AWS VPC module, are drawn as what they build. Your own modules are drawn as one card each, because their code stands in another folder. You can open that folder in the studio as well.</p>
+  <h3>Does it work with OpenTofu?</h3>
+  <p>Yes. The language is the same, and <code>.tofu</code> files can be imported too.</p>
+  <h3>Does the diagram change when I edit the code?</h3>
+  <p>Not by itself. Create it again after a change.</p>
+</section>
+<section>
+  <h2>More diagrams from files you already have</h2>
+  <p>Sketchizi also draws a <a href="/docker-compose-visualizer/">Docker Compose file</a>, a <a href="/kubernetes-visualizer/">Kubernetes manifest</a> and a <a href="/sql-to-er-diagram/">SQL schema</a>. To draw a cloud setup by hand, see <a href="/architecture-diagrams/">architecture diagrams</a>.</p>
+  <a class="cta" href="/?editor=1&amp;studio=terraform">Turn your Terraform into a diagram</a>
+</section>
+</main>
+<footer><div class="wrap">© Sketchizi · Online diagramming workspace<nav><a href="/">Home</a><a href="/online-whiteboard/">Online whiteboard</a><a href="/excalidraw-alternative/">Excalidraw alternative</a><a href="/flowchart-maker/">Flowchart maker</a><a href="/uml-diagram-maker/">UML diagram maker</a><a href="/architecture-diagrams/">Architecture diagrams</a><a href="/kubernetes-visualizer/">Kubernetes visualizer</a><a href="/docker-compose-visualizer/">Docker Compose visualizer</a><a href="/resources/">Diagramming guides</a><a href="/sql-to-er-diagram/">SQL to ER diagram</a><a href="/terraform-diagram/">Terraform to diagram</a></nav></div></footer>
+</body>
+</html>
