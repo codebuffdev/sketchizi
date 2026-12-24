@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { setDashboardOpen } from "./dashboardOpenState.js";
 import { createPortal } from "react-dom";
 import { readWorkspaceCache, workspaceClient, writeWorkspaceCache } from "./workspaceClient.js";
@@ -6,88 +6,68 @@ import { cleanProjectName, describeProjectLoadError, isProjectNameTaken, project
 import { isStaleStorageError } from "./diagramOwnership.js";
 import { useStorageTarget } from "../../services/storage/useStorageTarget.js";
 import { getCustomBackendConfig } from "../../services/storage/storageTargets.js";
+import { closeOnEscape } from "../hud/popoverEscape.js";
 import { findDuplicateDiagramName, readDiagramRows } from "./diagramNames.js";
 import {
-  appendChapter, buildChapterLayout, formatChapterLabel, getChapterChanges, readChapterLayout, removeChapter,
+  appendChapter, buildChapterLayout, getChapterChanges, readChapterLayout, removeChapter, reorderChapters,
   resolveChapterSequence, suggestNextChapterName, writeChapterLayout,
 } from "./chapterSequence.js";
-import { computeDocumentBytes, downloadFilename, formatBytes, getDiagramBytes, loadFullDocument, readSizeCache, sumBytes, triggerJsonDownload, writeSizeCache } from "./diagramSize.js";
-import { diagramLimitMessage, isAtDiagramLimit } from "./diagramLimit.js";
+import { downloadFilename, formatBytes, getDiagramBytes, loadFullDocument, readSizeCache, sumBytes, triggerJsonDownload } from "./diagramSize.js";
+import { diagramLimitMessage, isAtDiagramLimit, resolveDiagramLimit } from "./diagramLimit.js";
 import {
-  buildChapterExport, buildProjectBundle, countNodes, formatRelativeTime, latestActivity, projectBundleFilename, searchWorkspace, sidecarPortLabel,
+  buildChapterExport, buildProjectBundle, formatRelativeTime, latestActivity, projectBundleFilename, searchWorkspace, sidecarPortLabel,
 } from "./workspaceExport.js";
-import { readMarkdownText } from "./cloudTabMode.js";
-import { markdownPreviewRows, markdownWordsLabel } from "./markdownChapterPreview.js";
+import { MARKDOWN_TAB_MODE, withTabModeExtension } from "./cloudTabMode.js";
+import { markdownPreviewRows } from "./markdownChapterPreview.js";
+import { createMarkdownDoc } from "../markdown/markdownDocModel.js";
+import { CLUSTER_COLORS, SEMANTIC_TYPES } from "../thinking/thinkingModel.js";
+import { FILE_KIND_LABELS, fileKind, thinkingPreview, useFilePreview } from "./filePreview.js";
+import { FILE_SORTS, defaultProjectId, filesLabel, isFileSort, lastUsedAt, recentFiles, searchProjects, sortFiles } from "./dashboardModel.js";
+import WorkspaceModeIcon from "./WorkspaceModeIcon.jsx";
 import "./postgres-workspace-dashboard.css";
 
 const VIEW_KEY = "sketchizi.pgWorkspace.view.v1";
+const SORT_KEY = "sketchizi.pgWorkspace.sort.v1";
 const SIDEBAR_WIDTH_KEY = "sketchizi.pgWorkspace.sidebarWidth.v1";
 const SIDEBAR_OPEN_KEY = "sketchizi.pgWorkspace.sidebarOpen.v1";
-export const SIDEBAR_MIN = 210;
+export const SIDEBAR_MIN = 190;
 export const SIDEBAR_MAX = 420;
-export const SIDEBAR_DEFAULT = 260;
+export const SIDEBAR_DEFAULT = 232;
 export const clampSidebarWidth = (value) => {
   const n = Number(value);
   return Number.isFinite(n) ? Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, Math.round(n))) : SIDEBAR_DEFAULT;
 };
 const readStored = (key) => { try { return globalThis.localStorage?.getItem(key); } catch { return null; } };
 const writeStored = (key, value) => { try { globalThis.localStorage?.setItem(key, String(value)); } catch { /* preference only */ } };
-// The telemetry bar is relative to a 10 MB reference volume, so it moves visibly for typical boards.
-const VOLUME_REFERENCE_BYTES = 10 * 1024 * 1024;
 const BLANK_DOCUMENT = { elements: [], appState: {}, files: {}, metadata: {}, extensions: {} };
+const HOME = "";
 
-const icon = (path, size = 14) => <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{path}</svg>;
-const PencilIcon = () => icon(<><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></>);
-const DownloadIcon = ({ size = 14 } = {}) => icon(<><path d="M12 4v11" /><path d="m7 11 5 5 5-5" /><path d="M5 20h14" /></>, size);
-const CopyIcon = () => icon(<><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></>);
-const TrashIcon = () => icon(<><path d="M3 6h18" /><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /></>);
-const CheckIcon = () => icon(<path d="m5 12 5 5 9-10" />, 13);
-const PlusIcon = () => icon(<><path d="M12 5v14" /><path d="M5 12h14" /></>, 15);
-const SearchIcon = () => icon(<><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>, 15);
-const DatabaseIcon = () => icon(<><ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5" /><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" /></>, 16);
+const GLYPHS = {
+  back: "m14 6-6 6 6 6",
+  search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM20 20l-4-4",
+  plus: "M12 5v14M5 12h14",
+  home: "M4 11 12 4l8 7v9h-5v-6H9v6H4z",
+  folder: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+  move: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 13h6m-2.5-2.500L15 13l-2.5 2.5",
+  grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  list: "M4 6h16M4 12h16M4 18h16",
+  rename: "m4 20 1-4L16.5 4.500l3 3L8 19z",
+  copy: "M9 9h11v11H9zM5 15V4h11",
+  download: "M12 4v11m-5-4 5 5 5-5M5 20h14",
+  trash: "M4 6h16M9 6V4h6v2M6 6l1 14h10l1-14",
+  down: "m7 10 5 5 5-5",
+  check: "m5 12 5 5 9-10",
+};
+const Glyph = ({ name, size = 17 }) => <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={GLYPHS[name]} /></svg>;
+const DotsIcon = () => <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="19" cy="12" r="1.5" /></svg>;
+const titleOf = (chapter) => chapter.name || chapter.title || "Untitled";
 
-/** Cache of full documents (thumbnails, node counts, exact sizes), keyed by chapter id + revision stamp. */
-const documentCache = new Map();
-const pending = [];
-let running = 0;
-const MAX_PARALLEL_PREVIEWS = 3;
-const cacheKey = (chapter) => `${chapter.id}:${chapter.updatedAt || ""}`;
-function pumpPreviewQueue() {
-  while (running < MAX_PARALLEL_PREVIEWS && pending.length) {
-    const job = pending.shift();
-    running += 1;
-    job().finally(() => { running -= 1; pumpPreviewQueue(); });
-  }
-}
-function useChapterDocument(chapter, enabled) {
-  const key = cacheKey(chapter);
-  const [doc, setDoc] = useState(() => documentCache.get(key) || null);
-  useEffect(() => {
-    if (documentCache.has(key)) { setDoc(documentCache.get(key)); return undefined; }
-    if (!enabled) return undefined;
-    let cancelled = false;
-    pending.push(async () => {
-      try {
-        const { document } = await loadFullDocument(chapter, workspaceClient.getDiagram);
-        documentCache.set(key, document);
-        const bytes = computeDocumentBytes(document);
-        if (bytes !== null) writeSizeCache({ [chapter.id]: bytes });
-        if (!cancelled) setDoc(document);
-      } catch { /* thumbnails are optional */ }
-    });
-    pumpPreviewQueue();
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, enabled]);
-  return doc;
-}
-
-/** A Markdown chapter: the top of the page in miniature (its text lives in the document extensions, not as shapes). */
+/** A Markdown page: the top of the page in miniature (its text lives in the document extensions, not as shapes). */
 function MiniPage({ text }) {
   const rows = markdownPreviewRows(text);
   if (!rows.length) return <div className="pgw-thumb-empty" aria-hidden="true">Empty page</div>;
   return (
-    <div className="pgw-thumb-page" aria-hidden="true">
+    <div className="pgw-page" aria-hidden="true">
       {rows.map((row, index) => {
         if (row.kind === "divider") return <hr key={index} />;
         if (row.kind === "table") return <div key={index} className="pgw-page-table"><span>{row.text}</span></div>;
@@ -107,32 +87,147 @@ function MiniPage({ text }) {
   );
 }
 
-function MiniCanvas({ document }) {
-  const elements = (Array.isArray(document?.elements) ? document.elements : []).filter((el) => el && !el.isDeleted).slice(0, 160);
-  if (!elements.length) return <div className="pgw-thumb-empty" aria-hidden="true">{document ? "Empty canvas" : ""}</div>;
-  const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
-  const box = elements.reduce((b, el) => ({
-    x0: Math.min(b.x0, num(el.x)), y0: Math.min(b.y0, num(el.y)),
-    x1: Math.max(b.x1, num(el.x) + Math.max(1, Math.abs(num(el.width, 1)))), y1: Math.max(b.y1, num(el.y) + Math.max(1, Math.abs(num(el.height, 1)))),
-  }), { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity });
-  const pad = Math.max(16, Math.max(box.x1 - box.x0, box.y1 - box.y0) * 0.08);
-  const viewBox = `${box.x0 - pad} ${box.y0 - pad} ${box.x1 - box.x0 + pad * 2} ${box.y1 - box.y0 + pad * 2}`;
+const boardColor = (item, group) => (group ? CLUSTER_COLORS[item?.color] : item?.color || SEMANTIC_TYPES[item?.type]?.color);
+/** A thinking board: its cards and groups as boxes. */
+function MiniBoard({ board }) {
+  const preview = thinkingPreview(board, boardColor);
+  if (!preview) return <span className="pgw-thumb-note">Empty</span>;
+  const pad = Math.max(preview.width, preview.height) * 0.06;
   return (
-    <svg className="pgw-thumb-svg" viewBox={viewBox} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-      {elements.map((el, index) => {
-        const x = num(el.x); const y = num(el.y); const w = Math.max(1, Math.abs(num(el.width, 1))); const h = Math.max(1, Math.abs(num(el.height, 1)));
-        const key = el.id || index;
-        const common = { stroke: "#8fa3bd", strokeWidth: 1.4, fill: "none", vectorEffect: "non-scaling-stroke", opacity: 0.85 };
-        if (el.type === "ellipse") return <ellipse key={key} {...common} cx={x + w / 2} cy={y + h / 2} rx={w / 2} ry={h / 2} />;
-        if (el.type === "diamond") return <polygon key={key} {...common} points={`${x + w / 2},${y} ${x + w},${y + h / 2} ${x + w / 2},${y + h} ${x},${y + h / 2}`} />;
-        if ((el.type === "arrow" || el.type === "line" || el.type === "freedraw") && Array.isArray(el.points) && el.points.length) {
-          return <polyline key={key} {...common} stroke="#64748b" points={el.points.map((p) => `${x + num(p[0])},${y + num(p[1])}`).join(" ")} strokeLinecap="round" strokeLinejoin="round" />;
-        }
-        if (el.type === "text") return <rect key={key} {...common} stroke="#475569" y={y + h * 0.35} height={Math.max(2, h * 0.3)} rx="2" />;
-        return <rect key={key} {...common} x={x} y={y} width={w} height={h} rx={el.roundness ? 6 : 0} />;
-      })}
+    <svg className="pgw-thumb-svg" viewBox={`${preview.x - pad} ${preview.y - pad} ${preview.width + pad * 2} ${preview.height + pad * 2}`} aria-hidden="true">
+      {preview.boxes.map((box, index) => (
+        <g key={index}>
+          <rect x={box.x} y={box.y} width={box.width} height={box.height} rx="12" fill={box.color} fillOpacity={box.group ? 0.07 : 0.16} stroke={box.color} strokeWidth="2" strokeDasharray={box.group ? "8 6" : undefined} />
+          {box.title && <text x={box.x + 16} y={box.y + 34} fontSize="18" fill="currentColor">{box.title}</text>}
+        </g>
+      ))}
     </svg>
   );
+}
+
+/** What is inside a file, drawn once its card scrolls into view. */
+function FilePicture({ file, dark }) {
+  const ref = useRef(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    if (seen || !ref.current) return undefined;
+    if (typeof IntersectionObserver !== "function") { setSeen(true); return undefined; }
+    const observer = new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) setSeen(true); }, { rootMargin: "200px" });
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [seen]);
+  // A list read from this device has no documents; the fresh one brings them along, so do not fetch them twice.
+  const preview = useFilePreview(file, { dark, wanted: seen && !file.fromCache });
+  let picture = null;
+  if (preview?.failed) picture = <span className="pgw-thumb-note">No preview</span>;
+  else if (preview?.text !== null && preview?.text !== undefined) picture = <MiniPage text={preview.text} />;
+  else if (preview?.kind === "thinking") picture = <MiniBoard board={preview.board} />;
+  else if (preview) picture = preview.url ? <img className="pgw-thumb-img" src={preview.url} alt="" draggable={false} /> : <span className="pgw-thumb-note">Empty</span>;
+  return <span ref={ref} className={`pgw-picture${preview ? "" : " is-loading"}`}>{picture}</span>;
+}
+
+/** A project's cover: the files edited last, or a note when there is nothing to show. */
+function ProjectCover({ files, dark, note }) {
+  const shown = files.length >= 3 ? files.slice(0, 3) : files.slice(0, 1);
+  if (!shown.length) return <span className="pgw-thumb-note">{note}</span>;
+  return <span className={`pgw-cover${shown.length === 1 ? " is-single" : ""}`}>{shown.map((file) => <FilePicture key={file.id} file={file} dark={dark} />)}</span>;
+}
+
+/** A small menu under the button that opened it. Arrow keys move, Escape or a click elsewhere closes. */
+function Menu({ anchor, label, onClose, children }) {
+  const ref = useRef(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  const [place, setPlace] = useState(null);
+  useLayoutEffect(() => {
+    const box = anchor.getBoundingClientRect(); const own = ref.current;
+    const left = Math.max(8, Math.min(box.right - own.offsetWidth, window.innerWidth - own.offsetWidth - 8));
+    const below = box.bottom + 5;
+    const top = below + own.offsetHeight <= window.innerHeight - 8 ? below : Math.max(8, box.top - own.offsetHeight - 5);
+    setPlace({ left, top });
+  }, [anchor, label]);
+  useEffect(() => {
+    if (place) ref.current?.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
+  }, [Boolean(place), label]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const release = closeOnEscape(() => { closeRef.current(); anchor.focus?.(); });
+    const onDown = (event) => { if (!ref.current?.contains(event.target) && !anchor.contains(event.target)) closeRef.current(); };
+    const close = () => closeRef.current();
+    document.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("resize", close);
+    return () => { release(); document.removeEventListener("pointerdown", onDown, true); window.removeEventListener("resize", close); };
+  }, [anchor]);
+  const onKeyDown = (event) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    if (event.target instanceof HTMLSelectElement) return;
+    event.preventDefault();
+    const items = [...ref.current.querySelectorAll("button:not(:disabled)")];
+    items[(items.indexOf(document.activeElement) + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+  };
+  return <div ref={ref} className="pgw-menu" role="menu" aria-label={label} style={place || { visibility: "hidden", left: 0, top: 0 }} onKeyDown={onKeyDown}>{children}</div>;
+}
+const MenuItem = ({ glyph, children, danger = false, checked, disabled = false, onClick }) => (
+  <button type="button" role={checked === undefined ? "menuitem" : "menuitemradio"} aria-checked={checked} className={`pgw-menu-item${danger ? " is-danger" : ""}`} disabled={disabled} onClick={onClick}>
+    {glyph}<span>{children}</span>{checked && <Glyph name="check" size={15} />}
+  </button>
+);
+
+function Modal({ title, titleId, role = "dialog", busy, onClose, children }) {
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
+  useEffect(() => closeOnEscape(() => { if (!busyRef.current) closeRef.current(); }), []);
+  return (
+    <div className="pgw-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
+      <div className="pgw-modal" role={role} aria-modal="true" aria-labelledby={titleId}><h2 id={titleId}>{title}</h2>{children}</div>
+    </div>
+  );
+}
+
+/** One file, as a card or as a row of the list. */
+function FileItem({ chapter, owner, list, dark, isCurrent, time, menuOpen, renaming, drag, onOpen, onStartRename, onCommitRename, onCancelRename, onMenu }) {
+  const name = titleOf(chapter);
+  const kind = fileKind(chapter.document) || "canvas";
+  const bytes = getDiagramBytes(chapter, readSizeCache());
+  const when = isCurrent ? <span className="pgw-now">Open now</span> : formatRelativeTime(time);
+  const thumb = <button type="button" className="pgw-thumb" aria-label={`Open ${name}`} aria-current={isCurrent || undefined}><FilePicture file={chapter} dark={dark} /></button>;
+  const nameNode = renaming
+    ? <InlineName value={name} label="File name" onCommit={onCommitRename} onCancel={onCancelRename} />
+    : <b className="pgw-name" title={name} onDoubleClick={onStartRename}>{name}</b>;
+  const more = <button type="button" className={`pgw-icon pgw-more${menuOpen ? " is-open" : ""}`} aria-haspopup="menu" aria-expanded={menuOpen} aria-label={`Options for ${name}`} title="Options" onClick={(event) => { event.stopPropagation(); onMenu(event.currentTarget); }}><DotsIcon /></button>;
+  // One handler for the whole card: the picture is the button keyboards and screen readers use, and its click bubbles here.
+  const shell = { "data-chapter-id": chapter.id, onClick: renaming ? undefined : onOpen, ...(renaming ? {} : drag) };
+  if (list) {
+    return (
+      <div {...shell} className={`pgw-row${drag?.className || ""}`}>
+        {thumb}{nameNode}<span>{FILE_KIND_LABELS[kind]}</span><span>{when}</span><span>{Number.isFinite(bytes) ? formatBytes(bytes) : "—"}</span>{more}
+      </div>
+    );
+  }
+  return (
+    <article {...shell} className={`pgw-card${drag?.className || ""}`}>
+      {thumb}
+      <div className="pgw-card-foot">
+        <span className="pgw-kind" title={FILE_KIND_LABELS[kind]}><WorkspaceModeIcon mode={kind} /></span>
+        <div className="pgw-card-text">{nameNode}<small>{when}{owner && <> · {owner.name}</>}</small></div>
+        {!renaming && more}
+      </div>
+    </article>
+  );
+}
+
+const WIDE = "(min-width: 1300px)";
+function useRecentCount() {
+  const [count, setCount] = useState(() => (window.matchMedia?.(WIDE).matches ? 5 : 4));
+  useEffect(() => {
+    const query = window.matchMedia?.(WIDE);
+    if (!query) return undefined;
+    const onChange = () => setCount(query.matches ? 5 : 4);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+  return count;
 }
 
 function InlineName({ value, label, onCommit, onCancel }) {
@@ -162,85 +257,33 @@ function InlineName({ value, label, onCommit, onCancel }) {
   );
 }
 
-function ChapterItem({ chapter, owner, variant, showOwner, isCurrent, renaming, confirming, busy, downloading, onOpen, onStartRename, onCommitRename, onCancelRename, onDownload, onDuplicate, onAskDelete, onCancelDelete, onConfirmDelete }) {
-  const doc = useChapterDocument(chapter, !chapter.fromCache); // the fresh list brings its documents along, so do not fetch them twice
-  const bytes = getDiagramBytes(chapter, readSizeCache()) ?? computeDocumentBytes(doc);
-  const markdownText = doc ? readMarkdownText(doc) : null; // null for a canvas chapter
-  const nodes = doc ? countNodes(doc) : null;
-  const name = chapter.name || chapter.title || "Untitled";
-  const label = formatChapterLabel(chapter.chapterNumber);
-  const stop = (fn) => (event) => { event.stopPropagation(); fn(); };
-  const actions = (
-    <span className="pgw-actions">
-      <button type="button" disabled={busy || renaming} onClick={stop(onStartRename)} aria-label={`Rename chapter ${name}`} title="Rename chapter"><PencilIcon /></button>
-      <button type="button" disabled={busy || downloading} onClick={stop(onDownload)} aria-label={`Download chapter ${name}`} title="Download chapter (.sketchizi.json)"><DownloadIcon /></button>
-      <button type="button" disabled={busy} onClick={stop(onDuplicate)} aria-label={`Duplicate chapter ${name}`} title="Duplicate chapter"><CopyIcon /></button>
-      <button type="button" className="is-danger" disabled={busy} onClick={stop(onAskDelete)} aria-label={`Delete chapter ${name}`} title="Delete chapter"><TrashIcon /></button>
-    </span>
-  );
-  const nameNode = renaming
-    ? <InlineName value={name} label="Chapter name" onCommit={onCommitRename} onCancel={onCancelRename} />
-    : <b className="pgw-chapter-name" title={name} onDoubleClick={(event) => { event.stopPropagation(); if (!busy) onStartRename(); }}>{name}</b>;
-  const meta = `${Number.isFinite(bytes) ? formatBytes(bytes) : "— KB"} · ${markdownText !== null ? markdownWordsLabel(markdownText) : nodes === null ? "— nodes" : `${nodes} node${nodes === 1 ? "" : "s"}`}`;
-  const onKeyDown = (event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onOpen(); } };
-  const confirmBar = confirming && (
-    <div className="pgw-confirm" role="alertdialog" aria-label={`Delete ${label}?`} onClick={(event) => event.stopPropagation()}>
-      <span>Delete {label}? Later chapters are renumbered.</span>
-      <button type="button" onClick={onCancelDelete} disabled={busy}>Cancel</button>
-      <button type="button" className="is-danger" onClick={onConfirmDelete} disabled={busy}>{busy ? "Deleting…" : "Delete"}</button>
-    </div>
-  );
-
-  if (variant === "list") {
-    return (
-      <div className={`pgw-row${isCurrent ? " is-current" : ""}`} role="button" tabIndex={0} onClick={onOpen} onKeyDown={onKeyDown} data-chapter-id={chapter.id}>
-        <span className="pgw-badge">{label}</span>
-        <span className="pgw-row-title">{nameNode}{showOwner && <small>{owner.name}</small>}</span>
-        {isCurrent && <span className="pgw-current-tag">Current</span>}
-        <span className="pgw-mono pgw-row-meta">{meta}</span>
-        <span className="pgw-sync" title="Synced"><CheckIcon /></span>
-        {actions}
-        {confirmBar}
-      </div>
-    );
-  }
-  return (
-    <article className={`pgw-card${isCurrent ? " is-current" : ""}`} role="button" tabIndex={0} onClick={onOpen} onKeyDown={onKeyDown} data-chapter-id={chapter.id}>
-      <div className="pgw-thumb">
-        {markdownText !== null ? <MiniPage text={markdownText} /> : <MiniCanvas document={doc} />}
-        <span className="pgw-badge pgw-thumb-badge">{label}</span>
-        <span className={`pgw-open-pill${isCurrent ? " is-active" : ""}`}>{isCurrent ? "Active" : "Open"}</span>
-      </div>
-      <div className="pgw-card-body">
-        <div className="pgw-card-title">{nameNode}{!renaming && <button type="button" className="pgw-mini-icon" disabled={busy} onClick={stop(onStartRename)} aria-label={`Rename chapter ${name}`} title="Rename chapter"><PencilIcon /></button>}</div>
-        {showOwner && <small className="pgw-owner">{owner.name}</small>}
-        <div className="pgw-card-foot"><span className="pgw-mono">{meta}</span><span className="pgw-sync" title="Synced"><CheckIcon /></span>{actions}</div>
-      </div>
-      {confirmBar}
-    </article>
-  );
-}
-
 /** One request per project, but only a few at a time: each reply can carry every image in the project. */
 const MAX_PARALLEL_PROJECTS = 3;
 
 /**
- * Full-screen Dashboard: the single place to browse projects and chapters, for Custom Postgres (dev) and Cloud storage alike.
- * Opened from the header's DB Files popover ("Dashboard ↗"); chapters open back into the canvas through `onOpenChapter`.
+ * Full-screen Dashboard: the single place to browse projects and their files, for Custom Postgres (dev) and Cloud storage alike.
+ * Home shows the files used last and every project; a project shows its files. Files open back into the editor through
+ * `onOpenChapter` ("chapter" is the name the code and the saved order use for a project's file).
  */
-export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapter, activeProjectId = "", activeChapterId = "" }) {
+export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapter, activeProjectId = "", activeChapterId = "", isDark = false }) {
   const { epoch: storageEpoch, mode: storageMode } = useStorageTarget();
   const isPostgres = storageMode === "custom_postgres";
   const portLabel = sidecarPortLabel(getCustomBackendConfig().url);
   const [projects, setProjects] = useState([]);
   const [chaptersByProject, setChaptersByProject] = useState({});
-  const [activeId, setActiveId] = useState("");
+  const [activeId, setActiveId] = useState(HOME); // the project on screen, or HOME
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [limits, setLimits] = useState({ admin: false });
   const [query, setQuery] = useState("");
-  const [view, setView] = useState(() => { try { return globalThis.localStorage?.getItem(VIEW_KEY) === "list" ? "list" : "grid"; } catch { return "grid"; } });
+  const [view, setView] = useState(() => (readStored(VIEW_KEY) === "list" ? "list" : "grid"));
+  const [sort, setSort] = useState(() => (isFileSort(readStored(SORT_KEY)) ? readStored(SORT_KEY) : "mine"));
+  const [menu, setMenu] = useState(null); // { kind, anchor, project, chapter }
+  const [newFileIn, setNewFileIn] = useState("");
+  const [dragging, setDragging] = useState(null); // { project, chapter }
+  const [dropOn, setDropOn] = useState("");
+  const recentCount = useRecentCount();
   const [sidebarOpen, setSidebarOpen] = useState(() => readStored(SIDEBAR_OPEN_KEY) !== "false");
   const [sidebarWidth, setSidebarWidth] = useState(() => clampSidebarWidth(readStored(SIDEBAR_WIDTH_KEY) ?? SIDEBAR_DEFAULT));
   const [resizing, setResizing] = useState(false);
@@ -250,7 +293,7 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
   const [projectForm, setProjectForm] = useState(false);
   const [slugDraft, setSlugDraft] = useState("");
   const [descDraft, setDescDraft] = useState("");
-  // Which project name is being edited, and where the field is shown: { id, place: "header" | "sidebar" } or null.
+  // Which project name is being edited, and where the field is shown: { id, place: "header" | "sidebar" | "card" } or null.
   const [renamingProject, setRenamingProjectState] = useState(null);
   const renamingProjectRef = useRef(null);
   const setRenamingProject = useCallback((next) => { renamingProjectRef.current = next; setRenamingProjectState(next); }, []);
@@ -259,7 +302,7 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
   const [retryingId, setRetryingId] = useState("");
   const [renamingChapter, setRenamingChapter] = useState("");
   const renamingChapterRef = useRef("");
-  const [confirmId, setConfirmId] = useState("");
+  const [confirmFile, setConfirmFile] = useState(null); // { project, chapter }
   const [downloadingId, setDownloadingId] = useState("");
   const [exportProgress, setExportProgress] = useState("");
   const [toast, setToast] = useState("");
@@ -287,7 +330,15 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
   useEffect(() => {
     if (!open) return undefined;
     let cancelled = false;
-    setLoading(true); setError(""); setProjects([]); setChaptersByProject({}); setLoadErrors({});
+    // What this device saw last is on screen at once; the server's list replaces it.
+    const cached = readWorkspaceCache();
+    const seed = (rows) => {
+      const seeded = {};
+      for (const row of rows) if (Array.isArray(cached.chapters[row.id])) seeded[row.id] = resolveChapterSequence(cached.chapters[row.id], readChapterLayout(row.id)).map((chapter) => ({ ...chapter, fromCache: true }));
+      return seeded;
+    };
+    const known = cached.projects.filter((row) => row?.id);
+    setLoading(!known.length); setError(""); setProjects(known); setChaptersByProject(seed(known)); setLoadErrors({}); setActiveId(HOME);
     (async () => {
       try {
         const result = await workspaceClient.listProjects();
@@ -295,14 +346,10 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
         if (cancelled) return;
         writeWorkspaceCache({ projects: rows });
         setProjects(rows);
-        setActiveId((current) => rows.find((p) => p.id === activeProjectId)?.id || rows.find((p) => p.id === current)?.id || rows[0]?.id || "");
+        setActiveId((current) => (rows.some((p) => p.id === current) ? current : HOME));
         setLoading(false);
         workspaceClient.getLimits().then((value) => { if (!cancelled) setLimits(value || {}); }).catch(() => {});
-        // The last known list is shown while (or if) the real one cannot be loaded.
-        const cached = readWorkspaceCache().chapters;
-        const seeded = {};
-        for (const row of rows) if (Array.isArray(cached[row.id])) seeded[row.id] = resolveChapterSequence(cached[row.id], readChapterLayout(row.id)).map((chapter) => ({ ...chapter, fromCache: true }));
-        setChaptersByProject(seeded);
+        setChaptersByProject(seed(rows));
         // The project on screen first, then the rest.
         const firstId = rows.find((p) => p.id === activeProjectId)?.id || rows[0]?.id;
         const ordered = [...rows].sort((a, b) => Number(b.id === firstId) - Number(a.id === firstId));
@@ -330,7 +377,7 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
   }, [open, storageEpoch]);
 
   useEffect(() => {
-    if (!open) { setQuery(""); setProjectForm(false); setRenamingProject(null); setRenamingChapter(""); renamingChapterRef.current = ""; setConfirmId(""); setConfirmProjectId(""); }
+    if (!open) { setQuery(""); setProjectForm(false); setRenamingProject(null); setRenamingChapter(""); renamingChapterRef.current = ""; setConfirmFile(null); setConfirmProjectId(""); setMenu(null); setDragging(null); }
   }, [open, setRenamingProject]);
 
   // Tell the canvas the dashboard is covering it so the floating primary dock unmounts.
@@ -392,7 +439,7 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
   };
   const resetSidebarWidth = () => { setSidebarWidth(SIDEBAR_DEFAULT); writeStored(SIDEBAR_WIDTH_KEY, SIDEBAR_DEFAULT); };
 
-  // Escape: confirmation → search → close. Inline inputs handle (and swallow) their own Escape first.
+  // Escape: search → close. Menus, dialogs and name fields handle (and swallow) their own Escape first.
   useEffect(() => {
     if (!open) return undefined;
     const onKeyDown = (event) => {
@@ -400,38 +447,36 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
       // This listener runs before the name field's own handler, so leave its Escape alone: it cancels the rename.
       if (event.target instanceof Element && event.target.closest(".pgw-inline-edit")) return;
       event.preventDefault(); event.stopPropagation();
-      if (confirmProjectId) { setConfirmProjectId(""); return; }
-      if (confirmId) { setConfirmId(""); return; }
-      if (projectForm) { setProjectForm(false); return; }
       if (queryRef.current) { setQuery(""); return; }
       onClose?.();
     };
     document.addEventListener("keydown", onKeyDown, true);
     return () => document.removeEventListener("keydown", onKeyDown, true);
-  }, [open, onClose, confirmId, confirmProjectId, projectForm]);
+  }, [open, onClose]);
 
   const active = projects.find((p) => p.id === activeId) || null;
   const chapters = chaptersByProject[activeId] || [];
   const searching = query.trim().length > 0;
   const hits = useMemo(() => searchWorkspace(projects, chaptersByProject, query), [projects, chaptersByProject, query]);
-  const visible = searching ? hits : chapters.map((chapter) => ({ project: active, chapter }));
   const sizeCache = readSizeCache();
   const bytesOf = (chapter) => getDiagramBytes(chapter, sizeCache);
-  const projectBytes = sumBytes(chapters.map(bytesOf));
-  const allChapters = Object.values(chaptersByProject).flat();
+  const visible = sortFiles(chapters, sort, bytesOf);
+  const recent = useMemo(() => recentFiles(projects, chaptersByProject, recentCount), [projects, chaptersByProject, recentCount]);
+  const projectHits = useMemo(() => searchProjects(projects, query), [projects, query]);
+  const allChapters = projects.flatMap((project) => chaptersByProject[project.id] || []);
   const totalBytes = sumBytes(allChapters.map(bytesOf));
-  const volumePct = Math.max(3, Math.min(100, ((totalBytes || 0) / VOLUME_REFERENCE_BYTES) * 100));
-  const lastSync = latestActivity(chapters);
   const confirmProject = projects.find((p) => p.id === confirmProjectId) || null;
   const activeLoadError = active ? loadErrors[active.id] : "";
   const activeListed = Array.isArray(chaptersByProject[activeId]);
   const failedProjects = projects.filter((p) => loadErrors[p.id]);
-  const startProjectRename = (project, place) => { setActiveId(project.id); setQuery(""); setRenamingProject({ id: project.id, place }); };
-  const activeChapterLabel = (() => {
-    const found = allChapters.find((chapter) => chapter.id === activeChapterId);
-    return found ? formatChapterLabel(found.chapterNumber) : "";
-  })();
-  const countFor = (project) => (Array.isArray(chaptersByProject[project.id]) ? chaptersByProject[project.id].length : (Number.isFinite(project.diagramCount) ? project.diagramCount : "·"));
+  const countFor = (project) => (Array.isArray(chaptersByProject[project.id]) ? chaptersByProject[project.id].length : (Number.isFinite(project.diagramCount) ? project.diagramCount : null));
+  const changedAt = (project) => latestActivity([project, ...(chaptersByProject[project.id] || [])]);
+  const limit = resolveDiagramLimit(limits);
+  const usage = `${limits.diagramLimit !== undefined && Number.isFinite(limit) ? `${limits.diagramCount ?? allChapters.length} of ${filesLabel(limit)}` : filesLabel(allChapters.length)}${totalBytes ? ` · ${formatBytes(totalBytes)}` : ""}`;
+  const mainRef = useRef(null);
+  const go = (id) => { setActiveId(id); setQuery(""); setRenamingProject(null); setMenu(null); mainRef.current?.scrollTo?.(0, 0); };
+  const toggleMenu = (kind, anchor, details = {}) => setMenu((current) => (current?.anchor === anchor ? null : { kind, anchor, ...details }));
+  const startProjectRename = (project, place) => { setMenu(null); setRenamingProject({ id: project.id, place }); };
 
   const run = async (task, failure) => {
     if (busy) return;
@@ -441,12 +486,13 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
     finally { setBusy(false); }
   };
 
-  const changeView = (mode) => { setView(mode); try { globalThis.localStorage?.setItem(VIEW_KEY, mode); } catch { /* preference only */ } };
+  const changeView = (mode) => { setView(mode); writeStored(VIEW_KEY, mode); };
+  const changeSort = (value) => { setSort(value); writeStored(SORT_KEY, value); setMenu(null); };
 
+  const startFileRename = (chapter) => { if (busy) return; renamingChapterRef.current = chapter.id; setRenamingChapter(chapter.id); };
   const openChapter = (project, chapter) => {
     if (!project || !chapter) return;
-    const title = chapter.name || chapter.title || "Untitled";
-    showToast(`Loaded ${formatChapterLabel(chapter.chapterNumber)} · "${title}"`);
+    showToast(`Opening "${titleOf(chapter)}"`);
     if (chapter.id === activeChapterId) { onClose?.(); return; }
     onOpenChapter?.(project, chapter);
   };
@@ -488,14 +534,13 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
       if (reason?.status !== 404) { setConfirmProjectId(""); throw reason; } // 404: already deleted elsewhere, so just drop it here
     }
     setConfirmProjectId("");
-    const index = projects.findIndex((p) => p.id === project.id);
     const next = projects.filter((p) => p.id !== project.id);
     setProjects(next);
     setChaptersByProject((current) => { const { [project.id]: _removed, ...rest } = current; return rest; });
     setLoadErrors((current) => { const { [project.id]: _removed, ...rest } = current; return rest; });
     writeWorkspaceCache({ projects: next, chapters: { [project.id]: [] } });
-    if (activeId === project.id) setActiveId((next[index] || next[index - 1])?.id || "");
-    workspaceClient.getLimits().then((value) => setLimits(value || {})).catch(() => {});
+    if (activeId === project.id) setActiveId(HOME);
+    refreshLimits();
     showToast(`Deleted project "${project.name}"`);
   }, "Could not delete this project.");
 
@@ -510,34 +555,39 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
     } finally { setRetryingId(""); }
   };
 
+  const refreshLimits = () => { workspaceClient.getLimits().then((value) => setLimits(value || {})).catch(() => {}); };
   const assertCapacity = async () => {
     const current = await workspaceClient.getLimits();
     setLimits(current || {});
     if (isAtDiagramLimit(current)) throw new Error(diagramLimitMessage(current));
   };
 
-  const commitChapters = async (next, before) => {
-    writeChapterLayout(activeId, buildChapterLayout(next));
-    setChaptersByProject((current) => ({ ...current, [activeId]: next }));
+  const commitChapters = async (projectId, next, before) => {
+    writeChapterLayout(projectId, buildChapterLayout(next));
+    setChaptersByProject((current) => ({ ...current, [projectId]: next }));
     await Promise.allSettled(getChapterChanges(before, next).map((change) => workspaceClient.updateDiagramChapter(change.id, change)));
   };
 
-  const createChapter = () => run(async () => {
-    if (!active) return;
-    const existing = readDiagramRows(await workspaceClient.listDiagrams(active.id));
+  const createFile = (project, kind) => run(async () => {
+    if (!project) return;
+    const existing = readDiagramRows(await workspaceClient.listDiagrams(project.id));
     await assertCapacity();
-    const sequence = resolveChapterSequence(existing, readChapterLayout(active.id));
+    const sequence = resolveChapterSequence(existing, readChapterLayout(project.id));
     let name = suggestNextChapterName(sequence);
     if (findDuplicateDiagramName(existing, name)) name = `${name} (${sequence.length + 1})`;
-    const result = await workspaceClient.createDiagram({ projectId: active.id, name, format: "excalidraw", document: BLANK_DOCUMENT });
+    const document = kind === MARKDOWN_TAB_MODE
+      ? { ...BLANK_DOCUMENT, extensions: withTabModeExtension({}, { type: kind, mode: kind, markdownDoc: createMarkdownDoc({ title: name, text: "" }) }) }
+      : BLANK_DOCUMENT;
+    const result = await workspaceClient.createDiagram({ projectId: project.id, name, format: "excalidraw", document });
     const created = result?.diagram || result;
-    if (!created?.id) { await loadChapters(active.id); return; }
-    const next = appendChapter(sequence, { ...created, name: created.name || name, chapterStatus: "up-next" });
-    await commitChapters(next, sequence);
-    showToast(`Created ${formatChapterLabel(next.length)} · "${created.name || name}"`);
+    if (!created?.id) { await loadChapters(project.id); return; }
+    const next = appendChapter(sequence, { document, updatedAt: new Date().toISOString(), ...created, name: created.name || name, chapterStatus: "up-next" });
+    await commitChapters(project.id, next, sequence);
+    go(project.id);
+    refreshLimits();
     // Drop straight into naming it, with the suggested name selected.
     renamingChapterRef.current = created.id; setRenamingChapter(created.id);
-  }, "Could not create chapter.");
+  }, "Could not create the file.");
 
   const commitChapterRename = (project, chapter, raw) => {
     if (renamingChapterRef.current !== chapter.id) return;
@@ -546,32 +596,53 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
     if (!name || name === chapter.name) return;
     run(async () => {
       const existing = readDiagramRows(await workspaceClient.listDiagrams(project.id));
-      if (findDuplicateDiagramName(existing, name, chapter.id)) throw new Error("A chapter with this name already exists in this project. Choose a different name.");
+      if (findDuplicateDiagramName(existing, name, chapter.id)) throw new Error("A file with this name already exists in this project. Choose a different name.");
       await workspaceClient.updateDiagram(chapter.id, { name, projectId: project.id });
       setChaptersByProject((current) => ({ ...current, [project.id]: (current[project.id] || []).map((row) => (row.id === chapter.id ? { ...row, name } : row)) }));
-      showToast(`Renamed ${formatChapterLabel(chapter.chapterNumber)} · "${name}"`);
-    }, "Could not rename chapter.");
+      showToast(`Renamed to "${name}"`);
+    }, "Could not rename the file.");
   };
 
   const duplicateChapter = (project, chapter) => run(async () => {
     await assertCapacity();
     await workspaceClient.duplicateDiagram(chapter.id);
-    const previousActive = activeId;
     await loadChapters(project.id);
-    if (previousActive) setActiveId(previousActive);
-    showToast(`Duplicated ${formatChapterLabel(chapter.chapterNumber)}`);
-  }, "Could not duplicate chapter.");
+    refreshLimits();
+    showToast(`Duplicated "${titleOf(chapter)}"`);
+  }, "Could not duplicate the file.");
 
   const deleteChapter = (project, chapter) => run(async () => {
-    await workspaceClient.deleteDiagram(chapter.id);
-    setConfirmId("");
+    try { await workspaceClient.deleteDiagram(chapter.id); } catch (reason) {
+      if (reason?.status !== 404) { setConfirmFile(null); throw reason; }
+    }
+    setConfirmFile(null);
     const before = chaptersByProject[project.id] || [];
     const next = removeChapter(before, chapter.id);
-    writeChapterLayout(project.id, buildChapterLayout(next));
-    setChaptersByProject((current) => ({ ...current, [project.id]: next }));
-    await Promise.allSettled(getChapterChanges(before, next).map((change) => workspaceClient.updateDiagramChapter(change.id, change)));
-    showToast(`Deleted "${chapter.name}"`);
-  }, "Could not delete chapter.");
+    await commitChapters(project.id, next, before);
+    refreshLimits();
+    showToast(`Deleted "${titleOf(chapter)}"`);
+  }, "Could not delete the file.");
+
+  const moveFile = (project, chapter, target) => run(async () => {
+    setMenu(null);
+    if (!target || target.id === project.id) return;
+    const there = readDiagramRows(await workspaceClient.listDiagrams(target.id));
+    if (findDuplicateDiagramName(there, titleOf(chapter))) throw new Error(`"${target.name}" already has a file named "${titleOf(chapter)}". Rename one of them first.`);
+    await workspaceClient.updateDiagram(chapter.id, { name: titleOf(chapter), projectId: target.id });
+    // An open tab of this file must keep saving and listing its neighbours under the new project.
+    window.dispatchEvent(new CustomEvent("sketchizi:cloud-file-moved", { detail: { diagramId: chapter.id, projectId: target.id } }));
+    const before = chaptersByProject[project.id] || [];
+    await commitChapters(project.id, removeChapter(before, chapter.id), before);
+    const sequence = resolveChapterSequence(there, readChapterLayout(target.id));
+    await commitChapters(target.id, appendChapter(sequence, { ...chapter, projectId: target.id }), sequence);
+    showToast(`Moved "${titleOf(chapter)}" to ${target.name}`);
+  }, "Could not move the file.");
+
+  const reorderFile = (project, fromId, toId) => run(async () => {
+    const before = chaptersByProject[project.id] || [];
+    const next = reorderChapters(before, fromId, toId);
+    if (next !== before) await commitChapters(project.id, next, before);
+  }, "Could not change the order.");
 
   const downloadChapter = async (project, chapter) => {
     if (downloadingId) return;
@@ -582,220 +653,295 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
       const payload = buildChapterExport({ project, chapter: { ...chapter, name: title }, document });
       triggerJsonDownload(downloadFilename(title), payload);
       showToast(`Downloaded ${downloadFilename(title)}`);
-    } catch (reason) { setError(reason?.message || "Could not download this chapter."); }
+    } catch (reason) { setError(reason?.message || "Could not download this file."); }
     finally { setDownloadingId(""); }
   };
 
-  const downloadProject = async () => {
-    if (!active || downloadingId || !chapters.length) return;
+  const downloadProject = async (project) => {
+    const files = chaptersByProject[project.id] || [];
+    if (downloadingId || !files.length) return;
     setDownloadingId("project"); setError("");
     try {
       const entries = [];
-      for (const [index, chapter] of chapters.entries()) {
-        setExportProgress(`${index + 1}/${chapters.length}`);
+      for (const [index, chapter] of files.entries()) {
+        setExportProgress(`${index + 1}/${files.length}`);
         const { document, name } = await loadFullDocument(chapter, workspaceClient.getDiagram);
         entries.push({ chapter: { ...chapter, name: name || chapter.name }, document });
       }
-      const filename = projectBundleFilename(active.name);
-      triggerJsonDownload(filename, buildProjectBundle({ project: active, entries }));
-      showToast(`Downloaded ${filename} (${entries.length} chapter${entries.length === 1 ? "" : "s"})`);
+      const filename = projectBundleFilename(project.name);
+      triggerJsonDownload(filename, buildProjectBundle({ project, entries }));
+      showToast(`Downloaded ${filename} (${filesLabel(entries.length)})`);
     } catch (reason) { setError(reason?.message || "Could not export this project."); }
     finally { setDownloadingId(""); setExportProgress(""); }
   };
 
   if (!open) return null;
 
-  const gridClass = view === "list" ? "pgw-list" : "pgw-grid";
-  const itemProps = (project, chapter) => ({
-    chapter, owner: project, variant: view, showOwner: searching, busy,
-    isCurrent: chapter.id === activeChapterId,
-    renaming: renamingChapter === chapter.id,
-    confirming: confirmId === chapter.id,
-    downloading: downloadingId === chapter.id,
-    onOpen: () => openChapter(project, chapter),
-    onStartRename: () => { renamingChapterRef.current = chapter.id; setRenamingChapter(chapter.id); },
-    onCommitRename: (value) => commitChapterRename(project, chapter, value),
-    onCancelRename: () => { renamingChapterRef.current = ""; setRenamingChapter(""); },
-    onDownload: () => downloadChapter(project, chapter),
-    onDuplicate: () => duplicateChapter(project, chapter),
-    onAskDelete: () => setConfirmId(chapter.id),
-    onCancelDelete: () => setConfirmId(""),
-    onConfirmDelete: () => deleteChapter(project, chapter),
+  const closeMenu = () => setMenu(null);
+  const then = (action) => () => { closeMenu(); action(); };
+  const dragProps = (project, chapter, reorderable) => ({
+    draggable: true,
+    className: dropOn === chapter.id ? " is-drop" : dragging?.chapter.id === chapter.id ? " is-dragged" : "",
+    onDragStart: (event) => { event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", titleOf(chapter)); setMenu(null); setDragging({ project, chapter }); },
+    onDragEnd: () => { setDragging(null); setDropOn(""); },
+    ...(reorderable && dragging && dragging.chapter.id !== chapter.id ? {
+      onDragOver: (event) => { event.preventDefault(); if (dropOn !== chapter.id) setDropOn(chapter.id); },
+      onDragLeave: (event) => { if (!event.currentTarget.contains(event.relatedTarget)) setDropOn(""); },
+      onDrop: (event) => { event.preventDefault(); setDropOn(""); setDragging(null); reorderFile(project, dragging.chapter.id, chapter.id); },
+    } : {}),
   });
+  const renderFile = (project, chapter, { list = false, owner = false, time = chapter.updatedAt, reorderable = false } = {}) => (
+    <FileItem
+      key={chapter.id} chapter={chapter} owner={owner ? project : null} list={list} dark={isDark} time={time}
+      isCurrent={chapter.id === activeChapterId}
+      renaming={renamingChapter === chapter.id}
+      menuOpen={menu?.chapter?.id === chapter.id}
+      drag={dragProps(project, chapter, reorderable)}
+      onOpen={() => openChapter(project, chapter)}
+      onStartRename={() => startFileRename(chapter)}
+      onCommitRename={(value) => commitChapterRename(project, chapter, value)}
+      onCancelRename={() => { renamingChapterRef.current = ""; setRenamingChapter(""); }}
+      onMenu={(anchor) => toggleMenu("file", anchor, { project, chapter })}
+    />
+  );
+  const renderProject = (project) => {
+    const files = chaptersByProject[project.id] || [];
+    const count = countFor(project);
+    const renaming = renamingProject?.id === project.id && renamingProject.place === "card";
+    return (
+      <article key={project.id} className="pgw-card" data-project-id={project.id} onClick={renaming ? undefined : () => go(project.id)}>
+        <button type="button" className="pgw-thumb" aria-label={`Open project ${project.name}`}>
+          <ProjectCover files={sortFiles(files, "edited")} dark={isDark} note={loadErrors[project.id] ? "Files not loaded" : count === 0 ? "No files yet" : ""} />
+        </button>
+        <div className="pgw-card-foot">
+          <div className="pgw-card-text">
+            {renaming
+              ? <InlineName value={project.name} label="Project name" onCommit={(value) => commitProjectRename(project, value)} onCancel={() => setRenamingProject(null)} />
+              : <b className="pgw-name" title={project.name}>{project.name}</b>}
+            <small>{loadErrors[project.id] ? <span className="pgw-warn">Files not loaded</span> : count === null ? "Loading…" : filesLabel(count)} · {formatRelativeTime(changedAt(project))}</small>
+          </div>
+          {!renaming && <button type="button" className={`pgw-icon pgw-more${menu?.kind === "project" && menu.project.id === project.id ? " is-open" : ""}`} aria-haspopup="menu" aria-label={`Options for project ${project.name}`} title="Options" onClick={(event) => { event.stopPropagation(); toggleMenu("project", event.currentTarget, { project, place: "card" }); }}><DotsIcon /></button>}
+        </div>
+      </article>
+    );
+  };
+  const addTile = (label, onClick) => (
+    <article className="pgw-card is-new"><button type="button" className="pgw-thumb" onClick={onClick} disabled={busy}><Glyph name="plus" size={20} />{label}</button></article>
+  );
+  const openNewFile = (anchor) => {
+    if (!projects.length) { setProjectForm(true); return; }
+    setNewFileIn(active?.id || defaultProjectId(projects, activeProjectId));
+    toggleMenu("new", anchor);
+  };
+  const retryFailed = async () => { for (const project of failedProjects) await retryProject(project.id); };
+  const loadNote = failedProjects.length > 0 && (searching || !active) && (
+    <div className="pgw-load-error" role="alert">
+      <span>{searching ? "Not searched, because their files could not be loaded: " : "The files of these projects could not be loaded: "}{failedProjects.map((p) => p.name).join(", ")}. They are still stored.</span>
+      <button type="button" className="pgw-btn" onClick={retryFailed} disabled={Boolean(retryingId)}>{retryingId ? "Loading…" : "Try again"}</button>
+    </div>
+  );
+  const listHead = <div className="pgw-row is-head" aria-hidden="true"><i /><span>Name</span><span>Type</span><span>Edited</span><span>Size</span><i /></div>;
+
+  let content;
+  if (loading) content = <p className="pgw-muted" role="status">Loading your files…</p>;
+  else if (!projects.length) {
+    content = error ? null : (
+      <div className="pgw-empty"><h1>No projects yet</h1><p>A project keeps files that belong together.</p><button type="button" className="pgw-btn is-primary" onClick={() => setProjectForm(true)}><Glyph name="plus" /> New project</button></div>
+    );
+  } else if (searching) {
+    content = (
+      <>
+        {loadNote}
+        {projectHits.length > 0 && <><h2>Projects</h2><div className="pgw-grid">{projectHits.map(renderProject)}</div></>}
+        {hits.length > 0 && <><h2>Files</h2><div className="pgw-grid">{hits.map(({ project, chapter }) => renderFile(project, chapter, { owner: true }))}</div></>}
+        {!hits.length && !projectHits.length && <p className="pgw-muted" role="status">Nothing found for “{query.trim()}”.</p>}
+      </>
+    );
+  } else if (!active) {
+    content = (
+      <>
+        {loadNote}
+        {recent.length > 0 && <><h2>Recent</h2><div className="pgw-grid is-recent" style={{ "--pgw-recent": recentCount }}>{recent.map(({ project, chapter }) => renderFile(project, chapter, { owner: true, time: lastUsedAt(chapter) }))}</div></>}
+        <h2>Projects</h2>
+        <div className="pgw-grid">{projects.map(renderProject)}{addTile("New project", () => setProjectForm(true))}</div>
+      </>
+    );
+  } else {
+    const renaming = renamingProject?.id === active.id && renamingProject.place === "header";
+    const addFile = addTile("New file", (event) => openNewFile(event.currentTarget));
+    content = (
+      <>
+        <header className="pgw-header">
+          <div>
+            {renaming
+              ? <InlineName value={active.name} label="Project name" onCommit={(value) => commitProjectRename(active, value)} onCancel={() => setRenamingProject(null)} />
+              : <h1 title={active.name} onDoubleClick={() => startProjectRename(active, "header")}>{active.name}</h1>}
+            <p>{[active.description, activeLoadError ? "" : countFor(active) === null ? "" : filesLabel(countFor(active)), `edited ${formatRelativeTime(changedAt(active))}`].filter(Boolean).join(" · ")}</p>
+          </div>
+          <button type="button" className="pgw-sort" aria-haspopup="menu" aria-label={`Sort files: ${FILE_SORTS.find(([id]) => id === sort)[1]}`} onClick={(event) => toggleMenu("sort", event.currentTarget)}>{FILE_SORTS.find(([id]) => id === sort)[1]} <Glyph name="down" size={15} /></button>
+          <div className="pgw-segmented" role="group" aria-label="Layout">
+            <button type="button" className={`pgw-icon${view === "grid" ? " is-selected" : ""}`} aria-pressed={view === "grid"} aria-label="Grid" title="Grid" onClick={() => changeView("grid")}><Glyph name="grid" /></button>
+            <button type="button" className={`pgw-icon${view === "list" ? " is-selected" : ""}`} aria-pressed={view === "list"} aria-label="List" title="List" onClick={() => changeView("list")}><Glyph name="list" /></button>
+          </div>
+          <button type="button" className="pgw-icon" aria-haspopup="menu" aria-label="Project options" title="Project options" onClick={(event) => toggleMenu("project", event.currentTarget, { project: active, place: "header" })}><DotsIcon /></button>
+        </header>
+        {activeLoadError && (
+          <div className="pgw-load-error" role="alert">
+            <span><b>{activeListed ? "Showing the last list saved on this device." : "The files in this project could not be loaded."}</b> {activeLoadError} Your files are still stored.</span>
+            <button type="button" className="pgw-btn" onClick={() => retryProject(active.id)} disabled={Boolean(retryingId)}>{retryingId === active.id ? "Loading…" : "Try again"}</button>
+          </div>
+        )}
+        {!activeListed ? (activeLoadError ? null : <p className="pgw-muted" role="status">Loading this project’s files…</p>)
+          : view === "list" && visible.length ? <div className="pgw-list">{listHead}{visible.map((chapter) => renderFile(active, chapter, { list: true, reorderable: sort === "mine" }))}</div>
+            : <div className="pgw-grid">{visible.map((chapter) => renderFile(active, chapter, { reorderable: sort === "mine" }))}{addFile}</div>}
+      </>
+    );
+  }
 
   return createPortal(
-    <div className="pgw-root" role="dialog" aria-label={isPostgres ? "Postgres Workspace Dashboard" : "Dashboard"}>
+    <div className={`pgw-root${isDark ? " is-dark" : ""}`} role="dialog" aria-label={isPostgres ? "Postgres files" : "Saved files"}>
       <div className="pgw-topbar">
-        <button type="button" className="pgw-back" onClick={onClose}>
-          <span aria-hidden="true">←</span> Back to Canvas{activeChapterLabel && <span className="pgw-badge">{activeChapterLabel}</span>}
-        </button>
-        <div className="pgw-topbar-right">
-          <span className="pgw-conn"><i aria-hidden="true" />{isPostgres ? <>Dev - Postgres{portLabel}</> : "Saved Files"}</span>
-        </div>
+        <button type="button" className="pgw-back" onClick={onClose} aria-label="Back to canvas" title="Back to canvas (Esc)"><Glyph name="back" /><span>Canvas</span></button>
+        <label className="pgw-search">
+          <Glyph name="search" />
+          <input ref={searchRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search files and projects" aria-label="Search files and projects" title="Press / or Ctrl/Cmd+K" autoComplete="off" spellCheck={false} />
+          {query && <button type="button" className="pgw-search-clear" aria-label="Clear search" onClick={() => { setQuery(""); searchRef.current?.focus(); }}>×</button>}
+        </label>
+        <button type="button" className="pgw-btn is-primary pgw-new" aria-haspopup={projects.length ? "menu" : undefined} disabled={busy || loading} onClick={(event) => openNewFile(event.currentTarget)}><Glyph name="plus" /><span>New file</span></button>
       </div>
 
-      <div className="pgw-shell">
+      <div
+        ref={panelRef}
+        className={`pgw-panel${sidebarOpen ? "" : " is-sidebar-hidden"}${resizing ? " is-resizing" : ""}`}
+        style={{ "--pgw-sidebar-w": `${sidebarWidth}px` }}
+      >
+        <nav className="pgw-sidebar" aria-label="Projects">
+          <button type="button" className={`pgw-nav${!active && !searching ? " is-selected" : ""}`} aria-current={!active && !searching ? "page" : undefined} onClick={() => go(HOME)}><Glyph name="home" /><span>Home</span></button>
+          <div className="pgw-side-head"><span>Projects</span><button type="button" className="pgw-icon" onClick={() => setProjectForm(true)} aria-label="New project" title="New project"><Glyph name="plus" size={15} /></button></div>
+          <ul className="pgw-projects">
+            {projects.map((project) => {
+              const selected = project.id === activeId && !searching;
+              const target = dragging && dragging.project.id !== project.id;
+              return (
+                <li
+                  key={project.id} className={`pgw-project-row${dropOn === project.id ? " is-drop" : ""}`}
+                  onDragOver={target ? (event) => { event.preventDefault(); if (dropOn !== project.id) setDropOn(project.id); } : undefined}
+                  onDragLeave={target ? () => setDropOn("") : undefined}
+                  onDrop={target ? (event) => { event.preventDefault(); setDropOn(""); setDragging(null); moveFile(dragging.project, dragging.chapter, project); } : undefined}
+                >
+                  {renamingProject?.id === project.id && renamingProject.place === "sidebar" ? (
+                    <InlineName value={project.name} label="Project name" onCommit={(value) => commitProjectRename(project, value)} onCancel={() => setRenamingProject(null)} />
+                  ) : (
+                    <>
+                      <button type="button" className={`pgw-nav${selected ? " is-selected" : ""}`} aria-current={selected ? "page" : undefined} onClick={() => go(project.id)} title={project.name}>
+                        <Glyph name="folder" /><span>{project.name}</span>
+                        {loadErrors[project.id] ? <em className="pgw-warn" title={`Files not loaded. ${loadErrors[project.id]}`} aria-label="Files not loaded">!</em> : <em>{countFor(project) ?? "·"}</em>}
+                      </button>
+                      <button type="button" className={`pgw-icon pgw-more${menu?.place === "sidebar" && menu.project.id === project.id ? " is-open" : ""}`} aria-haspopup="menu" aria-label={`Options for ${project.name}`} title="Options" onClick={(event) => toggleMenu("project", event.currentTarget, { project, place: "sidebar" })}><DotsIcon /></button>
+                    </>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <p className="pgw-usage">{isPostgres && <>Postgres{portLabel}<br /></>}{usage}</p>
+        </nav>
+
         <div
-          ref={panelRef}
-          className={`pgw-panel${sidebarOpen ? "" : " is-sidebar-hidden"}${resizing ? " is-resizing" : ""}`}
-          style={{ "--pgw-sidebar-w": `${sidebarWidth}px` }}
+          className="pgw-divider"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize projects sidebar"
+          aria-valuemin={SIDEBAR_MIN}
+          aria-valuemax={SIDEBAR_MAX}
+          aria-valuenow={sidebarOpen ? sidebarWidth : 0}
+          tabIndex={sidebarOpen ? 0 : -1}
+          onPointerDown={sidebarOpen ? startResize : undefined}
+          onDoubleClick={sidebarOpen ? resetSidebarWidth : undefined}
+          onKeyDown={sidebarOpen ? onDividerKeyDown : undefined}
         >
-          {sidebarOpen && (
-            <aside className="pgw-sidebar" aria-label="Projects">
-              <div className="pgw-brand">
-                <span className="pgw-brand-icon"><DatabaseIcon /></span>
-                <span className="pgw-brand-text"><b>{isPostgres ? "Workspace DB" : "Saved Files"}</b><small><i aria-hidden="true" />{isPostgres ? <>Postgres{portLabel}</> : "Synced to your account"}</small></span>
-                <span className="pgw-pill">SKETCHIZI</span>
-              </div>
-              <div className="pgw-side-head">
-                <span>PROJECTS ({projects.length})</span>
-                <button type="button" onClick={() => setProjectForm((value) => !value)} aria-expanded={projectForm}>+ New</button>
-              </div>
-              {projectForm && (
-                <form className="pgw-project-form" onSubmit={createProject}>
-                  <input autoFocus maxLength={120} value={slugDraft} onChange={(event) => setSlugDraft(event.target.value)} placeholder="Project name" aria-label="Project name" />
-                  <input maxLength={240} value={descDraft} onChange={(event) => setDescDraft(event.target.value)} placeholder="Description (optional)" aria-label="Project description" />
-                  <div><button type="button" onClick={() => setProjectForm(false)}>Cancel</button><button type="submit" className="is-primary" disabled={busy || !cleanProjectName(slugDraft)}>Create</button></div>
-                </form>
-              )}
-              <ul className="pgw-projects">
-                {projects.map((project) => (
-                  <li key={project.id} className="pgw-project-row">
-                    {renamingProject?.id === project.id && renamingProject.place === "sidebar" ? (
-                      <InlineName value={project.name} label="Project name" onCommit={(value) => commitProjectRename(project, value)} onCancel={() => setRenamingProject(null)} />
-                    ) : (
-                      <>
-                        <button type="button" className={`pgw-project${project.id === activeId && !searching ? " is-selected" : ""}`} onClick={() => { setActiveId(project.id); setQuery(""); setRenamingProject(null); }} onDoubleClick={() => { if (!busy) startProjectRename(project, "sidebar"); }} title={project.name}>
-                          <i className={project.id === activeProjectId ? "is-open" : ""} aria-hidden="true" />
-                          <span>{project.name}</span>
-                          {loadErrors[project.id]
-                            ? <em className="is-warning" title={`Files not loaded. ${loadErrors[project.id]}`} aria-label="Files not loaded">!</em>
-                            : <em>{countFor(project)}</em>}
-                        </button>
-                        <span className="pgw-project-actions">
-                          <button type="button" disabled={busy} onClick={() => startProjectRename(project, "sidebar")} aria-label={`Rename project ${project.name}`} title="Rename project"><PencilIcon /></button>
-                          <button type="button" className="is-danger" disabled={busy} onClick={() => setConfirmProjectId(project.id)} aria-label={`Delete project ${project.name}`} title="Delete project"><TrashIcon /></button>
-                        </span>
-                      </>
-                    )}
-                  </li>
-                ))}
-                {!projects.length && !loading && <li className="pgw-muted">No projects yet.</li>}
-              </ul>
-              <div className="pgw-volume">
-                <div className="pgw-volume-top"><span>Synced Volume</span><b className="pgw-mono">{totalBytes === null ? "—" : formatBytes(totalBytes)}</b></div>
-                <div className="pgw-bar" role="progressbar" aria-label="Synced volume" aria-valuenow={Math.round(volumePct)} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${volumePct}%` }} /></div>
-                <div className="pgw-volume-foot"><span>{allChapters.length} chapter{allChapters.length === 1 ? "" : "s"}</span><span>{isPostgres ? "Local Docker Vol" : "Cloud storage"}</span></div>
-              </div>
-            </aside>
-          )}
+          <button type="button" className="pgw-divider-toggle" onClick={toggleSidebar} aria-label={sidebarOpen ? "Hide projects sidebar" : "Show projects sidebar"} aria-expanded={sidebarOpen} title={sidebarOpen ? "Hide sidebar" : "Show sidebar"}>
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={sidebarOpen ? "m15 6-6 6 6 6" : "m9 6 6 6-6 6"} /></svg>
+          </button>
+        </div>
 
-          <div
-            className="pgw-divider"
-            role="separator"
-            aria-orientation="vertical"
-            aria-label="Resize projects sidebar"
-            aria-valuemin={SIDEBAR_MIN}
-            aria-valuemax={SIDEBAR_MAX}
-            aria-valuenow={sidebarOpen ? sidebarWidth : 0}
-            tabIndex={sidebarOpen ? 0 : -1}
-            onPointerDown={sidebarOpen ? startResize : undefined}
-            onDoubleClick={sidebarOpen ? resetSidebarWidth : undefined}
-            onKeyDown={sidebarOpen ? onDividerKeyDown : undefined}
-          >
-            {sidebarOpen && <span className="pgw-divider-grip" aria-hidden="true" />}
-            <button
-              type="button"
-              className="pgw-divider-toggle"
-              onClick={toggleSidebar}
-              aria-label={sidebarOpen ? "Collapse projects sidebar" : "Expand projects sidebar"}
-              aria-expanded={sidebarOpen}
-              title={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
-            >
-              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d={sidebarOpen ? "m15 6-6 6 6 6" : "m9 6 6 6-6 6"} />
-              </svg>
-            </button>
-          </div>
-
-          <main className="pgw-main">
-            <div className="pgw-toolbar">
-              <label className="pgw-search">
-                <SearchIcon />
-                <input ref={searchRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={isPostgres ? "Jump to chapter or project across Postgres..." : "Jump to chapter or project across your cloud files..."} aria-label="Search chapters and projects" autoComplete="off" spellCheck={false} />
-                {query && <button type="button" className="pgw-search-clear" aria-label="Clear search" onClick={() => { setQuery(""); searchRef.current?.focus(); }}>×</button>}
-                <kbd className="pgw-kbd" aria-hidden="true" title="Press / or Ctrl/Cmd+K to search">/</kbd>
-              </label>
-              <div className="pgw-segmented" role="group" aria-label="Chapter layout">
-                <button type="button" className={view === "grid" ? "is-selected" : ""} aria-pressed={view === "grid"} onClick={() => changeView("grid")}>Grid</button>
-                <button type="button" className={view === "list" ? "is-selected" : ""} aria-pressed={view === "list"} onClick={() => changeView("list")}>List</button>
-              </div>
-              <span className="pgw-toolbar-divider" aria-hidden="true" />
-              <button type="button" className="pgw-btn" onClick={downloadProject} disabled={!active || !chapters.length || Boolean(downloadingId)} title="Download the whole project as one bundle">
-                <DownloadIcon size={15} /> {downloadingId === "project" ? `Exporting ${exportProgress}` : "Download project"}
-              </button>
-              <button type="button" className="pgw-btn is-primary" onClick={createChapter} disabled={!active || busy}><PlusIcon /> New chapter</button>
-            </div>
-
+        <main ref={mainRef} className="pgw-main" onScroll={menu ? closeMenu : undefined}>
+          <div className="pgw-content">
             {error && <div className="pgw-error" role="alert">{error}<button type="button" aria-label="Dismiss" onClick={() => setError("")}>×</button></div>}
-
-            {loading ? <p className="pgw-muted pgw-pad">{isPostgres ? "Loading your Postgres workspace…" : "Loading your cloud workspace…"}</p> : !active && !projects.length ? (
-              <div className="pgw-empty"><h2>No projects in this database yet</h2><p>Create a project to start organizing chapters.</p><button type="button" className="pgw-btn is-primary" onClick={() => { setSidebarOpen(true); setProjectForm(true); }}>+ New project</button></div>
-            ) : (
-              <>
-                <header className="pgw-header">
-                  <div className="pgw-title-row">
-                    {active && renamingProject?.id === active.id && renamingProject.place === "header"
-                      ? <InlineName value={active.name} label="Workspace project name" onCommit={(value) => commitProjectRename(active, value)} onCancel={() => setRenamingProject(null)} />
-                      : <h1 title={active?.name}>{active?.name}</h1>}
-                    {!renamingProject && active && <button type="button" className="pgw-mini-icon" disabled={busy} onClick={() => startProjectRename(active, "header")} aria-label="Rename workspace project" title="Rename workspace project"><PencilIcon /></button>}
-                    {!renamingProject && active && <button type="button" className="pgw-mini-icon is-danger" disabled={busy} onClick={() => setConfirmProjectId(active.id)} aria-label="Delete workspace project" title="Delete workspace project"><TrashIcon /></button>}
-                    {!activeLoadError && <span className="pgw-synced"><CheckIcon /> Synced</span>}
-                  </div>
-                  <p>{active?.description || (isPostgres ? "Chapters stored in your Postgres database." : "Chapters stored in your Saved Files.")}</p>
-                  <div className="pgw-kpis">
-                    <div><small>Chapters</small><b className="pgw-mono">{searching ? hits.length : active ? countFor(active) : 0}</b></div>
-                    <div><small>Project Size</small><b className="pgw-mono">{projectBytes === null ? "—" : formatBytes(projectBytes)}</b></div>
-                    <div><small>Last Sync</small><b>{formatRelativeTime(lastSync)}</b></div>
-                  </div>
-                </header>
-
-                {searching && failedProjects.length > 0 && <p className="pgw-muted pgw-pad-x">Not searched, because their files could not be loaded: {failedProjects.map((p) => p.name).join(", ")}.</p>}
-                {!searching && activeLoadError && (
-                  <div className="pgw-load-error" role="alert">
-                    <span><b>{activeListed ? "Showing the last list saved on this device." : "The files in this project could not be loaded."}</b> {activeLoadError} Your files are still stored.</span>
-                    <button type="button" className="pgw-btn" onClick={() => retryProject(active.id)} disabled={Boolean(retryingId)}>{retryingId === active.id ? "Loading…" : "Try again"}</button>
-                  </div>
-                )}
-                {searching && <p className="pgw-muted pgw-pad-x">{hits.length} match{hits.length === 1 ? "" : "es"} across all projects</p>}
-                {visible.length ? (
-                  <div className={gridClass}>
-                    {visible.map(({ project, chapter }) => <ChapterItem key={chapter.id} {...itemProps(project, chapter)} />)}
-                  </div>
-                ) : !searching && active && !activeListed ? (
-                  activeLoadError ? null : <p className="pgw-muted pgw-pad" role="status">Loading this project’s files…</p>
-                ) : <p className="pgw-muted pgw-pad">{searching ? "No matching chapters or projects." : "No chapters yet. Use “+ New chapter” to add CH 01."}</p>}
-              </>
-            )}
-          </main>
-        </div>
-      </div>
-      {confirmProject && (
-        <div className="pgw-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setConfirmProjectId(""); }}>
-          <div className="pgw-modal" role="alertdialog" aria-modal="true" aria-labelledby="pgw-delete-title" aria-describedby="pgw-delete-text">
-            <h2 id="pgw-delete-title">Delete “{confirmProject.name}”?</h2>
-            <p id="pgw-delete-text">{projectDeleteSummary({
-              count: loadErrors[confirmProject.id] ? null : countFor(confirmProject),
-              hasOpenChapter: confirmProject.id === activeProjectId,
-            })}</p>
-            <div>
-              <button type="button" className="pgw-btn" autoFocus onClick={() => setConfirmProjectId("")} disabled={busy}>Cancel</button>
-              <button type="button" className="pgw-btn is-delete" onClick={() => deleteProject(confirmProject)} disabled={busy}>{busy ? "Deleting…" : "Delete project"}</button>
-            </div>
+            {content}
           </div>
-        </div>
+        </main>
+      </div>
+
+      {menu?.kind === "file" && (
+        <Menu anchor={menu.anchor} label="File options" onClose={closeMenu}>
+          <MenuItem glyph={<Glyph name="rename" />} disabled={busy} onClick={then(() => startFileRename(menu.chapter))}>Rename</MenuItem>
+          {projects.length > 1 && <MenuItem glyph={<Glyph name="move" />} disabled={busy} onClick={() => setMenu({ ...menu, kind: "move" })}>Move to project…</MenuItem>}
+          <MenuItem glyph={<Glyph name="copy" />} disabled={busy} onClick={then(() => duplicateChapter(menu.project, menu.chapter))}>Duplicate</MenuItem>
+          <MenuItem glyph={<Glyph name="download" />} disabled={Boolean(downloadingId)} onClick={then(() => downloadChapter(menu.project, menu.chapter))}>Download</MenuItem>
+          <hr />
+          <MenuItem glyph={<Glyph name="trash" />} danger disabled={busy} onClick={then(() => setConfirmFile({ project: menu.project, chapter: menu.chapter }))}>Delete</MenuItem>
+        </Menu>
       )}
-      {toast && <div className="pgw-toast" role="status" aria-live="polite">{toast}</div>}
+      {menu?.kind === "move" && (
+        <Menu anchor={menu.anchor} label="Move to project" onClose={closeMenu}>
+          <p className="pgw-menu-title">Move to</p>
+          {projects.filter((project) => project.id !== menu.project.id).map((project) => <MenuItem key={project.id} glyph={<Glyph name="folder" />} disabled={busy} onClick={() => moveFile(menu.project, menu.chapter, project)}>{project.name}</MenuItem>)}
+        </Menu>
+      )}
+      {menu?.kind === "project" && (
+        <Menu anchor={menu.anchor} label="Project options" onClose={closeMenu}>
+          <MenuItem glyph={<Glyph name="rename" />} disabled={busy} onClick={() => startProjectRename(menu.project, menu.place)}>Rename</MenuItem>
+          <MenuItem glyph={<Glyph name="download" />} disabled={!chaptersByProject[menu.project.id]?.length || Boolean(downloadingId)} onClick={then(() => downloadProject(menu.project))}>Download project</MenuItem>
+          <hr />
+          <MenuItem glyph={<Glyph name="trash" />} danger disabled={busy} onClick={then(() => setConfirmProjectId(menu.project.id))}>Delete project</MenuItem>
+        </Menu>
+      )}
+      {menu?.kind === "sort" && (
+        <Menu anchor={menu.anchor} label="Sort files" onClose={closeMenu}>
+          {FILE_SORTS.map(([id, label]) => <MenuItem key={id} checked={sort === id} onClick={() => changeSort(id)}>{label}</MenuItem>)}
+        </Menu>
+      )}
+      {menu?.kind === "new" && (
+        <Menu anchor={menu.anchor} label="New file" onClose={closeMenu}>
+          <MenuItem glyph={<WorkspaceModeIcon mode="canvas" />} onClick={then(() => createFile(projects.find((p) => p.id === newFileIn), "canvas"))}>Canvas</MenuItem>
+          <MenuItem glyph={<WorkspaceModeIcon mode="markdown" />} onClick={then(() => createFile(projects.find((p) => p.id === newFileIn), MARKDOWN_TAB_MODE))}>Markdown page</MenuItem>
+          {!active && <label className="pgw-menu-field">in<select value={newFileIn} onChange={(event) => setNewFileIn(event.target.value)} aria-label="Project for the new file">{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>}
+        </Menu>
+      )}
+
+      {projectForm && (
+        <Modal title="New project" titleId="pgw-new-title" busy={busy} onClose={() => setProjectForm(false)}>
+          <form className="pgw-form" onSubmit={createProject}>
+            <input autoFocus maxLength={120} value={slugDraft} onChange={(event) => setSlugDraft(event.target.value)} placeholder="Project name" aria-label="Project name" />
+            <input maxLength={240} value={descDraft} onChange={(event) => setDescDraft(event.target.value)} placeholder="Description (optional)" aria-label="Project description" />
+            {error && <p className="pgw-warn" role="alert">{error}</p>}
+            <div className="pgw-modal-buttons"><button type="button" className="pgw-btn" onClick={() => setProjectForm(false)}>Cancel</button><button type="submit" className="pgw-btn is-primary" disabled={busy || !cleanProjectName(slugDraft)}>Create</button></div>
+          </form>
+        </Modal>
+      )}
+      {confirmFile && (
+        <Modal title={`Delete “${titleOf(confirmFile.chapter)}”?`} titleId="pgw-delete-file-title" role="alertdialog" busy={busy} onClose={() => setConfirmFile(null)}>
+          <p>This permanently deletes the file. It cannot be undone.{confirmFile.chapter.id === activeChapterId ? " You have it open now; it will no longer be able to save here." : ""}</p>
+          <div className="pgw-modal-buttons">
+            <button type="button" className="pgw-btn" autoFocus onClick={() => setConfirmFile(null)} disabled={busy}>Cancel</button>
+            <button type="button" className="pgw-btn is-delete" onClick={() => deleteChapter(confirmFile.project, confirmFile.chapter)} disabled={busy}>{busy ? "Deleting…" : "Delete"}</button>
+          </div>
+        </Modal>
+      )}
+      {confirmProject && (
+        <Modal title={`Delete “${confirmProject.name}”?`} titleId="pgw-delete-title" role="alertdialog" busy={busy} onClose={() => setConfirmProjectId("")}>
+          <p>{projectDeleteSummary({
+            count: loadErrors[confirmProject.id] ? null : countFor(confirmProject) ?? NaN,
+            hasOpenChapter: confirmProject.id === activeProjectId,
+          })}</p>
+          <div className="pgw-modal-buttons">
+            <button type="button" className="pgw-btn" autoFocus onClick={() => setConfirmProjectId("")} disabled={busy}>Cancel</button>
+            <button type="button" className="pgw-btn is-delete" onClick={() => deleteProject(confirmProject)} disabled={busy}>{busy ? "Deleting…" : "Delete project"}</button>
+          </div>
+        </Modal>
+      )}
+      {(toast || downloadingId === "project") && <div className="pgw-toast" role="status" aria-live="polite">{downloadingId === "project" ? `Preparing download ${exportProgress}` : toast}</div>}
     </div>,
     document.body,
   );

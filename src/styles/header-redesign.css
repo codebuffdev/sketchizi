@@ -1895,8 +1895,6 @@ html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .
 /* Chapter rows: no repeated project subtitle (shown only in global search) */
 .workspace-popover-chapter { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 34px; padding: 4px 8px; border: 0; border-radius: 8px; background: transparent; text-align: left; }
 .workspace-popover-chapter.is-highlighted { background: var(--wp-soft); }
-.workspace-popover-chapter-number { flex: 0 0 auto; min-width: 22px; padding: 1px 5px; border-radius: 6px; background: var(--wp-soft); color: var(--wp-muted); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
-.workspace-popover-chapter.is-highlighted .workspace-popover-chapter-number { background: var(--wp-accent-tint); color: var(--wp-accent); }
 .workspace-popover-chapter-text { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
 .workspace-popover-chapter-name { overflow: hidden; font-size: 12.5px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .workspace-popover-chapter-meta { overflow: hidden; color: var(--wp-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }

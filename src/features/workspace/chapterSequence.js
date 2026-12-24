@@ -170,10 +170,10 @@ export function getChapterNeighbors(chapters, id) {
 /**
  * Suggest the next chapter's name, inheriting the naming prefix of the last
  * chapter: `day-05-systemdesign-implementation` -> `day-06-systemdesign-`
- * (the person completes the final segment). Falls back to `Chapter 06`.
+ * (the person completes the final segment). Falls back to `Untitled 6`.
  */
 export function suggestNextChapterName(chapters) {
-  const fallback = `Chapter ${pad(chapters.length + 1)}`;
+  const fallback = `Untitled ${chapters.length + 1}`;
   const last = chapters[chapters.length - 1];
   const match = diagramTitle(last).match(/^(.*?)(\d+)(.*)$/);
   if (!match) return fallback;

@@ -1322,12 +1322,27 @@ export function useWorkspaceTabs({
     window.location.assign(buildChapterEditorUrl(project.id, diagram.id));
   }, [prepareEditorExit]);
 
+  // The Dashboard moved a file to another project: tabs that hold it follow, so later saves and lists use the new project.
+  useEffect(() => {
+    const onMoved = ({ detail }) => {
+      const { diagramId, projectId } = detail || {};
+      if (!diagramId || !projectId) return;
+      if (cloudSessionRef.current.diagramId === diagramId) cloudSessionRef.current.projectId = projectId;
+      const holds = (tab) => tab.snapshot?.cloudSession?.diagramId === diagramId;
+      if (!canvasTabsRef.current.some(holds)) return;
+      persistCanvasTabs(canvasTabsRef.current.map((tab) => (holds(tab)
+        ? { ...tab, snapshot: { ...tab.snapshot, cloudSession: { ...tab.snapshot.cloudSession, projectId } } } : tab)));
+    };
+    window.addEventListener("sketchizi:cloud-file-moved", onMoved);
+    return () => window.removeEventListener("sketchizi:cloud-file-moved", onMoved);
+  }, [canvasTabsRef, cloudSessionRef, persistCanvasTabs]);
+
   // Appends a blank chapter to the END of the project's sequence, then opens it.
   // Throws a readable Error so the popover can show it inline.
   const createWorkspaceChapter = useCallback(async (project, name) => {
     const chapterName = String(name || "").trim();
     if (!project?.id || !chapterName) return;
-    if (!(await prepareEditorExit())) throw new Error("Chapter was not created.");
+    if (!(await prepareEditorExit())) throw new Error("The file was not created.");
     const currentDiagrams = readDiagramRows(await workspaceClient.listDiagrams(project.id));
     if (findDuplicateDiagramName(currentDiagrams, chapterName)) {
       throw new Error("A diagram with this name already exists in this project.");
@@ -1341,7 +1356,7 @@ export function useWorkspaceTabs({
       document: { elements: [], appState: {}, files: {}, metadata: {}, extensions: {} },
     });
     const created = createdResult?.diagram || createdResult;
-    if (!created?.id) throw new Error("Saved Files did not return the new chapter.");
+    if (!created?.id) throw new Error("Saved Files did not return the new file.");
     const chapters = resolveChapterSequence(currentDiagrams, readChapterLayout(project.id));
     const next = appendChapter(chapters, { ...created, name: created.name || chapterName, chapterStatus: "up-next" });
     writeChapterLayout(project.id, buildChapterLayout(next));

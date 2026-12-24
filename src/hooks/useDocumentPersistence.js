@@ -605,7 +605,7 @@ export function useDocumentPersistence({
       await new Promise((resolve) => setTimeout(resolve, 60));
     }
     if (["error", "conflict", "pending", "saving"].includes(cloudSaveStateRef.current.state)
-      && !window.confirm("This chapter has changes that are not saved to Saved Files. Switch chapters anyway?")) return;
+      && !window.confirm("This file has changes that are not saved to Saved Files. Switch files anyway?")) return;
     const usedAt = new Date().toISOString();
     recordWorkspaceItemOpened(target.id, usedAt);
     await Promise.race([

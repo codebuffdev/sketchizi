@@ -14,7 +14,6 @@ import { useStorageTarget } from "../../services/storage/useStorageTarget.js";
 import { readDiagramRows } from "../../features/workspace/diagramNames.js";
 import { formatBytes, getDiagramBytes, readSizeCache, sumBytes } from "../../features/workspace/diagramSize.js";
 import {
-  formatChapterLabel,
   readChapterLayout,
   resolveChapterSequence,
   suggestNextChapterName,
@@ -380,7 +379,7 @@ export default function WorkspaceQuickPopover({
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M7 18H6a4 4 0 1 1 .8-7.9A6 6 0 0 1 18.5 9 4.5 4.5 0 0 1 18 18h-1" /></svg>
           </span>
           <strong>Sign in to access Saved Files</strong>
-          <p>Sync your multi-chapter system design flows across devices.</p>
+          <p>Your drawings and pages, on every device.</p>
           <button type="button" className="workspace-popover-primary workspace-popover-auth-primary" onClick={signIn}>Sign in</button>
           <button type="button" className="workspace-popover-link" onClick={() => { onClose?.(); onOpenLocalDrafts?.(); }}>Open Local Drafts</button>
         </div>
@@ -421,7 +420,7 @@ export default function WorkspaceQuickPopover({
     ref: popoverRef,
     className: `workspace-popover${isDark ? " is-dark" : ""}`,
     role: "dialog",
-    "aria-label": "Saved Files: Switch chapters without leaving the editor",
+    "aria-label": "Saved Files: Switch files without leaving the editor",
     style: position.left != null ? { top: position.top, left: position.left, right: "auto", width: position.width } : { top: position.top, right: position.right, width: position.width },
   };
   const searchIcon = <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>;
@@ -430,7 +429,7 @@ export default function WorkspaceQuickPopover({
     // Signed out / loading / empty / unavailable: a slim header over the state card.
     return createPortal(
       <div {...dialogProps}>
-        <div className="workspace-popover-topbar" title="Switch chapters without leaving the editor">
+        <div className="workspace-popover-topbar" title="Switch files without leaving the editor">
           <span className="workspace-popover-title"><span className="workspace-popover-dot" aria-hidden="true">●</span> {storageMode === "custom_postgres" ? "Postgres Files" : "Saved Files"}</span>
           {authState !== "anon" && (
             <button type="button" className="workspace-popover-full" aria-label="Open Dashboard" title="Open Dashboard" onClick={() => { onClose?.(); onOpenDashboard?.(); }}>Dashboard ↗</button>
@@ -444,7 +443,7 @@ export default function WorkspaceQuickPopover({
 
   return createPortal(
     <div {...dialogProps}>
-      <div className="workspace-popover-topbar" title="Switch chapters without leaving the editor">
+      <div className="workspace-popover-topbar" title="Switch files without leaving the editor">
         <span className="workspace-popover-search-icon">{searchIcon}</span>
         <input
           ref={inputRef}
@@ -454,8 +453,8 @@ export default function WorkspaceQuickPopover({
           aria-expanded="true"
           aria-controls={listId}
           aria-activedescendant={highlighted ? `workspace-popover-row-${highlighted.chapter.id}` : undefined}
-          aria-label="Jump to chapter or project"
-          placeholder="Jump to chapter or project..."
+          aria-label="Search files and projects"
+          placeholder="Search files and projects"
           autoComplete="off"
           spellCheck={false}
           value={query}
@@ -504,21 +503,21 @@ export default function WorkspaceQuickPopover({
           </div>
         </aside>
 
-        <section className="workspace-popover-pane" aria-label="Chapters">
+        <section className="workspace-popover-pane" aria-label="Files">
           <div className="workspace-popover-pane-head">
             <span className="workspace-popover-pane-title">
-              {searching ? "Search results" : (project?.name || "Chapters")}
+              {searching ? "Search results" : (project?.name || "Files")}
             </span>
             <span className="workspace-popover-pane-count">
               {searching
                 ? `${visibleRows.length} match${visibleRows.length === 1 ? "" : "es"}`
-                : chapterCount !== null ? `${chapterCount} chapter${chapterCount === 1 ? "" : "s"}` : ""}
+                : chapterCount !== null ? `${chapterCount} file${chapterCount === 1 ? "" : "s"}` : ""}
             </span>
           </div>
-          <ul ref={listRef} id={listId} role="listbox" className="workspace-popover-chapters" aria-label="Chapters">
-            {loadingChapters && !visibleRows.length && <li className="workspace-popover-note">Loading chapters…</li>}
+          <ul ref={listRef} id={listId} role="listbox" className="workspace-popover-chapters" aria-label="Files">
+            {loadingChapters && !visibleRows.length && <li className="workspace-popover-note">Loading files…</li>}
             {!loadingChapters && !visibleRows.length && (
-              <li className="workspace-popover-note">{searching ? "No matching chapters." : "No chapters in this project yet."}</li>
+              <li className="workspace-popover-note">{searching ? "No matching files." : "No files in this project yet."}</li>
             )}
             {visibleRows.map(({ chapter, owner }, index) => {
               const current = chapter.id === activeDiagramId;
@@ -533,7 +532,6 @@ export default function WorkspaceQuickPopover({
                     onMouseMove={() => { if (index !== highlight) setHighlight(index); }}
                     aria-current={current ? "true" : undefined}
                   >
-                    <span className="workspace-popover-chapter-number">{formatChapterLabel(chapter.chapterNumber)}</span>
                     <span className="workspace-popover-chapter-text">
                       <span className="workspace-popover-chapter-name">{chapter.name || chapter.title || "Untitled"}</span>
                       {searching && <span className="workspace-popover-chapter-meta">{owner.name}</span>}
@@ -548,12 +546,12 @@ export default function WorkspaceQuickPopover({
           {error === "create-failed" && <p className="workspace-popover-note" role="status">Couldn't create that. Please try again.</p>}
           {formOpen ? (
             <form className="workspace-popover-form workspace-popover-section" onSubmit={submitCreate}>
-              <input autoFocus maxLength={120} value={nameDraft} onChange={(event) => setNameDraft(event.target.value)} aria-label="New chapter name" placeholder="Chapter name" />
+              <input autoFocus maxLength={120} value={nameDraft} onChange={(event) => setNameDraft(event.target.value)} aria-label="New file name" placeholder="File name" />
               <button type="submit" className="workspace-popover-primary" disabled={busy || !nameDraft.trim()}>{busy ? "Creating…" : "Create"}</button>
             </form>
           ) : (
             <button type="button" className="workspace-popover-footer" onClick={startCreate} disabled={busy || !project}>
-              <span className="workspace-popover-footer-label">+ New chapter in {project?.name}</span>
+              <span className="workspace-popover-footer-label">+ New file in {project?.name}</span>
               <span className="workspace-popover-footer-keys" aria-hidden="true">↑↓ ↵</span>
             </button>
           )}

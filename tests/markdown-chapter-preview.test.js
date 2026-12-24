@@ -49,8 +49,7 @@ test("an empty page gives no rows; the footer counts words", () => {
   assert.equal(markdownWordsLabel("one two three"), "3 words");
 });
 
-test("the dashboard card draws Markdown chapters as a page and counts words, not nodes", async () => {
+test("the dashboard card draws a Markdown file as a page", async () => {
   const src = await readFile(new URL("../src/features/workspace/PostgresWorkspaceDashboard.jsx", import.meta.url), "utf8");
-  assert.match(src, /markdownText !== null \? <MiniPage text=\{markdownText\} \/> : <MiniCanvas/);
-  assert.match(src, /markdownText !== null \? markdownWordsLabel\(markdownText\)/);
+  assert.match(src, /<MiniPage text=\{preview\.text\} \/>/);
 });

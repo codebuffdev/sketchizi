@@ -98,8 +98,8 @@ test("next chapter name inherits the naming prefix and zero padding", () => {
   const five = resolveChapterSequence(rows().filter((r) => !r.name.startsWith("day-10")));
   assert.equal(suggestNextChapterName(five), "day-06-systemdesign-");
   assert.equal(suggestNextChapterName([{ id: "a", name: "day-09" }]), "day-10");
-  assert.equal(suggestNextChapterName([{ id: "a", name: "Intro" }, { id: "b", name: "Basics" }]), "Chapter 03");
-  assert.equal(suggestNextChapterName([]), "Chapter 01");
+  assert.equal(suggestNextChapterName([{ id: "a", name: "Intro" }, { id: "b", name: "Basics" }]), "Untitled 3");
+  assert.equal(suggestNextChapterName([]), "Untitled 1");
 });
 
 test("chapter labels and neighbours", () => {
@@ -139,7 +139,7 @@ const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 test("editor header shows the chapter badge (no prev/next rail) and app wires navigation", async () => {
   const header = await read("../src/components/app/DesktopAppHeader.jsx");
   const app = await readAppSource();
-  assert.match(header, /Chapter \{chapterNav\.index \+ 1\} of \{chapterNav\.total\}/);
+  assert.match(header, /File \{chapterNav\.index \+ 1\} of \{chapterNav\.total\}/);
   assert.doesNotMatch(header, /desktop-app-chapter-rail/, "prev/next chevron rail is intentionally removed from the right rail");
   assert.match(app, /useChapterNavigation/);
   assert.match(app, /onNavigateChapter=\{navigateToChapter\}/);

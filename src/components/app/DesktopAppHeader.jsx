@@ -18,7 +18,6 @@ import { getCanvasBrowserTitle } from "../../features/files/documentTitle.js";
 import { getCommandPaletteShortcut } from "../../features/commands/platformShortcut.js";
 import { applyTitleBarColor } from "../../features/navigation/titleBarColors.js";
 import { BROWSER_DRAFT_LABEL } from "../../features/workspace/tabCloudState.js";
-import { formatChapterShortLabel } from "../../features/workspace/chapterSequence.js";
 import { MAX_PINNED_TABS, PIN_LIMIT_MESSAGE } from "../../features/workspace/tabPinning.js";
 import { getDbSyncView } from "../../features/workspace/syncView.js";
 import { useOfflineStatus } from "../../features/offline/useOfflineStatus.js";
@@ -1356,9 +1355,9 @@ export default function DesktopAppHeader({
       <div className="desktop-app-top-controls">
         {/* Chapter position lives with the view controls, not inside the tab track. */}
         {chapterNav && (
-          <span className="desktop-app-chapter-badge" title={`Chapter ${chapterNav.index + 1} of ${chapterNav.total}`}>
-            <span aria-hidden="true">{formatChapterShortLabel(chapterNav.index + 1)} · {chapterNav.index + 1}/{chapterNav.total}</span>
-            <span className="desktop-app-chapter-badge-sr">Chapter {chapterNav.index + 1} of {chapterNav.total}</span>
+          <span className="desktop-app-chapter-badge" title={`File ${chapterNav.index + 1} of ${chapterNav.total} in this project`}>
+            <span aria-hidden="true">{chapterNav.index + 1}/{chapterNav.total}</span>
+            <span className="desktop-app-chapter-badge-sr">File {chapterNav.index + 1} of {chapterNav.total}</span>
           </span>
         )}
         <DeveloperModeTrigger onClick={() => { setOpenMenu(null); onBeforeOpenPanel?.(); onOpenByodbModal?.(); }} />
@@ -1409,6 +1408,7 @@ export default function DesktopAppHeader({
         onOpenChapter={(project, chapter) => { setIsDashboardOpen(false); return onOpenWorkspaceDiagram?.(project, chapter); }}
         activeProjectId={activeCloudProjectId}
         activeChapterId={activeCloudDiagramId}
+        isDark={Boolean(isDarkTheme)}
       />
       {children ? <div className="desktop-app-global-ai-control">{children}</div> : null}
       </div>

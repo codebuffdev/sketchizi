@@ -111,9 +111,9 @@ test("header Workspace icon button toggles a quick popover instead of navigating
   assert.match(popover, /closeOnEscape\(\(\) => \{/);
   assert.match(popover, /pointerdown/);
   assert.match(popover, /Dashboard ↗/);
-  assert.match(popover, /Switch chapters without leaving the editor/);
-  assert.match(popover, /\+ New chapter in \{project\?\.name\}/);
-  assert.match(popover, /formatChapterLabel\(chapter\.chapterNumber\)/);
+  assert.match(popover, /Switch files without leaving the editor/);
+  assert.match(popover, /\+ New file in \{project\?\.name\}/);
+  assert.doesNotMatch(popover, /formatChapterLabel/);
   // The Dashboard opens as an in-app overlay owned by the header; chapters open in the editor.
   assert.match(header, /onOpenDashboard=\{\(\) => \{ void openDashboardOverlay\(\); \}\}/);
   assert.match(app, /onOpenWorkspaceDiagram=\{openWorkspaceDiagram\}/);
