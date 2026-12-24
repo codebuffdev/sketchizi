@@ -20,6 +20,7 @@
   background: var(--ds-code); color: var(--ds-ink); font: 13px/1.6 var(--ds-mono); white-space: pre; resize: vertical;
 }
 .app .devops-compare-result { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.app .devops-compare-result > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .app .devops-compare-result p { display: flex; flex-wrap: wrap; gap: 6px; }
 .app .devops-compare-result p > span { padding: 3px 9px; border-radius: 99px; font-weight: 600; }
 .app .devops-compare-result .is-added { background: var(--ds-ok-soft); color: var(--ds-ok); }

@@ -1413,35 +1413,43 @@ function App() {
   }, [collaborationCanEdit, queueSketchSave, showToast]);
 
   /**
-   * The canvas a studio's diagram goes on: a new Canvas tab called `name`, or with target "canvas" the open one. The empty
-   * canvas behind the welcome screen is used as it is, so none is left over. Null when nothing can be drawn.
+   * The canvas a studio's diagram goes on: with target "tab" a new Canvas tab called `name`, otherwise the open tab with that
+   * id. The empty canvas behind the welcome screen is used as it is, so none is left over. Null when nothing can be drawn.
    */
   const prepareStudioCanvas = useCallback(async (target, name) => {
     if (!collaborationCanEdit) {
       showToast("You can only view this canvas, so a diagram can't be added to it.", "error");
       return null;
     }
+    const current = apiRef.current;
+    const isOpen = (tab) => tab.id === activeCanvasIdRef.current;
+    const tab = canvasTabsRef.current.find((item) => (target === "tab" ? startupChooserOpen && isOpen(item) && current?.updateScene && !current.getSceneElements?.().length : item.id === target) && isDrawingTab(item));
+    if (!tab && target !== "tab") {
+      showToast("That tab is not open any more. Choose another one.", "error");
+      return null;
+    }
     startupChoiceMadeRef.current = true;
     setStartupChooserOpen(false);
-    const tab = canvasTabsRef.current.find((item) => item.id === activeCanvasIdRef.current);
-    const current = apiRef.current;
-    const useOpenCanvas = target === "canvas" || (startupChooserOpen && !current?.getSceneElements?.().length);
-    if (useOpenCanvas && current?.updateScene && isDrawingTab(tab)) {
-      selectWorkspaceTab(tab.id); // leaves the tab's to-do list, if that is what is showing
-      return current;
-    }
-    createCanvasTab({ name, gridSetup: false });
-    // The new tab gets an editor of its own; wait until it has loaded its empty drawing.
+    // What the tab already holds must be there before a diagram is put beside it.
+    const holds = Boolean(tab) && !isOpen(tab) && (tab.snapshot?.elements || []).some((element) => element && !element.isDeleted);
+    if (tab) {
+      const ready = isOpen(tab) && current?.updateScene;
+      selectWorkspaceTab(tab.id); // also leaves the tab's to-do list, if that is what is showing
+      if (ready) return current;
+    } else createCanvasTab({ name, gridSetup: false });
+    // The tab gets an editor of its own; wait until it has loaded its drawing.
     for (const startedAt = Date.now(); Date.now() - startedAt < 8000;) {
       await new Promise((resolve) => window.setTimeout(resolve, 60));
       const api = apiRef.current;
       if (!api?.updateScene || api === current || api.getAppState?.().isLoading) continue;
       await new Promise((resolve) => window.setTimeout(resolve, 200));
-      if (apiRef.current === api) return api;
+      if (apiRef.current === api && (!holds || api.getSceneElements().length)) return api;
     }
-    showToast("The new canvas did not open. Try again.", "error");
+    showToast("The canvas did not open. Try again.", "error");
     return null;
   }, [activeCanvasIdRef, canvasTabsRef, collaborationCanEdit, createCanvasTab, selectWorkspaceTab, showToast, startupChooserOpen]);
+
+  const placeOf = useCallback((target) => (target === "tab" ? "opened in its own tab" : `added to “${canvasTabsRef.current.find((tab) => tab.id === target)?.name || "your tab"}”`), [canvasTabsRef]);
 
   /** Adds a studio's diagram beside what is already on the canvas, or where the one it replaces was, as one step to undo. */
   const addStudioDiagram = useCallback((api, kept, created, replacedBounds = null) => {
@@ -1489,9 +1497,9 @@ function App() {
     const existing = api.getSceneElementsIncludingDeleted?.() || api.getSceneElements?.() || [];
     const { kept, replacedBounds } = practice ? { kept: existing, replacedBounds: null } : replaceKubernetesDiagram(existing);
     addStudioDiagram(api, kept, created, replacedBounds);
-    showToast(`Kubernetes diagram ${target === "canvas" ? "added to this canvas" : "opened in its own tab"}: ${resources.length} resource${resources.length === 1 ? "" : "s"}.`);
+    showToast(`Kubernetes diagram ${placeOf(target)}: ${resources.length} resource${resources.length === 1 ? "" : "s"}.`);
     return true;
-  }, [addStudioDiagram, prepareStudioCanvas, showToast]);
+  }, [addStudioDiagram, placeOf, prepareStudioCanvas, showToast]);
 
   const createComposeDiagram = useCallback(async (composeDocument, { target = "tab" } = {}) => {
     if (!Object.keys(composeDocument?.services || {}).length) {
@@ -1512,9 +1520,9 @@ function App() {
     const created = attachArrows(finishStudioElements(skeleton), ties);
     addStudioDiagram(api, api.getSceneElementsIncludingDeleted?.() || [], created);
     setDockerStudioOpen(false);
-    showToast(target === "canvas" ? "Compose diagram added to this canvas." : "Compose diagram opened in its own tab.");
+    showToast(`Compose diagram ${placeOf(target)}.`);
     return true;
-  }, [addStudioDiagram, prepareStudioCanvas, showToast]);
+  }, [addStudioDiagram, placeOf, prepareStudioCanvas, showToast]);
 
   const createSqlDiagram = useCallback(async (schema, { target = "tab" } = {}) => {
     // Before the tab is made, so that a lost connection does not leave an empty one.
@@ -1529,9 +1537,9 @@ function App() {
     const { skeleton, files, ties } = buildSqlScene(schema);
     api.addFiles?.(files);
     addStudioDiagram(api, api.getSceneElementsIncludingDeleted?.() || [], attachArrows(finishStudioElements(skeleton), ties));
-    showToast(`Database diagram ${target === "canvas" ? "added to this canvas" : "opened in its own tab"}: ${schema.tables.length} table${schema.tables.length === 1 ? "" : "s"}.`);
+    showToast(`Database diagram ${placeOf(target)}: ${schema.tables.length} table${schema.tables.length === 1 ? "" : "s"}.`);
     return true;
-  }, [addStudioDiagram, prepareStudioCanvas, showToast]);
+  }, [addStudioDiagram, placeOf, prepareStudioCanvas, showToast]);
 
   // Draws what a studio made of its text: `build(scenes)` gives the skeleton, `name` is for the tab and `about` for the message.
   const drawStudioDiagram = useCallback(async ({ build, name, about, target }) => {
@@ -1551,9 +1559,9 @@ function App() {
     const created = attachArrows(finishStudioElements(skeleton.filter((element) => !element.fileId || loaded.has(element.fileId))), ties);
     addStudioDiagram(api, api.getSceneElementsIncludingDeleted?.() || [], created);
     if (loaded.size < icons.length + own.length) showToast("Some icons did not load. The diagram is complete without them.", "warning");
-    else showToast(`${name} ${target === "canvas" ? "added to this canvas" : "opened in its own tab"}: ${about}.`);
+    else showToast(`${name} ${placeOf(target)}: ${about}.`);
     return true;
-  }, [addStudioDiagram, prepareStudioCanvas, showToast]);
+  }, [addStudioDiagram, placeOf, prepareStudioCanvas, showToast]);
   const createTerraformDiagram = useCallback((project, { target = "tab" } = {}) => drawStudioDiagram({
     build: (scenes) => scenes.buildTerraformScene(project), name: "Cloud diagram", about: `${project.cards.length} resource${project.cards.length === 1 ? "" : "s"}`, target,
   }), [drawStudioDiagram]);
@@ -1561,21 +1569,23 @@ function App() {
     build: (scenes) => scenes.buildWorkflowScene(model), name: "Workflow diagram", about: `${model.jobs.length} job${model.jobs.length === 1 ? "" : "s"}`, target,
   }), [drawStudioDiagram]);
 
-  // Two versions of a text in one diagram, always in a tab of its own.
-  const createComparison = useCallback((studio, comparison) => drawStudioDiagram({
+  // Two versions of a text in one diagram.
+  const createComparison = useCallback((studio, comparison, { target = "tab" } = {}) => drawStudioDiagram({
     build: (scenes) => scenes.buildComparisonScene({
       docker: scenes.buildComposeScene, sql: scenes.buildSqlScene, terraform: scenes.buildTerraformScene, actions: scenes.buildWorkflowScene,
       kubernetes: ({ resources, links }, options) => scenes.buildKubernetesScene(resources, { ...options, links }),
-    }[studio], comparison), name: "Comparison", about: `${comparison.items.length} change${comparison.items.length === 1 ? "" : "s"}`, target: "tab",
+    }[studio], comparison), name: "Comparison", about: `${comparison.items.length} change${comparison.items.length === 1 ? "" : "s"}`, target,
   }), [drawStudioDiagram]);
 
-  // The open canvas a studio offers to put its diagram on. Kubernetes replaces the resources it made there before.
-  const studioCanvas = useMemo(() => {
-    const tab = dockerStudioOpen || kubernetesStudioOpen || sqlStudioOpen || terraformStudioOpen || actionsStudioOpen ? canvasTabs.find((item) => item.id === activeCanvasId) : null;
-    if (!isDrawingTab(tab)) return null;
-    const updates = kubernetesStudioOpen && Boolean(apiRef.current?.getSceneElements?.().some(isKubernetesDiagramPart));
-    return { name: tab.name, updates };
-  }, [actionsStudioOpen, activeCanvasId, canvasTabs, dockerStudioOpen, kubernetesStudioOpen, sqlStudioOpen, terraformStudioOpen]);
+  // The open tabs a studio offers to put its diagram on, the one that is showing first. Kubernetes replaces the resources it made there before.
+  const studioTabs = useMemo(() => {
+    if (!(dockerStudioOpen || kubernetesStudioOpen || sqlStudioOpen || terraformStudioOpen || actionsStudioOpen)) return [];
+    return canvasTabs.filter((tab) => isDrawingTab(tab) && !(startupChooserOpen && tab.id === activeCanvasId)).map((tab) => {
+      const active = tab.id === activeCanvasId;
+      const elements = (active ? apiRef.current?.getSceneElements?.() : tab.snapshot?.elements) || [];
+      return { id: tab.id, name: tab.name, active, updates: kubernetesStudioOpen && elements.some((element) => !element.isDeleted && isKubernetesDiagramPart(element)) };
+    }).sort((one, other) => other.active - one.active);
+  }, [actionsStudioOpen, activeCanvasId, canvasTabs, dockerStudioOpen, kubernetesStudioOpen, sqlStudioOpen, startupChooserOpen, terraformStudioOpen]);
 
   const moreToolsToggle = collaborationCanEdit ? (
     <MoreTools
@@ -2882,11 +2892,11 @@ function App() {
           onCreate={createDesignFromStudio}
         />
       )}
-      {dockerStudioOpen && <DockerComposeStudio onClose={() => setDockerStudioOpen(false)} onCreateDiagram={createComposeDiagram} onCompare={createComparison} onSwitch={openDevOpsStudio} canvas={studioCanvas} blankStart={startupChooserOpen} />}
-      {kubernetesStudioOpen && <KubernetesStudio onClose={() => setKubernetesStudioOpen(false)} onCreateDiagram={createKubernetesDiagram} onApplyResourceYaml={applyKubernetesResourceYaml} onCompare={createComparison} onSwitch={openDevOpsStudio} canvas={studioCanvas} blankStart={startupChooserOpen} />}
-      {sqlStudioOpen && <SqlStudio onClose={() => setSqlStudioOpen(false)} onCreateDiagram={createSqlDiagram} onCompare={createComparison} onSwitch={openDevOpsStudio} canvas={studioCanvas} blankStart={startupChooserOpen} />}
-      {terraformStudioOpen && <TerraformStudio onClose={() => setTerraformStudioOpen(false)} onCreateDiagram={createTerraformDiagram} onCompare={createComparison} onSwitch={openDevOpsStudio} canvas={studioCanvas} blankStart={startupChooserOpen} />}
-      {actionsStudioOpen && <ActionsStudio onClose={() => setActionsStudioOpen(false)} onCreateDiagram={createWorkflowDiagram} onCompare={createComparison} onSwitch={openDevOpsStudio} canvas={studioCanvas} blankStart={startupChooserOpen} />}
+      {dockerStudioOpen && <DockerComposeStudio onClose={() => setDockerStudioOpen(false)} onCreateDiagram={createComposeDiagram} onCompare={createComparison} onSwitch={openDevOpsStudio} diagramTabs={studioTabs} blankStart={startupChooserOpen} />}
+      {kubernetesStudioOpen && <KubernetesStudio onClose={() => setKubernetesStudioOpen(false)} onCreateDiagram={createKubernetesDiagram} onApplyResourceYaml={applyKubernetesResourceYaml} onCompare={createComparison} onSwitch={openDevOpsStudio} diagramTabs={studioTabs} blankStart={startupChooserOpen} />}
+      {sqlStudioOpen && <SqlStudio onClose={() => setSqlStudioOpen(false)} onCreateDiagram={createSqlDiagram} onCompare={createComparison} onSwitch={openDevOpsStudio} diagramTabs={studioTabs} blankStart={startupChooserOpen} />}
+      {terraformStudioOpen && <TerraformStudio onClose={() => setTerraformStudioOpen(false)} onCreateDiagram={createTerraformDiagram} onCompare={createComparison} onSwitch={openDevOpsStudio} diagramTabs={studioTabs} blankStart={startupChooserOpen} />}
+      {actionsStudioOpen && <ActionsStudio onClose={() => setActionsStudioOpen(false)} onCreateDiagram={createWorkflowDiagram} onCompare={createComparison} onSwitch={openDevOpsStudio} diagramTabs={studioTabs} blankStart={startupChooserOpen} />}
       {templatesModalOpen && (
         <ArchitectureTemplatesModal
           isOpen={templatesModalOpen}

@@ -163,7 +163,7 @@ function highlightLine(line) {
   return <>{indentMarkup}<span className="docker-yaml-punctuation">{listMarker}</span><span className="docker-yaml-key">{key}</span><span className="docker-yaml-punctuation">{separator}</span><span className={valueClass}>{value}</span></>;
 }
 
-export default function DockerComposeStudio({ onClose, onCreateDiagram, onCompare, onSwitch, canvas = null, blankStart = false }) {
+export default function DockerComposeStudio({ onClose, onCreateDiagram, onCompare, onSwitch, diagramTabs = [], blankStart = false }) {
   const [yamlText, setYamlText] = useState(() => readStudioDraft("docker") ?? STARTER);
   const [savedYaml, setSavedYaml] = useState(STARTER);
   const [selectedService, setSelectedService] = useState(() => Object.keys(parseComposeYaml(yamlText).document?.services || {})[0] || "");
@@ -383,8 +383,8 @@ export default function DockerComposeStudio({ onClose, onCreateDiagram, onCompar
   const lineCount = yamlText.split("\n").length;
   const lineNumbers = useMemo(() => Array.from({ length: lineCount }, (_, i) => <span key={i}>{i + 1}</span>), [lineCount]);
 
-  const createComparison = async (comparison) => {
-    if (await onCompare?.("docker", comparison) === false) return false;
+  const createComparison = async (comparison, target) => {
+    if (await onCompare?.("docker", comparison, { target }) === false) return false;
     onClose?.();
     return true;
   };
@@ -406,7 +406,7 @@ export default function DockerComposeStudio({ onClose, onCreateDiagram, onCompar
           <button type="button" className="docker-studio-secondary" onClick={addService} disabled={!composeDoc}>+ Service</button>
           <button type="button" className="docker-studio-secondary" onClick={exportReport} disabled={!composeDoc}>Preflight report</button>
           <button type="button" className="docker-studio-secondary" onClick={exportYaml} disabled={!composeDoc}>Export YAML</button>
-          <DiagramActions prefix="docker-studio" canvas={canvas} blankStart={blankStart} onCreate={createDiagram} disabled={!composeDoc || Boolean(parsed.error)} />
+          <DiagramActions prefix="docker-studio" tabs={diagramTabs} blankStart={blankStart} onCreate={createDiagram} disabled={!composeDoc || Boolean(parsed.error)} />
         </div>
         <button type="button" className="docker-studio-close" onClick={close} aria-label="Close Docker Compose Studio">×</button>
       </header>
@@ -424,7 +424,7 @@ export default function DockerComposeStudio({ onClose, onCreateDiagram, onCompar
             { id: "compare", label: "Compare" },
             { id: "conversion", label: "Convert to K8s" },
           ]} />
-          {workspaceTab === "compare" && <StudioCompare id="docker" text={yamlText} onText={setYamlText} compare={compareCompose} accept=".yaml,.yml,application/yaml,text/yaml" onCreate={createComparison}
+          {workspaceTab === "compare" && <StudioCompare id="docker" text={yamlText} onText={setYamlText} compare={compareCompose} accept=".yaml,.yml,application/yaml,text/yaml" onCreate={createComparison} tabs={diagramTabs}
             onOpen={({ open }) => { if (open[0] === "services") chooseService(open[1]); else showInYaml(open); }} />}
           {parsed.error && <div className="docker-studio-parse-error" role="alert"><strong>YAML needs attention</strong><p>{parsed.error}</p></div>}
           {!parsed.error && !serviceEntries.length && workspaceTab !== "conversion" && workspaceTab !== "compare" && <div className="docker-studio-empty-check">Define services in YAML to see their containers here.</div>}

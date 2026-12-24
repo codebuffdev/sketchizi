@@ -187,7 +187,14 @@
 .app .devops-convert ul strong { color: var(--ds-ink); }
 
 /* Phones: the main button leads the row of actions, and the two panes are stacked and scroll together. */
-/* The name of the open canvas can be long; the button is not. */
+/* The open tabs a diagram can go on. Drawn above the whole studio, so the row of buttons can scroll without cutting it off. */
+.app .devops-add-here svg { margin-left: 3px; vertical-align: middle; }
+.app :is(.docker-studio, .k8s-studio) .devops-tab-list { position: fixed; z-index: 40; box-sizing: border-box; padding: 5px; border: 1px solid var(--ds-line); border-radius: 10px; background: var(--ds-surface); box-shadow: 0 12px 32px rgb(0 0 0 / .22); overflow-y: auto; }
+.app :is(.docker-studio, .k8s-studio) .devops-tab-list button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 34px; margin: 0; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: var(--ds-ink); font: 500 13px/1.2 var(--ds-sans); text-align: left; cursor: pointer; }
+.app :is(.docker-studio, .k8s-studio) .devops-tab-list button:is(:hover, :focus-visible) { outline: 0; background: var(--ds-raised); }
+.app .devops-tab-list span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app .devops-tab-list small { flex: none; color: var(--ds-muted); font: 500 12px/1 var(--ds-sans); }
+/* The name of a tab can be long; the button is not. */
 .app .devops-add-here > span { display: inline-block; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 
 .app .k8s-studio .k8s-studio-header-row { display: flex; align-items: center; gap: 10px; min-width: 0; margin-left: auto; }

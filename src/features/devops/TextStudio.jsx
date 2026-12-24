@@ -22,7 +22,7 @@ const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`;
  * - compare(old, new) → a comparison, see compare/comparison.js
  * `children({ tab, model, worst, selected, select })` shows a tab; select(id, line) marks one thing and its line.
  */
-export default function TextStudio({ studio, onClose, onCreateDiagram, onCompare, onSwitch, canvas = null, blankStart = false, children }) {
+export default function TextStudio({ studio, onClose, onCreateDiagram, onCompare, onSwitch, diagramTabs = [], blankStart = false, children }) {
   const { id, title, starter, parse, check, files } = studio;
   const [text, setText] = useState(() => readStudioDraft(id) ?? starter);
   const [savedText, setSavedText] = useState(starter);
@@ -82,8 +82,8 @@ export default function TextStudio({ studio, onClose, onCreateDiagram, onCompare
       close();
     } catch (cause) { setMessage({ text: cause?.message || "Could not create the diagram.", error: true }); }
   };
-  const createComparison = async (comparison) => {
-    if (await onCompare?.(id, comparison) === false) return false;
+  const createComparison = async (comparison, target) => {
+    if (await onCompare?.(id, comparison, { target }) === false) return false;
     close();
     return true;
   };
@@ -103,7 +103,7 @@ export default function TextStudio({ studio, onClose, onCreateDiagram, onCompare
           <input ref={fileInputRef} type="file" multiple accept={files.accept} hidden onChange={importFiles} aria-label={`Import ${title} files`} />
           <button type="button" className="docker-studio-secondary" onClick={() => fileInputRef.current?.click()} title={files.title}>{files.label}</button>
           <button type="button" className="docker-studio-secondary" onClick={exportText} disabled={!text.trim()}>Export</button>
-          <DiagramActions prefix="docker-studio" canvas={canvas} blankStart={blankStart} onCreate={createDiagram} disabled={!drawable} />
+          <DiagramActions prefix="docker-studio" tabs={diagramTabs} blankStart={blankStart} onCreate={createDiagram} disabled={!drawable} />
         </div>
         <button type="button" className="docker-studio-close" onClick={close} aria-label={`Close ${title} Studio`}>×</button>
       </header>
@@ -112,7 +112,7 @@ export default function TextStudio({ studio, onClose, onCreateDiagram, onCompare
         <aside className="docker-studio-resource-pane" aria-label="What the text means">
           <StudioTabs label={`${title} Studio views`} active={active} onSelect={setTab} tabs={[...tabs, { id: "validation", label: "Validation", count: checks.count, tone: checks.severity }, { id: "compare", label: "Compare" }]} />
           {active === "compare" && <StudioCompare id={id} text={text} onText={(next) => { setText(next); setMessage(null); }} compare={studio.compare} accept={files.accept} join={files.join}
-            onOpen={(item) => select(item.open, item.line)} onCreate={createComparison} />}
+            onOpen={(item) => select(item.open, item.line)} onCreate={createComparison} tabs={diagramTabs} />}
           {active !== "validation" && active !== "compare" && (drawable || studio.hasContent?.(model)
             ? children({ tab: active, model, worst, selected, select })
             : <div className="docker-studio-empty-check">{studio.empty} to see it here.</div>)}

@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import AddToTab from "../AddToTab.jsx";
 import { readStudioDraft, writeStudioDraft } from "../devopsStudio.js";
 import { STATUS_WORDS, countChanges } from "./comparison.js";
 import "./studio-compare.css";
@@ -16,9 +17,9 @@ export async function joinYamlFiles(files) {
 /**
  * The view that compares the text of a studio, the new version, with an older one. `compare(old, new)` gives a comparison
  * (see comparison.js), `join` makes one text of several files (without it one file can be picked), `onOpen(item)` shows a
- * change in the text, `onCreate(comparison)` draws it and gives false when that did not work, `onText` replaces the text.
+ * change in the text, `onCreate(comparison, target)` draws it on a tab of its own ("tab") or one of `tabs` and gives false when that did not work, `onText` replaces the text.
  */
-export default function StudioCompare({ id, text, onText, compare, accept, join = null, onOpen, onCreate }) {
+export default function StudioCompare({ id, text, onText, compare, accept, join = null, tabs = [], onOpen, onCreate }) {
   const [old, setOld] = useState(() => readOld(id)); // { name, text }
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -43,9 +44,9 @@ export default function StudioCompare({ id, text, onText, compare, accept, join 
     } catch (cause) { setProblem(cause?.message || "The file could not be read."); }
   };
   const swap = () => { const now = text; onText(old.text); setOld({ name: "the text from the editor", text: now }); };
-  const draw = async () => {
+  const draw = async (target) => {
     setBusy(true);
-    try { if (await onCreate(comparison) === false) setBusy(false); } catch (cause) { setProblem(cause?.message || "The diagram could not be made."); setBusy(false); }
+    try { if (await onCreate(comparison, target) === false) setBusy(false); } catch (cause) { setProblem(cause?.message || "The diagram could not be made."); setBusy(false); }
   };
   const input = <input ref={fileRef} type="file" accept={accept} multiple={Boolean(join)} hidden onChange={pick} aria-label="Old version" />;
 
@@ -80,7 +81,10 @@ export default function StudioCompare({ id, text, onText, compare, accept, join 
     {counts && <>
       <div className="devops-compare-result">
         <p role="status">{counts.all ? ["added", "removed", "changed"].filter((status) => counts[status]).map((status) => <span key={status} className={`is-${status}`}>{counts[status]} {status}</span>) : "Nothing changed. Comments and the order of the text do not count."}</p>
-        {counts.all > 0 && <button type="button" className="is-main" onClick={draw} disabled={busy}>{busy ? "Opening…" : "Show as diagram"}</button>}
+        {counts.all > 0 && <div>
+          <AddToTab tabs={tabs.map((tab) => ({ ...tab, updates: false }))} disabled={busy} onPick={draw} />
+          <button type="button" className="is-main" onClick={() => draw("tab")} disabled={busy} title="Open both versions as one diagram in a new tab">{busy ? "Opening…" : "Show as diagram"}</button>
+        </div>}
       </div>
       <ul>{comparison.items.map((item, index) => <li key={index} className={`is-${item.status}`}>
         <p>{item.open ? <button type="button" onClick={() => onOpen(item)} title="Show in the text">{item.name || item.kind}</button> : <strong>{item.name || item.kind}</strong>} <small>{STATUS_WORDS[item.status]} {item.kind}</small></p>

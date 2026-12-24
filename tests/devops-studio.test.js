@@ -58,14 +58,20 @@ test("a diagram's tab is named after the project, and no two tabs get the same n
   assert.equal(diagramTabName("shop", "x", [{ name: "shop" }, { name: "shop 2" }]), "shop 3");
 });
 
-test("both studios say where the diagram goes: its own tab, or the canvas that is open", async () => {
+test("the studios say where the diagram goes: its own tab, or any of the open canvas tabs", async () => {
   const actions = await read("src/features/devops/DiagramActions.jsx");
   assert.match(actions, /Open in new tab/);
-  assert.match(actions, /"Update" : "Add to"\} <span>\{canvas\.name\}<\/span>/);
+  const choice = await read("src/features/devops/AddToTab.jsx");
+  assert.match(choice, /"Update" : "Add to"\} <span>\{tab\.name\}<\/span>/);
+  assert.match(choice, /role="menu"/, "several tabs are a list to choose from");
   for (const [file, prefix] of [["docker-compose/ui/DockerComposeStudio", "docker-studio"], ["kubernetes-studio/ui/KubernetesStudio", "k8s-studio"]]) {
     assert.match(await read(`src/features/${file}.jsx`), new RegExp(`<DiagramActions prefix="${prefix}"`));
   }
-  assert.match(await read("src/App.jsx"), /createComposeDiagram = useCallback\(async \(composeDocument, \{ target = "tab" \}/);
+  const app = await read("src/App.jsx");
+  assert.equal(app.match(/diagramTabs=\{studioTabs\}/g).length, 5);
+  assert.match(app, /canvasTabs\.filter\(\(tab\) => isDrawingTab\(tab\)/);
+  assert.match(app, /!holds \|\| api\.getSceneElements\(\)\.length/, "never drawn before the tab's own drawing is there");
+  assert.match(app, /createComposeDiagram = useCallback\(async \(composeDocument, \{ target = "tab" \}/);
 });
 
 test("updating a Kubernetes diagram takes the old one away whole and leaves the rest alone", () => {
