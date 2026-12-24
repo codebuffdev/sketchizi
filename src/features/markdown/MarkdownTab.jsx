@@ -2,7 +2,7 @@ import { createElement, memo, useCallback, useDeferredValue, useEffect, useLayou
 import { createPortal } from "react-dom";
 import { useFlushOnLeave } from "../../hooks/useFlushOnLeave.js";
 import {
-  STARTER_MARKDOWN, MARKDOWN_COLORS, MARKDOWN_FONTS, colorValue, fontCss, isFontId, continueListOnEnter, documentStats, extractOutline, inlineToPlainText, markdownFileName, normalizeMarkdownDoc,
+  STARTER_MARKDOWN, MARKDOWN_COLORS, MARKDOWN_FONTS, colorValue, fontCss, isFontId, continueListOnEnter, extractOutline, inlineToPlainText, markdownFileName, normalizeMarkdownDoc,
   parseInlineNodes, parseMarkdownBlocks, sanitizeUrl, slugify, withMarkdownText,
 } from "./markdownDocModel.js";
 import {
@@ -688,7 +688,7 @@ const isNativeField = (el) => el instanceof Element && (el.tagName === "INPUT" |
 /** Where focus should land when entering a block from above (start) or below (end). Tables are focused cell by cell. */
 const entryKey = (b, atEnd) => (b.type === "table" ? `${b.id}:${atEnd ? b.rows.length - 1 : -1}:0` : b.id);
 
-function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStatus = null, doc: docProp, active = true, isDarkTheme = true, storageLabel = "This device", storageMode = "local", onChange, isZen = false, onToggleZen = null, aiOpen = false, onToggleAi = null, externalUpdate = null, topBanner = null, onOpenNotionLink = null, onOpenExternalLink = null }) {
+function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStatus = null, doc: docProp, active = true, isDarkTheme = true, storageMode = "local", onChange, isZen = false, onToggleZen = null, aiOpen = false, onToggleAi = null, externalUpdate = null, topBanner = null, onOpenNotionLink = null, onOpenExternalLink = null }) {
   // Embedded pictures are long data: URLs; the Source view shows short tokens for them (see markdownImages.js).
   const imgStore = useRef(new Map()).current;
   const [init] = useState(() => {
@@ -710,6 +710,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const showMinimap = isZen ? zenMinimapOpen : minimapOpen;
   const [activeId, setActiveId] = useState(null);
   const [menu, setMenu] = useState(false);
+  const [downloadMenu, setDownloadMenu] = useState(false);
   const [slash, setSlash] = useState(null);
   const [toast, setToast] = useState("");
   // Write in Notion: null = closed; { resume } reopens it after a Notion authorization round trip.
@@ -1615,14 +1616,14 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
 
   /* ---- toolbar menus close when you click elsewhere or press Escape ---- */
   useEffect(() => {
-    if (!menu && !colorMenu && !fontMenu) return undefined;
-    const close = () => { setMenu(false); setColorMenu(false); setFontMenu(false); setSizeMenu(false); };
+    if (!menu && !colorMenu && !fontMenu && !sizeMenu && !downloadMenu) return undefined;
+    const close = () => { setMenu(false); setColorMenu(false); setFontMenu(false); setSizeMenu(false); setDownloadMenu(false); };
     const onDown = (e) => { if (!e.target.closest?.("[data-mdt-menu]")) close(); };
     const onKey = (e) => { if (e.key === "Escape") close(); };
     document.addEventListener("mousedown", onDown, true);
     document.addEventListener("keydown", onKey, true);
     return () => { document.removeEventListener("mousedown", onDown, true); document.removeEventListener("keydown", onKey, true); };
-  }, [menu, colorMenu, fontMenu]);
+  }, [menu, colorMenu, fontMenu, sizeMenu, downloadMenu]);
 
   /* ---- make sure the web fonts are on hand before a menu previews them ---- */
   useEffect(() => {
@@ -1970,9 +1971,6 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const deferredBlocks = useDeferredValue(blocks);
   const labels = useMemo(() => listLabels(blocks), [blocks]);
   const outline = useMemo(() => outlineFromBlocks(deferredBlocks, plainOf), [deferredBlocks]);
-  const currentText = mode === "source" ? sourceText : null;
-  const deferredText = useMemo(() => currentText ?? blocksToMarkdown(deferredBlocks), [currentText, deferredBlocks]);
-  const stats = useMemo(() => documentStats(deferredText), [deferredText]);
   const guides = useMemo(() => outlineGuides(outline.map((h) => h.level)), [outline]);
   const outlinePosition = Math.max(1, outline.findIndex((h) => h.id === outlineActive) + 1); // which heading is being read (1-based)
   // Outline scroll-spy: the last heading that has reached the top of the page area is the one being read.
@@ -2032,6 +2030,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const fullText = () => (modeRef.current === "source" ? expandDataImages(sourceText, imgStore) : blocksToMarkdown(blocksRef.current));
   // Notion turns pasted Markdown into real blocks, so "export" is one click here and one Ctrl/Cmd+V there.
   const embedPictures = async (text) => resolveDiagramPictures(collectDiagramCodes(parseMarkdownBlocks(text)), getLinkHost());
+  const downloadMarkdown = () => downloadText(markdownFileName(docRef.current.title), fullText(), "text/markdown");
   const exportHtml = async () => {
     const text = fullText();
     const pictures = await embedPictures(text);
@@ -2348,7 +2347,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
                 </div>
                 <div className="mdt-cluster" role="group" aria-label="Block type and lists">
                   <div className="mdt-menu-wrap" data-mdt-menu>
-                    <button type="button" className="mdt-btn mdt-btn-text" onMouseDown={keepSelection} onClick={() => { setColorMenu(false); setFontMenu(false); setSizeMenu(false); setMenu((v) => !v); }} aria-haspopup="menu" aria-expanded={menu} title="Turn into…">
+                    <button type="button" className="mdt-btn mdt-btn-text" onMouseDown={keepSelection} onClick={() => { setDownloadMenu(false); setColorMenu(false); setFontMenu(false); setSizeMenu(false); setMenu((v) => !v); }} aria-haspopup="menu" aria-expanded={menu} title="Turn into…">
                       <span>{activeLabel}</span><Icon size={12}>{ICONS.chevron}</Icon>
                     </button>
                     {menu && (
@@ -2373,7 +2372,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
                 </div>
                 <div className="mdt-cluster" role="group" aria-label="Font, size and color">
                   <div className="mdt-menu-wrap" data-mdt-menu>
-                    <button type="button" className="mdt-btn mdt-btn-text mdt-btn-font" onMouseDown={keepSelection} onClick={() => { setMenu(false); setColorMenu(false); setSizeMenu(false); setFontMenu((v) => !v); }} aria-haspopup="menu" aria-expanded={fontMenu} title="Font" aria-label="Font">
+                    <button type="button" className="mdt-btn mdt-btn-text mdt-btn-font" onMouseDown={keepSelection} onClick={() => { setDownloadMenu(false); setMenu(false); setColorMenu(false); setSizeMenu(false); setFontMenu((v) => !v); }} aria-haspopup="menu" aria-expanded={fontMenu} title="Font" aria-label="Font">
                       <span className="mdt-font-aa">Aa</span><Icon size={11}>{ICONS.chevron}</Icon>
                     </button>
                     {fontMenu && (
@@ -2388,7 +2387,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
                     )}
                   </div>
                   <div className="mdt-menu-wrap" data-mdt-menu>
-                    <button type="button" className={`mdt-btn mdt-btn-text mdt-btn-size${sizeMenu ? " is-on" : ""}`} onClick={() => { setMenu(false); setColorMenu(false); setFontMenu(false); setSizeMenu((v) => !v); }} aria-haspopup="dialog" aria-expanded={sizeMenu} title="Text size (headings scale with it)" aria-label={`Text size, ${fontSize} pixels`}>
+                    <button type="button" className={`mdt-btn mdt-btn-text mdt-btn-size${sizeMenu ? " is-on" : ""}`} onClick={() => { setDownloadMenu(false); setMenu(false); setColorMenu(false); setFontMenu(false); setSizeMenu((v) => !v); }} aria-haspopup="dialog" aria-expanded={sizeMenu} title="Text size (headings scale with it)" aria-label={`Text size, ${fontSize} pixels`}>
                       <span className="mdt-size-value">{fontSize}</span><Icon size={11}>{ICONS.chevron}</Icon>
                     </button>
                     {sizeMenu && (
@@ -2412,7 +2411,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
                     )}
                   </div>
                   <div className="mdt-menu-wrap" data-mdt-menu>
-                    <button type="button" className="mdt-btn mdt-btn-color" onMouseDown={keepSelection} onClick={() => { setMenu(false); setFontMenu(false); setSizeMenu(false); setColorMenu((v) => !v); }} aria-haspopup="menu" aria-expanded={colorMenu} title="Text & background color" aria-label="Text and background color">
+                    <button type="button" className="mdt-btn mdt-btn-color" onMouseDown={keepSelection} onClick={() => { setDownloadMenu(false); setMenu(false); setFontMenu(false); setSizeMenu(false); setColorMenu((v) => !v); }} aria-haspopup="menu" aria-expanded={colorMenu} title="Text & background color" aria-label="Text and background color">
                       <Icon>{ICONS.color}</Icon><Icon size={11}>{ICONS.chevron}</Icon>
                     </button>
                     {colorMenu && (
@@ -2456,8 +2455,15 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
             </div>
             <div className="mdt-cluster" role="group" aria-label="Copy and export">
               <button type="button" className="mdt-btn" onClick={() => copyText("Markdown", fullText())} title="Copy Markdown" aria-label="Copy Markdown"><Icon>{ICONS.copy}</Icon></button>
-              <button type="button" className="mdt-btn" onClick={() => downloadText(markdownFileName(docRef.current.title), fullText(), "text/markdown")} title="Download .md" aria-label="Download Markdown file"><Icon>{ICONS.download}</Icon></button>
-              <button type="button" className="mdt-btn mdt-btn-text" onClick={exportHtml} title="Export as HTML">HTML</button>
+              <div className="mdt-menu-wrap" data-mdt-menu>
+                <button type="button" className={`mdt-btn${downloadMenu ? " is-on" : ""}`} onClick={() => { setMenu(false); setColorMenu(false); setFontMenu(false); setSizeMenu(false); setDownloadMenu((v) => !v); }} aria-haspopup="menu" aria-expanded={downloadMenu} title="Download" aria-label="Download"><Icon>{ICONS.download}</Icon></button>
+                {downloadMenu && (
+                  <div className="mdt-menu mdt-download-menu" role="menu" aria-label="Download as">
+                    <button type="button" role="menuitem" onClick={() => { setDownloadMenu(false); downloadMarkdown(); }}><span>Markdown</span><kbd>.md</kbd></button>
+                    <button type="button" role="menuitem" onClick={() => { setDownloadMenu(false); exportHtml(); }}><span>Web page</span><kbd>.html</kbd></button>
+                  </div>
+                )}
+              </div>
             </div>
             {(isZen && onToggleAi) || onToggleZen ? (
               <div className="mdt-cluster mdt-cluster-focus" role="group" aria-label="Focus">
@@ -2471,15 +2477,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
             ) : null}
           </div>
         </div>
-        <div className="mdt-bar-foot">
-          <div className="mdt-bar-meta" role="status">
-            <span>{stats.words.toLocaleString()} words</span>
-            <span className="mdt-bar-optional">{stats.characters.toLocaleString()} characters</span>
-            {stats.readingMinutes > 0 && <span className="mdt-bar-optional">{stats.readingMinutes} min read</span>}
-            {toast && <span className="mdt-toast">{toast}</span>}
-          </div>
-          <span className="mdt-saved" title={`Saved on ${storageLabel}`}>Saved on {storageLabel}</span>
-        </div>
+        <div className="mdt-bar-meta" role="status">{toast && <span className="mdt-toast">{toast}</span>}</div>
       </div>
       {notionDialog && (
         <NotionPublishDialog

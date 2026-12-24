@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import {
   STARTER_MARKDOWN, continueListOnEnter, createMarkdownDoc, documentStats, extractOutline, insertLink, markdownFileName,
@@ -393,4 +394,14 @@ test("select-all, colour, image and bottom-bar wiring", async () => {
     assert.match(css, new RegExp(`\\.mdt-root\\.is-dark \\[data-tc="${c.id}"\\]`));
     assert.match(css, new RegExp(`\\.mdt-root\\.is-light \\[data-bg="${c.id}"\\]`));
   }
+});
+
+test("one Download button offers .md and .html, and the bar no longer counts words or repeats the save status", () => {
+  const src = readFileSync(new URL("../src/features/markdown/MarkdownTab.jsx", import.meta.url), "utf8");
+  const menu = src.slice(src.indexOf("mdt-download-menu"), src.indexOf("mdt-cluster mdt-cluster-focus"));
+  assert.match(menu, /downloadMarkdown\(\);[^\n]*<kbd>\.md<\/kbd>/);
+  assert.match(menu, /exportHtml\(\);[^\n]*<kbd>\.html<\/kbd>/);
+  assert.doesNotMatch(src, /mdt-saved|} words|} characters|title="Export as HTML"/);
+  // Every toolbar menu closes on a click elsewhere, the text size one included.
+  assert.match(src, /if \(!menu && !colorMenu && !fontMenu && !sizeMenu && !downloadMenu\) return undefined;/);
 });

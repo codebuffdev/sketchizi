@@ -82,6 +82,7 @@
 }
 .mdt-menu button { display: block; width: 100%; padding: 7px 10px; border: 0; border-radius: 7px; background: transparent; text-align: left; }
 .mdt-menu button:hover { background: var(--mdt-inline-code); }
+.mdt-download-menu { left: auto; right: 0; }
 
 /* ---- layout ---- */
 .mdt-body { flex: 1 1 auto; min-height: 0; display: flex; }
@@ -195,9 +196,9 @@
   flex: none; position: relative; z-index: 5; display: flex; flex-wrap: nowrap; align-items: center; gap: 2px 10px;
   padding: 3px 10px; border-top: 1px solid var(--mdt-border); background: var(--mdt-surface); color: var(--mdt-text-2); font-size: 11px;
 }
-/* One slim row. The two wrappers dissolve into it, so the groups, the status and the focus button all sit on the same line:
-   editing on the left (history, block + lists, text, style, insert), then View, Copy / export, the status text, and Focus last. */
-.mdt-bar-main, .mdt-bar-right, .mdt-bar-foot { display: contents; }
+/* One slim row. The two wrappers dissolve into it, so the groups, the messages and the focus button all sit on the same line:
+   editing on the left (history, block + lists, text, style, insert), then View, Copy / download, short messages, and Focus last. */
+.mdt-bar-main, .mdt-bar-right { display: contents; }
 .mdt-bar-tools { display: flex; flex: 1 1 auto; flex-wrap: nowrap; align-items: center; gap: 2px 0; min-width: 0; }
 /* a cluster is one idea; a hairline between neighbours marks where one ends (no boxes, no extra height) */
 .mdt-cluster { display: inline-flex; align-items: center; gap: 1px; padding: 0; }
@@ -207,27 +208,17 @@
 .mdt-cluster .mdt-menu-wrap { margin-right: 0; }
 .mdt-bar-right > .mdt-cluster:first-child { margin-left: 0; padding-left: 0; border-left: 0; }
 .mdt-cluster-focus { order: 4; }
-.mdt-bar-meta { order: 2; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
-.mdt-bar-meta span + span::before { content: "·"; margin-right: 10px; opacity: 0.55; }
-.mdt-bar-meta .mdt-toast::before { content: none; }
-.mdt-saved { order: 3; white-space: nowrap; opacity: 0.85; }
-.mdt-saved::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: #34d399; vertical-align: 1px; }
-/* the long counts go first when the window is not wide enough for everything on one row */
-@media (max-width: 1700px) { .mdt-bar-optional { display: none; } }
+.mdt-bar-meta { order: 2; white-space: nowrap; }
+.mdt-bar-meta:empty { margin-left: -10px; }
 .mdt-toast { color: var(--mdt-accent); font-weight: 600; }
 /* Keep one row in small windows. These follow the bar's own width, so an installed window, a browser tab
    and a side panel all behave the same. */
 .mdt-bar { container: mdt-bar / inline-size; }
-@container mdt-bar (max-width: 1240px) {
-  .mdt-saved { font-size: 0; }
-  .mdt-saved::before { margin-right: 0; }
-}
 @container mdt-bar (max-width: 1100px) {
   .mdt-cluster + .mdt-cluster { margin-left: 4px; padding-left: 4px; }
   .mdt-cluster .mdt-btn { min-width: 24px; padding: 0 3px; }
 }
 @container mdt-bar (max-width: 960px) {
-  .mdt-bar-meta > span:not(.mdt-toast) { display: none; }
   .mdt-bar .mdt-btn-text > svg + span { display: none; }
   /* Still one row: the tools scroll sideways instead of stacking up and eating the page. The menus are positioned against
      the bar, outside the scroller, so they open in full. */
@@ -237,9 +228,10 @@
   .mdt-bar-tools { flex: none; }
   .mdt-bar-right { display: flex; flex: none; margin-left: auto; padding-left: 4px; }
   .mdt-bar-right > .mdt-cluster:first-child { margin-left: 0; padding-left: 4px; border-left: 1px solid var(--mdt-border); }
-  .mdt-bar-foot { display: flex; flex: none; align-items: center; gap: 8px; align-self: stretch; box-shadow: -10px 0 10px -4px var(--mdt-surface); }
+  .mdt-bar-meta:not(:empty) { display: flex; flex: none; align-items: center; align-self: stretch; box-shadow: -10px 0 10px -4px var(--mdt-surface); }
   .mdt-cluster .mdt-menu-wrap { position: static; }
   .mdt-cluster .mdt-menu { left: 8px; right: auto; max-width: calc(100% - 16px); }
+  .mdt-cluster .mdt-download-menu { left: auto; right: 8px; }
 }
 @container mdt-bar (max-width: 780px) {
   .mdt-cluster + .mdt-cluster { margin-left: 2px; padding-left: 2px; }
@@ -255,7 +247,6 @@
   .mdt-body { flex-direction: column; }
   .mdt-pane + .mdt-pane { border-left: 0; border-top: 1px solid var(--mdt-border); }
   .mdt-paper { font-size: var(--mdt-fs, 16px); }
-  .mdt-bar-optional { display: none; }
   .mdt-bar { padding: 3px 8px; gap: 2px 6px; }
 }
 /* Bigger targets for fingers, wherever the row can scroll to make room for them. */

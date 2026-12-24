@@ -2360,7 +2360,6 @@ function App() {
               doc={activeMarkdownTab.markdownDoc}
               active={!startupChooserOpen}
               isDarkTheme={isDarkTheme}
-              storageLabel={activeStorageMode === "custom_postgres" ? "Postgres" : activeStorageMode === "cloud" ? "Cloud" : "This device"}
               storageMode={activeStorageMode}
               onChange={(doc) => updateMarkdownDoc(activeMarkdownTab.id, doc)}
               externalUpdate={notionLive.externalUpdate}
