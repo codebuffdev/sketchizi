@@ -7,6 +7,13 @@ import { VERBS, ingForm } from "../src/features/writing/verbForms.js";
 
 const applied = (line, issues) => [...issues].sort((a, b) => b.start - a.start).reduce((text, issue) => text.slice(0, issue.start) + issue.fixes[0].text + text.slice(issue.end), line);
 
+async function checker() {
+  const linter = new LocalLinter({ binary: createBinaryModuleFromUrl(new URL("./harper_wasm_bg.wasm", import.meta.resolve("harper.js")).href), dialect: Dialect.Indian });
+  await linter.setup();
+  await linter.setLintConfig({ ...(await linter.getDefaultLintConfig()), ...Object.fromEntries(RULES_OFF.map((rule) => [rule, false])) });
+  return async (line) => usefulIssues(line, withExtra((await linter.lint(line, { language: "plaintext" })).map((lint) => ({ start: lint.span().start, end: lint.span().end, kind: lint.lint_kind(), message: lint.message(), fixes: lint.suggestions().map((fix) => ({ type: "replace", text: fix.get_replacement_text() })) })), extraIssues(line)));
+}
+
 // The list a user wrote on a canvas to try the grammar check.
 const LIST = `He don't like playing cricket.|He doesn't like playing cricket.
 I am living here since 2020.|I have been living here since 2020.
@@ -30,15 +37,52 @@ I prefer tea than coffee.|I prefer tea to coffee.
 Despite of working hard, he failed.|Despite working hard, he failed.`.split("\n").map((row) => row.split("|"));
 
 test("all twenty sentences of the user's list are put right by the first suggestion, and the right ones are left alone", async () => {
-  const linter = new LocalLinter({ binary: createBinaryModuleFromUrl(new URL("./harper_wasm_bg.wasm", import.meta.resolve("harper.js")).href), dialect: Dialect.Indian });
-  await linter.setup();
-  await linter.setLintConfig({ ...(await linter.getDefaultLintConfig()), ...Object.fromEntries(RULES_OFF.map((rule) => [rule, false])) });
-  const check = async (line) => usefulIssues(line, withExtra((await linter.lint(line, { language: "plaintext" })).map((lint) => ({ start: lint.span().start, end: lint.span().end, kind: lint.lint_kind(), message: lint.message(), fixes: lint.suggestions().map((fix) => ({ type: "replace", text: fix.get_replacement_text() })) })), extraIssues(line)));
+  const check = await checker();
   assert.equal(LIST.length, 20);
   for (const [wrong, right] of LIST) {
     assert.equal(applied(wrong, await check(wrong)), right);
     assert.deepEqual(await check(right), [], right);
   }
+});
+// The second list: how a sentence is built.
+const BUILT = `Hardly I had reached the station when the train left.|Hardly had I reached the station when the train left.
+If I would have studied harder, I would have passed the examination.|If I had studied harder, I would have passed the examination.
+Neither the manager nor his employees was aware of the changes.|Neither the manager nor his employees were aware of the changes.
+No sooner he had entered the room than everyone started laughing.|No sooner had he entered the room than everyone started laughing.
+She is one of those people who always speaks the truth.|She is one of those people who always speak the truth.
+By the time we will reach the airport, the flight will have departed.|By the time we reach the airport, the flight will have departed.
+I would rather you don't tell anyone about this incident.|I would rather you didn't tell anyone about this incident.
+Despite of being warned several times, he continued making the same mistake.|Despite being warned several times, he continued making the same mistake.
+The book, along with several other documents, were missing from the office.|The book, along with several other documents, was missing from the office.
+Not only he failed the examination, but he also lost his scholarship.|Not only did he fail the examination, but he also lost his scholarship.`.split("\n").map((row) => row.split("|"));
+
+test("the ten sentences of the second list too, numbered as they were", async () => {
+  const check = await checker();
+  assert.equal(BUILT.length, 10);
+  for (const [i, [wrong, right]] of BUILT.entries()) {
+    assert.equal(applied(`${i + 1}. ${wrong}`, await check(`${i + 1}. ${wrong}`)), `${i + 1}. ${right}`);
+    assert.deepEqual(await check(right), [], right);
+  }
+});
+
+test("more mistakes in how a sentence is built", () => {
+  for (const [wrong, right] of [
+    ["Rarely she goes out.", "Rarely does she go out."], ["Never I have seen this.", "Never have I seen this."], ["No sooner did he arrive when it rained.", "No sooner did he arrive than it rained."],
+    ["If I was you, I would go.", "If I were you, I would go."], ["I wish I have more time.", "I wish I had more time."], ["It is high time we leave.", "It is high time we left."], ["I would rather he comes tomorrow.", "I would rather he came tomorrow."],
+    ["The number of students are growing.", "The number of students is growing."], ["The quality of these products are poor.", "The quality of these products is poor."], ["My friends, together with their teacher, has left.", "My friends, together with their teacher, have left."],
+    ["Although he is rich, but he is unhappy.", "Although he is rich, he is unhappy."], ["You had better to leave now.", "You had better leave now."], ["She made me to cry.", "She made me cry."], ["You are taller than me, isn't it?", "You are taller than me, aren't you?"],
+    ["Between you and I, this is bad.", "Between you and me, this is bad."], ["It stays between you and I.", "It stays between you and me."], ["Had I knew about it, I would have come.", "Had I known about it, I would have come."], ["Mathematics are my favourite subject.", "Mathematics is my favourite subject."],
+    ["Do you know where does he live?", "Do you know where he lives?"], ["We discussed about the plan.", "We discussed the plan."],
+  ]) assert.equal(applied(wrong, extraIssues(wrong)), right);
+});
+
+test("correct sentences built like those stay clean", () => {
+  for (const line of [
+    "Hardly anyone had seen it.", "Hardly had I sat down when the phone rang.", "Never mind.", "Not only she but also her brother was invited.", "Not only did he fail, but he also lost.", "You know how little he knew.",
+    "I wonder if he would have come.", "Neither the students nor the teacher was there.", "Neither of us was there.", "The books, along with the pen, were lost.", "The list of names is long.", "A number of people were waiting.", "The number of errors is small.",
+    "She is the only one of those people who speaks French.", "I would rather you came tomorrow.", "I would rather stay.", "He made it to work.", "He was denied to nobody.", "I won't go unless you don't want me to.", "The only problem I had was the noise.",
+    "He is late, isn't he?", "By the time we arrive, it will be dark.", "I was there when he left.", "Let me know if it helps.", "They had better go.", "Although it is small, it works.", "The team, along with the coach, were happy.",
+  ]) assert.deepEqual(extraIssues(line).map((issue) => `${line.slice(issue.start, issue.end)} > ${issue.fixes[0].text}`), [], line);
 });
 
 test("more mistakes only our own rules know", () => {

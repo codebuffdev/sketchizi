@@ -1,5 +1,6 @@
 // Our own rules for common mistakes the grammar checker (Harper) does not know. Each one stays quiet when it is not
 // sure: a mistake that is missed costs less than a correct sentence with a line under it.
+import { SENTENCE_RULES } from "./sentenceRules.js";
 import { BASE_OF_PARTICIPLE, BASE_OF_PAST, BASE_OF_S, PLURALS, SINGULARS, VERBS, ingForm } from "./verbForms.js";
 
 const N = "two|three|four|five|six|seven|eight|nine|ten|eleven|twelve";
@@ -186,7 +187,7 @@ rule("(?:^|[.!?]\\s)\\s*(myself)\\s+([a-z]+)\\b", (m) => (/^[A-Z][a-z]/.test(m[2
 /** Findings for one line, in the same shape as the checker's. */
 export function extraIssues(line) {
   const found = [];
-  for (const [pattern, handler] of RULES) {
+  for (const [pattern, handler] of [...SENTENCE_RULES, ...RULES]) {
     pattern.lastIndex = 0;
     for (let match = pattern.exec(line); match; match = pattern.exec(line)) {
       const result = handler(match, line);
