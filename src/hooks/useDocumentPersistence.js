@@ -1,3 +1,4 @@
+import { hasSavedView, showElements } from "../features/canvas/showElements.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushOpenEditors } from "./useFlushOnLeave.js";
 import { useSketchPersistence } from "../features/persistence/useSketchPersistence";
@@ -712,7 +713,8 @@ export function useDocumentPersistence({
       setSavedSketch({ elements, appState: document.appState || {}, files: document.files || {}, metadata: document.metadata || {}, extensions: document.extensions || {}, format });
       applied = true;
       updateTargetTab((tab) => ({ ...tab, ...tabModePatch, name: loadedCloudName, snapshot: { ...loadedSnapshot, cloudSession: { ...cloudSessionRef.current } }, dirty: false }));
-      if (elements.length) api.scrollToContent?.(elements, { fitToContent: true, animate: false });
+      // Same as for a tab: a saved view is kept, and Pages holds its own.
+      if (tabModePatch.type !== "pages" && !hasSavedView(sanitizeCloudAppState(document.appState || {}))) showElements(api, elements, { animate: false });
 
       // Excalidraw can emit onChange callbacks after updateScene returns.
       // Keep the restoration guard active through the next paint so those

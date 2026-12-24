@@ -1,3 +1,4 @@
+import { showElements } from "./features/canvas/showElements.js";
 import { notionOpenFailure, readNotionOpenLink, stripNotionOpenLink } from "./features/notion/notionLinkParams.js";
 import { decideCloseTabShortcut, isCloseTabShortcut, isReopenTabShortcut, latestClosedTabId } from "./features/workspace/closeTabShortcut.js";
 import { buildComposeScene } from "./features/docker-compose/composeDiagramScene.js";
@@ -560,9 +561,7 @@ function App() {
         appState: { selectedElementIds: {}, selectedGroupIds: {}, selectedLinearElement: null },
         captureUpdate: CaptureUpdateAction.IMMEDIATELY,
       });
-      if (elements.length && typeof api.scrollToContent === "function") {
-        api.scrollToContent(elements, { fitToContent: true, animate: false });
-      }
+      showElements(api, elements, { animate: false });
       queueSketchSave(elements, api.getAppState?.() || {});
       setDesignStudioOpen(false);
       showToast(`Created ${profile.name}`);
@@ -1004,7 +1003,7 @@ function App() {
     systemDesignStudioOpen: systemDesign.enabled,
     openIconLibrary: () => { if (!libraryOpen) togglePanel("icon-library"); requestAnimationFrame(() => searchRef.current?.focus()); },
     insertCatalogIcon: insertCatalogIconAtViewportCenter,
-    insertArchitecturePack: (pack) => insertArchitecturePackIntoScene(apiRef.current, pack, { captureUpdate: CaptureUpdateAction.IMMEDIATELY }),
+    insertArchitecturePack: (pack) => insertArchitecturePackIntoScene(apiRef.current, pack, { captureUpdate: CaptureUpdateAction.IMMEDIATELY, complete: (elements) => restoreElements(elements, null) }),
     openArchitectureTemplates: () => setTemplatesModalOpen(true),
     openDesignTemplates: () => setDesignStudioOpen(true),
   });
@@ -1561,8 +1560,7 @@ function App() {
       appState: { ...api.getAppState(), selectedElementIds: {}, selectedGroupIds: {} },
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     });
-    // Zoomed out as far as needed, clear of the top bar and the drawing dock.
-    api.setViewport?.({ target: getCommonBounds(created), fit: "scale-down", animation: true, offsets: { top: 72, right: 32, bottom: 88, left: window.innerWidth < 760 ? 16 : 88 } });
+    showElements(api, getCommonBounds(created));
     queueSketchSave(api.getSceneElementsIncludingDeleted?.() || created, api.getAppState?.() || {});
   }, [queueSketchSave]);
 
@@ -2137,7 +2135,7 @@ function App() {
         if (el && activeCanvasIdRef.current === tabId) {
           window.clearInterval(timer);
           api.updateScene({ appState: { selectedElementIds: { [el.id]: true } } });
-          api.scrollToContent(el, { animate: true, fitToViewport: false });
+          showElements(api, [el], { keepZoom: true });
         } else if (tries > 20) window.clearInterval(timer);
       }, 150);
     }

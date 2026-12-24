@@ -1,5 +1,5 @@
 import React from "react";
-import { CaptureUpdateAction } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, restoreElements } from "@excalidraw/excalidraw";
 import { ARCHITECTURE_PACKS } from "../../features/templates/architecturePacks.js";
 import { insertArchitecturePack } from "../../features/templates/architecturePackInsertion.js";
 
@@ -7,7 +7,7 @@ export default function ArchitectureTemplatesModal({ isOpen, onClose, apiRef }) 
   if (!isOpen) return null;
 
   const handleInsertTemplate = (pack) => {
-    if (!insertArchitecturePack(apiRef?.current, pack, { captureUpdate: CaptureUpdateAction.IMMEDIATELY })) return;
+    if (!insertArchitecturePack(apiRef?.current, pack, { captureUpdate: CaptureUpdateAction.IMMEDIATELY, complete: (elements) => restoreElements(elements, null) })) return;
     onClose();
   };
 

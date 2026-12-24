@@ -131,5 +131,5 @@ test("the workspace hook enforces ordering, close protection and per-tab view re
   assert.match(source, /orderTabsByPin\(nextTabs\)/);
   assert.match(source, /if \(tab\.pinned\)/);
   assert.match(source, /togglePinCanvasTab/);
-  assert.match(source, /hasStoredView/);
+  assert.match(source, /!hasSavedView\(sanitizeTabAppState\(snapshot\.appState\)\)/);
 });

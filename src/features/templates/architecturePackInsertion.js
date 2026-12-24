@@ -1,3 +1,4 @@
+import { showElements } from "../canvas/showElements.js";
 import { withAppFonts } from "../canvas/fontFamilyDefaults.js";
 
 /**
@@ -5,7 +6,8 @@ import { withAppFonts } from "../canvas/fontFamilyDefaults.js";
  *
  * Shared by the Architecture Templates modal and the command palette so both
  * entry points place templates identically (beside existing work, never on top
- * of it). `captureUpdate` is supplied by the caller so this module stays free
+ * of it). The packs list only what differs per shape: `complete` (restoreElements) fills in the rest, such as the angle,
+ * without which the editor cannot work out where a shape is. It and `captureUpdate` are supplied by the caller so this module stays free
  * of the Excalidraw runtime import and is testable in Node.
  */
 export function buildArchitecturePackElements(pack, existingElements = [], { now = Date.now(), random = Math.random } = {}) {
@@ -36,15 +38,15 @@ export function buildArchitecturePackElements(pack, existingElements = [], { now
   }));
 }
 
-export function insertArchitecturePack(api, pack, { captureUpdate } = {}) {
+export function insertArchitecturePack(api, pack, { captureUpdate, complete = (elements) => elements } = {}) {
   if (!api || !pack) return false;
   const existing = (api.getSceneElements?.() || []).filter((el) => !el.isDeleted && !el.deleted);
-  const added = buildArchitecturePackElements(pack, existing);
+  const added = complete(buildArchitecturePackElements(pack, existing));
   if (!added.length) return false;
   const update = { elements: [...existing, ...added] };
   if (captureUpdate !== undefined) update.captureUpdate = captureUpdate;
   else update.commitToHistory = true;
   api.updateScene?.(update);
-  api.scrollToContent?.(added, { fitToContent: true, animate: true });
+  showElements(api, added);
   return true;
 }

@@ -1,3 +1,4 @@
+import { showElements } from "../canvas/showElements.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CaptureUpdateAction, newElementWith, restoreElements } from "@excalidraw/excalidraw";
 import { convertToExcalidrawElements } from "../canvas/convertElements.js";
@@ -358,7 +359,7 @@ export function useSystemDesignWorkspace({ apiRef, apiReady, activeCanvasId, gri
       moved.set(el.id, newElementWith(el, { ...arrowGeometry(a, ports.fromPort, b, ports.toPort).patch, ...edgePatch(el, { ...ports, fixedPorts: false }) }));
     }
     commit(api.getSceneElementsIncludingDeleted().map((el) => moved.get(el.id) || el));
-    api.scrollToContent?.([...moved.values()], { fitToContent: true, animate: true });
+    showElements(api, [...moved.values()]);
   }, [apiRef, canEdit, commit, gridEnabled, gridSize]);
 
   /**
@@ -401,7 +402,7 @@ export function useSystemDesignWorkspace({ apiRef, apiReady, activeCanvasId, gri
     const created = restoreElements(convertToExcalidrawElements([...nodeSkeletons, ...edgeSkeletons]), null);
     commit([...api.getSceneElementsIncludingDeleted(), ...created]);
     api.updateScene({ appState: { selectedElementIds: {} }, captureUpdate: CaptureUpdateAction.NEVER });
-    api.scrollToContent?.(created.filter(isSystemDesignNode), { fitToContent: true, animate: true });
+    showElements(api, created.filter(isSystemDesignNode));
     return true;
   }, [apiRef, canEdit, commit, viewportCenterScene, setEnabled]);
 

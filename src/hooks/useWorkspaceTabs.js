@@ -1,3 +1,4 @@
+import { hasSavedView, showElements } from "../features/canvas/showElements.js";
 import { useCallback, useEffect, useRef } from "react";
 import { closeOnEscape } from "../features/hud/popoverEscape.js";
 import { sanitizeTabAppState, createCanvasTabId } from "../features/workspace/tabSnapshot.js";
@@ -373,12 +374,9 @@ export function useWorkspaceTabs({
     }
     setSavedSketch(snapshot.elements ? { elements, appState: snapshot.appState || {}, files: snapshot.files || {}, metadata: snapshot.metadata || {}, extensions: snapshot.extensions || {}, format: snapshot.format || "excalidraw" } : null);
     setCurrentFile(snapshot.file || null, snapshot.fileSceneSignature || undefined);
-    // A tab that already has a saved view keeps its own pan and zoom. Only a
-    // tab that has never been viewed (or a Pages tab, which frames its page)
-    // is fitted to its content.
-    const storedView = sanitizeTabAppState(snapshot.appState);
-    const hasStoredView = Number.isFinite(storedView.scrollX) && Number.isFinite(storedView.scrollY) && Boolean(storedView.zoom) && !isPagesTab;
-    if (elements.length && !hasStoredView) api.scrollToContent?.(elements, { fitToContent: true, animate: false });
+    // A tab that already has a saved view keeps its own pan and zoom; only one that has never been viewed is fitted
+    // to its content. Pages holds its view on the page by itself.
+    if (!isPagesTab && !hasSavedView(sanitizeTabAppState(snapshot.appState))) showElements(api, elements, { animate: false });
   }, [apiRef, setCurrentFile, setSavedSketch, toolStyles, systemDesignRef, persistCanvasTabs]);
 
   useEffect(() => {
