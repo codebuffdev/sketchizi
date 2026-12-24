@@ -1,6 +1,7 @@
 import TextStudio, { StudioLinks, StudioTile } from "../../devops/TextStudio.jsx";
 import { colourLines } from "../../devops/StudioEditor.jsx";
 import { tokenizeHcl } from "../hcl.js";
+import { compareTerraform } from "../terraformComparison.js";
 import { terraformIcon } from "../terraformDiagramScene.js";
 import { checkTerraform } from "../terraformFindings.js";
 import { joinTerraformFiles } from "../terraformFiles.js";
@@ -25,7 +26,7 @@ function colourHcl(source) {
 
 const STUDIO = {
   id: "terraform", title: "Terraform", starter: TERRAFORM_STARTER, colour: colourHcl, opens: /[{[(]$/,
-  parse: parseTerraform, check: checkTerraform, canDraw: (project) => project.cards.length > 0, hasContent: (project) => project.nodes.size > 0,
+  parse: parseTerraform, check: checkTerraform, compare: compareTerraform, canDraw: (project) => project.cards.length > 0, hasContent: (project) => project.nodes.size > 0,
   summary: (project) => ({ name: project.providers.map(({ id }) => PROVIDERS[id] || id).join(" and ") || "Terraform", words: `${plural(project.cards.length, "resource")} · ${plural(project.links.length, "link")}` }),
   files: { accept: ".tf,.tofu,.hcl,text/plain", label: "Import .tf files", title: "Pick all .tf files of a project at once", join: joinTerraformFiles, nothing: "There is no resource or module" },
   exportName: "main.tf", empty: "Write or paste a resource block",

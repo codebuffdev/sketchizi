@@ -14,6 +14,8 @@ import { CHARACTER_WIDTH, EDITOR_FONT_SIZE, editorGutter, replaceEditorText } fr
 import StudioFindings from "../../devops/StudioFindings.jsx";
 import StudioTabs from "../../devops/StudioTabs.jsx";
 import DiagramActions from "../../devops/DiagramActions.jsx";
+import StudioCompare from "../../devops/compare/StudioCompare.jsx";
+import { compareCompose } from "../composeComparison.js";
 import { closeOnEscape } from "../../hud/popoverEscape.js";
 import { readStudioDraft, suggestionPlacement, writeStudioDraft } from "../../devops/devopsStudio.js";
 import "./docker-compose-studio.css";
@@ -161,7 +163,7 @@ function highlightLine(line) {
   return <>{indentMarkup}<span className="docker-yaml-punctuation">{listMarker}</span><span className="docker-yaml-key">{key}</span><span className="docker-yaml-punctuation">{separator}</span><span className={valueClass}>{value}</span></>;
 }
 
-export default function DockerComposeStudio({ onClose, onCreateDiagram, onSwitch, canvas = null, blankStart = false }) {
+export default function DockerComposeStudio({ onClose, onCreateDiagram, onCompare, onSwitch, canvas = null, blankStart = false }) {
   const [yamlText, setYamlText] = useState(() => readStudioDraft("docker") ?? STARTER);
   const [savedYaml, setSavedYaml] = useState(STARTER);
   const [selectedService, setSelectedService] = useState(() => Object.keys(parseComposeYaml(yamlText).document?.services || {})[0] || "");
@@ -381,6 +383,12 @@ export default function DockerComposeStudio({ onClose, onCreateDiagram, onSwitch
   const lineCount = yamlText.split("\n").length;
   const lineNumbers = useMemo(() => Array.from({ length: lineCount }, (_, i) => <span key={i}>{i + 1}</span>), [lineCount]);
 
+  const createComparison = async (comparison) => {
+    if (await onCompare?.("docker", comparison) === false) return false;
+    onClose?.();
+    return true;
+  };
+
   return <div className="docker-studio-overlay docker-studio-k8s-layout" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
     <section className="docker-studio docker-studio-yaml-first" role="dialog" aria-modal="true" aria-labelledby="docker-studio-title">
       <header className="docker-studio-header docker-studio-header-compact">
@@ -413,10 +421,13 @@ export default function DockerComposeStudio({ onClose, onCreateDiagram, onSwitch
             { id: "services", label: "Services", count: serviceEntries.length },
             { id: "dependencies", label: "Dependencies", count: edges.length },
             { id: "validation", label: "Validation", count: checks.count, tone: checks.severity },
+            { id: "compare", label: "Compare" },
             { id: "conversion", label: "Convert to K8s" },
           ]} />
+          {workspaceTab === "compare" && <StudioCompare id="docker" text={yamlText} onText={setYamlText} compare={compareCompose} accept=".yaml,.yml,application/yaml,text/yaml" onCreate={createComparison}
+            onOpen={({ open }) => { if (open[0] === "services") chooseService(open[1]); else showInYaml(open); }} />}
           {parsed.error && <div className="docker-studio-parse-error" role="alert"><strong>YAML needs attention</strong><p>{parsed.error}</p></div>}
-          {!parsed.error && !serviceEntries.length && workspaceTab !== "conversion" && <div className="docker-studio-empty-check">Define services in YAML to see their containers here.</div>}
+          {!parsed.error && !serviceEntries.length && workspaceTab !== "conversion" && workspaceTab !== "compare" && <div className="docker-studio-empty-check">Define services in YAML to see their containers here.</div>}
           {workspaceTab === "services" && serviceEntries.length > 0 && <div className="devops-tiles" aria-label="Compose services">{serviceEntries.map(([name, service]) => {
             const about = composeFacts(service).join(" · ");
             const problem = worst.get("services." + name);

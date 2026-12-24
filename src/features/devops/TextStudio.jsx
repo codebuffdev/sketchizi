@@ -4,6 +4,7 @@ import StudioTabs from "./StudioTabs.jsx";
 import StudioFindings from "./StudioFindings.jsx";
 import DiagramActions from "./DiagramActions.jsx";
 import StudioEditor from "./StudioEditor.jsx";
+import StudioCompare from "./compare/StudioCompare.jsx";
 import { readStudioDraft, writeStudioDraft } from "./devopsStudio.js";
 import { closeOnEscape } from "../hud/popoverEscape.js";
 import { groupFindings, summarizeGroups, worstByResource } from "../studio-validation/findingGroups.js";
@@ -18,9 +19,10 @@ const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`;
  * - parse(text) → model, check(model) → findings, canDraw(model), summary(model) → { name, words }
  * - files: { accept, label, title, join(files) → { text, count, skipped }, nothing } and exportName
  * - tabs(model) → [{ id, label, count }], hasContent(model) when there is something to list but nothing to draw, `empty` is said when there is nothing to show
+ * - compare(old, new) → a comparison, see compare/comparison.js
  * `children({ tab, model, worst, selected, select })` shows a tab; select(id, line) marks one thing and its line.
  */
-export default function TextStudio({ studio, onClose, onCreateDiagram, onSwitch, canvas = null, blankStart = false, children }) {
+export default function TextStudio({ studio, onClose, onCreateDiagram, onCompare, onSwitch, canvas = null, blankStart = false, children }) {
   const { id, title, starter, parse, check, files } = studio;
   const [text, setText] = useState(() => readStudioDraft(id) ?? starter);
   const [savedText, setSavedText] = useState(starter);
@@ -80,6 +82,11 @@ export default function TextStudio({ studio, onClose, onCreateDiagram, onSwitch,
       close();
     } catch (cause) { setMessage({ text: cause?.message || "Could not create the diagram.", error: true }); }
   };
+  const createComparison = async (comparison) => {
+    if (await onCompare?.(id, comparison) === false) return false;
+    close();
+    return true;
+  };
 
   return <div className="docker-studio-overlay docker-studio-k8s-layout" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
     <section className={`docker-studio docker-studio-yaml-first ${id}-studio`} role="dialog" aria-modal="true" aria-labelledby={`${id}-studio-title`}>
@@ -103,8 +110,10 @@ export default function TextStudio({ studio, onClose, onCreateDiagram, onSwitch,
       <div className="docker-studio-k8s-workspace">
         <StudioEditor ref={editorRef} name={studio.editorName || title} value={text} onChange={(next) => { setText(next); setMessage(null); }} colour={studio.colour} opens={studio.opens} />
         <aside className="docker-studio-resource-pane" aria-label="What the text means">
-          <StudioTabs label={`${title} Studio views`} active={active} onSelect={setTab} tabs={[...tabs, { id: "validation", label: "Validation", count: checks.count, tone: checks.severity }]} />
-          {active !== "validation" && (drawable || studio.hasContent?.(model)
+          <StudioTabs label={`${title} Studio views`} active={active} onSelect={setTab} tabs={[...tabs, { id: "validation", label: "Validation", count: checks.count, tone: checks.severity }, { id: "compare", label: "Compare" }]} />
+          {active === "compare" && <StudioCompare id={id} text={text} onText={(next) => { setText(next); setMessage(null); }} compare={studio.compare} accept={files.accept} join={files.join}
+            onOpen={(item) => select(item.open, item.line)} onCreate={createComparison} />}
+          {active !== "validation" && active !== "compare" && (drawable || studio.hasContent?.(model)
             ? children({ tab: active, model, worst, selected, select })
             : <div className="docker-studio-empty-check">{studio.empty} to see it here.</div>)}
           {active === "validation" && (text.trim()

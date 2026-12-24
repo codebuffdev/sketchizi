@@ -80,9 +80,8 @@ function setLoose(cards, linked) {
  * attachArrows(), and the pictures to load as `[{ fileId, src }]` (`src` is an address or a data: URL).
  * `practice` marks the drawing as one from Kube Lab, which is no part of your own manifests.
  */
-export function buildKubernetesScene(resources, { practice = false, newId = () => Math.random().toString(36).slice(2, 13), measure = measureText } = {}) {
+export function buildKubernetesScene(resources, { practice = false, newId = () => Math.random().toString(36).slice(2, 13), measure = measureText, grow = null, links = kubernetesLinks(resources).filter((link) => !link.implied) } = {}) {
   const run = newId();
-  const links = kubernetesLinks(resources).filter((link) => !link.implied);
   const under = hangUnder(resources, links);
   const namespaces = new Map(resources.filter((resource) => resource.kind === "Namespace").map((resource) => [resource.name, resource]));
   const cards = resources.filter((resource) => resource.kind !== "Namespace");
@@ -103,7 +102,7 @@ export function buildKubernetesScene(resources, { practice = false, newId = () =
     own.filter((card) => !card.under).forEach((card, index) => { card.column = Math.floor(index / CLUSTER_ROWS); });
     boxes.push({ id: "\0cluster", side: true, header: BOX_HEADER - 44, cards: own });
   }
-  const plan = layoutDiagram(boxes, links.map((link) => ({ from: link.from.id, to: link.to.id })), { left: 80, top: 80 });
+  const plan = layoutDiagram(boxes, links.map((link) => ({ from: link.from.id, to: link.to.id })), { left: 80, top: 80, grow });
 
   const skeleton = [];
   const icons = new Map();
@@ -174,7 +173,7 @@ export function buildKubernetesScene(resources, { practice = false, newId = () =
     if (words.details) skeleton.push(textPart(textX, rect.y + 60, words.details, 14, MUTED, part("details")));
     if (product) skeleton.push(image(rect.x + rect.width - 44, rect.y + 14, 30, product.url, { ...extra, customData: { ...customData, iconName: product.name, kubernetesPart: "logo" } }));
   });
-  return { skeleton, ties, icons: [...icons].map(([src, fileId]) => ({ src, fileId })) };
+  return { skeleton, ties, cardIds: elementIds, icons: [...icons].map(([src, fileId]) => ({ src, fileId })) };
 }
 
 function kubernetesArrow(id, path, link, practice = false) {

@@ -33,9 +33,11 @@ function settle(blocks, wishes) {
  * else in their column. `links`: [{ from, to, fromAt, toAt }] between card ids; the arrow leaves and arrives in the middle of
  * the card's side, or `fromAt` and `toAt` pixels below its top.
  * Returns `{ cards: Map id → { x, y, width, height, column, under }, boxes: Map id → rect, columns: [x], loose: Map id → top of those rows, paths: [points] }`,
- * with one path per link, null when one of its cards is missing.
+ * with one path per link, null when one of its cards is missing. `grow`: Map id → { height, width } keeps that much free at the
+ * foot of a card and makes it at least that wide; the height given back is the one without it.
  */
-export function layoutDiagram(boxes, links, { left = 0, top = 0 } = {}) {
+export function layoutDiagram(given, links, { left = 0, top = 0, grow = null } = {}) {
+  const boxes = grow?.size ? given.map((box) => ({ ...box, cards: box.cards.map((card) => (grow.has(card.id) ? { ...card, height: card.height + grow.get(card.id).height, width: Math.max(card.width || 0, grow.get(card.id).width) } : card)) })) : given;
   // Columns nobody uses take no room. The box at the side comes after all others.
   const hangs = (box, card) => box.cards.some((other) => other.id === card.under && !box.cards.some((third) => third.id === other.under));
   const placed = (box) => box.cards.filter((card) => !card.loose && !card.corner && !hangs(box, card));
@@ -188,7 +190,9 @@ export function layoutDiagram(boxes, links, { left = 0, top = 0 } = {}) {
     });
   });
   outside.forEach((rect, id) => cards.set(id, rect));
-  return { cards, boxes: boxRects, columns, loose: looseTops, paths: routeLinks(cards, columns, widths, links) };
+  const paths = routeLinks(cards, columns, widths, links);
+  grow?.forEach(({ height }, id) => { if (cards.has(id)) cards.get(id).height -= height; });
+  return { cards, boxes: boxRects, columns, loose: looseTops, paths };
 }
 
 function routeLinks(cards, columns, widths, links) {

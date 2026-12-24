@@ -171,13 +171,14 @@ const STARTUP_CANVAS_CHOICES = [
 
 /** What draws the studios' diagrams, with its product logos: loaded when the first one is made. The text is measured, so its font too. */
 const loadStudioScenes = async () => {
-  const [parts, products, kubernetes, compose, sql, terraform, actions] = await Promise.all([
+  const [parts, products, kubernetes, compose, sql, terraform, actions, compared] = await Promise.all([
     import("./features/devops/diagramParts.js"), import("./features/devops/productIcons.js"), import("./features/kubernetes-studio/kubernetesDiagramScene.js"),
     import("./features/docker-compose/composeDiagramScene.js"), import("./features/sql-studio/sqlDiagramScene.js"), import("./features/terraform-studio/terraformDiagramScene.js"),
     import("./features/actions-studio/workflowDiagramScene.js"),
+    import("./features/devops/compare/comparisonScene.js"),
     document.fonts?.load('16px "Kalam"', "Kalam").catch(() => {}),
   ]);
-  return { ...parts, ...products, ...kubernetes, ...compose, ...sql, ...terraform, ...actions };
+  return { ...parts, ...products, ...kubernetes, ...compose, ...sql, ...terraform, ...actions, ...compared };
 };
 const svgDataUrl = (svg) => `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
 /** The pictures of a diagram, kept inside the drawing: `[{ fileId, src }]` to files. One that does not load is null. */
@@ -1543,13 +1544,13 @@ function App() {
     const { attachArrows } = scenes;
     const api = await prepareStudioCanvas(target, diagramTabName("", name, canvasTabsRef.current));
     if (!api) return false;
-    const { skeleton, ties, icons } = build(scenes);
-    const files = (await loadDiagramPictures(icons)).filter(Boolean);
+    const { skeleton, ties, icons, files: own = [] } = build(scenes);
+    const files = [...own, ...(await loadDiagramPictures(icons)).filter(Boolean)];
     const loaded = new Set(files.map((file) => file.id));
     api.addFiles?.(files);
     const created = attachArrows(finishStudioElements(skeleton.filter((element) => !element.fileId || loaded.has(element.fileId))), ties);
     addStudioDiagram(api, api.getSceneElementsIncludingDeleted?.() || [], created);
-    if (loaded.size < icons.length) showToast("Some icons did not load. The diagram is complete without them.", "warning");
+    if (loaded.size < icons.length + own.length) showToast("Some icons did not load. The diagram is complete without them.", "warning");
     else showToast(`${name} ${target === "canvas" ? "added to this canvas" : "opened in its own tab"}: ${about}.`);
     return true;
   }, [addStudioDiagram, prepareStudioCanvas, showToast]);
@@ -1558,6 +1559,14 @@ function App() {
   }), [drawStudioDiagram]);
   const createWorkflowDiagram = useCallback((model, { target = "tab" } = {}) => drawStudioDiagram({
     build: (scenes) => scenes.buildWorkflowScene(model), name: "Workflow diagram", about: `${model.jobs.length} job${model.jobs.length === 1 ? "" : "s"}`, target,
+  }), [drawStudioDiagram]);
+
+  // Two versions of a text in one diagram, always in a tab of its own.
+  const createComparison = useCallback((studio, comparison) => drawStudioDiagram({
+    build: (scenes) => scenes.buildComparisonScene({
+      docker: scenes.buildComposeScene, sql: scenes.buildSqlScene, terraform: scenes.buildTerraformScene, actions: scenes.buildWorkflowScene,
+      kubernetes: ({ resources, links }, options) => scenes.buildKubernetesScene(resources, { ...options, links }),
+    }[studio], comparison), name: "Comparison", about: `${comparison.items.length} change${comparison.items.length === 1 ? "" : "s"}`, target: "tab",
   }), [drawStudioDiagram]);
 
   // The open canvas a studio offers to put its diagram on. Kubernetes replaces the resources it made there before.
@@ -2873,11 +2882,11 @@ function App() {
           onCreate={createDesignFromStudio}
         />
       )}
-      {dockerStudioOpen && <DockerComposeStudio onClose={() => setDockerStudioOpen(false)} onCreateDiagram={createComposeDiagram} onSwitch={openDevOpsStudio} canvas={studioCanvas} blankStart={startupChooserOpen} />}
-      {kubernetesStudioOpen && <KubernetesStudio onClose={() => setKubernetesStudioOpen(false)} onCreateDiagram={createKubernetesDiagram} onApplyResourceYaml={applyKubernetesResourceYaml} onSwitch={openDevOpsStudio} canvas={studioCanvas} blankStart={startupChooserOpen} />}
-      {sqlStudioOpen && <SqlStudio onClose={() => setSqlStudioOpen(false)} onCreateDiagram={createSqlDiagram} onSwitch={openDevOpsStudio} canvas={studioCanvas} blankStart={startupChooserOpen} />}
-      {terraformStudioOpen && <TerraformStudio onClose={() => setTerraformStudioOpen(false)} onCreateDiagram={createTerraformDiagram} onSwitch={openDevOpsStudio} canvas={studioCanvas} blankStart={startupChooserOpen} />}
-      {actionsStudioOpen && <ActionsStudio onClose={() => setActionsStudioOpen(false)} onCreateDiagram={createWorkflowDiagram} onSwitch={openDevOpsStudio} canvas={studioCanvas} blankStart={startupChooserOpen} />}
+      {dockerStudioOpen && <DockerComposeStudio onClose={() => setDockerStudioOpen(false)} onCreateDiagram={createComposeDiagram} onCompare={createComparison} onSwitch={openDevOpsStudio} canvas={studioCanvas} blankStart={startupChooserOpen} />}
+      {kubernetesStudioOpen && <KubernetesStudio onClose={() => setKubernetesStudioOpen(false)} onCreateDiagram={createKubernetesDiagram} onApplyResourceYaml={applyKubernetesResourceYaml} onCompare={createComparison} onSwitch={openDevOpsStudio} canvas={studioCanvas} blankStart={startupChooserOpen} />}
+      {sqlStudioOpen && <SqlStudio onClose={() => setSqlStudioOpen(false)} onCreateDiagram={createSqlDiagram} onCompare={createComparison} onSwitch={openDevOpsStudio} canvas={studioCanvas} blankStart={startupChooserOpen} />}
+      {terraformStudioOpen && <TerraformStudio onClose={() => setTerraformStudioOpen(false)} onCreateDiagram={createTerraformDiagram} onCompare={createComparison} onSwitch={openDevOpsStudio} canvas={studioCanvas} blankStart={startupChooserOpen} />}
+      {actionsStudioOpen && <ActionsStudio onClose={() => setActionsStudioOpen(false)} onCreateDiagram={createWorkflowDiagram} onCompare={createComparison} onSwitch={openDevOpsStudio} canvas={studioCanvas} blankStart={startupChooserOpen} />}
       {templatesModalOpen && (
         <ArchitectureTemplatesModal
           isOpen={templatesModalOpen}

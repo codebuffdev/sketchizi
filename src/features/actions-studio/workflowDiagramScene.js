@@ -38,7 +38,7 @@ function jobLines(job) {
 }
 
 /** The whole drawing: `{ skeleton, ties, icons }`, as buildTerraformScene gives them. */
-export function buildWorkflowScene(model, { newId = () => Math.random().toString(36).slice(2, 13), measure = measureText } = {}) {
+export function buildWorkflowScene(model, { newId = () => Math.random().toString(36).slice(2, 13), measure = measureText, grow = null } = {}) {
   const { workflows } = model;
   const run = newId();
   const cards = [];
@@ -58,7 +58,7 @@ export function buildWorkflowScene(model, { newId = () => Math.random().toString
     width: Math.min(WIDEST, Math.ceil(Math.max(measure(card.title, 20) + 58, measure(card.about, 14) + 58, ...card.lines.map((line) => measure(line, 14)))) + 14 + 20),
   });
   const boxes = workflows.map((workflow) => ({ id: workflow.id, header: HEADER, cards: cards.filter((card) => card.box === workflow.id).map(spec) }));
-  const plan = layoutDiagram(boxes, links, { left: 80, top: 80 });
+  const plan = layoutDiagram(boxes, links, { left: 80, top: 80, grow });
 
   const icons = new Map();
   const picture = (kind) => { if (!icons.has(kind)) icons.set(kind, `gha-icon-${run}-${kind}`); return icons.get(kind); };
@@ -100,5 +100,5 @@ export function buildWorkflowScene(model, { newId = () => Math.random().toString
     add(textPart(textX, rect.y + 28, fitText(card.title, 20, room, measure), 20, INK, { groupIds }));
     if (card.lines.length) add(textPart(rect.x + 16, rect.y + 64, card.lines.map((line) => fitText(line, 14, rect.width - 30, measure)).join("\n"), 14, MUTED, { groupIds }));
   });
-  return { skeleton, ties, icons: [...icons].map(([kind, fileId]) => ({ src: tile(kind), fileId })) };
+  return { skeleton, ties, cardIds: elementIds, icons: [...icons].map(([kind, fileId]) => ({ src: tile(kind), fileId })) };
 }

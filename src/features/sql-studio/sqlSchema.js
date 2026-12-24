@@ -129,6 +129,7 @@ function readReference(reader) {
 }
 
 /** One column: name, type and what follows. `table` receives its keys and links. */
+const AFTER_DEFAULT = ["NOT", "NULL", "PRIMARY", "UNIQUE", "REFERENCES", "CHECK", "CONSTRAINT", "COMMENT", "ON", "AUTO_INCREMENT", "COLLATE", "GENERATED"];
 function readColumn(tokens, table) {
   const reader = new Reader(tokens);
   const name = reader.name();
@@ -143,6 +144,10 @@ function readColumn(tokens, table) {
     else if (reader.take("REFERENCES")) {
       const reference = readReference(reader);
       if (reference) table.links.push({ ...reference, columns: [column.name], name: constraint, line: name.line });
+    } else if (reader.take("DEFAULT")) {
+      const start = reader.at;
+      do { if (reader.sign("(")) reader.group(); else reader.at += 1; } while (!reader.done && !AFTER_DEFAULT.some((word) => reader.is(word)));
+      column.fallback = tokens.slice(start, reader.at).map((token) => token.value).join(" ");
     } else if (reader.sign("(")) reader.group();
     else reader.at += 1;
   }

@@ -1,5 +1,6 @@
 import TextStudio, { StudioLinks, StudioTile } from "../../devops/TextStudio.jsx";
 import { jobFacts, jobIcon, jobKind } from "../workflowDiagramScene.js";
+import { compareWorkflows } from "../workflowComparison.js";
 import { joinWorkflowFiles } from "../workflowFiles.js";
 import { checkWorkflows } from "../workflowFindings.js";
 import { parseWorkflows } from "../workflowModel.js";
@@ -10,7 +11,7 @@ import { colourYaml } from "../yamlColours.js";
 const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 const STUDIO = {
   id: "actions", title: "GitHub Actions", editorName: "Workflow YAML", starter: WORKFLOW_STARTER, colour: colourYaml, opens: /(?::|:\s*[|>][+-]?)$/,
-  parse: parseWorkflows, check: checkWorkflows, canDraw: (model) => model.jobs.length > 0,
+  parse: parseWorkflows, check: checkWorkflows, compare: compareWorkflows, canDraw: (model) => model.jobs.length > 0,
   summary: ({ workflows, jobs }) => ({ name: workflows.length === 1 ? workflows[0].name : workflows.length ? plural(workflows.length, "workflow") : "GitHub Actions", words: `${plural(jobs.length, "job")} · ${plural(jobs.reduce((sum, job) => sum + job.steps.length, 0), "step")}` }),
   files: { accept: ".yml,.yaml", label: "Import workflows", title: "Pick all files from .github/workflows at once", join: joinWorkflowFiles, nothing: "There is no workflow with jobs" },
   exportName: "workflow.yml", empty: "Write or paste a workflow",

@@ -36,7 +36,7 @@ export function composeFacts(service) {
 }
 
 /** `{ skeleton, files, ties }` for convertToExcalidrawElements(…, { regenerateIds: false }), addFiles and attachArrows. */
-export function buildComposeScene(composeDocument, { newId = () => Math.random().toString(36).slice(2, 13), now = Date.now(), measure = measureText } = {}) {
+export function buildComposeScene(composeDocument, { newId = () => Math.random().toString(36).slice(2, 13), now = Date.now(), measure = measureText, grow = null } = {}) {
   const services = Object.entries(composeDocument?.services || {}).map(([name, service]) => [name, isRecord(service) ? service : {}]);
   const { positions, edges, resources } = planComposeDiagram(composeDocument);
   const columnXs = [...new Set([...positions.values()].map((position) => position.x))].sort((a, b) => a - b);
@@ -56,7 +56,7 @@ export function buildComposeScene(composeDocument, { newId = () => Math.random()
     ...edges.map(({ from, to }) => ({ from: `service:${from}`, to: `service:${to}`, color: TONES.workload[0] })),
     ...volumes.flatMap((volume) => volume.members.map((member) => ({ from: `service:${member}`, to: `volume:${volume.name}`, color: TONES.storage[0], dashed: true }))),
   ];
-  const plan = layoutDiagram([{ id: "project", header: 92, cards }], links, { left: 80, top: 80 });
+  const plan = layoutDiagram([{ id: "project", header: 92, cards }], links, { left: 80, top: 80, grow });
 
   const run = newId();
   // Every id is new: a second diagram on the same canvas must not take over the parts of the first.
@@ -119,5 +119,5 @@ export function buildComposeScene(composeDocument, { newId = () => Math.random()
     add(textPart(rect.x + 54, rect.y + 5, "Volume", 13, TONES.storage[0], { groupIds }));
     add(textPart(rect.x + 54, rect.y + 22, fitText(volume.name, 16, rect.width - 66, measure), 16, INK, { groupIds }));
   });
-  return { skeleton, files: [...files.values()], ties };
+  return { skeleton, files: [...files.values()], ties, cardIds: elementIds };
 }

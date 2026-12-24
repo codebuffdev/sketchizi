@@ -17,6 +17,8 @@ import { CHARACTER_WIDTH, EDITOR_FONT_SIZE, editorGutter, replaceEditorText } fr
 import StudioFindings from "../../devops/StudioFindings.jsx";
 import StudioTabs from "../../devops/StudioTabs.jsx";
 import DiagramActions from "../../devops/DiagramActions.jsx";
+import StudioCompare, { joinYamlFiles } from "../../devops/compare/StudioCompare.jsx";
+import { compareKubernetes } from "../kubernetesComparison.js";
 import { closeOnEscape } from "../../hud/popoverEscape.js";
 import { readStudioDraft, suggestionPlacement, writeStudioDraft } from "../../devops/devopsStudio.js";
 
@@ -231,7 +233,7 @@ spec:
     - port: 80
       targetPort: 8080`;
 
-export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyResourceYaml, onSwitch, canvas = null, blankStart = false }) {
+export default function KubernetesStudio({ onClose, onCreateDiagram, onCompare, onApplyResourceYaml, onSwitch, canvas = null, blankStart = false }) {
   const [previewTab, setPreviewTab] = useState("resources");
   const manifestPreviewTab = useRef("resources");
   const isKubeLab = previewTab === "kube-lab";
@@ -724,6 +726,12 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyReso
     }
   };
 
+  const createComparison = async (comparison) => {
+    if (await onCompare?.("kubernetes", comparison) === false) return false;
+    onClose?.();
+    return true;
+  };
+
   // Escape closes the top-most thing: the suggestions, then an open resource, then the studio.
   escapeRef.current = () => {
     if (completion.items.length) {
@@ -845,11 +853,14 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyReso
             <StudioTabs label="Resource preview views" active={previewTab} disabled={creatingLabDiagram} onSelect={selectPreviewTab} tabs={[
               { id: "resources", label: "Resources", count: isKubeLab ? null : parsed.resources.length },
               { id: "validation", label: "Validation", count: isKubeLab ? null : checks.count, tone: checks.severity },
+              { id: "compare", label: "Compare" },
               { id: "kube-lab", label: "Kube Lab", domId: "k8s-lab-tab" },
             ]} />
+            {previewTab === "compare" && <StudioCompare id="kubernetes" text={yamlText} onText={setYamlText} compare={compareKubernetes} accept=".yaml,.yml,application/yaml,text/yaml" join={joinYamlFiles}
+              onOpen={({ open }) => showResource(open)} onCreate={createComparison} />}
             {isKubeLab && <KubeLabPanel lesson={lesson} result={labResult} checked={labChecked} diagramMessage={labDiagramMessage} busy={creatingLabDiagram} onLessonChange={selectLesson} onCheck={() => setLabChecked(true)} />}
             {!isKubeLab && parsed.parseError ? <div className="k8s-studio-error" role="alert"><strong>YAML parsing failed</strong><p>{parsed.parseError}</p></div> : null}
-            {!isKubeLab && !parsed.parseError && !parsed.resources.length ? <div className="k8s-studio-empty">Resources will appear here after valid YAML is provided.</div> : null}
+            {!isKubeLab && previewTab !== "compare" && !parsed.parseError && !parsed.resources.length ? <div className="k8s-studio-empty">Resources will appear here after valid YAML is provided.</div> : null}
             {previewTab === "validation" && !parsed.parseError && parsed.resources.length > 0 && <StudioFindings findings={diagnostics} fixFor={kubernetesFix}
               nameOf={(resource) => resource.slice(resource.indexOf("/") + 1)}
               onOpen={(name) => showResource(parsed.resources.find((resource) => resource.kind + "/" + resource.name === name))} />}

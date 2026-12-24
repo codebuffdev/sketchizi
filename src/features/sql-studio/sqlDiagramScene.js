@@ -92,7 +92,7 @@ export function planSqlColumns(schema, heights) {
 }
 
 /** `{ skeleton, files, ties }` for convertToExcalidrawElements(…, { regenerateIds: false }), addFiles and attachArrows. */
-export function buildSqlScene(schema, { newId = () => Math.random().toString(36).slice(2, 13), now = Date.now(), measure = measureText } = {}) {
+export function buildSqlScene(schema, { newId = () => Math.random().toString(36).slice(2, 13), now = Date.now(), measure = measureText, grow = null } = {}) {
   const { tables, links } = schema;
   const cards = new Map(tables.map((table) => {
     const { rows, hidden } = tableRows(schema, table);
@@ -120,7 +120,7 @@ export function buildSqlScene(schema, { newId = () => Math.random().toString(36)
     id: `schema:${name}`, header,
     cards: tables.filter((table) => table.schema === name).map((table) => ({ id: table.id, column: columns.get(table.id) ?? 0, loose: columns.get(table.id) === null, width: cards.get(table.id).width, height: cards.get(table.id).height })),
   }));
-  const plan = layoutDiagram(boxes, drawn, { left: 80, top: 80 });
+  const plan = layoutDiagram(boxes, drawn, { left: 80, top: 80, grow });
 
   const run = newId();
   // Every id is new: a second diagram on the same canvas must not take over the parts of the first.
@@ -200,5 +200,5 @@ export function buildSqlScene(schema, { newId = () => Math.random().toString(36)
     const x = rect.x - 26 - (index % 2) * 8;
     add(arrowPart(`sql-${run}-own-${index}`, [[rect.x, from], [x, from], [x, to], [rect.x, to]], TONES.other[0], { dashed: link.optional, extra: { ...ends(link), groupIds: [`${elementIds.get(link.from)}-group`] } }));
   });
-  return { skeleton, files: [...files.values()], ties };
+  return { skeleton, files: [...files.values()], ties, cardIds: elementIds };
 }

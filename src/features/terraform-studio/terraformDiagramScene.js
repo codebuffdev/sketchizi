@@ -36,7 +36,7 @@ function apart(links, specs) {
 }
 
 /** The whole drawing: `{ skeleton, ties, icons }`, as buildKubernetesScene gives them. */
-export function buildTerraformScene(project, { newId = () => Math.random().toString(36).slice(2, 13), measure = measureText } = {}) {
+export function buildTerraformScene(project, { newId = () => Math.random().toString(36).slice(2, 13), measure = measureText, grow = null } = {}) {
   const { cards, links, networks } = project;
   const run = newId();
   const byId = new Map(cards.map((card) => [card.id, card]));
@@ -57,7 +57,7 @@ export function buildTerraformScene(project, { newId = () => Math.random().toStr
       return box(network.id, mine, { title: network.name, about: [network.label, ...network.facts, outside.length ? "" : regions], icon: /^(?:aws|module)/.test(network.id) ? NETWORK_ICON : tile(TONES.entry[0], GLOBE) });
     }).filter((item) => item.cards.length),
   ];
-  const plan = layoutDiagram(boxes, apart(links, new Map(boxes.flatMap((item) => item.cards.map((entry) => [entry.id, entry])))), { left: 80, top: 80 });
+  const plan = layoutDiagram(boxes, apart(links, new Map(boxes.flatMap((item) => item.cards.map((entry) => [entry.id, entry])))), { left: 80, top: 80, grow });
 
   const icons = new Map();
   const picture = (src) => {
@@ -106,5 +106,5 @@ export function buildTerraformScene(project, { newId = () => Math.random().toStr
     add(textPart(textX, rect.y + 28, fitText(card.title, 20, room, measure), 20, INK, { groupIds }));
     if (card.facts.length) add(textPart(textX, rect.y + 59, card.facts.map((fact) => fitText(fact, 14, room, measure)).join("\n"), 14, MUTED, { groupIds }));
   });
-  return { skeleton, ties, icons: [...icons].map(([src, fileId]) => ({ src, fileId })) };
+  return { skeleton, ties, cardIds: elementIds, icons: [...icons].map(([src, fileId]) => ({ src, fileId })) };
 }

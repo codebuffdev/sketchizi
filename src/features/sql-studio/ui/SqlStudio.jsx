@@ -4,9 +4,11 @@ import StudioTabs from "../../devops/StudioTabs.jsx";
 import StudioFindings from "../../devops/StudioFindings.jsx";
 import DiagramActions from "../../devops/DiagramActions.jsx";
 import StudioEditor, { colourLines } from "../../devops/StudioEditor.jsx";
+import StudioCompare from "../../devops/compare/StudioCompare.jsx";
 import { readStudioDraft, writeStudioDraft } from "../../devops/devopsStudio.js";
 import { closeOnEscape } from "../../hud/popoverEscape.js";
 import { groupFindings, summarizeGroups } from "../../studio-validation/findingGroups.js";
+import { compareSql } from "../sqlComparison.js";
 import { checkSqlSchema } from "../sqlFindings.js";
 import { DIALECT_NAMES, TABLE_ICONS, isJoinTable } from "../sqlDiagramScene.js";
 import { parseSqlSchema } from "../sqlSchema.js";
@@ -24,7 +26,7 @@ const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 const colourSql = (sql) => colourLines(sql, tokenizeSql(sql), (token, text) => (token.kind === "word" ? (KEYWORDS.has(text.toUpperCase()) ? "docker-yaml-key" : "docker-yaml-value") : CLASSES[token.kind]));
 
 /** SQL on the right, what it means on the left, and a button that draws it. Looks and works like the other studios. */
-export default function SqlStudio({ onClose, onCreateDiagram, onSwitch, canvas = null, blankStart = false }) {
+export default function SqlStudio({ onClose, onCreateDiagram, onCompare, onSwitch, canvas = null, blankStart = false }) {
   const [sql, setSql] = useState(() => readStudioDraft("sql") ?? SQL_STARTER);
   const [savedSql, setSavedSql] = useState(SQL_STARTER);
   const [selected, setSelected] = useState("");
@@ -86,6 +88,12 @@ export default function SqlStudio({ onClose, onCreateDiagram, onSwitch, canvas =
       close();
     } catch (cause) { setMessage({ text: cause?.message || "Could not create the diagram.", error: true }); }
   };
+  const createComparison = async (comparison) => {
+    if (await onCompare?.("sql", comparison) === false) return false;
+    close();
+    return true;
+  };
+
   return <div className="docker-studio-overlay docker-studio-k8s-layout" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
     <section className="docker-studio docker-studio-yaml-first sql-studio" role="dialog" aria-modal="true" aria-labelledby="sql-studio-title">
       <header className="docker-studio-header docker-studio-header-compact">
@@ -112,8 +120,10 @@ export default function SqlStudio({ onClose, onCreateDiagram, onSwitch, canvas =
             { id: "tables", label: "Tables", count: tables.length },
             { id: "links", label: "Links", count: known.length },
             { id: "validation", label: "Validation", count: checks.count, tone: checks.severity },
+            { id: "compare", label: "Compare" },
           ]} />
-          {!tables.length && tab !== "validation" && <div className="docker-studio-empty-check">Write or paste a CREATE TABLE statement to see its table here.</div>}
+          {tab === "compare" && <StudioCompare id="sql" text={sql} onText={(text) => { setSql(text); setMessage(null); }} compare={compareSql} accept=".sql,.ddl,.txt,application/sql,text/plain" onOpen={(item) => showTable(item.open)} onCreate={createComparison} />}
+          {!tables.length && (tab === "tables" || tab === "links") && <div className="docker-studio-empty-check">Write or paste a CREATE TABLE statement to see its table here.</div>}
           {tab === "tables" && tables.length > 0 && <div className="devops-tiles" aria-label="Tables">
             {tables.map((table) => {
               const join = isJoinTable(schema, table);
