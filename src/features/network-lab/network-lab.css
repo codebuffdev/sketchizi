@@ -87,7 +87,7 @@
 .nl-palette button:hover, .nl-bar button:hover:not(:disabled) { background: var(--nl-soft); color: var(--nl-text); }
 .nl-root button.is-on, .nl-root button.is-on:hover { background: var(--nl-tint); color: var(--nl-accent); }
 .nl-palette hr { width: 36px; height: 1px; margin: 3px auto; border: 0; background: var(--nl-border); }
-.nl-bar { position: absolute; z-index: 10; top: var(--nl-row); left: 50%; display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 5px; transform: translateX(-50%); border: 1px solid var(--nl-border); border-radius: 999px; background: var(--nl-card); box-shadow: var(--nl-shadow); white-space: nowrap; }
+.nl-bar { position: absolute; z-index: 10; bottom: calc(18px + var(--safe-bottom, 0px)); left: 50%; display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 5px; transform: translateX(-50%); border: 1px solid var(--nl-border); border-radius: 999px; background: var(--nl-card); box-shadow: var(--nl-shadow); white-space: nowrap; }
 .nl-bar button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent; color: var(--nl-text-2); font-weight: 500; font-size: 12.5px; }
 .nl-bar .is-icon { width: 30px; padding: 0; font-size: 16px; }
 .nl-bar .nl-zoom { min-width: 48px; padding: 0 4px; font-variant-numeric: tabular-nums; }
@@ -95,7 +95,7 @@
 .nl-bar .has-problems b { background: var(--nl-bad); color: #fff; }
 .is-dark .nl-bar .has-problems b { color: #0f172a; }
 .nl-bar hr { width: 1px; height: 18px; margin: 0 4px; border: 0; background: var(--nl-border); }
-.nl-under { position: absolute; z-index: 9; bottom: calc(18px + var(--safe-bottom, 0px)); left: 50%; display: flex; flex-direction: column-reverse; align-items: center; gap: 8px; width: min(680px, calc(100% - 24px)); transform: translateX(-50%); pointer-events: none; }
+.nl-under { position: absolute; z-index: 9; bottom: calc(68px + var(--safe-bottom, 0px)); /* above the bar */ left: 50%; display: flex; flex-direction: column-reverse; align-items: center; gap: 8px; width: min(680px, calc(100% - 24px)); transform: translateX(-50%); pointer-events: none; }
 .nl-strip, .nl-result { display: flex; align-items: center; gap: 10px; max-width: 100%; padding: 6px 8px 6px 14px; border: 1px solid var(--nl-border); border-radius: 12px; background: var(--nl-card); box-shadow: var(--nl-shadow); pointer-events: auto; }
 .nl-strip label { display: flex; align-items: center; gap: 6px; color: var(--nl-text-2); }
 .nl-strip select, .nl-strip input { width: 142px; }
@@ -351,7 +351,7 @@
 }
 @media (max-width: 699px) {
   .nl-root .nl-bar hr { display: none; }
-  .nl-root .nl-bar { gap: 0; left: 6px; right: 6px; width: fit-content; margin: 0 auto; transform: none; }
+  .nl-root .nl-bar { top: var(--nl-row); bottom: auto; /* the machines are at the bottom here */ gap: 0; left: 6px; right: 6px; width: fit-content; margin: 0 auto; transform: none; }
   .nl-root .nl-bar button { flex: 0 1 auto; width: auto; min-width: 32px !important; padding: 0 5px; }
   .app:has(.nl-root.is-touring) .sk-hud-dock { display: none; }
   .nl-bar :is([aria-label="Zoom in"], [aria-label="Zoom out"], .nl-zoom) { display: none; }

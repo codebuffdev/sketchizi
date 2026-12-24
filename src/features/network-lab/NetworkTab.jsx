@@ -125,7 +125,7 @@ export default function NetworkTab({ tabId, lab: stored, active = true, isDarkTh
   const fit = useCallback((withPanel = Boolean(panelRef.current), below = 0) => {
     const { devices } = labRef.current, box = stageRef.current?.getBoundingClientRect();
     if (!box?.width) return;
-    const phone = box.width < 700, right = !phone && withPanel ? PANEL + 80 : phone ? 16 : 80, left = phone ? 16 : 100, top = phone ? 130 : 112, bottom = (phone ? (withPanel ? box.height * 0.5 : 110) : 118) + below;
+    const phone = box.width < 700, right = !phone && withPanel ? PANEL + 80 : phone ? 16 : 80, left = phone ? 16 : 100, top = phone ? 130 : 76, bottom = (phone ? (withPanel ? box.height * 0.5 : 110) : 174) + below;
     const width = Math.max(120, box.width - left - right), height = Math.max(120, box.height - top - bottom);
     if (!devices.length) { setView({ x: left + width / 2, y: top + height / 2, zoom: 1 }); return; }
     const x1 = Math.min(...devices.map((item) => item.x)), y1 = Math.min(...devices.map((item) => item.y)), x2 = Math.max(...devices.map((item) => item.x + W)), y2 = Math.max(...devices.map((item) => item.y + H));
@@ -298,7 +298,7 @@ export default function NetworkTab({ tabId, lab: stored, active = true, isDarkTh
     const steps = labTour(labRef.current);
     if (!steps.length) return;
     setSelected([]); setCableId(null); setPanel(null); setPinging(null); setCable(null); setPulled(null); setResult(null);
-    fit(false, 120);
+    fit(false, window.innerWidth < 700 ? 120 : 64);
     setTour({ steps, step: steps[0] });
   };
   const endTour = () => { flightId.current += 1; setFlight(null); setTour(null); };
