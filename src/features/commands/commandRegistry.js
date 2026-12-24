@@ -1,3 +1,4 @@
+import { getWritingSettings, setGrammarEnabled } from "../writing/writingSettings.js";
 import { TOUR_EVENT, findTours } from "../diagram-tour/tourScene.js";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { resetView, zoomStep } from "../canvas/focalZoom.js";
@@ -211,6 +212,17 @@ export function createSketchiziCommandRegistry(context) {
       icon: themeMode === "dark" ? "☀" : "☾",
       available: () => true,
       execute: () => setThemeMode((mode) => mode === "dark" ? "light" : "dark"),
+    },
+    {
+      id: "view.toggle-grammar",
+      label: getWritingSettings().enabled ? "Turn Off Grammar Check" : "Turn On Grammar Check",
+      description: "Underline grammar mistakes while you write",
+      keywords: ["grammar", "spelling", "writing", "proofread", "english"],
+      category: "View",
+      shortcut: "",
+      icon: "✓",
+      available: () => true,
+      execute: () => setGrammarEnabled(!getWritingSettings().enabled),
     },
     {
       id: "view.toggle-grid",

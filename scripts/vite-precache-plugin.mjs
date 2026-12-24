@@ -7,7 +7,8 @@
  *     The workspace tabs in OFFLINE_TABS load on demand but are in that set too: they must open offline;
  *  2. everything else (dynamic-import chunks: studios, diagram engines ...) is the "lazy" set, warmed in
  *     the background when the app is idle;
- *  3. writes both lists into dist/service-worker.js between the PRECACHE markers.
+ *     Files over MAX_FILE_BYTES are never fetched ahead, only kept once they were used ("onDemand");
+ *  3. writes the lists into dist/service-worker.js between the PRECACHE markers.
  * Because the list changes with every deployment, the service worker file changes too, which is what makes
  * browsers install the new version (and a fresh app shell).
  */
@@ -42,10 +43,13 @@ export function buildPrecacheLists(bundle) {
   for (const [fileName, item] of items) if (item.type === "chunk" && (item.isEntry || OFFLINE_TABS.test(item.facadeModuleId || ""))) visit(fileName);
 
   const toUrl = (fileName) => `/${fileName}`;
-  const usable = (fileName) => isCacheable(fileName) && fileName !== "index.html" && sizeOf(items.get(fileName)) <= MAX_FILE_BYTES;
+  const fits = (fileName) => sizeOf(items.get(fileName)) <= MAX_FILE_BYTES;
+  const usable = (fileName) => isCacheable(fileName) && fileName !== "index.html" && fits(fileName);
   const staticList = [...staticSet].filter(usable).sort().map(toUrl);
   const lazyList = [...items.keys()].filter((name) => !staticSet.has(name) && usable(name)).sort().map(toUrl);
-  return { static: staticList, lazy: lazyList };
+  // Too big to download unasked (the grammar checker). Once somebody used it, a new deployment keeps the copy they have.
+  const onDemand = [...items.keys()].filter((name) => isCacheable(name) && !fits(name)).sort().map(toUrl);
+  return { static: staticList, lazy: lazyList, onDemand };
 }
 
 /** Pure: replaces the marked placeholder in the service worker source. */

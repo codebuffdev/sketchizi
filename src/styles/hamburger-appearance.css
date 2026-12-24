@@ -42,3 +42,13 @@ html body .ska .ska-readout { font-family: ui-monospace, SFMono-Regular, Menlo, 
 @keyframes ska-pulse { 0% { opacity: .4; } 30% { opacity: 1; } 100% { opacity: 1; } }
 html body .ska :focus-visible { outline: 2px solid #8fa3bd; outline-offset: 1px; }
 @media (prefers-reduced-motion: reduce) { html body .ska .ska-caption .is-pulse { animation: none; } }
+
+/* Grammar check: a switch under the appearance controls. */
+html body .ska-switch { display: flex; align-items: center; justify-content: space-between; gap: 10px; box-sizing: border-box; width: 100%; min-height: 32px; margin: 8px 0 0; padding: 0 2px; border: 0; background: transparent; color: var(--sk-text); font-size: 12px; font-weight: 600; line-height: 1.3; font-family: inherit; text-align: left; cursor: pointer; }
+html body .ska-switch small { display: block; color: var(--sk-muted); font-size: 11px; font-weight: 500; }
+html body .ska-switch i { position: relative; flex: none; width: 30px; height: 18px; border-radius: 9px; background: rgba(128, 138, 160, .45); transition: background .15s; }
+html body .ska-switch i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .15s; }
+html body .ska-switch[aria-checked="true"] i { background: #2f6fcf; }
+html body .ska-switch[aria-checked="true"] i::after { transform: translateX(12px); }
+html body .ska-switch:focus-visible { outline: 2px solid #8fa3bd; outline-offset: 1px; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) { html body .ska-switch i, html body .ska-switch i::after { transition: none; } }

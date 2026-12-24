@@ -36,6 +36,14 @@ test("precache lists: document tabs are installed up front although they load on
   assert.deepEqual(lists.lazy, ["/assets/studio-1.js"]);
 });
 
+test("a very large file is never fetched ahead, but the service worker keeps it once it was used", () => {
+  const lists = buildPrecacheLists(Object.fromEntries([
+    chunk("assets/index-1.js", { isEntry: true }), asset("assets/harper-1.wasm", new Uint8Array(13 * 1024 * 1024)),
+  ]));
+  assert.deepEqual(lists, { static: ["/assets/index-1.js"], lazy: [], onDemand: ["/assets/harper-1.wasm"] });
+  assert.match(serviceWorker, /new Set\(\[\.\.\.current, \.\.\.previous, \.\.\.\(PRECACHE\.onDemand \|\| \[\]\)\]\)/);
+});
+
 test("precache injection rewrites only the marked block and is repeatable", () => {
   const injected = injectPrecache(serviceWorker, { static: ["/a.js"], lazy: ["/b.js"] });
   assert.match(injected, /const PRECACHE = \{"static":\["\/a\.js"\],"lazy":\["\/b\.js"\]\};/);

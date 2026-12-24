@@ -16,21 +16,22 @@ test("duplicate-name normalization collapses repeated whitespace and case", asyn
   assert.match(source, /toLocaleLowerCase/);
 });
 
-test("grammar suggestions are actionable and do not rewrite canvas text automatically", async () => {
-  const component = await read("../src/features/canvas/CanvasGrammarAssistant.jsx");
-  assert.match(component, /Apply suggestion/);
-  assert.match(component, /Ignore/);
-  assert.match(component, /setRangeText/);
-  assert.match(component, /replaceContentEditableText/);
-  assert.match(component, /onClick=\{apply\}/);
+test("grammar suggestions are actionable and do not rewrite text automatically", async () => {
+  const card = await read("../src/features/writing/WritingCheck.jsx");
+  assert.match(card, /onClick=\{\(\) => fixIt\(issue, fix\)\}/);
+  assert.match(card, />Ignore</);
+  const fix = await read("../src/features/writing/fieldText.js");
+  assert.match(fix, /execCommand\("insertText", false, fix\.text\)/, "as if typed: saved by the editor, taken back by Undo");
 });
 
+test("the grammar card keeps the caret in the editor", async () => {
+  const card = await read("../src/features/writing/WritingCheck.jsx");
+  assert.match(card, /const keepCaret = \(event\) => event\.preventDefault\(\)/);
+  assert.match(card, /onMouseDown=\{keepCaret\} onPointerDown=\{keepCaret\}/);
+  assert.match(card, /issue\.field\.isConnected/);
+});
 
-test("grammar action buttons preserve the active Excalidraw editor focus", async () => {
-  const component = await read("../src/features/canvas/CanvasGrammarAssistant.jsx");
-  assert.match(component, /const keepEditorFocus = \(event\) => event\.preventDefault\(\)/);
-  assert.match(component, /className="canvas-grammar-apply" onMouseDown=\{keepEditorFocus\} onClick=\{apply\}/);
-  assert.match(component, /className="canvas-grammar-ignore" onMouseDown=\{keepEditorFocus\}/);
-  assert.match(component, /activeField\.isConnected/);
-  assert.match(component, /field\?\.textContent \?\? field\?\.innerText/);
+test("choosing a grammar fix does not count as a click outside a Markdown box", async () => {
+  const box = await read("../src/components/app/MarkdownBoxEditor.jsx");
+  assert.match(box, /closest\("\.sk-writing-card"\)\) return;[^\n]*\n\s*if \(rootRef\.current && !rootRef\.current\.contains\(event\.target\)\) commit\(\);/);
 });

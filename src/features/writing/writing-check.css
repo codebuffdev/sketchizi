@@ -1,0 +1,26 @@
+/* Grammar: a blue wavy line, next to the browser's own red one for spelling. */
+::highlight(sk-grammar) { text-decoration: underline wavy #2f7de1; }
+
+.sk-writing-mirror {
+  position: absolute; box-sizing: border-box; margin: 0; border: 0; overflow: hidden; background: transparent; color: transparent;
+  pointer-events: none; user-select: none; -webkit-user-select: none;
+}
+
+.sk-writing-card {
+  position: fixed; z-index: 100000; box-sizing: border-box; width: max-content; max-width: min(320px, calc(100vw - 16px)); padding: 9px;
+  border: 1px solid #dfe3e8; border-radius: 10px; background: #fff; color: #1f2933; box-shadow: 0 10px 28px rgb(15 23 42 / .18); font: 500 13px/1.4 "Inter Variable", Inter, system-ui, sans-serif;
+}
+.sk-writing-card p { margin: 0 3px 8px; color: #59636f; font-size: 12.5px; }
+.sk-writing-fixes { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.sk-writing-fixes button { min-height: 28px; max-width: 100%; margin: 0; padding: 3px 10px; border: 1px solid #dfe3e8; border-radius: 7px; background: transparent; color: inherit; font-size: 13px; font-weight: 600; line-height: 1.3; font-family: inherit; overflow-wrap: anywhere; cursor: pointer; }
+.sk-writing-fixes button:hover { border-color: #a9bacf; background: #f3f5f8; }
+.sk-writing-fixes button.is-first { border-color: transparent; background: #2f6fcf; color: #fff; }
+.sk-writing-fixes button.is-first:hover { background: #275fb3; }
+.sk-writing-fixes button:focus-visible { outline: 2px solid #2f7de1; outline-offset: 1px; }
+.sk-writing-fixes .sk-writing-ignore { margin-left: auto; border-color: transparent; color: #59636f; font-weight: 500; }
+.app.theme-dark .sk-writing-card { border-color: #343b45; background: #1d2127; color: #e8ebef; box-shadow: 0 10px 28px rgb(0 0 0 / .45); }
+.app.theme-dark .sk-writing-card p, .app.theme-dark .sk-writing-fixes .sk-writing-ignore { color: #a7b0bc; }
+.app.theme-dark .sk-writing-fixes button { border-color: #3b434e; }
+.app.theme-dark .sk-writing-fixes .sk-writing-ignore { border-color: transparent; }
+.app.theme-dark .sk-writing-fixes button:not(.is-first):hover { background: #272d35; }
+@media (pointer: coarse) { .sk-writing-fixes button { min-height: 36px; } }

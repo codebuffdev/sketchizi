@@ -132,6 +132,9 @@ export default defineConfig({
   define: {
     __SKETCHIZI_BUILD__: JSON.stringify({ fullHash: buildMetadata.fullHash, branch: buildMetadata.branch, commitMessage, builtAt: buildMetadata.builtAt }),
   },
+  // The grammar checker runs in a module worker and finds its .wasm file next to itself.
+  worker: { format: "es" },
+  optimizeDeps: { exclude: ["harper.js"] },
   plugins: [lazyMermaidPlugin(), react(), sketchiziPagesFunctionsDev(), sketchiziPrecachePlugin()],
   server: {
     proxy: {

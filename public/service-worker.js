@@ -8,9 +8,9 @@ const LOCAL_ICON_PATH = "/api/eraser-icon";
 // (the build changes this file on every deployment) replaces it.
 const SHELL_URL = "/";
 const STATIC_ASSETS = ["/manifest.webmanifest", "/favicon.ico", "/sketchizi-favicon.svg", "/sketchizi-icon.svg", "/sketchizi-icon-192.png", "/sketchizi-icon-512.png", "/apple-touch-icon.png"];
-// Injected at build time by scripts/vite-precache-plugin.mjs: { static: [...entry bundles + css + fonts], lazy: [...code-split chunks] }.
+// Injected at build time by scripts/vite-precache-plugin.mjs: { static: [...entry bundles + css + fonts], lazy: [...code-split chunks], onDemand: [...large files, kept once used] }.
 // Empty in development.
-/*PRECACHE:BEGIN*/const PRECACHE = {"static":[],"lazy":[]};/*PRECACHE:END*/
+/*PRECACHE:BEGIN*/const PRECACHE = {"static":[],"lazy":[],"onDemand":[]};/*PRECACHE:END*/
 // A slow connection must not hold the app hostage: after this long the cached shell is shown instead.
 const NAVIGATION_TIMEOUT_MS = 2000;
 
@@ -31,7 +31,7 @@ async function pruneOldAssets() {
   const previous = stored ? await stored.json() : null;
   // Nothing recorded yet: the files of the previous deployment are unknown, so nothing is deleted this time.
   if (previous) {
-    const keep = new Set([...current, ...previous]);
+    const keep = new Set([...current, ...previous, ...(PRECACHE.onDemand || [])]);
     const requests = await cache.keys();
     await Promise.all(requests.map((request) => {
       const path = new URL(request.url).pathname;

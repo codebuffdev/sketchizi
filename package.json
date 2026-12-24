@@ -115,6 +115,7 @@
     "@fontsource-variable/space-grotesk": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@fontsource/kalam": "^5.3.1",
+    "harper.js": "3.2.0",
     "mermaid": "^11.4.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

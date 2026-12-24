@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { getCanvasBackground } from "./canvasTheme.js";
 import { displayToScene, findPreset, getPresets, isDefaultBackground, normalizeCanvasHex, sceneToDisplay } from "./appearanceModel.js";
+import { getWritingSettings, setGrammarEnabled, subscribeWritingSettings } from "../writing/writingSettings.js";
 import "../../styles/hamburger-appearance.css";
 import "../../styles/hamburger-menu-declutter.css";
 
@@ -18,6 +19,16 @@ const ThemeIcon = ({ mode }) => (
       : <path d="M20.9 13.1A8.5 8.5 0 0 1 10.9 3.1a8.5 8.5 0 1 0 10 10Z" />}
   </Svg>
 );
+
+const GRAMMAR_STATUS = { loading: "Getting ready…", failed: "Could not load. It tries again while you write." };
+function GrammarSwitch() {
+  const { enabled, status } = useSyncExternalStore(subscribeWritingSettings, getWritingSettings);
+  return (
+    <button type="button" className="ska-switch" role="switch" aria-checked={enabled} title="Underlines grammar mistakes while you write. The text stays on this device." onClick={() => setGrammarEnabled(!enabled)}>
+      <span>Grammar check{enabled && GRAMMAR_STATUS[status] && <small>{GRAMMAR_STATUS[status]}</small>}</span><i aria-hidden="true" />
+    </button>
+  );
+}
 
 /**
  * Appearance controls (theme + canvas background) rendered inside the hamburger menu.
@@ -86,7 +97,7 @@ export default function HamburgerAppearanceBlock({ themeMode, setThemeMode, isDa
   };
 
   if (!slot) return null;
-  return createPortal(
+  return createPortal(<>
     <section className="ska" aria-label="Appearance" data-dark={isDarkTheme ? "true" : "false"} onKeyDown={(event) => { if (event.key !== "Escape") event.stopPropagation(); }}>
       <div className="ska-head">
         <span className="ska-title">Appearance</span>
@@ -136,7 +147,9 @@ export default function HamburgerAppearanceBlock({ themeMode, setThemeMode, isDa
           }}
         />
       </div>
-    </section>,
+    </section>
+    <GrammarSwitch />
+    </>,
     slot,
   );
 }
