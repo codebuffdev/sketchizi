@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { readCloudLink } from "../features/workspace/cloudLink.js";
 import { getCollaborationRoomId } from "../collaboration.js";
 import { readSkipLocalDraftPrompt } from "../features/navigation/useSketchiziPreferences";
 import { createFirstTab, normalizeStoredTabs, pickStartupTab } from "../features/workspace/startupTabs.js";
@@ -47,7 +48,7 @@ export function useWorkspaceTabState() {
     let cancelled = false;
     loadCanvasTabs().then((stored) => {
       if (cancelled) return;
-      const cloudDiagramId = new URLSearchParams(window.location.search).get("cloudDiagramId") || "";
+      const cloudDiagramId = readCloudLink().diagramId;
       const tabs = Array.isArray(stored) ? normalizeStoredTabs(stored) : null;
       // An empty list means every tab was closed: the welcome page. A shared or cloud link still needs a canvas.
       const empty = Boolean(tabs) && !tabs.length && !cloudDiagramId && !getCollaborationRoomId();

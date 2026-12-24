@@ -89,8 +89,7 @@ test("New file detaches from an open Saved Files diagram before clearing the can
   const files = await read("../src/features/files/useFileManager.js");
   const app = await readAppSource();
   assert.match(files, /dispatchEvent\(new CustomEvent\("sketchizi:detach-cloud-document"\)\)/);
-  assert.match(files, /searchParams\.delete\("cloudDiagramId"\)/);
-  assert.match(files, /searchParams\.delete\("cloudProjectId"\)/);
+  assert.match(files, /forgetCloudLink\(\);/);
   assert.match(app, /addEventListener\("sketchizi:detach-cloud-document", detachCloudDocument\)/);
   assert.match(app, /cloudSessionRef\.current = \{ active: false, diagramId: "", projectId: "", revision: null, name: "" \}/);
   assert.match(app, /setCloudSaveState\(\{ state: "inactive", error: "" \}\)/);
@@ -145,7 +144,7 @@ test("editor exposes an explicit Save to Cloud action and creates a cloud diagra
   assert.match(header, /onSaveToCloud\?\.\(\)/);
   assert.match(app, /workspaceClient\.createDiagram\(/);
   assert.match(app, /createCloudDocument\(/);
-  assert.match(app, /searchParams\.set\("cloudDiagramId", diagram\.id\)/);
+  assert.doesNotMatch(app, /searchParams\.set\("cloudDiagramId"/, "a link in the address would open this file at every reload");
   assert.match(dialog, /workspaceClient\.listProjects\(\)/);
   assert.match(dialog, /Save to Saved Files/);
 });

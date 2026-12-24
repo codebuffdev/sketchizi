@@ -31,7 +31,7 @@ export function allowsEmptyCloudSave(elements) {
 /**
  * onChange callbacks must be ignored only while the tab that is being
  * hydrated from the cloud is the active tab. The previous guard keyed off the
- * `cloudDiagramId` URL parameter, which never clears, so every other (local)
+ * `cloudDiagramId` of the address, which stays set for the whole page, so every other (local)
  * tab opened in the same page silently lost all of its onChange events.
  */
 export function isCloudSceneRestoring({ restoringTabId, activeTabId, sceneReady }) {

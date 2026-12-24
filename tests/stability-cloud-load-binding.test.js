@@ -6,7 +6,7 @@ import { readAppSourceSync } from "./helpers/app-source.js";
 
 const app = readAppSourceSync();
 const start = app.indexOf("const targetTabId = cloudRestoringTabIdRef.current");
-const effect = app.slice(start - 600, start + 7200);
+const effect = app.slice(start - 600, start + 7700);
 
 test("issue 3: a finished cloud load is routed to the tab that started it", () => {
   const tabIds = ["canvas-1", "cloud-1-1700"];

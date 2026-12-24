@@ -5,6 +5,7 @@ import { useSketchPersistence } from "../features/persistence/useSketchPersisten
 import { createRevisionRegistry, createSceneFingerprinter, sceneFingerprint, isRevisionConflict, classifyConflict } from "../features/workspace/cloudSaveGuard.js";
 import { isRetryableSaveError, nextRetryDelayMs } from "../features/workspace/syncView.js";
 import { useChapterNavigation, buildChapterEditorUrl } from "../features/workspace/useChapterNavigation.js";
+import { forgetCloudLink, isDeadCloudLink, readCloudLink } from "../features/workspace/cloudLink.js";
 import { workspaceClient, workspaceTransport } from "../features/workspace/workspaceClient.js";
 import { getOfflineLayer } from "../features/offline/runtime.js";
 import { mergeScenes, describeMerge } from "../features/offline/sceneMerge.js";
@@ -55,9 +56,9 @@ export function useDocumentPersistence({
   const documentMetadataRef = useRef({ metadata: {}, extensions: {}, format: "excalidraw" });
   const persistence = useSketchPersistence({ apiRef, documentMetadataRef, commitCanvasTabs });
   const { savedSketch, setSavedSketch, sketchReady, storageError, setStorageError, saveStatus, saveTimerRef, queueSketchSave: queueLocalSketchSave, persistSketchNow, retryLocalSave, resetLocalSketch, downloadRecoveryBackup, downloadCanvasFile } = persistence;
-  const cloudUrlParams = new URLSearchParams(window.location.search);
-  const cloudDiagramId = cloudUrlParams.get("cloudDiagramId") || "";
-  const cloudProjectId = cloudUrlParams.get("cloudProjectId") || "";
+  // The file this page was opened for. It is read once: the link leaves the address as soon as the file is in its tab.
+  const [{ diagramId: cloudDiagramId, projectId: cloudProjectId }] = useState(() => readCloudLink());
+  const failedLinkTabIdRef = useRef("");
   const cloudSessionRef = useRef({ active: false, diagramId: "", projectId: "", revision: null, name: "" });
   const cloudSaveTimerRef = useRef(null);
   // Automatic retry after a transport failure (tunnel/container down, offline). Backoff resets on success.
@@ -219,8 +220,6 @@ export function useDocumentPersistence({
     setCloudSaveState({ state: "saved", error: "" });
     const nextUrl = new URL(window.location.href);
     nextUrl.searchParams.set("editor", "1");
-    nextUrl.searchParams.set("cloudDiagramId", diagram.id);
-    nextUrl.searchParams.set("cloudProjectId", projectId);
     window.history.replaceState(window.history.state, "", nextUrl.pathname + nextUrl.search + nextUrl.hash);
     const activeApi = apiRef.current;
     const sceneElements = activeApi?.getSceneElementsIncludingDeleted?.() || activeApi?.getSceneElements?.() || [];
@@ -634,7 +633,7 @@ export function useDocumentPersistence({
       const nextTabs = canvasTabsRef.current.map((tab) => (tab.id === targetTabId ? patch(tab) : tab));
       canvasTabsRef.current = nextTabs;
       setCanvasTabs(nextTabs);
-      saveCanvasTabs(nextTabs).catch(() => {});
+      return saveCanvasTabs(nextTabs).catch(() => {});
     };
     workspaceClient.getDiagram(cloudDiagramId).then((result) => {
       if (cancelled) return;
@@ -648,6 +647,7 @@ export function useDocumentPersistence({
       if (disposition === "drop") {
         settled = true;
         cloudRestoringTabIdRef.current = "";
+        forgetCloudLink();
         return;
       }
       const elements = restoreElements(document.elements, null, { repairBindings: true });
@@ -675,7 +675,7 @@ export function useDocumentPersistence({
         // The user is on another tab. Keep the live canvas and cloud flags of
         // that tab untouched; the loaded document is applied from the tab's
         // snapshot the next time the cloud tab is activated.
-        updateTargetTab((tab) => ({ ...tab, ...tabModePatch, name: loadedCloudName, snapshot: loadedSnapshot, dirty: false }));
+        updateTargetTab((tab) => ({ ...tab, ...tabModePatch, name: loadedCloudName, snapshot: loadedSnapshot, dirty: false })).then(forgetCloudLink);
         settled = true;
         cloudRestoringTabIdRef.current = "";
         return;
@@ -712,7 +712,7 @@ export function useDocumentPersistence({
       setCurrentFileRef.current?.(null);
       setSavedSketch({ elements, appState: document.appState || {}, files: document.files || {}, metadata: document.metadata || {}, extensions: document.extensions || {}, format });
       applied = true;
-      updateTargetTab((tab) => ({ ...tab, ...tabModePatch, name: loadedCloudName, snapshot: { ...loadedSnapshot, cloudSession: { ...cloudSessionRef.current } }, dirty: false }));
+      updateTargetTab((tab) => ({ ...tab, ...tabModePatch, name: loadedCloudName, snapshot: { ...loadedSnapshot, cloudSession: { ...cloudSessionRef.current } }, dirty: false })).then(forgetCloudLink);
       // Same as for a tab: a saved view is kept, and Pages holds its own.
       if (tabModePatch.type !== "pages" && !hasSavedView(sanitizeCloudAppState(document.appState || {}))) showElements(api, elements, { animate: false });
 
@@ -732,6 +732,9 @@ export function useDocumentPersistence({
       if (cancelled) return;
       settled = true;
       const message = error.message || "Could not load this cloud diagram.";
+      // The link stays for another try after a reload, until the person moves on to another tab.
+      if (isDeadCloudLink(error)) forgetCloudLink();
+      else failedLinkTabIdRef.current = targetTabId;
       cloudRestoringTabIdRef.current = "";
       if (activeCanvasIdRef.current === targetTabId) {
         cloudSessionRef.current.active = false;
@@ -759,6 +762,12 @@ export function useDocumentPersistence({
       }
     };
   }, [apiReady, canvasTabsReady, cloudDiagramId, cloudProjectId, documentMetadataRef, setSavedSketch, sketchReady]);
+
+  useEffect(() => {
+    if (!failedLinkTabIdRef.current || failedLinkTabIdRef.current === activeCanvasIdRef.current) return;
+    failedLinkTabIdRef.current = "";
+    forgetCloudLink();
+  });
 
   useEffect(() => {
     const flushPendingCloudSave = () => {

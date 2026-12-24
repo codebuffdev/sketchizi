@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { forgetCloudLink } from "../workspace/cloudLink.js";
 import { CaptureUpdateAction, restoreElements } from "@excalidraw/excalidraw";
 import {
   deleteDirectoryHandle, deleteFileHandle, deleteRecentSketch,
@@ -379,9 +380,8 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
     // Starting a new local drawing must detach it from any cloud diagram
     // currently open in the editor before the canvas is cleared.
     window.dispatchEvent(new CustomEvent("sketchizi:detach-cloud-document"));
+    forgetCloudLink();
     const currentUrl = new URL(window.location.href);
-    currentUrl.searchParams.delete("cloudDiagramId");
-    currentUrl.searchParams.delete("cloudProjectId");
     currentUrl.searchParams.set("editor", "1");
     window.history.replaceState(window.history.state, "", currentUrl.pathname + currentUrl.search + currentUrl.hash);
     api.updateScene({
