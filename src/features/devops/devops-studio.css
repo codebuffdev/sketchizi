@@ -1,0 +1,77 @@
+/* Shared by the Docker Compose and Kubernetes studios: colours for both themes, full width, the switch between the two. */
+.docker-studio-overlay, .k8s-studio-overlay {
+  --ds-code: #fbfcfd; --ds-surface: #fff; --ds-raised: #f3f5f8; --ds-line: #dfe3e8; --ds-ink: #1f2933; --ds-muted: #59636f;
+  --ds-accent: #4a617e; --ds-on-accent: #fff; --ds-accent-soft: #e3e9f1; --ds-accent-line: #a9bacf;
+  --ds-ok: #17663a; --ds-ok-soft: #e7f5ec; --ds-ok-line: #a9d6ba;
+  --ds-warn: #8a5200; --ds-warn-soft: #fff6e5; --ds-warn-line: #f0d9a8;
+  --ds-danger: #b42318; --ds-danger-soft: #fdeceb; --ds-danger-line: #f0b9b4;
+}
+.app.theme-dark :is(.docker-studio-overlay, .k8s-studio-overlay) {
+  --ds-code: #14171c; --ds-surface: #1d2127; --ds-raised: #272d35; --ds-line: #343b45; --ds-ink: #e8ebef; --ds-muted: #a7b0bc;
+  --ds-accent: #a9c0de; --ds-on-accent: #14181f; --ds-accent-soft: #33404f; --ds-accent-line: #566a82;
+  --ds-ok: #7fd3a0; --ds-ok-soft: #1c3227; --ds-ok-line: #35614a;
+  --ds-warn: #f5c877; --ds-warn-soft: #2c2618; --ds-warn-line: #5a4a26;
+  --ds-danger: #ff9a90; --ds-danger-soft: #3a2220; --ds-danger-line: #6e3a35;
+}
+/* The global frame for dialogs stops at 960px; a studio uses the whole window. */
+:root .app :is(.docker-studio-overlay > .docker-studio, .k8s-studio-overlay > .k8s-studio)[role="dialog"] { max-width: none; max-height: none; }
+
+.devops-sr-only { position: absolute !important; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.devops-mark { flex: none; width: 26px; height: 26px; border-radius: 7px; object-fit: cover; }
+.app .devops-switch { flex: none; display: inline-flex; gap: 2px; padding: 3px; border-radius: 9px; background: var(--ds-raised); }
+.app .devops-switch button {
+  min-height: 28px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; color: var(--ds-muted);
+  font: 600 13px/1 system-ui, sans-serif; white-space: nowrap; cursor: pointer;
+}
+.app .devops-switch button:hover:not(:disabled) { color: var(--ds-ink); }
+.app .devops-switch button[aria-pressed="true"] { background: var(--ds-surface); color: var(--ds-ink); box-shadow: 0 1px 2px rgb(20 25 32 / 14%); }
+.app.theme-dark .devops-switch button[aria-pressed="true"] { background: var(--ds-accent-soft); }
+.app .devops-switch button:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 1px; }
+
+/* One size for every control in both studios. Only these rules set it, whatever the studios' own sheets say. */
+.app :is(.docker-studio, .k8s-studio) :is(.docker-studio-toolbar-actions, .k8s-studio-actions, .k8s-studio-header-end) button:not([aria-label^="Close"]) {
+  flex: none; min-height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 600; white-space: nowrap;
+}
+.app :is(.docker-studio, .k8s-studio) .k8s-studio-actions .k8s-studio-secondary { margin: 0; }
+.app :is(.docker-studio .docker-studio-primary, .k8s-studio .k8s-studio-primary) { background: var(--ds-accent); border-color: var(--ds-accent); color: var(--ds-on-accent); }
+:root .app :is(.docker-studio .docker-studio-close, .k8s-studio .k8s-studio-close)[aria-label^="Close"] {
+  position: static; flex: none; display: grid; place-items: center; width: 32px; height: 32px; min-width: 0; min-height: 0; padding: 0;
+  border: 0; border-radius: 8px; background: transparent; color: var(--ds-muted); font-size: 22px; line-height: 1;
+}
+:root .app :is(.docker-studio .docker-studio-close, .k8s-studio .k8s-studio-close)[aria-label^="Close"]:hover { background: var(--ds-raised); color: var(--ds-ink); }
+.app :is(.docker-studio, .k8s-studio) :is(.docker-studio-header-compact, .k8s-studio-header-compact) { min-height: 54px; padding: 8px 14px; gap: 10px; }
+.app .docker-studio .docker-studio-toolbar-context :is(strong, span) { font-size: 13px; }
+.app .docker-studio .docker-studio-toolbar-context em { font-size: 12px; }
+.app .k8s-studio .k8s-studio-resource-inspect { min-height: 30px; padding: 0 10px; font-size: 13px; }
+.app .k8s-studio .k8s-studio-resource strong { font-size: 14px; }
+.app .k8s-studio .k8s-studio-resource small { font-size: 12px; }
+.app .docker-studio .docker-studio-container-card :is(small, em) { font-size: 12px; }
+.app .docker-studio .docker-studio-yaml-input { resize: none; }
+.app .k8s-studio .k8s-studio-snapshot-panel { flex: none; margin: 0; border-width: 1px 0 0; border-radius: 0; background: var(--ds-surface); }
+.app .k8s-studio .k8s-studio-snapshot-panel > summary { padding: 9px 16px; }
+.app .k8s-studio .k8s-studio-snapshot-panel[open] { max-height: 46dvh; overflow: auto; }
+
+/* Each Docker tab shows its own content; the services stayed on all four. */
+.app .docker-studio .docker-studio-resource-pane:not(.studio-tab-services) :is(.docker-studio-container-list, .docker-studio-selected-details).studio-services-only { display: none; }
+.app .docker-studio .docker-studio-validation-toggle, .app .docker-studio .docker-studio-validation-toggle :is(strong, span) { font-size: 13px; }
+
+/* Phones: the main button leads the row of actions, and the two panes are stacked and scroll together. */
+@media (max-width: 760px) {
+  .app .devops-switch button { min-height: 34px; padding: 0 10px; }
+  .app .devops-mark, .app .devops-key-hint, .app .docker-studio .docker-studio-toolbar-context { display: none; }
+  .app .docker-studio .docker-studio-header-compact .docker-studio-close { margin-left: auto; }
+  .app :is(.docker-studio, .k8s-studio) :is(.docker-studio-toolbar-actions, .k8s-studio-actions, .k8s-studio-header-end) button:not([aria-label^="Close"]) { min-height: 38px; }
+  :root .app :is(.docker-studio .docker-studio-close, .k8s-studio .k8s-studio-close)[aria-label^="Close"] { width: 40px; height: 40px; }
+  .app .docker-studio .docker-studio-toolbar-actions .docker-studio-primary { order: -1; }
+  .app .docker-studio .docker-studio-toolbar-actions { justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
+  .app .k8s-studio .k8s-studio-header-compact { flex-wrap: wrap; }
+  .app .k8s-studio .k8s-studio-header-end { display: contents; }
+  .app .k8s-studio .k8s-studio-header-compact .k8s-studio-close { margin-left: auto; order: 1; }
+  .app .k8s-studio .k8s-studio-header-end .k8s-studio-primary { order: 2; }
+  .app .k8s-studio .k8s-studio-header-end .k8s-studio-secondary { order: 3; }
+  .app .k8s-studio .k8s-studio-header-compact .k8s-studio-actions { order: 4; flex: 1 0 100%; overflow-x: auto; }
+  .app .k8s-studio .k8s-studio-workspace { display: flex; flex-direction: column; overflow-y: auto; }
+  .app .k8s-studio :is(.k8s-studio-editor, .k8s-studio-preview) { flex: none; height: auto; min-height: 0; }
+  .app .k8s-studio .k8s-yaml-editor-shell { flex: none; height: 46dvh; min-height: 260px; }
+  .app .k8s-studio .k8s-lab-workspace .k8s-studio-preview { order: -1; }
+}

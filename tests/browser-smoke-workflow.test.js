@@ -104,7 +104,7 @@ test("browser smoke launches studios from the command palette, not the retired S
     assert.ok(script.includes(`openStudioFromCommandPalette(page, "${commandLabel}")`), commandLabel);
     assert.ok(registry.includes(`label: "Open ${commandLabel}"`), `registry command: ${commandLabel}`);
     assert.ok(script.includes(`name: "${dialogTitle}"`), `script dialog: ${dialogTitle}`);
-    assert.match(source, new RegExp(`<h1 id="[a-z0-9-]+-title">${dialogTitle}</h1>`), `dialog title: ${dialogTitle}`);
+    assert.match(source, new RegExp(`<h1 id="[a-z0-9-]+-title"[^>]*>${dialogTitle}</h1>`), `dialog title: ${dialogTitle}`);
     assert.ok(script.includes(`name: "${closeLabel}"`), `script close: ${closeLabel}`);
     assert.ok(source.includes(`aria-label="${closeLabel}"`), `close button: ${closeLabel}`);
   }

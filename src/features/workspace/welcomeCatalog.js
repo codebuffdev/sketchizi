@@ -21,7 +21,7 @@ export const WELCOME_INTENTS = Object.freeze([
 /** Sections in display order; Infinity stays the very first card. */
 export const WELCOME_GROUPS = Object.freeze([
   { id: "brainstorm", title: "Brainstorm & Ideate", modes: ["infinite", "thinking"] },
-  { id: "architecture", title: "Design & Architecture", modes: ["system-design", "storyboards"] },
+  { id: "architecture", title: "Design & Architecture", modes: ["system-design", "storyboards", "devops"] },
   { id: "planning", title: "Planning & Tasks", modes: ["todo"] },
   { id: "writing", title: "Writing & Documentation", modes: ["pages", "markdown"] },
 ]);
@@ -32,6 +32,7 @@ export const WELCOME_KEYWORDS = Object.freeze({
   thinking: "mindmap mind map brainstorm ideas idea notes thoughts connect cluster",
   "system-design": "architecture system design cloud aws infrastructure diagram flowchart services database load stack microservices",
   storyboards: "storyboard frames slides walkthrough presentation sequence steps tutorial deck",
+  devops: "docker compose kubernetes k8s helm kustomize yaml manifest containers cluster devops studio infrastructure diagram",
   todo: "tasks todo to-do kanban checklist plan project roadmap board track",
   pages: "pages document notes structured multi page pdf book",
   markdown: "markdown md docs documentation notes writing write readme text",

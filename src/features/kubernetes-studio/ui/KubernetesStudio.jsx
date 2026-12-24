@@ -9,6 +9,9 @@ import { summarizeKubernetesSnapshot } from "../readOnlySnapshot.js";
 import { inspectKubeLabDraft, KUBE_LAB_DRAFTS_KEY, kubeLabLessons, readKubeLabDrafts, servicePracticePods } from "../practice/kubeLab.js";
 import KubeLabPanel from "./KubeLabPanel.jsx";
 import "./kubernetes-studio.css";
+import StudioSwitch from "../../devops/StudioSwitch.jsx";
+import { closeOnEscape } from "../../hud/popoverEscape.js";
+import { readStudioDraft, suggestionPlacement, writeStudioDraft } from "../../devops/devopsStudio.js";
 
 const COMPLETION_KINDS = [
   ["Pod", "v1"], ["Service", "v1"], ["Namespace", "v1"], ["ConfigMap", "v1"], ["Secret", "v1"],
@@ -244,53 +247,7 @@ function parseStudioYaml(yamlText, locateServiceSelector = false) {
   return parseKubernetesManifests(yamlText, { locateServiceSelector });
 }
 
-export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyResourceYaml }) {
-  const [previewTab, setPreviewTab] = useState("resources");
-  const manifestPreviewTab = useRef("resources");
-  const isKubeLab = previewTab === "kube-lab";
-  const [lessonId, setLessonId] = useState(kubeLabLessons[0].id);
-  const lesson = kubeLabLessons.find(({ id }) => id === lessonId);
-  const [labDrafts, setLabDrafts] = useState(readKubeLabDrafts);
-  const labDraft = labDrafts[lessonId] ?? lesson.starter;
-  const [labChecked, setLabChecked] = useState(false);
-  const [labDiagramMessage, setLabDiagramMessage] = useState(null);
-  const [creatingLabDiagram, setCreatingLabDiagram] = useState(false);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(KUBE_LAB_DRAFTS_KEY, JSON.stringify(labDrafts));
-    } catch {
-      // Practice remains available in the current session when storage is blocked.
-    }
-  }, [labDrafts]);
-  const fileInputRef = useRef(null);
-  const yamlEditorRef = useRef(null);
-  const requestCloseRef = useRef(() => {});
-  const [completion, setCompletion] = useState({ items: [], replaceStart: 0, replaceEnd: 0, selectedIndex: 0 });
-  const [completionPosition, setCompletionPosition] = useState({ top: 44, left: 24 });
-  const [dismissedCompletionLine, setDismissedCompletionLine] = useState(null);
-
-  const [manifestFontSize, setManifestFontSize] = useState(12);
-  const [yamlScrollTop, setYamlScrollTop] = useState(0);
-  const [manifestSplit, setManifestSplit] = useState(50);
-  const [labSplit, setLabSplit] = useState(59);
-  const previewSplit = isKubeLab ? labSplit : manifestSplit;
-  const setPreviewSplit = isKubeLab ? setLabSplit : setManifestSplit;
-  const workspaceRef = useRef(null);
-  const splitDragRef = useRef(false);
-  useEffect(() => {
-    const onMove = (event) => {
-      if (!splitDragRef.current || !workspaceRef.current) return;
-      const rect = workspaceRef.current.getBoundingClientRect();
-      const next = 100 - ((event.clientX - rect.left) / rect.width) * 100;
-      setPreviewSplit(Math.max(28, Math.min(72, next)));
-    };
-    const onUp = () => { splitDragRef.current = false; document.body.classList.remove("k8s-studio-resizing"); };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    return () => { window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); document.body.classList.remove("k8s-studio-resizing"); };
-  }, [setPreviewSplit]);
-  const [yamlText, setYamlText] = useState(`apiVersion: apps/v1
+const STARTER = `apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: web
@@ -318,30 +275,62 @@ spec:
     app: web
   ports:
     - port: 80
-      targetPort: 8080`);
-  const activeYamlText = isKubeLab ? labDraft : yamlText;
+      targetPort: 8080`;
+
+export default function KubernetesStudio({ onClose, onCreateDiagram, onApplyResourceYaml, onSwitch }) {
+  const [previewTab, setPreviewTab] = useState("resources");
+  const manifestPreviewTab = useRef("resources");
+  const isKubeLab = previewTab === "kube-lab";
+  const [lessonId, setLessonId] = useState(kubeLabLessons[0].id);
+  const lesson = kubeLabLessons.find(({ id }) => id === lessonId);
+  const [labDrafts, setLabDrafts] = useState(readKubeLabDrafts);
+  const labDraft = labDrafts[lessonId] ?? lesson.starter;
+  const [labChecked, setLabChecked] = useState(false);
+  const [labDiagramMessage, setLabDiagramMessage] = useState(null);
+  const [creatingLabDiagram, setCreatingLabDiagram] = useState(false);
+
   useEffect(() => {
-    const dismissOnEscape = (event) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (typeof event.stopImmediatePropagation === "function") event.stopImmediatePropagation();
-      if (completion.items.length) {
-        const editor = yamlEditorRef.current;
-        const caret = editor?.selectionStart ?? 0;
-        const lineStart = activeYamlText.lastIndexOf("\n", Math.max(0, caret - 1)) + 1;
-        setDismissedCompletionLine(lineStart);
-        setCompletion({ items: [], replaceStart: 0, replaceEnd: 0, selectedIndex: 0 });
-        return;
-      }
-      requestCloseRef.current();
+    try {
+      window.localStorage.setItem(KUBE_LAB_DRAFTS_KEY, JSON.stringify(labDrafts));
+    } catch {
+      // Practice remains available in the current session when storage is blocked.
+    }
+  }, [labDrafts]);
+  const fileInputRef = useRef(null);
+  const yamlEditorRef = useRef(null);
+  const [completion, setCompletion] = useState({ items: [], replaceStart: 0, replaceEnd: 0, selectedIndex: 0 });
+  const [completionPosition, setCompletionPosition] = useState({ top: 44, left: 24 });
+  const [dismissedCompletionLine, setDismissedCompletionLine] = useState(null);
+
+  const [manifestFontSize, setManifestFontSize] = useState(12);
+  const [yamlScrollTop, setYamlScrollTop] = useState(0);
+  const [manifestSplit, setManifestSplit] = useState(50);
+  const [labSplit, setLabSplit] = useState(59);
+  const previewSplit = isKubeLab ? labSplit : manifestSplit;
+  const setPreviewSplit = isKubeLab ? setLabSplit : setManifestSplit;
+  const workspaceRef = useRef(null);
+  const splitDragRef = useRef(false);
+  useEffect(() => {
+    const onMove = (event) => {
+      if (!splitDragRef.current || !workspaceRef.current) return;
+      const rect = workspaceRef.current.getBoundingClientRect();
+      const next = 100 - ((event.clientX - rect.left) / rect.width) * 100;
+      setPreviewSplit(Math.max(28, Math.min(72, next)));
     };
-    window.addEventListener("keydown", dismissOnEscape, true);
-    return () => window.removeEventListener("keydown", dismissOnEscape, true);
-  }, [completion.items.length, activeYamlText]);
-  const [savedYamlText, setSavedYamlText] = useState(yamlText);
+    const onUp = () => { splitDragRef.current = false; document.body.classList.remove("k8s-studio-resizing"); };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    return () => { window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); document.body.classList.remove("k8s-studio-resizing"); };
+  }, [setPreviewSplit]);
+  const [yamlText, setYamlText] = useState(() => readStudioDraft("kubernetes") ?? STARTER);
+  const activeYamlText = isKubeLab ? labDraft : yamlText;
+  // The app's shared Escape handler runs first; a listener of our own came after the canvas's, which took the key.
+  const escapeRef = useRef(null);
+  useEffect(() => closeOnEscape(() => escapeRef.current?.()), []);
+  const [savedYamlText, setSavedYamlText] = useState(STARTER);
   const [importedFileNames, setImportedFileNames] = useState([]);
   const hasUnsavedChanges = yamlText !== savedYamlText;
+  useEffect(() => { if (hasUnsavedChanges || readStudioDraft("kubernetes") !== null) writeStudioDraft("kubernetes", yamlText); }, [hasUnsavedChanges, yamlText]);
   const [notice, setNotice] = useState("");
   const [bundleSources, setBundleSources] = useState([]);
   const [selectedBundleSource, setSelectedBundleSource] = useState("");
@@ -425,10 +414,8 @@ spec:
 
   const requestClose = useCallback(() => {
     if (creatingLabDiagram) return;
-    if (hasUnsavedChanges && !window.confirm("You have unsaved YAML changes. Close K8s Studio and discard them?")) return;
-    onClose?.();
-  }, [creatingLabDiagram, hasUnsavedChanges, onClose]);
-  requestCloseRef.current = requestClose;
+    onClose?.(); // Nothing is lost: the YAML is still there when the studio is opened again.
+  }, [creatingLabDiagram, onClose]);
 
   const updateCompletions = (text, caret, force = false) => {
     const editor = yamlEditorRef.current;
@@ -443,7 +430,7 @@ spec:
       const popupWidth = Math.min(390, Math.max(220, shellWidth - 16));
       const desiredLeft = 16 + column * charWidth - editor.scrollLeft;
       setCompletionPosition({
-        top: Math.max(8, 16 + (lineIndex + 1) * lineHeight - editor.scrollTop),
+        ...suggestionPlacement(16 + lineIndex * lineHeight - editor.scrollTop, 16 + (lineIndex + 1) * lineHeight - editor.scrollTop, shell?.clientHeight || editor.clientHeight),
         left: Math.max(8, Math.min(shellWidth - popupWidth - 8, desiredLeft))
       });
     }
@@ -782,7 +769,7 @@ spec:
       return;
     }
     try {
-      await onCreateDiagram?.(parsed.resources);
+      if (await onCreateDiagram?.(parsed.resources) === false) return;
       setError("");
       setSavedYamlText(yamlText);
       setNotice(`Added ${parsed.resources.length} Kubernetes resource(s) to the canvas.`);
@@ -792,16 +779,27 @@ spec:
     }
   };
 
+  // Escape closes the top-most thing: the suggestions, then an open resource, then the studio.
+  escapeRef.current = () => {
+    if (completion.items.length) {
+      const caret = yamlEditorRef.current?.selectionStart ?? 0;
+      setDismissedCompletionLine(activeYamlText.lastIndexOf("\n", Math.max(0, caret - 1)) + 1);
+      setCompletion({ items: [], replaceStart: 0, replaceEnd: 0, selectedIndex: 0 });
+    } else if (inspectorOpen) setInspectorOpen(false);
+    else requestClose();
+  };
+
   return (
     <div className="k8s-studio-overlay" role="presentation">
       <section className="k8s-studio" role="dialog" aria-modal="true" aria-labelledby="k8s-studio-title">
         <header className="k8s-studio-header k8s-studio-header-compact">
-          <div className="k8s-studio-brand"><img src="/sketchizi-icon.svg" alt="" /></div>
-          <h1 id="k8s-studio-title">K8s Studio</h1>
+          <h1 id="k8s-studio-title" className="devops-sr-only">K8s Studio</h1>
+          <img className="devops-mark" src="/sketchizi-icon.svg" alt="" />
+          <StudioSwitch active="kubernetes" onSwitch={onSwitch} disabled={creatingLabDiagram} />
           <div className="k8s-studio-actions" role="group" aria-label="Import Kubernetes manifests">
-          <button type="button" className="k8s-studio-primary" disabled={isKubeLab} onClick={() => fileInputRef.current?.click()}>Import YAML</button>
+          <button type="button" className="k8s-studio-secondary" disabled={isKubeLab} onClick={() => fileInputRef.current?.click()}>Import YAML</button>
           <input ref={fileInputRef} type="file" accept=".yaml,.yml,application/yaml,text/yaml" multiple hidden onChange={importFile} />
-          <button type="button" className="k8s-studio-secondary" disabled={isKubeLab} onClick={() => document.getElementById("k8s-studio-source-bundle")?.click()}>Import Bundle</button>
+          <button type="button" className="k8s-studio-secondary" disabled={isKubeLab} onClick={() => document.getElementById("k8s-studio-source-bundle")?.click()}>Import bundle</button>
           <input id="k8s-studio-source-bundle" type="file" accept=".zip,application/zip,application/x-zip-compressed" hidden onChange={importFile} aria-label="Choose a ZIP containing a Kustomize bundle or Helm chart" />
           <button type="button" className="k8s-studio-secondary" disabled={isKubeLab} onClick={() => document.getElementById("k8s-studio-source-folder")?.click()}>Import folder</button>
           <input id="k8s-studio-source-folder" type="file" webkitdirectory="" multiple hidden onChange={importFile} aria-label="Choose a Kustomize overlay or Helm chart directory" />
@@ -809,7 +807,9 @@ spec:
           </div>
           <div className="k8s-studio-header-end">
           {isKubeLab ? <button type="button" className="k8s-studio-secondary" onClick={resetLabDraft} disabled={creatingLabDiagram || labDraft === lesson.starter}>Reset draft</button>
-            : <button type="button" className="k8s-studio-secondary" onClick={() => { setYamlText(""); setSavedYamlText(""); setImportedFileNames([]); setBundleSources([]); setSelectedBundleSource(""); setBundleFile(null); setBundleFiles([]); setBundleValuesFiles([]); setSelectedValuesFile(""); setNotice(""); setError(""); }}>Clear</button>}
+            : <button type="button" className="k8s-studio-secondary" onClick={() => { if (hasUnsavedChanges && yamlText.trim() && !window.confirm("Clear the YAML in the editor?")) return; setYamlText(""); setSavedYamlText(""); setImportedFileNames([]); setBundleSources([]); setSelectedBundleSource(""); setBundleFile(null); setBundleFiles([]); setBundleValuesFiles([]); setSelectedValuesFile(""); setNotice(""); setError(""); }}>Clear</button>}
+            {!isKubeLab && <button type="button" className="k8s-studio-secondary" onClick={exportYaml} disabled={!yamlText.trim() || Boolean(parsed.parseError)}>Export YAML</button>}
+            {!isKubeLab && <button type="button" className="k8s-studio-primary" disabled={!parsed.resources.length || Boolean(parsed.parseError) || parsed.issues.some((issue) => issue.severity === "error")} onClick={createDiagram}>Create diagram</button>}
             <button type="button" className="k8s-studio-close" onClick={requestClose} disabled={creatingLabDiagram} aria-label="Close K8s Studio">×</button>
           </div>
         </header>
@@ -836,14 +836,12 @@ spec:
         <div className={`k8s-studio-workspace${isKubeLab ? " k8s-lab-workspace" : ""}`} ref={workspaceRef} style={{ "--k8s-editor-width": previewSplit + "%" }}>
           <section className="k8s-studio-editor">
             <div className="k8s-studio-section-title k8s-studio-manifest-title">
-              {!isKubeLab && <button type="button" className="k8s-studio-secondary" onClick={exportYaml} disabled={!yamlText.trim() || Boolean(parsed.parseError)}>Export YAML</button>}
-              <div>{!isKubeLab && <span>01</span>}<h2>Manifest YAML</h2>{isKubeLab && <small className="k8s-lab-draft-label">Practice draft</small>}</div>
+              <div><h2>Manifest YAML</h2>{isKubeLab && <small className="k8s-lab-draft-label">Practice draft</small>}</div>
               <div className="k8s-yaml-editor-controls" aria-label="Manifest font size controls">
                 <button type="button" onClick={() => setManifestFontSize((size) => Math.max(10, size - 1))} disabled={manifestFontSize <= 10} aria-label="Decrease manifest font size" title="Decrease font size">A−</button>
                 <output aria-live="polite" title="Manifest font size">{manifestFontSize}px</output>
                 <button type="button" onClick={() => setManifestFontSize((size) => Math.min(20, size + 1))} disabled={manifestFontSize >= 20} aria-label="Increase manifest font size" title="Increase font size">A+</button>
-                {!isKubeLab && <small>{yamlText.length.toLocaleString()} characters</small>}
-              </div>
+                              </div>
             </div>
             <div key={isKubeLab ? lesson.id : "manifest"} className={activeYamlText ? "k8s-yaml-editor-shell has-content" : "k8s-yaml-editor-shell"}>
               <div className="k8s-yaml-line-numbers" aria-hidden="true" style={{ fontSize: `${manifestFontSize}px`, lineHeight: 1.65 }}><div style={{ transform: "translateY(-" + yamlScrollTop + "px)" }}>{Array.from({ length: Math.max(1, activeYamlText.split(String.fromCharCode(10)).length) }, (_, index) => <span key={index}>{index + 1}</span>)}</div></div>
@@ -883,7 +881,7 @@ spec:
                 placeholder="Paste Kubernetes YAML here…"
               />
               {completion.items.length > 0 && (
-                <div className="k8s-yaml-completions" style={{ top: completionPosition.top, left: completionPosition.left }} role="listbox" aria-label="YAML completions">
+                <div className="k8s-yaml-completions" style={{ top: completionPosition.top, bottom: completionPosition.bottom, maxHeight: completionPosition.maxHeight, left: completionPosition.left }} role="listbox" aria-label="YAML completions">
                   <div className="k8s-yaml-completion-heading">Kubernetes suggestions <kbd>↑</kbd><kbd>↓</kbd><kbd>Enter</kbd></div>
                   {completion.items.map((item, index) => (
                     <button type="button" role="option" aria-selected={index === completion.selectedIndex} className={index === completion.selectedIndex ? "k8s-yaml-completion active" : "k8s-yaml-completion"} key={item.label} onMouseDown={(event) => event.preventDefault()} onClick={() => applyCompletion(item)}>
@@ -893,12 +891,11 @@ spec:
                 </div>
               )}
             </div>
-            <div className="k8s-yaml-editor-status"><span>YAML</span><span>Ctrl+Space for completions</span><span>Indent: 2 spaces</span></div>
-            {!isKubeLab && <p className="k8s-studio-help">Paste one manifest or a multi-document Kubernetes YAML file. Your current canvas is preserved when the diagram is added.</p>}
+            <div className="k8s-yaml-editor-status"><span>{activeYamlText.split("\n").length} lines</span><span className="devops-key-hint">Ctrl+Space suggestions</span></div>
           </section>
           <div className="k8s-studio-splitter" role="separator" aria-label="Resize manifest and resource preview" aria-orientation="vertical" aria-valuemin={28} aria-valuemax={72} aria-valuenow={Math.round(previewSplit)} tabIndex={0} onPointerDown={(event) => { splitDragRef.current = true; document.body.classList.add("k8s-studio-resizing"); }} onKeyDown={(event) => { if (event.key === "ArrowLeft") { event.preventDefault(); setPreviewSplit((value) => Math.max(28, value - 3)); } if (event.key === "ArrowRight") { event.preventDefault(); setPreviewSplit((value) => Math.min(72, value + 3)); } }} />
           <aside className="k8s-studio-preview">
-            <div className="k8s-studio-section-title"><div>{!isKubeLab && <span>02</span>}<h2>Resource preview</h2></div>{!isKubeLab && <strong>{parsed.resources.length}</strong>}</div>
+            <div className="k8s-studio-section-title"><div><h2>Resource preview</h2></div>{!isKubeLab && <strong>{parsed.resources.length}</strong>}</div>
             <div className="k8s-studio-preview-tabs" role="tablist" aria-label="Resource preview views">
               <button type="button" role="tab" aria-selected={previewTab === "resources"} className={previewTab === "resources" ? "active" : ""} onClick={() => selectPreviewTab("resources")} disabled={creatingLabDiagram}>Resources {!isKubeLab && <span>{parsed.resources.length}</span>}</button>
               <button type="button" role="tab" aria-selected={previewTab === "validation"} className={previewTab === "validation" ? "active" : ""} onClick={() => selectPreviewTab("validation")} disabled={creatingLabDiagram}>Validation {!isKubeLab && <span>{parsed.issues?.length || 0}</span>}</button>
@@ -937,10 +934,7 @@ spec:
             <button type="button" className="k8s-studio-secondary" onClick={() => selectPreviewTab(manifestPreviewTab.current)} disabled={creatingLabDiagram}>Back to manifest</button>
             <button type="button" className="k8s-studio-primary" disabled={!labPassed || creatingLabDiagram || (labDiagramMessage && !labDiagramMessage.error)} onClick={createLabDiagram}>{creatingLabDiagram ? "Creating…" : "Create diagram"}</button>
           </div>
-        </footer> : <footer className="k8s-studio-footer">
-          <span>{parsed.resources.length} resource(s) ready · Existing canvas will not be replaced</span>
-          <div><button type="button" className="k8s-studio-secondary" onClick={requestClose}>Cancel</button><button type="button" className="k8s-studio-primary" disabled={!parsed.resources.length || Boolean(parsed.parseError) || parsed.issues.some((issue) => issue.severity === "error")} onClick={createDiagram}>Create diagram</button></div>
-        </footer>}
+        </footer> : null}
       {inspectorOpen && inspectedResource && <div className="k8s-studio-inspector-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setInspectorOpen(false); }}><section className="k8s-studio-inspector" role="dialog" aria-modal="true" aria-labelledby="k8s-inspector-title"><header className="k8s-studio-inspector-header"><div className="k8s-studio-inspector-identity"><span className="k8s-studio-inspector-kind">K8s Resource</span><strong id="k8s-inspector-title">{inspectedResource.kind}<span>/</span>{inspectedResource.name}</strong><small>{inspectedResource.namespace} <span>·</span> {inspectedResource.apiVersion}</small></div><button type="button" className="k8s-studio-inspector-close" aria-label="Close resource editor" onClick={() => setInspectorOpen(false)}>×</button></header><div className="k8s-studio-inspector-body"><div className="k8s-studio-inspector-editor-label"><span>Manifest YAML</span><span>{inspectorDraft.split("\n").length} lines</span></div><div className="k8s-studio-inspector-code"><div className="k8s-studio-inspector-line-numbers" aria-hidden="true"><div style={{ transform: "translateY(-" + inspectorScrollTop + "px)" }}>{Array.from({ length: Math.max(1, inspectorDraft.split("\n").length) }, (_, index) => <span key={index}>{index + 1}</span>)}</div></div><textarea className="k8s-studio-inspector-editor" aria-label={"Edit YAML for " + inspectedResource.kind + "/" + inspectedResource.name} spellCheck="false" value={inspectorDraft} onScroll={(event) => setInspectorScrollTop(event.currentTarget.scrollTop)} onChange={(event) => { setInspectorDraft(event.target.value); setError(""); }} /></div></div><footer className="k8s-studio-inspector-footer"><span className="k8s-studio-inspector-note">Edits apply to this manifest, not the live cluster.</span><div className="k8s-studio-inspector-actions"><button type="button" className="k8s-studio-secondary" onClick={copyInspectedResource}>Copy YAML</button><button type="button" className="k8s-studio-secondary" onClick={() => setInspectorOpen(false)}>Cancel</button><button type="button" className="k8s-studio-primary" onClick={applyInspectedResource}>Apply changes</button></div></footer></section></div>}
       </section>
     </div>

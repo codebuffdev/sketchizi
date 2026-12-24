@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { kubeLabLessons } from "../practice/kubeLab.js";
+import { closeOnEscape } from "../../hud/popoverEscape.js";
 
 export default function KubeLabTopicPicker({ lesson, disabled, onLessonChange }) {
   const id = useId();
@@ -19,19 +20,11 @@ export default function KubeLabTopicPicker({ lesson, disabled, onLessonChange })
       if (!pickerRef.current?.contains(event.target)) setActiveIndex(null);
     };
 
-    const dismissOnEscape = (event) => {
-      if (event.key !== "Escape" || !pickerRef.current?.contains(event.target)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      event.stopImmediatePropagation?.();
-      setActiveIndex(null);
-    };
-
     document.addEventListener("pointerdown", dismissOutside, true);
-    window.addEventListener("keydown", dismissOnEscape, true);
+    const releaseEscape = closeOnEscape(() => setActiveIndex(null));
     return () => {
       document.removeEventListener("pointerdown", dismissOutside, true);
-      window.removeEventListener("keydown", dismissOnEscape, true);
+      releaseEscape();
     };
   }, [open]);
 

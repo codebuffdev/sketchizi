@@ -13,6 +13,7 @@ const CHOICES = [
   { mode: "thinking", label: "Thinking Board", description: "Brainstorm, connect ideas, and map out messy thoughts.", tag: "Brainstorm" },
   { mode: "system-design", label: "System Design", description: "Architect systems, simulate load & export stacks.", tag: "Architecture" },
   { mode: "storyboards", label: "Storyboards", description: "Sequence multi-frame boards & step-by-step walkthroughs.", tag: "Sequential" },
+  { mode: "devops", label: "DevOps Studio", description: "Turn Docker Compose & Kubernetes YAML into diagrams.", tag: "Infrastructure" },
   { mode: "todo", label: "Todo", description: "Plan and track tasks for your canvas.", tag: "Tasks" },
   { mode: "pages", label: "Pages", description: "Organize your work across separate pages.", tag: "Structured" },
   { mode: "markdown", label: "Markdown", description: "Write Markdown with a live, MarkText-style preview.", tag: "Documentation" },
@@ -21,7 +22,7 @@ const modes = (groups) => groups.flatMap((entry) => entry.choices.map((choice) =
 
 test("welcome catalog lays out the design's four sections, Infinity first", () => {
   assert.deepEqual(WELCOME_GROUPS.map((group) => group.id), ["brainstorm", "architecture", "planning", "writing"]);
-  assert.deepEqual(modes(filterWelcomeGroups(CHOICES)), ["infinite", "thinking", "system-design", "storyboards", "todo", "pages", "markdown"]);
+  assert.deepEqual(modes(filterWelcomeGroups(CHOICES)), ["infinite", "thinking", "system-design", "storyboards", "devops", "todo", "pages", "markdown"]);
   assert.equal(new Set(WELCOME_GROUPS.flatMap((group) => group.modes)).size, CHOICES.length, "every canvas appears exactly once");
 });
 
@@ -37,6 +38,7 @@ test("search matches the placeholder's examples and drops empty sections", () =>
   assert.deepEqual(modes(filterWelcomeGroups(CHOICES, { query: "mindmap" })), ["thinking"]);
   assert.ok(modes(filterWelcomeGroups(CHOICES, { query: "flowchart" })).includes("system-design"));
   assert.ok(modes(filterWelcomeGroups(CHOICES, { query: "notes" })).includes("markdown"));
+  for (const query of ["docker", "k8s", "helm"]) assert.deepEqual(modes(filterWelcomeGroups(CHOICES, { query })), ["devops"], query);
   assert.deepEqual(modes(filterWelcomeGroups(CHOICES, { query: "  STORY  " })), ["storyboards"]);
   assert.deepEqual(filterWelcomeGroups(CHOICES, { query: "zzzz-nothing" }), []);
   assert.deepEqual(modes(filterWelcomeGroups(CHOICES, { category: "writing", query: "pages" })), ["pages"]);
@@ -75,7 +77,7 @@ test("welcome layout: a Continue rail beside one flat canvas grid, responsive", 
   assert.match(css, /\.startup-canvas-open-btn\.startup-canvas-option-wide \{[^}]*width: 44px; height: 44px/);
   assert.match(css, /\.startup-canvas-layout \{[^}]*grid-template-columns: 296px minmax\(0, 1fr\)/);
   assert.match(css, /\.startup-canvas-options-canvases \{ grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
-  // Seven canvases + the wide Infinity card fill a 4 x 2 grid exactly, so there is no orphan row.
+  // Eight cards fill 4 x 2; in three columns Infinity takes two, so there is no orphan row there either.
   assert.match(css, /\.startup-canvas-groups:not\(\.is-filtered\) \.startup-canvas-option-infinity \{ grid-column: span 2; \}/);
   assert.match(css, /max-width: 1179px/);
   assert.match(css, /max-width: 1023px/);

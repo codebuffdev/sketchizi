@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { buildComposeScene } from "../src/features/docker-compose/composeDiagramScene.js";
 import { planComposeDiagram, composeCardDetails } from "../src/features/docker-compose/composeDiagramLayout.js";
 
 const compose = {
@@ -43,11 +44,25 @@ test("resource nodes are positioned close to members and inside project bounds",
     assert.ok(pos.y + plan.resourceHeight <= plan.top + plan.height);
   }
 });
-test("generator uses explicit foreground text rather than theme-dependent shape labels", async () => {
-  const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
-  assert.match(source, /type: "text", x, y, text, fontSize, fontFamily: 2, strokeColor: color/);
-  assert.match(source, /resource\.members\.forEach\(\(member\)/);
+test("the drawing uses explicit text and light colours: the canvas itself turns them dark in dark mode", () => {
+  const { skeleton, files } = buildComposeScene(compose);
+  const texts = skeleton.filter((element) => element.type === "text");
+  assert.ok(texts.every((element) => element.fontFamily === 2 && element.strokeColor));
+  assert.ok(skeleton.every((element) => !element.label), "no shape labels, whose colour follows the theme");
+  assert.ok(files.every((file) => file.dataURL.startsWith("data:image/svg+xml,")), "icons need no download");
+  assert.ok(skeleton.every((element) => element.customData.composeDiagram), "tagged, so the board is recognised as Compose");
+});
+
+test("arrows are attached to the service cards, and two diagrams on one canvas share no ids", () => {
+  const [first, second] = [buildComposeScene(compose), buildComposeScene(compose)].map((scene) => scene.skeleton);
+  const ids = new Set(first.map((element) => element.id).filter(Boolean));
+  const arrows = first.filter((element) => element.type === "arrow");
+  assert.ok(arrows.length && arrows.every((arrow) => ids.has(arrow.start.id) && ids.has(arrow.end.id)));
+  assert.ok(second.every((element) => !element.id || !ids.has(element.id)));
+});
+
+test("a service declared without a body still gets a card", () => {
+  assert.ok(buildComposeScene({ services: { web: null } }).skeleton.some((element) => element.text === "web"));
 });
 
 test("project boundary has safe clearance below every resource", () => {
@@ -62,12 +77,4 @@ test("card geometry is compact and storage has its own lower row", () => {
   const plan = planComposeDiagram(compose);
   assert.ok(plan.cardHeight <= 120);
   assert.ok(plan.resourcePositions.get("VOLUME:database-data").y > plan.resourcePositions.get("NETWORK:backend").y);
-});
-test("dark theme palette compensation is applied before converting canvas elements", async () => {
-  const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
-  const inversion = source.indexOf('api.getAppState?.().theme === "dark"');
-  const conversion = source.indexOf("convertToExcalidrawElements(skeleton)", inversion);
-  assert.ok(inversion > 0 && conversion > inversion);
-  assert.match(source, /element\.backgroundColor = invertHex\(element\.backgroundColor\)/);
 });

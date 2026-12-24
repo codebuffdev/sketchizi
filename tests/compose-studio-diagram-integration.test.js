@@ -4,11 +4,12 @@ import { readFile } from "node:fs/promises";
 const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
 
 test("Compose Studio tab navigation and diagram generator coexist", async () => {
-  const [studio, styles, app, planner] = await Promise.all([
+  const [studio, styles, app, planner, scene] = await Promise.all([
     read("src/features/docker-compose/ui/DockerComposeStudio.jsx"),
     read("src/features/docker-compose/ui/docker-compose-studio.css"),
     read("src/App.jsx"),
-    read("src/features/docker-compose/composeDiagramLayout.js")
+    read("src/features/docker-compose/composeDiagramLayout.js"),
+    read("src/features/docker-compose/composeDiagramScene.js")
   ]);
   for (const tab of ["services", "dependencies", "validation", "conversion"]) {
     assert.ok(studio.includes('workspaceTab === "' + tab + '"'), tab + " view must be present");
@@ -16,8 +17,9 @@ test("Compose Studio tab navigation and diagram generator coexist", async () => 
   assert.match(studio, /onCreateDiagram/);
   assert.match(studio, /studio-workspace-tabs/);
   assert.match(styles, /studio-tab-validation/);
-  assert.match(app, /planComposeDiagram\(composeDocument\)/);
-  assert.match(app, /resource\.members\.forEach/);
+  assert.match(app, /buildComposeScene\(composeDocument\)/);
+  assert.match(scene, /planComposeDiagram\(composeDocument\)/);
+  assert.match(scene, /resource\.members\.forEach/);
   assert.match(planner, /resourcePositions/);
 });
 

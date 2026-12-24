@@ -1,0 +1,13 @@
+import { DEVOPS_STUDIOS } from "./devopsStudio.js";
+import "./devops-studio.css";
+
+/** The Docker Compose | Kubernetes switch at the top of both studios. */
+export default function StudioSwitch({ active, onSwitch, disabled = false }) {
+  return (
+    <div className="devops-switch" role="group" aria-label="DevOps Studio">
+      {DEVOPS_STUDIOS.map(([id, label]) => (
+        <button key={id} type="button" aria-pressed={id === active} disabled={disabled || !onSwitch} onClick={() => { if (id !== active) onSwitch(id); }}>{label}</button>
+      ))}
+    </div>
+  );
+}

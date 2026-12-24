@@ -85,7 +85,7 @@ test("Compose YAML remains visible in the editable textarea without relying on s
 
 test("Compose YAML input padding clears the line-number gutter and keeps a visible caret", () => {
   assert.match(css, /\.docker-studio \.docker-studio-yaml-input\{padding:12px 16px 20px 60px!important/);
-  assert.match(css, /caret-color:#f3f6ff!important/);
+  assert.match(css, /caret-color:var\(--ds-ink\)!important/);
   assert.match(css, /\.docker-studio \.docker-studio-yaml-input:focus\{padding-left:60px!important/);
 });
 

@@ -10,6 +10,7 @@ import { neighborTabId } from "../../features/workspace/tabNeighbor.js";
 import { closeOnEscape as registerEscape } from "../../features/hud/popoverEscape.js";
 import { MAX_PINNED_TABS, PIN_LIMIT_MESSAGE } from "../../features/workspace/tabPinning.js";
 import { MAX_VISIBLE_TABS, MAX_VISIBLE_TABS_WIDE, TAB_ID_ATTRIBUTE, commitCanvasTextEditor, createTabPress, isPassiveBackdrop, tabIdAtPoint, visibleTabLimit } from "../../features/workspace/tabPointerGesture.js";
+import { DEVOPS_STUDIOS } from "../../features/devops/devopsStudio.js";
 
 // Anything that counts as "the canvas" for dismissal purposes: the drawing
 // surface itself plus the in-canvas Pages header, page mask and navigator.
@@ -30,6 +31,16 @@ const NEW_CANVAS_OPTIONS = [
   { mode: "thinking", type: "thinking", title: "Thinking Board", subtitle: "Brainstorm, connect ideas, and map out messy thoughts" },
   { mode: "markdown", type: "markdown", title: "Markdown", subtitle: "Write Markdown with a live, MarkText-style preview" },
 ];
+
+function StudioGlyph({ studio }) {
+  return (
+    <svg className="canvas-tabs-create-option-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {studio === "docker"
+        ? <><rect x="3" y="11" width="5" height="5" /><rect x="8" y="11" width="5" height="5" /><rect x="13" y="11" width="5" height="5" /><rect x="8" y="6" width="5" height="5" /><path d="M2 19.5c6 1.5 14 1.5 19-5" /></>
+        : <><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="1.5" /><path d="M12 3v7.5M12 13.5V21M4.2 7.5l6.5 3.75M13.3 12.75l6.5 3.75M4.2 16.5l6.5-3.75M13.3 11.25l6.5-3.75" /></>}
+    </svg>
+  );
+}
 
 function TodoGlyph() {
   return (
@@ -221,6 +232,20 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
   const tabMenuRef = useRef(null);
   const rootRef = useRef(null);
   const createMenuRef = useRef(null);
+  const moveInCreateMenu = (event) => {
+    const items = Array.from(createMenuRef.current?.querySelectorAll("[role='menuitem']") || []);
+    const currentIndex = items.indexOf(event.currentTarget);
+    let nextIndex = null;
+    if (event.key === "ArrowDown") nextIndex = (currentIndex + 1) % items.length;
+    else if (event.key === "ArrowUp") nextIndex = (currentIndex - 1 + items.length) % items.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = items.length - 1;
+    if (nextIndex !== null) {
+      event.preventDefault();
+      items.forEach((item, itemIndex) => { item.tabIndex = itemIndex === nextIndex ? 0 : -1; });
+      items[nextIndex]?.focus();
+    }
+  };
   const createTriggerRef = useRef(null);
   const overflowTriggerRef = useRef(null);
   const overflowMenuRef = useRef(null);
@@ -762,20 +787,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
                   <button key={option.mode} type="button" role="menuitem" tabIndex={index === 0 ? 0 : -1}
                     className={`canvas-tabs-create-option canvas-tabs-create-option--${option.mode}`}
                     onClick={() => { setCreateMenuOpen(false); onCreate?.({ type: option.type, mode: option.mode }); }}
-                    onKeyDown={(event) => {
-                      const items = Array.from(createMenuRef.current?.querySelectorAll("[role='menuitem']") || []);
-                      const currentIndex = items.indexOf(event.currentTarget);
-                      let nextIndex = null;
-                      if (event.key === "ArrowDown") nextIndex = (currentIndex + 1) % items.length;
-                      else if (event.key === "ArrowUp") nextIndex = (currentIndex - 1 + items.length) % items.length;
-                      else if (event.key === "Home") nextIndex = 0;
-                      else if (event.key === "End") nextIndex = items.length - 1;
-                      if (nextIndex !== null) {
-                        event.preventDefault();
-                        items.forEach((item, itemIndex) => { item.tabIndex = itemIndex === nextIndex ? 0 : -1; });
-                        items[nextIndex]?.focus();
-                      }
-                    }}>
+                    onKeyDown={moveInCreateMenu}>
                     <WorkspaceModeIcon mode={option.mode === "infinity" ? "canvas" : option.mode} className="canvas-tabs-create-option-icon" />
                     <span className="canvas-tabs-create-option-copy"><strong>{option.title}</strong><small>{option.subtitle}</small></span>
                   </button>
@@ -783,26 +795,23 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
                 <button type="button" role="menuitem" tabIndex={-1}
                   className="canvas-tabs-create-option canvas-tabs-create-option--notion"
                   onClick={() => { setCreateMenuOpen(false); onCreate?.({ type: "notion-open", mode: "markdown" }); }}
-                  onKeyDown={(event) => {
-                    const items = Array.from(createMenuRef.current?.querySelectorAll("[role='menuitem']") || []);
-                    const currentIndex = items.indexOf(event.currentTarget);
-                    let nextIndex = null;
-                    if (event.key === "ArrowDown") nextIndex = (currentIndex + 1) % items.length;
-                    else if (event.key === "ArrowUp") nextIndex = (currentIndex - 1 + items.length) % items.length;
-                    else if (event.key === "Home") nextIndex = 0;
-                    else if (event.key === "End") nextIndex = items.length - 1;
-                    if (nextIndex !== null) {
-                      event.preventDefault();
-                      items.forEach((item, itemIndex) => { item.tabIndex = itemIndex === nextIndex ? 0 : -1; });
-                      items[nextIndex]?.focus();
-                    }
-                  }}>
+                  onKeyDown={moveInCreateMenu}>
                   <svg className="canvas-tabs-create-option-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <rect x="3.5" y="3.5" width="17" height="17" rx="3.5" />
                     <path d="M8.5 16.5v-9l7 9v-9" />
                   </svg>
                   <span className="canvas-tabs-create-option-copy"><strong>Open from Notion</strong><small>Edit a Notion page here; changes sync both ways</small></span>
                 </button>
+                <div className="canvas-tabs-create-eyebrow canvas-tabs-create-eyebrow--devops">DEVOPS</div>
+                {DEVOPS_STUDIOS.map(([studio, label]) => (
+                  <button key={studio} type="button" role="menuitem" tabIndex={-1}
+                    className={`canvas-tabs-create-option canvas-tabs-create-option--${studio}`}
+                    onClick={() => { setCreateMenuOpen(false); onCreate?.({ type: "studio", mode: studio }); }}
+                    onKeyDown={moveInCreateMenu}>
+                    <StudioGlyph studio={studio} />
+                    <span className="canvas-tabs-create-option-copy"><strong>{label}</strong><small>Turn {studio === "docker" ? "a Compose file" : "manifests or a Helm chart"} into a diagram</small></span>
+                  </button>
+                ))}
               </div>
             )}
           </div>

@@ -1,6 +1,7 @@
 import { notionOpenFailure, readNotionOpenLink, stripNotionOpenLink } from "./features/notion/notionLinkParams.js";
 import { decideCloseTabShortcut, isCloseTabShortcut, isReopenTabShortcut, latestClosedTabId } from "./features/workspace/closeTabShortcut.js";
-import { planComposeDiagram, composeCardDetails } from "./features/docker-compose/composeDiagramLayout.js";
+import { buildComposeScene } from "./features/docker-compose/composeDiagramScene.js";
+import { isDevOpsStudio, isDrawingTab, offsetBesideDrawing, readLastStudio, rememberLastStudio } from "./features/devops/devopsStudio.js";
 import { useStorageTarget } from "./services/storage/useStorageTarget.js";
 import { createTrailingCoalescer, isCoalescibleTextEdit, textEditSignature } from "./features/canvas/textEditCoalescing.js";
 import { isShapeCreationActive, isTransformGestureActive, selectedIdsKey } from "./features/canvas/transformGesture.js";
@@ -159,6 +160,7 @@ const STARTUP_CANVAS_CHOICES = [
   { mode: "todo", accent: "todo", tag: "Tasks", art: <><rect x="2" y="4" width="96" height="74" rx="6" /><path d="M10 12h18M42 12h18M74 12h18" /><rect x="8" y="20" width="22" height="14" rx="3" /><rect x="40" y="20" width="22" height="14" rx="3" /><rect x="72" y="20" width="22" height="14" rx="3" /><rect x="8" y="40" width="22" height="14" rx="3" /><rect x="40" y="40" width="22" height="14" rx="3" /><rect x="8" y="60" width="22" height="14" rx="3" /><path d="m47 27 3 3 6-6" /></>, label: "Todo", description: "Plan and track tasks for your canvas.", icon: <><rect x="4" y="3.5" width="16" height="17" rx="2" /><path d="m7.5 9 1.5 1.5L12 7.5M14 9h3M7.5 15l1.5 1.5 3-3M14 15h3" /></> },
   { mode: "system-design", accent: "system", tag: "Architecture", art: <><ellipse cx="20" cy="32" rx="16" ry="6" /><path d="M4 32v18c0 3.3 7 6 16 6s16-2.7 16-6V32" /><rect x="66" y="4" width="30" height="26" rx="3" /><path d="M66 13h30M66 22h30" /><rect x="66" y="46" width="30" height="26" rx="3" /><path d="M66 55h30M66 64h30" /><path d="M36 40h8c8 0 8-23 16-23h6M36 46h8c8 0 8 29 16 29h6" /></>, className: "startup-canvas-option-system-design", label: "System Design", description: "Architect systems, simulate load & export stacks.", icon: <><rect x="9" y="3" width="6" height="5" rx="1" /><rect x="3" y="16" width="6" height="5" rx="1" /><rect x="15" y="16" width="6" height="5" rx="1" /><path d="M12 8v4M6 16v-4h12v4" /></> },
   { mode: "storyboards", accent: "story", tag: "Sequential", art: <><rect x="4" y="6" width="28" height="22" rx="3" /><rect x="36" y="6" width="28" height="22" rx="3" /><rect x="68" y="6" width="28" height="22" rx="3" /><path d="M6 34h24M38 34h24M70 34h24" /><rect x="4" y="42" width="28" height="22" rx="3" /><rect x="36" y="42" width="28" height="22" rx="3" /><rect x="68" y="42" width="28" height="22" rx="3" /><path d="M6 70h24M38 70h24M70 70h24" /></>, className: "startup-canvas-option-storyboards", label: "Storyboards", description: "Sequence multi-frame boards & step-by-step walkthroughs.", icon: <><rect x="3" y="4" width="18" height="11" rx="1.5" /><path d="M3 19.5h4.5M9.75 19.5h4.5M16.5 19.5H21" /></> },
+  { mode: "devops", accent: "devops", tag: "Infrastructure", art: <><rect x="36" y="2" width="28" height="18" rx="3" /><rect x="4" y="38" width="26" height="18" rx="3" /><rect x="37" y="38" width="26" height="18" rx="3" /><rect x="70" y="38" width="26" height="18" rx="3" /><path d="M50 20v18M17 38v-9h66v9" /><path d="M43 11h14M10 47h14M43 47h14M76 47h14" /><ellipse cx="50" cy="70" rx="14" ry="4.5" /><path d="M36 70v6c0 2.5 6.3 4.5 14 4.5S64 78.5 64 76v-6M50 56v9.5" /></>, label: "DevOps Studio", description: "Turn Docker Compose & Kubernetes YAML into diagrams.", icon: <><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z" /><path d="m4.3 7.600 7.700 4.400 7.700-4.400M12 12v8.800" /></> },
   { mode: "thinking", accent: "thinking", tag: "Brainstorm", art: <><rect x="34" y="30" width="32" height="16" rx="8" /><rect x="2" y="10" width="16" height="9" rx="4.5" /><rect x="2" y="57" width="16" height="9" rx="4.5" /><rect x="80" y="6" width="18" height="9" rx="4.5" /><rect x="80" y="34" width="18" height="9" rx="4.5" /><rect x="80" y="62" width="18" height="9" rx="4.5" /><path d="M34 38C26 38 24 15 18 15M34 38C26 38 24 62 18 62M66 38C74 38 74 11 80 11M66 38h14M66 38C74 38 74 66 80 66" /></>, className: "startup-canvas-option-thinking", label: "Thinking Board", description: "Brainstorm, connect ideas, and map out messy thoughts.", icon: <><circle cx="5.5" cy="12" r="2.4" /><circle cx="18.5" cy="5.5" r="2.4" /><circle cx="18.5" cy="18.5" r="2.4" /><path d="M7.8 11c4-.3 5-4.5 9-4.6M7.8 13c4 .3 5 4.5 9 4.7" /></> },
   { mode: "markdown", accent: "markdown", tag: "Documentation", art: <><rect x="14" y="2" width="72" height="80" rx="5" /><path d="m24 14-5 4 5 4M36 14l5 4-5 4M32 12l-3 12" /><path d="M20 34h20" strokeWidth="3" /><path d="M46 34h20M20 43h46M20 52h34" /><path d="m24 64-5 4 5 4M36 64l5 4-5 4" /></>, className: "startup-canvas-option-markdown", label: "Markdown", description: "Write Markdown with a live, MarkText-style preview.", icon: <><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M6 15V9l3 3.5L12 9v6M16.5 9v6m0 0-2-2m2 2 2-2" /></> },
 ];
@@ -194,6 +196,24 @@ function App() {
   const [designStudioOpen, setDesignStudioOpen] = useState(false);
   const [dockerStudioOpen, setDockerStudioOpen] = useState(false);
   const [kubernetesStudioOpen, setKubernetesStudioOpen] = useState(false);
+  const openDevOpsStudio = useCallback((id) => {
+    if (!isDevOpsStudio(id)) return;
+    setDockerStudioOpen(id === "docker");
+    setKubernetesStudioOpen(id === "kubernetes");
+  }, []);
+  // Remembered however it was opened, so the welcome screen's DevOps card brings back the one used last.
+  useEffect(() => {
+    if (dockerStudioOpen) rememberLastStudio("docker");
+    else if (kubernetesStudioOpen) rememberLastStudio("kubernetes");
+  }, [dockerStudioOpen, kubernetesStudioOpen]);
+  // Links from the Docker Compose and Kubernetes pages: /?editor=1&studio=docker
+  useEffect(() => {
+    const currentUrl = new URL(window.location.href);
+    if (!currentUrl.searchParams.has("studio")) return;
+    openDevOpsStudio(currentUrl.searchParams.get("studio"));
+    currentUrl.searchParams.delete("studio");
+    window.history.replaceState(window.history.state, "", currentUrl.pathname + currentUrl.search + currentUrl.hash);
+  }, [openDevOpsStudio]);
   const [selectedConnector, setSelectedConnector] = useState(null);
   const [gridEnabled, setGridEnabled] = useState(() => {
     try {
@@ -1170,6 +1190,8 @@ function App() {
   }, [queueSketchSave]);
 
   const chooseStartupCanvas = useCallback((mode) => {
+    // The studio opens on top; the welcome screen is still there if it is closed without making a diagram.
+    if (mode === "devops") { openDevOpsStudio(readLastStudio()); return; }
     const hadCanvasTab = canvasTabsRef.current.length > 0;
     startupChoiceMadeRef.current = true;
     // Storyboards always opens its own tab (stored as "frames") with Frame 1 centred; no throwaway blank canvas first.
@@ -1205,7 +1227,7 @@ function App() {
     }
     if (mode === "infinite" && hadCanvasTab) resetActiveCanvasToBlank();
     window.dispatchEvent(new CustomEvent("sketchizi:choose-canvas-mode", { detail: { mode } }));
-  }, [createCanvasTab, openTodoTab, resetActiveCanvasToBlank, setActiveCanvasTabType, systemDesign.open]);
+  }, [createCanvasTab, openTodoTab, resetActiveCanvasToBlank, openDevOpsStudio, setActiveCanvasTabType, systemDesign.open]);
 
   // "Open Local File" from the welcome screen: make sure a canvas exists, then
   // hand off to the normal file-open flow once its editor is mounted.
@@ -1499,16 +1521,58 @@ function App() {
     showToast(`Updated ${kind}/${name} and rebuilt ${relationshipArrows.length} generated Kubernetes relationships.`);
   }, [collaborationCanEdit, queueSketchSave, showToast]);
 
-  const createKubernetesDiagram = useCallback(async (resources, { appendToCanvas = false } = {}) => {
-    const api = apiRef.current;
-    if (!api?.updateScene || !collaborationCanEdit) {
-      showToast("The editor is not ready or you do not have permission to edit.", "error");
-      return false;
+  /**
+   * The canvas a studio's diagram goes on: the open one, or a new Canvas tab when the open tab is not for drawing (Pages,
+   * Thinking Board, Markdown) or there is none. Null when nothing can be drawn.
+   */
+  const prepareStudioCanvas = useCallback(async () => {
+    if (!collaborationCanEdit) {
+      showToast("You can only view this canvas, so a diagram can't be added to it.", "error");
+      return null;
     }
+    startupChoiceMadeRef.current = true;
+    setStartupChooserOpen(false);
+    const tab = canvasTabsRef.current.find((item) => item.id === activeCanvasIdRef.current);
+    const current = apiRef.current;
+    if (current?.updateScene && isDrawingTab(tab)) {
+      selectWorkspaceTab(tab.id); // leaves the tab's to-do list, if that is what is showing
+      return current;
+    }
+    createCanvasTab({ gridSetup: false });
+    // The new tab gets an editor of its own; wait until it has loaded its empty drawing.
+    for (const startedAt = Date.now(); Date.now() - startedAt < 8000;) {
+      await new Promise((resolve) => window.setTimeout(resolve, 60));
+      const api = apiRef.current;
+      if (!api?.updateScene || api === current || api.getAppState?.().isLoading) continue;
+      await new Promise((resolve) => window.setTimeout(resolve, 200));
+      if (apiRef.current === api) return api;
+    }
+    showToast("The new canvas did not open. Try again.", "error");
+    return null;
+  }, [activeCanvasIdRef, canvasTabsRef, collaborationCanEdit, createCanvasTab, selectWorkspaceTab, showToast]);
+
+  /** Adds a studio's diagram beside what is already on the canvas, as one step to undo, and brings it into view. */
+  const addStudioDiagram = useCallback((api, kept, created) => {
+    const drawn = kept.filter((element) => !element.isDeleted);
+    const [dx, dy] = offsetBesideDrawing(getCommonBounds(created), drawn.length ? getCommonBounds(drawn) : null);
+    if (dx || dy) created.forEach((element) => { element.x += dx; element.y += dy; });
+    api.updateScene({
+      elements: [...kept, ...created],
+      appState: { ...api.getAppState(), selectedElementIds: {}, selectedGroupIds: {} },
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+    // Zoomed out as far as needed, clear of the top bar and the drawing dock.
+    api.setViewport?.({ target: getCommonBounds(created), fit: "scale-down", animation: true, offsets: { top: 72, right: 32, bottom: 88, left: window.innerWidth < 760 ? 16 : 88 } });
+    queueSketchSave(api.getSceneElementsIncludingDeleted?.() || created, api.getAppState?.() || {});
+  }, [queueSketchSave]);
+
+  const createKubernetesDiagram = useCallback(async (resources, { appendToCanvas = false } = {}) => {
     if (!Array.isArray(resources) || !resources.length) {
       showToast("No Kubernetes resources were found in the YAML.", "error");
       return false;
     }
+    const api = await prepareStudioCanvas();
+    if (!api) return false;
 
     const cardWidth = 284;
     const cardHeight = 132;
@@ -1859,17 +1923,6 @@ function App() {
     });
 
     const existing = api.getSceneElementsIncludingDeleted?.() || api.getSceneElements?.() || [];
-    if (appendToCanvas) {
-      const drawings = existing.filter((element) => !element.isDeleted);
-      if (drawings.length) {
-        const [, top, right] = getCommonBounds(drawings);
-        [...edges, ...nodes].forEach((element) => {
-          element.x += right + gapX - 120;
-          element.y += top - 90;
-        });
-      }
-    }
-
     // Preserve authored element IDs so the arrow start/end references remain
     // valid when the skeletons are converted into fully qualified elements.
     const converted = convertToExcalidrawElements([...edges, ...nodes], { regenerateIds: false });
@@ -1914,218 +1967,26 @@ function App() {
       if (!Array.isArray(element.boundElements) || !element.boundElements.some((binding) => staleRelationshipIds.has(binding.id))) return element;
       return { ...element, boundElements: element.boundElements.filter((binding) => !staleRelationshipIds.has(binding.id)), version: (element.version || 0) + 1, versionNonce: Math.floor(Math.random() * 2147483647), updated: Date.now() };
     });
-    api.updateScene({
-      elements: [...retained, ...created],
-      appState: { ...api.getAppState(), selectedElementIds: Object.fromEntries(created.map((element) => [element.id, true])) },
-      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-    });
-    api.scrollToContent?.(created, { fitToContent: true, animate: true });
-    queueSketchSave(api.getSceneElementsIncludingDeleted?.() || api.getSceneElements?.() || created, api.getAppState?.() || {});
-    showToast(`Created Kubernetes diagram with ${resources.length} resources`);
+    addStudioDiagram(api, retained, created);
+    showToast(`Created Kubernetes diagram with ${resources.length} resource${resources.length === 1 ? "" : "s"}`);
     return true;
-  }, [collaborationCanEdit, queueSketchSave, showToast]);
+  }, [addStudioDiagram, prepareStudioCanvas, showToast]);
 
   const createComposeDiagram = useCallback(async (composeDocument) => {
-    const api = apiRef.current;
-    if (!api?.updateScene || !collaborationCanEdit) return;
-    // Services declared without a body (`web:`) must not crash icon matching or card details.
-    const services = Object.entries(composeDocument.services || {}).map(([name, service]) => [name, service && typeof service === "object" && !Array.isArray(service) ? service : {}]);
-    if (!services.length) {
+    if (!Object.keys(composeDocument?.services || {}).length) {
       showToast("Add at least one service before creating a diagram.", "error");
-      return;
+      return false;
     }
-
-    const layout = planComposeDiagram(composeDocument);
-    const { positions, edges, resources, cardWidth, cardHeight, left, top, resourceWidth, resourceHeight } = layout;
-    const skeleton = [];
-    const projectName = composeDocument.name || "Docker Compose project";
-    skeleton.push({
-      type: "rectangle", x: left - 40, y: top - 90, width: layout.width, height: layout.height,
-      strokeColor: "#64748b", backgroundColor: "transparent", fillStyle: "solid",
-      strokeStyle: "dashed"
-    });
-    skeleton.push({ type: "text", x: left - 24, y: top - 68, text: "COMPOSE  /  " + projectName, fontSize: 18, fontFamily: 2, strokeColor: "#a7b6cb" });
-    // Place arrows between card edges, not through their labels.
-    edges.forEach(({ from, to }) => {
-      const start = positions.get(from), end = positions.get(to);
-      if (!start || !end) return;
-      const rightward = end.x > start.x;
-      const x1 = rightward ? start.x + cardWidth : start.x;
-      const x2 = rightward ? end.x : end.x + cardWidth;
-      const y1 = start.y + cardHeight / 2, y2 = end.y + cardHeight / 2;
-      skeleton.push({
-        type: "arrow", x: x1, y: y1, width: x2 - x1, height: y2 - y1,
-        points: [[0, 0], [x2 - x1, y2 - y1]], strokeColor: "#8aa3c1", strokeWidth: 2,
-        endArrowhead: "arrow"
-      });
-    });
-
-    // Prefer recognizable artwork from Sketchizi's own icon catalogs. The
-    // bundled service icons remain a fallback for services without a catalog match.
-    const libraryIcons = [...eraserCatalog, ...awsIcons, ...kubernetesIcons, ...networkingIcons, ...umlIcons, ...mindMapIcons];
-    const iconTermsForService = (name, service) => {
-      const value = `${name} ${service.image || ""} ${service.build?.context || ""}`.toLowerCase();
-      if (/postgres|postgresql/.test(value)) return ["postgres", "postgresql", "database", "sql"];
-      if (/mysql|mariadb/.test(value)) return ["mysql", "mariadb", "database", "sql"];
-      if (/mongo/.test(value)) return ["mongodb", "mongo", "document database"];
-      if (/redis/.test(value)) return ["redis", "cache", "in-memory database"];
-      if (/rabbitmq|kafka|queue|messaging/.test(value)) return ["rabbitmq", "message queue", "messaging", "kafka"];
-      if (/prometheus|grafana|loki|monitor|observability/.test(value)) return ["prometheus", "grafana", "monitoring", "observability", "logging"];
-      if (/traefik|nginx|haproxy|envoy|proxy|gateway|ingress/.test(value)) return ["nginx", "proxy", "load balancer", "gateway", "web server"];
-      if (/node|frontend|web|ui/.test(value)) return ["node.js", "web application", "frontend", "web server", "application"];
-      if (/docker|container/.test(value)) return ["docker", "container"];
-      return [name.toLowerCase(), "server", "application", "container"];
-    };
-    const findLibraryIcon = (name, service) => {
-      const terms = iconTermsForService(name, service);
-      let best = null;
-      let bestScore = 0;
-      for (const icon of libraryIcons) {
-        if (!icon?.src || typeof icon.src !== "string") continue;
-        const haystack = [icon.name, icon.id, icon.category, icon.subtitle, ...(icon.tags || []), ...(icon.searchAliases || [])].filter(Boolean).join(" ").toLowerCase();
-        let score = 0;
-        for (const term of terms) {
-          if (haystack === term) score += 12;
-          else if (haystack.includes(term)) score += term.length > 5 ? 5 : 2;
-        }
-        if (score > bestScore) { best = icon; bestScore = score; }
-      }
-      return bestScore ? best : null;
-    };
-    const fallbackIconForService = (service) => {
-      const image = String(service.image || service.build?.context || "").toLowerCase();
-      if (image.includes("nginx")) return "/icons/web-server.svg";
-      if (image.includes("node")) return "/icons/node.svg";
-      if (image.includes("postgres")) return "/icons/postgres.svg";
-      if (image.includes("redis")) return "/icons/redis.svg";
-      if (image.includes("mysql")) return "/icons/mysql.svg";
-      if (image.includes("mariadb")) return "/icons/mariadb.svg";
-      if (image.includes("mongo")) return "/icons/mongodb.svg";
-      if (image.includes("rabbitmq")) return "/icons/queue.svg";
-      if (image.includes("traefik") || image.includes("haproxy") || image.includes("envoy")) return "/icons/proxy.svg";
-      if (image.includes("prometheus") || image.includes("grafana")) return "/icons/monitoring.svg";
-      if (image.includes("docker")) return "/icons/docker.svg";
-      return "/icons/container.svg";
-    };
-    const serviceIconSources = new Map(services.map(([name, service]) => {
-      const libraryIcon = findLibraryIcon(name, service);
-      return [name, libraryIcon?.src || fallbackIconForService(service)];
-    }));
-    const iconAssets = new Map();
-    await Promise.all(services.map(async ([name]) => {
-      const source = serviceIconSources.get(name);
-      if (iconAssets.has(source)) return;
-      try {
-        if (source.startsWith("data:image/")) {
-          iconAssets.set(source, { fileId: `compose-icon-${iconAssets.size}`, dataURL: source, mimeType: source.match(/^data:([^;,]+)/)?.[1] || "image/svg+xml" });
-          return;
-        }
-        const response = await fetch(source);
-        if (!response.ok) return;
-        const blob = await response.blob();
-        const dataURL = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = reject;
-          reader.readAsDataURL(blob);
-        });
-        iconAssets.set(source, {
-          fileId: "compose-icon-" + iconAssets.size,
-          dataURL,
-          mimeType: blob.type || "image/svg+xml"
-        });
-      } catch {
-        // The diagram can still be generated if an optional icon fails to load.
-      }
-    }));
-    if (iconAssets.size && typeof api.addFiles === "function") {
-      api.addFiles(Array.from(iconAssets.values()).map((asset) => ({
-        id: asset.fileId,
-        dataURL: asset.dataURL,
-        mimeType: asset.mimeType || "image/svg+xml",
-        created: Date.now()
-      })));
-    }
-
-    // Explicit text elements avoid Excalidraw label-theme overrides and allow reliable contrast.
-    const addText = (x, y, text, fontSize, color, width = 240) => skeleton.push({
-      type: "text", x, y, text, fontSize, fontFamily: 2, strokeColor: color,
-      width, textAlign: "left"
-    });
-    services.forEach(([name, service]) => {
-      const { x, y } = positions.get(name);
-      const iconAsset = iconAssets.get(serviceIconSources.get(name));
-      const details = composeCardDetails(service);
-      skeleton.push({
-        type: "rectangle", x, y, width: cardWidth, height: cardHeight,
-        strokeColor: "#6685bd", backgroundColor: "#18263b", fillStyle: "solid",
-        strokeWidth: 2, roundness: { type: 3 }
-      });
-      skeleton.push({ type: "line", x: x + 12, y: y + 41, width: cardWidth - 24, height: 0, points: [[0, 0], [cardWidth - 24, 0]], strokeColor: "#344b68", strokeWidth: 1 });
-      addText(x + 16, y + 13, name, 20, "#f1f5ff", cardWidth - 76);
-      details.forEach((detail, index) => addText(x + 16, y + 50 + index * 23, detail, 13, "#c1d1e9", cardWidth - 32));
-      if (iconAsset) skeleton.push({
-        type: "image", x: x + cardWidth - 43, y: y + 8,
-        width: 28, height: 28, fileId: iconAsset.fileId, status: "saved", scale: [1, 1]
-      });
-    });
-    // Resource membership is a real relationship: connect each network or named
-    // volume to its members, with thin orthogonal paths behind the resource cards.
-    resources.forEach((resource) => {
-      const pos = layout.resourcePositions.get(resource.kind + ":" + resource.name);
-      if (!pos) return;
-      const resourceCenterX = pos.x + resourceWidth / 2;
-      resource.members.forEach((member) => {
-        const servicePos = positions.get(member);
-        if (!servicePos) return;
-        const startX = servicePos.x + cardWidth / 2;
-        const startY = servicePos.y + cardHeight;
-        const endY = pos.y;
-        const midY = startY + Math.max(14, (endY - startY) / 2);
-        skeleton.push({
-          type: "line", x: startX, y: startY, width: resourceCenterX - startX, height: endY - startY,
-          points: [[0, 0], [0, midY - startY], [resourceCenterX - startX, midY - startY], [resourceCenterX - startX, endY - startY]],
-          strokeColor: resource.kind === "VOLUME" ? "#2dd4bf" : "#38bdf8", strokeWidth: 1.5, strokeStyle: resource.kind === "VOLUME" ? "solid" : "dashed"
-        });
-      });
-    });
-    resources.forEach((resource) => {
-      const pos = layout.resourcePositions.get(resource.kind + ":" + resource.name);
-      if (!pos) return;
-      const { x, y } = pos;
-      const accent = resource.kind === "VOLUME" ? "#2dd4bf" : "#38bdf8";
-      skeleton.push({
-        type: "rectangle", x, y, width: resourceWidth, height: resourceHeight,
-        strokeColor: accent, backgroundColor: "#142b39",
-        fillStyle: "solid", strokeWidth: 1, roundness: { type: 3 }
-      });
-      addText(x + 12, y + 9, resource.kind + " · " + resource.name, 13, "#e2f3ff", resourceWidth - 24);
-      addText(x + 12, y + 35, resource.members.join(" · "), 12, "#a6c8da", resourceWidth - 24);
-    });
-
-    // Excalidraw inverts element colors in dark mode. Pre-invert our authored
-    // palette so the visible diagram keeps its intended dark cards and light text.
-    const invertHex = (value) => {
-      if (typeof value !== "string" || !/^#[0-9a-f]{6}$/i.test(value)) return value;
-      return "#" + [1, 3, 5].map((index) => (255 - parseInt(value.slice(index, index + 2), 16)).toString(16).padStart(2, "0")).join("");
-    };
-    if (api.getAppState?.().theme === "dark") {
-      skeleton.forEach((element) => {
-        if (element.type === "image") return;
-        element.strokeColor = invertHex(element.strokeColor);
-        element.backgroundColor = invertHex(element.backgroundColor);
-      });
-    }
-    // Tag generated cards so the Smart Studio pill can recognise a Compose board.
-    skeleton.forEach((element) => {
-      element.customData = { ...(element.customData || {}), composeDiagram: true };
-    });
-    const elements = convertToExcalidrawElements(skeleton);
-    api.updateScene({ elements, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
-    api.scrollToContent?.(elements, { fitToContent: true, animate: true });
+    const api = await prepareStudioCanvas();
+    if (!api) return false;
+    const { skeleton, files } = buildComposeScene(composeDocument);
+    api.addFiles?.(files);
+    const created = restoreElements(convertToExcalidrawElements(skeleton, { regenerateIds: false }), null, { deleteInvisibleElements: true });
+    addStudioDiagram(api, api.getSceneElementsIncludingDeleted?.() || [], created);
     setDockerStudioOpen(false);
-    showToast("Compose architecture diagram created. Select any element to edit it.");
-  }, [collaborationCanEdit, showToast]);
+    showToast("Compose diagram added to the canvas.");
+    return true;
+  }, [addStudioDiagram, prepareStudioCanvas, showToast]);
 
   const moreToolsToggle = collaborationCanEdit ? (
     <MoreTools
@@ -2207,8 +2068,9 @@ function App() {
   }, [showToast]);
   const createCanvasTabOrOpenNotion = useCallback((options) => {
     if (options?.type === "notion-open") { setNotionOpenDialog(true); return null; }
+    if (options?.type === "studio") { openDevOpsStudio(options.mode); return null; }
     return createCanvasTab(options);
-  }, [createCanvasTab]);
+  }, [createCanvasTab, openDevOpsStudio]);
 
   /* ---- what AI Ask reads on this tab ---- */
   const aiTabMode = isTodoTabActive ? "todo" : canvasTabsReady ? getWorkspaceTabMode(canvasTabs.find((tab) => tab.id === activeCanvasId)) : canvasPageContext.mode === "pages" ? "pages" : "canvas";
@@ -3429,8 +3291,8 @@ function App() {
           onCreate={createDesignFromStudio}
         />
       )}
-      {dockerStudioOpen && <DockerComposeStudio onClose={() => setDockerStudioOpen(false)} onCreateDiagram={createComposeDiagram} />}
-      {kubernetesStudioOpen && <KubernetesStudio onClose={() => setKubernetesStudioOpen(false)} onCreateDiagram={createKubernetesDiagram} onApplyResourceYaml={applyKubernetesResourceYaml} />}
+      {dockerStudioOpen && <DockerComposeStudio onClose={() => setDockerStudioOpen(false)} onCreateDiagram={createComposeDiagram} onSwitch={openDevOpsStudio} />}
+      {kubernetesStudioOpen && <KubernetesStudio onClose={() => setKubernetesStudioOpen(false)} onCreateDiagram={createKubernetesDiagram} onApplyResourceYaml={applyKubernetesResourceYaml} onSwitch={openDevOpsStudio} />}
       {templatesModalOpen && (
         <ArchitectureTemplatesModal
           isOpen={templatesModalOpen}
