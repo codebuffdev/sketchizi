@@ -13,7 +13,7 @@ const CHOICES = [
   { mode: "infinite", label: "Infinity", description: "A freeform canvas with no page boundaries.", tag: "Freeform" },
   { mode: "thinking", label: "Thinking Board", description: "Brainstorm, connect and sort out ideas.", tag: "Brainstorm" },
   { mode: "system-design", label: "System Design", description: "Architect systems, simulate load & export stacks.", tag: "Architecture" },
-  { mode: "network", label: "Network", description: "Connect routers, switches and PCs, then test the routes.", tag: "Routing" },
+  { mode: "network", label: "Network", description: "Connect routers and PCs, then test the routes.", tag: "Routing" },
   { mode: "storyboards", label: "Storyboards", description: "Frame-by-frame boards and walkthroughs.", tag: "Sequential" },
   { mode: "todo", label: "Todo", description: "Plan and track tasks for your canvas.", tag: "Tasks" },
   { mode: "pages", label: "Pages", description: "Organize your work across separate pages.", tag: "Structured" },
