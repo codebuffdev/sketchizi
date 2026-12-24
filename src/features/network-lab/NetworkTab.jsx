@@ -1,13 +1,17 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFlushOnLeave } from "../../hooks/useFlushOnLeave.js";
 import AddressPlanner from "./AddressPlanner.jsx";
-import { parseIp } from "./ipv4.js";
 import { applyFix } from "./networkFixes.js";
 import { newSession, runConfig } from "./networkCli.js";
 import { configText, shortAddress } from "./networkConfigText.js";
-import { exampleLab } from "./networkExample.js";
+import { autoSetup } from "./networkAutoSetup.js";
+import { EXAMPLES } from "./networkExamples.js";
+import { targetFor } from "./networkNames.js";
+import { labTour } from "./networkTour.js";
+import NetworkTour from "./NetworkTour.jsx";
+import { TOUR_EVENT } from "../diagram-tour/tourEvent.js";
 import { KINDS, MAX_DEVICES, addDevice, checkConnection, connect, deviceById, duplicateDevice, isCiscoLike, kindOf, readLab, removeDevices, removeLinks } from "./networkModel.js";
-import { findProblems, mainAddress, ping, requestLease } from "./networkSim.js";
+import { findProblems, mainAddress, ping, requestLease, visit } from "./networkSim.js";
 import { setLabDescriber } from "./newLab.js";
 import { labInWords } from "./networkWords.js";
 import { Choice } from "./NetworkFields.jsx";
@@ -51,7 +55,7 @@ export default function NetworkTab({ tabId, lab: stored, active = true, isDarkTh
   const [view, setViewState] = useState(() => lastViews.get(tabId) || { x: 0, y: 0, zoom: 1 });
   const [selected, setSelected] = useState([]); // machine ids
   const [cableId, setCableId] = useState(null);
-  const [panel, setPanel] = useState(null); // "machine" | "cable" | "planner" | "problems"
+  const [panel, setPanel] = useState(null); // "machine" | "cable" | "planner" | "problems" | "examples" | "setup"
   const [part, setPart] = useState("settings");
   const [sessions, setSessions] = useState({});
   const [cable, setCable] = useState(null); // null, or the kind of cable in hand: "auto" | "copper" | "fibre"
@@ -60,6 +64,9 @@ export default function NetworkTab({ tabId, lab: stored, active = true, isDarkTh
   const [ghost, setGhost] = useState(null);
   const [pinging, setPinging] = useState(null); // { from, to }
   const [result, setResult] = useState(null); // { ok, title, text, fix, at }
+  const [tour, setTour] = useState(null); // { steps, step }
+  const [focus, setFocus] = useState(""); // the part of the settings to open
+  const [done, setDone] = useState([]); // what "Set it up for me" changed
   const [flight, setFlight] = useState(null); // { label, tone }
   const [, tick] = useState(0);
 
@@ -108,10 +115,10 @@ export default function NetworkTab({ tabId, lab: stored, active = true, isDarkTh
     setView({ zoom: to, x: at.x - ((at.x - current.x) / current.zoom) * to, y: at.y - ((at.y - current.y) / current.zoom) * to });
   }, [setView]);
   /** Everything in the free part of the stage: below the bars and beside an open panel. */
-  const fit = useCallback((withPanel = Boolean(panelRef.current)) => {
+  const fit = useCallback((withPanel = Boolean(panelRef.current), below = 0) => {
     const { devices } = labRef.current, box = stageRef.current?.getBoundingClientRect();
     if (!box?.width) return;
-    const phone = box.width < 700, right = !phone && withPanel ? PANEL + 80 : phone ? 16 : 80, left = phone ? 16 : 100, top = phone ? 130 : 112, bottom = phone ? (withPanel ? box.height * 0.5 : 110) : 118;
+    const phone = box.width < 700, right = !phone && withPanel ? PANEL + 80 : phone ? 16 : 80, left = phone ? 16 : 100, top = phone ? 130 : 112, bottom = (phone ? (withPanel ? box.height * 0.5 : 110) : 118) + below;
     const width = Math.max(120, box.width - left - right), height = Math.max(120, box.height - top - bottom);
     if (!devices.length) { setView({ x: left + width / 2, y: top + height / 2, zoom: 1 }); return; }
     const x1 = Math.min(...devices.map((item) => item.x)), y1 = Math.min(...devices.map((item) => item.y)), x2 = Math.max(...devices.map((item) => item.x + W)), y2 = Math.max(...devices.map((item) => item.y + H));
@@ -141,6 +148,9 @@ export default function NetworkTab({ tabId, lab: stored, active = true, isDarkTh
     for (const problem of problems) { const key = problem.link || problem.device; if ((rank[worst.get(key)] || 0) < rank[problem.level]) worst.set(key, problem.level); }
     return worst;
   }, [problems]);
+  // Worked out a moment later, so that typing and dragging never wait for it.
+  const calmLab = useDeferredValue(lab);
+  const setup = useMemo(() => (calmLab.links.length ? autoSetup(calmLab) : { changes: [] }), [calmLab]);
   const serious = problems.filter((problem) => problem.level !== "setup");
   const lines = useMemo(() => cableLines(lab, moved), [lab, moved]);
   const linesRef = useRef(lines);
@@ -151,7 +161,7 @@ export default function NetworkTab({ tabId, lab: stored, active = true, isDarkTh
 
   const pick = (ids, open = true) => { setSelected(ids); setCableId(null); if (ids.length === 1 && open) setPanel("machine"); else if (panel === "machine" || panel === "cable") setPanel(null); };
   const pickCable = (id) => { setCableId(id); setSelected([]); setPanel("cable"); };
-  const showProblem = (problem) => { if (problem.link) pickCable(problem.link); else { setPart("settings"); pick([problem.device]); } };
+  const showProblem = (problem) => { if (problem.link) pickCable(problem.link); else { setFocus(""); setPart("settings"); pick([problem.device]); } };
 
   /* ---- packets ---- */
   /** Moves the dot along the cables. `legs`: `[{ steps, label, tone }]`. Resolves true, or false when something else started. */
@@ -185,13 +195,16 @@ export default function NetworkTab({ tabId, lab: stored, active = true, isDarkTh
     return true;
   }, []);
   useEffect(() => () => { flightId.current += 1; window.clearTimeout(backTimer.current); }, []);
-  const showPing = async (answer, from) => {
+  /** The questions to the name server that come before the packet itself. */
+  const askLegs = (names) => (names?.trips || []).flatMap((trip) => [{ steps: trip.there?.steps || [], label: `Where is ${names.name}?` }, ...(trip.back ? [{ steps: trip.back.steps, label: names.ok ? names.ip : "Not known", tone: "back" }] : [])]);
+  const showPing = async (answer, from, names) => {
     const start = deviceById(labRef.current, from), to = answer.target;
     setResult(null);
-    const legs = [{ steps: answer.there?.steps || [], label: "Ping" }, { steps: answer.back?.steps || [], label: "Answer", tone: "back" }];
+    const web = answer.there?.packet?.proto === "tcp";
+    const legs = [...askLegs(names), { steps: answer.there?.steps || [], label: web ? "Web page?" : "Ping" }, { steps: answer.back?.steps || [], label: "Answer", tone: "back" }];
     if (!await fly(legs)) return;
     const hops = answer.there?.hops?.length || 0;
-    setResult(answer.ok ? { ok: true, text: `${start.name} reaches ${to}, and the answer comes back.`, hops } : { ok: false, text: answer.reason, fix: answer.fix, at: answer.at });
+    setResult(answer.ok ? { ok: true, text: `${start.name} ${web ? `opens the web page of ${answer.server}` : `reaches ${names?.trips.length ? `${names.name} (${to})` : to}, and the answer comes back`}.`, hops, notes: answer.there.notes } : { ok: false, text: answer.reason, fix: answer.fix, at: answer.at });
   };
   const showLease = async (answer, id) => {
     setResult(null);
@@ -200,16 +213,18 @@ export default function NetworkTab({ tabId, lab: stored, active = true, isDarkTh
     setResult(answer.ok ? { ok: true, text: `${name} got ${answer.lease.ip}/${answer.lease.prefix} from ${deviceById(labRef.current, answer.lease.server)?.name}${answer.relay ? `, passed on by ${answer.relay}` : ""}.` } : { ok: false, text: answer.reason, fix: answer.fix, at: id });
   };
   const askLease = (from, id, port) => { const answer = requestLease(from, id, port); commit(answer.lab); showLease(answer, id); };
+  const showNames = async (names, id) => { setResult(null); if (await fly(askLegs(names))) setResult(names.ok ? { ok: true, text: `${names.name} is ${names.ip}${names.server ? `, says ${names.server}` : ""}.` } : { ok: false, text: names.reason, fix: names.fix, at: id }); };
   const targetOf = (text) => { const named = lab.devices.find((device) => device.id === text || device.name.toLowerCase() === text.trim().toLowerCase()); return named ? mainAddress(named) : text.trim(); };
   const sendPing = () => {
     const from = deviceById(lab, pinging.from), named = deviceById(lab, pinging.to) || lab.devices.find((device) => device.name.toLowerCase() === pinging.to.trim().toLowerCase()), target = targetOf(pinging.to);
     if (!from) { setResult({ ok: false, text: "Click the machine that sends the ping, then the one it goes to." }); return; }
     if (!pinging.to.trim()) { setResult({ ok: false, text: "Choose where the ping goes." }); return; }
     if (named && !target) { setResult({ ok: false, at: named.id, text: kindOf(named).role === "switch" ? `${named.name} only passes frames on; it has no address to ping.` : `${named.name} has no address yet.` }); return; }
-    if (parseIp(target) === null) { setResult({ ok: false, text: `“${target}” is neither a machine here nor an IP address.` }); return; }
-    showPing(ping(lab, from.id, target), from.id);
+    const found = targetFor(lab, from.id, target);
+    if (!found.ok) { if (found.trips.length || /^[^.\s]+(\.[^.\s]+)+$/.test(target) && !/^[\d.]+$/.test(target)) showNames(found, from.id); else setResult({ ok: false, text: `“${target}” is neither a machine here nor an IP address.` }); return; }
+    showPing(pinging.what === "web" ? visit(lab, from.id, found.ip) : ping(lab, from.id, found.ip), from.id, found);
   };
-  const fix = (repair) => { if (repair.type === "lease") { askLease(labRef.current, repair.device); return; } commit(applyFix(labRef.current, repair)); setResult(null); };
+  const fix = (repair) => { if (repair.type === "show") { setPinging(null); setResult(null); setFocus(""); setPart("settings"); pick([repair.device]); window.setTimeout(() => { setFocus(repair.part); window.setTimeout(() => panelRef.current?.querySelector(".nl-fold[open]")?.scrollIntoView({ block: "nearest" }), 60); }, 0); return; } if (repair.type === "lease") { askLease(labRef.current, repair.device); return; } commit(applyFix(labRef.current, repair)); setResult(null); };
 
   /* ---- machines ---- */
   const place = (kind, at) => {
@@ -240,7 +255,38 @@ export default function NetworkTab({ tabId, lab: stored, active = true, isDarkTh
     const ids = selected.map((id) => { const made = duplicateDevice(next, id); next = made.lab; return made.device?.id; }).filter(Boolean);
     if (ids.length) { commit(next); pick(ids); }
   };
-  const start = () => { commit(exampleLab(lab.title)); setPanel(null); fit(false); };
+  const start = (example) => {
+    const before = labRef.current.devices.length;
+    commit({ ...example.make(), title: labRef.current.title });
+    setSelected([]); setCableId(null); setPanel(null); setPinging(null); setSessions({});
+    fit(false);
+    if (before) setResult({ ok: true, text: `“${example.name}” is open. Undo brings your network back.` });
+  };
+  const setItUp = () => {
+    const next = autoSetup(labRef.current);
+    if (!next.changes.length) return;
+    commit(next.lab);
+    setDone(next.changes); setSelected([]); setCableId(null); setPinging(null); setPanel("setup");
+  };
+  const walk = () => {
+    const steps = labTour(labRef.current);
+    if (!steps.length) return;
+    setSelected([]); setCableId(null); setPanel(null); setPinging(null); setCable(null); setPulled(null); setResult(null);
+    fit(false, 120);
+    setTour({ steps, step: steps[0] });
+  };
+  const endTour = () => { flightId.current += 1; setFlight(null); setTour(null); };
+  const showStep = (step) => {
+    setTour((now) => (now ? { ...now, step } : now));
+    flightId.current += 1; setFlight(null);
+    const { play } = step;
+    if (!play) return;
+    const legs = play.lease ? play.lease.messages.map((message, index) => ({ steps: message.steps, label: message.name, tone: index % 2 ? "back" : "go" })) : play.names ? askLegs(play.names) : [{ steps: play.ping.there.steps, label: "Ping" }, { steps: play.ping.back.steps, label: "Answer", tone: "back" }];
+    window.setTimeout(() => fly(legs), 350);
+  };
+  const walkRef = useRef(walk);
+  walkRef.current = walk;
+  useEffect(() => { const onTour = () => { if (active) walkRef.current(); }; window.addEventListener(TOUR_EVENT, onTour); return () => window.removeEventListener(TOUR_EVENT, onTour); }, [active]);
 
   /* ---- pointer ---- */
   const follow = (event, { onMove, onEnd }) => {
@@ -341,7 +387,7 @@ export default function NetworkTab({ tabId, lab: stored, active = true, isDarkTh
         setMoved(null);
         if (spots && !cancelled) { const { current } = labRef; commit({ ...current, devices: current.devices.map((device) => (spots[device.id] ? { ...device, ...spots[device.id] } : device)) }); return; }
         if (cancelled) return;
-        if (pinging) { setPinging((now) => (!now.from || (now.from && now.to) ? { from: id, to: "" } : now.from === id ? now : { ...now, to: id })); return; }
+        if (pinging) { setPinging((now) => (!now.from || (now.from && now.to) ? { ...now, from: id, to: "" } : now.from === id ? now : { ...now, to: id })); return; }
         pick(add ? (selected.includes(id) ? selected.filter((item) => item !== id) : ids) : [id]);
       },
     });
@@ -368,7 +414,7 @@ export default function NetworkTab({ tabId, lab: stored, active = true, isDarkTh
   /* ---- keys ---- */
   const keys = useRef(null);
   keys.current = (event) => {
-    if (!active || event.defaultPrevented) return;
+    if (!active || event.defaultPrevented || tour) return;
     const typing = isTyping(event.target), mod = event.ctrlKey || event.metaKey, key = event.key.toLowerCase();
     const inside = event.target === document.body || stageRef.current.contains(event.target);
     if (!inside || typing || document.querySelector("[role=dialog][aria-modal=true]")) return;
@@ -405,7 +451,7 @@ export default function NetworkTab({ tabId, lab: stored, active = true, isDarkTh
     setCable(null); setPulled(null);
     if (panel === "machine" || panel === "cable") setPanel(null);
     setSelected([]); setCableId(null);
-    setPinging({ from: "", to: "" });
+    setPinging({ from: "", to: "", what: "ping" });
   };
   const openPanel = (name) => { setPanel(shownPanel === name ? null : name); setSelected([]); setCableId(null); };
 
@@ -425,14 +471,14 @@ export default function NetworkTab({ tabId, lab: stored, active = true, isDarkTh
   }, [chosen?.id, shownPanel, shownPart]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div ref={stageRef} className={`nl-root ${isDarkTheme ? "is-dark" : "is-light"}${cable || holding ? " is-cabling" : ""}${pinging ? " is-pinging" : ""}${shownPanel ? " has-panel" : ""}${shownPanel === "machine" && shownPart === "terminal" ? " has-terminal" : ""}`} onPointerMove={holding ? (event) => { const spot = toWorld(event); setPulled((now) => (now?.held ? { ...now, ...spot } : now)); } : undefined}>
+    <div ref={stageRef} className={`nl-root ${isDarkTheme ? "is-dark" : "is-light"}${cable || holding ? " is-cabling" : ""}${pinging ? " is-pinging" : ""}${shownPanel ? " has-panel" : ""}${shownPanel === "machine" && shownPart === "terminal" ? " has-terminal" : ""}${tour ? " is-touring" : ""}`} onPointerMove={holding ? (event) => { const spot = toWorld(event); setPulled((now) => (now?.held ? { ...now, ...spot } : now)); } : undefined}>
       <div className="nl-world-area" onPointerDown={onStageDown} onDoubleClick={(event) => { if (!event.target.closest(".nl-device, .nl-cable-hit")) fit(); }} style={{ backgroundPosition: `${view.x}px ${view.y}px`, backgroundSize: `${24 * view.zoom}px ${24 * view.zoom}px` }}>
         <div className="nl-world" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}>
           <svg className="nl-cables" width="1" height="1" aria-hidden="true">
             {lab.links.map((link) => {
               const line = lines.get(link.id), state = levels.get(link.id) || "good";
               return (
-                <g key={link.id} className={`nl-cable is-${state} is-${link.media}${cableId === link.id ? " is-selected" : ""}`}>
+                <g key={link.id} className={`nl-cable is-${state} is-${link.media}${cableId === link.id ? " is-selected" : ""}${tour && !(tour.step.show.includes(link.a.device) && tour.step.show.includes(link.b.device)) ? " is-dim" : ""}`}>
                   <line className="nl-cable-hit" x1={line.from.x} y1={line.from.y} x2={line.to.x} y2={line.to.y} onPointerDown={(event) => { if (event.button === 0) { event.stopPropagation(); pickCable(link.id); } }} />
                   <line className="nl-cable-line" x1={line.from.x} y1={line.from.y} x2={line.to.x} y2={line.to.y} />
                   {!line.short && <>{[[line.a, link.a], [line.b, link.b]].map(([spot, end]) => <g key={end.device} transform={`translate(${spot.x} ${spot.y})`}><rect x={-(end.port.length * 3.1 + 5)} y="-8" width={end.port.length * 6.2 + 10} height="16" rx="5" /><text textAnchor="middle" y="3.5">{end.port}</text></g>)}</>}
@@ -446,7 +492,7 @@ export default function NetworkTab({ tabId, lab: stored, active = true, isDarkTh
             const state = levels.get(device.id), target = pulled?.over === device.id && !pulled.back;
             return (
               <div key={device.id} data-id={device.id} role="button" tabIndex={0} aria-pressed={selected.includes(device.id)} aria-label={`${kindOf(device).label} ${device.name}${address ? `, ${address}` : ""}`}
-                className={`nl-device is-${device.kind}${selected.includes(device.id) ? " is-selected" : ""}${target ? (pulled.check.ok ? " is-target" : " is-refused") : ""}${result && !result.ok && result.at === device.id ? " is-stop" : ""}${pinging?.from === device.id ? " is-from" : ""}${pinging?.to === device.id ? " is-to" : ""}`}
+                className={`nl-device is-${device.kind}${selected.includes(device.id) ? " is-selected" : ""}${target ? (pulled.check.ok ? " is-target" : " is-refused") : ""}${result && !result.ok && result.at === device.id ? " is-stop" : ""}${pinging?.from === device.id ? " is-from" : ""}${pinging?.to === device.id ? " is-to" : ""}${tour && !tour.step.show.includes(device.id) ? " is-dim" : ""}`}
                 style={{ transform: `translate(${spot.x}px, ${spot.y}px)`, width: W, height: H }} onPointerDown={(event) => onDeviceDown(event, device.id)} onDoubleClick={() => { if (!cable && !pinging) { setPart(kindOf(device).role === "internet" ? "settings" : "terminal"); pick([device.id]); } }}
                 onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); if (cable || holding) finishOrStart(device.id); else pick([device.id]); } }}>
                 <NetIcon name={device.kind} size={26} />
@@ -464,7 +510,7 @@ export default function NetworkTab({ tabId, lab: stored, active = true, isDarkTh
       {pulled?.check && !pulled.check.ok && !pulled.back && <p className="nl-refusal" style={{ left: pulled.x * view.zoom + view.x, top: pulled.y * view.zoom + view.y }}>{pulled.check.reason}</p>}
 
       {!lab.devices.length && (
-        <div className="nl-empty"><h2>Build a network</h2><p>Drag a machine from the left, then pull a cable from its edge to another machine.</p><button type="button" className="nl-btn is-main" onClick={start}>Start with an example</button></div>
+        <div className="nl-empty"><h2>Build a network</h2><p>Drag a machine from the left, then pull a cable from its edge to another machine.</p><h3>Or open an example</h3><ExampleList onOpen={start} /></div>
       )}
 
       <div className="nl-palette" role="toolbar" aria-label="Machines">
@@ -473,10 +519,14 @@ export default function NetworkTab({ tabId, lab: stored, active = true, isDarkTh
         <button type="button" aria-pressed={Boolean(cable)} className={cable ? "is-on" : ""} title="Cable (C)" onClick={() => { setCable(cable ? null : "auto"); setPulled(null); setPinging(null); }}><NetIcon name="cable" size={20} /><span>Cable</span></button>
       </div>
 
-      <div className="nl-bar" role="toolbar" aria-label="Network">
+      {!tour && <div className="nl-bar" role="toolbar" aria-label="Network">
+        {setup.changes.length > 0 && <button type="button" className="is-setup" title="Fill in addresses, routes, DHCP and NAT where they are missing" onClick={setItUp}><NetIcon name="setup" size={16} /><span>Set it up for me</span></button>}
         <button type="button" className={pinging ? "is-on" : ""} aria-pressed={Boolean(pinging)} disabled={!lab.devices.length} title="Send a ping (P)" onClick={togglePing}><NetIcon name="ping" size={16} /><span>Ping</span></button>
         <button type="button" className={shownPanel === "planner" ? "is-on" : ""} aria-pressed={shownPanel === "planner"} title="Subnetting, VLSM and supernetting" onClick={() => openPanel("planner")}><NetIcon name="planner" size={16} /><span>Addresses</span></button>
         <button type="button" className={`${shownPanel === "problems" ? "is-on" : ""}${serious.length ? " has-problems" : ""}`} aria-pressed={shownPanel === "problems"} title="What is wrong or not set up yet" onClick={() => openPanel("problems")}><NetIcon name="problems" size={16} /><span>Problems</span>{problems.length > 0 && <b>{problems.length}</b>}</button>
+        <hr />
+        <button type="button" className="is-icon" aria-label="Walk me through it" title="Walk me through it" disabled={!lab.devices.length} onClick={walk}><NetIcon name="walk" size={17} /></button>
+        <button type="button" className={`is-icon${shownPanel === "examples" ? " is-on" : ""}`} aria-label="Examples" aria-pressed={shownPanel === "examples"} title="Examples" onClick={() => openPanel("examples")}><NetIcon name="examples" size={16} /></button>
         <hr />
         <button type="button" className="is-icon" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!past.length} onClick={undo}><NetIcon name="undo" size={16} /></button>
         <button type="button" className="is-icon" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!future.length} onClick={redo}><NetIcon name="redo" size={16} /></button>
@@ -485,36 +535,40 @@ export default function NetworkTab({ tabId, lab: stored, active = true, isDarkTh
         <button type="button" className="nl-zoom" title="Back to 100% (0)" onClick={() => zoomTo(1)}>{Math.round(view.zoom * 100)}%</button>
         <button type="button" className="is-icon" aria-label="Zoom in" title="Zoom in (+)" onClick={() => zoomTo(view.zoom * 1.2)}>+</button>
         <button type="button" className="is-icon" aria-label="Show everything" title="Show everything (Shift+1)" onClick={() => fit()}><NetIcon name="fit" size={16} /></button>
-      </div>
+      </div>}
+      {tour && <NetworkTour steps={tour.steps} onStep={showStep} onClose={endTour} />}
 
       <div className="nl-under">
         {cable && <div className="nl-strip"><span>{holding ? `Now click the machine to connect ${deviceById(lab, holding)?.name} to.` : "Click two machines, or drag from one to the other."}</span><Choice label="Kind of cable" value={cable} options={[["auto", "Auto", "The cable that fits"], ["copper", "Copper"], ["fibre", "Fibre"]]} onChange={setCable} /><button type="button" className="nl-btn" onClick={() => { setCable(null); setPulled(null); }}>Done</button></div>}
         {pinging && (
           <form className="nl-strip" onSubmit={(event) => { event.preventDefault(); sendPing(); }}>
-            <label>From<select value={pinging.from} onChange={(event) => { setPinging({ ...pinging, from: event.target.value }); setResult(null); }}><option value="">click a machine</option>{lab.devices.filter((device) => kindOf(device).role !== "switch").map((device) => <option key={device.id} value={device.id}>{device.name}</option>)}</select></label>
-            <label>to<input list={`nl-targets-${tabId}`} placeholder="machine or address" spellCheck={false} value={deviceById(lab, pinging.to)?.name ?? pinging.to} onChange={(event) => { setPinging({ ...pinging, to: event.target.value }); setResult(null); }} /></label>
+            <select className="nl-what" aria-label="What to send" value={pinging.what || "ping"} onChange={(event) => { setPinging({ ...pinging, what: event.target.value }); setResult(null); }}><option value="ping">Ping</option><option value="web">Web page</option></select>
+            <label>from<select value={pinging.from} onChange={(event) => { setPinging({ ...pinging, from: event.target.value }); setResult(null); }}><option value="">click a machine</option>{lab.devices.filter((device) => kindOf(device).role !== "switch").map((device) => <option key={device.id} value={device.id}>{device.name}</option>)}</select></label>
+            <label>to<input list={`nl-targets-${tabId}`} placeholder="machine, address or name" spellCheck={false} value={deviceById(lab, pinging.to)?.name ?? pinging.to} onChange={(event) => { setPinging({ ...pinging, to: event.target.value }); setResult(null); }} /></label>
             <datalist id={`nl-targets-${tabId}`}>{lab.devices.filter((device) => mainAddress(device)).map((device) => <option key={device.id} value={device.name}>{mainAddress(device)}</option>)}</datalist>
             <button type="submit" className="nl-btn is-main">Send</button>
             <button type="button" className="nl-icon-btn" aria-label="Close" onClick={togglePing}><NetIcon name="close" size={14} /></button>
           </form>
         )}
-        {result && <div className={`nl-result ${result.ok ? "is-ok" : "is-bad"}`} role="status"><p>{result.text}{result.hops > 1 ? <small> {result.hops} steps on the way.</small> : null}</p>{result.fix && <button type="button" className="nl-btn is-main" onClick={() => fix(result.fix)}>{result.fix.label}</button>}<button type="button" className="nl-icon-btn" aria-label="Close" onClick={() => setResult(null)}><NetIcon name="close" size={14} /></button></div>}
+        {result && <div className={`nl-result ${result.ok ? "is-ok" : "is-bad"}`} role="status"><p>{result.text}{result.hops > 1 ? <small> {result.hops} steps on the way.</small> : null}{result.notes?.length ? <small> {result.notes.join(" ")}</small> : null}</p>{result.fix && <button type="button" className="nl-btn is-main" onClick={() => fix(result.fix)}>{result.fix.label}</button>}<button type="button" className="nl-icon-btn" aria-label="Close" onClick={() => setResult(null)}><NetIcon name="close" size={14} /></button></div>}
       </div>
 
       {shownPanel && (
-        <aside ref={panelRef} className={`nl-panel${shownPanel === "machine" && shownPart === "terminal" ? " is-terminal" : ""}`} aria-label={shownPanel === "machine" ? chosen.name : shownPanel === "cable" ? "Cable" : shownPanel === "planner" ? "Addresses" : "Problems"}>
+        <aside ref={panelRef} className={`nl-panel${shownPanel === "machine" && shownPart === "terminal" ? " is-terminal" : ""}`} aria-label={shownPanel === "machine" ? chosen.name : shownPanel === "cable" ? "Cable" : { planner: "Addresses", problems: "Problems", examples: "Examples", setup: "Set up" }[shownPanel]}>
           <header>
-            <h2>{shownPanel === "machine" ? <><NetIcon name={chosen.kind} />{chosen.name}</> : shownPanel === "cable" ? <><NetIcon name="cable" />Cable</> : shownPanel === "planner" ? <><NetIcon name="planner" />Addresses</> : <><NetIcon name="problems" />Problems</>}</h2>
+            <h2>{shownPanel === "machine" ? <><NetIcon name={chosen.kind} />{chosen.name}</> : shownPanel === "cable" ? <><NetIcon name="cable" />Cable</> : shownPanel === "planner" ? <><NetIcon name="planner" />Addresses</> : shownPanel === "examples" ? <><NetIcon name="examples" />Examples</> : shownPanel === "setup" ? <><NetIcon name="setup" />Set up for you</> : <><NetIcon name="problems" />Problems</>}</h2>
             {shownPanel === "machine" && <><button type="button" className="nl-icon-btn" aria-label="Duplicate" title="Duplicate (Ctrl+D)" onClick={duplicate}><NetIcon name="copy" size={15} /></button><button type="button" className="nl-icon-btn" aria-label="Delete" title="Delete (Del)" onClick={remove}><NetIcon name="trash" size={15} /></button></>}
             <button type="button" className="nl-icon-btn" aria-label="Close" title="Close (Esc)" onClick={() => { setPanel(null); }}><NetIcon name="close" size={15} /></button>
           </header>
           {views.length > 1 && shownPanel === "machine" && <Choice label="How to set it up" value={shownPart} options={views} onChange={setPart} />}
           <div className="nl-panel-body">
-            {shownPanel === "machine" && shownPart === "settings" && <><DeviceProblems problems={problems.filter((problem) => problem.device === chosen.id)} onFix={fix} /><NetworkSettings key={chosen.id} lab={lab} device={chosen} commit={commit} onLease={askLease} /></>}
-            {shownPanel === "machine" && shownPart === "terminal" && <NetworkTerminal lab={lab} device={chosen} session={session} onSession={(next) => setSessions((all) => ({ ...all, [chosen.id]: next }))} onRun={(done) => { commit(done.lab); if (done.ping) showPing(done.ping, chosen.id); if (done.dhcp) showLease(done.dhcp, chosen.id); }} />}
+            {shownPanel === "machine" && shownPart === "settings" && <><DeviceProblems problems={problems.filter((problem) => problem.device === chosen.id)} onFix={fix} /><NetworkSettings key={chosen.id} lab={lab} device={chosen} commit={commit} onLease={askLease} focus={focus} /></>}
+            {shownPanel === "machine" && shownPart === "terminal" && <NetworkTerminal lab={lab} device={chosen} session={session} onSession={(next) => setSessions((all) => ({ ...all, [chosen.id]: next }))} onRun={(done) => { commit(done.lab); if (done.ping) showPing(done.ping, chosen.id, done.names); else if (done.names) showNames(done.names, chosen.id); if (done.dhcp) showLease(done.dhcp, chosen.id); }} />}
             {shownPanel === "machine" && shownPart === "config" && <ConfigText key={chosen.id} lab={lab} device={chosen} commit={commit} showToast={showToast} />}
             {shownPanel === "cable" && <CableSettings key={chosenCable.id} lab={lab} link={chosenCable} problems={problems.filter((problem) => problem.link === chosenCable.id)} commit={commit} onFix={fix} onRemove={remove} />}
             {shownPanel === "planner" && <AddressPlanner lab={lab} onApply={(next) => { commit(next); setResult({ ok: true, text: "Done. Undo brings the old settings back." }); }} />}
+            {shownPanel === "examples" && <><p className="nl-hint">An example takes the place of what is here. Undo brings it back.</p><ExampleList onOpen={start} /></>}
+            {shownPanel === "setup" && <><p>{serious.length ? "What was missing is filled in, but something is still wrong: see Problems." : "What was missing is filled in, and no problems are left."} Undo takes it all back.</p><ul className="nl-changes nl-done">{done.map((text) => <li key={text}>{text}</li>)}</ul></>}
             {shownPanel === "problems" && (problems.length ? <><ProblemList problems={serious} onFix={fix} onShow={showProblem} />{problems.length > serious.length && <><h3 className="nl-later">Not set up yet</h3><ProblemList problems={problems.filter((problem) => problem.level === "setup")} onFix={fix} onShow={showProblem} /></>}</> : <p className="nl-good">{lab.devices.length ? "Nothing is wrong." : "No machines yet."}</p>)}
           </div>
         </aside>
@@ -524,6 +578,7 @@ export default function NetworkTab({ tabId, lab: stored, active = true, isDarkTh
   );
 }
 
+const ExampleList = ({ onOpen }) => <ul className="nl-examples">{EXAMPLES.map((example) => <li key={example.id}><button type="button" onClick={() => onOpen(example)}><strong>{example.name}</strong><small>{example.about}</small></button></li>)}</ul>;
 const DeviceProblems = ({ problems, onFix }) => (problems.length ? <ProblemList problems={problems} onFix={onFix} /> : null);
 
 /** The whole configuration as text, to copy or to replace by pasting one. */

@@ -28,3 +28,7 @@ export function Toggle({ on, onChange, label, small }) {
   return <button type="button" role="switch" aria-checked={on} aria-label={label} title={label} className={`nl-toggle${small ? " is-small" : ""}`} onClick={() => onChange(!on)}><i /></button>;
 }
 export const Section = ({ title, children, action }) => <section className="nl-section"><header><h3>{title}</h3>{action}</header>{children}</section>;
+/** A part of the form that stays closed until it is needed; `note` says in a word or two what is in it. */
+export function Fold({ title, note, open = false, children }) {
+  return <details className="nl-section nl-fold" open={open || undefined}><summary><h3>{title}</h3><small>{note}</small></summary><div>{children}</div></details>;
+}

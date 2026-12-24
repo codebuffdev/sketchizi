@@ -43,7 +43,7 @@ export function defaultConfig(kind) {
   const { role, ports } = KINDS[kind];
   if (role === "host") return { ports: Object.fromEntries(ports.map(({ name }) => [name, { mode: "static", ip: "", prefix: 24 }])), gateway: "", dns: "", ...(kind === "server" ? { services: ["web"], dhcp: { excluded: [], pools: [] } } : {}) };
   if (role === "switch") return { vlans: { 1: "default" }, ports: Object.fromEntries(ports.map(({ name }) => [name, { up: true, mode: "access", vlan: 1, native: 1, allowed: "all" }])) };
-  if (role === "internet") return { answerPrivate: true, ports: Object.fromEntries(ports.map(({ name }, index) => [name, { up: true, ip: `203.0.113.${index * 4 + 1}`, prefix: 30 }])) };
+  if (role === "internet") return { answerPrivate: false, ports: Object.fromEntries(ports.map(({ name }, index) => [name, { up: true, ip: `203.0.113.${index * 4 + 1}`, prefix: 30 }])) };
   return { ports: Object.fromEntries(ports.map(({ name }) => [name, { up: false, ip: "", prefix: 24 }])), subs: {}, routes: [], dhcp: { excluded: [], pools: [] } };
 }
 

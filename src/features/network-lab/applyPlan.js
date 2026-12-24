@@ -1,8 +1,10 @@
 // Puts planned networks on router ports: the port gets the first address, everyone on that cable or switch moves along,
 // and routes, gateways and address pools that named the old addresses follow.
 import { joinExactly } from "./addressPlanner.js";
-import { cidr, describeNetwork, formatIp, networkOf, overlaps, parseIp } from "./ipv4.js";
+import { cidr, describeNetwork, formatIp, networkOf, overlaps, parseIp, parsePrefix } from "./ipv4.js";
 import { deviceById, longPort, patchConfig, patchPort, roleOf, routerPorts } from "./networkModel.js";
+import { interfacesOf } from "./networkLinks.js";
+import { areaOf } from "./networkOspf.js";
 import { reach, requestLease } from "./networkSim.js";
 
 /** The places a network can go: every router port that is in use. */
@@ -48,13 +50,29 @@ export function applyPlan(start, choices) {
   }
   // Only now are all new addresses known.
   const follow = (ip) => moved.get(ip) || ip;
+  /** An address, or a whole network, with its wildcard: in access lists and OSPF. */
+  const followPlace = (ip, wild) => { const now = networks.get(`${ip}/${parsePrefix(formatIp(2 ** 32 - 1 - parseIp(wild)))}`); return now ? { ip: now.network, wild: now.wildcard } : wild === "0.0.0.0" ? { ip: follow(ip), wild } : { ip, wild }; };
   for (const device of lab.devices) {
     const { config } = device, role = roleOf(device);
     if (role === "host" && !taken.has(`${device.id} ${Object.keys(config.ports)[0]}`) && moved.has(config.gateway)) lab = patchConfig(lab, device.id, { gateway: follow(config.gateway) });
+    if (role === "host") { const names = config.names?.map((entry) => ({ ...entry, ip: follow(entry.ip) })); if (moved.has(config.dns) || (names && JSON.stringify(names) !== JSON.stringify(config.names))) lab = patchConfig(lab, device.id, { dns: follow(config.dns), ...(names ? { names } : {}) }); }
     if (role === "router") {
       for (const [name, port] of routerPorts(config)) if (port.helper) lab = patchPort(lab, device.id, name, { helper: follow(port.helper) });
       const routes = config.routes.map((route) => { const now = networks.get(`${route.net}/${route.prefix}`); return { ...route, via: follow(route.via), ...(now ? { net: now.network, prefix: now.prefix } : {}) }; });
       if (JSON.stringify(routes) !== JSON.stringify(config.routes)) { lab = patchConfig(lab, device.id, { routes }); changes.push(`${device.name}: routes follow the new addresses`); }
+      const services = {
+        ...(config.acls ? { acls: config.acls.map((list) => ({ ...list, rules: list.rules.map((rule) => ({ ...rule, ...(rule.from ? { from: followPlace(rule.from.ip, rule.from.wild) } : {}), ...(rule.to ? { to: followPlace(rule.to.ip, rule.to.wild) } : {}) })) })) } : {}),
+        ...(config.ospf ? { ospf: { ...config.ospf, networks: config.ospf.networks.map((line) => { const { ip: net, wild } = followPlace(line.net, line.wild); return { ...line, net, wild }; }) } } : {}),
+        ...(config.nat ? { nat: { ...config.nat, statics: (config.nat.statics || []).map((entry) => ({ ...entry, inside: follow(entry.inside) })) } } : {}),
+        ...(config.hosts ? { hosts: config.hosts.map((entry) => ({ ...entry, ip: follow(entry.ip) })) } : {}), ...(config.nameServer ? { nameServer: follow(config.nameServer) } : {}),
+      };
+      if (Object.keys(services).some((key) => JSON.stringify(services[key]) !== JSON.stringify(config[key]))) { lab = patchConfig(lab, device.id, services); changes.push(`${device.name}: rules, OSPF and NAT follow too`); }
+      if (config.ospf) {
+        // A wide line may have covered the old network, but not the new one.
+        const before = deviceById(start, device.id), now = deviceById(lab, device.id);
+        const lines = interfacesOf(now).flatMap((item) => { const was = interfacesOf(before).find((other) => other.name === item.name), area = was?.ip ? areaOf(before, was) : null; return item.ip && area !== null && areaOf(now, item) === null ? [{ net: formatIp(networkOf(item.ip, item.prefix)), wild: describeNetwork(item.ip, item.prefix).wildcard, area }] : []; });
+        if (lines.length) lab = patchConfig(lab, device.id, { ospf: { ...now.config.ospf, networks: [...now.config.ospf.networks, ...lines] } });
+      }
     }
     if (config.dhcp?.pools.length) {
       let { excluded } = config.dhcp;
@@ -67,7 +85,7 @@ export function applyPlan(start, choices) {
         const kept = excluded.reduce((sum, [a, b]) => sum + (overlaps(a, 32, now.network, now.prefix) ? parseIp(b) - parseIp(a) + 1 : 0), 0);
         if (kept >= now.hosts) excluded = [...excluded.filter(([a]) => !overlaps(a, 32, now.network, now.prefix)), [now.first, now.first]];
         changes.push(`${device.name}: pool ${pool.name} hands out ${now.cidr}`);
-        return { ...pool, net: now.network, prefix: now.prefix, gateway: follow(pool.gateway) };
+        return { ...pool, net: now.network, prefix: now.prefix, gateway: follow(pool.gateway), dns: follow(pool.dns) };
       });
       lab = patchConfig(lab, device.id, { dhcp: { excluded, pools } });
     }

@@ -1,92 +1,31 @@
 // What a network does with a packet, worked out from the settings alone. Pure: nothing here changes the lab, except that
 // `requestLease` returns a new one with the address a machine was given.
 import { cidr, contains, describeNetwork, formatIp, isPrivate, networkOf, overlaps, parseIp, sameNetwork } from "./ipv4.js";
+import { gatewayOf, interfacesOf, isPortLive, isPortOn, isUp, mainAddress, reach } from "./networkLinks.js";
 import { deviceById, linkAt, longPort, otherEnd, patchPort, portsOf, roleOf } from "./networkModel.js";
+import { natOf, outsideIp, ownsForNat, portsToInternet, sideOf, swapIn, swapOut, whyNotSwapped } from "./networkNat.js";
+import { ospfRoutes, ospfView } from "./networkOspf.js";
+import { checkList, hiddenLines, linesOf, listOf, ruleText } from "./networkRules.js";
+
+export { gatewayOf, interfacesOf, isPortLive, isPortOn, isUp, mainAddress, reach };
 
 const MAX_HOPS = 32;
 const portName = (device, name) => (roleOf(device) === "router" ? longPort(name).replace("GigabitEthernet", "Gi") : name);
 const at = (device, name) => `${device.name} ${portName(device, name)}`;
 
-/** The address in use on a port: typed in, or the one DHCP gave. */
-const addressOn = (port) => (port.mode === "dhcp" ? port.lease || {} : port);
-
-/** Every port that can have an address: `{ name, port (the socket), tag (VLAN of its frames or null), ip, prefix, on, helper }`. */
-export function interfacesOf(device) {
-  const role = roleOf(device), { config } = device;
-  if (role === "switch") return [];
-  const own = Object.entries(config.ports).map(([name, port]) => {
-    const { ip = "", prefix = 24 } = addressOn(port);
-    return { name, port: name, tag: null, ip, prefix, on: role === "host" || port.up !== false, helper: port.helper || "" };
-  });
-  const subs = Object.entries(config.subs || {}).map(([name, sub]) => ({
-    name, port: name.split(".")[0], tag: sub.native ? null : sub.vlan ?? undefined, vlan: sub.vlan, ip: sub.ip || "", prefix: sub.prefix || 24,
-    on: sub.up !== false && config.ports[name.split(".")[0]]?.up !== false, helper: sub.helper || "", native: Boolean(sub.native),
-  }));
-  return [...own, ...subs];
-}
-export const isPortOn = (device, port) => roleOf(device) === "host" || device.config.ports[port]?.up !== false;
-/** A port works when it is on, has a cable, and the port at the other end is on too. */
-export function isPortLive(lab, device, port) {
-  const link = linkAt(lab, device.id, port);
-  if (!link || !isPortOn(device, port)) return false;
-  const far = otherEnd(link, device.id);
-  return isPortOn(deviceById(lab, far.device), far.port);
-}
-export const isUp = (lab, device, item) => item.on && isPortLive(lab, device, item.port);
-/** The address people mean by "this machine". */
-export const mainAddress = (device) => interfacesOf(device).find((item) => item.ip)?.ip || "";
-export const gatewayOf = (device) => { const leased = Object.values(device.config.ports).find((port) => port.mode === "dhcp"); return (leased ? leased.lease?.gateway : device.config.gateway) || ""; };
-
-/* ------------------------------------------------------------------ switches */
-const allows = (port, vlan) => port.allowed === "all" || port.allowed === undefined || port.allowed.includes(vlan) || vlan === (port.native || 1);
-/** The VLAN a frame belongs to once it is inside the switch, or null when the port drops it. */
-const vlanIn = (port, tag) => (port.mode === "trunk" ? (tag === null ? port.native || 1 : allows(port, tag) ? tag : null) : tag === null || tag === port.vlan ? port.vlan : null);
-/** The tag it leaves with; undefined when it does not go out there. */
-const tagOut = (port, vlan) => (port.mode === "trunk" ? (vlan === (port.native || 1) ? null : allows(port, vlan) ? vlan : undefined) : port.vlan === vlan ? null : undefined);
-
-/**
- * Where a broadcast from a port gets to: `[{ device, item, steps }]`, nearest first. Switches pass it on inside one VLAN; a
- * router or a machine keeps it. Rings are safe: each switch passes a frame on once, as spanning tree makes sure of.
- */
-export function reach(lab, device, port, tag = null) {
-  const found = [], seen = new Set();
-  if (!isPortLive(lab, device, port)) return found;
-  let queue = [{ device, port, tag, steps: [] }];
-  while (queue.length) {
-    const next = [];
-    for (const { device: from, port: out, tag: outTag, steps } of queue) {
-      const link = linkAt(lab, from.id, out);
-      const far = otherEnd(link, from.id), to = deviceById(lab, far.device);
-      const path = [...steps, { link: link.id, from: from.id, to: to.id }];
-      if (roleOf(to) !== "switch") {
-        const item = interfacesOf(to).filter((entry) => entry.port === far.port && entry.on && entry.tag === outTag);
-        // A VLAN port marked native takes the untagged frames instead of the socket itself.
-        const taker = item.find((entry) => entry.native) || item[0];
-        if (taker && !(to.id === device.id)) found.push({ device: to, item: taker, steps: path });
-        continue;
-      }
-      const vlan = vlanIn(to.config.ports[far.port], outTag);
-      if (vlan === null || !(vlan in to.config.vlans) || seen.has(`${to.id} ${vlan}`)) continue;
-      seen.add(`${to.id} ${vlan}`);
-      for (const { name } of portsOf(to)) {
-        if (name === far.port || !isPortLive(lab, to, name)) continue;
-        const leaving = tagOut(to.config.ports[name], vlan);
-        if (leaving !== undefined) next.push({ device: to, port: name, tag: leaving, steps: path });
-      }
-    }
-    queue = next;
-  }
-  return found;
-}
-
 /* ------------------------------------------------------------------ routing */
-/** The routes in use: `{ type: "C"|"S"|"G", net, prefix, port, via, distance }`. */
+/** The routes in use: `{ type: "C"|"S"|"O"|"G", net, prefix, port, via, distance }`. */
 export function routesOf(lab, device) {
   const items = interfacesOf(device).filter((item) => item.ip && isUp(lab, device, item));
   const connected = items.map((item) => ({ type: "C", net: formatIp(networkOf(item.ip, item.prefix)), prefix: item.prefix, port: item.name, via: "", distance: 0 }));
   const gateway = roleOf(device) === "host" ? gatewayOf(device) : "";
   if (gateway) return [...connected, ...connected.filter((route) => contains(route.net, route.prefix, gateway)).slice(0, 1).map((route) => ({ type: "G", net: "0.0.0.0", prefix: 0, port: route.port, via: gateway, distance: 1 }))];
-  const routes = [...connected];
+  const learned = device.config.ospf ? ospfRoutes(lab, device, (other) => withStatic(other, interfacesOf(other).filter((item) => item.ip && isUp(lab, other, item))).filter((route) => route.type === "S")) : [];
+  return bestOnly(withStatic(device, items, learned));
+}
+/** Adds the typed-in routes to those that are known already. */
+function withStatic(device, items, learned = []) {
+  const routes = [...items.map((item) => ({ type: "C", net: formatIp(networkOf(item.ip, item.prefix)), prefix: item.prefix, port: item.name, via: "", distance: 0 })), ...learned];
   let left = (device.config.routes || []).map((route) => ({ type: "S", ...route, distance: route.distance || 1 }));
   // A route counts only when its next router can be reached through a route that counts already; the one for everything else is no such proof.
   for (let changed = true; changed && left.length;) {
@@ -95,12 +34,12 @@ export function routesOf(lab, device) {
       const direct = items.find((item) => item.name === route.via);
       const over = direct ? { port: direct.name } : parseIp(route.via) !== null ? lookup(routes.filter((known) => known.prefix > 0), route.via) : null;
       if (!over) return true;
-      routes.push({ ...route, via: direct ? "" : route.via, port: over.port, through: direct || over.type === "C" ? "" : over.via });
+      routes.push({ ...route, via: direct ? "" : route.via, port: over.port, through: direct || over.type === "C" ? "" : over.through || over.via });
       changed = true;
       return false;
     });
   }
-  return bestOnly(routes);
+  return routes;
 }
 /** Of several routes to the same network only the one with the smallest distance is used. */
 const bestOnly = (routes) => routes.filter((route) => !routes.some((other) => other.net === route.net && other.prefix === route.prefix && other.distance < route.distance));
@@ -145,56 +84,92 @@ function deadRoute(lab, device, target) {
   return { reason: `${device.name} has a route to ${route.net}/${route.prefix}, but cannot use it: ${why.reason.replace(/ A router’s ports are off until.*$/, "")}`, fix: why.fix };
 }
 
+/** What an access list on a port says about a packet: null when it may pass, else `{ reason, fix }`. */
+function stoppedAt(device, name, way, packet) {
+  const settings = name.includes(".") ? device.config.subs[name] : device.config.ports[name], listName = settings?.[way === "in" ? "aclIn" : "aclOut"];
+  const { ok, rule } = checkList(device, listName, packet);
+  if (ok) return null;
+  const where = `list ${listName} at ${portName(device, name)}, ${way === "in" ? "coming in" : "going out"}`;
+  return { reason: rule ? `${device.name} blocks this: “${ruleText(rule)}” (${where}).` : `${device.name} blocks this: no line of the ${where}, allows it, and the rest is always blocked.`, fix: { type: "show", part: "rules", device: device.id, label: "Show the rules" } };
+}
+
 /**
- * Sends one packet from a machine. `{ ok, steps, hops, at, reason, fix, notes, source, entered }`: `hops` are the routers it passed,
- * `at` the machine where it ended, and `entered` how it got in there (for the Internet's way back).
+ * Sends one packet from a machine. `{ ok, steps, hops, at, reason, fix, notes, source, entered, packet, passed }`: `hops` are the routers it
+ * passed, `at` the machine where it ended, `entered` how it got in there (for the Internet's way back), `source` the address it carries in the
+ * end. `table` collects what NAT swapped, so that the answer finds its way back.
  */
-export function send(lab, fromId, target, { source = "", back = null } = {}) {
-  const steps = [], hops = [], notes = [];
-  let device = deviceById(lab, fromId), from = source, entered = null;
-  const stop = (reason, fix) => ({ ok: false, steps, hops, notes, at: device.id, reason, fix, source: from, entered });
+export function send(lab, fromId, target, { source = "", back = null, proto = "icmp", port = 0, sport = proto === "icmp" ? 0 : 50000, table = [] } = {}) {
+  const steps = [], hops = [], notes = [], passed = [];
+  let packet = { proto, src: source, dst: target, sport, dport: port, reply: Boolean(back), ...(proto === "icmp" ? { icmp: back ? "echo-reply" : "echo" } : {}) };
+  let device = deviceById(lab, fromId), entered = null;
+  const end = (more) => ({ steps, hops, notes, passed, at: device.id, source: packet.src, packet, entered, ...more });
+  const stop = (reason, fix) => end({ ok: false, reason, fix });
   for (let count = 0; count < MAX_HOPS; count += 1) {
     const role = roleOf(device);
     const items = interfacesOf(device);
-    const own = items.find((item) => item.ip === target);
+    if (count && role === "router") {
+      const blocked = stoppedAt(device, entered.port, "in", packet);
+      if (blocked) return stop(blocked.reason, blocked.fix);
+      if (sideOf(device, entered.port) === "outside") {
+        const swapped = swapIn(device, packet, table);
+        if (swapped !== packet) notes.push(`${device.name} swapped ${packet.dst} back for ${swapped.dst}${swapped.dport !== packet.dport ? `, port ${swapped.dport}` : ""} (NAT).`);
+        packet = swapped;
+      }
+    }
+    const { dst } = packet;
+    const own = items.find((item) => item.ip === dst);
     if (own) {
-      if (!own.on) return stop(off(device, own.port, `${target} is on ${device.name}, but `).reason, off(device, own.port).fix);
-      return { ok: true, steps, hops, notes, at: device.id, source: from || target, entered };
+      if (!own.on) return stop(off(device, own.port, `${dst} is on ${device.name}, but `).reason, off(device, own.port).fix);
+      packet = { ...packet, src: packet.src || dst };
+      return end({ ok: true });
     }
     const routes = routesOf(lab, device);
-    let route = lookup(routes, target);
-    let nextHop = route ? route.through || route.via || target : "";
+    let route = lookup(routes, dst);
+    let nextHop = route ? route.through || route.via || dst : "";
     if (role === "internet" && !route) {
-      if (back) { route = { port: back.port }; nextHop = back.ip; } // an answer goes back the way the question came
-      else if (isPrivate(target)) {
+      if (back?.port && !hops.length) { route = { port: back.port }; nextHop = back.ip; } // an answer goes back the way the question came
+      else if (isPrivate(dst)) {
         // It usually ends up here because a router on the way lost its own route and used the one for everything else.
-        const cause = hops.map((hop) => deviceById(lab, hop.device)).filter((hop) => roleOf(hop) === "router").map((hop) => deadRoute(lab, hop, target)).find(Boolean);
-        return cause ? stop(`${cause.reason} The packet went to the Internet instead.`, cause.fix) : stop(`${target} is a private address. The Internet does not carry those, so it cannot find it.`);
+        const cause = hops.map((hop) => deviceById(lab, hop.device)).filter((hop) => roleOf(hop) === "router").map((hop) => deadRoute(lab, hop, dst)).find(Boolean);
+        return cause ? stop(`${cause.reason} The packet went to the Internet instead.`, cause.fix) : stop(`${dst} is a private address. The Internet does not carry those, so it cannot find it.`);
       }
-      else return { ok: true, steps, hops, notes, at: device.id, source: from, entered };
+      else return end({ ok: true });
     }
     if (!route) {
       const items2 = items.filter((item) => item.ip);
       if (!items2.length) return stop(`${device.name} has no IP address yet.`);
       const live = items2.find((item) => isUp(lab, device, item));
-      if (!live) { const why = whyNoAnswer(lab, device, items2[0], target); return stop(why.reason, why.fix); }
+      if (!live) { const why = whyNoAnswer(lab, device, items2[0], dst); return stop(why.reason, why.fix); }
       if (role === "host") {
         const gateway = gatewayOf(device);
-        return stop(gateway ? `${device.name}’s gateway ${gateway} is not in its own network ${cidr(networkOf(live.ip, live.prefix), live.prefix)}, so it cannot be reached.` : `${target} is outside ${device.name}’s network, and ${device.name} has no gateway to send it to.`);
+        return stop(gateway ? `${device.name}’s gateway ${gateway} is not in its own network ${cidr(networkOf(live.ip, live.prefix), live.prefix)}, so it cannot be reached.` : `${dst} is outside ${device.name}’s network, and ${device.name} has no gateway to send it to.`);
       }
-      const dead = deadRoute(lab, device, target);
+      const dead = deadRoute(lab, device, dst);
       if (dead) return stop(dead.reason, dead.fix);
-      return stop(`${device.name} has no route to ${target}.`);
+      return stop(`${device.name} has no route to ${dst}.`);
     }
     const item = items.find((entry) => entry.name === route.port);
     if (route.type === "C" && route.prefix < 31) {
       const network = describeNetwork(route.net, route.prefix);
-      if (target === network.network) return stop(`${target} is the name of the network ${network.cidr}, not a machine.`);
-      if (target === network.broadcast) return stop(`${target} is the broadcast address of ${network.cidr}, not one machine.`);
+      if (dst === network.network) return stop(`${dst} is the name of the network ${network.cidr}, not a machine.`);
+      if (dst === network.broadcast) return stop(`${dst} is the broadcast address of ${network.cidr}, not one machine.`);
     }
-    from ||= item.ip;
+    packet = { ...packet, src: packet.src || item.ip };
+    if (count && role === "router") {
+      passed.push({ device: device.id, in: entered.port, out: item.name });
+      if (sideOf(device, entered.port) === "inside" && sideOf(device, item.name) === "outside") {
+        const swapped = swapOut(device, packet, item.name, table);
+        if (swapped.error) return stop(swapped.error);
+        if (swapped.packet !== packet) notes.push(`${device.name} swapped ${packet.src} for ${swapped.packet.src} (NAT).`);
+        packet = swapped.packet;
+      }
+      const blocked = stoppedAt(device, item.name, "out", packet);
+      if (blocked) return stop(blocked.reason, blocked.fix);
+    }
     const domain = reach(lab, device, item.port, item.tag);
     let next = domain.find((entry) => entry.item.ip === nextHop);
+    // A router also answers for the public addresses its NAT hands out.
+    if (!next) next = domain.find((entry) => roleOf(entry.device) === "router" && sideOf(entry.device, entry.item.name) === "outside" && ownsForNat(entry.device, nextHop));
     if (!next) {
       // Proxy ARP: a router answers for an address it has a route to, somewhere else than here.
       next = domain.find((entry) => roleOf(entry.device) === "router" && entry.item.ip && (() => { const known = lookup(routesOf(lab, entry.device), nextHop); return known && known.port !== entry.item.name; })());
@@ -202,34 +177,48 @@ export function send(lab, fromId, target, { source = "", back = null } = {}) {
     }
     if (!next) {
       const why = whyNoAnswer(lab, device, item, nextHop);
-      const lead = route.type === "G" ? `${device.name}’s gateway ${nextHop} does not answer. ` : route.type === "S" ? `${device.name} sends this to the next router ${nextHop}, which does not answer. ` : "";
+      const lead = route.type === "G" ? `${device.name}’s gateway ${nextHop} does not answer. ` : route.type === "S" || route.type === "O" ? `${device.name} sends this to the next router ${nextHop}, which does not answer. ` : "";
       return stop(lead + why.reason, why.fix);
     }
     steps.push(...next.steps);
     entered = { port: next.item.name, ip: item.ip };
     device = next.device;
-    if (device.config.ports && roleOf(device) === "host" && !interfacesOf(device).some((entry) => entry.ip === target)) return stop(`${device.name} got this packet, but it is not a router and does not pass packets on.`);
+    if (device.config.ports && roleOf(device) === "host" && !interfacesOf(device).some((entry) => entry.ip === dst)) return stop(`${device.name} got this packet, but it is not a router and does not pass packets on.`);
     if (roleOf(device) !== "host") hops.push({ device: device.id, ip: next.item.ip });
   }
   const names = [...new Set(hops.slice(-6).map((hop) => deviceById(lab, hop.device).name))];
   return stop(`The packet goes round in circles between ${names.join(" and ")}: their routes point at each other.`);
 }
 
-/** A ping: there and back. `{ ok, there, back, reason, fix, target }`; the answer can fail although the question arrived. */
-export function ping(lab, fromId, target) {
+/**
+ * A question and its answer: `{ ok, there, back, reason, fix, target }`; the answer can fail although the question arrived.
+ * `proto` "icmp" is a ping; "tcp" and "udp" go to `port`.
+ */
+export function exchange(lab, fromId, target, { proto = "icmp", port = 0, table = [] } = {}) {
   const start = deviceById(lab, fromId);
   if (parseIp(target) === null) return { ok: false, reason: `“${target}” is not an IP address.`, target };
   if (roleOf(start) === "switch") return { ok: false, reason: `${start.name} only passes frames on; it has no address of its own to ping from.`, target };
-  if (Math.floor(parseIp(target) / 2 ** 24) === 127) return { ok: true, there: { steps: [], hops: [], notes: [] }, back: { steps: [], hops: [], notes: [] }, target };
-  const there = send(lab, fromId, target);
+  if (Math.floor(parseIp(target) / 2 ** 24) === 127) return { ok: true, there: { steps: [], hops: [], notes: [], at: fromId, packet: { dport: port } }, back: { steps: [], hops: [], notes: [] }, target };
+  const there = send(lab, fromId, target, { proto, port, table });
   if (!there.ok) return { ok: false, there, failed: "there", at: there.at, reason: there.reason, fix: there.fix, target };
   const answering = deviceById(lab, there.at);
-  if (answering.kind === "internet" && isPrivate(there.source) && !answering.config.answerPrivate) {
-    return { ok: false, there, failed: "back", at: there.at, target, reason: `The question reached the Internet, but the answer cannot come back: ${there.source} is a private address, which the Internet does not carry. A real network solves this with NAT.` };
+  if (answering.kind === "internet" && there.at !== fromId && isPrivate(there.source) && !answering.config.answerPrivate) {
+    const why = whyNotSwapped(lab, there.passed.at(-1), there.source);
+    return { ok: false, there, failed: "back", at: there.at, target, reason: `The question reached the Internet, but the answer cannot come back: ${there.source} is a private address, which the Internet does not carry. ${why.reason}`, fix: why.fix };
   }
-  const back = send(lab, there.at, there.source, { source: target, back: there.entered });
+  const back = send(lab, there.at, there.source, { source: there.packet.dst, back: there.entered || {}, proto, port: there.packet.sport, sport: there.packet.dport, table });
   if (!back.ok) return { ok: false, there, back, failed: "back", at: back.at, reason: `The question arrived, but the answer did not come back. ${back.reason}`, fix: back.fix, target };
+  if (back.source !== target) return { ok: false, there, back, failed: "back", at: fromId, target, reason: `${start.name} asked ${target}, but the answer comes from ${back.source}, so ${start.name} throws it away. The answer has to pass the same NAT router as the question.` };
   return { ok: true, there, back, target };
+}
+export const ping = (lab, fromId, target) => exchange(lab, fromId, target);
+/** Opens a web page: like `exchange`, but the machine there must also have one. */
+export function visit(lab, fromId, target, port = 80) {
+  const result = exchange(lab, fromId, target, { proto: "tcp", port });
+  if (!result.ok) return result;
+  const server = deviceById(lab, result.there.at), arrived = result.there.packet.dport;
+  if ([80, 443].includes(arrived) && (server.kind === "internet" || server.config.services?.includes("web"))) return { ...result, server: server.name };
+  return { ...result, ok: false, failed: "service", at: server.id, reason: server.config.services?.includes("web") ? `${server.name} answers, but has nothing on port ${arrived}; its web page is on port 80.` : `${server.name} answers, but has no web page.`, ...(server.kind === "server" && [80, 443].includes(arrived) ? { fix: { type: "web-on", device: server.id, label: `Turn on the web page of ${server.name}` } } : {}) };
 }
 
 /** The routers on the way, for `tracert`. */
@@ -259,20 +248,25 @@ export function requestLease(lab, hostId, portName_) {
   const fail = (reason, steps = [], fix) => ({ lab: patchPort(lab, hostId, port, { mode: "dhcp", lease: null }), ok: false, messages: steps.length ? [{ name: "Discover", steps }] : [], reason, fix });
   if (!isPortLive(lab, host, port)) { const why = whyNoAnswer(lab, host, { port }, "0.0.0.0"); return fail(why.reason, [], why.fix); }
   const domain = reach(lab, host, port);
-  let offer = null, trouble = null;
+  let offer = null, trouble = null, repair = null;
+  const asked = (entry) => (roleOf(entry.device) === "router" ? stoppedAt(entry.device, entry.item.name, "in", { proto: "udp", src: "0.0.0.0", dst: "255.255.255.255", sport: 68, dport: 67 }) : null);
   for (const entry of domain) {
     if (!entry.item.ip || !(entry.device.config.dhcp?.pools || []).length) continue;
+    const blocked = asked(entry);
+    if (blocked) { trouble ||= blocked.reason; repair ||= blocked.fix; continue; }
     const pool = poolFor(entry.device, entry.item.ip);
     if (pool) { offer = { server: entry.device, pool, steps: entry.steps, address: entry.item.ip }; break; }
     trouble ||= `${entry.device.name} hands out addresses, but none of its pools is for ${cidr(networkOf(entry.item.ip, entry.item.prefix), entry.item.prefix)}.`;
   }
   for (const entry of offer ? [] : domain) {
     if (!entry.item.helper || !entry.item.ip) continue;
-    const way = send(lab, entry.device.id, entry.item.helper);
+    const blocked = asked(entry);
+    if (blocked) { trouble ||= blocked.reason; repair ||= blocked.fix; continue; }
+    const way = send(lab, entry.device.id, entry.item.helper, { proto: "udp", port: 67 });
     if (!way.ok) { trouble = `${entry.device.name} passes the question on to ${entry.item.helper}, which it cannot reach. ${way.reason}`; continue; }
     const server = deviceById(lab, way.at), pool = poolFor(server, entry.item.ip);
     if (!pool) { trouble = `${server.name} got the question, but has no pool for ${cidr(networkOf(entry.item.ip, entry.item.prefix), entry.item.prefix)}.`; continue; }
-    const answer = send(lab, server.id, entry.item.ip);
+    const answer = send(lab, server.id, entry.item.ip, { proto: "udp", port: 67 });
     if (!answer.ok) { trouble = `${server.name} got the question, but its answer does not come back. ${answer.reason}`; continue; }
     offer = { server, pool, steps: [...entry.steps, ...way.steps], address: entry.item.helper, relay: entry.device.name };
     break;
@@ -282,7 +276,7 @@ export function requestLease(lab, hostId, portName_) {
     const elsewhere = lab.devices.find((device) => (device.config.dhcp?.pools || []).length && !domain.some((entry) => entry.device.id === device.id));
     const longest = domain.reduce((best, entry) => (entry.steps.length > best.length ? entry.steps : best), []);
     return fail(trouble || (router && elsewhere ? `${elsewhere.name} hands out addresses, but it is behind ${router.device.name}, and routers stop these questions. Give ${at(router.device, router.item.name)} a helper address (ip helper-address ${mainAddress(elsewhere) || "…"}).`
-      : `Nothing on this network hands out addresses. Make an address pool (DHCP) on a router or a server.`), longest);
+      : `Nothing on this network hands out addresses. Make an address pool (DHCP) on a router or a server.`), longest, trouble ? repair : undefined);
   }
   const ip = pickAddress(lab, offer.server, offer.pool, hostId, settings.lease?.ip);
   if (!ip) return fail(`${offer.server.name} has no address left in ${cidr(offer.pool.net, offer.pool.prefix)}.`, offer.steps);
@@ -338,6 +332,7 @@ export function findProblems(lab) {
     if (!reported.has(text)) { reported.add(text); add("bad", text, { device: two.entry.device.id }); }
   }));
   for (const device of lab.devices) deviceProblems(lab, device, add);
+  for (const { device, text, fix } of ospfView(lab).trouble) add("warn", text, { device }, fix);
   return list;
 }
 
@@ -384,6 +379,30 @@ function linkProblems(lab, link, add) {
   } else if (one.prefix !== two.prefix) add("bad", `The masks differ: /${one.prefix} at ${a.name}, /${two.prefix} at ${b.name}.`, where);
 }
 
+/** Access lists and NAT that are half set up. */
+function routerServices(lab, device, routes, add, where) {
+  const { config } = device, named = Object.entries({ ...config.ports, ...config.subs });
+  for (const [name, port] of named) for (const list of new Set([port.aclIn, port.aclOut].filter(Boolean))) if (!listOf(device, list)) add("warn", `${at(device, name)} uses the list ${list}, which does not exist, so it lets everything through.`, where);
+  for (const list of config.acls || []) {
+    const lines = linesOf(list);
+    if (!named.some(([, port]) => port.aclIn === list.name || port.aclOut === list.name)) continue;
+    if (lines.length && lines.every((line) => line.action === "deny")) add("warn", `List ${list.name} on ${device.name} only blocks. What no line allows is blocked too, so nothing gets through.`, where, { type: "permit-rest", device: device.id, list: list.name, label: "Allow everything else" });
+    for (const { line, by } of hiddenLines(list)) add("warn", `List ${list.name} on ${device.name}: “${ruleText(line)}” never counts, because “${ruleText(by)}” stands above it.`, where, { type: "show", part: "rules", device: device.id, label: "Show the rules" });
+  }
+  const nat = natOf(device), sides = new Set(named.map(([, port]) => port.nat)), [toInternet] = portsToInternet(lab, device);
+  const repair = toInternet ? { type: "nat", device: device.id, port: toInternet, label: `Set up NAT on ${device.name}` } : null;
+  if (nat.rules.length || nat.statics.length) {
+    const missing = ["inside", "outside"].filter((side) => !sides.has(side));
+    if (missing.length) add("warn", `${device.name} uses NAT, but no port is marked as ${missing.join(" or ")}.`, where, repair);
+    for (const rule of nat.rules) if (!listOf(device, rule.acl)) add("warn", `NAT on ${device.name} looks at list ${rule.acl}, which does not exist, so it swaps nothing.`, where, repair);
+    for (const rule of nat.rules) if (!rule.port && !nat.pools.some((pool) => pool.name === rule.pool)) add("warn", `NAT on ${device.name} uses the pool ${rule.pool}, which does not exist.`, where);
+    for (const entry of nat.statics) if (!outsideIp(device, entry)) add("warn", `NAT on ${device.name} uses the address of ${entry.outside}, which has none.`, where);
+  } else if (toInternet) {
+    const internet = deviceById(lab, otherEnd(linkAt(lab, device.id, toInternet), device.id).device);
+    if (!internet.config.answerPrivate && isPortLive(lab, device, toInternet) && routes.some((route) => route.port !== toInternet && route.prefix > 0 && isPrivate(route.net) && route.prefix < 30)) add("warn", `Machines behind ${device.name} cannot use the Internet yet: their addresses are private, and ${device.name} does not swap them (NAT).`, where, repair);
+  }
+}
+
 function deviceProblems(lab, device, add) {
   const role = roleOf(device), where = { device: device.id };
   if (role === "router") {
@@ -393,6 +412,7 @@ function deviceProblems(lab, device, add) {
       if (used.some((item) => item.net === route.net && item.prefix === route.prefix)) continue;
       add("warn", `${device.name} does not use its route to ${route.net}/${route.prefix}: ${route.via} cannot be reached from here.`, where);
     }
+    routerServices(lab, device, used, add, where);
     for (const [name, sub] of Object.entries(device.config.subs || {})) if (!sub.vlan) add("warn", `${at(device, name)} has no VLAN yet. Type “encapsulation dot1q” with its number.`, where);
     return;
   }

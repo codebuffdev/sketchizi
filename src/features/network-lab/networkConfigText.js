@@ -1,5 +1,6 @@
 // The settings of a router or switch as the text its terminal shows.
 import { cidr, maskOf } from "./ipv4.js";
+import { portServiceText, serviceText } from "./networkCliServices.js";
 import { longPort, portsOf, roleOf } from "./networkModel.js";
 
 /** 10,20,30-32 */
@@ -26,6 +27,7 @@ function routerPort(name, port, paste) {
   if (name.includes(".") && port.vlan) lines.push(` encapsulation dot1Q ${port.vlan}${port.native ? " native" : ""}`);
   lines.push(port.ip ? ` ip address ${port.ip} ${maskOf(port.prefix)}` : " no ip address");
   if (port.helper) lines.push(` ip helper-address ${port.helper}`);
+  lines.push(...portServiceText(port));
   if (port.up === false) lines.push(" shutdown"); else if (paste) lines.push(" no shutdown");
   return lines;
 }
@@ -54,6 +56,8 @@ export function configText(device, { paste = false } = {}) {
     for (const [vlan, name] of Object.entries(config.vlans)) if (vlan !== "1") blocks.push([`vlan ${vlan}`, ...(name ? [` name ${name.replace(/\s+/g, "_")}`] : [])]);
     for (const { name } of portsOf(device)) blocks.push(switchPort(name, config.ports[name]));
   } else if (role === "router") {
+    const [before, after] = serviceText(config);
+    blocks.push(...before);
     if (config.dhcp.excluded.length) blocks.push(config.dhcp.excluded.map(([from, to]) => `ip dhcp excluded-address ${from}${to && to !== from ? ` ${to}` : ""}`));
     for (const pool of config.dhcp.pools) blocks.push([`ip dhcp pool ${pool.name}`, ...(pool.net ? [` network ${pool.net} ${maskOf(pool.prefix)}`] : []), ...(pool.gateway ? [` default-router ${pool.gateway}`] : []), ...(pool.dns ? [` dns-server ${pool.dns}`] : []), ...((pool.days || 1) !== 1 ? [` lease ${pool.days}`] : [])]);
     for (const { name } of portsOf(device)) {
@@ -61,6 +65,7 @@ export function configText(device, { paste = false } = {}) {
       for (const [sub, port] of Object.entries(config.subs)) if (sub.startsWith(`${name}.`)) blocks.push(routerPort(sub, port, false));
     }
     if (config.routes.length) blocks.push(config.routes.map((route) => `ip route ${route.net} ${maskOf(route.prefix)} ${/^\d+\./.test(route.via) ? route.via : longPort(route.via)}${route.distance ? ` ${route.distance}` : ""}`));
+    blocks.push(...after);
   }
   return [...blocks.map((block) => block.join("\n")), "end"].join("\n!\n");
 }

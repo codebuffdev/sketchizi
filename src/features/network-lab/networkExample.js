@@ -1,6 +1,7 @@
 // A small working network to start from: an office with two VLANs, a second site, and the Internet.
-import { addDevice, connect, createLab, patchConfig, patchPort } from "./networkModel.js";
-import { requestLease } from "./networkSim.js";
+import { addDevice, connect, createLab, deviceById, patchConfig, patchPort } from "./networkModel.js";
+import { setupNat } from "./networkNat.js";
+import { requestLease, routesOf } from "./networkSim.js";
 
 export function exampleLab(title = "Network") {
   let lab = createLab({ title });
@@ -27,5 +28,6 @@ export function exampleLab(title = "Network") {
   const host = (key, port, ip, gateway) => { lab = patchPort(lab, id[key], port, { ip, prefix: 24 }); lab = patchConfig(lab, id[key], { gateway, dns: "8.8.8.8" }); };
   host("dev", "Fa0", "192.168.20.10", "192.168.20.1"); host("server", "Gi0", "192.168.20.80", "192.168.20.1"); host("branch", "Fa0", "192.168.30.10", "192.168.30.1");
   lab = patchPort(lab, id.sales, "Fa0", { mode: "dhcp" });
+  lab = setupNat(lab, id.r1, "Gi0/2", routesOf(lab, deviceById(lab, id.r1)));
   return requestLease(lab, id.sales).lab;
 }

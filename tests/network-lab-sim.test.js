@@ -144,7 +144,7 @@ test("the example works from every machine to every other, and to the Internet",
     assert.equal(result.ok, true, `${from.name} → ${to}: ${result.reason}`);
   }
   assert.equal(address(hosts[0]), "192.168.10.21", "after the excluded addresses");
-  const strict = patchConfig(lab, lab.devices[0].id, { answerPrivate: false });
+  const strict = patchConfig(lab, lab.devices.find((device) => device.name === "R1").id, { nat: null });
   assert.match(ping(strict, hosts[0].id, "8.8.8.8").reason, /private address.*NAT/);
 });
 

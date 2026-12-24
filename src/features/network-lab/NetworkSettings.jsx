@@ -3,7 +3,8 @@ import { cidr, maskOf, networkOf, parseIp, parsePrefix } from "./ipv4.js";
 import { addRoute, deviceById, linkAt, moveCable, otherEnd, patchConfig, patchDevice, patchPort, portsOf, roleOf, setAddress } from "./networkModel.js";
 import { isPortLive, leasesOf, requestLease } from "./networkSim.js";
 import { parseVlans, vlanList } from "./networkConfigText.js";
-import { Choice, Field, Section, Toggle } from "./NetworkFields.jsx";
+import { NamesSection, NatSection, OspfSection, RulesSection } from "./NetworkServices.jsx";
+import { Choice, Field, Fold, Section, Toggle } from "./NetworkFields.jsx";
 import NetIcon from "./NetworkIcons.jsx";
 
 const maskText = (prefix) => maskOf(prefix ?? 24);
@@ -51,7 +52,8 @@ function HostSettings({ lab, device, commit, onLease }) {
       </div>
     </Section>}
     {device.kind === "server" && <>
-      <Section title="Web page" action={<Toggle on={config.services.includes("web")} label="Answers on port 80" onChange={(on) => commit(patchConfig(lab, device.id, { services: on ? ["web"] : [] }))} />}><p className="nl-hint">Try it from a PC: <code>curl http://{config.ports.Gi0.ip || "…"}</code></p></Section>
+      <Section title="Web page" action={<Toggle on={config.services.includes("web")} label="Answers on port 80" onChange={(on) => commit(patchConfig(lab, device.id, { services: on ? [...config.services, "web"] : config.services.filter((item) => item !== "web") }))} />}><p className="nl-hint">Try it from a PC: <code>curl http://{config.ports.Gi0.ip || "…"}</code></p></Section>
+      <NamesSection lab={lab} device={device} commit={commit} />
       <Pools lab={lab} device={device} commit={commit} />
     </>}
   </>);
@@ -71,7 +73,7 @@ function Pools({ lab, device, commit }) {
     save({ pools: [...dhcp.pools, { name: `POOL${number}`, net, prefix: suggestion?.prefix ?? 24, gateway, dns: "8.8.8.8", days: 1 }] });
   };
   return (
-    <Section title="Hand out addresses (DHCP)" action={<button type="button" className="nl-link" onClick={add}>Add a pool</button>}>
+    <Fold title="Hand out addresses (DHCP)" note={dhcp.pools.length ? `${dhcp.pools.length} ${dhcp.pools.length === 1 ? "pool" : "pools"}` : "off"}>
       {!dhcp.pools.length && <p className="nl-hint">Machines set to “Automatic” ask for an address. A pool answers them.</p>}
       {dhcp.pools.map((pool, index) => (
         <div className="nl-box" key={pool.name}>
@@ -90,44 +92,51 @@ function Pools({ lab, device, commit }) {
         save({ excluded: ranges });
         return "";
       }} />}
-    </Section>
+      <button type="button" className="nl-link" onClick={add}>Add a pool</button>
+    </Fold>
   );
 }
 
-function RouterSettings({ lab, device, commit }) {
+function RouterSettings({ lab, device, commit, focus }) {
   const { config } = device;
   const [adding, setAdding] = useState({ net: "", via: "" });
   const [error, setError] = useState("");
   const [relays, setRelays] = useState([]);
+  // Only what still needs something is open at first; one line says what the others are.
+  const [opened] = useState(() => new Set(portsOf(device).map((port) => port.name).filter((name) => neighbour(lab, device, name) && !config.ports[name].ip && !Object.keys(config.subs).some((sub) => sub.startsWith(`${name}.`)))));
+  const inUse = ({ name }) => Boolean(neighbour(lab, device, name) || config.ports[name].ip || Object.keys(config.subs).some((sub) => sub.startsWith(`${name}.`)));
+  const free = portsOf(device).filter((port) => !inUse(port));
   const helperField = (name, port) => (!port.helper && !relays.includes(name)) ? <button type="button" className="nl-link" title="For a DHCP server on another network (ip helper-address)" onClick={() => setRelays([...relays, name])}>Pass DHCP questions on</button> : <Field label="Pass DHCP questions on to" value={port.helper || ""} placeholder="the server’s address" onSave={(helper) => { if (helper && parseIp(helper) === null) return `“${helper}” is not an IP address.`; commit(patchPort(lab, device.id, name, { helper })); return ""; }} />;
   const addVlan = (name) => {
     let vlan = 10;
     while (config.subs[`${name}.${vlan}`]) vlan += 10;
     commit(patchPort(patchPort(lab, device.id, name, { up: true }), device.id, `${name}.${vlan}`, { vlan, up: true, ip: "", prefix: 24 }));
   };
+  const portBox = ({ name, media }) => {
+    const port = config.ports[name], to = neighbour(lab, device, name), subs = Object.entries(config.subs).filter(([sub]) => sub.startsWith(`${name}.`));
+    return (
+      <details className="nl-box nl-port" key={name} open={opened.has(name) || undefined}>
+        <summary><i className={`nl-dot ${port.up === false ? "is-off" : isPortLive(lab, device, name) ? "is-up" : "is-down"}`} /><strong>{name}</strong><small>{to ? `to ${to}` : media === "fibre" ? "fibre, no cable" : "no cable"}{port.ip && <b>{cidr(port.ip, port.prefix)}</b>}{!port.ip && subs.length > 0 && <b>{subs.length} {subs.length === 1 ? "VLAN" : "VLANs"}</b>}</small><Toggle small on={port.up !== false} label={`${name} on or off`} onChange={(up) => commit(patchPort(lab, device.id, name, { up }))} /></summary>
+        <Address lab={lab} device={device} port={name} settings={port} commit={commit} extra={{ up: true }} />
+        {(to || port.helper) && helperField(name, port)}
+        {subs.map(([sub, item]) => (
+          <div className="nl-sub" key={sub}>
+            <div className="nl-box-head"><strong>{sub}</strong><small>VLAN {item.vlan ?? "?"}</small><button type="button" className="nl-icon-btn" aria-label={`Remove ${sub}`} title="Remove" onClick={() => commit(patchConfig(lab, device.id, { subs: Object.fromEntries(Object.entries(config.subs).filter(([key]) => key !== sub)) }))}><NetIcon name="trash" size={14} /></button></div>
+            <Field label="VLAN number" width={84} value={String(item.vlan ?? "")} onSave={(text) => { const vlan = Number(text); if (!Number.isInteger(vlan) || vlan < 1 || vlan > 4094) return "A VLAN number is 1 to 4094."; if (subs.some(([key, other]) => key !== sub && other.vlan === vlan)) return `VLAN ${vlan} is already on this port.`; commit(patchPort(lab, device.id, sub, { vlan })); return ""; }} />
+            <Address lab={lab} device={device} port={sub} settings={item} commit={commit} extra={{ up: true }} />
+            {helperField(sub, item)}
+          </div>
+        ))}
+        <button type="button" className="nl-link" title="One port for several VLANs (router on a stick)" onClick={() => addVlan(name)}>Add a VLAN on this port</button>
+      </details>
+    );
+  };
   return (<>
     <Section title="Ports">
-      {portsOf(device).map(({ name, media }) => {
-        const port = config.ports[name], to = neighbour(lab, device, name), subs = Object.entries(config.subs).filter(([sub]) => sub.startsWith(`${name}.`));
-        return (
-          <details className="nl-box nl-port" key={name} open={Boolean(to) || Boolean(port.ip) || undefined}>
-            <summary><i className={`nl-dot ${port.up === false ? "is-off" : isPortLive(lab, device, name) ? "is-up" : "is-down"}`} /><strong>{name}</strong><small>{to ? `to ${to}` : media === "fibre" ? "fibre, no cable" : "no cable"}</small><Toggle small on={port.up !== false} label={`${name} on or off`} onChange={(up) => commit(patchPort(lab, device.id, name, { up }))} /></summary>
-            <Address lab={lab} device={device} port={name} settings={port} commit={commit} extra={{ up: true }} />
-            {(to || port.helper) && helperField(name, port)}
-            {subs.map(([sub, item]) => (
-              <div className="nl-sub" key={sub}>
-                <div className="nl-box-head"><strong>{sub}</strong><small>VLAN {item.vlan ?? "?"}</small><button type="button" className="nl-icon-btn" aria-label={`Remove ${sub}`} title="Remove" onClick={() => commit(patchConfig(lab, device.id, { subs: Object.fromEntries(Object.entries(config.subs).filter(([key]) => key !== sub)) }))}><NetIcon name="trash" size={14} /></button></div>
-                <Field label="VLAN number" width={84} value={String(item.vlan ?? "")} onSave={(text) => { const vlan = Number(text); if (!Number.isInteger(vlan) || vlan < 1 || vlan > 4094) return "A VLAN number is 1 to 4094."; if (subs.some(([key, other]) => key !== sub && other.vlan === vlan)) return `VLAN ${vlan} is already on this port.`; commit(patchPort(lab, device.id, sub, { vlan })); return ""; }} />
-                <Address lab={lab} device={device} port={sub} settings={item} commit={commit} extra={{ up: true }} />
-                {helperField(sub, item)}
-              </div>
-            ))}
-            <button type="button" className="nl-link" title="One port for several VLANs (router on a stick)" onClick={() => addVlan(name)}>Add a VLAN on this port</button>
-          </details>
-        );
-      })}
+      {portsOf(device).filter(inUse).map(portBox)}
+      {free.length > 0 && <details className="nl-free"><summary>{free.length} free {free.length === 1 ? "port" : "ports"}</summary>{free.map(portBox)}</details>}
     </Section>
-    <Section title="Routes to other networks">
+    <Fold title="Routes to other networks" note={config.routes.length ? `${config.routes.length} typed in` : "none typed in"}>
       {!config.routes.length && <p className="nl-hint">The router knows the networks on its own ports. Tell it here where the others are.</p>}
       {config.routes.map((route, index) => (
         <div className="nl-route" key={`${route.net}/${route.prefix} ${route.via}`}><span className="nl-mono">{route.prefix === 0 ? "everything else" : `${route.net}/${route.prefix}`} → {route.via}</span><button type="button" className="nl-icon-btn" aria-label={`Remove the route to ${route.net}`} title="Remove" onClick={() => commit(patchConfig(lab, device.id, { routes: config.routes.filter((_, at) => at !== index) }))}><NetIcon name="trash" size={14} /></button></div>
@@ -145,8 +154,12 @@ function RouterSettings({ lab, device, commit }) {
         <button type="submit" className="nl-btn" disabled={!adding.net.trim() || !adding.via.trim()}>Add</button>
       </form>
       {error && <p className="nl-error" role="alert">{error}</p>}
-    </Section>
+    </Fold>
+    <OspfSection lab={lab} device={device} commit={commit} />
+    <NatSection lab={lab} device={device} commit={commit} />
     <Pools lab={lab} device={device} commit={commit} />
+    <RulesSection key={focus} lab={lab} device={device} commit={commit} open={focus === "rules"} />
+    <NamesSection lab={lab} device={device} commit={commit} />
   </>);
 }
 
@@ -194,17 +207,17 @@ function InternetSettings({ lab, device, commit }) {
       {portsOf(device).map(({ name }) => <div className="nl-box" key={name}><div className="nl-box-head"><strong>{name}</strong><small>{neighbour(lab, device, name) ? `to ${neighbour(lab, device, name)}` : "no cable"}</small></div><Address lab={lab} device={device} port={name} settings={device.config.ports[name]} commit={commit} /></div>)}
     </Section>
     <Section title="Answer private addresses" action={<Toggle on={device.config.answerPrivate} label="Answer private addresses" onChange={(answerPrivate) => commit(patchConfig(lab, device.id, { answerPrivate }))} />}>
-      <p className="nl-hint">The real Internet does not carry addresses such as 192.168.x.x: a router swaps them for a public one (NAT). NAT is not here yet, so this is on for practice. Turn it off to see what happens without NAT.</p>
+      <p className="nl-hint">The real Internet does not carry addresses such as 192.168.x.x: a router swaps them for a public one (NAT). Turn this on only to practise without NAT.</p>
     </Section>
   </>);
 }
 
-export default function NetworkSettings({ lab, device, commit, onLease }) {
+export default function NetworkSettings({ lab, device, commit, onLease, focus }) {
   const role = roleOf(device);
   const Form = { host: HostSettings, router: RouterSettings, switch: SwitchSettings, internet: InternetSettings }[role];
   return (<>
     <Section title="Name"><Field value={device.name} mono={false} placeholder="Name" onSave={(name) => { if (!name) return "It needs a name."; if (role !== "host" && role !== "internet" && !/^[a-z][a-z0-9-]{0,62}$/i.test(name)) return "Start with a letter; only letters, digits and hyphens."; if (lab.devices.some((other) => other.id !== device.id && other.name.toLowerCase() === name.toLowerCase())) return `Another machine is already called ${name}.`; commit(patchDevice(lab, device.id, { name: name.slice(0, 63) })); return ""; }} /></Section>
-    <Form lab={lab} device={device} commit={commit} onLease={onLease} />
+    <Form lab={lab} device={device} commit={commit} onLease={onLease} focus={focus} />
   </>);
 }
 

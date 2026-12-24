@@ -3,17 +3,21 @@
 import { cidr, describeNetwork, formatIp, maskOf, networkOf, parseIp, parsePrefix } from "./ipv4.js";
 import { addRoute, deviceById, linkAt, longPort, otherEnd, patchConfig, patchDevice, patchPort, portsOf, roleOf, setAddress } from "./networkModel.js";
 import { configText, parseVlans, vlanList } from "./networkConfigText.js";
-import { gatewayOf, interfacesOf, isPortLive, isPortOn, isUp, leasesOf, macOf, ping, reach, requestLease, routesOf } from "./networkSim.js";
+import { gatewayOf, interfacesOf, isPortLive, isPortOn, isUp, leasesOf, macOf, ping, reach, requestLease, routesOf, visit } from "./networkSim.js";
+import { targetFor } from "./networkNames.js";
+import { serviceCommands } from "./networkCliServices.js";
 
 export const newSession = (device) => ({ mode: roleOf(device) === "host" ? "host" : "user" });
 export function promptOf(device, session) {
   const name = device.name.replace(/\s+/g, "-");
-  return { host: "C:\\>", user: `${name}>`, priv: `${name}#`, config: `${name}(config)#`, if: `${name}(config-${session.ports?.length > 1 ? "if-range" : session.ports?.[0]?.includes(".") ? "subif" : "if"})#`, vlan: `${name}(config-vlan)#`, dhcp: `${name}(dhcp-config)#` }[session.mode];
+  return { host: "C:\\>", user: `${name}>`, priv: `${name}#`, config: `${name}(config)#`, if: `${name}(config-${session.ports?.length > 1 ? "if-range" : session.ports?.[0]?.includes(".") ? "subif" : "if"})#`, vlan: `${name}(config-vlan)#`, dhcp: `${name}(dhcp-config)#`, acl: `${name}(config-${session.kind === "standard" ? "std" : "ext"}-nacl)#`, ospf: `${name}(config-router)#` }[session.mode];
 }
 
 const pad = (text, width) => `${text}`.padEnd(width);
 const table = (head, rows, widths) => [head, ...rows].map((row) => row.map((cell, index) => (index === row.length - 1 ? `${cell}` : pad(cell, widths[index]))).join(" ").trimEnd());
 const fail = (...out) => ({ out });
+/** The parts of the settings that “exit” leaves for the general ones. */
+const PARTS = ["if", "vlan", "dhcp", "acl", "ospf"];
 const EXEC = ["user", "priv"], CONFIG = ["config"], IF = ["if"];
 
 /** "g0/0", "GigabitEthernet0/0.10" -> the port's short name, or null. */
@@ -163,9 +167,10 @@ const show = {
       const own = interfacesOf(ctx.device).find((item) => item.name === route.port);
       const port = longPort(route.port);
       if (route.type === "C") return [`C        ${cidr(route.net, route.prefix)} is directly connected, ${port}`, ...(own?.ip ? [`L        ${own.ip}/32 is directly connected, ${port}`] : [])];
+      if (route.type === "O") return [`${`${route.kind.replace("O ", route.prefix === 0 && route.kind === "O E2" ? "O*" : "O ")}`.padEnd(9)}${cidr(route.net, route.prefix)} [110/${route.metric}] via ${route.via}, ${port}`];
       return [`S${route.prefix === 0 ? "*" : " "}       ${cidr(route.net, route.prefix)} ${route.via ? `[${route.distance}/0] via ${route.via}` : `is directly connected, ${port}`}`];
     });
-    return ["Codes: L - local, C - connected, S - static, * - candidate default", "", last ? `Gateway of last resort is ${last.via || "0.0.0.0"} to network 0.0.0.0` : "Gateway of last resort is not set", "", ...lines];
+    return ["Codes: L - local, C - connected, S - static, O - OSPF, IA - OSPF from another area,", "       E2 - passed on by OSPF, * - candidate default", "", last ? `Gateway of last resort is ${last.via || "0.0.0.0"} to network 0.0.0.0` : "Gateway of last resort is not set", "", ...lines];
   },
   vlan(ctx) {
     const rows = Object.entries(ctx.device.config.vlans).map(([vlan, name]) => [vlan, name || defaultVlan(vlan), "active", Object.entries(ctx.device.config.ports).filter(([, port]) => port.mode !== "trunk" && port.vlan === Number(vlan)).map(([port]) => port).join(", ")]);
@@ -219,6 +224,15 @@ function traceLines(ctx, target, start) {
   return { ping: result, out: [...start, "", ...arrived.map((hop, index) => `  ${index + 1}   1 ms   1 ms   1 ms   ${hop.ip}`), ...(result.ok ? [] : [`  ${arrived.length + 1}    *      *      *     Request timed out.`]), "", ...why(result)] };
 }
 
+/** Runs a command with the address of a name; the questions to the name server come first. */
+function byName(run, failed) {
+  return (ctx, name) => {
+    if (/^[\d.]+$/.test(name)) return fail(`${roleOf(ctx.device) === "host" ? "" : "% "}“${name}” is not an IP address.`);
+    const found = targetFor(ctx.lab, ctx.device.id, name);
+    return found.ok ? { ...run(ctx, found.ip, name), names: found } : { names: found, ok: false, out: [failed(name), `» ${found.reason}`] };
+  };
+}
+
 /* ------------------------------------------------------------------ the commands */
 const BOTH = undefined, R = "router", SW = "switch";
 const command = (modes, words, help, run, only = BOTH) => ({ modes, words: words.split(" "), help, run, only });
@@ -231,6 +245,7 @@ const COMMANDS = [
   command(["priv"], "configure terminal", "Change the settings", () => ({ session: { mode: "config" }, out: ["Enter configuration commands, one per line.  End with “end”."] })),
   command(EXEC, "exit", "Leave", () => goto({ mode: "user" })),
   command(EXEC, "ping {ip}", "See whether an address answers", routerPing, R),
+  command(EXEC, "ping {word}", "The same, by name", byName((ctx, ip) => routerPing(ctx, ip), () => "% Unrecognized host or address, or protocol not running."), R),
   command(EXEC, "traceroute {ip}", "See the routers on the way", (ctx, ip) => traceLines(ctx, ip, ["Type escape sequence to abort.", `Tracing the route to ${ip}`]), R),
   command(["priv"], "show running-config", "All settings", (ctx) => ({ out: ["Building configuration...", "", ...configText(ctx.device).split("\n")] })),
   command(EXEC, "show ip interface brief", "Ports, addresses and whether they are up", showing("brief")),
@@ -294,8 +309,8 @@ const COMMANDS = [
   command(["dhcp"], "default-router {ip}", "The gateway to tell machines", poolGateway, R),
   command(["dhcp"], "dns-server {ip}", "The name server to tell machines", (ctx, dns) => setPool(ctx, { dns }), R),
   command(["dhcp"], "lease {n}", "For how many days", (ctx, n) => (Number(n) < 1 || Number(n) > 365 ? fail("% 1 to 365 days.") : setPool(ctx, { days: Number(n) })), R),
-  command(["if", "vlan", "dhcp"], "exit", "Back", () => goto({ mode: "config" })),
-  command(["config", "if", "vlan", "dhcp"], "end", "Back to the start", () => goto({ mode: "priv" })),
+  command(PARTS, "exit", "Back", () => goto({ mode: "config" })),
+  command(["config", ...PARTS], "end", "Back to the start", () => goto({ mode: "priv" })),
 
   command(["host"], "ipconfig", "This machine’s address", (ctx) => ({ out: hostAddress(ctx, false) })),
   command(["host"], "ipconfig /all", "The same with more details", (ctx) => ({ out: hostAddress(ctx, true) })),
@@ -304,11 +319,15 @@ const COMMANDS = [
   command(["host"], "ipconfig {ip} {mask}", "Set a fixed address", hostSet),
   command(["host"], "ipconfig {ip} {mask} {ip}", "Set a fixed address and the gateway", hostSet),
   command(["host"], "ping {ip}", "See whether an address answers", hostPing),
+  command(["host"], "ping {word}", "The same, by name", byName((ctx, ip, name) => hostPing(ctx, ip, name), (name) => `Ping request could not find host ${name}. Check the name and try again.`)),
   command(["host"], "tracert {ip}", "See the routers on the way", (ctx, ip) => traceLines(ctx, ip, [`Tracing route to ${ip} over a maximum of 30 hops:`])),
+  command(["host"], "tracert {word}", "The same, by name", byName((ctx, ip, name) => traceLines(ctx, ip, [`Tracing route to ${name} [${ip}] over a maximum of 30 hops:`]), (name) => `Unable to resolve target system name ${name}.`)),
   command(["host"], "curl {word}", "Open a web page on a server", curl),
   command(["host"], "hostname", "This machine’s name", (ctx) => ({ out: [ctx.device.name] })),
   command(["host"], "help", "What you can type", (ctx) => ({ out: helpFor(ctx, "").out })),
 ];
+
+COMMANDS.push(...serviceCommands({ command, fail, table, readPort, setPorts, longPort, CONFIG, IF, EXEC }));
 
 const plugged = (ctx) => Object.keys(ctx.device.config.ports).find((name) => linkAt(ctx.lab, ctx.device.id, name)) || Object.keys(ctx.device.config.ports)[0];
 function hostAddress(ctx, all) {
@@ -334,27 +353,27 @@ function hostSet(ctx, ip, mask, gateway) {
   const lab = patchConfig(patchPort(next.lab, ctx.device.id, port, { mode: "static" }), ctx.device.id, gateway ? { gateway } : {});
   return { lab, out: gateway && networkOf(gateway, parsePrefix(mask)) !== networkOf(ip, parsePrefix(mask)) ? [`» The gateway ${gateway} is not in this machine’s network, so it cannot be reached.`] : [] };
 }
-function hostPing(ctx, target) {
+function hostPing(ctx, target, name) {
   const result = ping(ctx.lab, ctx.device.id, target);
   const answering = result.ok && result.there.at ? deviceById(ctx.lab, result.there.at) : null;
   const life = (answering && roleOf(answering) === "router" ? 255 : 128) - (result.back?.hops.length || 0);
   const router = !result.ok && result.failed === "there" && result.at !== ctx.device.id ? deviceById(ctx.lab, result.at) : null;
   const refused = router && roleOf(router) === "router" && /has no route/.test(result.reason) ? result.there.hops.at(-1)?.ip : "";
   const line = result.ok ? `Reply from ${target}: bytes=32 time<1ms TTL=${life}` : refused ? `Reply from ${refused}: Destination host unreachable.` : "Request timed out.";
-  return { ping: result, out: ["", `Pinging ${target} with 32 bytes of data:`, ...Array(4).fill(line), "", `Packets: Sent = 4, Received = ${result.ok ? 4 : 0}, Lost = ${result.ok ? "0 (0% loss)" : "4 (100% loss)"}`, ...why(result)] };
+  return { ping: result, out: ["", `Pinging ${name ? `${name} [${target}]` : target} with 32 bytes of data:`, ...Array(4).fill(line), "", `Packets: Sent = 4, Received = ${result.ok ? 4 : 0}, Lost = ${result.ok ? "0 (0% loss)" : "4 (100% loss)"}`, ...why(result)] };
 }
 function curl(ctx, address) {
-  const ip = address.replace(/^https?:\/\//i, "").replace(/[/:].*$/, "");
-  if (parseIp(ip) === null) return fail(`» Use an address such as http://192.168.1.80. Names need DNS, which is not supported here yet.`);
-  const result = ping(ctx.lab, ctx.device.id, ip);
-  if (!result.ok) return { ping: result, out: [`curl: (28) Failed to connect to ${ip}`, `» ${result.reason}`] };
-  const server = deviceById(ctx.lab, result.there.at || ctx.device.id);
-  const open = server.kind === "internet" || server.config.services?.includes("web");
-  return { ping: result, out: open ? ["HTTP/1.1 200 OK", "", `<h1>Hello from ${server.name}</h1>`] : [`curl: (7) Failed to connect to ${ip} port 80: Connection refused`, `» ${server.name} answers, but has no web page.`] };
+  const [, scheme, name, given] = /^(https?:\/\/)?([^/:]+)(?::(\d+))?(?:\/.*)?$/i.exec(address) || [];
+  if (!name) return fail("» Write an address such as http://192.168.1.80 or http://www.office.local.");
+  const port = Number(given) || (/^https/i.test(scheme || "") ? 443 : 80), found = targetFor(ctx.lab, ctx.device.id, name), names = found.trips.length ? { names: found } : {};
+  if (!found.ok) return { ...names, ok: false, out: [`curl: (6) Could not resolve host: ${name}`, `» ${found.reason}`] };
+  const result = visit(ctx.lab, ctx.device.id, found.ip, port);
+  if (result.ok) return { ping: result, ...names, out: ["HTTP/1.1 200 OK", "", `<h1>Hello from ${result.server}</h1>`] };
+  return { ping: result, ...names, out: [result.failed === "service" ? `curl: (7) Failed to connect to ${name} port ${port}: Connection refused` : `curl: (28) Failed to connect to ${name} port ${port}`, `» ${result.reason}`] };
 }
 
 /* ------------------------------------------------------------------ reading a line */
-const LATER = [[/^(no )?router (ospf|rip|eigrp|bgp)/i, 2], [/^(no )?(access-list|ip access-)/i, 2], [/^(no )?ip nat/i, 2], [/^(no )?ip (name-server|domain|ssh|host|default-gateway)/i, 2], [/^(no )?(enable (secret|password)|line|username|service|banner|crypto|ntp|logging|snmp-server|spanning-tree|channel-group|duplex|speed|cdp|vtp|ipv6|standby|interface (vlan|loopback|port-channel|serial|tunnel))\b/i, 2], [/^(show|sh) (version|arp|clock|startup|protocols|interfaces?$|spanning|access)/i, 2], [/^(reload|telnet|ssh|debug|terminal)\b/i, 1], [/^(arp|netstat|nslookup|route|netsh|ssh|telnet)\b/i, 1]];
+const LATER = [[/^(no )?router (rip|eigrp|bgp)/i, 2], [/^(no )?ip (domain|ssh|default-gateway)/i, 2], [/^(no )?(enable (secret|password)|line|username|service|banner|crypto|ntp|logging|snmp-server|spanning-tree|channel-group|duplex|speed|cdp|vtp|ipv6|standby|interface (vlan|loopback|port-channel|serial|tunnel))\b/i, 2], [/^(show|sh) (version|arp|clock|startup|protocols|interfaces?$|spanning)/i, 2], [/^(reload|telnet|ssh|debug|terminal)\b/i, 1], [/^(arp|netstat|route|netsh|ssh|telnet)\b/i, 1]];
 
 /** Words with their place in the line; "g 0/0" counts as one word. */
 function wordsOf(line) {
@@ -397,7 +416,7 @@ function match(ctx, list, words) {
 /** In a part of the settings, a general settings command also works and leaves that part, as on a real one. */
 function lookupLine(ctx, words) {
   const first = match(ctx, available(ctx, ctx.session.mode), words);
-  if (!("wrong" in first) || !["if", "vlan", "dhcp"].includes(ctx.session.mode)) return first;
+  if (!("wrong" in first) || !PARTS.includes(ctx.session.mode)) return first;
   const wider = match(ctx, available(ctx, "config"), words);
   return "wrong" in wider && wider.wrong <= first.wrong ? first : { ...wider, general: true };
 }
@@ -422,7 +441,7 @@ function helpFor(ctx, before) {
   const rows = [...next].sort(([a], [b]) => a.localeCompare(b));
   return { out: rows.length ? rows.map(([word, help]) => `  ${word.padEnd(20)} ${help}`.trimEnd()) : ["% Unrecognized command"] };
 }
-const GROUPS = { show: "Look at something", ip: "Addresses and routes", no: "Undo a setting", switchport: "What a switch port does", interface: "Set up a port", dhcp: "Handing out addresses", trunk: "Several VLANs on one cable", ipconfig: "This machine’s address", route: "Routes", vlan: "VLANs", allowed: "Which VLANs get through", "excluded-address": "Addresses to keep back", mode: "One VLAN or several", "running-config": "All settings", write: "Save", encapsulation: "The VLAN of a part of a port", configure: "Change the settings" };
+const GROUPS = { show: "Look at something", ip: "Addresses and routes", no: "Undo a setting", switchport: "What a switch port does", interface: "Set up a port", dhcp: "Handing out addresses", trunk: "Several VLANs on one cable", ipconfig: "This machine’s address", route: "Routes", vlan: "VLANs", allowed: "Which VLANs get through", "excluded-address": "Addresses to keep back", mode: "One VLAN or several", "running-config": "All settings", write: "Save", encapsulation: "The VLAN of a part of a port", configure: "Change the settings", nat: "Swapping private and public addresses", ospf: "Exchanging routes", router: "Exchange routes with other routers", "access-list": "Which packets get through", "access-group": "Use a list on this port", source: "What to swap", static: "Always the same address", list: "The machines to swap", pool: "Public addresses to use", clear: "Forget something", redistribute: "Pass other routes on", "default-information": "The way to everything else", "access-lists": "The access lists" };
 
 /** What the Tab key makes of a line: the finished word, or the choices. */
 export function completeLine(lab, deviceId, session, line) {
@@ -430,7 +449,7 @@ export function completeLine(lab, deviceId, session, line) {
   if (!/\S$/.test(line)) return { line, choices: [] };
   const words = wordsOf(line), last = words.at(-1).text;
   const doing = words[0].text.toLowerCase() === "do" && words.length > 1;
-  const pool = [...available(ctx, doing ? "priv" : session.mode), ...(["if", "vlan", "dhcp"].includes(session.mode) && !doing ? available(ctx, "config") : [])];
+  const pool = [...available(ctx, doing ? "priv" : session.mode), ...(PARTS.includes(session.mode) && !doing ? available(ctx, "config") : [])];
   const typed = words.slice(doing ? 1 : 0, -1);
   const { found = [], wrong } = match(ctx, pool, typed);
   if (wrong !== undefined) return { line, choices: [] };
@@ -444,11 +463,11 @@ export function completeLine(lab, deviceId, session, line) {
 export function runLine(lab, deviceId, session, line) {
   const device = deviceById(lab, deviceId), ctx = { lab, device, session };
   const text = line.replace(/\s+$/, ""), clean = text.trim();
-  const done = (result = {}) => { const out = result.out || []; return { lab: result.lab || lab, session: result.session || session, out, ok: result.ok ?? !(out[0]?.startsWith("%") && !result.lab && !result.session), ...(result.ping ? { ping: result.ping } : {}), ...(result.dhcp ? { dhcp: result.dhcp } : {}) }; };
+  const done = (result = {}) => { const out = result.out || []; return { lab: result.lab || lab, session: result.session || session, out, ok: result.ok ?? !(out[0]?.startsWith("%") && !result.lab && !result.session), ...(result.ping ? { ping: result.ping } : {}), ...(result.dhcp ? { dhcp: result.dhcp } : {}), ...(result.names ? { names: result.names } : {}) }; };
   if (!clean || clean.startsWith("!")) return done();
   if (text.endsWith("?")) return done({ ...helpFor(ctx, text.slice(0, -1)), ok: true });
   let words = wordsOf(text);
-  const settings = ["config", "if", "vlan", "dhcp"].includes(session.mode);
+  const settings = ["config", ...PARTS].includes(session.mode);
   if (settings && words[0].text.toLowerCase() === "do" && words.length > 1) {
     const inner = runLine(lab, deviceId, { mode: "priv" }, words.slice(1).map((word) => word.text).join(" "));
     return { ...inner, session };
@@ -471,14 +490,15 @@ export function runLine(lab, deviceId, session, line) {
 /** The line is right, but belongs in another part of the terminal. */
 function placeHint(ctx, words, wrong) {
   const start = ctx.session.mode === "user" ? "Type “enable”, then “configure terminal” first." : ctx.session.mode === "priv" ? "Type “configure terminal” first." : "";
-  const places = { priv: ctx.session.mode === "user" ? "Type “enable” first." : "Use “do” in front, or type “end” first.", config: start, if: `${start ? `${start} Then choose` : "Choose"} a port, such as “interface ${portsOf(ctx.device)[0].name.toLowerCase()}”.`, vlan: `${start ? `${start} Then type` : "Type"} “vlan 10” first.`, dhcp: `${start ? `${start} Then type` : "Type"} “ip dhcp pool” with a name.` };
+  const places = { priv: ctx.session.mode === "user" ? "Type “enable” first." : "Use “do” in front, or type “end” first.", config: start, if: `${start ? `${start} Then choose` : "Choose"} a port, such as “interface ${portsOf(ctx.device)[0].name.toLowerCase()}”.`, vlan: `${start ? `${start} Then type` : "Type"} “vlan 10” first.`, dhcp: `${start ? `${start} Then type` : "Type"} “ip dhcp pool” with a name.`, ospf: `${start ? `${start} Then type` : "Type"} “router ospf 1” first.`, acl: `${start ? `${start} Then type` : "Type"} “ip access-list extended” with a name.` };
+  let near = null;
   for (const [mode, text] of Object.entries(places)) {
     if (mode === ctx.session.mode || !text) continue;
     const other = match(ctx, available(ctx, mode), words);
     if (!("wrong" in other) && !other.unclear) return [`» ${text}`];
-    if (other.wrong > Math.max(wrong, 1)) return [`» ${text}`];
+    if (other.wrong > Math.max(wrong, 1) && (!near || other.wrong > near.wrong)) near = { wrong: other.wrong, text };
   }
-  return null;
+  return near ? [`» ${near.text}`] : null;
 }
 /** What was expected instead. */
 function hintFor(word, { found = [], wrong }, ctx) {

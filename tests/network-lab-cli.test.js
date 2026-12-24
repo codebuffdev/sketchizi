@@ -83,7 +83,7 @@ test("wrong lines are refused with the reason and change nothing", () => {
   assert.match(r.say("ip route 10.0.3.5 255.255.255.0 10.0.0.2"), /machine’s address with this mask; the network is 10\.0\.3\.0/);
   assert.match(r.say("ip route 10.0.3.0 255.0.255.0 10.0.0.2"), /\^\n% Invalid input[^]*is not a mask/);
   assert.match(r.say("interface g9/9"), /no such port.*Gi0\/0/);
-  assert.match(r.say("router ospf 1"), /not supported here yet/);
+  assert.match(r.say("router rip"), /not supported here yet/);
   assert.match(r.say("ip route 10.0.3.0"), /Incomplete command/);
   assert.match(r.say("i"), /Ambiguous/);
   assert.match(r.say("banana"), /Invalid input/);
@@ -134,7 +134,7 @@ test("the settings as text make the same machine again", () => {
 
 test("a pasted configuration tells which lines it did not take", () => {
   const { lab, device } = addDevice(createLab(), "router");
-  const result = runConfig(lab, device.id, "R1#conf t\nR1(config)#interface g0/0\n ip address 10.0.0.1 255.255.255.0\n no shutdown\n duplex auto\n!\nrouter ospf 1\n network 10.0.0.0 0.0.0.255 area 0\nip route 10.9.0.0 255.255.0.0 10.0.0.2");
+  const result = runConfig(lab, device.id, "R1#conf t\nR1(config)#interface g0/0\n ip address 10.0.0.1 255.255.255.0\n no shutdown\n duplex auto\n!\nrouter rip\n network 10.0.0.0\nip route 10.9.0.0 255.255.0.0 10.0.0.2");
   assert.deepEqual(result.problems.map((item) => item.number), [5, 7, 8]);
   assert.match(result.problems[1].why, /not supported here yet/);
   assert.deepEqual([deviceById(result.lab, device.id).config.ports["Gi0/0"].ip, deviceById(result.lab, device.id).config.routes.length], ["10.0.0.1", 1]);

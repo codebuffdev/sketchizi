@@ -3,7 +3,7 @@
 // are made from the manifests on its cards.
 
 /** Sent to the window to start the tour of the diagram in view. */
-export const TOUR_EVENT = "sketchizi:diagram-tour";
+export { TOUR_EVENT } from "./tourEvent.js";
 
 const live = (elements) => elements.filter((element) => !element.isDeleted);
 const manifestOf = (element) => element.customData?.kubernetesManifestResource || element.customData?.kubernetesPracticeResource || null;
