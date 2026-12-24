@@ -1571,14 +1571,14 @@ function App() {
     }[studio], comparison), name: "Comparison", about: `${comparison.items.length} change${comparison.items.length === 1 ? "" : "s"}`, target,
   }), [drawStudioDiagram]);
 
-  // The open tabs a studio offers to put its diagram on, the one that is showing first. Kubernetes replaces the resources it made there before.
+  // The open tabs a studio offers to put its diagram on, in the order of the tab bar. Kubernetes replaces the resources it made there before.
   const studioTabs = useMemo(() => {
     if (!(dockerStudioOpen || kubernetesStudioOpen || sqlStudioOpen || terraformStudioOpen || actionsStudioOpen)) return [];
     return canvasTabs.filter((tab) => isDrawingTab(tab) && !(startupChooserOpen && tab.id === activeCanvasId)).map((tab) => {
       const active = tab.id === activeCanvasId;
       const elements = (active ? apiRef.current?.getSceneElements?.() : tab.snapshot?.elements) || [];
       return { id: tab.id, name: tab.name, active, updates: kubernetesStudioOpen && elements.some((element) => !element.isDeleted && isKubernetesDiagramPart(element)) };
-    }).sort((one, other) => other.active - one.active);
+    });
   }, [actionsStudioOpen, activeCanvasId, canvasTabs, dockerStudioOpen, kubernetesStudioOpen, sqlStudioOpen, startupChooserOpen, terraformStudioOpen]);
 
   const moreToolsToggle = collaborationCanEdit ? (

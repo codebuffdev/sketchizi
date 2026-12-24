@@ -1,5 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import AddToTab from "../AddToTab.jsx";
+import DiagramActions from "../DiagramActions.jsx";
 import { readStudioDraft, writeStudioDraft } from "../devopsStudio.js";
 import { STATUS_WORDS, countChanges } from "./comparison.js";
 import "./studio-compare.css";
@@ -82,8 +82,7 @@ export default function StudioCompare({ id, text, onText, compare, accept, join 
       <div className="devops-compare-result">
         <p role="status">{counts.all ? ["added", "removed", "changed"].filter((status) => counts[status]).map((status) => <span key={status} className={`is-${status}`}>{counts[status]} {status}</span>) : "Nothing changed. Comments and the order of the text do not count."}</p>
         {counts.all > 0 && <div>
-          <AddToTab tabs={tabs.map((tab) => ({ ...tab, updates: false }))} disabled={busy} onPick={draw} />
-          <button type="button" className="is-main" onClick={() => draw("tab")} disabled={busy} title="Open both versions as one diagram in a new tab">{busy ? "Opening…" : "Show as diagram"}</button>
+          <DiagramActions secondary="" primary="is-main" tabs={tabs.map((tab) => ({ ...tab, updates: false }))} newTabWords="Show as diagram" verb="Show in" disabled={busy} onCreate={draw} />
         </div>}
       </div>
       <ul>{comparison.items.map((item, index) => <li key={index} className={`is-${item.status}`}>

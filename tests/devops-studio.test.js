@@ -54,13 +54,13 @@ test("a diagram's tab is named after the project, and no two tabs get the same n
   assert.equal(diagramTabName("shop", "x", [{ name: "shop" }, { name: "shop 2" }]), "shop 3");
 });
 
-test("the studios say where the diagram goes: its own tab, or any of the open canvas tabs", async () => {
+test("the list chooses where the diagram goes, and the button names that place: a new tab or any open canvas tab", async () => {
   const actions = await read("src/features/devops/DiagramActions.jsx");
-  assert.match(actions, /Open in new tab/);
-  const choice = await read("src/features/devops/AddToTab.jsx");
-  assert.match(choice, /"Update" : "Add to"\} <span>\{tab\.name\}<\/span>/);
-  assert.match(choice, /<StudioMenu items=\{items\}/, "several tabs are a list to choose from");
-  assert.match(await read("src/features/devops/StudioMenu.jsx"), /role="menu"/);
+  assert.match(actions, /name: "New tab", checked: !tab/, "a new tab is the first choice and the default");
+  assert.match(actions, /onPick=\{setChosen\}/, "choosing a tab draws nothing yet");
+  assert.match(actions, /onClick=\{\(\) => onCreate\(tab \? tab\.id : NEW_TAB\)\}/);
+  assert.match(actions, /tab\.updates \? "Update" : verb\} <span>\{tab\.name\}<\/span>/);
+  assert.match(await read("src/features/devops/compare/StudioCompare.jsx"), /<DiagramActions /);
   for (const [file, prefix] of [["docker-compose/ui/DockerComposeStudio", "docker-studio"], ["kubernetes-studio/ui/KubernetesStudio", "k8s-studio"]]) {
     assert.match(await read(`src/features/${file}.jsx`), new RegExp(`<DiagramActions prefix="${prefix}"`));
   }
