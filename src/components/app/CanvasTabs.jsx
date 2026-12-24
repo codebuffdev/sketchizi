@@ -11,6 +11,7 @@ import { closeOnEscape as registerEscape } from "../../features/hud/popoverEscap
 import { MAX_PINNED_TABS, PIN_LIMIT_MESSAGE } from "../../features/workspace/tabPinning.js";
 import { MAX_VISIBLE_TABS, MAX_VISIBLE_TABS_WIDE, TAB_ID_ATTRIBUTE, commitCanvasTextEditor, createTabPress, isPassiveBackdrop, tabIdAtPoint, visibleTabLimit } from "../../features/workspace/tabPointerGesture.js";
 import { DEVOPS_STUDIOS } from "../../features/devops/devopsStudio.js";
+import StudioGlyph from "../../features/devops/StudioGlyph.jsx";
 
 // Anything that counts as "the canvas" for dismissal purposes: the drawing
 // surface itself plus the in-canvas Pages header, page mask and navigator.
@@ -24,29 +25,13 @@ const CANVAS_SURFACE_SELECTOR = [
 ].join(",");
 
 const NEW_CANVAS_OPTIONS = [
-  { mode: "infinity", type: "canvas", title: "Infinity", subtitle: "Unbounded freeform whiteboard" },
-  { mode: "pages", type: "pages", title: "Pages", subtitle: "Structured chapter-based document" },
-  { mode: "system-design", type: "system-design", title: "System Design", subtitle: "Architecture diagrams and simulation" },
-  { mode: "frames", type: "frames", title: "Storyboards", subtitle: "Sequence multi-frame boards & step-by-step walkthroughs" },
-  { mode: "thinking", type: "thinking", title: "Thinking Board", subtitle: "Brainstorm, connect ideas, and map out messy thoughts" },
-  { mode: "markdown", type: "markdown", title: "Markdown", subtitle: "Write Markdown with a live, MarkText-style preview" },
+  { mode: "infinity", type: "canvas", title: "Infinity", subtitle: "Freeform whiteboard without edges" },
+  { mode: "pages", type: "pages", title: "Pages", subtitle: "Document in chapters" },
+  { mode: "system-design", type: "system-design", title: "System Design", subtitle: "Architecture you can simulate" },
+  { mode: "frames", type: "frames", title: "Storyboards", subtitle: "Frames in a sequence" },
+  { mode: "thinking", type: "thinking", title: "Thinking Board", subtitle: "Brainstorm and connect ideas" },
+  { mode: "markdown", type: "markdown", title: "Markdown", subtitle: "Write with a live preview" },
 ];
-
-function StudioGlyph({ studio }) {
-  return (
-    <svg className="canvas-tabs-create-option-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {studio === "docker"
-        ? <><rect x="3" y="11" width="5" height="5" /><rect x="8" y="11" width="5" height="5" /><rect x="13" y="11" width="5" height="5" /><rect x="8" y="6" width="5" height="5" /><path d="M2 19.5c6 1.5 14 1.5 19-5" /></>
-        : studio === "sql"
-          ? <><ellipse cx="12" cy="6" rx="7.5" ry="3" /><path d="M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3" /></>
-          : studio === "terraform"
-            ? <path d="M7 19a4.500 4.500 0 0 1-.6-8.960 6 6 0 0 1 11.500 1A4 4 0 0 1 17.500 19z" />
-            : studio === "actions"
-              ? <><circle cx="6" cy="6" r="2.500" /><circle cx="18" cy="12" r="2.500" /><circle cx="6" cy="18" r="2.500" /><path d="M8.500 6H10a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2h1.500M8.500 18H10a2 2 0 0 0 2-2v-2" /></>
-        : <><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="1.5" /><path d="M12 3v7.5M12 13.5V21M4.2 7.5l6.5 3.75M13.3 12.75l6.5 3.75M4.2 16.5l6.5-3.75M13.3 11.25l6.5-3.75" /></>}
-    </svg>
-  );
-}
 
 function TodoGlyph() {
   return (
@@ -806,16 +791,16 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
                     <rect x="3.5" y="3.5" width="17" height="17" rx="3.5" />
                     <path d="M8.5 16.5v-9l7 9v-9" />
                   </svg>
-                  <span className="canvas-tabs-create-option-copy"><strong>Open from Notion</strong><small>Edit a Notion page here; changes sync both ways</small></span>
+                  <span className="canvas-tabs-create-option-copy"><strong>Open from Notion</strong><small>Edit a page, synced both ways</small></span>
                 </button>
-                <div className="canvas-tabs-create-eyebrow canvas-tabs-create-eyebrow--devops">DEVOPS</div>
-                {DEVOPS_STUDIOS.map(([studio, label]) => (
+                <div className="canvas-tabs-create-eyebrow canvas-tabs-create-eyebrow--files">DIAGRAM FROM A FILE</div>
+                {DEVOPS_STUDIOS.map(([studio, label, file]) => (
                   <button key={studio} type="button" role="menuitem" tabIndex={-1}
-                    className={`canvas-tabs-create-option canvas-tabs-create-option--${studio}`}
+                    className={`canvas-tabs-create-option canvas-tabs-create-option--file canvas-tabs-create-option--${studio}`}
                     onClick={() => { setCreateMenuOpen(false); onCreate?.({ type: "studio", mode: studio }); }}
                     onKeyDown={moveInCreateMenu}>
-                    <StudioGlyph studio={studio} />
-                    <span className="canvas-tabs-create-option-copy"><strong>{label}</strong><small>Open {studio === "docker" ? "a Compose file" : studio === "sql" ? "database tables" : studio === "terraform" ? "cloud resources" : studio === "actions" ? "workflows" : "manifests or a Helm chart"} as a diagram</small></span>
+                    <StudioGlyph studio={studio} className="canvas-tabs-create-option-icon" />
+                    <span className="canvas-tabs-create-option-copy"><strong>{label}</strong><small>{file}</small></span>
                   </button>
                 ))}
               </div>

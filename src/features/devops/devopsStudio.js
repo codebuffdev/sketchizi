@@ -1,18 +1,14 @@
-// What all studios share: which one was used last, the text being worked on, and where a diagram made from it goes.
+// What all studios share: their names, the text being worked on, and where a diagram made from it goes.
 
-const LAST_STUDIO_KEY = "sketchizi.devopsStudio.last.v1";
 const DRAFT_KEY = "sketchizi.devopsStudio.draft.v1.";
-export const DEVOPS_STUDIOS = Object.freeze([["docker", "Docker Compose"], ["kubernetes", "Kubernetes"], ["sql", "SQL"], ["terraform", "Terraform"], ["actions", "GitHub Actions"]]);
+/** The studios that make a diagram from a file: [id, name, what kind of file]. */
+export const DEVOPS_STUDIOS = Object.freeze([
+  ["docker", "Docker Compose", "compose.yaml"], ["kubernetes", "Kubernetes", "Manifests, Helm"], ["sql", "SQL", "Database tables"],
+  ["terraform", "Terraform", ".tf files"], ["actions", "GitHub Actions", "Workflow files"],
+]);
 export const isDevOpsStudio = (id) => DEVOPS_STUDIOS.some(([known]) => known === id);
 
 const storage = (name) => { try { return globalThis[name] || null; } catch { return null; } };
-
-export function readLastStudio(store = storage("localStorage")) {
-  try { const id = store?.getItem(LAST_STUDIO_KEY); return isDevOpsStudio(id) ? id : "docker"; } catch { return "docker"; }
-}
-export function rememberLastStudio(id, store = storage("localStorage")) {
-  try { if (isDevOpsStudio(id)) store?.setItem(LAST_STUDIO_KEY, id); } catch { /* The next visit opens Docker Compose. */ }
-}
 
 /**
  * The YAML left in a studio, so closing it or switching to the other one loses nothing. Kept for this browser tab only:

@@ -125,7 +125,7 @@ test("New Canvas menu lists Storyboards as the 4th option (Thinking Board and Ma
   const options = tabs.slice(tabs.indexOf("const NEW_CANVAS_OPTIONS"), tabs.indexOf("];", tabs.indexOf("const NEW_CANVAS_OPTIONS")));
   const modes = [...options.matchAll(/mode: "([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(modes, ["infinity", "pages", "system-design", "frames", "thinking", "markdown"]);
-  assert.match(options, /title: "Storyboards", subtitle: "Sequence multi-frame boards & step-by-step walkthroughs"/);
+  assert.match(options, /title: "Storyboards", subtitle: "Frames in a sequence"/);
 });
 
 test("tab pill icon and mode resolution know about frames", () => {

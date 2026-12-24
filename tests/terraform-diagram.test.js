@@ -232,7 +232,7 @@ test("the Terraform studio can be found where the others are", async () => {
   assert.match(tools, /\["terraform", "Terraform Studio"/);
   assert.match(commands, /openTerraformStudio\?\.\(\)/);
   assert.match(studio, /id: "terraform"[^\n]*starter: TERRAFORM_STARTER/);
-  assert.match(shared, /\["terraform", "Terraform"\]/);
+  assert.match(shared, /\["terraform", "Terraform", /);
 });
 
 test("arrows that go both ways, or are dashed, do not share a point", () => {

@@ -158,6 +158,6 @@ test("the GitHub Actions studio can be found where the others are", async () => 
   assert.match(tools, /\["actions", "GitHub Actions Studio"/);
   assert.match(commands, /openActionsStudio\?\.\(\)/);
   assert.match(studio, /id: "actions"/);
-  assert.match(shared, /\["actions", "GitHub Actions"\]/);
+  assert.match(shared, /\["actions", "GitHub Actions", /);
   assert.ok(frame.includes("if (text !== starter || readStudioDraft(id) !== null) writeStudioDraft(id, text);"));
 });

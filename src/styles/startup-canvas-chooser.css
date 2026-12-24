@@ -91,7 +91,7 @@
 }
 .app.theme-light .startup-canvas-chooser, .app[data-theme="light"] .startup-canvas-chooser { box-shadow: 0 1px 2px rgb(20 25 32 / 5%), 0 28px 70px rgb(30 38 50 / 16%); }
 /* The card is a flex column: the top bar keeps its height, the layout (rail + canvases) takes the rest and each pane scrolls on its own. */
-.app .startup-canvas-backdrop > .startup-canvas-chooser[role="dialog"] { display: flex; flex-direction: column; height: min(780px, calc(100dvh - 32px)); max-height: calc(100dvh - 32px); }
+.app .startup-canvas-backdrop > .startup-canvas-chooser[role="dialog"] { display: flex; flex-direction: column; height: min(820px, calc(100dvh - 32px)); max-height: calc(100dvh - 32px); }
 .startup-canvas-layout { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 296px minmax(0, 1fr); }
 .app .startup-canvas-chooser .startup-canvas-body {
   min-width: 0; min-height: 0; padding: 28px 32px 28px; overflow-x: hidden; overflow-y: auto;
@@ -174,10 +174,17 @@
 .startup-canvas-filter:focus-visible { outline: 2px solid rgb(var(--w-focus)); outline-offset: 1px; }
 .startup-canvas-filter.is-active { background: var(--w-hover); border-color: var(--w-line-strong); color: var(--w-text); font-weight: 600; }
 
+/* They slide when the window is too narrow for all. */
+.startup-canvas-filters { overflow-x: auto; scrollbar-width: none; }
+.startup-canvas-filters::-webkit-scrollbar { display: none; }
+.startup-canvas-filter { flex: none; }
+
 /* ---- Canvas grid: one flat grid, Infinity (a blank start) is the wide first card ---- */
 .startup-canvas-groups { display: block; }
 .startup-canvas-options { display: grid; gap: 14px; }
 .app .startup-canvas-chooser .startup-canvas-options-canvases { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* Seven cards: the first is as wide as it takes to leave no row short. */
+.app .startup-canvas-chooser .startup-canvas-groups:not(.is-filtered) .startup-canvas-option-infinity { grid-column: span 2; }
 
 /* ---- Canvas cards: a blueprint plate on top, name and one line below ---- */
 .app .startup-canvas-chooser .startup-canvas-option {
@@ -210,7 +217,7 @@
 }
 .app .startup-canvas-chooser .startup-canvas-option-icon svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .app .startup-canvas-chooser .startup-canvas-option > .startup-canvas-option-label { grid-area: label; align-self: center; font: 650 17px/1.2 system-ui, sans-serif; letter-spacing: -.015em; color: var(--w-text); }
-.app .startup-canvas-chooser .startup-canvas-option > .startup-canvas-option-desc { grid-area: desc; max-width: 30ch; margin: 6px 8px 0; font: 400 13px/1.45 system-ui, sans-serif; color: var(--w-muted); }
+.app .startup-canvas-chooser .startup-canvas-option > .startup-canvas-option-desc { grid-area: desc; max-width: 32ch; margin: 6px 8px 0; font: 400 13px/1.45 system-ui, sans-serif; color: var(--w-muted); }
 
 .startup-canvas-option { --accent: 148 163 184; } /* neutral until a canvas sets its own */
 .startup-canvas-option-infinity { --accent: 139 92 246; }
@@ -218,7 +225,6 @@
 .startup-canvas-option-todo { --accent: 245 158 11; }
 .startup-canvas-option-system { --accent: 16 185 129; }
 .startup-canvas-option-story { --accent: 236 72 153; }
-.startup-canvas-option-devops { --accent: 96 165 250; }
 .startup-canvas-option-thinking { --accent: 45 212 191; }
 .startup-canvas-option-markdown { --accent: 249 115 22; }
 .startup-canvas-option-system-design:hover, .startup-canvas-option-system-design:focus-visible { border-color: #059669; }
@@ -227,10 +233,37 @@
 .app.theme-light .startup-canvas-option-pages, .app[data-theme="light"] .startup-canvas-option-pages { --accent: 2 132 199; }
 .app.theme-light .startup-canvas-option-todo, .app[data-theme="light"] .startup-canvas-option-todo { --accent: 180 83 9; }
 .app.theme-light .startup-canvas-option-system, .app[data-theme="light"] .startup-canvas-option-system { --accent: 5 150 105; }
-.app.theme-light .startup-canvas-option-devops, .app[data-theme="light"] .startup-canvas-option-devops { --accent: 29 78 216; }
 .app.theme-light .startup-canvas-option-story, .app[data-theme="light"] .startup-canvas-option-story { --accent: 190 24 93; }
 .app.theme-light .startup-canvas-option-thinking, .app[data-theme="light"] .startup-canvas-option-thinking { --accent: 13 148 136; }
 .app.theme-light .startup-canvas-option-markdown, .app[data-theme="light"] .startup-canvas-option-markdown { --accent: 194 65 12; }
+
+/* ---- Diagram from a file: small buttons, there is nothing to draw on yet ---- */
+.startup-canvas-options-canvases + .startup-canvas-files { margin-top: 20px; }
+.app .startup-canvas-chooser .startup-canvas-files h3 { margin: 0 0 10px; font: 600 15px/1.2 system-ui, sans-serif; color: var(--w-text); }
+.startup-canvas-files-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.startup-canvas-file {
+  --accent: 148 163 184; display: flex; flex: 1 1 164px; align-items: center; gap: 8px; min-width: 0; min-height: 54px; padding: 7px 8px; cursor: pointer; text-align: left;
+  border: 1px solid var(--w-line); border-radius: 12px; background: var(--w-raised); color: var(--w-text); transition: border-color 140ms ease, background-color 140ms ease;
+}
+.startup-canvas-file:hover { border-color: rgb(var(--accent) / 60%); background: var(--w-hover); }
+.startup-canvas-file:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; }
+.startup-canvas-file-icon { display: grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: rgb(var(--accent) / 14%); color: rgb(var(--accent)); }
+.startup-canvas-file-icon svg { width: 18px; height: 18px; }
+.startup-canvas-file-text { min-width: 0; }
+.startup-canvas-file-text > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.startup-canvas-file-text strong { font: 600 13.5px/1.3 system-ui, sans-serif; letter-spacing: -.01em; }
+.startup-canvas-file-text small { margin-top: 2px; font: 400 12.5px/1.3 system-ui, sans-serif; color: var(--w-muted); }
+/* The colours of the "+" menu. */
+.startup-canvas-file-docker { --accent: 96 165 250; }
+.startup-canvas-file-kubernetes { --accent: 129 140 248; }
+.startup-canvas-file-sql { --accent: 250 204 21; }
+.startup-canvas-file-terraform { --accent: 196 148 255; }
+.startup-canvas-file-actions { --accent: 125 211 252; }
+.app:is(.theme-light, [data-theme="light"]) .startup-canvas-file-docker { --accent: 29 78 216; }
+.app:is(.theme-light, [data-theme="light"]) .startup-canvas-file-kubernetes { --accent: 67 56 202; }
+.app:is(.theme-light, [data-theme="light"]) .startup-canvas-file-sql { --accent: 146 94 8; }
+.app:is(.theme-light, [data-theme="light"]) .startup-canvas-file-terraform { --accent: 126 34 206; }
+.app:is(.theme-light, [data-theme="light"]) .startup-canvas-file-actions { --accent: 3 105 161; }
 
 /* ---- Continue: recent drafts and existing files ---- */
 .app .startup-canvas-chooser .startup-canvas-drafts { max-height: none; margin: 0; overflow: visible; gap: 6px; }
@@ -299,8 +332,7 @@
 @media (max-width: 1179px) {
   .startup-canvas-layout { grid-template-columns: 264px minmax(0, 1fr); }
   .app .startup-canvas-chooser .startup-canvas-options-canvases { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  /* Eight cards fill four or two columns; in three, the first one takes two so that no row is left short. */
-  .app .startup-canvas-chooser .startup-canvas-groups:not(.is-filtered) .startup-canvas-option-infinity { grid-column: span 2; }
+  .app .startup-canvas-chooser .startup-canvas-groups:not(.is-filtered) .startup-canvas-option-infinity { grid-column: 1 / -1; }
 }
 /* Below 1024px the rail stacks under the canvases and the whole card scrolls as one. */
 @media (max-width: 1023px) {
@@ -313,7 +345,6 @@
   .startup-canvas-devbar { padding: 12px 24px 18px; }
   .app .startup-canvas-chooser .startup-canvas-topbar { padding: 12px 24px; }
   .app .startup-canvas-chooser .startup-canvas-options-canvases { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .app .startup-canvas-chooser .startup-canvas-groups:not(.is-filtered) .startup-canvas-option-infinity { grid-column: auto; }
 }
 @media (max-width: 720px) {
   .app .startup-canvas-chooser .startup-canvas-topbar { flex-wrap: wrap; gap: 12px; }
@@ -321,9 +352,6 @@
   .startup-canvas-search { max-width: none; }
   .startup-canvas-search kbd { display: none; }
   .app .startup-canvas-chooser .startup-canvas-heading h2 { font-size: 24px; }
-  .startup-canvas-filters { overflow-x: auto; scrollbar-width: none; }
-  .startup-canvas-filters::-webkit-scrollbar { display: none; }
-  .startup-canvas-filter { flex: none; }
 }
 @media (max-width: 560px) {
   .app .startup-canvas-chooser .startup-canvas-body { padding: 18px 16px 8px; }
@@ -331,6 +359,8 @@
   .startup-canvas-devbar { padding: 12px 16px 16px; }
   .app .startup-canvas-chooser .startup-canvas-topbar { padding: 12px 16px; }
   .app .startup-canvas-chooser .startup-canvas-options-canvases { grid-template-columns: minmax(0, 1fr); }
+  .startup-canvas-file { flex-basis: 156px; gap: 7px; padding-inline: 7px; }
+  .startup-canvas-file-icon { width: 27px; height: 27px; }
   .app .startup-canvas-chooser .startup-canvas-option > .startup-canvas-option-art { height: 84px; }
   .app .startup-canvas-chooser .startup-canvas-option > .startup-canvas-option-desc { max-width: none; }
   .app .startup-canvas-chooser .startup-canvas-option-wide { flex-wrap: wrap; }

@@ -8,6 +8,7 @@ export const WELCOME_CATEGORIES = Object.freeze([
   { id: "planning", label: "Planning & Tasks", emoji: "📋" },
   { id: "architecture", label: "Architecture & Design", emoji: "⚙️" },
   { id: "writing", label: "Writing & Docs", emoji: "📝" },
+  { id: "files", label: "From a file" },
 ]);
 
 /** "What are you working on today?" chips: each one is a shortcut to a category. */
@@ -21,9 +22,10 @@ export const WELCOME_INTENTS = Object.freeze([
 /** Sections in display order; Infinity stays the very first card. */
 export const WELCOME_GROUPS = Object.freeze([
   { id: "brainstorm", title: "Brainstorm & Ideate", modes: ["infinite", "thinking"] },
-  { id: "architecture", title: "Design & Architecture", modes: ["system-design", "storyboards", "devops"] },
+  { id: "architecture", title: "Design & Architecture", modes: ["system-design", "storyboards"] },
   { id: "planning", title: "Planning & Tasks", modes: ["todo"] },
   { id: "writing", title: "Writing & Documentation", modes: ["pages", "markdown"] },
+  { id: "files", title: "Diagram from a file", modes: ["docker", "kubernetes", "sql", "terraform", "actions"] },
 ]);
 
 /** Extra words people type for each canvas (goals and templates, not only names). */
@@ -32,7 +34,11 @@ export const WELCOME_KEYWORDS = Object.freeze({
   thinking: "mindmap mind map brainstorm ideas idea notes thoughts connect cluster",
   "system-design": "architecture system design cloud aws infrastructure diagram flowchart services database load stack microservices",
   storyboards: "storyboard frames slides walkthrough presentation sequence steps tutorial deck",
-  devops: "docker compose kubernetes k8s helm kustomize yaml manifest containers cluster devops studio infrastructure diagram",
+  docker: "docker compose yaml yml containers services devops studio infrastructure compare import",
+  kubernetes: "kubernetes k8s helm kustomize yaml yml manifest containers cluster devops studio infrastructure compare import",
+  sql: "sql database schema tables erd er diagram postgres mysql sqlite ddl studio compare import",
+  terraform: "terraform tf hcl cloud aws azure gcp devops studio infrastructure compare import",
+  actions: "github actions workflow yaml yml ci cd pipeline jobs devops studio compare import",
   todo: "tasks todo to-do kanban checklist plan project roadmap board track",
   pages: "pages document notes structured multi page pdf book",
   markdown: "markdown md docs documentation notes writing write readme text",

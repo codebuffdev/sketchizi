@@ -1,7 +1,7 @@
 import { showElements } from "./features/canvas/showElements.js";
 import { notionOpenFailure, readNotionOpenLink, stripNotionOpenLink } from "./features/notion/notionLinkParams.js";
 import { decideCloseTabShortcut, isCloseTabShortcut, isReopenTabShortcut, latestClosedTabId } from "./features/workspace/closeTabShortcut.js";
-import { diagramTabName, isDevOpsStudio, isDrawingTab, isKubernetesDiagramPart, offsetBesideDrawing, offsetInPlace, readLastStudio, rememberLastStudio, replaceKubernetesDiagram } from "./features/devops/devopsStudio.js";
+import { DEVOPS_STUDIOS, diagramTabName, isDevOpsStudio, isDrawingTab, isKubernetesDiagramPart, offsetBesideDrawing, offsetInPlace, replaceKubernetesDiagram } from "./features/devops/devopsStudio.js";
 import { useStorageTarget } from "./services/storage/useStorageTarget.js";
 import { createTrailingCoalescer, isCoalescibleTextEdit, textEditSignature } from "./features/canvas/textEditCoalescing.js";
 import { isShapeCreationActive, isTransformGestureActive, selectedIdsKey } from "./features/canvas/transformGesture.js";
@@ -23,6 +23,7 @@ import { useMoreTools } from "./features/navigation/useMoreTools";
 import { useSketchiziPreferences } from "./features/navigation/useSketchiziPreferences";
 import { sceneFromEmbedSvg } from "./features/links/embedToCanvas.js";
 import { countLiveElements, describeClosedAt, findClosedByOriginalId } from "./features/workspace/closedTabs.js";
+import StudioGlyph from "./features/devops/StudioGlyph.jsx";
 import { WELCOME_CATEGORIES, filterWelcomeGroups } from "./features/workspace/welcomeCatalog.js";
 import { getCommandPaletteShortcut, isCommandPaletteShortcut } from "./features/commands/platformShortcut.js";
 import { getInitialThemeMode } from "./features/navigation/themePreference.js";
@@ -163,10 +164,11 @@ const STARTUP_CANVAS_CHOICES = [
   { mode: "pages", accent: "pages", tag: "Structured", art: <><path d="M6 8h34l10 10v62H6z" /><path d="M40 8v10h10" /><rect x="12" y="24" width="26" height="16" rx="2" /><path d="M12 48h30M12 56h30M12 64h20" /><path d="M56 22h18l10 10v48H56z" /><path d="M74 22v10h10" /><path d="M62 42h16M62 50h16M62 58h10" /></>, label: "Pages", description: "Organize your work across separate pages.", icon: <><rect x="5" y="3.5" width="12" height="15" rx="1.5" /><path d="M8 7.5h6M8 11h6M8 14.5h4" /><path d="M9 20.5h10a1 1 0 0 0 1-1v-13" /></> },
   { mode: "todo", accent: "todo", tag: "Tasks", art: <><rect x="2" y="4" width="96" height="74" rx="6" /><path d="M10 12h18M42 12h18M74 12h18" /><rect x="8" y="20" width="22" height="14" rx="3" /><rect x="40" y="20" width="22" height="14" rx="3" /><rect x="72" y="20" width="22" height="14" rx="3" /><rect x="8" y="40" width="22" height="14" rx="3" /><rect x="40" y="40" width="22" height="14" rx="3" /><rect x="8" y="60" width="22" height="14" rx="3" /><path d="m47 27 3 3 6-6" /></>, label: "Todo", description: "Plan and track tasks for your canvas.", icon: <><rect x="4" y="3.5" width="16" height="17" rx="2" /><path d="m7.5 9 1.5 1.5L12 7.5M14 9h3M7.5 15l1.5 1.5 3-3M14 15h3" /></> },
   { mode: "system-design", accent: "system", tag: "Architecture", art: <><ellipse cx="20" cy="32" rx="16" ry="6" /><path d="M4 32v18c0 3.3 7 6 16 6s16-2.7 16-6V32" /><rect x="66" y="4" width="30" height="26" rx="3" /><path d="M66 13h30M66 22h30" /><rect x="66" y="46" width="30" height="26" rx="3" /><path d="M66 55h30M66 64h30" /><path d="M36 40h8c8 0 8-23 16-23h6M36 46h8c8 0 8 29 16 29h6" /></>, className: "startup-canvas-option-system-design", label: "System Design", description: "Architect systems, simulate load & export stacks.", icon: <><rect x="9" y="3" width="6" height="5" rx="1" /><rect x="3" y="16" width="6" height="5" rx="1" /><rect x="15" y="16" width="6" height="5" rx="1" /><path d="M12 8v4M6 16v-4h12v4" /></> },
-  { mode: "storyboards", accent: "story", tag: "Sequential", art: <><rect x="4" y="6" width="28" height="22" rx="3" /><rect x="36" y="6" width="28" height="22" rx="3" /><rect x="68" y="6" width="28" height="22" rx="3" /><path d="M6 34h24M38 34h24M70 34h24" /><rect x="4" y="42" width="28" height="22" rx="3" /><rect x="36" y="42" width="28" height="22" rx="3" /><rect x="68" y="42" width="28" height="22" rx="3" /><path d="M6 70h24M38 70h24M70 70h24" /></>, className: "startup-canvas-option-storyboards", label: "Storyboards", description: "Sequence multi-frame boards & step-by-step walkthroughs.", icon: <><rect x="3" y="4" width="18" height="11" rx="1.5" /><path d="M3 19.5h4.5M9.75 19.5h4.5M16.5 19.5H21" /></> },
-  { mode: "devops", accent: "devops", tag: "Infrastructure", art: <><rect x="36" y="2" width="28" height="18" rx="3" /><rect x="4" y="38" width="26" height="18" rx="3" /><rect x="37" y="38" width="26" height="18" rx="3" /><rect x="70" y="38" width="26" height="18" rx="3" /><path d="M50 20v18M17 38v-9h66v9" /><path d="M43 11h14M10 47h14M43 47h14M76 47h14" /><ellipse cx="50" cy="70" rx="14" ry="4.5" /><path d="M36 70v6c0 2.5 6.3 4.5 14 4.5S64 78.5 64 76v-6M50 56v9.5" /></>, label: "DevOps Studio", description: "Turn Docker, Kubernetes, SQL, Terraform & GitHub Actions into diagrams.", icon: <><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z" /><path d="m4.3 7.600 7.700 4.400 7.700-4.400M12 12v8.800" /></> },
-  { mode: "thinking", accent: "thinking", tag: "Brainstorm", art: <><rect x="34" y="30" width="32" height="16" rx="8" /><rect x="2" y="10" width="16" height="9" rx="4.5" /><rect x="2" y="57" width="16" height="9" rx="4.5" /><rect x="80" y="6" width="18" height="9" rx="4.5" /><rect x="80" y="34" width="18" height="9" rx="4.5" /><rect x="80" y="62" width="18" height="9" rx="4.5" /><path d="M34 38C26 38 24 15 18 15M34 38C26 38 24 62 18 62M66 38C74 38 74 11 80 11M66 38h14M66 38C74 38 74 66 80 66" /></>, className: "startup-canvas-option-thinking", label: "Thinking Board", description: "Brainstorm, connect ideas, and map out messy thoughts.", icon: <><circle cx="5.5" cy="12" r="2.4" /><circle cx="18.5" cy="5.5" r="2.4" /><circle cx="18.5" cy="18.5" r="2.4" /><path d="M7.8 11c4-.3 5-4.5 9-4.6M7.8 13c4 .3 5 4.5 9 4.7" /></> },
+  { mode: "storyboards", accent: "story", tag: "Sequential", art: <><rect x="4" y="6" width="28" height="22" rx="3" /><rect x="36" y="6" width="28" height="22" rx="3" /><rect x="68" y="6" width="28" height="22" rx="3" /><path d="M6 34h24M38 34h24M70 34h24" /><rect x="4" y="42" width="28" height="22" rx="3" /><rect x="36" y="42" width="28" height="22" rx="3" /><rect x="68" y="42" width="28" height="22" rx="3" /><path d="M6 70h24M38 70h24M70 70h24" /></>, className: "startup-canvas-option-storyboards", label: "Storyboards", description: "Frame-by-frame boards and walkthroughs.", icon: <><rect x="3" y="4" width="18" height="11" rx="1.5" /><path d="M3 19.5h4.5M9.75 19.5h4.5M16.5 19.5H21" /></> },
+  { mode: "thinking", accent: "thinking", tag: "Brainstorm", art: <><rect x="34" y="30" width="32" height="16" rx="8" /><rect x="2" y="10" width="16" height="9" rx="4.5" /><rect x="2" y="57" width="16" height="9" rx="4.5" /><rect x="80" y="6" width="18" height="9" rx="4.5" /><rect x="80" y="34" width="18" height="9" rx="4.5" /><rect x="80" y="62" width="18" height="9" rx="4.5" /><path d="M34 38C26 38 24 15 18 15M34 38C26 38 24 62 18 62M66 38C74 38 74 11 80 11M66 38h14M66 38C74 38 74 66 80 66" /></>, className: "startup-canvas-option-thinking", label: "Thinking Board", description: "Brainstorm, connect and sort out ideas.", icon: <><circle cx="5.5" cy="12" r="2.4" /><circle cx="18.5" cy="5.5" r="2.4" /><circle cx="18.5" cy="18.5" r="2.4" /><path d="M7.8 11c4-.3 5-4.5 9-4.6M7.8 13c4 .3 5 4.5 9 4.7" /></> },
   { mode: "markdown", accent: "markdown", tag: "Documentation", art: <><rect x="14" y="2" width="72" height="80" rx="5" /><path d="m24 14-5 4 5 4M36 14l5 4-5 4M32 12l-3 12" /><path d="M20 34h20" strokeWidth="3" /><path d="M46 34h20M20 43h46M20 52h34" /><path d="m24 64-5 4 5 4M36 64l5 4-5 4" /></>, className: "startup-canvas-option-markdown", label: "Markdown", description: "Write Markdown with a live, MarkText-style preview.", icon: <><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M6 15V9l3 3.5L12 9v6M16.5 9v6m0 0-2-2m2 2 2-2" /></> },
+  // One click each: these start from a file, so they are small buttons below the blank canvases.
+  ...DEVOPS_STUDIOS.map(([mode, label, description]) => ({ mode, label, description, accent: mode })),
 ];
 
 /** What draws the studios' diagrams, with its product logos: loaded when the first one is made. The text is measured, so its font too. */
@@ -238,14 +240,6 @@ function App() {
     setTerraformStudioOpen(id === "terraform");
     setActionsStudioOpen(id === "actions");
   }, []);
-  // Remembered however it was opened, so the welcome screen's DevOps card brings back the one used last.
-  useEffect(() => {
-    if (dockerStudioOpen) rememberLastStudio("docker");
-    else if (kubernetesStudioOpen) rememberLastStudio("kubernetes");
-    else if (sqlStudioOpen) rememberLastStudio("sql");
-    else if (terraformStudioOpen) rememberLastStudio("terraform");
-    else if (actionsStudioOpen) rememberLastStudio("actions");
-  }, [actionsStudioOpen, dockerStudioOpen, kubernetesStudioOpen, sqlStudioOpen, terraformStudioOpen]);
   // Links from the Docker Compose and Kubernetes pages: /?editor=1&studio=docker
   useEffect(() => {
     const currentUrl = new URL(window.location.href);
@@ -1238,7 +1232,7 @@ function App() {
 
   const chooseStartupCanvas = useCallback((mode) => {
     // The studio opens on top; the welcome screen is still there if it is closed without making a diagram.
-    if (mode === "devops") { openDevOpsStudio(readLastStudio()); return; }
+    if (isDevOpsStudio(mode)) { openDevOpsStudio(mode); return; }
     const hadCanvasTab = canvasTabsRef.current.length > 0;
     startupChoiceMadeRef.current = true;
     // Storyboards always opens its own tab (stored as "frames") with Frame 1 centred; no throwaway blank canvas first.
@@ -2643,7 +2637,7 @@ function App() {
                 <div className="startup-canvas-heading">
                   <div className="startup-canvas-heading-text">
                     <h2 id="startup-canvas-title">What would you like to create today?</h2>
-                    <p className="startup-canvas-lede">Pick a canvas or continue where you left off</p>
+                    <p className="startup-canvas-lede">Start on a blank canvas, or turn a file into a diagram</p>
                   </div>
                   <div className="startup-canvas-open-actions" role="group" aria-label="Open an existing file">
                     <button type="button" className="startup-canvas-open-btn startup-canvas-option startup-canvas-option-wide" onClick={openLocalFileFromStartup} aria-label="Open Local File" title="Open Local File: from this device">
@@ -2676,11 +2670,12 @@ function App() {
                     );
                   }
                   const filtered = welcomeCategory !== "all" || welcomeQuery.trim() !== "";
-                  // One flat grid: the category switch already says what each canvas is for, so section headings only repeated it.
-                  const choices = groups.flatMap((entry) => entry.choices);
+                  // One flat grid of blank canvases: the category switch already says what each is for. What starts from a file follows.
+                  const choices = groups.filter((entry) => entry.group.id !== "files").flatMap((entry) => entry.choices);
+                  const fromFile = groups.find((entry) => entry.group.id === "files");
                   return (
                     <div className={`startup-canvas-groups${filtered ? " is-filtered" : ""}`}>
-                      <div className="startup-canvas-options startup-canvas-options-canvases">
+                      {choices.length > 0 && <div className="startup-canvas-options startup-canvas-options-canvases">
                         {choices.map((choice) => (
                           <button key={choice.mode} type="button" className={`startup-canvas-option startup-canvas-option-${choice.accent}${choice.className ? ` ${choice.className}` : ""}`} onClick={() => chooseStartupCanvas(choice.mode)}>
                             <span className="startup-canvas-option-icon"><svg viewBox="0 0 24 24" aria-hidden="true">{choice.icon}</svg></span>
@@ -2690,7 +2685,18 @@ function App() {
                             <svg className="startup-canvas-option-art" viewBox="0 0 100 84" aria-hidden="true" focusable="false">{choice.art}</svg>
                           </button>
                         ))}
-                      </div>
+                      </div>}
+                      {fromFile && <section className="startup-canvas-files" aria-label={fromFile.group.title}>
+                        {welcomeCategory !== "files" && <h3>{fromFile.group.title}</h3>}
+                        <div className="startup-canvas-files-row">
+                          {fromFile.choices.map((choice) => (
+                            <button key={choice.mode} type="button" className={`startup-canvas-file startup-canvas-file-${choice.accent}`} onClick={() => chooseStartupCanvas(choice.mode)}>
+                              <span className="startup-canvas-file-icon"><StudioGlyph studio={choice.mode} /></span>
+                              <span className="startup-canvas-file-text"><strong>{choice.label}</strong><small>{choice.description}</small></span>
+                            </button>
+                          ))}
+                        </div>
+                      </section>}
                     </div>
                   );
                 })()}

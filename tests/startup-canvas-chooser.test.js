@@ -14,8 +14,8 @@ test("Start with chooser exposes all primary workspace options", () => {
   assert.match(appSource, /Architect systems, simulate load & export stacks\./);
   assert.match(appSource, /mode: "storyboards"/);
   assert.match(appSource, /mode: "thinking"/);
-  assert.match(appSource, /Brainstorm, connect ideas, and map out messy thoughts\./);
-  assert.match(appSource, /Sequence multi-frame boards & step-by-step walkthroughs\./);
+  assert.match(appSource, /Brainstorm, connect and sort out ideas\./);
+  assert.match(appSource, /Frame-by-frame boards and walkthroughs\./);
 });
 
 test("System Design startup choice closes the chooser and opens the active workspace", () => {

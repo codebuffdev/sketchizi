@@ -540,3 +540,10 @@
 
 /* The menu for a new tab stays inside a low window and scrolls. */
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-menu { max-height: calc(100dvh - 72px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+
+/* "Diagram from a file" in that menu: one line each, with the kind of file at the end. */
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-eyebrow--files { margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--gt-island-border); }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option { min-height: 46px; padding-block: 5px; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--file { min-height: 38px; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--file .canvas-tabs-create-option-copy { flex: 1; flex-direction: row; align-items: baseline; justify-content: space-between; gap: 10px; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--file .canvas-tabs-create-option-copy > * { white-space: nowrap; }

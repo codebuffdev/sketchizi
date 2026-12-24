@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
-  diagramTabName, isDevOpsStudio, isDrawingTab, offsetBesideDrawing, offsetInPlace, replaceKubernetesDiagram, readLastStudio, readStudioDraft, rememberLastStudio, suggestionPlacement, writeStudioDraft,
+  diagramTabName, isDevOpsStudio, isDrawingTab, offsetBesideDrawing, offsetInPlace, replaceKubernetesDiagram, readStudioDraft, suggestionPlacement, writeStudioDraft,
 } from "../src/features/devops/devopsStudio.js";
 import { composeServiceType } from "../src/features/docker-compose/composeServiceType.js";
 
@@ -36,13 +36,9 @@ test("drafts can hold passwords, so they stay in this browser tab", async () => 
   assert.match(source, /writeStudioDraft\(id, text, store = storage\("sessionStorage"\)\)/);
 });
 
-test("the last studio is remembered, and only a known one", () => {
-  const store = memory();
-  assert.equal(readLastStudio(store), "docker");
-  rememberLastStudio("kubernetes", store);
-  rememberLastStudio("ansible", store);
-  assert.equal(readLastStudio(store), "kubernetes");
-  assert.equal(readLastStudio(blocked), "docker");
+test("only a known studio opens", () => {
+  assert.equal(isDevOpsStudio("sql"), true);
+  assert.equal(isDevOpsStudio("ansible"), false);
   assert.equal(isDevOpsStudio(null), false);
 });
 
@@ -110,7 +106,8 @@ test("both studios can be found: + menu, welcome screen, links from their pages,
   ].map(read));
   assert.match(tabs, /onCreate\?\.\(\{ type: "studio", mode: studio \}\)/);
   assert.match(app, /options\?\.type === "studio"\) \{ openDevOpsStudio\(options\.mode\)/);
-  assert.match(app, /\{ mode: "devops", accent: "devops"/);
+  assert.match(app, /DEVOPS_STUDIOS\.map\(\(\[mode, label, description\]\)/, "one button for each on the welcome screen");
+  assert.match(app, /isDevOpsStudio\(mode\)\) \{ openDevOpsStudio\(mode\)/);
   assert.match(app, /searchParams\.get\("studio"\)/);
   assert.match(docker, /<StudioSwitch active="docker"/);
   assert.match(k8s, /<StudioSwitch active="kubernetes"/);
