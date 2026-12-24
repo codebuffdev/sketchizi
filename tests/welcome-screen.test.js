@@ -105,3 +105,9 @@ test("welcome screen hides the Saved Files buttons from the title bar and rail",
   const block = css.slice(css.indexOf('.app[data-welcome-open="true"] .sketchizi-tool-sidebar'));
   assert.ok(block.indexOf("desktop-app-workspace-trigger") < block.indexOf("display: none !important"));
 });
+
+test("the filter for files shows full cards, each with its own drawing", () => {
+  const cards = readFileSync(new URL("../src/features/workspace/fileCards.jsx", import.meta.url), "utf8");
+  for (const mode of WELCOME_GROUPS.find((group) => group.id === "files").modes) assert.match(cards, new RegExp(`\\n  ${mode}: \\{\\n    tag: "[^"]+", about: "[^"]+",\\n    art: `), mode);
+  assert.match(app, /!choices\.length \? <div className="startup-canvas-options startup-canvas-options-files">/);
+});

@@ -253,6 +253,11 @@
 .startup-canvas-file-text > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .startup-canvas-file-text strong { font: 600 13.5px/1.3 system-ui, sans-serif; letter-spacing: -.01em; }
 .startup-canvas-file-text small { margin-top: 2px; font: 400 12.5px/1.3 system-ui, sans-serif; color: var(--w-muted); }
+/* The filter "From a file": the same cards as the canvases, three in a row. */
+.app .startup-canvas-chooser .startup-canvas-options-files { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.app .startup-canvas-chooser .startup-canvas-options-files .startup-canvas-option > .startup-canvas-option-art { height: 136px; }
+.app .startup-canvas-chooser .startup-canvas-options-files .startup-canvas-option > .startup-canvas-option-icon { width: 32px; height: 32px; }
+.app .startup-canvas-chooser .startup-canvas-options-files .startup-canvas-option-icon svg { width: 20px; height: 20px; }
 /* The colours of the "+" menu. */
 .startup-canvas-file-docker { --accent: 96 165 250; }
 .startup-canvas-file-kubernetes { --accent: 129 140 248; }
@@ -344,7 +349,7 @@
   .startup-canvas-rail-scroll { overflow: visible; padding: 18px 24px 8px; }
   .startup-canvas-devbar { padding: 12px 24px 18px; }
   .app .startup-canvas-chooser .startup-canvas-topbar { padding: 12px 24px; }
-  .app .startup-canvas-chooser .startup-canvas-options-canvases { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app .startup-canvas-chooser :is(.startup-canvas-options-canvases, .startup-canvas-options-files) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 720px) {
   .app .startup-canvas-chooser .startup-canvas-topbar { flex-wrap: wrap; gap: 12px; }
@@ -358,11 +363,11 @@
   .startup-canvas-rail-scroll { padding: 16px 16px 8px; }
   .startup-canvas-devbar { padding: 12px 16px 16px; }
   .app .startup-canvas-chooser .startup-canvas-topbar { padding: 12px 16px; }
-  .app .startup-canvas-chooser .startup-canvas-options-canvases { grid-template-columns: minmax(0, 1fr); }
+  .app .startup-canvas-chooser :is(.startup-canvas-options-canvases, .startup-canvas-options-files) { grid-template-columns: minmax(0, 1fr); }
   .startup-canvas-file { flex-basis: 156px; gap: 7px; padding-inline: 7px; }
   .startup-canvas-file-icon { width: 27px; height: 27px; }
   .startup-canvas-file-text strong { font-size: 13px; }
-  .app .startup-canvas-chooser .startup-canvas-option > .startup-canvas-option-art { height: 84px; }
+  .app .startup-canvas-chooser .startup-canvas-option.startup-canvas-option > .startup-canvas-option-art { height: 84px; }
   .app .startup-canvas-chooser .startup-canvas-option > .startup-canvas-option-desc { max-width: none; }
   .app .startup-canvas-chooser .startup-canvas-option-wide { flex-wrap: wrap; }
 }

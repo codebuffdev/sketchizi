@@ -23,6 +23,7 @@ import { useMoreTools } from "./features/navigation/useMoreTools";
 import { useSketchiziPreferences } from "./features/navigation/useSketchiziPreferences";
 import { sceneFromEmbedSvg } from "./features/links/embedToCanvas.js";
 import { countLiveElements, describeClosedAt, findClosedByOriginalId } from "./features/workspace/closedTabs.js";
+import { FILE_CARDS } from "./features/workspace/fileCards.jsx";
 import StudioGlyph from "./features/devops/StudioGlyph.jsx";
 import { WELCOME_CATEGORIES, filterWelcomeGroups } from "./features/workspace/welcomeCatalog.js";
 import { getCommandPaletteShortcut, isCommandPaletteShortcut } from "./features/commands/platformShortcut.js";
@@ -168,8 +169,8 @@ const STARTUP_CANVAS_CHOICES = [
   { mode: "storyboards", accent: "story", tag: "Sequential", art: <><rect x="4" y="6" width="28" height="22" rx="3" /><rect x="36" y="6" width="28" height="22" rx="3" /><rect x="68" y="6" width="28" height="22" rx="3" /><path d="M6 34h24M38 34h24M70 34h24" /><rect x="4" y="42" width="28" height="22" rx="3" /><rect x="36" y="42" width="28" height="22" rx="3" /><rect x="68" y="42" width="28" height="22" rx="3" /><path d="M6 70h24M38 70h24M70 70h24" /></>, className: "startup-canvas-option-storyboards", label: "Storyboards", description: "Frame-by-frame boards and walkthroughs.", icon: <><rect x="3" y="4" width="18" height="11" rx="1.5" /><path d="M3 19.5h4.5M9.75 19.5h4.5M16.5 19.5H21" /></> },
   { mode: "thinking", accent: "thinking", tag: "Brainstorm", art: <><rect x="34" y="30" width="32" height="16" rx="8" /><rect x="2" y="10" width="16" height="9" rx="4.5" /><rect x="2" y="57" width="16" height="9" rx="4.5" /><rect x="80" y="6" width="18" height="9" rx="4.5" /><rect x="80" y="34" width="18" height="9" rx="4.5" /><rect x="80" y="62" width="18" height="9" rx="4.5" /><path d="M34 38C26 38 24 15 18 15M34 38C26 38 24 62 18 62M66 38C74 38 74 11 80 11M66 38h14M66 38C74 38 74 66 80 66" /></>, className: "startup-canvas-option-thinking", label: "Thinking Board", description: "Brainstorm, connect and sort out ideas.", icon: <><circle cx="5.5" cy="12" r="2.4" /><circle cx="18.5" cy="5.5" r="2.4" /><circle cx="18.5" cy="18.5" r="2.4" /><path d="M7.8 11c4-.3 5-4.5 9-4.6M7.8 13c4 .3 5 4.5 9 4.7" /></> },
   { mode: "markdown", accent: "markdown", tag: "Documentation", art: <><rect x="14" y="2" width="72" height="80" rx="5" /><path d="m24 14-5 4 5 4M36 14l5 4-5 4M32 12l-3 12" /><path d="M20 34h20" strokeWidth="3" /><path d="M46 34h20M20 43h46M20 52h34" /><path d="m24 64-5 4 5 4M36 64l5 4-5 4" /></>, className: "startup-canvas-option-markdown", label: "Markdown", description: "Write Markdown with a live, MarkText-style preview.", icon: <><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M6 15V9l3 3.5L12 9v6M16.5 9v6m0 0-2-2m2 2 2-2" /></> },
-  // One click each: these start from a file, so they are small buttons below the blank canvases.
-  ...DEVOPS_STUDIOS.map(([mode, label, description]) => ({ mode, label, description, accent: mode })),
+  // One click each: these start from a file, so they are small buttons below the blank canvases, and cards when they are the only ones shown.
+  ...DEVOPS_STUDIOS.map(([mode, label, description]) => ({ mode, label, description, accent: "file", className: `startup-canvas-file-${mode}`, ...FILE_CARDS[mode] })),
 ];
 
 /** What draws the studios' diagrams, with its product logos: loaded when the first one is made. The text is measured, so its font too. */
@@ -2674,29 +2675,29 @@ function App() {
                   // One flat grid of blank canvases: the category switch already says what each is for. What starts from a file follows.
                   const choices = groups.filter((entry) => entry.group.id !== "files").flatMap((entry) => entry.choices);
                   const fromFile = groups.find((entry) => entry.group.id === "files");
+                  const card = (choice) => (
+                    <button key={choice.mode} type="button" className={`startup-canvas-option startup-canvas-option-${choice.accent}${choice.className ? ` ${choice.className}` : ""}`} onClick={() => chooseStartupCanvas(choice.mode)}>
+                      <span className="startup-canvas-option-icon">{choice.icon ? <svg viewBox="0 0 24 24" aria-hidden="true">{choice.icon}</svg> : <StudioGlyph studio={choice.mode} />}</span>
+                      <span className="startup-canvas-option-label">{choice.label}</span>
+                      <span className="startup-canvas-option-desc">{choice.about || choice.description}</span>
+                      <span className="startup-canvas-option-tag" aria-hidden="true">{choice.tag}</span>
+                      <svg className="startup-canvas-option-art" viewBox="0 0 100 84" aria-hidden="true" focusable="false">{choice.art}</svg>
+                    </button>
+                  );
                   return (
                     <div className={`startup-canvas-groups${filtered ? " is-filtered" : ""}`}>
-                      {choices.length > 0 && <div className="startup-canvas-options startup-canvas-options-canvases">
-                        {choices.map((choice) => (
-                          <button key={choice.mode} type="button" className={`startup-canvas-option startup-canvas-option-${choice.accent}${choice.className ? ` ${choice.className}` : ""}`} onClick={() => chooseStartupCanvas(choice.mode)}>
-                            <span className="startup-canvas-option-icon"><svg viewBox="0 0 24 24" aria-hidden="true">{choice.icon}</svg></span>
-                            <span className="startup-canvas-option-label">{choice.label}</span>
-                            <span className="startup-canvas-option-desc">{choice.description}</span>
-                            <span className="startup-canvas-option-tag" aria-hidden="true">{choice.tag}</span>
-                            <svg className="startup-canvas-option-art" viewBox="0 0 100 84" aria-hidden="true" focusable="false">{choice.art}</svg>
-                          </button>
-                        ))}
-                      </div>}
+                      {choices.length > 0 && <div className="startup-canvas-options startup-canvas-options-canvases">{choices.map(card)}</div>}
                       {fromFile && <section className="startup-canvas-files" aria-label={fromFile.group.title}>
                         {welcomeCategory !== "files" && <h3>{fromFile.group.title}</h3>}
-                        <div className="startup-canvas-files-row">
+                        {/* Shown alone they are cards like the rest; below the canvases, a row of small buttons. */}
+                        {!choices.length ? <div className="startup-canvas-options startup-canvas-options-files">{fromFile.choices.map(card)}</div> : <div className="startup-canvas-files-row">
                           {fromFile.choices.map((choice) => (
-                            <button key={choice.mode} type="button" className={`startup-canvas-file startup-canvas-file-${choice.accent}`} onClick={() => chooseStartupCanvas(choice.mode)}>
+                            <button key={choice.mode} type="button" className={`startup-canvas-file startup-canvas-file-${choice.mode}`} onClick={() => chooseStartupCanvas(choice.mode)}>
                               <span className="startup-canvas-file-icon"><StudioGlyph studio={choice.mode} /></span>
                               <span className="startup-canvas-file-text"><strong>{choice.label}</strong><small>{choice.description}</small></span>
                             </button>
                           ))}
-                        </div>
+                        </div>}
                       </section>}
                     </div>
                   );
