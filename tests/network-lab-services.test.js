@@ -10,6 +10,7 @@ import { addDevice, connect, createLab, defaultConfig, patchConfig, patchPort, r
 import { lookUp } from "../src/features/network-lab/networkNames.js";
 import { addRuleSmart, hiddenLines, readRule } from "../src/features/network-lab/networkRules.js";
 import { findProblems, mainAddress, ping, requestLease, routesOf, visit } from "../src/features/network-lab/networkSim.js";
+import { contentsAt, leaseRecord, recordsOf, totalsOf } from "../src/features/network-lab/networkPackets.js";
 import { labTour } from "../src/features/network-lab/networkTour.js";
 
 const example = (id) => EXAMPLES.find((item) => item.id === id).make();
@@ -186,4 +187,69 @@ test("a new address plan takes rules, OSPF, names and open ports along", () => {
   assert.equal(go(pc, "PC1", "8.8.8.8").ok, true, "the NAT list follows");
   const rings = plan(example("rings"), "Rome Gi0/2", "172.16.2.0", 24);
   assert.equal(go(rings, "Paris-PC", "Rome-PC").ok, true, "OSPF still tells about the new network");
+});
+
+/* ---- the packet tracker ---- */
+const names = (record) => record.stops.map((stop) => stop.name);
+test("a packet is kept with every machine it came to, switches too, and what changed in it", () => {
+  const lab = example("office"), [record] = recordsOf(lab, go(lab, "Sales-PC", "8.8.8.8"));
+  assert.equal(record.ok, true);
+  assert.deepEqual(names(record), ["Sales-PC", "SW1", "R1", "Internet", "Internet", "R1", "SW1", "Sales-PC"]);
+  const at = (index) => Object.fromEntries(contentsAt(record.stops, index).map((item) => [item.key, item]));
+  assert.equal(at(1).vlan.value, "10", "the trunk needs a tag");
+  assert.equal(at(1).macFrom.was, "", "a switch does not touch the addresses");
+  assert.deepEqual([at(2).from.was, at(2).from.value], ["192.168.10.21", "203.0.113.2"]);
+  assert.ok(at(2).macFrom.was && at(2).macTo.was, "each stretch has its own hardware addresses");
+  assert.equal(at(5).to.value, "192.168.10.21");
+  assert.equal(at(3).ttl.value, "63");
+});
+
+test("a lost packet says where and why, and only lost ones are counted as lost", () => {
+  const lab = example("guests"), guest = named(lab, "Guest-1").id;
+  const lost = recordsOf(lab, go(lab, "Guest-1", "Web-Server")), page = recordsOf(lab, visit(lab, guest, "192.168.80.80"));
+  assert.deepEqual([lost[0].ok, lost[0].stops.at(-1).name, lost[0].stops.at(-1).bad], [false, "R1", true]);
+  assert.match(lost[0].stops.at(-1).lines.at(-1), /deny ip any/);
+  assert.ok(page[0].stops.some((stop) => stop.lines.some((line) => /GUESTS at Gi0\/1 lets it through/.test(line))));
+  const totals = totalsOf([...lost, ...page]);
+  assert.deepEqual([totals.sent, totals.lost, [...totals.stopped]], [3, 1, [["R1", 1]]]);
+  assert.equal([...totals.links.values()].reduce((sum, number) => sum + number, 0), 2 + 3 * 2);
+  assert.equal(lost[0].to, "Web-Server", "by name, although it never got there");
+  const refused = recordsOf(lab, visit(lab, named(lab, "Staff-1").id, "192.168.10.12"));
+  assert.equal(refused[0].ok, false);
+  assert.equal(totalsOf(refused).lost, 0, "a refusal is an answer");
+});
+
+test("questions about names, address requests and broken networks are kept as well", () => {
+  let lab = example("names");
+  const pc = named(lab, "PC1").id, found = lookUp(lab, pc, "example.com"), records = recordsOf(lab, visit(lab, pc, found.ip), found);
+  assert.deepEqual(records.map((record) => [record.kind, record.from]), [["Name", "PC1"], ["Name", "Name-Server"], ["Web page", "PC1"]]);
+  const lease = leaseRecord(lab, requestLease(lab, pc), pc);
+  assert.deepEqual([...new Set(lease.stops.map((stop) => stop.message))], ["Discover", "Offer", "Request", "Acknowledge"]);
+  assert.equal(totalsOf([lease]).sent, 4);
+  lab = { ...lab, links: lab.links.filter((link) => ![link.a.device, link.b.device].includes(pc)) };
+  assert.equal(recordsOf(lab, go(lab, "PC1", "Web-Server"))[0].stops[0].bad, true);
+  assert.equal(leaseRecord(lab, requestLease(lab, pc), pc), null, "nothing left the machine");
+  assert.deepEqual(recordsOf(lab, go(lab, "PC1", "127.0.0.1")), []);
+  for (const { make, id } of EXAMPLES) {
+    const all = make(), hosts = all.devices.filter((device) => mainAddress(device));
+    for (const from of hosts) for (const to of hosts) for (const record of recordsOf(all, ping(all, from.id, mainAddress(to)))) for (const [index, stop] of record.stops.entries()) {
+      assert.ok(stop.name && stop.lines.length, `${id}: ${record.from} → ${record.to}`);
+      assert.doesNotMatch(`${stop.lines.join(" ")} ${JSON.stringify(contentsAt(record.stops, index))}`, /undefined|null|NaN/);
+      if (stop.steps.length) assert.equal(stop.steps[0].to, stop.device);
+    }
+  }
+});
+
+test("an address request that a router passes on names the relay", () => {
+  let lab = createLab();
+  const id = {};
+  for (const [name, kind] of Object.entries({ pc: "pc", r: "router", s: "server" })) { const next = addDevice(lab, kind, { name }); lab = next.lab; id[name] = next.device.id; }
+  for (const [from, to] of [["pc", "r"], ["r", "s"]]) lab = connect(lab, { device: id[from] }, { device: id[to] }).lab;
+  lab = set(lab, "r", "interface gi0/0\nip address 10.0.1.1 255.255.255.0\nip helper-address 10.0.2.9\nno shutdown\ninterface gi0/1\nip address 10.0.2.1 255.255.255.0\nno shutdown");
+  lab = patchConfig(patchPort(patchPort(lab, id.s, "Gi0", { ip: "10.0.2.9", prefix: 24 }), id.pc, "Fa0", { mode: "dhcp" }), id.s, { gateway: "10.0.2.1", dhcp: { excluded: [], pools: [{ name: "FAR", net: "10.0.1.0", prefix: 24, gateway: "10.0.1.1", dns: "", days: 1 }] } });
+  const asked = requestLease(lab, id.pc), record = leaseRecord(asked.lab, asked, id.pc);
+  assert.equal(asked.ok, true);
+  assert.deepEqual(names(record).slice(0, 3), ["pc", "r", "s"]);
+  assert.deepEqual([record.stops[1].fields.from, record.stops[1].fields.to], ["10.0.1.1", "10.0.2.9"]);
+  assert.match(record.stops[1].lines[0], /helper address/);
 });

@@ -113,6 +113,51 @@
   .nl-root.has-panel .nl-under { width: min(680px, calc(100% - var(--nl-taken) - 24px)); }
 }
 
+/* ---- packets ---- */
+.nl-device.is-here { border-color: #2563eb; box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.2); z-index: 3; }
+.nl-device.is-here.is-stop { border-color: var(--nl-bad); box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.2); }
+.nl-count rect { fill: #2563eb; stroke: none; }
+.nl-cables .nl-count text { fill: #fff; font: 600 11px/1 Inter, system-ui, sans-serif; }
+.nl-start { align-self: flex-start; }
+.nl-lost { color: var(--nl-bad) !important; font-weight: 600; }
+.nl-end .nl-lost { margin-left: 8px; }
+.nl-dot.is-lost { background: var(--nl-bad); border-color: var(--nl-bad); }
+.nl-records, .nl-counts, .nl-way { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.nl-records { gap: 2px; }
+.nl-records button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border: 0; border-radius: 8px; background: none; text-align: left; }
+.nl-records button:hover { background: var(--nl-soft); }
+.nl-records span { flex: 1; min-width: 0; }
+.nl-records strong, .nl-records small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nl-records strong { font-size: 12.5px; font-weight: 600; }
+.nl-records small, .nl-records time { color: var(--nl-text-2); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.nl-counts li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: 12px; }
+.nl-counts b { font-variant-numeric: tabular-nums; }
+.nl-journey-head { display: grid; gap: 2px; justify-items: start; }
+.nl-journey-head strong { overflow-wrap: anywhere; font-size: 13.5px; }
+.nl-journey-head small { color: var(--nl-text-2); }
+.nl-stop { flex: none; scroll-margin: 60px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-height: 112px; padding: 10px 12px; border: 1px solid var(--nl-border); border-left: 3px solid #2563eb; border-radius: 10px; }
+.nl-stop.is-bad { border-left-color: var(--nl-bad); }
+.nl-stop h3 { font-size: 13px; font-weight: 650; }
+.nl-stop h3 small { margin-left: 8px; color: var(--nl-text-2); font-weight: 400; font-size: 11.5px; }
+.nl-stop p { font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.nl-journey-keys { display: flex; align-items: center; gap: 8px; }
+.nl-journey-keys small { flex: 1; color: var(--nl-text-2); font-variant-numeric: tabular-nums; }
+.nl-contents { margin: 0; }
+.nl-contents div { display: flex; gap: 10px; padding: 3px 6px; border-radius: 6px; font-size: 12px; }
+.nl-contents dt { flex: 0 0 88px; color: var(--nl-text-2); }
+.nl-contents dd { margin: 0; font-family: var(--nl-mono); }
+.nl-contents dd small { margin-left: 6px; color: var(--nl-text-2); font-size: 10.5px; white-space: nowrap; }
+.nl-contents .is-new { background: rgba(37, 99, 235, 0.12); }
+.nl-contents .is-new dd { font-weight: 600; }
+.nl-contents .is-new small { font-weight: 400; }
+.nl-way button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 26px; padding: 2px 6px; border: 0; border-radius: 6px; background: none; font-size: 12px; text-align: left; }
+.nl-way button:hover { background: var(--nl-soft); }
+.nl-way [aria-current] { background: var(--nl-soft); font-weight: 600; }
+.nl-way i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--nl-good); }
+.nl-way .is-back i { background: #2563eb; }
+.nl-way .is-bad i { background: var(--nl-bad); }
+.nl-way small { color: var(--nl-text-2); font-weight: 400; }
+
 /* ---- examples, tour ---- */
 .nl-empty { width: min(560px, calc(100% - 200px)); }
 .nl-empty h3 { margin: 4px 0 10px; font-size: 12.5px; font-weight: 600; color: var(--nl-text-2); }
@@ -307,7 +352,7 @@
 @media (max-width: 699px) {
   .nl-root .nl-bar hr { display: none; }
   .nl-root .nl-bar { gap: 0; left: 6px; right: 6px; width: fit-content; margin: 0 auto; transform: none; }
-  .nl-root .nl-bar button { flex: 0 1 auto; width: auto; min-width: 36px !important; padding: 0 5px; }
+  .nl-root .nl-bar button { flex: 0 1 auto; width: auto; min-width: 32px !important; padding: 0 5px; }
   .app:has(.nl-root.is-touring) .sk-hud-dock { display: none; }
   .nl-bar :is([aria-label="Zoom in"], [aria-label="Zoom out"], .nl-zoom) { display: none; }
   .nl-palette { top: auto; bottom: calc(10px + var(--safe-bottom, 0px)); left: 50%; flex-direction: row; transform: translateX(-50%); }
@@ -317,7 +362,10 @@
   .nl-panel.is-terminal { height: 56%; }
   .nl-root :is(input, select, textarea) { font-size: 16px; }
   .nl-under { top: calc(var(--nl-row) + 48px); bottom: auto; flex-direction: column; }
-  .nl-strip { flex-wrap: wrap; }
+  .nl-strip, .nl-result { flex-wrap: wrap; }
+  .nl-result p { flex: 1 1 calc(100% - 56px); }
+  .nl-result .nl-btn { order: 1; }
+  .nl-root .nl-stop { min-height: auto; }
   .nl-empty { top: 46%; width: calc(100% - 24px); max-height: 62%; overflow-y: auto; pointer-events: auto; }
   .nl-tour { bottom: calc(8px + var(--safe-bottom, 0px)); }
   .nl-strip select, .nl-strip input { width: 118px; }

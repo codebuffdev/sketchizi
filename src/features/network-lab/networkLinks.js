@@ -34,9 +34,9 @@ export const gatewayOf = (device) => { const leased = Object.values(device.confi
 /* ------------------------------------------------------------------ switches */
 const allows = (port, vlan) => port.allowed === "all" || port.allowed === undefined || port.allowed.includes(vlan) || vlan === (port.native || 1);
 /** The VLAN a frame belongs to once it is inside the switch, or null when the port drops it. */
-const vlanIn = (port, tag) => (port.mode === "trunk" ? (tag === null ? port.native || 1 : allows(port, tag) ? tag : null) : tag === null || tag === port.vlan ? port.vlan : null);
+export const vlanIn = (port, tag) => (port.mode === "trunk" ? (tag === null ? port.native || 1 : allows(port, tag) ? tag : null) : tag === null || tag === port.vlan ? port.vlan : null);
 /** The tag it leaves with; undefined when it does not go out there. */
-const tagOut = (port, vlan) => (port.mode === "trunk" ? (vlan === (port.native || 1) ? null : allows(port, vlan) ? vlan : undefined) : port.vlan === vlan ? null : undefined);
+export const tagOut = (port, vlan) => (port.mode === "trunk" ? (vlan === (port.native || 1) ? null : allows(port, vlan) ? vlan : undefined) : port.vlan === vlan ? null : undefined);
 
 /**
  * Where a broadcast from a port gets to: `[{ device, item, steps }]`, nearest first. Switches pass it on inside one VLAN; a

@@ -93,26 +93,48 @@ function stoppedAt(device, name, way, packet) {
   return { reason: rule ? `${device.name} blocks this: “${ruleText(rule)}” (${where}).` : `${device.name} blocks this: no line of the ${where}, allows it, and the rest is always blocked.`, fix: { type: "show", part: "rules", device: device.id, label: "Show the rules" } };
 }
 
+/** The line that lets a packet pass a port with a list, in words; "" when nothing is checked there. */
+function passedBy(device, name, way, packet) {
+  const settings = name.includes(".") ? device.config.subs[name] : device.config.ports[name], listName = settings?.[way === "in" ? "aclIn" : "aclOut"];
+  const { rule } = checkList(device, listName, packet);
+  return rule ? `List ${listName} at ${portName(device, name)} lets it through: “${ruleText(rule)}”.` : "";
+}
+/** Why a packet leaves through this port. */
+function whyThisWay(device, route, dst, nextHop, item) {
+  if (!route.type) return `The answer goes back the way the question came, to ${nextHop}.`;
+  if (route.type === "G") return `${dst} is not in ${device.name}’s own network, so it goes to the gateway ${nextHop}.`;
+  const net = cidr(route.net, route.prefix), port = portName(device, item.name);
+  if (route.type === "C") return roleOf(device) === "host" ? `${dst} is in ${device.name}’s own network ${net}, so it goes straight there.` : `${dst} is in ${net}, which is at ${port}.`;
+  return `${device.name}’s table says: ${route.prefix ? net : "everything else"} is behind ${nextHop}, out of ${port} (${route.type === "O" ? "learned with OSPF" : "a typed-in route"}).`;
+}
+
 /**
  * Sends one packet from a machine. `{ ok, steps, hops, at, reason, fix, notes, source, entered, packet, passed }`: `hops` are the routers it
  * passed, `at` the machine where it ended, `entered` how it got in there (for the Internet's way back), `source` the address it carries in the
- * end. `table` collects what NAT swapped, so that the answer finds its way back.
+ * end, `trail` every machine with an address on the way and what it decided: `{ device, at, in, out, packet, lines, bad }` (`at`: cables passed before). `table` collects what NAT swapped, so that the answer finds its way back.
  */
 export function send(lab, fromId, target, { source = "", back = null, proto = "icmp", port = 0, sport = proto === "icmp" ? 0 : 50000, table = [] } = {}) {
-  const steps = [], hops = [], notes = [], passed = [];
+  const steps = [], hops = [], notes = [], passed = [], trail = [];
   let packet = { proto, src: source, dst: target, sport, dport: port, reply: Boolean(back), ...(proto === "icmp" ? { icmp: back ? "echo-reply" : "echo" } : {}) };
   let device = deviceById(lab, fromId), entered = null;
-  const end = (more) => ({ steps, hops, notes, passed, at: device.id, source: packet.src, packet, entered, ...more });
-  const stop = (reason, fix) => end({ ok: false, reason, fix });
+  let here;
+  const arrive = () => { here = { device: device.id, at: steps.length, in: entered?.port || "", out: "", packet, lines: [] }; trail.push(here); };
+  const say = (text) => here.lines.push(text);
+  const end = (more) => { here.packet = packet; return { steps, hops, notes, passed, trail, at: device.id, source: packet.src, packet, entered, ...more }; };
+  const stop = (reason, fix) => { say(reason); here.bad = true; return end({ ok: false, reason, fix }); };
   for (let count = 0; count < MAX_HOPS; count += 1) {
     const role = roleOf(device);
     const items = interfacesOf(device);
+    arrive();
     if (count && role === "router") {
       const blocked = stoppedAt(device, entered.port, "in", packet);
       if (blocked) return stop(blocked.reason, blocked.fix);
+      const allowed = passedBy(device, entered.port, "in", packet);
+      if (allowed) say(allowed);
       if (sideOf(device, entered.port) === "outside") {
         const swapped = swapIn(device, packet, table);
         if (swapped !== packet) notes.push(`${device.name} swapped ${packet.dst} back for ${swapped.dst}${swapped.dport !== packet.dport ? `, port ${swapped.dport}` : ""} (NAT).`);
+        if (swapped !== packet) say(notes.at(-1));
         packet = swapped;
       }
     }
@@ -121,6 +143,7 @@ export function send(lab, fromId, target, { source = "", back = null, proto = "i
     if (own) {
       if (!own.on) return stop(off(device, own.port, `${dst} is on ${device.name}, but `).reason, off(device, own.port).fix);
       packet = { ...packet, src: packet.src || dst };
+      say(`${dst} is ${device.name}’s own address, so the packet has arrived.`);
       return end({ ok: true });
     }
     const routes = routesOf(lab, device);
@@ -133,7 +156,7 @@ export function send(lab, fromId, target, { source = "", back = null, proto = "i
         const cause = hops.map((hop) => deviceById(lab, hop.device)).filter((hop) => roleOf(hop) === "router").map((hop) => deadRoute(lab, hop, dst)).find(Boolean);
         return cause ? stop(`${cause.reason} The packet went to the Internet instead.`, cause.fix) : stop(`${dst} is a private address. The Internet does not carry those, so it cannot find it.`);
       }
-      else return end({ ok: true });
+      else { say(`${dst} is a public address, and the Internet knows the way to it.`); return end({ ok: true }); }
     }
     if (!route) {
       const items2 = items.filter((item) => item.ip);
@@ -155,16 +178,21 @@ export function send(lab, fromId, target, { source = "", back = null, proto = "i
       if (dst === network.broadcast) return stop(`${dst} is the broadcast address of ${network.cidr}, not one machine.`);
     }
     packet = { ...packet, src: packet.src || item.ip };
+    here.out = item.name;
+    say(whyThisWay(device, route, dst, nextHop, item));
     if (count && role === "router") {
       passed.push({ device: device.id, in: entered.port, out: item.name });
       if (sideOf(device, entered.port) === "inside" && sideOf(device, item.name) === "outside") {
         const swapped = swapOut(device, packet, item.name, table);
         if (swapped.error) return stop(swapped.error);
         if (swapped.packet !== packet) notes.push(`${device.name} swapped ${packet.src} for ${swapped.packet.src} (NAT).`);
+        if (swapped.packet !== packet) say(notes.at(-1));
         packet = swapped.packet;
       }
       const blocked = stoppedAt(device, item.name, "out", packet);
       if (blocked) return stop(blocked.reason, blocked.fix);
+      const allowed = passedBy(device, item.name, "out", packet);
+      if (allowed) say(allowed);
     }
     const domain = reach(lab, device, item.port, item.tag);
     let next = domain.find((entry) => entry.item.ip === nextHop);
@@ -180,12 +208,14 @@ export function send(lab, fromId, target, { source = "", back = null, proto = "i
       const lead = route.type === "G" ? `${device.name}’s gateway ${nextHop} does not answer. ` : route.type === "S" || route.type === "O" ? `${device.name} sends this to the next router ${nextHop}, which does not answer. ` : "";
       return stop(lead + why.reason, why.fix);
     }
+    here.packet = packet;
     steps.push(...next.steps);
     entered = { port: next.item.name, ip: item.ip };
     device = next.device;
-    if (device.config.ports && roleOf(device) === "host" && !interfacesOf(device).some((entry) => entry.ip === dst)) return stop(`${device.name} got this packet, but it is not a router and does not pass packets on.`);
+    if (device.config.ports && roleOf(device) === "host" && !interfacesOf(device).some((entry) => entry.ip === dst)) { arrive(); return stop(`${device.name} got this packet, but it is not a router and does not pass packets on.`); }
     if (roleOf(device) !== "host") hops.push({ device: device.id, ip: next.item.ip });
   }
+  arrive();
   const names = [...new Set(hops.slice(-6).map((hop) => deviceById(lab, hop.device).name))];
   return stop(`The packet goes round in circles between ${names.join(" and ")}: their routes point at each other.`);
 }
@@ -198,7 +228,7 @@ export function exchange(lab, fromId, target, { proto = "icmp", port = 0, table 
   const start = deviceById(lab, fromId);
   if (parseIp(target) === null) return { ok: false, reason: `“${target}” is not an IP address.`, target };
   if (roleOf(start) === "switch") return { ok: false, reason: `${start.name} only passes frames on; it has no address of its own to ping from.`, target };
-  if (Math.floor(parseIp(target) / 2 ** 24) === 127) return { ok: true, there: { steps: [], hops: [], notes: [], at: fromId, packet: { dport: port } }, back: { steps: [], hops: [], notes: [] }, target };
+  if (Math.floor(parseIp(target) / 2 ** 24) === 127) return { ok: true, there: { steps: [], hops: [], notes: [], trail: [], at: fromId, packet: { dport: port } }, back: { steps: [], hops: [], notes: [], trail: [] }, target };
   const there = send(lab, fromId, target, { proto, port, table });
   if (!there.ok) return { ok: false, there, failed: "there", at: there.at, reason: there.reason, fix: there.fix, target };
   const answering = deviceById(lab, there.at);

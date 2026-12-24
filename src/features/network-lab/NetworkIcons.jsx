@@ -16,6 +16,7 @@ const SHAPES = {
   trash: <path d="M4 7h16M9 7V4.500h6V7M6.5 7l.8 12.500h9.400L17.5 7" />,
   copy: <><rect x="8.5" y="8.5" width="11" height="11" rx="2" /><path d="M5.5 15.500v-9a2 2 0 0 1 2-2h9" /></>,
   walk: <><circle cx="12" cy="12" r="9" /><path d="M10 8.300v7.400l6-3.700z" /></>,
+  packets: <><path d="M4 6h10M4 12h16M4 18h7" /><circle cx="18" cy="6" r="2" /><circle cx="15" cy="18" r="2" /></>,
   play: <path d="M7 4.500v15l12-7.500z" />,
   pause: <path d="M8 5v14M16 5v14" />,
   examples: <><rect x="3.500" y="4" width="7" height="7" rx="1.500" /><rect x="13.500" y="4" width="7" height="7" rx="1.500" /><rect x="3.500" y="14" width="7" height="6" rx="1.500" /><rect x="13.500" y="14" width="7" height="6" rx="1.500" /></>,
