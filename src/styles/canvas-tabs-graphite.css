@@ -372,6 +372,7 @@
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--kubernetes { --co: 129 140 248; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--sql { --co: 250 204 21; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--terraform { --co: 196 148 255; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--actions { --co: 125 211 252; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--notion { --co: 248 113 113; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--infinity { --co: 109 40 217; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--pages { --co: 2 132 199; }
@@ -383,6 +384,7 @@
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--kubernetes { --co: 67 56 202; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--sql { --co: 146 94 8; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--terraform { --co: 126 34 206; }
+.app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--actions { --co: 3 105 161; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--notion { --co: 220 38 38; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option[class*="canvas-tabs-create-option--"] .canvas-tabs-create-option-icon {
   color: rgb(var(--co, 148 163 184));
@@ -535,3 +537,6 @@
 :is(.canvas-tab-item, .canvas-tab-shell, .canvas-tab, .tbn-open-item, .canvas-tab-switcher-item, .canvas-tabs-overflow-item).is-active .canvas-tab-icon[class*="canvas-tab-icon--"],
 :is(.canvas-tab-item, .canvas-tab-shell, .canvas-tab, .tbn-open-item, .canvas-tab-switcher-item, .canvas-tabs-overflow-item).is-active .canvas-tab-icon.canvas-tab-todo-icon,
 .canvas-tab:is(:hover, :focus-visible) .canvas-tab-icon[class*="canvas-tab-icon--"] { color: rgb(var(--ti, 148 163 184)) !important; }
+
+/* The menu for a new tab stays inside a low window and scrolls. */
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-menu { max-height: calc(100dvh - 72px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }

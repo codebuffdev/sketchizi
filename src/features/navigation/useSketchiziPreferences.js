@@ -66,7 +66,7 @@ export function useSketchiziPreferences({ apiRef, apiReady = false, closePanel, 
     firstFrame = window.requestAnimationFrame(() => {
       secondFrame = window.requestAnimationFrame(() => {
         if (canvasAppearance === "clean") applyCanvasThemeBackground(apiRef.current, isDarkTheme);
-        else applyCanvasAppearance(apiRef.current, canvasAppearance, isDarkTheme, CaptureUpdateAction.NEVER);
+        else applyCanvasAppearance(apiRef.current, canvasAppearance, isDarkTheme, CaptureUpdateAction.NEVER, { restyleShapes: false });
       });
     });
     return () => {

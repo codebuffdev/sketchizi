@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { register } from "node:module";
 
 // The real Excalidraw bundle needs browser globals at import time (devicePixelRatio, ...), so stub the one
@@ -129,4 +130,18 @@ test("Clean removes hand-drawn roughness from existing shapes and lines", () => 
     { roughness: 0, version: 5, versionNonce: 12 },
   ]);
   assert.equal(update.appState.currentItemRoughness, 0);
+});
+
+test("opening a canvas leaves the style of the saved shapes alone", async () => {
+  let update;
+  const api = {
+    getAppState: () => ({ viewBackgroundColor: "#dce8ef", currentItemRoughness: 0 }),
+    getSceneElements: () => [{ id: "card", type: "rectangle", roughness: 0, version: 3, versionNonce: 10 }],
+    updateScene: (next) => { update = next; },
+  };
+  assert.equal(applyCanvasAppearance(api, "sketch", true, CaptureUpdateAction.NEVER, { restyleShapes: false }), true);
+  assert.equal(update.elements, undefined);
+  assert.equal(update.appState.currentItemRoughness, 2);
+  const preferences = await readFile(new URL("../src/features/navigation/useSketchiziPreferences.js", import.meta.url), "utf8");
+  assert.match(preferences, /canvasAppearance, isDarkTheme, CaptureUpdateAction\.NEVER, \{ restyleShapes: false \}/);
 });

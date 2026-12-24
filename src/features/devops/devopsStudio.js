@@ -1,9 +1,8 @@
-// What the Docker Compose, Kubernetes, SQL and Terraform studios share: which one was used last, the text being worked on, and where a
-// diagram made from it goes.
+// What all studios share: which one was used last, the text being worked on, and where a diagram made from it goes.
 
 const LAST_STUDIO_KEY = "sketchizi.devopsStudio.last.v1";
 const DRAFT_KEY = "sketchizi.devopsStudio.draft.v1.";
-export const DEVOPS_STUDIOS = Object.freeze([["docker", "Docker Compose"], ["kubernetes", "Kubernetes"], ["sql", "SQL"], ["terraform", "Terraform"]]);
+export const DEVOPS_STUDIOS = Object.freeze([["docker", "Docker Compose"], ["kubernetes", "Kubernetes"], ["sql", "SQL"], ["terraform", "Terraform"], ["actions", "GitHub Actions"]]);
 export const isDevOpsStudio = (id) => DEVOPS_STUDIOS.some(([known]) => known === id);
 
 const storage = (name) => { try { return globalThis[name] || null; } catch { return null; } };

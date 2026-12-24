@@ -64,11 +64,16 @@ function applyRoughnessToExistingElements(api, roughness) {
   return changed ? nextElements : null;
 }
 
+/**
+ * Choosing an appearance redraws the shapes that are there in its style. Opening a canvas must not (`restyleShapes: false`):
+ * every shape is saved with its own style, and a diagram with straight lines would turn sketchy.
+ */
 export function applyCanvasAppearance(
   api,
   appearance,
   isDarkTheme,
   captureUpdate = CaptureUpdateAction.IMMEDIATELY,
+  { restyleShapes = true } = {},
 ) {
   if (!api?.getAppState || !api?.updateScene || !CANVAS_APPEARANCES.includes(appearance)) return false;
   const background = getCanvasAppearanceBackground(appearance, isDarkTheme);
@@ -89,7 +94,7 @@ export function applyCanvasAppearance(
       : background;
   }
 
-  const nextElements = applyRoughnessToExistingElements(api, roughness);
+  const nextElements = restyleShapes ? applyRoughnessToExistingElements(api, roughness) : null;
   const backgroundUnchanged = nextAppState.viewBackgroundColor === undefined ||
     String(nextAppState.viewBackgroundColor).trim().toLowerCase() === currentBackground;
   const appStateUnchanged = backgroundUnchanged && appState.currentItemRoughness === roughness && appState.theme === (isDarkTheme ? "dark" : "light");

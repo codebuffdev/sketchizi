@@ -231,7 +231,7 @@ test("the Terraform studio can be found where the others are", async () => {
   assert.match(app, /setTerraformStudioOpen\(id === "terraform"\)/);
   assert.match(tools, /\["terraform", "Terraform Studio"/);
   assert.match(commands, /openTerraformStudio\?\.\(\)/);
-  assert.match(studio, /if \(text !== TERRAFORM_STARTER \|\| readStudioDraft\(/);
+  assert.match(studio, /id: "terraform"[^\n]*starter: TERRAFORM_STARTER/);
   assert.match(shared, /\["terraform", "Terraform"\]/);
 });
 

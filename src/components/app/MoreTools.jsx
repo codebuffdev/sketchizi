@@ -14,7 +14,7 @@ function ToolIcon({ name }) {
   return <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" {...common}>{paths[name]}</svg>;
 }
 
-export default function MoreTools({ open, anchor, position, activateTool, openPanel, toggle, canEdit = true, placement = "canvas", onOpenKubernetesStudio, onOpenDockerComposeStudio, onOpenSqlStudio, onOpenTerraformStudio, onOpenIconLibrary }) {
+export default function MoreTools({ open, anchor, position, activateTool, openPanel, toggle, canEdit = true, placement = "canvas", onOpenKubernetesStudio, onOpenDockerComposeStudio, onOpenSqlStudio, onOpenTerraformStudio, onOpenActionsStudio, onOpenIconLibrary }) {
   useEffect(() => {
     if (!open) return undefined;
     const closeOnOutsidePointer = (event) => {
@@ -66,6 +66,7 @@ export default function MoreTools({ open, anchor, position, activateTool, openPa
     ["docker", "Docker Compose Studio", "Edit and diagram Compose", onOpenDockerComposeStudio],
     ["sql", "SQL Studio", "Tables and links as a diagram", onOpenSqlStudio],
     ["terraform", "Terraform Studio", "Cloud resources as a diagram", onOpenTerraformStudio],
+    ["actions", "GitHub Actions Studio", "Workflows as a diagram", onOpenActionsStudio],
   ].filter(([, , , handler]) => typeof handler === "function");
 
   return (
@@ -81,7 +82,7 @@ export default function MoreTools({ open, anchor, position, activateTool, openPa
         {items.map(([tool, label, key]) => <button key={tool} type="button" role="menuitem" disabled={tool !== "layers" && !canEdit} onClick={() => { if (tool === "layers") openPanel?.("layers"); else activateTool(tool); }}><span className="more-tools-icon"><ToolIcon name={tool} /></span><span>{label}</span><kbd>{key}</kbd></button>)}
         {studios.length > 0 && <>
           <div className="more-tools-menu-section" role="presentation">Studios</div>
-          {studios.map(([id, label, hint, handler]) => <button key={id} type="button" role="menuitem" data-more-tools-studio={id} disabled={!canEdit} onClick={() => handler()}><span className="more-tools-icon" aria-hidden="true">{id === "kubernetes" ? "⎈" : id === "docker" ? "▣" : id === "sql" ? "⊞" : id === "terraform" ? "☁" : "◫"}</span><span>{label}</span><kbd title={hint}>Ctrl+K</kbd></button>)}
+          {studios.map(([id, label, hint, handler]) => <button key={id} type="button" role="menuitem" data-more-tools-studio={id} disabled={!canEdit} onClick={() => handler()}><span className="more-tools-icon" aria-hidden="true">{id === "kubernetes" ? "⎈" : id === "docker" ? "▣" : id === "sql" ? "⊞" : id === "terraform" ? "☁" : id === "actions" ? "⤳" : "◫"}</span><span>{label}</span><kbd title={hint}>Ctrl+K</kbd></button>)}
         </>}
       </div>}
     </div>
