@@ -1,7 +1,8 @@
 // Runs the grammar checker (Harper) away from the page, so typing never waits for it. Nothing leaves the browser.
 import { Dialect, LocalLinter } from "harper.js";
 import { binary } from "harper.js/binary";
-import { RULES_OFF } from "./grammarRules.js";
+import { extraIssues } from "./extraRules.js";
+import { RULES_OFF, withExtra } from "./grammarRules.js";
 
 let linter = null;
 
@@ -26,7 +27,7 @@ self.onmessage = async ({ data }) => {
     linter ||= start(data.dialect);
     const ready = await linter;
     const results = [];
-    for (const line of data.lines) results.push((await ready.lint(line, { language: data.language })).map(plain));
+    for (const line of data.lines) results.push(withExtra((await ready.lint(line, { language: data.language })).map(plain), extraIssues(line)));
     self.postMessage({ id: data.id, results });
   } catch (error) {
     linter = null;

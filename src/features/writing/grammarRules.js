@@ -35,6 +35,9 @@ export function usefulIssues(line, lints, previous = "") {
   }).sort((one, other) => one.start - other.start);
 }
 
+/** Our own findings come first: the checker's are left out where the two meet, or it would say two things about one mistake. */
+export const withExtra = (lints, extra) => [...extra, ...lints.filter((lint) => !extra.some((own) => lint.start <= own.end + 1 && lint.end >= own.start - 1))];
+
 /** The lines to check: `{ text, start, previous }`. In Markdown source, code blocks, tables and front matter are left out. */
 export function linesToCheck(text, markdown = false) {
   const lines = [];
