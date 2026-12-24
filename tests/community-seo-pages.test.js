@@ -126,8 +126,8 @@ test("community pages do not inherit the homepage-only noscript summary", () => 
   assert.ok(out.includes('<div id="root"></div>'));
 });
 
-test("six static content pages keep their metadata and reference an existing absolute og:image", () => {
-  for (const dir of ["resources", "flowchart-maker", "uml-diagram-maker", "architecture-diagrams", "kubernetes-visualizer", "docker-compose-visualizer"]) {
+test("static content pages keep their metadata and reference an existing absolute og:image", () => {
+  for (const dir of ["resources", "excalidraw-alternative", "online-whiteboard", "flowchart-maker", "uml-diagram-maker", "architecture-diagrams", "kubernetes-visualizer", "docker-compose-visualizer"]) {
     const html = readProject(`../public/${dir}/index.html`);
     assert.match(html, /<title>[^<]+<\/title>/, dir);
     assert.match(html, new RegExp(`rel="canonical" href="https://sketchizi\\.pages\\.dev/${dir}/"`), dir);
@@ -137,5 +137,26 @@ test("six static content pages keep their metadata and reference an existing abs
     const file = new URL("../public/" + image[1].replace("https://sketchizi.pages.dev/", ""), import.meta.url);
     assert.ok(readFileSync(file).length > 0, `${dir} og:image file exists`);
     assert.ok(html.includes(`name="twitter:image" content="${image[1]}"`), dir);
+  }
+});
+
+test("the running homepage has a heading and a link to the guides, community pages do not", () => {
+  const html = readProject("../index.html");
+  assert.match(html, /<div id="sketchizi-page-heading">[\s\S]*<h1>[^<]*Sketchizi[\s\S]*<a href="\/resources\/">/);
+  const out = applyCommunityMetadata(html, getCommunitySeo("/reviews/"));
+  assert.ok(!out.includes("sketchizi-page-heading"));
+  assert.ok(!out.includes("For screen readers"));
+  assert.ok(out.includes('src="/src/main.jsx"'));
+});
+
+test("every page in the sitemap that is a file exists, and links between the guides work", () => {
+  const locs = [...readProject("../public/sitemap.xml").matchAll(/<loc>https:\/\/sketchizi\.pages\.dev([^<]+)<\/loc>/g)].map((m) => m[1]);
+  for (const path of locs.filter((path) => !["/", "/reviews/"].includes(path))) {
+    const html = readProject(`../public${path}index.html`);
+    for (const [, href] of html.matchAll(/(?:href|src)="(\/[a-z-]+\/[^"?#]*)"/g)) {
+      if (href === "/reviews/") continue;
+      assert.ok(readFileSync(new URL(`../public${href.endsWith("/") ? `${href}index.html` : href}`, import.meta.url)).length, `${path} -> ${href}`);
+    }
+    assert.ok(html.match(/<title>([^<]+)</)[1].replace("&amp;", "&").length <= 62, path);
   }
 });

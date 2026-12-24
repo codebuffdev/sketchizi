@@ -32,6 +32,7 @@ function setCanonical(html, canonical) {
 export function applyCommunityMetadata(html, page) {
   // The homepage-only crawlable summary must not leak into community routes.
   let output = html.replace(/<noscript id="sketchizi-home-summary">[\s\S]*?<\/noscript>\s*/i, "");
+  output = output.replace(/(?:<!--(?:(?!-->)[\s\S])*-->\s*)?<div id="sketchizi-page-heading">[\s\S]*?<\/div>\s*/i, "");
   output = output.replace(/<title>[\s\S]*?<\/title>/i, "<title>" + escapeAttribute(page.title) + "</title>");
   output = setMeta(output, "name", "description", page.description);
   output = setMeta(output, "name", "robots", page.robots || INDEXABLE_ROBOTS);
