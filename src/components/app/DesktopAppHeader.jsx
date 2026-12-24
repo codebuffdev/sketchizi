@@ -292,6 +292,7 @@ export default function DesktopAppHeader({
   isZenMode = false,
   children,
   onToggleAiAsk,
+  showRailAi = true,
 }) {
   const paletteShortcut = useMemo(() => getCommandPaletteShortcut(), []);
   // Keep the browser-drawn part of the installed app's title bar in the same colour as ours, from first paint on.
@@ -1102,8 +1103,8 @@ export default function DesktopAppHeader({
         </button>
       </div>
 
-      {/* AI Assistant lives in the rail (Alt+A still toggles it). */}
-      <div className="sketchizi-header-grid desktop-app-rail-tool">
+      {/* AI Assistant (Alt+A), on tabs without the AI button at the bottom right of the canvas (ZenHud). */}
+      {showRailAi && <div className="sketchizi-header-grid desktop-app-rail-tool">
         <button
           type="button"
           className={`sketchizi-header-grid-trigger desktop-app-rail-ai${aiAskOpen ? " is-active" : ""}`}
@@ -1116,7 +1117,7 @@ export default function DesktopAppHeader({
         >
           <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.3l-1.9-5.5-5.6-1.9L10.1 9 12 3.5Z" /></svg>
         </button>
-      </div>
+      </div>}
 
       <span className="desktop-app-header-action-divider" aria-hidden="true" />
 

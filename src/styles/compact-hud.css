@@ -514,8 +514,8 @@ html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-co
     left: calc(var(--ch-edge) + var(--safe-left, 0px) + (var(--ch-pill-h) + var(--ch-pill-gap)) * 2);
     max-width: calc(100vw - var(--ch-edge) * 2 - (var(--ch-pill-h) + var(--ch-pill-gap)) * 2 - var(--ch-right-cluster) - var(--safe-left, 0px) - var(--safe-right, 0px));
   }
-  /* The rail copy is redundant here. */
-  .app.canvas-first-header .desktop-app-rail-tool:has(> .desktop-app-rail-workspace) { display: none; }
+  /* The rail copy is redundant here (!important: so is the rule in right-header-rail.css that shows every rail tool). */
+  .app.canvas-first-header .desktop-app-header-right-rail .desktop-app-rail-tool:has(> .desktop-app-rail-workspace) { display: none !important; }
 
   /* Zen mode sweeps it out with the rest of the chrome. */
   .app.is-zen-mode .desktop-app-workspace-trigger {
@@ -526,9 +526,9 @@ html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-co
   }
 }
 
-/* Browser tab: the collapsed rail (avatar + toggle) lies flat in the top row instead of hanging below it.
-   The installed app has its own title bar layout (window-controls-overlay.css). */
-@media (display-mode: browser), (max-width: 767.98px) and (not (display-mode: window-controls-overlay)) {
+/* Phones: the collapsed rail (avatar + toggle) lies flat in the top row. In a wider browser tab the toggle sits under the
+   avatar, where the rail opens. The installed app has its own title bar layout (window-controls-overlay.css). */
+@media (max-width: 767.98px) and (not (display-mode: window-controls-overlay)) {
   .app.canvas-first-header.sk-compact-hud:has(.desktop-app-header-right-rail.is-rail-collapsed) {
     --ch-rail-w: 72px;
     --header-rail-width: 72px;

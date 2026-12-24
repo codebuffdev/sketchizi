@@ -47,7 +47,7 @@
 
   /* Saved Files is in the rail (one tap away), so the tabs get its place. */
   .app.canvas-first-header.sk-compact-hud.sk-compact-hud .desktop-app-workspace-trigger { display: none; }
-  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .desktop-app-rail-tool:has(> .desktop-app-rail-workspace) { display: flex; }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .desktop-app-rail-tool.desktop-app-rail-tool:has(> .desktop-app-rail-workspace) { display: flex !important; }
   .app.canvas-first-header.sk-compact-hud.sk-compact-hud .desktop-app-canvas-tabs-topbar {
     left: calc(var(--ch-edge) + var(--safe-left, 0px) + var(--ch-pill-h) + var(--ch-pill-gap));
     max-width: calc(100vw - var(--ch-edge) * 2 - var(--ch-pill-h) - var(--ch-pill-gap) - var(--ch-right-cluster) - var(--safe-left, 0px) - var(--safe-right, 0px));

@@ -194,3 +194,21 @@ test("timestamp and history belong to the active tab, not the top-right row", ()
   // The row is in the tab menu at every width, phones included.
   assert.match(header, /<VersionHistoryRow \{\.\.\.historyProps\}/);
 });
+
+test("website: the toggle sits under the avatar; only phones lay the pair flat", () => {
+  const row = css.slice(0, css.indexOf("flex-direction: row !important"));
+  assert.match(row.slice(row.lastIndexOf("@media")), /^@media \(max-width: 767\.98px\) and \(not \(display-mode: window-controls-overlay\)\)/);
+});
+
+test("the rail has no second Saved Files button; phones, without the one beside the menu, keep it", () => {
+  assert.match(css, /\.desktop-app-rail-tool:has\(> \.desktop-app-rail-workspace\) \{ display: none !important; \}/);
+  assert.match(read("../src/styles/narrow-hud.css"), /:has\(> \.desktop-app-rail-workspace\) \{ display: flex !important; \}/);
+});
+
+test("AI is on the canvas, or in the rail on tabs without that dock, never both", () => {
+  const app = read("../src/App.jsx");
+  assert.match(read("../src/components/app/ZenHud.jsx"), /!isZenMode && showAiPill && \([\s\S]*?onClick=\{onToggleAi\}/);
+  assert.match(app, /showAiPill=\{aiOnCanvas\}/);
+  assert.match(app, /showRailAi=\{!aiOnCanvas\}/);
+  assert.match(header, /\{showRailAi && <div className="sketchizi-header-grid desktop-app-rail-tool">/);
+});
