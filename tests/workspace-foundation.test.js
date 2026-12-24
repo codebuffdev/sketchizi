@@ -26,7 +26,7 @@ test("Tool menu only contains tools not already on the dock and uses labeled SVG
 test("editor toolbar uses recognizable icons for workspaces, AI Ask, and validation", async () => {
   const app = await readAppSource();
   const header = await read("../src/components/app/DesktopAppHeader.jsx");
-  assert.match(header, /aria-label="AI Assistant"[\s\S]*?aria-expanded=\{Boolean\(aiAskOpen\)\}[\s\S]*?<svg[^>]*><path d="M12 3\.5 13\.9 9/);
+  assert.match(header, /aria-label="AI Assistant"[\s\S]*?aria-expanded=\{Boolean\(aiAskOpen\)\}[\s\S]*?className="desktop-app-ai-trigger-spark"/); // the letters "AI" and a spark
   assert.doesNotMatch(app, /ai-ask-toggle-label/);
   const registry = await read("../src/features/commands/commandRegistry.js");
   assert.doesNotMatch(registry, /Validate Architecture|architecture-validation/);

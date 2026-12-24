@@ -77,7 +77,7 @@
   /* ── layout variables (declared on the app so the rail-hidden override below is honoured) ───── */
   html:root body .app.canvas-first-header {
     --wco-rail-w: 72px;           /* avatar + "⋯" */
-    --wco-ctl-w: 100px;           /* Notion · zoom */
+    --wco-ctl-w: 140px;           /* Notion · zoom · AI */
     --wco-search-h: 34px;
     --wco-left-w: 92px;           /* after ☰ and Saved files */
     --wco-search-w: clamp(190px, 18vw, 320px);
@@ -124,8 +124,8 @@
   }
   /* very small overlay windows: menu, open tabs, the active tab and the account; the rest is in the menu */
   @media (max-width: 767.98px) {
-    html:root body .app.canvas-first-header { --wco-left-w: 54px; --wco-left-end: 80px; --wco-ctl-w: 0px !important; padding-top: calc(var(--wco-y) + var(--wco-h)) !important; }
-    html:root body .app.canvas-first-header :is(.desktop-app-workspace-trigger, .titlebar-nav .tbn-open-word, .desktop-app-top-controls.desktop-app-top-controls) { display: none !important; }
+    html:root body .app.canvas-first-header { --wco-left-w: 54px; --wco-left-end: 80px; --wco-ctl-w: 40px !important; padding-top: calc(var(--wco-y) + var(--wco-h)) !important; }
+    html:root body .app.canvas-first-header :is(.desktop-app-workspace-trigger, .titlebar-nav .tbn-open-word, .desktop-app-top-controls.desktop-app-top-controls > :not(.desktop-app-ai-trigger)) { display: none !important; }
     html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tab-name { max-width: 64px; }
   }
   @media (max-width: 600px) {
@@ -344,6 +344,13 @@
   html:root body .app.canvas-first-header .desktop-app-top-controls .desktop-app-workspace-status {
     display: inline; margin-left: 0; padding-top: 0; font-size: 12px; font-weight: 500; line-height: 1; white-space: nowrap; color: inherit;
   }
+  /* AI: same chip as Save to Notion and zoom */
+  html:root body .app.canvas-first-header .desktop-app-top-controls.desktop-app-top-controls .desktop-app-ai-trigger {
+    position: static !important; width: var(--wco-btn); height: var(--wco-btn); border: 1px solid var(--wco-chip-line); border-radius: 8px;
+    background: var(--wco-chip-bg); color: var(--wco-text);
+  }
+  html:root body .app.canvas-first-header .desktop-app-top-controls.desktop-app-top-controls .desktop-app-ai-trigger:is(:hover, .is-open) { background: var(--wco-hover); }
+  html:root body .app.canvas-first-header .desktop-app-top-controls .desktop-app-ai-trigger svg { width: 19px; height: 19px; }
   /* zoom: one button with the percentage, as in the browser */
   html:root body .app.canvas-first-header .desktop-app-top-controls.desktop-app-top-controls .desktop-app-zoom-wrap {
     display: inline-flex; height: var(--wco-btn) !important; min-height: 0 !important; width: auto !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important;

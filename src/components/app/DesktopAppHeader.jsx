@@ -292,7 +292,6 @@ export default function DesktopAppHeader({
   isZenMode = false,
   children,
   onToggleAiAsk,
-  showRailAi = true,
 }) {
   const paletteShortcut = useMemo(() => getCommandPaletteShortcut(), []);
   // Keep the browser-drawn part of the installed app's title bar in the same colour as ours, from first paint on.
@@ -1103,22 +1102,6 @@ export default function DesktopAppHeader({
         </button>
       </div>
 
-      {/* AI Assistant (Alt+A), on tabs without the AI button at the bottom right of the canvas (ZenHud). */}
-      {showRailAi && <div className="sketchizi-header-grid desktop-app-rail-tool">
-        <button
-          type="button"
-          className={`sketchizi-header-grid-trigger desktop-app-rail-ai${aiAskOpen ? " is-active" : ""}`}
-          onClick={() => { setOpenMenu(null); onToggleAiAsk?.(); }}
-          title="AI Assistant · Alt+A"
-          aria-label="AI Assistant"
-          aria-keyshortcuts="Alt+A"
-          aria-expanded={Boolean(aiAskOpen)}
-          data-tooltip="AI Assistant · Alt+A"
-        >
-          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.3l-1.9-5.5-5.6-1.9L10.1 9 12 3.5Z" /></svg>
-        </button>
-      </div>}
-
       <span className="desktop-app-header-action-divider" aria-hidden="true" />
 
       <DeveloperModeRailButton onClick={() => { setOpenMenu(null); onBeforeOpenPanel?.(); onOpenByodbModal?.(); }} />
@@ -1387,6 +1370,21 @@ export default function DesktopAppHeader({
             onReset={() => executeCommand(commandMap.get("view.reset-zoom"))}
           />
         )}
+        {/* AI Assistant, on every tab: between zoom and the account. The icon spells "AI", so it needs no label. */}
+        <button
+          type="button"
+          className={`desktop-app-ai-trigger${aiAskOpen ? " is-open" : ""}`}
+          onClick={() => { setOpenMenu(null); onToggleAiAsk?.(); }}
+          title="AI Assistant · Alt+A"
+          aria-label="AI Assistant"
+          aria-keyshortcuts="Alt+A"
+          aria-expanded={Boolean(aiAskOpen)}
+        >
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M1.8 20.5 6.5 8l4.7 12.5M3.5 16.2h6M15 8v12.5" />
+            <path className="desktop-app-ai-trigger-spark" d="M20 1c.5 2.7 1.3 3.5 4 4-2.7.5-3.5 1.3-4 4-.5-2.7-1.3-3.5-4-4 2.7-.5 3.5-1.3 4-4Z" fill="currentColor" stroke="none" />
+          </svg>
+        </button>
       {/* Theme + canvas background live inside the hamburger menu (portaled into its injected slot). */}
       <HamburgerAppearanceBlock setThemeMode={setThemeMode} themeMode={themeMode} isDarkTheme={isDarkTheme} canvasAppearance={canvasAppearance} onCanvasAppearanceChange={onCanvasAppearanceChange} api={canvasApi} canEdit={canEditCanvas} />
       <WorkspaceQuickPopover

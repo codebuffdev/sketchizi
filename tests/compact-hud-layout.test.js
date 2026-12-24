@@ -205,10 +205,12 @@ test("the rail has no second Saved Files button; phones, without the one beside 
   assert.match(read("../src/styles/narrow-hud.css"), /:has\(> \.desktop-app-rail-workspace\) \{ display: flex !important; \}/);
 });
 
-test("AI is on the canvas, or in the rail on tabs without that dock, never both", () => {
-  const app = read("../src/App.jsx");
-  assert.match(read("../src/components/app/ZenHud.jsx"), /!isZenMode && showAiPill && \([\s\S]*?onClick=\{onToggleAi\}/);
-  assert.match(app, /showAiPill=\{aiOnCanvas\}/);
-  assert.match(app, /showRailAi=\{!aiOnCanvas\}/);
-  assert.match(header, /\{showRailAi && <div className="sketchizi-header-grid desktop-app-rail-tool">/);
+test("one AI button on every tab: in the top row between zoom and the account, also on phones", () => {
+  const row = header.indexOf('className="desktop-app-top-controls"');
+  const ai = header.indexOf("desktop-app-ai-trigger");
+  assert.ok(row > 0 && header.indexOf("<CanvasZoomControl", row) < ai && ai < header.indexOf("<HamburgerAppearanceBlock", row));
+  assert.doesNotMatch(header, /desktop-app-rail-ai/);
+  assert.doesNotMatch(read("../src/components/app/ZenHud.jsx"), /sk-ai-pill/);
+  assert.match(read("../src/styles/narrow-hud.css"), /\.desktop-app-ai-trigger\.desktop-app-ai-trigger \{\s*position: fixed !important;\s*top: var\(--header-top\)/);
+  assert.match(read("../src/styles/window-controls-overlay.css"), /> :not\(\.desktop-app-ai-trigger\)\) \{ display: none !important; \}/, "small installed windows keep it");
 });

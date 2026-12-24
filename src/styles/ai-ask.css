@@ -564,6 +564,3 @@
 @media (display-mode: browser) and (min-width: 761px) and (max-width: 1023.98px) {
   :root body .app.ai-ask-open .ai-ask-panel.ai-ask-panel { z-index: 10060; }
 }
-
-/* The collapsed rail has room for the account and its toggle only; the open panel has its own close button. */
-.app.canvas-first-header.sk-compact-hud.ai-ask-open .desktop-app-header-right-rail.is-rail-collapsed .sketchizi-header-grid.desktop-app-rail-tool:has(.desktop-app-rail-ai) { display: none !important; }

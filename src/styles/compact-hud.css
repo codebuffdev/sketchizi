@@ -555,6 +555,26 @@ html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-co
   }
 }
 
+/* AI Assistant button, between zoom and the account. */
+.desktop-app-ai-trigger {
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  width: var(--ch-pill-h, 34px);
+  min-width: 0;
+  height: var(--ch-pill-h, 34px);
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--ui-border, #dfe2ea);
+  border-radius: var(--ch-pill-radius, 10px);
+  background: var(--ui-surface-solid, #fff);
+  color: var(--ui-text, #596078);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.desktop-app-ai-trigger-spark { color: var(--accent-bright, #6965db); }
+.desktop-app-ai-trigger:focus-visible { outline: 2px solid var(--sk-ui-accent, #6965db); outline-offset: 2px; }
+
 /* ------------------------------------------------------------------ *
  * 9. Browser tab: the top bar's end buttons (menu, Saved Files, Notion, zoom, account) are one family:
  *    same flat surface, hairline border and icon colour. The tab strip between them is canvas-tabs-graphite.css.
@@ -577,7 +597,7 @@ html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-co
   .app.canvas-first-header.canvas-first-header.sk-compact-hud.sk-compact-hud :is(
     .desktop-app-menu-trigger-floating, .desktop-app-workspace-trigger,
     .desktop-app-top-controls .desktop-app-notion-trigger, .desktop-app-top-controls .desktop-app-zoom-control,
-    .desktop-app-header.desktop-app-header-right-rail.is-rail-collapsed
+    .desktop-app-top-controls .desktop-app-ai-trigger, .desktop-app-header.desktop-app-header-right-rail.is-rail-collapsed
   ) {
     border: 1px solid var(--tb-line) !important;
     background: var(--tb-surface) !important;
@@ -587,7 +607,8 @@ html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-co
   .app.canvas-first-header.canvas-first-header.sk-compact-hud.sk-compact-hud .desktop-app-top-controls .desktop-app-zoom-control { color: var(--tb-ink-strong) !important; font-weight: 600; }
   .app.canvas-first-header.canvas-first-header.sk-compact-hud.sk-compact-hud :is(
     .desktop-app-menu-trigger-floating, .desktop-app-workspace-trigger,
-    .desktop-app-top-controls .desktop-app-notion-trigger, .desktop-app-top-controls .desktop-app-zoom-control
+    .desktop-app-top-controls .desktop-app-notion-trigger, .desktop-app-top-controls .desktop-app-zoom-control,
+    .desktop-app-top-controls .desktop-app-ai-trigger
   ):is(:hover, .is-open, [aria-expanded="true"]) {
     background: var(--tb-surface-hover) !important;
     color: var(--tb-ink-strong) !important;

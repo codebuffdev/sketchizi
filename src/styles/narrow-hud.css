@@ -2,7 +2,7 @@
  * reduced to what fits. Loaded right after compact-hud.css.
  *
  *   < 768px   36px controls, one bottom row
- *   <= 520px  top row = menu, tabs, account, rail toggle. Saved Files, zoom and Save to Notion open from the toggle.
+ *   <= 520px  top row = menu, tabs, AI, account, rail toggle. Saved Files, zoom and Save to Notion open from the toggle.
  *   < 350px   the account opens from the toggle too
  */
 /* Below 1024px the AI panel is a drawer or sheet over the page (responsive-fluid.css), so nothing moves aside for it. */
@@ -18,7 +18,7 @@
     --ch-cluster-gap: 6px;
     --ch-rail-w: 44px;
     --ch-rail-btn: 36px;
-    --ch-right-cluster: 206px;
+    --ch-right-cluster: 248px;
   }
   .app.canvas-first-header.sk-compact-hud:has(.desktop-app-header-right-rail.is-rail-collapsed) {
     --ch-rail-w: 80px;
@@ -42,7 +42,7 @@
 
 @media (max-width: 520px) {
   .app.canvas-first-header.sk-compact-hud {
-    --ch-right-cluster: 86px;
+    --ch-right-cluster: 128px;
   }
 
   /* Saved Files is in the rail (one tap away), so the tabs get its place. */
@@ -70,6 +70,14 @@
   /* Zoom and Save to Notion: a second row, shown while the rail is open. */
   .app.canvas-first-header.sk-compact-hud .desktop-app-top-controls { top: calc(var(--header-top) + var(--ch-pill-h) + var(--ch-pill-gap)); }
   .app.canvas-first-header.sk-compact-hud:has(.desktop-app-header-right-rail.is-rail-collapsed) .desktop-app-top-controls > :is(.desktop-app-notion-trigger, .desktop-app-zoom-wrap, .desktop-app-settings-wrap) { display: none; }
+  /* AI stays in the first row, beside the account. */
+  :root .app.canvas-first-header.sk-compact-hud .desktop-app-top-controls > .desktop-app-ai-trigger.desktop-app-ai-trigger {
+    position: fixed !important;
+    top: var(--header-top) !important;
+    right: calc(var(--header-rail-right) + var(--ch-rail-w) + var(--ch-cluster-gap)) !important;
+    min-width: 0;
+    min-height: 0;
+  }
 }
 
 @media (max-width: 349.98px) {
@@ -77,7 +85,7 @@
     --ch-rail-w: 44px;
     --header-rail-width: 44px;
   }
-  .app.canvas-first-header.sk-compact-hud { --ch-right-cluster: 50px; }
+  .app.canvas-first-header.sk-compact-hud { --ch-right-cluster: 92px; }
   .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail.is-rail-collapsed .auth-control-root.auth-control-root { display: none !important; }
 }
 

@@ -2718,8 +2718,6 @@ function App() {
   const canvasMounted = hasMountableCanvas({ tabs: canvasTabs, activeCanvasId });
   const noOpenCanvas = canvasTabsReady && canvasTabs.length === 0;
 
-  // The AI button is on the canvas (bottom right). To-do, Pages and Markdown tabs have no such dock: there it is in the rail.
-  const aiOnCanvas = !isWelcomeOrDashboardOpen && !isTodoTabActive && !isMarkdownTabActive && canvasPageContext.mode !== "pages";
   return (
     <div className={`${isDarkTheme ? "app theme-dark" : "app theme-light"} ${legacyPanelClasses.join(" ")} ${nativeMenuOpen ? "native-menu-open" : ""} ${aiAskOpen ? "ai-ask-open" : ""} ${isZenMode ? "is-zen-mode" : ""} ${startupChooserOpen ? "startup-chooser-active" : ""} ${isThinkingTabActive ? "is-thinking-active" : ""} ${isMarkdownTabActive ? "is-markdown-active" : ""} ${isMarkdownTabActive && splitOpen ? "is-md-split" : ""} canvas-first-header sk-compact-hud`} data-theme={isDarkTheme ? "dark" : "light"} data-welcome-open={isWelcomeOrDashboardOpen ? "true" : "false"} data-open-panel={activeLeftPanel === "iconLibrary" ? "icon-library" : activeRightPanel === "properties" ? "properties" : activeTransientPanel || "none"} data-left-panel={activeLeftPanel || "none"} data-right-panel={activeRightPanel || "none"}>
       {cloudSessionRef.current.active && !cloudDetached && <div className={`cloud-editor-save-status cloud-editor-save-status-${cloudSaveState.state}`} hidden={cloudSaveState.state === "conflict" && cloudConflictDismissed} role={["error", "conflict"].includes(cloudSaveState.state) ? "alert" : "status"}>
@@ -2774,7 +2772,6 @@ function App() {
         canvasApi={apiRef.current}
         aiAskOpen={aiAskOpen}
         onToggleAiAsk={toggleAiAsk}
-        showRailAi={!aiOnCanvas}
         onPageContextChange={handlePageContextChange}
         onWorkspaceModeChange={handleWorkspaceModeChange}
         onDeleteOnlyPage={handleDeleteOnlyPagesNotebook}
@@ -3307,7 +3304,6 @@ function App() {
           showMarkdownZenTools={isMarkdownTabActive}
           aiOpen={aiAskOpen}
           onToggleAi={toggleAiAsk}
-          showAiPill={aiOnCanvas}
           onOpenTodo={isThinkingTabActive || isMarkdownTabActive ? null : openTodoTab}
           mapProps={isThinkingTabActive || isMarkdownTabActive ? null : {
             apiRef,

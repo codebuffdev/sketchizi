@@ -8,25 +8,11 @@ import MapDock from "./MapDock.jsx";
  * header's AI pill while Zen Mode hides the header (Markdown tabs turn it off and
  * put an AI button in their own bottom bar instead, clear of the minimap).
  */
-export default function ZenHud({ hidden = false, showZenPill = true, showZenAiCapsule = true, showMarkdownZenTools = false, isZenMode, onToggleZen, aiOpen, onToggleAi, mapProps = null, onOpenTodo = null, showAiPill = false }) {
+export default function ZenHud({ hidden = false, showZenPill = true, showZenAiCapsule = true, showMarkdownZenTools = false, isZenMode, onToggleZen, aiOpen, onToggleAi, mapProps = null, onOpenTodo = null }) {
   if (hidden) return null;
   return (
     <>
       <div className="sk-hud-dock">
-        {/* AI Assistant (Alt+A). Where this dock has no AI pill, the button is in the utility rail. */}
-        {!isZenMode && showAiPill && (
-          <button
-            type="button"
-            className={`sk-map-pill sk-ai-pill${aiOpen ? " is-active" : ""}`}
-            onClick={onToggleAi}
-            aria-label="AI Assistant"
-            aria-keyshortcuts="Alt+A"
-            aria-expanded={Boolean(aiOpen)}
-            title="AI Assistant · Alt+A"
-          >
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3 14.2 9.3 20.5 11.5 14.2 13.7 12 20 9.8 13.7 3.5 11.5 9.8 9.3 12 3Z" /></svg>
-          </button>
-        )}
         {/* Todo List is a workspace action, not a drawing tool, so it lives here instead of in the tool dock. */}
         {!isZenMode && onOpenTodo && (
           <button
