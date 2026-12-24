@@ -160,3 +160,7 @@ test("every page in the sitemap that is a file exists, and links between the gui
     assert.ok(html.match(/<title>([^<]+)</)[1].replace("&amp;", "&").length <= 62, path);
   }
 });
+
+test("the homepage keeps the tag that proves the site's ownership to Google", () => {
+  assert.match(readProject("../index.html").split("</head>")[0], /<meta name="google-site-verification" content="[\w-]{43}" \/>/);
+});
