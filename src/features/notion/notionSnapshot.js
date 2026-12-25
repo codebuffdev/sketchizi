@@ -54,7 +54,7 @@ export function canvasEditUrl(tab, { storageMode = "local", origin = "" } = {}) 
 
 const isCanvasTab = (tab, getMode) => {
   const mode = getMode ? getMode(tab) : tab?.type || tab?.mode || "canvas";
-  return mode !== "markdown" && mode !== "thinking" && mode !== "network";
+  return mode !== "markdown" && mode !== "thinking" && mode !== "network" && mode !== "ai-lab";
 };
 
 /**

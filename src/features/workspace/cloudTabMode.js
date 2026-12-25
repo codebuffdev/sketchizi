@@ -13,6 +13,8 @@ export const THINKING_TAB_MODE = "thinking";
 const THINKING_BOARD_KEY = "thinkingBoard";
 export const NETWORK_TAB_MODE = "network";
 const NETWORK_LAB_KEY = "networkLab";
+export const AI_LAB_TAB_MODE = "ai-lab";
+const AI_LAB_KEY = "aiLab";
 export const MARKDOWN_TAB_MODE = "markdown";
 const MARKDOWN_DOC_KEY = "markdownDoc";
 export const SYSTEM_DESIGN_TAB_MODE = "system-design";
@@ -43,6 +45,11 @@ export function isMarkdownTab(tab) {
 /** True for a Network tab (its machines and cables are data on the tab, not Excalidraw elements). */
 export function isNetworkTab(tab) {
   return tab?.type === NETWORK_TAB_MODE || tab?.mode === NETWORK_TAB_MODE;
+}
+
+/** True for an AI Lab tab (its settings, answers, notes and code are data on the tab, not Excalidraw elements). */
+export function isAiLabTab(tab) {
+  return tab?.type === AI_LAB_TAB_MODE || tab?.mode === AI_LAB_TAB_MODE;
 }
 
 /** True for a tab made as System Design (not a canvas that merely has the studio open). */
@@ -89,6 +96,16 @@ export function withTabModeExtension(extensions, tab) {
       },
     };
   }
+  if (isAiLabTab(tab)) {
+    return {
+      ...base,
+      [CLOUD_TAB_MODE_KEY]: {
+        ...(existing && typeof existing === "object" ? existing : {}),
+        tabMode: AI_LAB_TAB_MODE,
+        ...(tab.aiLab ? { [AI_LAB_KEY]: tab.aiLab } : {}),
+      },
+    };
+  }
   if (isStoryboardTab(tab)) {
     return { ...base, [CLOUD_TAB_MODE_KEY]: { ...(existing && typeof existing === "object" ? existing : {}), tabMode: STORYBOARD_TAB_MODE } };
   }
@@ -118,6 +135,7 @@ export function resolveCloudTabMode(document) {
   if (document?.extensions?.[CLOUD_TAB_MODE_KEY]?.tabMode === THINKING_TAB_MODE) return THINKING_TAB_MODE;
   if (document?.extensions?.[CLOUD_TAB_MODE_KEY]?.tabMode === MARKDOWN_TAB_MODE) return MARKDOWN_TAB_MODE;
   if (document?.extensions?.[CLOUD_TAB_MODE_KEY]?.tabMode === NETWORK_TAB_MODE) return NETWORK_TAB_MODE;
+  if (document?.extensions?.[CLOUD_TAB_MODE_KEY]?.tabMode === AI_LAB_TAB_MODE) return AI_LAB_TAB_MODE;
   if (document?.extensions?.[CLOUD_TAB_MODE_KEY]?.tabMode === SYSTEM_DESIGN_TAB_MODE) return SYSTEM_DESIGN_TAB_MODE;
   const marked = normalizeStoryboardMode(document?.extensions?.[CLOUD_TAB_MODE_KEY]?.tabMode);
   if (marked) return marked;
@@ -147,6 +165,10 @@ export function tabPatchForMode(mode, document = null) {
   if (mode === NETWORK_TAB_MODE) {
     const networkLab = document?.extensions?.[CLOUD_TAB_MODE_KEY]?.[NETWORK_LAB_KEY];
     return { type: mode, mode, ...(networkLab ? { networkLab } : {}) };
+  }
+  if (mode === AI_LAB_TAB_MODE) {
+    const aiLab = document?.extensions?.[CLOUD_TAB_MODE_KEY]?.[AI_LAB_KEY];
+    return { type: mode, mode, ...(aiLab ? { aiLab } : {}) };
   }
   if (mode === SYSTEM_DESIGN_TAB_MODE) return { type: mode, mode };
   const normalized = normalizeStoryboardMode(mode);

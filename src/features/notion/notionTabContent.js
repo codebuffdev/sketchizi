@@ -7,6 +7,7 @@ import { getBoardFrames, getFrameLabel } from "../frames/frameModel.js";
 import { readGraph } from "../system-design/sceneModel.js";
 import { buildSystemDesignSvg } from "../system-design/exportSystemDesignImage.js";
 import { toMarkdownOutline } from "../thinking/thinkingModel.js";
+import { describeAiLab } from "../ai-lab/newAiLab.js";
 import { describeLab } from "../network-lab/newLab.js";
 import { renderTabSvg } from "../links/diagramPicture.js";
 
@@ -27,6 +28,11 @@ export function buildTabNotionContent(tab, mode, { renderSvg = renderTabSvg } = 
       ...devices.map((device) => `## ${oneLine(device.name)}\n\n${device.kind}\n\n\`\`\`\n${device.text}\n\`\`\``),
       ...(cables.length ? [`## Cables\n\n${cables.map((cable) => `- ${oneLine(cable.label)}`).join("\n")}`] : []),
     ].join("\n\n");
+    return { markdown, candidates: [] };
+  }
+
+  if (mode === "ai-lab") {
+    const markdown = describeAiLab(tab?.aiLab).map(({ title, text }) => `## ${oneLine(title)}\n\n${title.startsWith("My code") ? `\`\`\`js\n${text.replaceAll("```", "~~~")}\n\`\`\`` : title === "My notes" ? text : text.split("\n").map((line) => `- ${line}`).join("\n")}`).join("\n\n");
     return { markdown, candidates: [] };
   }
 

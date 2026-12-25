@@ -25,6 +25,7 @@ export const WELCOME_GROUPS = Object.freeze([
   { id: "architecture", title: "Design & Architecture", modes: ["system-design", "network", "storyboards"] },
   { id: "planning", title: "Planning & Tasks", modes: ["todo"] },
   { id: "writing", title: "Writing & Documentation", modes: ["pages", "markdown"] },
+  { id: "learning", title: "Learn", modes: ["ai-lab"] },
   { id: "files", title: "Diagram from a file", modes: ["docker", "kubernetes", "sql", "terraform", "actions"] },
 ]);
 
@@ -34,6 +35,7 @@ export const WELCOME_KEYWORDS = Object.freeze({
   thinking: "mindmap mind map brainstorm ideas idea notes thoughts connect cluster",
   "system-design": "architecture system design cloud aws infrastructure diagram flowchart services database load stack microservices",
   network: "network networking router routing switch vlan subnet subnetting supernetting vlsm cidr ip address dhcp ping cisco packet tracer lan wan cable topology",
+  "ai-lab": "ai artificial intelligence machine learning deep neural network neuron weights activation gradient backpropagation training loss learn lab",
   storyboards: "storyboard frames slides walkthrough presentation sequence steps tutorial deck",
   docker: "docker compose yaml yml containers services devops studio infrastructure compare import",
   kubernetes: "kubernetes k8s helm kustomize yaml yml manifest containers cluster devops studio infrastructure compare import",

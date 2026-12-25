@@ -33,7 +33,7 @@ export function hasMountableCanvas({ tabs = [], activeCanvasId = "" } = {}) {
 }
 
 
-const DEFAULT_UNTITLED_NAMES = /^(?:untitled(?: page| canvas| drawing| board)?|page [0-9]+|canvas [0-9]+|storyboard [0-9]+|markdown(?: [0-9]+)?|thinking board(?: [0-9]+)?|network(?: [0-9]+)?)$/i;
+const DEFAULT_UNTITLED_NAMES = /^(?:untitled(?: page| canvas| drawing| board)?|page [0-9]+|canvas [0-9]+|storyboard [0-9]+|markdown(?: [0-9]+)?|thinking board(?: [0-9]+)?|network(?: [0-9]+)?|ai lab(?: [0-9]+)?)$/i;
 
 const PAGE_CONTENT_FIELDS = ["tagline", "subtitle", "summary", "focus", "focusText", "focus_text", "keyNote", "description"];
 

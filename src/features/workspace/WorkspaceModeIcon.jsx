@@ -102,6 +102,10 @@ export default function WorkspaceModeIcon({ mode = 'canvas', className = '' }) {
         <circle cx="12" cy="12" r="9.5" />
         <path d="M12 10V5.5m0 0-2 2M12 5.5l2 2M12 14v4.5m0 0-2-2M12 18.5l2-2M5 12h4.5m0 0-2-2M9.5 12l-2 2M19 12h-4.5m0 0 2-2M14.5 12l2 2" />
       </>}
+      {mode === 'ai-lab' && <>
+        <circle cx="4.5" cy="7" r="2" /><circle cx="4.5" cy="17" r="2" /><circle cx="12" cy="4" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="20" r="2" /><circle cx="19.500" cy="12" r="2" />
+        <path d="m6.400 6.200 3.700-1.500M6.200 8.100l4.100 2.800M6.200 15.900l4.100-2.800M6.400 17.800l3.700 1.500M13.600 5.300l4.300 5.200M14 12h3.500M13.600 18.700l4.300-5.200" />
+      </>}
       {mode === 'system-design' && <>
         <rect x="2" y="3" width="7" height="7" rx="1.5" />
         <rect x="15" y="14" width="7" height="7" rx="1.5" />
@@ -116,6 +120,7 @@ export function getWorkspaceTabMode(tab) {
   if (tab?.type === "thinking" || tab?.mode === "thinking") return "thinking";
   if (tab?.type === "markdown" || tab?.mode === "markdown") return "markdown";
   if (tab?.type === "network" || tab?.mode === "network") return "network";
+  if (tab?.type === "ai-lab" || tab?.mode === "ai-lab") return "ai-lab";
   if (tab?.type === "frames" || tab?.mode === "frames") return "frames";
   if (tab?.type === "system-design" || tab?.snapshot?.systemDesign?.active === true) return "system-design";
   if (tab?.type === "canvas") return "canvas";

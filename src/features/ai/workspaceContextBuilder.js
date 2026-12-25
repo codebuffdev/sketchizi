@@ -21,6 +21,7 @@ export const AI_SURFACES = Object.freeze({
   markdown: { noun: "document", scope: "this document", prompts: ["Summarize this document.", "What are the key points?", "What is unclear or missing?", "Suggest a better structure."] },
   thinking: { noun: "board", scope: "this thinking board", prompts: ["Summarize this board.", "Which questions are still open?", "Which ideas contradict each other?", "What should I explore next?"] },
   network: { noun: "network", scope: "this network", prompts: ["Explain this network.", "Why can two machines not reach each other?", "What is set up wrong or missing?", "How could the addresses be planned better?"] },
+  "ai-lab": { noun: "lab", scope: "this AI Lab", prompts: ["Explain what my settings do.", "Why were my predictions wrong?", "What should I try next?", "Check my notes for mistakes."] },
   todo: { noun: "tasks", scope: "your task list", prompts: ["Summarize my tasks.", "What should I do first?", "Which tasks are blocked, and by what?", "Break the biggest task into steps."] },
 });
 
@@ -104,6 +105,12 @@ export function networkElements(network) {
   ];
 }
 
+/** `lab` comes from `describeAiLab`: settings, predictions, challenges, notes and code, each as a titled text. */
+export function aiLabElements(lab) {
+  if (!lab?.length) return [];
+  return [about("This is a lab where the user learns how neural networks work: the settings, the user's predictions, notes and code."), ...lab.flatMap(({ title, text }, index) => textRecords(`lab:${index}`, "text", lines(title, text)))];
+}
+
 export function taskElements(state) {
   const tasks = state?.tasks || [];
   if (!tasks.length) return [];
@@ -130,6 +137,7 @@ export function buildAiContext(source) {
   if (source.mode === "markdown") return createContextSnapshot(markdownElements(source.markdown, source.title), { noun: "document" });
   if (source.mode === "thinking") return createContextSnapshot(thinkingElements(source.board), { noun: "board" });
   if (source.mode === "network") return createContextSnapshot(networkElements(source.network), { noun: "network" });
+  if (source.mode === "ai-lab") return createContextSnapshot(aiLabElements(source.lab), { noun: "lab" });
   if (source.mode === "todo") return createContextSnapshot(taskElements(source.tasks), { noun: "task list" });
   // A notebook whose active page is still being worked out is read as a whole instead of failing.
   if (source.mode === "pages" && source.scope === "page" && source.page?.id) {

@@ -136,8 +136,23 @@ function FilePicture({ file, dark }) {
   else if (preview?.text !== null && preview?.text !== undefined) picture = <MiniPage text={preview.text} />;
   else if (preview?.kind === "thinking") picture = <MiniBoard board={preview.board} />;
   else if (preview?.kind === "network") picture = <MiniNetwork lab={preview.lab} />;
+  else if (preview?.kind === "ai-lab") picture = <MiniAiLab lab={preview.lab} />;
   else if (preview) picture = preview.url ? <img className="pgw-thumb-img" src={preview.url} alt="" draggable={false} /> : <span className="pgw-thumb-note">Empty</span>;
   return <span ref={ref} className={`pgw-picture${preview ? "" : " is-loading"}`}>{picture}</span>;
+}
+
+/** An AI Lab: the network it is set to. */
+function MiniAiLab({ lab }) {
+  const stored = lab?.chapters?.["neural-networks"]?.settings?.network?.hidden;
+  const sizes = [2, ...(Array.isArray(stored) && stored.length ? stored : [4]).slice(0, 3).map((size) => Math.min(8, Math.max(1, Math.round(Number(size)) || 1))), 1];
+  const at = (layer, index) => [50 + (layer / (sizes.length - 1)) * 320, 130 + (index - (sizes[layer] - 1) / 2) * 28];
+  const dots = sizes.flatMap((size, layer) => Array.from({ length: size }, (_, index) => ({ layer, index, spot: at(layer, index) })));
+  return (
+    <svg className="pgw-thumb-svg" viewBox="0 0 420 260" aria-hidden="true">
+      {dots.flatMap((from) => dots.filter((to) => to.layer === from.layer + 1).map((to) => <line key={`${from.layer}-${from.index}-${to.index}`} x1={from.spot[0]} y1={from.spot[1]} x2={to.spot[0]} y2={to.spot[1]} stroke="#059669" strokeOpacity="0.4" strokeWidth="1.5" />))}
+      {dots.map(({ layer, index, spot }) => <circle key={`${layer}-${index}`} cx={spot[0]} cy={spot[1]} r="10" fill="var(--pgw-surface, #fff)" stroke="#059669" strokeWidth="3" />)}
+    </svg>
+  );
 }
 
 /** A project's cover: the files edited last, or a note when there is nothing to show. */

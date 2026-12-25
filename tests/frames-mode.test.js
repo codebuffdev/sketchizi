@@ -124,7 +124,7 @@ test("New Canvas menu lists Storyboards after System Design and Network (Thinkin
   const tabs = read("src/components/app/CanvasTabs.jsx");
   const options = tabs.slice(tabs.indexOf("const NEW_CANVAS_OPTIONS"), tabs.indexOf("];", tabs.indexOf("const NEW_CANVAS_OPTIONS")));
   const modes = [...options.matchAll(/mode: "([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(modes, ["infinity", "pages", "system-design", "network", "frames", "thinking", "markdown"]);
+  assert.deepEqual(modes, ["infinity", "pages", "system-design", "network", "frames", "thinking", "markdown", "ai-lab"]);
   assert.match(options, /title: "Storyboards", subtitle: "Frames in a sequence"/);
 });
 

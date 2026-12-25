@@ -32,6 +32,7 @@ const NEW_CANVAS_OPTIONS = [
   { mode: "frames", type: "frames", title: "Storyboards", subtitle: "Frames in a sequence" },
   { mode: "thinking", type: "thinking", title: "Thinking Board", subtitle: "Brainstorm and connect ideas" },
   { mode: "markdown", type: "markdown", title: "Markdown", subtitle: "Write with a live preview" },
+  { mode: "ai-lab", type: "ai-lab", title: "AI Lab", subtitle: "Learn how AI works by trying it" },
 ];
 
 function TodoGlyph() {

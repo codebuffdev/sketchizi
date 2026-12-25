@@ -9,7 +9,7 @@ import { getLinkHost } from "./linkBridge.js";
  */
 export default function SplitPane({ tabs, target, onTarget, onOpenTab, onClose }) {
   const host = getLinkHost();
-  const canvases = useMemo(() => tabs.filter((t) => t && !t.isTodoTab && !["markdown", "thinking", "network"].includes(t.type || t.mode)), [tabs]);
+  const canvases = useMemo(() => tabs.filter((t) => t && !t.isTodoTab && !["markdown", "thinking", "network", "ai-lab"].includes(t.type || t.mode)), [tabs]);
   const current = canvases.find((t) => t.id === target?.tabId) ?? canvases[0] ?? null;
   const address = current ? buildLinkAddress(current.id, target?.frameId ? { kind: "el", id: target.frameId } : null) : "";
   return (

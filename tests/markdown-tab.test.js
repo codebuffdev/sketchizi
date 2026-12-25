@@ -121,7 +121,7 @@ test("App wiring: new-tab menu, startup chooser, hidden canvas, cloud save", asy
   assert.match(canvasTabs, /mode: "markdown", type: "markdown", title: "Markdown"/);
   assert.match(app, /label: "Markdown"/);
   assert.match(app, /mode === "markdown"\) \{\s*setStartupChooserOpen\(false\);\s*createCanvasTab\(\{ type: "markdown" \}\);\s*return;/);
-  assert.match(app, /isThinkingTabActive \|\| isMarkdownTabActive \|\| isNetworkTabActive \? "desktop-canvas-view-hidden"/);
+  assert.match(app, /isThinkingTabActive \|\| isMarkdownTabActive \|\| isNetworkTabActive \|\| isAiLabTabActive \? "desktop-canvas-view-hidden"/);
   assert.match(app, /<MarkdownTab/);
   assert.match(tabs, /markdownDoc: createMarkdownDoc/);
   assert.match(persistence, /saveMarkdownDocToCloud/);

@@ -32,6 +32,7 @@ import { resolveChapterSequence, readChapterLayout, appendChapter, writeChapterL
 import { DEFAULT_SYSTEM_DESIGN_TAB_STATE, persistSystemDesignTabState } from "../features/system-design/systemDesignTabState.js";
 import { createFramesScaffold } from "../features/frames/frameElements.js";
 import { createBoard as createThinkingBoard } from "../features/thinking/thinkingModel.js";
+import { createAiLab } from "../features/ai-lab/newAiLab.js";
 import { createLab } from "../features/network-lab/newLab.js";
 import { createMarkdownDoc } from "../features/markdown/markdownDocModel.js";
 import { orderTabsByPin, togglePinTab, PIN_LIMIT_MESSAGE } from "../features/workspace/tabPinning.js";
@@ -252,6 +253,11 @@ export function useWorkspaceTabs({
   // The machines and cables of a Network tab ride on it in the same way.
   const updateNetworkLab = useCallback((tabId, networkLab) => {
     persistCanvasTabs(canvasTabsRef.current.map((tab) => tab.id === tabId ? { ...tab, networkLab } : tab));
+    noteContentChange(tabId);
+  }, [noteContentChange, persistCanvasTabs]);
+
+  const updateAiLab = useCallback((tabId, aiLab) => {
+    persistCanvasTabs(canvasTabsRef.current.map((tab) => tab.id === tabId ? { ...tab, aiLab } : tab));
     noteContentChange(tabId);
   }, [noteContentChange, persistCanvasTabs]);
 
@@ -568,6 +574,8 @@ export function useWorkspaceTabs({
     const isThinkingTab = requestedMode === "thinking";
     const isMarkdownTab = requestedMode === "markdown";
     const isNetworkTab = requestedMode === "network";
+    const isAiLabTab = requestedMode === "ai-lab";
+    const nextAiLabNumber = currentTabs.reduce((max, tab) => Math.max(max, Number(String(tab.name || "").match(/^AI Lab (\d+)$/)?.[1] || 0)), 0) + 1;
     const nextNetworkNumber = currentTabs.reduce((max, tab) => Math.max(max, Number(String(tab.name || "").match(/^Network (\d+)$/)?.[1] || 0)), 0) + 1;
     const nextMarkdownNumber = currentTabs.reduce((max, tab) => Math.max(max, Number(String(tab.name || "").match(/^Markdown (\d+)$/)?.[1] || 0)), 0) + 1;
     const nextThinkingNumber = currentTabs.reduce((max, tab) => Math.max(max, Number(String(tab.name || "").match(/^Thinking Board (\d+)$/)?.[1] || 0)), 0) + 1;
@@ -577,7 +585,7 @@ export function useWorkspaceTabs({
     const framesScaffold = isFramesTab ? createFramesScaffold(apiRef.current?.getAppState?.() || {}) : null;
     const nextTab = {
       id,
-      name: requestedName || (isPagesTab ? `Page ${nextNumber}` : isSystemDesignTab ? `System Design ${nextNumber}` : isFramesTab ? `Storyboard ${nextStoryboardNumber}` : isThinkingTab ? `Thinking Board ${nextThinkingNumber}` : isMarkdownTab ? `Markdown ${nextMarkdownNumber}` : isNetworkTab ? `Network ${nextNetworkNumber}` : `Canvas ${nextNumber}`),
+      name: requestedName || (isPagesTab ? `Page ${nextNumber}` : isSystemDesignTab ? `System Design ${nextNumber}` : isFramesTab ? `Storyboard ${nextStoryboardNumber}` : isThinkingTab ? `Thinking Board ${nextThinkingNumber}` : isMarkdownTab ? `Markdown ${nextMarkdownNumber}` : isNetworkTab ? `Network ${nextNetworkNumber}` : isAiLabTab ? `AI Lab ${nextAiLabNumber}` : `Canvas ${nextNumber}`),
       type: isPagesTab ? "pages" : requestedType,
       mode: requestedMode,
       ...createTabDates(), todoItems: [], todoTabOpen: false, todoTabActive: false, dirty: false,
@@ -585,6 +593,7 @@ export function useWorkspaceTabs({
       ...(requestedMode === "infinity" && gridSetup ? { gridSetupPending: true } : {}),
       ...(isMarkdownTab ? { markdownDoc: createMarkdownDoc({ title: requestedName || `Markdown ${nextMarkdownNumber}`, ...(typeof markdownText === "string" ? { text: markdownText } : {}) }) } : {}),
       ...(isNetworkTab ? { networkLab: createLab({ title: requestedName || `Network ${nextNetworkNumber}` }) } : {}),
+      ...(isAiLabTab ? { aiLab: createAiLab({ title: requestedName || `AI Lab ${nextAiLabNumber}` }) } : {}),
       // Extra tab fields set at creation, e.g. `notionLive` for a document opened from Notion (see features/notion/notionLive.js).
       ...(isThinkingTab ? { thinkingBoard: createThinkingBoard({ title: requestedName || `Thinking Board ${nextThinkingNumber}` }) } : {}),
       ...(extra && typeof extra === "object" ? extra : {}),
@@ -1406,6 +1415,7 @@ export function useWorkspaceTabs({
     updateThinkingBoard,
     updateMarkdownDoc,
     updateNetworkLab,
+    updateAiLab,
     updateNotionLive,
     persistActiveCanvasSnapshot,
     switchCanvasTab,

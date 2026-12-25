@@ -1,0 +1,100 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { test, expect } from "@playwright/test";
+
+/** AI Lab: predictions, training in a worker, the closed box for typed code, saving and files. */
+const open = async (page) => {
+  await page.goto("/?editor=1");
+  await page.waitForSelector(".excalidraw");
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("sketchizi:workspace-canvas-choice", { detail: { mode: "ai-lab" } })));
+  await expect(page.locator(".ai-stage .ai-plot")).toBeVisible();
+};
+const go = (page, name) => page.locator(".ai-bar").getByRole("button", { name, exact: true }).click();
+const steps = async (page) => Number((await page.locator(".ai-steps").innerText()).replace(/\D/g, ""));
+const run = async (page, code) => { await page.locator("#ai-code").fill(code); await page.getByRole("button", { name: "Run and check" }).click(); await expect(page.locator(".ai-stage p.ai-verdict")).toBeVisible({ timeout: 12_000 }); return page.locator(".ai-stage p.ai-verdict").innerText(); };
+
+test("a neuron is changed with the keyboard, the line challenge checks itself, and everything is there after a reload", async ({ page }) => {
+  await open(page);
+  await page.getByRole("slider", { name: "Weight w₁, slider" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByLabel("Weight w₁", { exact: true })).toHaveValue("1.05");
+  await page.getByLabel("Weight w₂", { exact: true }).fill("1");
+  await page.getByLabel("Bias b", { exact: true }).fill("0");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".ai-count")).toContainText("60 of 60");
+  await expect(page.locator(".ai-solved")).toContainText("Solved.");
+  await page.getByRole("button", { name: "It turns" }).click();
+  await expect(page.locator(".ai-why")).toContainText("Not quite.");
+  await page.getByLabel("My notes").fill("the bias slides the line");
+  await page.reload();
+  await expect(page.getByLabel("My notes")).toHaveValue("the bias slides the line");
+  await expect(page.locator(".ai-count")).toContainText("60 of 60");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await page.getByRole("button", { name: "It slides, without turning" }).click();
+  await expect(page.locator(".ai-why")).toContainText("Right.");
+});
+
+test("training is repeatable, stops when the page is hidden, and comes back in another section", async ({ page }) => {
+  await open(page);
+  await go(page, "Network");
+  await page.locator(".ai-options button", { hasText: "No, never" }).click();
+  await page.getByRole("button", { name: "Show me" }).click();
+  await expect.poll(() => steps(page)).toBeGreaterThan(100);
+  await page.evaluate(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); document.dispatchEvent(new Event("visibilitychange")); });
+  await expect(page.locator(".ai-keys").getByRole("button", { name: "Play" })).toBeVisible();
+  await page.waitForTimeout(300);
+  const at = await steps(page);
+  await page.waitForTimeout(500);
+  expect(await steps(page)).toBe(at);
+  await go(page, "Training");
+  expect(await steps(page)).toBe(at);
+  await page.getByRole("button", { name: "Reset" }).click();
+  expect(await steps(page)).toBe(0);
+  const loss = async () => { for (let index = 0; index < 10; index += 1) { await page.getByRole("button", { name: "One step" }).click(); await expect.poll(() => steps(page)).toBe(index + 1); } return page.locator(".ai-chart figcaption").innerText(); };
+  const first = await loss();
+  await page.getByRole("button", { name: "Reset" }).click();
+  expect(await loss()).toBe(first);
+});
+
+test("typed code can calculate and nothing else", async ({ page }) => {
+  // A server of our own counts what really arrives.
+  const outside = [], server = createServer((request, response) => { outside.push(request.url); response.setHeader("access-control-allow-origin", "*"); response.setHeader("content-type", "text/javascript"); response.end("export default 1"); }).listen(0);
+  const address = `http://127.0.0.1:${server.address().port}/stolen`;
+  await open(page);
+  await go(page, "Write it yourself");
+  expect(await run(page, "function neuron(x, w, b) { return w[0] * x[0] + w[1] * x[1] + b; }")).toContain("All 5 tests are right");
+  expect(await run(page, "function neuron() { while (true) {} }")).toContain("did not finish within 1 second");
+  await run(page, `function neuron() { fetch("${address}").catch(() => {}); import("${address}.js").catch(() => {}); return 0; }`);
+  expect(await run(page, "function neuron() { return self.document || self.localStorage ? 1 : self.origin; }")).toContain("returned string"); // "null": an address of its own
+  expect(await run(page, `function neuron() { const request = new XMLHttpRequest(); request.open("GET", "${address}", false); request.send(); return 0; }`)).toMatch(/Error/);
+  expect(await run(page, `function neuron() { importScripts("${address}.js"); return 0; }`)).toMatch(/Error/);
+  expect(await run(page, "function neuron() { indexedDB.open('x'); return 0; }")).toMatch(/Error/);
+  await page.waitForTimeout(300);
+  expect(outside).toEqual([]);
+  expect(await page.evaluate((url) => fetch(url).then((reply) => reply.status), address)).toBe(200); // the page itself can reach it
+  server.close();
+  expect(await page.locator("iframe[title='Code runner']").count()).toBe(0);
+});
+
+test("a downloaded lab opens again; code in it waits for Run; a damaged one does no harm", async ({ page }, info) => {
+  // Without the system's file window the app falls back to a file field, as in Firefox.
+  await page.addInitScript(() => { delete window.showOpenFilePicker; delete window.showSaveFilePicker; });
+  await open(page);
+  await go(page, "Write it yourself");
+  await page.locator("#ai-code").fill("throw new Error('ran');");
+  await page.waitForTimeout(800);
+  await page.locator(".canvas-tab-menu-trigger").last().click({ force: true });
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /^Download/ }).first().click()]);
+  const path = info.outputPath("lab.sketchizi"), saved = JSON.parse(readFileSync(await download.path(), "utf8"));
+  expect(saved.extensions.sketchiziWorkspace.aiLab.chapters["neural-networks"].code[0].text).toContain("ran");
+  const load = async (content) => { writeFileSync(path, JSON.stringify(content)); await page.keyboard.press("Escape"); const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.keyboard.press("Control+o")]); await chooser.setFiles(path); await page.waitForTimeout(1500); };
+  await load(saved);
+  await expect(page.locator("#ai-code")).toHaveValue(/ran/);
+  await expect(page.locator(".ai-stage p.ai-verdict")).toHaveCount(0);
+  saved.extensions.sketchiziWorkspace.aiLab = { schemaVersion: 1, chapter: 7, chapters: { "neural-networks": { settings: { network: { hidden: "x", count: -1 } }, answers: 4, notes: { a: 1 } } } };
+  await load(saved);
+  await expect(page.locator(".ai-stage .ai-plot")).toBeVisible();
+  saved.extensions.sketchiziWorkspace.aiLab = { schemaVersion: 9 };
+  await load(saved);
+  await expect(page.locator(".ai-newer")).toContainText("newer Sketchizi");
+});
