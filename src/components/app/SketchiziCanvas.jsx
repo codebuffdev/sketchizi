@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { placeContextualDock } from "./contextualDockPlacement.js";
 import { CaptureUpdateAction, Excalidraw } from "@excalidraw/excalidraw";
+import "../../features/frames/frameLook.js";
 import ShortcutHelp from "../../ShortcutHelp";
 import ToolOptionsDockBase from "./ToolOptionsDock";
 import PrimaryDockBase from "./PrimaryDock";

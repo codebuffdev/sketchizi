@@ -32,6 +32,10 @@
   --fn-box-line: rgba(255, 255, 255, 0.14);
 }
 
+/* ---- The name above a frame (its colour and size: frameLook.js) ---- */
+.excalidraw .frame-name { font-family: var(--font-ui, system-ui, sans-serif); font-weight: 600; }
+.excalidraw .frame-name input { font: inherit !important; }
+
 /* ---- Edit stage: 28px grid + active-frame ring (both non-interactive) ---- */
 .sk-frame-grid,
 .sk-frame-ring { position: fixed; pointer-events: none; }
