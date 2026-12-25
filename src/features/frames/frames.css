@@ -224,6 +224,7 @@ html[data-hud-drawing="true"] .sk-frame-nav * { pointer-events: none; }
 html:root body .app.app.app[data-frames-presenting="true"] { padding-top: 0 !important; }
 /* A normal canvas carries many more layers (comments, tours, link chips, notes on hover): show the drawing and nothing else. */
 .app[data-frames-presenting="true"] :not(.sk-frame-presenter, .sk-frame-presenter *, .excalidraw__canvas.static, .excalidraw__embeddable-container, .excalidraw__embeddable-container *),
+body:has(.app[data-frames-presenting="true"])::before, /* the background of the full-screen title bar */
 body:has(.app[data-frames-presenting="true"]) > :not(#root) { visibility: hidden !important; }
 .app[data-frames-presenting="true"] :is(.sk-frame-presenter, .excalidraw__canvas.static, .excalidraw__embeddable-container) { visibility: visible; }
 

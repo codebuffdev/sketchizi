@@ -37,6 +37,8 @@ test("a canvas is presented full size, and no shortcut acts behind the slide", a
   // The drawing covers the whole window: a slide is not pushed down or cut off.
   await expect.poll(() => page.locator(".excalidraw__canvas.static").evaluate((canvas) => { const box = canvas.getBoundingClientRect(); return [box.top, box.bottom - window.innerHeight]; })).toEqual([0, 0]);
   await expect(page.locator(".sketchizi-tool-sidebar")).toBeHidden();
+  // The title bar of full screen paints its background on the body: it must not lie over the slide.
+  expect(await page.evaluate(() => { const bar = getComputedStyle(document.body, "::before"); return bar.content === "none" || bar.visibility === "hidden"; })).toBe(true);
   await expect(page.locator(".excalidraw__canvas.static")).toBeVisible();
 
   for (const key of ["r", "k", "?", "Control+k", "Delete"]) await page.keyboard.press(key);
