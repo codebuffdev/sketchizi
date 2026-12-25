@@ -536,8 +536,7 @@ export default function DesktopAppHeader({
   const activeIsThinkingTab = activeWorkspaceTab?.type === "thinking" || activeWorkspaceTab?.mode === "thinking"
     // The Markdown tab has no Excalidraw viewport either, so the canvas zoom control would be dead there too.
     || activeWorkspaceTab?.type === "markdown" || activeWorkspaceTab?.mode === "markdown"
-    || activeWorkspaceTab?.type === "network" || activeWorkspaceTab?.mode === "network"
-    || activeWorkspaceTab?.type === "ai-lab" || activeWorkspaceTab?.mode === "ai-lab";
+    || activeWorkspaceTab?.type === "network" || activeWorkspaceTab?.mode === "network";
   const activeCanvasTabName = activeWorkspaceTab?.name || currentDocumentName;
   const [documentNameDraft, setDocumentNameDraft] = useState(activeCanvasTabName);
   const cancelDocumentRenameRef = useRef(false);

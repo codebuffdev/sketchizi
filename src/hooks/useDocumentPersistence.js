@@ -363,7 +363,6 @@ export function useDocumentPersistence({
   const saveThinkingBoardToCloud = useCallback((tabId, board) => saveTabContentToCloud(tabId, board, { thinkingBoard: board }, "Thinking Board"), [saveTabContentToCloud]);
   const saveMarkdownDocToCloud = useCallback((tabId, markdownDoc) => saveTabContentToCloud(tabId, markdownDoc, { markdownDoc }, "Markdown document"), [saveTabContentToCloud]);
   const saveNetworkLabToCloud = useCallback((tabId, networkLab) => saveTabContentToCloud(tabId, networkLab, { networkLab }, "network"), [saveTabContentToCloud]);
-  const saveAiLabToCloud = useCallback((tabId, aiLab) => saveTabContentToCloud(tabId, aiLab, { aiLab }, "AI Lab"), [saveTabContentToCloud]);
 
   const queueSketchSave = useCallback((elements, appState) => {
     if (!cloudSessionRef.current.active || cloudDetachedRef.current) {
@@ -621,15 +620,11 @@ export function useDocumentPersistence({
       saveNetworkLabToCloud(activeTabNow.id, activeTabNow.networkLab);
       return;
     }
-    if (activeTabNow && (activeTabNow.type === "ai-lab" || activeTabNow.mode === "ai-lab")) {
-      saveAiLabToCloud(activeTabNow.id, activeTabNow.aiLab);
-      return;
-    }
     cloudManualSaveRequestedRef.current = true;
     cloudFlushImmediatelyRef.current = true;
     queueSketchSave(api.getSceneElements?.() || [], api.getAppState?.() || {});
     cloudFlushImmediatelyRef.current = false;
-  }, [apiRef, cloudDiagramId, queueSketchSave, saveThinkingBoardToCloud, saveMarkdownDocToCloud, saveNetworkLabToCloud, saveAiLabToCloud]);
+  }, [apiRef, cloudDiagramId, queueSketchSave, saveThinkingBoardToCloud, saveMarkdownDocToCloud, saveNetworkLabToCloud]);
 
   retryCloudSaveRef.current = () => {
     const api = apiRef.current;
@@ -645,10 +640,6 @@ export function useDocumentPersistence({
     }
     if (retryTab && (retryTab.type === "network" || retryTab.mode === "network")) {
       saveNetworkLabToCloud(retryTab.id, retryTab.networkLab);
-      return;
-    }
-    if (retryTab && (retryTab.type === "ai-lab" || retryTab.mode === "ai-lab")) {
-      saveAiLabToCloud(retryTab.id, retryTab.aiLab);
       return;
     }
     cloudFlushImmediatelyRef.current = true;
@@ -954,7 +945,6 @@ export function useDocumentPersistence({
     saveThinkingBoardToCloud,
     saveMarkdownDocToCloud,
     saveNetworkLabToCloud,
-    saveAiLabToCloud,
     flushTabContentSave,
     showTabContent,
     incomingContent,

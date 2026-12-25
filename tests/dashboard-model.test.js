@@ -39,8 +39,8 @@ test("project search and counts", () => {
 
 test("file kinds are read from the document, unknown until it is loaded", () => {
   const mode = (tabMode) => fileKind({ elements: [], extensions: { sketchiziWorkspace: { tabMode } } });
-  assert.deepEqual([fileKind(null), fileKind({ elements: [] }), mode("markdown"), mode("thinking"), mode("frames"), mode("system-design"), mode("network"), mode("ai-lab"), mode("other")],
-    ["", "canvas", "markdown", "thinking", "frames", "system-design", "network", "ai-lab", "canvas"]);
+  assert.deepEqual([fileKind(null), fileKind({ elements: [] }), mode("markdown"), mode("thinking"), mode("frames"), mode("system-design"), mode("network"), mode("other")],
+    ["", "canvas", "markdown", "thinking", "frames", "system-design", "network", "canvas"]);
   assert.equal(fileKind({ elements: [{ type: "frame", customData: { sketchiziPage: true } }] }), "pages");
   assert.equal(fileKind({ elements: [{ type: "frame", customData: { sketchiziPage: true }, isDeleted: true }] }), "canvas");
 });

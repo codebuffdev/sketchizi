@@ -6,12 +6,10 @@
  *   ~devices:pc-1   the fields of one item, each with its hash, so that a move and a new address do not collide
  *   ~text           one hash per line of a Markdown page
  *   ~title          any other field
- * An AI Lab is spread out first: "chapter/answers", "chapter/settings" and so on become lists of items (see `spread`).
  */
-import { versionFor } from "../ai-lab/newAiLab.js";
-import { AI_LAB_TAB_MODE, CLOUD_TAB_MODE_KEY, MARKDOWN_TAB_MODE, NETWORK_TAB_MODE, THINKING_TAB_MODE } from "../workspace/cloudTabMode.js";
+import { CLOUD_TAB_MODE_KEY, MARKDOWN_TAB_MODE, NETWORK_TAB_MODE, THINKING_TAB_MODE } from "../workspace/cloudTabMode.js";
 
-const FIELD = { [MARKDOWN_TAB_MODE]: "markdownDoc", [NETWORK_TAB_MODE]: "networkLab", [THINKING_TAB_MODE]: "thinkingBoard", [AI_LAB_TAB_MODE]: "aiLab" };
+const FIELD = { [MARKDOWN_TAB_MODE]: "markdownDoc", [NETWORK_TAB_MODE]: "networkLab", [THINKING_TAB_MODE]: "thinkingBoard" };
 const PERSONAL = new Set(["viewport", "viewMode", "createdAt", "updatedAt", "schema", "schemaVersion"]); // differs per device, never a conflict
 const LAYOUT = new Set(["x", "y", "width", "height", "updatedAt"]); // the last one to move something is right; no copy needed
 const MAX_CELLS = 4_000_000; // of the line comparison
@@ -32,30 +30,10 @@ const signItem = (item) => fieldsOf(item).map((key) => `${key}=${sign(item[key])
 const readItem = (signature) => new Map(signature ? signature.split("|").map((part) => part.split("=")) : []);
 const linesOf = (text) => String(text ?? "").split("\n");
 
-const isObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-const isLongText = (mode, key) => (mode === MARKDOWN_TAB_MODE && key === "text") || (mode === AI_LAB_TAB_MODE && key.endsWith("/notes"));
-/** The chapters of an AI Lab as single fields, so that an answer here and a note there do not collide. */
-function spread(lab) {
-  const { chapters, ...content } = lab;
-  for (const [id, chapter] of Object.entries(isObject(chapters) ? chapters : {})) for (const [part, value] of Object.entries(isObject(chapter) ? chapter : {})) {
-    content[`${id}/${part}`] = part === "settings" && isObject(value) ? Object.entries(value).filter(([, group]) => isObject(group)).map(([group, fields]) => ({ ...fields, id: group })) : value;
-  }
-  return content;
-}
-function gather(content) {
-  const lab = { chapters: {} };
-  for (const [key, value] of Object.entries(content)) {
-    const [id, part] = key.split("/");
-    if (!part) { lab[key] = value; continue; }
-    (lab.chapters[id] ||= {})[part] = part === "settings" && Array.isArray(value) ? Object.fromEntries(value.map(({ id: group, ...fields }) => [group, fields])) : value;
-  }
-  return lab;
-}
-
 /** `{ mode, content }` of a stored document that is no drawing, or null. */
 export function ownContent(extensions) {
   const own = extensions?.[CLOUD_TAB_MODE_KEY], content = own?.[FIELD[own?.tabMode]];
-  return content && typeof content === "object" ? { mode: own.tabMode, content: own.tabMode === AI_LAB_TAB_MODE ? spread(content) : content } : null;
+  return content && typeof content === "object" ? { mode: own.tabMode, content } : null;
 }
 
 export function contentSignatures(extensions) {
@@ -63,7 +41,7 @@ export function contentSignatures(extensions) {
   if (!own) return out;
   for (const [key, value] of Object.entries(own.content)) {
     if (PERSONAL.has(key) || value === undefined) continue;
-    if (isLongText(own.mode, key)) out[`~${key}`] = linesOf(value).map(hash).join(" ");
+    if (own.mode === MARKDOWN_TAB_MODE && key === "text") out["~text"] = linesOf(value).map(hash).join(" ");
     else if (isItems(value)) { out[`~${key}`] = "items"; for (const item of value) out[`~${key}:${item.id}`] = signItem(item); }
     else out[`~${key}`] = sign(value);
   }
@@ -179,15 +157,12 @@ export function mergeOwnContent({ local, remote, baseSigs, stats, contestedIds }
   for (const key of new Set([...Object.keys(mine.content), ...Object.keys(theirs.content)])) {
     const l = mine.content[key], r = theirs.content[key], was = base?.[`~${key}`];
     if (PERSONAL.has(key)) continue;
-    if (isLongText(mine.mode, key)) {
-      // Not in the base at all: it was empty there, and what one side wrote since then is new.
-      const { text, contested } = mergeText(String(l ?? ""), String(r ?? ""), base && was === undefined ? hash("") : was, stats);
-      content[key] = text;
-      if (contested) { stats.contested += 1; contestedIds.push(key); }
+    if (mine.mode === MARKDOWN_TAB_MODE && key === "text") {
+      const { text, contested } = mergeText(String(l ?? ""), String(r ?? ""), was, stats);
+      content.text = text;
+      if (contested) { stats.contested += 1; contestedIds.push("text"); }
     } else if ((isItems(l) || l === undefined) && (isItems(r) || r === undefined)) content[key] = mergeItems(key, l || [], r || [], base, stats, contestedIds);
     else if (sign(l) !== sign(r) && was !== undefined && sign(l) === was) { stats.remoteEdited += 1; content[key] = r; }
   }
-  // The merged lab may hold chapters that only one side knew; its version has to say so.
-  if (mine.mode === AI_LAB_TAB_MODE) content.schemaVersion = Math.max(...[mine, theirs].map((side) => Number(side.content.schemaVersion) || 1), versionFor(gather(content).chapters));
-  return { ...remote[CLOUD_TAB_MODE_KEY], ...local[CLOUD_TAB_MODE_KEY], [FIELD[mine.mode]]: mine.mode === AI_LAB_TAB_MODE ? gather(content) : dropLoose(content) };
+  return { ...remote[CLOUD_TAB_MODE_KEY], ...local[CLOUD_TAB_MODE_KEY], [FIELD[mine.mode]]: dropLoose(content) };
 }

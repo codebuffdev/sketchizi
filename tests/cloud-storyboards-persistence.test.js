@@ -57,7 +57,7 @@ test("the Dashboard can create every kind of file a tab can be", async () => {
   const source = await read("../src/features/workspace/newFileDocument.js");
   const { FILE_KIND_LABELS } = await import("../src/features/workspace/filePreview.js");
   assert.deepEqual(kinds, Object.keys(FILE_KIND_LABELS));
-  assert.match(source, /"canvas", "pages", SYSTEM_DESIGN_TAB_MODE, NETWORK_TAB_MODE, STORYBOARD_TAB_MODE, THINKING_TAB_MODE, MARKDOWN_TAB_MODE, AI_LAB_TAB_MODE/);
+  assert.match(source, /"canvas", "pages", SYSTEM_DESIGN_TAB_MODE, NETWORK_TAB_MODE, STORYBOARD_TAB_MODE, THINKING_TAB_MODE, MARKDOWN_TAB_MODE/);
 });
 
 test("the marker survives a JSON round trip and restores the tab mode on load", () => {

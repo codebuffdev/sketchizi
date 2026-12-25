@@ -136,38 +136,8 @@ function FilePicture({ file, dark }) {
   else if (preview?.text !== null && preview?.text !== undefined) picture = <MiniPage text={preview.text} />;
   else if (preview?.kind === "thinking") picture = <MiniBoard board={preview.board} />;
   else if (preview?.kind === "network") picture = <MiniNetwork lab={preview.lab} />;
-  else if (preview?.kind === "ai-lab") picture = <MiniAiLab lab={preview.lab} />;
   else if (preview) picture = preview.url ? <img className="pgw-thumb-img" src={preview.url} alt="" draggable={false} /> : <span className="pgw-thumb-note">Empty</span>;
   return <span ref={ref} className={`pgw-picture${preview ? "" : " is-loading"}`}>{picture}</span>;
-}
-
-/** An AI Lab: tokens that become numbers, or the network it is set to. */
-function MiniAiLab({ lab }) {
-  if (lab?.chapter === "attention") {
-    return (
-      <svg className="pgw-thumb-svg" viewBox="0 0 420 260" aria-hidden="true">
-        {[[90, 0.25, 1.5], [170, 0.35, 2.5], [250, 0.9, 7]].map(([x, opacity, width]) => <path key={x} d={`M330 158Q${(x + 330) / 2} ${158 - (330 - x) * 0.75} ${x} 158`} fill="none" stroke="#059669" strokeWidth={width} opacity={opacity} strokeLinecap="round" />)}
-        {["the", "boat", "river", "bank"].map((text, index) => <g key={text}><rect x={56 + index * 80} y="164" width="68" height="38" rx="9" fill={index === 3 ? "#059669" : "var(--pgw-surface, #fff)"} stroke="#059669" strokeWidth="2.5" /><text x={90 + index * 80} y="189" textAnchor="middle" fontSize="17" fontWeight="600" fill={index === 3 ? "#fff" : "#059669"}>{text}</text></g>)}
-      </svg>
-    );
-  }
-  if (lab?.chapter === "tokens") {
-    return (
-      <svg className="pgw-thumb-svg" viewBox="0 0 420 260" aria-hidden="true">
-        {[[50, 84, "The"], [146, 104, "cat"], [262, 108, "sleeps"]].map(([x, width, text]) => <g key={text}><rect x={x} y="60" width={width} height="46" rx="10" fill="var(--pgw-surface, #fff)" stroke="#059669" strokeWidth="3" /><text x={x + width / 2} y="90" textAnchor="middle" fontSize="20" fontWeight="600" fill="#059669">{text}</text>{[0, 1, 2, 3].map((row) => <rect key={row} x={x + 12} y={128 + row * 20} width={(width - 24) * [0.9, 0.45, 0.7, 0.3][(row + text.length) % 4]} height="10" rx="5" fill="#059669" opacity="0.4" />)}</g>)}
-      </svg>
-    );
-  }
-  const stored = lab?.chapters?.["neural-networks"]?.settings?.network?.hidden;
-  const sizes = [2, ...(Array.isArray(stored) && stored.length ? stored : [4]).slice(0, 3).map((size) => Math.min(8, Math.max(1, Math.round(Number(size)) || 1))), 1];
-  const at = (layer, index) => [50 + (layer / (sizes.length - 1)) * 320, 130 + (index - (sizes[layer] - 1) / 2) * 28];
-  const dots = sizes.flatMap((size, layer) => Array.from({ length: size }, (_, index) => ({ layer, index, spot: at(layer, index) })));
-  return (
-    <svg className="pgw-thumb-svg" viewBox="0 0 420 260" aria-hidden="true">
-      {dots.flatMap((from) => dots.filter((to) => to.layer === from.layer + 1).map((to) => <line key={`${from.layer}-${from.index}-${to.index}`} x1={from.spot[0]} y1={from.spot[1]} x2={to.spot[0]} y2={to.spot[1]} stroke="#059669" strokeOpacity="0.4" strokeWidth="1.5" />))}
-      {dots.map(({ layer, index, spot }) => <circle key={`${layer}-${index}`} cx={spot[0]} cy={spot[1]} r="10" fill="var(--pgw-surface, #fff)" stroke="#059669" strokeWidth="3" />)}
-    </svg>
-  );
 }
 
 /** A project's cover: the files edited last, or a note when there is nothing to show. */

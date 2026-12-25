@@ -18,15 +18,14 @@ const CHOICES = [
   { mode: "todo", label: "Todo", description: "Plan and track tasks for your canvas.", tag: "Tasks" },
   { mode: "pages", label: "Pages", description: "Organize your work across separate pages.", tag: "Structured" },
   { mode: "markdown", label: "Markdown", description: "Write Markdown with a live, MarkText-style preview.", tag: "Documentation" },
-  { mode: "ai-lab", label: "AI Lab", description: "Learn how neural networks work by changing them.", tag: "Learning" },
   ...DEVOPS_STUDIOS.map(([mode, label, description]) => ({ mode, label, description })),
 ];
 const FILES = DEVOPS_STUDIOS.map(([mode]) => mode);
 const modes = (groups) => groups.flatMap((entry) => entry.choices.map((choice) => choice.mode));
 
 test("welcome catalog lays out the blank canvases, Infinity first, then what starts from a file", () => {
-  assert.deepEqual(WELCOME_GROUPS.map((group) => group.id), ["brainstorm", "architecture", "planning", "writing", "learning", "files"]);
-  assert.deepEqual(modes(filterWelcomeGroups(CHOICES)), ["infinite", "thinking", "system-design", "network", "storyboards", "todo", "pages", "markdown", "ai-lab", ...FILES]);
+  assert.deepEqual(WELCOME_GROUPS.map((group) => group.id), ["brainstorm", "architecture", "planning", "writing", "files"]);
+  assert.deepEqual(modes(filterWelcomeGroups(CHOICES)), ["infinite", "thinking", "system-design", "network", "storyboards", "todo", "pages", "markdown", ...FILES]);
   assert.deepEqual(modes(filterWelcomeGroups(CHOICES, { category: "files" })), FILES);
   assert.equal(new Set(WELCOME_GROUPS.flatMap((group) => group.modes)).size, CHOICES.length, "every canvas appears exactly once");
 });

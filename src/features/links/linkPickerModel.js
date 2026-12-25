@@ -3,7 +3,7 @@
 import { buildLinkAddress } from "./linkAddress.js";
 import { listLinkTargets } from "./anchors.js";
 
-const KIND_LABEL = { canvas: "Canvas", markdown: "Markdown", todo: "Todo", thinking: "Thinking board", frames: "Storyboard", network: "Network", "ai-lab": "AI Lab" };
+const KIND_LABEL = { canvas: "Canvas", markdown: "Markdown", todo: "Todo", thinking: "Thinking board", frames: "Storyboard", network: "Network" };
 export const tabKind = (tab) => {
   if (tab?.isTodoTab) return "todo";
   const t = tab?.type || tab?.mode;

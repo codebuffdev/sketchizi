@@ -369,7 +369,6 @@
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--frames { --co: 236 72 153; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--thinking { --co: 45 212 191; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--markdown { --co: 249 115 22; }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--ai-lab { --co: 163 230 53; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--docker { --co: 96 165 250; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--kubernetes { --co: 129 140 248; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--sql { --co: 250 204 21; }
@@ -383,7 +382,6 @@
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--frames { --co: 190 24 93; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--thinking { --co: 13 148 136; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--markdown { --co: 194 65 12; }
-.app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--ai-lab { --co: 77 124 15; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--docker { --co: 29 78 216; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--kubernetes { --co: 67 56 202; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--sql { --co: 146 94 8; }
@@ -523,7 +521,6 @@
 .canvas-tab-icon--frames { --ti: 236 72 153; }
 .canvas-tab-icon--thinking { --ti: 45 212 191; }
 .canvas-tab-icon--markdown { --ti: 249 115 22; }
-.canvas-tab-icon--ai-lab { --ti: 163 230 53; }
 .canvas-tab-todo-icon { --ti: 245 158 11; }
 .workspace-popover:not(.is-dark) .canvas-tab-icon--canvas,
 .app.theme-light .canvas-tab-icon--canvas { --ti: 109 40 217; }
@@ -539,8 +536,6 @@
 .app.theme-light .canvas-tab-icon--thinking { --ti: 13 148 136; }
 .workspace-popover:not(.is-dark) .canvas-tab-icon--markdown,
 .app.theme-light .canvas-tab-icon--markdown { --ti: 194 65 12; }
-.workspace-popover:not(.is-dark) .canvas-tab-icon--ai-lab,
-.app.theme-light .canvas-tab-icon--ai-lab { --ti: 77 124 15; }
 .app.theme-light .canvas-tab-todo-icon { --ti: 180 83 9; }
 .canvas-tab-icon[class*="canvas-tab-icon--"],
 .canvas-tab-icon.canvas-tab-todo-icon { color: rgb(var(--ti, 148 163 184) / 78%) !important; opacity: 1 !important; }

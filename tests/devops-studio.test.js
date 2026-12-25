@@ -44,7 +44,7 @@ test("only a known studio opens", () => {
 
 test("diagrams go on canvas tabs only", () => {
   for (const type of ["canvas", "system-design", "frames", undefined]) assert.equal(isDrawingTab({ type }), true, String(type));
-  for (const type of ["pages", "thinking", "markdown", "network", "ai-lab"]) assert.equal(isDrawingTab({ type }), false, type);
+  for (const type of ["pages", "thinking", "markdown", "network"]) assert.equal(isDrawingTab({ type }), false, type);
   assert.equal(isDrawingTab(undefined), false);
 });
 

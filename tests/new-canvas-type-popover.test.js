@@ -54,7 +54,7 @@ test("New Canvas menu gives every canvas type its own icon accent (graphite laye
 test("tab icons (strip, overflow list, title-bar nav) carry the same per-type accents as the New Canvas menu", () => {
   const graphite = read("../src/styles/canvas-tabs-graphite.css");
   const block = graphite.slice(graphite.indexOf("per-type tab icons"));
-  const types = ["canvas", "pages", "system-design", "network", "frames", "thinking", "markdown", "ai-lab"];
+  const types = ["canvas", "pages", "system-design", "network", "frames", "thinking", "markdown"];
   const seen = new Set();
   for (const type of types) {
     const dark = block.match(new RegExp(`^\\.canvas-tab-icon--${type} \\{ --ti: ([\\d ]+); \\}`, "m"));
@@ -70,5 +70,5 @@ test("tab icons (strip, overflow list, title-bar nav) carry the same per-type ac
   const menu = (mode) => graphite.match(new RegExp(`^\\.app \\.canvas-tabs-bar(?:\\.canvas-tabs-bar){3} \\.canvas-tabs-create-option--${mode} \\{ --co: ([\\d ]+); \\}`, "m"))[1];
   const tab = (type) => block.match(new RegExp(`^\\.canvas-tab-icon--${type} \\{ --ti: ([\\d ]+); \\}`, "m"))[1];
   assert.equal(tab("canvas"), menu("infinity"));
-  for (const m of ["pages", "system-design", "network", "frames", "thinking", "markdown", "ai-lab"]) assert.equal(tab(m), menu(m), m);
+  for (const m of ["pages", "system-design", "network", "frames", "thinking", "markdown"]) assert.equal(tab(m), menu(m), m);
 });
