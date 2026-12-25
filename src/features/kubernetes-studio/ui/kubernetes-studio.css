@@ -50,13 +50,6 @@
 
 
 /* Resizable split between the manifest editor and resource preview. */
-.k8s-studio-workspace{grid-template-columns:minmax(0,var(--k8s-editor-width,50%)) 8px minmax(0,1fr)}
-.k8s-studio-splitter{position:relative;z-index:2;cursor:col-resize;touch-action:none;background:transparent;outline:none}
-.k8s-studio-splitter::after{content:"";position:absolute;top:0;bottom:0;left:3px;width:2px;background:var(--ds-raised);transition:background .15s,width .15s,left .15s}
-.k8s-studio-splitter:hover::after,.k8s-studio-splitter:focus-visible::after{left:2px;width:4px;background:var(--ds-raised)}
-body.k8s-studio-resizing{cursor:col-resize!important;user-select:none!important}
-body.k8s-studio-resizing *{cursor:col-resize!important;user-select:none!important}
-@media(max-width:760px){.k8s-studio-workspace{grid-template-columns:1fr}.k8s-studio-splitter{display:none}}
 
 
 /* Refined resource YAML inspector dialog. */
@@ -87,11 +80,9 @@ body.k8s-studio-resizing *{cursor:col-resize!important;user-select:none!importan
 
 
 /* Preferred K8s Studio order: resource preview left, YAML editor right. */
-.k8s-studio-workspace{grid-template-columns:minmax(0,calc(100% - var(--k8s-editor-width,50%) - 8px)) 8px minmax(0,var(--k8s-editor-width,50%))}
 .k8s-studio-preview{grid-column:1;grid-row:1;min-width:0}
-.k8s-studio-splitter{grid-column:2;grid-row:1}
 .k8s-studio-editor{grid-column:3;grid-row:1;min-width:0}
-@media(max-width:760px){.k8s-studio-workspace{grid-template-columns:1fr}.k8s-studio-preview,.k8s-studio-editor{grid-column:1;grid-row:auto}.k8s-studio-splitter{display:none}}
+@media(max-width:760px){.k8s-studio-workspace{grid-template-columns:1fr}.k8s-studio-preview,.k8s-studio-editor{grid-column:1;grid-row:auto}}
 
 
 /* Use the available viewport for the resource YAML editor instead of a compact dialog. */

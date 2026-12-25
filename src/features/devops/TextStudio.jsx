@@ -4,6 +4,7 @@ import StudioTabs from "./StudioTabs.jsx";
 import StudioFindings from "./StudioFindings.jsx";
 import DiagramActions from "./DiagramActions.jsx";
 import StudioEditor from "./StudioEditor.jsx";
+import StudioDivider from "./StudioDivider.jsx";
 import StudioCompare from "./compare/StudioCompare.jsx";
 import { readStudioDraft, writeStudioDraft } from "./devopsStudio.js";
 import { closeOnEscape } from "../hud/popoverEscape.js";
@@ -110,6 +111,7 @@ export default function TextStudio({ studio, onClose, onCreateDiagram, onCompare
       </header>
       <div className="docker-studio-k8s-workspace">
         <StudioEditor ref={editorRef} name={studio.editorName || title} value={text} onChange={(next) => { setText(next); setMessage(null); }} colour={studio.colour} opens={studio.opens} />
+        <StudioDivider />
         <aside className="docker-studio-resource-pane" aria-label="What the text means">
           <StudioTabs label={`${title} Studio views`} active={active} onSelect={setTab} tabs={[...tabs, { id: "validation", label: "Validation", count: checks.count, tone: checks.severity }, { id: "compare", label: "Compare" }]} />
           {active === "compare" && <StudioCompare id={id} text={text} onText={(next) => { setText(next); setMessage(null); }} compare={studio.compare} accept={files.accept} join={files.join}

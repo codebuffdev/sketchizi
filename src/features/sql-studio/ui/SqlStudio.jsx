@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import StudioSwitch from "../../devops/StudioSwitch.jsx";
 import StudioTabs from "../../devops/StudioTabs.jsx";
+import StudioDivider from "../../devops/StudioDivider.jsx";
 import StudioFindings from "../../devops/StudioFindings.jsx";
 import DiagramActions from "../../devops/DiagramActions.jsx";
 import StudioEditor, { colourLines } from "../../devops/StudioEditor.jsx";
@@ -116,6 +117,7 @@ export default function SqlStudio({ onClose, onCreateDiagram, onCompare, onSwitc
       </header>
       <div className="docker-studio-k8s-workspace">
         <StudioEditor ref={editorRef} name="SQL" value={sql} onChange={(text) => { setSql(text); setMessage(null); }} colour={colourSql} opens={/\($/} status={schema.dialect && <span>{DIALECT_NAMES[schema.dialect]}</span>} />
+        <StudioDivider />
         <aside className="docker-studio-resource-pane" aria-label="What the SQL describes">
           <StudioTabs label="SQL Studio views" active={tab} onSelect={setTab} tabs={[
             { id: "tables", label: "Tables", count: tables.length },

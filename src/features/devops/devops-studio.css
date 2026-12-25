@@ -59,6 +59,26 @@
 /* Slim scrollbars in the studio's own colours; on a dark studio they were white. */
 :is(.docker-studio-overlay, .k8s-studio-overlay) * { scrollbar-width: thin; scrollbar-color: var(--ds-line) transparent; }
 
+/* The left side, the line to drag and the editor. Neither side gets too narrow to use. */
+.app .docker-studio .docker-studio-k8s-workspace { --studio-normal: 40%; }
+.app .k8s-studio .k8s-studio-workspace { --studio-normal: 50%; }
+.app .k8s-studio .k8s-lab-workspace { --studio-normal: 41%; }
+.devops-divider { display: none; }
+@media (min-width: 761px) and (max-width: 800px) { .app .k8s-studio .k8s-studio-workspace { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .app .k8s-studio .k8s-studio-editor { grid-column: 2; } }
+@media (min-width: 801px) {
+  .app :is(.docker-studio .docker-studio-k8s-workspace, .k8s-studio .k8s-studio-workspace) {
+    grid-template-columns: clamp(310px, var(--studio-left, var(--studio-normal)), calc(100% - 360px)) 1px minmax(0, 1fr);
+  }
+  .app :is(.docker-studio .docker-studio-resource-pane, .k8s-studio .k8s-studio-preview) { grid-column: 1; grid-row: 1; min-width: 0; border-right: 0; }
+  .app :is(.docker-studio .docker-studio-yaml-pane, .k8s-studio .k8s-studio-editor) { grid-column: 3; grid-row: 1; min-width: 0; border-right: 0; }
+  .app .devops-divider { display: block; grid-column: 2; grid-row: 1; position: relative; z-index: 4; background: var(--ds-line); cursor: col-resize; touch-action: none; outline: none; }
+  .app .devops-divider::before { content: ""; position: absolute; inset: 0 -6px; } /* easier to catch than 1px */
+  .app .devops-divider::after { content: ""; position: absolute; top: 50%; left: -2px; width: 5px; height: 36px; margin-top: -18px; border-radius: 3px; background: var(--ds-line); transition: background 120ms ease; }
+  .app .devops-divider:is(:hover, :focus-visible, .is-dragging) { background: var(--ds-accent); box-shadow: 1px 0 0 var(--ds-accent); }
+  .app .devops-divider:is(:hover, :focus-visible, .is-dragging)::after { background: var(--ds-accent); }
+  @media (pointer: coarse) { .app .devops-divider::before { inset: 0 -14px; } }
+}
+
 /* The left side: tabs that stay in place, then tiles, findings or links. */
 .app .k8s-studio .k8s-studio-preview { padding: 0 16px 16px; }
 .app .k8s-studio .k8s-studio-editor { padding: 14px 16px 12px; }

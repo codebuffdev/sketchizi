@@ -16,6 +16,7 @@ import StudioSwitch from "../../devops/StudioSwitch.jsx";
 import { CHARACTER_WIDTH, editorGutter, replaceEditorText, useStudioFontSize } from "../../devops/studioEditor.js";
 import StudioFindings from "../../devops/StudioFindings.jsx";
 import StudioTabs from "../../devops/StudioTabs.jsx";
+import StudioDivider from "../../devops/StudioDivider.jsx";
 import DiagramActions from "../../devops/DiagramActions.jsx";
 import StudioCompare, { joinYamlFiles } from "../../devops/compare/StudioCompare.jsx";
 import { compareKubernetes } from "../kubernetesComparison.js";
@@ -262,24 +263,6 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onCompare, 
   const [manifestFontSize, setManifestFontSize] = useStudioFontSize();
   const [yamlScrollTop, setYamlScrollTop] = useState(0);
   const [shown, setShown] = useState(null); // { line, yaml }: the resource picked on the left, until the YAML changes
-  const [manifestSplit, setManifestSplit] = useState(50);
-  const [labSplit, setLabSplit] = useState(59);
-  const previewSplit = isKubeLab ? labSplit : manifestSplit;
-  const setPreviewSplit = isKubeLab ? setLabSplit : setManifestSplit;
-  const workspaceRef = useRef(null);
-  const splitDragRef = useRef(false);
-  useEffect(() => {
-    const onMove = (event) => {
-      if (!splitDragRef.current || !workspaceRef.current) return;
-      const rect = workspaceRef.current.getBoundingClientRect();
-      const next = 100 - ((event.clientX - rect.left) / rect.width) * 100;
-      setPreviewSplit(Math.max(28, Math.min(72, next)));
-    };
-    const onUp = () => { splitDragRef.current = false; document.body.classList.remove("k8s-studio-resizing"); };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    return () => { window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); document.body.classList.remove("k8s-studio-resizing"); };
-  }, [setPreviewSplit]);
   const [yamlText, setYamlText] = useState(() => readStudioDraft("kubernetes") ?? STARTER);
   const activeYamlText = isKubeLab ? labDraft : yamlText;
   // The app's shared Escape handler runs first; a listener of our own came after the canvas's, which took the key.
@@ -789,7 +772,7 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onCompare, 
           </section>
         )}
 
-        <div className={`k8s-studio-workspace${isKubeLab ? " k8s-lab-workspace" : ""}`} ref={workspaceRef} style={{ "--k8s-editor-width": previewSplit + "%" }}>
+        <div className={`k8s-studio-workspace${isKubeLab ? " k8s-lab-workspace" : ""}`}>
           <section className="k8s-studio-editor">
             <div className="k8s-studio-section-title k8s-studio-manifest-title">
               <div><h2>Manifest YAML</h2>{isKubeLab && <small className="k8s-lab-draft-label">Practice draft</small>}</div>
@@ -849,7 +832,7 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onCompare, 
             </div>
             <div className="k8s-yaml-editor-status"><span>{lineCount} lines</span><span className="devops-key-hint">Ctrl+Space suggestions</span></div>
           </section>
-          <div className="k8s-studio-splitter" role="separator" aria-label="Resize manifest and resource preview" aria-orientation="vertical" aria-valuemin={28} aria-valuemax={72} aria-valuenow={Math.round(previewSplit)} tabIndex={0} onPointerDown={(event) => { splitDragRef.current = true; document.body.classList.add("k8s-studio-resizing"); }} onKeyDown={(event) => { if (event.key === "ArrowLeft") { event.preventDefault(); setPreviewSplit((value) => Math.max(28, value - 3)); } if (event.key === "ArrowRight") { event.preventDefault(); setPreviewSplit((value) => Math.min(72, value + 3)); } }} />
+          <StudioDivider key={isKubeLab ? "lab" : "studio"} name={isKubeLab ? "practice" : "studio"} />
           <aside className="k8s-studio-preview">
             <StudioTabs label="Resource preview views" active={previewTab} disabled={creatingLabDiagram} onSelect={selectPreviewTab} tabs={[
               { id: "resources", label: "Resources", count: isKubeLab ? null : parsed.resources.length },
