@@ -6,6 +6,33 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
 		<script>try { var t = localStorage.getItem("diagram-app-theme"); if (t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.setAttribute("data-boot-theme", "dark"); } catch (e) { /* storage blocked: light */ }</script>
 		<style>html[data-boot-theme="dark"]:not(:has(#root > *)), html[data-boot-theme="dark"]:not(:has(#root > *)) body { background: #0b0f14 !important; }</style>
+		<!-- Right after a deployment a file of the app can be missing for a moment: open the page again instead of staying blank.
+		     Only for the files this page itself loads; src/main.jsx looks after the parts that load later. -->
+		<script>
+			(function () {
+				var KEY = "sketchizi:boot-retry", WAITS = [1000, 3000, 6000], failed = false;
+				function onError(event) {
+					var node = event.target, url = node && (node.src || node.href);
+					if (failed || typeof url !== "string" || !/^(SCRIPT|LINK)$/.test(node.nodeName) || url.indexOf(location.origin + "/assets/") !== 0) return;
+					failed = true;
+					var tries = WAITS.length;
+					try { tries = Number(sessionStorage.getItem(KEY)) || 0; sessionStorage.setItem(KEY, String(tries + 1)); } catch (e) { /* storage blocked: retries could not be counted, so none */ }
+					if (tries < WAITS.length && navigator.onLine !== false) { setTimeout(function () { location.reload(); }, WAITS[tries]); return; }
+					try { sessionStorage.removeItem(KEY); } catch (e) { /* storage blocked */ }
+					document.addEventListener("DOMContentLoaded", function () {
+						var root = document.getElementById("root");
+						if (!root || root.firstChild) return;
+						root.innerHTML = '<div role="alert" style="min-height:100vh;display:grid;place-content:center;justify-items:center;gap:14px;background:#f8fafc;color:#1f2937;font:15px Inter,system-ui,sans-serif"><p style="margin:0">Sketchizi could not load. Your drawings are safe.</p><button type="button" style="padding:8px 16px;border:0;border-radius:8px;background:#1f2937;color:#fff;font:inherit;cursor:pointer">Try again</button></div>';
+						root.querySelector("button").onclick = function () { location.reload(); };
+					});
+				}
+				addEventListener("error", onError, true);
+				addEventListener("DOMContentLoaded", function () {
+					removeEventListener("error", onError, true);
+					if (!failed) try { sessionStorage.removeItem(KEY); } catch (e) { /* storage blocked */ }
+				});
+			})();
+		</script>
 		<title>Sketchizi — Free Online Whiteboard, Drawing &amp; Diagram Tool</title>
 		<meta name="description" content="Draw online for free with Sketchizi: an infinite whiteboard for sketches, flowcharts and architecture diagrams. No account needed to start, and it opens Excalidraw files." />
 		<link rel="canonical" href="https://sketchizi.pages.dev/" />

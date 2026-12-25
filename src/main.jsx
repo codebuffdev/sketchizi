@@ -3,7 +3,8 @@ import "./tailwind.css";
 // This commonly happens when an editor tab stays open across a new deployment.
 if (typeof window !== "undefined") {
   window.addEventListener("vite:preloadError", (event) => {
-    const failedAsset = String(event.payload?.request || "unknown");
+    // The payload is the import error; its message names the file, so each file gets its own retry.
+    const failedAsset = String(event.payload?.message || "unknown");
     const retryKey = `sketchizi:preload-retry:${failedAsset}`;
     let alreadyRetried;
     try {
