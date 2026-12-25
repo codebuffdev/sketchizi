@@ -24,6 +24,9 @@ export default function FrameSlides({ apiRef, isDarkTheme, frames, index, onPick
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The slide that was just added or gone to is in view.
+  useEffect(() => { listRef.current?.children[Math.max(0, index)]?.scrollIntoView({ block: "nearest" }); }, [index, frames.length]);
+
   const onKeyDown = (event, id) => {
     const at = rows.indexOf(id);
     const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: rows.length - 1 }[event.key];

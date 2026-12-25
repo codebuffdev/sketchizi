@@ -19,7 +19,7 @@ import {
   suggestNextChapterName,
 } from "../../features/workspace/chapterSequence.js";
 import { defaultProjectId, filesLabel, lastUsedAt, recentFiles } from "../../features/workspace/dashboardModel.js";
-import { FILE_KIND_LABELS, fileKind } from "../../features/workspace/filePreview.js";
+import { FILE_KIND_LABELS, NEW_FILE_LABELS, fileKind } from "../../features/workspace/filePreview.js";
 import { formatRelativeTime } from "../../features/workspace/workspaceExport.js";
 import WorkspaceModeIcon from "../../features/workspace/WorkspaceModeIcon.jsx";
 
@@ -591,7 +591,7 @@ export default function WorkspaceQuickPopover({
           {formOpen ? (
             <form className="workspace-popover-form workspace-popover-section" onSubmit={submitCreate}>
               <div className="workspace-popover-kinds" role="radiogroup" aria-label="Kind of file">
-                {Object.entries(FILE_KIND_LABELS).map(([kind, label]) => (
+                {Object.entries(NEW_FILE_LABELS).map(([kind, label]) => (
                   <button key={kind} type="button" role="radio" aria-checked={kind === newKind} aria-label={label} title={label} className={kind === newKind ? "is-selected" : ""} onClick={() => setNewKind(kind)}><KindIcon kind={kind} /></button>
                 ))}
                 <span>{FILE_KIND_LABELS[newKind]} in {project?.name}</span>

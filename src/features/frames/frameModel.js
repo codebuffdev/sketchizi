@@ -172,6 +172,26 @@ export function planNewFramePlacement(frames) {
   return { x: last.x + last.width + FRAME_GAP, y: FRAME_ROW_Y, ...size };
 }
 
+/**
+ * Where the next slide of a normal canvas goes: as large as the last one and beside it, or below it when the last two
+ * are stacked. It moves on past anything (`boxes`: [minX, minY, maxX, maxY]) that is already there.
+ */
+export function planNextSlide(slides, boxes = []) {
+  const last = slides[slides.length - 1];
+  const before = slides[slides.length - 2];
+  const { width, height } = last;
+  const down = Boolean(before) && last.y >= before.y + before.height && last.x < before.x + before.width && last.x + width > before.x;
+  const gap = Math.max(40, Math.round((down ? height : width) / 10));
+  let x = down ? last.x : last.x + width + gap;
+  let y = down ? last.y + height + gap : last.y;
+  for (let tries = 0; tries <= boxes.length; tries += 1) {
+    const hit = boxes.filter(([minX, minY, maxX, maxY]) => minX < x + width && maxX > x && minY < y + height && maxY > y);
+    if (!hit.length) break;
+    if (down) y = Math.max(...hit.map((box) => box[3])) + gap; else x = Math.max(...hit.map((box) => box[2])) + gap;
+  }
+  return { x, y, width, height };
+}
+
 /** Frame that "owns" the viewport: the one containing its centre, else the nearest. */
 export function getCurrentFrameIndex(frames, appState) {
   if (!frames?.length) return -1;

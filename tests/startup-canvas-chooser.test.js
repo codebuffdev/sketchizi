@@ -6,16 +6,15 @@ const appSource = await readFile(new URL("../src/App.jsx", import.meta.url), "ut
 const chooserCss = await readFile(new URL("../src/styles/startup-canvas-chooser.css", import.meta.url), "utf8");
 
 test("Start with chooser exposes all primary workspace options", () => {
-  for (const label of ["Infinity", "Pages", "Todo", "System Design", "Storyboards", "Thinking Board", "Markdown"]) {
+  for (const label of ["Infinity", "Pages", "Todo", "System Design", "Thinking Board", "Markdown"]) {
     assert.match(appSource, new RegExp(`label: "${label}"`), `missing ${label} option`);
   }
   assert.match(appSource, /mode: "system-design"/);
   assert.match(appSource, /onClick=\{\(\) => chooseStartupCanvas\(choice\.mode\)\}/);
   assert.match(appSource, /Architect systems, simulate load & export stacks\./);
-  assert.match(appSource, /mode: "storyboards"/);
+  assert.doesNotMatch(appSource, /mode: "storyboards"/); // any canvas has slides
   assert.match(appSource, /mode: "thinking"/);
   assert.match(appSource, /Brainstorm, connect and sort out ideas\./);
-  assert.match(appSource, /Frame-by-frame boards and walkthroughs\./);
 });
 
 test("System Design startup choice closes the chooser and opens the active workspace", () => {
@@ -38,13 +37,7 @@ test("six-card chooser is a balanced 3x2 grid, responsive, without changing file
   assert.match(chooserCss, /border-color: #059669/);
 });
 
-test("Storyboards startup choice opens its own frames-type tab and no blank canvas first", () => {
-  const start = appSource.indexOf("const chooseStartupCanvas = useCallback");
-  const handler = appSource.slice(start, appSource.indexOf("// \"Open Local File\"", start));
-  const branch = handler.indexOf('mode === "storyboards"');
-  assert.notEqual(branch, -1);
-  assert.ok(branch < handler.indexOf("createCanvasTab({ type: mode ==="), "storyboards branches before the blank-canvas fallback");
-  assert.match(handler, /mode === "storyboards"\) \{\s*setStartupChooserOpen\(false\);\s*createCanvasTab\(\{ type: "frames" \}\);\s*return;/);
+test("the chooser is responsive", () => {
   assert.match(chooserCss, /max-width: 1023px/);
   assert.match(chooserCss, /width: min\(1240px/);
 });

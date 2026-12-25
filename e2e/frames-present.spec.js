@@ -94,3 +94,15 @@ test("a copy of a frame gets the next number", async ({ page }) => {
   await openSlides(page);
   await expect(names(page)).toHaveText(["Frame 1", "Frame 2", "Frame 3"]);
 });
+
+test("New slide adds a frame of the same size, and undo takes it away", async ({ page }) => {
+  await openSlides(page);
+  await page.getByRole("button", { name: "New slide" }).click();
+  await page.getByRole("button", { name: "New slide" }).click();
+  await expect(names(page)).toHaveText(["Frame 1", "Frame 2", "Frame 3", "Frame 4"]);
+  await expect(page.locator(".sk-slides-list li").last()).toHaveClass(/is-current/);
+  await page.keyboard.press("Control+z");
+  await expect(names(page)).toHaveText(["Frame 1", "Frame 2", "Frame 3"]);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("frame-slides")).toHaveCount(0);
+});

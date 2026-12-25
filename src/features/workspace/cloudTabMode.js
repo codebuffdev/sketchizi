@@ -104,6 +104,9 @@ export function withTabModeExtension(extensions, tab) {
   return base;
 }
 
+// Since then the frames of any canvas are numbered, and every storyboard is saved with its marker.
+const CANVAS_FRAMES_NUMBERED_SINCE = Date.UTC(2026, 11, 25);
+
 const isLiveBoardFrame = (element) =>
   Boolean(element) && element.type === "frame" && !element.isDeleted && !element.customData?.[PAGE_MARKER];
 
@@ -111,7 +114,7 @@ const isLiveBoardFrame = (element) =>
  * Decides the tab mode for a freshly loaded cloud document.
  *  1. Explicit marker in extensions (documents saved by this version).
  *  2. Heuristic for storyboards saved before the marker existed: at least one live, non-Pages
- *     frame carrying the storyboard `frameOrder` index.
+ *     frame carrying the storyboard `frameOrder` index, numbered before canvases numbered theirs.
  * Returns the marked mode, "frames" or "" (leave the tab as a normal canvas).
  */
 export function resolveCloudTabMode(document) {
@@ -123,7 +126,7 @@ export function resolveCloudTabMode(document) {
   if (marked) return marked;
   const elements = Array.isArray(document?.elements) ? document.elements : [];
   const hasOrderedFrame = elements.some((element) =>
-    isLiveBoardFrame(element) && Number.isFinite(element.customData?.[FRAME_ORDER_KEY]));
+    isLiveBoardFrame(element) && Number.isFinite(element.customData?.[FRAME_ORDER_KEY]) && !(element.updated >= CANVAS_FRAMES_NUMBERED_SINCE));
   return hasOrderedFrame ? STORYBOARD_TAB_MODE : "";
 }
 

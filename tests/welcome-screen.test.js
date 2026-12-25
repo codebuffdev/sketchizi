@@ -14,7 +14,6 @@ const CHOICES = [
   { mode: "thinking", label: "Thinking Board", description: "Brainstorm, connect and sort out ideas.", tag: "Brainstorm" },
   { mode: "system-design", label: "System Design", description: "Architect systems, simulate load & export stacks.", tag: "Architecture" },
   { mode: "network", label: "Network", description: "Connect routers and PCs, then test the routes.", tag: "Routing" },
-  { mode: "storyboards", label: "Storyboards", description: "Frame-by-frame boards and walkthroughs.", tag: "Sequential" },
   { mode: "todo", label: "Todo", description: "Plan and track tasks for your canvas.", tag: "Tasks" },
   { mode: "pages", label: "Pages", description: "Organize your work across separate pages.", tag: "Structured" },
   { mode: "markdown", label: "Markdown", description: "Write Markdown with a live, MarkText-style preview.", tag: "Documentation" },
@@ -25,7 +24,7 @@ const modes = (groups) => groups.flatMap((entry) => entry.choices.map((choice) =
 
 test("welcome catalog lays out the blank canvases, Infinity first, then what starts from a file", () => {
   assert.deepEqual(WELCOME_GROUPS.map((group) => group.id), ["brainstorm", "architecture", "planning", "writing", "files"]);
-  assert.deepEqual(modes(filterWelcomeGroups(CHOICES)), ["infinite", "thinking", "system-design", "network", "storyboards", "todo", "pages", "markdown", ...FILES]);
+  assert.deepEqual(modes(filterWelcomeGroups(CHOICES)), ["infinite", "thinking", "system-design", "network", "todo", "pages", "markdown", ...FILES]);
   assert.deepEqual(modes(filterWelcomeGroups(CHOICES, { category: "files" })), FILES);
   assert.equal(new Set(WELCOME_GROUPS.flatMap((group) => group.modes)).size, CHOICES.length, "every canvas appears exactly once");
 });
@@ -43,7 +42,7 @@ test("search matches the placeholder's examples and drops empty sections", () =>
   assert.ok(modes(filterWelcomeGroups(CHOICES, { query: "flowchart" })).includes("system-design"));
   assert.ok(modes(filterWelcomeGroups(CHOICES, { query: "notes" })).includes("markdown"));
   for (const [query, mode] of [["docker", "docker"], ["k8s", "kubernetes"], ["helm", "kubernetes"], ["erd", "sql"], ["tf files", "terraform"], ["pipeline", "actions"]]) assert.deepEqual(modes(filterWelcomeGroups(CHOICES, { query })), [mode], query);
-  assert.deepEqual(modes(filterWelcomeGroups(CHOICES, { query: "  STORY  " })), ["storyboards"]);
+  assert.deepEqual(modes(filterWelcomeGroups(CHOICES, { query: "  STORY  " })), ["infinite"]); // slides are on any canvas
   assert.deepEqual(filterWelcomeGroups(CHOICES, { query: "zzzz-nothing" }), []);
   assert.deepEqual(modes(filterWelcomeGroups(CHOICES, { category: "writing", query: "pages" })), ["pages"]);
   assert.equal(normalizeWelcomeQuery("  Mind   Map "), "mind map");

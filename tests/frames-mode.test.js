@@ -120,12 +120,11 @@ test("frames tab detection", () => {
   assert.ok(!isFramesTab({ type: "canvas", mode: "infinity" }));
 });
 
-test("New Canvas menu lists Storyboards after System Design and Network (Thinking Board and Markdown follow) with the specified copy", () => {
+test("New Canvas menu has no Storyboards: any canvas has slides", () => {
   const tabs = read("src/components/app/CanvasTabs.jsx");
   const options = tabs.slice(tabs.indexOf("const NEW_CANVAS_OPTIONS"), tabs.indexOf("];", tabs.indexOf("const NEW_CANVAS_OPTIONS")));
   const modes = [...options.matchAll(/mode: "([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(modes, ["infinity", "pages", "system-design", "network", "frames", "thinking", "markdown"]);
-  assert.match(options, /title: "Storyboards", subtitle: "Frames in a sequence"/);
+  assert.deepEqual(modes, ["infinity", "pages", "system-design", "network", "thinking", "markdown"]);
 });
 
 test("tab pill icon and mode resolution know about frames", () => {

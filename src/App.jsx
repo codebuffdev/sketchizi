@@ -169,7 +169,6 @@ const STARTUP_CANVAS_CHOICES = [
   { mode: "todo", accent: "todo", tag: "Tasks", art: <><rect x="2" y="4" width="96" height="74" rx="6" /><path d="M10 12h18M42 12h18M74 12h18" /><rect x="8" y="20" width="22" height="14" rx="3" /><rect x="40" y="20" width="22" height="14" rx="3" /><rect x="72" y="20" width="22" height="14" rx="3" /><rect x="8" y="40" width="22" height="14" rx="3" /><rect x="40" y="40" width="22" height="14" rx="3" /><rect x="8" y="60" width="22" height="14" rx="3" /><path d="m47 27 3 3 6-6" /></>, label: "Todo", description: "Plan and track tasks for your canvas.", icon: <><rect x="4" y="3.5" width="16" height="17" rx="2" /><path d="m7.5 9 1.5 1.5L12 7.5M14 9h3M7.5 15l1.5 1.5 3-3M14 15h3" /></> },
   { mode: "system-design", accent: "system", tag: "Architecture", art: <><ellipse cx="20" cy="32" rx="16" ry="6" /><path d="M4 32v18c0 3.3 7 6 16 6s16-2.7 16-6V32" /><rect x="66" y="4" width="30" height="26" rx="3" /><path d="M66 13h30M66 22h30" /><rect x="66" y="46" width="30" height="26" rx="3" /><path d="M66 55h30M66 64h30" /><path d="M36 40h8c8 0 8-23 16-23h6M36 46h8c8 0 8 29 16 29h6" /></>, className: "startup-canvas-option-system-design", label: "System Design", description: "Architect systems, simulate load & export stacks.", icon: <><rect x="9" y="3" width="6" height="5" rx="1" /><rect x="3" y="16" width="6" height="5" rx="1" /><rect x="15" y="16" width="6" height="5" rx="1" /><path d="M12 8v4M6 16v-4h12v4" /></> },
   { mode: "network", accent: "network", tag: "Routing", art: <><circle cx="50" cy="14" r="10" /><path d="M40 14h20M50 4c5 5 5 15 0 20M50 4c-5 5-5 15 0 20M50 24v10" /><rect x="34" y="34" width="32" height="14" rx="3" /><path d="M40 41h.1M46 41h.1M52 41h8M40 48 18 60M50 48v12M60 48l22 12" /><rect x="6" y="60" width="24" height="16" rx="2" /><rect x="38" y="60" width="24" height="16" rx="2" /><rect x="70" y="60" width="24" height="16" rx="2" /><path d="M13 80h10M45 80h10M77 80h10" /></>, label: "Network", description: "Connect routers and PCs, then test the routes.", icon: <><circle cx="12" cy="12" r="9" /><path d="M12 10V5.5m0 0-1.8 1.8M12 5.5l1.8 1.8M12 14v4.5m0 0-1.8-1.8M12 18.5l1.8-1.8M5.5 12H10m0 0-1.8-1.8M10 12l-1.8 1.8M18.5 12H14m0 0 1.8-1.8M14 12l1.8 1.8" /></> },
-  { mode: "storyboards", accent: "story", tag: "Sequential", art: <><rect x="4" y="6" width="28" height="22" rx="3" /><rect x="36" y="6" width="28" height="22" rx="3" /><rect x="68" y="6" width="28" height="22" rx="3" /><path d="M6 34h24M38 34h24M70 34h24" /><rect x="4" y="42" width="28" height="22" rx="3" /><rect x="36" y="42" width="28" height="22" rx="3" /><rect x="68" y="42" width="28" height="22" rx="3" /><path d="M6 70h24M38 70h24M70 70h24" /></>, className: "startup-canvas-option-storyboards", label: "Storyboards", description: "Frame-by-frame boards and walkthroughs.", icon: <><rect x="3" y="4" width="18" height="11" rx="1.5" /><path d="M3 19.5h4.5M9.75 19.5h4.5M16.5 19.5H21" /></> },
   { mode: "thinking", accent: "thinking", tag: "Brainstorm", art: <><rect x="34" y="30" width="32" height="16" rx="8" /><rect x="2" y="10" width="16" height="9" rx="4.5" /><rect x="2" y="57" width="16" height="9" rx="4.5" /><rect x="80" y="6" width="18" height="9" rx="4.5" /><rect x="80" y="34" width="18" height="9" rx="4.5" /><rect x="80" y="62" width="18" height="9" rx="4.5" /><path d="M34 38C26 38 24 15 18 15M34 38C26 38 24 62 18 62M66 38C74 38 74 11 80 11M66 38h14M66 38C74 38 74 66 80 66" /></>, className: "startup-canvas-option-thinking", label: "Thinking Board", description: "Brainstorm, connect and sort out ideas.", icon: <><circle cx="5.5" cy="12" r="2.4" /><circle cx="18.5" cy="5.5" r="2.4" /><circle cx="18.5" cy="18.5" r="2.4" /><path d="M7.8 11c4-.3 5-4.5 9-4.6M7.8 13c4 .3 5 4.5 9 4.7" /></> },
   { mode: "markdown", accent: "markdown", tag: "Documentation", art: <><rect x="14" y="2" width="72" height="80" rx="5" /><path d="m24 14-5 4 5 4M36 14l5 4-5 4M32 12l-3 12" /><path d="M20 34h20" strokeWidth="3" /><path d="M46 34h20M20 43h46M20 52h34" /><path d="m24 64-5 4 5 4M36 64l5 4-5 4" /></>, className: "startup-canvas-option-markdown", label: "Markdown", description: "Write Markdown with a live, MarkText-style preview.", icon: <><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M6 15V9l3 3.5L12 9v6M16.5 9v6m0 0-2-2m2 2 2-2" /></> },
   // One click each: these start from a file, so they are small buttons below the blank canvases, and cards when they are the only ones shown.
@@ -1249,13 +1248,7 @@ function App() {
     if (isDevOpsStudio(mode)) { openDevOpsStudio(mode); return; }
     const hadCanvasTab = canvasTabsRef.current.length > 0;
     startupChoiceMadeRef.current = true;
-    // Storyboards always opens its own tab (stored as "frames") with Frame 1 centred; no throwaway blank canvas first.
-    if (mode === "storyboards") {
-      setStartupChooserOpen(false);
-      createCanvasTab({ type: "frames" });
-      return;
-    }
-    // Thinking Board is a DOM workspace on its own tab, so like Storyboards it never borrows a blank canvas.
+    // Thinking Board is a DOM workspace on its own tab, so it never borrows a blank canvas.
     if (mode === "thinking") {
       setStartupChooserOpen(false);
       createCanvasTab({ type: "thinking" });
@@ -1306,7 +1299,7 @@ function App() {
   useEffect(() => {
     const handleWorkspaceCanvasChoice = (event) => {
       const mode = event.detail?.mode;
-      if (mode === "infinite" || mode === "pages" || mode === "todo" || mode === "system-design" || mode === "storyboards" || mode === "thinking" || mode === "markdown" || mode === "network") chooseStartupCanvas(mode);
+      if (mode === "infinite" || mode === "pages" || mode === "todo" || mode === "system-design" || mode === "thinking" || mode === "markdown" || mode === "network") chooseStartupCanvas(mode);
     };
     window.addEventListener("sketchizi:workspace-canvas-choice", handleWorkspaceCanvasChoice);
     return () => window.removeEventListener("sketchizi:workspace-canvas-choice", handleWorkspaceCanvasChoice);

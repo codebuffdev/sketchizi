@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CaptureUpdateAction } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, getCommonBounds } from "@excalidraw/excalidraw";
 import {
   CAMERA_DURATION_MS,
   FRAME_FIT_FACTOR,
@@ -19,6 +19,7 @@ import {
   nextFrameOrder,
   numberNewFrames,
   planNewFramePlacement,
+  planNextSlide,
   reorderFrames,
 } from "./frameModel.js";
 import { EMPTY_BOARD, readBoard } from "./frameBoard.js";
@@ -93,7 +94,7 @@ export default function FrameNavigator({ storyboard = true, apiRef, apiReady, ac
     const state = api.getAppState();
     // Edit mode: fit into the real on-screen band between the toolbar and the contextual dock.
     const insets = present ? { topInset: 0, bottomInset: 0 } : getEditInsets({
-      toolbarBottom: rootRef.current?.getBoundingClientRect().bottom,
+      toolbarBottom: (storyboard ? rootRef.current : document.querySelector(".canvas-tab-item.is-active"))?.getBoundingClientRect().bottom,
       windowHeight: window.innerHeight,
       offsetTop: Number(state.offsetTop) || 0,
       canvasHeight: state.height,
@@ -115,7 +116,7 @@ export default function FrameNavigator({ storyboard = true, apiRef, apiReady, ac
       },
     });
     refreshBoard();
-  }, [apiRef, refreshBoard]);
+  }, [apiRef, refreshBoard, storyboard]);
 
   const goToIndex = useCallback((index, options) => {
     const api = apiRef.current;
@@ -136,7 +137,9 @@ export default function FrameNavigator({ storyboard = true, apiRef, apiReady, ac
     const all = api.getSceneElementsIncludingDeleted();
     const frames = getBoardFrames(all);
     const name = nextFrameName(frames);
-    const created = createFrameElement({ ...planNewFramePlacement(frames), name, order: nextFrameOrder(frames) });
+    const place = storyboard ? planNewFramePlacement(frames)
+      : planNextSlide(frames, all.filter((element) => !element.isDeleted).map((element) => getCommonBounds([element])));
+    const created = createFrameElement({ ...place, name, order: nextFrameOrder(frames) });
     api.updateScene({
       elements: numberNewFrames([...all, created], new Set([created.id])),
       appState: { selectedElementIds: { [created.id]: true } },
@@ -147,8 +150,9 @@ export default function FrameNavigator({ storyboard = true, apiRef, apiReady, ac
       const fresh = getBoardFrames(api.getSceneElements()).find((frame) => frame.id === created.id) || created;
       goToFrame(fresh);
     });
-    showToast?.(`Added ${name}`);
-  }, [apiRef, canEdit, goToFrame, showToast]);
+    if (storyboard) showToast?.(`Added ${name}`);
+    else focusCanvas(); // undo takes the slide away again
+  }, [apiRef, canEdit, goToFrame, showToast, storyboard]);
 
   const onFirstFrame = useCallback((name) => { if (!storyboard) showToast?.(`${name} added. Press play on the tab to present it.`); }, [showToast, storyboard]);
   useFrameNumbers({ apiRef, apiReady, activeCanvasId, canEdit, onFirstFrame });
@@ -258,6 +262,12 @@ export default function FrameNavigator({ storyboard = true, apiRef, apiReady, ac
       {!presenting && !storyboard && menuOpen && total > 0 && (
         <div ref={rootRef} className="sk-slides" style={{ left: slidesLeft() }} data-testid="frame-slides">
           <FrameSlides apiRef={apiRef} isDarkTheme={isDarkTheme} frames={frames} index={index} onReorder={canEdit ? reorder : undefined} onDropped={focusCanvas} onPick={pick} />
+          {canEdit && (
+            <button type="button" className="sk-slides-new" onClick={addFrame} title="Add a frame as large as the last one, next to it">
+              <Glyph size={14}><path d="M12 5v14M5 12h14" /></Glyph>
+              <span>New slide</span>
+            </button>
+          )}
         </div>
       )}
       {!presenting && storyboard && (

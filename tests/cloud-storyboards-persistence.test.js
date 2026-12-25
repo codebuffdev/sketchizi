@@ -55,9 +55,10 @@ test("the Dashboard can create every kind of file a tab can be", async () => {
   const read = async (path) => (await import("node:fs/promises")).readFile(new URL(path, import.meta.url), "utf8");
   const kinds = [...(await read("../src/components/app/CanvasTabs.jsx")).matchAll(/\{ mode: "[a-z-]+", type: "([a-z-]+)", title:/g)].map((match) => match[1]);
   const source = await read("../src/features/workspace/newFileDocument.js");
-  const { FILE_KIND_LABELS } = await import("../src/features/workspace/filePreview.js");
-  assert.deepEqual(kinds, Object.keys(FILE_KIND_LABELS));
-  assert.match(source, /"canvas", "pages", SYSTEM_DESIGN_TAB_MODE, NETWORK_TAB_MODE, STORYBOARD_TAB_MODE, THINKING_TAB_MODE, MARKDOWN_TAB_MODE/);
+  const { FILE_KIND_LABELS, NEW_FILE_LABELS } = await import("../src/features/workspace/filePreview.js");
+  assert.deepEqual(kinds, Object.keys(NEW_FILE_LABELS));
+  assert.equal(FILE_KIND_LABELS.frames, "Storyboard", "the old ones keep their name");
+  assert.match(source, /"canvas", "pages", SYSTEM_DESIGN_TAB_MODE, NETWORK_TAB_MODE, THINKING_TAB_MODE, MARKDOWN_TAB_MODE/);
 });
 
 test("the marker survives a JSON round trip and restores the tab mode on load", () => {
@@ -74,6 +75,14 @@ test("boards saved before the marker existed are recognised by their frameOrder 
   assert.equal(resolveCloudTabMode({ elements: [frame("g", 1, { isDeleted: true })] }), "");
   assert.equal(resolveCloudTabMode({ elements: [rect("r", null)] }), "");
   assert.deepEqual(tabPatchForMode(""), {});
+});
+
+test("a canvas with numbered frames stays a canvas when it is opened again", () => {
+  const numbered = [frame("f1", 1, { updated: Date.UTC(2026, 11, 25, 12) }), rect("r1", "f1")];
+  const saved = createCloudDocument({ api, elements: numbered, appState: {}, tab: { type: "canvas", mode: "infinity" } });
+  assert.equal(resolveCloudTabMode(JSON.parse(JSON.stringify(saved))), "");
+  assert.equal(resolveCloudTabMode(createCloudDocument({ api, elements: numbered, appState: {}, tab: { type: "frames" } })), "frames");
+  assert.equal(resolveCloudTabMode({ elements: [frame("f1", 1, { updated: Date.UTC(2026, 11, 10) })] }), "frames");
 });
 
 test("frame edits change the fingerprint so a rename/move triggers a cloud save", () => {

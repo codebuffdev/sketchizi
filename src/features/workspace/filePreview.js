@@ -15,6 +15,9 @@ export const FILE_KIND_LABELS = Object.freeze({
   canvas: "Canvas", pages: "Pages", [SYSTEM_DESIGN_TAB_MODE]: "System design", network: "Network", frames: "Storyboard", thinking: "Thinking board", markdown: "Markdown page",
 });
 
+/** The kinds a new file can be: storyboards are only opened, not made any more. */
+export const NEW_FILE_LABELS = Object.freeze(Object.fromEntries(Object.entries(FILE_KIND_LABELS).filter(([kind]) => kind !== STORYBOARD_TAB_MODE)));
+
 /** One of FILE_KIND_LABELS: what the file opens as. "" while the document is not known. */
 export function fileKind(document) {
   if (!document) return "";

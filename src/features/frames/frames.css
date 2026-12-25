@@ -148,6 +148,9 @@ html[data-hud-drawing="true"] .sk-frame-nav * { pointer-events: none; }
 .app .sk-slides li.is-current { color: #0f172a; }
 .app.theme-dark .sk-slides li.is-current { color: #f1f5f9; }
 .app .sk-slides li.is-current .sk-slides-picture, .app .sk-slides button:focus-visible .sk-slides-picture { box-shadow: 0 0 0 2px #6d8fc0; }
+.app .sk-slides .sk-slides-new { display: flex; align-items: center; justify-content: center; gap: 5px; width: calc(100% - 26px); height: 30px; margin: 6px 4px 0 22px; padding: 0; border: 0; border-radius: 8px; background: none; box-shadow: none; color: inherit; font: inherit; cursor: pointer; }
+.app .sk-slides .sk-slides-new:hover, .app .sk-slides .sk-slides-new:focus-visible { background: rgba(100, 116, 139, 0.12); color: #0f172a; outline: none; }
+.app.theme-dark .sk-slides .sk-slides-new:hover, .app.theme-dark .sk-slides .sk-slides-new:focus-visible { color: #f1f5f9; }
 .sk-slides li.is-moving { opacity: 0.55; }
 .sk-slides li.is-moving button { cursor: grabbing; }
 
