@@ -1,4 +1,5 @@
 import { closeOnEscape as onEscape } from "../../features/hud/popoverEscape.js";
+import { showSlides, useCanPresent } from "../../features/frames/presentEvent.js";
 import { WorkspaceClosedIcon, WorkspaceOpenIcon } from "./WorkspaceButtonIcons.jsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
@@ -71,6 +72,7 @@ function CanvasActionIcon({ name }) {
     save: <><path d="M5 3h12l4 4v14H3V3h2Z" /><path d="M7 3v6h10V3M7 21v-7h10v7" /></>,
     cloud: <><path d="M7 18H6a4 4 0 1 1 .8-7.9A6 6 0 0 1 18.5 9 4.5 4.5 0 0 1 18 18h-1" /><path d="m9 14 3-3 3 3M12 11v9" /></>,
     rename: <path d="m14 5 5 5M4 20l4.2-.9L19 8.3a2.1 2.1 0 0 0-3-3L5.2 16.1 4 20Z" />,
+    slides: <><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></>,
     pin: <path d="M9 3h6l-.8 6.2 3.3 3.3v1.7H6.5v-1.7l3.3-3.3L9 3ZM12 14.2V21" />,
     file: <><path d="M6 2.5h8l5 5V21a.5.5 0 0 1-.5.5h-12A.5.5 0 0 1 6 21V2.5Z" /><path d="M14 2.5V8h5M12.5 11v6M10 14.8l2.5 2.5 2.5-2.5" /></>,
     download: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5M12 15V3" /></>,
@@ -203,6 +205,17 @@ function DeveloperModeRailButton({ onClick }) {
         </svg>
       </button>
     </div>
+  );
+}
+
+/** "Slides" in the menu of a canvas with frames. */
+function SlidesRow({ close }) {
+  if (!useCanPresent()) return null;
+  return (
+    <button type="button" className="canvas-tabs-active-menu-action-button" onClick={() => { close(); showSlides(); }} title="See the slides and change their order">
+      <CanvasActionIcon name="slides" />
+      <span className="canvas-tabs-active-menu-action-copy">Slides</span>
+    </button>
   );
 }
 
@@ -1275,6 +1288,7 @@ export default function DesktopAppHeader({
                     {pin.blocked && <span className="canvas-tabs-action-state">{MAX_PINNED_TABS} of {MAX_PINNED_TABS} pinned</span>}
                   </button>
                 )}
+                <SlidesRow close={close} />
                 {historyProps && <VersionHistoryRow {...historyProps} onOpen={() => { close(); openHistoryRef.current?.(); }} />}
               </section>}
 

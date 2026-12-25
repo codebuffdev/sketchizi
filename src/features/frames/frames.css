@@ -32,9 +32,11 @@
   --fn-box-line: rgba(255, 255, 255, 0.14);
 }
 
-/* ---- The name above a frame (its colour and size: frameLook.js) ---- */
-.excalidraw .frame-name { font-family: var(--font-ui, system-ui, sans-serif); font-weight: 600; }
-.excalidraw .frame-name input { font: inherit !important; }
+/* ---- The name above a frame: a small label (its size and colour: frameLook.js) ---- */
+.excalidraw .frame-name { box-sizing: border-box; padding: 3px 9px; border-radius: 7px; background: #e6ebf2; font-family: var(--font-ui, system-ui, sans-serif); font-weight: 600; }
+.excalidraw.theme--dark .frame-name { background: #242c39; }
+.excalidraw .frame-name:has(input) { padding: 0; background: none; }
+.excalidraw .frame-name input { transform: none !important; padding: 3px 9px !important; border-radius: 7px !important; font: inherit !important; }
 
 /* ---- Edit stage: 28px grid + active-frame ring (both non-interactive) ---- */
 .sk-frame-grid,
@@ -131,12 +133,27 @@ html[data-hud-drawing="true"] .sk-frame-nav * { pointer-events: none; }
 .sk-frame-nav button.sk-frame-nav-current:hover:not(:disabled),
 .sk-frame-nav button.sk-frame-nav-action.is-present:hover:not(:disabled) { background: var(--fn-hover); box-shadow: inset 0 0 0 1px var(--fn-ring); }
 
-/* On a normal canvas: one small +, there only when the canvas has frames. */
-.sk-frame-nav.is-canvas { padding: 0; border-radius: 50%; }
-.sk-frame-nav.is-canvas .sk-frame-nav-btn { width: 34px; height: 34px; border-radius: 50%; background: transparent; box-shadow: none; }
-.sk-frame-nav.is-canvas .sk-frame-nav-btn[aria-expanded="true"] { background: var(--fn-hover); }
-.sk-frame-nav.is-canvas .sk-frame-nav-btn svg { transition: transform 150ms ease; }
-.sk-frame-nav.is-canvas .sk-frame-nav-btn[aria-expanded="true"] svg { transform: rotate(45deg); }
+/* ---- Slides of a normal canvas, under its tab ---- */
+.sk-slides {
+  position: fixed; top: calc(var(--wco-h, 48px) + 8px); z-index: 60; box-sizing: border-box; width: 224px; padding: 10px 10px 10px 4px;
+  background: #fff; border: 1px solid rgba(15, 23, 42, 0.1); border-radius: 14px; box-shadow: 0 12px 34px rgba(15, 23, 42, 0.16);
+  color: #64748b; font: 500 12px/1.2 var(--font-ui, system-ui, sans-serif);
+}
+.app.theme-dark .sk-slides { background: #161a21; border-color: rgba(255, 255, 255, 0.09); box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5); color: #94a3b8; }
+.sk-slides-list { max-height: min(480px, 62vh); overflow-y: auto; margin: 0; padding: 0; list-style: none; scrollbar-width: thin; }
+.sk-slides-list li { display: flex; gap: 2px; padding: 4px 4px 6px 0; }
+.sk-slides-number { flex: none; width: 20px; padding-top: 3px; text-align: right; font-variant-numeric: tabular-nums; padding-right: 5px; box-sizing: border-box; }
+.app .sk-slides .sk-slides-list button { flex: 1; min-width: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; text-align: left; cursor: pointer; touch-action: pan-y; outline: none; }
+.sk-slides-picture { display: grid; place-items: center; height: 100px; overflow: hidden; border-radius: 8px; background: #f8fafc; box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.14); }
+.app.theme-dark .sk-slides-picture { background: #0f1115; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.13); }
+.sk-slides-picture img { width: 100%; height: 100%; min-height: 0; object-fit: contain; pointer-events: none; }
+.sk-slides-name { display: block; margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sk-slides button:hover .sk-slides-picture { box-shadow: 0 0 0 1px #94a3b8; }
+.app .sk-slides li.is-current { color: #0f172a; }
+.app.theme-dark .sk-slides li.is-current { color: #f1f5f9; }
+.app .sk-slides li.is-current .sk-slides-picture, .app .sk-slides button:focus-visible .sk-slides-picture { box-shadow: 0 0 0 2px #6d8fc0; }
+.sk-slides li.is-moving { opacity: 0.55; }
+.sk-slides li.is-moving button { cursor: grabbing; }
 
 /* ---- Jump popover ---- */
 .sk-frame-jump {
@@ -144,9 +161,8 @@ html[data-hud-drawing="true"] .sk-frame-nav * { pointer-events: none; }
   left: 50%;
   top: calc(100% + 10px);
   transform: translateX(-50%);
-  width: 256px;
-  max-width: calc(100vw - 24px);
-  box-sizing: border-box;
+  min-width: 232px;
+  max-width: 320px;
   padding: 5px;
   color: var(--fn-text);
   background: var(--fn-panel);
@@ -160,13 +176,8 @@ html[data-hud-drawing="true"] .sk-frame-nav * { pointer-events: none; }
 .sk-frame-jump-list li.is-moving { background: var(--fn-hover); }
 .sk-frame-nav .sk-frame-jump-grip { flex: none; display: grid; place-items: center; width: 22px; height: 30px; padding: 0; color: var(--fn-muted); cursor: grab; touch-action: none; }
 .sk-frame-nav .is-moving .sk-frame-jump-grip { cursor: grabbing; }
-.sk-frame-jump-option { min-width: 0; display: flex; align-items: center; gap: 10px; width: 100%; padding: 5px 8px; text-align: left; }
+.sk-frame-jump-option { min-width: 0; display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; text-align: left; }
 .sk-frame-jump-option.is-current { background: var(--fn-hover); font-weight: 650; box-shadow: inset 0 0 0 1px var(--fn-ring); }
-.sk-frame-jump-picture { flex: none; display: grid; place-items: center; width: 58px; height: 36px; overflow: hidden; border-radius: 5px; background: var(--fn-box); box-shadow: inset 0 0 0 1px var(--fn-box-line); }
-.sk-frame-jump-picture img { max-width: 100%; max-height: 100%; }
-.sk-frame-jump-actions { display: flex; gap: 6px; margin-top: 5px; padding: 6px 3px 2px; border-top: 1px solid var(--fn-border); }
-.sk-frame-nav .sk-frame-jump-actions button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 8px; border-radius: 9px; font-weight: 600; font-size: 12.5px; white-space: nowrap; }
-.sk-frame-nav .sk-frame-jump-actions .is-present { background: var(--fn-box); box-shadow: inset 0 0 0 1px var(--fn-box-line); }
 .sk-frame-jump-index { font-variant-numeric: tabular-nums; color: var(--fn-muted); }
 .sk-frame-jump-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

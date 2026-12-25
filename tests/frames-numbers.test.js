@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getBoardFrames, numberNewFrames, planCanvasFrame } from "../src/features/frames/frameModel.js";
+import { getBoardFrames, numberNewFrames } from "../src/features/frames/frameModel.js";
 
 const frame = (id, x, name = null, order) => ({ id, type: "frame", x, y: 0, width: 200, height: 100, name, version: 1, ...(order ? { customData: { frameOrder: order } } : null) });
 const slides = (elements) => getBoardFrames(elements).map(({ id, name }) => `${id}:${name}`);
@@ -28,10 +28,4 @@ test("nothing new, nothing changed", () => {
   assert.equal(numberNewFrames(scene, new Set()), scene);
   const numbered = numberNewFrames(scene, new Set(["a"]));
   assert.equal(numberNewFrames(numbered, new Set(["a"])), numbered);
-});
-
-test("New frame goes right of the last slide, past what is drawn there", () => {
-  assert.deepEqual(planCanvasFrame([frame("a", 0)]), { x: 280, y: 0, width: 200, height: 100 });
-  const box = { id: "r", type: "rectangle", x: 300, y: 50, width: 100, height: 20 };
-  assert.equal(planCanvasFrame([frame("a", 0), box]).x, 480);
 });

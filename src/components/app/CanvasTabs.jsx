@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { startPresenting, useCanPresent } from "../../features/frames/presentEvent.js";
 import { useExclusiveTabPanel } from "./tabPanelExclusive.js";
 import { createPortal } from "react-dom";
 import { getTabDisplayName, getTabLabel } from "../../features/workspace/tabLabel.js";
@@ -192,6 +193,7 @@ function TabSwitcherHud({ tabs, activeId }) {
 export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCreate, onClose, onReorder, onTogglePin, switcher = null, onRename, closedTabs = [], onReopenClosedTab, onDeleteClosedTab, onClearClosedTabs, activeMenu = null, activeHistory = null, activeRenameField = null, activeStatusClass = "is-saved", activeStatusLabel = "Saved", disabled = false, showAddButton = true, previewWorkspaceName = "", previewStorageLabel = "Cloud", aiPanelOpen = false }) {
   // Saved "Frames N" tabs read as "Storyboard N"; stored ids, type and mode are untouched.
   const tabs = useMemo(() => (storedTabs || []).map((tab) => { const name = getTabLabel(tab); return name === tab.name ? tab : { ...tab, name }; }), [storedTabs]);
+  const canPresent = useCanPresent(); // the open canvas has frames
   const [overflowOpen, setOverflowOpen] = useState(false);
   const [activeMenuOpen, setActiveMenuOpen] = useState(false);
   useExclusiveTabPanel("canvas-options", activeMenuOpen, () => setActiveMenuOpen(false)); // never open together with the activity history panel
@@ -646,6 +648,12 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
         {tab.isTodoTab && tab.badgeCount > 0 && <span className="canvas-tab-count-badge" aria-label={`${tab.badgeCount} open tasks`}>{tab.badgeCount}</span>}
         {tab.syncMeta?.sourceType === "cloud" ? <TabSyncBadge meta={tab.syncMeta} /> : tab.isTodoTab ? null : activeId === tab.id ? <span className={`canvas-tab-status-dot ${activeStatusClass}`} role="status" aria-label={activeStatusLabel} title={activeStatusLabel} /> : tab.syncMeta && <span className={`canvas-tab-status-dot ${getTabStatusClass(tab.syncMeta)}`} role="status" aria-label={describeTabSync(tab.syncMeta)} title={describeTabSync(tab.syncMeta)} />}
       </button>
+      {/* With frames on the canvas the tab's icon is the play button, in the same place, so the tab keeps its size. */}
+      {activeId === tab.id && canPresent && !tab.isTodoTab && (
+        <button type="button" className="canvas-tab-play" aria-label="Present" title="Present the frames (Esc to exit)" onClick={(event) => { event.stopPropagation(); setOverflowOpen(false); setActiveMenuOpen(false); startPresenting(); }} disabled={disabled}>
+          <svg viewBox="0 0 24 24" width="10" height="10" fill="currentColor" aria-hidden="true"><path d="M7 4.2v15.6a1 1 0 0 0 1.53.85l12.4-7.8a1 1 0 0 0 0-1.7L8.53 3.35A1 1 0 0 0 7 4.2z" /></svg>
+        </button>
+      )}
       {/* The tab options dropdown. With a mouse it shares one slot with the status dot: the dot at rest, the chevron on hover or focus. */}
       {activeId === tab.id && activeMenu && (
         <span className="canvas-tab-inline-tools">

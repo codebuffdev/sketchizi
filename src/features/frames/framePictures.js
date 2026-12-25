@@ -1,8 +1,8 @@
 // Small pictures of frames for the list of slides. Made one after another while the list is open, and kept until the frame changes.
 import { useEffect, useState } from "react";
 
-const WIDTH = 174; // three times the size in the list, for sharp screens
-const HEIGHT = 108;
+const WIDTH = 368; // twice the size in the list, for sharp screens
+const HEIGHT = 208;
 const kept = new Map(); // frame id -> { key, url }
 
 /** What lies on the frame, also when it does not belong to it: that is what presenting shows. */
@@ -14,12 +14,12 @@ export function elementsOnFrame(elements, frame) {
 async function draw(frame, elements, files, dark) {
   const { exportSceneToBlob } = await import("../export/sceneExport.js");
   const blob = await exportSceneToBlob({
-    elements, files, exportingFrame: frame,
+    elements, files, exportingFrame: frame, // cut at the frame, without its outline and name
     getDimensions: (width, height) => {
       const scale = Math.min(2, WIDTH / Math.max(1, width), HEIGHT / Math.max(1, height));
       return { width: Math.max(1, width * scale), height: Math.max(1, height * scale), scale };
     },
-    appState: { exportBackground: false, viewBackgroundColor: "#ffffff", exportWithDarkMode: dark },
+    appState: { frameRendering: { enabled: true, clip: true, name: false, outline: false }, exportBackground: false, viewBackgroundColor: "#ffffff", exportWithDarkMode: dark },
   });
   return URL.createObjectURL(blob);
 }

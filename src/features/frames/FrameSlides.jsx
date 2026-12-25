@@ -1,0 +1,89 @@
+import { useEffect, useRef, useState } from "react";
+import { getFrameLabel, moveFrame } from "./frameModel.js";
+import { useFramePictures } from "./framePictures.js";
+
+/**
+ * The slides of a canvas under its tab, as large pictures. A click goes to the frame, dragging one (or Alt + Up / Down)
+ * changes the order.
+ */
+export default function FrameSlides({ apiRef, isDarkTheme, frames, index, onPick, onReorder, onDropped }) {
+  const listRef = useRef(null);
+  const pressRef = useRef(null); // { id, y, order } from the press on
+  const draggedRef = useRef(false);
+  const [drag, setDrag] = useState(null); // { id, order } while a slide is being moved
+  const pictures = useFramePictures(apiRef, frames, isDarkTheme);
+  const byId = new Map(frames.map((frame) => [frame.id, frame]));
+  const ids = frames.map((frame) => frame.id);
+  const rows = drag && drag.order.length === ids.length && drag.order.every((id) => byId.has(id)) ? drag.order : ids;
+  const currentId = frames[index]?.id;
+  const slides = () => [...(listRef.current?.querySelectorAll("button") || [])];
+
+  useEffect(() => {
+    slides()[Math.max(0, index)]?.focus();
+    // Only when it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const onKeyDown = (event, id) => {
+    const at = rows.indexOf(id);
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: rows.length - 1 }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.altKey) { slides()[Math.max(0, Math.min(rows.length - 1, to))]?.focus(); return; }
+    const next = moveFrame(ids, id, to);
+    if (onReorder && next.join() !== ids.join()) onReorder(next);
+  };
+
+  const onPointerDown = (event, id) => {
+    draggedRef.current = false;
+    if (event.button || !onReorder) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pressRef.current = { id, y: event.clientY, order: ids };
+  };
+  const onPointerMove = (event) => {
+    const press = pressRef.current;
+    const list = listRef.current;
+    if (!press || !list || (!draggedRef.current && Math.abs(event.clientY - press.y) < 6)) return;
+    draggedRef.current = true;
+    const box = list.getBoundingClientRect();
+    if (event.clientY < box.top + 24) list.scrollTop -= 10;
+    else if (event.clientY > box.bottom - 24) list.scrollTop += 10;
+    press.order = moveFrame(press.order, press.id, Math.floor((event.clientY - box.top + list.scrollTop) / (list.scrollHeight / press.order.length)));
+    setDrag({ id: press.id, order: press.order });
+  };
+  const onPointerUp = (event) => {
+    const press = pressRef.current;
+    pressRef.current = null;
+    setDrag(null);
+    if (event.type === "pointerup" && press && draggedRef.current && press.order.join() !== ids.join()) { onReorder(press.order); onDropped?.(); }
+  };
+
+  return (
+    <ol ref={listRef} className="sk-slides-list" aria-label="Slides">
+      {rows.map((id, i) => {
+        const label = getFrameLabel(byId.get(id), i);
+        return (
+          <li key={id} className={`${id === currentId ? "is-current" : ""}${drag?.id === id ? " is-moving" : ""}`}>
+            <span className="sk-slides-number" aria-hidden="true">{i + 1}</span>
+            <button
+              type="button"
+              aria-current={id === currentId || undefined}
+              aria-label={`Slide ${i + 1}: ${label}`}
+              title={onReorder ? `${label} (drag to change the order)` : label}
+              onClick={() => { if (!draggedRef.current) onPick(byId.get(id)); }}
+              onKeyDown={(event) => onKeyDown(event, id)}
+              onPointerDown={(event) => onPointerDown(event, id)}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerUp}
+            >
+              <span className="sk-slides-picture">{pictures[id] && <img src={pictures[id]} alt="" draggable={false} />}</span>
+              <span className="sk-slides-name">{label}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

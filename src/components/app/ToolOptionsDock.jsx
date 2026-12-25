@@ -180,7 +180,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
       if (event.key !== "Escape") return;
       if (isDashboardOpen()) return; // the Dashboard covers the canvas and handles its own Escape
       if (document.querySelector(".app.is-thinking-active, .app.is-network-active")) return; // these tabs handle their own Escape
-      if (document.querySelector(".sk-frame-jump")) return; // the open list of frames closes first
+      if (document.querySelector(".sk-frame-jump, .sk-slides")) return; // the open slides closes first
       if (document.querySelector(".app.is-zen-mode")) return; // Escape leaves Zen mode (useSketchiziEscape)
       if (document.querySelector('.auth-account-trigger[aria-expanded="true"]')) return;
       const target = event.target;

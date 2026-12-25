@@ -18,7 +18,6 @@ import {
   nextFrameName,
   nextFrameOrder,
   numberNewFrames,
-  planCanvasFrame,
   planNewFramePlacement,
   reorderFrames,
 } from "./frameModel.js";
@@ -26,9 +25,10 @@ import { EMPTY_BOARD, readBoard } from "./frameBoard.js";
 import { createFrameElement } from "./frameElements.js";
 import { createCameraController } from "./frameCamera.js";
 import FrameJumpList from "./FrameJumpList.jsx";
+import FrameSlides from "./FrameSlides.jsx";
 import FrameLaser from "./FrameLaser.jsx";
 import FrameStage from "./FrameStage.jsx";
-import { PRESENT_EVENT } from "./presentEvent.js";
+import { PRESENT_EVENT, SLIDES_EVENT, setPresentable } from "./presentEvent.js";
 import { takeKeyboard } from "./presenterKeys.js";
 import useFrameContainment from "./useFrameContainment.js";
 import useFrameNumbers from "./useFrameNumbers.js";
@@ -41,16 +41,18 @@ const Glyph = ({ children, size = 16 }) => (
 /** Undo and the other canvas keys need the focus on the canvas. */
 const focusCanvas = () => document.querySelector(".excalidraw-container")?.focus({ preventScroll: true });
 
+/** The slides open under the tab they belong to. */
+const slidesLeft = () => Math.max(12, Math.min(document.querySelector(".canvas-tab-item.is-active")?.getBoundingClientRect().left || 12, window.innerWidth - 236));
+
 /**
  * Floating Frames-mode dock:  [ ‹ ] 01 / 03 [ › ] | [ ▢ Name ⌄ ] [ + Frame ] | [ ▶ Present ]
- * On a normal canvas (`storyboard` false) it is only a small  [ + ],  and only once the canvas has a frame. It opens the
- * frames: their pictures, their order, a new frame and Present.
+ * A normal canvas (`storyboard` false) has nothing floating over it: the play button is on its tab, the slides are in the
+ * menu of that tab.
  */
 export default function FrameNavigator({ storyboard = true, apiRef, apiReady, activeCanvasId, isDarkTheme = false, canEdit = true, showToast }) {
   const [board, setBoard] = useState(EMPTY_BOARD);
   const [menuOpen, setMenuOpen] = useState(false);
   const [presenting, setPresenting] = useState(false);
-  const [notice, setNotice] = useState(null); // the first frame of a canvas: "you can present it"
   const returnViewRef = useRef(null);
   const lockRef = useRef({ id: null, until: 0 });
   const boardRef = useRef(board);
@@ -134,9 +136,7 @@ export default function FrameNavigator({ storyboard = true, apiRef, apiReady, ac
     const all = api.getSceneElementsIncludingDeleted();
     const frames = getBoardFrames(all);
     const name = nextFrameName(frames);
-    const place = storyboard ? planNewFramePlacement(frames) : planCanvasFrame(all);
-    const created = createFrameElement({ ...place, name, order: nextFrameOrder(frames) });
-    setMenuOpen(false);
+    const created = createFrameElement({ ...planNewFramePlacement(frames), name, order: nextFrameOrder(frames) });
     api.updateScene({
       elements: numberNewFrames([...all, created], new Set([created.id])),
       appState: { selectedElementIds: { [created.id]: true } },
@@ -148,17 +148,17 @@ export default function FrameNavigator({ storyboard = true, apiRef, apiReady, ac
       goToFrame(fresh);
     });
     showToast?.(`Added ${name}`);
-  }, [apiRef, canEdit, goToFrame, showToast, storyboard]);
+  }, [apiRef, canEdit, goToFrame, showToast]);
 
-  useFrameNumbers({ apiRef, apiReady, activeCanvasId, canEdit, onFirstFrame: useCallback((name) => { if (!storyboard) setNotice(name); }, [storyboard]) });
-  // Said once: it goes with a second frame, or when the frames are opened.
-  const severalFrames = board.frames.length > 1;
-  useEffect(() => setNotice(null), [activeCanvasId, severalFrames, menuOpen]);
+  const onFirstFrame = useCallback((name) => { if (!storyboard) showToast?.(`${name} added. Press play on the tab to present it.`); }, [showToast, storyboard]);
+  useFrameNumbers({ apiRef, apiReady, activeCanvasId, canEdit, onFirstFrame });
+
+  const hasFrames = board.frames.length > 0;
   useEffect(() => {
-    if (!notice) return undefined;
-    const timer = window.setTimeout(() => setNotice(null), 6000);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
+    setPresentable(hasFrames);
+    return () => setPresentable(false);
+  }, [hasFrames]);
+  useEffect(() => setMenuOpen(false), [activeCanvasId]);
 
   // Everything lives inside frames: no starting work in the gaps, strays are pulled back in.
   useFrameContainment({ apiRef, apiReady: apiReady && storyboard, activeCanvasId, canEdit, presenting, showToast });
@@ -214,7 +214,6 @@ export default function FrameNavigator({ storyboard = true, apiRef, apiReady, ac
       return;
     }
     setMenuOpen(false);
-    setNotice(null);
     const state = api.getAppState();
     returnViewRef.current = { zoom: Number(state.zoom?.value ?? state.zoom) || 1, scrollX: state.scrollX, scrollY: state.scrollY };
     api.updateScene({ appState: { selectedElementIds: {} }, captureUpdate: CaptureUpdateAction.NEVER });
@@ -223,8 +222,10 @@ export default function FrameNavigator({ storyboard = true, apiRef, apiReady, ac
   }, [apiRef, showToast]);
 
   useEffect(() => {
+    const showSlides = () => setMenuOpen(true);
     window.addEventListener(PRESENT_EVENT, startPresenting);
-    return () => window.removeEventListener(PRESENT_EVENT, startPresenting);
+    window.addEventListener(SLIDES_EVENT, showSlides);
+    return () => { window.removeEventListener(PRESENT_EVENT, startPresenting); window.removeEventListener(SLIDES_EVENT, showSlides); };
   }, [startPresenting]);
 
   const stopPresenting = useCallback(() => {
@@ -246,34 +247,17 @@ export default function FrameNavigator({ storyboard = true, apiRef, apiReady, ac
   const { frames, index } = board;
   const total = frames.length;
   const current = frames[index];
+  const pick = (frame) => { setMenuOpen(false); goToFrame(frame); focusCanvas(); };
   const jumpList = menuOpen && total > 0 && (
-    <FrameJumpList apiRef={apiRef} isDarkTheme={isDarkTheme} title={storyboard ? "Slide order" : "Frames"} frames={frames} index={index} onReorder={canEdit ? reorder : undefined} onDropped={focusCanvas} onPick={(frame) => { setMenuOpen(false); goToFrame(frame); focusCanvas(); }}>
-      {!storyboard && (
-        <div className="sk-frame-jump-actions">
-          <button type="button" onClick={() => { addFrame(); focusCanvas(); }} disabled={!canEdit}><Glyph size={14}><path d="M12 5v14M5 12h14" /></Glyph>New frame</button>
-          <button type="button" className="is-present" onClick={startPresenting} title="Present frame by frame (Esc to exit)"><Glyph size={12}><path d="m7 4 13 8-13 8z" fill="currentColor" /></Glyph>Present</button>
-        </div>
-      )}
-    </FrameJumpList>
+    <FrameJumpList frames={frames} index={index} onReorder={canEdit ? reorder : undefined} onDropped={focusCanvas} onPick={pick} />
   );
 
   return (
     <>
       <FrameStage storyboard={storyboard} apiRef={apiRef} apiReady={apiReady} activeCanvasId={activeCanvasId} isDarkTheme={isDarkTheme} presenting={presenting} lockRef={lockRef} />
-      {!presenting && !storyboard && total > 0 && (
-        <div ref={rootRef} className="sk-frame-nav is-canvas" data-testid="canvas-present">
-          <div className="sk-frame-nav-picker">
-            <button type="button" className="sk-frame-nav-btn" onClick={() => setMenuOpen((open) => !open)} aria-expanded={menuOpen} aria-label="Frames" title="Frames and presenting">
-              <Glyph size={17}><path d="M12 5v14M5 12h14" /></Glyph>
-            </button>
-            {jumpList}
-          </div>
-        </div>
-      )}
-      {!presenting && notice && total > 0 && (
-        <div className="sketchizi-toast closed-tab-toast" role="status" data-testid="frame-notice">
-          <span>{notice} added. You can present your frames.</span>
-          <button type="button" onClick={startPresenting}>Present</button>
+      {!presenting && !storyboard && menuOpen && total > 0 && (
+        <div ref={rootRef} className="sk-slides" style={{ left: slidesLeft() }} data-testid="frame-slides">
+          <FrameSlides apiRef={apiRef} isDarkTheme={isDarkTheme} frames={frames} index={index} onReorder={canEdit ? reorder : undefined} onDropped={focusCanvas} onPick={pick} />
         </div>
       )}
       {!presenting && storyboard && (

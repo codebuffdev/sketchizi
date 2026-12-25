@@ -158,19 +158,6 @@ export function numberNewFrames(elements, newIds) {
   return changed ? next : elements;
 }
 
-const CANVAS_FRAME_GAP = 80;
-/** On a normal canvas a new frame goes right of the last slide, in its size, past anything already drawn there. */
-export function planCanvasFrame(elements) {
-  const last = getBoardFrames(elements).at(-1);
-  if (!last) return { x: 0, y: 0, ...DEFAULT_FRAME_SIZE };
-  const place = { x: last.x + last.width + CANVAS_FRAME_GAP, y: last.y, width: last.width, height: last.height };
-  const inBand = elements.filter((element) => !element.isDeleted && element.y < place.y + place.height && element.y + element.height > place.y).sort((a, b) => a.x - b.x);
-  for (const element of inBand) {
-    if (element.x < place.x + place.width && element.x + element.width > place.x) place.x = element.x + element.width + CANVAS_FRAME_GAP;
-  }
-  return place;
-}
-
 /**
  * Where a new frame goes: strictly in the single row at y = 0, one gap to the
  * right of the last frame (nextFrame.x = lastFrame.x + lastFrame.width + 400).
