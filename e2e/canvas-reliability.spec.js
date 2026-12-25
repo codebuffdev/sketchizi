@@ -15,7 +15,7 @@ async function state(page) {
       selected: Object.keys(s.selectedElementIds).filter((id) => s.selectedElementIds[id]),
       editing: Boolean(s.editingTextElement),
       undo: app.history.undoStack.length,
-      elements: app.scene.getNonDeletedElements().map((e) => ({ id: e.id, type: e.type, x: e.x, y: e.y, width: e.width, height: e.height, text: e.text, containerId: e.containerId, bound: (e.boundElements || []).map((b) => b.id) })),
+      elements: app.scene.getNonDeletedElements().map((e) => ({ id: e.id, type: e.type, x: e.x, y: e.y, width: e.width, height: e.height, text: e.text, note: e.customData?.sketchiziNote, locked: e.locked, containerId: e.containerId, bound: (e.boundElements || []).map((b) => b.id) })),
     };
   });
 }
@@ -109,70 +109,98 @@ test("arrow-key nudges are their own undo steps", async ({ page }) => {
   expect((await state(page)).elements[0].x).toBe(x0 + 1);
 });
 
+const notesOf = async (page) => (await state(page)).elements.filter((e) => e.note);
+const noteEditor = (page) => page.getByRole("dialog", { name: "Sticky note" });
+
 test("a sticky note is open for typing at once; Tab and Enter add separate, undoable notes; long text wraps", async ({ page }) => {
   await openCanvas(page);
   await insertStickyFromDock(page);
-  const notesOf = (s) => s.elements.filter((e) => e.type === "stickynote");
-  const textOf = (s, note) => s.elements.find((e) => e.containerId === note.id)?.text;
-  await expect.poll(async () => (await state(page)).editing).toBe(true);
+  await expect(noteEditor(page).getByLabel("Title")).toBeFocused();
   await page.keyboard.type("First");
   await page.keyboard.press("Tab"); // while typing: keep the text and go on in the next note
-  await expect.poll(async () => notesOf(await state(page)).length).toBe(2);
-  await expect.poll(async () => (await state(page)).editing).toBe(true);
-  await page.keyboard.type("A long thought that has to wrap over several lines and must not stretch the note");
+  await expect.poll(async () => (await notesOf(page)).length).toBe(2);
+  await expect(noteEditor(page).getByLabel("Title")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("A long thought that has to wrap over several lines and must not stretch the note. ".repeat(4));
   await page.keyboard.press("Escape");
-  await expect.poll(async () => (await state(page)).editing).toBe(false);
+  await expect(noteEditor(page)).toHaveCount(0);
   await page.keyboard.press("Enter"); // with the note selected: one below
-  await expect.poll(async () => notesOf(await state(page)).length).toBe(3);
+  await expect.poll(async () => (await notesOf(page)).length).toBe(3);
+  await expect(noteEditor(page).getByLabel("Title")).toBeFocused();
   await page.keyboard.press("Escape");
 
-  let s = await state(page);
-  const [note, right, below] = notesOf(s);
-  expect(textOf(s, note)).toBe("First");
-  expect(textOf(s, right).split("\n").length).toBeGreaterThan(2);
+  const [note, right, below] = await notesOf(page);
+  expect(note.note.title).toBe("First");
+  expect(right.note.text).toMatch(/^• A long thought/);
   expect(right.width).toBe(note.width);
-  expect([right.x > note.x, right.y === note.y, below.x === right.x, below.y > right.y]).toEqual([true, true, true, true]);
-  const claims = notesOf(s).flatMap((n) => n.bound);
-  expect(new Set(claims).size).toBe(claims.length);
+  expect(right.height).toBeGreaterThan(note.height);
+  expect([right.x > note.x, right.y === note.y, below.x === right.x, below.y >= right.y + right.height, below.height < right.height]).toEqual([true, true, true, true, true]);
 
   await page.keyboard.press("Control+z");
-  s = await state(page);
-  expect(notesOf(s).map((n) => n.id).sort()).toEqual([note.id, right.id].sort());
-  expect(textOf(s, right)).toContain("A long thought".slice(0, 6));
-  await page.keyboard.press("Control+d");
-  await expect.poll(async () => notesOf(await state(page)).length).toBeGreaterThanOrEqual(2);
-  expect(await page.evaluate(() => window.__skTestApp.scene.getNonDeletedElements().filter((e) => e.type === "stickynote").every((e) => e.created === null))).toBe(true);
+  expect((await notesOf(page)).map((n) => n.id)).toEqual([note.id, right.id]);
+  await page.keyboard.press("Control+z");
+  expect((await notesOf(page))[1].note.text).toBe("");
+});
+
+test("a note's colour, checkboxes, Pin and Expand work on the canvas, and words being typed survive a reload", async ({ page }) => {
+  await openCanvas(page);
+  await page.keyboard.press("n");
+  await page.mouse.click(600, 400);
+  await expect(noteEditor(page).getByLabel("Title")).toBeFocused();
+  await page.keyboard.type("Plan");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("[] one");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Blue note" }).click();
+  let [note] = await notesOf(page);
+  expect([note.note.text, note.note.color]).toEqual(["☐ one", "#d9e9fa"]);
+
+  await page.mouse.click(note.x + 41, note.y + 137); // the checkbox
+  expect((await notesOf(page))[0].note.text).toBe("☑ one");
+  await page.getByRole("button", { name: "Pin note", exact: true }).click();
+  expect((await notesOf(page))[0].locked).toBe(true);
+  await page.getByRole("button", { name: "Unpin note" }).click();
+  await page.mouse.move(note.x + 150, note.y + 240);
+  await page.getByRole("button", { name: "Expand note" }).click();
+  expect((await noteEditor(page).boundingBox()).width).toBeGreaterThan(note.width * 1.5);
+  await page.keyboard.type("\ntwo");
+  await page.waitForTimeout(1500); // the draft, and the save of the drawing
+  await page.reload();
+  await expect(page.locator(".excalidraw").first()).toBeVisible({ timeout: 20_000 });
+  await expect.poll(async () => (await notesOf(page))[0]?.note.text).toBe("☑ one\n☐ two");
 });
 
 test("a note added past the edge of the screen comes into view, open for typing", async ({ page }) => {
   await openCanvas(page);
   await insertStickyFromDock(page);
   for (let count = 2; count <= 7; count += 1) {
-    await expect.poll(async () => (await state(page)).editing).toBe(true);
+    await expect(noteEditor(page).getByLabel("Title")).toBeFocused();
     await page.keyboard.type(`n${count}`);
     await page.keyboard.press("Tab");
-    await expect.poll(async () => (await state(page)).elements.filter((e) => e.type === "stickynote").length).toBe(count);
+    await expect.poll(async () => (await notesOf(page)).length).toBe(count);
   }
-  await expect.poll(async () => (await state(page)).editing).toBe(true);
-  const s = await state(page), last = s.elements.filter((e) => e.type === "stickynote").at(-1);
+  const s = await state(page), last = (await notesOf(page)).at(-1);
   expect((last.x + last.width + s.sx) * s.zoom).toBeLessThanOrEqual(s.w);
-  expect(s.elements.filter((e) => e.containerId && /^n\d$/.test(e.text))).toHaveLength(6);
+  expect((await notesOf(page)).map((n) => n.note.title)).toEqual(["n2", "n3", "n4", "n5", "n6", "n7", ""]);
   // Shift+Tab goes the other way: past the first one.
   await page.keyboard.press("Shift+Tab");
-  await expect.poll(async () => (await state(page)).elements.filter((e) => e.type === "stickynote").length).toBe(8);
-  await expect.poll(async () => (await state(page)).editing).toBe(true);
+  await expect.poll(async () => (await notesOf(page)).length).toBe(8);
+  await expect(noteEditor(page).getByLabel("Title")).toBeFocused();
 });
 
-test("Tab while typing in a note also works when Excalidraw is not listening for a lost focus", async ({ page }) => {
+test("an older note keeps its text when Tab goes on from it, also when Excalidraw is not listening for a lost focus", async ({ page }) => {
   await openCanvas(page);
-  await insertStickyFromDock(page);
+  await state(page);
+  await page.evaluate(() => window.__skTestApp.setActiveTool({ type: "stickynote" }));
+  await page.mouse.click(600, 300);
+  await page.mouse.dblclick(600, 300);
   await expect.poll(async () => (await state(page)).editing).toBe(true);
   await page.keyboard.type("Kept");
   await page.evaluate(() => { document.querySelector("textarea.excalidraw-wysiwyg").onblur = null; });
   await page.keyboard.press("Tab");
-  await expect.poll(async () => (await state(page)).elements.filter((e) => e.type === "stickynote").length).toBe(2);
-  await expect.poll(async () => (await state(page)).editing).toBe(true);
-  expect((await state(page)).elements.some((e) => e.text === "Kept")).toBe(true);
+  await expect(noteEditor(page).getByLabel("Title")).toBeFocused();
+  expect((await state(page)).elements.map((e) => [e.type, e.text]).filter(([type]) => type !== "image")).toEqual([["stickynote", undefined], ["text", "Kept"]]);
+  expect(await notesOf(page)).toHaveLength(1);
 });
 
 test("Tab on an ordinary filled shape does not duplicate it", async ({ page }) => {

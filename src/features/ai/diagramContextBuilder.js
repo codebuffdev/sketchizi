@@ -1,3 +1,4 @@
+import { NOTE_DATA_KEY, noteToText } from "../canvas/note/noteModel.js";
 import { TABLE_DATA_KEY, tableToText } from "../canvas/table/tableModel.js";
 import { isCommentElement } from "../comments/commentModel.js";
 import { isElementWithinPage, PAGE_MARKER } from "../pages/pageModel.js";
@@ -106,6 +107,7 @@ function ownContent(element) {
   }
   if (design?.role === "edge") return typeof design.protocol === "string" ? design.protocol : "";
   if (typeof custom.codeBlock?.code === "string") return `Code${custom.codeBlock.filename ? ` (${custom.codeBlock.filename})` : ""}:\n${custom.codeBlock.code}`;
+  if (custom[NOTE_DATA_KEY]) return noteToText(custom[NOTE_DATA_KEY]);
   if (Array.isArray(custom[TABLE_DATA_KEY]?.rows)) return `Table:\n${tableToText(custom[TABLE_DATA_KEY])}`;
   if (typeof custom.markdownBox?.source === "string") return custom.markdownBox.source;
   if (typeof custom.sketchiziRectangleTitle === "string") return custom.sketchiziRectangleTitle.trim();

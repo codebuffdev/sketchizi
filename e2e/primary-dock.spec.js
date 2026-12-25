@@ -202,7 +202,7 @@ for (const mode of ["mouse", "touch"]) {
     test("draws a sticky note flagged as a note", async ({ page }) => {
       await pickChild(page, touch, "more", "sticky-note");
       await dragOnCanvas(page);
-      await waitForElements(page, (e) => e.type === "stickynote" && e.customData?.isNote === true, "persisted sticky note");
+      await waitForElements(page, (e) => e.type === "image" && e.customData?.isNote === true, "persisted sticky note");
     });
 
     test("lasso and laser activate their real Excalidraw tools", async ({ page }) => {

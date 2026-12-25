@@ -1,11 +1,11 @@
 import { resolveFreeDrawPreviewColor } from "./freeDrawEngine.js";
 import { insertPresetShape, presetStyle } from "./presetShapeInsertion.js";
-import { startTypingInNote } from "./stickyNoteFlow.js";
+import { NOTE_MIN } from "./note/noteModel.js";
+import { insertNote } from "./note/noteScene.js";
 import { buildPresetSkeleton, presetDefaultSize, presetDragBox, presetKindOfTool, rigidShapeKind } from "./presetShapes.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const CLICK_PX = 5; // a press that moves less than this is a click, not a drag
-const MIN_NOTE_SIDE = 75; // Excalidraw makes a smaller one this big anyway
 const DOUBLE_TAP_MS = 320;
 const DASH = { dashed: (width) => `${8 + width} ${8 + width}`, dotted: (width) => `${1.5 + width} ${6 + width}` };
 
@@ -87,7 +87,7 @@ export function attachPresetShapeDrawing(root, apiRef) {
       node.setAttribute("stroke", resolveFreeDrawPreviewColor(look.strokeColor, state.theme));
       node.setAttribute("stroke-width", String(look.strokeWidth));
       if (DASH[look.strokeStyle]) node.setAttribute("stroke-dasharray", DASH[look.strokeStyle](look.strokeWidth));
-      node.setAttribute("fill", filled ? resolveFreeDrawPreviewColor(look.backgroundColor, state.theme) : "none");
+      node.setAttribute("fill", !filled ? "none" : kind === "sticky-note" ? look.backgroundColor : resolveFreeDrawPreviewColor(look.backgroundColor, state.theme));
       if (filled && look.fillStyle !== "solid") node.setAttribute("fill-opacity", "0.35"); // patterns appear on release
       group.appendChild(node);
     }
@@ -132,12 +132,13 @@ export function attachPresetShapeDrawing(root, apiRef) {
     if (kind === "sticky-note") {
       const size = presetDefaultSize(kind);
       if (!box) box = { x: start.x - size.width / 2, y: start.y - size.height / 2, ...size };
-      box = { ...box, width: Math.max(MIN_NOTE_SIDE, box.width), height: Math.max(MIN_NOTE_SIDE, box.height) };
+      box = { ...box, width: Math.max(NOTE_MIN.width, box.width), height: Math.max(NOTE_MIN.height, box.height) };
+      const { currentItemStickynoteBackgroundColor: color, activeTool } = apiRef.current.getAppState();
+      insertNote(apiRef.current, { ...box, color }, { start, keepTool: Boolean(activeTool?.locked) });
+      return;
     }
     if (!box) return;
-    const keepTool = Boolean(apiRef.current.getAppState().activeTool?.locked);
-    const [added] = insertPresetShape(apiRef.current, kind, { ...box, width: Math.max(1, box.width), height: Math.max(1, box.height) }, start);
-    if (kind === "sticky-note" && !keepTool) startTypingInNote(apiRef.current, added?.id);
+    insertPresetShape(apiRef.current, kind, { ...box, width: Math.max(1, box.width), height: Math.max(1, box.height) }, start);
   };
 
   const onCancel = (event) => { if (session && (!event.pointerId || event.pointerId === session.pointerId)) end(); };

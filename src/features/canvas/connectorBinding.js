@@ -9,6 +9,7 @@
 // All tolerances are expressed in SCREEN pixels and divided by zoom, so snapping feels
 // identical at 50 %, 100 % and 200 %. Anchors are always projected onto the exact outer
 // border (gap 0): arrowheads and line ends touch the shape, they never float.
+import { NOTE_DATA_KEY, outlineOf } from "./note/noteModel.js";
 import { absolutePointsToPatch, getAbsolutePoints } from "./arrowRouting.js";
 
 export const SNAP_RADIUS_PX = 22;   // stickiness of the shape currently being targeted
@@ -31,10 +32,11 @@ export const connectorActivity = { dragId: null };
 /** minX/minY/maxX/maxY with width,height > 0 regardless of draw direction; null when degenerate. */
 export function normalizeBounds(element) {
   if (!element) return null;
-  const x = Number(element.x) || 0;
-  const y = Number(element.y) || 0;
-  const w = Number(element.width) || 0;
-  const h = Number(element.height) || 0;
+  const box = outlineOf(element);
+  const x = Number(box.x) || 0;
+  const y = Number(box.y) || 0;
+  const w = Number(box.width) || 0;
+  const h = Number(box.height) || 0;
   const minX = Math.min(x, x + w);
   const maxX = Math.max(x, x + w);
   const minY = Math.min(y, y + h);
@@ -56,7 +58,7 @@ export function isConnectableShape(element) {
   // inside a container (`containerId`) is part of that container and binds through it, like Excalidraw does.
   const ok = t === "rectangle" || t === "stickynote" || t === "diamond" || t === "ellipse" || FRAME_TYPES.has(t)
     || (t === "text" && !element.containerId)
-    || (t === "image" && Boolean(element.customData?.[CODE_BLOCK_KEY]));
+    || (t === "image" && Boolean(element.customData?.[CODE_BLOCK_KEY] || element.customData?.[NOTE_DATA_KEY]));
   return ok && Boolean(normalizeBounds(element));
 }
 

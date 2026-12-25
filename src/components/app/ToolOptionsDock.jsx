@@ -5,7 +5,9 @@ import usePresence from "../../features/hud/usePresence.js";
 import { CaptureUpdateAction, FONT_FAMILY } from "@excalidraw/excalidraw";
 import { strokeWidthAppStatePatch } from "../../features/canvas/strokeWidthKey.js";
 import { freeDrawDisplayWidth } from "../../features/canvas/freeDrawStrokeWidth.js";
-import { NOTE_COLORS, PRESET_SHAPE_TYPE, styleElementType, styleToolTypeOf } from "../../features/canvas/presetShapes.js";
+import { NOTE_COLORS, isPaperNote } from "../../features/canvas/note/noteModel.js";
+import { changeNotes } from "../../features/canvas/note/noteScene.js";
+import { PRESET_SHAPE_TYPE, styleElementType, styleToolTypeOf } from "../../features/canvas/presetShapes.js";
 import { normalizeToolKey } from "../../features/canvas/toolStylePresets.js";
 import { TEXT_FORMAT_DEFAULTS, applyTextFormat, applyTextWrap, canChangeTextWrap, normalizeTextAlign, textWrapModeOf } from "../../features/canvas/textFormatting.js";
 import { convertTextToMarkdownBox } from "../../features/canvas/markdownBox/markdownBoxScene.js";
@@ -687,12 +689,14 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const filling = isBucket || isNote || (isShape && shapeColorTarget === "fill");
   const targetColor = filling ? fillColor : strokeColor;
   const setTargetColor = (color) => {
-    update(filling ? { backgroundColor: color } : { strokeColor: color });
+    const papers = isNote ? selected.filter(isPaperNote) : [];
+    if (!papers.length || papers.length < selected.length) update(filling ? { backgroundColor: color } : { strokeColor: color });
+    if (papers.length) changeNotes(apiRef.current, papers.map(({ id }) => id), () => ({ color }));
     if (isNote) apiRef.current?.updateScene({ appState: { currentItemStickynoteBackgroundColor: color }, captureUpdate: CaptureUpdateAction.NEVER }); // for the next note
   };
   const swatches = isNote ? NOTE_COLORS : COLORS.map((color, index) => [color, COLOR_NAMES[index]]);
   const presetColors = swatches.map(([color]) => color);
-  const onCanvas = (color) => (filling && !isNote ? color : displayColorForTheme(color, appState.theme)); // as it looks in this theme
+  const onCanvas = (color) => ((filling && !isNote) || (isNote && isPaperNote(first)) ? color : displayColorForTheme(color, appState.theme)); // as it looks in this theme
   const kindOfColor = isNote ? "note" : filling ? "fill" : "stroke";
   const colorControls = (
     <>

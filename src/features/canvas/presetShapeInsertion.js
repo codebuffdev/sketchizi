@@ -1,5 +1,6 @@
 import { CaptureUpdateAction, restoreElements } from "@excalidraw/excalidraw";
 import { convertToExcalidrawElements } from "./convertElements.js";
+import { paperColor } from "./note/noteModel.js";
 import { buildPresetSkeleton } from "./presetShapes.js";
 import { withoutNoteDates } from "./stickyNoteFlow.js";
 
@@ -7,7 +8,7 @@ const newGroupId = () => `grp-${globalThis.crypto?.randomUUID?.() || `${Date.now
 
 /** The dock's look for the next shape. A sticky note has its own: the paper color that was chosen last. */
 export function presetStyle(kind, appState = {}) {
-  if (kind === "sticky-note") return appState.currentItemStickynoteBackgroundColor ? { backgroundColor: appState.currentItemStickynoteBackgroundColor } : {};
+  if (kind === "sticky-note") return { backgroundColor: paperColor(appState.currentItemStickynoteBackgroundColor) };
   const number = (value, fallback) => (Number.isFinite(Number(value ?? NaN)) ? Number(value) : fallback);
   return {
     strokeColor: appState.currentItemStrokeColor || "#1e1e1e",

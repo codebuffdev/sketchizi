@@ -1,0 +1,24 @@
+/* Sticky notes (NoteLayer.jsx): the fields on the paper while typing, and the Pin and Expand buttons. */
+.sk-note-layer { position: absolute; inset: 0; z-index: 6; overflow: hidden; pointer-events: none; }
+.sk-note-layer:has(.is-expanded) { z-index: 45; }
+.sk-note-backdrop { position: absolute; inset: 0; background: rgba(10, 12, 16, .5); pointer-events: auto; }
+.sk-note-editor, .sk-note-buttons { position: absolute; transform-origin: 0 0; }
+.sk-note-editor { pointer-events: auto; }
+.sk-note-editor canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sk-note-buttons > div { position: absolute; inset: 0; }
+.app .sk-note-editor.sk-note-editor :is(textarea, input) {
+  position: absolute; box-sizing: border-box; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; outline: 0 !important; resize: none; overflow: hidden; background: transparent;
+  box-shadow: none !important; letter-spacing: normal; white-space: pre-wrap; overflow-wrap: break-word; caret-color: currentColor;
+}
+.app .sk-note-editor.sk-note-editor.sk-note-editor :is(textarea, input):is(:focus, :focus-visible) { border-radius: 0; outline: 0 !important; box-shadow: none !important; }
+.app .sk-note-editor.sk-note-editor.sk-note-editor.sk-note-editor input[data-field="tag"] { border-radius: 11px; background: var(--note-chip); }
+.app .sk-note-editor.sk-note-editor :is(textarea, input)::placeholder { color: var(--note-muted); opacity: .75; }
+.app .sk-note-editor.sk-note-editor input { white-space: pre; }
+.app .sk-note-button.sk-note-button {
+  position: absolute; display: grid; place-items: center; width: 24px; min-width: 0; height: 24px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 7px; background: transparent; box-shadow: none; color: inherit; cursor: pointer; pointer-events: auto;
+}
+.app .sk-note-button.sk-note-button:hover { background: rgba(120, 122, 100, .2); }
+.app .sk-note-button.sk-note-button:focus-visible { outline: 2px solid currentColor; outline-offset: 0; }
+
+/* The size label of the selection would lie on the note. */
+:root:has(.sk-note-editor) .sk-shape-measurements { display: none; }

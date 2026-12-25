@@ -88,13 +88,13 @@ test("Capability 4: Smart Theme Palettes provide 1-click aesthetic beautifier", 
 test("Capability 5: Sticky Note Rapid Flow auto-spawns notes on Tab and Enter", () => {
   assert.ok(canvasSource.includes("handleStickyNoteRapidFlow"), "SketchiziCanvas hooks sticky note rapid flow");
 
-  let updatedScene = null;
+  let added = null;
   const mockApi = {
     getAppState: () => ({ selectedElementIds: { "note-1": true } }),
     getSceneElements: () => [
       { id: "note-1", type: "rectangle", x: 100, y: 100, width: 160, height: 160, backgroundColor: "#fff000", customData: { isNote: true }, boundElements: [{ id: "label-1", type: "text" }], index: "a0" }
     ],
-    updateScene: (params) => { updatedScene = params; }
+    updateScene: () => {}
   };
 
   const tabEvent = {
@@ -105,11 +105,9 @@ test("Capability 5: Sticky Note Rapid Flow auto-spawns notes on Tab and Enter", 
     target: { tagName: "CANVAS" }
   };
 
-  const handledTab = handleStickyNoteRapidFlow(tabEvent, mockApi);
+  const handledTab = handleStickyNoteRapidFlow(tabEvent, mockApi, (box) => { added = box; });
   assert.equal(handledTab, true, "Tab event handled");
-  assert.ok(updatedScene, "Scene was updated");
-  assert.equal(updatedScene.elements.length, 2, "New note appended");
-  const newNote = updatedScene.elements[1];
+  const newNote = added;
   assert.equal(newNote.x, 100 + 160 + 24, "Placed to the right with 24px gap");
   assert.equal(newNote.y, 100, "Same vertical alignment");
 
@@ -120,17 +118,12 @@ test("Capability 5: Sticky Note Rapid Flow auto-spawns notes on Tab and Enter", 
     stopPropagation: () => {},
     target: { tagName: "CANVAS" }
   };
-  const handledEnter = handleStickyNoteRapidFlow(enterEvent, mockApi);
+  const handledEnter = handleStickyNoteRapidFlow(enterEvent, mockApi, (box) => { added = box; });
   assert.equal(handledEnter, true, "Enter event handled");
-  const noteBelow = updatedScene.elements[1];
+  const noteBelow = added;
   assert.equal(noteBelow.y, 100 + 160 + 24, "Placed below with 24px gap");
-
-  // The new note is its own element: fresh id, no shared label binding, no copied index, its own undo step.
-  assert.notEqual(noteBelow.id, "note-1");
-  assert.equal(noteBelow.boundElements, null);
-  assert.equal(noteBelow.index, null);
-  assert.equal(updatedScene.captureUpdate, "IMMEDIATELY");
-  assert.deepEqual(updatedScene.appState.selectedElementIds, { [noteBelow.id]: true });
+  assert.equal(noteBelow.x, 100);
+  assert.deepEqual(Object.keys(noteBelow).sort(), ["color", "height", "width", "x", "y"], "nothing of the source but its colour and size");
 });
 
 test("Sticky Note Rapid Flow leaves ordinary filled shapes, text editing and focused controls alone", () => {
@@ -141,7 +134,7 @@ test("Sticky Note Rapid Flow leaves ordinary filled shapes, text editing and foc
       getSceneElements: () => [element],
       updateScene: (params) => { updated = params; },
     };
-    const handled = handleStickyNoteRapidFlow({ key: "Tab", preventDefault() {}, stopPropagation() {}, target: { tagName: "CANVAS" }, ...event }, api);
+    const handled = handleStickyNoteRapidFlow({ key: "Tab", preventDefault() {}, stopPropagation() {}, target: { tagName: "CANVAS" }, ...event }, api, (box) => { updated = box; });
     return { handled, updated };
   };
   const filledRect = { id: "r", type: "rectangle", x: 0, y: 0, width: 100, height: 80, backgroundColor: "#a5d8ff" };

@@ -5,6 +5,8 @@
 // function says "relative" (Excalidraw stores `element.points` relative to
 // `element.x / element.y`).
 
+import { isPaperNote, outlineOf } from "./note/noteModel.js";
+
 export const PORT_SNAP_PX = 14;
 export const ANGLE_SNAP_DEGREES = 3.5;
 export const ANGLE_SNAP_STEP_DEGREES = 15; // covers 15° / 30° / 45° / 60° / 75° / 90° ...
@@ -86,12 +88,13 @@ export function softSnapAngle(from, to, {
 
 /** Perimeter ports (top / right / bottom / left centres) of a rectangle, diamond or ellipse. */
 export function getShapePorts(shape) {
-  if (!shape || !PORT_SHAPE_TYPES.has(shape.type) || shape.isDeleted) return [];
-  const width = Number(shape.width) || 0;
-  const height = Number(shape.height) || 0;
+  if (!shape || !(PORT_SHAPE_TYPES.has(shape.type) || isPaperNote(shape)) || shape.isDeleted) return [];
+  const box = outlineOf(shape);
+  const width = Number(box.width) || 0;
+  const height = Number(box.height) || 0;
   if (Math.abs(width) < 1 || Math.abs(height) < 1) return [];
-  const cx = shape.x + width / 2;
-  const cy = shape.y + height / 2;
+  const cx = box.x + width / 2;
+  const cy = box.y + height / 2;
   const angle = Number(shape.angle) || 0;
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);

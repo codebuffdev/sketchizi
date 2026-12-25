@@ -1,3 +1,4 @@
+import { isPaperNote } from "./note/noteModel.js";
 import { isCommentElement } from "../comments/commentModel.js";
 
 const ALIGNMENT_TOLERANCE = 7;
@@ -268,7 +269,7 @@ export function collectPlacementReferences(elements, cursor, { verticalWindow = 
   if (!Array.isArray(elements)) return [];
   const refs = [];
   for (const element of elements) {
-    if (!isVisible(element) || !PLACEMENT_REFERENCE_TYPES.has(element.type)) continue;
+    if (!isVisible(element) || !(PLACEMENT_REFERENCE_TYPES.has(element.type) || isPaperNote(element))) continue;
     // Text bound inside a container is positioned by the container, not freely.
     if (element.type === "text" && element.containerId) continue;
     const points = element.type === "line" || element.type === "arrow" ? vertexPoints(element) : [];

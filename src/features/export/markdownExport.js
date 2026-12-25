@@ -9,6 +9,8 @@
 // Because no editor is guaranteed to render (1), every document ALSO carries the diagram's content as text (a Mermaid
 // flowchart + component/connection lists), so nothing is lost if the image is dropped.
 
+import { isPaperNote, noteToText, readNote } from "../canvas/note/noteModel.js";
+
 /** Largest Base64 data URI we embed in clipboard / .md text. Bigger images fall back to the text description. */
 export const MAX_EMBED_CHARS = 1_500_000;
 
@@ -54,6 +56,9 @@ export function buildDiagramModel({ graph, elements } = {}) {
     if (sdIds.has(el.id) || sdEdgeIds.has(el.id)) continue;
     if (["rectangle", "stickynote", "ellipse", "diamond"].includes(el.type)) {
       push({ id: el.id, label: boundText.get(el.id) || "", kind: el.type, detail: "" });
+    } else if (isPaperNote(el)) {
+      const [label = "", ...detail] = noteToText(readNote(el)).split("\n").map(clean).filter(Boolean);
+      push({ id: el.id, label, kind: "Note", detail: detail.join("; ") });
     } else if (el.type === "text" && !el.containerId) {
       const text = clean(el.text);
       if (text) texts.push(text);

@@ -21,10 +21,12 @@ import ArrowVertexEditor from "./ArrowVertexEditor";
 import CodeBlockLayer from "./CodeBlockLayer";
 import MarkdownBoxLayer from "./MarkdownBoxLayer";
 import TableLayer from "./TableLayer";
+import NoteLayer from "./NoteLayer";
 import CommentLayer from "./CommentLayer";
 import { RemoteCursors, RemoteSelections } from "./CollaborationPresence";
 import { getCanvasAppearanceBackground, getCanvasAppearanceRoughness, getCanvasAppearanceTheme } from "../../features/navigation/canvasAppearance.js";
 import { DEFAULT_FONT_FAMILY_ID, newTextFontFamilyId } from "../../features/canvas/fontFamilyDefaults.js";
+import { insertNote } from "../../features/canvas/note/noteScene.js";
 import { handleStickyNoteRapidFlow, withoutNoteDates } from "../../features/canvas/stickyNoteFlow.js";
 import { attachNudgeHistory } from "../../features/canvas/nudgeHistory.js";
 import { applyMarkdownListEdit, getListPasteEdit, getListRenumberEdit, getMarkdownListEdit, getMarkdownHeadingInputEdit } from "../../features/canvas/markdownListShortcuts.js";
@@ -1175,7 +1177,7 @@ export default function SketchiziCanvas({
   useEffect(() => {
     const handleKeyDown = (event) => {
       if (!apiRef?.current || !canEdit || viewModeEnabled) return;
-      handleStickyNoteRapidFlow(event, apiRef.current);
+      handleStickyNoteRapidFlow(event, apiRef.current, (box) => insertNote(apiRef.current, box));
     };
     // Capture phase: with a sticky note selected, Tab / Enter belong to the rapid flow wherever focus is. In the bubble
     // phase Excalidraw saw Enter first whenever the canvas had focus (it opened the label editor instead), so the flow
@@ -1300,6 +1302,7 @@ export default function SketchiziCanvas({
       <CodeBlockLayer apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit} viewModeEnabled={viewModeEnabled || hudSuppressed} canvasTheme={getCanvasAppearanceTheme(activeAppearance, isDarkTheme)} sceneKey={savedSketch} />
       <MarkdownBoxLayer apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit} viewModeEnabled={viewModeEnabled || hudSuppressed} canvasTheme={getCanvasAppearanceTheme(activeAppearance, isDarkTheme)} sceneKey={savedSketch} />
       <TableLayer apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit} viewModeEnabled={viewModeEnabled || hudSuppressed} canvasTheme={getCanvasAppearanceTheme(activeAppearance, isDarkTheme)} sceneKey={savedSketch} />
+      <NoteLayer apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit && !viewModeEnabled && !hudSuppressed} sceneKey={savedSketch} />
       {!hudSuppressed && <CommentLayer apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit && !viewModeEnabled} />}
       <TextSizeIndicator apiRef={apiRef} canvasRootRef={canvasRootRef} selectedElements={selectedElements} canvasRevision={canvasRevision} />
       <RemoteCursors participants={collaborationParticipants} selfId={collaborationSelfId} />

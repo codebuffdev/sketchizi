@@ -2,7 +2,9 @@
  * Sticky Note Rapid Flow
  * Allows fast brainstorming: with one sticky note selected, or while typing in it, Tab adds a note to the right
  * (Shift+Tab to the left); with the note selected Enter adds one below. The new note is open for typing right away.
+ * These are the rules only; `add({ x, y, width, height, color })` puts the note on the canvas (note/noteScene.js).
  */
+import { NOTE_SIZE, isPaperNote, readNote } from "./note/noteModel.js";
 
 const NOTE_TYPES = new Set(["note", "sticky-note", "stickynote", "sticky_note"]);
 const GAP = 24;
@@ -30,57 +32,8 @@ export function withoutNoteDates(elements) {
   return elements.some(dated) ? elements.map((element) => (dated(element) ? { ...element, created: null } : element)) : elements;
 }
 
-const randomId = () => globalThis.crypto?.randomUUID?.().replace(/-/g, "").slice(0, 21)
-  || `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
-const randomInt = () => Math.floor(Math.random() * 2 ** 31);
-
-/**
- * A blank note next to `source`: same look and size, its own identity, no label. The source's label binding is not
- * copied (sharing it would make two notes claim one text element); typing into the new note creates its own label.
- */
-export function buildNextNote(source, { x, y }) {
-  const { text: _text, originalText: _originalText, ...rest } = source;
-  return {
-    ...rest,
-    id: `note-${randomId()}`,
-    x,
-    y,
-    // A note that grew for its text starts at its own size again, and a printed date is today's.
-    ...(source.baseHeight ? { height: source.baseHeight } : {}),
-    ...(source.created ? { created: Date.now() } : {}),
-    seed: randomInt(),
-    version: 1,
-    versionNonce: randomInt(),
-    updated: Date.now(),
-    isDeleted: false,
-    boundElements: null,
-    index: null, // Excalidraw assigns a fresh fractional index; a copied one would collide with the source
-    groupIds: [],
-    locked: false,
-  };
-}
-
-let opening = false;
-
-/** Open a note that was just added for typing, by the key Excalidraw has for it. */
-export function startTypingInNote(api, id, doc = globalThis.document) {
-  if (!id || !doc || typeof requestAnimationFrame !== "function") return;
-  let frames = 12; // the selection can arrive a few frames after the note itself
-  const open = () => {
-    const state = api.getAppState?.() || {};
-    const selected = Object.keys(state.selectedElementIds || {}).filter((key) => state.selectedElementIds[key]);
-    if (state.editingTextElement || state.viewModeEnabled || selected.some((key) => key !== id)) return;
-    if (!selected.length) { frames -= 1; if (frames > 0) requestAnimationFrame(open); return; }
-    const container = [...doc.querySelectorAll(".excalidraw.excalidraw-container")].find((node) => node.getClientRects().length);
-    if (!container) return;
-    opening = true;
-    try { container.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true })); } finally { opening = false; }
-  };
-  requestAnimationFrame(open);
-}
-
-/** Tab inside the text of a note: keep the text, then go on in a new note. */
-function tabWhileTyping(event, api) {
+/** Tab inside the text of an older note (Excalidraw's text editor): keep the text, then go on in a new note. */
+function tabWhileTyping(event, api, add) {
   const editing = api.getAppState?.()?.editingTextElement;
   if (event.key !== "Tab" || event.isComposing || !editing?.containerId || !event.target?.matches?.(".excalidraw-wysiwyg, .sketchizi-rich-editor")) return false;
   const find = () => api.getSceneElements().find((item) => item.id === editing.containerId);
@@ -98,7 +51,7 @@ function tabWhileTyping(event, api) {
       return;
     }
     const source = find();
-    if (source && !api.getAppState().editingTextElement) addNoteBeside(api, source, { dx: shiftKey ? -1 : 1, dy: 0 });
+    if (source && !api.getAppState().editingTextElement) addNoteBeside(api, source, { dx: shiftKey ? -1 : 1, dy: 0 }, add);
   };
   target.blur(); // Excalidraw saves the text when its editor loses focus
   requestAnimationFrame(next);
@@ -122,31 +75,25 @@ export function scrollToShow(box, { scrollX = 0, scrollY = 0, width = 0, height 
   return next.scrollX === scrollX && next.scrollY === scrollY ? {} : next;
 }
 
-/** Add a note next to `source` in the first free place in that direction, and open it. */
-function addNoteBeside(api, source, { dx, dy }) {
-  const elements = api.getSceneElements?.() || [];
-  const width = Number(source.width) || 160;
-  const height = Number(source.height) || 160;
-  const notes = elements.filter(isStickyNote);
-  const taken = (x, y) => notes.some((note) => x < note.x + note.width && x + width > note.x && y < note.y + note.height && y + height > note.y);
-  let { x, y } = source;
-  do { x += dx * (width + GAP); y += dy * (height + GAP); } while (taken(x, y));
-  const note = buildNextNote(source, { x, y });
-  api.updateScene?.({
-    elements: [...elements, note],
-    appState: { selectedElementIds: { [note.id]: true }, selectedGroupIds: {}, ...scrollToShow(note, api.getAppState?.()) },
-    // Its own undo step, recorded now. (The old `commitToHistory` flag is ignored by Excalidraw 0.18, so the note was
-    // folded into whatever change came next and Ctrl+Z removed the wrong note.)
-    captureUpdate: "IMMEDIATELY",
-  });
-  startTypingInNote(api, note.id);
+/** Add a note next to `source` in the first free place in that direction: same colour, its own size without its text. */
+export function addNoteBeside(api, source, { dx, dy }, add) {
+  const notes = (api.getSceneElements?.() || []).filter(isStickyNote);
+  const { width, height } = readNote(source) || NOTE_SIZE;
+  const gap = isPaperNote(source) ? GAP - 10 : GAP; // a paper note has a margin of its own
+  const size = { x: Number(source.width) || width, y: Number(source.height) || height };
+  const taken = (x, y) => notes.some((note) => note.id !== source.id && x < note.x + note.width && x + width > note.x && y < note.y + note.height && y + height > note.y);
+  let x = source.x + (dx > 0 ? size.x + gap : dx < 0 ? -width - gap : 0);
+  let y = source.y + (dy > 0 ? size.y + gap : 0);
+  while (taken(x, y)) { x += dx * (width + gap); y += dy * (height + gap); }
+  const view = scrollToShow({ x, y, width, height }, api.getAppState?.());
+  if (Object.keys(view).length) api.updateScene({ appState: view, captureUpdate: "NEVER" });
+  add({ x, y, width, height, color: source.backgroundColor });
 }
 
-export function handleStickyNoteRapidFlow(event, api) {
-  if (opening) return false;
+export function handleStickyNoteRapidFlow(event, api, add) {
   if (!api || !event || event.defaultPrevented) return false;
   if (event.ctrlKey || event.metaKey || event.altKey) return false;
-  if (tabWhileTyping(event, api)) return true;
+  if (tabWhileTyping(event, api, add)) return true;
   if (isUiTarget(event.target)) return false;
 
   const isTab = event.key === "Tab";
@@ -167,7 +114,7 @@ export function handleStickyNoteRapidFlow(event, api) {
   event.preventDefault();
   event.stopPropagation();
 
-  addNoteBeside(api, selectedElement, isTab ? { dx: event.shiftKey ? -1 : 1, dy: 0 } : { dx: 0, dy: 1 });
+  addNoteBeside(api, selectedElement, isTab ? { dx: event.shiftKey ? -1 : 1, dy: 0 } : { dx: 0, dy: 1 }, add);
 
   return true;
 }
