@@ -143,6 +143,14 @@ function FilePicture({ file, dark }) {
 
 /** An AI Lab: tokens that become numbers, or the network it is set to. */
 function MiniAiLab({ lab }) {
+  if (lab?.chapter === "attention") {
+    return (
+      <svg className="pgw-thumb-svg" viewBox="0 0 420 260" aria-hidden="true">
+        {[[90, 0.25, 1.5], [170, 0.35, 2.5], [250, 0.9, 7]].map(([x, opacity, width]) => <path key={x} d={`M330 158Q${(x + 330) / 2} ${158 - (330 - x) * 0.75} ${x} 158`} fill="none" stroke="#059669" strokeWidth={width} opacity={opacity} strokeLinecap="round" />)}
+        {["the", "boat", "river", "bank"].map((text, index) => <g key={text}><rect x={56 + index * 80} y="164" width="68" height="38" rx="9" fill={index === 3 ? "#059669" : "var(--pgw-surface, #fff)"} stroke="#059669" strokeWidth="2.5" /><text x={90 + index * 80} y="189" textAnchor="middle" fontSize="17" fontWeight="600" fill={index === 3 ? "#fff" : "#059669"}>{text}</text></g>)}
+      </svg>
+    );
+  }
   if (lab?.chapter === "tokens") {
     return (
       <svg className="pgw-thumb-svg" viewBox="0 0 420 260" aria-hidden="true">

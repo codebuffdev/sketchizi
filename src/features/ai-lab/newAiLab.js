@@ -4,7 +4,7 @@
 export const createAiLab = ({ title = "AI Lab" } = {}) => ({ schemaVersion: 1, title, chapter: "neural-networks", section: "", depth: "plain", chapters: {} });
 
 /** The version of Sketchizi that first knew each chapter. An older one drops what it does not know, so it has to be told. */
-export const CHAPTER_VERSIONS = Object.freeze({ "neural-networks": 1, tokens: 2 });
+export const CHAPTER_VERSIONS = Object.freeze({ "neural-networks": 1, tokens: 2, attention: 3 });
 export const versionFor = (chapters) => Math.max(1, ...Object.keys(chapters || {}).map((id) => (Object.hasOwn(CHAPTER_VERSIONS, id) ? CHAPTER_VERSIONS[id] : 1)));
 
 const listOf = (value) => (Array.isArray(value) ? value : []);

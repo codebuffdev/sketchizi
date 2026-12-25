@@ -3,7 +3,7 @@
 import { CHAPTERS, chapterById } from "./chapters/index.js";
 import { createAiLab, versionFor } from "./newAiLab.js";
 
-export const SCHEMA_VERSION = 2; // 2: with chapters that version 1 would throw away
+export const SCHEMA_VERSION = 3; // a new number for each chapter that older versions would throw away
 export const DEPTHS = Object.freeze(["plain", "numbers", "code"]);
 export const MAX_NOTES = 50000;
 export const MAX_CODE = 5000;

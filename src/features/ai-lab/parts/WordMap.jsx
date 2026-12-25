@@ -11,7 +11,7 @@ const W = 440, H = 380, PAD = 34, SHAPES = {
 const wide = (word) => [...word].reduce((sum, letter) => sum + (/[mw]/.test(letter) ? 11 : /[fijlrt]/.test(letter) ? 4.6 : 7.6), 2); // at 12.5 px
 const hits = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 /** Each name near its mark, where it covers the least. The first places are the closest; a name further away gets a thin line. */
-function placeNames(spots) {
+export function placeNames(spots) {
   const marks = spots.map(({ x, y }) => ({ x: x - 6, y: y - 6, w: 12, h: 12 })), placed = [];
   return spots.map(({ word, x, y }) => {
     const w = wide(word), sides = [8, 22, 38, 56].flatMap((far) => [[x + far, y - 7], [x - far - w, y - 7], [x - w / 2, y - 13 - far], [x - w / 2, y - 1 + far], [x + far * 0.75, y - 7 - far * 0.75], [x + far * 0.75, y - 7 + far * 0.75], [x - far * 0.75 - w, y - 7 - far * 0.75], [x - far * 0.75 - w, y - 7 + far * 0.75]].map(([left, top]) => ({ x: left, y: top, w, h: 14, far: far > 8 })));

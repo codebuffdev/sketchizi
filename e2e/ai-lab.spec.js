@@ -181,3 +181,36 @@ test("typed code for tokens is checked", async ({ page }) => {
   expect(await run(page, "function count(ids, a, b) { return ids.filter((x, i) => x === a && ids[i + 1] === b).length; }")).toMatch(/^✓/);
   expect(await run(page, "function count(ids, a, b) { return 1; }")).toContain("Wrong: the count");
 });
+
+test("attention: mixing, looking back, and two heads that solve two questions", async ({ page }) => {
+  await open(page);
+  await chapter(page, 3, /Attention/);
+  await page.getByRole("button", { name: "Only itself" }).click();
+  await expect(page.locator(".ai-count")).toContainText("about both alike");
+  await page.getByLabel("river", { exact: true }).fill("5");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".ai-count")).toContainText("more about water");
+  await go(page, "Ask and match");
+  await page.getByRole("button", { name: "Two banks", exact: true }).click();
+  for (const name of ["Looks for water", "Looks for money"]) { await page.getByLabel(name, { exact: true }).fill("4"); await page.keyboard.press("Enter"); }
+  await expect(page.locator(".ai-solved")).toContainText("Solved.");
+  await go(page, "Every word at once");
+  await page.getByLabel("Only look back").check();
+  await expect(page.locator(".ai-heat tbody tr").first()).toContainText("100%");
+  await go(page, "More heads");
+  await page.getByRole("button", { name: "Set it up" }).click();
+  await page.getByLabel("Heads", { exact: true }).fill("2");
+  await page.keyboard.press("Enter");
+  await page.getByLabel("Numbers per head", { exact: true }).fill("3");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Fast", exact: true }).click();
+  await page.locator(".ai-keys").getByRole("button", { name: "Play" }).click();
+  await expect(page.locator(".ai-solved")).toContainText("Your best: 6 numbers in all heads", { timeout: 20_000 });
+  await expect(page.locator(".ai-headbar")).toHaveCount(10);
+  const at = await steps(page);
+  await go(page, "Where to look");
+  expect(await steps(page)).toBeGreaterThanOrEqual(at);
+  await page.reload();
+  await expect(page.locator(".is-chapter")).toContainText("Ch. 3");
+  await expect(page.locator(".ai-cards li")).toHaveCount(5);
+});
