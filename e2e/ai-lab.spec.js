@@ -98,3 +98,17 @@ test("a downloaded lab opens again; code in it waits for Run; a damaged one does
   await load(saved);
   await expect(page.locator(".ai-newer")).toContainText("newer Sketchizi");
 });
+
+test("the comparison line waits for the prediction, and one hidden neuron is not judged", async ({ page }) => {
+  await open(page);
+  await expect(page.locator(".ai-plot-box .ai-border.is-before")).toHaveCount(0);
+  await page.getByRole("button", { name: "It slides, without turning" }).click();
+  await page.getByRole("button", { name: "Show me" }).click();
+  await expect(page.locator(".ai-plot-box .ai-border.is-before")).toHaveCount(1);
+  await expect(page.locator(".ai-plot figcaption")).toContainText("the line with bias 0");
+  await go(page, "Network");
+  await expect(page.locator(".ai-plot figcaption")).toContainText("on the wrong side");
+  await page.locator(".ai-node.is-button").first().click();
+  await expect(page.locator(".ai-plot figcaption")).not.toContainText("on the wrong side");
+  await expect(page.locator(".ai-plot-box .ai-dot-wrong")).toHaveCount(0);
+});

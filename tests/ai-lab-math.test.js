@@ -72,7 +72,11 @@ test("layers without an activation are one neuron; with one they are not", () =>
 });
 
 test("the predictions say what really happens", () => {
-  // Bias: the line keeps its direction. Weights 0: one answer for all.
+  // Bias: "Show me" changes only the bias of the starting neuron, so the line can only slide. Weights 0: one answer for all.
+  const { settings: { neuron: start } } = neuralNetworks, shown = question("bias").show.neuron;
+  assert.equal(chosen("bias"), "It slides, without turning");
+  assert.deepEqual([shown.w1, shown.w2], [start.w1.start, start.w2.start]);
+  assert.ok(shown.b > start.b.start);
   assert.equal(chosen("zero-weights"), "The same for every dot");
   assert.equal(rightOf({ w1: 0, w2: 0, b: 0.5 }), NEURON_DOTS.length / 2);
   assert.equal(chosen("ring"), "3");

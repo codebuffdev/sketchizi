@@ -45,7 +45,7 @@ export function NetworkPlot({ network, trained, chosen = null, isDarkTheme }) {
     const [layer, index] = chosen.split("-").map(Number), { sums, outputs } = forward(trained, x);
     return layer === trained.weights.length ? outputs.at(-1)[0] : sigmoid(sums[layer - 1][index] * 2);
   }, [trained, chosen]);
-  return <DotPlot dots={dots.train} held={dots.test} valueAt={valueAt} isDarkTheme={isDarkTheme} words={chosen ? ["below 0", "above 0"] : undefined} label={chosen ? "The dots, and where the chosen neuron has a sum above 0" : `${DATA_NAMES[data]}: the dots, and where the network says 0 or 1`} />;
+  return <DotPlot dots={dots.train} held={dots.test} valueAt={valueAt} judge={!chosen} isDarkTheme={isDarkTheme} words={chosen ? ["below 0", "above 0"] : undefined} label={chosen ? "The dots, and where the chosen neuron has a sum above 0" : `${DATA_NAMES[data]}: the dots, and where the network says 0 or 1`} />;
 }
 
 export default function NetworkSection({ settings, set, training, isDarkTheme, side, lit }) {

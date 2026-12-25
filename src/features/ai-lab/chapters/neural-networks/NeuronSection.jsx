@@ -6,10 +6,13 @@ import NumberSlider from "../../parts/NumberSlider.jsx";
 import { NEURON_DOTS, chanceOf, rightOf, sumOf } from "./neuron.js";
 import { inSum, show } from "./words.js";
 
-export default function NeuronSection({ settings, set, isDarkTheme, side, lit }) {
+export default function NeuronSection({ settings, set, isDarkTheme, side, lit, work }) {
   const neuron = settings.neuron, { w1, w2, b, x1, x2 } = neuron, change = (key) => (value) => set("neuron", { [key]: value });
   const valueAt = useCallback((x) => chanceOf({ w1, w2, b }, x), [w1, w2, b]);
   const z = sumOf(neuron, [x1, x2]), p = chanceOf(neuron, [x1, x2]), right = useMemo(() => rightOf({ w1, w2, b }), [w1, w2, b]);
+  // Only after the prediction about the bias: before it, this line would give the answer away.
+  const told = work.answers.some(({ id }) => id === "bias"), long = 3 / Math.hypot(w1, w2);
+  const unbiased = told && b !== 0 && (w1 !== 0 || w2 !== 0) ? [[-w2 * long, w1 * long], [w2 * long, -w1 * long]] : null;
   const n = (value) => inSum(value, 2);
   return (
     <Columns lit={lit}
@@ -32,7 +35,7 @@ export default function NeuronSection({ settings, set, isDarkTheme, side, lit })
           <p>z = {n(w1 * x1)} + {n(w2 * x2)} + {n(b)} = <strong>{show(z, 2)}</strong></p>
           <p className="ai-says">{Math.abs(z) < 1e-9 ? "Exactly 0: on the line." : `${z > 0 ? "Above" : "Below"} 0, so it says ${z > 0 ? "1 ▲" : "0 ●"}`} <small>(chance of 1: {show(p, 2)})</small></p>
         </div>
-        <DotPlot dots={NEURON_DOTS} valueAt={valueAt} chosen={[x1, x2]} onChoose={([a, c]) => set("neuron", { x1: a, x2: c })} isDarkTheme={isDarkTheme} label={`Two groups of dots and the line of this neuron. ${right} of ${NEURON_DOTS.length} dots are on the right side.`} />
+        <DotPlot dots={NEURON_DOTS} valueAt={valueAt} before={unbiased} beforeName="the line with bias 0" chosen={[x1, x2]} onChoose={([a, c]) => set("neuron", { x1: a, x2: c })} isDarkTheme={isDarkTheme} label={`Two groups of dots and the line of this neuron. ${right} of ${NEURON_DOTS.length} dots are on the right side.`} />
         <p className="ai-count" role="status"><strong>{right} of {NEURON_DOTS.length}</strong> dots are on the right side</p>
       </>}
       side={side({
