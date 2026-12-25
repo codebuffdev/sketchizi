@@ -18,7 +18,7 @@ import { CaptureUpdateAction, getCommonBounds, newElementWith, restoreElements }
 import { convertToExcalidrawElements } from "./features/canvas/convertElements.js";
 import { usePanelState } from "./features/navigation/usePanelState";
 import { useNativeSketchiziMenu } from "./features/navigation/useNativeSketchiziMenu";
-import { registerExportStudioShortcut } from "./features/navigation/exportStudioShortcut.js";
+import { offerExport, registerExportStudioShortcut } from "./features/navigation/exportStudioShortcut.js";
 import { useMoreTools } from "./features/navigation/useMoreTools";
 import { useSketchiziPreferences } from "./features/navigation/useSketchiziPreferences";
 import { sceneFromEmbedSvg } from "./features/links/embedToCanvas.js";
@@ -332,7 +332,8 @@ function App() {
 
   const [minimapOpen, setMinimapOpen] = useState(false);
   const [templatesModalOpen, setTemplatesModalOpen] = useState(false);
-  const [exportStudioOpen, setExportStudioOpen] = useState(false);
+  const [exportStudioOpen, showExportStudio] = useState(false);
+  const setExportStudioOpen = useCallback((open) => { if (!open || offerExport()) showExportStudio(open); }, []);
   // `minimapOpen` is the Map's *pinned* state (M key, command palette, View
   // menu, Map pill click). Hover-peeking is local to MapDock.
   const toggleMapPinned = useCallback(() => setMinimapOpen((open) => !open), []);
@@ -1455,7 +1456,7 @@ function App() {
     return null;
   }, [activeCanvasIdRef, canvasTabsRef, collaborationCanEdit, createCanvasTab, selectWorkspaceTab, showToast, startupChooserOpen]);
 
-  const placeOf = useCallback((target) => (target === "tab" ? "opened in its own tab" : `added to “${canvasTabsRef.current.find((tab) => tab.id === target)?.name || "your tab"}”`), [canvasTabsRef]);
+  const placeOf = useCallback((target, replaced = false) => (target === "tab" ? "opened in its own tab" : `${replaced ? "updated in" : "added to"} “${canvasTabsRef.current.find((tab) => tab.id === target)?.name || "your tab"}”`), [canvasTabsRef]);
 
   /** Adds a studio's diagram beside what is already on the canvas, or where the one it replaces was, as one step to undo. */
   const addStudioDiagram = useCallback((api, kept, created, replacedBounds = null) => {
@@ -1503,7 +1504,7 @@ function App() {
     const existing = api.getSceneElementsIncludingDeleted?.() || api.getSceneElements?.() || [];
     const { kept, replacedBounds } = practice ? { kept: existing, replacedBounds: null } : replaceKubernetesDiagram(existing);
     addStudioDiagram(api, kept, created, replacedBounds);
-    showToast(`Kubernetes diagram ${placeOf(target)}: ${resources.length} resource${resources.length === 1 ? "" : "s"}.`);
+    showToast(`Kubernetes diagram ${placeOf(target, Boolean(replacedBounds))}: ${resources.length} resource${resources.length === 1 ? "" : "s"}.`);
     return true;
   }, [addStudioDiagram, placeOf, prepareStudioCanvas, showToast]);
 
@@ -2130,7 +2131,7 @@ function App() {
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [startupChooserOpen, canvasTabs.length]);
 
-  useEffect(() => registerExportStudioShortcut({ openExportStudio: () => setExportStudioOpen(true) }), []);
+  useEffect(() => registerExportStudioShortcut({ openExportStudio: () => setExportStudioOpen(true) }), [setExportStudioOpen]);
 
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -2441,7 +2442,7 @@ function App() {
           </Suspense>
           <Suspense fallback={<div className="desktop-canvas-view" aria-busy="true" />}>
           {isNetworkTabActive && !designStudioOpen && (
-            <NetworkTab key={activeNetworkTab.id} tabId={activeNetworkTab.id} lab={activeNetworkTab.networkLab} active={!startupChooserOpen} isDarkTheme={isDarkTheme} showToast={showToast} onChange={(networkLab) => updateNetworkLab(activeNetworkTab.id, networkLab)} />
+            <NetworkTab key={activeNetworkTab.id} tabId={activeNetworkTab.id} name={activeNetworkTab.name} lab={activeNetworkTab.networkLab} active={!startupChooserOpen} isDarkTheme={isDarkTheme} showToast={showToast} onChange={(networkLab) => updateNetworkLab(activeNetworkTab.id, networkLab)} />
           )}
           </Suspense>
           {canvasTabsReady && !isTodoTabActive && (

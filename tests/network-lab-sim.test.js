@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { exampleLab } from "../src/features/network-lab/networkExample.js";
 import { applyFix } from "../src/features/network-lab/networkFixes.js";
-import { addDevice, addRoute, checkConnection, connect, createLab, duplicateDevice, moveCable, patchConfig, patchPort, readLab, removeDevices, setAddress } from "../src/features/network-lab/networkModel.js";
+import { addDevice, addRoute, checkConnection, connect, createLab, moveCable, pasteDevices, patchConfig, patchPort, readLab, removeDevices, setAddress } from "../src/features/network-lab/networkModel.js";
 import { findProblems, lookup, ping, reach, requestLease, routesOf, send } from "../src/features/network-lab/networkSim.js";
 
 /** `build({ r1: "router" }, ["pc1", "r1 Gi0/0"])`; names are the machines' names. */
@@ -191,7 +191,7 @@ test("stored tabs that are damaged still open, and copies get no address", () =>
   assert.equal(damaged.links.length, lab.links.length);
   assert.deepEqual(readLab(JSON.parse(JSON.stringify(lab))), lab);
   assert.deepEqual(readLab(null).devices, []);
-  const copy = duplicateDevice(lab, lab.devices[1].id).device;
+  const copied = pasteDevices(lab, lab, [lab.devices[1].id], { x: 40, y: 40 }), copy = copied.lab.devices.find((device) => device.id === copied.ids[0]);
   assert.ok(Object.values(copy.config.ports).every((port) => !port.ip));
   assert.equal(removeDevices(lab, [lab.devices[1].id]).links.length, lab.links.length - 3);
 });

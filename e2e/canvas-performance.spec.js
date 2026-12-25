@@ -34,6 +34,7 @@ async function openCanvas(page) {
 async function stroke(page, { pointerType = "mouse", n = 120, x0 = 400, y0 = 400 } = {}) {
   const cdp = await page.context().newCDPSession(page);
   await page.evaluate(() => window.__skApp.setActiveTool({ type: "freedraw" }));
+  await page.waitForTimeout(100); // the call takes a frame to arm the tool
   const base = { button: "left", pointerType, clickCount: 1 };
   await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: x0, y: y0, force: pointerType === "pen" ? 0.4 : undefined, ...base });
   for (let i = 1; i <= n; i++) {

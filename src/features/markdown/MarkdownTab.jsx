@@ -1,5 +1,6 @@
 import { createElement, memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { EXPORT_EVENT } from "../navigation/exportStudioShortcut.js";
 import { useFlushOnLeave } from "../../hooks/useFlushOnLeave.js";
 import {
   STARTER_MARKDOWN, MARKDOWN_COLORS, MARKDOWN_FONTS, colorValue, fontCss, isFontId, continueListOnEnter, extractOutline, inlineToPlainText, markdownFileName, normalizeMarkdownDoc,
@@ -711,6 +712,12 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const [activeId, setActiveId] = useState(null);
   const [menu, setMenu] = useState(false);
   const [downloadMenu, setDownloadMenu] = useState(false);
+  // "Export" in the app's menu or Ctrl+Shift+E: it would save the empty drawing behind the page.
+  useEffect(() => {
+    const onExport = (event) => { event.preventDefault(); setDownloadMenu(true); };
+    window.addEventListener(EXPORT_EVENT, onExport);
+    return () => window.removeEventListener(EXPORT_EVENT, onExport);
+  }, []);
   const [slash, setSlash] = useState(null);
   const [toast, setToast] = useState("");
   // Write in Notion: null = closed; { resume } reopens it after a Notion authorization round trip.

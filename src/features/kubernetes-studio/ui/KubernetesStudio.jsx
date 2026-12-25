@@ -13,7 +13,7 @@ import KubeLabPanel from "./KubeLabPanel.jsx";
 import ResourceList from "./ResourceList.jsx";
 import "./kubernetes-studio.css";
 import StudioSwitch from "../../devops/StudioSwitch.jsx";
-import { CHARACTER_WIDTH, EDITOR_FONT_SIZE, editorGutter, replaceEditorText } from "../../devops/studioEditor.js";
+import { CHARACTER_WIDTH, editorGutter, replaceEditorText, useStudioFontSize } from "../../devops/studioEditor.js";
 import StudioFindings from "../../devops/StudioFindings.jsx";
 import StudioTabs from "../../devops/StudioTabs.jsx";
 import DiagramActions from "../../devops/DiagramActions.jsx";
@@ -259,7 +259,7 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onCompare, 
   const [completionPosition, setCompletionPosition] = useState({ top: 44, left: 24 });
   const [dismissedCompletionLine, setDismissedCompletionLine] = useState(null);
 
-  const [manifestFontSize, setManifestFontSize] = useState(EDITOR_FONT_SIZE);
+  const [manifestFontSize, setManifestFontSize] = useStudioFontSize();
   const [yamlScrollTop, setYamlScrollTop] = useState(0);
   const [shown, setShown] = useState(null); // { line, yaml }: the resource picked on the left, until the YAML changes
   const [manifestSplit, setManifestSplit] = useState(50);

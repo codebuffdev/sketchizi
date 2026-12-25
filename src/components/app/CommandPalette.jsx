@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { rankCommands } from "../../features/commands/commandPaletteSearch.js";
 import { getCommandPaletteShortcut } from "../../features/commands/platformShortcut.js";
@@ -102,11 +102,17 @@ function CommandPalette({ open, onClose, commands, onExecute }) {
     [sections],
   );
 
-  useEffect(() => {
-    if (!open) return;
+  // Emptied once it is gone, not on opening: someone who types straight after Ctrl+K would add to the last search.
+  // A layout effect, so that it is empty in the same moment as it goes.
+  useLayoutEffect(() => {
+    if (present) return;
     setQuery("");
     setSelectedIndex(0);
-    requestAnimationFrame(() => inputRef.current?.focus());
+  }, [present]);
+
+  // Before the first paint: a letter typed straight after Ctrl+K belongs here, not to the canvas (D and O pick tools there).
+  useLayoutEffect(() => {
+    if (open) inputRef.current?.focus();
   }, [open]);
 
   useEffect(() => {

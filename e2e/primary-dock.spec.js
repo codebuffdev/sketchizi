@@ -83,7 +83,7 @@ for (const mode of ["mouse", "touch"]) {
       await expect(page.locator(DOCK)).toHaveClass(/is-expanded/);
       await openRail(page, touch, "shapes");
       await expect(page.locator(PILL)).toHaveAttribute("aria-label", /Rectangle/); // the click armed the tool too
-      await expect(page.locator(`${RAIL} [data-tool="ellipse"]`)).toHaveText(/Ellipse/);
+      await expect(page.locator(`${RAIL} [data-tool="ellipse"]`)).toHaveAttribute("aria-label", /Ellipse/);
       const rail = await page.locator(RAIL).boundingBox();
       const dock = await page.locator(DOCK).boundingBox();
       expect(rail.x).toBeGreaterThanOrEqual(dock.x + dock.width - 1);
@@ -179,16 +179,18 @@ for (const mode of ["mouse", "touch"]) {
     }
 
     for (const [childId, label] of [["triangle", "triangle"], ["hexagon", "hexagon"], ["funnel", "funnel"]]) {
-      test(`inserts a persisted closed line for ${label}`, async ({ page }) => {
+      test(`draws a persisted closed line for ${label}`, async ({ page }) => {
         await pickChild(page, touch, "shapes", childId);
+        await dragOnCanvas(page);
         const [line] = await waitForElements(page, (e) => e.type === "line", `persisted ${label}`);
         const first = line.points[0]; const last = line.points.at(-1);
         expect(last).toEqual(first);
       });
     }
 
-    test("inserts a cylinder as a grouped ellipse + line", async ({ page }) => {
+    test("draws a cylinder as a grouped ellipse + line", async ({ page }) => {
       await pickChild(page, touch, "shapes", "cylinder");
+      await dragOnCanvas(page);
       await waitForElements(page, (e) => e.type === "ellipse", "persisted cylinder cap");
       const els = await persistedElements(page);
       const cap = els.find((e) => e.type === "ellipse");
@@ -197,8 +199,9 @@ for (const mode of ["mouse", "touch"]) {
       expect(body.groupIds).toEqual(cap.groupIds);
     });
 
-    test("inserts a sticky note flagged as a note", async ({ page }) => {
+    test("draws a sticky note flagged as a note", async ({ page }) => {
       await pickChild(page, touch, "more", "sticky-note");
+      await dragOnCanvas(page);
       await waitForElements(page, (e) => e.type === "rectangle" && e.customData?.isNote === true, "persisted sticky note");
     });
 

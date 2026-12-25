@@ -26,7 +26,7 @@ async function search(page, value) {
 
 test("All icons leaves AWS out by default and includes it on request", async ({ page }) => {
   await openLibrary(page);
-  await expect(page.locator(`${PANEL} .sk-include-chip`)).toHaveCount(2);
+  await expect(page.locator(`${PANEL} .sk-include-chip`)).toHaveCount(3);
   await search(page, "athena");
   // Athena lives only in the AWS collection: hidden by default, offered as "+N in AWS".
   await expect(page.locator(`${PANEL} .sk-hidden-matches`, { hasText: "in AWS" })).toBeVisible();

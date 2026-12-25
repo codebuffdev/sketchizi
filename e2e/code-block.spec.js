@@ -30,7 +30,7 @@ test("the More menu lists the block tools, Code Block with its key", async ({ pa
   await openCanvas(page);
   await page.locator(`${DOCK} .sketchizi-tool-sidebar-button[data-slot="more"]`).click();
   const rail = page.locator(`${DOCK} .sketchizi-tool-sidebar-child-rail`);
-  await expect(rail.getByRole("group", { name: "Blocks" }).locator("button")).toHaveCount(3);
+  await expect(rail.getByRole("group", { name: "Blocks" }).locator("button")).toHaveCount(4);
   await expect(rail.locator('[data-tool="code-block"]')).toHaveText("Code BlockC");
 });
 

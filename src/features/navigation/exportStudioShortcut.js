@@ -1,3 +1,8 @@
+/** Sent before Export Studio opens. A tab that is no drawing takes it (preventDefault) and shows its own way to export. */
+export const EXPORT_EVENT = "sketchizi:export";
+/** False when a tab took it. */
+export const offerExport = () => window.dispatchEvent(new CustomEvent(EXPORT_EVENT, { cancelable: true }));
+
 /**
  * Routes the global export shortcut to Sketchizi's Export Studio before
  * Excalidraw's own window/document keyboard handlers can process it.

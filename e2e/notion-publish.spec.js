@@ -69,14 +69,14 @@ test("Save to Notion: create a page inside a chosen page and see progress", asyn
   const dialog = page.getByRole("dialog", { name: "Save to Notion" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText(/Connected to Workspace: Acme/)).toBeVisible();
-  // A Markdown document goes out as Notion blocks; the image format is for canvases.
-  await expect(dialog.getByRole("radio", { name: /Export as Notion Page Blocks/ })).toBeChecked();
+  // A Markdown document always goes out as Notion blocks, so there is no format to choose.
+  await expect(dialog.getByRole("radio")).toHaveCount(0);
   await expect(dialog.getByText(/Live Interactive Embed/)).toHaveCount(0);
 
   const save = dialog.getByRole("button", { name: "Save to Notion" });
   await expect(save).toBeDisabled();
   await dialog.getByRole("button", { name: "Choose a save destination" }).click();
-  await dialog.getByRole("button", { name: /Engineering/ }).click();
+  await dialog.getByRole("button", { name: "Engineering", exact: true }).click();
   await expect(dialog.getByText(/Creates a new page inside “Engineering”/)).toBeVisible();
   await dialog.getByLabel("Page Title").fill("Launch notes");
 
@@ -101,7 +101,7 @@ test("turning off “Create new page” adds the Sketchizi section to the chosen
   await page.getByRole("button", { name: "Save to Notion" }).click();
   const dialog = page.getByRole("dialog", { name: "Save to Notion" });
   await dialog.getByRole("button", { name: "Choose a save destination" }).click();
-  await dialog.getByRole("button", { name: /Engineering/ }).click();
+  await dialog.getByRole("button", { name: "Engineering", exact: true }).click();
   await dialog.getByRole("button", { name: "Create new page in Notion" }).click();
   await expect(dialog.getByText(/Adds a Sketchizi section to the end of “Engineering”/)).toBeVisible();
   await dialog.getByRole("button", { name: "Save to Notion" }).click();
@@ -124,7 +124,7 @@ test("the page title starts as the tab's current name and can be renamed before 
   await title.fill("Rate limiter — design notes");
   await expect(dialog.getByRole("button", { name: "Reset" })).toBeVisible();
   await dialog.getByRole("button", { name: "Choose a save destination" }).click();
-  await dialog.getByRole("button", { name: /Engineering/ }).click();
+  await dialog.getByRole("button", { name: "Engineering", exact: true }).click();
   await dialog.getByRole("button", { name: "Save to Notion" }).click();
   await expect(dialog.getByText("Published to Notion")).toBeVisible({ timeout: 15_000 });
   expect(backend.snapshot.title).toBe("Rate limiter — design notes");
@@ -138,7 +138,7 @@ test("oversized pictures require an explicit choice and leave a placeholder refe
   await page.getByRole("button", { name: "Save to Notion" }).click();
   const dialog = page.getByRole("dialog", { name: "Save to Notion" });
   await dialog.getByRole("button", { name: "Choose a save destination" }).click();
-  await dialog.getByRole("button", { name: /Engineering/ }).click();
+  await dialog.getByRole("button", { name: "Engineering", exact: true }).click();
 
   await expect(dialog.getByText(/1 image is larger than 10 KB/)).toBeVisible();
   await expect(dialog.getByText(/Picture “huge photo” — 30 KB/)).toBeVisible();

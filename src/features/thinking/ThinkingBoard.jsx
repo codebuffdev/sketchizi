@@ -13,6 +13,7 @@ import BrainDumpPanel, { extractTags } from "./BrainDumpPanel.tsx";
 import MindMapLayer, { MM_KEYS } from "./mindmap/MindMapLayer.tsx";
 import TopActionBar from "./TopActionBar.jsx";
 import FrameworkGalleryModal from "./FrameworkGalleryModal.jsx";
+import { EXPORT_EVENT } from "../navigation/exportStudioShortcut.js";
 import ExportPreviewModal from "./ExportPreviewModal.jsx";
 import {
   HIGHLIGHTER_COLORS, INK_COLORS, INK_WIDTHS, STICKY_SIZE, addStroke, addText, deleteSketchItems, duplicateSketchItems, eraseStrokesAt,
@@ -255,6 +256,12 @@ export default function ThinkingBoard({
   const drawerOpenRef = useRef(drawerOpen);
   drawerOpenRef.current = drawerOpen;
   const [menu, setMenu] = useState(null); // "frameworks" | "export"
+  // "Export" in the app's menu or Ctrl+Shift+E: it would save the empty drawing behind the board.
+  useEffect(() => {
+    const onExport = (event) => { if (!active) return; event.preventDefault(); setMenu(null); setModal({ type: "send", kind: "outline" }); };
+    window.addEventListener(EXPORT_EVENT, onExport);
+    return () => window.removeEventListener(EXPORT_EVENT, onExport);
+  }, [active]);
   const [modal, setModal] = useState(null); // { type: "gallery" } | { type: "send", kind: "todo" | "outline" }
   const [dismissedEmpty, setDismissedEmpty] = useState(false);
   const [dragging, setDragging] = useState(false);

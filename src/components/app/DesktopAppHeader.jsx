@@ -1,3 +1,4 @@
+import { closeOnEscape as onEscape } from "../../features/hud/popoverEscape.js";
 import { WorkspaceClosedIcon, WorkspaceOpenIcon } from "./WorkspaceButtonIcons.jsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
@@ -303,18 +304,11 @@ export default function DesktopAppHeader({
     const closeOutside = (event) => {
       if (!gridPopoverRef.current?.contains(event.target)) setGridPopoverOpen(false);
     };
-    const closeEscape = (event) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      event.stopImmediatePropagation?.();
-      setGridPopoverOpen(false);
-    };
+    const forgetEscape = onEscape(() => setGridPopoverOpen(false));
     document.addEventListener("pointerdown", closeOutside);
-    window.addEventListener("keydown", closeEscape, true);
     return () => {
       document.removeEventListener("pointerdown", closeOutside);
-      window.removeEventListener("keydown", closeEscape, true);
+      forgetEscape();
     };
   }, [gridPopoverOpen]);
   // Keep the popover mounted briefly after closing so the asymmetric exit can play.
@@ -701,18 +695,11 @@ export default function DesktopAppHeader({
       if (event.target.closest(".desktop-app-nav")) return;
       setOpenMenu(null);
     };
-    const onKeyDown = (event) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      event.stopImmediatePropagation?.();
-      setOpenMenu(null);
-    };
+    const forgetEscape = onEscape(() => setOpenMenu(null));
     document.addEventListener("pointerdown", close, true);
-    window.addEventListener("keydown", onKeyDown, true);
     return () => {
       document.removeEventListener("pointerdown", close, true);
-      window.removeEventListener("keydown", onKeyDown, true);
+      forgetEscape();
     };
   }, [openMenu]);
 
@@ -723,18 +710,11 @@ export default function DesktopAppHeader({
       if (event.target.closest(".desktop-app-save-status-wrap")) return;
       setSaveDetailsOpen(false);
     };
-    const onKeyDown = (event) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      event.stopImmediatePropagation?.();
-      setSaveDetailsOpen(false);
-    };
+    const forgetEscape = onEscape(() => setSaveDetailsOpen(false));
     document.addEventListener("pointerdown", close, true);
-    window.addEventListener("keydown", onKeyDown, true);
     return () => {
       document.removeEventListener("pointerdown", close, true);
-      window.removeEventListener("keydown", onKeyDown, true);
+      forgetEscape();
     };
   }, [saveDetailsOpen]);
 

@@ -28,6 +28,7 @@
 .nl-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .nl-cables, .nl-packets { position: absolute; left: 0; top: 0; overflow: visible; }
 .nl-packets { pointer-events: none; z-index: 5; }
+.nl-marquee { position: absolute; z-index: 6; border: 1.5px solid var(--nl-accent); background: var(--nl-tint); pointer-events: none; }
 .nl-cable { --c: var(--nl-good); }
 .nl-cable.is-bad { --c: var(--nl-bad); }
 .nl-cable.is-warn { --c: var(--nl-warn); }

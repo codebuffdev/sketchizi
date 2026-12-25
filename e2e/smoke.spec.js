@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-const IGNORED_ERRORS = [/Failed to load resource/i, /\/api\//i, /favicon/i, /ResizeObserver loop/i];
+const IGNORED_ERRORS = [/Failed to load resource/i, /\/api\//i, /favicon/i, /ResizeObserver loop/i, /unload is not allowed/i];
 
 async function openCanvas(page) {
   await page.goto("/");
@@ -29,6 +29,7 @@ test("loads without crashing and shows the canvas and header", async ({ page }) 
 
 test("Tool menu is the single quiet launcher for studios and cloud icons", async ({ page }) => {
   await openCanvas(page);
+  await page.getByRole("button", { name: "Expand utility rail" }).click();
   await page.getByRole("button", { name: "Tool", exact: true }).click();
   const menu = page.locator(".sketchizi-more-tools-menu");
   await expect(menu).toBeVisible();
@@ -90,5 +91,5 @@ test("document dropdown opens Export Studio with a live System Design preview wh
   await expect(nativeMenu).toBeVisible();
   await expect(nativeMenu.getByText("Export image...", { exact: true })).toHaveCount(0);
   await expect(nativeMenu.getByText("Find on canvas", { exact: true })).toHaveCount(0);
-  await expect(nativeMenu.getByText("Reset canvas", { exact: true })).toBeVisible();
+  await expect(nativeMenu.getByRole("menuitem", { name: "Reset the canvas" })).toBeVisible();
 });

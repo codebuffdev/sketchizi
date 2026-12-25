@@ -42,6 +42,28 @@ export const tagOut = (port, vlan) => (port.mode === "trunk" ? (vlan === (port.n
  * Where a broadcast from a port gets to: `[{ device, item, steps }]`, nearest first. Switches pass it on inside one VLAN; a
  * router or a machine keeps it. Rings are safe: each switch passes a frame on once, as spanning tree makes sure of.
  */
+/** The VLANs that machines on two sides of a switch use, but that the switch itself does not have: it drops their packets. */
+export function vlansDropped(lab, sw) {
+  const seen = new Set([sw.id]), times = new Map();
+  for (const [name, port] of Object.entries(sw.config.ports)) {
+    const first = port.mode === "trunk" && linkAt(lab, sw.id, name), near = first && otherEnd(first, sw.id);
+    if (!near || seen.has(near.device) || roleOf(deviceById(lab, near.device)) !== "switch") continue;
+    const used = new Set(), queue = [near.device];
+    seen.add(near.device);
+    while (queue.length) {
+      const other = deviceById(lab, queue.pop());
+      for (const [side, settings] of Object.entries(other.config.ports)) {
+        const link = linkAt(lab, other.id, side), end = link && deviceById(lab, otherEnd(link, other.id).device);
+        if (!end) continue;
+        if (roleOf(end) === "switch") { if (!seen.has(end.id)) { seen.add(end.id); queue.push(end.id); } } else if (settings.mode !== "trunk") used.add(settings.vlan);
+        else for (const sub of Object.values(end.config.subs || {})) if (sub.vlan) used.add(sub.vlan);
+      }
+    }
+    for (const vlan of used) if (allows(port, vlan)) times.set(vlan, (times.get(vlan) || 0) + 1);
+  }
+  return [...times].filter(([vlan, sides]) => sides > 1 && !(vlan in sw.config.vlans)).map(([vlan]) => vlan);
+}
+
 export function reach(lab, device, port, tag = null) {
   const found = [], seen = new Set();
   if (!isPortLive(lab, device, port)) return found;

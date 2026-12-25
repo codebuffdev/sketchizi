@@ -197,6 +197,11 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
       // half drawn, and the canvas stuck in that gesture.
       if (liveState?.multiElement || liveState?.newElement) return;
 
+      // With nothing selected and no tool in hand there is nothing to clear: swallowing the key then only kept
+      // open menus and panels from ever seeing it.
+      const picked = (ids) => Object.values(ids || {}).some(Boolean);
+      if (liveState && !customTool && liveState.activeTool?.type === "selection" && !picked(liveState.selectedElementIds) && !picked(liveState.selectedGroupIds) && !liveState.selectedLinearElement && !liveState.editingGroupId) return;
+
       // Capture Escape before Excalidraw consumes it so selection is cleared consistently.
       event.preventDefault();
       event.stopPropagation();
@@ -214,7 +219,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     };
     window.addEventListener("keydown", handleEscapeToPrimaryDock, true);
     return () => window.removeEventListener("keydown", handleEscapeToPrimaryDock, true);
-  }, [apiRef, onClearSelection, iconPanelOpen]);
+  }, [apiRef, onClearSelection, iconPanelOpen, customTool]);
 
   const appState = apiRef?.current?.getAppState?.() || {};
   useEffect(() => {

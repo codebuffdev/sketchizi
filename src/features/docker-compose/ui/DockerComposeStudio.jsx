@@ -10,7 +10,7 @@ import { parseComposeYaml } from "../composeYamlModel.js";
 import { composeFacts, composeIcon } from "../composeDiagramScene.js";
 import { groupFindings, summarizeGroups, worstByResource } from "../../studio-validation/findingGroups.js";
 import StudioSwitch from "../../devops/StudioSwitch.jsx";
-import { CHARACTER_WIDTH, EDITOR_FONT_SIZE, editorGutter, replaceEditorText } from "../../devops/studioEditor.js";
+import { CHARACTER_WIDTH, editorGutter, replaceEditorText, useStudioFontSize } from "../../devops/studioEditor.js";
 import StudioFindings from "../../devops/StudioFindings.jsx";
 import StudioTabs from "../../devops/StudioTabs.jsx";
 import DiagramActions from "../../devops/DiagramActions.jsx";
@@ -168,7 +168,7 @@ export default function DockerComposeStudio({ onClose, onCreateDiagram, onCompar
   const [yamlText, setYamlText] = useState(() => readStudioDraft("docker") ?? STARTER);
   const [savedYaml, setSavedYaml] = useState(STARTER);
   const [selectedService, setSelectedService] = useState(() => Object.keys(parseComposeYaml(yamlText).document?.services || {})[0] || "");
-  const [fontSize, setFontSize] = useState(EDITOR_FONT_SIZE);
+  const [fontSize, setFontSize] = useStudioFontSize();
   const [scrollTop, setScrollTop] = useState(0);
   const [shown, setShown] = useState(null); // { line, yaml }: the service picked on the left, until the YAML changes
   const [notice, setNotice] = useState("");

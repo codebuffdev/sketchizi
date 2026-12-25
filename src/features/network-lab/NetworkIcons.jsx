@@ -21,6 +21,7 @@ const SHAPES = {
   pause: <path d="M8 5v14M16 5v14" />,
   examples: <><rect x="3.500" y="4" width="7" height="7" rx="1.500" /><rect x="13.500" y="4" width="7" height="7" rx="1.500" /><rect x="3.500" y="14" width="7" height="6" rx="1.500" /><rect x="13.500" y="14" width="7" height="6" rx="1.500" /></>,
   setup: <><path d="m5 19 9.500-9.500M13 8l3 3" /><path d="M17.500 3.500v4M15.500 5.500h4M19.500 13v3M18 14.500h3M8.500 4v3M7 5.500h3" /></>,
+  save: <path d="M12 4v11m0 0-4-4m4 4 4-4M5 19.500h14" />,
   plus: <path d="M12 5v14M5 12h14" />,
 };
 export default function NetIcon({ name, size = 18 }) {

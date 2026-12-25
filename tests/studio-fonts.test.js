@@ -20,7 +20,7 @@ test("both studios ship their fonts: Fira Code for YAML, Space Grotesk for the b
 
 test("YAML editors open at 17px, and the line numbers always fit", () => {
   assert.equal(EDITOR_FONT_SIZE, 17);
-  for (const path of ["docker-compose/ui/DockerComposeStudio.jsx", "kubernetes-studio/ui/KubernetesStudio.jsx"]) assert.match(read(`src/features/${path}`), /useState\(EDITOR_FONT_SIZE\)/);
+  for (const path of ["docker-compose/ui/DockerComposeStudio.jsx", "kubernetes-studio/ui/KubernetesStudio.jsx"]) assert.match(read(`src/features/${path}`), /= useStudioFontSize\(\)/);
   for (const lines of [1, 99, 636, 12000]) for (const size of [10, 17, 20]) assert.ok(editorGutter(lines, size) >= String(lines).length * size * 0.6 + 16);
 });
 

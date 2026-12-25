@@ -1,7 +1,7 @@
 // What a network does with a packet, worked out from the settings alone. Pure: nothing here changes the lab, except that
 // `requestLease` returns a new one with the address a machine was given.
 import { cidr, contains, describeNetwork, formatIp, isPrivate, networkOf, overlaps, parseIp, sameNetwork } from "./ipv4.js";
-import { gatewayOf, interfacesOf, isPortLive, isPortOn, isUp, mainAddress, reach } from "./networkLinks.js";
+import { gatewayOf, interfacesOf, isPortLive, isPortOn, isUp, mainAddress, reach, vlansDropped } from "./networkLinks.js";
 import { deviceById, linkAt, longPort, otherEnd, patchPort, portsOf, roleOf } from "./networkModel.js";
 import { natOf, outsideIp, ownsForNat, portsToInternet, sideOf, swapIn, swapOut, whyNotSwapped } from "./networkNat.js";
 import { ospfRoutes, ospfView } from "./networkOspf.js";
@@ -392,6 +392,10 @@ function linkProblems(lab, link, add) {
   }
   if (switches.length === 1) {
     const [port] = switches, other = port === a ? b : a;
+    if (other.role === "internet") {
+      const around = reach(lab, other.device, other.port).map((entry) => roleOf(entry.device));
+      if (!around.includes("router") && around.filter((role) => role === "host").length > 1) add("warn", `${other.device.name} has one address to give here, and several machines want it. Put a router between ${other.device.name} and ${port.device.name}.`, where);
+    }
     const tagged = other.items.filter((item) => item.tag !== null && item.name !== other.port);
     if (tagged.length && port.config.mode !== "trunk") add("bad", `${other.device.name} uses VLAN ports here, so ${port.name} must be a trunk.`, where, { type: "port", device: port.device.id, port: port.port, change: { mode: "trunk" }, label: `Make ${port.name} a trunk` });
     else if (other.role === "host" && port.config.mode === "trunk") add("warn", `${port.name} is a trunk, but ${other.device.name} does not understand VLAN tags. It only gets VLAN ${port.config.native || 1}.`, where, { type: "port", device: port.device.id, port: port.port, change: { mode: "access" }, label: `Make ${port.name} an access port` });
@@ -448,8 +452,9 @@ function deviceProblems(lab, device, add) {
   }
   if (role === "switch") {
     for (const [name, port] of Object.entries(device.config.ports)) {
-      if (port.mode !== "trunk" && !(port.vlan in device.config.vlans) && linkAt(lab, device.id, name)) add("bad", `${at(device, name)} is in VLAN ${port.vlan}, which ${device.name} does not have.`, where, { type: "vlan", device: device.id, vlan: port.vlan, label: `Add VLAN ${port.vlan}` });
+      if (port.mode !== "trunk" && !(port.vlan in device.config.vlans) && linkAt(lab, device.id, name)) add("bad", `${at(device, name)} is in VLAN ${port.vlan}, which ${device.name} does not have.`, where, { type: "vlan", device: device.id, vlan: port.vlan, label: `Add VLAN ${port.vlan} to ${device.name}` });
     }
+    for (const vlan of vlansDropped(lab, device)) add("bad", `${device.name} does not have VLAN ${vlan}, so it does not pass it on to the switches on either side.`, where, { type: "vlan", device: device.id, vlan, label: `Add VLAN ${vlan} to ${device.name}` });
     return;
   }
   if (role !== "host") return;

@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { closeOnEscape } from "../../features/hud/popoverEscape.js";
 
 function ToolIcon({ name }) {
   const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round" };
@@ -23,18 +24,11 @@ export default function MoreTools({ open, anchor, position, activateTool, openPa
       if (target.closest(".sketchizi-more-tools")) return;
       toggle("more-tools");
     };
-    const closeOnEscape = (event) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      event.stopImmediatePropagation?.();
-      toggle("more-tools");
-    };
+    const forgetEscape = closeOnEscape(() => toggle("more-tools"));
     document.addEventListener("pointerdown", closeOnOutsidePointer, true);
-    window.addEventListener("keydown", closeOnEscape, true);
     return () => {
       document.removeEventListener("pointerdown", closeOnOutsidePointer, true);
-      window.removeEventListener("keydown", closeOnEscape, true);
+      forgetEscape();
     };
   }, [open, toggle]);
 

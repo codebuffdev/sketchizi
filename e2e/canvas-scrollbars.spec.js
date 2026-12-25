@@ -43,7 +43,7 @@ test("an overflowing drawing shows a vertical pill only on edge hover, widening 
   await expect(zone).toBeVisible();
   const thumb = zone.locator(".sketchizi-scroll-thumb");
   await expect(thumb).toHaveCSS("opacity", "0"); // clean at rest
-  await page.mouse.move(1432, 450); // inside the 22px edge hit-zone
+  await page.mouse.move(1422, 450); // inside the 22px edge hit-zone, beside the thumb
   await expect(thumb).toHaveCSS("opacity", "1");
   const box = await thumb.boundingBox();
   expect(Math.round(box.width)).toBe(5);

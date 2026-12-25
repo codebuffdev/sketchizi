@@ -1,5 +1,5 @@
 import { forwardRef, useCallback, useImperativeHandle, useMemo, useRef, useState } from "react";
-import { EDITOR_FONT_SIZE, editorGutter, replaceEditorText } from "./studioEditor.js";
+import { editorGutter, replaceEditorText, useStudioFontSize } from "./studioEditor.js";
 
 const LINE_HEIGHT = 1.65;
 
@@ -9,7 +9,7 @@ const LINE_HEIGHT = 1.65;
  * which marks a line until the text changes.
  */
 const StudioEditor = forwardRef(function StudioEditor({ name, value, onChange, colour, opens, status = null }, ref) {
-  const [fontSize, setFontSize] = useState(EDITOR_FONT_SIZE);
+  const [fontSize, setFontSize] = useStudioFontSize();
   const [scrollTop, setScrollTop] = useState(0);
   const [shown, setShown] = useState(null); // { line, value }
   const editorRef = useRef(null);

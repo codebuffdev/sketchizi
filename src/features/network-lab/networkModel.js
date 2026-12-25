@@ -66,15 +66,28 @@ export function addDevice(lab, kind, { x = 0, y = 0, name, config } = {}) {
 export const removeDevices = (lab, ids) => ({ ...lab, devices: lab.devices.filter((device) => !ids.includes(device.id)), links: lab.links.filter((link) => !ids.includes(link.a.device) && !ids.includes(link.b.device)) });
 export const removeLinks = (lab, ids) => ({ ...lab, links: lab.links.filter((link) => !ids.includes(link.id)) });
 
-/** A copy of a machine keeps its settings but not its address: two machines with one address cannot both work. */
-export function duplicateDevice(lab, id) {
-  const source = deviceById(lab, id);
+/**
+ * Adds copies of machines from `from` (this network, or another) and of the cables between them: `{ lab, ids }`.
+ * A copy keeps its settings but not its addresses: two machines with one address cannot both work.
+ */
+export function pasteDevices(lab, from, ids, shift) {
+  const names = new Map();
+  let next = lab;
+  for (const id of ids) {
+    const made = copyDevice(next, deviceById(from, id), shift);
+    if (made.device) names.set(id, made.device.id);
+    next = made.lab;
+  }
+  const links = from.links.filter((link) => names.has(link.a.device) && names.has(link.b.device)).map((link) => ({ ...link, id: newId("cable"), a: { ...link.a, device: names.get(link.a.device) }, b: { ...link.b, device: names.get(link.b.device) } }));
+  return { lab: links.length ? { ...next, links: [...next.links, ...links] } : next, ids: [...names.values()] };
+}
+function copyDevice(lab, source, shift) {
   if (!source) return { lab, device: null };
   const config = structuredClone(source.config);
   const clear = (port) => { if ("ip" in port) port.ip = ""; delete port.lease; };
   Object.values(config.ports).forEach(clear);
   Object.values(config.subs || {}).forEach(clear);
-  return addDevice(lab, source.kind, { x: source.x + 40, y: source.y + 40, config });
+  return addDevice(lab, source.kind, { x: source.x + shift.x, y: source.y + shift.y, config });
 }
 
 export const linkAt = (lab, device, port) => lab.links.find((link) => (link.a.device === device && link.a.port === port) || (link.b.device === device && link.b.port === port)) || null;

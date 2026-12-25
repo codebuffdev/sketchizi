@@ -60,12 +60,13 @@ export function setupNat(lab, id, outside, routes = []) {
   if (!name) { let number = 1; while (listOf(router, String(number))) number += 1; name = String(number); }
   if (!listOf(router, name)) acls = [...acls, { name, kind: isListNumber(name) && Number(name) > 99 ? "extended" : "standard", rules: [] }];
   const { kind } = acls.find((list) => list.name === name);
+  const kept = nat.rules.filter((item) => acls.some((list) => list.name === item.acl)); // a rule without its list swaps nothing
   for (const [ip, prefix, wild] of BLOCKS) {
     if (!inside.some(([net, size]) => isPrivate(net) && overlaps(net, size, ip, prefix))) continue;
     if (acls.find((list) => list.name === name).rules.some((item) => item.from?.ip === ip && item.from.wild === wild)) continue;
     acls = addRule(acls, name, kind, { action: "permit", from: { ip, wild }, ...(kind === "extended" ? { proto: "ip", to: { ip: "0.0.0.0", wild: "255.255.255.255" } } : {}) });
   }
-  return patchConfig(next, id, { acls, nat: { ...nat, rules: rule ? nat.rules : [...nat.rules, { acl: name, port: outside, overload: true }] } });
+  return patchConfig(next, id, { acls, nat: { ...nat, rules: rule ? kept : [...kept, { acl: name, port: outside, overload: true }] } });
 }
 
 /** Why a private address reached the Internet as it was: `{ reason, fix }`. `last`: `{ device, in, out }`, the router before the Internet. */

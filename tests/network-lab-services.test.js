@@ -6,11 +6,12 @@ import { runConfig, runLine } from "../src/features/network-lab/networkCli.js";
 import { configText } from "../src/features/network-lab/networkConfigText.js";
 import { EXAMPLES } from "../src/features/network-lab/networkExamples.js";
 import { applyFix } from "../src/features/network-lab/networkFixes.js";
-import { addDevice, connect, createLab, defaultConfig, patchConfig, patchPort, readLab } from "../src/features/network-lab/networkModel.js";
+import { addDevice, connect, createLab, defaultConfig, patchConfig, pasteDevices, patchPort, readLab } from "../src/features/network-lab/networkModel.js";
 import { lookUp } from "../src/features/network-lab/networkNames.js";
 import { addRuleSmart, hiddenLines, readRule } from "../src/features/network-lab/networkRules.js";
 import { findProblems, mainAddress, ping, requestLease, routesOf, visit } from "../src/features/network-lab/networkSim.js";
 import { contentsAt, leaseRecord, recordsOf, totalsOf } from "../src/features/network-lab/networkPackets.js";
+import { allConfigs, pictureSvg } from "../src/features/network-lab/networkPicture.js";
 import { labTour } from "../src/features/network-lab/networkTour.js";
 
 const example = (id) => EXAMPLES.find((item) => item.id === id).make();
@@ -252,4 +253,79 @@ test("an address request that a router passes on names the relay", () => {
   assert.deepEqual(names(record).slice(0, 3), ["pc", "r", "s"]);
   assert.deepEqual([record.stops[1].fields.from, record.stops[1].fields.to], ["10.0.1.1", "10.0.2.9"]);
   assert.match(record.stops[1].lines[0], /helper address/);
+});
+
+/** Machines and cables by name: `build(["pc", "switch"], [["PC1", "SW1"]])`. */
+const build = (kinds, cables) => {
+  let lab = createLab();
+  for (const kind of kinds) lab = addDevice(lab, kind).lab;
+  for (const [a, b] of cables) { const done = connect(lab, { device: named(lab, a).id }, { device: named(lab, b).id }); assert.equal(done.error, undefined); lab = done.lab; }
+  return lab;
+};
+const vlanOf = (lab, sw, host, vlan) => { const id = named(lab, host).id, link = lab.links.find((item) => item.a.device === id || item.b.device === id), end = link.a.device === id ? link.b : link.a; return patchPort(lab, named(lab, sw).id, end.port, { vlan }); };
+
+test("Set it up for me: VLANs on several switches get through, past a switch that has no machines", () => {
+  let lab = build(["switch", "switch", "switch", "router", "pc", "pc", "internet"], [["SW1", "SW2"], ["SW1", "SW3"], ["R1", "SW2"], ["PC1", "SW3"], ["PC2", "SW3"], ["Internet", "R1"]]);
+  lab = vlanOf(lab, "SW3", "PC1", 10);
+  const done = autoSetup(lab);
+  assert.deepEqual(findProblems(done.lab).filter((problem) => problem.level === "bad"), []);
+  assert.ok(named(done.lab, "SW1").config.vlans[10]);
+  assert.ok(go(done.lab, "PC1", "PC2").ok);
+  assert.ok(go(done.lab, "PC1", "8.8.8.8").ok);
+  assert.deepEqual(autoSetup(done.lab).changes, []);
+});
+
+test("A switch that lacks a VLAN used on both sides is a problem with a repair", () => {
+  let lab = build(["switch", "switch", "switch", "pc", "pc"], [["SW1", "SW2"], ["SW2", "SW3"], ["PC1", "SW1"], ["PC2", "SW3"]]);
+  lab = autoSetup(vlanOf(vlanOf(lab, "SW1", "PC1", 10), "SW3", "PC2", 10)).lab;
+  const { 10: gone, ...vlans } = named(lab, "SW2").config.vlans;
+  assert.ok(gone);
+  const broken = patchConfig(lab, named(lab, "SW2").id, { vlans });
+  assert.equal(go(broken, "PC1", "PC2").ok, false);
+  const problem = findProblems(broken).find((item) => /SW2 does not have VLAN 10/.test(item.text));
+  assert.ok(problem);
+  assert.ok(go(applyFix(broken, problem.fix), "PC1", "PC2").ok);
+});
+
+test("Set it up for me: three routers on one switch share a network, and all learn the way to the Internet", () => {
+  const lab = autoSetup(build(["switch", "router", "router", "router", "pc", "server", "internet"], [["R1", "SW1"], ["R2", "SW1"], ["R3", "SW1"], ["PC1", "R3"], ["Server1", "R2"], ["Internet", "R1"]])).lab;
+  assert.deepEqual(findProblems(lab), []);
+  assert.ok(go(lab, "PC1", "Server1").ok);
+  assert.ok(go(lab, "Server1", "8.8.8.8").ok);
+});
+
+test("Set it up for me keeps to a gateway that someone typed", () => {
+  let lab = build(["pc", "pc"], [["PC1", "PC2"]]);
+  lab = patchConfig(lab, named(lab, "PC1").id, { gateway: "192.168.7.1" });
+  const done = autoSetup(lab).lab;
+  assert.match(mainAddress(named(done, "PC1")), /^192\.168\.7\.(?!1$)/);
+  assert.deepEqual(findProblems(done).filter((problem) => /not in its own network/.test(problem.text)), []);
+});
+
+test("The Internet plugged into a switch with several machines asks for a router", () => {
+  const lab = build(["switch", "pc", "pc", "internet"], [["PC1", "SW1"], ["PC2", "SW1"], ["Internet", "SW1"]]);
+  assert.ok(findProblems(lab).some((problem) => /Put a router between Internet and SW1/.test(problem.text)));
+  assert.ok(!findProblems(example("office")).some((problem) => /Put a router/.test(problem.text)));
+});
+
+test("Copies keep their cables and settings, not their addresses, also in another network", () => {
+  const from = example("office"), ids = [named(from, "SW1").id, named(from, "Sales-PC").id];
+  for (const target of [from, createLab()]) {
+    const next = pasteDevices(target, from, ids, { x: 5, y: 5 }), fresh = next.lab.devices.filter((device) => next.ids.includes(device.id));
+    assert.equal(fresh.length, 2);
+    assert.equal(next.lab.links.length, target.links.length + 1);
+    assert.equal(mainAddress(fresh.find((device) => device.kind === "pc")), "");
+    assert.deepEqual(readLab(JSON.parse(JSON.stringify(next.lab))), next.lab);
+  }
+});
+
+test("A network as a picture and as text", () => {
+  const lab = example("office"), odd = { ...lab, devices: lab.devices.map((device, index) => (index ? device : { ...device, name: "A<&\"" })) };
+  const { svg, width, height } = pictureSvg(odd, { iconOf: () => "<path/>" });
+  assert.ok(width > 100 && height > 100);
+  assert.ok(svg.includes("A&lt;&amp;&quot;") && !/NaN|undefined/.test(svg));
+  assert.equal(svg.match(/<line /g).length, lab.links.length);
+  const text = allConfigs(lab);
+  for (const device of lab.devices) assert.equal(text.includes(`${device.name} (`), device.kind !== "internet");
+  assert.ok(!/undefined|\[object/.test(text));
 });

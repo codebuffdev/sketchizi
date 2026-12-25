@@ -28,14 +28,32 @@ function vlansBehind(lab, id) {
 export function autoSetup(start) {
   let lab = start;
   const changes = [];
+  // An address given at the end of one round can tell a router port of the next which network it is in.
+  for (let round = 0; round < 4; round += 1) {
+    const next = oneRound(lab);
+    if (!next.changes.length) break;
+    lab = next.lab;
+    changes.push(...next.changes);
+  }
+  return { lab, changes };
+}
+function oneRound(start) {
+  let lab = start;
+  const changes = [];
   const say = (text) => changes.push(text);
   const get = (id) => deviceById(lab, id);
   const routers = lab.devices.filter((device) => roleOf(device) === "router").map((device) => device.id);
   const everyIp = () => lab.devices.flatMap((device) => interfacesOf(device).filter((item) => item.ip));
   const inUse = (net, prefix) => everyIp().some((item) => overlaps(item.ip, item.prefix, net, prefix)) || lab.devices.some((device) => (device.config.dhcp?.pools || []).some((pool) => pool.net && overlaps(pool.net, pool.prefix, net, prefix)) || (device.config.routes || []).some((route) => route.prefix > 0 && overlaps(route.net, route.prefix, net, prefix)));
   const freshLan = (wish) => { for (const third of [wish, ...Array(254).keys()].filter(Boolean)) if (third < 255 && !inUse(`192.168.${third}.0`, 24)) return [`192.168.${third}.0`, 24]; return ["172.16.0.0", 24]; };
-  const freshLink = () => { for (let value = parseIp("10.0.0.0"); value < parseIp("10.0.255.0"); value += 4) if (!inUse(formatIp(value), 30)) return [formatIp(value), 30]; return ["10.255.0.0", 30]; };
-  const freeIn = (net, prefix, from = 1) => { const used = new Set(everyIp().map((item) => item.ip)), info = describeNetwork(net, prefix); for (let value = networkOf(net, prefix) + from; value <= parseIp(info.last); value += 1) if (!used.has(formatIp(value))) return formatIp(value); return from > 1 ? freeIn(net, prefix) : ""; };
+  const freshLink = (ends) => { // just big enough for the routers on it
+    let size = 30;
+    while (size > 24 && 2 ** (32 - size) - 2 < ends) size -= 1;
+    const step = 2 ** (32 - size);
+    for (let value = parseIp("10.0.0.0"); value < parseIp("10.0.255.0"); value += step) if (!inUse(formatIp(value), size)) return [formatIp(value), size];
+    return ["10.255.0.0", size];
+  };
+  const freeIn = (net, prefix, from = 1) => { const used = new Set([...everyIp().map((item) => item.ip), ...lab.devices.map((device) => device.config.gateway)]), info = describeNetwork(net, prefix); for (let value = networkOf(net, prefix) + from; value <= parseIp(info.last); value += 1) if (!used.has(formatIp(value))) return formatIp(value); return from > 1 ? freeIn(net, prefix) : ""; };
 
   // 1. Every port with a cable is on.
   for (const id of routers) for (const [name, port] of Object.entries(get(id).config.ports)) {
@@ -52,8 +70,16 @@ export function autoSetup(start) {
     for (const vlan of vlans) lab = patchPort(lab, id, `${name}.${vlan}`, { vlan, up: true, ip: "", prefix: 24, ...(vlan === 1 ? { native: true } : {}) });
     say(`${get(id).name}: ${name} serves VLAN ${vlans.join(", ")}`);
   }
-  for (let round = 0; round < 20; round += 1) {
-    const problem = findProblems(lab).find((item) => item.link && ["trunk", "vlan", "port"].includes(item.fix?.type) && item.fix.change?.mode !== "access");
+  // Two untouched ports between switches carry VLAN 1 only: a trunk when machines behind either use another VLAN.
+  for (const link of lab.links) {
+    const ends = [link.a, link.b];
+    if (!ends.every((end) => roleOf(get(end.device)) === "switch" && get(end.device).config.ports[end.port].mode === "access" && get(end.device).config.ports[end.port].vlan === 1)) continue;
+    if (!vlansBehind(lab, link.a.device).some((vlan) => vlan !== 1)) continue;
+    lab = applyFix(lab, { type: "trunk", ends: ends.map((end) => [end.device, end.port]) });
+    say(`${get(link.a.device).name} – ${get(link.b.device).name}: the cable now carries all VLANs (trunk)`);
+  }
+  for (let round = 0; round < 60; round += 1) {
+    const problem = findProblems(lab).find((item) => (item.link || item.fix?.type === "vlan") && ["trunk", "vlan", "port"].includes(item.fix?.type) && item.fix.change?.mode !== "access");
     if (!problem) break;
     lab = applyFix(lab, problem.fix);
     say(problem.fix.label.replace(/^Make (.*) a trunk$/, "$1: now carries all VLANs (trunk)"));
@@ -68,7 +94,7 @@ export function autoSetup(start) {
     let ip, prefix;
     if (internet?.item.ip || neighbour) { const like = (internet?.item.ip ? internet : neighbour).item; prefix = like.prefix; ip = freeIn(like.ip, prefix); }
     else if (machine) { const gateway = gatewayOf(machine.device), used = everyIp().some((entry) => entry.ip === gateway); prefix = machine.item.prefix; ip = gateway && !used && overlaps(gateway, 32, machine.item.ip, prefix) ? gateway : freeIn(machine.item.ip, prefix); }
-    else { const [net, size] = around.some((entry) => roleOf(entry.device) === "host") || !around.length ? freshLan(port.vlan) : freshLink(); prefix = size; ip = freeIn(net, size); }
+    else { const [net, size] = around.some((entry) => roleOf(entry.device) === "host") || !around.length ? freshLan(port.vlan) : freshLink(1 + around.filter((entry) => roleOf(entry.device) === "router").length); prefix = size; ip = freeIn(net, size); }
     if (!ip || routerPorts(device.config).some(([other, settings]) => other !== name && settings.ip && overlaps(settings.ip, settings.prefix, ip, prefix))) continue;
     lab = patchPort(lab, id, name, { ip, prefix, up: true });
     say(`${device.name} ${name}: ${ip}/${prefix}`);
@@ -81,7 +107,8 @@ export function autoSetup(start) {
   // 5. Routers tell each other what they know, when one does not know everything.
   const nets = () => routers.flatMap((id) => routesOf(lab, get(id)).filter((route) => route.type === "C" && isPrivate(route.net)));
   const groups = routers.length > 1 && routers.some((id) => { const own = routesOf(lab, get(id)); return nets().some((net) => { const way = lookup(own, net.net); return !way || (way.prefix === 0 && portsToInternet(lab, get(id)).includes(way.port)); }); });
-  if (groups) {
+  const outside = "8.8.8.8", stranded = routers.some((id) => portsToInternet(lab, get(id)).length) && routers.some((id) => !lookup(routesOf(lab, get(id)), outside) && interfacesOf(get(id)).some((item) => item.ip));
+  if (groups || stranded) {
     for (const id of routers) {
       const device = get(id), out = portsToInternet(lab, device), wanted = ospfFor(lab, device, (item) => out.includes(item.name)), { ospf } = device.config;
       if (!ospf) { if (wanted.networks.length) { lab = patchConfig(lab, id, { ospf: wanted }); say(`${device.name}: exchanges routes with the other routers (OSPF)`); } continue; }
@@ -109,11 +136,16 @@ export function autoSetup(start) {
       }
       if (get(id).kind === "server" || !router) {
         if (port.mode === "dhcp" && !router) continue;
-        const [net, prefix] = known ? [known.item.ip, known.item.prefix] : freshLan(1), ip = freeIn(net, prefix, prefix <= 27 ? 10 : 1);
+        // One address is enough for a machine that nobody routes through.
+        if (Object.entries(get(id).config.ports).some(([other, item2]) => other !== name && item2.ip)) continue;
+        // A gateway that someone typed tells the network when no router does; when it contradicts what is there, that is theirs to settle.
+        const typed = router ? "" : get(id).config.gateway;
+        if (typed && (known ? !overlaps(typed, 32, known.item.ip, known.item.prefix) : inUse(typed, 24))) continue;
+        const [net, prefix] = known ? [known.item.ip, known.item.prefix] : typed ? [typed, 24] : freshLan(1), ip = freeIn(net, prefix, prefix <= 27 ? 10 : 1);
         if (!ip) continue;
         lab = patchPort(lab, id, name, { mode: "static", ip, prefix });
         if (router) lab = patchConfig(lab, id, { gateway: item.ip, ...(get(id).config.dns ? {} : { dns: "8.8.8.8" }) });
-        say(`${get(id).name}: ${ip}/${prefix}`);
+        say(`${get(id).name}: ${ip}/${prefix}${router ? `, gateway ${item.ip}` : ""}`);
         continue;
       }
       let asked = requestLease(lab, id, name);

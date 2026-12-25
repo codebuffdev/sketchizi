@@ -37,6 +37,10 @@ async function drawRectangle(page, from = [500, 300], to = [700, 450]) {
 async function insertStickyFromDock(page) {
   await page.locator('.sketchizi-tool-sidebar [data-slot="more"]').click();
   await page.locator('.sketchizi-tool-sidebar-child-rail [data-tool="sticky-note"]').click();
+  await page.mouse.move(560, 300);
+  await page.mouse.down();
+  await page.mouse.move(720, 430, { steps: 8 });
+  await page.mouse.up();
   await page.mouse.move(1200, 820);
   await page.waitForTimeout(200);
 }
