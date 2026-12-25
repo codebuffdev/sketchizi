@@ -82,9 +82,10 @@ for (const vp of VIEWPORTS) {
         const dock = page.locator(".sketchizi-tool-sidebar").first();
         await expect(dock).toHaveClass(/is-expanded/, { timeout: 20_000 });
         const buttons = dock.locator(".sketchizi-tool-sidebar-list .sketchizi-tool-sidebar-button");
-        const sizes = await buttons.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { width: r.width, height: r.height }; }));
-        expect(Math.min(...sizes.map((size) => size.height))).toBeGreaterThanOrEqual(44);
-        expect(Math.min(...sizes.map((size) => size.width))).toBeGreaterThanOrEqual(36);
+        // The dock grows a little while it opens: measured until it has its full size.
+        const smallest = (side) => buttons.evaluateAll((els, name) => Math.min(...els.map((e) => e.getBoundingClientRect()[name])), side);
+        await expect.poll(() => smallest("height")).toBeGreaterThanOrEqual(44);
+        await expect.poll(() => smallest("width")).toBeGreaterThanOrEqual(36);
         await dock.locator('[data-slot="shapes"]').tap();
         await expect(dock.locator('[data-slot="shapes"]')).toHaveAttribute("aria-pressed", "true");
       });

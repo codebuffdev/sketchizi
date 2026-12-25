@@ -126,10 +126,8 @@ html[data-hud-drawing="true"] .sk-frame-nav * { pointer-events: none; }
 /* + Frame carries the one accent: an indigo-tinted outline chip. */
 .sk-frame-nav .sk-frame-nav-action.is-add { color: rgb(var(--fn-accent)); background: rgb(var(--fn-accent) / 12%); box-shadow: inset 0 0 0 1px rgb(var(--fn-accent) / 45%); }
 .sk-frame-nav button.sk-frame-nav-action.is-add:hover:not(:disabled) { background: rgb(var(--fn-accent) / 20%); }
-.sk-frame-nav .sk-frame-nav-action.is-present { color: var(--fn-text); }
 .sk-frame-nav button.sk-frame-nav-btn:hover:not(:disabled),
-.sk-frame-nav button.sk-frame-nav-current:hover:not(:disabled),
-.sk-frame-nav button.sk-frame-nav-action.is-present:hover:not(:disabled) { background: var(--fn-hover); box-shadow: inset 0 0 0 1px var(--fn-ring); }
+.sk-frame-nav button.sk-frame-nav-current:hover:not(:disabled) { background: var(--fn-hover); box-shadow: inset 0 0 0 1px var(--fn-ring); }
 
 /* ---- Slides of a normal canvas, under its tab ---- */
 .sk-slides {

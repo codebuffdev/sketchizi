@@ -45,9 +45,9 @@ const focusCanvas = () => document.querySelector(".excalidraw-container")?.focus
 const slidesLeft = () => Math.max(12, Math.min(document.querySelector(".canvas-tab-item.is-active")?.getBoundingClientRect().left || 12, window.innerWidth - 236));
 
 /**
- * Floating Frames-mode dock:  [ ‹ ] 01 / 03 [ › ] | [ ▢ Name ⌄ ] [ + Frame ] | [ ▶ Present ]
- * A normal canvas (`storyboard` false) has nothing floating over it: the play button is on its tab, the slides are in the
- * menu of that tab.
+ * Floating Frames-mode dock:  [ ‹ ] 01 / 03 [ › ] | [ ▢ Name ⌄ ] [ + Frame ]
+ * Presenting starts from the button on the tab.
+ * A normal canvas (`storyboard` false) has nothing floating over it: the slides are in the menu of its tab.
  */
 export default function FrameNavigator({ storyboard = true, apiRef, apiReady, activeCanvasId, isDarkTheme = false, canEdit = true, showToast }) {
   const [board, setBoard] = useState(EMPTY_BOARD);
@@ -298,13 +298,6 @@ export default function FrameNavigator({ storyboard = true, apiRef, apiReady, ac
           <button type="button" className="sk-frame-nav-action is-add" onClick={addFrame} disabled={!canEdit} title={canEdit ? "Add a new frame" : "View-only"}>
             <Glyph size={15}><path d="M12 5v14M5 12h14" /></Glyph>
             <span>Frame</span>
-          </button>
-
-          <span className="sk-frame-nav-divider" aria-hidden="true" />
-
-          <button type="button" className="sk-frame-nav-action is-present" onClick={startPresenting} disabled={total === 0} title="Present frame by frame (Esc to exit)">
-            <Glyph size={14}><path d="m7 4 13 8-13 8z" fill="currentColor" /></Glyph>
-            <span>Present</span>
           </button>
         </div>
       )}

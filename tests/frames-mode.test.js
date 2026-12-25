@@ -159,11 +159,13 @@ test("navigator is mounted for Storyboards and normal canvases only, and fades t
   assert.match(app, /<FrameNavigator [^>]*isDarkTheme=\{isDarkTheme\}/);
 });
 
-test("navigator exposes prev / picker / next / + Frame / Present", () => {
+test("navigator exposes prev / picker / next / + Frame, and Present is on the tab", () => {
   const nav = read("src/features/frames/FrameNavigator.jsx");
-  for (const label of ['aria-label="Previous frame"', 'aria-label="Next frame"', "<span>Frame</span>", "<span>Present</span>", 'aria-haspopup="listbox"']) {
+  for (const label of ['aria-label="Previous frame"', 'aria-label="Next frame"', "<span>Frame</span>", 'aria-haspopup="listbox"']) {
     assert.ok(nav.includes(label), `missing ${label}`);
   }
+  assert.ok(!nav.includes("<span>Present</span>"));
+  assert.match(read("src/components/app/CanvasTabs.jsx"), /aria-label="Present"[\s\S]*?startPresenting\(\)/);
 });
 
 test("steel-mist palette: exact backdrops, glass surfaces and text colours; the one accent stays on + Frame", () => {
