@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { arrangeElements, applyAlignmentToSelection } from "../alignElements.js";
+import { arrangeElements, applyAlignmentToSelection, notesToTidy } from "../alignElements.js";
 
 const box = (id, x, y, width = 40, height = 30, extra = {}) => ({
   id, type: "rectangle", x, y, width, height, version: 1, versionNonce: 1, ...extra,
@@ -148,8 +148,55 @@ test("ToolOptionsDock exposes the Align panel and the live selection action", as
   for (const layout of ["horizontal", "vertical", "square", "rectangle", "left", "centerHorizontal", "right", "top", "centerVertical", "bottom"]) assert.ok(source.includes(`["${layout}", "`), layout);
   assert.ok(source.includes("api.getSceneElements?.()"));
   assert.ok(source.includes("selectedElementIds"));
-  assert.ok(source.includes("applyAlignmentToSelection(api, layout"));
-  assert.ok(source.includes("captureUpdate: CaptureUpdateAction.IMMEDIATELY"));
+  assert.ok(source.includes("arrangeScene(apiRef?.current, layout)"));
+  const arrange = await readFile(new URL("../../features/canvas/arrangeScene.js", import.meta.url), "utf8");
+  assert.ok(arrange.includes("applyAlignmentToSelection(api, layout"));
+  assert.ok(arrange.includes("captureUpdate: CaptureUpdateAction.IMMEDIATELY"));
   const utility = await readFile(new URL("../alignElements.js", import.meta.url), "utf8");
   assert.ok(utility.includes("commitToHistory: true"));
+});
+
+const note = (id, x, y, color, extra = {}) => ({
+  id, type: "image", x, y, width: 316, height: 326, version: 1, backgroundColor: color, customData: { isNote: true, sketchiziNote: { title: id, color } }, ...extra,
+});
+const YELLOW = "#f1f3cd", PINK = "#fbdde6", GREEN = "#dbf1dc";
+const at = (elements, id) => { const { x, y } = moved(elements, id); return [x, y]; };
+
+test("a messy pile becomes a grid in the order it is read, and tidying twice changes nothing", () => {
+  const scene = [note("search", 400, 60, PINK), note("pay", 540, -40, GREEN), note("login", 260, 0, YELLOW), note("speed", 320, 260, GREEN), note("docs", 140, 170, GREEN)];
+  const ids = scene.map(({ id }) => id);
+  const next = arrangeElements(scene, ids, "square");
+  assert.deepEqual([at(next, "login"), at(next, "search"), at(next, "pay")], [[140, -40], [480, -40], [820, -40]]);
+  assert.deepEqual([at(next, "docs"), at(next, "speed")], [[140, 310], [480, 310]]);
+  assert.equal(arrangeElements(next, ids, "square"), next);
+});
+
+test("by color: one block for each color in palette order, a big color in more columns", () => {
+  const scene = [note("g1", 0, 0, GREEN), note("p1", 50, 10, PINK), ...[1, 2, 3, 4, 5].map((n) => note(`y${n}`, 100 * n, 400 + n, YELLOW))];
+  const ids = scene.map(({ id }) => id);
+  const next = arrangeElements(scene, ids, "color");
+  assert.deepEqual([1, 2, 3, 4, 5].map((n) => at(next, `y${n}`)), [[0, 0], [340, 0], [0, 350], [340, 350], [0, 700]]);
+  assert.deepEqual(at(next, "p1"), [340 + 316 + 72, 0]);
+  assert.deepEqual(at(next, "g1"), [340 + 316 + 72 + 316 + 72, 0]);
+  assert.equal(arrangeElements(next, ids, "color"), next);
+});
+
+test("an arrow between notes takes no place, and a note that leaves its frame is not hidden by it", () => {
+  const scene = [
+    { id: "frame", type: "frame", x: 0, y: 0, width: 400, height: 400 },
+    note("a", 10, 10, YELLOW, { frameId: "frame" }), note("b", 60, 40, YELLOW, { frameId: "frame" }),
+    { id: "arrow", type: "arrow", x: 0, y: 0, width: 900, height: 9, startBinding: { elementId: "a" }, endBinding: { elementId: "b" }, version: 1 },
+  ];
+  const next = arrangeElements(scene, ["a", "b", "arrow"], "square");
+  assert.deepEqual([at(next, "a"), at(next, "b"), at(next, "arrow")], [[10, 10], [350, 10], [0, 0]]);
+  assert.equal(moved(next, "a").frameId, "frame");
+  assert.equal(moved(next, "b").frameId, null);
+});
+
+test("tidying takes the selected notes, else every note that is not pinned", () => {
+  const scene = [note("a", 0, 0, YELLOW), note("b", 0, 0, PINK), note("pinned", 0, 0, PINK, { locked: true }), box("box", 0, 0)];
+  const api = (selected) => ({ getSceneElements: () => scene, getAppState: () => ({ selectedElementIds: selected }) });
+  assert.deepEqual(notesToTidy(api({})), ["a", "b"]);
+  assert.deepEqual(notesToTidy(api({ box: true })), ["a", "b"]);
+  assert.deepEqual(notesToTidy(api({ b: true, box: true })), ["b"]);
 });

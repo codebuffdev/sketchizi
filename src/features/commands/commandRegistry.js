@@ -1,5 +1,7 @@
 import { getWritingSettings, setGrammarEnabled } from "../writing/writingSettings.js";
 import { TOUR_EVENT, findTours } from "../diagram-tour/tourScene.js";
+import { notesToTidy } from "../../utils/alignElements.js";
+import { tidyNotes } from "../canvas/arrangeScene.js";
 import { PRESENT_EVENT } from "../frames/presentEvent.js";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { resetView, zoomStep } from "../canvas/focalZoom.js";
@@ -138,6 +140,17 @@ export function createSketchiziCommandRegistry(context) {
       contextual: () => selectedCount > 0,
       execute: () => openPanel("properties"),
     },
+    ...[["grid", "square", "Tidy up notes", "in a grid"], ["color", "color", "Tidy up notes by color", "in one block for each color"]].map(([id, layout, label, how]) => ({
+      id: `notes.tidy-${id}`,
+      label,
+      description: `Put the selected notes, or all of them, ${how}`,
+      keywords: ["tidy", "sort", "arrange", "notes", "sticky", "clean up", "color", "colour", "grid"],
+      category: "Tools",
+      shortcut: "",
+      icon: "▦",
+      available: () => canEdit && notesToTidy(apiRef.current).length > 1,
+      execute: () => tidyNotes(apiRef.current, layout),
+    })),
     {
       id: "view.zoom-in",
       label: "Zoom In",

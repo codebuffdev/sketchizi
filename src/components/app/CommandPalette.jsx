@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { focusVisibleCanvas } from "../../features/canvas/presetShapeInsertion.js";
 import { createPortal } from "react-dom";
 import { rankCommands } from "../../features/commands/commandPaletteSearch.js";
 import { getCommandPaletteShortcut } from "../../features/commands/platformShortcut.js";
@@ -113,6 +114,16 @@ function CommandPalette({ open, onClose, commands, onExecute }) {
   // Before the first paint: a letter typed straight after Ctrl+K belongs here, not to the canvas (D and O pick tools there).
   useLayoutEffect(() => {
     if (open) inputRef.current?.focus();
+  }, [open]);
+
+  // The canvas takes the keyboard back, or Ctrl+Z would do nothing after a command. Not when the command opened something of its own.
+  const wasOpenRef = useRef(false);
+  useEffect(() => {
+    const closed = wasOpenRef.current && !open;
+    wasOpenRef.current = open;
+    if (!closed) return undefined;
+    const timer = window.setTimeout(() => { if (!document.activeElement || document.activeElement === document.body || document.activeElement.closest(".sketchizi-command-palette-overlay")) focusVisibleCanvas(); }, 60);
+    return () => window.clearTimeout(timer);
   }, [open]);
 
   useEffect(() => {

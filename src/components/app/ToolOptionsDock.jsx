@@ -18,7 +18,7 @@ import { applyDarkModeFilter } from "@excalidraw/common";
 import { isHexColor } from "../../features/navigation/recentCustomColors.js";
 import { useRecentCustomColors } from "../../features/navigation/useRecentCustomColors.js";
 import { applyLineGeometryStyle, getLineGeometryStyle } from "../../features/canvas/lineGeometryStyle.js";
-import { applyAlignmentToSelection } from "../../utils/alignElements.js";
+import { arrangeScene } from "../../features/canvas/arrangeScene.js";
 import { commitStyleScene } from "../../features/canvas/styleOnlyUpdate.js";
 import { useIconAppearance } from "../../features/icon-library/styling/useIconAppearance.js";
 import { deriveIconDockState } from "../../features/icon-library/styling/iconDockState.js";
@@ -128,6 +128,7 @@ const ARRANGE_LAYOUTS = [
   ["square", "Square grid", "M3 2h9v8H3zM20 2h9v8h-9zM3 14h9v8H3zM20 14h9v8h-9z", "Compact grid, 24px gaps"],
   ["rectangle", "Rectangle grid", "M2 2h8v8H2zM12 2h8v8h-8zM22 2h8v8h-8zM2 14h8v8H2zM12 14h8v8h-8zM22 14h8v8h-8z", "2 rows, 24px gaps"],
 ];
+const NOTES_BY_COLOR = ["color", "By color", "M2 2h7v8H2zM2 14h7v8H2zM13 2h7v8h-7zM24 2h6v8h-6zM24 14h6v8h-6z", "One block for each color"];
 const ARRANGE_EDGES = [
   ["left", "Align left", "M4 4v16M9 6h11M9 12h8M9 18h11"],
   ["centerHorizontal", "Align horizontal center", "M12 3v18M4 6h6M14 6h6M6 12h5M13 12h5M4 18h6M14 18h6"],
@@ -636,12 +637,8 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
 
 
   const arrangeSelection = (layout) => {
-    const api = apiRef?.current;
-    if (!api) return;
-    // Read the selection and scene at click time; dock props can be one render stale.
-    applyAlignmentToSelection(api, layout, {
-      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-    });
+    // Reads the selection and scene at click time; dock props can be one render stale.
+    arrangeScene(apiRef?.current, layout);
     closePanel();
   };
 
@@ -783,17 +780,21 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   );
 
   /* ---------------------------------------------------------------- align & arrange (2 or more selected) */
+  // Notes joined by arrows are still notes: an arrow follows the note it holds on to.
+  const loose = selected.filter((element) => !element.startBinding && !element.endBinding);
+  const tidiesNotes = loose.length >= 2 && loose.every(isNoteLikeElement);
+  const layouts = tidiesNotes ? [NOTES_BY_COLOR, ...ARRANGE_LAYOUTS] : ARRANGE_LAYOUTS;
   const arrangeRows = (
     <>
       <PanelRow label="Align"><Choices label="Edge and center align" onChange={arrangeSelection} options={ARRANGE_EDGES.map(([value, label, d]) => ({ value, label, glyph: <OptIcon d={d} /> }))} /></PanelRow>
-      <PanelRow label="Arrange"><Choices label="Smart layouts" className="is-layouts" onChange={arrangeSelection} options={ARRANGE_LAYOUTS.map(([value, label, d, hint]) => ({
+      <PanelRow label={tidiesNotes ? "Tidy up" : "Arrange"}><Choices label="Smart layouts" className="is-layouts" onChange={arrangeSelection} options={layouts.map(([value, label, d, hint]) => ({
         value, label, title: `${label}: ${hint}`, showLabel: true,
         glyph: <svg viewBox="0 0 32 24" width="26" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>,
       }))} /></PanelRow>
     </>
   );
   const arrangeButton = selected.length >= 2 && (
-    <PanelButton label="Align" name="Align & Arrange" open={openId === "arrange"} stacked={compact} onClick={() => togglePanel("arrange")}><OptIcon d={ICONS.arrange} /></PanelButton>
+    <PanelButton label={tidiesNotes ? "Tidy" : "Align"} name="Align & Arrange" open={openId === "arrange"} stacked={compact} onClick={() => togglePanel("arrange")}><OptIcon d={ICONS.arrange} /></PanelButton>
   );
 
   // Phones: the kinds of the armed tool (rectangle, ellipse...) are also one tap away here, next to its style.

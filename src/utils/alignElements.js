@@ -1,3 +1,5 @@
+import { NOTE_COLORS, NOTE_DATA_KEY, paperColor } from "../features/canvas/note/noteModel.js";
+
 const finite = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
 const live = (element) => element && !element.isDeleted && !element.deleted;
 
@@ -48,7 +50,9 @@ function logicalUnits(elements, selectedIds) {
     for (let index = 1; index < ids.length; index += 1) union(ids[0], ids[index]);
   }
 
-  const selectedRoots = new Set([...selectedIds].filter((id) => byId.has(id)).map(find));
+  // An arrow that holds on to a shape follows it: it takes no place of its own.
+  const follows = ({ startBinding, endBinding }) => byId.has(startBinding?.elementId) || byId.has(endBinding?.elementId);
+  const selectedRoots = new Set([...selectedIds].filter((id) => byId.has(id) && !follows(byId.get(id))).map(find));
   const grouped = new Map();
   for (const element of liveElements) {
     const root = find(element.id);
@@ -65,6 +69,48 @@ function logicalUnits(elements, selectedIds) {
 
 const byX = (a, b) => a.bounds.minX - b.bounds.minX || a.bounds.minY - b.bounds.minY || String(a.first.id).localeCompare(String(b.first.id));
 const byY = (a, b) => a.bounds.minY - b.bounds.minY || a.bounds.minX - b.bounds.minX || String(a.first.id).localeCompare(String(b.first.id));
+
+/** As a person reads them: rows from top to bottom, each from left to right. Tops that differ a little are one row. */
+function inReadingOrder(units) {
+  const left = [...units].sort(byY);
+  const heights = units.map(({ bounds }) => bounds.maxY - bounds.minY).sort((a, b) => a - b);
+  const reach = (heights[Math.floor(heights.length / 2)] || 0) / 2;
+  const ordered = [];
+  while (left.length) {
+    const top = left[0].bounds.minY;
+    const inRow = left.filter(({ bounds }) => bounds.minY <= top + reach);
+    ordered.push(...inRow.sort(byX));
+    left.splice(0, inRow.length);
+  }
+  return ordered;
+}
+
+const COLOR_GAP = 72;
+const PALETTE = NOTE_COLORS.map(([color]) => color);
+const colorOf = ({ elements }) => {
+  const note = elements.find((element) => element.customData?.isNote) || elements[0];
+  return paperColor(note.customData?.[NOTE_DATA_KEY]?.color || note.backgroundColor);
+};
+
+/** One block for each colour, in the order of the palette. A colour with many notes gets more columns, not a longer one. */
+function placeByColor(units, { minX, minY }, gap, place) {
+  const colors = new Map();
+  for (const unit of units) colors.set(colorOf(unit), [...(colors.get(colorOf(unit)) || []), unit]);
+  const rank = (color) => (PALETTE.includes(color) ? PALETTE.indexOf(color) : PALETTE.length);
+  const rows = Math.max(3, Math.ceil(Math.sqrt(units.length)));
+  let x = minX;
+  for (const [, block] of [...colors].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))) {
+    const columns = Math.ceil(block.length / rows);
+    const width = Math.max(...block.map(({ bounds }) => bounds.maxX - bounds.minX));
+    let y = minY;
+    for (let row = 0; row * columns < block.length; row += 1) {
+      const cells = block.slice(row * columns, (row + 1) * columns);
+      cells.forEach((unit, column) => place(unit, x + column * (width + gap), y));
+      y += Math.max(...cells.map(({ bounds }) => bounds.maxY - bounds.minY)) + gap;
+    }
+    x += columns * (width + gap) - gap + COLOR_GAP;
+  }
+}
 
 /**
  * Arrange selected Excalidraw elements as logical units. Grouped elements and
@@ -109,10 +155,12 @@ export function arrangeElements(elements, selectedIds, layout, gap = 24) {
       place(unit, avgX - width / 2, y);
       y += unit.bounds.maxY - unit.bounds.minY + safeGap;
     }
+  } else if (layout === "color") {
+    placeByColor(inReadingOrder(units), allBounds, safeGap, place);
   } else if (layout === "square" || layout === "rectangle") {
     const columns = layout === "square" ? Math.ceil(Math.sqrt(units.length)) : Math.ceil(units.length / 2);
     const rows = Math.ceil(units.length / columns);
-    const ordered = [...units].sort(byY);
+    const ordered = inReadingOrder(units);
     const columnWidths = Array.from({ length: columns }, (_, column) =>
       Math.max(0, ...ordered.filter((_, index) => index % columns === column).map((unit) => unit.bounds.maxX - unit.bounds.minX)),
     );
@@ -155,13 +203,22 @@ export function arrangeElements(elements, selectedIds, layout, gap = 24) {
 
   if (!moves.size) return scene;
   const now = Date.now();
+  const frames = new Map(scene.filter((element) => element.type === "frame" && live(element)).map((frame) => [frame.id, frame]));
   return scene.map((element) => {
     const move = moves.get(element.id);
     if (!move) return element;
+    const x = finite(element.x) + move.dx;
+    const y = finite(element.y) + move.dy;
+    // A frame hides what lies outside it: something that has moved out of its frame no longer belongs to it.
+    const frame = frames.get(element.frameId);
+    const centerX = x + finite(element.width) / 2;
+    const centerY = y + finite(element.height) / 2;
+    const left = frame && (centerX < frame.x || centerX > frame.x + frame.width || centerY < frame.y || centerY > frame.y + frame.height);
     return {
       ...element,
-      x: finite(element.x) + move.dx,
-      y: finite(element.y) + move.dy,
+      x,
+      y,
+      ...(left ? { frameId: null } : null),
       version: (Number(element.version) || 0) + 1,
       versionNonce: Math.floor(Math.random() * 2147483647),
       updated: now,
@@ -170,17 +227,28 @@ export function arrangeElements(elements, selectedIds, layout, gap = 24) {
 }
 
 
+const isNote = (element) => live(element) && !element.locked && (element.type === "stickynote" || element.customData?.isNote === true);
+const selectionOf = (api) => Object.entries(api.getAppState()?.selectedElementIds || {}).filter(([, selected]) => selected).map(([id]) => id);
+
+/** The notes to tidy up: the selected ones, or every note of the canvas when no note is selected. Pinned notes stay put. */
+export function notesToTidy(api) {
+  const notes = (api?.getSceneElements?.() || []).filter(isNote);
+  const selected = new Set(notes.length ? selectionOf(api) : []);
+  const chosen = notes.filter(({ id }) => selected.has(id));
+  return (chosen.length ? chosen : notes).map(({ id }) => id);
+}
+
 /**
  * Apply a layout using the current Excalidraw selection and scene at click time.
  * This intentionally avoids React selection props, which may be one render stale.
+ * `ids`: arrange these instead of the selection.
  */
-export function applyAlignmentToSelection(api, layout, updateOptions = {}) {
+export function applyAlignmentToSelection(api, layout, { ids, ...updateOptions } = {}) {
   if (!api?.getAppState || !api?.getSceneElements || !api?.updateScene) return false;
-  const selectedIds = Object.entries(api.getAppState()?.selectedElementIds || {})
-    .filter(([, selected]) => selected)
-    .map(([id]) => id);
+  const selectedIds = ids || selectionOf(api);
   if (selectedIds.length < 2) return false;
-  const scene = api.getSceneElements() || [];
+  // With the deleted ones: undo and collaboration still need them.
+  const scene = api.getSceneElementsIncludingDeleted?.() || api.getSceneElements() || [];
   const updatedElements = arrangeElements(scene, selectedIds, layout, 24);
   if (updatedElements === scene) return false;
   api.updateScene({ elements: updatedElements, commitToHistory: true, ...updateOptions });
