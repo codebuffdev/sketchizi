@@ -212,7 +212,7 @@ test("navigator is docked under the title bar and the framed view stays clear of
   const css = read("src/features/frames/frames.css");
   const nav = css.slice(css.indexOf("\n.sk-frame-nav {", css.indexOf("Floating navigator pill")));
   assert.match(nav.slice(0, nav.indexOf("}")), /top: calc\(var\(--wco-h, 48px\) \+ 12px\);/);
-  assert.match(read("src/features/frames/FrameNavigator.jsx"), /present \? \{ topInset: 0, bottomInset: 0 \} : getEditInsets\(/);
+  assert.match(read("src/features/frames/FrameNavigator.jsx"), /present \? presentViewport\(frame, size\) : getFrameViewport\([^;]*\.\.\.getEditInsets\(/);
 });
 
 test("present mode is a solid, grid-free slide stage that hides neighbours and frame chrome", () => {
@@ -225,7 +225,8 @@ test("present mode is a solid, grid-free slide stage that hides neighbours and f
   assert.match(stage, /clip: true/);                      // contents clipped to the frame
   assert.match(stage, /if \(presenting\) return null;/);  // grid + ring are unmounted
   const nav = read("src/features/frames/FrameNavigator.jsx");
-  assert.match(nav, /PRESENT_FIT_FACTOR/);
+  assert.match(nav, /present \? presentViewport\(frame, size\)/);
+  assert.match(read("src/features/frames/frameModel.js"), /presentViewport = [^;]*factor: PRESENT_FIT_FACTOR/);
   assert.match(nav, /createCameraController/);
   assert.doesNotMatch(nav, /scrollToContent/);            // eased in-house camera, not Excalidraw's
 });

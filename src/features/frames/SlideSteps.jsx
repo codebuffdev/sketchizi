@@ -6,6 +6,7 @@ import { PRESENT_FIT_FACTOR, PRESENT_MAX_ZOOM } from "./frameModel.js";
 import { hasSlideSteps, slideParts } from "./slideParts.js";
 
 const FADE_MS = 220;
+const MAX_PIXELS = 24e6; // of the sharper picture for a closer look
 const LIVE = new Set(["embeddable", "iframe"]); // a playing video or page is not part of a picture
 
 const onSlide = (api, frame) => withoutComments(elementsOnFrame(api.getSceneElements(), frame)).filter(({ id }) => id !== frame.id);
@@ -48,6 +49,7 @@ async function drawStep(api, frame, ids, { dark, background, scale }) {
  */
 export default function SlideSteps({ apiRef, frame, parts, shown, rect, isDarkTheme }) {
   const hostRef = useRef(null);
+  const closeRef = useRef(null);
   const drawnRef = useRef({ key: "", steps: new Map() });
   const [view, setView] = useState(() => [window.innerWidth, window.innerHeight]);
   const api = apiRef.current;
@@ -101,6 +103,22 @@ export default function SlideSteps({ apiRef, frame, parts, shown, rect, isDarkTh
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, shown, parts.length]);
 
+  // A closer look gets a sharper picture once the zoom rests; until then the one there is grows with the slide.
+  const closer = Math.round(((rect?.width || 0) / frame.width / (scale / (window.devicePixelRatio || 1))) * 10) / 10;
+  useEffect(() => { closeRef.current?.replaceChildren(); }, [key, shown]);
+  useEffect(() => {
+    if (closer <= 1.2) { closeRef.current?.replaceChildren(); return undefined; }
+    const sharper = scale * Math.min(closer, Math.sqrt(MAX_PIXELS / (frame.width * frame.height * scale * scale)));
+    if (sharper <= scale * 1.1) return undefined;
+    let stopped = false;
+    const timer = window.setTimeout(() => {
+      drawStep(api, frame, new Set(parts.slice(0, shown).flat()), { dark: isDarkTheme, background, scale: sharper })
+        .then((canvas) => { if (!stopped) closeRef.current?.replaceChildren(canvas); }, () => {});
+    }, 180);
+    return () => { stopped = true; window.clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, shown, closer]);
+
   if (live || !rect) return null;
-  return <div ref={hostRef} className="sk-slide-steps" data-testid="slide-steps" data-shown={shown} style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height, background: canvasColorForDisplay(background, isDarkTheme) }} />;
+  return <div className="sk-slide-steps" data-testid="slide-steps" data-shown={shown} style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height, background: canvasColorForDisplay(background, isDarkTheme) }}><div ref={hostRef} /><div ref={closeRef} /></div>;
 }

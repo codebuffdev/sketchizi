@@ -31,8 +31,10 @@ test("while presenting only slide keys act; the browser keeps its own", () => {
   assert.equal(act("PageUp"), "back");
   assert.equal(act("Escape"), "exit");
   assert.equal(act("l"), "laser");
+  assert.deepEqual(["p", "e", "z", "+", "-", "0"].map((key) => act(key)), ["pen", "erase", "zoom", "in", "out", "full"]);
+  assert.equal(act("z", { ctrlKey: true }), "undo"); // a line of the pen, never the drawing
   for (const key of ["r", "t", "n", "k", "Delete", "?", "/", "Tab"]) assert.equal(act(key), "", key);
-  for (const key of ["k", "z", "v", "a", "s"]) assert.equal(act(key, { ctrlKey: true }), "", `Ctrl+${key}`);
+  for (const key of ["k", "v", "a", "s"]) assert.equal(act(key, { ctrlKey: true }), "", `Ctrl+${key}`);
   assert.equal(act("r", { ctrlKey: true }), "browser");
   assert.equal(act("F11"), "browser");
   assert.equal(act("Tab", { altKey: true }), "browser");

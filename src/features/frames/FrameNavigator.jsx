@@ -8,8 +8,6 @@ import {
   getEditInsets,
   FRAME_GAP,
   PRESENT_CAMERA_DURATION_MS,
-  PRESENT_FIT_FACTOR,
-  PRESENT_MAX_ZOOM,
   formatFrameCounter,
   getBoardFrames,
   getFrameLabel,
@@ -20,6 +18,7 @@ import {
   numberNewFrames,
   planNewFramePlacement,
   planNextSlide,
+  presentViewport,
   reorderFrames,
   withFrameData,
 } from "./frameModel.js";
@@ -29,6 +28,10 @@ import { createCameraController } from "./frameCamera.js";
 import FrameJumpList from "./FrameJumpList.jsx";
 import FrameSlides from "./FrameSlides.jsx";
 import SlideSteps, { useSlideSteps } from "./SlideSteps.jsx";
+import SlideInk, { useSlideInk } from "./SlideInk.jsx";
+import useSlideZoom from "./useSlideZoom.js";
+import useSlidePointer from "./useSlidePointer.js";
+import { viewOfRect } from "./slideZoom.js";
 import FrameLaser from "./FrameLaser.jsx";
 import FrameStage from "./FrameStage.jsx";
 import { PRESENT_EVENT, SLIDES_EVENT, setPresentable } from "./presentEvent.js";
@@ -98,18 +101,17 @@ export default function FrameNavigator({ storyboard = true, apiRef, apiReady, ac
     if (!api || !frame) return;
     const state = api.getAppState();
     // Edit mode: fit into the real on-screen band between the toolbar and the contextual dock.
-    const insets = present ? { topInset: 0, bottomInset: 0 } : getEditInsets({
-      toolbarBottom: (storyboard ? rootRef.current : document.querySelector(".canvas-tab-item.is-active"))?.getBoundingClientRect().bottom,
-      windowHeight: window.innerHeight,
-      offsetTop: Number(state.offsetTop) || 0,
-      canvasHeight: state.height,
-    });
-    const viewport = getFrameViewport(frame, { width: state.width, height: state.height }, {
-      factor: present ? PRESENT_FIT_FACTOR : FRAME_FIT_FACTOR,
-      maxZoom: present ? PRESENT_MAX_ZOOM : 2,
+    const size = { width: state.width, height: state.height };
+    const viewport = present ? presentViewport(frame, size) : getFrameViewport(frame, size, {
+      factor: FRAME_FIT_FACTOR,
       neighbourGap: FRAME_GAP,
-      ...insets,
-      heightFactor: present ? PRESENT_FIT_FACTOR : FRAME_EDIT_HEIGHT_FACTOR,
+      heightFactor: FRAME_EDIT_HEIGHT_FACTOR,
+      ...getEditInsets({
+        toolbarBottom: (storyboard ? rootRef.current : document.querySelector(".canvas-tab-item.is-active"))?.getBoundingClientRect().bottom,
+        windowHeight: window.innerHeight,
+        offsetTop: Number(state.offsetTop) || 0,
+        canvasHeight: state.height,
+      }),
     });
     if (!viewport) return;
     lockRef.current = { id: frame.id, until: Infinity };
@@ -264,6 +266,12 @@ export default function FrameNavigator({ storyboard = true, apiRef, apiReady, ac
     }, 120);
   }, [apiRef, goToIndex, refreshBoard, storyboard]);
 
+  /** A closer look at the slide that is presented: it stays the current one wherever the camera is. */
+  const lookAt = useCallback((frame, rect, animate) => {
+    lockRef.current = { id: frame.id, until: Infinity };
+    cameraRef.current.flyTo(viewOfRect(frame, rect), { duration: animate ? 280 : 0, onDone: refreshBoard });
+  }, [refreshBoard]);
+
   const { frames, index } = board;
   const total = frames.length;
   const current = frames[index];
@@ -337,6 +345,7 @@ export default function FrameNavigator({ storyboard = true, apiRef, apiReady, ac
           name={current ? getFrameLabel(current, index) : ""}
           onStep={(delta) => step(delta, { present: true })}
           onGoTo={(i) => goToIndex(i, { present: true })}
+          onLookAt={lookAt}
           onExit={stopPresenting}
         />
       )}
@@ -348,17 +357,26 @@ export default function FrameNavigator({ storyboard = true, apiRef, apiReady, ac
  * Slide stage: a solid, grid-free surface where only the current frame is visible,
  * like a slide. Everything outside the frame is masked, so neighbours never show.
  */
-function FramePresenter({ apiRef, isDarkTheme, frame, index, total, name, onStep: changeSlide, onGoTo: goToSlide, onExit }) {
+function FramePresenter({ apiRef, isDarkTheme, frame, index, total, name, onStep: changeSlide, onGoTo: goToSlide, onLookAt, onExit }) {
   const [rect, setRect] = useState(null);
   const [idle, setIdle] = useState(false);
-  const [laser, setLaser] = useState(false);
-  const pressRef = useRef(null);
+  const [tool, setTool] = useState(""); // "", "laser" or "pen"
+  const laser = tool === "laser";
+  const pen = tool === "pen";
+  const toggleTool = (name) => setTool((now) => (now === name ? "" : name));
+  const ink = useSlideInk(frame, rect);
+  const { zoomed, act: zoom } = useSlideZoom({ apiRef, frame, show: (to, animate) => onLookAt(frame, to, animate) });
   const steps = useSlideSteps(apiRef, frame);
   // A key or click first goes through the parts of a slide that is shown step by step.
-  const onStep = (delta) => { if (!steps.advance(delta)) changeSlide(delta); };
-  const onGoTo = goToSlide;
+  // After a closer look it first shows the full slide again.
+  const onGoTo = (at) => { zoom.current.left(); goToSlide(at); };
+  const onStep = (delta) => {
+    if (zoom.current.zoomed()) { onGoTo(index); return; }
+    zoom.current.left();
+    if (!steps.advance(delta)) changeSlide(delta);
+  };
   const latest = useRef({ index, total, onStep, onGoTo, onExit });
-  latest.current = { index, total, onStep, onGoTo, onExit, restart: steps.restart };
+  latest.current = { index, total, onStep, onGoTo, onExit, restart: steps.restart, ink, toggleTool };
 
   // Hide every piece of editor chrome (CSS keys off this attribute).
   useEffect(() => {
@@ -406,8 +424,13 @@ function FramePresenter({ apiRef, isDarkTheme, frame, index, total, name, onStep
     else if (action === "first") goTo(0);
     else if (action === "last") goTo(count - 1);
     else if (action === "exit") exit();
-    else if (action === "laser") setLaser((on) => !on);
-  }), []);
+    else if (action === "laser" || action === "pen") latest.current.toggleTool(action);
+    else if (action === "erase") latest.current.ink.clear();
+    else if (action === "undo") latest.current.ink.undo();
+    else if (action === "zoom") zoom.current.toggle();
+    else if (action === "in" || action === "out") zoom.current.zoomBy(action === "in" ? 1.5 : 1 / 1.5, { animate: true });
+    else if (action === "full") zoom.current.zoomBy(0, { animate: true });
+  }), [zoom]);
 
   // Leaving browser fullscreen (Esc / F11) ends the presentation; resizing re-fits.
   useEffect(() => {
@@ -428,13 +451,7 @@ function FramePresenter({ apiRef, isDarkTheme, frame, index, total, name, onStep
     return () => { window.clearTimeout(timer); window.removeEventListener("pointermove", wake); };
   }, []);
 
-  const onShieldClick = (event) => {
-    // Drawing a line with the laser is pointing, not asking for the next slide.
-    const press = pressRef.current;
-    if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 8) return;
-    const bounds = event.currentTarget.getBoundingClientRect();
-    if (event.clientX - bounds.left < bounds.width / 3) onStep(-1); else onStep(1);
-  };
+  const shield = useSlidePointer({ pen, laser, ink, zoom, onStep });
 
   return (
     <div className={`sk-frame-presenter${idle ? " is-idle" : ""}`} role="dialog" aria-label="Presenting frames" data-testid="frame-presenter">
@@ -447,7 +464,8 @@ function FramePresenter({ apiRef, isDarkTheme, frame, index, total, name, onStep
           <div className="sk-frame-mask" style={{ right: 0, top: rect.top, height: rect.height, left: rect.left + rect.width }} />
         </>
       ) : <div className="sk-frame-mask" style={{ inset: 0 }} />}
-      <div className={`sk-frame-shield${laser ? " is-laser" : ""}`} onPointerDown={(event) => { pressRef.current = { x: event.clientX, y: event.clientY }; }} onClick={onShieldClick} onContextMenu={(event) => event.preventDefault()} />
+      {frame && <SlideInk frame={frame} rect={rect} strokes={ink.strokes} />}
+      <div className={`sk-frame-shield${tool ? ` is-${tool}` : zoomed ? " is-zoomed" : ""}`} {...shield} onContextMenu={(event) => event.preventDefault()} />
       {laser && <FrameLaser />}
       <div className="sk-frame-presenter-controls" role="toolbar" aria-label="Presenter controls">
         <button type="button" className="sk-frame-nav-btn" onClick={() => onStep(-1)} disabled={index <= 0 && steps.shown <= 1} aria-label="Previous frame"><Glyph><path d="m15 18-6-6 6-6" /></Glyph></button>
@@ -456,7 +474,10 @@ function FramePresenter({ apiRef, isDarkTheme, frame, index, total, name, onStep
         {steps.stepping && <span className="sk-frame-steps-count" title="Step of this slide">{steps.shown} of {steps.total}</span>}
         <button type="button" className="sk-frame-nav-btn" onClick={() => onStep(1)} disabled={index >= total - 1 && steps.shown >= steps.total} aria-label="Next frame"><Glyph><path d="m9 18 6-6-6-6" /></Glyph></button>
         <span className="sk-frame-nav-divider" aria-hidden="true" />
-        <button type="button" className="sk-frame-nav-btn is-laser" onClick={() => setLaser((on) => !on)} aria-pressed={laser} aria-label="Laser pointer" title="Laser pointer (L)"><Glyph><path d="m12 2 1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8Z" /><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7Z" /></Glyph></button>
+        <button type="button" className="sk-frame-nav-btn is-laser" onClick={() => toggleTool("laser")} aria-pressed={laser} aria-label="Laser pointer" title="Laser pointer (L)"><Glyph><path d="m12 2 1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8Z" /><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7Z" /></Glyph></button>
+        <button type="button" className="sk-frame-nav-btn is-pen" onClick={() => toggleTool("pen")} aria-pressed={pen} aria-label="Pen" title="Pen (P). Gone with the next slide"><Glyph><path d="M16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1 1-4Z" /><path d="m14 7 3 3" /></Glyph></button>
+        {ink.strokes.length > 0 && <button type="button" className="sk-frame-nav-btn" onClick={ink.clear} aria-label="Erase the pen" title="Erase the pen (E)"><Glyph><path d="m7 20-4-4a1.5 1.5 0 0 1 0-2L13 4a1.5 1.5 0 0 1 2 0l5 5a1.5 1.5 0 0 1 0 2l-9 9Z" /><path d="M20 20H7M8 9l7 7" /></Glyph></button>}
+        <button type="button" className="sk-frame-nav-btn is-zoom" onClick={() => zoom.current.toggle({ x: window.innerWidth / 2, y: window.innerHeight / 2 })} aria-pressed={zoomed} aria-label="Zoom" title="Zoom (scroll, or Z at the pointer)"><Glyph><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4M11 8.5v5M8.5 11h5" /></Glyph></button>
         <button type="button" className="sk-frame-nav-action" onClick={onExit} title="Exit presentation (Esc)"><Glyph size={14}><path d="M18 6 6 18M6 6l12 12" /></Glyph><span>Exit</span></button>
       </div>
     </div>

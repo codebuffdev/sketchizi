@@ -6,9 +6,10 @@ let handler = null;
 /** Shortcuts that stay the browser's while presenting: reload, close, new tab or window, copy, quit. */
 const BROWSER_KEYS = new Set(["r", "w", "t", "n", "c", "q", "tab"]);
 
-/** What a key does on a slide: "next", "back", "first", "last", "exit", "laser", "browser" (left alone) or "" (ignored). */
+/** What a key does on a slide: "next", "back", "first", "last", "exit", "laser", "pen", "erase", "undo", "zoom", "in", "out", "full", "browser" (left alone) or "" (ignored). */
 export function presenterAction({ key = "", ctrlKey, metaKey, altKey }) {
   if (/^F\d+$/.test(key)) return "browser";
+  if ((ctrlKey || metaKey) && key.toLowerCase() === "z") return "undo"; // of the pen
   if (ctrlKey || metaKey) return BROWSER_KEYS.has(key.toLowerCase()) ? "browser" : "";
   if (altKey) return "browser";
   switch (key) {
@@ -18,6 +19,12 @@ export function presenterAction({ key = "", ctrlKey, metaKey, altKey }) {
     case "End": return "last";
     case "Escape": return "exit";
     case "l": case "L": return "laser";
+    case "p": case "P": return "pen";
+    case "e": case "E": return "erase";
+    case "z": case "Z": return "zoom";
+    case "+": case "=": return "in";
+    case "-": return "out";
+    case "0": return "full";
     default: return "";
   }
 }
@@ -29,7 +36,7 @@ if (typeof window !== "undefined") {
     const action = presenterAction(event);
     if (action === "browser") return;
     event.preventDefault();
-    if (action && !(event.repeat && (action === "laser" || action === "exit"))) handler(action);
+    if (action && !(event.repeat && ["laser", "pen", "zoom", "exit"].includes(action))) handler(action);
   }, true);
 }
 

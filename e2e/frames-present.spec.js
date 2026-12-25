@@ -148,3 +148,49 @@ test("a slide is shown step by step, without changing the drawing", async ({ pag
   await page.keyboard.press("Escape");
   await expect(page.locator(".excalidraw__canvas.static")).toBeVisible();
 });
+
+test("the pen and a closer look stay out of the drawing, and the next key shows the full slide", async ({ page }) => {
+  await play(page).click();
+  await page.keyboard.press("Home");
+  await expect(counter(page)).toHaveText("01/02");
+  await page.waitForTimeout(900);
+  const mask = () => page.locator(".sk-frame-mask").nth(2).evaluate((side) => side.getBoundingClientRect().width); // beside the slide
+  const width = () => page.getByTestId("slide-ink").evaluate((ink) => ink.getBoundingClientRect().width);
+
+  await page.keyboard.press("p");
+  await page.mouse.move(500, 300);
+  await page.mouse.down();
+  await page.mouse.move(700, 380, { steps: 5 });
+  await page.mouse.up();
+  await page.mouse.click(300, 300);
+  await expect(page.locator("[data-testid=slide-ink] path")).toHaveCount(2);
+  await expect(counter(page)).toHaveText("01/02"); // a click draws, it does not go on
+  await page.keyboard.press("Control+z");
+  await expect(page.locator("[data-testid=slide-ink] path")).toHaveCount(1);
+  await page.keyboard.press("p");
+
+  const full = await width();
+  await page.mouse.move(600, 340);
+  await page.mouse.wheel(0, -400);
+  await expect.poll(width).toBeGreaterThan(full * 1.5);
+  await page.mouse.down(); // dragging moves it, and is no click
+  await page.mouse.move(760, 340, { steps: 5 });
+  await page.mouse.up();
+  await expect(counter(page)).toHaveText("01/02");
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(async () => Math.abs((await width()) - full)).toBeLessThan(2);
+  await expect(counter(page)).toHaveText("01/02");
+  await page.keyboard.press("z");
+  await expect.poll(width).toBeGreaterThan(full * 2);
+  await page.keyboard.press("z");
+  await expect.poll(async () => Math.abs((await width()) - full)).toBeLessThan(2);
+  expect(await mask()).toBeGreaterThan(0);
+
+  await page.keyboard.press("ArrowRight");
+  await expect(counter(page)).toHaveText("02/02");
+  await expect(page.getByTestId("slide-ink")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(600);
+  await openSlides(page);
+  await expect(names(page)).toHaveText(["Frame 1", "Frame 2"]); // Ctrl+Z took a line of the pen, not a frame
+});

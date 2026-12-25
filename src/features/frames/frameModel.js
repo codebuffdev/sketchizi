@@ -245,6 +245,11 @@ export function getFrameViewport(frame, size, { factor = FRAME_FIT_FACTOR, minZo
   };
 }
 
+/** The whole slide on the screen, as it is presented. */
+export const presentViewport = (frame, size) => getFrameViewport(frame, size, {
+  factor: PRESENT_FIT_FACTOR, maxZoom: PRESENT_MAX_ZOOM, neighbourGap: FRAME_GAP, heightFactor: PRESENT_FIT_FACTOR,
+});
+
 /** Scene point at the centre of the viewport. */
 export function getViewportCenter(view, size) {
   const zoom = Number(view?.zoom) || 1;
