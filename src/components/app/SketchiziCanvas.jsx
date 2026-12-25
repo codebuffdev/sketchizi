@@ -25,7 +25,7 @@ import CommentLayer from "./CommentLayer";
 import { RemoteCursors, RemoteSelections } from "./CollaborationPresence";
 import { getCanvasAppearanceBackground, getCanvasAppearanceRoughness, getCanvasAppearanceTheme } from "../../features/navigation/canvasAppearance.js";
 import { DEFAULT_FONT_FAMILY_ID, newTextFontFamilyId } from "../../features/canvas/fontFamilyDefaults.js";
-import { handleStickyNoteRapidFlow } from "../../features/canvas/stickyNoteFlow.js";
+import { handleStickyNoteRapidFlow, withoutNoteDates } from "../../features/canvas/stickyNoteFlow.js";
 import { attachNudgeHistory } from "../../features/canvas/nudgeHistory.js";
 import { applyMarkdownListEdit, getListPasteEdit, getListRenumberEdit, getMarkdownListEdit, getMarkdownHeadingInputEdit } from "../../features/canvas/markdownListShortcuts.js";
 import { getScrollBackPlacement } from "../../features/canvas/scrollBackPlacement.js";
@@ -1277,6 +1277,7 @@ export default function SketchiziCanvas({
         viewModeEnabled={viewModeEnabled || hudSuppressed}
         aiEnabled={true}
         onChange={handleSceneChange}
+        onDuplicate={withoutNoteDates}
         onScrollChange={handleViewportChange}
       />
       {!hudSuppressed && <ToolOptionsDock apiRef={apiRef} selectedElements={selectedElements} onClearSelection={onClearSelection} canvasRevision={dockRevisionRef.current} canEdit={canEdit && !viewModeEnabled} onToolStyleChange={onToolStyleChange} dockToolId={dockToolId} />}

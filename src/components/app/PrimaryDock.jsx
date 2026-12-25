@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { strokeWidthAppStatePatch } from "../../features/canvas/strokeWidthKey.js";
 import { focusVisibleCanvas } from "../../features/canvas/presetShapeInsertion.js";
 import { dockToolIdOf } from "../../features/canvas/presetShapes.js";
+import { isStickyNote } from "../../features/canvas/stickyNoteFlow.js";
 import { applyConnectorVariant, selectedConnectors } from "../../features/canvas/connectorVariant.js";
 import { DockIcon } from "./primaryDockIcons.jsx";
 import {
@@ -179,8 +180,9 @@ export default function PrimaryDock({
   const selected = hasLiveSelectionState
     ? liveSelectedElements
     : selectedElements.filter((element) => element && !element.isDeleted && !element.deleted);
-  const selectedType = selected.length > 0 && selected.every((element) => element.type === selected[0].type)
-    ? selected[0].type
+  const toolTypeOf = (element) => (isStickyNote(element) ? "stickynote" : element.type); // older notes are rectangles
+  const selectedType = selected.length > 0 && selected.every((element) => toolTypeOf(element) === toolTypeOf(selected[0]))
+    ? toolTypeOf(selected[0])
     : null;
   const selectedRounded = selectedType === "rectangle" && Boolean(selected[0]?.roundness);
 

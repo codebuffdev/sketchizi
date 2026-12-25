@@ -26,7 +26,7 @@ export const PRIMARY_BAR_ITEMS = Object.freeze([
 
 /** Excalidraw tool / element types that have style controls. */
 export const STYLE_CAPABLE_TYPES = Object.freeze([
-  "rectangle", "diamond", "ellipse", "line", "arrow", "freedraw", "text", "frame",
+  "rectangle", "diamond", "ellipse", "line", "arrow", "freedraw", "text", "frame", "stickynote",
 ]);
 /** Sketchizi custom tools that edit style (they drive freedraw / fill). */
 export const STYLE_CAPABLE_CUSTOM_TOOLS = Object.freeze(["bucketfill", "autoshape", "highlighter"]);

@@ -9,7 +9,7 @@ export const PORT_SNAP_PX = 14;
 export const ANGLE_SNAP_DEGREES = 3.5;
 export const ANGLE_SNAP_STEP_DEGREES = 15; // covers 15° / 30° / 45° / 60° / 75° / 90° ...
 export const MIDPOINT_MIN_SEGMENT_PX = 28;
-export const PORT_SHAPE_TYPES = new Set(["rectangle", "diamond", "ellipse"]);
+export const PORT_SHAPE_TYPES = new Set(["rectangle", "stickynote", "diamond", "ellipse"]);
 export const ROUTING_MODES = ["polyline", "curve", "elbow"];
 
 const DEG = 180 / Math.PI;

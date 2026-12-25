@@ -33,14 +33,17 @@ export function getBoundTextElement(container, elementsById) {
   return null;
 }
 
+/** Notes drawn before they became Excalidraw's own kind are rectangles. Their text wraps; it must not stretch the paper. */
+const fits = (element) => FIT_SHAPE_TYPES.has(element.type) && element.customData?.isNote !== true;
+
 /** Container id for a selected / edited element, or null when it has none. */
 export function getContainerIdOf(element, elementsById) {
   if (!element || element.isDeleted) return null;
   if (element.type === "text") {
     const container = element.containerId ? elementsById.get(element.containerId) : null;
-    return container && FIT_SHAPE_TYPES.has(container.type) ? container.id : null;
+    return container && fits(container) ? container.id : null;
   }
-  if (!FIT_SHAPE_TYPES.has(element.type)) return null;
+  if (!fits(element)) return null;
   return getBoundTextElement(element, elementsById) ? element.id : null;
 }
 
@@ -123,7 +126,7 @@ export function planContainerExpansion({ elements, containerIds, measure, liveTe
 
   for (const id of containerIds) {
     const container = byId.get(id);
-    if (!container || container.locked || !FIT_SHAPE_TYPES.has(container.type)) continue;
+    if (!container || container.locked || !fits(container)) continue;
     const textElement = getBoundTextElement(container, byId);
     if (!textElement) continue;
 

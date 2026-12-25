@@ -1997,7 +1997,7 @@ function App() {
     // shortcuts at the window capture phase while the welcome UI is active,
     // without interfering with typing or Tab navigation inside the UI.
     const toolShortcuts = new Set([
-      "r", "v", "p", "o", "d", "t", "a", "l", "h", "i", "f", "e", "k",
+      "r", "v", "p", "o", "d", "t", "a", "l", "h", "i", "f", "e", "k", "n",
       "1", "2", "3", "4", "5", "6", "7", "8", "9",
     ]);
     const getWelcomeSurface = () => document.querySelector(".startup-canvas-chooser, .design-studio-screen");

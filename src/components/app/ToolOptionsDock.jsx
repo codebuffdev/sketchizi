@@ -5,7 +5,7 @@ import usePresence from "../../features/hud/usePresence.js";
 import { CaptureUpdateAction, FONT_FAMILY } from "@excalidraw/excalidraw";
 import { strokeWidthAppStatePatch } from "../../features/canvas/strokeWidthKey.js";
 import { freeDrawDisplayWidth } from "../../features/canvas/freeDrawStrokeWidth.js";
-import { PRESET_SHAPE_TYPE, styleElementType, styleToolTypeOf } from "../../features/canvas/presetShapes.js";
+import { NOTE_COLORS, PRESET_SHAPE_TYPE, styleElementType, styleToolTypeOf } from "../../features/canvas/presetShapes.js";
 import { normalizeToolKey } from "../../features/canvas/toolStylePresets.js";
 import { TEXT_FORMAT_DEFAULTS, applyTextFormat, applyTextWrap, canChangeTextWrap, normalizeTextAlign, textWrapModeOf } from "../../features/canvas/textFormatting.js";
 import { convertTextToMarkdownBox } from "../../features/canvas/markdownBox/markdownBoxScene.js";
@@ -300,7 +300,8 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     previousToolRef.current = tool;
     closePanel();
   }, [tool, closePanel]);
-  const type = selectionType || tool;
+  const isNote = selected.length > 0 && selected.every(isNoteLikeElement);
+  const type = isNote ? "stickynote" : selectionType || tool;
   const isShape = ["rectangle", "diamond", "ellipse", PRESET_SHAPE_TYPE].includes(type);
   const isLine = ["line", "arrow"].includes(type);
   const isDraw = ["freedraw", "draw"].includes(type);
@@ -309,7 +310,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const isHighlighter = ["highlighter", "area-mask", "areamask"].includes(type);
   const isLaser = ["laser", "ephemeral", "ephemeral-stroke"].includes(type);
   const isAutoShape = type === "draw-to-shape";
-  const supported = isShape || isLine || isDraw || isText || isFill || isAutoShape || isLaser;
+  const supported = isShape || isLine || isDraw || isText || isFill || isAutoShape || isLaser || isNote;
   const isSelection = selected.length > 0 || Boolean(isText && editingTextElement?.id);
   // `supported` is a drawing-tool list and excludes "image", which used to hide the whole dock for a
   // lone icon. See deriveIconDockState for the icon-aware visibility rules.
@@ -646,9 +647,9 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const closeIconPanel = () => { lockIcon(); };
 
   const title = useMemo(() => {
-    if (isSelection) return selected.length > 1 ? `${selected.length} selected` : (iconOnlySelection ? "Icon" : (first?.type || "Object"));
+    if (isSelection) return selected.length > 1 ? `${selected.length} selected` : (iconOnlySelection ? "Icon" : isNote ? "Sticky note" : (first?.type || "Object"));
     return ({ rectangle: "Rectangle", diamond: "Diamond", ellipse: "Ellipse", line: "Line", arrow: "Arrow", freedraw: "Pen", text: "Text", "bucket-fill": "Bucket fill", "draw-to-shape": "Draw to shape", [PRESET_SHAPE_TYPE]: "Shape" })[tool] || "";
-  }, [isSelection, selected.length, first?.type, tool, iconOnlySelection]);
+  }, [isSelection, selected.length, first?.type, tool, iconOnlySelection, isNote]);
 
   // On-canvas Icon Appearance UI for a lone Essential icon: the floating inspector (open while the icon is
   // unlocked) and the icon-only top-right Pencil (shown while it is closed). The bottom dock is hidden for
@@ -677,35 +678,41 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const isBucket = isFill && !isHighlighter;
   const showCorners = type === "rectangle" || type === "diamond";
   const showStrokeStyle = isShape || isLine;
-  const showStrokeWidth = !isText && !isLaser && !isBucket;
+  const showStrokeWidth = !isText && !isLaser && !isBucket && !isNote;
   const activeRoundness = isSelection ? Boolean(first?.roundness) : appState.currentItemRoundness === "round";
   const hasLayerTarget = Boolean(selected.length || editingTextElement?.id || Object.values(appState.selectedElementIds || {}).some(Boolean));
   const opacityValue = Math.round(Math.max(0, Math.min(100, Number.isFinite(opacity) ? opacity : 100)));
 
   /* ---------------------------------------------------------------- color */
-  const filling = isBucket || (isShape && shapeColorTarget === "fill");
+  const filling = isBucket || isNote || (isShape && shapeColorTarget === "fill");
   const targetColor = filling ? fillColor : strokeColor;
-  const setTargetColor = (color) => update(filling ? { backgroundColor: color } : { strokeColor: color });
-  const kindOfColor = filling ? "fill" : "stroke";
+  const setTargetColor = (color) => {
+    update(filling ? { backgroundColor: color } : { strokeColor: color });
+    if (isNote) apiRef.current?.updateScene({ appState: { currentItemStickynoteBackgroundColor: color }, captureUpdate: CaptureUpdateAction.NEVER }); // for the next note
+  };
+  const swatches = isNote ? NOTE_COLORS : COLORS.map((color, index) => [color, COLOR_NAMES[index]]);
+  const presetColors = swatches.map(([color]) => color);
+  const onCanvas = (color) => (filling && !isNote ? color : displayColorForTheme(color, appState.theme)); // as it looks in this theme
+  const kindOfColor = isNote ? "note" : filling ? "fill" : "stroke";
   const colorControls = (
     <>
       {isShape && <Choices label="Color applies to" value={shapeColorTarget} onChange={setShapeColorTarget} options={[{ value: "stroke", label: "Stroke" }, { value: "fill", label: "Fill" }]} />}
-      <div className="sk-opt-swatches" role="group" aria-label={filling ? "Fill color" : "Stroke color"}>
-        {filling && !isBucket && (
+      <div className="sk-opt-swatches" role="group" aria-label={isNote ? "Note color" : filling ? "Fill color" : "Stroke color"}>
+        {filling && !isBucket && !isNote && (
           <button type="button" className={`sk-opt-swatch${fillColor === "transparent" ? " is-active" : ""}`} aria-label="No fill" title="No fill" aria-pressed={fillColor === "transparent"} onClick={() => setTargetColor("transparent")}>
             <span className="sk-opt-dot is-none" aria-hidden="true" />
           </button>
         )}
-        {COLORS.map((color, index) => {
-          const name = `${COLOR_NAMES[index]} ${kindOfColor}`;
+        {swatches.map(([color, colorName]) => {
+          const name = `${colorName} ${kindOfColor}`;
           return (
             <button key={color} type="button" className={`sk-opt-swatch${targetColor === color ? " is-active" : ""}`} aria-pressed={targetColor === color} aria-label={name} title={name} onMouseDown={keepFocus} onClick={() => setTargetColor(color)}>
-              <ColorDot color={filling ? color : displayColorForTheme(color, appState.theme)} />
+              <ColorDot color={onCanvas(color)} />
             </button>
           );
         })}
-        <RecentCustomSwatches colors={recentCustomColors} presets={COLORS} kind={kindOfColor} activeColor={targetColor} theme={appState.theme} onPick={setTargetColor} />
-        <ColorPicker label={`Custom ${kindOfColor} color`} value={targetColor} onChange={setTargetColor} {...colorPickerProps} />
+        <RecentCustomSwatches colors={recentCustomColors} presets={presetColors} kind={kindOfColor} activeColor={targetColor} theme={appState.theme} onPick={setTargetColor} />
+        <ColorPicker label={`Custom ${kindOfColor} color`} value={targetColor} onChange={setTargetColor} {...colorPickerProps} presets={presetColors} />
       </div>
     </>
   );
@@ -845,7 +852,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
         {compact ? <>
           {kindButton}
           {!iconOnlySelection && <PanelButton label="Color" open={openId === "color"} stacked onClick={() => togglePanel("color")}>
-            {targetColor === "transparent" ? <span className="sk-opt-dot is-none" aria-hidden="true" /> : <ColorDot color={filling ? targetColor : displayColorForTheme(targetColor, appState.theme)} />}
+            {targetColor === "transparent" ? <span className="sk-opt-dot is-none" aria-hidden="true" /> : <ColorDot color={onCanvas(targetColor)} />}
           </PanelButton>}
           {!iconOnlySelection && showStrokeWidth && <PanelButton label="Width" name={`Width: ${strokeWidth}px`} open={openId === "width"} stacked onClick={() => togglePanel("width")}><LineSample width={strokeWidth} length={30} /></PanelButton>}
           {!iconOnlySelection && showStrokeStyle && <PanelButton label="Style" name={`Line style: ${strokeStyle}`} open={openId === "style"} stacked onClick={() => togglePanel("style")}><LineSample dash={strokeStyle} length={30} /></PanelButton>}

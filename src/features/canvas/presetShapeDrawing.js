@@ -1,10 +1,11 @@
 import { resolveFreeDrawPreviewColor } from "./freeDrawEngine.js";
 import { insertPresetShape, presetStyle } from "./presetShapeInsertion.js";
+import { startTypingInNote } from "./stickyNoteFlow.js";
 import { buildPresetSkeleton, presetDefaultSize, presetDragBox, presetKindOfTool, rigidShapeKind } from "./presetShapes.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const CLICK_PX = 5; // a press that moves less than this is a click, not a drag
-const MIN_NOTE_SIDE = 40;
+const MIN_NOTE_SIDE = 75; // Excalidraw makes a smaller one this big anyway
 const DOUBLE_TAP_MS = 320;
 const DASH = { dashed: (width) => `${8 + width} ${8 + width}`, dotted: (width) => `${1.5 + width} ${6 + width}` };
 
@@ -31,6 +32,7 @@ function outlineNode(element) {
   if (element.type === "rectangle") {
     return svgNode("rect", { x: element.x, y: element.y, width: element.width, height: element.height, rx: Math.min(32, Math.min(element.width, element.height) / 4) });
   }
+  if (element.type === "stickynote") return svgNode("rect", { x: element.x, y: element.y, width: element.width, height: element.height, rx: 6 });
   const points = element.points.map(([x, y]) => [element.x + x, element.y + y]);
   return svgNode("path", { d: `M${points.join(" L")} Z` });
 }
@@ -132,7 +134,10 @@ export function attachPresetShapeDrawing(root, apiRef) {
       if (!box) box = { x: start.x - size.width / 2, y: start.y - size.height / 2, ...size };
       box = { ...box, width: Math.max(MIN_NOTE_SIDE, box.width), height: Math.max(MIN_NOTE_SIDE, box.height) };
     }
-    if (box) insertPresetShape(apiRef.current, kind, { ...box, width: Math.max(1, box.width), height: Math.max(1, box.height) }, start);
+    if (!box) return;
+    const keepTool = Boolean(apiRef.current.getAppState().activeTool?.locked);
+    const [added] = insertPresetShape(apiRef.current, kind, { ...box, width: Math.max(1, box.width), height: Math.max(1, box.height) }, start);
+    if (kind === "sticky-note" && !keepTool) startTypingInNote(apiRef.current, added?.id);
   };
 
   const onCancel = (event) => { if (session && (!event.pointerId || event.pointerId === session.pointerId)) end(); };

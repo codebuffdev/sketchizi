@@ -54,7 +54,7 @@ export function isConnectableShape(element) {
   const t = element.type;
   // Free text is a first-class target (its real width / height / angle are the geometry). Text that lives
   // inside a container (`containerId`) is part of that container and binds through it, like Excalidraw does.
-  const ok = t === "rectangle" || t === "diamond" || t === "ellipse" || FRAME_TYPES.has(t)
+  const ok = t === "rectangle" || t === "stickynote" || t === "diamond" || t === "ellipse" || FRAME_TYPES.has(t)
     || (t === "text" && !element.containerId)
     || (t === "image" && Boolean(element.customData?.[CODE_BLOCK_KEY]));
   return ok && Boolean(normalizeBounds(element));
@@ -63,6 +63,7 @@ export function isConnectableShape(element) {
 /** Excalidraw corner radius: proportional 25 %, adaptive 25 % capped at 32. */
 function cornerRadius(element, bounds) {
   if (FRAME_TYPES.has(element.type)) return Math.min(8, bounds.width / 2, bounds.height / 2);
+  if (element.type === "stickynote" && element.roundness) return Math.min(16, Math.min(bounds.width, bounds.height) * 0.04);
   if (element.type !== "rectangle" || !element.roundness) return 0;
   const m = Math.min(bounds.width, bounds.height);
   const type = element.roundness.type;

@@ -52,7 +52,7 @@ export function buildDiagramModel({ graph, elements } = {}) {
 
   for (const el of live) {
     if (sdIds.has(el.id) || sdEdgeIds.has(el.id)) continue;
-    if (["rectangle", "ellipse", "diamond"].includes(el.type)) {
+    if (["rectangle", "stickynote", "ellipse", "diamond"].includes(el.type)) {
       push({ id: el.id, label: boundText.get(el.id) || "", kind: el.type, detail: "" });
     } else if (el.type === "text" && !el.containerId) {
       const text = clean(el.text);

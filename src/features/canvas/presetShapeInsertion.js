@@ -1,12 +1,13 @@
 import { CaptureUpdateAction, restoreElements } from "@excalidraw/excalidraw";
 import { convertToExcalidrawElements } from "./convertElements.js";
 import { buildPresetSkeleton } from "./presetShapes.js";
+import { withoutNoteDates } from "./stickyNoteFlow.js";
 
 const newGroupId = () => `grp-${globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`}`;
 
-/** The dock's look for the next shape. A sticky note keeps its own colors. */
+/** The dock's look for the next shape. A sticky note has its own: the paper color that was chosen last. */
 export function presetStyle(kind, appState = {}) {
-  if (kind === "sticky-note") return {};
+  if (kind === "sticky-note") return appState.currentItemStickynoteBackgroundColor ? { backgroundColor: appState.currentItemStickynoteBackgroundColor } : {};
   const number = (value, fallback) => (Number.isFinite(Number(value ?? NaN)) ? Number(value) : fallback);
   return {
     strokeColor: appState.currentItemStrokeColor || "#1e1e1e",
@@ -44,7 +45,7 @@ export function insertElements(api, skeleton, { start, keepTool = false }) {
   const groupId = skeleton.length > 1 ? newGroupId() : null;
   const converted = convertToExcalidrawElements(skeleton)
     .map((element) => ({ ...element, ...(groupId ? { groupIds: [groupId] } : {}), frameId: frame?.id ?? null }));
-  const inserted = restoreElements(converted, null, { deleteInvisibleElements: true });
+  const inserted = withoutNoteDates(restoreElements(converted, null, { deleteInvisibleElements: true }));
   if (!inserted.length) return [];
 
   const selectable = inserted.filter((element) => element.type !== "text" || !element.containerId);

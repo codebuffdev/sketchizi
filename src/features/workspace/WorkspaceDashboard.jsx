@@ -37,7 +37,7 @@ const DiagramThumbnail = ({ diagram }) => {
     const stroke = element.strokeColor || "#94a3b8";
     const fill = element.backgroundColor && element.backgroundColor !== "transparent" ? element.backgroundColor : "none";
     const common = { key: element.id || `${element.type}-${x}-${y}`, stroke, strokeWidth: Math.max(1, Number(element.strokeWidth) || 1.5), fill, opacity: element.opacity == null ? 1 : element.opacity / 100, vectorEffect: "non-scaling-stroke" };
-    if (["rectangle", "image", "embeddable", "frame"].includes(element.type)) return <rect {...common} x={x} y={y} width={width} height={height} rx={element.roundness ? 4 : 0} />;
+    if (["rectangle", "stickynote", "image", "embeddable", "frame"].includes(element.type)) return <rect {...common} x={x} y={y} width={width} height={height} rx={element.roundness ? 4 : 0} />;
     if (element.type === "ellipse") return <ellipse {...common} cx={x + width / 2} cy={y + height / 2} rx={width / 2} ry={height / 2} />;
     if (element.type === "diamond") return <polygon {...common} points={`${x + width / 2},${y} ${x + width},${y + height / 2} ${x + width / 2},${y + height} ${x},${y + height / 2}`} />;
     if (["line", "arrow", "freedraw"].includes(element.type) && Array.isArray(element.points) && element.points.length) {

@@ -234,7 +234,7 @@ export const PLACEMENT_TOOLS = new Set(["text", "line", "arrow", "rectangle", "d
 export const PLACEMENT_SNAP_TOOLS = new Set(["text", "line", "arrow"]);
 /** Tools that also get horizontal (Y) guides. */
 const PLACEMENT_Y_TOOLS = new Set(["line", "arrow"]);
-const PLACEMENT_REFERENCE_TYPES = new Set(["text", "line", "arrow", "rectangle", "diamond", "ellipse"]);
+const PLACEMENT_REFERENCE_TYPES = new Set(["text", "line", "arrow", "rectangle", "stickynote", "diamond", "ellipse"]);
 const MAX_VERTEX_REFERENCES = 32;
 
 const EMPTY_PLACEMENT = Object.freeze({ active: false, snappedX: null, snappedY: null, x: null, y: null });

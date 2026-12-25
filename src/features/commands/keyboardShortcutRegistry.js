@@ -48,6 +48,8 @@ const PRIMARY = [
   def("primary", "arrow", "connectors", "A"),
   def("primary", "pen", "freehand", "P"),
   def("primary", "text", "text", "T"),
+  // Also keeps Excalidraw's own N from arming its note tool, which the dock does not know.
+  def("primary", "sticky-note", "blocks", "N"),
   def("primary", "image", "media", "I"),
   def("primary", "eraser", "eraser", "E"),
   // C belongs to Code Block today (no "Smart Flow Connector" tool exists in the dock).

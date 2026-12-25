@@ -14,11 +14,12 @@ import { stampKindOfTool } from "./stamps.js";
 
 export const PRESET_DEFAULT_SIZE = Object.freeze({ width: 160, height: 140 });
 
-const NOTE_SIZE = Object.freeze({ width: 180, height: 140 });
+const NOTE_SIZE = Object.freeze({ width: 200, height: 200 });
 export const presetDefaultSize = (kind) => (kind === "sticky-note" ? NOTE_SIZE : PRESET_DEFAULT_SIZE);
 
 const INK = "#1e1e1e";
-const NOTE_FILL = "#fff3a3";
+/** Paper colors of a sticky note. The first one is what a new canvas starts with. */
+export const NOTE_COLORS = Object.freeze([["#ffdf6b", "Yellow"], ["#fcc2d7", "Pink"], ["#b2f2bb", "Green"], ["#a5d8ff", "Blue"], ["#ffd8a8", "Orange"], ["#d0bfff", "Purple"]]);
 
 const lineBase = (x, y, points, extra = {}) => ({
   type: "line",
@@ -170,11 +171,11 @@ export function buildPresetSkeleton(kind, { cx = 0, cy = 0, width = presetDefaul
     }
     case "sticky-note":
       return [{
-        type: "rectangle", x: left, y: top, width, height,
-        strokeColor: "#b08900", backgroundColor: NOTE_FILL, fillStyle: "solid", strokeWidth: 1, roughness: 0, opacity: 100,
+        // Excalidraw's own note: its text wraps and shrinks to fit, and the paper grows when that is not enough.
+        type: "stickynote", x: left, y: top, width, height,
+        strokeColor: INK, backgroundColor: NOTE_COLORS[0][0], strokeWidth: 1, roughness: 0, opacity: 100,
         roundness: { type: 3 },
         customData: { isNote: true },
-        label: { text: "Note", fontSize: 20, strokeColor: INK },
       }];
     default:
       return [];

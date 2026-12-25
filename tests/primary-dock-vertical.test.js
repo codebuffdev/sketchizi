@@ -71,13 +71,14 @@ test("closed preset polygons repeat their first point and use the specified vert
   assert.deepEqual(cyl[1].points[0], [0, 0]);
   assert.deepEqual(cyl[1].points.at(-1), [0, 0], "the drum is closed, so a fill covers it");
   assert.equal(cyl[1].roundness, undefined, "straight sides");
-  for (const kind of PRESET_KINDS) for (const el of buildPresetSkeleton(kind)) assert.ok(["line", "ellipse", "rectangle"].includes(el.type));
+  for (const kind of PRESET_KINDS) for (const el of buildPresetSkeleton(kind)) assert.ok(["line", "ellipse", kind === "sticky-note" ? "stickynote" : "rectangle"].includes(el.type));
 });
 
 test("sticky note is a note per the repo's isNote convention", () => {
   const [note] = buildPresetSkeleton("sticky-note", { cx: 10, cy: 10 });
   assert.equal(note.customData.isNote, true);
-  assert.equal(note.type, "rectangle");
+  assert.equal(note.type, "stickynote");
+  assert.equal(note.label, undefined, "it starts empty, ready for typing");
 });
 
 test("connector and rectangle variants round-trip through the tool-preset store into currentItem* state", () => {

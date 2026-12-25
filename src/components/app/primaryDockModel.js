@@ -86,7 +86,7 @@ export const DOCK_SLOTS = Object.freeze([
   { id: "blocks", label: "Blocks", section: "B", tools: [
     // Click-to-place live-preview Markdown + Mermaid text box (see features/canvas/markdownBox).
     { id: "markdown-box", label: "Markdown Text Box", short: "Markdown box", kind: "custom", tool: "markdownbox" },
-    { id: "sticky-note", label: "Sticky Note", kind: "preset", preset: "sticky-note" },
+    { id: "sticky-note", label: "Sticky Note", kind: "preset", preset: "sticky-note", keyHint: "N" },
     // Click-to-place syntax-highlighted code card (see features/canvas/codeBlock).
     { id: "code-block", label: "Code Block", kind: "custom", tool: "codeblock", keyHint: "C" },
     // Click-to-place table (see features/canvas/table).
@@ -156,6 +156,7 @@ export function resolveActiveChild({ activeToolType, customTool, selectedType, s
   if (armedStamp) return findChild(`stamp-${armedStamp}`);
   const armedPreset = presetKindOfTool(activeToolType);
   if (armedPreset) return ALL_CHILDREN.find((child) => child.preset === armedPreset) || null;
+  if (activeToolType === "stickynote" || (selectedType === "stickynote" && (!activeToolType || activeToolType === "selection"))) return findChild("sticky-note");
   const type = activeToolType && activeToolType !== "selection"
     ? activeToolType
     : (ELEMENT_TYPE_TO_TOOL[selectedType] || activeToolType || "selection");
