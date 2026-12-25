@@ -651,7 +651,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
       {/* With frames on the canvas the tab's icon is the play button, in the same place, so the tab keeps its size. */}
       {activeId === tab.id && canPresent && !tab.isTodoTab && (
         <button type="button" className={`canvas-tab-play canvas-tab-icon--${tab.type || "canvas"}`} aria-label="Present" title="Present the frames (Esc to exit)" onClick={(event) => { event.stopPropagation(); setOverflowOpen(false); setActiveMenuOpen(false); startPresenting(); }} disabled={disabled}>
-          <svg viewBox="1.5 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7.5 5.2v13.6c0 1 1.1 1.6 1.95 1.1l10.9-6.8c.8-.5.8-1.7 0-2.2L9.45 4.1c-.85-.5-1.95.1-1.95 1.1z" /></svg>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 3.5h18M4.5 3.5v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-11M12 16.5v2M8 21.5l4-3 4 3" /><path d="M10.3 7.3v5.4l4.4-2.7z" fill="currentColor" stroke="none" /></svg>
         </button>
       )}
       {/* The tab options dropdown. With a mouse it shares one slot with the status dot: the dot at rest, the chevron on hover or focus. */}
