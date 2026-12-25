@@ -10,12 +10,15 @@ import {
 } from "../../persistence";
 import { logger } from "../../logging/logger";
 import { serializeDrawing } from "../../fileSystem.js";
+import { withTabModeExtension } from "../workspace/cloudTabMode.js";
+import { isContentTab } from "../workspace/tabContent.js";
+import { flushOpenEditors } from "../../hooks/useFlushOnLeave.js";
 import { downloadFilename } from "../workspace/diagramSize.js";
 import { resolveLiveSketchSnapshot } from "./resolveLiveSketchSnapshot.js";
 
 export const LOCAL_AUTOSAVE_INTERVAL_MS = 10_000;
 
-export function useSketchPersistence({ apiRef, documentMetadataRef, commitCanvasTabs }) {
+export function useSketchPersistence({ apiRef, documentMetadataRef, commitCanvasTabs, getActiveTab }) {
   const [savedSketch, setSavedSketch] = useState(null);
   const [sketchReady, setSketchReady] = useState(false);
   const [storageError, setStorageError] = useState(null);
@@ -180,9 +183,12 @@ export function useSketchPersistence({ apiRef, documentMetadataRef, commitCanvas
   const downloadRecoveryBackup = useCallback(() => {
     const api = apiRef.current;
     if (!api) return;
+    flushOpenEditors();
     const metadata = documentMetadataRef?.current || {};
-    const extensions = metadata.extensions || {};
-    const format = metadata.format === "sketchizi" ? "sketchizi" : "excalidraw";
+    const tab = getActiveTab?.() || null;
+    const extensions = withTabModeExtension(metadata.extensions || {}, tab);
+    // Only Sketchizi's own format has room for a tab that is not a drawing.
+    const format = metadata.format === "sketchizi" || isContentTab(tab) ? "sketchizi" : "excalidraw";
     const text = serializeDrawing({
       format,
       metadata: metadata.metadata || {},
@@ -200,18 +206,19 @@ export function useSketchPersistence({ apiRef, documentMetadataRef, commitCanvas
     anchor.click();
     anchor.remove();
     URL.revokeObjectURL(url);
-  }, [apiRef, documentMetadataRef]);
+  }, [apiRef, documentMetadataRef, getActiveTab]);
 
   // One-click download of the active chapter as `<slugified-name>.sketchizi.json` (same scene payload as the
   // recovery backup, so it re-opens with Sketchizi metadata/extensions intact).
   const downloadCanvasFile = useCallback((name) => {
     const api = apiRef.current;
     if (!api) return false;
+    flushOpenEditors();
     const metadata = documentMetadataRef?.current || {};
     const text = serializeDrawing({
       format: "sketchizi",
       metadata: metadata.metadata || {},
-      extensions: metadata.extensions || {},
+      extensions: withTabModeExtension(metadata.extensions || {}, getActiveTab?.() || null),
       elements: api.getSceneElementsIncludingDeleted?.() || api.getSceneElements(),
       appState: api.getAppState(),
       files: api.getFiles?.() || {},
@@ -227,7 +234,7 @@ export function useSketchPersistence({ apiRef, documentMetadataRef, commitCanvas
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 0);
     return true;
-  }, [apiRef, documentMetadataRef]);
+  }, [apiRef, documentMetadataRef, getActiveTab]);
 
   return {
     savedSketch,

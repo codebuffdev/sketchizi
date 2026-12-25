@@ -6,6 +6,8 @@
  * to regression-test without mounting Excalidraw.
  */
 
+import { describeContent, hasOwnContent } from "./tabContent.js";
+
 export const MAX_CLOSED_TABS = 15;
 
 function isLiveElement(element) {
@@ -28,10 +30,10 @@ export function isTabBackedByFileOrCloud(snapshot) {
   return cloud || Boolean(snapshot.file);
 }
 
-/** Build a persistable closed-tab record. Returns null for empty canvases. */
+/** Build a persistable closed-tab record. Returns null for tabs without content. */
 export function buildClosedTabRecord(tab, snapshot, now = Date.now()) {
-  const source = snapshot || tab?.snapshot;
-  if (!tab || !snapshotHasContent(source)) return null;
+  const source = snapshot || tab?.snapshot || {};
+  if (!tab || !(snapshotHasContent(source) || hasOwnContent(tab))) return null;
   const { snapshot: _ignored, dirty: _dirty, active: _active, todoTabActive: _todoActive, ...shell } = tab;
   return {
     closedId: `closed-${now}-${String(tab.id || "tab").replace(/[^\w-]/g, "")}`,
@@ -40,7 +42,7 @@ export function buildClosedTabRecord(tab, snapshot, now = Date.now()) {
     name: tab.name || "Untitled canvas",
     tab: { ...shell, todoTabOpen: false },
     snapshot: {
-      elements: source.elements,
+      elements: Array.isArray(source?.elements) ? source.elements : [],
       appState: source.appState || {},
       files: source.files || {},
       metadata: source.metadata || {},
@@ -128,6 +130,12 @@ export function restoreClosedTab(record, existingIds = [], now = Date.now()) {
 
 export function countLiveElements(record) {
   return (record?.snapshot?.elements || []).filter(isLiveElement).length;
+}
+
+/** What is in it: "3 elements", or "9 machines" for a tab that is no drawing. */
+export function describeClosedContent(record) {
+  const count = countLiveElements(record);
+  return describeContent(record?.tab) || `${count} ${count === 1 ? "element" : "elements"}`;
 }
 
 /** Short relative label, e.g. "Closed 5 min ago". */

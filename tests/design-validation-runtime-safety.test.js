@@ -20,7 +20,7 @@ test("canvas persistence callbacks keep stable identities and declare dependenci
   assert.match(persistenceSource, /\}, \[apiRef, documentMetadataRef, persistSketchNow, sketchReady\]\);\s*\n\s*const resetLocalSketch = useCallback/);
   assert.match(persistenceSource, /\}, \[\]\);\s*\n\s*const retryLocalSave = useCallback/);
   assert.match(persistenceSource, /\}, \[apiRef, documentMetadataRef, persistSketchNow\]\);\s*\n\s*const downloadRecoveryBackup = useCallback/);
-  assert.match(persistenceSource, /\}, \[apiRef, documentMetadataRef\]\);/);
+  assert.match(persistenceSource, /\}, \[apiRef, documentMetadataRef, getActiveTab\]\);/);
 });
 
 test("design profile normalization remains defensive for unknown metadata", () => {

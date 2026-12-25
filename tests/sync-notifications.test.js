@@ -225,13 +225,13 @@ test("runtime: failures are recorded against the queued entry, acks signal 'save
 
   assert.equal(events.length, 0, "no 'saved' signal before the server confirmed anything");
   const fresh = await layer.recordPendingSave({ diagramId: "d1", projectId: "p", name: "Session 1", format: "excalidraw", baseRevision: 1, document });
-  await layer.acknowledgeSave(fresh, { revision: 2, elements: document.elements });
+  await layer.acknowledgeSave(fresh, { revision: 2, document });
   assert.equal(events.length, 1, "exactly one saved signal, after the ack removed the entry");
   assert.equal(await layer.outbox.get(fresh.key), undefined);
 
   const second = await layer.recordPendingSave({ diagramId: "d1", projectId: "p", name: "Session 1", format: "excalidraw", baseRevision: 2, document });
   await layer.recordPendingSave({ diagramId: "d1", projectId: "p", name: "Session 1", format: "excalidraw", baseRevision: 2, document });
-  await layer.acknowledgeSave(second, { revision: 3, elements: document.elements });
+  await layer.acknowledgeSave(second, { revision: 3, document });
   assert.equal(events.length, 1, "a newer edit is still queued -> not 'saved' yet");
 
   const stale = await layer.recordPendingSave({ diagramId: "d9", projectId: "p", name: "Other", format: "excalidraw", baseRevision: 1, document });

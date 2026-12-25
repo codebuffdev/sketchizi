@@ -22,7 +22,7 @@ import { offerExport, registerExportStudioShortcut } from "./features/navigation
 import { useMoreTools } from "./features/navigation/useMoreTools";
 import { useSketchiziPreferences } from "./features/navigation/useSketchiziPreferences";
 import { sceneFromEmbedSvg } from "./features/links/embedToCanvas.js";
-import { countLiveElements, describeClosedAt, findClosedByOriginalId } from "./features/workspace/closedTabs.js";
+import { describeClosedAt, describeClosedContent, findClosedByOriginalId } from "./features/workspace/closedTabs.js";
 import { FILE_CARDS } from "./features/workspace/fileCards.jsx";
 import StudioGlyph from "./features/devops/StudioGlyph.jsx";
 import { WELCOME_CATEGORIES, filterWelcomeGroups } from "./features/workspace/welcomeCatalog.js";
@@ -519,6 +519,9 @@ function App() {
     saveThinkingBoardToCloud,
     saveMarkdownDocToCloud,
     saveNetworkLabToCloud,
+    flushTabContentSave,
+    showTabContent,
+    incomingContent,
     saveCloudDiagramNow,
     navigateToChapter,
     fileManagerBridgeRef,
@@ -690,6 +693,8 @@ function App() {
     documentDirty,
     documentMetadataRef,
     fileActionsRef,
+    flushTabContentSave,
+    showTabContent,
     getCurrentFileSceneSignature,
     globalThemeRef,
     handleExcalidrawAPI,
@@ -2433,6 +2438,7 @@ function App() {
             <ThinkingBoard
               key={activeThinkingTab.id}
               board={activeThinkingTab.thinkingBoard}
+              incoming={incomingContent?.tabId === activeThinkingTab.id ? incomingContent : null}
               active={!startupChooserOpen}
               isDarkTheme={isDarkTheme}
               storageLabel={activeStorageMode === "custom_postgres" ? "Postgres" : activeStorageMode === "cloud" ? "Cloud" : "This device"}
@@ -2442,7 +2448,7 @@ function App() {
           </Suspense>
           <Suspense fallback={<div className="desktop-canvas-view" aria-busy="true" />}>
           {isNetworkTabActive && !designStudioOpen && (
-            <NetworkTab key={activeNetworkTab.id} tabId={activeNetworkTab.id} name={activeNetworkTab.name} lab={activeNetworkTab.networkLab} active={!startupChooserOpen} isDarkTheme={isDarkTheme} showToast={showToast} onChange={(networkLab) => updateNetworkLab(activeNetworkTab.id, networkLab)} />
+            <NetworkTab key={activeNetworkTab.id} tabId={activeNetworkTab.id} name={activeNetworkTab.name} lab={activeNetworkTab.networkLab} incoming={incomingContent?.tabId === activeNetworkTab.id ? incomingContent : null} active={!startupChooserOpen} isDarkTheme={isDarkTheme} showToast={showToast} onChange={(networkLab) => updateNetworkLab(activeNetworkTab.id, networkLab)} />
           )}
           </Suspense>
           {canvasTabsReady && !isTodoTabActive && (
@@ -2481,7 +2487,7 @@ function App() {
               isDarkTheme={isDarkTheme}
               storageMode={activeStorageMode}
               onChange={(doc) => updateMarkdownDoc(activeMarkdownTab.id, doc)}
-              externalUpdate={notionLive.externalUpdate}
+              externalUpdate={notionLive.externalUpdate || incomingContent}
               topBanner={notionLive.banner}
               onOpenNotionLink={activeMarkdownTab.notionLive ? openNotionLinkInTab : null}
               onOpenExternalLink={activeMarkdownTab.notionLive ? openExternalLinkFromNotion : null}
@@ -2643,7 +2649,7 @@ function App() {
                         <li className="startup-canvas-draft" key={record.closedId}>
                           <button type="button" className="startup-canvas-draft-open" onClick={() => reopenClosedTab(record.closedId)} title={`Reopen ${record.name}`}>
                             <strong>{record.name}</strong>
-                            <small>{describeClosedAt(record)} · {countLiveElements(record)} elements · browser draft</small>
+                            <small>{describeClosedAt(record)} · {describeClosedContent(record)} · browser draft</small>
                           </button>
                           <button type="button" className="startup-canvas-draft-delete" aria-label={`Delete draft ${record.name}`} title="Delete this draft permanently" onClick={() => deleteClosedTab(record.closedId)}>×</button>
                         </li>
@@ -2922,7 +2928,7 @@ function App() {
       <CloudOptimizeModal prompt={cloudOptimizePrompt} isDarkTheme={isDarkTheme} onShrink={confirmCloudOptimize} onKeepLocal={keepCloudLocalOnly} />
       <FileNameDialogHost isDarkTheme={isDarkTheme} />
       <Suspense fallback={null}><WritingCheck /></Suspense>
-      {cloudSaveDialogOpen && <CloudSaveDialog isDarkTheme={isDarkTheme} initialName={cloudSessionRef.current.active && !cloudDetached ? (cloudSessionRef.current.name || "Cloud diagram") : (currentFile?.name || "Untitled drawing")} onClose={() => setCloudSaveDialogOpen(false)} onSave={saveDrawingToCloud} onOpenByodb={() => setByodbModalOpen(true)} />}
+      {cloudSaveDialogOpen && <CloudSaveDialog isDarkTheme={isDarkTheme} initialName={cloudSessionRef.current.active && !cloudDetached ? (cloudSessionRef.current.name || "Cloud diagram") : (currentFile?.name || canvasTabs.find((tab) => tab.id === activeCanvasId)?.name || "Untitled drawing")} onClose={() => setCloudSaveDialogOpen(false)} onSave={saveDrawingToCloud} onOpenByodb={() => setByodbModalOpen(true)} />}
       <Suspense fallback={null}><StorageTargetNotice isDarkTheme={isDarkTheme} onOpenStorage={() => setByodbModalOpen(true)} /></Suspense>
       {byodbModalOpen && <Suspense fallback={null}><DeveloperStudioInspector isDarkTheme={isDarkTheme} onClose={() => setByodbModalOpen(false)} onConnected={(info) => showToast(info?.mode === "custom_postgres" ? "Connected to Custom Postgres" : info?.mode === "neon_cloud" ? "Switched to Cloud storage" : "Switched to This Device storage", "success")} /></Suspense>}
       {designStudioOpen && (

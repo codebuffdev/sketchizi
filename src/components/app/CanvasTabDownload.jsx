@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { downloadFilename } from "../../features/workspace/diagramSize.js";
+import { offerExport } from "../../features/navigation/exportStudioShortcut.js";
 import { downloadSceneImage } from "../../features/export/quickCanvasExport.js";
 
 export const DOWNLOAD_CONFIRM_MS = 1200;
@@ -34,7 +35,8 @@ export default function CanvasTabDownload({ name, api, onDownload, icon = null, 
 
   const downloadJson = useCallback(() => run(() => onDownload?.(name)), [run, onDownload, name]);
 
-  const downloadImage = (format) => run(() => downloadSceneImage({ api, format, name }));
+  // A tab that is no drawing makes its own picture; the drawing behind it is empty.
+  const downloadImage = (format) => { if (offerExport(format)) run(() => downloadSceneImage({ api, format, name })); };
 
   return (
     <div className="canvas-tabs-active-menu-download">

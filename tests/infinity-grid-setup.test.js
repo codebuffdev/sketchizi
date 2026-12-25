@@ -29,7 +29,7 @@ test('header popover and new-tab picker share one pattern list', () => {
 
 test('new Infinity tabs ask for a grid, file-opening tabs do not', () => {
   assert.match(tabs, /requestedMode === "infinity" && gridSetup \? \{ gridSetupPending: true \}/);
-  assert.match(tabs, /createCanvasTab\(\{ name: label \|\| undefined, gridSetup: false \}\)/);
+  assert.match(tabs, /createCanvasTab\(\{ name: label \|\| undefined, type, gridSetup: false, extra \}\)/);
   assert.match(app, /createCanvasTab\(\{ gridSetup: false \}\)/);
   assert.match(app, /tab\.gridSetupPending && getWorkspaceTabMode\(tab\) === "canvas"/);
 });

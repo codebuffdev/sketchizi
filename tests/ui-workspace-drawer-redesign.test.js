@@ -78,7 +78,7 @@ test("empty lists render one compact inline hint and populated drafts offer one-
   assert.match(hint, /color: #94a3b8/);
   assert.match(hint, /font-size: 11px/);
   assert.match(menu, /class="sketchizi-reopen-pill" data-closed-tab-id=/);
-  assert.match(menu, /countLiveElements\(item\)/);
+  assert.match(menu, /describeClosedContent\(item\)/);
   assert.match(rule(menuCss, ".sketchizi-reopen-pill"), /background: var\(--accent-primary\) !important/);
   assert.match(menu, /sketchizi-row-icon[\s\S]*sketchizi-recent-name[\s\S]*sketchizi-recent-activity/);
 });

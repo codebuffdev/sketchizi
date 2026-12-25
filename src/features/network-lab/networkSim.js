@@ -5,6 +5,7 @@ import { gatewayOf, interfacesOf, isPortLive, isPortOn, isUp, mainAddress, reach
 import { deviceById, linkAt, longPort, otherEnd, patchPort, portsOf, roleOf } from "./networkModel.js";
 import { natOf, outsideIp, ownsForNat, portsToInternet, sideOf, swapIn, swapOut, whyNotSwapped } from "./networkNat.js";
 import { ospfRoutes, ospfView } from "./networkOspf.js";
+import { inWords, missingRouters } from "./networkRouters.js";
 import { checkList, hiddenLines, linesOf, listOf, ruleText } from "./networkRules.js";
 
 export { gatewayOf, interfacesOf, isPortLive, isPortOn, isUp, mainAddress, reach };
@@ -362,6 +363,7 @@ export function findProblems(lab) {
     if (!reported.has(text)) { reported.add(text); add("bad", text, { device: two.entry.device.id }); }
   }));
   for (const device of lab.devices) deviceProblems(lab, device, add);
+  for (const { switches: [device], vlans } of missingRouters(lab)) if (vlans.length > 1) add("setup", `Machines in VLAN ${inWords(vlans)} do not reach each other: no router joins them.`, { device }, { type: "router", device, label: "Add a router" });
   for (const { device, text, fix } of ospfView(lab).trouble) add("warn", text, { device }, fix);
   return list;
 }
@@ -394,7 +396,7 @@ function linkProblems(lab, link, add) {
     const [port] = switches, other = port === a ? b : a;
     if (other.role === "internet") {
       const around = reach(lab, other.device, other.port).map((entry) => roleOf(entry.device));
-      if (!around.includes("router") && around.filter((role) => role === "host").length > 1) add("warn", `${other.device.name} has one address to give here, and several machines want it. Put a router between ${other.device.name} and ${port.device.name}.`, where);
+      if (!around.includes("router") && around.filter((role) => role === "host").length > 1) add("warn", `${other.device.name} has one address to give here, and several machines want it. Put a router between ${other.device.name} and ${port.device.name}.`, where, missingRouters(lab).some((group) => group.internet?.link === link.id) ? { type: "router", device: port.device.id, label: "Add a router" } : null);
     }
     const tagged = other.items.filter((item) => item.tag !== null && item.name !== other.port);
     if (tagged.length && port.config.mode !== "trunk") add("bad", `${other.device.name} uses VLAN ports here, so ${port.name} must be a trunk.`, where, { type: "port", device: port.device.id, port: port.port, change: { mode: "trunk" }, label: `Make ${port.name} a trunk` });

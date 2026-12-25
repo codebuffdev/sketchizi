@@ -11,7 +11,7 @@ import { createOutbox, newClientId } from "./outbox.js";
 import { createUnloadJournal } from "./unloadJournal.js";
 import { getCachedFiles } from "../workspace/binaryFileCache.js";
 import { createBaseTracker, createDiagramCache, isOfflineFailure } from "./diagramCache.js";
-import { elementSignatures } from "./sceneMerge.js";
+import { documentSignatures } from "./sceneMerge.js";
 import { classifyFailure } from "./syncEngine.js";
 import { nextRetryDelayMs } from "../workspace/syncView.js";
 import { resolveRemoteTarget } from "../../services/storage/storageTargets.js";
@@ -149,10 +149,10 @@ function createLayer() {
       } catch { return null; } // a full disk must never block the normal save path
     },
 
-    async acknowledgeSave(entry, { revision, elements }) {
-      baseTracker.note(entry?.diagramId, revision, elements);
+    async acknowledgeSave(entry, { revision, document }) {
+      baseTracker.note(entry?.diagramId, revision, document);
       if (!entry) return;
-      const result = await outbox.ack(entry.key, entry.seq, { revision, baseSigs: elementSignatures(elements) }).catch(() => null);
+      const result = await outbox.ack(entry.key, entry.seq, { revision, baseSigs: documentSignatures(document) }).catch(() => null);
       // Only a server-confirmed save that left nothing queued counts as "saved".
       if (result?.removed && typeof window !== "undefined") {
         try { window.dispatchEvent(new CustomEvent("sketchizi:sync-saved", { detail: { diagramId: entry.diagramId, source: "editor" } })); } catch { /* optional */ }

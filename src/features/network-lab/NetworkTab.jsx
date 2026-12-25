@@ -38,9 +38,11 @@ let recordNumber = 0;
 let copied = null; // { lab, ids, text }
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const isTyping = (target) => target instanceof Element && Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
+/** A click on the network takes the keys away from a text field, or from the tab that was clicked before: Delete would go there. */
+const takeKeys = (stage) => { const at = document.activeElement; if (at instanceof HTMLElement && (isTyping(at) || !stage?.contains(at))) at.blur(); };
 const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-export default function NetworkTab({ tabId, name: tabName, lab: stored, active = true, isDarkTheme, onChange, showToast }) {
+export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming = null, active = true, isDarkTheme, onChange, showToast }) {
   const [lab, setLabState] = useState(() => readLab(stored));
   const [view, setViewState] = useState(() => lastViews.get(tabId) || { x: 0, y: 0, zoom: 1 });
   const [selected, setSelected] = useState([]); // machine ids
@@ -91,6 +93,16 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, active =
     setLab(next);
     setResult(null); // what a ping said about the network before
   }, [setLab]);
+  // Another computer changed this network; the first one seen is already in `lab`.
+  const arrived = useRef(incoming?.nonce);
+  useEffect(() => {
+    if (!incoming?.networkLab || incoming.nonce === arrived.current) return;
+    arrived.current = incoming.nonce;
+    const next = readLab(incoming.networkLab);
+    commit(next);
+    setSelected((ids) => ids.filter((id) => deviceById(next, id)));
+    setCableId((id) => (next.links.some((link) => link.id === id) ? id : null));
+  }, [incoming, commit]);
   const travel = (from, to) => {
     const next = history.current[from].at(-1);
     if (!next) return;
@@ -336,8 +348,8 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, active =
 
   // "Export" in the menu or Ctrl+Shift+E: the app would save the drawing behind this tab.
   const exportRef = useRef(null);
-  exportRef.current = () => { if (lab.devices.length) { setSelected([]); setCableId(null); setPanel("save"); } else showToast?.("There is nothing to save yet. Add a machine first."); };
-  useEffect(() => { const onExport = (event) => { if (active) { event.preventDefault(); exportRef.current(); } }; window.addEventListener(EXPORT_EVENT, onExport); return () => window.removeEventListener(EXPORT_EVENT, onExport); }, [active]);
+  exportRef.current = (format) => { if (lab.devices.length && format) save(format); else if (lab.devices.length) { setSelected([]); setCableId(null); setPanel("save"); } else showToast?.("There is nothing to save yet. Add a machine first."); };
+  useEffect(() => { const onExport = (event) => { if (active) { event.preventDefault(); exportRef.current(event.detail?.format); } }; window.addEventListener(EXPORT_EVENT, onExport); return () => window.removeEventListener(EXPORT_EVENT, onExport); }, [active]);
 
   /* ---- pointer ---- */
   const follow = (event, { onMove, onEnd }) => {
@@ -353,7 +365,7 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, active =
   const onStageDown = (event) => {
     if (event.target.closest(".nl-device, .nl-cable-hit") && event.button === 0) return;
     if (event.button > 1) return;
-    if (document.activeElement instanceof HTMLElement && isTyping(document.activeElement)) document.activeElement.blur();
+    takeKeys(stageRef.current);
     event.preventDefault();
     fingers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     const first = { x: event.clientX, y: event.clientY };
@@ -436,7 +448,7 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, active =
   const onDeviceDown = (event, id) => {
     if (event.button !== 0) return;
     event.stopPropagation();
-    if (document.activeElement instanceof HTMLElement && isTyping(document.activeElement)) document.activeElement.blur();
+    takeKeys(stageRef.current);
     if (cable || holding) { pull(event, id); return; }
     event.preventDefault();
     const add = event.shiftKey, ids = selected.includes(id) ? selected : add ? [...selected, id] : [id];

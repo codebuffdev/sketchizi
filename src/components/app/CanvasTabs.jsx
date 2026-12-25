@@ -3,7 +3,7 @@ import { useExclusiveTabPanel } from "./tabPanelExclusive.js";
 import { createPortal } from "react-dom";
 import { getTabDisplayName, getTabLabel } from "../../features/workspace/tabLabel.js";
 import { describeTabSync, getTabStatusClass } from "../../features/workspace/tabCloudState.js";
-import { countLiveElements, describeClosedAt } from "../../features/workspace/closedTabs.js";
+import { describeClosedAt, describeClosedContent } from "../../features/workspace/closedTabs.js";
 import { HOVER_EXIT_ANIMATION_MS, buildTabPreview, computePreviewPosition, createHoverIntent } from "../../features/workspace/tabHoverPreview.js";
 import WorkspaceModeIcon from "../../features/workspace/WorkspaceModeIcon.jsx";
 import { neighborTabId } from "../../features/workspace/tabNeighbor.js";
@@ -751,7 +751,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
                   <div className="canvas-tabs-closed-item" role="none" key={record.closedId}>
                     <button type="button" role="menuitem" className="canvas-tabs-closed-open" title={`Reopen ${record.name}`} onClick={() => { setClosedMenuOpen(false); onReopenClosedTab(record.closedId); }}>
                       <span className="canvas-tabs-closed-name">{getTabDisplayName(record.name)}</span>
-                      <small>{describeClosedAt(record)} · {countLiveElements(record)} {countLiveElements(record) === 1 ? "element" : "elements"}</small>
+                      <small>{describeClosedAt(record)} · {describeClosedContent(record)}</small>
                     </button>
                     {onDeleteClosedTab && <button type="button" className="canvas-tab-close canvas-tabs-closed-delete" aria-label={`Delete draft ${record.name}`} title="Delete this draft permanently" onClick={() => onDeleteClosedTab(record.closedId)}><CloseGlyph /></button>}
                   </div>

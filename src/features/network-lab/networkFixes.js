@@ -2,6 +2,7 @@
 import { deviceById, patchConfig, patchPort } from "./networkModel.js";
 import { setupNat } from "./networkNat.js";
 import { ANY, addRule } from "./networkRules.js";
+import { addRouterFor, missingRouters } from "./networkRouters.js";
 import { requestLease, routesOf } from "./networkSim.js";
 
 export function applyFix(lab, fix) {
@@ -18,6 +19,7 @@ export function applyFix(lab, fix) {
     case "permit-rest": return patchConfig(lab, fix.device, ({ acls }) => { const { kind } = acls.find((list) => list.name === fix.list); return { acls: addRule(acls, fix.list, kind, { action: "permit", from: { ...ANY }, ...(kind === "extended" ? { proto: "ip", to: { ...ANY } } : {}) }) }; });
     case "web-on": case "dns-on": { const service = fix.type === "web-on" ? "web" : "dns"; return patchConfig(lab, fix.device, ({ services }) => ({ services: [...services.filter((item) => item !== service), service] })); }
     case "dns": return patchConfig(lab, fix.device, { dns: fix.ip, ...(deviceById(lab, fix.device).kind === "router" ? { nameServer: fix.ip } : {}) });
+    case "router": { const group = missingRouters(lab).find((item) => item.switches.includes(fix.device)); return (group && addRouterFor(lab, group)?.lab) || lab; }
     default: return lab;
   }
 }

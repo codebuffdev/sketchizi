@@ -415,7 +415,7 @@ export default function WorkspaceQuickPopover({
           <strong>Sign in to access Saved Files</strong>
           <p>Your drawings and pages, on every device.</p>
           <button type="button" className="workspace-popover-primary workspace-popover-auth-primary" onClick={signIn}>Sign in</button>
-          <button type="button" className="workspace-popover-link" onClick={() => { onClose?.(); onOpenLocalDrafts?.(); }}>Open Local Drafts</button>
+          {onOpenLocalDrafts && <button type="button" className="workspace-popover-link" onClick={() => { onClose?.(); onOpenLocalDrafts(); }}>Open Local Drafts</button>}
         </div>
       );
     }

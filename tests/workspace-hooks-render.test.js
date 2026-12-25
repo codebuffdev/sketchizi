@@ -120,6 +120,7 @@ test("useDocumentPersistence returns its full public surface with inactive cloud
     "saveCloudDiagramNow", "navigateToChapter", "fileManagerBridgeRef",
     "downloadCanvasFile", "cloudOptimizePrompt", "confirmCloudOptimize", "keepCloudLocalOnly",
     "saveThinkingBoardToCloud", "saveMarkdownDocToCloud", "saveNetworkLabToCloud",
+    "flushTabContentSave", "showTabContent", "incomingContent",
   ];
   for (const key of expected) assert.ok(key in persistence, `missing ${key}`);
   assert.equal(Object.keys(persistence).length, expected.length, "no unexpected exports");

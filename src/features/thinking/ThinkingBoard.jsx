@@ -224,7 +224,7 @@ const Cluster = memo(function Cluster({ cluster, count, actions }) {
 // Main component
 
 export default function ThinkingBoard({
-  board: storedBoard, active = true, isDarkTheme = true, storageLabel = "This device",
+  board: storedBoard, incoming = null, active = true, isDarkTheme = true, storageLabel = "This device",
   onChange,
 }) {
   const initial = useMemo(() => normalizeBoard(storedBoard), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -334,6 +334,14 @@ export default function ThinkingBoard({
     setBoard(next);
     return next;
   }, [setBoard]);
+
+  // Another computer changed this board; the first one seen is already in `board`.
+  const arrivedRef = useRef(incoming?.nonce);
+  useEffect(() => {
+    if (!incoming?.thinkingBoard || incoming.nonce === arrivedRef.current) return;
+    arrivedRef.current = incoming.nonce;
+    commit(normalizeBoard(incoming.thinkingBoard));
+  }, [incoming, commit]);
 
   const beginGesture = useCallback(() => { if (!gestureRef.current) gestureRef.current = boardRef.current; }, []);
   const endGesture = useCallback(() => {

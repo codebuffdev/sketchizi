@@ -14,7 +14,7 @@
  */
 import { normalizeCloudDiagramResponse } from "../workspace/cloudDiagramPayload.js";
 import { isRetryableSaveError, nextRetryDelayMs } from "../workspace/syncView.js";
-import { elementSignatures, mergeScenes, sameScene, describeMerge } from "./sceneMerge.js";
+import { documentSignatures, mergeScenes, sameDocument, describeMerge } from "./sceneMerge.js";
 import { newClientId } from "./outbox.js";
 
 export const MAX_MERGE_ROUNDS = 3;
@@ -94,9 +94,9 @@ export function createSyncEngine({
       try {
         const result = await api.saveDiagram(entry.diagramId, revision, doc);
         const newRevision = revisionOf(result, typeof revision === "number" ? revision + 1 : revision);
-        const sigs = elementSignatures(doc.elements);
+        const sigs = documentSignatures(doc);
         await outbox.ack(entry.key, entry.seq, { revision: newRevision, baseSigs: sigs });
-        baseTracker?.note(entry.diagramId, newRevision, doc.elements);
+        baseTracker?.note(entry.diagramId, newRevision, doc);
         emit({ type: "synced", diagramId: entry.diagramId, revision: newRevision, document: mergedStats ? doc : null, merged: Boolean(mergedStats), mergeStats: mergedStats, message: mergedStats ? describeMerge(mergedStats) : "" });
         if (contested.length) await queueConflictCopy(entry);
         return { outcome: "done" };
@@ -104,10 +104,10 @@ export function createSyncEngine({
         if (!isConflict(error) || round === MAX_MERGE_ROUNDS) throw error;
         const remote = normalizeCloudDiagramResponse(await api.getDiagram(entry.diagramId), entry.diagramId);
         const remoteRevision = remote.diagram.revision ?? remote.diagram.version ?? revision;
-        if (sameScene(remote.document.elements, doc.elements)) {
+        if (sameDocument(remote.document, doc)) {
           // Our own earlier request already landed (timeout after the server applied it).
-          await outbox.ack(entry.key, entry.seq, { revision: remoteRevision, baseSigs: elementSignatures(remote.document.elements) });
-          baseTracker?.note(entry.diagramId, remoteRevision, remote.document.elements);
+          await outbox.ack(entry.key, entry.seq, { revision: remoteRevision, baseSigs: documentSignatures(remote.document) });
+          baseTracker?.note(entry.diagramId, remoteRevision, remote.document);
           emit({ type: "synced", diagramId: entry.diagramId, revision: remoteRevision, document: null, merged: false, message: "" });
           return { outcome: "done" };
         }
@@ -116,7 +116,7 @@ export function createSyncEngine({
         mergedStats = result.stats;
         doc = result.document;
         revision = remoteRevision;
-        baseSigs = elementSignatures(remote.document.elements);
+        baseSigs = documentSignatures(remote.document);
         // Persist the merge so a crash between rounds cannot lose it.
         const rebased = await outbox.rebase(entry.key, { baseRevision: revision, baseSigs, document: doc, expectSeq: entry.seq });
         if (!rebased) return { outcome: "skipped", reason: "changed while syncing" }; // a newer edit landed; the next round handles it

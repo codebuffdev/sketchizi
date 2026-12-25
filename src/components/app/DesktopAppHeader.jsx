@@ -1380,7 +1380,8 @@ export default function DesktopAppHeader({
         isAuthenticated={isAuthenticated}
         authUser={authUser}
         onOpenSignIn={onOpenSignIn}
-        onOpenLocalDrafts={onOpenLocalDrafts}
+        // The drafts are the recently closed tabs, next to the tabs. The popover has to be gone first: it closes on any press.
+        onOpenLocalDrafts={onOpenLocalDrafts || (closedTabs.length ? () => window.setTimeout(() => document.querySelector(".canvas-tabs-closed-trigger")?.click(), 60) : null)}
         workspaceProjects={workspaceProjects}
       />
       <PostgresWorkspaceDashboard

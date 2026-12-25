@@ -32,6 +32,7 @@ import { getScrollBackPlacement } from "../../features/canvas/scrollBackPlacemen
 import { stripLegacyTextRuns } from "../../features/canvas/legacyTextRuns.js";
 import { attachPasteHintGuard } from "../../features/canvas/pasteHintGuard.js";
 import { watchHistorySteps } from "../../features/canvas/historyStep.js";
+import { attachBeforeDraw } from "../../features/canvas/beforeDraw.js";
 import { applyReconcile, connectorActivity, connectorReconcileKey, createConnectorMemory, reconcileConnectors } from "../../features/canvas/connectorBinding.js";
 import { attachFocalZoom } from "../../features/canvas/focalZoom.js";
 import { attachPasteCentering } from "../../features/canvas/pasteCentering.js";
@@ -692,6 +693,63 @@ export default function SketchiziCanvas({
     return () => { steps.stop(); historyStepsRef.current = null; };
   }, []);
 
+  // Smart Connect: keep every bound line / arrow glued to its shape in the same tick as the
+  // move, resize, align, nudge, undo / redo or duplicate that changed it.
+  const glueConnectors = useCallback((elements, appState, { inPlace = false } = {}) => {
+    const connectorApi = apiRef?.current;
+    if (!connectorApi || !canEdit || viewModeEnabled || connectorReconcilingRef.current) return;
+    const linear = appState?.selectedLinearElement;
+    // Reconcile the live scene (not the onChange snapshot) so patches are never computed from stale
+    // geometry and then applied over newer elements.
+    const sceneElements = connectorApi.getSceneElementsIncludingDeleted?.() || elements || [];
+    const activeIds = [
+      appState?.newElement?.id, appState?.multiElement?.id, appState?.editingLinearElement?.elementId,
+      linear?.isDragging ? linear.elementId : null, connectorActivity.dragId,
+    ];
+    // Only a selected connector can have an endpoint edited by the user (see reconcileConnectors).
+    // Undo / redo moves ends too, but never as an edit: those ends go back onto their shape.
+    const selectedIds = historyStepsRef.current?.isActive() ? []
+      : Object.keys(appState?.selectedElementIds || {}).filter((id) => appState.selectedElementIds[id]);
+    // Pan, zoom, hover and other appState-only changes leave every input of the reconcile unchanged: skip the
+    // whole-scene pass (it rebuilt several maps and a signature per shape on every such change).
+    const reconcileKey = connectorReconcileKey(sceneElements, activeIds, selectedIds);
+    if (reconcileKey === lastReconcileKeyRef.current) return;
+    const result = reconcileConnectors(sceneElements, { memory: connectorMemoryRef.current, activeIds, selectedIds });
+    lastReconcileKeyRef.current = reconcileKey;
+    if (!result.patches.size && !result.shapePatches.size) return;
+    connectorReconcilingRef.current = true;
+    try {
+      if (inPlace && connectorApi.mutateElement) {
+        // Mid-gesture only the moved connectors change, the way Excalidraw moves the shape itself. Handing back the
+        // whole scene copied and compared every element of the board on every move.
+        const patches = [...result.shapePatches, ...result.patches];
+        const byId = new Map(patches.map(([id]) => [id, null]));
+        for (const element of sceneElements) if (byId.has(element?.id)) byId.set(element.id, element);
+        patches.forEach(([id, patch], index) => {
+          const element = byId.get(id);
+          if (element) connectorApi.mutateElement(element, patch, index === patches.length - 1);
+        });
+        return;
+      }
+      connectorApi.updateScene({
+        elements: applyReconcile(sceneElements, result),
+        captureUpdate: "NEVER",
+      });
+    } finally {
+      connectorReconcilingRef.current = false;
+    }
+  }, [apiRef, canEdit, viewModeEnabled]);
+  // While shapes are dragged or resized, do that before Excalidraw draws the frame, not after it: afterwards the
+  // whole canvas had to be drawn a second time on every move.
+  useEffect(() => {
+    const root = canvasRootRef.current;
+    if (!root || !canEdit || viewModeEnabled) return undefined;
+    return attachBeforeDraw(root, () => {
+      const appState = apiRef?.current?.getAppState?.();
+      if (isTransformGestureActive(appState)) glueConnectors(null, appState, { inPlace: true });
+    });
+  }, [apiRef, canEdit, viewModeEnabled, glueConnectors]);
+
   // Revision bump (grid + overlay repaint), connector reconcile and container auto-fit for one scene change.
   // Plain typing in a text box runs this once typing pauses instead of on every keystroke.
   const runCanvasSceneWork = useCallback((elements, appState) => {
@@ -704,44 +762,10 @@ export default function SketchiziCanvas({
         setCanvasRevision((revision) => revision + 1);
       });
     }
-    // Smart Connect: keep every bound line / arrow glued to its shape in the same tick as the
-    // move, resize, align, nudge, undo / redo or duplicate that changed it.
-    const connectorApi = apiRef?.current;
-    if (connectorApi && canEdit && !viewModeEnabled && !connectorReconcilingRef.current) {
-      const linear = appState?.selectedLinearElement;
-      // Reconcile the live scene (not the onChange snapshot) so patches are never computed from stale
-      // geometry and then applied over newer elements.
-      const sceneElements = connectorApi.getSceneElementsIncludingDeleted?.() || elements;
-      const activeIds = [
-        appState?.newElement?.id, appState?.multiElement?.id, appState?.editingLinearElement?.elementId,
-        linear?.isDragging ? linear.elementId : null, connectorActivity.dragId,
-      ];
-      // Only a selected connector can have an endpoint edited by the user (see reconcileConnectors).
-      // Undo / redo moves ends too, but never as an edit: those ends go back onto their shape.
-      const selectedIds = historyStepsRef.current?.isActive() ? []
-        : Object.keys(appState?.selectedElementIds || {}).filter((id) => appState.selectedElementIds[id]);
-      // Pan, zoom, hover and other appState-only changes leave every input of the reconcile unchanged: skip the
-      // whole-scene pass (it rebuilt several maps and a signature per shape on every such change).
-      const reconcileKey = connectorReconcileKey(sceneElements, activeIds, selectedIds);
-      const result = reconcileKey === lastReconcileKeyRef.current
-        ? { patches: new Map(), shapePatches: new Map() }
-        : reconcileConnectors(sceneElements, { memory: connectorMemoryRef.current, activeIds, selectedIds });
-      lastReconcileKeyRef.current = reconcileKey;
-      if (result.patches.size || result.shapePatches.size) {
-        connectorReconcilingRef.current = true;
-        try {
-          connectorApi.updateScene({
-            elements: applyReconcile(sceneElements, result),
-            captureUpdate: "NEVER",
-          });
-        } finally {
-          connectorReconcilingRef.current = false;
-        }
-      }
-    }
+    glueConnectors(elements, appState);
     // Moving, resizing or rotating never changes bound text, so the auto-fit scan waits for the gesture to settle.
     if (!isTransformGestureActive(appState)) containerAutoExpand.onSceneChange(elements, appState);
-  }, [apiRef, canEdit, viewModeEnabled, containerAutoExpand.onSceneChange]);
+  }, [glueConnectors, containerAutoExpand.onSceneChange]);
   const lastTextEditSignatureRef = useRef(null);
   const canvasSceneWorkRunRef = useRef(null);
   canvasSceneWorkRunRef.current = runCanvasSceneWork;

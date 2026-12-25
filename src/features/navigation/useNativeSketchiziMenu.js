@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { countLiveElements, describeClosedAt } from "../workspace/closedTabs.js";
+import { describeClosedAt, describeClosedContent } from "../workspace/closedTabs.js";
 import { getRecentFileActivityLabel, getRecentFileAvailability, getRecentFileOriginLabel, getRecentFileTypeLabel } from "../files/recentFilePresentation.js";
 import { getRecentFolderActivityLabel, getRecentFolderAvailability, getRecentFolderTypeLabel } from "../files/recentFolderPresentation.js";
 import { getWorkspaceModeIconMarkup } from "../workspace/WorkspaceModeIcon.jsx";
@@ -532,8 +532,7 @@ export function useNativeSketchiziMenu({
           closedList.innerHTML = closedTabs.length
             ? closedTabs.map((item) => {
                 const name = escapeHtml(item.name);
-                const shapes = countLiveElements(item);
-                const meta = `${shapes} ${shapes === 1 ? "shape" : "shapes"} · ${describeClosedAt(item)}`;
+                const meta = `${describeClosedContent(item)} · ${describeClosedAt(item)}`;
                 return `<div class="sketchizi-recent-row sketchizi-draft-row"><div class="sketchizi-draft-info" title="${name}"><span class="sketchizi-recent-name">${name}</span><span class="sketchizi-draft-meta">${escapeHtml(meta)}</span></div><button type="button" class="sketchizi-reopen-pill" data-closed-tab-id="${escapeHtml(item.closedId)}" title="Reopen ${name} as a browser draft" aria-label="Reopen ${name} as a browser draft">Reopen</button><button type="button" class="sketchizi-recent-remove" data-remove-closed-tab="${escapeHtml(item.closedId)}" aria-label="Delete draft ${name}" title="Delete this draft permanently">×</button></div>`;
               }).join("")
             : `<div class="sketchizi-recent-empty sketchizi-empty-hint"><span aria-hidden="true">${clockIcon}</span><span>Closed canvas tabs are kept here as drafts</span></div>`;

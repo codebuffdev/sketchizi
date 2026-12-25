@@ -14,9 +14,12 @@ import {
   pickDrawingToOpen, pickDrawingToSave, pickDrawingViaInput, readDrawingFromHandle,
   serializeDrawing, writeDrawingToHandle, ensureHandlePermission, getDrawingFormat,
 } from "../../fileSystem";
+import { resolveCloudTabMode, tabPatchForMode, withTabModeExtension } from "../workspace/cloudTabMode.js";
+import { contentOf, isContentTab } from "../workspace/tabContent.js";
+import { flushOpenEditors } from "../../hooks/useFlushOnLeave.js";
 
-function getLiveSceneSignature(elements) {
-  const serialized = JSON.stringify((Array.isArray(elements) ? elements : []).filter((element) => element && !element.isDeleted));
+function getLiveSceneSignature(elements, ownContent = "") {
+  const serialized = JSON.stringify((Array.isArray(elements) ? elements : []).filter((element) => element && !element.isDeleted)) + ownContent;
   // A compact two-lane non-cryptographic hash keeps the persisted baseline small
   // even for large scenes; it is only used for UI dirty-state comparison.
   let first = 2166136261;
@@ -30,6 +33,11 @@ function getLiveSceneSignature(elements) {
 }
 
 export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketchSave, resetLocalSketch, setSavedSketch, documentMetadataRef, lastSelectionSignature, startCollaboration, recentFileTabsRef }) {
+  // A Markdown page, Thinking board or Network is not in the drawing but on its tab; a file has to carry it as well.
+  const activeTab = () => recentFileTabsRef?.current?.active?.() || null;
+  const ownExtensions = () => withTabModeExtension(documentMetadataRef.current.extensions, activeTab());
+  const signatureOf = (elements) => getLiveSceneSignature(elements, contentOf(activeTab()));
+  const formatFor = (name) => (isContentTab(activeTab()) ? "sketchizi" : getDrawingFormat(name)); // the only format with room for it
   const [currentFolder, setCurrentFolderState] = useState(null);
   const [currentFolderFiles, setCurrentFolderFiles] = useState([]);
   const currentFolderRef = useRef(null);
@@ -87,7 +95,7 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
       updateDocumentDirty(false);
       return;
     }
-    const signature = getLiveSceneSignature(elements);
+    const signature = signatureOf(elements);
     if (currentFileSceneSignatureRef.current == null) {
       // Older sessions may not have a stored baseline yet. Establish one on
       // first observation rather than falsely flagging every restored file as dirty.
@@ -103,7 +111,7 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
   const setCurrentFile = useCallback((file, baselineSignature = undefined) => {
     currentFileRef.current = file;
     const api = apiRef.current;
-    const currentSignature = getLiveSceneSignature(api?.getSceneElementsIncludingDeleted?.() || api?.getSceneElements?.() || []);
+    const currentSignature = signatureOf(api?.getSceneElementsIncludingDeleted?.() || api?.getSceneElements?.() || []);
     currentFileSceneSignatureRef.current = file
       ? (typeof baselineSignature === "string" ? baselineSignature : currentSignature)
       : null;
@@ -153,9 +161,9 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
     const api = apiRef.current;
     if (!api) return null;
     return serializeDrawing({
-      format: getDrawingFormat(nameOrFormat),
+      format: formatFor(nameOrFormat),
       metadata: documentMetadataRef.current.metadata,
-      extensions: documentMetadataRef.current.extensions,
+      extensions: ownExtensions(),
       elements: api.getSceneElementsIncludingDeleted?.() || api.getSceneElements(),
       appState: api.getAppState(),
       files: api.getFiles?.() || {},
@@ -182,7 +190,7 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
     const record = { elements, files: drawing.files, appState: drawing.appState };
     setSavedSketch(record);
     queueSketchSave(elements, { ...api.getAppState(), ...drawing.appState });
-    return getLiveSceneSignature(elements);
+    return signatureOf(elements);
   };
 
   const confirmCanvasReplacement = (actionLabel) => {
@@ -203,6 +211,14 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
       replacementPromptResolverRef.current = resolve;
       setReplacementPrompt({ reason, recovery, actionLabel });
     });
+  };
+
+  // A file made in another kind of tab opens in a tab of its own, as what it was. So does any file while a tab without a
+  // drawing is open: it would land behind the page, where nobody sees it. Otherwise it replaces the drawing, after asking.
+  const placeFile = async (name, text) => {
+    const drawing = parseDrawing(text), mode = resolveCloudTabMode(drawing), tabs = recentFileTabsRef?.current;
+    if (tabs?.create && (mode || isContentTab(activeTab()))) return tabs.create(name, tabPatchForMode(mode, drawing));
+    return confirmCanvasReplacement(`open “${name}”`);
   };
 
   const resolveReplacementPrompt = (confirmed) => {
@@ -301,23 +317,23 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
       if (getFileSystemSupport().open) {
         const handle = await pickDrawingToOpen();
         const { name, text } = await readDrawingFromHandle(handle);
-        if (!(await confirmCanvasReplacement(`open “${name}”`))) return;
+        if (!(await placeFile(name, text))) return;
         const loadedSignature = loadDrawingIntoCanvas(text);
         await registerFile(handle, name, loadedSignature, Date.now());
         logger.info("Document opened", { category: "file", fileName: name, source: "browser-file-input" });
         showToast(`Opened ${name}`);
       } else {
         const { name, text } = await pickDrawingViaInput();
-        if (!(await confirmCanvasReplacement(`open “${name}”`))) return;
+        if (!(await placeFile(name, text))) return;
         const loadedSignature = loadDrawingIntoCanvas(text);
         // No handle in this browser: keep a local copy so Recent files works.
         setCurrentFile({ id: null, name, handle: null }, loadedSignature);
         const record = await saveRecentSketch({
           id: `snapshot-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
           name,
-          format: getDrawingFormat(name),
+          format: formatFor(name),
           metadata: documentMetadataRef.current.metadata,
-          extensions: documentMetadataRef.current.extensions,
+          extensions: ownExtensions(),
           elements: apiRef.current.getSceneElements(),
           appState: apiRef.current.getAppState(),
           files: apiRef.current.getFiles?.() || {},
@@ -335,15 +351,15 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
     try {
       if (fileEntry?.file) {
         const text = await fileEntry.file.text();
-        if (!(await confirmCanvasReplacement(`open “${fileEntry.file.name}”`))) return;
+        if (!(await placeFile(fileEntry.file.name, text))) return;
         const loadedSignature = loadDrawingIntoCanvas(text);
         setCurrentFile({ id: null, name: fileEntry.file.name, handle: null }, loadedSignature);
         const record = await saveRecentSketch({
           id: `snapshot-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
           name: fileEntry.file.name,
-          format: getDrawingFormat(fileEntry.file.name),
+          format: formatFor(fileEntry.file.name),
           metadata: documentMetadataRef.current.metadata,
-          extensions: documentMetadataRef.current.extensions,
+          extensions: ownExtensions(),
           elements: apiRef.current?.getSceneElements?.() || [],
           appState: apiRef.current?.getAppState?.() || {},
           files: apiRef.current?.getFiles?.() || {},
@@ -356,7 +372,7 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
       const fileHandle = fileEntry?.handle || fileEntry;
       if (!(await ensureHandlePermission(fileHandle, "read"))) { showToast("File permission was denied", "error"); return; }
       const { name, text } = await readDrawingFromHandle(fileHandle);
-      if (!(await confirmCanvasReplacement(`open “${name}”`))) return;
+      if (!(await placeFile(name, text))) return;
       const loadedSignature = loadDrawingIntoCanvas(text);
       await registerFile(fileHandle, name, loadedSignature, Date.now());
       logger.info("Document opened", { category: "file", fileName: name, source: "folder-handle" });
@@ -406,8 +422,10 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
   const saveDrawingAs = async () => {
     closeNativeMenu();
     if (!apiRef.current) return;
+    flushOpenEditors(); // the last words typed may still be on their way to the tab
     try {
-      const defaultSuggested = currentFileRef.current?.name || `drawing-${new Date().toISOString().slice(0, 10)}.sketchizi`;
+      const tab = activeTab();
+      const defaultSuggested = currentFileRef.current?.name || (isContentTab(tab) && tab.name ? `${tab.name.replace(/[\\/:*?"<>|]+/g, "-")}.sketchizi` : "") || `drawing-${new Date().toISOString().slice(0, 10)}.sketchizi`;
       const suggested = defaultSuggested;
       if (!currentFileRef.current?.handle && currentFolderRef.current?.handle) {
         if (!(await ensureHandlePermission(currentFolderRef.current.handle, "readwrite"))) {
@@ -416,7 +434,7 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
         }
         if (getFileSystemSupport().save) {
           const handle = await pickDrawingToSave(suggested, currentFolderRef.current.handle);
-          const saveSignature = getLiveSceneSignature(apiRef.current?.getSceneElementsIncludingDeleted?.() || apiRef.current?.getSceneElements?.() || []);
+          const saveSignature = signatureOf(apiRef.current?.getSceneElementsIncludingDeleted?.() || apiRef.current?.getSceneElements?.() || []);
           await writeDrawingToHandle(handle, currentSceneText(handle.name));
           await registerFile(handle, handle.name, saveSignature);
           await refreshCurrentFolderFiles().catch(() => {});
@@ -432,7 +450,7 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
         let startIn = currentFolderRef.current?.handle || null;
         if (startIn && !(await ensureHandlePermission(startIn, "readwrite"))) startIn = null;
         const handle = await pickDrawingToSave(suggested, startIn);
-        const saveSignature = getLiveSceneSignature(apiRef.current?.getSceneElementsIncludingDeleted?.() || apiRef.current?.getSceneElements?.() || []);
+        const saveSignature = signatureOf(apiRef.current?.getSceneElementsIncludingDeleted?.() || apiRef.current?.getSceneElements?.() || []);
         await writeDrawingToHandle(handle, currentSceneText(handle.name));
         await registerFile(handle, handle.name, saveSignature);
         if (currentFolderRef.current?.handle) refreshCurrentFolderFiles().catch(() => {});
@@ -443,15 +461,15 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
         // browser's download UI. Ask the user for the filename in Sketchizi so
         // that the name persisted for currentFile/Recent files is authoritative.
         let name = await chooseFallbackSaveName(suggested);
-        const saveSignature = getLiveSceneSignature(apiRef.current?.getSceneElementsIncludingDeleted?.() || apiRef.current?.getSceneElements?.() || []);
+        const saveSignature = signatureOf(apiRef.current?.getSceneElementsIncludingDeleted?.() || apiRef.current?.getSceneElements?.() || []);
         downloadDrawing(name, currentSceneText(name));
         const snapshotId = `snapshot-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
         const record = await saveRecentSketch({
           id: snapshotId,
           name,
-          format: getDrawingFormat(name),
+          format: formatFor(name),
           metadata: documentMetadataRef.current.metadata,
-          extensions: documentMetadataRef.current.extensions,
+          extensions: ownExtensions(),
           elements: apiRef.current.getSceneElements(),
           appState: apiRef.current.getAppState(),
           files: apiRef.current.getFiles?.() || {},
@@ -478,18 +496,19 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
       return saveDrawingAs();
     }
     closeNativeMenu();
+    flushOpenEditors();
     try {
       // Must be requested while the click's user activation is still valid.
       if (!(await ensureHandlePermission(file.handle, "readwrite"))) {
         showToast("File permission was denied", "error");
         return;
       }
-      const saveSignature = getLiveSceneSignature(apiRef.current?.getSceneElementsIncludingDeleted?.() || apiRef.current?.getSceneElements?.() || []);
+      const saveSignature = signatureOf(apiRef.current?.getSceneElementsIncludingDeleted?.() || apiRef.current?.getSceneElements?.() || []);
       await writeDrawingToHandle(file.handle, currentSceneText(file.name));
       const actualName = file.handle?.name || file.name || "Untitled drawing";
       currentFileSceneSignatureRef.current = saveSignature;
       try { localStorage.setItem("sketchizi-current-file-scene-signature", saveSignature); } catch {}
-      const currentSignature = getLiveSceneSignature(apiRef.current?.getSceneElementsIncludingDeleted?.() || apiRef.current?.getSceneElements?.() || []);
+      const currentSignature = signatureOf(apiRef.current?.getSceneElementsIncludingDeleted?.() || apiRef.current?.getSceneElements?.() || []);
       updateDocumentDirty(currentSignature !== saveSignature);
       if (file.name !== actualName) setCurrentFile({ ...file, name: actualName }, saveSignature);
       rememberRecentFile({ id: file.id, name: actualName, handle: file.handle, savedAt: Date.now(), kind: "file" });
@@ -519,7 +538,7 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
     const file = currentFileRef.current;
     const api = apiRef.current;
     const baseline = currentFileSceneSignatureRef.current
-      || getLiveSceneSignature(api?.getSceneElementsIncludingDeleted?.() || api?.getSceneElements?.() || []);
+      || signatureOf(api?.getSceneElementsIncludingDeleted?.() || api?.getSceneElements?.() || []);
 
     try {
       if (file?.handle) {
@@ -559,9 +578,9 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
           const record = await saveRecentSketch({
             id: file.id,
             name,
-            format: getDrawingFormat(name),
+            format: formatFor(name),
             metadata: documentMetadataRef.current.metadata,
-            extensions: documentMetadataRef.current.extensions,
+            extensions: ownExtensions(),
             elements: api.getSceneElementsIncludingDeleted?.() || api.getSceneElements?.() || [],
             appState: api.getAppState?.() || {},
             files: api.getFiles?.() || {},
@@ -586,7 +605,8 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
     // Already open in a tab: just focus it, never duplicate.
     if (tabs?.focusExisting?.(id)) return;
     // Recent files open in a NEW tab; without the tab layer fall back to replacing the canvas.
-    const placeInCanvas = (label) => (tabs?.create ? (tabs.create(label), true) : confirmCanvasReplacement(`open “${label}”`));
+    const patchFor = (text) => { const drawing = parseDrawing(text); return tabPatchForMode(resolveCloudTabMode(drawing), drawing); };
+    const placeInCanvas = (label, text) => (tabs?.create ? (tabs.create(label, patchFor(text)), true) : confirmCanvasReplacement(`open “${label}”`));
     const entry = recentFiles.find((item) => item.id === id);
     try {
       if (entry?.kind === "file") {
@@ -602,7 +622,7 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
           return;
         }
         const { name, text } = await readDrawingFromHandle(handle);
-        if (!(await placeInCanvas(name))) return;
+        if (!(await placeInCanvas(name, text))) return;
         const loadedSignature = loadDrawingIntoCanvas(text);
         const actualName = handle?.name || name;
         setCurrentFile({ id, name: actualName, handle, recentId: id }, loadedSignature);
@@ -619,8 +639,9 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
         showToast("This drawing is no longer available. You can remove it from Recent files or try again later.", "error");
         return;
       }
-      if (!(await placeInCanvas(record.name))) return;
-      const loadedSignature = loadDrawingIntoCanvas(serializeDrawing({ elements: record.elements || [], appState: record.appState, files: record.files, format: record.format || getDrawingFormat(record.name), metadata: record.metadata, extensions: record.extensions }));
+      const text = serializeDrawing({ elements: record.elements || [], appState: record.appState, files: record.files, format: record.format || getDrawingFormat(record.name), metadata: record.metadata, extensions: record.extensions });
+      if (!(await placeInCanvas(record.name, text))) return;
+      const loadedSignature = loadDrawingIntoCanvas(text);
       setCurrentFile({ id: null, name: record.name, handle: null, recentId: id }, loadedSignature);
       rememberRecentFile({ ...record, lastOpenedAt: Date.now(), availability: "available", kind: "snapshot" });
       logger.info("Recent snapshot opened", { category: "file", fileName: record.name, source: "recent-snapshot" });
@@ -695,7 +716,7 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
         currentFileSceneSignatureRef.current = savedSceneSignature;
         setCurrentFileState(currentFileRef.current);
         if (apiRef.current) {
-          const liveSignature = getLiveSceneSignature(apiRef.current.getSceneElementsIncludingDeleted?.() || apiRef.current.getSceneElements?.() || []);
+          const liveSignature = signatureOf(apiRef.current.getSceneElementsIncludingDeleted?.() || apiRef.current.getSceneElements?.() || []);
           if (currentFileSceneSignatureRef.current == null) currentFileSceneSignatureRef.current = liveSignature;
           try { localStorage.setItem("sketchizi-current-file-scene-signature", currentFileSceneSignatureRef.current); } catch {}
           updateDocumentDirty(liveSignature !== currentFileSceneSignatureRef.current);

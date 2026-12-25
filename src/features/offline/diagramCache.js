@@ -11,7 +11,7 @@
  */
 import { normalizeCloudDiagramResponse } from "../workspace/cloudDiagramPayload.js";
 import { STORES } from "./kvStore.js";
-import { elementSignatures, mergeScenes } from "./sceneMerge.js";
+import { documentSignatures, mergeScenes } from "./sceneMerge.js";
 import { entryKey, newClientId } from "./outbox.js";
 
 export const MAX_CACHED_DIAGRAMS = 60;
@@ -20,9 +20,9 @@ export const MAX_CACHED_DIAGRAMS = 60;
 export function createBaseTracker() {
   const map = new Map();
   return {
-    note(diagramId, revision, elements) {
+    note(diagramId, revision, document) {
       if (!diagramId) return;
-      map.set(String(diagramId), { revision, sigs: elementSignatures(elements) });
+      map.set(String(diagramId), { revision, sigs: documentSignatures(document) });
     },
     noteSigs(diagramId, revision, sigs) { if (diagramId) map.set(String(diagramId), { revision, sigs: sigs || null }); },
     get: (diagramId) => map.get(String(diagramId)) || null,
@@ -110,7 +110,7 @@ function offlineUnavailable() {
 function finishPlain({ response, id, fromCache, baseTracker }) {
   try {
     const { diagram, document } = normalizeCloudDiagramResponse(response, id);
-    baseTracker.note(diagram.id || id, diagram.revision ?? diagram.version ?? response?.revision ?? 0, document.elements);
+    baseTracker.note(diagram.id || id, diagram.revision ?? diagram.version ?? response?.revision ?? 0, document);
   } catch { /* an invalid response is the caller's problem, not the cache's */ }
   return fromCache ? withMark(response, { fromCache: true, pendingChanges: false }) : response;
 }
@@ -137,17 +137,17 @@ async function applyPending({ response, pending, id, fromCache, outbox, baseTrac
 
   if (fromCache || remoteRevision === pending.baseRevision) {
     // The server has not moved since the queued edit was based on it: show the local edits on the same revision.
-    baseTracker.noteSigs(id, pending.baseRevision, pending.baseSigs ?? elementSignatures(remote.document.elements));
+    baseTracker.noteSigs(id, pending.baseRevision, pending.baseSigs ?? documentSignatures(remote.document));
     return { ...base, document: pending.document, revision: pending.baseRevision, offline: mark };
   }
   // The server moved while edits were waiting: merge now, and queue the merged result on top of the new revision.
   const merged = merge({ local: pending.document, remote: remote.document, baseSigs: pending.baseSigs });
-  await outbox.rebase(pending.key, { baseRevision: remoteRevision, baseSigs: elementSignatures(remote.document.elements), document: merged.document, expectSeq: pending.seq });
+  await outbox.rebase(pending.key, { baseRevision: remoteRevision, baseSigs: documentSignatures(remote.document), document: merged.document, expectSeq: pending.seq });
   if (merged.contestedIds.length && pending.projectId) {
     // Both sides edited the same elements: keep the losing version as a separate diagram instead of dropping it.
     await outbox.recordCreate({ scope: pending.scope, clientId: newClientId(), projectId: pending.projectId, name: `${pending.name || remote.name} (conflicted copy)`, format: pending.format, document: pending.document, reason: "conflict-copy" });
   }
-  baseTracker.note(id, remoteRevision, remote.document.elements);
+  baseTracker.note(id, remoteRevision, remote.document);
   return { ...base, document: merged.document, revision: remoteRevision, offline: { ...mark, merged: true, mergeStats: merged.stats } };
 }
 

@@ -22,7 +22,7 @@ test("header shows current document identity and a distinct unsaved-to-file stat
 });
 
 test("file edits are tracked against the last opened or successfully saved scene", () => {
-  assert.match(fileManager, /function getLiveSceneSignature\(elements\)/);
+  assert.match(fileManager, /function getLiveSceneSignature\(elements, ownContent = ""\)/);
   assert.match(fileManager, /Math\.imul\(first \^ code, 16777619\)/);
   assert.match(fileManager, /currentFileSceneSignatureRef\.current = file/);
   assert.match(fileManager, /signature !== currentFileSceneSignatureRef\.current/);
@@ -41,7 +41,7 @@ test("new/open transitions warn before replacing an unsaved or browser-local wor
   assert.match(fileManager, /const reason = isDirty/);
   assert.match(fileManager, /Continuing may replace the current browser-local autosave/);
   assert.match(fileManager, /confirmCanvasReplacement\("create a new drawing"\)/);
-  assert.ok((fileManager.match(/confirmCanvasReplacement\(`open/g) || []).length >= 4,
+  assert.ok((fileManager.match(/confirmCanvasReplacement\(`open/g) || []).length >= 2 && (fileManager.match(/await placeFile\(/g) || []).length === 4,
     "expected guards in disk, folder, and recent-file open paths");
 });
 

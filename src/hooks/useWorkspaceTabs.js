@@ -37,7 +37,9 @@ import { createMarkdownDoc } from "../features/markdown/markdownDocModel.js";
 import { orderTabsByPin, togglePinTab, PIN_LIMIT_MESSAGE } from "../features/workspace/tabPinning.js";
 import { archiveDeletedDocument } from "../features/notion/notionClient.js";
 import { getOfflineLayer } from "../features/offline/runtime.js";
-import { elementSignatures, mergeElements, mergeScenes } from "../features/offline/sceneMerge.js";
+import { documentSignatures, mergeElements, mergeScenes } from "../features/offline/sceneMerge.js";
+import { withTabModeExtension } from "../features/workspace/cloudTabMode.js";
+import { contentOf, isContentTab } from "../features/workspace/tabContent.js";
 import { hasUnsavedCloudState, isSameContent, planCloudRefresh } from "../features/workspace/startupTabs.js";
 
 /**
@@ -84,6 +86,8 @@ export function useWorkspaceTabs({
   documentDirty,
   documentMetadataRef,
   fileActionsRef,
+  flushTabContentSave,
+  showTabContent,
   getCurrentFileSceneSignature,
   globalThemeRef,
   handleExcalidrawAPI,
@@ -226,6 +230,11 @@ export function useWorkspaceTabs({
       : tab));
   }, [persistCanvasTabs]);
 
+  // The content of such a tab changed: a file it was saved to is behind now.
+  const noteContentChange = useCallback((tabId) => {
+    if (tabId === activeCanvasIdRef.current && currentFileRef.current) markCurrentDocumentChanged(apiRef.current?.getSceneElementsIncludingDeleted?.() || []);
+  }, [activeCanvasIdRef, apiRef, currentFileRef, markCurrentDocumentChanged]);
+
   // Thinking Board content rides on its tab (like Todo items). The board component owns the live copy and
   // hands a debounced snapshot back here; the tab-bar rename keeps the board title in step.
   const updateThinkingBoard = useCallback((tabId, thinkingBoard) => {
@@ -237,18 +246,21 @@ export function useWorkspaceTabs({
         ...(thinkingBoard?.title?.trim() && tab.thinkingBoard?.title !== thinkingBoard.title ? { name: thinkingBoard.title.trim() } : {}),
       }
       : tab));
-  }, [persistCanvasTabs]);
+    noteContentChange(tabId);
+  }, [noteContentChange, persistCanvasTabs]);
 
   // The machines and cables of a Network tab ride on it in the same way.
   const updateNetworkLab = useCallback((tabId, networkLab) => {
     persistCanvasTabs(canvasTabsRef.current.map((tab) => tab.id === tabId ? { ...tab, networkLab } : tab));
-  }, [persistCanvasTabs]);
+    noteContentChange(tabId);
+  }, [noteContentChange, persistCanvasTabs]);
 
   // A Markdown tab keeps its text on the tab (like Thinking Boards). A rename in the tab bar is kept: the
   // document title only drives the tab name when the title itself was edited.
   const updateMarkdownDoc = useCallback((tabId, markdownDoc) => {
     persistCanvasTabs(canvasTabsRef.current.map((tab) => tab.id === tabId ? { ...tab, markdownDoc } : tab));
-  }, [persistCanvasTabs]);
+    noteContentChange(tabId);
+  }, [noteContentChange, persistCanvasTabs]);
 
   // Live Notion documents keep their sync state on the tab (`tab.notionLive`), next to the Markdown text.
   // `name` follows a rename made in Notion (the page title is the tab name).
@@ -417,6 +429,7 @@ export function useWorkspaceTabs({
   const unconfirmedCloudRef = useRef(new Map());
   const switchCanvasTab = useCallback((nextId) => {
     if (!nextId || nextId === activeCanvasIdRef.current) return;
+    flushTabContentSave?.();
     const previousId = activeCanvasIdRef.current;
     const currentSnapshot = apiRef.current
       ? captureCanvasTabSnapshot()
@@ -487,7 +500,7 @@ export function useWorkspaceTabs({
         cloudRevisionRegistryRef.current.note(session.diagramId, session.revision);
         const merged = savedDocument === cloudDocument ? null : { elements: savedDocument.elements, files: savedDocument.files || {} };
         unconfirmedCloudRef.current.delete(session.diagramId);
-        baseTracker.note(session.diagramId, session.revision, savedDocument.elements);
+        baseTracker.note(session.diagramId, session.revision, savedDocument);
         if (merged) {
           const fingerprint = sceneFingerprint(merged.elements, merged.files);
           cloudFingerprintsRef.current.set(session.diagramId, { saved: fingerprint, queued: fingerprint });
@@ -495,7 +508,7 @@ export function useWorkspaceTabs({
           // Back on this tab already: bring what came from the server into the open canvas, keeping newer edits.
           if (activeCanvasIdRef.current === previousId && cloudSessionRef.current.diagramId === session.diagramId && api?.updateScene) {
             cloudSessionRef.current.revision = session.revision;
-            const { elements } = mergeElements({ local: api.getSceneElements?.() || [], remote: merged.elements, baseSigs: elementSignatures(cloudDocument.elements) });
+            const { elements } = mergeElements({ local: api.getSceneElements?.() || [], remote: merged.elements, baseSigs: documentSignatures(cloudDocument) });
             api.updateScene({ elements: hydrateFilesSync(api, restoreElements(elements, null, { repairBindings: true }), merged.files).elements, captureUpdate: CaptureUpdateAction.NEVER });
           }
         }
@@ -573,8 +586,8 @@ export function useWorkspaceTabs({
       ...(isMarkdownTab ? { markdownDoc: createMarkdownDoc({ title: requestedName || `Markdown ${nextMarkdownNumber}`, ...(typeof markdownText === "string" ? { text: markdownText } : {}) }) } : {}),
       ...(isNetworkTab ? { networkLab: createLab({ title: requestedName || `Network ${nextNetworkNumber}` }) } : {}),
       // Extra tab fields set at creation, e.g. `notionLive` for a document opened from Notion (see features/notion/notionLive.js).
-      ...(extra && typeof extra === "object" ? extra : {}),
       ...(isThinkingTab ? { thinkingBoard: createThinkingBoard({ title: requestedName || `Thinking Board ${nextThinkingNumber}` }) } : {}),
+      ...(extra && typeof extra === "object" ? extra : {}),
       snapshot: isPagesTab ? createDefaultPagesSnapshot(apiRef.current) : {
         elements: framesScaffold?.elements || [],
         appState: { viewBackgroundColor: apiRef.current?.getAppState?.().viewBackgroundColor || "#ffffff", ...(framesScaffold?.appState || {}) },
@@ -606,10 +619,11 @@ export function useWorkspaceTabs({
         switchCanvasTab(match.id);
         return true;
       },
-      create: (name) => {
+      active: () => canvasTabsRef.current.find((tab) => tab.id === activeCanvasIdRef.current) || null,
+      create: (name, { type = "canvas", mode: _mode, ...extra } = {}) => {
         if (!apiRef.current) return false;
         const label = String(name || "").replace(/\.(excalidraw|sketchizi)(\.json)?$|\.json$/i, "").trim();
-        createCanvasTab({ name: label || undefined, gridSetup: false });
+        createCanvasTab({ name: label || undefined, type, gridSetup: false, extra });
         return true;
       },
     };
@@ -850,6 +864,7 @@ export function useWorkspaceTabs({
   }, [archiveClosedTab, persistCanvasTabs, returnToWelcomeScreen, showClosedTabToast, switchCanvasTab, toolStyles]);
 
   const closeCanvasTab = useCallback((tabId) => {
+    if (tabId === activeCanvasIdRef.current) flushOpenEditors(); // words typed just now count as well
     const currentTabs = canvasTabsRef.current;
     const tab = currentTabs.find((item) => item.id === tabId);
     if (!tab) return;
@@ -879,9 +894,12 @@ export function useWorkspaceTabs({
       elements: sceneElements,
       dirty: hasDocumentUnsavedChanges,
     });
-    const hasUnsavedChanges = hasDocumentUnsavedChanges || (Boolean(tab.dirty) && !pristine);
     const cloudBacked = Boolean(snapshot?.cloudSession?.active && snapshot?.cloudSession?.diagramId && snapshot?.cloudDetached !== true);
     const fileBacked = !cloudBacked && isTabBackedByFileOrCloud(snapshot);
+    // `tab.dirty` also means "not yet autosaved in this browser". For a tab with a file, only a difference from that file
+    // counts, or closing a file that was just opened would warn about changes nobody made.
+    const comparedWithFile = fileBacked && typeof snapshot?.fileDirty === "boolean";
+    const hasUnsavedChanges = hasDocumentUnsavedChanges || (Boolean(tab.dirty) && !pristine && !comparedWithFile);
     // A clean file/cloud-backed canvas can close directly. Unbacked content
     // still needs the recovery choice even if its dirty bit has not propagated.
     const needsCloseConfirmation = !pristine && (!fileBacked && !cloudBacked || hasUnsavedChanges);
@@ -961,11 +979,11 @@ export function useWorkspaceTabs({
       const startState = tab.snapshot.cloudSaveState?.state;
       if (hasUnsavedCloudState(startState)) continue;
       const { diagramId } = session;
-      const isContentTab = ["thinking", "markdown", "network"].includes(tab.type) || ["thinking", "markdown", "network"].includes(tab.mode);
+      const ownContent = isContentTab(tab) ? contentOf(tab) : null;
       const shown = restoreElements(tab.snapshot.elements || [], null, { repairBindings: true });
       const shownRevision = session.revision;
       // What this device last knew to be on the server: the starting point for merging an edit made before the reply.
-      const entry = { revision: shownRevision, shown, sigs: startState === "saved" ? elementSignatures(shown) : null };
+      const entry = { revision: shownRevision, shown, sigs: startState === "saved" ? documentSignatures({ elements: shown, extensions: withTabModeExtension({}, tab) }) : null };
       baseTracker.noteSigs(diagramId, shownRevision, entry.sigs);
       unconfirmedCloudRef.current.set(diagramId, entry);
       const update = (patch) => {
@@ -995,14 +1013,16 @@ export function useWorkspaceTabs({
         const revision = diagram.revision ?? result?.revision ?? result?.version;
         const remoteElements = restoreElements(document.elements, null, { repairBindings: true });
         const now = readCurrent(current);
-        const plan = planCloudRefresh({
+        if (ownContent !== null && isLive()) flushTabContentSave?.();
+        // Edited here since: the next save finds the newer version and merges both.
+        const edited = ownContent !== null && (startState === "error" || contentOf(canvasTabsRef.current.find((item) => item.id === tab.id)) !== ownContent);
+        const plan = edited ? "keep" : planCloudRefresh({
           shownElements: shown, currentElements: now.elements, remoteElements,
           startState, currentState: now.state, knownRevision: registry.get(diagramId), remoteRevision: revision,
         });
         if (plan === "ignore") { unconfirmedCloudRef.current.delete(diagramId); return; }
         if (plan === "keep") {
-          if (isContentTab) registry.note(diagramId, revision);
-          if (isContentTab || Number(revision) === Number(shownRevision)) { unconfirmedCloudRef.current.delete(diagramId); return; }
+          if (Number(revision) === Number(shownRevision)) { unconfirmedCloudRef.current.delete(diagramId); return; }
           // The server moved on too. The read above made its version the merge base, which would make everything
           // new there look deleted here: put the real starting point back so the next save merges both.
           baseTracker.noteSigs(diagramId, shownRevision, entry.sigs);
@@ -1038,6 +1058,7 @@ export function useWorkspaceTabs({
           },
         };
         update(() => refreshed);
+        if (ownContent !== null) showTabContent?.(tab.id, document, { extensions: withTabModeExtension({}, current) });
         if (plan === "replace") cloudFingerprintsRef.current.delete(diagramId);
         if (!live) return;
         if (plan === "replace") { applyCanvasTabSnapshot(refreshed); return; }

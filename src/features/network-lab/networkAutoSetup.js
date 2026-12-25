@@ -5,6 +5,7 @@ import { deviceById, linkAt, otherEnd, patchConfig, patchPort, roleOf, routerPor
 import { gatewayOf, interfacesOf, reach } from "./networkLinks.js";
 import { natOf, portsToInternet, setupNat } from "./networkNat.js";
 import { areaOf, ospfFor } from "./networkOspf.js";
+import { addMissingRouters } from "./networkRouters.js";
 import { findProblems, lookup, requestLease, routesOf } from "./networkSim.js";
 
 const across = (lab, device, port) => { const link = linkAt(lab, device.id, port); return link ? otherEnd(link, device.id) : null; };
@@ -26,8 +27,8 @@ function vlansBehind(lab, id) {
 
 /** `{ lab, changes: [text] }`; no changes when there is nothing to do. */
 export function autoSetup(start) {
-  let lab = start;
-  const changes = [];
+  // Machines that only a router can join get one first; the rounds below then set it up.
+  let { lab, changes } = addMissingRouters(start);
   // An address given at the end of one round can tell a router port of the next which network it is in.
   for (let round = 0; round < 4; round += 1) {
     const next = oneRound(lab);

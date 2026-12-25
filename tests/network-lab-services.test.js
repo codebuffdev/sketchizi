@@ -329,3 +329,35 @@ test("A network as a picture and as text", () => {
   for (const device of lab.devices) assert.equal(text.includes(`${device.name} (`), device.kind !== "internet");
   assert.ok(!/undefined|\[object/.test(text));
 });
+
+test("a router is added where only a router can help", () => {
+  // Two VLANs on two switches, no router: nothing but a router can join them.
+  let lab = build(["switch", "switch", "pc", "pc", "pc"], [["SW1", "SW2"], ["SW1", "PC1"], ["SW1", "PC2"], ["SW2", "PC3"]]);
+  lab = vlanOf(vlanOf(lab, "SW1", "PC1", 10), "SW2", "PC3", 20);
+  lab = vlanOf(lab, "SW1", "PC2", 10);
+  const told = findProblems(lab).find((item) => item.fix?.type === "router");
+  assert.match(told.text, /VLAN 10 and 20 do not reach each other/);
+  const fixed = applyFix(lab, told.fix);
+  assert.equal(fixed.devices.filter((device) => device.kind === "router").length, 1);
+  const done = autoSetup(lab);
+  assert.ok(done.changes.some((line) => /^Added R1 on SW\d: it joins VLAN 10 and 20$/.test(line)), done.changes.join("\n"));
+  assert.deepEqual(findProblems(done.lab), []);
+  assert.ok(everyone(done.lab).every(([, , result]) => result.ok));
+  assert.equal(autoSetup(done.lab).lab.devices.length, done.lab.devices.length, "a second click adds nothing");
+  const router = named(done.lab, "R1");
+  for (const other of lab.devices) assert.ok(other.x !== router.x || other.y !== router.y, "it covers nothing");
+});
+
+test("one VLAN, or a router already there, needs no new router", () => {
+  const plain = build(["switch", "pc", "pc"], [["SW1", "PC1"], ["SW1", "PC2"]]);
+  assert.equal(autoSetup(plain).lab.devices.length, 3);
+  let lab = build(["switch", "pc", "pc", "router"], [["SW1", "PC1"], ["SW1", "PC2"], ["SW1", "R1"]]);
+  lab = vlanOf(vlanOf(lab, "SW1", "PC1", 10), "SW1", "PC2", 20);
+  assert.equal(autoSetup(lab).lab.devices.length, 4);
+});
+
+test("the Internet on a switch with several machines gets a router in between", () => {
+  const done = autoSetup(build(["switch", "pc", "pc", "internet"], [["SW1", "PC1"], ["SW1", "PC2"], ["SW1", "Internet"]]));
+  assert.match(done.changes[0], /^Added R1 between .* and SW1: it shares the one address of/);
+  for (const name of ["PC1", "PC2"]) assert.ok(go(done.lab, name, "8.8.8.8").ok);
+});

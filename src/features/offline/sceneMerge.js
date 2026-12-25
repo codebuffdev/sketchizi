@@ -21,6 +21,9 @@
  *     both changed (or no base)       -> higher `version` wins, tie -> lower `versionNonce`
  *                                        (Excalidraw's own reconcile rule); counted as contested
  */
+import { CLOUD_TAB_MODE_KEY } from "../workspace/cloudTabMode.js";
+import { contentSignatures, mergeOwnContent, sameContent } from "./contentMerge.js";
+
 const signature = (element) => `${element?.version ?? 0}:${element?.versionNonce ?? 0}`;
 const isLive = (element) => Boolean(element) && typeof element.id === "string" && !element.isDeleted;
 
@@ -32,6 +35,12 @@ export function elementSignatures(elements) {
   }
   return out;
 }
+
+/** The merge base of a whole document: its elements, and the content of a tab that is not a drawing. */
+export const documentSignatures = (document) => ({ ...elementSignatures(document?.elements), ...contentSignatures(document?.extensions) });
+
+/** True when two documents hold the same drawing and the same content of their own. */
+export const sameDocument = (a, b) => sameScene(a?.elements, b?.elements) && sameContent(a?.extensions, b?.extensions);
 
 /** True when two element lists describe the same live scene. */
 export function sameScene(a, b) {
@@ -65,6 +74,7 @@ export function mergeElements({ local = [], remote = [], baseSigs = null } = {})
     localEdited: 0, remoteEdited: 0,
     localDeleted: 0, remoteDeleted: 0, // deletions that were honoured
     contested: 0,
+    bothKept: 0, // places in a text where the lines of both sides were kept
   };
   const contestedIds = [];
   const chosen = new Map();
@@ -144,6 +154,9 @@ export function mergeScenes({ local, remote, baseSigs = null }) {
     extensions: { ...(remoteDoc.extensions || {}), ...(localDoc.extensions || {}) },
     format: remoteDoc.format || localDoc.format || "excalidraw",
   };
+  const own = mergeOwnContent({ local: localDoc.extensions, remote: remoteDoc.extensions, baseSigs, stats, contestedIds });
+  if (own) document.extensions[CLOUD_TAB_MODE_KEY] = own;
+  stats.changedByRemote = stats.remoteAdded + stats.remoteEdited + stats.remoteDeleted;
   return { document, stats, contestedIds };
 }
 
@@ -158,5 +171,6 @@ export function describeMerge(stats) {
   if (edited) parts.push(`${edited} edited`);
   if (removed) parts.push(`${removed} removed`);
   const base = parts.length ? `Merged changes from another session (${parts.join(", ")}).` : "Merged with the latest saved version.";
+  if (stats.bothKept) return `${base} Lines changed in both places are both kept.`;
   return stats.contested ? `${base} ${stats.contested} item${stats.contested === 1 ? " was" : "s were"} edited in both places; the newest edit was kept.` : base;
 }
