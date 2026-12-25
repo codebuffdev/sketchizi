@@ -127,6 +127,9 @@ export default function TextSizeIndicator({
       }
     }
 
+    // The size of one thing is useful; a label under each of many only covers the board.
+    if (elementsToIndicate.length > 1) { elementsToIndicate.length = 0; addedIds.clear(); }
+
     // Include an actively drawn/edited linear element so length in cm updates live while drawing
     const activeLinear = appState.newElement || (appState.editingLinearElement?.elementId ? byId.get(appState.editingLinearElement.elementId) : null);
     if (activeLinear && isLinearElementType(activeLinear.type)) {
