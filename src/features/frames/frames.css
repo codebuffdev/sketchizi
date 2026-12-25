@@ -32,11 +32,9 @@
   --fn-box-line: rgba(255, 255, 255, 0.14);
 }
 
-/* ---- The name above a frame: a small label (its size and colour: frameLook.js) ---- */
-.excalidraw .frame-name { box-sizing: border-box; padding: 3px 9px; border-radius: 7px; background: #e6ebf2; font-family: var(--font-ui, system-ui, sans-serif); font-weight: 600; }
-.excalidraw.theme--dark .frame-name { background: #242c39; }
-.excalidraw .frame-name:has(input) { padding: 0; background: none; }
-.excalidraw .frame-name input { transform: none !important; padding: 3px 9px !important; border-radius: 7px !important; font: inherit !important; }
+/* ---- The name above a frame: plain small text (its size and colour: frameLook.js) ---- */
+.excalidraw .frame-name { font-family: var(--font-ui, system-ui, sans-serif); font-weight: 500; }
+.app .excalidraw.excalidraw .frame-name input { height: auto; min-height: 0; padding: 2px 5px !important; transform: translate(-5px, 2px) !important; border: 0 !important; border-radius: 4px !important; outline: 0 !important; box-shadow: 0 0 0 1px #94a3b8 !important; font: inherit !important; }
 
 /* ---- Edit stage: 28px grid + active-frame ring (both non-interactive) ---- */
 .sk-frame-grid,
