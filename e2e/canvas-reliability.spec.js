@@ -163,6 +163,18 @@ test("a note added past the edge of the screen comes into view, open for typing"
   await expect.poll(async () => (await state(page)).editing).toBe(true);
 });
 
+test("Tab while typing in a note also works when Excalidraw is not listening for a lost focus", async ({ page }) => {
+  await openCanvas(page);
+  await insertStickyFromDock(page);
+  await expect.poll(async () => (await state(page)).editing).toBe(true);
+  await page.keyboard.type("Kept");
+  await page.evaluate(() => { document.querySelector("textarea.excalidraw-wysiwyg").onblur = null; });
+  await page.keyboard.press("Tab");
+  await expect.poll(async () => (await state(page)).elements.filter((e) => e.type === "stickynote").length).toBe(2);
+  await expect.poll(async () => (await state(page)).editing).toBe(true);
+  expect((await state(page)).elements.some((e) => e.text === "Kept")).toBe(true);
+});
+
 test("Tab on an ordinary filled shape does not duplicate it", async ({ page }) => {
   await openCanvas(page);
   await drawRectangle(page);

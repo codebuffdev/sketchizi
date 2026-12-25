@@ -87,12 +87,21 @@ function tabWhileTyping(event, api) {
   if (!isStickyNote(find())) return false;
   event.preventDefault();
   event.stopImmediatePropagation();
-  const { shiftKey } = event;
-  event.target.blur(); // Excalidraw saves the text when its editor loses focus
-  requestAnimationFrame(() => {
+  const { shiftKey, target } = event;
+  let frame = 0;
+  const next = () => {
+    if (api.getAppState().editingTextElement?.id === editing.id) {
+      // Excalidraw ignores a lost focus for moments (it has just opened the text, a menu was used): Escape always works.
+      if (frame === 2) target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
+      frame += 1;
+      if (frame < 30) requestAnimationFrame(next); else target.focus?.();
+      return;
+    }
     const source = find();
     if (source && !api.getAppState().editingTextElement) addNoteBeside(api, source, { dx: shiftKey ? -1 : 1, dy: 0 });
-  });
+  };
+  target.blur(); // Excalidraw saves the text when its editor loses focus
+  requestAnimationFrame(next);
   return true;
 }
 
