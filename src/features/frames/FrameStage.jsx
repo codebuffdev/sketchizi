@@ -16,22 +16,23 @@ const retry = (fn) => {
  *  - edit: steel-mist backdrop + a 28px grid overlay + a ring on the active frame
  *  - present: solid, grid-free stage; frame outline/name hidden and content clipped to the frame
  * Renders nothing but the two non-interactive edit overlays.
+ * A normal canvas (`storyboard` false) keeps its own background and look; only the presenting part applies there.
  */
-export default function FrameStage({ apiRef, apiReady, activeCanvasId, isDarkTheme, presenting, lockRef }) {
+export default function FrameStage({ storyboard = true, apiRef, apiReady, activeCanvasId, isDarkTheme, presenting, lockRef }) {
   const gridRef = useRef(null);
   const ringRef = useRef(null);
 
   // Backdrop colour (stored pre-filter so Excalidraw's dark filter renders the exact hex).
   useEffect(() => {
     const api = apiRef.current;
-    if (!apiReady || !api?.updateScene) return undefined;
+    if (!storyboard || !apiReady || !api?.updateScene) return undefined;
     const color = canvasColorForScene(getFrameBackdrop(isDarkTheme, presenting), Boolean(isDarkTheme));
     const apply = () => {
       if (String(api.getAppState()?.viewBackgroundColor || "").toLowerCase() === color) return;
       api.updateScene({ appState: { viewBackgroundColor: color }, captureUpdate: CaptureUpdateAction.NEVER });
     };
     return retry(apply);
-  }, [apiRef, apiReady, activeCanvasId, isDarkTheme, presenting]);
+  }, [apiRef, apiReady, activeCanvasId, isDarkTheme, presenting, storyboard]);
 
   // Present: no frame outline or label, everything clipped to the frame; restored on exit.
   useEffect(() => {
@@ -53,7 +54,7 @@ export default function FrameStage({ apiRef, apiReady, activeCanvasId, isDarkThe
   // Grid + ring track pan/zoom by mutating styles directly (no React render per camera frame).
   useEffect(() => {
     const api = apiRef.current;
-    if (presenting || !apiReady || !api?.onChange) return undefined;
+    if (!storyboard || presenting || !apiReady || !api?.onChange) return undefined;
     let raf = 0;
     const update = () => {
       raf = 0;
@@ -97,9 +98,10 @@ export default function FrameStage({ apiRef, apiReady, activeCanvasId, isDarkThe
       window.removeEventListener("resize", schedule);
       if (typeof unsubscribe === "function") unsubscribe();
     };
-  }, [apiRef, apiReady, activeCanvasId, presenting, lockRef]);
+  }, [apiRef, apiReady, activeCanvasId, presenting, lockRef, storyboard]);
 
   if (presenting) return null;
+  if (!storyboard) return null;
   return (
     <>
       <div ref={gridRef} className="sk-frame-grid" aria-hidden="true" data-testid="frame-grid" />

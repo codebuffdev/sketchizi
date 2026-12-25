@@ -125,6 +125,14 @@ html[data-hud-drawing="true"] .sk-frame-nav * { pointer-events: none; }
 .sk-frame-nav button.sk-frame-nav-current:hover:not(:disabled),
 .sk-frame-nav button.sk-frame-nav-action.is-present:hover:not(:disabled) { background: var(--fn-hover); box-shadow: inset 0 0 0 1px var(--fn-ring); }
 
+/* On a normal canvas: one small button, there only when the canvas has frames. */
+.sk-frame-nav.is-canvas { gap: 2px; padding: 4px; border-radius: 13px; font-size: 13px; }
+.sk-frame-nav.is-canvas .sk-frame-nav-action,
+.sk-frame-nav.is-canvas .sk-frame-nav-btn { height: 28px; border-radius: 9px; background: transparent; box-shadow: none; }
+.sk-frame-nav.is-canvas .sk-frame-nav-action { padding: 0 10px; }
+.sk-frame-nav.is-canvas .sk-frame-nav-action b { font-weight: 600; }
+.sk-frame-nav.is-canvas .sk-frame-nav-btn { width: 24px; color: var(--fn-muted); }
+
 /* ---- Jump popover ---- */
 .sk-frame-jump {
   position: absolute;
@@ -144,7 +152,11 @@ html[data-hud-drawing="true"] .sk-frame-nav * { pointer-events: none; }
 }
 .sk-frame-jump-title { padding: 6px 10px 4px; color: var(--fn-muted); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .sk-frame-jump-list { max-height: min(320px, 50vh); overflow-y: auto; margin: 0; padding: 0; list-style: none; }
-.sk-frame-jump-option { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; text-align: left; }
+.sk-frame-jump-list li { display: flex; align-items: center; border-radius: 11px; }
+.sk-frame-jump-list li.is-moving { background: var(--fn-hover); }
+.sk-frame-nav .sk-frame-jump-grip { flex: none; display: grid; place-items: center; width: 22px; height: 30px; padding: 0; color: var(--fn-muted); cursor: grab; touch-action: none; }
+.sk-frame-nav .is-moving .sk-frame-jump-grip { cursor: grabbing; }
+.sk-frame-jump-option { min-width: 0; display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; text-align: left; }
 .sk-frame-jump-option.is-current { background: var(--fn-hover); font-weight: 650; box-shadow: inset 0 0 0 1px var(--fn-ring); }
 .sk-frame-jump-index { font-variant-numeric: tabular-nums; color: var(--fn-muted); }
 .sk-frame-jump-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -166,6 +178,10 @@ html[data-hud-drawing="true"] .sk-frame-nav * { pointer-events: none; }
 .sk-frame-mask { position: fixed; background: #f1f5f9; pointer-events: none; }
 .app.theme-dark .sk-frame-mask { background: #090a0d; }
 .sk-frame-shield { position: fixed; inset: 0; pointer-events: auto; cursor: pointer; background: transparent; }
+
+.sk-frame-shield.is-laser { cursor: none; }
+.sk-frame-laser { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.sk-frame-presenter-controls .is-laser[aria-pressed="true"] { color: #ef4444; background: var(--fn-hover); }
 
 .sk-frame-presenter-controls {
   position: fixed;
@@ -204,6 +220,12 @@ html[data-hud-drawing="true"] .sk-frame-nav * { pointer-events: none; }
   .sk-icon-library-portal-host, .excalidraw .layer-ui__wrapper,
   .sketchizi-grid-spotlight, .sk-frame-grid
 ) { visibility: hidden !important; }
+/* In full screen the app keeps room for its title bar, which would push the slide down and cut its bottom off. */
+html:root body .app.app.app[data-frames-presenting="true"] { padding-top: 0 !important; }
+/* A normal canvas carries many more layers (comments, tours, link chips, notes on hover): show the drawing and nothing else. */
+.app[data-frames-presenting="true"] :not(.sk-frame-presenter, .sk-frame-presenter *, .excalidraw__canvas.static, .excalidraw__embeddable-container, .excalidraw__embeddable-container *),
+body:has(.app[data-frames-presenting="true"]) > :not(#root) { visibility: hidden !important; }
+.app[data-frames-presenting="true"] :is(.sk-frame-presenter, .excalidraw__canvas.static, .excalidraw__embeddable-container) { visibility: visible; }
 
 @media (prefers-reduced-motion: reduce) {
   .sk-frame-nav, .sk-frame-presenter-controls, .sk-frame-nav button { transition-duration: 1ms !important; }

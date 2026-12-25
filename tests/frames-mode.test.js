@@ -148,9 +148,10 @@ test("new Frames tab is created with Frame 1 (960x560) scaffold and persisted ty
   assert.match(elements, /neighbourGap: FRAME_GAP/);
 });
 
-test("navigator is mounted for Frames tabs only and fades to 0.25 (not the shared 8%) while drawing", () => {
+test("navigator is mounted for Storyboards and normal canvases only, and fades to 0.25 (not the shared 8%) while drawing", () => {
   const app = read("src/App.jsx");
-  assert.match(app, /getWorkspaceTabMode\(canvasTabs\.find\(\(tab\) => tab\.id === activeCanvasId\)\) === "frames" && \(\s*<FrameNavigator/);
+  assert.match(app, /const canPresentFrames = frameTabMode === "frames" \|\| frameTabMode === "canvas";/);
+  assert.match(app, /canPresentFrames && \(\s*<FrameNavigator key=\{frameTabMode\} storyboard=\{frameTabMode === "frames"\}/);
   assert.equal((app.match(/<FrameNavigator/g) || []).length, 1);
   assert.doesNotMatch(read("src/styles/compact-hud.css"), /sk-frame-nav/);
   assert.match(read("src/features/frames/frames.css"), /html\[data-hud-drawing="true"\] \.sk-frame-nav \{ opacity: 0\.25;/);

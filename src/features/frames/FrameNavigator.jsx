@@ -9,6 +9,7 @@ import {
   FRAME_GAP,
   PRESENT_CAMERA_DURATION_MS,
   PRESENT_FIT_FACTOR,
+  PRESENT_MAX_ZOOM,
   formatFrameCounter,
   getBoardFrames,
   getFrameLabel,
@@ -17,11 +18,16 @@ import {
   nextFrameName,
   nextFrameOrder,
   planNewFramePlacement,
+  reorderFrames,
 } from "./frameModel.js";
 import { EMPTY_BOARD, readBoard } from "./frameBoard.js";
 import { createFrameElement } from "./frameElements.js";
 import { createCameraController } from "./frameCamera.js";
+import FrameJumpList from "./FrameJumpList.jsx";
+import FrameLaser from "./FrameLaser.jsx";
 import FrameStage from "./FrameStage.jsx";
+import { PRESENT_EVENT } from "./presentEvent.js";
+import { takeKeyboard } from "./presenterKeys.js";
 import useFrameContainment from "./useFrameContainment.js";
 import "./frames.css";
 
@@ -29,14 +35,18 @@ const Glyph = ({ children, size = 16 }) => (
   <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
 );
 
+/** Undo and the other canvas keys need the focus on the canvas. */
+const focusCanvas = () => document.querySelector(".excalidraw-container")?.focus({ preventScroll: true });
+
 /**
  * Floating Frames-mode dock:  [ ‹ ] 01 / 03 [ › ] | [ ▢ Name ⌄ ] [ + Frame ] | [ ▶ Present ]
- * Only mounted for Frames tabs; Infinity / Pages / System Design never render it.
+ * On a normal canvas (`storyboard` false) it is only  [ ▶ Present ⌄ ],  and only once the canvas has a frame.
  */
-export default function FrameNavigator({ apiRef, apiReady, activeCanvasId, isDarkTheme = false, canEdit = true, showToast }) {
+export default function FrameNavigator({ storyboard = true, apiRef, apiReady, activeCanvasId, isDarkTheme = false, canEdit = true, showToast }) {
   const [board, setBoard] = useState(EMPTY_BOARD);
   const [menuOpen, setMenuOpen] = useState(false);
   const [presenting, setPresenting] = useState(false);
+  const returnViewRef = useRef(null);
   const lockRef = useRef({ id: null, until: 0 });
   const boardRef = useRef(board);
   boardRef.current = board;
@@ -83,7 +93,7 @@ export default function FrameNavigator({ apiRef, apiReady, activeCanvasId, isDar
     });
     const viewport = getFrameViewport(frame, { width: state.width, height: state.height }, {
       factor: present ? PRESENT_FIT_FACTOR : FRAME_FIT_FACTOR,
-      maxZoom: 2,
+      maxZoom: present ? PRESENT_MAX_ZOOM : 2,
       neighbourGap: FRAME_GAP,
       ...insets,
       heightFactor: present ? PRESENT_FIT_FACTOR : FRAME_EDIT_HEIGHT_FACTOR,
@@ -134,13 +144,13 @@ export default function FrameNavigator({ apiRef, apiReady, activeCanvasId, isDar
   }, [apiRef, canEdit, goToFrame, showToast]);
 
   // Everything lives inside frames: no starting work in the gaps, strays are pulled back in.
-  useFrameContainment({ apiRef, apiReady, activeCanvasId, canEdit, presenting, showToast });
+  useFrameContainment({ apiRef, apiReady: apiReady && storyboard, activeCanvasId, canEdit, presenting, showToast });
 
   // A storyboard never opens empty: if the tab's scene has no frames and no content at all (a brand-new
   // board, or one whose saved scene loaded blank), seed "Frame 1" and focus it. Boards that still hold
   // other content are left alone, so a frame the user deliberately deleted is never forced back.
   useEffect(() => {
-    if (!apiReady || !canEdit) return undefined;
+    if (!storyboard || !apiReady || !canEdit) return undefined;
     const api = apiRef.current;
     if (!api?.getSceneElements) return undefined;
     // Wait a beat: on a tab switch the saved scene is restored just after the API reports ready.
@@ -160,42 +170,85 @@ export default function FrameNavigator({ apiRef, apiReady, activeCanvasId, isDar
       });
     }, 300);
     return () => clearTimeout(timer);
-  }, [apiRef, apiReady, canEdit, activeCanvasId, goToFrame]);
+  }, [apiRef, apiReady, canEdit, activeCanvasId, goToFrame, storyboard]);
 
   // Jump popover: close on outside press / Escape.
   useEffect(() => {
     if (!menuOpen) return undefined;
     const onPointerDown = (event) => { if (!rootRef.current?.contains(event.target)) setMenuOpen(false); };
-    const onKeyDown = (event) => { if (event.key === "Escape") { event.stopPropagation(); setMenuOpen(false); } };
+    const onKeyDown = (event) => { if (event.key === "Escape") { event.stopPropagation(); setMenuOpen(false); focusCanvas(); } };
     document.addEventListener("pointerdown", onPointerDown, true);
     document.addEventListener("keydown", onKeyDown, true);
     return () => { document.removeEventListener("pointerdown", onPointerDown, true); document.removeEventListener("keydown", onKeyDown, true); };
   }, [menuOpen]);
 
+  const reorder = useCallback((ids) => {
+    const api = apiRef.current;
+    if (!api || !canEdit) return;
+    api.updateScene({ elements: reorderFrames(api.getSceneElementsIncludingDeleted(), ids), captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+    refreshBoard();
+  }, [apiRef, canEdit, refreshBoard]);
+
   const startPresenting = useCallback(() => {
     const api = apiRef.current;
-    if (!api || boardRef.current.frames.length === 0) return;
+    if (!api) return;
+    if (getBoardFrames(api.getSceneElements()).length === 0) {
+      showToast?.("Nothing to present yet. Press F and draw a frame around each part you want to show.");
+      return;
+    }
     setMenuOpen(false);
+    const state = api.getAppState();
+    returnViewRef.current = { zoom: Number(state.zoom?.value ?? state.zoom) || 1, scrollX: state.scrollX, scrollY: state.scrollY };
     api.updateScene({ appState: { selectedElementIds: {} }, captureUpdate: CaptureUpdateAction.NEVER });
     try { document.documentElement.requestFullscreen?.()?.catch?.(() => {}); } catch { /* fullscreen is optional */ }
     setPresenting(true);
-  }, [apiRef]);
+  }, [apiRef, showToast]);
+
+  useEffect(() => {
+    window.addEventListener(PRESENT_EVENT, startPresenting);
+    return () => window.removeEventListener(PRESENT_EVENT, startPresenting);
+  }, [startPresenting]);
 
   const stopPresenting = useCallback(() => {
+    const view = returnViewRef.current;
+    if (!view) return; // already leaving: closing fullscreen reports a second time
+    returnViewRef.current = null;
     setPresenting(false);
     try { if (document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {}); } catch { /* ignore */ }
-    // Back to the editing fit on the frame we stopped at.
-    window.setTimeout(() => goToIndex(boardRef.current.index, { present: false }), 120);
-  }, [goToIndex]);
+    window.setTimeout(() => {
+      apiRef.current?.refresh?.();
+      // A storyboard goes back to the editing fit on the frame we stopped at, a canvas to where it was.
+      if (storyboard) { goToIndex(boardRef.current.index, { present: false }); return; }
+      lockRef.current = { id: null, until: 0 };
+      cameraRef.current.flyTo(view, { onDone: refreshBoard });
+    }, 120);
+  }, [apiRef, goToIndex, refreshBoard, storyboard]);
 
   const { frames, index } = board;
   const total = frames.length;
   const current = frames[index];
+  const jumpList = menuOpen && total > 0 && (
+    <FrameJumpList frames={frames} index={index} onReorder={canEdit ? reorder : undefined} onDropped={focusCanvas} onPick={(frame) => { setMenuOpen(false); goToFrame(frame); }} />
+  );
 
   return (
     <>
-      <FrameStage apiRef={apiRef} apiReady={apiReady} activeCanvasId={activeCanvasId} isDarkTheme={isDarkTheme} presenting={presenting} lockRef={lockRef} />
-      {!presenting && (
+      <FrameStage storyboard={storyboard} apiRef={apiRef} apiReady={apiReady} activeCanvasId={activeCanvasId} isDarkTheme={isDarkTheme} presenting={presenting} lockRef={lockRef} />
+      {!presenting && !storyboard && total > 0 && (
+        <div ref={rootRef} className="sk-frame-nav is-canvas" role="toolbar" aria-label="Present frames" data-testid="canvas-present">
+          <button type="button" className="sk-frame-nav-action is-present" onClick={startPresenting} title="Present frame by frame (Esc to exit)">
+            <Glyph size={14}><path d="m7 4 13 8-13 8z" fill="currentColor" /></Glyph>
+            <b>Present</b>
+          </button>
+          <div className="sk-frame-nav-picker">
+            <button type="button" className="sk-frame-nav-btn" onClick={() => setMenuOpen((open) => !open)} aria-haspopup="listbox" aria-expanded={menuOpen} aria-label="Slide order" title="Slide order">
+              <Glyph size={13}><path d="m6 9 6 6 6-6" /></Glyph>
+            </button>
+            {menuOpen && jumpList}
+          </div>
+        </div>
+      )}
+      {!presenting && storyboard && (
         <div ref={rootRef} className="sk-frame-nav" role="toolbar" aria-label="Frame navigator" data-testid="frame-navigator">
           <button type="button" className="sk-frame-nav-btn" onClick={() => step(-1)} disabled={index <= 0} aria-label="Previous frame" title="Previous frame">
             <Glyph><path d="m15 18-6-6 6-6" /></Glyph>
@@ -227,13 +280,7 @@ export default function FrameNavigator({ apiRef, apiReady, activeCanvasId, isDar
               <span className="sk-frame-nav-name">{current ? getFrameLabel(current, index) : "No frames"}</span>
               <Glyph size={13}><path d="m6 9 6 6 6-6" /></Glyph>
             </button>
-            {menuOpen && (
-              <JumpPopover
-                frames={frames}
-                index={index}
-                onPick={(frame) => { setMenuOpen(false); goToFrame(frame); }}
-              />
-            )}
+            {menuOpen && jumpList}
           </div>
 
           <button type="button" className="sk-frame-nav-action is-add" onClick={addFrame} disabled={!canEdit} title={canEdit ? "Add a new frame" : "View-only"}>
@@ -264,46 +311,6 @@ export default function FrameNavigator({ apiRef, apiReady, activeCanvasId, isDar
   );
 }
 
-/** Glass list of frames. Arrow keys / Home / End move focus, Enter jumps. */
-function JumpPopover({ frames, index, onPick }) {
-  const listRef = useRef(null);
-  useEffect(() => {
-    // Focus the current frame once, when the popover opens.
-    listRef.current?.querySelectorAll("button[role='option']")[Math.max(0, index)]?.focus();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const onKeyDown = (event) => {
-    const options = [...(listRef.current?.querySelectorAll("button[role='option']") || [])];
-    const at = options.indexOf(document.activeElement);
-    const move = (to) => { event.preventDefault(); options[Math.max(0, Math.min(options.length - 1, to))]?.focus(); };
-    if (event.key === "ArrowDown") move(at + 1);
-    else if (event.key === "ArrowUp") move(at - 1);
-    else if (event.key === "Home") move(0);
-    else if (event.key === "End") move(options.length - 1);
-  };
-  return (
-    <div className="sk-frame-jump" data-testid="frame-jump">
-      <div className="sk-frame-jump-title">Jump to frame</div>
-      <ul ref={listRef} className="sk-frame-jump-list" role="listbox" aria-label="Frames" onKeyDown={onKeyDown}>
-        {frames.map((frame, i) => (
-          <li key={frame.id} role="none">
-            <button
-              type="button"
-              role="option"
-              aria-selected={i === index}
-              className={`sk-frame-jump-option${i === index ? " is-current" : ""}`}
-              onClick={() => onPick(frame)}
-            >
-              <span className="sk-frame-jump-index">{String(i + 1).padStart(2, "0")}</span>
-              <span className="sk-frame-jump-name">{getFrameLabel(frame, i)}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 /**
  * Slide stage: a solid, grid-free surface where only the current frame is visible,
  * like a slide. Everything outside the frame is masked, so neighbours never show.
@@ -311,6 +318,8 @@ function JumpPopover({ frames, index, onPick }) {
 function FramePresenter({ apiRef, index, total, name, onStep, onGoTo, onExit }) {
   const [rect, setRect] = useState(null);
   const [idle, setIdle] = useState(false);
+  const [laser, setLaser] = useState(false);
+  const pressRef = useRef(null);
   const latest = useRef({ index, total, onStep, onGoTo, onExit });
   latest.current = { index, total, onStep, onGoTo, onExit };
 
@@ -326,9 +335,12 @@ function FramePresenter({ apiRef, index, total, name, onStep, onGoTo, onExit }) 
 
   // Fit the first frame once the chrome is gone and the window has its final size.
   useEffect(() => {
-    const timer = window.setTimeout(() => latest.current.onGoTo(Math.max(0, latest.current.index)), 140);
+    const timer = window.setTimeout(() => {
+      apiRef.current?.refresh?.(); // the canvas moved up when the title bar went
+      latest.current.onGoTo(Math.max(0, latest.current.index));
+    }, 140);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [apiRef]);
 
   // Stage mask follows the target frame's on-screen rectangle on every camera tick.
   useEffect(() => {
@@ -346,34 +358,26 @@ function FramePresenter({ apiRef, index, total, name, onStep, onGoTo, onExit }) 
     return () => { if (raf) cancelAnimationFrame(raf); if (typeof unsubscribe === "function") unsubscribe(); };
   }, [apiRef, index]);
 
-  // Keyboard control; swallow everything else so nothing edits the board mid-talk.
-  useEffect(() => {
-    const onKeyDown = (event) => {
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
-      event.stopPropagation();
-      const { onStep: stepBy, onGoTo: goTo, onExit: exit, total: count } = latest.current;
-      switch (event.key) {
-        case "ArrowRight": case "ArrowDown": case "PageDown": case " ": case "Enter": event.preventDefault(); stepBy(1); break;
-        case "ArrowLeft": case "ArrowUp": case "PageUp": case "Backspace": event.preventDefault(); stepBy(-1); break;
-        case "Home": event.preventDefault(); goTo(0); break;
-        case "End": event.preventDefault(); goTo(count - 1); break;
-        case "Escape": event.preventDefault(); exit(); break;
-        default: event.preventDefault();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, []);
+  // Every key goes to the slides, so nothing edits the board mid-talk.
+  useEffect(() => takeKeyboard((action) => {
+    const { onStep: stepBy, onGoTo: goTo, onExit: exit, total: count } = latest.current;
+    if (action === "next") stepBy(1);
+    else if (action === "back") stepBy(-1);
+    else if (action === "first") goTo(0);
+    else if (action === "last") goTo(count - 1);
+    else if (action === "exit") exit();
+    else if (action === "laser") setLaser((on) => !on);
+  }), []);
 
   // Leaving browser fullscreen (Esc / F11) ends the presentation; resizing re-fits.
   useEffect(() => {
     let timer = 0;
-    const refit = () => { window.clearTimeout(timer); timer = window.setTimeout(() => latest.current.onGoTo(latest.current.index), 160); };
+    const refit = () => { window.clearTimeout(timer); timer = window.setTimeout(() => { apiRef.current?.refresh?.(); latest.current.onGoTo(latest.current.index); }, 160); };
     const onFullscreen = () => { if (!document.fullscreenElement) latest.current.onExit(); else refit(); };
     document.addEventListener("fullscreenchange", onFullscreen);
     window.addEventListener("resize", refit);
     return () => { window.clearTimeout(timer); document.removeEventListener("fullscreenchange", onFullscreen); window.removeEventListener("resize", refit); };
-  }, []);
+  }, [apiRef]);
 
   // HUD fades out when the pointer rests.
   useEffect(() => {
@@ -385,6 +389,9 @@ function FramePresenter({ apiRef, index, total, name, onStep, onGoTo, onExit }) 
   }, []);
 
   const onShieldClick = (event) => {
+    // Drawing a line with the laser is pointing, not asking for the next slide.
+    const press = pressRef.current;
+    if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 8) return;
     const bounds = event.currentTarget.getBoundingClientRect();
     if (event.clientX - bounds.left < bounds.width / 3) onStep(-1); else onStep(1);
   };
@@ -399,13 +406,15 @@ function FramePresenter({ apiRef, index, total, name, onStep, onGoTo, onExit }) 
           <div className="sk-frame-mask" style={{ right: 0, top: rect.top, height: rect.height, left: rect.left + rect.width }} />
         </>
       ) : <div className="sk-frame-mask" style={{ inset: 0 }} />}
-      <div className="sk-frame-shield" onClick={onShieldClick} onContextMenu={(event) => event.preventDefault()} />
+      <div className={`sk-frame-shield${laser ? " is-laser" : ""}`} onPointerDown={(event) => { pressRef.current = { x: event.clientX, y: event.clientY }; }} onClick={onShieldClick} onContextMenu={(event) => event.preventDefault()} />
+      {laser && <FrameLaser />}
       <div className="sk-frame-presenter-controls" role="toolbar" aria-label="Presenter controls">
         <button type="button" className="sk-frame-nav-btn" onClick={() => onStep(-1)} disabled={index <= 0} aria-label="Previous frame"><Glyph><path d="m15 18-6-6 6-6" /></Glyph></button>
         <span className="sk-frame-nav-count" aria-live="polite">{total ? formatFrameCounter(index, total) : "00/00"}</span>
         {name && <span className="sk-frame-nav-name">{name}</span>}
         <button type="button" className="sk-frame-nav-btn" onClick={() => onStep(1)} disabled={index >= total - 1} aria-label="Next frame"><Glyph><path d="m9 18 6-6-6-6" /></Glyph></button>
         <span className="sk-frame-nav-divider" aria-hidden="true" />
+        <button type="button" className="sk-frame-nav-btn is-laser" onClick={() => setLaser((on) => !on)} aria-pressed={laser} aria-label="Laser pointer" title="Laser pointer (L)"><Glyph><path d="m12 2 1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8Z" /><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7Z" /></Glyph></button>
         <button type="button" className="sk-frame-nav-action" onClick={onExit} title="Exit presentation (Esc)"><Glyph size={14}><path d="M18 6 6 18M6 6l12 12" /></Glyph><span>Exit</span></button>
       </div>
     </div>

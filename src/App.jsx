@@ -1028,6 +1028,7 @@ function App() {
   });
   const commands = createSketchiziCommandRegistry({
     apiRef,
+    canPresent: () => canPresentFrames,
     openLinkPicker: () => openLinkPickerNow("link"),
     toggleSplitView,
     canEdit: collaborationCanEdit,
@@ -1974,6 +1975,9 @@ function App() {
     (canvasTabsReady && canvasTabs.length === 0) ||
     !hasMountableCanvas({ tabs: canvasTabs, activeCanvasId })
   );
+  // Frames can be presented from a storyboard and from a normal canvas.
+  const frameTabMode = !isWelcomeOrDashboardOpen && !isTodoTabActive && canvasTabsReady ? getWorkspaceTabMode(canvasTabs.find((tab) => tab.id === activeCanvasId)) : "";
+  const canPresentFrames = frameTabMode === "frames" || frameTabMode === "canvas";
 
   useEffect(() => {
     if (!isWelcomeOrDashboardOpen) return undefined;
@@ -2824,8 +2828,8 @@ function App() {
           }}
         />
       )}
-      {!isWelcomeOrDashboardOpen && !isTodoTabActive && canvasTabsReady && getWorkspaceTabMode(canvasTabs.find((tab) => tab.id === activeCanvasId)) === "frames" && (
-        <FrameNavigator apiRef={apiRef} apiReady={apiReady} activeCanvasId={activeCanvasId} isDarkTheme={isDarkTheme} canEdit={collaborationCanEdit} showToast={showToast} />
+      {canPresentFrames && (
+        <FrameNavigator key={frameTabMode} storyboard={frameTabMode === "frames"} apiRef={apiRef} apiReady={apiReady} activeCanvasId={activeCanvasId} isDarkTheme={isDarkTheme} canEdit={collaborationCanEdit} showToast={showToast} />
       )}
       {!isWelcomeOrDashboardOpen && <FloatingTimerDial isDarkTheme={isDarkTheme} onOpenTask={(taskId) => { openTodoTab(); requestOpenTask(taskId); }} />}
       <TaskNoticeHost isDarkTheme={isDarkTheme} />

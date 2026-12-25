@@ -1,5 +1,6 @@
 import { getWritingSettings, setGrammarEnabled } from "../writing/writingSettings.js";
 import { TOUR_EVENT, findTours } from "../diagram-tour/tourScene.js";
+import { PRESENT_EVENT } from "../frames/presentEvent.js";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { resetView, zoomStep } from "../canvas/focalZoom.js";
 import { ARCHITECTURE_PACKS } from "../templates/architecturePacks.js";
@@ -27,6 +28,7 @@ export function createSketchiziCommandRegistry(context) {
     openLinkPicker,
     toggleSplitView,
     canEdit,
+    canPresent = () => false,
     selectedCount,
     themeMode,
     setThemeMode,
@@ -190,6 +192,17 @@ export function createSketchiziCommandRegistry(context) {
       icon: "▶",
       available: () => findTours(apiRef.current?.getSceneElements?.() || []).length > 0,
       execute: () => window.dispatchEvent(new CustomEvent(TOUR_EVENT)),
+    },
+    {
+      id: "view.present",
+      label: "Present frames",
+      description: "Show the frames of this canvas one by one, like slides",
+      keywords: ["present", "presentation", "slides", "slideshow", "frames", "play"],
+      category: "View",
+      shortcut: "",
+      icon: "▶",
+      available: () => canPresent(),
+      execute: () => window.dispatchEvent(new CustomEvent(PRESENT_EVENT)),
     },
     {
       id: "view.toggle-minimap",

@@ -19,6 +19,8 @@ export const FRAME_ROW_Y = 0;
 export const FRAME_FIT_FACTOR = 0.82;
 // Present mode treats the frame as a slide: it fills more of the stage.
 export const PRESENT_FIT_FACTOR = 0.92;
+// A small frame drawn on a normal canvas still fills the screen when presented.
+export const PRESENT_MAX_ZOOM = 10;
 export const FRAME_GRID_SIZE = 28;
 // Edit mode fits the frame into the band of the *window* between the docked toolbar (top) and the
 // contextual tool-options dock (bottom). Measured in client px, then converted to canvas px, because
@@ -94,6 +96,30 @@ export function nextFrameName(frames) {
 export function nextFrameOrder(frames) {
   const orders = (frames || []).map((frame) => frame.customData?.[FRAME_ORDER_KEY]).filter(Number.isFinite);
   return (orders.length ? Math.max(...orders) : (frames?.length || 0)) + 1;
+}
+
+/** `ids` with `id` moved to position `to`. */
+export function moveFrame(ids, id, to) {
+  const rest = ids.filter((other) => other !== id);
+  if (rest.length === ids.length) return ids;
+  rest.splice(Math.max(0, Math.min(rest.length, to)), 0, id);
+  return rest;
+}
+
+/** The elements with the frames numbered as `ids` says. Only frames whose number changes are replaced (and bumped). */
+export function reorderFrames(elements, ids) {
+  const orders = new Map(ids.map((id, index) => [id, index + 1]));
+  return elements.map((element) => {
+    const order = orders.get(element.id);
+    if (!order || !isLiveFrame(element) || element.customData?.[FRAME_ORDER_KEY] === order) return element;
+    return {
+      ...element,
+      customData: { ...element.customData, [FRAME_ORDER_KEY]: order },
+      version: (Number(element.version) || 0) + 1,
+      versionNonce: Math.floor(Math.random() * 2 ** 31),
+      updated: Date.now(),
+    };
+  });
 }
 
 /**
