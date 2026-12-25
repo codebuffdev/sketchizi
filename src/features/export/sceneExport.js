@@ -111,6 +111,24 @@ async function drawPng(request) {
   if (!hasDecorations(options.elements)) return exportToBlob(options);
   const scene = await prepare(options);
   const base = await createImageBitmap(await exportToBlob(scene.options));
+  const canvas = decorated(base, scene);
+  base.close?.();
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Unable to encode PNG"))), "image/png");
+  });
+}
+
+/** The picture as a canvas, for showing it right away: no time goes into making a file of it. */
+export async function exportSceneToCanvas(request) {
+  const options = { ...request, elements: withoutComments(request.elements) };
+  const { exportToCanvas } = await import("@excalidraw/excalidraw");
+  if (!hasDecorations(options.elements)) return exportToCanvas(options);
+  const scene = await prepare(options);
+  return decorated(await exportToCanvas(scene.options), scene);
+}
+
+/** A canvas with `base` and what Sketchizi paints over it. */
+function decorated(base, scene) {
   const newCanvas = () => Object.assign(document.createElement("canvas"), { width: base.width, height: base.height });
   const canvas = newCanvas();
   const layer = newCanvas();
@@ -122,8 +140,5 @@ async function drawPng(request) {
   const output = canvas.getContext("2d");
   output.drawImage(base, 0, 0);
   output.drawImage(layer, 0, 0);
-  base.close?.();
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Unable to encode PNG"))), "image/png");
-  });
+  return canvas;
 }

@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { getFrameLabel, moveFrame } from "./frameModel.js";
 import { useFramePictures } from "./framePictures.js";
+import { hasSlideSteps } from "./slideParts.js";
 
 /**
  * The slides of a canvas under its tab, as large pictures. A click goes to the frame, dragging one (or Alt + Up / Down)
- * changes the order.
+ * changes the order. The small stairs on a slide show it step by step when presenting.
  */
-export default function FrameSlides({ apiRef, isDarkTheme, frames, index, onPick, onReorder, onDropped }) {
+export default function FrameSlides({ apiRef, isDarkTheme, frames, index, onPick, onReorder, onToggleSteps, onDropped }) {
   const listRef = useRef(null);
   const pressRef = useRef(null); // { id, y, order } from the press on
   const draggedRef = useRef(false);
@@ -16,7 +17,7 @@ export default function FrameSlides({ apiRef, isDarkTheme, frames, index, onPick
   const ids = frames.map((frame) => frame.id);
   const rows = drag && drag.order.length === ids.length && drag.order.every((id) => byId.has(id)) ? drag.order : ids;
   const currentId = frames[index]?.id;
-  const slides = () => [...(listRef.current?.querySelectorAll("button") || [])];
+  const slides = () => [...(listRef.current?.querySelectorAll(".sk-slides-slide") || [])];
 
   useEffect(() => {
     slides()[Math.max(0, index)]?.focus();
@@ -71,6 +72,7 @@ export default function FrameSlides({ apiRef, isDarkTheme, frames, index, onPick
             <span className="sk-slides-number" aria-hidden="true">{i + 1}</span>
             <button
               type="button"
+              className="sk-slides-slide"
               aria-current={id === currentId || undefined}
               aria-label={`Slide ${i + 1}: ${label}`}
               title={onReorder ? `${label} (drag to change the order)` : label}
@@ -84,6 +86,19 @@ export default function FrameSlides({ apiRef, isDarkTheme, frames, index, onPick
               <span className="sk-slides-picture">{pictures[id] && <img src={pictures[id]} alt="" draggable={false} />}</span>
               <span className="sk-slides-name">{label}</span>
             </button>
+            {(onToggleSteps || hasSlideSteps(byId.get(id))) && (
+              <button
+                type="button"
+                className="sk-slides-steps"
+                aria-pressed={hasSlideSteps(byId.get(id))}
+                aria-label={`Show ${label} step by step`}
+                title={hasSlideSteps(byId.get(id)) ? "Shown step by step. Click to show it at once" : "Show step by step when presenting"}
+                disabled={!onToggleSteps}
+                onClick={() => { onToggleSteps(byId.get(id), label); onDropped?.(); }}
+              >
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 20h6v-5.5h6V9h6V3.5" /></svg>
+              </button>
+            )}
           </li>
         );
       })}

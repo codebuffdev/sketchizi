@@ -123,6 +123,10 @@ export function reorderFrames(elements, ids) {
   });
 }
 
+/** The elements with `data` in the customData of the frame `id`. */
+export const withFrameData = (elements, id, data) => elements.map((element) =>
+  (element.id === id ? { ...bumped(element), customData: { ...element.customData, ...data } } : element));
+
 /**
  * Gives the frames that were just added (`newIds`) their number: "Frame N" when they have no name or, as a copy, the
  * name of another frame, and a place at the end of the slides. Frames without a name from before get theirs too.

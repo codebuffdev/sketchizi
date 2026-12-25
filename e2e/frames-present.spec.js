@@ -73,7 +73,7 @@ test("the slide order is changed by dragging and undone in one step", async ({ p
   await openSlides(page);
   await expect(names(page)).toHaveText(["Frame 1", "Frame 2"]);
   await expect(page.locator(".sk-slides-picture img")).toHaveCount(2);
-  const slides = page.locator(".sk-slides-list button");
+  const slides = page.locator(".sk-slides-slide");
   const [first, second] = [await slides.nth(0).boundingBox(), await slides.nth(1).boundingBox()];
   await page.mouse.move(second.x + 60, second.y + 40);
   await page.mouse.down();
@@ -105,4 +105,46 @@ test("New slide adds a frame of the same size, and undo takes it away", async ({
   await expect(names(page)).toHaveText(["Frame 1", "Frame 2", "Frame 3"]);
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("frame-slides")).toHaveCount(0);
+});
+
+test("a slide is shown step by step, without changing the drawing", async ({ page }) => {
+  for (const x of [220, 330]) {
+    await page.keyboard.press("r");
+    await page.mouse.move(x, 280);
+    await page.mouse.down();
+    await page.mouse.move(x + 60, 340, { steps: 4 });
+    await page.mouse.up();
+  }
+  await openSlides(page);
+  await page.getByRole("button", { name: "Show Frame 1 step by step" }).click();
+  await expect(page.getByText("Frame 1 is shown in 2 steps")).toBeVisible();
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("button", { name: "Show Frame 1 step by step" })).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("Control+Shift+z");
+  await expect(page.getByRole("button", { name: "Show Frame 1 step by step" })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+
+  await play(page).click();
+  await page.keyboard.press("Home");
+  const steps = page.getByTestId("slide-steps");
+  const ink = () => steps.locator("canvas").last().evaluate((canvas) => { // dark pixels, as a share of the left and the right half
+    const { width, height } = canvas, data = canvas.getContext("2d").getImageData(0, 0, width, height).data, halves = [0, 0];
+    for (let i = 0; i < data.length; i += 4) if (data[i] < 100) halves[(i / 4) % width < width * 0.44 ? 0 : 1] += 1;
+    return halves.map((count) => count > 50);
+  });
+  await expect(steps).toHaveAttribute("data-shown", "1");
+  await expect(page.locator(".excalidraw__canvas.static")).toBeHidden(); // it would show the rest
+  await expect.poll(ink).toEqual([true, false]);
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(ink).toEqual([true, true]);
+  await expect(counter(page)).toHaveText("01/02");
+  await page.keyboard.press("ArrowRight");
+  await expect(counter(page)).toHaveText("02/02");
+  await expect(page.locator(".excalidraw__canvas.static")).toBeVisible();
+  await page.keyboard.press("ArrowLeft"); // back: the whole slide, then its parts
+  await expect(steps).toHaveAttribute("data-shown", "2");
+  await page.keyboard.press("ArrowLeft");
+  await expect(steps).toHaveAttribute("data-shown", "1");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".excalidraw__canvas.static")).toBeVisible();
 });

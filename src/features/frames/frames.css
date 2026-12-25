@@ -137,17 +137,24 @@ html[data-hud-drawing="true"] .sk-frame-nav * { pointer-events: none; }
 }
 .app.theme-dark .sk-slides { background: #161a21; border-color: rgba(255, 255, 255, 0.09); box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5); color: #94a3b8; }
 .sk-slides-list { max-height: min(480px, 62vh); overflow-y: auto; margin: 0; padding: 0; list-style: none; scrollbar-width: thin; }
-.sk-slides-list li { display: flex; gap: 2px; padding: 4px 4px 6px 0; }
+.sk-slides-list li { position: relative; display: flex; gap: 2px; padding: 4px 4px 6px 0; }
 .sk-slides-number { flex: none; width: 20px; padding-top: 3px; text-align: right; font-variant-numeric: tabular-nums; padding-right: 5px; box-sizing: border-box; }
-.app .sk-slides .sk-slides-list button { flex: 1; min-width: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; text-align: left; cursor: pointer; touch-action: pan-y; outline: none; }
+.app .sk-slides .sk-slides-list .sk-slides-slide { flex: 1; min-width: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; text-align: left; cursor: pointer; touch-action: pan-y; outline: none; }
 .sk-slides-picture { display: grid; place-items: center; height: 100px; overflow: hidden; border-radius: 8px; background: #f8fafc; box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.14); }
 .app.theme-dark .sk-slides-picture { background: #0f1115; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.13); }
 .sk-slides-picture img { width: 100%; height: 100%; min-height: 0; object-fit: contain; pointer-events: none; }
 .sk-slides-name { display: block; margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sk-slides button:hover .sk-slides-picture { box-shadow: 0 0 0 1px #94a3b8; }
+.sk-slides li:hover .sk-slides-picture { box-shadow: 0 0 0 1px #94a3b8; }
 .app .sk-slides li.is-current { color: #0f172a; }
 .app.theme-dark .sk-slides li.is-current { color: #f1f5f9; }
 .app .sk-slides li.is-current .sk-slides-picture, .app .sk-slides button:focus-visible .sk-slides-picture { box-shadow: 0 0 0 2px #6d8fc0; }
+.app .sk-slides .sk-slides-steps { position: absolute; top: 9px; right: 9px; display: grid; place-items: center; width: 24px; height: 24px; margin: 0; padding: 0; border: 0; border-radius: 7px; background: #fff; box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.14); color: #64748b; cursor: pointer; opacity: 0; outline: none; transition: opacity 120ms ease; }
+.app.theme-dark .sk-slides .sk-slides-steps { background: #1e242d; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16); color: #cbd5e1; }
+.app .sk-slides li:hover .sk-slides-steps, .app .sk-slides .sk-slides-steps:is(:focus-visible, [aria-pressed="true"]) { opacity: 1; }
+.app .sk-slides .sk-slides-steps:is(:hover, :focus-visible) { color: #0f172a; box-shadow: 0 0 0 1px #94a3b8; }
+.app.theme-dark .sk-slides .sk-slides-steps:is(:hover, :focus-visible) { color: #fff; }
+.app .sk-slides .sk-slides-steps[aria-pressed="true"] { background: #6d8fc0; color: #fff; box-shadow: none; }
+@media (hover: none) { .app .sk-slides .sk-slides-steps { opacity: 1; } }
 .app .sk-slides .sk-slides-new { display: flex; align-items: center; justify-content: center; gap: 5px; width: calc(100% - 26px); height: 30px; margin: 6px 4px 0 22px; padding: 0; border: 0; border-radius: 8px; background: none; box-shadow: none; color: inherit; font: inherit; cursor: pointer; }
 .app .sk-slides .sk-slides-new:hover, .app .sk-slides .sk-slides-new:focus-visible { background: rgba(100, 116, 139, 0.12); color: #0f172a; outline: none; }
 .app.theme-dark .sk-slides .sk-slides-new:hover, .app.theme-dark .sk-slides .sk-slides-new:focus-visible { color: #f1f5f9; }
@@ -196,6 +203,9 @@ html[data-hud-drawing="true"] .sk-frame-nav * { pointer-events: none; }
 .sk-frame-presenter { position: fixed; inset: 0; z-index: 2000; pointer-events: none; animation: sk-stage-in 180ms ease both; }
 .sk-frame-mask { position: fixed; background: #f1f5f9; pointer-events: none; }
 .app.theme-dark .sk-frame-mask { background: #090a0d; }
+.sk-slide-steps { position: fixed; overflow: hidden; pointer-events: none; }
+.sk-slide-steps canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sk-frame-steps-count { flex: none; padding: 0 6px 0 2px; color: var(--fn-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sk-frame-shield { position: fixed; inset: 0; pointer-events: auto; cursor: pointer; background: transparent; }
 
 .sk-frame-shield.is-laser { cursor: none; }
@@ -242,10 +252,15 @@ html[data-hud-drawing="true"] .sk-frame-nav * { pointer-events: none; }
 /* In full screen the app keeps room for its title bar, which would push the slide down and cut its bottom off. */
 html:root body .app.app.app[data-frames-presenting="true"] { padding-top: 0 !important; }
 /* A normal canvas carries many more layers (comments, tours, link chips, notes on hover): show the drawing and nothing else. */
-.app[data-frames-presenting="true"] :not(.sk-frame-presenter, .sk-frame-presenter *, .excalidraw__canvas.static, .excalidraw__embeddable-container, .excalidraw__embeddable-container *),
+.app[data-frames-presenting="true"] :not(.sk-frame-presenter, .sk-frame-presenter *, .excalidraw__canvas.static, .excalidraw__embeddable-container, .excalidraw__embeddable-container *,
+  .sketchizi-grid-fill-layer, .sk-rectangle-title:not(.sk-rectangle-title-add)), /* grids, formatted text and titles are part of the drawing */
 body:has(.app[data-frames-presenting="true"])::before, /* the background of the full-screen title bar */
 body:has(.app[data-frames-presenting="true"]) > :not(#root) { visibility: hidden !important; }
-.app[data-frames-presenting="true"] :is(.sk-frame-presenter, .excalidraw__canvas.static, .excalidraw__embeddable-container) { visibility: visible; }
+.app[data-frames-presenting="true"] :is(.sk-frame-presenter, .excalidraw__canvas.static, .excalidraw__embeddable-container, .sketchizi-grid-fill-layer, .sk-rectangle-title:not(.sk-rectangle-title-add)) { visibility: visible; }
+/* Titles have one size on screen; on a slide they grow with their rectangle, from its corner, as in a picture of it. */
+.app[data-frames-presenting="true"] .sk-rectangle-title { transform: scale(var(--sk-slide-zoom, 1)); transform-origin: -6px calc(100% + 7px); }
+/* A slide shown step by step is a picture: the canvas under it would give away the rest. */
+.app[data-frames-presenting="true"][data-slide-steps="true"] :is(.excalidraw__canvas.static, .excalidraw__embeddable-container, .sketchizi-grid-fill-layer, .sk-rectangle-title) { visibility: hidden !important; }
 
 @media (prefers-reduced-motion: reduce) {
   .sk-frame-nav, .sk-frame-presenter-controls, .sk-frame-nav button { transition-duration: 1ms !important; }

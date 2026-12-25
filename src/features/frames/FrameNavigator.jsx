@@ -21,15 +21,20 @@ import {
   planNewFramePlacement,
   planNextSlide,
   reorderFrames,
+  withFrameData,
 } from "./frameModel.js";
 import { EMPTY_BOARD, readBoard } from "./frameBoard.js";
 import { createFrameElement } from "./frameElements.js";
 import { createCameraController } from "./frameCamera.js";
 import FrameJumpList from "./FrameJumpList.jsx";
 import FrameSlides from "./FrameSlides.jsx";
+import SlideSteps, { useSlideSteps } from "./SlideSteps.jsx";
 import FrameLaser from "./FrameLaser.jsx";
 import FrameStage from "./FrameStage.jsx";
 import { PRESENT_EVENT, SLIDES_EVENT, setPresentable } from "./presentEvent.js";
+import { SLIDE_STEPS_KEY, hasSlideSteps, slideParts } from "./slideParts.js";
+import { elementsOnFrame } from "./framePictures.js";
+import { withoutComments } from "../comments/commentModel.js";
 import { takeKeyboard } from "./presenterKeys.js";
 import useFrameContainment from "./useFrameContainment.js";
 import useFrameNumbers from "./useFrameNumbers.js";
@@ -210,6 +215,17 @@ export default function FrameNavigator({ storyboard = true, apiRef, apiReady, ac
     refreshBoard();
   }, [apiRef, canEdit, refreshBoard]);
 
+  const toggleSteps = useCallback((frame, label) => {
+    const api = apiRef.current;
+    if (!api || !canEdit) return;
+    const on = !hasSlideSteps(frame);
+    api.updateScene({ elements: withFrameData(api.getSceneElementsIncludingDeleted(), frame.id, { [SLIDE_STEPS_KEY]: on }), captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+    refreshBoard();
+    if (!on) { showToast?.(`${label} is shown at once`); return; }
+    const steps = slideParts(withoutComments(elementsOnFrame(api.getSceneElements(), frame)).filter(({ id }) => id !== frame.id)).length;
+    showToast?.(steps > 1 ? `${label} is shown in ${steps} steps, in the order you drew it` : `${label} is shown step by step once it has more than one part`);
+  }, [apiRef, canEdit, refreshBoard, showToast]);
+
   const startPresenting = useCallback(() => {
     const api = apiRef.current;
     if (!api) return;
@@ -261,7 +277,7 @@ export default function FrameNavigator({ storyboard = true, apiRef, apiReady, ac
       <FrameStage storyboard={storyboard} apiRef={apiRef} apiReady={apiReady} activeCanvasId={activeCanvasId} isDarkTheme={isDarkTheme} presenting={presenting} lockRef={lockRef} />
       {!presenting && !storyboard && menuOpen && total > 0 && (
         <div ref={rootRef} className="sk-slides" style={{ left: slidesLeft() }} data-testid="frame-slides">
-          <FrameSlides apiRef={apiRef} isDarkTheme={isDarkTheme} frames={frames} index={index} onReorder={canEdit ? reorder : undefined} onDropped={focusCanvas} onPick={pick} />
+          <FrameSlides apiRef={apiRef} isDarkTheme={isDarkTheme} frames={frames} index={index} onReorder={canEdit ? reorder : undefined} onToggleSteps={canEdit ? toggleSteps : undefined} onDropped={focusCanvas} onPick={pick} />
           {canEdit && (
             <button type="button" className="sk-slides-new" onClick={addFrame} title="Add a frame as large as the last one, next to it">
               <Glyph size={14}><path d="M12 5v14M5 12h14" /></Glyph>
@@ -314,6 +330,8 @@ export default function FrameNavigator({ storyboard = true, apiRef, apiReady, ac
       {presenting && (
         <FramePresenter
           apiRef={apiRef}
+          isDarkTheme={isDarkTheme}
+          frame={current}
           index={index}
           total={total}
           name={current ? getFrameLabel(current, index) : ""}
@@ -330,13 +348,17 @@ export default function FrameNavigator({ storyboard = true, apiRef, apiReady, ac
  * Slide stage: a solid, grid-free surface where only the current frame is visible,
  * like a slide. Everything outside the frame is masked, so neighbours never show.
  */
-function FramePresenter({ apiRef, index, total, name, onStep, onGoTo, onExit }) {
+function FramePresenter({ apiRef, isDarkTheme, frame, index, total, name, onStep: changeSlide, onGoTo: goToSlide, onExit }) {
   const [rect, setRect] = useState(null);
   const [idle, setIdle] = useState(false);
   const [laser, setLaser] = useState(false);
   const pressRef = useRef(null);
+  const steps = useSlideSteps(apiRef, frame);
+  // A key or click first goes through the parts of a slide that is shown step by step.
+  const onStep = (delta) => { if (!steps.advance(delta)) changeSlide(delta); };
+  const onGoTo = goToSlide;
   const latest = useRef({ index, total, onStep, onGoTo, onExit });
-  latest.current = { index, total, onStep, onGoTo, onExit };
+  latest.current = { index, total, onStep, onGoTo, onExit, restart: steps.restart };
 
   // Hide every piece of editor chrome (CSS keys off this attribute).
   useEffect(() => {
@@ -344,6 +366,7 @@ function FramePresenter({ apiRef, index, total, name, onStep, onGoTo, onExit }) 
     app?.setAttribute("data-frames-presenting", "true");
     return () => {
       app?.removeAttribute("data-frames-presenting");
+      app?.style.removeProperty("--sk-slide-zoom");
       try { if (document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {}); } catch { /* ignore */ }
     };
   }, []);
@@ -366,6 +389,7 @@ function FramePresenter({ apiRef, index, total, name, onStep, onGoTo, onExit }) 
       raf = 0;
       const target = getBoardFrames(api.getSceneElements())[latest.current.index];
       setRect(target ? getFrameScreenRect(target, api.getAppState()) : null);
+      document.querySelector(".app")?.style.setProperty("--sk-slide-zoom", String(Number(api.getAppState().zoom?.value) || 1));
     };
     const schedule = () => { if (!raf) raf = requestAnimationFrame(update); };
     update();
@@ -376,6 +400,7 @@ function FramePresenter({ apiRef, index, total, name, onStep, onGoTo, onExit }) 
   // Every key goes to the slides, so nothing edits the board mid-talk.
   useEffect(() => takeKeyboard((action) => {
     const { onStep: stepBy, onGoTo: goTo, onExit: exit, total: count } = latest.current;
+    if (action === "first" || action === "last") latest.current.restart();
     if (action === "next") stepBy(1);
     else if (action === "back") stepBy(-1);
     else if (action === "first") goTo(0);
@@ -413,6 +438,7 @@ function FramePresenter({ apiRef, index, total, name, onStep, onGoTo, onExit }) 
 
   return (
     <div className={`sk-frame-presenter${idle ? " is-idle" : ""}`} role="dialog" aria-label="Presenting frames" data-testid="frame-presenter">
+      {rect && frame && steps.stepping && <SlideSteps apiRef={apiRef} frame={frame} parts={steps.parts} shown={steps.shown} rect={rect} isDarkTheme={isDarkTheme} />}
       {rect ? (
         <>
           <div className="sk-frame-mask" style={{ left: 0, top: 0, right: 0, height: Math.max(0, rect.top) }} />
@@ -424,10 +450,11 @@ function FramePresenter({ apiRef, index, total, name, onStep, onGoTo, onExit }) 
       <div className={`sk-frame-shield${laser ? " is-laser" : ""}`} onPointerDown={(event) => { pressRef.current = { x: event.clientX, y: event.clientY }; }} onClick={onShieldClick} onContextMenu={(event) => event.preventDefault()} />
       {laser && <FrameLaser />}
       <div className="sk-frame-presenter-controls" role="toolbar" aria-label="Presenter controls">
-        <button type="button" className="sk-frame-nav-btn" onClick={() => onStep(-1)} disabled={index <= 0} aria-label="Previous frame"><Glyph><path d="m15 18-6-6 6-6" /></Glyph></button>
+        <button type="button" className="sk-frame-nav-btn" onClick={() => onStep(-1)} disabled={index <= 0 && steps.shown <= 1} aria-label="Previous frame"><Glyph><path d="m15 18-6-6 6-6" /></Glyph></button>
         <span className="sk-frame-nav-count" aria-live="polite">{total ? formatFrameCounter(index, total) : "00/00"}</span>
         {name && <span className="sk-frame-nav-name">{name}</span>}
-        <button type="button" className="sk-frame-nav-btn" onClick={() => onStep(1)} disabled={index >= total - 1} aria-label="Next frame"><Glyph><path d="m9 18 6-6-6-6" /></Glyph></button>
+        {steps.stepping && <span className="sk-frame-steps-count" title="Step of this slide">{steps.shown} of {steps.total}</span>}
+        <button type="button" className="sk-frame-nav-btn" onClick={() => onStep(1)} disabled={index >= total - 1 && steps.shown >= steps.total} aria-label="Next frame"><Glyph><path d="m9 18 6-6-6-6" /></Glyph></button>
         <span className="sk-frame-nav-divider" aria-hidden="true" />
         <button type="button" className="sk-frame-nav-btn is-laser" onClick={() => setLaser((on) => !on)} aria-pressed={laser} aria-label="Laser pointer" title="Laser pointer (L)"><Glyph><path d="m12 2 1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8Z" /><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7Z" /></Glyph></button>
         <button type="button" className="sk-frame-nav-action" onClick={onExit} title="Exit presentation (Esc)"><Glyph size={14}><path d="M18 6 6 18M6 6l12 12" /></Glyph><span>Exit</span></button>

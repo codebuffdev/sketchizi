@@ -1,4 +1,5 @@
 import { getBoardFrames, getCurrentFrameIndex } from "./frameModel.js";
+import { hasSlideSteps } from "./slideParts.js";
 
 export const EMPTY_BOARD = Object.freeze({ frames: [], index: -1, signature: "" });
 
@@ -15,7 +16,7 @@ export function readBoard(api, lock) {
     if (locked >= 0) index = locked;
   }
   const signature = `${index}|${frames
-    .map((f) => `${f.id}:${f.name || ""}:${Math.round(f.x)},${Math.round(f.y)},${Math.round(f.width)},${Math.round(f.height)}`)
+    .map((f) => `${f.id}:${f.name || ""}:${Math.round(f.x)},${Math.round(f.y)},${Math.round(f.width)},${Math.round(f.height)}:${hasSlideSteps(f) ? 1 : 0}`)
     .join(";")}`;
   return { frames, index, signature };
 }
