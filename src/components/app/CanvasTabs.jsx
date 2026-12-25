@@ -650,8 +650,8 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
       </button>
       {/* With frames on the canvas the tab's icon is the play button, in the same place, so the tab keeps its size. */}
       {activeId === tab.id && canPresent && !tab.isTodoTab && (
-        <button type="button" className="canvas-tab-play" aria-label="Present" title="Present the frames (Esc to exit)" onClick={(event) => { event.stopPropagation(); setOverflowOpen(false); setActiveMenuOpen(false); startPresenting(); }} disabled={disabled}>
-          <svg viewBox="0 0 24 24" width="10" height="10" fill="currentColor" aria-hidden="true"><path d="M7 4.2v15.6a1 1 0 0 0 1.53.85l12.4-7.8a1 1 0 0 0 0-1.7L8.53 3.35A1 1 0 0 0 7 4.2z" /></svg>
+        <button type="button" className={`canvas-tab-play canvas-tab-icon--${tab.type || "canvas"}`} aria-label="Present" title="Present the frames (Esc to exit)" onClick={(event) => { event.stopPropagation(); setOverflowOpen(false); setActiveMenuOpen(false); startPresenting(); }} disabled={disabled}>
+          <svg viewBox="1.5 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7.5 5.2v13.6c0 1 1.1 1.6 1.95 1.1l10.9-6.8c.8-.5.8-1.7 0-2.2L9.45 4.1c-.85-.5-1.95.1-1.95 1.1z" /></svg>
         </button>
       )}
       {/* The tab options dropdown. With a mouse it shares one slot with the status dot: the dot at rest, the chevron on hover or focus. */}

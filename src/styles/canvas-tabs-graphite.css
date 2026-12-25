@@ -553,12 +553,13 @@
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--file .canvas-tabs-create-option-copy { flex: 1; flex-direction: row; align-items: baseline; justify-content: space-between; gap: 10px; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--file .canvas-tabs-create-option-copy > * { white-space: nowrap; }
 
-/* ---------- play button of a canvas with frames: takes the place of the tab's icon ---------- */
+/* ---------- play button of a canvas with frames: takes the place, and the colour, of the tab's icon ---------- */
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-play {
-  position: absolute; left: 7px; top: 50%; z-index: 2; display: grid; place-items: center; width: 21px; min-width: 0; height: 21px; min-height: 0; margin: 0; padding: 0 0 0 1px;
-  transform: translateY(-50%); border: 0; border-radius: 50%; background: #3b6fd4; box-shadow: none; color: #fff; cursor: pointer; transition: background-color 120ms ease, transform 120ms ease;
+  position: absolute; left: 5px; top: 50%; z-index: 2; display: grid; place-items: center; width: 25px; min-width: 0; height: 24px; min-height: 0; margin: 0; padding: 0;
+  transform: translateY(-50%); border: 0; border-radius: 7px; background: transparent; box-shadow: none; color: rgb(var(--ti)); cursor: pointer; transition: background-color 120ms ease;
 }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-play:hover { background: #2f5fbd; transform: translateY(-50%) scale(1.08); }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-play:focus-visible { outline: 2px solid #8fb4f5; outline-offset: 1px; }
-.canvas-tab-play::after { content: ""; position: absolute; inset: -7px -3px -7px -7px; } /* easier to hit than it looks */
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-play:hover { background: rgb(var(--ti) / 18%); }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-play:active { background: rgb(var(--ti) / 28%); }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-play:focus-visible { outline: 2px solid rgb(var(--ti)); outline-offset: 0; }
+.canvas-tab-play::after { content: ""; position: absolute; inset: -6px 0 -6px -5px; } /* easier to hit than it looks */
 .canvas-tab-item:has(.canvas-tab-play) .canvas-tab .canvas-tab-icon { visibility: hidden; }
