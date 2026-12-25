@@ -31,6 +31,7 @@ import CodeLangIcon from "./CodeLangIcon.jsx";
 import MarkdownMinimap from "./MarkdownMinimap.jsx";
 import { fitPopover } from "./popoverFit.js";
 import { detectPastedCode, fenceCode, inlineCodeHtml } from "./pasteCode.js";
+import OutlineDivider from "./OutlineDivider.jsx";
 import { MD_FONT_DEFAULT, MD_FONT_MAX, MD_FONT_MIN, MD_FONT_PRESETS, clampFontSize, headingSizes, loadFontSize, saveFontSize } from "./fontSize.js";
 import { applyInlineLink } from "./inlineEditing.js";
 import { markdownToNotion, markdownToNotionHtml } from "./notionExport.js";
@@ -2154,6 +2155,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
             )}
           </nav>
         )}
+        {showOutline && <OutlineDivider />}
         {mode === "edit" ? (
           <div className="mdt-editor-wrap">
           <div
