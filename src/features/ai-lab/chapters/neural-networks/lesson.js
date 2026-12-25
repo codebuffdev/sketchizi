@@ -2,7 +2,7 @@
 // Every number comes from the same functions that train the big networks.
 import { createNetwork, forward, gradients, lossOf, update } from "../../math/network.js";
 import { slopeByNudging } from "../../math/gradientCheck.js";
-import { inSum, show } from "./words.js";
+import { inSum, show } from "../../words.js";
 
 /** Names of the numbers: w = into the hidden neurons, v = from there to the output. */
 export const lessonNetwork = (seed) => { const network = createNetwork({ hidden: [2], activation: "tanh", seed }); return { ...network, biases: [[0.1, -0.1], [0.2]] }; };

@@ -8,6 +8,7 @@
  *   ~title          any other field
  * An AI Lab is spread out first: "chapter/answers", "chapter/settings" and so on become lists of items (see `spread`).
  */
+import { versionFor } from "../ai-lab/newAiLab.js";
 import { AI_LAB_TAB_MODE, CLOUD_TAB_MODE_KEY, MARKDOWN_TAB_MODE, NETWORK_TAB_MODE, THINKING_TAB_MODE } from "../workspace/cloudTabMode.js";
 
 const FIELD = { [MARKDOWN_TAB_MODE]: "markdownDoc", [NETWORK_TAB_MODE]: "networkLab", [THINKING_TAB_MODE]: "thinkingBoard", [AI_LAB_TAB_MODE]: "aiLab" };
@@ -179,11 +180,14 @@ export function mergeOwnContent({ local, remote, baseSigs, stats, contestedIds }
     const l = mine.content[key], r = theirs.content[key], was = base?.[`~${key}`];
     if (PERSONAL.has(key)) continue;
     if (isLongText(mine.mode, key)) {
-      const { text, contested } = mergeText(String(l ?? ""), String(r ?? ""), was, stats);
+      // Not in the base at all: it was empty there, and what one side wrote since then is new.
+      const { text, contested } = mergeText(String(l ?? ""), String(r ?? ""), base && was === undefined ? hash("") : was, stats);
       content[key] = text;
       if (contested) { stats.contested += 1; contestedIds.push(key); }
     } else if ((isItems(l) || l === undefined) && (isItems(r) || r === undefined)) content[key] = mergeItems(key, l || [], r || [], base, stats, contestedIds);
     else if (sign(l) !== sign(r) && was !== undefined && sign(l) === was) { stats.remoteEdited += 1; content[key] = r; }
   }
+  // The merged lab may hold chapters that only one side knew; its version has to say so.
+  if (mine.mode === AI_LAB_TAB_MODE) content.schemaVersion = Math.max(...[mine, theirs].map((side) => Number(side.content.schemaVersion) || 1), versionFor(gather(content).chapters));
   return { ...remote[CLOUD_TAB_MODE_KEY], ...local[CLOUD_TAB_MODE_KEY], [FIELD[mine.mode]]: mine.mode === AI_LAB_TAB_MODE ? gather(content) : dropLoose(content) };
 }

@@ -5,8 +5,9 @@ import NetIcon from "../network-lab/NetworkIcons.jsx";
 import NetworkTour from "../network-lab/NetworkTour.jsx";
 import "../network-lab/network-lab.css"; // the same colours, cards and buttons
 import { CHAPTERS, chapterById } from "./chapters/index.js";
-import { aiLabInWords, answer, changeSettings, clearCode, isNewer, readAiLab, readSettings, setCode, setNotes, settingsOf, solve, workOf } from "./aiLabModel.js";
+import { aiLabInWords, answer, changeSettings, clearCode, isNewer, openChapter, readAiLab, readSettings, setCode, setNotes, settingsOf, solve, workOf } from "./aiLabModel.js";
 import { setAiLabDescriber } from "./newAiLab.js";
+import ChapterMenu from "./parts/ChapterMenu.jsx";
 import SidePanel from "./parts/SidePanel.jsx";
 import { useTraining } from "./useTraining.js";
 import "./ai-lab.css";
@@ -19,7 +20,7 @@ function Newer({ isDarkTheme }) {
   return <div className={`nl-root ai-root ${isDarkTheme ? "is-dark" : "is-light"}`}><div className="ai-card ai-newer"><h2>This lab was made with a newer Sketchizi</h2><p>Reload the page to update. Until then nothing in this tab is changed.</p><button type="button" className="nl-btn is-main" onClick={() => window.location.reload()}>Reload</button></div></div>;
 }
 
-function AiLab({ tabId, lab: stored, incoming, active, isDarkTheme, onChange, showToast }) {
+function AiLab({ newer, tabId, lab: stored, incoming, active, isDarkTheme, onChange, showToast }) {
   const [lab, setLabState] = useState(() => readAiLab(stored)), [tour, setTour] = useState(null), rootRef = useRef(null), panes = useRef(null);
   const chapter = chapterById(lab.chapter), section = lab.section, work = workOf(lab), Screen = SCREENS[chapter.id];
 
@@ -28,10 +29,10 @@ function AiLab({ tabId, lab: stored, incoming, active, isDarkTheme, onChange, sh
   onChangeRef.current = onChange;
   const flush = useCallback(() => {
     window.clearTimeout(saveTimer.current);
-    if (!dirty.current) return;
+    if (!dirty.current || newer.current) return; // a newer lab has arrived: this one may not replace it
     dirty.current = false;
     onChangeRef.current?.(labRef.current);
-  }, []);
+  }, [newer]);
   useEffect(() => flush, [flush]);
   useFlushOnLeave(flush);
   const change = useCallback((make) => {
@@ -53,22 +54,24 @@ function AiLab({ tabId, lab: stored, incoming, active, isDarkTheme, onChange, sh
 
   /* ---- settings and training ---- */
   const settings = useMemo(() => settingsOf(lab), [lab]);
-  const { network, training: { rate, speed } } = settings;
-  const training = useTraining(tabId, { ...network, rate }, speed, active);
+  const training = useTraining(tabId, chapter.runs.engine, chapter.runs.settings(settings), chapter.runs.perTick[settings.training.speed], active);
   const set = useCallback((group, patch) => change((now) => changeSettings(now, { [group]: patch || readSettings(chapterById(now.chapter).settings[group]) })), [change]);
   const apply = (changes, play = false) => {
-    const next = changeSettings(labRef.current, changes), after = settingsOf(next), before = settingsOf(labRef.current), run = (all) => JSON.stringify({ ...all.network, rate: all.training.rate });
+    const next = changeSettings(labRef.current, changes), after = settingsOf(next), before = settingsOf(labRef.current), run = (all) => JSON.stringify(chapter.runs.settings(all));
     if (play) training.playNext(run(after) === run(before));
     change(() => next);
   };
-  const go = (next) => { if (next !== section) { if (!["network", "training"].includes(next)) training.pause(); change((now) => ({ ...now, section: next })); panes.current?.scrollTo?.({ top: 0 }); } };
+  const go = (next) => { if (next !== section) { if (!chapter.runs.sections.includes(next)) training.pause(); change((now) => ({ ...now, section: next })); panes.current?.scrollTo?.({ top: 0 }); } };
+
+  const places = useRef(new Map()); // the section that was open in each chapter
+  const goChapter = (id) => { if (id === chapter.id) return; training.pause(); places.current.set(chapter.id, section); change((now) => openChapter(now, id, places.current.get(id))); };
 
   // Challenges check themselves: after every change and every picture of the training.
   const { picture } = training;
   useEffect(() => {
     if (tour) return;
     for (const challenge of chapter.challenges) {
-      if (challenge.section !== section && !(challenge.id === "xor" && section === "training") && !(challenge.id === "spiral" && section === "network")) continue;
+      if (challenge.section !== section && !challenge.also?.includes(section)) continue;
       const { done, score } = challenge.check({ settings, run: picture });
       if (!done) continue;
       const before = workOf(labRef.current).challenges.find((item) => item.id === challenge.id);
@@ -97,13 +100,15 @@ function AiLab({ tabId, lab: stored, incoming, active, isDarkTheme, onChange, sh
   );
   return (
     <div ref={rootRef} className={`nl-root ai-root ${isDarkTheme ? "is-dark" : "is-light"}${tour ? " is-touring" : ""}`} aria-label="AI Lab">
-      <div ref={panes} className="ai-panes" key={section}>
+      <div ref={panes} className="ai-panes" key={`${chapter.id}/${section}`}>
         <Suspense fallback={<div className="ai-card ai-stage" aria-busy="true" />}>
           <Screen section={section} settings={settings} set={set} apply={apply} training={training} isDarkTheme={isDarkTheme} side={side} lit={lit} work={work} answered={(id) => work.answers.some((item) => item.id === id)} setCode={(id, code) => change((now) => setCode(now, id, code))} clearCode={(id) => change((now) => clearCode(now, id))} />
         </Suspense>
       </div>
       {tour ? <NetworkTour steps={chapter.tour} onStep={onStep} onClose={endTour} /> : (
         <nav className="nl-bar ai-bar" aria-label={`Chapter: ${chapter.title}`}>
+          <ChapterMenu chapters={CHAPTERS} chapter={chapter} onChoose={goChapter} />
+          <hr />
           {chapter.sections.map((item, index) => <button key={item.id} type="button" aria-label={item.title} title={item.title} aria-current={section === item.id ? "page" : undefined} className={section === item.id ? "is-on" : ""} onClick={() => go(item.id)}><b>{index + 1}</b><span>{item.title}</span></button>)}
           <hr />
           <button type="button" title="Write it yourself" aria-label="Write it yourself" aria-current={section === "write" ? "page" : undefined} className={section === "write" ? "is-on" : ""} onClick={() => go("write")}><b>{"</>"}</b><span>Write it yourself</span></button>
@@ -115,5 +120,7 @@ function AiLab({ tabId, lab: stored, incoming, active, isDarkTheme, onChange, sh
 }
 
 export default function AiLabTab(props) {
-  return isNewer(props.lab) ? <Newer isDarkTheme={props.isDarkTheme} /> : <AiLab {...props} />;
+  const newer = useRef(false);
+  newer.current = isNewer(props.lab) || isNewer(props.incoming?.aiLab);
+  return newer.current ? <Newer isDarkTheme={props.isDarkTheme} /> : <AiLab {...props} newer={newer} />;
 }

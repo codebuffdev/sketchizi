@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { Section } from "../../../network-lab/NetworkFields.jsx";
-import { runCode } from "../../codeRunner.js";
-import Columns from "../../parts/Columns.jsx";
-import { TASKS, checkTask } from "./tasks.js";
-import { show } from "./words.js";
+import { Section } from "../../network-lab/NetworkFields.jsx";
+import { runCode } from "../codeRunner.js";
+import Columns from "./Columns.jsx";
+import { checkTask } from "./checkTask.js";
+import { show } from "../words.js";
 
 const words = (value, digits = 4) => (Array.isArray(value) ? `[${value.map((item) => words(item, digits)).join(", ")}]` : typeof value === "number" ? show(value, digits) : value === null ? "not a number" : value?.not || "?");
 
 /** Nothing here runs by itself: code from a file is only text until Run is pressed. */
-export default function WriteSection({ work, setCode, clearCode, side, lit }) {
-  const [id, setId] = useState(TASKS[0].id), [results, setResults] = useState({}), [busy, setBusy] = useState(false), [answer, setAnswer] = useState(false);
-  const task = TASKS.find((item) => item.id === id), code = work.code.find((item) => item.id === id)?.text ?? task.starter, result = results[id], here = useRef(true);
+export default function WriteSection({ tasks, words: say, work, setCode, clearCode, side, lit }) {
+  const [id, setId] = useState(tasks[0].id), [results, setResults] = useState({}), [busy, setBusy] = useState(false), [answer, setAnswer] = useState(false);
+  const task = tasks.find((item) => item.id === id), code = work.code.find((item) => item.id === id)?.text ?? task.starter, result = results[id], here = useRef(true);
   useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   const forget = () => setResults((all) => ({ ...all, [id]: undefined }));
   const choose = (next) => { setId(next); setAnswer(false); };
@@ -24,7 +24,7 @@ export default function WriteSection({ work, setCode, clearCode, side, lit }) {
   };
   return (
     <Columns lit={lit}
-      settings={<Section title="Five functions"><ol className="ai-tasks">{TASKS.map((item, index) => <li key={item.id}><button type="button" aria-current={item.id === id ? "true" : undefined} className={item.id === id ? "is-on" : ""} onClick={() => choose(item.id)}>{index + 1}. {item.title}{results[item.id] && <b>{results[item.id].ok ? "✓ right" : "✗ not yet"}</b>}</button></li>)}</ol><p className="nl-hint">This is optional. Everything else in the lab works without it.</p></Section>}
+      settings={<Section title="Five functions"><ol className="ai-tasks">{tasks.map((item, index) => <li key={item.id}><button type="button" aria-current={item.id === id ? "true" : undefined} className={item.id === id ? "is-on" : ""} onClick={() => choose(item.id)}>{index + 1}. {item.title}{results[item.id] && <b>{results[item.id].ok ? "✓ right" : "✗ not yet"}</b>}</button></li>)}</ol><p className="nl-hint">This is optional. Everything else in the lab works without it.</p></Section>}
       stage={<>
         <div className="ai-step"><h3>{task.title}</h3><p>{task.say}</p></div>
         <label className="ai-only-read" htmlFor="ai-code">Your code for {task.title}</label>
@@ -35,9 +35,9 @@ export default function WriteSection({ work, setCode, clearCode, side, lit }) {
         {answer && <pre className="ai-code nl-mono" tabIndex={0} aria-label="An answer">{task.solution}</pre>}
       </>}
       side={side({
-        plain: <><p>Write the five parts of a network yourself, in JavaScript. The lab calls your function with a few numbers and compares each result with its own.</p><p>Your code runs in a closed box: it can calculate, but it cannot reach the internet, your files or your account. After one second it is stopped.</p></>,
-        numbers: <p>A result counts as right when it differs by less than one millionth. If one number is wrong, the check names it, for example dL/dw₂.</p>,
-        code: <p>The five functions together are a network: neuron → activation → loss → gradient → update, again and again.</p>,
+        plain: <><p>{say.plain}</p><p>The lab calls your function with a few numbers and compares each result with its own. Your code runs in a closed box: it can calculate, but it cannot reach the internet, your files or your account. After one second it is stopped.</p></>,
+        numbers: <p>A result counts as right when it differs by less than one millionth. If one number is wrong, the check names it, for example {say.example}.</p>,
+        code: <p>{say.code}</p>,
       })}
     />
   );

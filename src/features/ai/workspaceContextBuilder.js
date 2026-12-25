@@ -108,7 +108,7 @@ export function networkElements(network) {
 /** `lab` comes from `describeAiLab`: settings, predictions, challenges, notes and code, each as a titled text. */
 export function aiLabElements(lab) {
   if (!lab?.length) return [];
-  return [about("This is a lab where the user learns how neural networks work: the settings, the user's predictions, notes and code."), ...lab.flatMap(({ title, text }, index) => textRecords(`lab:${index}`, "text", lines(title, text)))];
+  return [about("This is a lab where the user learns how AI works (neural networks, tokens, embeddings): the settings, the user's predictions, notes and code."), ...lab.flatMap(({ title, text }, index) => textRecords(`lab:${index}`, "text", lines(title, text)))];
 }
 
 export function taskElements(state) {

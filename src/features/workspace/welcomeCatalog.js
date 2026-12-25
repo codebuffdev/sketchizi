@@ -35,7 +35,7 @@ export const WELCOME_KEYWORDS = Object.freeze({
   thinking: "mindmap mind map brainstorm ideas idea notes thoughts connect cluster",
   "system-design": "architecture system design cloud aws infrastructure diagram flowchart services database load stack microservices",
   network: "network networking router routing switch vlan subnet subnetting supernetting vlsm cidr ip address dhcp ping cisco packet tracer lan wan cable topology",
-  "ai-lab": "ai artificial intelligence machine learning deep neural network neuron weights activation gradient backpropagation training loss learn lab",
+  "ai-lab": "ai artificial intelligence machine learning deep neural network neuron weights activation gradient backpropagation training loss learn lab tokens tokenizer bpe embedding embeddings vector words language model llm",
   storyboards: "storyboard frames slides walkthrough presentation sequence steps tutorial deck",
   docker: "docker compose yaml yml containers services devops studio infrastructure compare import",
   kubernetes: "kubernetes k8s helm kustomize yaml yml manifest containers cluster devops studio infrastructure compare import",

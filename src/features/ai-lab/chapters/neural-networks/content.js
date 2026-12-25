@@ -3,7 +3,7 @@ import { DATA_KINDS } from "../../math/data.js";
 import { countNumbers } from "../../math/network.js";
 import { NEURON_DOTS, rightOf } from "./neuron.js";
 import { TASKS } from "./tasks.js";
-import { show } from "./words.js";
+import { show } from "../../words.js";
 
 export const RATES = Object.freeze([0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1, 3, 10]);
 export const DATA_NAMES = Object.freeze({ groups: "Groups", circle: "Circle", xor: "XOR", spiral: "Spiral" });
@@ -47,8 +47,8 @@ const passed = (run) => Boolean(run) && !run.broken && run.now.trainRight >= 0.9
 /** `check` gets the settings and the newest picture of the training run (or null), and answers `{ done, score }`. */
 const challenges = [
   { id: "line", section: "neuron", title: "Draw the line", say: `Set the weights and the bias by hand so that all ${NEURON_DOTS.length} dots are on the right side.`, setup: { neuron: { w1: 1, w2: -1, b: 0.5 } }, check: ({ settings: { neuron } }) => ({ done: rightOf(neuron) === NEURON_DOTS.length, score: null }) },
-  { id: "xor", section: "network", title: "Solve XOR", say: "Get at least 95% of both the training and the held-out dots right, with one hidden layer.", setup: { network: { data: "xor", hidden: [2], activation: "none", count: 200, noise: 0.03 } }, check: ({ settings: { network }, run }) => ({ done: network.data === "xor" && network.hidden.length === 1 && fairDots(network) && passed(run), score: countNumbers(network.hidden) }) },
-  { id: "spiral", section: "training", title: "The lean spiral", say: `Separate the spiral (95% of both kinds of dots) with at most ${SPIRAL_TARGET} weights and biases. Bonus: ${SPIRAL_BONUS}. Use 200 dots.`, setup: { network: { data: "spiral", hidden: [8, 8], activation: "tanh", count: 200, noise: 0.03 } }, check: ({ settings: { network }, run }) => ({ done: network.data === "spiral" && fairDots(network) && countNumbers(network.hidden) <= SPIRAL_TARGET && passed(run), score: countNumbers(network.hidden) }) },
+  { id: "xor", section: "network", also: ["training"], unit: "weights and biases", title: "Solve XOR", say: "Get at least 95% of both the training and the held-out dots right, with one hidden layer.", setup: { network: { data: "xor", hidden: [2], activation: "none", count: 200, noise: 0.03 } }, check: ({ settings: { network }, run }) => ({ done: network.data === "xor" && network.hidden.length === 1 && fairDots(network) && passed(run), score: countNumbers(network.hidden) }) },
+  { id: "spiral", section: "training", also: ["network"], unit: "weights and biases", title: "The lean spiral", say: `Separate the spiral (95% of both kinds of dots) with at most ${SPIRAL_TARGET} weights and biases. Bonus: ${SPIRAL_BONUS}. Use 200 dots.`, setup: { network: { data: "spiral", hidden: [8, 8], activation: "tanh", count: 200, noise: 0.03 } }, check: ({ settings: { network }, run }) => ({ done: network.data === "spiral" && fairDots(network) && countNumbers(network.hidden) <= SPIRAL_TARGET && passed(run), score: countNumbers(network.hidden) }) },
 ];
 
 const tour = [
@@ -62,4 +62,7 @@ const tour = [
   { title: "Now you", text: "Choose one of three depths: plain words, numbers or code. There are three challenges and a place for your notes. In “Write it yourself” you build the parts in code.", section: "neuron", part: "side" },
 ];
 
-export default Object.freeze({ id: "neural-networks", title: "Neural networks", settings, sections, questions, challenges, tour, tasks: TASKS, load: () => import("./Chapter.jsx") });
+/** The training that the sections share: which maths, for which settings, and how many steps in 50 ms. */
+const runs = { engine: "network", sections: ["network", "training"], settings: ({ network, training }) => ({ ...network, rate: training.rate }), perTick: { slow: 1, normal: 10, fast: 100 } };
+
+export default Object.freeze({ id: "neural-networks", title: "Neural networks", about: "How a network learns", runs, settings, sections, questions, challenges, tour, tasks: TASKS, load: () => import("./Chapter.jsx") });

@@ -1,4 +1,4 @@
-import { show } from "../chapters/neural-networks/words.js";
+import { show } from "../words.js";
 
 const LOW = "₀₁₂₃₄₅₆₇₈";
 /**

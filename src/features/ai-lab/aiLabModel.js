@@ -1,9 +1,9 @@
 // The content of an AI Lab tab. What is read here may come from a shared or damaged file, so nothing in it is trusted:
 // only known fields are taken, every number is brought into its range and every text has a limit.
 import { CHAPTERS, chapterById } from "./chapters/index.js";
-import { createAiLab } from "./newAiLab.js";
+import { createAiLab, versionFor } from "./newAiLab.js";
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2; // 2: with chapters that version 1 would throw away
 export const DEPTHS = Object.freeze(["plain", "numbers", "code"]);
 export const MAX_NOTES = 50000;
 export const MAX_CODE = 5000;
@@ -12,10 +12,13 @@ const isObject = (value) => Boolean(value) && typeof value === "object" && !Arra
 const text = (value, most) => (typeof value === "string" ? value.slice(0, most) : "");
 const readNumber = ({ min, max, whole }, value, other) => { if (typeof value !== "number" || !Number.isFinite(value)) return other; const near = Math.min(max, Math.max(min, value)); return whole ? Math.round(near) : near; };
 
-/** One setting by its rule: a number in a range, one of some options, or a list of numbers. */
+/** Half a letter (from a cut in the middle of an emoji) would not survive being saved. */
+const whole = (value) => value.replace(/\p{Surrogate}/gu, "");
+/** One setting by its rule: a number in a range, one of some options, a list of numbers, or a text. */
 function readField(rule, value) {
   if (rule.options) return rule.options.includes(value) ? value : rule.start;
-  if (rule.most) return Array.isArray(value) && value.length ? value.slice(0, rule.most).map((item) => readNumber(rule, item, rule.start[0])) : rule.start;
+  if (rule.text) return typeof value === "string" ? whole(value.slice(0, rule.text)) : rule.start;
+  if (rule.most) return Array.isArray(value) && (value.length || !rule.start.length) ? value.slice(0, rule.most).map((item) => readNumber(rule, item, rule.start[0] ?? rule.min)) : rule.start;
   return readNumber(rule, value, rule.start);
 }
 export const readSettings = (rules, stored) => Object.fromEntries(Object.entries(rules).map(([key, rule]) => [key, readField(rule, isObject(stored) && Object.hasOwn(stored, key) ? stored[key] : undefined)]));
@@ -49,6 +52,7 @@ export function readAiLab(stored) {
   for (const item of CHAPTERS) if (isObject(stored.chapters) && Object.hasOwn(stored.chapters, item.id) && isObject(stored.chapters[item.id])) chapters[item.id] = readChapter(item, stored.chapters[item.id]);
   return {
     ...lab,
+    schemaVersion: versionFor(chapters),
     title: text(stored.title, 200) || lab.title,
     chapter: chapter.id,
     section: chapter.sections.some((section) => section.id === stored.section) || stored.section === "write" ? stored.section : chapter.sections[0].id,
@@ -61,7 +65,11 @@ export const isNewer = (stored) => isObject(stored) && typeof stored.schemaVersi
 
 const EMPTY = Object.freeze({ settings: {}, answers: [], challenges: [], notes: "", code: [] });
 export const workOf = (lab, chapterId = lab.chapter) => lab.chapters[chapterId] || EMPTY;
-export const patchWork = (lab, patch) => ({ ...lab, chapters: { ...lab.chapters, [lab.chapter]: { ...workOf(lab), ...patch } } });
+export function patchWork(lab, patch) {
+  const chapters = { ...lab.chapters, [lab.chapter]: { ...workOf(lab), ...patch } };
+  return { ...lab, schemaVersion: versionFor(chapters), chapters };
+}
+export const openChapter = (lab, id, section) => { const chapter = chapterById(id); return chapter ? { ...lab, chapter: id, section: section === "write" || chapter.sections.some((item) => item.id === section) ? section : chapter.sections[0].id } : lab; };
 const withItem = (list, item) => (list.some(({ id }) => id === item.id) ? list.map((old) => (old.id === item.id ? { ...old, ...item } : old)) : [...list, item]);
 
 /** All groups of settings, the untouched ones with their starting values. */
@@ -96,7 +104,7 @@ export function aiLabInWords(stored) {
     out.push({ title: chapter.title, text: chapter.sections.map((section) => `${section.title}: ${section.summary(settings)}`).join("\n") });
     if (work.answers.length) out.push({ title: "Predictions", text: work.answers.map((item) => { const question = chapter.questions.find(({ id }) => id === item.id); return `${question.ask} My answer: ${question.options[item.choice]} (${item.correct ? "right" : "wrong"})`; }).join("\n") });
     const solved = work.challenges.filter((item) => item.done);
-    if (solved.length) out.push({ title: "Challenges solved", text: solved.map((item) => `${chapter.challenges.find(({ id }) => id === item.id).title}${item.best === null ? "" : ` (${item.best} numbers)`}`).join("\n") });
+    if (solved.length) out.push({ title: "Challenges solved", text: solved.map((item) => { const challenge = chapter.challenges.find(({ id }) => id === item.id); return `${challenge.title}${item.best === null ? "" : ` (${item.best} ${challenge.unit})`}`; }).join("\n") });
     if (work.notes.trim()) out.push({ title: "My notes", text: work.notes.trim() });
     for (const item of work.code) out.push({ title: `My code: ${item.id}`, text: item.text });
   }

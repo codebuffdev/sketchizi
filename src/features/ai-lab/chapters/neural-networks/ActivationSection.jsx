@@ -4,7 +4,7 @@ import { ACTIVATIONS, createNetwork, forward, foldLayers, predict, sigmoid } fro
 import Columns, { Code, Numbers } from "../../parts/Columns.jsx";
 import DotPlot from "../../parts/DotPlot.jsx";
 import { ACTIVATION_NAMES } from "./content.js";
-import { show } from "./words.js";
+import { show } from "../../words.js";
 
 const TRY = [[-0.8, 0.6], [0.2, -0.4], [0.9, 0.7]];
 const X = (z) => 100 + z * 25, Y = (value) => 60 - value * 18;

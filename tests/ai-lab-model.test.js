@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MAX_CODE, MAX_NOTES, aiLabInWords, answer, changeSettings, isNewer, readAiLab, setCode, setNotes, settingsOf, solve, workOf } from "../src/features/ai-lab/aiLabModel.js";
+import { SCHEMA_VERSION, MAX_CODE, MAX_NOTES, aiLabInWords, answer, changeSettings, isNewer, readAiLab, setCode, setNotes, openChapter, settingsOf, solve, workOf } from "../src/features/ai-lab/aiLabModel.js";
 import { createAiLab, describeAiLab, hasAiLabContent, setAiLabDescriber, sizeOfAiLab } from "../src/features/ai-lab/newAiLab.js";
 import { CHAPTERS } from "../src/features/ai-lab/chapters/index.js";
 import { buildAiContext } from "../src/features/ai/workspaceContextBuilder.js";
@@ -57,7 +57,7 @@ test("damaged or hostile data never gets in", () => {
 });
 
 test("a lab from a newer version is left alone", () => {
-  assert.equal(isNewer({ schemaVersion: 2 }), true);
+  assert.equal(isNewer({ schemaVersion: SCHEMA_VERSION + 1 }), true);
   for (const value of [null, {}, { schemaVersion: "9" }, createAiLab()]) assert.equal(isNewer(value), false);
 });
 
@@ -108,7 +108,7 @@ test("a chapter is complete: every part names a section and has what the screen 
     for (const item of [...chapter.questions, ...chapter.challenges, ...chapter.tour]) assert.ok(ids.includes(item.section), item.id || item.title);
     for (const question of chapter.questions) {
       assert.ok(question.options[question.correct] && question.why, question.id);
-      const lab = readAiLab(null), after = changeSettings(lab, question.show || {});
+      const lab = openChapter(readAiLab(null), chapter.id), after = changeSettings(lab, question.show || {});
       for (const [group, patch] of Object.entries(question.show || {})) for (const [key, value] of Object.entries(patch)) assert.deepEqual(settingsOf(after)[group][key], value, `${question.id}: ${key} is allowed`);
     }
     for (const list of [chapter.questions, chapter.challenges, chapter.tasks]) assert.equal(new Set(list.map(({ id }) => id)).size, list.length);

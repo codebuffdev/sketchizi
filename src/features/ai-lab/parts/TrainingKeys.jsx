@@ -1,6 +1,6 @@
-import NetIcon from "../../../network-lab/NetworkIcons.jsx";
+import NetIcon from "../../network-lab/NetworkIcons.jsx";
 
-/** Play, one step and start again. The network is the same one in the Network and the Training section. */
+/** Play, one step and start again. The run is the same one in every section that shows it. */
 export default function TrainingKeys({ training }) {
   const { playing, picture, error } = training;
   return (

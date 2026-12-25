@@ -34,7 +34,7 @@ test("what comes out of the box is checked too", () => {
 });
 
 test("typed code runs in a closed box, and only after Run", () => {
-  const runner = read("features/ai-lab/codeRunner.js"), screen = read("features/ai-lab/chapters/neural-networks/WriteSection.jsx");
+  const runner = read("features/ai-lab/codeRunner.js"), screen = read("features/ai-lab/parts/WriteSection.jsx");
   assert.match(runner, /setAttribute\("sandbox", "allow-scripts"\)/);
   assert.match(runner, /default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:/);
   assert.match(runner, /event\.source === frame\.contentWindow/);

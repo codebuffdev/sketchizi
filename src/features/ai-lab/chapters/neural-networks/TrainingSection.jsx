@@ -5,8 +5,8 @@ import Columns, { Code, Numbers } from "../../parts/Columns.jsx";
 import LossChart from "../../parts/LossChart.jsx";
 import { RATES } from "./content.js";
 import { NetworkPlot, NetworkSettings } from "./NetworkSection.jsx";
-import TrainingKeys from "./TrainingKeys.jsx";
-import { percent, show } from "./words.js";
+import TrainingKeys from "../../parts/TrainingKeys.jsx";
+import { percent, show } from "../../words.js";
 
 const SAYS = {
   start: ["…", "Not trained yet", "The weights are random. Press Play."],

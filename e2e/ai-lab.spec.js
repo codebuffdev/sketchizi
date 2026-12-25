@@ -112,3 +112,72 @@ test("the comparison line waits for the prediction, and one hidden neuron is not
   await expect(page.locator(".ai-plot figcaption")).not.toContainText("on the wrong side");
   await expect(page.locator(".ai-plot-box .ai-dot-wrong")).toHaveCount(0);
 });
+
+/** Chapter 2: tokens and word vectors. */
+const chapter = async (page, number, name) => { await page.locator(".is-chapter").click(); await page.getByRole("menuitemradio", { name }).click(); await expect(page.locator(".is-chapter")).toContainText(`Ch. ${number}`); };
+
+test("the chapter menu works with the keyboard, and each chapter keeps its own work after a reload", async ({ page }) => {
+  await open(page);
+  await page.getByLabel("My notes").fill("about neurons");
+  await page.locator(".is-chapter").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitemradio", { name: /Neural networks/ })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".is-chapter")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("My notes")).toHaveValue("");
+  await page.getByLabel("My notes").fill("about tokens");
+  await page.getByLabel("Your text").fill("Zoë 👩‍🚀");
+  await page.getByRole("button", { name: "Pieces", exact: true }).click();
+  await expect(page.locator(".ai-tokens li").last()).toContainText("80");
+  await page.reload();
+  await expect(page.getByLabel("My notes")).toHaveValue("about tokens");
+  await expect(page.getByLabel("Your text")).toHaveValue("Zoë 👩‍🚀");
+  await chapter(page, 1, /Neural networks/);
+  await expect(page.getByLabel("My notes")).toHaveValue("about neurons");
+});
+
+test("pieces are joined one by one, and the short text challenge checks itself", async ({ page }) => {
+  await open(page);
+  await chapter(page, 2, /Tokens/);
+  await go(page, "Learn the pieces");
+  await expect(page.locator(".ai-stage")).not.toContainText("Together");
+  await expect(page.locator(".ai-count")).toContainText("84 tokens");
+  for (let index = 0; index < 7; index += 1) await page.getByRole("button", { name: "Join the most common" }).click();
+  await expect(page.locator(".ai-solved")).not.toContainText("Solved.");
+  await page.getByRole("button", { name: "Join the most common" }).click();
+  await expect(page.locator(".ai-count")).toContainText("41 tokens");
+  await expect(page.locator(".ai-solved")).toContainText("Solved.");
+  await page.getByRole("button", { name: "Undo a join" }).click();
+  await expect(page.locator(".ai-steps")).toHaveText("7 joins");
+});
+
+test("words are trained, the training goes with the sections, and changing the chapter stops it", async ({ page }) => {
+  await open(page);
+  await chapter(page, 2, /Tokens/);
+  await go(page, "How meaning appears");
+  await expect(page.locator(".ai-map .ai-word-name")).toHaveCount(18);
+  await page.getByRole("button", { name: "Fast", exact: true }).click();
+  await page.locator(".ai-keys").getByRole("button", { name: "Play" }).click();
+  await expect(page.locator(".ai-verdict")).toContainText("All 18 words", { timeout: 20_000 });
+  await go(page, "Near and far");
+  await expect.poll(() => steps(page), { timeout: 20_000 }).toBeGreaterThan(1500);
+  await page.locator(".ai-options button", { hasText: "queen" }).click();
+  await expect(page.locator(".ai-puzzle")).toHaveCount(3);
+  await chapter(page, 1, /Neural networks/);
+  await go(page, "Training");
+  expect(await steps(page)).toBe(0);
+  await chapter(page, 2, /Tokens/);
+  await expect(page.locator(".ai-keys").getByRole("button", { name: "Play" })).toBeVisible();
+  await expect.poll(() => steps(page), { timeout: 20_000 }).toBeGreaterThan(1500);
+});
+
+test("typed code for tokens is checked", async ({ page }) => {
+  await open(page);
+  await chapter(page, 2, /Tokens/);
+  await go(page, "Write it yourself");
+  expect(await run(page, "function count(ids, a, b) { return ids.filter((x, i) => x === a && ids[i + 1] === b).length; }")).toMatch(/^✓/);
+  expect(await run(page, "function count(ids, a, b) { return 1; }")).toContain("Wrong: the count");
+});

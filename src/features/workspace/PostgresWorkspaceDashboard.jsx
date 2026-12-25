@@ -141,8 +141,15 @@ function FilePicture({ file, dark }) {
   return <span ref={ref} className={`pgw-picture${preview ? "" : " is-loading"}`}>{picture}</span>;
 }
 
-/** An AI Lab: the network it is set to. */
+/** An AI Lab: tokens that become numbers, or the network it is set to. */
 function MiniAiLab({ lab }) {
+  if (lab?.chapter === "tokens") {
+    return (
+      <svg className="pgw-thumb-svg" viewBox="0 0 420 260" aria-hidden="true">
+        {[[50, 84, "The"], [146, 104, "cat"], [262, 108, "sleeps"]].map(([x, width, text]) => <g key={text}><rect x={x} y="60" width={width} height="46" rx="10" fill="var(--pgw-surface, #fff)" stroke="#059669" strokeWidth="3" /><text x={x + width / 2} y="90" textAnchor="middle" fontSize="20" fontWeight="600" fill="#059669">{text}</text>{[0, 1, 2, 3].map((row) => <rect key={row} x={x + 12} y={128 + row * 20} width={(width - 24) * [0.9, 0.45, 0.7, 0.3][(row + text.length) % 4]} height="10" rx="5" fill="#059669" opacity="0.4" />)}</g>)}
+      </svg>
+    );
+  }
   const stored = lab?.chapters?.["neural-networks"]?.settings?.network?.hidden;
   const sizes = [2, ...(Array.isArray(stored) && stored.length ? stored : [4]).slice(0, 3).map((size) => Math.min(8, Math.max(1, Math.round(Number(size)) || 1))), 1];
   const at = (layer, index) => [50 + (layer / (sizes.length - 1)) * 320, 130 + (index - (sizes[layer] - 1) / 2) * 28];

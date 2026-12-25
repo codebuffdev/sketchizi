@@ -4,7 +4,7 @@ import Columns, { Code, Numbers } from "../../parts/Columns.jsx";
 import DotPlot from "../../parts/DotPlot.jsx";
 import NumberSlider from "../../parts/NumberSlider.jsx";
 import { NEURON_DOTS, chanceOf, rightOf, sumOf } from "./neuron.js";
-import { inSum, show } from "./words.js";
+import { inSum, show } from "../../words.js";
 
 export default function NeuronSection({ settings, set, isDarkTheme, side, lit, work }) {
   const neuron = settings.neuron, { w1, w2, b, x1, x2 } = neuron, change = (key) => (value) => set("neuron", { [key]: value });

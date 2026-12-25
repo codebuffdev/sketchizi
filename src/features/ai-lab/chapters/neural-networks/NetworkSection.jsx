@@ -7,8 +7,8 @@ import DotPlot from "../../parts/DotPlot.jsx";
 import NetworkDrawing from "../../parts/NetworkDrawing.jsx";
 import NumberSlider from "../../parts/NumberSlider.jsx";
 import { ACTIVATION_NAMES, DATA_NAMES } from "./content.js";
-import TrainingKeys from "./TrainingKeys.jsx";
-import { percent, show } from "./words.js";
+import TrainingKeys from "../../parts/TrainingKeys.jsx";
+import { percent, show } from "../../words.js";
 
 /** The settings of the network; also used by the Training section. */
 export function NetworkSettings({ network, set }) {
