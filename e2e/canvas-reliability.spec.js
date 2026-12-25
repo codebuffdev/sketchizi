@@ -192,9 +192,9 @@ test("an older note keeps its text when Tab goes on from it, also when Excalidra
   await openCanvas(page);
   await state(page);
   await page.evaluate(() => window.__skTestApp.setActiveTool({ type: "stickynote" }));
-  await page.mouse.click(600, 300);
-  await page.mouse.dblclick(600, 300);
-  await expect.poll(async () => (await state(page)).editing).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__skTestApp.state.activeTool.type)).toBe("stickynote");
+  await page.mouse.click(600, 300); // makes the note and opens its text
+  await expect.poll(() => page.evaluate(() => Boolean(window.__skTestApp.state.editingTextElement?.containerId))).toBe(true);
   await page.keyboard.type("Kept");
   await page.evaluate(() => { document.querySelector("textarea.excalidraw-wysiwyg").onblur = null; });
   await page.keyboard.press("Tab");

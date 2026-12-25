@@ -106,20 +106,69 @@ export function moveFrame(ids, id, to) {
   return rest;
 }
 
+const bumped = (element) => ({
+  ...element,
+  version: (Number(element.version) || 0) + 1,
+  versionNonce: Math.floor(Math.random() * 2 ** 31),
+  updated: Date.now(),
+});
+
 /** The elements with the frames numbered as `ids` says. Only frames whose number changes are replaced (and bumped). */
 export function reorderFrames(elements, ids) {
   const orders = new Map(ids.map((id, index) => [id, index + 1]));
   return elements.map((element) => {
     const order = orders.get(element.id);
     if (!order || !isLiveFrame(element) || element.customData?.[FRAME_ORDER_KEY] === order) return element;
-    return {
-      ...element,
-      customData: { ...element.customData, [FRAME_ORDER_KEY]: order },
-      version: (Number(element.version) || 0) + 1,
-      versionNonce: Math.floor(Math.random() * 2 ** 31),
-      updated: Date.now(),
-    };
+    return { ...bumped(element), customData: { ...element.customData, [FRAME_ORDER_KEY]: order } };
   });
+}
+
+/**
+ * Gives the frames that were just added (`newIds`) their number: "Frame N" when they have no name or, as a copy, the
+ * name of another frame, and a place at the end of the slides. Frames without a name from before get theirs too.
+ * Returns `elements` itself when there is nothing to change.
+ */
+export function numberNewFrames(elements, newIds) {
+  const board = getBoardFrames(elements);
+  const added = (elements || []).filter((element) => isLiveFrame(element) && newIds.has(element.id));
+  if (!added.length) return elements;
+  const slides = [...board.filter((frame) => !newIds.has(frame.id)), ...added];
+  const names = new Map();
+  const used = new Set();
+  const clean = (frame) => (typeof frame.name === "string" ? frame.name.trim() : "");
+  const taken = new Set(slides.filter((frame) => !newIds.has(frame.id)).map((frame) => clean(frame).toLowerCase()).filter(Boolean));
+  slides.forEach((frame, index) => {
+    const name = clean(frame);
+    const own = name.toLowerCase();
+    if (name && !used.has(own) && !(newIds.has(frame.id) && taken.has(own))) { used.add(own); return; }
+    if (name && !newIds.has(frame.id)) return;
+    let n = index + 1;
+    while (used.has(`frame ${n}`) || taken.has(`frame ${n}`)) n += 1;
+    used.add(`frame ${n}`);
+    names.set(frame.id, `Frame ${n}`);
+  });
+  const ordered = reorderFrames(elements, slides.map((frame) => frame.id));
+  let changed = false;
+  const next = ordered.map((element, index) => {
+    const name = names.get(element.id);
+    if (name) { changed = true; return { ...bumped(element), name }; }
+    if (element !== elements[index]) changed = true;
+    return element;
+  });
+  return changed ? next : elements;
+}
+
+const CANVAS_FRAME_GAP = 80;
+/** On a normal canvas a new frame goes right of the last slide, in its size, past anything already drawn there. */
+export function planCanvasFrame(elements) {
+  const last = getBoardFrames(elements).at(-1);
+  if (!last) return { x: 0, y: 0, ...DEFAULT_FRAME_SIZE };
+  const place = { x: last.x + last.width + CANVAS_FRAME_GAP, y: last.y, width: last.width, height: last.height };
+  const inBand = elements.filter((element) => !element.isDeleted && element.y < place.y + place.height && element.y + element.height > place.y).sort((a, b) => a.x - b.x);
+  for (const element of inBand) {
+    if (element.x < place.x + place.width && element.x + element.width > place.x) place.x = element.x + element.width + CANVAS_FRAME_GAP;
+  }
+  return place;
 }
 
 /**

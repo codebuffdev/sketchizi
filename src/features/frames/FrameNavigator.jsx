@@ -17,6 +17,8 @@ import {
   getFrameViewport,
   nextFrameName,
   nextFrameOrder,
+  numberNewFrames,
+  planCanvasFrame,
   planNewFramePlacement,
   reorderFrames,
 } from "./frameModel.js";
@@ -29,6 +31,7 @@ import FrameStage from "./FrameStage.jsx";
 import { PRESENT_EVENT } from "./presentEvent.js";
 import { takeKeyboard } from "./presenterKeys.js";
 import useFrameContainment from "./useFrameContainment.js";
+import useFrameNumbers from "./useFrameNumbers.js";
 import "./frames.css";
 
 const Glyph = ({ children, size = 16 }) => (
@@ -40,12 +43,14 @@ const focusCanvas = () => document.querySelector(".excalidraw-container")?.focus
 
 /**
  * Floating Frames-mode dock:  [ ‹ ] 01 / 03 [ › ] | [ ▢ Name ⌄ ] [ + Frame ] | [ ▶ Present ]
- * On a normal canvas (`storyboard` false) it is only  [ ▶ Present ⌄ ],  and only once the canvas has a frame.
+ * On a normal canvas (`storyboard` false) it is only a small  [ + ],  and only once the canvas has a frame. It opens the
+ * frames: their pictures, their order, a new frame and Present.
  */
 export default function FrameNavigator({ storyboard = true, apiRef, apiReady, activeCanvasId, isDarkTheme = false, canEdit = true, showToast }) {
   const [board, setBoard] = useState(EMPTY_BOARD);
   const [menuOpen, setMenuOpen] = useState(false);
   const [presenting, setPresenting] = useState(false);
+  const [notice, setNotice] = useState(null); // the first frame of a canvas: "you can present it"
   const returnViewRef = useRef(null);
   const lockRef = useRef({ id: null, until: 0 });
   const boardRef = useRef(board);
@@ -129,9 +134,11 @@ export default function FrameNavigator({ storyboard = true, apiRef, apiReady, ac
     const all = api.getSceneElementsIncludingDeleted();
     const frames = getBoardFrames(all);
     const name = nextFrameName(frames);
-    const created = createFrameElement({ ...planNewFramePlacement(frames), name, order: nextFrameOrder(frames) });
+    const place = storyboard ? planNewFramePlacement(frames) : planCanvasFrame(all);
+    const created = createFrameElement({ ...place, name, order: nextFrameOrder(frames) });
+    setMenuOpen(false);
     api.updateScene({
-      elements: [...all, created],
+      elements: numberNewFrames([...all, created], new Set([created.id])),
       appState: { selectedElementIds: { [created.id]: true } },
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     });
@@ -141,7 +148,17 @@ export default function FrameNavigator({ storyboard = true, apiRef, apiReady, ac
       goToFrame(fresh);
     });
     showToast?.(`Added ${name}`);
-  }, [apiRef, canEdit, goToFrame, showToast]);
+  }, [apiRef, canEdit, goToFrame, showToast, storyboard]);
+
+  useFrameNumbers({ apiRef, apiReady, activeCanvasId, canEdit, onFirstFrame: useCallback((name) => { if (!storyboard) setNotice(name); }, [storyboard]) });
+  // Said once: it goes with a second frame, or when the frames are opened.
+  const severalFrames = board.frames.length > 1;
+  useEffect(() => setNotice(null), [activeCanvasId, severalFrames, menuOpen]);
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = window.setTimeout(() => setNotice(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   // Everything lives inside frames: no starting work in the gaps, strays are pulled back in.
   useFrameContainment({ apiRef, apiReady: apiReady && storyboard, activeCanvasId, canEdit, presenting, showToast });
@@ -197,6 +214,7 @@ export default function FrameNavigator({ storyboard = true, apiRef, apiReady, ac
       return;
     }
     setMenuOpen(false);
+    setNotice(null);
     const state = api.getAppState();
     returnViewRef.current = { zoom: Number(state.zoom?.value ?? state.zoom) || 1, scrollX: state.scrollX, scrollY: state.scrollY };
     api.updateScene({ appState: { selectedElementIds: {} }, captureUpdate: CaptureUpdateAction.NEVER });
@@ -217,6 +235,7 @@ export default function FrameNavigator({ storyboard = true, apiRef, apiReady, ac
     try { if (document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {}); } catch { /* ignore */ }
     window.setTimeout(() => {
       apiRef.current?.refresh?.();
+      focusCanvas(); // or F would mean "fit the drawing" and not "draw a frame"
       // A storyboard goes back to the editing fit on the frame we stopped at, a canvas to where it was.
       if (storyboard) { goToIndex(boardRef.current.index, { present: false }); return; }
       lockRef.current = { id: null, until: 0 };
@@ -228,24 +247,33 @@ export default function FrameNavigator({ storyboard = true, apiRef, apiReady, ac
   const total = frames.length;
   const current = frames[index];
   const jumpList = menuOpen && total > 0 && (
-    <FrameJumpList frames={frames} index={index} onReorder={canEdit ? reorder : undefined} onDropped={focusCanvas} onPick={(frame) => { setMenuOpen(false); goToFrame(frame); }} />
+    <FrameJumpList apiRef={apiRef} isDarkTheme={isDarkTheme} title={storyboard ? "Slide order" : "Frames"} frames={frames} index={index} onReorder={canEdit ? reorder : undefined} onDropped={focusCanvas} onPick={(frame) => { setMenuOpen(false); goToFrame(frame); focusCanvas(); }}>
+      {!storyboard && (
+        <div className="sk-frame-jump-actions">
+          <button type="button" onClick={() => { addFrame(); focusCanvas(); }} disabled={!canEdit}><Glyph size={14}><path d="M12 5v14M5 12h14" /></Glyph>New frame</button>
+          <button type="button" className="is-present" onClick={startPresenting} title="Present frame by frame (Esc to exit)"><Glyph size={12}><path d="m7 4 13 8-13 8z" fill="currentColor" /></Glyph>Present</button>
+        </div>
+      )}
+    </FrameJumpList>
   );
 
   return (
     <>
       <FrameStage storyboard={storyboard} apiRef={apiRef} apiReady={apiReady} activeCanvasId={activeCanvasId} isDarkTheme={isDarkTheme} presenting={presenting} lockRef={lockRef} />
       {!presenting && !storyboard && total > 0 && (
-        <div ref={rootRef} className="sk-frame-nav is-canvas" role="toolbar" aria-label="Present frames" data-testid="canvas-present">
-          <button type="button" className="sk-frame-nav-action is-present" onClick={startPresenting} title="Present frame by frame (Esc to exit)">
-            <Glyph size={14}><path d="m7 4 13 8-13 8z" fill="currentColor" /></Glyph>
-            <b>Present</b>
-          </button>
+        <div ref={rootRef} className="sk-frame-nav is-canvas" data-testid="canvas-present">
           <div className="sk-frame-nav-picker">
-            <button type="button" className="sk-frame-nav-btn" onClick={() => setMenuOpen((open) => !open)} aria-haspopup="listbox" aria-expanded={menuOpen} aria-label="Slide order" title="Slide order">
-              <Glyph size={13}><path d="m6 9 6 6 6-6" /></Glyph>
+            <button type="button" className="sk-frame-nav-btn" onClick={() => setMenuOpen((open) => !open)} aria-expanded={menuOpen} aria-label="Frames" title="Frames and presenting">
+              <Glyph size={17}><path d="M12 5v14M5 12h14" /></Glyph>
             </button>
-            {menuOpen && jumpList}
+            {jumpList}
           </div>
+        </div>
+      )}
+      {!presenting && notice && total > 0 && (
+        <div className="sketchizi-toast closed-tab-toast" role="status" data-testid="frame-notice">
+          <span>{notice} added. You can present your frames.</span>
+          <button type="button" onClick={startPresenting}>Present</button>
         </div>
       )}
       {!presenting && storyboard && (

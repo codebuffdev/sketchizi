@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { getFrameLabel, moveFrame } from "./frameModel.js";
+import { useFramePictures } from "./framePictures.js";
 
 /**
- * Glass list of frames, in the order they are presented. Arrow keys / Home / End move focus, Enter jumps. The grip of a
+ * Glass list of frames with their pictures, in the order they are presented. Arrow keys / Home / End move focus, Enter jumps. The grip of a
  * row changes the order: drag it, or press Up / Down on it.
  */
-export default function FrameJumpList({ frames, index, onPick, onReorder, onDropped }) {
+export default function FrameJumpList({ apiRef, isDarkTheme, title, frames, index, onPick, onReorder, onDropped, children }) {
   const listRef = useRef(null);
+  const pictures = useFramePictures(apiRef, frames, isDarkTheme);
   const [drag, setDrag] = useState(null); // { id, order } while a row is being moved
   const dragRef = useRef(null);
   const refocus = useRef("");
@@ -77,7 +79,7 @@ export default function FrameJumpList({ frames, index, onPick, onReorder, onDrop
 
   return (
     <div className="sk-frame-jump" data-testid="frame-jump">
-      <div className="sk-frame-jump-title">Slide order</div>
+      <div className="sk-frame-jump-title">{title}</div>
       <ul ref={listRef} className="sk-frame-jump-list" role="listbox" aria-label="Frames" onKeyDown={onKeyDown}>
         {rows.map((id, i) => {
           const label = getFrameLabel(byId.get(id), i);
@@ -107,12 +109,14 @@ export default function FrameJumpList({ frames, index, onPick, onReorder, onDrop
                 onClick={() => onPick(byId.get(id))}
               >
                 <span className="sk-frame-jump-index">{String(i + 1).padStart(2, "0")}</span>
+                <span className="sk-frame-jump-picture">{pictures[id] && <img src={pictures[id]} alt="" draggable={false} />}</span>
                 <span className="sk-frame-jump-name">{label}</span>
               </button>
             </li>
           );
         })}
       </ul>
+      {children}
     </div>
   );
 }
