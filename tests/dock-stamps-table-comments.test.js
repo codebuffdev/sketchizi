@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { STAMP_KINDS, buildStampSkeleton, nextStampNumber, stampKindOfTool, stampToolId } from "../src/features/canvas/stamps.js";
+import { STAMP_FILL, STAMP_KINDS, buildStampSkeleton, stampSvg, nextStampNumber, stampKindOfTool, stampToolId } from "../src/features/canvas/stamps.js";
 import { dockToolIdOf, styleToolTypeOf } from "../src/features/canvas/presetShapes.js";
 import { ALL_CHILDREN, DOCK_SLOTS, armedIdOfChild, defaultSlotMemory, resolveActiveChild } from "../src/components/app/primaryDockModel.js";
 import { MAX_COLUMNS, MAX_ROWS, deleteColumn, deleteRow, hitTestTable, insertColumn, insertRow, normalizeRows, parseCells, pasteCells, tableToText } from "../src/features/canvas/table/tableModel.js";
@@ -39,6 +39,17 @@ test("numbered dots count on from the highest number left", () => {
   assert.equal(nextStampNumber([]), 1);
   assert.equal(nextStampNumber([dot("1"), dot("4"), dot("9", { isDeleted: true }), { type: "text", text: "70" }]), 5);
   assert.equal(buildStampSkeleton("number", { number: 12 })[1].text, "12");
+});
+
+test("the menu, the pointer and the canvas show the same stamp", () => {
+  const light = read("../src/styles/drawing-dock.css").match(/\.app \{([^}]*)\}/)[1];
+  for (const kind of STAMP_KINDS) {
+    assert.ok(light.includes(`--dd-stamp-${kind}: ${STAMP_FILL[kind]};`), kind);
+    assert.equal(buildStampSkeleton(kind)[0].backgroundColor, STAMP_FILL[kind]);
+    assert.ok(stampSvg(kind).includes(STAMP_FILL[kind]) && !/NaN|undefined/.test(stampSvg(kind)));
+  }
+  const question = buildStampSkeleton("question", { cx: 0, cy: 0 });
+  assert.deepEqual(question.map((part) => part.type), ["ellipse", "line", "ellipse"], "drawn, so it is as bold as the check");
 });
 
 /* ------------------------------------------------------------------ table */

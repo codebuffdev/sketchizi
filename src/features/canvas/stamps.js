@@ -17,17 +17,25 @@ export function stampKindOfTool(tool) {
 }
 
 // Medium tones: the dark theme mirrors lightness, so these stay recognisable in both.
-const FILL = Object.freeze({ check: "#2f9e44", cross: "#e03131", question: "#7048e8", star: "#f59f00", number: "#1971c2" });
+export const STAMP_FILL = Object.freeze({ check: "#2f9e44", cross: "#e03131", question: "#7048e8", star: "#f76707", number: "#1971c2" });
+const FILL = STAMP_FILL;
 // Polylines in a 1 x 1 box. The cross is one stroke that runs back through its middle.
 const MARKS = Object.freeze({
-  check: [[0.29, 0.52], [0.44, 0.67], [0.72, 0.36]],
-  cross: [[0.34, 0.34], [0.66, 0.66], [0.5, 0.5], [0.66, 0.34], [0.34, 0.66]],
+  check: [[0.275, 0.52], [0.435, 0.68], [0.735, 0.35]],
+  cross: [[0.325, 0.325], [0.675, 0.675], [0.5, 0.5], [0.675, 0.325], [0.325, 0.675]],
+  // The hook of the question mark: an arc over the top, then down to the middle. Its dot is a disc of its own.
+  question: [...Array.from({ length: 13 }, (_, index) => {
+    const angle = -Math.PI * 0.97 + (index * Math.PI * 1.27) / 12;
+    return [0.5 + 0.16 * Math.cos(angle), 0.375 + 0.155 * Math.sin(angle)];
+  }), [0.515, 0.535], [0.5, 0.6]],
   star: Array.from({ length: 11 }, (_, index) => {
     const angle = -Math.PI / 2 + (index * Math.PI) / 5;
-    const radius = index % 2 ? 0.215 : 0.5;
+    const radius = index % 2 ? 0.235 : 0.48;
     return [0.5 + radius * Math.cos(angle), 0.525 + radius * Math.sin(angle)];
   }),
 });
+
+const QUESTION_DOT = Object.freeze({ x: 0.5, y: 0.755, radius: 0.045 });
 
 /** Numbered dots count on from the highest one on the canvas. */
 export function nextStampNumber(elements = []) {
@@ -45,23 +53,33 @@ export function buildStampSkeleton(kind, { cx = 0, cy = 0, size = STAMP_SIZE, nu
     const [x, y] = points[0].map((value) => value * size);
     return { ...base, type: "line", x: left + x, y: top + y, points: points.map(([px, py]) => [px * size - x, py * size - y]), backgroundColor: "transparent", ...look };
   };
-  if (kind === "star") return [mark(MARKS.star, { strokeColor: "#d97706", backgroundColor: FILL.star, strokeWidth: 1, customData: { ...base.customData, presetShape: "star" } })];
+  if (kind === "star") return [mark(MARKS.star, { strokeColor: FILL.star, backgroundColor: FILL.star, strokeWidth: 2.5, customData: { ...base.customData, presetShape: "star" } })];
   const disc = { ...base, type: "ellipse", x: left, y: top, width: size, height: size, strokeColor: FILL[kind], backgroundColor: FILL[kind], strokeWidth: 1 };
-  if (MARKS[kind]) return [disc, mark(MARKS[kind], { strokeColor: "#ffffff", strokeWidth: 3 })];
-  const text = kind === "number" ? String(number) : "?";
+  const dot = size * QUESTION_DOT.radius * 2;
+  if (MARKS[kind]) return [disc, mark(MARKS[kind], { strokeColor: "#ffffff", strokeWidth: 4 }), ...(kind !== "question" ? [] : [
+    { ...disc, x: left + size * QUESTION_DOT.x - dot / 2, y: top + size * QUESTION_DOT.y - dot / 2, width: dot, height: dot, strokeColor: "#ffffff", backgroundColor: "#ffffff" },
+  ])];
+  const text = String(number);
   return [disc, {
-    ...base, type: "text", x: cx, y: cy + size * 0.03, text, fontFamily: 2, textAlign: "center", verticalAlign: "middle", strokeColor: "#ffffff", backgroundColor: "transparent",
-    fontSize: Math.round(size * (text.length > 2 ? 0.4 : text.length > 1 ? 0.5 : 0.58)),
+    ...base, type: "text", x: cx, y: cy + size * 0.03, text, fontFamily: 7, textAlign: "center", verticalAlign: "middle", strokeColor: "#ffffff", backgroundColor: "transparent",
+    fontSize: Math.round(size * (text.length > 2 ? 0.44 : text.length > 1 ? 0.6 : 0.74)),
   }];
 }
 
 const outline = (points) => `M${points.map(([x, y]) => `${(x * 32 + 1).toFixed(1)} ${(y * 32 + 1).toFixed(1)}`).join("L")}`;
 
+/** A stamp as the inside of a 34 x 34 SVG: for the pointer and for the dock menu, which colours it by theme. */
+export function stampSvg(kind, { number = 1, fill = FILL[kind], mark = "#fff" } = {}) {
+  const line = (points, look) => `<path d="${outline(points)}" stroke-linecap="round" stroke-linejoin="round" ${look}/>`;
+  if (kind === "star") return line(MARKS.star, `fill="${fill}" stroke="${fill}" stroke-width="2.5"`);
+  const disc = (x, y, radius, color) => `<circle cx="${x * 32 + 1}" cy="${y * 32 + 1}" r="${radius * 32}" fill="${color}" stroke="none"/>`;
+  const text = String(number);
+  const inside = MARKS[kind] ? line(MARKS[kind], `fill="none" stroke="${mark}" stroke-width="3.6"`) + (kind === "question" ? disc(QUESTION_DOT.x, QUESTION_DOT.y, QUESTION_DOT.radius + 0.012, mark) : "")
+    : `<text x="17" y="${text.length > 1 ? 22.5 : 24}" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-weight="700" font-size="${text.length > 1 ? 16 : 20}" fill="${mark}" stroke="none">${text}</text>`;
+  return disc(0.5, 0.5, 0.5, fill) + inside;
+}
+
 /** CSS cursor that shows the stamp about to be placed. */
 export function stampCursor(kind, number = 1) {
-  const disc = `<circle cx="17" cy="17" r="16" fill="${FILL[kind]}" stroke="#fff" stroke-width="1"/>`;
-  const label = (text) => `<text x="17" y="${text.length > 1 ? 22.5 : 23.5}" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="${text.length > 1 ? 15 : 19}" fill="#fff">${text}</text>`;
-  const body = kind === "star" ? `<path d="${outline(MARKS.star)}Z" fill="${FILL.star}" stroke="#d97706"/>`
-    : disc + (MARKS[kind] ? `<path d="${outline(MARKS[kind])}" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` : label(kind === "number" ? String(number) : "?"));
-  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="34" height="34">${body}</svg>`)}") 17 17, crosshair`;
+  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="34" height="34">${stampSvg(kind, { number })}</svg>`)}") 17 17, crosshair`;
 }

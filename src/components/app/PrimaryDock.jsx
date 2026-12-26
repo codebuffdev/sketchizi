@@ -5,7 +5,7 @@ import { focusVisibleCanvas } from "../../features/canvas/presetShapeInsertion.j
 import { dockToolIdOf } from "../../features/canvas/presetShapes.js";
 import { isStickyNote } from "../../features/canvas/stickyNoteFlow.js";
 import { applyConnectorVariant, selectedConnectors } from "../../features/canvas/connectorVariant.js";
-import { DockIcon, dockSample } from "./primaryDockIcons.jsx";
+import { DockIcon, dockSample, dockStamp } from "./primaryDockIcons.jsx";
 import {
   HIGHLIGHTER_DEFAULTS,
   MAX_PINNED,
@@ -628,7 +628,7 @@ export default function PrimaryDock({
                     onPointerLeave={(event) => { cancelLongPress(); hideTooltip(event); }}
                     onKeyDown={handleChildKeyDown}
                   >
-                    {(group.label !== "Pinned" && dockSample(child.id)) || <DockIcon name={child.id} size={openSlot.iconGrid ? 22 : undefined} />}
+                    {dockStamp(child.stamp) || (group.label !== "Pinned" && dockSample(child.id)) || <DockIcon name={child.id} size={openSlot.iconGrid ? 22 : undefined} />}
                     {!openSlot.iconGrid && <span className="sketchizi-tool-sidebar-name">{child.short || child.label}</span>}
                     {isPinnedChild && <span className="sketchizi-tool-sidebar-pinned" aria-hidden="true"><DockIcon name="pin" size={14} /></span>}
                     {keyLabel && !openSlot.iconGrid && <span className="sketchizi-tool-sidebar-key" aria-hidden="true">{keyLabel}</span>}

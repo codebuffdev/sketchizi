@@ -14,11 +14,13 @@
   --dd-accent: #4a617e;
   --dd-on-accent: #fff;
   --dd-tint: #e3e9f1;
-  --dd-stamp-check: #2b8a3e;
-  --dd-stamp-cross: #c92a2a;
-  --dd-stamp-question: #6741d9;
-  --dd-stamp-star: #b35c00;
-  --dd-stamp-number: #1864ab;
+  /* Stamps as they look on the canvas (STAMP_FILL in stamps.js). */
+  --dd-stamp-check: #2f9e44;
+  --dd-stamp-cross: #e03131;
+  --dd-stamp-question: #7048e8;
+  --dd-stamp-star: #f76707;
+  --dd-stamp-number: #1971c2;
+  --dd-stamp-mark: #fff;
   --dd-shadow: 0 6px 20px rgb(30 41 59 / 12%), 0 1px 3px rgb(30 41 59 / 8%);
 }
 .app.theme-dark {
@@ -30,11 +32,13 @@
   --dd-accent: #a9c0de;
   --dd-on-accent: #14181f;
   --dd-tint: #33404f;
-  --dd-stamp-check: #51cf66;
-  --dd-stamp-cross: #ff8787;
-  --dd-stamp-question: #b197fc;
-  --dd-stamp-star: #fcc419;
-  --dd-stamp-number: #74c0fc;
+  /* Stamps as they look on the canvas (STAMP_FILL in stamps.js, through the dark filter of the canvas). */
+  --dd-stamp-check: #3a994c;
+  --dd-stamp-cross: #ff8383;
+  --dd-stamp-question: #af8dff;
+  --dd-stamp-star: #e86c19;
+  --dd-stamp-number: #56a2e8;
+  --dd-stamp-mark: #121212;
   --dd-shadow: 0 6px 20px rgb(0 0 0 / 45%);
 }
 
@@ -111,6 +115,7 @@
 .app .sketchizi-tool-sidebar .sketchizi-tool-sidebar-child:hover:not(:disabled, .is-active) { background: var(--dd-hover); }
 .app .sketchizi-tool-sidebar .sketchizi-tool-sidebar-child.is-active { background: var(--dd-tint); }
 .sketchizi-tool-sidebar-child svg { flex: 0 0 auto; }
+.sketchizi-tool-sidebar-stamp { margin: 0 -2px; }
 .sketchizi-tool-sidebar-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sketchizi-tool-sidebar-pinned { display: grid; color: var(--dd-muted); }
 .sketchizi-tool-sidebar-key { flex: 0 0 auto; color: var(--dd-muted); font-size: 12px; }
@@ -119,12 +124,6 @@
 /* More: lines beside the things to insert. */
 .sketchizi-tool-sidebar-child-rail.is-columns { display: grid; grid-template-columns: 184px 190px; align-items: start; gap: 4px; width: max-content; }
 .is-columns .sketchizi-tool-sidebar-group > .sketchizi-tool-sidebar-heading { padding-top: 5px; }
-/* Stamps show the colour they leave on the canvas, a little darker or lighter so that it reads on the menu. */
-.sketchizi-tool-sidebar-child[data-tool="stamp-check"] > svg:first-child { color: var(--dd-stamp-check); }
-.sketchizi-tool-sidebar-child[data-tool="stamp-cross"] > svg:first-child { color: var(--dd-stamp-cross); }
-.sketchizi-tool-sidebar-child[data-tool="stamp-question"] > svg:first-child { color: var(--dd-stamp-question); }
-.sketchizi-tool-sidebar-child[data-tool="stamp-star"] > svg:first-child { color: var(--dd-stamp-star); }
-.sketchizi-tool-sidebar-child[data-tool="stamp-number"] > svg:first-child { color: var(--dd-stamp-number); }
 /* Shapes: only icons, five in a row. */
 .sketchizi-tool-sidebar-child-rail.is-icons { width: max-content; }
 .sketchizi-tool-sidebar .sketchizi-tool-sidebar-child-rail.is-icons .sketchizi-tool-sidebar-group { display: grid; grid-template-columns: repeat(5, minmax(44px, 1fr)); gap: 2px; }

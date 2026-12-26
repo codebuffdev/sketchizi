@@ -1,5 +1,6 @@
 import React, { memo } from "react";
 import { HIGHLIGHTER_DEFAULTS } from "./primaryDockModel.js";
+import { STAMP_KINDS, stampSvg } from "../../features/canvas/stamps.js";
 
 /**
  * One distinct 24x24 glyph per dock child (no shared or fallback icons).
@@ -81,6 +82,13 @@ export function dockSample(name) {
     <svg className="sketchizi-tool-sidebar-sample" viewBox="0 0 44 20" width="44" height="20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
       {DOCK_SAMPLES[name]}
     </svg>
+  ) : null;
+}
+
+/** The stamp as it lands on the canvas, or null. */
+export function dockStamp(kind) {
+  return STAMP_KINDS.includes(kind) ? (
+    <svg className="sketchizi-tool-sidebar-stamp" viewBox="0 0 34 34" width="24" height="24" aria-hidden="true" focusable="false" dangerouslySetInnerHTML={{ __html: stampSvg(kind, { fill: `var(--dd-stamp-${kind})`, mark: "var(--dd-stamp-mark)" }) }} />
   ) : null;
 }
 
