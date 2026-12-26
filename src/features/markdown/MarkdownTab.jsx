@@ -118,7 +118,7 @@ const CALLOUT_SLASH = CALLOUT_KINDS.filter((kind) => kind !== "note").map((kind)
 /** A live diagram of a canvas tab is stored as a fenced block, so the file stays plain Markdown: ```sketchizi-diagram + the tab's address. */
 const DIAGRAM_LANG = "sketchizi-diagram";
 
-function DiagramEmbedBlock({ block, ops }) {
+function DiagramEmbedBlock({ block, ops, theme }) {
   const host = getLinkHost();
   const holderRef = useRef(null);
   const [actionsSlot, setActionsSlot] = useState(null); // the header row's right side: DiagramView portals its buttons here
@@ -127,7 +127,9 @@ function DiagramEmbedBlock({ block, ops }) {
   const codeRef = useRef(block.code); // the picture refreshes asynchronously: always keep the newest caption
   codeRef.current = block.code;
   const isStatic = address === STATIC_ADDRESS;
-  const label = isStatic ? (snapshot?.name || "Static diagram") : host?.describe(address).label || "Diagram";
+  const target = isStatic ? null : host?.describe(address);
+  const isGone = Boolean(target?.status?.startsWith("missing")); // its canvas was closed: the saved picture and its name are left
+  const label = isStatic ? (snapshot?.name || "Static diagram") : (isGone && snapshot?.name) || target?.label || "Diagram";
   // Keep the address and the caption, replace the picture: called whenever the live canvas drew something new.
   const rebuild = (nextAddress, picture) => withEmbedTheme(withEmbedCaption(buildEmbedCode(nextAddress, picture), parseEmbedCaption(codeRef.current)), parseEmbedTheme(codeRef.current));
   const saveSnapshot = (picture) => ops.setCode(block.id, { code: rebuild(address, picture) });
@@ -143,8 +145,8 @@ function DiagramEmbedBlock({ block, ops }) {
       onDoubleClick={(e) => { if (e.target.closest?.(".mdb-diagram-caption")) return; if (!isStatic) host?.open(address); }}>
       <Handle block={block} ops={ops} />
       <div className="mdb-diagram-frame">
-        <div className="mdb-diagram-head"><span>Diagram · {label} ({isStatic ? "static" : "live"})</span><div className="mdb-diagram-actions" ref={setActionsSlot} /></div>
-        <DiagramView toolsTarget={actionsSlot} address={address} theme={parseEmbedTheme(block.code)} onThemeChange={setTheme} zoomable embedded={snapshot} onSnapshot={saveSnapshot} onFreeze={freeze} origin={origin} onRelink={relink} onOpenTab={isStatic ? null : () => host?.open(address)} />
+        <div className="mdb-diagram-head"><span>Diagram · {label} ({isStatic ? "static" : isGone ? "saved picture" : "live"})</span><div className="mdb-diagram-actions" ref={setActionsSlot} /></div>
+        <DiagramView pageDark={theme === "dark"} maxHeight={440} toolsTarget={actionsSlot} address={address} theme={parseEmbedTheme(block.code)} onThemeChange={setTheme} zoomable embedded={snapshot} onSnapshot={saveSnapshot} onFreeze={freeze} origin={origin} onRelink={relink} onOpenTab={isStatic ? null : () => host?.open(address)} />
       </div>
       <input
         className="mdb-image-caption mdb-diagram-caption" value={caption} placeholder="Add a caption" spellCheck aria-label="Diagram caption"
@@ -492,7 +494,7 @@ const BlockView = memo(function BlockView({ block, label, ops, registry, theme }
         ><Handle block={block} ops={ops} /><hr /></div>
       );
     case "code": if (block.lang === DIAGRAM_LANG && isDrawingCode(block.code)) return <DrawingBlock block={block} ops={ops} theme={theme} handle={<Handle block={block} ops={ops} />} />;
-      return block.lang === DIAGRAM_LANG ? <DiagramEmbedBlock block={block} ops={ops} /> : <CodeBlock block={block} ops={ops} registry={registry} theme={theme} />;
+      return block.lang === DIAGRAM_LANG ? <DiagramEmbedBlock block={block} ops={ops} theme={theme} /> : <CodeBlock block={block} ops={ops} registry={registry} theme={theme} />;
     case "table": return <TableBlock block={block} ops={ops} registry={registry} />;
     case "image": return <ImageBlock block={block} ops={ops} registry={registry} />;
     default:

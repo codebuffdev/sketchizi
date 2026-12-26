@@ -58,6 +58,10 @@ a[href^="sketchizi://"][data-link-status^="missing"]::after { content: " missing
 .sk-diagram { position: relative; overflow: auto; border-radius: 10px; background: var(--mdt-code-bg, #0f1218); }
 .sk-diagram-svg { line-height: 0; }
 .sk-diagram-svg svg { background: #fff; }
+/* A light picture in a dark page: the canvas's own dark look. Photos in it are turned back. */
+.sk-diagram.is-tinted .sk-diagram-svg svg, .mdt-lightbox-svg.is-tinted svg { filter: invert(93%) hue-rotate(180deg); }
+.sk-diagram.is-tinted .sk-diagram-svg svg image, .mdt-lightbox-svg.is-tinted svg image { filter: invert(100%) hue-rotate(180deg) saturate(1.25); }
+@media print { .sk-diagram.is-tinted .sk-diagram-svg svg, .sk-diagram.is-tinted .sk-diagram-svg svg image { filter: none; } }
 .sk-diagram-empty { padding: 28px 16px; text-align: center; opacity: 0.7; font-size: 13px; }
 .sk-diagram-empty strong { display: block; margin-bottom: 4px; }
 .sk-diagram-loading { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 140px; padding: 28px 16px; font-size: 13px; opacity: 0.8; }

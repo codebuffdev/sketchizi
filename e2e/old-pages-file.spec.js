@@ -95,5 +95,5 @@ test("nothing offers Pages any more", async ({ page }) => {
   await page.locator(".startup-canvas-option").first().click();
   await page.getByRole("button", { name: "Create new tab" }).click();
   await expect(page.locator(".canvas-tabs-create-option").first()).toBeVisible();
-  await expect(page.locator(".canvas-tabs-create-option", { hasText: "Pages" })).toHaveCount(0);
+  await expect(page.locator(".canvas-tabs-create-option strong", { hasText: /^Pages/ })).toHaveCount(0);
 });

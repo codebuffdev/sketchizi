@@ -1,3 +1,4 @@
+import { notifyLinkHost } from "../links/linkBridge.js";
 import { hasSavedView, showOpenedDrawing } from "../canvas/showElements.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { forgetCloudLink } from "../workspace/cloudLink.js";
@@ -192,6 +193,7 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
     const record = { elements, files: drawing.files, appState: drawing.appState };
     setSavedSketch(record);
     queueSketchSave(elements, { ...api.getAppState(), ...drawing.appState });
+    notifyLinkHost(); // a page draws its drawings from what is in the editor
     return signatureOf(elements);
   };
 
@@ -217,9 +219,9 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
 
   // A file made in another kind of tab opens in a tab of its own, as what it was. So does any file while a tab without a
   // drawing is open: it would land behind the page, where nobody sees it. Otherwise it replaces the drawing, after asking.
-  const placeFile = async (name, text) => {
+  const placeFile = async (name, text, newTab = false) => {
     const drawing = parseDrawing(text), mode = resolveCloudTabMode(drawing), tabs = recentFileTabsRef?.current;
-    if (tabs?.create && (mode || isContentTab(activeTab()))) return tabs.create(name, tabPatchForMode(mode, drawing));
+    if (tabs?.create && (newTab || mode || isContentTab(activeTab()))) return tabs.create(name, tabPatchForMode(mode, drawing));
     return confirmCanvasReplacement(`open “${name}”`);
   };
 
@@ -312,21 +314,21 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
   };
 
   // OPEN: native picker (browse folders) -> read -> validate -> load.
-  const openDrawingFromDisk = async () => {
+  const openDrawingFromDisk = async ({ newTab = false } = {}) => {
     closeNativeMenu();
     if (!apiRef.current) return;
     try {
       if (getFileSystemSupport().open) {
         const handle = await pickDrawingToOpen();
         const { name, text } = await readDrawingFromHandle(handle);
-        if (!(await placeFile(name, text))) return;
+        if (!(await placeFile(name, text, newTab))) return;
         const loadedSignature = loadDrawingIntoCanvas(text);
         await registerFile(handle, name, loadedSignature, Date.now());
         logger.info("Document opened", { category: "file", fileName: name, source: "browser-file-input" });
         showToast(`Opened ${name}`);
       } else {
         const { name, text } = await pickDrawingViaInput();
-        if (!(await placeFile(name, text))) return;
+        if (!(await placeFile(name, text, newTab))) return;
         const loadedSignature = loadDrawingIntoCanvas(text);
         // No handle in this browser: keep a local copy so Recent files works.
         setCurrentFile({ id: null, name, handle: null }, loadedSignature);
@@ -608,7 +610,7 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
     if (tabs?.focusExisting?.(id)) return;
     // Recent files open in a NEW tab; without the tab layer fall back to replacing the canvas.
     const patchFor = (text) => { const drawing = parseDrawing(text); return tabPatchForMode(resolveCloudTabMode(drawing), drawing); };
-    const placeInCanvas = (label, text) => (tabs?.create ? (tabs.create(label, patchFor(text)), true) : confirmCanvasReplacement(`open “${label}”`));
+    const placeInCanvas = (label, text) => (tabs?.create ? tabs.create(label, patchFor(text)) : confirmCanvasReplacement(`open “${label}”`));
     const entry = recentFiles.find((item) => item.id === id);
     try {
       if (entry?.kind === "file") {

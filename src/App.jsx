@@ -1274,6 +1274,8 @@ function App() {
       createCanvasTab();
     };
     const openLocalFileInNewTab = () => {
+      // The file is picked first, so that nothing is left behind when the person cancels.
+      if (apiRef.current) { fileActionsRef.current.openDrawingFromDisk?.({ newTab: true }); return; }
       startupChoiceMadeRef.current = true;
       setStartupChooserOpen(false);
       createCanvasTab({ gridSetup: false });
@@ -1639,8 +1641,10 @@ function App() {
   const createCanvasTabOrOpenNotion = useCallback((options) => {
     if (options?.type === "notion-open") { setNotionOpenDialog(true); return null; }
     if (options?.type === "studio") { openDevOpsStudio(options.mode); return null; }
+    if (options?.type === "open-saved") { openDashboard(); return null; }
+    if (options?.type === "open-local") { window.dispatchEvent(new CustomEvent("sketchizi:workspace-open-local-file")); return null; }
     return createCanvasTab(options);
-  }, [createCanvasTab, openDevOpsStudio]);
+  }, [createCanvasTab, openDevOpsStudio, openDashboard]);
 
   /* ---- what AI Ask reads on this tab ---- */
   const aiTabMode = isTodoTabActive ? "todo" : canvasTabsReady ? getWorkspaceTabMode(canvasTabs.find((tab) => tab.id === activeCanvasId)) : "canvas";

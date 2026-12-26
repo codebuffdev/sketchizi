@@ -68,12 +68,11 @@ function paint(canvas, { editor, article, root, scaleX, scaleY, width, height })
 
     if (classes.contains("mdb-hr")) { bar(px(r.left), py(r.top + r.height / 2), r.width * scaleX, 1, border, 1); continue; }
 
-    if (classes.contains("mdb-diagram-embed")) { // a live canvas diagram: a tinted card with three linked nodes
-      const x = px(r.left), y = py(r.top), w = r.width * scaleX, h = r.height * scaleY;
-      pill(x, y, w, h, accent, 0.16, 3);
-      const nodeW = w * 0.2, nodeH = Math.min(h * 0.3, 9), cy = y + h / 2;
-      bar(x + w * 0.2, cy, w * 0.6, 1, accent, 0.5);
-      [0.1, 0.4, 0.7].forEach((at) => pill(x + w * at, cy - nodeH / 2, nodeW, nodeH, accent, 0.65, 2));
+    if (classes.contains("mdb-diagram-embed")) { // a canvas: its own drawing on a card
+      const f = (block.querySelector(".mdb-diagram-frame") || block).getBoundingClientRect();
+      pill(px(f.left), py(f.top), f.width * scaleX, f.height * scaleY, muted, 0.13, 3);
+      const svg = block.querySelector(".sk-diagram-svg svg");
+      if (svg) paintDrawing(ctx, svg, [scaleX, 0, 0, scaleY, px(0), py(0)], text);
       continue;
     }
     if (classes.contains("mdb-drawing")) { // its own lines, so it can be recognised

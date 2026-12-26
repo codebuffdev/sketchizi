@@ -4,6 +4,8 @@ import { getLinkHost, subscribeLinkHost } from "./linkBridge.js";
 import { buildLinkAddress, parseLinkAddress } from "./linkAddress.js";
 import { STATIC_ADDRESS, snapshotChanged } from "./embedPayload.js";
 import { exportSceneToSvg } from "../export/sceneExport.js";
+import { DRAWING_PICTURE_EVENT } from "../page-drawing/drawingMiniature.js";
+import { isLightColor, pictureBackground } from "./pictureTheme.js";
 import ImageLightbox from "../markdown/ImageLightbox.jsx";
 import { forgetEmbedSnapshot, loadEmbedSnapshot, sanitizeSvgMarkup, saveEmbedSnapshot } from "./diagramEmbedCache.js";
 
@@ -25,9 +27,9 @@ const signature = (elements) => elements.length + ":" + elements.reduce((sum, e)
 /**
  * A live, read-only picture of a canvas tab (or one frame of it), drawn from the tab's saved scene and redrawn whenever
  * the tabs change. With `interactive`, shapes that carry links get a pill you can click, and `highlightId` marks a shape
- * and lists everything it links to. Used by the `/diagram` embed in documents and by the split view.
+ * and lists everything it links to. Without it the whole picture is fitted into the block. Used by the `/diagram` embed in documents and by the split view.
  */
-export default function DiagramView({ address, highlightId = null, interactive = false, maxHeight = 380, onOpenTab = null, embedded = null, onSnapshot = null, onFreeze = null, zoomable = false, toolsTarget = null, theme = "", onThemeChange = null, origin = "", onRelink = null }) {
+export default function DiagramView({ address, highlightId = null, interactive = false, maxHeight = 380, onOpenTab = null, embedded = null, onSnapshot = null, onFreeze = null, zoomable = false, toolsTarget = null, theme = "", onThemeChange = null, origin = "", onRelink = null, pageDark = false }) {
   const containerRef = useRef(null);
   const sigRef = useRef("");
   const [, setTick] = useState(0);
@@ -46,6 +48,17 @@ export default function DiagramView({ address, highlightId = null, interactive =
   // Best picture when there is no source: the copy saved inside the document, then this browser's cache.
   const cached = source === "none" ? (embedded ?? (isStatic ? null : loadEmbedSnapshot(storageOrNull(), address))) : null;
   const lastSvgRef = useRef("");
+  const [lightPicture, setLightPicture] = useState(true);
+  const show = (svg) => {
+    svg.removeAttribute("width");
+    svg.removeAttribute("height");
+    svg.style.cssText = `width:100%;height:auto;display:block${interactive ? "" : `;max-height:${typeof maxHeight === "number" ? `${maxHeight}px` : maxHeight}`}`;
+    const background = pictureBackground(svg);
+    if (background) svg.style.background = background; // also beside a tall picture
+    setLightPicture(isLightColor(background));
+    containerRef.current.replaceChildren(svg);
+    containerRef.current.dispatchEvent(new Event(DRAWING_PICTURE_EVENT, { bubbles: true })); // for the page's minimap
+  };
   const partId = parsed?.part?.kind === "el" ? parsed.part.id : null;
 
   useEffect(() => subscribeLinkHost(() => setTick((n) => n + 1)), []);
@@ -73,7 +86,7 @@ export default function DiagramView({ address, highlightId = null, interactive =
         if (cancelled || !containerRef.current) return;
         svg.removeAttribute("width");
         svg.removeAttribute("height");
-        svg.style.cssText = "width:100%;height:auto;display:block";
+        svg.style.cssText = "width:100%;height:auto;display:block"; // as saved in documents until now
         if (source !== "none") {
           const picture = { svg: svg.outerHTML, name: tab.name || "", at: Date.now() };
           lastSvgRef.current = picture;
@@ -81,7 +94,7 @@ export default function DiagramView({ address, highlightId = null, interactive =
           // Write the picture into the document itself, so it travels with it and outlives the source canvas.
           if (onSnapshot && snapshotChanged(embedded, picture)) onSnapshot(picture);
         }
-        containerRef.current.replaceChildren(svg);
+        show(svg);
         sigRef.current = sig;
         setFailed(false);
         const [, , viewWidth, viewHeight] = svg.getAttribute("viewBox").split(/\s+/).map(Number);
@@ -102,10 +115,7 @@ export default function DiagramView({ address, highlightId = null, interactive =
     const doc = new DOMParser().parseFromString(sanitizeSvgMarkup(cached.svg), "image/svg+xml");
     const svg = doc.documentElement;
     if (!svg || svg.nodeName.toLowerCase() !== "svg" || doc.querySelector("parsererror")) return;
-    svg.removeAttribute("width");
-    svg.removeAttribute("height");
-    svg.style.cssText = "width:100%;height:auto;display:block";
-    containerRef.current.replaceChildren(document.importNode(svg, true));
+    show(document.importNode(svg, true));
   }, [source, cached?.at]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!parsed && !isStatic) return <div className="sk-diagram-empty">This diagram link is not valid.</div>;
@@ -160,17 +170,20 @@ export default function DiagramView({ address, highlightId = null, interactive =
   }
 
   const inline = Boolean(toolsTarget);
+  // Without a theme of its own the picture goes with the page it is in.
+  const shownDark = theme ? theme === "dark" : pageDark || dark;
+  const tinted = shownDark && lightPicture;
   // A saved copy cannot be redrawn in another theme, so the switch only exists while a canvas is there to draw from.
   const canTheme = Boolean(onThemeChange) && source !== "none";
   const toolsNode = picture && (zoomable || unfreeze || editAsCanvas || copyAsCanvas || canTheme || (source === "live" && onFreeze)) ? (
     <div className={`sk-diagram-tools${inline ? " is-inline" : ""}`}>
       {canTheme && (
-        <button type="button" className="sk-diagram-theme" onClick={() => onThemeChange(dark ? "light" : "dark")} aria-pressed={dark}
-          aria-label={dark ? "Switch this diagram to light theme" : "Switch this diagram to dark theme"}
-          title={dark ? "Switch this diagram to light theme" : "Switch this diagram to dark theme"}>
+        <button type="button" className="sk-diagram-theme" onClick={() => onThemeChange(shownDark ? "light" : "dark")} aria-pressed={shownDark}
+          aria-label={shownDark ? "Switch this diagram to light theme" : "Switch this diagram to dark theme"}
+          title={shownDark ? "Switch this diagram to light theme" : "Switch this diagram to dark theme"}>
           {/* Same sun / moon as the top bar's theme switch, but this one only repaints this diagram. */}
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            {dark
+            {shownDark
               ? <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4" /></>
               : <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" />}
           </svg>
@@ -188,7 +201,7 @@ export default function DiagramView({ address, highlightId = null, interactive =
     : null;
 
   return (
-    <div className={`sk-diagram${dark ? " is-dark" : ""}`} style={{ maxHeight }}
+    <div className={`sk-diagram${tinted ? " is-tinted" : shownDark ? " is-dark" : ""}`} style={interactive ? { maxHeight } : undefined}
       onContextMenu={zoomable && picture ? (event) => { event.preventDefault(); event.stopPropagation(); setZoomed(true); } : undefined}>
       {source === "archived" && (
         <div className="sk-diagram-banner" role="status">
@@ -239,7 +252,7 @@ export default function DiagramView({ address, highlightId = null, interactive =
       {toolsTarget && createPortal(<>{toolsNode}{openNode}</>, toolsTarget)}
       {zoomed && picture && createPortal(
         // Drawn as inline SVG (not an <img>): an image cannot load fonts, so the canvas's hand-drawn fonts would be lost.
-        <ImageLightbox svg={picture.svg} alt={picture.name || "Diagram"} fill onClose={() => setZoomed(false)}
+        <ImageLightbox svg={picture.svg} alt={picture.name || "Diagram"} fill tinted={tinted} onClose={() => setZoomed(false)}
           actions={[
             ...(source === "live" && onOpenTab ? [{ label: "Open canvas", onClick: () => { setZoomed(false); onOpenTab(parsed.tabId); } }] : []),
             ...(unfreeze ? [{ label: "Unfreeze", onClick: () => { setZoomed(false); unfreeze(); } }] : []),

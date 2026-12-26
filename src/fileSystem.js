@@ -155,9 +155,11 @@ export function parseDrawing(text) {
   const saved = data.appState && typeof data.appState === "object" ? data.appState : {};
   const appState = {
     viewBackgroundColor: typeof saved.viewBackgroundColor === "string" ? saved.viewBackgroundColor : undefined,
-    scrollX: Number.isFinite(saved.scrollX) ? saved.scrollX : 0,
-    scrollY: Number.isFinite(saved.scrollY) ? saved.scrollY : 0,
-    zoom: { value: Number(saved.zoom?.value ?? saved.zoom) > 0 ? Number(saved.zoom?.value ?? saved.zoom) : 1 },
+    // Files of other apps hold no view. It is left out then, so that the drawing is shown as a whole.
+    ...(Number.isFinite(saved.scrollX) && Number.isFinite(saved.scrollY) ? {
+      scrollX: saved.scrollX, scrollY: saved.scrollY,
+      zoom: { value: Number(saved.zoom?.value ?? saved.zoom) > 0 ? Number(saved.zoom?.value ?? saved.zoom) : 1 },
+    } : {}),
     gridModeEnabled: !!saved.gridModeEnabled,
     currentItemFontFamily: newTextFontFamilyId(saved.currentItemFontFamily) ?? undefined,
     gridSize: saved.gridSize,

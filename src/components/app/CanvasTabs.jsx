@@ -181,6 +181,12 @@ function TabSwitcherHud({ tabs, activeId }) {
   );
 }
 
+/** Files that exist already, in the menu for a new tab: [what `onCreate` gets as type, label, hint, icon]. */
+const OPEN_OPTIONS = [
+  ["open-saved", "Saved Files", "From the cloud", "M7 18h9.5a3.5 3.5 0 0 0 .6-6.95A5.5 5.5 0 0 0 6.4 9.6 4.2 4.2 0 0 0 7 18Z"],
+  ["open-local", "This computer", "Drawing files", "M4 7a2 2 0 0 1 2-2h4l2 2.5h6a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z"],
+];
+
 export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCreate, onClose, onReorder, onTogglePin, switcher = null, onRename, closedTabs = [], onReopenClosedTab, onDeleteClosedTab, onClearClosedTabs, activeMenu = null, activeHistory = null, activeRenameField = null, activeStatusClass = "is-saved", activeStatusLabel = "Saved", disabled = false, showAddButton = true, previewWorkspaceName = "", previewStorageLabel = "Cloud", aiPanelOpen = false }) {
   // Saved "Frames N" tabs read as "Storyboard N"; stored ids, type and mode are untouched.
   const tabs = useMemo(() => (storedTabs || []).map((tab) => { const name = getTabLabel(tab); return name === tab.name ? tab : { ...tab, name }; }), [storedTabs]);
@@ -781,15 +787,25 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
                     <span className="canvas-tabs-create-option-copy"><strong>{option.title}</strong><small>{option.subtitle}</small></span>
                   </button>
                 ))}
+                <div className="canvas-tabs-create-eyebrow canvas-tabs-create-eyebrow--files">OPEN</div>
+                {OPEN_OPTIONS.map(([type, label, hint, icon]) => (
+                  <button key={type} type="button" role="menuitem" tabIndex={-1}
+                    className={`canvas-tabs-create-option canvas-tabs-create-option--file canvas-tabs-create-option--${type}`}
+                    onClick={() => { setCreateMenuOpen(false); onCreate?.({ type }); }}
+                    onKeyDown={moveInCreateMenu}>
+                    <svg className="canvas-tabs-create-option-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon} /></svg>
+                    <span className="canvas-tabs-create-option-copy"><strong>{label}</strong><small>{hint}</small></span>
+                  </button>
+                ))}
                 <button type="button" role="menuitem" tabIndex={-1}
-                  className="canvas-tabs-create-option canvas-tabs-create-option--notion"
+                  className="canvas-tabs-create-option canvas-tabs-create-option--file canvas-tabs-create-option--notion"
                   onClick={() => { setCreateMenuOpen(false); onCreate?.({ type: "notion-open", mode: "markdown" }); }}
                   onKeyDown={moveInCreateMenu}>
                   <svg className="canvas-tabs-create-option-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <rect x="3.5" y="3.5" width="17" height="17" rx="3.5" />
                     <path d="M8.5 16.5v-9l7 9v-9" />
                   </svg>
-                  <span className="canvas-tabs-create-option-copy"><strong>Open from Notion</strong><small>Edit a page, synced both ways</small></span>
+                  <span className="canvas-tabs-create-option-copy"><strong>Notion page</strong><small>Synced both ways</small></span>
                 </button>
                 <div className="canvas-tabs-create-eyebrow canvas-tabs-create-eyebrow--files">DIAGRAM FROM A FILE</div>
                 {DEVOPS_STUDIOS.map(([studio, label, file]) => (

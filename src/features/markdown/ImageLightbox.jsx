@@ -8,7 +8,7 @@ import { sanitizeSvgMarkup } from "../links/diagramEmbedCache.js";
  * "fit to window" and actual size (scrollable). With `svg` (diagram markup) the picture is drawn inline instead of as an
  * <img>, so it keeps the fonts the page has loaded (an SVG shown as an image cannot load fonts).
  */
-export default function ImageLightbox({ src = "", svg = "", alt = "", onClose, fill = false, actions = [] }) {
+export default function ImageLightbox({ src = "", svg = "", alt = "", onClose, fill = false, tinted = false, actions = [] }) {
   const closeRef = useRef(null);
   const [actualSize, setActualSize] = useState(false);
   const [broken, setBroken] = useState(false);
@@ -40,7 +40,7 @@ export default function ImageLightbox({ src = "", svg = "", alt = "", onClose, f
         <div className={`mdt-lightbox-stage${actualSize ? " is-actual" : ""}${fill ? " is-fill" : ""}`}>
           {inlineSvg ? (
             <div
-              className="mdt-lightbox-svg" role="img" aria-label={alt || "Diagram"}
+              className={`mdt-lightbox-svg${tinted ? " is-tinted" : ""}`} role="img" aria-label={alt || "Diagram"}
               onClick={() => setActualSize((value) => !value)}
               title={actualSize ? "Click to fit the window" : "Click for actual size"}
               dangerouslySetInnerHTML={{ __html: inlineSvg }}

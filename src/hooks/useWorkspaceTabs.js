@@ -356,6 +356,7 @@ export function useWorkspaceTabs({
     if (!hasSavedView(sanitizeTabAppState(snapshot.appState))) showOpenedDrawing(api, elements);
   }, [apiRef, setCurrentFile, setSavedSketch, toolStyles, systemDesignRef, persistCanvasTabs]);
 
+  const tabShownRef = useRef(null); // called once a new tab's own editor has started, with the tab's content in it
   useEffect(() => {
     if (!apiReady || !apiRef.current) return;
     // A cloud deep-link is already restoring this tab from the server. Do not
@@ -366,6 +367,10 @@ export function useWorkspaceTabs({
     }
     const activeTab = canvasTabsRef.current.find((tab) => tab.id === activeCanvasId);
     if (activeTab?.snapshot) applyCanvasTabSnapshot(activeTab);
+    const shown = tabShownRef.current;
+    tabShownRef.current = null;
+    // An editor that is still starting would lose the view of what is loaded into it (see showOpenedDrawing).
+    if (shown) { if (apiRef.current.onEvent) apiRef.current.onEvent("editor:initialize", shown); else shown(); }
   }, [apiReady, activeCanvasId, applyCanvasTabSnapshot]);
 
   /** The open tab becomes a normal canvas, whatever it was, with what is drawn on it. */
@@ -584,8 +589,13 @@ export function useWorkspaceTabs({
       create: (name, { type = "canvas", mode: _mode, ...extra } = {}) => {
         if (!apiRef.current) return false;
         const label = String(name || "").replace(/\.(excalidraw|sketchizi)(\.json)?$|\.json$/i, "").trim();
-        createCanvasTab({ name: label || undefined, type, gridSetup: false, extra });
-        return true;
+        // The caller loads the file next. Every tab gets an editor of its own, which starts with the tab's own (empty)
+        // content, so the file has to wait for it.
+        return new Promise((resolve) => {
+          let id = "";
+          tabShownRef.current = () => resolve(activeCanvasIdRef.current === id); // never into another tab, opened meanwhile
+          id = createCanvasTab({ name: label || undefined, type, gridSetup: false, extra });
+        });
       },
     };
     return () => { recentFileTabsRef.current = null; };
