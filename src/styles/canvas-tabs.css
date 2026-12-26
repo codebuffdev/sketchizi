@@ -1149,21 +1149,19 @@ html[data-sketchizi-theme="dark"] .app .canvas-tab-rename-input::selection,
 
 /* Shared monochrome workspace glyph palette; System Design alone uses emerald. */
 .workspace-mode-icon { display:inline-block; flex:0 0 15px; width:15px; height:15px; vertical-align:middle; }
-.workspace-mode-icon--canvas,.workspace-mode-icon--pages { color:#334155; }
+.workspace-mode-icon--canvas { color:#334155; }
 .workspace-mode-icon--system-design { color:#059669; }
-.app.theme-dark .workspace-mode-icon--canvas,.app.theme-dark .workspace-mode-icon--pages { color:#cbd5e1; }
+.app.theme-dark .workspace-mode-icon--canvas { color:#cbd5e1; }
 .app.theme-dark .workspace-mode-icon--system-design { color:#34d399; }
 .canvas-tab-icon { opacity:.9; }
 .canvas-tab-item.is-active>.canvas-tab .canvas-tab-icon { opacity:1; }
-.sketchizi-ws-tile-icon.is-canvas,.sketchizi-ws-tile-icon.is-pages { color:#334155; }
+.sketchizi-ws-tile-icon.is-canvas { color:#334155; }
 .sketchizi-ws-tile-icon.is-system-design { color:#059669; }
-.app.theme-dark .sketchizi-ws-tile-icon.is-canvas,.app.theme-dark .sketchizi-ws-tile-icon.is-pages { color:#cbd5e1; }
+.app.theme-dark .sketchizi-ws-tile-icon.is-canvas { color:#cbd5e1; }
 .app.theme-dark .sketchizi-ws-tile-icon.is-system-design { color:#34d399; }
 
 
-/* Pages stacking contract: keep the tab chrome above the bounded workspace.
-   The workspace itself stays at z-index: 1; its internal editorial layers
-   must not be allowed to paint over the global tab controls. */
+/* The tab chrome stays above the workspace. */
 .canvas-tabs-bar {
   position: relative;
   z-index: 40;
@@ -1181,7 +1179,7 @@ html[data-sketchizi-theme="dark"] .app .canvas-tab-rename-input::selection,
   z-index: 50;
 }
 
-/* Header wrappers must not clip the tab menus when Pages is active. */
+/* Header wrappers must not clip the tab menus. */
 .desktop-app-document-identity,
 .desktop-app-document-identity .canvas-tabs-bar,
 .desktop-app-document-title-float,
@@ -1222,7 +1220,6 @@ html[data-sketchizi-theme="dark"] .app .canvas-tab-rename-input::selection,
 .canvas-tabs-create-option:hover,.canvas-tabs-create-option:focus-visible { outline:none; background:var(--ct-hover,#e9edf3); }
 .canvas-tabs-create-option:focus-visible { box-shadow:inset 0 0 0 1px var(--ct-active-border,#d5dce7); }
 .canvas-tabs-create-option-icon { flex:0 0 18px; width:18px; height:18px; color:var(--ct-text,#647084); }
-.canvas-tabs-create-option--pages .canvas-tabs-create-option-icon { color:#64748b; }
 .canvas-tabs-create-option--system-design .canvas-tabs-create-option-icon { color:#059669; }
 .canvas-tabs-create-option--frames .canvas-tabs-create-option-icon { color:#7c5cd6; }
 .canvas-tabs-create-option-copy { display:flex; flex-direction:column; gap:3px; min-width:0; }

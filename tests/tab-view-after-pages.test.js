@@ -18,9 +18,3 @@ test("a new storyboard's frame starts below the frame bar when the canvas begins
   assert.match(read("features/frames/frameElements.js"), /Number\(viewport\.offsetTop\) \|\| 0/);
 });
 
-test("opening another tab from Pages keeps that tab's own pan and zoom", () => {
-  const pages = read("features/pages/CanvasPages.jsx");
-  assert.match(pages, /const pagesShown = mode === 'pages' && workspaceMode === 'pages';/);
-  assert.match(pages, /if \(!pagesShown \|\| !activePageRef\.current \|\| !api\)/);
-  assert.match(pages, /\.\.\.\(syncTabType \? previousViewportRef\.current \|\| \{\} : \{\}\)/);
-});

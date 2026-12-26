@@ -24,7 +24,7 @@ export const WELCOME_GROUPS = Object.freeze([
   { id: "brainstorm", title: "Brainstorm & Ideate", modes: ["infinite", "thinking"] },
   { id: "architecture", title: "Design & Architecture", modes: ["system-design", "network"] },
   { id: "planning", title: "Planning & Tasks", modes: ["todo"] },
-  { id: "writing", title: "Writing & Documentation", modes: ["pages", "markdown"] },
+  { id: "writing", title: "Writing & Documentation", modes: ["markdown"] },
   { id: "files", title: "Diagram from a file", modes: ["docker", "kubernetes", "sql", "terraform", "actions"] },
 ]);
 
@@ -40,7 +40,6 @@ export const WELCOME_KEYWORDS = Object.freeze({
   terraform: "terraform tf hcl cloud aws azure gcp devops studio infrastructure compare import",
   actions: "github actions workflow yaml yml ci cd pipeline jobs devops studio compare import",
   todo: "tasks todo to-do kanban checklist plan project roadmap board track",
-  pages: "pages document notes structured multi page pdf book",
   markdown: "markdown md docs documentation notes writing write readme text",
 });
 

@@ -1,20 +1,12 @@
 // What a page load shows first: the tabs saved on this device, then the server's newer copy of each cloud tab.
 import { createTabDates, getLocalDateString, normalizeTabDates } from "../canvas/canvasStartDate.js";
-import { getPages } from "../pages/pageModel.js";
+import { tabWithoutPages } from "./pagesToFrames.js";
 import { orderTabsByPin } from "./tabPinning.js";
 import { sceneFingerprint } from "./cloudSaveGuard.js";
 
-/** The saved tab list as the app expects it: dates filled in, Pages tabs recognised, pinned tabs first. */
+/** The saved tab list as the app expects it: dates filled in, Pages tabs turned into canvases, pinned tabs first. */
 export function normalizeStoredTabs(stored, today = getLocalDateString()) {
-  return orderTabsByPin(stored.map((tab) => {
-    const normalized = { ...tab, ...normalizeTabDates(tab, today) };
-    if (normalized.type === "pages" || normalized.type === "page") return { ...normalized, type: "pages" };
-    if (normalized.type) return normalized;
-    const hasPageChapters = (Array.isArray(normalized.chapters) && normalized.chapters.length > 0)
-      || (Array.isArray(normalized.snapshot?.chapters) && normalized.snapshot.chapters.length > 0)
-      || getPages(normalized.snapshot?.elements || []).length > 0;
-    return hasPageChapters ? { ...normalized, type: "pages" } : normalized;
-  }));
+  return orderTabsByPin(stored.map((tab) => tabWithoutPages({ ...tab, ...normalizeTabDates(tab, today) })));
 }
 
 const holdsCloudDiagram = (tab, id) => Boolean(tab.snapshot?.cloudSession?.active) && tab.snapshot.cloudSession.diagramId === id;

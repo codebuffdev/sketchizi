@@ -3,7 +3,7 @@ import { showSlides, useCanPresent } from "../../features/frames/presentEvent.js
 import { WorkspaceClosedIcon, WorkspaceOpenIcon } from "./WorkspaceButtonIcons.jsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
-import CanvasPages from "../../features/pages/CanvasPages.jsx";
+import "../../styles/native-zoom.css";
 import CanvasTabs from "./CanvasTabs.jsx";
 import { CANVAS_PATTERN_OPTIONS, PatternThumb } from "../../features/canvas/canvasPatterns.jsx";
 import useTitlebarLayoutSync from "./useTitlebarLayoutSync.js";
@@ -82,10 +82,6 @@ function CanvasActionIcon({ name }) {
   return <span className="canvas-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name] || paths.save}</svg></span>;
 }
 
-const CANVAS_VIEW_OPTIONS = [
-  ["infinite", "Infinite canvas", "Freeform boundless space"],
-  ["pages", "Pages", "Fixed, named page frames"],
-];
 function CheckBadge({ size }) {
   return (
     <span className="csp-check" style={{ width: size, height: size }} aria-hidden="true">
@@ -226,7 +222,6 @@ export default function DesktopAppHeader({
   canvasAppearance = "clean",
   onCanvasAppearanceChange,
   onToggleGrid,
-  canvasMode = "infinite",
   onGridStyleChange,
   openCommandPalette,
   onOpenWorkspaceDiagram,
@@ -254,10 +249,6 @@ export default function DesktopAppHeader({
   themeMode,
   canvasApi,
   aiAskOpen = false,
-  onPageContextChange,
-  onWorkspaceModeChange,
-  onDeleteOnlyPage,
-  workspaceMode = "infinite",
   canEditCanvas,
   isDarkTheme,
   saveStatus = { state: "ready", lastSavedAt: null },
@@ -815,7 +806,6 @@ export default function DesktopAppHeader({
 
   return (
     <>
-      <CanvasPages api={canvasApi} workspaceMode={workspaceMode} canEdit={canEditCanvas} aiPanelOpen={aiAskOpen} onPageContextChange={onPageContextChange} onWorkspaceModeChange={onWorkspaceModeChange} bookTitle={activeCanvasTabName} onRenameBookTitle={onRenameDocument} onDeleteOnlyPage={onDeleteOnlyPage} />
       <button
         type="button"
         className={nativeMenuOpen ? "desktop-app-menu-trigger desktop-app-menu-trigger-floating active" : "desktop-app-menu-trigger desktop-app-menu-trigger-floating"}
@@ -1126,32 +1116,6 @@ export default function DesktopAppHeader({
               </div>
             </div>
 
-            <div className="csp-section" role="group" aria-label="Canvas view">
-              <h4 className="csp-section-title">Canvas view</h4>
-              <div className="csp-view-grid">
-                {CANVAS_VIEW_OPTIONS.map(([value, label, description]) => {
-                  const active = canvasMode === value;
-                  return (
-                    <button
-                      key={value}
-                      type="button"
-                      className={`csp-card csp-view-card${active ? " is-active" : ""}`}
-                      aria-pressed={active}
-                      aria-label={`${label}. ${description}`}
-                      onClick={() => {
-                        setGridPopoverOpen(false);
-                        window.dispatchEvent(new CustomEvent("sketchizi:choose-canvas-mode", { detail: { mode: value } }));
-                      }}
-                    >
-                      {active && <CheckBadge size={14} />}
-                      <strong>{label}</strong>
-                      <small>{description}</small>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
             <div className="csp-section" role="group" aria-label="Canvas patterns">
               <div className="csp-section-head">
                 <h4 className="csp-section-title">Canvas patterns</h4>
@@ -1331,7 +1295,6 @@ export default function DesktopAppHeader({
           )}
           activeHistory={historyProps ? <CanvasStartDate variant="tab" openerRef={openHistoryRef} key={historyProps.activityKey} canvasId={canvasId} chapterKey={canvasActivityKey} title={canvasTitle} value={canvasStartDate} originalValue={canvasOriginalDate} onChange={onCanvasStartDateChange} disabled={canvasDateDisabled} api={canvasApi} /> : null}
           showAddButton
-          newTabMode={activeIsSystemDesignTab ? "system-design" : canvasMode === "pages" ? "pages" : "canvas"}
         />
       </div>
 

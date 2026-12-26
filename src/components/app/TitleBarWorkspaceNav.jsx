@@ -46,7 +46,7 @@ function CloseGlyph() {
 }
 
 function modeOf(tab) {
-  return tab.type === "page" ? "pages" : tab.type || "canvas";
+  return tab.type || "canvas";
 }
 
 export default function TitleBarWorkspaceNav({

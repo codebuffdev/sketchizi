@@ -60,7 +60,6 @@ const ToolOptionsDock = memo(ToolOptionsDockBase);
 
 export default function SketchiziCanvas({
   savedSketch, isDarkTheme, handleExcalidrawAPI, handleChange, handleDrop,
-  pageContext,
   todoItems = [],
   onTodoItemsChange,
   onOpenTodoTab,
@@ -134,40 +133,6 @@ export default function SketchiziCanvas({
   const spotlightSelectedRef = useRef(selectedElements);
   spotlightSelectedRef.current = selectedElements;
 
-  const cameraLockUpdateRef = useRef(false);
-  const pagesMode = pageContext?.mode === "pages";
-
-  // A Pages chapter is a bounded sheet, not an infinite canvas. Consume all
-  // viewport-navigation gestures before Excalidraw can translate its camera.
-  useEffect(() => {
-    const root = canvasRootRef.current;
-    if (!root || !pagesMode) return undefined;
-    const stopViewportGesture = (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      event.stopImmediatePropagation?.();
-    };
-    const onPointerDown = (event) => {
-      if (event.button === 1 || event.pointerType === "touch") stopViewportGesture(event);
-    };
-    const onKeyDown = (event) => {
-      if (event.code !== "Space" || event.repeat) return;
-      if (event.target instanceof Element &&
-          event.target.closest("input, textarea, select, [contenteditable='true']")) return;
-      stopViewportGesture(event);
-    };
-    root.addEventListener("wheel", stopViewportGesture, { capture: true, passive: false });
-    root.addEventListener("touchmove", stopViewportGesture, { capture: true, passive: false });
-    root.addEventListener("pointerdown", onPointerDown, true);
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      root.removeEventListener("wheel", stopViewportGesture, true);
-      root.removeEventListener("touchmove", stopViewportGesture, true);
-      root.removeEventListener("pointerdown", onPointerDown, true);
-      window.removeEventListener("keydown", onKeyDown, true);
-    };
-  }, [pagesMode]);
-
   // Excalidraw assigns "S" to its styling/color panel. While ANY element is
   // selected (shapes, text, images, ...) or a drawing tool is armed, swallow the shortcut so the panel
   // does not pop open. Window capture runs before Excalidraw's handlers.
@@ -194,15 +159,14 @@ export default function SketchiziCanvas({
 
 
   // The grid painter reads its inputs through a ref so its identity never changes. It used to be a
-  // useCallback over savedSketch / pageContext / grid settings, and App passes a fresh pageContext
-  // object on every render. Each App render (selecting the element you are about to drag is one)
+  // useCallback over savedSketch / grid settings and more, some of them new on every App render. Each App render (selecting the element you are about to drag is one)
   // therefore re-ran the gesture effect below mid-drag: its cleanup cleared drawingPointerRef, which
   // switched the per-frame canvasRevision bump back on, and it removed and re-inserted the grid
   // layer. The whole canvas and every overlay then re-rendered and re-measured on every pointer move.
   const gridPaintInputsRef = useRef(null);
-  gridPaintInputsRef.current = { savedSketch, gridEnabled, gridStyle, pageContext };
+  gridPaintInputsRef.current = { savedSketch, gridEnabled, gridStyle };
   const paintWorkspaceGrid = useCallback(() => {
-    const { savedSketch, gridEnabled, gridStyle, pageContext } = gridPaintInputsRef.current;
+    const { savedSketch, gridEnabled, gridStyle } = gridPaintInputsRef.current;
     const root = canvasRootRef.current;
     const node = spotlightNodeRef.current;
     if (!root || !node?.isConnected) return;
@@ -213,29 +177,12 @@ export default function SketchiziCanvas({
     // Canvas patterns are a Sketchizi presentation layer, independent of
     // Excalidraw's native grid. This prevents the native grid from stacking
     // underneath the selected custom pattern.
-    const showGrid = !!gridEnabled && pageContext?.mode !== "pages";
+    const showGrid = !!gridEnabled;
     node.classList.toggle("is-grid-enabled", !!showGrid);
     ["normal", "focus", "local", "dots", "columns", "coordinates"].forEach((style) => {
       node.classList.toggle(`is-${style}-style`, gridStyle === style);
     });
 
-    // In Pages mode, clip column guides to the active page outline.
-    const pageOutline = pageContext?.mode === "pages"
-      ? document.querySelector(".canvas-pages-page-outline")
-      : null;
-    if (gridStyle === "columns" && pageOutline) {
-      const layerRect = node.getBoundingClientRect();
-      const pageRect = pageOutline.getBoundingClientRect();
-      const left = Math.max(0, pageRect.left - layerRect.left);
-      const top = Math.max(0, pageRect.top - layerRect.top);
-      node.style.setProperty("--sk-grid-page-left", `${left}px`);
-      node.style.setProperty("--sk-grid-page-top", `${top}px`);
-      node.style.setProperty("--sk-grid-page-width", `${Math.max(0, Math.min(layerRect.width - left, pageRect.width))}px`);
-      node.style.setProperty("--sk-grid-page-height", `${Math.max(0, Math.min(layerRect.height - top, pageRect.height))}px`);
-      node.classList.add("is-page-bounded-columns");
-    } else {
-      node.classList.remove("is-page-bounded-columns");
-    }
     if (!showGrid) {
       node.classList.remove("has-focus");
       return;
@@ -276,10 +223,8 @@ export default function SketchiziCanvas({
     node.style.setProperty("--sk-grid-focus-width", `${focus.width}px`);
     node.style.setProperty("--sk-grid-focus-height", `${focus.height}px`);
   }, [apiRef]);
-  // Grid settings, the loaded sketch and the page mode only need a repaint, never a re-attach.
-  const pageMode = pageContext?.mode;
-  const pageId = pageContext?.page?.id;
-  useEffect(() => { paintWorkspaceGrid(); }, [paintWorkspaceGrid, savedSketch, gridEnabled, gridStyle, pageMode, pageId]);
+  // Grid settings and the loaded sketch only need a repaint, never a re-attach.
+  useEffect(() => { paintWorkspaceGrid(); }, [paintWorkspaceGrid, savedSketch, gridEnabled, gridStyle]);
 
   useEffect(() => {
     const root = canvasRootRef.current;
@@ -782,31 +727,6 @@ export default function SketchiziCanvas({
   }, []);
 
   const handleSceneChange = useCallback((elements, appState, files) => {
-    if (pageContext?.mode === "pages") {
-      const zoomValue = Number(appState?.zoom?.value ?? appState?.zoom ?? 1);
-      const cameraNeedsLock = appState?.scrollX !== 0 || appState?.scrollY !== 0 || zoomValue !== 1;
-      const handToolActive = appState?.activeTool?.type === "hand";
-      if ((cameraNeedsLock || handToolActive) && !cameraLockUpdateRef.current) {
-        cameraLockUpdateRef.current = true;
-        apiRef?.current?.updateScene?.({
-          appState: {
-            scrollX: 0,
-            scrollY: 0,
-            zoom: { value: 1 },
-            ...(handToolActive ? { activeTool: { type: "selection" } } : {}),
-          },
-          captureUpdate: "NEVER",
-        });
-        requestAnimationFrame(() => { cameraLockUpdateRef.current = false; });
-        appState = {
-          ...appState,
-          scrollX: 0,
-          scrollY: 0,
-          zoom: { value: 1 },
-          ...(handToolActive ? { activeTool: { type: "selection" } } : {}),
-        };
-      }
-    }
     gestureActiveRef.current = isTransformGestureActive(appState);
     const coalescer = canvasSceneWorkCoalescerRef.current;
     const typing = isCoalescibleTextEdit(lastTextEditSignatureRef.current, appState);
@@ -818,7 +738,7 @@ export default function SketchiziCanvas({
       runCanvasSceneWork(elements, appState);
     }
     handleChange?.(elements, appState, files);
-  }, [apiRef, canEdit, viewModeEnabled, handleChange, pageContext?.mode, runCanvasSceneWork]);
+  }, [apiRef, canEdit, viewModeEnabled, handleChange, runCanvasSceneWork]);
   // Safety net: whatever Excalidraw reports, letting go of the pointer (or losing the window) ends the
   // gesture, so the docks can never stay frozen on a stale "dragging" flag.
   useEffect(() => {
@@ -1245,20 +1165,14 @@ export default function SketchiziCanvas({
       zoom: { value: savedSketch?.appState?.zoom?.value ?? savedSketch?.appState?.zoom ?? 1 },
       currentItemFontFamily: newTextFontFamilyId(savedSketch?.appState?.currentItemFontFamily) ?? DEFAULT_FONT_FAMILY_ID,
       viewBackgroundColor: savedSketch?.appState?.viewBackgroundColor || getCanvasAppearanceBackground(activeAppearance, isDarkTheme),
-      ...(pageContext?.mode === "pages" ? { viewBackgroundColor: "transparent" } : {}),
       currentItemRoughness: savedSketch?.appState?.currentItemRoughness ?? (savedSketch ? 1 : getCanvasAppearanceRoughness(activeAppearance)),
       gridModeEnabled: Boolean(savedSketch?.appState?.gridModeEnabled),
     },
     files: savedSketch?.files || {},
   }));
 
-  useEffect(() => {
-    if (pageContext?.mode !== "pages") return;
-    apiRef?.current?.updateScene?.({ appState: { viewBackgroundColor: "transparent" }, captureUpdate: "NEVER" });
-  }, [pageContext?.mode, pageContext?.page?.id, isDarkTheme, apiRef]);
-
   return (
-    <main ref={canvasRootRef} className={`${viewModeEnabled ? "canvas viewer-mode" : "canvas"} canvas-appearance-${activeAppearance}${pageContext?.mode === "pages" ? " pages-canvas-wrapper" : ""}`} data-canvas-tool={apiRef?.current?.getAppState?.()?.activeTool?.type || "selection"} data-canvas-appearance={activeAppearance} onDropCapture={handleDrop} onPointerMove={updateCursorFromPointer} onPointerLeave={clearRemoteCursor}>
+    <main ref={canvasRootRef} className={`${viewModeEnabled ? "canvas viewer-mode" : "canvas"} canvas-appearance-${activeAppearance}`} data-canvas-tool={apiRef?.current?.getAppState?.()?.activeTool?.type || "selection"} data-canvas-appearance={activeAppearance} onDropCapture={handleDrop} onPointerMove={updateCursorFromPointer} onPointerLeave={clearRemoteCursor}>
       {!hudSuppressed && !dashboardOpen && <PrimaryDock
         rootRef={canvasRootRef}
         apiRef={apiRef}
@@ -1295,7 +1209,6 @@ export default function SketchiziCanvas({
         api={apiRef.current}
         canvasRootRef={canvasRootRef}
         elements={visibleSceneElements}
-        pageContext={pageContext}
         canEdit={canEdit && !viewModeEnabled}
       />
       <CanvasLinkPills api={apiRef.current} canvasRootRef={canvasRootRef} elements={visibleSceneElements} canEdit={canEdit && !viewModeEnabled} />
@@ -1308,7 +1221,7 @@ export default function SketchiziCanvas({
       <TextSizeIndicator apiRef={apiRef} canvasRootRef={canvasRootRef} selectedElements={selectedElements} canvasRevision={canvasRevision} />
       <RemoteCursors participants={collaborationParticipants} selfId={collaborationSelfId} />
       <RemoteSelections participants={collaborationParticipants} selfId={collaborationSelfId} apiRef={apiRef} />
-      <CanvasScrollbars apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} disabled={pageContext?.mode === "pages"} />
+      <CanvasScrollbars apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} />
       <ShortcutHelp open={shortcutHelpOpen} onClose={closeShortcuts} />
       <ImageSizeLimitModal prompt={imageImport.prompt} isDarkTheme={isDarkTheme} onShrink={imageImport.confirmShrink} onCancel={imageImport.cancelPrompt} />
     </main>

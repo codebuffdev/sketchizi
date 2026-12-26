@@ -15,7 +15,6 @@ const canvasUi = {
 
 export const AI_SURFACES = Object.freeze({
   canvas: canvasUi,
-  pages: canvasUi,
   "system-design": { ...canvasUi, noun: "system design", scope: "the entire system design", prompts: ["Summarize this system design.", ...canvasUi.prompts.slice(1)] },
   frames: { noun: "storyboard", scope: "the entire storyboard", prompts: ["Summarize this storyboard.", "Explain the story frame by frame.", "Which step is unclear or missing?", "Suggest a better order for the frames."] },
   markdown: { noun: "document", scope: "this document", prompts: ["Summarize this document.", "What are the key points?", "What is unclear or missing?", "Suggest a better structure."] },
@@ -123,7 +122,7 @@ export function taskElements(state) {
 }
 
 /**
- * @param {{ mode: string, elements?: object[], page?: object|null, scope?: "page"|"canvas",
+ * @param {{ mode: string, elements?: object[],
  *   markdown?: string, title?: string, board?: object|null, tasks?: object|null }} source
  */
 export function buildAiContext(source) {
@@ -131,9 +130,5 @@ export function buildAiContext(source) {
   if (source.mode === "thinking") return createContextSnapshot(thinkingElements(source.board), { noun: "board" });
   if (source.mode === "network") return createContextSnapshot(networkElements(source.network), { noun: "network" });
   if (source.mode === "todo") return createContextSnapshot(taskElements(source.tasks), { noun: "task list" });
-  // A notebook whose active page is still being worked out is read as a whole instead of failing.
-  if (source.mode === "pages" && source.scope === "page" && source.page?.id) {
-    return buildDiagramContext(source.elements, { scope: "current-page", page: source.page });
-  }
   return buildDiagramContext(source.elements);
 }

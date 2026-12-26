@@ -1,6 +1,6 @@
 /* Frames mode: floating frame navigator, jump popover, edit-stage grid + ring, present stage.
    Steel-mist minimalism: neutral slate, with a single indigo accent on the + Frame action. Only mounted for Frames tabs,
-   so none of this can touch Infinity / Pages / System Design boards. */
+   so none of this can touch Infinity / System Design boards. */
 
 /* ---- Tokens (light is the default; dark overrides) ---- */
 .sk-frame-nav,

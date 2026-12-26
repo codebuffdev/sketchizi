@@ -133,7 +133,7 @@ test("the Saved Files panel opens on the files used last and can create every ki
   assert.match(popover, /recentFiles\(projects, chaptersByProject, RECENT_COUNT\)/);
   // The panel offers the kinds by their labels: they must be the ones a new file can be.
   assert.match(popover, /Object\.entries\(NEW_FILE_LABELS\)/);
-  assert.equal(kinds.length, 6);
+  assert.equal(kinds.length, 5);
   assert.deepEqual(labels.map((kind) => plain[kind] || kind).sort(), kinds.map((kind) => plain[kind] || kind).sort());
   assert.match(popover, /onCreateChapter\?\.\(project, name, newKind\)/);
   assert.match(tabs, /document: newFileDocument\(kind, chapterName\)/);

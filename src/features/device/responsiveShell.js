@@ -23,7 +23,6 @@ export const POPOVER_SELECTOR = [
   ".desktop-app-dropdown",
   ".workspace-popover-menu",
   ".smart-studio-popover",
-  ".canvas-pages-chapter-popover",
   ".collaboration-share-panel",
   ".sketchizi-todo-popover:not(.is-full-page)",
   "[data-rf-popover]",

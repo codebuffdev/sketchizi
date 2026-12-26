@@ -307,7 +307,7 @@
   /* The header zoom pill replaces the native bottom-left zoom row. The native
      element stays in the DOM, so Excalidraw internals are untouched. */
   .app.canvas-first-header:has(.desktop-app-zoom-control) .excalidraw .zoom-actions.zoom-actions,
-  .app.canvas-first-header:has(.desktop-app-zoom-control)[data-canvas-view] .excalidraw .zoom-actions.zoom-actions {
+  .app.app.canvas-first-header:has(.desktop-app-zoom-control) .excalidraw .zoom-actions.zoom-actions {
     display: none !important;
   }
 }

@@ -73,7 +73,7 @@ viewport size Playwright configured (`run-detector.js`).
 ## Known limits (be aware when reading results)
 
 * Headless Chromium has no collapsing URL bar or soft keyboard. `100vh` vs `100dvh` is therefore reported
-  from a static scan of live stylesheets (P3, plus a P2 summary in the Pages suite) rather than reproduced;
+  from a static scan of live stylesheets (P3) rather than reproduced;
   the "keyboard" tests shrink the viewport (fires `resize` + `visualViewport.resize`) which approximates
   but is not a real IME.
 * `ArchitectureValidationPanel.jsx` is intentionally **not mounted** in `App.jsx` (asserted by

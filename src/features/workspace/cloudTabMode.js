@@ -16,7 +16,6 @@ const NETWORK_LAB_KEY = "networkLab";
 export const MARKDOWN_TAB_MODE = "markdown";
 const MARKDOWN_DOC_KEY = "markdownDoc";
 export const SYSTEM_DESIGN_TAB_MODE = "system-design";
-const PAGE_MARKER = "sketchiziPage";
 const FRAME_ORDER_KEY = "frameOrder";
 
 /** Maps any accepted spelling to the canonical stored mode, or "" when it is not a Storyboards alias. */
@@ -51,9 +50,9 @@ export function isSystemDesignTab(tab) {
 }
 
 /**
- * Returns `extensions` with the tab mode recorded. Infinity and Pages tabs are returned untouched
- * (never adding keys to their existing documents; Pages is recognised by its page frames), and a stale marker is
- * removed when a tab changes back to one of those.
+ * Returns `extensions` with the tab mode recorded. Canvas tabs are returned untouched
+ * (never adding keys to their existing documents), and a stale marker is
+ * removed when a tab changes back to one.
  */
 export function withTabModeExtension(extensions, tab) {
   const base = extensions && typeof extensions === "object" && !Array.isArray(extensions) ? extensions : {};
@@ -108,12 +107,12 @@ export function withTabModeExtension(extensions, tab) {
 const CANVAS_FRAMES_NUMBERED_SINCE = Date.UTC(2026, 11, 25);
 
 const isLiveBoardFrame = (element) =>
-  Boolean(element) && element.type === "frame" && !element.isDeleted && !element.customData?.[PAGE_MARKER];
+  Boolean(element) && element.type === "frame" && !element.isDeleted;
 
 /**
  * Decides the tab mode for a freshly loaded cloud document.
  *  1. Explicit marker in extensions (documents saved by this version).
- *  2. Heuristic for storyboards saved before the marker existed: at least one live, non-Pages
+ *  2. Heuristic for storyboards saved before the marker existed: at least one live
  *     frame carrying the storyboard `frameOrder` index, numbered before canvases numbered theirs.
  * Returns the marked mode, "frames" or "" (leave the tab as a normal canvas).
  */

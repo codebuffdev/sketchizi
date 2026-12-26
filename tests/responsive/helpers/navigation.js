@@ -9,7 +9,6 @@ import { settle } from "./viewport.js";
  */
 export const BOOT_MODES = {
   infinite: { url: "/?editor=1", chooser: null },
-  pages: { url: "/", chooser: "Pages" },
   "system-design": { url: "/", chooser: "System Design" },
 };
 
@@ -38,8 +37,7 @@ export async function bootApp(page, { mode = "infinite", query = "" } = {}) {
   if (await page.locator(SEL.startupChooser).first().isVisible().catch(() => false)) {
     await dismissStartupChooser(page, def.chooser || "Infinity");
   }
-  if (mode === "pages") await page.locator(SEL.pagesWorkspace).first().waitFor({ state: "visible", timeout: 30_000 });
-  else if (mode === "infinite") await waitForEditorReady(page);
+  if (mode === "infinite") await waitForEditorReady(page);
   await settle(page);
 }
 

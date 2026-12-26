@@ -9,7 +9,7 @@ import {
   FRAME_GAP,
   PRESENT_CAMERA_DURATION_MS,
   formatFrameCounter,
-  getBoardFrames,
+  getBoardFrames, showsEveryFrame,
   getFrameLabel,
   getFrameScreenRect,
   getFrameViewport,
@@ -231,17 +231,21 @@ export default function FrameNavigator({ storyboard = true, apiRef, apiReady, ac
   const startPresenting = useCallback(() => {
     const api = apiRef.current;
     if (!api) return;
-    if (getBoardFrames(api.getSceneElements()).length === 0) {
+    const frames = getBoardFrames(api.getSceneElements());
+    if (frames.length === 0) {
       showToast?.("Nothing to present yet. Press F and draw a frame around each part you want to show.");
       return;
     }
     setMenuOpen(false);
     const state = api.getAppState();
+    // From the slide on screen; with all of them on screen, from the first.
+    if (showsEveryFrame(frames, state)) lockRef.current = { id: frames[0].id, until: Infinity };
+    refreshBoard();
     returnViewRef.current = { zoom: Number(state.zoom?.value ?? state.zoom) || 1, scrollX: state.scrollX, scrollY: state.scrollY };
     api.updateScene({ appState: { selectedElementIds: {} }, captureUpdate: CaptureUpdateAction.NEVER });
     try { document.documentElement.requestFullscreen?.()?.catch?.(() => {}); } catch { /* fullscreen is optional */ }
     setPresenting(true);
-  }, [apiRef, showToast]);
+  }, [apiRef, refreshBoard, showToast]);
 
   useEffect(() => {
     const showSlides = () => setMenuOpen(true);

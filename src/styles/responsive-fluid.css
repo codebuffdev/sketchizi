@@ -316,7 +316,6 @@ html, body {
 :root .desktop-app-dropdown,
 :root .workspace-popover-menu,
 :root .smart-studio-popover,
-:root .canvas-pages-chapter-popover,
 :root .collaboration-share-panel,
 :root .sketchizi-todo-popover:not(.is-full-page) {
   max-width: calc(100dvw - 16px - var(--rf-safe-left) - var(--rf-safe-right));

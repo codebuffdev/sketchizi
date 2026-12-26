@@ -54,7 +54,7 @@ html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) [
 html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-native-settings-section { display: flex; flex-direction: column; gap: 8px; }
 html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-drawer-head { padding: 0; margin: 0; }
 html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-drawer-divider { margin: 0 !important; }
-/* 2x2 action grid */
+/* action tiles */
 html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-ws-tiles { gap: 6px; padding: 0; }
 html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-ws-tile { gap: 8px; padding: 8px 10px; border-radius: 8px !important; font-size: 12px; font-weight: 500; }
 html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-ws-tile-icon { flex: 0 0 24px; width: 24px; height: 24px; }

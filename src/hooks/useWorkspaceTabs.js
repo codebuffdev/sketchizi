@@ -1,10 +1,9 @@
-import { hasSavedView, showElements } from "../features/canvas/showElements.js";
+import { hasSavedView, showOpenedDrawing } from "../features/canvas/showElements.js";
 import { useCallback, useEffect, useRef } from "react";
 import { closeOnEscape } from "../features/hud/popoverEscape.js";
 import { sanitizeTabAppState, createCanvasTabId } from "../features/workspace/tabSnapshot.js";
 import { saveCanvasTabs, saveClosedTabs, loadClosedTabs, saveCanvasTabsPagehideBackup, clearSketch } from "../persistence.js";
-import { getPages } from "../features/pages/pageModel.js";
-import { createDefaultPagesSnapshot } from "../features/pages/defaultPagesSnapshot.js";
+import { tabWithoutPages } from "../features/workspace/pagesToFrames.js";
 import { logger } from "../logging/logger";
 import { isValidCanvasStartDate, createTabDates } from "../features/canvas/canvasStartDate.js";
 import { restoreElements, CaptureUpdateAction } from "@excalidraw/excalidraw";
@@ -130,27 +129,9 @@ export function useWorkspaceTabs({
     const live = canvasSnapshotStateRef.current;
     const sceneElements = Array.isArray(elements) ? elements : (api?.getSceneElementsIncludingDeleted?.() || api?.getSceneElements?.() || []);
     const sceneAppState = appState || api?.getAppState?.() || {};
-    const chapterFrames = getPages(sceneElements);
-    const chapters = chapterFrames.map((frame, index) => ({
-      id: frame.id,
-      num: frame.customData?.pageOrder ?? index + 1,
-      title: frame.customData?.chapterTitle || frame.name || `Chapter ${index + 1}`,
-      tagline: frame.customData?.tagline || "",
-      badge: frame.customData?.badge || "RULE OF THUMB",
-      keyNote: frame.customData?.keyNote || "",
-      completed: Boolean(frame.customData?.completed),
-      paperTexture: frame.customData?.paperTexture || "Dots",
-      elements: sceneElements.filter(element => element.id === frame.id || element.frameId === frame.id || element.customData?.sketchiziPagePaper === frame.id),
-      appState: sanitizeTabAppState(frame.customData?.chapterAppState || {
-        zoom: sceneAppState.zoom, scrollX: sceneAppState.scrollX, scrollY: sceneAppState.scrollY,
-      }),
-    }));
-    const activeChapterId = chapterFrames.find(frame => frame.customData?.activeChapterId)?.customData?.activeChapterId || null;
     return {
       elements: sceneElements,
       appState: sanitizeTabAppState(sceneAppState),
-      chapters,
-      activeChapterId,
       files: api?.getFiles?.() || {},
       metadata: documentMetadataRef.current?.metadata || {},
       extensions: documentMetadataRef.current?.extensions || {},
@@ -177,10 +158,6 @@ export function useWorkspaceTabs({
     const normalizedTabs = orderTabsByPin(nextTabs).map((tab) => ({ ...tab, active: tab.id === activeCanvasIdRef.current }));
     canvasTabsRef.current = normalizedTabs;
     setCanvasTabs(normalizedTabs);
-    try {
-      const activeTab = normalizedTabs.find(tab => tab.id === activeCanvasIdRef.current);
-      localStorage.setItem("sketchizi.active-workspace-tab-mode", activeTab?.type === "pages" || activeTab?.type === "page" ? "pages" : "infinite");
-    } catch { /* The IndexedDB tab manifest remains authoritative. */ }
     if (canvasTabsSaveTimerRef.current) window.clearTimeout(canvasTabsSaveTimerRef.current);
     pendingTabSaveKindRef.current = "edit";
     canvasTabsSaveTimerRef.current = window.setTimeout(() => {
@@ -282,8 +259,7 @@ export function useWorkspaceTabs({
     const activeTab = canvasTabsRef.current.find((tab) => tab.id === activeCanvasIdRef.current);
     const hasPersistenceChanges = Boolean(snapshot.fileDirty || snapshot.documentDirty
       || ["pending", "saving", "error", "conflict"].includes(snapshot.cloudSaveState?.state));
-    // Excalidraw can emit onChange while restoring the generated Pages frame
-    // and paper. Do not mark that empty scaffold as an authored/dirty draft.
+    // Excalidraw also emits onChange while a tab is restored: that alone is not an authored draft.
     const pristine = isPristineCanvas({
       tab: activeTab ? { ...activeTab, dirty: false } : null,
       snapshot,
@@ -338,26 +314,7 @@ export function useWorkspaceTabs({
   const applyCanvasTabSnapshot = useCallback((tab) => {
     const api = apiRef.current;
     if (!api?.updateScene) return;
-    const storedSnapshot = tab?.snapshot || {};
-    const storedElements = Array.isArray(storedSnapshot.elements) ? storedSnapshot.elements : [];
-    const isPagesTab = tab?.type === "pages" || tab?.type === "page" ||
-      (!tab?.type && ((Array.isArray(tab?.chapters) && tab.chapters.length > 0) ||
-        (Array.isArray(storedSnapshot.chapters) && storedSnapshot.chapters.length > 0)));
-    let snapshot = storedSnapshot;
-    if (isPagesTab && getPages(storedElements).length === 0) {
-      const seeded = createDefaultPagesSnapshot(api, storedSnapshot.chapters?.[0] || tab?.chapters?.[0]);
-      snapshot = {
-        ...seeded,
-        ...storedSnapshot,
-        elements: [...storedElements, ...seeded.elements],
-        chapters: seeded.chapters,
-        activeChapterId: storedSnapshot.activeChapterId || seeded.activeChapterId,
-      };
-      const updatedTabs = canvasTabsRef.current.map(item => item.id === tab.id
-        ? { ...item, type: "pages", snapshot }
-        : item);
-      persistCanvasTabs(updatedTabs);
-    }
+    const snapshot = tab?.snapshot || {};
     if (tab?.id) toolStyles.hydrateCanvas(tab.id, snapshot.toolStylePresets);
     if (tab?.id) systemDesignRef?.current?.restoreTabState?.(tab.id, snapshot.systemDesign);
     const elements = restoreElements(Array.isArray(snapshot.elements) ? snapshot.elements : [], null, { repairBindings: true });
@@ -393,8 +350,8 @@ export function useWorkspaceTabs({
     setSavedSketch(snapshot.elements ? { elements, appState: snapshot.appState || {}, files: snapshot.files || {}, metadata: snapshot.metadata || {}, extensions: snapshot.extensions || {}, format: snapshot.format || "excalidraw" } : null);
     setCurrentFile(snapshot.file || null, snapshot.fileSceneSignature || undefined);
     // A tab that already has a saved view keeps its own pan and zoom; only one that has never been viewed is fitted
-    // to its content. Pages holds its view on the page by itself.
-    if (!isPagesTab && !hasSavedView(sanitizeTabAppState(snapshot.appState))) showElements(api, elements, { animate: false });
+    // to its content.
+    if (!hasSavedView(sanitizeTabAppState(snapshot.appState))) showOpenedDrawing(api, elements);
   }, [apiRef, setCurrentFile, setSavedSketch, toolStyles, systemDesignRef, persistCanvasTabs]);
 
   useEffect(() => {
@@ -406,23 +363,16 @@ export function useWorkspaceTabs({
       return;
     }
     const activeTab = canvasTabsRef.current.find((tab) => tab.id === activeCanvasId);
-    if (activeTab && (activeTab.snapshot || activeTab.type === "pages" || activeTab.type === "page")) applyCanvasTabSnapshot(activeTab);
+    if (activeTab?.snapshot) applyCanvasTabSnapshot(activeTab);
   }, [apiReady, activeCanvasId, applyCanvasTabSnapshot]);
 
-  const setActiveCanvasTabType = useCallback((type) => {
+  /** The open tab becomes a normal canvas, whatever it was, with what is drawn on it. */
+  const makeActiveTabCanvas = useCallback(() => {
     const tabId = activeCanvasIdRef.current;
-    const currentTab = canvasTabsRef.current.find(tab => tab.id === tabId);
-    if (!currentTab) return;
-    let snapshot = apiRef.current ? captureCanvasTabSnapshot() : (currentTab.snapshot || {});
-    if (type === "pages" && getPages(snapshot?.elements || []).length === 0) {
-      snapshot = { ...snapshot, ...createDefaultPagesSnapshot(apiRef.current, snapshot?.chapters?.[0]) };
-    }
-    const nextTabs = canvasTabsRef.current.map(tab => tab.id === tabId
-      ? { ...tab, type: type === "pages" ? "pages" : "canvas", mode: type === "pages" ? "pages" : "infinity", snapshot }
-      : tab);
-    persistCanvasTabs(nextTabs);
-    if (type === "pages") applyCanvasTabSnapshot(nextTabs.find(tab => tab.id === tabId));
-  }, [apiRef, captureCanvasTabSnapshot, persistCanvasTabs, applyCanvasTabSnapshot]);
+    persistCanvasTabs(canvasTabsRef.current.map((tab) => tab.id === tabId
+      ? { ...tab, type: "canvas", mode: "infinity", snapshot: apiRef.current ? captureCanvasTabSnapshot() : (tab.snapshot || {}) }
+      : tab));
+  }, [apiRef, captureCanvasTabSnapshot, persistCanvasTabs]);
 
   // Cloud tabs shown from this device's copy whose server copy is not known yet: diagramId ->
   // { revision, shown, sigs }.
@@ -561,7 +511,6 @@ export function useWorkspaceTabs({
     const nextNumber = currentTabs.reduce((max, tab) => Math.max(max, Number(tab.name.match(/Canvas (\d+)/)?.[1] || 0)), 0) + 1;
     const id = createCanvasTabId(currentTabs.map((tab) => tab.id));
     chapterActivityStore.forget(id); // never inherit a stale activity record
-    const isPagesTab = requestedType === "pages";
     const requestedMode = requestedType === "canvas" ? "infinity" : requestedType;
     const isSystemDesignTab = requestedMode === "system-design";
     const isFramesTab = requestedMode === "frames";
@@ -577,8 +526,8 @@ export function useWorkspaceTabs({
     const framesScaffold = isFramesTab ? createFramesScaffold(apiRef.current?.getAppState?.() || {}) : null;
     const nextTab = {
       id,
-      name: requestedName || (isPagesTab ? `Page ${nextNumber}` : isSystemDesignTab ? `System Design ${nextNumber}` : isFramesTab ? `Storyboard ${nextStoryboardNumber}` : isThinkingTab ? `Thinking Board ${nextThinkingNumber}` : isMarkdownTab ? `Markdown ${nextMarkdownNumber}` : isNetworkTab ? `Network ${nextNetworkNumber}` : `Canvas ${nextNumber}`),
-      type: isPagesTab ? "pages" : requestedType,
+      name: requestedName || (isSystemDesignTab ? `System Design ${nextNumber}` : isFramesTab ? `Storyboard ${nextStoryboardNumber}` : isThinkingTab ? `Thinking Board ${nextThinkingNumber}` : isMarkdownTab ? `Markdown ${nextMarkdownNumber}` : isNetworkTab ? `Network ${nextNetworkNumber}` : `Canvas ${nextNumber}`),
+      type: requestedType,
       mode: requestedMode,
       ...createTabDates(), todoItems: [], todoTabOpen: false, todoTabActive: false, dirty: false,
       // A blank Infinity canvas asks which background grid it should use the first time it is shown.
@@ -588,7 +537,7 @@ export function useWorkspaceTabs({
       // Extra tab fields set at creation, e.g. `notionLive` for a document opened from Notion (see features/notion/notionLive.js).
       ...(isThinkingTab ? { thinkingBoard: createThinkingBoard({ title: requestedName || `Thinking Board ${nextThinkingNumber}` }) } : {}),
       ...(extra && typeof extra === "object" ? extra : {}),
-      snapshot: isPagesTab ? createDefaultPagesSnapshot(apiRef.current) : {
+      snapshot: {
         elements: framesScaffold?.elements || [],
         appState: { viewBackgroundColor: apiRef.current?.getAppState?.().viewBackgroundColor || "#ffffff", ...(framesScaffold?.appState || {}) },
         files: {}, metadata: {}, extensions: {}, format: "excalidraw",
@@ -705,7 +654,7 @@ export function useWorkspaceTabs({
     loadClosedTabs().then((stored) => {
       if (cancelled) return;
       const seen = new Set(closedTabsRef.current.map((item) => item.closedId));
-      const merged = normalizeClosedTabs([...closedTabsRef.current, ...stored.filter((item) => item && !seen.has(item.closedId))]);
+      const merged = normalizeClosedTabs([...closedTabsRef.current, ...stored.filter((item) => item && !seen.has(item.closedId)).map(tabWithoutPages)]);
       closedTabsRef.current = merged;
       setClosedTabs(merged);
     }).catch((error) => {
@@ -874,9 +823,7 @@ export function useWorkspaceTabs({
       return;
     }
     const isActive = tabId === activeCanvasIdRef.current;
-    // Capture the live active scene (or use the persisted background-tab
-    // snapshot) so generated Pages frame/paper elements can be distinguished
-    // from authored content and editorial metadata.
+    // The live scene of the open tab, or what is stored of a background tab.
     const snapshot = isActive && apiRef.current ? captureCanvasTabSnapshot() : tab.snapshot;
     const sceneElements = isActive
       ? (apiRef.current?.getSceneElements?.() || snapshot?.elements || [])
@@ -885,9 +832,8 @@ export function useWorkspaceTabs({
       canvasSnapshotStateRef.current?.documentDirty ||
       ["pending", "saving", "error", "conflict"].includes(canvasSnapshotStateRef.current?.cloudSaveState?.state)
     )));
-    // A persisted dirty bit can be left behind by Excalidraw's initial page
-    // scaffold hydration. Re-evaluate the actual scene before treating it as
-    // an unsaved edit; authored content/metadata still retains the warning.
+    // A persisted dirty bit can be left behind by Excalidraw's first onChange.
+    // Look at the actual scene before treating it as an unsaved edit.
     const pristine = isPristineCanvas({
       tab: { ...tab, dirty: false },
       snapshot,
@@ -1095,8 +1041,6 @@ export function useWorkspaceTabs({
       if (Array.isArray(stored) && stored.length) {
         // useWorkspaceTabState already put these tabs on screen, and the effect above loaded the active one.
         saveCanvasTabs(canvasTabsRef.current).catch(() => {});
-        const activeTab = canvasTabsRef.current.find((tab) => tab.id === activeCanvasIdRef.current);
-        try { localStorage.setItem("sketchizi.active-workspace-tab-mode", activeTab?.type === "pages" ? "pages" : "infinite"); } catch { /* Optional startup hint. */ }
       } else if (empty) {
         // The saved manifest is an explicit empty list: the previous session ended with no open tab (the last one
         // was closed). Honour that and land on the welcome page instead of inventing a fresh "Canvas 1".
@@ -1410,7 +1354,7 @@ export function useWorkspaceTabs({
     persistActiveCanvasSnapshot,
     switchCanvasTab,
     selectWorkspaceTab,
-    setActiveCanvasTabType,
+    makeActiveTabCanvas,
     createCanvasTab,
     reopenClosedTab,
     openSceneAsNewCanvas,

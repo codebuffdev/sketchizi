@@ -165,7 +165,6 @@ import "./styles/responsive-fluid.css"; // must stay the LAST stylesheet import
 // Welcome screen cards. Descriptions are real text (not CSS pseudo-content) so they are readable by assistive tech.
 const STARTUP_CANVAS_CHOICES = [
   { mode: "infinite", accent: "infinity", tag: "Freeform", art: <><rect x="2" y="2" width="96" height="80" rx="7" /><circle cx="22" cy="32" r="5" /><rect x="52" y="14" width="10" height="10" rx="2" /><rect x="68" y="50" width="10" height="10" rx="2" /><rect x="42" y="56" width="10" height="10" rx="2" /><path d="M27 31C38 30 42 19 52 19M27 35c8 6 12 14 15 21M52 61h16" /><path d="M4 44c5-3 9-5 14-7" strokeDasharray="3 3" /></>, label: "Infinity", description: "A freeform canvas with no page boundaries.", icon: <path d="M3 12c2.2-5.8 5.2-5.8 9 0s6.8 5.8 9 0c-2.2-5.8-5.2-5.8-9 0S5.2 17.8 3 12Z" /> },
-  { mode: "pages", accent: "pages", tag: "Structured", art: <><path d="M6 8h34l10 10v62H6z" /><path d="M40 8v10h10" /><rect x="12" y="24" width="26" height="16" rx="2" /><path d="M12 48h30M12 56h30M12 64h20" /><path d="M56 22h18l10 10v48H56z" /><path d="M74 22v10h10" /><path d="M62 42h16M62 50h16M62 58h10" /></>, label: "Pages", description: "Organize your work across separate pages.", icon: <><rect x="5" y="3.5" width="12" height="15" rx="1.5" /><path d="M8 7.5h6M8 11h6M8 14.5h4" /><path d="M9 20.5h10a1 1 0 0 0 1-1v-13" /></> },
   { mode: "todo", accent: "todo", tag: "Tasks", art: <><rect x="2" y="4" width="96" height="74" rx="6" /><path d="M10 12h18M42 12h18M74 12h18" /><rect x="8" y="20" width="22" height="14" rx="3" /><rect x="40" y="20" width="22" height="14" rx="3" /><rect x="72" y="20" width="22" height="14" rx="3" /><rect x="8" y="40" width="22" height="14" rx="3" /><rect x="40" y="40" width="22" height="14" rx="3" /><rect x="8" y="60" width="22" height="14" rx="3" /><path d="m47 27 3 3 6-6" /></>, label: "Todo", description: "Plan and track tasks for your canvas.", icon: <><rect x="4" y="3.5" width="16" height="17" rx="2" /><path d="m7.5 9 1.5 1.5L12 7.5M14 9h3M7.5 15l1.5 1.5 3-3M14 15h3" /></> },
   { mode: "system-design", accent: "system", tag: "Architecture", art: <><ellipse cx="20" cy="32" rx="16" ry="6" /><path d="M4 32v18c0 3.3 7 6 16 6s16-2.7 16-6V32" /><rect x="66" y="4" width="30" height="26" rx="3" /><path d="M66 13h30M66 22h30" /><rect x="66" y="46" width="30" height="26" rx="3" /><path d="M66 55h30M66 64h30" /><path d="M36 40h8c8 0 8-23 16-23h6M36 46h8c8 0 8 29 16 29h6" /></>, className: "startup-canvas-option-system-design", label: "System Design", description: "Architect systems, simulate load & export stacks.", icon: <><rect x="9" y="3" width="6" height="5" rx="1" /><rect x="3" y="16" width="6" height="5" rx="1" /><rect x="15" y="16" width="6" height="5" rx="1" /><path d="M12 8v4M6 16v-4h12v4" /></> },
   { mode: "network", accent: "network", tag: "Routing", art: <><circle cx="50" cy="14" r="10" /><path d="M40 14h20M50 4c5 5 5 15 0 20M50 4c-5 5-5 15 0 20M50 24v10" /><rect x="34" y="34" width="32" height="14" rx="3" /><path d="M40 41h.1M46 41h.1M52 41h8M40 48 18 60M50 48v12M60 48l22 12" /><rect x="6" y="60" width="24" height="16" rx="2" /><rect x="38" y="60" width="24" height="16" rx="2" /><rect x="70" y="60" width="24" height="16" rx="2" /><path d="M13 80h10M45 80h10M77 80h10" /></>, label: "Network", description: "Connect routers and PCs, then test the routes.", icon: <><circle cx="12" cy="12" r="9" /><path d="M12 10V5.5m0 0-1.8 1.8M12 5.5l1.8 1.8M12 14v4.5m0 0-1.8-1.8M12 18.5l1.8-1.8M5.5 12H10m0 0-1.8-1.8M10 12l-1.8 1.8M18.5 12H14m0 0 1.8-1.8M14 12l1.8 1.8" /></> },
@@ -211,12 +210,6 @@ function App() {
   const [isZenMode, setIsZenMode] = useState(false);
   const isZenModeRef = useRef(false);
   const exitZenMode = useCallback(() => setIsZenMode(false), []);
-  const [canvasPageContext, setCanvasPageContext] = useState(() => {
-    try {
-      const restoredMode = localStorage.getItem("sketchizi.active-workspace-tab-mode") || localStorage.getItem("sketchizi.canvasView");
-      return { mode: restoredMode === "pages" ? "pages" : "infinite", page: null, pageCount: 0 };
-    } catch { return { mode: "infinite", page: null, pageCount: 0 }; }
-  });
   const [startupChooserOpen, setStartupChooserOpen] = useState(false);
   // Welcome screen: category tab / intent chip and the search box filter the canvas cards.
   const [welcomeCategory, setWelcomeCategory] = useState("all");
@@ -648,7 +641,7 @@ function App() {
     persistActiveCanvasSnapshot,
     switchCanvasTab,
     selectWorkspaceTab,
-    setActiveCanvasTabType,
+    makeActiveTabCanvas,
     createCanvasTab,
     reopenClosedTab,
     openSceneAsNewCanvas,
@@ -733,43 +726,6 @@ function App() {
     selectWorkspaceTab,
     blocked: Boolean(closeTabPrompt),
   });
-
-  const handlePageContextChange = useCallback((context) => {
-    setCanvasPageContext(context);
-  }, []);
-
-  const handleWorkspaceModeChange = useCallback((mode) => {
-    const activeTab = canvasTabsRef.current.find(tab => tab.id === activeCanvasIdRef.current);
-    if (mode === "pages" && activeTab?.type !== "pages") setActiveCanvasTabType("pages");
-    else if (mode === "infinite" && (activeTab?.type === "pages" || activeTab?.type === "page")) setActiveCanvasTabType("canvas");
-  }, [setActiveCanvasTabType]);
-
-  const handleDeleteOnlyPagesNotebook = useCallback(async () => {
-    const tabId = activeCanvasIdRef.current;
-    const activeTab = canvasTabsRef.current.find(tab => tab.id === tabId);
-    if (!tabId || !activeTab) return false;
-    try {
-      const tabsBeforeClose = canvasTabsRef.current;
-      const tabIndex = tabsBeforeClose.findIndex(tab => tab.id === activeTab.id);
-      const nextTab = tabsBeforeClose[tabIndex - 1] || tabsBeforeClose.find(tab => tab.id !== activeTab.id);
-      const nextTabHasPages = Array.isArray(nextTab?.snapshot?.elements) &&
-        nextTab.snapshot.elements.some(element => element?.type === "frame" && element.customData?.sketchiziPage && !element.isDeleted);
-      const needsFreshCanvas = tabsBeforeClose.length <= 1;
-      await deleteDocument(activeTab.id);
-      // Deleting a document never deletes its Notion pages: only its publishing links are archived.
-      archiveDeletedDocument(`local:${activeTab.id}`);
-      if (needsFreshCanvas) createCanvasTab({ name: "Canvas 1" });
-      performCloseCanvasTab(activeTab.id, { keepDraft: false });
-      if (needsFreshCanvas || !nextTabHasPages) {
-        window.dispatchEvent(new CustomEvent("sketchizi:choose-canvas-mode", { detail: { mode: "infinite" } }));
-      }
-      await commitCanvasTabs();
-      return true;
-    } catch (error) {
-      showToast(error?.message || "Unable to delete this notebook.", "error");
-      return false;
-    }
-  }, [commitCanvasTabs, createCanvasTab, performCloseCanvasTab, showToast]);
 
   const renameActiveDocument = useCallback(async (name) => {
     const normalizedName = String(name || "").trim();
@@ -1267,8 +1223,8 @@ function App() {
     }
     // Closing the final tab leaves the workspace empty. Create a fresh canvas
     // when the user makes their next startup-canvas choice.
-    if (canvasTabsRef.current.length === 0) createCanvasTab({ type: mode === "pages" ? "pages" : "canvas" });
-    else if (mode === "pages" || mode === "infinite") setActiveCanvasTabType(mode === "pages" ? "pages" : "canvas");
+    if (canvasTabsRef.current.length === 0) createCanvasTab();
+    else if (mode === "infinite") makeActiveTabCanvas();
     setStartupChooserOpen(false);
     if (mode === "todo") {
       openTodoTab();
@@ -1279,8 +1235,7 @@ function App() {
       return;
     }
     if (mode === "infinite" && hadCanvasTab) resetActiveCanvasToBlank();
-    window.dispatchEvent(new CustomEvent("sketchizi:choose-canvas-mode", { detail: { mode } }));
-  }, [createCanvasTab, openTodoTab, resetActiveCanvasToBlank, openDevOpsStudio, setActiveCanvasTabType, systemDesign.open]);
+  }, [createCanvasTab, openTodoTab, resetActiveCanvasToBlank, openDevOpsStudio, makeActiveTabCanvas, systemDesign.open]);
 
   // "Open Local File" from the welcome screen: make sure a canvas exists, then
   // hand off to the normal file-open flow once its editor is mounted.
@@ -1299,7 +1254,7 @@ function App() {
   useEffect(() => {
     const handleWorkspaceCanvasChoice = (event) => {
       const mode = event.detail?.mode;
-      if (mode === "infinite" || mode === "pages" || mode === "todo" || mode === "system-design" || mode === "thinking" || mode === "markdown" || mode === "network") chooseStartupCanvas(mode);
+      if (mode === "infinite" || mode === "todo" || mode === "system-design" || mode === "thinking" || mode === "markdown" || mode === "network") chooseStartupCanvas(mode);
     };
     window.addEventListener("sketchizi:workspace-canvas-choice", handleWorkspaceCanvasChoice);
     return () => window.removeEventListener("sketchizi:workspace-canvas-choice", handleWorkspaceCanvasChoice);
@@ -1311,14 +1266,10 @@ function App() {
   useEffect(() => {
     const createWorkspaceTab = (event) => {
       const mode = event.detail?.mode;
-      if (mode !== "infinite" && mode !== "pages") return;
+      if (mode !== "infinite") return;
       startupChoiceMadeRef.current = true;
       setStartupChooserOpen(false);
-      const existingTabs = canvasTabsRef.current;
-      const nextName = mode === "pages"
-        ? `Page ${existingTabs.reduce((max, tab) => Math.max(max, Number(String(tab.name || "").match(/^Page (\\d+)$/)?.[1] || 0)), 0) + 1}`
-        : null;
-      createCanvasTab({ ...(nextName ? { name: nextName } : {}), type: mode === "pages" ? "pages" : "canvas" });
+      createCanvasTab();
     };
     const openLocalFileInNewTab = () => {
       startupChoiceMadeRef.current = true;
@@ -1686,7 +1637,7 @@ function App() {
   }, [createCanvasTab, openDevOpsStudio]);
 
   /* ---- what AI Ask reads on this tab ---- */
-  const aiTabMode = isTodoTabActive ? "todo" : canvasTabsReady ? getWorkspaceTabMode(canvasTabs.find((tab) => tab.id === activeCanvasId)) : canvasPageContext.mode === "pages" ? "pages" : "canvas";
+  const aiTabMode = isTodoTabActive ? "todo" : canvasTabsReady ? getWorkspaceTabMode(canvasTabs.find((tab) => tab.id === activeCanvasId)) : "canvas";
   const getAiTabContent = useCallback(() => {
     if (aiTabMode === "todo") return { tasks: taskStore.getState() };
     if (activeThinkingTab) return { board: activeThinkingTab.thinkingBoard };
@@ -2172,13 +2123,6 @@ function App() {
     apiRef.current?.updateScene?.({ appState: { zenModeEnabled: isZenMode } });
   }, [isZenMode, activeCanvasId]);
 
-  // A stable object, so the canvas does not see a "new" page context on every App render.
-  const activeCanvasPageMode = (canvasTabsReady ? getWorkspaceTabMode(canvasTabs.find((tab) => tab.id === activeCanvasId)) : canvasPageContext.mode) === "pages" ? "pages" : "infinite";
-  const activeCanvasPageContext = useMemo(
-    () => ({ ...canvasPageContext, mode: activeCanvasPageMode }),
-    [canvasPageContext, activeCanvasPageMode],
-  );
-
   // The editor starts with the open tab's own drawing: the last-saved sketch can belong to another tab, and the editor
   // reads its first scene a moment after starting.
   const startupTab = startupTabs?.stored?.length ? canvasTabs.find((tab) => tab.id === activeCanvasId) : null;
@@ -2239,8 +2183,6 @@ function App() {
         canvasAppearance={canvasAppearance}
         onCanvasAppearanceChange={handleCanvasAppearanceChange}
         onToggleGrid={toggleGrid}
-        workspaceMode={canvasTabsReady ? getWorkspaceTabMode(canvasTabs.find(tab => tab.id === activeCanvasId)) : canvasPageContext.mode}
-        canvasMode={canvasPageContext.mode}
         onGridStyleChange={setGridStyle}
         openCommandPalette={commandPalette.openCommandPalette}
         onOpenWorkspaceDiagram={openWorkspaceDiagram}
@@ -2261,9 +2203,6 @@ function App() {
         canvasApi={apiRef.current}
         aiAskOpen={aiAskOpen}
         onToggleAiAsk={toggleAiAsk}
-        onPageContextChange={handlePageContextChange}
-        onWorkspaceModeChange={handleWorkspaceModeChange}
-        onDeleteOnlyPage={handleDeleteOnlyPagesNotebook}
         canEditCanvas={collaborationCanEdit}
         isDarkTheme={isDarkTheme}
         saveStatus={saveStatus}
@@ -2289,7 +2228,7 @@ function App() {
         onToggleMinimap={() => setMinimapOpen((o) => !o)}
         minimapOpen={minimapOpen}
         isZenMode={isZenMode}
-        canvasTabs={canvasTabs.map((tab) => { const type = getWorkspaceTabMode(tab, activeCanvasId, canvasPageContext.mode); return { ...tab, type, syncMeta: getTabCloudMeta(tab, tab.id === activeCanvasId ? { dirty: documentDirty, cloudSaveState } : null) }; }).flatMap((tab) => tab.todoTabOpen ? [tab, { id: `todo:${tab.id}`, name: "Todo", isTodoTab: true, canvasId: tab.id, type: "canvas", badgeCount: openTaskCount }] : [tab])}
+        canvasTabs={canvasTabs.map((tab) => { const type = getWorkspaceTabMode(tab); return { ...tab, type, syncMeta: getTabCloudMeta(tab, tab.id === activeCanvasId ? { dirty: documentDirty, cloudSaveState } : null) }; }).flatMap((tab) => tab.todoTabOpen ? [tab, { id: `todo:${tab.id}`, name: "Todo", isTodoTab: true, canvasId: tab.id, type: "canvas", badgeCount: openTaskCount }] : [tab])}
         activeCanvasId={activeWorkspaceTabId}
         canvasId={activeCanvasId}
         canvasStartDate={canvasTabs.find((tab) => tab.id === activeCanvasId)?.startDate || getLocalDateString()}
@@ -2381,7 +2320,6 @@ function App() {
             nativeMenuOpen={nativeMenuOpen}
             savedSketch={canvasTabsReady ? savedSketch : startupSketch}
             isDarkTheme={isDarkTheme}
-            pageContext={activeCanvasPageContext}
             key={activeCanvasId}
             canvasId={activeCanvasId}
             onToolStyleChange={toolStyles.recordToolStyle}
@@ -2801,7 +2739,7 @@ function App() {
 
       {/* Focus (Zen) is available on canvas AND Thinking Board tabs. The Thinking Board has no Excalidraw viewport,
           so it gets the Focus pill (and the Zen-only AI capsule) without the Todo / Map pills. */}
-      {!isWelcomeOrDashboardOpen && !isTodoTabActive && canvasPageContext.mode !== "pages" && (
+      {!isWelcomeOrDashboardOpen && !isTodoTabActive && (
         <ZenHud
           isZenMode={isZenMode}
           onToggleZen={toggleZenMode}
@@ -2826,7 +2764,7 @@ function App() {
       )}
       {!isWelcomeOrDashboardOpen && <FloatingTimerDial isDarkTheme={isDarkTheme} onOpenTask={(taskId) => { openTodoTab(); requestOpenTask(taskId); }} />}
       <TaskNoticeHost isDarkTheme={isDarkTheme} />
-      <AiAskPanel open={aiAskOpen} onClose={() => setAiAskOpen(false)} apiRef={apiRef} persistSketchNow={persistSketchNow} saveTimerRef={saveTimerRef} pageContext={canvasPageContext} mode={aiTabMode} getTabContent={getAiTabContent} />
+      <AiAskPanel open={aiAskOpen} onClose={() => setAiAskOpen(false)} apiRef={apiRef} persistSketchNow={persistSketchNow} saveTimerRef={saveTimerRef} mode={aiTabMode} getTabContent={getAiTabContent} />
 
       {closedTabToast && (
         <div className="sketchizi-toast closed-tab-toast" role="status" aria-live="polite" key={closedTabToast.id}>

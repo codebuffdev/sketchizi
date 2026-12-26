@@ -49,7 +49,6 @@ test("rectangle names are exported above the shape, shortened like on screen, an
   assert.match(markup([named("A & <B>")]), /<text x="13" y="-15.5"[^>]*font-weight="600"[^>]*>A &amp; &lt;B&gt;<\/text>/);
   assert.match(markup([named("x".repeat(80))]), />x{23}…<\/text>/);
   assert.match(markup([named("Dark")], { background: "#12141c" }), /fill="#f1f3f5"/);
-  assert.equal(hasDecorations([named("Paper", { customData: { sketchiziRectangleTitle: "Paper", sketchiziPagePaper: true } })]), false);
 });
 
 test("the picture grows for titles and badges at its edge, and only then", () => {

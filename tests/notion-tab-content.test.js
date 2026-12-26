@@ -15,16 +15,14 @@ test("a canvas is one selected picture", () => {
   assert.equal(buildSnapshotMarkdown(markdown), markdown);
 });
 
-test("pages and frames publish one picture each, in order", async () => {
-  const pages = [frame("b", "Second", { sketchiziPage: true, pageOrder: 1 }), frame("a", "First", { sketchiziPage: true, pageOrder: 0 }), rect];
+test("the frames of an old storyboard publish one picture each, in order", async () => {
+  const frames = [frame("b", "Second", { frameOrder: 1 }), frame("a", "First", { frameOrder: 0 }), rect];
   const calls = [];
-  const out = buildTabNotionContent(tab(pages), "pages", { renderSvg: async (_tab, part) => { calls.push(part); return "<svg/>"; } });
+  const out = buildTabNotionContent(tab(frames), "frames", { renderSvg: async (_tab, part) => { calls.push(part); return "<svg/>"; } });
   assert.deepEqual(out.candidates.map((c) => c.name), ["First", "Second"]);
   assert.match(out.markdown, /## First[\s\S]*## Second/);
   await out.candidates[0].render();
   assert.deepEqual(calls, ["a"]);
-  const frames = buildTabNotionContent(tab([frame("f", "Intro", { frameOrder: 0 })]), "frames");
-  assert.deepEqual(frames.candidates.map((c) => c.name), ["Intro"]);
 });
 
 test("a thinking board is published as text", () => {

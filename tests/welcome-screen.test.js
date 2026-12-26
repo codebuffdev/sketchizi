@@ -15,7 +15,6 @@ const CHOICES = [
   { mode: "system-design", label: "System Design", description: "Architect systems, simulate load & export stacks.", tag: "Architecture" },
   { mode: "network", label: "Network", description: "Connect routers and PCs, then test the routes.", tag: "Routing" },
   { mode: "todo", label: "Todo", description: "Plan and track tasks for your canvas.", tag: "Tasks" },
-  { mode: "pages", label: "Pages", description: "Organize your work across separate pages.", tag: "Structured" },
   { mode: "markdown", label: "Markdown", description: "Write Markdown with a live, MarkText-style preview.", tag: "Documentation" },
   ...DEVOPS_STUDIOS.map(([mode, label, description]) => ({ mode, label, description })),
 ];
@@ -24,7 +23,7 @@ const modes = (groups) => groups.flatMap((entry) => entry.choices.map((choice) =
 
 test("welcome catalog lays out the blank canvases, Infinity first, then what starts from a file", () => {
   assert.deepEqual(WELCOME_GROUPS.map((group) => group.id), ["brainstorm", "architecture", "planning", "writing", "files"]);
-  assert.deepEqual(modes(filterWelcomeGroups(CHOICES)), ["infinite", "thinking", "system-design", "network", "todo", "pages", "markdown", ...FILES]);
+  assert.deepEqual(modes(filterWelcomeGroups(CHOICES)), ["infinite", "thinking", "system-design", "network", "todo", "markdown", ...FILES]);
   assert.deepEqual(modes(filterWelcomeGroups(CHOICES, { category: "files" })), FILES);
   assert.equal(new Set(WELCOME_GROUPS.flatMap((group) => group.modes)).size, CHOICES.length, "every canvas appears exactly once");
 });
@@ -33,7 +32,7 @@ test("category tabs and intent chips cover the same categories", () => {
   assert.deepEqual(WELCOME_CATEGORIES.map((category) => category.id), ["all", "brainstorm", "planning", "architecture", "writing", "files"]);
   assert.deepEqual(WELCOME_INTENTS.map((intent) => intent.label), ["Brainstorm", "Plan Project", "Architect Systems", "Document & Write"]);
   for (const intent of WELCOME_INTENTS) assert.ok(WELCOME_CATEGORIES.some((category) => category.id === intent.category));
-  assert.deepEqual(modes(filterWelcomeGroups(CHOICES, { category: "writing" })), ["pages", "markdown"]);
+  assert.deepEqual(modes(filterWelcomeGroups(CHOICES, { category: "writing" })), ["markdown"]);
   assert.deepEqual(modes(filterWelcomeGroups(CHOICES, { category: "planning" })), ["todo"]);
 });
 
@@ -44,7 +43,7 @@ test("search matches the placeholder's examples and drops empty sections", () =>
   for (const [query, mode] of [["docker", "docker"], ["k8s", "kubernetes"], ["helm", "kubernetes"], ["erd", "sql"], ["tf files", "terraform"], ["pipeline", "actions"]]) assert.deepEqual(modes(filterWelcomeGroups(CHOICES, { query })), [mode], query);
   assert.deepEqual(modes(filterWelcomeGroups(CHOICES, { query: "  STORY  " })), ["infinite"]); // slides are on any canvas
   assert.deepEqual(filterWelcomeGroups(CHOICES, { query: "zzzz-nothing" }), []);
-  assert.deepEqual(modes(filterWelcomeGroups(CHOICES, { category: "writing", query: "pages" })), ["pages"]);
+  assert.deepEqual(modes(filterWelcomeGroups(CHOICES, { category: "writing", query: "readme" })), ["markdown"]);
   assert.equal(normalizeWelcomeQuery("  Mind   Map "), "mind map");
   assert.equal(matchesWelcomeQuery(CHOICES[0], WELCOME_GROUPS[0], "freeform canvas"), true);
   assert.equal(matchesWelcomeQuery(CHOICES[0], WELCOME_GROUPS[0], "freeform tasks"), false, "every word must match");
@@ -79,9 +78,7 @@ test("welcome layout: a Continue rail beside one flat canvas grid, responsive", 
   assert.ok(app.indexOf('className="startup-canvas-open-actions"') < app.indexOf('className="startup-canvas-filters"'));
   assert.match(css, /\.startup-canvas-open-btn\.startup-canvas-option-wide \{[^}]*width: 44px; height: 44px/);
   assert.match(css, /\.startup-canvas-layout \{[^}]*grid-template-columns: 296px minmax\(0, 1fr\)/);
-  assert.match(css, /\.startup-canvas-options-canvases \{ grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
-  // Eight cards fill 4 x 2; in three columns Infinity takes two places.
-  assert.match(css, /\.startup-canvas-groups:not\(\.is-filtered\) \.startup-canvas-option-infinity \{ grid-column: span 2; \}/);
+  assert.match(css, /\.startup-canvas-options-canvases \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/); // six cards: 3 x 2
   assert.match(css, /max-width: 1179px/);
   assert.match(css, /max-width: 1023px/);
   assert.match(css, /\.startup-canvas-search:focus-within/);

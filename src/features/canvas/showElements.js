@@ -20,5 +20,14 @@ export function showElements(api, target, { animate = true, keepZoom = false, to
   return true;
 }
 
+/**
+ * Shows a drawing that was just opened as a whole. An editor that is still starting puts its view back to the corner
+ * when its first scene is in, so there it waits for that moment.
+ */
+export function showOpenedDrawing(api, elements) {
+  if (typeof api?.onEvent !== "function") return void showElements(api, elements, { animate: false });
+  api.onEvent("editor:initialize", () => showElements(api, elements, { animate: false })); // at once when that is past
+}
+
 /** Whether saved view settings say where the canvas was left, so opening it must not move it. */
 export const hasSavedView = (view) => Number.isFinite(view?.scrollX) && Number.isFinite(view?.scrollY) && Boolean(view?.zoom);

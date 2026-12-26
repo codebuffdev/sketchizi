@@ -30,14 +30,15 @@ test("drawer shell is compact 260px glass with 12px radius and dark/light tokens
   assert.match(shell, /--sk-footer-border: rgba\(255, 255, 255, 0\.1\)/);
 });
 
-test("workspace renders Canvas, Pages, Cloud Files and Open File as a 2x2 tile grid with preserved hooks", () => {
+test("workspace renders Canvas across, with Cloud Files and Open File below it, with preserved hooks", () => {
   assert.match(template, /class="sketchizi-native-settings-title">Workspace/);
   assert.match(template, /class="sketchizi-drawer-tag">Sketchizi/);
-  for (const hook of ['data-sketchizi-canvas-mode="infinite"', 'data-sketchizi-canvas-mode="pages"', "data-sketchizi-open-dashboard", "data-sketchizi-open-file"]) {
+  for (const hook of ['data-sketchizi-canvas-mode="infinite"', "data-sketchizi-open-dashboard", "data-sketchizi-open-file"]) {
     assert.ok(template.includes(hook), `missing ${hook}`);
   }
-  for (const label of ["Canvas", "Pages", "Cloud Files", "Open File"]) assert.ok(template.includes(`>${label}</span>`), `missing ${label}`);
+  for (const label of ["Canvas", "Cloud Files", "Open File"]) assert.ok(template.includes(`>${label}</span>`), `missing ${label}`);
   assert.match(rule(menuCss, ".sketchizi-ws-tiles"), /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);[\s\S]*gap: 6px/);
+  assert.match(menuCss, /\.sketchizi-ws-tile:first-child \{ grid-column: 1 \/ -1; \}/);
   const tile = rule(menuCss, ".sketchizi-ws-tile");
   assert.match(tile, /padding: 8px 10px/);
   assert.match(tile, /border-radius: 8px !important/);

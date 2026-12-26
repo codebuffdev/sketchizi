@@ -22,11 +22,6 @@
   display: none !important;
 }
 
-/* Page resize and rename controls share the app root with this portal. */
-.app:has(.canvas-pages-mask) > .sk-icon-library-portal-host.mobile-resource-open {
-  z-index: 10050 !important;
-}
-
 @media (max-width: 760px) {
   .app > .sk-icon-library-portal-host.mobile-resource-open {
     /* The floating document title uses z-index 10040 and can cover the

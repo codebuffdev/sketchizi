@@ -15,19 +15,11 @@ import { DEVOPS_STUDIOS } from "../../features/devops/devopsStudio.js";
 import StudioGlyph from "../../features/devops/StudioGlyph.jsx";
 
 // Anything that counts as "the canvas" for dismissal purposes: the drawing
-// surface itself plus the in-canvas Pages header, page mask and navigator.
-const CANVAS_SURFACE_SELECTOR = [
-  ".desktop-canvas-region",
-  ".pages-book-workspace",
-  ".pages-book-ui",
-  ".pages-editorial-header",
-  ".canvas-pages-mask",
-  ".canvas-pages-navigation",
-].join(",");
+// surface itself.
+const CANVAS_SURFACE_SELECTOR = ".desktop-canvas-region";
 
 const NEW_CANVAS_OPTIONS = [
   { mode: "infinity", type: "canvas", title: "Infinity", subtitle: "Freeform whiteboard without edges" },
-  { mode: "pages", type: "pages", title: "Pages", subtitle: "Document in chapters" },
   { mode: "system-design", type: "system-design", title: "System Design", subtitle: "Architecture you can simulate" },
   { mode: "network", type: "network", title: "Network", subtitle: "Connect machines and test the routes" },
   { mode: "thinking", type: "thinking", title: "Thinking Board", subtitle: "Brainstorm and connect ideas" },
@@ -178,7 +170,7 @@ function TabSwitcherHud({ tabs, activeId }) {
           const active = tab.id === activeId;
           return (
             <div key={tab.id} id={`canvas-tab-switcher-${tab.id}`} role="option" aria-selected={active} className={`canvas-tab-switcher-item${active ? " is-active" : ""}`}>
-              {tab.isTodoTab ? <TodoGlyph /> : <WorkspaceModeIcon mode={tab.type === "page" ? "pages" : tab.type || "canvas"} className={`canvas-tab-icon canvas-tab-icon--${tab.type === "page" ? "pages" : tab.type || "canvas"}`} />}
+              {tab.isTodoTab ? <TodoGlyph /> : <WorkspaceModeIcon mode={tab.type || "canvas"} className={`canvas-tab-icon canvas-tab-icon--${tab.type || "canvas"}`} />}
               <span className="canvas-tab-switcher-name" title={tab.name}>{getTabDisplayName(tab.name)}</span>
               {pinned && <span className="canvas-tab-switcher-badge"><span aria-hidden="true">📌</span> Pinned</span>}
             </div>
@@ -591,9 +583,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
       if (!trigger) return;
       const rect = trigger.getBoundingClientRect();
       const menuWidth = overflowMenuRef.current?.offsetWidth || 220;
-      const pagesHeader = document.querySelector(".pages-book-workspace .pages-editorial-header");
-      const pagesHeaderBottom = pagesHeader?.getBoundingClientRect().bottom || 0;
-      const top = Math.max(rect.bottom + 5, pagesHeaderBottom + (pagesHeader ? 8 : 0));
+      const top = rect.bottom + 5;
       const left = Math.max(8, Math.min(rect.left, window.innerWidth - menuWidth - 8));
       setOverflowPosition({ top, left });
     };
@@ -614,7 +604,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
     <div
       className={`canvas-tab-item${activeId === tab.id ? " is-active" : ""}${pinned ? " is-pinned" : ""}${dragState?.id === tab.id ? " is-drag-source" : ""}${dragState && dragState.overId === tab.id && dragState.id !== tab.id ? " is-drop-target" : ""}`}
       key={tab.id}
-      data-tab-mode={tab.isTodoTab ? "todo" : tab.type === "page" ? "pages" : tab.type || "canvas"}
+      data-tab-mode={tab.isTodoTab ? "todo" : tab.type || "canvas"}
       title={activeId === tab.id ? tab.name : undefined}
       onMouseEnter={(event) => { if (activeId !== tab.id && !hoverContextRef.current.blocked && event.buttons === 0) hoverIntentRef.current?.enter(tab.id); }}
       onMouseLeave={() => hoverIntentRef.current?.leave()}
@@ -642,7 +632,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
         onDoubleClick={() => { if (!tab.isTodoTab) { setOverflowOpen(false); setActiveMenuOpen(false); onRename?.(tab.id); } }}
         disabled={disabled}
       >
-        {tab.isTodoTab ? <TodoGlyph /> : <WorkspaceModeIcon mode={tab.type === "page" ? "pages" : tab.type || "canvas"} className={`canvas-tab-icon canvas-tab-icon--${tab.type === "page" ? "pages" : tab.type || "canvas"}`} />}
+        {tab.isTodoTab ? <TodoGlyph /> : <WorkspaceModeIcon mode={tab.type || "canvas"} className={`canvas-tab-icon canvas-tab-icon--${tab.type || "canvas"}`} />}
         <span className="canvas-tab-name">{getTabDisplayName(tab.name)}</span>
         {tab.isTodoTab && tab.badgeCount > 0 && <span className="canvas-tab-count-badge" aria-label={`${tab.badgeCount} open tasks`}>{tab.badgeCount}</span>}
         {tab.syncMeta?.sourceType === "cloud" ? <TabSyncBadge meta={tab.syncMeta} /> : tab.isTodoTab ? null : activeId === tab.id ? <span className={`canvas-tab-status-dot ${activeStatusClass}`} role="status" aria-label={activeStatusLabel} title={activeStatusLabel} /> : tab.syncMeta && <span className={`canvas-tab-status-dot ${getTabStatusClass(tab.syncMeta)}`} role="status" aria-label={describeTabSync(tab.syncMeta)} title={describeTabSync(tab.syncMeta)} />}

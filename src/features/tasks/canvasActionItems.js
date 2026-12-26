@@ -51,7 +51,7 @@ export function extractCanvasActionItems(elements, { tabId = "", existing = [] }
   const seen = new Set();
   const items = [];
   const nodes = live
-    .filter((el) => !SKIP_TYPES.has(el.type) && !el.customData?.sketchiziPagePaper)
+    .filter((el) => !SKIP_TYPES.has(el.type))
     .sort((a, b) => (Math.round((a.y || 0) / 40) - Math.round((b.y || 0) / 40)) || ((a.x || 0) - (b.x || 0)));
   for (const el of nodes) {
     const label = nodeLabel(el, textByContainer);

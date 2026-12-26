@@ -86,7 +86,6 @@ html:root body .app .ai-ask-panel .ai-ask-header-actions .ai-ask-close {
 }
 
 /* ── body ────────────────────────────────────────────────────────────────────────────────── */
-html:root body .app .ai-ask-panel .ai-ask-scope-row { border-bottom-color: var(--aip-line); }
 html:root body .app .ai-ask-panel .ai-ask-empty-state h3 { font-size: 15px; letter-spacing: -0.01em; }
 html:root body .app .ai-ask-panel .ai-ask-empty-state > p { color: var(--aip-muted); }
 html:root body .app .ai-ask-panel .ai-ask-starters { gap: 8px; }

@@ -364,7 +364,7 @@ test("graph is a full-bleed pan/zoom canvas with a floating HUD and a reset pill
 
 test("Zen is unavailable on the Todo tab", () => {
   const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
-  assert.match(app, /!isWelcomeOrDashboardOpen && !isTodoTabActive && canvasPageContext\.mode !== "pages" && \(\s*<ZenHud/);
+  assert.match(app, /!isWelcomeOrDashboardOpen && !isTodoTabActive && \(\s*<ZenHud/);
   assert.equal((app.match(/isTodoTabActiveRef\.current\) setIsZenMode/g) || []).length, 3);
   assert.doesNotMatch(src("TaskManager.jsx"), /ZenOverlay|setZenOpen/);
 });

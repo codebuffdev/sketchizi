@@ -93,8 +93,7 @@ test("code boxes, Markdown boxes, titled rectangles and frames carry their conte
   assert.ok(context.elements.some((item) => item.containerElementId === "code"));
 });
 
-test("a Pages tab without a resolved page reads the whole notebook; empty tabs are valid; oversized content is refused", () => {
-  assert.equal(buildAiContext({ mode: "pages", scope: "page", page: null, elements: [{ id: "x", type: "text", text: "hi" }] }).elementCount, 1);
+test("empty tabs are valid; oversized content is refused", () => {
   for (const mode of ["markdown", "thinking", "network", "todo"]) assert.equal(buildAiContext({ mode }).elementCount, 0);
   assert.throws(() => buildAiContext({ mode: "markdown", markdown: "x".repeat(MAX_DIAGRAM_CONTEXT_CHARS + 1) }), /document is too large/);
 });
@@ -107,7 +106,7 @@ test("history stays inside the service's limit, keeping the newest messages", ()
 });
 
 test("every tab has its own wording and the panel reads the active tab", () => {
-  for (const mode of ["canvas", "pages", "system-design", "frames", "markdown", "thinking", "network", "todo"]) assert.equal(AI_SURFACES[mode].prompts.length, 4);
+  for (const mode of ["canvas", "system-design", "frames", "markdown", "thinking", "network", "todo"]) assert.equal(AI_SURFACES[mode].prompts.length, 4);
   assert.equal(aiSurface("unknown"), AI_SURFACES.canvas);
   const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
   assert.match(app, /<AiAskPanel .*mode=\{aiTabMode\} getTabContent=\{getAiTabContent\}/);

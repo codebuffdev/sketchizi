@@ -102,12 +102,9 @@ test("Canvas patterns menu contains only grid patterns, not appearance presets",
   assert.match(styles, /color-scheme: dark/);
 });
 
-test("Canvas Style popover shows selectable view cards, inline snap toggle and no footer info line", async () => {
+test("Canvas Style popover has an inline snap toggle and no footer info line", async () => {
   const header = await read("../src/components/app/DesktopAppHeader.jsx");
   const styles = await read("../src/styles/canvas-style-patterns.css");
-  assert.match(header, /Freeform boundless space/);
-  assert.match(header, /Fixed, named page frames/);
-  assert.match(header, /canvasMode === value/);
   assert.match(header, /Snap to grid/);
   assert.match(header, /Browse templates/);
   assert.doesNotMatch(header, /Grid displays a uniform pattern across the canvas/);

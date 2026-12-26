@@ -41,8 +41,7 @@ test("file kinds are read from the document, unknown until it is loaded", () => 
   const mode = (tabMode) => fileKind({ elements: [], extensions: { sketchiziWorkspace: { tabMode } } });
   assert.deepEqual([fileKind(null), fileKind({ elements: [] }), mode("markdown"), mode("thinking"), mode("frames"), mode("system-design"), mode("network"), mode("other")],
     ["", "canvas", "markdown", "thinking", "frames", "system-design", "network", "canvas"]);
-  assert.equal(fileKind({ elements: [{ type: "frame", customData: { sketchiziPage: true } }] }), "pages");
-  assert.equal(fileKind({ elements: [{ type: "frame", customData: { sketchiziPage: true }, isDeleted: true }] }), "canvas");
+  assert.equal(fileKind({ elements: [{ type: "frame", customData: { sketchiziPage: true } }] }), "canvas", "a file of the old Pages tab");
 });
 
 test("previews fit the card and are never enlarged more than twice", () => {
@@ -61,12 +60,12 @@ test("a thinking board preview covers its cards, whatever is stored", () => {
   assert.equal(preview.boxes[0].color, "#123456");
 });
 
-test("a Pages preview shows the first page that has something on it", () => {
-  const page = (id, pageOrder) => ({ id, type: "frame", customData: { sketchiziPage: true, pageOrder } });
+test("the preview of an old Pages file shows its pages side by side, without their paper", () => {
+  const page = (id, pageOrder) => ({ id, type: "frame", x: pageOrder * 9000, y: 0, width: 100, height: 100, customData: { sketchiziPage: true, pageOrder } });
   const paper = (id) => ({ id: `${id}-paper`, type: "rectangle", frameId: id, customData: { sketchiziPagePaper: id } });
-  const drawn = { id: "x", type: "ellipse", frameId: "two" };
+  const drawn = { id: "x", type: "ellipse", x: 18010, y: 5, width: 1, height: 1, frameId: "two" };
   const all = [page("two", 2), paper("two"), drawn, page("one", 1), paper("one")];
-  assert.deepEqual(previewElements(all).map(({ id, frameId }) => [id, frameId]), [["x", null]]);
+  assert.deepEqual(previewElements(all).map(({ id, x, y }) => [id, x, y]), [["two", 260, 0], ["x", 270, 5], ["one", 0, 0]]);
   assert.deepEqual(previewElements([page("one", 1), paper("one")]), []);
   assert.deepEqual(previewElements([drawn, null, { id: "gone", isDeleted: true }]), [drawn]);
   assert.deepEqual(previewElements(null), []);

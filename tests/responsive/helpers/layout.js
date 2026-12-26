@@ -74,7 +74,7 @@ export async function inspectLayout(page, opts) {
   return runDetector(page, "layout", opts);
 }
 
-export const DIALOG_SELECTOR = "[role=dialog], [aria-modal='true'], .sketchizi-export-modal, .design-dialog, .pages-delete-confirm-dialog, .sketchizi-command-palette";
+export const DIALOG_SELECTOR = "[role=dialog], [aria-modal='true'], .sketchizi-export-modal, .design-dialog, .sketchizi-command-palette";
 
 export const PANEL_DEFS = [
   { name: "library-panel", selector: ".library-panel" },

@@ -182,7 +182,7 @@
 /* ---- Canvas grid: one flat grid, Infinity (a blank start) first ---- */
 .startup-canvas-groups { display: block; }
 .startup-canvas-options { display: grid; gap: 14px; }
-.app .startup-canvas-chooser .startup-canvas-options-canvases { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.app .startup-canvas-chooser .startup-canvas-options-canvases { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 /* Eight cards fill 4 x 2; in three columns the first takes two places, so that no row is short. */
 
 /* ---- Canvas cards: a blueprint plate on top, name and one line below ---- */
@@ -220,7 +220,6 @@
 
 .startup-canvas-option { --accent: 148 163 184; } /* neutral until a canvas sets its own */
 .startup-canvas-option-infinity { --accent: 139 92 246; }
-.startup-canvas-option-pages { --accent: 14 165 233; }
 .startup-canvas-option-todo { --accent: 245 158 11; }
 .startup-canvas-option-system { --accent: 16 185 129; }
 .startup-canvas-option-network { --accent: 59 130 246; }
@@ -230,7 +229,6 @@
 .startup-canvas-option-system-design:hover, .startup-canvas-option-system-design:focus-visible { border-color: #059669; }
 /* Light surfaces need deeper tones of the same hues to keep the plate readable. */
 .app.theme-light .startup-canvas-option-infinity, .app[data-theme="light"] .startup-canvas-option-infinity { --accent: 109 40 217; }
-.app.theme-light .startup-canvas-option-pages, .app[data-theme="light"] .startup-canvas-option-pages { --accent: 2 132 199; }
 .app.theme-light .startup-canvas-option-todo, .app[data-theme="light"] .startup-canvas-option-todo { --accent: 180 83 9; }
 .app.theme-light .startup-canvas-option-system, .app[data-theme="light"] .startup-canvas-option-system { --accent: 5 150 105; }
 .app.theme-light .startup-canvas-option-network, .app[data-theme="light"] .startup-canvas-option-network { --accent: 29 78 216; }
@@ -337,8 +335,6 @@
 /* ---- Responsive ---- */
 @media (max-width: 1179px) {
   .startup-canvas-layout { grid-template-columns: 264px minmax(0, 1fr); }
-  .app .startup-canvas-chooser .startup-canvas-options-canvases { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .app .startup-canvas-chooser .startup-canvas-groups:not(.is-filtered) .startup-canvas-option-infinity { grid-column: span 2; }
 }
 /* Below 1024px the rail stacks under the canvases and the whole card scrolls as one. */
 @media (max-width: 1023px) {
@@ -351,7 +347,6 @@
   .startup-canvas-devbar { padding: 12px 24px 18px; }
   .app .startup-canvas-chooser .startup-canvas-topbar { padding: 12px 24px; }
   .app .startup-canvas-chooser :is(.startup-canvas-options-canvases, .startup-canvas-options-files) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .app .startup-canvas-chooser .startup-canvas-groups:not(.is-filtered) .startup-canvas-option-infinity { grid-column: auto; }
 }
 @media (max-width: 720px) {
   .app .startup-canvas-chooser .startup-canvas-topbar { flex-wrap: wrap; gap: 12px; }

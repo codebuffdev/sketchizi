@@ -8,7 +8,7 @@ export const TITLE_INSET = 6;
 export const TITLE_MAX_WIDTH = 260;
 
 export function isTitleableRectangle(element) {
-  return element?.type === "rectangle" && !element.isDeleted && !element.customData?.sketchiziPagePaper;
+  return element?.type === "rectangle" && !element.isDeleted;
 }
 
 export function getTitle(element) {

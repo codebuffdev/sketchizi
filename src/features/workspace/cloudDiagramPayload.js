@@ -1,3 +1,5 @@
+import { documentWithoutPages } from "./pagesToFrames.js";
+
 const DIAGRAM_RECORD_KEYS = ["id", "name", "title", "filename", "document", "content", "documentJson", "document_json"];
 
 // A diagram record (or the document itself) must never be unwrapped further:
@@ -38,7 +40,7 @@ export function normalizeCloudDiagramResponse(payload, diagramId, { fallbackName
   const diagram = unwrapDiagram(payload);
   const rawDocument = diagram?.document ?? diagram?.content ?? diagram?.documentJson
     ?? diagram?.document_json ?? diagram?.data;
-  const document = parseDocument(rawDocument);
+  const document = documentWithoutPages(parseDocument(rawDocument));
   if (!document || !Array.isArray(document.elements)) {
     throw new Error("The selected cloud file did not return a valid Sketchizi document. Please retry opening it.");
   }

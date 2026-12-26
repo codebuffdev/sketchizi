@@ -11,10 +11,10 @@ test("file management menu keeps workspace actions compact and focused on files"
   assert.match(menu, /class="sketchizi-native-settings-title">Workspace/);
   assert.doesNotMatch(menuTemplate, /aria-label="Current folder"/);
   assert.doesNotMatch(menuTemplate, /Recent folders|data-recent-folder-list|data-clear-recent-folders/);
-  // Workspace actions are a compact tile group (Canvas, Pages, Cloud Files, Open File).
+  // Workspace actions are a compact tile group (Canvas, Cloud Files, Open File).
   assert.match(menuTemplate, /class="sketchizi-ws-tiles" role="group" aria-label="Workspace actions"/);
   assert.match(menuTemplate, /data-sketchizi-canvas-mode="infinite"/);
-  assert.match(menuTemplate, /data-sketchizi-canvas-mode="pages"/);
+  assert.doesNotMatch(menuTemplate, /data-sketchizi-canvas-mode="pages"/);
   assert.match(menuTemplate, /class="sketchizi-file-menu-group sketchizi-file-menu-recents" aria-label="Recent items"/);
   assert.match(menuTemplate, /aria-controls="sketchizi-recent-files-panel"/);
 });

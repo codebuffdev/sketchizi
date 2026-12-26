@@ -363,8 +363,8 @@ test("zoom pill has no fit button (Shift+1 still fits)", () => {
 test("the Focus (Zen) pill is available on Thinking Board tabs, without the Map / Todo pills", () => {
   const app = read("src/App.jsx");
   // ZenHud must not be gated off for Thinking tabs
-  assert.match(app, /!isWelcomeOrDashboardOpen && !isTodoTabActive && canvasPageContext\.mode !== "pages" && \(\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?<ZenHud/);
-  assert.doesNotMatch(app, /!isTodoTabActive && !isThinkingTabActive && canvasPageContext\.mode !== "pages" && \(\s*<ZenHud/);
+  assert.match(app, /!isWelcomeOrDashboardOpen && !isTodoTabActive && \(\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?<ZenHud/);
+  assert.doesNotMatch(app, /!isTodoTabActive && !isThinkingTabActive && \(\s*<ZenHud/);
   // the board has no Excalidraw viewport, so no Map or Todo pill there
   assert.match(app, /onOpenTodo=\{isThinkingTabActive(?: \|\| isMarkdownTabActive)?(?: \|\| isNetworkTabActive)? \? null : openTodoTab\}/);
   assert.match(app, /mapProps=\{isThinkingTabActive(?: \|\| isMarkdownTabActive)?(?: \|\| isNetworkTabActive)? \? null : \{/);

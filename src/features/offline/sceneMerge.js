@@ -22,6 +22,7 @@
  *                                        (Excalidraw's own reconcile rule); counted as contested
  */
 import { CLOUD_TAB_MODE_KEY } from "../workspace/cloudTabMode.js";
+import { documentWithoutPages } from "../workspace/pagesToFrames.js";
 import { contentSignatures, mergeOwnContent, sameContent } from "./contentMerge.js";
 
 const signature = (element) => `${element?.version ?? 0}:${element?.versionNonce ?? 0}`;
@@ -140,7 +141,8 @@ export function mergeFiles({ elements, localFiles = {}, remoteFiles = {} }) {
  * @returns {{ document: object, stats: object, contestedIds: string[] }}
  */
 export function mergeScenes({ local, remote, baseSigs = null }) {
-  const localDoc = local || {};
+  // The remote copy was read without pages; an edit that waited offline can still hold them.
+  const localDoc = documentWithoutPages(local) || {};
   const remoteDoc = remote || {};
   const { elements, stats, contestedIds } = mergeElements({ local: localDoc.elements, remote: remoteDoc.elements, baseSigs });
   const files = mergeFiles({ elements, localFiles: localDoc.files, remoteFiles: remoteDoc.files });

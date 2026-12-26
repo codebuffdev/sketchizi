@@ -1,4 +1,5 @@
 import { DEFAULT_FONT_FAMILY_ID, newTextFontFamilyId } from "./features/canvas/fontFamilyDefaults.js";
+import { documentWithoutPages } from "./features/workspace/pagesToFrames.js";
 import { requestFileName } from "./features/files/fileNameDialogService.js";
 
 // File/folder based Open & Save for Sketchizi drawings.
@@ -166,7 +167,7 @@ export function parseDrawing(text) {
   if (appState.currentItemFontFamily === undefined) delete appState.currentItemFontFamily;
   if (appState.gridSize === undefined) delete appState.gridSize;
   if (appState.gridStep === undefined) delete appState.gridStep;
-  return { format, metadata, extensions, elements, appState, files };
+  return documentWithoutPages({ format, metadata, extensions, elements, appState, files });
 }
 
 // ---- errors ---------------------------------------------------------------

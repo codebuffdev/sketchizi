@@ -6,13 +6,14 @@ const appSource = await readFile(new URL("../src/App.jsx", import.meta.url), "ut
 const chooserCss = await readFile(new URL("../src/styles/startup-canvas-chooser.css", import.meta.url), "utf8");
 
 test("Start with chooser exposes all primary workspace options", () => {
-  for (const label of ["Infinity", "Pages", "Todo", "System Design", "Thinking Board", "Markdown"]) {
+  for (const label of ["Infinity", "Todo", "System Design", "Thinking Board", "Markdown"]) {
     assert.match(appSource, new RegExp(`label: "${label}"`), `missing ${label} option`);
   }
   assert.match(appSource, /mode: "system-design"/);
   assert.match(appSource, /onClick=\{\(\) => chooseStartupCanvas\(choice\.mode\)\}/);
   assert.match(appSource, /Architect systems, simulate load & export stacks\./);
   assert.doesNotMatch(appSource, /mode: "storyboards"/); // any canvas has slides
+  assert.doesNotMatch(appSource, /mode: "pages"/); // frames took its place
   assert.match(appSource, /mode: "thinking"/);
   assert.match(appSource, /Brainstorm, connect and sort out ideas\./);
 });
@@ -26,7 +27,6 @@ test("System Design startup choice closes the chooser and opens the active works
   assert.match(choiceHandler, /setStartupChooserOpen\(false\)/);
   assert.match(choiceHandler, /if \(mode === "system-design"\)\s*\{\s*systemDesign\.open\(\);\s*return;/);
   assert.match(choiceHandler, /if \(mode === "todo"\)\s*\{\s*openTodoTab\(\);/);
-  assert.match(choiceHandler, /sketchizi:choose-canvas-mode/);
 });
 
 test("six-card chooser is a balanced 3x2 grid, responsive, without changing file-open layout", () => {
@@ -47,7 +47,7 @@ test("Thinking Board startup choice opens its own thinking tab and no blank canv
   const handler = appSource.slice(start, appSource.indexOf("// \"Open Local File\"", start));
   const branch = handler.indexOf('mode === "thinking"');
   assert.notEqual(branch, -1);
-  assert.ok(branch < handler.indexOf("createCanvasTab({ type: mode ==="), "thinking branches before the blank-canvas fallback");
+  assert.ok(branch < handler.indexOf("createCanvasTab();"), "thinking branches before the blank-canvas fallback");
   assert.match(handler, /mode === "thinking"\) \{\s*setStartupChooserOpen\(false\);\s*createCanvasTab\(\{ type: "thinking" \}\);\s*return;/);
   assert.match(chooserCss, /\.startup-canvas-option-thinking \{ --accent: 45 212 191; \}/);
 });

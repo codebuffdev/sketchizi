@@ -1,3 +1,4 @@
+import { hasSavedView, showOpenedDrawing } from "../canvas/showElements.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { forgetCloudLink } from "../workspace/cloudLink.js";
 import { CaptureUpdateAction, restoreElements } from "@excalidraw/excalidraw";
@@ -186,6 +187,7 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
     // builds its image cache from the elements present in the scene.
     const files = Object.values(drawing.files);
     if (files.length) api.addFiles?.(files);
+    if (!hasSavedView(drawing.appState)) showOpenedDrawing(api, elements); // else it could lie off screen
     lastSelectionSignature.current = "";
     const record = { elements, files: drawing.files, appState: drawing.appState };
     setSavedSketch(record);

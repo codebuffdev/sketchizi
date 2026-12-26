@@ -13,19 +13,10 @@ const styles = readFileSync(resolve(here, "../../styles/responsive-menu.css"), "
 test("Canvas action appends and activates a fresh canvas tab", () => {
   assert.match(menu, /data-sketchizi-canvas-mode/);
   assert.match(menu, /sketchizi:workspace-create-tab/);
-  assert.match(app, /createWorkspaceTab[\s\S]*?createCanvasTab\(\{ \.\.\.\(nextName \? \{ name: nextName \} : \{\}\), type: mode === "pages" \? "pages" : "canvas" \}\)/);
+  assert.match(app, /createWorkspaceTab[\s\S]*?createCanvasTab\(\);/);
   assert.match(tabs, /const nextTabs = \[\.\.\.currentTabs, nextTab\]/);
   assert.match(tabs, /persistCanvasTabs\(nextTabs\);[\s\S]*?switchCanvasTab\(id\)/);
   assert.match(tabs, /elements: \[\], appState:/);
-});
-
-test("Pages action seeds a typed Pages tab before switching the active tab", () => {
-  assert.match(menu, /sketchizi:workspace-create-tab/);
-  assert.match(app, /createCanvasTab\(\{ \.\.\.\(nextName \? \{ name: nextName \} : \{\}\), type: mode === "pages" \? "pages" : "canvas" \}\)/);
-  assert.match(tabs, /const isPagesTab = requestedType === "pages"/);
-  assert.match(tabs, /type: isPagesTab \? "pages" : requestedType/);
-  assert.match(tabs, /createDefaultPagesSnapshot\(apiRef\.current\)/);
-  assert.doesNotMatch(app, /requestAnimationFrame\(\(\) => \{[\s\S]*?choose-canvas-mode.*?pages/);
 });
 
 test("Cloud Files keeps the existing Saved Files navigation flow", () => {

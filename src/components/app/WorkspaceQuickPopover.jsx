@@ -413,7 +413,7 @@ export default function WorkspaceQuickPopover({
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M7 18H6a4 4 0 1 1 .8-7.9A6 6 0 0 1 18.5 9 4.5 4.5 0 0 1 18 18h-1" /></svg>
           </span>
           <strong>Sign in to access Saved Files</strong>
-          <p>Your drawings and pages, on every device.</p>
+          <p>Your drawings and documents, on every device.</p>
           <button type="button" className="workspace-popover-primary workspace-popover-auth-primary" onClick={signIn}>Sign in</button>
           {onOpenLocalDrafts && <button type="button" className="workspace-popover-link" onClick={() => { onClose?.(); onOpenLocalDrafts(); }}>Open Local Drafts</button>}
         </div>

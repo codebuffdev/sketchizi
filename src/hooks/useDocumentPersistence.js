@@ -1,4 +1,4 @@
-import { hasSavedView, showElements } from "../features/canvas/showElements.js";
+import { hasSavedView, showOpenedDrawing } from "../features/canvas/showElements.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushOpenEditors } from "./useFlushOnLeave.js";
 import { useSketchPersistence } from "../features/persistence/useSketchPersistence";
@@ -18,7 +18,6 @@ import { cacheSceneFiles, createCloudDocument, sanitizeCloudAppState } from "../
 import { SYSTEM_DESIGN_TAB_MODE, resolveCloudTabMode, tabPatchForMode, withTabModeExtension } from "../features/workspace/cloudTabMode.js";
 import { DEFAULT_SYSTEM_DESIGN_TAB_STATE } from "../features/system-design/systemDesignTabState.js";
 import { saveCanvasTabs } from "../persistence.js";
-import { getPages } from "../features/pages/pageModel.js";
 import { hasCloudSceneChange, allowsEmptyCloudSave, isActiveCloudSession, resolveCloudLoadTarget } from "../features/workspace/cloudSavePolicy.js";
 import { chapterActivityStore } from "../features/canvas/chapterActivity.js";
 import { normalizeCloudDiagramResponse } from "../features/workspace/cloudDiagramPayload.js";
@@ -227,24 +226,9 @@ export function useDocumentPersistence({
     const activeApi = apiRef.current;
     const sceneElements = activeApi?.getSceneElementsIncludingDeleted?.() || activeApi?.getSceneElements?.() || [];
     const sceneAppState = activeApi?.getAppState?.() || {};
-    const chapterFrames = getPages(sceneElements);
-    const chapters = chapterFrames.map((frame, index) => ({
-      id: frame.id,
-      num: frame.customData?.pageOrder ?? index + 1,
-      title: frame.customData?.chapterTitle || frame.name || `Chapter ${index + 1}`,
-      tagline: frame.customData?.tagline || "",
-      badge: frame.customData?.badge || "RULE OF THUMB",
-      keyNote: frame.customData?.keyNote || "",
-      completed: Boolean(frame.customData?.completed),
-      paperTexture: frame.customData?.paperTexture || "Dots",
-      elements: sceneElements.filter(element => element.id === frame.id || element.frameId === frame.id || element.customData?.sketchiziPagePaper === frame.id),
-      appState: frame.customData?.chapterAppState || { zoom: sceneAppState.zoom, scrollX: sceneAppState.scrollX, scrollY: sceneAppState.scrollY },
-    }));
-    const activeChapterId = chapterFrames.find(frame => frame.customData?.activeChapterId)?.customData?.activeChapterId || null;
     const activeSnapshot = {
       elements: sceneElements,
       appState: sceneAppState, files: activeApi?.getFiles?.() || {},
-      chapters, activeChapterId,
       systemDesign: activeApi?.systemDesignWorkspace?.getTabState?.(activeCanvasIdRef.current),
       metadata: documentMetadataRef.current?.metadata || {}, extensions: documentMetadataRef.current?.extensions || {},
       format: documentMetadataRef.current?.format || "excalidraw", file: fileManagerBridgeRef.current.currentFileRef.current || null,
@@ -783,8 +767,8 @@ export function useDocumentPersistence({
       setSavedSketch({ elements, appState: document.appState || {}, files: document.files || {}, metadata: document.metadata || {}, extensions: document.extensions || {}, format });
       applied = true;
       updateTargetTab((tab) => ({ ...tab, ...tabModePatch, name: loadedCloudName, snapshot: { ...loadedSnapshot, cloudSession: { ...cloudSessionRef.current } }, dirty: false })).then(forgetCloudLink);
-      // Same as for a tab: a saved view is kept, and Pages holds its own.
-      if (tabModePatch.type !== "pages" && !hasSavedView(sanitizeCloudAppState(document.appState || {}))) showElements(api, elements, { animate: false });
+      // Same as for a tab: a saved view is kept.
+      if (!hasSavedView(sanitizeCloudAppState(document.appState || {}))) showOpenedDrawing(api, elements);
 
       // Excalidraw can emit onChange callbacks after updateScene returns.
       // Keep the restoration guard active through the next paint so those

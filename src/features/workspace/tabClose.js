@@ -35,17 +35,8 @@ export function hasMountableCanvas({ tabs = [], activeCanvasId = "" } = {}) {
 
 const DEFAULT_UNTITLED_NAMES = /^(?:untitled(?: page| canvas| drawing| board)?|page [0-9]+|canvas [0-9]+|storyboard [0-9]+|markdown(?: [0-9]+)?|thinking board(?: [0-9]+)?|network(?: [0-9]+)?)$/i;
 
-const PAGE_CONTENT_FIELDS = ["tagline", "subtitle", "summary", "focus", "focusText", "focus_text", "keyNote", "description"];
-
-function hasPageEditorialContent(value) {
-  if (!value || typeof value !== "object") return false;
-  return PAGE_CONTENT_FIELDS.some((field) => String(value[field] ?? "").trim().length > 0);
-}
-
 /**
- * A pristine tab has no authored scene content, editorial page metadata, or
- * dirty state. Pages mode's generated frame and paper are layout scaffolding,
- * not user content, and must not force the close-draft confirmation.
+ * A pristine tab has nothing drawn on it, no name of its own and no dirty state.
  */
 export function isPristineCanvas({ tab, snapshot, elements, dirty = false } = {}) {
   const source = snapshot || tab?.snapshot || {};
@@ -56,28 +47,10 @@ export function isPristineCanvas({ tab, snapshot, elements, dirty = false } = {}
   if (hasOwnContent(tab)) return false;
 
   const live = scene.filter((element) => element && !element.isDeleted);
-  const authored = live.filter((element) => {
-    const data = element.customData || {};
-    const isPageFrame = element.type === "frame" && data.sketchiziPage === true;
-    const isPagePaper = Boolean(data.sketchiziPagePaper);
-    return !isPageFrame && !isPagePaper;
-  });
-  if (authored.length) return false;
+  if (live.length) return false;
 
   const tabName = String(tab?.name || "").trim();
   if (tabName && !DEFAULT_UNTITLED_NAMES.test(tabName)) return false;
 
-  const pageFrames = live.filter((element) => element.type === "frame" && element.customData?.sketchiziPage === true);
-  if (pageFrames.some((frame) => {
-    const title = String(frame.customData?.chapterTitle || frame.name || "").trim();
-    return (title && !DEFAULT_UNTITLED_NAMES.test(title)) || hasPageEditorialContent(frame.customData);
-  })) return false;
-
-  const chapters = Array.isArray(source.chapters) ? source.chapters : [];
-  if (chapters.some((chapter) => {
-    const title = String(chapter?.title || "").trim();
-    return (title && !DEFAULT_UNTITLED_NAMES.test(title)) || hasPageEditorialContent(chapter);
-  })) return false;
-
-  return !hasPageEditorialContent(tab) && !hasPageEditorialContent(source);
+  return true;
 }

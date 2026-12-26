@@ -949,13 +949,14 @@ html[data-sketchizi-theme="dark"] .dropdown-menu:has([data-sketchizi-custom-menu
    Tokens (--sk-*) and the drawer shell are defined in header-redesign.css.
    ========================================================================== */
 
-/* 2x2 tactile quick-action tiles */
+/* Tactile quick-action tiles: Canvas across, the two that open files below it */
 html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-ws-tiles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
   padding: 0 12px;
 }
+html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-ws-tile:first-child { grid-column: 1 / -1; }
 html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-ws-tile {
   appearance: none;
   display: flex;

@@ -5,14 +5,14 @@ import { normalizeStoredTabs, pickStartupTab, planCloudRefresh } from "../src/fe
 const el = (id, version = 1) => ({ id, type: "rectangle", version, versionNonce: version });
 const cloudTab = (id, diagramId, extra = {}) => ({ id, name: id, snapshot: { cloudSession: { active: true, diagramId } }, ...extra });
 
-test("saved tabs keep their type, and a legacy tab with chapters becomes a Pages tab", () => {
+test("saved tabs keep their type, and a tab that held pages opens as a canvas", () => {
   const tabs = normalizeStoredTabs([
     { id: "a", name: "A", type: "markdown", chapters: [{ id: "c" }] },
     { id: "b", name: "B", snapshot: { chapters: [{ id: "c" }] } },
     { id: "c", name: "C", type: "page" },
     { id: "d", name: "D" },
   ]);
-  assert.deepEqual(tabs.map((tab) => tab.type), ["markdown", "pages", "pages", undefined]);
+  assert.deepEqual(tabs.map((tab) => tab.type), ["markdown", "canvas", "canvas", undefined]);
 });
 
 test("the page opens on the diagram in the address, else on the tab that was active", () => {

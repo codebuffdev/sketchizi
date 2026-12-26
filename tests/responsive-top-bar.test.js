@@ -46,10 +46,6 @@ test("the account / AI rail exists at every width", () => {
   }
 });
 
-test("Pages chapter controls are only hidden behind an open AI panel", () => {
-  assert.match(read("../src/styles/ai-ask.css"), /\.app\.ai-ask-open:has\(\.canvas-pages-mask\) \.canvas-pages-navigation \{ visibility: hidden/);
-});
-
 test("the menu is drawn above canvas overlays while it is open", () => {
   assert.match(read("../src/styles/hamburger-always-available.css"), /\.app\.native-menu-open \.excalidraw \.layer-ui__wrapper \{ z-index: 10055; \}/);
 });

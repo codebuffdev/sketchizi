@@ -58,7 +58,7 @@ test("the Dashboard can create every kind of file a tab can be", async () => {
   const { FILE_KIND_LABELS, NEW_FILE_LABELS } = await import("../src/features/workspace/filePreview.js");
   assert.deepEqual(kinds, Object.keys(NEW_FILE_LABELS));
   assert.equal(FILE_KIND_LABELS.frames, "Storyboard", "the old ones keep their name");
-  assert.match(source, /"canvas", "pages", SYSTEM_DESIGN_TAB_MODE, NETWORK_TAB_MODE, THINKING_TAB_MODE, MARKDOWN_TAB_MODE/);
+  assert.match(source, /"canvas", SYSTEM_DESIGN_TAB_MODE, NETWORK_TAB_MODE, THINKING_TAB_MODE, MARKDOWN_TAB_MODE/);
 });
 
 test("the marker survives a JSON round trip and restores the tab mode on load", () => {
@@ -71,7 +71,6 @@ test("the marker survives a JSON round trip and restores the tab mode on load", 
 
 test("boards saved before the marker existed are recognised by their frameOrder frames", () => {
   assert.equal(resolveCloudTabMode({ elements, extensions: {} }), "frames");
-  assert.equal(resolveCloudTabMode({ elements: [frame("p", 1, { customData: { sketchiziPage: true, frameOrder: 1 } })] }), "");
   assert.equal(resolveCloudTabMode({ elements: [frame("g", 1, { isDeleted: true })] }), "");
   assert.equal(resolveCloudTabMode({ elements: [rect("r", null)] }), "");
   assert.deepEqual(tabPatchForMode(""), {});

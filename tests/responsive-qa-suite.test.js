@@ -41,12 +41,12 @@ test("smoke profile is the 4 representative viewports; full profile adds 10 boun
 test("required breakpoint edges are backed by real CSS in src/", async () => {
   const { discover } = await imp("scripts", "discover-breakpoints.mjs");
   const px = new Set(discover().map((e) => e.px));
-  for (const needed of [520, 521, 760, 761, 767, 1100]) assert.ok(px.has(needed), `no @media rule at ${needed}px found in src CSS`);
+  for (const needed of [520, 521, 760, 761, 767.98, 1100]) assert.ok(px.has(needed), `no @media rule at ${needed}px found in src CSS`);
   assert.ok(px.has(1023.98) || px.has(1024), "no ~1024px edge found in src CSS");
 });
 
-test("every feature suite A-O exists, plus the breakpoint suite", () => {
-  const expected = ["global-shell", "infinite-canvas", "tool-dock", "contextual-dock", "canvas-tabs", "icon-library", "properties-panel", "minimap", "ai-ask", "architecture-validation", "pages-workspace", "design-studio", "studios", "collaboration", "export-dialogs", "breakpoint-boundaries"];
+test("every feature suite exists, plus the breakpoint suite", () => {
+  const expected = ["global-shell", "infinite-canvas", "tool-dock", "contextual-dock", "canvas-tabs", "icon-library", "properties-panel", "minimap", "ai-ask", "architecture-validation", "design-studio", "studios", "collaboration", "export-dialogs", "breakpoint-boundaries"];
   for (const name of expected) {
     const file = R("suites", `${name}.spec.js`);
     assert.ok(fs.existsSync(file), `${name}.spec.js missing`);
@@ -61,7 +61,7 @@ test("suite selectors reference classes/labels that exist in the app source", ()
   const walk = (dir) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const f = path.join(dir, e.name); if (e.isDirectory()) walk(f); else if (/\.(jsx|js|css)$/.test(e.name)) sources.push(fs.readFileSync(f, "utf8")); } };
   walk(path.join(root, "src"));
   const all = sources.join("\n");
-  for (const cls of ["sketchizi-tool-sidebar", "sketchizi-tool-options-dock", "canvas-tabs-bar", "canvas-tabs-overflow-menu", "library-panel", "properties-panel", "ai-ask-panel", "ai-ask-composer", "pages-book-workspace", "design-studio-screen", "sketchizi-export-modal", "startup-canvas-chooser", "k8s-studio", "docker-studio", "collaboration-chat-panel"]) {
+  for (const cls of ["sketchizi-tool-sidebar", "sketchizi-tool-options-dock", "canvas-tabs-bar", "canvas-tabs-overflow-menu", "library-panel", "properties-panel", "ai-ask-panel", "ai-ask-composer", "design-studio-screen", "sketchizi-export-modal", "startup-canvas-chooser", "k8s-studio", "docker-studio", "collaboration-chat-panel"]) {
     assert.ok(all.includes(cls), `selector class "${cls}" no longer exists in src/ - update tests/responsive/config/selectors.js`);
   }
   for (const label of ["Open Icon Library", "Toggle Minimap", "Start Collaboration", "Open Kubernetes Studio", "Open Docker Compose Studio", "Browse Design Templates"]) {

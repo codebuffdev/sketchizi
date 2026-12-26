@@ -14,25 +14,13 @@ test("pristine empty infinite canvases close without draft confirmation", () => 
   assert.equal(isPristineCanvas({ tab: { name: "Untitled drawing", dirty: false }, elements: [{ id: "deleted", isDeleted: true }] }), true);
 });
 
-test("generated Pages frame and paper do not count as authored content", () => {
-  const elements = [
-    { id: "page-1-paper", type: "rectangle", customData: { sketchiziPagePaper: "page-1" } },
-    { id: "page-1", type: "frame", name: "Untitled Page", customData: { sketchiziPage: true, chapterTitle: "Untitled Page", tagline: "" } },
-  ];
-  const snapshot = { elements, chapters: [{ title: "Untitled Page", subtitle: "", tagline: "", keyNote: "" }] };
-  assert.equal(isPristineCanvas({ tab: { name: "Page 1", dirty: false }, snapshot, elements }), true);
-});
-
-test("authored elements, renamed pages, editorial text, and dirty state are not pristine", () => {
-  const scaffold = [
-    { id: "paper", type: "rectangle", customData: { sketchiziPagePaper: "page" } },
-    { id: "page", type: "frame", name: "Untitled Page", customData: { sketchiziPage: true, chapterTitle: "Untitled Page" } },
-  ];
+test("drawn elements, a name of its own and dirty state are not pristine", () => {
   const tab = { name: "Page 1", dirty: false };
-  assert.equal(isPristineCanvas({ tab, elements: [...scaffold, { id: "shape", type: "rectangle" }] }), false);
-  assert.equal(isPristineCanvas({ tab, elements: scaffold.map((element) => element.id === "page" ? { ...element, customData: { ...element.customData, chapterTitle: "Architecture" } } : element) }), false);
-  assert.equal(isPristineCanvas({ tab, snapshot: { elements: scaffold, chapters: [{ title: "Untitled Page", focusText: "Scale deliberately" }] }, elements: scaffold }), false);
-  assert.equal(isPristineCanvas({ tab, elements: scaffold, dirty: true }), false);
+  assert.equal(isPristineCanvas({ tab, elements: [{ id: "shape", type: "rectangle" }] }), false);
+  assert.equal(isPristineCanvas({ tab, elements: [{ id: "frame", type: "frame" }] }), false);
+  assert.equal(isPristineCanvas({ tab: { name: "Architecture" }, elements: [] }), false);
+  assert.equal(isPristineCanvas({ tab, elements: [], dirty: true }), false);
+  assert.equal(isPristineCanvas({ tab, elements: [] }), true);
 });
 
 test("close modal is portaled to the document body above workspace stacking contexts", () => {
@@ -48,8 +36,8 @@ test("closing the only tab returns to the welcome screen with no active tab", ()
   assert.equal(result.nextActiveId, "");
 });
 
-test("closing the only tab works for any canvas kind (infinity or pages)", () => {
-  for (const kind of ["infinite", "pages"]) {
+test("closing the only tab works for any canvas kind (infinity or system design)", () => {
+  for (const kind of ["infinite", "system-design"]) {
     const tabs = [{ id: `${kind}-1`, name: kind, canvasMode: kind }];
     assert.equal(resolveTabClose({ tabs, closingId: `${kind}-1`, activeId: `${kind}-1` }).returnToWelcome, true);
   }
@@ -105,7 +93,7 @@ test("welcome chooser shows even when a cloud deep link is in the URL and the AP
   assert.match(app, /startupChooserOpen && sketchReady && \(apiReady \|\| noOpenCanvas\) && \(!cloudDiagramId \|\| noOpenCanvas\)/);
   assert.match(app, /chooseStartupCanvas = useCallback\(\(mode\) => \{[\s\S]*canvasTabsRef\.current\.length === 0\) createCanvasTab\(/, "reopening from welcome creates the tab");
   assert.match(app, /mode: "infinite"/);
-  assert.match(app, /mode: "pages"/);
+  assert.doesNotMatch(app, /mode: "pages"/);
   assert.match(app, /chooseStartupCanvas\(choice\.mode\)/);
 });
 

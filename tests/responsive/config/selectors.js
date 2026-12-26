@@ -3,7 +3,7 @@
  *  PrimaryDock.jsx, ToolOptionsDock.jsx, ContextualFormattingToolbar.jsx,
  *  CanvasTabs.jsx, MapDock.jsx, CanvasMapRadar.jsx, CanvasZoomControl.jsx,
  *  IconLibraryPanel.jsx, PropertiesPanel.jsx, AiAskPanel.jsx,
- *  ArchitectureValidationPanel.jsx, pages/*, design/ui/*, Collaboration*.jsx,
+ *  ArchitectureValidationPanel.jsx, design/ui/*, Collaboration*.jsx,
  *  ExportStudioModal.jsx.
  * Values are CSS selector lists (comma separated = any of).
  */
@@ -71,18 +71,6 @@ export const SEL = {
 
   validationPanel: ".architecture-validation-panel",
   validationClose: "button[aria-label='Close architecture validation']",
-
-  pagesWorkspace: ".pages-book-workspace",
-  pagesSurface: ".canvas-pages-page-surface",
-  pagesChapterTrigger: ".canvas-pages-chapter-trigger",
-  pagesChapterPopover: ".canvas-pages-chapter-popover",
-  pagesAddChapter: "button[aria-label='Add Chapter'], .canvas-pages-add, .canvas-pages-chapter-new",
-  pagesChapterRemove: ".canvas-pages-chapter-remove, .canvas-pages-delete",
-  pagesDeleteConfirm: ".pages-delete-confirm-dialog",
-  pagesDeleteSubmit: ".pages-delete-confirm-submit",
-  pagesNext: "button[aria-label='Next chapter']",
-  pagesPrev: "button[aria-label='Previous chapter']",
-  pagesTitle: "[aria-label='Chapter title'], .pages-book-title-input",
 
   designScreen: ".design-studio-screen",
   designSearch: "input[aria-label='Search templates']",

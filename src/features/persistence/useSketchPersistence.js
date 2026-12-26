@@ -11,6 +11,7 @@ import {
 import { logger } from "../../logging/logger";
 import { serializeDrawing } from "../../fileSystem.js";
 import { withTabModeExtension } from "../workspace/cloudTabMode.js";
+import { documentWithoutPages } from "../workspace/pagesToFrames.js";
 import { isContentTab } from "../workspace/tabContent.js";
 import { flushOpenEditors } from "../../hooks/useFlushOnLeave.js";
 import { downloadFilename } from "../workspace/diagramSize.js";
@@ -29,8 +30,9 @@ export function useSketchPersistence({ apiRef, documentMetadataRef, commitCanvas
 
   useEffect(() => {
     let cancelled = false;
-    loadSketch().then((record) => {
+    loadSketch().then((stored) => {
       if (cancelled) return;
+      const record = documentWithoutPages(stored);
       logger.debug("Local sketch restored", { category: "persistence", hasSavedSketch: Boolean(record) });
       if (documentMetadataRef) {
         documentMetadataRef.current = {
@@ -47,7 +49,7 @@ export function useSketchPersistence({ apiRef, documentMetadataRef, commitCanvas
       setSketchReady(true);
     }).catch((error) => {
       if (cancelled) return;
-      const emergency = loadEmergencyBackup();
+      const emergency = documentWithoutPages(loadEmergencyBackup());
       if (documentMetadataRef) {
         documentMetadataRef.current = {
           metadata: emergency?.metadata || {},

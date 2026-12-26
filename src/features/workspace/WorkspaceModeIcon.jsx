@@ -3,13 +3,6 @@ const ICONS = {
     strokeWidth: 1.95,
     paths: ['<path d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z" />'],
   },
-  pages: {
-    strokeWidth: 1.9,
-    paths: [
-      '<path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z" />',
-      '<path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z" />',
-    ],
-  },
   // Lucide "frame": crop-style crossing guides, same weight as the other mode glyphs.
   frames: {
     strokeWidth: 1.9,
@@ -78,10 +71,6 @@ export default function WorkspaceModeIcon({ mode = 'canvas', className = '' }) {
       aria-hidden="true"
     >
       {mode === 'canvas' && <path d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z" />}
-      {mode === 'pages' && <>
-        <path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z" />
-        <path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z" />
-      </>}
       {mode === 'frames' && <>
         <line x1="22" x2="2" y1="6" y2="6" />
         <line x1="22" x2="2" y1="18" y2="18" />
@@ -112,16 +101,10 @@ export default function WorkspaceModeIcon({ mode = 'canvas', className = '' }) {
 }
 
 export function getWorkspaceTabMode(tab) {
-  if (tab?.type === "pages" || tab?.type === "page") return "pages";
   if (tab?.type === "thinking" || tab?.mode === "thinking") return "thinking";
   if (tab?.type === "markdown" || tab?.mode === "markdown") return "markdown";
   if (tab?.type === "network" || tab?.mode === "network") return "network";
   if (tab?.type === "frames" || tab?.mode === "frames") return "frames";
   if (tab?.type === "system-design" || tab?.snapshot?.systemDesign?.active === true) return "system-design";
-  if (tab?.type === "canvas") return "canvas";
-  if ((Array.isArray(tab?.chapters) && tab.chapters.length > 0) ||
-      (Array.isArray(tab?.snapshot?.chapters) && tab.snapshot.chapters.length > 0) ||
-      (Array.isArray(tab?.snapshot?.elements) && tab.snapshot.elements.some(element =>
-        element?.type === "frame" && element.customData?.sketchiziPage && !element.isDeleted))) return "pages";
   return "canvas";
 }

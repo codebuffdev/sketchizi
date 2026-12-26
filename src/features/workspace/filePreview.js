@@ -1,7 +1,7 @@
 // Pictures of saved files for the Dashboard: what kind of file it is, and a small image of a canvas in its real colours.
 // Drawn one at a time while the browser is idle, only for cards on screen, and remembered until the file changes.
 import { useEffect, useState } from "react";
-import { getPages } from "../pages/pageModel.js";
+import { elementsWithoutPages } from "./pagesToFrames.js";
 import { hasSystemDesignContent } from "../system-design/sceneModel.js";
 import { MARKDOWN_TAB_MODE, NETWORK_TAB_MODE, STORYBOARD_TAB_MODE, SYSTEM_DESIGN_TAB_MODE, THINKING_TAB_MODE, readMarkdownText, resolveCloudTabMode, tabPatchForMode } from "./cloudTabMode.js";
 import { computeDocumentBytes, loadFullDocument, writeSizeCache } from "./diagramSize.js";
@@ -12,7 +12,7 @@ const PREVIEW_HEIGHT = 400;
 const MAX_REMEMBERED = 160;
 
 export const FILE_KIND_LABELS = Object.freeze({
-  canvas: "Canvas", pages: "Pages", [SYSTEM_DESIGN_TAB_MODE]: "System design", network: "Network", frames: "Storyboard", thinking: "Thinking board", markdown: "Markdown page",
+  canvas: "Canvas", [SYSTEM_DESIGN_TAB_MODE]: "System design", network: "Network", frames: "Storyboard", thinking: "Thinking board", markdown: "Markdown page",
 });
 
 /** The kinds a new file can be: storyboards are only opened, not made any more. */
@@ -24,20 +24,13 @@ export function fileKind(document) {
   const mode = resolveCloudTabMode(document);
   if (Object.hasOwn(FILE_KIND_LABELS, mode)) return mode;
   const elements = Array.isArray(document.elements) ? document.elements.filter(Boolean) : [];
-  if (getPages(elements).length) return "pages";
   return hasSystemDesignContent(elements) ? SYSTEM_DESIGN_TAB_MODE : "canvas";
 }
 
-/** What to picture: everything, or for Pages the first page with something on it (pages lie thousands of pixels apart). */
+/** What to picture: everything on the canvas. The list of files comes with documents as they are stored, pages included. */
 export function previewElements(elements) {
   const live = (Array.isArray(elements) ? elements : []).filter((element) => element && !element.isDeleted);
-  const pages = getPages(live);
-  if (!pages.length) return live;
-  for (const page of pages) {
-    const content = live.filter((element) => element.frameId === page.id && !element.customData?.sketchiziPagePaper);
-    if (content.length) return content.map((element) => ({ ...element, frameId: null }));
-  }
-  return live.filter((element) => !pages.includes(element) && !element.customData?.sketchiziPagePaper);
+  return elementsWithoutPages(live).filter((element) => !element.isDeleted);
 }
 
 /** The size a `width` x `height` drawing is painted at, so that it fits a card and is never blown up. */

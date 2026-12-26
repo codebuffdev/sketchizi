@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   CAMERA_DURATION_MS, DEFAULT_FRAME_SIZE, FRAME_BACKDROP, FRAME_FIT_FACTOR, FRAME_GAP, FRAME_GRID_SIZE,
-  easeInOutCubic, formatFrameCounter, getBoardFrames, getCurrentFrameIndex, getFrameBackdrop,
+  easeInOutCubic, formatFrameCounter, getBoardFrames, getCurrentFrameIndex, showsEveryFrame, getFrameBackdrop,
   getFrameLabel, getFrameScreenRect, getFrameViewport, getViewportCenter, interpolateViewport, isFramesTab,
   nextFrameName, nextFrameOrder, planNewFramePlacement,
 } from "../src/features/frames/frameModel.js";
@@ -11,14 +11,13 @@ import {
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 const frame = (id, x, y, extra = {}) => ({ id, type: "frame", x, y, width: 960, height: 560, ...extra });
 
-test("board frames follow explicit order, then reading order; deleted and Pages frames are excluded", () => {
+test("board frames follow explicit order, then reading order; deleted frames are excluded", () => {
   const frames = getBoardFrames([
     frame("c", 0, 0),
     frame("b", 2000, 0, { customData: { frameOrder: 2 } }),
     frame("a", 4000, 0, { customData: { frameOrder: 1 } }),
     frame("row2", 0, 900),
     frame("gone", 0, 0, { isDeleted: true }),
-    frame("page", 0, 0, { customData: { sketchiziPage: true } }),
     { id: "rect", type: "rectangle", x: 0, y: 0, width: 5, height: 5 },
   ]);
   assert.deepEqual(frames.map((f) => f.id), ["a", "b", "c", "row2"]);
@@ -96,6 +95,12 @@ test("current frame is the one under the viewport centre, else the nearest", () 
   assert.equal(getCurrentFrameIndex(frames, view(-1500)), 1);    // centre x=2000 -> frame b
   assert.equal(getCurrentFrameIndex(frames, view(-1300)), 1);    // between frames: nearest is b
   assert.equal(getCurrentFrameIndex([], view(0)), -1);
+  // Presenting starts at the first slide when none of them stands out.
+  const whole = { width: 1000, height: 1000, scrollX: 50, scrollY: 50, zoom: { value: 0.1 } };
+  assert.equal(showsEveryFrame(frames, whole), true);
+  assert.equal(showsEveryFrame(frames, { ...whole, scrollX: -1 }), false, "one is cut off");
+  assert.equal(showsEveryFrame(frames, view(0)), false);
+  assert.equal(showsEveryFrame(frames.slice(0, 1), whole), false);
 });
 
 test("frame viewport centres the frame and never exceeds the viewport fit", () => {
@@ -124,7 +129,7 @@ test("New Canvas menu has no Storyboards: any canvas has slides", () => {
   const tabs = read("src/components/app/CanvasTabs.jsx");
   const options = tabs.slice(tabs.indexOf("const NEW_CANVAS_OPTIONS"), tabs.indexOf("];", tabs.indexOf("const NEW_CANVAS_OPTIONS")));
   const modes = [...options.matchAll(/mode: "([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(modes, ["infinity", "pages", "system-design", "network", "thinking", "markdown"]);
+  assert.deepEqual(modes, ["infinity", "system-design", "network", "thinking", "markdown"]);
 });
 
 test("tab pill icon and mode resolution know about frames", () => {
@@ -137,7 +142,7 @@ test("tab pill icon and mode resolution know about frames", () => {
 test("new Frames tab is created with Frame 1 (960x560) scaffold and persisted type/mode", () => {
   const tabs = read("src/hooks/useWorkspaceTabs.js");
   assert.match(tabs, /createFramesScaffold\(/);
-  assert.match(tabs, /type: isPagesTab \? "pages" : requestedType,\s*mode: requestedMode/);
+  assert.match(tabs, /type: requestedType,\s*mode: requestedMode/);
   const elements = read("src/features/frames/frameElements.js");
   assert.match(elements, /name: "Frame 1"/);
   assert.equal(DEFAULT_FRAME_SIZE.width, 960);

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CaptureUpdateAction, getCommonBounds, newElementWith, sceneCoordsToViewportCoords } from "@excalidraw/excalidraw";
 import { getActiveSelectedElementIds } from "../../features/canvas/selectedElementIds.js";
-import { getPageViewportMask } from "../../features/pages/pageModel.js";
 import {
   TITLE_GAP, TITLE_HEIGHT, TITLE_INSET, TITLE_KEY, TITLE_MAX_WIDTH, getTitle, isTitleableRectangle,
 } from "../../features/canvas/rectangleTitle.js";
@@ -73,7 +72,7 @@ function RectangleTitleInput({ style, initialValue, onFinish }) {
   );
 }
 
-export default function RectangleTitles({ api, canvasRootRef, elements, pageContext, canEdit }) {
+export default function RectangleTitles({ api, canvasRootRef, elements, canEdit }) {
   const [editor, setEditor] = useState(null);
   const state = api?.getAppState();
   const editingAllowed = canEdit && !state?.viewModeEnabled;
@@ -90,20 +89,12 @@ export default function RectangleTitles({ api, canvasRootRef, elements, pageCont
   }
 
   const host = candidates.length ? canvasRootRef.current?.querySelector(":scope > .excalidraw") : null;
-  const pageMode = pageContext?.mode === "pages";
-  const page = pageMode && elements.find((element) => element.id === pageContext.page?.id);
-  const pageRect = page ? getPageViewportMask(page, state)?.pageRect : null;
   const labels = [];
 
-  if (host && state && (!pageMode || pageRect)) {
+  if (host && state) {
     const bounds = host.getBoundingClientRect();
     const origin = { x: bounds.left + host.clientLeft, y: bounds.top + host.clientTop };
-    const visible = pageRect ? {
-      left: Math.max(origin.x, pageRect.left),
-      top: Math.max(origin.y, pageRect.top),
-      right: Math.min(origin.x + host.clientWidth, pageRect.left + pageRect.width),
-      bottom: Math.min(origin.y + host.clientHeight, pageRect.top + pageRect.height),
-    } : {
+    const visible = {
       left: origin.x,
       top: origin.y,
       right: origin.x + host.clientWidth,

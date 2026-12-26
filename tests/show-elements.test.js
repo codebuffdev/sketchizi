@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { hasSavedView, showElements } from "../src/features/canvas/showElements.js";
+import { hasSavedView, showElements, showOpenedDrawing } from "../src/features/canvas/showElements.js";
 import { insertArchitecturePack } from "../src/features/templates/architecturePackInsertion.js";
 
 const shape = (id) => ({ id, type: "rectangle", x: 0, y: 0, width: 10, height: 10, angle: 0 });
@@ -22,6 +22,15 @@ test("nothing to show leaves the view alone", () => {
   assert.equal(showElements(api, [{ isDeleted: true }]), false);
   assert.equal(showElements(null, [shape("a")]), false);
   assert.equal(api.calls.length, 0);
+});
+
+test("an opened drawing is shown once the editor has its first scene, which would undo it before", () => {
+  const api = fakeApi(); let ready;
+  api.onEvent = (name, callback) => { assert.equal(name, "editor:initialize"); ready = callback; };
+  showOpenedDrawing(api, [shape("a")]);
+  assert.equal(api.calls.length, 0);
+  ready();
+  assert.deepEqual([api.calls.length, api.calls[0].animation], [1, false]);
 });
 
 test("a saved view is recognised, also one at the origin", () => {

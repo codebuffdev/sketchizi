@@ -95,7 +95,7 @@ html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-
   font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
 }
 
-/* ---------- 2. Primary navigation: 2x2, full labels ---------- */
+/* ---------- 2. Primary navigation: tiles with full labels ---------- */
 html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-ws-tiles { gap: 8px; padding: 0; }
 html body .dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-ws-tile {
   height: 40px; padding: 0 10px; gap: 8px; border-radius: 12px !important;

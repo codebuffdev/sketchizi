@@ -16,11 +16,6 @@
   background-image: repeating-linear-gradient(to right, transparent 0, transparent calc(8.333333% - 1px), rgb(83 135 173 / 42%) calc(8.333333% - 1px), rgb(83 135 173 / 42%) 8.333333%);
   background-size: 100% 100%;
 }
-.app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-columns-style.is-page-bounded-columns::before {
-  inset: var(--sk-grid-page-top) auto auto var(--sk-grid-page-left);
-  width: var(--sk-grid-page-width);
-  height: var(--sk-grid-page-height);
-}
 .app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-coordinates-style::before {
   inset: 0;
   background-image:
@@ -357,13 +352,6 @@
   position: absolute; display: grid; place-items: center; border-radius: 50%;
   background: var(--csp-accent); color: #fff;
 }
-
-/* Canvas view cards */
-.csp-view-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.csp-view-card { padding: 10px 12px; text-align: left; align-content: start; }
-.csp-view-card strong { font-size: 12.5px; line-height: 1.25; padding-right: 16px; }
-.csp-view-card small { font-size: 11px; line-height: 1.3; }
-.csp-view-card .csp-check { top: 8px; right: 8px; }
 
 /* Snap to grid pill */
 .csp-snap {

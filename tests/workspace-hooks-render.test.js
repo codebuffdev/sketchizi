@@ -147,7 +147,7 @@ test("useWorkspaceTabs exposes every tab and workspace operation App renders", (
   const { tabs } = renderHooks();
   const expected = [
     "persistCanvasTabs", "updateActiveCanvasStartDate", "updateCanvasActivity", "openTodoTab", "closeTodoTab",
-    "updateCanvasTodoItems", "persistActiveCanvasSnapshot", "switchCanvasTab", "selectWorkspaceTab", "setActiveCanvasTabType", "createCanvasTab",
+    "updateCanvasTodoItems", "persistActiveCanvasSnapshot", "switchCanvasTab", "selectWorkspaceTab", "makeActiveTabCanvas", "createCanvasTab",
     "reopenClosedTab", "deleteClosedTab", "clearClosedTabs", "performCloseCanvasTab", "closeCanvasTab",
     "saveAndCloseTab", "reorderCanvasTabs", "openDashboard", "openWorkspaceDiagram", "createWorkspaceChapter",
     "updateThinkingBoard", "updateMarkdownDoc", "updateNetworkLab", "updateNotionLive", "togglePinCanvasTab", "openSceneAsNewCanvas",

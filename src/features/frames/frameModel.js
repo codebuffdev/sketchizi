@@ -6,7 +6,6 @@
 
 export const FRAMES_TAB_TYPE = "frames";
 export const FRAME_ORDER_KEY = "frameOrder";
-export const PAGE_MARKER = "sketchiziPage"; // Pages-mode frames are never part of a Frames board.
 
 // 960 x 560: a 16:9-ish board ratio.
 export const DEFAULT_FRAME_SIZE = Object.freeze({ width: 960, height: 560 });
@@ -55,7 +54,7 @@ export const getFrameBackdrop = (isDark, presenting = false) =>
   FRAME_BACKDROP[isDark ? "dark" : "light"][presenting ? "present" : "edit"];
 
 const isLiveFrame = (element) =>
-  Boolean(element) && element.type === "frame" && !element.isDeleted && !element.customData?.[PAGE_MARKER];
+  Boolean(element) && element.type === "frame" && !element.isDeleted;
 
 /**
  * Storyboard order: frames carrying an explicit `frameOrder` come first (sorted
@@ -210,6 +209,15 @@ export function getCurrentFrameIndex(frames, appState) {
     if (distance < bestDistance) { best = index; bestDistance = distance; }
   });
   return best;
+}
+
+/** Whether several frames all lie wholly on screen, so none of them is the one being looked at. */
+export function showsEveryFrame(frames, appState) {
+  if (!(frames?.length > 1)) return false;
+  const zoom = Number(appState?.zoom?.value ?? appState?.zoom) || 1;
+  const left = -(Number(appState?.scrollX) || 0), top = -(Number(appState?.scrollY) || 0);
+  const right = left + (Number(appState?.width) || 0) / zoom, bottom = top + (Number(appState?.height) || 0) / zoom;
+  return frames.every((frame) => frame.x >= left && frame.y >= top && frame.x + frame.width <= right && frame.y + frame.height <= bottom);
 }
 
 /**

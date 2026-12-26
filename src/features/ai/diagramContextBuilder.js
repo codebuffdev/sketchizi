@@ -1,7 +1,6 @@
 import { NOTE_DATA_KEY, noteToText } from "../canvas/note/noteModel.js";
 import { TABLE_DATA_KEY, tableToText } from "../canvas/table/tableModel.js";
 import { isCommentElement } from "../comments/commentModel.js";
-import { isElementWithinPage, PAGE_MARKER } from "../pages/pageModel.js";
 
 const SCHEMA_VERSION = 1;
 export const MAX_DIAGRAM_ELEMENTS = 1500;
@@ -184,38 +183,9 @@ function normalizeElement(element, elementsById, textByContainer, includedResour
 }
 
 /** Build a fresh, allow-listed representation from the current Excalidraw scene. */
-export function buildDiagramContext(sceneElements, options = {}) {
+export function buildDiagramContext(sceneElements) {
   if (!Array.isArray(sceneElements)) throw new DiagramContextError("The current diagram is not available. Please try again.");
-  const allLiveElements = sceneElements.filter((element) => element && !element.isDeleted && !isCommentElement(element) && typeof element.id === "string");
-  let liveElements = allLiveElements;
-  let pageMetadata;
-  if (options.scope === "current-page") {
-    const requestedPageId = typeof options.page?.id === "string" ? options.page.id : "";
-    const page = allLiveElements.find((element) => element.id === requestedPageId &&
-      element.type === "frame" && element.customData?.[PAGE_MARKER]);
-    if (!page) throw new DiagramContextError("The active page is unavailable. Select a page and try again.");
-
-    const elementsById = new Map(allLiveElements.map((element) => [element.id, element]));
-    liveElements = allLiveElements.filter((element) => {
-      if (element.id === page.id || element.customData?.sketchiziPagePaper === page.id) return false;
-      const visitedFrames = new Set();
-      let frameId = element.frameId;
-      while (frameId) {
-        if (frameId === page.id) return true;
-        if (visitedFrames.has(frameId)) break;
-        visitedFrames.add(frameId);
-        frameId = elementsById.get(frameId)?.frameId;
-      }
-      if (element.frameId) return false;
-      return isElementWithinPage(element, page);
-    });
-    const requestedOrder = Number(page.customData?.pageOrder ?? options.page?.order ?? 1);
-    const pageOrder = Number.isFinite(requestedOrder) ? requestedOrder : 1;
-    pageMetadata = {
-      name: safeText(page.name || options.page?.name || `Page ${pageOrder}`, 200),
-      order: pageOrder,
-    };
-  }
+  const liveElements = sceneElements.filter((element) => element && !element.isDeleted && !isCommentElement(element) && typeof element.id === "string");
   if (liveElements.length > MAX_DIAGRAM_ELEMENTS) {
     throw new DiagramContextError(`This diagram has ${liveElements.length} elements. AI Ask currently supports up to ${MAX_DIAGRAM_ELEMENTS}; no elements were omitted.`);
   }
@@ -236,11 +206,11 @@ export function buildDiagramContext(sceneElements, options = {}) {
     const more = splitText(long).slice(1).map((label, index) => ({ id: `${record.id.slice(0, 180)}~${index + 2}`, type: "text", label, containerElementId: record.id }));
     return more.length ? [record, ...more] : [record];
   });
-  return createContextSnapshot(normalizedElements, { page: pageMetadata });
+  return createContextSnapshot(normalizedElements);
 }
 
 /** Wraps element records in the snapshot the AI service accepts, and refuses one it would reject as too large. */
-export function createContextSnapshot(elements, { page, noun = "diagram" } = {}) {
+export function createContextSnapshot(elements, { noun = "diagram" } = {}) {
   if (elements.length > MAX_DIAGRAM_ELEMENTS) {
     throw new DiagramContextError(`This ${noun} has ${elements.length} parts. AI Ask currently supports up to ${MAX_DIAGRAM_ELEMENTS}; nothing was left out silently.`);
   }
@@ -248,8 +218,7 @@ export function createContextSnapshot(elements, { page, noun = "diagram" } = {})
     schemaVersion: SCHEMA_VERSION,
     snapshotId: globalThis.crypto?.randomUUID?.() || `snapshot-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
     capturedAt: new Date().toISOString(),
-    scope: page ? "current-page" : "complete-current-canvas",
-    ...(page ? { page } : {}),
+    scope: "complete-current-canvas",
     elementCount: elements.length,
     elements,
   };
