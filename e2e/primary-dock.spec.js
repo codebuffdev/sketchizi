@@ -242,3 +242,30 @@ test("on a short window the tools shrink instead of being cut off", async ({ pag
   expect(await list.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(1);
   expect((await slot(page, "more").boundingBox()).height).toBeGreaterThanOrEqual(32);
 });
+
+test("a stamp takes the color chosen before or after it is placed, and that color stays for the next one", async ({ page }) => {
+  await openCanvas(page);
+  await pickChild(page, false, "review", "stamp-number");
+  const bar = page.locator(".sketchizi-tool-options-dock.is-open");
+  await bar.getByRole("button", { name: "Green stamp" }).click();
+  await page.mouse.click(620, 320);
+  await page.mouse.click(720, 320);
+  const badges = async () => (await persistedElements(page)).filter((element) => element.type === "rectangle").map((element) => element.backgroundColor);
+  await expect.poll(badges).toEqual(["#2f9e44", "#2f9e44"]);
+
+  await page.keyboard.press("v");
+  await page.mouse.click(610, 310);
+  await expect(bar.getByRole("button", { name: "Green stamp" })).toHaveAttribute("aria-pressed", "true");
+  await expect(bar.getByRole("button", { name: "Align & Arrange" })).toHaveCount(0);
+  await bar.getByRole("button", { name: "Red stamp" }).click();
+  await expect.poll(badges).toEqual(["#e03131", "#2f9e44"]);
+  const digits = (await persistedElements(page)).filter((element) => element.type === "text");
+  expect(digits.map((element) => [element.text, element.strokeColor])).toEqual([["1", "#ffffff"], ["2", "#ffffff"]]);
+  await page.keyboard.press("Control+z");
+  await expect.poll(badges).toEqual(["#2f9e44", "#2f9e44"]);
+
+  await page.reload();
+  await expect(page.locator(DOCK)).toBeVisible();
+  await openRail(page, false, "review");
+  await expect(page.locator(`${RAIL} [data-tool="stamp-number"] rect`)).toHaveAttribute("fill", "#e03131");
+});

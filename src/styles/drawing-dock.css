@@ -14,13 +14,6 @@
   --dd-accent: #4a617e;
   --dd-on-accent: #fff;
   --dd-tint: #e3e9f1;
-  /* Stamps as they look on the canvas (STAMP_FILL in stamps.js). */
-  --dd-stamp-check: #2f9e44;
-  --dd-stamp-cross: #e03131;
-  --dd-stamp-question: #7048e8;
-  --dd-stamp-star: #f76707;
-  --dd-stamp-number: #1971c2;
-  --dd-stamp-mark: #fff;
   --dd-shadow: 0 6px 20px rgb(30 41 59 / 12%), 0 1px 3px rgb(30 41 59 / 8%);
 }
 .app.theme-dark {
@@ -32,13 +25,6 @@
   --dd-accent: #a9c0de;
   --dd-on-accent: #14181f;
   --dd-tint: #33404f;
-  /* Stamps as they look on the canvas (STAMP_FILL in stamps.js, through the dark filter of the canvas). */
-  --dd-stamp-check: #3a994c;
-  --dd-stamp-cross: #ff8383;
-  --dd-stamp-question: #af8dff;
-  --dd-stamp-star: #e86c19;
-  --dd-stamp-number: #56a2e8;
-  --dd-stamp-mark: #121212;
   --dd-shadow: 0 6px 20px rgb(0 0 0 / 45%);
 }
 

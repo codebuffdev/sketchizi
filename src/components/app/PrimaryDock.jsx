@@ -1,10 +1,12 @@
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { strokeWidthAppStatePatch } from "../../features/canvas/strokeWidthKey.js";
 import { focusVisibleCanvas } from "../../features/canvas/presetShapeInsertion.js";
 import { dockToolIdOf } from "../../features/canvas/presetShapes.js";
 import { isStickyNote } from "../../features/canvas/stickyNoteFlow.js";
 import { applyConnectorVariant, selectedConnectors } from "../../features/canvas/connectorVariant.js";
+import { stampLook } from "../../features/canvas/stampPlacement.js";
+import { getStampColors, subscribeStampColors } from "../../features/canvas/stampColors.js";
 import { DockIcon, dockSample, dockStamp } from "./primaryDockIcons.jsx";
 import {
   HIGHLIGHTER_DEFAULTS,
@@ -540,6 +542,7 @@ export default function PrimaryDock({
     }
   };
 
+  const stampColors = useSyncExternalStore(subscribeStampColors, getStampColors);
   const openSlot = showAll ? renderSlots.find((slot) => slot.id === openSlotId && isGroupedSlot(slot)) : null;
   const menuGroups = openSlot ? openSlot.groups || [{ label: null, tools: openSlot.tools }] : [];
   return (
@@ -628,7 +631,7 @@ export default function PrimaryDock({
                     onPointerLeave={(event) => { cancelLongPress(); hideTooltip(event); }}
                     onKeyDown={handleChildKeyDown}
                   >
-                    {dockStamp(child.stamp) || (group.label !== "Pinned" && dockSample(child.id)) || <DockIcon name={child.id} size={openSlot.iconGrid ? 22 : undefined} />}
+                    {(child.stamp && dockStamp(child.stamp, stampLook(stampColors[child.stamp], isDarkTheme))) || (group.label !== "Pinned" && dockSample(child.id)) || <DockIcon name={child.id} size={openSlot.iconGrid ? 22 : undefined} />}
                     {!openSlot.iconGrid && <span className="sketchizi-tool-sidebar-name">{child.short || child.label}</span>}
                     {isPinnedChild && <span className="sketchizi-tool-sidebar-pinned" aria-hidden="true"><DockIcon name="pin" size={14} /></span>}
                     {keyLabel && !openSlot.iconGrid && <span className="sketchizi-tool-sidebar-key" aria-hidden="true">{keyLabel}</span>}

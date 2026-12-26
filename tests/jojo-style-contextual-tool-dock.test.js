@@ -27,7 +27,7 @@ test("every kind of option has its own button on wide screens; only narrow scree
   const more = dock.slice(dock.indexOf("const detailRows = compact"), dock.indexOf("align & arrange (2 or more"));
   for (const row of ["Fill style", "Corners", "Path", "Start", "End", "Direction", "Pressure", "Sketchiness"]) assert.ok(more.includes(`<PanelRow label="${row}">`), row);
   assert.match(more, /<OpacityRow/);
-  assert.ok(dock.includes("{colorControls}<Separator />"), "colors stay in the bar");
+  assert.ok(dock.includes("{colorControls}{!armedStamp && <Separator />}"), "colors stay in the bar; a stamp to be placed has nothing after them");
 });
 
 test("Excalidraw's native selection properties panel is suppressed", () => {

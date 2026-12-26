@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { STAMP_FILL, STAMP_KINDS, buildStampSkeleton, stampSvg, nextStampNumber, stampKindOfTool, stampToolId } from "../src/features/canvas/stamps.js";
+import { sanitizeStampColors } from "../src/features/canvas/stampColors.js";
+import { STAMP_FILL, STAMP_KINDS, buildStampSkeleton, stampColorPatch, stampFillOf, stampSvg, nextStampNumber, stampKindOfTool, stampToolId } from "../src/features/canvas/stamps.js";
 import { dockToolIdOf, styleToolTypeOf } from "../src/features/canvas/presetShapes.js";
 import { ALL_CHILDREN, DOCK_SLOTS, armedIdOfChild, defaultSlotMemory, resolveActiveChild } from "../src/components/app/primaryDockModel.js";
 import { MAX_COLUMNS, MAX_ROWS, deleteColumn, deleteRow, hitTestTable, insertColumn, insertRow, normalizeRows, parseCells, pasteCells, tableToText } from "../src/features/canvas/table/tableModel.js";
@@ -42,14 +43,33 @@ test("numbered dots count on from the highest number left", () => {
 });
 
 test("the menu, the pointer and the canvas show the same stamp", () => {
-  const light = read("../src/styles/drawing-dock.css").match(/\.app \{([^}]*)\}/)[1];
   for (const kind of STAMP_KINDS) {
-    assert.ok(light.includes(`--dd-stamp-${kind}: ${STAMP_FILL[kind]};`), kind);
     assert.equal(buildStampSkeleton(kind)[0].backgroundColor, STAMP_FILL[kind]);
     assert.ok(stampSvg(kind).includes(STAMP_FILL[kind]) && !/NaN|undefined/.test(stampSvg(kind)));
   }
   const question = buildStampSkeleton("question", { cx: 0, cy: 0 });
-  assert.deepEqual(question.map((part) => part.type), ["ellipse", "line", "ellipse"], "drawn, so it is as bold as the check");
+  assert.deepEqual(question.map((part) => part.type), ["rectangle", "line", "ellipse"], "drawn, so it is as bold as the check");
+});
+
+test("a stamp takes another color as a whole, and what is written on it stays readable", () => {
+  for (const kind of STAMP_KINDS) {
+    for (const [fill, ink] of [["#1e1e1e", "#ffffff"], ["#ffe066", "#1e1e1e"]]) {
+      const wanted = buildStampSkeleton(kind, { fill }).map((part) => [part.strokeColor, part.backgroundColor]);
+      const recolored = buildStampSkeleton(kind).map((part) => ({ ...part, ...stampColorPatch(part, fill) }));
+      assert.deepEqual(recolored.map((part) => [part.strokeColor, part.backgroundColor]), wanted, kind);
+      assert.deepEqual(recolored.map(stampFillOf).filter(Boolean), [fill], kind);
+      if (kind !== "star") assert.ok(recolored.slice(1).every((part) => part.strokeColor === ink), kind);
+    }
+  }
+  // Round stamps from before are recolored too.
+  const old = { type: "ellipse", backgroundColor: "#7048e8", customData: { sketchiziStamp: "question" } };
+  assert.deepEqual(stampColorPatch(old, "#e03131"), { strokeColor: "#e03131", backgroundColor: "#e03131" });
+  assert.equal(stampFillOf({ type: "ellipse", backgroundColor: "#7048e8" }), null, "not a stamp");
+});
+
+test("damaged stamp colors fall back to the usual ones", () => {
+  assert.deepEqual(sanitizeStampColors(null), STAMP_FILL);
+  assert.deepEqual(sanitizeStampColors({ star: "red", number: "#ABCDEF", other: "#000000" }), { ...STAMP_FILL, number: "#abcdef" });
 });
 
 /* ------------------------------------------------------------------ table */

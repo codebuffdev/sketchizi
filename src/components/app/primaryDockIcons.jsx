@@ -25,11 +25,11 @@ export const DOCK_ICONS = {
   "speech-bubble": <path d="M6.5 4.5h11a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H12L7.5 20.5v-4h-1a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3Z" />,
   table: <><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M3.5 9.8h17M3.5 14.4h17M9.8 9.8V19" /></>,
   comment: <><path d="M12 3.5a8.5 8.5 0 1 1-4.2 15.9L3.5 20.5l1.1-4.2A8.5 8.5 0 0 1 12 3.5Z" /><path d="M8.5 10.3h7M8.5 13.8h4.5" /></>,
-  "stamp-check": <><circle cx="12" cy="12" r="8.5" /><path d="m8.2 12.4 2.6 2.6 5-5.4" /></>,
-  "stamp-cross": <><circle cx="12" cy="12" r="8.5" /><path d="m9 9 6 6M15 9l-6 6" /></>,
-  "stamp-question": <><circle cx="12" cy="12" r="8.5" /><path d="M9.8 9.7a2.3 2.3 0 1 1 3.3 2.1c-.8.4-1.1.8-1.1 1.7M12 16.2h.01" /></>,
+  "stamp-check": <><rect x="3.5" y="3.5" width="17" height="17" rx="4.5" /><path d="m8.2 12.4 2.6 2.6 5-5.4" /></>,
+  "stamp-cross": <><rect x="3.5" y="3.5" width="17" height="17" rx="4.5" /><path d="m9 9 6 6M15 9l-6 6" /></>,
+  "stamp-question": <><rect x="3.5" y="3.5" width="17" height="17" rx="4.5" /><path d="M9.8 9.7a2.3 2.3 0 1 1 3.3 2.1c-.8.4-1.1.8-1.1 1.7M12 16.2h.01" /></>,
   "stamp-star": <path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8Z" />,
-  "stamp-number": <><circle cx="12" cy="12" r="8.5" /><path d="m10.3 9.6 2.2-1.4v7.6" /></>,
+  "stamp-number": <><rect x="3.5" y="3.5" width="17" height="17" rx="4.5" /><path d="m10.3 9.6 2.2-1.4v7.6" /></>,
   bucketfill: <><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17a8.5 8.5 0 0 1-17 0Z" fill="currentColor" stroke="none" /></>,
   "draw-to-shape": <><path d="M4 18c2-8 5-11 8-8s4 6 8 2" /><path d="M15 5h5v5" /><rect x="4" y="17" width="4" height="4" rx="1" /></>,
   arrow: <><path d="M4 20 19 5" /><path d="M9 5h10v10" /></>,
@@ -86,9 +86,9 @@ export function dockSample(name) {
 }
 
 /** The stamp as it lands on the canvas, or null. */
-export function dockStamp(kind) {
+export function dockStamp(kind, look) {
   return STAMP_KINDS.includes(kind) ? (
-    <svg className="sketchizi-tool-sidebar-stamp" viewBox="0 0 34 34" width="24" height="24" aria-hidden="true" focusable="false" dangerouslySetInnerHTML={{ __html: stampSvg(kind, { fill: `var(--dd-stamp-${kind})`, mark: "var(--dd-stamp-mark)" }) }} />
+    <svg className="sketchizi-tool-sidebar-stamp" viewBox="0 0 34 34" width="24" height="24" aria-hidden="true" focusable="false" dangerouslySetInnerHTML={{ __html: stampSvg(kind, look) }} />
   ) : null;
 }
 

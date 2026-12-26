@@ -8,6 +8,8 @@ import { freeDrawDisplayWidth } from "../../features/canvas/freeDrawStrokeWidth.
 import { NOTE_COLORS, isPaperNote } from "../../features/canvas/note/noteModel.js";
 import { changeNotes } from "../../features/canvas/note/noteScene.js";
 import { PRESET_SHAPE_TYPE, styleElementType, styleToolTypeOf } from "../../features/canvas/presetShapes.js";
+import { STAMP_COLORS, stampColorPatch, stampFillOf, stampKindOf, stampKindOfTool } from "../../features/canvas/stamps.js";
+import { getStampColors, setStampColor, subscribeStampColors } from "../../features/canvas/stampColors.js";
 import { normalizeToolKey } from "../../features/canvas/toolStylePresets.js";
 import { TEXT_FORMAT_DEFAULTS, applyTextFormat, applyTextWrap, canChangeTextWrap, normalizeTextAlign, textWrapModeOf } from "../../features/canvas/textFormatting.js";
 import { convertTextToMarkdownBox } from "../../features/canvas/markdownBox/markdownBoxScene.js";
@@ -305,7 +307,11 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     closePanel();
   }, [tool, closePanel]);
   const isNote = selected.length > 0 && selected.every(isNoteLikeElement);
-  const type = isNote ? "stickynote" : selectionType || tool;
+  // A stamp is a few shapes that belong together: one color for all of it, and none of the options of a single shape.
+  const stampColors = useSyncExternalStore(subscribeStampColors, getStampColors);
+  const armedStamp = selected.length || customTool ? null : stampKindOfTool(appState.activeTool);
+  const isStamp = selected.length ? selected.every(stampKindOf) : Boolean(armedStamp);
+  const type = isNote ? "stickynote" : isStamp ? "stamp" : selectionType || tool;
   const isShape = ["rectangle", "diamond", "ellipse", PRESET_SHAPE_TYPE].includes(type);
   const isLine = ["line", "arrow"].includes(type);
   const isDraw = ["freedraw", "draw"].includes(type);
@@ -314,7 +320,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const isHighlighter = ["highlighter", "area-mask", "areamask"].includes(type);
   const isLaser = ["laser", "ephemeral", "ephemeral-stroke"].includes(type);
   const isAutoShape = type === "draw-to-shape";
-  const supported = isShape || isLine || isDraw || isText || isFill || isAutoShape || isLaser || isNote;
+  const supported = isShape || isLine || isDraw || isText || isFill || isAutoShape || isLaser || isNote || isStamp;
   const isSelection = selected.length > 0 || Boolean(isText && editingTextElement?.id);
   // `supported` is a drawing-tool list and excludes "image", which used to hide the whole dock for a
   // lone icon. See deriveIconDockState for the icon-aware visibility rules.
@@ -360,7 +366,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   // Custom modes (notes, bucket fill, highlighter, draw-to-shape) never write
   // into the standard tool presets.
   const getStylePresetTargets = () => {
-    if (customTool) return [];
+    if (customTool || isStamp) return [];
     if (isSelection) {
       // Sticky notes carry their own palette; keep it out of the Text preset.
       const types = selected.filter((element) => !isNoteLikeElement(element)).map(styleElementType);
@@ -647,9 +653,9 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const closeIconPanel = () => { lockIcon(); };
 
   const title = useMemo(() => {
-    if (isSelection) return selected.length > 1 ? `${selected.length} selected` : (iconOnlySelection ? "Icon" : isNote ? "Sticky note" : (first?.type || "Object"));
-    return ({ rectangle: "Rectangle", diamond: "Diamond", ellipse: "Ellipse", line: "Line", arrow: "Arrow", freedraw: "Pen", text: "Text", "bucket-fill": "Bucket fill", "draw-to-shape": "Draw to shape", [PRESET_SHAPE_TYPE]: "Shape" })[tool] || "";
-  }, [isSelection, selected.length, first?.type, tool, iconOnlySelection, isNote]);
+    if (isSelection) return selected.length > 1 ? `${selected.length} selected` : (iconOnlySelection ? "Icon" : isNote ? "Sticky note" : isStamp ? "Stamp" : (first?.type || "Object"));
+    return isStamp ? "Stamp" : ({ rectangle: "Rectangle", diamond: "Diamond", ellipse: "Ellipse", line: "Line", arrow: "Arrow", freedraw: "Pen", text: "Text", "bucket-fill": "Bucket fill", "draw-to-shape": "Draw to shape", [PRESET_SHAPE_TYPE]: "Shape" })[tool] || "";
+  }, [isSelection, selected.length, first?.type, tool, iconOnlySelection, isNote, isStamp]);
 
   // On-canvas Icon Appearance UI for a lone Essential icon: the floating inspector (open while the icon is
   // unlocked) and the icon-only top-right Pencil (shown while it is closed). The bottom dock is hidden for
@@ -678,28 +684,40 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const isBucket = isFill && !isHighlighter;
   const showCorners = type === "rectangle" || type === "diamond";
   const showStrokeStyle = isShape || isLine;
-  const showStrokeWidth = !isText && !isLaser && !isBucket && !isNote;
+  const showStrokeWidth = !isStamp && !isText && !isLaser && !isBucket && !isNote;
   const activeRoundness = isSelection ? Boolean(first?.roundness) : appState.currentItemRoundness === "round";
   const hasLayerTarget = Boolean(selected.length || editingTextElement?.id || Object.values(appState.selectedElementIds || {}).some(Boolean));
   const opacityValue = Math.round(Math.max(0, Math.min(100, Number.isFinite(opacity) ? opacity : 100)));
 
   /* ---------------------------------------------------------------- color */
   const filling = isBucket || isNote || (isShape && shapeColorTarget === "fill");
-  const targetColor = filling ? fillColor : strokeColor;
+  const targetColor = isStamp ? String(armedStamp ? stampColors[armedStamp] : selected.map(stampFillOf).find(Boolean) || "").toLowerCase() : filling ? fillColor : strokeColor;
+  const setStampFill = (color) => {
+    setStampColor(armedStamp ? [armedStamp] : selected.map(stampKindOf), color); // for the next one
+    if (armedStamp) return;
+    const ids = new Set(selected.map(({ id }) => id));
+    const now = Date.now();
+    commitStyleScene(apiRef.current, {
+      elements: apiRef.current.getSceneElements().map((element) => (ids.has(element.id)
+        ? { ...element, ...stampColorPatch(element, color), version: (Number(element.version) || 0) + 1, versionNonce: Math.floor(Math.random() * 2147483647), updated: now } : element)),
+      patchKeys: ["strokeColor", "backgroundColor"], captureUpdate: CaptureUpdateAction.IMMEDIATELY, neverCapture: CaptureUpdateAction.NEVER,
+    });
+  };
   const setTargetColor = (color) => {
+    if (isStamp) { setStampFill(color); return; }
     const papers = isNote ? selected.filter(isPaperNote) : [];
     if (!papers.length || papers.length < selected.length) update(filling ? { backgroundColor: color } : { strokeColor: color });
     if (papers.length) changeNotes(apiRef.current, papers.map(({ id }) => id), () => ({ color }));
     if (isNote) apiRef.current?.updateScene({ appState: { currentItemStickynoteBackgroundColor: color }, captureUpdate: CaptureUpdateAction.NEVER }); // for the next note
   };
-  const swatches = isNote ? NOTE_COLORS : COLORS.map((color, index) => [color, COLOR_NAMES[index]]);
+  const swatches = isStamp ? STAMP_COLORS : isNote ? NOTE_COLORS : COLORS.map((color, index) => [color, COLOR_NAMES[index]]);
   const presetColors = swatches.map(([color]) => color);
   const onCanvas = (color) => ((filling && !isNote) || (isNote && isPaperNote(first)) ? color : displayColorForTheme(color, appState.theme)); // as it looks in this theme
-  const kindOfColor = isNote ? "note" : filling ? "fill" : "stroke";
+  const kindOfColor = isStamp ? "stamp" : isNote ? "note" : filling ? "fill" : "stroke";
   const colorControls = (
     <>
       {isShape && <Choices label="Color applies to" value={shapeColorTarget} onChange={setShapeColorTarget} options={[{ value: "stroke", label: "Stroke" }, { value: "fill", label: "Fill" }]} />}
-      <div className="sk-opt-swatches" role="group" aria-label={isNote ? "Note color" : filling ? "Fill color" : "Stroke color"}>
+      <div className="sk-opt-swatches" role="group" aria-label={isStamp ? "Stamp color" : isNote ? "Note color" : filling ? "Fill color" : "Stroke color"}>
         {filling && !isBucket && !isNote && (
           <button type="button" className={`sk-opt-swatch${fillColor === "transparent" ? " is-active" : ""}`} aria-label="No fill" title="No fill" aria-pressed={fillColor === "transparent"} onClick={() => setTargetColor("transparent")}>
             <span className="sk-opt-dot is-none" aria-hidden="true" />
@@ -713,7 +731,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
             </button>
           );
         })}
-        <RecentCustomSwatches colors={recentCustomColors} presets={presetColors} kind={kindOfColor} activeColor={targetColor} theme={appState.theme} onPick={setTargetColor} />
+        <RecentCustomSwatches colors={recentCustomColors} presets={presetColors} kind={isStamp ? "stroke" : kindOfColor} activeColor={targetColor} theme={appState.theme} onPick={setTargetColor} />
         <ColorPicker label={`Custom ${kindOfColor} color`} value={targetColor} onChange={setTargetColor} {...colorPickerProps} presets={presetColors} />
       </div>
     </>
@@ -794,14 +812,15 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
       }))} /></PanelRow>
     </>
   );
-  const arrangeButton = selected.length >= 2 && (
+  const isOneStamp = isStamp && selected.filter(stampFillOf).length === 1; // its parts stay where they are
+  const arrangeButton = selected.length >= 2 && !isOneStamp && (
     <PanelButton label={tidiesNotes ? "Tidy" : "Align"} name="Align & Arrange" open={openId === "arrange"} stacked={compact} onClick={() => togglePanel("arrange")}><OptIcon d={ICONS.arrange} /></PanelButton>
   );
 
   // Phones: the kinds of the armed tool (rectangle, ellipse...) are also one tap away here, next to its style.
   const armedChild = isRow && !isSelection ? findChild(dockToolId) : null;
   const armedSlot = armedChild ? findSlot(armedChild.slotId) : null;
-  const kindButton = armedSlot && armedSlot.tools.length > 1 && (
+  const kindButton = armedSlot && armedSlot.tools.length > 1 && !isStamp && (
     <button type="button" className="sk-opt-open is-stacked" data-toggles-tool-menu aria-label={`${armedSlot.label}: ${armedChild.label}. Choose another kind`} aria-haspopup="true"
       onClick={() => { closePanel(); window.dispatchEvent(new CustomEvent(TOGGLE_TOOL_MENU_EVENT)); }}>
       <span className="sk-opt-open-glyph"><DockIcon name={armedChild.id} /></span><span>{armedSlot.id === "shapes" ? "Shape" : armedSlot.label}</span>
@@ -863,13 +882,13 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
           {!iconOnlySelection && showStrokeWidth && <PanelButton label="Width" name={`Width: ${strokeWidth}px`} open={openId === "width"} stacked onClick={() => togglePanel("width")}><LineSample width={strokeWidth} length={30} /></PanelButton>}
           {!iconOnlySelection && showStrokeStyle && <PanelButton label="Style" name={`Line style: ${strokeStyle}`} open={openId === "style"} stacked onClick={() => togglePanel("style")}><LineSample dash={strokeStyle} length={30} /></PanelButton>}
           {arrangeButton}
-          {detailsButton}
+          {!armedStamp && detailsButton}
         </> : <>
           {!iconOnlySelection && <>
-            {colorControls}<Separator />
+            {colorControls}{!armedStamp && <Separator />}
           </>}
           {inlineControls}
-          <OpacityButton value={opacityValue} open={openId === "opacity"} onClick={() => togglePanel("opacity")} />
+          {!armedStamp && <OpacityButton value={opacityValue} open={openId === "opacity"} onClick={() => togglePanel("opacity")} />}
           {layerButton}
           {arrangeButton}
         </>}

@@ -1,5 +1,13 @@
+import { applyDarkModeFilter } from "@excalidraw/common";
 import { insertElements } from "./presetShapeInsertion.js";
-import { buildStampSkeleton, nextStampNumber, stampCursor, stampKindOfTool } from "./stamps.js";
+import { buildStampSkeleton, nextStampNumber, stampCursor, stampKindOfTool, stampMarkColor } from "./stamps.js";
+import { getStampColors } from "./stampColors.js";
+
+/** Fill and mark of a stamp as the canvas shows them in this theme. */
+export function stampLook(fill, dark) {
+  const look = { fill, mark: stampMarkColor(fill) };
+  return dark ? { fill: applyDarkModeFilter(look.fill), mark: applyDarkModeFilter(look.mark) } : look;
+}
 
 const isCanvas = (target) => target instanceof Element && Boolean(target.closest("canvas.excalidraw__canvas.interactive"));
 
@@ -17,7 +25,7 @@ export function attachStampPlacing(root, apiRef) {
   // The pointer carries the stamp. Set through a stylesheet variable, because Excalidraw resets the canvas cursor.
   const showCursor = () => {
     const kind = armedKind();
-    const next = kind ? stampCursor(kind, kind === "number" ? nextStampNumber(apiRef.current.getSceneElements()) : 1) : "";
+    const next = kind ? stampCursor(kind, { ...stampLook(getStampColors()[kind], apiRef.current.getAppState().theme === "dark"), number: kind === "number" ? nextStampNumber(apiRef.current.getSceneElements()) : 1 }) : "";
     if (next === shown) return;
     shown = next;
     root.style.setProperty("--sk-stamp-cursor", next || "auto");
@@ -44,7 +52,7 @@ export function attachStampPlacing(root, apiRef) {
     const state = api.getAppState();
     const zoom = Number(state.zoom?.value) || 1;
     const at = { x: (event.clientX - state.offsetLeft) / zoom - state.scrollX, y: (event.clientY - state.offsetTop) / zoom - state.scrollY };
-    insertElements(api, buildStampSkeleton(kind, { cx: at.x, cy: at.y, number: nextStampNumber(api.getSceneElements()) }), { start: at, keepTool: true });
+    insertElements(api, buildStampSkeleton(kind, { cx: at.x, cy: at.y, number: nextStampNumber(api.getSceneElements()), fill: getStampColors()[kind] }), { start: at, keepTool: true });
     showCursor();
   };
   const onPointerMove = (event) => { if (event.pointerType !== "touch" && isCanvas(event.target)) showCursor(); };

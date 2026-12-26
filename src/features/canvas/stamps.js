@@ -18,7 +18,15 @@ export function stampKindOfTool(tool) {
 
 // Medium tones: the dark theme mirrors lightness, so these stay recognisable in both.
 export const STAMP_FILL = Object.freeze({ check: "#2f9e44", cross: "#e03131", question: "#7048e8", star: "#f76707", number: "#1971c2" });
-const FILL = STAMP_FILL;
+/** The colors offered for a stamp; any other one can be picked as well. */
+export const STAMP_COLORS = Object.freeze([["#1971c2", "Blue"], ["#7048e8", "Purple"], ["#d6336c", "Pink"], ["#e03131", "Red"], ["#f76707", "Orange"], ["#2f9e44", "Green"], ["#1e1e1e", "Black"]]);
+const MARK_KEY = "sketchiziStampMark";
+
+/** What is written on the stamp: white, or black on a pale color. */
+export function stampMarkColor(fill) {
+  const [red, green, blue] = [1, 3, 5].map((at) => Number.parseInt(String(fill).slice(at, at + 2), 16));
+  return red * 0.299 + green * 0.587 + blue * 0.114 > 175 ? "#1e1e1e" : "#ffffff";
+}
 // Polylines in a 1 x 1 box. The cross is one stroke that runs back through its middle.
 const MARKS = Object.freeze({
   check: [[0.275, 0.52], [0.435, 0.68], [0.735, 0.35]],
@@ -45,41 +53,54 @@ export function nextStampNumber(elements = []) {
 }
 
 /** Skeletons of one stamp centred on (cx, cy). */
-export function buildStampSkeleton(kind, { cx = 0, cy = 0, size = STAMP_SIZE, number = 1 } = {}) {
+export function buildStampSkeleton(kind, { cx = 0, cy = 0, size = STAMP_SIZE, number = 1, fill = STAMP_FILL[kind] } = {}) {
   if (!STAMP_KINDS.includes(kind)) return [];
   const [left, top] = [cx - size / 2, cy - size / 2];
+  const ink = stampMarkColor(fill);
   const base = { fillStyle: "solid", strokeStyle: "solid", roughness: 0, opacity: 100, customData: { [STAMP_KEY]: kind } };
   const mark = (points, look) => {
     const [x, y] = points[0].map((value) => value * size);
     return { ...base, type: "line", x: left + x, y: top + y, points: points.map(([px, py]) => [px * size - x, py * size - y]), backgroundColor: "transparent", ...look };
   };
-  if (kind === "star") return [mark(MARKS.star, { strokeColor: FILL.star, backgroundColor: FILL.star, strokeWidth: 2.5, customData: { ...base.customData, presetShape: "star" } })];
-  const disc = { ...base, type: "ellipse", x: left, y: top, width: size, height: size, strokeColor: FILL[kind], backgroundColor: FILL[kind], strokeWidth: 1 };
+  if (kind === "star") return [mark(MARKS.star, { strokeColor: fill, backgroundColor: fill, strokeWidth: 2.5, customData: { ...base.customData, presetShape: "star" } })];
+  const badge = { ...base, type: "rectangle", x: left, y: top, width: size, height: size, roundness: { type: 3 }, strokeColor: fill, backgroundColor: fill, strokeWidth: 1 };
   const dot = size * QUESTION_DOT.radius * 2;
-  if (MARKS[kind]) return [disc, mark(MARKS[kind], { strokeColor: "#ffffff", strokeWidth: 4 }), ...(kind !== "question" ? [] : [
-    { ...disc, x: left + size * QUESTION_DOT.x - dot / 2, y: top + size * QUESTION_DOT.y - dot / 2, width: dot, height: dot, strokeColor: "#ffffff", backgroundColor: "#ffffff" },
+  if (MARKS[kind]) return [badge, mark(MARKS[kind], { strokeColor: ink, strokeWidth: 4 }), ...(kind !== "question" ? [] : [
+    { ...badge, type: "ellipse", roundness: null, customData: { ...base.customData, [MARK_KEY]: true }, x: left + size * QUESTION_DOT.x - dot / 2, y: top + size * QUESTION_DOT.y - dot / 2, width: dot, height: dot, strokeColor: ink, backgroundColor: ink },
   ])];
   const text = String(number);
-  return [disc, {
-    ...base, type: "text", x: cx, y: cy + size * 0.03, text, fontFamily: 7, textAlign: "center", verticalAlign: "middle", strokeColor: "#ffffff", backgroundColor: "transparent",
+  return [badge, {
+    ...base, type: "text", x: cx, y: cy - size * 0.01, text, fontFamily: 7, textAlign: "center", verticalAlign: "middle", strokeColor: ink, backgroundColor: "transparent",
     fontSize: Math.round(size * (text.length > 2 ? 0.44 : text.length > 1 ? 0.6 : 0.74)),
   }];
 }
 
+export const stampKindOf = (element) => (STAMP_KINDS.includes(element?.customData?.[STAMP_KEY]) ? element.customData[STAMP_KEY] : null);
+const isMark = (element) => element.type === "text" || (element.type === "line" && stampKindOf(element) !== "star") || Boolean(element.customData[MARK_KEY]);
+/** The color of the stamp an element belongs to, or null for what is written on it. */
+export const stampFillOf = (element) => (stampKindOf(element) && !isMark(element) ? element.backgroundColor : null);
+
+/** The new colors of one element of a stamp: what is written on it stays readable. */
+export function stampColorPatch(element, fill) {
+  if (!isMark(element)) return { strokeColor: fill, backgroundColor: fill };
+  const ink = stampMarkColor(fill);
+  return element.backgroundColor === "transparent" ? { strokeColor: ink } : { strokeColor: ink, backgroundColor: ink };
+}
+
 const outline = (points) => `M${points.map(([x, y]) => `${(x * 32 + 1).toFixed(1)} ${(y * 32 + 1).toFixed(1)}`).join("L")}`;
 
-/** A stamp as the inside of a 34 x 34 SVG: for the pointer and for the dock menu, which colours it by theme. */
-export function stampSvg(kind, { number = 1, fill = FILL[kind], mark = "#fff" } = {}) {
+/** A stamp as the inside of a 34 x 34 SVG: for the pointer and for the dock menu. */
+export function stampSvg(kind, { number = 1, fill = STAMP_FILL[kind], mark = stampMarkColor(fill) } = {}) {
   const line = (points, look) => `<path d="${outline(points)}" stroke-linecap="round" stroke-linejoin="round" ${look}/>`;
   if (kind === "star") return line(MARKS.star, `fill="${fill}" stroke="${fill}" stroke-width="2.5"`);
   const disc = (x, y, radius, color) => `<circle cx="${x * 32 + 1}" cy="${y * 32 + 1}" r="${radius * 32}" fill="${color}" stroke="none"/>`;
   const text = String(number);
   const inside = MARKS[kind] ? line(MARKS[kind], `fill="none" stroke="${mark}" stroke-width="3.6"`) + (kind === "question" ? disc(QUESTION_DOT.x, QUESTION_DOT.y, QUESTION_DOT.radius + 0.012, mark) : "")
     : `<text x="17" y="${text.length > 1 ? 22.5 : 24}" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-weight="700" font-size="${text.length > 1 ? 16 : 20}" fill="${mark}" stroke="none">${text}</text>`;
-  return disc(0.5, 0.5, 0.5, fill) + inside;
+  return `<rect x="1" y="1" width="32" height="32" rx="8" fill="${fill}" stroke="none"/>${inside}`;
 }
 
 /** CSS cursor that shows the stamp about to be placed. */
-export function stampCursor(kind, number = 1) {
-  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="34" height="34">${stampSvg(kind, { number })}</svg>`)}") 17 17, crosshair`;
+export function stampCursor(kind, look = {}) {
+  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="34" height="34">${stampSvg(kind, look)}</svg>`)}") 17 17, crosshair`;
 }
