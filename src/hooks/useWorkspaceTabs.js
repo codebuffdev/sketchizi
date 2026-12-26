@@ -44,6 +44,10 @@ import { contentOf, isContentTab } from "../features/workspace/tabContent.js";
 import { sceneOfTab } from "../features/workspace/tabScene.js";
 import { hasUnsavedCloudState, isSameContent, planCloudRefresh } from "../features/workspace/startupTabs.js";
 
+/** The drawing of a tab as the editor starts with it, or null when the tab has none yet. */
+const sketchOf = (snapshot, elements = snapshot?.elements) => (snapshot?.elements
+  ? { elements, appState: snapshot.appState || {}, files: snapshot.files || {}, metadata: snapshot.metadata || {}, extensions: snapshot.extensions || {}, format: snapshot.format || "excalidraw" } : null);
+
 /**
  * Tab & workspace lifecycle, phase 2: everything that acts on the open canvas tabs.
  *
@@ -349,7 +353,7 @@ export function useWorkspaceTabs({
         cloudFingerprintsRef.current.set(snapshot.cloudSession.diagramId, { saved: fp, queued: fp });
       }
     }
-    setSavedSketch(snapshot.elements ? { elements, appState: snapshot.appState || {}, files: snapshot.files || {}, metadata: snapshot.metadata || {}, extensions: snapshot.extensions || {}, format: snapshot.format || "excalidraw" } : null);
+    setSavedSketch(sketchOf(snapshot, elements));
     setCurrentFile(snapshot.file || null, snapshot.fileSceneSignature || undefined);
     // A tab that already has a saved view keeps its own pan and zoom; only one that has never been viewed is fitted
     // to its content.
@@ -412,6 +416,8 @@ export function useWorkspaceTabs({
     // released the Excalidraw API, switch the tab state now and restore the
     // selected snapshot when the newly keyed canvas mounts.
     if (!apiRef.current) {
+      // The editor that mounts for this tab puts its starting drawing on the canvas last, over anything set before.
+      setSavedSketch(sketchOf(target.snapshot));
       activeCanvasIdRef.current = nextId;
       setActiveCanvasId(nextId);
       setActiveWorkspaceTabId(nextId);
@@ -502,7 +508,7 @@ export function useWorkspaceTabs({
     setActiveWorkspaceTabId(nextId);
     persistCanvasTabs(currentTabs);
     applyCanvasTabSnapshot(target);
-  }, [apiRef, captureCanvasTabSnapshot, persistCanvasTabs, applyCanvasTabSnapshot, retryLocalSave, showTabContent, showToast]);
+  }, [apiRef, captureCanvasTabSnapshot, persistCanvasTabs, applyCanvasTabSnapshot, retryLocalSave, setSavedSketch, showTabContent, showToast]);
 
   const selectWorkspaceTab = useCallback((tabId) => {
     if (String(tabId).startsWith("todo:")) {

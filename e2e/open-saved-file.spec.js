@@ -163,3 +163,42 @@ test("the small Saved Files window opens a file in place too", async ({ page }) 
   await expect(row).toHaveCount(0);
   expect(await samePage(page)).toBe(true);
 });
+
+/** Whether anything is painted on the canvas. */
+const painted = (page) => page.evaluate(() => {
+  const canvas = document.querySelector("canvas.static"), { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+  let other = 0;
+  for (let at = 0; at < data.length; at += 4) if (Math.abs(data[at] - data[0]) > 60) other += 1;
+  return other > 100;
+});
+const closeAll = async (page) => {
+  while (await page.locator(".canvas-tab-item").count()) {
+    await page.locator(".canvas-tab-item").first().getByRole("button", { name: /^Close/ }).click();
+    await page.waitForTimeout(300);
+  }
+  await expect(page.locator(".startup-canvas-backdrop")).toBeVisible();
+};
+
+for (const reload of [false, true]) {
+  test(`with no tab open${reload ? ", after a reload," : ""} a drawing opens with what is in it, and an edit keeps the rest`, async ({ page }) => {
+    const server = await start(page);
+    await page.getByRole("button", { name: "Back to canvas" }).click();
+    await closeAll(page);
+    if (reload) { await page.waitForTimeout(600); await page.reload(); await expect(page.locator(".startup-canvas-backdrop")).toBeVisible(); }
+    for (const [name, id, ids] of [["My plan", "d1", ["box-a", "box-b"]], ["Second plan", "d2", ["box-c"]]]) {
+      await page.evaluate(() => window.dispatchEvent(new Event("sketchizi:open-dashboard")));
+      await card(page, name).click();
+      await expect(page.locator(DASHBOARD)).toHaveCount(0);
+      await expect(active(page)).toContainText(name);
+      await expect.poll(() => painted(page)).toBe(true);
+      await page.waitForTimeout(800); // and it stays
+      expect(await painted(page)).toBe(true);
+      await page.keyboard.press("r");
+      await page.mouse.move(700, 600); await page.mouse.down(); await page.mouse.move(820, 680, { steps: 5 }); await page.mouse.up();
+      await expect.poll(() => idsOf(server.files[id].doc).length, { timeout: 10_000 }).toBe(ids.length + 1);
+      expect(idsOf(server.files[id].doc)).toEqual(expect.arrayContaining(ids));
+      await page.waitForTimeout(500);
+      await closeAll(page);
+    }
+  });
+}
