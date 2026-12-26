@@ -1222,7 +1222,7 @@ export default function SketchiziCanvas({
       <TextSizeIndicator apiRef={apiRef} canvasRootRef={canvasRootRef} selectedElements={selectedElements} canvasRevision={canvasRevision} />
       <RemoteCursors participants={collaborationParticipants} selfId={collaborationSelfId} />
       <RemoteSelections participants={collaborationParticipants} selfId={collaborationSelfId} apiRef={apiRef} />
-      <CanvasScrollbars disabled={scrollbarHidden} apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} />
+      <CanvasScrollbars apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} disabled={scrollbarHidden} />
       <ShortcutHelp open={shortcutHelpOpen} onClose={closeShortcuts} />
       <ImageSizeLimitModal prompt={imageImport.prompt} isDarkTheme={isDarkTheme} onShrink={imageImport.confirmShrink} onCancel={imageImport.cancelPrompt} />
     </main>
