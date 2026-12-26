@@ -39,6 +39,7 @@ import { getOfflineLayer } from "../features/offline/runtime.js";
 import { documentSignatures, mergeElements, mergeScenes } from "../features/offline/sceneMerge.js";
 import { withTabModeExtension } from "../features/workspace/cloudTabMode.js";
 import { contentOf, isContentTab } from "../features/workspace/tabContent.js";
+import { sceneOfTab } from "../features/workspace/tabScene.js";
 import { hasUnsavedCloudState, isSameContent, planCloudRefresh } from "../features/workspace/startupTabs.js";
 
 /**
@@ -448,9 +449,19 @@ export function useWorkspaceTabs({
         chapterActivityStore.mergeServer(session.diagramId, result);
         session.revision = result?.revision ?? (typeof revision === "number" ? revision + 1 : revision);
         cloudRevisionRegistryRef.current.note(session.diagramId, session.revision);
-        const merged = savedDocument === cloudDocument ? null : { elements: savedDocument.elements, files: savedDocument.files || {} };
+        const mergedAny = savedDocument !== cloudDocument;
+        const ownTab = canvasTabsRef.current.find((tab) => tab.id === previousId && isContentTab(tab));
+        const merged = !mergedAny || ownTab ? null : { elements: savedDocument.elements, files: savedDocument.files || {} };
         unconfirmedCloudRef.current.delete(session.diagramId);
         baseTracker.note(session.diagramId, session.revision, savedDocument);
+        if (mergedAny && ownTab) {
+          // Words and drawing both came from the server: put them under what was changed here since.
+          const open = activeCanvasIdRef.current === previousId;
+          if (open) { flushOpenEditors(); if (cloudSessionRef.current.diagramId === session.diagramId) cloudSessionRef.current.revision = session.revision; }
+          const tab = canvasTabsRef.current.find((item) => item.id === previousId);
+          const local = { ...sceneOfTab(tab, open ? apiRef.current : null), extensions: withTabModeExtension(savedDocument.extensions, tab) };
+          showTabContent?.(previousId, mergeScenes({ local, remote: savedDocument, baseSigs: documentSignatures(cloudDocument) }).document, local);
+        }
         if (merged) {
           const fingerprint = sceneFingerprint(merged.elements, merged.files);
           cloudFingerprintsRef.current.set(session.diagramId, { saved: fingerprint, queued: fingerprint });
@@ -485,7 +496,7 @@ export function useWorkspaceTabs({
     setActiveWorkspaceTabId(nextId);
     persistCanvasTabs(currentTabs);
     applyCanvasTabSnapshot(target);
-  }, [apiRef, captureCanvasTabSnapshot, persistCanvasTabs, applyCanvasTabSnapshot, retryLocalSave, showToast]);
+  }, [apiRef, captureCanvasTabSnapshot, persistCanvasTabs, applyCanvasTabSnapshot, retryLocalSave, showTabContent, showToast]);
 
   const selectWorkspaceTab = useCallback((tabId) => {
     if (String(tabId).startsWith("todo:")) {

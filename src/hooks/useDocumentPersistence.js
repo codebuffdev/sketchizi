@@ -8,9 +8,10 @@ import { useChapterNavigation, buildChapterEditorUrl } from "../features/workspa
 import { forgetCloudLink, isDeadCloudLink, readCloudLink } from "../features/workspace/cloudLink.js";
 import { workspaceClient, workspaceTransport } from "../features/workspace/workspaceClient.js";
 import { getOfflineLayer } from "../features/offline/runtime.js";
-import { mergeScenes, describeMerge } from "../features/offline/sceneMerge.js";
+import { mergeScenes, describeMerge, sameScene } from "../features/offline/sceneMerge.js";
 import { sameContent } from "../features/offline/contentMerge.js";
 import { isContentTab } from "../features/workspace/tabContent.js";
+import { sceneOfTab } from "../features/workspace/tabScene.js";
 import { ownerOf } from "../features/workspace/diagramOwnership.js";
 import { resolveRemoteTarget } from "../services/storage/storageTargets.js";
 import { useStorageTarget } from "../services/storage/useStorageTarget.js";
@@ -248,19 +249,31 @@ export function useDocumentPersistence({
   const waitingTabContentSaveRef = useRef(null);
   // Content that reached a tab from the cloud. The open editor holds its own copy and has to be told.
   const [incomingContent, setIncomingContent] = useState(null);
+  /** The drawing of a tab as it is now: from the canvas while the tab is open. */
+  const sceneOf = useCallback((tab) => sceneOfTab(tab, tab?.id === activeCanvasIdRef.current ? apiRef.current : null), [activeCanvasIdRef, apiRef]);
   const showTabContent = useCallback((tabId, document, localDocument = null) => {
-    if (localDocument && sameContent(document.extensions, localDocument.extensions)) return;
-    const { type: _type, mode: _mode, ...patch } = tabPatchForMode(resolveCloudTabMode(document), document);
     const before = canvasTabsRef.current.find((tab) => tab.id === tabId);
     if (!before) return;
-    const next = canvasTabsRef.current.map((tab) => (tab.id === tabId ? { ...tab, ...patch } : tab));
+    const elements = restoreElements(document.elements || [], null, { repairBindings: true });
+    const newDrawing = !sameScene(elements, sceneOf(before).elements);
+    const newContent = !localDocument || !sameContent(document.extensions, localDocument.extensions);
+    if (!newDrawing && !newContent) return;
+    const { type: _type, mode: _mode, ...patch } = newContent ? tabPatchForMode(resolveCloudTabMode(document), document) : {};
+    const files = { ...(before.snapshot?.files || {}), ...(document.files || {}) };
+    const next = canvasTabsRef.current.map((tab) => (tab.id === tabId ? { ...tab, ...patch, ...(newDrawing ? { snapshot: { ...tab.snapshot, elements, files } } : {}) } : tab));
     canvasTabsRef.current = next;
     setCanvasTabs(next);
     saveCanvasTabs(next).catch(() => {});
     if (activeCanvasIdRef.current !== tabId) return;
+    if (newDrawing && apiRef.current?.updateScene) {
+      const fingerprint = sceneFingerprint(elements, document.files || {});
+      if (cloudSessionRef.current.active) cloudFingerprintsRef.current.set(cloudSessionRef.current.diagramId, { saved: fingerprint, queued: fingerprint });
+      apiRef.current.updateScene({ elements: hydrateFilesSync(apiRef.current, elements, document.files || {}).elements, captureUpdate: CaptureUpdateAction.NEVER });
+    }
+    if (!newContent) return;
     const text = patch.markdownDoc?.text;
     setIncomingContent({ ...patch, tabId, nonce: `cloud-${Date.now()}-${Math.random()}`, apply: (shown) => (typeof text === "string" && shown === before.markdownDoc?.text ? text : null) });
-  }, [activeCanvasIdRef, canvasTabsRef, setCanvasTabs]);
+  }, [activeCanvasIdRef, apiRef, canvasTabsRef, sceneOf, setCanvasTabs]);
   const saveTabContentToCloud = useCallback((tabId, content, tabPatch, label) => {
     if (!content || !cloudSessionRef.current.active || cloudDetachedRef.current) return;
     const session = cloudSessionRef.current;
@@ -274,7 +287,7 @@ export function useDocumentPersistence({
       if (!api || !tab) return;
       let document;
       try {
-        document = createCloudDocument({ api, elements: [], appState: api.getAppState?.() || {}, metadata: documentMetadataRef.current, tab: { ...tab, ...tabPatch } });
+        document = createCloudDocument({ api, ...sceneOf(tab), appState: api.getAppState?.() || {}, metadata: documentMetadataRef.current, tab: { ...tab, ...tabPatch } });
       } catch (error) {
         setCloudSaveState({ state: "error", error: error.message || `Could not save this ${label}.`, retryable: false, retryAt: 0 });
         return;
@@ -307,10 +320,11 @@ export function useDocumentPersistence({
             chapterActivityStore.mergeServer(session.diagramId, remoteDiagram);
             if (isActive()) flushOpenEditors();
             const open = canvasTabsRef.current.find((item) => item.id === tabId);
-            const local = open ? { ...document, extensions: withTabModeExtension(document.extensions, open) } : document;
+            const scene = open ? sceneOf(open) : document;
+            const local = open ? { ...document, elements: scene.elements.filter((element) => element && !element.isDeleted), files: { ...document.files, ...scene.files }, extensions: withTabModeExtension(document.extensions, open) } : document;
             const outcome = mergeScenes({ local, remote: remoteDocument, baseSigs: baseTracker.sigsFor(session.diagramId) });
             if (outcome.contestedIds.length) getOfflineLayer().queueConflictCopy({ projectId: session.projectId, name: session.name, format: document.format, document: local }).catch(() => {});
-            document = { ...document, extensions: outcome.document.extensions };
+            document = { ...document, elements: outcome.document.elements, files: outcome.document.files, extensions: outcome.document.extensions };
             unsafeEdit.document = document;
             merged = outcome.stats;
             revision = remoteDiagram.revision ?? latest?.revision ?? latest?.version;
@@ -324,6 +338,8 @@ export function useDocumentPersistence({
         markSafe();
         registry.note(session.diagramId, savedRevision);
         baseTracker.note(session.diagramId, savedRevision, document);
+        const known = cloudFingerprintsRef.current.get(session.diagramId) || {};
+        cloudFingerprintsRef.current.set(session.diagramId, { ...known, saved: sceneFingerprint(document.elements, document.files) });
         session.revision = savedRevision;
         if (merged) showToast(describeMerge(merged), "info");
         if (isActive()) setCloudSaveState({ state: "saved", error: "", lastSavedAt: Date.now() });
@@ -336,7 +352,7 @@ export function useDocumentPersistence({
     };
     waitingTabContentSaveRef.current = run;
     thinkingSaveTimerRef.current = window.setTimeout(run, 900);
-  }, [apiRef, canvasTabsRef, setCanvasTabs, showTabContent, showToast]);
+  }, [apiRef, canvasTabsRef, sceneOf, setCanvasTabs, showTabContent, showToast]);
   /** Before another tab takes over: what was typed last is sent now, not after a delay that would find the wrong tab. */
   const flushTabContentSave = useCallback(() => {
     flushOpenEditors();
@@ -347,6 +363,15 @@ export function useDocumentPersistence({
   const saveThinkingBoardToCloud = useCallback((tabId, board) => saveTabContentToCloud(tabId, board, { thinkingBoard: board }, "Thinking Board"), [saveTabContentToCloud]);
   const saveMarkdownDocToCloud = useCallback((tabId, markdownDoc) => saveTabContentToCloud(tabId, markdownDoc, { markdownDoc }, "Markdown document"), [saveTabContentToCloud]);
   const saveNetworkLabToCloud = useCallback((tabId, networkLab) => saveTabContentToCloud(tabId, networkLab, { networkLab }, "network"), [saveTabContentToCloud]);
+
+  /** Saves a tab that is not (only) a drawing. False when there is nothing of its own to save. */
+  const saveOwnContent = useCallback((tab) => {
+    if (tab?.markdownDoc && isContentTab(tab)) saveMarkdownDocToCloud(tab.id, tab.markdownDoc);
+    else if (tab?.thinkingBoard && isContentTab(tab)) saveThinkingBoardToCloud(tab.id, tab.thinkingBoard);
+    else if (tab?.networkLab && isContentTab(tab)) saveNetworkLabToCloud(tab.id, tab.networkLab);
+    else return false;
+    return true;
+  }, [saveMarkdownDocToCloud, saveNetworkLabToCloud, saveThinkingBoardToCloud]);
 
   const queueSketchSave = useCallback((elements, appState) => {
     if (!cloudSessionRef.current.active || cloudDetachedRef.current) {
@@ -381,6 +406,8 @@ export function useDocumentPersistence({
     const savedAppState = appState || api.getAppState?.() || {};
     const savedMetadata = documentMetadataRef.current;
     const savedTab = canvasTabsRef.current.find((tab) => tab.id === activeCanvasIdRef.current) || null;
+    // The drawing of a Markdown page goes with its text, in one save that merges both.
+    if (saveOwnContent(savedTab)) { cacheSceneFiles(elements, guardFiles); return; }
     // Building the document serializes the whole scene to measure its size, so it waits until the save is due and a
     // burst of edits pays for it once. Images are cached right away: the page may close before then.
     cacheSceneFiles(elements, guardFiles);
@@ -558,7 +585,7 @@ export function useDocumentPersistence({
     };
     waitingCloudSaveRef.current = run;
     cloudSaveTimerRef.current = window.setTimeout(run, cloudFlushImmediatelyRef.current ? 0 : 700);
-  }, [apiRef, cloudDiagramId, documentMetadataRef, queueLocalSketchSave, showToast]);
+  }, [apiRef, cloudDiagramId, documentMetadataRef, queueLocalSketchSave, saveOwnContent, showToast]);
 
   // The background sync (offline outbox) can finish a save for the open diagram while the editor is idle:
   // adopt the new revision, and the merged scene if the server had moved on.

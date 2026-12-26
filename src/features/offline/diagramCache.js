@@ -77,7 +77,8 @@ export function createDiagramCache({ store, outbox, baseTracker = createBaseTrac
      * Without a scope (signed out / unknown identity) this is a plain pass-through.
      */
     async read({ scope, id, fetchRemote }) {
-      if (!scope) return fetchRemote();
+      // Who is signed in may not be known yet: nothing is kept on the device, but a merge still needs its starting point.
+      if (!scope) return finishPlain({ response: await fetchRemote(), id, fromCache: false, baseTracker });
       const pending = await outbox.getSave(scope, id);
       let response = null;
       let fromCache = false;
