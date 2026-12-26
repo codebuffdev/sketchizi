@@ -168,6 +168,7 @@ for (const mode of ["mouse", "touch"]) {
       ["connectors", "dashed-arrow", (e) => e.type === "arrow" && e.strokeStyle === "dashed", "dashed arrow"],
       ["more", "line", (e) => e.type === "line", "line"],
       ["freehand", "pen", (e) => e.type === "freedraw" && e.opacity === 100, "pen stroke"],
+      ["freehand", "mouse-pen", (e) => e.type === "freedraw" && e.opacity === 100 && e.strokeOptions?.streamline === 0.45, "mouse pen stroke"],
       ["freehand", "highlighter", (e) => e.type === "freedraw" && e.opacity === 38, "highlighter stroke (opacity 38)"],
     ];
     for (const [slotId, childId, predicate, label] of DRAWN) {
@@ -268,4 +269,23 @@ test("a stamp takes the color chosen before or after it is placed, and that colo
   await expect(page.locator(DOCK)).toBeVisible();
   await openRail(page, false, "review");
   await expect(page.locator(`${RAIL} [data-tool="stamp-number"] rect`)).toHaveAttribute("fill", "#e03131");
+});
+
+test("P takes the pen used last, also after a reload; Alt+Shift+P is the Pencil", async ({ page }) => {
+  await openCanvas(page);
+  await pickChild(page, false, "freehand", "mouse-pen");
+  await expect(page.locator(PILL)).toHaveAttribute("aria-label", /Mouse Pen/);
+  await openRail(page, false, "freehand");
+  await expect(page.locator(`${RAIL} [data-tool="mouse-pen"] .sketchizi-tool-sidebar-key`)).toHaveText("P");
+  await expect(page.locator(`${RAIL} [data-tool="pen"] .sketchizi-tool-sidebar-key`)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("v");
+  await page.keyboard.press("p");
+  await expect(page.locator(PILL)).toHaveAttribute("aria-label", /Mouse Pen/);
+  await page.reload();
+  await expect(page.locator(DOCK)).toBeVisible();
+  await page.keyboard.press("p");
+  await expect(page.locator(PILL)).toHaveAttribute("aria-label", /Mouse Pen/);
+  await page.keyboard.press("Alt+Shift+P");
+  await expect(page.locator(PILL)).toHaveAttribute("aria-label", /Pencil/);
 });

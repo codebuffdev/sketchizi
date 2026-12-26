@@ -8,6 +8,7 @@ import { applyConnectorVariant, selectedConnectors } from "../../features/canvas
 import { stampLook } from "../../features/canvas/stampPlacement.js";
 import { getStampColors, subscribeStampColors } from "../../features/canvas/stampColors.js";
 import { DockIcon, dockSample, dockStamp } from "./primaryDockIcons.jsx";
+import { isMousePen, setMousePen } from "../../features/canvas/mousePen.js";
 import {
   HIGHLIGHTER_DEFAULTS,
   MAX_PINNED,
@@ -55,6 +56,7 @@ const CLICK_TO_PLACE_TOOLS = ["codeblock", "markdownbox", "table", "commentpin"]
 function dockKeyLabel(child, platform) {
   if (!child) return "";
   if (child.keyHint && /^[A-Z]$/i.test(child.keyHint)) return child.keyHint.toUpperCase();
+  if (child.tool === "freedraw" && child.kind === "tool") return (child.id === "mouse-pen") === isMousePen() ? "P" : ""; // P is the pen used last
   return shortcutLabelsForTool(child.id, platform).find((label) => /^[A-Z]$/i.test(label)) || "";
 }
 
@@ -191,7 +193,7 @@ export default function PrimaryDock({
   // The slot icon mirrors a selected element's variant (dashed arrow, connector line ...), not just the last-used one.
   const selectedVariantId = selectedType ? variantChildIdForElement(selected[0]) : null;
 
-  const activeChild = resolveActiveChild({ activeToolType: activeTool, customTool, selectedType, selectedRounded, selectedVariantId, slotMemory });
+  const activeChild = resolveActiveChild({ activeToolType: activeTool, customTool, selectedType, selectedRounded, selectedVariantId, slotMemory: { ...slotMemory, freehand: isMousePen() ? "mouse-pen" : "pen" } }); // a highlighter in use is known by customTool
   const activeId = customTool || activeTool;
   const activeIdRef = useRef(activeId);
   activeIdRef.current = activeId;
@@ -389,6 +391,7 @@ export default function PrimaryDock({
     if (child.record && typeof onToolStyleChange === "function") {
       onToolStyleChange(child.record.targets, child.record.patch, { syncAppState: true });
     }
+    if (child.tool === "freedraw") setMousePen(child.id === "mouse-pen");
     activateTool({ child, root: rootRef.current, apiRef });
     setActiveTool(child.tool);
     setCustomTool(null);
@@ -462,7 +465,8 @@ export default function PrimaryDock({
       activate: (definition) => {
         // Plain V is Select; pressing it again while Select is already active toggles Lasso (and back).
         const toolId = definition.scope === "primary" ? resolveSelectToggle(definition.toolId, shortcutRef.current.activeChildId) : definition.toolId;
-        const child = findChild(toolId);
+        // P is the pen used last; Alt+Shift+P is always the Pencil.
+        const child = findChild(definition.scope === "primary" && toolId === "pen" && isMousePen() ? "mouse-pen" : toolId);
         if (child) shortcutRef.current.chooseChildFromKeyboard(child);
       },
     });

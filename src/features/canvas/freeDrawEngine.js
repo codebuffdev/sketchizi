@@ -1,6 +1,7 @@
 import { applyDarkModeFilter } from "@excalidraw/common";
 import { getFreedrawOutlinePoints, newFreeDrawElement } from "@excalidraw/element";
 import { getFreeDrawElementWidth } from "./freeDrawStrokeWidth.js";
+import { createSteadySmoother, steadySamples } from "./mousePen.js";
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
@@ -162,7 +163,8 @@ export function appendFreeDrawPreviewSample(session, sample, wrapperRect) {
   session.previewPoints.push(point);
   if (!session.previewSmoother) {
     const { smoothing } = getFreeDrawSmoothingProfile(session.pointerType);
-    session.previewSmoother = createIncrementalSmoother(smoothing);
+    if (session.steady) session.previewSmoother = createSteadySmoother();
+    else session.previewSmoother = createIncrementalSmoother(smoothing);
     for (const existing of session.previewPoints) session.previewSmoother.push(existing);
   } else {
     session.previewSmoother.push(point);
@@ -180,7 +182,7 @@ export function renderFreeDrawPreview(context, session, appState) {
   // A canvas lineWidth approximation cannot match perfect-freehand's
   // pressure, streamline, easing, and end-cap geometry.
   const variability = appState?.currentItemStrokeVariability || "variable";
-  const streamline = getAdjustedFreeDrawStreamline(session.pointerType);
+  const streamline = getAdjustedFreeDrawStreamline(session.steady ? "pen" : session.pointerType);
   const strokeWidth = getFreeDrawElementWidth(appState);
   const smoothedPoints = session.previewSmoother?.points || [];
   const points = new Array(smoothedPoints.length);
@@ -242,8 +244,9 @@ export function drawFreeDrawPreviewSample(context, session, sample, appState, wr
   renderFreeDrawPreview(context, session, appState);
 }
 
-export function createFreeDrawElementFromSamples(samples, appState) {
-  if (!samples?.length || !appState) return null;
+export function createFreeDrawElementFromSamples(rawSamples, appState, { steady = false } = {}) {
+  if (!rawSamples?.length || !appState) return null;
+  const samples = steady ? steadySamples(rawSamples) : rawSamples;
 
   const scenePoints = [];
   for (const sample of samples) {
@@ -276,11 +279,12 @@ export function createFreeDrawElementFromSamples(samples, appState) {
     last.y += 0.0001;
   }
 
-  const firstSample = samples[0];
+  const firstSample = rawSamples[0];
   const simulatePressure = firstSample.pressure === 0.5;
-  const pointerType = firstSample.pointerType || "mouse";
+  // A steadied stroke (Mouse Pen) is as clean as a stylus one, so its outline follows it as closely.
+  const pointerType = steady ? "pen" : firstSample.pointerType || "mouse";
   // Same smoothing as the live preview, so pointerup does not visibly snap.
-  const smoothScenePoints = smoothFreeDrawPoints(scenePoints, getFreeDrawSmoothingProfile(pointerType).smoothing);
+  const smoothScenePoints = steady ? scenePoints : smoothFreeDrawPoints(scenePoints, getFreeDrawSmoothingProfile(pointerType).smoothing);
 
   let minX = Infinity;
   let minY = Infinity;

@@ -43,6 +43,7 @@ export const DOCK_ICONS = {
   "smart-line": <><path d="M5 18V9h14" /><circle cx="5" cy="18.5" r="1.6" fill="currentColor" stroke="none" /><circle cx="19" cy="9" r="1.6" fill="currentColor" stroke="none" /></>,
   pin: <><path d="M9 4h6l-1 5 3 3v1.5H7V12l3-3-1-5Z" /><path d="M12 13.5V20" /></>,
   pen: <><path d="M4 20l1.1-4.6L16.3 4.2a2.2 2.2 0 0 1 3.1 0l.4.4a2.2 2.2 0 0 1 0 3.1L8.6 18.9 4 20Z" /><path d="m14 6.5 3.5 3.5" /></>,
+  "mouse-pen": <><rect x="11.5" y="3" width="8.5" height="12.5" rx="4.25" /><path d="M15.75 6v2.5" /><path d="M3.5 13.5c-.5 4.5 2 7 5 6.5s3.5-2.5 7.5-1" /></>,
   highlighter: <><path d="m14.5 4.5 5 5L10 19l-5.5 1 1-5.5 9-10Z" /><path d="m9.5 8.5 6 6" /><path d="M3.5 22h9" /></>,
   text: <><path d="M5 7V5h14v2" /><path d="M12 5v14" /><path d="M9 19h6" /></>,
   "sticky-note": <><path d="M5 4h14v10.5L13.5 20H5V4Z" /><path d="M13.5 20v-5.5H19" /></>,
@@ -73,6 +74,7 @@ const DOCK_SAMPLES = {
   "dotted-line": <path d="M2.5 10h39" strokeDasharray="0.01 4.87" strokeWidth="2.2" />,
   "smart-line": <><path d="M4 15.5h16v-11h20" /><circle cx="4" cy="15.5" r="2.2" fill="currentColor" stroke="none" /><circle cx="40" cy="4.5" r="2.2" fill="currentColor" stroke="none" /></>,
   pen: <path d="M2.5 15C7 5 11 3 14.5 8.5s6 9 10 3S31 4.5 34 8.5s5 3 7.5.5" />,
+  "mouse-pen": <path d="M2.5 13.5C9 1.5 17 3 19.5 9.5S30 18 41.5 5.5" />,
   highlighter: <path d="M5.5 10h33" stroke={HIGHLIGHTER_DEFAULTS.strokeColor} strokeWidth="8" />,
 };
 

@@ -77,6 +77,7 @@ export const DOCK_SLOTS = Object.freeze([
   ] },
   { id: "freehand", label: "Pen", section: "B", tools: [
     { id: "pen", label: "Fine Pencil", short: "Pencil", kind: "tool", tool: "freedraw" },
+    { id: "mouse-pen", label: "Mouse Pen", kind: "tool", tool: "freedraw" }, // steadies the line, see mousePen.js
     { id: "highlighter", label: "Highlighter", kind: "highlighter", tool: "freedraw" },
   ] },
   // Plain text only; the richer "block" objects live in their own slot below.
