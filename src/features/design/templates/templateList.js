@@ -1,7 +1,7 @@
 import { listPersonalTemplates } from "./personalTemplateStore.js";
 
 // The templates that can be chosen. What each one draws is in templateDrawings.js, which is loaded when it is needed.
-export const TEMPLATE_GROUPS = Object.freeze([["system-design", "System design"], ["cloud", "Cloud"], ["diagrams", "Diagrams"], ["planning", "Planning"]]);
+export const TEMPLATE_GROUPS = Object.freeze([["system-design", "System design"], ["dsa-patterns", "DSA patterns"], ["cloud", "Cloud"], ["diagrams", "Diagrams"], ["planning", "Planning"]]);
 
 const row = (id, group, name, description, keywords) => Object.freeze({ id, group, name, description, keywords });
 export const TEMPLATES = Object.freeze([
@@ -33,6 +33,31 @@ export const TEMPLATES = Object.freeze([
   row("payment-system", "system-design", "Payment system", "Ledger, retries, nightly check", "stripe idempotency reconciliation psp"),
   row("digital-wallet", "system-design", "Digital wallet", "Events, balances, Raft copies", "event sourcing cqrs saga transfer transaction"),
   row("stock-exchange", "system-design", "Stock exchange", "Sequencer, matching, market data", "trading order book low latency"),
+  row("two-pointers", "dsa-patterns", "Two pointers", "A pair in a sorted row", "pair sum 3sum container water palindrome"),
+  row("sliding-window", "dsa-patterns", "Sliding window", "The best stretch of neighbours", "substring subarray longest shortest"),
+  row("prefix-sum", "dsa-patterns", "Prefix sum", "Any stretch in one subtraction", "subarray sum range"),
+  row("kadane", "dsa-patterns", "Best stretch so far", "Largest sum, with negatives", "kadane maximum subarray"),
+  row("hash-map", "dsa-patterns", "Hash map", "Seen it before?", "two sum frequency count anagram dictionary"),
+  row("binary-search", "dsa-patterns", "Binary search", "Throw away half each time", "sorted rotated log n lower bound"),
+  row("search-the-answer", "dsa-patterns", "Search the answer", "The smallest that still works", "binary search on answer capacity minimum maximum"),
+  row("merge-intervals", "dsa-patterns", "Merge intervals", "Overlaps become one", "meetings overlapping insert"),
+  row("greedy", "dsa-patterns", "Greedy", "Take what ends first", "activity selection scheduling jobs"),
+  row("monotonic-stack", "dsa-patterns", "Monotonic stack", "The next larger number", "next greater element histogram rain water temperatures"),
+  row("fast-slow", "dsa-patterns", "Fast and slow", "Find a cycle in a list", "linked list cycle tortoise hare middle floyd"),
+  row("reverse-list", "dsa-patterns", "Reverse a list", "Turn the arrows around", "linked list reversal"),
+  row("top-k", "dsa-patterns", "Heap for the top k", "The k largest of many", "priority queue kth largest smallest"),
+  row("backtracking", "dsa-patterns", "Backtracking", "Choose, go deeper, undo", "recursion subsets permutations combinations n queens sudoku"),
+  row("tree-walks", "dsa-patterns", "Tree walks", "Pre, in, post and level order", "binary tree traversal dfs bfs"),
+  row("search-tree", "dsa-patterns", "Search tree", "Smaller left, larger right", "bst binary search tree insert delete"),
+  row("bfs", "dsa-patterns", "Breadth-first search", "The fewest steps in a maze", "bfs graph grid shortest path queue"),
+  row("flood-fill", "dsa-patterns", "Depth-first search", "Count the islands", "dfs graph grid flood fill components"),
+  row("topological-sort", "dsa-patterns", "Topological sort", "What comes first?", "graph dag course schedule kahn"),
+  row("dijkstra", "dsa-patterns", "Shortest path", "Roads with lengths", "dijkstra graph weighted bellman ford"),
+  row("union-find", "dsa-patterns", "Union-find", "Who belongs together?", "disjoint set dsu kruskal spanning tree graph"),
+  row("trie", "dsa-patterns", "Trie", "Words that share letters", "prefix tree autocomplete strings"),
+  row("dp-row", "dsa-patterns", "DP, one row", "Ways up the stairs", "dynamic programming climbing stairs house robber fibonacci"),
+  row("dp-table", "dsa-patterns", "DP, a table", "Letters two words share", "dynamic programming lcs knapsack edit distance grid"),
+  row("bits", "dsa-patterns", "Bits", "The one without a pair", "bit manipulation xor single number mask"),
   row("aws-web-app", "cloud", "AWS web app", "CDN, load balancer, app servers, database", "three tier 3-tier vpc network subnet ec2 rds cloudfront elasticache scalable"),
   row("serverless-api", "cloud", "Serverless API", "API Gateway, Lambda, DynamoDB", "aws cognito eventbridge functions"),
   row("event-driven", "cloud", "Event-driven orders", "Kafka between independent services", "microservices queue broker producer consumer events"),

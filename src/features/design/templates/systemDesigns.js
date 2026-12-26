@@ -1,7 +1,8 @@
 // The systems people are asked to design in interviews, each as one drawing of our own. Pure data for drawArchitecture(), and three
 // that are not boxes and arrows: a hash ring, the bits of an ID, and the numbers for an estimate.
-import { INK, MUTED, TONES, arrowPart, cardPart, measureText, textPart } from "../../devops/diagramParts.js";
+import { INK, MUTED, TONES, arrowPart, cardPart, measureText } from "../../devops/diagramParts.js";
 import { card } from "./architectureDrawing.js";
+import { heading, middle, panel, word } from "./boardParts.js";
 
 const system = (title, about, icon, tone, cards, links) => ({ boxes: [{ title, about, icon, tone, cards }], links });
 
@@ -277,13 +278,6 @@ export const SYSTEM_DESIGNS = {
 };
 
 /* ------------------------------------------------------------------ not boxes and arrows */
-
-const word = (x, y, text, size = 15, color = MUTED, extra) => textPart(x, y, text, size, color, extra);
-const middle = (x, y, text, size, color, extra) => word(x - measureText(text, size) / 2, y - size * 0.62, text, size, color, extra);
-const heading = (title, about) => [word(80, 30, title, 28, INK), word(80, 68, about)];
-const panel = (x, y, width, height, title, tone, lines, size = 16) => [
-  cardPart({ x, y, width, height }, tone), word(x + 22, y + 14, title, 21, TONES[tone][0]), word(x + 22, y + 52, lines.join("\n"), size, INK, { lineHeight: 1.6 }),
-];
 
 function hashRing(run) {
   const id = (name) => `tpl-${run}-${name}`;

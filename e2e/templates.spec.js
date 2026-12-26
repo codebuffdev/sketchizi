@@ -17,7 +17,7 @@ const allDrawn = async (page) => {
   for (let index = 0; index < TOTAL; index += 1) await pictures.nth(index).scrollIntoViewIfNeeded();
   await expect(screen(page).locator('.templates-card-picture[data-state="ready"] img')).toHaveCount(TOTAL, { timeout: 30000 });
 };
-const TOTAL = 38;
+const TOTAL = 63;
 const screen = (page) => page.locator(".templates-screen");
 const tabs = (page) => page.locator(".canvas-tab");
 /** What the local save holds of the open tab: elements that are not deleted, and the pictures they need. */
