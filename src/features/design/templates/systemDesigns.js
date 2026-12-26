@@ -1,10 +1,8 @@
 // The systems people are asked to design in interviews, each as one drawing of our own. Pure data for drawArchitecture(), and three
 // that are not boxes and arrows: a hash ring, the bits of an ID, and the numbers for an estimate.
 import { INK, MUTED, TONES, arrowPart, cardPart, measureText } from "../../devops/diagramParts.js";
-import { card } from "./architectureDrawing.js";
+import { card, system } from "./architectureDrawing.js";
 import { heading, middle, panel, word } from "./boardParts.js";
-
-const system = (title, about, icon, tone, cards, links) => ({ boxes: [{ title, about, icon, tone, cards }], links });
 
 export const SYSTEM_DESIGNS = {
   "scale-up": system("Scale to millions", "Keep the servers stateless; let everything slow wait in a queue", "chart", "workload", [

@@ -8,7 +8,7 @@ import { commonTable, gridDistances } from "../src/features/design/templates/dsa
 import { withSvgSize } from "../src/features/devops/diagramParts.js";
 
 // Cards with arrows between them, not a board of words.
-const isSystem = (id) => ["system-design", "cloud"].includes(TEMPLATES.find((template) => template.id === id).group) && templateDrawing(id).ties.length > 0;
+const isSystem = (id) => id !== "database" && templateDrawing(id).ties.length > 0 && templateDrawing(id).icons.length > 0;
 const boxOf = (element) => [element.x, element.y, element.x + element.width, element.y + element.height];
 const overlap = ([a, b, c, d], [e, f, g, h]) => a < g && e < c && b < h && f < d;
 
@@ -94,7 +94,8 @@ test("system design has its own category, with the well-known questions in it", 
 test("the examples of the patterns are right", () => {
   assert.deepEqual(gridDistances(["..#", ".#.", "..."], [0, 0]), [[0, 1, null], [1, null, 5], [2, 3, 4]]);
   assert.equal(commonTable("PLANT", "PAINT")[5][5], 4);
-  assert.equal(TEMPLATES.filter((template) => template.group === "dsa-patterns").length, 25);
+  const count = (group) => TEMPLATES.filter((template) => template.group === group).length;
+  assert.deepEqual(["dsa-patterns", "ai", "networking", "databases"].map(count), [25, 9, 9, 9]);
 });
 
 test("search takes every word, in names, descriptions and keywords, and combines with the group", () => {

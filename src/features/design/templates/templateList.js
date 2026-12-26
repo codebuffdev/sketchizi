@@ -1,7 +1,7 @@
 import { listPersonalTemplates } from "./personalTemplateStore.js";
 
 // The templates that can be chosen. What each one draws is in templateDrawings.js, which is loaded when it is needed.
-export const TEMPLATE_GROUPS = Object.freeze([["system-design", "System design"], ["dsa-patterns", "DSA patterns"], ["cloud", "Cloud"], ["diagrams", "Diagrams"], ["planning", "Planning"]]);
+export const TEMPLATE_GROUPS = Object.freeze([["system-design", "System design"], ["dsa-patterns", "DSA patterns"], ["ai", "AI"], ["networking", "Networking"], ["databases", "Databases"], ["cloud", "Cloud"], ["diagrams", "Diagrams"], ["planning", "Planning"]]);
 
 const row = (id, group, name, description, keywords) => Object.freeze({ id, group, name, description, keywords });
 export const TEMPLATES = Object.freeze([
@@ -58,6 +58,33 @@ export const TEMPLATES = Object.freeze([
   row("dp-row", "dsa-patterns", "DP, one row", "Ways up the stairs", "dynamic programming climbing stairs house robber fibonacci"),
   row("dp-table", "dsa-patterns", "DP, a table", "Letters two words share", "dynamic programming lcs knapsack edit distance grid"),
   row("bits", "dsa-patterns", "Bits", "The one without a pair", "bit manipulation xor single number mask"),
+  row("rag", "ai", "Ask your documents", "Search first, then answer", "rag retrieval augmented generation vector embedding llm"),
+  row("ai-agent", "ai", "AI agent", "A model, tools and a loop", "llm tool use function calling react"),
+  row("agent-team", "ai", "Team of agents", "One plans, others do", "multi agent orchestrator workers llm"),
+  row("prompt-router", "ai", "Prompt router", "Small or large model", "llm routing classification cost"),
+  row("draft-and-check", "ai", "Draft and check", "Write, judge, improve", "evaluator optimizer llm loop reflection"),
+  row("llm-gateway", "ai", "Models in production", "Checks, limits, fallback, logs", "llm gateway guardrails observability llmops"),
+  row("train-a-model", "ai", "Train a model", "Data, training, test, monitor", "machine learning ml pipeline mlops"),
+  row("neural-network", "ai", "Neural network", "Layers, weights, learning", "deep learning machine learning ml"),
+  row("inside-llm", "ai", "Inside a language model", "Tokens, attention, next word", "llm transformer gpt temperature"),
+  row("network-layers", "networking", "Network layers", "Seven jobs, bottom to top", "osi model tcp ip"),
+  row("tcp-handshake", "networking", "TCP handshake", "SYN, SYN + ACK, ACK", "three way connection udp"),
+  row("tls-handshake", "networking", "TLS handshake", "Keys and certificates", "https ssl encryption security"),
+  row("dns-lookup", "networking", "DNS lookup", "From a name to an address", "domain resolver root"),
+  row("subnets", "networking", "Subnets", "Cut a network in parts", "cidr mask ip address subnetting"),
+  row("home-network", "networking", "Home network", "One address for all devices", "nat router dhcp wifi"),
+  row("office-vlans", "networking", "Office network", "Switches, Wi-Fi, VLANs", "vlan switch trunk lan"),
+  row("dmz", "networking", "Two firewalls", "Outside, in between, inside", "dmz security proxy"),
+  row("vpn", "networking", "VPN", "A sealed tunnel to the office", "tunnel remote access security wireguard ipsec"),
+  row("db-replication", "databases", "Replication", "One writes, copies read", "primary replica standby failover"),
+  row("sharding", "databases", "Sharding", "Cut the rows by a key", "partitioning horizontal scaling"),
+  row("b-tree", "databases", "Index (B-tree)", "Find a row in a few steps", "index query performance btree"),
+  row("normal-forms", "databases", "Split a table", "Every fact once", "normalization 1nf 2nf 3nf"),
+  row("joins", "databases", "Joins", "Inner, left, right, full", "sql inner outer join"),
+  row("lost-update", "databases", "Lost update", "Two writes at the same time", "transaction isolation concurrency lock acid race"),
+  row("cache-aside", "databases", "Cache beside the database", "Look there first", "redis caching invalidation"),
+  row("star-schema", "databases", "Star schema", "Facts and dimensions", "data warehouse analytics olap"),
+  row("which-database", "databases", "Which database?", "What you ask decides", "sql nosql choose document graph vector"),
   row("aws-web-app", "cloud", "AWS web app", "CDN, load balancer, app servers, database", "three tier 3-tier vpc network subnet ec2 rds cloudfront elasticache scalable"),
   row("serverless-api", "cloud", "Serverless API", "API Gateway, Lambda, DynamoDB", "aws cognito eventbridge functions"),
   row("event-driven", "cloud", "Event-driven orders", "Kafka between independent services", "microservices queue broker producer consumer events"),

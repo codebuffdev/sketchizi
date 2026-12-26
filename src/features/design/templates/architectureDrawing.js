@@ -23,6 +23,7 @@ const GLYPHS = {
   pin: `<path d="M12 18.500c3.200-3.400 4.800-6 4.800-8a4.800 4.800 0 0 0-9.600 0c0 2 1.600 4.600 4.800 8z"/><circle cx="12" cy="10.500" r="1.500"/>`,
   money: `<rect x="5" y="7.500" width="14" height="9.500" rx="1.500"/><path d="M5 10.500h14M8 14.200h3"/>`,
   bed: `<path d="M5.500 7.500v10M5.500 15h13v2.500M18.500 15v-1.500a2.500 2.500 0 0 0-2.500-2.500h-5V15"/><circle cx="8.200" cy="12" r="1.200"/>`,
+  spark: `<path d="M12 5.500l1.700 4.800 4.800 1.700-4.800 1.700L12 18.500l-1.700-4.800L5.500 12l4.800-1.700z"/>`,
   split: `<circle cx="7" cy="12" r="1.800"/><circle cx="17" cy="7.500" r="1.800"/><circle cx="17" cy="16.500" r="1.800"/><path d="M8.800 11.300 15.300 8.200M8.800 12.700l6.500 3.100"/>`,
 };
 const tile = (color, shape) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="24" height="24" rx="5" fill="${color}" stroke="none"/>${shape}</svg>`)}`;
@@ -30,6 +31,8 @@ const tile = (color, shape) => `data:image/svg+xml,${encodeURIComponent(`<svg xm
 const pictureOf = (icon, tone) => (GLYPHS[icon] ? tile(TONES[tone][0], GLYPHS[icon]) : icon.startsWith("/") ? icon : productIcon(icon).url);
 
 export const card = (id, column, row, tone, icon, kind, title, ...facts) => ({ id, column, row, tone, icon, kind, title, facts });
+/** A system in one box. */
+export const system = (title, about, icon, tone, cards, links) => ({ boxes: [{ title, about, icon, tone, cards }], links });
 
 /**
  * `boxes`: [{ title, about, icon, tone, cards }]; `links`: [[from, to, dashed]] between card ids. Gives `{ skeleton, ties, icons }`
