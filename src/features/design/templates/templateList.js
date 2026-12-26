@@ -16,7 +16,7 @@ export const TEMPLATES = Object.freeze([
   row("flowchart", "diagrams", "Flowchart", "Questions, branches and ends", "process flow decision steps"),
   row("sequence", "diagrams", "Sequence diagram", "Who calls whom, in order", "uml login calls messages"),
   row("database", "diagrams", "Database", "Tables, keys and links", "erd er entity relationship sql schema"),
-  row("retrospective", "planning", "Retrospective", "Sticky notes in four columns", "retro sprint team agile feedback"),
+  row("retrospective", "planning", "Retrospective", "Sticky notes in four fields", "retro sprint team agile feedback"),
   row("user-journey", "planning", "User journey", "Steps, feelings and ideas", "customer map persona experience ux"),
   row("roadmap", "planning", "Roadmap", "Teams, months and a milestone", "timeline plan quarter gantt"),
 ]);

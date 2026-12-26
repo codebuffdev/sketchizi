@@ -32,7 +32,9 @@ for (const theme of ["dark", "light"]) {
     const cards = screen(page).locator(".templates-card");
     await expect(cards).toHaveCount(14);
     await expect(screen(page).locator('.templates-card-picture[data-state="ready"] img')).toHaveCount(14, { timeout: 30000 });
-    expect(await screen(page).locator("img").evaluateAll((all) => all.every((image) => image.naturalWidth > 300))).toBe(true);
+    // Drawn at the size it is shown: it fills its frame one way, and is not made smaller by the browser.
+    const slack = await screen(page).locator("img").evaluateAll((all) => all.map((image) => Math.min(image.clientWidth - image.naturalWidth, image.clientHeight - image.naturalHeight)));
+    for (const pixels of slack) { expect(pixels).toBeGreaterThanOrEqual(0); expect(pixels).toBeLessThan(3); }
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/tpl-new-${theme}.png` });
   });
 }

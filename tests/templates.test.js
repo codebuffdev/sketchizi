@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { TEMPLATES, TEMPLATE_GROUPS, groupTemplates, listTemplates } from "../src/features/design/templates/templateList.js";
 import { templateDrawing } from "../src/features/design/templates/templateDrawings.js";
+import { layoutDiagram } from "../src/features/devops/diagramLayout.js";
 import { withSvgSize } from "../src/features/devops/diagramParts.js";
 
 const boxOf = (element) => [element.x, element.y, element.x + element.width, element.y + element.height];
@@ -38,6 +39,34 @@ test("in the systems no card lies on another one, and each is connected", () => 
     const cards = skeleton.filter((element) => element.type === "rectangle" && element.id);
     cards.forEach((card, index) => cards.slice(index + 1).forEach((other) => assert.ok(!overlap(boxOf(card), boxOf(other)), `${id}: ${card.id} on ${other.id}`)));
     for (const card of cards) assert.ok(ties.some((tie) => tie.from === card.id || tie.to === card.id), `${id}: ${card.id}`);
+  }
+});
+
+test("drawings fit their card, which is twice as wide as high, so that they are not small in it", () => {
+  for (const { id } of TEMPLATES) {
+    const spots = templateDrawing(id).skeleton.flatMap((element) => (element.points ? element.points.map(([x, y]) => [element.x + x, element.y + y])
+      : element.type === "text" ? [[element.x, element.y]] : [[element.x, element.y], [element.x + element.width, element.y + element.height]]));
+    const size = (axis) => Math.max(...spots.map((spot) => spot[axis])) - Math.min(...spots.map((spot) => spot[axis]));
+    const ratio = size(0) / size(1);
+    assert.ok(ratio > 1.5 && ratio < 2.6, `${id}: ${ratio.toFixed(2)}`);
+  }
+});
+
+test("cards with a row stand on shared lines, and arrows within a column run straight between neighbours", () => {
+  const card = (id, column, row, height) => ({ id, column, row, height });
+  const { cards } = layoutDiagram([{ id: "box", header: 80, cards: [card("a", 0, 0, 60), card("b", 0, 1, 100), card("c", 1, 0.5, 60)] }], [], { rowGap: 40 });
+  const middle = (id) => cards.get(id).y + cards.get(id).height / 2;
+  assert.equal(cards.get("b").y - cards.get("a").y - 60, 40);
+  assert.equal(middle("c"), (middle("a") + middle("b")) / 2);
+  for (const { id } of TEMPLATES.filter((template) => template.group === "systems" && template.id !== "design-interview")) {
+    const { skeleton, ties } = templateDrawing(id);
+    const byId = new Map(skeleton.map((element) => [element.id, element]));
+    for (const tie of ties) {
+      const [from, to, arrow] = [tie.from, tie.to, tie.id].map((key) => byId.get(key));
+      if (from.x !== to.x) continue;
+      assert.equal(arrow.width, 0, tie.id);
+      assert.ok(arrow.height >= 56 && arrow.height < 100, `${tie.id} passes another card`);
+    }
   }
 });
 

@@ -15,95 +15,95 @@ const k8s = (kind) => `/kubernetes-icons/k8s--${kind}.svg`;
 const SYSTEMS = {
   "aws-web-app": {
     boxes: [
-      { title: "AWS", about: "eu-west-1 · in front of the network", icon: CLOUD, tone: "other", cards: [
-        card("dns", 0, "entry", aws(NET, "Amazon-Route-53"), "Route 53", "shop.example.com"),
-        card("cdn", 1, "entry", aws(NET, "Amazon-CloudFront"), "CloudFront", "CDN", "Caches pages, images"),
-        card("files", 2, "storage", aws("Storage", "Amazon-Simple-Storage-Service"), "S3", "Static files"),
+      { title: "AWS", about: "eu-west-1 · at the edge", icon: CLOUD, tone: "other", cards: [
+        card("dns", 0, 0, "entry", aws(NET, "Amazon-Route-53"), "Route 53", "shop.example.com"),
+        card("cdn", 0, 1, "entry", aws(NET, "Amazon-CloudFront"), "CloudFront", "CDN", "Caches pages, images"),
+        card("files", 0, 2, "storage", aws("Storage", "Amazon-Simple-Storage-Service"), "S3", "Static files"),
       ] },
-      { title: "VPC", about: "10.0.0.0/16 · two availability zones", icon: aws(NET, "Amazon-Virtual-Private-Cloud"), tone: "entry", cards: [
-        card("balancer", 2, "service", aws(NET, "Elastic-Load-Balancing"), "Load balancer", "Public subnets", "HTTPS 443"),
-        card("app", 3, "workload", aws("Compute", "Amazon-EC2-Auto-Scaling"), "EC2 Auto Scaling", "App servers", "2 to 6 instances", "Private subnets"),
-        card("cache", 4, "config", aws(DATA, "Amazon-ElastiCache"), "ElastiCache", "Sessions"),
-        card("db", 4, "storage", aws(DATA, "Amazon-RDS"), "RDS PostgreSQL", "Main database", "Standby in zone B"),
+      { title: "VPC", about: "10.0.0.0/16 · two availability zones", icon: aws(NET, "Amazon-Virtual-Private-Cloud"), tone: "entry", side: true, cards: [
+        card("balancer", 1, 1, "service", aws(NET, "Elastic-Load-Balancing"), "Load balancer", "Public subnets", "HTTPS 443"),
+        card("app", 1, 2, "workload", aws("Compute", "Amazon-EC2-Auto-Scaling"), "EC2 Auto Scaling", "App servers", "2 to 6 instances", "Private subnets"),
+        card("cache", 2, 1, "config", aws(DATA, "Amazon-ElastiCache"), "ElastiCache", "Sessions"),
+        card("db", 2, 2, "storage", aws(DATA, "Amazon-RDS"), "RDS PostgreSQL", "Main database", "Standby in zone B"),
       ] },
     ],
     links: [["dns", "cdn"], ["cdn", "files"], ["cdn", "balancer"], ["balancer", "app"], ["app", "cache"], ["app", "db"]],
   },
   "serverless-api": {
     boxes: [{ title: "Serverless API", about: "No servers to look after; pay per request", icon: CLOUD, tone: "other", cards: [
-      card("app", 0, "other", "user", "Client", "Web and app"),
-      card("auth", 1, "access", aws("Security-Identity", "Amazon-Cognito"), "Cognito", "Sign-in", "Gives out tokens"),
-      card("api", 1, "entry", aws(NET, "Amazon-API-Gateway"), "API Gateway", "/orders", "GET, POST", "Checks the token"),
-      card("read", 2, "workload", LAMBDA, "Lambda", "list-orders"),
-      card("write", 2, "workload", LAMBDA, "Lambda", "create-order"),
-      card("db", 3, "storage", aws(DATA, "Amazon-DynamoDB"), "DynamoDB", "orders", "Key: customer, date"),
-      card("bus", 3, "config", aws(EVENTS, "Amazon-EventBridge"), "EventBridge", "order.created"),
-      { ...card("mail", 3, "workload", LAMBDA, "Lambda", "send-receipt"), under: "bus" },
+      card("auth", 0, 0, "access", aws("Security-Identity", "Amazon-Cognito"), "Cognito", "Sign-in", "Gives out tokens"),
+      card("app", 0, 1, "other", "user", "Client", "Web and app"),
+      card("api", 0, 2, "entry", aws(NET, "Amazon-API-Gateway"), "API Gateway", "/orders", "GET, POST", "Checks the token"),
+      card("read", 1, 0, "workload", LAMBDA, "Lambda", "list-orders"),
+      card("write", 1, 1, "workload", LAMBDA, "Lambda", "create-order"),
+      card("db", 2, 0, "storage", aws(DATA, "Amazon-DynamoDB"), "DynamoDB", "orders", "Key: customer, date"),
+      card("bus", 2, 1, "config", aws(EVENTS, "Amazon-EventBridge"), "EventBridge", "order.created"),
+      card("mail", 2, 2, "workload", LAMBDA, "Lambda", "send-receipt"),
     ] }],
     links: [["app", "auth", true], ["app", "api"], ["api", "read"], ["api", "write"], ["read", "db"], ["write", "db"], ["write", "bus"], ["bus", "mail"]],
   },
   "event-driven": {
     boxes: [{ title: "Order events", about: "Services only know the events, not each other", icon: "split", tone: "config", cards: [
-      card("shop", 0, "other", "user", "Client", "Shop"),
-      card("orders", 1, "workload", "node", "Service", "orders", "Saves the order first"),
-      card("topic", 2, "config", "kafka", "Kafka topic", "order.events", "6 partitions", "Kept 7 days"),
-      card("payments", 3, "service", "java", "Consumer", "payments"),
-      card("stock", 3, "service", "go", "Consumer", "stock"),
-      card("mail", 3, "service", "python", "Consumer", "notifications"),
-      card("paydb", 4, "storage", "postgres", "PostgreSQL", "payments"),
-      card("stockdb", 4, "storage", "postgres", "PostgreSQL", "stock"),
-      card("dead", 4, "access", "bell", "Dead letters", "order.failed", "Retry by hand"),
+      card("shop", 0, 0, "other", "user", "Client", "Shop"),
+      card("orders", 0, 1, "workload", "node", "Service", "orders", "Saves the order first"),
+      card("topic", 0, 2, "config", "kafka", "Kafka topic", "order.events", "6 partitions", "Kept 7 days"),
+      card("payments", 1, 0, "service", "java", "Consumer", "payments"),
+      card("stock", 1, 1, "service", "go", "Consumer", "stock"),
+      card("mail", 1, 2, "service", "python", "Consumer", "notifications"),
+      card("paydb", 2, 0, "storage", "postgres", "PostgreSQL", "payments"),
+      card("stockdb", 2, 1, "storage", "postgres", "PostgreSQL", "stock"),
+      card("dead", 2, 2, "access", "bell", "Dead letters", "order.failed", "Retry by hand"),
     ] }],
     links: [["shop", "orders"], ["orders", "topic"], ["topic", "payments"], ["topic", "stock"], ["topic", "mail"], ["payments", "paydb"], ["stock", "stockdb"], ["mail", "dead", true]],
   },
   kubernetes: {
     boxes: [{ title: "shop", about: "Namespace · one address, two apps", icon: k8s("namespace"), tone: "workload", cards: [
-      card("ingress", 0, "entry", k8s("ingress"), "Ingress", "shop.example.com", "/ → web", "/api → api"),
-      card("web", 1, "service", k8s("service"), "Service", "web", "Port 80"),
-      card("api", 1, "service", k8s("service"), "Service", "api", "Port 8080"),
-      card("webpods", 2, "workload", k8s("deployment"), "Deployment", "web", "2 pods · nginx"),
-      card("apipods", 2, "workload", k8s("deployment"), "Deployment", "api", "3 to 10 pods"),
-      card("config", 3, "config", k8s("configmap"), "ConfigMap", "api-settings"),
-      card("secret", 3, "access", k8s("secret"), "Secret", "db-password"),
-      card("db", 3, "storage", k8s("statefulset"), "StatefulSet", "postgres", "1 pod · 20 GB disk"),
+      card("web", 0, 0, "service", k8s("service"), "Service", "web", "Port 80"),
+      card("ingress", 0, 1, "entry", k8s("ingress"), "Ingress", "shop.example.com", "/ → web", "/api → api"),
+      card("api", 0, 2, "service", k8s("service"), "Service", "api", "Port 8080"),
+      card("webpods", 1, 0, "workload", k8s("deployment"), "Deployment", "web", "2 pods · nginx"),
+      card("apipods", 1, 2, "workload", k8s("deployment"), "Deployment", "api", "3 to 10 pods"),
+      card("config", 2, 0, "config", k8s("configmap"), "ConfigMap", "api-settings"),
+      card("secret", 2, 1, "access", k8s("secret"), "Secret", "db-password"),
+      card("db", 2, 2, "storage", k8s("statefulset"), "StatefulSet", "postgres", "1 pod · 20 GB disk"),
     ] }],
     links: [["ingress", "web"], ["ingress", "api"], ["web", "webpods"], ["api", "apipods"], ["apipods", "config", true], ["apipods", "secret", true], ["apipods", "db"]],
   },
   "url-shortener": {
     boxes: [{ title: "URL shortener", about: "100 reads for every write: keep reads in the cache", icon: "globe", tone: "entry", cards: [
-      card("user", 0, "other", "user", "Client", "Browser"),
-      card("balancer", 1, "entry", "nginx", "Load balancer", "sho.rt"),
-      card("redirect", 2, "workload", "go", "Service", "redirect", "GET /abc123 → 302"),
-      card("create", 2, "workload", "go", "Service", "create", "POST /links"),
-      card("clicks", 3, "access", "clickhouse", "Analytics", "clicks"),
-      card("cache", 3, "config", "redis", "Cache", "Hot links", "code → URL, 24 h"),
-      card("keys", 3, "service", "key", "Key service", "Unused codes", "7 characters, base 62"),
-      card("db", 4, "storage", "cassandra", "Database", "links", "code, url, owner"),
+      card("user", 0, 0, "other", "user", "Client", "Browser"),
+      card("balancer", 0, 1, "entry", "nginx", "Load balancer", "sho.rt"),
+      card("redirect", 1, 0, "workload", "go", "Service", "redirect", "GET /abc123 → 302"),
+      card("create", 1, 1, "workload", "go", "Service", "create", "POST /links"),
+      card("keys", 1, 2, "service", "key", "Key service", "Unused codes", "7 characters, base 62"),
+      card("clicks", 2, 0, "access", "clickhouse", "Analytics", "clicks"),
+      card("cache", 2, 1, "config", "redis", "Cache", "Hot links", "code → URL, 24 h"),
+      card("db", 2, 2, "storage", "cassandra", "Database", "links", "code, url, owner"),
     ] }],
     links: [["user", "balancer"], ["balancer", "redirect"], ["balancer", "create"], ["redirect", "clicks", true], ["redirect", "cache"], ["cache", "db"], ["create", "keys"], ["keys", "db"]],
   },
   "chat-app": {
     boxes: [{ title: "Chat app", about: "A message is stored first, then sent to who is online", icon: "chat", tone: "service", cards: [
-      card("app", 0, "other", "user", "Client", "Phone and web"),
-      card("gateway", 1, "entry", "node", "WebSocket", "gateway", "50k connections each"),
-      card("presence", 2, "config", "redis", "Presence", "Who is online"),
-      card("messages", 2, "workload", "go", "Service", "messages", "In order per chat"),
-      card("db", 3, "storage", "cassandra", "Database", "messages", "Key: chat, time"),
-      card("bus", 3, "config", "nats", "Pub/sub", "deliver"),
-      { ...card("push", 3, "access", "bell", "Push", "APNs and FCM", "Only when offline"), under: "bus" },
+      card("app", 0, 0, "other", "user", "Client", "Phone and web"),
+      card("gateway", 0, 1, "entry", "node", "WebSocket", "gateway", "50k connections each"),
+      card("presence", 1, 0, "config", "redis", "Presence", "Who is online"),
+      card("messages", 1, 1, "workload", "go", "Service", "messages", "In order per chat"),
+      card("db", 2, 0, "storage", "cassandra", "Database", "messages", "Key: chat, time"),
+      card("bus", 2, 1, "config", "nats", "Pub/sub", "deliver"),
+      card("push", 2, 2, "access", "bell", "Push", "APNs and FCM", "Only when offline"),
     ] }],
     links: [["app", "gateway"], ["gateway", "presence"], ["gateway", "messages"], ["messages", "db"], ["messages", "bus"], ["bus", "push"]],
   },
   "video-upload": {
     boxes: [{ title: "Video upload", about: "The upload never waits for the encoding", icon: "film", tone: "workload", cards: [
-      card("user", 0, "other", "user", "Client", "Creator"),
-      card("raw", 1, "storage", "minio", "Object storage", "Originals"),
-      card("api", 1, "entry", "node", "Service", "upload-api", "Gives a signed link"),
-      card("queue", 2, "config", "rabbitmq", "Queue", "encode jobs"),
-      card("workers", 3, "workload", "docker", "Workers", "ffmpeg", "1080p, 720p, 480p", "Grow with the queue"),
-      card("out", 4, "storage", "minio", "Object storage", "Finished videos"),
-      { ...card("cdn", 4, "entry", "globe", "CDN", "Viewers"), under: "out" },
-      card("meta", 4, "storage", "postgres", "Database", "videos", "status, length, owner"),
+      card("raw", 0, 0, "storage", "minio", "Object storage", "Originals"),
+      card("user", 0, 1, "other", "user", "Client", "Creator"),
+      card("api", 0, 2, "entry", "node", "Service", "upload-api", "Gives a signed link"),
+      card("workers", 1, 1, "workload", "docker", "Workers", "ffmpeg", "1080p, 720p, 480p", "Grow with the queue"),
+      card("queue", 1, 2, "config", "rabbitmq", "Queue", "encode jobs"),
+      card("cdn", 2, 0, "entry", "globe", "CDN", "Viewers"),
+      card("out", 2, 1, "storage", "minio", "Object storage", "Finished videos"),
+      card("meta", 2, 2, "storage", "postgres", "Database", "videos", "status, length, owner"),
     ] }],
     links: [["user", "raw"], ["user", "api"], ["api", "queue"], ["raw", "workers"], ["queue", "workers"], ["workers", "out"], ["workers", "meta"], ["out", "cdn"]],
   },
@@ -122,24 +122,23 @@ function flowchart(run) {
   const id = (name) => `tpl-${run}-${name}`;
   const skeleton = [word(80, 40, "Refund request", 28, INK), word(80, 78, "Who decides what, and where it ends", 15)];
   const shapes = [
-    ["start", "ellipse", [80, 190, 170, 76], "Request\ncomes in", "entry"], ["days", "diamond", [330, 153, 220, 150], "Within\n30 days?", "config"],
-    ["amount", "diamond", [660, 153, 220, 150], "Over\n€ 100?", "config"], ["manager", "rectangle", [990, 60, 200, 84], "Manager looks at it", "workload"],
-    ["approved", "diamond", [1270, 27, 190, 150], "Approved?", "config"], ["pay", "rectangle", [990, 312, 200, 84], "Pay the money back", "workload"],
-    ["done", "ellipse", [1290, 316, 150, 76], "Done", "storage"], ["no", "rectangle", [340, 420, 200, 84], "Say no,\noffer a voucher", "access"],
+    ["start", "ellipse", [80, 147, 170, 76], "Request\ncomes in", "entry"], ["days", "diamond", [325, 120, 210, 130], "Within\n30 days?", "config"],
+    ["amount", "diamond", [615, 120, 210, 130], "Over\n€ 100?", "config"], ["manager", "rectangle", [900, 143, 200, 84], "Manager looks at it", "workload"],
+    ["no", "rectangle", [330, 328, 200, 84], "Say no,\noffer a voucher", "access"], ["pay", "rectangle", [620, 328, 200, 84], "Pay the money back", "workload"],
+    ["approved", "diamond", [895, 305, 210, 130], "Approved?", "config"], ["done", "ellipse", [505, 440, 140, 60], "Done", "storage"],
   ];
   shapes.forEach(([name, ...rest]) => skeleton.push(shape(id(name), ...rest)));
   const ties = [
-    ["start", "days", [[250, 228], [330, 228]]], ["days", "amount", [[550, 228], [660, 228]]], ["days", "no", [[440, 303], [440, 420]]],
-    ["amount", "manager", [[770, 153], [770, 102], [990, 102]]], ["amount", "pay", [[770, 303], [770, 354], [990, 354]]],
-    ["manager", "approved", [[1190, 102], [1270, 102]]], ["approved", "pay", [[1365, 177], [1365, 236], [1090, 236], [1090, 312]]],
-    ["approved", "no", [[1460, 102], [1510, 102], [1510, 554], [440, 554], [440, 504]]],
-    ["pay", "done", [[1190, 354], [1290, 354]]], ["no", "done", [[540, 462], [1365, 462], [1365, 392]]],
+    ["start", "days", [[250, 185], [325, 185]]], ["days", "amount", [[535, 185], [615, 185]]], ["days", "no", [[430, 250], [430, 328]]],
+    ["amount", "manager", [[825, 185], [900, 185]]], ["amount", "pay", [[720, 250], [720, 328]]], ["manager", "approved", [[1000, 227], [1000, 305]]],
+    ["approved", "pay", [[895, 370], [820, 370]]], ["approved", "no", [[1000, 435], [1000, 535], [270, 535], [270, 370], [330, 370]]],
+    ["no", "done", [[430, 412], [430, 470], [505, 470]]], ["pay", "done", [[720, 412], [720, 470], [645, 470]]],
   ].map(([from, to, path], index) => {
     skeleton.push(arrowPart(id(`arrow-${index}`), path, MUTED));
     return { id: id(`arrow-${index}`), from: id(from), to: id(to) };
   });
   const [YES, NO] = [TONES.storage[0], TONES.access[0]];
-  [[588, 202, "Yes", YES], [452, 350, "No", NO], [782, 76, "Yes", YES], [782, 326, "No", NO], [1220, 210, "Yes", YES], [1472, 76, "No", NO]]
+  [[557, 159, "Yes", YES], [442, 276, "No", NO], [845, 159, "Yes", YES], [732, 276, "No", NO], [845, 344, "Yes", YES], [1012, 450, "No", NO]]
     .forEach(([x, y, text, color]) => skeleton.push(word(x, y, text, 16, color)));
   return { skeleton, ties };
 }
@@ -179,9 +178,9 @@ function retrospective() {
   const notes = [];
   [["Went well", "storage", green, ["Shipped search on time", "Pairing on the hard parts", "Fewer bugs after release"]], ["Did not go well", "access", pink, ["Tests were slow", "Goals changed halfway"]],
     ["Try next", "workload", blue, ["Demo every Friday", "Smaller tasks", "One person on support"]], ["Actions", "config", yellow, ["Cut test time in half (Sam)", "Freeze goals on Monday (Ana)"]]].forEach(([title, tone, color, texts], column) => {
-    const x = 80 + column * 448;
-    skeleton.push(cardPart({ x, y: 116, width: 428, height: 416 }, tone), word(x + 22, 130, title, 24, TONES[tone][0]));
-    texts.forEach((text, index) => notes.push({ x: x + 14 + (index % 2) * 200, y: 172 + Math.floor(index / 2) * 176, data: { text, color, width: 200, height: 170 } }));
+    const [x, y] = [80 + (column % 2) * 648, 116 + Math.floor(column / 2) * 260];
+    skeleton.push(cardPart({ x, y, width: 628, height: 240 }, tone), word(x + 22, y + 14, title, 24, TONES[tone][0]));
+    texts.forEach((text, index) => notes.push({ x: x + 14 + index * 200, y: y + 56, data: { text, color, width: 200, height: 170 } }));
   });
   return { skeleton, notes };
 }

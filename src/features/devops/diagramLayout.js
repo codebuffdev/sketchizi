@@ -19,12 +19,25 @@ const BOX_GAP = 56;
 const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
 
 /** Tops for blocks in this order, each as near to its wish as possible without touching the one before. */
-function settle(blocks, wishes) {
+function settle(blocks, wishes, rowGap) {
   const down = [];
-  blocks.forEach((block, i) => down.push(i ? Math.max(wishes[i], down[i - 1] + blocks[i - 1].height + ROW_GAP) : wishes[i]));
+  blocks.forEach((block, i) => down.push(i ? Math.max(wishes[i], down[i - 1] + blocks[i - 1].height + rowGap) : wishes[i]));
   const up = [];
-  for (let i = blocks.length - 1; i >= 0; i -= 1) up[i] = i === blocks.length - 1 ? wishes[i] : Math.min(wishes[i], up[i + 1] - blocks[i].height - ROW_GAP);
+  for (let i = blocks.length - 1; i >= 0; i -= 1) up[i] = i === blocks.length - 1 ? wishes[i] : Math.min(wishes[i], up[i + 1] - blocks[i].height - rowGap);
   return down.map((top, i) => (top + up[i]) / 2);
+}
+
+/** The middle of each row, measured from the top of the first one, or null when a card has none. A row is as high as its tallest card. */
+function rowCentres(blocks, rowGap) {
+  if (!blocks.length || blocks.some(({ card }) => card.row === undefined)) return null;
+  const centres = [];
+  let y = 0;
+  for (let row = 0; row <= Math.ceil(Math.max(...blocks.map(({ card }) => card.row))); row += 1) {
+    const height = Math.max(0, ...blocks.filter(({ card }) => card.row === row).map((block) => block.height));
+    centres.push(y + height / 2);
+    y += height + rowGap;
+  }
+  return (row) => (centres[Math.floor(row)] + centres[Math.ceil(row)]) / 2;
 }
 
 /**
@@ -35,9 +48,10 @@ function settle(blocks, wishes) {
  * Returns `{ cards: Map id → { x, y, width, height, column, under }, boxes: Map id → rect, columns: [x], loose: Map id → top of those rows, paths: [points] }`,
  * with one path per link, null when one of its cards is missing. `grow`: Map id → { height, width } keeps that much free at the
  * foot of a card and makes it at least that wide; the height given back is the one without it. `cardWidth` is the least width of a
- * column and `gutter` the room between two.
+ * column, `gutter` the room between two and `rowGap` the room between cards in one. With a `row` on
+ * every card they stand on shared lines instead, the same in all boxes; 0.5 is halfway between the first two.
  */
-export function layoutDiagram(given, links, { left = 0, top = 0, grow = null, cardWidth = CARD_WIDTH, gutter = GUTTER } = {}) {
+export function layoutDiagram(given, links, { left = 0, top = 0, grow = null, cardWidth = CARD_WIDTH, gutter = GUTTER, rowGap = ROW_GAP } = {}) {
   const boxes = grow?.size ? given.map((box) => ({ ...box, cards: box.cards.map((card) => (grow.has(card.id) ? { ...card, height: card.height + grow.get(card.id).height, width: Math.max(card.width || 0, grow.get(card.id).width) } : card)) })) : given;
   // Columns nobody uses take no room. The box at the side comes after all others.
   const hangs = (box, card) => box.cards.some((other) => other.id === card.under && !box.cards.some((third) => third.id === other.under));
@@ -91,6 +105,7 @@ export function layoutDiagram(given, links, { left = 0, top = 0, grow = null, ca
       owner.set(card.id, card.under);
     });
   });
+  const rowCentre = rowCentres([...blocks.values()], rowGap);
   const near = new Map([...blocks.keys()].map((id) => [id, []]));
   links.forEach(({ from, to }) => {
     const [a, b] = [owner.get(from) || from, owner.get(to) || to];
@@ -106,7 +121,7 @@ export function layoutDiagram(given, links, { left = 0, top = 0, grow = null, ca
     const shift = offsets.filter((offset) => Math.abs(offset) < 14).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
     if (!shift || Math.abs(shift) < 1) return;
     const top = tops.get(id) + shift;
-    const free = mine.every((other) => other === block || other.column !== block.column || top + block.height + ROW_GAP - 14 <= tops.get(other.card.id) || tops.get(other.card.id) + other.height + ROW_GAP - 14 <= top);
+    const free = mine.every((other) => other === block || other.column !== block.column || top + block.height + rowGap - 14 <= tops.get(other.card.id) || tops.get(other.card.id) + other.height + rowGap - 14 <= top);
     if (free && top >= contentTop) tops.set(id, top);
   });
 
@@ -135,34 +150,35 @@ export function layoutDiagram(given, links, { left = 0, top = 0, grow = null, ca
       });
     }
     // Heights: the tallest column stands first, the others line up with it from the inside out.
-    const tall = (lane) => lane.reduce((sum, block) => sum + block.height + ROW_GAP, 0);
+    const tall = (lane) => lane.reduce((sum, block) => sum + block.height + rowGap, 0);
     const start = box.side ? top : nextTop;
     const contentTop = start + box.header;
     const used = [...lanes.keys()].filter((c) => lanes[c].length);
     const anchor = used.reduce((best, c) => (best === undefined || tall(lanes[c]) > tall(lanes[best]) ? c : best), undefined);
     used.sort((a, b) => Math.abs(a - anchor) - Math.abs(b - anchor)).forEach((c) => {
       let y = contentTop;
-      const fallback = lanes[c].map((block) => { const own = y; y += block.height + ROW_GAP; return own; });
+      const fallback = lanes[c].map((block) => { const own = y; y += block.height + rowGap; return own; });
       const wishes = lanes[c].map((block, i) => {
         // Boxes stand below each other, so a card cannot line up with one in another box; only the side box can.
         const around = near.get(block.card.id).filter((id) => tops.has(id) && (box.side || blocks.get(id).box === box));
         return (c === anchor && !box.side) || !around.length ? fallback[i] : mean(around.map(centre)) - block.card.height / 2;
       });
       // A card without connections must not push its neighbours apart: it wishes to be right after the one before.
-      settle(lanes[c], wishes).forEach((value, i) => tops.set(lanes[c][i].card.id, value));
+      settle(lanes[c], wishes, rowGap).forEach((value, i) => tops.set(lanes[c][i].card.id, value));
     });
-    const lift = mine.length ? contentTop - Math.min(...mine.map((block) => tops.get(block.card.id))) : 0;
+    if (rowCentre) mine.forEach((block) => tops.set(block.card.id, top + box.header + rowCentre(block.card.row) - block.card.height / 2));
+    const lift = mine.length && !rowCentre ? contentTop - Math.min(...mine.map((block) => tops.get(block.card.id))) : 0;
     if (!box.side || lift > 0) mine.forEach((block) => tops.set(block.card.id, tops.get(block.card.id) + lift));
-    if (!box.side) level(mine, contentTop);
+    if (!box.side && !rowCentre) level(mine, contentTop);
     const boxTop = box.side && mine.length ? Math.min(...mine.map((block) => tops.get(block.card.id))) - box.header : start;
     let end = Math.max(contentTop, ...mine.map((block) => tops.get(block.card.id) + block.height));
     const loose = box.cards.filter((card) => rows.has(card.id));
     if (loose.length) {
-      if (mine.length) end += ROW_GAP + LOOSE_HEADING;
+      if (mine.length) end += rowGap + LOOSE_HEADING;
       looseTops.set(box.id, end);
       for (let row = 0; loose.some((card) => rows.get(card.id).row === row); row += 1) {
         const line = loose.filter((card) => rows.get(card.id).row === row);
-        if (row) end += ROW_GAP;
+        if (row) end += rowGap;
         line.forEach((card) => { const c = rows.get(card.id).column; outside.set(card.id, { x: columns[c], y: end, width: widths[c], height: card.height, column: c, under: null, loose: true }); });
         end += Math.max(...line.map((card) => card.height));
         used.push(...line.map((card) => rows.get(card.id).column));

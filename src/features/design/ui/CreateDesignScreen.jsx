@@ -4,16 +4,25 @@ import "./templates-screen.css";
 
 const loadDrawing = () => import("../templates/drawTemplate.js");
 
+/** The pixels of the screen inside an element's padding. */
+function roomIn(node) {
+  const { paddingLeft, paddingTop } = getComputedStyle(node);
+  const [ratio, width, height] = [window.devicePixelRatio || 1, node.clientWidth - 2 * parseFloat(paddingLeft), node.clientHeight - 2 * parseFloat(paddingTop)];
+  return { width: Math.max(1, Math.floor(width * ratio)), height: Math.max(1, Math.floor(height * ratio)) };
+}
+
 function TemplateCard({ template, dark, busy, disabled, onChoose }) {
   const [picture, setPicture] = useState(null); // null while it is drawn, "" when it could not be
+  const frameRef = useRef(null);
   useEffect(() => {
     let open = true;
-    loadDrawing().then(({ templatePreview }) => templatePreview(template, dark)).catch(() => "").then((url) => { if (open) setPicture(url); });
+    const room = roomIn(frameRef.current);
+    loadDrawing().then(({ templatePreview }) => templatePreview(template, dark, room)).catch(() => "").then((url) => { if (open) setPicture(url); });
     return () => { open = false; };
   }, [template, dark]);
   return (
     <button type="button" className="templates-card" aria-label={template.name} aria-busy={busy} disabled={disabled} onClick={() => onChoose(template)}>
-      <span className="templates-card-picture" data-state={picture === null ? "drawing" : picture ? "ready" : "none"}>{picture && <img src={picture} alt="" />}</span>
+      <span ref={frameRef} className="templates-card-picture" data-state={picture === null ? "drawing" : picture ? "ready" : "none"}>{picture && <img src={picture} alt="" />}</span>
       <strong>{template.name}</strong>
       <small>{busy ? "Opening…" : template.description}</small>
     </button>

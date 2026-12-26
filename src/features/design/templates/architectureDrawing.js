@@ -16,11 +16,12 @@ const tile = (color, shape) => `data:image/svg+xml,${encodeURIComponent(`<svg xm
 /** The picture for a name: one of the glyphs above, the address of an icon, or a product. */
 const pictureOf = (icon, tone) => (GLYPHS[icon] ? tile(TONES[tone][0], GLYPHS[icon]) : icon.startsWith("/") ? icon : productIcon(icon).url);
 
-export const card = (id, column, tone, icon, kind, title, ...facts) => ({ id, column, tone, icon, kind, title, facts });
+export const card = (id, column, row, tone, icon, kind, title, ...facts) => ({ id, column, row, tone, icon, kind, title, facts });
 
 /**
  * `boxes`: [{ title, about, icon, tone, cards }]; `links`: [[from, to, dashed]] between card ids. Gives `{ skeleton, ties, icons }`
- * as the studios' drawings do. `run` makes the ids different from those of any other drawing on the canvas.
+ * as the studios' drawings do. A link between cards of one column runs straight up or down, so those two must be neighbours.
+ * `run` makes the ids different from those of any other drawing on the canvas.
  */
 export function drawArchitecture({ boxes, links }, run, measure = measureText) {
   const icons = new Map();
@@ -31,13 +32,22 @@ export function drawArchitecture({ boxes, links }, run, measure = measureText) {
   const cards = boxes.flatMap((box) => box.cards);
   const byId = new Map(cards.map((item) => [item.id, item]));
   const idOf = (id) => `tpl-${run}-${id}`;
+  const upright = ([from, to]) => byId.get(from).column === byId.get(to).column;
+  const sideways = links.filter((link) => !upright(link));
+  // An arrow that turns between two cards needs about 40 pixels there; with less, moving a card sends it all the way around.
   const plan = layoutDiagram(boxes.map((box, index) => ({
-    id: index, header: 96,
-    cards: box.cards.map(({ id, column, under, kind, title, facts }) => ({
-      id, column, under, height: 66 + (facts.length ? facts.length * 17.5 + 6 : 0),
+    id: index, header: 84, side: box.side,
+    cards: box.cards.map(({ id, column, row, kind, title, facts }) => ({
+      id, column, row, height: 66 + (facts.length ? facts.length * 17.5 + 6 : 0),
       width: Math.ceil(Math.max(measure(title, 20), measure(kind, 14), ...facts.map((fact) => measure(fact, 14)))) + 90,
     })),
-  })), links.map(([from, to]) => ({ from, to })), { left: 80, top: 80, cardWidth: 190, gutter: 88 });
+  })), sideways.map(([from, to]) => ({ from, to })), { left: 80, top: 80, cardWidth: 190, gutter: 88, rowGap: 56 });
+  const pathOf = (link) => {
+    if (!upright(link)) return plan.paths[sideways.indexOf(link)];
+    const [a, b] = link.map((id) => plan.cards.get(id));
+    const x = a.x + a.width / 2;
+    return a.y < b.y ? [[x, a.y + a.height], [x, b.y]] : [[x, a.y], [x, b.y + b.height]];
+  };
 
   const skeleton = [];
   boxes.forEach((box, index) => {
@@ -47,9 +57,10 @@ export function drawArchitecture({ boxes, links }, run, measure = measureText) {
       textPart(rect.x + 90, rect.y + 16, box.title, 26, INK), textPart(rect.x + 90, rect.y + 48, box.about, 14, MUTED),
     );
   });
-  const ties = links.map(([from, to, dashed], index) => {
+  const ties = links.map((link, index) => {
+    const [from, to, dashed] = link;
     const id = idOf(`arrow-${index}`);
-    skeleton.push(arrowPart(id, plan.paths[index], TONES[byId.get(from).tone][0], { dashed: Boolean(dashed) }));
+    skeleton.push(arrowPart(id, pathOf(link), TONES[byId.get(from).tone][0], { dashed: Boolean(dashed) }));
     return { id, from: idOf(from), to: idOf(to) };
   });
   cards.forEach(({ id, tone, icon, kind, title, facts }) => {

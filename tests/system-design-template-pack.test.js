@@ -25,4 +25,3 @@ test("each new system design template creates bound Excalidraw shapes, labels, a
     }
   }
 });
-

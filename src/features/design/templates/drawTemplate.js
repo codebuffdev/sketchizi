@@ -24,12 +24,14 @@ export async function drawTemplate(id) {
   };
 }
 
-const PREVIEW = { width: 760, height: 380 };
 const previews = new Map();
 let last = Promise.resolve();
-/** The address of a picture of the template, or "" when it cannot be drawn. One is drawn at a time, so that the page stays quick. */
-export function templatePreview({ id, updatedAt = "" }, dark) {
-  const key = `${id}:${updatedAt}:${dark}`;
+/**
+ * The address of a picture of the template, or "" when it cannot be drawn. `room` is how many pixels of the screen it gets: drawn
+ * larger and then made smaller by the browser, thin lines disappear. One is drawn at a time, so that the page stays quick.
+ */
+export function templatePreview({ id, updatedAt = "" }, dark, room) {
+  const key = `${id}:${updatedAt}:${dark}:${room.width}x${room.height}`;
   if (!previews.has(key)) {
     last = last.then(async () => {
       const drawn = await drawTemplate(id);
@@ -38,7 +40,7 @@ export function templatePreview({ id, updatedAt = "" }, dark) {
         elements: drawn.elements, files: Object.fromEntries(drawn.files.map((file) => [file.id, file])), exportPadding: 12,
         appState: { exportBackground: false, exportWithDarkMode: dark, viewBackgroundColor: "#ffffff" },
         getDimensions: (width, height) => {
-          const scale = Math.min(2, PREVIEW.width / width, PREVIEW.height / height);
+          const scale = Math.min(2, room.width / width, room.height / height);
           return { width: width * scale, height: height * scale, scale };
         },
       });
