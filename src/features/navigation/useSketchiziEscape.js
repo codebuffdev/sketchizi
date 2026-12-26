@@ -27,8 +27,6 @@ export function useSketchiziEscape({
   closeNativeMenu,
   designStudioOpen,
   setDesignStudioOpen,
-  templatesModalOpen,
-  setTemplatesModalOpen,
   exportStudioOpen,
   setExportStudioOpen,
   collaborationOpen,
@@ -41,14 +39,12 @@ export function useSketchiziEscape({
   // An open window closes through the shared handler: with a shape selected, an earlier listener took Escape to clear
   // the selection, and the window stayed open. Same order as the layers below; the command palette on top handles its own Escape.
   const openWindow = commandPaletteOpen ? null : collaborationOpen ? "collaboration"
-    : templatesModalOpen ? "templates"
-      : exportStudioOpen ? "export"
-        : designStudioOpen ? "design"
-          : activeTransientPanel === "shortcuts" ? "shortcuts" : null;
+    : exportStudioOpen ? "export"
+      : designStudioOpen ? "design"
+        : activeTransientPanel === "shortcuts" ? "shortcuts" : null;
   const closeWindowRef = useRef(null);
   closeWindowRef.current = {
     collaboration: () => setCollaborationOpen(false),
-    templates: () => setTemplatesModalOpen(false),
     export: () => setExportStudioOpen(false),
     design: () => setDesignStudioOpen(false),
     shortcuts: () => closePanel("shortcuts"),
@@ -79,10 +75,6 @@ export function useSketchiziEscape({
       // Modal dialogs/backdrops sit above drawers.
       if (collaborationOpen) {
         consumeEscape(() => setCollaborationOpen(false));
-        return;
-      }
-      if (templatesModalOpen) {
-        consumeEscape(() => setTemplatesModalOpen(false));
         return;
       }
       if (exportStudioOpen) {
@@ -140,7 +132,7 @@ export function useSketchiziEscape({
 
     document.addEventListener("keydown", handleKeyDown, true);
     return () => document.removeEventListener("keydown", handleKeyDown, true);
-  }, [activeTransientPanel, closePanel, closeMostRecentDrawer, isZenMode, exitZenMode, commandPaletteOpen, closeCommandPalette, minimapOpen, setMinimapOpen, nativeMenuOpen, closeNativeMenu, designStudioOpen, setDesignStudioOpen, templatesModalOpen, setTemplatesModalOpen, exportStudioOpen, setExportStudioOpen, collaborationOpen, setCollaborationOpen, connectionMode, activateSelectionTool, searchRef, apiRef]);
+  }, [activeTransientPanel, closePanel, closeMostRecentDrawer, isZenMode, exitZenMode, commandPaletteOpen, closeCommandPalette, minimapOpen, setMinimapOpen, nativeMenuOpen, closeNativeMenu, designStudioOpen, setDesignStudioOpen, exportStudioOpen, setExportStudioOpen, collaborationOpen, setCollaborationOpen, connectionMode, activateSelectionTool, searchRef, apiRef]);
 }
 
 /**

@@ -76,7 +76,6 @@ export const SEL = {
   designSearch: "input[aria-label='Search templates']",
   designCategories: "[aria-label='Template categories']",
   designTemplates: "[aria-label='Design templates']",
-  designSelectedActions: "[aria-label='Selected template actions']",
   designDialog: ".design-dialog",
 
   collabShare: ".collaboration-share-panel, [aria-label='Share collaboration']",

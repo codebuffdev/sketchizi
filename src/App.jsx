@@ -14,8 +14,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { createPortal } from "react-dom";
 import IconLibraryPanel from "./IconLibraryPanel";
 import PropertiesPanel from "./PropertiesPanel";
-import { CaptureUpdateAction, getCommonBounds, newElementWith, restoreElements } from "@excalidraw/excalidraw";
-import { convertToExcalidrawElements } from "./features/canvas/convertElements.js";
+import { CaptureUpdateAction, getCommonBounds, newElementWith } from "@excalidraw/excalidraw";
 import { usePanelState } from "./features/navigation/usePanelState";
 import { useNativeSketchiziMenu } from "./features/navigation/useNativeSketchiziMenu";
 import { offerExport, registerExportStudioShortcut } from "./features/navigation/exportStudioShortcut.js";
@@ -78,14 +77,13 @@ import MoreTools from "./components/app/MoreTools";
 import { useIconInsertion } from "./features/icon-library/useIconInsertion";
 import { useCommandPalette } from "./features/navigation/useCommandPalette";
 import { createSketchiziCommandRegistry } from "./features/commands/commandRegistry";
-import { insertArchitecturePack as insertArchitecturePackIntoScene } from "./features/templates/architecturePackInsertion";
+import { finishStudioElements, loadDiagramPictures } from "./features/devops/finishDiagram.js";
 const ThinkingBoard = lazy(() => import("./features/thinking/ThinkingBoard.jsx"));
 const NetworkTab = lazy(() => import("./features/network-lab/NetworkTab.jsx"));
 const MarkdownTab = lazy(() => import("./features/markdown/MarkdownTab.jsx"));
 const TaskManager = lazy(() => import("./features/tasks/TaskManager.jsx"));
 const CreateDesignScreen = lazy(() => import("./features/design/ui/CreateDesignScreen.jsx"));
-import { createProfileForTemplate, createTemplateElements } from "./features/design/templates/templateRegistry.js";
-import { withDesignProfile } from "./features/design/model/designDocument.js";
+import { createDesignProfile, withDesignProfile } from "./features/design/model/designDocument.js";
 import { getAwsResourceDefinitionById } from "./awsResourceDefinitions";
 import { getKubernetesResourceDefinitionById } from "./kubernetesResourceDefinitions";
 import { getNetworkingResourceDefinitionById } from "./networkingResourceDefinitions.js";
@@ -126,7 +124,6 @@ const SqlStudio = lazy(() => import("./features/sql-studio/ui/SqlStudio.jsx"));
 const TerraformStudio = lazy(() => import("./features/terraform-studio/ui/TerraformStudio.jsx"));
 const ActionsStudio = lazy(() => import("./features/actions-studio/ui/ActionsStudio.jsx"));
 const KubernetesStudio = lazy(() => import("./features/kubernetes-studio/ui/KubernetesStudio.jsx"));
-const ArchitectureTemplatesModal = lazy(() => import("./components/app/ArchitectureTemplatesModal"));
 const WritingCheck = lazy(() => import("./features/writing/WritingCheck.jsx"));
 const ExportStudioModal = lazy(() => import("./components/app/ExportStudioModal"));
 import AiAskPanel from "./features/ai/AiAskPanel.jsx";
@@ -188,21 +185,6 @@ const loadStudioScenes = async () => {
   ]);
   return { ...parts, ...products, ...kubernetes, ...compose, ...sql, ...terraform, ...actions, ...compared };
 };
-const svgDataUrl = (svg) => `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
-/** The pictures of a diagram, kept inside the drawing: `[{ fileId, src }]` to files. One that does not load is null. */
-const loadDiagramPictures = (icons) => Promise.all(icons.map(async ({ fileId, src }) => {
-  try {
-    const dataURL = src.startsWith("data:") ? src : svgDataUrl(await fetch(src, { cache: "force-cache" }).then((response) => (response.ok ? response.text() : Promise.reject(new Error(String(response.status))))));
-    return { id: fileId, dataURL, mimeType: "image/svg+xml", created: Date.now(), lastRetrieved: Date.now() };
-  } catch { return null; }
-}));
-/** Elements from a studio's skeleton. The conversion gives every arrow its defaults, so their corners are put back. */
-const finishStudioElements = (skeleton) => {
-  const byId = new Map(skeleton.filter((item) => item.type === "arrow").map((item) => [item.id, item]));
-  return restoreElements(convertToExcalidrawElements(skeleton, { regenerateIds: false }), null, { deleteInvisibleElements: true })
-    .map((element) => (byId.has(element.id) ? { ...element, ...arrowFinish(byId.get(element.id)) } : element));
-};
-const arrowFinish = ({ x, y, points, width, height, customData }) => ({ x, y, points, width, height, customData, elbowed: true, fixedSegments: null, startIsSpecial: null, endIsSpecial: null });
 
 function App() {
   useHudAutoFade();
@@ -227,6 +209,7 @@ function App() {
   const hasOpenTabsRef = useRef(false);
   const tabsReadyRef = useRef(false);
   const [designStudioOpen, setDesignStudioOpen] = useState(false);
+  const openTemplateRef = useRef(null); // for the command palette, which is set up earlier
   const [dockerStudioOpen, setDockerStudioOpen] = useState(false);
   const [kubernetesStudioOpen, setKubernetesStudioOpen] = useState(false);
   const [sqlStudioOpen, setSqlStudioOpen] = useState(false);
@@ -326,7 +309,6 @@ function App() {
   const handleExcalidrawAPI = useCallback((api) => { apiRef.current = api || null; setApiReady(Boolean(api)); }, []);
 
   const [minimapOpen, setMinimapOpen] = useState(false);
-  const [templatesModalOpen, setTemplatesModalOpen] = useState(false);
   const [exportStudioOpen, showExportStudio] = useState(false);
   const setExportStudioOpen = useCallback((open) => { if (!open || offerExport()) showExportStudio(open); }, []);
   // `minimapOpen` is the Map's *pinned* state (M key, command palette, View
@@ -540,7 +522,6 @@ function App() {
     // The Map is a non-modal pill/popover and must not dismiss the menu: the
     // hamburger stays usable while the Map is open.
     if (
-      templatesModalOpen ||
       exportStudioOpen ||
       designStudioOpen ||
       dockerStudioOpen ||
@@ -555,7 +536,6 @@ function App() {
     }
   }, [
     nativeMenuOpen,
-    templatesModalOpen,
     exportStudioOpen,
     designStudioOpen,
     dockerStudioOpen,
@@ -582,38 +562,6 @@ function App() {
     document.addEventListener("pointerdown", onPointerDown, true);
     return () => document.removeEventListener("pointerdown", onPointerDown, true);
   }, [nativeMenuOpen, closeNativeMenu]);
-
-  const createDesignFromStudio = useCallback(({ templateId, name, ruleMode = "guided", templateOptions = {} }) => {
-    const api = apiRef.current;
-    if (!api?.updateScene || !sketchReady) {
-      showToast("The editor is still initializing. Please try again in a moment.", "error");
-      return;
-    }
-    try {
-      const currentElements = api.getSceneElements?.() || [];
-      if (currentElements.some((element) => !element.isDeleted)) {
-        const confirmed = window.confirm("Creating a new design will replace the current canvas. Make sure the current drawing is saved or exported before continuing. Continue?");
-        if (!confirmed) return;
-      }
-      const profile = createProfileForTemplate(templateId, { name, ruleMode, templateOptions });
-      const elements = createTemplateElements(templateId, templateOptions);
-      documentMetadataRef.current = {
-        ...(documentMetadataRef.current || {}),
-        extensions: withDesignProfile(documentMetadataRef.current?.extensions || {}, profile),
-      };
-      api.updateScene({
-        elements,
-        appState: { selectedElementIds: {}, selectedGroupIds: {}, selectedLinearElement: null },
-        captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-      });
-      showElements(api, elements, { animate: false });
-      queueSketchSave(elements, api.getAppState?.() || {});
-      setDesignStudioOpen(false);
-      showToast(`Created ${profile.name}`);
-    } catch (error) {
-      showToast(error?.message || "Unable to create this design. Your current drawing has been preserved.", "error");
-    }
-  }, [sketchReady, queueSketchSave, showToast]);
 
   const collaboration = useCollaboration({ apiRef, showToast, closeNativeMenu, sketchReady, apiReady });
   const { collaborationRef, collaborationRemoteUpdateRef, collaborationRoomId, collaborationClientId, collaborationOpen, setCollaborationOpen, collaborationMode, setCollaborationMode, collaborationDraftName, setCollaborationDraftName, collaborationDisplayName, setCollaborationDisplayName, collaborationSessionName, collaborationRoom, collaborationLink, collaborationStatus, collaborationJoinState, collaborationHostRecovery, collaborationEndedSession, setCollaborationEndedSession, collaborationUsers, collaborationParticipants, collaborationError, collaborationRole, collaborationPermission, collaborationRequestState, collaborationRequests, collaborationAuthorship, chatMessages, chatError, sendChatMessage, connectCollaboration, startCollaboration, createCollaboration, leaveOrEndCollaboration, requestEditAccess, decideEditRequest, revokeEditAccess, updateCollaborationCursor, markLocalViewportNavigation } = collaboration;
@@ -920,8 +868,6 @@ function App() {
     closeNativeMenu,
     designStudioOpen,
     setDesignStudioOpen,
-    templatesModalOpen,
-    setTemplatesModalOpen,
     exportStudioOpen,
     setExportStudioOpen,
     collaborationOpen,
@@ -1017,9 +963,8 @@ function App() {
     systemDesignStudioOpen: systemDesign.enabled,
     openIconLibrary: () => { if (!libraryOpen) togglePanel("icon-library"); requestAnimationFrame(() => searchRef.current?.focus()); },
     insertCatalogIcon: insertCatalogIconAtViewportCenter,
-    insertArchitecturePack: (pack) => insertArchitecturePackIntoScene(apiRef.current, pack, { captureUpdate: CaptureUpdateAction.IMMEDIATELY, complete: (elements) => restoreElements(elements, null) }),
-    openArchitectureTemplates: () => setTemplatesModalOpen(true),
     openDesignTemplates: () => setDesignStudioOpen(true),
+    openTemplate: (template) => openTemplateRef.current?.(template),
   });
   useNativeSketchiziMenu({ apiRef, fileActionsRef, openDashboard, closedTabs, reopenClosedTab, deleteClosedTab, clearClosedTabs, currentFolder, currentFolderFiles, recentFiles, recentFolders, refreshCurrentFolderFiles, handleFileError, useThemeDefaultBackground: preferences.useThemeDefaultBackground, markCanvasBackgroundCustom: preferences.markCanvasBackgroundCustom });
   const handleExcalidrawChange = useExcalidrawScene({
@@ -1530,6 +1475,28 @@ function App() {
   const createWorkflowDiagram = useCallback((model, { target = "tab" } = {}) => drawStudioDiagram({
     build: (scenes) => scenes.buildWorkflowScene(model), name: "Workflow diagram", about: `${model.jobs.length} job${model.jobs.length === 1 ? "" : "s"}`, target,
   }), [drawStudioDiagram]);
+
+  // A template goes on the open canvas when that is still empty, otherwise on a new tab: it never touches a drawing.
+  const openTemplate = useCallback(async ({ id, name }) => {
+    const drawn = await import("./features/design/templates/drawTemplate.js").then(({ drawTemplate }) => drawTemplate(id)).catch(() => null);
+    if (!drawn?.elements.length) {
+      showToast("The template could not be opened. Check your connection and try again.", "error");
+      return false;
+    }
+    const open = canvasTabsRef.current.find((tab) => tab.id === activeCanvasIdRef.current && isDrawingTab(tab));
+    const empty = open && apiRef.current?.updateScene && !apiRef.current.getSceneElements?.().length;
+    const api = await prepareStudioCanvas(empty ? open.id : "tab", diagramTabName("", name, canvasTabsRef.current));
+    if (!api) return false;
+    const profile = createDesignProfile({ name, creationMode: "template", templateId: id, templateVersion: 1 });
+    documentMetadataRef.current = { ...(documentMetadataRef.current || {}), extensions: withDesignProfile(documentMetadataRef.current?.extensions || {}, profile) };
+    addStudioDiagram(api, api.getSceneElementsIncludingDeleted?.() || [], drawn.elements);
+    api.addFiles?.(drawn.files); // after the elements: only then a sticky note is painted at once
+    setDesignStudioOpen(false);
+    if (drawn.missing) showToast(`${name} opened. Some icons did not load.`, "warning");
+    else showToast(`${name} opened`);
+    return true;
+  }, [addStudioDiagram, prepareStudioCanvas, showToast]);
+  openTemplateRef.current = openTemplate;
 
   // Two versions of a text in one diagram.
   const createComparison = useCallback((studio, comparison, { target = "tab" } = {}) => drawStudioDiagram({
@@ -2900,7 +2867,7 @@ function App() {
         <CreateDesignScreen
           isDarkTheme={isDarkTheme}
           onClose={() => setDesignStudioOpen(false)}
-          onCreate={createDesignFromStudio}
+          onCreate={openTemplate}
         />
       )}
       {dockerStudioOpen && <DockerComposeStudio onClose={() => setDockerStudioOpen(false)} onCreateDiagram={createComposeDiagram} onCompare={createComparison} onSwitch={openDevOpsStudio} diagramTabs={studioTabs} blankStart={startupChooserOpen} />}
@@ -2908,13 +2875,6 @@ function App() {
       {sqlStudioOpen && <SqlStudio onClose={() => setSqlStudioOpen(false)} onCreateDiagram={createSqlDiagram} onCompare={createComparison} onSwitch={openDevOpsStudio} diagramTabs={studioTabs} blankStart={startupChooserOpen} />}
       {terraformStudioOpen && <TerraformStudio onClose={() => setTerraformStudioOpen(false)} onCreateDiagram={createTerraformDiagram} onCompare={createComparison} onSwitch={openDevOpsStudio} diagramTabs={studioTabs} blankStart={startupChooserOpen} />}
       {actionsStudioOpen && <ActionsStudio onClose={() => setActionsStudioOpen(false)} onCreateDiagram={createWorkflowDiagram} onCompare={createComparison} onSwitch={openDevOpsStudio} diagramTabs={studioTabs} blankStart={startupChooserOpen} />}
-      {templatesModalOpen && (
-        <ArchitectureTemplatesModal
-          isOpen={templatesModalOpen}
-          onClose={() => setTemplatesModalOpen(false)}
-          apiRef={apiRef}
-        />
-      )}
       </Suspense>
     </div>
   );

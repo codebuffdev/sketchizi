@@ -32,6 +32,12 @@ function prepareNote(rawData) {
   return { file, look: { fileId, status: "saved", crop: null, width: layout.width, height: layout.height, backgroundColor: data.color, customData: { isNote: true, [NOTE_DATA_KEY]: data } } };
 }
 
+/** A finished note for a drawing that is made in one go: its element (still without the usual defaults) and its picture. */
+export function paintedNote({ x, y, data }) {
+  const { file, look } = prepareNote(data);
+  return { file, element: { type: "image", x, y, scale: [1, 1], roughness: 0, ...look } };
+}
+
 export const editNote = (id, field) => window.dispatchEvent(new CustomEvent(EDIT_NOTE_EVENT, { detail: { id, field } }));
 
 /** Add a blank note with its top-left corner at (x, y), open for typing unless the tool stays armed for more. */

@@ -46,7 +46,7 @@ test("a new canvas offers templates below its backgrounds, and keeps the backgro
   await dialog.getByRole("radio", { name: "Dot Grid" }).click();
   await dialog.getByRole("button", { name: "Browse templates" }).click();
   await expect(dialog).toHaveCount(0);
-  const templates = page.getByRole("heading", { name: "What are you designing?" });
+  const templates = page.getByRole("heading", { name: "Templates", exact: true });
   await expect(templates).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(templates).toHaveCount(0);

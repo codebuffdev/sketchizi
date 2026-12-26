@@ -107,12 +107,6 @@ html, body {
 @media (min-width: 1024px) {
   /* The desktop header is already a fixed-width right rail; cap the page-level
      surfaces that otherwise grow with the monitor. */
-  :root .design-studio-intro,
-  :root .design-studio-blank-card,
-  :root .design-studio-catalog {
-    max-width: 1680px;
-    margin-inline: auto;
-  }
   :root [role="dialog"][aria-modal="true"] {
     max-width: min(90vw, 960px);
   }

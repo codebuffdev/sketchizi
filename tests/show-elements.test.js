@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { hasSavedView, showElements, showOpenedDrawing } from "../src/features/canvas/showElements.js";
-import { insertArchitecturePack } from "../src/features/templates/architecturePackInsertion.js";
 
 const shape = (id) => ({ id, type: "rectangle", x: 0, y: 0, width: 10, height: 10, angle: 0 });
 const fakeApi = () => { const calls = []; return { calls, setViewport: (options) => calls.push(options), getSceneElements: () => [], updateScene() {} }; };
@@ -37,12 +36,6 @@ test("a saved view is recognised, also one at the origin", () => {
   assert.equal(hasSavedView({ scrollX: 0, scrollY: 0, zoom: { value: 1 } }), true);
   assert.equal(hasSavedView({ scrollX: 5 }), false);
   assert.equal(hasSavedView(undefined), false);
-});
-
-test("inserting a template shows the template", () => {
-  const api = fakeApi();
-  assert.equal(insertArchitecturePack(api, { id: "p", elements: [{ id: "x", type: "rectangle", x: 0, y: 0, width: 10, height: 10 }] }, { complete: (elements) => elements.map((element) => ({ angle: 0, ...element })) }), true);
-  assert.equal(api.calls[0].target.length, 1);
 });
 
 test("no code relies on the editor's removed scrollToContent alone", () => {

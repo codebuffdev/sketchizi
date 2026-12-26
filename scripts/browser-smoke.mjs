@@ -41,7 +41,7 @@ const openDesignStudio = async (page) => {
   await page.getByRole("button", { name: "Create new tab" }).click();
   await page.getByRole("menuitem", { name: /^Infinity/ }).click();
   await page.getByRole("button", { name: "Browse templates" }).click();
-  await page.getByRole("heading", { name: "What are you designing?" }).waitFor();
+  await page.getByRole("heading", { name: "Templates", exact: true }).waitFor();
 };
 
 // The Smart Studio pill (and its "Studio quick launch" menu) was retired. The
@@ -79,17 +79,12 @@ try {
   await page.goto(`${baseURL}/?editor=1`, { waitUntil: "networkidle", timeout: 60000 });
   await openStartupCanvas(page);
   await openDesignStudio(page);
-  await page.getByRole("tab", { name: "AWS architecture" }).click();
-  await page.getByRole("button", { name: /Three-Tier AWS Web Application/i }).waitFor();
-  await page.getByRole("button", { name: /Three-Tier AWS Web Application/i }).click();
-  await page.getByRole("checkbox", { name: /Configure first/i }).check();
-  await page.getByLabel("Design name").fill("Browser Smoke Test Architecture");
-  await page.getByLabel("AWS region").selectOption("ap-south-1");
-  await page.getByLabel("Environment").selectOption("staging");
-  await page.getByRole("button", { name: /Use template/i }).click();
-  await page.getByRole("heading", { name: "What are you designing?" }).waitFor({ state: "detached", timeout: 30000 });
+  await page.getByRole("button", { name: "Cloud & systems" }).click();
+  await page.locator('.templates-card-picture[data-state="ready"]').first().waitFor({ timeout: 30000 });
+  await page.getByRole("button", { name: "AWS web app" }).click();
+  await page.getByRole("heading", { name: "Templates", exact: true }).waitFor({ state: "detached", timeout: 30000 });
   await page.locator(".excalidraw").waitFor({ timeout: 30000 });
-  console.log("PASS: configured AWS template opens the editor.");
+  console.log("PASS: the AWS template opens on the canvas.");
 
   // Optional engineering studios launch from the Ctrl/Cmd+K command palette.
   await openStudioFromCommandPalette(page, "Docker Compose Studio");
@@ -563,7 +558,7 @@ try {
   await responsive.page.goto(`${baseURL}/?editor=1`, { waitUntil: "networkidle", timeout: 60000 });
   await openStartupCanvas(responsive.page);
   await openDesignStudio(responsive.page);
-  await responsive.page.getByRole("button", { name: "Start blank" }).waitFor();
+  await responsive.page.getByRole("button", { name: "AWS web app" }).waitFor();
   const overflow = await responsive.page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
   if (overflow) throw new Error("Creation screen has horizontal overflow at 390px viewport width.");
   console.log("PASS: creation screen remains usable at 390px without horizontal overflow.");

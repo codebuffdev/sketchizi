@@ -79,3 +79,9 @@ export function attachArrows(source, ties) {
   }
   return elements;
 }
+
+/** A picture with only a viewBox gets its size from it. The canvas does the same; an export without it cuts the picture off. */
+export const withSvgSize = (svg) => svg.replace(/<svg\b[^>]*>/, (tag) => {
+  const [, width, height] = tag.match(/viewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/) || [];
+  return !width || /\s(?:width|height)\s*=/.test(tag) ? tag : tag.replace("<svg", `<svg width="${width}" height="${height}"`);
+});

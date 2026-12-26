@@ -14,8 +14,8 @@ test("browser acceptance validates safe URL and records browser runtime failures
   assert.match(script, /failed same-origin request/);
 });
 
-test("browser acceptance covers configured template, blank canvas, file menu and responsive viewport", () => {
-  for (const pattern of [/Three-Tier AWS Web Application/, /AWS region/, /Environment/, /Start blank/, /\.excalidraw/, /File menu/, /width: 390, height: 844/, /horizontal overflow/]) {
+test("browser acceptance covers two templates, file menu and responsive viewport", () => {
+  for (const pattern of [/AWS web app/, /Flowchart/, /name: "Templates", exact: true/, /\.excalidraw/, /File menu/, /width: 390, height: 844/, /horizontal overflow/]) {
     assert.match(script, pattern);
   }
 });

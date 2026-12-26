@@ -49,7 +49,7 @@ test.describe("J · Architecture validation", () => {
   });
 
   test("Design validation dialog (when reachable)", async ({ qa, page }) => {
-    await openCommand(page, "Browse Design Templates").catch(() => {});
+    await openCommand(page, "Browse Templates").catch(() => {});
     if (!(await isVisible(page, SEL.designScreen, 8000))) return qa.gap("Design validation dialog", "Design Studio not reachable from the command palette");
     const trigger = page.locator("button:has-text('Validate'), button:has-text('Validation'), button[aria-label*='validation' i]").first();
     if (!(await trigger.isVisible().catch(() => false))) return qa.gap("Design validation dialog", "no validation trigger on the template gallery (dialog opens only after generating a design)");

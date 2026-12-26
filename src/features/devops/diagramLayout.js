@@ -34,9 +34,10 @@ function settle(blocks, wishes) {
  * the card's side, or `fromAt` and `toAt` pixels below its top.
  * Returns `{ cards: Map id → { x, y, width, height, column, under }, boxes: Map id → rect, columns: [x], loose: Map id → top of those rows, paths: [points] }`,
  * with one path per link, null when one of its cards is missing. `grow`: Map id → { height, width } keeps that much free at the
- * foot of a card and makes it at least that wide; the height given back is the one without it.
+ * foot of a card and makes it at least that wide; the height given back is the one without it. `cardWidth` is the least width of a
+ * column and `gutter` the room between two.
  */
-export function layoutDiagram(given, links, { left = 0, top = 0, grow = null } = {}) {
+export function layoutDiagram(given, links, { left = 0, top = 0, grow = null, cardWidth = CARD_WIDTH, gutter = GUTTER } = {}) {
   const boxes = grow?.size ? given.map((box) => ({ ...box, cards: box.cards.map((card) => (grow.has(card.id) ? { ...card, height: card.height + grow.get(card.id).height, width: Math.max(card.width || 0, grow.get(card.id).width) } : card)) })) : given;
   // Columns nobody uses take no room. The box at the side comes after all others.
   const hangs = (box, card) => box.cards.some((other) => other.id === card.under && !box.cards.some((third) => third.id === other.under));
@@ -65,7 +66,7 @@ export function layoutDiagram(given, links, { left = 0, top = 0, grow = null } =
   while (mainColumns.length < Math.max(0, ...[...rows.values()].map((spot) => spot.column + 1), ...[...corners.values()].map((column) => column + 1))) mainColumns.push(Infinity);
   const columnOf = (box, card) => rows.get(card.id)?.column ?? corners.get(card.id) ?? indexOf(box, card.column);
   const count = mainColumns.length + sideColumns.length;
-  const widths = Array(count).fill(CARD_WIDTH);
+  const widths = Array(count).fill(cardWidth);
   boxes.forEach((box) => box.cards.forEach((card) => {
     const parent = box.cards.find((other) => other.id === card.under);
     const c = columnOf(box, parent || card);
@@ -74,7 +75,7 @@ export function layoutDiagram(given, links, { left = 0, top = 0, grow = null } =
   const columns = [];
   for (let c = 0; c < count; c += 1) {
     const extra = c === mainColumns.length && mainColumns.length ? BOX_PADDING * 2 : 0;
-    columns.push(c ? columns[c - 1] + widths[c - 1] + GUTTER + extra : left + BOX_PADDING);
+    columns.push(c ? columns[c - 1] + widths[c - 1] + gutter + extra : left + BOX_PADDING);
   }
 
   const blocks = new Map(); // a card with the ones hanging under it
@@ -173,7 +174,7 @@ export function layoutDiagram(given, links, { left = 0, top = 0, grow = null } =
     });
     const bottom = end + BOX_PADDING;
     const x = used.length ? columns[Math.min(...used)] - BOX_PADDING : left;
-    const right = used.length ? columns[Math.max(...used)] + widths[Math.max(...used)] + BOX_PADDING : left + CARD_WIDTH + BOX_PADDING * 2;
+    const right = used.length ? columns[Math.max(...used)] + widths[Math.max(...used)] + BOX_PADDING : left + cardWidth + BOX_PADDING * 2;
     boxRects.set(box.id, { x, y: boxTop, width: right - x, height: bottom - boxTop });
     if (!box.side) nextTop = bottom + BOX_GAP;
   });

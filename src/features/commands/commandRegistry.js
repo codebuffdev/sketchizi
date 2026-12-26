@@ -5,7 +5,7 @@ import { tidyNotes } from "../canvas/arrangeScene.js";
 import { PRESENT_EVENT } from "../frames/presentEvent.js";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { resetView, zoomStep } from "../canvas/focalZoom.js";
-import { ARCHITECTURE_PACKS } from "../templates/architecturePacks.js";
+import { TEMPLATES } from "../design/templates/templateList.js";
 import {
   COMMAND_CATEGORY_INSERT,
   COMMAND_CATEGORY_STUDIOS,
@@ -57,8 +57,7 @@ export function createSketchiziCommandRegistry(context) {
     toggleSystemDesignStudio,
     systemDesignStudioOpen = false,
     insertCatalogIcon,
-    insertArchitecturePack,
-    openArchitectureTemplates,
+    openTemplate,
     openDesignTemplates,
   } = context;
 
@@ -463,37 +462,26 @@ export function createSketchiziCommandRegistry(context) {
       execute: () => insertCatalogIcon(target.icon),
     })),
     {
-      id: "templates.architecture-packs",
-      label: "Browse Architecture Packs",
-      description: "Open curated starter packs for cloud and system design",
-      keywords: ["templates", "packs", "starter", "architecture", "browse"],
-      category: COMMAND_CATEGORY_TEMPLATES,
-      shortcut: "",
-      icon: "◫",
-      available: () => canEdit && typeof openArchitectureTemplates === "function",
-      execute: () => openArchitectureTemplates?.(),
-    },
-    {
       id: "templates.design-catalog",
-      label: "Browse Design Templates",
-      description: "Open the template catalog for AWS, system design, flows and patterns",
-      keywords: ["templates", "catalog", "design", "aws", "patterns", "flows", "new design"],
+      label: "Browse Templates",
+      description: "See all templates: systems, diagrams and planning",
+      keywords: ["templates", "design templates", "catalog", "aws", "flows", "new design", "starter", "architecture", "packs"],
       category: COMMAND_CATEGORY_TEMPLATES,
       shortcut: "",
       icon: "◇",
       available: () => canEdit && typeof openDesignTemplates === "function",
       execute: () => openDesignTemplates?.(),
     },
-    ...ARCHITECTURE_PACKS.map((pack) => ({
-      id: `templates.pack.${pack.id}`,
-      label: `Insert Pack: ${pack.title}`,
-      description: pack.description,
-      keywords: ["template", "pack", "starter", "insert", "load", pack.category, pack.badge, pack.id.replace(/-/g, " ")].filter(Boolean),
+    ...TEMPLATES.map((template) => ({
+      id: `templates.open.${template.id}`,
+      label: `Template: ${template.name}`,
+      description: template.description,
+      keywords: ["template", "starter", ...template.keywords.split(" ")],
       category: COMMAND_CATEGORY_TEMPLATES,
       shortcut: "",
       icon: "◫",
-      available: () => canEdit && typeof insertArchitecturePack === "function",
-      execute: () => insertArchitecturePack(pack),
+      available: () => canEdit && typeof openTemplate === "function",
+      execute: () => openTemplate(template),
     })),
     {
       id: "links.linkTo",

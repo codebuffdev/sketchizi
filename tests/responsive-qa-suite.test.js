@@ -64,7 +64,7 @@ test("suite selectors reference classes/labels that exist in the app source", ()
   for (const cls of ["sketchizi-tool-sidebar", "sketchizi-tool-options-dock", "canvas-tabs-bar", "canvas-tabs-overflow-menu", "library-panel", "properties-panel", "ai-ask-panel", "ai-ask-composer", "design-studio-screen", "sketchizi-export-modal", "startup-canvas-chooser", "k8s-studio", "docker-studio", "collaboration-chat-panel"]) {
     assert.ok(all.includes(cls), `selector class "${cls}" no longer exists in src/ - update tests/responsive/config/selectors.js`);
   }
-  for (const label of ["Open Icon Library", "Toggle Minimap", "Start Collaboration", "Open Kubernetes Studio", "Open Docker Compose Studio", "Browse Design Templates"]) {
+  for (const label of ["Open Icon Library", "Toggle Minimap", "Start Collaboration", "Open Kubernetes Studio", "Open Docker Compose Studio", "Browse Templates"]) {
     assert.ok(all.includes(label), `command "${label}" no longer exists in src/`);
   }
 });

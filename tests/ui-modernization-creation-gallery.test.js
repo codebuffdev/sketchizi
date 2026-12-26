@@ -3,25 +3,19 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const screen = readFileSync(new URL('../src/features/design/ui/CreateDesignScreen.jsx', import.meta.url), 'utf8');
-const css = readFileSync(new URL('../src/features/design/design.css', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../src/features/design/ui/templates-screen.css', import.meta.url), 'utf8');
 
-test('creation gallery provides live result counts and a clear-search action', () => {
-  assert.match(screen, /design-studio-results-meta/);
-  assert.match(screen, /aria-live="polite"/);
-  assert.match(screen, /aria-label="Clear template search"/);
-  assert.match(screen, /setSearch\(""\)/);
+test('the templates say how many were found, and offer a way back when none was', () => {
+  assert.match(screen, /className="templates-count" role="status"/);
+  assert.match(screen, /type="search".*aria-label="Search templates"/);
+  assert.match(screen, /setQuery\(""\); setGroup\("all"\)/);
+  assert.match(screen, /Show all/);
 });
 
-test('empty template results provide an accessible filter reset', () => {
-  assert.match(screen, /design-studio-empty-reset/);
-  assert.match(screen, /setCategory\("all"\)/);
-  assert.match(screen, /Clear filters/);
-});
-
-test('creation screen styling includes premium card states, dark theme, and responsive motion support', () => {
-  for (const selector of ['.design-studio-template-card:hover', '.design-studio-template-card:focus-visible', '.design-studio-results-meta', '.design-studio-dark .design-studio-template-card', '.design-studio-search:focus-within']) {
+test('cards show focus, hover, both themes, phones and reduced motion', () => {
+  for (const selector of ['.templates-card:hover', '.templates-screen button:focus-visible', '.templates-search input:focus', '.templates-screen.is-dark']) {
     assert.ok(css.includes(selector), `missing expected selector: ${selector}`);
   }
   assert.match(css, /prefers-reduced-motion:\s*reduce/);
-  assert.match(css, /@media\s*\(max-width:\s*760px\)/);
+  assert.match(css, /@media \(max-width: 640px\)/);
 });

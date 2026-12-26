@@ -4,8 +4,6 @@ import { readFile } from "node:fs/promises";
 import { getCommandPaletteShortcut, isCommandPaletteShortcut, isMacPlatform } from "../src/features/commands/platformShortcut.js";
 import { getInfrastructureInsertTargets } from "../src/features/commands/engineeringCommandCatalog.js";
 import { rankCommands } from "../src/features/commands/commandPaletteSearch.js";
-import { buildArchitecturePackElements, insertArchitecturePack } from "../src/features/templates/architecturePackInsertion.js";
-import { ARCHITECTURE_PACKS } from "../src/features/templates/architecturePacks.js";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -37,18 +35,6 @@ test("fuzzy search finds engineering commands by service name", () => {
   assert.equal(rankCommands(commands, "ingress")[0].id, "insert.kubernetes.ingress");
   assert.ok(rankCommands(commands, "lmbd").some((command) => command.id === "insert.aws.lambda"));
   assert.ok(rankCommands(commands, "k8s pod").some((command) => command.id === "insert.kubernetes.pod"));
-});
-
-test("architecture pack insertion places packs beside existing work and is shared", () => {
-  const pack = ARCHITECTURE_PACKS[0];
-  const added = buildArchitecturePackElements(pack, [{ x: 500, y: 40, width: 100, height: 50 }], { now: 1, random: () => 0.5 });
-  assert.equal(added.length, pack.elements.length);
-  assert.ok(added.every((element) => element.x >= 580), "offset to the right of existing content");
-  const calls = [];
-  const api = { getSceneElements: () => [], updateScene: (update) => calls.push(update), scrollToContent: () => {} };
-  assert.equal(insertArchitecturePack(api, pack, { captureUpdate: "IMMEDIATELY" }), true);
-  assert.equal(calls[0].captureUpdate, "IMMEDIATELY");
-  assert.equal(insertArchitecturePack(null, pack), false);
 });
 
 test("command palette opens on Ctrl/Cmd+K and exposes the platform hint", async () => {
@@ -83,15 +69,13 @@ test("command palette motion styling and removed Validate Arch entries", async (
 
 test("command registry groups engineering actions", async () => {
   const registry = await read("src/features/commands/commandRegistry.js");
-  for (const id of ["templates.architecture-packs", "templates.design-catalog"]) {
-    assert.ok(registry.includes(`id: "${id}"`), id);
-  }
+  assert.ok(registry.includes('id: "templates.design-catalog"'));
   // Studios are reachable from Ctrl/Cmd+K; validation and design review stay removed.
   for (const id of ["studios.kubernetes", "studios.docker-compose"])
     assert.ok(registry.includes(`id: "${id}"`), id);
   for (const id of ["review.architecture", "studios.system-design-review"])
     assert.ok(!registry.includes(`id: "${id}"`), id);
-  assert.match(registry, /ARCHITECTURE_PACKS\.map/);
+  assert.match(registry, /TEMPLATES\.map/);
   assert.match(registry, /getInfrastructureInsertTargets\(\)\.map/);
   assert.doesNotMatch(registry, /Export Diagram \/ YAML \/ PNG|export\.diagram-yaml-png/);
 });

@@ -6,12 +6,12 @@ const appSource = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8
 const persistenceSource = readFileSync(new URL("../src/features/persistence/useSketchPersistence.js", import.meta.url), "utf8");
 const profileSource = readFileSync(new URL("../src/features/design/model/designDocument.js", import.meta.url), "utf8");
 
-test("Design Studio handoff guards editor readiness and confirms replacing a non-empty canvas", () => {
-  assert.match(appSource, /<CreateDesignScreen[\s\S]*onCreate=\{createDesignFromStudio\}/);
-  assert.match(appSource, /if \(!api\?\.updateScene \|\| !sketchReady\)/);
-  assert.match(appSource, /window\.confirm\("Creating a new design will replace the current canvas/);
+test("a template never replaces a drawing: it goes on an empty canvas or a new tab", () => {
+  assert.match(appSource, /<CreateDesignScreen[\s\S]*onCreate=\{openTemplate\}/);
+  assert.match(appSource, /prepareStudioCanvas\(empty \? open\.id : "tab"/);
   assert.match(appSource, /extensions: withDesignProfile\(documentMetadataRef\.current\?\.extensions \|\| \{\}, profile\)/);
-  assert.match(appSource, /queueSketchSave\(elements, api\.getAppState\?\.\(\) \|\| \{\}\)/);
+  assert.match(appSource, /addStudioDiagram\(api, api\.getSceneElementsIncludingDeleted\?\.\(\) \|\| \[\], drawn\.elements\)/);
+  assert.doesNotMatch(appSource, /will replace the current canvas/);
 });
 
 test("canvas persistence callbacks keep stable identities and declare dependencies", () => {

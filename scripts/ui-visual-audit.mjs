@@ -62,15 +62,15 @@ export async function runUiVisualAudit({ url = baseURL, playwright, screenshotsD
 
       if (viewport.name === "desktop" || viewport.name === "mobile") {
         await page.getByRole("button", { name: /create a new design/i }).click();
-        await page.getByRole("heading", { name: "What are you designing?" }).waitFor();
-        await page.getByRole("button", { name: "Start blank" }).click();
-        await page.getByRole("heading", { name: "What are you designing?" }).waitFor({ state: "detached", timeout: 30000 });
+        await page.getByRole("heading", { name: "Templates", exact: true }).waitFor();
+        await page.getByRole("button", { name: "Flowchart" }).click();
+        await page.getByRole("heading", { name: "Templates", exact: true }).waitFor({ state: "detached", timeout: 30000 });
         await page.locator(".excalidraw").waitFor({ timeout: 30000 });
         await page.screenshot({ path: path.join(screenshotsDir, `${viewport.name}-editor.png`), fullPage: true, animations: "disabled" });
         snapshots.push(`${viewport.name}-editor.png`);
         const editorOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
         if (editorOverflow) failures.push(`${viewport.name}: editor has horizontal document overflow`);
-        checks.push(`${viewport.name}: blank editor rendered without horizontal document overflow`);
+        checks.push(`${viewport.name}: editor rendered without horizontal document overflow`);
       }
     }
     if (failures.length) throw new Error(failures.join("\n"));

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ARCHITECTURE_PACKS } from "../src/features/templates/architecturePacks.js";
+import { TEMPLATES } from "../src/features/design/templates/templateList.js";
 import { SMART_THEMES, applySmartThemeToElements } from "../src/features/canvas/smartThemePalettes.js";
 import { handleStickyNoteRapidFlow } from "../src/features/canvas/stickyNoteFlow.js";
 
@@ -9,8 +9,6 @@ const appHeader = readFileSync(new URL("../src/components/app/DesktopAppHeader.j
 const appSource = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 const canvasSource = readFileSync(new URL("../src/components/app/SketchiziCanvas.jsx", import.meta.url), "utf8");
 const toolbarSource = readFileSync(new URL("../src/components/app/ContextualFormattingToolbar.jsx", import.meta.url), "utf8");
-const templatesModalSource = readFileSync(new URL("../src/components/app/ArchitectureTemplatesModal.jsx", import.meta.url), "utf8");
-const packInsertionSource = readFileSync(new URL("../src/features/templates/architecturePackInsertion.js", import.meta.url), "utf8");
 const advancedCss = readFileSync(new URL("../src/styles/advanced-canvas-suite.css", import.meta.url), "utf8");
 const mapDockCss = readFileSync(new URL("../src/styles/map-dock.css", import.meta.url), "utf8");
 
@@ -44,21 +42,10 @@ test("Capability 2: Export Studio is available in document dropdown while native
   assert.match(stackExport, /compileStack\(nodes, edges, target\)/);
   assert.match(stackExport, /Download/);
 });
-test("Capability 3: Architecture Starter Packs contain production cloud and interview templates", () => {
+test("Capability 3: the templates include cloud systems and an interview board", () => {
   assert.match(appSource, /<GridSetupDialog[\s\S]{0,500}onOpenTemplates=/, "a new canvas offers the templates");
-  assert.ok(appSource.includes("<ArchitectureTemplatesModal"), "App mounts ArchitectureTemplatesModal");
-
-  assert.ok(ARCHITECTURE_PACKS.length >= 4, "Provides at least 4 architecture templates");
-  const ids = ARCHITECTURE_PACKS.map(p => p.id);
-  assert.ok(ids.includes("aws-3tier"), "Includes AWS 3-tier pack");
-  assert.ok(ids.includes("event-driven"), "Includes Kafka event-driven pack");
-  assert.ok(ids.includes("k8s-cluster"), "Includes Kubernetes cluster pack");
-  assert.ok(ids.includes("interview-framework"), "Includes System Design interview pack");
-
-  // Placement logic is shared with the command palette via architecturePackInsertion.js.
-  assert.ok(templatesModalSource.includes("insertArchitecturePack("), "Modal delegates to the shared insertion service");
-  assert.ok(packInsertionSource.includes("offsetX = maxX + 80"), "Computes non-overlapping insertion offset");
-  assert.ok(packInsertionSource.includes("api.updateScene"), "Inserts template into canvas scene");
+  const ids = TEMPLATES.map((template) => template.id);
+  for (const id of ["aws-web-app", "event-driven", "kubernetes", "design-interview"]) assert.ok(ids.includes(id), id);
 });
 
 test("Capability 4: Smart Theme Palettes provide 1-click aesthetic beautifier", () => {

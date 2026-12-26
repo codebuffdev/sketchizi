@@ -24,8 +24,8 @@ test("browser smoke checks AI drawer and header controls without assuming a reti
   assert.match(script, /tools\.x \+ tools\.width > drawer\.x/);
 });
 
-test("browser smoke covers configured AWS template creation and editor handoff", () => {
-  for (const pattern of [/What are you designing\?/, /AWS architecture/, /Three-Tier AWS Web Application/, /Configure first/, /AWS region/, /Environment/, /Use template/, /\.excalidraw/]) {
+test("browser smoke covers opening an AWS template and editor handoff", () => {
+  for (const pattern of [/name: "Templates", exact: true/, /Cloud & systems/, /AWS web app/, /templates-card-picture\[data-state="ready"\]/, /\.excalidraw/]) {
     assert.match(script, pattern);
   }
 });
@@ -46,8 +46,7 @@ test("browser drawing smoke waits for the current active-tab status marker", asy
   assert.doesNotMatch(drawingScript, /canvas-tab-status-dot\.is-ready/);
 });
 
-test("browser smoke covers blank canvas and narrow viewport overflow", () => {
-  assert.match(script, /Start blank/);
+test("browser smoke covers the templates and narrow viewport overflow", () => {
   assert.match(script, /width: 390, height: 844/);
   assert.match(script, /scrollWidth >/);
   assert.match(script, /horizontal overflow/);

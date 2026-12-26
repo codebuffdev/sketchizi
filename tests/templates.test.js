@@ -1,0 +1,75 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { TEMPLATES, TEMPLATE_GROUPS, groupTemplates, listTemplates } from "../src/features/design/templates/templateList.js";
+import { templateDrawing } from "../src/features/design/templates/templateDrawings.js";
+import { withSvgSize } from "../src/features/devops/diagramParts.js";
+
+const boxOf = (element) => [element.x, element.y, element.x + element.width, element.y + element.height];
+const overlap = ([a, b, c, d], [e, f, g, h]) => a < g && e < c && b < h && f < d;
+
+test("every template has its own id, a group and a drawing", () => {
+  assert.equal(new Set(TEMPLATES.map((template) => template.id)).size, TEMPLATES.length);
+  const groups = TEMPLATE_GROUPS.map(([id]) => id);
+  for (const { id, group } of TEMPLATES) {
+    assert.ok(groups.includes(group), id);
+    assert.ok(templateDrawing(id).skeleton.length >= 10, id);
+  }
+  assert.equal(templateDrawing("nothing"), null);
+  assert.equal(templateDrawing("toString"), null);
+});
+
+test("drawings are complete: placed shapes, arrows tied to shapes that exist, icons that exist", () => {
+  for (const { id } of TEMPLATES) {
+    const { skeleton, ties, icons, files } = templateDrawing(id);
+    const ids = skeleton.map((element) => element.id).filter(Boolean);
+    assert.equal(new Set(ids).size, ids.length, `${id}: ids`);
+    for (const element of skeleton) assert.ok(Number.isFinite(element.x) && Number.isFinite(element.y), `${id}: ${element.type}`);
+    for (const tie of ties) assert.ok([tie.id, tie.from, tie.to].every((part) => ids.includes(part)), `${id}: ${tie.id}`);
+    const known = new Set([...icons, ...files].map((file) => file.fileId || file.id));
+    for (const element of skeleton) if (element.fileId) assert.ok(known.has(element.fileId), `${id}: ${element.fileId}`);
+    for (const { src } of icons) if (!src.startsWith("data:")) assert.ok(existsSync(new URL(`../public${src}`, import.meta.url)), `${id}: ${src}`);
+  }
+});
+
+test("in the systems no card lies on another one, and each is connected", () => {
+  for (const { id } of TEMPLATES.filter((template) => template.group === "systems" && template.id !== "design-interview")) {
+    const { skeleton, ties } = templateDrawing(id);
+    const cards = skeleton.filter((element) => element.type === "rectangle" && element.id);
+    cards.forEach((card, index) => cards.slice(index + 1).forEach((other) => assert.ok(!overlap(boxOf(card), boxOf(other)), `${id}: ${card.id} on ${other.id}`)));
+    for (const card of cards) assert.ok(ties.some((tie) => tie.from === card.id || tie.to === card.id), `${id}: ${card.id}`);
+  }
+});
+
+test("two of the same template have different ids", () => {
+  const ids = (drawing) => drawing.skeleton.map((element) => element.id).filter(Boolean);
+  for (const { id } of TEMPLATES) {
+    const first = new Set(ids(templateDrawing(id)));
+    assert.ok(ids(templateDrawing(id)).every((other) => !first.has(other)), id);
+  }
+});
+
+test("search takes every word, in names, descriptions and keywords, and combines with the group", () => {
+  const found = (options) => groupTemplates(TEMPLATES, options).flatMap((group) => group.templates.map((template) => template.id));
+  assert.equal(found({}).length, TEMPLATES.length);
+  assert.deepEqual(found({ query: "K8S" }), ["kubernetes"]);
+  assert.deepEqual(found({ query: "erd" }), ["database"]);
+  assert.deepEqual(found({ query: "system video" }), ["video-upload"]);
+  assert.deepEqual(found({ query: "video", group: "planning" }), []);
+  assert.ok(groupTemplates(TEMPLATES, { group: "planning" }).every((group) => group.id === "planning"));
+});
+
+test("templates saved on this device come first", () => {
+  const before = globalThis.localStorage;
+  const stored = JSON.stringify([{ id: "personal.1", name: "Mine", description: "My own", elements: [] }]);
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: { getItem: () => stored } });
+  try {
+    assert.equal(listTemplates()[0].name, "Mine");
+    assert.equal(groupTemplates(listTemplates())[0].label, "Your templates");
+  } finally { Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: before }); }
+});
+
+test("a picture with only a viewBox gets its size from it, any other stays as it is", () => {
+  assert.equal(withSvgSize('<svg xmlns="x" viewBox="0 0 18 17.5"><g stroke-width="0"/></svg>'), '<svg width="18" height="17.5" xmlns="x" viewBox="0 0 18 17.5"><g stroke-width="0"/></svg>');
+  for (const same of ['<svg width="32" height="32" viewBox="0 0 32 32"/>', "<svg/>"]) assert.equal(withSvgSize(same), same);
+});

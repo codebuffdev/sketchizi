@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { newTextFontFamilyId, normalizeFontFamilyId, withAppFonts } from "../src/features/canvas/fontFamilyDefaults.js";
 import { colorMarkdown, fontCss, parseInlineNodes } from "../src/features/markdown/markdownDocModel.js";
-import { buildArchitecturePackElements } from "../src/features/templates/architecturePackInsertion.js";
-import { ARCHITECTURE_PACKS } from "../src/features/templates/architecturePacks.js";
+import { TEMPLATES } from "../src/features/design/templates/templateList.js";
+import { templateDrawing } from "../src/features/design/templates/templateDrawings.js";
 import { serializeDrawing, parseDrawing } from "../src/fileSystem.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -33,7 +33,7 @@ test("created texts and labels get an offered font", () => {
   assert.equal(ends.start.fontFamily, 4);
   assert.deepEqual(ends.end, { id: "n" });
   assert.equal(same, shape);
-  for (const pack of ARCHITECTURE_PACKS) for (const el of buildArchitecturePackElements(pack)) if (el.type === "text") assert.equal(el.fontFamily, 4);
+  for (const { id } of TEMPLATES) for (const el of templateDrawing(id).skeleton) for (const text of [el.type === "text" && el, el.label]) if (text) assert.equal(text.fontFamily, 4, id);
 });
 
 test("no source creates text in a removed font, or elements without the app's font wrapper", () => {
