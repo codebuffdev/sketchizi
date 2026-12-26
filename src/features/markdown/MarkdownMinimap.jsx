@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import {
   MINIMAP_PAD, MINIMAP_WIDTH, hitsThumb, minimapLayout, minimapScaleX, minimapScaleY, scrollTopForPoint, scrollTopForThumbTop, wordBars,
 } from "./minimapModel.js";
+import { DRAWING_PICTURE_EVENT, paintDrawing } from "../page-drawing/drawingMiniature.js";
 
 const cssVar = (el, name, fallback) => getComputedStyle(el).getPropertyValue(name).trim() || fallback;
 
@@ -73,6 +74,14 @@ function paint(canvas, { editor, article, root, scaleX, scaleY, width, height })
       const nodeW = w * 0.2, nodeH = Math.min(h * 0.3, 9), cy = y + h / 2;
       bar(x + w * 0.2, cy, w * 0.6, 1, accent, 0.5);
       [0.1, 0.4, 0.7].forEach((at) => pill(x + w * at, cy - nodeH / 2, nodeW, nodeH, accent, 0.65, 2));
+      continue;
+    }
+    if (classes.contains("mdb-drawing")) { // its own lines, so it can be recognised
+      const svg = block.querySelector(".mdb-drawing-picture svg");
+      if (svg) paintDrawing(ctx, svg, [scaleX, 0, 0, scaleY, px(0), py(0)], text);
+      else pill(px(r.left), py(r.top), r.width * scaleX, r.height * scaleY, muted, 0.13, 3);
+      const caption = block.querySelector(".mdb-drawing-caption"), c = caption?.getBoundingClientRect();
+      if (caption?.value) words(caption.value, c, { color: muted, alpha: 0.62, thick: 0.46, charWidth: 6.5, lineHeight: c.height, wrap: false });
       continue;
     }
     if (classes.contains("mdb-image")) {
@@ -196,6 +205,7 @@ export default function MarkdownMinimap({ editorRef, articleRef, rootRef, versio
     const onResize = () => schedule(true);
     editor.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize);
+    article?.addEventListener(DRAWING_PICTURE_EVENT, onResize);
     const observer = typeof ResizeObserver === "function" ? new ResizeObserver(onResize) : null;
     if (observer) { [editor, article, track].forEach((el) => el && observer.observe(el)); }
     document.fonts?.ready?.then(() => schedule(true)).catch(() => {});
@@ -203,6 +213,7 @@ export default function MarkdownMinimap({ editorRef, articleRef, rootRef, versio
     return () => {
       editor.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
+      article?.removeEventListener(DRAWING_PICTURE_EVENT, onResize);
       observer?.disconnect();
     };
   }, [editorRef, articleRef, schedule]);

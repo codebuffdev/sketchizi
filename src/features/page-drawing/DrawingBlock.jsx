@@ -3,6 +3,7 @@ import { getLinkHost, subscribeLinkHost } from "../links/linkBridge.js";
 import { parseEmbedCaption, parseEmbedCode, withEmbedCaption } from "../links/embedPayload.js";
 import { elementsOnSpot, parseSpot } from "./drawingSpots.js";
 import { drawingSvg, drawingVersion } from "./drawingPicture.js";
+import { DRAWING_PICTURE_EVENT } from "./drawingMiniature.js";
 import "./page-drawing.css";
 
 export const isDrawingCode = (code) => Boolean(parseSpot(parseEmbedCode(code).address));
@@ -27,6 +28,7 @@ export default function DrawingBlock({ block, ops, theme, handle }) {
       setFailed(false);
       if (svg) { svg.style.cssText = "max-width:100%;height:auto;display:block"; svg.setAttribute("aria-hidden", "true"); pictureRef.current?.replaceChildren(svg); }
       else pictureRef.current?.replaceChildren();
+      pictureRef.current?.dispatchEvent(new Event(DRAWING_PICTURE_EVENT, { bubbles: true }));
     }).catch(() => { if (current) setFailed(true); });
     return () => { current = false; };
   }, [version, address]); // eslint-disable-line react-hooks/exhaustive-deps

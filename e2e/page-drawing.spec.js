@@ -176,3 +176,23 @@ test("the bar sits in the row of the tabs, and goes below them only when there i
   await expect.poll(async () => Math.abs((await place()).bar.y - wide.tabs.y)).toBeLessThan(2);
   await stroke(tab); await done(tab);
 });
+
+test("the minimap shows the lines of a drawing, and follows a change to it", async ({ page: tab }) => {
+  await open(tab);
+  // How much is painted where the drawing is, in the miniature of the page.
+  const painted = () => tab.evaluate(() => {
+    const canvas = document.querySelector(".mdt-minimap-canvas"), editor = document.querySelector(".mdt-editor");
+    const box = document.querySelector(".mdb-drawing-picture").getBoundingClientRect();
+    const scale = canvas.height / editor.scrollHeight, top = (box.top - editor.getBoundingClientRect().top + editor.scrollTop) * scale;
+    const { data } = canvas.getContext("2d").getImageData(0, Math.ceil(top) + 1, canvas.width, Math.max(1, Math.floor(box.height * scale) - 2));
+    let count = 0;
+    for (let i = 3; i < data.length; i += 4) if (data[i] > 60) count += 1;
+    return count;
+  });
+  await addDrawing(tab); await stroke(tab); await done(tab);
+  await expect.poll(painted).toBeGreaterThan(5);
+  const before = await painted();
+  await tab.locator(".mdb-drawing-body").dblclick();
+  await tab.keyboard.press("p"); await stroke(tab, 60); await done(tab);
+  await expect.poll(painted).toBeGreaterThan(before);
+});
