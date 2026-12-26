@@ -9,10 +9,10 @@ const GRID_SETUP_OPTIONS = [
 
 /**
  * Shown once when a new Infinity tab opens. Each choice is previewed live on the
- * canvas behind the card; "Start Drawing" keeps it, while the secondary button
+ * canvas behind the card; "Start Drawing" and "Browse templates" keep it, while the secondary button
  * and Escape restore the pattern the tab opened with.
  */
-export default function GridSetupDialog({ initialStyle, initialEnabled, initialSnap, onPreview, onConfirm }) {
+export default function GridSetupDialog({ initialStyle, initialEnabled, initialSnap, onPreview, onConfirm, onOpenTemplates }) {
   const initialChoice = initialEnabled ? initialStyle : "blank";
   const [choice, setChoice] = useState(initialChoice);
   const [snap, setSnap] = useState(Boolean(initialSnap));
@@ -114,6 +114,11 @@ export default function GridSetupDialog({ initialStyle, initialEnabled, initialS
             );
           })}
         </div>
+
+        <button type="button" className="grid-setup-templates" onClick={() => { confirm(); onOpenTemplates?.(); }}>
+          Browse templates
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+        </button>
 
         <div className="grid-setup-footer">
           <button

@@ -45,7 +45,7 @@ test("Capability 2: Export Studio is available in document dropdown while native
   assert.match(stackExport, /Download/);
 });
 test("Capability 3: Architecture Starter Packs contain production cloud and interview templates", () => {
-  assert.ok(appHeader.includes("onOpenTemplates"), "Header accepts onOpenTemplates prop");
+  assert.match(appSource, /<GridSetupDialog[\s\S]{0,500}onOpenTemplates=/, "a new canvas offers the templates");
   assert.ok(appSource.includes("<ArchitectureTemplatesModal"), "App mounts ArchitectureTemplatesModal");
 
   assert.ok(ARCHITECTURE_PACKS.length >= 4, "Provides at least 4 architecture templates");

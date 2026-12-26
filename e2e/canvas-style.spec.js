@@ -36,3 +36,19 @@ for (const theme of ["dark", "light"]) {
       .filter((part) => part.scrollWidth > part.clientWidth + 1).map((part) => `${part.textContent}: ${part.scrollWidth} in ${part.clientWidth}`))).toEqual([]);
   });
 }
+
+test("a new canvas offers templates below its backgrounds, and keeps the background that was chosen", async ({ page }) => {
+  await page.goto("/?editor=1");
+  await expect(page.locator(".excalidraw canvas.interactive")).toBeVisible();
+  await page.getByRole("button", { name: "Create new tab" }).click();
+  await page.locator(".canvas-tabs-create-option", { hasText: "Infinity" }).click();
+  const dialog = page.getByRole("dialog", { name: "Choose a grid style" });
+  await dialog.getByRole("radio", { name: "Dot Grid" }).click();
+  await dialog.getByRole("button", { name: "Browse templates" }).click();
+  await expect(dialog).toHaveCount(0);
+  const templates = page.getByRole("heading", { name: "What are you designing?" });
+  await expect(templates).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(templates).toHaveCount(0);
+  await expect(page.locator(".sketchizi-grid-spotlight.is-grid-enabled.is-dots-style")).toHaveCount(1);
+});

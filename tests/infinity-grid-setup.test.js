@@ -25,6 +25,7 @@ test('header popover and new-tab picker share one pattern list', () => {
   assert.match(dialog, /value: "blank"/);
   assert.match(dialog, /Snap to grid/);
   assert.match(dialog, /Start Drawing/);
+  assert.match(dialog, /confirm\(\); onOpenTemplates\?\.\(\);[\s\S]{0,60}Browse templates/);
 });
 
 test('new Infinity tabs ask for a grid, file-opening tabs do not', () => {

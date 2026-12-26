@@ -37,8 +37,9 @@ const openDevOpsMenu = async (page) => {
 };
 
 const openDesignStudio = async (page) => {
-  await ensureHeaderVisible(page);
-  await page.getByRole("button", { name: "Canvas style" }).click();
+  // A new canvas offers the templates below its backgrounds.
+  await page.getByRole("button", { name: "Create new tab" }).click();
+  await page.getByRole("menuitem", { name: /^Infinity/ }).click();
   await page.getByRole("button", { name: "Browse templates" }).click();
   await page.getByRole("heading", { name: "What are you designing?" }).waitFor();
 };
@@ -383,11 +384,7 @@ try {
   // Normalize the UI state so the OFF assertion tests the toggle, not a saved default.
   await ensureHeaderVisible(gridSession.page);
   await gridSession.page.getByRole("button", { name: "Canvas style" }).click();
-  const initialPatternSwitch = gridSession.page.getByRole("dialog", { name: "Canvas style" })
-    .getByRole("switch", { name: "Show pattern" });
-  if (await initialPatternSwitch.getAttribute("aria-checked") === "true") {
-    await initialPatternSwitch.click();
-  }
+  await gridSession.page.getByRole("dialog", { name: "Canvas style" }).getByRole("button", { name: /^Blank/ }).click();
   await gridSession.page.getByRole("button", { name: "Canvas style" }).click();
   const canvasLocator = gridSession.page.locator(".desktop-canvas-region .desktop-canvas-view .canvas");
   const sceneBounds = await canvasLocator.boundingBox();
@@ -433,11 +430,7 @@ try {
   // Grid visibility is controlled from the header, not the View menu.
   await ensureHeaderVisible(gridSession.page);
   await gridSession.page.getByRole("button", { name: "Canvas style" }).click();
-  const gridToggle = gridSession.page.getByRole("dialog", { name: "Canvas style" })
-    .getByRole("switch", { name: "Show pattern" });
-  if (await gridToggle.getAttribute("aria-checked") !== "true") {
-    await gridToggle.click();
-  }
+  await gridSession.page.getByRole("dialog", { name: "Canvas style" }).getByRole("button", { name: /^Grid/ }).click();
   await gridSession.page.getByRole("button", { name: "Canvas style" }).click();
   await gridSession.page.waitForFunction(() =>
     document.querySelector(".desktop-canvas-region .sketchizi-grid-spotlight")?.classList.contains("is-grid-enabled"),

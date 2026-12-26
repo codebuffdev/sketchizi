@@ -281,7 +281,6 @@ export default function DesktopAppHeader({
   onDownloadRecoveryBackup,
   onDownloadCanvas,
   onOpenExportStudio,
-  onOpenTemplates,
   onOpenByodbModal,
   onToggleMinimap,
   minimapOpen = false,
@@ -1122,18 +1121,6 @@ export default function DesktopAppHeader({
             <button type="button" role="switch" aria-checked={snapToGrid} className={`csp-row${snapToGrid ? " is-on" : ""}`} onClick={toggleSnapToGrid}>
               <span className="csp-row-label">Snap to grid<small>Shows grid lines that shapes line up with</small></span>
               <span className="csp-switch" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="csp-row"
-              onClick={() => {
-                setGridPopoverOpen(false);
-                setOpenMenu(null);
-                onOpenTemplates?.();
-              }}
-            >
-              <span className="csp-row-label">Browse templates</span>
-              <svg className="csp-row-arrow" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
             </button>
           </section>
         )}

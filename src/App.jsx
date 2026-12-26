@@ -2259,7 +2259,6 @@ function App() {
         onDownloadRecoveryBackup={downloadRecoveryBackup}
         onDownloadCanvas={downloadCanvasFile}
         onOpenExportStudio={() => setExportStudioOpen(true)}
-        onOpenTemplates={() => setDesignStudioOpen(true)}
         onOpenByodbModal={() => setByodbModalOpen(true)}
         onToggleMinimap={() => setMinimapOpen((o) => !o)}
         minimapOpen={minimapOpen}
@@ -2565,6 +2564,7 @@ function App() {
           initialSnap={gridSetupInitialRef.current.snap}
           onPreview={previewGridSetup}
           onConfirm={confirmGridSetup}
+          onOpenTemplates={() => setDesignStudioOpen(true)}
         />
       )}
 
