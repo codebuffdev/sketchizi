@@ -473,7 +473,10 @@ export default function PrimaryDock({
     return installShortcutListener(window, handler);
   }, [apiRef, platform]);
 
-  const rememberedChild = (slot) => findChild(slotMemory[slot.id]) || slot.tools[0];
+  const rememberedChild = (slot) => {
+    const child = findChild(slotMemory[slot.id]) || slot.tools[0];
+    return child.id === "pen" ? findChild(isMousePen() ? "mouse-pen" : "pen") : child;
+  };
   const isArmed = (child) => activeId === armedIdOfChild(child);
 
   // One click on a tool with several kinds arms the kind used last and opens the menu to change it.

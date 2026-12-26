@@ -129,7 +129,7 @@ test("cloud-opened diagrams use their saved name in the editor identity", async 
   assert.match(source, /currentDocumentName=\{cloudSessionRef\.current\.active && !cloudDetached \? cloudDocumentName/);
   assert.match(source, /setCloudDetached\(true\)/);
   assert.match(source, /setCloudDocumentName\(loadedCloudName\)/);
-  assert.match(source, /name: diagram\.name \|\| "Cloud diagram"/);
+  assert.match(await read("../src/features/workspace/cloudFileTab.js"), /name: diagram\.name \|\| "Cloud diagram"/);
   const stylesheet = await read("../src/features/workspace/workspace.css");
   assert.match(stylesheet, /cloud-editor-save-status:not\(\.cloud-editor-save-status-error\):not\(\.cloud-editor-save-status-conflict\)\s*\{display:none!important\}/);
 });

@@ -9,7 +9,7 @@ test("Dashboard opens in-app from the popover and every cloud entry point; cloud
   assert.match(header, /import PostgresWorkspaceDashboard from/);
   assert.match(header, /onOpenDashboard=\{\(\) => \{ void openDashboardOverlay\(\); \}\}/);
   assert.match(header, /<PostgresWorkspaceDashboard\s+open=\{isDashboardOpen\}/);
-  assert.match(header, /onOpenChapter=\{\(project, chapter\) => \{ setIsDashboardOpen\(false\); return onOpenWorkspaceDiagram/);
+  assert.match(header, /onOpenChapter=\{onOpenWorkspaceDiagram\}/);
   assert.match(header, /if \(!isCustomPostgres\) \{\s*try \{\s*const \{ authenticated \} = await fetchCurrentUser\(\)/);
 });
 

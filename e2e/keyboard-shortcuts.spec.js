@@ -17,7 +17,7 @@ async function openCanvas(page) {
 }
 const activeTool = (page) => page.evaluate(() => document.querySelector(".sketchizi-tool-sidebar-active")?.getAttribute("aria-label") || "");
 
-const PRIMARY = [["h", /Pan Canvas/], ["r", /Rectangle/], ["a", /Arrow/], ["p", /Fine Pencil/], ["t", /Text Block/], ["e", /Eraser/], ["v", /Select/]];
+const PRIMARY = [["h", /Pan Canvas/], ["r", /Rectangle/], ["a", /Arrow/], ["p", /Mouse Pen/], ["t", /Text Block/], ["e", /Eraser/], ["v", /Select/]];
 for (const [key, label] of PRIMARY) {
   test(`primary shortcut ${key.toUpperCase()} activates its tool`, async ({ page }) => {
     await openCanvas(page);

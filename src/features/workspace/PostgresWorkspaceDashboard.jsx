@@ -200,18 +200,18 @@ function Modal({ title, titleId, role = "dialog", busy, onClose, children }) {
 }
 
 /** One file, as a card or as a row of the list. */
-function FileItem({ chapter, owner, list, dark, isCurrent, time, menuOpen, renaming, drag, onOpen, onStartRename, onCommitRename, onCancelRename, onMenu }) {
+function FileItem({ chapter, owner, list, dark, isCurrent, isOpening, time, menuOpen, renaming, drag, onOpen, onStartRename, onCommitRename, onCancelRename, onMenu }) {
   const name = titleOf(chapter);
   const kind = fileKind(chapter.document) || "canvas";
   const bytes = getDiagramBytes(chapter, readSizeCache());
-  const when = isCurrent ? <span className="pgw-now">Open now</span> : formatRelativeTime(time);
+  const when = isOpening ? <span className="pgw-now" role="status">Opening…</span> : isCurrent ? <span className="pgw-now">Open now</span> : formatRelativeTime(time);
   const thumb = <button type="button" className="pgw-thumb" aria-label={`Open ${name}`} aria-current={isCurrent || undefined}><FilePicture file={chapter} dark={dark} /></button>;
   const nameNode = renaming
     ? <InlineName value={name} label="File name" onCommit={onCommitRename} onCancel={onCancelRename} />
     : <b className="pgw-name" title={name} onDoubleClick={onStartRename}>{name}</b>;
   const more = <button type="button" className={`pgw-icon pgw-more${menuOpen ? " is-open" : ""}`} aria-haspopup="menu" aria-expanded={menuOpen} aria-label={`Options for ${name}`} title="Options" onClick={(event) => { event.stopPropagation(); onMenu(event.currentTarget); }}><DotsIcon /></button>;
   // One handler for the whole card: the picture is the button keyboards and screen readers use, and its click bubbles here.
-  const shell = { "data-chapter-id": chapter.id, onClick: renaming ? undefined : onOpen, ...(renaming ? {} : drag) };
+  const shell = { "data-chapter-id": chapter.id, "aria-busy": isOpening || undefined, onClick: renaming ? undefined : onOpen, ...(renaming ? {} : drag) };
   if (list) {
     return (
       <div {...shell} className={`pgw-row${drag?.className || ""}`}>
@@ -289,6 +289,7 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [openingId, setOpeningId] = useState(""); // the file that is on its way
   const [limits, setLimits] = useState({ admin: false });
   const [query, setQuery] = useState("");
   const [view, setView] = useState(() => (readStored(VIEW_KEY) === "list" ? "list" : "grid"));
@@ -504,11 +505,20 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
   const changeSort = (value) => { setSort(value); writeStored(SORT_KEY, value); setMenu(null); };
 
   const startFileRename = (chapter) => { if (busy) return; renamingChapterRef.current = chapter.id; setRenamingChapter(chapter.id); };
-  const openChapter = (project, chapter) => {
-    if (!project || !chapter) return;
-    showToast(`Opening "${titleOf(chapter)}"`);
+  // The dashboard stays until the file is here, so nothing else shows in between.
+  const openChapter = async (project, chapter) => {
+    if (!project || !chapter || openingId === chapter.id) return;
     if (chapter.id === activeChapterId) { onClose?.(); return; }
-    onOpenChapter?.(project, chapter);
+    setOpeningId(chapter.id);
+    setError("");
+    try {
+      if (await onOpenChapter?.(project, chapter) === false) return; // another file was clicked meanwhile
+      setOpeningId("");
+      onClose?.();
+    } catch (reason) {
+      setOpeningId((current) => (current === chapter.id ? "" : current));
+      setError(`Could not open "${titleOf(chapter)}". ${reason?.message || "Please try again."}`);
+    }
   };
 
   const createProject = (event) => {
@@ -706,6 +716,7 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
     <FileItem
       key={chapter.id} chapter={chapter} owner={owner ? project : null} list={list} dark={isDark} time={time}
       isCurrent={chapter.id === activeChapterId}
+      isOpening={chapter.id === openingId}
       renaming={renamingChapter === chapter.id}
       menuOpen={menu?.chapter?.id === chapter.id}
       drag={dragProps(project, chapter, reorderable)}

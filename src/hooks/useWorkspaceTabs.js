@@ -21,6 +21,8 @@ import { resolveRemoteTarget } from "../services/storage/storageTargets.js";
 import { referencedTabIds, backlinksFor, buildLinkIndex } from "../features/links/linkIndex.js";
 import { normalizeClosedTabs, buildClosedTabRecord, pushClosedTab, restoreClosedTab, removeClosedTab, isTabBackedByFileOrCloud } from "../features/workspace/closedTabs.js";
 import { chapterActivityStore } from "../features/canvas/chapterActivity.js";
+import { readCloudFile } from "../features/workspace/cloudFileTab.js";
+import { getCollaborationRoomId } from "../collaboration.js";
 import { normalizeCloudDiagramResponse } from "../features/workspace/cloudDiagramPayload.js";
 import { recordWorkspaceItemOpened } from "../features/workspace/workspacePresentation.js";
 import { buildChapterEditorUrl } from "../features/workspace/useChapterNavigation.js";
@@ -93,7 +95,6 @@ export function useWorkspaceTabs({
   handleExcalidrawAPI,
   markCurrentDocumentChanged,
   retryLocalSave,
-  saveCloudDiagramNow,
   saveStatus,
   setActiveCanvasId,
   setActiveWorkspaceTabId,
@@ -915,7 +916,7 @@ export function useWorkspaceTabs({
 
   // Refreshes every open cloud canvas after the tabs are on screen, not only the active one: tabs must be current
   // after a full reload, but a slow or sleeping server must not hold the whole app back.
-  const refreshCloudTabs = useCallback((loadingDiagramId) => {
+  const refreshCloudTabs = useCallback((loadingDiagramId, onlyDiagramId = "") => {
     // Only canvases that belong to the ACTIVE provider. The others are kept exactly as saved: never closed, never
     // refreshed from, and never saved to, a provider that did not issue their diagram id.
     const activeProviderKey = resolveRemoteTarget().key;
@@ -932,6 +933,7 @@ export function useWorkspaceTabs({
     for (const tab of canvasTabsRef.current) {
       const session = tab.snapshot?.cloudSession;
       if (!session?.active || !session.diagramId || session.diagramId === loadingDiagramId) continue;
+      if (onlyDiagramId && session.diagramId !== onlyDiagramId) continue;
       if (!tabBelongsToProvider(tab, activeProviderKey)) continue;
       const startState = tab.snapshot.cloudSaveState?.state;
       if (hasUnsavedCloudState(startState)) continue;
@@ -1221,44 +1223,54 @@ export function useWorkspaceTabs({
     requestOpenDashboard();
   }, []);
 
-  // Header Workspace quick switcher. Before leaving for another chapter: flush a
-  // pending cloud save, confirm if it cannot be saved, and persist every open
-  // canvas tab so the editor restores them (and focuses / adds the chapter's tab).
-  const prepareEditorExit = useCallback(async () => {
-    if (cloudSessionRef.current.active) {
-      if (["pending", "saving"].includes(cloudSaveStateRef.current.state)) {
-        saveCloudDiagramNow();
-        await new Promise((resolve) => setTimeout(resolve, 60));
-        await cloudSaveQueueRef.current.catch(() => {});
-        await new Promise((resolve) => setTimeout(resolve, 60));
-      }
-      if (["error", "conflict", "pending", "saving"].includes(cloudSaveStateRef.current.state)
-        && !window.confirm("This chapter has changes that are not saved to Saved Files. Switch chapters anyway?")) return false;
+  // Opens a saved file in a tab of this page. Nothing on screen changes until the file is here; when it cannot be read this
+  // throws, and the list the person clicked in says so. Returns false when another file was opened meanwhile.
+  const latestOpenRef = useRef(0);
+  const openCloudFile = useCallback(async (projectId, diagramId) => {
+    // A shared room belongs to the page, and before the tabs are back there is nothing to add one to: load the page for the file.
+    if (getCollaborationRoomId() || !canvasTabsRestoredRef.current) {
+      window.location.assign(buildChapterEditorUrl(projectId, diagramId));
+      return true;
     }
-    if (canvasTabsRestoredRef.current) {
-      const latest = captureOpenCanvasTabs();
-      canvasTabsRef.current = latest;
-      try {
-        await saveCanvasTabs(latest);
-      } catch (error) {
-        showToast(error.message || "Unable to preserve open canvases. Try again.", "error");
-        return false;
-      }
+    const ticket = latestOpenRef.current += 1;
+    const show = (tabId) => {
+      startupChoiceMadeRef.current = true;
+      setStartupChooserOpen(false);
+      selectWorkspaceTab(tabId);
+    };
+    const providerKey = resolveRemoteTarget().key;
+    const findOpen = () => canvasTabsRef.current.find((tab) => tab.snapshot?.cloudSession?.active
+      && tab.snapshot.cloudSession.diagramId === diagramId && tabBelongsToProvider(tab, providerKey));
+    const open = findOpen();
+    if (open) {
+      show(open.id);
+      refreshCloudTabs("", diagramId);
+      return true;
     }
+    const result = await workspaceClient.getDiagram(diagramId);
+    if (ticket !== latestOpenRef.current) return false;
+    const already = findOpen();
+    if (already) { show(already.id); return true; }
+    const { diagram, session, tab } = readCloudFile(result, { diagramId, projectId });
+    chapterActivityStore.mergeServer(session.diagramId, diagram);
+    const id = `cloud-${diagramId}-${Date.now()}`;
+    persistCanvasTabs([...captureOpenCanvasTabs(), {
+      id, ...createTabDates(), ...tab,
+      snapshot: { systemDesign: { ...DEFAULT_SYSTEM_DESIGN_TAB_STATE }, ...tab.snapshot },
+    }]);
+    show(id);
     return true;
-  }, [captureOpenCanvasTabs, saveCloudDiagramNow, showToast]);
+  }, [captureOpenCanvasTabs, persistCanvasTabs, refreshCloudTabs, selectWorkspaceTab]);
 
   const openWorkspaceDiagram = useCallback(async (project, diagram) => {
-    if (!project?.id || !diagram?.id) return;
-    if (!(await prepareEditorExit())) return;
+    if (!project?.id || !diagram?.id) return false;
     const usedAt = new Date().toISOString();
     recordWorkspaceItemOpened(diagram.id, usedAt);
-    await Promise.race([
-      workspaceClient.updateDiagram(diagram.id, { lastOpenedAt: usedAt }).catch(() => {}),
-      new Promise((resolve) => setTimeout(resolve, 1200)),
-    ]);
-    window.location.assign(buildChapterEditorUrl(project.id, diagram.id));
-  }, [prepareEditorExit]);
+    const opened = await openCloudFile(project.id, diagram.id);
+    // For "Recent" on other computers; nobody waits for it.
+    workspaceClient.updateDiagram(diagram.id, { lastOpenedAt: usedAt }).catch(() => {});
+    return opened;
+  }, [openCloudFile]);
 
   // The Dashboard moved a file to another project: tabs that hold it follow, so later saves and lists use the new project.
   useEffect(() => {
@@ -1280,7 +1292,6 @@ export function useWorkspaceTabs({
   const createWorkspaceChapter = useCallback(async (project, name, kind = "canvas") => {
     const chapterName = String(name || "").trim();
     if (!project?.id || !chapterName) return;
-    if (!(await prepareEditorExit())) throw new Error("The file was not created.");
     const currentDiagrams = readDiagramRows(await workspaceClient.listDiagrams(project.id));
     if (findDuplicateDiagramName(currentDiagrams, chapterName)) {
       throw new Error("A diagram with this name already exists in this project.");
@@ -1300,12 +1311,9 @@ export function useWorkspaceTabs({
     const next = appendChapter(chapters, { ...created, name: created.name || chapterName, chapterStatus: "up-next" });
     writeChapterLayout(project.id, buildChapterLayout(next));
     recordWorkspaceItemOpened(created.id);
-    await Promise.race([
-      workspaceClient.updateDiagramChapter(created.id, next[next.length - 1]).catch(() => {}),
-      new Promise((resolve) => setTimeout(resolve, 1500)),
-    ]);
-    window.location.assign(buildChapterEditorUrl(project.id, created.id));
-  }, [prepareEditorExit]);
+    workspaceClient.updateDiagramChapter(created.id, next[next.length - 1]).catch(() => {});
+    await openCloudFile(project.id, created.id);
+  }, [openCloudFile]);
 
   useEffect(() => {
     const flushCanvasTabs = () => {

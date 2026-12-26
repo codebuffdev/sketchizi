@@ -1364,7 +1364,7 @@ export default function DesktopAppHeader({
       <PostgresWorkspaceDashboard
         open={isDashboardOpen}
         onClose={() => setIsDashboardOpen(false)}
-        onOpenChapter={(project, chapter) => { setIsDashboardOpen(false); return onOpenWorkspaceDiagram?.(project, chapter); }}
+        onOpenChapter={onOpenWorkspaceDiagram}
         activeProjectId={activeCloudProjectId}
         activeChapterId={activeCloudDiagramId}
         isDark={Boolean(isDarkTheme)}

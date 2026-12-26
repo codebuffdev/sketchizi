@@ -16,11 +16,11 @@ import { ownerOf } from "../features/workspace/diagramOwnership.js";
 import { resolveRemoteTarget } from "../services/storage/storageTargets.js";
 import { useStorageTarget } from "../services/storage/useStorageTarget.js";
 import { cacheSceneFiles, createCloudDocument, sanitizeCloudAppState } from "../features/workspace/cloudDocument.js";
-import { SYSTEM_DESIGN_TAB_MODE, resolveCloudTabMode, tabPatchForMode, withTabModeExtension } from "../features/workspace/cloudTabMode.js";
-import { DEFAULT_SYSTEM_DESIGN_TAB_STATE } from "../features/system-design/systemDesignTabState.js";
+import { resolveCloudTabMode, tabPatchForMode, withTabModeExtension } from "../features/workspace/cloudTabMode.js";
 import { saveCanvasTabs } from "../persistence.js";
 import { hasCloudSceneChange, allowsEmptyCloudSave, isActiveCloudSession, resolveCloudLoadTarget } from "../features/workspace/cloudSavePolicy.js";
 import { chapterActivityStore } from "../features/canvas/chapterActivity.js";
+import { readCloudFile } from "../features/workspace/cloudFileTab.js";
 import { normalizeCloudDiagramResponse } from "../features/workspace/cloudDiagramPayload.js";
 import { restoreElements, CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { measureCloudPayloadBytes } from "../features/workspace/cloudDocument.js";
@@ -718,7 +718,9 @@ export function useDocumentPersistence({
     };
     workspaceClient.getDiagram(cloudDiagramId).then((result) => {
       if (cancelled) return;
-      const { diagram, document, name: loadedCloudName } = normalizeCloudDiagramResponse(result, cloudDiagramId);
+      const { diagram, document, session, tab: loadedTab } = readCloudFile(result, { diagramId: cloudDiagramId, projectId: cloudProjectId });
+      const { name: loadedCloudName, snapshot: loadedSnapshot } = loadedTab;
+      const { elements, format } = loadedSnapshot;
       chapterActivityStore.mergeServer(diagram.id || cloudDiagramId, diagram);
       const disposition = resolveCloudLoadTarget({
         targetTabId,
@@ -731,32 +733,11 @@ export function useDocumentPersistence({
         forgetCloudLink();
         return;
       }
-      const elements = restoreElements(document.elements, null, { repairBindings: true });
-      const format = document.format || diagram.format || "excalidraw";
-      // A Storyboards board reopens as Storyboards (not a plain canvas): the mode is read from the
-      // document's extensions, with a frameOrder heuristic for boards saved before the marker existed.
-      const tabModePatch = tabPatchForMode(resolveCloudTabMode(document), document);
-      const session = {
-        active: true,
-        diagramId: diagram.id || cloudDiagramId,
-        projectId: diagram.projectId || cloudProjectId,
-        revision: diagram.revision ?? result?.revision ?? result?.version ?? 0,
-        name: diagram.name || "Cloud diagram",
-      };
-      const loadedSnapshot = {
-        elements, appState: document.appState || {}, files: document.files || {},
-        metadata: document.metadata || {}, extensions: document.extensions || {},
-        format, file: null,
-        // A System Design file opens with its studio, as it was made.
-        ...(tabModePatch.type === SYSTEM_DESIGN_TAB_MODE ? { systemDesign: { ...DEFAULT_SYSTEM_DESIGN_TAB_STATE, active: true } } : {}),
-        cloudSession: { ...session }, cloudDetached: false,
-        cloudSaveState: { state: "saved", error: "" }, cloudDocumentName: loadedCloudName,
-      };
       if (disposition === "store") {
         // The user is on another tab. Keep the live canvas and cloud flags of
         // that tab untouched; the loaded document is applied from the tab's
         // snapshot the next time the cloud tab is activated.
-        updateTargetTab((tab) => ({ ...tab, ...tabModePatch, name: loadedCloudName, snapshot: loadedSnapshot, dirty: false })).then(forgetCloudLink);
+        updateTargetTab((tab) => ({ ...tab, ...loadedTab })).then(forgetCloudLink);
         settled = true;
         cloudRestoringTabIdRef.current = "";
         return;
@@ -793,7 +774,7 @@ export function useDocumentPersistence({
       setCurrentFileRef.current?.(null);
       setSavedSketch({ elements, appState: document.appState || {}, files: document.files || {}, metadata: document.metadata || {}, extensions: document.extensions || {}, format });
       applied = true;
-      updateTargetTab((tab) => ({ ...tab, ...tabModePatch, name: loadedCloudName, snapshot: { ...loadedSnapshot, cloudSession: { ...cloudSessionRef.current } }, dirty: false })).then(forgetCloudLink);
+      updateTargetTab((tab) => ({ ...tab, ...loadedTab, snapshot: { ...loadedSnapshot, cloudSession: { ...cloudSessionRef.current } } })).then(forgetCloudLink);
       // Same as for a tab: a saved view is kept.
       if (!hasSavedView(sanitizeCloudAppState(document.appState || {}))) showOpenedDrawing(api, elements);
 

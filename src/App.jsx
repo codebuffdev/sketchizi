@@ -695,7 +695,6 @@ function App() {
     handleExcalidrawAPI,
     markCurrentDocumentChanged,
     retryLocalSave,
-    saveCloudDiagramNow,
     saveStatus,
     setActiveCanvasId,
     setActiveWorkspaceTabId,

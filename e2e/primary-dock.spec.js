@@ -273,7 +273,7 @@ test("a stamp takes the color chosen before or after it is placed, and that colo
 
 test("P takes the pen used last, also after a reload; Alt+Shift+P is the Pencil", async ({ page }) => {
   await openCanvas(page);
-  await pickChild(page, false, "freehand", "mouse-pen");
+  await page.keyboard.press("p"); // nothing chosen yet: the Mouse Pen
   await expect(page.locator(PILL)).toHaveAttribute("aria-label", /Mouse Pen/);
   await openRail(page, false, "freehand");
   await expect(page.locator(`${RAIL} [data-tool="mouse-pen"] .sketchizi-tool-sidebar-key`)).toHaveText("P");
@@ -283,11 +283,17 @@ test("P takes the pen used last, also after a reload; Alt+Shift+P is the Pencil"
   await page.keyboard.press("p");
   await expect(page.locator(PILL)).toHaveAttribute("aria-label", /Mouse Pen/);
   await page.reload();
-  await expect(page.locator(DOCK)).toBeVisible();
-  await page.keyboard.press("p");
-  await expect(page.locator(PILL)).toHaveAttribute("aria-label", /Mouse Pen/);
+  await expect(async () => { // a key pressed before the canvas is ready does nothing
+    await page.keyboard.press("p");
+    await expect(page.locator(PILL)).toHaveAttribute("aria-label", /Mouse Pen/, { timeout: 500 });
+  }).toPass({ timeout: 20_000 });
   await page.keyboard.press("Alt+Shift+P");
   await expect(page.locator(PILL)).toHaveAttribute("aria-label", /Pencil/);
+  await page.reload();
+  await expect(async () => { // a key pressed before the canvas is ready does nothing
+    await page.keyboard.press("p");
+    await expect(page.locator(PILL)).toHaveAttribute("aria-label", /Pencil/, { timeout: 500 });
+  }).toPass({ timeout: 20_000 });
 });
 
 test("the steadiness of the Mouse Pen is the user's to set, changes the line, and is remembered", async ({ page }) => {

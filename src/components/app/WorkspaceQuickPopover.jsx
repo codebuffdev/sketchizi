@@ -86,6 +86,7 @@ export default function WorkspaceQuickPopover({
   const [loadingProjects, setLoadingProjects] = useState(false);
   const [loadingChapters, setLoadingChapters] = useState(false);
   const [error, setError] = useState("");
+  const [openingId, setOpeningId] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
   const [newKind, setNewKind] = useState("canvas");
@@ -318,10 +319,12 @@ export default function WorkspaceQuickPopover({
     if (busy) return;
     if (diagram.id === activeDiagramId) { onClose?.(); return; }
     setBusy(true);
+    setOpeningId(diagram.id);
+    setError("");
     try {
-      onClose?.();
       await onOpenDiagram?.(owner, diagram);
-    } finally { setBusy(false); }
+      onClose?.();
+    } catch { setError("open-failed"); } finally { setBusy(false); setOpeningId(""); }
   };
 
   const startCreate = () => {
@@ -579,7 +582,7 @@ export default function WorkspaceQuickPopover({
                       <span className="workspace-popover-chapter-name" title={titleOf(chapter)}><MarkedName name={titleOf(chapter)} needle={needle} /></span>
                       <span className="workspace-popover-chapter-meta">{about}</span>
                     </span>
-                    {current
+                    {openingId === chapter.id ? <span className="workspace-popover-chapter-now" role="status">Opening…</span> : current
                       ? <span className="workspace-popover-chapter-now">Open now</span>
                       : bytes !== null && <span className="workspace-popover-chapter-size">{formatBytes(bytes)}</span>}
                   </button>
@@ -587,6 +590,7 @@ export default function WorkspaceQuickPopover({
               );
             })}
           </ul>
+          {error === "open-failed" && <p className="workspace-popover-note" role="status">Couldn't open that. Please try again.</p>}
           {error === "create-failed" && <p className="workspace-popover-note" role="status">Couldn't create that. Please try again.</p>}
           {formOpen ? (
             <form className="workspace-popover-form workspace-popover-section" onSubmit={submitCreate}>

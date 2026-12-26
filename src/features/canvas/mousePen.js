@@ -16,9 +16,9 @@ const write = (key, value) => { try { window.localStorage.setItem(key, value); }
 const clampSteadiness = (value) => Math.round(Math.min(100, Math.max(0, value)));
 let chosen = null, steadiness = null;
 
-/** Whether the pen in use is the Mouse Pen; remembered on this device. */
+/** Whether the pen in use is the Mouse Pen: it is until someone picks the Pencil, which is remembered on this device. */
 export function isMousePen() {
-  if (chosen === null) chosen = read(PEN_KEY) === "1";
+  if (chosen === null) chosen = read(PEN_KEY) !== "0";
   return chosen;
 }
 export function setMousePen(on) {
