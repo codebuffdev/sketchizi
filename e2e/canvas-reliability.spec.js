@@ -137,9 +137,9 @@ test("a sticky note is open for typing at once; Tab and Enter add separate, undo
   expect([right.x > note.x, right.y === note.y, below.x === right.x, below.y >= right.y + right.height, below.height < right.height]).toEqual([true, true, true, true, true]);
 
   await page.keyboard.press("Control+z");
-  expect((await notesOf(page)).map((n) => n.id)).toEqual([note.id, right.id]);
+  await expect.poll(async () => (await notesOf(page)).map((n) => n.id)).toEqual([note.id, right.id]);
   await page.keyboard.press("Control+z");
-  expect((await notesOf(page))[1].note.text).toBe("");
+  await expect.poll(async () => (await notesOf(page))[1].note.text).toBe("");
 });
 
 test("a note's colour, checkboxes, Pin and Expand work on the canvas, and words being typed survive a reload", async ({ page }) => {

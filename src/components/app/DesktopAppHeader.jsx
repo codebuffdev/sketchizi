@@ -82,14 +82,6 @@ function CanvasActionIcon({ name }) {
   return <span className="canvas-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name] || paths.save}</svg></span>;
 }
 
-function CheckBadge({ size }) {
-  return (
-    <span className="csp-check" style={{ width: size, height: size }} aria-hidden="true">
-      <svg viewBox="0 0 12 12" width={size - 5} height={size - 5} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m2.6 6.4 2.2 2.2 4.6-5" /></svg>
-    </span>
-  );
-}
-
 function canRun(command) {
   if (!command) return false;
   try {
@@ -1103,63 +1095,45 @@ export default function DesktopAppHeader({
         </button>
         {gridPopoverMounted && (
           <section className="sketchizi-header-grid-popover csp" data-state={gridPopoverClosing ? "closing" : "open"} role="dialog" aria-label="Canvas style">
-            <div className="csp-header">
-              <div className="csp-heading">
-                <span className="csp-heading-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" /><rect x="14" y="14" width="6" height="6" rx="1" /></svg>
-                </span>
-                <div className="csp-heading-copy"><strong>Canvas Style</strong><small>Choose how your canvas looks.</small></div>
-              </div>
-              <div className="csp-show">
-                <span id="csp-show-label">Show pattern</span>
-                <button type="button" role="switch" aria-checked={gridEnabled} aria-labelledby="csp-show-label" className={`csp-switch${gridEnabled ? " is-on" : ""}`} onClick={() => onToggleGrid?.()}><span /></button>
-              </div>
+            <h4 className="csp-title">Canvas background</h4>
+            <div className="csp-pattern-grid" role="group" aria-label="Canvas patterns">
+              {[["blank", "Blank", "No pattern"], ...CANVAS_PATTERN_OPTIONS].map(([value, label, description]) => {
+                const blank = value === "blank";
+                const active = blank ? !gridEnabled : gridEnabled && gridStyle === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    className={`csp-pattern-card${active ? " is-active" : ""}`}
+                    aria-pressed={active}
+                    aria-label={`${label}. ${description}`}
+                    title={description}
+                    onClick={() => {
+                      if (!blank) onGridStyleChange?.(value);
+                      if (gridEnabled === blank) onToggleGrid?.();
+                    }}
+                  >
+                    <PatternThumb kind={value} size={56} />
+                    <span className="csp-pattern-name">{label}</span>
+                  </button>
+                );
+              })}
             </div>
-
-            <div className="csp-section" role="group" aria-label="Canvas patterns">
-              <div className="csp-section-head">
-                <h4 className="csp-section-title">Canvas patterns</h4>
-                <button type="button" role="switch" aria-checked={snapToGrid} className={`csp-snap${snapToGrid ? " is-on" : ""}`} onClick={toggleSnapToGrid} title="Snap objects to the grid while drawing">
-                  <span>Snap to grid</span><span className="csp-snap-dot" aria-hidden="true" />
-                </button>
-              </div>
-              <div className={`csp-pattern-grid${gridEnabled ? "" : " is-dimmed"}`}>
-                {CANVAS_PATTERN_OPTIONS.map(([value, label, description]) => {
-                  const active = gridStyle === value;
-                  return (
-                    <button
-                      key={value}
-                      type="button"
-                      className={`csp-card csp-pattern-card${active ? " is-active" : ""}`}
-                      aria-pressed={active}
-                      aria-label={`${label}. ${description}`}
-                      onClick={() => {
-                        onGridStyleChange?.(value);
-                        if (!gridEnabled) onToggleGrid?.();
-                      }}
-                    >
-                      {active && <CheckBadge size={15} />}
-                      <PatternThumb kind={value} />
-                      <strong>{label}</strong>
-                      <small>{description}</small>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
+            <button type="button" role="switch" aria-checked={snapToGrid} className={`csp-row${snapToGrid ? " is-on" : ""}`} onClick={toggleSnapToGrid}>
+              <span className="csp-row-label">Snap to grid<small>Shows grid lines that shapes line up with</small></span>
+              <span className="csp-switch" aria-hidden="true" />
+            </button>
             <button
               type="button"
-              className="csp-template-btn"
+              className="csp-row"
               onClick={() => {
                 setGridPopoverOpen(false);
                 setOpenMenu(null);
                 onOpenTemplates?.();
               }}
             >
-              <span className="csp-template-icon" aria-hidden="true">◇</span>
-              <span className="csp-template-label">Browse templates</span>
-              <span className="csp-template-arrow" aria-hidden="true">→</span>
+              <span className="csp-row-label">Browse templates</span>
+              <svg className="csp-row-arrow" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
             </button>
           </section>
         )}

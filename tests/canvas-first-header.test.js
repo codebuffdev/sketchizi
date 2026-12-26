@@ -102,14 +102,16 @@ test("Canvas patterns menu contains only grid patterns, not appearance presets",
   assert.match(styles, /color-scheme: dark/);
 });
 
-test("Canvas Style popover has an inline snap toggle and no footer info line", async () => {
+test("Canvas Style popover: Blank is one of the patterns, snap is a labelled switch, and no footer info line", async () => {
   const header = await read("../src/components/app/DesktopAppHeader.jsx");
   const styles = await read("../src/styles/canvas-style-patterns.css");
   assert.match(header, /Snap to grid/);
+  assert.match(header, /\["blank", "Blank", "No pattern"\], \.\.\.CANVAS_PATTERN_OPTIONS/);
+  assert.doesNotMatch(header, /Show pattern|is-dimmed/); // one choice, not a switch beside greyed-out cards
   assert.match(header, /Browse templates/);
   assert.doesNotMatch(header, /Grid displays a uniform pattern across the canvas/);
-  assert.match(styles, /width: min\(348px/);
-  assert.match(styles, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
+  assert.match(styles, /width: min\(396px/);
+  assert.match(styles, /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
   assert.match(styles, /transform-origin: top right/);
   assert.match(styles, /cubic-bezier\(0\.22, 1, 0\.36, 1\)/);
   assert.match(styles, /cubic-bezier\(0\.4, 0, 1, 1\)/);
