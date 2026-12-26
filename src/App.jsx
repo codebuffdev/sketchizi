@@ -110,7 +110,8 @@ import { buildLinkAddress, parseLinkAddress, toMarkdownLink } from "./features/l
 import { ensureAnchor, readAnchors } from "./features/links/anchors.js";
 import { backlinksFor, buildLinkIndex, describeAddress, resolveStatus } from "./features/links/linkIndex.js";
 import PageDrawing from "./features/page-drawing/PageDrawing.jsx";
-import { elementsOnSpot, spotAddress } from "./features/page-drawing/drawingSpots.js";
+import { elementsOnSpot, spotAddress, spotCenter } from "./features/page-drawing/drawingSpots.js";
+import { OPEN_TEMPLATES_EVENT, middleOfView, offsetForTemplate, selectionOf } from "./features/design/templates/templatePlace.js";
 import { sceneOfTab } from "./features/workspace/tabScene.js";
 import SplitPane from "./features/links/SplitPane.jsx";
 import { getActiveSelectedElementIds } from "./features/canvas/selectedElementIds.js";
@@ -1362,13 +1363,14 @@ function App() {
 
   const placeOf = useCallback((target, replaced = false) => (target === "tab" ? "opened in its own tab" : `${replaced ? "updated in" : "added to"} “${canvasTabsRef.current.find((tab) => tab.id === target)?.name || "your tab"}”`), [canvasTabsRef]);
 
-  /** Adds a studio's diagram beside what is already on the canvas, or where the one it replaces was, as one step to undo. */
-  const addStudioDiagram = useCallback((api, kept, created, replacedBounds = null) => {
+  /** Adds a studio's diagram beside what is already on the canvas, or where the one it replaces was, or at `offset`, as one step to undo. */
+  const addStudioDiagram = useCallback((api, kept, made, replacedBounds = null, offset = null) => {
     const drawn = kept.filter((element) => !element.isDeleted);
     const drawing = drawn.length ? getCommonBounds(drawn) : null;
-    const [dx, dy] = offsetInPlace(getCommonBounds(created), replacedBounds, drawn.map((element) => getCommonBounds([element])))
-      || offsetBesideDrawing(getCommonBounds(created), drawing);
-    if (dx || dy) created.forEach((element) => { element.x += dx; element.y += dy; });
+    const [dx, dy] = offset || offsetInPlace(getCommonBounds(made), replacedBounds, drawn.map((element) => getCommonBounds([element])))
+      || offsetBesideDrawing(getCommonBounds(made), drawing);
+    // Copies: the editor remembers the bounds of an element, and would go on using those of its old place.
+    const created = dx || dy ? made.map((element) => ({ ...element, x: element.x + dx, y: element.y + dy })) : made;
     api.updateScene({
       elements: [...kept, ...created],
       appState: { ...api.getAppState(), selectedElementIds: {}, selectedGroupIds: {} },
@@ -1480,15 +1482,41 @@ function App() {
     build: (scenes) => scenes.buildWorkflowScene(model), name: "Workflow diagram", about: `${model.jobs.length} job${model.jobs.length === 1 ? "" : "s"}`, target,
   }), [drawStudioDiagram]);
 
-  // A template goes on the open canvas when that is still empty, otherwise on a new tab: it never touches a drawing.
-  const openTemplate = useCallback(async ({ id, name }) => {
+  // A template goes on the open canvas, beside what is drawn there, or on a new tab when that is asked for or no canvas is open.
+  const [addedTemplate, setAddedTemplate] = useState(null);
+  // What was added is selected, so that it can be dragged to its place. The editor drops its selection when the list closes, so a frame after that.
+  useEffect(() => {
+    if (!addedTemplate) return undefined;
+    const frame = requestAnimationFrame(() => {
+      if (apiRef.current === addedTemplate.canvas) addedTemplate.canvas.updateScene({ appState: selectionOf(addedTemplate.elements), captureUpdate: CaptureUpdateAction.NEVER });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [addedTemplate]);
+  const pageSpotRef = useRef(null); // the place of the page's drawing that is open
+  const openTemplate = useCallback(async ({ id, name }, { newTab = false } = {}) => {
     const drawn = await import("./features/design/templates/drawTemplate.js").then(({ drawTemplate }) => drawTemplate(id)).catch(() => null);
     if (!drawn?.elements.length) {
       showToast("The template could not be opened. Check your connection and try again.", "error");
       return false;
     }
     const open = canvasTabsRef.current.find((tab) => tab.id === activeCanvasIdRef.current && isDrawingTab(tab));
-    const empty = open && apiRef.current?.updateScene && !apiRef.current.getSceneElements?.().length;
+    const spot = pageSpotRef.current;
+    const scene = (spot || open) && apiRef.current?.updateScene ? apiRef.current.getSceneElements() : null;
+    if (scene && !newTab && !startupChooserOpen && collaborationCanEdit && (spot || scene.length)) {
+      const canvas = apiRef.current;
+      const near = (spot ? elementsOnSpot(scene, spot) : scene).map((element) => getCommonBounds([element]));
+      canvas.setActiveTool({ type: "selection" });
+      addStudioDiagram(canvas, canvas.getSceneElementsIncludingDeleted(), drawn.elements, null,
+        offsetForTemplate(getCommonBounds(drawn.elements), near, near.length || !spot ? middleOfView(canvas.getAppState()) : spotCenter(spot)));
+      canvas.addFiles?.(drawn.files);
+      setDesignStudioOpen(false);
+      setAddedTemplate({ canvas, elements: drawn.elements });
+      const where = spot ? "this drawing" : `“${open.name}”`;
+      if (drawn.missing) showToast(`${name} added to ${where}. Some icons did not load.`, "warning");
+      else showToast(`${name} added to ${where}`);
+      return true;
+    }
+    const empty = scene && !spot && !scene.length;
     const api = await prepareStudioCanvas(empty ? open.id : "tab", diagramTabName("", name, canvasTabsRef.current));
     if (!api) return false;
     const profile = createDesignProfile({ name, creationMode: "template", templateId: id, templateVersion: 1 });
@@ -1499,8 +1527,13 @@ function App() {
     if (drawn.missing) showToast(`${name} opened. Some icons did not load.`, "warning");
     else showToast(`${name} opened`);
     return true;
-  }, [addStudioDiagram, prepareStudioCanvas, showToast]);
+  }, [addStudioDiagram, collaborationCanEdit, prepareStudioCanvas, showToast, startupChooserOpen]);
   openTemplateRef.current = openTemplate;
+  useEffect(() => {
+    const open = () => setDesignStudioOpen(true);
+    window.addEventListener(OPEN_TEMPLATES_EVENT, open);
+    return () => window.removeEventListener(OPEN_TEMPLATES_EVENT, open);
+  }, []);
 
   // Two versions of a text in one diagram.
   const createComparison = useCallback((studio, comparison, { target = "tab" } = {}) => drawStudioDiagram({
@@ -1556,6 +1589,7 @@ function App() {
   const isDrawingInPage = Boolean(pageDrawing) && pageDrawing.tabId === activeMarkdownTab?.id;
   useEffect(() => { if (pageDrawing && !isDrawingInPage) setPageDrawing(null); }, [pageDrawing, isDrawingInPage]);
   const isMarkdownTabActive = Boolean(activeMarkdownTab) && !isDrawingInPage;
+  pageSpotRef.current = isDrawingInPage ? pageDrawing.spot : null;
   // A Network tab likewise.
   const activeNetworkTab = !isTodoTabActive && canvasTabsReady
     ? canvasTabs.find((tab) => tab.id === activeCanvasId && getWorkspaceTabMode(tab) === "network") || null
@@ -2876,6 +2910,7 @@ function App() {
           isDarkTheme={isDarkTheme}
           onClose={() => setDesignStudioOpen(false)}
           onCreate={openTemplate}
+          here={isDrawingInPage ? "This drawing" : !startupChooserOpen && isDrawingTab(canvasTabs.find((tab) => tab.id === activeCanvasId)) && apiRef.current?.getSceneElements?.().length ? "This canvas" : ""}
         />
       )}
       {dockerStudioOpen && <DockerComposeStudio onClose={() => setDockerStudioOpen(false)} onCreateDiagram={createComposeDiagram} onCompare={createComparison} onSwitch={openDevOpsStudio} diagramTabs={studioTabs} blankStart={startupChooserOpen} />}

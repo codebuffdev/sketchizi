@@ -13,6 +13,7 @@
  *   "stamp"       -> placed with one click, stays armed (see stamps.js)
  *   "custom"      -> activates a Sketchizi canvas tool through its event bridge
  *                    (bucketfill, codeblock, markdownbox, table, commentpin; highlighter has its own kind)
+ *   "insert"      -> opens a list; what is picked there is put on the canvas
  *   "action"      -> opens a workspace surface
  *
  * keyHint is ONLY set where the key really triggers the tool and is not also
@@ -22,6 +23,7 @@
 
 import { shortcutLabelsForTool } from "../../features/commands/keyboardShortcutRegistry.js";
 import { presetKindOfTool, presetToolId, rigidShapeKind } from "../../features/canvas/presetShapes.js";
+import { OPEN_TEMPLATES_EVENT } from "../../features/design/templates/templatePlace.js";
 import { stampKindOfTool, stampToolId } from "../../features/canvas/stamps.js";
 
 export const HIGHLIGHTER_DEFAULTS = Object.freeze({ strokeColor: "#ffd60a", opacity: 38, strokeWidth: 14 });
@@ -92,6 +94,8 @@ export const DOCK_SLOTS = Object.freeze([
     { id: "code-block", label: "Code Block", kind: "custom", tool: "codeblock", keyHint: "C" },
     // Click-to-place table (see features/canvas/table).
     { id: "table", label: "Table", kind: "custom", tool: "table" },
+    // The list of templates: the chosen one goes beside what is already drawn.
+    { id: "templates", label: "Templates", kind: "insert", event: OPEN_TEMPLATES_EVENT },
   ] },
   { id: "media", label: "Image", section: "B", tools: [
     // Sketchizi exposes the image tool on the I shortcut.

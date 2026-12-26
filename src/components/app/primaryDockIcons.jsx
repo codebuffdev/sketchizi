@@ -23,6 +23,7 @@ export const DOCK_ICONS = {
   queue: <><path d="M17.5 6h-11C5.1 6 4 8.7 4 12s1.1 6 2.5 6h11" /><ellipse cx="17.5" cy="12" rx="2.5" ry="6" /></>,
   document: <path d="M4.5 4.5h15v13.2c-3.8-2.4-6 3-9.2 2.2-2.2-.5-3.4-2.2-5.8-1.4Z" />,
   "speech-bubble": <path d="M6.5 4.5h11a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H12L7.5 20.5v-4h-1a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3Z" />,
+  templates: <><rect x="3.5" y="4" width="17" height="6" rx="1.5" /><rect x="3.5" y="13" width="7" height="7" rx="1.5" /><rect x="13.5" y="13" width="7" height="7" rx="1.5" /></>,
   table: <><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M3.5 9.8h17M3.5 14.4h17M9.8 9.8V19" /></>,
   comment: <><path d="M12 3.5a8.5 8.5 0 1 1-4.2 15.9L3.5 20.5l1.1-4.2A8.5 8.5 0 0 1 12 3.5Z" /><path d="M8.5 10.3h7M8.5 13.8h4.5" /></>,
   "stamp-check": <><rect x="3.5" y="3.5" width="17" height="17" rx="4.5" /><path d="m8.2 12.4 2.6 2.6 5-5.4" /></>,

@@ -14,7 +14,7 @@ const css = readFileSync(new URL("../src/styles/drawing-dock.css", import.meta.u
 test("12 slots in three sections with the specified children", () => {
   assert.equal(DOCK_SLOTS.length, 12);
   const counts = Object.fromEntries(DOCK_SLOTS.map((s) => [s.id, s.tools.length]));
-  assert.deepEqual(counts, { selection: 2, hand: 2, shapes: 15, connectors: 5, line: 4, freehand: 3, text: 1, blocks: 4, media: 1, frame: 1, review: 6, eraser: 1 });
+  assert.deepEqual(counts, { selection: 2, hand: 2, shapes: 15, connectors: 5, line: 4, freehand: 3, text: 1, blocks: 5, media: 1, frame: 1, review: 6, eraser: 1 });
   assert.deepEqual(DOCK_SLOTS.map((s, i) => sectionBreakAfter(s, i)).map(Number), [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]);
 });
 

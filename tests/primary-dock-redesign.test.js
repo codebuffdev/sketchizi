@@ -60,7 +60,7 @@ test("no tool is lost: every tool of the catalogue is on a button or in a menu, 
   const more = dockLayoutSlots().at(-1);
   assert.deepEqual(more.groups.map((group) => [group.label, group.tools.map((tool) => tool.id)]), [
     ["Lines", ["line", "dashed-line", "dotted-line", "smart-line"]],
-    ["Insert", ["markdown-box", "sticky-note", "code-block", "table", "image"]],
+    ["Insert", ["markdown-box", "sticky-note", "code-block", "table", "templates", "image"]],
   ]);
   assert.ok(dockLayoutSlots().some((slot) => slot.id === "frame"), "frames have their own button");
   const onPhone = dockLayoutSlots({ compact: true });

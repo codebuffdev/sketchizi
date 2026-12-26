@@ -7,7 +7,7 @@ import { elementsOnSpot, spotCenter } from "./drawingSpots.js";
 import "./page-drawing.css";
 
 const isTyping = (target) => target instanceof Element && Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
-const OPEN_POPOVER = "[role='dialog'], [role='menu'], .sk-opt-panel, .sketchizi-tool-sidebar-child-rail, .context-menu, .excalidraw .popover";
+const OPEN_POPOVER = "[role='dialog'], [role='menu'], .sk-opt-panel, .sketchizi-tool-sidebar-child-rail, .context-menu, .excalidraw .popover, .templates-screen";
 const popoverOpen = () => [...document.querySelectorAll(OPEN_POPOVER)].some((popover) => popover.checkVisibility?.({ visibilityProperty: true }) ?? popover.getClientRects().length > 0); // closed ones stay in the document
 const NOTHING_SELECTED = { selectedElementIds: {}, selectedGroupIds: {}, selectedLinearElement: null, editingGroupId: null };
 

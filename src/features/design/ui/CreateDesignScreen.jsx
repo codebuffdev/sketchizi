@@ -27,16 +27,17 @@ function TemplateCard({ template, dark, busy, disabled, onChoose }) {
     <button type="button" className="templates-card" aria-label={template.name} aria-busy={busy} disabled={disabled} onClick={() => onChoose(template)}>
       <span ref={frameRef} className="templates-card-picture" data-state={picture === null ? "drawing" : picture ? "ready" : "none"}>{picture && <img src={picture} alt="" />}</span>
       <strong>{template.name}</strong>
-      <small>{busy ? "Opening…" : template.description}</small>
+      <small>{busy ? "One moment…" : template.description}</small>
     </button>
   );
 }
 
-/** All templates, each with a picture of what it draws. One click opens it. */
-export default function CreateDesignScreen({ onCreate, onClose, isDarkTheme = false }) {
+/** All templates, each with a picture of what it draws. One click opens it. `here`: what a drawing that is open is called, "" when there is none. */
+export default function CreateDesignScreen({ onCreate, onClose, isDarkTheme = false, here = "" }) {
   const templates = useMemo(() => listTemplates(), []);
   const [group, setGroup] = useState("all");
   const [query, setQuery] = useState("");
+  const [newTab, setNewTab] = useState(false);
   const [opening, setOpening] = useState("");
   const searchRef = useRef(null);
   const groups = groupTemplates(templates, { group, query });
@@ -45,7 +46,7 @@ export default function CreateDesignScreen({ onCreate, onClose, isDarkTheme = fa
 
   const choose = async (template) => {
     setOpening(template.id);
-    if (!(await onCreate(template))) setOpening("");
+    if (!(await onCreate(template, { newTab }))) setOpening("");
   };
 
   return (
@@ -57,6 +58,11 @@ export default function CreateDesignScreen({ onCreate, onClose, isDarkTheme = fa
         </button>
         <h1 id="templates-title">Templates</h1>
         <div className="templates-search">
+          {here && (
+            <div className="templates-place" role="group" aria-label="Put the template on">
+              {[[here, false, "Beside what is already drawn"], ["New tab", true, "Your drawing stays as it is"]].map(([label, value, title]) => <button type="button" key={label} title={title} aria-pressed={newTab === value} onClick={() => setNewTab(value)}>{label}</button>)}
+            </div>
+          )}
           <input ref={searchRef} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search templates" aria-label="Search templates" />
         </div>
       </header>

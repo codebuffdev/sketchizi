@@ -75,7 +75,7 @@ const SUB = [
   ["elbow-arrow", "connectors", "J"], ["dashed-arrow", "connectors", "S"], ["line", "line", "L"],
   ["smart-line", "line", "3"], ["dashed-line", "line", "4"], ["dotted-line", "line", "5"],
   ["pen", "freehand", "P"], ["highlighter", "freehand", "M"],
-  ["text", "text", "T"], ["markdown-box", "blocks", "2"], ["sticky-note", "blocks", "K"], ["code-block", "blocks", "B"], ["table", "blocks", "7"], ["comment", "review", "8"],
+  ["text", "text", "T"], ["markdown-box", "blocks", "2"], ["sticky-note", "blocks", "K"], ["code-block", "blocks", "B"], ["table", "blocks", "7"], ["templates", "blocks", "9"], ["comment", "review", "8"],
   ["image", "media", "I"], ["frame", "frame", "F"],
   ["eraser", "eraser", "E"], ["laser", "hand", "1"],
 ].map(([toolId, slotId, key]) => def("sub", toolId, slotId, key));

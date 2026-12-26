@@ -64,7 +64,7 @@ test("search and groups narrow the list, and Escape goes back", async ({ page })
   await expect(screen(page)).toHaveCount(0);
 });
 
-test("a template goes on the empty canvas, and beside a drawing on a new tab", async ({ page }) => {
+test("a template goes on the empty canvas, and on a new tab when that is asked for", async ({ page }) => {
   await openCanvas(page);
   await expect(tabs(page)).toHaveCount(1);
   await openTemplates(page);
@@ -75,6 +75,7 @@ test("a template goes on the empty canvas, and beside a drawing on a new tab", a
   if (process.env.SHOTS) { await page.waitForTimeout(1500); await page.screenshot({ path: `${process.env.SHOTS}/tpl-opened-retro.png` }); }
 
   await openTemplates(page);
+  await screen(page).getByRole("button", { name: "New tab" }).click();
   await screen(page).getByRole("button", { name: "AWS web app" }).click();
   await expect(screen(page)).toHaveCount(0);
   await expect(page.locator(".canvas-tab.is-active")).toContainText("AWS web app");
@@ -86,6 +87,60 @@ test("a template goes on the empty canvas, and beside a drawing on a new tab", a
   await page.reload();
   await expect(page.locator(".canvas-tab.is-active")).toContainText("AWS web app");
   await expect(tabs(page)).toHaveCount(2);
+});
+
+/** The elements of the open canvas, and how many of them are selected. */
+const scene = (page) => page.evaluate(() => {
+  for (const node of document.querySelectorAll(".excalidraw, .excalidraw *")) {
+    const key = Object.keys(node).find((name) => name.startsWith("__reactFiber"));
+    for (let fiber = key && node[key]; fiber; fiber = fiber.return) {
+      const app = fiber.stateNode;
+      if (app?.scene?.getNonDeletedElements && app.state?.selectedElementIds) {
+        const elements = app.scene.getNonDeletedElements();
+        const { scrollX, scrollY, width, height, zoom } = app.state;
+        return { view: [-scrollX, -scrollY, width / zoom.value - scrollX, height / zoom.value - scrollY], selected: Object.keys(app.state.selectedElementIds).length, boxes: elements.map(({ id, type, x, y, width, height }) => ({ id, type, x, y, width, height })) };
+      }
+    }
+  }
+  return null;
+});
+/** The box around them. Arrows run between the others, and start at their right end when they point to the left. */
+const around = (all) => { const boxes = all.filter((box) => box.type !== "arrow" && box.type !== "line"); return [Math.min(...boxes.map((b) => b.x)), Math.min(...boxes.map((b) => b.y)), Math.max(...boxes.map((b) => b.x + b.width)), Math.max(...boxes.map((b) => b.y + b.height))]; };
+const addFromDock = async (page, name, where, place = "This canvas") => {
+  await page.locator('[data-slot="more"]').click();
+  await page.locator('.sketchizi-tool-sidebar-child[data-tool="templates"]').click();
+  await expect(screen(page).getByRole("button", { name: place })).toHaveAttribute("aria-pressed", "true");
+  await screen(page).getByRole("button", { name, exact: true }).click();
+  await expect(page.getByText(`${name} added to ${where}`)).toBeVisible();
+  await expect(screen(page)).toHaveCount(0);
+};
+
+test("templates are added to the open drawing from the dock, clear of it, each as one step to undo", async ({ page }) => {
+  await openCanvas(page);
+  await page.keyboard.press("r");
+  await page.mouse.move(600, 300); await page.mouse.down(); await page.mouse.move(800, 420, { steps: 5 }); await page.mouse.up();
+  await expect.poll(async () => (await scene(page)).boxes.length).toBe(1);
+  let before = (await scene(page)).boxes;
+  const counts = [1];
+  for (const name of ["Flowchart", "Sort the ideas"]) {
+    await addFromDock(page, name, "“Canvas 1”");
+    await expect.poll(async () => (await scene(page)).selected).toBeGreaterThan(5); // so that it can be dragged to its place at once
+    const { boxes } = await scene(page);
+    const old = new Set(before.map((box) => box.id)), added = boxes.filter((box) => !old.has(box.id));
+    expect(added.length).toBeGreaterThan(5);
+    const [a, b] = [around(added), around(before)];
+    expect(a[0] >= b[2] || a[2] <= b[0] || a[1] >= b[3] || a[3] <= b[1]).toBe(true);
+    if (process.env.SHOTS) { await page.waitForTimeout(1200); await page.screenshot({ path: `${process.env.SHOTS}/tpl-added-${counts.length}.png` }); }
+    // The whole of it is in view.
+    await expect.poll(async () => { const { view } = await scene(page); return a[0] >= view[0] && a[1] >= view[1] && a[2] <= view[2] && a[3] <= view[3]; }).toBe(true);
+    counts.push(boxes.length); before = boxes;
+  }
+  await expect(tabs(page)).toHaveCount(1);
+  await page.waitForTimeout(300);
+  await page.keyboard.press("Control+z");
+  await expect.poll(async () => (await scene(page)).boxes.length).toBe(counts[1]);
+  await page.keyboard.press("Control+z");
+  await expect.poll(async () => (await scene(page)).boxes.length).toBe(1);
 });
 
 test("a template can be opened from the command palette", async ({ page }) => {

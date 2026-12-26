@@ -196,3 +196,21 @@ test("the minimap shows the lines of a drawing, and follows a change to it", asy
   await tab.keyboard.press("p"); await stroke(tab, 60); await done(tab);
   await expect.poll(painted).toBeGreaterThan(before);
 });
+
+test("a template goes into the page's drawing, and Escape in the list does not leave the drawing", async ({ page }) => {
+  const server = await open(page);
+  await addDrawing(page);
+  const templates = async () => { await page.locator('[data-slot="more"]').click(); await page.locator('.sketchizi-tool-sidebar-child[data-tool="templates"]').click(); await expect(page.locator(".templates-screen")).toBeVisible(); };
+  await templates();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".templates-screen")).toHaveCount(0);
+  await expect(bar(page)).toBeVisible();
+  await templates();
+  await expect(page.getByRole("button", { name: "This drawing" })).toHaveAttribute("aria-pressed", "true");
+  await page.locator(".templates-screen").getByRole("button", { name: "Flowchart", exact: true }).click();
+  await expect(page.getByText("Flowchart added to this drawing")).toBeVisible();
+  await done(page);
+  await expect.poll(() => live(server.doc).length, { timeout: 20_000 }).toBeGreaterThan(5);
+  const [address] = drawingsOf(textOf(server.doc)), [column, row] = address.match(/-?\d+/g).map(Number);
+  expect(live(server.doc).every((element) => Math.abs(element.x - column * 40_000) < 5000 && Math.abs(element.y - row * 40_000) < 5000)).toBe(true);
+});

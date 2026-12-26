@@ -355,6 +355,10 @@ export default function PrimaryDock({
       if (child.action === "todo") onOpenTodoTab?.();
       return;
     }
+    if (child.kind === "insert") {
+      window.dispatchEvent(new CustomEvent(child.event));
+      return;
+    }
     if (child.kind === "custom") {
       window.dispatchEvent(new CustomEvent("sketchizi:activate-tool", { detail: { tool: child.tool } }));
       setCustomTool(child.tool);
@@ -430,6 +434,7 @@ export default function PrimaryDock({
     rememberChild(child);
     if (!retypeSelection(child)) runChild(child);
     closeMenu();
+    if (child.kind === "insert") return; // the list has the focus now
     // The canvas takes the focus back, so Delete, arrow keys, Space and Ctrl+Z act on the drawing and not on the dock
     // button. Someone moving through the dock with the keyboard stays in it.
     const fromKeyboard = event?.detail === 0;
@@ -571,7 +576,7 @@ export default function PrimaryDock({
           const label = slot.more ? (isActive ? `${slot.label}: ${shown.label}` : slot.label)
             : slot.pinned ? `${shown.label} (pinned, right-click to unpin)`
               : grouped ? `${slot.label}: ${shown.label}` : shown.label;
-          const tip = slot.more ? "More tools: lines, notes, code, table, image" : tooltipLabelWithShortcuts(shown, platform);
+          const tip = slot.more ? "More tools: lines, notes, code, table, templates, image" : tooltipLabelWithShortcuts(shown, platform);
           return (
             <React.Fragment key={slot.id}>
               <button
