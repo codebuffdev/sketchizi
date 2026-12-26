@@ -52,7 +52,7 @@ import { attachNewShapeStrokeWidth } from "../../features/canvas/newShapeStrokeW
 import { attachPresetShapeDrawing, attachRigidShapeGuard } from "../../features/canvas/presetShapeDrawing.js";
 import { attachStampPlacing } from "../../features/canvas/stampPlacement.js";
 import { appendFreeDrawPreviewSample, createFreeDrawElementFromSamples, getPointerEventSamples, renderFreeDrawPreview } from "../../features/canvas/freeDrawEngine.js";
-import { isMousePen } from "../../features/canvas/mousePen.js";
+import { getSteadiness, isMousePen } from "../../features/canvas/mousePen.js";
 
 // The docks do not follow a dragged element, so while a move / resize / rotate is running they receive a frozen
 // `canvasRevision` and, being memoised, skip every per-frame render. They catch up when the gesture settles.
@@ -521,6 +521,7 @@ export default function SketchiziCanvas({
         pointerType: event.pointerType || "mouse",
         simulatePressure: event.pressure === 0.5,
         steady: event.pointerType !== "pen" && isMousePen(), // a stylus is steady already
+        steadiness: getSteadiness(),
         samples: [],
         previewPoints: [],
       };
@@ -566,7 +567,7 @@ export default function SketchiziCanvas({
       renderPreviewNow();
 
       try {
-        const element = createFreeDrawElementFromSamples(completed.samples, completed.appState, { steady: completed.steady });
+        const element = createFreeDrawElementFromSamples(completed.samples, completed.appState, { steady: completed.steady, steadiness: completed.steadiness });
         const api = apiRef?.current;
         if (element && api?.updateScene) {
           const existing = api.getSceneElementsIncludingDeleted?.() || api.getSceneElements?.() || [];

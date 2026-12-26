@@ -33,7 +33,8 @@ import IconEditTrigger from "./IconEditTrigger.jsx";
 import TextContextDock from "./textDock/TextContextDock.jsx";
 import { registerHostFonts } from "../../features/canvas/richText/hostFonts.js";
 import { inertAttr } from "../../utils/inertAttribute.js";
-import { Choices, ColorDot, ICONS, IconButton, LayerRow, LayerStrip, LineSample, MenuButton, OpacityButton, OpacityRow, OpacitySlider, OptIcon, OptionsPanel, PanelButton, PanelRow, Separator, keepFocus, useOptionsPanel } from "./optionsBar/optionsBarParts.jsx";
+import { Choices, ColorDot, ICONS, IconButton, LayerRow, LayerStrip, LineSample, MenuButton, OpacityButton, OpacityRow, OpacitySlider, OptIcon, OptionsPanel, PanelButton, PanelRow, Separator, SteadinessSlider, keepFocus, useOptionsPanel } from "./optionsBar/optionsBarParts.jsx";
+import { getSteadiness, setSteadiness } from "../../features/canvas/mousePen.js";
 import { DockIcon } from "./primaryDockIcons.jsx";
 import { findChild, findSlot } from "./primaryDockModel.js";
 import { TOGGLE_TOOL_MENU_EVENT, useCompactOptions, useDockRow } from "./useDockLayout.js";
@@ -146,6 +147,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     document.fonts?.load('16px "Kalam"', "Kalam").catch(() => {});
   }, []);
   const [customTool, setCustomTool] = useState(null);
+  const [steadiness, setSteadinessShown] = useState(getSteadiness);
   const [shapeColorTarget, setShapeColorTarget] = useState("stroke");
   const { recentCustomColors, commitRecent, endPickSession } = useRecentCustomColors();
   const colorPickerProps = { presets: COLORS, recentCustomColors, onCommit: (color) => commitRecent(color, COLORS), onEndSession: endPickSession };
@@ -322,6 +324,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const isAutoShape = type === "draw-to-shape";
   const supported = isShape || isLine || isDraw || isText || isFill || isAutoShape || isLaser || isNote || isStamp;
   const isSelection = selected.length > 0 || Boolean(isText && editingTextElement?.id);
+  const isMousePenTool = isDraw && !isSelection && dockToolId === "mouse-pen";
   // `supported` is a drawing-tool list and excludes "image", which used to hide the whole dock for a
   // lone icon. See deriveIconDockState for the icon-aware visibility rules.
   const { iconSelection, iconOnlySelection, isVisible } = deriveIconDockState({
@@ -737,6 +740,9 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     </>
   );
 
+  /* ---------------------------------------------------------------- mouse pen */
+  const steadySlider = <SteadinessSlider value={steadiness} onChange={(value) => { setSteadiness(value); setSteadinessShown(getSteadiness()); }} />;
+
   /* ---------------------------------------------------------------- width and line style */
   const widths = WIDTHS.includes(strokeWidth) ? WIDTHS : [...WIDTHS, strokeWidth];
   const widthControls = <Choices label={isDraw ? "Stroke width / thinning preset" : "Stroke width"} value={strokeWidth} onChange={(value) => update({ strokeWidth: Number(value) })}
@@ -768,6 +774,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
       {showStrokeStyle && <MenuButton name={`Line style: ${strokeStyle}`} open={openId === "style"} onClick={() => togglePanel("style")}><LineSample dash={strokeStyle} length={28} /></MenuButton>}
       {showRoughness && <MenuButton name={`Sketchiness: ${roughnessName}`} open={openId === "sketch"} onClick={() => togglePanel("sketch")}><OptGlyph d={SKETCH_ICONS[roughness] || SKETCH_ICONS[0]} /></MenuButton>}
       {showCorners && <IconButton name="Round corners" pressed={activeRoundness} onClick={() => setCorners(!activeRoundness)}><OptIcon d={ICONS.roundCorners} /></IconButton>}
+      {isMousePenTool && <MenuButton name={`Steadiness: ${steadiness}%`} open={openId === "steady"} onClick={() => togglePanel("steady")}><OptIcon d={ICONS.steady} /><span className="sk-opt-count">{steadiness}</span></MenuButton>}
       {isDraw && <IconButton name="Pen pressure" title="Pen pressure: thicker when you press harder" pressed={Boolean(pressure)} onClick={() => update({ pressure: !pressure })}><OptIcon d={ICONS.pressure} /></IconButton>}
       {isLine && <MenuButton name={`Path: ${lineGeometry}`} open={openId === "path"} onClick={() => togglePanel("path")}><OptGlyph d={PATH_ICONS[lineGeometry] || PATH_ICONS.straight} /></MenuButton>}
       {type === "arrow" && <>
@@ -791,6 +798,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
         <PanelRow label="End"><Choices label="End arrowhead" value={endHead} onChange={setArrowhead("endArrowhead")} options={toOptions(ARROWHEADS)} /></PanelRow>
         <PanelRow label="Direction"><Choices label="Arrow direction" onChange={swapArrowheadEnds} options={[{ value: "swap", label: "Swap ends", name: "Swap ends: start and end arrowheads" }]} /></PanelRow>
       </>}
+      {isMousePenTool && <PanelRow label="Steadiness">{steadySlider}</PanelRow>}
       {isDraw && <PanelRow label="Pressure"><Choices label="Pen pressure" value={pressure ? "on" : "off"} onChange={(value) => update({ pressure: value === "on" })} options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]} /></PanelRow>}
       {(isShape || isLine) && <PanelRow label="Sketchiness"><Choices label="Sketchiness" value={roughness} onChange={(value) => update({ roughness: Number(value) })} options={toOptions(ROUGHNESS)} /></PanelRow>}
       {hasLayerTarget && <LayerRow onMove={moveLayers} />}
@@ -839,6 +847,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     path: ["Path", <Choices label="Line routing" value={lineGeometry} onChange={updateLineGeometry} options={withIcons(LINE_GEOMETRIES, PATH_ICONS)} />, "is-strip"],
     start: ["Start arrowhead", headChoices("startArrowhead", "Start arrowhead", startHead, true), "is-strip"],
     end: ["End arrowhead", headChoices("endArrowhead", "End arrowhead", endHead, false), "is-strip"],
+    steady: isMousePenTool && ["Steadiness", steadySlider, "is-strip"],
     opacity: ["Opacity", <OpacitySlider value={opacityValue} onChange={(value) => update({ opacity: value })} />, "is-strip"],
     layer: ["Layer order", <LayerStrip onMove={moveLayers} />, "is-strip"],
   };

@@ -163,7 +163,7 @@ export function appendFreeDrawPreviewSample(session, sample, wrapperRect) {
   session.previewPoints.push(point);
   if (!session.previewSmoother) {
     const { smoothing } = getFreeDrawSmoothingProfile(session.pointerType);
-    if (session.steady) session.previewSmoother = createSteadySmoother();
+    if (session.steady) session.previewSmoother = createSteadySmoother(session.steadiness);
     else session.previewSmoother = createIncrementalSmoother(smoothing);
     for (const existing of session.previewPoints) session.previewSmoother.push(existing);
   } else {
@@ -244,9 +244,9 @@ export function drawFreeDrawPreviewSample(context, session, sample, appState, wr
   renderFreeDrawPreview(context, session, appState);
 }
 
-export function createFreeDrawElementFromSamples(rawSamples, appState, { steady = false } = {}) {
+export function createFreeDrawElementFromSamples(rawSamples, appState, { steady = false, steadiness } = {}) {
   if (!rawSamples?.length || !appState) return null;
-  const samples = steady ? steadySamples(rawSamples) : rawSamples;
+  const samples = steady ? steadySamples(rawSamples, steadiness) : rawSamples;
 
   const scenePoints = [];
   for (const sample of samples) {

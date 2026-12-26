@@ -49,8 +49,9 @@ test("panels open outside the scrolling bar, so they are never clipped", () => {
   assert.match(css, /\.sk-opt-panel \{[^}]*bottom: calc\(100% \+ 10px\)/);
 });
 
-test("the opacity slider works with mouse, touch and keyboard", () => {
-  assert.match(parts, /role="slider" tabIndex=\{0\} aria-label="Opacity"/);
+test("the opacity and steadiness sliders work with mouse, touch and keyboard", () => {
+  assert.match(parts, /role="slider" tabIndex=\{0\} aria-label=\{name\}/);
+  for (const name of ["Opacity", "Steadiness"]) assert.match(parts, new RegExp(`<PercentSlider name="${name}"`));
   assert.match(parts, /setPointerCapture/);
   for (const key of ["ArrowRight", "ArrowLeft", "Home", "End"]) assert.ok(parts.includes(key), key);
 });

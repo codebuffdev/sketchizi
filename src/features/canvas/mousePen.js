@@ -5,29 +5,45 @@
  * Lengths are screen pixels, so it feels the same at every zoom.
  */
 const SPACING = 4;
-const SPREAD = 14; // how far the averaging reaches: more is steadier
-const REACH = Math.ceil((SPREAD * 3) / SPACING);
+const DEFAULT_STEADINESS = 50;
+/** Steadiness as the user sets it (0-100) -> how far the averaging reaches: 6px, 14px in the middle, 32px at most. */
+const spreadOf = (steadiness) => 14 * 2.3 ** ((steadiness - 50) / 50);
 const bell = (distance, spread) => Math.exp(-(distance ** 2) / (2 * spread ** 2)) / spread;
-// Plain averaging pulls curves inwards and would shrink small letters. Subtracting the wider average puts that back.
-const WEIGHTS = Array.from({ length: REACH + 1 }, (_, step) => 2 * bell(step * SPACING, SPREAD) - bell(step * SPACING, SPREAD * Math.SQRT2));
 
-const KEY = "sketchizi.mousePen";
-let chosen = null;
+const PEN_KEY = "sketchizi.mousePen", STEADINESS_KEY = "sketchizi.mousePen.steadiness";
+const read = (key) => { try { return window.localStorage.getItem(key); } catch { return null; } };
+const write = (key, value) => { try { window.localStorage.setItem(key, value); } catch { /* it lasts until the page closes */ } };
+const clampSteadiness = (value) => Math.round(Math.min(100, Math.max(0, value)));
+let chosen = null, steadiness = null;
 
 /** Whether the pen in use is the Mouse Pen; remembered on this device. */
 export function isMousePen() {
-  if (chosen === null) {
-    try { chosen = window.localStorage.getItem(KEY) === "1"; } catch { chosen = false; }
-  }
+  if (chosen === null) chosen = read(PEN_KEY) === "1";
   return chosen;
 }
 export function setMousePen(on) {
   chosen = Boolean(on);
-  try { window.localStorage.setItem(KEY, chosen ? "1" : "0"); } catch { /* it lasts until the page closes */ }
+  write(PEN_KEY, chosen ? "1" : "0");
+}
+
+/** 0-100, remembered on this device: it is about the hand and the mouse in use, not about the drawing. */
+export function getSteadiness() {
+  if (steadiness === null) {
+    const saved = read(STEADINESS_KEY);
+    steadiness = saved !== null && saved !== "" && Number.isFinite(Number(saved)) ? clampSteadiness(Number(saved)) : DEFAULT_STEADINESS;
+  }
+  return steadiness;
+}
+export function setSteadiness(value) {
+  steadiness = clampSteadiness(value);
+  write(STEADINESS_KEY, String(steadiness));
 }
 
 /** Takes the raw points of a stroke one by one; `points` is the steadied line so far, from the first point to the last. */
-export function createSteadySmoother() {
+export function createSteadySmoother(strength = DEFAULT_STEADINESS) {
+  const spread = spreadOf(strength), reachMost = Math.ceil((spread * 3) / SPACING);
+  // Plain averaging pulls curves inwards and would shrink small letters. Subtracting the wider average puts that back.
+  const weights = Array.from({ length: reachMost + 1 }, (_, step) => 2 * bell(step * SPACING, spread) - bell(step * SPACING, spread * Math.SQRT2));
   const even = []; // evenly spaced along the raw path
   const points = [];
   let last = null, sinceEven = 0, settled = 0;
@@ -46,26 +62,35 @@ export function createSteadySmoother() {
       }
       last = { ...point };
       const end = even[even.length - 1];
-      const line = end.x === last.x && end.y === last.y ? even : [...even.slice(Math.max(0, settled - REACH)), last];
-      const from = line === even ? 0 : Math.max(0, settled - REACH), count = from + line.length;
+      const line = end.x === last.x && end.y === last.y ? even : [...even.slice(Math.max(0, settled - reachMost)), last];
+      const from = line === even ? 0 : Math.max(0, settled - reachMost), count = from + line.length;
       points.length = count;
+      const reach = Math.min(reachMost, count - 1);
+      const first = line[0], tip = line[line.length - 1];
+      // Past an end the line goes on mirrored through that end: the ends stay where they were put, without a hook.
+      const neighbour = (index) => {
+        const end = index < 0 ? first : index >= count ? tip : null;
+        if (!end) return line[index - from];
+        const mirror = line[(index < 0 ? -index : 2 * (count - 1) - index) - from];
+        return { x: 2 * end.x - mirror.x, y: 2 * end.y - mirror.y, pressure: mirror.pressure };
+      };
       for (let i = settled; i < count; i += 1) {
-        const reach = Math.min(REACH, i, count - 1 - i); // narrower towards both ends, which stay where they were put
         let x = 0, y = 0, pressure = 0, total = 0;
         for (let step = -reach; step <= reach; step += 1) {
-          const near = line[i + step - from], weight = WEIGHTS[Math.abs(step)];
+          const near = neighbour(i + step), weight = weights[Math.abs(step)];
           x += near.x * weight; y += near.y * weight; pressure += near.pressure * weight; total += weight;
         }
-        points[i] = { x: x / total, y: y / total, pressure: pressure / total };
+        const atEnd = i === 0 ? first : i === count - 1 ? tip : null; // exactly, not up to rounding
+        points[i] = { x: atEnd ? atEnd.x : x / total, y: atEnd ? atEnd.y : y / total, pressure: pressure / total };
       }
-      settled = Math.max(settled, even.length - REACH); // these have all their neighbours
+      settled = Math.max(settled, even.length - reachMost); // these have all their neighbours
     },
   };
 }
 
 /** The same, for pointer samples of a finished stroke. */
-export function steadySamples(samples) {
-  const smoother = createSteadySmoother();
+export function steadySamples(samples, strength) {
+  const smoother = createSteadySmoother(strength);
   for (const sample of samples) smoother.push({ x: sample.clientX, y: sample.clientY, pressure: sample.pressure });
   return smoother.points.map(({ x, y, pressure }) => ({ ...samples[0], clientX: x, clientY: y, pressure }));
 }

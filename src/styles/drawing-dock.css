@@ -194,6 +194,8 @@
 .sk-opt-choice .is-flipped { transform: scaleX(-1); }
 .sk-opt-opacity { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; }
 .sk-opt-panel.is-strip .sk-opt-opacity { width: 212px; }
+.sk-opt-opacity > svg { flex: none; margin-right: 14px; }
+.sk-opt-panel.is-strip .sk-opt-opacity:has(> svg) { width: 330px; }
 .sk-opt-panel.is-strip .sk-opt-slider { margin: 0 14px 0 12px; }
 .sk-opt-panel.is-strip { gap: 4px; }
 .sk-opt-panel.is-strip .sk-opt-choices { flex-wrap: nowrap; }

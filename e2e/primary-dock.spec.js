@@ -289,3 +289,35 @@ test("P takes the pen used last, also after a reload; Alt+Shift+P is the Pencil"
   await page.keyboard.press("Alt+Shift+P");
   await expect(page.locator(PILL)).toHaveAttribute("aria-label", /Pencil/);
 });
+
+test("the steadiness of the Mouse Pen is the user's to set, changes the line, and is remembered", async ({ page }) => {
+  await openCanvas(page);
+  await pickChild(page, false, "freehand", "pen");
+  const button = page.getByRole("button", { name: /^Steadiness/ });
+  await expect(page.getByRole("button", { name: "Pen pressure" })).toBeVisible();
+  await expect(button).toHaveCount(0); // it means nothing for the Pencil
+  await pickChild(page, false, "freehand", "mouse-pen");
+  await expect(button).toHaveAccessibleName("Steadiness: 50%");
+  const setTo = async (key, value) => {
+    await button.click();
+    await page.getByRole("slider", { name: "Steadiness" }).press(key);
+    await expect(button).toHaveAccessibleName(`Steadiness: ${value}%`);
+    await page.keyboard.press("Escape");
+  };
+  const zigzag = async (y) => {
+    await page.mouse.move(400, y);
+    await page.mouse.down();
+    for (let i = 1; i <= 60; i += 1) await page.mouse.move(400 + i * 6, y + (i % 4 < 2 ? 5 : -5));
+    await page.mouse.up();
+  };
+  await setTo("Home", 0); await zigzag(250);
+  await setTo("End", 100); await zigzag(450);
+  const lines = await expect.poll(async () => (await persistedElements(page)).filter((e) => e.type === "freedraw").length, { timeout: 15_000 }).toBeGreaterThan(1)
+    .then(async () => (await persistedElements(page)).filter((e) => e.type === "freedraw").sort((a, b) => a.y - b.y));
+  const shake = (line) => { const ys = line.points.slice(26, -26).map((point) => point[1]); return Math.max(...ys) - Math.min(...ys); };
+  expect(shake(lines[0])).toBeGreaterThan(shake(lines.at(-1)) * 2);
+  await page.reload();
+  await expect(page.locator(DOCK)).toBeVisible();
+  await page.keyboard.press("p");
+  await expect(button).toHaveAccessibleName("Steadiness: 100%");
+});

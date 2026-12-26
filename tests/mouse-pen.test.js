@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { getFreedrawOutlinePoints } from "@excalidraw/element";
 import { appendFreeDrawPreviewSample, createFreeDrawElementFromSamples } from "../src/features/canvas/freeDrawEngine.js";
-import { createSteadySmoother, steadySamples } from "../src/features/canvas/mousePen.js";
+import { createSteadySmoother, getSteadiness, setSteadiness, steadySamples } from "../src/features/canvas/mousePen.js";
 
 const appState = {
   zoom: { value: 2 }, scrollX: 40, scrollY: -15, offsetLeft: 0, offsetTop: 0,
@@ -56,4 +56,25 @@ test("what is seen while drawing is what is kept", () => {
   // The outline too; at 100%, because Excalidraw's outline itself differs a little between zooms, for every pen.
   const plain = createFreeDrawElementFromSamples(shaky, { ...appState, zoom: { value: 1 }, scrollX: 0, scrollY: 0 }, { steady: true });
   same(getFreedrawOutlinePoints({ ...plain, points: seen }), getFreedrawOutlinePoints(plain).map(([x, y]) => [x + plain.x, y + plain.y]));
+});
+
+test("the user's strength decides how much shake is left, in both the preview and the kept line", () => {
+  const shake = (strength) => {
+    const inner = steadySamples(shaky, strength).filter((point) => point.clientX > 240 && point.clientX < 440).map((point) => point.clientY);
+    return Math.max(...inner) - Math.min(...inner);
+  };
+  assert.ok(shake(0) > shake(20) && shake(20) > shake(50) && shake(50) >= shake(100));
+  assert.deepEqual(steadySamples(shaky), steadySamples(shaky, 50));
+  for (const steadiness of [0, 100]) {
+    const session = { pointerType: "mouse", simulatePressure: true, steady: true, steadiness, previewPoints: [] };
+    for (const point of shaky) appendFreeDrawPreviewSample(session, point, { left: 0, top: 0 });
+    const kept = createFreeDrawElementFromSamples(shaky, { ...appState, zoom: { value: 1 }, scrollX: 0, scrollY: 0 }, { steady: true, steadiness });
+    session.previewSmoother.points.forEach((point, i) => assert.ok(Math.hypot(point.x - kept.points[i][0] - kept.x, point.y - kept.points[i][1] - kept.y) < 1e-6));
+  }
+});
+
+test("a strength is kept between 0 and 100", () => {
+  assert.equal(getSteadiness(), 50);
+  for (const [given, kept] of [[140, 100], [-5, 0], [62.4, 62]]) { setSteadiness(given); assert.equal(getSteadiness(), kept); }
+  setSteadiness(50);
 });

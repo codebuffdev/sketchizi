@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { closeOnEscape } from "../../../features/hud/popoverEscape.js";
+import { createSteadySmoother } from "../../../features/canvas/mousePen.js";
 
 /**
  * The pieces every options bar is built from (shapes, lines, pen and text), so they all look and behave the same:
@@ -49,6 +50,7 @@ export const ICONS = Object.freeze({
   roundCorners: "M5 19v-6a8 8 0 0 1 8-8h6",
   pressure: "M4 18c6-1 9-10 16-12-4 5-9 12-16 12z",
   filled: "M5 5h14v14H5zM5 13l8-8M7 19 19 7M14 19l5-5",
+  steady: "M3 9l2-3 2 4 2-4 2 3M13 9c3-5 5 4 8-1M3 17c5-6 9 5 18-2",
   layer: "m12 4 8 4.5-8 4.5-8-4.5zM4 14.5l8 4.5 8-4.5",
   swap: "M6 8h13M15 4l4 4-4 4M18 16H5M9 12l-4 4 4 4",
   noList: "M5 6h14M5 12h14M5 18h9",
@@ -150,7 +152,7 @@ export const LayerStrip = ({ onMove }) => <Choices label="Layer order" options={
 export const LayerRow = ({ onMove }) => <PanelRow label="Layer"><Choices label="Layer order" options={LAYER_MOVES} onChange={onMove} /></PanelRow>;
 
 /** A slider that never takes the focus from the text editor when dragged; the arrow keys work once it has the focus. */
-export function OpacitySlider({ value, onChange }) {
+function PercentSlider({ name, value, onChange, children }) {
   const ref = useRef(null);
   const clamp = (next) => Math.round(Math.min(100, Math.max(0, next)));
   const at = (event) => {
@@ -159,8 +161,9 @@ export function OpacitySlider({ value, onChange }) {
     if (next !== value) onChange(next);
   };
   return (
-    <div className="sk-opt-opacity" title="Opacity">
-      <div className="sk-opt-slider" ref={ref} role="slider" tabIndex={0} aria-label="Opacity" aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} aria-valuetext={`${value}%`}
+    <div className="sk-opt-opacity" title={name}>
+      {children}
+      <div className="sk-opt-slider" ref={ref} role="slider" tabIndex={0} aria-label={name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} aria-valuetext={`${value}%`}
         onMouseDown={(event) => event.preventDefault()}
         onPointerDown={(event) => { if (event.button !== 0) return; event.currentTarget.setPointerCapture(event.pointerId); at(event); }}
         onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) at(event); }}
@@ -178,5 +181,14 @@ export function OpacitySlider({ value, onChange }) {
     </div>
   );
 }
+export const OpacitySlider = (props) => <PercentSlider name="Opacity" {...props} />;
 export const OpacityButton = ({ value, open, onClick }) => <MenuButton name={`Opacity: ${value}%`} className="is-wide" open={open} onClick={onClick}><span className="sk-opt-percent">{value}%</span></MenuButton>;
 export const OpacityRow = (props) => <PanelRow label="Opacity"><OpacitySlider {...props} /></PanelRow>;
+
+/** A shaky line as the Mouse Pen would draw it at this strength: the real steadying, at real size. */
+function SteadySample({ value }) {
+  const smoother = createSteadySmoother(value);
+  for (let x = 0; x <= 104; x += 2) smoother.push({ x: x + 4, y: 15 + 7 * Math.sin(x / 17) + 2.6 * Math.sin(x / 2.6) + 2.4 * Math.sin(x / 5.3), pressure: 0.5 });
+  return <svg width="112" height="30" viewBox="0 0 112 30" aria-hidden="true"><polyline points={smoother.points.map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ")} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+}
+export const SteadinessSlider = ({ value, onChange }) => <PercentSlider name="Steadiness" value={value} onChange={onChange}><SteadySample value={value} /></PercentSlider>;
