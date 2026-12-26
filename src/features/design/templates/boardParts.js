@@ -68,3 +68,6 @@ export const board = (title, about, notes, draw, names = PANELS) => (run) => {
   names.forEach(([name, tone], index) => skeleton.push(...panel(640, 126 + index * 150, 470, 130, name, tone, notes[index])));
   return { skeleton, ties };
 };
+
+/** Other titles for the three panels on the right. */
+export const names = (...titles) => titles.map((title, index) => [title, PANELS[index][1]]);

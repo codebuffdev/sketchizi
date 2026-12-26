@@ -6,7 +6,9 @@ import { buildSqlScene } from "../../sql-studio/sqlDiagramScene.js";
 import { NOTE_COLORS } from "../../canvas/note/noteModel.js";
 import { card, drawArchitecture } from "./architectureDrawing.js";
 import { DSA_PATTERNS } from "./dsaPatterns.js";
-import { TOPIC_BOARDS, TOPIC_SYSTEMS } from "./topicDrawings.js";
+import { AI_BOARDS, AI_SYSTEMS } from "./aiDrawings.js";
+import { DATABASE_BOARDS, DATABASE_SYSTEMS } from "./databaseDrawings.js";
+import { NETWORK_BOARDS, NETWORK_SYSTEMS } from "./networkDrawings.js";
 import { SYSTEM_BOARDS, SYSTEM_DESIGNS } from "./systemDesigns.js";
 
 const aws = (group, name) => `/aws-icons/Arch_${group}/32/Arch_${name}_32.svg`;
@@ -201,8 +203,8 @@ function designInterview() {
 }
 
 const DRAWINGS = {
-  ...Object.fromEntries(Object.entries({ ...CLOUD_SYSTEMS, ...SYSTEM_DESIGNS, ...TOPIC_SYSTEMS }).map(([id, system]) => [id, (run) => drawArchitecture(system, run)])),
-  ...SYSTEM_BOARDS, ...DSA_PATTERNS, ...TOPIC_BOARDS,
+  ...Object.fromEntries(Object.entries({ ...CLOUD_SYSTEMS, ...SYSTEM_DESIGNS, ...AI_SYSTEMS, ...NETWORK_SYSTEMS, ...DATABASE_SYSTEMS }).map(([id, system]) => [id, (run) => drawArchitecture(system, run)])),
+  ...SYSTEM_BOARDS, ...DSA_PATTERNS, ...AI_BOARDS, ...NETWORK_BOARDS, ...DATABASE_BOARDS,
   flowchart, sequence, retrospective, "user-journey": userJourney, roadmap, "design-interview": designInterview,
   database: (run) => buildSqlScene(parseSqlSchema(SCHEMA), { newId: () => run }),
 };

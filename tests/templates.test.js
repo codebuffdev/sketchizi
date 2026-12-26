@@ -95,7 +95,7 @@ test("the examples of the patterns are right", () => {
   assert.deepEqual(gridDistances(["..#", ".#.", "..."], [0, 0]), [[0, 1, null], [1, null, 5], [2, 3, 4]]);
   assert.equal(commonTable("PLANT", "PAINT")[5][5], 4);
   const count = (group) => TEMPLATES.filter((template) => template.group === group).length;
-  assert.deepEqual(["dsa-patterns", "ai", "networking", "databases"].map(count), [25, 9, 9, 9]);
+  assert.deepEqual(["dsa-patterns", "ai", "networking", "databases"].map(count), [25, 17, 17, 17]);
 });
 
 test("search takes every word, in names, descriptions and keywords, and combines with the group", () => {
