@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { showElements } from "../canvas/showElements.js";
 import { EXPORT_EVENT } from "../navigation/exportStudioShortcut.js";
@@ -11,10 +11,34 @@ const OPEN_POPOVER = "[role='dialog'], [role='menu'], .sk-opt-panel, .sketchizi-
 const popoverOpen = () => [...document.querySelectorAll(OPEN_POPOVER)].some((popover) => popover.checkVisibility?.({ visibilityProperty: true }) ?? popover.getClientRects().length > 0); // closed ones stay in the document
 const NOTHING_SELECTED = { selectedElementIds: {}, selectedGroupIds: {}, selectedLinearElement: null, editingGroupId: null };
 
+const GAP = 12;
+/** Keeps the bar in the row of the tabs: in the middle, aside when the tabs reach that far, one row down when it does not fit. */
+function useTopRow(barRef, pageName) {
+  useLayoutEffect(() => {
+    const bar = barRef.current, root = bar.offsetParent || document.body;
+    const tabs = document.querySelector(".canvas-tabs-bar");
+    const rightSide = [...document.querySelectorAll(".desktop-app-top-controls, .desktop-app-ai-trigger, .desktop-app-header")];
+    const place = () => {
+      const frame = root.getBoundingClientRect(), half = bar.offsetWidth / 2;
+      const from = (tabs?.getBoundingClientRect().right ?? frame.left) + GAP + half;
+      const to = Math.min(frame.right, ...rightSide.map((item) => item.getBoundingClientRect()).filter((box) => box.width).map((box) => box.left)) - GAP - half;
+      const middle = frame.left + frame.width / 2, fits = from <= to;
+      bar.classList.toggle("is-below", !fits);
+      bar.style.left = `${(fits ? Math.min(Math.max(middle, from), to) : middle) - frame.left}px`;
+    };
+    place();
+    const watch = new ResizeObserver(place);
+    [root, bar, tabs, ...rightSide].filter(Boolean).forEach((item) => watch.observe(item));
+    return () => watch.disconnect();
+  }, [barRef, pageName]);
+}
+
 /** While a drawing of a page is open: the bar to leave it, and what keeps the page's other drawings out of the way. */
 export default function PageDrawing({ apiRef, spot, pageName, onDone }) {
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
+  const barRef = useRef(null);
+  useTopRow(barRef, pageName);
   useEffect(() => {
     const api = apiRef.current;
     if (!api) return undefined;
@@ -74,7 +98,7 @@ export default function PageDrawing({ apiRef, spot, pageName, onDone }) {
   }, [apiRef, spot]);
 
   return (
-    <div className="page-drawing-bar" role="toolbar" aria-label="Drawing in this page">
+    <div ref={barRef} className="page-drawing-bar" role="toolbar" aria-label="Drawing in this page">
       <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m14.5 5.5 4 4L8 20H4v-4z" /><path d="m12.5 7.5 4 4" /></svg>
       <span className="page-drawing-where">Drawing in <b>{pageName || "this page"}</b></span>
       <button type="button" onClick={onDone} title="Back to the page (Esc)">Done</button>

@@ -162,3 +162,17 @@ test("scrolling moves the open drawing and never jumps to another one", async ({
   await stroke(tab); await done(tab);
   await expect(tab.locator(".mdb-drawing-picture svg")).toHaveCount(2); // drawn here, not onto the other one
 });
+
+test("the bar sits in the row of the tabs, and goes below them only when there is no room", async ({ page: tab }) => {
+  await open(tab);
+  await addDrawing(tab);
+  const place = async () => ({ bar: await bar(tab).boundingBox(), tabs: await tab.locator(".canvas-tabs-bar").boundingBox() });
+  const wide = await place();
+  expect(Math.abs(wide.bar.y - wide.tabs.y)).toBeLessThan(2);
+  expect(wide.bar.x).toBeGreaterThan(wide.tabs.x + wide.tabs.width);
+  await tab.setViewportSize({ width: 390, height: 780 });
+  await expect.poll(async () => { const { bar: box, tabs } = await place(); return box.y >= tabs.y + tabs.height && box.x >= 0 && box.x + box.width <= 390; }).toBe(true);
+  await tab.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(async () => Math.abs((await place()).bar.y - wide.tabs.y)).toBeLessThan(2);
+  await stroke(tab); await done(tab);
+});
