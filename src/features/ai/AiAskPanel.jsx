@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDrawerPresence } from "../navigation/useDrawerPresence";
-import { fetchCurrentUser, startGoogleSignIn } from "../auth/authClient.js";
+import { fetchCurrentUserWhenAwake, startGoogleSignIn } from "../auth/authClient.js";
 import { aiApiRequest, aiApiRequestWithTimeout, createRequestId } from "./aiApiClient.js";
 import { aiSurface, buildAiContext } from "./workspaceContextBuilder.js";
 import { appendAssistantOnce, classifyChatFailure, classifyRequestStatus, classifyStatusLookupError, recentHistory, shouldShowRequestRecoveryNotice, upsertUserMessage } from "./aiRequestLifecycle.js";
@@ -362,7 +362,7 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
     setPanelError("");
     setAuth({ status: "loading", user: null, error: "" });
 
-    fetchCurrentUser(controller.signal).then(({ authenticated, user }) => {
+    fetchCurrentUserWhenAwake({ signal: controller.signal, onWaking: () => { if (!cancelled) setAuth({ status: "waking", user: null, error: "" }); } }).then(({ authenticated, user }) => {
       if (cancelled) return;
       if (!authenticated || !user?.id) {
         clearAiSession();
@@ -1126,6 +1126,7 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
       )}
 
       {auth.status === "loading" && <div className="ai-ask-auth-state" role="status">Connecting to Sketchizi services and checking your sign-in session…</div>}
+      {auth.status === "waking" && <div className="ai-ask-auth-state" role="status">The server was asleep and is starting. This can take up to two minutes.</div>}
       {auth.status === "unavailable" && <div className="ai-ask-auth-state"><p>{auth.error}</p><button type="button" onClick={() => setAuthAttempt((value) => value + 1)}>Retry</button></div>}
       {auth.status === "anonymous" && (
         <div className="ai-ask-signin-state">

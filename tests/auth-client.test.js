@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { fetchCurrentUser, invalidateCurrentUserCache } from "../src/features/auth/authClient.js";
+import { fetchCurrentUser, fetchCurrentUserWhenAwake, invalidateCurrentUserCache } from "../src/features/auth/authClient.js";
 
 function jsonResponse(payload, status = 200) {
   return new Response(JSON.stringify(payload), { status, headers: { "content-type": "application/json" } });
@@ -149,3 +149,39 @@ test("unconfigured authentication service 503 resolves as anonymous while real 5
   }
 });
 
+
+test("a sleeping backend is waited for and the sign-in check then answers by itself", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  let awake = false;
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    if (String(url) === "/api/ai/warmup") { awake = true; return jsonResponse({ ready: true }); }
+    return awake ? jsonResponse({ authenticated: true, user: { id: "u1" } }) : jsonResponse({ error: "Authentication service is temporarily unavailable." }, 502);
+  };
+  invalidateCurrentUserCache();
+  try {
+    let waking = 0;
+    const result = await fetchCurrentUserWhenAwake({ onWaking: () => { waking += 1; } });
+    assert.equal(result.user.id, "u1");
+    assert.equal(waking, 1);
+    assert.deepEqual(calls, ["/api/auth/me", "/api/ai/warmup", "/api/auth/me"]);
+  } finally {
+    invalidateCurrentUserCache();
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("a check that failed for another reason is not mistaken for a sleeping backend", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url) => { calls.push(String(url)); return jsonResponse({ error: "no" }, 500); };
+  invalidateCurrentUserCache();
+  try {
+    await assert.rejects(fetchCurrentUserWhenAwake({ onWaking: () => assert.fail("not asleep") }), (error) => error.status === 500);
+    assert.deepEqual(calls, ["/api/auth/me"]);
+  } finally {
+    invalidateCurrentUserCache();
+    globalThis.fetch = originalFetch;
+  }
+});

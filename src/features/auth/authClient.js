@@ -146,6 +146,27 @@ export function fetchCurrentUser(signal) {
   return waitForCaller(currentUserPromise, signal);
 }
 
+/** The backend sleeps when nobody uses it. Then the first check gets no answer, or an error from the gateway in front of it. */
+function mayBeAsleep(error) {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
+  return error?.code === "auth_status_timeout" || error?.status >= 502 || error instanceof TypeError;
+}
+
+/**
+ * fetchCurrentUser for a screen that shows the result: when the backend is asleep it says so once
+ * (`onWaking`), waits until it is up and asks again, instead of failing.
+ */
+export async function fetchCurrentUserWhenAwake({ signal, onWaking } = {}) {
+  try {
+    return await fetchCurrentUser(signal);
+  } catch (error) {
+    if (signal?.aborted || !mayBeAsleep(error)) throw error;
+    onWaking?.();
+    await waitForCaller(ensureBackendReady(), signal);
+    return fetchCurrentUser(signal);
+  }
+}
+
 function safeReturnTo(returnTo) {
   return typeof returnTo === "string" && returnTo.startsWith("/") && !returnTo.startsWith("//") && !returnTo.includes("\\") ? returnTo : "/";
 }

@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useState, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
 import { closeOnEscape } from "../hud/popoverEscape.js";
-import { fetchAuthProviders, fetchCurrentUser, fetchGitHubRepositoryConnection, invalidateCurrentUserCache, disconnectGitHubRepositoryConnection, signOut, startGitHubRepositoryConnection, startGitHubSignIn, startGoogleSignIn } from "./authClient.js";
+import { fetchAuthProviders, fetchCurrentUser, fetchCurrentUserWhenAwake, fetchGitHubRepositoryConnection, invalidateCurrentUserCache, disconnectGitHubRepositoryConnection, signOut, startGitHubRepositoryConnection, startGitHubSignIn, startGoogleSignIn } from "./authClient.js";
 import { ROLE_PRIVILEGES, USER_ROLES, resolveUserRole } from "../../config/privileges.js";
 import { AdminBuildStrip, RolePill } from "./ProfileIdentity.jsx";
 import AdminDiagnosticsModal from "../../components/AdminDiagnosticsModal.jsx";
@@ -22,6 +22,8 @@ function describeNotionMenuStatus(state) {
 
 // Admin-only and rarely opened: keep it out of the main bundle for everyone else.
 const QuotaInspectorModal = lazy(() => import("../admin/quotaInspector/QuotaInspectorModal.jsx"));
+
+const WAKING_NOTE = "The server was asleep and is starting. This can take up to two minutes; you can keep drawing.";
 
 /**
  * `handlesAuthRequired` (default true): whether this instance opens its dialog on the global
@@ -101,7 +103,7 @@ export default function AuthenticationControl({ getElementCount, handlesAuthRequ
     }
     const controller = new AbortController();
     fetchAuthProviders().then(setProviders).catch(() => { /* Keep Google sign-in available if provider discovery is unavailable. */ });
-    fetchCurrentUser(controller.signal)
+    fetchCurrentUserWhenAwake({ signal: controller.signal, onWaking: () => setAuth({ status: "waking", user: null, error: "" }) })
       .then(({ authenticated, user }) => {
         setAuth({ status: authenticated ? "authenticated" : "anonymous", user, error: "" });
         // An old OAuth failure flag can remain in component state after a later
@@ -219,7 +221,7 @@ export default function AuthenticationControl({ getElementCount, handlesAuthRequ
     invalidateCurrentUserCache();
     setAuth({ status: "loading", user: null, error: "" });
     try {
-      const { authenticated, user } = await fetchCurrentUser();
+      const { authenticated, user } = await fetchCurrentUserWhenAwake({ onWaking: () => setAuth({ status: "waking", user: null, error: "" }) });
       setAuth({ status: authenticated ? "authenticated" : "anonymous", user, error: "" });
       if (authenticated) setLoginError("");
     } catch (error) {
@@ -238,7 +240,7 @@ export default function AuthenticationControl({ getElementCount, handlesAuthRequ
       checking = true;
       invalidateCurrentUserCache();
       try {
-        const { authenticated, user } = await fetchCurrentUser();
+        const { authenticated, user } = await fetchCurrentUserWhenAwake({ onWaking: () => setAuth((current) => current.status === "authenticated" ? current : { status: "waking", user: null, error: "" }) });
         setAuth({ status: authenticated ? "authenticated" : "anonymous", user, error: "" });
         if (authenticated) setLoginError("");
       } catch (error) {
@@ -371,7 +373,7 @@ export default function AuthenticationControl({ getElementCount, handlesAuthRequ
           )}
         </div>
       ) : (
-        <button className="auth-header-button auth-header-sign-in-icon" type="button" aria-label="Sign in" title="Sign in" onClick={() => { setSignInContext({ message: "Sign in to use account-based features. Your canvas and collaboration remain available without signing in.", returnTo: "" }); setDialogOpen(true); }}>
+        <button className="auth-header-button auth-header-sign-in-icon" type="button" aria-label="Sign in" title={auth.status === "waking" ? WAKING_NOTE : "Sign in"} onClick={() => { setSignInContext({ message: "Sign in to use account-based features. Your canvas and collaboration remain available without signing in.", returnTo: "" }); setDialogOpen(true); }}>
           <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="12" cy="8" r="3.5" />
             <path d="M5 20c.7-3.2 3.2-5 7-5s6.3 1.8 7 5" />
@@ -381,6 +383,7 @@ export default function AuthenticationControl({ getElementCount, handlesAuthRequ
 
       {loginError && auth.status !== "authenticated" && <span className="auth-inline-error" role="status">{loginError}</span>}
       {auth.error && <span className="auth-inline-error" role="status" title={auth.error}>Auth unavailable</span>}
+      {auth.status === "waking" && <span className="auth-inline-error" role="status" title={WAKING_NOTE}>Waking up…</span>}
       {auth.status === "unavailable" && <button
           className="auth-header-button is-icon-only"
           type="button"
@@ -402,6 +405,7 @@ export default function AuthenticationControl({ getElementCount, handlesAuthRequ
             <p>{signInContext.message}</p>
             {loginError && auth.status !== "authenticated" && <p className="auth-dialog-notice" role="status">{loginError}</p>}
             {auth.error && <p className="auth-dialog-notice" role="status">{auth.error}</p>}
+            {auth.status === "waking" && <p className="auth-dialog-notice" role="status">{WAKING_NOTE}</p>}
             <button className="auth-google-button" type="button" onClick={handleGoogleSignIn} disabled={busy}>
               <svg aria-hidden="true" viewBox="0 0 48 48" width="19" height="19"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 3.01 13.22l7.98 6.19C12.88 13.72 18.01 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.73 7.18l7.64 5.93c4.46-4.12 7.13-10.19 7.13-17.58Z"/><path fill="#FBBC05" d="M10.99 28.59A14.4 14.4 0 0 1 10.22 24c0-1.59.27-3.13.76-4.59L3.01 13.22A23.9 23.9 0 0 0 0 24c0 3.87.93 7.53 3.01 10.78l7.98-6.19Z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.87l-7.64-5.93c-2.12 1.42-4.83 2.27-8.26 2.27-5.99 0-11.12-4.22-13.01-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/></svg>
               {busy ? "Starting Sketchizi services…" : "Continue with Google"}

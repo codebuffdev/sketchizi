@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { fetchCurrentUser } from "../features/auth/authClient.js";
+import { fetchCurrentUserWhenAwake } from "../features/auth/authClient.js";
 import { evaluatePrivilegeGate, resolveUserRole } from "../config/privileges.js";
 
 /**
@@ -13,7 +13,7 @@ export function usePrivilegeGate({ user: suppliedUser } = {}) {
   useEffect(() => {
     if (suppliedUser !== undefined) return undefined;
     const controller = new AbortController();
-    fetchCurrentUser(controller.signal)
+    fetchCurrentUserWhenAwake({ signal: controller.signal })
       .then(({ authenticated, user }) => setFetchedUser(authenticated ? user : null))
       .catch(() => setFetchedUser(null));
     return () => controller.abort();

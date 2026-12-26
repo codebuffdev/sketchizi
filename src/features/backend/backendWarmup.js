@@ -1,5 +1,5 @@
 const HEALTH_URL = "/api/ai/warmup";
-const TOTAL_STARTUP_TIMEOUT_MS = 120_000;
+const TOTAL_STARTUP_TIMEOUT_MS = 180_000; // a start took 105 seconds when it was measured
 const ATTEMPT_TIMEOUT_MS = 8_000;
 const RETRY_DELAY_MS = 1_200;
 const READY_CACHE_MS = 15_000;
@@ -44,7 +44,7 @@ async function requestHealth(deadline) {
     }
 
     // Configuration, route, and authorization errors will not be fixed by waiting
-    // for Render to start. Fail fast instead of leaving the user waiting 2 minutes.
+    // for Render to start. Fail fast instead of leaving the user waiting for minutes.
     if (response.status >= 400 && response.status < 500 && response.status !== 429) {
       throw createWarmupError(
         "Sketchizi could not reach the backend readiness endpoint. Please refresh and try again.",
