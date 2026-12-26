@@ -120,14 +120,6 @@ html[data-sketchizi-theme="dark"] .diagramly-native-theme-options button.selecte
   font-size: 22px;
   cursor: pointer;
 }
-.collaboration-status {
-  font-size: 11px;
-  color: #777;
-  text-transform: capitalize;
-}
-.collaboration-status.connected { color: #2c7a43; }
-.collaboration-status.error,
-.collaboration-status.reconnecting { color: #a35a00; }
 .collaboration-field {
   display: block;
   margin-bottom: 11px;
@@ -172,8 +164,7 @@ html[data-sketchizi-theme="dark"] .diagramly-native-theme-options button.selecte
   background: transparent;
   color: inherit;
 }
-.collaboration-copy,
-.collaboration-presence {
+.collaboration-copy {
   margin: 0;
   color: #777;
   font-size: 12px;
@@ -297,123 +288,8 @@ html[data-sketchizi-theme="dark"] .diagramly-native-theme-options button.selecte
   background: #3a2020;
   color: #ffb1b1;
 }
-
-.collaboration-session-summary {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 12px 13px;
-  border: 1px solid var(--ui-border-soft, #e5e5e5);
-  border-radius: 9px;
-  background: var(--ui-surface-soft, #fafafa);
-}
-.collaboration-session-summary strong {
-  color: var(--ui-text-strong, #222);
-  font-size: 13px;
-}
-.collaboration-session-summary span {
-  color: var(--ui-text-muted, #777);
-  font-size: 11px;
-}
-.theme-dark .collaboration-session-summary {
-  border-color: #444;
-  background: #1d1d1d;
-}
-.theme-dark .collaboration-session-summary strong { color: #f1f1f1; }
-.theme-dark .collaboration-session-summary span { color: #aaa; }
-
-.collaboration-status-bar {
-  position: fixed;
-  z-index: 30;
-  left: 50%;
-  bottom: calc(14px + var(--safe-bottom, 0px));
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  min-width: min(430px, calc(100vw - 32px));
-  max-width: min(680px, calc(100vw - 32px));
-  padding: 8px 10px 8px 13px;
-  border: 1px solid var(--ui-border, #ddd);
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--ui-surface, #fff) 94%, transparent);
-  box-shadow: 0 8px 26px rgba(0,0,0,.12);
-  backdrop-filter: blur(12px);
-  max-height: calc(100vh - 16px);
-  overflow: auto;
-}
-.collaboration-status-info {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.collaboration-status-info strong {
-  max-width: 330px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--ui-text-strong, #222);
-  font-size: 12px;
-}
-.collaboration-status-info span {
-  color: var(--ui-text-muted, #777);
-  font-size: 10px;
-}
-.collaboration-status-actions {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.collaboration-status-link,
-.collaboration-lifecycle-button {
-  min-height: 31px;
-  padding: 0 10px;
-  border-radius: 7px;
-  cursor: pointer;
-  font-size: 11px;
-  font-weight: 600;
-}
-.collaboration-status-link {
-  border: 1px solid var(--ui-border-soft, #ddd);
-  background: transparent;
-  color: var(--ui-text, #444);
-}
-.collaboration-lifecycle-button {
-  border: 1px solid var(--ui-border, #ccc);
-  background: var(--ui-text-strong, #222);
-  color: var(--ui-surface, #fff);
-}
-.theme-dark .collaboration-status-bar {
-  border-color: #444;
-  background: rgba(35,35,35,.94);
-}
-.theme-dark .collaboration-status-info strong { color: #f1f1f1; }
-.theme-dark .collaboration-status-info span { color: #aaa; }
-.theme-dark .collaboration-status-link {
-  border-color: #444;
-  background: transparent;
-  color: #ddd;
-}
-.theme-dark .collaboration-lifecycle-button {
-  border-color: #666;
-  background: #f1f1f1;
-  color: #222;
-}
 @media (max-width: 1024px) {
   .collaboration-header-status { display: none; }
-}
-
-@media (max-width: 640px) {
-  .collaboration-status-bar {
-    bottom: calc(58px + var(--safe-bottom, 0px));
-    min-width: 0;
-    width: calc(100vw - 24px);
-  }
-  .collaboration-status-actions { gap: 4px; }
-  .collaboration-status-link { display: none; }
-  .collaboration-lifecycle-button { padding: 0 9px; }
 }
 
 @media (max-width: 640px) {
@@ -423,90 +299,6 @@ html[data-sketchizi-theme="dark"] .diagramly-native-theme-options button.selecte
 
 
 /* 1.9.3 collaboration presence */
-.collaboration-presence {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
-}
-.collaboration-avatar-stack {
-  display: inline-flex;
-  align-items: center;
-  padding: 0 4px 0 2px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-.collaboration-avatar {
-  --presence-color: var(--accent-primary);
-  width: 28px;
-  height: 28px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  border: 2px solid var(--ui-surface, #fff);
-  border-radius: 50%;
-  background: var(--presence-color);
-  color: #fff;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: .02em;
-  box-shadow: 0 1px 3px rgba(0,0,0,.12);
-}
-.collaboration-avatar + .collaboration-avatar { margin-left: -7px; }
-.collaboration-avatar.compact { width: 25px; height: 25px; font-size: 8px; }
-.collaboration-avatar-count {
-  min-width: 25px;
-  height: 25px;
-  margin-left: 3px;
-  padding: 0 6px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--ui-border-soft, #ddd);
-  border-radius: 999px;
-  background: var(--ui-surface, #fff);
-  color: var(--ui-text, #444);
-  font-size: 10px;
-  font-weight: 700;
-}
-.collaboration-activity {
-  max-width: 150px;
-  margin-left: 5px;
-  overflow: hidden;
-  color: var(--ui-text-muted, #777);
-  font-size: 10px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.collaboration-participant-popover {
-  position: fixed;
-  z-index: 110;
-  width: min(270px, calc(100vw - 24px));
-  padding: 7px;
-  border: 1px solid var(--ui-border, #ddd);
-  border-radius: 10px;
-  background: var(--ui-surface, #fff);
-  box-shadow: 0 10px 28px rgba(0,0,0,.14);
-  backdrop-filter: blur(12px);
-}
-.collaboration-participant-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px;
-  border-radius: 7px;
-}
-.collaboration-participant-row:hover { background: var(--ui-hover, #f5f5f7); }
-.collaboration-participant-copy { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.collaboration-participant-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--ui-text-strong, #222); }
-.collaboration-participant-copy span { color: var(--ui-text-muted, #777); font-size: 10px; }
-.collaboration-connection-state.connected { color: #25864a; }
-.collaboration-connection-state.reconnecting,
-.collaboration-connection-state.connecting { color: #b26b00; }
-.collaboration-connection-state.disconnected { color: #b3261e; }
 
 .collaboration-cursor-layer,
 .collaboration-selection-layer {
@@ -556,19 +348,6 @@ html[data-sketchizi-theme="dark"] .diagramly-native-theme-options button.selecte
   font-weight: 600;
   white-space: nowrap;
 }
-.theme-dark .collaboration-avatar { border-color: #242424; }
-.theme-dark .collaboration-avatar-count { border-color: #444; background: #242424; color: #ddd; }
-.theme-dark .collaboration-participant-popover { border-color: #444; background: #242424; }
-.theme-dark .collaboration-participant-row:hover { background: #2d2d31; }
-.theme-dark .collaboration-participant-copy strong { color: #f1f1f1; }
-.theme-dark .collaboration-participant-copy span,
-.theme-dark .collaboration-activity { color: #aaa; }
-
-@media (max-width: 520px) {
-  .collaboration-presence { max-width: 100%; }
-  .collaboration-activity { display: none; }
-  .collaboration-avatar-stack { padding-inline: 0; }
-}
 
 /* 1.9.5 collaboration write permissions */
 .properties-panel.read-only .properties-section:not(.collaboration-authorship) {
@@ -579,81 +358,12 @@ html[data-sketchizi-theme="dark"] .diagramly-native-theme-options button.selecte
 .properties-panel.read-only .properties-section:not(.collaboration-authorship) select {
   pointer-events: none;
 }
-.collaboration-permission-banner,
-.collaboration-permission-success,
-.collaboration-permission-denied {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 10px 0;
-  padding: 10px 11px;
-  border-radius: 9px;
-  background: var(--ui-hover, #f5f5f7);
-  color: var(--ui-text, #444);
-  font-size: 11px;
-}
-.collaboration-permission-banner button,
-.collaboration-request-row button,
-.collaboration-request-pill,
-.collaboration-permission-action {
-  border: 1px solid var(--ui-border, #ddd);
-  border-radius: 7px;
-  background: var(--ui-surface, #fff);
-  color: var(--ui-text, #333);
-  cursor: pointer;
-  font: inherit;
-}
-.collaboration-permission-banner button { align-self: flex-start; padding: 6px 9px; }
-.collaboration-permission-banner button:disabled,
-.collaboration-request-pill:disabled { opacity: .55; cursor: default; }
-.collaboration-permission-success { color: #287a45; }
-.collaboration-permission-denied { color: #9a5a00; }
-.collaboration-request-list {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  margin: 10px 0;
-  padding: 9px;
-  border: 1px solid var(--ui-border-soft, #e2e2e5);
-  border-radius: 9px;
-}
-.collaboration-request-list > strong { font-size: 11px; }
-.collaboration-request-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.collaboration-request-row > div:first-child { display: flex; flex-direction: column; min-width: 0; }
-.collaboration-request-row span { color: var(--ui-text-muted, #777); font-size: 10px; }
-.collaboration-request-row > div:last-child { display: flex; gap: 5px; }
-.collaboration-request-row button { padding: 5px 8px; }
-.collaboration-request-pill { padding: 5px 8px; font-size: 10px; white-space: nowrap; }
-.collaboration-permission-action { margin-left: auto; padding: 4px 6px; font-size: 9px; flex: 0 0 auto; }
 .collaboration-authorship .property-row > span { color: var(--ui-text, #444); font-size: 11px; }
-.theme-dark .collaboration-permission-banner,
-.theme-dark .collaboration-permission-success,
-.theme-dark .collaboration-permission-denied{ background: #2b2b2f; }
-.theme-dark .collaboration-request-list { border-color: #444; }
-.theme-dark .collaboration-permission-banner button,
-.theme-dark .collaboration-request-row button,
-.theme-dark .collaboration-request-pill,
-.theme-dark .collaboration-permission-action { border-color: #444; background: #242424; color: #eee; }
-@media (max-width: 520px) {
-  .collaboration-request-pill { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
-  .collaboration-permission-action { padding: 3px 5px; }
-}
 
 /* Collaboration sharing ------------------------------------------------ */
 .collaboration-share-container {
   position: relative;
   display: inline-flex;
-}
-.collaboration-share-trigger {
-  min-height: 35px;
-  padding: 0 12px;
-  border: 1px solid #ccc;
-  border-radius: 7px;
-  background: #222;
-  color: #fff;
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 600;
 }
 .collaboration-share-panel {
   position: absolute;
@@ -766,21 +476,14 @@ html[data-sketchizi-theme="dark"] .diagramly-native-theme-options button.selecte
 }
 .collaboration-share-copy:hover,
 .collaboration-share-services button:hover,
-.collaboration-share-services a:hover,
-.collaboration-share-trigger:hover {
+.collaboration-share-services a:hover {
   filter: brightness(.975);
 }
 .collaboration-share-copy:focus-visible,
 .collaboration-share-services button:focus-visible,
-.collaboration-share-services a:focus-visible,
-.collaboration-share-trigger:focus-visible {
+.collaboration-share-services a:focus-visible {
   outline: 2px solid #7bb5ff;
   outline-offset: 2px;
-}
-.theme-dark .collaboration-share-trigger {
-  border-color: #666;
-  background: #f1f1f1;
-  color: #222;
 }
 .theme-dark .collaboration-share-panel {
   border-color: #444;
@@ -808,30 +511,10 @@ html[data-sketchizi-theme="dark"] .diagramly-native-theme-options button.selecte
 .theme-dark .collaboration-share-services {
   border-top-color: #444;
 }
-.collaboration-status-actions .collaboration-share-container {
-  flex: 0 0 auto;
-}
-.collaboration-status-actions .collaboration-share-trigger {
-  min-height: 31px;
-  padding: 0 10px;
-  border: 1px solid var(--ui-border-soft, #ddd);
-  border-radius: 7px;
-  background: transparent;
-  color: var(--ui-text, #444);
-  font-size: 11px;
-}
-.theme-dark .collaboration-status-actions .collaboration-share-trigger {
-  border-color: #444;
-  background: transparent;
-  color: #ddd;
-}
 @media (max-width: 640px) {
   .collaboration-share-panel {
     right: 0;
     width: min(410px, calc(100vw - 20px));
-  }
-  .collaboration-status-actions .collaboration-share-trigger {
-    min-height: 34px;
   }
 }
 @media (max-width: 420px) {

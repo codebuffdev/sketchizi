@@ -1,0 +1,207 @@
+/* A shared session: the buttons in the top bar, the people and chat cards under them, and following. */
+.session-slot { display: contents; }
+
+.app :is(.session-group, .session-ask) {
+  box-sizing: border-box;
+  height: var(--ch-pill-h, 34px);
+  border: 1px solid var(--tb-line, #dfe2ea);
+  border-radius: var(--ch-pill-radius, 10px);
+  background: var(--tb-surface, #fff);
+  color: var(--tb-ink-strong, #2c3142);
+  font: inherit;
+  font-size: var(--ch-pill-font, 12.5px);
+  pointer-events: auto;
+}
+.app .session-group { display: inline-flex; flex: 0 0 auto; align-items: stretch; }
+.app .session-group > button,
+.app .session-group > .collaboration-share-container > button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 0 9px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.app .session-group > * + * { border-left: 1px solid var(--tb-line, #dfe2ea); }
+.app .session-group > :first-child { border-radius: 9px 0 0 9px; }
+.app .session-group > :last-child, .app .session-group > :last-child > button { border-radius: 0 9px 9px 0; }
+.app .session-group > :only-child { border-radius: 9px; }
+.app .session-group button:is(:hover, [aria-expanded="true"]) { background: var(--tb-surface-hover, #f2f3f7); }
+.app .session-group svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.app .session-group.is-ended > span { display: inline-flex; align-items: center; padding: 0 10px; color: var(--tb-ink, #596078); }
+.app .session-group.is-ended .session-badge { position: static; }
+.app .session-group:is(.is-reconnecting, .is-connecting) .session-faces { opacity: .55; }
+.app .session-ask { flex: 0 0 auto; padding: 0 11px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+/* Fingers get 40px everywhere else; the top bar has its own height. */
+.app .session-ask.session-ask.session-ask, .app .session-group.session-group.session-group button { min-height: 0; }
+.app .session-follow-pill.session-follow-pill.session-follow-pill button { min-height: 28px; }
+.app .session-ask:hover:not(:disabled) { background: var(--tb-surface-hover, #f2f3f7); }
+.app .session-ask:disabled { color: var(--tb-ink, #596078); cursor: default; }
+.app :is(.session-group, .session-panel, .session-ask, .session-follow) :is(button, select, a):focus-visible, .app .session-ask:focus-visible { outline: 2px solid var(--ui-accent, #555a62); outline-offset: 1px; }
+
+.session-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--person, #64748b);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+.session-avatar.is-away { background: #64748b; }
+.app .session-group .session-faces { gap: 0; }
+.session-faces .session-avatar { box-shadow: 0 0 0 2px var(--tb-surface, #fff); }
+.session-faces .session-avatar + .session-avatar { margin-left: -6px; }
+.session-more { margin-left: 5px; color: var(--tb-ink, #596078); font-size: 11px; font-weight: 600; }
+.session-badge {
+  position: absolute;
+  z-index: 1;
+  top: -6px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+.app .session-group button:has(.session-badge) { z-index: 1; }
+
+/* The shared tab: a live dot in place of its icon, or on the play button when the canvas has frames. */
+.canvas-tab-live, .canvas-tab-item:has(> .is-live) .canvas-tab-play { --live: #16a34a; }
+.canvas-tab-live:not(.is-connected) { --live: #d97706; }
+.app .canvas-tab .canvas-tab-live { display: inline-grid; place-items: center; }
+.canvas-tab-live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 22%, transparent); }
+.canvas-tab-item:has(> .is-live) .canvas-tab-play::before { content: ""; position: absolute; top: 2px; right: 1px; width: 7px; height: 7px; border-radius: 50%; background: var(--live); }
+
+.session-panel {
+  --s-line: var(--ui-border, #dfe2ea);
+  --s-soft: var(--ui-surface-soft, #f3f5f8);
+  --s-muted: var(--ui-text-muted, #64748b);
+  position: fixed;
+  z-index: 1300;
+  top: var(--panel-top);
+  right: var(--panel-right);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 288px;
+  max-height: calc(100dvh - var(--panel-top, 52px) - 16px);
+  overflow: hidden;
+  border: 1px solid var(--s-line);
+  border-radius: 12px;
+  background: var(--ui-surface-solid, #fff);
+  color: var(--ui-text, #1e293b);
+  box-shadow: 0 10px 30px rgb(15 23 42 / 14%);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.session-panel button { font: inherit; cursor: pointer; }
+.session-panel small { color: var(--s-muted); font-size: 12px; }
+.session-panel svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.session-panel-head { display: flex; flex: none; align-items: center; gap: 8px; padding: 9px 8px 9px 12px; border-bottom: 1px solid var(--s-line); }
+.session-panel-head strong { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.session-panel-head small { flex: none; }
+.session-panel .session-close { width: 26px; height: 26px; margin-left: auto; flex: none; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--s-muted); font-size: 18px; line-height: 1; }
+/* Not the 44px of a dialog that fills the screen, except for fingers. */
+.app .session-panel.session-panel.session-panel button.session-close { min-width: 0; min-height: 0; }
+@media (pointer: coarse) { .app .session-panel.session-panel.session-panel button.session-close { width: 40px; height: 40px; margin-block: -7px; } }
+.session-panel .session-close:hover { background: var(--s-soft); }
+.session-panel-foot { display: flex; flex: none; justify-content: space-between; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--s-line); }
+
+.session-panel .session-button { flex: none; padding: 3px 9px; border: 1px solid var(--s-line); border-radius: 7px; background: var(--ui-surface-solid, #fff); color: inherit; font-size: 12px; font-weight: 600; line-height: 18px; }
+.session-panel .session-button:hover { background: var(--s-soft); }
+.session-panel .session-button.is-primary { border-color: #2563eb; background: #2563eb; color: #fff; }
+.session-panel .session-button.is-primary:hover { background: #1d4ed8; }
+.session-panel .session-button.is-danger { color: #dc2626; }
+.session-panel .session-button.is-icon { display: inline-flex; align-items: center; height: 26px; box-sizing: border-box; padding: 0 5px; }
+
+.session-list { min-height: 0; margin: 0; padding: 4px 0; overflow-y: auto; list-style: none; }
+.session-person { position: relative; display: flex; align-items: center; gap: 9px; min-height: 38px; box-sizing: border-box; padding: 4px 12px; }
+.session-person:is(:hover, :focus-within, .is-followed) { background: var(--s-soft); }
+.session-person.is-asking { background: rgb(37 99 235 / 9%); }
+.session-person.is-away { opacity: .65; }
+.session-person-name { flex: 1; min-width: 0; line-height: 1.25; }
+.session-person-name > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-person-name b { font-weight: 600; }
+.session-person-name i { margin-left: 5px; color: var(--s-muted); font-size: 12px; font-style: normal; font-weight: 400; }
+.session-person-role { flex: none; }
+/* What can be done with a person takes the place of their role: on hover or focus, and always on a touch screen. */
+.session-person-actions { display: flex; gap: 5px; }
+@media (hover: hover) {
+  .session-person:not(:hover, :focus-within, .is-followed) > .session-person-actions { position: absolute; opacity: 0; pointer-events: none; }
+}
+.session-person:is(:hover, :focus-within, .is-followed) > .session-person-role:has(+ .session-person-actions) { display: none; }
+@media (hover: none) { .session-person-role:has(+ .session-person-actions) { display: none; } }
+.session-note { margin: 0; padding: 7px 12px; border-top: 1px solid var(--s-line); color: var(--s-muted); font-size: 12px; }
+.session-panel :is(.session-note, .session-chat-state) button { padding: 0; border: 0; background: none; color: #2563eb; font-weight: 600; text-align: left; }
+
+.session-panel.session-chat { width: 312px; height: min(440px, calc(100dvh - var(--panel-top, 52px) - 16px)); }
+.session-messages { flex: 1; min-height: 0; padding: 10px 12px 2px; overflow-y: auto; overscroll-behavior: contain; }
+.session-messages-empty { margin: 0; padding-top: 34%; color: var(--s-muted); text-align: center; }
+.session-message { display: flex; gap: 8px; margin-bottom: 11px; }
+.session-message > div { flex: 1; min-width: 0; }
+.session-message-by { display: block; color: var(--s-muted); font-size: 12px; }
+.session-message-by b { color: var(--ui-text, #1e293b); font-size: 13px; font-weight: 600; }
+.session-message-by em { color: #b45309; font-style: normal; }
+.session-message p { margin: 0 0 2px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.session-message a { color: #2563eb; text-decoration: underline; text-underline-offset: 2px; }
+.session-message :is(code, pre) { border-radius: 5px; background: var(--s-soft); font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
+.session-message code { padding: 1px 5px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.session-message pre { margin: 3px 0; padding: 7px 9px; overflow-x: auto; white-space: pre; }
+.session-chat-state { flex: none; min-height: 20px; padding: 0 12px; color: var(--s-muted); font-size: 12px; }
+.session-chat-error { margin: 0; padding: 4px 12px; color: #dc2626; font-size: 12px; }
+.session-composer { display: flex; flex: none; align-items: flex-end; gap: 5px; margin: 3px 10px 10px; padding: 4px; border: 1px solid var(--s-line); border-radius: 9px; }
+.session-composer:focus-within { border-color: color-mix(in srgb, var(--ui-text, #1e293b) 35%, var(--s-line)); }
+.app .session-composer select { flex: none; max-width: 96px; height: 26px; min-height: 0; padding: 0 4px; border: 0; border-radius: 6px; background: var(--s-soft); color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.app .session-composer textarea { flex: 1; min-width: 0; min-height: 26px; max-height: 120px; box-sizing: border-box; padding: 3px 4px; border: 0; outline: 0; background: none; color: inherit; font: inherit; line-height: 20px; resize: none; }
+.app .session-composer.session-composer.session-composer textarea:focus-visible { outline: none !important; box-shadow: none !important; } /* the box around it shows the focus */
+.session-composer .session-send { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 30px; height: 26px; padding: 0; border: 0; border-radius: 7px; background: #2563eb; color: #fff; }
+.session-composer .session-send:disabled { background: var(--s-soft); color: var(--s-muted); cursor: default; }
+.session-composer-count { margin: -6px 12px 8px; text-align: right; }
+
+.app.theme-dark .session-panel { box-shadow: 0 12px 34px rgb(0 0 0 / 45%); }
+.app.theme-dark :is(.session-message a, .session-note button, .session-chat-state button) { color: #7db0ff; }
+.app.theme-dark :is(.session-message-by em) { color: #fbbf24; }
+.app.theme-dark .session-panel :is(.session-button.is-danger, .session-chat-error) { color: #ff8a8a; }
+
+.session-follow { position: fixed; z-index: 45; inset: 0; border: 3px solid var(--person); pointer-events: none; }
+.session-follow-pill { position: absolute; bottom: calc(18px + var(--safe-bottom, 0px)); left: 50%; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 5px 6px 5px 12px; border-radius: 9px; background: var(--person); color: #fff; font-size: 12.5px; font-weight: 600; transform: translateX(-50%); pointer-events: auto; }
+.session-follow-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-follow-pill button { flex: none; padding: 3px 9px; border: 0; border-radius: 6px; background: rgb(255 255 255 / 20%); color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.session-follow-pill button:hover { background: rgb(255 255 255 / 32%); }
+
+@media (max-width: 767.98px) {
+  .session-panel, .session-panel.session-chat { right: 8px; left: 8px; width: auto; }
+  .session-panel .session-button { padding-block: 6px; }
+  .session-panel .session-button.is-icon { height: 32px; padding: 0 8px; }
+  /* Under the session buttons: the bottom is full of tools here. */
+  .session-follow-pill { top: calc(var(--header-top, 8px) + 2 * (var(--ch-pill-h, 36px) + var(--ch-pill-gap, 6px)) + 2px); bottom: auto; }
+  /* Below 16px, iPhones zoom the page in when a field is tapped. */
+  .app .session-composer textarea { font-size: 16px; }
+}
+/* The tabs leave room for the session buttons. On small screens these are in a second row, where there are no tabs. */
+@media (min-width: 768px) {
+  .app.canvas-first-header.sk-compact-hud:has(.session-group) { --session-w: 196px; }
+  .app.canvas-first-header.sk-compact-hud:has(.session-ask) { --session-w: 272px; }
+}
+@media (min-width: 520.02px) and (max-width: 767.98px) {
+  .app.canvas-first-header .desktop-app-top-controls > .session-slot { position: absolute !important; inset: calc(100% + var(--ch-pill-gap, 6px)) 0 auto auto !important; display: flex; gap: var(--ch-cluster-gap, 8px); }
+}

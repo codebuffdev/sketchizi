@@ -1,19 +1,23 @@
 /**
- * Where everyone's pointer is, in canvas coordinates. It lives outside React: pointers move twenty times a second for
+ * Where everyone's pointer is, and what is on their screen, in canvas coordinates. It lives outside React: pointers move twenty times a second for
  * every person, and only the layer that draws them needs to know.
  */
 export function createCursorStore() {
   const cursors = new Map();
+  const views = new Map();
   return {
     get: (participantId) => cursors.get(participantId) || null,
-    set(participantId, cursor) {
+    getView: (participantId) => views.get(participantId) || null,
+    set(participantId, cursor, view = null) {
       if (cursor) cursors.set(participantId, cursor);
       else cursors.delete(participantId);
+      if (view) views.set(participantId, view);
     },
     /** The full list of people, as the server sends it now and then. */
     replace(participants) {
       cursors.clear();
-      for (const person of participants || []) if (person?.cursor && person.status === "connected") cursors.set(person.participantId, person.cursor);
+      views.clear();
+      for (const person of participants || []) if (person?.status === "connected") this.set(person.participantId, person.cursor, person.viewport);
     },
   };
 }

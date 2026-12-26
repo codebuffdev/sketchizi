@@ -69,7 +69,10 @@ export function saveCollaborationDisplayName(name) {
   return normalized;
 }
 
-const PRESENCE_COLORS = ["#7c3aed", "#2563eb", "#0891b2", "#059669", "#d97706", "#dc2626", "#db2777", "#4f46e5"];
+// Told apart easily, and white initials are readable on every one.
+const PRESENCE_COLORS = ["#7c3aed", "#c2410c", "#0e7490", "#be185d", "#15803d", "#1d4ed8", "#a16207", "#475569"];
+const VIEW_INTERVAL = 100;
+const TYPING_MS = 3000;
 
 function colorForParticipant(clientId) {
   let hash = 0;
@@ -90,13 +93,21 @@ function normalizePresence(presence, clientId) {
       : null,
     activity: ["idle", "drawing", "editing/moving"].includes(source.activity) ? source.activity : "idle",
     selectedElementIds: Array.isArray(source.selectedElementIds) ? source.selectedElementIds.filter((id) => typeof id === "string").slice(0, 100) : [],
+    typing: source.typing === true,
+    viewport: normalizeViewport(source.viewport),
     status: ["connected", "reconnecting", "disconnected"].includes(source.status) ? source.status : "connected",
     permission: ["host", "editor", "viewer"].includes(source.permission) ? source.permission : "viewer",
   };
 }
 
+/** What is on someone's screen, in canvas coordinates; null from a server that does not pass it on. */
+function normalizeViewport(value) {
+  const numbers = value && [value.x, value.y, value.width, value.height];
+  return numbers?.every(Number.isFinite) && value.width > 0 && value.height > 0 ? { x: value.x, y: value.y, width: value.width, height: value.height } : null;
+}
+
 function isPointerMoveOnly(known, next) {
-  return ["displayName", "color", "activity", "status", "permission", "joinedAt"].every((key) => known[key] === next[key])
+  return ["displayName", "color", "activity", "typing", "status", "permission", "joinedAt"].every((key) => known[key] === next[key])
     && known.selectedElementIds.join(",") === next.selectedElementIds.join(",");
 }
 
@@ -193,6 +204,11 @@ export class SketchiziCollaboration {
     this.liveTimer = null;
     this.lastLiveAt = 0;
     this.lastStrokeAt = 0;
+    this.viewTimer = null;
+    this.pendingView = null;
+    this.lastViewSignature = "";
+    this.typingTimer = null;
+    this.isTyping = false;
     this.liveElements = null;
     this.displayName = getCollaborationDisplayName() || "Guest";
     this.color = colorForParticipant(this.clientId);
@@ -252,6 +268,9 @@ export class SketchiziCollaboration {
     this.cancelBackpressureRetry();
     this.cancelPresenceCursor();
     this.cancelLiveChange();
+    clearTimeout(this.viewTimer);
+    clearTimeout(this.typingTimer);
+    this.isTyping = false;
     if (this.activityTimer) clearTimeout(this.activityTimer);
     this.activityTimer = null;
     this.pendingElements.clear();
@@ -367,6 +386,46 @@ export class SketchiziCollaboration {
         ...(next.cursor ? { cursor: next.cursor } : { cursor: null }),
       },
     });
+  }
+
+  /**
+   * Everyone picks their own colour, and whoever came later makes way for someone who already had it. So a person has the
+   * same colour on every screen, and no two people share one (until there are more people than colours).
+   */
+  keepOwnColor() {
+    const me = this.presence.find((item) => item.participantId === this.clientId);
+    if (!me || !this.joined) return;
+    const others = this.presence.filter((item) => item !== me && item.status !== "disconnected");
+    const isFirst = (item) => item.joinedAt < me.joinedAt || (item.joinedAt === me.joinedAt && item.participantId < me.participantId);
+    if (!others.some((item) => item.color === this.localPresence.color && isFirst(item))) return;
+    const free = PRESENCE_COLORS.find((color) => !others.some((item) => item.color === color));
+    if (!free) return;
+    this.color = free;
+    this.updatePresence({ color: free });
+    this.presence = this.presence.map((item) => (item === me ? { ...item, color: free } : item));
+  }
+
+  /** What is on this screen, for people who follow. Only the last one within the interval is sent. */
+  updateView(view) {
+    this.pendingView = view;
+    if (this.viewTimer !== null || !view) return;
+    this.viewTimer = setTimeout(() => {
+      this.viewTimer = null;
+      const next = this.pendingView;
+      const signature = next && [next.x, next.y, next.width, next.height].join(",");
+      if (!next || !this.joined || !this.isSharing() || signature === this.lastViewSignature) return;
+      this.lastViewSignature = signature;
+      this.send({ type: "presence:update", roomId: this.roomId, clientId: this.clientId, presence: { viewport: next } });
+    }, VIEW_INTERVAL);
+  }
+
+  /** Called for every key typed in the chat; it ends by itself a moment after the last one. */
+  setTyping(typing) {
+    clearTimeout(this.typingTimer);
+    if (typing) this.typingTimer = setTimeout(() => this.setTyping(false), TYPING_MS);
+    if (typing === this.isTyping) return;
+    this.isTyping = typing;
+    if (this.joined) this.send({ type: "presence:update", roomId: this.roomId, clientId: this.clientId, presence: { typing } });
   }
 
   updateCursor(cursor) {
@@ -548,7 +607,7 @@ export class SketchiziCollaboration {
         sessionName: this.sessionName,
         hostAuthorizationToken: this.hostAuthorizationToken,
         snapshot,
-        presence: { displayName: this.displayName, color: this.color },
+        presence: { displayName: this.displayName, color: this.color, typing: false },
       };
       logger.info("Collaboration join message sending", {
         category: "collaboration",
@@ -1290,6 +1349,9 @@ export class SketchiziCollaboration {
         if (!this.presence.some((item) => item.participantId === this.clientId)) this.presence.push(this.localPresence);
         this.localPresence = this.presence.find((item) => item.participantId === this.clientId) || this.localPresence;
         this.lastPresenceSignature = [this.localPresence.displayName, this.localPresence.color, this.localPresence.activity, this.localPresence.selectedElementIds.join(",")].join("|");
+        this.lastViewSignature = "";
+        this.isTyping = false;
+        this.keepOwnColor();
         this.onPresence?.(this.presence);
         this.onStatus?.("connected");
         this.onChatHistory?.(Array.isArray(message.chatHistory) ? message.chatHistory : []);
@@ -1353,17 +1415,20 @@ export class SketchiziCollaboration {
         break;
 
       case "presence:update": {
-        const next = normalizePresence(message.presence, message.clientId);
-        const known = this.presence.find((item) => item.participantId === next.participantId);
+        const known = this.presence.find((item) => item.participantId === message.clientId);
+        // A lost connection comes with nothing but the new status: the name and the rest stay as they were.
+        const next = normalizePresence({ ...known, ...message.presence }, message.clientId);
         // Pointers move twenty times a second for every person: only the pointer layer hears about those.
         if (known && isPointerMoveOnly(known, next)) {
           known.cursor = next.cursor;
-          this.onCursor?.(next.participantId, next.cursor);
+          known.viewport = next.viewport;
+          this.onCursor?.(next.participantId, next.cursor, next.viewport);
           break;
         }
         this.presence = this.presence.some((item) => item.participantId === next.participantId)
           ? this.presence.map((item) => item.participantId === next.participantId ? { ...item, ...next } : item)
           : [...this.presence, next];
+        this.keepOwnColor();
         this.onPresence?.(this.presence);
         break;
       }
@@ -1376,6 +1441,7 @@ export class SketchiziCollaboration {
       case "presence":
         if (Array.isArray(message.participants)) {
           this.presence = message.participants.map((item) => normalizePresence(item, item?.participantId));
+          this.keepOwnColor();
           this.onPresence?.(this.presence);
         }
         break;

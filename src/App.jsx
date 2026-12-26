@@ -35,6 +35,7 @@ import { useSystemDesignWorkspace } from "./features/system-design/useSystemDesi
 import { useWorkspaceTabState } from "./hooks/useWorkspaceTabState";
 import { useWorkspaceTabs } from "./hooks/useWorkspaceTabs";
 import { useRoomTab } from "./features/collaboration/useRoomTab.js";
+import { useFollow } from "./features/collaboration/useFollow.js";
 import { useTabSwitcher } from "./hooks/useTabSwitcher";
 import useHudAutoFade from "./features/hud/useHudAutoFade.js";
 import { getWorkspaceTabMode } from "./features/workspace/WorkspaceModeIcon.jsx";
@@ -567,7 +568,7 @@ function App() {
   }, [nativeMenuOpen, closeNativeMenu]);
 
   const collaboration = useCollaboration({ apiRef, showToast, closeNativeMenu, sketchReady, apiReady });
-  const { collaborationRef, collaborationRemoteUpdateRef, collaborationRoomId, collaborationClientId, collaborationOpen, setCollaborationOpen, collaborationMode, setCollaborationMode, collaborationDraftName, setCollaborationDraftName, collaborationDisplayName, setCollaborationDisplayName, collaborationSessionName, collaborationRoom, collaborationLink, collaborationStatus, collaborationJoinState, collaborationHostRecovery, collaborationEndedSession, setCollaborationEndedSession, collaborationUsers, collaborationParticipants, collaborationError, collaborationRole, collaborationPermission, collaborationRequestState, collaborationRequests, collaborationAuthorship, chatMessages, chatError, sendChatMessage, connectCollaboration, startCollaboration, createCollaboration, leaveOrEndCollaboration, requestEditAccess, decideEditRequest, revokeEditAccess, updateCollaborationCursor, cursorStore, shareLiveStroke, roomTabId, roomTabIdRef } = collaboration;
+  const { collaborationRef, collaborationRemoteUpdateRef, collaborationRoomId, collaborationClientId, collaborationOpen, setCollaborationOpen, collaborationMode, setCollaborationMode, collaborationDraftName, setCollaborationDraftName, collaborationDisplayName, setCollaborationDisplayName, collaborationSessionName, collaborationRoom, collaborationLink, collaborationStatus, collaborationJoinState, collaborationHostRecovery, collaborationEndedSession, setCollaborationEndedSession, collaborationUsers, collaborationParticipants, collaborationError, collaborationRole, collaborationPermission, collaborationRequestState, collaborationRequests, collaborationAuthorship, chatMessages, chatError, sendChatMessage, connectCollaboration, startCollaboration, createCollaboration, leaveOrEndCollaboration, requestEditAccess, decideEditRequest, revokeEditAccess, updateCollaborationCursor, cursorStore, shareLiveStroke, updateView, setTyping, roomTabId, roomTabIdRef } = collaboration;
 
   // Filled by useWorkspaceTabs: lets Recent files focus/create editor tabs.
   const recentFileTabsRef = useRef(null);
@@ -722,18 +723,12 @@ function App() {
     persistCanvasTabs(renamedTabs);
   }, [cloudDiagramId, showToast, persistCanvasTabs]);
 
-  const openCollaborationDetails = useCallback(() => {
-    const activeCollaboration = Boolean(
-      collaborationRoom &&
-      collaborationRole &&
-      collaborationStatus !== "disconnected",
-    );
-    if (activeCollaboration) setCollaborationMode("active");
-    setCollaborationOpen(true);
-  }, [collaborationRole, collaborationRoom, collaborationStatus, setCollaborationMode, setCollaborationOpen]);
-
   // The room is one tab (see useRoomTab): the person's other tabs are theirs to edit, whatever they may do in the room.
   const isRoomTabActive = !roomTabId || roomTabId === activeCanvasId;
+  const [sessionSlot, setSessionSlot] = useState(null);
+  const isCollaborating = Boolean(collaborationRoom && collaborationStatus !== "disconnected");
+  const openRoomTab = useCallback(() => { if (roomTabId) selectWorkspaceTab(roomTabId); }, [roomTabId, selectWorkspaceTab]);
+  const sessionFollow = useFollow({ apiRef, participants: isCollaborating ? collaborationParticipants : NO_PEOPLE, cursorStore, isRoomOpen: Boolean(roomTabId) && activeWorkspaceTabId === roomTabId, openRoom: openRoomTab, updateView });
   const collaborationCanEdit = !isRoomTabActive || (!collaborationRoom && !collaborationEndedSession) || collaborationEndedSession?.returned === true || (Boolean(collaborationRoom) && collaborationStatus === "connected" && collaborationHostRecovery?.state !== "recovering" && (collaborationPermission === "host" || collaborationPermission === "editor"));
   const moreTools = useMoreTools({ apiRef, moreToolsOpen, togglePanel, closePanel, canEdit: collaborationCanEdit });
   const { anchor: moreToolsAnchor, position: positionMoreToolsButton, activate: activateMoreTool } = moreTools;
@@ -2203,7 +2198,10 @@ function App() {
         activeCloudDiagramId={cloudSessionRef.current.active && !cloudDetached ? (cloudSessionRef.current.diagramId || cloudDiagramId || "") : ""}
         onBeforeOpenPanel={closeNativeMenu}
         startCollaboration={startCollaboration}
-        collaborationActive={Boolean(collaborationRoom && collaborationStatus !== "disconnected")}
+        collaborationActive={isCollaborating}
+        sessionSlotRef={setSessionSlot}
+        liveTabId={isCollaborating ? roomTabId : ""}
+        liveTabStatus={collaborationStatus}
         collaborationCreationState={collaboration.collaborationCreationState}
         collaborationCreationError={collaborationError}
         nativeMenuOpen={nativeMenuOpen}
@@ -2720,7 +2718,6 @@ function App() {
         setDisplayName={setCollaborationDisplayName}
         sessionName={collaborationSessionName}
         link={collaborationLink}
-        users={collaborationUsers}
         participants={collaborationParticipants}
         selfId={collaborationClientId}
         error={collaborationError}
@@ -2738,10 +2735,12 @@ function App() {
         onRevokeEditAccess={revokeEditAccess}
         onLeaveOrEnd={leaveOrEndCollaboration}
         showToast={showToast}
-        onOpenDetails={openCollaborationDetails}
         chatMessages={chatMessages}
         chatError={chatError}
         sendChatMessage={sendChatMessage}
+        onTyping={setTyping}
+        slot={sessionSlot}
+        follow={sessionFollow}
       />
 
       {/* Focus (Zen) is available on canvas AND Thinking Board tabs. The Thinking Board has no Excalidraw viewport,

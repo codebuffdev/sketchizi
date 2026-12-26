@@ -228,6 +228,9 @@ export default function DesktopAppHeader({
   onBeforeOpenPanel,
   startCollaboration,
   collaborationActive,
+  sessionSlotRef,
+  liveTabId = "",
+  liveTabStatus = "",
   collaborationCreationState = "idle",
   getElementCount,
   collaborationCreationError = "",
@@ -1160,6 +1163,8 @@ export default function DesktopAppHeader({
           aiPanelOpen={aiAskOpen}
           tabs={canvasTabs}
           activeId={activeCanvasId}
+          liveTabId={liveTabId}
+          liveTabStatus={liveTabStatus}
           onSelect={onSelectCanvasTab}
           onCreate={onCreateCanvasTab}
           closedTabs={closedTabs}
@@ -1272,6 +1277,8 @@ export default function DesktopAppHeader({
       </button>
 
       <div className="desktop-app-top-controls">
+        {/* A shared session puts its people, chat and invite buttons here (see CollaborationUI). */}
+        <div className="session-slot" ref={sessionSlotRef} />
         {/* Chapter position lives with the view controls, not inside the tab track. */}
         {chapterNav && (
           <span className="desktop-app-chapter-badge" title={`File ${chapterNav.index + 1} of ${chapterNav.total} in this project`}>

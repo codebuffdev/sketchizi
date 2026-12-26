@@ -71,7 +71,7 @@ function openExternalShare(url) {
   window.open(url, "_blank", "noopener,noreferrer");
 }
 
-export default function CollaborationShare({ link, sessionName, showToast, compact = false }) {
+export default function CollaborationShare({ link, sessionName, showToast, onOpen }) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef(null);
   const message = buildShareMessage(sessionName, link);
@@ -124,24 +124,16 @@ export default function CollaborationShare({ link, sessionName, showToast, compa
   };
 
   return (
-    <div className={`collaboration-share-container${compact ? " collaboration-share-container-compact" : ""}`} ref={containerRef}>
+    <div className="collaboration-share-container" ref={containerRef}>
       <button
         type="button"
-        className={`collaboration-share-trigger${compact ? " collaboration-share-trigger-icon-only" : ""}`}
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => { if (!open) onOpen?.(); setOpen((current) => !current); }}
         aria-label="Share collaboration"
-        title="Share collaboration"
+        title="Invite people"
         aria-haspopup="dialog"
         aria-expanded={open}
       >
-        {compact ? (
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <circle cx="18" cy="5" r="3" />
-            <circle cx="6" cy="12" r="3" />
-            <circle cx="18" cy="19" r="3" />
-            <path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4" />
-          </svg>
-        ) : "Share collaboration"}
+        <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="10" cy="8" r="3.5" /><path d="M3.5 19c.6-3.3 3-5 6.5-5 1.2 0 2.3.2 3.2.6M18 14v6M15 17h6" /></svg>
       </button>
       {open && (
         <div className="collaboration-share-panel" role="dialog" aria-label="Share collaboration">

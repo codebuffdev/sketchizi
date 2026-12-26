@@ -445,17 +445,6 @@
 
   /* Active collaboration status may coexist with a drawer. The drawer is an
      overlay and does not move the canvas or the collaboration state. */
-  .app:has(.collaboration-status-bar) .library-panel,
-  .app:has(.collaboration-status-bar) .properties-panel,
-  .app:has(.collaboration-status-bar).panel-open-library .library-panel,
-  .app:has(.collaboration-status-bar).panel-open-properties .properties-panel {
-    top: 0;
-    max-height: none;
-  }
-
-  .collaboration-status-bar {
-    max-width: calc(100vw - 16px);
-  }
 
   /* Prevent long labels from producing page-level horizontal overflow. */
   .library-panel,

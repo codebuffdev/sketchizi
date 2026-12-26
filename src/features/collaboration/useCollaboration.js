@@ -49,7 +49,6 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
   const [collaborationRoom, setCollaborationRoom] = useState(null);
   const [collaborationLink, setCollaborationLink] = useState(null);
   const [collaborationStatus, setCollaborationStatus] = useState("disconnected");
-  const [collaborationUsers, setCollaborationUsers] = useState(0);
   const [collaborationError, setCollaborationError] = useState("");
   const [collaborationRole, setCollaborationRole] = useState(null);
   const [collaborationPermission, setCollaborationPermission] = useState(null);
@@ -94,7 +93,6 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
     setCollaborationHostRecovery(null);
     setCollaborationLink(null);
     setCollaborationSessionName("");
-    setCollaborationUsers(0);
     setCollaborationParticipants([]);
     setCollaborationStatus("disconnected");
     setCollaborationRole(null);
@@ -287,12 +285,11 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
       getScene: readRoomScene,
       isSharing: isRoomOnScreen,
       onState: applyCollaborationState,
-      onCursor: (participantId, cursor) => cursorStoreRef.current.set(participantId, cursor),
+      onCursor: (participantId, cursor, view) => cursorStoreRef.current.set(participantId, cursor, view),
       onPresence: (participants) => {
         const next = Array.isArray(participants) ? participants : [];
         cursorStoreRef.current.replace(next);
         setCollaborationParticipants(next);
-        setCollaborationUsers(next.filter((participant) => participant.status === "connected").length);
       },
       onSocketOpen: () => {
         collaborationSocketOpenedRef.current = true;
@@ -388,7 +385,6 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
         setCollaborationRoom(null);
         setCollaborationLink(null);
         setCollaborationSessionName("");
-        setCollaborationUsers(0);
         setCollaborationParticipants([]);
         setCollaborationStatus("disconnected");
         setCollaborationRole(null);
@@ -460,12 +456,14 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
 
   const shareLiveStroke = useCallback((pointCount, make) => collaborationRef.current?.shareLiveStroke(pointCount, make), []);
 
+  const updateView = useCallback((view) => collaborationRef.current?.updateView(view), []);
+  const setTyping = useCallback((typing) => collaborationRef.current?.setTyping(typing), []);
+
   const startCollaboration = useCallback(async () => {
     if (collaborationCreationAttemptRef.current || hostAuthCheckRef.current) return;
     closeNativeMenu();
     if (collaborationRoom && collaborationRole) {
-      setCollaborationMode("active");
-      setCollaborationOpen(true);
+      window.dispatchEvent(new CustomEvent("sketchizi:show-session-people"));
       return;
     }
     hostAuthCheckRef.current = true;
@@ -573,7 +571,6 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
     setCollaborationRoom(null);
     setCollaborationLink(null);
     setCollaborationSessionName("");
-    setCollaborationUsers(0);
     setCollaborationParticipants([]);
     setCollaborationStatus("disconnected");
     setCollaborationRole(null);
@@ -638,7 +635,6 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
     setCollaborationEndedSession,
     collaborationCreationState,
     collaborationJoinState,
-    collaborationUsers,
     collaborationParticipants,
     collaborationError,
     setCollaborationError,
@@ -662,6 +658,8 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
     updateCollaborationCursor,
     cursorStore: cursorStoreRef.current,
     shareLiveStroke,
+    updateView,
+    setTyping,
     roomTabId,
     roomTabIdRef,
     roomTabsRef: tabsRef,

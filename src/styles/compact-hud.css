@@ -85,7 +85,7 @@
     left: calc(var(--ch-edge) + var(--safe-left, 0px) + var(--ch-pill-h) + var(--ch-pill-gap));
     height: var(--ch-pill-h);
     min-height: var(--ch-pill-h);
-    max-width: calc(100vw - var(--ch-edge) * 2 - var(--ch-pill-h) - var(--ch-pill-gap) - var(--ch-right-cluster) - var(--safe-left, 0px) - var(--safe-right, 0px));
+    max-width: calc(100vw - var(--ch-edge) * 2 - var(--ch-pill-h) - var(--ch-pill-gap) - var(--ch-right-cluster) - var(--session-w, 0px) - var(--safe-left, 0px) - var(--safe-right, 0px));
   }
   .app.canvas-first-header.sk-compact-hud .canvas-tabs-dock.desktop-app-document-title-float {
     --tab-h: var(--ch-pill-h);
@@ -512,7 +512,7 @@ html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-co
   /* Tabs start after both buttons. */
   .app.canvas-first-header.sk-compact-hud .desktop-app-canvas-tabs-topbar {
     left: calc(var(--ch-edge) + var(--safe-left, 0px) + (var(--ch-pill-h) + var(--ch-pill-gap)) * 2);
-    max-width: calc(100vw - var(--ch-edge) * 2 - (var(--ch-pill-h) + var(--ch-pill-gap)) * 2 - var(--ch-right-cluster) - var(--safe-left, 0px) - var(--safe-right, 0px));
+    max-width: calc(100vw - var(--ch-edge) * 2 - (var(--ch-pill-h) + var(--ch-pill-gap)) * 2 - var(--ch-right-cluster) - var(--session-w, 0px) - var(--safe-left, 0px) - var(--safe-right, 0px));
   }
   /* The rail copy is redundant here (!important: so is the rule in right-header-rail.css that shows every rail tool). */
   .app.canvas-first-header .desktop-app-header-right-rail .desktop-app-rail-tool:has(> .desktop-app-rail-workspace) { display: none !important; }
@@ -660,6 +660,6 @@ html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-co
 /* The AI panel moves the right-hand buttons left, so the tab strip gives up the same width. */
 @media (min-width: 1024px) and (display-mode: browser) {
   .app.canvas-first-header.sk-compact-hud.sk-compact-hud.ai-ask-open .desktop-app-canvas-tabs-topbar {
-    max-width: calc(100vw - var(--ch-edge) * 2 - (var(--ch-pill-h) + var(--ch-pill-gap)) * 2 - var(--ch-right-cluster) - var(--ai-ask-panel-right) - var(--ai-ask-panel-width));
+    max-width: calc(100vw - var(--ch-edge) * 2 - (var(--ch-pill-h) + var(--ch-pill-gap)) * 2 - var(--ch-right-cluster) - var(--session-w, 0px) - var(--ai-ask-panel-right) - var(--ai-ask-panel-width));
   }
 }

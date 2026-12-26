@@ -187,7 +187,7 @@ const OPEN_OPTIONS = [
   ["open-local", "This computer", "Drawing files", "M4 7a2 2 0 0 1 2-2h4l2 2.5h6a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z"],
 ];
 
-export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCreate, onClose, onReorder, onTogglePin, switcher = null, onRename, closedTabs = [], onReopenClosedTab, onDeleteClosedTab, onClearClosedTabs, activeMenu = null, activeHistory = null, activeRenameField = null, activeStatusClass = "is-saved", activeStatusLabel = "Saved", disabled = false, showAddButton = true, previewWorkspaceName = "", previewStorageLabel = "Cloud", aiPanelOpen = false }) {
+export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCreate, onClose, onReorder, onTogglePin, switcher = null, onRename, closedTabs = [], onReopenClosedTab, onDeleteClosedTab, onClearClosedTabs, activeMenu = null, activeHistory = null, activeRenameField = null, activeStatusClass = "is-saved", activeStatusLabel = "Saved", disabled = false, showAddButton = true, previewWorkspaceName = "", previewStorageLabel = "Cloud", aiPanelOpen = false, liveTabId = "", liveTabStatus = "" }) {
   // Saved "Frames N" tabs read as "Storyboard N"; stored ids, type and mode are untouched.
   const tabs = useMemo(() => (storedTabs || []).map((tab) => { const name = getTabLabel(tab); return name === tab.name ? tab : { ...tab, name }; }), [storedTabs]);
   const canPresent = useCanPresent(); // the open canvas has frames
@@ -625,7 +625,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
       <button
         type="button"
         role="tab"
-        className={`canvas-tab${activeId === tab.id ? " is-active" : ""}${pinned ? " is-pinned" : ""}`}
+        className={`canvas-tab${activeId === tab.id ? " is-active" : ""}${pinned ? " is-pinned" : ""}${liveTabId === tab.id ? " is-live" : ""}`}
         aria-selected={activeId === tab.id}
         title={activeId === tab.id ? tab.name : undefined}
         aria-describedby={hoverPreview?.open && hoverPreview.id === tab.id ? "canvas-tab-hover-card" : undefined}
@@ -638,7 +638,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
         onDoubleClick={() => { if (!tab.isTodoTab) { setOverflowOpen(false); setActiveMenuOpen(false); onRename?.(tab.id); } }}
         disabled={disabled}
       >
-        {tab.isTodoTab ? <TodoGlyph /> : <WorkspaceModeIcon mode={tab.type || "canvas"} className={`canvas-tab-icon canvas-tab-icon--${tab.type || "canvas"}`} />}
+        {tab.isTodoTab ? <TodoGlyph /> : liveTabId === tab.id ? <span className={`canvas-tab-icon canvas-tab-live is-${liveTabStatus}`} role="img" aria-label={liveTabStatus === "connected" ? "Shared now" : "Shared, reconnecting"} title={liveTabStatus === "connected" ? "Shared now" : "Shared, reconnecting"} /> : <WorkspaceModeIcon mode={tab.type || "canvas"} className={`canvas-tab-icon canvas-tab-icon--${tab.type || "canvas"}`} />}
         <span className="canvas-tab-name">{getTabDisplayName(tab.name)}</span>
         {tab.isTodoTab && tab.badgeCount > 0 && <span className="canvas-tab-count-badge" aria-label={`${tab.badgeCount} open tasks`}>{tab.badgeCount}</span>}
         {tab.syncMeta?.sourceType === "cloud" ? <TabSyncBadge meta={tab.syncMeta} /> : tab.isTodoTab ? null : activeId === tab.id ? <span className={`canvas-tab-status-dot ${activeStatusClass}`} role="status" aria-label={activeStatusLabel} title={activeStatusLabel} /> : tab.syncMeta && <span className={`canvas-tab-status-dot ${getTabStatusClass(tab.syncMeta)}`} role="status" aria-label={describeTabSync(tab.syncMeta)} title={describeTabSync(tab.syncMeta)} />}
