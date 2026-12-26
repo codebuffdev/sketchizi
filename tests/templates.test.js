@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { TEMPLATES, TEMPLATE_GROUPS, groupTemplates, listTemplates } from "../src/features/design/templates/templateList.js";
 import { templateDrawing } from "../src/features/design/templates/templateDrawings.js";
+import { DECISION, ROLES, decisionTotals } from "../src/features/design/templates/planningBoards.js";
 import { layoutDiagram } from "../src/features/devops/diagramLayout.js";
 import { commonTable, gridDistances } from "../src/features/design/templates/dsaPatterns.js";
 import { withSvgSize } from "../src/features/devops/diagramParts.js";
@@ -95,7 +96,12 @@ test("the examples of the patterns are right", () => {
   assert.deepEqual(gridDistances(["..#", ".#.", "..."], [0, 0]), [[0, 1, null], [1, null, 5], [2, 3, 4]]);
   assert.equal(commonTable("PLANT", "PAINT")[5][5], 4);
   const count = (group) => TEMPLATES.filter((template) => template.group === group).length;
-  assert.deepEqual(["dsa-patterns", "ai", "networking", "databases", "cloud"].map(count), [25, 17, 17, 17, 18]);
+  assert.deepEqual(["dsa-patterns", "ai", "networking", "databases", "cloud", "planning"].map(count), [25, 17, 17, 17, 18, 18]);
+});
+
+test("the planning examples keep their own rules", () => {
+  assert.deepEqual(decisionTotals(DECISION), [45, 41, 38]);
+  for (const [task, ...letters] of ROLES) assert.equal(letters.filter((letter) => letter === "O").length, 1, task);
 });
 
 test("search takes every word, in names, descriptions and keywords, and combines with the group", () => {

@@ -8,19 +8,15 @@ import { drawArchitecture } from "./architectureDrawing.js";
 import { DSA_PATTERNS } from "./dsaPatterns.js";
 import { AI_BOARDS, AI_SYSTEMS } from "./aiDrawings.js";
 import { CLOUD_SYSTEMS } from "./cloudDrawings.js";
+import { rule, shape } from "./boardParts.js";
 import { DATABASE_BOARDS, DATABASE_SYSTEMS } from "./databaseDrawings.js";
 import { NETWORK_BOARDS, NETWORK_SYSTEMS } from "./networkDrawings.js";
+import { PLANNING_BOARDS } from "./planningBoards.js";
 import { SYSTEM_BOARDS, SYSTEM_DESIGNS } from "./systemDesigns.js";
 
 /* ------------------------------------------------------------------ shapes with words in the middle */
 
 const word = (x, y, text, size = 14, color = MUTED, extra) => textPart(x, y, text, size, color, extra);
-const shape = (id, type, [x, y, width, height], text, tone, fontSize = 18, extra = {}) => ({
-  ...cardPart({ x, y, width, height }, tone), id, type, roundness: type === "ellipse" ? null : type === "diamond" ? { type: 2 } : { type: 3, value: 14 },
-  label: { text, fontSize, fontFamily: 4, strokeColor: INK }, ...extra,
-});
-const rule = (x, y, dx, dy, extra) => ({ type: "line", x, y, points: [[0, 0], [dx, dy]], width: dx, height: dy, strokeColor: MUTED, strokeWidth: 1, roughness: 0, ...extra });
-
 function flowchart(run) {
   const id = (name) => `tpl-${run}-${name}`;
   const skeleton = [word(80, 40, "Refund request", 28, INK), word(80, 78, "Who decides what, and where it ends", 15)];
@@ -140,7 +136,7 @@ function designInterview() {
 
 const DRAWINGS = {
   ...Object.fromEntries(Object.entries({ ...CLOUD_SYSTEMS, ...SYSTEM_DESIGNS, ...AI_SYSTEMS, ...NETWORK_SYSTEMS, ...DATABASE_SYSTEMS }).map(([id, system]) => [id, (run) => drawArchitecture(system, run)])),
-  ...SYSTEM_BOARDS, ...DSA_PATTERNS, ...AI_BOARDS, ...NETWORK_BOARDS, ...DATABASE_BOARDS,
+  ...SYSTEM_BOARDS, ...DSA_PATTERNS, ...AI_BOARDS, ...NETWORK_BOARDS, ...DATABASE_BOARDS, ...PLANNING_BOARDS,
   flowchart, sequence, retrospective, "user-journey": userJourney, roadmap, "design-interview": designInterview,
   database: (run) => buildSqlScene(parseSqlSchema(SCHEMA), { newId: () => run }),
 };

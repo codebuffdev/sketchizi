@@ -133,6 +133,21 @@ export const TEMPLATES = Object.freeze([
   row("retrospective", "planning", "Retrospective", "Sticky notes in four fields", "retro sprint team agile feedback"),
   row("user-journey", "planning", "User journey", "Steps, feelings and ideas", "customer map persona experience ux"),
   row("roadmap", "planning", "Roadmap", "Teams, months and a milestone", "timeline plan quarter gantt"),
+  row("task-board", "planning", "Task board", "Ideas, to do, doing, done", "kanban scrum board tasks backlog sprint agile"),
+  row("project-page", "planning", "Project on one page", "Why, for whom, done when", "brief charter scope kickoff goals"),
+  row("project-timeline", "planning", "Project timeline", "Weeks, tasks and today", "gantt chart schedule plan milestones"),
+  row("quarter-goals", "planning", "Goals for the quarter", "Three goals, with numbers", "okr objectives key results kpi progress"),
+  row("impact-effort", "planning", "What first?", "Little work, much help", "impact effort matrix prioritize priority 2x2 quadrant"),
+  row("sort-ideas", "planning", "Sort the ideas", "Sticky notes in groups", "brainstorm affinity map sticky notes workshop"),
+  row("decision-table", "planning", "Decision table", "Points times what counts", "weighted matrix compare options choose scoring"),
+  row("story-map", "planning", "Story map", "What people do, what to build first", "user story mapping releases mvp backlog agile"),
+  row("lean-canvas", "planning", "Business on one page", "Problem, customers, income", "lean business model canvas startup"),
+  row("swot", "planning", "Where do we stand?", "Strong, weak, chances, dangers", "swot analysis strengths weaknesses opportunities threats strategy"),
+  row("risk-map", "planning", "Risks", "How likely, how bad, what now", "risk matrix register likelihood heat map"),
+  row("who-does-what", "planning", "Who does what?", "One owner for each task", "raci roles responsibilities matrix team"),
+  row("fishbone", "planning", "Why does it happen?", "Causes on a fishbone", "ishikawa root cause analysis problem five whys"),
+  row("meeting-notes", "planning", "Meeting notes", "Topics, decided, to do", "agenda minutes weekly action items"),
+  row("week-plan", "planning", "My week", "One important thing a day", "weekly planner calendar todo personal"),
 ]);
 
 /** Every template: the ones a person saved on this device first. */

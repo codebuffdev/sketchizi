@@ -8,6 +8,12 @@ export const panel = (x, y, width, height, title, tone, lines, size = 16) => [
   cardPart({ x, y, width, height }, tone), word(x + 22, y + 14, title, 21, TONES[tone][0]), word(x + 22, y + 52, lines.join("\n"), size, INK, { lineHeight: 1.6 }),
 ];
 
+export const shape = (id, type, [x, y, width, height], text, tone, fontSize = 18, extra = {}) => ({
+  ...cardPart({ x, y, width, height }, tone), id, type, roundness: type === "ellipse" ? null : type === "diamond" ? { type: 2 } : { type: 3, value: 14 },
+  label: { text, fontSize, fontFamily: 4, strokeColor: INK }, ...extra,
+});
+export const rule = (x, y, dx, dy, extra) => ({ type: "line", x, y, points: [[0, 0], [dx, dy]], width: dx, height: dy, strokeColor: MUTED, strokeWidth: 1, roughness: 0, ...extra });
+
 const PANELS = [["Use it when", "workload"], ["How", "storage"], ["Cost", "config"]];
 
 /** `draw(pen)` puts the example between x 80 and 600 and y 126 and 556. `notes`: two lines

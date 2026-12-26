@@ -17,7 +17,7 @@ const allDrawn = async (page) => {
   for (let index = 0; index < TOTAL; index += 1) await pictures.nth(index).scrollIntoViewIfNeeded();
   await expect(screen(page).locator('.templates-card-picture[data-state="ready"] img')).toHaveCount(TOTAL, { timeout: 30000 });
 };
-const TOTAL = 128;
+const TOTAL = 143;
 const screen = (page) => page.locator(".templates-screen");
 const tabs = (page) => page.locator(".canvas-tab");
 /** What the local save holds of the open tab: elements that are not deleted, and the pictures they need. */
@@ -59,7 +59,7 @@ test("search and groups narrow the list, and Escape goes back", async ({ page })
   await screen(page).getByRole("button", { name: "System design", exact: true }).click();
   await expect(cards).toHaveCount(28);
   await screen(page).getByRole("button", { name: "Planning" }).click();
-  await expect(cards).toHaveCount(3);
+  await expect(cards).toHaveCount(18);
   await page.keyboard.press("Escape");
   await expect(screen(page)).toHaveCount(0);
 });
