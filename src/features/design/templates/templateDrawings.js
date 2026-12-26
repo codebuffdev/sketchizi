@@ -5,6 +5,7 @@ import { parseSqlSchema } from "../../sql-studio/sqlSchema.js";
 import { buildSqlScene } from "../../sql-studio/sqlDiagramScene.js";
 import { NOTE_COLORS } from "../../canvas/note/noteModel.js";
 import { card, drawArchitecture } from "./architectureDrawing.js";
+import { SYSTEM_BOARDS, SYSTEM_DESIGNS } from "./systemDesigns.js";
 
 const aws = (group, name) => `/aws-icons/Arch_${group}/32/Arch_${name}_32.svg`;
 const NET = "Networking-Content-Delivery", EVENTS = "Application-Integration", DATA = "Databases";
@@ -12,7 +13,7 @@ const CLOUD = "/aws-icons/AWS-Cloud_32.svg";
 const LAMBDA = aws("Compute", "AWS-Lambda");
 const k8s = (kind) => `/kubernetes-icons/k8s--${kind}.svg`;
 
-const SYSTEMS = {
+const CLOUD_SYSTEMS = {
   "aws-web-app": {
     boxes: [
       { title: "AWS", about: "eu-west-1 · at the edge", icon: CLOUD, tone: "other", cards: [
@@ -68,44 +69,6 @@ const SYSTEMS = {
       card("db", 2, 2, "storage", k8s("statefulset"), "StatefulSet", "postgres", "1 pod · 20 GB disk"),
     ] }],
     links: [["ingress", "web"], ["ingress", "api"], ["web", "webpods"], ["api", "apipods"], ["apipods", "config", true], ["apipods", "secret", true], ["apipods", "db"]],
-  },
-  "url-shortener": {
-    boxes: [{ title: "URL shortener", about: "100 reads for every write: keep reads in the cache", icon: "globe", tone: "entry", cards: [
-      card("user", 0, 0, "other", "user", "Client", "Browser"),
-      card("balancer", 0, 1, "entry", "nginx", "Load balancer", "sho.rt"),
-      card("redirect", 1, 0, "workload", "go", "Service", "redirect", "GET /abc123 → 302"),
-      card("create", 1, 1, "workload", "go", "Service", "create", "POST /links"),
-      card("keys", 1, 2, "service", "key", "Key service", "Unused codes", "7 characters, base 62"),
-      card("clicks", 2, 0, "access", "clickhouse", "Analytics", "clicks"),
-      card("cache", 2, 1, "config", "redis", "Cache", "Hot links", "code → URL, 24 h"),
-      card("db", 2, 2, "storage", "cassandra", "Database", "links", "code, url, owner"),
-    ] }],
-    links: [["user", "balancer"], ["balancer", "redirect"], ["balancer", "create"], ["redirect", "clicks", true], ["redirect", "cache"], ["cache", "db"], ["create", "keys"], ["keys", "db"]],
-  },
-  "chat-app": {
-    boxes: [{ title: "Chat app", about: "A message is stored first, then sent to who is online", icon: "chat", tone: "service", cards: [
-      card("app", 0, 0, "other", "user", "Client", "Phone and web"),
-      card("gateway", 0, 1, "entry", "node", "WebSocket", "gateway", "50k connections each"),
-      card("presence", 1, 0, "config", "redis", "Presence", "Who is online"),
-      card("messages", 1, 1, "workload", "go", "Service", "messages", "In order per chat"),
-      card("db", 2, 0, "storage", "cassandra", "Database", "messages", "Key: chat, time"),
-      card("bus", 2, 1, "config", "nats", "Pub/sub", "deliver"),
-      card("push", 2, 2, "access", "bell", "Push", "APNs and FCM", "Only when offline"),
-    ] }],
-    links: [["app", "gateway"], ["gateway", "presence"], ["gateway", "messages"], ["messages", "db"], ["messages", "bus"], ["bus", "push"]],
-  },
-  "video-upload": {
-    boxes: [{ title: "Video upload", about: "The upload never waits for the encoding", icon: "film", tone: "workload", cards: [
-      card("raw", 0, 0, "storage", "minio", "Object storage", "Originals"),
-      card("user", 0, 1, "other", "user", "Client", "Creator"),
-      card("api", 0, 2, "entry", "node", "Service", "upload-api", "Gives a signed link"),
-      card("workers", 1, 1, "workload", "docker", "Workers", "ffmpeg", "1080p, 720p, 480p", "Grow with the queue"),
-      card("queue", 1, 2, "config", "rabbitmq", "Queue", "encode jobs"),
-      card("cdn", 2, 0, "entry", "globe", "CDN", "Viewers"),
-      card("out", 2, 1, "storage", "minio", "Object storage", "Finished videos"),
-      card("meta", 2, 2, "storage", "postgres", "Database", "videos", "status, length, owner"),
-    ] }],
-    links: [["user", "raw"], ["user", "api"], ["api", "queue"], ["raw", "workers"], ["queue", "workers"], ["workers", "out"], ["workers", "meta"], ["out", "cdn"]],
   },
 };
 
@@ -236,7 +199,8 @@ function designInterview() {
 }
 
 const DRAWINGS = {
-  ...Object.fromEntries(Object.entries(SYSTEMS).map(([id, system]) => [id, (run) => drawArchitecture(system, run)])),
+  ...Object.fromEntries(Object.entries({ ...CLOUD_SYSTEMS, ...SYSTEM_DESIGNS }).map(([id, system]) => [id, (run) => drawArchitecture(system, run)])),
+  ...SYSTEM_BOARDS,
   flowchart, sequence, retrospective, "user-journey": userJourney, roadmap, "design-interview": designInterview,
   database: (run) => buildSqlScene(parseSqlSchema(SCHEMA), { newId: () => run }),
 };

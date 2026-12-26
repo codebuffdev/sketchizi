@@ -17,4 +17,5 @@ export const finishStudioElements = (skeleton) => {
   return restoreElements(convertToExcalidrawElements(skeleton, { regenerateIds: false }), null, { deleteInvisibleElements: true })
     .map((element) => (byId.has(element.id) ? { ...element, ...arrowFinish(byId.get(element.id)) } : element));
 };
-const arrowFinish = ({ x, y, points, width, height, customData }) => ({ x, y, points, width, height, customData, elbowed: true, fixedSegments: null, startIsSpecial: null, endIsSpecial: null });
+const arrowFinish = ({ x, y, points, width, height, customData, roundness }) => ({ x, y, points, width, height, customData,
+  ...(roundness ? { roundness, elbowed: false } : { elbowed: true, fixedSegments: null, startIsSpecial: null, endIsSpecial: null }) }); // a round one stays a curve

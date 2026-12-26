@@ -25,7 +25,7 @@ test("browser smoke checks AI drawer and header controls without assuming a reti
 });
 
 test("browser smoke covers opening an AWS template and editor handoff", () => {
-  for (const pattern of [/name: "Templates", exact: true/, /Cloud & systems/, /AWS web app/, /templates-card-picture\[data-state="ready"\]/, /\.excalidraw/]) {
+  for (const pattern of [/name: "Templates", exact: true/, /name: "Cloud", exact: true/, /AWS web app/, /templates-card-picture\[data-state="ready"\]/, /\.excalidraw/]) {
     assert.match(script, pattern);
   }
 });

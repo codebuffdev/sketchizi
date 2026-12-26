@@ -6,6 +6,8 @@ import { templateDrawing } from "../src/features/design/templates/templateDrawin
 import { layoutDiagram } from "../src/features/devops/diagramLayout.js";
 import { withSvgSize } from "../src/features/devops/diagramParts.js";
 
+// Cards with arrows between them, not a board of words.
+const isSystem = (id) => templateDrawing(id).ties.length > 0 && !["flowchart", "database"].includes(id);
 const boxOf = (element) => [element.x, element.y, element.x + element.width, element.y + element.height];
 const overlap = ([a, b, c, d], [e, f, g, h]) => a < g && e < c && b < h && f < d;
 
@@ -34,7 +36,7 @@ test("drawings are complete: placed shapes, arrows tied to shapes that exist, ic
 });
 
 test("in the systems no card lies on another one, and each is connected", () => {
-  for (const { id } of TEMPLATES.filter((template) => template.group === "systems" && template.id !== "design-interview")) {
+  for (const { id } of TEMPLATES.filter((template) => isSystem(template.id))) {
     const { skeleton, ties } = templateDrawing(id);
     const cards = skeleton.filter((element) => element.type === "rectangle" && element.id);
     cards.forEach((card, index) => cards.slice(index + 1).forEach((other) => assert.ok(!overlap(boxOf(card), boxOf(other)), `${id}: ${card.id} on ${other.id}`)));
@@ -58,7 +60,7 @@ test("cards with a row stand on shared lines, and arrows within a column run str
   const middle = (id) => cards.get(id).y + cards.get(id).height / 2;
   assert.equal(cards.get("b").y - cards.get("a").y - 60, 40);
   assert.equal(middle("c"), (middle("a") + middle("b")) / 2);
-  for (const { id } of TEMPLATES.filter((template) => template.group === "systems" && template.id !== "design-interview")) {
+  for (const { id } of TEMPLATES.filter((template) => isSystem(template.id))) {
     const { skeleton, ties } = templateDrawing(id);
     const byId = new Map(skeleton.map((element) => [element.id, element]));
     for (const tie of ties) {
@@ -76,6 +78,16 @@ test("two of the same template have different ids", () => {
     const first = new Set(ids(templateDrawing(id)));
     assert.ok(ids(templateDrawing(id)).every((other) => !first.has(other)), id);
   }
+});
+
+test("system design has its own category, with the well-known questions in it", () => {
+  assert.equal(TEMPLATE_GROUPS[0][1], "System design");
+  const ids = TEMPLATES.filter((template) => template.group === "system-design").map((template) => template.id);
+  assert.deepEqual(ids, ["design-interview", "estimates", "scale-up", "rate-limiter", "consistent-hashing", "key-value-store", "unique-id", "url-shortener", "web-crawler", "notification-system",
+    "news-feed", "chat-app", "search-autocomplete", "video-upload", "file-sync", "nearby-places", "nearby-friends", "maps", "message-queue", "monitoring", "ad-clicks", "hotel-booking",
+    "email-service", "object-storage", "leaderboard", "payment-system", "digital-wallet", "stock-exchange"]);
+  const found = (query) => groupTemplates(TEMPLATES, { query }).flatMap((group) => group.templates.map((template) => template.id));
+  for (const [query, id] of [["youtube", "video-upload"], ["snowflake", "unique-id"], ["s3", "object-storage"], ["google drive", "file-sync"], ["quadtree", "nearby-places"]]) assert.ok(found(query).includes(id), query);
 });
 
 test("search takes every word, in names, descriptions and keywords, and combines with the group", () => {

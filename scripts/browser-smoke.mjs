@@ -79,7 +79,7 @@ try {
   await page.goto(`${baseURL}/?editor=1`, { waitUntil: "networkidle", timeout: 60000 });
   await openStartupCanvas(page);
   await openDesignStudio(page);
-  await page.getByRole("button", { name: "Cloud & systems" }).click();
+  await page.getByRole("button", { name: "Cloud", exact: true }).click();
   await page.locator('.templates-card-picture[data-state="ready"]').first().waitFor({ timeout: 30000 });
   await page.getByRole("button", { name: "AWS web app" }).click();
   await page.getByRole("heading", { name: "Templates", exact: true }).waitFor({ state: "detached", timeout: 30000 });

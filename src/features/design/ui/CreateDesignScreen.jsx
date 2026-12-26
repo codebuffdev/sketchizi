@@ -16,9 +16,12 @@ function TemplateCard({ template, dark, busy, disabled, onChoose }) {
   const frameRef = useRef(null);
   useEffect(() => {
     let open = true;
-    const room = roomIn(frameRef.current);
-    loadDrawing().then(({ templatePreview }) => templatePreview(template, dark, room)).catch(() => "").then((url) => { if (open) setPicture(url); });
-    return () => { open = false; };
+    const node = frameRef.current;
+    const draw = () => loadDrawing().then(({ templatePreview }) => templatePreview(template, dark, roomIn(node))).catch(() => "").then((url) => { if (open) setPicture(url); });
+    // Drawn when it comes near the screen: there are many, and most are never scrolled to.
+    const watcher = new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) { watcher.disconnect(); draw(); } }, { root: node.closest(".templates-screen"), rootMargin: "300px" });
+    watcher.observe(node);
+    return () => { open = false; watcher.disconnect(); };
   }, [template, dark]);
   return (
     <button type="button" className="templates-card" aria-label={template.name} aria-busy={busy} disabled={disabled} onClick={() => onChoose(template)}>
