@@ -173,8 +173,8 @@ export default function DiagramView({ address, highlightId = null, interactive =
   // Without a theme of its own the picture goes with the page it is in.
   const shownDark = theme ? theme === "dark" : pageDark || dark;
   const tinted = shownDark && lightPicture;
-  // A saved copy cannot be redrawn in another theme, so the switch only exists while a canvas is there to draw from.
-  const canTheme = Boolean(onThemeChange) && source !== "none";
+  // A saved picture is only shown in another theme (see pictureTheme.js); one that was saved dark cannot be made light.
+  const canTheme = Boolean(onThemeChange) && (source !== "none" || lightPicture);
   const toolsNode = picture && (zoomable || unfreeze || editAsCanvas || copyAsCanvas || canTheme || (source === "live" && onFreeze)) ? (
     <div className={`sk-diagram-tools${inline ? " is-inline" : ""}`}>
       {canTheme && (

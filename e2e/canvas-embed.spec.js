@@ -85,3 +85,18 @@ test("edited as a canvas, the block follows that canvas and still goes with the 
   await expect(block.locator(".sk-diagram")).toHaveClass(/is-tinted|is-dark/);
   await expect(block.locator(".sk-diagram-banner")).toHaveCount(0);
 });
+
+test("a frozen picture has a theme switch of its own, which is saved with the page", async ({ page: tab }) => {
+  await open(tab, "dark");
+  const block = tab.locator(".mdb-diagram-embed"), view = block.locator(".sk-diagram");
+  await block.getByRole("button", { name: "Keep as static" }).click();
+  await expect(block).toContainText("Canvas 1 (static)");
+  await expect(view).toHaveClass(/is-tinted/);
+  await block.getByRole("button", { name: "Switch this diagram to light theme" }).click();
+  await expect(view).toHaveClass(/^sk-diagram$/);
+  await tab.waitForTimeout(800);
+  await tab.goto("/?editor=1");
+  await expect(view).toHaveClass(/^sk-diagram$/, { timeout: 20_000 });
+  await block.getByRole("button", { name: "Switch this diagram to dark theme" }).click();
+  await expect(view).toHaveClass(/is-tinted/);
+});

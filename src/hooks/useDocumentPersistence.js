@@ -1,3 +1,4 @@
+import { hasUnsavedCloudState } from "../features/workspace/startupTabs.js";
 import { hasSavedView, showOpenedDrawing } from "../features/canvas/showElements.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushOpenEditors } from "./useFlushOnLeave.js";
@@ -274,6 +275,17 @@ export function useDocumentPersistence({
     const text = patch.markdownDoc?.text;
     setIncomingContent({ ...patch, tabId, nonce: `cloud-${Date.now()}-${Math.random()}`, apply: (shown) => (typeof text === "string" && shown === before.markdownDoc?.text ? text : null) });
   }, [activeCanvasIdRef, apiRef, canvasTabsRef, sceneOf, setCanvasTabs]);
+  /** Says that the open file could not be saved, and tries again by itself when that can help. */
+  const showSaveFailure = useCallback((error, fallback) => {
+    const retryable = isRetryableSaveError(error);
+    const delay = retryable ? nextRetryDelayMs(cloudRetryAttemptRef.current) : 0;
+    cloudRetryAttemptRef.current += 1;
+    setCloudSaveState({ state: "error", error: error?.message || fallback, retryable, retryAt: retryable ? Date.now() + delay : 0 });
+    if (cloudRetryTimerRef.current) window.clearTimeout(cloudRetryTimerRef.current);
+    cloudRetryTimerRef.current = retryable
+      ? window.setTimeout(() => { cloudRetryTimerRef.current = null; retryCloudSaveRef.current?.(); }, delay)
+      : null;
+  }, []);
   const saveTabContentToCloud = useCallback((tabId, content, tabPatch, label) => {
     if (!content || !cloudSessionRef.current.active || cloudDetachedRef.current) return;
     const session = cloudSessionRef.current;
@@ -305,9 +317,15 @@ export function useDocumentPersistence({
       setCloudSaveState((current) => (current.state === "saving" && !current.error ? current : { ...current, state: "saving", error: "" }));
       // Sent even when another tab is active by then: this document was made from its own tab, and nothing else saves it.
       const isActive = () => isActiveCloudSession(session, cloudSessionRef.current);
+      let pendingEntry = null; // the copy that waits in this browser until the server has confirmed, as for a drawing
       cloudSaveQueueRef.current = cloudSaveQueueRef.current.catch(() => {}).then(async () => {
-        const registry = cloudRevisionRegistryRef.current, { baseTracker } = getOfflineLayer();
+        const registry = cloudRevisionRegistryRef.current, offlineLayer = getOfflineLayer(), { baseTracker } = offlineLayer;
         let revision = registry.effective(session.diagramId, session.revision), result = null, merged = null;
+        pendingEntry = await offlineLayer.recordPendingSave({
+          diagramId: session.diagramId, projectId: session.projectId, name: session.name, format: document.format, baseRevision: revision,
+          document: { ...document, activityHistory: chapterActivityStore.historyForSave(session.diagramId), activityUpdatedAt: chapterActivityStore.updatedAtForSave(session.diagramId) },
+        });
+        if (pendingEntry) markSafe();
         for (let round = 0; ; round += 1) {
           try {
             result = await workspaceClient.saveDiagram(session.diagramId, revision, { ...document, activityHistory: chapterActivityStore.historyForSave(session.diagramId), activityUpdatedAt: chapterActivityStore.updatedAtForSave(session.diagramId) });
@@ -337,6 +355,7 @@ export function useDocumentPersistence({
           : (typeof revision === "number" ? revision + 1 : revision);
         markSafe();
         registry.note(session.diagramId, savedRevision);
+        await offlineLayer.acknowledgeSave(pendingEntry, { revision: savedRevision, document }).catch(() => {});
         baseTracker.note(session.diagramId, savedRevision, document);
         const known = cloudFingerprintsRef.current.get(session.diagramId) || {};
         cloudFingerprintsRef.current.set(session.diagramId, { ...known, saved: sceneFingerprint(document.elements, document.files) });
@@ -344,15 +363,16 @@ export function useDocumentPersistence({
         if (merged) showToast(describeMerge(merged), "info");
         if (isActive()) setCloudSaveState({ state: "saved", error: "", lastSavedAt: Date.now() });
         else noteLeftTab({ state: "saved", error: "" });
-      }).catch((error) => {
-        const failed = { state: "error", error: error?.message || `Could not save this ${label}.`, retryable: isRetryableSaveError(error), retryAt: 0 };
-        if (isActive()) setCloudSaveState(failed);
-        else noteLeftTab({ state: "error", error: failed.error });
+      }).catch(async (error) => {
+        await getOfflineLayer().reportSaveFailure(pendingEntry, error);
+        const fallback = `Could not save this ${label}.`;
+        if (isActive()) showSaveFailure(error, fallback);
+        else noteLeftTab({ state: "error", error: error?.message || fallback });
       });
     };
     waitingTabContentSaveRef.current = run;
     thinkingSaveTimerRef.current = window.setTimeout(run, 900);
-  }, [apiRef, canvasTabsRef, sceneOf, setCanvasTabs, showTabContent, showToast]);
+  }, [apiRef, canvasTabsRef, sceneOf, setCanvasTabs, showSaveFailure, showTabContent, showToast]);
   /** Before another tab takes over: what was typed last is sent now, not after a delay that would find the wrong tab. */
   const flushTabContentSave = useCallback(() => {
     flushOpenEditors();
@@ -492,19 +512,7 @@ export function useDocumentPersistence({
         const known = cloudFingerprintsRef.current.get(session.diagramId) || {};
         cloudFingerprintsRef.current.set(session.diagramId, { ...known, queued: known.saved });
         if (!isRevisionConflict(error)) {
-          const retryable = isRetryableSaveError(error);
-          const delay = retryable ? nextRetryDelayMs(cloudRetryAttemptRef.current) : 0;
-          cloudRetryAttemptRef.current += 1;
-          setCloudSaveState({
-            state: "error",
-            error: error.message || "Could not save this cloud diagram.",
-            retryable,
-            retryAt: retryable ? Date.now() + delay : 0,
-          });
-          if (cloudRetryTimerRef.current) window.clearTimeout(cloudRetryTimerRef.current);
-          cloudRetryTimerRef.current = retryable
-            ? window.setTimeout(() => { cloudRetryTimerRef.current = null; retryCloudSaveRef.current?.(); }, delay)
-            : null;
+          showSaveFailure(error, "Could not save this cloud diagram.");
           return;
         }
         // A 409 is not necessarily another session: it can be our own duplicate
@@ -585,7 +593,7 @@ export function useDocumentPersistence({
     };
     waitingCloudSaveRef.current = run;
     cloudSaveTimerRef.current = window.setTimeout(run, cloudFlushImmediatelyRef.current ? 0 : 700);
-  }, [apiRef, cloudDiagramId, documentMetadataRef, queueLocalSketchSave, saveOwnContent, showToast]);
+  }, [apiRef, cloudDiagramId, documentMetadataRef, queueLocalSketchSave, saveOwnContent, showSaveFailure, showToast]);
 
   // The background sync (offline outbox) can finish a save for the open diagram while the editor is idle:
   // adopt the new revision, and the merged scene if the server had moved on.
@@ -657,6 +665,15 @@ export function useDocumentPersistence({
     queueSketchSave(api.getSceneElementsIncludingDeleted?.() || api.getSceneElements?.() || [], api.getAppState?.() || {});
     cloudFlushImmediatelyRef.current = false;
   };
+
+  /** Sends the open page when its last save failed, in an earlier visit or while another tab was open, and nothing else is about to. */
+  const resumeContentSave = useCallback(() => {
+    const tab = canvasTabsRef.current.find((item) => item.id === activeCanvasIdRef.current);
+    const { state } = cloudSaveStateRef.current;
+    if (!isContentTab(tab) || !(state === "error" || hasUnsavedCloudState(state))) return;
+    if (thinkingSaveTimerRef.current || unsafeCloudEditRef.current || cloudRetryTimerRef.current) return;
+    retryCloudSaveRef.current?.();
+  }, [activeCanvasIdRef, canvasTabsRef]);
 
   // A save refused while this canvas's storage was not the active one resumes when that storage becomes active
   // again. Its edits were kept in the canvas meanwhile; nothing was sent to the other target.
@@ -912,6 +929,7 @@ export function useDocumentPersistence({
     cloudSaveQueueRef,
     cloudLoadStartedRef,
     cloudHydrationPendingTabIdRef,
+    resumeContentSave,
     cloudRestoringTabIdRef,
     cloudDetachedRef,
     cloudDetached,

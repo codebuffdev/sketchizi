@@ -489,6 +489,7 @@ function App() {
     cloudSaveQueueRef,
     cloudLoadStartedRef,
     cloudHydrationPendingTabIdRef,
+    resumeContentSave,
     cloudRestoringTabIdRef,
     cloudDetachedRef,
     cloudDetached,
@@ -1934,6 +1935,11 @@ function App() {
     lastNetworkSavedRef.current = { tabId: networkSaveTabId, lab: networkLabForSave };
     if (last?.tabId === networkSaveTabId && last.lab !== networkLabForSave) saveNetworkLabToCloud(networkSaveTabId, networkLabForSave);
   }, [networkLabForSave, networkSaveTabId, saveNetworkLabToCloud]);
+  useEffect(() => { // a moment later: the tab's editor, and what waited in this browser, come first
+    if (!apiReady || !activeCanvasId) return undefined;
+    const timer = window.setTimeout(resumeContentSave, 1500);
+    return () => window.clearTimeout(timer);
+  }, [apiReady, activeCanvasId, resumeContentSave]);
   const isTodoTabActiveRef = useRef(false);
   const toggleAiAskRef = useRef(toggleAiAsk);
   toggleAiAskRef.current = toggleAiAsk;
