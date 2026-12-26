@@ -354,7 +354,7 @@ test("joined snapshots distinguish initial synchronization from reconnect synchr
   }
 });
 
-test("syncBaseline drops pending records already represented by a snapshot and retains divergent records", () => {
+test("a remote change drops the pending records it already represents and retains divergent records", () => {
   const harness = createClient();
   try {
     const { client } = harness;
@@ -362,7 +362,7 @@ test("syncBaseline drops pending records already represented by a snapshot and r
     const other = element({ id: "e2", version: 1, versionNonce: 1 });
     client.pendingElements.set("e1", first);
     client.pendingElements.set("e2", other);
-    client.syncBaseline([first], {});
+    client.syncAfterRemoteChange([first], {}, { elements: [first, other], files: {} });
     assert.deepEqual([...client.pendingElements.keys()], ["e2"]);
   } finally {
     harness.cleanup();
@@ -380,6 +380,79 @@ test("a large embedded-file update below the existing message limit is transmitt
     assert.equal(updates.length, 1);
     assert.equal(updates[0].files.length, 1);
     assert.equal(updates[0].files[0].id, "large-image");
+  } finally {
+    harness.cleanup();
+  }
+});
+
+test("only the shared canvas is sent: other tabs stay private, and so does the pointer over them", () => {
+  const harness = createClient();
+  try {
+    const { client, socket } = harness;
+    client.isSharing = () => false;
+    client.broadcastLocalChange([element({ id: "private" })], {});
+    client.shareLiveChange([element({ id: "private" })]);
+    assert.equal(client.shareLiveStroke(1, () => element({ id: "private" })), null);
+    client.updateCursor({ x: 1, y: 2 });
+    while (harness.flushFrame());
+    assert.equal(client.pendingElements.size, 0);
+    assert.ok(!socket.sent.join("").includes("private") && !socket.sent.join("").includes('"x":1'));
+  } finally {
+    harness.cleanup();
+  }
+});
+
+test("after joining again, only what the server lacks is sent", () => {
+  const harness = createClient();
+  try {
+    const { client, socket } = harness;
+    const known = element({ id: "known", version: 2 }), offline = element({ id: "drawn-while-offline" });
+    client.syncAfterJoin([known], {}, { elements: [known, offline], files: {} });
+    harness.flushFrame();
+    assert.deepEqual(updateMessages(socket).map((m) => m.elements.map((e) => e.id)), [["drawn-while-offline"]]);
+  } finally {
+    harness.cleanup();
+  }
+});
+
+test("a stroke is shared while it is drawn, but not on every pointer move", () => {
+  const harness = createClient();
+  try {
+    const { client, socket } = harness;
+    let made = 0;
+    client.lastStrokeAt = -1000;
+    for (let i = 0; i < 20; i += 1) client.shareLiveStroke(10, () => element({ id: "stroke", type: "freedraw", version: ++made, versionNonce: made }));
+    assert.equal(made, 1);
+    assert.equal(updateMessages(socket).length, 1);
+  } finally {
+    harness.cleanup();
+  }
+});
+
+test("a viewer cannot send a stroke", () => {
+  const harness = createClient();
+  try {
+    harness.client.permission = "viewer";
+    harness.client.lastStrokeAt = -1000;
+    assert.equal(harness.client.shareLiveStroke(1, () => element()), null);
+    assert.equal(updateMessages(harness.socket).length, 0);
+  } finally {
+    harness.cleanup();
+  }
+});
+
+test("getting edit access sends what was drawn while it could not be sent, once", () => {
+  const harness = createClient();
+  try {
+    const { client, socket } = harness;
+    client.permission = "viewer";
+    const known = element({ id: "known" }), waiting = element({ id: "waiting" });
+    client.noteRemoteScene([known], {});
+    client.getScene = () => ({ elements: [known, waiting], files: {} });
+    client.changePermission("editor");
+    client.changePermission("editor");
+    while (harness.flushFrame());
+    assert.deepEqual(updateMessages(socket).map((m) => m.elements.map((e) => e.id)), [["waiting"]]);
   } finally {
     harness.cleanup();
   }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 function initials(name) {
@@ -161,86 +161,6 @@ export default function CollaborationPresence({ participants = [], selfId, activ
       </button>
       {activityLabel && <span className="collaboration-activity" aria-live="polite">{activityLabel}</span>}
       {popover}
-    </div>
-  );
-}
-
-export function RemoteCursors({ participants = [], selfId }) {
-  return (
-    <div className="collaboration-cursor-layer" aria-hidden="true">
-      {participants.filter((participant) => participant.participantId !== selfId && participant.status === "connected" && participant.cursor).map((participant) => (
-        <div
-          className="collaboration-remote-cursor"
-          key={participant.participantId}
-          style={{ left: `${participant.cursor.x}px`, top: `${participant.cursor.y}px`, "--presence-color": participant.color }}
-        >
-          <svg width="18" height="22" viewBox="0 0 18 22" fill="none">
-            <path d="M2 1 16 12.5 10.1 13.8 13.3 20 10.8 21 7.6 14.7 3.4 18.3 2 1Z" fill="var(--presence-color)" stroke="white" strokeWidth="1.2" />
-          </svg>
-          <span>{participant.displayName}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-
-export function RemoteSelections({ participants = [], selfId, apiRef }) {
-  const selected = useMemo(() => participants.filter((participant) => participant.participantId !== selfId && participant.status === "connected" && participant.selectedElementIds?.length), [participants, selfId]);
-  const [boxes, setBoxes] = useState([]);
-
-  useEffect(() => {
-    if (!selected.length) {
-      setBoxes([]);
-      return undefined;
-    }
-    const update = () => {
-      const api = apiRef.current;
-      const root = document.querySelector(".canvas .excalidraw");
-      if (!api || !root) return;
-      const appState = api.getAppState();
-      const elements = api.getSceneElementsIncludingDeleted?.() || api.getSceneElements();
-      const byId = new Map(elements.map((element) => [element.id, element]));
-      const zoom = appState.zoom?.value ?? 1;
-      const rootRect = root.getBoundingClientRect();
-      const next = [];
-      for (const participant of selected) {
-        for (const id of participant.selectedElementIds.slice(0, 20)) {
-          const element = byId.get(id);
-          if (!element || element.isDeleted) continue;
-          const x = (element.x + (appState.scrollX ?? 0)) * zoom;
-          const y = (element.y + (appState.scrollY ?? 0)) * zoom;
-          const width = Math.abs(element.width * zoom);
-          const height = Math.abs(element.height * zoom);
-          next.push({
-            id: `${participant.participantId}:${id}`,
-            left: x,
-            top: y,
-            width: Math.max(width, 2),
-            height: Math.max(height, 2),
-            color: participant.color,
-            name: participant.displayName,
-          });
-        }
-      }
-      if (rootRect.width) setBoxes(next);
-    };
-    update();
-    const timer = setInterval(update, 100);
-    return () => clearInterval(timer);
-  }, [apiRef, selected]);
-
-  return (
-    <div className="collaboration-selection-layer" aria-hidden="true">
-      {boxes.map((box) => (
-        <div
-          key={box.id}
-          className="collaboration-remote-selection"
-          style={{ left: box.left, top: box.top, width: box.width, height: box.height, "--presence-color": box.color }}
-        >
-          <span>{box.name}</span>
-        </div>
-      ))}
     </div>
   );
 }

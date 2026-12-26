@@ -22,7 +22,6 @@ import { referencedTabIds, backlinksFor, buildLinkIndex } from "../features/link
 import { normalizeClosedTabs, buildClosedTabRecord, pushClosedTab, restoreClosedTab, removeClosedTab, isTabBackedByFileOrCloud } from "../features/workspace/closedTabs.js";
 import { chapterActivityStore } from "../features/canvas/chapterActivity.js";
 import { readCloudFile } from "../features/workspace/cloudFileTab.js";
-import { getCollaborationRoomId } from "../collaboration.js";
 import { normalizeCloudDiagramResponse } from "../features/workspace/cloudDiagramPayload.js";
 import { recordWorkspaceItemOpened } from "../features/workspace/workspacePresentation.js";
 import { buildChapterEditorUrl } from "../features/workspace/useChapterNavigation.js";
@@ -123,6 +122,7 @@ export function useWorkspaceTabs({
   toolStyles,
   systemDesignRef,
   recentFileTabsRef,
+  roomTabIdRef,
 } = {}) {
   // Read volatile UI state through a ref so captureCanvasTabSnapshot (and every
   // callback built on it, including Excalidraw's onChange) keeps a stable
@@ -850,6 +850,10 @@ export function useWorkspaceTabs({
       showToast("Unpin this tab before closing it");
       return;
     }
+    if (roomTabIdRef?.current === tabId && roomTabIdRef.live?.()) {
+      showToast("This canvas is in a shared session. Leave or end the session before closing it");
+      return;
+    }
     const isActive = tabId === activeCanvasIdRef.current;
     // The live scene of the open tab, or what is stored of a background tab.
     const snapshot = isActive && apiRef.current ? captureCanvasTabSnapshot() : tab.snapshot;
@@ -1243,8 +1247,8 @@ export function useWorkspaceTabs({
   // throws, and the list the person clicked in says so. Returns false when another file was opened meanwhile.
   const latestOpenRef = useRef(0);
   const openCloudFile = useCallback(async (projectId, diagramId) => {
-    // A shared room belongs to the page, and before the tabs are back there is nothing to add one to: load the page for the file.
-    if (getCollaborationRoomId() || !canvasTabsRestoredRef.current) {
+    // Before the tabs are back there is nothing to add one to: load the page for the file.
+    if (!canvasTabsRestoredRef.current) {
       window.location.assign(buildChapterEditorUrl(projectId, diagramId));
       return true;
     }

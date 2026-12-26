@@ -518,7 +518,8 @@ html[data-sketchizi-theme="dark"] .diagramly-native-theme-options button.selecte
 }
 .collaboration-remote-cursor {
   position: absolute;
-  transform: translate(0, 0);
+  left: 0;
+  top: 0;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -536,6 +537,8 @@ html[data-sketchizi-theme="dark"] .diagramly-native-theme-options button.selecte
 }
 .collaboration-remote-selection {
   position: absolute;
+  left: 0;
+  top: 0;
   border: 2px solid var(--presence-color);
   border-radius: 3px;
   box-sizing: border-box;

@@ -1,5 +1,5 @@
 import { applyDarkModeFilter } from "@excalidraw/common";
-import { getFreedrawOutlinePoints, newFreeDrawElement } from "@excalidraw/element";
+import { getFreedrawOutlinePoints, newFreeDrawElement, syncMovedIndices } from "@excalidraw/element";
 import { getFreeDrawElementWidth } from "./freeDrawStrokeWidth.js";
 import { createSteadySmoother, steadySamples } from "./mousePen.js";
 
@@ -236,6 +236,25 @@ export function clearFreeDrawPreview(context, session) {
     context.clearRect(bounds.minX - pad, bounds.minY - pad, bounds.maxX - bounds.minX + pad * 2, bounds.maxY - bounds.minY + pad * 2);
   }
   if (session) session.previewBounds = null;
+}
+
+const oneDecimal = (value) => Math.round(value * 10) / 10;
+
+/** The stroke so far, for the others in a shared room. The finished stroke takes over its id with a higher version. */
+export function createLiveStroke(session, sceneElements = []) {
+  const element = createFreeDrawElementFromSamples(session.samples, session.appState, session);
+  if (!element) return null;
+  if (!session.live) {
+    // Its place on top, given once: everyone would otherwise make up a different one, and with it a different version.
+    syncMovedIndices([...sceneElements, element], new Map([[element.id, element]]));
+    session.live = { id: element.id, index: element.index, version: 0 };
+  }
+  session.live.version += 1;
+  return { ...element, ...session.live, points: element.points.map(([x, y]) => [oneDecimal(x), oneDecimal(y)]) };
+}
+
+export function finishLiveStroke(element, session) {
+  return element && session.live ? { ...element, ...session.live, version: session.live.version + 1 } : element;
 }
 
 /** Append + paint in one call (kept for callers that render per sample). */

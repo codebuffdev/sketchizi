@@ -34,6 +34,7 @@ import { useDocumentPersistence } from "./hooks/useDocumentPersistence";
 import { useSystemDesignWorkspace } from "./features/system-design/useSystemDesignWorkspace.js"; import { useSystemDesignIconAssignment } from "./features/system-design/useSystemDesignIconAssignment.js";
 import { useWorkspaceTabState } from "./hooks/useWorkspaceTabState";
 import { useWorkspaceTabs } from "./hooks/useWorkspaceTabs";
+import { useRoomTab } from "./features/collaboration/useRoomTab.js";
 import { useTabSwitcher } from "./hooks/useTabSwitcher";
 import useHudAutoFade from "./features/hud/useHudAutoFade.js";
 import { getWorkspaceTabMode } from "./features/workspace/WorkspaceModeIcon.jsx";
@@ -185,6 +186,8 @@ const loadStudioScenes = async () => {
   ]);
   return { ...parts, ...products, ...kubernetes, ...compose, ...sql, ...terraform, ...actions, ...compared };
 };
+
+const NO_PEOPLE = [];
 
 function App() {
   useHudAutoFade();
@@ -564,7 +567,7 @@ function App() {
   }, [nativeMenuOpen, closeNativeMenu]);
 
   const collaboration = useCollaboration({ apiRef, showToast, closeNativeMenu, sketchReady, apiReady });
-  const { collaborationRef, collaborationRemoteUpdateRef, collaborationRoomId, collaborationClientId, collaborationOpen, setCollaborationOpen, collaborationMode, setCollaborationMode, collaborationDraftName, setCollaborationDraftName, collaborationDisplayName, setCollaborationDisplayName, collaborationSessionName, collaborationRoom, collaborationLink, collaborationStatus, collaborationJoinState, collaborationHostRecovery, collaborationEndedSession, setCollaborationEndedSession, collaborationUsers, collaborationParticipants, collaborationError, collaborationRole, collaborationPermission, collaborationRequestState, collaborationRequests, collaborationAuthorship, chatMessages, chatError, sendChatMessage, connectCollaboration, startCollaboration, createCollaboration, leaveOrEndCollaboration, requestEditAccess, decideEditRequest, revokeEditAccess, updateCollaborationCursor, markLocalViewportNavigation } = collaboration;
+  const { collaborationRef, collaborationRemoteUpdateRef, collaborationRoomId, collaborationClientId, collaborationOpen, setCollaborationOpen, collaborationMode, setCollaborationMode, collaborationDraftName, setCollaborationDraftName, collaborationDisplayName, setCollaborationDisplayName, collaborationSessionName, collaborationRoom, collaborationLink, collaborationStatus, collaborationJoinState, collaborationHostRecovery, collaborationEndedSession, setCollaborationEndedSession, collaborationUsers, collaborationParticipants, collaborationError, collaborationRole, collaborationPermission, collaborationRequestState, collaborationRequests, collaborationAuthorship, chatMessages, chatError, sendChatMessage, connectCollaboration, startCollaboration, createCollaboration, leaveOrEndCollaboration, requestEditAccess, decideEditRequest, revokeEditAccess, updateCollaborationCursor, cursorStore, shareLiveStroke, roomTabId, roomTabIdRef } = collaboration;
 
   // Filled by useWorkspaceTabs: lets Recent files focus/create editor tabs.
   const recentFileTabsRef = useRef(null);
@@ -668,7 +671,9 @@ function App() {
     toolStyles,
     systemDesignRef,
     recentFileTabsRef,
+    roomTabIdRef,
   });
+  useRoomTab({ collaboration, apiRef, apiReady, activeCanvasId, activeCanvasIdRef, canvasTabsRef, canvasTabsReady, createCanvasTab, switchCanvasTab, persistCanvasTabs });
 
   const { switcher: tabSwitcher } = useTabSwitcher({
     canvasTabsRef,
@@ -727,7 +732,9 @@ function App() {
     setCollaborationOpen(true);
   }, [collaborationRole, collaborationRoom, collaborationStatus, setCollaborationMode, setCollaborationOpen]);
 
-  const collaborationCanEdit = (!collaborationRoom && !collaborationEndedSession) || collaborationEndedSession?.returned === true || (Boolean(collaborationRoom) && collaborationStatus === "connected" && collaborationHostRecovery?.state !== "recovering" && (collaborationPermission === "host" || collaborationPermission === "editor"));
+  // The room is one tab (see useRoomTab): the person's other tabs are theirs to edit, whatever they may do in the room.
+  const isRoomTabActive = !roomTabId || roomTabId === activeCanvasId;
+  const collaborationCanEdit = !isRoomTabActive || (!collaborationRoom && !collaborationEndedSession) || collaborationEndedSession?.returned === true || (Boolean(collaborationRoom) && collaborationStatus === "connected" && collaborationHostRecovery?.state !== "recovering" && (collaborationPermission === "host" || collaborationPermission === "editor"));
   const moreTools = useMoreTools({ apiRef, moreToolsOpen, togglePanel, closePanel, canEdit: collaborationCanEdit });
   const { anchor: moreToolsAnchor, position: positionMoreToolsButton, activate: activateMoreTool } = moreTools;
   const iconInsertion = useIconInsertion({ apiRef, gridEnabled, gridSize, markRecentlyUsed, canEdit: collaborationCanEdit, systemDesignRef, showToast });
@@ -1018,13 +1025,13 @@ function App() {
   // Moving, resizing or rotating emits an onChange for every pointer sample. The full pipeline (relationship
   // sync, whole-scene serialisation for dirty tracking, autosave and collaboration diffing) is not needed
   // to make the element follow the pointer, so while a transform gesture is running it is coalesced and
-  // runs once the gesture settles. When collaborating it keeps a short cadence so peers still see motion.
+  // runs once the gesture settles. When collaborating, peers see the motion through shareLiveChange below.
   const lastGestureSelectionRef = useRef("");
   const transformCoalescerRef = useRef(null);
   if (!transformCoalescerRef.current) {
     transformCoalescerRef.current = createTrailingCoalescer(
       (elements, appState, tabId) => textEditPipelineRunRef.current?.(elements, appState, tabId),
-      { idleMs: 120, maxWaitMs: () => (collaborationRef.current?.joined ? 150 : 2000) },
+      { idleMs: 120, maxWaitMs: 2000 },
     );
   }
 
@@ -1091,6 +1098,7 @@ function App() {
     const creating = isShapeCreationActive(appState) && selectionUnchanged;
     if ((transforming || creating) && !collaborationRemoteUpdateRef.current) {
       transformCoalescerRef.current.schedule(elements, appState, activeCanvasIdRef.current);
+      collaborationRef.current?.shareLiveChange(elements, appState);
       return;
     }
     transformCoalescerRef.current.cancel();
@@ -1100,6 +1108,7 @@ function App() {
     lastTextEditSignatureRef.current = textEditSignature(appState);
     if (typing && !collaborationRemoteUpdateRef.current) {
       coalescer.schedule(elements, appState, activeCanvasIdRef.current);
+      collaborationRef.current?.shareLiveChange(elements, appState);
       return;
     }
     if (typing) {
@@ -2337,10 +2346,11 @@ function App() {
             closeShortcuts={() => closePanel("shortcuts")}
             shortcutHelpOpen={shortcutHelpOpen}
             setMinimapOpen={setMinimapOpen}
-            collaborationParticipants={collaborationParticipants}
+            collaborationParticipants={isRoomTabActive ? collaborationParticipants : NO_PEOPLE}
+            cursorStore={cursorStore}
+            shareLiveStroke={shareLiveStroke}
             collaborationSelfId={collaborationClientId}
             updateCollaborationCursor={updateCollaborationCursor}
-            onViewportChange={markLocalViewportNavigation}
             propertiesOpen={propertiesOpen}
             selectedElements={selectedElements}
             onClearSelection={clearCanvasSelection}
@@ -2357,7 +2367,7 @@ function App() {
             }}
             onToolActivated={() => closePanel("properties")}
             canEdit={collaborationCanEdit}
-            viewModeEnabled={collaborationPermission === "viewer"}
+            viewModeEnabled={collaborationPermission === "viewer" && isRoomTabActive}
             gridStyle={gridStyle}
             canvasAppearance={canvasAppearance}
              onGridVisibilityChange={setGridEnabled}
@@ -2752,7 +2762,6 @@ function App() {
             onTogglePinned: toggleMapPinned,
             onClose: closeMap,
             isDarkTheme,
-            onViewportChange: markLocalViewportNavigation,
           }}
         />
       )}

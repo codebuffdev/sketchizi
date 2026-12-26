@@ -24,7 +24,8 @@ import MarkdownBoxLayer from "./MarkdownBoxLayer";
 import TableLayer from "./TableLayer";
 import NoteLayer from "./NoteLayer";
 import CommentLayer from "./CommentLayer";
-import { RemoteCursors, RemoteSelections } from "./CollaborationPresence";
+import { RemotePeople } from "./RemotePeople.jsx";
+import { toCanvasPoint } from "../../features/collaboration/cursorStore.js";
 import { getCanvasAppearanceBackground, getCanvasAppearanceRoughness, getCanvasAppearanceTheme } from "../../features/navigation/canvasAppearance.js";
 import { DEFAULT_FONT_FAMILY_ID, newTextFontFamilyId } from "../../features/canvas/fontFamilyDefaults.js";
 import { insertNote } from "../../features/canvas/note/noteScene.js";
@@ -51,11 +52,13 @@ import { useDashboardOpen } from "../../features/workspace/dashboardOpenState.js
 import { attachNewShapeStrokeWidth } from "../../features/canvas/newShapeStrokeWidth.js";
 import { attachPresetShapeDrawing, attachRigidShapeGuard } from "../../features/canvas/presetShapeDrawing.js";
 import { attachStampPlacing } from "../../features/canvas/stampPlacement.js";
-import { appendFreeDrawPreviewSample, createFreeDrawElementFromSamples, getPointerEventSamples, renderFreeDrawPreview } from "../../features/canvas/freeDrawEngine.js";
+import { orderByFractionalIndex } from "@excalidraw/element";
+import { appendFreeDrawPreviewSample, createFreeDrawElementFromSamples, createLiveStroke, finishLiveStroke, getPointerEventSamples, renderFreeDrawPreview } from "../../features/canvas/freeDrawEngine.js";
 import { getSteadiness, isMousePen } from "../../features/canvas/mousePen.js";
 
 // The docks do not follow a dragged element, so while a move / resize / rotate is running they receive a frozen
 // `canvasRevision` and, being memoised, skip every per-frame render. They catch up when the gesture settles.
+const NOBODY = [];
 const PrimaryDock = memo(PrimaryDockBase);
 const ToolOptionsDock = memo(ToolOptionsDockBase);
 
@@ -67,7 +70,7 @@ export default function SketchiziCanvas({
   viewModeEnabled = false,
   apiRef,
   selectedElements = [], onClearSelection, canEdit = true,
-  closeShortcuts, shortcutHelpOpen, setMinimapOpen, collaborationParticipants = [], collaborationSelfId, updateCollaborationCursor, onViewportChange,
+  closeShortcuts, shortcutHelpOpen, setMinimapOpen, collaborationParticipants = NOBODY, cursorStore, shareLiveStroke, collaborationSelfId, updateCollaborationCursor, onViewportChange,
   gridEnabled = false, gridStyle = "focus", canvasAppearance = "clean", onGridVisibilityChange,
   nativeMenuOpen = false,
   hudSuppressed = false,
@@ -83,6 +86,10 @@ export default function SketchiziCanvas({
   const imageImport = useImageImport({ apiRef, canvasRootRef, canEdit, viewModeEnabled, showToast, storageMode });
   const collaborationCursorFrameRef = useRef(0);
   const pendingCollaborationCursorRef = useRef(null);
+  const shareLiveStrokeRef = useRef(null);
+  shareLiveStrokeRef.current = shareLiveStroke;
+  const updateCursorRef = useRef(null);
+  updateCursorRef.current = collaborationParticipants.length ? updateCollaborationCursor : null;
   const [canvasRevision, setCanvasRevision] = useState(0);
   // The dock button in use ("rounded-rectangle", "highlighter"...); the options bar names it on phones.
   const [dockToolId, setDockToolId] = useState(null);
@@ -487,6 +494,9 @@ export default function SketchiziCanvas({
         if (appendFreeDrawPreviewSample(activeSession, sample, PREVIEW_RECT)) changed = true;
       }
       if (changed) schedulePreviewRender();
+      if (!changed) return;
+      shareLiveStrokeRef.current?.(activeSession.samples.length, () => createLiveStroke(activeSession, apiRef.current?.getSceneElementsIncludingDeleted?.()));
+      updateCursorRef.current?.(toCanvasPoint(event.clientX, event.clientY, activeSession.appState));
     };
 
     const stopNativeEvent = (event) => {
@@ -567,12 +577,13 @@ export default function SketchiziCanvas({
       renderPreviewNow();
 
       try {
-        const element = createFreeDrawElementFromSamples(completed.samples, completed.appState, { steady: completed.steady, steadiness: completed.steadiness });
+        const element = finishLiveStroke(createFreeDrawElementFromSamples(completed.samples, completed.appState, { steady: completed.steady, steadiness: completed.steadiness }), completed);
         const api = apiRef?.current;
         if (element && api?.updateScene) {
           const existing = api.getSceneElementsIncludingDeleted?.() || api.getSceneElements?.() || [];
           api.updateScene({
-            elements: [...existing, element],
+            // One that others already saw has its place in the order; what they added meanwhile may be above it.
+            elements: element.index ? orderByFractionalIndex([...existing, element]) : [...existing, element],
             captureUpdate: "IMMEDIATELY",
           });
         }
@@ -1120,8 +1131,7 @@ export default function SketchiziCanvas({
   // presence. This keeps remote-cursor work to at most one update per frame
   // and avoids competing with Excalidraw's time-critical pen event handling.
   const updateCursorFromPointer = (event) => {
-    // Prioritize the local stroke over collaboration presence while drawing.
-    if (drawingPointerRef.current !== null) return;
+    if (!collaborationParticipants.length) return;
     const target = event.target;
     pendingCollaborationCursorRef.current = target instanceof Element && target.closest("canvas")
       ? { clientX: event.clientX, clientY: event.clientY, onCanvas: true }
@@ -1135,10 +1145,9 @@ export default function SketchiziCanvas({
         updateCollaborationCursor?.(null);
         return;
       }
-      const root = canvasRootRef.current;
-      if (!root) return;
-      const rect = root.getBoundingClientRect();
-      updateCollaborationCursor?.({ x: pending.clientX - rect.left, y: pending.clientY - rect.top });
+      // In canvas coordinates: everyone looks at another part of the canvas, at another zoom.
+      const appState = apiRef.current?.getAppState?.();
+      if (appState) updateCollaborationCursor?.(toCanvasPoint(pending.clientX, pending.clientY, appState));
     });
   };
   const clearRemoteCursor = () => {
@@ -1223,8 +1232,7 @@ export default function SketchiziCanvas({
       <NoteLayer apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit && !viewModeEnabled && !hudSuppressed} sceneKey={savedSketch} />
       {!hudSuppressed && <CommentLayer apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit && !viewModeEnabled} />}
       <TextSizeIndicator apiRef={apiRef} canvasRootRef={canvasRootRef} selectedElements={selectedElements} canvasRevision={canvasRevision} />
-      <RemoteCursors participants={collaborationParticipants} selfId={collaborationSelfId} />
-      <RemoteSelections participants={collaborationParticipants} selfId={collaborationSelfId} apiRef={apiRef} />
+      {collaborationParticipants.length > 1 && <RemotePeople participants={collaborationParticipants} selfId={collaborationSelfId} cursorStore={cursorStore} apiRef={apiRef} />}
       <CanvasScrollbars apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} disabled={scrollbarHidden} />
       <ShortcutHelp open={shortcutHelpOpen} onClose={closeShortcuts} />
       <ImageSizeLimitModal prompt={imageImport.prompt} isDarkTheme={isDarkTheme} onShrink={imageImport.confirmShrink} onCancel={imageImport.cancelPrompt} />

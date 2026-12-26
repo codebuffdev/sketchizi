@@ -16,6 +16,12 @@ const ROOM_PATTERN = /^[A-Za-z0-9_-]{20,64}$/;
 const CLIENT_KEY = "sketchizi-collaboration-client-id";
 const DISPLAY_NAME_KEY = "sketchizi-collaboration-display-name";
 const PRESENCE_CURSOR_INTERVAL = 50;
+const LIVE_CHANGE_INTERVAL = 50;
+const LIVE_STROKE_INTERVAL = 80;
+// A pen stroke is sent whole every time, so a long one is sent less often: the traffic of a stroke stays level as it grows.
+const LIVE_STROKE_MS_PER_POINT = 0.6;
+// The server closes a socket with this code when the same person opened the room somewhere else.
+const REPLACED_ELSEWHERE_CODE = 4001;
 const PRESENCE_NAME_MAX = 48;
 const MAX_MESSAGE_BYTES = 8 * 1024 * 1024;
 const COLLAB_BACKPRESSURE_HIGH_WATER_MARK = 256 * 1024;
@@ -89,6 +95,11 @@ function normalizePresence(presence, clientId) {
   };
 }
 
+function isPointerMoveOnly(known, next) {
+  return ["displayName", "color", "activity", "status", "permission", "joinedAt"].every((key) => known[key] === next[key])
+    && known.selectedElementIds.join(",") === next.selectedElementIds.join(",");
+}
+
 export function getCollaborationRoomId() {
   const match = window.location.pathname.match(/^\/collab\/([A-Za-z0-9_-]+)\/?$/);
   return match?.[1] && ROOM_PATTERN.test(match[1]) ? match[1] : null;
@@ -148,6 +159,9 @@ export class SketchiziCollaboration {
     onChatHistory,
     onChatError,
     onHostRecovery,
+    onCursor,
+    getScene = null,
+    isSharing = null,
   }) {
     if (!ROOM_PATTERN.test(roomId)) throw new Error("Invalid collaboration room.");
     this.roomId = roomId;
@@ -172,6 +186,14 @@ export class SketchiziCollaboration {
     this.onChatHistory = onChatHistory;
     this.onChatError = onChatError;
     this.onHostRecovery = onHostRecovery;
+    this.onCursor = onCursor;
+    // The scene of the room, and whether the room is what this person has on screen. A room is one tab: other tabs are private.
+    this.getScene = getScene;
+    this.isSharing = typeof isSharing === "function" ? isSharing : () => true;
+    this.liveTimer = null;
+    this.lastLiveAt = 0;
+    this.lastStrokeAt = 0;
+    this.liveElements = null;
     this.displayName = getCollaborationDisplayName() || "Guest";
     this.color = colorForParticipant(this.clientId);
     this.role = null;
@@ -229,6 +251,7 @@ export class SketchiziCollaboration {
     this.cancelPendingFlush();
     this.cancelBackpressureRetry();
     this.cancelPresenceCursor();
+    this.cancelLiveChange();
     if (this.activityTimer) clearTimeout(this.activityTimer);
     this.activityTimer = null;
     this.pendingElements.clear();
@@ -347,7 +370,9 @@ export class SketchiziCollaboration {
   }
 
   updateCursor(cursor) {
+    if (cursor !== null && !this.isSharing()) return;
     if (cursor === null) {
+      if (!this.pendingCursor && !this.localPresence.cursor) return;
       this.cancelPresenceCursor();
       this.localPresence = { ...this.localPresence, cursor: null };
       if (this.joined) this.send({ type: "presence:update", roomId: this.roomId, clientId: this.clientId, presence: { cursor: null } });
@@ -629,6 +654,12 @@ export class SketchiziCollaboration {
       this.clearJoinAckTimeout();
       this.joined = false;
       this.socket = null;
+      if (!this.closed && event?.code === REPLACED_ELSEWHERE_CODE) {
+        // Reconnecting would throw the other window out in turn, and the two would go on like that.
+        this.close();
+        this.onSessionEnded?.("You opened this session in another window. It goes on there.");
+        return;
+      }
       if (!this.closed) {
         this.presence = this.presence.map((participant) => participant.participantId === this.clientId ? { ...participant, status: "reconnecting" } : participant);
         this.onPresence?.(this.presence);
@@ -824,8 +855,12 @@ export class SketchiziCollaboration {
   snapshot() {
     const diagnosticsEnabled = syncDiagnosticsEnabled();
     const startedAt = diagnosticsEnabled ? syncDiagnosticNow() : 0;
-    const elements = this.api.getSceneElementsIncludingDeleted?.() || this.api.getSceneElements();
-    const allFiles = normalizeCollaborationFiles(this.api.getFiles?.() || {});
+    const scene = this.getScene?.() || {
+      elements: this.api.getSceneElementsIncludingDeleted?.() || this.api.getSceneElements(),
+      files: this.api.getFiles?.() || {},
+    };
+    const elements = scene.elements || [];
+    const allFiles = normalizeCollaborationFiles(scene.files || {});
 
     // Excalidraw's file registry can retain image data that is no longer used
     // by the current scene. Sending that entire registry makes even an empty
@@ -868,46 +903,14 @@ export class SketchiziCollaboration {
     });
   }
 
-  syncBaseline(elements, files) {
-    const diagnosticsEnabled = syncDiagnosticsEnabled();
-    const startedAt = diagnosticsEnabled ? syncDiagnosticNow() : 0;
-    const pendingElementsBefore = this.pendingElements.size;
-    const pendingFilesBefore = this.pendingFiles.size;
-    this.cancelPendingFlush();
-    this.cancelBackpressureRetry();
-    const pendingElements = new Map(this.pendingElements);
-    const pendingFiles = new Map(this.pendingFiles);
-    this.remember(elements, files);
-
-    this.pendingElements.clear();
-    let pendingElementsRetained = 0;
-    for (const [id, element] of pendingElements) {
-      if (this.lastElements.get(id) !== elementSignature(element)) {
-        this.pendingElements.set(id, element);
-        pendingElementsRetained += 1;
-      }
-    }
-    this.pendingFiles.clear();
-    let pendingFilesRetained = 0;
-    for (const [id, file] of pendingFiles) {
-      if (this.lastFiles.get(id) !== fileSignature(file)) {
-        this.pendingFiles.set(id, file);
-        pendingFilesRetained += 1;
-      }
-    }
-    if (this.pendingElements.size || this.pendingFiles.size) this.schedulePendingFlush();
-    if (diagnosticsEnabled) recordSyncDiagnostic("client.baseline.synchronized", {
-      roomRef: syncDiagnosticRef(this.roomId),
-      baselineElementCount: (elements || []).length,
-      baselineFileCount: Object.keys(files || {}).length,
-      pendingElementsBefore,
-      pendingFilesBefore,
-      pendingElementsRetained,
-      pendingFilesRetained,
-      pendingElementsDropped: pendingElementsBefore - pendingElementsRetained,
-      pendingFilesDropped: pendingFilesBefore - pendingFilesRetained,
-      durationMs: Math.max(0, syncDiagnosticNow() - startedAt),
-    });
+  /**
+   * After someone else's change went into the scene: that change is known, and whatever else differs from what was last
+   * sent or received is still ours to send (an edit made in the same moment, or a position on top that two people took).
+   */
+  syncAfterRemoteChange(elements, files, scene) {
+    this.noteRemoteScene(elements, files);
+    this.pendingElements.clear(); // found again below, unless the other change replaced it
+    this.broadcastLocalChange(scene?.elements || [], scene?.files || {}, null, { scene: true });
   }
 
   schedulePendingFlush() {
@@ -929,7 +932,8 @@ export class SketchiziCollaboration {
       this.flushFrame = null;
       this.flushPendingUpdates();
     };
-    if (typeof requestAnimationFrame === "function") {
+    // A hidden page gets no animation frames, and its last edits should not wait until it is looked at again.
+    if (typeof requestAnimationFrame === "function" && !(typeof document !== "undefined" && document.hidden)) {
       this.flushFrame = requestAnimationFrame(flush);
     } else {
       this.flushFrame = setTimeout(flush, 16);
@@ -1078,7 +1082,75 @@ export class SketchiziCollaboration {
     return true;
   }
 
+  /** The room's elements as the server or another person just sent them: known, so not sent back. */
+  noteRemoteScene(elements, files) {
+    for (const element of elements || []) this.lastElements.set(element.id, elementSignature(element));
+    for (const [id, file] of Object.entries(normalizeCollaborationFiles(files || {}))) this.lastFiles.set(id, fileSignature(file));
+  }
+
+  /** After (re)joining: whatever this side has that the server's copy lacks was never delivered, so send it now. */
+  syncAfterJoin(serverElements, serverFiles, scene) {
+    this.remember(serverElements, serverFiles);
+    this.broadcastLocalChange(scene?.elements || [], scene?.files || {}, null, { scene: true });
+  }
+
+  /** Allowed to edit (again, after the server restarted): what was drawn here while it could not be sent goes out now. */
+  changePermission(permission) {
+    const couldEdit = ["host", "editor"].includes(this.permission);
+    this.permission = permission || this.permission;
+    if (couldEdit || this.permission !== "editor") return;
+    const scene = this.getScene?.();
+    if (scene) this.broadcastLocalChange(scene.elements || [], scene.files || {}, null, { scene: true });
+  }
+
+  cancelLiveChange() {
+    if (this.liveTimer !== null) clearTimeout(this.liveTimer);
+    this.liveTimer = null;
+    this.liveElements = null;
+  }
+
+  /**
+   * Shares a gesture while it is still going on: a shape being moved or pulled out, typing. It costs the person drawing
+   * next to nothing; the full change (with images) still goes out through broadcastLocalChange at the end.
+   */
+  shareLiveChange(elements, appState = null) {
+    if (!this.joined || !["host", "editor"].includes(this.permission) || !this.isSharing()) return;
+    this.liveElements = elements || [];
+    if (this.liveTimer !== null) return;
+    const now = performance.now?.() ?? Date.now();
+    this.liveTimer = setTimeout(() => {
+      const latest = this.liveElements || [];
+      this.liveTimer = null;
+      this.liveElements = null;
+      this.lastLiveAt = performance.now?.() ?? Date.now();
+      let changed = false;
+      for (const element of latest) {
+        if (this.lastElements.get(element.id) === elementSignature(element)) continue;
+        this.pendingElements.set(element.id, element);
+        changed = true;
+      }
+      if (!changed) return;
+      this.setActivity(appState?.newElement ? "drawing" : "editing/moving");
+      this.flushPendingUpdates();
+    }, Math.max(0, this.lastLiveAt + LIVE_CHANGE_INTERVAL - now));
+  }
+
+  /** A pen stroke still being drawn; `make` builds it, only when it is time to send it again. Returns the element sent. */
+  shareLiveStroke(pointCount, make) {
+    if (!this.joined || !["host", "editor"].includes(this.permission) || !this.isSharing()) return null;
+    const now = performance.now?.() ?? Date.now();
+    if (now - this.lastStrokeAt < Math.max(LIVE_STROKE_INTERVAL, pointCount * LIVE_STROKE_MS_PER_POINT)) return null;
+    this.lastStrokeAt = now;
+    const element = make();
+    if (!element) return null;
+    this.pendingElements.set(element.id, element);
+    this.setActivity("drawing");
+    this.flushPendingUpdates();
+    return element;
+  }
+
   setSelection(selectedElementIds) {
+    if (!this.isSharing()) return;
     const next = Array.isArray(selectedElementIds) ? selectedElementIds.filter((id) => typeof id === "string").sort() : [];
     if (next.join(",") === this.localPresence.selectedElementIds.join(",")) return;
     this.updatePresence({ selectedElementIds: next });
@@ -1096,8 +1168,10 @@ export class SketchiziCollaboration {
     }
   }
 
-  broadcastLocalChange(elements, files, appState = null) {
+  broadcastLocalChange(elements, files, appState = null, { scene = false } = {}) {
     if (!this.joined || !["host", "editor"].includes(this.permission)) return;
+    if (!scene && !this.isSharing()) return;
+    this.cancelLiveChange();
     const diagnosticsEnabled = syncDiagnosticsEnabled();
     const startedAt = diagnosticsEnabled ? syncDiagnosticNow() : 0;
     const elementList = elements || [];
@@ -1121,7 +1195,7 @@ export class SketchiziCollaboration {
         if (element.isDeleted) changedDeletedElementCount += 1;
       }
     }
-    if (changedElement) this.setActivity(appState?.draggingElement || appState?.editingElement ? "editing/moving" : "drawing");
+    if (changedElement && !scene) this.setActivity(appState?.selectedElementsAreBeingDragged || appState?.isResizing || appState?.isRotating || appState?.editingTextElement ? "editing/moving" : "drawing");
 
     for (const [id, file] of fileEntries) {
       if (this.lastFiles.get(id) !== fileSignature(file)) {
@@ -1255,7 +1329,7 @@ export class SketchiziCollaboration {
           ? this.presence.map((item) => item.participantId === next.participantId ? next : item)
           : [...this.presence, next];
         if (message.clientId === this.clientId) {
-          this.permission = message.permission || this.permission;
+          this.changePermission(message.permission);
           this.requestState = message.requestState || this.requestState;
           logger.info("Collaboration permission changed", { category: "collaboration", roomId: this.roomId, clientId: this.clientId, permission: this.permission, requestState: this.requestState });
           this.onPermission?.({ permission: this.permission, requestState: this.requestState });
@@ -1265,7 +1339,7 @@ export class SketchiziCollaboration {
       }
 
       case "permission:result":
-        this.permission = message.permission || this.permission;
+        this.changePermission(message.permission);
         this.requestState = message.requestState || (message.decision === "approve" ? "approved" : "denied");
         logger.info("Collaboration permission result received", { category: "collaboration", roomId: this.roomId, clientId: this.clientId, permission: this.permission, requestState: this.requestState, decision: message.decision });
         this.onPermission?.({ permission: this.permission, requestState: this.requestState, decision: message.decision });
@@ -1280,6 +1354,13 @@ export class SketchiziCollaboration {
 
       case "presence:update": {
         const next = normalizePresence(message.presence, message.clientId);
+        const known = this.presence.find((item) => item.participantId === next.participantId);
+        // Pointers move twenty times a second for every person: only the pointer layer hears about those.
+        if (known && isPointerMoveOnly(known, next)) {
+          known.cursor = next.cursor;
+          this.onCursor?.(next.participantId, next.cursor);
+          break;
+        }
         this.presence = this.presence.some((item) => item.participantId === next.participantId)
           ? this.presence.map((item) => item.participantId === next.participantId ? { ...item, ...next } : item)
           : [...this.presence, next];

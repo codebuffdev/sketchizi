@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchCurrentUser, fetchHostAuthorization } from "../auth/authClient.js";
-import { CaptureUpdateAction, reconcileElements, restoreElements } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import {
   SketchiziCollaboration,
   createCollaborationRoomId,
@@ -17,62 +17,27 @@ import {
   syncDiagnosticNow,
   syncDiagnosticsEnabled,
 } from "./syncDiagnostics";
+import { createCursorStore } from "./cursorStore.js";
+import { forgetRoom, rememberRoom, roomToResume } from "./roomResume.js";
+import { mergeRoomElements, restoreRoomElements } from "./roomScene.js";
+
+const filesById = (files) => Object.fromEntries((files || []).filter((file) => file?.id).map((file) => [file.id, file]));
 
 export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchReady, apiReady }) {
   const collaborationRef = useRef(null);
   const collaborationRemoteUpdateRef = useRef(false);
-  const lastLocalNavigationAtRef = useRef(0);
-  const lastRemoteViewportFocusAtRef = useRef(0);
-  const markLocalViewportNavigation = useCallback(() => {
-    lastLocalNavigationAtRef.current = Date.now();
-  }, []);
-
-  const focusRemoteEditingArea = useCallback((remoteElements) => {
-    const api = apiRef.current;
-    if (!api || !Array.isArray(remoteElements) || !remoteElements.length) return;
-
-    const now = Date.now();
-    if (now - lastLocalNavigationAtRef.current < 900) return;
-    if (now - lastRemoteViewportFocusAtRef.current < 1200) return;
-
-    const appState = api.getAppState?.();
-    if (!appState) return;
-
-    const visibleWidth = Number(appState.width) || 0;
-    const visibleHeight = Number(appState.height) || 0;
-    const zoom = Number(appState.zoom?.value) || 1;
-    if (!visibleWidth || !visibleHeight || !zoom) return;
-
-    const visibleLeft = -Number(appState.scrollX || 0);
-    const visibleTop = -Number(appState.scrollY || 0);
-    const visibleRight = visibleLeft + visibleWidth / zoom;
-    const visibleBottom = visibleTop + visibleHeight / zoom;
-    const marginX = visibleWidth / zoom * 0.08;
-    const marginY = visibleHeight / zoom * 0.08;
-
-    const outsideViewport = remoteElements.filter((element) => {
-      if (!element || typeof element.x !== "number" || typeof element.y !== "number") return false;
-      const width = Math.max(1, Number(element.width) || 1);
-      const height = Math.max(1, Number(element.height) || 1);
-      const left = element.x;
-      const top = element.y;
-      const right = left + width;
-      const bottom = top + height;
-      return right < visibleLeft - marginX || left > visibleRight + marginX ||
-        bottom < visibleTop - marginY || top > visibleBottom + marginY;
-    });
-
-    // If every changed element is already in/near the current viewport, there
-    // is nothing to follow. This is the key guard against viewport fighting.
-    if (!outsideViewport.length) return;
-
-    lastRemoteViewportFocusAtRef.current = now;
-    if (api.scrollToContent) {
-      api.scrollToContent(outsideViewport, { fitToViewport: false, animate: true });
-    } else if (api.setViewport) {
-      api.setViewport({ target: outsideViewport, fit: "none", animation: { duration: 350 } });
-    }
-  }, [apiRef]);
+  const cursorStoreRef = useRef(null);
+  if (!cursorStoreRef.current) cursorStoreRef.current = createCursorStore();
+  // A room is one tab. `tabsRef` is filled in once the tabs exist (see useRoomTab).
+  const tabsRef = useRef(null);
+  const [roomTabId, setRoomTabIdState] = useState("");
+  const roomTabIdRef = useRef("");
+  roomTabIdRef.live = () => Boolean(collaborationRef.current?.roomId) && !collaborationRef.current.closed;
+  const setRoomTabId = useCallback((id) => { roomTabIdRef.current = id || ""; setRoomTabIdState(id || ""); }, []);
+  const [shownTabId, setShownTabId] = useState("");
+  const shownTabIdRef = useRef(""); // the tab whose own content the editor shows; empty while an editor starts
+  const isRoomOnScreen = useCallback(() => Boolean(roomTabIdRef.current) && Boolean(apiRef.current)
+    && shownTabIdRef.current === roomTabIdRef.current && tabsRef.current?.activeId() === roomTabIdRef.current, [apiRef]);
   const collaborationRoomId = useMemo(() => getCollaborationRoomId(), []);
   const collaborationClientId = useMemo(() => getCollaborationClientId(), []);
   const [collaborationOpen, setCollaborationOpen] = useState(false);
@@ -155,6 +120,10 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
     return () => unsubscribe?.();
   }, [apiRef, apiReady]);
 
+  // What others drew while the room's tab was not on screen (or its editor was still starting).
+  const awayElementsRef = useRef(new Map());
+  const awayFilesRef = useRef(new Map());
+
   const mergeCollaborativeElements = useCallback((remoteElements) => {
     const api = apiRef.current;
     if (!api || !Array.isArray(remoteElements)) return;
@@ -167,8 +136,8 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
       incomingDeletedCount: summarizeSyncRecords(remoteElements).deletedCount,
     });
     try {
-      const restoredRemote = measureSyncDiagnostic("client.restoreRemoteElements", { incomingElementCount: remoteElements.length, existingElementCount: existingElements.length }, () => restoreElements(remoteElements, existingElements, { repairBindings: true }));
-      const reconciled = measureSyncDiagnostic("client.reconcileRemoteElements", { existingElementCount: existingElements.length, restoredElementCount: restoredRemote.length }, () => reconcileElements(existingElements, restoredRemote, api.getAppState()));
+      const restoredRemote = measureSyncDiagnostic("client.restoreRemoteElements", { incomingElementCount: remoteElements.length, existingElementCount: existingElements.length }, () => restoreRoomElements(remoteElements, existingElements));
+      const reconciled = measureSyncDiagnostic("client.reconcileRemoteElements", { existingElementCount: existingElements.length, restoredElementCount: restoredRemote.length }, () => mergeRoomElements(existingElements, restoredRemote, api.getAppState()));
       collaborationRemoteUpdateRef.current = true;
       try {
         measureSyncDiagnostic("client.remoteUpdateScene", { reconciledElementCount: reconciled.length }, () => api.updateScene({ elements: reconciled, captureUpdate: CaptureUpdateAction.NEVER }));
@@ -198,39 +167,48 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
       sourceClientRef: sourceClientId ? String(sourceClientId).slice(-6) : "snapshot",
     });
     try {
-      if (kind === "initial") {
-        const restored = measureSyncDiagnostic("client.restoreInitialSnapshot", { incomingElementCount: incomingElements.length }, () => restoreElements(elements || [], null, { repairBindings: true }));
-        collaborationRemoteUpdateRef.current = true;
-        try {
-          measureSyncDiagnostic("client.applyInitialSnapshot", { restoredElementCount: restored.length }, () => api.updateScene({
-            elements: restored,
-            appState: { ...api.getAppState(), selectedElementIds: {}, selectedGroupIds: {} },
-            captureUpdate: CaptureUpdateAction.NEVER,
-          }));
-          if (files && typeof files === "object") api.addFiles?.(Object.values(files));
-          measureSyncDiagnostic("client.syncBaselineAfterSnapshot", diagnosticsEnabled ? {
-            sceneElementCount: (api.getSceneElementsIncludingDeleted?.() || api.getSceneElements()).length,
-            sceneFileCount: Object.keys(api.getFiles?.() || {}).length,
-          } : {}, () => collaborationRef.current?.syncBaseline(
-            api.getSceneElementsIncludingDeleted?.() || api.getSceneElements(),
-            api.getFiles?.() || {},
-          ));
-        } finally {
-          collaborationRemoteUpdateRef.current = false;
-        }
+      const joining = kind !== "update";
+      if (joining && !roomTabIdRef.current) {
+        // A guest: the room gets a tab of its own, and whatever was open stays as it is.
+        const restored = restoreRoomElements(incomingElements);
+        setRoomTabId(tabsRef.current?.open({ name: collaborationSessionInfoRef.current.name, elements: restored, files: filesById(incomingFiles) }));
+        collaborationRef.current?.noteRemoteScene(incomingElements, filesById(incomingFiles));
+        return;
+      }
+      if (!isRoomOnScreen()) {
+        // The person is in another tab: the room's tab keeps up in the background.
+        const { elements: existing, files: existingFiles } = tabsRef.current?.read(roomTabIdRef.current) || { elements: [], files: {} };
+        const restored = restoreRoomElements(incomingElements, existing);
+        const scene = {
+          elements: mergeRoomElements(existing, restored, api.getAppState()),
+          files: { ...existingFiles, ...filesById(incomingFiles) },
+        };
+        tabsRef.current?.write(roomTabIdRef.current, scene);
+        for (const element of restored) awayElementsRef.current.set(element.id, element);
+        for (const file of incomingFiles) awayFilesRef.current.set(file.id, file);
+        if (joining) collaborationRef.current?.syncAfterJoin(incomingElements, filesById(incomingFiles), scene);
+        else collaborationRef.current?.noteRemoteScene(incomingElements, filesById(incomingFiles));
+        return;
+      }
+      if (joining) {
+        mergeCollaborativeElements(incomingElements);
+        if (incomingFiles.length) api.addFiles?.(incomingFiles);
+        collaborationRef.current?.syncAfterJoin(incomingElements, filesById(incomingFiles), {
+          elements: api.getSceneElementsIncludingDeleted?.() || api.getSceneElements(),
+          files: api.getFiles?.() || {},
+        });
         return;
       }
       mergeCollaborativeElements(elements);
-      if (sourceClientId && sourceClientId !== collaborationClientId) focusRemoteEditingArea(elements);
       if (Array.isArray(files) && files.length) api.addFiles?.(files);
       else if (files && typeof files === "object" && Object.keys(files).length) api.addFiles?.(Object.values(files));
-      measureSyncDiagnostic("client.syncBaselineAfterRemoteUpdate", diagnosticsEnabled ? {
+      measureSyncDiagnostic("client.syncAfterRemoteChange", diagnosticsEnabled ? {
         sceneElementCount: (api.getSceneElementsIncludingDeleted?.() || api.getSceneElements()).length,
         sceneFileCount: Object.keys(api.getFiles?.() || {}).length,
-      } : {}, () => collaborationRef.current?.syncBaseline(
-        api.getSceneElementsIncludingDeleted?.() || api.getSceneElements(),
-        api.getFiles?.() || {},
-      ));
+      } : {}, () => collaborationRef.current?.syncAfterRemoteChange(incomingElements, filesById(incomingFiles), {
+        elements: api.getSceneElementsIncludingDeleted?.() || api.getSceneElements(),
+        files: api.getFiles?.() || {},
+      }));
     } finally {
       if (diagnosticsEnabled) recordSyncDiagnostic("client.remoteState.completed", {
         kind,
@@ -239,9 +217,29 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
         incomingFileCount: incomingFiles.length,
       });
     }
-  }, [apiRef, collaborationClientId, focusRemoteEditingArea, mergeCollaborativeElements]);
+  }, [apiRef, isRoomOnScreen, mergeCollaborativeElements, setRoomTabId]);
 
-  const connectCollaboration = useCallback((roomId, sessionName = "", participantName = "", hostAuthorizationToken = "") => {
+  /** The editor now shows this tab's own content (empty id: no editor). Called for every tab. */
+  const noteTabShown = useCallback((tabId) => {
+    shownTabIdRef.current = tabId || "";
+    setShownTabId(tabId || "");
+    if (!tabId || !isRoomOnScreen()) return;
+    const elements = [...awayElementsRef.current.values()];
+    const files = [...awayFilesRef.current.values()];
+    awayElementsRef.current.clear();
+    awayFilesRef.current.clear();
+    if (files.length) apiRef.current.addFiles?.(files);
+    if (elements.length) mergeCollaborativeElements(elements);
+  }, [apiRef, isRoomOnScreen, mergeCollaborativeElements]);
+
+  /** The room's drawing, wherever it is right now. A guest who has not joined yet has none, and nothing of theirs is sent. */
+  const readRoomScene = useCallback(() => {
+    const api = apiRef.current;
+    if (isRoomOnScreen()) return { elements: api.getSceneElementsIncludingDeleted?.() || api.getSceneElements(), files: api.getFiles?.() || {} };
+    return tabsRef.current?.read(roomTabIdRef.current) || { elements: [], files: {} };
+  }, [apiRef, isRoomOnScreen]);
+
+  const connectCollaboration = useCallback((roomId, sessionName = "", participantName = "", hostAuthorizationToken = "", { tabId = "" } = {}) => {
     const api = apiRef.current;
     if (!api || !roomId) return;
     const normalizedParticipantName = saveCollaborationDisplayName(participantName || collaborationDisplayName);
@@ -257,13 +255,19 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
         collaborationJoinAttemptRef.current = false;
         collaborationJoinTimeoutRef.current = null;
         collaborationRef.current?.close();
+        setCollaborationRoom(null);
         setCollaborationStatus("disconnected");
+        setCollaborationMode("join");
+        setCollaborationOpen(true);
         setCollaborationJoinState("failed");
         setCollaborationError("Joining is taking too long. Check your connection and try again.");
       }, 30000);
     }
     setCollaborationDisplayName(normalizedParticipantName);
     collaborationRef.current?.close();
+    awayElementsRef.current.clear();
+    awayFilesRef.current.clear();
+    setRoomTabId(tabId || (hostAuthorizationToken ? tabsRef.current?.ensureCanvas(sessionName) : ""));
     setChatMessages([]);
     setChatError("");
     setCollaborationEndedSession(null);
@@ -280,9 +284,13 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
       hostAuthorizationToken,
       hostAuthorizationTokenProvider: hostAuthorizationToken ? () => fetchHostAuthorization(roomId) : null,
       api,
+      getScene: readRoomScene,
+      isSharing: isRoomOnScreen,
       onState: applyCollaborationState,
+      onCursor: (participantId, cursor) => cursorStoreRef.current.set(participantId, cursor),
       onPresence: (participants) => {
         const next = Array.isArray(participants) ? participants : [];
+        cursorStoreRef.current.replace(next);
         setCollaborationParticipants(next);
         setCollaborationUsers(next.filter((participant) => participant.status === "connected").length);
       },
@@ -332,7 +340,10 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
           collaborationJoinAttemptRef.current = false;
           clearCollaborationJoinTimeout();
           collaborationRef.current?.close();
+          setCollaborationRoom(null);
           setCollaborationStatus("disconnected");
+          setCollaborationMode("join");
+          setCollaborationOpen(true);
           setCollaborationJoinState("failed");
           setCollaborationError(message || "Couldn't join this collaboration. Check the link and your connection, then try again.");
           return;
@@ -359,9 +370,15 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
       onSessionInfo: ({ name, roomId: infoRoomId }) => {
         const resolvedName = name || "Collaboration";
         collaborationSessionInfoRef.current = { id: infoRoomId || roomId, name: resolvedName };
+        sessionRef.current = { roomId, role: hostAuthorizationToken ? "host" : "guest", sessionName: resolvedName, name: normalizedParticipantName };
         setCollaborationSessionName(resolvedName);
       },
       onSessionEnded: (message) => {
+        sessionRef.current = null;
+        forgetRoom();
+        clearCollaborationJoinTimeout();
+        collaborationJoinAttemptRef.current = false;
+        setCollaborationJoinState("idle");
         const endedInfo = collaborationSessionInfoRef.current;
         const endedRoomId = endedInfo.id || roomId;
         setCollaborationEndedSession({ id: endedRoomId, name: endedInfo.name?.trim() || sessionName?.trim() || "Collaboration", link: getCollaborationLink(endedRoomId), message: message || "This collaboration session has ended.", endedAt: Date.now(), returned: false });
@@ -387,15 +404,43 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
     collaborationRef.current = client;
     if (isJoineeAttempt) setCollaborationMode("join");
     client.connect();
-  }, [apiRef, applyCollaborationState, collaborationDisplayName, clearCollaborationCreationTimeout, clearCollaborationJoinTimeout, failCollaborationCreation, showToast]);
+  }, [apiRef, applyCollaborationState, collaborationDisplayName, clearCollaborationCreationTimeout, clearCollaborationJoinTimeout, failCollaborationCreation, isRoomOnScreen, readRoomScene, setRoomTabId, showToast]);
+
+  // A refresh goes back into the room (see roomResume.js). Written when the page goes away, so it is only good for a refresh.
+  const sessionRef = useRef(null);
+  useEffect(() => {
+    const remember = () => {
+      if (sessionRef.current && roomTabIdRef.current) rememberRoom({ ...sessionRef.current, tabId: roomTabIdRef.current });
+    };
+    window.addEventListener("pagehide", remember);
+    return () => window.removeEventListener("pagehide", remember);
+  }, []);
+
+  const resumeCollaboration = useCallback(async () => {
+    const room = roomToResume({ addressRoomId: collaborationRoomId || "" });
+    forgetRoom();
+    if (!room || !tabsRef.current?.has(room.tabId)) return false;
+    if (room.role !== "host") {
+      connectCollaboration(room.roomId, "", room.name, "", { tabId: room.tabId });
+      return true;
+    }
+    try {
+      const { token, name } = await fetchHostAuthorization(room.roomId);
+      connectCollaboration(room.roomId, room.sessionName, name, token, { tabId: room.tabId });
+      return true;
+    } catch {
+      showToast("Could not go back into the shared session. Start a new one to share this canvas again.", "error");
+      return false;
+    }
+  }, [collaborationRoomId, connectCollaboration, showToast]);
 
   useEffect(() => {
     const api = apiRef.current;
     if (!api) return;
-    const readOnly = Boolean(collaborationRoom && collaborationPermission === "viewer");
+    const readOnly = Boolean(collaborationRoom && collaborationPermission === "viewer" && shownTabId === roomTabId);
     if (api.getAppState().viewModeEnabled === readOnly) return;
     api.updateScene({ appState: { ...api.getAppState(), viewModeEnabled: readOnly }, captureUpdate: CaptureUpdateAction.NEVER });
-  }, [apiRef, collaborationPermission, collaborationRoom]);
+  }, [apiRef, apiReady, collaborationPermission, collaborationRoom, roomTabId, shownTabId]);
 
   const requestEditAccess = useCallback(() => collaborationRef.current?.requestEditAccess(), []);
   const decideEditRequest = useCallback((participantId, decision) => {
@@ -412,6 +457,8 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
   const updateCollaborationCursor = useCallback((cursor) => {
     collaborationRef.current?.updateCursor(cursor);
   }, []);
+
+  const shareLiveStroke = useCallback((pointCount, make) => collaborationRef.current?.shareLiveStroke(pointCount, make), []);
 
   const startCollaboration = useCallback(async () => {
     if (collaborationCreationAttemptRef.current || hostAuthCheckRef.current) return;
@@ -518,6 +565,8 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
       setCollaborationEndedSession({ id: endedRoomId || `ended-${Date.now()}`, name: collaborationSessionName?.trim() || "Collaboration", link: collaborationLink || "", message: "This collaboration session has ended.", endedAt: Date.now(), returned: false });
       collaborationRef.current?.disconnect();
     } else collaborationRef.current?.leave();
+    sessionRef.current = null;
+    forgetRoom();
     setChatMessages([]);
     setChatError("");
     setCollaborationHostRecovery(null);
@@ -537,8 +586,9 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
     return true;
   }, [collaborationRole, collaborationRoomId, collaborationSessionName, collaborationLink]);
 
-  useEffect(() => {
-    if (!sketchReady || !apiReady || !collaborationRoomId) return;
+  /** Opened through a room's link: ask for a name, then join. */
+  const offerJoin = useCallback(() => {
+    if (!collaborationRoomId) return;
     collaborationCreationAttemptRef.current = false;
     clearCollaborationCreationTimeout();
     setCollaborationCreationState("idle");
@@ -550,7 +600,7 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
     setCollaborationDisplayName((current) => current || getCollaborationDisplayName());
     setCollaborationParticipants([]);
     setCollaborationStatus("disconnected");
-  }, [sketchReady, apiReady, collaborationRoomId]);
+  }, [clearCollaborationCreationTimeout, collaborationRoomId]);
 
   useEffect(() => () => {
     clearCollaborationCreationTimeout();
@@ -610,6 +660,13 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
     revokeEditAccess,
     updateCollaborationPresence,
     updateCollaborationCursor,
-    markLocalViewportNavigation,
+    cursorStore: cursorStoreRef.current,
+    shareLiveStroke,
+    roomTabId,
+    roomTabIdRef,
+    roomTabsRef: tabsRef,
+    noteTabShown,
+    resumeCollaboration,
+    offerJoin,
   };
 }
