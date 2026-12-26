@@ -4,77 +4,13 @@ import { INK, MUTED, TONES, arrowPart, cardPart, textPart } from "../../devops/d
 import { parseSqlSchema } from "../../sql-studio/sqlSchema.js";
 import { buildSqlScene } from "../../sql-studio/sqlDiagramScene.js";
 import { NOTE_COLORS } from "../../canvas/note/noteModel.js";
-import { card, drawArchitecture } from "./architectureDrawing.js";
+import { drawArchitecture } from "./architectureDrawing.js";
 import { DSA_PATTERNS } from "./dsaPatterns.js";
 import { AI_BOARDS, AI_SYSTEMS } from "./aiDrawings.js";
+import { CLOUD_SYSTEMS } from "./cloudDrawings.js";
 import { DATABASE_BOARDS, DATABASE_SYSTEMS } from "./databaseDrawings.js";
 import { NETWORK_BOARDS, NETWORK_SYSTEMS } from "./networkDrawings.js";
 import { SYSTEM_BOARDS, SYSTEM_DESIGNS } from "./systemDesigns.js";
-
-const aws = (group, name) => `/aws-icons/Arch_${group}/32/Arch_${name}_32.svg`;
-const NET = "Networking-Content-Delivery", EVENTS = "Application-Integration", DATA = "Databases";
-const CLOUD = "/aws-icons/AWS-Cloud_32.svg";
-const LAMBDA = aws("Compute", "AWS-Lambda");
-const k8s = (kind) => `/kubernetes-icons/k8s--${kind}.svg`;
-
-const CLOUD_SYSTEMS = {
-  "aws-web-app": {
-    boxes: [
-      { title: "AWS", about: "eu-west-1 · at the edge", icon: CLOUD, tone: "other", cards: [
-        card("dns", 0, 0, "entry", aws(NET, "Amazon-Route-53"), "Route 53", "shop.example.com"),
-        card("cdn", 0, 1, "entry", aws(NET, "Amazon-CloudFront"), "CloudFront", "CDN", "Caches pages, images"),
-        card("files", 0, 2, "storage", aws("Storage", "Amazon-Simple-Storage-Service"), "S3", "Static files"),
-      ] },
-      { title: "VPC", about: "10.0.0.0/16 · two availability zones", icon: aws(NET, "Amazon-Virtual-Private-Cloud"), tone: "entry", side: true, cards: [
-        card("balancer", 1, 1, "service", aws(NET, "Elastic-Load-Balancing"), "Load balancer", "Public subnets", "HTTPS 443"),
-        card("app", 1, 2, "workload", aws("Compute", "Amazon-EC2-Auto-Scaling"), "EC2 Auto Scaling", "App servers", "2 to 6 instances", "Private subnets"),
-        card("cache", 2, 1, "config", aws(DATA, "Amazon-ElastiCache"), "ElastiCache", "Sessions"),
-        card("db", 2, 2, "storage", aws(DATA, "Amazon-RDS"), "RDS PostgreSQL", "Main database", "Standby in zone B"),
-      ] },
-    ],
-    links: [["dns", "cdn"], ["cdn", "files"], ["cdn", "balancer"], ["balancer", "app"], ["app", "cache"], ["app", "db"]],
-  },
-  "serverless-api": {
-    boxes: [{ title: "Serverless API", about: "No servers to look after; pay per request", icon: CLOUD, tone: "other", cards: [
-      card("auth", 0, 0, "access", aws("Security-Identity", "Amazon-Cognito"), "Cognito", "Sign-in", "Gives out tokens"),
-      card("app", 0, 1, "other", "user", "Client", "Web and app"),
-      card("api", 0, 2, "entry", aws(NET, "Amazon-API-Gateway"), "API Gateway", "/orders", "GET, POST", "Checks the token"),
-      card("read", 1, 0, "workload", LAMBDA, "Lambda", "list-orders"),
-      card("write", 1, 1, "workload", LAMBDA, "Lambda", "create-order"),
-      card("db", 2, 0, "storage", aws(DATA, "Amazon-DynamoDB"), "DynamoDB", "orders", "Key: customer, date"),
-      card("bus", 2, 1, "config", aws(EVENTS, "Amazon-EventBridge"), "EventBridge", "order.created"),
-      card("mail", 2, 2, "workload", LAMBDA, "Lambda", "send-receipt"),
-    ] }],
-    links: [["app", "auth", true], ["app", "api"], ["api", "read"], ["api", "write"], ["read", "db"], ["write", "db"], ["write", "bus"], ["bus", "mail"]],
-  },
-  "event-driven": {
-    boxes: [{ title: "Order events", about: "Services only know the events, not each other", icon: "split", tone: "config", cards: [
-      card("shop", 0, 0, "other", "user", "Client", "Shop"),
-      card("orders", 0, 1, "workload", "node", "Service", "orders", "Saves the order first"),
-      card("topic", 0, 2, "config", "kafka", "Kafka topic", "order.events", "6 partitions", "Kept 7 days"),
-      card("payments", 1, 0, "service", "java", "Consumer", "payments"),
-      card("stock", 1, 1, "service", "go", "Consumer", "stock"),
-      card("mail", 1, 2, "service", "python", "Consumer", "notifications"),
-      card("paydb", 2, 0, "storage", "postgres", "PostgreSQL", "payments"),
-      card("stockdb", 2, 1, "storage", "postgres", "PostgreSQL", "stock"),
-      card("dead", 2, 2, "access", "bell", "Dead letters", "order.failed", "Retry by hand"),
-    ] }],
-    links: [["shop", "orders"], ["orders", "topic"], ["topic", "payments"], ["topic", "stock"], ["topic", "mail"], ["payments", "paydb"], ["stock", "stockdb"], ["mail", "dead", true]],
-  },
-  kubernetes: {
-    boxes: [{ title: "shop", about: "Namespace · one address, two apps", icon: k8s("namespace"), tone: "workload", cards: [
-      card("web", 0, 0, "service", k8s("service"), "Service", "web", "Port 80"),
-      card("ingress", 0, 1, "entry", k8s("ingress"), "Ingress", "shop.example.com", "/ → web", "/api → api"),
-      card("api", 0, 2, "service", k8s("service"), "Service", "api", "Port 8080"),
-      card("webpods", 1, 0, "workload", k8s("deployment"), "Deployment", "web", "2 pods · nginx"),
-      card("apipods", 1, 2, "workload", k8s("deployment"), "Deployment", "api", "3 to 10 pods"),
-      card("config", 2, 0, "config", k8s("configmap"), "ConfigMap", "api-settings"),
-      card("secret", 2, 1, "access", k8s("secret"), "Secret", "db-password"),
-      card("db", 2, 2, "storage", k8s("statefulset"), "StatefulSet", "postgres", "1 pod · 20 GB disk"),
-    ] }],
-    links: [["ingress", "web"], ["ingress", "api"], ["web", "webpods"], ["api", "apipods"], ["apipods", "config", true], ["apipods", "secret", true], ["apipods", "db"]],
-  },
-};
 
 /* ------------------------------------------------------------------ shapes with words in the middle */
 
