@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 /** Tidying a pile of sticky notes: from the options bar and from the command window, each one undo step. */
 test("a pile of notes is sorted by color, and a command can be undone at once", async ({ page }) => {
   await page.goto("/");
-  const chooser = page.locator(".startup-canvas-option").first();
+  const chooser = page.locator(".startup-canvas-options .startup-canvas-option").first();
   if (await chooser.isVisible({ timeout: 4000 }).catch(() => false)) await chooser.click();
   await expect(page.locator(".sketchizi-tool-sidebar")).toBeVisible({ timeout: 20_000 });
   await page.mouse.click(1000, 600);

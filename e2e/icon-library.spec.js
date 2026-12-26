@@ -14,7 +14,7 @@ async function launchLibrary(page) {
 
 async function openLibrary(page) {
   await page.goto("/");
-  const chooser = page.locator(".startup-canvas-option").first();
+  const chooser = page.locator(".startup-canvas-options .startup-canvas-option").first();
   if (await chooser.isVisible({ timeout: 4000 }).catch(() => false)) await chooser.click();
   await expect(page.locator(".excalidraw").first()).toBeVisible({ timeout: 20_000 });
   await launchLibrary(page);
@@ -37,7 +37,7 @@ test("All icons leaves AWS out by default and includes it on request", async ({ 
   await expect(page.locator(`${GRID} .sk-icon-name`).first()).toContainText(/Athena/i);
   // The choice is remembered.
   await page.reload();
-  await page.locator(".startup-canvas-option").first().click({ timeout: 3000 }).catch(() => {});
+  await page.locator(".startup-canvas-options .startup-canvas-option").first().click({ timeout: 3000 }).catch(() => {});
   await expect(page.locator(".excalidraw").first()).toBeVisible({ timeout: 20_000 });
   if (!(await page.locator(PANEL).isVisible().catch(() => false))) await launchLibrary(page);
   await expect(page.locator(`${PANEL} .sk-include-chip.is-on`)).toHaveCount(1);

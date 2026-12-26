@@ -10,7 +10,7 @@ const EDITOR = '[data-testid="code-block-editor"]';
 
 async function openCanvas(page) {
   await page.goto("/");
-  const chooser = page.locator(".startup-canvas-option").first();
+  const chooser = page.locator(".startup-canvas-options .startup-canvas-option").first();
   if (await chooser.isVisible({ timeout: 4000 }).catch(() => false)) await chooser.click();
   await expect(page.locator(".excalidraw").first()).toBeVisible({ timeout: 20_000 });
 }

@@ -165,7 +165,7 @@ test("not connected: the panel offers Connect Notion and the clipboard copy only
 test("Settings → Integrations → Notion opens from the account menu", async ({ page }) => {
   mockBackend(page);
   await page.goto("/");
-  const option = page.locator(".startup-canvas-option").first();
+  const option = page.locator(".startup-canvas-options .startup-canvas-option").first();
   if (await option.isVisible({ timeout: 8000 }).catch(() => false)) await option.click();
   await page.getByRole("button", { name: "Open account menu" }).click();
   await page.getByRole("menuitem", { name: "Notion" }).click();

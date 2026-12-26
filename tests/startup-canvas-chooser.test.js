@@ -52,24 +52,23 @@ test("Thinking Board startup choice opens its own thinking tab and no blank canv
   assert.match(chooserCss, /\.startup-canvas-option-thinking \{ --accent: 45 212 191; \}/);
 });
 
-test("welcome card docks a Developer status bar: storage readout, BYODB tagline and Configure Dev Mode trigger", async () => {
-  for (const text of ["startup-canvas-devbar", "Storage:", "welcomeDev.tagline", "welcomeDev.cta", "startup-canvas-dev-badge", "startup-canvas-body"]) {
+test("Dev Mode is an icon beside the open-file buttons, and names the storage in use", async () => {
+  for (const text of ["files are kept in ${welcomeDev.storage}", "aria-label={welcomeDev.cta}", "startup-canvas-dev-badge", "startup-canvas-body"]) {
     assert.ok(appSource.includes(text), `missing: ${text}`);
   }
-  // The trigger opens the Custom Postgres drawer, and the 5-card grid + 2-button file row are untouched.
-  assert.match(appSource, /className="startup-canvas-devbar-cta" onClick=\{\(\) => setByodbModalOpen\(true\)\}/);
-  assert.equal((appSource.match(/startup-canvas-option startup-canvas-option-wide/g) || []).length, 2);
-  // The status bar is the foot of the left rail, not a full-width strip under the canvases.
-  assert.match(chooserCss, /\.startup-canvas-devbar \{[^}]*flex-direction: column[^}]*border-top: 1px solid var\(--w-line\)/);
+  // The button opens the Custom Postgres drawer; the two open-file buttons follow it.
+  assert.match(appSource, /onClick=\{\(\) => setByodbModalOpen\(true\)\} aria-label=\{welcomeDev\.cta\}/);
+  assert.equal((appSource.match(/startup-canvas-option startup-canvas-option-wide/g) || []).length, 3);
+  assert.doesNotMatch(appSource, /startup-canvas-devbar/); // it took the foot of the rail
   assert.match(chooserCss, /\.startup-canvas-layout \{[^}]*grid-template-columns: 296px minmax\(0, 1fr\)/);
   assert.match(chooserCss, /width: min\(1240px/);
   assert.match(chooserCss, /\.app\.startup-chooser-active \.byodb-inspector[^{]*\{ z-index: 1900/, "the drawer must open above the welcome backdrop");
 
   const { deriveWelcomeDevFooter, endpointPortLabel } = await import("../src/features/workspace/welcomeDevFooter.js");
   const local = deriveWelcomeDevFooter({ mode: "local_browser", url: "" });
-  assert.deepEqual(local, { connected: false, dot: "off", storage: "Local Browser Storage", tagline: "Go limitless with BYODB", cta: "Configure Dev Mode", badge: null, openRemote: { label: "Open Cloud File", hint: "Browse your Saved Files", icon: "cloud" } });
+  assert.deepEqual(local, { connected: false, storage: "Local Browser Storage", cta: "Configure Dev Mode", badge: null, openRemote: { label: "Open Cloud File", hint: "Browse your Saved Files", icon: "cloud" } });
   const on = deriveWelcomeDevFooter({ mode: "custom_postgres", url: "http://localhost:8090" });
-  assert.deepEqual(on, { connected: true, dot: "on", storage: "Custom Postgres (:8090)", tagline: "Go limitless with BYODB", cta: "Manage Dev Mode", badge: "Postgres :8090 Active", openRemote: { label: "Open Dev Storage", hint: "Browse Postgres :8090", icon: "database" } });
+  assert.deepEqual(on, { connected: true, storage: "Custom Postgres (:8090)", cta: "Manage Dev Mode", badge: "Postgres :8090 Active", openRemote: { label: "Open Dev Storage", hint: "Browse Postgres :8090", icon: "database" } });
   assert.equal(deriveWelcomeDevFooter({ mode: "custom_postgres", url: "" }).storage, "Custom Postgres", "external URI has no sidecar port");
   assert.equal(endpointPortLabel("localhost:9000/"), ":9000");
 });

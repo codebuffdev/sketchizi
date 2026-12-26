@@ -52,7 +52,7 @@ async function app(page) {
 async function openCanvas(page) {
   await page.addInitScript(instrument);
   await page.goto("/");
-  const chooser = page.locator(".startup-canvas-option").first();
+  const chooser = page.locator(".startup-canvas-options .startup-canvas-option").first();
   if (await chooser.isVisible({ timeout: 5000 }).catch(() => false)) await chooser.click();
   await page.locator(".excalidraw").first().waitFor({ timeout: 30_000 });
   await page.waitForFunction(() => document.querySelector("canvas.excalidraw__canvas.interactive"));

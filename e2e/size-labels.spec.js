@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 
 test("one selected shape shows its size, several show none", async ({ page }) => {
   await page.goto("/");
-  const chooser = page.locator(".startup-canvas-option").first();
+  const chooser = page.locator(".startup-canvas-options .startup-canvas-option").first();
   if (await chooser.isVisible({ timeout: 4000 }).catch(() => false)) await chooser.click();
   await expect(page.locator(".sketchizi-tool-sidebar")).toBeVisible({ timeout: 20_000 });
   const labels = page.locator(".sketchizi-text-size-indicator");

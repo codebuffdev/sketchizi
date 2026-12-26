@@ -150,7 +150,6 @@
 }
 .app.theme-light .startup-canvas-dev-badge, .app[data-theme="light"] .startup-canvas-dev-badge { color: #047857; }
 .startup-canvas-dev-dot { flex: none; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #525252; }
-.startup-canvas-dev-dot.is-on { background: #34d399; }
 .startup-canvas-dev-dot.is-pulsing { background: #34d399; animation: startup-dev-pulse 1.8s ease-in-out infinite; }
 @keyframes startup-dev-pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .startup-canvas-dev-dot.is-pulsing { animation: none; } }
@@ -306,21 +305,6 @@
   background: var(--w-raised); color: var(--w-text); font: 500 13.5px/1 system-ui, sans-serif;
 }
 
-/* ---- Rail foot: storage readout + Dev Mode ---- */
-.startup-canvas-devbar { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 14px 16px 16px; border-top: 1px solid var(--w-line); }
-.startup-canvas-devbar-status { display: flex; align-items: center; gap: 10px; min-width: 0; font: 400 13px/1.4 system-ui, sans-serif; color: var(--w-muted); }
-.startup-canvas-devbar-status strong { color: var(--w-text); font-weight: 600; }
-.startup-canvas-devbar-tagline { padding-left: 18px; font: 400 12px/1.4 system-ui, sans-serif; color: var(--w-muted); opacity: .8; }
-.startup-canvas-chooser .startup-canvas-devbar-sep { display: inline-block; width: 1px; height: 14px; background: currentColor; opacity: .4; }
-.startup-canvas-devbar-cta {
-  display: inline-flex; align-items: center; justify-content: center; gap: 7px; margin-top: 6px; padding: 9px 12px; cursor: pointer; border-radius: 10px;
-  border: 1px solid var(--w-line-strong); background: var(--w-raised); color: var(--w-text); font: 600 13px/1 system-ui, sans-serif;
-  transition: border-color 140ms ease, background-color 140ms ease;
-}
-.startup-canvas-devbar-cta:hover { background: var(--w-hover); }
-.startup-canvas-devbar-cta:focus-visible { outline: 2px solid rgb(var(--w-focus)); outline-offset: 2px; }
-.startup-canvas-devbar-cta svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-
 /* ---- Short laptop viewports: tighten the rhythm so it fits without scrolling ---- */
 @media (min-width: 1024px) and (max-height: 911px) {
   .app .startup-canvas-chooser .startup-canvas-topbar { padding-top: 10px; padding-bottom: 10px; }
@@ -329,7 +313,6 @@
   .startup-canvas-filters { margin-top: 14px; margin-bottom: 14px; }
   .app .startup-canvas-chooser .startup-canvas-option > .startup-canvas-option-art { height: 88px; padding: 20px 20px 4px; margin-bottom: 8px; }
   .app .startup-canvas-chooser .startup-canvas-option { padding-bottom: 10px; }
-  .startup-canvas-devbar { padding-top: 10px; padding-bottom: 12px; }
 }
 
 @media (min-width: 1024px) and (max-height: 800px) {
@@ -348,7 +331,6 @@
   .app .startup-canvas-chooser .startup-canvas-body { order: 1; flex: none; overflow: visible; padding: 22px 24px 8px; }
   .startup-canvas-rail { order: 2; flex: none; border-right: 0; border-top: 1px solid var(--w-line); }
   .startup-canvas-rail-scroll { overflow: visible; padding: 18px 24px 8px; }
-  .startup-canvas-devbar { padding: 12px 24px 18px; }
   .app .startup-canvas-chooser .startup-canvas-topbar { padding: 12px 24px; }
   .app .startup-canvas-chooser :is(.startup-canvas-options-canvases, .startup-canvas-options-files) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -362,7 +344,6 @@
 @media (max-width: 560px) {
   .app .startup-canvas-chooser .startup-canvas-body { padding: 18px 16px 8px; }
   .startup-canvas-rail-scroll { padding: 16px 16px 8px; }
-  .startup-canvas-devbar { padding: 12px 16px 16px; }
   .app .startup-canvas-chooser .startup-canvas-topbar { padding: 12px 16px; }
   .app .startup-canvas-chooser :is(.startup-canvas-options-canvases, .startup-canvas-options-files) { grid-template-columns: minmax(0, 1fr); }
   .startup-canvas-file { flex-basis: 140px; }
@@ -373,7 +354,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .startup-canvas-search, .startup-canvas-filter, .app .startup-canvas-chooser .startup-canvas-option,
-  .app .startup-canvas-chooser .startup-canvas-option > .startup-canvas-option-art, .startup-canvas-devbar-cta { transition: none; }
+  .app .startup-canvas-chooser .startup-canvas-option > .startup-canvas-option-art { transition: none; }
 }
 
 /* ---- Top bar: account / sign-in (right of the search pill) ---- */
@@ -412,6 +393,7 @@
 /* ---- Open an existing file: two square icon buttons at the top right of the canvas pane ---- */
 .startup-canvas-open-actions { display: flex; flex: none; align-items: center; gap: 10px; }
 .app .startup-canvas-chooser .startup-canvas-open-btn.startup-canvas-option-wide {
+  flex-wrap: nowrap;
   /* Reset the canvas-card grid (areas/columns) these buttons inherit, so the icon centers in the square. */
   display: flex; align-items: center; justify-content: center; box-sizing: border-box;
   grid-template-columns: none; grid-template-areas: none; gap: 0;

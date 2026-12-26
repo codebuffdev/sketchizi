@@ -22,7 +22,7 @@ async function state(page) {
 
 async function openCanvas(page) {
   await page.goto("/");
-  const chooser = page.locator(".startup-canvas-option").first();
+  const chooser = page.locator(".startup-canvas-options .startup-canvas-option").first();
   if (await chooser.isVisible({ timeout: 4000 }).catch(() => false)) await chooser.click();
   await expect(page.locator(".excalidraw").first()).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(500);
@@ -84,7 +84,7 @@ test("text and shapes survive a reload", async ({ page }) => {
   const before = (await state(page)).elements.map((e) => e.id).sort();
   await page.waitForTimeout(1500);
   await page.reload();
-  await page.locator(".startup-canvas-option").first().click({ timeout: 3000 }).catch(() => {});
+  await page.locator(".startup-canvas-options .startup-canvas-option").first().click({ timeout: 3000 }).catch(() => {});
   await expect(page.locator(".excalidraw").first()).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(1000);
   const after = await state(page);

@@ -2614,7 +2614,7 @@ function App() {
               </div>
             </div>
             <div className="startup-canvas-layout">
-              <aside className="startup-canvas-rail" aria-label="Continue and open files">
+              <aside className="startup-canvas-rail" aria-label="Continue">
                 <div className="startup-canvas-rail-scroll">
                   <h3 className="startup-canvas-rail-title">Continue{closedTabs.length > 0 && <span className="startup-canvas-rail-count">{closedTabs.length}</span>}</h3>
                   {closedTabs.length > 0 ? (
@@ -2633,18 +2633,6 @@ function App() {
                     <p className="startup-canvas-rail-empty">Canvases you close show up here, so you can pick up where you left off.</p>
                   )}
                 </div>
-                <footer className="startup-canvas-devbar" aria-label="Developer mode">
-                  <div className="startup-canvas-devbar-status">
-                    <span className={`startup-canvas-dev-dot is-${welcomeDev.dot}`} aria-hidden="true" />
-                    <span>Storage: <strong>{welcomeDev.storage}</strong></span>
-                  </div>
-                  <span className="startup-canvas-devbar-tagline">{welcomeDev.tagline}</span>
-                  <button type="button" className="startup-canvas-devbar-cta" onClick={() => setByodbModalOpen(true)}>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 6l-3 12" /></svg>
-                    <span>{welcomeDev.cta}</span>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
-                  </button>
-                </footer>
               </aside>
               <div className="startup-canvas-body">
                 <div className="startup-canvas-heading">
@@ -2652,7 +2640,10 @@ function App() {
                     <h2 id="startup-canvas-title">What would you like to create today?</h2>
                     <p className="startup-canvas-lede">Start on a blank canvas, or turn a file into a diagram</p>
                   </div>
-                  <div className="startup-canvas-open-actions" role="group" aria-label="Open an existing file">
+                  <div className="startup-canvas-open-actions" role="group" aria-label="Files and storage">
+                    <button type="button" className={`startup-canvas-open-btn startup-canvas-option startup-canvas-option-wide${welcomeDev.connected ? " is-dev-storage" : ""}`} onClick={() => setByodbModalOpen(true)} aria-label={welcomeDev.cta} title={`${welcomeDev.cta}: files are kept in ${welcomeDev.storage}`}>
+                      <span className="startup-canvas-option-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8.5 7.5-4.5 4.5 4.5 4.5M15.5 7.5l4.5 4.5-4.5 4.5" /></svg></span>
+                    </button>
                     <button type="button" className="startup-canvas-open-btn startup-canvas-option startup-canvas-option-wide" onClick={openLocalFileFromStartup} aria-label="Open Local File" title="Open Local File: from this device">
                       <span className="startup-canvas-option-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h4l2 2.5h6a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z"/></svg></span>
                     </button>

@@ -1,4 +1,4 @@
-// Pure view-model for the docked Developer status bar on the "Start with" welcome screen (no React, node-testable).
+// Pure view-model for the Dev Mode button and badge on the "Start with" welcome screen (no React, node-testable).
 import { STORAGE_MODES } from "../../services/storage/storageTargets.js";
 
 /** ":8090" for http://localhost:8090, or "" when the endpoint has no explicit port (hosted / external URI). */
@@ -16,7 +16,7 @@ export function endpointPortLabel(url) {
 
 /**
  * @param {{ mode?: string, url?: string }} input  active storage mode + saved Custom Postgres sidecar URL
- * @returns dot tone, storage readout, CTA label and the header badge text (null unless Developer Mode is active)
+ * @returns storage readout, button label and the header badge text (null unless Developer Mode is active)
  */
 export function deriveWelcomeDevFooter({ mode = STORAGE_MODES.LOCAL, url = "" } = {}) {
   const connected = mode === STORAGE_MODES.CUSTOM;
@@ -26,9 +26,7 @@ export function deriveWelcomeDevFooter({ mode = STORAGE_MODES.LOCAL, url = "" } 
     : mode === STORAGE_MODES.CLOUD ? "Saved Files" : "Local Browser Storage";
   return {
     connected,
-    dot: connected ? "on" : "off",
     storage,
-    tagline: "Go limitless with BYODB",
     cta: connected ? "Manage Dev Mode" : "Configure Dev Mode",
     badge: connected ? (port ? `Postgres ${port} Active` : "Postgres Active") : null,
     // The "open an existing remote file" card follows the active storage: dev storage while Developer Mode is connected.

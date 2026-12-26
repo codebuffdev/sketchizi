@@ -90,9 +90,9 @@ test("nothing offers Pages any more", async ({ page }) => {
   await page.goto("/?editor=1");
   await expect(page.locator(".sketchizi-tool-sidebar")).toBeVisible({ timeout: 20_000 });
   await page.locator(".canvas-tab-item.is-active").getByRole("button", { name: /close/i }).click(); // the last tab: the welcome page
-  await expect(page.locator(".startup-canvas-option").first()).toBeVisible();
+  await expect(page.locator(".startup-canvas-option", { hasText: "Infinity" })).toBeVisible();
   await expect(page.locator(".startup-canvas-option", { hasText: "Pages" })).toHaveCount(0);
-  await page.locator(".startup-canvas-option").first().click();
+  await page.locator(".startup-canvas-option", { hasText: "Infinity" }).click();
   await page.getByRole("button", { name: "Create new tab" }).click();
   await expect(page.locator(".canvas-tabs-create-option").first()).toBeVisible();
   await expect(page.locator(".canvas-tabs-create-option strong", { hasText: /^Pages/ })).toHaveCount(0);
