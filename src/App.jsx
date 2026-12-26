@@ -109,6 +109,9 @@ import LinkPicker from "./components/app/LinkPicker";
 import { buildLinkAddress, parseLinkAddress, toMarkdownLink } from "./features/links/linkAddress.js";
 import { ensureAnchor, readAnchors } from "./features/links/anchors.js";
 import { backlinksFor, buildLinkIndex, describeAddress, resolveStatus } from "./features/links/linkIndex.js";
+import PageDrawing from "./features/page-drawing/PageDrawing.jsx";
+import { elementsOnSpot, spotAddress } from "./features/page-drawing/drawingSpots.js";
+import { sceneOfTab } from "./features/workspace/tabScene.js";
 import SplitPane from "./features/links/SplitPane.jsx";
 import { getActiveSelectedElementIds } from "./features/canvas/selectedElementIds.js";
 import { flashElement, getMarkdownEditor, notifyLinkHost, setLinkHost, setPendingReveal } from "./features/links/linkBridge.js";
@@ -1575,7 +1578,11 @@ function App() {
   const activeMarkdownTab = !isTodoTabActive && canvasTabsReady
     ? canvasTabs.find((tab) => tab.id === activeCanvasId && getWorkspaceTabMode(tab) === "markdown") || null
     : null;
-  const isMarkdownTabActive = Boolean(activeMarkdownTab);
+  // A drawing inside a page opens the canvas that is behind the page; the page waits underneath, hidden.
+  const [pageDrawing, setPageDrawing] = useState(null); // { tabId, spot, fresh }
+  const isDrawingInPage = Boolean(pageDrawing) && pageDrawing.tabId === activeMarkdownTab?.id;
+  useEffect(() => { if (pageDrawing && !isDrawingInPage) setPageDrawing(null); }, [pageDrawing, isDrawingInPage]);
+  const isMarkdownTabActive = Boolean(activeMarkdownTab) && !isDrawingInPage;
   // A Network tab likewise.
   const activeNetworkTab = !isTodoTabActive && canvasTabsReady
     ? canvasTabs.find((tab) => tab.id === activeCanvasId && getWorkspaceTabMode(tab) === "network") || null
@@ -1855,8 +1862,28 @@ function App() {
       return id;
     } catch { showToast("Could not open this diagram as a canvas", "error"); return null; }
   }, [openSceneAsNewCanvas, showToast]);
-  linkHostRef.current = { openSvgAsCanvas, tabs: canvasTabs, open: openSketchiziLink, closed: closedTabs, reopenClosed: reopenClosedTab };
+  const finishPageDrawing = (remove = false) => {
+    if (!pageDrawing) return;
+    textEditCoalescerRef.current.flush();
+    transformCoalescerRef.current.flush();
+    const { tabId, spot, fresh } = pageDrawing, api = apiRef.current, address = spotAddress(spot);
+    if (api && tabId === activeCanvasIdRef.current) {
+      persistActiveCanvasSnapshot(api.getSceneElementsIncludingDeleted(), api.getAppState());
+      setCanvasTabs(canvasTabsRef.current); // the page redraws its pictures from the tabs
+    }
+    setPageDrawing(null);
+    if (remove || (fresh && !elementsOnSpot(api?.getSceneElements(), spot).length)) getMarkdownEditor()?.removeDrawing(address);
+    else window.setTimeout(() => getMarkdownEditor()?.focusDrawing(address), 0);
+  };
+  linkHostRef.current = {
+    drawings: activeMarkdownTab && {
+      canEdit: collaborationCanEdit,
+      scene: () => sceneOfTab(canvasTabsRef.current.find((tab) => tab.id === activeMarkdownTab.id), activeMarkdownTab.id === activeCanvasIdRef.current ? apiRef.current : null),
+      open: (spot, { fresh = false } = {}) => setPageDrawing({ tabId: activeMarkdownTab.id, spot, fresh }),
+    },
+    openSvgAsCanvas, tabs: canvasTabs, open: openSketchiziLink, closed: closedTabs, reopenClosed: reopenClosedTab };
   useEffect(() => setLinkHost({
+    get drawings() { return linkHostRef.current.drawings; }, // the drawings of the open page
     getTabs: () => linkHostRef.current.tabs,
     // Archived copy of a closed tab, so an embed can still draw it (and offer Restore) after the tab is gone.
     openSvgAsCanvas: (picture, options) => linkHostRef.current.openSvgAsCanvas(picture, options),
@@ -2152,7 +2179,7 @@ function App() {
   const noOpenCanvas = canvasTabsReady && canvasTabs.length === 0;
 
   return (
-    <div className={`${isDarkTheme ? "app theme-dark" : "app theme-light"} ${legacyPanelClasses.join(" ")} ${nativeMenuOpen ? "native-menu-open" : ""} ${aiAskOpen ? "ai-ask-open" : ""} ${isZenMode ? "is-zen-mode" : ""} ${startupChooserOpen ? "startup-chooser-active" : ""} ${isThinkingTabActive ? "is-thinking-active" : ""} ${isMarkdownTabActive ? "is-markdown-active" : ""} ${isNetworkTabActive ? "is-network-active" : ""} ${isMarkdownTabActive && splitOpen ? "is-md-split" : ""} canvas-first-header sk-compact-hud`} data-theme={isDarkTheme ? "dark" : "light"} data-welcome-open={isWelcomeOrDashboardOpen ? "true" : "false"} data-open-panel={activeLeftPanel === "iconLibrary" ? "icon-library" : activeRightPanel === "properties" ? "properties" : activeTransientPanel || "none"} data-left-panel={activeLeftPanel || "none"} data-right-panel={activeRightPanel || "none"}>
+    <div className={`${isDarkTheme ? "app theme-dark" : "app theme-light"} ${legacyPanelClasses.join(" ")} ${nativeMenuOpen ? "native-menu-open" : ""} ${aiAskOpen ? "ai-ask-open" : ""} ${isZenMode ? "is-zen-mode" : ""} ${startupChooserOpen ? "startup-chooser-active" : ""} ${isThinkingTabActive ? "is-thinking-active" : ""} ${isMarkdownTabActive ? "is-markdown-active" : ""} ${isDrawingInPage ? "is-drawing-in-page" : ""} ${isNetworkTabActive ? "is-network-active" : ""} ${isMarkdownTabActive && splitOpen ? "is-md-split" : ""} canvas-first-header sk-compact-hud`} data-theme={isDarkTheme ? "dark" : "light"} data-welcome-open={isWelcomeOrDashboardOpen ? "true" : "false"} data-open-panel={activeLeftPanel === "iconLibrary" ? "icon-library" : activeRightPanel === "properties" ? "properties" : activeTransientPanel || "none"} data-left-panel={activeLeftPanel || "none"} data-right-panel={activeRightPanel || "none"}>
       {cloudSessionRef.current.active && !cloudDetached && <div className={`cloud-editor-save-status cloud-editor-save-status-${cloudSaveState.state}`} hidden={cloudSaveState.state === "conflict" && cloudConflictDismissed} role={["error", "conflict"].includes(cloudSaveState.state) ? "alert" : "status"}>
         <span className="cloud-editor-save-status-text">{(() => { const target = activeStorageMode === "custom_postgres" ? "Postgres" : "Saved Files"; return cloudSaveState.state === "loading" ? `Loading from ${target}…` : cloudSaveState.state === "pending" || cloudSaveState.state === "saving" ? `Saving to ${target}…` : cloudSaveState.state === "saved" ? `Saved to ${target}` : cloudSaveState.state === "error" && cloudSaveState.retryable ? `Can't reach ${target} — your edits are kept in this browser. ${cloudSaveState.error}` : ["error", "conflict"].includes(cloudSaveState.state) ? cloudSaveState.error : ""; })()}</span>
         <span className="cloud-editor-save-status-actions">
@@ -2410,7 +2437,7 @@ function App() {
             />
           )}
           <Suspense fallback={<div className={`mdt-root ${isDarkTheme ? "is-dark" : "is-light"}`} aria-busy="true" />}>
-          {isMarkdownTabActive && !designStudioOpen && (
+          {activeMarkdownTab && !designStudioOpen && (
             <MarkdownTab
               key={activeMarkdownTab.id}
               tabId={activeMarkdownTab.id}
@@ -2418,7 +2445,8 @@ function App() {
               backlinks={markdownBacklinks}
               linkStatus={linkStatusFor}
               doc={activeMarkdownTab.markdownDoc}
-              active={!startupChooserOpen}
+              active={!startupChooserOpen && !isDrawingInPage}
+              behind={isDrawingInPage}
               isDarkTheme={isDarkTheme}
               storageMode={activeStorageMode}
               onChange={(doc) => updateMarkdownDoc(activeMarkdownTab.id, doc)}
@@ -2433,6 +2461,7 @@ function App() {
             />
           )}
           </Suspense>
+          {isDrawingInPage && <PageDrawing key={spotAddress(pageDrawing.spot)} apiRef={apiRef} spot={pageDrawing.spot} onDone={() => finishPageDrawing()} onDelete={() => finishPageDrawing(true)} />}
           {notionOpenDialog && (
             <NotionOpenDialog isDarkTheme={isDarkTheme} onClose={() => setNotionOpenDialog(false)} onOpened={openNotionPageInTab} />
           )}
@@ -2748,8 +2777,8 @@ function App() {
           showMarkdownZenTools={isMarkdownTabActive}
           aiOpen={aiAskOpen}
           onToggleAi={toggleAiAsk}
-          onOpenTodo={isThinkingTabActive || isMarkdownTabActive || isNetworkTabActive ? null : openTodoTab}
-          mapProps={isThinkingTabActive || isMarkdownTabActive || isNetworkTabActive ? null : {
+          onOpenTodo={isThinkingTabActive || activeMarkdownTab || isNetworkTabActive ? null : openTodoTab}
+          mapProps={isThinkingTabActive || activeMarkdownTab || isNetworkTabActive ? null : {
             apiRef,
             pinned: minimapOpen,
             onTogglePinned: toggleMapPinned,

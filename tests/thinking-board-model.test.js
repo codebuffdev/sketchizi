@@ -366,8 +366,8 @@ test("the Focus (Zen) pill is available on Thinking Board tabs, without the Map 
   assert.match(app, /!isWelcomeOrDashboardOpen && !isTodoTabActive && \(\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?<ZenHud/);
   assert.doesNotMatch(app, /!isTodoTabActive && !isThinkingTabActive && \(\s*<ZenHud/);
   // the board has no Excalidraw viewport, so no Map or Todo pill there
-  assert.match(app, /onOpenTodo=\{isThinkingTabActive(?: \|\| isMarkdownTabActive)?(?: \|\| isNetworkTabActive)? \? null : openTodoTab\}/);
-  assert.match(app, /mapProps=\{isThinkingTabActive(?: \|\| isMarkdownTabActive)?(?: \|\| isNetworkTabActive)? \? null : \{/);
+  assert.match(app, /onOpenTodo=\{isThinkingTabActive(?: \|\| activeMarkdownTab)?(?: \|\| isNetworkTabActive)? \? null : openTodoTab\}/);
+  assert.match(app, /mapProps=\{isThinkingTabActive(?: \|\| activeMarkdownTab)?(?: \|\| isNetworkTabActive)? \? null : \{/);
   // and the board's status cluster stays clear of the fixed Focus pill
   const css = read("src/features/thinking/thinking.css");
   assert.match(css, /\.app\.is-thinking-active \.tb-status \{ right: calc\(var\(--tb-right\) \+ 48px\); \}/);

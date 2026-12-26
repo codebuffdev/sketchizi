@@ -1,0 +1,82 @@
+import { useEffect, useRef } from "react";
+import { CaptureUpdateAction } from "@excalidraw/excalidraw";
+import { showElements } from "../canvas/showElements.js";
+import { EXPORT_EVENT } from "../navigation/exportStudioShortcut.js";
+import { NOTION_PUBLISH_EVENT } from "../notion/NotionTabButton.jsx";
+import { elementsOnSpot, spotCenter } from "./drawingSpots.js";
+import "./page-drawing.css";
+
+const isTyping = (target) => target instanceof Element && Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
+const OPEN_POPOVER = "[role='dialog'], [role='menu'], .sk-opt-panel, .sketchizi-tool-sidebar-child-rail, .context-menu, .excalidraw .popover";
+const popoverOpen = () => [...document.querySelectorAll(OPEN_POPOVER)].some((popover) => popover.checkVisibility?.({ visibilityProperty: true }) ?? popover.getClientRects().length > 0); // closed ones stay in the document
+const NOTHING_SELECTED = { selectedElementIds: {}, selectedGroupIds: {}, selectedLinearElement: null, editingGroupId: null };
+
+/** While a drawing of a page is open: the bar to leave it, and what keeps the page's other drawings out of the way. */
+export default function PageDrawing({ apiRef, spot, onDone, onDelete }) {
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
+  useEffect(() => {
+    const api = apiRef.current;
+    if (!api) return undefined;
+    const own = () => elementsOnSpot(api.getSceneElements(), spot);
+    const quietly = (appState) => api.updateScene({ appState, captureUpdate: CaptureUpdateAction.NEVER });
+    api.history?.clear?.(); // undo must not reach into another drawing
+    quietly(NOTHING_SELECTED);
+    const drawn = own();
+    if (drawn.length) { showElements(api, drawn, { animate: false }); api.setActiveTool({ type: "selection" }); }
+    else {
+      const { width, height } = api.getAppState(), center = spotCenter(spot);
+      quietly({ zoom: { value: 1 }, scrollX: width / 2 - center.x, scrollY: height / 2 - center.y });
+      api.setActiveTool({ type: "freedraw" });
+    }
+    document.querySelector(".excalidraw-container, .excalidraw")?.focus?.({ preventScroll: true });
+
+    // "Select all" takes in every drawing of the page: Delete would then empty the others, unseen.
+    const stop = api.onChange((elements, appState) => {
+      const selected = Object.keys(appState.selectedElementIds || {}).filter((id) => appState.selectedElementIds[id]);
+      if (!selected.length) return;
+      const mine = elementsOnSpot(elements, spot), ids = new Set(mine.map((element) => element.id)), all = new Set(elements.map((element) => element.id));
+      if (!selected.some((id) => all.has(id) && !ids.has(id))) return;
+      const groups = new Set(mine.flatMap((element) => element.groupIds || []));
+      quietly({
+        selectedElementIds: Object.fromEntries(selected.filter((id) => ids.has(id)).map((id) => [id, true])),
+        selectedGroupIds: Object.fromEntries(Object.entries(appState.selectedGroupIds || {}).filter(([id]) => groups.has(id))),
+      });
+    });
+
+    const onKey = (event) => {
+      if (event.defaultPrevented || isTyping(event.target) || popoverOpen()) return;
+      const consume = () => { event.preventDefault(); event.stopImmediatePropagation(); };
+      const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
+      if (plain && ((!event.shiftKey && event.code === "KeyF") || (event.shiftKey && event.code === "Digit1"))) { consume(); showElements(api, own()); return; }
+      if (plain && !event.shiftKey && event.code === "KeyM") { consume(); return; } // the map would show every drawing
+      if (event.key !== "Escape") return;
+      // Escape first does what it does on any canvas: drop the tool, the selection, a line being drawn.
+      const state = api.getAppState();
+      const idle = state.activeTool?.type === "selection" && !Object.values(state.selectedElementIds || {}).some(Boolean)
+        && !state.newElement && !state.multiElement && !state.editingTextElement && !state.editingGroupId && !state.selectedLinearElement?.isEditing && !state.openDialog;
+      if (idle) { consume(); doneRef.current(); }
+    };
+    const leave = () => doneRef.current(); // exporting is about the page, so back to it first
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener(EXPORT_EVENT, leave);
+    window.addEventListener(NOTION_PUBLISH_EVENT, leave);
+    return () => {
+      stop?.();
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener(EXPORT_EVENT, leave);
+      window.removeEventListener(NOTION_PUBLISH_EVENT, leave);
+      if (apiRef.current !== api) return;
+      quietly(NOTHING_SELECTED);
+      api.setActiveTool({ type: "selection" });
+      api.history?.clear?.(); // Ctrl+Z on the page is about its text
+    };
+  }, [apiRef, spot]);
+
+  return (
+    <div className="page-drawing-bar" role="toolbar" aria-label="Drawing in this page">
+      <button type="button" className="page-drawing-delete" onClick={onDelete}>Delete</button>
+      <button type="button" className="page-drawing-done" onClick={onDone} title="Back to the page (Esc)">Done</button>
+    </div>
+  );
+}

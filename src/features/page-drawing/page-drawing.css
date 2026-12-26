@@ -1,0 +1,24 @@
+/* A drawing in a Markdown page, and the bar shown while it is open. */
+.mdb-drawing { margin: 10px 0; border-radius: 10px; }
+.mdb-drawing-body { position: relative; display: flex; justify-content: center; min-height: 48px; border-radius: 10px; cursor: default; }
+.mdb-drawing-picture { max-width: 100%; }
+.mdb-drawing:is(:hover, :focus, :focus-within) .mdb-drawing-body { box-shadow: 0 0 0 1px var(--mdt-border-strong); }
+.app .mdt-root .mdb-drawing:is(:focus, :focus-visible) { outline: none !important; box-shadow: none !important; } /* its picture has the frame */
+.mdb-drawing:focus-visible .mdb-drawing-body { box-shadow: 0 0 0 2px var(--mdt-accent); }
+.mdb-drawing-empty { align-self: center; padding: 14px; color: var(--mdt-text-2); font: 13px/1.4 var(--mdt-sans); }
+.mdb-drawing-edit { position: absolute; top: 8px; right: 8px; padding: 4px 12px; border: 1px solid var(--mdt-border-strong); border-radius: 8px; background: var(--mdt-paper); font: 600 12px/1.5 var(--mdt-sans) !important; opacity: 0; }
+.mdb-drawing:is(:hover, :focus, :focus-within) .mdb-drawing-edit, .mdb-drawing-body:has(.mdb-drawing-empty) .mdb-drawing-edit { opacity: 1; }
+@media (hover: none) { .mdb-drawing-edit { opacity: 1; } }
+.mdb-drawing:is(:hover, :focus, :focus-within) .mdb-drawing-caption { opacity: 1; }
+.app .mdt-root .mdb-drawing-caption:is(:focus, :focus-visible) { outline: none !important; box-shadow: none !important; }
+@media print { .mdb-drawing-edit, .mdb-drawing-caption:placeholder-shown { display: none; } }
+
+/* The page stays as it was behind its drawing: same scroll position, same undo history. */
+.mdt-root.is-behind, .mdt-root.is-behind * { visibility: hidden !important; pointer-events: none !important; }
+.page-drawing-bar { position: absolute; top: 64px; left: 50%; z-index: 30; display: flex; gap: 6px; transform: translateX(-50%); }
+.page-drawing-bar button { height: 32px; padding: 0 14px; border: 1px solid rgb(15 23 42 / 16%); border-radius: 9px; background: #fff; color: #1f2430; font: 600 13px/1 system-ui, sans-serif; cursor: pointer; }
+.page-drawing-bar .page-drawing-done { border-color: #2b3242; background: #2b3242; color: #fff; }
+.app.theme-dark .page-drawing-bar button { border-color: rgb(255 255 255 / 18%); background: #181b24; color: #e4e8ef; }
+.app.theme-dark .page-drawing-bar .page-drawing-done { border-color: #c7cedb; background: #c7cedb; color: #0f1115; }
+/* These measure or lead to everything on the canvas, so also to the page's other drawings. */
+.app.is-drawing-in-page :is(.sketchizi-canvas-scrollbar, .scroll-back-to-content) { display: none !important; }

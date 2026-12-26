@@ -12,7 +12,7 @@ test("workspace tabs and community pages load on demand behind a Suspense bounda
     assert.doesNotMatch(app, new RegExp(`import ${name} from`), name);
   }
   assert.match(app, /<Suspense fallback=\{<div className=\{`tb-root [^\n]*\n\s*\{isThinkingTabActive/);
-  assert.match(app, /<Suspense fallback=\{<div className=\{`mdt-root [^\n]*\n\s*\{isMarkdownTabActive/);
+  assert.match(app, /<Suspense fallback=\{<div className=\{`mdt-root [^\n]*\n\s*\{activeMarkdownTab/);
   assert.match(app, /<Suspense fallback=\{<div className=\{`tm-root [^\n]*\n\s*<TaskManager/);
   assert.match(read("../src/main.jsx"), /const CommunityApp = React\.lazy\(/);
 });

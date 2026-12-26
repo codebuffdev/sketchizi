@@ -6,6 +6,8 @@ import { exportSceneToSvg } from "../export/sceneExport.js";
 import { parseLinkAddress } from "./linkAddress.js";
 import { STATIC_ADDRESS, parseEmbedCode, parseEmbedTheme } from "./embedPayload.js";
 import { loadEmbedSnapshot } from "./diagramEmbedCache.js";
+import { parseSpot } from "../page-drawing/drawingSpots.js";
+import { drawingSvg } from "../page-drawing/drawingPicture.js";
 import { svgForViewing, svgSize } from "./embedToCanvas.js";
 
 const PADDING = 12;
@@ -28,6 +30,13 @@ export async function renderTabSvg(tab, partId = null, theme = "") {
 /** `{ svg, name } | null` for one embed fence body. Never throws. */
 export async function pictureForEmbed(code, host) {
   const { address, snapshot } = parseEmbedCode(code);
+  const spot = parseSpot(address);
+  if (spot) { // a drawing of the page itself
+    try {
+      const svg = await drawingSvg(host?.drawings?.scene() || {}, spot, { background: true });
+      return svg ? { svg: svg.outerHTML, name: "Drawing" } : null;
+    } catch { return null; }
+  }
   if (address === STATIC_ADDRESS) return snapshot ? { svg: snapshot.svg, name: snapshot.name } : null;
   const parsed = parseLinkAddress(address);
   const partId = parsed?.part?.kind === "el" ? parsed.part.id : null;

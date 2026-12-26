@@ -117,4 +117,4 @@
   pointer-events: none !important;
 }
 /* These workspaces have their own undo, or nothing to undo on the canvas behind them. */
-.app:is(:has(.mdt-root), :has(.tb-root), .is-todo-active) .excalidraw .App-bottom-bar { display: none !important; }
+.app:is(:has(.mdt-root:not(.is-behind)), :has(.tb-root), .is-todo-active) .excalidraw .App-bottom-bar { display: none !important; }

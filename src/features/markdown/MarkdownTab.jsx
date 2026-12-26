@@ -44,6 +44,9 @@ import { resolveDiagramPictures, svgToPngDataUri } from "../links/diagramPicture
 import { STATIC_ADDRESS, buildEmbedCode, parseEmbedCaption, parseEmbedCode, parseEmbedFrom, parseEmbedTheme, withEmbedCaption, withEmbedFrom, withEmbedTheme } from "../links/embedPayload.js";
 import { ensureAnchor, listLinkTargets } from "../links/anchors.js";
 import { flashElement, getLinkHost, registerMarkdownEditor, scrollWithin, takePendingReveal } from "../links/linkBridge.js";
+import DrawingBlock, { isDrawingCode } from "../page-drawing/DrawingBlock.jsx";
+import { drawingsAsImages, freeSpot, spotAddress } from "../page-drawing/drawingSpots.js";
+import { inertAttr } from "../../utils/inertAttribute.js";
 import "./markdown-tab.css";
 
 const SAVE_DEBOUNCE_MS = 400;
@@ -59,6 +62,7 @@ const ICONS = {
   strike: <><path d="M5 12h14" /><path d="M16.5 7.5C16 6 14.3 5 12 5c-2.6 0-4 1.2-4 3 0 1.4 1 2.2 3 2.8M8 16.5C8.6 18 10.2 19 12.3 19c2.5 0 4-1.2 4-3 0-.5-.1-.9-.3-1.2" /></>,
   code: <path d="m9 7-5 5 5 5M15 7l5 5-5 5" />,
   link: <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1" />,
+  draw: <><path d="m14.5 5.5 4 4L8 20H4v-4z" /><path d="m12.5 7.5 4 4" /></>,
   table: <><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><path d="M3.5 10h17M3.5 15h17M9.5 4.5v15" /></>,
   hr: <path d="M4 12h16" />,
   source: <path d="m8 8-4 4 4 4M16 8l4 4-4 4" />,
@@ -182,6 +186,7 @@ const SLASH_ITEMS = [
   ...BLOCK_TYPES,
   ...CALLOUT_SLASH,
   { id: "code", label: "Code block", hint: "```", spec: { type: "code", lang: "" }, words: "code snippet pre" },
+  { id: "draw", label: "Drawing", hint: "Draw on the page", spec: null, words: "draw drawing sketch pen canvas handwriting" },
   { id: "canvas-diagram", label: "Canvas diagram", hint: "Live view of a canvas tab", spec: { type: "code", lang: DIAGRAM_LANG, code: "" }, words: "diagram canvas embed live sketch drawing" },
   { id: "mermaid", label: "Diagram", hint: "Mermaid", spec: { type: "code", lang: "mermaid", code: "graph TD\n  A[Start] --> B[Next]" }, words: "diagram mermaid flowchart chart" },
   { id: "table", label: "Table", hint: "Rows & columns", spec: { type: "table" }, words: "table grid" },
@@ -486,7 +491,8 @@ const BlockView = memo(function BlockView({ block, label, ops, registry, theme }
           onKeyDown={(e) => ops.hrKey(e, block)} onFocus={() => ops.focus(block.id)}
         ><Handle block={block} ops={ops} /><hr /></div>
       );
-    case "code": return block.lang === DIAGRAM_LANG ? <DiagramEmbedBlock block={block} ops={ops} /> : <CodeBlock block={block} ops={ops} registry={registry} theme={theme} />;
+    case "code": if (block.lang === DIAGRAM_LANG && isDrawingCode(block.code)) return <DrawingBlock block={block} ops={ops} theme={theme} handle={<Handle block={block} ops={ops} />} />;
+      return block.lang === DIAGRAM_LANG ? <DiagramEmbedBlock block={block} ops={ops} /> : <CodeBlock block={block} ops={ops} registry={registry} theme={theme} />;
     case "table": return <TableBlock block={block} ops={ops} registry={registry} />;
     case "image": return <ImageBlock block={block} ops={ops} registry={registry} />;
     default:
@@ -690,7 +696,7 @@ const isNativeField = (el) => el instanceof Element && (el.tagName === "INPUT" |
 /** Where focus should land when entering a block from above (start) or below (end). Tables are focused cell by cell. */
 const entryKey = (b, atEnd) => (b.type === "table" ? `${b.id}:${atEnd ? b.rows.length - 1 : -1}:0` : b.id);
 
-function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStatus = null, doc: docProp, active = true, isDarkTheme = true, storageMode = "local", onChange, isZen = false, onToggleZen = null, aiOpen = false, onToggleAi = null, externalUpdate = null, topBanner = null, onOpenNotionLink = null, onOpenExternalLink = null }) {
+function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStatus = null, doc: docProp, active = true, behind = false, isDarkTheme = true, storageMode = "local", onChange, isZen = false, onToggleZen = null, aiOpen = false, onToggleAi = null, externalUpdate = null, topBanner = null, onOpenNotionLink = null, onOpenExternalLink = null }) {
   // Embedded pictures are long data: URLs; the Source view shows short tokens for them (see markdownImages.js).
   const imgStore = useRef(new Map()).current;
   const [init] = useState(() => {
@@ -899,6 +905,21 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
     apply(insertAfter(blocksRef.current, id, [made, ...extra]), { focus: { key: focusKey, pos: "start" } });
   };
 
+  /** Adds an empty drawing at the caret (or in the empty paragraph `id`) and opens it at once. */
+  const startDrawing = (id = null) => {
+    const drawings = getLinkHost()?.drawings;
+    if (!drawings?.canEdit) { flash("Drawing is not available here"); return; }
+    const spot = freeSpot(drawings.scene().elements, blocksToMarkdown(blocksRef.current));
+    if (!spot) { flash("This page has too many drawings"); return; }
+    const spec = { type: "code", lang: DIAGRAM_LANG, code: spotAddress(spot) };
+    if (id) convertTo(id, spec, { md: "" }); else insertSpec(spec);
+    const last = blocksRef.current[blocksRef.current.length - 1];
+    if (last.type === "code") apply([...blocksRef.current, makeBlock("paragraph")], { record: null }); // room to go on writing below it
+    pendingFocus.current = null;
+    flushSave();
+    drawings.open(spot, { fresh: true });
+  };
+
   /** A button on the empty-page guide: the sample page, or one starting block. */
   const startFromGuide = (id) => {
     if (id === "starter") {
@@ -935,6 +956,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
       setImageDialog({ replaceId: null, error: "" });
       return;
     }
+    if (item.id === "draw") { activeIdRef.current = open.id; startDrawing(open.id); return; }
     if (item.id === "canvas-diagram") {
       // Clear the "/diagram" text, then ask which canvas tab (or frame) to show; picking turns this paragraph into the embed.
       const host = getLinkHost();
@@ -1842,6 +1864,10 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   /* ---- links: the app shell reads text, anchors blocks, inserts links and reveals targets through the bridge ---- */
   const linkCaptureRef = useRef(null);
   live.link = {
+    removeDrawing: (address) => {
+      const block = blocksRef.current.find((item) => item.type === "code" && isDrawingCode(item.code) && parseEmbedCode(item.code).address === address);
+      if (block) { ops.removeBlock(block); flushSave(); }
+    },
     getText: () => (modeRef.current === "source" ? docRef.current.text : blocksToMarkdown(blocksRef.current)),
     /** Remembers the caret / selection before the picker steals focus. True when a text caret was found. */
     capture: () => {
@@ -1899,6 +1925,8 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
     insertLink: (href, label) => live.link.insertLink(href, label),
     anchorLine: (line) => live.link.anchorLine(line),
     reveal: (part) => live.link.reveal(part),
+    removeDrawing: (address) => live.link.removeDrawing(address),
+    focusDrawing: (address) => rootRef.current?.querySelector(`[data-drawing="${address}"]`)?.focus({ preventScroll: true }),
   }), []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const part = takePendingReveal(tabId);
@@ -2033,12 +2061,20 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
     const s = t.spec;
     return s.type === activeBlock.type && (s.type !== "quote" || Boolean(s.callout) === Boolean(activeBlock.callout)) && (s.type !== "heading" || s.level === activeBlock.level)
       && (s.type !== "li" || (s.ordered === activeBlock.ordered && (s.checked === null) === (activeBlock.checked === null)));
-  })?.label ?? (activeBlock.type === "code" ? "Code" : activeBlock.type === "table" ? "Table" : activeBlock.type === "image" ? "Image" : "Text")) : "Text";
+  })?.label ?? (activeBlock.type === "code" ? (isDrawingCode(activeBlock.code) ? "Drawing" : "Code") : activeBlock.type === "table" ? "Table" : activeBlock.type === "image" ? "Image" : "Text")) : "Text";
   const copyText = (what, text) => navigator.clipboard?.writeText(text).then(() => flash(`${what} copied`)).catch(() => flash("Copy failed"));
   const fullText = () => (modeRef.current === "source" ? expandDataImages(sourceText, imgStore) : blocksToMarkdown(blocksRef.current));
   // Notion turns pasted Markdown into real blocks, so "export" is one click here and one Ctrl/Cmd+V there.
   const embedPictures = async (text) => resolveDiagramPictures(collectDiagramCodes(parseMarkdownBlocks(text)), getLinkHost());
-  const downloadMarkdown = () => downloadText(markdownFileName(docRef.current.title), fullText(), "text/markdown");
+  // Outside this page a drawing is only a picture, which any Markdown reader shows.
+  const downloadMarkdown = async () => {
+    const text = fullText();
+    const codes = collectDiagramCodes(parseMarkdownBlocks(text)).filter(isDrawingCode);
+    const pictures = await resolveDiagramPictures(codes, getLinkHost()), images = new Map();
+    for (const [code, picture] of pictures) images.set(parseEmbedCode(code).address, picture ? await svgToPngDataUri(picture.svg) : "");
+    const title = markdownFileName(docRef.current.title);
+    downloadText(title, codes.length ? drawingsAsImages(text, images) : text, "text/markdown");
+  };
   const exportHtml = async () => {
     const text = fullText();
     const pictures = await embedPictures(text);
@@ -2116,7 +2152,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const keepSelection = (e) => e.preventDefault();
 
   return (
-    <div ref={mdtRootRef} className={`mdt-root ${isDarkTheme ? "is-dark" : "is-light"}${showMinimap && mode === "edit" ? " has-minimap" : ""}`} data-typing-font={typingFont || undefined} style={fontSize === MD_FONT_DEFAULT ? undefined : { "--mdt-fs": `${fontSize}px` }} data-testid="markdown-tab" aria-label="Markdown page">
+    <div ref={mdtRootRef} inert={inertAttr(behind)} className={`mdt-root ${isDarkTheme ? "is-dark" : "is-light"}${showMinimap && mode === "edit" ? " has-minimap" : ""}${behind ? " is-behind" : ""}`} data-typing-font={typingFont || undefined} style={fontSize === MD_FONT_DEFAULT ? undefined : { "--mdt-fs": `${fontSize}px` }} data-testid="markdown-tab" aria-label="Markdown page">
       {topBanner}
       <div className="mdt-body">
         {showOutline && (
@@ -2444,6 +2480,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
                   </div>
                 </div>
                 <div className="mdt-cluster" role="group" aria-label="Insert">
+                  <button type="button" className="mdt-btn" title="Draw" aria-label="Draw" onMouseDown={keepSelection} onClick={() => startDrawing()}><Icon>{ICONS.draw}</Icon></button>
                   <button type="button" className="mdt-btn" title="Insert image" aria-label="Insert image" onMouseDown={keepSelection} onClick={() => setImageDialog({ replaceId: null, error: "" })}><Icon>{ICONS.image}</Icon></button>
                   <button type="button" className="mdt-btn" title="Insert table" aria-label="Insert table" onMouseDown={keepSelection} onClick={() => insertSpec({ type: "table" })}><Icon>{ICONS.table}</Icon></button>
                   <button type="button" className="mdt-btn" title="Insert code block" aria-label="Insert code block" onMouseDown={keepSelection} onClick={() => insertSpec({ type: "code", lang: "" })}><Icon>{ICONS.codeBlock}</Icon></button>
