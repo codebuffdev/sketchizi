@@ -6,19 +6,25 @@
 .app .mdt-root .mdb-drawing:is(:focus, :focus-visible) { outline: none !important; box-shadow: none !important; } /* its picture has the frame */
 .mdb-drawing:focus-visible .mdb-drawing-body { box-shadow: 0 0 0 2px var(--mdt-accent); }
 .mdb-drawing-empty { align-self: center; padding: 14px; color: var(--mdt-text-2); font: 13px/1.4 var(--mdt-sans); }
-.mdb-drawing-edit { position: absolute; top: 8px; right: 8px; padding: 4px 12px; border: 1px solid var(--mdt-border-strong); border-radius: 8px; background: var(--mdt-paper); font: 600 12px/1.5 var(--mdt-sans) !important; opacity: 0; }
-.mdb-drawing:is(:hover, :focus, :focus-within) .mdb-drawing-edit, .mdb-drawing-body:has(.mdb-drawing-empty) .mdb-drawing-edit { opacity: 1; }
-@media (hover: none) { .mdb-drawing-edit { opacity: 1; } }
+.mdb-drawing-actions { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; opacity: 0; }
+.mdb-drawing-actions button { display: grid; place-items: center; height: 28px; padding: 0 12px; border: 1px solid var(--mdt-border-strong); border-radius: 8px; background: var(--mdt-paper); font: 600 12px/1 var(--mdt-sans) !important; }
+.mdb-drawing-actions .is-icon { width: 28px; padding: 0; color: var(--mdt-text-2); }
+.mdb-drawing-actions .is-icon:hover { color: #e5484d; }
+.mdb-drawing:is(:hover, :focus, :focus-within) .mdb-drawing-actions, .mdb-drawing-body:has(.mdb-drawing-empty) .mdb-drawing-actions { opacity: 1; }
+@media (hover: none) { .mdb-drawing-actions { opacity: 1; } }
 .mdb-drawing:is(:hover, :focus, :focus-within) .mdb-drawing-caption { opacity: 1; }
 .app .mdt-root .mdb-drawing-caption:is(:focus, :focus-visible) { outline: none !important; box-shadow: none !important; }
-@media print { .mdb-drawing-edit, .mdb-drawing-caption:placeholder-shown { display: none; } }
+@media print { .mdb-drawing-actions, .mdb-drawing-caption:placeholder-shown { display: none; } }
 
 /* The page stays as it was behind its drawing: same scroll position, same undo history. */
 .mdt-root.is-behind, .mdt-root.is-behind * { visibility: hidden !important; pointer-events: none !important; }
-.page-drawing-bar { position: absolute; top: 64px; left: 50%; z-index: 30; display: flex; gap: 6px; transform: translateX(-50%); }
-.page-drawing-bar button { height: 32px; padding: 0 14px; border: 1px solid rgb(15 23 42 / 16%); border-radius: 9px; background: #fff; color: #1f2430; font: 600 13px/1 system-ui, sans-serif; cursor: pointer; }
-.page-drawing-bar .page-drawing-done { border-color: #2b3242; background: #2b3242; color: #fff; }
-.app.theme-dark .page-drawing-bar button { border-color: rgb(255 255 255 / 18%); background: #181b24; color: #e4e8ef; }
-.app.theme-dark .page-drawing-bar .page-drawing-done { border-color: #c7cedb; background: #c7cedb; color: #0f1115; }
-/* These measure or lead to everything on the canvas, so also to the page's other drawings. */
-.app.is-drawing-in-page :is(.sketchizi-canvas-scrollbar, .scroll-back-to-content) { display: none !important; }
+.page-drawing-bar { position: absolute; top: 62px; left: 50%; z-index: 30; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 24px); min-height: 36px; box-sizing: border-box; padding: 3px 3px 3px 12px; border: 1px solid rgb(15 23 42 / 12%); border-radius: 12px; background: #fff; color: #626c7e; font: 13px/1 system-ui, sans-serif; white-space: nowrap; transform: translateX(-50%); }
+.page-drawing-bar svg { flex: none; }
+.page-drawing-where { display: block; overflow: hidden; line-height: 1.4; text-overflow: ellipsis; }
+.page-drawing-where b { color: #1f2430; font-weight: 600; }
+.page-drawing-bar button { flex: none; height: 28px; min-height: 0; margin-left: 4px; padding: 0 14px; border: 0; border-radius: 9px; background: #2b3242; color: #fff; font: 600 13px/1 system-ui, sans-serif; cursor: pointer; }
+.app.theme-dark .page-drawing-bar { border-color: rgb(255 255 255 / 12%); background: #181b24; color: #98a2b3; }
+.app.theme-dark .page-drawing-where b { color: #e4e8ef; }
+.app.theme-dark .page-drawing-bar button { background: #c7cedb; color: #0f1115; }
+/* The one is about the text of the page behind; the other leads to any drawing of the page. */
+.app.is-drawing-in-page :is(.sk-ai-check, .scroll-back-to-content) { display: none !important; }

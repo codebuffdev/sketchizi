@@ -82,7 +82,7 @@ test("Select all, Delete and Undo stay inside the open drawing", async ({ page: 
   await expect(tab.locator(".mdb-drawing-picture svg path").first()).toBeVisible();
 });
 
-test("Escape first leaves the tool and the selection, then the drawing; Delete takes it off the page and undo brings it back", async ({ page: tab }) => {
+test("Escape first leaves the tool and the selection, then the drawing; deleting it on the page can be undone", async ({ page: tab }) => {
   await open(tab);
   await addDrawing(tab); await stroke(tab);
   await tab.keyboard.press("Escape");
@@ -90,7 +90,9 @@ test("Escape first leaves the tool and the selection, then the drawing; Delete t
   for (let step = 0; step < 3 && await bar(tab).count(); step += 1) { await tab.keyboard.press("Escape"); await tab.waitForTimeout(200); }
   await expect(bar(tab)).toHaveCount(0);
   await tab.locator(".mdb-drawing-body").dblclick();
-  await bar(tab).getByRole("button", { name: "Delete" }).click();
+  await expect(bar(tab)).toContainText("Drawing in Notes");
+  await done(tab);
+  await tab.getByRole("button", { name: "Delete drawing" }).click();
   await expect(tab.locator(".mdb-drawing")).toHaveCount(0);
   await tab.getByRole("button", { name: "Undo", exact: true }).last().click();
   await expect(tab.locator(".mdb-drawing-picture svg path").first()).toBeVisible();
@@ -148,4 +150,15 @@ test("a page opened from a file has its drawings", async ({ page: tab }) => {
   await tab.keyboard.press("p"); await stroke(tab, 300, 300);
   await done(tab);
   await expect.poll(() => tab.locator(".mdb-drawing-picture svg path").count()).toBeGreaterThan(1);
+});
+
+test("scrolling moves the open drawing and never jumps to another one", async ({ page: tab }) => {
+  await open(tab);
+  await addDrawing(tab, "First line"); await stroke(tab); await done(tab);
+  await addDrawing(tab);
+  await tab.mouse.move(700, 450);
+  for (let step = 0; step < 4; step += 1) { await tab.mouse.wheel(0, 60); await tab.waitForTimeout(80); }
+  await tab.waitForTimeout(900);
+  await stroke(tab); await done(tab);
+  await expect(tab.locator(".mdb-drawing-picture svg")).toHaveCount(2); // drawn here, not onto the other one
 });

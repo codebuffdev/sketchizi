@@ -46,7 +46,14 @@ export default function DrawingBlock({ block, ops, theme, handle }) {
         <div ref={pictureRef} className="mdb-drawing-picture" />
         {!own.length && <div className="mdb-drawing-empty">{canEdit ? "Nothing drawn here yet." : "This drawing is empty."}</div>}
         {failed && own.length > 0 && <div className="mdb-drawing-empty">The drawing could not be shown.</div>}
-        {canEdit && <button type="button" className="mdb-drawing-edit" onClick={open}>{own.length ? "Edit" : "Draw"}</button>}
+        {canEdit && (
+          <div className="mdb-drawing-actions" onDoubleClick={(event) => event.stopPropagation()}>
+            <button type="button" onClick={open}>{own.length ? "Edit" : "Draw"}</button>
+            <button type="button" className="is-icon" aria-label="Delete drawing" title="Delete drawing" onClick={() => ops.removeBlock(block)}>
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" /></svg>
+            </button>
+          </div>
+        )}
       </div>
       <input className="mdb-image-caption mdb-drawing-caption" value={caption} placeholder="Add a caption" spellCheck aria-label="Drawing caption"
         onChange={(event) => ops.setCode(block.id, { code: withEmbedCaption(block.code, event.target.value) })}

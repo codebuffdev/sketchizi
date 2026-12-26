@@ -12,7 +12,7 @@ const popoverOpen = () => [...document.querySelectorAll(OPEN_POPOVER)].some((pop
 const NOTHING_SELECTED = { selectedElementIds: {}, selectedGroupIds: {}, selectedLinearElement: null, editingGroupId: null };
 
 /** While a drawing of a page is open: the bar to leave it, and what keeps the page's other drawings out of the way. */
-export default function PageDrawing({ apiRef, spot, onDone, onDelete }) {
+export default function PageDrawing({ apiRef, spot, pageName, onDone }) {
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
   useEffect(() => {
@@ -75,8 +75,9 @@ export default function PageDrawing({ apiRef, spot, onDone, onDelete }) {
 
   return (
     <div className="page-drawing-bar" role="toolbar" aria-label="Drawing in this page">
-      <button type="button" className="page-drawing-delete" onClick={onDelete}>Delete</button>
-      <button type="button" className="page-drawing-done" onClick={onDone} title="Back to the page (Esc)">Done</button>
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m14.5 5.5 4 4L8 20H4v-4z" /><path d="m12.5 7.5 4 4" /></svg>
+      <span className="page-drawing-where">Drawing in <b>{pageName || "this page"}</b></span>
+      <button type="button" onClick={onDone} title="Back to the page (Esc)">Done</button>
     </div>
   );
 }

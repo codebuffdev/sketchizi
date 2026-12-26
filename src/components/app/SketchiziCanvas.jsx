@@ -70,6 +70,7 @@ export default function SketchiziCanvas({
   gridEnabled = false, gridStyle = "focus", canvasAppearance = "clean", onGridVisibilityChange,
   nativeMenuOpen = false,
   hudSuppressed = false,
+  scrollbarHidden = false,
   storageMode = "local",
   onToolStyleChange = null,
   showToast = null,
@@ -1221,7 +1222,7 @@ export default function SketchiziCanvas({
       <TextSizeIndicator apiRef={apiRef} canvasRootRef={canvasRootRef} selectedElements={selectedElements} canvasRevision={canvasRevision} />
       <RemoteCursors participants={collaborationParticipants} selfId={collaborationSelfId} />
       <RemoteSelections participants={collaborationParticipants} selfId={collaborationSelfId} apiRef={apiRef} />
-      <CanvasScrollbars apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} />
+      <CanvasScrollbars disabled={scrollbarHidden} apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} />
       <ShortcutHelp open={shortcutHelpOpen} onClose={closeShortcuts} />
       <ImageSizeLimitModal prompt={imageImport.prompt} isDarkTheme={isDarkTheme} onShrink={imageImport.confirmShrink} onCancel={imageImport.cancelPrompt} />
     </main>

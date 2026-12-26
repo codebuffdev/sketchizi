@@ -1862,7 +1862,7 @@ function App() {
       return id;
     } catch { showToast("Could not open this diagram as a canvas", "error"); return null; }
   }, [openSceneAsNewCanvas, showToast]);
-  const finishPageDrawing = (remove = false) => {
+  const finishPageDrawing = () => {
     if (!pageDrawing) return;
     textEditCoalescerRef.current.flush();
     transformCoalescerRef.current.flush();
@@ -1872,7 +1872,7 @@ function App() {
       setCanvasTabs(canvasTabsRef.current); // the page redraws its pictures from the tabs
     }
     setPageDrawing(null);
-    if (remove || (fresh && !elementsOnSpot(api?.getSceneElements(), spot).length)) getMarkdownEditor()?.removeDrawing(address);
+    if (fresh && !elementsOnSpot(api?.getSceneElements(), spot).length) getMarkdownEditor()?.removeDrawing(address);
     else window.setTimeout(() => getMarkdownEditor()?.focusDrawing(address), 0);
   };
   linkHostRef.current = {
@@ -2343,6 +2343,7 @@ function App() {
           {canvasMounted && (
           <SketchiziCanvas
             hudSuppressed={isWelcomeOrDashboardOpen}
+            scrollbarHidden={isDrawingInPage}
             storageMode={resolveStorageMode({ cloudActive: cloudSessionRef.current.active, detached: cloudDetached })}
             nativeMenuOpen={nativeMenuOpen}
             savedSketch={canvasTabsReady ? savedSketch : startupSketch}
@@ -2461,7 +2462,7 @@ function App() {
             />
           )}
           </Suspense>
-          {isDrawingInPage && <PageDrawing key={spotAddress(pageDrawing.spot)} apiRef={apiRef} spot={pageDrawing.spot} onDone={() => finishPageDrawing()} onDelete={() => finishPageDrawing(true)} />}
+          {isDrawingInPage && <PageDrawing key={spotAddress(pageDrawing.spot)} apiRef={apiRef} spot={pageDrawing.spot} pageName={activeMarkdownTab.name} onDone={finishPageDrawing} />}
           {notionOpenDialog && (
             <NotionOpenDialog isDarkTheme={isDarkTheme} onClose={() => setNotionOpenDialog(false)} onOpened={openNotionPageInTab} />
           )}
