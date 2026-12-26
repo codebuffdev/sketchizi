@@ -1,4 +1,5 @@
 import React, { memo } from "react";
+import { HIGHLIGHTER_DEFAULTS } from "./primaryDockModel.js";
 
 /**
  * One distinct 24x24 glyph per dock child (no shared or fallback icons).
@@ -40,7 +41,7 @@ export const DOCK_ICONS = {
   "dotted-line": <path d="M4.5 19.5h.01M8.5 15.5h.01M12.5 11.5h.01M16.5 7.5h.01M20 4h.01" strokeWidth="2.6" />,
   "smart-line": <><path d="M5 18V9h14" /><circle cx="5" cy="18.5" r="1.6" fill="currentColor" stroke="none" /><circle cx="19" cy="9" r="1.6" fill="currentColor" stroke="none" /></>,
   pin: <><path d="M9 4h6l-1 5 3 3v1.5H7V12l3-3-1-5Z" /><path d="M12 13.5V20" /></>,
-  pen: <path d="M3.5 16c2.2-7.5 4.2-9.5 6-6.5s3 8 5 5 3.3-7 6-7" />,
+  pen: <><path d="M4 20l1.1-4.6L16.3 4.2a2.2 2.2 0 0 1 3.1 0l.4.4a2.2 2.2 0 0 1 0 3.1L8.6 18.9 4 20Z" /><path d="m14 6.5 3.5 3.5" /></>,
   highlighter: <><path d="m14.5 4.5 5 5L10 19l-5.5 1 1-5.5 9-10Z" /><path d="m9.5 8.5 6 6" /><path d="M3.5 22h9" /></>,
   text: <><path d="M5 7V5h14v2" /><path d="M12 5v14" /><path d="M9 19h6" /></>,
   "sticky-note": <><path d="M5 4h14v10.5L13.5 20H5V4Z" /><path d="M13.5 20v-5.5H19" /></>,
@@ -58,6 +59,30 @@ export const DOCK_ICONS = {
   todo: <><rect x="4" y="3.5" width="16" height="17" rx="2" /><path d="m7.5 9 1.5 1.5L12 7.5M14 9h3M7.5 15l1.5 1.5 3-3M14 15h3" /></>,
   library: <><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" /><path d="M16.75 13.5v6.5M13.5 16.75H20" /></>,
 };
+
+/** Wide samples for the menus of arrows, lines and pens: 44x20, drawn as the tool draws. */
+const DOCK_SAMPLES = {
+  arrow: <><path d="M2 10h39" /><path d="m35 4.5 6 5.5-6 5.5" /></>,
+  "double-arrow": <><path d="M3 10h38" /><path d="m35 4.5 6 5.5-6 5.5M9 4.5 3 10l6 5.5" /></>,
+  "curved-arrow": <><path d="M2.5 17C8 7.5 20 5 41 7.5" /><path d="m35.8 2 5.2 5.5-6.6 4.3" /></>,
+  "elbow-arrow": <><path d="M2.5 16H20V6.5h21" /><path d="m35.5 1.5 5.5 5-5.5 5" /></>,
+  "dashed-arrow": <><path d="M2 10h39" strokeDasharray="5.5 5" /><path d="m35 4.5 6 5.5-6 5.5" /></>,
+  line: <path d="M2 10h40" />,
+  "dashed-line": <path d="M2 10h40" strokeDasharray="6 5.3" />,
+  "dotted-line": <path d="M2.5 10h39" strokeDasharray="0.01 4.87" strokeWidth="2.2" />,
+  "smart-line": <><path d="M4 15.5h16v-11h20" /><circle cx="4" cy="15.5" r="2.2" fill="currentColor" stroke="none" /><circle cx="40" cy="4.5" r="2.2" fill="currentColor" stroke="none" /></>,
+  pen: <path d="M2.5 15C7 5 11 3 14.5 8.5s6 9 10 3S31 4.5 34 8.5s5 3 7.5.5" />,
+  highlighter: <path d="M5.5 10h33" stroke={HIGHLIGHTER_DEFAULTS.strokeColor} strokeWidth="8" />,
+};
+
+/** The sample of a tool that draws a line, or null. */
+export function dockSample(name) {
+  return DOCK_SAMPLES[name] ? (
+    <svg className="sketchizi-tool-sidebar-sample" viewBox="0 0 44 20" width="44" height="20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      {DOCK_SAMPLES[name]}
+    </svg>
+  ) : null;
+}
 
 export const DockIcon = memo(function DockIcon({ name, size = 20 }) {
   return (

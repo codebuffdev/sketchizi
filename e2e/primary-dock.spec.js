@@ -213,3 +213,32 @@ for (const mode of ["mouse", "touch"]) {
     });
   });
 }
+
+test("the More menu has two columns that the arrow keys cross, and Frame has its own button", async ({ page }) => {
+  await openCanvas(page);
+  await slot(page, "more").focus();
+  await page.keyboard.press("Enter");
+  const tool = (id) => page.locator(`${RAIL} [data-tool="${id}"]`);
+  await expect(tool("line")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowRight");
+  await expect(tool("sticky-note")).toBeFocused();
+  const [left, right] = [await tool("dashed-line").boundingBox(), await tool("sticky-note").boundingBox()];
+  expect(Math.abs(left.y - right.y)).toBeLessThan(1);
+  await page.keyboard.press("ArrowLeft");
+  await expect(tool("dashed-line")).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator(RAIL)).toHaveCount(0);
+  await expect(slot(page, "more")).toBeFocused();
+  await slot(page, "frame").click();
+  await dragOnCanvas(page);
+  await expect.poll(async () => (await persistedElements(page)).some((element) => element.type === "frame")).toBe(true);
+});
+
+test("on a short window the tools shrink instead of being cut off", async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 530 });
+  await openCanvas(page);
+  const list = page.locator(`${DOCK} .sketchizi-tool-sidebar-list`);
+  expect(await list.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(1);
+  expect((await slot(page, "more").boundingBox()).height).toBeGreaterThanOrEqual(32);
+});

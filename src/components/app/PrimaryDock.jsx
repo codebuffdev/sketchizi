@@ -5,7 +5,7 @@ import { focusVisibleCanvas } from "../../features/canvas/presetShapeInsertion.j
 import { dockToolIdOf } from "../../features/canvas/presetShapes.js";
 import { isStickyNote } from "../../features/canvas/stickyNoteFlow.js";
 import { applyConnectorVariant, selectedConnectors } from "../../features/canvas/connectorVariant.js";
-import { DockIcon } from "./primaryDockIcons.jsx";
+import { DockIcon, dockSample } from "./primaryDockIcons.jsx";
 import {
   HIGHLIGHTER_DEFAULTS,
   MAX_PINNED,
@@ -525,7 +525,11 @@ export default function PrimaryDock({
     const buttons = [...menuRef.current.querySelectorAll("button")];
     const index = buttons.indexOf(event.currentTarget);
     const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: ICON_COLUMNS, ArrowUp: -ICON_COLUMNS }[event.key];
-    if (openSlot?.iconGrid && step && !(event.key === "ArrowLeft" && index === 0)) { event.preventDefault(); buttons[index + step]?.focus(); }
+    const columns = openSlot?.more && !isRow ? [...menuRef.current.querySelectorAll(".sketchizi-tool-sidebar-group")].map((group) => [...group.querySelectorAll("button")]) : [];
+    const column = columns.findIndex((tools) => tools.includes(event.currentTarget));
+    const beside = columns[column + ({ ArrowRight: 1, ArrowLeft: -1 }[event.key] || NaN)];
+    if (beside) { event.preventDefault(); beside[Math.min(columns[column].indexOf(event.currentTarget), beside.length - 1)]?.focus(); }
+    else if (openSlot?.iconGrid && step && !(event.key === "ArrowLeft" && index === 0)) { event.preventDefault(); buttons[index + step]?.focus(); }
     else if (event.key === "ArrowDown") { event.preventDefault(); buttons[(index + 1) % buttons.length]?.focus(); }
     else if (event.key === "ArrowUp") { event.preventDefault(); buttons[(index - 1 + buttons.length) % buttons.length]?.focus(); }
     else if (event.key === "ArrowLeft") {
@@ -546,6 +550,7 @@ export default function PrimaryDock({
       aria-hidden={nativeMenuOpen}
       inert={inertAttr(nativeMenuOpen)}
       data-canvas-revision={canvasRevision}
+      style={{ "--dd-count": renderSlots.length }}
     >
       <div className="sketchizi-tool-sidebar-list" id="sketchizi-tool-sidebar-list" role="toolbar" aria-orientation={isRow ? "horizontal" : "vertical"} aria-label="All drawing tools" inert={inertAttr(!showAll)}>
         {renderSlots.map((slot, slotIndex) => {
@@ -556,7 +561,7 @@ export default function PrimaryDock({
           const label = slot.more ? (isActive ? `${slot.label}: ${shown.label}` : slot.label)
             : slot.pinned ? `${shown.label} (pinned, right-click to unpin)`
               : grouped ? `${slot.label}: ${shown.label}` : shown.label;
-          const tip = slot.more ? "More tools: lines, blocks, table, image, frame" : tooltipLabelWithShortcuts(shown, platform);
+          const tip = slot.more ? "More tools: lines, notes, code, table, image" : tooltipLabelWithShortcuts(shown, platform);
           return (
             <React.Fragment key={slot.id}>
               <button
@@ -586,7 +591,7 @@ export default function PrimaryDock({
       {openSlot && (
         <div
           ref={menuRef}
-          className={`sketchizi-tool-sidebar-child-rail${openSlot.iconGrid ? " is-icons" : ""}`}
+          className={`sketchizi-tool-sidebar-child-rail${openSlot.iconGrid ? " is-icons" : ""}${openSlot.more && !isRow ? " is-columns" : ""}`}
           role="toolbar"
           aria-orientation="vertical"
           aria-label={openSlot.more ? openSlot.label : `${openSlot.label} tools`}
@@ -623,7 +628,7 @@ export default function PrimaryDock({
                     onPointerLeave={(event) => { cancelLongPress(); hideTooltip(event); }}
                     onKeyDown={handleChildKeyDown}
                   >
-                    <DockIcon name={child.id} size={openSlot.iconGrid ? 22 : undefined} />
+                    {(group.label !== "Pinned" && dockSample(child.id)) || <DockIcon name={child.id} size={openSlot.iconGrid ? 22 : undefined} />}
                     {!openSlot.iconGrid && <span className="sketchizi-tool-sidebar-name">{child.short || child.label}</span>}
                     {isPinnedChild && <span className="sketchizi-tool-sidebar-pinned" aria-hidden="true"><DockIcon name="pin" size={14} /></span>}
                     {keyLabel && !openSlot.iconGrid && <span className="sketchizi-tool-sidebar-key" aria-hidden="true">{keyLabel}</span>}

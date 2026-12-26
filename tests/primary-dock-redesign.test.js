@@ -40,9 +40,9 @@ test("child ids are unique and every child has its own icon glyph", () => {
 
 /* ------------------------------------------------------------------ what the dock shows */
 
-test("eight everyday tools, then the user's pins, the tool last picked from More, and More", () => {
+test("nine everyday tools, then the user's pins, the tool last picked from More, and More", () => {
   const ids = (options) => dockLayoutSlots(options).map((slot) => slot.id);
-  const everyday = ["selection", "hand", "shapes", "connectors", "freehand", "text", "review", "eraser"];
+  const everyday = ["selection", "hand", "shapes", "connectors", "freehand", "text", "review", "eraser", "frame"];
   assert.deepEqual(ids(), [...everyday, "more"]);
   assert.deepEqual(ids({ pins: ["dashed-arrow", "lasso"], moreTool: "sticky-note" }), [...everyday, "pin:dashed-arrow", "pin:lasso", "recent", "more"]);
   assert.deepEqual(ids({ pins: ["sticky-note"], moreTool: "sticky-note" }), [...everyday, "pin:sticky-note", "more"], "a pinned tool is not shown twice");
@@ -60,9 +60,12 @@ test("no tool is lost: every tool of the catalogue is on a button or in a menu, 
   const more = dockLayoutSlots().at(-1);
   assert.deepEqual(more.groups.map((group) => [group.label, group.tools.map((tool) => tool.id)]), [
     ["Lines", ["line", "dashed-line", "dotted-line", "smart-line"]],
-    ["Blocks", ["markdown-box", "sticky-note", "code-block", "table"]],
-    ["Insert", ["image", "frame"]],
+    ["Insert", ["markdown-box", "sticky-note", "code-block", "table", "image"]],
   ]);
+  assert.ok(dockLayoutSlots().some((slot) => slot.id === "frame"), "frames have their own button");
+  const onPhone = dockLayoutSlots({ compact: true });
+  assert.ok(!onPhone.some((slot) => slot.id === "frame"));
+  assert.equal(activeDockSlotId(onPhone, findChild("frame")), "more", "the row of a phone has no room for it");
 });
 
 test("a phone always has eight buttons; pinned tools lead the More menu", () => {
@@ -78,7 +81,8 @@ test("exactly one button is lit for the tool in use", () => {
   assert.equal(lit({}, "ellipse"), "shapes");
   assert.equal(lit({}, "line"), "more");
   assert.equal(lit({ moreTool: "line" }, "dashed-line"), "recent", "the extra button shows the kind of line in use");
-  assert.equal(lit({ moreTool: "frame" }, "line"), "more");
+  assert.equal(lit({ moreTool: "frame" }, "frame"), "frame", "a frame remembered from the old More menu is not shown twice");
+  assert.equal(lit({ moreTool: "table" }, "line"), "more");
   assert.equal(lit({ pins: ["line"], moreTool: "dashed-line" }, "line"), "pin:line");
   assert.equal(lit({ pins: ["lasso"] }, "lasso"), "selection");
   assert.equal(activeDockSlotId(dockLayoutSlots(), null), null);
@@ -172,7 +176,8 @@ test("only flyout tools are pinnable; pins are unique, validated and capped", ()
   assert.equal(isPinnable("highlighter"), true);
   assert.equal(isPinnable("laser"), true);
   assert.equal(isPinnable("text"), false, "single-tool buttons are already one click away");
-  assert.equal(isPinnable("frame"), true, "everything in the More menu can be pinned");
+  assert.equal(isPinnable("table"), true, "everything in the More menu can be pinned");
+  assert.equal(isPinnable("frame"), false, "it has its own button");
   assert.equal(isPinnable("nope"), false);
   assert.deepEqual(sanitizePins(["dashed-arrow", "dashed-arrow", "text", 7, null, "lasso"]), ["dashed-arrow", "lasso"]);
   assert.deepEqual(sanitizePins("nope"), []);

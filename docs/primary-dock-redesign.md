@@ -16,8 +16,9 @@ Every button with a small corner triangle has a menu that names its tools and th
 | *divider* | |
 | Eraser | Eraser |
 | Pinned (optional) | up to 4 tools the user pinned |
+| Frame | draws a frame (a slide for presenting) |
 | Last from More (optional) | the tool last picked from More |
-| More | Lines: Line (`L`), Dashed, Dotted, Connector. Blocks: Markdown box, Sticky note, Code block (`C`). Insert: Image, Frame |
+| More | Lines: Line (`L`), Dashed, Dotted, Connector. Insert: Markdown box, Sticky note (`N`), Code block (`C`), Table, Image (`I`). Two columns; on a phone one list, with Frame, comments and stamps too |
 
 * A click arms the kind used last and opens the menu to change it. Presets (triangle, hexagon...) insert a shape when picked, so a remembered preset only opens the menu.
 * The button shows the last-used kind, or the kind of the selected element.

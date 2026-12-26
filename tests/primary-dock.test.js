@@ -28,7 +28,8 @@ test("the tools stand along the left edge, anchored bottom-left, and scroll when
   assert.match(rail, /position: fixed/);
   assert.match(rail, /left: calc\(var\(--ch-edge, 14px\) \+ var\(--safe-left, 0px\)\)/);
   assert.match(rail, /bottom: calc\(var\(--ch-edge, 14px\) \+ var\(--safe-bottom, 0px\)\)/);
-  assert.match(rail, /max-height: calc\(100dvh/);
+  assert.match(rail, /--dd-max: calc\(100dvh/);
+  assert.match(rail, /max-height: var\(--dd-max\)/);
   assert.match(sidebarCss, /\.sketchizi-tool-sidebar\.is-expanded \.sketchizi-tool-sidebar-list \{[^}]*overflow: hidden auto/);
   assert.match(sidebarCss, /\.sketchizi-tool-sidebar-button\.is-active/);
 });

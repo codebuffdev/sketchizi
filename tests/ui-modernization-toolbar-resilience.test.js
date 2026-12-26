@@ -13,7 +13,7 @@ test('dock is keyboard operable and stays within the viewport', () => {
   // Enter/ArrowRight open the child rail and focus its first child; Escape closes it.
   assert.match(dock, /event\.key === "Enter" \|\| event\.key === into/);
   assert.match(dock, /closeOnEscape\(\(\) => \{[\s\S]*?slotButtonRefs\.current\[slotId\]\?\.focus\(\)/);
-  assert.match(dockCss, /max-height: calc\(100dvh - var\(--header-top/);
+  assert.match(dockCss, /--dd-max: calc\(100dvh - var\(--header-top[^;]*;\s*max-height: var\(--dd-max\)/);
   assert.doesNotMatch(canvas, /clampDockToViewport/);
 });
 
