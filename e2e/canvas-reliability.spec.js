@@ -136,6 +136,7 @@ test("a sticky note is open for typing at once; Tab and Enter add separate, undo
   expect(right.height).toBeGreaterThan(note.height);
   expect([right.x > note.x, right.y === note.y, below.x === right.x, below.y >= right.y + right.height, below.height < right.height]).toEqual([true, true, true, true, true]);
 
+  await expect.poll(() => page.evaluate(() => document.activeElement !== document.body)).toBe(true); // the canvas has the keyboard back, a frame after Escape
   await page.keyboard.press("Control+z");
   await expect.poll(async () => (await notesOf(page)).map((n) => n.id)).toEqual([note.id, right.id]);
   await page.keyboard.press("Control+z");
