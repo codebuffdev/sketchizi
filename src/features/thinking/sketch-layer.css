@@ -38,7 +38,10 @@
 }
 .tb-sketch-text.is-text .tb-sketch-input { min-width: 220px; }
 
-/* ---- fonts (text and stickies): Sans or Kalam ---- */
+/* ---- fonts (text and stickies): Space Grotesk or Kalam. Older text may still be in the plain interface font. ---- */
+.tb-sketch-text.is-text.is-font-grotesk { font-family: "Space Grotesk Variable", var(--tb-font); font-weight: 500; }
+.tb-sketch-text.is-text.is-font-grotesk.is-size-l { font-weight: 700; letter-spacing: -0.02em; }
+.tb-font-opt.is-font-grotesk { font-family: "Space Grotesk Variable", var(--tb-font); font-weight: 500; }
 .tb-sketch-text.is-text.is-font-kalam { font-family: "Kalam", var(--tb-font); font-weight: 400; letter-spacing: 0; }
 .tb-sketch-text.is-text.is-font-kalam.is-size-l { font-weight: 700; }
 .tb-font-opt.is-font-kalam { font-family: "Kalam", var(--tb-font); font-size: 13px; }
@@ -53,6 +56,7 @@
 .tb-sketch-text.is-sticky:nth-child(3n) { transform: rotate(0.7deg); }
 .tb-sketch-text.is-sticky.is-selected, .tb-sketch-text.is-sticky.is-editing { transform: none; box-shadow: 0 0 0 2px var(--tb-accent), 0 12px 24px -10px rgba(0, 0, 0, 0.5); outline: 0; }
 .tb-sketch-text.is-sticky.is-font-sans { font: 15px/1.4 var(--tb-font); }
+.tb-sketch-text.is-sticky.is-font-grotesk { font: 500 15.5px/1.4 "Space Grotesk Variable", var(--tb-font); }
 .tb-sketch-text.is-sticky .tb-sketch-body.is-empty { color: rgba(31, 41, 55, 0.4); }
 .tb-sketch-text.is-sticky .tb-sketch-input { min-width: 0; }
 .tb-sketch-text.is-sticky .tb-sketch-input::placeholder { color: rgba(31, 41, 55, 0.4); }

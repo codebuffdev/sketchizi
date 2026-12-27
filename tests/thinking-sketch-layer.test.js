@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createBoard, contentBounds, normalizeBoard, undo, pushHistory, createHistory } from "../src/features/thinking/thinkingModel.js";
-import {
+import { TEXT_FONTS,
   addStroke, addText, deleteSketchItems, duplicateSketchItems, eraseStrokesAt, moveSketchItems, pruneEmptyText, simplifyPoints,
   sketchItemsInRect, stickyToCardInput, strokeHit, strokePath, updateText, MAX_POINTS,
 } from "../src/features/thinking/sketchLayer.js";
@@ -117,11 +117,13 @@ test("an erase drag can be undone as one step", () => {
   assert.equal(undo(history, erased).board.strokes.length, 2);
 });
 
-test("text items carry a font: Sans by default, Kalam for stickies, switchable", () => {
+test("text items carry a font: Space Grotesk by default, Kalam for stickies, switchable; older Sans text is left as it was", () => {
   const plain = addText(createBoard({ now: T }), { style: "text", x: 0, y: 0, text: "a" }, T);
-  assert.equal(plain.text.font, "sans");
+  assert.equal(plain.text.font, "grotesk");
+  assert.deepEqual(Object.values(TEXT_FONTS), ["Space Grotesk", "Kalam"]);
+  assert.equal(normalizeBoard({ texts: [{ id: "txt_a", style: "text", font: "sans" }] }, T).texts[0].font, "sans");
   assert.equal(addText(createBoard({ now: T }), { style: "sticky", x: 0, y: 0 }, T).text.font, "kalam");
   assert.equal(addText(createBoard({ now: T }), { style: "text", x: 0, y: 0, font: "kalam" }, T).text.font, "kalam");
   assert.equal(updateText(plain.board, plain.text.id, { font: "kalam" }, T).texts[0].font, "kalam");
-  assert.equal(normalizeBoard({ texts: [{ id: "txt_a", style: "text", font: "comic" }] }, T).texts[0].font, "sans");
+  assert.equal(normalizeBoard({ texts: [{ id: "txt_a", style: "text", font: "comic" }] }, T).texts[0].font, "grotesk");
 });

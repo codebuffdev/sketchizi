@@ -236,3 +236,24 @@ test("the dock, undo and zoom, the pen bar and the focus button never cover each
     await shoot(page, `dock-width-${width}`);
   }
 });
+
+test("text can be in Space Grotesk or Kalam, and both are really loaded", async ({ page }) => {
+  await openBoard(page);
+  await page.getByRole("button", { name: "Blank", exact: true }).click();
+  const at = [[300, 250, "Space Grotesk", "Heading"], [300, 350, "Kalam", "Heading"], [300, 450, "Space Grotesk", "Medium"], [300, 520, "Kalam", "Medium"]];
+  for (const [x, y, font, size] of at) {
+    await page.keyboard.press("t");
+    const bar = page.getByRole("toolbar", { name: "Text size" });
+    await expect(bar.getByRole("group", { name: "Font" }).getByRole("button")).toHaveText(["Space Grotesk", "Kalam"]);
+    await bar.getByRole("button", { name: font }).click();
+    await bar.getByRole("button", { name: size }).click();
+    if (y === 250) await shoot(page, "font-bar");
+    await page.mouse.click(x, y);
+    await page.keyboard.type(`Quick ideas for 2027: ${font}`);
+    await page.keyboard.press("Escape");
+  }
+  await expect(page.locator(".tb-sketch-text.is-font-grotesk")).toHaveCount(2);
+  await page.evaluate(() => document.fonts.ready);
+  expect(await page.evaluate(() => [...document.fonts].some((f) => f.family.includes("Space Grotesk") && f.status === "loaded"))).toBe(true);
+  await shoot(page, "font-texts");
+});

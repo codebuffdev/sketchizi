@@ -19,7 +19,9 @@ export const INK_WIDTHS = Object.freeze({ pen: [2, 4, 8], highlighter: [14, 22, 
 export const STICKY_COLORS = Object.freeze({ yellow: "#FEF08A", pink: "#FBCFE8", blue: "#BAE6FD", green: "#BBF7D0", orange: "#FED7AA", violet: "#DDD6FE" });
 export const STICKY_COLOR_IDS = Object.freeze(Object.keys(STICKY_COLORS));
 export const TEXT_SIZES = Object.freeze({ s: 15, m: 22, l: 34 });
-export const TEXT_FONTS = Object.freeze({ sans: "Sans", kalam: "Kalam" });
+/** The fonts to choose from. Text written when "Sans" was offered keeps it (`sans` is still read, just not listed). */
+export const TEXT_FONTS = Object.freeze({ grotesk: "Space Grotesk", kalam: "Kalam" });
+export const DEFAULT_TEXT_FONT = "grotesk";
 export const STICKY_SIZE = 176;
 export const MAX_STROKES = 3000;
 export const MAX_POINTS = 2000;
@@ -145,7 +147,7 @@ function normalizeText(raw, now) {
     width: Math.max(40, Math.min(1200, finite(raw.width, style === "sticky" ? STICKY_SIZE : 220))),
     height: Math.max(20, Math.min(2000, finite(raw.height, style === "sticky" ? STICKY_SIZE : 32))),
     size: TEXT_SIZES[raw.size] ? raw.size : "m",
-    font: TEXT_FONTS[raw.font] ? raw.font : (style === "sticky" ? "kalam" : "sans"),
+    font: Object.hasOwn(TEXT_FONTS, raw.font) || raw.font === "sans" ? raw.font : (style === "sticky" ? "kalam" : DEFAULT_TEXT_FONT),
     color: style === "sticky"
       ? (STICKY_COLORS[raw.color] ? raw.color : "yellow")
       : (HEX.test(raw.color) ? raw.color : ""),

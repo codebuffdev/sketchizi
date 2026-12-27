@@ -16,12 +16,13 @@ import FrameworkGalleryModal from "./FrameworkGalleryModal.jsx";
 import { EXPORT_EVENT } from "../navigation/exportStudioShortcut.js";
 import ExportPreviewModal from "./ExportPreviewModal.jsx";
 import {
-  HIGHLIGHTER_COLORS, INK_COLORS, INK_WIDTHS, STICKY_SIZE, addStroke, addText, deleteSketchItems, duplicateSketchItems, eraseStrokesAt,
+  DEFAULT_TEXT_FONT, HIGHLIGHTER_COLORS, INK_COLORS, INK_WIDTHS, STICKY_SIZE, addStroke, addText, deleteSketchItems, duplicateSketchItems, eraseStrokesAt,
   isSketchId, isTextId, moveSketchItems, pruneEmptyText, sketchItemsInRect, stickyToCardInput, updateText,
 } from "./sketchLayer.js";
 import { InkLayer, SketchOptionsBar, SketchText, SketchTextToolbar } from "./SketchItems.jsx";
 import "./thinking.css";
 import "./thinking-frameworks.css";
+import "@fontsource-variable/space-grotesk";
 import "./sketch-layer.css";
 
 const SAVE_DEBOUNCE_MS = 400;
@@ -277,7 +278,7 @@ export default function ThinkingBoard({
   inkRef.current = ink;
   const [stickyColor, setStickyColor] = useState("yellow");
   const [textSize, setTextSize] = useState("m");
-  const [textFont, setTextFont] = useState("sans");
+  const [textFont, setTextFont] = useState(DEFAULT_TEXT_FONT);
   const [liveStroke, setLiveStroke] = useState(null); // { kind, color, width, points } while the pointer is down
   const [eraserAt, setEraserAt] = useState(null); // screen-space eraser ring
   const [textEditing, setTextEditing] = useState(null); // id of the text / sticky being typed into
