@@ -1155,10 +1155,6 @@ html[data-sketchizi-theme="dark"] .app .canvas-tab-rename-input::selection,
 .app.theme-dark .workspace-mode-icon--system-design { color:#34d399; }
 .canvas-tab-icon { opacity:.9; }
 .canvas-tab-item.is-active>.canvas-tab .canvas-tab-icon { opacity:1; }
-.sketchizi-ws-tile-icon.is-canvas { color:#334155; }
-.sketchizi-ws-tile-icon.is-system-design { color:#059669; }
-.app.theme-dark .sketchizi-ws-tile-icon.is-canvas { color:#cbd5e1; }
-.app.theme-dark .sketchizi-ws-tile-icon.is-system-design { color:#34d399; }
 
 
 /* The tab chrome stays above the workspace. */

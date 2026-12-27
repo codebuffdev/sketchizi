@@ -2,13 +2,11 @@ import { useEffect, useRef } from "react";
 import { describeClosedAt, describeClosedContent } from "../workspace/closedTabs.js";
 import { getRecentFileActivityLabel, getRecentFileAvailability, getRecentFileOriginLabel, getRecentFileTypeLabel } from "../files/recentFilePresentation.js";
 import { getRecentFolderActivityLabel, getRecentFolderAvailability, getRecentFolderTypeLabel } from "../files/recentFolderPresentation.js";
-import { getWorkspaceModeIconMarkup } from "../workspace/WorkspaceModeIcon.jsx";
 import { hasNonCanvasMutation } from "../canvas/canvasMutationChurn.js";
 
 export function useNativeSketchiziMenu({
   apiRef,
   fileActionsRef,
-  openDashboard,
   currentFolder,
   currentFolderFiles,
   recentFiles,
@@ -44,19 +42,7 @@ export function useNativeSketchiziMenu({
       const text = target.textContent?.replace(/\s+/g, " ").trim().toLowerCase() || "";
       const inMenu = Boolean(target.closest?.(".dropdown-menu, [class*='dropdown-menu']"));
       let action = null;
-      const canvasModeButton = target.closest?.('[data-sketchizi-canvas-mode]');
-      if (canvasModeButton) {
-        event.preventDefault();
-        const mode = canvasModeButton.dataset.sketchiziCanvasMode;
-        window.dispatchEvent(new CustomEvent("sketchizi:workspace-create-tab", { detail: { mode } }));
-        return;
-      }
-      if (target.matches?.("[data-sketchizi-open-file]")) {
-        event.preventDefault();
-        window.dispatchEvent(new CustomEvent("sketchizi:workspace-open-local-file"));
-        return;
-      }
-      else if (target.matches?.("[data-sketchizi-open-folder]")) action = "openFolderFromDisk";
+      if (target.matches?.("[data-sketchizi-open-folder]")) action = "openFolderFromDisk";
       else if (target.matches?.("[data-sketchizi-close-folder]")) action = "closeCurrentFolder";
       else if (target.matches?.("[data-sketchizi-new-file]")) action = "createNewFile";
       else if (testId === "load-button" || (inMenu && /^open(\s|$)/.test(text) && text.length < 32)) action = "openDrawingFromDisk";
@@ -191,7 +177,7 @@ export function useNativeSketchiziMenu({
           const item = openLabel.closest(
             "li, [role='menuitem'], .dropdown-menu-item, .context-menu-item, .menu-item, button, a"
           ) || openLabel.parentElement;
-          // The custom Workspace section already provides Open file. Remove
+          // The + menu of the tabs already provides Open file. Remove
           // Excalidraw's duplicate native Open entry, including its Ctrl+O hint.
           if (item && item !== menu) item.remove();
         }
@@ -269,15 +255,8 @@ export function useNativeSketchiziMenu({
           const recentSection = document.createElement("div");
           recentSection.dataset.sketchiziRecentFilesMenu = "true";
           recentSection.className = "sketchizi-native-settings-section sketchizi-recent-files-section";
-          recentSection.innerHTML = `<div class="sketchizi-drawer-head"><div class="sketchizi-native-settings-title">Workspace</div><span class="sketchizi-drawer-tag">Sketchizi</span></div>
-<div class="sketchizi-ws-tiles" role="group" aria-label="Workspace actions">
-<button type="button" class="sketchizi-ws-tile" data-sketchizi-canvas-mode="infinite" aria-pressed="false"><span class="sketchizi-ws-tile-icon is-canvas" aria-hidden="true">${getWorkspaceModeIconMarkup("canvas")}</span><span class="sketchizi-ws-tile-label">Canvas</span></button>
-<button type="button" class="sketchizi-ws-tile" data-sketchizi-open-dashboard><span class="sketchizi-ws-tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 16.5a3.5 3.5 0 0 0-3.7-3.5 5.5 5.5 0 0 0-10.6-1.3A3.8 3.8 0 0 0 6.5 19H19a3 3 0 0 0 1-2.5Z"/></svg></span><span class="sketchizi-ws-tile-label">Cloud Files</span></button>
-<button type="button" class="sketchizi-ws-tile" data-sketchizi-open-file><span class="sketchizi-ws-tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7.5Z"/></svg></span><span class="sketchizi-ws-tile-label">Open File</span></button>
-</div>
-<div class="sketchizi-file-menu-announcement" data-file-menu-announcement role="status" aria-live="polite" aria-atomic="true"></div>
-<hr class="sketchizi-drawer-divider">
-<section class="sketchizi-file-menu-group sketchizi-file-menu-recents" aria-label="Recent items"><div class="sketchizi-sec" data-sec="recent" data-open="false"><div class="sketchizi-sec-head"><button type="button" class="sketchizi-sec-toggle" aria-expanded="false" aria-controls="sketchizi-recent-files-panel" data-sec-toggle><span class="sketchizi-sec-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span><span class="sketchizi-sec-title">Recent files</span><span class="sketchizi-sec-count" data-recent-files-count data-has-items="false">0</span></button><button type="button" class="sketchizi-sec-action" data-clear-recent-files hidden>Clear</button></div><div id="sketchizi-recent-files-panel" class="sketchizi-recent-list sketchizi-sec-panel" data-recent-list hidden></div></div><div class="sketchizi-recent-dropdown sketchizi-sec" data-sec="drafts" data-open="false" data-closed-tabs-menu><div class="sketchizi-sec-head"><button type="button" class="sketchizi-sec-toggle" aria-expanded="false" aria-controls="sketchizi-closed-tabs-panel" data-sec-toggle><span class="sketchizi-sec-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span><span class="sketchizi-sec-title">Local drafts</span><span class="sketchizi-sec-count" data-closed-tabs-count data-has-items="false">0</span></button><button type="button" class="sketchizi-sec-action" data-clear-closed-tabs hidden>Delete all</button></div><div id="sketchizi-closed-tabs-panel" class="sketchizi-recent-list sketchizi-sec-panel" data-closed-tabs-list hidden></div></div></section>`;
+          recentSection.innerHTML = `<div class="sketchizi-file-menu-announcement" data-file-menu-announcement role="status" aria-live="polite" aria-atomic="true"></div>
+<section class="sketchizi-file-menu-group sketchizi-file-menu-recents" aria-label="Recent items" hidden><div class="sketchizi-sec" data-sec="recent" data-open="false" hidden><div class="sketchizi-sec-head"><button type="button" class="sketchizi-sec-toggle" aria-expanded="false" aria-controls="sketchizi-recent-files-panel" data-sec-toggle><span class="sketchizi-sec-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span><span class="sketchizi-sec-title">Recent files</span><span class="sketchizi-sec-count" data-recent-files-count data-has-items="false">0</span></button><button type="button" class="sketchizi-sec-action" data-clear-recent-files hidden>Clear</button></div><div id="sketchizi-recent-files-panel" class="sketchizi-recent-list sketchizi-sec-panel" data-recent-list hidden></div></div><div class="sketchizi-recent-dropdown sketchizi-sec" data-sec="drafts" data-open="false" hidden data-closed-tabs-menu><div class="sketchizi-sec-head"><button type="button" class="sketchizi-sec-toggle" aria-expanded="false" aria-controls="sketchizi-closed-tabs-panel" data-sec-toggle><span class="sketchizi-sec-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span><span class="sketchizi-sec-title">Local drafts</span><span class="sketchizi-sec-count" data-closed-tabs-count data-has-items="false">0</span></button><button type="button" class="sketchizi-sec-action" data-clear-closed-tabs hidden>Delete all</button></div><div id="sketchizi-closed-tabs-panel" class="sketchizi-recent-list sketchizi-sec-panel" data-closed-tabs-list hidden></div></div></section>`;
           // Remove only the horizontal rules called out in the menu mockup;
           // retain the existing rows, content, and spacing.
           recentSection.style.setProperty("border-top", "0", "important");
@@ -370,12 +349,6 @@ export function useNativeSketchiziMenu({
         node.dataset[key] = "true"; node.addEventListener("click", handler);
       };
       bind(recentMenu?.querySelector("[data-sketchizi-open-folder]"), "bound", () => fileActionsRef.current.openFolderFromDisk?.());
-      bind(recentMenu?.querySelector("[data-sketchizi-open-dashboard]"), "bound", openDashboard);
-      recentMenu?.querySelectorAll("[data-sketchizi-canvas-mode]").forEach((tile) => {
-        // Workspace tiles are creation actions, not mode toggles.
-        setAttr(tile, "data-active", "false");
-        setAttr(tile, "aria-pressed", "false");
-      });
       recentMenu?.querySelectorAll("[data-sec-toggle]").forEach((toggle) => bind(toggle, "bound", () => {
         const open = toggle.getAttribute("aria-expanded") !== "true";
         toggle.setAttribute("aria-expanded", String(open));
@@ -507,10 +480,10 @@ export function useNativeSketchiziMenu({
       const closedCount = recentMenu?.querySelector("[data-closed-tabs-count]");
       if (closedCount) { setText(closedCount, closedTabs.length); setAttr(closedCount, "data-has-items", String(closedTabs.length > 0)); }
       setHidden(recentMenu?.querySelector("[data-clear-closed-tabs]"), closedTabs.length === 0);
-      // Smart auto-collapse: an empty section stays collapsed, one with items is
-      // expanded. Once the user clicks a header, their choice is respected.
+      // A list with nothing in it is not shown. One with items is open, until the user closes it.
       const syncSectionOpen = (name, count) => {
         const section = recentMenu?.querySelector(`[data-sec="${name}"]`);
+        setHidden(section, count === 0);
         if (!section || section.dataset.userToggled === "true") return;
         const open = count > 0;
         setAttr(section, "data-open", String(open));
@@ -520,9 +493,7 @@ export function useNativeSketchiziMenu({
       };
       syncSectionOpen("recent", recentFiles.length);
       syncSectionOpen("drafts", closedTabs.length);
-      // Subtle "Empty" / "None" tag on a header whose list has no items.
-      setHidden(recentMenu?.querySelector('[data-sec-tag="recent"]'), recentFiles.length > 0);
-      setHidden(recentMenu?.querySelector('[data-sec-tag="drafts"]'), closedTabs.length > 0);
+      setHidden(recentMenu?.querySelector(".sketchizi-file-menu-recents"), recentFiles.length + closedTabs.length === 0);
       const closedList = recentMenu?.querySelector("[data-closed-tabs-list]");
       if (closedList) {
         const signature = JSON.stringify(closedTabs.map((item) => [item.closedId, item.name, item.closedAt]));
@@ -649,5 +620,5 @@ export function useNativeSketchiziMenu({
       window.visualViewport?.removeEventListener("resize", scheduleCleanup);
       if (frame) cancelAnimationFrame(frame);
     };
-  }, [currentFolder, currentFolderFiles, fileActionsRef, handleFileError, markCanvasBackgroundCustom, openDashboard, recentFiles, recentFolders, closedTabs, refreshCurrentFolderFiles, useThemeDefaultBackground]);
+  }, [currentFolder, currentFolderFiles, fileActionsRef, handleFileError, markCanvasBackgroundCustom, recentFiles, recentFolders, closedTabs, refreshCurrentFolderFiles, useThemeDefaultBackground]);
 }

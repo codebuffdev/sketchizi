@@ -49,12 +49,6 @@ const ICONS = {
   },
 };
 
-export function getWorkspaceModeIconMarkup(mode, className = '') {
-  const icon = ICONS[mode] || ICONS.canvas;
-  const modeClass = mode === 'system-design' ? 'system-design' : mode;
-  return `<svg class="workspace-mode-icon workspace-mode-icon--${modeClass} ${className}" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${icon.strokeWidth}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon.paths.join('')}</svg>`;
-}
-
 export default function WorkspaceModeIcon({ mode = 'canvas', className = '' }) {
   const icon = ICONS[mode] || ICONS.canvas;
   return (

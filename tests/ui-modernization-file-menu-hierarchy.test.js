@@ -7,20 +7,17 @@ const menuTemplate = menu.slice(menu.indexOf("recentSection.innerHTML = `"), men
 const styles = readFileSync(new URL("../src/styles/responsive-menu.css", import.meta.url), "utf8");
 const packageJson = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
-test("file management menu keeps workspace actions compact and focused on files", () => {
-  assert.match(menu, /class="sketchizi-native-settings-title">Workspace/);
+test("the menu does not repeat what the tabs offer", () => {
   assert.doesNotMatch(menuTemplate, /aria-label="Current folder"/);
   assert.doesNotMatch(menuTemplate, /Recent folders|data-recent-folder-list|data-clear-recent-folders/);
-  // Workspace actions are a compact tile group (Canvas, Cloud Files, Open File).
-  assert.match(menuTemplate, /class="sketchizi-ws-tiles" role="group" aria-label="Workspace actions"/);
-  assert.match(menuTemplate, /data-sketchizi-canvas-mode="infinite"/);
-  assert.doesNotMatch(menuTemplate, /data-sketchizi-canvas-mode="pages"/);
+  // New tabs, cloud files and files on disk belong to the + menu of the tabs.
+  assert.doesNotMatch(menuTemplate, /ws-tile|data-sketchizi-canvas-mode|data-sketchizi-open-(file|dashboard)/);
   assert.match(menuTemplate, /class="sketchizi-file-menu-group sketchizi-file-menu-recents" aria-label="Recent items"/);
   assert.match(menuTemplate, /aria-controls="sketchizi-recent-files-panel"/);
 });
 
 test("duplicate native Open file menu item is removed", () => {
-  assert.match(menu, /The custom Workspace section already provides Open file/);
+  assert.match(menu, /The \+ menu of the tabs already provides Open file/);
   assert.match(menu, /if \(item && item !== menu\) item\.remove\(\)/);
   assert.doesNotMatch(menu, /sketchizi-native-open-file-icon/);
 });
@@ -53,11 +50,10 @@ test("hamburger catalog stays within the viewport and exposes a scrollbar", () =
   assert.match(styles, /::-webkit-scrollbar/);
 });
 
-test("workspace menu offers Open file and improved community action icons", () => {
-  assert.match(menuTemplate, /data-sketchizi-open-file/);
-  assert.match(menuTemplate, /data-sketchizi-open-file>[\s\S]*?<span class="sketchizi-ws-tile-label">Open File<\/span><\/button>/);
+test("the + menu offers Open file, and the menu has community action icons", () => {
+  const strip = readFileSync(new URL("../src/components/app/CanvasTabs.jsx", import.meta.url), "utf8");
+  assert.match(strip, /\["open-local", "This computer"/);
   assert.doesNotMatch(menuTemplate, /data-sketchizi-new-file><span aria-hidden="true">▤<\/span>/);
-  assert.doesNotMatch(menuTemplate, /data-sketchizi-open-file[^<]*<kbd>Ctrl\+O<\/kbd>/);
   assert.match(menu, /sketchizi-review-icon/);
   assert.match(menu, /sketchizi-git-icon/);
 });
@@ -69,7 +65,6 @@ test("only the exact native Save to button is removed from the hamburger", () =>
   assert.ok(menu.includes('itemLabel === "save to..."'));
   assert.ok(menu.includes("Never remove a containing group"));
   assert.ok(menu.includes("data-sketchizi-custom-menu-block"));
-  assert.ok(menu.includes('class="sketchizi-native-settings-title">Workspace'));
   assert.ok(menu.includes("data-sketchizi-review-link"));
   assert.ok(menu.includes("data-sketchizi-coder-link"));
   assert.ok(menu.includes('key === "s"'));

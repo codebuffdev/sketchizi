@@ -15,7 +15,6 @@ test("native file menu registers keyboard shortcuts and cleans up its global lis
 test("native file menu intercepts file actions and cleans up click listeners", () => {
   assert.match(menu, /document\.addEventListener\("click", onClick, true\)/);
   assert.match(menu, /document\.removeEventListener\("click", onClick, true\)/);
-  assert.match(menu, /data-sketchizi-open-file/);
   assert.match(menu, /event\.stopImmediatePropagation\?\.\(\)/);
 });
 

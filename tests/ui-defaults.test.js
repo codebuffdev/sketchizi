@@ -75,7 +75,7 @@ test("hamburger menu keeps file management at the top without duplicate header c
 test("hamburger removes duplicate Help and labels the file action Open file", async () => {
   const source = await readFile(new URL("../src/features/navigation/useNativeSketchiziMenu.js", import.meta.url), "utf8");
   assert.match(source, /toLowerCase\(\) === "help"/);
-  assert.match(source, /The custom Workspace section already provides Open file/);
+  assert.match(source, /The \+ menu of the tabs already provides Open file/);
   assert.match(source, /if \(item && item !== menu\) item\.remove\(\)/);
   assert.match(source, /openDrawingFromDisk/);
 });

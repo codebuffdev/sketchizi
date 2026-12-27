@@ -26,31 +26,12 @@ test("drawer shell is compact 260px glass with 12px radius and dark/light tokens
   assert.match(shell, /--sk-bg: rgba\(255, 255, 255, 0\.96\)/);
   assert.match(shell, /--sk-border: rgba\(15, 23, 42, 0\.1\)/);
   assert.match(shell, /margin: 8px 12px !important/);
-  assert.match(shell, /padding: 12px 12px 0;\s*margin-bottom: 8px/);
   assert.match(shell, /--sk-footer-border: rgba\(255, 255, 255, 0\.1\)/);
 });
 
-test("workspace renders Canvas across, with Cloud Files and Open File below it, with preserved hooks", () => {
-  assert.match(template, /class="sketchizi-native-settings-title">Workspace/);
-  assert.match(template, /class="sketchizi-drawer-tag">Sketchizi/);
-  for (const hook of ['data-sketchizi-canvas-mode="infinite"', "data-sketchizi-open-dashboard", "data-sketchizi-open-file"]) {
-    assert.ok(template.includes(hook), `missing ${hook}`);
-  }
-  for (const label of ["Canvas", "Cloud Files", "Open File"]) assert.ok(template.includes(`>${label}</span>`), `missing ${label}`);
-  assert.match(rule(menuCss, ".sketchizi-ws-tiles"), /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);[\s\S]*gap: 6px/);
-  assert.match(menuCss, /\.sketchizi-ws-tile:first-child \{ grid-column: 1 \/ -1; \}/);
-  const tile = rule(menuCss, ".sketchizi-ws-tile");
-  assert.match(tile, /padding: 8px 10px/);
-  assert.match(tile, /border-radius: 8px !important/);
-  assert.match(tile, /font-weight: 500/);
-  assert.match(rule(menuCss, ".sketchizi-ws-tile-icon"), /width: 24px;[\s\S]*height: 24px;[\s\S]*border-radius: 6px/);
-});
-
-test("workspace tiles are creation actions without an active mode accent", () => {
-  assert.match(menu, /sketchizi:workspace-create-tab/);
-  assert.match(menu, /setAttr\(tile, "data-active", "false"\)/);
-  assert.doesNotMatch(menuCss, /\.sketchizi-ws-tile\[data-active="true"\]/);
-  assert.match(menuCss, /outline: 2px solid #059669/);
+test("the drawer has no title row and no tiles: the + menu of the tabs has those actions", () => {
+  assert.doesNotMatch(template, /drawer-head|drawer-tag|ws-tile/);
+  for (const css of [shellCss, menuCss, read("../src/styles/steel-mist.css"), read("../src/styles/hamburger-menu-declutter.css")]) assert.doesNotMatch(css, /drawer-tag|ws-tile/);
 });
 
 test("Recent files and Local drafts have single-line headers and no boxed clear buttons", () => {
@@ -106,11 +87,12 @@ test("community links are compact cards with tinted badges and trailing glyphs",
   assert.match(rule(menuCss, ".sketchizi-community-card > .sketchizi-card-badge"), /width: 20px;[\s\S]*height: 20px/);
 });
 
-test("empty Recent files and Local drafts start collapsed and auto-expand only when they have items", () => {
-  assert.match(template, /data-sec="recent" data-open="false"[\s\S]*aria-expanded="false" aria-controls="sketchizi-recent-files-panel"/);
-  assert.match(template, /data-sec="drafts" data-open="false"[\s\S]*aria-expanded="false" aria-controls="sketchizi-closed-tabs-panel"/);
+test("Recent files and Local drafts are shown, and open, only when they have items", () => {
+  assert.match(template, /data-sec="recent" data-open="false" hidden[\s\S]*aria-expanded="false" aria-controls="sketchizi-recent-files-panel"/);
+  assert.match(template, /data-sec="drafts" data-open="false" hidden[\s\S]*aria-expanded="false" aria-controls="sketchizi-closed-tabs-panel"/);
   assert.match(menu, /syncSectionOpen\("recent", recentFiles\.length\)/);
   assert.match(menu, /syncSectionOpen\("drafts", closedTabs\.length\)/);
+  assert.match(menu, /setHidden\(section, count === 0\)/);
   assert.match(menu, /const open = count > 0/);
   assert.match(menu, /dataset\.userToggled === "true"/);
   assert.match(rule(menuCss, ".sketchizi-sec-head"), /min-height: 26px/);

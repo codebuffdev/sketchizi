@@ -52,21 +52,9 @@ html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) [
   padding: 0 !important; margin: 0 !important;
 }
 html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-native-settings-section { display: flex; flex-direction: column; gap: 8px; }
-html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-drawer-head { padding: 0; margin: 0; }
 html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-drawer-divider { margin: 0 !important; }
-/* action tiles */
-html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-ws-tiles { gap: 6px; padding: 0; }
-html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-ws-tile { gap: 8px; padding: 8px 10px; border-radius: 8px !important; font-size: 12px; font-weight: 500; }
-html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-ws-tile-icon { flex: 0 0 24px; width: 24px; height: 24px; }
-html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-ws-tile:focus-visible { outline-color: var(--accent-primary); }
 /* Recent files / Local drafts */
 html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-file-menu-recents { padding: 0; display: flex; flex-direction: column; gap: 2px; }
-html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-sec-tag {
-  flex: 0 0 auto; margin-left: 6px; padding: 1px 6px; border-radius: 999px;
-  background: var(--sk-chip, var(--accent-soft)); color: var(--sk-muted, inherit);
-  font-size: 9.5px; font-weight: 600; line-height: 1.4; letter-spacing: .02em; opacity: .85;
-}
-html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-sec-tag[hidden] { display: none !important; }
 /* Slim single-line community rows */
 html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-community-cards { gap: 6px; padding: 0; }
 html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .sketchizi-community-card {

@@ -969,7 +969,7 @@ function App() {
     openDesignTemplates: () => setDesignStudioOpen(true),
     openTemplate: (template) => openTemplateRef.current?.(template),
   });
-  useNativeSketchiziMenu({ apiRef, fileActionsRef, openDashboard, closedTabs, reopenClosedTab, deleteClosedTab, clearClosedTabs, currentFolder, currentFolderFiles, recentFiles, recentFolders, refreshCurrentFolderFiles, handleFileError, useThemeDefaultBackground: preferences.useThemeDefaultBackground, markCanvasBackgroundCustom: preferences.markCanvasBackgroundCustom });
+  useNativeSketchiziMenu({ apiRef, fileActionsRef, closedTabs, reopenClosedTab, deleteClosedTab, clearClosedTabs, currentFolder, currentFolderFiles, recentFiles, recentFolders, refreshCurrentFolderFiles, handleFileError, useThemeDefaultBackground: preferences.useThemeDefaultBackground, markCanvasBackgroundCustom: preferences.markCanvasBackgroundCustom });
   const handleExcalidrawChange = useExcalidrawScene({
     apiRef, nativeMenuOpenRef, setNativeMenuOpen, onNativeMenuOpen: closeLeftPanel, lastSelectionSignature,
     setSelectedCount, setSelectedElements, setSelectedConnector, queueSketchSave,
@@ -1213,17 +1213,8 @@ function App() {
     return () => window.removeEventListener("sketchizi:workspace-canvas-choice", handleWorkspaceCanvasChoice);
   }, [chooseStartupCanvas]);
 
-  // Hamburger Workspace tiles create a fresh editor tab rather than changing
-  // the mode or contents of the currently active tab. Cloud Files opens the
-  // Dashboard overlay instead.
+  // "This computer" in the + menu opens the file in its own tab, and leaves the active one as it is.
   useEffect(() => {
-    const createWorkspaceTab = (event) => {
-      const mode = event.detail?.mode;
-      if (mode !== "infinite") return;
-      startupChoiceMadeRef.current = true;
-      setStartupChooserOpen(false);
-      createCanvasTab();
-    };
     const openLocalFileInNewTab = () => {
       // The file is picked first, so that nothing is left behind when the person cancels.
       if (apiRef.current) { fileActionsRef.current.openDrawingFromDisk?.({ newTab: true }); return; }
@@ -1241,10 +1232,8 @@ function App() {
         });
       });
     };
-    window.addEventListener("sketchizi:workspace-create-tab", createWorkspaceTab);
     window.addEventListener("sketchizi:workspace-open-local-file", openLocalFileInNewTab);
     return () => {
-      window.removeEventListener("sketchizi:workspace-create-tab", createWorkspaceTab);
       window.removeEventListener("sketchizi:workspace-open-local-file", openLocalFileInNewTab);
     };
   }, [createCanvasTab, fileActionsRef, activeCanvasIdRef, canvasTabsRef, persistCanvasTabs, currentFileRef]);

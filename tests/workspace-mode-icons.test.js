@@ -24,10 +24,8 @@ test("workspace icons have slate light/dark colors and emerald System Design col
 
 test("tabs carry the glyph of their kind while the add control uses a plus", () => {
   const tabs = read("../src/components/app/CanvasTabs.jsx");
-  const menu = read("../src/features/navigation/useNativeSketchiziMenu.js");
   assert.match(tabs, /WorkspaceModeIcon/);
   assert.ok(tabs.includes("tab.type"));
   assert.ok(tabs.includes("Create new tab"));
   assert.ok(tabs.includes('<path d="M12 5v14M5 12h14" />'));
-  assert.ok(menu.includes('getWorkspaceModeIconMarkup("canvas")'));
 });

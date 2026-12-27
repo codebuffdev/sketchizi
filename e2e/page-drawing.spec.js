@@ -138,9 +138,9 @@ test("a page opened from a file has its drawings", async ({ page: tab }) => {
   const box = { id: "box", type: "rectangle", x: 3 * 40_000, y: 4 * 40_000, width: 160, height: 90, angle: 0, strokeColor: "#1e1e1e", backgroundColor: "transparent", fillStyle: "solid", strokeWidth: 2, strokeStyle: "solid", roughness: 0, opacity: 100, groupIds: [], frameId: null, roundness: null, seed: 1, version: 1, versionNonce: 1, isDeleted: false, boundElements: null, updated: 1, link: null, locked: false, index: "a0" };
   const { elements, extensions } = pageDoc("From a file\n\n```sketchizi-diagram\ndrawing:3_4\n```\n\nEnd", [box]);
   const file = { type: "sketchizi", formatVersion: 1, metadata: {}, extensions, diagram: { type: "excalidraw", version: 2, elements, appState: {}, files: {} } };
-  await tab.locator("[data-hamburger-trigger]").first().click();
+  await tab.getByRole("button", { name: "Create new tab" }).click();
   const chooser = tab.waitForEvent("filechooser");
-  await tab.locator("[data-sketchizi-open-file]").first().click();
+  await tab.getByRole("menuitem", { name: /This computer/ }).click();
   await (await chooser).setFiles({ name: "Plan.sketchizi", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) });
   await expect(tab.getByText("From a file").first()).toBeVisible();
   await expect(tab.locator(".mdb-drawing-picture svg path").first()).toBeVisible();
