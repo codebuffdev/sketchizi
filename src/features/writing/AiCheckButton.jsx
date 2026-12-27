@@ -79,7 +79,7 @@ export default function AiCheckButton({ field, checker, hidden }) {
     : kind === "failed" ? state.text
       : kind === "done" ? `${state.count ? `${state.count} found` : "No mistakes found"}${state.partial ? " in this part" : ""}${Number.isFinite(state.left) ? ` · ${state.left} left` : ""}`
         : "Check with AI";
-  const title = kind === "done" && Number.isFinite(state.left) ? `${state.partial ? "A long text is checked in parts, from the line with the caret on. " : ""}${state.left} AI questions left for now.` : TITLE;
+  const title = kind === "done" && Number.isFinite(state.left) ? `${state.partial ? "A long text is checked in parts, from the line with the caret on. Press again for the next part. " : ""}${state.left} AI questions left for now.` : TITLE;
   const keepCaret = (event) => event.preventDefault();
   return (
     <button ref={ref} type="button" className={`sk-ai-check is-${kind}`} title={title} aria-busy={kind === "busy"} tabIndex={-1}

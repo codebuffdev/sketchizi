@@ -4,7 +4,7 @@ import { fetchCurrentUser } from "../auth/authClient.js";
 import { aiApiRequest, aiApiRequestWithTimeout, createRequestId } from "../ai/aiApiClient.js";
 import { classifyChatFailure, classifyRequestStatus } from "../ai/aiRequestLifecycle.js";
 import { createContextSnapshot } from "../ai/diagramContextBuilder.js";
-import { AI_QUESTION, findingsFrom } from "./aiFindings.js";
+import { AI_QUESTION, readFindings } from "./aiFindings.js";
 
 const WAIT_MS = 60_000;
 const POLL_MS = 1000;
@@ -55,5 +55,5 @@ export async function checkWithAi(pieces) {
     response = await waitForAnswer(requestId);
   }
   const { usage } = response;
-  return { findings: findingsFrom(response.answer, pieces), left: usage && !usage.admin ? usage.accountRemaining : null };
+  return { findings: readFindings(response.answer, pieces), left: usage && !usage.admin ? usage.accountRemaining : null };
 }

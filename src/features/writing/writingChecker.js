@@ -27,6 +27,7 @@ export function createWritingChecker({ onHide, onField }) {
   const fields = new Map(); // field -> { mirror, issues, text, ai }
   const remembered = new Map(); // text -> what the AI found in it, for a text that is closed and opened again
   let scope = null, timer = 0, run = 0, started = false;
+  let last = null; // of a long text: { target, caret, size, to }, how far the AI has read
 
   const paint = () => {
     const ranges = [];
@@ -36,7 +37,7 @@ export function createWritingChecker({ onHide, onField }) {
   const drop = (field) => { fields.get(field)?.mirror?.remove(); fields.delete(field); };
   const watcher = new MutationObserver((changes) => {
     if (changes.every((change) => change.target.classList?.contains("sk-writing-mirror") || [...change.addedNodes, ...change.removedNodes].some((node) => node.className === "sk-writing-mirror"))) return;
-    if (!scope?.isConnected) leave(); else later();
+    if (!scope?.isConnected) leave(); else if (started) later();
   });
 
   function leave() {
@@ -73,9 +74,16 @@ export function createWritingChecker({ onHide, onField }) {
     return entry.ai || [];
   }
 
-  async function checkField(field, current) {
+  function entryOf(field) {
     let entry = fields.get(field);
     if (!entry) fields.set(field, entry = { mirror: field.nodeName === "TEXTAREA" ? createMirror(field) : null, issues: [] });
+    return entry;
+  }
+  const hasSentence = (list) => list.some((field) => wordsIn(field.value ?? field.textContent) >= MIN_WORDS);
+  const fieldsIn = (target) => (target.matches(FIELDS) ? [target] : [...target.querySelectorAll(FIELDS)]);
+
+  async function checkField(field, current) {
+    const entry = entryOf(field);
     const source = field.matches(MARKDOWN);
     const lines = linesToCheck((entry.mirror?.read() || readEditable(field)).text, source);
     const found = await checkLines(lines.map((line) => line.text), source ? "markdown" : "plaintext");
@@ -84,12 +92,12 @@ export function createWritingChecker({ onHide, onField }) {
     const now = entry.mirror?.read() || readEditable(field);
     const caret = document.activeElement === field ? caretOf(field) : -1;
     const { ignored } = getWritingSettings();
-    const drawn = ({ start, end, message, fixes }) => {
+    const drawn = ({ start, end, message, fixes }, fromAi = false) => {
       const issue = { field, start, end, words: now.text.slice(start, end), message, fixes: fixes.slice(0, 3), range: now.rangeOf(start, end) };
-      const typing = end === caret && end === now.text.trimEnd().length; // the word is not finished yet
+      const typing = !fromAi && end === caret && end === now.text.trimEnd().length; // the word is not finished yet
       return issue.range && !typing && !ignored.has(issueKey(issue)) ? [issue] : [];
     };
-    const ai = aiFindings(entry, now.text).flatMap(drawn);
+    const ai = aiFindings(entry, now.text).flatMap((item) => drawn(item, true));
     const quick = lines.flatMap((line, index) => (now.text.startsWith(line.text, line.start) ? usefulIssues(line.text, found[index], line.previous) : [])
       .flatMap((lint) => drawn({ ...lint, start: line.start + lint.start, end: line.start + lint.end })));
     // The AI saw the whole sentence, so where both found something its advice is shown.
@@ -99,15 +107,15 @@ export function createWritingChecker({ onHide, onField }) {
   async function check() {
     if (!scope?.isConnected) { leave(); return; }
     const current = ++run;
-    const list = scope.matches(FIELDS) ? [scope] : [...scope.querySelectorAll(FIELDS)];
+    const list = fieldsIn(scope);
     const active = list.indexOf(document.activeElement);
     if (active > 0) list.unshift(...list.splice(active, 1)); // where you write comes first
     if (!started) {
-      if (!list.some((field) => wordsIn(field.value ?? field.textContent) >= MIN_WORDS)) return;
+      if (!hasSentence(list)) return;
       started = true;
     }
     [...fields.keys()].filter((field) => !list.includes(field)).forEach(drop);
-    onField(list.some((field) => wordsIn(field.value ?? field.textContent) >= MIN_WORDS) ? scope : null);
+    onField(hasSentence(list) ? scope : null);
     try {
       for (const field of list) {
         await checkField(field, current);
@@ -132,7 +140,13 @@ export function createWritingChecker({ onHide, onField }) {
     }
     later();
   };
-  const onFocus = (event) => { const field = started && fieldOf(event); if (field) { enter(field); later(); } };
+  /** Until something is written, a click in a text only offers the AI check; the quick checker is not fetched for it. */
+  const onFocus = (event) => {
+    const field = fieldOf(event);
+    if (!field) return;
+    enter(field);
+    if (started) later(); else onField(hasSentence(fieldsIn(scope)) ? scope : null);
+  };
 
   function start() {
     document.addEventListener("input", onInput, true);
@@ -175,21 +189,27 @@ export function createWritingChecker({ onHide, onField }) {
     async checkWithAi(target, ask) {
       const parts = []; // the texts, as if they were one below the other
       let base = 0, caret = -1;
-      for (const field of target.matches(FIELDS) ? [target] : target.querySelectorAll(FIELDS)) {
-        const entry = fields.get(field);
-        if (!entry) continue;
+      for (const field of fieldsIn(target)) {
+        const entry = entryOf(field); // the quick check may not have come this far
         const { text } = entry.mirror?.read() || readEditable(field);
         if (document.activeElement === field && caretOf(field) >= 0) caret = base + caretOf(field);
         parts.push({ field, entry, text, base, lines: linesToCheck(text, field.matches(MARKDOWN)).map((line) => ({ text: line.text, start: base + line.start })) });
         base += text.length + 1;
       }
-      const { pieces, partial } = piecesFor(parts.flatMap((part) => part.lines), caret);
+      const lines = parts.flatMap((part) => part.lines);
+      const goesOn = last?.target === target && last.caret === caret && last.size === base;
+      const { pieces, partial } = piecesFor(lines, goesOn ? last.to + 1 : caret);
       if (!pieces.length) return { count: 0, partial, left: null };
       const { findings, left } = await ask(pieces);
       const from = pieces[0].start, to = pieces.at(-1).start + pieces.at(-1).text.length;
+      const more = lines.some((line) => line.start + line.text.length > to);
+      last = partial ? { target, caret, size: base, to: more ? to : -1 } : null;
+      started = true;
       for (const part of parts) {
         if (part.base + part.text.length < from || part.base > to) continue; // not read this time
         const own = findings.filter((item) => item.start >= part.base && item.end <= part.base + part.text.length).map((item) => ({ ...item, start: item.start - part.base, end: item.end - part.base }));
+        const before = part.entry.ai ? carryOver(part.entry.ai, part.entry.text, part.text) : remembered.get(part.text) || [];
+        own.push(...before.filter((item) => item.end + part.base <= from || item.start + part.base >= to)); // from another part of a long text
         remember(part.text, own);
         // Written on while the AI was reading: the findings move along in the next check.
         if (fields.get(part.field) === part.entry) Object.assign(part.entry, { ai: own, text: part.text });

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { AI_QUESTION, MAX_AI_CHARS, carryOver, findingsFrom, piecesFor } from "../src/features/writing/aiFindings.js";
+import { AI_QUESTION, MAX_AI_CHARS, carryOver, findingsFrom, piecesFor, readFindings } from "../src/features/writing/aiFindings.js";
 import { linesToCheck } from "../src/features/writing/grammarRules.js";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
@@ -64,4 +64,23 @@ test("text only leaves the device when the button is pressed, and one press is o
   assert.doesNotMatch(checker + card, /aiCheck\.js/);
   assert.equal(client.match(/createRequestId\(\)/g).length, 1);
   assert.match(client, /classifyChatFailure\(error, true\) !== "unknown"\) throw error;\s*response = await waitForAnswer\(requestId\)/);
+});
+
+test("a mistake that is there twice is found twice, and a wrong part number is put right", () => {
+  const text = "She go home. We eat. She go home.\nI recieved it and he recieved it.\nWe was late – again.";
+  const parts = piecesFor(linesToCheck(text)).pieces;
+  const words = (list) => findingsFrom(answer(list), parts).map((item) => [item.start, item.words]);
+  assert.deepEqual(words([{ id: "part-1", from: "She go home", to: "She goes home" }]), [[4, "go"], [25, "go"]]);
+  const spelled = { id: "part-2", from: "recieved", to: "received" };
+  assert.equal(words([spelled]).length, 0, "one entry for two places: which one is not certain");
+  assert.equal(words([spelled, spelled]).length, 2);
+  assert.deepEqual(words([{ id: "part-1", from: "We was late - again", to: "We were late - again" }]).map(([, word]) => word), ["was"]);
+  assert.equal(words([{ id: "part-9", from: "late", to: "early" }]).length, 0, "one word is too little to go by");
+  assert.match(AI_QUESTION, /spelling/);
+});
+
+test("mistakes that fit nowhere are an error, a clean text is not", () => {
+  assert.throws(() => readFindings(answer([{ id: "part-1", from: "not there at all", to: "x" }]), pieces), { code: "unreadable_answer" });
+  assert.deepEqual(readFindings("[]", pieces), []);
+  assert.deepEqual(readFindings(answer([{ id: "part-1", from: "fine", to: "fine" }]), pieces), []);
 });
