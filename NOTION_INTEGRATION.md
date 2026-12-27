@@ -13,7 +13,7 @@ contract, environment variables, Notion OAuth setup and deployment are documente
 
 - **Every other tab (not Todo) → Save to Notion** (next to Download on the active tab): `NotionTabPublish.jsx` opens the
   same dialog with content from `notionTabContent.js`: one picture per canvas, page or frame; System Design cards as an
-  architecture diagram; a Thinking Board as its text outline.
+  architecture diagram; a Brainstorming board as its text outline.
 
 - **New tab (+) → Open from Notion**: `NotionOpenDialog.jsx` opens a Notion page as a Markdown tab that stays in sync
   with Notion (two-way). The tab keeps `tab.notionLive` (page id, base, last synced text). `useNotionLiveSync` in

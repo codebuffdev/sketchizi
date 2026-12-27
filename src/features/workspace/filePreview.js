@@ -12,7 +12,7 @@ const PREVIEW_HEIGHT = 400;
 const MAX_REMEMBERED = 160;
 
 export const FILE_KIND_LABELS = Object.freeze({
-  canvas: "Canvas", [SYSTEM_DESIGN_TAB_MODE]: "System design", network: "Network", frames: "Storyboard", thinking: "Thinking board", markdown: "Markdown page",
+  canvas: "Canvas", [SYSTEM_DESIGN_TAB_MODE]: "System design", network: "Network", frames: "Storyboard", thinking: "Brainstorming", markdown: "Markdown page",
 });
 
 /** The kinds a new file can be: storyboards are only opened, not made any more. */

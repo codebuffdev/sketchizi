@@ -480,3 +480,41 @@ test("link and unlink are no-ops for unknown clusters, loose cards and already-c
   const stored = normalizeBoard(JSON.parse(JSON.stringify(model.unlinkCards(board, [inside.card.id], T))), T);
   assert.equal(stored.cards[0].unlinked, true, "the flag survives a save/load round trip");
 });
+
+test("tidy up: loose cards in groups by type; clustered and joined cards, clusters and notes stay", () => {
+  const { tidyCards } = model;
+  let board = createBoard({ now: T });
+  const put = (input) => { const made = addCard(board, { avoidOverlap: false, ...input }, T); board = made.board; return made.card.id; };
+  const loose = Array.from({ length: 9 }, (_, i) => put({ x: (i * 97) % 300, y: i * 31, title: `n${i}` }));
+  const asked = put({ x: 40, y: 10, type: "question", title: "why?" });
+  const a = put({ x: 900, y: 900 }); const b = put({ x: 1300, y: 900 });
+  board = model.addEdge(board, a, b, "", T).board;
+  const at = (from, id) => { const c = from.cards.find((card) => card.id === id); return [c.x, c.y]; };
+  const done = tidyCards(board, [], T + 1);
+  assert.equal(done.count, 10);
+  assert.deepEqual([at(done.board, a), at(done.board, b)], [at(board, a), at(board, b)], "joined cards stay");
+  const boxes = done.board.cards;
+  for (const p of boxes) for (const q of boxes) if (p !== q) assert.ok(p.x + p.width <= q.x || q.x + q.width <= p.x || p.y + p.height <= q.y || q.y + q.height <= p.y, "nothing overlaps");
+  assert.ok(at(done.board, asked)[0] > Math.max(...loose.map((id) => at(done.board, id)[0])), "questions beside the notes");
+  assert.equal(tidyCards(done.board, [], T + 2).board, done.board, "a tidy board is left alone");
+  // Only the chosen ones, when more than one is chosen.
+  const some = tidyCards(board, loose.slice(0, 3), T + 1);
+  assert.equal(some.count, 3);
+  assert.deepEqual(at(some.board, asked), at(board, asked));
+  assert.equal(tidyCards(createBoard({ now: T })).count, 0);
+});
+
+test("typing a topic starts a mind map with that topic and no made-up branches", () => {
+  const started = model.startMindMap(createBoard({ now: T }), "  Better onboarding ", 100, 50, T);
+  assert.deepEqual(started.map.nodes.map((n) => n.text), ["Better onboarding"]);
+  assert.equal(started.board.mindMaps.length, 1);
+  assert.deepEqual([started.map.x, started.map.y], [100, 50]);
+});
+
+test("the board is called Brainstorming; boards named by the old default still count as unnamed", async () => {
+  assert.match(read("src/components/app/CanvasTabs.jsx"), /mode: "thinking"[^}]*title: "Brainstorming"/);
+  const visible = ["src/App.jsx", "src/components/app/CanvasTabs.jsx", "src/features/workspace/filePreview.js", "src/features/links/linkPickerModel.js"].map(read).join("\n").replace(/^\s*(\/\/|\*|\{?\/\*).*$/gm, "");
+  assert.doesNotMatch(visible, /["`>]Thinking [Bb]oard/);
+  const source = read("src/features/workspace/tabClose.js").match(/DEFAULT_UNTITLED_NAMES = \/(.+)\/i;/)[1];
+  for (const name of ["Thinking Board 2", "Brainstorm 1"]) assert.match(name, new RegExp(source, "i"));
+});

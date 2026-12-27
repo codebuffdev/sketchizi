@@ -31,7 +31,7 @@ export const WELCOME_GROUPS = Object.freeze([
 /** Extra words people type for each canvas (goals and templates, not only names). */
 export const WELCOME_KEYWORDS = Object.freeze({
   infinite: "freeform whiteboard sketch draw drawing canvas diagram flowchart flow chart wireframe doodle infinite storyboard frames slides walkthrough presentation present sequence steps tutorial deck",
-  thinking: "mindmap mind map brainstorm ideas idea notes thoughts connect cluster",
+  thinking: "thinking board mindmap mind map brainstorm ideas idea notes thoughts connect cluster",
   "system-design": "architecture system design cloud aws infrastructure diagram flowchart services database load stack microservices",
   network: "network networking router routing switch vlan subnet subnetting supernetting vlsm cidr ip address dhcp ping cisco packet tracer lan wan cable topology",
   docker: "docker compose yaml yml containers services devops studio infrastructure compare import",

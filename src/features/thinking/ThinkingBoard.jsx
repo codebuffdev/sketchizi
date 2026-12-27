@@ -4,7 +4,7 @@ import {
   addCard, addCluster, addEdge, addScratchDrafts, assignClusters, attachScratchToMindNode, bezierBetween, cardsToTaskInputs, clusterMemberIds, clusterUnderCard, linkCardsToCluster, unlinkCards, createHistory, deleteCards,
   deleteCluster, deleteEdge, dropAllScratch, dropScratch, duplicateCards, edgeGeometry, fitViewport, moveCards, moveCluster, normalizeBoard,
   normalizeTag, parseBody, pickAnchors, pushHistory, redo, removeScratch, screenToWorld, spawnChild, spawnSibling, taskProgress,
-  setMindMaps, toggleCheckbox, undo, unresolvedQuestions, updateCard, updateCluster, updateEdge, worldToScreen, zoomAt, moveCardsWithWrappers, moveClusterFrame } from "./thinkingModel.js";
+  setMindMaps, startMindMap, tidyCards, toggleCheckbox, undo, unresolvedQuestions, updateCard, updateCluster, updateEdge, worldToScreen, zoomAt, moveCardsWithWrappers, moveClusterFrame } from "./thinkingModel.js";
 import { useFlushOnLeave } from "../../hooks/useFlushOnLeave.js";
 import { taskActions } from "../tasks/useTaskStore.js";
 import { frameworkById, layoutFramework } from "./frameworksData.js";
@@ -53,6 +53,7 @@ const ICONS = {
   card: <><rect x="4" y="5" width="16" height="14" rx="2.5" /><path d="M12 9.5v5M9.5 12h5" /></>,
   cluster: <rect x="3.5" y="4.5" width="17" height="15" rx="3.5" strokeDasharray="3 3" />,
   connect: <><circle cx="6" cy="7" r="2.4" /><circle cx="18" cy="17" r="2.4" /><path d="M8.2 8.2c4 .5 3 6.5 7.6 7.5" /></>,
+  tidy: <><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" /></>,
   undo: <><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></>,
   redo: <><path d="m15 14 5-5-5-5" /><path d="M20 9H10a6 6 0 0 0 0 12h3" /></>,
   drawer: <><rect x="3.5" y="4" width="17" height="16" rx="2.5" /><path d="M14.5 4v16" /></>,
@@ -116,29 +117,32 @@ const Card = memo(function Card({ card, selected, editing, linkable, openQuestio
       onPointerDown={(event) => actions.cardPointerDown(event, card.id)}
       onDoubleClick={(event) => actions.cardDoubleClick(event, card.id)}
     >
-      <div className="tb-card-head">
-        <button type="button" className="tb-pill" data-nodrag="" tabIndex={-1} title={`${type.label}. Click to change the type (or press 1-4)`} aria-label={`Card type: ${type.label}. Click to change`}
-          onClick={() => actions.cycleType(card.id)}>{type.label}</button>
+      {(card.type !== "note" || progress.total > 0) && <div className="tb-card-head">
+        {card.type !== "note" && <button type="button" className="tb-pill" data-nodrag="" tabIndex={-1} title={`${type.label}. Click to change the type (or press 1-4)`} aria-label={`Card type: ${type.label}. Click to change`}
+          onClick={() => actions.cycleType(card.id)}>{type.label}</button>}
         {openQuestion && <span className="tb-open" title="No insight or hypothesis linked yet">Open</span>}
         {progress.total > 0 && <span className="tb-progress">{progress.done}/{progress.total}</span>}
+      </div>}
+      <div className="tb-card-title-box" data-text={card.title || "Untitled"}>
+        <textarea
+          ref={titleRef}
+          className="tb-card-title"
+          rows={1}
+          value={card.title}
+          placeholder={editing === "title" ? "Type an idea" : "Untitled"}
+          readOnly={editing !== "title"}
+          tabIndex={editing === "title" ? 0 : -1}
+          data-nodrag={editing === "title" ? "" : undefined}
+          aria-label="Card title"
+          onChange={(event) => actions.patchCard(card.id, { title: event.target.value.replace(/\s*\n\s*/g, " ") })}
+          onFocus={actions.beginEdit}
+          onBlur={() => actions.endEdit(card.id)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") { event.preventDefault(); actions.edit(card.id, "body"); }
+            else if (event.key === "Escape") { event.stopPropagation(); actions.stopEditing(); }
+          }}
+        />
       </div>
-      <input
-        ref={titleRef}
-        className="tb-card-title"
-        value={card.title}
-        placeholder="Untitled"
-        readOnly={editing !== "title"}
-        tabIndex={editing === "title" ? 0 : -1}
-        data-nodrag={editing === "title" ? "" : undefined}
-        aria-label="Card title"
-        onChange={(event) => actions.patchCard(card.id, { title: event.target.value })}
-        onFocus={actions.beginEdit}
-        onBlur={() => actions.endEdit(card.id)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") { event.preventDefault(); actions.edit(card.id, "body"); }
-          else if (event.key === "Escape") { event.stopPropagation(); actions.stopEditing(); }
-        }}
-      />
       {editing === "body" ? (
         <textarea
           ref={bodyRef}
@@ -219,6 +223,31 @@ const Cluster = memo(function Cluster({ cluster, count, actions }) {
     </div>
   );
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Empty board
+
+function EmptyStart({ active, drawerOpen, onTopic, onFramework, onMore, onBlank }) {
+  const [topic, setTopic] = useState("");
+  const inputRef = useRef(null);
+  useEffect(() => { if (active && window.matchMedia?.("(pointer: fine)").matches) inputRef.current?.focus({ preventScroll: true }); }, [active]);
+  return (
+    <div className={`tb-empty${drawerOpen ? " is-beside-drawer" : ""}`}>
+      <h2 id="tb-empty-title">What are we brainstorming?</h2>
+      <form className="tb-topic" onSubmit={(event) => { event.preventDefault(); onTopic(topic); }} onPointerDown={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
+        <input ref={inputRef} value={topic} maxLength={200} placeholder="Type a topic" aria-labelledby="tb-empty-title" autoComplete="off"
+          onChange={(event) => setTopic(event.target.value)} onKeyDown={(event) => { event.stopPropagation(); if (event.key === "Escape") event.currentTarget.blur(); }} />
+        <button type="submit" className="tb-btn is-primary" disabled={!topic.trim()}>Start</button>
+      </form>
+      <div className="tb-empty-actions" role="group" aria-label="Other ways to start" onPointerDown={(event) => event.stopPropagation()}>
+        <button type="button" onClick={() => onFramework("pros-cons-unknowns")}>Pros and cons</button>
+        <button type="button" onClick={() => onFramework("five-whys")}>5 Whys</button>
+        <button type="button" onClick={onMore}>More layouts</button>
+        <button type="button" onClick={onBlank}>Blank board</button>
+      </div>
+    </div>
+  );
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Main component
@@ -495,6 +524,23 @@ export default function ThinkingBoard({
     flash(`Added ${framework.title} to the board.`);
   }, [centerPoint, commit, flash, revealRect, setSelected]);
 
+  /** An empty board starts with its topic in the middle, ready for the first branch (Tab). */
+  const startTopic = useCallback((topic) => {
+    if (!topic.trim()) return;
+    const c = centerPoint();
+    const started = startMindMap(boardRef.current, topic, c.x, c.y);
+    commit(started.board);
+    setSelected([]); setSelectedEdge(null); setMmSel(started.map.nodes[0].id); setMmEditing(null);
+  }, [centerPoint, commit, setSelected]);
+
+  const tidyUp = useCallback(() => {
+    const result = tidyCards(boardRef.current, selectedRef.current);
+    if (!result.count) { flash("Nothing to tidy: cards in a cluster or joined by a line stay where they are."); return; }
+    if (result.board === boardRef.current) flash("Already tidy.");
+    else commit(result.board);
+    revealRect(result.rect);
+  }, [commit, flash, revealRect]);
+
   const zoomBy = useCallback((factor) => {
     const { width, height } = sizeRef.current;
     setView(zoomAt(viewRef.current, factor, width / 2, height / 2));
@@ -514,14 +560,14 @@ export default function ThinkingBoard({
       : boardRef.current.cards.filter((card) => card.type === "hypothesis" || card.type === "insight");
     const inputs = cardsToTaskInputs(chosen);
     if (!inputs.length) { flash("Select cards, or add a hypothesis or insight, to send to Todo."); return; }
-    inputs.forEach((input) => taskActions.addTask({ ...input, notes: input.notes ? `${input.notes}\n\nFrom Thinking Board “${boardRef.current.title}”` : `From Thinking Board “${boardRef.current.title}”` }));
+    inputs.forEach((input) => taskActions.addTask({ ...input, notes: input.notes ? `${input.notes}\n\nFrom Brainstorming “${boardRef.current.title}”` : `From Brainstorming “${boardRef.current.title}”` }));
     flash(`Added ${inputs.length} ${inputs.length === 1 ? "task" : "tasks"} to Todo.`);
     setMenu(null);
   }, [flash]);
 
   const addCheckedToTodo = useCallback((inputs) => {
     const title = boardRef.current.title;
-    inputs.forEach((input) => taskActions.addTask({ ...input, notes: input.notes ? `${input.notes}\n\nFrom Thinking Board “${title}”` : `From Thinking Board “${title}”` }));
+    inputs.forEach((input) => taskActions.addTask({ ...input, notes: input.notes ? `${input.notes}\n\nFrom Brainstorming “${title}”` : `From Brainstorming “${title}”` }));
     flash(`Added ${inputs.length} ${inputs.length === 1 ? "task" : "tasks"} to Todo.`);
     setModal(null);
   }, [flash]);
@@ -1141,11 +1187,11 @@ export default function ThinkingBoard({
   const sketchHint = { pen: "Drawing · P switches to the highlighter · Esc to finish", highlighter: "Highlighting · P switches to the pen · Esc to finish", eraser: "Erasing ink · Esc to finish", text: "Click to place text", sticky: "Click to drop a sticky" }[tool];
 
   return (
-    <div className={`tb-root ${isDarkTheme ? "is-dark" : "is-light"}`} data-testid="thinking-board" aria-label="Thinking Board">
+    <div className={`tb-root ${isDarkTheme ? "is-dark" : "is-light"}`} data-testid="thinking-board" aria-label="Brainstorming">
       {/* stage */}
       <div
         ref={stageRef}
-        className={`tb-stage${panning ? " is-panning" : ""}${tool === "connect" ? " is-connecting" : ""}${tool === "pan" || spaceHeld ? " is-hand" : ""}${marquee ? " is-marquee" : ""}${isSketchTool ? ` is-sketching is-tool-${tool}` : ""}`}
+        className={`tb-stage${panning ? " is-panning" : ""}${tool === "connect" ? " is-connecting" : ""}${tool === "pan" || spaceHeld ? " is-hand" : ""}${marquee ? " is-marquee" : ""}${selected.length > 1 ? " has-many-selected" : ""}${isSketchTool ? ` is-sketching is-tool-${tool}` : ""}`}
         style={{
           backgroundSize: `${24 * view.zoom}px ${24 * view.zoom}px`,
           backgroundPosition: `${view.panX}px ${view.panY}px`,
@@ -1294,14 +1340,8 @@ export default function ThinkingBoard({
         )}
 
         {isEmpty && !dismissedEmpty && !isSketchTool && (
-          <div className="tb-empty">
-            <h2>Start with a messy thought</h2>
-            <p>Double-click anywhere to add a card, or dump raw ideas into the scratchpad and sort them later.</p>
-            <div className="tb-empty-actions">
-              <button type="button" className="tb-btn is-primary" onClick={() => insertFramework("first-principles")}>Use First-Principles</button>
-              <button type="button" className="tb-btn" onClick={() => setDismissedEmpty(true)}>Blank canvas</button>
-            </div>
-          </div>
+          <EmptyStart active={active} drawerOpen={drawerOpen} onTopic={startTopic} onFramework={insertFramework}
+            onMore={() => setModal({ type: "gallery" })} onBlank={() => setDismissedEmpty(true)} />
         )}
 
         {mmSelectedId && !mmEditing && !showHint && (
@@ -1328,7 +1368,7 @@ export default function ThinkingBoard({
 
       {/* status cluster (bottom-right): open questions. Save state lives in the tab; the scratchpad toggle is in the dock. */}
       <div className="tb-status" role="group" aria-label="Board status">
-        {openQuestions.length > 0 && (
+        {openQuestions.length > 0 && !drawerOpen && (
           <button type="button" className="tb-open-chip" onClick={nextOpenQuestion} title="Jump to the next question with no insight or hypothesis linked">
             {openQuestions.length} open {openQuestions.length === 1 ? "question" : "questions"} · jump to next
           </button>
@@ -1354,7 +1394,7 @@ export default function ThinkingBoard({
         <button type="button" className={`tb-dock-btn${tool === "pan" ? " is-on" : ""}`} aria-pressed={tool === "pan"} title="Pan (H) · or hold Space and drag" onClick={() => { setTool(tool === "pan" ? "select" : "pan"); setConnectFrom(null); }}><Icon>{ICONS.hand}</Icon><kbd>H</kbd></button>
         <button type="button" className="tb-dock-btn" title="New card (N)" onClick={newCardAtCenter}><Icon>{ICONS.card}</Icon><kbd>N</kbd></button>
         <button type="button" className="tb-dock-btn" title="New cluster (C)" onClick={newClusterAtCenter}><Icon>{ICONS.cluster}</Icon><kbd>C</kbd></button>
-        <button type="button" className={`tb-dock-btn${moveTogether ? " is-on" : ""}`} aria-pressed={moveTogether} title={moveTogether ? "Clusters carry their linked cards (G). Hold Alt while dragging a cluster to move only the frame." : "Clusters move without their cards (G). Hold Alt while dragging a cluster to carry its cards."} onClick={() => setMoveTogether((on) => !on)}><Icon>{ICONS.link}</Icon><kbd>G</kbd></button>
+        {board.clusters.length > 0 && <button type="button" className={`tb-dock-btn${moveTogether ? " is-on" : ""}`} aria-pressed={moveTogether} title={moveTogether ? "Clusters carry their linked cards (G). Hold Alt while dragging a cluster to move only the frame." : "Clusters move without their cards (G). Hold Alt while dragging a cluster to carry its cards."} onClick={() => setMoveTogether((on) => !on)}><Icon>{ICONS.link}</Icon><kbd>G</kbd></button>}
         <button type="button" className={`tb-dock-btn${tool === "connect" ? " is-on" : ""}`} aria-pressed={tool === "connect"} title="Connect cards (L)" onClick={() => setTool(tool === "connect" ? "select" : "connect")}><Icon>{ICONS.connect}</Icon><kbd>L</kbd></button>
         <span className="tb-dock-sep" aria-hidden="true" />
         <button type="button" className={`tb-dock-btn${tool === "pen" || tool === "highlighter" ? " is-on" : ""}`} aria-pressed={tool === "pen" || tool === "highlighter"}
@@ -1366,6 +1406,7 @@ export default function ThinkingBoard({
         <button type="button" className={`tb-dock-btn${tool === "text" ? " is-on" : ""}`} aria-pressed={tool === "text"} title="Text (T) · click anywhere to write" onClick={() => switchTool("text")}><Icon>{ICONS.text}</Icon><kbd>T</kbd></button>
         <button type="button" className={`tb-dock-btn${tool === "sticky" ? " is-on" : ""}`} aria-pressed={tool === "sticky"} title="Sticky note (S) · Tab inside one adds the next" onClick={() => switchTool("sticky")}><Icon>{ICONS.sticky}</Icon><kbd>S</kbd></button>
         <span className="tb-dock-sep" aria-hidden="true" />
+        <button type="button" className="tb-dock-btn" aria-label="Tidy up" title="Tidy up: sort loose cards into groups by type" disabled={board.cards.length < 2} onClick={tidyUp}><Icon>{ICONS.tidy}</Icon></button>
         {/* Frameworks and Send to live in the dock as icons; their popovers open upwards. */}
         <TopActionBar
           menu={menu}

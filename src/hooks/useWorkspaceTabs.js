@@ -542,14 +542,14 @@ export function useWorkspaceTabs({
     const isNetworkTab = requestedMode === "network";
     const nextNetworkNumber = currentTabs.reduce((max, tab) => Math.max(max, Number(String(tab.name || "").match(/^Network (\d+)$/)?.[1] || 0)), 0) + 1;
     const nextMarkdownNumber = currentTabs.reduce((max, tab) => Math.max(max, Number(String(tab.name || "").match(/^Markdown (\d+)$/)?.[1] || 0)), 0) + 1;
-    const nextThinkingNumber = currentTabs.reduce((max, tab) => Math.max(max, Number(String(tab.name || "").match(/^Thinking Board (\d+)$/)?.[1] || 0)), 0) + 1;
+    const nextThinkingNumber = currentTabs.reduce((max, tab) => Math.max(max, Number(String(tab.name || "").match(/^(?:Thinking Board|Brainstorm) (\d+)$/)?.[1] || 0)), 0) + 1;
     // Storyboards keep their own counter; legacy "Frames N" tabs count too so numbers never repeat.
     const nextStoryboardNumber = currentTabs.reduce((max, tab) => Math.max(max, Number(String(tab.name || "").match(/^(?:Frames|Storyboards?) (\d+)$/)?.[1] || 0)), 0) + 1;
     // A Storyboards (stored as "frames") board opens with "Frame 1" centred in the viewport instead of an empty void.
     const framesScaffold = isFramesTab ? createFramesScaffold(apiRef.current?.getAppState?.() || {}) : null;
     const nextTab = {
       id,
-      name: requestedName || (isSystemDesignTab ? `System Design ${nextNumber}` : isFramesTab ? `Storyboard ${nextStoryboardNumber}` : isThinkingTab ? `Thinking Board ${nextThinkingNumber}` : isMarkdownTab ? `Markdown ${nextMarkdownNumber}` : isNetworkTab ? `Network ${nextNetworkNumber}` : `Canvas ${nextNumber}`),
+      name: requestedName || (isSystemDesignTab ? `System Design ${nextNumber}` : isFramesTab ? `Storyboard ${nextStoryboardNumber}` : isThinkingTab ? `Brainstorm ${nextThinkingNumber}` : isMarkdownTab ? `Markdown ${nextMarkdownNumber}` : isNetworkTab ? `Network ${nextNetworkNumber}` : `Canvas ${nextNumber}`),
       type: requestedType,
       mode: requestedMode,
       ...createTabDates(), todoItems: [], todoTabOpen: false, todoTabActive: false, dirty: false,
@@ -558,7 +558,7 @@ export function useWorkspaceTabs({
       ...(isMarkdownTab ? { markdownDoc: createMarkdownDoc({ title: requestedName || `Markdown ${nextMarkdownNumber}`, ...(typeof markdownText === "string" ? { text: markdownText } : {}) }) } : {}),
       ...(isNetworkTab ? { networkLab: createLab({ title: requestedName || `Network ${nextNetworkNumber}` }) } : {}),
       // Extra tab fields set at creation, e.g. `notionLive` for a document opened from Notion (see features/notion/notionLive.js).
-      ...(isThinkingTab ? { thinkingBoard: createThinkingBoard({ title: requestedName || `Thinking Board ${nextThinkingNumber}` }) } : {}),
+      ...(isThinkingTab ? { thinkingBoard: createThinkingBoard({ title: requestedName || `Brainstorm ${nextThinkingNumber}` }) } : {}),
       ...(extra && typeof extra === "object" ? extra : {}),
       snapshot: {
         elements: framesScaffold?.elements || [],

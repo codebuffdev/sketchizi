@@ -25,7 +25,7 @@
   position: fixed;
   right: var(--bd-right);
   top: var(--bd-top);
-  bottom: var(--bd-bottom);
+  max-height: calc(100% - var(--bd-top) - var(--bd-bottom)); /* as tall as what is in it */
   z-index: 35;
   width: 340px;
   max-width: calc(100vw - 40px);
@@ -100,25 +100,22 @@
 .bd-add-btn:disabled { background: #cbd5e1; color: #fff; }
 
 /* ---- body ---- */
-.bd-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 14px 12px; display: flex; flex-direction: column; gap: 14px; scrollbar-width: thin; scrollbar-color: #e2e8f0 transparent; }
+.bd-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: 0 14px 12px; display: flex; flex-direction: column; gap: 14px; scrollbar-width: thin; scrollbar-color: #e2e8f0 transparent; }
 .bd-body::-webkit-scrollbar { width: 8px; }
 .bd-body::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 8px; border: 2px solid var(--bd-surface); }
 
 /* empty state */
-.bd-helper { padding: 12px 14px; border: 1px dashed var(--bd-border-strong); border-radius: 12px; background: var(--bd-surface-2); }
-.bd-helper strong { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; color: var(--bd-text); }
-.bd-helper ul { display: flex; flex-direction: column; gap: 6px; }
-.bd-helper li { position: relative; padding-left: 12px; font-size: 12px; line-height: 1.5; color: var(--bd-text-3); }
-.bd-helper li::before { content: ""; position: absolute; left: 1px; top: 8px; width: 3px; height: 3px; border-radius: 50%; background: var(--bd-muted); }
-.bd-helper b { font-weight: 600; color: var(--bd-text-2); }
-.bd-nudge { display: flex; flex-direction: column; gap: 8px; }
-.bd-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.bd-tip { font-size: 12px; line-height: 1.6; color: var(--bd-text-3); }
+.bd-nudge { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.bd-badge[hidden] { display: none; }
 .bd-chip { padding: 4px 10px; border: 1px solid var(--bd-border); border-radius: 999px; background: var(--bd-surface); color: var(--bd-text-2); font-size: 12px; line-height: 18px; text-align: left; transition: background 0.12s, border-color 0.12s, color 0.12s; }
 .bd-chip:hover { background: var(--bd-hair); border-color: var(--bd-border-strong); color: var(--bd-text); }
 
 /* queue */
 .bd-queue-bar { display: flex; align-items: center; justify-content: space-between; }
 .bd-link-btn { padding: 2px 6px; margin-right: -6px; border: 0; border-radius: 6px; background: transparent; color: var(--bd-text-3); font-size: 12px; font-weight: 500; transition: background 0.12s, color 0.12s; }
+.bd-link-btn.is-main { margin-right: 0; padding: 4px 10px; background: var(--bd-hair); color: var(--bd-text); font-weight: 600; }
+.bd-place:not(.is-suggested) { justify-content: center; min-width: 26px; min-height: 24px; padding-inline: 0; }
 .bd-link-btn:hover { background: var(--bd-hair); color: var(--bd-text); }
 .bd-queue { display: flex; flex-direction: column; gap: 8px; }
 
@@ -142,7 +139,7 @@
 .bd-remove:hover { background: #fee2e2; color: #dc2626; }
 @media (hover: none) { .bd-remove { opacity: 1; } }
 
-.bd-card-strip { display: flex; flex-wrap: wrap; gap: 3px; }
+.bd-card-strip { display: flex; align-items: center; gap: 3px; }
 .bd-place {
   display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border: 1px solid transparent; border-radius: 999px;
   background: var(--bd-surface-2); color: var(--bd-text-3); font-size: 11px; line-height: 18px; white-space: nowrap;
@@ -154,11 +151,6 @@
 
 /* ---- on the board ---- */
 .bd-foot { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; border-top: 1px solid var(--bd-hair); background: var(--bd-surface); }
-.bd-foot-row { display: flex; align-items: center; justify-content: space-between; }
-.bd-counters { display: flex; align-items: center; gap: 10px; }
-.bd-counter { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--bd-text-3); }
-.bd-counter b { font-weight: 600; font-variant-numeric: tabular-nums; }
-.bd-board-empty { padding: 10px 12px; border: 1px solid var(--bd-hair); border-radius: 10px; background: var(--bd-surface-2); color: var(--bd-text-3); font-size: 12px; line-height: 1.5; }
 
 .bd-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .bd-tile {

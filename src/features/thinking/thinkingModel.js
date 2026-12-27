@@ -780,6 +780,59 @@ export function insertMindMap(board, x, y, now = Date.now()) {
   return { board: touch({ ...board, mindMaps: [...(board.mindMaps || []), map] }, now), map, rect: { x: free.x, y: free.y, width: frame.width, height: frame.height } };
 }
 
+/** A mind map around one topic, with no branches yet: what typing a topic on an empty board starts. (x, y) is its centre. */
+export function startMindMap(board, topic, x, y, now = Date.now()) {
+  const map = createMindMap({ x, y, rootText: topic, branches: [] });
+  return { board: touch({ ...board, mindMaps: [...(board.mindMaps || []), map] }, now), map };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// tidy up
+
+const TIDY_ROWS = 6; // a type with more cards than this gets another column
+const TIDY_GROUP_GAP = 64;
+
+/**
+ * Sorts loose cards into neat groups, one per type, keeping their reading order. Cards inside a cluster or joined by a
+ * line stay: their place says something. With two or more loose cards selected only those move.
+ * Returns the same board when there is nothing to do, and `count`, the number of cards that are now sorted.
+ */
+export function tidyCards(board, selectedIds = [], now = Date.now()) {
+  const joined = new Set(board.edges.flatMap((edge) => [edge.sourceId, edge.targetId]));
+  const loose = board.cards.filter((card) => !card.clusterId && !joined.has(card.id));
+  const chosen = loose.filter((card) => selectedIds.includes(card.id));
+  const cards = chosen.length > 1 ? chosen : loose;
+  if (cards.length < 2) return { board, count: 0 };
+  const spot = new Map();
+  let left = 0;
+  let height = 0;
+  for (const type of SEMANTIC_TYPE_IDS) {
+    const group = cards.filter((card) => card.type === type).sort((a, b) => a.y - b.y || a.x - b.x);
+    if (!group.length) continue;
+    const columns = Math.ceil(group.length / TIDY_ROWS);
+    const columnWidth = Math.max(...group.map((card) => card.width)) + CARD_GAP;
+    let top = 0;
+    for (let index = 0; index < group.length; index += columns) {
+      const row = group.slice(index, index + columns);
+      row.forEach((card, column) => spot.set(card.id, { x: left + column * columnWidth, y: top }));
+      top += Math.max(...row.map((card) => card.height)) + CARD_GAP;
+    }
+    left += columns * columnWidth - CARD_GAP + TIDY_GROUP_GAP;
+    height = Math.max(height, top - CARD_GAP);
+  }
+  // Around everything that stays: other cards, clusters, mind maps, notes and drawings.
+  const others = { ...board, cards: board.cards.filter((card) => !spot.has(card.id)), clusters: [...board.clusters, ...sketchRects(board).map((r) => ({ x: r.x, y: r.y, width: r.w, height: r.h }))] };
+  const origin = findFreeRect(others, Math.min(...cards.map((card) => card.x)), Math.min(...cards.map((card) => card.y)), left - TIDY_GROUP_GAP, height);
+  const rect = { x: origin.x, y: origin.y, width: left - TIDY_GROUP_GAP, height };
+  const moved = board.cards.map((card) => {
+    const to = spot.get(card.id);
+    if (!to || (card.x === origin.x + to.x && card.y === origin.y + to.y)) return card;
+    return { ...card, x: origin.x + to.x, y: origin.y + to.y };
+  });
+  const same = moved.every((card, index) => card === board.cards[index]);
+  return { board: same ? board : touch({ ...board, cards: moved }, now), count: cards.length, rect };
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // templates: inserted at a point, never destructive
 
@@ -862,7 +915,7 @@ export function toMarkdownOutline(board) {
 
 /** One heading per cluster, insights promoted to sub-headings, the rest as bullets. */
 function toCardOutline(board) {
-  const lines = [`# ${board.title || "Thinking board"}`, ""];
+  const lines = [`# ${board.title || "Brainstorm"}`, ""];
   const render = (cards) => {
     const out = [];
     for (const type of ["insight", "hypothesis", "question", "note"]) {

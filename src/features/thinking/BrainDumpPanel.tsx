@@ -1,5 +1,5 @@
 /**
- * Brain dump: a floating, docked capture panel for the Sketchizi thinking board.
+ * Brain dump: a floating, docked capture panel for the Brainstorming board.
  *
  * The component is presentational and store-agnostic. It owns only transient UI state (composer text, armed type,
  * drag ghost, local filter). Queue items, board cards and every mutation come in through props, so it can sit on top
@@ -364,6 +364,7 @@ export function BrainDumpPanel(props: BrainDumpPanelProps) {
     onJumpToCard(next);
   };
 
+  const [nudge, setNudge] = useState(0);
   const waiting = items.length;
   const queue = useMemo(() => [...items].reverse(), [items]); // newest first, right under the composer
 
@@ -372,7 +373,7 @@ export function BrainDumpPanel(props: BrainDumpPanelProps) {
       {/* ---- header ---- */}
       <header className="bd-head">
         <h2 className="bd-title">Brain dump</h2>
-        <span className={`bd-badge${waiting > 0 ? " is-active" : ""}`} aria-live="polite">{waiting} waiting</span>
+        <span className="bd-badge is-active" aria-live="polite" hidden={waiting === 0}>{waiting} waiting</span>
         <span className="bd-head-spacer" />
         <kbd className="bd-keycap" title="Toggle the brain dump">B</kbd>
         <button type="button" className="bd-icon-btn" aria-label="Close brain dump" title="Close" onClick={onClose}><CloseIcon /></button>
@@ -386,7 +387,7 @@ export function BrainDumpPanel(props: BrainDumpPanelProps) {
             className="bd-textarea"
             rows={3}
             value={value}
-            placeholder="Dump your thoughts... (Enter to add, / to tag)"
+            placeholder="Write down every idea"
             aria-label="Capture a thought"
             onChange={(event) => handleChange(event.target.value)}
             onKeyDown={handleKeyDown}
@@ -400,7 +401,7 @@ export function BrainDumpPanel(props: BrainDumpPanelProps) {
                 return (
                   <button
                     key={type} type="button" className={`bd-type-dot${on ? " is-armed" : ""}`} aria-pressed={on}
-                    aria-label={meta.label} title={`${meta.label}: ${meta.hint} (/${type[0]})`}
+                    aria-label={meta.label} title={`${meta.label}: ${meta.hint} (or start with /${type[0]})`}
                     style={{ ["--bd-type" as string]: meta.color }} onClick={() => toggleArmed(type)}
                   >
                     <i aria-hidden="true" />
@@ -420,28 +421,17 @@ export function BrainDumpPanel(props: BrainDumpPanelProps) {
       <div className="bd-body">
         {waiting === 0 ? (
           <>
-            <section className="bd-helper" aria-label="How capture works">
-              <strong>Get it out of your head</strong>
-              <ul>
-                <li><kbd>Enter</kbd> adds a thought, <kbd>Shift</kbd> + <kbd>Enter</kbd> a line break, <kbd>{MOD_LABEL}</kbd> + <kbd>Enter</kbd> adds and places it</li>
-                <li>Start with <b>/q</b>, <b>/n</b>, <b>/i</b> or <b>/h</b> to tag it; paste a list for one thought per line</li>
-                <li><b>#tags</b> carry over to the card</li>
-              </ul>
-            </section>
-            <section className="bd-nudge" aria-label="Starter prompts">
-              <h3 className="bd-micro">Need a nudge?</h3>
-              <div className="bd-chips">
-                {NUDGE_PROMPTS.map((prompt) => (
-                  <button key={prompt} type="button" className="bd-chip" onClick={() => insertPrompt(prompt)}>{prompt}</button>
-                ))}
-              </div>
-            </section>
+            <p className="bd-tip">One idea per <kbd>Enter</kbd>, or paste a whole list. Place them on the board when you are done.</p>
+            <div className="bd-nudge">
+              <button type="button" className="bd-chip" title="Put this question in the box" onClick={() => insertPrompt(NUDGE_PROMPTS[nudge])}>{NUDGE_PROMPTS[nudge]}</button>
+              <button type="button" className="bd-link-btn" aria-label="Another question" onClick={() => setNudge((n) => (n + 1) % NUDGE_PROMPTS.length)}>Another</button>
+            </div>
           </>
         ) : (
           <>
             <div className="bd-queue-bar">
-              <h3 className="bd-micro">Waiting queue</h3>
-              <button type="button" className="bd-link-btn" onClick={onPlaceAll}>Place all</button>
+              <h3 className="bd-micro">Waiting</h3>
+              <button type="button" className="bd-link-btn is-main" onClick={onPlaceAll}>Place all</button>
             </div>
             <ul className="bd-queue">
               {queue.map((item) => (
@@ -463,22 +453,8 @@ export function BrainDumpPanel(props: BrainDumpPanelProps) {
       </div>
 
       {/* ---- on the board ---- */}
-      <footer className="bd-foot" aria-label="Board summary">
-        <div className="bd-foot-row">
-          <h3 className="bd-micro">On the board</h3>
-          <div className="bd-counters">
-            {THOUGHT_TYPE_ORDER.map((type) => (
-              <span key={type} className="bd-counter" title={`${counts[type]} ${counts[type] === 1 ? THOUGHT_TYPES[type].label : THOUGHT_TYPES[type].plural}`}>
-                <Dot type={type} /><b>{counts[type]}</b>
-              </span>
-            ))}
-          </div>
-        </div>
-
-        {boardCards.length === 0 ? (
-          <p className="bd-board-empty">Nothing on the board yet. Cards you place show up here, and clicking one jumps to it.</p>
-        ) : (
-          <div className="bd-tiles" role="group" aria-label="Filter board by type">
+      {boardCards.length > 0 && <footer className="bd-foot" aria-label="Board summary">
+        <div className="bd-tiles" role="group" aria-label="Filter board by type">
             {THOUGHT_TYPE_ORDER.map((type) => {
               const meta = THOUGHT_TYPES[type];
               const active = filter === type;
@@ -495,15 +471,14 @@ export function BrainDumpPanel(props: BrainDumpPanelProps) {
                 </button>
               );
             })}
-          </div>
-        )}
+        </div>
 
         {openQuestions.length > 0 && (
           <button type="button" className="bd-open-pill" onClick={jumpToNextQuestion}>
             {openQuestions.length} open {openQuestions.length === 1 ? "question" : "questions"} · jump to next →
           </button>
         )}
-      </footer>
+      </footer>}
 
       {ghost && createPortal(
         <div className={`bd-ghost${document.querySelector(".tb-root.is-dark") ? " is-dark" : ""}`} style={{ transform: `translate(${ghost.x + 12}px, ${ghost.y + 12}px)`, ["--bd-accent" as string]: THOUGHT_TYPES[ghost.type].color }}>
@@ -567,11 +542,11 @@ function QueueCard({ item, dragging, onRemove, onPlace, onNativeDragStart, onNat
             <button
               key={type} type="button" className={`bd-place${type === resolved ? " is-suggested" : ""}`}
               style={{ ["--bd-type" as string]: meta.color }}
-              title={`Place as ${meta.label}: ${meta.hint}`} aria-label={`Place as ${meta.label}`}
+              title={`Place on the board as ${meta.label}`} aria-label={`Place as ${meta.label}`}
               onPointerEnter={() => setHovered(type)} onFocus={() => setHovered(type)} onBlur={() => setHovered(null)}
               onClick={() => onPlace(type)}
             >
-              <i className="bd-dot" aria-hidden="true" />{meta.label}
+              <i className="bd-dot" aria-hidden="true" />{type === resolved && meta.label}
             </button>
           );
         })}

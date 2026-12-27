@@ -380,7 +380,7 @@ export function useDocumentPersistence({
     window.clearTimeout(thinkingSaveTimerRef.current);
     waitingTabContentSaveRef.current?.();
   }, []);
-  const saveThinkingBoardToCloud = useCallback((tabId, board) => saveTabContentToCloud(tabId, board, { thinkingBoard: board }, "Thinking Board"), [saveTabContentToCloud]);
+  const saveThinkingBoardToCloud = useCallback((tabId, board) => saveTabContentToCloud(tabId, board, { thinkingBoard: board }, "Brainstorming board"), [saveTabContentToCloud]);
   const saveMarkdownDocToCloud = useCallback((tabId, markdownDoc) => saveTabContentToCloud(tabId, markdownDoc, { markdownDoc }, "Markdown document"), [saveTabContentToCloud]);
   const saveNetworkLabToCloud = useCallback((tabId, networkLab) => saveTabContentToCloud(tabId, networkLab, { networkLab }, "network"), [saveTabContentToCloud]);
 

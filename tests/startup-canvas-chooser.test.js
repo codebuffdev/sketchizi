@@ -6,7 +6,7 @@ const appSource = await readFile(new URL("../src/App.jsx", import.meta.url), "ut
 const chooserCss = await readFile(new URL("../src/styles/startup-canvas-chooser.css", import.meta.url), "utf8");
 
 test("Start with chooser exposes all primary workspace options", () => {
-  for (const label of ["Infinity", "Todo", "System Design", "Thinking Board", "Markdown"]) {
+  for (const label of ["Infinity", "Todo", "System Design", "Brainstorming", "Markdown"]) {
     assert.match(appSource, new RegExp(`label: "${label}"`), `missing ${label} option`);
   }
   assert.match(appSource, /mode: "system-design"/);
@@ -15,7 +15,7 @@ test("Start with chooser exposes all primary workspace options", () => {
   assert.doesNotMatch(appSource, /mode: "storyboards"/); // any canvas has slides
   assert.doesNotMatch(appSource, /mode: "pages"/); // frames took its place
   assert.match(appSource, /mode: "thinking"/);
-  assert.match(appSource, /Brainstorm, connect and sort out ideas\./);
+  assert.match(appSource, /Collect ideas, connect them and sort them out\./);
 });
 
 test("System Design startup choice closes the chooser and opens the active workspace", () => {

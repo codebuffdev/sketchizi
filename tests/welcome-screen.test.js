@@ -11,7 +11,7 @@ const css = readFileSync(new URL("../src/styles/startup-canvas-chooser.css", imp
 
 const CHOICES = [
   { mode: "infinite", label: "Infinity", description: "A freeform canvas with no page boundaries.", tag: "Freeform" },
-  { mode: "thinking", label: "Thinking Board", description: "Brainstorm, connect and sort out ideas.", tag: "Brainstorm" },
+  { mode: "thinking", label: "Brainstorming", description: "Collect ideas, connect them and sort them out.", tag: "Ideas" },
   { mode: "system-design", label: "System Design", description: "Architect systems, simulate load & export stacks.", tag: "Architecture" },
   { mode: "network", label: "Network", description: "Connect routers and PCs, then test the routes.", tag: "Routing" },
   { mode: "todo", label: "Todo", description: "Plan and track tasks for your canvas.", tag: "Tasks" },

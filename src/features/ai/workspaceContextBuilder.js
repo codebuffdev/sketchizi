@@ -18,7 +18,7 @@ export const AI_SURFACES = Object.freeze({
   "system-design": { ...canvasUi, noun: "system design", scope: "the entire system design", prompts: ["Summarize this system design.", ...canvasUi.prompts.slice(1)] },
   frames: { noun: "storyboard", scope: "the entire storyboard", prompts: ["Summarize this storyboard.", "Explain the story frame by frame.", "Which step is unclear or missing?", "Suggest a better order for the frames."] },
   markdown: { noun: "document", scope: "this document", prompts: ["Summarize this document.", "What are the key points?", "What is unclear or missing?", "Suggest a better structure."] },
-  thinking: { noun: "board", scope: "this thinking board", prompts: ["Summarize this board.", "Which questions are still open?", "Which ideas contradict each other?", "What should I explore next?"] },
+  thinking: { noun: "board", scope: "this brainstorming board", prompts: ["Summarize this board.", "Which questions are still open?", "Which ideas contradict each other?", "What should I explore next?"] },
   network: { noun: "network", scope: "this network", prompts: ["Explain this network.", "Why can two machines not reach each other?", "What is set up wrong or missing?", "How could the addresses be planned better?"] },
   todo: { noun: "tasks", scope: "your task list", prompts: ["Summarize my tasks.", "What should I do first?", "Which tasks are blocked, and by what?", "Break the biggest task into steps."] },
 });
@@ -68,7 +68,7 @@ export function thinkingElements(board) {
     ...(board.mindMaps || []).flatMap((map, index) => mindMapRecords(map, index)),
   ];
   if (!records.length) return [];
-  return [about(`This is a thinking board${board.title ? ` named "${board.title}"` : ""}: cards (notes, questions, insights, hypotheses), clusters, links between cards, and mind maps.`), ...records];
+  return [about(`This is a brainstorming board${board.title ? ` named "${board.title}"` : ""}: cards (notes, questions, insights, hypotheses), clusters, links between cards, and mind maps.`), ...records];
 }
 
 function mindMapRecords(map, index) {
