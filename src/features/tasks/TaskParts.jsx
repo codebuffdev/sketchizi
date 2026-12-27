@@ -128,7 +128,8 @@ export function CanvasPill({ link, onOpen }) {
 
 export function DueLabel({ dueDate }) {
   if (!dueDate) return null;
-  return <span className={`tm-due${dueDate === "Today" ? " is-today" : ""}`}>{formatDue(dueDate)}</span>;
+  const label = formatDue(dueDate);
+  return <span className={`tm-due${label === "Today" ? " is-today" : ""}`}>{label}</span>;
 }
 
 /**

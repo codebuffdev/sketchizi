@@ -85,6 +85,7 @@ textarea.tm-input { height: auto; padding: 8px 10px; resize: vertical; line-heig
 .tm-check { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1.6px solid var(--tm-line-strong); display: inline-grid; place-items: center; color: #fff; transition: background .15s, border-color .15s; }
 .tm-check:hover { border-color: var(--tm-muted); }
 .tm-check.is-done { background: var(--tm-emerald); border-color: var(--tm-emerald); }
+.tm-check.is-done svg { stroke: #fff; }
 /* Blocked: still clickable so the click can explain why ("Blocked by: …"), but visibly locked. */
 .tm-check.is-locked { opacity: .6; cursor: not-allowed; border-style: dashed; }
 .tm-check.is-locked:hover { border-color: var(--tm-line-strong); }
@@ -392,6 +393,7 @@ input.sketchizi-quick-input, input.tm-palette-field,
 .tm-root .tm-quickadd input.sketchizi-quick-input, .tm-portal .tm-palette input.tm-palette-field,
 .tm-root .tm-quickadd input.sketchizi-quick-input:hover, .tm-root .tm-quickadd input.sketchizi-quick-input:active,
 .tm-root .tm-quickadd input.sketchizi-quick-input:focus, .tm-root .tm-quickadd input.sketchizi-quick-input:focus-visible,
+.tm-root .tm-day-add input.sketchizi-quick-input, .tm-root .tm-day-add input.sketchizi-quick-input:is(:hover, :active, :focus, :focus-visible),
 .tm-portal .tm-palette input.tm-palette-field:hover, .tm-portal .tm-palette input.tm-palette-field:focus, .tm-portal .tm-palette input.tm-palette-field:focus-visible {
   outline: none !important; border: none !important; border-radius: 0 !important; box-shadow: none !important; background: transparent !important; background-image: none !important;
   -webkit-appearance: none; appearance: none; color: var(--tm-ink);
@@ -523,3 +525,69 @@ input.sketchizi-quick-input:focus, input.sketchizi-quick-input:focus-visible { o
 .tm-progress strong { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .tm-theme.is-dark .tm-quickadd { background: rgb(16 22 36 / .9); border-color: rgb(51 65 85 / .8); border-radius: 16px; }
 .tm-theme.is-dark .tm-completed-chip.is-visible, .tm-theme.is-dark .tm-completed-chip.is-visible:hover { background: rgb(16 185 129 / .1); border-color: rgb(16 185 129 / .3); color: #34d399; }
+
+/* ---- Week: the same tasks, by day ---- */
+.tm-page.is-week { max-width: 1560px; padding-left: 124px; padding-right: 28px; }   /* clear of the filter rail */
+.tm-page.is-week .tm-header { margin-right: 32px; }   /* clear of the account button */
+.tm-week-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 32px; margin-bottom: 12px; }
+.tm-week-bar h2 { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tm-week-bar > .tm-btn { margin-left: 8px; }
+.tm-week-left { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; font-size: 13px; color: var(--tm-muted); }
+.tm-week-strip { display: none; }
+.tm-week-days { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(max(190px, calc(50vh - 205px)), auto)); gap: 10px; }
+.tm-day { grid-row: 1 / 3; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--tm-line-strong); border-radius: 14px; background: var(--tm-card); transition: border-color .15s, background .15s; }
+.tm-day:nth-child(6) { grid-area: 1 / 6; }
+.tm-day:nth-child(7) { grid-area: 2 / 6; }
+.tm-day header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 6px 6px; font-size: 13.5px; }
+.tm-day header span { font-size: 12.5px; color: var(--tm-muted); white-space: nowrap; }
+.tm-day.is-today { border-color: var(--tm-ink); }
+.tm-day.is-today header span { padding: 2px 8px; border-radius: 7px; background: var(--tm-ink); color: var(--tm-canvas); font-weight: 600; }
+.tm-day.is-over, .tm-anyday.is-over { border-color: var(--tm-emerald); background: var(--tm-emerald-soft); }
+.tm-day ul { display: flex; flex-direction: column; gap: 3px; }
+.tm-day ul:empty { display: none; }
+.tm-week-task { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 8px; padding: 5px 6px; border: 1px solid transparent; border-radius: 9px; cursor: grab; }
+.tm-week-task:hover { background: var(--tm-hover); }
+.tm-week-task.is-focused { border-color: var(--tm-line-strong); }
+.tm-week-task.is-main { border-color: var(--pri0-bd); background: var(--pri0-bg); }
+.tm-week-task.is-main.is-done { border-color: var(--tm-line); background: transparent; }
+.tm-week-task.is-dragging { opacity: .45; }
+.tm-week-task .tm-check { margin-top: 1px; }
+.tm-week-task .tm-check:not(.is-done) { border-color: var(--tm-faint); }
+.tm-week-title { flex: 1 1 0; min-width: 0; font-size: 13.5px; line-height: 20px; overflow-wrap: anywhere; }
+.tm-week-task.is-done .tm-week-title { text-decoration: line-through; color: var(--tm-muted); }
+.tm-week-task time { font-size: 12px; line-height: 20px; color: var(--tm-muted); font-variant-numeric: tabular-nums; }
+.tm-week-today { height: 20px; padding: 0 7px; border: 1px solid var(--tm-line-strong); border-radius: 6px; font-size: 11.5px; font-weight: 600; color: var(--tm-muted); white-space: nowrap; }
+.tm-week-today:hover { color: var(--tm-ink); background: var(--tm-hover); }
+.tm-day-add input { width: 100%; height: 30px; padding: 0 8px; font: inherit; font-size: 13.5px; }
+.tm-day-add input::placeholder { color: var(--tm-muted); opacity: 1; }
+.tm-root .tm-day-add input.sketchizi-quick-input:focus { border-radius: 8px !important; background: var(--tm-hover) !important; }
+.tm-anyday { display: flex; align-items: flex-start; gap: 6px 14px; margin-top: 10px; padding: 8px 14px; border: 1px solid var(--tm-line-strong); border-radius: 14px; background: var(--tm-card); transition: border-color .15s, background .15s; }
+.tm-anyday > strong { flex: none; font-size: 13.5px; line-height: 32px; }
+.tm-anyday ul { display: flex; flex-wrap: wrap; gap: 0 10px; min-width: 0; max-height: 132px; overflow-y: auto; }
+.tm-anyday ul:empty { display: none; }
+.tm-anyday .tm-week-task { max-width: 320px; }
+.tm-anyday .tm-day-add { flex: 1 0 110px; }
+@media (max-width: 1180px) {
+  .tm-week-days { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: none; }
+  .tm-day, .tm-day:nth-child(n) { grid-area: auto; min-height: 190px; }
+}
+@media (max-width: 760px) {
+  .tm-page.is-week { padding-left: 62px; padding-right: 14px; }   /* clear of the dock and the rail */
+  .tm-page.is-week .tm-header { margin-right: 0; }
+  .tm-page.is-week .tm-seg button { padding: 0 8px; }
+  .tm-week-left { margin-left: 0; }
+  .tm-week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 10px; }
+  .tm-week-strip button { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 52px; border: 1px solid transparent; border-radius: 11px; font-size: 12px; color: var(--tm-muted); }
+  .tm-week-strip strong { font-size: 16px; color: var(--tm-ink); }
+  .tm-week-strip .is-today { border-color: var(--tm-line-strong); }
+  .tm-week-strip [aria-pressed="true"], .tm-week-strip [aria-pressed="true"] strong { background: var(--tm-ink); color: var(--tm-canvas); }
+  .tm-week-days { display: block; }
+  .tm-day:not(.is-shown) { display: none; }
+  .tm-week-task { padding: 10px 6px; }
+  .tm-week-title, .tm-day-add input { font-size: 16px; }
+  .tm-day-add input { height: 44px; }
+  .tm-anyday { flex-direction: column; }
+  .tm-anyday ul { flex-direction: column; flex-wrap: nowrap; width: 100%; max-height: 260px; }
+  .tm-anyday .tm-week-task { max-width: none; }
+  .tm-anyday .tm-day-add { flex: none; width: 100%; }
+}

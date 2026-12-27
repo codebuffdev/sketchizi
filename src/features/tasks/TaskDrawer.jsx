@@ -76,7 +76,8 @@ export default function TaskDrawer({ task, tasks, edges, onClose, onOpenCanvas, 
   const candidates = eligibleBlockers(tasks, edges, task.id).sort((a, b) => Number(a.status === "DONE") - Number(b.status === "DONE"));
   const done = task.status === "DONE";
   const idle = !running && (!active || timer.elapsedMs === 0);
-  const dueKey = task.dueDate === "Today" || task.dueDate === "Tomorrow" ? task.dueDate : ISO.test(task.dueDate) ? (task.dueDate === nextWeekDate() ? "week" : "custom") : "";
+  const dueWord = formatDue(task.dueDate);
+  const dueKey = dueWord === "Today" || dueWord === "Tomorrow" ? dueWord : ISO.test(task.dueDate) ? (task.dueDate === nextWeekDate() ? "week" : "custom") : "";
   const pickDue = (key) => {
     if (key === "custom") taskActions.setDueDate(task.id, ISO.test(task.dueDate) ? task.dueDate : localDateString());
     else taskActions.setDueDate(task.id, key === "week" ? nextWeekDate() : key);
@@ -155,7 +156,7 @@ export default function TaskDrawer({ task, tasks, edges, onClose, onOpenCanvas, 
               options={PRIORITIES.map((p) => ({ key: p.value, label: `${p.label} ${p.name}`, node: <PriorityBadge priority={p.value} showName /> }))}
               trigger={<PriorityBadge priority={task.priority} />} />
             <PropPopover caption="Due" value={dueKey} onPick={pickDue} align="right"
-              options={DUE_OPTIONS} trigger={task.dueDate ? formatDue(task.dueDate) : <span className="tm-prop-none">None</span>} />
+              options={DUE_OPTIONS} trigger={task.dueDate ? dueWord : <span className="tm-prop-none">None</span>} />
           </div>
           {ISO.test(task.dueDate) && (
             <input type="date" className="tm-date-input" aria-label="Due date" value={task.dueDate} onChange={(e) => e.target.value && taskActions.setDueDate(task.id, e.target.value)} />

@@ -1,5 +1,5 @@
 import { buildDiagramContext, createContextSnapshot, splitText } from "./diagramContextBuilder.js";
-import { PRIORITIES, STATUS_LABELS } from "../tasks/taskModel.js";
+import { PRIORITIES, STATUS_LABELS, formatDue } from "../tasks/taskModel.js";
 
 /**
  * What AI Ask reads on each kind of tab. Markdown, Thinking Board and Todo tabs are not drawings, so their content is
@@ -103,6 +103,13 @@ export function networkElements(network) {
   ];
 }
 
+/** The date, and the word for it when it is close: the AI is not told what day it is. */
+function dueLine(dueDate) {
+  if (!dueDate) return "";
+  const word = formatDue(dueDate);
+  return word === "Today" || word === "Tomorrow" ? `Due: ${dueDate === word ? word : `${dueDate} (${word.toLowerCase()})`}` : `Due: ${dueDate}`;
+}
+
 export function taskElements(state) {
   const tasks = state?.tasks || [];
   if (!tasks.length) return [];
@@ -111,7 +118,7 @@ export function taskElements(state) {
     ...tasks.flatMap((task) => textRecords(`task:${task.id}`, "text", lines(
       `Task: ${task.title}`,
       `Status: ${STATUS_LABELS[task.status] || task.status}. Priority: ${PRIORITIES[task.priority]?.label || "P2"} (${PRIORITIES[task.priority]?.name || "Normal"}).`,
-      task.dueDate ? `Due: ${task.dueDate}` : "",
+      dueLine(task.dueDate),
       task.timeSlot ? `Scheduled at: ${task.timeSlot}` : "",
       task.tag ? `Tag: ${task.tag}` : "",
       task.subtasks?.length ? `Subtasks:\n${task.subtasks.map((sub) => `[${sub.done ? "x" : " "}] ${sub.title}`).join("\n")}` : "",

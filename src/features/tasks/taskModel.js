@@ -52,6 +52,29 @@ export function localDateString(now = Date.now()) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+/** The date itself, or "" for anything that is not a `YYYY-MM-DD` day. */
+export const isoDate = (value) => (/^\d{4}-\d{2}-\d{2}$/.test(value || "") ? value : "");
+
+/** `YYYY-MM-DD` moved by whole calendar days, whatever the clocks do in between. */
+export function shiftDate(iso, days) {
+  const [year, month, day] = iso.split("-").map(Number);
+  return localDateString(new Date(year, month - 1, day + days).getTime());
+}
+
+/**
+ * "Today" and "Tomorrow" as the day they mean now. The words used to be saved as they are, so a task
+ * for today was still for today a week later.
+ */
+export function settleDueDate(dueDate, now = Date.now()) {
+  if (dueDate === "Today") return localDateString(now);
+  if (dueDate === "Tomorrow") return shiftDate(localDateString(now), 1);
+  return dueDate;
+}
+export const settleTask = (task, now) => (task.dueDate === "Today" || task.dueDate === "Tomorrow" ? { ...task, dueDate: settleDueDate(task.dueDate, now) } : task);
+
+/** Any time of day, `HH:MM`. */
+const isClockTime = (value) => typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+
 export function defaultGraphPos(index) {
   const column = index % 4;
   const row = Math.floor(index / 4);
@@ -143,7 +166,7 @@ export function createTask(input = {}, now = Date.now(), random = Math.random) {
     priority: clampPriority(input.priority),
     tag: str(input.tag, 40).replace(/^#/, ""),
     dueDate: str(input.dueDate, 20),
-    timeSlot: TIME_SLOTS.includes(input.timeSlot) || input.timeSlot === "17:00" ? input.timeSlot : null,
+    timeSlot: isClockTime(input.timeSlot) ? input.timeSlot : null,
     linkedCanvas: normalizeLinkedCanvas(input.linkedCanvas),
     focusMinutes: Math.max(0, Math.floor(finiteOr(input.focusMinutes, 0))),
     pomodorosCompleted: Math.max(0, Math.floor(finiteOr(input.pomodorosCompleted, 0))),
@@ -211,21 +234,25 @@ export function normalizeEdges(raw, tasks) {
 // ---------------------------------------------------------------- quick add
 
 /**
- * Pulls `p0`-`p3`, `#tag` and `today`/`tomorrow` out of free text. Each kind is
- * consumed at most once (first occurrence); everything else stays in the title.
+ * Pulls `p0`-`p3`, `#tag`, `today`/`tomorrow` and a time it starts with ("14:00 Call Leo") out of
+ * free text. Each kind is consumed at most once (first occurrence); everything else stays in the title.
+ * `days: false` leaves today and tomorrow alone, for places that already know the day.
  * If nothing is left for a title, the original text is kept as the title.
  */
-export function parseQuickAdd(input, defaultPriority = 2) {
+export function parseQuickAdd(input, defaultPriority = 2, { days = true } = {}) {
   const original = normalizeTitle(input);
   let priority = clampPriority(defaultPriority);
   let tag = "";
   let dueDate = "";
   let hasPriority = false;
   const kept = [];
-  for (const token of original.split(" ").filter(Boolean)) {
+  const tokens = original.split(" ").filter(Boolean);
+  const start = /^\d:/.test(tokens[0] || "") ? `0${tokens[0]}` : tokens[0];
+  const timeSlot = isClockTime(start) ? start : "";
+  for (const token of timeSlot ? tokens.slice(1) : tokens) {
     const pri = /^p([0-3])$/i.exec(token);
     const tg = /^#([\p{L}\p{N}_-]{1,40})$/u.exec(token);
-    const due = /^(today|tomorrow)$/i.exec(token);
+    const due = days && /^(today|tomorrow)$/i.exec(token);
     if (pri && !hasPriority) { priority = Number(pri[1]); hasPriority = true; continue; }
     if (tg && !tag) { tag = tg[1]; continue; }
     if (due && !dueDate) { dueDate = due[1].toLowerCase() === "today" ? "Today" : "Tomorrow"; continue; }
@@ -233,7 +260,7 @@ export function parseQuickAdd(input, defaultPriority = 2) {
   }
   const title = kept.join(" ");
   if (!title) return { title: original, priority: clampPriority(defaultPriority), tag: "", dueDate: "" };
-  return { title, priority, tag, dueDate };
+  return { title, priority, tag, dueDate, ...(timeSlot ? { timeSlot } : {}) };
 }
 
 // -------------------------------------------------------------- dependencies
@@ -371,9 +398,9 @@ export function summarize(tasks) {
   return { total, done, left: total - done, progress: total ? Math.round((done / total) * 100) : 0 };
 }
 
-export function formatDue(dueDate) {
+export function formatDue(dueDate, now = Date.now()) {
   if (!dueDate) return "";
-  if (dueDate === "Today" || dueDate === "Tomorrow") return dueDate;
+  for (const word of ["Today", "Tomorrow"]) if (dueDate === word || dueDate === settleDueDate(word, now)) return word;
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dueDate);
   if (!m) return dueDate;
   const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));

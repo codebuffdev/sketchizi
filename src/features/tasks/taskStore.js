@@ -1,6 +1,6 @@
 import {
-  addEdgeTo, canConnect, createTask, defaultGraphPos, getBlockerMap, getBlockers, getOpenBlockers, blockedReason, normalizeEdges, normalizeTasks, normalizeTitle,
-  removeTaskAndEdges, tasksFromLegacyTodos,
+  addEdgeTo, canConnect, createTask, defaultGraphPos, getBlockerMap, getBlockers, getOpenBlockers, blockedReason, normalizeEdges, normalizeTasks, normalizeTitle, settleDueDate, settleTask,
+  formatDue, removeTaskAndEdges, tasksFromLegacyTodos,
 } from "./taskModel.js";
 import {
   IDLE_TIMER, completeActiveTask, normalizeTimer, pauseTimer, releaseTimerFor, resetTimer, setPomodoroMinutes, setTimerMode, startTimer, tickTimer,
@@ -16,6 +16,8 @@ import { reconcileTaskState } from "./taskDependencyFlow.js";
 
 export const TASK_STORAGE_KEY = "sketchizi.taskManager.v1";
 const VERSION = 1;
+const TASK_VIEWS = ["list", "board", "week", "graph"];
+const hasDayWords = (raw) => /"dueDate":\s*"(Today|Tomorrow)"/.test(raw || "");
 
 /**
  * Shared blocker lookup for every surface (List, Board, Graph, drawer, dial). Memoised on the identity of
@@ -34,7 +36,7 @@ export function hydrate(raw, now = Date.now()) {
   let parsed = null;
   try { parsed = raw ? JSON.parse(raw) : null; } catch { parsed = null; }
   const data = parsed && typeof parsed === "object" ? parsed : {};
-  const tasks = normalizeTasks(data.tasks);
+  const tasks = normalizeTasks(data.tasks).map((task) => settleTask(task, now));
   const edges = normalizeEdges(data.edges, tasks);
   let loaded = { tasks, edges, timer: normalizeTimer(data.timer, tasks) };
   // Data saved by an older build may have a blocked task on the clock; never resume it.
@@ -42,7 +44,7 @@ export function hydrate(raw, now = Date.now()) {
   return {
     ...loaded,
     prefs: {
-      view: ["list", "board", "graph"].includes(data.prefs?.view) ? data.prefs.view : "list",
+      view: TASK_VIEWS.includes(data.prefs?.view) ? data.prefs.view : "list",
       autoStartNext: Boolean(data.prefs?.autoStartNext),
     },
     meta: { legacyImported: Boolean(data.meta?.legacyImported) },
@@ -60,6 +62,8 @@ export function createTaskStore({ storage = null, now = () => Date.now(), random
       storage?.setItem?.(TASK_STORAGE_KEY, JSON.stringify({ version: VERSION, tasks, edges, timer, prefs, meta }));
     } catch { /* quota or private mode: stay usable in memory */ }
   };
+  // "Today" is only right on the day it is read, so the date it became is kept at once.
+  if (hasDayWords(storage?.getItem?.(TASK_STORAGE_KEY))) persist();
   const commit = (next) => {
     if (next === state) return;
     state = next;
@@ -92,13 +96,13 @@ export function createTaskStore({ storage = null, now = () => Date.now(), random
 
   const actions = {
     addTask(input = {}) {
-      const task = createTask({ ...input, graphPos: input.graphPos || defaultGraphPos(state.tasks.length) }, now(), random);
+      const task = settleTask(createTask({ ...input, graphPos: input.graphPos || defaultGraphPos(state.tasks.length) }, now(), random), now());
       update((s) => ({ ...s, tasks: [...s.tasks, task] }));
       return task;
     },
     /** Newest-first insert used by canvas sync. Returns the created tasks. */
     prependTasks(inputs) {
-      const created = inputs.map((input, i) => createTask({ ...input, graphPos: input.graphPos || defaultGraphPos(i) }, now() + i, random));
+      const created = inputs.map((input, i) => settleTask(createTask({ ...input, graphPos: input.graphPos || defaultGraphPos(i) }, now() + i, random), now()));
       if (!created.length) return created;
       update((s) => {
         const rest = s.tasks.map((t, i) => ({ ...t, graphPos: t.graphPos || defaultGraphPos(created.length + i) }));
@@ -143,7 +147,16 @@ export function createTaskStore({ storage = null, now = () => Date.now(), random
       return actions.setStatus(id, task.status === "DONE" ? "TODO" : "DONE");
     },
     setPriority(id, priority) { if ([0, 1, 2, 3].includes(priority)) patchTask(id, (t) => ({ ...t, priority })); },
-    setDueDate(id, dueDate) { patchTask(id, (t) => ({ ...t, dueDate: String(dueDate || "").slice(0, 20) })); },
+    setDueDate(id, dueDate) { patchTask(id, (t) => ({ ...t, dueDate: settleDueDate(String(dueDate || "").slice(0, 20), now()) })); },
+    /** Several tasks to one day, with one Undo that puts each back on its own day. */
+    moveToDate(ids, dueDate) {
+      const before = Object.fromEntries(state.tasks.filter((t) => ids.includes(t.id)).map((t) => [t.id, t.dueDate]));
+      const count = Object.keys(before).length;
+      if (!count) return;
+      update((s) => ({ ...s, tasks: s.tasks.map((t) => (t.id in before ? { ...t, dueDate } : t)) }));
+      notify(`${count} ${count === 1 ? "task" : "tasks"} moved to ${formatDue(dueDate, now()).replace(/^To/, "to")}`, { label: "Undo", dates: before });
+    },
+    restoreDates(dates) { update((s) => ({ ...s, tasks: s.tasks.map((t) => (Object.hasOwn(dates, t.id) ? { ...t, dueDate: dates[t.id] } : t)) })); },
     setNotes(id, notes) { patchTask(id, (t) => ({ ...t, notes: String(notes ?? "").slice(0, 20000) })); },
     setTimeSlot(id, timeSlot) { patchTask(id, (t) => ({ ...t, timeSlot: timeSlot || null })); },
     moveGraph(id, pos) {
@@ -218,7 +231,7 @@ export function createTaskStore({ storage = null, now = () => Date.now(), random
       if (result.completedPomodoro) commit({ ...result.state, lastEvent: { type: "pomodoro-complete", taskId: state.timer.taskId, at: now() } });
     },
 
-    setView(view) { if (["list", "board", "graph"].includes(view) && view !== state.prefs.view) update((s) => ({ ...s, prefs: { ...s.prefs, view } })); },
+    setView(view) { if (TASK_VIEWS.includes(view) && view !== state.prefs.view) update((s) => ({ ...s, prefs: { ...s.prefs, view } })); },
 
     /** One-time import of the old per-canvas Todo list so nothing is lost. */
     importLegacyTodos(items) {
@@ -230,8 +243,9 @@ export function createTaskStore({ storage = null, now = () => Date.now(), random
 
     /** Re-read storage (another browser tab wrote to it). */
     rehydrate() {
-      const next = hydrate(storage?.getItem?.(TASK_STORAGE_KEY), now());
-      state = { ...next, lastEvent: state.lastEvent, notice: state.notice };
+      const raw = storage?.getItem?.(TASK_STORAGE_KEY);
+      state = { ...hydrate(raw, now()), lastEvent: state.lastEvent, notice: state.notice };
+      if (hasDayWords(raw)) persist();   // written by a tab or device that still has the older version
       listeners.forEach((l) => l());
     },
   };

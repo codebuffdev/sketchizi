@@ -3,16 +3,19 @@ import TaskDrawer from "./TaskDrawer.jsx";
 import { PriorityDropdown, TaskThemeContext } from "./TaskParts.jsx";
 import { CanvasPreviewModal, CommandPalette, MapModal } from "./TaskOverlays.jsx";
 import { BoardView, GraphView, ListView } from "./TaskViews.jsx";
+import { WeekView } from "./WeekView.jsx";
+import { planWeek, weekStart } from "./weekModel.js";
 import {
   CalendarClock, CalendarDays, Columns3, Eye, EyeOff, Filter, Flag, List as ListIcon, ListChecks, Clock, MapIcon, Plus, Search, Share2,
 } from "./icons.jsx";
 import { SMART_VIEWS, STATUSES, TIME_SLOTS, filterTasks, findOpenGraphPosition, matchesSmartView, parseQuickAdd, summarize } from "./taskModel.js";
-import { taskActions, useBlockerMap, useTaskStore } from "./useTaskStore.js";
+import { taskActions, useBlockerMap, useNow, useTaskStore } from "./useTaskStore.js";
 import { OPEN_TASK_EVENT, consumePendingTask } from "./taskNavigation.js";
 
 const VIEWS = [
   { id: "list", label: "List", Icon: ListIcon },
   { id: "board", label: "Board", Icon: Columns3 },
+  { id: "week", label: "Week", Icon: CalendarDays },
   { id: "graph", label: "Graph", Icon: Share2 },
 ];
 const RAIL_ICONS = { all: ListChecks, today: CalendarDays, priority: Flag, "blocked-time": Clock };
@@ -54,11 +57,12 @@ function QuickAdd({ onAdd }) {
       <Plus size={16} className="tm-quickadd-plus" />
       <input ref={inputRef} id="tm-quickadd-input" className="tm-quickadd-input sketchizi-quick-input" value={draft} maxLength={500} onChange={(e) => setDraft(e.target.value)}
         placeholder="Add a task…  try “Ship release p1 #infra today”" aria-label="New task" enterKeyHint="done" autoComplete="off" />
-      {parsed && (parsed.tag || parsed.dueDate || /(^|\s)p[0-3](\s|$)/i.test(draft)) && (
+      {parsed && (parsed.tag || parsed.dueDate || parsed.timeSlot || /(^|\s)p[0-3](\s|$)/i.test(draft)) && (
         <span className="tm-parse-preview" aria-live="polite">
           {/(^|\s)p[0-3](\s|$)/i.test(draft) && <b>P{parsed.priority}</b>}
           {parsed.tag && <b>#{parsed.tag}</b>}
           {parsed.dueDate && <b>{parsed.dueDate}</b>}
+          {parsed.timeSlot && <b>{parsed.timeSlot}</b>}
         </span>
       )}
       <PriorityDropdown value={priority} onChange={setPriority} label="Default priority" />
@@ -67,18 +71,21 @@ function QuickAdd({ onAdd }) {
   );
 }
 
+/** 12:30 belongs to the 12:00 block. */
+const sameHour = (time, slot) => Boolean(time) && time.slice(0, 2) === slot.slice(0, 2);
+
 function TimeStrip({ tasks, focusTask, onNotice }) {
   const assign = (slot) => {
     if (!focusTask) { onNotice("Select a task first (J/K or click a task)"); return; }
-    taskActions.setTimeSlot(focusTask.id, focusTask.timeSlot === slot ? null : slot);
+    taskActions.setTimeSlot(focusTask.id, sameHour(focusTask.timeSlot, slot) ? null : slot);
   };
   return (
     <section className="tm-strip" aria-label="Daily time blocks">
       <p className="tm-strip-hint">{focusTask ? <>Click an hour to schedule <strong>{focusTask.title}</strong></> : "Select a task, then click an hour to schedule it"}</p>
       <div className="tm-strip-slots">
         {TIME_SLOTS.map((slot) => {
-          const inSlot = tasks.filter((t) => t.timeSlot === slot);
-          const mine = focusTask?.timeSlot === slot;
+          const inSlot = tasks.filter((t) => sameHour(t.timeSlot, slot));
+          const mine = sameHour(focusTask?.timeSlot, slot);
           return (
             <button key={slot} type="button" className={`tm-slot${mine ? " is-assigned" : ""}${inSlot.length ? " has-tasks" : ""}`} onClick={() => assign(slot)}
               aria-pressed={mine} title={inSlot.map((t) => t.title).join("\n") || `Schedule at ${slot}`}>
@@ -119,20 +126,27 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
   // Bring over the old per-canvas Todo list once, so existing tasks aren't lost.
   useEffect(() => { taskActions.importLegacyTodos(legacyItems); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const now = Date.now();
-  const visible = useMemo(() => filterTasks(tasks, smartView, now), [tasks, smartView]); // eslint-disable-line react-hooks/exhaustive-deps
+  const now = useNow(true, 60000);   // a tab left open overnight moves on to the next day
+  const [weeksAhead, setWeeksAhead] = useState(0);
+  // An undated task leaves the Any day row once it is done, but not under the pointer that ticked it.
+  const [ticked, setTicked] = useState(() => new Set());
+  useEffect(() => { setTicked(new Set()); setWeeksAhead(0); }, [view]);
+  const visible = useMemo(() => filterTasks(tasks, smartView, now), [tasks, smartView, now]);
   const { total, done, left, progress } = useMemo(() => summarize(tasks), [tasks]);
   const counts = useMemo(() => Object.fromEntries(SMART_VIEWS.map((v) => [v.id, tasks.filter((t) => t.status !== "DONE" && matchesSmartView(t, v.id, Date.now())).length])), [tasks]);
   const focusTask = tasks.find((t) => t.id === focusId) || null;
   const drawerTask = tasks.find((t) => t.id === drawerId) || null;
 
+  const week = useMemo(() => (view === "week" ? planWeek(visible, weekStart(now, weeksAhead), now, ticked) : null), [view, visible, now, weeksAhead, ticked]);
+
   // Keyboard navigation order mirrors what is on screen.
   const navIds = useMemo(() => {
     if (view === "board") return STATUSES.flatMap((s) => visible.filter((t) => t.status === s).map((t) => t.id));
+    if (week) return [...week.days.flatMap((day) => day.tasks), ...week.anyDay].map((t) => t.id);
     if (view === "graph") return visible.filter((t) => showCompletedOnGraph || t.status !== "DONE").map((t) => t.id);
     const active = visible.filter((t) => t.status !== "DONE");
     return [...active, ...(completedOpen ? visible.filter((t) => t.status === "DONE") : [])].map((t) => t.id);
-  }, [visible, view, completedOpen, showCompletedOnGraph]);
+  }, [visible, view, week, completedOpen, showCompletedOnGraph]);
 
   const stateRef = useRef({});
   stateRef.current = { navIds, focusId, drawerId, paletteOpen, mapOpen, preview };
@@ -273,13 +287,18 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
         </div>
 
         {stripOpen && <TimeStrip tasks={tasks} focusTask={focusTask} onNotice={notice} />}
-        <QuickAdd onAdd={addTask} />
+        {view !== "week" && <QuickAdd onAdd={addTask} />}
 
         {view === "list" && (
           <ListView {...viewProps} expandedIds={expandedIds} completedOpen={completedOpen} onToggleCompleted={() => setCompletedOpen((o) => !o)}
             onToggleExpand={toggleExpand} emptyMessage={emptyMessage} />
         )}
         {view === "board" && <BoardView {...viewProps} />}
+        {week && (
+          <WeekView plan={week} now={now} blockerMap={blockerMap} focusId={focusId} onFocus={setFocusId} onOpen={setDrawerId} onAdd={addTask}
+            onStep={(by) => setWeeksAhead((ahead) => ahead + by)} onThisWeek={() => setWeeksAhead(0)}
+            onTicked={(task) => { if (!task.dueDate) setTicked((ids) => new Set(ids).add(task.id)); }} />
+        )}
         {view === "graph" && (
           <div className="tm-graph-toolbar">
             <span>{graphTasks.length} {graphTasks.length === 1 ? "task" : "tasks"}</span>
