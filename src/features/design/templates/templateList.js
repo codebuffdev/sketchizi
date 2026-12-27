@@ -147,7 +147,8 @@ export const TEMPLATES = Object.freeze([
   row("who-does-what", "planning", "Who does what?", "One owner for each task", "raci roles responsibilities matrix team"),
   row("fishbone", "planning", "Why does it happen?", "Causes on a fishbone", "ishikawa root cause analysis problem five whys"),
   row("meeting-notes", "planning", "Meeting notes", "Topics, decided, to do", "agenda minutes weekly action items"),
-  row("week-plan", "planning", "My week", "One important thing a day", "weekly planner calendar todo personal"),
+  row("week-plan", "planning", "My week", "With the dates of this week", "weekly planner calendar todo personal dates"),
+  row("next-week", "planning", "Next week", "The same, a week ahead", "weekly planner calendar todo personal dates plan"),
 ]);
 
 /** Every template: the ones a person saved on this device first. */

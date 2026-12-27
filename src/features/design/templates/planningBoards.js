@@ -221,18 +221,27 @@ function fishbone() {
   return { skeleton };
 }
 
-function weekPlan() {
-  const skeleton = heading("My week", "One important thing a day; the rest fits around it");
+const dayMonth = (date) => date.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const span = (from, to) => (from.getMonth() === to.getMonth() ? `${from.getDate()} – ${dayMonth(to)}` : `${dayMonth(from)} – ${dayMonth(to)}`);
+/** The dates of the week of `now`, Monday to Sunday, or of the week that is `ahead` weeks later: one for each day, one for the weekend, and all of it. */
+export function weekDates(now = new Date(), ahead = 0) {
+  const day = (index) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7) + ahead * 7 + index);
+  return { days: [0, 1, 2, 3, 4].map((index) => dayMonth(day(index))).concat(span(day(5), day(6))), whole: `${span(day(0), day(6))} ${day(6).getFullYear()}` };
+}
+
+const weekPlan = (ahead) => () => {
+  const { days, whole } = weekDates(new Date(), ahead);
+  const skeleton = heading("My week", `${whole}   ·   One important thing a day; the rest fits around it`);
   [["Monday", "Plan the launch", ["Weekly meeting", "Call the hall"]], ["Tuesday", "Write the texts", ["Dentist, 16:00", "Answer mail"]], ["Wednesday", "Test with users", ["Lunch with Ana", "Send the bill"]], ["Thursday", "Fix the top 3", ["Talk with Leo", "Order cake"]],
     ["Friday", "Go live", ["Look back", "Tidy the desk"]], ["Weekend", "Nothing", ["Swim", "Grandma"]]].forEach(([day, main, rest], index) => {
     const x = 80 + index * 214, tone = index === 5 ? "storage" : "workload";
-    skeleton.push(cardPart({ x, y: 112, width: 200, height: 292 }, tone), word(x + 16, 124, day, 20, color(tone)), box(x + 12, 164, 176, 78, main, index === 5 ? "storage" : "config", 18, { strokeWidth: 2.5 }));
+    skeleton.push(cardPart({ x, y: 112, width: 200, height: 292 }, tone), word(x + 16, 124, day, 20, color(tone)), word(x + 186, 130, days[index], 14, MUTED, { textAlign: "right" }), box(x + 12, 164, 176, 78, main, index === 5 ? "storage" : "config", 18, { strokeWidth: 2.5 }));
     rest.forEach((text, place) => skeleton.push(box(x + 12, 256 + place * 68, 176, 56, text, "other", 16, { backgroundColor: "#ffffff" })));
   });
   skeleton.push(...field(80, 420, 414, 168, "Good this week if …", "storage", ["The launch went out", "I swam twice", "No work on Sunday"], 16), ...field(508, 420, 414, 168, "Waiting for", "entry", ["Leo: the new prices", "The hall: seat plan", "Bank: the contract"], 16),
     ...field(936, 420, 414, 168, "Not this week", "other", ["Holiday photos", "New phone", "Learn to juggle"], 16));
   return { skeleton };
-}
+};
 
 function ideas() {
   const skeleton = heading("Sort the ideas", "Everyone writes alone for 5 minutes, then put alike with alike and name the groups");
@@ -248,7 +257,7 @@ function ideas() {
 
 export const PLANNING_BOARDS = {
   "task-board": kanban, "project-timeline": timeline, "quarter-goals": goals, "impact-effort": impactEffort, "decision-table": decision, "lean-canvas": leanCanvas, "story-map": storyMap, "risk-map": riskMap,
-  "who-does-what": whoDoesWhat, "meeting-notes": meeting, "fishbone": fishbone, "week-plan": weekPlan, "sort-ideas": ideas,
+  "who-does-what": whoDoesWhat, "meeting-notes": meeting, "fishbone": fishbone, "week-plan": weekPlan(0), "next-week": weekPlan(1), "sort-ideas": ideas,
   "project-page": fields("Project on one page", "Fill it in together before anybody starts", 3, 416, 226, [
     ["Why", "entry", ["People stand in line for an hour", "Tickets get lost", "We hear it every week"]], ["For whom", "workload", ["Visitors under 30, on a phone", "People at the door", "Not for: large groups"]], ["Done when", "storage", ["8 of 10 buy without help", "Nobody waits over 5 minutes", "The old site is off"]],
     ["We build", "service", ["Buy and pay", "Ticket on the phone", "Scan at the door"]], ["We do not build", "access", ["Gift cards", "Selling drinks", "An app for the shop"]], ["When and who", "config", ["First test: 1 June", "Live: 14 July", "Mia decides, Sam builds"]],
