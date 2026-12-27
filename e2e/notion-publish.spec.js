@@ -52,7 +52,7 @@ function mockBackend(page, { connected = true, limit = 5 * 1024 * 1024 } = {}) {
 async function openMarkdownDocument(page, text, { stayInSource = false } = {}) {
   await page.goto("/");
   await page.getByRole("button", { name: "Create new tab" }).click({ timeout: 20_000 });
-  await page.getByRole("menuitem", { name: /^Markdown/ }).click();
+  await page.getByRole("menuitem", { name: /^Notebook/ }).click();
   await expect(page.locator(".mdt-root")).toBeVisible({ timeout: 20_000 });
   // Write the page through the Source view (exact Markdown).
   await page.getByRole("button", { name: /Source/ }).click();

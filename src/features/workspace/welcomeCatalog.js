@@ -40,7 +40,7 @@ export const WELCOME_KEYWORDS = Object.freeze({
   terraform: "terraform tf hcl cloud aws azure gcp devops studio infrastructure compare import",
   actions: "github actions workflow yaml yml ci cd pipeline jobs devops studio compare import",
   todo: "tasks todo to-do kanban checklist plan project roadmap board track",
-  markdown: "markdown md docs documentation notes writing write readme text",
+  markdown: "notebook notepad page markdown md docs documentation notes writing write readme text",
 });
 
 export const normalizeWelcomeQuery = (query) => String(query || "").toLowerCase().replace(/\s+/g, " ").trim();

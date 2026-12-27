@@ -60,7 +60,7 @@ export default function NotionIntegrationSettings({ onClose, isDarkTheme = true,
   );
 
   return (
-    <NotionDialogShell title="Integrations › Notion" subtitle="Publish Markdown documents and diagrams to Notion pages." onClose={onClose} isDarkTheme={isDarkTheme} narrow footer={footer} labelId="notion-settings-title">
+    <NotionDialogShell title="Integrations › Notion" subtitle="Publish notebooks and diagrams to Notion pages." onClose={onClose} isDarkTheme={isDarkTheme} narrow footer={footer} labelId="notion-settings-title">
       <div className="notion-section">
         <h3>Status</h3>
         <NotionConnectionStatus status={status} loading={loading} />

@@ -381,7 +381,7 @@ export function useDocumentPersistence({
     waitingTabContentSaveRef.current?.();
   }, []);
   const saveThinkingBoardToCloud = useCallback((tabId, board) => saveTabContentToCloud(tabId, board, { thinkingBoard: board }, "Brainstorming board"), [saveTabContentToCloud]);
-  const saveMarkdownDocToCloud = useCallback((tabId, markdownDoc) => saveTabContentToCloud(tabId, markdownDoc, { markdownDoc }, "Markdown document"), [saveTabContentToCloud]);
+  const saveMarkdownDocToCloud = useCallback((tabId, markdownDoc) => saveTabContentToCloud(tabId, markdownDoc, { markdownDoc }, "notebook"), [saveTabContentToCloud]);
   const saveNetworkLabToCloud = useCallback((tabId, networkLab) => saveTabContentToCloud(tabId, networkLab, { networkLab }, "network"), [saveTabContentToCloud]);
 
   /** Saves a tab that is not (only) a drawing. False when there is nothing of its own to save. */

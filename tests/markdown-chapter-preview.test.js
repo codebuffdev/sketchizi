@@ -23,10 +23,10 @@ test("a canvas chapter is not mistaken for a Markdown page", () => {
 
 test("the preview rows follow the page from the top", () => {
   const rows = markdownPreviewRows(STARTER_MARKDOWN);
-  assert.deepEqual(rows[0], { kind: "heading", level: 1, text: "Welcome to Markdown" });
+  assert.deepEqual(rows[0], { kind: "heading", level: 1, text: "Welcome to your notebook" });
   assert.equal(rows[1].kind, "text");
   assert.equal(rows[2].kind, "heading");
-  assert.deepEqual(rows.filter((r) => r.kind === "item").map((r) => r.checked), [true, true, false]);
+  assert.deepEqual(rows.filter((r) => r.kind === "item").map((r) => r.checked), [true, false, false]);
   assert.ok(rows.length <= 8);
 });
 

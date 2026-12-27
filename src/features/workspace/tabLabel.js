@@ -22,16 +22,22 @@ export function findDuplicateTabName(tabs, name, excludeId = null) {
   ) || null;
 }
 
-/** Brainstorming was called "Thinking Board": an old automatic name reads as the new one. Names someone typed stay. */
-export const currentName = (name) => (typeof name === "string" ? name.replace(/^Thinking Board (\d+)$/, "Brainstorm $1") : name);
+/**
+ * Brainstorming was called "Thinking Board" and Notebook was called "Markdown": an old automatic name reads as the new
+ * one. Names someone typed stay.
+ */
+export const currentName = (name) => (typeof name === "string" ? name.replace(/^Thinking Board (\d+)$/, "Brainstorm $1").replace(/^Markdown (\d+)$/, "Notebook $1") : name);
 
-/** A stored or cloud tab with that name brought up to date, on the tab and on its board (they are kept the same). */
+const CONTENT_KEY = { thinking: "thinkingBoard", markdown: "markdownDoc" };
+
+/** A stored or cloud tab with that name brought up to date, on the tab and on its board or page (they are kept the same). */
 export function withCurrentName(tab) {
-  if (tab?.type !== "thinking" && tab?.mode !== "thinking") return tab;
+  const key = CONTENT_KEY[tab?.type] || CONTENT_KEY[tab?.mode];
+  if (!key) return tab;
   const name = currentName(tab.name);
-  const title = currentName(tab.thinkingBoard?.title);
-  if (name === tab.name && title === tab.thinkingBoard?.title) return tab;
-  return { ...tab, name, ...(tab.thinkingBoard ? { thinkingBoard: { ...tab.thinkingBoard, title } } : {}) };
+  const title = currentName(tab[key]?.title);
+  if (name === tab.name && title === tab[key]?.title) return tab;
+  return { ...tab, name, ...(tab[key] ? { [key]: { ...tab[key], title } } : {}) };
 }
 
 /**

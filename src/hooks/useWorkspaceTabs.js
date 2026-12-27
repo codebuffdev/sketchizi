@@ -542,7 +542,7 @@ export function useWorkspaceTabs({
     const isMarkdownTab = requestedMode === "markdown";
     const isNetworkTab = requestedMode === "network";
     const nextNetworkNumber = currentTabs.reduce((max, tab) => Math.max(max, Number(String(tab.name || "").match(/^Network (\d+)$/)?.[1] || 0)), 0) + 1;
-    const nextMarkdownNumber = currentTabs.reduce((max, tab) => Math.max(max, Number(String(tab.name || "").match(/^Markdown (\d+)$/)?.[1] || 0)), 0) + 1;
+    const nextMarkdownNumber = currentTabs.reduce((max, tab) => Math.max(max, Number(String(tab.name || "").match(/^(?:Markdown|Notebook) (\d+)$/)?.[1] || 0)), 0) + 1;
     const nextThinkingNumber = currentTabs.reduce((max, tab) => Math.max(max, Number(String(tab.name || "").match(/^(?:Thinking Board|Brainstorm) (\d+)$/)?.[1] || 0)), 0) + 1;
     // Storyboards keep their own counter; legacy "Frames N" tabs count too so numbers never repeat.
     const nextStoryboardNumber = currentTabs.reduce((max, tab) => Math.max(max, Number(String(tab.name || "").match(/^(?:Frames|Storyboards?) (\d+)$/)?.[1] || 0)), 0) + 1;
@@ -550,13 +550,13 @@ export function useWorkspaceTabs({
     const framesScaffold = isFramesTab ? createFramesScaffold(apiRef.current?.getAppState?.() || {}) : null;
     const nextTab = {
       id,
-      name: requestedName || (isSystemDesignTab ? `System Design ${nextNumber}` : isFramesTab ? `Storyboard ${nextStoryboardNumber}` : isThinkingTab ? `Brainstorm ${nextThinkingNumber}` : isMarkdownTab ? `Markdown ${nextMarkdownNumber}` : isNetworkTab ? `Network ${nextNetworkNumber}` : `Canvas ${nextNumber}`),
+      name: requestedName || (isSystemDesignTab ? `System Design ${nextNumber}` : isFramesTab ? `Storyboard ${nextStoryboardNumber}` : isThinkingTab ? `Brainstorm ${nextThinkingNumber}` : isMarkdownTab ? `Notebook ${nextMarkdownNumber}` : isNetworkTab ? `Network ${nextNetworkNumber}` : `Canvas ${nextNumber}`),
       type: requestedType,
       mode: requestedMode,
       ...createTabDates(), todoItems: [], todoTabOpen: false, todoTabActive: false, dirty: false,
       // A blank Infinity canvas asks which background grid it should use the first time it is shown.
       ...(requestedMode === "infinity" && gridSetup ? { gridSetupPending: true } : {}),
-      ...(isMarkdownTab ? { markdownDoc: createMarkdownDoc({ title: requestedName || `Markdown ${nextMarkdownNumber}`, ...(typeof markdownText === "string" ? { text: markdownText } : {}) }) } : {}),
+      ...(isMarkdownTab ? { markdownDoc: createMarkdownDoc({ title: requestedName || `Notebook ${nextMarkdownNumber}`, ...(typeof markdownText === "string" ? { text: markdownText } : {}) }) } : {}),
       ...(isNetworkTab ? { networkLab: createLab({ title: requestedName || `Network ${nextNetworkNumber}` }) } : {}),
       // Extra tab fields set at creation, e.g. `notionLive` for a document opened from Notion (see features/notion/notionLive.js).
       ...(isThinkingTab ? { thinkingBoard: createThinkingBoard({ title: requestedName || `Brainstorm ${nextThinkingNumber}` }) } : {}),

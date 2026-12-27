@@ -17,7 +17,7 @@ test("parser keeps source lines and recognises every block type", () => {
   assert.deepEqual(blocks.map((b) => b.type), ["heading", "paragraph", "heading", "list", "quote", "table", "code"]);
   assert.equal(blocks[0].line, 0);
   const list = blocks.find((b) => b.type === "list");
-  assert.deepEqual(list.items.map((i) => i.checked), [true, true, false]);
+  assert.deepEqual(list.items.map((i) => i.checked), [true, false, false]);
   assert.equal(blocks.find((b) => b.type === "table").align[1], "center");
 });
 
@@ -118,8 +118,8 @@ test("App wiring: new-tab menu, startup chooser, hidden canvas, cloud save", asy
   const [app, tabs, canvasTabs, persistence] = await Promise.all([
     read("../src/App.jsx"), read("../src/hooks/useWorkspaceTabs.js"), read("../src/components/app/CanvasTabs.jsx"), read("../src/hooks/useDocumentPersistence.js"),
   ]);
-  assert.match(canvasTabs, /mode: "markdown", type: "markdown", title: "Markdown"/);
-  assert.match(app, /label: "Markdown"/);
+  assert.match(canvasTabs, /mode: "markdown", type: "markdown", title: "Notebook"/);
+  assert.match(app, /label: "Notebook"/);
   assert.match(app, /mode === "markdown"\) \{\s*setStartupChooserOpen\(false\);\s*createCanvasTab\(\{ type: "markdown" \}\);\s*return;/);
   assert.match(app, /isThinkingTabActive \|\| isMarkdownTabActive \|\| isNetworkTabActive \? "desktop-canvas-view-hidden"/);
   assert.match(app, /<MarkdownTab/);

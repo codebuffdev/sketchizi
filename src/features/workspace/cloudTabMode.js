@@ -145,7 +145,7 @@ export function tabPatchForMode(mode, document = null) {
   }
   if (mode === MARKDOWN_TAB_MODE) {
     const markdownDoc = document?.extensions?.[CLOUD_TAB_MODE_KEY]?.[MARKDOWN_DOC_KEY];
-    return { type: MARKDOWN_TAB_MODE, mode: MARKDOWN_TAB_MODE, ...(markdownDoc ? { markdownDoc } : {}) };
+    return { type: MARKDOWN_TAB_MODE, mode: MARKDOWN_TAB_MODE, ...(markdownDoc ? { markdownDoc: currentName(markdownDoc.title) === markdownDoc.title ? markdownDoc : { ...markdownDoc, title: currentName(markdownDoc.title) } } : {}) };
   }
   if (mode === NETWORK_TAB_MODE) {
     const networkLab = document?.extensions?.[CLOUD_TAB_MODE_KEY]?.[NETWORK_LAB_KEY];

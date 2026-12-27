@@ -21,7 +21,7 @@ const SHORTCUTS = [
   ["Right-click a tab", "Pin tab / Unpin tab (up to 2 pinned)"],
   ["V, then V again", "Toggle Select <-> Lasso"],
   ["Right-click / long-press a flyout tool", "Pin it to the dock (up to 4); right-click a pinned tool to unpin"],
-  ["Ctrl+Shift+H (Markdown)", "Apply the last used text / background colour to the selection"],
+  ["Ctrl+Shift+H (Notebook)", "Apply the last used text / background colour to the selection"],
   ["Esc", "Close panels / exit modes"],
   ["?", "Show keyboard shortcuts"],
 ];

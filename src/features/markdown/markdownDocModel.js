@@ -9,7 +9,31 @@ export const MARKDOWN_SCHEMA_VERSION = 1;
 // "edit" = the Notion-style page you type into; "source" = the raw Markdown text (toggled by a button).
 export const MARKDOWN_VIEW_MODES = Object.freeze(["edit", "source"]);
 
-export const STARTER_MARKDOWN = `# Welcome to Markdown
+export const STARTER_MARKDOWN = `# Welcome to your notebook
+
+Click anywhere and write. Type **/** on an empty line to add a list, a table, a picture or a drawing.
+
+## Try it
+
+- [x] Tick off a to-do
+- [ ] Type **/draw** to draw on the page
+- [ ] Select some words to make them **bold**, *italic* or coloured
+
+> Tip: press **Ctrl/Cmd + B** for bold, **Ctrl/Cmd + I** for italic, **Ctrl/Cmd + K** for a link.
+
+| Type this | You get |
+| --- | :---: |
+| # and a space | A heading |
+| - and a space | A list |
+| [] and a space | A to-do |
+
+\`\`\`js
+const greet = (name) => \`Hello, \${name}!\`;
+\`\`\`
+`;
+
+/** The sample page from before the tab was called Notebook: tabs still holding it unchanged count as empty. */
+const OLD_STARTER = `# Welcome to Markdown
 
 Write on the left, read on the right. Everything here is **plain Markdown** you own.
 
@@ -32,12 +56,15 @@ const greet = (name) => \`Hello, \${name}!\`;
 \`\`\`
 `;
 
-export function createMarkdownDoc({ title = "Markdown", text = STARTER_MARKDOWN } = {}) {
+const STARTERS = new Set([STARTER_MARKDOWN.trim(), OLD_STARTER.trim()]);
+export const isStarterText = (text) => STARTERS.has(String(text ?? "").trim());
+
+export function createMarkdownDoc({ title = "Notebook", text = STARTER_MARKDOWN } = {}) {
   const now = new Date().toISOString();
   return { schema: MARKDOWN_SCHEMA_VERSION, title, text, viewMode: "edit", createdAt: now, updatedAt: now };
 }
 
-export function normalizeMarkdownDoc(doc, fallbackTitle = "Markdown") {
+export function normalizeMarkdownDoc(doc, fallbackTitle = "Notebook") {
   const base = doc && typeof doc === "object" && !Array.isArray(doc) ? doc : {};
   const now = new Date().toISOString();
   return {

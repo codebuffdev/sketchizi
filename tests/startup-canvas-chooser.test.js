@@ -6,7 +6,7 @@ const appSource = await readFile(new URL("../src/App.jsx", import.meta.url), "ut
 const chooserCss = await readFile(new URL("../src/styles/startup-canvas-chooser.css", import.meta.url), "utf8");
 
 test("Start with chooser exposes all primary workspace options", () => {
-  for (const label of ["Infinity", "Todo", "System Design", "Brainstorming", "Markdown"]) {
+  for (const label of ["Infinity", "Todo", "System Design", "Brainstorming", "Notebook"]) {
     assert.match(appSource, new RegExp(`label: "${label}"`), `missing ${label} option`);
   }
   assert.match(appSource, /mode: "system-design"/);

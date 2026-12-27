@@ -1,6 +1,6 @@
 // Tabs whose content is not a drawing: a Markdown page, a Thinking board and a Network keep it on the tab itself. The
 // drawing behind them is empty, so whatever saves, closes or compares a tab has to look here too.
-import { STARTER_MARKDOWN } from "../markdown/markdownDocModel.js";
+import { isStarterText } from "../markdown/markdownDocModel.js";
 import { isMarkdownTab, isNetworkTab, isThinkingTab } from "./cloudTabMode.js";
 
 const BOARD_PARTS = ["cards", "edges", "clusters", "scratchpad", "mindMaps"];
@@ -10,7 +10,7 @@ export const isContentTab = (tab) => isMarkdownTab(tab) || isThinkingTab(tab) ||
 
 /** Whether someone put something in it: starter text or an empty board does not count. */
 export function hasOwnContent(tab) {
-  if (isMarkdownTab(tab)) { const text = String(tab?.markdownDoc?.text ?? "").trim(); return Boolean(text) && text !== STARTER_MARKDOWN.trim(); }
+  if (isMarkdownTab(tab)) { const text = String(tab?.markdownDoc?.text ?? "").trim(); return Boolean(text) && !isStarterText(text); }
   if (isThinkingTab(tab)) return BOARD_PARTS.some((part) => sizeOf(tab?.thinkingBoard?.[part]) > 0);
   if (isNetworkTab(tab)) return sizeOf(tab?.networkLab?.devices) > 0;
   return false;

@@ -223,3 +223,18 @@ test("a board saved as Thinking Board 4 is listed, found and opened as Brainstor
   await expect(page.locator(".tb-card textarea").first()).toHaveValue("An older idea");
   expect(server.files.d4.name).toBe("Thinking Board 4");
 });
+
+test("an untouched new Notebook closes without a question, and the welcome page offers one", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Create new tab" }).click({ timeout: 20_000 });
+  await page.getByRole("menuitem", { name: /^Notebook/ }).click();
+  await expect(page.locator(".mdt-root").getByText("Welcome to your notebook").first()).toBeVisible();
+  const tabs = page.locator(".canvas-tab-item");
+  await expect(tabs.last()).toContainText("Notebook 1");
+  for (let left = await tabs.count(); left > 0; left -= 1) {
+    await tabs.last().getByRole("button", { name: /^Close/ }).click();
+    await expect(tabs).toHaveCount(left - 1);
+  }
+  await expect(page.locator(".startup-canvas-option-markdown")).toContainText("Notebook");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/nb-welcome.png` });
+});

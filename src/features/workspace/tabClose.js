@@ -33,7 +33,7 @@ export function hasMountableCanvas({ tabs = [], activeCanvasId = "" } = {}) {
 }
 
 
-const DEFAULT_UNTITLED_NAMES = /^(?:untitled(?: page| canvas| drawing| board)?|page [0-9]+|canvas [0-9]+|storyboard [0-9]+|markdown(?: [0-9]+)?|(?:thinking board|brainstorm)(?: [0-9]+)?|network(?: [0-9]+)?)$/i;
+const DEFAULT_UNTITLED_NAMES = /^(?:untitled(?: page| canvas| drawing| board)?|page [0-9]+|canvas [0-9]+|storyboard [0-9]+|(?:markdown|notebook)(?: [0-9]+)?|(?:thinking board|brainstorm)(?: [0-9]+)?|network(?: [0-9]+)?)$/i;
 
 /**
  * A pristine tab has nothing drawn on it, no name of its own and no dirty state.

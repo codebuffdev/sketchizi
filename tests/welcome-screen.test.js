@@ -15,7 +15,7 @@ const CHOICES = [
   { mode: "system-design", label: "System Design", description: "Architect systems, simulate load & export stacks.", tag: "Architecture" },
   { mode: "network", label: "Network", description: "Connect routers and PCs, then test the routes.", tag: "Routing" },
   { mode: "todo", label: "Todo", description: "Plan and track tasks for your canvas.", tag: "Tasks" },
-  { mode: "markdown", label: "Markdown", description: "Write Markdown with a live, MarkText-style preview.", tag: "Documentation" },
+  { mode: "markdown", label: "Notebook", description: "Write notes, tick off lists and draw on the page.", tag: "Notes" },
   ...DEVOPS_STUDIOS.map(([mode, label, description]) => ({ mode, label, description })),
 ];
 const FILES = DEVOPS_STUDIOS.map(([mode]) => mode);
