@@ -64,8 +64,8 @@ export const SEL = {
   aiMessages: ".ai-ask-messages",
   aiComposer: ".ai-ask-composer",
   aiTextarea: "#ai-ask-question",
-  aiProvider: "#ai-ask-provider",
-  aiProviderSummary: ".ai-ask-provider-summary",
+  aiProvider: ".ai-ask-choice input",
+  aiProviderSummary: ".ai-ask-model",
   aiSubmit: ".ai-ask-composer button[type=submit]",
   aiClose: "button[aria-label='Close AI Ask']",
 

@@ -26,13 +26,13 @@ test.describe("I · AI Ask", () => {
 
   test("provider selection", async ({ qa, page }) => {
     if (!(await openAi(qa))) return;
-    const provider = page.locator(SEL.aiProvider).first();
-    if (!(await provider.isVisible().catch(() => false))) return qa.gap("AI provider selection", "#ai-ask-provider not visible (may live behind a settings disclosure)");
-    const values = await provider.locator("option").evaluateAll((opts) => opts.map((o) => o.value).filter(Boolean));
-    for (const value of values.slice(0, 4)) {
-      await provider.selectOption(value);
+    await page.locator(SEL.aiProviderSummary).click();
+    const choices = page.locator(SEL.aiProvider);
+    await expect(choices).toHaveCount(2);
+    for (const choice of await choices.all()) {
+      await choice.check();
       await settle(page, { frames: 1 });
-      await qa.checkpoint(`provider-${value}`, { checks: ["overflow", "clipping", "overlap", "text", "touch"] });
+      await qa.checkpoint(`provider-${await choice.inputValue()}`, { checks: ["overflow", "clipping", "overlap", "text", "touch"] });
     }
   });
 

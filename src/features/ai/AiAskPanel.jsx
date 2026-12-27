@@ -7,8 +7,24 @@ import { appendAssistantOnce, classifyChatFailure, classifyRequestStatus, classi
 
 const TRANSCRIPT_KEY = "sketchizi.aiAsk.transcript.v1";
 const BYOK_KEY = "sketchizi.aiAsk.byokKey.v1";
+const PROVIDERS = [
+  { value: "builtin", name: "Sketchizi AI", note: "Included" },
+  { value: "byok", name: "Your Gemini key", note: "Your own limits" },
+];
 const EMPTY_STATE = { schemaVersion: 1, accountId: null, conversationId: null, messages: [], provider: "builtin", draft: "", pendingRequest: null, retryAttempt: null, newAnswerQuestion: null };
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const ICONS = {
+  clear: "M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.8 12.2h9.4L17.5 7M10.2 10.8v4.8M13.8 10.8v4.8",
+  fresh: "M12 5v14M5 12h14",
+  close: "m6.5 6.5 11 11M17.5 6.5l-11 11",
+  chevron: "m7 10 5 5 5-5",
+  send: "M12 19V5.5M6 11.3l6-6 6 6",
+  go: "M5 12h13.5M13 6.5l5.5 5.5-5.5 5.5",
+};
+const Icon = ({ name }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={ICONS[name]} /></svg>
+);
 
 export function AiAskIcon({ className }) {
   return (
@@ -1031,78 +1047,30 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
 
   if (!presence.present) return null;
 
+  const left = usageStatus === "loaded" && usage && !usage.admin ? usage.accountRemaining : null;
+  const modelLabel = chat.provider === "byok" ? (keyApplied ? "Gemini, your key" : "Gemini, add your key") : `Sketchizi AI${Number.isFinite(left) ? ` · ${left} left` : ""}`;
+
   return (
     <section ref={panelRef} className="ai-ask-panel" data-edge="right" data-edge-motion={presence.phase} aria-hidden={open ? undefined : true} role="dialog" aria-modal="false" aria-labelledby="ai-ask-title">
       <div className="ai-ask-width-resize" role="separator" aria-orientation="vertical" aria-label="Resize AI chat width" onPointerDown={beginPanelResize}><span /></div>
       <header className="ai-ask-header">
-        <div className="ai-ask-heading">
-          <span className="ai-ask-mark" role="img" aria-label="AI Ask">
-            <AiAskIcon />
-          </span>
-        </div>
-        {auth.status === "authenticated" && (
-                    <div className={`ai-ask-provider-disclosure ${providerSettingsOpen ? "is-open" : ""}`}>
-                      <button type="button" className="ai-ask-provider-summary" aria-expanded={providerSettingsOpen} aria-controls="ai-ask-provider-settings" onClick={() => setProviderSettingsOpen((value) => !value)}>
-                        <span className={`ai-ask-provider-status ${chat.provider === "byok" && !keyApplied ? "is-warning" : "is-ready"}`} aria-hidden="true">{chat.provider === "byok" && !keyApplied ? "!" : "✓"}</span>
-                        <span className="ai-ask-provider-summary-text"><strong>{chat.provider === "byok" ? "Bring Your Own Key (BYOK)" : "Sketchizi AI"}</strong><small>{chat.provider === "byok" ? (keyApplied ? "Gemini · Key ready" : "Gemini · API key required") : "Included AI access"}</small></span>
-                        <span className="ai-ask-provider-manage">{providerSettingsOpen ? "Done" : "Manage"}</span>
-                        <span className="ai-ask-provider-chevron" aria-hidden="true">⌄</span>
-                      </button>
-
-                    </div>
-        )}
-        <div className="ai-ask-header-actions">
-          <button type="button" onClick={clearTranscript} disabled={!chat.messages.length || Boolean(pendingRequest)} title="Clear visible messages" aria-label="Clear conversation messages">Clear</button>
-          <button type="button" onClick={startNewConversation} disabled={busy || Boolean(pendingRequest) || auth.status !== "authenticated" || (chat.provider === "builtin" && !usage?.admin && usage?.accountRemaining <= 0)} title="Start a new conversation" aria-label="New conversation">New</button>
-          <button type="button" className="ai-ask-close" onClick={onClose} aria-label="Close AI Ask">×</button>
+        <span className="ai-ask-mark" aria-hidden="true"><AiAskIcon /></span>
+        <h2 id="ai-ask-title">AI Ask</h2>
+        <div className="ai-ask-tools">
+          {chat.messages.length > 0 && <button type="button" className="ai-ask-tool" onClick={clearTranscript} disabled={Boolean(pendingRequest)} title="Clear messages" aria-label="Clear conversation messages"><Icon name="clear" /></button>}
+          <button type="button" className="ai-ask-tool" onClick={startNewConversation} disabled={busy || Boolean(pendingRequest) || auth.status !== "authenticated" || (chat.provider === "builtin" && !usage?.admin && usage?.accountRemaining <= 0)} title="New conversation" aria-label="New conversation"><Icon name="fresh" /></button>
+          <button type="button" className="ai-ask-tool ai-ask-close" onClick={onClose} title="Close" aria-label="Close AI Ask"><Icon name="close" /></button>
         </div>
       </header>
 
-      {auth.status === "authenticated" && providerSettingsOpen && (
-        <div className="ai-ask-provider-settings" id="ai-ask-provider-settings">
-                        <div className="ai-ask-provider-row">
-                          <label htmlFor="ai-ask-provider">Provider</label>
-                          <select id="ai-ask-provider" value={chat.provider} onChange={(event) => chooseProvider(event.target.value)} disabled={busy || Boolean(pendingRequest)}>
-                            <option value="builtin">Sketchizi AI (included)</option>
-                            <option value="byok">Bring Your Own Key (BYOK)</option>
-                          </select>
-                        </div>
-                        {chat.provider === "builtin" ? (
-                          <div className="ai-ask-usage" aria-live="polite">
-                            {!chat.conversationId && conversationStatus === "creating" && <span>Preparing your AI conversation…</span>}
-                            {!chat.conversationId && conversationStatus === "error" && <><span>Could not prepare your AI conversation: {conversationError || "Please try again."}</span><button type="button" onClick={() => ensureConversation(auth.user.id).catch(() => {})} disabled={busy}>Retry conversation</button></>}
-                            {chat.conversationId && usageStatus === "loading" && <span>Loading usage allowance…</span>}
-                            {chat.conversationId && usageStatus === "error" && <><span>Usage allowance unavailable: {usageError || "Could not load usage."}</span><button type="button" onClick={() => refreshUsage(chat.conversationId, auth.user.id)} disabled={busy || !chat.conversationId}>Retry usage</button></>}
-                            {chat.conversationId && usageStatus === "idle" && <span>Usage allowance will load when ready.</span>}
-                            {chat.conversationId && usageStatus === "loaded" && usage && (usage.admin ? <span>Admin account · No built-in AI question allowance limits</span> : <>
-                              <span>Conversation: <strong>{usage.conversationRemaining ?? "—"}</strong> questions left</span>
-                              <span>Rolling 12 hours: <strong>{usage.accountRemaining ?? "—"}</strong> left</span>
-                              {usage.accountRemaining <= 0 && <div className="ai-ask-quota-exhausted" role="status">
-                                <strong>Built-in AI allowance exhausted</strong>
-                                <span>Your 10-question rolling 12-hour account limit has been reached. You still have questions left in this conversation, but the account limit takes priority. You can use built-in AI again when a slot becomes available.</span>
-                                {usage.nextAvailableAt && <small>Next question expected to be available: {new Date(usage.nextAvailableAt).toLocaleString()}.</small>}
-                              </div>}
-                            </>)}
-                          </div>
-                        ) : (
-                          <div className="ai-ask-byok-settings">
-                            <label htmlFor="ai-ask-api-key">Gemini API key</label>
-                            <div className="ai-ask-key-row"><input id="ai-ask-api-key" type={showKey ? "text" : "password"} autoComplete="off" spellCheck="false" value={apiKey} onChange={(event) => updateApiKey(event.target.value)} placeholder="Paste your Gemini API key" disabled={busy} /><button type="button" onClick={() => setShowKey((value) => !value)}>{showKey ? "Hide" : "Show"}</button></div>
-                            <div className="ai-ask-key-actions"><button className="ai-ask-primary" type="button" onClick={applyApiKey} disabled={!apiKey.trim() || busy}>{keyApplied ? "Key ready" : "Use key"}</button><button type="button" onClick={removeApiKey} disabled={!apiKey && !keyApplied}>Remove key</button></div>
-                            <p>{keyApplied ? "Key ready for BYOK requests. It is stored in this tab's session storage and sent to Sketchizi's AI backend only for BYOK requests." : "Paste your Gemini API key and select Use key before sending a BYOK question."} Session storage is not a secure vault; the key is removed when you select Remove key or the tab session ends. Removing it does not cancel a request already sent.</p>
-                          </div>
-                        )}
-                      </div>
-      )}
-
       {auth.status === "loading" && <div className="ai-ask-auth-state" role="status">Connecting to Sketchizi services and checking your sign-in session…</div>}
       {auth.status === "waking" && <div className="ai-ask-auth-state" role="status">The server was asleep and is starting. This can take up to two minutes.</div>}
-      {auth.status === "unavailable" && <div className="ai-ask-auth-state"><p>{auth.error}</p><button type="button" onClick={() => setAuthAttempt((value) => value + 1)}>Retry</button></div>}
+      {auth.status === "unavailable" && <div className="ai-ask-auth-state"><p>{auth.error}</p><button className="ai-ask-primary" type="button" onClick={() => setAuthAttempt((value) => value + 1)}>Retry</button></div>}
       {auth.status === "anonymous" && (
         <div className="ai-ask-signin-state">
           <div className="ai-ask-signin-icon" aria-hidden="true"><AiAskIcon /></div>
           <h3>Sign in to use AI Ask</h3>
-          <p>AI Ask requires your existing Google sign-in. Choose included AI access or use your own Gemini API key (BYOK). Drawing and collaboration remain available without signing in.</p>
+          <p>Use the included AI or your own Gemini key. Drawing and sharing work without signing in.</p>
           <button className="ai-ask-primary" type="button" onClick={beginSignIn} disabled={signInBusy}>{signInBusy ? "Starting Sketchizi services…" : "Continue with Google"}</button>
           <p className="ai-ask-muted">Your current canvas is saved before sign-in and restored when you return.</p>
         </div>
@@ -1113,9 +1081,10 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
           <div className="ai-ask-messages" ref={transcriptRef} aria-label="AI Ask conversation" aria-live="polite">
             {!chat.messages.length ? (
               <div className="ai-ask-empty-state">
+                <span className="ai-ask-empty-mark" aria-hidden="true"><AiAskIcon /></span>
                 <h3>What would you like to understand?</h3>
-                <p>Each question uses a fresh structured snapshot of {surface.scope}. AI Ask is read-only and never edits your {surface.noun}.</p>
-                <div className="ai-ask-starters">{surface.prompts.map((prompt) => <button key={prompt} type="button" onClick={() => sendQuestion(prompt)} disabled={busy || Boolean(pendingRequest) || (chat.provider === "builtin" && usageStatus === "loaded" && !usage?.admin && (usage?.accountRemaining <= 0 || usage?.conversationRemaining <= 0))}>{prompt}</button>)}</div>
+                <p>Reads {surface.scope} and never changes it.</p>
+                <div className="ai-ask-starters">{surface.prompts.map((prompt) => <button key={prompt} type="button" onClick={() => sendQuestion(prompt)} disabled={busy || Boolean(pendingRequest) || (chat.provider === "builtin" && usageStatus === "loaded" && !usage?.admin && (usage?.accountRemaining <= 0 || usage?.conversationRemaining <= 0))}><span>{prompt}</span><Icon name="go" /></button>)}</div>
               </div>
             ) : chat.messages.map((message, index) => (
               <article key={`${message.requestId || message.timestamp || index}-${message.role}-${index}`} className={`ai-ask-message ${message.role}`}>
@@ -1133,14 +1102,57 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
             {pendingRequest?.sameIdRecoveryAvailable && auth.status === "authenticated" && <button type="button" onClick={() => sendQuestion(pendingRequest.question, { recoveryRequest: pendingRequest })} disabled={busy || (pendingRequest.provider === "byok" && !apiKey.trim())}>Retry with same request ID</button>}
             {chat.retryAttempt && auth.status === "authenticated" && !(chat.provider === "builtin" && usageStatus === "loaded" && !usage?.admin && usage?.accountRemaining <= 0) && <button type="button" onClick={() => sendQuestion(chat.retryAttempt.question, { retryAttempt: chat.retryAttempt })} disabled={busy || !chat.conversationId || (chat.provider === "byok" && (!keyApplied || !apiKey.trim()))}>{chat.retryAttempt.outcomeUnknown ? "Generate new attempt" : chat.retryAttempt.reuseRequestId ? "Retry request" : "Retry question"}</button>}
             {newAnswerQuestion && auth.status === "authenticated" && !(chat.provider === "builtin" && usageStatus === "loaded" && !usage?.admin && usage?.accountRemaining <= 0) && <button type="button" onClick={() => sendQuestion(newAnswerQuestion)} disabled={busy || Boolean(pendingRequest) || (chat.provider === "byok" && (!keyApplied || !apiKey.trim()))}>Generate a new answer</button>}
-            <button type="button" onClick={() => setPanelError("")} aria-label="Dismiss error">×</button>
+            <button type="button" onClick={() => setPanelError("")} aria-label="Dismiss error"><Icon name="close" /></button>
           </div>}
+          {providerSettingsOpen && (
+            <div className="ai-ask-settings" id="ai-ask-provider-settings">
+              <div className="ai-ask-choices" role="radiogroup" aria-label="AI to use">
+                {PROVIDERS.map(({ value, name, note }) => (
+                  <label key={value} className="ai-ask-choice">
+                    <input type="radio" name="ai-ask-provider" value={value} checked={chat.provider === value} onChange={() => chooseProvider(value)} disabled={busy || Boolean(pendingRequest)} />
+                    <span><strong>{name}</strong><small>{note}</small></span>
+                  </label>
+                ))}
+              </div>
+              {chat.provider === "builtin" ? (
+                <div className="ai-ask-usage" aria-live="polite">
+                  {!chat.conversationId && conversationStatus === "creating" && <span>Preparing your AI conversation…</span>}
+                  {!chat.conversationId && conversationStatus === "error" && <><span>Could not prepare your AI conversation: {conversationError || "Please try again."}</span><button type="button" onClick={() => ensureConversation(auth.user.id).catch(() => {})} disabled={busy}>Retry conversation</button></>}
+                  {chat.conversationId && usageStatus === "loading" && <span>Loading your questions left…</span>}
+                  {chat.conversationId && usageStatus === "error" && <><span>Questions left are not known: {usageError || "could not load them."}</span><button type="button" onClick={() => refreshUsage(chat.conversationId, auth.user.id)} disabled={busy || !chat.conversationId}>Retry</button></>}
+                  {chat.conversationId && usageStatus === "loaded" && usage && (usage.admin ? <span>Admin account, no question limit</span> : <>
+                    <span><strong>{usage.accountRemaining ?? "—"}</strong> questions left in 12 hours</span>
+                    <span><strong>{usage.conversationRemaining ?? "—"}</strong> left in this conversation</span>
+                    {usage.accountRemaining <= 0 && <div className="ai-ask-quota-exhausted" role="status">
+                      <strong>Built-in AI allowance exhausted</strong>
+                      <span>You have used your 10 questions for these 12 hours. You can ask again when one comes back.</span>
+                      {usage.nextAvailableAt && <small>Next question expected to be available: {new Date(usage.nextAvailableAt).toLocaleString()}.</small>}
+                    </div>}
+                  </>)}
+                </div>
+              ) : (
+                <div className="ai-ask-byok-settings">
+                  <label htmlFor="ai-ask-api-key">Gemini API key</label>
+                  <div className="ai-ask-key-row"><input id="ai-ask-api-key" type={showKey ? "text" : "password"} autoComplete="off" spellCheck="false" value={apiKey} onChange={(event) => updateApiKey(event.target.value)} placeholder="Paste your Gemini API key" disabled={busy} /><button type="button" onClick={() => setShowKey((value) => !value)}>{showKey ? "Hide" : "Show"}</button></div>
+                  <div className="ai-ask-key-actions"><button className="ai-ask-primary" type="button" onClick={applyApiKey} disabled={!apiKey.trim() || busy}>{keyApplied ? "Key ready" : "Use key"}</button><button type="button" onClick={removeApiKey} disabled={!apiKey && !keyApplied}>Remove key</button></div>
+                  <p>The key stays in this browser tab until you close it or select Remove key, and is sent to Sketchizi's AI backend only with your questions. Browser storage is not a secure vault. Removing the key does not cancel a question already sent.</p>
+                </div>
+              )}
+            </div>
+          )}
           <form className="ai-ask-composer" onSubmit={(event) => { event.preventDefault(); sendQuestion(); }}>
-            <label className="ai-ask-sr-only" htmlFor="ai-ask-question">Ask a question about your {surface.noun}</label>
-            <textarea id="ai-ask-question" value={chat.draft} onChange={(event) => updateChat((current) => ({ ...current, draft: event.target.value.slice(0, 4000) }))} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendQuestion(); } }} placeholder={`Ask about your ${surface.noun}…`} rows={3} maxLength={4000} disabled={busy || Boolean(pendingRequest) || !chat.conversationId || (chat.provider === "builtin" && !usage?.admin && (usage?.conversationRemaining <= 0 || usage?.accountRemaining <= 0))} />
-            <div className="ai-ask-composer-footer"><span>Enter to send · Shift+Enter for a new line</span><button className="ai-ask-primary" type="submit" disabled={busy || Boolean(pendingRequest) || !chat.draft.trim() || !chat.conversationId || (chat.provider === "builtin" && !usage?.admin && (usage?.conversationRemaining <= 0 || usage?.accountRemaining <= 0))}> {busy ? "Thinking…" : "Ask"} </button></div>
+            <div className="ai-ask-box">
+              <label className="ai-ask-sr-only" htmlFor="ai-ask-question">Ask a question about your {surface.noun}</label>
+              <textarea id="ai-ask-question" className="ai-ask-text" value={chat.draft} onChange={(event) => updateChat((current) => ({ ...current, draft: event.target.value.slice(0, 4000) }))} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendQuestion(); } }} placeholder={`Ask about your ${surface.noun}…`} rows={2} maxLength={4000} disabled={busy || Boolean(pendingRequest) || !chat.conversationId || (chat.provider === "builtin" && !usage?.admin && (usage?.conversationRemaining <= 0 || usage?.accountRemaining <= 0))} />
+              <div className="ai-ask-box-row">
+                <button type="button" className={`ai-ask-model${chat.provider === "byok" && !keyApplied ? " is-warning" : ""}`} aria-expanded={providerSettingsOpen} aria-controls="ai-ask-provider-settings" title="Choose the AI" onClick={() => setProviderSettingsOpen((value) => !value)}>
+                  <i aria-hidden="true" /><span>{modelLabel}</span><Icon name="chevron" />
+                </button>
+                <button className="ai-ask-send" type="submit" title="Ask (Enter). Shift+Enter starts a new line." aria-label="Ask" disabled={busy || Boolean(pendingRequest) || !chat.draft.trim() || !chat.conversationId || (chat.provider === "builtin" && !usage?.admin && (usage?.conversationRemaining <= 0 || usage?.accountRemaining <= 0))}>{busy ? <span className="ai-ask-spinner" /> : <Icon name="send" />}</button>
+              </div>
+            </div>
+            <p className="ai-ask-privacy-note">This tab and recent chat are sent to {chat.provider === "byok" ? "Gemini with your key" : "Sketchizi AI"}. Only usage is stored, not the text.</p>
           </form>
-          <div className="ai-ask-privacy-note">The content of this tab and recent chat are sent to {chat.provider === "byok" ? "Gemini using your key" : "Sketchizi AI"}. The AI service stores usage metadata, not prompts, responses, or content snapshots.</div>
         </>
       )}
       <span className="ai-ask-sr-only" role="status">{announcement}</span>
