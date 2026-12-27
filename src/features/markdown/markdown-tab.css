@@ -641,9 +641,8 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 /* "/" menu: keep it from looking like a white OS list on dark */
 .mdt-slash { scrollbar-width: thin; scrollbar-color: var(--mdt-border-strong) transparent; scroll-padding: 4px; }
 
-/* Focus mode (toggled from the bar): the page gets the whole window */
-.app.is-zen-mode .mdt-root { --mdt-top: 14px; }
-/* Focus mode is just the page: the formatting / status bar goes away. The outline and minimap start off and are switched
+/* Focus mode (toggled from the bar). The tab strip stays, so the page starts below it, as it does outside focus mode.
+   Focus mode is just the page: the formatting / status bar goes away. The outline and minimap start off and are switched
    on from the two buttons beside the focus button (portalled into the HUD dock). Leaving focus mode is Esc or Alt+Z;
    a hint says so for a few seconds after entering. */
 .app.is-zen-mode .mdt-root .mdt-bar { display: none; }
