@@ -82,6 +82,28 @@ export function createWritingChecker({ onHide, onField }) {
   const hasSentence = (list) => list.some((field) => wordsIn(field.value ?? field.textContent) >= MIN_WORDS);
   const fieldsIn = (target) => (target.matches(FIELDS) ? [target] : [...target.querySelectorAll(FIELDS)]);
 
+  const apart = (issues, others) => issues.filter((issue) => !others.some((other) => issue.start < other.end && issue.end > other.start));
+  const inOrder = (issues) => issues.sort((one, two) => one.start - two.start);
+  /** Turns findings into issues that can be drawn on the text as it is now. */
+  function drawerFor(field, now) {
+    const caret = document.activeElement === field ? caretOf(field) : -1;
+    const { ignored } = getWritingSettings();
+    return (ai) => ({ start, end, message, fixes }) => {
+      const issue = { field, ai, start, end, words: now.text.slice(start, end), message, fixes: fixes.slice(0, 3), range: now.rangeOf(start, end) };
+      const typing = !ai && end === caret && end === now.text.trimEnd().length; // the word is not finished yet
+      return issue.range && !typing && !ignored.has(issueKey(issue)) ? [issue] : [];
+    };
+  }
+  /** What the AI found is drawn at once: the quick checker is a large download, and may not come at all. */
+  function showAi(field) {
+    const entry = entryOf(field);
+    if (!entry.ai && !remembered.size) return;
+    const now = entry.mirror?.read() || readEditable(field);
+    const ai = aiFindings(entry, now.text).flatMap(drawerFor(field, now)(true));
+    const quick = entry.issues.filter((issue) => !issue.ai && issue.range.toString().replace(/\u00a0/g, " ") === issue.words);
+    entry.issues = inOrder([...ai, ...apart(quick, ai)]);
+  }
+
   async function checkField(field, current) {
     const entry = entryOf(field);
     const source = field.matches(MARKDOWN);
@@ -90,18 +112,12 @@ export function createWritingChecker({ onHide, onField }) {
     if (current !== run || !field.isConnected) return;
     // Read again: the page may have drawn the same text anew while the checker was busy.
     const now = entry.mirror?.read() || readEditable(field);
-    const caret = document.activeElement === field ? caretOf(field) : -1;
-    const { ignored } = getWritingSettings();
-    const drawn = ({ start, end, message, fixes }, fromAi = false) => {
-      const issue = { field, start, end, words: now.text.slice(start, end), message, fixes: fixes.slice(0, 3), range: now.rangeOf(start, end) };
-      const typing = !fromAi && end === caret && end === now.text.trimEnd().length; // the word is not finished yet
-      return issue.range && !typing && !ignored.has(issueKey(issue)) ? [issue] : [];
-    };
-    const ai = aiFindings(entry, now.text).flatMap((item) => drawn(item, true));
+    const drawn = drawerFor(field, now);
+    const ai = aiFindings(entry, now.text).flatMap(drawn(true));
     const quick = lines.flatMap((line, index) => (now.text.startsWith(line.text, line.start) ? usefulIssues(line.text, found[index], line.previous) : [])
-      .flatMap((lint) => drawn({ ...lint, start: line.start + lint.start, end: line.start + lint.end })));
+      .flatMap((lint) => drawn(false)({ ...lint, start: line.start + lint.start, end: line.start + lint.end })));
     // The AI saw the whole sentence, so where both found something its advice is shown.
-    entry.issues = [...ai, ...quick.filter((issue) => !ai.some((other) => issue.start < other.end && issue.end > other.start))].sort((one, two) => one.start - two.start);
+    entry.issues = inOrder([...ai, ...apart(quick, ai)]);
   }
 
   async function check() {
@@ -116,6 +132,8 @@ export function createWritingChecker({ onHide, onField }) {
     }
     [...fields.keys()].filter((field) => !list.includes(field)).forEach(drop);
     onField(hasSentence(list) ? scope : null);
+    list.forEach(showAi);
+    paint();
     try {
       for (const field of list) {
         await checkField(field, current);

@@ -59,3 +59,22 @@ test("an answer that fits nowhere is not called a clean text", async ({ page }) 
   await button(page).click();
   await expect(button(page)).toContainText("could not be read");
 });
+
+test.describe("without the quick checker", () => {
+  test.use({ serviceWorkers: "block" }); // or it would come from the offline copy
+
+  test("what the AI found is underlined without the quick checker, and can be fixed", async ({ page }) => {
+    let blocked = 0;
+    await page.context().route(/harper|grammar\.worker/, (route) => { blocked += 1; return route.abort(); });
+    await open(page, "He are a good man.\n\nThey was late.", replace([["He are", "He is"], ["They was", "They were"]]));
+    await page.locator(".mdt-root [contenteditable='true']").first().click();
+    await button(page).click();
+    await expect.poll(() => marks(page)).toEqual(["are", "was"]);
+    const spot = await page.evaluate(() => { const box = [...CSS.highlights.get("sk-grammar")][0].getBoundingClientRect(); return { x: box.left + box.width / 2, y: box.top + box.height / 2 }; });
+    await page.mouse.click(spot.x, spot.y);
+    await page.locator(".sk-writing-fixes .is-first").click();
+    await expect(page.locator(".mdt-root")).toContainText("He is a good man.");
+    await expect.poll(() => marks(page)).toEqual(["was"]);
+    expect(blocked).toBeGreaterThan(0);
+  });
+});
