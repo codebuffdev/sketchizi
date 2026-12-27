@@ -119,7 +119,9 @@ test("a framework: a typed topic is its heading, hints give way to typing, + and
   await page.keyboard.type("Half the price");
   await page.keyboard.press("Control+Enter");
   await expect(cards).toHaveCount(7);
+  await page.waitForTimeout(300); // the new card has been measured: that is not a step to undo
   await page.keyboard.press("Escape");
+  await page.waitForTimeout(100);
   await page.keyboard.press("Control+z"); // only the new card goes, not what was typed before it
   await expect(cards).toHaveCount(6);
   await expect(first.locator("textarea")).toHaveValue("Half the price");

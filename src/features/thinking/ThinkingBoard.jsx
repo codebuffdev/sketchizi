@@ -915,6 +915,8 @@ export default function ThinkingBoard({
         const typed = lastTypedRef.current;
         const roomy = measureQueue.current.has(typed) ? makeRoomBelow(next, typed) : next; // only for typing: opening a board moves nothing
         measureQueue.current.clear();
+        // Measured before anything was typed: the edit starts from here, so Undo has no empty step.
+        if (gestureRef.current === boardRef.current) gestureRef.current = roomy;
         if (roomy !== next) setBoard(roomy);
         else if (next !== boardRef.current) { boardRef.current = next; setBoardState(next); }
       });
