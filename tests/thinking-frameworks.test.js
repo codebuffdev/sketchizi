@@ -2,20 +2,58 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import {
-  FRAMEWORKS, FRAMEWORK_CATEGORIES, frameworkById, frameworksInCategory, layoutFramework, quickPickFrameworks, searchFrameworks,
+  CARD_SLOT, FRAMEWORKS, FRAMEWORK_CATEGORIES, frameworkById, frameworksInCategory, layoutFramework, quickPickFrameworks, searchFrameworks,
 } from "../src/features/thinking/frameworksData.js";
 import { insertFramework } from "../src/features/thinking/frameworkInsert.js";
 import { buildTodoGroups, tasksFromChecked, todoChecklistMarkdown, toMarkdownOutline } from "../src/features/thinking/exportModel.js";
-import { addCard, addEdge, createBoard, SEMANTIC_TYPE_IDS } from "../src/features/thinking/thinkingModel.js";
+import { addCard, addCardToCluster, addEdge, createBoard, makeRoomBelow, normalizeBoard, SEMANTIC_TYPE_IDS, unresolvedQuestions, updateCard } from "../src/features/thinking/thinkingModel.js";
 
 const T = 1_700_000_000_000;
 const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
-test("there are ten frameworks (three per category, plus the Mind Map under Plan & Structure), with unique ids", () => {
-  assert.equal(FRAMEWORKS.length, 10);
-  assert.equal(new Set(FRAMEWORKS.map((fw) => fw.id)).size, 10);
-  for (const category of FRAMEWORK_CATEGORIES) assert.equal(frameworksInCategory(category.id).length, category.id === "plan" ? 4 : 3, category.label);
-  assert.equal(frameworksInCategory("all").length, 10);
+test("frameworks have unique ids, a real category and one-line descriptions, and every category has some", () => {
+  assert.equal(new Set(FRAMEWORKS.map((fw) => fw.id)).size, FRAMEWORKS.length);
+  assert.equal(FRAMEWORK_CATEGORIES.reduce((n, category) => n + frameworksInCategory(category.id).length, 0), FRAMEWORKS.length);
+  for (const category of FRAMEWORK_CATEGORIES) assert.ok(frameworksInCategory(category.id).length >= 3, category.label);
+  assert.equal(frameworksInCategory("all").length, FRAMEWORKS.length);
+  for (const fw of FRAMEWORKS) assert.ok(fw.description.length <= 50, fw.description);
+  for (const zone of FRAMEWORKS.flatMap((fw) => fw.zones)) assert.ok(zone.title.length <= 20 || zone.cols > 1, `"${zone.title}" is cut off in its zone`);
+});
+
+test("starter cards are empty with a hint, so nothing has to be deleted before writing", () => {
+  for (const fw of FRAMEWORKS) {
+    const { board } = insertFramework(createBoard({ now: T }), fw, 0, 0, T);
+    for (const card of board.cards) { assert.equal(card.title + card.body, ""); assert.ok(card.hint, fw.id); }
+    assert.deepEqual(normalizeBoard(JSON.parse(JSON.stringify(board))).cards.map((c) => c.hint), board.cards.map((c) => c.hint), "hints survive saving");
+    // Not filled in: no task, no open question, nothing in the outline.
+    assert.deepEqual(buildTodoGroups(board), []);
+    assert.deepEqual(unresolvedQuestions(board), []);
+    for (const card of board.cards) assert.ok(!toMarkdownOutline(board).includes(card.hint), card.hint);
+  }
+  assert.ok(!("hint" in addCard(createBoard({ now: T }), { title: "x" }, T).card));
+});
+
+test("pros and cons has a place for pros and one for cons", () => {
+  assert.deepEqual(frameworkById("pros-cons-unknowns").zones.map((z) => z.title), ["Pros", "Cons", "Don't know yet", "Decision"]);
+});
+
+test("adding cards to a zone: they line up under each other, the zone grows, and zones below move with their cards", () => {
+  let { board } = insertFramework(createBoard({ now: T }), "pros-cons-unknowns", 0, 0, T);
+  const pros = board.clusters.find((c) => c.title === "Pros");
+  for (let i = 0; i < 6; i += 1) board = addCardToCluster(board, pros.id, { title: `reason ${i}` }, T + i).board;
+  const inside = board.cards.filter((c) => c.clusterId === pros.id);
+  assert.equal(inside.length, 8);
+  assert.equal(new Set(inside.map((c) => c.x)).size, 1);
+  const zoneOf = (card) => board.clusters.find((c) => c.id === card.clusterId);
+  for (const card of board.cards) { const z = zoneOf(card); assert.ok(card.y >= z.y && card.y + card.height <= z.y + z.height, `${z.title} holds its card`); }
+  board.clusters.forEach((a, i) => board.clusters.slice(i + 1).forEach((b) => assert.ok(!overlaps(a, b), `${a.title} vs ${b.title}`)));
+  board.cards.forEach((a, i) => board.cards.slice(i + 1).forEach((b) => assert.ok(!overlaps(a, b))));
+  // A wide zone fills its columns side by side.
+  let eight = insertFramework(createBoard({ now: T }), "crazy-eights", 0, 0, T).board;
+  const zone = eight.clusters[0];
+  for (let i = 0; i < 4; i += 1) eight = addCardToCluster(eight, zone.id, {}, T).board;
+  assert.equal(new Set(eight.cards.slice(8).map((c) => c.x)).size, 4);
+  assert.equal(addCardToCluster(eight, "nope").card, null);
 });
 
 test("every starter card uses a real card type and every edge points at a real card", () => {
@@ -29,27 +67,21 @@ test("every starter card uses a real card type and every edge points at a real c
 test("the spec's card types per framework", () => {
   const types = (id, zoneKey) => frameworkById(id).zones.find((z) => z.key === zoneKey).cards.map((c) => c.type);
   assert.deepEqual(types("first-principles", "solution"), ["hypothesis"]);
-  assert.deepEqual(types("five-whys", "symptom"), ["note"]);
-  assert.deepEqual(types("five-whys", "whys"), ["question", "question", "question", "question"]);
-  assert.deepEqual(types("five-whys", "root"), ["insight"]);
-  assert.deepEqual(types("pre-mortem", "modes"), ["hypothesis", "hypothesis"]);
   assert.deepEqual(types("impact-effort", "quick"), ["hypothesis"]);
-  assert.deepEqual(types("impact-effort", "park"), ["question"]);
   assert.deepEqual(types("swot", "s"), ["insight"]);
   assert.deepEqual(types("swot", "t"), ["question"]);
   assert.deepEqual(types("gap-analysis", "target"), ["hypothesis"]);
 });
 
-test("quick picks are the four core frameworks plus Mind Map, in order, and First-Principles is the recommended one", () => {
-  assert.deepEqual(quickPickFrameworks().map((fw) => fw.id), ["first-principles", "five-whys", "pre-mortem", "pros-cons-unknowns", "mind-map"]);
-  assert.deepEqual(FRAMEWORKS.filter((fw) => fw.recommended).map((fw) => fw.id), ["first-principles"]);
+test("quick picks cover getting ideas, finding a cause, deciding and planning", () => {
+  assert.deepEqual(quickPickFrameworks().map((fw) => fw.id), ["how-might-we", "scamper", "five-whys", "pros-cons-unknowns", "impact-effort", "now-next-later"]);
 });
 
 test("search matches title, description and category, ignoring case", () => {
   assert.deepEqual(searchFrameworks("swot").map((fw) => fw.id), ["swot"]);
-  assert.ok(searchFrameworks("ROOT CAUSE").some((fw) => fw.id === "five-whys"));
-  assert.equal(searchFrameworks("debug").length, 3); // category label "Debug & Root Cause"
-  assert.equal(searchFrameworks("  ").length, 10);
+  assert.ok(searchFrameworks("REAL CAUSE").some((fw) => fw.id === "five-whys"));
+  assert.equal(searchFrameworks("find the cause").length, 3); // by category
+  assert.equal(searchFrameworks("  ").length, FRAMEWORKS.length);
   assert.equal(searchFrameworks("zzzz").length, 0);
 });
 
@@ -60,7 +92,7 @@ test("layout: zones never overlap each other and every card sits inside its own 
     for (const card of layout.cards) {
       const zone = layout.zones.find((z) => z.key === card.zoneKey);
       assert.ok(card.x >= zone.x && card.x + 260 <= zone.x + zone.width, `${fw.id}/${card.key} x`);
-      assert.ok(card.y >= zone.y && card.y + 112 <= zone.y + zone.height, `${fw.id}/${card.key} y`);
+      assert.ok(card.y >= zone.y && card.y + CARD_SLOT <= zone.y + zone.height, `${fw.id}/${card.key} y`);
     }
     for (const zone of layout.zones) assert.ok(zone.x + zone.width <= layout.width && zone.y + zone.height <= layout.height);
   }
@@ -101,7 +133,7 @@ test("5 Whys builds the chain Symptom -> Why 1..4 -> Root Cause", () => {
   assert.deepEqual(order, ["note", "question", "question", "question", "question", "insight"]);
 });
 
-test("every framework inserts cleanly, and inserting all ten onto one board never overlaps existing nodes", () => {
+test("every framework inserts cleanly, and inserting all of them onto one board never overlaps existing nodes", () => {
   let board = createBoard({ now: T });
   board = addCard(board, { title: "Existing", x: 0, y: 0 }, T).board;
   const existingId = board.cards[0].id;
@@ -118,7 +150,7 @@ test("every framework inserts cleanly, and inserting all ten onto one board neve
   // no two zones overlap unless one is a whole different framework's zone (they never are)
   board.clusters.forEach((a, i) => board.clusters.slice(i + 1).forEach((b) => assert.ok(!overlaps(a, b), `${a.title} vs ${b.title}`)));
   // no card overlaps another card
-  board.cards.forEach((a, i) => board.cards.slice(i + 1).forEach((b) => assert.ok(!overlaps({ ...a, height: 112 }, { ...b, height: 112 }), `${a.title} vs ${b.title}`)));
+  board.cards.forEach((a, i) => board.cards.slice(i + 1).forEach((b) => assert.ok(!overlaps(a, b), `${a.title} vs ${b.title}`)));
   // every starter card is inside exactly the cluster that was created for it
   assert.ok(board.cards.filter((c) => c.id !== existingId).every((c) => c.clusterId));
 });
@@ -161,10 +193,24 @@ test("todo preview groups hypotheses, insights and OPEN questions only", () => {
 });
 
 test("the outline groups by zone and card type", () => {
-  const { board } = insertFramework(createBoard({ now: T }), "swot", 0, 0, T);
+  const made = insertFramework(createBoard({ now: T }), "swot", 0, 0, T).board;
+  const board = { ...made, cards: made.cards.map((c) => ({ ...c, title: `about ${c.hint}` })) };
   const md = toMarkdownOutline(board);
   for (const heading of ["## Strengths", "## Weaknesses", "## Opportunities", "## Threats"]) assert.ok(md.includes(heading), heading);
   assert.ok(md.indexOf("## Strengths") < md.indexOf("## Weaknesses"));
+});
+
+test("an idea that grows moves the cards under it down, and the zone with it", () => {
+  let { board } = insertFramework(createBoard({ now: T }), "pros-cons-unknowns", 0, 0, T);
+  const [first, second] = board.cards;
+  assert.equal(makeRoomBelow(board, first.id), board, "nothing to do while it fits");
+  board = makeRoomBelow(updateCard(board, first.id, { height: 220 }, T), first.id, T);
+  const at = (id) => board.cards.find((c) => c.id === id);
+  assert.equal(at(second.id).y, first.y + 220 + 12);
+  board.clusters.forEach((a, i) => board.clusters.slice(i + 1).forEach((b) => assert.ok(!overlaps(a, b), `${a.title} vs ${b.title}`)));
+  for (const c of board.cards) { const z = board.clusters.find((k) => k.id === c.clusterId); assert.ok(c.y + c.height <= z.y + z.height, z.title); }
+  const loose = addCard(createBoard({ now: T }), { title: "x" }, T);
+  assert.equal(makeRoomBelow(loose.board, loose.card.id), loose.board);
 });
 
 test("frameworks search field shows no focus border (wrapper or input)", () => {

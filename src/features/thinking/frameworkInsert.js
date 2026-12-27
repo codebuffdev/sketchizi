@@ -4,7 +4,7 @@
  * second framework, or one onto a busy board, never lands on top of existing nodes.
  */
 import { addCard, addCluster, addEdge, assignClusters, findFreeRect, insertMindMap } from "./thinkingModel.js";
-import { frameworkById, layoutFramework } from "./frameworksData.js";
+import { CARD_SLOT, frameworkById, layoutFramework } from "./frameworksData.js";
 
 /**
  * @param board     current board
@@ -32,7 +32,7 @@ export function insertFramework(board, framework, x, y, now = Date.now()) {
   }
   const idByKey = new Map();
   for (const spec of layout.cards) {
-    const added = addCard(next, { type: spec.type, title: spec.title, body: spec.body, x: free.x + spec.x, y: free.y + spec.y, avoidOverlap: false }, now);
+    const added = addCard(next, { type: spec.type, hint: spec.hint, height: CARD_SLOT, x: free.x + spec.x, y: free.y + spec.y, avoidOverlap: false }, now);
     next = added.board;
     idByKey.set(spec.key, added.card.id);
   }

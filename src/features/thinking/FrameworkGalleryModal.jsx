@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { FRAMEWORKS, FRAMEWORK_CATEGORIES, categoryLabel, frameworksInCategory } from "./frameworksData.js";
+import { FRAMEWORK_CATEGORIES, frameworksInCategory } from "./frameworksData.js";
 import { FrameworkDiagram, FrameworkTile } from "./FrameworkVisuals.jsx";
 import { useModalFocus } from "./useModalFocus.js";
 
@@ -17,7 +17,7 @@ export default function FrameworkGalleryModal({ onClose, onAdd }) {
         <header className="tb-modal-head">
           <div>
             <h2 id="tb-gallery-title">Frameworks</h2>
-            <p>Each one adds zones and starter cards to this board. Nothing is replaced.</p>
+            <p>Added to this board, beside what is already there.</p>
           </div>
           <button type="button" className="tb-icon-btn" aria-label="Close" onClick={onClose} data-autofocus>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
@@ -37,17 +37,12 @@ export default function FrameworkGalleryModal({ onClose, onAdd }) {
           {shown.map((fw) => (
             <li key={fw.id} className="tb-gallery-card">
               <div className="tb-gallery-art"><FrameworkDiagram framework={fw} /></div>
-              <div className="tb-gallery-meta">
-                <span className="tb-gallery-cat">{categoryLabel(fw.category)}</span>
-                {fw.recommended && <em className="tb-fw-badge">Recommended</em>}
-              </div>
               <h3><FrameworkTile framework={fw} size={26} />{fw.title}</h3>
               <p>{fw.description}</p>
-              <button type="button" className="tb-btn is-primary tb-gallery-add" onClick={() => onAdd(fw.id)} aria-label={`Add ${fw.title} to board`}>+ Add to Board</button>
+              <button type="button" className="tb-btn is-primary tb-gallery-add" onClick={() => onAdd(fw.id)} aria-label={`Add ${fw.title} to board`}>Add</button>
             </li>
           ))}
         </ul>
-        <footer className="tb-modal-foot"><span>{FRAMEWORKS.length} frameworks · placed in free space, clear of anything already on the board</span></footer>
       </div>
     </div>
   );

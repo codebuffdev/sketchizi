@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  CLUSTER_COLORS, CLUSTER_COLOR_IDS, EDGE_LABEL_PRESETS, MAX_ZOOM, MIN_ZOOM, SEMANTIC_TYPES, SEMANTIC_TYPE_IDS,
+  addCardToCluster, isUnfilled, makeRoomBelow, CLUSTER_COLORS, CLUSTER_COLOR_IDS, EDGE_LABEL_PRESETS, MAX_ZOOM, MIN_ZOOM, SEMANTIC_TYPES, SEMANTIC_TYPE_IDS,
   addCard, addCluster, addEdge, addScratchDrafts, assignClusters, attachScratchToMindNode, bezierBetween, cardsToTaskInputs, clusterMemberIds, clusterUnderCard, linkCardsToCluster, unlinkCards, createHistory, deleteCards,
   deleteCluster, deleteEdge, dropAllScratch, dropScratch, duplicateCards, edgeGeometry, fitViewport, moveCards, moveCluster, normalizeBoard,
   normalizeTag, parseBody, pickAnchors, pushHistory, redo, removeScratch, screenToWorld, spawnChild, spawnSibling, taskProgress,
@@ -87,6 +87,7 @@ const Card = memo(function Card({ card, selected, editing, linkable, openQuestio
   const titleRef = useRef(null);
   const bodyRef = useRef(null);
   const type = SEMANTIC_TYPES[card.type];
+  const showType = card.type !== "note" && !isUnfilled(card);
   const progress = useMemo(() => taskProgress(card.body), [card.body]);
   const lines = useMemo(() => parseBody(card.body), [card.body]);
 
@@ -117,19 +118,19 @@ const Card = memo(function Card({ card, selected, editing, linkable, openQuestio
       onPointerDown={(event) => actions.cardPointerDown(event, card.id)}
       onDoubleClick={(event) => actions.cardDoubleClick(event, card.id)}
     >
-      {(card.type !== "note" || progress.total > 0) && <div className="tb-card-head">
-        {card.type !== "note" && <button type="button" className="tb-pill" data-nodrag="" tabIndex={-1} title={`${type.label}. Click to change the type (or press 1-4)`} aria-label={`Card type: ${type.label}. Click to change`}
+      {showType || progress.total > 0 ? <div className="tb-card-head">
+        {showType && <button type="button" className="tb-pill" data-nodrag="" tabIndex={-1} title={`${type.label}. Click to change the type (or press 1-4)`} aria-label={`Card type: ${type.label}. Click to change`}
           onClick={() => actions.cycleType(card.id)}>{type.label}</button>}
         {openQuestion && <span className="tb-open" title="No insight or hypothesis linked yet">Open</span>}
         {progress.total > 0 && <span className="tb-progress">{progress.done}/{progress.total}</span>}
-      </div>}
-      <div className="tb-card-title-box" data-text={card.title || "Untitled"}>
+      </div> : null}
+      <div className="tb-card-title-box" data-text={card.title || card.hint || "Untitled"}>
         <textarea
           ref={titleRef}
           className="tb-card-title"
           rows={1}
           value={card.title}
-          placeholder={editing === "title" ? "Type an idea" : "Untitled"}
+          placeholder={card.hint || (editing === "title" ? "Type an idea" : "Untitled")}
           readOnly={editing !== "title"}
           tabIndex={editing === "title" ? 0 : -1}
           data-nodrag={editing === "title" ? "" : undefined}
@@ -138,7 +139,8 @@ const Card = memo(function Card({ card, selected, editing, linkable, openQuestio
           onFocus={actions.beginEdit}
           onBlur={() => actions.endEdit(card.id)}
           onKeyDown={(event) => {
-            if (event.key === "Enter") { event.preventDefault(); actions.edit(card.id, "body"); }
+            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); event.stopPropagation(); actions.nextCard(card.id); }
+            else if (event.key === "Enter") { event.preventDefault(); actions.edit(card.id, "body"); }
             else if (event.key === "Escape") { event.stopPropagation(); actions.stopEditing(); }
           }}
         />
@@ -214,7 +216,8 @@ const Cluster = memo(function Cluster({ cluster, count, actions }) {
           onBlur={() => actions.endEdit(null)}
           onKeyDown={(event) => { if (event.key === "Enter" || event.key === "Escape") { event.stopPropagation(); event.currentTarget.blur(); } }}
         />
-        <span className="tb-cluster-count">{count} {count === 1 ? "card" : "cards"}</span>
+        <span className="tb-cluster-count" title={`${count} ${count === 1 ? "card" : "cards"}`}>{count}</span>
+        <button type="button" className="tb-cluster-add" data-nodrag="" aria-label={`Add a card to ${cluster.title || "this cluster"}`} title="Add a card (Ctrl+Enter while typing one)" onClick={() => actions.addToCluster(cluster.id)}><Icon size={14}>{ICONS.plus}</Icon></button>
         <button type="button" className="tb-cluster-x" data-nodrag="" aria-label="Delete cluster (cards stay)" title="Delete cluster (cards stay)" onClick={() => actions.removeCluster(cluster.id)}>
           <Icon size={13}>{ICONS.close}</Icon>
         </button>
@@ -234,16 +237,17 @@ function EmptyStart({ active, drawerOpen, onTopic, onFramework, onMore, onBlank 
   return (
     <div className={`tb-empty${drawerOpen ? " is-beside-drawer" : ""}`}>
       <h2 id="tb-empty-title">What are we brainstorming?</h2>
-      <form className="tb-topic" onSubmit={(event) => { event.preventDefault(); onTopic(topic); }} onPointerDown={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
+      <form className="tb-topic" onSubmit={(event) => { event.preventDefault(); onTopic(topic, event.currentTarget); }} onPointerDown={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
         <input ref={inputRef} value={topic} maxLength={200} placeholder="Type a topic" aria-labelledby="tb-empty-title" autoComplete="off"
           onChange={(event) => setTopic(event.target.value)} onKeyDown={(event) => { event.stopPropagation(); if (event.key === "Escape") event.currentTarget.blur(); }} />
         <button type="submit" className="tb-btn is-primary" disabled={!topic.trim()}>Start</button>
       </form>
       <div className="tb-empty-actions" role="group" aria-label="Other ways to start" onPointerDown={(event) => event.stopPropagation()}>
-        <button type="button" onClick={() => onFramework("pros-cons-unknowns")}>Pros and cons</button>
-        <button type="button" onClick={() => onFramework("five-whys")}>5 Whys</button>
-        <button type="button" onClick={onMore}>More layouts</button>
-        <button type="button" onClick={onBlank}>Blank board</button>
+        <button type="button" onClick={() => onFramework("how-might-we", topic)}>How might we</button>
+        <button type="button" onClick={() => onFramework("pros-cons-unknowns", topic)}>Pros and cons</button>
+        <button type="button" onClick={() => onFramework("five-whys", topic)}>5 Whys</button>
+        <button type="button" onClick={onMore}>More</button>
+        <button type="button" onClick={onBlank}>Blank</button>
       </div>
     </div>
   );
@@ -298,6 +302,7 @@ export default function ThinkingBoard({
   const [marquee, setMarquee] = useState(null); // screen-space box-select rectangle, relative to the stage
   const [spaceHeld, setSpaceHeld] = useState(false);
   const spaceRef = useRef(false);
+  const lastTypedRef = useRef(null); // the card that was typed in last
   const [moveTogether, setMoveTogether] = useState(true); // cards and their wrapper (cluster) travel as one; Alt inverts per drag
   const moveTogetherRef = useRef(true);
   moveTogetherRef.current = moveTogether;
@@ -511,27 +516,29 @@ export default function ThinkingBoard({
 
   // Adds a framework centred on the visible canvas. The model picks the nearest free rectangle, so nothing already on
   // the board is covered; we only scroll or zoom if the result would land off-screen.
-  const insertFramework = useCallback((frameworkId) => {
+  const insertFramework = useCallback((frameworkId, topic = "") => {
     const framework = frameworkById(frameworkId);
     if (!framework) return;
     const size = layoutFramework(framework);
     const c = centerPoint();
     const result = placeFramework(boardRef.current, framework, c.x - size.width / 2, c.y - size.height / 2);
-    commit(result.board);
+    // A topic typed before choosing a framework becomes its heading.
+    const heading = topic.trim() && result.rect ? { x: result.rect.x, y: result.rect.y - 68 } : null;
+    commit(heading ? addText(result.board, { ...heading, text: topic.trim(), size: "l" }).board : result.board);
     setSelected([]); setMenu(null); setModal(null); setDismissedEmpty(true);
-    if (result.rect) revealRect(result.rect);
+    if (result.rect) revealRect(heading ? { ...result.rect, y: heading.y, height: result.rect.height + 68 } : result.rect);
     if (result.rootId) { setSelectedEdge(null); setMmSel(result.rootId); setMmEditing(null); } // a mind map: land on its root, ready for Tab
-    flash(`Added ${framework.title} to the board.`);
-  }, [centerPoint, commit, flash, revealRect, setSelected]);
+  }, [centerPoint, commit, revealRect, setSelected]);
 
   /** An empty board starts with its topic in the middle, ready for the first branch (Tab). */
-  const startTopic = useCallback((topic) => {
+  const startTopic = useCallback((topic, field) => {
     if (!topic.trim()) return;
-    const c = centerPoint();
+    const at = field?.getBoundingClientRect(); // the topic stays where it was typed
+    const c = at ? stagePoint(at.left + at.width / 2, at.top + at.height / 2) : centerPoint();
     const started = startMindMap(boardRef.current, topic, c.x, c.y);
     commit(started.board);
     setSelected([]); setSelectedEdge(null); setMmSel(started.map.nodes[0].id); setMmEditing(null);
-  }, [centerPoint, commit, setSelected]);
+  }, [centerPoint, commit, setSelected, stagePoint]);
 
   const tidyUp = useCallback(() => {
     const result = tidyCards(boardRef.current, selectedRef.current);
@@ -860,7 +867,24 @@ export default function ThinkingBoard({
       window.setTimeout(() => { if (editDepthRef.current === 0) { endGesture(); } }, 0);
       setEditing((current) => (current && document.activeElement && document.activeElement.closest?.("[data-card]")?.dataset.card === current.id ? current : null));
     },
-    patchCard(id, patch) { setBoard(updateCard(boardRef.current, id, patch)); },
+    patchCard(id, patch) { lastTypedRef.current = id; setBoard(updateCard(boardRef.current, id, patch)); },
+    addToCluster(id) {
+      const added = addCardToCluster(boardRef.current, id);
+      if (!added.card) return;
+      commit(added.board);
+      setSelected([added.card.id]); setSelectedEdge(null); setEditing({ id: added.card.id, field: "title" });
+      revealRect(added.card);
+    },
+    /** Another card beside the one being typed: in its cluster, or just below it. */
+    nextCard(id) {
+      handlers.stopEditing();
+      // After the typing has become its own undo step (endEdit waits for the same moment).
+      window.setTimeout(() => {
+        const from = boardRef.current.cards.find((c) => c.id === id);
+        if (from?.clusterId) handlers.addToCluster(from.clusterId);
+        else if (from) revealRect(createCardAt(from.x, from.y + from.height + 20, { type: from.type, height: 72 }));
+      }, 0);
+    },
     patchCluster(id, patch) { setBoard(updateCluster(boardRef.current, id, patch)); },
     toggleCheck(id, lineIndex) {
       const card = boardRef.current.cards.find((c) => c.id === id);
@@ -888,8 +912,11 @@ export default function ThinkingBoard({
           const card = next.cards.find((c) => c.id === cardId);
           if (card && Math.abs(card.height - h) > 1) next = updateCard(next, cardId, { height: h });
         }
+        const typed = lastTypedRef.current;
+        const roomy = measureQueue.current.has(typed) ? makeRoomBelow(next, typed) : next; // only for typing: opening a board moves nothing
         measureQueue.current.clear();
-        if (next !== boardRef.current) { boardRef.current = next; setBoardState(next); }
+        if (roomy !== next) setBoard(roomy);
+        else if (next !== boardRef.current) { boardRef.current = next; setBoardState(next); }
       });
     },
 

@@ -57,7 +57,7 @@ export function FrameworkDiagram({ framework }) {
   const layout = layoutFramework(framework);
   const pad = 24;
   const byKey = new Map(layout.cards.map((c) => [c.key, c]));
-  const center = (c) => ({ x: c.x + 130, y: c.y + 56 });
+  const center = (c) => ({ x: c.x + 130, y: c.y + 32 });
   return (
     <svg className="tb-fw-diagram" viewBox={`${-pad} ${-pad} ${layout.width + pad * 2} ${layout.height + pad * 2}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={`${framework.title} layout: ${layout.zones.map((z) => z.title).join(", ")}`}>
       {layout.zones.map((zone) => (
@@ -71,10 +71,10 @@ export function FrameworkDiagram({ framework }) {
       })}
       {layout.cards.map((c) => (
         <g key={c.key}>
-          <rect x={c.x} y={c.y} width="260" height="112" rx="16" fill="var(--tb-surface)" stroke="var(--tb-border-strong)" strokeWidth="5" />
-          <rect x={c.x} y={c.y + 10} width="14" height="92" rx="7" fill={SEMANTIC_TYPES[c.type].color} />
-          <rect x={c.x + 38} y={c.y + 30} width="150" height="14" rx="7" fill="currentColor" fillOpacity="0.35" />
-          <rect x={c.x + 38} y={c.y + 62} width="110" height="12" rx="6" fill="currentColor" fillOpacity="0.18" />
+          <rect x={c.x} y={c.y} width="260" height="64" rx="14" fill="var(--tb-surface)" stroke="var(--tb-border-strong)" strokeWidth="5" />
+          <rect x={c.x} y={c.y + 8} width="14" height="48" rx="7" fill={SEMANTIC_TYPES[c.type].color} />
+          <rect x={c.x + 38} y={c.y + 16} width="150" height="14" rx="7" fill="currentColor" fillOpacity="0.35" />
+          <rect x={c.x + 38} y={c.y + 38} width="110" height="12" rx="6" fill="currentColor" fillOpacity="0.18" />
         </g>
       ))}
     </svg>

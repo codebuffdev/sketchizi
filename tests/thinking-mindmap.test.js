@@ -289,7 +289,6 @@ test("markdown: blank nodes become Untitled and newlines never break the structu
 test("the Mind Map framework is listed, searchable, and its layout is a safe, non-zone size", () => {
   const fw = frameworkById("mind-map");
   assert.equal(fw.kind, "mindmap");
-  assert.equal(fw.description, "Central topic radiating into color-coded branches & sub-ideas");
   assert.ok(FRAMEWORKS.includes(fw));
   const layout = layoutFramework(fw);
   assert.deepEqual(layout.zones, []);

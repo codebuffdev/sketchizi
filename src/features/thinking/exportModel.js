@@ -4,7 +4,7 @@
  * Todo: hypotheses and insights become tasks, plus questions that are still open (no insight or hypothesis linked).
  * Outline: the existing Markdown outline (clusters, then card types), unchanged.
  */
-import { SEMANTIC_TYPES, cardsToTaskInputs, parseBody, toMarkdownOutline, unresolvedQuestions } from "./thinkingModel.js";
+import { SEMANTIC_TYPES, cardsToTaskInputs, isUnfilled, parseBody, toMarkdownOutline, unresolvedQuestions } from "./thinkingModel.js";
 
 export { toMarkdownOutline };
 
@@ -24,7 +24,7 @@ export function buildTodoGroups(board) {
       ...group,
       color: SEMANTIC_TYPES[group.type].color,
       items: board.cards
-        .filter((card) => card.type === group.type && (group.type !== "question" || open.has(card.id)))
+        .filter((card) => card.type === group.type && !isUnfilled(card) && (group.type !== "question" || open.has(card.id)))
         .map((card) => ({ id: card.id, text: cardLabel(card), card })),
     }))
     .filter((group) => group.items.length > 0);

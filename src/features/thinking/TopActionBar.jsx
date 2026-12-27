@@ -42,14 +42,14 @@ export default function TopActionBar({ menu, onMenu, onAddFramework, onExploreMo
               <Svg size={14}><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4-4" /></Svg>
               <input ref={searchRef} type="text" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search frameworks..." aria-label="Search frameworks" autoComplete="off" spellCheck={false} />
             </label>
-            <p className="tb-fw-label">{searching ? `${rows.length} ${rows.length === 1 ? "match" : "matches"}` : "CHOOSE A FRAMEWORK"}</p>
+            {searching && <p className="tb-fw-label" role="status">{rows.length} {rows.length === 1 ? "match" : "matches"}</p>}
             <ul className="tb-fw-list">
               {rows.map((fw) => (
                 <li key={fw.id}>
                   <button type="button" className="tb-fw-row" onClick={() => onAddFramework(fw.id)}>
                     <FrameworkTile framework={fw} />
                     <span className="tb-fw-text">
-                      <span className="tb-fw-title"><strong>{fw.title}</strong>{fw.recommended && <em className="tb-fw-badge">Recommended</em>}</span>
+                      <span className="tb-fw-title"><strong>{fw.title}</strong></span>
                       <span className="tb-fw-sub">{fw.description}</span>
                     </span>
                   </button>
@@ -57,8 +57,7 @@ export default function TopActionBar({ menu, onMenu, onAddFramework, onExploreMo
               ))}
               {rows.length === 0 && <li className="tb-fw-none">No frameworks match “{query.trim()}”.</li>}
             </ul>
-            <button type="button" className="tb-fw-more" onClick={onExploreMore}>+ Explore more frameworks...</button>
-            <p className="tb-fw-foot">Adds to this board · Nothing is replaced</p>
+            <button type="button" className="tb-fw-more" onClick={onExploreMore}>All frameworks</button>
           </div>
         )}
       </div>

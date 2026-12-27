@@ -1,184 +1,207 @@
 /**
- * Thinking Board frameworks. Pure data + a pure layout function: no React, no board state.
+ * Brainstorming frameworks. Pure data + a pure layout function: no React, no board state.
  *
  * A framework is a set of zones (rendered as board clusters) holding starter cards. Zones sit on a coarse grid
  * (`col` / `row`); `layoutFramework` turns that into relative pixel rectangles, so adding a framework to a board
  * is "find a free rectangle of that size, then offset everything into it" (see frameworkInsert.js).
  */
-import { DEFAULT_CARD_HEIGHT, DEFAULT_CARD_WIDTH } from "./thinkingModel.js";
+import { DEFAULT_CARD_WIDTH } from "./thinkingModel.js";
 import { starterMapFrame } from "./mindmap/mindMapModel.ts";
 
 export const FRAMEWORK_CATEGORIES = Object.freeze([
-  { id: "debug", label: "Debug & Root Cause" },
-  { id: "decide", label: "Decide & Prioritize" },
-  { id: "plan", label: "Plan & Structure" },
+  { id: "ideas", label: "Get ideas" },
+  { id: "decide", label: "Decide" },
+  { id: "debug", label: "Find the cause" },
+  { id: "plan", label: "Plan" },
 ]);
 
 const ZONE_PAD = 24;
-const ZONE_HEADER = 60; // room for the cluster title above the first card
+export const ZONE_HEADER = 60; // room for the cluster title above the first card
+export const CARD_SLOT = 64; // height kept for a starter card
 const CARD_STACK_GAP = 20;
 const ZONE_GAP = 40;
 
-// Zone colours are cluster colours (slate | teal | amber | indigo), picked to echo the dominant card type inside.
-const card = (key, type, title, body) => ({ key, type, title, body });
+// A starter card is empty: its hint says what goes there and gives way to what is typed. Nothing has to be deleted first.
+const card = (key, type, hint) => ({ key, type, hint });
+const zone = (key, title, color, col, row, cards, extra = {}) => ({ key, title, color, col, row, cards, ...extra });
+const many = (count, make) => Array.from({ length: count }, (_, index) => make(index + 1));
 
+// Zone colours are cluster colours (slate | teal | amber | indigo).
 export const FRAMEWORKS = Object.freeze([
+  // ---- get ideas
   {
-    id: "first-principles",
-    title: "First-Principles",
-    category: "plan",
-    recommended: true,
-    quickPick: 1,
-    icon: "layers",
-    accent: "insight",
-    description: "Core problem, hidden assumptions, fundamental truths, new solution",
+    id: "how-might-we", title: "How Might We", category: "ideas", quickPick: 1, icon: "layers", accent: "question",
+    description: "Turn a problem into questions",
     zones: [
-      { key: "problem", title: "Core Problem", color: "amber", col: 0, row: 0, cards: [card("fp-problem", "question", "What are we actually solving?", "State the problem in one sentence, without naming a solution.")] },
-      { key: "assumptions", title: "Hidden Assumptions", color: "slate", col: 1, row: 0, cards: [card("fp-assume", "note", "What are we taking for granted?", "List what “has to” be true today. Who says it does?")] },
-      { key: "truths", title: "Fundamental Truths", color: "teal", col: 2, row: 0, cards: [card("fp-truths", "insight", "What is still true without them?", "Keep only what survives once the assumptions are gone.")] },
-      { key: "solution", title: "New Solution", color: "indigo", col: 3, row: 0, cards: [card("fp-solution", "hypothesis", "Build up from the truths", "Propose something that starts from facts, not from how it is done today.")] },
-    ],
-    edges: [["fp-problem", "fp-assume", "leads to"], ["fp-assume", "fp-truths", "leads to"], ["fp-truths", "fp-solution", "leads to"]],
-  },
-  {
-    id: "five-whys",
-    title: "5 Whys Chain",
-    category: "debug",
-    quickPick: 2,
-    icon: "chain",
-    accent: "question",
-    description: "Peel back symptoms step-by-step to uncover the root cause",
-    zones: [
-      { key: "symptom", title: "Symptom", color: "slate", col: 0, row: 0, cards: [card("w-symptom", "note", "What went wrong?", "Describe what you observed, not what you think caused it.")] },
-      {
-        key: "whys", title: "Why chain", color: "amber", col: 1, row: 0,
-        cards: [
-          card("w-1", "question", "Why 1", "Why did the symptom happen?"),
-          card("w-2", "question", "Why 2", "Why did that happen?"),
-          card("w-3", "question", "Why 3", "Why did that happen?"),
-          card("w-4", "question", "Why 4", "Why did that happen?"),
-        ],
-      },
-      { key: "root", title: "Root Cause", color: "teal", col: 2, row: 0, cards: [card("w-root", "insight", "The root cause", "If this were fixed, would the symptom stay away?")] },
-    ],
-    edges: [["w-symptom", "w-1", "why?"], ["w-1", "w-2", "why?"], ["w-2", "w-3", "why?"], ["w-3", "w-4", "why?"], ["w-4", "w-root", "leads to"]],
-  },
-  {
-    id: "pre-mortem",
-    title: "Pre-Mortem",
-    category: "debug",
-    quickPick: 3,
-    icon: "shield",
-    accent: "hypothesis",
-    description: "Imagine failure 3 months out and surface risks before building",
-    zones: [
-      { key: "scenario", title: "Failure Scenario", color: "slate", col: 0, row: 0, cards: [card("pm-scenario", "note", "It is three months from now and this failed", "Describe what failure looks like, in one or two sentences.")] },
-      { key: "modes", title: "Failure Modes", color: "indigo", col: 1, row: 0, cards: [card("pm-mode-1", "hypothesis", "It failed because…", "The most likely way this goes wrong."), card("pm-mode-2", "hypothesis", "It also failed because…", "A less obvious way it goes wrong.")] },
-      { key: "signs", title: "Early Warning Signs", color: "amber", col: 0, row: 1, cards: [card("pm-sign-1", "question", "What would we notice first?", "The earliest signal that a failure mode is starting."), card("pm-sign-2", "question", "Who would notice it?", "Who sees the signal, and how fast does it reach us?")] },
-      { key: "mitigations", title: "Mitigations", color: "teal", col: 1, row: 1, cards: [card("pm-fix-1", "insight", "What we can do now", "A step that makes the top failure mode less likely."), card("pm-fix-2", "insight", "What we do if it happens", "A fallback that limits the damage.")] },
+      zone("problem", "Problem", "slate", 0, 0, [card("hm-problem", "note", "What is the problem, and for whom?")]),
+      zone("questions", "How might we…", "amber", 1, 0, [card("hm-q1", "question", "…make it easier?"), card("hm-q2", "question", "…avoid it altogether?"), card("hm-q3", "question", "…turn it into a good thing?")]),
+      zone("ideas", "Ideas", "indigo", 2, 0, many(3, (n) => card(`hm-i${n}`, "hypothesis", n === 1 ? "The first answer that comes up" : "Another one"))),
     ],
     edges: [],
   },
   {
-    id: "assumption-mapping",
-    title: "Assumption Mapping",
-    category: "debug",
-    icon: "grid",
-    accent: "hypothesis",
-    description: "Sort what you believe by how risky it is and how well you know it",
+    id: "scamper", title: "SCAMPER", category: "ideas", quickPick: 2, icon: "grid", accent: "hypothesis",
+    description: "Seven ways to change something that exists",
     zones: [
-      { key: "risky", title: "High Risk / Unvalidated", color: "indigo", col: 0, row: 0, cards: [card("am-risk-h", "hypothesis", "We believe that…", "An assumption that would sink the plan if wrong."), card("am-risk-q", "question", "How could we test it?", "The cheapest experiment that could prove it wrong.")] },
-      { key: "known", title: "Lower Risk / Known", color: "teal", col: 1, row: 0, cards: [card("am-known-i", "insight", "What we have evidence for", "Backed by data, research or direct experience."), card("am-known-n", "note", "What is safe to assume", "Low stakes, or cheap to fix if it turns out wrong.")] },
+      zone("s", "Substitute", "indigo", 0, 0, [card("sc-s", "note", "What could we swap out?")]),
+      zone("c", "Combine", "teal", 1, 0, [card("sc-c", "note", "What could it be joined with?")]),
+      zone("a", "Adapt", "amber", 2, 0, [card("sc-a", "note", "Who solved this before, somewhere else?")]),
+      zone("m", "Magnify or shrink", "slate", 3, 0, [card("sc-m", "note", "What if it was much bigger, or tiny?")]),
+      zone("p", "Put to another use", "indigo", 0, 1, [card("sc-p", "note", "Who else could use it?")]),
+      zone("e", "Eliminate", "teal", 1, 1, [card("sc-e", "note", "What could we leave out?")]),
+      zone("r", "Reverse", "amber", 2, 1, [card("sc-r", "note", "What if the order was turned around?")]),
     ],
     edges: [],
   },
   {
-    id: "pros-cons-unknowns",
-    title: "Pros, Cons & Unknowns",
-    category: "decide",
-    quickPick: 4,
-    icon: "scale",
-    accent: "note",
-    description: "Compare two options side-by-side with trade-offs and open questions",
-    zones: [
-      { key: "a", title: "Option A", color: "slate", col: 0, row: 0, cards: [card("pc-a", "note", "Option A", "Pros, cons and what it costs.")] },
-      { key: "b", title: "Option B", color: "slate", col: 1, row: 0, cards: [card("pc-b", "note", "Option B", "Pros, cons and what it costs.")] },
-      { key: "tradeoffs", title: "Key Trade-Offs", color: "teal", col: 0, row: 1, cards: [card("pc-trade", "insight", "What we give up either way", "The trade that actually decides this.")] },
-      { key: "unknowns", title: "Open Questions", color: "amber", col: 1, row: 1, cards: [card("pc-unknown", "question", "What do we still not know?", "Anything that could change the answer.")] },
-    ],
+    id: "crazy-eights", title: "Crazy 8s", category: "ideas", icon: "grid", accent: "insight",
+    description: "Eight ideas in eight minutes, no judging",
+    zones: [zone("ideas", "Eight ideas, one minute each", "indigo", 0, 0, many(8, (n) => card(`c8-${n}`, "note", `Idea ${n}`)), { cols: 4 })],
     edges: [],
   },
   {
-    id: "impact-effort",
-    title: "Impact vs. Effort Grid",
-    category: "decide",
-    icon: "quadrant",
-    accent: "hypothesis",
-    description: "Sort ideas into quick wins, big bets, fill-ins and things to park",
+    id: "worst-idea", title: "Worst Idea First", category: "ideas", icon: "arrows", accent: "question",
+    description: "List ways to make it fail, then flip each one",
     zones: [
-      { key: "quick", title: "Quick Wins", color: "indigo", col: 0, row: 0, cards: [card("ie-quick", "hypothesis", "High impact, low effort", "Do these first.")] },
-      { key: "big", title: "Big Bets", color: "indigo", col: 1, row: 0, cards: [card("ie-big", "hypothesis", "High impact, high effort", "Worth planning properly.")] },
-      { key: "fill", title: "Fill-Ins", color: "slate", col: 0, row: 1, cards: [card("ie-fill", "note", "Low impact, low effort", "Nice to have when there is slack.")] },
-      { key: "park", title: "Avoid / Park", color: "amber", col: 1, row: 1, cards: [card("ie-park", "question", "Low impact, high effort", "Why are we still considering these?")] },
+      zone("worst", "Make it worse", "amber", 0, 0, many(3, (n) => card(`wi-w${n}`, "note", n === 1 ? "A sure way to ruin it" : "Another one"))),
+      zone("flip", "Flip it", "teal", 1, 0, many(3, (n) => card(`wi-f${n}`, "insight", "The opposite, as something to do"))),
     ],
-    edges: [],
-  },
-  {
-    id: "opportunity-solution-tree",
-    title: "Opportunity Solution Tree",
-    category: "plan",
-    icon: "tree",
-    accent: "insight",
-    description: "Connect one desired outcome to user opportunities and experiments",
-    zones: [
-      { key: "outcome", title: "Desired Outcome", color: "teal", col: 0, row: 0, cards: [card("os-outcome", "insight", "The outcome we want", "One measurable change we are aiming for.")] },
-      { key: "opps", title: "User Opportunities", color: "amber", col: 1, row: 0, cards: [card("os-opp-1", "question", "What does the user struggle with?", "A need, pain point or desire."), card("os-opp-2", "question", "What else gets in their way?", "A second opportunity worth exploring.")] },
-      { key: "experiments", title: "Experiments", color: "indigo", col: 2, row: 0, cards: [card("os-exp-1", "hypothesis", "If we try…", "A small test for the first opportunity."), card("os-exp-2", "hypothesis", "If we try…", "A small test for the second opportunity.")] },
-    ],
-    edges: [["os-outcome", "os-opp-1", "needs"], ["os-outcome", "os-opp-2", "needs"], ["os-opp-1", "os-exp-1", "tested by"], ["os-opp-2", "os-exp-2", "tested by"]],
-  },
-  {
-    id: "gap-analysis",
-    title: "Gap Analysis (Current → Target)",
-    category: "plan",
-    icon: "arrows",
-    accent: "note",
-    description: "Describe where you are, where you want to be, and what stands between",
-    zones: [
-      { key: "current", title: "Current State", color: "slate", col: 0, row: 0, cards: [card("ga-current", "note", "Where we are today", "Facts only: how things work right now.")] },
-      { key: "gaps", title: "Gaps & Blockers", color: "amber", col: 1, row: 0, cards: [card("ga-gap-1", "question", "What is missing?", "A capability, skill or decision we lack."), card("ga-gap-2", "question", "What is in the way?", "A constraint or dependency.")] },
-      { key: "target", title: "Target State", color: "indigo", col: 2, row: 0, cards: [card("ga-target", "hypothesis", "Where we want to be", "Describe it so we would recognise it on arrival.")] },
-    ],
-    edges: [["ga-current", "ga-gap-1", "blocked by"], ["ga-gap-1", "ga-target", "closes to"], ["ga-gap-2", "ga-target", "closes to"]],
-  },
-  {
-    id: "swot",
-    title: "SWOT Snapshot",
-    category: "decide",
-    icon: "compass",
-    accent: "insight",
-    description: "Strengths, weaknesses, opportunities and threats on one board",
-    zones: [
-      { key: "s", title: "Strengths", color: "teal", col: 0, row: 0, cards: [card("sw-s", "insight", "What we do well", "Internal advantages others lack.")] },
-      { key: "w", title: "Weaknesses", color: "slate", col: 1, row: 0, cards: [card("sw-w", "note", "Where we fall short", "Internal gaps we should be honest about.")] },
-      { key: "o", title: "Opportunities", color: "indigo", col: 0, row: 1, cards: [card("sw-o", "hypothesis", "What could we take advantage of?", "External trends or openings.")] },
-      { key: "t", title: "Threats", color: "amber", col: 1, row: 1, cards: [card("sw-t", "question", "What could hurt us?", "External risks we cannot control.")] },
-    ],
-    edges: [],
+    edges: many(3, (n) => [`wi-w${n}`, `wi-f${n}`, ""]),
   },
   {
     // Not a zones-and-cards framework: it spawns a mind map (root + four branches) instead. `kind` tells the
     // insert code, the layout and the gallery thumbnail to take the mind-map path; `zones` stays empty so generic code is safe.
-    id: "mind-map",
-    kind: "mindmap",
-    title: "Mind Map",
-    category: "plan",
-    quickPick: 5,
-    icon: "mindmap",
-    accent: "insight",
-    description: "Central topic radiating into color-coded branches & sub-ideas",
-    zones: [],
+    id: "mind-map", kind: "mindmap", title: "Mind Map", category: "ideas", icon: "mindmap", accent: "insight",
+    description: "One topic in the middle, ideas branching out",
+    zones: [], edges: [],
+  },
+  // ---- decide
+  {
+    id: "pros-cons-unknowns", title: "Pros and Cons", category: "decide", quickPick: 4, icon: "scale", accent: "note",
+    description: "For, against, what you don't know, and the call",
+    zones: [
+      zone("pros", "Pros", "teal", 0, 0, [card("pc-p1", "note", "A reason to do it"), card("pc-p2", "note", "Another one")]),
+      zone("cons", "Cons", "amber", 1, 0, [card("pc-c1", "note", "A reason not to"), card("pc-c2", "note", "Another one")]),
+      zone("unknowns", "Don't know yet", "slate", 0, 1, [card("pc-unknown", "question", "What could change the answer?")]),
+      zone("decision", "Decision", "indigo", 1, 1, [card("pc-decision", "insight", "What we do, and why")]),
+    ],
     edges: [],
+  },
+  {
+    id: "impact-effort", title: "Impact and Effort", category: "decide", quickPick: 5, icon: "quadrant", accent: "hypothesis",
+    description: "Which ideas to do first, and which to drop",
+    zones: [
+      zone("quick", "Do first", "teal", 0, 0, [card("ie-quick", "hypothesis", "Big impact, little effort")]),
+      zone("big", "Plan it", "indigo", 1, 0, [card("ie-big", "hypothesis", "Big impact, a lot of effort")]),
+      zone("fill", "Maybe", "slate", 0, 1, [card("ie-fill", "note", "Small impact, little effort")]),
+      zone("park", "Drop", "amber", 1, 1, [card("ie-park", "note", "Small impact, a lot of effort")]),
+    ],
+    edges: [],
+  },
+  {
+    id: "moscow", title: "MoSCoW", category: "decide", icon: "quadrant", accent: "insight",
+    description: "Must, should, could, and not this time",
+    zones: [
+      zone("must", "Must have", "teal", 0, 0, [card("mo-must", "note", "It does not work without this")]),
+      zone("should", "Should have", "indigo", 1, 0, [card("mo-should", "note", "Important, but it can wait a bit")]),
+      zone("could", "Could have", "slate", 0, 1, [card("mo-could", "note", "Nice if there is time")]),
+      zone("wont", "Not this time", "amber", 1, 1, [card("mo-wont", "note", "Agreed: we leave this out")]),
+    ],
+    edges: [],
+  },
+  {
+    id: "swot", title: "SWOT", category: "decide", icon: "compass", accent: "insight",
+    description: "Strengths, weaknesses, opportunities, threats",
+    zones: [
+      zone("s", "Strengths", "teal", 0, 0, [card("sw-s", "insight", "What do we do well?")]),
+      zone("w", "Weaknesses", "slate", 1, 0, [card("sw-w", "note", "Where do we fall short?")]),
+      zone("o", "Opportunities", "indigo", 0, 1, [card("sw-o", "hypothesis", "What could we make use of?")]),
+      zone("t", "Threats", "amber", 1, 1, [card("sw-t", "question", "What could hurt us?")]),
+    ],
+    edges: [],
+  },
+  // ---- find the cause
+  {
+    // Read left to right, then back along the second row, so each arrow is short.
+    id: "five-whys", title: "5 Whys", category: "debug", quickPick: 3, icon: "chain", accent: "question",
+    description: "Ask why until you reach the real cause",
+    zones: [zone("chain", "Keep asking why", "amber", 0, 0, [
+      card("w-symptom", "note", "What went wrong?"), card("w-1", "question", "Why did that happen?"), card("w-2", "question", "And why was that?"),
+      card("w-root", "insight", "The real cause: fix this one"), card("w-4", "question", "And why was that?"), card("w-3", "question", "And why was that?"),
+    ], { cols: 3, gap: 64 })],
+    edges: [["w-symptom", "w-1", ""], ["w-1", "w-2", ""], ["w-2", "w-3", ""], ["w-3", "w-4", ""], ["w-4", "w-root", ""]],
+  },
+  {
+    id: "pre-mortem", title: "Pre-Mortem", category: "debug", icon: "shield", accent: "hypothesis",
+    description: "Say it failed, then prevent the reasons",
+    zones: [
+      zone("modes", "It failed because…", "amber", 0, 0, [card("pm-mode-1", "note", "The most likely reason"), card("pm-mode-2", "note", "One nobody talks about")]),
+      zone("signs", "First sign", "slate", 1, 0, [card("pm-sign-1", "question", "What would we notice first?"), card("pm-sign-2", "question", "What would we notice first?")]),
+      zone("mitigations", "What we do now", "teal", 2, 0, [card("pm-fix-1", "insight", "A step that prevents it"), card("pm-fix-2", "insight", "A step that prevents it")]),
+    ],
+    edges: [["pm-mode-1", "pm-sign-1", ""], ["pm-mode-2", "pm-sign-2", ""], ["pm-sign-1", "pm-fix-1", ""], ["pm-sign-2", "pm-fix-2", ""]],
+  },
+  {
+    id: "assumption-mapping", title: "Assumptions", category: "debug", icon: "grid", accent: "hypothesis",
+    description: "What you believe, and how to check it",
+    zones: [
+      zone("risky", "Not proven yet", "amber", 0, 0, [card("am-risk-h", "hypothesis", "We believe that…")]),
+      zone("test", "How to check", "indigo", 1, 0, [card("am-risk-q", "question", "The cheapest test")]),
+      zone("known", "We know this", "teal", 2, 0, [card("am-known-i", "insight", "Something we have proof for")]),
+    ],
+    edges: [["am-risk-h", "am-risk-q", ""]],
+  },
+  // ---- plan
+  {
+    id: "now-next-later", title: "Now, Next, Later", category: "plan", quickPick: 6, icon: "arrows", accent: "note",
+    description: "A simple order, without dates",
+    zones: [
+      zone("now", "Now", "teal", 0, 0, [card("nn-now-1", "note", "What we work on today"), card("nn-now-2", "note", "One more, not five")]),
+      zone("next", "Next", "indigo", 1, 0, [card("nn-next-1", "note", "What comes after that"), card("nn-next-2", "note", "Another one")]),
+      zone("later", "Later", "slate", 2, 0, [card("nn-later-1", "note", "Good, but not yet"), card("nn-later-2", "note", "Another one")]),
+    ],
+    edges: [],
+  },
+  {
+    id: "start-stop-continue", title: "Start, Stop, Continue", category: "plan", icon: "arrows", accent: "insight",
+    description: "Look back: what to change and what to keep",
+    zones: [
+      zone("start", "Start", "teal", 0, 0, [card("ss-start-1", "insight", "What should we begin doing?"), card("ss-start-2", "insight", "Another one")]),
+      zone("stop", "Stop", "amber", 1, 0, [card("ss-stop-1", "note", "What does not help?"), card("ss-stop-2", "note", "Another one")]),
+      zone("continue", "Continue", "slate", 2, 0, [card("ss-keep-1", "note", "What works well?"), card("ss-keep-2", "note", "Another one")]),
+    ],
+    edges: [],
+  },
+  {
+    id: "first-principles", title: "First Principles", category: "plan", icon: "layers", accent: "insight",
+    description: "Drop the assumptions, build up from facts",
+    zones: [
+      zone("problem", "Core Problem", "amber", 0, 0, [card("fp-problem", "question", "What are we solving, in one line?")]),
+      zone("assumptions", "Hidden Assumptions", "slate", 1, 0, [card("fp-assume", "note", "What do we take for granted?")]),
+      zone("truths", "Fundamental Truths", "teal", 2, 0, [card("fp-truths", "insight", "What is true without them?")]),
+      zone("solution", "New Solution", "indigo", 3, 0, [card("fp-solution", "hypothesis", "What would we build from only that?")]),
+    ],
+    edges: [["fp-problem", "fp-assume", ""], ["fp-assume", "fp-truths", ""], ["fp-truths", "fp-solution", ""]],
+  },
+  {
+    id: "gap-analysis", title: "From Here to There", category: "plan", icon: "arrows", accent: "note",
+    description: "Today, the goal, and what is in between",
+    zones: [
+      zone("current", "Today", "slate", 0, 0, [card("ga-current", "note", "How does it work now?")]),
+      zone("gaps", "In the way", "amber", 1, 0, [card("ga-gap-1", "question", "What is missing?"), card("ga-gap-2", "question", "What blocks us?")]),
+      zone("target", "Goal", "indigo", 2, 0, [card("ga-target", "hypothesis", "How do we know we are there?")]),
+    ],
+    edges: [["ga-current", "ga-gap-1", ""], ["ga-gap-1", "ga-target", ""], ["ga-gap-2", "ga-target", ""]],
+  },
+  {
+    id: "opportunity-solution-tree", title: "Goal to Test", category: "plan", icon: "tree", accent: "insight",
+    description: "One goal, what people need, small tests",
+    zones: [
+      zone("outcome", "Goal", "teal", 0, 0, [card("os-outcome", "insight", "The one change we want to see")]),
+      zone("opps", "What people need", "amber", 1, 0, [card("os-opp-1", "question", "What do they struggle with?"), card("os-opp-2", "question", "What else is in their way?")]),
+      zone("experiments", "Small tests", "indigo", 2, 0, [card("os-exp-1", "hypothesis", "What if we try…"), card("os-exp-2", "hypothesis", "What if we try…")]),
+    ],
+    edges: [["os-outcome", "os-opp-1", ""], ["os-outcome", "os-opp-2", ""], ["os-opp-1", "os-exp-1", ""], ["os-opp-2", "os-exp-2", ""]],
   },
 ]);
 
@@ -186,7 +209,7 @@ export const frameworkById = (id) => FRAMEWORKS.find((fw) => fw.id === id) || nu
 
 export const categoryLabel = (id) => FRAMEWORK_CATEGORIES.find((c) => c.id === id)?.label || "";
 
-/** The four rows shown in the Frameworks popover before the user searches or opens the gallery. */
+/** The rows shown in the Frameworks popover before the user searches or opens the gallery. */
 export const quickPickFrameworks = () => FRAMEWORKS.filter((fw) => fw.quickPick).sort((a, b) => a.quickPick - b.quickPick);
 
 /** Case-insensitive match on title, description or category label. An empty query matches everything. */
@@ -202,7 +225,7 @@ export function frameworksInCategory(categoryId, list = FRAMEWORKS) {
 
 /**
  * Relative geometry (origin 0,0) for a framework: `{ width, height, zones: [{ key, title, color, x, y, width, height }],
- * cards: [{ key, zoneKey, type, title, body, x, y }], edges }`. Zones in the same grid column share a width and zones in
+ * cards: [{ key, zoneKey, type, hint, x, y }], edges }`. Zones in the same grid column share a width and zones in
  * the same row share a height, so quadrants line up.
  */
 export function layoutFramework(framework) {
@@ -210,13 +233,15 @@ export function layoutFramework(framework) {
     const { width, height } = starterMapFrame();
     return { width, height, zones: [], cards: [], edges: [] };
   }
+  const gapOf = (zone) => zone.gap || CARD_STACK_GAP;
   const sizes = framework.zones.map((zone) => {
     const perRow = zone.cols || 1;
+    const gap = gapOf(zone);
     const rows = Math.ceil(zone.cards.length / perRow);
     return {
       zone,
-      width: ZONE_PAD * 2 + perRow * DEFAULT_CARD_WIDTH + (perRow - 1) * CARD_STACK_GAP,
-      height: ZONE_HEADER + rows * DEFAULT_CARD_HEIGHT + (rows - 1) * CARD_STACK_GAP + ZONE_PAD,
+      width: ZONE_PAD * 2 + perRow * DEFAULT_CARD_WIDTH + (perRow - 1) * gap,
+      height: ZONE_HEADER + rows * CARD_SLOT + (rows - 1) * gap + ZONE_PAD,
     };
   });
   const colWidths = [];
@@ -245,8 +270,8 @@ export function layoutFramework(framework) {
       cards.push({
         ...c,
         zoneKey: zone.key,
-        x: x + ZONE_PAD + (index % perRow) * (DEFAULT_CARD_WIDTH + CARD_STACK_GAP),
-        y: y + ZONE_HEADER + Math.floor(index / perRow) * (DEFAULT_CARD_HEIGHT + CARD_STACK_GAP),
+        x: x + ZONE_PAD + (index % perRow) * (DEFAULT_CARD_WIDTH + gapOf(zone)),
+        y: y + ZONE_HEADER + Math.floor(index / perRow) * (CARD_SLOT + gapOf(zone)),
       });
     });
   });

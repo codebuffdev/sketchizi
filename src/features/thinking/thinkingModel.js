@@ -113,6 +113,7 @@ function normalizeCard(raw, now) {
     type: SEMANTIC_TYPE_IDS.includes(raw.type) ? raw.type : "note",
     title: text(raw.title, 200),
     body: text(raw.body, 8000),
+    ...(typeof raw.hint === "string" && raw.hint ? { hint: text(raw.hint, 200) } : {}),
     tags: Array.isArray(raw.tags) ? [...new Set(raw.tags.map(normalizeTag).filter(Boolean))].slice(0, 12) : [],
     x: finite(raw.x, 0),
     y: finite(raw.y, 0),
@@ -443,6 +444,7 @@ export function addCard(board, input = {}, now = Date.now()) {
     type: SEMANTIC_TYPE_IDS.includes(input.type) ? input.type : "note",
     title: text(input.title, 200),
     body: text(input.body, 8000),
+    ...(input.hint ? { hint: text(input.hint, 200) } : {}), // what belongs here, shown until something is typed
     tags: Array.isArray(input.tags) ? [...new Set(input.tags.map(normalizeTag).filter(Boolean))] : [],
     x: spot.x,
     y: spot.y,
@@ -456,6 +458,68 @@ export function addCard(board, input = {}, now = Date.now()) {
   };
   const next = assignClusters(touch({ ...board, cards: [...board.cards, card] }, now), [card.id]);
   return { board: next, card: next.cards.find((c) => c.id === card.id) };
+}
+
+/** A framework card nobody has filled in yet: only its hint shows. It is not an idea, a task or an open question. */
+export const isUnfilled = (card) => Boolean(card.hint) && !card.title.trim() && !card.body.trim();
+
+/** Makes a cluster reach down to `bottom`. Clusters below that would be covered move down, with their cards. */
+function growCluster(board, clusterId, bottom, now) {
+  const cluster = board.clusters.find((c) => c.id === clusterId);
+  const oldBottom = cluster.y + cluster.height;
+  const extra = bottom - oldBottom;
+  if (extra <= 0) return board;
+  const own = new Set(clusterFamilyIds(board, clusterId));
+  const below = board.clusters.filter((c) => !own.has(c.id) && c.y >= oldBottom);
+  let next = board;
+  if (below.some((c) => c.x < cluster.x + cluster.width && cluster.x < c.x + c.width && c.y < bottom + CARD_GAP)) {
+    const nested = new Set(below.flatMap((c) => clusterFamilyIds(board, c.id).filter((id) => id !== c.id)));
+    for (const c of below) if (!nested.has(c.id)) next = moveCluster(next, c.id, 0, extra, now);
+  }
+  return updateCluster(next, clusterId, { height: cluster.height + extra }, now);
+}
+
+/** A card in a cluster got taller: the cards under it move down just enough, and the cluster grows with them. */
+export function makeRoomBelow(board, cardId, now = Date.now()) {
+  const card = board.cards.find((c) => c.id === cardId);
+  if (!card?.clusterId || !board.clusters.some((c) => c.id === card.clusterId)) return board;
+  const gap = 12;
+  const under = board.cards.filter((c) => c.clusterId === card.clusterId && c.id !== card.id && c.y > card.y && c.x < card.x + card.width && card.x < c.x + c.width).sort((a, b) => a.y - b.y);
+  const moved = new Map();
+  let floor = card.y + card.height + gap;
+  for (const c of under) {
+    if (c.y >= floor) break;
+    moved.set(c.id, floor);
+    floor += c.height + gap;
+  }
+  const next = moved.size ? touch({ ...board, cards: board.cards.map((c) => (moved.has(c.id) ? { ...c, y: moved.get(c.id) } : c)) }, now) : board;
+  return growCluster(next, card.clusterId, floor - gap + 16, now);
+}
+
+/**
+ * One more card in a cluster, under the ones that are there. The cluster grows when it is full, and clusters below it
+ * move down with their cards so nothing ends up on top of anything.
+ */
+export function addCardToCluster(board, clusterId, input = {}, now = Date.now()) {
+  const cluster = board.clusters.find((c) => c.id === clusterId);
+  if (!cluster) return { board, card: null };
+  const pad = 24;
+  const gap = 20;
+  const height = finite(input.height, 72);
+  const members = board.cards.filter((card) => card.clusterId === clusterId);
+  const columns = Math.max(1, Math.floor((cluster.width - pad * 2 + gap) / (DEFAULT_CARD_WIDTH + gap)));
+  let spot = null;
+  for (let column = 0; column < columns; column += 1) {
+    const x = cluster.x + pad + column * (DEFAULT_CARD_WIDTH + gap);
+    const above = members.filter((card) => card.x < x + DEFAULT_CARD_WIDTH && x < card.x + card.width);
+    const y = Math.max(cluster.y + 60, ...above.map((card) => card.y + card.height + gap));
+    if (!spot || y < spot.y) spot = { x: above.length ? Math.min(...above.map((card) => card.x)) : x, y };
+  }
+  const next = growCluster(board, clusterId, spot.y + height + pad, now);
+  const last = members[members.length - 1];
+  const added = addCard(next, { type: last?.type, ...input, ...spot, width: DEFAULT_CARD_WIDTH, height, avoidOverlap: false }, now);
+  const linked = linkCardsToCluster(added.board, [added.card.id], clusterId, now);
+  return { board: linked, card: linked.cards.find((card) => card.id === added.card.id) };
 }
 
 export function updateCard(board, cardId, patch, now = Date.now()) {
@@ -878,7 +942,7 @@ export function insertTemplate(board, templateId, x, y, now = Date.now()) {
 export function unresolvedQuestions(board) {
   const byId = new Map(board.cards.map((card) => [card.id, card]));
   return board.cards.filter((card) => {
-    if (card.type !== "question") return false;
+    if (card.type !== "question" || isUnfilled(card)) return false;
     return !board.edges.some((edge) => {
       const otherId = edge.sourceId === card.id ? edge.targetId : edge.targetId === card.id ? edge.sourceId : null;
       const other = otherId ? byId.get(otherId) : null;
@@ -894,7 +958,7 @@ const checkboxItems = (body) => parseBody(body).filter((line) => line.kind === "
  * subtasks. Tags carry over (Todo supports one tag, so the first wins).
  */
 export function cardsToTaskInputs(cards) {
-  return cards.map((card) => ({
+  return cards.filter((card) => !isUnfilled(card)).map((card) => ({
     title: card.title.trim() || card.body.split("\n").find((line) => line.trim())?.trim() || "Untitled task",
     notes: card.body.trim(),
     tag: card.tags[0] || "",
@@ -914,7 +978,8 @@ export function toMarkdownOutline(board) {
 }
 
 /** One heading per cluster, insights promoted to sub-headings, the rest as bullets. */
-function toCardOutline(board) {
+function toCardOutline(source) {
+  const board = { ...source, cards: source.cards.filter((card) => !isUnfilled(card)) };
   const lines = [`# ${board.title || "Brainstorm"}`, ""];
   const render = (cards) => {
     const out = [];

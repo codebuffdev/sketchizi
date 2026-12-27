@@ -57,7 +57,7 @@ export function thinkingElements(board) {
   const clusterIds = new Set(clusters.map((cluster) => cluster.id));
   const records = [
     ...clusters.map((cluster) => ({ id: `cluster:${cluster.id}`, type: "frame", label: `Cluster: ${cluster.title || "Untitled"}` })),
-    ...(board.cards || []).flatMap((card) => textRecords(`card:${card.id}`, "text", lines(
+    ...(board.cards || []).filter((card) => !(card.hint && !card.title && !card.body)).flatMap((card) => textRecords(`card:${card.id}`, "text", lines(
       `${card.type || "note"}: ${card.title || "Untitled"}`,
       card.body,
       card.tags?.length ? `Tags: ${card.tags.join(", ")}` : "",

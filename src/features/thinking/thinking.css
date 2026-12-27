@@ -163,8 +163,10 @@
 .tb-cluster-title:hover { border-color: var(--tb-border); }
 .tb-cluster-title:focus { border-color: var(--cl); background: var(--tb-surface); outline: none; }
 .tb-cluster-count { margin-left: auto; color: var(--tb-text-2); font: 11px var(--tb-mono); white-space: nowrap; }
-.tb-cluster-x { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--tb-text-2); opacity: 0; }
+.tb-cluster-x, .tb-cluster-add { flex: none; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--tb-text-2); opacity: 0; }
 .tb-cluster:hover .tb-cluster-x, .tb-cluster-x:focus-visible { opacity: 1; }
+.tb-cluster .tb-cluster-add { opacity: 0.7; }
+.tb-cluster .tb-cluster-add:hover, .tb-cluster .tb-cluster-add:focus-visible { opacity: 1; background: color-mix(in srgb, var(--cl) 22%, transparent); color: var(--tb-text); }
 .tb-cluster-x:hover { color: var(--tb-danger); }
 .tb-cluster-resize { position: absolute; right: 2px; bottom: 2px; width: 18px; height: 18px; border-radius: 0 0 14px 0; cursor: nwse-resize; pointer-events: auto; }
 .tb-cluster-resize::after { content: ""; position: absolute; right: 5px; bottom: 5px; width: 7px; height: 7px; border-right: 2px solid var(--cl); border-bottom: 2px solid var(--cl); opacity: 0.55; }
@@ -297,7 +299,8 @@
 /* ---- overlays ---- */
 .tb-empty { position: absolute; z-index: 20; left: 50%; top: 46%; width: min(420px, calc(100% - 48px)); transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
 .tb-empty h2 { margin: 0 0 6px; font-size: 20px; font-weight: 650; letter-spacing: -0.01em; }
-.tb-empty.is-beside-drawer { left: calc(50% - 190px); }
+/* In the middle, above the dock, whether the panel is open or not; only a window too narrow for both moves it aside. */
+@media (min-width: 900px) { .tb-empty.is-beside-drawer { left: max(234px, min(50%, 100% - 640px)); } }
 .tb-empty h2 { margin-bottom: 14px; }
 .tb-topic { display: flex; align-items: center; gap: 6px; padding: 5px; border: 1px solid var(--tb-border-strong); border-radius: 12px; background: var(--tb-surface); box-shadow: var(--tb-shadow); pointer-events: auto; }
 .tb-topic:focus-within { border-color: var(--tb-accent); }
