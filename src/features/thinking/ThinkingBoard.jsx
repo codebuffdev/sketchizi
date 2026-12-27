@@ -475,6 +475,11 @@ export default function ThinkingBoard({
     setView({ zoom, panX: r.left + r.width / 2 - (rect.x + rect.width / 2) * zoom, panY: r.top + r.height / 2 - (rect.y + rect.height / 2) * zoom });
   }, [setView, visibleRect]);
 
+  const revealCards = (cards) => {
+    const x = Math.min(...cards.map((card) => card.x)); const y = Math.min(...cards.map((card) => card.y));
+    revealRect({ x, y, width: Math.max(...cards.map((card) => card.x + card.width)) - x, height: Math.max(...cards.map((card) => card.y + card.height)) - y });
+  };
+
   const createCardAt = useCallback((x, y, extra = {}) => {
     const created = addCard(boardRef.current, { x, y, ...extra });
     commit(created.board);
@@ -486,8 +491,8 @@ export default function ThinkingBoard({
 
   const newCardAtCenter = useCallback(() => {
     const c = centerPoint();
-    createCardAt(c.x - 130, c.y - 56);
-  }, [centerPoint, createCardAt]);
+    revealRect(createCardAt(c.x - 130, c.y - 56));
+  }, [centerPoint, createCardAt, revealRect]);
 
   const newClusterAtCenter = useCallback(() => {
     const c = centerPoint();
@@ -667,14 +672,14 @@ export default function ThinkingBoard({
       if (SKETCH_TOOLS.has(tool)) return;
       if (event.target.closest("[data-card], [data-mm-node], [data-tbtext], .tb-ink-hit, .tb-cluster-head, .tb-edge-hit, .tb-edge-label, .tb-toolbar, .tb-menu, .tb-sketch-options")) return;
       const p = stagePoint(event.clientX, event.clientY);
-      createCardAt(p.x - 130, p.y - 24);
+      createCardAt(p.x - 130, p.y - 24, { chosen: true });
     },
     stageDrop(event) {
       const id = event.dataTransfer.getData("application/x-sketchizi-scratch");
       if (!id) return;
       event.preventDefault();
       const p = stagePoint(event.clientX, event.clientY);
-      const dropped = dropScratch(boardRef.current, id, p.x - 130, p.y - 24);
+      const dropped = dropScratch(boardRef.current, id, p.x - 130, p.y - 24, Date.now(), null, true);
       if (dropped.card) { commit(dropped.board); setSelected([dropped.card.id]); }
     },
 
@@ -960,7 +965,7 @@ export default function ThinkingBoard({
           if (!under && Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > LINK_DRAG_THRESHOLD) {
             // Released on empty canvas: grow a new connected card right there.
             const p = stagePoint(e.clientX, e.clientY);
-            const made = addCard(boardRef.current, { x: p.x - 130, y: p.y - 24 });
+            const made = addCard(boardRef.current, { x: p.x - 130, y: p.y - 24, chosen: true });
             const linked = addEdge(made.board, id, made.card.id);
             commit(linked.board);
             setSelected([made.card.id]); setEditing({ id: made.card.id, field: "title" });
@@ -1473,7 +1478,7 @@ export default function ThinkingBoard({
             if (!newIds.length) return;
             const c = centerPoint();
             const placed = dropAllScratch(added, c.x - 130, c.y - 56, Date.now(), 3, newIds);
-            commit(placed.board); setSelected(placed.cards.map((card) => card.id));
+            commit(placed.board); setSelected(placed.cards.map((card) => card.id)); revealCards(placed.cards);
           }}
           onRemove={(id) => commit((b) => removeScratch(b, id))}
           onPlace={(id, type, at) => {
@@ -1489,7 +1494,7 @@ export default function ThinkingBoard({
           onPlaceAll={() => {
             const c = centerPoint();
             const dropped = dropAllScratch(boardRef.current, c.x - 290, c.y - 90, Date.now(), 3);
-            if (dropped.cards.length) { commit(dropped.board); setSelected(dropped.cards.map((card) => card.id)); }
+            if (dropped.cards.length) { commit(dropped.board); setSelected(dropped.cards.map((card) => card.id)); revealCards(dropped.cards); }
           }}
           onJumpToCard={(card) => focusCard(card)}
         />

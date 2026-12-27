@@ -466,3 +466,32 @@ test("connectors keep their thickness on a steep line too", () => {
     }
   }
 });
+
+test("new cards keep clear of a mind map; a spot the person points at only avoids the map's boxes", async () => {
+  const { addCard, addScratch, createBoard, dropAllScratch } = await import("../src/features/thinking/thinkingModel.js");
+  const layout = (map) => layoutMindMap(map.nodes).nodes.map((n) => ({ x: map.x + n.x, y: map.y + n.y, width: n.w, height: n.h }));
+  const hits = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  let map = createMindMap({ id: "m", x: 0, y: 0, branches: [] });
+  const root = rootOf(map).id;
+  for (let i = 0; i < 12; i += 1) map = addChild(map, root, { text: `branch ${i}` }).map;
+  let board = { ...createBoard(), mindMaps: [map] };
+  const bounds = mindMapBounds(map);
+  for (let i = 0; i < 4; i += 1) { // N pressed four times in the middle of the map
+    const added = addCard(board, { x: -130, y: -56 });
+    board = added.board;
+    assert.equal(hits(added.card, bounds), false);
+  }
+  const boxes = layout(map);
+  const open = { x: -130, y: boxes.find((b) => hits(b, { x: 0, y: 0, width: 1, height: 1 })).y - 200, chosen: true };
+  const free = !boxes.some((b) => hits({ ...open, width: 260, height: 112 }, b));
+  const pointed = addCard({ ...board, cards: [] }, open).card;
+  assert.equal(boxes.some((b) => hits(pointed, b)), false);
+  if (free) assert.ok(hits(pointed, bounds), "an open place inside the map is allowed");
+
+  let queue = { ...createBoard(), mindMaps: [map] };
+  for (let i = 0; i < 7; i += 1) { const r = addScratch(queue, `thought ${i}`); queue = r.board ?? r; }
+  const placed = dropAllScratch(queue, -290, -90).cards;
+  assert.equal(placed.length, 7);
+  assert.equal(placed.some((card) => hits(card, bounds)), false);
+  assert.equal(new Set(placed.map((card) => card.x)).size, 3, "still a tidy grid of three columns");
+});

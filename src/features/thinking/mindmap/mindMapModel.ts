@@ -279,6 +279,11 @@ export function mindMapBounds(map: MindMap, options: LayoutOptions = {}): Rect {
   return { x: map.x + layout.bounds.x, y: map.y + layout.bounds.y, width: layout.bounds.width, height: layout.bounds.height };
 }
 
+/** Every visible node's box in world coordinates. */
+export function mindMapNodeRects(map: MindMap): Rect[] {
+  return layoutMindMap(map.nodes).nodes.map((n) => ({ x: map.x + n.x, y: map.y + n.y, width: n.w, height: n.h }));
+}
+
 /** Size of a fresh starter map and where its root centre sits inside it (the offset used to place it in free space). */
 export function starterMapFrame(): { width: number; height: number; rootOffset: { x: number; y: number } } {
   const layout = layoutMindMap(createMindMap({ id: "probe" }).nodes);

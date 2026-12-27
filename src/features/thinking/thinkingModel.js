@@ -15,7 +15,7 @@
  * @typedef {import("./mindmap/mindMapModel.ts").MindMap} MindMap  Mind maps ride on the board as `board.mindMaps`.
  */
 
-import { createMindMap, findMapContaining, addChild, mindMapBounds, normalizeMindMaps, starterMapFrame, thoughtToNodeInput } from "./mindmap/mindMapModel.ts";
+import { createMindMap, findMapContaining, addChild, mindMapBounds, mindMapNodeRects, normalizeMindMaps, starterMapFrame, thoughtToNodeInput } from "./mindmap/mindMapModel.ts";
 import { mindMapsToMarkdown } from "./mindmap/mindMapMarkdown.ts";
 import { normalizeStrokes, normalizeTexts, sketchRects } from "./sketchLayer.js";
 
@@ -229,11 +229,15 @@ const cardRect = (card) => ({ x: card.x, y: card.y, w: card.width, h: card.heigh
 
 /**
  * Nearest free top-left for a card of `width` x `height`, starting at (x, y). Searches outward in rings of
- * half-card steps, preferring the original spot, then the closest by distance.
+ * half-card steps, preferring the original spot, then the closest by distance. Mind maps are kept clear as a whole;
+ * `chosen` (the person pointed at this spot) only keeps clear of a map's nodes, so an open place inside a map is fine.
  */
-export function findFreeSlot(board, x, y, width = DEFAULT_CARD_WIDTH, height = DEFAULT_CARD_HEIGHT, ignoreIds = []) {
+export function findFreeSlot(board, x, y, width = DEFAULT_CARD_WIDTH, height = DEFAULT_CARD_HEIGHT, ignoreIds = [], chosen = false) {
   const ignore = new Set(ignoreIds);
-  const others = board.cards.filter((card) => !ignore.has(card.id)).map(cardRect);
+  const others = [
+    ...board.cards.filter((card) => !ignore.has(card.id)).map(cardRect),
+    ...(board.mindMaps || []).flatMap((map) => (chosen ? mindMapNodeRects(map) : [mindMapBounds(map)])).map(cardRect),
+  ];
   const free = (px, py) => !others.some((rect) => overlaps({ x: px, y: py, w: width, h: height }, rect, CARD_GAP / 2));
   if (free(x, y)) return { x, y };
   const stepX = (width + CARD_GAP) / 2;
@@ -438,7 +442,7 @@ export function addCard(board, input = {}, now = Date.now()) {
   const height = Math.max(48, finite(input.height, DEFAULT_CARD_HEIGHT));
   const spot = input.avoidOverlap === false
     ? { x: finite(input.x, 0), y: finite(input.y, 0) }
-    : findFreeSlot(board, finite(input.x, 0), finite(input.y, 0), width, height);
+    : findFreeSlot(board, finite(input.x, 0), finite(input.y, 0), width, height, [], input.chosen === true);
   const card = {
     id: input.id || makeId("c", now),
     type: SEMANTIC_TYPE_IDS.includes(input.type) ? input.type : "note",
@@ -813,11 +817,11 @@ export function scratchType(item) {
  * Turns a queued thought into a card at (x, y) and removes it from the queue, as one undoable step.
  * `type` overrides the suggested type (note / question / insight / hypothesis).
  */
-export function dropScratch(board, itemId, x, y, now = Date.now(), type = null) {
+export function dropScratch(board, itemId, x, y, now = Date.now(), type = null, onSpot = false) {
   const item = board.scratchpad.find((entry) => entry.id === itemId);
   if (!item) return { board, card: null };
   const chosen = type && SEMANTIC_TYPES[type] ? type : scratchType(item);
-  const created = addCard(board, { type: chosen, ...scratchToCardInput(item), x, y }, now);
+  const created = addCard(board, { type: chosen, ...scratchToCardInput(item), x, y, chosen: onSpot }, now);
   return { board: removeScratch(created.board, itemId, now), card: created.card };
 }
 
@@ -828,8 +832,11 @@ export function dropAllScratch(board, x, y, now = Date.now(), columns = 3, onlyI
   let next = board;
   const cards = [];
   const queue = board.scratchpad.filter((item) => !onlyIds || onlyIds.includes(item.id));
+  // The grid stays together: it moves clear of a mind map as one block.
+  const across = Math.min(columns, queue.length);
+  const start = findFreeRect({ clusters: [], cards: [], mindMaps: board.mindMaps }, x, y, across * colWidth - 40, Math.ceil(queue.length / columns) * rowHeight);
   queue.forEach((item, index) => {
-    const result = dropScratch(next, item.id, x + (index % columns) * colWidth, y + Math.floor(index / columns) * rowHeight, now);
+    const result = dropScratch(next, item.id, start.x + (index % columns) * colWidth, start.y + Math.floor(index / columns) * rowHeight, now);
     next = result.board;
     if (result.card) cards.push(result.card);
   });

@@ -342,3 +342,30 @@ test("card text is easy to read, and a board saved with smaller text opens witho
   expect(covered).toBe(0);
   await shoot(page, "big-text");
 });
+
+test("a card added with N never lands on the mind map, and is in view", async ({ page }) => {
+  await openBoard(page);
+  await page.getByRole("textbox", { name: "What are we brainstorming?" }).fill("Trip");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-mm-node]")).toHaveCount(1);
+  for (const name of ["Food", "Places", "Budget", "People"]) {
+    await page.keyboard.press("Escape");
+    await page.locator("[data-mm-node]", { hasText: "Trip" }).click();
+    await page.keyboard.press("Tab");
+    await page.keyboard.type(name);
+    await page.keyboard.press("Enter");
+    await expect(page.locator("[data-mm-node]", { hasText: name })).toBeVisible();
+  }
+  await page.waitForTimeout(400);
+  for (const name of ["Book tickets", "Ask Sam"]) {
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("n");
+    await page.keyboard.type(name);
+    await page.keyboard.press("Escape");
+    const card = page.locator(".tb-card").last();
+    await expect(card).toBeInViewport({ ratio: 1 });
+  }
+  const covered = await page.evaluate(() => { const r = (s) => [...document.querySelectorAll(s)].map((e) => e.getBoundingClientRect()); return r(".tb-card").flatMap((a) => r("[data-mm-node]").filter((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length; });
+  expect(covered).toBe(0);
+  await shoot(page, "map-cards");
+});
