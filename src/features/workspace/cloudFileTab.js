@@ -2,6 +2,7 @@
 import { restoreElements } from "@excalidraw/excalidraw";
 import { normalizeCloudDiagramResponse } from "./cloudDiagramPayload.js";
 import { SYSTEM_DESIGN_TAB_MODE, resolveCloudTabMode, tabPatchForMode } from "./cloudTabMode.js";
+import { withCurrentName } from "./tabLabel.js";
 import { DEFAULT_SYSTEM_DESIGN_TAB_STATE } from "../system-design/systemDesignTabState.js";
 
 /** `result`: the server's answer. Returns the file's `diagram`, `document` and `session`, and the fields (`tab`) of a tab that holds it. */
@@ -27,5 +28,5 @@ export function readCloudFile(result, { diagramId, projectId }) {
     cloudSession: { ...session }, cloudDetached: false,
     cloudSaveState: { state: "saved", error: "" }, cloudDocumentName: name,
   };
-  return { diagram, document, session, tab: { ...mode, name, snapshot, dirty: false } };
+  return { diagram, document, session, tab: withCurrentName({ ...mode, name, snapshot, dirty: false }) };
 }

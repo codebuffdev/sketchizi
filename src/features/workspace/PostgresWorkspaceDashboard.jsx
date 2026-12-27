@@ -7,6 +7,7 @@ import { isStaleStorageError } from "./diagramOwnership.js";
 import { useStorageTarget } from "../../services/storage/useStorageTarget.js";
 import { getCustomBackendConfig } from "../../services/storage/storageTargets.js";
 import { closeOnEscape } from "../hud/popoverEscape.js";
+import { currentName } from "./tabLabel.js";
 import { findDuplicateDiagramName, readDiagramRows } from "./diagramNames.js";
 import {
   appendChapter, buildChapterLayout, getChapterChanges, readChapterLayout, removeChapter, reorderChapters,
@@ -58,7 +59,7 @@ const GLYPHS = {
 };
 const Glyph = ({ name, size = 17 }) => <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={GLYPHS[name]} /></svg>;
 const DotsIcon = () => <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="19" cy="12" r="1.5" /></svg>;
-const titleOf = (chapter) => chapter.name || chapter.title || "Untitled";
+const titleOf = (chapter) => currentName(chapter.name || chapter.title || "Untitled");
 
 /** A Markdown page: the top of the page in miniature (its text lives in the document extensions, not as shapes). */
 function MiniPage({ text }) {

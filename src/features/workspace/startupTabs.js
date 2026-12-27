@@ -2,11 +2,12 @@
 import { createTabDates, getLocalDateString, normalizeTabDates } from "../canvas/canvasStartDate.js";
 import { tabWithoutPages } from "./pagesToFrames.js";
 import { orderTabsByPin } from "./tabPinning.js";
+import { withCurrentName } from "./tabLabel.js";
 import { sceneFingerprint } from "./cloudSaveGuard.js";
 
 /** The saved tab list as the app expects it: dates filled in, Pages tabs turned into canvases, pinned tabs first. */
 export function normalizeStoredTabs(stored, today = getLocalDateString()) {
-  return orderTabsByPin(stored.map((tab) => tabWithoutPages({ ...tab, ...normalizeTabDates(tab, today) })));
+  return orderTabsByPin(stored.map((tab) => withCurrentName(tabWithoutPages({ ...tab, ...normalizeTabDates(tab, today) }))));
 }
 
 const holdsCloudDiagram = (tab, id) => Boolean(tab.snapshot?.cloudSession?.active) && tab.snapshot.cloudSession.diagramId === id;

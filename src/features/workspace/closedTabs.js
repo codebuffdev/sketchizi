@@ -6,6 +6,7 @@
  * to regression-test without mounting Excalidraw.
  */
 
+import { currentName, withCurrentName } from "./tabLabel.js";
 import { describeContent, hasOwnContent } from "./tabContent.js";
 
 export const MAX_CLOSED_TABS = 15;
@@ -100,7 +101,8 @@ export function normalizeClosedTabs(list, max = MAX_CLOSED_TABS) {
   return (Array.isArray(list) ? list : [])
     .filter((item) => item && typeof item.closedId === "string" && item.snapshot && Array.isArray(item.snapshot.elements))
     .sort((a, b) => (b.closedAt || 0) - (a.closedAt || 0))
-    .slice(0, max);
+    .slice(0, max)
+    .map((item) => ({ ...item, name: currentName(item.name) }));
 }
 
 /**
@@ -116,7 +118,7 @@ export function restoreClosedTab(record, existingIds = [], now = Date.now()) {
     id = `canvas-${now}`;
     for (let n = 2; taken.has(id); n += 1) id = `canvas-${now}-${n}`;
   }
-  return {
+  return withCurrentName({
     ...(record.tab || {}),
     id,
     name: record.name || record.tab?.name || "Untitled canvas",
@@ -125,7 +127,7 @@ export function restoreClosedTab(record, existingIds = [], now = Date.now()) {
     todoTabOpen: false,
     todoTabActive: false,
     snapshot: record.snapshot,
-  };
+  });
 }
 
 export function countLiveElements(record) {

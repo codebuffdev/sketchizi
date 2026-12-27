@@ -1,9 +1,11 @@
 // Which files and projects the Dashboard shows, and in what order. Pure, so it is unit-tested.
+import { currentName } from "./tabLabel.js";
+
 export const FILE_SORTS = Object.freeze([["mine", "My order"], ["edited", "Last edited"], ["name", "Name"], ["size", "Size"]]);
 export const isFileSort = (value) => FILE_SORTS.some(([id]) => id === value);
 
 const timeOf = (value) => { const time = value ? new Date(value).getTime() : NaN; return Number.isFinite(time) ? time : 0; };
-const titleOf = (file) => String(file?.name || file?.title || "");
+const titleOf = (file) => currentName(String(file?.name || file?.title || ""));
 
 /** When a file was last touched: edited or opened, whichever is later. */
 export const lastUsedAt = (file) => (timeOf(file?.lastOpenedAt) > timeOf(file?.updatedAt) ? file.lastOpenedAt : file?.updatedAt || file?.createdAt || "");

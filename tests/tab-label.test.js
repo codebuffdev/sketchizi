@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MAX_TAB_LABEL_CHARACTERS, findDuplicateTabName, getTabDisplayName } from "../src/features/workspace/tabLabel.js";
+import { MAX_TAB_LABEL_CHARACTERS, currentName, findDuplicateTabName, getTabDisplayName } from "../src/features/workspace/tabLabel.js";
+import { normalizeStoredTabs } from "../src/features/workspace/startupTabs.js";
+import { normalizeClosedTabs, restoreClosedTab } from "../src/features/workspace/closedTabs.js";
 
 test("canvas tab labels display at most 20 characters without changing the stored name", () => {
   const name = "03-Requirements Clarification Explained: Functional & Non-Functional";
@@ -27,4 +29,24 @@ test("open canvas tab names cannot be duplicated, ignoring case and whitespace",
   assert.equal(findDuplicateTabName(tabs, "SYSTEM DESIGN", "one"), null);
   assert.equal(findDuplicateTabName(tabs, "todo"), null);
   assert.equal(findDuplicateTabName(tabs, "New Canvas"), null);
+});
+
+test("boards made when Brainstorming was called Thinking Board carry the new name, everywhere", () => {
+  const board = { title: "Thinking Board 1", cards: [{ id: "a", title: "Thinking Board 1" }] };
+  const [old, own, canvas] = normalizeStoredTabs([
+    { id: "1", type: "thinking", mode: "thinking", name: "Thinking Board 1", thinkingBoard: board },
+    { id: "2", type: "thinking", mode: "thinking", name: "My Thinking Board 1", thinkingBoard: { title: "My Thinking Board 1" } },
+    { id: "3", name: "Thinking Board 1" },
+  ]);
+  assert.equal(old.name, "Brainstorm 1");
+  assert.equal(old.thinkingBoard.title, "Brainstorm 1");
+  assert.equal(old.thinkingBoard.cards, board.cards, "what is on the board is not touched");
+  assert.equal(own.name, "My Thinking Board 1", "a name someone typed stays");
+  assert.equal(canvas.name, "Thinking Board 1", "only Brainstorming tabs");
+  const record = { closedId: "c", closedAt: 1, name: "Thinking Board 2", tab: { type: "thinking", name: "Thinking Board 2", thinkingBoard: { title: "Thinking Board 2" } }, snapshot: { elements: [] } };
+  const [closed] = normalizeClosedTabs([record]);
+  assert.equal(closed.name, "Brainstorm 2");
+  assert.equal(restoreClosedTab(record).thinkingBoard.title, "Brainstorm 2");
+  assert.equal(currentName("Thinking Board"), "Thinking Board");
+  assert.equal(currentName(undefined), undefined);
 });

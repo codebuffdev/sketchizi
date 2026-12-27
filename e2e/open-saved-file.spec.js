@@ -202,3 +202,21 @@ for (const reload of [false, true]) {
     }
   });
 }
+
+test("a board saved as Thinking Board 4 is listed, found and opened as Brainstorm 4; the server's copy is not renamed", async ({ page }) => {
+  const server = await start(page);
+  const board = { title: "Thinking Board 4", cards: [{ id: "card_a", type: "note", title: "An older idea", body: "", tags: [], x: 200, y: 200, width: 260, height: 60 }], edges: [], clusters: [], scratchpad: [] };
+  server.files.d4 = { name: "Thinking Board 4", rev: 1, doc: { ...drawing([]), extensions: { sketchiziWorkspace: { tabMode: "thinking", thinkingBoard: board } } } };
+  await page.reload();
+  await openList(page, "/?dashboard=1");
+  await expect(card(page, "Brainstorm 4")).toBeVisible();
+  await expect(page.getByText("Thinking Board")).toHaveCount(0);
+  await card(page, "Brainstorm 4").click();
+  await expect(active(page)).toContainText("Brainstorm 4");
+  await expect(page.locator(".tb-card textarea").first()).toHaveValue("An older idea");
+  await page.waitForTimeout(1500);
+  await page.reload();
+  await expect(active(page)).toContainText("Brainstorm 4", { timeout: 20_000 });
+  await expect(page.locator(".tb-card textarea").first()).toHaveValue("An older idea");
+  expect(server.files.d4.name).toBe("Thinking Board 4");
+});

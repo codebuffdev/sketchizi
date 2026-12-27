@@ -22,6 +22,18 @@ export function findDuplicateTabName(tabs, name, excludeId = null) {
   ) || null;
 }
 
+/** Brainstorming was called "Thinking Board": an old automatic name reads as the new one. Names someone typed stay. */
+export const currentName = (name) => (typeof name === "string" ? name.replace(/^Thinking Board (\d+)$/, "Brainstorm $1") : name);
+
+/** A stored or cloud tab with that name brought up to date, on the tab and on its board (they are kept the same). */
+export function withCurrentName(tab) {
+  if (tab?.type !== "thinking" && tab?.mode !== "thinking") return tab;
+  const name = currentName(tab.name);
+  const title = currentName(tab.thinkingBoard?.title);
+  if (name === tab.name && title === tab.thinkingBoard?.title) return tab;
+  return { ...tab, name, ...(tab.thinkingBoard ? { thinkingBoard: { ...tab.thinkingBoard, title } } : {}) };
+}
+
 /**
  * What a tab is called on screen. Storyboards were shipped as "Frames" (`type`/`mode` "frames" stays the stored
  * identifier so saved and cloud files keep loading), so an old auto-named "Frames 3" tab reads "Storyboard 3".

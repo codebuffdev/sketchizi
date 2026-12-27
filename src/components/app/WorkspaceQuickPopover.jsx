@@ -11,6 +11,7 @@ import {
 } from "../../features/workspace/workspaceClient.js";
 import { fetchCurrentUser } from "../../features/auth/authClient.js";
 import { useStorageTarget } from "../../services/storage/useStorageTarget.js";
+import { currentName } from "../../features/workspace/tabLabel.js";
 import { readDiagramRows } from "../../features/workspace/diagramNames.js";
 import { formatBytes, getDiagramBytes, readSizeCache, sumBytes } from "../../features/workspace/diagramSize.js";
 import {
@@ -30,7 +31,7 @@ const EDGE_GAP = 8;
 const RECENT = "recent"; // the entry above the projects: the files used last, across all of them
 const RECENT_COUNT = 20;
 
-const titleOf = (file) => String(file.name || file.title || "Untitled");
+const titleOf = (file) => currentName(String(file.name || file.title || "Untitled"));
 /** What the file opens as. Lists read from this device have no documents, so the kind is kept beside them. "" = not known yet. */
 const kindOf = (file) => fileKind(file.document) || file.kind || "";
 const withKinds = (rows) => rows.map((row) => ({ ...row, kind: kindOf(row) }));
