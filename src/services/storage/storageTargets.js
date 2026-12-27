@@ -71,6 +71,9 @@ export function getActiveStorageMode() {
   return VALID_MODES.has(mode) ? mode : STORAGE_MODES.LOCAL;
 }
 
+/** True when the person picked This Device. It is also what an untouched setting means, but that is not a choice. */
+export const isDeviceOnlyChosen = () => readPref(STORAGE_MODE_KEY) === STORAGE_MODES.LOCAL;
+
 /** Increments every time the active target (or the Custom Postgres connection) changes. */
 export function getStorageEpoch() { return epoch; }
 

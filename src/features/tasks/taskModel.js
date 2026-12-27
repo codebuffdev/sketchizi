@@ -39,11 +39,12 @@ export const GRAPH_CARD_WIDTH = 188;
 export const GRAPH_CARD_HEIGHT = 64;
 
 const clampPriority = (value) => (Number.isInteger(value) && value >= 0 && value <= 3 ? value : 2);
-const str = (value, max = MAX_TITLE_LENGTH) => String(value ?? "").slice(0, max);
+/** Without NUL characters: pasted text can hold them, and the database cannot. */
+const str = (value, max = MAX_TITLE_LENGTH) => String(value ?? "").replaceAll("\0", "").slice(0, max);
 const finiteOr = (value, fallback) => (Number.isFinite(value) ? value : fallback);
 
 export function normalizeTitle(value) {
-  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_TITLE_LENGTH);
+  return String(value ?? "").replaceAll("\0", "").replace(/\s+/g, " ").trim().slice(0, MAX_TITLE_LENGTH);
 }
 
 export function localDateString(now = Date.now()) {
@@ -174,6 +175,7 @@ export function createTask(input = {}, now = Date.now(), random = Math.random) {
     subtasks: Array.isArray(input.subtasks) ? input.subtasks.map((s, i) => normalizeSubtask(s, i, now, random)).filter(Boolean) : [],
     sessions: Array.isArray(input.sessions) ? input.sessions.map(normalizeSession).filter(Boolean) : [],
     graphPos: normalizePos(input.graphPos, defaultGraphPos(0)),
+    ...(Number.isFinite(input.updatedAt) ? { updatedAt: input.updatedAt } : {}),   // when it was last changed, on any device
   };
 }
 

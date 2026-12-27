@@ -8,38 +8,34 @@ import { workspaceTransport } from "../workspace/workspaceClient.js";
 import { createSyncEngine } from "./syncEngine.js";
 import { getOfflineLayer, withSyncLock } from "./runtime.js";
 import { syncTasks } from "./taskSync.js";
-import { CustomPostgresAdapter, LocalBrowserAdapter } from "../../services/storage/storageAdapter.js";
-import { getActiveStorageMode, STORAGE_MODES } from "../../services/storage/storageTargets.js";
+import { CustomPostgresAdapter } from "../../services/storage/storageAdapter.js";
+import { getActiveStorageMode, resolveRemoteTarget, STORAGE_MODES } from "../../services/storage/storageTargets.js";
 import { TASK_STORAGE_KEY, taskStore } from "../tasks/taskStore.js";
+import { taskCloud } from "../tasks/taskCloud.js";
 
 const TICK_MS = 30_000;
-const TASK_BASE_KEY = "sketchizi.tasks.syncBase.v1";
+const TASK_BASE_KEY = "sketchizi.tasks.syncBase.v2";
 
-const taskBaseStore = {
-  async get() { try { return JSON.parse(window.localStorage.getItem(TASK_BASE_KEY) || "null"); } catch { return null; } },
-  async set(value) { try { window.localStorage.setItem(TASK_BASE_KEY, JSON.stringify(value)); } catch { /* optional */ } },
-};
+/** What was last in step with ONE database. With another database it would read as "everything was deleted there". */
+const taskBaseStore = (target) => ({
+  async get() {
+    try { const kept = JSON.parse(window.localStorage.getItem(TASK_BASE_KEY) || "null"); return kept?.target === target ? kept.base : null; } catch { return null; }
+  },
+  async set(base) { try { window.localStorage.setItem(TASK_BASE_KEY, JSON.stringify({ target, base })); } catch { /* optional */ } },
+});
 
 const localTasks = {
-  load: async () => {
-    const stored = await LocalBrowserAdapter.listTasks();
-    return { tasks: stored?.tasks || [], edges: stored?.edges || [] };
-  },
-  // The task store persists more than tasks/edges (timer, prefs, meta): only those two keys are replaced.
-  save: async (payload) => {
-    let stored = {};
-    try { stored = JSON.parse(window.localStorage.getItem(TASK_STORAGE_KEY) || "{}") || {}; } catch { stored = {}; }
-    await LocalBrowserAdapter.saveTasks({ ...stored, tasks: payload.tasks, edges: payload.edges });
-    try { taskStore.actions.rehydrate(); } catch { /* store not ready */ }
-  },
+  load: async () => { const { tasks, edges } = taskStore.getState(); return { tasks, edges }; },
+  save: async (payload) => taskStore.actions.applyList(payload),
 };
 
 async function tasksJob() {
-  if (getActiveStorageMode() !== STORAGE_MODES.CUSTOM) return null; // only Custom Postgres keeps tasks remotely
+  if (getActiveStorageMode() !== STORAGE_MODES.CUSTOM) return null; // on an account, taskCloud.js keeps them
+  const target = resolveRemoteTarget().key;
   return syncTasks({
     remote: { load: () => CustomPostgresAdapter.listTasks(), save: (payload) => CustomPostgresAdapter.saveTasks(payload) },
     local: localTasks,
-    baseStore: taskBaseStore,
+    baseStore: taskBaseStore(target),
   });
 }
 
@@ -61,13 +57,13 @@ export function startOfflineSync() {
   layer.engine = engine;
 
   const kick = (reason, force = false) => { layer.restoreKept().then(() => engine.flush({ reason, force })).catch(() => {}); };
-  const refreshThenKick = (reason) => { layer.refreshIdentity().finally(() => kick(reason)); };
+  const refreshThenKick = (reason) => { layer.refreshIdentity().finally(() => { kick(reason); taskCloud.check(); }); };
 
   window.addEventListener("online", () => refreshThenKick("online"));
   window.addEventListener("sketchizi:auth-changed", () => refreshThenKick("auth"));
-  window.addEventListener("sketchizi:storage-mode-changed", () => kick("target"));
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") kick("visible"); });
-  window.addEventListener("sketchizi:offline-retry", () => kick("manual", true));
+  window.addEventListener("sketchizi:storage-mode-changed", () => { kick("target"); taskCloud.check(); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { kick("visible"); taskCloud.check(); } else taskCloud.saveNow(); });
+  window.addEventListener("sketchizi:offline-retry", () => { kick("manual", true); taskCloud.check(); });
   // Another tab edited tasks: the next tick merges them. Same-tab edits are picked up by the tick too.
   window.addEventListener("storage", (event) => { if (event.key === TASK_STORAGE_KEY) kick("tasks"); });
   window.setInterval(() => { if (layer.isOnline()) kick("interval"); }, TICK_MS);

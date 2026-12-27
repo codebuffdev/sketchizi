@@ -9,8 +9,8 @@ import { reconcileTaskState } from "./taskDependencyFlow.js";
 
 /**
  * Local-first store with a Zustand-shaped surface (`getState`, `setState`,
- * `subscribe`) and `persist`-style localStorage hydration. There is no backend;
- * everything lives under one versioned key. Dependency-free so it runs in Node
+ * `subscribe`) and `persist`-style localStorage hydration. This store knows no
+ * backend (taskCloud.js keeps the list in the account); everything lives under one versioned key. Dependency-free so it runs in Node
  * tests and in the browser alike.
  */
 
@@ -47,7 +47,8 @@ export function hydrate(raw, now = Date.now()) {
       view: TASK_VIEWS.includes(data.prefs?.view) ? data.prefs.view : "list",
       autoStartNext: Boolean(data.prefs?.autoStartNext),
     },
-    meta: { legacyImported: Boolean(data.meta?.legacyImported) },
+    // owner: the account this list belongs to. Kept with the list itself, so the two can never come apart.
+    meta: { legacyImported: Boolean(data.meta?.legacyImported), owner: typeof data.meta?.owner === "string" ? data.meta.owner : null },
   };
 }
 
@@ -60,13 +61,27 @@ export function createTaskStore({ storage = null, now = () => Date.now(), random
     try {
       const { tasks, edges, timer, prefs, meta } = state;
       storage?.setItem?.(TASK_STORAGE_KEY, JSON.stringify({ version: VERSION, tasks, edges, timer, prefs, meta }));
-    } catch { /* quota or private mode: stay usable in memory */ }
+      return true;
+    } catch { return false; /* quota or private mode: stay usable in memory */ }
   };
   // "Today" is only right on the day it is read, so the date it became is kept at once.
   if (hasDayWords(storage?.getItem?.(TASK_STORAGE_KEY))) persist();
+  /**
+   * Notes the time on every task that changed, so the newest change wins when two devices are merged.
+   * A task that was only copied is not a change: its time must not beat a real edit made elsewhere.
+   */
+  const stamped = (next) => {
+    if (next.tasks === state.tasks) return next;
+    const before = new Map(state.tasks.map((t) => [t.id, t]));
+    const at = now();
+    return { ...next, tasks: next.tasks.map((t) => {
+      const old = before.get(t.id);
+      return old && (old === t || JSON.stringify(old) === JSON.stringify(t)) ? old : { ...t, updatedAt: at };
+    }) };
+  };
   const commit = (next) => {
     if (next === state) return;
-    state = next;
+    state = stamped(next);
     persist();
     listeners.forEach((l) => l());
   };
@@ -239,6 +254,15 @@ export function createTaskStore({ storage = null, now = () => Date.now(), random
       const imported = state.tasks.length === 0 ? tasksFromLegacyTodos(items, now(), random) : [];
       update((s) => ({ ...s, tasks: [...s.tasks, ...imported], meta: { ...s.meta, legacyImported: true } }));
       return imported.length;
+    },
+
+    /** Puts another list in place: a merge with what is saved elsewhere, or another person's own list. */
+    applyList({ tasks, edges }, owner = state.meta.owner) {
+      const { timer, prefs, meta } = state;
+      state = { ...state, ...hydrate(JSON.stringify({ tasks, edges, timer, prefs, meta: { ...meta, owner } }), now()) };
+      const kept = persist();
+      listeners.forEach((l) => l());
+      return kept;
     },
 
     /** Re-read storage (another browser tab wrote to it). */

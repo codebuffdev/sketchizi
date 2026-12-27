@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import TaskDrawer from "./TaskDrawer.jsx";
 import { PriorityDropdown, TaskThemeContext } from "./TaskParts.jsx";
 import { CanvasPreviewModal, CommandPalette, MapModal } from "./TaskOverlays.jsx";
@@ -6,10 +6,11 @@ import { BoardView, GraphView, ListView } from "./TaskViews.jsx";
 import { WeekView } from "./WeekView.jsx";
 import { planWeek, weekStart } from "./weekModel.js";
 import {
-  CalendarClock, CalendarDays, Columns3, Eye, EyeOff, Filter, Flag, List as ListIcon, ListChecks, Clock, MapIcon, Plus, Search, Share2,
+  CalendarClock, CalendarDays, Cloud, Columns3, Eye, EyeOff, Filter, Flag, List as ListIcon, ListChecks, Clock, MapIcon, Plus, Search, Share2,
 } from "./icons.jsx";
 import { SMART_VIEWS, STATUSES, TIME_SLOTS, filterTasks, findOpenGraphPosition, matchesSmartView, parseQuickAdd, summarize } from "./taskModel.js";
 import { taskActions, useBlockerMap, useNow, useTaskStore } from "./useTaskStore.js";
+import { taskCloud } from "./taskCloud.js";
 import { OPEN_TASK_EVENT, consumePendingTask } from "./taskNavigation.js";
 
 const VIEWS = [
@@ -21,6 +22,21 @@ const VIEWS = [
 const RAIL_ICONS = { all: ListChecks, today: CalendarDays, priority: Flag, "blocked-time": Clock };
 /** Elements that own the keyboard: text fields, and any open listbox trigger (e.g. the priority menu). */
 const isTypingTarget = (el) => Boolean(el?.closest?.("input, textarea, select, [contenteditable='true'], [contenteditable=''], [aria-haspopup='listbox'][aria-expanded='true']"));
+
+const SAVE_SIGNS = {
+  saved: ["Saved", "Your tasks are saved to your account"],
+  waiting: ["Waiting to save", "Kept on this device. They go to your account by themselves"],
+  saving: ["Saving", "Your tasks are going to your account"],
+  "too-large": ["Too big to save", "Your tasks are kept on this device only. Delete old tasks or shorten long notes"],
+  refused: ["Not saved", "Your account refused this list. It is kept on this device"],
+};
+/** Whether the list is in the account. Nothing is shown when it is not kept there (signed out, own database). */
+function SaveSign() {
+  const status = useSyncExternalStore(taskCloud.subscribe, taskCloud.status);
+  if (!SAVE_SIGNS[status]) return null;
+  const [label, title] = SAVE_SIGNS[status];
+  return <span className={`tm-save-sign is-${status}`} title={title}><Cloud size={14} />{label}</span>;
+}
 
 function SmartRail({ open, onHover, active, onSelect, counts }) {
   return (
@@ -257,6 +273,7 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
             <span className="tm-count-pill-divider" aria-hidden="true" />
             <span className="tm-count-pill-label" role="status" aria-live="polite" aria-atomic="true">{left} left</span>
           </h1>
+          <SaveSign />
           <div className="tm-toolbar">
             <button type="button" className={`tm-pill-btn${railPinned ? " is-active" : ""}`} onClick={() => setRailPinned((p) => !p)} aria-pressed={railPinned}
               title="Show smart views: All, Today, Priority, Time-Blocked">

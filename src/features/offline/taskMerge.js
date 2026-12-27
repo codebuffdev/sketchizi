@@ -22,6 +22,21 @@ const stamp = (item) => {
 };
 const mapById = (list) => new Map((Array.isArray(list) ? list : []).filter((item) => item && item.id !== undefined).map((item) => [item.id, item]));
 
+/**
+ * The remote order, with what only this device has put after its neighbour here. Two devices that each kept
+ * their own order would take turns saving it back.
+ */
+function commonOrder(local, remote) {
+  const known = new Set(remote);
+  const order = [...remote];
+  local.forEach((id, index) => {
+    if (known.has(id)) return;
+    order.splice(index ? order.indexOf(local[index - 1]) + 1 : 0, 0, id);
+    known.add(id);
+  });
+  return order;
+}
+
 export function mergeCollection({ base, local, remote }) {
   const hasBase = Array.isArray(base);
   const b = mapById(base);
@@ -29,7 +44,7 @@ export function mergeCollection({ base, local, remote }) {
   const r = mapById(remote);
   const out = [];
   const stats = { contested: 0, deleted: 0, fromRemote: 0, fromLocal: 0 };
-  const ids = [...new Set([...l.keys(), ...r.keys()])];
+  const ids = commonOrder([...l.keys()], [...r.keys()]);
   for (const id of ids) {
     const lv = l.get(id); const rv = r.get(id); const bv = b.get(id);
     const inBase = hasBase && b.has(id);

@@ -42,11 +42,19 @@ Canvases saved before provider stamps existed are treated as **Cloud** canvases 
 Custom Postgres. Because the Custom Postgres provider key includes the sidecar URL and database host/name,
 pointing Custom Postgres at a *different* database makes its old canvases belong to the old database.
 
-## Tasks are device-local (for now)
+## Tasks
 
-Tasks live in `localStorage` (`sketchizi.taskManager.v1`) under the existing mechanism and are **shared by all
-three storage modes**. Switching targets does not clear, migrate or change them, and the task store has no
-dependency on the storage target (enforced by a test). Provider-specific task persistence is a future phase.
+The task list lives in `localStorage` (`sketchizi.taskManager.v1`) and works without an account or a connection.
+
+- **Signed in** (`src/features/tasks/taskCloud.js`): the list is also kept in the account, `GET`/`PUT /api/workspace/tasks`.
+  It is read when the app opens and when the tab is looked at again, and written a few seconds after a change. Never on a
+  timer, so that the database can sleep. A write names the revision it started from; the server refuses a stale one and the
+  two lists are merged task by task (`taskMerge.js`, the newest `updatedAt` wins).
+- **Someone chose This Device** explicitly, or is signed out: nothing is sent.
+- **Custom Postgres**: `startOfflineSync.js` keeps the list at `/api/byodb/tasks`.
+
+The list carries its owner (`meta.owner`). When somebody else signs in, it is put aside under
+`sketchizi.tasks.aside.v1:<account>` with whatever it has not sent yet, and comes back with its owner.
 
 ## This Device and Cloud
 

@@ -67,7 +67,7 @@ editor falls back to the original "reload latest / download backup" banner.
 
 ## Tasks
 
-The task board lives in localStorage. For Custom Postgres, `startOfflineSync.js` runs a per-item three-way
+The task board lives in localStorage. For an account, see `docs/storage-targets.md`. For Custom Postgres, `startOfflineSync.js` runs a per-item three-way
 merge (`taskMerge.js`) instead of overwriting the remote copy: edits on different tasks are both kept,
 same-task conflicts use `updatedAt`, a delete loses to an edit, dangling dependency edges are dropped.
 The "copy local data to Postgres" step in the Developer Studio inspector now merges too.

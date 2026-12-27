@@ -9,6 +9,7 @@ const REQUEST_TIMEOUT_MS = 12000;
 const DRAWING_WRITE_TIMEOUT_MS = 75000;
 // A project's file list carries every document with its images, so a large project needs far longer than other reads.
 const PROJECT_FILES_TIMEOUT_MS = 50000;
+const TASKS_WRITE_TIMEOUT_MS = 20000;
 
 /**
  * A free Render backend can need 30-60 s to wake. The shared token request gives up after ~25 s, so a cloud
@@ -285,6 +286,8 @@ export const workspaceTransport = Object.freeze({
     headers: diagram?.clientId ? { "idempotency-key": String(diagram.clientId) } : undefined,
   }),
   updateDiagram: rawUpdateDiagram,
+  loadTasks: () => request("/tasks"),
+  saveTasks: (revision, list) => request("/tasks", { method: "PUT", headers: { "if-match": String(revision) }, body: list, timeout: TASKS_WRITE_TIMEOUT_MS }),
 });
 
 export const workspaceClient = Object.freeze({

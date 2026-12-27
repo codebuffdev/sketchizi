@@ -111,6 +111,8 @@ function createLayer() {
   const api = {
     store, outbox, baseTracker, cache, isOnline, getScope, setIdentity, refreshIdentity, onSignedOut,
     engine: null,
+    /** Who is signed in, as far as this device knows. Read afresh: another tab may have signed in or out. */
+    identity: readIdentity,
     isOfflineFailure,
 
     readDiagram: async (id, fetchRemote) => {
