@@ -104,3 +104,11 @@ test("typing is told once when it starts and once when it stops", () => {
   assert.deepEqual(client.sent.map((message) => message.presence.typing), [true, false]);
   clearTimeout(client.typingTimer);
 });
+
+test("Enter creates or joins a session, and nothing is locked or left over when it ends", async () => {
+  const ui = await read("components/app/CollaborationUI.jsx");
+  assert.match(ui, /mode === "create"[^\n]*<form onSubmit=[^\n]*createCollaboration\(\)/);
+  assert.match(ui, /mode === "join"[^\n]*<form onSubmit=[^\n]*connectCollaboration\(roomId/);
+  assert.doesNotMatch(ui, /Return to canvas|<span>Session ended/);
+  assert.match(await read("App.jsx"), /const collaborationCanEdit = !isRoomTabActive \|\| !collaborationRoom \|\|/);
+});

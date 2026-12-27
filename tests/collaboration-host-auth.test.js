@@ -35,9 +35,9 @@ test("creation boundary requires a verified host authorization before creating a
 });
 test("host dialog omits editable name while join dialog retains guest name", async () => {
   const source = await readFile(new URL("../src/components/app/CollaborationUI.jsx", import.meta.url), "utf8");
-  const createBlock = source.split('{mode === "create" && collaborationCreationState === "idle" && <>')[1].split('{mode === "join" && <>')[0];
+  const createBlock = source.split('{mode === "create" && collaborationCreationState === "idle" && <form')[1].split('{mode === "join" && <form')[0];
   assert.doesNotMatch(createBlock, /Your name/);
-  const joinBlock = source.split('{mode === "join" && <>')[1].split('{mode === "active" && <>')[0];
+  const joinBlock = source.split('{mode === "join" && <form')[1].split('{mode === "active" && <>')[0];
   assert.match(joinBlock, /Your name/);
 });
 test("host authorization uses CSRF-protected same-origin API and does not persist token", async () => {

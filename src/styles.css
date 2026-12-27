@@ -1180,14 +1180,6 @@
 .app.theme-light .desktop-app-save-to-cloud-button:hover:not(:disabled) {
   background: #e5e7e9 !important;
 }
-.app .collaboration-ended-actions button.primary {
-  border-color: #555a62 !important;
-  background: #555a62 !important;
-}
-.app .collaboration-ended-actions button.primary:hover {
-  border-color: #41464d !important;
-  background: #41464d !important;
-}
 
 
 /* Excalidraw paste hint: dismissible pill (click or ×), fades out cleanly. */

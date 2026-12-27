@@ -60,7 +60,6 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
   const [chatMessages, setChatMessages] = useState([]);
   const [chatError, setChatError] = useState("");
   const [collaborationHostRecovery, setCollaborationHostRecovery] = useState(null);
-  const [collaborationEndedSession, setCollaborationEndedSession] = useState(null);
   const collaborationCreationAttemptRef = useRef(false);
   const collaborationSocketOpenedRef = useRef(false);
   const hostAuthCheckRef = useRef(false);
@@ -268,7 +267,6 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
     setRoomTabId(tabId || (hostAuthorizationToken ? tabsRef.current?.ensureCanvas(sessionName) : ""));
     setChatMessages([]);
     setChatError("");
-    setCollaborationEndedSession(null);
     setCollaborationHostRecovery(null);
     setCollaborationRoom(roomId);
     setCollaborationLink(getCollaborationLink(roomId));
@@ -371,14 +369,12 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
         setCollaborationSessionName(resolvedName);
       },
       onSessionEnded: (message) => {
+        const wasInRoom = Boolean(sessionRef.current);
         sessionRef.current = null;
         forgetRoom();
         clearCollaborationJoinTimeout();
         collaborationJoinAttemptRef.current = false;
         setCollaborationJoinState("idle");
-        const endedInfo = collaborationSessionInfoRef.current;
-        const endedRoomId = endedInfo.id || roomId;
-        setCollaborationEndedSession({ id: endedRoomId, name: endedInfo.name?.trim() || sessionName?.trim() || "Collaboration", link: getCollaborationLink(endedRoomId), message: message || "This collaboration session has ended.", endedAt: Date.now(), returned: false });
         setChatMessages([]);
         setChatError("");
         setCollaborationHostRecovery(null);
@@ -394,7 +390,8 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
         setCollaborationAuthorship({});
         setCollaborationOpen(false);
         if (window.location.pathname.startsWith("/collab/")) window.history.replaceState({}, "", "/");
-        showToast(message, "error");
+        // The drawing stays in its tab and is theirs from here on, so there is nothing to confirm or to unlock.
+        if (wasInRoom) showToast(`${message} You keep the drawing.`, "info"); else showToast(message, "error");
       },
     });
     collaborationRef.current = client;
@@ -559,8 +556,6 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
       : "Are you sure you want to leave this collaboration session?\n\nYou will disconnect from the session. Other participants will remain connected, and the session will continue.";
     if (!confirmed && !window.confirm(confirmation)) return false;
     if (isHost) {
-      const endedRoomId = collaborationRef.current?.roomId || collaborationRoomId;
-      setCollaborationEndedSession({ id: endedRoomId || `ended-${Date.now()}`, name: collaborationSessionName?.trim() || "Collaboration", link: collaborationLink || "", message: "This collaboration session has ended.", endedAt: Date.now(), returned: false });
       collaborationRef.current?.disconnect();
     } else collaborationRef.current?.leave();
     sessionRef.current = null;
@@ -580,8 +575,9 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
     setCollaborationAuthorship({});
     setCollaborationOpen(false);
     if (window.location.pathname.startsWith("/collab/")) window.history.replaceState({}, "", "/");
+    showToast(isHost ? "Session ended. The drawing stays here." : "You left the session. The drawing stays here.");
     return true;
-  }, [collaborationRole, collaborationRoomId, collaborationSessionName, collaborationLink]);
+  }, [collaborationRole, showToast]);
 
   /** Opened through a room's link: ask for a name, then join. */
   const offerJoin = useCallback(() => {
@@ -631,8 +627,6 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
     collaborationLink,
     collaborationStatus,
     collaborationHostRecovery,
-    collaborationEndedSession,
-    setCollaborationEndedSession,
     collaborationCreationState,
     collaborationJoinState,
     collaborationParticipants,

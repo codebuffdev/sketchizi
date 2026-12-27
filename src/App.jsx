@@ -327,7 +327,7 @@ function App() {
   const showToast = useCallback((text, kind = "success") => {
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     setToast({ text, kind, id: Date.now() });
-    toastTimerRef.current = window.setTimeout(() => setToast(null), kind === "error" ? 5000 : 2800);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), kind === "success" ? 2800 : 5000);
   }, []);
 
   const closeNativeMenu = useCallback(() => {
@@ -569,7 +569,7 @@ function App() {
   }, [nativeMenuOpen, closeNativeMenu]);
 
   const collaboration = useCollaboration({ apiRef, showToast, closeNativeMenu, sketchReady, apiReady });
-  const { collaborationRef, collaborationRemoteUpdateRef, collaborationRoomId, collaborationClientId, collaborationOpen, setCollaborationOpen, collaborationMode, setCollaborationMode, collaborationDraftName, setCollaborationDraftName, collaborationDisplayName, setCollaborationDisplayName, collaborationSessionName, collaborationRoom, collaborationLink, collaborationStatus, collaborationJoinState, collaborationHostRecovery, collaborationEndedSession, setCollaborationEndedSession, collaborationUsers, collaborationParticipants, collaborationError, collaborationRole, collaborationPermission, collaborationRequestState, collaborationRequests, collaborationAuthorship, chatMessages, chatError, sendChatMessage, connectCollaboration, startCollaboration, createCollaboration, leaveOrEndCollaboration, requestEditAccess, decideEditRequest, revokeEditAccess, updateCollaborationCursor, cursorStore, shareLiveStroke, updateView, setTyping, roomTabId, roomTabIdRef } = collaboration;
+  const { collaborationRef, collaborationRemoteUpdateRef, collaborationRoomId, collaborationClientId, collaborationOpen, setCollaborationOpen, collaborationMode, setCollaborationMode, collaborationDraftName, setCollaborationDraftName, collaborationDisplayName, setCollaborationDisplayName, collaborationSessionName, collaborationRoom, collaborationLink, collaborationStatus, collaborationJoinState, collaborationHostRecovery, collaborationUsers, collaborationParticipants, collaborationError, collaborationRole, collaborationPermission, collaborationRequestState, collaborationRequests, collaborationAuthorship, chatMessages, chatError, sendChatMessage, connectCollaboration, startCollaboration, createCollaboration, leaveOrEndCollaboration, requestEditAccess, decideEditRequest, revokeEditAccess, updateCollaborationCursor, cursorStore, shareLiveStroke, updateView, setTyping, roomTabId, roomTabIdRef } = collaboration;
 
   // Filled by useWorkspaceTabs: lets Recent files focus/create editor tabs.
   const recentFileTabsRef = useRef(null);
@@ -730,7 +730,7 @@ function App() {
   const isCollaborating = Boolean(collaborationRoom && collaborationStatus !== "disconnected");
   const openRoomTab = useCallback(() => { if (roomTabId) selectWorkspaceTab(roomTabId); }, [roomTabId, selectWorkspaceTab]);
   const sessionFollow = useFollow({ apiRef, participants: isCollaborating ? collaborationParticipants : NO_PEOPLE, cursorStore, isRoomOpen: Boolean(roomTabId) && activeWorkspaceTabId === roomTabId, openRoom: openRoomTab, updateView });
-  const collaborationCanEdit = !isRoomTabActive || (!collaborationRoom && !collaborationEndedSession) || collaborationEndedSession?.returned === true || (Boolean(collaborationRoom) && collaborationStatus === "connected" && collaborationHostRecovery?.state !== "recovering" && (collaborationPermission === "host" || collaborationPermission === "editor"));
+  const collaborationCanEdit = !isRoomTabActive || !collaborationRoom || (collaborationStatus === "connected" && collaborationHostRecovery?.state !== "recovering" && (collaborationPermission === "host" || collaborationPermission === "editor"));
   const moreTools = useMoreTools({ apiRef, moreToolsOpen, togglePanel, closePanel, canEdit: collaborationCanEdit });
   const { anchor: moreToolsAnchor, position: positionMoreToolsButton, activate: activateMoreTool } = moreTools;
   const iconInsertion = useIconInsertion({ apiRef, gridEnabled, gridSize, markRecentlyUsed, canEdit: collaborationCanEdit, systemDesignRef, showToast });
@@ -2743,9 +2743,6 @@ function App() {
         mode={collaborationMode}
         status={collaborationStatus}
         hostRecovery={collaborationHostRecovery}
-        endedSession={collaborationEndedSession}
-        onReturnToCanvas={() => setCollaborationEndedSession((current) => current ? { ...current, returned: true } : current)}
-        onDismissEndedSession={() => setCollaborationEndedSession(null)}
         draftName={collaborationDraftName}
         setDraftName={setCollaborationDraftName}
         displayName={collaborationDisplayName}

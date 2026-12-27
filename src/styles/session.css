@@ -35,7 +35,6 @@
 .app .session-group > :only-child { border-radius: 9px; }
 .app .session-group button:is(:hover, [aria-expanded="true"]) { background: var(--tb-surface-hover, #f2f3f7); }
 .app .session-group svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.app .session-group.is-ended > span { display: inline-flex; align-items: center; padding: 0 10px; color: var(--tb-ink, #596078); }
 .app .session-group.is-ended .session-badge { position: static; }
 .app .session-group:is(.is-reconnecting, .is-connecting) .session-faces { opacity: .55; }
 .app .session-ask { flex: 0 0 auto; padding: 0 11px; font-weight: 600; white-space: nowrap; cursor: pointer; }

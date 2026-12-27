@@ -679,7 +679,7 @@
 }
 
 .app :is(.collaboration-permission-success, .collaboration-permission-denied,
-  .collaboration-header-status.failed, .collaboration-recovery-banner.is-ended) {
+  .collaboration-header-status.failed) {
   padding: 10px 12px;
   line-height: 1.45;
 }
@@ -1051,6 +1051,8 @@
 }
 
 .app .collaboration-backdrop .collaboration-dialog-header {
+  align-items: center;
+  padding: 0 0 14px;   /* the dialog has its own space around */
   position: sticky;
   top: 0;
   z-index: 1;
