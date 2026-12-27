@@ -633,8 +633,8 @@ try {
   const firstCloudTab = cloudTabs.page.getByRole("tab", { name: diagrams[0].name });
   const secondCloudTab = cloudTabs.page.getByRole("tab", { name: diagrams[1].name });
   await firstCloudTab.waitFor();
-  await cloudTabs.page.getByRole("button", { name: "Open application menu" }).click();
-  await cloudTabs.page.getByRole("button", { name: "Cloud Files", exact: true }).click();
+  await cloudTabs.page.getByRole("button", { name: "Create new tab" }).click();
+  await cloudTabs.page.getByRole("menuitem", { name: /Saved Files/ }).click();
   // The whole card opens the chapter; its small buttons rename, download, copy and delete.
   await cloudTabs.page.locator(`[data-chapter-id="${diagrams[1].id}"] .pgw-thumb`).click();
   await secondCloudTab.waitFor();
