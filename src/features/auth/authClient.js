@@ -1,5 +1,6 @@
 import { ensureBackendReady } from "../backend/backendWarmup.js";
 import { fetchWithCsrfRetry } from "./csrfClient.js";
+import { forgetAiKey, keepAiKeyOnlyFor } from "../ai/aiKeyStore.js";
 
 const AUTH_ME_URL = "/api/auth/me";
 const AUTH_LOGOUT_URL = "/api/auth/logout";
@@ -88,7 +89,7 @@ async function requestCurrentUser() {
       headers: { accept: "application/json" },
       signal: controller.signal,
     });
-    if (response.status === 401) return { authenticated: false, user: null };
+    if (response.status === 401) { keepAiKeyOnlyFor(null); return { authenticated: false, user: null }; }
     if (response.status === 503) {
       const payload = await response.clone().json().catch(() => null);
       if (payload?.error === "Authentication service is not configured.") {
@@ -102,6 +103,7 @@ async function requestCurrentUser() {
       throw error;
     }
     const payload = await response.json();
+    if (!payload.authenticated || payload.user?.id) keepAiKeyOnlyFor(payload.authenticated ? payload.user.id : null);
     return { authenticated: Boolean(payload.authenticated), user: payload.user || null };
   })();
   try {
@@ -233,6 +235,7 @@ export async function signOut() {
     throw error;
   }
   if (!response.ok && response.status !== 204) throw new Error("Sign-out failed. Please try again.");
+  forgetAiKey();
   window.dispatchEvent(new CustomEvent("sketchizi:auth-changed", { detail: { authenticated: false, signedOut: true } }));
 }
 

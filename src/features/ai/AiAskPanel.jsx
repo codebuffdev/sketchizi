@@ -2,11 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useDrawerPresence } from "../navigation/useDrawerPresence";
 import { fetchCurrentUserWhenAwake, startGoogleSignIn } from "../auth/authClient.js";
 import { aiApiRequest, aiApiRequestWithTimeout, createRequestId } from "./aiApiClient.js";
+import { forgetAiKey, markAiKeyInUse, onAiKeyChange, readAiKey, saveAiKey } from "./aiKeyStore.js";
 import { aiSurface, buildAiContext } from "./workspaceContextBuilder.js";
 import { appendAssistantOnce, classifyChatFailure, classifyRequestStatus, classifyStatusLookupError, recentHistory, shouldShowRequestRecoveryNotice, upsertUserMessage } from "./aiRequestLifecycle.js";
 
 const TRANSCRIPT_KEY = "sketchizi.aiAsk.transcript.v1";
-const BYOK_KEY = "sketchizi.aiAsk.byokKey.v1";
 const PROVIDERS = [
   { value: "builtin", name: "Sketchizi AI", note: "Included" },
   { value: "byok", name: "Your Gemini key", note: "Your own limits" },
@@ -140,20 +140,7 @@ function writeTranscript(value, pendingRequest = value.pendingRequest || null) {
 
 function clearAiSession() {
   try { sessionStorage.removeItem(TRANSCRIPT_KEY); } catch {}
-  try { sessionStorage.removeItem(BYOK_KEY); } catch {}
-}
-
-function readApiKeyForAccount(accountId) {
-  try {
-    const raw = sessionStorage.getItem(BYOK_KEY);
-    if (!raw) return "";
-    const parsed = JSON.parse(raw);
-    if (parsed?.schemaVersion === 1 && parsed.accountId === accountId && typeof parsed.key === "string") return parsed.key;
-    sessionStorage.removeItem(BYOK_KEY);
-  } catch {
-    try { sessionStorage.removeItem(BYOK_KEY); } catch {}
-  }
-  return "";
+  forgetAiKey();
 }
 
 function timeLabel(value) {
@@ -396,14 +383,14 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
       let conversationId = chat.accountId === user.id ? chat.conversationId : null;
       if (hydratedAccountRef.current !== user.id) {
         const stored = readTranscript();
-        if (stored.accountId && stored.accountId !== user.id) clearAiSession();
+        const saved = readAiKey(user.id); // first: a key of someone else is removed here
+        if (stored.accountId && stored.accountId !== user.id) { try { sessionStorage.removeItem(TRANSCRIPT_KEY); } catch {} }
         const next = readTranscript();
         const matchesAccount = next.accountId === user.id;
-        const initial = matchesAccount ? { ...next, accountId: user.id } : { ...EMPTY_STATE, accountId: user.id };
+        const initial = matchesAccount ? { ...next, accountId: user.id } : { ...EMPTY_STATE, accountId: user.id, provider: saved?.inUse ? "byok" : "builtin" };
         conversationId = initial.conversationId;
-        const restoredKey = readApiKeyForAccount(user.id);
-        setApiKey(restoredKey);
-        setKeyApplied(Boolean(restoredKey));
+        setApiKey(saved?.key || "");
+        setKeyApplied(Boolean(saved));
         setChat(initial);
         setPendingRequest(initial.pendingRequest || null);
         setNewAnswerQuestion(initial.newAnswerQuestion || "");
@@ -476,6 +463,14 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
     window.addEventListener("sketchizi:auth-changed", onAuthChanged);
     return () => window.removeEventListener("sketchizi:auth-changed", onAuthChanged);
   }, []);
+
+  // Saving or removing the key, or signing out, in another tab counts here too.
+  useEffect(() => onAiKeyChange(() => {
+    if (!activeAccountRef.current) return;
+    const saved = readAiKey(activeAccountRef.current);
+    setApiKey(saved?.key || "");
+    setKeyApplied(Boolean(saved));
+  }), []);
 
   // Escape is handled centrally by useSketchiziEscape so that it closes only
   // the most recently opened drawer instead of every open panel at once.
@@ -951,6 +946,7 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
 
   const chooseProvider = (provider) => {
     updateChat((current) => ({ ...current, provider }));
+    if (auth.user?.id) markAiKeyInUse(auth.user.id, provider === "byok");
     setPanelError("");
     if (provider === "byok") {
       usageRequestSequenceRef.current += 1;
@@ -966,7 +962,7 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
     setApiKey(value);
     setKeyApplied(false);
     // Editing the field revokes the previously applied key immediately.
-    try { sessionStorage.removeItem(BYOK_KEY); } catch {}
+    forgetAiKey();
     setPanelError("");
   };
 
@@ -981,25 +977,24 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
       setPanelError("Sign in before using a Gemini API key.");
       return;
     }
-    try {
-      sessionStorage.setItem(BYOK_KEY, JSON.stringify({ schemaVersion: 1, accountId: auth.user.id, key: value }));
+    if (saveAiKey(auth.user.id, value)) {
       setApiKey(value);
       setKeyApplied(true);
       setPanelError("");
-      setAnnouncement("Gemini API key is ready for BYOK requests.");
-    } catch {
+      setAnnouncement("Your Gemini key is ready.");
+    } else {
       setKeyApplied(false);
-      setPanelError("Browser session storage is unavailable. The key was not activated; allow session storage and try again.");
+      setPanelError("This browser does not let Sketchizi save anything, so the key was not kept. Allow site data and try again.");
     }
   };
 
   const removeApiKey = () => {
-    try { sessionStorage.removeItem(BYOK_KEY); } catch {}
+    forgetAiKey();
     setApiKey("");
     setKeyApplied(false);
     setShowKey(false);
     setPanelError("");
-    setAnnouncement("Gemini API key removed from this tab's session.");
+    setAnnouncement("Your Gemini key was removed from this browser.");
   };
 
   const copyAssistantResponse = async (message) => {
@@ -1135,7 +1130,7 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
                   <label htmlFor="ai-ask-api-key">Gemini API key</label>
                   <div className="ai-ask-key-row"><input id="ai-ask-api-key" type={showKey ? "text" : "password"} autoComplete="off" spellCheck="false" value={apiKey} onChange={(event) => updateApiKey(event.target.value)} placeholder="Paste your Gemini API key" disabled={busy} /><button type="button" onClick={() => setShowKey((value) => !value)}>{showKey ? "Hide" : "Show"}</button></div>
                   <div className="ai-ask-key-actions"><button className="ai-ask-primary" type="button" onClick={applyApiKey} disabled={!apiKey.trim() || busy}>{keyApplied ? "Key ready" : "Use key"}</button><button type="button" onClick={removeApiKey} disabled={!apiKey && !keyApplied}>Remove key</button></div>
-                  <p>The key stays in this browser tab until you close it or select Remove key, and is sent to Sketchizi's AI backend only with your questions. Browser storage is not a secure vault. Removing the key does not cancel a question already sent.</p>
+                  <p>The key stays in this browser until you sign out or remove it, and is sent to Sketchizi only with your questions. On a shared computer, sign out when you are done.</p>
                 </div>
               )}
             </div>

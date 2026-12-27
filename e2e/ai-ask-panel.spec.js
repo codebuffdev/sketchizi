@@ -53,3 +53,45 @@ test("ask, choose the AI, and clear", async ({ page }) => {
   await panel.getByRole("button", { name: "Close AI Ask" }).click();
   await expect(panel).toBeHidden();
 });
+
+test("the person's own key is there in every tab until they sign out", async ({ context }) => {
+  let user = { id: "u1", name: "Test" };
+  const keys = [];
+  await context.route((url) => url.pathname.startsWith("/api/"), async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/chat")) { keys.push(route.request().postDataJSON().apiKey); return route.fulfill(json({ answer: "Fine." })); }
+    if (path.endsWith("/conversations")) return route.fulfill(json({ conversationId: "3f2b8c1e-1c2d-4e5f-8a9b-0c1d2e3f4a5b" }));
+    if (path.includes("/usage")) return route.fulfill(json({ admin: false, accountRemaining: 7, conversationRemaining: 20 }));
+    if (path === "/api/auth/logout") { user = null; return route.fulfill({ status: 204 }); }
+    if (path === "/api/auth/me") return route.fulfill(json({ authenticated: Boolean(user), user }));
+    return route.fulfill(json({ ok: true, status: "UP", token: "t", csrfToken: "t", headerName: "X-CSRF-TOKEN" }));
+  });
+  const stored = (page) => page.evaluate(() => localStorage.getItem("sketchizi.aiAsk.byokKey.v1"));
+  const visit = async () => {
+    const page = await context.newPage();
+    await page.goto("/?aiAsk=1");
+    const panel = page.getByRole("dialog", { name: "AI Ask" });
+    return { page, panel, chooser: panel.getByTitle("Choose the AI") };
+  };
+  const one = await visit();
+  await one.chooser.click({ timeout: 20_000 });
+  await one.panel.getByRole("radio", { name: /Your Gemini key/ }).check();
+  await one.panel.getByLabel("Gemini API key").fill("my-own-key");
+  await one.panel.getByRole("button", { name: "Use key" }).click();
+  await expect(one.chooser).toHaveText("Gemini, your key");
+  await one.page.close();
+
+  const two = await visit(), three = await visit();
+  await expect(two.chooser).toHaveText("Gemini, your key", { timeout: 20_000 });
+  await expect(three.chooser).toHaveText("Gemini, your key", { timeout: 20_000 });
+  await two.panel.getByRole("textbox").last().fill("Hello");
+  await two.panel.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(two.panel.getByText("Fine.")).toBeVisible();
+  expect(keys).toEqual(["my-own-key"]);
+
+  await two.panel.getByRole("button", { name: "Close AI Ask" }).click();
+  await two.page.getByRole("button", { name: /account|profile/i }).first().click();
+  await two.page.getByRole("button", { name: /sign out|log out/i }).or(two.page.getByRole("menuitem", { name: /sign out|log out/i })).first().click();
+  await expect.poll(() => stored(two.page)).toBeNull();
+  await expect(three.chooser).toHaveText("Gemini, add your key");
+});
