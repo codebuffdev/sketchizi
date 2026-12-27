@@ -11,7 +11,7 @@ import { frameworkById, layoutFramework } from "./frameworksData.js";
 import { insertFramework as placeFramework } from "./frameworkInsert.js";
 import BrainDumpPanel, { extractTags } from "./BrainDumpPanel.tsx";
 import MindMapLayer, { MM_KEYS } from "./mindmap/MindMapLayer.tsx";
-import TopActionBar from "./TopActionBar.jsx";
+import TopActionBar, { DockButton } from "./TopActionBar.jsx";
 import FrameworkGalleryModal from "./FrameworkGalleryModal.jsx";
 import { EXPORT_EVENT } from "../navigation/exportStudioShortcut.js";
 import ExportPreviewModal from "./ExportPreviewModal.jsx";
@@ -77,6 +77,7 @@ const ICONS = {
 
 // Tools that draw or place things: while one is active a capture layer sits over the board and takes every press.
 const SKETCH_TOOLS = new Set(["pen", "highlighter", "eraser", "text", "sticky"]);
+const DRAW_TOOLS = new Set(["pen", "highlighter", "eraser"]); // one dock button, chosen in the bar above it
 const ERASER_RADIUS = 10; // screen px
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -203,13 +204,13 @@ const Cluster = memo(function Cluster({ cluster, count, actions }) {
   return (
     <div className="tb-cluster" style={{ left: cluster.x, top: cluster.y, width: cluster.width, height: cluster.height, "--cl": color }}>
       <div className="tb-cluster-head" onPointerDown={(event) => actions.clusterPointerDown(event, cluster.id)}>
-        <button type="button" className="tb-cluster-dot" data-nodrag="" aria-label={`Cluster colour: ${cluster.color}. Click to change`} title="Change colour" onClick={() => actions.cycleClusterColor(cluster.id)} />
+        <button type="button" className="tb-cluster-dot" data-nodrag="" aria-label={`Group colour: ${cluster.color}. Click to change`} title="Change colour" onClick={() => actions.cycleClusterColor(cluster.id)} />
         <input
           className="tb-cluster-title"
           data-nodrag=""
           value={cluster.title}
-          placeholder="Name this cluster"
-          aria-label="Cluster title"
+          placeholder="Name this group"
+          aria-label="Group title"
           style={{ width: `${Math.max(12, cluster.title.length + 2)}ch` }}
           onChange={(event) => actions.patchCluster(cluster.id, { title: event.target.value })}
           onFocus={actions.beginEdit}
@@ -217,8 +218,8 @@ const Cluster = memo(function Cluster({ cluster, count, actions }) {
           onKeyDown={(event) => { if (event.key === "Enter" || event.key === "Escape") { event.stopPropagation(); event.currentTarget.blur(); } }}
         />
         <span className="tb-cluster-count" title={`${count} ${count === 1 ? "card" : "cards"}`}>{count}</span>
-        <button type="button" className="tb-cluster-add" data-nodrag="" aria-label={`Add a card to ${cluster.title || "this cluster"}`} title="Add a card (Ctrl+Enter while typing one)" onClick={() => actions.addToCluster(cluster.id)}><Icon size={14}>{ICONS.plus}</Icon></button>
-        <button type="button" className="tb-cluster-x" data-nodrag="" aria-label="Delete cluster (cards stay)" title="Delete cluster (cards stay)" onClick={() => actions.removeCluster(cluster.id)}>
+        <button type="button" className="tb-cluster-add" data-nodrag="" aria-label={`Add a card to ${cluster.title || "this group"}`} title="Add a card (Ctrl+Enter while typing one)" onClick={() => actions.addToCluster(cluster.id)}><Icon size={14}>{ICONS.plus}</Icon></button>
+        <button type="button" className="tb-cluster-x" data-nodrag="" aria-label="Delete group (cards stay)" title="Delete group (cards stay)" onClick={() => actions.removeCluster(cluster.id)}>
           <Icon size={13}>{ICONS.close}</Icon>
         </button>
       </div>
@@ -542,7 +543,7 @@ export default function ThinkingBoard({
 
   const tidyUp = useCallback(() => {
     const result = tidyCards(boardRef.current, selectedRef.current);
-    if (!result.count) { flash("Nothing to tidy: cards in a cluster or joined by a line stay where they are."); return; }
+    if (!result.count) { flash("Nothing to tidy: cards in a group or joined by a line stay where they are."); return; }
     if (result.board === boardRef.current) flash("Already tidy.");
     else commit(result.board);
     revealRect(result.rect);
@@ -1338,13 +1339,13 @@ export default function ThinkingBoard({
                 onKeyDown={(event) => { event.stopPropagation(); if (event.key === "Enter") submitTag(); if (event.key === "Escape") setTagDraft(null); }} onBlur={submitTag} />
             )}
             {linkedCluster && (
-              <button type="button" className="tb-tool-btn is-linked" aria-label={`Unlink from ${linkedCluster.title || "cluster"}`}
-                title={`Linked to “${linkedCluster.title || "Cluster"}”: it moves with the cluster. Click to unlink (the card stays where it is).`}
+              <button type="button" className="tb-tool-btn is-linked" aria-label={`Unlink from ${linkedCluster.title || "group"}`}
+                title={`Linked to “${linkedCluster.title || "Group"}”: it moves with the group. Click to unlink (the card stays where it is).`}
                 onClick={() => commit((b) => unlinkCards(b, [single.id]))}><Icon size={14}>{ICONS.unlink}</Icon>Unlink</button>
             )}
             {overCluster && (
-              <button type="button" className="tb-tool-btn" aria-label={`Link to ${overCluster.title || "cluster"}`}
-                title={`Link to “${overCluster.title || "Cluster"}” so they move together`}
+              <button type="button" className="tb-tool-btn" aria-label={`Link to ${overCluster.title || "group"}`}
+                title={`Link to “${overCluster.title || "Group"}” so they move together`}
                 onClick={() => commit((b) => linkCardsToCluster(b, [single.id], overCluster.id))}><Icon size={14}>{ICONS.link}</Icon>Link</button>
             )}
             <button type="button" className="tb-tool-btn" aria-label="Duplicate card" title="Duplicate (Ctrl+D)" onClick={() => { const copy = duplicateCards(boardRef.current, [single.id]); commit(copy.board); setSelected(copy.cards.map((c) => c.id)); }}><Icon size={14}>{ICONS.copy}</Icon></button>
@@ -1417,39 +1418,36 @@ export default function ThinkingBoard({
         />
       )}
 
-      {/* tool dock (bottom-centre) */}
+      {/* tool dock (bottom-centre): every button says its name, and only the tool in hand is lit */}
       <div className="tb-dock" role="toolbar" aria-label="Board tools">
-        <button type="button" className={`tb-dock-btn${tool === "select" ? " is-on" : ""}`} aria-pressed={tool === "select"} title="Select (V) · drag empty space to box-select" onClick={() => { setTool("select"); setConnectFrom(null); }}><Icon>{ICONS.select}</Icon><kbd>V</kbd></button>
-        <button type="button" className={`tb-dock-btn${tool === "pan" ? " is-on" : ""}`} aria-pressed={tool === "pan"} title="Pan (H) · or hold Space and drag" onClick={() => { setTool(tool === "pan" ? "select" : "pan"); setConnectFrom(null); }}><Icon>{ICONS.hand}</Icon><kbd>H</kbd></button>
-        <button type="button" className="tb-dock-btn" title="New card (N)" onClick={newCardAtCenter}><Icon>{ICONS.card}</Icon><kbd>N</kbd></button>
-        <button type="button" className="tb-dock-btn" title="New cluster (C)" onClick={newClusterAtCenter}><Icon>{ICONS.cluster}</Icon><kbd>C</kbd></button>
-        {board.clusters.length > 0 && <button type="button" className={`tb-dock-btn${moveTogether ? " is-on" : ""}`} aria-pressed={moveTogether} title={moveTogether ? "Clusters carry their linked cards (G). Hold Alt while dragging a cluster to move only the frame." : "Clusters move without their cards (G). Hold Alt while dragging a cluster to carry its cards."} onClick={() => setMoveTogether((on) => !on)}><Icon>{ICONS.link}</Icon><kbd>G</kbd></button>}
-        <button type="button" className={`tb-dock-btn${tool === "connect" ? " is-on" : ""}`} aria-pressed={tool === "connect"} title="Connect cards (L)" onClick={() => setTool(tool === "connect" ? "select" : "connect")}><Icon>{ICONS.connect}</Icon><kbd>L</kbd></button>
+        <DockButton icon={ICONS.select} name="Select" title="Select (V) · drag empty space to select several" on={tool === "select"} onClick={() => { setTool("select"); setConnectFrom(null); }} />
+        <DockButton icon={ICONS.hand} name="Move" title="Move around the board (H) · or hold Space and drag" on={tool === "pan"} onClick={() => { setTool(tool === "pan" ? "select" : "pan"); setConnectFrom(null); }} />
         <span className="tb-dock-sep" aria-hidden="true" />
-        <button type="button" className={`tb-dock-btn${tool === "pen" || tool === "highlighter" ? " is-on" : ""}`} aria-pressed={tool === "pen" || tool === "highlighter"}
-          title={tool === "highlighter" ? "Highlighter (P switches to the pen)" : "Pen (P) · press P again for the highlighter"} onClick={() => switchTool("pen")}>
-          <Icon>{tool === "highlighter" ? ICONS.highlighter : ICONS.pen}</Icon><kbd>P</kbd>
-          {(tool === "pen" || tool === "highlighter") && <i className="tb-dock-ink" style={{ background: ink[tool].color }} aria-hidden="true" />}
-        </button>
-        <button type="button" className={`tb-dock-btn${tool === "eraser" ? " is-on" : ""}`} aria-pressed={tool === "eraser"} title="Eraser (E) · removes ink strokes" onClick={() => switchTool("eraser")}><Icon>{ICONS.eraser}</Icon><kbd>E</kbd></button>
-        <button type="button" className={`tb-dock-btn${tool === "text" ? " is-on" : ""}`} aria-pressed={tool === "text"} title="Text (T) · click anywhere to write" onClick={() => switchTool("text")}><Icon>{ICONS.text}</Icon><kbd>T</kbd></button>
-        <button type="button" className={`tb-dock-btn${tool === "sticky" ? " is-on" : ""}`} aria-pressed={tool === "sticky"} title="Sticky note (S) · Tab inside one adds the next" onClick={() => switchTool("sticky")}><Icon>{ICONS.sticky}</Icon><kbd>S</kbd></button>
+        <DockButton icon={ICONS.card} name="Card" title="New card (N)" onClick={newCardAtCenter} />
+        <DockButton icon={ICONS.cluster} name="Group" title="New group to put cards in (C)" onClick={newClusterAtCenter} />
+        <DockButton icon={ICONS.connect} name="Connect" title="Connect two cards with a line (L)" on={tool === "connect"} onClick={() => { setConnectFrom(null); setTool(tool === "connect" ? "select" : "connect"); }} />
         <span className="tb-dock-sep" aria-hidden="true" />
-        <button type="button" className="tb-dock-btn" aria-label="Tidy up" title="Tidy up: sort loose cards into groups by type" disabled={board.cards.length < 2} onClick={tidyUp}><Icon>{ICONS.tidy}</Icon></button>
-        {/* Frameworks and Send to live in the dock as icons; their popovers open upwards. */}
+        <DockButton icon={ICONS.sticky} name="Sticky" title="Sticky note (S) · Tab inside one adds the next" on={tool === "sticky"} onClick={() => switchTool("sticky")} />
+        <DockButton icon={ICONS.text} name="Text" title="Text (T) · click anywhere to write" on={tool === "text"} onClick={() => switchTool("text")} />
+        <DockButton icon={tool === "highlighter" ? ICONS.highlighter : tool === "eraser" ? ICONS.eraser : ICONS.pen} name="Draw" title="Draw: pen and highlighter (P), eraser (E)" on={DRAW_TOOLS.has(tool)} onClick={() => { if (DRAW_TOOLS.has(tool)) setTool("select"); else switchTool("pen"); }} />
+        <span className="tb-dock-sep" aria-hidden="true" />
+        {/* Frameworks and More open upwards; Brain dump sits between them. */}
         <TopActionBar
           menu={menu}
           onMenu={setMenu}
           onAddFramework={insertFramework}
           onExploreMore={() => { setMenu(null); setModal({ type: "gallery" }); }}
           onOpenSend={(kind) => { setMenu(null); setModal({ type: "send", kind }); }}
+          onTidy={() => { setMenu(null); tidyUp(); }}
+          canTidy={board.cards.length > 1}
+          carryCards={moveTogether}
+          onCarryCards={() => setMoveTogether((on) => !on)}
           frameworkIcon={ICONS.frame}
-          exportIcon={ICONS.export}
-        />
-        <span className="tb-dock-sep" aria-hidden="true" />
-        <button type="button" className={`tb-dock-btn${drawerOpen ? " is-on" : ""}`} aria-pressed={drawerOpen} aria-label="Brain-dump scratchpad" title="Brain-dump scratchpad" onClick={() => setDrawerOpen(!drawerOpen)}>
-          <Icon>{ICONS.drawer}</Icon>{board.scratchpad.length > 0 && <b className="tb-badge">{board.scratchpad.length}</b>}
-        </button>
+        >
+          <DockButton icon={ICONS.drawer} name="Brain dump" title={drawerOpen ? "Close the Brain dump panel (B)" : "Open the Brain dump panel (B)"} expanded={drawerOpen} onClick={() => setDrawerOpen(!drawerOpen)}>
+            {board.scratchpad.length > 0 && !drawerOpen && <b className="tb-badge">{board.scratchpad.length}</b>}
+          </DockButton>
+        </TopActionBar>
       </div>
 
       {/* brain-dump panel */}

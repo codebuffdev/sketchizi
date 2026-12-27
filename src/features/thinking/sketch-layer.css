@@ -59,7 +59,7 @@
 
 /* ---- option bar (floats above the dock) ---- */
 .tb-sketch-options {
-  position: absolute; z-index: 41; left: 50%; bottom: 72px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 5px 8px;
+  position: absolute; z-index: 41; left: 50%; bottom: 82px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 5px 8px;
   border: 1px solid var(--tb-border-strong); border-radius: 12px; background: var(--tb-glass); backdrop-filter: blur(14px); box-shadow: var(--tb-shadow);
   white-space: nowrap; max-width: calc(100% - 24px); overflow-x: auto;
 }
@@ -79,10 +79,9 @@
 .tb-width.is-on { background: color-mix(in srgb, var(--tb-accent) 16%, transparent); }
 .tb-width.is-on i { background: var(--tb-accent); }
 
-/* Current ink colour under the pen button. */
-.tb-dock-ink { position: absolute; left: 50%; bottom: 3px; width: 14px; height: 3px; margin-left: -10px; border-radius: 99px; }
-
 @media (max-width: 640px) {
   .tb-sketch-tip { display: none; }
-  .tb-sketch-options { bottom: 66px; }
 }
+/* Where undo and zoom sit above the dock, the bar goes above them. */
+@media (max-width: 920px) { .tb-sketch-options { bottom: 132px; } }
+@media (max-width: 820px) { .tb-sketch-options { bottom: calc(164px + var(--safe-bottom, 0px)); } }

@@ -7,6 +7,9 @@
 /* Popovers open upwards from the dock, centred on their button and kept inside the viewport. */
 .tb-dock .tb-menu--up { top: auto; bottom: calc(100% + 14px); left: 50%; transform: translateX(-50%); max-width: calc(100vw - 24px); }
 .tb-send-pop { min-width: 280px; }
+.tb-menu-item:disabled { opacity: 0.45; pointer-events: none; }
+.tb-menu-item.is-check { position: relative; padding-right: 38px; }
+.tb-check { position: absolute; right: 12px; top: 50%; display: grid; transform: translateY(-50%); color: var(--tb-accent); }
 
 /* ---- frameworks popover ---- */
 .tb-fw-pop { width: min(404px, calc(100vw - 24px)); padding: 10px; display: flex; flex-direction: column; gap: 6px; }

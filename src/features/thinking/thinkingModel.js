@@ -354,7 +354,7 @@ export function findFreeRect(board, x, y, width, height, { gap = CARD_GAP, step 
 }
 
 /** `avoidOverlap` moves the new cluster to the nearest free spot instead of stacking it on existing content. */
-export function addCluster(board, { x, y, title = "Cluster", color = "teal", width = 440, height = 320, avoidOverlap = false } = {}, now = Date.now()) {
+export function addCluster(board, { x, y, title = "Group", color = "teal", width = 440, height = 320, avoidOverlap = false } = {}, now = Date.now()) {
   const w = Math.max(MIN_CLUSTER_WIDTH, width);
   const h = Math.max(MIN_CLUSTER_HEIGHT, height);
   const spot = avoidOverlap ? findFreeRect(board, finite(x, 0), finite(y, 0), w, h) : { x, y };
@@ -1003,7 +1003,7 @@ function toCardOutline(source) {
   for (const cluster of board.clusters) {
     const members = board.cards.filter((card) => card.clusterId === cluster.id);
     if (!members.length) continue;
-    lines.push(`## ${cluster.title.trim() || "Cluster"}`, "", ...render(members), "");
+    lines.push(`## ${cluster.title.trim() || "Group"}`, "", ...render(members), "");
   }
   const loose = board.cards.filter((card) => !card.clusterId || !board.clusters.some((c) => c.id === card.clusterId));
   if (loose.length) lines.push(board.clusters.length ? "## Unsorted" : "## Ideas", "", ...render(loose), "");

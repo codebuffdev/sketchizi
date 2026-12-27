@@ -151,6 +151,14 @@ const FontSeg = ({ value, onChange }) => (
   </div>
 );
 
+const BrushSeg = ({ tool, onPick }) => (
+  <div className="tb-seg" role="group" aria-label="Draw with">
+    {[["pen", "Pen"], ["highlighter", "Highlighter"], ["eraser", "Eraser"]].map(([id, label]) => (
+      <button key={id} type="button" className={tool === id ? "is-on" : ""} aria-pressed={tool === id} onClick={() => onPick(id)}>{label}</button>
+    ))}
+  </div>
+);
+
 export function SketchOptionsBar({ tool, isDark, ink, onInk, stickyColor, onStickyColor, textSize, onTextSize, textFont, onTextFont }) {
   if (tool === "pen" || tool === "highlighter") {
     const kind = tool;
@@ -158,10 +166,7 @@ export function SketchOptionsBar({ tool, isDark, ink, onInk, stickyColor, onStic
     const current = ink[kind];
     return (
       <div className="tb-sketch-options" role="toolbar" aria-label={kind === "pen" ? "Pen options" : "Highlighter options"} onPointerDown={(event) => event.stopPropagation()}>
-        <div className="tb-seg" role="group" aria-label="Brush">
-          <button type="button" className={kind === "pen" ? "is-on" : ""} aria-pressed={kind === "pen"} onClick={() => onInk("tool", "pen")}>Pen</button>
-          <button type="button" className={kind === "highlighter" ? "is-on" : ""} aria-pressed={kind === "highlighter"} onClick={() => onInk("tool", "highlighter")}>Highlighter</button>
-        </div>
+        <BrushSeg tool={kind} onPick={(id) => onInk("tool", id)} />
         <span className="tb-dock-sep" aria-hidden="true" />
         {palette.map((color) => (
           <Swatch key={color} color={kind === "pen" ? displayInkColor(color, isDark) : color} on={current.color === color} label={`Colour ${color}`} onClick={() => onInk(kind, { color })} />
@@ -199,8 +204,9 @@ export function SketchOptionsBar({ tool, isDark, ink, onInk, stickyColor, onStic
   }
   if (tool === "eraser") {
     return (
-      <div className="tb-sketch-options" role="status" onPointerDown={(event) => event.stopPropagation()}>
-        <span className="tb-sketch-tip">Drag across ink to erase it · cards and stickies are safe</span>
+      <div className="tb-sketch-options" role="toolbar" aria-label="Eraser" onPointerDown={(event) => event.stopPropagation()}>
+        <BrushSeg tool="eraser" onPick={(id) => onInk("tool", id)} />
+        <span className="tb-sketch-tip">Drag across a line to erase it</span>
       </div>
     );
   }
