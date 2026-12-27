@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  addCard, addCluster, addEdge, addScratch, assignClusters, bezierBetween, cardsToTaskInputs, createBoard, createHistory, deleteCards,
+  applyMeasuredHeights, addCard, addCluster, addEdge, addScratch, assignClusters, bezierBetween, cardsToTaskInputs, createBoard, createHistory, deleteCards,
   deleteCluster, dropScratch, duplicateCards, findFreeRect, findFreeSlot, fitViewport, insertTemplate, moveCluster, normalizeBoard, normalizeTag,
   parseBody, pickAnchors, pushHistory, redo, screenToWorld, spawnChild, spawnSibling, toMarkdownOutline, toggleCheckbox, undo,
   unresolvedQuestions, updateCard, updateEdge, zoomAt, MAX_ZOOM, MIN_ZOOM,
@@ -517,4 +517,25 @@ test("the board is called Brainstorming; boards named by the old default still c
   assert.doesNotMatch(visible, /["`>]Thinking [Bb]oard/);
   const source = read("src/features/workspace/tabClose.js").match(/DEFAULT_UNTITLED_NAMES = \/(.+)\/i;/)[1];
   for (const name of ["Thinking Board 2", "Brainstorm 1"]) assert.match(name, new RegExp(source, "i"));
+});
+
+test("a board opened with taller cards keeps them clear of each other, and leaves everything else alone", () => {
+  const base = createBoard({ now: T });
+  const card = (id, y, extra = {}) => ({ ...addCard(base, { title: id }, T).card, id, x: 0, y, width: 260, height: 60, clusterId: null, ...extra });
+  const inner = addCluster(base, { x: 1000, y: 0, width: 400, height: 220 }, T).board;
+  const under = addCluster(inner, { x: 1000, y: 260, width: 400, height: 200 }, T).board;
+  const [first, second] = under.clusters.map((c) => c.id);
+  const board = { ...under, cards: [
+    card("a", 0), card("b", 80), card("c", 400), card("side", 70, { x: 400 }), card("on-a", 30, { x: 100 }),
+    card("g1", 60, { x: 1024, clusterId: first }), card("g2", 140, { x: 1024, clusterId: first }), card("g3", 320, { x: 1024, clusterId: second }),
+  ] };
+  const next = applyMeasuredHeights(board, new Map([["a", 100], ["b", 60], ["g1", 100], ["g2", 90]]), T);
+  const y = Object.fromEntries(next.cards.map((c) => [c.id, c.y]));
+  assert.deepEqual([y.a, y.b, y.c, y.side, y["on-a"]], [0, 112, 400, 70, 30]); // b moved just enough; a pile stays a pile
+  assert.deepEqual([y.g1, y.g2], [60, 172]);
+  const [one, two] = [first, second].map((id) => next.clusters.find((c) => c.id === id));
+  assert.ok(one.y + one.height >= 172 + 90, "the group reaches around its cards");
+  assert.ok(two.y >= one.y + one.height, "the group below moved down");
+  assert.equal(y.g3 - two.y, 60, "with its card");
+  assert.deepEqual(applyMeasuredHeights(board, new Map(), T), board);
 });

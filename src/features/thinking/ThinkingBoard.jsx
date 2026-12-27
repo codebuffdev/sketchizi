@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  addCardToCluster, isUnfilled, makeRoomBelow, CLUSTER_COLORS, CLUSTER_COLOR_IDS, EDGE_LABEL_PRESETS, MAX_ZOOM, MIN_ZOOM, SEMANTIC_TYPES, SEMANTIC_TYPE_IDS,
+  addCardToCluster, applyMeasuredHeights, isUnfilled, makeRoomBelow, CLUSTER_COLORS, CLUSTER_COLOR_IDS, EDGE_LABEL_PRESETS, MAX_ZOOM, MIN_ZOOM, SEMANTIC_TYPES, SEMANTIC_TYPE_IDS,
   addCard, addCluster, addEdge, addScratchDrafts, assignClusters, attachScratchToMindNode, bezierBetween, cardsToTaskInputs, clusterMemberIds, clusterUnderCard, linkCardsToCluster, unlinkCards, createHistory, deleteCards,
   deleteCluster, deleteEdge, dropAllScratch, dropScratch, duplicateCards, edgeGeometry, fitViewport, moveCards, moveCluster, normalizeBoard,
   normalizeTag, parseBody, pickAnchors, pushHistory, redo, removeScratch, screenToWorld, spawnChild, spawnSibling, taskProgress,
@@ -307,6 +307,8 @@ export default function ThinkingBoard({
   const gestureRef = useRef(null);
   const editDepthRef = useRef(0);
   const measureQueue = useRef(new Map());
+  const unmeasuredRef = useRef(null); // the cards this board was opened with, until each has been measured once
+  unmeasuredRef.current ??= new Set(boardRef.current.cards.map((card) => card.id));
   const measureFrame = useRef(0);
   const saveTimer = useRef(0);
   const dirtyRef = useRef(false);
@@ -908,12 +910,15 @@ export default function ThinkingBoard({
       measureFrame.current = window.requestAnimationFrame(() => {
         measureFrame.current = 0;
         let next = boardRef.current;
+        // Opening a board: a card that is taller than when it was saved must not cover the one under it. Not saved until something is edited.
+        const opened = new Map([...measureQueue.current].filter(([cardId]) => unmeasuredRef.current.delete(cardId)));
+        if (next.cards.some((card) => opened.get(card.id) > card.height + 1)) next = applyMeasuredHeights(next, opened);
         for (const [cardId, h] of measureQueue.current) {
           const card = next.cards.find((c) => c.id === cardId);
           if (card && Math.abs(card.height - h) > 1) next = updateCard(next, cardId, { height: h });
         }
         const typed = lastTypedRef.current;
-        const roomy = measureQueue.current.has(typed) ? makeRoomBelow(next, typed) : next; // only for typing: opening a board moves nothing
+        const roomy = measureQueue.current.has(typed) ? makeRoomBelow(next, typed) : next; // only for typing
         measureQueue.current.clear();
         // Measured before anything was typed: the edit starts from here, so Undo has no empty step.
         if (gestureRef.current === boardRef.current) gestureRef.current = roomy;

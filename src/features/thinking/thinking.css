@@ -158,11 +158,11 @@
 .tb-cluster-dot { width: 10px; height: 10px; flex: none; padding: 0; border: 0; border-radius: 50%; background: var(--cl); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cl) 20%, transparent); }
 .tb-cluster-title {
   min-width: 0; max-width: 70%; padding: 3px 6px; border: 1px solid transparent; border-radius: 6px; background: transparent;
-  font-weight: 600; font-size: 12.5px; letter-spacing: 0.01em;
+  font-weight: 600; font-size: 14px; letter-spacing: 0.01em;
 }
 .tb-cluster-title:hover { border-color: var(--tb-border); }
 .tb-cluster-title:focus { border-color: var(--cl); background: var(--tb-surface); outline: none; }
-.tb-cluster-count { margin-left: auto; color: var(--tb-text-2); font: 11px var(--tb-mono); white-space: nowrap; }
+.tb-cluster-count { margin-left: auto; color: var(--tb-text-2); font: 12px var(--tb-mono); white-space: nowrap; }
 .tb-cluster-x, .tb-cluster-add { flex: none; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--tb-text-2); opacity: 0; }
 .tb-cluster:hover .tb-cluster-x, .tb-cluster-x:focus-visible { opacity: 1; }
 .tb-cluster .tb-cluster-add { opacity: 0.7; }
@@ -201,14 +201,14 @@
 .tb-card-head { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
 .tb-root .tb-pill {
   padding: 1px 7px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent);
-  font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer;
+  font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer;
 }
 .tb-root .tb-pill:hover { background: color-mix(in srgb, var(--accent) 28%, transparent); }
 .is-light .tb-pill { color: color-mix(in srgb, var(--accent) 70%, #000); }
-.tb-open { padding: 1px 6px; border-radius: 999px; background: rgba(245, 158, 11, 0.14); color: #f59e0b; font-size: 10px; font-weight: 600; }
-.tb-progress { margin-left: auto; color: var(--tb-text-2); font: 10.5px var(--tb-mono); }
+.tb-open { padding: 1px 6px; border-radius: 999px; background: rgba(245, 158, 11, 0.14); color: #f59e0b; font-size: 11.5px; font-weight: 600; }
+.tb-progress { margin-left: auto; color: var(--tb-text-2); font: 12.5px var(--tb-mono); }
 /* The hidden copy of the text gives the box its height, so a long idea wraps instead of being cut off. */
-.tb-card-title-box { display: grid; font-size: 14px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.tb-card-title-box { display: grid; font-size: 16px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 .tb-card-title-box::after { content: attr(data-text) " "; grid-area: 1 / 1; padding: 1px 0; white-space: pre-wrap; visibility: hidden; }
 .tb-root textarea.tb-card-title {
   grid-area: 1 / 1; width: 100%; height: 100%; min-height: 0; padding: 1px 0; border: 0; border-radius: 0; background: transparent; resize: none; overflow: hidden;
@@ -217,17 +217,17 @@
 .tb-root textarea.tb-card-title[data-nodrag] { pointer-events: auto; }
 .app .tb-root textarea.tb-card-title:focus, .app .tb-root textarea.tb-card-title:focus-visible, .app .tb-root .tb-topic input:focus-visible { outline: none !important; box-shadow: none !important; }
 .tb-card-title::placeholder { color: var(--tb-text-2); font-weight: 500; }
-.tb-card-body { margin-top: 4px; color: var(--tb-text-2); font-size: 12.5px; overflow-wrap: anywhere; }
+.tb-card-body { margin-top: 5px; color: color-mix(in srgb, var(--tb-text) 82%, var(--tb-text-2)); font-size: 15px; overflow-wrap: anywhere; }
 .tb-card-body p { margin: 0 0 3px; }
 .tb-gap { height: 6px; }
 .tb-bullet { display: flex; gap: 8px; margin-bottom: 2px; }
-.tb-bullet i { flex: none; width: 4px; height: 4px; margin-top: 8px; border-radius: 50%; background: var(--tb-text-2); }
-.tb-check { display: flex; align-items: flex-start; gap: 7px; margin-bottom: 2px; }
-.tb-check input { flex: none; width: 14px; height: 14px; margin: 3px 0 0; accent-color: var(--tb-accent-strong); cursor: pointer; }
+.tb-bullet i { flex: none; width: 4px; height: 4px; margin-top: 9px; border-radius: 50%; background: var(--tb-text-2); }
+.tb-check { display: flex; align-items: flex-start; gap: 9px; margin-bottom: 4px; }
+.tb-check input { flex: none; width: 17px; height: 17px; margin: 3px 0 0; accent-color: var(--tb-accent-strong); cursor: pointer; }
 .tb-root:not(.is-light) .tb-check input { color-scheme: dark; } /* no white boxes on a dark card */
 .tb-check.is-done span { text-decoration: line-through; opacity: 0.6; }
 /* Writing in place: no box in the box, only the caret. */
-.tb-body-edit { margin-top: 4px; color: var(--tb-text); font-size: 12.5px; cursor: text; }
+.tb-body-edit { margin-top: 5px; color: var(--tb-text); font-size: 15px; cursor: text; }
 .tb-body-edit .tb-check { cursor: text; }
 .tb-grow { display: grid; flex: 1; min-width: 0; line-height: 1.5; overflow-wrap: anywhere; }
 .tb-grow::after { content: attr(data-text) " "; grid-area: 1 / 1; white-space: pre-wrap; visibility: hidden; }
@@ -237,10 +237,10 @@
 }
 .tb-grow textarea::placeholder { color: var(--tb-text-2); opacity: 0.8; }
 .tb-check.is-done textarea { text-decoration: line-through; opacity: 0.6; }
-.tb-add-item { margin: 2px 0 0 -6px; padding: 3px 6px; border: 0; border-radius: 6px; background: transparent; color: var(--tb-text-2); font: 500 12px var(--tb-font); cursor: pointer; }
+.tb-add-item { margin: 2px 0 0 -6px; padding: 3px 6px; border: 0; border-radius: 6px; background: transparent; color: var(--tb-text-2); font: 500 14px var(--tb-font); cursor: pointer; }
 .tb-add-item:hover { background: var(--tb-surface-2); color: var(--tb-text); }
 .tb-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
-.tb-tag { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 999px; background: var(--tb-surface-2); border: 1px solid var(--tb-border); color: var(--tb-text-2); font: 11px var(--tb-mono); }
+.tb-tag { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 999px; background: var(--tb-surface-2); border: 1px solid var(--tb-border); color: var(--tb-text-2); font: 12.5px var(--tb-mono); }
 .tb-tag button { padding: 0 1px; border: 0; background: transparent; color: var(--tb-text-2); line-height: 1; }
 .tb-tag button:hover { color: var(--tb-danger); }
 
@@ -277,7 +277,7 @@
 .tb-color-pick:hover { background: var(--tb-surface-2); }
 .tb-color-pick input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; cursor: pointer; }
 .tb-color-pick:focus-within { outline: 2px solid var(--tb-accent); outline-offset: 1px; }
-.tb-tool-btn { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 7px; border: 0; border-radius: 6px; background: transparent; color: var(--tb-text-2); font-size: 12px; }
+.tb-tool-btn { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 7px; border: 0; border-radius: 6px; background: transparent; color: var(--tb-text-2); font-size: 13px; }
 .tb-tool-btn:hover { background: var(--tb-surface-2); color: var(--tb-text); }
 .tb-tool-btn.is-danger:hover { color: var(--tb-danger); }
 .tb-tool-btn.is-linked { color: var(--tb-accent, #2dd4bf); }

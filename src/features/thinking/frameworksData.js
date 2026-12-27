@@ -17,7 +17,7 @@ export const FRAMEWORK_CATEGORIES = Object.freeze([
 
 const ZONE_PAD = 24;
 export const ZONE_HEADER = 60; // room for the cluster title above the first card
-export const CARD_SLOT = 64; // height kept for a starter card
+export const CARD_SLOT = 68; // height kept for a starter card
 const CARD_STACK_GAP = 20;
 const ZONE_GAP = 40;
 

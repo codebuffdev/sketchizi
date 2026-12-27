@@ -497,6 +497,31 @@ export function makeRoomBelow(board, cardId, now = Date.now()) {
 }
 
 /**
+ * Cards that turned out taller than they were saved (`heights`: card id -> height), as when the text got bigger: a card
+ * that stood clear below one of them still does, and groups keep reaching around their cards.
+ */
+export function applyMeasuredHeights(board, heights, now = Date.now()) {
+  const before = new Map(board.cards.map((card) => [card.id, card]));
+  const after = new Map();
+  for (const card of [...board.cards].sort((a, b) => a.y - b.y)) {
+    let y = card.y;
+    for (const [id, above] of after) {
+      const was = before.get(id);
+      const gap = card.y - (was.y + was.height);
+      if (was.clusterId !== card.clusterId || gap < 0 || was.x >= card.x + card.width || card.x >= was.x + was.width) continue;
+      y = Math.max(y, above.y + above.height + Math.min(gap, 12));
+    }
+    after.set(card.id, { ...card, y, height: heights.get(card.id) ?? card.height });
+  }
+  let next = { ...board, cards: board.cards.map((card) => after.get(card.id)) };
+  for (const cluster of board.clusters) {
+    const inside = board.cards.filter((card) => card.clusterId === cluster.id && card.y + card.height <= cluster.y + cluster.height).map((card) => next.cards.find((c) => c.id === card.id));
+    if (inside.length) next = growCluster(next, cluster.id, Math.max(...inside.map((card) => card.y + card.height)) + 12, now);
+  }
+  return next;
+}
+
+/**
  * One more card in a cluster, under the ones that are there. The cluster grows when it is full, and clusters below it
  * move down with their cards so nothing ends up on top of anything.
  */

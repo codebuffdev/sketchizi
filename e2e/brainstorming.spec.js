@@ -317,3 +317,28 @@ test("a checklist: one button, Enter for the next item, tick, add more, undo", a
   await expect(second.locator(".tb-card-body p")).toHaveText("Buy these:");
   await expect(second.locator(".tb-check")).toHaveText(["milk", "eggs"]);
 });
+
+test("card text is easy to read, and a board saved with smaller text opens without cards on top of each other", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("diagram-app-theme", "dark"));
+  await openBoard(page);
+  // What a board looked like before the text got bigger.
+  await page.addStyleTag({ content: ".tb-root .tb-card-title-box { font-size: 13px !important; } .tb-root .tb-card-body, .tb-root .tb-body-edit { font-size: 10px !important; } .tb-root .tb-check { height: 14px; }" });
+  await page.getByRole("button", { name: "Pros and cons", exact: true }).click();
+  const cards = page.locator(".tb-card");
+  await expect(cards.nth(1)).toBeVisible();
+  await cards.first().dblclick();
+  await page.keyboard.type("Finish the report");
+  await page.keyboard.press("Enter");
+  for (const line of ["[] collect the numbers", "ask for the missing page", "write the summary", ...Array(9).fill("one more thing to do")]) { await page.keyboard.type(line); await page.keyboard.press("Enter"); }
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(1500); // saved after a moment
+  await page.reload();
+  await expect(cards.first().locator(".tb-check")).toHaveCount(12);
+  await page.waitForTimeout(500);
+  const sizes = await cards.first().evaluate((el) => [".tb-card-title-box", ".tb-check"].map((s) => parseFloat(getComputedStyle(el.querySelector(s)).fontSize)));
+  expect(sizes[0]).toBeGreaterThanOrEqual(16);
+  expect(sizes[1]).toBeGreaterThanOrEqual(15);
+  const covered = await cards.evaluateAll((all) => { const r = all.map((el) => el.getBoundingClientRect()); return r.flatMap((a, i) => r.slice(i + 1).filter((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length; });
+  expect(covered).toBe(0);
+  await shoot(page, "big-text");
+});
