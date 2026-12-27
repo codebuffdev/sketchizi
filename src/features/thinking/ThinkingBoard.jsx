@@ -11,6 +11,8 @@ import { frameworkById, layoutFramework } from "./frameworksData.js";
 import { insertFramework as placeFramework } from "./frameworkInsert.js";
 import BrainDumpPanel, { extractTags } from "./BrainDumpPanel.tsx";
 import MindMapLayer, { MM_KEYS } from "./mindmap/MindMapLayer.tsx";
+import CardBodyEditor from "./CardBodyEditor.jsx";
+import { withoutEmptyItems } from "./cardBody.js";
 import TopActionBar, { DockButton } from "./TopActionBar.jsx";
 import FrameworkGalleryModal from "./FrameworkGalleryModal.jsx";
 import { EXPORT_EVENT } from "../navigation/exportStudioShortcut.js";
@@ -84,10 +86,9 @@ const ERASER_RADIUS = 10; // screen px
 // ---------------------------------------------------------------------------------------------------------------------
 // Card
 
-const Card = memo(function Card({ card, selected, editing, linkable, openQuestion, dimmed, actions }) {
+const Card = memo(function Card({ card, selected, editing, editLine, editChecklist, linkable, openQuestion, dimmed, actions }) {
   const rootRef = useRef(null);
   const titleRef = useRef(null);
-  const bodyRef = useRef(null);
   const type = SEMANTIC_TYPES[card.type];
   const showType = card.type !== "note" && !isUnfilled(card);
   const progress = useMemo(() => taskProgress(card.body), [card.body]);
@@ -104,11 +105,9 @@ const Card = memo(function Card({ card, selected, editing, linkable, openQuestio
   }, [card.id, actions]);
 
   useEffect(() => {
-    const node = editing === "title" ? titleRef.current : editing === "body" ? bodyRef.current : null;
-    if (!node) return;
-    node.focus({ preventScroll: true });
-    const end = node.value.length;
-    if (editing === "title") node.select(); else node.setSelectionRange(end, end);
+    if (editing !== "title" || !titleRef.current) return;
+    titleRef.current.focus({ preventScroll: true });
+    titleRef.current.select();
   }, [editing]);
 
   return (
@@ -148,36 +147,23 @@ const Card = memo(function Card({ card, selected, editing, linkable, openQuestio
         />
       </div>
       {editing === "body" ? (
-        <textarea
-          ref={bodyRef}
-          className="tb-card-body-input"
-          data-nodrag=""
-          value={card.body}
-          rows={Math.max(3, card.body.split("\n").length)}
-          placeholder="Write freely. “- [ ]” makes a checklist."
-          aria-label="Card body"
-          onChange={(event) => actions.patchCard(card.id, { body: event.target.value })}
-          onFocus={actions.beginEdit}
-          onBlur={() => actions.endEdit(card.id)}
-          onKeyDown={(event) => {
-            if (event.key === "Escape" || ((event.ctrlKey || event.metaKey) && event.key === "Enter")) { event.stopPropagation(); actions.stopEditing(); }
-          }}
-        />
+        <CardBodyEditor card={card} line={editLine} checklist={editChecklist} actions={actions} />
       ) : card.body.trim() ? (
         <div className="tb-card-body">
           {lines.map((line) => {
             if (line.kind === "blank") return <div key={line.index} className="tb-gap" />;
             if (line.kind === "check") {
               return (
-                <label key={line.index} className={`tb-check${line.checked ? " is-done" : ""}`} data-nodrag="">
-                  <input type="checkbox" checked={line.checked} onChange={() => actions.toggleCheck(card.id, line.index)} />
+                <div key={line.index} className={`tb-check${line.checked ? " is-done" : ""}`} data-line={line.index}>
+                  <input type="checkbox" data-nodrag="" checked={line.checked} aria-label={line.text} onChange={() => actions.toggleCheck(card.id, line.index)} />
                   <span>{line.text}</span>
-                </label>
+                </div>
               );
             }
-            if (line.kind === "bullet") return <div key={line.index} className="tb-bullet"><i aria-hidden="true" />{line.text}</div>;
-            return <p key={line.index}>{line.text}</p>;
+            if (line.kind === "bullet") return <div key={line.index} className="tb-bullet" data-line={line.index}><i aria-hidden="true" />{line.text}</div>;
+            return <p key={line.index} data-line={line.index}>{line.text}</p>;
           })}
+          {selected && progress.total > 0 && <button type="button" className="tb-add-item" data-nodrag="" onClick={() => actions.checklist(card.id)}>+ Add item</button>}
         </div>
       ) : null}
       {card.tags.length > 0 && (
@@ -397,14 +383,14 @@ export default function ThinkingBoard({
   useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
 
   const doUndo = useCallback(() => {
-    gestureRef.current = null;
+    endGesture(); // an edit that was only just finished is the first thing to undo, not skipped
     const result = undo(historyRef.current, boardRef.current);
     if (result.board === boardRef.current) return;
     historyRef.current = result.history;
     setBoard(result.board);
     setSelected(selectedRef.current.filter((id) => result.board.cards.some((card) => card.id === id)));
     setEditing(null); setMmEditing(null); setSelectedEdge(null); setHistoryTick((n) => n + 1);
-  }, [setBoard, setSelected]);
+  }, [endGesture, setBoard, setSelected]);
   const doRedo = useCallback(() => {
     gestureRef.current = null;
     const result = redo(historyRef.current, boardRef.current);
@@ -859,9 +845,21 @@ export default function ThinkingBoard({
       if (tool === "connect") return;
       event.stopPropagation();
       setSelected([id]);
-      setEditing({ id, field: event.target.closest(".tb-card-body, .tb-card-body-input") ? "body" : "title" });
+      if (event.target.closest("input, button, .tb-body-edit")) return;
+      const line = event.target.closest("[data-line]")?.dataset.line;
+      setEditing(event.target.closest(".tb-card-body") ? { id, field: "body", line: line === undefined ? undefined : Number(line) } : { id, field: "title" });
     },
     edit(id, field) { setEditing({ id, field }); },
+    /** Make a checklist of the card, or add an item to the one it has, and start typing. */
+    checklist(id) { setSelected([id]); setEditing({ id, field: "body", checklist: true }); },
+    leaveBody(id) { setEditing((current) => (current?.id === id && current.field === "body" ? null : current)); },
+    finishBody(id) {
+      const card = boardRef.current.cards.find((c) => c.id === id);
+      const body = card && withoutEmptyItems(card.body);
+      if (card && body !== card.body) setBoard(updateCard(boardRef.current, id, { body }));
+      editDepthRef.current = Math.max(0, editDepthRef.current - 1);
+      window.setTimeout(() => { if (editDepthRef.current === 0) endGesture(); }, 0);
+    },
     stopEditing() { setEditing(null); if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); },
     beginEdit() { editDepthRef.current += 1; beginGesture(); },
     endEdit() {
@@ -1270,6 +1268,8 @@ export default function ThinkingBoard({
               key={card.id} card={card} actions={actions}
               selected={selected.includes(card.id)}
               editing={editing?.id === card.id ? editing.field : null}
+              editLine={editing?.id === card.id ? editing.line : undefined}
+              editChecklist={editing?.id === card.id && editing.checklist}
               linkable={Boolean(link && link.targetId === card.id) || (tool === "connect" && connectFrom && connectFrom !== card.id)}
               openQuestion={openIds.has(card.id)}
               dimmed={Boolean(typeFilter) && card.type !== typeFilter}
@@ -1333,6 +1333,7 @@ export default function ThinkingBoard({
             </label>
             {single.color && <button type="button" className="tb-tool-btn" aria-label="Reset to the type colour" title="Reset to the type colour" onClick={() => commit((b) => updateCard(b, single.id, { color: null }))}><Icon size={13}>{ICONS.close}</Icon></button>}
             <span className="tb-sep" aria-hidden="true" />
+            <button type="button" className="tb-tool-btn" title="Things to tick off: Enter adds the next one" onClick={() => actions.checklist(single.id)}><Icon size={14}>{ICONS.todo}</Icon>Checklist</button>
             {tagDraft === null ? (
               <button type="button" className="tb-tool-btn" onClick={() => setTagDraft("")}><Icon size={14}>{ICONS.tag}</Icon>Tag</button>
             ) : (
@@ -1350,7 +1351,7 @@ export default function ThinkingBoard({
                 onClick={() => commit((b) => linkCardsToCluster(b, [single.id], overCluster.id))}><Icon size={14}>{ICONS.link}</Icon>Link</button>
             )}
             <button type="button" className="tb-tool-btn" aria-label="Duplicate card" title="Duplicate (Ctrl+D)" onClick={() => { const copy = duplicateCards(boardRef.current, [single.id]); commit(copy.board); setSelected(copy.cards.map((c) => c.id)); }}><Icon size={14}>{ICONS.copy}</Icon></button>
-            <button type="button" className="tb-tool-btn" aria-label="Send to Todo" title="Send to Todo" onClick={sendToTodo}><Icon size={14}>{ICONS.todo}</Icon></button>
+            <button type="button" className="tb-tool-btn" aria-label="Send to Todo" title="Send to Todo" onClick={sendToTodo}><Icon size={14}>{ICONS.export}</Icon></button>
             <button type="button" className="tb-tool-btn is-danger" aria-label="Delete card" title="Delete (Del)" onClick={deleteSelection}><Icon size={14}>{ICONS.trash}</Icon></button>
           </div>
         )}

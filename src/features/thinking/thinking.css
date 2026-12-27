@@ -222,13 +222,23 @@
 .tb-gap { height: 6px; }
 .tb-bullet { display: flex; gap: 8px; margin-bottom: 2px; }
 .tb-bullet i { flex: none; width: 4px; height: 4px; margin-top: 8px; border-radius: 50%; background: var(--tb-text-2); }
-.tb-check { display: flex; align-items: flex-start; gap: 7px; margin-bottom: 2px; cursor: pointer; }
+.tb-check { display: flex; align-items: flex-start; gap: 7px; margin-bottom: 2px; }
 .tb-check input { flex: none; width: 14px; height: 14px; margin: 3px 0 0; accent-color: var(--tb-accent-strong); cursor: pointer; }
+.tb-root:not(.is-light) .tb-check input { color-scheme: dark; } /* no white boxes on a dark card */
 .tb-check.is-done span { text-decoration: line-through; opacity: 0.6; }
-.tb-card-body-input {
-  display: block; width: 100%; margin-top: 4px; padding: 6px 8px; resize: none; border: 1px solid var(--tb-accent); border-radius: 8px;
-  background: var(--tb-surface-2); font: 12.5px/1.5 var(--tb-font); outline: none;
+/* Writing in place: no box in the box, only the caret. */
+.tb-body-edit { margin-top: 4px; color: var(--tb-text); font-size: 12.5px; cursor: text; }
+.tb-body-edit .tb-check { cursor: text; }
+.tb-grow { display: grid; flex: 1; min-width: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.tb-grow::after { content: attr(data-text) " "; grid-area: 1 / 1; white-space: pre-wrap; visibility: hidden; }
+.app .tb-root .tb-grow textarea, .app .tb-root .tb-grow textarea:focus, .app .tb-root .tb-grow textarea:focus-visible {
+  grid-area: 1 / 1; display: block; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; border: 0 !important; border-radius: 0; outline: none !important; box-shadow: none !important;
+  resize: none; overflow: hidden; background: transparent !important; color: inherit; font: inherit; line-height: inherit; letter-spacing: inherit; overflow-wrap: anywhere;
 }
+.tb-grow textarea::placeholder { color: var(--tb-text-2); opacity: 0.8; }
+.tb-check.is-done textarea { text-decoration: line-through; opacity: 0.6; }
+.tb-add-item { margin: 2px 0 0 -6px; padding: 3px 6px; border: 0; border-radius: 6px; background: transparent; color: var(--tb-text-2); font: 500 12px var(--tb-font); cursor: pointer; }
+.tb-add-item:hover { background: var(--tb-surface-2); color: var(--tb-text); }
 .tb-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
 .tb-tag { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 999px; background: var(--tb-surface-2); border: 1px solid var(--tb-border); color: var(--tb-text-2); font: 11px var(--tb-mono); }
 .tb-tag button { padding: 0 1px; border: 0; background: transparent; color: var(--tb-text-2); line-height: 1; }

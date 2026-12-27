@@ -257,3 +257,63 @@ test("text can be in Space Grotesk or Kalam, and both are really loaded", async 
   expect(await page.evaluate(() => [...document.fonts].some((f) => f.family.includes("Space Grotesk") && f.status === "loaded"))).toBe(true);
   await shoot(page, "font-texts");
 });
+
+test("a checklist: one button, Enter for the next item, tick, add more, undo", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("diagram-app-theme", "dark"));
+  await openBoard(page);
+  await page.getByRole("button", { name: "Blank", exact: true }).click();
+  await page.keyboard.press("n");
+  await page.keyboard.type("Learning AI");
+  await page.keyboard.press("Escape");
+  const card = page.locator(".tb-card");
+  const items = card.locator(".tb-check");
+  await page.getByRole("button", { name: "Checklist", exact: true }).click();
+  await shoot(page, "check-empty");
+  for (const text of ["Read a book", "Watch the course", "Build something small that uses it, and show it to a friend"]) { await page.keyboard.type(text); await page.keyboard.press("Enter"); }
+  await expect(items).toHaveCount(4);
+  await shoot(page, "check-typing");
+  await page.keyboard.press("Escape");
+  await expect(items).toHaveText(["Read a book", "Watch the course", "Build something small that uses it, and show it to a friend"]); // the empty one is gone
+  await expect(card.locator(".tb-progress")).toHaveText("0/3");
+  // The items stand under each other, inside the card.
+  const inCard = await card.evaluate((el) => { const c = el.getBoundingClientRect(); return [...el.querySelectorAll(".tb-check")].map((row) => { const r = row.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, inside: r.left >= c.left && r.right <= c.right && r.top >= c.top && r.bottom <= c.bottom }; }); });
+  inCard.forEach((row, at) => { expect(row.inside).toBe(true); if (at) expect(row.top).toBeGreaterThanOrEqual(inCard[at - 1].bottom); });
+
+  await items.nth(1).getByRole("checkbox").click();
+  await expect(card.locator(".tb-progress")).toHaveText("1/3");
+  await shoot(page, "check-done");
+  await card.getByRole("button", { name: "+ Add item" }).click();
+  await page.keyboard.type("Rest");
+  await page.keyboard.press("Escape");
+  await expect(items).toHaveCount(4);
+  await page.keyboard.press("Control+z"); // everything typed in one visit is one step
+  await expect(items).toHaveCount(3);
+  await expect(card.locator(".tb-progress")).toHaveText("1/3");
+
+  // Double-click a line: the caret is in that line. Backspace at its start joins it to the one above.
+  await items.nth(1).locator("span").dblclick();
+  await expect(items.nth(1).locator("textarea")).toBeFocused();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Backspace");
+  await expect(items).toHaveCount(2);
+  await expect(items.first().locator("textarea")).toHaveValue("Read a bookWatch the course");
+  await page.mouse.click(300, 650); // clicking elsewhere finishes too
+  await expect(card.locator("textarea:not(.tb-card-title)")).toHaveCount(0);
+
+  // In a new card: Enter after the title, then "[] " works as well; long text is never cut.
+  await page.keyboard.press("n");
+  await page.keyboard.type("Second");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Buy these:");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("[] milk");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("eggs");
+  const second = card.nth(1);
+  await expect(second.locator(".tb-check textarea")).toHaveCount(2);
+  const cut = await second.locator("textarea").evaluateAll((all) => all.filter((t) => t.scrollHeight > t.clientHeight + 1).map((t) => t.value));
+  expect(cut).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(second.locator(".tb-card-body p")).toHaveText("Buy these:");
+  await expect(second.locator(".tb-check")).toHaveText(["milk", "eggs"]);
+});

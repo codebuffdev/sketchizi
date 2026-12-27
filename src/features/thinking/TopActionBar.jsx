@@ -77,7 +77,7 @@ export default function TopActionBar({ menu, onMenu, onAddFramework, onExploreMo
             </button>
             <button type="button" role="menuitemcheckbox" aria-checked={carryCards} aria-label="Move cards with their group" className="tb-menu-item is-check" onClick={onCarryCards}>
               <strong>Move cards with their group</strong><span>{carryCards ? "On" : "Off"} · G, or hold Alt while dragging</span>
-              <i className="tb-check" aria-hidden="true">{carryCards && <Svg size={15}><path d="m5 12.5 4.5 4.5L19 7.5" /></Svg>}</i>
+              <i className="tb-menu-tick" aria-hidden="true">{carryCards && <Svg size={15}><path d="m5 12.5 4.5 4.5L19 7.5" /></Svg>}</i>
             </button>
             <button type="button" role="menuitem" className="tb-menu-item" onClick={() => onOpenSend("todo")}>
               <strong>Send to Todo</strong><span>Insights and hypotheses become tasks</span>
