@@ -1,3 +1,4 @@
+import { currentName } from "./tabLabel.js";
 // Remembers which workspace mode (Storyboards, ...) a cloud diagram was authored in.
 //
 // The cloud document used to carry only elements/appState/files, so a Storyboards tab saved fine
@@ -140,7 +141,7 @@ export function readMarkdownText(document) {
 export function tabPatchForMode(mode, document = null) {
   if (mode === THINKING_TAB_MODE) {
     const board = document?.extensions?.[CLOUD_TAB_MODE_KEY]?.[THINKING_BOARD_KEY];
-    return { type: THINKING_TAB_MODE, mode: THINKING_TAB_MODE, ...(board ? { thinkingBoard: board } : {}) };
+    return { type: THINKING_TAB_MODE, mode: THINKING_TAB_MODE, ...(board ? { thinkingBoard: currentName(board.title) === board.title ? board : { ...board, title: currentName(board.title) } } : {}) };
   }
   if (mode === MARKDOWN_TAB_MODE) {
     const markdownDoc = document?.extensions?.[CLOUD_TAB_MODE_KEY]?.[MARKDOWN_DOC_KEY];

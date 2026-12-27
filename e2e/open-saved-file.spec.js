@@ -215,7 +215,10 @@ test("a board saved as Thinking Board 4 is listed, found and opened as Brainstor
   await expect(active(page)).toContainText("Brainstorm 4");
   await expect(page.locator(".tb-card textarea").first()).toHaveValue("An older idea");
   await page.waitForTimeout(1500);
+  const answered = page.waitForResponse((response) => response.url().endsWith("/api/workspace/diagrams/d4"));
   await page.reload();
+  await answered; // the server's copy, with its old name, has arrived
+  await page.waitForTimeout(1500);
   await expect(active(page)).toContainText("Brainstorm 4", { timeout: 20_000 });
   await expect(page.locator(".tb-card textarea").first()).toHaveValue("An older idea");
   expect(server.files.d4.name).toBe("Thinking Board 4");

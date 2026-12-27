@@ -21,6 +21,7 @@ import { resolveRemoteTarget } from "../services/storage/storageTargets.js";
 import { referencedTabIds, backlinksFor, buildLinkIndex } from "../features/links/linkIndex.js";
 import { normalizeClosedTabs, buildClosedTabRecord, pushClosedTab, restoreClosedTab, removeClosedTab, isTabBackedByFileOrCloud } from "../features/workspace/closedTabs.js";
 import { chapterActivityStore } from "../features/canvas/chapterActivity.js";
+import { withCurrentName } from "../features/workspace/tabLabel.js";
 import { readCloudFile } from "../features/workspace/cloudFileTab.js";
 import { normalizeCloudDiagramResponse } from "../features/workspace/cloudDiagramPayload.js";
 import { recordWorkspaceItemOpened } from "../features/workspace/workspacePresentation.js";
@@ -1016,7 +1017,7 @@ export function useWorkspaceTabs({
           revision: revision ?? session.revision, name,
         };
         const view = live ? sanitizeTabAppState(apiRef.current.getAppState?.()) : {};
-        const refreshed = {
+        const refreshed = withCurrentName({
           ...current,
           name: nextName,
           dirty: false,
@@ -1035,7 +1036,7 @@ export function useWorkspaceTabs({
             cloudSaveState: { state: "saved", error: "" },
             cloudDocumentName: name,
           },
-        };
+        });
         update(() => refreshed);
         if (ownContent !== null) showTabContent?.(tab.id, document, { extensions: withTabModeExtension({}, current) });
         if (plan === "replace") cloudFingerprintsRef.current.delete(diagramId);
