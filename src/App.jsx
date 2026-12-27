@@ -2901,7 +2901,7 @@ function App() {
       <Suspense fallback={null}><WritingCheck /></Suspense>
       {cloudSaveDialogOpen && <CloudSaveDialog isDarkTheme={isDarkTheme} initialName={cloudSessionRef.current.active && !cloudDetached ? (cloudSessionRef.current.name || "Cloud diagram") : (currentFile?.name || canvasTabs.find((tab) => tab.id === activeCanvasId)?.name || "Untitled drawing")} onClose={() => setCloudSaveDialogOpen(false)} onSave={saveDrawingToCloud} onOpenByodb={() => setByodbModalOpen(true)} />}
       <Suspense fallback={null}><StorageTargetNotice isDarkTheme={isDarkTheme} onOpenStorage={() => setByodbModalOpen(true)} /></Suspense>
-      {byodbModalOpen && <Suspense fallback={null}><DeveloperStudioInspector isDarkTheme={isDarkTheme} onClose={() => setByodbModalOpen(false)} onConnected={(info) => showToast(info?.mode === "custom_postgres" ? "Connected to Custom Postgres" : info?.mode === "neon_cloud" ? "Switched to Cloud storage" : "Switched to This Device storage", "success")} /></Suspense>}
+      {byodbModalOpen && <Suspense fallback={null}><DeveloperStudioInspector isDarkTheme={isDarkTheme} centered={startupChooserOpen || noOpenCanvas} onClose={() => setByodbModalOpen(false)} onConnected={(info) => showToast(info?.mode === "custom_postgres" ? "Connected to Custom Postgres" : info?.mode === "neon_cloud" ? "Switched to Cloud storage" : "Switched to This Device storage", "success")} /></Suspense>}
       {designStudioOpen && (
         <CreateDesignScreen
           isDarkTheme={isDarkTheme}

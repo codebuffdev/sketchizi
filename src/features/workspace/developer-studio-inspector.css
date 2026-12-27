@@ -291,3 +291,25 @@
 .byodb-howto-body { display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; border-top: 1px solid var(--bm-border); padding-top: 14px; }
 .byodb-howto-body .byodb-shell-toggle { align-self: flex-start; }
 @media (prefers-reduced-motion: reduce) { .byodb-chevron { transition: none; } }
+.byodb-hint-chip { font-size: 11.5px; color: var(--bm-muted); white-space: nowrap; }
+
+/* ---- Over the welcome screen (z-index 1800) there is no canvas to work beside: a window in the middle ---- */
+.byodb-backdrop {
+  position: fixed; inset: 0; z-index: 1900; box-sizing: border-box; padding: 16px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgb(6 8 11 / 62%);
+}
+.byodb-backdrop.is-light { background: rgb(15 23 42 / 34%); }
+.byodb-backdrop .byodb-inspector {
+  position: relative; inset: auto; z-index: auto;
+  width: min(560px, 100%); height: auto; max-height: 100%;
+  border: 1px solid var(--bm-border); border-radius: 16px; outline: none;
+  box-shadow: 0 24px 72px rgba(2, 6, 23, 0.4);
+}
+.byodb-backdrop .byodb-form { flex: 0 1 auto; }
+.byodb-backdrop .byodb-scroll { flex: 1 1 auto; }
+@media (max-width: 767.98px) {
+  /* At the bottom edge, like every other window on a phone. */
+  .byodb-backdrop { align-items: flex-end; padding: 24px 0 0; }
+  .byodb-backdrop .byodb-inspector { width: 100%; border-width: 1px 0 0; border-radius: 16px 16px 0 0; }
+}

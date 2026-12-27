@@ -62,7 +62,8 @@ test("Dev Mode is an icon beside the open-file buttons, and names the storage in
   assert.doesNotMatch(appSource, /startup-canvas-devbar/); // it took the foot of the rail
   assert.match(chooserCss, /\.startup-canvas-layout \{[^}]*grid-template-columns: 296px minmax\(0, 1fr\)/);
   assert.match(chooserCss, /width: min\(1240px/);
-  assert.match(chooserCss, /\.app\.startup-chooser-active \.byodb-inspector[^{]*\{ z-index: 1900/, "the drawer must open above the welcome backdrop");
+  assert.match(appSource, /<DeveloperStudioInspector [^>]*centered=\{startupChooserOpen \|\| noOpenCanvas\}/, "over the welcome screen it is a window in the middle");
+  assert.match(await readFile(new URL("../src/features/workspace/developer-studio-inspector.css", import.meta.url), "utf8"), /\.byodb-backdrop \{[^}]*z-index: 1900/, "and above the welcome backdrop");
 
   const { deriveWelcomeDevFooter, endpointPortLabel } = await import("../src/features/workspace/welcomeDevFooter.js");
   const local = deriveWelcomeDevFooter({ mode: "local_browser", url: "" });

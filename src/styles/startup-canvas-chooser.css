@@ -45,9 +45,6 @@
   pointer-events: none !important;
 }
 
-/* The Custom Postgres drawer opened from the welcome screen must sit above the welcome backdrop (z-index 1800). */
-.app.startup-chooser-active .byodb-inspector, .app[data-welcome-open="true"] .byodb-inspector { z-index: 1900; }
-
 /* ---- Tokens: dark is the default, light follows the app theme ---- */
 .startup-canvas-chooser {
   --w-bg: #0f1115;

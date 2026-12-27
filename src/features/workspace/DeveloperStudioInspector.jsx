@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { mergeTaskPayloads } from "../offline/taskMerge.js";
 import {
   CustomPostgresAdapter,
@@ -84,7 +84,7 @@ function GuideStep({ id, title, children, command }) {
   );
 }
 
-export default function DeveloperStudioInspector({ isDarkTheme, onClose, onConnected }) {
+export default function DeveloperStudioInspector({ isDarkTheme, centered = false, onClose, onConnected }) {
   const initial = getCustomBackendConfig();
   const { mode: activeMode } = useStorageTarget();
   const isDevCustomActive = activeMode === STORAGE_MODES.CUSTOM;
@@ -130,6 +130,17 @@ export default function DeveloperStudioInspector({ isDarkTheme, onClose, onConne
       .catch(() => {});
     return () => { mounted = false; };
   }, []);
+
+  const windowRef = useRef(null);
+  useEffect(() => {
+    if (!centered) return undefined;
+    const before = document.activeElement;
+    windowRef.current?.focus({ preventScroll: true });
+    return () => before?.focus?.({ preventScroll: true });
+  }, [centered]);
+  // A click beside the window closes it, unless something typed would be lost.
+  const isUntouched = endpoint === (initial.url || DEFAULT_SIDECAR_URL) && dbUri === (initial.dbUri || "") && !verifiedSignature;
+  const onBackdrop = (e) => { if (e.target === e.currentTarget && isUntouched && !inputsLocked) onClose?.(); };
 
   useEffect(() => {
     const onKey = (e) => {
@@ -337,8 +348,8 @@ export default function DeveloperStudioInspector({ isDarkTheme, onClose, onConne
   const statusTone = status.tone;
   const quickSteps = buildQuickStartSteps(shell);
 
-  return (
-    <aside className={`byodb-inspector${view === "guide" ? " is-guide" : ""}`} data-theme={isDarkTheme ? "dark" : "light"} role="dialog" aria-modal="false" aria-labelledby="byodb-title">
+  const inspector = (
+    <aside ref={windowRef} tabIndex={-1} className={`byodb-inspector${view === "guide" ? " is-guide" : ""}`} data-theme={isDarkTheme ? "dark" : "light"} role="dialog" aria-modal={centered} aria-labelledby="byodb-title">
       <header className="byodb-header">
         <div className="byodb-header-main">
           <div className="byodb-eyebrow-row">
@@ -348,7 +359,7 @@ export default function DeveloperStudioInspector({ isDarkTheme, onClose, onConne
           </div>
           <h2 id="byodb-title">Custom Postgres DB</h2>
         </div>
-        <button type="button" className="byodb-close" aria-label="Close inspector" disabled={inputsLocked} onClick={onClose}><CloseIcon /></button>
+        <button type="button" className="byodb-close" aria-label="Close" disabled={inputsLocked} onClick={onClose}><CloseIcon /></button>
         {showIsolation && (
           <div id="byodb-isolation" className="byodb-isolation" role="note">
             <ShieldCheckIcon />
@@ -526,4 +537,5 @@ export default function DeveloperStudioInspector({ isDarkTheme, onClose, onConne
       )}
     </aside>
   );
+  return centered ? <div className={`byodb-backdrop${isDarkTheme ? "" : " is-light"}`} role="presentation" onMouseDown={onBackdrop}>{inspector}</div> : inspector;
 }

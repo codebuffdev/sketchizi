@@ -431,8 +431,9 @@ test("tasks stay device-local and are shared by all storage modes: the task stor
 test("Developer Studio Inspector is docked (non-modal), orders sources correctly and has no provider presets", () => {
   const src = readFileSync(new URL("../src/features/workspace/DeveloperStudioInspector.jsx", import.meta.url), "utf8");
   const css = readFileSync(new URL("../src/features/workspace/developer-studio-inspector.css", import.meta.url), "utf8");
-  assert.doesNotMatch(src + css, /byodb-backdrop|byodb-modal/, "no centered pop-up or dimming scrim");
-  assert.match(src, /aria-modal="false"/);
+  assert.match(src, /centered = false/, "docked beside the canvas; a dimmed window only where it is asked for");
+  assert.match(src, /return centered \? <div className=\{`byodb-backdrop/);
+  assert.match(src, /aria-modal=\{centered\}/);
   assert.match(css, /\.byodb-inspector[\s\S]*?right: 0;[\s\S]*?width: min\(560px, 100vw\)/);
   assert.ok(src.indexOf("Local Sidecar</button>") < src.indexOf("Cloud / External URI</button>"), "Local Sidecar is tab 1, Cloud / External URI is tab 2");
   assert.match(src, /initial\.dbUri \? "uri" : "sidecar"/, "Local Sidecar is the default; a saved external URI reopens on the URI tab");
