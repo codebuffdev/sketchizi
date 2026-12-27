@@ -18,7 +18,8 @@
 }
 
 .mm-links { position: absolute; left: 0; top: 0; z-index: 3; overflow: visible; pointer-events: none; }
-.mm-link { stroke: none; }
+.mm-link { stroke: none; fill: var(--mm-c); }
+.tb-root:not(.is-light) .mm-link { fill: color-mix(in srgb, var(--mm-c) 80%, #fff); }
 
 .mm-node {
   --mm-c: #334155;

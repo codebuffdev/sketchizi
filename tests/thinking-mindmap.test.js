@@ -113,7 +113,7 @@ test("layout: tolerates an empty list and a cyclic or orphaned list without hang
 // connectors
 
 test("connectors: weights are 3px root→L1, 2px L1→L2, 1.5px deeper", () => {
-  assert.deepEqual([1, 2, 3, 4, 7].map(connectorWeight), [3, 2, 1.5, 1.5, 1.5]);
+  assert.deepEqual([1, 2, 3, 4, 7].map(connectorWeight), [5, 3.5, 2.75, 2.75, 2.75]);
   const layout = layoutMindMap(bigMap().nodes);
   for (const c of buildConnectors(layout.nodes)) assert.equal(c.weight, connectorWeight(c.depth));
 });
@@ -137,7 +137,7 @@ test("connectors: one per non-root node, coloured by the level-1 ancestor, leavi
 test("connectors: a cubic Bézier with horizontal tangents, tapering from the weight to a thinner end", () => {
   const right = connectorGeometry({ x: 0, y: 0 }, { x: 100, y: 40 }, 3);
   assert.equal(right.d, "M 0 0 C 50 0, 50 40, 100 40");
-  assert.match(right.ribbon, /^M 0 -1\.5 C 50 -1\.5, 50 39\.1, 100 39\.1 L 100 40\.9 C 50 40\.9, 50 1\.5, 0 1\.5 Z$/);
+  assert.match(right.ribbon, /^M 0 -1\.5 L .* L 100 38\.95 L 100 41\.05 L .* L 0 1\.5 Z$/);
   const left = connectorGeometry({ x: 0, y: 0 }, { x: -100, y: -40 }, 2);
   assert.equal(left.d, "M 0 0 C -50 0, -50 -40, -100 -40");
 });
@@ -453,4 +453,16 @@ test("junk offsets are discarded on load", () => {
   const dirty = { ...map, nodes: map.nodes.map((n) => (n.id === a1 ? { ...n, dx: "x", dy: Infinity } : n)) };
   const [clean] = normalizeMindMaps([dirty]);
   assert.equal(hasManualPlacement(clean, a1), false);
+});
+
+test("connectors keep their thickness on a steep line too", () => {
+  for (const to of [{ x: 70, y: -210 }, { x: 70, y: 130 }, { x: -70, y: 210 }, { x: 200, y: 0 }, { x: 40, y: 600 }]) {
+    const points = connectorGeometry({ x: 0, y: 0 }, to, 3.5, 0.7).ribbon.replace(/[MLZ]/g, " ").trim().split(/\s+/).map(Number);
+    const pairs = points.length / 4;
+    for (let i = 0; i < pairs; i += 1) {
+      const other = points.length / 2 - 1 - i;
+      const width = Math.hypot(points[i * 2] - points[other * 2], points[i * 2 + 1] - points[other * 2 + 1]);
+      assert.ok(width >= 3.5 * 0.7 - 0.05 && width <= 3.55, `${JSON.stringify(to)} at ${i}: ${width}`);
+    }
+  }
 });

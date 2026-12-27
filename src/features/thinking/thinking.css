@@ -173,11 +173,12 @@
 
 /* ---- edges (z 5) ---- */
 .tb-edges { position: absolute; left: 0; top: 0; z-index: 5; overflow: visible; pointer-events: none; }
-.tb-edge-line { fill: none; stroke: #6b7686; stroke-width: 1.6; }
+.tb-edge-line { fill: none; stroke: #6b7686; stroke-width: 2.4; }
+.tb-root:not(.is-light) .tb-edge-line:not(.is-live) { stroke: #94a1b5; }
 .tb-edge-line.is-live { stroke: var(--tb-accent); stroke-dasharray: 5 5; }
-.tb-edge.is-selected .tb-edge-line { stroke: var(--tb-accent); stroke-width: 2.2; }
+.tb-root .tb-edge.is-selected .tb-edge-line:not(.is-live) { stroke: var(--tb-accent); stroke-width: 3; }
 .tb-edge-hit { fill: none; stroke: transparent; stroke-width: 16; pointer-events: stroke; cursor: pointer; }
-.tb-edge:hover .tb-edge-line { stroke: var(--tb-text-2); }
+.tb-root .tb-edge:not(.is-selected):hover .tb-edge-line { stroke: var(--tb-text); }
 .tb-edge-label {
   position: absolute; z-index: 6; transform: translate(-50%, -50%); padding: 0; border: 1px solid var(--tb-border-strong); border-radius: 999px;
   background: var(--tb-surface); color: var(--tb-text-2); font-size: 11px; line-height: 1; white-space: nowrap;

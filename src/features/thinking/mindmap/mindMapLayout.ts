@@ -71,11 +71,12 @@ export const DEFAULT_METRICS: LayoutMetrics = {
 export const BRANCH_PALETTE: readonly string[] = ["#7c6cf0", "#3b82f6", "#14a39a", "#e0952b", "#e0607e"];
 export const ROOT_COLOR = "#334155";
 
-/** Connector stroke weight by the depth of the CHILD end: root→L1 3px, L1→L2 2px, L3+ 1.5px. */
-export const connectorWeight = (childDepth: number): number => (childDepth <= 1 ? 3 : childDepth === 2 ? 2 : 1.5);
+/** Connector stroke weight by the depth of the CHILD end: root→L1 5px, L1→L2 3.5px, L3+ 2.75px. */
+export const connectorWeight = (childDepth: number): number => (childDepth <= 1 ? 5 : childDepth === 2 ? 3.5 : 2.75);
 
 /** How far the connector tapers: its far end is this fraction of the weight (organic, not a uniform stroke). */
-export const DEFAULT_TAPER = 0.6;
+export const DEFAULT_TAPER = 0.7;
+const RIBBON_STEPS = 28;
 
 /** Space the collapse badge sits outside a parent's outer edge. */
 export const BADGE_OFFSET = 13;
@@ -372,6 +373,7 @@ export function badgePoint(n: Box): Point {
 }
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
+const r2 = (n: number) => Math.round(n * 100) / 100;
 
 export interface ConnectorGeometry {
   /** Centre line, as a cubic Bézier: for hit-testing or a plain stroked render. */
@@ -393,13 +395,23 @@ export function connectorGeometry(from: Point, to: Point, weight: number, taper:
   const a = weight / 2;
   const b = Math.max(0.5, (weight * taper) / 2);
   const d = `M ${r1(from.x)} ${r1(from.y)} C ${r1(c1.x)} ${r1(c1.y)}, ${r1(c2.x)} ${r1(c2.y)}, ${r1(to.x)} ${r1(to.y)}`;
-  const ribbon = [
-    `M ${r1(from.x)} ${r1(from.y - a)}`,
-    `C ${r1(c1.x)} ${r1(c1.y - a)}, ${r1(c2.x)} ${r1(c2.y - b)}, ${r1(to.x)} ${r1(to.y - b)}`,
-    `L ${r1(to.x)} ${r1(to.y + b)}`,
-    `C ${r1(c2.x)} ${r1(c2.y + b)}, ${r1(c1.x)} ${r1(c1.y + a)}, ${r1(from.x)} ${r1(from.y + a)}`,
-    "Z",
-  ].join(" ");
+  // The sides run along the curve at a right angle to it: moved only up and down, a steep line shrank to a hair.
+  const upper: string[] = [];
+  const lower: string[] = [];
+  for (let step = 0; step <= RIBBON_STEPS; step += 1) {
+    const t = step / RIBBON_STEPS;
+    const u = 1 - t;
+    const at = (p0: number, p1: number, p2: number, p3: number) => u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3;
+    const slope = (p0: number, p1: number, p2: number, p3: number) => u * u * (p1 - p0) + 2 * u * t * (p2 - p1) + t * t * (p3 - p2);
+    const sx = slope(from.x, c1.x, c2.x, to.x);
+    const sy = slope(from.y, c1.y, c2.y, to.y);
+    const half = (a + (b - a) * t) / (Math.hypot(sx, sy) || 1);
+    const x = at(from.x, c1.x, c2.x, to.x);
+    const y = at(from.y, c1.y, c2.y, to.y);
+    upper.push(`${r2(x + sy * half)} ${r2(y - sx * half)}`);
+    lower.push(`${r2(x - sy * half)} ${r2(y + sx * half)}`);
+  }
+  const ribbon = `M ${upper.join(" L ")} L ${lower.reverse().join(" L ")} Z`;
   return { d, ribbon };
 }
 

@@ -336,7 +336,7 @@ const MindMapView = memo(function MindMapView({ map, sizes, selectedId, editingI
   return (
     <div className="mm-map" style={{ left: map.x, top: map.y }} role="tree" aria-label={`Mind map: ${root?.text || "Central topic"}`}>
       <svg className="mm-links" width="1" height="1" aria-hidden="true">
-        {connectors.map((c) => <path key={c.id} className="mm-link" d={c.ribbon} fill={c.color} opacity={Math.min(1, Math.max(0, opacityById.get(c.id) ?? 1)) * 0.9} />)}
+        {connectors.map((c) => <path key={c.id} className="mm-link" d={c.ribbon} style={{ "--mm-c": c.color } as React.CSSProperties} opacity={Math.min(1, Math.max(0, opacityById.get(c.id) ?? 1))} />)}
       </svg>
       {shown.map((node) => {
         const data = dataById.get(node.id) ?? remembered.current.get(node.id) ?? { id: node.id, parentId: node.parentId, text: "" };

@@ -1257,7 +1257,7 @@ export default function ThinkingBoard({
 
           <svg className="tb-edges" width="1" height="1" aria-hidden="true">
             <defs>
-              <marker id="tb-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.5 9 5 1 8.5" fill="none" stroke="context-stroke" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></marker>
+              <marker id="tb-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M1 1.5 9 5 1 8.5" fill="none" stroke="context-stroke" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></marker>
             </defs>
             {edgeGeoms.map(({ edge, geometry }) => (
               <g key={edge.id} className={`tb-edge${selectedEdge === edge.id ? " is-selected" : ""}`}>
