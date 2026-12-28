@@ -5,6 +5,25 @@ import { getRecentFolderActivityLabel, getRecentFolderAvailability, getRecentFol
 import { askWhereToSave } from "../files/saveWhere.js";
 import { hasNonCanvasMutation } from "../canvas/canvasMutationChurn.js";
 
+const MENU_GAP = 8; // as the other lists of the top bar
+
+/**
+ * Excalidraw hangs the menu on its own, hidden button, and the installed app's title bar moves everything down once more.
+ * It belongs right under the button that opened it. Phones keep their full-width panel.
+ */
+function placeMenuUnderButton() {
+  const menu = document.querySelector(".dropdown-menu:has([data-sketchizi-custom-menu-block])");
+  if (!menu) return;
+  const button = [...document.querySelectorAll("[data-hamburger-trigger]")].find((node) => node.getClientRects().length);
+  if (!button || window.innerWidth < 768) { for (const name of ["top", "left", "max-height"]) menu.style.removeProperty(name); return; }
+  const at = button.getBoundingClientRect();
+  const origin = menu.parentElement.getBoundingClientRect(); // its place counts from here, and this box is not animated
+  const place = { left: `${Math.round(at.left - origin.left)}px`, top: `${Math.round(at.bottom + MENU_GAP - origin.top)}px` };
+  for (const [name, value] of Object.entries(place)) if (menu.style.getPropertyValue(name) !== value) menu.style.setProperty(name, value, "important");
+  const room = `${Math.floor(window.innerHeight - at.bottom - MENU_GAP * 2)}px`;
+  if (menu.style.maxHeight !== room) menu.style.setProperty("max-height", room, "important");
+}
+
 export function useNativeSketchiziMenu({
   apiRef,
   fileActionsRef,
@@ -607,7 +626,7 @@ export function useNativeSketchiziMenu({
       });
 
       constrainCanvasBackgroundMenu();
-
+      placeMenuUnderButton();
     };
     const scheduleCleanup = () => { if (!frame) frame = requestAnimationFrame(cleanNativeMenu); };
     scheduleCleanup();

@@ -71,6 +71,8 @@ html:root body .app.tabs-button.canvas-first-header .desktop-app-canvas-tabs-top
   border-right: 1px solid var(--sl-line); background: var(--sl-bg); color: var(--sl-text); font: 500 13px/18px Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 .app.theme-dark:is(.tabs-side-open, .tabs-side-over) .tabs-side-list { --sl-bg: #15161c; --sl-line: #2a2d38; --sl-ink: #ecedf2; --sl-text: #b4b8c4; --sl-muted: #8b90a0; --sl-hover: #1f2129; --sl-on: #263951; --sl-focus: #2d88ff; --gt-error: #f07171; }
+/* Beside the page it covers nothing, and the menus of the title bar open over it. */
+.app.tabs-side-open .tabs-side-list { z-index: 1; }
 .app.tabs-side-over .tabs-side-list { box-shadow: 0 0 40px rgb(0 0 0 / 35%); }
 .tabs-side-list button { margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; color: inherit; font: inherit; cursor: pointer; }
 .tabs-side-list button:focus-visible { outline: 2px solid var(--sl-focus); outline-offset: -2px; }

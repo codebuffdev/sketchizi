@@ -19,6 +19,12 @@ const KNOWN = new Set(`
   color colors colored center centered gray behavior behaviors favorite neighbor neighbors canceled
 `.trim().split(/\s+/));
 
+/** Of these, the ones nobody writes with a capital only because they come first. "Let", "Python" and "Usernames" do get one. */
+const ALWAYS_SMALL = new Set(`html css js jsx ts tsx json yaml yml xml svg dom api apis url urls uri http https sql cli sdk npm npx pnpm webpack vite eslint nginx
+  kubectl k8s aws gcp localhost macos ios zsh sudo ssh dns dhcp vpc async const var func fn args params stdin stdout stderr printf println src href img btn nav div
+  divs ul ol li elem attr innerhtml classname classlist onclick onchange usestate useeffect useref dfs bfs jwt cors oauth env config init regex`.trim().split(/\s+/));
+export const staysSmall = (word) => ALWAYS_SMALL.has(word);
+
 /** More of them, from words/words.txt: only the checker's worker loads that list. */
 const learned = new Set();
 /** One word a line; one with a capital is a name, and only right with its capital. */

@@ -34,6 +34,8 @@ test("a capital is only asked for in a sentence that starts there", () => {
   assert.equal(usefulIssues("the plan works.", [lint("the plan works.", "the", capital)]).length, 1);
   assert.equal(usefulIssues("next day. Then we go.", [lint("next day.", "next", capital)], "We leave the").length, 0, "runs on from the line above");
   assert.equal(usefulIssues("next day we go.", [lint("next day", "next", capital)], "We wait.").length, 1);
+  assert.equal(usefulIssues("jsx html like syntax.", [lint("jsx html like syntax.", "jsx", capital)]).length, 0, "jsx is written small");
+  assert.equal(usefulIssues("python is nice.", [lint("python is nice.", "python", capital)]).length, 1);
 });
 
 test("words that are part of a file name, an address or a command are left alone, a full stop is not", () => {

@@ -564,6 +564,9 @@
 @media (display-mode: window-controls-overlay), (display-mode: standalone) and (min-width: 768px), (display-mode: fullscreen) and (min-width: 768px) {
   html:root body .app .auth-control-root .auth-account-menu .auth-build-strip { flex-wrap: wrap; height: auto; }
   html:root body .app .auth-control-root .auth-account-menu button { flex-shrink: 0; white-space: nowrap; }
+  /* under the picture that opens it, not beside the side bar at the far edge */
+  html:root body .app.canvas-first-header .desktop-app-header-right-rail .auth-control-root { position: relative; }
+  html:root body .app.canvas-first-header .desktop-app-header-right-rail .auth-control-root .auth-account-menu { position: absolute; top: calc(100% + 8px); right: 0; }
 }
 
 /* Markdown documents in the installed app: the workspace already starts below the title bar, so the 60px the editor

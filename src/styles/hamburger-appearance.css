@@ -53,3 +53,6 @@ html body .ska-switch[aria-checked="true"] i::after { transform: translateX(12px
 html body .ska-switch:focus-visible { outline: 2px solid #8fa3bd; outline-offset: 1px; border-radius: 6px; }
 @media (prefers-reduced-motion: reduce) { html body .ska-switch i, html body .ska-switch i::after { transition: none; } }
 html body .ska .ska-tabs-title { margin-top: 2px; padding: 0 2px; }
+
+/* A page of text or a brainstorming board has no canvas to reset. */
+html body .app:is(.is-markdown-active, .is-thinking-active) .dropdown-menu.dropdown-menu.dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) .dropdown-menu-item[data-sketchizi-util="reset"] { display: none !important; }

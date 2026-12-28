@@ -1,5 +1,5 @@
 // What of the grammar checker's findings is worth showing. Pure, no DOM.
-import { SPELLING, isCodeName, isKnownWord } from "./spelling.js";
+import { SPELLING, isCodeName, isKnownWord, staysSmall } from "./spelling.js";
 
 /** Off: spelling is looked up on its own (spelling.js) or left to the browser, and the rest is taste (Oxford comma, "…") or noise on a board ("TODO", long notes). */
 export const RULES_OFF = ["SpellCheck", "LongSentences", "ToDoHyphen", "OxfordComma", "NoOxfordComma", "UseEllipsisCharacter", "EllipsisLength", "Dashes", "UseTitleCase"];
@@ -39,6 +39,7 @@ export function usefulIssues(line, lints, previous = "") {
     if (!word || !lint.fixes.length || lint.kind === "Spelling" || lint.kind === "Readability") return false;
     if (isCodeName(wordAround(line, lint.start, lint.end))) return false; // "createElement" is not "CreateElement"
     if (/canonical spelling/i.test(lint.message) && isKnownWord(word)) return false; // "js", "html": how people write them
+    if (/start with a capital/i.test(lint.message) && staysSmall(wordAround(line, lint.start, lint.end))) return false; // "jsx looks like html."
     if (/title case/i.test(lint.message)) return false; // "jana" -> "Jana": names, a matter for the spelling check
     if (/start with a capital/i.test(lint.message) && (!sentence || (runsOn && !line.slice(0, lint.start).trim()))) return false;
     if (/^\s+$/.test(word) && (!line.slice(0, lint.start).trim() || word.length > 3)) return false; // text lined up with spaces
