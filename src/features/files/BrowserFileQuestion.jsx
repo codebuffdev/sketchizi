@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { closeOnEscape } from "../hud/popoverEscape.js";
 import { registerFileQuestion } from "./browserFileMatch.js";
@@ -9,7 +9,7 @@ export default function BrowserFileQuestion({ isDarkTheme }) {
   useEffect(() => registerFileQuestion((name) => new Promise((resolve) => {
     setQuestion({ name, answer: (choice) => { setQuestion(null); resolve(choice); } });
   })), []);
-  useEffect(() => (question ? closeOnEscape(() => question.answer("")) : undefined), [question]);
+  useLayoutEffect(() => (question ? closeOnEscape(() => question.answer("")) : undefined), [question]);
   if (!question) return null;
   return createPortal(
     <div className={`canvas-tab-close-backdrop${isDarkTheme ? " theme-dark" : ""}`} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) question.answer(""); }}>

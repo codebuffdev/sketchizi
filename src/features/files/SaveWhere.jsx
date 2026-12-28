@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { closeOnEscape } from "../hud/popoverEscape.js";
 import { SAVE_EVENT } from "./saveWhere.js";
@@ -21,7 +21,7 @@ export default function SaveWhere({ isDarkTheme, name, places, blocked, onBlocke
     window.addEventListener(SAVE_EVENT, onSave);
     return () => window.removeEventListener(SAVE_EVENT, onSave);
   }, []);
-  useEffect(() => (open ? closeOnEscape(() => setOpen(false)) : undefined), [open]);
+  useLayoutEffect(() => (open ? closeOnEscape(() => setOpen(false)) : undefined), [open]);
   if (!open) return null;
   const first = (places.find((place) => place.current) || places[0]).id;
   const move = (event) => {

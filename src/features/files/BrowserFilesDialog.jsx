@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import WorkspaceModeIcon, { getWorkspaceTabMode } from "../workspace/WorkspaceModeIcon.jsx";
 import { formatRelativeTime } from "../workspace/workspaceExport.js";
 import { closeOnEscape } from "../hud/popoverEscape.js";
@@ -19,7 +19,7 @@ export default function BrowserFilesDialog({ isDarkTheme, openIds, onOpen, onRen
 
   const refresh = useCallback(() => listBrowserFiles().then(setFiles, () => { setFiles([]); setError("The files in this browser could not be read."); }), []);
   useEffect(() => { refresh(); }, [refresh]);
-  useEffect(() => closeOnEscape(() => { if (editing.current) { setRenaming(null); setDeleting(""); } else onClose(); }), [onClose]);
+  useLayoutEffect(() => closeOnEscape(() => { if (editing.current) { setRenaming(null); setDeleting(""); } else onClose(); }), [onClose]);
 
   const act = async (work, failed) => {
     setError("");

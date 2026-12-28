@@ -225,7 +225,7 @@ test("the dock, undo and zoom, the pen bar and the focus button never cover each
   const panel = page.getByRole("button", { name: "Brain dump", exact: true });
   if (await panel.getAttribute("aria-expanded") === "true") await panel.click();
   await page.getByRole("button", { name: "Draw", exact: true }).click();
-  for (const width of [1440, 1141, 1100, 1000, 921, 900, 821, 800, 700, 640, 390]) {
+  for (const width of [1440, 1141, 1100, 1001, 1000, 921, 900, 821, 800, 700, 640, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.waitForTimeout(250);
     const boxes = await page.evaluate(() => [".tb-dock", ".tb-zoom", ".tb-sketch-options", ".sk-hud-dock"].map((sel) => ({ sel, el: document.querySelector(sel) })).filter(({ el }) => el?.getClientRects().length).map(({ sel, el }) => ({ sel, ...el.getBoundingClientRect().toJSON() })));

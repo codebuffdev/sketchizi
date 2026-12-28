@@ -87,5 +87,5 @@
   .tb-sketch-tip { display: none; }
 }
 /* Where undo and zoom sit above the dock, the bar goes above them. */
-@media (max-width: 920px) { .tb-sketch-options { bottom: 132px; } }
+@media (max-width: 1000px) { .tb-sketch-options { bottom: 132px; } }
 @media (max-width: 820px) { .tb-sketch-options { bottom: calc(164px + var(--safe-bottom, 0px)); } }
