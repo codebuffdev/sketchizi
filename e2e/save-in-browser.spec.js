@@ -206,3 +206,71 @@ for (const kind of ["infinity", "system-design", "network", "thinking"]) {
     expect(await icon()).toBe(before);
   });
 }
+
+/** Turns the last tab into one that was opened from the cloud, as the app stores it, and loads the page again. */
+const asCloudTab = async (page, diagramId, text) => {
+  await page.waitForTimeout(700);
+  await page.goto("/robots.txt"); // the same storage, without the app writing to it
+  await page.evaluate(() => localStorage.clear()); // or the last words of the page that just closed would win
+  await page.evaluate(([id, words]) => new Promise((resolve, reject) => {
+    const request = indexedDB.open("sketchizi-local-state");
+    request.onsuccess = () => {
+      const transaction = request.result.transaction("documents", "readwrite");
+      const store = transaction.objectStore("documents");
+      const get = store.get("canvas-tabs-manifest");
+      get.onsuccess = () => {
+        const { tabs: list, savedAt } = get.result;
+        const tab = list.at(-1);
+        tab.markdownDoc.text = words;
+        tab.snapshot = { ...tab.snapshot, cloudDetached: false, cloudSession: { active: true, diagramId: id, projectId: "p", revision: 1, name: tab.name }, cloudSaveState: { state: "saved", error: "" } };
+        store.put({ tabs: list, savedAt }, "canvas-tabs-manifest");
+      };
+      transaction.oncomplete = () => { request.result.close(); resolve(); };
+      transaction.onerror = () => reject(transaction.error);
+    };
+  }), [diagramId, text]);
+  await page.goto("/");
+  await expect(tabs(page).last()).toBeVisible({ timeout: 20_000 });
+};
+const saveCopy = async (page) => { await openTabMenu(page); await tabMenu(page).getByRole("button", { name: "Save a copy in browser" }).click(); await expect(page.getByText(/A copy is saved in this browser/)).toBeVisible(); await page.keyboard.press("Escape"); };
+const question = (page) => page.getByRole("alertdialog", { name: /^Replace / });
+
+test("a cloud file saved again replaces its copy", async ({ page }) => {
+  await page.route(/onrender\.com|\/api\//, (route) => route.abort());
+  await page.goto("/?editor=1");
+  await newNote(page, "first");
+  await asCloudTab(page, "d1", "first");
+  await saveCopy(page);
+  await asCloudTab(page, "d1", "second version now"); // changed and opened again
+  await expect(line(page)).toHaveText("second version now");
+  await saveCopy(page);
+  await saveCopy(page);
+  await expect(question(page)).toHaveCount(0);
+  await openFiles(page);
+  await expect(files(page).locator(".browser-files-row")).toHaveCount(1);
+  await expect(files(page)).toContainText("3 words");
+});
+
+test("another tab with the name of a file asks: replace or keep both", async ({ page }) => {
+  await page.goto("/?editor=1");
+  await newNote(page, "old");
+  await save(page);
+  await page.keyboard.press("Escape");
+  await closeTab(page, "Notebook 1");
+  await expect(tabs(page)).toHaveCount(1);
+  await newNote(page, "a new one");
+  await expect(tabs(page).last()).toContainText("Notebook 1");
+  await save(page);
+  await expect(question(page)).toBeVisible();
+  if (process.env.SHOTS) await page.waitForTimeout(400);
+  await shot(page, "replace");
+  await page.keyboard.press("Escape"); // changed their mind: nothing is stored
+  await expect(question(page)).toHaveCount(0);
+  await save(page).catch(() => {});
+  await question(page).getByRole("button", { name: "Replace the old one" }).click();
+  await page.keyboard.press("Escape");
+  await openFiles(page);
+  await expect(files(page).locator(".browser-files-row")).toHaveCount(1);
+  await expect(files(page)).toContainText("3 words");
+  await expect(files(page)).toContainText("Open now");
+});

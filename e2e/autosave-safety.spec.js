@@ -55,6 +55,7 @@ test("the same tab edited in two windows at once keeps both versions", async ({ 
 });
 
 test("a failed read at startup neither shows nor stores an empty workspace over the saved tabs", async ({ page, context }) => {
+  test.setTimeout(45_000); // it lives through a real retry of a failed save (10 s)
   await start(page);
   await page.close();
   const next = await context.newPage();

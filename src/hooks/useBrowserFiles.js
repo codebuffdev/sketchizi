@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { onCanvasTabsSaved } from "../persistence.js";
-import { createBrowserFile, deleteBrowserFile, readBrowserFile, renameBrowserFile, updateBrowserFile } from "../features/files/browserFilesStore.js";
+import { createBrowserFile, deleteBrowserFile, listBrowserFiles, readBrowserFile, renameBrowserFile, updateBrowserFile } from "../features/files/browserFilesStore.js";
+import { askReplaceFile, matchBrowserFile, sourceOfTab } from "../features/files/browserFileMatch.js";
 import { buildTabRecord, describeClosedContent, isTabBackedByFileOrCloud, restoreClosedTab } from "../features/workspace/closedTabs.js";
 import { prepareTabsForPersistence } from "../features/workspace/tabSnapshot.js";
 import { withTabName } from "../features/workspace/tabLabel.js";
@@ -19,11 +20,13 @@ export function describeTabFile(tab) {
   return { record, info: { name: record.name, type, about: describeClosedContent(record) } };
 }
 
+const sign = (record) => signTab({ ...record.tab, name: record.name, snapshot: record.snapshot });
+
 /** One write at a time per file, so an older version can never land on a newer one. */
 const queues = new Map();
-function store(id, tab) {
-  const { info, record } = describeTabFile(tab);
-  const next = (queues.get(id) || Promise.resolve()).catch(() => {}).then(() => updateBrowserFile(id, info, record));
+function store(id, tab, file = describeTabFile(tab)) {
+  const { info, record } = file;
+  const next = (queues.get(id) || Promise.resolve()).catch(() => {}).then(() => updateBrowserFile(id, info, record, file.now));
   queues.set(id, next);
   return next;
 }
@@ -59,7 +62,6 @@ export function useBrowserFiles({
     for (const tab of canvasTabsRef.current) {
       if (!tab.browserFileId) continue;
       readBrowserFile(tab.browserFileId).then((record) => {
-        const sign = (item) => signTab({ ...item.tab, name: item.name, snapshot: item.snapshot });
         if (!record || !sameSign(sign(record), sign(describeTabFile(tab).record))) follow(tab);
       }).catch((error) => logger.warn("A file in this browser could not be read", { category: "persistence", error }));
     }
@@ -75,11 +77,27 @@ export function useBrowserFiles({
     try {
       if (!tab) return false;
       if (tab.browserFileId && await store(tab.browserFileId, tab)) { showToast("Saved in this browser"); return true; }
-      const id = `file-${crypto.randomUUID()}`;
       const copy = isTabBackedByFileOrCloud(tab.snapshot);
+      const now = Date.now();
       const { info, record } = describeTabFile(tab);
+      const source = sourceOfTab(tab);
+      Object.assign(info, source && { source }, copy && { copiedAt: now });
+      // Saving the same document again goes into the file it already has.
+      const match = matchBrowserFile(await listBrowserFiles(), { source, name: info.name, type: info.type });
+      let answer = match ? "replace" : "both";
+      if (match && !match.sure) {
+        const old = await readBrowserFile(match.file.id);
+        if (old && !sameSign(sign({ ...old, name: record.name, tab: withTabName(old.tab, record.name) }), sign({ ...record, tab: withTabName(record.tab, record.name) }))) answer = await askReplaceFile(info.name);
+      }
+      if (!answer) return false;
+      let id = answer === "replace" ? match.file.id : "";
+      if (id) unlink(id); // a tab that shows the old version keeps it, as a draft
       // A copy must not come back under the id of the tab it was made from.
-      await createBrowserFile(id, info, copy ? { ...record, originalId: id } : record);
+      const place = (fileId) => (copy ? { ...record, originalId: fileId } : record);
+      if (!id || !await store(id, tab, { info, record: place(id), now })) {
+        id = `file-${crypto.randomUUID()}`;
+        await createBrowserFile(id, info, place(id), now);
+      }
       if (!copy) change((item) => item.id === tabId, (item) => ({ ...item, browserFileId: id }));
       navigator.storage?.persist?.().catch(() => {}); // asks not to be cleared when the disk runs full; may be refused
       let first = false;
@@ -91,7 +109,7 @@ export function useBrowserFiles({
       showToast(`Not saved: ${reason(error).toLowerCase()}`, "error");
       return false;
     } finally { saving.current = false; }
-  }, [activeCanvasIdRef, captureOpenCanvasTabs, change, showToast]);
+  }, [activeCanvasIdRef, captureOpenCanvasTabs, change, showToast, unlink]);
 
   /** Brings a tab's file up to date before the tab closes. False: it has none, or it could not be written. */
   const settleBrowserFile = useCallback(async (tabId) => {
