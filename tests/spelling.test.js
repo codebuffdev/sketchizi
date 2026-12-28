@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { SPELLING, isCodeName, misspelled, partsOf } from "../src/features/writing/spelling.js";
+import { readFileSync } from "node:fs";
+import { SPELLING, isCodeName, learnWords, misspelled, partsOf } from "../src/features/writing/spelling.js";
 import { issuesOf } from "../src/features/writing/grammarRules.js";
 
 /** Stands in for the checker: every one of these words is wrong. */
@@ -32,4 +33,16 @@ test("grammar leaves names and everyday short forms alone, and a misspelled word
   const both = "recieve it. Now.";
   const found = issuesOf(both, [lint(both, "recieve", "Capitalization", "This sentence does not start with a capital letter"), lint(both, "recieve", SPELLING, "?")]);
   assert.deepEqual(found.map((item) => item.kind), [SPELLING]);
+});
+
+test("the word list: software words in any case, names only with a capital, and no common mistakes", async () => {
+  const text = readFileSync(new URL("../src/features/writing/words/words.txt", import.meta.url), "utf8");
+  const words = text.split("\n").filter((line) => line && !line.startsWith("#"));
+  assert.ok(words.length > 30_000);
+  assert.deepEqual(words.filter((word) => !/^([a-z]+|[A-Z][a-z]+)$/.test(word)), []);
+  const lower = new Set(words.map((word) => word.toLowerCase()));
+  for (const mistake of ["teh", "recieve", "thier", "wich", "becuase", "adress", "seperate", "langauge", "fucntion", "retrun", "lenght", "wierd"]) assert.ok(!lower.has(mistake), mistake);
+  learnWords(text);
+  const all = async (line) => (await misspelled(line, false, async (part) => [...part.matchAll(/[A-Za-z']+/g)].map((match) => ({ start: match.index, end: match.index + match[0].length, fixes: [] })))).map((item) => line.slice(item.start, item.end));
+  assert.deepEqual(await all("jsx vite transpiled Transpiled kubelet Rahul Rahul's Hyderabad rahul teh"), ["rahul", "teh"]);
 });

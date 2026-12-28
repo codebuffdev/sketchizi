@@ -2,10 +2,12 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { createPortal } from "react-dom";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { getCanvasBackground } from "./canvasTheme.js";
-import { displayToScene, findPreset, getPresets, isDefaultBackground, normalizeCanvasHex, sceneToDisplay } from "./appearanceModel.js";
+import { displayToScene, findPreset, getDefaultDisplayColor, getPresets, isDefaultBackground, normalizeCanvasHex, sceneToDisplay } from "./appearanceModel.js";
 import { getWritingSettings, setGrammarEnabled, subscribeWritingSettings } from "../writing/writingSettings.js";
 import { setTabStyle, TAB_STYLES, useTabStyle } from "../workspace/tabStyle.js";
+import { paintPageColor, setPageColor, usePageColors } from "./pageColor.js";
 import "../../styles/hamburger-appearance.css";
+import "../../styles/page-color.css";
 import "../../styles/hamburger-menu-declutter.css";
 
 const SLOT_SELECTOR = "[data-sketchizi-appearance-slot]";
@@ -49,17 +51,19 @@ function GrammarSwitch() {
 }
 
 /**
- * Appearance controls (theme + canvas background) rendered inside the hamburger menu.
+ * Appearance controls (theme + background of the drawing, or of the page when the open tab is not a drawing) rendered inside the hamburger menu.
  * The menu is injected imperatively by useNativeSketchiziMenu, which leaves an empty
  * `[data-sketchizi-appearance-slot]` element; this component portals into it whenever it exists.
  */
-export default function HamburgerAppearanceBlock({ themeMode, setThemeMode, isDarkTheme, canvasAppearance = "clean", onCanvasAppearanceChange, api, canEdit = true }) {
+export default function HamburgerAppearanceBlock({ themeMode, setThemeMode, isDarkTheme, canvasAppearance = "clean", onCanvasAppearanceChange, api, canEdit = true, isPage = false }) {
   const [slot, setSlot] = useState(null);
   const [background, setBackground] = useState(() => getCanvasBackground(isDarkTheme));
   const [hexDraft, setHexDraft] = useState(null);
   const [pulse, setPulse] = useState(false);
   const pulseTimer = useRef(0);
-  const disabled = !canEdit || !api;
+  const pageColor = usePageColors()[isDarkTheme ? "dark" : "light"];
+  const disabled = !isPage && (!canEdit || !api);
+  useEffect(() => paintPageColor(pageColor), [pageColor]);
 
   // Track the injected slot (the menu mounts and unmounts with Excalidraw's dropdown).
   useEffect(() => {
@@ -103,11 +107,12 @@ export default function HamburgerAppearanceBlock({ themeMode, setThemeMode, isDa
     }
     flashSaved();
   };
-  const chooseDisplay = (displayHex) => applyScene(displayToScene(displayHex, isDarkTheme));
+  const choosePage = (color) => { setHexDraft(null); setPageColor(color, isDarkTheme); flashSaved(); };
+  const chooseDisplay = (displayHex) => (isPage ? choosePage(displayHex) : applyScene(displayToScene(displayHex, isDarkTheme)));
 
-  const displayColor = sceneToDisplay(background, isDarkTheme);
-  const selected = findPreset(background, isDarkTheme);
-  const atDefault = isDefaultBackground(background, isDarkTheme);
+  const displayColor = isPage ? pageColor || getDefaultDisplayColor(isDarkTheme) : sceneToDisplay(background, isDarkTheme);
+  const selected = isPage ? pageColor && getPresets(isDarkTheme).find((preset) => preset.color === pageColor) : findPreset(background, isDarkTheme);
+  const atDefault = isPage ? !pageColor : isDefaultBackground(background, isDarkTheme);
   const commitHex = () => {
     if (hexDraft === null) return;
     const color = normalizeCanvasHex(hexDraft);
@@ -124,7 +129,7 @@ export default function HamburgerAppearanceBlock({ themeMode, setThemeMode, isDa
             {pulse && <><Svg size={10} stroke={2.6}><path d="m5 12 4 4L19 6" /></Svg> Saved</>}
           </span>
           {!atDefault && (
-            <button type="button" className="ska-reset is-active" disabled={disabled} title="Use the theme's default canvas colour" onClick={() => { applyScene(getCanvasBackground(isDarkTheme)); }}>Reset</button>
+            <button type="button" className="ska-reset is-active" disabled={disabled} title={isPage ? "Use the normal background" : "Use the theme's default canvas colour"} onClick={() => { if (isPage) choosePage(null); else applyScene(getCanvasBackground(isDarkTheme)); }}>Reset</button>
           )}
         </span>
       </div>
@@ -136,7 +141,7 @@ export default function HamburgerAppearanceBlock({ themeMode, setThemeMode, isDa
       </div>
 
       <div className="ska-bar">
-        <div className="ska-swatches" role="group" aria-label="Canvas background presets">
+        <div className="ska-swatches" role="group" aria-label={isPage ? "Page background presets" : "Canvas background presets"}>
           {getPresets(isDarkTheme).map((preset) => {
             const on = selected?.color === preset.color;
             return (
@@ -147,12 +152,13 @@ export default function HamburgerAppearanceBlock({ themeMode, setThemeMode, isDa
           })}
           <label className={`ska-swatch ska-picker${disabled ? " is-disabled" : ""}`} title="Custom colour">
             <Svg size={12}><path d="m2 22 1-1h3l9-9" /><path d="M3 21v-3l9-9" /><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3L15 6Z" /></Svg>
-            <input type="color" aria-label="Custom canvas background colour" disabled={disabled} value={displayColor} onInput={(event) => chooseDisplay(event.currentTarget.value)} onChange={(event) => chooseDisplay(event.currentTarget.value)} />
+            <input type="color" aria-label={isPage ? "Custom page background colour" : "Custom canvas background colour"} disabled={disabled} value={displayColor} onInput={(event) => chooseDisplay(event.currentTarget.value)} onChange={(event) => chooseDisplay(event.currentTarget.value)} />
           </label>
         </div>
         <input
-          className="ska-hex" type="text" aria-label="Canvas background hex colour" disabled={disabled} spellCheck={false} autoComplete="off" maxLength={7}
-          value={hexDraft ?? displayColor.toUpperCase()}
+          className="ska-hex" type="text" aria-label={isPage ? "Page background hex colour" : "Canvas background hex colour"} disabled={disabled} spellCheck={false} autoComplete="off" maxLength={7}
+          placeholder="Default"
+          value={hexDraft ?? (isPage && !pageColor ? "" : displayColor.toUpperCase())}
           onChange={(event) => {
             const value = event.target.value;
             setHexDraft(value);

@@ -35,6 +35,8 @@ test("a page that is only opened and clicked can be checked, and every mistake i
   await page.locator(".mdt-root [contenteditable='true']", { hasText: "We met" }).click();
   await page.keyboard.press("End"); // the caret is right behind the last mistake
   await expect(button(page)).toBeVisible();
+  await expect(page.locator(".mdt-bar .sk-ai-check")).toHaveCount(1); // one of the tools, not on top of them
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/ai-in-bar.png` });
   await button(page).click();
   await expect(button(page)).toContainText("3 found");
   await expect.poll(() => marks(page)).toEqual(["go", "go", "peple"]);

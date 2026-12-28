@@ -19,8 +19,16 @@ const KNOWN = new Set(`
   color colors colored center centered gray behavior behaviors favorite neighbor neighbors canceled
 `.trim().split(/\s+/));
 
+/** More of them, from words/words.txt: only the checker's worker loads that list. */
+const learned = new Set();
+/** One word a line; one with a capital is a name, and only right with its capital. */
+export function learnWords(text) {
+  for (const line of text.split("\n")) if (line && line[0] !== "#") learned.add(line.trim());
+}
+
 const bare = (word) => word.toLowerCase().replace(/['’]s$/, "");
-export const isKnownWord = (word) => KNOWN.has(bare(word));
+export const isKnownWord = (word) => KNOWN.has(bare(word)) || learned.has(bare(word));
+const isName = (word) => learned.has(word.replace(/['’]s$/, ""));
 
 const NAME = /[a-z][A-Z]|[A-Z]{2}[a-z]{2}|\w_\w/;
 /** A name from code: camelCase, PascalCase with more than one part, snake_case. */
@@ -29,7 +37,7 @@ export const isCodeName = (word) => NAME.test(word);
 export const partsOf = (word) => [...word.matchAll(/[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+/g)].map((match) => ({ text: match[0], at: match.index }));
 
 /** Letters that are not a word to look up: short forms in a name, OSPF, h2. */
-const skipped = (word, inName) => isKnownWord(word) || /\d/.test(word) || word === word.toUpperCase() || (inName && word.length <= 3);
+const skipped = (word, inName) => isKnownWord(word) || (!inName && isName(word)) || /\d/.test(word) || word === word.toUpperCase() || (inName && word.length <= 3);
 
 /** An address, a path, a tag or a command, as far as it goes without a space. */
 const isAddress = (chunk) => /:\/\/|[/\\@#]|^www\.|^--?\w/.test(chunk);

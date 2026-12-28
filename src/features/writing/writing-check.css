@@ -40,6 +40,12 @@
 .app.theme-dark .sk-ai-check svg { color: #b79cf5; }
 .app.theme-dark .sk-ai-check.is-failed svg { color: #f0b35e; }
 .app.is-zen-mode .sk-ai-check { visibility: hidden !important; } /* zen mode is for writing only */
+/* in a Notebook's bar: a tool like the others */
+[data-ai-check-slot]:empty { display: none; }
+.app .sk-ai-check.is-in-bar { position: static; min-width: 26px; max-width: 280px; height: 26px; min-height: 0; padding: 0 7px; border-color: transparent; border-radius: 7px; background: transparent; color: var(--mdt-text-2); box-shadow: none; white-space: nowrap; }
+.app .sk-ai-check.is-in-bar span { overflow: hidden; text-overflow: ellipsis; }
+.app .sk-ai-check.is-in-bar:hover { background: var(--mdt-inline-code); color: var(--mdt-text); }
+@container mdt-bar (max-width: 1240px) { .sk-ai-check.is-in-bar.is-idle span { display: none; } .sk-ai-check.is-in-bar { max-width: 180px; } }
 @keyframes sk-ai-check { to { opacity: .35; } }
 @media (pointer: coarse) { .sk-ai-check { min-height: 34px; } }
 @media (prefers-reduced-motion: reduce) { .sk-ai-check.is-busy svg { animation: none; } }

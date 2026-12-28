@@ -20,7 +20,7 @@ test("spelling in a notebook: not in code, and a camelCase name part by part", a
   await expect(page.locator(".mdt-root")).toHaveAttribute("spellcheck", "false"); // the browser's own check is off
   await page.keyboard.type("`React.createElment(\"h1\")` -> js object -> on render HtmlElement");
   await page.keyboard.press("Enter");
-  await page.keyboard.type("The htmlElment is wrong and I recieve it today");
+  await page.keyboard.type("The htmlElment is wrong, so Rahul transpiled jsx (parcel/vite) and I recieve it today");
   await page.keyboard.press("Enter");
   await page.keyboard.type("```const recieve = 1;");
   await expect.poll(() => marks(page, "sk-spelling"), { timeout: 40_000 }).toEqual(["Elment", "recieve"]);

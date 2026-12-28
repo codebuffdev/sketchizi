@@ -31,7 +31,7 @@ export const getDefaultDisplayColor = (isDark) => (isDark ? DEFAULT_DARK_DISPLAY
 export const displayToScene = (display, isDark) => canvasColorForScene(display, isDark);
 export const sceneToDisplay = (scene, isDark) => canvasColorForDisplay(scene, isDark);
 
-const channels = (hex) => [1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16));
+export const channels = (hex) => [1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16));
 
 /** True when two #rrggbb colours differ by at most `tolerance` per channel (the dark filter round-trip drifts by 1). */
 export function colorsClose(a, b, tolerance = 3) {

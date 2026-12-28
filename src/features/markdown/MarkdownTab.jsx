@@ -2504,6 +2504,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
             ) : <span className="mdt-hint">Editing raw Markdown</span>}
           </div>
           <div className="mdt-bar-right">
+            <div className="mdt-cluster" data-ai-check-slot />{/* "Check with AI" puts itself here (AiCheckButton.jsx) */}
             {/* around the page: panels and search, then the source view, then taking the text elsewhere, then focus */}
             <div className="mdt-cluster" role="group" aria-label="View">
               <button type="button" className={`mdt-btn mdt-outline-btn ${outlineOpen ? "is-on" : ""}`} onClick={() => setOutlineOpen((v) => !v)} title="Outline" aria-label="Toggle outline" aria-pressed={outlineOpen}><Icon>{ICONS.outline}</Icon></button>

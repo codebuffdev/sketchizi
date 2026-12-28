@@ -2217,6 +2217,7 @@ function App() {
         gridStyle={gridStyle}
         canvasAppearance={canvasAppearance}
         onCanvasAppearanceChange={handleCanvasAppearanceChange}
+        isPageTab={isTodoTabActive || isThinkingTabActive || isMarkdownTabActive || isNetworkTabActive}
         onToggleGrid={toggleGrid}
         onGridStyleChange={setGridStyle}
         openCommandPalette={commandPalette.openCommandPalette}

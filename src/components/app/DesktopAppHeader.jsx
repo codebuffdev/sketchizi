@@ -213,6 +213,7 @@ export default function DesktopAppHeader({
   gridStyle = "focus",
   canvasAppearance = "clean",
   onCanvasAppearanceChange,
+  isPageTab = false,
   onToggleGrid,
   onGridStyleChange,
   openCommandPalette,
@@ -1311,7 +1312,7 @@ export default function DesktopAppHeader({
           </svg>
         </button>
       {/* Theme + canvas background live inside the hamburger menu (portaled into its injected slot). */}
-      <HamburgerAppearanceBlock setThemeMode={setThemeMode} themeMode={themeMode} isDarkTheme={isDarkTheme} canvasAppearance={canvasAppearance} onCanvasAppearanceChange={onCanvasAppearanceChange} api={canvasApi} canEdit={canEditCanvas} />
+      <HamburgerAppearanceBlock setThemeMode={setThemeMode} themeMode={themeMode} isDarkTheme={isDarkTheme} canvasAppearance={canvasAppearance} onCanvasAppearanceChange={onCanvasAppearanceChange} api={canvasApi} canEdit={canEditCanvas} isPage={isPageTab} />
       <WorkspaceQuickPopover
         open={isWorkspacePopoverOpen}
         anchorRef={workspaceAnchorRef}

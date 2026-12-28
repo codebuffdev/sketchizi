@@ -3,7 +3,10 @@ import { Dialect, LocalLinter } from "harper.js";
 import { binary } from "harper.js/binary";
 import { extraIssues } from "./extraRules.js";
 import { RULES_OFF, withExtra } from "./grammarRules.js";
-import { SPELLING, misspelled } from "./spelling.js";
+import { SPELLING, learnWords, misspelled } from "./spelling.js";
+import words from "./words/words.txt?raw";
+
+learnWords(words);
 
 let linter = null;
 let queue = Promise.resolve(); // one request at a time: grammar and spelling take turns on the same checker

@@ -394,13 +394,21 @@
   html:root body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) .desktop-app-header-reveal-handle { color: var(--wco-muted) !important; }
   html:root body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) .desktop-app-header-reveal-handle:hover { background: var(--wco-hover) !important; color: var(--wco-text) !important; }
 
+  /* Avatar and "⋯" exactly where they are with the rail open (below), so nothing jumps under the pointer. The hidden rail
+     tools still follow them in this row, so it is laid out from the left. */
+  html:root body #desktop-app-header.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) { gap: 8px !important; padding: 0 0 0 3px !important; }
+  html:root body #desktop-app-header.desktop-app-header-right-rail .desktop-app-header-reveal-handle:not(.is-expanded) {
+    flex: 0 0 var(--wco-btn) !important; width: var(--wco-btn) !important; max-width: none !important; height: var(--wco-btn) !important; max-height: none !important;
+  }
+
   /* ── opened rail: a drop-down panel that hangs from the "⋯" ────────────────────────────────────────────────────
      Nothing in the bar moves. The header element itself becomes the panel (a plain column that hugs its icons, so
-     there is no spacing to fight with) and sits just under the bar, centred beneath the "⋯". Only the avatar and
+     there is no spacing to fight with) and sits just under the bar, at the right edge like in a browser
+     tab, so it covers no more of the page than it must. Only the avatar and
      the "⋯" are lifted out of it and pinned to the exact bar slot they occupy when the rail is closed. */
   html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) {
     position: fixed !important; top: calc(var(--wco-y) + var(--wco-h) + 6px) !important; bottom: auto !important; left: auto !important;
-    right: calc(var(--wco-overlay-w) + 2px) !important;
+    right: var(--header-rail-right) !important;
     display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: flex-start !important;
     gap: 6px !important; box-sizing: border-box;
     width: 40px !important; min-width: 0 !important; max-width: 40px !important;

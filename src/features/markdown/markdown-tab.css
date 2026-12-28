@@ -53,6 +53,8 @@
 /* Desktop: keep chrome clear of the app's right-hand header rail (same variables the Thinking Board uses). */
 @media (min-width: 1001px) {
   .mdt-root { --mdt-right: calc(var(--header-rail-right, 12px) + var(--header-rail-width, 36px) + 12px); }
+  /* The opened rail stands at the right edge: the page and its minimap make room for it. */
+  .app:not(.is-zen-mode):has(.desktop-app-header-reveal-handle.is-expanded) .mdt-body { padding-right: 46px; }
   /* The floating Focus pill is hidden on Markdown tabs (its button is the last item of this bar), so no corner to dodge. */
   .app.is-markdown-active .mdt-status { padding-right: 14px; }
 }
