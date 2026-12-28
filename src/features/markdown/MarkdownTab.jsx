@@ -8,13 +8,13 @@ import {
 } from "./markdownDocModel.js";
 import {
   CALLOUT_KINDS, insertTableAt, moveBlock, moveBlockTo, tableFromRows, tableFromTsv,
-  addTableColumn, addTableRow, backspaceAtStart, ensureBlockAnchor, blocksFromMarkdown, blocksToMarkdown, colorAllBlocks, convertBlock, detectBlockShortcut, duplicateBlock,
+  addTableColumn, addTableRow, backspaceAtStart, ensureBlockAnchor, blocksFromMarkdown, blocksToMarkdown, closeTickBlock, colorAllBlocks, convertBlock, detectBlockShortcut, duplicateBlock,
   detectEnterShortcut, detectTaskShortcut, ensureBlocks, indentListItem, insertAfter, isTextBlock, listLabels, makeBlock, mergeNext,
   outlineFromBlocks, pasteBlocks, withTypingFont, fontAboveBlock, outlineGuides, removeBlock, removeBlockRange, removeTableColumn, removeTableRow, replaceBlock, splitBlock, updateTableCell,
 } from "./markdownBlocksModel.js";
 import {
   applyInlineColor, applyInlineFormat, applyTypingFont, caretInfo, caretOffset, caretOnEdgeLine, domToMarkdown, inlineToHtml, mdAfterPoint, mdBeforePoint, setCaret, splitMdAtCaret,
-  tryInlineShortcut,
+  tryInlineShortcut, typedText,
 } from "./inlineEditing.js";
 import ImageLightbox from "./ImageLightbox.jsx";
 import { closeBracket, cleanFileName, enterWithIndent, indentLines, languageForFileName, selectLineThenBlock } from "./codeEditing.js";
@@ -869,13 +869,16 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const timeTravel = useCallback((from, to) => {
     const target = from.current.pop();
     if (!target) return;
-    to.current.push(blocksRef.current);
+    const left = blocksRef.current;
+    to.current.push(left);
     blocksRef.current = target;
     lastTypeRef.current = 0;
     setBlocks(target);
     queueSave(blocksToMarkdown(target));
-    const keep = activeIdRef.current;
-    if (keep && target.some((b) => b.id === keep)) pendingFocus.current = { key: keep, pos: "end" };
+    // The block with the caret may be gone: then it goes to the last one that came back, so writing (and redo) goes on.
+    const active = activeIdRef.current;
+    const keep = !active || target.some((b) => b.id === active) ? active : target.filter((b) => isTextBlock(b) && !left.includes(b)).at(-1)?.id;
+    if (keep) pendingFocus.current = { key: keep, pos: "end" };
   }, [queueSave]);
   const undo = useCallback(() => timeTravel(undoRef, redoRef), [timeTravel]);
   const redo = useCallback(() => timeTravel(redoRef, undoRef), [timeTravel]);
@@ -1054,6 +1057,16 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
         fenceRef.current = shortcut.type === "code" ? id : null;
         return;
       }
+      // The second of two single backticks around several lines.
+      if (md.length > cur.md.length && el.textContent.replace(/\u200b/g, "").endsWith("`") && caretInfo(el)?.atEnd) {
+        const closed = closeTickBlock(blocksRef.current, id, (key) => { const line = registry.get(key); return line ? typedText(line) : find(key).md; });
+        if (closed) {
+          setSlash(null);
+          apply(replaceBlock(blocksRef.current, id, { md }), { record: "type" }); // so that undo gives the typed lines back
+          run(closed);
+          return;
+        }
+      }
       // Match the visible text: a typing font or colour wraps "/" in a <span>, so `md` is not a bare slash.
       const m = el.textContent.replace(/\u200b/g, "").replace(/\u00a0/g, " ").match(/^\/([\w ]{0,14})$/);
       if (m) {
@@ -1154,7 +1167,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
     const code = detectPastedCode({ text, html: e.clipboardData.getData("text/html"), vscode: e.clipboardData.getData("vscode-editor-data") });
     if (code?.multiline) {
       const { before, after } = splitMdAtCaret(el);
-      run(pasteBlocks(blocksRef.current, block.id, before, after, fenceCode(text, code.lang)));
+      run(pasteBlocks(blocksRef.current, block.id, before, after, fenceCode(code.text ?? text, code.lang)));
       return;
     }
     if (code) { document.execCommand("insertHTML", false, inlineCodeHtml(text)); return; }
@@ -1527,7 +1540,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
     if (!text) return;
     const code = detectPastedCode({ text, html: e.clipboardData.getData("text/html"), vscode: e.clipboardData.getData("vscode-editor-data") });
     const rootFont = mdtRootRef.current?.getAttribute("data-typing-font");
-    const parsed = withTypingFont(blocksFromMarkdown(code?.multiline ? fenceCode(text, code.lang) : text), rootFont && isFontId(rootFont) ? rootFont : null);
+    const parsed = withTypingFont(blocksFromMarkdown(code?.multiline ? fenceCode(code.text ?? text, code.lang) : text), rootFont && isFontId(rootFont) ? rootFont : null);
     const last = parsed[parsed.length - 1];
     apply(parsed, { focus: { key: entryKey(last, false), pos: "end" } });
   };

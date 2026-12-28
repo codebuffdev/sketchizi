@@ -43,3 +43,40 @@ test("```js and Enter still sets the language; Backspace in an empty block goes 
   await expect(code(page)).toHaveValue("npm install\n");
   await expect(page.locator(".mdb-lang")).toHaveValue("");
 });
+
+test("single backticks around several lines make a code block, and undo gives the lines back", async ({ page }) => {
+  await open(page);
+  const lines = ["`(", "React.createElement", '("h1",', "{},", '"Hello From React");', ")`"];
+  for (const [index, line] of lines.entries()) {
+    if (index) await page.keyboard.press("Enter");
+    await page.keyboard.type(line);
+  }
+  await expect(code(page)).toHaveValue('(\nReact.createElement\n("h1",\n{},\n"Hello From React");\n)');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/tick-block.png` });
+  await page.keyboard.press("Control+z");
+  await expect(code(page)).toHaveCount(0);
+  await expect(page.locator(".mdt-paper .mdb-edit", { hasText: ")`" })).toBeVisible();
+  await page.keyboard.press("Control+Shift+z");
+  await expect(code(page)).toHaveCount(1);
+  await page.locator(".mdt-paper .mdb-edit").last().click();
+  await page.keyboard.type("After `one` line");
+  await expect(page.locator(".mdt-paper .mdb-edit code")).toHaveText("one");
+  // Lines made with Shift+Enter are one paragraph.
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("`a = 1;");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("b = `x`;`");
+  await expect(code(page).nth(1)).toHaveValue("a = 1;\nb = `x`;");
+  await page.keyboard.type("End");
+  expect(await markdown(page)).toMatch(/After `one` line\n\n```\na = 1;\nb = `x`;\n```\n\nEnd$/);
+});
+
+test("pasted lines between single backticks lose them and become a code block", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "`first line\nsecond line`");
+    document.activeElement.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await expect(code(page)).toHaveValue("first line\nsecond line");
+});

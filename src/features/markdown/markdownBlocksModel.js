@@ -169,6 +169,39 @@ export function detectBlockShortcut(raw) {
   return null;
 }
 
+/** The code in a text of several lines between two single backticks, or null. Blank lines at either end are not part of it. */
+export function codeBetweenTicks(raw) {
+  const t = clean(raw).trim();
+  if (!/^`(?!`)[\s\S]*\n[\s\S]*[^`]`$/.test(t) && !/^`(?!`)[\s\S]*\n`$/.test(t)) return null;
+  const code = t.slice(1, -1).replace(/^(?:[^\S\n]*\n)+/, "").trimEnd();
+  return code && code.split("`").length % 2 ? code : null;
+}
+
+/**
+ * A single backtick typed at the end of paragraph `id` closes one that starts this paragraph or one above it: all the
+ * lines in between become one code block. `textOf(id)` is a paragraph as it was typed.
+ */
+export function closeTickBlock(blocks, id, textOf) {
+  const to = blocks.findIndex((b) => b.id === id);
+  const lines = [];
+  const typed = clean(textOf(id)).split("\n").at(-1).trim();
+  if (/[\s([{=,:+]`$/.test(typed)) return null; // "x = `" opens a text inside the code
+  for (let from = to; from >= 0 && blocks[from].type === "paragraph"; from -= 1) {
+    const line = clean(textOf(blocks[from].id));
+    lines.unshift(line);
+    if (!/^\s*`(?!`)/.test(line) || (from === to && !line.includes("\n"))) continue;
+    const code = codeBetweenTicks(lines.join("\n"));
+    if (code === null) return null;
+    const next = blocks[to + 1];
+    const after = next?.type === "paragraph" && !next.md ? next : makeBlock("paragraph");
+    return {
+      blocks: [...blocks.slice(0, from), makeBlock("code", { lang: "", code }), after, ...blocks.slice(after === next ? to + 2 : to + 1)],
+      focus: { key: after.id, pos: "start" },
+    };
+  }
+  return null;
+}
+
 /** "[] " typed at the start of a list item makes it a task. */
 export function detectTaskShortcut(raw) {
   const t = clean(raw);

@@ -106,6 +106,15 @@ export function domToMarkdown(el) {
   return out;
 }
 
+const TYPED = { STRONG: "**", B: "**", EM: "*", I: "*", DEL: "~~", S: "~~", CODE: "`" };
+/** The text as it was typed: formatting made from typed marks is spelled out again, and nothing is escaped. */
+export function typedText(node) {
+  if (node.nodeType === 3) return node.data;
+  if (node.tagName === "BR") return node.nextSibling || node.previousSibling?.nodeName === "BR" ? "\n" : "";
+  const mark = TYPED[node.tagName] || "";
+  return mark + Array.from(node.childNodes).map(typedText).join("") + mark;
+}
+
 /* ------------------------------------------------------------------ caret helpers */
 
 export const textLength = (el) => (el.value !== undefined ? el.value.length : el.textContent.length);

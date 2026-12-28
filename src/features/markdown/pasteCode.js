@@ -1,6 +1,8 @@
 // Decides whether pasted clipboard content is source code. Code is kept out of the "active font": multi-line code
 // becomes a fenced code block (monospace, no font runs) and a single line from a code editor becomes inline code.
 
+import { codeBetweenTicks } from "./markdownBlocksModel.js";
+
 const FENCE_RE = /^\s*(```|~~~)/m;
 // A line that starts like Markdown structure (heading, list, quote, table row) means the text is prose, not code.
 const MARKDOWN_LINE_RE = /^\s{0,3}(#{1,6}\s|[-*+]\s|\d+[.)]\s|>\s|\|.*\|\s*$)/;
@@ -20,11 +22,14 @@ function safeJson(raw) {
 
 /**
  * @param {{ text: string, html?: string, vscode?: string }} clip  `vscode` is the clipboard's "vscode-editor-data" payload.
- * @returns {null | { multiline: boolean, lang: string }}  null when the paste is ordinary text.
+ * @returns {null | { multiline: boolean, lang: string, text?: string }}  null when the paste is ordinary text;
+ *   `text` is the code when that is not all of the paste (it stood between single backticks).
  */
 export function detectPastedCode({ text, html = "", vscode = "" } = {}) {
   const body = String(text ?? "").replace(/\r\n?/g, "\n");
   if (!body.trim() || FENCE_RE.test(body)) return null; // already fenced: the Markdown parser makes the code block
+  const ticked = codeBetweenTicks(body);
+  if (ticked !== null) return { multiline: true, lang: "", text: ticked };
   const multiline = body.replace(/\n+$/, "").includes("\n");
   const editor = safeJson(vscode);
   const lang = typeof editor?.mode === "string" && !/^(plaintext|markdown)$/i.test(editor.mode) ? editor.mode.toLowerCase() : "";
