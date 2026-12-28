@@ -155,6 +155,8 @@ test("typing shortcuts: # - 1. [] > and Enter-on ``` / ---", () => {
   assert.equal(detectBlockShortcut("- [x] ").checked, true);
   assert.deepEqual(detectBlockShortcut("> "), { type: "quote" });
   assert.equal(detectBlockShortcut("hello "), null);
+  assert.deepEqual(detectBlockShortcut("```"), { type: "code", lang: "" });
+  for (const text of ["``", "x ```", "```js"]) assert.equal(detectBlockShortcut(text), null);
   assert.equal(detectTaskShortcut("[ ] "), false);
   assert.equal(detectTaskShortcut("[x] "), true);
   assert.deepEqual(detectEnterShortcut("```js"), { type: "code", lang: "js" });

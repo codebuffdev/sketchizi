@@ -23,7 +23,7 @@ import { IMAGE_ACCEPT, fileToImage, isImageFile } from "./imageFiles.js";
 import { IMAGE_WIDTH_PRESETS, MIN_IMAGE_WIDTH, collapseDataImages, expandDataImages, imageWidthFromTitle } from "./markdownImages.js";
 import { renderMermaid } from "../canvas/markdownBox/mermaidRender.js";
 import { getCodeTheme, isItalicToken } from "../canvas/codeBlock/codeSyntaxTheme.js";
-import { HIGHLIGHT_CHAR_LIMIT, codeLanguageFor, highlightLines } from "./codeHighlight.js";
+import { HIGHLIGHT_CHAR_LIMIT, codeLanguageFor, highlightLines, isLanguageName } from "./codeHighlight.js";
 import { clearMatches, paintMatches, textRangesIn } from "./findDom.js";
 import { wrapIndex } from "./findReplace.js";
 import CustomColor from "./CustomColor.jsx";
@@ -1021,6 +1021,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
 
   /* ---- per-block operations (identity-stable; closures read refs, so they never go stale) ---- */
   const ops = useRef({}).current;
+  const fenceRef = useRef(null); // the code block just opened by typing ```, until its first Enter
   ops.focus = (id) => { activeIdRef.current = id; setActiveId(id); };
 
   ops.onMd = (id, md, el) => {
@@ -1045,7 +1046,12 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
     }
     if (cur.type === "paragraph") {
       const shortcut = detectBlockShortcut(el.textContent);
-      if (shortcut) { setSlash(null); convertTo(id, shortcut, { md: "" }); return; }
+      if (shortcut) {
+        setSlash(null);
+        convertTo(id, shortcut, { md: "" });
+        fenceRef.current = shortcut.type === "code" ? id : null;
+        return;
+      }
       // Match the visible text: a typing font or colour wraps "/" in a <span>, so `md` is not a bare slash.
       const m = el.textContent.replace(/\u200b/g, "").replace(/\u00a0/g, " ").match(/^\/([\w ]{0,14})$/);
       if (m) {
@@ -1207,6 +1213,10 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
     // Enter keeps the indentation (one level deeper after an opening bracket or a trailing colon).
     if (e.key === "Enter" && plain) {
       e.preventDefault();
+      // "```js" and Enter: the block opened at the third backtick, so the name of the language arrives as its first word.
+      const fresh = fenceRef.current === block.id && !block.lang;
+      fenceRef.current = null;
+      if (fresh && isLanguageName(area.value)) { ops.setCode(block.id, { lang: area.value.trim().toLowerCase(), code: "" }); return; }
       applyCodeEdit(area, block, enterWithIndent(area.value, area.selectionStart, area.selectionEnd));
       return;
     }

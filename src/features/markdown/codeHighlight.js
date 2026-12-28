@@ -20,6 +20,13 @@ export function codeLanguageFor(lang) {
   return languageForFilename(`x.${key}`);
 }
 
+const OTHER_LANGUAGES = new Set("c cpp c++ cs csharp go golang rust rs kotlin kt swift php ruby rb scala dart lua perl r matlab markdown md mermaid dockerfile docker terraform hcl toml ini graphql diff powershell ps1 text txt plain plaintext".split(" "));
+/** Is this word the name of a language, as in "```js"? */
+export const isLanguageName = (word) => {
+  const key = String(word ?? "").trim().toLowerCase();
+  return OTHER_LANGUAGES.has(key) || Object.hasOwn(ALIASES, key) || Object.hasOwn(CODE_LANGUAGES, key);
+};
+
 /** One array of { text, type } tokens per line; concatenating a line's tokens reproduces the line exactly. */
 export function highlightLines(code, lang) {
   return tokenizeCode(code, codeLanguageFor(lang));

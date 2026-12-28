@@ -155,7 +155,7 @@ export function blocksToMarkdown(blocks) {
 
 const clean = (raw) => String(raw ?? "").replace(/\u00a0/g, " ").replace(/\u200b/g, "");
 
-/** Text typed at the start of a paragraph that turns it into another block ("# ", "- ", "1. ", "[] ", "> "). */
+/** Text typed at the start of a paragraph that turns it into another block ("# ", "- ", "1. ", "[] ", "> ", "```"). */
 export function detectBlockShortcut(raw) {
   const t = clean(raw);
   let m;
@@ -165,6 +165,7 @@ export function detectBlockShortcut(raw) {
   if (/^[-*+] $/.test(t)) return { type: "li", ordered: false, checked: null };
   if ((m = t.match(/^(\d{1,9})[.)] $/))) return { type: "li", ordered: true, number: Number(m[1]), checked: null };
   if (/^> $/.test(t)) return { type: "quote" };
+  if (t === "```") return { type: "code", lang: "" };
   return null;
 }
 
