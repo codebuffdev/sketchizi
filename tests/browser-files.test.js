@@ -34,14 +34,15 @@ test("the tab says where it is saved; a cloud or disk file goes first", () => {
   assert.equal(describeTabSync(meta), "Saved in this browser");
   assert.equal(getTabStatusClass(meta), "is-saved");
   assert.equal(getTabStatusClass(meta, "error"), "is-error");
-  assert.equal(getTabCloudMeta({ ...note, snapshot: { file: { name: "x" } } }).syncStatus, "file");
+  assert.equal(getTabCloudMeta({ ...note, snapshot: { file: { name: "x", handle: {} } } }).syncStatus, "file");
+  assert.equal(getTabCloudMeta({ ...note, snapshot: { file: { name: "x" } } }).syncStatus, "browser", "a download is only a copy");
   assert.equal(getTabCloudMeta({ ...note, browserFileId: undefined }).syncStatus, "draft");
 });
 
 test("the same document goes into the file it already has", () => {
   const cloud = { snapshot: { cloudSession: { active: true, diagramId: "d1", providerId: "p" } } };
   assert.equal(sourceOfTab(cloud), "cloud:p:d1");
-  assert.equal(sourceOfTab({ snapshot: { file: { id: "f1", name: "a" } } }), "disk:f1");
+  assert.equal(sourceOfTab({ snapshot: { file: { id: "f1", name: "a", handle: {} } } }), "disk:f1");
   assert.equal(sourceOfTab({ notionLive: { pageId: "n1" }, snapshot: {} }), "notion:n1");
   assert.equal(sourceOfTab({ snapshot: { file: null } }), "");
   const files = [

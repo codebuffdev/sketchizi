@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef } from "react";
 import { onCanvasTabsSaved } from "../persistence.js";
 import { createBrowserFile, deleteBrowserFile, listBrowserFiles, readBrowserFile, renameBrowserFile, updateBrowserFile } from "../features/files/browserFilesStore.js";
-import { askReplaceFile, matchBrowserFile, sourceOfTab } from "../features/files/browserFileMatch.js";
-import { buildTabRecord, describeClosedContent, isTabBackedByFileOrCloud, restoreClosedTab } from "../features/workspace/closedTabs.js";
+import { askReplaceFile, hasOwnPlace, matchBrowserFile, sourceOfTab } from "../features/files/browserFileMatch.js";
+import { buildTabRecord, describeClosedContent, restoreClosedTab } from "../features/workspace/closedTabs.js";
 import { prepareTabsForPersistence } from "../features/workspace/tabSnapshot.js";
 import { withTabName } from "../features/workspace/tabLabel.js";
 import { sameSign, signTab } from "../features/workspace/tabMerge.js";
@@ -77,7 +77,7 @@ export function useBrowserFiles({
     try {
       if (!tab) return false;
       if (tab.browserFileId && await store(tab.browserFileId, tab)) { showToast("Saved in this browser"); return true; }
-      const copy = isTabBackedByFileOrCloud(tab.snapshot);
+      const copy = hasOwnPlace(tab);
       const now = Date.now();
       const { info, record } = describeTabFile(tab);
       const source = sourceOfTab(tab);

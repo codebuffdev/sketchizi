@@ -114,3 +114,11 @@
 .startup-canvas-draft-open small { font-size: 11px; opacity: .65; }
 .startup-canvas-draft-delete { width: 28px; height: 28px; margin-right: 6px; border: 0; border-radius: 8px; background: transparent; color: inherit; font-size: 16px; cursor: pointer; opacity: .6; }
 .startup-canvas-draft-delete:hover { opacity: 1; background: rgb(180 67 47 / 14%); color: #b4432f; }
+
+/* Ctrl+S: the places a tab can be saved. */
+.save-where .canvas-tab-close-choice { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.save-where .canvas-tab-close-choice svg { flex: none; color: var(--ui-text-muted, #59636f); }
+.save-where-text { display: grid; flex: 1; min-width: 0; gap: 1px; }
+.save-where-text small { color: var(--ui-text-muted, #59636f); font-size: 12px; font-weight: 400; }
+.save-where-state { flex: none; color: var(--ui-text-muted, #59636f); font-size: 12px; font-weight: 500; }
+.canvas-tab-close-dialog.save-where .canvas-tab-close-choice:focus { outline: none; background: var(--ui-hover, #f0f2f5); }

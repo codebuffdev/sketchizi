@@ -4,6 +4,7 @@ import { detectPlatform, formatShortcut, getShortcutsForTool } from "./features/
 
 const SHORTCUTS = [
   ["Ctrl+Shift+P", "Open command palette"],
+  ["Ctrl+S", "Save: this browser, the cloud or this computer (again: where it is already)"],
   ["/", "Open icon library & focus search"],
   ["Shift+P", "Toggle Properties (when selected)"],
   ["Shift+D", "Toggle Dark / Light theme"],

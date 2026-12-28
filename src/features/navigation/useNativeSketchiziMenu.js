@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { describeClosedAt, describeClosedContent } from "../workspace/closedTabs.js";
 import { getRecentFileActivityLabel, getRecentFileAvailability, getRecentFileOriginLabel, getRecentFileTypeLabel } from "../files/recentFilePresentation.js";
 import { getRecentFolderActivityLabel, getRecentFolderAvailability, getRecentFolderTypeLabel } from "../files/recentFolderPresentation.js";
+import { askWhereToSave } from "../files/saveWhere.js";
 import { hasNonCanvasMutation } from "../canvas/canvasMutationChurn.js";
 
 export function useNativeSketchiziMenu({
@@ -59,14 +60,18 @@ export function useNativeSketchiziMenu({
         event.preventDefault(); event.stopPropagation(); event.stopImmediatePropagation?.();
         return;
       }
+      if (key === "s" && !event.shiftKey) { // also while typing: the browser would save the web page
+        event.preventDefault(); event.stopPropagation();
+        if (!event.repeat) askWhereToSave();
+        return;
+      }
       const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
       if (typing && !event.target.closest?.(".excalidraw")) return;
       if (key === "o" && !event.shiftKey) {
         event.preventDefault(); event.stopPropagation(); fileActionsRef.current.openDrawingFromDisk?.();
       } else if (key === "s") {
         event.preventDefault(); event.stopPropagation();
-        if (event.shiftKey) fileActionsRef.current.saveDrawingAs?.();
-        else fileActionsRef.current.saveCurrentDrawing?.();
+        fileActionsRef.current.saveDrawingAs?.();
       }
     };
     document.addEventListener("click", onClick, true);

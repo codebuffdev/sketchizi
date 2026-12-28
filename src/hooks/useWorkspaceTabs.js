@@ -896,7 +896,7 @@ export function useWorkspaceTabs({
     // still needs the recovery choice even if its dirty bit has not propagated.
     const needsCloseConfirmation = !pristine && (!fileBacked && !cloudBacked || hasUnsavedChanges);
     // A tab saved in this browser has its file: that is brought up to date, and nothing needs asking.
-    if (tab.browserFileId && !cloudBacked && !fileBacked) {
+    if (tab.browserFileId && !cloudBacked && !snapshot?.file?.handle) {
       settleBrowserFileRef.current(tabId).then((saved) => {
         if (saved) closeSavedTab(tabId);
         else setCloseTabPrompt({ tabId, name: tab.name, isActive, cloudBacked, fileBacked });

@@ -27,7 +27,8 @@ export function getTabCloudMeta(tab, live = null) {
   if (!isCloud) {
     // A local tab linked to a real file handle is "file"; everything else only
     // lives in this browser as a draft and must never look permanently saved.
-    const fileBacked = Boolean(live?.fileBacked ?? tab?.snapshot?.file);
+    const { file } = tab?.snapshot || {};
+    const fileBacked = Boolean(live?.fileBacked ?? (tab?.browserFileId ? file?.handle : file)); // a download is only a copy
     return { sourceType: "local", cloudDocId: null, cloudVersion: null, syncStatus: fileBacked ? "file" : tab?.browserFileId ? "browser" : "draft", fileBacked, isDirty, error: "" };
   }
   let syncStatus = SAVE_STATE_TO_SYNC[saveState.state] || "synced";
@@ -63,6 +64,7 @@ export const BROWSER_DRAFT_LABEL = "Browser draft (not saved to file)";
 
 /** A browser window, wherever files saved in this browser are meant. */
 export const BROWSER_FILES_ICON = "M5 4.5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2ZM3 9h18M6 6.8h.01M8.5 6.8h.01";
+export const CLOUD_ICON = "M7 18h9.5a3.5 3.5 0 0 0 .6-6.95A5.5 5.5 0 0 0 6.4 9.6 4.2 4.2 0 0 0 7 18Z";
 export const BROWSER_FILE_LABEL = "Saved in this browser";
 
 /** Label/tooltip for tabs that are not cloud documents. */

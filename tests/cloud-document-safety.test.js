@@ -58,7 +58,8 @@ test("detached cloud drawings immediately display local status and local save co
   assert.match(app, /currentDocumentName=\{cloudSessionRef\.current\.active && !cloudDetached \? cloudDocumentName/);
   assert.match(app, /isCloudDocument=\{Boolean\(cloudSessionRef\.current\.active && !cloudDetached\)\}/);
   assert.ok(app.includes("cloudSessionRef.current.active && !cloudDetached && <div className="));
-  assert.match(app, /onSaveToCloud=\{\(\) => cloudSessionRef\.current\.active && !cloudDetachedRef\.current \? saveCloudDiagramNow\(\) : setCloudSaveDialogOpen\(true\)\}/);
+  assert.match(app, /const saveToCloud = \(\) => \(cloudSessionRef\.current\.active && !cloudDetachedRef\.current \? saveCloudDiagramNow\(\) : setCloudSaveDialogOpen\(true\)\)/);
+  assert.match(app, /onSaveToCloud=\{saveToCloud\}/);
   assert.match(app, /if \(cloudSessionRef\.current\.active && !cloudDetachedRef\.current\) \{\s*if \(!cloudSessionRef\.current\.active\)/);
 });
 

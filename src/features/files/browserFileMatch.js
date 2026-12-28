@@ -1,10 +1,15 @@
 import { stampTabOwners, tabProviderKey } from "../workspace/diagramOwnership.js";
 
+const isCloud = ({ cloudSession, cloudDetached } = {}) => Boolean(cloudSession?.active && cloudSession.diagramId && cloudDetached !== true);
+
+/** Whether a tab is saved somewhere it is kept up to date: the cloud, or a disk file. A download is only a copy. */
+export const hasOwnPlace = (tab) => isCloud(tab?.snapshot || {}) || Boolean(tab?.snapshot?.file?.handle);
+
 /** What a tab was made from, so that saving the same document again finds the file it already has. "" for a draft. */
 export function sourceOfTab(tab) {
-  const { cloudSession, cloudDetached, file } = tab?.snapshot || {};
-  if (cloudSession?.active && cloudSession.diagramId && cloudDetached !== true) return `cloud:${tabProviderKey(stampTabOwners([tab])[0])}:${cloudSession.diagramId}`;
-  if (file?.id) return `disk:${file.id}`;
+  const { cloudSession, file } = tab?.snapshot || {};
+  if (isCloud(tab?.snapshot || {})) return `cloud:${tabProviderKey(stampTabOwners([tab])[0])}:${cloudSession.diagramId}`;
+  if (file?.id && file.handle) return `disk:${file.id}`;
   return tab?.notionLive?.pageId ? `notion:${tab.notionLive.pageId}` : "";
 }
 

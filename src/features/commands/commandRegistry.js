@@ -1,3 +1,4 @@
+import { askWhereToSave } from "../files/saveWhere.js";
 import { getWritingSettings, setGrammarEnabled } from "../writing/writingSettings.js";
 import { TOUR_EVENT, findTours } from "../diagram-tour/tourScene.js";
 import { notesToTidy } from "../../utils/alignElements.js";
@@ -332,13 +333,13 @@ export function createSketchiziCommandRegistry(context) {
     {
       id: "files.save",
       label: "Save",
-      description: "Save the current drawing using the existing file action",
-      keywords: ["save", "write", "file", "persist"],
+      description: "Save in this browser, to the cloud or to this computer",
+      keywords: ["save", "write", "file", "persist", "browser", "cloud"],
       category: "Files",
       shortcut: "Ctrl+S",
       icon: "↓",
       available: () => canEdit,
-      execute: () => fileActionsRef.current.saveCurrentDrawing?.(),
+      execute: askWhereToSave,
     },
     {
       id: "files.save-as",

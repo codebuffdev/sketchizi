@@ -59,6 +59,9 @@ import FrameNavigator from "./features/frames/FrameNavigator.jsx";
 import { useCollaboration } from "./features/collaboration/useCollaboration";
 import { useFileManager } from "./features/files/useFileManager";
 import BrowserFileQuestion from "./features/files/BrowserFileQuestion.jsx";
+import { getFileSystemSupport } from "./fileSystem.js";
+import { resolveRemoteTarget } from "./services/storage/storageTargets.js";
+import SaveWhere from "./features/files/SaveWhere.jsx";
 import FileNameDialogHost from "./features/files/FileNameDialog.jsx";
 import { useIconCatalog } from "./features/icon-library/useIconCatalog";
 import { umlIcons } from "./umlLibrary";
@@ -132,7 +135,7 @@ const KubernetesStudio = lazy(() => import("./features/kubernetes-studio/ui/Kube
 const WritingCheck = lazy(() => import("./features/writing/WritingCheck.jsx"));
 const ExportStudioModal = lazy(() => import("./components/app/ExportStudioModal"));
 import AiAskPanel from "./features/ai/AiAskPanel.jsx";
-import { BROWSER_FILES_ICON, getTabCloudMeta } from "./features/workspace/tabCloudState.js";
+import { BROWSER_FILES_ICON, CLOUD_ICON, getTabCloudMeta } from "./features/workspace/tabCloudState.js";
 import ZenHud from "./components/app/ZenHud.jsx";
 import { applyCanvasSpellcheck, clearLegacySpellcheckPreference } from "./features/canvas/nativeSpellcheck.js";
 import { startPeriodicBackendWarmup, wakeBackendOnPageLoad } from "./features/backend/backendWarmup.js";
@@ -2196,6 +2199,18 @@ function App() {
   // No open tab means no canvas: the welcome chooser owns the screen.
   const canvasMounted = hasMountableCanvas({ tabs: canvasTabs, activeCanvasId });
   const noOpenCanvas = canvasTabsReady && canvasTabs.length === 0;
+  const saveToCloud = () => (cloudSessionRef.current.active && !cloudDetachedRef.current ? saveCloudDiagramNow() : setCloudSaveDialogOpen(true));
+  // The places Ctrl/Cmd+S offers.
+  const savedTab = canvasTabs.find((tab) => tab.id === activeCanvasId);
+  const inCloud = Boolean(cloudSessionRef.current.active && !cloudDetached);
+  const onDisk = Boolean(currentFile?.handle) && !inCloud;
+  const savePlaces = [
+    { id: "browser", label: "This browser", hint: "On this device, no sign-in", icon: BROWSER_FILES_ICON, current: Boolean(savedTab?.browserFileId) && !inCloud && !onDisk, state: savedTab?.browserFileId ? "Saved" : "", run: () => saveInBrowser() },
+    { id: "cloud", label: resolveRemoteTarget().kind === "custom" ? "Postgres" : "Cloud", hint: "Open it on any device", icon: CLOUD_ICON, current: inCloud,
+      state: inCloud ? { saved: "Saved", saving: "Saving…", pending: "Unsaved", loading: "Loading…" }[cloudSaveState.state] || "Not saved" : "",
+      run: () => { if (inCloud && cloudSaveState.state === "conflict") { window.dispatchEvent(new CustomEvent("sketchizi:show-cloud-conflict")); return; } if (inCloud) showToast("Saving to the cloud…", "info"); saveToCloud(); } },
+    { id: "file", label: "This computer", hint: onDisk ? currentFile.name : getFileSystemSupport().save ? "As a file, where you choose" : "Downloads a file", icon: "M4 7a2 2 0 0 1 2-2h4l2 2.5h6a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z", current: onDisk, state: onDisk ? (documentDirty ? "Unsaved" : "Saved") : "", run: () => fileActionsRef.current.saveCurrentDrawing?.() },
+  ];
   const sideListShown = tabStyle.style === "side" && tabStyle.sideOpen && canvasTabs.length > 0 && !isZenMode && !isWelcomeOrDashboardOpen && !startupChooserOpen;
 
   return (
@@ -2267,7 +2282,7 @@ function App() {
         onSaveToFile={() => fileActionsRef.current.saveCurrentDrawing?.()}
         onSaveAs={() => fileActionsRef.current.saveDrawingAs?.()}
         isCloudDocument={Boolean(cloudSessionRef.current.active && !cloudDetached)}
-        onSaveToCloud={() => cloudSessionRef.current.active && !cloudDetachedRef.current ? saveCloudDiagramNow() : setCloudSaveDialogOpen(true)}
+        onSaveToCloud={saveToCloud}
         cloudSaveState={cloudSaveState.state}
         cloudSaveRetryable={Boolean(cloudSaveState.retryable)}
         cloudSaveRetryAt={cloudSaveState.retryAt || 0}
@@ -2919,6 +2934,7 @@ function App() {
       <CloudOptimizeModal prompt={cloudOptimizePrompt} isDarkTheme={isDarkTheme} onShrink={confirmCloudOptimize} onKeepLocal={keepCloudLocalOnly} />
       <FileNameDialogHost isDarkTheme={isDarkTheme} />
       <BrowserFileQuestion isDarkTheme={isDarkTheme} />
+      <SaveWhere isDarkTheme={isDarkTheme} name={savedTab?.name || "this tab"} places={savePlaces} blocked={isTodoTabActive || startupChooserOpen || !savedTab} onBlocked={() => { if (isTodoTabActive) showToast("Your tasks save by themselves"); }} />
       {browserFilesOpen && <Suspense fallback={null}><BrowserFilesDialog isDarkTheme={isDarkTheme} openIds={canvasTabs.map((tab) => tab.browserFileId).filter(Boolean)} onOpen={openBrowserFile} onRename={renameBrowserFile} onDelete={deleteBrowserFile} onClose={closeBrowserFiles} /></Suspense>}
       <Suspense fallback={null}><WritingCheck /></Suspense>
       {cloudSaveDialogOpen && <CloudSaveDialog isDarkTheme={isDarkTheme} initialName={cloudSessionRef.current.active && !cloudDetached ? (cloudSessionRef.current.name || "Cloud diagram") : (currentFile?.name || canvasTabs.find((tab) => tab.id === activeCanvasId)?.name || "Untitled drawing")} onClose={() => setCloudSaveDialogOpen(false)} onSave={saveDrawingToCloud} onOpenByodb={() => setByodbModalOpen(true)} />}
