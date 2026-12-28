@@ -38,6 +38,7 @@
 .app.theme-dark .sk-ai-check { border-color: #3b434e; background: #1d2127; color: #dfe4ea; box-shadow: 0 2px 8px rgb(0 0 0 / .4); }
 .app.theme-dark .sk-ai-check svg { color: #b79cf5; }
 .app.theme-dark .sk-ai-check.is-failed svg { color: #f0b35e; }
+.app.is-zen-mode .sk-ai-check { visibility: hidden !important; } /* zen mode is for writing only */
 @keyframes sk-ai-check { to { opacity: .35; } }
 @media (pointer: coarse) { .sk-ai-check { min-height: 34px; } }
 @media (prefers-reduced-motion: reduce) { .sk-ai-check.is-busy svg { animation: none; } }

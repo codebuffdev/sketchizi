@@ -114,3 +114,8 @@ html:root body .app.tabs-button.canvas-first-header .desktop-app-canvas-tabs-top
   html:root body .app.tabs-button.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-overflow { display: none !important; }
   .app:is(.tabs-side-open, .tabs-side-over) .tabs-side-list { top: calc(var(--wco-y) + var(--wco-h)); }
 }
+
+/* ---------- zen mode in a Notebook: only the open tab, in the middle ---------- */
+html:root body .app.is-zen-mode.is-markdown-active.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar { left: 0 !important; right: calc(100vw - var(--ai-ask-workspace-width, 100vw)) !important; width: fit-content !important; margin-inline: auto !important; }
+html:root body .app.is-zen-mode.is-markdown-active.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-list > :not(.canvas-tab-item.is-active), .canvas-tabs-side-toggle.canvas-tabs-side-toggle) { display: none !important; }
+html:root body .app.is-zen-mode.is-markdown-active.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.canvas-tab-item.canvas-tab-item.is-active { border-radius: 9px !important; box-shadow: none !important; }
