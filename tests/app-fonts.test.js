@@ -62,3 +62,16 @@ test("Zed Mono ships with the app in italics only, with its licence", () => {
   assert.match(read("src/assets/fonts/zed-mono/LICENSE.md"), /SIL Open Font License/);
   assert.match(read("src/main.jsx"), /zed-mono\/zed-mono\.css/);
 });
+
+test("IBM Plex Mono ships with the app for Notebook pages: italic letters for the page, upright ones for emphasis", () => {
+  const css = read("src/assets/fonts/ibm-plex-mono/ibm-plex-mono.css");
+  const faces = [...css.matchAll(/font-family: "([^"]+)"; font-style: (\w+);[^}]*?url\("\.\/([^"]+)"\)/g)];
+  assert.equal(faces.length, 40);
+  for (const [, family, , file] of faces) {
+    assert.match(file, family === "IBM Plex Mono" ? /-italic\.woff2$/ : /-normal\.woff2$/);
+    assert.ok(existsSync(new URL(`../src/assets/fonts/ibm-plex-mono/${file}`, import.meta.url)), file);
+  }
+  assert.match(read("src/assets/fonts/ibm-plex-mono/LICENSE.txt"), /SIL Open Font License/);
+  assert.match(read("src/main.jsx"), /ibm-plex-mono\/ibm-plex-mono\.css/);
+  assert.match(read("src/features/markdown/markdown-tab.css"), /--mdt-page: "IBM Plex Mono",/);
+});

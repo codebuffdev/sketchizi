@@ -134,7 +134,7 @@
 .pgw-now { color: var(--pg-accent); font-weight: 600; }
 
 /* The top of a Markdown page, sized to its card */
-.pgw-page { align-self: start; justify-self: stretch; display: flex; flex-direction: column; gap: .28em; min-width: 0; max-height: 100%; padding: 1.6em 1.9em 0; overflow: hidden; color: var(--pg-ink); font: 4.4cqw/1.4 "Kalam", cursive; text-align: left; }
+.pgw-page { align-self: start; justify-self: stretch; display: flex; flex-direction: column; gap: .28em; min-width: 0; max-height: 100%; padding: 1.6em 1.9em 0; overflow: hidden; color: var(--pg-ink); font: 4cqw/1.45 "IBM Plex Mono", "JetBrains Mono", ui-monospace, monospace; text-align: left; }
 .pgw-page p, .pgw-page code { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pgw-page-h { font-weight: 700; line-height: 1.3; }
 .pgw-page-h1 { font-size: 1.5em; } .pgw-page-h2 { font-size: 1.2em; } .pgw-page-h3 { font-size: 1.08em; }
