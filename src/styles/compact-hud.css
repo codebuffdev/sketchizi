@@ -628,12 +628,11 @@ html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-co
   }
   .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail .auth-control-root .auth-inline-error,
   .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail.is-rail-collapsed .auth-control-root .auth-header-button.is-icon-only { display: none; }
-  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail:not(.is-rail-collapsed) .auth-control-root:has(> .auth-header-button.is-icon-only) {
-    flex: 0 0 auto !important;
-    flex-direction: column;
-    height: auto !important;
-    max-height: none !important;
-  }
+  /* Retry goes below the button that opened the rail, so that button stays under the mouse. */
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail:not(.is-rail-collapsed) .auth-control-root:has(> .auth-header-button.is-icon-only) { display: contents !important; }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail:not(.is-rail-collapsed):has(> .auth-control-root > .auth-header-button.is-icon-only) .auth-header-sign-in-icon { order: -3; margin: 1px 0; }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail:not(.is-rail-collapsed):has(> .auth-control-root > .auth-header-button.is-icon-only) > .desktop-app-header-reveal-handle { order: -2; }
+  .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail:not(.is-rail-collapsed) .auth-control-root .auth-header-button.is-icon-only { order: -1; }
   .app.canvas-first-header.sk-compact-hud .desktop-app-header-right-rail:not(.is-rail-collapsed) .auth-control-root .auth-header-button.is-icon-only {
     flex: 0 0 var(--ch-rail-btn);
     width: var(--ch-rail-btn);

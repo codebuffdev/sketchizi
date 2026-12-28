@@ -113,3 +113,20 @@ test("diagram embeds stay in the editor when Notion's version of the page is sho
   assert.equal(after.exact, true);
   assert.deepEqual(textAfterSync({ sentText: "a", editorText: "a", resultText: "b" }), { text: "b", exact: true });
 });
+
+test("a change made in Notion keeps the empty lines of the page here", async () => {
+  const { textAfterSync, keepEmptyLines } = await import("../src/features/notion/notionLive.js");
+  const mine = "# Notes\n\n\n\nFirst.\n\n\nSecond.\n\nThird.\n\n\n\n";
+  const sync = (resultText, editorText = mine) => textAfterSync({ sentText: mine, editorText, resultText }).text;
+  assert.equal(sync("# Notes\n\nFirst.\n\nSecond.\n\nThird.\n\nAdded in Notion."), "# Notes\n\n\n\nFirst.\n\n\nSecond.\n\nThird.\n\nAdded in Notion.\n\n\n\n");
+  assert.equal(sync("# Notes\n\nFirst.\n\nReworded in Notion.\n\nThird."), "# Notes\n\n\n\nFirst.\n\n\nReworded in Notion.\n\nThird.\n\n\n\n");
+  assert.equal(sync("# Notes\n\nSecond.\n\nThird."), "# Notes\n\n\nSecond.\n\nThird.\n\n\n\n");
+  // Typed while the sync was running, empty lines included.
+  assert.equal(sync("# Notes\n\nFirst.\n\nSecond.\n\nThird.\n\nNew.", mine.replace("Third.", "\n\nThird, longer.")), "# Notes\n\n\n\nFirst.\n\n\nSecond.\n\n\n\nThird, longer.\n\nNew.\n\n\n\n");
+  // The same again changes nothing: empty lines never grow from sync to sync, Notion's own empty paragraphs included.
+  const spaced = "A\n\n\u200B\n\n\nB";
+  assert.equal(keepEmptyLines(spaced, "A\n\n\u200B\n\nB"), spaced);
+  assert.equal(keepEmptyLines(mine, keepEmptyLines(mine, "# Notes\n\nFirst.\n\nSecond.\n\nThird.")), mine);
+  // Empty lines inside code are content: Notion's version wins.
+  assert.equal(keepEmptyLines("```\na\n\n\n\nb\n```\n\n\nEnd", "```\na\n\nb\n```\n\nEnd"), "```\na\n\nb\n```\n\n\nEnd");
+});

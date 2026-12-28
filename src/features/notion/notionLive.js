@@ -139,12 +139,71 @@ export function stripLocalOnly(text) {
   return kept.length === all.length ? text : kept.join("\n\n");
 }
 
+/* ------------------------------------------------------------------ empty lines, which Notion does not store */
+
+const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+
+/** The text as chunks, each with the newlines in front of it and whether those are inside a code block. */
+function spacedChunks(text) {
+  const source = String(text ?? "").replace(/\r\n?/g, "\n");
+  const body = source.replace(/\s+$/, "");
+  const list = [];
+  let fence = "";
+  let gap = 0;
+  for (const part of body.split(/(\n{2,}|^\n+)/)) {
+    if (/^\n*$/.test(part)) { gap += part.length; continue; }
+    list.push({ text: part, gap, code: Boolean(fence) });
+    gap = 0;
+    for (const line of part.split("\n")) {
+      const mark = line.match(FENCE)?.[1];
+      if (!mark) continue;
+      if (!fence) fence = mark;
+      else if (mark[0] === fence[0] && mark.length >= fence.length && !line.trim().slice(mark.length)) fence = "";
+    }
+  }
+  return { list, tail: source.slice(body.length) };
+}
+
+/**
+ * Notion's page comes back with one blank line between blocks. This puts back the empty lines the editor has
+ * around the blocks that are still there. Code blocks keep the lines Notion returned.
+ */
+export function keepEmptyLines(editorText, resultText) {
+  const editor = spacedChunks(editorText);
+  const result = spacedChunks(resultText);
+  const a = editor.list;
+  const b = result.list;
+  if (!b.length || a.length * b.length > 4_000_000) return resultText;
+  if (!editor.tail.includes("\n\n") && a.every((chunk, i) => chunk.gap <= (i ? 2 : 0))) return resultText;
+  const from = new Array(b.length).fill(-1); // which editor chunk each result chunk is
+  let i = 0;
+  let j = 0;
+  const pair = (count) => { for (let k = 0; k < count; k += 1) from[j + k] = i + k; };
+  for (const hunk of diffChunks(a.map((chunk) => chunk.text), b.map((chunk) => chunk.text))) {
+    pair(hunk.from - i);
+    j += hunk.from - i + hunk.insert.length;
+    i = hunk.to;
+  }
+  pair(a.length - i);
+  const kept = new Set(from);
+  return b.map((chunk, k) => {
+    let gap = chunk.gap;
+    if (!chunk.code) {
+      const own = from[k];
+      const before = k ? from[k - 1] : -1;
+      if (own >= 0) { if ((own === 0) === (k === 0)) gap = Math.max(gap, a[own].gap); } // the empty lines above it
+      else if (before >= 0 && before + 1 < a.length && !kept.has(before + 1)) gap = Math.max(gap, a[before + 1].gap); // the block below was reworded
+    }
+    return "\n".repeat(gap) + chunk.text;
+  }).join("") + (editor.tail.length > result.tail.length ? editor.tail : result.tail);
+}
+
 /** Text to show after a sync: Notion's page, with typing done meanwhile and local-only content put back. */
 export function textAfterSync({ sentText, editorText, resultText }) {
   const sentInNotion = stripLocalOnly(sentText);
-  if (editorText === sentText && sentInNotion === sentText) return { text: resultText, exact: true };
+  if (editorText === sentText && sentInNotion === sentText) return { text: keepEmptyLines(editorText, resultText), exact: true };
   const merged = rebaseText(sentInNotion, editorText, resultText);
-  return merged === null ? { text: null, exact: false } : { text: merged, exact: editorText === sentText };
+  return merged === null ? { text: null, exact: false } : { text: keepEmptyLines(editorText, merged), exact: editorText === sentText };
 }
 
 /* ------------------------------------------------------------------ status text */
