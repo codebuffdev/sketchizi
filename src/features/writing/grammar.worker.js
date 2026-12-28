@@ -3,14 +3,18 @@ import { Dialect, LocalLinter } from "harper.js";
 import { binary } from "harper.js/binary";
 import { extraIssues } from "./extraRules.js";
 import { RULES_OFF, withExtra } from "./grammarRules.js";
+import { SPELLING, misspelled } from "./spelling.js";
 
 let linter = null;
+let queue = Promise.resolve(); // one request at a time: grammar and spelling take turns on the same checker
 
 async function start(dialect) {
   const next = new LocalLinter({ binary, dialect: Dialect[dialect] });
   await next.setup();
-  await next.setLintConfig({ ...(await next.getDefaultLintConfig()), ...Object.fromEntries(RULES_OFF.map((rule) => [rule, false])) });
-  return next;
+  const rules = await next.getDefaultLintConfig();
+  const grammar = { ...rules, ...Object.fromEntries(RULES_OFF.map((rule) => [rule, false])) };
+  const spelling = { ...Object.fromEntries(Object.keys(rules).map((rule) => [rule, false])), [SPELLING]: true };
+  return { linter: next, grammar, spelling };
 }
 
 const FIX = ["replace", "remove", "insert"];
@@ -22,15 +26,23 @@ function plain(lint) {
   return result;
 }
 
-self.onmessage = async ({ data }) => {
+async function answer(data) {
   try {
     linter ||= start(data.dialect);
-    const ready = await linter;
+    const { linter: ready, grammar, spelling } = await linter;
+    const look = async (text, language) => (await ready.lint(text, { language })).map(plain);
     const results = [];
-    for (const line of data.lines) results.push(withExtra((await ready.lint(line, { language: data.language })).map(plain), extraIssues(line)));
+    await ready.setLintConfig(grammar);
+    for (const line of data.lines) results.push(withExtra(await look(line, data.language), extraIssues(line)));
+    if (data.spelling) {
+      await ready.setLintConfig(spelling);
+      for (const [index, line] of data.lines.entries()) results[index].push(...await misspelled(line, data.language === "markdown", (text) => look(text, "plaintext")));
+    }
     self.postMessage({ id: data.id, results });
   } catch (error) {
     linter = null;
     self.postMessage({ id: data.id, error: String(error?.message || error) });
   }
-};
+}
+
+self.onmessage = ({ data }) => { queue = queue.then(() => answer(data)); };

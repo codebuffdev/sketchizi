@@ -1,12 +1,14 @@
 // Watches the places where text is written and underlines grammar mistakes in them. The underline is painted with the
 // CSS Custom Highlight API: the document itself, and so what is saved, is never touched.
 import { checkLines, stopGrammarEngine } from "./grammarEngine.js";
-import { issueKey, linesToCheck, usefulIssues } from "./grammarRules.js";
+import { issueKey, issuesOf, linesToCheck } from "./grammarRules.js";
 import { caretOf, createMirror, readEditable } from "./fieldText.js";
 import { carryOver, piecesFor } from "./aiFindings.js";
-import { getWritingSettings, subscribeWritingSettings } from "./writingSettings.js";
+import { SPELLING } from "./spelling.js";
+import { getWritingSettings, isWritingCheckSupported, subscribeWritingSettings } from "./writingSettings.js";
 
-const HIGHLIGHT = "sk-grammar";
+export { isWritingCheckSupported };
+const HIGHLIGHT = "sk-grammar", SPELLING_HIGHLIGHT = "sk-spelling";
 const PAUSE_MS = 500;
 const MIN_WORDS = 3; // the checker is only fetched once there is a sentence to check
 
@@ -16,8 +18,7 @@ const FIELDS = [
   ".sk-md-live:not(.sk-md-live--code)", ".mdt-root [contenteditable='true']", ".mdt-source",
 ].join(",");
 const MARKDOWN = ".sk-md-live, .mdt-source";
-
-export const isWritingCheckSupported = () => typeof window !== "undefined" && Boolean(window.CSS?.highlights) && typeof window.Highlight !== "undefined" && typeof Worker !== "undefined";
+const SPELLED = ".mdt-root *"; // the browser's own spelling check is off here (see useOwnSpelling)
 
 const MAX_REMEMBERED = 400;
 const wordsIn = (text) => text.trim().split(/\s+/).filter(Boolean).length;
@@ -30,9 +31,11 @@ export function createWritingChecker({ onHide, onField }) {
   let last = null; // of a long text: { target, caret, size, to }, how far the AI has read
 
   const paint = () => {
-    const ranges = [];
-    fields.forEach(({ issues }) => issues.forEach((issue) => ranges.push(issue.range)));
-    if (ranges.length) CSS.highlights.set(HIGHLIGHT, new Highlight(...ranges)); else CSS.highlights.delete(HIGHLIGHT);
+    const all = [...fields.values()].flatMap(({ issues }) => issues);
+    for (const [name, spelling] of [[HIGHLIGHT, false], [SPELLING_HIGHLIGHT, true]]) {
+      const ranges = all.filter((issue) => issue.spelling === spelling).map((issue) => issue.range);
+      if (ranges.length) CSS.highlights.set(name, new Highlight(...ranges)); else CSS.highlights.delete(name);
+    }
   };
   const drop = (field) => { fields.get(field)?.mirror?.remove(); fields.delete(field); };
   const watcher = new MutationObserver((changes) => {
@@ -88,8 +91,8 @@ export function createWritingChecker({ onHide, onField }) {
   function drawerFor(field, now) {
     const caret = document.activeElement === field ? caretOf(field) : -1;
     const { ignored } = getWritingSettings();
-    return (ai) => ({ start, end, message, fixes }) => {
-      const issue = { field, ai, start, end, words: now.text.slice(start, end), message, fixes: fixes.slice(0, 3), range: now.rangeOf(start, end) };
+    return (ai) => ({ start, end, kind, message, fixes }) => {
+      const issue = { field, ai, spelling: kind === SPELLING, start, end, words: now.text.slice(start, end), message, fixes: fixes.slice(0, 3), range: now.rangeOf(start, end) };
       const typing = !ai && end === caret && end === now.text.trimEnd().length; // the word is not finished yet
       return issue.range && !typing && !ignored.has(issueKey(issue)) ? [issue] : [];
     };
@@ -108,13 +111,13 @@ export function createWritingChecker({ onHide, onField }) {
     const entry = entryOf(field);
     const source = field.matches(MARKDOWN);
     const lines = linesToCheck((entry.mirror?.read() || readEditable(field)).text, source);
-    const found = await checkLines(lines.map((line) => line.text), source ? "markdown" : "plaintext");
+    const found = await checkLines(lines.map((line) => line.text), source ? "markdown" : "plaintext", field.matches(SPELLED));
     if (current !== run || !field.isConnected) return;
     // Read again: the page may have drawn the same text anew while the checker was busy.
     const now = entry.mirror?.read() || readEditable(field);
     const drawn = drawerFor(field, now);
     const ai = aiFindings(entry, now.text).flatMap(drawn(true));
-    const quick = lines.flatMap((line, index) => (now.text.startsWith(line.text, line.start) ? usefulIssues(line.text, found[index], line.previous) : [])
+    const quick = lines.flatMap((line, index) => (now.text.startsWith(line.text, line.start) ? issuesOf(line.text, found[index], line.previous) : [])
       .flatMap((lint) => drawn(false)({ ...lint, start: line.start + lint.start, end: line.start + lint.end })));
     // The AI saw the whole sentence, so where both found something its advice is shown.
     entry.issues = inOrder([...ai, ...apart(quick, ai)]);

@@ -75,6 +75,7 @@ export default function WritingCheck() {
       }
       if (!open?.keyboard || ["Control", "Meta", "Shift", "Alt", "Escape"].includes(event.key)) return;
       const count = open.issue.fixes.length;
+      if (!count) { close(); return; }
       if (event.key === "ArrowDown" || event.key === "ArrowUp") setCard({ ...open, active: (open.active + (event.key === "ArrowDown" ? 1 : count - 1)) % count });
       else if (event.key === "Enter") fixIt(open.issue, open.issue.fixes[open.active]);
       else { close(); return; }
@@ -122,7 +123,7 @@ export default function WritingCheck() {
   const keepCaret = (event) => event.preventDefault();
   return (<>
     {aiButton}
-    <div ref={cardRef} className="sk-writing-card" role="dialog" aria-label="Grammar suggestion" style={place || { left: 0, top: 0, visibility: "hidden" }} onMouseDown={keepCaret} onPointerDown={keepCaret}>
+    <div ref={cardRef} className="sk-writing-card" role="dialog" aria-label={issue.spelling ? "Spelling suggestion" : "Grammar suggestion"} style={place || { left: 0, top: 0, visibility: "hidden" }} onMouseDown={keepCaret} onPointerDown={keepCaret}>
       <p role="status">{explain(issue.message)}</p>
       <div className="sk-writing-fixes">
         {issue.fixes.map((fix, index) => (

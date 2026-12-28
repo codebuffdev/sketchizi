@@ -1,6 +1,7 @@
 // What of the grammar checker's findings is worth showing. Pure, no DOM.
+import { SPELLING, isCodeName, isKnownWord } from "./spelling.js";
 
-/** Off: the browser already underlines spelling, and the rest is taste (Oxford comma, "…") or noise on a board ("TODO", long notes). */
+/** Off: spelling is looked up on its own (spelling.js) or left to the browser, and the rest is taste (Oxford comma, "…") or noise on a board ("TODO", long notes). */
 export const RULES_OFF = ["SpellCheck", "LongSentences", "ToDoHyphen", "OxfordComma", "NoOxfordComma", "UseEllipsisCharacter", "EllipsisLength", "Dashes", "UseTitleCase"];
 
 const DIALECTS = { IN: "Indian", GB: "British", IE: "British", NZ: "British", ZA: "British", AU: "Australian", CA: "Canadian" };
@@ -14,6 +15,17 @@ function insideTechnicalWord(text, start, end) {
   return (TECHNICAL.test(before) && /\S/.test(before)) || (TECHNICAL.test(after) && /[^\s"')\]]/.test(next));
 }
 
+/** The findings when they are all in one word: that whole word. */
+const wordAround = (line, start, end) => (/^\w+$/.test(line.slice(start, end)) ? /\w*$/.exec(line.slice(0, start))[0] + /^\w*/.exec(line.slice(start))[0] : "");
+
+/** Grammar and spelling of one line together. A misspelled word is not also asked to start with a capital. */
+export function issuesOf(line, lints, previous = "") {
+  const spelling = lints.filter((lint) => lint.kind === SPELLING);
+  const meets = (one, others) => others.some((other) => one.start < other.end && one.end > other.start);
+  const grammar = usefulIssues(line, lints.filter((lint) => lint.kind !== SPELLING), previous).filter((lint) => lint.kind !== "Capitalization" || !meets(lint, spelling));
+  return [...grammar, ...spelling.filter((lint) => !meets(lint, grammar))].sort((one, other) => one.start - other.start);
+}
+
 /**
  * The findings to show for one line. `lints` are `{ start, end, kind, message, fixes }`, `previous` is the line before it.
  * A label such as "login flow" is not a sentence, and a sentence may run on from the line above: no capital asked for.
@@ -25,6 +37,8 @@ export function usefulIssues(line, lints, previous = "") {
   return lints.filter((lint) => {
     const word = line.slice(lint.start, lint.end);
     if (!word || !lint.fixes.length || lint.kind === "Spelling" || lint.kind === "Readability") return false;
+    if (isCodeName(wordAround(line, lint.start, lint.end))) return false; // "createElement" is not "CreateElement"
+    if (/canonical spelling/i.test(lint.message) && isKnownWord(word)) return false; // "js", "html": how people write them
     if (/title case/i.test(lint.message)) return false; // "jana" -> "Jana": names, a matter for the spelling check
     if (/start with a capital/i.test(lint.message) && (!sentence || (runsOn && !line.slice(0, lint.start).trim()))) return false;
     if (/^\s+$/.test(word) && (!line.slice(0, lint.start).trim() || word.length > 3)) return false; // text lined up with spaces

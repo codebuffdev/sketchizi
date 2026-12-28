@@ -1,7 +1,9 @@
+import { useSyncExternalStore } from "react";
+
 // Whether grammar is checked, what the user chose to ignore, and how the checker is doing. Kept on this device.
 const ENABLED_KEY = "sketchizi:grammar-check";
 const IGNORED_KEY = "sketchizi:grammar-ignored";
-const MAX_IGNORED = 500;
+const MAX_IGNORED = 2000;
 
 const read = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 const write = (key, value) => { try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch { /* storage can be blocked */ } };
@@ -23,6 +25,11 @@ const set = (patch) => { state = { ...state, ...patch }; listeners.forEach((list
 
 export const getWritingSettings = () => state;
 export const subscribeWritingSettings = (listener) => { listeners.add(listener); return () => listeners.delete(listener); };
+
+export const isWritingCheckSupported = () => typeof window !== "undefined" && Boolean(window.CSS?.highlights) && typeof window.Highlight !== "undefined" && typeof Worker !== "undefined";
+/** A Notebook's spelling is checked here, because the browser underlines every name from code. Without the checker the browser does it. */
+const ownSpelling = () => state.enabled && state.status !== "failed" && isWritingCheckSupported();
+export const useOwnSpelling = () => useSyncExternalStore(subscribeWritingSettings, ownSpelling, () => false);
 
 /** Turning it off also forgets what was ignored. */
 export function setGrammarEnabled(enabled) {

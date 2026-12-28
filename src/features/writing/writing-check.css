@@ -1,5 +1,6 @@
-/* Grammar: a blue wavy line, next to the browser's own red one for spelling. */
+/* Grammar: a blue wavy line. Spelling: a red one, as the browser draws it where it does the checking. */
 ::highlight(sk-grammar) { text-decoration: underline wavy #2f7de1; }
+::highlight(sk-spelling) { text-decoration: underline wavy #e5484d; }
 
 .sk-writing-mirror {
   position: absolute; box-sizing: border-box; margin: 0; border: 0; overflow: hidden; background: transparent; color: transparent;

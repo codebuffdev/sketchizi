@@ -46,4 +46,4 @@ export function fenceCode(text, lang = "") {
 
 const escapeHtml = (value) => String(value).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 /** HTML for one line of pasted code as inline code (what `execCommand("insertHTML")` receives). */
-export const inlineCodeHtml = (text) => `<code>${escapeHtml(String(text).trim())}</code>`;
+export const inlineCodeHtml = (text) => `<code spellcheck="false">${escapeHtml(String(text).trim())}</code>`;

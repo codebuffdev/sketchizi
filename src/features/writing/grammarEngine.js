@@ -26,7 +26,7 @@ function failed(message) {
   setGrammarStatus("failed");
 }
 
-function ask(lines, language) {
+function ask(lines, language, spelling) {
   if (!worker) {
     if (Date.now() < retryAt) return Promise.reject(new Error("unavailable"));
     setGrammarStatus("loading");
@@ -45,16 +45,16 @@ function ask(lines, language) {
   return new Promise((resolve, reject) => {
     const id = ++nextId;
     waiting.set(id, { resolve, reject });
-    worker.postMessage({ id, lines, language, dialect: dialectFor(navigator.language) });
+    worker.postMessage({ id, lines, language, spelling, dialect: dialectFor(navigator.language) });
   });
 }
 
-/** The raw findings for each line, in order. */
-export async function checkLines(lines, language) {
-  const key = (line) => `${language}\n${line}`;
+/** The raw findings for each line, in order; with `spelling`, misspelled words too. */
+export async function checkLines(lines, language, spelling = false) {
+  const key = (line) => `${language}${spelling ? "+" : ""}\n${line}`;
   const missing = [...new Set(lines.filter((line) => !cache.has(key(line))))];
   if (missing.length) {
-    const results = await ask(missing, language);
+    const results = await ask(missing, language, spelling);
     missing.forEach((line, index) => cache.set(key(line), results[index]));
   }
   const found = lines.map((line) => cache.get(key(line)) || []);

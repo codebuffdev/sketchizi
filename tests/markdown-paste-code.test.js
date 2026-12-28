@@ -29,5 +29,5 @@ test("pasted code becomes a code block, which carries no font run", () => {
 });
 
 test("single-line code is inserted as escaped inline code", () => {
-  assert.equal(inlineCodeHtml("a < b && c"), "<code>a &lt; b &amp;&amp; c</code>");
+  assert.equal(inlineCodeHtml("a < b && c"), "<code spellcheck=\"false\">a &lt; b &amp;&amp; c</code>");
 });

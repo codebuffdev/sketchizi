@@ -15,7 +15,7 @@ function nodesToHtml(nodes) {
     switch (n.t) {
       case "text": return esc(n.text).replace(/\n/g, "<br>");
       case "br": return "<br>";
-      case "code": return `<code>${esc(n.text)}</code>`;
+      case "code": return `<code spellcheck="false">${esc(n.text)}</code>`;
       case "strong": return `<strong>${nodesToHtml(n.children)}</strong>`;
       case "em": return `<em>${nodesToHtml(n.children)}</em>`;
       case "del": return `<del>${nodesToHtml(n.children)}</del>`;
@@ -244,6 +244,7 @@ export function tryInlineShortcut(el) {
     range.deleteContents();
     const made = document.createElement(rule.tag);
     made.textContent = m[2];
+    if (rule.tag === "code") made.spellcheck = false;
     if (rule.tag === "a") made.setAttribute("href", sanitizeUrl(m[3]));
     range.insertNode(made);
     // The caret lands after the element in a zero-width text node so typing continues OUTSIDE the formatting.

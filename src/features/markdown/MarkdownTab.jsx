@@ -47,6 +47,7 @@ import { flashElement, getLinkHost, registerMarkdownEditor, scrollWithin, takePe
 import DrawingBlock, { isDrawingCode } from "../page-drawing/DrawingBlock.jsx";
 import { drawingsAsImages, freeSpot, spotAddress } from "../page-drawing/drawingSpots.js";
 import { inertAttr } from "../../utils/inertAttribute.js";
+import { useOwnSpelling } from "../writing/writingSettings.js";
 import "./markdown-tab.css";
 
 const SAVE_DEBOUNCE_MS = 400;
@@ -287,7 +288,7 @@ function Editable({ md, tag = "div", className, placeholder, regKey, registry, o
   };
 
   return createElement(tag, {
-    ref: setRef, className, contentEditable: true, suppressContentEditableWarning: true, spellCheck: true, role: "textbox", "aria-multiline": true,
+    ref: setRef, className, contentEditable: true, suppressContentEditableWarning: true, role: "textbox", "aria-multiline": true,
     "data-placeholder": placeholder, onInput: handleInput, onFocus, onClick: handleClick,
     onKeyDown: (event) => onKey?.(event, elRef.current), onPaste: handlePaste,
   });
@@ -750,6 +751,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   // The last text / background colour picked from a colour menu; Ctrl+Shift+H re-applies it to the current selection.
   const lastColorRef = useRef(undefined);
   if (lastColorRef.current === undefined) lastColorRef.current = loadLastColor();
+  const ownSpelling = useOwnSpelling();
   const [typingFont, setTypingFont] = useState(null); // the font new text is typed in (per tab); null = the page default
   const [floatFont, setFloatFont] = useState(false);
   const [allSelected, setAllSelected] = useState(false);
@@ -2164,7 +2166,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const keepSelection = (e) => e.preventDefault();
 
   return (
-    <div ref={mdtRootRef} inert={inertAttr(behind)} className={`mdt-root ${isDarkTheme ? "is-dark" : "is-light"}${showMinimap && mode === "edit" ? " has-minimap" : ""}${behind ? " is-behind" : ""}`} data-typing-font={typingFont || undefined} style={fontSize === MD_FONT_DEFAULT ? undefined : { "--mdt-fs": `${fontSize}px` }} data-testid="markdown-tab" aria-label="Markdown page">
+    <div ref={mdtRootRef} spellCheck={!ownSpelling} inert={inertAttr(behind)} className={`mdt-root ${isDarkTheme ? "is-dark" : "is-light"}${showMinimap && mode === "edit" ? " has-minimap" : ""}${behind ? " is-behind" : ""}`} data-typing-font={typingFont || undefined} style={fontSize === MD_FONT_DEFAULT ? undefined : { "--mdt-fs": `${fontSize}px` }} data-testid="markdown-tab" aria-label="Markdown page">
       {topBanner}
       <div className="mdt-body">
         {showOutline && (
@@ -2271,7 +2273,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
         ) : (
           <div className="mdt-pane mdt-source-pane">
             <textarea
-              className="mdt-source" value={sourceText} spellCheck aria-label="Markdown source" placeholder="Write Markdown here…"
+              className="mdt-source" value={sourceText} aria-label="Markdown source" placeholder="Write Markdown here…"
               onChange={(e) => { setSourceText(e.target.value); queueSave(expandDataImages(e.target.value, imgStore)); }} onKeyDown={onSourceKeyDown}
             />
           </div>
