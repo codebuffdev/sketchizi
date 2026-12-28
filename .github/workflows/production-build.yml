@@ -183,3 +183,43 @@ jobs:
         run: |
           echo "::error::Automated regression suite failed; see the test step above."
           exit 1
+  browser:
+    name: Browser tests (${{ matrix.part }} of 2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Install the browser-test tooling
+        run: |
+          npm install --prefix e2e --no-audit --no-fund --no-package-lock
+          npx --prefix e2e playwright install --with-deps chromium
+
+      - name: Build
+        run: npm run build
+
+      - name: Run the browser tests
+        run: npx --prefix e2e playwright test -c e2e/playwright.ci.config.js --shard=${{ matrix.part }}/2
+
+      - name: Upload traces of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-tests-${{ matrix.part }}
+          path: e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 7
