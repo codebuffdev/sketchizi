@@ -11,7 +11,7 @@ const INSERT_ICONS = {
 const keepSelection = (event) => event.preventDefault(); // a press on the dock never takes the caret out of the text
 
 /**
- * The Notebook's tools: a small upright dock at the left, where a canvas has its own. What is needed while writing is on it, the rest is behind
+ * The Notebook's tools: a small upright dock in the middle of the left edge. What is needed while writing is on it, the rest is behind
  * "…"; bold, links, font and colour of selected words are on the bar that opens over them (MarkdownTab).
  */
 export default function NotebookDock({

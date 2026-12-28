@@ -112,7 +112,7 @@ test("selected words can become a heading, and Escape only closes the list", asy
 test("the dock stands at the left and covers neither the outline nor the page, and every menu fits a low window", async ({ page }) => {
   await open(page, Array.from({ length: 30 }, (_, i) => `## Heading ${i}\n\nwords ${i}`).join("\n\n"));
   await press(page, "Done");
-  const right = async () => { const box = await dock(page).boundingBox(); expect(box.x).toBeLessThan(20); expect(box.height).toBeGreaterThan(box.width * 5); return box.x + box.width; };
+  const right = async () => { const box = await dock(page).boundingBox(); expect(box.x).toBeLessThan(20); expect(box.height).toBeGreaterThan(box.width * 5); expect(Math.abs(box.y + box.height / 2 - (page.viewportSize().height + 50) / 2)).toBeLessThan(3); return box.x + box.width; };
   await page.locator(".mdt-outline").evaluate((el) => { el.scrollTop = el.scrollHeight; });
   expect((await page.locator(".mdt-outline").boundingBox()).x).toBeGreaterThanOrEqual(await right());
   await press(page, "More");
