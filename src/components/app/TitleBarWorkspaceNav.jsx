@@ -3,6 +3,7 @@ import { closeOnEscape } from "../../features/hud/popoverEscape.js";
 import WorkspaceModeIcon from "../../features/workspace/WorkspaceModeIcon.jsx";
 import { neighborTabId } from "../../features/workspace/tabNeighbor.js";
 import { getTabDisplayName, getTabLabel } from "../../features/workspace/tabLabel.js";
+import { setSideOpen, useTabStyle } from "../../features/workspace/tabStyle.js";
 import { describeClosedAt } from "../../features/workspace/closedTabs.js";
 
 /**
@@ -59,6 +60,8 @@ export default function TitleBarWorkspaceNav({
   disabled = false,
 }) {
   const [open, setOpen] = useState(false);
+  const { style, sideOpen } = useTabStyle();
+  const side = style === "side"; // the button shows and hides the side list instead of a menu
   const rootRef = useRef(null);
 
   useEffect(() => {
@@ -85,16 +88,16 @@ export default function TitleBarWorkspaceNav({
         <button
           type="button"
           className={`tbn-open-pill${open ? " is-open" : ""}`}
-          aria-haspopup="menu"
-          aria-expanded={open}
-          title="Show open tabs"
+          aria-haspopup={side ? undefined : "menu"}
+          aria-expanded={side ? sideOpen : open}
+          title={side && sideOpen ? "Hide the tab list" : "Show open tabs"}
           aria-label={`Active tabs: ${tabs.length} open`}
-          onClick={() => setOpen((value) => !value)}
+          onClick={() => { if (side) setSideOpen(!sideOpen); else setOpen((value) => !value); }}
           disabled={disabled}
         >
           <TabsGlyph /><span className="tbn-open-word">Tabs</span><span className="tbn-open-count">{tabs.length}</span><Caret />
         </button>
-        {open && (
+        {open && !side && (
           <div className="tbn-open-menu" role="menu" aria-label="Open tabs">
             <div className="tbn-open-heading">Open tabs <span>{tabs.length}</span></div>
             <div className="tbn-open-list">

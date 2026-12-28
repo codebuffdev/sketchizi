@@ -1,3 +1,5 @@
+import TabsSideList, { SidePanelGlyph } from "./TabsSideList.jsx";
+import { setSideOpen, useTabStyle } from "../../features/workspace/tabStyle.js";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { startPresenting, useCanPresent } from "../../features/frames/presentEvent.js";
 import { useExclusiveTabPanel } from "./tabPanelExclusive.js";
@@ -222,6 +224,9 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
   const pinPulseTimerRef = useRef(null);
   const tabMenuRef = useRef(null);
   const rootRef = useRef(null);
+  const sideRef = useRef(null);
+  const tabRoots = useMemo(() => ({ contains: (node) => Boolean(rootRef.current?.contains(node) || sideRef.current?.contains(node)) }), []); // the bar and the side list
+  const { style, sideOpen, narrow } = useTabStyle();
   const createMenuRef = useRef(null);
   const moveInCreateMenu = (event) => {
     const items = Array.from(createMenuRef.current?.querySelectorAll("[role='menuitem']") || []);
@@ -244,7 +249,8 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
   const visibleLimit = useVisibleTabLimit(aiPanelOpen);
   const [collapsedPref, setCollapsed] = useCollapsedPreference();
   // Nothing to collapse into with a single tab, so the bar stays expanded (the preference is kept for later).
-  const collapsed = collapsedPref && tabs.length > 1;
+  // With the button or the side list only the open tab is in the bar: the rest are in the list.
+  const collapsed = style !== "bar" || (collapsedPref && tabs.length > 1);
   const isPinnedTab = (tab) => Boolean(tab?.pinned && !tab.isTodoTab);
   const pinnedCount = tabs.filter(isPinnedTab).length;
   const atPinLimit = pinnedCount >= MAX_PINNED_TABS;
@@ -263,6 +269,8 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
   const visibleIds = new Set(visibleTabs.map((tab) => tab.id));
   const hiddenTabs = tabs.filter((tab) => !visibleIds.has(tab.id));
   const hiddenCount = hiddenTabs.length;
+  const listsAll = style === "button";
+  const listedTabs = listsAll ? tabs : hiddenTabs;
   // ‹ › in the title bar: step to the previous / next tab in the full order. The visible window follows the active tab,
   // so stepping past the last visible tab brings a hidden one into view.
   const prevTabId = neighborTabId(tabs, activeId, -1);
@@ -320,7 +328,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
     function onMove(event) {
       if (!press || event.pointerId !== press.pointerId) return;
       if (!press.move(event.clientX, event.clientY)) return;
-      const overId = tabIdAtPoint(document, event.clientX, event.clientY, rootRef.current);
+      const overId = tabIdAtPoint(document, event.clientX, event.clientY, tabRoots);
       const sourceId = press.id;
       setDragState((current) => (current && current.id === sourceId && current.overId === overId ? current : { id: sourceId, overId }));
     }
@@ -331,7 +339,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
       detach();
       setDragState(null);
       if (finished.release() === "drag") {
-        const overId = tabIdAtPoint(document, event.clientX, event.clientY, rootRef.current);
+        const overId = tabIdAtPoint(document, event.clientX, event.clientY, tabRoots);
         suppressClickRef.current = true;
         window.setTimeout(() => { suppressClickRef.current = false; }, 0);
         if (overId && overId !== finished.id) latestRef.current.onReorder?.(finished.id, overId);
@@ -340,7 +348,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
       const { clientX, clientY } = event;
       window.setTimeout(() => {
         if (clickSeqRef.current === finished.seq) return; // the tab's own click already handled it
-        if (tabIdAtPoint(document, clientX, clientY, rootRef.current) !== finished.id) return;
+        if (tabIdAtPoint(document, clientX, clientY, tabRoots) !== finished.id) return;
         selectTabRef.current(finished.id);
       }, 0);
     }
@@ -360,9 +368,9 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
       const own = target.closest(`[${TAB_ID_ATTRIBUTE}]`);
       let id = null;
       let viaBackdrop = false;
-      if (own && rootRef.current?.contains(own)) id = own.getAttribute(TAB_ID_ATTRIBUTE);
+      if (own && tabRoots.contains(own)) id = own.getAttribute(TAB_ID_ATTRIBUTE);
       else if (isPassiveBackdrop(target)) {
-        id = tabIdAtPoint(document, event.clientX, event.clientY, rootRef.current);
+        id = tabIdAtPoint(document, event.clientX, event.clientY, tabRoots);
         viaBackdrop = Boolean(id);
       }
       if (!id) return;
@@ -393,6 +401,8 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
   }, [activeId]);
 
   useEffect(() => () => { if (pinPulseTimerRef.current) window.clearTimeout(pinPulseTimerRef.current); }, []);
+
+  const toggleList = () => { setActiveMenuOpen(false); setClosedMenuOpen(false); setCreateMenuOpen(false); setOverflowOpen((open) => !open); };
 
   // The pop-out never competes with a drag, a menu or a layout change.
   const hoverBlocked = Boolean(dragState) || Boolean(tabMenuId) || overflowOpen || activeMenuOpen || closedMenuOpen || createMenuOpen || disabled;
@@ -588,9 +598,10 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
       const trigger = overflowTriggerRef.current;
       if (!trigger) return;
       const rect = trigger.getBoundingClientRect();
+      const start = listsAll ? rootRef.current?.getBoundingClientRect().left ?? rect.left : rect.left; // the list of all tabs opens under the open tab
       const menuWidth = overflowMenuRef.current?.offsetWidth || 220;
       const top = rect.bottom + 5;
-      const left = Math.max(8, Math.min(rect.left, window.innerWidth - menuWidth - 8));
+      const left = Math.max(8, Math.min(start, window.innerWidth - menuWidth - 8));
       setOverflowPosition({ top, left });
     };
     updatePosition();
@@ -600,7 +611,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
       window.removeEventListener("resize", updatePosition);
       window.removeEventListener("scroll", updatePosition, true);
     };
-  }, [overflowOpen, hiddenCount]);
+  }, [overflowOpen, hiddenCount, listsAll]);
 
   const renderTab = (tab) => {
     const pinned = isPinnedTab(tab);
@@ -633,7 +644,8 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
         onClick={() => {
           clickSeqRef.current = pressSeqRef.current;
           if (suppressClickRef.current) return; // this click is the tail of a reorder drag
-          selectTab(tab.id);
+          if (listsAll && tab.id === activeId && tabs.length > 1) toggleList();
+          else selectTab(tab.id);
         }}
         onDoubleClick={() => { if (!tab.isTodoTab) { setOverflowOpen(false); setActiveMenuOpen(false); onRename?.(tab.id); } }}
         disabled={disabled}
@@ -688,7 +700,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
             <span>{pinned ? "Unpin tab" : "Pin tab"}</span>
             {pinBlocked && <small>{pinnedCount}/{MAX_PINNED_TABS} pinned</small>}
           </button>
-          {(tabs.length > 1 || collapsedPref) && (
+          {style === "bar" && (tabs.length > 1 || collapsedPref) && (
             <button type="button" role="menuitem" className="canvas-tab-context-collapse" onClick={() => { setTabMenuId(null); dismissHoverPreview(); setCollapsed((value) => !value); }}>
               <span aria-hidden="true">{collapsed ? "›" : "‹"}</span>
               <span>{collapsed ? "Expand tab bar" : "Collapse tab bar"}</span>
@@ -700,6 +712,10 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
     );
   };
 
+  const tabIcon = (tab) => (tab.isTodoTab ? <TodoGlyph /> : <WorkspaceModeIcon mode={tab.type || "canvas"} className={`canvas-tab-icon canvas-tab-icon--${tab.type || "canvas"}`} />);
+  const tabStatus = (tab) => (tab.syncMeta?.sourceType === "cloud" ? <TabSyncBadge meta={tab.syncMeta} /> : tab.syncMeta && !tab.isTodoTab && <span className={`canvas-tab-status-dot ${getTabStatusClass(tab.syncMeta)}`} role="status" aria-label={describeTabSync(tab.syncMeta)} title={describeTabSync(tab.syncMeta)} />);
+  const sideHost = typeof document === "undefined" ? null : document.querySelector(".app"); // outside the header, so nothing there clips or moves it
+
   const activeTab = tabs.find((tab) => tab.id === activeId);
   const activeTabPinned = Boolean(activeTab && isPinnedTab(activeTab));
   const activeTabPin = !onTogglePin || !activeTab || activeTab.isTodoTab ? null : {
@@ -710,12 +726,17 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
 
   return (
     <div className={`canvas-tabs-bar${collapsed ? " is-collapsed" : ""}`} role="tablist" aria-label="Workspace tabs" ref={rootRef} onContextMenu={(event) => { if (!closedTabs.length || !onReopenClosedTab) return; event.preventDefault(); setOverflowOpen(false); setActiveMenuOpen(false); setClosedMenuOpen(true); }}>
+      {style === "side" && tabs.length > 0 && (
+        <button type="button" className={`canvas-tabs-side-toggle${sideOpen ? " is-open" : ""}`} aria-expanded={sideOpen} aria-label={sideOpen ? "Hide the tab list" : `Show the tab list, ${tabs.length} open`} title={sideOpen ? "Hide the tab list" : "Show the tab list"} onClick={() => setSideOpen(!sideOpen)}>
+          <SidePanelGlyph />{!sideOpen && hiddenAttention === "error" && <i className="canvas-tabs-overflow-dot is-error" aria-hidden="true" />}
+        </button>
+      )}
       <div className="canvas-tabs-list">
         {visibleTabs.map(renderTab)}
         <div className="canvas-tab-controls-group">
-        {hiddenCount > 0 && (
+        {style !== "side" && hiddenCount > 0 && (
           <div className="canvas-tabs-overflow">
-            <button ref={overflowTriggerRef} type="button" className={`canvas-tabs-overflow-trigger${overflowOpen ? " is-open" : ""}`} aria-haspopup="menu" aria-expanded={overflowOpen} onClick={() => setOverflowOpen((open) => !open)} aria-label={`Show ${hiddenCount} other tab${hiddenCount === 1 ? "" : "s"}${hiddenAttention === "error" ? " (a tab has an error)" : hiddenAttention === "pending" ? " (a tab has unsaved changes)" : ""}`}>+{hiddenCount}{hiddenAttention && <i className={`canvas-tabs-overflow-dot is-${hiddenAttention}`} aria-hidden="true" />}</button>
+            <button ref={overflowTriggerRef} type="button" className={`canvas-tabs-overflow-trigger${overflowOpen ? " is-open" : ""}`} aria-haspopup="menu" aria-expanded={overflowOpen} onClick={toggleList} aria-label={listsAll ? `Show all ${tabs.length} tabs${hiddenAttention === "error" ? " (a tab has an error)" : ""}` : `Show ${hiddenCount} other tab${hiddenCount === 1 ? "" : "s"}${hiddenAttention === "error" ? " (a tab has an error)" : hiddenAttention === "pending" ? " (a tab has unsaved changes)" : ""}`}>{listsAll ? <>{tabs.length}<span className="canvas-tabs-overflow-word"> open</span><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4.25 6.25 3.75 3.75 3.75-3.75" /></svg></> : `+${hiddenCount}`}{hiddenAttention && <i className={`canvas-tabs-overflow-dot is-${hiddenAttention}`} aria-hidden="true" />}</button>
             {overflowOpen && typeof document !== "undefined" && createPortal(
               <div
                 ref={overflowMenuRef}
@@ -723,11 +744,11 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
                 role="menu"
                 style={overflowPosition ? { top: overflowPosition.top, left: overflowPosition.left } : { visibility: "hidden", top: 0, left: 0 }}
               >
-                {hiddenTabs.map((tab) => (
-                  <div className="canvas-tabs-overflow-item" role="none" key={tab.id}>
+                {listedTabs.map((tab) => (
+                  <div className={`canvas-tabs-overflow-item${activeId === tab.id ? " is-active" : ""}`} role="none" key={tab.id}>
                     <button type="button" role="menuitem" className={activeId === tab.id ? "is-active" : ""} onClick={() => { onSelect?.(tab.id); setOverflowOpen(false); }}>
-                      <span className="canvas-tabs-overflow-name">{tab.isTodoTab ? <TodoGlyph /> : <WorkspaceModeIcon mode={tab.type || "canvas"} className={`canvas-tab-icon canvas-tab-icon--${tab.type || "canvas"}`} />}<span className="canvas-tabs-overflow-label" title={tab.name}>{getTabDisplayName(tab.name)}</span></span>
-                      {tab.syncMeta?.sourceType === "cloud" ? <TabSyncBadge meta={tab.syncMeta} /> : tab.syncMeta && !tab.isTodoTab && <span className={`canvas-tab-status-dot ${getTabStatusClass(tab.syncMeta)}`} role="status" aria-label={describeTabSync(tab.syncMeta)} title={describeTabSync(tab.syncMeta)} />}
+                      <span className="canvas-tabs-overflow-name">{tabIcon(tab)}<span className="canvas-tabs-overflow-label" title={tab.name}>{getTabDisplayName(tab.name)}</span></span>
+                      {tabStatus(tab)}
                     </button>
                     {onClose && <button type="button" className="canvas-tab-close canvas-tabs-overflow-close" aria-label={`Close ${tab.name}`} title={`Close ${tab.name}`} onClick={() => { setOverflowOpen(false); onClose(tab.id); }} disabled={disabled}><CloseGlyph /></button>}
                   </div>
@@ -827,7 +848,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
             <button type="button" className="canvas-tabs-nav-button canvas-tabs-nav-next" aria-label="Next tab" title="Next tab" onClick={() => { if (nextTabId) selectTab(nextTabId); }} disabled={disabled || !nextTabId}><NavGlyph direction={1} /></button>
           </div>
         )}
-        {(tabs.length > 1 || collapsedPref) && (
+        {style === "bar" && (tabs.length > 1 || collapsedPref) && (
           <button type="button" className={`canvas-tabs-collapse${collapsed ? " is-collapsed" : ""}`}
             aria-label={collapsed ? "Expand tab bar" : "Collapse tab bar"} aria-pressed={collapsed} title={collapsed ? "Show all tabs" : "Collapse to the active tab"}
             onClick={() => { setOverflowOpen(false); setActiveMenuOpen(false); setClosedMenuOpen(false); setCreateMenuOpen(false); dismissHoverPreview(); setCollapsed((value) => !value); }}
@@ -837,6 +858,19 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
         )}
         </div>
       </div>
+      {style === "side" && sideOpen && sideHost && createPortal(
+        <TabsSideList
+          ref={sideRef} tabs={tabs} activeId={activeId} narrow={narrow} disabled={disabled}
+          rowClass={(tab) => `${dragState?.id === tab.id ? " is-drag-source" : ""}${dragState && dragState.overId === tab.id && dragState.id !== tab.id ? " is-drop-target" : ""}`}
+          onTab={(tabId) => {
+            clickSeqRef.current = pressSeqRef.current;
+            if (suppressClickRef.current) return;
+            if (narrow) setSideOpen(false);
+            if (tabId !== activeId) selectTab(tabId);
+          }}
+          onRename={onRename} onClose={onClose} onUnpin={requestPinToggle} isPinned={isPinnedTab}
+          renderIcon={tabIcon} renderStatus={tabStatus} closeGlyph={<CloseGlyph />} pinGlyph={<PinGlyph />}
+        />, sideHost)}
       {hoverPreview && typeof document !== "undefined" && (() => {
         const tab = tabs.find((item) => item.id === hoverPreview.id);
         const preview = buildTabPreview({ tab, activeId, workspaceName: previewWorkspaceName, storageLabel: previewStorageLabel });

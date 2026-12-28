@@ -4,6 +4,7 @@ import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { getCanvasBackground } from "./canvasTheme.js";
 import { displayToScene, findPreset, getPresets, isDefaultBackground, normalizeCanvasHex, sceneToDisplay } from "./appearanceModel.js";
 import { getWritingSettings, setGrammarEnabled, subscribeWritingSettings } from "../writing/writingSettings.js";
+import { setTabStyle, TAB_STYLES, useTabStyle } from "../workspace/tabStyle.js";
 import "../../styles/hamburger-appearance.css";
 import "../../styles/hamburger-menu-declutter.css";
 
@@ -19,6 +20,23 @@ const ThemeIcon = ({ mode }) => (
       : <path d="M20.9 13.1A8.5 8.5 0 0 1 10.9 3.1a8.5 8.5 0 1 0 10 10Z" />}
   </Svg>
 );
+
+const TabStyleIcon = ({ id }) => (
+  <Svg>{id === "bar" ? <><rect x="2.5" y="7.5" width="19" height="9" rx="2.5" /><path d="M9 7.5v9M15.5 7.5v9" /></>
+    : id === "button" ? <><rect x="2.5" y="4" width="13" height="7" rx="2.5" /><path d="M4 15.5h11M4 20h11M19 6.5l1.5 1.5L22 6.5" /></>
+      : <><rect x="3" y="4.5" width="18" height="15" rx="2.5" /><path d="M10 4.5v15M5.5 9h2M5.5 13h2" /></>}</Svg>
+);
+function TabStylePicker() {
+  const { style } = useTabStyle();
+  return (
+    <>
+      <span className="ska-title ska-tabs-title">Tabs</span>
+      <div className="ska-modes" role="group" aria-label="How tabs are shown">
+        {TAB_STYLES.map(([id, label]) => <button key={id} type="button" aria-pressed={style === id} onClick={() => setTabStyle(id)}><TabStyleIcon id={id} />{label}</button>)}
+      </div>
+    </>
+  );
+}
 
 const GRAMMAR_STATUS = { loading: "Getting ready…", failed: "Could not load. It tries again while you write." };
 function GrammarSwitch() {
@@ -147,6 +165,7 @@ export default function HamburgerAppearanceBlock({ themeMode, setThemeMode, isDa
           }}
         />
       </div>
+      <TabStylePicker />
     </section>
     <GrammarSwitch />
     </>,

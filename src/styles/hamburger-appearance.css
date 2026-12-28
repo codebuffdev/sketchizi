@@ -52,3 +52,4 @@ html body .ska-switch[aria-checked="true"] i { background: #2f6fcf; }
 html body .ska-switch[aria-checked="true"] i::after { transform: translateX(12px); }
 html body .ska-switch:focus-visible { outline: 2px solid #8fa3bd; outline-offset: 1px; border-radius: 6px; }
 @media (prefers-reduced-motion: reduce) { html body .ska-switch i, html body .ska-switch i::after { transition: none; } }
+html body .ska .ska-tabs-title { margin-top: 2px; padding: 0 2px; }

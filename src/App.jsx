@@ -158,8 +158,10 @@ import "./styles/canvas-tab-hover-preview.css"; // inactive-tab hover lift + nam
 import "./styles/zen-exit-collision.css"; // Zen: hide Excalidraw's native exit pill; our Zen toggle stays fixed
 import "./styles/hamburger-always-available.css"; // hamburger trigger/drawer usable on the Todo tab and with the Map open
 import "./styles/canvas-tab-stable.css"; // a tab keeps one size at rest, on hover, with its menu open and while renaming
+import { setAiPanelBeside, useTabStyle } from "./features/workspace/tabStyle.js";
 import "./styles/canvas-tabs-graphite.css"; // Graphite tabs: the one visual layer for the tab strip (replaces pill/track/v2/refined/v3/unified/v4)
 import "./styles/ai-trigger-icon.css"; // icon-only AI Assistant trigger (extra-class selectors beat earlier HUD rules)
+import "./styles/tab-styles.css"; // bar, button or side list: loaded over the tab strip and the installed app's title bar
 import "./styles/compact-hud.css"; // compact laptop HUD + auto-fade (after every other HUD sheet)
 import "./styles/narrow-hud.css"; // phones / narrow windows: the compact HUD sized for touch
 import "./styles/drawing-dock.css"; // drawing tools + options bar (the only sheet that styles them)
@@ -201,6 +203,7 @@ function App() {
   const isZenModeRef = useRef(false);
   const exitZenMode = useCallback(() => setIsZenMode(false), []);
   const [startupChooserOpen, setStartupChooserOpen] = useState(false);
+  const tabStyle = useTabStyle();
   // Welcome screen: category tab / intent chip and the search box filter the canvas cards.
   const [welcomeCategory, setWelcomeCategory] = useState("all");
   const [welcomeQuery, setWelcomeQuery] = useState("");
@@ -2143,6 +2146,7 @@ function App() {
       window.removeEventListener("sketchizi:toggle-zen", onToggleRequest);
     };
   }, []);
+  useEffect(() => { setAiPanelBeside(aiAskOpen); }, [aiAskOpen]);
   useEffect(() => {
     // The Map is hidden in Zen Mode: drop any pin, including one requested
     // while Zen is active (M key, command palette).
@@ -2180,9 +2184,10 @@ function App() {
   // No open tab means no canvas: the welcome chooser owns the screen.
   const canvasMounted = hasMountableCanvas({ tabs: canvasTabs, activeCanvasId });
   const noOpenCanvas = canvasTabsReady && canvasTabs.length === 0;
+  const sideListShown = tabStyle.style === "side" && tabStyle.sideOpen && canvasTabs.length > 0 && !isZenMode && !isWelcomeOrDashboardOpen && !startupChooserOpen;
 
   return (
-    <div className={`${isDarkTheme ? "app theme-dark" : "app theme-light"} ${legacyPanelClasses.join(" ")} ${nativeMenuOpen ? "native-menu-open" : ""} ${aiAskOpen ? "ai-ask-open" : ""} ${isZenMode ? "is-zen-mode" : ""} ${startupChooserOpen ? "startup-chooser-active" : ""} ${isThinkingTabActive ? "is-thinking-active" : ""} ${isMarkdownTabActive ? "is-markdown-active" : ""} ${isDrawingInPage ? "is-drawing-in-page" : ""} ${isNetworkTabActive ? "is-network-active" : ""} ${isMarkdownTabActive && splitOpen ? "is-md-split" : ""} canvas-first-header sk-compact-hud`} data-theme={isDarkTheme ? "dark" : "light"} data-welcome-open={isWelcomeOrDashboardOpen ? "true" : "false"} data-open-panel={activeLeftPanel === "iconLibrary" ? "icon-library" : activeRightPanel === "properties" ? "properties" : activeTransientPanel || "none"} data-left-panel={activeLeftPanel || "none"} data-right-panel={activeRightPanel || "none"}>
+    <div className={`${isDarkTheme ? "app theme-dark" : "app theme-light"} ${legacyPanelClasses.join(" ")} ${nativeMenuOpen ? "native-menu-open" : ""} ${aiAskOpen ? "ai-ask-open" : ""} ${isZenMode ? "is-zen-mode" : ""} ${startupChooserOpen ? "startup-chooser-active" : ""} ${isThinkingTabActive ? "is-thinking-active" : ""} ${isMarkdownTabActive ? "is-markdown-active" : ""} ${isDrawingInPage ? "is-drawing-in-page" : ""} tabs-${tabStyle.style} ${sideListShown ? (tabStyle.narrow ? "tabs-side-over" : "tabs-side-open") : ""} ${isNetworkTabActive ? "is-network-active" : ""} ${isMarkdownTabActive && splitOpen ? "is-md-split" : ""} canvas-first-header sk-compact-hud`} data-theme={isDarkTheme ? "dark" : "light"} data-welcome-open={isWelcomeOrDashboardOpen ? "true" : "false"} data-open-panel={activeLeftPanel === "iconLibrary" ? "icon-library" : activeRightPanel === "properties" ? "properties" : activeTransientPanel || "none"} data-left-panel={activeLeftPanel || "none"} data-right-panel={activeRightPanel || "none"}>
       {cloudSessionRef.current.active && !cloudDetached && <div className={`cloud-editor-save-status cloud-editor-save-status-${cloudSaveState.state}`} hidden={cloudSaveState.state === "conflict" && cloudConflictDismissed} role={["error", "conflict"].includes(cloudSaveState.state) ? "alert" : "status"}>
         <span className="cloud-editor-save-status-text">{(() => { const target = activeStorageMode === "custom_postgres" ? "Postgres" : "Saved Files"; return cloudSaveState.state === "loading" ? `Loading from ${target}…` : cloudSaveState.state === "pending" || cloudSaveState.state === "saving" ? `Saving to ${target}…` : cloudSaveState.state === "saved" ? `Saved to ${target}` : cloudSaveState.state === "error" && cloudSaveState.retryable ? `Can't reach ${target} — your edits are kept in this browser. ${cloudSaveState.error}` : ["error", "conflict"].includes(cloudSaveState.state) ? cloudSaveState.error : ""; })()}</span>
         <span className="cloud-editor-save-status-actions">
