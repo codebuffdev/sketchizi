@@ -82,14 +82,15 @@ test("the rest is behind the three dots", async ({ page }) => {
   const file = page.waitForEvent("download");
   await pick(page, /^Markdown/);
   expect((await file).suggestedFilename()).toMatch(/\.md$/);
-  await press(page, "Find and replace");
+  await press(page, "More");
+  await dock(page).getByRole("menuitemcheckbox", { name: "Find and replace" }).click();
   await expect(page.locator(".mdt-find")).toBeVisible();
-  await press(page, "Find and replace");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".mdt-find")).toHaveCount(0);
   await press(page, "More");
   await page.locator(".mdt-paper h1").click(); // a click on the page closes it
   await expect(dock(page).getByRole("menu")).toHaveCount(0);
-  await press(page, "More");
-  await pick(page, /^Focus mode/);
+  await press(page, "Focus mode");
   await expect(dock(page)).toBeHidden();
 });
 
@@ -108,22 +109,27 @@ test("selected words can become a heading, and Escape only closes the list", asy
   expect(await text(page)).toBe("## Some words here");
 });
 
-test("the line being written stays above the dock, and every menu fits a low window", async ({ page }) => {
-  await open(page, "Start");
+test("the dock stands at the left and covers neither the outline nor the page, and every menu fits a low window", async ({ page }) => {
+  await open(page, Array.from({ length: 30 }, (_, i) => `## Heading ${i}\n\nwords ${i}`).join("\n\n"));
   await press(page, "Done");
-  await line(page, "Start").click();
-  await page.keyboard.press("End");
-  for (let i = 0; i < 30; i += 1) { await page.keyboard.press("Enter"); await page.keyboard.type(`line ${i}`); }
-  const written = await line(page, "line 29").boundingBox();
-  const pill = await dock(page).boundingBox();
-  expect(written.y + written.height).toBeLessThanOrEqual(pill.y);
-  await page.setViewportSize({ width: 800, height: 420 });
+  const right = async () => { const box = await dock(page).boundingBox(); expect(box.x).toBeLessThan(20); expect(box.height).toBeGreaterThan(box.width * 5); return box.x + box.width; };
+  await page.locator(".mdt-outline").evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  expect((await page.locator(".mdt-outline").boundingBox()).x).toBeGreaterThanOrEqual(await right());
+  await press(page, "More");
+  await dock(page).getByRole("menuitemcheckbox", { name: "Outline" }).click();
+  await page.keyboard.press("Escape");
+  for (const width of [1400, 1000, 800]) {
+    await page.setViewportSize({ width, height: 420 });
+    await line(page, "words 3").last().click();
+    const first = width > 1100 ? page.locator(".mdb-handle:visible").first() : line(page, "words 3").last(); // no handles in a narrow window
+    expect((await first.boundingBox()).x, String(width)).toBeGreaterThanOrEqual(await right());
+  }
   for (const name of ["Insert", "Text", "More"]) {
     await press(page, name);
     const menu = await dock(page).getByRole("menu").boundingBox();
-    expect(menu.y, name).toBeGreaterThan(50);
-    expect(menu.x, name).toBeGreaterThanOrEqual(0);
-    expect(menu.x + menu.width, name).toBeLessThanOrEqual(800);
+    expect(menu.y, name).toBeGreaterThan(40);
+    expect(menu.x, name).toBeGreaterThanOrEqual(await right());
+    expect(menu.y + menu.height, name).toBeLessThanOrEqual(420);
     await page.keyboard.press("Escape");
   }
 });

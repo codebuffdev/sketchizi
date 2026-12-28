@@ -11,7 +11,7 @@ const INSERT_ICONS = {
 const keepSelection = (event) => event.preventDefault(); // a press on the dock never takes the caret out of the text
 
 /**
- * The Notebook's tools: a small dock over the foot of the page. What is needed while writing is on it, the rest is behind
+ * The Notebook's tools: a small upright dock at the left, where a canvas has its own. What is needed while writing is on it, the rest is behind
  * "…"; bold, links, font and colour of selected words are on the bar that opens over them (MarkdownTab).
  */
 export default function NotebookDock({
@@ -46,19 +46,18 @@ export default function NotebookDock({
   return (
     <div className="mdt-bar mdt-dock">
       <div className="mdt-dock-pill" role="toolbar" aria-label="Notebook tools" onMouseDown={(event) => { if (event.target.tagName !== "INPUT") keepSelection(event); }}>
-        {source ? <span className="mdt-hint">Editing raw Markdown</span> : (
+        {!source && (
           <>
             <div className="mdt-menu-wrap" data-mdt-menu>
-              <button type="button" className={`mdt-btn mdt-btn-text${open === "insert" ? " is-on" : ""}`} onClick={() => toggle("insert")} aria-haspopup="menu" aria-expanded={open === "insert"} title="Insert (or type / on an empty line)"><Icon>{ICONS.plus}</Icon><span>Insert</span></button>
+              <button type="button" className={`mdt-btn${open === "insert" ? " is-on" : ""}`} onClick={() => toggle("insert")} aria-label="Insert" aria-haspopup="menu" aria-expanded={open === "insert"} title="Insert (or type / on an empty line)"><Icon>{ICONS.plus}</Icon></button>
               {open === "insert" && (
                 <div className="mdt-menu" role="menu" aria-label="Insert">
                   {insertItems.map((item) => row(item.label, INSERT_ICONS[item.id], act(() => onInsert(item)), <kbd>{/^[#\-1[>`]/.test(item.hint) ? item.hint : ""}</kbd>))}
                 </div>
               )}
             </div>
-            <i className="mdt-dock-line" aria-hidden="true" />
             <div className="mdt-menu-wrap" data-mdt-menu>
-              <button type="button" className={`mdt-btn mdt-btn-text${open === "turn" ? " is-on" : ""}`} onClick={() => toggle("turn")} aria-haspopup="menu" aria-expanded={open === "turn"} title="Turn into…"><span>{activeLabel}</span><Icon size={12}>{ICONS.chevron}</Icon></button>
+              <button type="button" className={`mdt-btn mdt-dock-kind${open === "turn" ? " is-on" : ""}`} onClick={() => toggle("turn")} aria-label={activeLabel} aria-haspopup="menu" aria-expanded={open === "turn"} title={`${activeLabel}: turn into…`}>{/^Heading \d$/.test(activeLabel) ? `H${activeLabel.at(-1)}` : <Icon>{ICONS.text}</Icon>}</button>
               {open === "turn" && (
                 <div className="mdt-menu" role="menu" aria-label="Turn into">
                   {blockTypes.map((type) => <button key={type.id} type="button" role="menuitem" onClick={act(() => onConvert(type.spec))}><span>{type.label}</span><kbd>{type.id === "text" ? "" : type.hint}</kbd></button>)}
@@ -70,13 +69,13 @@ export default function NotebookDock({
               return <button key={tool.id} type="button" className={`mdt-btn${on ? " is-on" : ""}`} title={tool.label} aria-label={tool.label} aria-pressed={on} data-testid={`markdown-list-${tool.id}`} onClick={act(() => onConvert(tool.spec))}><Icon>{tool.icon}</Icon></button>;
             })}
             <button type="button" className="mdt-btn" title="Draw" aria-label="Draw" onClick={act(() => onInsert({ id: "draw" }))}><Icon>{ICONS.draw}</Icon></button>
+            <i className="mdt-dock-line" aria-hidden="true" />
           </>
         )}
-        <i className="mdt-dock-line" aria-hidden="true" />
         <div data-ai-check-slot />{/* "Check with AI" puts itself here (AiCheckButton.jsx) */}
         {source
-          ? <button type="button" className="mdt-btn mdt-btn-text" onClick={act(onSource)} title="Back to the page (Ctrl/Cmd+/)">Done</button>
-          : <button type="button" className={`mdt-btn${findOpen ? " is-on" : ""}`} onClick={act(onFind)} title="Find and replace (Ctrl/Cmd+F)" aria-label="Find and replace" aria-pressed={findOpen}><Icon>{ICONS.search}</Icon></button>}
+          ? <button type="button" className="mdt-btn mdt-dock-kind" onClick={act(onSource)} title="Back to the page (Ctrl/Cmd+/)">Done</button>
+          : onZen && <button type="button" className="mdt-btn" onClick={act(onZen)} title="Focus mode (Alt+Z)" aria-label="Focus mode"><Icon>{ICONS.focus}</Icon></button>}
         <div className="mdt-menu-wrap" data-mdt-menu>
           <button type="button" className={`mdt-btn${moreOn ? " is-on" : ""}`} onClick={() => (moreOn ? close() : show("more"))} aria-haspopup="menu" aria-expanded={moreOn} title="More" aria-label="More"><Icon>{ICONS.more}</Icon></button>
           {open === "more" && (
@@ -89,7 +88,7 @@ export default function NotebookDock({
               )}
               {check("Outline", ICONS.outline, outlineOpen, onOutline, { className: "mdt-outline-btn" })}
               {!source && check("Minimap", ICONS.minimap, minimapOpen, onMinimap, { className: "mdt-minimap-btn", "data-testid": "markdown-minimap-toggle" })}
-              {onZen && row("Focus mode", ICONS.focus, act(onZen), <kbd>Alt Z</kbd>)}
+              {!source && check("Find and replace", ICONS.search, findOpen, act(onFind), { title: "Find and replace (Ctrl/Cmd+F)" })}
               <hr />
               <div className="mdt-dock-size" role="group" aria-label="Text size">
                 <Icon>{ICONS.text}</Icon><span>Text size</span>
