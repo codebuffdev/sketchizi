@@ -668,6 +668,7 @@ function App() {
     setDontAskDraftChecked,
     setSavedSketch,
     setStartupChooserOpen,
+    setStorageError,
     showToast,
     sketchReady,
     skipDraftPromptRef,
@@ -2244,7 +2245,7 @@ function App() {
         onToggleAiAsk={toggleAiAsk}
         canEditCanvas={collaborationCanEdit}
         isDarkTheme={isDarkTheme}
-        saveStatus={saveStatus}
+        saveStatus={storageError ? { ...saveStatus, state: "error" } : saveStatus}
         currentDocumentName={cloudSessionRef.current.active && !cloudDetached ? cloudDocumentName : (currentFile?.name || "Untitled drawing")}
         currentDocumentDirty={documentDirty}
         onRenameDocument={renameActiveDocument}
@@ -2814,12 +2815,15 @@ function App() {
         <div className={`storage-warning ${storageError.kind === "quota" ? "storage-warning-quota" : ""}`} role="alert" aria-live="assertive">
           <div className="storage-warning-icon">!</div>
           <div className="storage-warning-copy">
-            <strong>{storageError.kind === "quota" ? "Browser storage is full" : "Local save is unavailable"}</strong>
-            <span>{storageError.emergencySaved ? "Your latest changes are kept in an emergency browser backup, but IndexedDB is not saving normally." : "Your latest changes may not survive closing this tab. Download a backup before continuing."}</span>
+            <strong>{storageError.kind === "quota" ? "Browser storage is full" : storageError.kind === "tabs-read" ? "Your saved tabs could not be read" : "Local save is unavailable"}</strong>
+            <span>{storageError.kind === "tabs-read" ? "They are still stored and nothing was overwritten. Reload the page to try again." : storageError.emergencySaved ? "Your latest changes are kept in an emergency browser backup, but IndexedDB is not saving normally." : "Your latest changes may not survive closing this tab. Download a backup before continuing."}</span>
           </div>
           <div className="storage-warning-actions">
-            <button type="button" onClick={retryLocalSave}>Retry save</button>
-            <button type="button" onClick={downloadRecoveryBackup}>Download backup</button>
+            {storageError.kind === "tabs-read"
+              ? <button type="button" onClick={() => window.location.reload()}>Reload</button>
+              : <button type="button" onClick={() => { commitCanvasTabs().catch(() => {}); retryLocalSave(); }}>Retry save</button>}
+            {storageError.kind !== "tabs-read" && <button type="button" onClick={downloadRecoveryBackup}>Download backup</button>}
+            <button type="button" onClick={() => setStorageError(null)}>Hide</button>
           </div>
         </div>
       )}

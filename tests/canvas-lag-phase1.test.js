@@ -31,7 +31,8 @@ test("overlays that change every frame are marked as canvas churn (no popover cl
 test("the tabs manifest saves in idle time and pagehide still treats that as unsaved", () => {
   const tabs = read("src/hooks/useWorkspaceTabs.js");
   assert.match(tabs, /canvasTabsIdleSaveRef\.current = window\.requestIdleCallback\(save, \{ timeout: 1500 \}\);/);
-  assert.match(tabs, /const pending = canvasTabsSaveTimerRef\.current !== null \|\| canvasTabsIdleSaveRef\.current !== null;/);
+  // Not only when a timer is due: a write that has started may not finish either. The backup itself skips stored tabs.
+  assert.match(tabs, /canvasTabsRef\.current = latest;\s*saveCanvasTabsPagehideBackup\(latest\);[^\n]*\s*saveCanvasTabs\(latest\)/);
   assert.match(tabs, /window\.cancelIdleCallback\?\.\(canvasTabsIdleSaveRef\.current\);\s*canvasTabsIdleSaveRef\.current = null;\s*\}/);
 });
 

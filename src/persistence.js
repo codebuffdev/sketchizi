@@ -1,5 +1,7 @@
 import { DEFAULT_FONT_FAMILY_ID, newTextFontFamilyId } from "./features/canvas/fontFamilyDefaults.js";
 import { prepareTabsForPersistence, sanitizeTabsForPersistence } from "./features/workspace/tabSnapshot.js";
+import { buildClosedTabRecord } from "./features/workspace/closedTabs.js";
+import { applyLeaving, isCloudTab, idsFromOthers, planTabWrite, sameSign, signTab, writtenBy } from "./features/workspace/tabMerge.js";
 
 const DB_NAME = "sketchizi-local-state";
 const DB_VERSION = 4;
@@ -194,48 +196,154 @@ export async function saveSketch({ elements, appState, files, metadata = {}, ext
   }
 }
 
+/* ---- the open tabs: one stored list, shared by every open window (see tabMerge.js) ---- */
+
+const TABS_KEY = "canvas-tabs-manifest";
+const REVS_KEY = "canvas-tabs-revisions";
+const windowId = Math.random().toString(36).slice(2, 10);
+let saveNumber = 0;
+let knownTabs = new Map(); // id -> { rev, sign }: what this window last read from, or wrote to, the stored list
+let otherTabs = new Map(); // id -> { rev, tab }: tabs of other windows, so that the list is not read for every save
+let storedTabsRead = false;
+let consumedLeaving = []; // last edits of closed windows that are in this window's tabs, but not stored yet
+const tabsListeners = new Set();
+const tellTabsListeners = (event) => { for (const listener of [...tabsListeners]) listener(event); };
+
+/** Hears how every save of the open tabs went: { ok, error?, replaced? }, and { changedElsewhere } from other windows. */
+export function onCanvasTabsSaved(listener) {
+  tabsListeners.add(listener);
+  return () => { tabsListeners.delete(listener); };
+}
+
+const otherWindows = typeof window !== "undefined" && typeof BroadcastChannel === "function" ? new BroadcastChannel("sketchizi-open-tabs") : null;
+if (otherWindows) {
+  otherWindows.onmessage = () => tellTabsListeners({ changedElsewhere: true });
+  otherWindows.unref?.(); // in Node (tests) an open channel would keep the process alive
+}
+
+const leavingKey = (id) => `${CANVAS_TABS_BACKUP_KEY}:${id}`;
+
+/**
+ * The page is closing: a write to IndexedDB may not finish any more, so what is not stored yet is also written down at
+ * once. The next page that opens puts it back (see loadCanvasTabs), also when the browser was closed in between.
+ */
 export function saveCanvasTabsPagehideBackup(tabs) {
-  try {
-    sessionStorage.setItem(CANVAS_TABS_BACKUP_KEY, JSON.stringify({
-      tabs: prepareTabsForPersistence(tabs),
-      savedAt: Date.now(),
+  const signs = new Map(tabs.map((tab) => [tab.id, signTab(tab)]));
+  const unsaved = tabs.filter((tab) => (tab.active && isCloudTab(tab)) || !sameSign(signs.get(tab.id), knownTabs.get(tab.id)?.sign));
+  const removed = [...knownTabs.keys()].filter((id) => !signs.has(id));
+  if (!unsaved.length && !removed.length) return false;
+  const clean = prepareTabsForPersistence(unsaved);
+  const write = (storage, list) => {
+    storage.setItem(leavingKey(windowId), JSON.stringify({
+      windowId, number: saveNumber, savedAt: Date.now(), tabs: list, removed,
+      known: Object.fromEntries([...knownTabs].map(([id, { rev }]) => [id, rev])),
     }));
-  } catch {
-    // The IndexedDB flush still runs when session storage is full or disabled.
+  };
+  // Pictures are large and nearly always stored already; without them the text and the shapes still fit.
+  const light = clean.map((tab) => (tab.snapshot ? { ...tab, snapshot: { ...tab.snapshot, files: {} } } : tab));
+  for (const attempt of [() => write(localStorage, clean), () => write(localStorage, light), () => write(sessionStorage, light)]) {
+    try { attempt(); return true; } catch { /* full or blocked: the next one, and the IndexedDB write still runs */ }
   }
+  return false;
 }
 
-function readCanvasTabsPagehideBackup() {
-  try {
-    const backup = JSON.parse(sessionStorage.getItem(CANVAS_TABS_BACKUP_KEY));
-    return Array.isArray(backup?.tabs) ? backup : null;
-  } catch {
-    return null;
+function readLeaving() {
+  const found = [];
+  for (const name of ["localStorage", "sessionStorage"]) {
+    try {
+      const storage = globalThis[name];
+      for (let n = 0; n < storage.length; n += 1) {
+        const key = storage.key(n);
+        if (!key?.startsWith(`${CANVAS_TABS_BACKUP_KEY}:`)) continue;
+        let record = null;
+        try { record = JSON.parse(storage.getItem(key)); } catch { /* cut off: dropped with the others */ }
+        found.push({ storage, key, record: Array.isArray(record?.tabs) ? record : null });
+      }
+    } catch { /* storage is blocked */ }
   }
+  return found.sort((a, b) => (a.record?.savedAt || 0) - (b.record?.savedAt || 0));
 }
 
-export async function loadCanvasTabs() {
+/** This page did not close after all (it came back from the browser's page cache). */
+export function forgetPagehideBackup() {
+  for (const name of ["localStorage", "sessionStorage"]) { try { globalThis[name].removeItem(leavingKey(windowId)); } catch { /* blocked */ } }
+}
+
+/** Revisions of the stored tabs. A list written by an older version of the app has none of its own. */
+const revsOf = (record, manifest) => (record && (!manifest || record.savedAt === manifest.savedAt)
+  ? record.revs || {}
+  : Object.fromEntries((manifest?.tabs || []).filter((tab) => tab?.id).map((tab) => [tab.id, `old.${manifest.savedAt || 0}`])));
+
+async function readStoredTabs() {
   const db = await openDatabase();
   try {
     return await new Promise((resolve, reject) => {
       const transaction = db.transaction(STORE_NAME, "readonly");
-      const request = transaction.objectStore(STORE_NAME).get("canvas-tabs-manifest");
-      request.onsuccess = () => {
-        const stored = request.result;
-        const backup = readCanvasTabsPagehideBackup();
-        if (backup && backup.savedAt > (stored?.savedAt ?? 0)) {
-          resolve(backup.tabs);
-        } else {
-          resolve(Array.isArray(stored?.tabs) ? stored.tabs : null);
-        }
-      };
-      request.onerror = () => reject(toPersistenceError(request.error, "Unable to restore open canvases.", "read"));
+      const store = transaction.objectStore(STORE_NAME);
+      const manifest = store.get(TABS_KEY);
+      const revs = store.get(REVS_KEY);
+      transaction.oncomplete = () => resolve({
+        tabs: Array.isArray(manifest.result?.tabs) ? manifest.result.tabs : null,
+        revs: revsOf(revs.result, manifest.result || {}),
+      });
       transaction.onerror = () => reject(toPersistenceError(transaction.error, "Unable to restore open canvases.", "read"));
+      transaction.onabort = () => reject(toPersistenceError(transaction.error, "Unable to restore open canvases.", "read"));
     });
   } finally { try { db.close(); } catch {} }
 }
 
+export async function loadCanvasTabs() {
+  let read = null;
+  // One failed read must not look like "there are no tabs".
+  for (const wait of [0, 150, 600]) {
+    if (wait) await new Promise((resolve) => { setTimeout(resolve, wait); });
+    try { read = await readStoredTabs(); break; } catch (error) { if (wait === 600) throw toPersistenceError(error, "Unable to restore open canvases.", "read"); }
+  }
+  storedTabsRead = true;
+  knownTabs = new Map((read.tabs || []).filter((tab) => tab?.id).map((tab) => [tab.id, { rev: read.revs[tab.id], sign: signTab(tab) }]));
+  let { tabs } = read;
+  consumedLeaving = readLeaving();
+  for (const { record } of consumedLeaving) {
+    if (!record) continue;
+    const merged = applyLeaving(tabs || [], read.revs, record);
+    if (tabs || merged.tabs.length) tabs = merged.tabs;
+    if (merged.replaced.length) await keepReplaced(merged.replaced).catch(() => {});
+  }
+  return tabs;
+}
+
+/** A version of a tab that lost against an edit in another window, as an entry of "Recently closed". One per tab and window. */
+function replacedRecords(tabs, revs = {}) {
+  return tabs.map((tab) => {
+    const record = buildClosedTabRecord({ ...tab, name: `Other window: ${tab.name || "Untitled canvas"}`, browserFileId: undefined }, tab.snapshot);
+    return record && { ...record, closedId: `closed-other-${tab.id}-${String(revs[tab.id] || "").split(".")[0]}`, originalId: "" };
+  }).filter(Boolean);
+}
+
+async function keepReplaced(tabs) {
+  const db = await openDatabase();
+  try {
+    await new Promise((resolve, reject) => {
+      const transaction = db.transaction(STORE_NAME, "readwrite");
+      putReplaced(transaction.objectStore(STORE_NAME), replacedRecords(tabs));
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  } finally { try { db.close(); } catch {} }
+}
+
+function putReplaced(store, records) {
+  if (!records.length) return;
+  const request = store.get(CLOSED_TABS_KEY);
+  request.onsuccess = () => {
+    const before = (request.result?.tabs || []).filter((item) => !records.some((record) => record.closedId === item?.closedId));
+    store.put({ tabs: [...records, ...before], savedAt: Date.now() }, CLOSED_TABS_KEY);
+  };
+}
+
 const CLOSED_TABS_KEY = "closed-tabs";
+const seenClosed = new Set(); // entries this window has read or written: what it has not seen came from another window
 
 /** Recently closed tabs ("local drafts"), newest first. Survives reloads. */
 export async function loadClosedTabs() {
@@ -244,7 +352,11 @@ export async function loadClosedTabs() {
     return await new Promise((resolve, reject) => {
       const transaction = db.transaction(STORE_NAME, "readonly");
       const request = transaction.objectStore(STORE_NAME).get(CLOSED_TABS_KEY);
-      request.onsuccess = () => resolve(Array.isArray(request.result?.tabs) ? request.result.tabs : []);
+      request.onsuccess = () => {
+        const tabs = Array.isArray(request.result?.tabs) ? request.result.tabs : [];
+        for (const item of tabs) if (item?.closedId) seenClosed.add(item.closedId);
+        resolve(tabs);
+      };
       request.onerror = () => reject(toPersistenceError(request.error, "Unable to restore recently closed canvases.", "read"));
     });
   } finally { try { db.close(); } catch {} }
@@ -258,7 +370,13 @@ export async function saveClosedTabs(records) {
   try {
     return await new Promise((resolve, reject) => {
       const transaction = db.transaction(STORE_NAME, "readwrite");
-      transaction.objectStore(STORE_NAME).put({ tabs, savedAt: Date.now() }, CLOSED_TABS_KEY);
+      const store = transaction.objectStore(STORE_NAME);
+      const request = store.get(CLOSED_TABS_KEY);
+      request.onsuccess = () => {
+        const unseen = (request.result?.tabs || []).filter((item) => item?.closedId && !seenClosed.has(item.closedId));
+        for (const item of tabs) seenClosed.add(item.closedId);
+        store.put({ tabs: [...tabs, ...unseen], savedAt: Date.now() }, CLOSED_TABS_KEY);
+      };
       transaction.oncomplete = () => resolve(true);
       transaction.onerror = () => reject(toPersistenceError(transaction.error, "Unable to save recently closed canvases.", "write"));
       transaction.onabort = () => reject(toPersistenceError(transaction.error, "Unable to save recently closed canvases.", "write"));
@@ -266,26 +384,80 @@ export async function saveClosedTabs(records) {
   } finally { try { db.close(); } catch {} }
 }
 
+function putTabs(store, tabs, savedAt) {
+  // Fast path: IndexedDB copies the sanitized tabs itself (one copy instead of three). Only a value it cannot
+  // clone takes the per-tab degrade path, which keeps every tab's Todo items even if a snapshot must go.
+  try {
+    store.put({ tabs: sanitizeTabsForPersistence(tabs), savedAt }, TABS_KEY);
+  } catch (error) {
+    if (error?.name !== "DataCloneError") throw error;
+    store.put({ tabs: prepareTabsForPersistence(tabs), savedAt }, TABS_KEY);
+  }
+}
+
+/** Stores this window's tabs next to those of other windows. Resolves to true; every outcome also reaches onCanvasTabsSaved. */
 export async function saveCanvasTabs(tabs) {
   const savedAt = Date.now();
-  const db = await openDatabase();
+  saveNumber += 1;
+  const rev = `${windowId}.${saveNumber}`;
+  let db = null;
   try {
-    return await new Promise((resolve, reject) => {
+    db = await openDatabase();
+    const plan = await new Promise((resolve, reject) => {
       const transaction = db.transaction(STORE_NAME, "readwrite");
       const store = transaction.objectStore(STORE_NAME);
-      // Fast path: IndexedDB copies the sanitized tabs itself (one copy instead of three). Only a value it cannot
-      // clone takes the per-tab degrade path, which keeps every tab's Todo items even if a snapshot must go.
-      try {
-        store.put({ tabs: sanitizeTabsForPersistence(tabs), savedAt }, "canvas-tabs-manifest");
-      } catch (error) {
-        if (error?.name !== "DataCloneError") throw error;
-        store.put({ tabs: prepareTabsForPersistence(tabs), savedAt }, "canvas-tabs-manifest");
-      }
-      transaction.oncomplete = () => resolve(true);
-      transaction.onerror = () => reject(toPersistenceError(transaction.error, "Unable to save open canvases.", "write"));
-      transaction.onabort = () => reject(toPersistenceError(transaction.error, "Unable to save open canvases.", "write"));
+      const fail = (error) => reject(toPersistenceError(error, "Unable to save open canvases.", "write"));
+      let result = null;
+      const write = (revs, stored) => {
+        try {
+          const ids = new Set([...tabs, ...stored].map((tab) => tab?.id));
+          const freshId = storedTabsRead ? null : (tab) => { let id = `${tab.id}-kept`; while (ids.has(id)) id += "-2"; ids.add(id); return id; };
+          const others = new Set(idsFromOthers({ revs, known: knownTabs, windowId }));
+          const cache = new Map(stored.filter((tab) => others.has(tab?.id)).map((tab) => [tab.id, { rev: revs[tab.id], tab }]));
+          result = planTabWrite({ tabs, revs, stored, known: knownTabs, windowId, rev, freshId });
+          putTabs(store, result.tabs, savedAt);
+          store.put({ revs: result.revs, savedAt }, REVS_KEY);
+          putReplaced(store, replacedRecords(result.replaced, revs));
+          result.cache = cache;
+        } catch (error) { try { transaction.abort(); } catch {} fail(error); }
+      };
+      // The list itself holds every drawing, so it is only read when another window has written to it.
+      const request = store.get(REVS_KEY);
+      request.onsuccess = () => {
+        const revs = request.result?.revs;
+        const others = revs && idsFromOthers({ revs, known: knownTabs, windowId });
+        if (others && storedTabsRead && others.every((id) => otherTabs.get(id)?.rev === revs[id])) { write(revs, others.map((id) => otherTabs.get(id).tab)); return; }
+        try {
+          const manifest = store.get(TABS_KEY);
+          manifest.onsuccess = () => write(revsOf(request.result, manifest.result || {}), Array.isArray(manifest.result?.tabs) ? manifest.result.tabs : []);
+        } catch (error) { try { transaction.abort(); } catch {} fail(error); }
+      };
+      transaction.oncomplete = () => resolve(result);
+      transaction.onerror = () => fail(transaction.error);
+      transaction.onabort = () => fail(transaction.error);
     });
-  } finally { try { db.close(); } catch {} }
+    knownTabs = plan.known;
+    otherTabs = plan.cache;
+    storedTabsRead = true;
+    for (const { storage, key } of consumedLeaving.splice(0)) { try { storage.removeItem(key); } catch { /* blocked */ } }
+    if (plan.changed.length) otherWindows?.postMessage(rev);
+    tellTabsListeners({ ok: true, changed: plan.changed, replaced: plan.replaced });
+    return true;
+  } catch (error) {
+    const failure = toPersistenceError(error, "Unable to save open canvases.", "write");
+    tellTabsListeners({ ok: false, error: failure });
+    throw failure;
+  } finally { try { db?.close(); } catch {} }
+}
+
+/** Stored versions of this window's tabs that another window has written, for tabs nobody edited here since. */
+export async function readNewerTabs(tabs) {
+  const { tabs: stored, revs } = await readStoredTabs();
+  return (stored || []).filter((theirs) => {
+    const mine = tabs.find((tab) => tab.id === theirs?.id);
+    const base = knownTabs.get(theirs?.id);
+    return mine && base && revs[mine.id] !== base.rev && !writtenBy(revs[mine.id], windowId) && !isCloudTab(theirs) && !isCloudTab(mine) && sameSign(signTab(mine), base.sign);
+  }).map((tab) => ({ tab, accept: () => { knownTabs.set(tab.id, { rev: revs[tab.id], sign: signTab(tab) }); } }));
 }
 
 // Small emergency fallback. It is only used after IndexedDB fails, and may
@@ -407,7 +579,7 @@ export async function deleteDocument(id) {
         const transaction = db.transaction([STORE_NAME, RECENT_STORE_NAME], "readwrite");
         const store = transaction.objectStore(STORE_NAME);
         const recentStore = transaction.objectStore(RECENT_STORE_NAME);
-        const manifestRequest = store.get("canvas-tabs-manifest");
+        const manifestRequest = store.get(TABS_KEY);
         manifestRequest.onsuccess = () => {
           const storedTabs = manifestRequest.result?.tabs;
           if (Array.isArray(storedTabs)) {
@@ -415,8 +587,8 @@ export async function deleteDocument(id) {
             store.put({
               tabs: prepareTabsForPersistence(remainingTabs),
               savedAt: Date.now(),
-            }, "canvas-tabs-manifest");
-            saveCanvasTabsPagehideBackup(remainingTabs);
+            }, TABS_KEY);
+            store.delete(REVS_KEY); // they no longer belong to it, so the next save reads the list again
           }
         };
         manifestRequest.onerror = () => finish(reject, toPersistenceError(manifestRequest.error, "Unable to delete this notebook.", "write"));

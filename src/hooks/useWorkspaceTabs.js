@@ -11,6 +11,7 @@ import { hydrateFilesSync, hydrateMissingFromCache } from "../features/workspace
 import { isShapeCreationActive, isTransformGestureActive } from "../features/canvas/transformGesture.js";
 import { EDIT_SAVE_DELAY_MS, VIEW_SAVE_DELAY_MS, isViewOnlyChange, planTabSave, shouldWaitForGesture, snapshotContent } from "../features/workspace/tabSavePolicy.js";
 import { flushOpenEditors } from "./useFlushOnLeave.js";
+import { useSharedTabs } from "./useSharedTabs.js";
 import { sceneFingerprint } from "../features/workspace/cloudSaveGuard.js";
 import { hasCloudSceneChange, allowsEmptyCloudSave } from "../features/workspace/cloudSavePolicy.js";
 import { isPristineCanvas } from "../features/workspace/tabClose.js";
@@ -19,7 +20,7 @@ import { workspaceClient } from "../features/workspace/workspaceClient.js";
 import { registerTabOwners, tabBelongsToProvider } from "../features/workspace/diagramOwnership.js";
 import { resolveRemoteTarget } from "../services/storage/storageTargets.js";
 import { referencedTabIds, backlinksFor, buildLinkIndex } from "../features/links/linkIndex.js";
-import { normalizeClosedTabs, buildClosedTabRecord, pushClosedTab, restoreClosedTab, removeClosedTab, isTabBackedByFileOrCloud } from "../features/workspace/closedTabs.js";
+import { MAX_PROTECTED_CLOSED_TABS, normalizeClosedTabs, buildClosedTabRecord, pushClosedTab, restoreClosedTab, removeClosedTab, isTabBackedByFileOrCloud } from "../features/workspace/closedTabs.js";
 import { chapterActivityStore } from "../features/canvas/chapterActivity.js";
 import { withCurrentName } from "../features/workspace/tabLabel.js";
 import { readCloudFile } from "../features/workspace/cloudFileTab.js";
@@ -115,6 +116,7 @@ export function useWorkspaceTabs({
   setDontAskDraftChecked,
   setSavedSketch,
   setStartupChooserOpen,
+  setStorageError,
   showToast,
   sketchReady,
   skipDraftPromptRef,
@@ -678,14 +680,19 @@ export function useWorkspaceTabs({
     });
   }, []);
 
+  // Every stored entry counts: entries past the usual cap were kept on purpose (see pushClosedTab).
+  const adoptClosedTabs = useCallback((stored) => {
+    const seen = new Set(closedTabsRef.current.map((item) => item.closedId));
+    const merged = normalizeClosedTabs([...closedTabsRef.current, ...stored.filter((item) => item && !seen.has(item.closedId)).map(tabWithoutPages)], MAX_PROTECTED_CLOSED_TABS);
+    closedTabsRef.current = merged;
+    setClosedTabs(merged);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     loadClosedTabs().then((stored) => {
       if (cancelled) return;
-      const seen = new Set(closedTabsRef.current.map((item) => item.closedId));
-      const merged = normalizeClosedTabs([...closedTabsRef.current, ...stored.filter((item) => item && !seen.has(item.closedId)).map(tabWithoutPages)]);
-      closedTabsRef.current = merged;
-      setClosedTabs(merged);
+      adoptClosedTabs(stored);
     }).catch((error) => {
       logger.warn("Recently closed canvases could not be restored", { category: "persistence", error });
     });
@@ -1340,10 +1347,9 @@ export function useWorkspaceTabs({
     const flushCanvasTabs = () => {
       if (!canvasTabsRestoredRef.current) return;
       flushOpenEditors();
-      const pending = canvasTabsSaveTimerRef.current !== null || canvasTabsIdleSaveRef.current !== null;
       const latest = captureOpenCanvasTabs();
       canvasTabsRef.current = latest;
-      if (pending || cloudSessionRef.current.active) saveCanvasTabsPagehideBackup(latest);
+      saveCanvasTabsPagehideBackup(latest); // only what is not stored yet, a save on its way included
       saveCanvasTabs(latest).catch(() => {});
     };
     window.addEventListener("pagehide", flushCanvasTabs);
@@ -1352,6 +1358,11 @@ export function useWorkspaceTabs({
       if (canvasTabsSaveTimerRef.current) window.clearTimeout(canvasTabsSaveTimerRef.current);
     };
   }, [captureOpenCanvasTabs]);
+
+  useSharedTabs({
+    activeCanvasIdRef, apiRef, applyCanvasTabSnapshot, canvasTabsRef, canvasTabsRestoredRef, captureOpenCanvasTabs, adoptClosedTabs,
+    roomTabIdRef, setCanvasTabs, setStorageError, showTabContent, showToast, startupFailed: Boolean(startupTabs?.failed),
+  });
 
   useEffect(() => {
     if (!canvasTabsRestoredRef.current) return;
