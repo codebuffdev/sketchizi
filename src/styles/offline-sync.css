@@ -18,6 +18,8 @@
   pointer-events: none;
   font: 500 12.5px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
+html[data-sketchizi-theme="dark"] .sk-offline-layer { --ui-surface-solid: #1b222c; --ui-text: #e2e8f0; --ui-border: #344052; }
+html[data-sketchizi-theme="dark"] .sk-sync-saved { color: #5fd39a; }
 .sk-offline-layer > * { pointer-events: auto; }
 .sk-offline-toast, .sk-sync-notice, .sk-sync-saved, .sk-sync-chip {
   background: var(--ui-surface-solid, #fff); color: var(--ui-text, #1c1c24);
@@ -54,8 +56,8 @@
 @keyframes sk-sync-saved { 0% { opacity: 0; transform: translateY(4px); } 10%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .sk-sync-saved { animation: none; } }
 
-/* Phones: the dock is smaller (30px pills, 10px edge) and the tool dock spans the bottom, so keep the same clearance. */
+/* Phones: the tools span the bottom, with small round buttons above them (drawing-dock.css raises this further). */
 @media (max-width: 640px) {
-  .sk-offline-layer { right: calc(8px + var(--safe-right, 0px)); }
+  .sk-offline-layer { --sk-sync-clearance: 122px; right: calc(8px + var(--safe-right, 0px)); }
   .sk-sync-notice { width: min(320px, 100%); }
 }

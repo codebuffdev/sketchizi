@@ -257,7 +257,7 @@ function Editable({ md, tag = "div", className, placeholder, regKey, registry, o
 
   return createElement(tag, {
     ref: setRef, className, contentEditable: true, suppressContentEditableWarning: true, role: "textbox", "aria-multiline": true,
-    "data-placeholder": placeholder, onInput: handleInput, onFocus, onClick: handleClick,
+    "aria-label": !placeholder || placeholder.startsWith("Type") ? "Text" : placeholder, "data-placeholder": placeholder, onInput: handleInput, onFocus, onClick: handleClick,
     onKeyDown: (event) => onKey?.(event, elRef.current), onPaste: handlePaste,
   });
 }

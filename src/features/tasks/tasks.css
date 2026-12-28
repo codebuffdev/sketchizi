@@ -4,7 +4,7 @@
 
 .tm-theme {
   --tm-canvas: #F8FAFC; --tm-card: #FFFFFF; --tm-line: rgb(226 232 240 / .8); --tm-line-strong: #cbd5e1;
-  --tm-ink: #0f172a; --tm-muted: #64748b; --tm-faint: #94a3b8; --tm-hover: rgb(15 23 42 / .045); --tm-inset: #f1f5f9;
+  --tm-ink: #0f172a; --tm-muted: #5b6b80; --tm-faint: #94a3b8; --tm-hover: rgb(15 23 42 / .045); --tm-inset: #f1f5f9;
   --tm-emerald: #10B981; --tm-rose: #F43F5E; --tm-amber: #F59E0B;
   --tm-emerald-soft: rgb(16 185 129 / .12); --tm-rose-soft: rgb(244 63 94 / .1); --tm-amber-soft: rgb(245 158 11 / .14);
   --tm-shadow: 0 10px 30px -10px rgb(15 23 42 / .25); --tm-glass: rgb(255 255 255 / .82);
@@ -242,7 +242,13 @@ textarea.tm-input { height: auto; padding: 8px 10px; resize: vertical; line-heig
 .tm-rail-label { flex: 1; font-size: 12.5px; font-weight: 600; opacity: 0; transition: opacity .15s; }
 .tm-rail.is-open .tm-rail-label, .tm-rail.is-open .tm-rail-item em { opacity: 1; }
 .tm-rail-item em { font-style: normal; font-size: 11px; opacity: 0; font-variant-numeric: tabular-nums; }
-@media (max-width: 720px) { .tm-rail { left: 8px; top: auto; bottom: 72px; transform: none; } }
+/* A phone: one row at the foot of the page, beside Map, instead of a column over the list. */
+@media (max-width: 720px) {
+  .tm-rail, .tm-rail.is-open { left: 12px; top: auto; bottom: calc(12px + var(--safe-bottom, 0px)); transform: none; flex-direction: row; width: auto; padding: 4px; }
+  .tm-rail-item { padding: 0 9px; }
+  .tm-rail-label, .tm-rail-item em { display: none; }
+  .app:has(.tm-rail) .sketchizi-primary-dock { display: none; } /* To-do closes with the × on its tab */
+}
 
 /* ---- floating pills ---- */
 .tm-pills { position: fixed; right: 16px; bottom: 16px; z-index: 10030; display: flex; gap: 8px; }

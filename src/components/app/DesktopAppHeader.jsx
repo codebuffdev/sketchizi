@@ -1020,7 +1020,7 @@ export default function DesktopAppHeader({
       </button>
 
       </div>
-      <div className="desktop-app-header-island desktop-app-header-island-center" aria-label="Current workspace">
+      <div className="desktop-app-header-island desktop-app-header-island-center" role="group" aria-label="Current workspace">
       </div>
       <div className="desktop-app-header-island desktop-app-header-island-right">
       {collaborationCreationState === "creating" && (

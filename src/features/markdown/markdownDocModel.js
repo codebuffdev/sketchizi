@@ -85,7 +85,9 @@ export const withMarkdownViewMode = (doc, viewMode) => (MARKDOWN_VIEW_MODES.incl
 
 /** Only these schemes may become a live link or image; everything else (javascript:, data: html, ...) is dropped. */
 export function sanitizeUrl(url, { image = false } = {}) {
-  const value = String(url ?? "").trim();
+  // Browsers skip these characters too, so "java<tab>script:" has to be read here the way they read it.
+  // eslint-disable-next-line no-control-regex
+  const value = String(url ?? "").replace(/[\t\n\r]/g, "").replace(/^[\u0000-\u0020]+|[\u0000-\u0020]+$/g, "").trim();
   if (!value) return "";
   if (value.startsWith("#") || value.startsWith("/") || value.startsWith("./") || value.startsWith("../")) return value;
   const scheme = value.match(/^([a-z][a-z0-9+.-]*):/i)?.[1]?.toLowerCase();
