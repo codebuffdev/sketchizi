@@ -9,7 +9,7 @@ import {
 import {
   CALLOUT_KINDS, insertTableAt, moveBlock, moveBlockTo, tableFromRows, tableFromTsv,
   addTableColumn, addTableRow, backspaceAtStart, ensureBlockAnchor, blocksFromMarkdown, blocksToMarkdown, closeTickBlock, colorAllBlocks, convertBlock, detectBlockShortcut, duplicateBlock,
-  detectEnterShortcut, detectTaskShortcut, ensureBlocks, indentListItem, insertAfter, isTextBlock, listLabels, makeBlock, mergeNext,
+  detectEnterShortcut, detectShortcutInFront, detectTaskShortcut, ensureBlocks, indentListItem, insertAfter, isTextBlock, listLabels, makeBlock, mergeNext,
   outlineFromBlocks, pasteBlocks, withTypingFont, fontAboveBlock, outlineGuides, removeBlock, removeBlockRange, removeTableColumn, removeTableRow, replaceBlock, splitBlock, updateTableCell,
 } from "./markdownBlocksModel.js";
 import {
@@ -1048,6 +1048,19 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
         if (!r || (!r.width && !r.height && !r.bottom)) r = el.getBoundingClientRect();
         setSlash((cur2) => ({ id, kind: "at", query: at[1], x: r.left, y: r.bottom + 4, index: cur2 && cur2.id === id && cur2.kind === "at" && cur2.query === at[1] ? cur2.index : 0 }));
       } else if (slashRef.current?.id === id && slashRef.current.kind === "at") setSlash(null);
+    }
+    // "# ", "1. ", "- "… typed in front of text that was there first.
+    if ("md" in cur && md.length > cur.md.length) {
+      const typed = el.textContent, at = caretInfo(el)?.collapsed ? caretOffset(el) : 0;
+      const shortcut = at && at <= 16 && typed.slice(at).replace(/[\s\u200b]/g, "") ? detectShortcutInFront(cur, typed.slice(0, at)) : null;
+      if (shortcut) {
+        const { after } = splitMdAtCaret(el);
+        const code = shortcut.type === "code" ? typedText(el).replace(/\u200b/g, "").replace(/\u00a0/g, " ").slice(3) : undefined;
+        setSlash(null);
+        apply(replaceBlock(blocksRef.current, id, { md }), { record: "type" }); // so that undo gives the typed marks back
+        apply(convertBlock(replaceBlock(blocksRef.current, id, { md: after }), id, { ...shortcut, code }), { focus: { key: id, pos: "start" } });
+        return;
+      }
     }
     if (cur.type === "paragraph") {
       const shortcut = detectBlockShortcut(el.textContent);

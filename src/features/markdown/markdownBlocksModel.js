@@ -210,6 +210,17 @@ export function detectTaskShortcut(raw) {
   return null;
 }
 
+/** The same marks typed in front of text that is already there. `raw` is what stands before the caret. */
+export function detectShortcutInFront(block, raw) {
+  const spec = detectBlockShortcut(raw);
+  if (block.type === "paragraph") return spec;
+  if (block.type === "heading") return spec?.type === "heading" ? spec : null; // "1. " numbers a heading, it does not end it
+  if (block.type !== "li") return null;
+  const checked = detectTaskShortcut(raw);
+  if (checked !== null) return { type: "li", ordered: false, checked };
+  return spec?.type === "heading" || (spec?.type === "li" && spec.ordered !== block.ordered) ? spec : null;
+}
+
 /** Pressing Enter on "```lang" or "---" makes a code block / divider. */
 export function detectEnterShortcut(raw) {
   const t = clean(raw).trim();
