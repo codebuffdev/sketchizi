@@ -4,7 +4,7 @@ test("#, 1., - and the others work in front of text that was written first", asy
   await page.goto("/?editor=1");
   await page.getByRole("button", { name: "Create new tab" }).click({ timeout: 20_000 });
   await page.locator(".canvas-tabs-create-option--markdown").click();
-  const source = page.getByRole("button", { name: /Source/ });
+  const source = { click: async () => { await page.locator(".mdt-bar").waitFor(); await page.keyboard.press("Control+/"); } };
   const area = page.locator("textarea.mdt-source");
   const lines = ["Title **bold**", "Second", "Third", "one", "bullet", "todo", "said", "let a = 1;", "plain"];
   await source.click();

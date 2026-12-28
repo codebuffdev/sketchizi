@@ -4,7 +4,7 @@ test("empty lines in a notebook are still there after a reload and in the source
   await page.goto("/");
   await page.getByRole("button", { name: "Create new tab" }).click({ timeout: 20_000 });
   await page.locator(".canvas-tabs-create-option--markdown").click();
-  const source = page.getByRole("button", { name: /Source/ });
+  const source = { click: async () => { await page.locator(".mdt-bar").waitFor(); await page.keyboard.press("Control+/"); } };
   await source.click();
   await page.locator("textarea.mdt-source").fill("");
   await source.click();

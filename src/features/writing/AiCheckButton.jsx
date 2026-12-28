@@ -89,7 +89,7 @@ export default function AiCheckButton({ field, checker, hidden }) {
       style={bar ? undefined : { ...(place || { left: 0, top: 0 }), visibility: !place || hidden || (typing && kind === "idle") ? "hidden" : "visible" }}
       onMouseDown={keepCaret} onPointerDown={keepCaret} onClick={run}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4.5 11.9 10l5.6 2-5.6 2L10 19.5 8.1 14l-5.6-2 5.6-2ZM18.5 3l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9Z" fill="currentColor" /></svg>
-      <span role="status">{label}</span>
+      <span role="status">{bar && kind === "idle" ? "Check" : label}</span>
     </button>
   );
   return bar ? createPortal(button, bar) : button;

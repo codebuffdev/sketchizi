@@ -19,7 +19,7 @@ async function open(page, text, answer) {
   await page.goto("/");
   await page.getByRole("button", { name: "Create new tab" }).click({ timeout: 20_000 });
   await page.getByRole("menuitem", { name: /^Notebook/ }).click();
-  const source = page.getByRole("button", { name: /Source/ });
+  const source = { click: async () => { await page.locator(".mdt-bar").waitFor(); await page.keyboard.press("Control+/"); } };
   await source.click();
   await page.locator("textarea.mdt-source").fill(text);
   await source.click();

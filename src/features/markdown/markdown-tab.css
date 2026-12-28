@@ -749,3 +749,42 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 .mdt-size-menu .mdt-size-reset { display: block; width: 100%; justify-content: center; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--mdt-text-2); font: 600 12px var(--mdt-sans); text-align: center; cursor: pointer; }
 .mdt-size-menu .mdt-size-reset:hover:not(:disabled) { background: var(--mdt-inline-code); color: var(--mdt-text); }
 .mdt-size-menu .mdt-size-reset:disabled { opacity: 0.45; cursor: default; }
+
+/* ---- the dock (NotebookDock.jsx) ----
+   .mdt-bar is only its place: as wide as the page, so the container rules above still measure it, and not in the way of a click. */
+.mdt-root .mdt-dock { position: absolute; z-index: 20; left: 0; right: 0; bottom: 14px; display: flex; flex-direction: column-reverse; align-items: center; gap: 8px; padding: 0; border: 0; background: none; pointer-events: none; }
+.mdt-dock > * { pointer-events: auto; }
+.mdt-dock-pill { display: flex; align-items: center; gap: 2px; padding: 4px; border: 1px solid var(--mdt-border-strong); border-radius: 12px; background: var(--mdt-surface); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22); }
+.mdt-dock .mdt-menu-wrap { position: relative; margin: 0; }
+.mdt-dock-pill .mdt-btn { min-width: 32px; height: 30px; padding: 0 7px; color: var(--mdt-text); font-size: 12.5px; white-space: nowrap; }
+.mdt-dock-pill .mdt-btn-text { gap: 6px; padding: 0 9px; font-weight: 500; }
+.mdt-dock .mdt-dock-pill .mdt-btn-text > svg + span { display: inline; }
+.mdt-dock-line { width: 1px; height: 18px; margin: 0 4px; background: var(--mdt-border-strong); }
+.mdt-dock .mdt-hint { padding: 0 8px; font-size: 12px; }
+.app .mdt-dock .sk-ai-check.is-in-bar { height: 30px; max-width: 260px; padding: 0 9px; color: var(--mdt-text); font-size: 12.5px; font-weight: 500; }
+.app .mdt-dock .sk-ai-check.is-in-bar span { display: inline; }
+.mdt-dock .mdt-menu { min-width: 226px; max-height: min(560px, calc(100dvh - var(--mdt-top) - 110px)); overflow-y: auto; overscroll-behavior: contain; padding: 5px; border-radius: 12px; color: var(--mdt-text); font-size: 13px; scrollbar-width: thin; scrollbar-color: var(--mdt-border-strong) transparent; }
+.mdt-dock .mdt-dock-more { left: auto; right: -5px; }
+.mdt-dock .mdt-menu button { justify-content: flex-start; gap: 10px; min-height: 31px; padding: 5px 9px; }
+.mdt-dock .mdt-menu button > svg, .mdt-dock-size > svg { flex: none; opacity: 0.8; }
+.mdt-dock .mdt-menu button > :is(kbd, small, i):last-child { margin-left: auto; }
+.mdt-dock .mdt-menu hr { height: 1px; margin: 5px 4px; border: 0; background: var(--mdt-border); }
+.mdt-dock-undo { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+.mdt-dock-size { display: flex; align-items: center; gap: 10px; height: 31px; padding: 0 5px 0 9px; }
+.mdt-dock-size > span { margin-right: auto; }
+.mdt-dock .mdt-dock-size button { justify-content: center; width: 26px; min-height: 26px; height: 26px; margin-left: -6px; padding: 0; font-size: 14px; }
+.mdt-dock .mdt-dock-size .mdt-dock-px { font-size: 13px; font-variant-numeric: tabular-nums; }
+.mdt-dock .mdt-dock-size button:disabled { opacity: 0.4; cursor: default; }
+.mdt-dock .mdt-dock-back { color: var(--mdt-text-2); }
+.mdt-dock-colors { padding: 2px 6px 6px; }
+.mdt-dock .mdt-float-swatches .mdt-swatch { justify-content: center; width: 26px; min-height: 26px; padding: 0; }
+.mdt-dock .mdt-bar-meta:empty { display: none; }
+.mdt-dock .mdt-bar-meta:not(:empty) { padding: 7px 12px; border: 1px solid var(--mdt-border-strong); border-radius: 9px; background: var(--mdt-surface); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22); font-size: 12.5px; }
+/* The line being written never ends up under the dock. */
+.mdt-root.has-dock .mdt-editor { scroll-padding-bottom: 76px; }
+.mdt-root.has-dock .mdt-source { padding-bottom: 76px; scroll-padding-bottom: 76px; }
+.mdt-float .mdt-float-turn { width: auto; padding: 0 8px; white-space: nowrap; }
+.mdt-float .mdt-float-turns { left: 0; transform: none; }
+.mdt-float .mdt-sep { align-self: center; margin: 0 4px; }
+@container mdt-bar (max-width: 520px) { .mdt-dock .mdt-dock-pill :is([title^="Insert"] > svg + span, .mdt-hint), .app .mdt-dock .sk-ai-check.is-in-bar.is-idle span { display: none; } }
+@media (pointer: coarse) { .mdt-dock-pill .mdt-btn, .app .mdt-dock .sk-ai-check.is-in-bar { min-width: 38px; height: 38px; } .mdt-dock .mdt-menu button { min-height: 38px; } }

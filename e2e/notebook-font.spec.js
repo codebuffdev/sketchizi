@@ -6,7 +6,7 @@ test("a notebook is written in IBM Plex Mono italic; emphasis is upright, and a 
   await page.goto("/?editor=1");
   await page.getByRole("button", { name: "Create new tab" }).click({ timeout: 20_000 });
   await page.locator(".canvas-tabs-create-option--markdown").click();
-  const source = page.getByRole("button", { name: /Source/ });
+  const source = { click: async () => { await page.locator(".mdt-bar").waitFor(); await page.keyboard.press("Control+/"); } };
   await source.click();
   await page.locator("textarea.mdt-source").fill('# Title\n\nplain and *leaning* words\n\n<span data-ff="kalam">by hand and *leaning*</span>\n\nswitch');
   await source.click();
@@ -29,7 +29,7 @@ test("a notebook is written in IBM Plex Mono italic; emphasis is upright, and a 
   await page.keyboard.press("ArrowRight"); // closes the bar over the selected word
   await expect(page.locator(".mdt-float")).toHaveCount(0);
   await line("by hand").click({ clickCount: 3, position: { x: 20, y: 14 } });
-  await page.locator(".mdt-btn-font").click();
+  await page.locator(".mdt-float").getByRole("button", { name: "Font" }).click();
   await page.getByRole("menuitem", { name: "IBM Plex Mono Default" }).click();
   await expect(line("by hand").locator("[data-ff]")).toHaveCount(0);
 });

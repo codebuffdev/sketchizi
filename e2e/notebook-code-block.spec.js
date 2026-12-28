@@ -4,7 +4,7 @@ const open = async (page) => {
   await page.goto("/?editor=1");
   await page.getByRole("button", { name: "Create new tab" }).click({ timeout: 20_000 });
   await page.locator(".canvas-tabs-create-option--markdown").click();
-  const source = page.getByRole("button", { name: /Source/ });
+  const source = { click: async () => { await page.locator(".mdt-bar").waitFor(); await page.keyboard.press("Control+/"); } };
   await source.click();
   await page.locator("textarea.mdt-source").fill("Before");
   await source.click();
@@ -12,7 +12,7 @@ const open = async (page) => {
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");
 };
-const markdown = async (page) => { await page.getByRole("button", { name: /Source/ }).click(); return (await page.locator("textarea.mdt-source").inputValue()).trim(); };
+const markdown = async (page) => { await page.keyboard.press("Control+/"); return (await page.locator("textarea.mdt-source").inputValue()).trim(); };
 const code = (page) => page.locator(".mdb-code-text");
 
 test("three backticks open a code block at once, ready to type in", async ({ page }) => {

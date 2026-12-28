@@ -55,10 +55,10 @@ async function openMarkdownDocument(page, text, { stayInSource = false } = {}) {
   await page.getByRole("menuitem", { name: /^Notebook/ }).click();
   await expect(page.locator(".mdt-root")).toBeVisible({ timeout: 20_000 });
   // Write the page through the Source view (exact Markdown).
-  await page.getByRole("button", { name: /Source/ }).click();
+  await page.keyboard.press("Control+/");
   const source = page.locator(".mdt-root textarea").first();
   await source.fill(text);
-  if (!stayInSource) await page.getByRole("button", { name: /Source/ }).click();
+  if (!stayInSource) await page.keyboard.press("Control+/");
 }
 
 test("Save to Notion: create a page inside a chosen page and see progress", async ({ page }) => {

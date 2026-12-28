@@ -63,7 +63,7 @@ test("the cloud asks for a project, and this computer for a name; a download doe
 test("in Source view, and not on top of another dialog", async ({ page }) => {
   await start(page, { picker: true });
   await newNote(page);
-  await page.getByRole("button", { name: /Source/ }).click();
+  await page.keyboard.press("Control+/");
   await page.locator("textarea.mdt-source").click();
   await page.keyboard.press("Control+s");
   await expect(place(page, "This computer")).toContainText("As a file, where you choose");

@@ -12,7 +12,7 @@ const line = (page) => page.locator(".mdt-paper .mdb-edit").last();
 const newNote = async (page, text) => {
   await page.getByRole("button", { name: "Create new tab" }).click({ timeout: 20_000 });
   await page.locator(".canvas-tabs-create-option--markdown").click();
-  const source = page.getByRole("button", { name: /Source/ });
+  const source = { click: async () => { await page.locator(".mdt-bar").waitFor(); await page.keyboard.press("Control+/"); } };
   await source.click();
   await page.locator("textarea.mdt-source").fill("");
   await source.click();

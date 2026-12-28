@@ -103,7 +103,7 @@ export function useSketchiziPreferences({ apiRef, apiReady = false, closePanel, 
       const plainKey = !event.ctrlKey && !event.metaKey && !event.altKey;
       const key = event.key.toLowerCase();
       if (isTyping) return;
-      if (event.key === "/") {
+      if (event.key === "/" && plainKey) { // Ctrl+/ is a Notebook's Markdown source
         if (!canEdit) return;
         event.preventDefault();
         openPanel("icon-library");

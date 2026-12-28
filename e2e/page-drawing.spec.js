@@ -94,7 +94,8 @@ test("Escape first leaves the tool and the selection, then the drawing; deleting
   await done(tab);
   await tab.getByRole("button", { name: "Delete drawing" }).click();
   await expect(tab.locator(".mdb-drawing")).toHaveCount(0);
-  await tab.getByRole("button", { name: "Undo", exact: true }).last().click();
+  await tab.locator(".mdt-dock").getByRole("button", { name: "More" }).click();
+  await tab.getByRole("menuitem", { name: "Undo", exact: true }).click();
   await expect(tab.locator(".mdb-drawing-picture svg path").first()).toBeVisible();
 });
 
@@ -120,7 +121,8 @@ test("a downloaded page holds its drawings as pictures", async ({ page: tab }) =
   await addDrawing(tab); await stroke(tab); await done(tab);
   await tab.getByLabel("Drawing caption").fill("Plan [A]");
   const save = async (name) => {
-    await tab.getByRole("button", { name: /^Download/ }).last().click();
+    await tab.locator(".mdt-dock").getByRole("button", { name: "More" }).click();
+    await tab.getByRole("menuitem", { name: /^Download/ }).click();
     const [file] = await Promise.all([tab.waitForEvent("download"), tab.getByRole("menuitem", { name }).click()]);
     return readFileSync(await file.path(), "utf8");
   };
