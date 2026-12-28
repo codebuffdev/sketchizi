@@ -5,7 +5,7 @@ const add = async (page, name) => {
   await page.locator(`.canvas-tabs-create-option--${name}`).click();
 };
 const openMenu = (page) => page.getByRole("button", { name: "Open application menu" }).click();
-const paper = (page, selector) => page.locator(selector).first().evaluate((node) => getComputedStyle(node).backgroundColor);
+const paper = (page, selector, color) => expect(page.locator(selector).first()).toHaveCSS("background-color", color);
 const canvasColor = (page) => page.evaluate(() => { const at = document.querySelector(".excalidraw canvas.static"); return [...at.getContext("2d").getImageData(at.width / 2, at.height / 3, 1, 1).data].join(); });
 const ROOTS = { markdown: ".mdt-root", thinking: ".tb-root", network: ".nl-root" };
 
@@ -18,24 +18,25 @@ test("a background chosen in a notebook shows there, in the other pages and afte
   const before = await canvasColor(page);
   await add(page, "markdown");
   await expect(page.locator(".mdt-root")).toBeVisible();
-  const normal = await paper(page, ".mdt-root");
+  const normal = "rgb(15, 17, 21)";
+  await paper(page, ".mdt-root", normal);
   await openMenu(page);
   await page.getByRole("button", { name: "Dusk Plum" }).click();
-  expect(await paper(page, ".mdt-root")).toBe("rgb(33, 27, 36)");
+  await paper(page, ".mdt-root", "rgb(33, 27, 36)");
   await expect(page.getByRole("button", { name: "Dusk Plum" })).toHaveAttribute("aria-pressed", "true");
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/page-color.png` });
   // Light has a colour of its own.
   await page.locator(".ska-modes").getByRole("button", { name: "Light" }).click();
   await expect(page.locator(".mdt-root.is-light")).toBeVisible();
   await page.getByLabel("Page background hex colour").fill("#faf7f2");
-  expect(await paper(page, ".mdt-root")).toBe("rgb(250, 247, 242)");
+  await paper(page, ".mdt-root", "rgb(250, 247, 242)");
   await page.locator(".ska-modes").getByRole("button", { name: "Dark" }).click();
-  await expect.poll(() => paper(page, ".mdt-root")).toBe("rgb(33, 27, 36)");
+  await paper(page, ".mdt-root", "rgb(33, 27, 36)");
   await page.keyboard.press("Escape");
   for (const mode of ["thinking", "network"]) {
     await add(page, mode);
     await expect(page.locator(ROOTS[mode])).toBeVisible();
-    expect(await paper(page, ROOTS[mode]), mode).toBe("rgb(33, 27, 36)");
+    await paper(page, ROOTS[mode], "rgb(33, 27, 36)");
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/page-color-${mode}.png` });
   }
   await page.locator(".canvas-tab-item").first().click(); // To-do opens from a drawing
@@ -43,7 +44,7 @@ test("a background chosen in a notebook shows there, in the other pages and afte
   await page.waitForTimeout(700);
   await page.getByRole("button", { name: "Todo List" }).click();
   await expect(page.locator(".tm-root main")).toBeVisible();
-  expect(await paper(page, ".tm-root")).toBe("rgb(33, 27, 36)");
+  await paper(page, ".tm-root", "rgb(33, 27, 36)");
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/page-color-todo.png` });
   await page.waitForTimeout(700);
   await page.locator(".canvas-tab-item").first().click();
@@ -53,8 +54,8 @@ test("a background chosen in a notebook shows there, in the other pages and afte
   await page.waitForTimeout(1500);
   await page.reload();
   await expect(page.locator(".mdt-root")).toBeVisible({ timeout: 20_000 });
-  expect(await paper(page, ".mdt-root")).toBe("rgb(33, 27, 36)");
+  await paper(page, ".mdt-root", "rgb(33, 27, 36)");
   await openMenu(page);
   await page.getByRole("button", { name: "Reset", exact: true }).click();
-  expect(await paper(page, ".mdt-root")).toBe(normal);
+  await paper(page, ".mdt-root", normal);
 });
