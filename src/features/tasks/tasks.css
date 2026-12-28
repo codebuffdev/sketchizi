@@ -243,7 +243,7 @@ textarea.tm-input { height: auto; padding: 8px 10px; resize: vertical; line-heig
 .tm-rail.is-open .tm-rail-label, .tm-rail.is-open .tm-rail-item em { opacity: 1; }
 .tm-rail-item em { font-style: normal; font-size: 11px; opacity: 0; font-variant-numeric: tabular-nums; }
 /* A phone: one row at the foot of the page, beside Map, instead of a column over the list. */
-@media (max-width: 720px) {
+@media (max-width: 760px) {
   .tm-rail, .tm-rail.is-open { left: 12px; top: auto; bottom: calc(12px + var(--safe-bottom, 0px)); transform: none; flex-direction: row; width: auto; padding: 4px; }
   .tm-rail-item { padding: 0 9px; }
   .tm-rail-label, .tm-rail-item em { display: none; }
@@ -580,7 +580,7 @@ input.sketchizi-quick-input:focus, input.sketchizi-quick-input:focus-visible { o
   .tm-day, .tm-day:nth-child(n) { grid-area: auto; min-height: 190px; }
 }
 @media (max-width: 760px) {
-  .tm-page.is-week { padding-left: 62px; padding-right: 14px; }   /* clear of the dock and the rail */
+  .tm-page.is-week { padding-left: 14px; padding-right: 14px; }
   .tm-page.is-week .tm-header { margin-right: 0; }
   .tm-page.is-week .tm-seg button { padding: 0 8px; }
   .tm-week-left { margin-left: 0; }

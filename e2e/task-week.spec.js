@@ -104,8 +104,16 @@ for (const [width, height] of [[1024, 768], [390, 844]]) test(`the week fits ${w
   // The dock, the filter rail and the account button leave the week and its buttons free.
   const box = (selector) => page.locator(selector).first().boundingBox();
   const right = (part) => part.x + part.width;
-  expect((await box(".tm-week-days")).x).toBeGreaterThan(Math.max(right(await box(".tm-rail")), right(await box(".sketchizi-todo-dock-trigger"))));
-  if (width > 760) return;
+  if (width > 760) {
+    expect((await box(".tm-week-days")).x).toBeGreaterThan(Math.max(right(await box(".tm-rail")), right(await box(".sketchizi-todo-dock-trigger"))));
+    return;
+  }
+  // A phone: the filters are a row at the foot, and the last thing on the page scrolls clear of it. The page has its full width.
+  await page.locator(".tm-anyday").evaluate((node) => { for (let el = node; el; el = el.parentElement) el.scrollTop = el.scrollHeight; });
+  const last = await box(".tm-anyday");
+  expect(last.y + last.height).toBeLessThan((await box(".tm-rail")).y);
+  expect(last.x).toBeLessThan(20);
+  await page.locator(".tm-week-strip").scrollIntoViewIfNeeded();
   await expect(page.locator(".tm-day:visible")).toHaveCount(1);
   await page.locator(".tm-week-strip").getByRole("button", { name: /^Saturday/ }).click();
   await expect(page.locator(".tm-day:visible .tm-week-title")).toHaveText(["Swim"]);
