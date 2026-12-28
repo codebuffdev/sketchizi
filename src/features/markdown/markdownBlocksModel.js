@@ -46,6 +46,13 @@ export function ensureBlocks(blocks) {
 
 /* ------------------------------------------------------------------ markdown <-> blocks */
 
+// Empty lines are kept: one blank line only separates two blocks, every further one is an empty paragraph. The same
+// holds inside a quote for its ">" lines. (Other Markdown programs show any number of blank lines as one.)
+const ENDS_WITH_EMPTY = new Set(["code", "hr", "table", "image"]); // ensureBlocks adds the paragraph after these
+const isEmptyParagraph = (b) => b.type === "paragraph" && !b.md.trim();
+/** Blank lines inside one block (Shift+Enter twice) are read back as empty blocks of their own: one newline more. */
+const spreadBlankLines = (md) => md.replace(/\n(?:[^\S\n]*\n)+/g, (run) => "\n".repeat(run.split("\n").length));
+
 export function blocksFromMarkdown(text) {
   // Link anchors (`<!-- ^a1b2 -->` on the line above a block) are blanked out so they never become a paragraph, and
   // handed to the block that starts on the next line. Line numbers stay the same.
@@ -58,7 +65,15 @@ export function blocksFromMarkdown(text) {
   }).join("\n");
   const lines = source.split("\n");
   const out = [];
+  const addEmpty = (from, to, separators) => {
+    let count = -separators;
+    for (let n = from; n < to; n += 1) if (!anchorAt.has(n)) count += 1;
+    for (; count > 0; count -= 1) out.push(makeBlock("paragraph"));
+  };
+  let end = 0; // the first line after the block before
   for (const b of parseMarkdownBlocks(source)) {
+    addEmpty(end, b.line, end ? 1 : 0);
+    end = b.endLine + 1;
     const before = out.length;
     if (b.type === "heading") out.push(makeBlock("heading", { level: b.level, md: b.text }));
     else if (b.type === "paragraph") {
@@ -73,8 +88,12 @@ export function blocksFromMarkdown(text) {
       for (const item of b.items) out.push(makeBlock("li", { ordered: item.ordered, number: item.number, checked: item.checked, depth: item.depth, md: item.text }));
     } else if (b.type === "quote") {
       let current = [];
+      let blank = 0;
+      const first = out.length;
+      const addBlank = (separators) => { for (; blank > separators; blank -= 1) out.push(makeBlock("quote")); blank = 0; };
       const flush = () => {
         if (!current.length) return;
+        addBlank(out.length > first ? 1 : 0);
         const head = current[0].match(CALLOUT_RE);
         if (head) out.push(makeBlock("quote", { callout: head[1].toLowerCase(), md: [head[2], ...current.slice(1)].filter((line, n) => n > 0 || line).join("\n") }));
         else out.push(makeBlock("quote", { md: current.join("\n") }));
@@ -82,13 +101,15 @@ export function blocksFromMarkdown(text) {
       };
       for (const line of lines.slice(b.line, b.endLine + 1)) {
         const bare = line.replace(/^ {0,3}> ?/, "");
-        if (!bare.trim()) flush(); else current.push(bare);
+        if (!bare.trim()) { flush(); blank += 1; } else current.push(bare);
       }
       flush();
+      addBlank(0);
     }
     const anchor = anchorAt.get(b.line - 1);
     if (anchor && out.length > before && out[before].type !== "li") out[before].anchor = anchor;
   }
+  if (end) addEmpty(end, lines.length, 1);
   return ensureBlocks(out);
 }
 
@@ -119,16 +140,19 @@ export function blocksToMarkdown(blocks) {
   const labels = listLabels(blocks);
   let out = "";
   let prev = null;
+  let empty = 0; // empty paragraphs since `prev`
+  let quoted = false; // the run of quotes `prev` belongs to has text already
   for (const b of blocks) {
     let text;
-    if (b.type === "paragraph") { if (!b.md.trim()) continue; text = b.md; }
-    else if (b.type === "heading") text = `${"#".repeat(b.level)} ${b.md}`.trimEnd();
+    if (isEmptyParagraph(b)) { empty += 1; continue; }
+    if (b.type === "paragraph") text = spreadBlankLines(b.md);
+    else if (b.type === "heading") text = `${"#".repeat(b.level)} ${b.md.trimEnd()}`;
     else if (b.type === "li") {
       const marker = b.ordered ? labels.get(b.id) : "-";
-      text = `${"  ".repeat(b.depth)}${marker} ${b.checked === null ? "" : b.checked ? "[x] " : "[ ] "}${b.md}`.trimEnd();
+      text = `${"  ".repeat(b.depth)}${marker} ${b.checked === null ? "" : b.checked ? "[x] " : "[ ] "}${b.md.trimEnd()}`;
     } else if (b.type === "quote") {
       const callout = isCalloutKind(b.callout);
-      const lines = callout && !b.md ? [] : b.md.split("\n").map((line) => (line ? `> ${line}` : ">"));
+      const lines = callout && !b.md ? [] : spreadBlankLines(b.md).split("\n").map((line) => (line ? `> ${line}` : ">"));
       if (callout) lines.unshift(`> [!${b.callout.toUpperCase()}]`);
       text = lines.join("\n");
     } else if (b.type === "code") {
@@ -144,11 +168,16 @@ export function blocksToMarkdown(blocks) {
     } else continue;
     if (b.anchor && b.type !== "li") text = `${anchorComment(b.anchor)}\n${text}`;
     const sameRun = prev && prev.type === "li" && b.type === "li" && (b.depth > 0 || prev.ordered === b.ordered); // a bullet list and a numbered list are two lists
-    const joiner = !prev ? "" : sameRun ? "\n" : prev.type === "quote" && b.type === "quote" ? "\n>\n" : "\n\n";
-    out += joiner + text;
+    const sameQuote = prev?.type === "quote" && b.type === "quote" && !empty;
+    const emptyQuote = b.type === "quote" && !b.callout && !b.md.trim();
+    const joiner = !prev ? "" : sameRun && !empty ? "\n" : sameQuote ? (quoted && !emptyQuote ? "\n>\n" : "\n") : "\n\n";
+    out += joiner + "\n".repeat(empty) + text;
+    quoted = (sameQuote && quoted) || !emptyQuote;
     prev = b;
+    empty = 0;
   }
-  return out ? `${out}\n` : "";
+  if (!out) return "";
+  return `${out}\n${"\n".repeat(empty === 1 && ENDS_WITH_EMPTY.has(prev.type) ? 0 : empty)}`;
 }
 
 /* ------------------------------------------------------------------ typing shortcuts */
@@ -475,7 +504,7 @@ export function pasteBlocks(blocks, id, before, after, text, { font } = {}) {
   const i = indexOfId(blocks, id);
   const cur = blocks[i];
   if (!cur) return null;
-  const mid = withTypingFont(blocksFromMarkdown(text), font).filter((b, n, all) => !(b.type === "paragraph" && !b.md && n === all.length - 1 && all.length > 1));
+  const mid = withTypingFont(blocksFromMarkdown(String(text).replace(/^(?:[^\S\n]*\n)+|\n\s*$/g, "")), font).filter((b, n, all) => !(b.type === "paragraph" && !b.md && n === all.length - 1 && all.length > 1));
   const pieces = [];
   if (before.trim() || (!isTextBlock(cur))) pieces.push({ ...cur, md: before });
   pieces.push(...mid);
