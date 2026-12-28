@@ -81,3 +81,9 @@ test("a concrete error or retry state remains visible even if busy is true", () 
   assert.equal(shouldShowRequestRecoveryNotice({ panelError: "Provider failed", pendingRequest: null, busy: true, retryAttempt: null, newAnswerQuestion: null }), true);
   assert.equal(shouldShowRequestRecoveryNotice({ panelError: "", pendingRequest: null, busy: true, retryAttempt: { requestId: "retry" }, newAnswerQuestion: null }), true);
 });
+
+test("every failure the server has recorded is final: nobody is asked to check its status", () => {
+  for (const code of ["provider_quota_exhausted", "provider_billing_required", "provider_model_unavailable", "provider_configuration_error", "provider_rate_limited", "provider_auth_failed"]) {
+    assert.equal(classifyChatFailure({ status: 502, code }, true), "confirmed_failure", code);
+  }
+});

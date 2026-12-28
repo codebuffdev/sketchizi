@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useDrawerPresence } from "../navigation/useDrawerPresence";
 import { fetchCurrentUserWhenAwake, startGoogleSignIn } from "../auth/authClient.js";
 import { aiApiRequest, aiApiRequestWithTimeout, createRequestId } from "./aiApiClient.js";
-import { forgetAiKey, markAiKeyInUse, onAiKeyChange, readAiKey, saveAiKey } from "./aiKeyStore.js";
+import { forgetAiKey, markAiKeyInUse, onAiKeyChange, readAiKey, readGeminiLimit, rememberGeminiLimit, saveAiKey } from "./aiKeyStore.js";
 import { aiSurface, buildAiContext } from "./workspaceContextBuilder.js";
 import { appendAssistantOnce, classifyChatFailure, classifyRequestStatus, classifyStatusLookupError, recentHistory, shouldShowRequestRecoveryNotice, upsertUserMessage } from "./aiRequestLifecycle.js";
 
@@ -421,9 +421,11 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
     };
   }, [open, authAttempt, ensureConversation]);
 
+  // With an own key, the count is only shown in the settings: it is read when they are open, and again after an answer.
+  const showOwnUsage = chat.provider === "byok" && keyApplied && providerSettingsOpen && !busy;
   useEffect(() => {
     if (!open || auth.status !== "authenticated" || !auth.user?.id) return undefined;
-    if (chat.provider !== "builtin") {
+    if (chat.provider !== "builtin" && !showOwnUsage) {
       usageRequestSequenceRef.current += 1;
       setUsage(null);
       setUsageStatus("idle");
@@ -438,7 +440,7 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
     }
     refreshUsage(chat.conversationId, auth.user.id);
     return () => { usageRequestSequenceRef.current += 1; };
-  }, [open, auth.status, auth.user?.id, chat.conversationId, chat.provider, refreshUsage]);
+  }, [open, auth.status, auth.user?.id, chat.conversationId, chat.provider, showOwnUsage, refreshUsage]);
 
   useEffect(() => {
     const onAuthChanged = (event) => {
@@ -749,7 +751,12 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
           },
         }));
         const failureCode = error.providerFailureCode || error.code;
-        const actionableMessage = failureCode === "provider_rate_limited"
+        const ownKey = chat.provider === "byok";
+        if (ownKey && error.limit) rememberGeminiLimit(error.limit);
+        // With an own key the server says what is wrong with that key; nobody else can repair it.
+        const actionableMessage = ownKey && ["provider_rate_limited", "provider_auth_failed"].includes(failureCode) && error.message
+          ? error.message
+          : failureCode === "provider_rate_limited"
           ? "The AI provider has temporarily reached its token-per-minute limit. Wait a short while before retrying. No successful-question allowance was consumed."
           : failureCode === "context_too_large"
             ? "This content and conversation are too large for one AI request. Try asking about a smaller part. No successful-question allowance was consumed."
@@ -758,7 +765,7 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
               : failureCode === "provider_timeout"
                 ? "The AI provider took too long to respond. Try again shortly. No successful-question allowance was consumed."
                 : error.message || "The AI provider could not complete this request. You can retry this question without adding another message bubble.";
-        setPanelError(withRequestDiagnostics(actionableMessage, error));
+        setPanelError(ownKey && error.limit ? actionableMessage : withRequestDiagnostics(actionableMessage, error));
         if (chat.provider === "builtin" && currentConversationId) await refreshUsage(currentConversationId, auth.user.id);
       } else if (failureKind === "unknown" || failureKind === "reservation_expired") {
         if (failureKind === "reservation_expired") {
@@ -1043,6 +1050,7 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
   if (!presence.present) return null;
 
   const left = usageStatus === "loaded" && usage && !usage.admin ? usage.accountRemaining : null;
+  const geminiLimit = keyApplied && providerSettingsOpen ? readGeminiLimit() : null;
   const modelLabel = chat.provider === "byok" ? (keyApplied ? "Gemini, your key" : "Gemini, add your key") : `Sketchizi AI${Number.isFinite(left) ? ` · ${left} left` : ""}`;
 
   return (
@@ -1130,6 +1138,12 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
                   <label htmlFor="ai-ask-api-key">Gemini API key</label>
                   <div className="ai-ask-key-row"><input id="ai-ask-api-key" type={showKey ? "text" : "password"} autoComplete="off" spellCheck="false" value={apiKey} onChange={(event) => updateApiKey(event.target.value)} placeholder="Paste your Gemini API key" disabled={busy} /><button type="button" onClick={() => setShowKey((value) => !value)}>{showKey ? "Hide" : "Show"}</button></div>
                   <div className="ai-ask-key-actions"><button className="ai-ask-primary" type="button" onClick={applyApiKey} disabled={!apiKey.trim() || busy}>{keyApplied ? "Key ready" : "Use key"}</button><button type="button" onClick={removeApiKey} disabled={!apiKey && !keyApplied}>Remove key</button></div>
+                  {keyApplied && <div className="ai-ask-usage ai-ask-own-usage">
+                    {usageStatus === "loaded" && Number.isInteger(usage?.ownKeyToday) && <span><strong>{usage.ownKeyToday}</strong> {usage.ownKeyToday === 1 ? "answer" : "answers"} today</span>}
+                    {geminiLimit && <span>Google allows <strong>{geminiLimit.value.toLocaleString()}</strong> {geminiLimit.unit} a {geminiLimit.per}</span>}
+                    <a href="https://aistudio.google.com/rate-limit" target="_blank" rel="noreferrer">See your limits at Google</a>
+                    {usageStatus === "loaded" && usage?.ownKeyResetsAt && <small>Only what you asked here. Google starts the day again at {new Date(usage.ownKeyResetsAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.</small>}
+                  </div>}
                   <p>The key stays in this browser until you sign out or remove it, and is sent to Sketchizi only with your questions. On a shared computer, sign out when you are done.</p>
                 </div>
               )}

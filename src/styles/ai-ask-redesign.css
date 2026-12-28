@@ -151,6 +151,8 @@ html:root body .app .ai-ask-panel .ai-ask-usage { gap: 4px 14px; padding: 9px 11
 html:root body .app .ai-ask-panel .ai-ask-usage strong { color: var(--aip-ink); }
 html:root body .app .ai-ask-panel .ai-ask-usage > button { height: 28px; padding: 0 10px; border: 1px solid var(--aip-edge); border-radius: 8px; background: transparent; color: var(--aip-ink); font: inherit; cursor: pointer; }
 html:root body .app .ai-ask-panel .ai-ask-byok-settings { padding: 10px 6px 6px; border: 0; }
+html:root body .app .ai-ask-panel .ai-ask-own-usage { padding: 10px 0 0; }
+html:root body .app .ai-ask-panel .ai-ask-own-usage a { color: var(--ai-ask-accent-strong); text-underline-offset: 2px; }
 html:root body .app .ai-ask-panel .ai-ask-byok-settings p { color: var(--aip-muted); font-size: 11.5px; line-height: 1.45; }
 html:root body .app .ai-ask-panel .ai-ask-byok-settings > label { color: var(--aip-ink); font-size: 12px; }
 html:root body .app .ai-ask-panel :is(.ai-ask-key-row input, .ai-ask-key-row button, .ai-ask-key-actions button:not(.ai-ask-primary)) { min-height: 32px; border: 1px solid var(--aip-edge); border-radius: 9px; background: transparent; color: var(--aip-ink); font-size: 12px; }
@@ -163,3 +165,5 @@ html:root body .app .ai-ask-panel .ai-ask-primary:disabled { background: var(--a
   html:root body .app .ai-ask-panel .ai-ask-model { height: 40px; }
   html:root body .app .ai-ask-panel .ai-ask-starters button { min-height: 44px; }
 }
+html:root body .app .ai-ask-panel .ai-ask-own-usage small { font-size: 11.5px; }
+html:root body .app .ai-ask-panel .ai-ask-error button:not([aria-label]) { flex: none; font-size: 12px; font-weight: 600; line-height: 1.4; white-space: nowrap; }

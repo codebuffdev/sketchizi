@@ -60,6 +60,7 @@ export async function aiApiRequest(path, { method = "GET", body, signal } = {}) 
       error.status = response.status;
       error.code = typeof payload.code === "string" ? payload.code : "ai_request_failed";
       error.requestId = requestId;
+      if (payload.limit && typeof payload.limit === "object") error.limit = payload.limit; // which limit of the own Gemini key was reached
       throw error;
     }
     return payload;
