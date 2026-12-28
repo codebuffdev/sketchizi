@@ -96,6 +96,7 @@ import { findDuplicateTabName } from "./features/workspace/tabLabel.js";
 import { resolveStorageMode } from "./features/canvas/imageImport/imageSizePolicy.js";
 import CloudOptimizeModal from "./features/canvas/imageImport/CloudOptimizeModal.jsx";
 const CloudSaveDialog = lazy(() => import("./features/workspace/CloudSaveDialog.jsx"));
+const BrowserFilesDialog = lazy(() => import("./features/files/BrowserFilesDialog.jsx"));
 const DeveloperStudioInspector = lazy(() => import("./features/workspace/DeveloperStudioInspector.jsx"));
 const StorageTargetNotice = lazy(() => import("./features/workspace/StorageTargetNotice.jsx"));
 import { isCloudSceneRestoring } from "./features/workspace/cloudSavePolicy.js";
@@ -130,7 +131,7 @@ const KubernetesStudio = lazy(() => import("./features/kubernetes-studio/ui/Kube
 const WritingCheck = lazy(() => import("./features/writing/WritingCheck.jsx"));
 const ExportStudioModal = lazy(() => import("./components/app/ExportStudioModal"));
 import AiAskPanel from "./features/ai/AiAskPanel.jsx";
-import { getTabCloudMeta } from "./features/workspace/tabCloudState.js";
+import { BROWSER_FILES_ICON, getTabCloudMeta } from "./features/workspace/tabCloudState.js";
 import ZenHud from "./components/app/ZenHud.jsx";
 import { applyCanvasSpellcheck, clearLegacySpellcheckPreference } from "./features/canvas/nativeSpellcheck.js";
 import { startPeriodicBackendWarmup, wakeBackendOnPageLoad } from "./features/backend/backendWarmup.js";
@@ -615,7 +616,13 @@ function App() {
     openDashboard,
     openWorkspaceDiagram,
     createWorkspaceChapter,
+    saveInBrowser,
+    saveInBrowserAndCloseTab,
+    openBrowserFile,
+    renameBrowserFile,
+    deleteBrowserFile,
   } = useWorkspaceTabs({
+    canvasTabsReady,
     activeCanvasId,
     activeCanvasIdRef,
     apiReady,
@@ -1637,10 +1644,13 @@ function App() {
         showToast(error?.message ? `Couldn't refresh the file link: ${error.message}` : "Couldn't refresh the file link.", "error");
       });
   }, [showToast]);
+  const [browserFilesOpen, setBrowserFilesOpen] = useState(false);
+  const closeBrowserFiles = useCallback(() => setBrowserFilesOpen(false), []);
   const createCanvasTabOrOpenNotion = useCallback((options) => {
     if (options?.type === "notion-open") { setNotionOpenDialog(true); return null; }
     if (options?.type === "studio") { openDevOpsStudio(options.mode); return null; }
     if (options?.type === "open-saved") { openDashboard(); return null; }
+    if (options?.type === "open-browser") { setBrowserFilesOpen(true); return null; }
     if (options?.type === "open-local") { window.dispatchEvent(new CustomEvent("sketchizi:workspace-open-local-file")); return null; }
     return createCanvasTab(options);
   }, [createCanvasTab, openDevOpsStudio, openDashboard]);
@@ -2251,6 +2261,8 @@ function App() {
         onRenameDocument={renameActiveDocument}
         currentDocumentFileBacked={Boolean(currentFile?.handle)}
         onSaveNow={retryLocalSave}
+        onSaveInBrowser={() => saveInBrowser()}
+        currentDocumentInBrowser={Boolean(canvasTabs.find((tab) => tab.id === activeCanvasId)?.browserFileId)}
         onSaveToFile={() => fileActionsRef.current.saveCurrentDrawing?.()}
         onSaveAs={() => fileActionsRef.current.saveDrawingAs?.()}
         isCloudDocument={Boolean(cloudSessionRef.current.active && !cloudDetached)}
@@ -2649,6 +2661,9 @@ function App() {
                     <button type="button" className={`startup-canvas-open-btn startup-canvas-option startup-canvas-option-wide${welcomeDev.connected ? " is-dev-storage" : ""}`} onClick={() => setByodbModalOpen(true)} aria-label={welcomeDev.cta} title={`${welcomeDev.cta}: files are kept in ${welcomeDev.storage}`}>
                       <span className="startup-canvas-option-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8.5 7.5-4.5 4.5 4.5 4.5M15.5 7.5l4.5 4.5-4.5 4.5" /></svg></span>
                     </button>
+                    <button type="button" className="startup-canvas-open-btn startup-canvas-option startup-canvas-option-wide" onClick={() => setBrowserFilesOpen(true)} aria-label="Files in this browser" title="Files you saved in this browser">
+                      <span className="startup-canvas-option-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={BROWSER_FILES_ICON} /></svg></span>
+                    </button>
                     <button type="button" className="startup-canvas-open-btn startup-canvas-option startup-canvas-option-wide" onClick={openLocalFileFromStartup} aria-label="Open Local File" title="Open Local File: from this device">
                       <span className="startup-canvas-option-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h4l2 2.5h6a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z"/></svg></span>
                     </button>
@@ -2850,7 +2865,7 @@ function App() {
                 ? "Some changes aren’t synced yet."
                 : closeTabPrompt.fileBacked
                   ? "Some changes aren’t saved to its file."
-                  : "It’s only saved in this browser."}
+                  : "It’s only a draft so far."}
             </p>
             <div className="canvas-tab-close-choices">
               {!closeTabPrompt.cloudBacked && (
@@ -2861,6 +2876,11 @@ function App() {
               {!closeTabPrompt.cloudBacked && !closeTabPrompt.fileBacked && (
                 <button type="button" className="canvas-tab-close-choice" title="The tab stays open" onClick={() => { setCloseTabPrompt(null); if (!closeTabPrompt.isActive) switchCanvasTab(closeTabPrompt.tabId); setCloudSaveDialogOpen(true); }}>
                   Save to cloud…
+                </button>
+              )}
+              {!closeTabPrompt.cloudBacked && !closeTabPrompt.fileBacked && (
+                <button type="button" className="canvas-tab-close-choice" title="Stays in this browser until you delete it. Open it from + → This browser" onClick={() => saveInBrowserAndCloseTab(closeTabPrompt)}>
+                  Save in browser
                 </button>
               )}
               <button type="button" className="canvas-tab-close-choice" title="Reopen it from Recently closed (Ctrl/Cmd+Shift+T)" autoFocus={closeTabPrompt.cloudBacked} onClick={() => {
@@ -2897,6 +2917,7 @@ function App() {
       </div>}
       <CloudOptimizeModal prompt={cloudOptimizePrompt} isDarkTheme={isDarkTheme} onShrink={confirmCloudOptimize} onKeepLocal={keepCloudLocalOnly} />
       <FileNameDialogHost isDarkTheme={isDarkTheme} />
+      {browserFilesOpen && <Suspense fallback={null}><BrowserFilesDialog isDarkTheme={isDarkTheme} openIds={canvasTabs.map((tab) => tab.browserFileId).filter(Boolean)} onOpen={openBrowserFile} onRename={renameBrowserFile} onDelete={deleteBrowserFile} onClose={closeBrowserFiles} /></Suspense>}
       <Suspense fallback={null}><WritingCheck /></Suspense>
       {cloudSaveDialogOpen && <CloudSaveDialog isDarkTheme={isDarkTheme} initialName={cloudSessionRef.current.active && !cloudDetached ? (cloudSessionRef.current.name || "Cloud diagram") : (currentFile?.name || canvasTabs.find((tab) => tab.id === activeCanvasId)?.name || "Untitled drawing")} onClose={() => setCloudSaveDialogOpen(false)} onSave={saveDrawingToCloud} onOpenByodb={() => setByodbModalOpen(true)} />}
       <Suspense fallback={null}><StorageTargetNotice isDarkTheme={isDarkTheme} onOpenStorage={() => setByodbModalOpen(true)} /></Suspense>

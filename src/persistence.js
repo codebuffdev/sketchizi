@@ -315,7 +315,7 @@ export async function loadCanvasTabs() {
 /** A version of a tab that lost against an edit in another window, as an entry of "Recently closed". One per tab and window. */
 function replacedRecords(tabs, revs = {}) {
   return tabs.map((tab) => {
-    const record = buildClosedTabRecord({ ...tab, name: `Other window: ${tab.name || "Untitled canvas"}`, browserFileId: undefined }, tab.snapshot);
+    const record = buildClosedTabRecord({ ...tab, name: `Other window: ${tab.name || "Untitled canvas"}` }, tab.snapshot);
     return record && { ...record, closedId: `closed-other-${tab.id}-${String(revs[tab.id] || "").split(".")[0]}`, originalId: "" };
   }).filter(Boolean);
 }

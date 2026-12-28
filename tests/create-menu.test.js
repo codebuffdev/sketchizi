@@ -59,7 +59,7 @@ test("document identity distinguishes cloud-backed drawings from local files", (
   const header = readFileSync(new URL("../src/components/app/DesktopAppHeader.jsx", import.meta.url), "utf8");
   const css = readFileSync(new URL("../src/styles/document-location.css", import.meta.url), "utf8");
   // The tab menu's one status line names where the document lives: Saved Files, disk, or this browser only.
-  assert.match(header, /"Saved to disk"\)\s*: saveState === "saved" \? "Autosaved in this browser only" : `Browser draft/);
+  assert.match(header, /"Saved to disk"\)\s*: currentDocumentInBrowser && \["saved", "ready"\]\.includes\(saveState\) \? BROWSER_FILE_LABEL\s*: saveState === "saved" \? "Autosaved in this browser only" : `Browser draft/);
   assert.match(header, /const documentStatusLabel = isCloudDocument/);
   assert.match(header, /cloudStatusLabels\[cloudSaveState\]/);
   assert.match(css, /\.desktop-app-document-location/);

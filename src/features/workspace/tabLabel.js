@@ -30,6 +30,12 @@ export const currentName = (name) => (typeof name === "string" ? name.replace(/^
 
 const CONTENT_KEY = { thinking: "thinkingBoard", markdown: "markdownDoc" };
 
+/** The tab under another name; a board or page keeps the name as its title too. */
+export function withTabName(tab, name) {
+  const key = CONTENT_KEY[tab?.type] || CONTENT_KEY[tab?.mode];
+  return { ...tab, name, ...(key && tab[key] ? { [key]: { ...tab[key], title: name } } : {}) };
+}
+
 /** A stored or cloud tab with that name brought up to date, on the tab and on its board or page (they are kept the same). */
 export function withCurrentName(tab) {
   const key = CONTENT_KEY[tab?.type] || CONTENT_KEY[tab?.mode];

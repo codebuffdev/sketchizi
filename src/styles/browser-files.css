@@ -1,0 +1,27 @@
+/* "This browser": uses the colours of the cloud save dialog. */
+.cloud-save-dialog-backdrop .browser-files { display: flex; flex-direction: column; box-sizing: border-box; width: min(400px, 100%); max-height: min(520px, calc(100dvh - 40px)); padding: 8px; }
+.browser-files-head { display: flex; align-items: center; justify-content: space-between; padding: 0 0 6px 10px; }
+.browser-files-head h2 { margin: 0; color: var(--cs-text); font-size: 15px; font-weight: 650; }
+.browser-files .browser-files-search, .browser-files .browser-files-rename { box-sizing: border-box; height: 34px; padding: 0 10px; border: 1px solid var(--cs-input-border); border-radius: 8px; background: var(--cs-input-bg); color: var(--cs-input-text); font: inherit; font-size: 13px; }
+.browser-files .browser-files-search { flex: none; margin: 0 8px 6px; }
+.cloud-save-dialog-backdrop .browser-files :is(.browser-files-search, .browser-files-rename):is(:focus, :focus-visible) { outline: none !important; border-color: var(--cs-focus) !important; box-shadow: none !important; }
+.browser-files .browser-files-rename { flex: 1; min-width: 0; margin: 5px 0; }
+.browser-files .cloud-save-dialog-error { margin: 4px 8px; }
+.browser-files-empty { margin: 0; padding: 14px 10px 18px; color: var(--cs-muted); font-size: 13px; line-height: 1.5; }
+.browser-files-list { min-height: 0; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.browser-files-row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 6px 0 10px; border-radius: 8px; }
+.browser-files-row:hover, .browser-files-row:focus-within { background: var(--cs-close-hover); }
+.browser-files-icon { display: grid; flex: none; color: var(--cs-muted); }
+.browser-files-icon svg { width: 17px; height: 17px; }
+.browser-files .browser-files-open { display: grid; flex: 1; min-width: 0; gap: 1px; padding: 6px 0; border: 0; background: transparent; color: var(--cs-text); font: inherit; text-align: left; cursor: pointer; }
+.browser-files-open strong, .browser-files-open small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.browser-files-open strong { font-size: 13.5px; font-weight: 550; }
+.browser-files-open small { color: var(--cs-muted); font-size: 12px; }
+.browser-files-tools, .browser-files-sure { display: flex; flex: none; gap: 2px; }
+.browser-files-tools { opacity: 0; }
+.browser-files-row:hover .browser-files-tools, .browser-files-row:focus-within .browser-files-tools { opacity: 1; }
+@media (hover: none) { .browser-files-tools { opacity: 1; } }
+.browser-files-tools button, .browser-files-sure button { display: grid; place-items: center; height: 28px; padding: 0 7px; border: 0; border-radius: 6px; background: transparent; color: var(--cs-muted); font: inherit; font-size: 12.5px; cursor: pointer; }
+.browser-files-tools button:hover, .browser-files-sure button:hover { background: var(--cs-btn-hover); color: var(--cs-text); }
+.browser-files-sure .is-danger, .browser-files-sure .is-danger:hover { color: var(--cs-error-text); font-weight: 600; }
+.browser-files button:focus-visible { outline: 2px solid var(--cs-focus) !important; outline-offset: -2px; }

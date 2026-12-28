@@ -5,7 +5,7 @@ import { startPresenting, useCanPresent } from "../../features/frames/presentEve
 import { useExclusiveTabPanel } from "./tabPanelExclusive.js";
 import { createPortal } from "react-dom";
 import { getTabDisplayName, getTabLabel } from "../../features/workspace/tabLabel.js";
-import { describeTabSync, getTabStatusClass } from "../../features/workspace/tabCloudState.js";
+import { BROWSER_FILES_ICON, describeTabSync, getTabStatusClass } from "../../features/workspace/tabCloudState.js";
 import { describeClosedAt, describeClosedContent } from "../../features/workspace/closedTabs.js";
 import { HOVER_EXIT_ANIMATION_MS, buildTabPreview, computePreviewPosition, createHoverIntent } from "../../features/workspace/tabHoverPreview.js";
 import WorkspaceModeIcon from "../../features/workspace/WorkspaceModeIcon.jsx";
@@ -186,6 +186,7 @@ function TabSwitcherHud({ tabs, activeId }) {
 /** Files that exist already, in the menu for a new tab: [what `onCreate` gets as type, label, hint, icon]. */
 const OPEN_OPTIONS = [
   ["open-saved", "Saved Files", "From the cloud", "M7 18h9.5a3.5 3.5 0 0 0 .6-6.95A5.5 5.5 0 0 0 6.4 9.6 4.2 4.2 0 0 0 7 18Z"],
+  ["open-browser", "This browser", "Kept on this device", BROWSER_FILES_ICON],
   ["open-local", "This computer", "Drawing files", "M4 7a2 2 0 0 1 2-2h4l2 2.5h6a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z"],
 ];
 

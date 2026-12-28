@@ -36,6 +36,7 @@ export function describePreviewStatus(meta, storageLabel = "Cloud") {
     }
   }
   if (meta.fileBacked) return meta.isDirty ? { tone: "pending", label: "Unsaved · File" } : { tone: "saved", label: "Saved · File" };
+  if (meta.syncStatus === "browser") return { tone: "saved", label: "Saved · This browser" };
   return { tone: "pending", label: "Unsaved · Browser draft" };
 }
 

@@ -65,7 +65,7 @@ test("document identity distinguishes cloud-backed drawings from local files in 
 
 test("active-tab status dot follows local autosave state, not file dirty state", () => {
   assert.match(header, /!isCloudDocument && !currentDocumentFileBacked && \["pending", "saving", "saved", "error"\]\.includes\(saveState\)/);
-  assert.match(header, /desktop-app-document-identity-dirty-dot is-\$\{saveState === "saved" \? "draft" : saveState\}/);
+  assert.match(header, /desktop-app-document-identity-dirty-dot is-\$\{saveState === "saved" \? \(currentDocumentInBrowser \? "saved" : "draft"\) : saveState\}/);
   assert.match(header, /canvas-tab-status-dot is-\$\{cloudSaveState\}/);
   assert.match(styles, /\.desktop-app-document-identity-dirty-dot\.is-saved\s*\{/);
   assert.match(styles, /\.desktop-app-document-identity-dirty-dot\.is-pending/);
@@ -77,14 +77,14 @@ test("active-tab status dot follows local autosave state, not file dirty state",
 test("canvas menu groups save, cloud, download and backup actions, one line each with its description as a tooltip", () => {
   assert.match(header, /aria-label="Save and sync"/);
   assert.match(header, /aria-label="Download and export"/);
-  assert.match(header, /aria-label="Save locally"/);
+  assert.match(header, /aria-label=\{browserCopy \? "Save a copy in browser" : "Save in browser"\}/);
   assert.ok(header.includes('"Save to Saved Files"') && header.includes('"Save to Custom Postgres"'));
   assert.ok(header.includes('aria-label={currentDocumentFileBacked ? "Save" : "Save to file…"}'));
   assert.match(header, /aria-label="Download recovery backup"/);
   assert.match(header, /aria-label="Export studio"/);
   assert.ok(header.includes("Export studio..."));
   assert.match(header, /title="Choose PNG, SVG, clipboard and export settings"/);
-  assert.match(header, /title="Keep a copy on this device"/);
+  assert.match(header, /Stays in this browser until you delete it/);
   assert.match(header, /Sync with your Saved Files/);
   assert.match(tabStyles, /\.canvas-tabs-active-menu-action-copy/);
   assert.match(tabStyles, /\.canvas-tabs-action-state\.is-saved/);

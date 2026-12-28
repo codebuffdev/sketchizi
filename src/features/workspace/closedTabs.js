@@ -35,7 +35,12 @@ export function isTabBackedByFileOrCloud(snapshot) {
 export function buildClosedTabRecord(tab, snapshot, now = Date.now()) {
   const source = snapshot || tab?.snapshot || {};
   if (!tab || !(snapshotHasContent(source) || hasOwnContent(tab))) return null;
-  const { snapshot: _ignored, dirty: _dirty, active: _active, todoTabActive: _todoActive, ...shell } = tab;
+  return buildTabRecord(tab, source, now);
+}
+
+/** A tab as something to put away and open again later: detached from a cloud document, a file and a saved browser file. */
+export function buildTabRecord(tab, source, now = Date.now()) {
+  const { snapshot: _ignored, dirty: _dirty, active: _active, todoTabActive: _todoActive, browserFileId: _file, ...shell } = tab;
   return {
     closedId: `closed-${now}-${String(tab.id || "tab").replace(/[^\w-]/g, "")}`,
     closedAt: now,

@@ -19,7 +19,7 @@ import PostgresWorkspaceDashboard from "../../features/workspace/PostgresWorkspa
 import { getCanvasBrowserTitle } from "../../features/files/documentTitle.js";
 import { getCommandPaletteShortcut } from "../../features/commands/platformShortcut.js";
 import { applyTitleBarColor } from "../../features/navigation/titleBarColors.js";
-import { BROWSER_DRAFT_LABEL } from "../../features/workspace/tabCloudState.js";
+import { BROWSER_DRAFT_LABEL, BROWSER_FILE_LABEL, BROWSER_FILES_ICON } from "../../features/workspace/tabCloudState.js";
 import { MAX_PINNED_TABS, PIN_LIMIT_MESSAGE } from "../../features/workspace/tabPinning.js";
 import { getDbSyncView } from "../../features/workspace/syncView.js";
 import { useOfflineStatus } from "../../features/offline/useOfflineStatus.js";
@@ -70,6 +70,7 @@ function ViewCommandIcon({ name }) {
 function CanvasActionIcon({ name }) {
   const paths = {
     save: <><path d="M5 3h12l4 4v14H3V3h2Z" /><path d="M7 3v6h10V3M7 21v-7h10v7" /></>,
+    browser: <path d={BROWSER_FILES_ICON} />,
     cloud: <><path d="M7 18H6a4 4 0 1 1 .8-7.9A6 6 0 0 1 18.5 9 4.5 4.5 0 0 1 18 18h-1" /><path d="m9 14 3-3 3 3M12 11v9" /></>,
     rename: <path d="m14 5 5 5M4 20l4.2-.9L19 8.3a2.1 2.1 0 0 0-3-3L5.2 16.1 4 20Z" />,
     slides: <><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></>,
@@ -273,6 +274,8 @@ export default function DesktopAppHeader({
   onRenameDocument,
   currentDocumentFileBacked = false,
   onSaveNow,
+  onSaveInBrowser,
+  currentDocumentInBrowser = false,
   onSaveToFile,
   onSaveAs,
   onSaveToCloud,
@@ -762,13 +765,13 @@ export default function DesktopAppHeader({
     error: "Cloud save failed",
     conflict: "Cloud save conflict",
   };
-  const localRecoveryHint = isCloudDocument || currentDocumentFileBacked ? undefined
+  const localRecoveryHint = isCloudDocument || currentDocumentFileBacked || currentDocumentInBrowser ? undefined
     : "Sketchizi autosaves this canvas in this browser on this device. Local autosave is not a cloud backup, and not a saved file: save to a file or the cloud for a permanent copy. Closed tabs stay under Recently closed.";
   const documentStatusLabel = isCloudDocument
     ? (cloudStatusLabels[cloudSaveState] || "Saved Files")
     : currentDocumentFileBacked
       ? (currentDocumentDirty ? "Changes not saved to file" : "Saved to disk")
-      : BROWSER_DRAFT_LABEL;
+      : currentDocumentInBrowser ? BROWSER_FILE_LABEL : BROWSER_DRAFT_LABEL;
   const lastSavedLabel = saveStatus?.lastSavedAt
     ? new Date(saveStatus.lastSavedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
     : "No successful local save yet";
@@ -784,6 +787,9 @@ export default function DesktopAppHeader({
       else if (event.key === "Escape") { event.preventDefault(); cancelDocumentRenameRef.current = true; setDocumentNameDraft(activeCanvasTabName); setDocumentNameEditing(false); }
     }} />
   ) : null;
+
+  // A cloud or disk file stays where it is, so this browser gets a copy of it.
+  const browserCopy = !currentDocumentInBrowser && (isCloudDocument || currentDocumentFileBacked);
 
   // The menu's cloud row: saves, retries, or opens the conflict choice, and says which when it is not simply saved.
   const cloudNeedsChoice = isCloudDocument && dbSyncView.action === "resolve";
@@ -1184,7 +1190,7 @@ export default function DesktopAppHeader({
             const renamedTab = canvasTabs.find((tab) => tab.id === tabId);
             startDocumentRename(renamedTab?.name || activeCanvasTabName);
           }}
-          activeStatusClass={`is-${isCloudDocument ? cloudSaveState : currentDocumentFileBacked ? (currentDocumentDirty ? (saveState === "error" ? "error" : "pending") : "saved") : saveState === "error" ? "error" : "draft"}`}
+          activeStatusClass={`is-${isCloudDocument ? cloudSaveState : currentDocumentFileBacked ? (currentDocumentDirty ? (saveState === "error" ? "error" : "pending") : "saved") : saveState === "error" ? "error" : currentDocumentInBrowser ? "saved" : "draft"}`}
           activeStatusLabel={documentStatusLabel}
           previewWorkspaceName={workspaceNameFromDbUri(getCustomBackendConfig().dbUri)}
           previewStorageLabel={isCustomPostgres ? "Postgres" : "Cloud"}
@@ -1196,11 +1202,12 @@ export default function DesktopAppHeader({
                 <span className="canvas-tabs-active-menu-status">
                   {isCloudDocument && <span className={`canvas-tab-status-dot is-${cloudSaveState}`} aria-hidden="true" />}
                   {!isCloudDocument && !currentDocumentFileBacked && ["pending", "saving", "saved", "error"].includes(saveState) && (
-                    <span className={`desktop-app-document-identity-dirty-dot is-${saveState === "saved" ? "draft" : saveState}`} aria-hidden="true" />
+                    <span className={`desktop-app-document-identity-dirty-dot is-${saveState === "saved" ? (currentDocumentInBrowser ? "saved" : "draft") : saveState}`} aria-hidden="true" />
                   )}
                   <span className="canvas-tabs-active-menu-status-detail">{isCloudDocument
                     ? (cloudStatusLabels[cloudSaveState] || "Saved Files")
                     : currentDocumentFileBacked ? (currentDocumentDirty ? "Unsaved file changes" : "Saved to disk")
+                      : currentDocumentInBrowser && ["saved", "ready"].includes(saveState) ? BROWSER_FILE_LABEL
                       : saveState === "saved" ? "Autosaved in this browser only" : `Browser draft · ${saveStateLabel}`}</span>
                 </span>
               </div>
@@ -1224,11 +1231,13 @@ export default function DesktopAppHeader({
               </section>}
 
               <section className="canvas-tabs-active-menu-actions" aria-label="Save and sync">
-                <button type="button" className="canvas-tabs-active-menu-action-button" onClick={() => onSaveNow?.()} aria-label="Save locally" title="Keep a copy on this device">
-                  <CanvasActionIcon name="save" />
-                  <span className="canvas-tabs-active-menu-action-copy">Save locally</span>
-                  {!localRecoveryHint && ["pending", "saving", "error"].includes(saveState) && <span className={`canvas-tabs-action-state is-${saveState}`}>{saveState === "saving" ? "Saving…" : saveState === "pending" ? "Unsaved" : "Issue"}</span>}
-                </button>
+                {!activeIsTodoTab && (
+                  <button type="button" className="canvas-tabs-active-menu-action-button" onClick={() => { onSaveNow?.(); onSaveInBrowser?.(); }} aria-label={browserCopy ? "Save a copy in browser" : "Save in browser"} title={browserCopy ? "Keep a separate copy in this browser" : "Stays in this browser until you delete it, also when the tab is closed. Open it from + → This browser"}>
+                    <CanvasActionIcon name="browser" />
+                    <span className="canvas-tabs-active-menu-action-copy">{browserCopy ? "Save a copy in browser" : "Save in browser"}</span>
+                    {saveState === "error" ? <span className="canvas-tabs-action-state is-error">Issue</span> : currentDocumentInBrowser && <span className="canvas-tabs-action-state is-saved">Saved</span>}
+                  </button>
+                )}
                 <button type="button" className="canvas-tabs-active-menu-action-button" onClick={() => { if (cloudNeedsChoice) close(); cloudRow.run(); }} disabled={cloudRow.disabled} aria-label={cloudNeedsChoice ? "Resolve cloud conflict" : isCustomPostgres ? "Save to Custom Postgres" : "Save to Saved Files"} title={cloudRow.title}>
                   <CanvasActionIcon name="cloud" />
                   <span className="canvas-tabs-active-menu-action-copy">{cloudRow.label}</span>

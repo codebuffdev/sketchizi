@@ -11,6 +11,7 @@ import { hydrateFilesSync, hydrateMissingFromCache } from "../features/workspace
 import { isShapeCreationActive, isTransformGestureActive } from "../features/canvas/transformGesture.js";
 import { EDIT_SAVE_DELAY_MS, VIEW_SAVE_DELAY_MS, isViewOnlyChange, planTabSave, shouldWaitForGesture, snapshotContent } from "../features/workspace/tabSavePolicy.js";
 import { flushOpenEditors } from "./useFlushOnLeave.js";
+import { useBrowserFiles } from "./useBrowserFiles.js";
 import { useSharedTabs } from "./useSharedTabs.js";
 import { sceneFingerprint } from "../features/workspace/cloudSaveGuard.js";
 import { hasCloudSceneChange, allowsEmptyCloudSave } from "../features/workspace/cloudSavePolicy.js";
@@ -69,6 +70,7 @@ export function useWorkspaceTabs({
   apiReady,
   apiRef,
   canvasTabsRef,
+  canvasTabsReady,
   canvasTabsRestoredRef,
   canvasTabsSaveTimerRef,
   closeTabPrompt,
@@ -848,6 +850,10 @@ export function useWorkspaceTabs({
     setCloseTabPrompt(null);
   }, [archiveClosedTab, persistCanvasTabs, returnToWelcomeScreen, showClosedTabToast, switchCanvasTab, toolStyles]);
 
+  // Its content is safe in a file. A copy is only kept while another document shows this tab.
+  const closeSavedTab = useCallback((tabId) => performCloseCanvasTab(tabId, { keepDraft: referencedTabIds(canvasTabsRef.current).has(tabId) }), [performCloseCanvasTab]);
+  const settleBrowserFileRef = useRef(null);
+
   const closeCanvasTab = useCallback((tabId) => {
     if (tabId === activeCanvasIdRef.current) flushOpenEditors(); // words typed just now count as well
     const currentTabs = canvasTabsRef.current;
@@ -889,13 +895,21 @@ export function useWorkspaceTabs({
     // A clean file/cloud-backed canvas can close directly. Unbacked content
     // still needs the recovery choice even if its dirty bit has not propagated.
     const needsCloseConfirmation = !pristine && (!fileBacked && !cloudBacked || hasUnsavedChanges);
+    // A tab saved in this browser has its file: that is brought up to date, and nothing needs asking.
+    if (tab.browserFileId && !cloudBacked && !fileBacked) {
+      settleBrowserFileRef.current(tabId).then((saved) => {
+        if (saved) closeSavedTab(tabId);
+        else setCloseTabPrompt({ tabId, name: tab.name, isActive, cloudBacked, fileBacked });
+      });
+      return;
+    }
     if (needsCloseConfirmation && !skipDraftPromptRef.current) {
       setDontAskDraftChecked(false);
       setCloseTabPrompt({ tabId, name: tab.name, isActive, cloudBacked, fileBacked });
       return;
     }
     performCloseCanvasTab(tabId);
-  }, [captureCanvasTabSnapshot, performCloseCanvasTab, showToast]);
+  }, [captureCanvasTabSnapshot, closeSavedTab, performCloseCanvasTab, showToast]);
 
   // "Save to file" from the close prompt. Only close once the canvas is really
   // linked to a file; a cancelled picker leaves the tab open. The archive made
@@ -1359,6 +1373,16 @@ export function useWorkspaceTabs({
     };
   }, [captureOpenCanvasTabs]);
 
+  const { saveInBrowser, settleBrowserFile, openBrowserFile, renameBrowserFile, deleteBrowserFile } = useBrowserFiles({
+    activeCanvasIdRef, canvasTabsRef, canvasTabsReady, captureOpenCanvasTabs, persistCanvasTabs, setStartupChooserOpen, showToast, startupChoiceMadeRef, switchCanvasTab, selectWorkspaceTab,
+  });
+  settleBrowserFileRef.current = settleBrowserFile;
+  // "Save in browser" from the close prompt.
+  const saveInBrowserAndCloseTab = useCallback(async ({ tabId }) => {
+    setCloseTabPrompt(null);
+    if (await saveInBrowser(tabId)) closeSavedTab(tabId);
+  }, [closeSavedTab, saveInBrowser]);
+
   useSharedTabs({
     activeCanvasIdRef, apiRef, applyCanvasTabSnapshot, canvasTabsRef, canvasTabsRestoredRef, captureOpenCanvasTabs, adoptClosedTabs,
     roomTabIdRef, setCanvasTabs, setStorageError, showTabContent, showToast, startupFailed: Boolean(startupTabs?.failed),
@@ -1414,6 +1438,11 @@ export function useWorkspaceTabs({
     performCloseCanvasTab,
     closeCanvasTab,
     saveAndCloseTab,
+    saveInBrowser,
+    saveInBrowserAndCloseTab,
+    openBrowserFile,
+    renameBrowserFile,
+    deleteBrowserFile,
     reorderCanvasTabs,
     togglePinCanvasTab,
     openDashboard,

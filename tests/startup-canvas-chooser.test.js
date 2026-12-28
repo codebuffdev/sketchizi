@@ -56,9 +56,9 @@ test("Dev Mode is an icon beside the open-file buttons, and names the storage in
   for (const text of ["files are kept in ${welcomeDev.storage}", "aria-label={welcomeDev.cta}", "startup-canvas-dev-badge", "startup-canvas-body"]) {
     assert.ok(appSource.includes(text), `missing: ${text}`);
   }
-  // The button opens the Custom Postgres drawer; the two open-file buttons follow it.
+  // The button opens the Custom Postgres drawer; the three buttons for files follow it: this browser, this computer, the cloud.
   assert.match(appSource, /onClick=\{\(\) => setByodbModalOpen\(true\)\} aria-label=\{welcomeDev\.cta\}/);
-  assert.equal((appSource.match(/startup-canvas-option startup-canvas-option-wide/g) || []).length, 3);
+  assert.equal((appSource.match(/startup-canvas-option startup-canvas-option-wide/g) || []).length, 4);
   assert.doesNotMatch(appSource, /startup-canvas-devbar/); // it took the foot of the rail
   assert.match(chooserCss, /\.startup-canvas-layout \{[^}]*grid-template-columns: 296px minmax\(0, 1fr\)/);
   assert.match(chooserCss, /width: min\(1240px/);
