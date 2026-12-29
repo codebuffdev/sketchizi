@@ -154,10 +154,13 @@ test("14. the sync layer sits above the HUD dock footprint and below its z-index
   const dock = ruleBody(read("src/styles/map-dock.css"), ".app .sk-hud-dock");
   const dockBottomEdge = px(dock, "bottom");
   const dockZ = Number((/z-index:\s*(\d+)/.exec(dock) || [])[1]);
-  // Tallest thing sharing the bottom edge: the Zen/Map/Todo pills (40px circles, map-dock.css) and the options bar (36px controls, 5px padding, border).
+  // Tallest thing sharing the bottom edge: the Zen/Map/Todo pills (40px circles, map-dock.css) and the options bar (its tallest controls, padding, border).
   const pillHeight = Number((/Globe left of Focus \((\d+)px circles\)/.exec(read("src/styles/map-dock.css")) || [])[1]);
-  const centreDock = 48;
-  assert.match(read("src/styles/drawing-dock.css"), /\.sk-opt-bar \{[^}]*padding: 5px 8px/);
+  const options = read("src/styles/drawing-dock.css");
+  const controls = [...options.matchAll(/--do-h: (\d+)px/g)].map((match) => Number(match[1]));
+  const padding = Number((/\.sk-opt-bar \{[^}]*padding: (\d+)px/.exec(options) || [])[1]);
+  assert.ok(controls.length && padding > 0, "the options bar's size was read from its CSS");
+  const centreDock = Math.max(...controls) + 2 * padding + 2;
   assert.match(read("src/styles/drawing-dock.css"), /\.sk-offline-layer[^{]*\{ --sk-sync-clearance: calc\(var\(--dd-rows\) \+ 56px\); \}/, "on phones the notices rise with the buttons");
   const dockTallest = Math.max(pillHeight, centreDock);
   assert.equal(pillHeight, 40, "pill height read from its CSS");
