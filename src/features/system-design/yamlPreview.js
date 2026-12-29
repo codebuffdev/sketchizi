@@ -1,6 +1,13 @@
 // Live YAML previews and studio-mode badges derived from node metadata. Pure strings, no yaml dependency.
 
+import { composeLimits, cpuQuantity, memoryQuantity, readMachine } from "./machine.js";
 import { getPrimitive } from "./primitives.js";
+
+function k8sLimits(value) {
+  const machine = readMachine(value);
+  if (!machine?.cpu && !machine?.memory) return [];
+  return ["          resources:", "            requests:", ...(machine.cpu ? [`              cpu: ${cpuQuantity(machine.cpu)}`] : []), ...(machine.memory ? [`              memory: ${memoryQuantity(machine.memory)}`] : [])];
+}
 
 export const STUDIO_MODES = [
   { id: "canvas", label: "Canvas" },
@@ -113,6 +120,7 @@ export function kubernetesYaml(nodes, edges = []) {
       `          image: ${node.image}`,
       "          ports:",
       `            - containerPort: ${node.port}`,
+      ...k8sLimits(node.machine),
       "---",
       "apiVersion: v1",
       "kind: Service",
@@ -139,7 +147,8 @@ export function composeYaml(nodes, edges = []) {
   for (const node of runnable) {
     const name = names.get(node.id);
     lines.push(`  ${name}:`, `    image: ${node.image}`, "    ports:", `      - "${node.port}:${node.port}"`);
-    if (node.replicas > 1) lines.push("    deploy:", `      replicas: ${node.replicas}`);
+    const limits = composeLimits(node.machine, "      ");
+    if (node.replicas > 1 || limits.length) lines.push("    deploy:", ...(node.replicas > 1 ? [`      replicas: ${node.replicas}`] : []), ...limits);
     const deps = edges
       .filter((edge) => edge.from === node.id)
       .map((edge) => nodes.find((n) => n.id === edge.to))

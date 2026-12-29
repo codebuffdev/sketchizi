@@ -36,6 +36,9 @@ export function cardSize(node) {
   return hit ? `${copies} × ${each} · ${hit}` : `${copies} ${copies === 1 ? "copy" : "copies"} × ${each}`;
 }
 
+/** Parts that run in many places by themselves: a single one is not a weak spot. */
+export const SPREAD_OUT = new Set(["dns", "cdn", "external-api", "object-storage", "cold-storage"]);
+
 /**
  * Where a connector's name goes: beside its longest straight stretch, or nowhere when that is too short for it or another
  * connector (`routes`: every connector's points) runs through that spot, as where a line splits.

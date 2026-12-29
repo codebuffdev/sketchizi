@@ -2,6 +2,7 @@ import { routeOrthogonal, roundedPath } from "./orthogonalRouter.js";
 import { formatRps, nodeCapacity } from "./trafficSimulator.js";
 import { nodeFacets, serviceNames } from "./yamlPreview.js";
 import { getPrimitive, isAnnotationKind } from "./primitives.js";
+import { machineText } from "./machine.js";
 import { cardLine, cardSize, edgeLabelPlace } from "./cardText.js";
 import { NODE_SIZE } from "./sceneModel.js";
 import { iconShapesToSvg } from "./primitiveIconShapes.js";
@@ -101,10 +102,10 @@ export function buildSystemDesignSvg({
     const used = Number.isFinite(telemetry?.utilization) ? Math.max(0, Math.min(1, telemetry.utilization)) : 1;
     const x = node.x, y = node.y, middle = y + h / 2, textX = x + 64;
     const chars = Math.max(6, Math.floor((w - 74) / 7.9));
-    const names2 = wrapText(node.label || node.kind || "Component", chars, 2);
+    const size = cardSize(node), machine = machineText(node.machine);
+    const names2 = wrapText(node.label || node.kind || "Component", chars, machine ? 1 : 2);
     const facts = wrapText(line.text, Math.max(8, Math.floor((w - 74) / 6.5)), 1)[0] || "";
-    const size = cardSize(node);
-    const firstLine = middle - (size ? 11 : 3) - (names2.length - 1) * 8;
+    const firstLine = middle - (size && machine ? 22 : size || machine ? 11 : 3) - (names2.length - 1) * 8;
     const title = names2.map((text, index) => `<tspan x="${textX}" dy="${index ? 17 : 0}">${escapeXml(text)}</tspan>`).join("");
     const glyph = node.customIcon?.src
       ? `<image href="${escapeXml(node.customIcon.src)}" x="${x + 20}" y="${middle - 13}" width="26" height="26" preserveAspectRatio="xMidYMid meet"/>`
@@ -112,12 +113,12 @@ export function buildSystemDesignSvg({
         ? `<path d="${escapeXml(node.customIcon.svgPath)}" transform="translate(${x + 21} ${middle - 12})" fill="${accent}"/>`
         : iconShapesToSvg(getPrimitive(node.kind)?.icon, { x: x + 22, y: middle - 11, size: 22, color: accent });
     const bar = running && node.kind !== "client"
-      ? `<rect x="${x + 13}" y="${y + h - 7}" width="${w - 26}" height="3" rx="1.5" fill="${border}"/><rect x="${x + 13}" y="${y + h - 7}" width="${(w - 26) * used}" height="3" rx="1.5" fill="${statusColor}"/>`
+      ? `<rect x="${x + 13}" y="${y + h - 6}" width="${w - 26}" height="3" rx="1.5" fill="${border}"/><rect x="${x + 13}" y="${y + h - 6}" width="${(w - 26) * used}" height="3" rx="1.5" fill="${statusColor}"/>`
       : "";
     const percent = running && telemetry.utilization != null ? ` · ${Number.isFinite(telemetry.utilization) ? Math.round(telemetry.utilization * 100) : "∞"}% in use` : "";
-    return `<g data-node-id="${escapeXml(node.id)}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="${card}" stroke="${status === "overloaded" || status === "down" ? statusColor : border}" stroke-width="1.2"/><rect x="${x + 13}" y="${middle - 20}" width="40" height="40" rx="11" fill="${accent}" fill-opacity=".15"/>${glyph}<text x="${textX}" y="${firstLine}" font-size="15" font-weight="600" fill="${primary}">${title}</text><text x="${textX}" y="${firstLine + (names2.length - 1) * 17 + 18}" font-size="13" fill="${lineColor}">${escapeXml(facts)}</text>${size ? `<text x="${textX}" y="${firstLine + (names2.length - 1) * 17 + 35}" font-size="12" fill="${secondary}">${escapeXml(size)}</text>` : ""}${bar}<title>${escapeXml(node.label || node.kind || "Component")} · fits ${escapeXml(formatRps(nodeCapacity(node)))}/s${percent}</title></g>`;
+    return `<g data-node-id="${escapeXml(node.id)}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="${card}" stroke="${status === "overloaded" || status === "down" ? statusColor : border}" stroke-width="1.2"/><rect x="${x + 13}" y="${middle - 20}" width="40" height="40" rx="11" fill="${accent}" fill-opacity=".15"/>${glyph}<text x="${textX}" y="${firstLine}" font-size="15" font-weight="600" fill="${primary}">${title}</text><text x="${textX}" y="${firstLine + (names2.length - 1) * 17 + (size && machine ? 16 : 18)}" font-size="13" fill="${lineColor}">${escapeXml(facts)}</text>${size ? `<text x="${textX}" y="${firstLine + (names2.length - 1) * 17 + (machine ? 31 : 35)}" font-size="12" fill="${secondary}">${escapeXml(size)}</text>` : ""}${machine ? `<text x="${textX}" y="${firstLine + (names2.length - 1) * 17 + (size ? 46 : 35)}" font-size="12" fill="${secondary}">${escapeXml(machine)}</text>` : ""}${bar}<title>${escapeXml(node.label || node.kind || "Component")} · fits ${escapeXml(formatRps(nodeCapacity(node)))}/s${percent}</title></g>`;
   }).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${bounds.width}" height="${bounds.height}" viewBox="${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}" role="img" aria-label="System Design architecture diagram"><defs><marker id="sd-arrow" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0 0 L0 6 L8 3 z" fill="${darkMode ? "#7f8b9b" : "#7b8694"}"/></marker></defs>${surface !== "none" ? `<rect x="${bounds.x}" y="${bounds.y}" width="${bounds.width}" height="${bounds.height}" fill="${surface}"/>` : ""}${sectionMarkup}${edgeMarkup}${nodeMarkup}${noteMarkup}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${bounds.width}" height="${bounds.height}" viewBox="${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}" font-family="Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" role="img" aria-label="System Design architecture diagram"><defs><marker id="sd-arrow" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0 0 L0 6 L8 3 z" fill="${darkMode ? "#7f8b9b" : "#7b8694"}"/></marker></defs>${surface !== "none" ? `<rect x="${bounds.x}" y="${bounds.y}" width="${bounds.width}" height="${bounds.height}" fill="${surface}"/>` : ""}${sectionMarkup}${edgeMarkup}${nodeMarkup}${noteMarkup}</svg>`;
 }
 
 export function svgToCanvas(svgString, scale = 1) {

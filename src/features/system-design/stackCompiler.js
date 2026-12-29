@@ -1,3 +1,4 @@
+import { composeLimits, cpuQuantity, memoryQuantity, readMachine } from "./machine.js";
 import { serviceNames } from "./yamlPreview.js";
 
 const RUNNABLE = (node) => node.kind !== "client" && node.kind !== "dns" && node.kind !== "cdn" && node.image && !String(node.image).startsWith("n/a");
@@ -77,6 +78,7 @@ export function compileKubernetesStack(nodes = [], edges = []) {
       ].join("\n"));
     }
     const stateful = ["sql", "read-replica", "nosql", "redis", "queue", "pubsub", "warehouse", "search", "object-storage"].includes(node.kind);
+    const machine = readMachine(node.machine) || {};
     const workload = stateful ? "StatefulSet" : "Deployment";
     docs.push([
       "apiVersion: apps/v1", `kind: ${workload}`, "metadata:", `  name: ${name}`, "  namespace: prod", "spec:",
@@ -89,10 +91,11 @@ export function compileKubernetesStack(nodes = [], edges = []) {
       ...(node.kind === "read-replica" ? ["          env:", "            - name: POSTGRES_REPLICATION_MODE", "              value: replica", "            - name: POSTGRES_PRIMARY_HOST", "              value: postgres"] : []),
       "          ports:",
       `            - name: app`, `              containerPort: ${Number(node.port) || 8080}`,
-      "          resources:", "            requests:", "              cpu: 100m", "              memory: 128Mi", "            limits:", "              cpu: 1000m", "              memory: 512Mi",
+      "          resources:", "            requests:", `              cpu: ${machine.cpu ? cpuQuantity(machine.cpu) : "100m"}`, `              memory: ${machine.memory ? memoryQuantity(machine.memory) : "128Mi"}`,
+      "            limits:", `              cpu: ${machine.cpu ? cpuQuantity(machine.cpu) : "1000m"}`, `              memory: ${machine.memory ? memoryQuantity(machine.memory) : "512Mi"}`,
       ...(stateful && volumePath(node.kind) ? ["          volumeMounts:", "            - name: data", `              mountPath: ${volumePath(node.kind)}`] : []),
       ...((Object.keys(env).length || node.kind === "sql") ? ["          envFrom:", ...(Object.keys(env).length ? ["            - configMapRef:", `                name: ${name}-config`] : []), ...(node.kind === "sql" ? ["            - secretRef:", `                name: ${name}-credentials`] : [])] : []),
-      ...(stateful && volumePath(node.kind) ? ["  volumeClaimTemplates:", "    - metadata:", "        name: data", "      spec:", "        accessModes: [ReadWriteOnce]", "        resources:", "          requests:", "            storage: 10Gi"] : []),
+      ...(stateful && volumePath(node.kind) ? ["  volumeClaimTemplates:", "    - metadata:", "        name: data", "      spec:", "        accessModes: [ReadWriteOnce]", "        resources:", "          requests:", `            storage: ${machine.disk ? memoryQuantity(machine.disk) : "10Gi"}`] : []),
     ].join("\n"));
     const serviceType = node.kind === "load-balancer" ? "LoadBalancer" : "ClusterIP";
     docs.push([
@@ -153,7 +156,8 @@ export function compileDockerCompose(nodes = [], edges = []) {
     }
     if (node.kind === "pubsub") lines.push("    command:", "      [\"-js\", \"--store_dir\", \"/data\"]");
     if (node.kind === "websocket-gateway") lines.push("    labels:", "      - \"traefik.http.middlewares.websocket.headers.customrequestheaders.Connection=Upgrade\"", "      - \"traefik.http.middlewares.websocket.headers.customrequestheaders.Upgrade=websocket\"");
-    if (Number(node.replicas) > 1) lines.push("    deploy:", `      replicas: ${Number(node.replicas)}`);
+    const limits = composeLimits(node.machine, "      ");
+    if (Number(node.replicas) > 1 || limits.length) lines.push("    deploy:", ...(Number(node.replicas) > 1 ? [`      replicas: ${Number(node.replicas)}`] : []), ...limits);
     lines.push("    networks:", "      - sketchizi");
   }
   lines.push("networks:", "  sketchizi:", "    driver: bridge");

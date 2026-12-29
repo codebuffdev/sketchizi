@@ -1,3 +1,4 @@
+import { SPREAD_OUT } from "./cardText.js";
 import { formatRps } from "./trafficSimulator.js";
 import { getPrimitive } from "./primitives.js";
 import { fixCopies, turnOn, setHealthy } from "./trafficFixes.js";
@@ -89,7 +90,7 @@ export function deriveArchitectureDiagnostic(nodes = [], simulation = null, edge
 
   const singlePoint = nodes
     .map((node) => ({ node, metrics: simulation.nodes[node.id] }))
-    .filter(({ node, metrics }) => metrics?.incomingRps > 0 && metrics.status !== "down" && Number(node.replicas) <= 1 && node.kind !== "client")
+    .filter(({ node, metrics }) => metrics?.incomingRps > 0 && metrics.status !== "down" && Number(node.replicas) <= 1 && node.kind !== "client" && !(SPREAD_OUT.has(node.kind) && Number(node.replicas) === 1))
     .sort((a, b) => b.metrics.incomingRps - a.metrics.incomingRps)[0];
   if (singlePoint) add("warning", `Single Point of Failure: ${singlePoint.node.label} has ${singlePoint.node.replicas} replica under ${formatRps(singlePoint.metrics.incomingRps)}/s load — add a replica.`, `${singlePoint.node.label} has only one copy. If it stops, everything behind it stops.`, fixCopies(singlePoint.node, 0, 2));
 

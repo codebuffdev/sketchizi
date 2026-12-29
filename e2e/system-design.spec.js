@@ -116,3 +116,22 @@ test("on a phone the bars stay inside the screen", async ({ page }) => {
   const row = await studio.locator(".sd-parts").boundingBox();
   expect(row.y + row.height).toBeLessThanOrEqual(tools.y);
 });
+
+test("the machine of a part shows on its card, can be changed, and survives a reload", async ({ page }) => {
+  const studio = await openSystemDesign(page);
+  await studio.getByRole("button", { name: /^Order pipeline/ }).click();
+  await expect(card(studio, "Orders DB")).toContainText("4 CPU, 16 GB, 200 GB disk");
+  await expect(card(studio, "Client")).not.toContainText("CPU");
+  await card(studio, "Order Service").locator(".sd-node-label").click({ force: true });
+  await studio.getByRole("button", { name: "Settings" }).click();
+  const machine = studio.getByRole("group", { name: "Machine of one copy" });
+  await machine.getByLabel("CPUs").fill("8");
+  await machine.getByLabel("CPUs").press("Enter");
+  await machine.getByLabel("Memory (GB)").fill("32");
+  await machine.getByLabel("Memory (GB)").press("Enter");
+  await expect(card(studio, "Order Service")).toContainText("8 CPU, 32 GB");
+  await expect(card(studio, "Order Service")).toContainText("Handles 72k/s"); // a size is a note, not a speed
+  await page.waitForTimeout(1500); // saved a moment later
+  await page.reload();
+  await expect(page.locator(".sd-node", { hasText: "Order Service" })).toContainText("8 CPU, 32 GB");
+});

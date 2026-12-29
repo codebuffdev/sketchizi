@@ -1,3 +1,4 @@
+import { hasMachine } from "./machine.js";
 import { useEffect, useRef, useState } from "react";
 import { ACCENTS, HEALTH_OVERRIDES, PROTOCOLS, getPrimitive, isAnnotationKind } from "./primitives.js";
 import { formatRps } from "./trafficSimulator.js";
@@ -230,6 +231,18 @@ export default function ContextualInspectorDrawer({ selection, mode, simulation,
                   </label>
                   <Slider label="Copies" value={item.replicas} min={0} max={20} disabled={!canEdit} onLive={(v) => patchNode({ replicas: v }, true)} onCommit={(v) => patchNode({ replicas: v })} />
                   <Slider label="One copy handles (requests/s)" value={item.capacityPerReplica} min={100} max={50000} step={100} disabled={!canEdit} format={(v) => formatRps(v)} onLive={(v) => patchNode({ capacityPerReplica: v }, true)} onCommit={(v) => patchNode({ capacityPerReplica: v })} />
+                  {hasMachine(item.kind) && (
+                    <div className="sd-field sd-machine" role="group" aria-label="Machine of one copy"><span>Machine of one copy</span>
+                      <div>{[["cpu", "CPUs"], ["memory", "Memory (GB)"], ["disk", "Disk (GB)"]].map(([key, name]) => (
+                        <label key={key}><span>{name}</span>
+                          <input key={`${item.id}-${item.machine?.[key] ?? ""}`} aria-label={name} type="number" min="0" step="any" placeholder="–" defaultValue={item.machine?.[key] ?? ""} disabled={!canEdit}
+                            onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }}
+                            onBlur={(event) => { if (Number(event.target.value) !== (item.machine?.[key] ?? 0)) patchNode({ machine: { [key]: Number(event.target.value) } }); }} />
+                        </label>))}
+                      </div>
+                      <p className="sd-hint">Shown on the card and used in the Code files. It does not change how many requests it handles.</p>
+                    </div>
+                  )}
                   {(item.kind === "redis" || item.kind === "cdn" || getPrimitive(item.kind)?.cache) && (
                     <Slider label="Cache hit rate" value={Math.round(item.cacheHitRate * 100)} min={0} max={100} disabled={!canEdit} format={(v) => `${v}%`} onLive={(v) => patchNode({ cacheHitRate: v / 100 }, true)} onCommit={(v) => patchNode({ cacheHitRate: v / 100 })} />
                   )}

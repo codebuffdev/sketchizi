@@ -8,6 +8,7 @@
 // rectangle/arrow is an invisible hit-target (opacity 0) that still gives us native selection, drag, resize, undo and
 // multi-select, with exactly one selection box. Drawing both is what produced the "smaller duplicate card" bug.
 
+import { readMachine, startMachine } from "./machine.js";
 import { createNodeMeta, getPrimitive, isAnnotationKind, ACCENTS, HEALTH_OVERRIDES, PROTOCOLS } from "./primitives.js";
 import { choosePorts, routeOrthogonal } from "./orthogonalRouter.js";
 import { isDefaultIconStyle, normalizeIconStyle } from "../icon-library/styling/iconStylePresets.js";
@@ -70,6 +71,7 @@ function sanitizeMeta(meta) {
   };
   // Optional appearance override (Icon Appearance). Emitted only when non-default so existing meta shapes are unchanged.
   const iconStyle = meta.iconStyle && !isDefaultIconStyle(meta.iconStyle) ? normalizeIconStyle(meta.iconStyle) : null;
+  const machine = readMachine(meta.machine); // absent in designs from before it existed
   return {
     ...createNodeMeta(primitive.kind),
     label: typeof meta.label === "string" && meta.label.trim() ? meta.label.slice(0, 60) : primitive.label,
@@ -87,6 +89,7 @@ function sanitizeMeta(meta) {
     text: typeof meta.text === "string" ? meta.text.slice(0, 600) : "",
     customIcon: sanitizeCustomIcon(meta.customIcon),
     ...(iconStyle ? { iconStyle } : {}),
+    ...(machine ? { machine } : {}),
   };
 }
 
@@ -97,7 +100,8 @@ const EDGE_HIT_BOX = Object.freeze({ opacity: 0, strokeColor: "transparent", end
 
 /** Excalidraw element skeleton for a node. Visuals are drawn by the overlay; the rectangle is the hit-target + anchor. */
 export function createNodeSkeleton(kind, position, overrides = {}, id) {
-  const meta = createNodeMeta(kind, overrides);
+  const machine = startMachine(kind);
+  const meta = createNodeMeta(kind, { ...(machine ? { machine } : {}), ...overrides });
   const size = sizeForKind(kind);
   return {
     ...(id ? { id } : {}),
@@ -181,7 +185,9 @@ export function readGraph(elements) {
 /** Patch for updateScene: merge meta into an element's customData (keeps role/version). */
 export function metaPatch(element, partialMeta) {
   const data = element.customData?.[CUSTOM_KEY] || {};
-  const next = { ...data, meta: sanitizeMeta({ ...data.meta, ...partialMeta }) };
+  // One size at a time: two quick edits must not undo each other.
+  const machine = partialMeta?.machine ? { machine: { ...data.meta?.machine, ...partialMeta.machine } } : {};
+  const next = { ...data, meta: sanitizeMeta({ ...data.meta, ...partialMeta, ...machine }) };
   return { customData: { ...element.customData, [CUSTOM_KEY]: next } };
 }
 
