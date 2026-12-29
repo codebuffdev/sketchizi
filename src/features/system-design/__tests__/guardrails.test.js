@@ -58,7 +58,7 @@ test("studio chrome: one top-centre pill, no duplicated Sketchizi controls", () 
   const studio = read(path.join(dir, "SystemDesignStudio.jsx"));
   assert.doesNotMatch(studio, /CollapsibleQuickDock|sd-dock/);
   const insp = read(path.join(dir, "ContextualInspectorDrawer.jsx"));
-  for (const text of ["Copies", "One copy handles", "Cache hit rate", "Health override", "Line style", "Color", "YAML", "Settings"]) assert.ok(insp.includes(text), text);
+  for (const text of ["Copies", "One copy handles", "Cache hit rate", "Health override", "Line style", "Color", "Settings"]) assert.ok(insp.includes(text), text);
   assert.match(insp, /\{selection && <div className="sd-surface sd-pill-bar"/);
   assert.doesNotMatch(insp, /if \(!selection\) return null/);
   assert.match(read(path.join(dir, "systemDesignTabState.js")), /inspectorOpen: false/, "inspector must start closed for each new tab");

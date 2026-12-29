@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { BLUEPRINTS, getBlueprint } from "../blueprints.js";
 import { createNodeMeta } from "../primitives.js";
 import { simulateTraffic } from "../trafficSimulator.js";
-import { k8sKind, imageTag, kubernetesYaml, nodeFacets, serviceNames } from "../yamlPreview.js";
+import { k8sKind, imageTag, nodeFacets, serviceNames } from "../yamlPreview.js";
 
 const n = (id, kind, extra = {}) => ({ id, ...createNodeMeta(kind), ...extra });
 const e = (from, to) => ({ id: `${from}-${to}`, from, to, protocol: "gRPC" });
@@ -72,15 +72,7 @@ test("each studio mode shows different node facts", () => {
   assert.equal(k8sKind(svc), "Deployment");
 });
 
-test("Kubernetes YAML is block-style (short lines), namespaced, and StatefulSet-aware", () => {
-  const yaml = kubernetesYaml([n("a", "microservice", { label: "API" }), n("d", "sql", { label: "DB" })]);
-  assert.match(yaml, /kind: Deployment[\s\S]*namespace: prod[\s\S]*kind: Service/);
-  assert.match(yaml, /kind: StatefulSet[\s\S]*serviceName: postgres/);
-  assert.doesNotMatch(yaml, /\{ /, "no flow-style braces");
-  assert.ok(Math.max(...yaml.split("\n").map((l) => l.length)) <= 60);
-});
-
-test("UI contract: testing traffic is opt-in, drawer is 380/640 with tabs + copy, measurements skip system design nodes", () => {
+test("UI contract: testing traffic is opt-in, the settings panel has no code of its own, measurements skip system design nodes", () => {
   const dir = new URL("..", import.meta.url);
   const read = (f) => readFileSync(new URL(f, dir), "utf8");
   const hook = read("useSystemDesignWorkspace.js");
@@ -93,11 +85,10 @@ test("UI contract: testing traffic is opt-in, drawer is 380/640 with tabs + copy
   for (const text of ["Starters", "Test traffic", "Stop", "BLUEPRINTS"]) assert.ok(bar.includes(text), text);
   assert.match(read("SystemDesignStudio.jsx"), /Add a part first, or pick a starter\./);
   const drawer = read("ContextualInspectorDrawer.jsx");
-  for (const text of ["Settings", "Code", "Copy YAML", "Expand", "Compact"]) assert.ok(drawer.includes(text), text);
+  assert.match(drawer, /Settings</);
+  assert.doesNotMatch(drawer, /yaml/i, "the dock's Code window shows it for the whole design");
   const css = read("systemDesign.css");
   assert.match(css, /\.sd-drawer \{[^}]*width: min\(290px/);
-  assert.match(css, /\.sd-drawer\.is-wide \{ width: min\(640px/);
-  assert.match(css, /\.sd-yaml \{[^}]*white-space: pre-wrap/);
   const measure = readFileSync(new URL("../../../components/app/ShapeMeasurements.jsx", import.meta.url), "utf8");
   assert.match(measure, /sketchiziSystemDesign/);
 });

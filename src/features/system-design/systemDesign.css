@@ -26,7 +26,7 @@
   --sd-slate: #a7b0bc; --sd-emerald: #5fc39a; --sd-amber: #e0ab55; --sd-red: #ea8079;
   --sd-sky: #6fb3e0; --sd-teal: #56bfc0; --sd-orange: #e58f62; --sd-rose: #e08a9c; --sd-line: #6d7887;
 }
-.sd-mono, .sd-root kbd, .sd-yaml { scrollbar-width: thin; font-family: "JetBrains Mono", Consolas, monospace; font-variant-numeric: tabular-nums; }
+.sd-mono, .sd-root kbd { scrollbar-width: thin; font-family: "JetBrains Mono", Consolas, monospace; font-variant-numeric: tabular-nums; }
 .sd-surface { pointer-events: auto; background: var(--sd-surface); border: 1px solid var(--sd-border); border-radius: 14px; box-shadow: var(--sd-shadow); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); }
 :where(.sd-root) :where(button, input, select) { font: inherit; color: inherit; }
 :where(.sd-root) :where(button) { cursor: pointer; border: 0; background: transparent; }
@@ -196,20 +196,9 @@
 
 /* Drawer: closed by default, opened only by YAML / Inspect. Stops short of Sketchizi's right header rail and the dock. */
 .sd-drawer { position: absolute; right: var(--sd-rail-clear); top: var(--sd-drawer-top); width: min(290px, calc(100% - var(--sd-rail-clear) - 12px)); max-height: calc(100% - var(--sd-drawer-top) - var(--sd-bottom-clear)); display: flex; flex-direction: column; overflow: hidden; transition: width .18s ease-out; animation: sd-slide .18s ease-out; }
-.sd-drawer.is-wide { width: min(640px, calc(100% - var(--sd-rail-clear) - 12px)); }
-.sd-drawer.is-yaml:not(.is-wide) { width: min(380px, calc(100% - var(--sd-rail-clear) - 12px)); }
-.sd-drawer.is-yaml { height: min(620px, calc(100% - var(--sd-drawer-top) - var(--sd-bottom-clear))); }
 .sd-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 14px; border-bottom: 1px solid var(--sd-border); }
 .sd-drawer-head strong { min-width: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sd-drawer-actions { display: flex; align-items: center; gap: 4px; flex: none; }
-.sd-copy-btn { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 8px; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.sd-copy-btn:hover { background: var(--sd-soft); }
-.sd-copy-btn { border: 1px solid var(--sd-border); background: var(--sd-card); color: var(--sd-text); margin-left: auto; }
-.sd-copy-btn.is-done { color: var(--sd-accent); border-color: color-mix(in srgb, var(--sd-accent) 55%, transparent); }
 .sd-hint { margin: 0; font-size: 12px; line-height: 1.45; color: var(--sd-text-2); } .sd-hint b { color: var(--sd-text); }
-.sd-yaml-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; }
-.sd-yaml-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.sd-yaml-file { font-size: 12px; color: var(--sd-text-2); }
 .sd-drawer-body { display: flex; flex-direction: column; gap: 9px; padding: 9px 10px 11px 14px; overflow-y: auto; scrollbar-width: thin; }
 .sd-drawer-body > section { display: grid; }
 .sd-drawer-body > section + section { padding-top: 9px; border-top: 1px solid var(--sd-border); }
@@ -238,7 +227,6 @@
 .sd-add-upstream:disabled { opacity: .5; cursor: not-allowed; }
 .sd-meta { margin: 0; font-size: 12px; color: var(--sd-text-2); overflow-wrap: anywhere; }
 /* The manifest takes every pixel the drawer has. Long lines wrap (indentation kept) instead of scrolling sideways, so nothing is ever clipped. */
-.sd-yaml { flex: 1 1 auto; min-height: 160px; margin: 0; padding: 12px; border-radius: 10px; background: var(--sd-soft); font-size: 12px; line-height: 1.55; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; user-select: text; }
 
 @keyframes sd-pulse { 50% { opacity: .35; } }
 @keyframes sd-rise { from { opacity: 0; transform: translate(-50%, 6px); } }

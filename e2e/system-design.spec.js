@@ -84,9 +84,10 @@ test("a selected part shows its own bar and no stroke colors; a drawing tool tak
   await expect(parts(studio)).toBeVisible();
   const settings = studio.getByRole("button", { name: "Settings" });
   await settings.click();
-  await expect(studio.getByRole("complementary", { name: "Telemetry and YAML" })).toBeVisible();
+  await expect(studio.getByRole("complementary", { name: "Settings" })).toBeVisible();
+  await expect(studio.getByRole("tab", { name: "Code" })).toHaveCount(0); // the Code button of the dock shows it
   await settings.click();
-  await expect(studio.getByRole("complementary", { name: "Telemetry and YAML" })).toHaveCount(0);
+  await expect(studio.getByRole("complementary", { name: "Settings" })).toHaveCount(0);
 
   await page.keyboard.press("Escape");
   await page.keyboard.press("r");
@@ -115,7 +116,7 @@ test("the settings panel closes with the selection and stays closed", async ({ p
   await studio.getByRole("button", { name: /^Order pipeline/ }).click();
   await expect(card(studio, "Orders DB")).toBeInViewport({ ratio: 0.99 });
   const bar = studio.getByRole("toolbar", { name: "Node options" });
-  const panel = studio.getByRole("complementary", { name: "Telemetry and YAML" });
+  const panel = studio.getByRole("complementary", { name: "Settings" });
   await select(studio, "Order Service");
   await studio.getByRole("button", { name: "Settings" }).click();
   await select(studio, "Order Events"); // straight to another part: still open
@@ -223,7 +224,7 @@ test("the settings panel leaves its part in view, and a number typed in it goes 
   await studio.getByRole("button", { name: /^Order pipeline/ }).click();
   await select(studio, "Orders DB");
   await studio.getByRole("button", { name: "Settings" }).click();
-  const panel = studio.getByRole("complementary", { name: "Telemetry and YAML" });
+  const panel = studio.getByRole("complementary", { name: "Settings" });
   await expect.poll(async () => { const a = await card(studio, "Orders DB").boundingBox(); return a.x + a.width < (await panel.boundingBox()).x; }).toBe(true);
 
   await panel.getByLabel("Copies").fill("7");
@@ -247,7 +248,7 @@ test("on a tablet the settings panel also leaves its part in view", async ({ pag
   await studio.getByRole("button", { name: /^Order pipeline/ }).click();
   await select(studio, "Orders DB");
   await studio.getByRole("button", { name: "Settings" }).click();
-  const panel = studio.getByRole("complementary", { name: "Telemetry and YAML" });
+  const panel = studio.getByRole("complementary", { name: "Settings" });
   await expect.poll(async () => { const a = await card(studio, "Orders DB").boundingBox(); return a.x + a.width < (await panel.boundingBox()).x; }).toBe(true);
   await panel.getByRole("button", { name: "Close inspector" }).click(); // nothing lies over it
   await expect(panel).toHaveCount(0);

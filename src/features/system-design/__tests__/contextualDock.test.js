@@ -22,9 +22,9 @@ test("standard canvas arrows are not mistaken for System Design orthogonal conne
   assert.match(studio, /edge && isSystemDesignEdge\(selectedElement\)/);
 });
 
-test("node contextual pill exposes label, replica stepper, health, YAML and delete", () => {
+test("node contextual pill exposes label, replica stepper, health, settings and delete", () => {
   const drawer = read("ContextualInspectorDrawer.jsx");
-  for (const text of ["aria-label=\"Label\"", "aria-label=\"Replicas\"", "Decrease replicas", "Increase replicas", "Health override", "YAML", "aria-label=\"Delete\""]) {
+  for (const text of ["aria-label=\"Label\"", "aria-label=\"Replicas\"", "Decrease replicas", "Increase replicas", "Health override", "Settings", "aria-label=\"Delete\""]) {
     assert.ok(drawer.includes(text), `missing node contextual control: ${text}`);
   }
 });

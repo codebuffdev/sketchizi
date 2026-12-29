@@ -1,13 +1,10 @@
 import { cpusScaleTraffic, hasMachine } from "./machine.js";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { ACCENTS, HEALTH_OVERRIDES, PROTOCOLS, getPrimitive, isAnnotationKind } from "./primitives.js";
 import { NumberRow, SettingRow } from "./SettingRow.jsx";
 import { formatRps, nodeCapacity } from "./trafficSimulator.js";
-import { nodeYaml } from "./yamlPreview.js";
 
 const MACHINE_ROWS = [["cpu", "CPUs", ""], ["memory", "Memory", "GB"], ["disk", "Disk", "GB"]];
-const DRAWER_TABS = [{ id: "config", label: "Settings" }, { id: "yaml", label: "Code" }];
-const YAML_KINDS = [{ id: "k8s", label: "Kubernetes", file: "deployment.yaml" }, { id: "compose", label: "Compose", file: "docker-compose.yml" }];
 import { Icon, PrimitiveIcon } from "./PrimitiveIcon.jsx";
 
 const HEALTH_LABEL = { healthy: "Healthy", degraded: "Degraded", down: "Down" };
@@ -18,16 +15,10 @@ const STATUS_LABEL = { healthy: "Healthy", elevated: "Nearly full", overloaded: 
  *  1. A compact contextual pill under the studio bar, shown only while exactly one node/connector is selected:
  *       node:       [icon] Auth / IAM  |  Copies  |  Healthy · Degraded · Down  |  Settings ▾  | trash
  *       connector:  Connector          |  Solid · Dashed            |  Settings ▾ | trash
- *  2. The telemetry / YAML drawer on the right. It is CLOSED by default and opens only when the person clicks Settings.
+ *  2. The settings panel on the right. It is CLOSED by default and opens only when the person clicks Settings.
  */
-export default function ContextualInspectorDrawer({ selection, simulation, simulate, actions, canEdit, open, tab, onTabChange, onOpenInspector, onClose, onOpenIconLibrary, hasUpstreamConnections = false }) {
-  const [wide, setWide] = useState(false); // the Code tab can be widened; remembered while the studio is open
-  const [yamlKind, setYamlKind] = useState("k8s");
-  const [copied, setCopied] = useState(false);
-  const copyTimer = useRef(0);
-  useEffect(() => () => window.clearTimeout(copyTimer.current), []);
+export default function ContextualInspectorDrawer({ selection, simulation, simulate, actions, canEdit, open, onOpenInspector, onClose, onOpenIconLibrary, hasUpstreamConnections = false }) {
   const selectedId = selection?.item?.id;
-  useEffect(() => { onTabChange("config"); setCopied(false); }, [selectedId, onTabChange]);
 
   // The panel must not hide the part it belongs to: the canvas moves aside, once the pointer is up.
   const drawerRef = useRef(null);
@@ -40,10 +31,9 @@ export default function ContextualInspectorDrawer({ selection, simulation, simul
   }, []);
   const revealNode = actions.revealNode;
   const nodeId = selection?.kind === "node" ? selectedId : null;
-  const shownWide = wide && tab === "yaml";
   useEffect(() => {
     if (!open || !nodeId || !drawerRef.current || window.innerWidth <= 760) return undefined;
-    // offsetWidth, not the rectangle on screen: the panel is still sliding in or growing.
+    // offsetWidth, not the rectangle on screen: the panel is still sliding in.
     const reveal = () => {
       const panel = drawerRef.current;
       if (panel) revealNode?.(nodeId, (panel.offsetParent?.getBoundingClientRect().left ?? 0) + panel.offsetLeft);
@@ -54,7 +44,7 @@ export default function ContextualInspectorDrawer({ selection, simulation, simul
     }
     window.addEventListener("pointerup", reveal, { once: true });
     return () => window.removeEventListener("pointerup", reveal);
-  }, [open, nodeId, tab, shownWide, revealNode]);
+  }, [open, nodeId, revealNode]);
 
   const item = selection?.item || null;
   const isNode = selection?.kind === "node";
@@ -65,23 +55,7 @@ export default function ContextualInspectorDrawer({ selection, simulation, simul
   const telemetry = isNode ? simulation?.nodes[item.id] : null;
   const edgeLive = isEdge ? simulation?.edges[item.id] : null;
   const hasLiveTelemetry = Boolean(simulate || Number(telemetry?.incomingRps) > 0);
-  const yamlFile = YAML_KINDS.find((k) => k.id === yamlKind)?.file;
-  const yamlText = isNode && !isAnnotation ? nodeYaml(yamlKind, item) || "# External node — no container image." : "";
-  const activeTab = isNode ? tab : "config"; // connectors have no manifest, so no tabs
   const patchNode = (partial, transient = false) => actions.updateNodeMeta(item.id, partial, { transient });
-  const copyYaml = async () => {
-    try {
-      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(yamlText);
-      else {
-        const area = document.createElement("textarea");
-        area.value = yamlText; area.setAttribute("readonly", ""); area.style.cssText = "position:fixed;opacity:0";
-        document.body.appendChild(area); area.select(); document.execCommand("copy"); area.remove();
-      }
-      setCopied(true);
-      window.clearTimeout(copyTimer.current);
-      copyTimer.current = window.setTimeout(() => setCopied(false), 1600);
-    } catch { setCopied(false); }
-  };
 
   return (
     <>
@@ -147,7 +121,7 @@ export default function ContextualInspectorDrawer({ selection, simulation, simul
         <span className="sd-divider" aria-hidden="true" />
 
         {!isAnnotation && <button type="button" className={`sd-pill-toggle${open ? " is-active" : ""}`} aria-expanded={open} aria-controls="sd-inspector-drawer"
-          onClick={() => (open ? onClose() : onOpenInspector?.("config"))}>
+          onClick={() => (open ? onClose() : onOpenInspector?.())}>
           Settings<Icon name={open ? "chevronUp" : "chevronDown"} size={14} />
         </button>}
         <button type="button" className="sd-icon-btn is-danger" aria-label="Delete" title="Delete" disabled={!canEdit || !selection} onClick={actions.deleteSelection}>
@@ -156,25 +130,13 @@ export default function ContextualInspectorDrawer({ selection, simulation, simul
       </div>}
 
       {open && selection && (
-        <aside id="sd-inspector-drawer" ref={drawerRef} className={`sd-surface sd-drawer${activeTab === "yaml" ? " is-yaml" : ""}${wide && activeTab === "yaml" ? " is-wide" : ""}`} aria-label="Telemetry and YAML">
+        <aside id="sd-inspector-drawer" ref={drawerRef} className="sd-surface sd-drawer" aria-label="Settings">
           <header className="sd-drawer-head">
             <strong>{isNode ? item.label : `${item.protocol} connector`}</strong>
-            <span className="sd-drawer-actions">
-              {activeTab === "yaml" && <button type="button" className="sd-icon-btn" aria-pressed={wide} aria-label={wide ? "Compact" : "Expand"} title={wide ? "Compact" : "Expand"}
-                onClick={() => setWide((v) => !v)}><Icon name={wide ? "shrink" : "expand"} size={14} /></button>}
-              {isNode && !isAnnotation && (
-                <div className="sd-seg-mini" role="tablist" aria-label="Inspector sections">
-                  {DRAWER_TABS.map((t) => (
-                    <button key={t.id} type="button" role="tab" id={`sd-tab-${t.id}`} aria-selected={tab === t.id} aria-controls={`sd-panel-${t.id}`}
-                      className={tab === t.id ? "is-active" : ""} onClick={() => onTabChange(t.id)}>{t.label}</button>
-                  ))}
-                </div>
-              )}
-              <button type="button" className="sd-icon-btn" aria-label="Close inspector" title="Close" onClick={onClose}><Icon name="close" /></button>
-            </span>
+            <button type="button" className="sd-icon-btn" aria-label="Close inspector" title="Close" onClick={onClose}><Icon name="close" /></button>
           </header>
           {isAnnotation ? (
-            <div className="sd-drawer-body" role="tabpanel" id="sd-panel-config">
+            <div className="sd-drawer-body">
               <p className="sd-hint">{item.kind === "section" ? "A Section groups related components. It stays behind nodes and connectors and is not part of the simulation or the Compose / Kubernetes export." : "A Note annotates the diagram. It can be connected to a component, but it is not part of the simulation or the Compose / Kubernetes export."}</p>
               <SettingRow name="Color">
                 <div className="sd-colors" role="radiogroup" aria-label="Accent">
@@ -183,23 +145,8 @@ export default function ContextualInspectorDrawer({ selection, simulation, simul
                 </div>
               </SettingRow>
             </div>
-          ) : isNode && activeTab === "yaml" ? (
-            <div className="sd-yaml-panel" role="tabpanel" id="sd-panel-yaml" aria-labelledby="sd-tab-yaml">
-              <div className="sd-yaml-bar">
-                <div className="sd-seg-mini" role="radiogroup" aria-label="Manifest format">
-                  {YAML_KINDS.map((k) => (
-                    <button key={k.id} type="button" role="radio" aria-checked={yamlKind === k.id} className={yamlKind === k.id ? "is-active" : ""} onClick={() => setYamlKind(k.id)}>{k.label}</button>
-                  ))}
-                </div>
-                <span className="sd-yaml-file sd-mono">{yamlFile}</span>
-                <button type="button" className={`sd-copy-btn${copied ? " is-done" : ""}`} onClick={copyYaml} aria-live="polite">
-                  <Icon name={copied ? "check" : "copy"} size={13} />{copied ? "Copied" : "Copy YAML"}
-                </button>
-              </div>
-              <pre className="sd-yaml sd-mono" tabIndex={0} aria-label="Live YAML preview">{yamlText}</pre>
-            </div>
           ) : (
-            <div className="sd-drawer-body" role={isNode ? "tabpanel" : undefined} id={isNode ? "sd-panel-config" : undefined} aria-labelledby={isNode ? "sd-tab-config" : undefined}>
+            <div className="sd-drawer-body">
               {isNode ? (
                 <>
                   {hasLiveTelemetry && telemetry && item.kind !== "client" && (

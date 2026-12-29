@@ -113,3 +113,20 @@ test("all six new architectural roles compile to concrete Compose and Kubernetes
   assert.match(kubernetes, /proxy-read-timeout: "3600"/);
   assert.match(kubernetes, /kind: StatefulSet/);
 });
+
+test("the Compose file starts as written: no port and no data folder is claimed twice", () => {
+  const twins = [
+    { id: "a", kind: "microservice", label: "Orders", replicas: 1, port: 8080, image: "a:1" },
+    { id: "b", kind: "microservice", label: "Users", replicas: 1, port: 8080, image: "b:1" },
+    { id: "c", kind: "redis", label: "Cache", replicas: 3, port: 6379, image: "redis:7" },
+    { id: "d", kind: "redis", label: "Sessions", replicas: 1, port: 6379, image: "redis:7" },
+  ];
+  const yaml = compileDockerCompose(twins, [{ id: "e", from: "a", to: "c" }]);
+  assert.match(yaml, /orders:[\s\S]*"8080:8080"[\s\S]*users:[\s\S]*"8081:8080"/);
+  assert.match(yaml, /      - "6379"\n/, "copies each get a free port");
+  assert.match(yaml, /      - "6379:6379"\n/, "a single one keeps its own");
+  assert.match(yaml, /      - \/data\n/, "copies do not share their data");
+  assert.match(yaml, /      - sessions-data:\/data\n/);
+  assert.doesNotMatch(yaml, /cache-data/);
+  assert.match(yaml, /redis:\/\/cache:6379/, "others still reach it by its name");
+});

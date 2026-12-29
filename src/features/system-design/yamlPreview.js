@@ -1,13 +1,6 @@
-// Live YAML previews and studio-mode badges derived from node metadata. Pure strings, no yaml dependency.
+// Service names and studio-mode badges derived from node metadata. Pure.
 
-import { composeLimits, cpuQuantity, memoryQuantity, readMachine } from "./machine.js";
 import { getPrimitive } from "./primitives.js";
-
-function k8sLimits(value) {
-  const machine = readMachine(value);
-  if (!machine?.cpu && !machine?.memory) return [];
-  return ["          resources:", "            requests:", ...(machine.cpu ? [`              cpu: ${cpuQuantity(machine.cpu)}`] : []), ...(machine.memory ? [`              memory: ${memoryQuantity(machine.memory)}`] : [])];
-}
 
 export const STUDIO_MODES = [
   { id: "canvas", label: "Canvas" },
@@ -86,89 +79,4 @@ export function modeBadge(node, mode, simulation) {
   }
   if (mode === "compose") return isRunnable(node) ? `:${node.port}` : "external";
   return node.subtitle || getPrimitive(node.kind)?.subtitle || "";
-}
-
-export function kubernetesYaml(nodes, edges = []) {
-  const names = serviceNames(nodes);
-  const docs = [];
-  for (const node of nodes.filter(isRunnable)) {
-    const name = names.get(node.id);
-    const kind = k8sKind(node);
-    // Block style on purpose: every line stays short enough to read in the drawer without horizontal scrolling.
-    docs.push([
-      "apiVersion: apps/v1",
-      `kind: ${kind}`,
-      "metadata:",
-      `  name: ${name}`,
-      `  namespace: ${K8S_NAMESPACE}`,
-      "  labels:",
-      `    app: ${name}`,
-      `    tier: ${node.category}`,
-      "spec:",
-      `  replicas: ${node.replicas}`,
-      ...(kind === "StatefulSet" ? [`  serviceName: ${name}`] : []),
-      "  selector:",
-      "    matchLabels:",
-      `      app: ${name}`,
-      "  template:",
-      "    metadata:",
-      "      labels:",
-      `        app: ${name}`,
-      "    spec:",
-      "      containers:",
-      `        - name: ${name}`,
-      `          image: ${node.image}`,
-      "          ports:",
-      `            - containerPort: ${node.port}`,
-      ...k8sLimits(node.machine),
-      "---",
-      "apiVersion: v1",
-      "kind: Service",
-      "metadata:",
-      `  name: ${name}`,
-      `  namespace: ${K8S_NAMESPACE}`,
-      "spec:",
-      "  selector:",
-      `    app: ${name}`,
-      "  ports:",
-      "    - protocol: TCP",
-      `      port: ${node.port}`,
-      `      targetPort: ${node.port}`,
-    ].join("\n"));
-  }
-  return docs.length ? docs.join("\n---\n") : "# Add a service, database or cache to generate manifests.";
-}
-
-export function composeYaml(nodes, edges = []) {
-  const names = serviceNames(nodes);
-  const runnable = nodes.filter(isRunnable);
-  if (!runnable.length) return "# Add a service, database or cache to generate a Compose file.";
-  const lines = ["services:"];
-  for (const node of runnable) {
-    const name = names.get(node.id);
-    lines.push(`  ${name}:`, `    image: ${node.image}`, "    ports:", `      - "${node.port}:${node.port}"`);
-    const limits = composeLimits(node.machine, "      ");
-    if (node.replicas > 1 || limits.length) lines.push("    deploy:", ...(node.replicas > 1 ? [`      replicas: ${node.replicas}`] : []), ...limits);
-    const deps = edges
-      .filter((edge) => edge.from === node.id)
-      .map((edge) => nodes.find((n) => n.id === edge.to))
-      .filter((target) => target && isRunnable(target))
-      .map((target) => names.get(target.id));
-    if (deps.length) {
-      lines.push("    depends_on:");
-      for (const dep of [...new Set(deps)]) lines.push(`      - ${dep}`);
-    }
-  }
-  return lines.join("\n");
-}
-
-export function studioYaml(mode, nodes, edges) {
-  if (mode === "k8s") return kubernetesYaml(nodes, edges);
-  if (mode === "compose") return composeYaml(nodes, edges);
-  return "";
-}
-
-/** Single-node YAML for the inspector drawer. */
-export function nodeYaml(mode, node) {
-  return studioYaml(mode, [node], []);
 }

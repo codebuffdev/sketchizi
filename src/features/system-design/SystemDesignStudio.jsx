@@ -19,7 +19,6 @@ export default function SystemDesignStudio({ workspace, isDarkTheme, onOpenIconL
   const rootRef = useRef(null);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [toast, setToast] = useState("");
-  const [inspectorTab, setInspectorTab] = useState("config");
   const [startedTabs, setStartedTabs] = useState([]); // tabs where "Blank" was chosen
 
   // The snapshot starts out empty while a saved tab is still loading, so the start screen waits a moment before it asks.
@@ -121,8 +120,8 @@ export default function SystemDesignStudio({ workspace, isDarkTheme, onOpenIconL
       {toast && <div className="sd-toast" role="status" aria-live="polite">{toast}</div>}
       <ContextualInspectorDrawer selection={selection} simulation={simulation} simulate={simulate} actions={actions} canEdit={canEdit}
         hasUpstreamConnections={selection?.kind === "node" && graph.edges.some((edge) => edge.to === selection.item.id)}
-        open={inspectorOpen} tab={inspectorTab} onTabChange={setInspectorTab} onOpenIconLibrary={onOpenIconLibrary}
-        onOpenInspector={(nextTab = "config") => { setInspectorTab(nextTab); setInspectorOpen(true); }} onClose={() => setInspectorOpen(false)} />
+        open={inspectorOpen} onOpenIconLibrary={onOpenIconLibrary}
+        onOpenInspector={() => setInspectorOpen(true)} onClose={() => setInspectorOpen(false)} />
     </div>
   );
 }
