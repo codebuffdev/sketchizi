@@ -34,8 +34,8 @@ test("on a phone the style bar sits above the row of tools, or beside it when th
 
 test("the closed icon library does not switch the drawing tools off on phones", () => {
   const css = read("../src/styles/responsive-fluid.css");
-  assert.doesNotMatch(css, /:has\(\.library-panel/, "the library stays mounted while closed");
-  assert.match(css, /:has\(\.mobile-resource-open \.library-panel, \.properties-panel, \.ai-ask-panel\) \.sketchizi-tool-sidebar \{ opacity: 0; pointer-events: none; \}/);
+  assert.doesNotMatch(css, /:has\(\.icon-lib[, )]/, "the library stays mounted while closed");
+  assert.match(css, /:has\(\.icon-lib-host\.is-open, \.properties-panel, \.ai-ask-panel\) \.sketchizi-tool-sidebar \{ opacity: 0; pointer-events: none; \}/);
 });
 
 test("the account / AI rail exists at every width", () => {

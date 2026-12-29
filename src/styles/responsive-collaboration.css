@@ -69,15 +69,9 @@
     max-width: calc(100% - 16px);
   }
 
-  .library-panel,
   .properties-panel{
     max-width: calc(100vw - 16px - var(--safe-left, 0px) - var(--safe-right, 0px));
     max-height: calc(100dvh - 72px - var(--safe-top, 0px) - var(--safe-bottom, 0px));
-  }
-
-  .library-panel {
-    overflow-y: auto;
-    overscroll-behavior: contain;
   }
 
   .properties-panel {

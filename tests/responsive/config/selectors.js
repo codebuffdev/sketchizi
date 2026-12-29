@@ -45,10 +45,10 @@ export const SEL = {
   tabInlineRename: ".canvas-tab-inline-rename",
 
   iconToggle: "button[aria-label='Open icon library'], button[aria-label='Close icon library'].library-toggle",
-  iconPanel: ".library-panel",
-  iconSearch: ".library-panel input.search, .library-panel input[aria-label^='Search icons']",
-  iconResults: ".library-panel .icons, .library-panel [aria-label='Icon results']",
-  iconCard: ".library-panel .sk-icon-card-main, .library-panel .library-icon-card-content",
+  iconPanel: ".icon-lib",
+  iconSearch: ".icon-lib input[aria-label='Search icons']",
+  iconResults: ".icon-lib [aria-label='Icon results']",
+  iconCard: ".icon-lib .icon-lib-add",
   iconAddButton: ".library-add-icon",
   iconClose: "button[aria-label='Close icon library']",
 
@@ -106,7 +106,7 @@ export const FLOATING_SURFACES = [
   { name: "zoom-controls", selector: ".desktop-app-zoom-wrap" },
   { name: "properties-toggle", selector: ".properties-toggle" },
   { name: "properties-panel", selector: ".properties-panel" },
-  { name: "library-panel", selector: ".library-panel" },
+  { name: "icon-library", selector: ".icon-lib" },
   { name: "ai-panel", selector: ".ai-ask-panel:not([aria-hidden='true'])" },
   { name: "validation-panel", selector: ".architecture-validation-panel" },
   { name: "collab-chat", selector: ".collaboration-chat-panel" },

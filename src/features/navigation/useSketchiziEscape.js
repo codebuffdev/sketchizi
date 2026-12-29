@@ -33,6 +33,7 @@ export function useSketchiziEscape({
   setCollaborationOpen,
   connectionMode,
   activateSelectionTool,
+  libraryOpen = false,
   searchRef,
   apiRef,
 }) {
@@ -41,15 +42,22 @@ export function useSketchiziEscape({
   const openWindow = commandPaletteOpen ? null : collaborationOpen ? "collaboration"
     : exportStudioOpen ? "export"
       : designStudioOpen ? "design"
-        : activeTransientPanel === "shortcuts" ? "shortcuts" : null;
+        : activeTransientPanel === "shortcuts" ? "shortcuts"
+          // An icon that was just added is selected, so the icon library had the same trouble.
+          : libraryOpen && !nativeMenuOpen && !minimapOpen && !activeTransientPanel ? "library" : null;
   const closeWindowRef = useRef(null);
   closeWindowRef.current = {
     collaboration: () => setCollaborationOpen(false),
     export: () => setExportStudioOpen(false),
     design: () => setDesignStudioOpen(false),
     shortcuts: () => closePanel("shortcuts"),
+    library: (event) => {
+      if (document.querySelector(FLOATING_POPOVER_SELECTOR) || event.target?.hasAttribute?.("data-sketchizi-inline-editor")) return false;
+      if (closeMostRecentDrawer?.() === "iconLibrary") searchRef.current?.blur();
+      return true;
+    },
   };
-  useEffect(() => (openWindow ? closeOnEscape(() => closeWindowRef.current[openWindow]()) : undefined), [openWindow]);
+  useEffect(() => (openWindow ? closeOnEscape((event) => closeWindowRef.current[openWindow](event)) : undefined), [openWindow]);
 
   useEffect(() => {
     const handleKeyDown = (event) => {

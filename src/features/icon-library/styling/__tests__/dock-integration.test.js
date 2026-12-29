@@ -235,9 +235,9 @@ test("the single mounted toolbar is ToolOptionsDock; Icon Appearance is wired in
   for (const rel of ["App.jsx", "components/app/SketchiziCanvas.jsx"]) assert.doesNotMatch(read(rel), /<ContextualFormattingToolbar\b/, `${rel} must not mount a second toolbar`);
 });
 
-test("insertion marks new Essential icons unlocked; the dock gates Appearance to a lone Essential icon and wires Done / Pencil", () => {
+test("a new icon does not open the color box; the dock gates Appearance to a lone Essential icon and wires Done / Pencil", () => {
   const ins = read("features/icon-library/iconInsertionService.js");
-  assert.match(ins, /isStyleableIconData\(element\.customData\)\) appearanceSession\.unlock\(element\.id\)/);
+  assert.doesNotMatch(ins, /appearanceSession/, "the pencil opens it");
   const dock = read("components/app/ToolOptionsDock.jsx");
   assert.match(dock, /selected\.length === 1 && iconAppearance\.targetCount === 1/, "only a lone Essential icon is offered Appearance");
   assert.match(dock, /hasTargets: Boolean\(iconSingle\)/);

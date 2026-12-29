@@ -1,8 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { buildAllIcons, catalogKey, describeIcon, indexByKey, refreshStoredIcon } from "../src/features/icon-library/catalog/iconCatalog.js";
-import { GENERAL_SOURCE_IDS, SPECIALIZED_SOURCE_IDS, allIconsSourceIds, getIconSource, sourceIdOf } from "../src/features/icon-library/catalog/iconSources.js";
+import { describeIcon, indexByKey, refreshStoredIcon } from "../src/features/icon-library/catalog/iconCatalog.js";
+import { ICON_SOURCE_DEFINITIONS, sourceIdOf } from "../src/features/icon-library/catalog/iconSources.js";
 import { buildSearchIndex, searchIcons } from "../src/features/icon-library/catalog/iconSearchIndex.js";
 import { synonymsFor } from "../src/features/icon-library/catalog/iconSynonyms.js";
 import { computeWindow } from "../src/features/icon-library/virtualWindow.js";
@@ -10,17 +9,8 @@ import { awsIcons } from "../src/awsArchitectureLibrary.js";
 
 const icon = (source, id, name, extra = {}) => ({ id, name, source, src: `/${source}/${id}.svg`, ...extra });
 
-test("sources: AWS, Kubernetes and System Design are specialized; every source carries attribution", () => {
-  assert.deepEqual([...SPECIALIZED_SOURCE_IDS].sort(), ["aws", "kubernetes", "system-design"]);
-  assert.ok(GENERAL_SOURCE_IDS.includes("eraser") && GENERAL_SOURCE_IDS.includes("sketch"));
-  for (const id of [...GENERAL_SOURCE_IDS, ...SPECIALIZED_SOURCE_IDS]) {
-    const source = getIconSource(id);
-    assert.ok(source.label && source.attribution, `${id} needs a label and attribution`);
-  }
-  assert.deepEqual(allIconsSourceIds([]), [...GENERAL_SOURCE_IDS]);
-  assert.deepEqual(allIconsSourceIds(["aws"]), [...GENERAL_SOURCE_IDS, "aws"]);
-  assert.ok(!GENERAL_SOURCE_IDS.includes("system-design"));
-  assert.ok(allIconsSourceIds(["system-design"]).includes("system-design"));
+test("sources: every source carries a label and attribution", () => {
+  for (const source of ICON_SOURCE_DEFINITIONS) assert.ok(source.label && source.attribution, source.id);
 });
 
 test("sources: legacy spellings map to one source id", () => {
@@ -30,29 +20,6 @@ test("sources: legacy spellings map to one source id", () => {
   assert.equal(sourceIdOf({ subtitle: "eraser" }), "eraser");
   assert.equal(sourceIdOf({ category: "Mind Maps" }), "mindmaps");
   assert.equal(sourceIdOf({}), null);
-});
-
-test("All icons excludes AWS and Kubernetes by default and includes them on request", () => {
-  const bySource = {
-    eraser: [icon("eraser", "db", "Database")],
-    sketch: [icon("sketch", "sketch-box", "Box")],
-    aws: [icon("aws", "aws:s3", "Amazon S3")],
-    kubernetes: [icon("kubernetes", "k8s:pod", "Pod")],
-  };
-  assert.deepEqual(buildAllIcons(bySource).map((i) => i.id), ["db", "sketch-box"]);
-  assert.deepEqual(buildAllIcons(bySource, { include: ["aws"] }).map((i) => i.id), ["db", "sketch-box", "aws:s3"]);
-  assert.equal(buildAllIcons(bySource, { include: ["aws", "kubernetes"] }).length, 4);
-});
-
-test("All icons drops exact duplicates but keeps similar-looking icons from different files", () => {
-  const shared = { id: "x", name: "X", source: "eraser", src: "/same.svg" };
-  const bySource = {
-    eraser: [shared, { ...shared }, icon("eraser", "db", "Database")],
-    sketch: [icon("sketch", "db", "Database")], // same name, different file: both stay
-    networking: [{ id: "dup", name: "Dup", source: "networking", src: "/same.svg" }],
-  };
-  const ids = buildAllIcons(bySource).map(catalogKey);
-  assert.deepEqual(ids.sort(), ["eraser:db", "eraser:x", "sketch:db"]);
 });
 
 test("catalog entries keep the original object, id and artwork URL", () => {
@@ -148,12 +115,3 @@ test("virtual window: DOM size stays bounded however large the result set", () =
   assert.ok(listView.lastIndex - listView.firstIndex <= 20);
 });
 
-test("panel wiring: All icons uses the catalog with opt-in specialized collections and a virtual grid", () => {
-  const source = readFileSync(new URL("../src/IconLibraryPanel.jsx", import.meta.url), "utf8");
-  assert.match(source, /buildAllIcons\(iconsBySource, \{ include: includedSpecialized \}\)/);
-  assert.match(source, /<VirtualIconGrid/);
-  assert.match(source, /\{getIconSource\(id\)\.shortLabel \|\| getIconSource\(id\)\.label\}/);
-  assert.match(source, /onError=\{handleArtworkError\}/);
-  assert.match(source, /refreshStoredIcon\(icon, iconsByKey\)/);
-  assert.doesNotMatch(source, /mixAllIcons\(/);
-});

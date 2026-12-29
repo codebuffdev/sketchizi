@@ -1,59 +1,72 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import {
-  CLICK_STAGGER_STEP,
-  CLICK_STAGGER_WRAP,
-  getUnobstructedCanvasCenter,
-  makeViewportKey,
-  nextClickStagger,
-} from "../src/features/icon-library/clickPlacement.js";
+import { getVisibleCanvasRect, nextFreeSpot } from "../src/features/icon-library/clickPlacement.js";
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 const canvas = { left: 0, right: 1200, top: 0, bottom: 800 };
+const panel = (rect) => getVisibleCanvasRect(canvas, { left: 0, top: 50, bottom: 790, ...rect });
+const size = { width: 136, height: 92 };
+const view = { x: 0, y: 0, width: 1000, height: 600 };
 
-test("click placement centres on the canvas area right of the open Icon Library drawer", () => {
-  const panel = { left: 0, right: 400, width: 400 };
-  assert.deepEqual(getUnobstructedCanvasCenter(canvas, panel), { x: 800, y: 400 });
-});
-
-test("closed / offscreen / zero-width drawers do not shift the centre", () => {
-  assert.deepEqual(getUnobstructedCanvasCenter(canvas, null), { x: 600, y: 400 });
-  assert.deepEqual(getUnobstructedCanvasCenter(canvas, { left: -400, right: 0, width: 400 }), { x: 600, y: 400 });
-  assert.deepEqual(getUnobstructedCanvasCenter(canvas, { left: 0, right: 0, width: 0 }), { x: 600, y: 400 });
-});
-
-test("a drawer that leaves almost no canvas falls back to the full canvas centre", () => {
-  assert.deepEqual(getUnobstructedCanvasCenter(canvas, { left: 0, right: 1150, width: 1150 }), { x: 600, y: 400 });
-});
-
-test("consecutive clicks stagger by 24px until the viewport moves, then restart", () => {
-  const key = makeViewportKey({ scrollX: 10, scrollY: 20, zoom: { value: 2 } }, { x: 800, y: 400 });
-  let tracker = { key: "", count: 0 };
-  const offsets = [];
-  for (let i = 0; i < 3; i += 1) {
-    const next = nextClickStagger(tracker, key);
-    tracker = next.state;
-    offsets.push(next.offset);
+/** Clicks `count` times like the inserter does. */
+function clicks(count, { area = view, obstacles = [] } = {}) {
+  const placed = [];
+  let previous = null;
+  for (let i = 0; i < count; i += 1) {
+    const { x, y, rowX } = nextFreeSpot({ size, view: area, obstacles: [...obstacles, ...placed], previous });
+    placed.push({ x, y, ...size });
+    previous = { box: placed.at(-1), rowX };
   }
-  assert.deepEqual(offsets, [0, CLICK_STAGGER_STEP, CLICK_STAGGER_STEP * 2]);
-  const moved = makeViewportKey({ scrollX: 500, scrollY: 20, zoom: { value: 2 } }, { x: 800, y: 400 });
-  assert.equal(nextClickStagger(tracker, moved).offset, 0);
+  return placed;
+}
+const overlap = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+
+test("the visible canvas is what the open library does not cover", () => {
+  assert.deepEqual(panel({ left: 76, right: 412 }), { ...canvas, left: 412 });
+  assert.deepEqual(panel({ right: 1200, top: 400, bottom: 800 }), { ...canvas, bottom: 400 }, "a sheet from the bottom");
+  assert.deepEqual(getVisibleCanvasRect(canvas, null), canvas);
+  assert.deepEqual(panel({ left: -400, right: 0 }), canvas);
+  assert.deepEqual(panel({ right: 1150, top: 20 }), canvas, "almost nothing left: the whole canvas");
 });
 
-test("stagger wraps so icons never walk off-screen", () => {
-  let tracker = { key: "", count: 0 };
-  let offset = 0;
-  for (let i = 0; i <= CLICK_STAGGER_WRAP; i += 1) ({ state: tracker, offset } = nextClickStagger(tracker, "k"));
-  assert.equal(offset, 0);
+test("the first icon lands in the middle, the next ones beside it, then in rows below", () => {
+  const icons = clicks(6);
+  assert.deepEqual([icons[0].x, icons[0].y], [432, 254]);
+  assert.deepEqual(icons.map((icon) => icon.x - 432), [0, 160, 320, 0, 160, 320]);
+  assert.deepEqual(icons.map((icon) => icon.y - 254), [0, 0, 0, 116, 116, 116]);
 });
 
-test("click path uses viewport-aware centre; drag/drop keeps exact pointer coordinates", () => {
+test("icons never land on each other or on the drawing", () => {
+  const wall = { x: 600, y: 200, width: 120, height: 300 };
+  const icons = clicks(9, { obstacles: [wall] });
+  const all = [wall, ...icons];
+  all.forEach((a, i) => all.slice(i + 1).forEach((b) => assert.ok(!overlap(a, b))));
+});
+
+test("inside a big box is a fine place", () => {
+  const region = { x: 100, y: 50, width: 800, height: 500 };
+  assert.deepEqual(clicks(1, { obstacles: [region] })[0].x, 432);
+});
+
+test("on a phone two icons fit beside each other", () => {
+  const [a, b] = clicks(2, { area: { x: 0, y: 0, width: 390, height: 300 } });
+  assert.equal(a.y, b.y);
+  assert.ok(a.x >= 0 && b.x + b.width <= 390);
+});
+
+test("a click after the canvas moved away starts in the middle again", () => {
+  const far = { box: { x: 5000, y: 5000, ...size }, rowX: 5000 };
+  assert.equal(nextFreeSpot({ size, view, previous: far }).x, 432);
+});
+
+test("dragging keeps the pointer position; clicks find a place when the artwork has arrived", () => {
   const hook = read("src/features/icon-library/useIconInsertion.js");
-  assert.match(hook, /getUnobstructedCanvasCenter\(rect, panel/);
+  assert.match(hook, /insertIcon\(icon, upEvent\.clientX, upEvent\.clientY\)/);
+  assert.match(hook, /addIconToCanvas\(icon, undefined, undefined, \{ onInserted: announce, onFailed: reportFailure \}\)/);
   assert.match(hook, /showToast\?\.\(`Added \$\{icon\.name/);
-  assert.match(hook, /insertIcon\(icon, upEvent\.clientX, upEvent\.clientY, \{ exact: true \}\)/);
-  assert.match(hook, /insertIcon\(JSON\.parse\(raw\), event\.clientX, event\.clientY\)/);
+  assert.match(hook, /showToast\?\.\(`Could not load \$\{icon\.name/);
+  assert.match(read("src/features/icon-library/iconInsertionService.js"), /captureUpdate: CaptureUpdateAction\.IMMEDIATELY/);
 });
 
 test("closing the Icon Library clears search and opening focuses the input", () => {

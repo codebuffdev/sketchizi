@@ -9,7 +9,6 @@
   .properties-close,
   .category,
   .connection-button,
-  .icon-card,
   .favorite-button,
   .property-segmented button,
   .minimap-action,
@@ -43,39 +42,9 @@
     font-size: 14px;
   }
 
-  .library-panel,
   .properties-panel{
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
-  }
-
-  .library-panel {
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-  }
-
-  .library-panel > .icons {
-    min-height: 0;
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-  }
-
-  .library-panel .icon-grid {
-    min-height: 0;
-    flex: 1 1 auto;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    -webkit-overflow-scrolling: touch;
-    padding: 2px 2px 8px;
-  }
-
-  .icon-card {
-    min-height: 116px;
-    touch-action: pan-y;
-    padding: 9px 6px;
   }
 
   .favorite-button {
@@ -130,34 +99,20 @@
    canvas visible around it while giving the touch surface a single scroll
    owner. */
 @media (pointer: coarse) and (min-width: 761px) and (max-width: 900px) {
-  .app.panel-open-library .library-panel,
   .app.panel-open-properties .properties-panel {
     top: calc(64px + var(--safe-top, 0px));
     max-height: calc(100dvh - 76px - var(--safe-top, 0px) - var(--safe-bottom, 0px));
   }
 
-  .app.panel-open-library .library-panel {
-    width: min(420px, calc(100vw - 24px - var(--safe-left, 0px) - var(--safe-right, 0px)));
-  }
-
   .app.panel-open-properties .properties-panel {
     width: min(420px, calc(100vw - 24px - var(--safe-left, 0px) - var(--safe-right, 0px)));
-  }
-
-  .app.panel-open-library .library-panel .icon-grid {
-    max-height: none;
   }
 }
 
 /* Tablet landscape: avoid covering too much of the drawing area. */
 @media (pointer: coarse) and (min-width: 901px) and (max-width: 1100px) {
-  .app.panel-open-library .library-panel,
   .app.panel-open-properties .properties-panel{
     max-height: calc(100dvh - 84px - var(--safe-top, 0px) - var(--safe-bottom, 0px));
-  }
-
-  .app.panel-open-library .library-panel {
-    width: min(390px, calc(100vw - 24px - var(--safe-left, 0px) - var(--safe-right, 0px)));
   }
 
   .app.panel-open-properties .properties-panel {
@@ -174,7 +129,6 @@
     touch-action: manipulation;
   }
 
-  .library-panel,
   .properties-panel{
     touch-action: pan-y;
   }

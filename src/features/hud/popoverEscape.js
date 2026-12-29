@@ -11,14 +11,13 @@ if (typeof window !== "undefined" && !window.__skPopoverEscape) {
   window.__skPopoverEscape = true;
   window.addEventListener("keydown", (event) => {
     const close = event.key === "Escape" ? closers[closers.length - 1] : null;
-    if (!close) return;
+    if (!close || close(event) === false) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    close();
   }, true);
 }
 
-/** Registers `close` while a popover is open. Returns the function that unregisters it. */
+/** Registers `close` while a popover is open; it returns false to leave the key to others. Returns the function that unregisters it. */
 export function closeOnEscape(close) {
   closers.push(close);
   return () => {

@@ -45,8 +45,7 @@
 .app.theme-dark .connector-inspector,
 .app.theme-dark .properties-panel,
 .app.theme-dark .minimap,
-.app.theme-dark .minimap-toggle,
-.app.theme-dark .library-panel {
+.app.theme-dark .minimap-toggle {
   border-color: var(--ui-border);
   background: var(--ui-surface);
   color: var(--ui-text);
@@ -65,7 +64,6 @@
 }
 
 .app.theme-dark .search,
-.app.theme-dark .icon-card,
 .app.theme-dark .connection-button,
 .app.theme-dark .connector-segmented button,
 .app.theme-dark .property-row select,

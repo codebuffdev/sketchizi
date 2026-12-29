@@ -112,7 +112,6 @@ html, body {
   }
 }
 @media (min-width: 1920px) {
-  :root .library-panel,
   :root .properties-panel { max-width: 420px; }
 }
 
@@ -162,7 +161,6 @@ html, body {
  * 6. Side panels: slide-over drawers (tablet) / bottom sheets (phone)
  * ------------------------------------------------------------------ */
 @media (min-width: 768px) and (max-width: 1023.98px) {
-  :root body .library-panel.library-panel,
   :root body .properties-panel.properties-panel,
   :root body .architecture-validation-panel.architecture-validation-panel,
   :root body .ai-ask-panel.ai-ask-panel,
@@ -183,7 +181,6 @@ html, body {
     box-shadow: var(--rf-shadow-float);
     z-index: 700;
   }
-  :root body .library-panel.library-panel { left: 0 !important; right: auto !important; padding-left: max(10px, var(--rf-safe-left)); border-radius: 0 16px 16px 0; }
   :root body .properties-panel.properties-panel,
   :root body .architecture-validation-panel.architecture-validation-panel,
   :root body .ai-ask-panel.ai-ask-panel,
@@ -191,7 +188,6 @@ html, body {
 }
 
 @media (max-width: 767.98px) {
-  :root body .library-panel.library-panel,
   :root body .properties-panel.properties-panel,
   :root body .architecture-validation-panel.architecture-validation-panel,
   :root body .ai-ask-panel.ai-ask-panel,
@@ -218,7 +214,6 @@ html, body {
     bottom: var(--keyboard-inset, 0px) !important;
   }
   /* Grabber: the top 44px of every sheet is the drag zone (see responsiveShell.js). */
-  :root body .library-panel.library-panel::before,
   :root body .properties-panel.properties-panel::before,
   :root body .architecture-validation-panel.architecture-validation-panel::before,
   :root body .ai-ask-panel.ai-ask-panel::before,
@@ -235,13 +230,12 @@ html, body {
     background: currentColor;
     opacity: .28;
   }
-  :root body .library-panel.library-panel .mobile-panel-close,
   :root .properties-close,
   :root .architecture-validation-close,
   :root .more-tools-menu-close { min-width: var(--rf-hit); min-height: var(--rf-hit); }
   /* Reserve the sheet's footprint so the dock sits above an open sheet. The icon library stays mounted while closed, so only its
      open state counts (matching the mounted panel left the drawing tools untappable on every phone). */
-  :root .app:has(.mobile-resource-open .library-panel, .properties-panel, .ai-ask-panel) .sketchizi-tool-sidebar { opacity: 0; pointer-events: none; }
+  :root .app:has(.icon-lib-host.is-open, .properties-panel, .ai-ask-panel) .sketchizi-tool-sidebar { opacity: 0; pointer-events: none; }
 }
 
 /* ------------------------------------------------------------------ *
@@ -326,7 +320,6 @@ html, body {
 }
 @media (prefers-reduced-motion: reduce) {
   :root .sketchizi-tool-sidebar,
-  :root .library-panel,
   :root .properties-panel,
   :root .ai-ask-panel,
   :root [role="dialog"] { transition: none !important; animation: none !important; }

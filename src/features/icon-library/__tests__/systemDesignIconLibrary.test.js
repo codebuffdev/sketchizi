@@ -7,16 +7,13 @@ import path from "node:path";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const read = (file) => readFileSync(path.join(root, file), "utf8");
 
-test("Icon Library exposes all 35 System Design palette entries in tabs and category", () => {
+test("Icon Library lists every System Design part in its groups", () => {
   const panel = read("IconLibraryPanel.jsx");
   const primitives = read("features/system-design/primitives.js");
-  assert.match(panel, /System Design \(\{PALETTE_COUNT\}\)/);
-  assert.match(panel, /COMPONENTS <b>\{systemDesignPalette\.total\}<\/b>/);
-  assert.match(panel, /filterPalette\(search\)/);
-  assert.ok(panel.includes('onClick={() => chooseSource("system-design")}'));
+  assert.match(panel, /filterPalette\(""\)\.groups\.map/);
   assert.match(panel, /initialSource = "all"/);
-  assert.match(panel, /source === "system-design" \? <PaletteBadge/);
-  assert.match(panel, /searchAliases/);
+  assert.match(panel, /source === "system-design"\s*\? <PaletteBadge/);
+  assert.match(read("features/icon-library/useIconPacks.js"), /PALETTE_PRIMITIVES\.map\([\s\S]*searchAliases: primitive\.aliases/);
   assert.match(primitives, /export const PRIMITIVES = Object\.freeze\(\[/);
   assert.equal((primitives.match(/\b[TCDSMKA]\(\{ kind:/g) || []).length, 42);
 });
@@ -27,7 +24,7 @@ test("System Design icon click and drag create live nodes and record Recent usag
   assert.match(insertion, /workspace\.actions\.addNode\(icon\.kind/);
   assert.match(insertion, /markRecentlyUsed\?\.\(icon\)/);
   assert.match(insertion, /insertIcon\(current\.icon, finishEvent\.clientX/);
-  assert.match(insertion, /insertIcon\(icon, event\.clientX, event\.clientY\)/);
+  assert.match(insertion, /addNode\?\.\(icon\.kind, spot\)/);
 });
 
 test("top workspace bar opens System Design components and invokes auto-layout", () => {

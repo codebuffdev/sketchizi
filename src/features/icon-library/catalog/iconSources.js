@@ -2,18 +2,31 @@
 // how they are grouped, and where their artwork comes from. The collections' own catalog modules
 // (eraserLibrary, awsArchitectureLibrary, kubernetesArchitectureLibrary, ...) are not changed: entries are read as
 // they are and only described here, so adding a collection means adding one entry below.
-//
-// kind:
-//   "general"     — part of All Icons by default.
-//   "specialized" — its own collection; joins All Icons search only when the user includes it.
 // Pure (no DOM, no React) so it runs in Node tests.
 
 export const ICON_SOURCE_DEFINITIONS = Object.freeze([
   {
+    id: "basic",
+    label: "Basic",
+    shortLabel: "Basic",
+    origin: "bundled",
+    attribution: "Lucide",
+    license: "ISC License, see /icon-packs/LICENSES.txt.",
+    homepage: "https://lucide.dev",
+  },
+  {
+    id: "logos",
+    label: "Logos",
+    shortLabel: "Logos",
+    origin: "bundled",
+    attribution: "Devicon and Simple Icons",
+    license: "MIT License (Devicon) and CC0 (Simple Icons), see /icon-packs/LICENSES.txt. Logos are trademarks of their owners.",
+    homepage: "https://devicon.dev",
+  },
+  {
     id: "eraser",
     label: "Essentials",
     shortLabel: "Essentials",
-    kind: "general",
     origin: "remote",
     attribution: "Eraser canvas icons",
     license: "Provided by Eraser (eraser.io); loaded from Eraser's public icon storage.",
@@ -23,7 +36,6 @@ export const ICON_SOURCE_DEFINITIONS = Object.freeze([
     id: "sketch",
     label: "Sketch",
     shortLabel: "Sketch",
-    kind: "general",
     origin: "bundled",
     attribution: "Sketchizi hand-drawn glyphs",
     license: "Original Sketchizi artwork.",
@@ -32,7 +44,6 @@ export const ICON_SOURCE_DEFINITIONS = Object.freeze([
     id: "uml",
     label: "UML",
     shortLabel: "UML",
-    kind: "general",
     origin: "bundled",
     attribution: "Sketchizi UML shapes",
     license: "Original Sketchizi artwork.",
@@ -41,7 +52,6 @@ export const ICON_SOURCE_DEFINITIONS = Object.freeze([
     id: "mindmaps",
     label: "Mind Maps",
     shortLabel: "Mind Map",
-    kind: "general",
     origin: "bundled",
     attribution: "Sketchizi mind-map shapes",
     license: "Original Sketchizi artwork.",
@@ -50,7 +60,6 @@ export const ICON_SOURCE_DEFINITIONS = Object.freeze([
     id: "networking",
     label: "Networking",
     shortLabel: "Network",
-    kind: "general",
     origin: "bundled",
     attribution: "Sketchizi networking resources",
     license: "Original Sketchizi artwork.",
@@ -59,7 +68,6 @@ export const ICON_SOURCE_DEFINITIONS = Object.freeze([
     id: "system-design",
     label: "System Design",
     shortLabel: "System Design",
-    kind: "specialized",
     origin: "bundled",
     attribution: "Sketchizi system-design components",
     license: "Original Sketchizi artwork.",
@@ -68,7 +76,6 @@ export const ICON_SOURCE_DEFINITIONS = Object.freeze([
     id: "aws",
     label: "AWS Architecture",
     shortLabel: "AWS",
-    kind: "specialized",
     origin: "bundled",
     attribution: "AWS Architecture Icons",
     license: "Official AWS Architecture Icons from Amazon Web Services, used unmodified under the terms published with the icon package.",
@@ -78,7 +85,6 @@ export const ICON_SOURCE_DEFINITIONS = Object.freeze([
     id: "kubernetes",
     label: "Kubernetes",
     shortLabel: "K8s",
-    kind: "specialized",
     origin: "bundled",
     attribution: "Kubernetes Community Icons",
     license: "Kubernetes community icon set from the kubernetes/community repository, used unmodified; see that repository for its license.",
@@ -90,6 +96,7 @@ const BY_ID = new Map(ICON_SOURCE_DEFINITIONS.map((source) => [source.id, source
 
 // Older entries describe their collection in different fields; map every spelling to one source id.
 const SOURCE_ALIASES = new Map([
+  ["basic", "basic"], ["logos", "logos"],
   ["eraser", "eraser"], ["eraser icons", "eraser"], ["essentials", "eraser"],
   ["sketch", "sketch"],
   ["uml", "uml"], ["uml diagrams", "uml"],
@@ -112,13 +119,4 @@ export function sourceIdOf(icon) {
   }
   if (String(icon?.subtitle || "").toLowerCase() === "eraser") return "eraser";
   return null;
-}
-
-export const GENERAL_SOURCE_IDS = Object.freeze(ICON_SOURCE_DEFINITIONS.filter((s) => s.kind === "general").map((s) => s.id));
-export const SPECIALIZED_SOURCE_IDS = Object.freeze(ICON_SOURCE_DEFINITIONS.filter((s) => s.kind === "specialized").map((s) => s.id));
-
-/** Sources searched by All Icons: every general source, plus the specialized ones the user included. */
-export function allIconsSourceIds(included = []) {
-  const extra = SPECIALIZED_SOURCE_IDS.filter((id) => included.includes(id));
-  return [...GENERAL_SOURCE_IDS, ...extra];
 }

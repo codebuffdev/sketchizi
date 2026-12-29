@@ -5,9 +5,9 @@ const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayout
 
 /**
  * Windowed icon grid: only the rows in view (plus a small buffer) are in the DOM, whatever the collection size.
- * The container stays the existing `.sk-icon-grid` scroll element (CSS grid with fixed column counts); two spacer
+ * The container is the scroll element (a CSS grid with fixed column counts); two spacer
  * rows stand in for the rows above and below the window. Row height is measured from the rendered cards, so the
- * existing grid / list styles keep deciding the layout.
+ * CSS decides the layout.
  */
 export default function VirtualIconGrid({
   items,

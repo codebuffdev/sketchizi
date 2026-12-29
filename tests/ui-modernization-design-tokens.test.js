@@ -17,10 +17,9 @@ test('light and dark themes define semantic surface, border, text and accent ali
   for (const token of ['--ui-surface:', '--ui-border:', '--ui-text-strong:', '--ui-accent:']) assert.ok(tokens.includes(token));
 });
 
-test('modernization styles import the central tokens and consume shared geometry/elevation tokens', () => {
+test('modernization styles import the central tokens and consume shared geometry tokens', () => {
   assert.match(modern, /@import\s+["']\.\/design-tokens\.css["']/);
   assert.match(modern, /var\(--sk-radius-control/);
-  assert.match(modern, /var\(--sk-shadow-card-hover/);
 });
 
 test('token documentation preserves legacy aliases and calls for real-browser theme validation', () => {

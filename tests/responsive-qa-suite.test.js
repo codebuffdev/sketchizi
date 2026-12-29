@@ -61,7 +61,7 @@ test("suite selectors reference classes/labels that exist in the app source", ()
   const walk = (dir) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const f = path.join(dir, e.name); if (e.isDirectory()) walk(f); else if (/\.(jsx|js|css)$/.test(e.name)) sources.push(fs.readFileSync(f, "utf8")); } };
   walk(path.join(root, "src"));
   const all = sources.join("\n");
-  for (const cls of ["sketchizi-tool-sidebar", "sketchizi-tool-options-dock", "canvas-tabs-bar", "canvas-tabs-overflow-menu", "library-panel", "properties-panel", "ai-ask-panel", "ai-ask-composer", "design-studio-screen", "sketchizi-export-modal", "startup-canvas-chooser", "k8s-studio", "docker-studio", "collaboration-chat-panel"]) {
+  for (const cls of ["sketchizi-tool-sidebar", "sketchizi-tool-options-dock", "canvas-tabs-bar", "canvas-tabs-overflow-menu", "icon-lib", "properties-panel", "ai-ask-panel", "ai-ask-composer", "design-studio-screen", "sketchizi-export-modal", "startup-canvas-chooser", "k8s-studio", "docker-studio", "collaboration-chat-panel"]) {
     assert.ok(all.includes(cls), `selector class "${cls}" no longer exists in src/ - update tests/responsive/config/selectors.js`);
   }
   for (const label of ["Open Icon Library", "Toggle Minimap", "Start Collaboration", "Open Kubernetes Studio", "Open Docker Compose Studio", "Browse Templates"]) {

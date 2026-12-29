@@ -30,7 +30,6 @@ export const POPOVER_SELECTOR = [
 
 /** Side panels that become slide-over drawers (tablet) and bottom sheets (phone). */
 export const SHEET_SELECTOR = [
-  ".library-panel",
   ".properties-panel",
   ".architecture-validation-panel",
   ".ai-ask-panel",

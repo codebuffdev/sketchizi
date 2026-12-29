@@ -13,14 +13,9 @@
   background: var(--sk-ui-page);
 }
 
-.app.theme-light .desktop-resources-region,
 .app.theme-light .desktop-context-region {
   background: var(--sk-ui-panel);
   border-color: var(--sk-ui-line);
-}
-
-.app.theme-light .desktop-resources-region {
-  box-shadow: 1px 0 0 rgb(31 36 55 / 1%);
 }
 
 .app.theme-light .desktop-context-region {
@@ -33,82 +28,6 @@
 
 .app.theme-light .desktop-canvas-region .excalidraw {
   --color-surface-low: #f7f8fc;
-}
-
-.app.theme-light .desktop-resources-region > .library-panel {
-  padding: 18px 15px 14px;
-  background: var(--sk-ui-panel);
-}
-
-.app.theme-light .desktop-resources-region .library-panel-header {
-  min-height: 46px;
-  padding: 0 2px 12px;
-  border-bottom-color: var(--sk-ui-line);
-}
-
-.app.theme-light .desktop-resources-region .library-panel-header .label,
-.app.theme-light .library-panel-header .label {
-  color: var(--sk-ui-ink);
-  font-size: 13px;
-  font-weight: 720;
-  letter-spacing: -.025em;
-}
-
-.app.theme-light .library-panel-subtitle {
-  color: var(--sk-ui-muted);
-  font-size: 11px;
-}
-
-.app.theme-light .desktop-resources-region .search {
-  height: 40px;
-  border: 1px solid var(--sk-ui-line-strong);
-  border-radius: var(--sk-radius-control);
-  background: var(--sk-color-surface-soft);
-  color: var(--sk-ui-ink);
-  font-size: 12px;
-  transition: border-color var(--sk-motion-standard) var(--sk-ease-standard), box-shadow var(--sk-motion-standard) var(--sk-ease-standard), background var(--sk-motion-standard) var(--sk-ease-standard);
-}
-
-.app.theme-light .desktop-resources-region .search:focus {
-  border-color: var(--accent-bright);
-  background: #fff;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 10%, transparent);
-}
-
-.app.theme-light .desktop-resources-region .quick-category,
-.app.theme-light .desktop-resources-region .category {
-  min-height: 36px;
-  border-radius: var(--sk-radius-control-sm);
-  color: var(--sk-color-text-secondary);
-  font-size: 11px;
-  transition: background var(--sk-motion-standard) var(--sk-ease-standard), color var(--sk-motion-standard) var(--sk-ease-standard), border-color var(--sk-motion-standard) var(--sk-ease-standard);
-}
-
-.app.theme-light .desktop-resources-region .quick-category:hover,
-.app.theme-light .desktop-resources-region .category:hover {
-  background: #f6f7fb;
-  color: var(--sk-ui-ink);
-}
-
-.app.theme-light .desktop-resources-region .quick-category.active,
-.app.theme-light .desktop-resources-region .category.active {
-  border-color: #e4dfff;
-  background: var(--sk-ui-accent-soft);
-  color: var(--accent-primary);
-}
-
-.app.theme-light .desktop-resources-region .icon-card {
-  border: 1px solid #eceef4;
-  border-radius: var(--sk-radius-card-sm);
-  background: var(--sk-color-surface);
-  box-shadow: 0 1px 2px rgb(28 35 60 / 2%);
-  transition: transform var(--sk-motion-standard) var(--sk-ease-standard), border-color var(--sk-motion-standard) var(--sk-ease-standard), box-shadow var(--sk-motion-standard) var(--sk-ease-standard);
-}
-
-.app.theme-light .desktop-resources-region .icon-card:hover {
-  transform: translateY(-1px);
-  border-color: #d9d2ff;
-  box-shadow: var(--sk-shadow-card-hover);
 }
 
 .app.theme-light .desktop-context-region > .desktop-properties-host > .properties-panel,
@@ -193,43 +112,18 @@
 
 /* Dark mode keeps its existing palette but receives the same refined geometry. */
 .app.theme-dark .desktop-app-header,
-.app.theme-dark .desktop-resources-region,
 .app.theme-dark .desktop-context-region {
   border-color: #2c3040;
 }
 
-.app.theme-dark .desktop-resources-region > .library-panel {
-  padding: 18px 15px 14px;
-}
-
-.app.theme-dark .desktop-resources-region .search,
 .app.theme-dark .desktop-context-region input:not([type="checkbox"]),
 .app.theme-dark .desktop-context-region select,
 .app.theme-dark .desktop-context-region textarea {
   border-radius: var(--sk-radius-control);
 }
 
-.app.theme-dark .desktop-resources-region .icon-card {
-  border-radius: var(--sk-radius-card-sm);
-  transition: border-color var(--sk-motion-standard) var(--sk-ease-standard), background var(--sk-motion-standard) var(--sk-ease-standard);
-}
-
-.app.theme-dark .desktop-resources-region .icon-card:hover {
-  border-color: var(--accent-primary);
-}
-
-@media (max-width: 1024px) {
-  .app.theme-light .desktop-resources-region > .library-panel {
-    padding: 15px 12px;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .app .desktop-app-header button,
-  .app .desktop-resources-region .icon-card,
-  .app .desktop-resources-region .quick-category,
-  .app .desktop-resources-region .category,
-  .app .desktop-resources-region .search {
+  .app .desktop-app-header button {
     transition: none !important;
   }
 }
@@ -760,21 +654,18 @@
   background: #0b0f14;
 }
 
-.app.theme-dark .desktop-resources-region,
 .app.theme-dark .desktop-context-region {
   border-color: #263244;
   background: #111720;
   box-shadow: 0 12px 32px rgb(0 0 0 / 12%);
 }
 
-.app.theme-dark .desktop-resources-region > .library-panel,
 .app.theme-dark .desktop-context-region > .desktop-properties-host > .properties-panel,
 .app.theme-dark .desktop-context-region > .desktop-validation-host > .architecture-validation-panel {
   background: #111720;
   color: #e8edf6;
 }
 
-.app.theme-dark .desktop-resources-region .search,
 .app.theme-dark .desktop-context-region input,
 .app.theme-dark .desktop-context-region select,
 .app.theme-dark .desktop-context-region textarea {
@@ -785,35 +676,12 @@
   color: #edf2fb;
 }
 
-.app.theme-dark .desktop-resources-region .search:focus,
 .app.theme-dark .desktop-context-region input:focus,
 .app.theme-dark .desktop-context-region select:focus,
 .app.theme-dark .desktop-context-region textarea:focus {
   border-color: var(--accent-bright);
   outline: 0;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-bright) 18%, transparent);
-}
-
-.app.theme-dark .desktop-resources-region .icon-card,
-.app.theme-dark .desktop-resources-region .category,
-.app.theme-dark .desktop-resources-region .quick-category {
-  border-color: #293548;
-  border-radius: var(--sk-radius-card-sm);
-  background: #151d28;
-}
-
-.app.theme-dark .desktop-resources-region .icon-card:hover,
-.app.theme-dark .desktop-resources-region .category:hover,
-.app.theme-dark .desktop-resources-region .quick-category:hover {
-  border-color: var(--accent-primary);
-  background: #1d2636;
-}
-
-.app.theme-dark .desktop-resources-region .category.active,
-.app.theme-dark .desktop-resources-region .quick-category.active {
-  border-color: var(--accent-bright);
-  background: color-mix(in srgb, var(--accent-bright) 17%, transparent);
-  color: #c4baff;
 }
 
 .app.theme-dark .desktop-canvas-region {

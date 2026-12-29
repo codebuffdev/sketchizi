@@ -28,11 +28,11 @@ test.describe("F · Icon library", () => {
     await qa.checkpoint("search-empty", { checks: ["overflow", "clipping", "text", "layout"] });
   });
 
-  test("category / quick filters are reachable", async ({ qa, page }) => {
+  test("packs are reachable", async ({ qa, page }) => {
     if (!(await openOrGap(qa, "Icon library", OPEN))) return;
-    const filters = page.locator("[aria-label='Icon category'], [aria-label='Icon quick filters']").first();
-    if (!(await filters.isVisible().catch(() => false))) return qa.gap("Icon library filters", "category / quick filter controls not visible");
-    const buttons = filters.locator("button, option");
+    const filters = page.locator("[aria-label='Icon packs']").first();
+    if (!(await filters.isVisible().catch(() => false))) return qa.gap("Icon library filters", "pack buttons not visible");
+    const buttons = filters.locator("button");
     const n = await buttons.count();
     if (n > 1) {
       const target = filters.locator("button").nth(Math.min(1, n - 1));
@@ -44,8 +44,8 @@ test.describe("F · Icon library", () => {
 
   test("insert an icon onto the canvas", async ({ qa, page }) => {
     if (!(await openOrGap(qa, "Icon library", OPEN))) return;
-    const insert = page.locator("button[aria-label^='Insert ']").first();
-    if (!(await insert.isVisible({ timeout: 8000 }).catch(() => false))) return qa.gap("Icon insertion", "no 'Insert <icon>' button visible in the library");
+    const insert = page.locator("button[aria-label^='Add '][aria-label$=' to canvas']").first();
+    if (!(await insert.isVisible({ timeout: 8000 }).catch(() => false))) return qa.gap("Icon insertion", "no 'Add <icon> to canvas' button visible in the library");
     await insert.click();
     await settle(page);
     const els = await waitForElements(page, (list) => list.some((e) => e.type === "image" || e.type === "frame" || e.type === "embeddable" || e.customData), { timeout: 12_000 });
@@ -63,13 +63,11 @@ test.describe("F · Icon library", () => {
     await qa.checkpoint("icon-saved", { checks: ["overflow", "clipping", "touch"] });
   });
 
-  test("grid responsiveness, list view and independent scrolling", async ({ qa, page }) => {
+  test("grid responsiveness and independent scrolling", async ({ qa, page }) => {
     if (!(await openOrGap(qa, "Icon library", OPEN))) return;
-    await qa.checkpoint("grid-view", { checks: ["overflow", "layout"], grids: [{ name: "icon-results", selector: "[aria-label='Icon results'], .library-panel .icons" }] });
-    const list = page.locator("button[aria-label='List view']").first();
-    if (await list.isVisible().catch(() => false)) { await list.click(); await settle(page); await qa.checkpoint("list-view", { checks: ["overflow", "clipping", "text"] }); }
+    await qa.checkpoint("grid-view", { checks: ["overflow", "layout"], grids: [{ name: "icon-results", selector: "[aria-label='Icon results']" }] });
     // The results region must scroll on its own while the page body does not.
-    const res = page.locator(SEL.iconResults).first();
+    const res = page.locator(`${SEL.iconResults} .icon-lib-scroll`).first();
     if (await res.isVisible().catch(() => false)) {
       const info = await res.evaluate((el) => { const before = window.scrollY; el.scrollTop = el.scrollHeight; return { scrollable: el.scrollHeight > el.clientHeight + 1, bodyScrolled: window.scrollY !== before, overflowY: getComputedStyle(el).overflowY }; });
       expect.soft(info.bodyScrolled, "scrolling the icon grid scrolled the page body").toBe(false);

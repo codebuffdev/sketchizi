@@ -4,9 +4,10 @@
 
 import { DEFAULT_ICON_STYLE } from "./iconStylePresets.js";
 
-export const ICON_SOURCES = Object.freeze(["aws", "eraser", "kubernetes", "networking", "uml", "mindmap", "sketch", "system-design", "custom", "other"]);
+export const ICON_SOURCES = Object.freeze(["basic", "logos", "aws", "eraser", "kubernetes", "networking", "uml", "mindmap", "sketch", "system-design", "custom", "other"]);
 
 const ALIASES = new Map([
+  ["basic", "basic"], ["logos", "logos"],
   ["aws", "aws"], ["aws-architecture", "aws"], ["aws architecture", "aws"], ["amazon", "aws"],
   ["eraser", "eraser"], ["eraser icons", "eraser"], ["essentials", "eraser"], ["essential", "eraser"],
   ["kubernetes", "kubernetes"], ["k8s", "kubernetes"],
@@ -57,11 +58,11 @@ export function resolveIconSource(customData) {
 export const ESSENTIAL_SOURCE = "eraser";
 
 /**
- * Libraries whose icons support Icon Appearance styling. Both are single-colour, in-repo or
- * vetted artwork that the recolour engine handles safely. Every other library (AWS, Kubernetes,
+ * Libraries whose icons support Icon Appearance styling: single-colour, in-repo or
+ * vetted artwork that the recolour engine handles safely. One-colour logos say so themselves (iconMetadata.oneColor). Every other library (AWS, Kubernetes,
  * Networking, UML, Mind Maps, System Design, imports) keeps its original artwork.
  */
-export const STYLEABLE_SOURCES = Object.freeze(new Set([ESSENTIAL_SOURCE, "sketch"]));
+export const STYLEABLE_SOURCES = Object.freeze(new Set([ESSENTIAL_SOURCE, "basic", "sketch"]));
 
 /**
  * Strict category check used as the single source of truth for styling eligibility.
@@ -90,9 +91,9 @@ export function isEssentialIconData(customData) {
   return matchesSources(customData, ESSENTIAL_ONLY);
 }
 
-/** True for any icon that Icon Appearance may style (Essential + Sketch). */
+/** True for any icon that Icon Appearance may style (Basic, Essential, Sketch and one-colour logos). */
 export function isStyleableIconData(customData) {
-  return matchesSources(customData, STYLEABLE_SOURCES);
+  return customData?.iconMetadata?.oneColor === true || matchesSources(customData, STYLEABLE_SOURCES);
 }
 
 /** True for Sketch icons (they additionally support stroke weight). */
@@ -119,6 +120,7 @@ export function buildIconMetadata(icon, format, sourceOverride = null) {
       source: sourceOverride || sourceForCatalogIcon(icon),
       iconId: icon?.id ?? null,
       format: format || "svg",
+      ...(icon?.oneColor ? { oneColor: true } : {}),
     },
     iconStyle: { ...DEFAULT_ICON_STYLE },
   };

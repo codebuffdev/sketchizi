@@ -1,0 +1,102 @@
+/* Icon library: a tall panel beside the dock. The only stylesheet of the panel (markup: IconLibraryPanel.jsx).
+   Colors come from the dock (--dd-*, drawing-dock.css). */
+.icon-lib-host {
+  position: fixed;
+  z-index: 10045;
+  /* Beside the dock (56px wide), under the top bar. */
+  top: calc(var(--header-top, 14px) + var(--ch-pill-h, 34px) + 12px);
+  bottom: calc(var(--ch-edge, 14px) + var(--safe-bottom, 0px));
+  left: calc(var(--ch-edge, 14px) + var(--safe-left, 0px) + 66px);
+  width: 336px;
+  pointer-events: none;
+}
+.icon-lib-host.is-closed { display: none; }
+.icon-lib {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--dd-line);
+  border-radius: 14px;
+  background: var(--dd-surface);
+  box-shadow: var(--dd-shadow);
+  color: var(--dd-ink);
+  font: 500 12px/1.3 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.icon-lib * { box-sizing: border-box; }
+.app .icon-lib :where(button) {
+  min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; color: inherit; font: inherit; cursor: pointer;
+}
+.app .icon-lib.icon-lib.icon-lib :is(button, select):focus-visible { outline: 2px solid var(--dd-accent) !important; outline-offset: -2px !important; box-shadow: none !important; }
+
+.icon-lib-search { display: flex; flex: none; align-items: center; gap: 10px; height: 42px; padding: 0 6px 0 14px; border-bottom: 1px solid var(--dd-line); color: var(--dd-muted); }
+.app .icon-lib-search input {
+  flex: 1; min-width: 0; width: auto; height: 40px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; outline: 0; background: transparent; box-shadow: none; color: var(--dd-ink); font: 500 14px/1.2 Inter, system-ui, sans-serif; user-select: text; -webkit-user-select: text;
+}
+.app .icon-lib.icon-lib .icon-lib-search input:is(:focus, :focus-visible) { border: 0; outline: 0 !important; box-shadow: none !important; } /* the caret shows the focus */
+.app .icon-lib-search input::placeholder { color: var(--dd-muted); opacity: 1; }
+.app .icon-lib-search button { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; }
+.app .icon-lib-search button:hover { background: var(--dd-hover); color: var(--dd-ink); }
+
+.icon-lib-packs { display: flex; flex: none; justify-content: space-between; padding: 8px 8px 4px; overflow-x: auto; scrollbar-width: none; }
+.icon-lib-packs::-webkit-scrollbar { display: none; }
+.app .icon-lib-packs button { flex: none; height: 26px; padding: 0 6px; border-radius: 7px; color: var(--dd-muted); font-size: 12px; }
+.app .icon-lib-packs button:hover { color: var(--dd-ink); }
+.app .icon-lib-packs button.is-active { background: var(--dd-tint); color: var(--dd-ink); }
+
+.icon-lib-results { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.icon-lib-scroll { flex: 1; min-height: 0; padding: 0 8px 12px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--dd-line) transparent; }
+.icon-lib-heading { display: flex; align-items: center; justify-content: space-between; height: 30px; margin: 4px 0 2px; padding: 0 6px; color: var(--dd-muted); }
+.icon-lib-heading.is-pack { flex: none; margin: 4px 8px 2px; }
+.icon-lib-heading h3 { margin: 0; font: inherit; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: inherit; }
+.app .icon-lib-heading button { display: flex; align-items: center; gap: 2px; height: 24px; }
+.app .icon-lib-heading button:hover { color: var(--dd-ink); }
+.app .icon-lib-heading select { max-width: 190px; height: 26px; min-height: 0; margin: 0; padding: 0 6px; border: 1px solid var(--dd-line); border-radius: 7px; background: var(--dd-surface); color: var(--dd-ink); font: inherit; }
+
+.icon-lib-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-content: start; gap: 2px; }
+.icon-lib-card { position: relative; min-width: 0; border-radius: 9px; }
+.icon-lib-card:hover, .icon-lib-card:focus-within { background: var(--dd-hover); }
+.icon-lib-card.is-best { background: var(--dd-tint); }
+.icon-lib-card.is-dragged { opacity: .45; }
+.app .icon-lib-add { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; padding: 8px 0 7px; border-radius: 9px; cursor: grab; }
+.icon-lib-art { display: grid; place-items: center; width: 28px; height: 28px; }
+.icon-lib-art img { display: block; width: 28px; height: 28px; object-fit: contain; border-radius: 4px; pointer-events: none; }
+/* One-color and very dark artwork follows the theme, with the filter the canvas uses. */
+.app.theme-dark .icon-lib-art img.is-dark-art,
+.app.theme-dark .icon-drag-ghost img.is-dark-art { filter: invert(93%) hue-rotate(180deg); }
+.icon-lib-art.is-missing { border: 1px dashed var(--dd-line); border-radius: 6px; }
+.icon-lib-art.is-missing img { visibility: hidden; }
+.icon-lib-name { width: 100%; overflow: hidden; font-size: 10.5px; line-height: 1.25; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.app .icon-lib-star { position: absolute; top: 2px; right: 2px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; color: var(--dd-muted); opacity: 0; }
+.icon-lib-card:hover .icon-lib-star, .icon-lib-star:focus-visible, .icon-lib-star.is-on { opacity: 1; }
+.app .icon-lib-star:hover { color: var(--dd-ink); background: var(--dd-surface); }
+.app .icon-lib-star.is-on { color: #d99a1c; }
+@media (hover: none) { .icon-lib-star:not(.is-on) { opacity: .45; } }
+
+.icon-lib-note { margin: 0; padding: 18px 14px; color: var(--dd-muted); text-align: center; }
+.app .icon-lib-note button { color: var(--dd-accent); text-decoration: underline; }
+
+/* What follows the pointer while an icon is dragged. */
+.icon-drag-ghost { position: fixed; z-index: 10060; width: 64px; transform: translate(-50%, -32px); pointer-events: none; text-align: center; }
+.icon-drag-ghost img { display: block; width: 64px; height: 64px; object-fit: contain; }
+.icon-drag-ghost span { display: none; }
+
+/* Interface icon family */
+.sk-ui-icon { display: inline-block; flex: 0 0 auto; vertical-align: middle; }
+
+/* Short windows keep the panel; phones get a sheet from the bottom (responsive-fluid.css, [data-rf-sheet]). */
+@media (max-width: 767.98px) {
+  .icon-lib-host { inset: 0; width: auto; z-index: 10050; }
+  :root body .icon-lib[data-rf-sheet][data-rf-sheet] { height: min(62dvh, 540px) !important; padding: 22px 0 max(4px, var(--rf-safe-bottom, 0px)); overflow: hidden; }
+  :root body .icon-lib[data-rf-sheet][data-rf-sheet]::before { position: absolute; top: 9px; left: 50%; margin: 0; transform: translateX(-50%); }
+  .icon-lib-art, .icon-lib-art img { width: 32px; height: 32px; }
+  .app .icon-lib-packs button { height: 34px; padding: 0 8px; }
+  .app .icon-lib-search button { width: 40px; height: 40px; }
+  .app .icon-lib-search input { font-size: 16px; }
+}
+@media (prefers-reduced-motion: no-preference) { .icon-lib-card { transition: background-color .1s; } }

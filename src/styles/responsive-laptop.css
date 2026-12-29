@@ -63,12 +63,6 @@
   .theme-control { display: none !important; }
 
   /* Custom panels never exceed the usable laptop viewport. */
-  .library-panel {
-    top: 60px;
-    left: 14px;
-    width: min(315px, calc(100vw - 28px));
-    max-height: calc(100dvh - 74px);
-  }
 
   .properties-panel {
     top: 60px;
@@ -107,18 +101,9 @@
 /* Short laptop screens: reclaim vertical space without shrinking the
  * drawing surface. Panels scroll internally instead of pushing anything. */
 @media (min-width: 1001px) and (max-width: 1440px) and (max-height: 820px) {
-  .library-panel,
   .properties-panel{
     top: 58px;
     max-height: calc(100dvh - 68px);
-  }
-
-  .library-panel {
-    padding: 12px 9px;
-  }
-
-  .icon-card {
-    min-height: 104px;
   }
 
   .icon-preview {
@@ -145,20 +130,9 @@
 /* 12–13 inch portrait-ish laptop windows: make the two-column icon library
  * slightly denser so the panel remains useful without taking over the canvas. */
 @media (min-width: 1001px) and (max-width: 1180px) {
-  .library-panel {
-    width: 300px;
-  }
 
   .properties-panel{
     width: 300px;
-  }
-
-  .icon-grid {
-    gap: 6px;
-  }
-
-  .icon-card {
-    padding-inline: 4px;
   }
 }
 

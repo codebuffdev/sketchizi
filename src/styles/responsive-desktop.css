@@ -397,46 +397,24 @@
 
   /* Four explicit combinations keep the canvas expanding into every region
      that is actually closed. There is no empty desktop sidebar. */
-  .desktop-workspace-library-open.desktop-workspace-context-open {
-    grid-template-columns: var(--sketchizi-desktop-resources-width) minmax(0, 1fr) var(--sketchizi-desktop-context-width);
-  }
-
-  .desktop-workspace-library-open.desktop-workspace-context-closed {
-    grid-template-columns: var(--sketchizi-desktop-resources-width) minmax(0, 1fr);
-  }
-
-  .desktop-workspace-library-closed.desktop-workspace-context-open {
+  .desktop-workspace.desktop-workspace-context-open {
     grid-template-columns: minmax(0, 1fr) var(--sketchizi-desktop-context-width);
   }
 
-  .desktop-workspace-library-closed.desktop-workspace-context-closed {
+  .desktop-workspace.desktop-workspace-context-closed {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .desktop-workspace-library-closed .desktop-resources-region {
-    display: none;
-  }
-
-  .desktop-workspace-viewer .desktop-resources-region {
-    display: none;
   }
 
   .desktop-workspace-context-closed .desktop-context-region {
     display: none;
   }
 
-  .desktop-resources-region,
   .desktop-canvas-region,
   .desktop-context-region {
     position: relative;
     min-width: 0;
     min-height: 0;
     overflow: hidden;
-  }
-
-  .desktop-resources-region {
-    border-right: 1px solid var(--sketchizi-desktop-border);
-    background: var(--sketchizi-desktop-surface);
   }
 
   .desktop-canvas-region {
@@ -456,180 +434,6 @@
   }
 
   /* Resource catalog ---------------------------------------------------- */
-  .desktop-resources-region > .library-panel {
-    position: static;
-    width: 100%;
-    height: 100%;
-    max-width: none;
-    max-height: none;
-    padding: 13px 12px 12px;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-    background: var(--sketchizi-desktop-surface);
-    overflow: hidden;
-  }
-
-  .desktop-resources-region .library-panel-header {
-    min-height: 36px;
-    padding: 0 2px 8px;
-  }
-
-  .desktop-resources-region .library-panel-header .label {
-    padding: 0;
-    color: var(--sketchizi-desktop-text);
-    font-size: 14px;
-    font-weight: 760;
-    letter-spacing: -.015em;
-  }
-
-  .desktop-resources-region .library-panel-label-desktop {
-    display: inline;
-  }
-
-  .desktop-resources-region .library-panel-label-mobile {
-    display: none;
-  }
-
-  .desktop-resources-region .mobile-panel-close {
-    display: none;
-  }
-
-  .desktop-resources-region .search-wrap {
-    margin-bottom: 8px;
-  }
-
-  .desktop-resources-region .search {
-    height: 38px;
-    min-height: 38px;
-    border-color: #d9e0e8;
-    border-radius: 8px;
-    background: #fbfcfe;
-    color: var(--sketchizi-desktop-text);
-    font-size: 11px;
-  }
-
-  .desktop-resources-region .search:focus {
-    border-color: #93c5fd;
-    background: #fff;
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, .08);
-  }
-
-  .desktop-resources-region .quick-categories {
-    display: flex;
-    flex-direction: column;
-    flex-wrap: nowrap;
-    gap: 3px;
-    max-height: 230px;
-    margin-top: 4px;
-    overflow-y: auto;
-    overflow-x: hidden;
-    padding-right: 2px;
-  }
-
-  .desktop-resources-region .quick-category {
-    width: 100%;
-    flex: 0 0 auto;
-  }
-
-  .desktop-resources-region .quick-category {
-    min-width: 0;
-    min-height: 32px;
-    padding: 6px 7px;
-    border-radius: 7px;
-    font-size: 9px;
-  }
-
-  .desktop-resources-region .quick-category-label {
-    min-width: 0;
-    gap: 5px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .desktop-resources-region .quick-category-icon {
-    display: inline-grid;
-    place-items: center;
-    width: 18px;
-    height: 18px;
-    flex: 0 0 18px;
-  }
-
-  .desktop-resources-region .category-count {
-    min-width: 20px;
-    padding: 2px 4px;
-    font-size: 8px;
-  }
-
-  .desktop-resources-region .icons {
-    min-height: 0;
-    margin-top: 10px;
-    display: flex;
-    flex-direction: column;
-    flex: 1 1 auto;
-  }
-
-  .desktop-resources-region .section-heading {
-    flex: 0 0 auto;
-    padding: 0 3px 7px;
-  }
-
-  .desktop-resources-region .section-title {
-    color: var(--sketchizi-desktop-text);
-    font-size: 10px;
-    font-weight: 720;
-  }
-
-  .desktop-resources-region .icon-total {
-    font-size: 8px;
-  }
-
-  .desktop-resources-region .icon-grid {
-    min-height: 0;
-    max-height: none;
-    overflow-y: auto;
-    flex: 1 1 auto;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 7px;
-    padding: 1px 1px 8px;
-  }
-
-  .desktop-resources-region .icon-card {
-    min-height: 98px;
-    padding: 7px 4px;
-    border-color: #e4e8ee;
-    border-radius: 9px;
-    background: #fff;
-  }
-
-  .desktop-resources-region .icon-card:hover {
-    border-color: #bfdbfe;
-    background: #f8fbff;
-    transform: translateY(-1px);
-  }
-
-  .desktop-resources-region .icon-preview {
-    height: 46px;
-  }
-
-  .desktop-resources-region .icon-preview img {
-    width: 42px;
-    height: 42px;
-  }
-
-  .desktop-resources-region .icon-name {
-    font-size: 8.5px;
-  }
-
-  .desktop-resources-region .icon-subtitle {
-    font-size: 6.5px;
-  }
-
-  .desktop-resources-region .connection-button {
-    min-height: 32px;
-    font-size: 10px;
-  }
 
   /* Branding belongs to the application header, not the canvas. */
   .app::after {
@@ -844,14 +648,12 @@
   .app,
   .desktop-workspace,
   .desktop-canvas-region,
-  .desktop-resources-region,
   .desktop-context-region {
     overflow: hidden;
   }
 
   /* Dark theme --------------------------------------------------------- */
   .app.theme-dark .desktop-app-header,
-  .app.theme-dark .desktop-resources-region,
   .app.theme-dark .desktop-context-region,
   .app.theme-dark .desktop-canvas-region {
     border-color: #2f3035;
@@ -878,7 +680,6 @@
   .app.theme-dark .desktop-app-dropdown,
   .app.theme-dark .desktop-context-region > .desktop-properties-host > .properties-panel,
   .app.theme-dark .desktop-context-region > .desktop-validation-host > .architecture-validation-panel,
-  .app.theme-dark .desktop-resources-region > .library-panel,
   .app.theme-dark .desktop-canvas-region .minimap,
   .app.theme-dark .desktop-app-library-toggle,
   .app.theme-dark .desktop-app-header-panel-actions .sketchizi-more-tools-trigger {
@@ -918,23 +719,12 @@
     color: var(--ui-text-strong, #ffffff);
   }
 
-  .app.theme-dark .desktop-resources-region .search,
   .app.theme-dark .desktop-context-region .property-row select,
   .app.theme-dark .desktop-context-region .property-number,
   .app.theme-dark .desktop-context-region .color-text {
     border-color: #3b3d44;
     background: #18191d;
     color: #f4f4f5;
-  }
-
-  .app.theme-dark .desktop-resources-region .icon-card {
-    border-color: #34353b;
-    background: #202126;
-  }
-
-  .app.theme-dark .desktop-resources-region .icon-card:hover {
-    border-color: #4b72a8;
-    background: #202733;
   }
 
   .app.theme-dark .desktop-context-region .architecture-validation-diagnostic,
@@ -1028,7 +818,6 @@
 
   .desktop-app-header-panel-actions,
   .desktop-workspace,
-  .desktop-resources-region,
   .desktop-context-region {
     display: contents;
   }
@@ -1039,12 +828,10 @@
   }
 
   .desktop-properties-host.is-closed,
-  .desktop-validation-host.is-closed,
-  .desktop-resources-region.mobile-resource-closed {
+  .desktop-validation-host.is-closed {
     display: none;
   }
 
-  .desktop-resources-region.mobile-resource-open,
   .desktop-properties-host.is-open,
   .desktop-validation-host.is-open {
     display: contents;
@@ -1064,10 +851,6 @@
 
 @media (max-width: 480px) {
   .desktop-app-theme-toggle { display: none; }
-
-  .desktop-resources-region.mobile-resource-open {
-    display: contents;
-  }
 }
 
 /* v1.10.19 — remove the two unwanted Excalidraw floating controls.

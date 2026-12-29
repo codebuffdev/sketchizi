@@ -63,7 +63,7 @@ const PrimaryDock = memo(PrimaryDockBase);
 const ToolOptionsDock = memo(ToolOptionsDockBase);
 
 export default function SketchiziCanvas({
-  savedSketch, isDarkTheme, handleExcalidrawAPI, handleChange, handleDrop,
+  savedSketch, isDarkTheme, handleExcalidrawAPI, handleChange,
   todoItems = [],
   onTodoItemsChange,
   onOpenTodoTab,
@@ -1185,7 +1185,7 @@ export default function SketchiziCanvas({
   }));
 
   return (
-    <main ref={canvasRootRef} className={`${viewModeEnabled ? "canvas viewer-mode" : "canvas"} canvas-appearance-${activeAppearance}`} data-canvas-tool={apiRef?.current?.getAppState?.()?.activeTool?.type || "selection"} data-canvas-appearance={activeAppearance} onDropCapture={handleDrop} onPointerMove={updateCursorFromPointer} onPointerLeave={clearRemoteCursor}>
+    <main ref={canvasRootRef} className={`${viewModeEnabled ? "canvas viewer-mode" : "canvas"} canvas-appearance-${activeAppearance}`} data-canvas-tool={apiRef?.current?.getAppState?.()?.activeTool?.type || "selection"} data-canvas-appearance={activeAppearance} onPointerMove={updateCursorFromPointer} onPointerLeave={clearRemoteCursor}>
       {!hudSuppressed && !dashboardOpen && <PrimaryDock
         rootRef={canvasRootRef}
         apiRef={apiRef}

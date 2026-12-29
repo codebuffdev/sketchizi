@@ -11,6 +11,8 @@ import { synonymsFor } from "./iconSynonyms.js";
 export function normalizeSearchValue(value) {
   return String(value || "")
     .toLowerCase()
+    // "C++" and "C#" are not "C".
+    .replace(/\+\+/g, "plusplus").replace(/([a-z])#/g, "$1sharp")
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
     .replace(/[^a-z0-9]+/g, " ")
@@ -34,7 +36,7 @@ function prepare(icon, index) {
     aliases,
     tags,
     metadata,
-    haystack: [name, id, metadata, ...aliases, ...tags].join(" "),
+    haystack: ` ${[name, id, metadata, ...aliases, ...tags].join(" ")}`,
   };
 }
 
@@ -55,20 +57,22 @@ export function buildSearchIndex(icons) {
 export function scorePrepared(entry, q) {
   if (!q) return 0;
   const { name, words, id, aliases, tags, metadata } = entry;
+  // A short query inside a longer word is noise: "s3" is not in "CSS3", "ai" is not in "Mail".
+  const inside = q.length > 3;
   if (name === q) return 1000;
   if (id === q) return 950;
   if (aliases.includes(q)) return 900;
   if (name.startsWith(q)) return 850;
   if (words.includes(q)) return 825;
   if (words.some((word) => word.startsWith(q))) return 800;
-  if (name.includes(q)) return 750;
+  if (inside ? name.includes(q) : ` ${name}`.includes(` ${q}`)) return 750;
   if (aliases.some((alias) => alias.startsWith(q))) return 700;
-  if (aliases.some((alias) => alias.includes(q))) return 650;
+  if (aliases.some((alias) => (inside ? alias.includes(q) : ` ${alias}`.includes(` ${q}`)))) return 650;
   if (tags.includes(q)) return 600;
-  if (tags.some((tag) => tag.includes(q))) return 500;
-  if (metadata.includes(q)) return 250;
+  if (tags.some((tag) => (inside ? tag.includes(q) : ` ${tag}`.includes(` ${q}`)))) return 500;
+  if (` ${metadata}`.includes(` ${q}`)) return 250;
   const queryWords = q.split(" ").filter(Boolean);
-  return queryWords.length && queryWords.every((word) => entry.haystack.includes(word)) ? 100 : 0;
+  return queryWords.length && queryWords.every((word) => entry.haystack.includes(` ${word}`)) ? 100 : 0;
 }
 
 /** Synonym hits rank under direct name/alias/keyword hits but above category matches. */
@@ -84,28 +88,27 @@ function synonymScore(entry, synonyms) {
 }
 
 /**
- * Ranked matches for a query. Ties keep the list's original order (collection order).
- * @param {object[]} icons
- * @param {string} query
- * @param {{ limit?: number }} [options]
+ * Ranked matches with their score, best first. Ties keep the list's original order (collection order).
+ * `similar` marks icons that only match a synonym ("Disk" for "s3"), not the words that were typed.
+ * @returns {{ icon: object, score: number, similar: boolean }[]}
  */
-export function searchIcons(icons, query, { limit = Infinity } = {}) {
-  const source = Array.isArray(icons) ? icons : [];
+export function rankIcons(icons, query) {
   const q = normalizeSearchValue(query);
-  if (!q) return source;
-  const prepared = buildSearchIndex(source);
+  if (!q) return [];
   const synonyms = synonymsFor(q);
   const hits = [];
-  for (const entry of prepared) {
-    let score = scorePrepared(entry, q);
-    if (score < 400 && synonyms.length) score = Math.max(score, synonymScore(entry, synonyms));
-    if (score > 0) hits.push({ entry, score });
+  for (const entry of buildSearchIndex(icons)) {
+    const direct = scorePrepared(entry, q);
+    const loose = direct < 400 && synonyms.length ? synonymScore(entry, synonyms) : 0;
+    const score = Math.max(direct, loose);
+    if (score > 0) hits.push({ icon: entry.icon, index: entry.index, score, similar: loose > direct });
   }
-  hits.sort((a, b) => b.score - a.score || a.entry.index - b.entry.index);
-  const out = [];
-  for (const hit of hits) {
-    out.push(hit.entry.icon);
-    if (out.length >= limit) break;
-  }
-  return out;
+  return hits.sort((a, b) => b.score - a.score || a.index - b.index);
+}
+
+/** The matching icons of a list, best first; the whole list when nothing is typed. */
+export function searchIcons(icons, query, { limit = Infinity } = {}) {
+  const source = Array.isArray(icons) ? icons : [];
+  if (!normalizeSearchValue(query)) return source;
+  return rankIcons(source, query).slice(0, limit).map((hit) => hit.icon);
 }

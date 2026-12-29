@@ -16,32 +16,17 @@
 /* Keep the open panel anchored to the viewport, not the canvas's internal
  * coordinate system. This prevents clipping and makes the editor feel like
  * a true full-screen app on phones/tablets. */
-.library-panel,
 .properties-panel{
   max-width: calc(100vw - var(--safe-left, 0px) - var(--safe-right, 0px) - 16px);
 }
 
 @media (max-width: 760px) {
-  .app.panel-open-library .library-panel {
-    left: calc(8px + var(--safe-left));
-    right: calc(8px + var(--safe-right));
-    width: auto;
-    top: calc(52px + var(--safe-top));
-    max-height: calc(100dvh - 60px - var(--safe-top) - var(--safe-bottom));
-  }
 
   .app.panel-open-properties .properties-panel {
     top: calc(52px + var(--safe-top));
     right: calc(8px + var(--safe-right));
     width: min(360px, calc(100vw - 16px - var(--safe-left) - var(--safe-right)));
     max-height: calc(100dvh - 60px - var(--safe-top) - var(--safe-bottom));
-  }
-}
-
-@media (max-width: 520px) {
-  .app.panel-open-library .library-panel {
-    top: calc(48px + var(--safe-top));
-    max-height: calc(100dvh - 56px - var(--safe-top) - var(--safe-bottom));
   }
 }
 
@@ -82,16 +67,6 @@
     right: calc(118px + var(--safe-right));
   }
 
-  .library-panel,
-  .app.panel-open-library .library-panel {
-    top: calc(64px + var(--safe-top));
-    left: calc(12px + var(--safe-left));
-    right: auto;
-    width: min(390px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
-    max-height: calc(100dvh - 76px - var(--safe-top) - var(--safe-bottom));
-    overflow-y: auto;
-  }
-
   .properties-panel,
   .app.panel-open-properties .properties-panel {
     top: calc(64px + var(--safe-top));
@@ -101,8 +76,6 @@
     max-height: calc(100dvh - 76px - var(--safe-top) - var(--safe-bottom));
     overflow-y: auto;
   }
-
-  .icon-grid { max-height: none; }
 
   .minimap {
     right: calc(12px + var(--safe-right));
@@ -119,7 +92,6 @@
     min-height: 38px;
     padding: 7px 10px;
   }
-  .library-panel,
   .properties-panel {
     width: calc(100vw - 24px - var(--safe-left) - var(--safe-right));
   }

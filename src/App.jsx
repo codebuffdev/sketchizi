@@ -64,10 +64,6 @@ import { resolveRemoteTarget } from "./services/storage/storageTargets.js";
 import SaveWhere from "./features/files/SaveWhere.jsx";
 import FileNameDialogHost from "./features/files/FileNameDialog.jsx";
 import { useIconCatalog } from "./features/icon-library/useIconCatalog";
-import { umlIcons } from "./umlLibrary";
-import { mindMapIcons } from "./mindMapLibrary";
-import { awsIcons, awsCategories, awsCategoryCounts, awsCategoryRepresentatives, AWS_CATALOG_LOGO, AWS_CATALOG_LOGO_DARK } from "./awsArchitectureLibrary";
-import { kubernetesIcons, kubernetesCategories, kubernetesCategoryCounts, kubernetesCategoryRepresentatives } from "./kubernetesArchitectureLibrary";
 import { useCanvasTools } from "./features/canvas/useCanvasTools";
 import { useToolStylePresets } from "./features/canvas/useToolStylePresets";
 import { useExcalidrawScene } from "./features/canvas/useExcalidrawScene";
@@ -202,7 +198,7 @@ function App() {
   useHudAutoFade();
   const iconCatalog = useIconCatalog();
   const [iconLibraryInitialSource, setIconLibraryInitialSource] = useState("all");
-  const { activeCategory, setActiveCategory, activeAwsCategory, setActiveAwsCategory, activeKubernetesCategory, setActiveKubernetesCategory, search, setSearch, eraserCatalog, eraserSyncing, eraserSyncProgress, eraserSyncError, eraserCachedCount, remoteLoading, remoteError, favorites, recentIcons, searchRef, iconListRef, iconDisplayLimit, setIconDisplayLimit, visibleIcons, networkingIcons, syncEraserLibrary, isFavorite, toggleFavorite, markRecentlyUsed } = iconCatalog;
+  const { search, setSearch, searchRef, eraserCatalog, networkingIcons, favorites, recentIcons, isFavorite, toggleFavorite, markRecentlyUsed } = iconCatalog;
   const [connectionMode, setConnectionMode] = useState(false);
   const [isZenMode, setIsZenMode] = useState(false);
   const isZenModeRef = useRef(false);
@@ -410,7 +406,7 @@ function App() {
 
   const {
     activeLeftPanel, activeRightPanel, activeTransientPanel, legacyPanelClasses,
-    isRightRailPinned, isIconLibraryPinned, setIconLibraryPinned,
+    isRightRailPinned,
     openPanel, togglePanel, closePanel, closeLeftPanel,
     closeMostRecentDrawer, dismissUnpinnedDrawersFromCanvas,
     aiAskOpen, setAiAskOpen, toggleAiAsk,
@@ -430,7 +426,6 @@ function App() {
     if (libraryOpen === wasOpen) return undefined;
     if (!libraryOpen) {
       setSearch("");
-      setIconDisplayLimit(120);
       return undefined;
     }
     const focusSearch = () => searchRef.current?.focus({ preventScroll: true });
@@ -440,7 +435,7 @@ function App() {
       if (document.activeElement !== searchRef.current) focusSearch();
     }, 120);
     return () => { cancelAnimationFrame(frame); window.clearTimeout(retry); };
-  }, [libraryOpen, searchRef, setSearch, setIconDisplayLimit]);
+  }, [libraryOpen, searchRef, setSearch]);
   const rightRailPresence = useDrawerPresence(rightRailOpen);
   // Remember which right-rail panel was showing so it can finish its exit animation.
   const lastRightRailPanelRef = useRef("properties");
@@ -749,7 +744,7 @@ function App() {
   const moreTools = useMoreTools({ apiRef, moreToolsOpen, togglePanel, closePanel, canEdit: collaborationCanEdit });
   const { anchor: moreToolsAnchor, position: positionMoreToolsButton, activate: activateMoreTool } = moreTools;
   const iconInsertion = useIconInsertion({ apiRef, gridEnabled, gridSize, markRecentlyUsed, canEdit: collaborationCanEdit, systemDesignRef, showToast });
-  const { draggingIcon, handleDragStart, handleIconMouseDown, handleIconPointerDown, handleIconClick, handleDragOver, handleDrop, createStarterMindMap } = iconInsertion;
+  const { draggingIcon, handleIconMouseDown, handleIconPointerDown, handleIconClick, createStarterMindMap } = iconInsertion;
 
   const canvasTools = useCanvasTools({ apiRef, gridEnabled, setGridEnabled, gridSize, setGridSize, connectionMode, setConnectionMode, selectedConnector, setSelectedConnector, selectedElements, canEdit: collaborationCanEdit, toolStylePresets: toolStyles });
   const { toggleGrid, activateArrowTool, activateSelectionTool, applyToSelected, applyToSelectedArrow, updateSingleSelected, firstSelected, hasTextSelection, hasArrowSelection, hasShapeSelection } = canvasTools;
@@ -873,6 +868,7 @@ function App() {
   }, [collaborationCanEdit, selectedKubernetesRelationship?.relationshipId]);
 
   useSketchiziEscape({
+    libraryOpen,
     activeTransientPanel,
     closePanel,
     closeMostRecentDrawer,
@@ -2351,30 +2347,22 @@ function App() {
 
       </DesktopAppHeader>
 
-      <div className={`desktop-workspace ${collaborationCanEdit ? "desktop-workspace-editable" : "desktop-workspace-viewer"} ${libraryOpen ? "desktop-workspace-library-open" : "desktop-workspace-library-closed"} ${propertiesOpen ? "desktop-workspace-context-open" : "desktop-workspace-context-closed"}`}>
+      <div className={`desktop-workspace ${collaborationCanEdit ? "desktop-workspace-editable" : "desktop-workspace-viewer"} ${propertiesOpen ? "desktop-workspace-context-open" : "desktop-workspace-context-closed"}`}>
         {libraryOverlayHost && createPortal(
-          <aside className={`desktop-resources-region sk-icon-library-portal-host ${libraryPresence.present ? "mobile-resource-open" : "mobile-resource-closed"}`} data-edge="left" data-edge-motion={libraryPresence.phase} aria-label="Resources">
+          <div className={`icon-lib-host ${libraryPresence.present ? "is-open" : "is-closed"}`} data-edge="left" data-edge-motion={libraryPresence.phase}>
           {collaborationCanEdit && (
             <IconLibraryPanel
               open={libraryPresence.present}
               searchRef={searchRef} search={search} setSearch={setSearch} initialSource={iconLibraryInitialSource}
-              activeCategory={activeCategory} setActiveCategory={setActiveCategory} activeAwsCategory={activeAwsCategory} setActiveAwsCategory={setActiveAwsCategory} activeKubernetesCategory={activeKubernetesCategory} setActiveKubernetesCategory={setActiveKubernetesCategory}
-              favorites={favorites} recentIcons={recentIcons} eraserCatalog={eraserCatalog}
-              eraserSyncing={eraserSyncing} eraserSyncProgress={eraserSyncProgress}
-              eraserSyncError={eraserSyncError} syncEraserLibrary={syncEraserLibrary} eraserCachedCount={eraserCachedCount}
-              connectionMode={connectionMode} activateArrowTool={activateArrowTool}
-              activateSelectionTool={activateSelectionTool} remoteLoading={remoteLoading}
-              visibleIcons={visibleIcons} umlIcons={umlIcons} mindMapIcons={mindMapIcons} networkingIcons={networkingIcons} awsIcons={awsIcons} awsCategories={awsCategories} awsCategoryCounts={awsCategoryCounts} awsCategoryRepresentatives={awsCategoryRepresentatives} awsCatalogLogo={AWS_CATALOG_LOGO} awsCatalogLogoDark={AWS_CATALOG_LOGO_DARK} kubernetesIcons={kubernetesIcons} kubernetesCategories={kubernetesCategories} kubernetesCategoryCounts={kubernetesCategoryCounts} kubernetesCategoryRepresentatives={kubernetesCategoryRepresentatives} iconDisplayLimit={iconDisplayLimit}
-              setIconDisplayLimit={setIconDisplayLimit} iconListRef={iconListRef}
+              favorites={favorites} recentIcons={recentIcons} eraserCatalog={eraserCatalog} networkingIcons={networkingIcons}
+              isFavorite={isFavorite} toggleFavorite={toggleFavorite}
               draggingIcon={draggingIcon} handleIconClick={iconAssignmentTarget ? assignSystemDesignNodeIcon : handleIconClick}
               assignmentMode={Boolean(iconAssignmentTarget)} assignmentTargetLabel={iconAssignmentTarget?.nodeLabel || ""} onCancelAssignment={closeIconLibrary}
-              handleIconPointerDown={handleIconPointerDown} handleIconMouseDown={handleIconMouseDown} handleDragStart={handleDragStart} createStarterMindMap={createStarterMindMap}
-              isFavorite={isFavorite} toggleFavorite={toggleFavorite} remoteError={remoteError}
-              iconLibraryPinned={isIconLibraryPinned} setIconLibraryPinned={setIconLibraryPinned}
+              handleIconPointerDown={handleIconPointerDown} handleIconMouseDown={handleIconMouseDown} createStarterMindMap={createStarterMindMap}
               onClose={closeIconLibrary}
             />
           )}
-          </aside>,
+          </div>,
           libraryOverlayHost,
         )}
 
@@ -2396,7 +2384,6 @@ function App() {
             onOpenTodoTab={openTodoTab}
             handleExcalidrawAPI={handleExcalidrawAPI}
             handleChange={handleThemeAwareExcalidrawChange}
-            handleDrop={handleDrop}
             showToast={showToast}
             apiRef={apiRef}
             closeShortcuts={() => closePanel("shortcuts")}
@@ -2536,8 +2523,7 @@ function App() {
               style={{ left: draggingIcon.x, top: draggingIcon.y }}
               aria-hidden="true"
             >
-              <img src={draggingIcon.icon.src} alt="" draggable={false} />
-              <span>{draggingIcon.icon.name}</span>
+              <img src={draggingIcon.icon.src} className={draggingIcon.icon.dark ? "is-dark-art" : undefined} alt="" draggable={false} />
             </div>
           )}
 

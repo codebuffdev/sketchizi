@@ -33,7 +33,7 @@ test("browser smoke covers opening an AWS template and editor handoff", () => {
 test("System Design browser smoke uses the shared Icon Library and top-bar actions", () => {
   assert.match(script, /Add Component/);
   assert.match(script, /System Design/);
-  assert.match(script, /\\d\+/);
+  assert.match(script, /name: "Compute", exact: true/);
   assert.match(script, /Add \$\{label\} to canvas/);
   assert.doesNotMatch(script, /Auto-Layout components/);
   assert.doesNotMatch(script, /primitiveDock|System design primitives/);
@@ -85,7 +85,7 @@ test("browser smoke launches studios from the command palette, not the retired S
   assert.ok(app.includes('aria-label={libraryOpen ? "Close icon library" : "Open icon library"}'));
   const iconLibrary = await read("src/IconLibraryPanel.jsx");
   assert.ok(iconLibrary.includes('aria-label="Icon Library"'));
-  assert.ok(iconLibrary.includes("System Design ({PALETTE_COUNT})"));
+  assert.ok(iconLibrary.includes('aria-label="Close icon library"'));
   const palette = await read("src/components/app/CommandPalette.jsx");
   const registry = await read("src/features/commands/commandRegistry.js");
   const docker = await read("src/features/docker-compose/ui/DockerComposeStudio.jsx");

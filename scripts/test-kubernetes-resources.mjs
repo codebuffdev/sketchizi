@@ -97,7 +97,7 @@ const graph = fs.readFileSync(path.join(root, "src/features/architecture/archite
 const validation = fs.readFileSync(path.join(root, "src/features/architecture/architectureValidationService.js"), "utf8");
 const awsRules = fs.readFileSync(path.join(root, "src/features/architecture/awsArchitectureRules.js"), "utf8");
 
-check(/isIntelligentKubernetesResourceIcon/.test(insertionService) && /insertKubernetesResource/.test(insertionService), "Generic icon insertion is missing the K2 Kubernetes integration point.");
+check(/isIntelligentKubernetesResourceIcon/.test(insertionService) && /kubernetesResourceParts/.test(insertionService), "Generic icon insertion is missing the K2 Kubernetes integration point.");
 check(!/kubernetesRelationship/i.test(insertionService), "Kubernetes relationship metadata was added during K2.");
 check(!/kubernetesResource/i.test(persistence), "Kubernetes-specific persistence was added.");
 check(!/kubernetesResource/i.test(scene), "Kubernetes-specific canvas scene logic was added.");

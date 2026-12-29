@@ -108,12 +108,12 @@ test("insertion services only ADD metadata; existing properties are still writte
   const std = read("features/icon-library/iconInsertionService.js");
   for (const key of ["diagramIcon: true", "iconId: icon.id", "iconName: icon.name", "iconCategory: icon.category"]) assert.ok(std.includes(key), key);
   assert.match(std, /\.\.\.buildIconMetadata\(icon, "svg"\)/);
-  assert.match(std, /fileId = contentFileId\("icon"/, "content-derived id scheme unchanged");
+  assert.match(read("features/icon-library/iconFile.js"), /id: contentFileId\(followsTheme \? "icon"/, "content-derived id scheme unchanged");
   const aws = read("features/aws-resources/awsResourceService.js");
-  assert.match(aws, /buildIconMetadata\(\{ id: icon\?\.id, source: "aws" \}, "svg", "aws"\)/);
+  assert.match(aws, /buildIconMetadata\(\{ id: icon\.id, source: "aws" \}, "svg", "aws"\)/);
   assert.match(aws, /awsResourcePart/);
   const k8s = read("features/kubernetes-resources/kubernetesResourceService.js");
-  assert.match(k8s, /buildIconMetadata\(\{ id: icon\?\.id, source: "kubernetes" \}/);
+  assert.match(k8s, /buildIconMetadata\(\{ id: icon\.id, source: "kubernetes" \}/);
   assert.ok(!/iconSource: "aws"/.test(aws), "no new iconSource keys (architecture detection reads them)");
   const net = read("features/networking/networkingIconArtwork.js");
   assert.match(net, /networkingResourcePart: "glyph"/);

@@ -118,7 +118,7 @@ try {
   await blank.page.getByRole("button", { name: "Add Component" }).click();
   const systemLibrary = blank.page.getByRole("dialog", { name: "Icon Library" });
   await systemLibrary.waitFor({ state: "visible" });
-  await systemLibrary.getByRole("button", { name: /^System Design \(\d+\)$/, exact: true }).click();
+  await systemLibrary.getByRole("heading", { name: "Compute", exact: true }).waitFor(); // opens at the System Design parts
   for (const label of ["Client", "Service", "Database", "Cache"]) {
     await systemLibrary.getByRole("button", { name: `Add ${label} to canvas` }).click();
   }
@@ -135,7 +135,7 @@ try {
     throw new Error(`System Design cards do not use the 204x88 minimum: ${JSON.stringify(initialCards)}`);
   }
   // Library clicks stack new cards 24px apart, each covering most of the one below. Spread them out, topmost first.
-  for (const [index, [x, y]] of [[3, [860, 520]], [2, [360, 520]], [1, [860, 260]], [0, [360, 260]]]) {
+  for (const [index, [x, y]] of [[2, [360, 520]], [0, [360, 260]], [3, [860, 520]], [1, [860, 260]]]) {
     const box = await cards.nth(index).boundingBox();
     await blank.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await blank.page.mouse.down();
@@ -254,103 +254,43 @@ try {
   await aiDrawer.waitFor({ state: "detached" });
   console.log("PASS: AI and header controls remain independently clickable beside the open drawer.");
 
-  // Unified selector replaces the old category menu and AWS/K8s shortcuts.
   await blank.page.getByRole("button", { name: "Open icon library" }).click();
   await blank.page.locator(".ai-ask-panel").waitFor({ state: "detached" });
   const library = blank.page.getByRole("dialog", { name: "Icon Library" });
   await library.waitFor();
-  const compactLayout = await library.evaluate((panel) => {
-    const selector = panel.querySelector(".sk-unified-category-select");
+  const layoutOf = () => library.evaluate((panel) => {
     const rect = panel.getBoundingClientRect();
-    return {
-      width: rect.width, height: rect.height,
-      selectorVisible: !!selector && getComputedStyle(selector).display !== "none",
-      selectorHeight: selector?.getBoundingClientRect().height ?? 0,
-      redundantChips: panel.querySelectorAll(".sk-catalog-tabs .sk-catalog-tab").length,
-    };
+    const dock = document.querySelector(".sketchizi-tool-sidebar")?.getBoundingClientRect();
+    return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, width: rect.width, height: rect.height, dockRight: dock?.right ?? 0, vw: window.innerWidth, vh: window.innerHeight };
   });
-  if (compactLayout.width > 322 || compactLayout.height > 462 ||
-    compactLayout.width < 270 || compactLayout.height < 260 ||
-    !compactLayout.selectorVisible || compactLayout.selectorHeight > 42 ||
-    compactLayout.redundantChips !== 0) {
-    throw new Error(`Icon Library is not compact: ${JSON.stringify(compactLayout)}`);
+  const layout = await layoutOf();
+  if (layout.width > 340 || layout.left < layout.dockRight || layout.top < 40 || layout.bottom > layout.vh || layout.height < 600) {
+    throw new Error(`Icon Library is not a tall panel beside the dock: ${JSON.stringify(layout)}`);
   }
-  const category = library.getByRole("combobox", { name: "Icon category" });
-  for (const value of ["aws", "kubernetes", "networking", "uml", "eraser", "all"]) {
-    await category.selectOption(value);
-    if (await category.inputValue() !== value) {
-      throw new Error(`Category selection failed: ${value}`);
-    }
+  const packs = library.getByRole("navigation", { name: "Icon packs" });
+  for (const [name, first] of [["Basic", "User"], ["Logos", "React"], ["AWS", "Lambda"], ["K8s", "Pod"], ["More", "Client"], ["All", "User"]]) {
+    await packs.getByRole("button", { name, exact: true }).click();
+    await library.getByRole("button", { name: `Add ${first} to canvas`, exact: true }).first().waitFor();
   }
-  await category.selectOption("aws");
-  const awsCategory = await category.locator('option[value^="aws:"]').first().getAttribute("value");
-  if (!awsCategory) throw new Error("AWS subcategories missing");
-  await category.selectOption(awsCategory);
-  if (await category.inputValue() !== awsCategory) throw new Error("AWS subcategory selection failed");
-  await category.selectOption("all");
-  console.log("PASS: unified icon category selector switches catalogs and subcategories.");
+  await packs.getByRole("button", { name: "AWS", exact: true }).click();
+  await library.getByRole("combobox", { name: "Category" }).selectOption("Databases");
+  await library.getByRole("button", { name: "Add RDS to canvas" }).waitFor();
+  await library.getByRole("textbox", { name: "Search icons" }).fill("ec2");
+  await library.getByRole("button", { name: "Add EC2 to canvas" }).waitFor();
+  await library.getByRole("textbox", { name: "Search icons" }).fill("");
+  console.log("PASS: icon packs, the AWS categories and the search over all packs.");
 
-  // Screenshot regression: results and instructions must not become
-  // default-size body paragraphs in a 320px-wide toolbox.
-  await library.getByRole("textbox", { name: "Search icons, tags, or categories" }).fill("ec2");
-  const typography = await library.evaluate((panel) => {
-    const meta = panel.querySelector(".sk-icon-compact-results-meta");
-    const hint = panel.querySelector(".sk-icon-compact-hint");
-    return {
-      metaSize: meta ? parseFloat(getComputedStyle(meta).fontSize) : null,
-      hintSize: hint ? parseFloat(getComputedStyle(hint).fontSize) : null,
-      metaText: meta?.textContent?.trim(),
-      hintText: hint?.textContent?.trim(),
-    };
-  });
-  if (typography.metaSize === null || typography.metaSize > 12 ||
-    typography.hintSize === null || typography.hintSize > 11 ||
-    !typography.metaText.includes("results") || !typography.hintText.includes("Drag to place")) {
-    throw new Error(`Compact library text is oversized: ${JSON.stringify(typography)}`);
-  }
-  await library.getByRole("textbox", { name: "Search icons, tags, or categories" }).fill("");
-  await library.getByRole("button", { name: "List view" }).click();
-  await library.locator(".sk-icon-grid.is-list-view").waitFor();
-  await library.getByRole("button", { name: "Grid view" }).click();
-  await library.locator(".sk-icon-grid.is-grid-view").waitFor();
-  await library.getByRole("button", { name: "List view" }).click();
-
-  // Check viewport containment without requiring a separate mobile route.
+  // A phone gets the same panel as a sheet from the bottom.
   await blank.page.setViewportSize({ width: 390, height: 740 });
-  const smallLayout = await library.evaluate((panel) => {
-    const rect = panel.getBoundingClientRect();
-    return { left: rect.left, right: rect.right, width: rect.width, height: rect.height, vw: window.innerWidth, vh: window.innerHeight };
-  });
-  if (smallLayout.left < 0 || smallLayout.right > smallLayout.vw + 1 ||
-    smallLayout.width > 322 || smallLayout.height > 462 || smallLayout.height > smallLayout.vh) {
-    throw new Error(`Compact icon panel overflows at phone width: ${JSON.stringify(smallLayout)}`);
+  const sheet = await layoutOf();
+  if (sheet.left < 0 || sheet.right > sheet.vw + 1 || sheet.bottom > sheet.vh + 1 || sheet.height > sheet.vh * 0.75) {
+    throw new Error(`Icon Library overflows at phone width: ${JSON.stringify(sheet)}`);
   }
-  const mobileHitTest = await library.evaluate((panel) => {
-    const control = panel.querySelector('select[aria-label="Icon category"]');
-    const describe = (element) => element && ({
-      tag: element.tagName,
-      id: element.id || null,
-      className: typeof element.className === "string" ? element.className : null,
-      pointerEvents: getComputedStyle(element).pointerEvents,
-      zIndex: getComputedStyle(element).zIndex,
-    });
-    if (!control) return { clickable: false, reason: "Category selector missing" };
-    const rect = control.getBoundingClientRect();
-    const atPoint = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-    return {
-      clickable: atPoint === control || control.contains(atPoint),
-      coveredBy: describe(atPoint),
-      control: describe(control),
-      rect: { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom },
-      viewport: [window.innerWidth, window.innerHeight],
-    };
-  });
-  if (!mobileHitTest.clickable) throw new Error(`Icon category selector is covered at phone width: ${JSON.stringify(mobileHitTest)}`);
-  await category.selectOption("networking");
-  await category.selectOption("all");
+  await packs.getByRole("button", { name: "Logos", exact: true }).click();
+  await library.getByRole("button", { name: "Add React to canvas" }).waitFor();
   await blank.page.setViewportSize({ width: 1280, height: 800 });
   await library.getByRole("button", { name: "Close icon library" }).click();
-  console.log("PASS: 320×460 library, unified category dropdown, compact text, list/grid, and phone containment.");
+  console.log("PASS: icon library beside the dock, and as a sheet on a phone.");
 
   // Coarse square grid spans the entire editor. Fine squares form a
   // content-bound RECTANGLE that stays put on hover, zoom and pan.

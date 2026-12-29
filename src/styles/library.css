@@ -1,16 +1,4 @@
 /* v0.3.5 library popover polish */
-.library-panel {
-  top: 16px;
-  left: 76px;
-  width: min(390px, calc(100vw - 92px));
-  max-height: calc(100vh - 32px);
-  padding: 18px 14px 14px;
-  border-radius: 14px;
-  box-shadow: 0 18px 45px rgba(0, 0, 0, .14);
-  overflow-y: auto;
-  overflow-x: hidden;
-  scrollbar-width: thin;
-}
 
 .brand-row {
   padding: 0 4px 14px;
@@ -56,16 +44,6 @@
   padding: 0 5px 8px;
 }
 
-.icon-grid {
-  gap: 8px;
-}
-
-.icon-card {
-  min-height: 126px;
-  padding: 10px 7px;
-  border-radius: 10px;
-}
-
 .icon-preview {
   height: 64px;
 }
@@ -93,17 +71,6 @@
   .library-toggle {
     left: 70px;
   }
-
-  .library-panel {
-    left: 70px;
-    width: min(360px, calc(100vw - 82px));
-    max-height: calc(100vh - 32px);
-    padding: 16px 10px 12px;
-  }
-
-  .icon-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 420px) {
@@ -113,24 +80,12 @@
     height: 40px;
   }
 
-  .library-panel {
-    left: 66px;
-    width: calc(100vw - 74px);
-    max-height: calc(100vh - 24px);
-    top: 12px;
-    padding: 14px 9px 10px;
-  }
-
   .brand-row {
     padding-bottom: 11px;
   }
 
   .category {
     min-height: 34px;
-  }
-
-  .icon-card {
-    min-height: 118px;
   }
 }
 
@@ -142,39 +97,14 @@
   z-index: 30;
 }
 
-.library-panel {
-  top: 68px;
-  left: 72px;
-  width: min(390px, calc(100vw - 32px));
-  max-height: calc(100vh - 84px);
-  z-index: 25;
-}
-
 @media (max-width: 640px) {
   .library-toggle {
     top: 12px;
     left: 66px;
   }
-
-  .library-panel {
-    top: 64px;
-    left: 66px;
-    right: 12px;
-    width: auto;
-    max-height: calc(100vh - 76px);
-  }
 }
 
 /* v0.5.0 remote icon library */
-.icon-card img {
-  object-fit: contain;
-}
-
-.icon-card .icon-category {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 
 /* v0.5.0 smart connector inspector */

@@ -22,7 +22,7 @@ async function open(page, value) {
   await page.locator(".mdt-bar").waitFor();
   await page.keyboard.press("Control+/");
   await area(page).fill(value);
-  await expect(page.locator(".sk-icon-library-port").getByText("Icon Library")).toBeHidden(); // the same keys used to open it as well
+  await expect(page.locator(".icon-lib")).toBeHidden(); // the same keys used to open it as well
 }
 const line = (page, words) => page.locator(".mdt-paper .mdb-edit", { hasText: words });
 
@@ -87,7 +87,7 @@ test("the rest is behind the three dots", async ({ page }) => {
   expect((await file).suggestedFilename()).toMatch(/\.md$/);
   await press(page, "More");
   await dock(page).getByRole("menuitemcheckbox", { name: "Find and replace" }).click();
-  await expect(page.locator(".mdt-find")).toBeVisible();
+  await expect(page.getByLabel("Find", { exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.locator(".mdt-find")).toHaveCount(0);
   await press(page, "More");

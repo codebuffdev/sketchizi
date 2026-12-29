@@ -251,8 +251,8 @@ html[data-hud-drawing="true"] .sk-frame-nav * { pointer-events: none; }
 .app[data-frames-presenting="true"] :is(
   .desktop-app-header, .desktop-app-menu-trigger-floating, .desktop-app-canvas-tabs-topbar,
   .desktop-app-top-controls, .desktop-app-header-right-rail, .sketchizi-tool-sidebar,
-  .sketchizi-tool-options-dock, .sk-hud-dock, .sk-zen-ai-capsule, .desktop-resources-region,
-  .sk-icon-library-portal-host, .excalidraw .layer-ui__wrapper,
+  .sketchizi-tool-options-dock, .sk-hud-dock, .sk-zen-ai-capsule,
+  .icon-lib-host, .excalidraw .layer-ui__wrapper,
   .sketchizi-grid-spotlight, .sk-frame-grid
 ) { visibility: hidden !important; }
 /* In full screen the app keeps room for its title bar, which would push the slide down and cut its bottom off. */

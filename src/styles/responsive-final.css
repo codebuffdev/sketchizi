@@ -171,7 +171,6 @@
     overflow: hidden;
   }
 
-  .desktop-resources-region,
   .desktop-context-region {
     display: contents;
   }
@@ -238,14 +237,12 @@
 
   /* Side panels remain viewport overlays and never exceed the available
      width. */
-  .library-panel,
   .properties-panel,
   .architecture-validation-panel{
     max-width: calc(100vw - 16px - var(--safe-left, 0px) - var(--safe-right, 0px));
     max-height: calc(100dvh - 66px - var(--safe-top, 0px) - var(--safe-bottom, 0px));
   }
 
-  .desktop-resources-region .library-panel,
   .desktop-context-region .properties-panel,
   .desktop-context-region .architecture-validation-panel {
     overflow-y: auto;
@@ -276,7 +273,6 @@
 
   /* Panels that are not tied to an active collaboration must still start
      below the real header introduced by this responsive layer. */
-  .library-panel,
   .properties-panel,
   .architecture-validation-panel{
     top: calc(var(--sketchizi-responsive-header-height) + 6px);

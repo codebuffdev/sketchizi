@@ -12,7 +12,7 @@ test('premium minimal workspace stylesheet is loaded after existing layers', () 
 });
 
 test('modernization covers resource library, canvas shell, and context panels', () => {
-  for (const selector of ['.desktop-app-header', '.desktop-workspace', '.desktop-resources-region', '.desktop-canvas-region', '.desktop-context-region', '.icon-card', '.properties-panel']) {
+  for (const selector of ['.desktop-app-header', '.desktop-workspace', '.desktop-canvas-region', '.desktop-context-region', '.properties-panel']) {
     assert.ok(css.includes(selector), `missing expected selector: ${selector}`);
   }
   assert.match(css, /prefers-reduced-motion:\s*reduce/);

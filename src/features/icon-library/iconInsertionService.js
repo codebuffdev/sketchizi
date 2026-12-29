@@ -1,13 +1,18 @@
 import { DEFAULT_FONT_FAMILY_ID } from "../canvas/fontFamilyDefaults.js";
-import { contentFileId, putCachedFiles } from "../workspace/binaryFileCache.js";
-import { buildIconMetadata, isStyleableIconData } from "./styling/iconSourceRegistry.js";
-import { appearanceSession } from "./styling/iconAppearanceLifecycle.js";
+import { putCachedFiles } from "../workspace/binaryFileCache.js";
+import { buildIconMetadata } from "./styling/iconSourceRegistry.js";
+import { getVisibleCanvasRect, nextFreeSpot } from "./clickPlacement.js";
+import { iconFile } from "./iconFile.js";
+import { ICON_SIZE, ICON_SLOT_WIDTH, iconWithName } from "./iconWithName.js";
 import { CaptureUpdateAction, restoreElements, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
 import { convertToExcalidrawElements } from "../canvas/convertElements.js";
 import { logger } from "../../logging/logger";
-import { insertAwsResource, isIntelligentAwsResourceIcon } from "../aws-resources/awsResourceService";
-import { insertKubernetesResource, isIntelligentKubernetesResourceIcon } from "../kubernetes-resources/kubernetesResourceService";
-import { insertNetworkingResource, isIntelligentNetworkingResourceIcon } from "../networking/networkingResourceService.js";
+import { awsResourceParts, isIntelligentAwsResourceIcon } from "../aws-resources/awsResourceService";
+import { kubernetesResourceParts, isIntelligentKubernetesResourceIcon } from "../kubernetes-resources/kubernetesResourceService";
+import { networkingResourceElements, isIntelligentNetworkingResourceIcon } from "../networking/networkingResourceService.js";
+// Excalidraw places a text by its anchor: the middle for centered text, the left edge otherwise.
+const textX = (x, width, align) => (align === "center" ? x + width / 2 : x);
+
 export function createEditableLibraryElements(icon, x, y) {
     const source = icon?.source;
     const id = icon?.id || "";
@@ -15,7 +20,7 @@ export function createEditableLibraryElements(icon, x, y) {
     const groups = [groupId];
     const elements = [];
     const add = (spec) => elements.push({ ...spec, groupIds: groups, customData: { ...(spec.customData || {}), diagramIcon: true, editableTemplate: true, iconId: icon.id, iconName: icon.name, iconCategory: icon.category, iconSource: source, ...buildIconMetadata(icon, "native", source) } });
-    const text = (tx, ty, tw, value, opts = {}) => add({ type: "text", x: tx, y: ty, width: tw, text: value, fontSize: opts.fontSize || 16, fontFamily: opts.fontFamily ?? DEFAULT_FONT_FAMILY_ID, textAlign: opts.textAlign || "center", verticalAlign: opts.verticalAlign || "middle", strokeColor: opts.strokeColor || "#1e1e1e", backgroundColor: opts.backgroundColor || "transparent", autoResize: false });
+    const text = (tx, ty, tw, value, opts = {}) => add({ type: "text", x: textX(tx, tw, opts.textAlign || "center"), y: ty, text: value, fontSize: opts.fontSize || 16, fontFamily: opts.fontFamily ?? DEFAULT_FONT_FAMILY_ID, textAlign: opts.textAlign || "center", verticalAlign: "top", strokeColor: opts.strokeColor || "#1e1e1e", backgroundColor: opts.backgroundColor || "transparent" });
 
     const box = (bx, by, bw, bh, opts = {}) => add({ type: "rectangle", x: bx, y: by, width: bw, height: bh, strokeColor: opts.strokeColor || "#1e1e1e", backgroundColor: opts.backgroundColor || "#ffffff", fillStyle: opts.fillStyle || "solid", strokeWidth: opts.strokeWidth || 2, roughness: 0, roundness: opts.roundness ?? { type: 3 } });
     const line = (x1, y1, x2, y2, opts = {}) => {
@@ -168,251 +173,140 @@ export function createEditableLibraryElements(icon, x, y) {
     return convertToExcalidrawElements(elements);
   };
 
-export function createIconInserter({ apiRef, gridEnabled, gridSize, markRecentlyUsed }) {
-  const addIconToCanvas = (icon, clientX, clientY, options = {}) => {
-    const exact = options.exact === true;
-    // Every successful insertion path reports through here so callers can show
-    // feedback (toast) exactly once, after the element really is on the canvas.
-    const markUsed = (usedIcon) => {
-      markRecentlyUsed?.(usedIcon);
-      options.onInserted?.(usedIcon);
-    };
+// The tabs and buttons that lie over the top of the canvas.
+const TOP_BAR = 56;
+const LINEAR = new Set(["arrow", "line", "freedraw"]);
+const boxOf = (element) => ({ x: element.x, y: element.y, width: element.width, height: element.height });
+
+/** The box around elements, at least as wide as an icon's place in a row. */
+export function boundsOf(elements, minWidth = 0) {
+  const x1 = Math.min(...elements.map((e) => e.x));
+  const y1 = Math.min(...elements.map((e) => e.y));
+  const x2 = Math.max(...elements.map((e) => e.x + e.width));
+  const y2 = Math.max(...elements.map((e) => e.y + e.height));
+  const extra = Math.max(0, minWidth - (x2 - x1));
+  return { x: x1 - extra / 2, y: y1, width: x2 - x1 + extra, height: y2 - y1 };
+}
+
+/** What is visible of the canvas, in scene coordinates. */
+function visibleScene(api) {
+  const canvas = document.querySelector(".excalidraw")?.getBoundingClientRect();
+  if (!canvas) return null;
+  const visible = getVisibleCanvasRect({ left: canvas.left, right: canvas.right, top: canvas.top + TOP_BAR, bottom: canvas.bottom }, document.querySelector(".icon-lib")?.getBoundingClientRect() || null);
+  const appState = api.getAppState();
+  const from = viewportCoordsToSceneCoords({ clientX: visible.left, clientY: visible.top }, appState);
+  const to = viewportCoordsToSceneCoords({ clientX: visible.right, clientY: visible.bottom }, appState);
+  return { x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y };
+}
+
+const obstaclesIn = (api) => api.getSceneElements()
+  .filter((element) => !element.isDeleted && !LINEAR.has(element.type) && element.type !== "frame" && !element.containerId)
+  .map(boxOf);
+
+/** The middle of the next free spot in view, for parts that place themselves (System Design). */
+export function freeSpotFor(api, size) {
+  const view = visibleScene(api);
+  if (!view) return null;
+  const spot = nextFreeSpot({ size, view, obstacles: obstaclesIn(api) });
+  return { x: spot.x + size.width / 2, y: spot.y + size.height / 2 };
+}
+
+const isCard = (icon) => icon.source === "uml" || icon.source === "mindmap" || isIntelligentNetworkingResourceIcon(icon);
+
+/** Picture-and-name data: AWS and Kubernetes icons with editable properties, or any other icon. */
+function partsFor(icon) {
+  const resource = (isIntelligentAwsResourceIcon(icon) && awsResourceParts(icon)) || (isIntelligentKubernetesResourceIcon(icon) && kubernetesResourceParts(icon));
+  if (resource) return resource;
+  return {
+    groupId: `icon-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`,
+    imageData: {
+      diagramIcon: true, iconId: icon.id, iconName: icon.name, iconCategory: icon.category,
+      // Canonical, additive metadata for the Universal Icon Styling Engine.
+      ...buildIconMetadata(icon, "svg"),
+    },
+  };
+}
+
+export function createIconInserter({ apiRef, gridEnabled, gridSize, markRecentlyUsed, previousRef = { current: null } }) {
+  /** Puts elements made at (0, 0) on the canvas as one undo step: around a point, or in the next free spot. */
+  const place = (api, icon, made, point, options) => {
+    const elements = restoreElements(made, null, { deleteInvisibleElements: true });
+    if (!elements.length) return;
+    const minWidth = isCard(icon) ? 0 : ICON_SLOT_WIDTH;
+    const box = boundsOf(elements, minWidth);
+    const snap = (value) => (gridEnabled ? Math.round(value / gridSize) * gridSize : value);
+    const appState = api.getAppState();
+    const scroll = {};
+    let dx; let dy; let rowX = null;
+    if (point) {
+      // An icon is held by its picture, a card by its middle.
+      const hold = isCard(icon) ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : { x: ICON_SIZE / 2, y: ICON_SIZE / 2 };
+      dx = snap(point.x - hold.x);
+      dy = snap(point.y - hold.y);
+    } else {
+      const view = visibleScene(api);
+      if (!view) return;
+      const last = previousRef.current;
+      const lastElements = last ? api.getSceneElements().filter((element) => last.ids.includes(element.id)) : [];
+      const previous = lastElements.length ? { box: boundsOf(lastElements, last.minWidth), rowX: last.rowX } : null;
+      const spot = nextFreeSpot({ size: { width: box.width, height: box.height }, view, obstacles: obstaclesIn(api), previous });
+      dx = previous ? spot.x - box.x : snap(spot.x - box.x);
+      dy = previous ? spot.y - box.y : snap(spot.y - box.y);
+      rowX = previous ? spot.rowX : box.x + dx;
+      // The rows have run out of the picture: bring the new one into view.
+      const below = box.y + dy + box.height - (view.y + view.height);
+      if (below > 0) scroll.scrollY = appState.scrollY - below - view.height / 3;
+    }
+    const placed = elements.map((element) => ({ ...element, x: element.x + dx, y: element.y + dy }));
+    const ids = placed.map((element) => element.id);
+    if (!point) previousRef.current = { ids, minWidth, rowX };
+    const groupIds = new Set(placed.map((element) => element.groupIds?.at(-1)).filter(Boolean));
+    api.updateScene({
+      elements: [...api.getSceneElementsIncludingDeleted(), ...placed],
+      appState: {
+        ...scroll,
+        selectedElementIds: Object.fromEntries(ids.map((id) => [id, true])),
+        selectedGroupIds: Object.fromEntries([...groupIds].map((id) => [id, true])),
+      },
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+    markRecentlyUsed?.(icon);
+    options.onInserted?.(icon);
+  };
+
+  /** Adds an icon around a point of the window, or (no point) in the next free spot. */
+  return function addIconToCanvas(icon, clientX, clientY, options = {}) {
     const api = apiRef.current;
     if (!api) { logger.warn("Excalidraw API not ready; icon was not inserted.", { category: "canvas", operation: "icon-insert" }); return; }
-
-    const canvas = document.querySelector(".excalidraw");
-    if (!canvas) return;
-
-    const rect = canvas.getBoundingClientRect();
-    const appState = api.getAppState();
-    const { x: sceneClientX, y: sceneClientY } = viewportCoordsToSceneCoords(
-      { clientX, clientY },
-      appState,
-    );
-
-    const width = 120;
-    const height = 120;
-
-    // Click-to-place should not put every icon at exactly the same
-    // coordinates. Start at the requested point, then look for the first
-    // nearby position that does not overlap an existing diagram icon.
-    // Use Excalidraw's own viewport → scene conversion so offsets, zoom and
-    // scroll semantics stay identical to the editor itself.
-    let baseX = sceneClientX - width / 2;
-    let baseY = sceneClientY - height / 2;
-
-    if (gridEnabled) {
-      baseX = Math.round(baseX / gridSize) * gridSize;
-      baseY = Math.round(baseY / gridSize) * gridSize;
-    }
-
-    const existingIcons = api
-      .getSceneElements()
-      .filter(
-        (element) =>
-          element.type === "image" && element.customData?.diagramIcon
-      );
-
-    // Always place a new icon beside an existing icon instead of stacking
-    // multiple clicked icons at the same position. We first try the requested
-    // position, then move horizontally in fixed steps until the slot is free.
-    const gap = 24;
-    const stepX = width + gap;
-
-    const overlaps = (x, y) =>
-      existingIcons.some((element) => {
-        return (
-          x < element.x + element.width &&
-          x + width > element.x &&
-          y < element.y + element.height &&
-          y + height > element.y
-        );
-      });
-
-    let x = baseX;
-    let y = baseY;
-
-    if (!exact && overlaps(x, y)) {
-      // Prefer the right-hand side so icons form a clean horizontal row.
-      let found = false;
-      for (let i = 1; i <= existingIcons.length + 20; i += 1) {
-        const candidateX = baseX + i * stepX;
-        if (!overlaps(candidateX, baseY)) {
-          x = candidateX;
-          found = true;
-          break;
-        }
-      }
-
-      // If the right side is crowded, search left.
-      if (!found) {
-        for (let i = 1; i <= existingIcons.length + 20; i += 1) {
-          const candidateX = baseX - i * stepX;
-          if (!overlaps(candidateX, baseY)) {
-            x = candidateX;
-            found = true;
-            break;
-          }
-        }
-      }
-
-      // Finally search vertically if the whole row is occupied.
-      if (!found) {
-        for (let row = 1; row <= existingIcons.length + 20 && !found; row += 1) {
-          for (const direction of [1, -1]) {
-            const candidateY = baseY + direction * row * (height + gap);
-            if (!overlaps(baseX, candidateY)) {
-              x = baseX;
-              y = candidateY;
-              found = true;
-              break;
-            }
-          }
-        }
-      }
-    }
-
-    const commitInsertedElements = (newElements) => {
-      if (!newElements?.length) return;
-
-      // Match Excalidraw's own library/paste insertion pipeline: restore the
-      // elements and retain deleted scene elements before replacing the scene.
-      // Excalidraw then performs its own scene/index normalization internally.
-      const restoredElements = restoreElements(newElements, null, {
-        deleteInvisibleElements: true,
-      });
-      if (!restoredElements.length) return;
-
-      const previousElements = api.getSceneElementsIncludingDeleted();
-      const nextElements = [...previousElements, ...restoredElements];
-      const ids = restoredElements.map((element) => element.id);
-      api.updateScene({
-        elements: nextElements,
-        appState: {
-          ...api.getAppState(),
-          selectedElementIds: Object.fromEntries(ids.map((id) => [id, true])),
-        },
-        captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-      });
-      // First-time insertion of a styleable (Essential or Sketch) icon: unlocked, so the Icon Appearance inspector opens beside it.
-      for (const element of restoredElements) {
-        if (element.type === "image" && isStyleableIconData(element.customData)) appearanceSession.unlock(element.id);
-      }
-      markUsed(icon);
-    };
+    const point = Number.isFinite(clientX) && Number.isFinite(clientY) ? viewportCoordsToSceneCoords({ clientX, clientY }, api.getAppState()) : null;
 
     if (icon.source === "uml" || icon.source === "mindmap") {
-      commitInsertedElements(createEditableLibraryElements(icon, x, y));
+      place(api, icon, createEditableLibraryElements(icon, 0, 0), point, options);
       return;
     }
-
-    if (isIntelligentAwsResourceIcon(icon)) {
-      void insertAwsResource({ api, icon, x, y, markRecentlyUsed: markUsed });
-      return;
-    }
-
-    if (isIntelligentKubernetesResourceIcon(icon)) {
-      void insertKubernetesResource({ api, icon, x, y, markRecentlyUsed: markUsed });
-      return;
-    }
-
     if (isIntelligentNetworkingResourceIcon(icon)) {
-      insertNetworkingResource({ api, icon, x, y, markRecentlyUsed: markUsed });
+      place(api, icon, networkingResourceElements(icon), point, options);
       return;
     }
 
-    // fileId is derived from the SVG content once it is fetched (see addImage),
-    // so identical icons share one cached file across diagrams and tabs.
-
-    // Use the Eraser SVG URL itself as the Excalidraw file source.
-    // The previous version wrapped the remote SVG inside a data: SVG. Browsers
-    // block that nested cross-origin resource in many contexts, which caused
-    // the broken-image placeholder on the canvas. Excalidraw ultimately loads
-    // the file source through an <img>, so keeping the original SVG URL is the
-    // correct path and preserves the real Eraser artwork.
-    const imageSource = icon.src;
-
-    const addImage = (dataURL, svgText) => {
-      const fileId = contentFileId("icon", svgText);
-      const fileData = {
-        id: fileId,
-        dataURL,
-        mimeType: "image/svg+xml",
-        created: Date.now(),
-        lastRetrieved: Date.now(),
-      };
-      api.addFiles([fileData]);
-      putCachedFiles({ [fileId]: fileData }).catch(() => {});
-
-      const elements = convertToExcalidrawElements([
-        {
-          type: "image",
-          x,
-          y,
-          width,
-          height,
-          fileId,
-          status: "saved",
-          customData: {
-            diagramIcon: true,
-            iconId: icon.id,
-            iconName: icon.name,
-            iconCategory: icon.category,
-            // Canonical, additive metadata for the Universal Icon Styling Engine.
-            ...buildIconMetadata(icon, "svg"),
-          },
-        },
-      ]);
-
-      commitInsertedElements(elements);
-    };
-
-    // Fetch through the same-origin proxy so Excalidraw receives a genuine
-    // self-contained SVG data URL. This also makes insertion work when the
-    // Eraser bucket itself does not expose CORS headers.
-    fetch(imageSource, { cache: "force-cache" })
+    // Same-origin (the Eraser files come through our proxy), so the drawing gets a self-contained SVG.
+    fetch(icon.src, { cache: "force-cache" })
       .then((response) => {
         if (!response.ok) throw new Error(`Icon request failed (${response.status})`);
         return response.text();
       })
       .then((svg) => {
-        const dataURL = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
-        addImage(dataURL, svg);
+        if (!/<svg[\s>]/i.test(svg)) throw new Error("Icon request did not return an SVG");
+        const file = iconFile(icon, svg);
+        api.addFiles([file]);
+        putCachedFiles({ [file.id]: file }).catch(() => {});
+        place(api, icon, iconWithName({ name: icon.name, fileId: file.id, ...partsFor(icon) }), point, options);
       })
       .catch((error) => {
         logger.error("Could not load library icon", error, { category: "canvas", operation: "icon-insert", iconSource: icon.source || "unknown", iconId: icon.id });
-        // Kubernetes resources must remain placeable even if a local SVG is
-        // missing or the browser cannot load it. Preserve the resource as an
-        // editable, grouped card instead of silently dropping the click.
-        if (icon.source === "kubernetes") {
-          const groupId = `kubernetes-fallback-${icon.id}-${Date.now()}`;
-          const resource = {
-            provider: "kubernetes",
-            catalog: "kubernetes",
-            resourceType: String(icon.id || "").replace(/^k8s:/, ""),
-            iconId: icon.id,
-            properties: { name: icon.name, category: icon.category },
-          };
-          const fallback = convertToExcalidrawElements([
-            {
-              type: "rectangle", x, y, width: 210, height: 94,
-              strokeColor: "#3267b2", backgroundColor: "#eff6ff",
-              fillStyle: "solid", strokeWidth: 2, roughness: 0,
-              roundness: { type: 3 }, groupIds: [groupId],
-              customData: { diagramIcon: true, iconId: icon.id, iconName: icon.name, iconCategory: icon.category, iconSource: "kubernetes", kubernetesResource: resource },
-            },
-            {
-              type: "text", x: x + 12, y: y + 25, width: 186, text: icon.name || "Kubernetes resource",
-              fontSize: 16, fontFamily: DEFAULT_FONT_FAMILY_ID, textAlign: "center", verticalAlign: "middle",
-              strokeColor: "#1e1e1e", backgroundColor: "transparent", groupIds: [groupId],
-              customData: { diagramIcon: true, iconId: icon.id, iconSource: "kubernetes", kubernetesResource: resource },
-            },
-          ]);
-          commitInsertedElements(fallback);
-        }
+        options.onFailed?.(icon);
       });
   };
-  return addIconToCanvas;
 }
 
 export function createStarterMindMap(apiRef) {
@@ -468,9 +362,8 @@ export function createStarterMindMap(apiRef) {
         customData: { mindMap: true, kind: node.accent ? "central" : "topic" },
       }, {
         type: "text",
-        x: node.x + 16,
-        y: node.y + 20,
-        width: node.width - 32,
+        x: node.x + node.width / 2,
+        y: node.y + node.height / 2,
         text: node.text,
         fontSize: node.accent ? 20 : 16,
         fontFamily: DEFAULT_FONT_FAMILY_ID,

@@ -77,7 +77,7 @@ export async function inspectLayout(page, opts) {
 export const DIALOG_SELECTOR = "[role=dialog], [aria-modal='true'], .sketchizi-export-modal, .design-dialog, .sketchizi-command-palette";
 
 export const PANEL_DEFS = [
-  { name: "library-panel", selector: ".library-panel" },
+  { name: "icon-library", selector: ".icon-lib" },
   { name: "properties-panel", selector: ".properties-panel" },
   { name: "ai-panel", selector: ".ai-ask-panel:not([aria-hidden='true'])" },
   { name: "validation-panel", selector: ".architecture-validation-panel" },

@@ -15,7 +15,8 @@ import { activeStrokeWidthPreset, shownStrokeWidth, strokeWidthPatch } from "../
 import { dataUrlToText, readIconStyle } from "../../styling/iconStylePersistence.js";
 import { styleArtwork } from "../../styling/iconStyleService.js";
 import { CAPTURE, createFakeApi, imageEl, svgFile } from "../../styling/__tests__/fakeApi.js";
-import { sourceLabel, iconMetaLine, resolveDisplayedIcons, getSubcategoryOptions, getActiveCollectionTitle } from "../../iconPanelUtils.js";
+import { searchIcons } from "../../catalog/iconSearchIndex.js";
+import { getIconSource, sourceIdOf } from "../../catalog/iconSources.js";
 
 const REQUIRED = ["laptop", "build", "test", "image", "registry", "deploy", "serve", "users",
   "idea", "question", "insight", "hypothesis", "cluster", "link", "database", "server", "cloud", "branch", "warning", "note"];
@@ -88,18 +89,12 @@ test("catalog entries are unique, prefixed and searchable, and do not collide wi
   assert.deepEqual(sketchIcons.filter((i) => i.sketchCategory === "Thinking").map((i) => i.name).sort(), ["Hypothesis", "Idea", "Insight", "Note", "Question"]);
 });
 
-test("picker: Sketch is its own collection with category filter and search", () => {
-  assert.equal(sourceLabel(sketchIcons[0]), "Sketch");
-  assert.match(iconMetaLine(sketchIcons[0]), /^Sketch · (Pipeline|Diagram|Thinking)$/);
-  assert.equal(getActiveCollectionTitle("sketch"), "Sketch");
-  const base = { activeSource: "sketch", sketchIcons, visibleIcons: [] };
-  assert.equal(resolveDisplayedIcons({ ...base, search: "" }).length, sketchIcons.length);
-  const pipeline = resolveDisplayedIcons({ ...base, search: "", activeSketchCategory: "Pipeline" });
-  assert.equal(pipeline.length, sketchCategoryCounts.Pipeline);
-  assert.ok(pipeline.every((i) => i.sketchCategory === "Pipeline"));
-  assert.equal(resolveDisplayedIcons({ ...base, search: "lightbulb" })[0].id, "sketch-idea");
-  assert.equal(resolveDisplayedIcons({ ...base, search: "docker" })[0].id, "sketch-image");
-  assert.equal(getSubcategoryOptions({ activeSource: "sketch", sketchCategories: SKETCH_CATEGORIES, sketchCategoryCounts }).length, 3);
+test("picker: Sketch is its own collection with categories and search", () => {
+  assert.equal(getIconSource(sourceIdOf(sketchIcons[0])).label, "Sketch");
+  assert.equal(sketchIcons.filter((i) => i.sketchCategory === "Pipeline").length, sketchCategoryCounts.Pipeline);
+  assert.ok(sketchIcons.every((i) => SKETCH_CATEGORIES.includes(i.sketchCategory)));
+  assert.equal(searchIcons(sketchIcons, "lightbulb")[0].id, "sketch-idea");
+  assert.equal(searchIcons(sketchIcons, "docker")[0].id, "sketch-image");
 });
 
 test("eligibility: Sketch joins Essential as styleable; every other library stays excluded", () => {

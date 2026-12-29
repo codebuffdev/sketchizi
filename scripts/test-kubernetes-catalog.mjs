@@ -75,7 +75,7 @@ assert(!kubernetesIcons.some((entry) => entry.src.includes("/icons/")), "Kuberne
 const insertionService = fs.readFileSync(path.join(root, "src", "features", "icon-library", "iconInsertionService.js"), "utf8");
 const insertionHook = fs.readFileSync(path.join(root, "src", "features", "icon-library", "useIconInsertion.js"), "utf8");
 assert(/isIntelligentKubernetesResourceIcon/.test(insertionService), "K2 Kubernetes insertion integration is missing from the generic insertion service.");
-assert(/insertKubernetesResource/.test(insertionService), "K2 Kubernetes resource insertion is missing from the generic insertion service.");
+assert(/kubernetesResourceParts/.test(insertionService), "K2 Kubernetes resource insertion is missing from the generic insertion service.");
 assert(!/kubernetes/i.test(insertionHook), "useIconInsertion.js contains Kubernetes-specific logic.");
 
 console.log(`Kubernetes catalog tests: ${failures.length ? "FAIL" : `PASS (${kubernetesIcons.length} official SVG entries)`}`);

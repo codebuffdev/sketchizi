@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { createIconInserter, createStarterMindMap } from "./iconInsertionService";
+import { createIconInserter, createStarterMindMap, freeSpotFor } from "./iconInsertionService";
 import { logger } from "../../logging/logger";
-import { getUnobstructedCanvasCenter, makeViewportKey, nextClickStagger } from "./clickPlacement.js";
+import { sizeForKind } from "../system-design/sceneModel.js";
 
 export function useIconInsertion({ apiRef, gridEnabled, gridSize, markRecentlyUsed, canEdit = true, systemDesignRef, showToast }) {
   const iconPointerDragRef = useRef(null);
   const iconMouseDragCleanupRef = useRef(null);
   const suppressIconClickRef = useRef(false);
-  const clickStaggerRef = useRef({ key: "", count: 0 });
+  // The last icon added by a click: the next one lands beside it.
+  const previousRef = useRef(null);
   const [draggingIcon, setDraggingIcon] = useState(null);
-  const addIconToCanvas = createIconInserter({ apiRef, gridEnabled, gridSize, markRecentlyUsed });
+  const addIconToCanvas = createIconInserter({ apiRef, gridEnabled, gridSize, markRecentlyUsed, previousRef });
+  const reportFailure = (icon) => showToast?.(`Could not load ${icon.name || "the icon"}`);
   const insertIcon = (icon, clientX, clientY, options = {}) => {
     if (icon?.source === "system-design") {
       const workspace = systemDesignRef?.current;
@@ -30,25 +32,11 @@ export function useIconInsertion({ apiRef, gridEnabled, gridSize, markRecentlyUs
       if (id) markRecentlyUsed?.(icon);
       return id;
     }
-    return addIconToCanvas(icon, clientX, clientY, options);
+    return addIconToCanvas(icon, clientX, clientY, { onFailed: reportFailure, ...options });
   };
   const createMindMap = () => createStarterMindMap(apiRef);
 
-const handleDragStart = (event, icon) => {
-    if (!canEdit) return;
-    event.dataTransfer.setData(
-      "application/x-diagram-icon",
-      JSON.stringify(icon)
-    );
-    event.dataTransfer.effectAllowed = "copy";
-  };
-
-  // Use a pointer-based drag path as the primary interaction. Native HTML5
-  // drag/drop is unreliable for controls rendered inside the scrollable
-  // library panel and can be intercepted by Excalidraw's canvas.
-  // Desktop mouse fallback: use classic mouse events so the library drag
-  // remains reliable even when pointer capture / browser pointer events are
-  // interfered with by the embedded Excalidraw editor.
+  // The mouse has its own path, with classic mouse events: it stays reliable next to the embedded Excalidraw editor.
   const handleIconMouseDown = (event, icon) => {
     if (!canEdit) return;
     if (event.button !== 0 || event.target.closest?.(".favorite-button")) return;
@@ -112,7 +100,7 @@ const handleDragStart = (event, icon) => {
           upEvent.clientY <= rect.bottom;
 
         if (insideCanvas) {
-          insertIcon(icon, upEvent.clientX, upEvent.clientY, { exact: true });
+          insertIcon(icon, upEvent.clientX, upEvent.clientY);
         }
 
         window.setTimeout(() => {
@@ -130,7 +118,7 @@ const handleDragStart = (event, icon) => {
 
   const handleIconPointerDown = (event, icon) => {
     if (!canEdit) return;
-    // Mouse is handled by the classic mouse fallback below. Do not run both
+    // Mouse is handled by the mouse path above. Do not run both
     // gesture implementations for the same physical drag.
     if (event.pointerType === "mouse") return;
     if (event.button !== 0 || event.target.closest?.(".favorite-button")) return;
@@ -183,7 +171,7 @@ const handleDragStart = (event, icon) => {
           finishEvent.clientY >= rect.top &&
           finishEvent.clientY <= rect.bottom;
         if (insideCanvas) {
-          insertIcon(current.icon, finishEvent.clientX, finishEvent.clientY, { exact: true });
+          insertIcon(current.icon, finishEvent.clientX, finishEvent.clientY);
         }
       }
 
@@ -264,61 +252,21 @@ const handleDragStart = (event, icon) => {
     handleIconInsertAtCenter(icon);
   };
 
-  // Click / "+" placement: land in the middle of the part of the canvas the
-  // user can actually see (i.e. not hidden behind the open Icon Library
-  // drawer). Client coordinates are converted to scene coordinates by the
-  // inserter via Excalidraw's own helper, so scrollX / scrollY / zoom are
-  // honoured. Consecutive clicks without moving the viewport are staggered.
+  // Click placement: beside the last one, in the part of the canvas that can be seen (see clickPlacement.js).
   const handleIconInsertAtCenter = (icon) => {
     if (!canEdit || !icon) return;
     const api = apiRef.current;
-    const canvas = document.querySelector(".excalidraw");
-    const rect = canvas?.getBoundingClientRect();
-    if (!api || !rect) return;
-    const panel = document.querySelector(".sk-icon-panel");
-    const center = getUnobstructedCanvasCenter(rect, panel?.getBoundingClientRect?.() || null);
-    const viewportKey = makeViewportKey(api.getAppState?.(), center);
-    const { state, offset } = nextClickStagger(clickStaggerRef.current, viewportKey);
-    clickStaggerRef.current = state;
-    const clientX = center.x + offset;
-    const clientY = center.y + offset;
+    if (!api) return;
     const announce = () => showToast?.(`Added ${icon.name || "icon"} to canvas`);
     if (icon.source === "system-design") {
-      if (insertIcon(icon, clientX, clientY)) announce();
-    } else {
-      // exact: the stagger above replaces the "slide to the next free slot"
-      // search, which could push the icon off-screen to the right.
-      addIconToCanvas(icon, clientX, clientY, { exact: true, onInserted: announce });
+      const spot = freeSpotFor(api, sizeForKind(icon.kind));
+      if (spot && systemDesignRef?.current?.actions?.addNode?.(icon.kind, spot)) { markRecentlyUsed?.(icon); announce(); }
+      return;
     }
+    addIconToCanvas(icon, undefined, undefined, { onInserted: announce, onFailed: reportFailure });
   };
 
-  const handleDragOver = (event) => {
-    if (!canEdit) return;
-    if (event.dataTransfer?.types?.includes("application/x-diagram-icon")) {
-      // Excalidraw has its own drag/drop handlers. Use the capture phase on
-      // the app canvas so an icon dragged from the library cannot be swallowed
-      // by Excalidraw before it reaches our drop handler.
-      event.preventDefault();
-      event.stopPropagation();
-      event.dataTransfer.dropEffect = "copy";
-    }
-  };
-
-  const handleDrop = (event) => {
-    if (!canEdit) return;
-    const raw = event.dataTransfer?.getData("application/x-diagram-icon");
-    if (!raw) return;
-
-    event.preventDefault();
-    event.stopPropagation();
-
-    try {
-      insertIcon(JSON.parse(raw), event.clientX, event.clientY);
-    } catch (error) {
-      logger.error("Could not add icon", error, { category: "canvas", operation: "icon-drop" });
-    }
-  };
   useEffect(() => () => iconMouseDragCleanupRef.current?.(), []);
 
-  return { draggingIcon, addIconToCanvas, insertIcon, createStarterMindMap: createMindMap, handleDragStart, handleIconMouseDown, handleIconPointerDown, handleIconClick, handleIconInsertAtCenter, handleDragOver, handleDrop };
+  return { draggingIcon, addIconToCanvas, insertIcon, createStarterMindMap: createMindMap, handleIconMouseDown, handleIconPointerDown, handleIconClick, handleIconInsertAtCenter };
 }

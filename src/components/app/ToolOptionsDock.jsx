@@ -24,6 +24,7 @@ import { arrangeScene } from "../../features/canvas/arrangeScene.js";
 import { commitStyleScene } from "../../features/canvas/styleOnlyUpdate.js";
 import { useIconAppearance } from "../../features/icon-library/styling/useIconAppearance.js";
 import { deriveIconDockState } from "../../features/icon-library/styling/iconDockState.js";
+import { loneIconOf } from "../../features/icon-library/iconFile.js";
 import { iconScreenRect } from "../../features/icon-library/styling/iconInspectorPosition.js";
 import useIconInspectorPlacement from "../../features/icon-library/styling/useIconInspectorPlacement.js";
 import IconAppearancePanel from "./IconAppearancePanel.jsx";
@@ -252,7 +253,10 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   );
   // Excalidraw's live selection is authoritative; React props can still refer
   // to the previous selection for one render after a click.
-  const selected = liveSelected.length ? liveSelected : selectedFromProps;
+  const everySelected = liveSelected.length ? liveSelected : selectedFromProps;
+  // An icon and the name under it are selected together; the options are those of the icon.
+  const loneIcon = loneIconOf(everySelected);
+  const selected = loneIcon ? [loneIcon] : everySelected;
   const selectionKey = selected.map((element) => element.id).sort().join("|");
   // Icon Appearance (Universal Icon Styling Engine). Called unconditionally, before the early
   // return below. `hasTargets` is true only for styleable icons (library images, resource-card

@@ -65,7 +65,7 @@ test("node slot and contextual controls open the library in assignment mode, and
   assert.match(assignment, /setTarget\(\{ nodeId: node\.id, nodeLabel: node\.label \}\)/);
   assert.match(assignment, /systemDesign\.actions\.updateNodeMeta\(target\.nodeId, \{ customIcon \}\)/);
   assert.match(app, /assignmentMode=\{Boolean\(iconAssignmentTarget\)\}/);
-  assert.match(panel, /assignmentMode \? "Assign Icon to Node" : "Icon Library"/);
-  assert.match(panel, /assignmentMode \? `Assign \$\{icon\.name\} to \$\{assignmentTargetLabel\}`/);
-  assert.match(panel, /draggable=\{!assignmentMode\}/);
+  assert.match(panel, /assignmentMode \? `Icon for \$\{assignmentTargetLabel/);
+  assert.match(panel, /assignmentMode \? `Assign \$\{icon\.name\} to \$\{assignmentTargetLabel \|\| "node"\}`/);
+  assert.match(panel, /if \(!assignmentMode\) handleIconMouseDown/);
 });

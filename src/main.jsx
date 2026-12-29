@@ -34,8 +34,6 @@ import "./assets/fonts/zed-mono/zed-mono.css";
 import "./assets/fonts/ibm-plex-mono/ibm-plex-mono.css"; // Notebook pages
 import "./styles.css";
 import "./styles/window-controls-overlay.css";
-import "./styles/icon-panel-v2.css";
-import "./styles/icon-panel-compact.css";
 import "./styles/canvas-feedback-overlays.css";
 import "./styles/viewport-centered-modal.css";
 import "./styles/link-picker.css";

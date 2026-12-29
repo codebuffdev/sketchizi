@@ -59,21 +59,6 @@ input {
   background: #e7e6f3;
 }
 
-.library-panel {
-  position: fixed;
-  top: 16px;
-  left: 68px;
-  z-index: 15;
-  width: 330px;
-  max-height: calc(100vh - 32px);
-  padding: 16px 10px;
-  border: 1px solid #e3e3e3;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, .98);
-  box-shadow: 0 12px 35px rgba(0, 0, 0, .12);
-  overflow-y: auto;
-}
-
 .search-wrap {
   position: relative;
 }
@@ -208,35 +193,6 @@ input {
   font-size: 9px;
 }
 
-.icon-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px;
-}
-
-.icon-card {
-  width: 100%;
-  min-height: 112px;
-  padding: 7px 5px;
-  border: 1px solid #e1e1e1;
-  border-radius: 8px;
-  background: #fff;
-  cursor: grab;
-  user-select: none;
-  text-align: center;
-  transition: border-color .15s ease, background .15s ease, transform .1s ease;
-}
-
-.icon-card:hover {
-  background: #fafafa;
-  border-color: #aaa;
-}
-
-.icon-card:active {
-  cursor: grabbing;
-  transform: scale(.99);
-}
-
 .icon-preview {
   display: flex;
   align-items: center;
@@ -351,13 +307,6 @@ input {
 }
 
 @media (max-width: 600px) {
-  .library-panel {
-    left: 12px;
-    right: 12px;
-    width: auto;
-    top: 64px;
-    max-height: calc(100vh - 76px);
-  }
 
   .library-toggle {
     top: 12px;

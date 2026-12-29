@@ -78,24 +78,10 @@ test("important Kubernetes resources remain discoverable by common aliases", () 
   }
 });
 
-test("Kubernetes catalog remains wired into existing search and insertion flows", async () => {
+test("Kubernetes icons are a pack of the library and keep their editable properties", async () => {
   const fs = await import("node:fs/promises");
-  const catalogHook = await fs.readFile(
-    new URL("../src/features/icon-library/useIconCatalog.js", import.meta.url),
-    "utf8",
-  );
-  const panel = await fs.readFile(
-    new URL("../src/IconLibraryPanel.jsx", import.meta.url),
-    "utf8",
-  );
-  const insertion = await fs.readFile(
-    new URL("../src/features/icon-library/iconInsertionService.js", import.meta.url),
-    "utf8",
-  );
-  assert.match(catalogHook, /import \{ kubernetesIcons \} from "\.\.\/\.\.\/kubernetesArchitectureLibrary"/);
-  assert.match(catalogHook, /activeCategory === "Kubernetes"/);
-  assert.match(panel, /\["aws", "kubernetes", "networking", "uml", "mindmaps"\]\.includes\(activeSource\)/);
-  assert.match(panel, /activeKubernetesCategory/);
-  assert.match(insertion, /insertKubernetesResource/);
-  assert.match(insertion, /isIntelligentKubernetesResourceIcon/);
+  const read = (path) => fs.readFile(new URL(`../src/features/${path}`, import.meta.url), "utf8");
+  assert.match(await read("icon-library/useIconPacks.js"), /kubernetes: kubernetesIcons/);
+  const insertion = await read("icon-library/iconInsertionService.js");
+  assert.match(insertion, /isIntelligentKubernetesResourceIcon\(icon\) && kubernetesResourceParts\(icon\)/);
 });

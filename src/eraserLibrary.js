@@ -87,63 +87,6 @@ export async function fetchEraserCatalog(signal) {
   return icons;
 }
 
-export async function cacheEraserIcons(icons, onProgress, signal) {
-  if (!('caches' in window)) throw new Error('Browser cache storage is unavailable.');
-  if (!icons.length) return;
-
-  const cache = await caches.open(ICON_CACHE_NAME);
-  const total = icons.length;
-  let completed = 0;
-  let cursor = 0;
-  let failures = 0;
-
-  const cacheOne = async (icon) => {
-    const request = new Request(icon.src, { method: 'GET' });
-    if (await cache.match(request)) return;
-
-    const response = await fetch(request, {
-      signal,
-      cache: 'no-store',
-      credentials: 'same-origin',
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    await cache.put(request, response.clone());
-  };
-
-  const worker = async () => {
-    while (true) {
-      const index = cursor++;
-      if (index >= total) return;
-      try {
-        await cacheOne(icons[index]);
-      } catch (error) {
-        if (error?.name === 'AbortError') throw error;
-        failures += 1;
-      } finally {
-        completed += 1;
-        onProgress?.(completed, total);
-      }
-    }
-  };
-
-  await Promise.all(Array.from({ length: Math.min(12, total) }, worker));
-
-  if (failures) {
-    throw new Error(`${failures} icon${failures === 1 ? '' : 's'} could not be cached. ${total - failures} are available offline.`);
-  }
-}
-
-export async function getCachedIconCount(icons) {
-  if (!('caches' in window) || !icons.length) return 0;
-  const cache = await caches.open(ICON_CACHE_NAME);
-  const requests = await cache.keys();
-  const urls = new Set(requests.map((request) => new URL(request.url, window.location.href).href));
-  return icons.reduce((count, icon) => {
-    const url = new URL(icon.src, window.location.href).href;
-    return count + (urls.has(url) ? 1 : 0);
-  }, 0);
-}
-
 export function registerEraserServiceWorker() {
   registerServiceWorker();
 }
