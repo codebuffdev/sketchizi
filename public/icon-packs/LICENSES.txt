@@ -77,4 +77,10 @@ CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/
 
 ----------------------------------------
 
+Google Cloud product icons (used unmodified), https://cloud.google.com/icons
+
+Google Cloud and its product icons are trademarks of Google LLC.
+
+----------------------------------------
+
 Logos are trademarks of their owners.

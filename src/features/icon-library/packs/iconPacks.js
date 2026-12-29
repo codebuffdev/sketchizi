@@ -78,16 +78,27 @@ const ERASER_LOGOS = set("adobe adp afterpay alexa alteryx amazon amp amplitude 
 const ERASER_COLOR_LOGOS = set("dynamics-365 microsoft-copilot microsoft-fabric");
 // Files of the color packs that are (nearly) black.
 const ERASER_DARK = set("azure-artifacts azure-bonsai azure-data-explorer azure-functions azure-pipelines cisco-5g cisco-bridge cisco-building cisco-cell-phone cisco-firewall cisco-home cisco-key cisco-laptop cisco-lock cisco-pc cisco-phone cisco-stealthwatch cisco-tablet cisco-tv cisco-user cisco-vts cisco-wifi power-fx");
-const ERASER_PREFIXES = [["azure-", "azure"], ["gcp-", "gcp"], ["cisco-", "cisco"], ["oci-", "oracle"], ["fabric-", "fabric"], ["d365-", "dynamics"], ["power-", "dynamics"]];
+const ERASER_PREFIXES = [["azure-", "azure"], ["cisco-", "cisco"], ["oci-", "oracle"], ["fabric-", "fabric"], ["d365-", "dynamics"], ["power-", "dynamics"]];
 const ERASER_NAMES = { openai: "OpenAI", xai: "xAI", ibm: "IBM", "ibm-cloud": "IBM Cloud", dbt: "dbt", sas: "SAS", adp: "ADP", nas: "NAS", vr: "VR", wlc: "WLC", dslam: "DSLAM", websocket: "WebSocket", "box-com": "Box", mulesoft: "MuleSoft", servicenow: "ServiceNow", sharepoint: "SharePoint", onedrive: "OneDrive", powerpoint: "PowerPoint", sendgrid: "SendGrid", docusign: "DocuSign", openshift: "OpenShift", solarwinds: "SolarWinds", launchdarkly: "LaunchDarkly", rudderstack: "RudderStack", "square-payments": "Square", "tencent-qq": "Tencent QQ", "monte-carlo": "Monte Carlo", nextdns: "NextDNS", sqlmesh: "SQLMesh", virustotal: "VirusTotal", teams: "Microsoft Teams", office: "Microsoft Office", word: "Microsoft Word", excel: "Microsoft Excel", edge: "Microsoft Edge", exchange: "Microsoft Exchange" };
 const UPPER = new Set("ai api vm sql dns vpn cdn iam waf nat ip ml os id db hpc hci sap tv pc gke gpu tpu ssl nsg vcn erp hr fx bi b2c acl qos sd wan lan ddos sso vdi hsm kms nfs san ui ux aks ad avs nas ldap ssd ssh ftp ips ids aci ise dna wlc dslam gce ekm nlp hdi sdk 5g kql cx".split(" "));
 const WORDS = { devops: "DevOps", iot: "IoT", postgresql: "PostgreSQL", mysql: "MySQL", mariadb: "MariaDB", openai: "OpenAI", bigquery: "BigQuery", bigtable: "Bigtable", vertexai: "Vertex AI", pubsub: "Pub/Sub", automl: "AutoML", apis: "APIs", openshift: "OpenShift", powershell: "PowerShell", vmware: "VMware", tensorflow: "TensorFlow", netapp: "NetApp", sendgrid: "SendGrid", signalr: "SignalR", vmss: "VMSS", fruad: "Fraud", qna: "Q&A", cloudtest: "CloudTest", beyondcorp: "BeyondCorp", expressroute: "ExpressRoute", fastconnect: "FastConnect", onelake: "OneLake" };
 const SMALL = new Set(["and", "for", "of", "to", "with", "on", "as", "at"]);
 const cloudName = (rest) => rest.split(/-+/).filter(Boolean).map((word, i) => WORDS[word] || (UPPER.has(word) ? word.toUpperCase() : i && SMALL.has(word) ? word : word.charAt(0).toUpperCase() + word.slice(1))).join(" ");
 
+/* ---- Google Cloud (Google's own icons) ---- */
+const GCP_NAMES = { alloydb: "AlloyDB", "ai-hypercomputer": "AI Hypercomputer", "google-kubernetes-engine": "GKE", "virtual-private-cloud": "VPC", "identity-and-access-management": "IAM" };
+const GCP_ALIASES = { "google-kubernetes-engine": ["google kubernetes engine"], "apigee-api-platform": ["apigee"], "security-operations": ["secops", "chronicle"], "compute-engine": ["gce", "vm", "virtual machine"], "cloud-storage": ["gcs", "bucket"], "virtual-private-cloud": ["virtual private cloud"], "identity-and-access-management": ["identity and access management"] };
+export function gcpIcons(ids) {
+  return ids.map((id) => {
+    const product = id.slice("gcp-".length);
+    return { id, name: GCP_NAMES[product] || cloudName(product), category: "Google Cloud", source: "gcp", searchAliases: GCP_ALIASES[product] || [], src: `/icon-packs/gcp/${id}.svg` };
+  });
+}
+
 /** The pack an Eraser icon is listed in, or null when a better version of it is in another pack. */
 export function eraserPack(name) {
   if (name === "power-off") return null; // a basic icon, not a Power Platform one
+  if (name.startsWith("gcp-")) return null; // Google's own icons are stored in the app
   const prefix = ERASER_PREFIXES.find(([start]) => name.startsWith(start));
   if (prefix) return prefix[1];
   if (ERASER_BASIC.has(name)) return "basic";
@@ -136,7 +147,7 @@ const POPULAR = {
   logos: "React|Docker|Postgres|Redis|Kafka|GitHub|Python|TypeScript|MongoDB|Terraform|Slack|Figma|GraphQL|OpenAI|Claude|Node.js|Next.js|NGINX|Kubernetes|MySQL|JavaScript|Java|Go|Rust|C++|C#|PHP|Ruby|Vue|Angular|Svelte|Tailwind CSS|HTML5|CSS3|Spring|Django|FastAPI|Flask|Express|NestJS|Elasticsearch|RabbitMQ|SQLite|Cassandra|Supabase|Firebase|Stripe|Cloudflare|Vercel|Netlify|AWS|Azure|Google Cloud|Git|GitLab|Jenkins|GitHub Actions|Argo CD|Helm|Prometheus|Grafana|Datadog|Linux|Ubuntu|Notion|Jira|Google|Gemini|Hugging Face|LangChain|Ollama",
   aws: "Lambda|EC2|S3|RDS|DynamoDB|CloudFront|API Gateway|SQS|SNS|VPC|Load Balancer|ECS|EKS|Fargate|IAM|Route 53|CloudWatch|EventBridge|Step Functions|Aurora|ElastiCache|Kinesis|Cognito|Secrets Manager|KMS|WAF|ECR|EBS|EFS|Glue|Athena|Redshift|OpenSearch|SageMaker|Bedrock|CloudFormation|CloudTrail|Bucket|User|Users|Client|Public subnet|Private subnet|Region|AWS Cloud",
   azure: "Virtual Machine|App Services|Functions|Function Apps|Storage Accounts|SQL Database|Azure SQL|Cosmos DB|Kubernetes Services|Container Registries|Container Instances|Virtual Networks|Load Balancers|Application Gateways|Front Doors|API Management Services|Service Bus|Event Hubs|Event Grid Topics|Key Vaults|Active Directory|Monitor|Application Insights|Log Analytics Workspaces|Cache Redis|Logic Apps|Data Factories|Cognitive Services|Machine Learning|DevOps|Resource Groups|Subscriptions|Firewalls|CDN Profiles|DNS Zones|Blob Block",
-  gcp: "Compute Engine|Cloud Storage|Cloud Run|Cloud Functions|Google Kubernetes Engine|BigQuery|Cloud SQL|Pub/Sub|Firestore|Cloud Spanner|Bigtable|Memorystore|Cloud Load Balancing|Cloud CDN|Cloud DNS|Virtual Private Cloud|App Engine|Vertex AI|Dataflow|Dataproc|Cloud Build|Artifact Registry|Secret Manager|Identity and Access Management|Cloud Logging|Cloud Monitoring|API|Cloud Armor",
+  gcp: "Compute Engine|Cloud Storage|Cloud Run|Cloud Functions|GKE|BigQuery|Cloud SQL|Pub/Sub|Firestore|Cloud Spanner|Bigtable|Memorystore|Cloud Load Balancing|Cloud CDN|Cloud DNS|VPC|App Engine|Vertex AI|Dataflow|Dataproc|Cloud Build|Artifact Registry|Secret Manager|IAM|Cloud Logging|Cloud Monitoring|API|Cloud Armor",
   kubernetes: "Pod|Deployment|Service|Ingress|Namespace|Node|ConfigMap|Secret|StatefulSet|DaemonSet|Job|CronJob|PersistentVolume|PersistentVolumeClaim|ReplicaSet|HorizontalPodAutoscaler",
 };
 const RANKS = Object.fromEntries(Object.entries(POPULAR).map(([id, names]) => [id, new Map(names.split("|").map((name, i) => [normalizeSearchValue(name) || name, i]))]));
@@ -157,10 +168,10 @@ export function popularFirst(packId, icons) {
 
 /**
  * Every pack with its icons, ready for the panel.
- * @param {{ basic?: object[], logos?: object[], aws?: object[], kubernetes?: object[], eraser?: object[], uml?: object[], mindmaps?: object[], networking?: object[], sketch?: object[], systemDesign?: object[], darkFiles?: string[] }} lists
+ * @param {{ basic?: object[], logos?: object[], aws?: object[], gcp?: object[], kubernetes?: object[], eraser?: object[], uml?: object[], mindmaps?: object[], networking?: object[], sketch?: object[], systemDesign?: object[], darkFiles?: string[] }} lists
  * @returns {Record<string, object[]>}
  */
-export function buildPacks({ basic = [], logos = [], aws = [], kubernetes = [], eraser = [], uml = [], mindmaps = [], networking = [], sketch = [], systemDesign = [], darkFiles = [] } = {}) {
+export function buildPacks({ basic = [], logos = [], aws = [], gcp = [], kubernetes = [], eraser = [], uml = [], mindmaps = [], networking = [], sketch = [], systemDesign = [], darkFiles = [] } = {}) {
   const dark = new Set(darkFiles);
   const fromEraser = {};
   for (const icon of eraser) {
@@ -174,7 +185,7 @@ export function buildPacks({ basic = [], logos = [], aws = [], kubernetes = [], 
     logos: [...logos, ...take("logos")].sort(byName),
     aws: awsPackIcons(aws, dark),
     azure: take("azure"),
-    gcp: take("gcp"),
+    gcp: [...gcp].sort(byName),
     kubernetes: kubernetes.map((icon) => (dark.has(icon.src) ? { ...icon, dark: true } : icon)),
     "system-design": systemDesign,
     uml, mindmaps, networking, sketch: sketch.map((icon) => ({ ...icon, dark: true })),

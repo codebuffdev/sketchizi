@@ -4,11 +4,12 @@
 
 import { DEFAULT_ICON_STYLE } from "./iconStylePresets.js";
 
-export const ICON_SOURCES = Object.freeze(["basic", "logos", "aws", "eraser", "kubernetes", "networking", "uml", "mindmap", "sketch", "system-design", "custom", "other"]);
+export const ICON_SOURCES = Object.freeze(["basic", "logos", "aws", "gcp", "eraser", "kubernetes", "networking", "uml", "mindmap", "sketch", "system-design", "custom", "other"]);
 
 const ALIASES = new Map([
   ["basic", "basic"], ["logos", "logos"],
   ["aws", "aws"], ["aws-architecture", "aws"], ["aws architecture", "aws"], ["amazon", "aws"],
+  ["gcp", "gcp"], ["google cloud", "gcp"],
   ["eraser", "eraser"], ["eraser icons", "eraser"], ["essentials", "eraser"], ["essential", "eraser"],
   ["kubernetes", "kubernetes"], ["k8s", "kubernetes"],
   ["networking", "networking"],

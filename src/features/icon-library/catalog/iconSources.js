@@ -82,6 +82,15 @@ export const ICON_SOURCE_DEFINITIONS = Object.freeze([
     homepage: "https://aws.amazon.com/architecture/icons/",
   },
   {
+    id: "gcp",
+    label: "Google Cloud",
+    shortLabel: "GCP",
+    origin: "bundled",
+    attribution: "Google Cloud product icons",
+    license: "Official Google Cloud product icons, used unmodified. Product names and logos are trademarks of Google LLC.",
+    homepage: "https://cloud.google.com/icons",
+  },
+  {
     id: "kubernetes",
     label: "Kubernetes",
     shortLabel: "K8s",
@@ -104,6 +113,7 @@ const SOURCE_ALIASES = new Map([
   ["networking", "networking"],
   ["system-design", "system-design"], ["system design", "system-design"],
   ["aws", "aws"], ["aws-architecture", "aws"], ["aws architecture", "aws"],
+  ["gcp", "gcp"], ["google cloud", "gcp"],
   ["kubernetes", "kubernetes"], ["k8s", "kubernetes"], ["kubernetes-architecture", "kubernetes"],
 ]);
 

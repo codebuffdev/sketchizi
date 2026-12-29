@@ -5,8 +5,14 @@
 
 import { getIconSource, sourceIdOf } from "./iconSources.js";
 
-/** Stable identity of a library entry. Same format the favourites/recents store has always used. */
-export const catalogKey = (icon) => `${icon?.source || "local"}:${icon?.id}`;
+/**
+ * Stable identity of a library entry. Same format the favourites/recents store has always used.
+ * The Google Cloud icons came from Eraser before: entries stored then are the same icons as today's.
+ */
+export const catalogKey = (icon) => {
+  const source = icon?.source === "eraser" && String(icon.id).startsWith("gcp-") ? "gcp" : icon?.source;
+  return `${source || "local"}:${icon?.id}`;
+};
 
 /** The normalized description of an entry; the original object is kept as `raw`. */
 export function describeIcon(icon) {

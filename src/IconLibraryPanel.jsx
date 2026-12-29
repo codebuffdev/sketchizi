@@ -197,10 +197,10 @@ export default function IconLibraryPanel({
           )}
           {view === "mindmaps" && !assignmentMode && <button type="button" onClick={() => createStarterMindMap()}>Insert starter mind map</button>}
         </header>
-        {["basic", "logos", "aws"].includes(view) && failedNote}
+        {["basic", "logos", "aws", "gcp"].includes(view) && failedNote}
         {listed.length > 0
           ? <VirtualIconGrid className="icon-lib-grid icon-lib-scroll" items={listed} renderItem={card} columns={COLUMNS} estimatedRowHeight={64} resetKey={`${view}|${category}`} />
-          : !failed && <p className="icon-lib-note" role="status">{view === "saved" ? "Nothing saved yet. Point at an icon and press its star." : ["azure", "gcp", "cisco", "oracle", "fabric", "dynamics"].includes(view) ? "These icons need an internet connection." : "Loading icons…"}</p>}
+          : !failed && <p className="icon-lib-note" role="status">{view === "saved" ? "Nothing saved yet. Point at an icon and press its star." : ["azure", "cisco", "oracle", "fabric", "dynamics"].includes(view) ? "These icons need an internet connection." : "Loading icons…"}</p>}
       </>
     );
   }

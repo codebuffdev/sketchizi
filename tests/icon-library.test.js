@@ -6,8 +6,9 @@ import { kubernetesIcons } from "../src/kubernetesArchitectureLibrary.js";
 import { umlIcons } from "../src/umlLibrary.js";
 import { mindMapIcons } from "../src/mindMapLibrary.js";
 import { sketchIcons } from "../src/features/icon-library/sketch/sketchIconCatalog.js";
-import { MORE_PACKS, PACK_TABS, awsShortName, basicIcons, buildPacks, eraserPack, logoIcons } from "../src/features/icon-library/packs/iconPacks.js";
+import { MORE_PACKS, PACK_TABS, awsShortName, basicIcons, buildPacks, eraserPack, gcpIcons, logoIcons } from "../src/features/icon-library/packs/iconPacks.js";
 import { searchPacks } from "../src/features/icon-library/packs/searchPacks.js";
+import { catalogKey, indexByKey, refreshStoredIcon } from "../src/features/icon-library/catalog/iconCatalog.js";
 import { iconFile, loneIconOf, withSize, wrapIconName } from "../src/features/icon-library/iconFile.js";
 import { isStyleableIconData } from "../src/features/icon-library/styling/iconSourceRegistry.js";
 
@@ -16,7 +17,7 @@ const read = (path) => readFileSync(at(path), "utf8");
 const json = (name) => JSON.parse(read(`src/features/icon-library/packs/${name}.json`));
 const eraser = (name) => ({ id: name, name, iconName: name, source: "eraser", src: `/api/eraser-icon?name=${name}.svg` });
 const packs = buildPacks({
-  basic: basicIcons(json("basicPack")), logos: logoIcons(json("logoPack")), darkFiles: json("themeIcons"), aws: awsIcons, kubernetes: kubernetesIcons,
+  basic: basicIcons(json("basicPack")), logos: logoIcons(json("logoPack")), darkFiles: json("themeIcons"), gcp: gcpIcons(json("gcpPack")), aws: awsIcons, kubernetes: kubernetesIcons,
   uml: umlIcons, mindmaps: mindMapIcons, sketch: sketchIcons,
   eraser: ["azure-functions", "azure-virtual-machine", "gcp-cloud-run", "cisco-router", "oci-compute", "fabric-report", "d365-sales", "power-bi", "power-off", "openai", "load-balancer", "react", "user"].map(eraser),
 });
@@ -37,13 +38,27 @@ test("every pack starts with the usual icons", () => {
 
 test("Eraser only fills in what the stored packs do not have", () => {
   assert.equal(eraserPack("azure-functions"), "azure");
-  assert.equal(eraserPack("gcp-cloud-run"), "gcp");
+  assert.equal(eraserPack("gcp-cloud-run"), null, "Google's own icons are stored in the app");
   assert.equal(eraserPack("openai"), "logos");
   assert.equal(eraserPack("load-balancer"), "basic");
   assert.equal(eraserPack("react"), null, "the color logo replaces it");
   assert.equal(eraserPack("power-off"), null);
   const openai = packs.logos.find((icon) => icon.name === "OpenAI");
   assert.equal(`${openai.source}:${openai.id}`, "eraser:openai", "saved and recent entries keep their key");
+});
+
+test("Google Cloud: the official icons, under the ids they had before", () => {
+  assert.equal(packs.gcp.length, 223);
+  assert.deepEqual(names("gcp", 6), ["Compute Engine", "Cloud Storage", "Cloud Run", "Cloud Functions", "GKE", "BigQuery"]);
+  assert.equal(new Set(packs.gcp.map((icon) => icon.id)).size, 223);
+  for (const icon of packs.gcp) assert.ok(existsSync(at(`public${icon.src}`)), icon.src);
+  const stored = { id: "gcp-bigquery", source: "eraser", src: "/api/eraser-icon?name=gcp-bigquery.svg" };
+  const today = refreshStoredIcon(stored, indexByKey([packs.gcp]));
+  assert.equal(today.src, "/icon-packs/gcp/gcp-bigquery.svg", "saved and recent entries become today's icon");
+  assert.equal(catalogKey(today), catalogKey(stored), "and keep their star");
+  assert.equal(isStyleableIconData({ iconMetadata: { source: "gcp" } }), false);
+  assert.equal(leading("gke"), "gcp: GKE");
+  assert.equal(leading("google kubernetes engine"), "gcp: GKE");
 });
 
 test("every stored icon has its file, and every id is used once", () => {

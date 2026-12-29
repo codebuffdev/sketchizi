@@ -3,13 +3,13 @@ import { registerServiceWorker } from "../../pwa/registerServiceWorker.js";
 import { fetchEraserCatalog, loadStoredEraserCatalog, storeEraserCatalog } from "../../eraserLibrary";
 import { logger } from "../../logging/logger";
 import { networkingResourceDefinitions } from "../../networkingResourceDefinitions.js";
+import { catalogKey } from "./catalog/iconCatalog.js";
 import { networkingIconSvg } from "../networking/networkingIconArtwork.js";
 
 const storedList = (key) => {
   try { const saved = JSON.parse(localStorage.getItem(key) || "[]"); return Array.isArray(saved) ? saved : []; }
   catch { return []; }
 };
-const iconKey = (icon) => `${icon.source || "local"}:${icon.id}`;
 
 /** What the icon library keeps between openings: the search, saved and recent icons, and the downloaded Eraser list. */
 export function useIconCatalog() {
@@ -43,14 +43,14 @@ export function useIconCatalog() {
     return () => controller.abort();
   }, []);
 
-  const isFavorite = (icon) => favorites.some((item) => iconKey(item) === iconKey(icon));
+  const isFavorite = (icon) => favorites.some((item) => catalogKey(item) === catalogKey(icon));
   const toggleFavorite = (icon) => setFavorites((current) => {
-    const key = iconKey(icon);
-    return current.some((item) => iconKey(item) === key) ? current.filter((item) => iconKey(item) !== key) : [icon, ...current];
+    const key = catalogKey(icon);
+    return current.some((item) => catalogKey(item) === key) ? current.filter((item) => catalogKey(item) !== key) : [icon, ...current];
   });
   const markRecentlyUsed = (icon) => setRecentIcons((current) => {
-    const key = iconKey(icon);
-    return [icon, ...current.filter((item) => iconKey(item) !== key)].slice(0, 18);
+    const key = catalogKey(icon);
+    return [icon, ...current.filter((item) => catalogKey(item) !== key)].slice(0, 18);
   });
 
   return { search, setSearch, searchRef, eraserCatalog, networkingIcons, favorites, recentIcons, isFavorite, toggleFavorite, markRecentlyUsed };

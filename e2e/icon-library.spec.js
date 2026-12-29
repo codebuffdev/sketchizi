@@ -15,7 +15,7 @@ async function launchLibrary(page) {
 
 async function openLibrary(page, theme = "light") {
   await page.addInitScript((value) => { localStorage.setItem("diagram-app-theme", value); }, theme);
-  await page.route("**/api/eraser-catalog*", (route) => route.fulfill({ json: ["azure-virtual-machine", "azure-key-vaults", "gcp-cloud-run", "openai"] }));
+  await page.route("**/api/eraser-catalog*", (route) => route.fulfill({ json: ["azure-virtual-machine", "azure-key-vaults", "openai"] }));
   await page.route("**/api/eraser-icon?*", (route) => route.fulfill({ contentType: "image/svg+xml", body: SVG }));
   await page.goto("/?editor=1");
   await expect(page.locator(".sketchizi-tool-sidebar")).toBeVisible({ timeout: 20_000 });
@@ -123,6 +123,17 @@ test("the list stays put while adding; recent and saved icons come first the nex
   await launchLibrary(page);
   await expect(first).toHaveText("Docker");
   await expect(page.locator(PANEL).getByRole("region", { name: "Saved" }).locator(".icon-lib-name")).toHaveText(["React"]);
+});
+
+test("a Google Cloud icon saved before keeps its star, shows the stored artwork and can be removed", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("diagram-app-favorites", JSON.stringify([{ id: "gcp-bigquery", iconName: "gcp-bigquery", name: "Gcp Bigquery", source: "eraser", src: "/api/eraser-icon?name=gcp-bigquery.svg" }])));
+  await openLibrary(page);
+  const saved = page.locator(PANEL).getByRole("region", { name: "Saved" });
+  await expect(saved.locator("img")).toHaveAttribute("src", "/icon-packs/gcp/gcp-bigquery.svg");
+  await add(page, "BigQuery");
+  await expect(page.getByText("Added BigQuery to canvas")).toBeVisible();
+  await saved.getByRole("button", { name: "Remove BigQuery from saved" }).click();
+  await page.waitForFunction(() => localStorage.getItem("diagram-app-favorites") === "[]");
 });
 
 test("dragging puts the icon where it is dropped", async ({ page }) => {

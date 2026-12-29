@@ -54,7 +54,7 @@ export function useIconPacks({ open, eraserCatalog, networkingIcons, favorites, 
 
   // Saved and recent entries are stored copies: show today's version of the icon, or the copy when it is gone.
   const byKey = useMemo(() => (started ? indexByKey([
-    (eraserCatalog || NO_ICONS).filter((icon) => !eraserPack(icon.iconName || icon.id)).map((icon) => ({ ...icon, dark: true })),
+    (eraserCatalog || NO_ICONS).filter((icon) => !eraserPack(icon.iconName || icon.id) && !icon.id.startsWith("gcp-")).map((icon) => ({ ...icon, dark: true })),
     ...Object.values(packs),
   ]) : new Map()), [started, packs, eraserCatalog]);
   const saved = useMemo(() => (favorites || NO_ICONS).map((icon) => refreshStoredIcon(icon, byKey)), [favorites, byKey]);

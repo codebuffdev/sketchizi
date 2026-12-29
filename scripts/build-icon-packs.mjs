@@ -128,6 +128,7 @@ writeFileSync(join(root, "public/icon-packs/LICENSES.txt"), [
   `Lucide (basic icons), https://lucide.dev\n\n${licence(lucideDir)}`,
   `Devicon (logos), https://devicon.dev\n\n${licence(deviconDir)}`,
   "Simple Icons (one-color logos), https://simpleicons.org\n\nCC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/",
+  "Google Cloud product icons (used unmodified), https://cloud.google.com/icons\n\nGoogle Cloud and its product icons are trademarks of Google LLC.",
   "Logos are trademarks of their owners.",
 ].join("\n\n----------------------------------------\n\n") + "\n");
 console.log({ basic: basic.length, logos: logos.length, dark: logos.filter((l) => l.dark).length, themeIcons: themeIcons.length });
