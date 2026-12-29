@@ -20,14 +20,6 @@ try {
       await openStartupCanvas(page);
 
       const header = page.locator('.desktop-app-header');
-      // Pin the rail open: unpinned, it slides shut on its own timer and carries the avatar with it.
-      if (width >= 521) {
-        const pin = page.locator('.desktop-app-header-pin-button');
-        await pin.waitFor({ state: 'attached' });
-        if (await pin.getAttribute('aria-pressed') !== 'true') await pin.evaluate((button) => button.click());
-        await page.waitForFunction(() => document.querySelector('.desktop-app-header')?.getAttribute('aria-hidden') === 'false');
-      }
-
       const trigger = header.getByRole('button', { name: 'Open account menu' });
       await trigger.waitFor();
       await page.locator('.app').evaluate((app, theme) => {
@@ -53,11 +45,7 @@ try {
       console.log(`ACCOUNT_MENU_GEOMETRY ${JSON.stringify({ viewport: width, before, bounds, menuGeometry })}`);
       assert(bounds.x >= 0 && bounds.x + bounds.width <= width, 'Menu must fit horizontally');
       assert(bounds.y >= 0 && bounds.y + bounds.height <= 900, 'Menu must fit vertically');
-      if (width >= 1025) {
-        assert(bounds.x + bounds.width <= before.x, 'Menu must open to the left of the desktop rail');
-      } else {
-        assert(bounds.y >= before.y + before.height, 'Menu must open below the avatar');
-      }
+      assert(bounds.y >= before.y + before.height, 'Menu must open below the avatar');
       await menu.getByRole('menuitem', { name: 'Sign out', exact: true }).press('Escape');
       await menu.waitFor({ state: 'detached' });
       await trigger.click();

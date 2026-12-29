@@ -13,15 +13,14 @@ test("production workflow installs Chromium and runs the browser smoke after bui
   assert.match(workflow, /node scripts\/browser-smoke\.mjs/);
 });
 
-test("browser smoke can reveal an auto-hidden header without viewport hit-testing", () => {
-  assert.match(script, /pin\.evaluate\(\(button\) => button\.click\(\)\)/);
-  assert.doesNotMatch(script, /pin\.click\(\{ force: true \}\)/);
+test("browser smoke expects the top bar to stay in view on a computer", () => {
+  assert.match(script, /aria-hidden"\) !== "true"/);
+  assert.doesNotMatch(script, /header-pin-button|header-reveal-handle/); // from before the one bar
 });
 
-test("browser smoke checks AI drawer and header controls without assuming a retired rail layout", () => {
-  assert.match(script, /AI and header controls must remain visible beside the open drawer/);
-  assert.doesNotMatch(script, /tools\.top >= sliders\.bottom/);
-  assert.match(script, /tools\.x \+ tools\.width > drawer\.x/);
+test("browser smoke checks that the AI drawer leaves the top bar free", () => {
+  assert.match(script, /AI and header controls must remain visible above the open drawer/);
+  assert.match(script, /tools\.y \+ tools\.height > drawer\.y/);
 });
 
 test("browser smoke covers opening an AWS template and editor handoff", () => {
@@ -53,8 +52,8 @@ test("browser smoke covers the templates and narrow viewport overflow", () => {
 });
 
 test("browser smoke follows the current canvas and DevOps entry points", () => {
-  assert.match(script, /getByRole\("button", \{ name: "Canvas style" \}\)/);
-  assert.match(script, /getByRole\("button", \{ name: "Browse templates" \}\)/);
+  assert.match(script, /getByRole\("button", \{ name: "View options" \}\)/);
+  assert.match(script, /getByRole\("button", \{ name: "Browse all templates" \}\)/);
   assert.match(script, /await createInfinityTab\(page\)/);
   assert.match(startup, /getByRole\("button", \{ name: "Create new tab" \}\)/);
   assert.match(script, /getByRole\("button", \{ name: "DevOps" \}\)/);

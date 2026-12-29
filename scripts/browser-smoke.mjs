@@ -11,24 +11,10 @@ const makePage = async (viewport) => {
   return { context, page };
 };
 
+// From 768px up the top bar never hides.
 const ensureHeaderVisible = async (page) => {
-  // The old reveal-handle selector now belongs to Canvas Settings. The
-  // application-header visibility control is the pin button: clicking it
-  // both reveals the auto-hidden header and pins it open for this journey.
-  const pin = page.locator(".desktop-app-header-pin-button");
-  await pin.waitFor({ state: "attached", timeout: 15000 });
-  if (await pin.getAttribute("aria-pressed") !== "true" ||
-      await page.locator(".desktop-app-header").getAttribute("aria-hidden") !== "false") {
-    // It can be visually hidden with the header, so invoke its real handler
-    // without relying on pointer hit-testing.
-    await pin.evaluate((button) => button.click());
-  }
-  await page.waitForFunction(() =>
-    document.querySelector(".desktop-app-header")?.getAttribute("aria-hidden") === "false",
-  );
-  await page.waitForFunction(() =>
-    document.querySelector(".desktop-app-header-pin-button")?.getAttribute("aria-pressed") === "true",
-  );
+  await page.locator(".desktop-app-header").waitFor({ state: "visible", timeout: 15000 });
+  await page.waitForFunction(() => document.querySelector(".desktop-app-header")?.getAttribute("aria-hidden") !== "true");
 };
 
 const openDevOpsMenu = async (page) => {
@@ -40,7 +26,7 @@ const openDesignStudio = async (page) => {
   // A new canvas offers the templates below its backgrounds.
   await page.getByRole("button", { name: "Create new tab" }).click();
   await page.getByRole("menuitem", { name: /^Infinity/ }).click();
-  await page.getByRole("button", { name: "Browse templates" }).click();
+  await page.getByRole("button", { name: "Browse all templates" }).click();
   await page.getByRole("heading", { name: "Templates", exact: true }).waitFor();
 };
 
@@ -218,12 +204,9 @@ try {
   console.log("PASS: C arms the hovered/selected node and connects it to the next clicked card.");
 
 
-  // The floating header may collapse after canvas interaction; reveal it with
-  // the same keyboard shortcut users have before opening header-only actions.
   await ensureHeaderVisible(blank.page);
 
   const aiToggle = blank.page.getByRole("button", { name: "AI Assistant", exact: true });
-  const railToggle = blank.page.locator(".desktop-app-header-reveal-handle");
   const aiDrawer = blank.page.locator(".ai-ask-panel");
   const rail = blank.page.locator(".desktop-app-header-right-rail");
   await aiToggle.click();
@@ -231,28 +214,12 @@ try {
   const [ai, tools, drawer] = await Promise.all(
     [aiToggle, rail, aiDrawer].map((control) => control.boundingBox()),
   );
-  if (!ai || !tools || !drawer ||
-      tools.x + tools.width > drawer.x ||
-      ai.x + ai.width > drawer.x) {
-    throw new Error(`AI and header controls must remain visible beside the open drawer: ${JSON.stringify({ ai, tools, drawer })}`);
+  if (!ai || !tools || !drawer || tools.y + tools.height > drawer.y + 1 || ai.y + ai.height > drawer.y + 1) {
+    throw new Error(`AI and header controls must remain visible above the open drawer: ${JSON.stringify({ ai, tools, drawer })}`);
   }
-  // The utility-rail reveal handle toggles the legacy header rail. Verify
-  // both states directly instead of looking for the retired Canvas settings
-  // popover that no longer exists in the current header implementation.
-  await railToggle.click();
-  await blank.page.waitForFunction(() =>
-    document.querySelector(".desktop-app-header-reveal-handle")?.getAttribute("aria-expanded") === "false" &&
-    document.querySelector(".desktop-app-header")?.classList.contains("is-hidden"),
-  );
-  await railToggle.click();
-  await blank.page.waitForFunction(() =>
-    document.querySelector(".desktop-app-header-reveal-handle")?.getAttribute("aria-expanded") === "true" &&
-    !document.querySelector(".desktop-app-header")?.classList.contains("is-hidden"),
-  );
-  await rail.waitFor({ state: "visible" });
   await aiToggle.click();
   await aiDrawer.waitFor({ state: "detached" });
-  console.log("PASS: AI and header controls remain independently clickable beside the open drawer.");
+  console.log("PASS: AI and header controls remain clickable above the open drawer.");
 
   await blank.page.getByRole("button", { name: "Open icon library" }).click();
   await blank.page.locator(".ai-ask-panel").waitFor({ state: "detached" });
@@ -318,9 +285,9 @@ try {
   await focusGrid.waitFor({ state: "attached", timeout: 12000 });
   // Normalize the UI state so the OFF assertion tests the toggle, not a saved default.
   await ensureHeaderVisible(gridSession.page);
-  await gridSession.page.getByRole("button", { name: "Canvas style" }).click();
+  await gridSession.page.getByRole("button", { name: "View options" }).click();
   await gridSession.page.getByRole("dialog", { name: "Canvas style" }).getByRole("button", { name: /^Blank/ }).click();
-  await gridSession.page.getByRole("button", { name: "Canvas style" }).click();
+  await gridSession.page.getByRole("button", { name: "View options" }).click();
   const canvasLocator = gridSession.page.locator(".desktop-canvas-region .desktop-canvas-view .canvas");
   const sceneBounds = await canvasLocator.boundingBox();
   if (!sceneBounds?.width || !sceneBounds?.height) throw new Error("Editor canvas has no viewport");
@@ -364,17 +331,17 @@ try {
   }
   // Grid visibility is controlled from the header, not the View menu.
   await ensureHeaderVisible(gridSession.page);
-  await gridSession.page.getByRole("button", { name: "Canvas style" }).click();
+  await gridSession.page.getByRole("button", { name: "View options" }).click();
   await gridSession.page.getByRole("dialog", { name: "Canvas style" }).getByRole("button", { name: /^Grid/ }).click();
-  await gridSession.page.getByRole("button", { name: "Canvas style" }).click();
+  await gridSession.page.getByRole("button", { name: "View options" }).click();
   await gridSession.page.waitForFunction(() =>
     document.querySelector(".desktop-canvas-region .sketchizi-grid-spotlight")?.classList.contains("is-grid-enabled"),
   );
   // Legacy content-bound assertions require Focus (Local), not the new default.
-  await gridSession.page.getByRole("button", { name: "Canvas style" }).click();
+  await gridSession.page.getByRole("button", { name: "View options" }).click();
   const gridSettings = gridSession.page.getByRole("dialog", { name: "Canvas style" });
   await gridSettings.getByRole("button", { name: /Local Focus/ }).click();
-  await gridSession.page.getByRole("button", { name: "Canvas style" }).click();
+  await gridSession.page.getByRole("button", { name: "View options" }).click();
   await gridSession.page.waitForFunction(() =>
     document.querySelector(".desktop-canvas-region .sketchizi-grid-spotlight")?.classList.contains("is-local-style"),
   );
