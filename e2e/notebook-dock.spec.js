@@ -66,6 +66,9 @@ test("the rest is behind the three dots", async ({ page }) => {
   await expect(page.locator(".mdt-minimap, .mdt-minimap-card")).toHaveCount(0);
   await dock(page).getByRole("menuitemcheckbox", { name: "Outline" }).click();
   await expect(page.locator(".mdt-outline")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await press(page, "Text");
+  await shot(page, "text");
   const size = () => line(page, "Some words").evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   const before = await size();
   await press(page, "Increase text size");

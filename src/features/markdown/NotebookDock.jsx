@@ -4,8 +4,9 @@ import CustomColor from "./CustomColor.jsx";
 import { MD_FONT_DEFAULT, MD_FONT_MAX, MD_FONT_MIN } from "./fontSize.js";
 import { Icon, ICONS } from "./markdownIcons.jsx";
 
+const heading = (level) => <text x="12" y="17" textAnchor="middle" fontSize="15" fontWeight="600" fill="currentColor" stroke="none">H{level}</text>;
 const INSERT_ICONS = {
-  h1: ICONS.text, h2: ICONS.text, h3: ICONS.text, bullet: ICONS.listBullet, number: ICONS.listNumber, todo: ICONS.listTodo, quote: ICONS.outline, callout: ICONS.fileCode,
+  text: ICONS.text, h1: heading(1), h2: heading(2), h3: heading(3), bullet: ICONS.listBullet, number: ICONS.listNumber, todo: ICONS.listTodo, quote: ICONS.outline, callout: ICONS.fileCode,
   code: ICONS.codeBlock, draw: ICONS.draw, "canvas-diagram": ICONS.minimap, mermaid: ICONS.source, table: ICONS.table, hr: ICONS.hr, image: ICONS.image,
 };
 const keepSelection = (event) => event.preventDefault(); // a press on the dock never takes the caret out of the text
@@ -40,8 +41,17 @@ export default function NotebookDock({
 
   const row = (label, icon, run, note = null, more = {}) => <button key={label} type="button" role="menuitem" onClick={run} {...more}><Icon>{icon}</Icon><span>{label}</span>{note}</button>;
   const check = (label, icon, on, run, more) => row(label, icon, run, on ? <kbd aria-hidden="true">✓</kbd> : null, { role: "menuitemcheckbox", "aria-checked": on, ...more });
-  const back = <button type="button" className="mdt-dock-back" onClick={() => show("more")}><Icon>{ICONS.back}</Icon><span>Back</span></button>;
-  const moreOn = ["more", "font", "color", "download"].includes(open);
+  const backTo = (list) => <button type="button" className="mdt-dock-back" onClick={() => show(list)}><Icon>{ICONS.back}</Icon><span>Back</span></button>;
+  const moreOn = ["more", "download"].includes(open);
+  const turnOn = ["turn", "font", "color"].includes(open);
+  const textSize = (
+    <div className="mdt-dock-size" role="group" aria-label="Text size">
+      <Icon>{ICONS.text}</Icon><span>Text size</span>
+      <button type="button" aria-label="Decrease text size" disabled={fontSize <= MD_FONT_MIN} onClick={() => onFontSize(fontSize - 1)}>−</button>
+      <button type="button" className="mdt-dock-px" aria-label={`Text size, ${fontSize} pixels`} title={`Back to ${MD_FONT_DEFAULT}`} onClick={() => onFontSize(MD_FONT_DEFAULT)}>{fontSize}</button>
+      <button type="button" aria-label="Increase text size" disabled={fontSize >= MD_FONT_MAX} onClick={() => onFontSize(fontSize + 1)}>+</button>
+    </div>
+  );
 
   return (
     <div className="mdt-bar mdt-dock">
@@ -57,10 +67,35 @@ export default function NotebookDock({
               )}
             </div>
             <div className="mdt-menu-wrap" data-mdt-menu>
-              <button type="button" className={`mdt-btn mdt-dock-kind${open === "turn" ? " is-on" : ""}`} onClick={() => toggle("turn")} aria-label={activeLabel} aria-haspopup="menu" aria-expanded={open === "turn"} title={`${activeLabel}: turn into…`}>{/^Heading \d$/.test(activeLabel) ? `H${activeLabel.at(-1)}` : <Icon>{ICONS.text}</Icon>}</button>
+              <button type="button" className={`mdt-btn mdt-dock-kind${turnOn ? " is-on" : ""}`} onClick={() => (turnOn ? close() : show("turn"))} aria-label={activeLabel} aria-haspopup="menu" aria-expanded={turnOn} title={`${activeLabel}: turn into…`}>{/^Heading \d$/.test(activeLabel) ? `H${activeLabel.at(-1)}` : <Icon>{ICONS.text}</Icon>}</button>
               {open === "turn" && (
                 <div className="mdt-menu" role="menu" aria-label="Turn into">
-                  {blockTypes.map((type) => <button key={type.id} type="button" role="menuitem" onClick={act(() => onConvert(type.spec))}><span>{type.label}</span><kbd>{type.id === "text" ? "" : type.hint}</kbd></button>)}
+                  {blockTypes.map((type) => row(type.label, INSERT_ICONS[type.id], act(() => onConvert(type.spec)), <kbd>{type.id === "text" ? "" : type.hint}</kbd>))}
+                  <hr />
+                  {textSize}
+                  {row("Font", ICONS.italic, () => show("font"), <kbd>›</kbd>, { "aria-haspopup": "menu" })}
+                  {row("Color", ICONS.color, () => show("color"), <kbd>›</kbd>, { "aria-haspopup": "menu" })}
+                </div>
+              )}
+              {open === "font" && (
+                <div className="mdt-menu mdt-font-menu" role="menu" aria-label="Fonts">
+                  {backTo("turn")}
+                  <button type="button" role="menuitem" onClick={act(() => onStyle({ ff: "default" }))}><span style={{ fontFamily: "var(--mdt-page)" }}>IBM Plex Mono</span><small className="mdt-font-note">Default</small></button>
+                  {fonts.map((font) => <button key={font.id} type="button" role="menuitem" onClick={act(() => onStyle({ ff: font.id }))}><span style={{ fontFamily: font.css }}>{font.label}</span>{typingFont === font.id && <i className="mdt-font-check" aria-hidden="true">✓</i>}</button>)}
+                </div>
+              )}
+              {open === "color" && (
+                <div className="mdt-menu" role="menu" aria-label="Colors">
+                  {backTo("turn")}
+                  {[["tc", "Text"], ["bg", "Background"]].map(([kind, title]) => (
+                    <div key={kind} className="mdt-dock-colors">
+                      <div className="mdt-color-title">{title}</div>
+                      <div className="mdt-float-swatches">
+                        {[{ id: "default", label: "Default" }, ...colors].map((color) => <button key={color.id} type="button" role="menuitem" className="mdt-swatch" {...{ [`data-${kind}`]: color.id }} title={`${title}: ${color.label}`} aria-label={`${title} color ${color.label}`} onClick={act(() => onStyle({ [kind]: color.id }))}>A</button>)}
+                      </div>
+                      <CustomColor kind={kind} onApply={(hex) => { close(); onStyle({ [kind]: hex }); }} />
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
@@ -89,45 +124,16 @@ export default function NotebookDock({
               {check("Outline", ICONS.outline, outlineOpen, onOutline, { className: "mdt-outline-btn" })}
               {!source && check("Minimap", ICONS.minimap, minimapOpen, onMinimap, { className: "mdt-minimap-btn", "data-testid": "markdown-minimap-toggle" })}
               {!source && check("Find and replace", ICONS.search, findOpen, act(onFind), { title: "Find and replace (Ctrl/Cmd+F)" })}
-              <hr />
-              <div className="mdt-dock-size" role="group" aria-label="Text size">
-                <Icon>{ICONS.text}</Icon><span>Text size</span>
-                <button type="button" aria-label="Decrease text size" disabled={fontSize <= MD_FONT_MIN} onClick={() => onFontSize(fontSize - 1)}>−</button>
-                <button type="button" className="mdt-dock-px" aria-label={`Text size, ${fontSize} pixels`} title={`Back to ${MD_FONT_DEFAULT}`} onClick={() => onFontSize(MD_FONT_DEFAULT)}>{fontSize}</button>
-                <button type="button" aria-label="Increase text size" disabled={fontSize >= MD_FONT_MAX} onClick={() => onFontSize(fontSize + 1)}>+</button>
-              </div>
-              {!source && row("Font", ICONS.italic, () => show("font"), <kbd>›</kbd>, { "aria-haspopup": "menu" })}
-              {!source && row("Color", ICONS.color, () => show("color"), <kbd>›</kbd>, { "aria-haspopup": "menu" })}
+              {source && textSize}
               <hr />
               {row("Markdown source", ICONS.source, act(onSource), <kbd>Ctrl /</kbd>)}
               {row("Copy Markdown", ICONS.copy, act(onCopy))}
               {row("Download", ICONS.download, () => show("download"), <kbd>›</kbd>, { "aria-haspopup": "menu" })}
             </div>
           )}
-          {open === "font" && (
-            <div className="mdt-menu mdt-font-menu mdt-dock-more" role="menu" aria-label="Fonts">
-              {back}
-              <button type="button" role="menuitem" onClick={act(() => onStyle({ ff: "default" }))}><span style={{ fontFamily: "var(--mdt-page)" }}>IBM Plex Mono</span><small className="mdt-font-note">Default</small></button>
-              {fonts.map((font) => <button key={font.id} type="button" role="menuitem" onClick={act(() => onStyle({ ff: font.id }))}><span style={{ fontFamily: font.css }}>{font.label}</span>{typingFont === font.id && <i className="mdt-font-check" aria-hidden="true">✓</i>}</button>)}
-            </div>
-          )}
-          {open === "color" && (
-            <div className="mdt-menu mdt-dock-more" role="menu" aria-label="Colors">
-              {back}
-              {[["tc", "Text"], ["bg", "Background"]].map(([kind, title]) => (
-                <div key={kind} className="mdt-dock-colors">
-                  <div className="mdt-color-title">{title}</div>
-                  <div className="mdt-float-swatches">
-                    {[{ id: "default", label: "Default" }, ...colors].map((color) => <button key={color.id} type="button" role="menuitem" className="mdt-swatch" {...{ [`data-${kind}`]: color.id }} title={`${title}: ${color.label}`} aria-label={`${title} color ${color.label}`} onClick={act(() => onStyle({ [kind]: color.id }))}>A</button>)}
-                  </div>
-                  <CustomColor kind={kind} onApply={(hex) => { close(); onStyle({ [kind]: hex }); }} />
-                </div>
-              ))}
-            </div>
-          )}
           {open === "download" && (
             <div className="mdt-menu mdt-dock-more" role="menu" aria-label="Download as">
-              {back}
+              {backTo("more")}
               <button type="button" role="menuitem" onClick={act(onDownloadMarkdown)}><span>Markdown</span><kbd>.md</kbd></button>
               <button type="button" role="menuitem" onClick={act(onDownloadHtml)}><span>Web page</span><kbd>.html</kbd></button>
             </div>
