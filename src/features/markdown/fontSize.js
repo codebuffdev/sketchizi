@@ -7,7 +7,7 @@ export const MD_FONT_PRESETS = [14, 17, 20, 25, 32];
 export const MD_FONT_STORAGE_KEY = "sketchizi.markdown.fontSize";
 
 // Heading sizes as multiples of the base size (mirrors `.mdt-paper h1..h6` in markdown-tab.css).
-export const MD_HEADING_SCALE = { h1: 2, h2: 1.55, h3: 1.28, h4: 1.1, h5: 1, h6: 1 };
+export const MD_HEADING_SCALE = { h1: 2.2, h2: 1.45, h3: 1.2, h4: 1.08, h5: 1, h6: 1 };
 
 export function clampFontSize(value, fallback = MD_FONT_DEFAULT) {
   const n = Math.round(Number(value));

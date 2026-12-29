@@ -3,21 +3,24 @@
   --mdt-accent: #c7cedb; /* neutral silver instead of blue */
   --mdt-on-accent: #0f1115;
   --mdt-bg: #0f1115;
-  --mdt-surface: #151821;
-  --mdt-paper: #181b24;
-  --mdt-border: rgba(255, 255, 255, 0.09);
-  --mdt-border-strong: rgba(255, 255, 255, 0.18);
-  --mdt-text: #e4e8ef;
-  --mdt-text-2: #8d96a6;
-  --mdt-code-bg: #0f1218;
-  --mdt-inline-code: rgba(255, 255, 255, 0.08);
+  --mdt-surface: #1d2128;
+  --mdt-paper: #171a20;
+  --mdt-border: #2b313c;
+  --mdt-border-strong: #343b47;
+  --mdt-text: #e4e7ec;
+  --mdt-text-2: #99a2b0;
+  --mdt-strong: #ffffff; /* headings */
+  --mdt-soft: #b4bcc8;
+  --mdt-tick: #fb923c;
+  --mdt-code-bg: #171a20;
+  --mdt-inline-code: #252a33;
   --mdt-quote: #a3adc0;
   --mdt-link: #8fb0ff;
   --mdt-top: 50px; /* ends just under the floating header */
   --mdt-right: 12px;
   --mdt-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mdt-serif: "Source Serif 4", "Iowan Old Style", Georgia, "Times New Roman", serif;
-  --mdt-page: "IBM Plex Mono", "JetBrains Mono", ui-monospace, monospace; /* default face of the page itself; chrome keeps --mdt-sans */
+  --mdt-page: "Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif; /* default face of the page itself; chrome keeps --mdt-sans */
   --mdt-mono: "JetBrains Mono", Consolas, ui-monospace, SFMono-Regular, Menlo, monospace;
   position: absolute; inset: 0; z-index: 3;
   display: flex; flex-direction: column;
@@ -29,15 +32,18 @@
 .mdt-root.is-light {
   --mdt-accent: #2b3242;
   --mdt-on-accent: #ffffff;
-  --mdt-bg: #eef0f4;
-  --mdt-surface: #f8f9fb;
+  --mdt-bg: #ffffff;
+  --mdt-surface: #ffffff;
   --mdt-paper: #ffffff;
-  --mdt-border: rgba(15, 23, 42, 0.1);
-  --mdt-border-strong: rgba(15, 23, 42, 0.22);
+  --mdt-border: #d9dde3;
+  --mdt-border-strong: #c5cbd4;
   --mdt-text: #1f2430;
-  --mdt-text-2: #626c7e;
-  --mdt-code-bg: #f4f6f9;
-  --mdt-inline-code: rgba(15, 23, 42, 0.07);
+  --mdt-text-2: #5d6778;
+  --mdt-strong: #14181f;
+  --mdt-soft: #4d5663;
+  --mdt-tick: #c2570c;
+  --mdt-code-bg: #f6f7f9;
+  --mdt-inline-code: #eceff3;
   --mdt-quote: #4a5468;
   --mdt-link: #2f54d6;
 }
@@ -89,7 +95,7 @@
 /* ---- layout ---- */
 .mdt-body { flex: 1 1 auto; min-height: 0; display: flex; }
 .mdt-outline {
-  flex: none; box-sizing: border-box; width: clamp(180px, 17vw, 220px); max-width: 45%; overflow: auto; padding: 14px 6px 20px 10px; background: transparent;
+  flex: none; box-sizing: border-box; width: 208px; max-width: 45%; overflow: auto; padding: 40px 4px 76px; background: transparent;
   scrollbar-width: thin; scrollbar-color: var(--mdt-border-strong) transparent;
 }
 /* The line between outline and page (OutlineDivider.jsx sets the width). It shows
@@ -97,46 +103,17 @@
 .mdt-divider { position: relative; z-index: 3; flex: none; width: 1px; cursor: col-resize; touch-action: none; }
 .mdt-divider::before { content: ""; position: absolute; inset: 0 -7px 0 -4px; }
 .mdt-divider:hover, .mdt-divider:focus-visible, .mdt-divider.is-dragging { --grab: color-mix(in srgb, var(--mdt-accent) 50%, var(--mdt-bg)); background: var(--grab); box-shadow: 1px 0 0 var(--grab); outline: none; }
-.mdt-outline-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px 14px; }
-.mdt-outline-title { color: var(--mdt-text-2); font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
-.mdt-outline-count {
-  min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--mdt-inline-code); color: var(--mdt-text-2);
-  font-size: 11px; font-weight: 600; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums;
-}
 .mdt-outline-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 0 6px; padding: 14px; border: 1px dashed var(--mdt-border-strong); border-radius: 12px; color: var(--mdt-text-2); font-size: 12px; line-height: 1.5; }
 .mdt-outline-empty strong { color: var(--mdt-text); font-size: 13px; font-weight: 600; }
-/* a branching tree: every heading hangs off its parent's line with a curved elbow; dots sit on the lines.
-   Geometry: column c is x = 12px + c * 16px; a row's dot centre is --dot-y from the row top. */
-.mdt-outline-list { --step: 16px; --x0: 12px; --dot-y: 16px; --line: color-mix(in srgb, var(--mdt-text-2) 38%, transparent); margin: 0; padding: 0; list-style: none; }
-.mdt-ol-row { position: relative; padding: 1px 0; }
-.mdt-ol-line { position: absolute; left: calc(var(--x0) + var(--c) * var(--step)); width: 1px; margin-left: -0.5px; background: var(--line); pointer-events: none; }
-.mdt-ol-line.full { top: 0; bottom: 0; }
-.mdt-ol-line.up { top: 0; bottom: calc(100% - var(--dot-y)); }
-.mdt-ol-line.down { top: var(--dot-y); bottom: 0; }
-.mdt-ol-elbow {
-  position: absolute; top: 0; height: var(--dot-y); box-sizing: border-box; pointer-events: none;
-  left: calc(var(--x0) + (var(--d) - 1) * var(--step)); width: calc(var(--step) - 2px); margin-left: -0.5px;
-  border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); border-bottom-left-radius: 8px;
-}
-.mdt-ol-dot {
-  --r: 4px; position: absolute; left: calc(var(--x0) + var(--d) * var(--step) - var(--r)); top: calc(var(--dot-y) - var(--r)); width: calc(var(--r) * 2); height: calc(var(--r) * 2);
-  box-sizing: border-box; border-radius: 50%; background: var(--mdt-bg); border: 1.5px solid var(--mdt-text-2); pointer-events: none;
-  transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
-}
-.mdt-ol-row.lv-0 .mdt-ol-dot { --r: 5px; border-color: var(--mdt-text); }
+.mdt-outline-list { margin: 0; padding: 0; list-style: none; }
+.mdt-ol-row { padding: 1px 0; }
 .mdt-outline-item {
-  display: block; width: auto; margin-left: calc(var(--x0) + var(--d) * var(--step) + 14px); max-width: calc(100% - (var(--x0) + var(--d) * var(--step) + 14px));
-  padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--mdt-text-2); text-align: left; font-size: 12.5px; line-height: 18px;
+  display: block; width: 100%; padding: 8px 12px 8px calc(12px + var(--d) * 12px); border: 0; border-radius: 8px; background: transparent; color: var(--mdt-soft); text-align: left; font-size: 14.5px; line-height: 21px;
   transition: background-color 120ms ease, color 120ms ease;
 }
 .mdt-outline-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-.mdt-ol-row.lv-0 .mdt-outline-item { color: var(--mdt-text); font-size: 13px; font-weight: 600; }
-.mdt-ol-row.lv-1 .mdt-outline-item { color: var(--mdt-text); opacity: 0.88; }
-.mdt-ol-row.lv-3 .mdt-outline-item { font-size: 12px; }
-.mdt-outline-item:hover { background: var(--mdt-inline-code); color: var(--mdt-text); opacity: 1; }
-.mdt-ol-row:has(.mdt-outline-item:hover) .mdt-ol-dot { border-color: var(--mdt-accent); }
-.mdt-ol-row.is-active .mdt-outline-item { background: color-mix(in srgb, var(--mdt-accent) 13%, transparent); color: var(--mdt-accent); opacity: 1; }
-.mdt-ol-row.is-active .mdt-ol-dot { background: var(--mdt-accent); border-color: var(--mdt-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--mdt-accent) 22%, transparent); }
+.mdt-outline-item:hover { background: var(--mdt-inline-code); color: var(--mdt-text); }
+.mdt-ol-row.is-active .mdt-outline-item { background: color-mix(in srgb, var(--mdt-soft) 14%, var(--mdt-bg)); color: var(--mdt-strong); font-weight: 600; }
 .mdt-outline-item:focus-visible { outline: 2px solid var(--mdt-accent); outline-offset: -2px; }
 .mdt-pane { flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; }
 .mdt-source-pane { display: flex; background: var(--mdt-bg); }
@@ -151,27 +128,28 @@
 
 /* ---- paper preview ---- */
 .mdt-preview-pane { background: var(--mdt-bg); }
-/* The page takes all the space beside the outline, capped so lines stay readable on very wide screens. There it stays
-   next to the outline, and is centred only when the outline is closed. */
+/* A column that is easy to read, with the outline beside it and both in the middle of the window. "Wide page" gives the text all the space. */
 .mdt-paper {
-  --mdt-page-width: 1800px;
-  max-width: var(--mdt-page-width); margin: 0 auto; padding: 18px clamp(16px, 3vw, 36px) 48px;
-  font: var(--mdt-fs, 17px)/1.75 var(--mdt-page); color: var(--mdt-text); overflow-wrap: anywhere;
+  --mdt-page-pad: clamp(16px, 3vw, 40px);
+  --mdt-page-width: calc(700px + 2 * var(--mdt-page-pad));
+  max-width: var(--mdt-page-width); margin: 0 auto; padding: 40px var(--mdt-page-pad) 48px;
+  font: var(--mdt-fs, 17px)/1.65 var(--mdt-page); color: var(--mdt-text); overflow-wrap: anywhere;
 }
 .mdt-paper > :first-child { margin-top: 0; }
 .mdt-paper p { margin: 0 0 1em; white-space: pre-line; }
-.mdt-paper .mdt-h { font-family: var(--mdt-page); font-weight: 700; line-height: 1.25; margin: 1.6em 0 0.55em; scroll-margin-top: 16px; }
-.mdt-paper h1 { font-size: 2em; padding-bottom: 0.3em; border-bottom: 1px solid var(--mdt-border); }
-.mdt-paper h2 { font-size: 1.55em; padding-bottom: 0.25em; border-bottom: 1px solid var(--mdt-border); }
-.mdt-paper h3 { font-size: 1.28em; }
-.mdt-paper h4 { font-size: 1.1em; }
+.mdt-paper .mdt-h { font-family: var(--mdt-page); font-weight: 600; line-height: 1.25; letter-spacing: -0.015em; color: var(--mdt-strong); margin: 1.6em 0 0.55em; scroll-margin-top: 16px; }
+.mdt-paper h1 { font-size: 2.2em; font-weight: 700; letter-spacing: -0.025em; }
+.mdt-paper h2 { font-size: 1.45em; }
+.mdt-paper h3 { font-size: 1.2em; }
+.mdt-paper h4 { font-size: 1.08em; }
 .mdt-paper h5, .mdt-paper h6 { font-size: 1em; color: var(--mdt-text-2); }
 .mdt-paper a { color: var(--mdt-link); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .mdt-paper hr { border: 0; height: 1px; margin: 2em 0; background: var(--mdt-border-strong); }
 .mdt-paper blockquote { margin: 1.1em 0; padding: 0.1em 1.1em; border-left: 4px solid var(--mdt-accent); color: var(--mdt-quote); }
 .mdt-paper blockquote p:last-child { margin-bottom: 0.2em; }
-/* The page is in italic letters, so words set in italics are upright (not inside a run that has its own font). */
-.mdt-paper .mdb-edit :is(em, i):not([style*="font-family"] *) { font-family: "IBM Plex Mono Roman", var(--mdt-page); }
+/* IBM Plex Mono is written in its italic letters, so words set in italics are upright there. */
+.mdt-paper [style*="IBM Plex Mono"] :is(em, i) { font-family: "IBM Plex Mono Roman", monospace; }
+.mdt-paper :is(em, i) [style*="IBM Plex Mono"] { font-family: "IBM Plex Mono Roman", monospace !important; }
 .mdt-inline-code { padding: 0.12em 0.4em; border-radius: 5px; background: var(--mdt-inline-code); font: 0.85em var(--mdt-mono); }
 .mdt-img { max-width: 100%; height: auto; border-radius: 8px; vertical-align: middle; }
 .mdt-img-blocked { padding: 2px 8px; border: 1px dashed var(--mdt-border-strong); border-radius: 6px; color: var(--mdt-text-2); font: 13px var(--mdt-sans); }
@@ -181,20 +159,25 @@
 .mdt-list li { display: flex; align-items: baseline; gap: 10px; margin: 0.25em 0; }
 .mdt-marker { flex: none; min-width: 1.3em; color: var(--mdt-text-2); text-align: right; }
 .mdt-li-text { min-width: 0; white-space: pre-line; }
-.mdt-list li[data-done="true"] .mdt-li-text { color: var(--mdt-text-2); text-decoration: line-through; }
+.mdt-list li[data-done="true"] .mdt-li-text { color: var(--mdt-text-2); }
 .mdt-list input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 0; align-self: center; accent-color: var(--mdt-accent); cursor: pointer; }
 
 .mdt-table-wrap { margin: 1.1em 0; overflow-x: auto; }
-.mdt-paper table { border-collapse: collapse; font: calc(var(--mdt-fs, 17px) * 0.88)/1.5 var(--mdt-page); min-width: 50%; }
-.mdt-paper th, .mdt-paper td { padding: 7px 14px; border: 1px solid var(--mdt-border-strong); }
-.mdt-paper th { background: var(--mdt-inline-code); font-weight: 700; }
-.mdt-paper tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--mdt-inline-code) 45%, transparent); }
+.mdt-paper table { border-collapse: separate; border-spacing: 0; border: 1px solid var(--mdt-border); border-radius: 10px; font: calc(var(--mdt-fs, 17px) * 0.94)/1.5 var(--mdt-page); min-width: 50%; }
+.mdt-paper th { text-align: left; }
+.mdt-paper th, .mdt-paper td { padding: 9px 16px; border: 0; border-top: 1px solid var(--mdt-border); }
+.mdt-paper thead :is(th, .mdb-rownum) { border-top: 0; background: color-mix(in srgb, var(--mdt-soft) 14%, var(--mdt-bg)); color: var(--mdt-strong); font-weight: 600; }
+.mdt-paper tr > * + * { border-left: 1px solid var(--mdt-border); }
+.mdt-paper tr > .mdb-rownum + * { border-left: 0; }
+.mdt-paper thead th:first-child { border-top-left-radius: 9px; }
+.mdt-paper thead th:last-child { border-top-right-radius: 9px; }
+.mdt-paper tbody tr:last-child > :first-child { border-bottom-left-radius: 9px; }
 
 .mdt-code { margin: 1.1em 0; border: 1px solid var(--mdt-border); border-radius: 10px; background: var(--mdt-code-bg); overflow: hidden; }
-.mdt-code-bar { display: flex; align-items: center; justify-content: space-between; padding: 5px 12px; border-bottom: 1px solid var(--mdt-border); color: var(--mdt-text-2); font: 600 11px var(--mdt-sans); text-transform: uppercase; letter-spacing: 0.06em; }
+.mdt-code-bar { display: flex; align-items: center; justify-content: space-between; padding: 11px 16px 2px; color: var(--mdt-soft); font: 400 14px/20px var(--mdt-sans); }
 .mdt-code-bar button { border: 0; background: transparent; color: var(--mdt-text-2); font: inherit; text-transform: none; letter-spacing: 0; }
 .mdt-code-bar button:hover { color: var(--mdt-text); }
-.mdt-code pre { margin: 0; padding: 14px 16px; overflow: auto; font: calc(var(--mdt-fs, 17px) * 0.8)/1.6 var(--mdt-mono); }
+.mdt-code pre { margin: 0; padding: 14px 16px; overflow: auto; font: calc(var(--mdt-fs, 17px) * 0.88)/1.6 var(--mdt-mono); }
 .mdt-code-line { white-space: pre; }
 .mdt-mermaid { margin: 1.1em 0; text-align: center; overflow-x: auto; }
 .mdt-mermaid svg { max-width: 100%; height: auto; }
@@ -330,7 +313,11 @@
 @media (min-width: 1240.02px) {
   .mdt-root.has-minimap .mdt-paper { margin-right: max(134px, calc((100% - var(--mdt-page-width)) / 2)); }
 }
+/* The outline and the column stand together in the middle of the window. */
+.mdt-outline { margin-left: max(0px, (100% - 1120px) / 2); }
 .mdt-outline ~ .mdt-editor-wrap .mdt-paper { margin-left: 0; }
+.mdt-root.is-wide .mdt-outline { margin-left: 0; }
+.mdt-root.is-wide .mdt-paper { --mdt-page-width: 1800px; }
 /* Too narrow for a floating card without covering text: drop it and bring back the normal scrollbar. */
 @media (max-width: 1240px) {
   .mdt-minimap { display: none; }
@@ -372,14 +359,16 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 .mdb-edit del { color: var(--mdt-text-2); }
 .mdb-edit u { text-decoration-line: underline; text-decoration-thickness: 1.5px; text-underline-offset: 0.2em; }
 
+.mdb-edit.mdt-h { min-height: 1.25em; }
 .mdb h1.mdt-h, .mdb h2.mdt-h, .mdb h3.mdt-h, .mdb h4.mdt-h, .mdb h5.mdt-h, .mdb h6.mdt-h { margin: 1.1em 0 0.35em; }
 .mdb:first-child h1.mdt-h, .mdb:first-child h2.mdt-h { margin-top: 0; }
 
-.mdb-li { display: flex; align-items: baseline; gap: 10px; margin: 0.12em 0; }
+.mdb-li { display: flex; align-items: baseline; gap: 10px; margin: 0.3em 0; }
 .mdb-li .mdt-marker { flex: none; min-width: 1.4em; color: var(--mdt-text-2); text-align: right; user-select: none; }
-.mdb-li input[type="checkbox"] { flex: none; width: 17px; height: 17px; margin: 0 4px 0 0; align-self: center; accent-color: var(--mdt-accent); cursor: pointer; }
+.mdb-li input[type="checkbox"] { flex: none; width: 19px; height: 19px; margin: 0.28em 4px 0 0; align-self: flex-start; accent-color: var(--mdt-tick); cursor: pointer; }
+.mdt-root.is-dark input[type="checkbox"] { color-scheme: dark; }
 .mdb-li-text { flex: 1; min-width: 0; }
-.mdb-li[data-done="true"] .mdb-li-text { color: var(--mdt-text-2); text-decoration: line-through; }
+.mdb-li[data-done="true"] .mdb-li-text { color: var(--mdt-text-2); }
 
 .mdb-quote { margin: 0.2em 0; padding: 0.05em 0 0.05em 1.1em; border-left: 4px solid var(--mdt-accent); color: var(--mdt-quote); }
 
@@ -388,8 +377,8 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 .mdb-hr:focus { background: color-mix(in srgb, var(--mdt-accent) 14%, transparent); }
 
 .mdb-codeblock { margin: 0.7em 0; border: 1px solid var(--mdt-border); border-radius: 10px; background: var(--mdt-code-bg); overflow: hidden; }
-.mdb-lang { width: 9em; border: 0; outline: none; background: transparent; color: var(--mdt-text-2); font: 600 11px var(--mdt-sans); text-transform: uppercase; letter-spacing: 0.06em; }
-.mdb-lang::placeholder { text-transform: none; letter-spacing: 0; opacity: 0.6; }
+.mdb-lang { width: 9em; border: 0; outline: none; background: transparent; color: inherit; font: inherit; }
+.mdb-lang::placeholder { color: var(--mdt-text-2); opacity: 0.8; }
 /* Code block file name: a tab-like label on the left of the bar (Test.java, index.html); the language sits after it. */
 .mdt-code-bar { gap: 10px; }
 .mdt-code-bar > button { margin-left: auto; }
@@ -399,11 +388,17 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 .mdb-filename::placeholder { color: var(--mdt-text-2); font-weight: 500; opacity: 0.55; }
 .mdb-filename-wrap:has(.mdb-filename:placeholder-shown) svg:not(.mdt-lang-icon) { opacity: 0.55; }
 .mdb-filename-wrap .mdt-lang-icon { flex: 0 0 auto; display: block; }
-.mdb-filename-wrap + .mdb-lang { width: 7em; }
+.mdb-filename-wrap + .mdb-lang { width: 7em; padding: 0; }
+/* Without a file name the language comes first, and the place for a name shows with the pointer or the caret in the block. */
+@media (hover: hover) {
+  .mdb-filename-wrap:has(.mdb-filename:placeholder-shown) { order: 1; transition: opacity 0.12s; }
+  .mdt-code-bar > button { order: 2; }
+  .mdb-codeblock:not(:hover, :focus-within) .mdb-filename-wrap:has(.mdb-filename:placeholder-shown) { opacity: 0; }
+}
 .mdb-code-wrap { position: relative; }
 .mdb-code-text, .mdb-code-hl {
   display: block; width: 100%; min-height: 3em; margin: 0; padding: 12px 16px; border: 0; resize: none; overflow: hidden;
-  font: calc(var(--mdt-fs, 17px) * 0.8)/1.6 var(--mdt-mono); letter-spacing: 0; tab-size: 2; white-space: pre-wrap; overflow-wrap: break-word; word-break: normal;
+  font: calc(var(--mdt-fs, 17px) * 0.88)/1.6 var(--mdt-mono); letter-spacing: 0; tab-size: 2; white-space: pre-wrap; overflow-wrap: break-word; word-break: normal;
 }
 .mdb-code-text { outline: none; background: transparent; color: var(--mdt-text); caret-color: var(--mdt-accent); }
 /* Highlighting: a coloured copy sits under a transparent textarea, so typing, selection and undo stay native. */
@@ -423,17 +418,16 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 /* Row numbers: display only. They come from CSS, so they are never part of the Markdown, a copy, a search or an export.
    Sticky, so they stay in view when a wide table scrolls sideways. */
 .mdt-paper .mdb-rownum {
-  position: sticky; left: 0; z-index: 1; width: 1%; min-width: 34px; padding: 7px 9px; text-align: right; vertical-align: top; white-space: nowrap;
-  background: color-mix(in srgb, var(--mdt-text) 7%, var(--mdt-bg)); color: var(--mdt-text-2);
-  font: 600 calc(var(--mdt-fs, 17px) * 0.74)/calc(var(--mdt-fs, 17px) * 0.88 * 1.5) var(--mdt-sans); font-variant-numeric: tabular-nums; user-select: none; -webkit-user-select: none; cursor: default;
+  position: sticky; left: 0; z-index: 1; width: 1%; min-width: 34px; padding: 9px 4px 9px 12px; text-align: right; vertical-align: top; white-space: nowrap;
+  background: var(--mdt-bg); color: var(--mdt-text-2);
+  font: 500 calc(var(--mdt-fs, 17px) * 0.74)/calc(var(--mdt-fs, 17px) * 0.94 * 1.5) var(--mdt-sans); font-variant-numeric: tabular-nums; user-select: none; -webkit-user-select: none; cursor: default;
 }
-.mdt-paper tbody tr:nth-child(even) .mdb-rownum { background: color-mix(in srgb, var(--mdt-text) 7%, var(--mdt-bg)); }
 .mdb-rownum::before { content: attr(data-row); }
 .mdb-table tr:focus-within > .mdb-rownum { color: var(--mdt-text); }
 .mdb-cell { min-height: 1.5em; white-space: pre-wrap; }
-.mdb-table th .mdb-cell { font-weight: 700; }
+.mdb-table th .mdb-cell { font-weight: 600; }
 /* The tools used to take ~30px of invisible height under every table (the oversized gap). They now float over the next block only while visible. */
-.mdb-table-tools { position: absolute; left: 0; top: 100%; z-index: 5; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+.mdb-table-tools { position: absolute; right: 0; top: 100%; z-index: 5; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; opacity: 0; pointer-events: none; transition: opacity 0.12s; }
 .mdb-table:hover .mdb-table-tools, .mdb-table:focus-within .mdb-table-tools { opacity: 1; pointer-events: auto; }
 .mdb-table-tools button { padding: 3px 9px; border: 1px solid var(--mdt-border); border-radius: 7px; background: var(--mdt-surface); color: var(--mdt-text-2); font-size: 12px; }
 .mdb-table-tools button:hover:not(:disabled) { color: var(--mdt-text); border-color: var(--mdt-border-strong); }
@@ -653,7 +647,8 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 /* From this width up the dock at the left has the focus mode buttons; the corner is empty. */
 @media (min-width: 768px) { .app.is-zen-mode.is-markdown-active .sk-hud-dock { display: none; } }
 /* ...in the middle of the window, with the same room on both sides. */
-.app.is-zen-mode .mdt-paper { --mdt-page-width: clamp(1040px, 77%, 1800px); margin-left: auto; }
+.app.is-zen-mode .mdt-paper { margin-left: auto; }
+.app.is-zen-mode .mdt-root.is-wide .mdt-paper { --mdt-page-width: clamp(1040px, 77%, 1800px); }
 .sk-hud-zen-tools { display: contents; } /* the two buttons become flex items of the dock, so gap and size match the focus pill */
 .app .sk-zen-pill.sk-zen-tool:hover { color: var(--hud-ink); }
 .app .sk-zen-pill.sk-zen-tool.is-on {
@@ -754,33 +749,27 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 /* ---- the dock (NotebookDock.jsx) ----
    Upright, in the middle of the left edge. The outline and the page start beside it, so it never covers them. */
 @media screen {
-  .mdt-root.has-dock { --dock-room: calc(54px + var(--safe-left, 0px)); }
+  .mdt-root.has-dock { --dock-room: calc(66px + var(--safe-left, 0px)); }
   .mdt-root.has-dock .mdt-body { padding-left: var(--dock-room); }
   /* Focus mode has the page in the middle: it only moves over where its own margin has no room for the dock. */
   .app.is-zen-mode .mdt-root.has-dock .mdt-body:not(:has(> .mdt-outline)) { padding-left: clamp(0px, (1180px - 100%) * 10, var(--dock-room)); }
 }
 .mdt-root .mdt-dock { container-type: normal; position: absolute; z-index: 20; left: calc(var(--ch-edge, 14px) + var(--safe-left, 0px)); top: var(--mdt-top); bottom: 0; display: flex; align-items: center; width: auto; padding: 0; border: 0; background: none; pointer-events: none; }
 .mdt-dock > * { pointer-events: auto; }
-.mdt-dock-pill { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; border: 1px solid var(--mdt-border-strong); border-radius: 14px; background: var(--mdt-surface); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22); }
+.mdt-dock-pill { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; border: 1px solid var(--mdt-border-strong); border-radius: 12px; background: var(--mdt-surface); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22); }
 .mdt-dock .mdt-menu-wrap { position: static; margin: 0; }
-.mdt-dock-pill .mdt-btn { justify-content: center; width: 32px; min-width: 32px; height: 32px; padding: 0; color: var(--mdt-text); }
+.mdt-dock-pill .mdt-btn { justify-content: center; width: 40px; min-width: 40px; height: 40px; padding: 0; color: var(--mdt-text); }
 .mdt-dock-pill .mdt-dock-kind { font-size: 12px; font-weight: 600; }
 .mdt-dock-line { width: 20px; height: 1px; margin: 3px 0; background: var(--mdt-border-strong); }
-.app .mdt-dock .sk-ai-check.is-in-bar { position: relative; justify-content: center; width: 32px; min-width: 32px; height: 32px; padding: 0; color: var(--mdt-text); overflow: visible; }
+.app .mdt-dock .sk-ai-check.is-in-bar { position: relative; justify-content: center; width: 40px; min-width: 40px; height: 40px; padding: 0; color: var(--mdt-text); overflow: visible; }
 .app .mdt-dock .sk-ai-check.is-in-bar span { display: none; }
 .app .mdt-dock .sk-ai-check.is-in-bar:not(.is-idle) span { display: block; position: absolute; left: calc(100% + 12px); top: 50%; transform: translateY(-50%); max-width: 300px; padding: 7px 11px; border: 1px solid var(--mdt-border-strong); border-radius: 9px; background: var(--mdt-surface); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22); font-size: 12.5px; }
 /* Every list opens beside the dock, in the middle as well. */
 .mdt-dock .mdt-menu { left: calc(100% + 8px); right: auto; top: 50%; bottom: auto; transform: translateY(-50%); min-width: 226px; max-height: min(560px, calc(100dvh - var(--mdt-top) - 16px - var(--page-top, 0px))); overflow-y: auto; overscroll-behavior: contain; padding: 5px; border-radius: 12px; color: var(--mdt-text); font-size: 13px; scrollbar-width: thin; scrollbar-color: var(--mdt-border-strong) transparent; }
 .mdt-dock .mdt-menu button { justify-content: flex-start; gap: 10px; min-height: 31px; padding: 5px 9px; }
-.mdt-dock .mdt-menu button > svg, .mdt-dock-size > svg { flex: none; opacity: 0.8; }
+.mdt-dock .mdt-menu button > svg { flex: none; opacity: 0.8; }
 .mdt-dock .mdt-menu button > :is(kbd, small, i):last-child { margin-left: auto; }
 .mdt-dock .mdt-menu hr { height: 1px; margin: 5px 4px; border: 0; background: var(--mdt-border); }
-.mdt-dock-undo { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
-.mdt-dock-size { display: flex; align-items: center; gap: 10px; height: 31px; padding: 0 5px 0 9px; }
-.mdt-dock-size > span { margin-right: auto; }
-.mdt-dock .mdt-dock-size button { justify-content: center; width: 26px; min-height: 26px; height: 26px; margin-left: -6px; padding: 0; font-size: 14px; }
-.mdt-dock .mdt-dock-size .mdt-dock-px { font-size: 13px; font-variant-numeric: tabular-nums; }
-.mdt-dock .mdt-dock-size button:disabled { opacity: 0.4; cursor: default; }
 .mdt-dock .mdt-dock-back { color: var(--mdt-text-2); }
 .mdt-dock-colors { padding: 2px 6px 6px; }
 .mdt-dock .mdt-float-swatches .mdt-swatch { justify-content: center; width: 26px; min-height: 26px; padding: 0; }
@@ -789,4 +778,19 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 .mdt-float .mdt-float-turn { width: auto; padding: 0 8px; white-space: nowrap; }
 .mdt-float .mdt-float-turns { left: 0; transform: none; }
 .mdt-float .mdt-sep { align-self: center; margin: 0 4px; }
-@media (pointer: coarse) { .mdt-dock-pill .mdt-btn, .app .mdt-dock .sk-ai-check.is-in-bar { width: 38px; height: 38px; } .mdt-root.has-dock { --dock-room: calc(60px + var(--safe-left, 0px)); } .mdt-dock .mdt-menu button { min-height: 38px; } }
+@media (pointer: coarse) { .mdt-dock .mdt-menu button { min-height: 38px; } }
+
+/* ---- the view bar (NotebookViewBar.jsx), at the bottom left like the one of the canvas ---- */
+.mdt-root .mdt-view-bar { position: absolute; z-index: 21; }
+.mdt-view-bar .ob-panel { left: auto; right: 0; width: 250px; }
+.mdt-view-bar .ob-rows kbd { width: 14px; font-size: 14px; }
+@media (max-width: 1240px) { .mdt-view-bar .mdt-minimap-btn { display: none; } } /* no room for the minimap itself */
+@media (max-width: 820px) { .app .mdt-view-bar .mdt-outline-btn { display: none; } }
+/* Where the text comes near the left edge it ends above the bar. */
+@media (max-width: 1300px) { .mdt-root.has-dock .mdt-editor-wrap { margin-bottom: 58px; } }
+@media (max-width: 1400px) { .mdt-root.has-dock .mdt-body:not(:has(> .mdt-outline)) .mdt-editor-wrap { margin-bottom: 58px; } }
+.mdt-root.has-dock :is(.mdt-source-pane, .mdt-body:not(:has(> .mdt-outline)) > .mdt-editor-wrap:is(.mdt-root.is-wide *)) { margin-bottom: 58px; }
+.app.is-zen-mode .mdt-root.has-dock .mdt-editor-wrap.mdt-editor-wrap { margin-bottom: 0; }
+/* A low window: the dock goes down to the edge, with the bar beside it. */
+@media (max-height: 560px) { .mdt-root .mdt-view-bar { left: calc(var(--safe-left, 0px) + 76px); } }
+@media print { .mdt-root .mdt-view-bar { display: none; } .mdt-root .mdt-editor-wrap.mdt-editor-wrap { margin-bottom: 0; } }

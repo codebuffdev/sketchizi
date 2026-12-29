@@ -135,6 +135,7 @@ export const MARKDOWN_FONTS = Object.freeze([
   { id: "kalam", label: "Kalam", css: '"Kalam", cursive' },
   { id: "comic-shanns", label: "Comic Shanns", css: '"Comic Shanns", "Comic Sans MS", cursive' },
   { id: "mono", label: "JetBrains Mono", css: '"JetBrains Mono", ui-monospace, monospace' },
+  { id: "plex-mono", label: "IBM Plex Mono", css: '"IBM Plex Mono", ui-monospace, monospace' },
   { id: "zed-mono", label: "Zed Mono", css: '"Zed Mono", ui-monospace, monospace' },
 ]);
 /** No longer offered, but pages written in them stay readable and keep their look. */

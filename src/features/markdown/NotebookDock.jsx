@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 import { closeOnEscape } from "../hud/popoverEscape.js";
 import CustomColor from "./CustomColor.jsx";
-import { MD_FONT_DEFAULT, MD_FONT_MAX, MD_FONT_MIN } from "./fontSize.js";
 import { Icon, ICONS } from "./markdownIcons.jsx";
 
 const heading = (level) => <text x="12" y="17" textAnchor="middle" fontSize="15" fontWeight="600" fill="currentColor" stroke="none">H{level}</text>;
@@ -12,12 +11,12 @@ const INSERT_ICONS = {
 const keepSelection = (event) => event.preventDefault(); // a press on the dock never takes the caret out of the text
 
 /**
- * The Notebook's tools: a small upright dock in the middle of the left edge. What is needed while writing is on it, the rest is behind
+ * The Notebook's tools: a small upright dock in the middle of the left edge. What is needed while writing is on it, the view is in NotebookViewBar, the rest is behind
  * "…"; in focus mode (`zen`) it only holds what that mode needs; bold, links, font and colour of selected words are on the bar that opens over them (MarkdownTab).
  */
 export default function NotebookDock({
-  source, zen, blockTypes, insertItems, listTools, activeLabel, isActiveList, onConvert, onInsert, onUndo, onRedo,
-  fonts, colors, typingFont, onStyle, fontSize, onFontSize, outlineOpen, onOutline, minimapOpen, onMinimap, findOpen, onFind, onSource, onZen,
+  source, zen, blockTypes, insertItems, listTools, activeLabel, isActiveList, onConvert, onInsert,
+  fonts, colors, typingFont, onStyle, findOpen, onFind, onSource, onZen,
   onCopy, downloadOpen, onDownloadOpen, onDownloadMarkdown, onDownloadHtml, toast,
 }) {
   const [panel, setPanel] = useState(null); // insert | turn | more | font | color
@@ -44,14 +43,6 @@ export default function NotebookDock({
   const backTo = (list) => <button type="button" className="mdt-dock-back" onClick={() => show(list)}><Icon>{ICONS.back}</Icon><span>Back</span></button>;
   const moreOn = ["more", "download"].includes(open);
   const turnOn = ["turn", "font", "color"].includes(open);
-  const textSize = (
-    <div className="mdt-dock-size" role="group" aria-label="Text size">
-      <Icon>{ICONS.text}</Icon><span>Text size</span>
-      <button type="button" aria-label="Decrease text size" disabled={fontSize <= MD_FONT_MIN} onClick={() => onFontSize(fontSize - 1)}>−</button>
-      <button type="button" className="mdt-dock-px" aria-label={`Text size, ${fontSize} pixels`} title={`Back to ${MD_FONT_DEFAULT}`} onClick={() => onFontSize(MD_FONT_DEFAULT)}>{fontSize}</button>
-      <button type="button" aria-label="Increase text size" disabled={fontSize >= MD_FONT_MAX} onClick={() => onFontSize(fontSize + 1)}>+</button>
-    </div>
-  );
 
   const tool = (name, title, icon, on, run, testId) => <button type="button" className={`mdt-btn${on ? " is-on" : ""}`} title={title} aria-label={name} aria-pressed={on} data-testid={testId} onClick={run}><Icon>{icon}</Icon></button>;
 
@@ -83,7 +74,6 @@ export default function NotebookDock({
                 <div className="mdt-menu" role="menu" aria-label="Turn into">
                   {blockTypes.map((type) => row(type.label, INSERT_ICONS[type.id], act(() => onConvert(type.spec)), <kbd>{type.id === "text" ? "" : type.hint}</kbd>))}
                   <hr />
-                  {textSize}
                   {row("Font", ICONS.italic, () => show("font"), <kbd>›</kbd>, { "aria-haspopup": "menu" })}
                   {row("Color", ICONS.color, () => show("color"), <kbd>›</kbd>, { "aria-haspopup": "menu" })}
                 </div>
@@ -91,7 +81,7 @@ export default function NotebookDock({
               {open === "font" && (
                 <div className="mdt-menu mdt-font-menu" role="menu" aria-label="Fonts">
                   {backTo("turn")}
-                  <button type="button" role="menuitem" onClick={act(() => onStyle({ ff: "default" }))}><span style={{ fontFamily: "var(--mdt-page)" }}>IBM Plex Mono</span><small className="mdt-font-note">Default</small></button>
+                  <button type="button" role="menuitem" onClick={act(() => onStyle({ ff: "default" }))}><span style={{ fontFamily: "var(--mdt-page)" }}>Inter</span><small className="mdt-font-note">Default</small></button>
                   {fonts.map((font) => <button key={font.id} type="button" role="menuitem" onClick={act(() => onStyle({ ff: font.id }))}><span style={{ fontFamily: font.css }}>{font.label}</span>{typingFont === font.id && <i className="mdt-font-check" aria-hidden="true">✓</i>}</button>)}
                 </div>
               )}
@@ -119,24 +109,13 @@ export default function NotebookDock({
           </>
         )}
         <div data-ai-check-slot hidden={Boolean(zen)} />{/* "Check with AI" puts itself here (AiCheckButton.jsx) */}
-        {!zen && (source
-          ? <button type="button" className="mdt-btn mdt-dock-kind" onClick={act(onSource)} title="Back to the page (Ctrl/Cmd+/)">Done</button>
-          : onZen && <button type="button" className="mdt-btn" onClick={act(onZen)} title="Focus mode (Alt+Z)" aria-label="Focus mode"><Icon>{ICONS.focus}</Icon></button>)}
+        {!zen && source && <button type="button" className="mdt-btn mdt-dock-kind" onClick={act(onSource)} title="Back to the page (Ctrl/Cmd+/)">Done</button>}
         {!zen && <div className="mdt-menu-wrap" data-mdt-menu>
           <button type="button" className={`mdt-btn${moreOn ? " is-on" : ""}`} onClick={() => (moreOn ? close() : show("more"))} aria-haspopup="menu" aria-expanded={moreOn} title="More" aria-label="More"><Icon>{ICONS.more}</Icon></button>
           {open === "more" && (
             <div className="mdt-menu mdt-dock-more" role="menu" aria-label="More">
-              {!source && (
-                <>
-                  <div className="mdt-dock-undo">{row("Undo", ICONS.undo, onUndo, null, { title: "Undo (Ctrl/Cmd+Z)" })}{row("Redo", ICONS.redo, onRedo, null, { title: "Redo (Ctrl/Cmd+Shift+Z)" })}</div>
-                  <hr />
-                </>
-              )}
-              {check("Outline", ICONS.outline, outlineOpen, onOutline, { className: "mdt-outline-btn" })}
-              {!source && check("Minimap", ICONS.minimap, minimapOpen, onMinimap, { className: "mdt-minimap-btn", "data-testid": "markdown-minimap-toggle" })}
               {!source && check("Find and replace", ICONS.search, findOpen, act(onFind), { title: "Find and replace (Ctrl/Cmd+F)" })}
-              {source && textSize}
-              <hr />
+              {!source && <hr />}
               {row("Markdown source", ICONS.source, act(onSource), <kbd>Ctrl /</kbd>)}
               {row("Copy Markdown", ICONS.copy, act(onCopy))}
               {row("Download", ICONS.download, () => show("download"), <kbd>›</kbd>, { "aria-haspopup": "menu" })}

@@ -21,7 +21,7 @@ test("sizes are clamped to a readable range and bad input falls back", () => {
 test("headings scale in proportion to the base size", () => {
   const at17 = headingSizes(17);
   const at25 = headingSizes(25);
-  assert.equal(at25.h1, 50);
+  assert.equal(at25.h1, 55);
   assert.ok(at25.h1 > at17.h1 && at25.h2 > at17.h2 && at25.h3 > at17.h3);
   assert.ok(Math.abs(at25.h1 / 25 - at17.h1 / 17) < 0.01);
 });
@@ -38,9 +38,9 @@ test("the size persists, and the default is not stored", () => {
 });
 
 test("the stylesheet derives text, headings, code and tables from --mdt-fs", () => {
-  assert.match(css, /\.mdt-paper \{[^}]*font: var\(--mdt-fs, 17px\)\/1\.75/);
-  assert.match(css, /\.mdt-paper h1 \{ font-size: 2em;/);
-  assert.match(css, /\.mdt-paper h2 \{ font-size: 1\.55em;/);
-  assert.match(css, /\.mdt-paper table \{[^}]*calc\(var\(--mdt-fs, 17px\) \* 0\.88\)/);
-  assert.match(css, /\.mdt-code pre \{[^}]*calc\(var\(--mdt-fs, 17px\) \* 0\.8\)/);
+  assert.match(css, /\.mdt-paper \{[^}]*font: var\(--mdt-fs, 17px\)\/1\.65/);
+  assert.match(css, /\.mdt-paper h1 \{ font-size: 2\.2em;/);
+  assert.match(css, /\.mdt-paper h2 \{ font-size: 1\.45em;/);
+  assert.match(css, /\.mdt-paper table \{[^}]*calc\(var\(--mdt-fs, 17px\) \* 0\.94\)/);
+  assert.match(css, /\.mdt-code pre \{[^}]*calc\(var\(--mdt-fs, 17px\) \* 0\.88\)/);
 });

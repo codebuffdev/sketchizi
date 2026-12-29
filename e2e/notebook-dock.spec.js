@@ -26,6 +26,10 @@ async function open(page, value) {
 }
 const line = (page, words) => page.locator(".mdt-paper .mdb-edit", { hasText: words });
 
+const view = (page) => page.locator(".mdt-view-bar");
+const pressView = (page, name) => view(page).getByRole("button", { name, exact: true }).click();
+const toggleIn = async (page, name) => { await pressView(page, "View options"); await view(page).getByRole("menuitemcheckbox", { name }).click(); await page.keyboard.press("Escape"); };
+
 test("insert and turn into work at the caret", async ({ page }) => {
   await open(page, "First line\n\nSecond line");
   await shot(page, "source");
@@ -35,7 +39,7 @@ test("insert and turn into work at the caret", async ({ page }) => {
   await shot(page, "insert");
   await pick(page, /^Table/);
   await expect(page.locator(".mdb-table")).toHaveCount(1);
-  await line(page, "Second").click();
+  await line(page, "Second").click({ position: { x: 20, y: 12 } }); // the tools of the table stand over the end of the line
   await press(page, "Insert");
   await pick(page, /^Heading 2/);
   await page.keyboard.type("Below"); // a new line, and the caret is on it
@@ -49,30 +53,35 @@ test("insert and turn into work at the caret", async ({ page }) => {
   expect(now).toMatch(/- \[ \] Second line\n+## Below$/);
 });
 
-test("the rest is behind the three dots", async ({ page }) => {
+test("the view is in the bar below, the rest behind the three dots", async ({ page }) => {
   await open(page, "# Title\n\nSome words here");
   await press(page, "Done");
   await line(page, "Some words").click();
   await page.keyboard.press("End");
   await page.keyboard.type(" more");
-  await press(page, "More");
-  await shot(page, "more");
-  await pick(page, "Undo");
+  await pressView(page, "Undo");
   await expect(line(page, "Some words")).toHaveText("Some words here");
-  await pick(page, "Redo"); // the menu stays open for these
+  await pressView(page, "Redo");
   await expect(line(page, "Some words")).toHaveText("Some words here more");
   await expect(page.locator(".mdt-minimap, .mdt-minimap-card").first()).toBeVisible();
-  await dock(page).getByRole("menuitemcheckbox", { name: "Minimap" }).click();
+  await pressView(page, "Minimap");
   await expect(page.locator(".mdt-minimap, .mdt-minimap-card")).toHaveCount(0);
-  await dock(page).getByRole("menuitemcheckbox", { name: "Outline" }).click();
+  await toggleIn(page, "Outline");
   await expect(page.locator(".mdt-outline")).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await press(page, "Text");
-  await shot(page, "text");
   const size = () => line(page, "Some words").evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   const before = await size();
-  await press(page, "Increase text size");
+  await pressView(page, "Increase text size");
   expect(await size()).toBe(before + 1);
+  await pressView(page, `Text size, ${before + 1} pixels`);
+  expect(await size()).toBe(before);
+  const width = () => page.locator(".mdt-paper").evaluate((el) => el.offsetWidth);
+  const column = await width();
+  await toggleIn(page, "Wide page");
+  expect(await width()).toBeGreaterThan(column + 200);
+  await toggleIn(page, "Wide page");
+  expect(await width()).toBe(column);
+  await press(page, "Text");
+  await shot(page, "text");
   await pick(page, /^Color/);
   await shot(page, "colour");
   await press(page, "Back");
@@ -93,7 +102,7 @@ test("the rest is behind the three dots", async ({ page }) => {
   await press(page, "More");
   await page.locator(".mdt-paper h1").click(); // a click on the page closes it
   await expect(dock(page).getByRole("menu")).toHaveCount(0);
-  await press(page, "Focus mode");
+  await pressView(page, "Focus mode");
   await expect(dock(page).getByRole("button", { name: "Insert" })).toHaveCount(0);
   await expect(dock(page).getByRole("button", { name: "Exit focus mode" })).toBeVisible();
 });
@@ -119,9 +128,7 @@ test("the dock stands at the left and covers neither the outline nor the page, a
   const right = async () => { const box = await dock(page).boundingBox(); expect(box.x).toBeLessThan(20); expect(box.height).toBeGreaterThan(box.width * 5); expect(Math.abs(box.y + box.height / 2 - (page.viewportSize().height + 62) / 2)).toBeLessThan(3); return box.x + box.width; };
   await page.locator(".mdt-outline").evaluate((el) => { el.scrollTop = el.scrollHeight; });
   expect((await page.locator(".mdt-outline").boundingBox()).x).toBeGreaterThanOrEqual(await right());
-  await press(page, "More");
-  await dock(page).getByRole("menuitemcheckbox", { name: "Outline" }).click();
-  await page.keyboard.press("Escape");
+  await toggleIn(page, "Outline");
   for (const width of [1400, 1000, 800]) {
     await page.setViewportSize({ width, height: 420 });
     await line(page, "words 3").last().click();
@@ -142,7 +149,7 @@ test("focus mode has its few buttons in the dock, in the same place, and the pag
   await open(page, Array.from({ length: 30 }, (_, i) => `## Heading ${i}\n\nwords ${i}`).join("\n\n"));
   await press(page, "Done");
   const x = (await dock(page).boundingBox()).x;
-  await press(page, "Focus mode");
+  await pressView(page, "Focus mode");
   await expect(page.locator(".app.is-zen-mode")).toHaveCount(1);
   await expect(dock(page).getByRole("button")).toHaveCount(4);
   await expect(page.locator(".sk-hud-dock")).toBeHidden();

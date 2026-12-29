@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 // What each card of the welcome page has to open: the tab's name and something only that page has.
 const TABS = [
-  ["Infinity", "Canvas 1", (page) => page.getByText("Choose a grid style")],
+  ["Infinity", "Canvas 1", (page) => page.getByText("What are you drawing?")],
   ["Brainstorming", "Brainstorm 1", (page) => page.getByRole("heading", { name: "What are we brainstorming?" })],
   ["System Design", "System Design 1", (page) => page.locator(".sd-parts")],
   ["Network", "Network 1", (page) => page.locator(".nl-startscreen")],

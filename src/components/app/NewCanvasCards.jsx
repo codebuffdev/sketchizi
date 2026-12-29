@@ -29,6 +29,7 @@ export default function NewCanvasCards({ api, initialStyle, initialEnabled, init
   useEffect(() => {
     const onKey = (event) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (document.querySelector('.app.native-menu-open, [aria-modal="true"], [role="menu"]')) return; // that closes first
       event.preventDefault();
       event.stopPropagation();
       leaveRef.current();

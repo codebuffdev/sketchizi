@@ -7,10 +7,12 @@ import { DOCK_FONTS } from "../src/features/canvas/richText/textDockModel.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
-test("the Markdown tab offers the same fonts, in the same order, as the text dock", () => {
-  assert.deepEqual(MARKDOWN_FONTS.map((f) => f.label), DOCK_FONTS.map((f) => f.label));
-  assert.deepEqual(MARKDOWN_FONTS.map((f) => f.label), ["Kalam", "Comic Shanns", "JetBrains Mono", "Zed Mono"]);
-  for (const f of MARKDOWN_FONTS) assert.equal(f.css, DOCK_FONTS.find((d) => d.label === f.label).css);
+test("a Notebook offers the fonts of the text dock, in the same order, and IBM Plex Mono, which it was once written in", () => {
+  const shared = MARKDOWN_FONTS.filter((f) => f.id !== "plex-mono");
+  assert.equal(shared.length, MARKDOWN_FONTS.length - 1);
+  assert.deepEqual(shared.map((f) => f.label), DOCK_FONTS.map((f) => f.label));
+  assert.deepEqual(shared.map((f) => f.label), ["Kalam", "Comic Shanns", "JetBrains Mono", "Zed Mono"]);
+  for (const f of shared) assert.equal(f.css, DOCK_FONTS.find((d) => d.label === f.label).css);
 });
 
 test("font ids are validated", () => {

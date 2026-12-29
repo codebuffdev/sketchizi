@@ -32,6 +32,10 @@ import MarkdownMinimap from "./MarkdownMinimap.jsx";
 import { fitPopover } from "./popoverFit.js";
 import { detectPastedCode, fenceCode, inlineCodeHtml } from "./pasteCode.js";
 import OutlineDivider from "./OutlineDivider.jsx";
+import NotebookViewBar from "./NotebookViewBar.jsx";
+import { loadWidePage, saveWidePage } from "./pageWidth.js";
+import "@fontsource-variable/inter/wght.css"; // the letters of a page
+import "@fontsource-variable/inter/wght-italic.css";
 import NotebookDock from "./NotebookDock.jsx";
 import { Icon, ICONS } from "./markdownIcons.jsx";
 import { useNarrowPage } from "./narrowPage.js";
@@ -637,7 +641,7 @@ function blocksHtml(blocks, ids, pictures = new Map(), counter = { n: 0 }) {
 export function markdownToHtmlDocument(title, text, baseSize = 17, pictures = new Map()) {
   const ids = new Map(extractOutline(text).map((h) => [h.line, h.id]));
   const body = blocksHtml(parseMarkdownBlocks(text), ids, pictures);
-  return `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title>\n<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,700;1,400;1,700&family=Kalam:wght@400;700&display=swap">\n<style>body{max-width:760px;margin:40px auto;padding:0 20px;font:${clampFontSize(baseSize, 17)}px/1.7 'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;font-style:italic;color:#1f2328}em,code,pre,.code-title,span[style*=font-family]{font-style:normal}span[style*=font-family] em,em span[style*=font-family]{font-style:italic}code,pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em}pre{background:#f6f8fa;padding:14px 16px;border-radius:8px;overflow:auto}:not(pre)>code{background:#eff1f3;padding:.1em .35em;border-radius:4px}blockquote{margin:1em 0;padding:.1em 1em;border-left:4px solid #d0d7de;color:#57606a}table{border-collapse:collapse}th,td{border:1px solid #d0d7de;padding:6px 12px}img{max-width:100%}figure.diagram{margin:1.2em 0;text-align:center}figure.diagram img{max-width:100%;height:auto}figcaption{font-size:.8em;color:#57606a}.diagram-missing{color:#57606a}h1,h2{border-bottom:1px solid #eaeef2;padding-bottom:.25em}.code-title{font:600 .8em ui-monospace,Menlo,Consolas,monospace;color:#57606a;margin:1em 0 -.6em;padding:6px 16px;background:#eef1f4;border-radius:8px 8px 0 0}.code-title+pre{border-top-left-radius:0;border-top-right-radius:0}</style></head><body>\n${body}\n</body></html>\n`;
+  return `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title>\n<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400..700;1,400..700&family=IBM+Plex+Mono:ital,wght@0,400;0,700;1,400;1,700&family=Kalam:wght@400;700&display=swap">\n<style>body{max-width:760px;margin:40px auto;padding:0 20px;font:${clampFontSize(baseSize, 17)}px/1.65 Inter,system-ui,-apple-system,'Segoe UI',sans-serif;color:#1f2328}span[style*='Plex Mono']{font-style:italic}span[style*='Plex Mono'] em,em span[style*='Plex Mono']{font-style:normal}code,pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em}pre{background:#f6f8fa;padding:14px 16px;border-radius:8px;overflow:auto}:not(pre)>code{background:#eff1f3;padding:.1em .35em;border-radius:4px}blockquote{margin:1em 0;padding:.1em 1em;border-left:4px solid #d0d7de;color:#57606a}table{border-collapse:collapse}th,td{border:1px solid #d0d7de;padding:6px 12px}img{max-width:100%}figure.diagram{margin:1.2em 0;text-align:center}figure.diagram img{max-width:100%;height:auto}figcaption{font-size:.8em;color:#57606a}.diagram-missing{color:#57606a}h1,h2{border-bottom:1px solid #eaeef2;padding-bottom:.25em}.code-title{font:600 .8em ui-monospace,Menlo,Consolas,monospace;color:#57606a;margin:1em 0 -.6em;padding:6px 16px;background:#eef1f4;border-radius:8px 8px 0 0}.code-title+pre{border-top-left-radius:0;border-top-right-radius:0}</style></head><body>\n${body}\n</body></html>\n`;
 }
 function downloadText(filename, text, mime) {
   const url = URL.createObjectURL(new Blob([text], { type: `${mime};charset=utf-8` }));
@@ -724,6 +728,8 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const [floatFont, setFloatFont] = useState(false);
   const [floatTurn, setFloatTurn] = useState(false);
   const narrowPage = useNarrowPage();
+  const [widePage, setWidePage] = useState(loadWidePage);
+  const toggleWidePage = () => { saveWidePage(!widePage); setWidePage(!widePage); };
   const [allSelected, setAllSelected] = useState(false);
   const [imageDialog, setImageDialog] = useState(null); // { replaceId, error }
   const [imageBusy, setImageBusy] = useState(false);
@@ -2033,7 +2039,6 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const labels = useMemo(() => listLabels(blocks), [blocks]);
   const outline = useMemo(() => outlineFromBlocks(deferredBlocks, plainOf), [deferredBlocks]);
   const guides = useMemo(() => outlineGuides(outline.map((h) => h.level)), [outline]);
-  const outlinePosition = Math.max(1, outline.findIndex((h) => h.id === outlineActive) + 1); // which heading is being read (1-based)
   // Outline scroll-spy: the last heading that has reached the top of the page area is the one being read.
   useEffect(() => {
     if (!showOutline || mode !== "edit") return undefined;
@@ -2177,15 +2182,11 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const keepSelection = (e) => e.preventDefault();
 
   return (
-    <div ref={mdtRootRef} spellCheck={!ownSpelling} inert={inertAttr(behind)} className={`mdt-root ${narrowPage ? "" : "has-dock "}${isDarkTheme ? "is-dark" : "is-light"}${showMinimap && mode === "edit" ? " has-minimap" : ""}${behind ? " is-behind" : ""}`} data-typing-font={typingFont || undefined} style={fontSize === MD_FONT_DEFAULT ? undefined : { "--mdt-fs": `${fontSize}px` }} data-testid="markdown-tab" aria-label="Markdown page">
+    <div ref={mdtRootRef} spellCheck={!ownSpelling} inert={inertAttr(behind)} className={`mdt-root ${narrowPage ? "" : "has-dock "}${widePage ? "is-wide " : ""}${isDarkTheme ? "is-dark" : "is-light"}${showMinimap && mode === "edit" ? " has-minimap" : ""}${behind ? " is-behind" : ""}`} data-typing-font={typingFont || undefined} style={fontSize === MD_FONT_DEFAULT ? undefined : { "--mdt-fs": `${fontSize}px` }} data-testid="markdown-tab" aria-label="Markdown page">
       {topBanner}
       <div className="mdt-body">
         {showOutline && (
-          <nav className="mdt-outline" aria-label="Document outline">
-            <div className="mdt-outline-head">
-              <span className="mdt-outline-title">Outline</span>
-              {outline.length > 0 && <span className="mdt-outline-count" aria-label={`Heading ${outlinePosition} of ${outline.length}`} title={`Heading ${outlinePosition} of ${outline.length}`}>{outlinePosition}/{outline.length}</span>}
-            </div>
+          <nav className="mdt-outline" aria-label="On this page">
             {outline.length === 0 ? (
               <div className="mdt-outline-empty">
                 <Icon size={22}>{ICONS.outline}</Icon>
@@ -2199,9 +2200,6 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
                   const active = item.id === outlineActive;
                   return (
                     <li key={item.id} className={`mdt-ol-row lv-${Math.min(g.depth, 3)}${active ? " is-active" : ""}`} style={{ "--d": g.depth }}>
-                      {g.elbow && <span className="mdt-ol-elbow" aria-hidden="true" />}
-                      {g.lines.map((ln) => <span key={`${ln.c}-${ln.kind}`} className={`mdt-ol-line ${ln.kind}`} style={{ "--c": ln.c }} aria-hidden="true" />)}
-                      <span className="mdt-ol-dot" aria-hidden="true" />
                       <button
                         type="button" className="mdt-outline-item"
                         aria-current={active ? "location" : undefined} title={item.text}
@@ -2317,7 +2315,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
             </button>
             {floatFont && (
               <div role="menu" aria-label="Fonts" className={`mdt-float-colors mdt-float-fonts ${fontMenuFit.below ? "is-below" : ""}`} style={{ maxHeight: fontMenuFit.maxHeight }}>
-                <button type="button" role="menuitem" onClick={() => applyColor({ ff: "default" })}><span style={{ fontFamily: "var(--mdt-page)" }}>IBM Plex Mono</span><small className="mdt-font-note">Default</small></button>
+                <button type="button" role="menuitem" onClick={() => applyColor({ ff: "default" })}><span style={{ fontFamily: "var(--mdt-page)" }}>Inter</span><small className="mdt-font-note">Default</small></button>
                 {MARKDOWN_FONTS.map((f) => (
                   <button key={f.id} type="button" role="menuitem" onClick={() => applyColor({ ff: f.id })}><span style={{ fontFamily: f.css }}>{f.label}</span>{typingFont === f.id && <i className="mdt-font-check" aria-hidden="true">✓</i>}</button>
                 ))}
@@ -2459,7 +2457,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
                       </button>
                       {fontMenu && (
                         <div className="mdt-menu mdt-font-menu" role="menu" aria-label="Fonts">
-                          <button type="button" role="menuitem" onMouseDown={keepSelection} onClick={() => applyColor({ ff: "default" })}><span style={{ fontFamily: "var(--mdt-page)" }}>IBM Plex Mono</span><small className="mdt-font-note">Default</small></button>
+                          <button type="button" role="menuitem" onMouseDown={keepSelection} onClick={() => applyColor({ ff: "default" })}><span style={{ fontFamily: "var(--mdt-page)" }}>Inter</span><small className="mdt-font-note">Default</small></button>
                           {MARKDOWN_FONTS.map((f) => (
                             <button key={f.id} type="button" role="menuitem" onMouseDown={keepSelection} onClick={() => applyColor({ ff: f.id })}>
                               <span style={{ fontFamily: f.css }}>{f.label}</span>{typingFont === f.id && <i className="mdt-font-check" aria-hidden="true">✓</i>}
@@ -2570,11 +2568,16 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
             onNotion: () => setNotionDialog((current) => current || { resume: null }),
           } : null}
           blockTypes={BLOCK_TYPES} insertItems={DOCK_INSERTS} listTools={LIST_TOOLS} activeLabel={activeLabel} isActiveList={(spec) => isSameList(activeBlock, spec)}
-          onConvert={convertActive} onInsert={insertItem} onUndo={undo} onRedo={redo}
-          fonts={MARKDOWN_FONTS} colors={MARKDOWN_COLORS} typingFont={typingFont} onStyle={applyColor} fontSize={fontSize} onFontSize={setFontSize}
-          outlineOpen={outlineOpen} onOutline={() => setOutlineOpen((v) => !v)} minimapOpen={minimapOpen} onMinimap={() => setMinimapOpen((v) => !v)}
+          onConvert={convertActive} onInsert={insertItem}
+          fonts={MARKDOWN_FONTS} colors={MARKDOWN_COLORS} typingFont={typingFont} onStyle={applyColor}
           findOpen={findOpen} onFind={() => (findOpen ? closeFind() : openFind(false))} onSource={toggleSource} onZen={onToggleZen}
           onCopy={() => copyText("Markdown", fullText())} downloadOpen={downloadMenu} onDownloadOpen={setDownloadMenu} onDownloadMarkdown={downloadMarkdown} onDownloadHtml={exportHtml} toast={toast}
+        />
+      )}
+      {!narrowPage && !isZen && (
+        <NotebookViewBar
+          source={mode === "source"} onUndo={undo} onRedo={redo} fontSize={fontSize} onFontSize={setFontSize} onZen={onToggleZen}
+          minimapOpen={minimapOpen} onMinimap={() => setMinimapOpen((v) => !v)} outlineOpen={outlineOpen} onOutline={() => setOutlineOpen((v) => !v)} wide={widePage} onWide={toggleWidePage}
         />
       )}
       {notionDialog && (

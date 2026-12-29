@@ -63,7 +63,7 @@ test("Zed Mono ships with the app in italics only, with its licence", () => {
   assert.match(read("src/main.jsx"), /zed-mono\/zed-mono\.css/);
 });
 
-test("IBM Plex Mono ships with the app for Notebook pages: italic letters for the page, upright ones for emphasis", () => {
+test("IBM Plex Mono ships with the app: italic letters for the words set in it, upright ones for emphasis", () => {
   const css = read("src/assets/fonts/ibm-plex-mono/ibm-plex-mono.css");
   const faces = [...css.matchAll(/font-family: "([^"]+)"; font-style: (\w+);[^}]*?url\("\.\/([^"]+)"\)/g)];
   assert.equal(faces.length, 40);
@@ -73,5 +73,7 @@ test("IBM Plex Mono ships with the app for Notebook pages: italic letters for th
   }
   assert.match(read("src/assets/fonts/ibm-plex-mono/LICENSE.txt"), /SIL Open Font License/);
   assert.match(read("src/main.jsx"), /ibm-plex-mono\/ibm-plex-mono\.css/);
-  assert.match(read("src/features/markdown/markdown-tab.css"), /--mdt-page: "IBM Plex Mono",/);
+  assert.match(read("src/features/markdown/markdown-tab.css"), /--mdt-page: "Inter Variable",/); // the page itself
+  assert.match(read("src/features/markdown/MarkdownTab.jsx"), /@fontsource-variable\/inter\/wght\.css/);
+  assert.match(read("src/features/markdown/markdownDocModel.js"), /id: "plex-mono", label: "IBM Plex Mono"/);
 });
