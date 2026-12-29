@@ -369,3 +369,26 @@ test("a card added with N never lands on the mind map, and is in view", async ({
   expect(covered).toBe(0);
   await shoot(page, "map-cards");
 });
+
+test.describe("a slow connection", () => {
+test.use({ serviceWorkers: "block" }); // or the board would come from the offline copy
+test("a board that appears late leaves an open menu alone, and otherwise takes the cursor", async ({ page }) => {
+  let slow = 0;
+  await page.route(/assets\/ThinkingBoard-.*\.js/, async (route) => { slow += 1; await new Promise((done) => setTimeout(done, 1200)); await route.continue(); });
+  await page.goto("/?editor=1");
+  await page.locator(".sketchizi-tool-sidebar").waitFor();
+  const plus = page.getByRole("button", { name: "Create new tab" }), menu = page.getByRole("menu", { name: "New canvas type" });
+  await plus.click();
+  await menu.getByRole("menuitem", { name: /^Brainstorming/ }).click();
+  await plus.click();
+  await expect(menu).toBeVisible();
+  const topic = page.locator(".tb-topic input");
+  await expect(topic).toBeVisible();
+  expect(slow).toBeGreaterThan(0);
+  await page.waitForTimeout(500);
+  await expect(menu).toBeVisible();
+  await expect(topic).not.toBeFocused();
+  await menu.getByRole("menuitem", { name: /^Brainstorming/ }).click();
+  await expect(topic).toBeFocused();
+});
+});

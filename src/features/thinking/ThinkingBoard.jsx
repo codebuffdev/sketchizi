@@ -221,7 +221,12 @@ const Cluster = memo(function Cluster({ cluster, count, actions }) {
 function EmptyStart({ active, drawerOpen, onTopic, onFramework, onMore, onBlank }) {
   const [topic, setTopic] = useState("");
   const inputRef = useRef(null);
-  useEffect(() => { if (active && window.matchMedia?.("(pointer: fine)").matches) inputRef.current?.focus({ preventScroll: true }); }, [active]);
+  useEffect(() => {
+    if (!active || !window.matchMedia?.("(pointer: fine)").matches) return;
+    // The board can appear a moment after its tab. Whoever has opened a menu or started typing by then keeps the cursor.
+    if (document.activeElement?.closest("[role='menu'], [role='dialog'], input, textarea, [contenteditable='true']")) return;
+    inputRef.current?.focus({ preventScroll: true });
+  }, [active]);
   return (
     <div className={`tb-empty${drawerOpen ? " is-beside-drawer" : ""}`}>
       <h2 id="tb-empty-title">What are we brainstorming?</h2>
