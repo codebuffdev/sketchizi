@@ -22,7 +22,7 @@ function BarIcon({ name }) {
   );
 }
 
-const MODE_LABELS = { canvas: "What it does", k8s: "Kubernetes", compose: "Docker Compose" };
+const MODE_LABELS = { canvas: "Capacity", k8s: "Kubernetes", compose: "Docker Compose" };
 
 /** What the traffic test found, one sentence at a time, with the button that solves it. */
 function TrafficAdvice({ diagnostic, canEdit, onFix }) {

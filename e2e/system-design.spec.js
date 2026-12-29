@@ -15,23 +15,25 @@ const card = (studio, name) => studio.locator(".sd-node", { hasText: name });
 test("a starter opens, breaks under more traffic, and one click repairs it", async ({ page }) => {
   const studio = await openSystemDesign(page);
   await studio.getByRole("button", { name: /^Order pipeline/ }).click();
-  await expect(card(studio, "API gateway")).toContainText("Routing · 2 copies");
+  await expect(card(studio, "API gateway")).toContainText("Handles 16k/s");
   await expect(studio.getByRole("heading")).toHaveCount(0);
 
   await studio.getByRole("button", { name: "Test traffic" }).click();
   await studio.getByLabel("Traffic", { exact: true }).press("ArrowRight");
   const advice = studio.locator(".sd-advice");
   await expect(advice).toContainText("API gateway is full: 25k/s arrive, 16k/s fit.");
-  await expect(card(studio, "API gateway")).toContainText("25k/s in, 16k/s fits");
+  await expect(card(studio, "API gateway")).toContainText("25k of 16k/s · full");
+  await expect(card(studio, "API gateway")).toContainText("2 copies × 8k/s"); // also while traffic runs
   await advice.getByRole("button", { name: "Add 3 copies" }).click();
-  await expect(card(studio, "API gateway")).toContainText("25k/s · ");
+  await expect(card(studio, "API gateway")).toContainText("5 copies × 8k/s");
+  await expect(card(studio, "API gateway")).toContainText("25k of 40k/s · ");
   await expect(advice).not.toContainText("API gateway");
 
   // One undo takes the repair back.
   await page.keyboard.press("Control+z");
-  await expect(card(studio, "API gateway")).toContainText("25k/s in, 16k/s fits");
+  await expect(card(studio, "API gateway")).toContainText("25k of 16k/s · full");
   await studio.getByRole("button", { name: "Stop" }).click();
-  await expect(card(studio, "API gateway")).toContainText("Routing · 2 copies");
+  await expect(card(studio, "API gateway")).toContainText("Handles 16k/s");
 });
 
 test("a blank board: a click adds a part, the next one is connected to it, and it survives a reload", async ({ page }) => {

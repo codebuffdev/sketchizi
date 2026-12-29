@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PORTS, choosePorts, getPortPoint, nearestPort, pointAlong, roundedPath, routeOrthogonal } from "./orthogonalRouter.js";
 import { nodeFacets, serviceNames } from "./yamlPreview.js";
 import { formatRps, packetCountForRps, nodeCapacity } from "./trafficSimulator.js";
-import { cardLine, edgeLabelPlace } from "./cardText.js";
+import { cardLine, cardSize, edgeLabelPlace } from "./cardText.js";
 import { PrimitiveIcon } from "./PrimitiveIcon.jsx";
 import { isConnectKeyBlockedTarget, isConnectKeyEvent, resolveConnectKeyAction } from "./connectKeyboard.js";
 import { registerPlainCKeyClaim } from "../canvas/codeBlock/codeBlockShortcut.js";
@@ -323,7 +323,8 @@ export default function SystemDesignNodeOverlay({ graph, simulation, mode, snaps
           const utilizationPercent = Number.isFinite(utilization) ? Math.max(0, Math.min(100, Math.round(utilization * 100))) : utilization === Infinity ? 100 : 0;
           const rpsLabel = simulate && telemetry ? formatRps(telemetry.incomingRps) : "—";
           const p95Label = simulate && telemetry && telemetry.p95Ms != null ? telemetry.p95Ms + "ms" : "—";
-          const line = cardLine({ node, mode, facets, telemetry, simulate });
+          const line = cardLine({ node, mode, facets, telemetry, simulate }), size = cardSize(node);
+          const detailed = density !== "compact" && simulate && Boolean(telemetry); // a big card has a table for what the line says
           const runtimeMeta = mode === "compose" ? (facets.badge || "external") + " · " + (facets.chips[0] || "runtime") : mode === "k8s" ? (facets.badge || "external") + " · " + facets.sub : (facets.badge || node.protocol || "TCP") + " · :" + (node.port || "—");
           const status = simulate && telemetry ? telemetry.status : node.health === "down" ? "down" : node.health === "degraded" ? "elevated" : "healthy";
           return (
@@ -345,11 +346,12 @@ export default function SystemDesignNodeOverlay({ graph, simulation, mode, snaps
                     {editingId === node.id
                       ? <LabelEditor initial={node.label} onDone={(value) => finishEdit(node, value)} />
                       : <strong className="sd-node-label">{node.label}</strong>}
-                    <span className={`sd-node-sub${line.tone ? ` is-${line.tone}` : ""}`}>{line.text}</span>
+                    {!(detailed && !line.tone) && <span className={`sd-node-sub${line.tone ? ` is-${line.tone}` : ""}`}>{line.text}</span>}
+                    {size && <span className="sd-node-size">{size}</span>}
                   </div>
                   {density !== "compact" && (simulate || status !== "healthy") && <span className={"sd-status s-" + status}>{STATUS_LABEL[status] || "Idle"}</span>}
                 </div>
-                {density !== "compact" && simulate && telemetry && (
+                {detailed && (
                   <div className="sd-node-telemetry">
                     <div><small>Requests</small><b>{rpsLabel}</b></div>
                     <div><small>Answer time</small><b>{p95Label}</b></div>

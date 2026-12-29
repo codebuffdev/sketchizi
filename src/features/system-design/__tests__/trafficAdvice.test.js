@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { deriveArchitectureDiagnostic } from "../architectureDiagnostics.js";
 import { BLUEPRINTS } from "../blueprints.js";
-import { cardLine, edgeLabelPlace } from "../cardText.js";
+import { cardLine, cardSize, edgeLabelPlace } from "../cardText.js";
 import { createNodeMeta } from "../primitives.js";
 import { simulateTraffic } from "../trafficSimulator.js";
 import { nodeFacets } from "../yamlPreview.js";
@@ -50,15 +50,22 @@ test("every finding has a plain sentence without symbols", () => {
   }
 });
 
-test("a card says what it is, and while traffic runs how much arrives", () => {
+test("a card says how much it handles, and while traffic runs how much of that arrives", () => {
   const line = (node, more = {}) => cardLine({ node, facets: nodeFacets(node, more.mode || "canvas", new Map()), ...more }).text;
   const gate = n("g", "api-gateway", { replicas: 2, capacityPerReplica: 8000 });
-  assert.equal(line(gate), "Routing · 2 copies");
-  assert.equal(line(n("w", "worker", { replicas: 12 })), "12 copies", "a long description gives way to the number");
+  assert.equal(line(gate), "Handles 16k/s");
   assert.equal(line(n("c", "client")), "Browser · iOS · Android");
-  assert.equal(line(gate, { simulate: true, telemetry: { incomingRps: 25000, p95Ms: 40, status: "overloaded" } }), "25k/s in, 16k/s fits");
-  assert.equal(line(gate, { simulate: true, telemetry: { incomingRps: 5000, p95Ms: 40, status: "healthy" } }), "5k/s · 40 ms");
+  assert.equal(line(gate, { simulate: true, telemetry: { incomingRps: 25000, p95Ms: 40, status: "overloaded" } }), "25k of 16k/s · full");
+  assert.equal(line(gate, { simulate: true, telemetry: { incomingRps: 5000, p95Ms: 40, status: "healthy" } }), "5k of 16k/s · 40 ms");
   assert.match(line(gate, { mode: "k8s" }), /Deployment · 2\/2 pods/);
+});
+
+test("a card always says how many copies there are and what one of them handles", () => {
+  assert.equal(cardSize(n("g", "api-gateway", { replicas: 2, capacityPerReplica: 8000 })), "2 copies × 8k/s");
+  assert.equal(cardSize(n("o", "observability", { replicas: 1, capacityPerReplica: 600 })), "1 copy × 600/s");
+  assert.equal(cardSize(n("r", "redis", { replicas: 3, capacityPerReplica: 40000, cacheHitRate: 0.8 })), "3 × 40k/s · 80% hit");
+  assert.equal(cardSize(n("d", "cdn", { replicas: 1, cacheHitRate: 0.85 })), "85% hit");
+  assert.equal(cardSize(n("c", "client")), "");
 });
 
 test("a line's name sits beside its longest stretch, and is left out where a card would cover it", () => {

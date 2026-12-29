@@ -19,7 +19,8 @@ test("exports non-empty, tightly bounded SVG with node labels, telemetry and ort
     assert.match(svg, /Orders API/);
     assert.match(svg, /Orders Database/);
     assert.match(svg, /450/);
-    assert.match(svg, /450\/s · 28 ms/);
+    assert.match(svg, /450 of [\d.]+k?\/s · 28 ms/);
+    assert.match(svg, /cop(y|ies) × /);
     assert.match(svg, /70%/);
     assert.match(svg, /<path[^>]+d="M/);
     assert.match(svg, /HTTPS/);

@@ -2,7 +2,7 @@ import { routeOrthogonal, roundedPath } from "./orthogonalRouter.js";
 import { formatRps, nodeCapacity } from "./trafficSimulator.js";
 import { nodeFacets, serviceNames } from "./yamlPreview.js";
 import { getPrimitive, isAnnotationKind } from "./primitives.js";
-import { cardLine, edgeLabelPlace } from "./cardText.js";
+import { cardLine, cardSize, edgeLabelPlace } from "./cardText.js";
 import { NODE_SIZE } from "./sceneModel.js";
 import { iconShapesToSvg } from "./primitiveIconShapes.js";
 
@@ -88,7 +88,7 @@ export function buildSystemDesignSvg({
     const name = place ? `<text x="${place.side === "right" ? place.x + 10 : place.x}" y="${place.side === "right" ? place.y + 4 : place.y - 8}" text-anchor="${place.side === "right" ? "start" : "middle"}" font-size="12" fill="${secondary}">${escapeXml(edge.protocol || "HTTPS")}</text>` : "";
     return `<g data-edge-id="${escapeXml(edge.id)}"><path d="${path}" fill="none" stroke="${line}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#sd-arrow)"${edge.lineStyle === "dashed" ? ' stroke-dasharray="7 5"' : ""}/>${name}</g>`;
   }).join("");
-  // The same card as on the canvas: icon tile, name, one line of facts, and how full it is while traffic is running.
+  // The same card as on the canvas: icon tile, name, two lines of facts, and how full it is while traffic is running.
   const nodeMarkup = infraNodes.map((node) => {
     const w = Math.max(1, number(node.width, NODE_SIZE.width)), h = Math.max(1, number(node.height, NODE_SIZE.height));
     const accent = ACCENTS[node.accent] || ACCENTS.blue;
@@ -103,7 +103,8 @@ export function buildSystemDesignSvg({
     const chars = Math.max(6, Math.floor((w - 74) / 7.9));
     const names2 = wrapText(node.label || node.kind || "Component", chars, 2);
     const facts = wrapText(line.text, Math.max(8, Math.floor((w - 74) / 6.5)), 1)[0] || "";
-    const firstLine = middle - 3 - (names2.length - 1) * 8;
+    const size = cardSize(node);
+    const firstLine = middle - (size ? 11 : 3) - (names2.length - 1) * 8;
     const title = names2.map((text, index) => `<tspan x="${textX}" dy="${index ? 17 : 0}">${escapeXml(text)}</tspan>`).join("");
     const glyph = node.customIcon?.src
       ? `<image href="${escapeXml(node.customIcon.src)}" x="${x + 20}" y="${middle - 13}" width="26" height="26" preserveAspectRatio="xMidYMid meet"/>`
@@ -111,10 +112,10 @@ export function buildSystemDesignSvg({
         ? `<path d="${escapeXml(node.customIcon.svgPath)}" transform="translate(${x + 21} ${middle - 12})" fill="${accent}"/>`
         : iconShapesToSvg(getPrimitive(node.kind)?.icon, { x: x + 22, y: middle - 11, size: 22, color: accent });
     const bar = running && node.kind !== "client"
-      ? `<rect x="${x + 13}" y="${y + h - 10}" width="${w - 26}" height="3" rx="1.5" fill="${border}"/><rect x="${x + 13}" y="${y + h - 10}" width="${(w - 26) * used}" height="3" rx="1.5" fill="${statusColor}"/>`
+      ? `<rect x="${x + 13}" y="${y + h - 7}" width="${w - 26}" height="3" rx="1.5" fill="${border}"/><rect x="${x + 13}" y="${y + h - 7}" width="${(w - 26) * used}" height="3" rx="1.5" fill="${statusColor}"/>`
       : "";
     const percent = running && telemetry.utilization != null ? ` · ${Number.isFinite(telemetry.utilization) ? Math.round(telemetry.utilization * 100) : "∞"}% in use` : "";
-    return `<g data-node-id="${escapeXml(node.id)}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="${card}" stroke="${status === "overloaded" || status === "down" ? statusColor : border}" stroke-width="1.2"/><rect x="${x + 13}" y="${middle - 20}" width="40" height="40" rx="11" fill="${accent}" fill-opacity=".15"/>${glyph}<text x="${textX}" y="${firstLine}" font-size="15" font-weight="600" fill="${primary}">${title}</text><text x="${textX}" y="${firstLine + (names2.length - 1) * 17 + 18}" font-size="13" fill="${lineColor}">${escapeXml(facts)}</text>${bar}<title>${escapeXml(node.label || node.kind || "Component")} · fits ${escapeXml(formatRps(nodeCapacity(node)))}/s${percent}</title></g>`;
+    return `<g data-node-id="${escapeXml(node.id)}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="${card}" stroke="${status === "overloaded" || status === "down" ? statusColor : border}" stroke-width="1.2"/><rect x="${x + 13}" y="${middle - 20}" width="40" height="40" rx="11" fill="${accent}" fill-opacity=".15"/>${glyph}<text x="${textX}" y="${firstLine}" font-size="15" font-weight="600" fill="${primary}">${title}</text><text x="${textX}" y="${firstLine + (names2.length - 1) * 17 + 18}" font-size="13" fill="${lineColor}">${escapeXml(facts)}</text>${size ? `<text x="${textX}" y="${firstLine + (names2.length - 1) * 17 + 35}" font-size="12" fill="${secondary}">${escapeXml(size)}</text>` : ""}${bar}<title>${escapeXml(node.label || node.kind || "Component")} · fits ${escapeXml(formatRps(nodeCapacity(node)))}/s${percent}</title></g>`;
   }).join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${bounds.width}" height="${bounds.height}" viewBox="${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}" role="img" aria-label="System Design architecture diagram"><defs><marker id="sd-arrow" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0 0 L0 6 L8 3 z" fill="${darkMode ? "#7f8b9b" : "#7b8694"}"/></marker></defs>${surface !== "none" ? `<rect x="${bounds.x}" y="${bounds.y}" width="${bounds.width}" height="${bounds.height}" fill="${surface}"/>` : ""}${sectionMarkup}${edgeMarkup}${nodeMarkup}${noteMarkup}</svg>`;
 }

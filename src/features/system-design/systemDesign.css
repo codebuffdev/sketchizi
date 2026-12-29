@@ -133,13 +133,14 @@
 .sd-node.s-elevated, .sd-node.s-lagging { border-color: color-mix(in srgb, var(--sd-amber) 70%, var(--sd-border)); }
 .sd-node.s-overloaded, .sd-node.s-down { border-color: var(--sd-red); }
 .sd-node.s-down { opacity: .72; }
-.sd-node-content { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 10px; box-sizing: border-box; width: 100%; height: 100%; padding: 0 13px; overflow: hidden; }
+.sd-node-content { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 10px; box-sizing: border-box; width: 100%; height: 100%; padding: 0 13px; border-radius: 13px; overflow: hidden; }
 .sd-node-head { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .sd-node-title-wrap { display: grid; flex: 1 1 auto; gap: 2px; min-width: 0; }
 .sd-node-label { display: -webkit-box; overflow: hidden; font-size: 15px; font-weight: 600; line-height: 1.2; letter-spacing: -.01em; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .sd-node-sub { overflow: hidden; font-size: 13px; line-height: 1.3; color: var(--sd-text-2); white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .sd-node-sub.is-hot { color: var(--sd-red); } .sd-node-sub.is-warm { color: var(--sd-amber); }
-.sd-util { position: absolute; left: 13px; right: 13px; bottom: 7px; height: 3px; border-radius: 2px; background: var(--sd-border); overflow: hidden; }
+.sd-node-size { overflow: hidden; font-size: 12px; line-height: 1.3; color: var(--sd-text-2); white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.sd-util { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--sd-border); overflow: hidden; }
 .sd-util i { display: block; height: 100%; border-radius: inherit; background: var(--sd-emerald); transition: width .25s ease-out; }
 .sd-util.s-elevated i, .sd-util.s-lagging i { background: var(--sd-amber); } .sd-util.s-overloaded i, .sd-util.s-down i { background: var(--sd-red); }
 .sd-status { flex: none; padding: 3px 8px; border-radius: 7px; font-size: 12px; font-weight: 500; white-space: nowrap; color: var(--sd-emerald); background: color-mix(in srgb, currentColor 14%, transparent); }

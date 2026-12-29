@@ -1,33 +1,39 @@
-// The one line under a card's name. Pure.
+// The two lines under a card's name. Pure.
 
+import { getPrimitive } from "./primitives.js";
 import { formatRps, nodeCapacity } from "./trafficSimulator.js";
 
 /** Kinds that stand for something outside the design, where a number of copies means nothing. */
 const NO_COPIES = new Set(["client", "dns", "cdn", "external-api"]);
 
-const MAX_LINE = 25; // characters that fit on a card of the normal size
-
 /**
- * Traffic running: how much arrives, how much fits when it is too much, else how long an answer takes.
- * Otherwise what the part is and how many copies run, or the Kubernetes / Compose facts in those views.
+ * What the part does with traffic. Running: how much arrives, out of how much it can handle, and how long an answer takes.
+ * Otherwise how much it handles, or the Kubernetes / Compose facts in those views.
  */
 export function cardLine({ node, mode = "canvas", facets, telemetry = null, simulate = false }) {
   if (node.health === "down") return { text: "Down", tone: "hot" };
+  const fits = formatRps(nodeCapacity(node));
   if (simulate && telemetry) {
     if (!(telemetry.incomingRps > 0)) return { text: "No traffic", tone: "" };
-    const arrives = `${formatRps(telemetry.incomingRps)}/s`;
-    if (telemetry.status === "overloaded") return { text: `${arrives} in, ${formatRps(nodeCapacity(node))}/s fits`, tone: "hot" };
-    if (telemetry.lag) return { text: `${arrives}, piling up`, tone: "warm" };
-    if (node.kind === "client" || telemetry.p95Ms == null) return { text: arrives, tone: "" };
-    return { text: `${arrives} · ${telemetry.p95Ms} ms`, tone: "" };
+    const arrives = formatRps(telemetry.incomingRps);
+    if (node.kind === "client") return { text: `Sends ${arrives}/s`, tone: "" };
+    if (telemetry.status === "overloaded") return { text: `${arrives} of ${fits}/s · full`, tone: "hot" };
+    if (telemetry.lag) return { text: `${arrives}/s, piling up`, tone: "warm" };
+    return { text: `${arrives} of ${fits}/s${telemetry.p95Ms == null ? "" : ` · ${telemetry.p95Ms} ms`}`, tone: "" };
   }
   if (mode !== "canvas") return { text: [facets.sub, facets.badge === "external" ? "" : facets.badge].filter(Boolean).join(" · "), tone: "" };
-  const what = String(facets.sub || "");
-  const copies = Number(node.replicas) || 0;
-  const slow = node.health === "degraded" ? "Slow · " : "";
-  if (NO_COPIES.has(node.kind) || copies === 1) return { text: slow + what, tone: slow ? "warm" : "" };
-  const short = `${slow}${what.split(" · ")[0]} · ${copies} copies`;
-  return { text: short.length > MAX_LINE ? `${slow}${copies} copies` : short, tone: slow ? "warm" : "" };
+  if (node.kind === "client") return { text: String(facets.sub || ""), tone: "" };
+  return node.health === "degraded" ? { text: `Slow · handles ${fits}/s`, tone: "warm" } : { text: `Handles ${fits}/s`, tone: "" };
+}
+
+/** What it is made of: how many copies, how much one of them handles and what a cache answers by itself. Always the same words. */
+export function cardSize(node) {
+  if (node.kind === "client") return "";
+  const copies = Math.max(0, Number(node.replicas) || 0), cached = node.kind === "cdn" || node.kind === "redis" || getPrimitive(node.kind)?.cache;
+  const hit = cached ? `${Math.round((Number(node.cacheHitRate) || 0) * 100)}% hit` : "";
+  if (NO_COPIES.has(node.kind) && copies <= 1) return hit;
+  const each = `${formatRps(node.capacityPerReplica)}/s`;
+  return hit ? `${copies} × ${each} · ${hit}` : `${copies} ${copies === 1 ? "copy" : "copies"} × ${each}`;
 }
 
 /**
