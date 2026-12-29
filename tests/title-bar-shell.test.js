@@ -83,8 +83,8 @@ test("one bar: the side rail is only for phones, and what it held is in the bar,
   const header = read("src/components/app/DesktopAppHeader.jsx");
   const rail = header.slice(header.indexOf("{!oneBar && <>"), header.indexOf("</header>"));
   for (const piece of ["desktop-app-rail-toggle", "libraryToggle", "DeveloperModeRailButton", "moreToolsToggle"]) assert.ok(rail.includes(piece), piece);
-  for (const piece of ["<ShareMenu", "ob-save", 'command.id === id', "To-do list", "Developer mode", "Keyboard shortcuts", "Guides"]) assert.ok(`${header}${read("src/components/app/ViewBar.jsx")}`.includes(piece), piece);
-  for (const piece of ["Collab", "Save to Notion", "Export picture"]) assert.ok(read("src/components/app/ShareMenu.jsx").includes(piece), piece);
+  for (const piece of ["<ShareMenu", "ob-save", 'command.id === id', "Todo", "Developer Mode", "Keyboard shortcuts", "Guides"]) assert.ok(`${header}${read("src/components/app/ViewBar.jsx")}${read("src/components/app/AppMenu.jsx")}${read("src/components/app/CanvasTabs.jsx")}`.includes(piece), piece);
+  for (const piece of ["Collab", "Save to Notion", "Export studio"]) assert.ok(read("src/components/app/ShareMenu.jsx").includes(piece), piece);
 });
 
 test("Esc closes the open utility rail from inside it", () => {
@@ -97,7 +97,7 @@ test("a browser tab, a plain app window and full screen get the same bar from 76
   const css = read("src/styles/window-controls-overlay.css");
   assert.match(css, /@media \(display-mode: window-controls-overlay\), \(min-width: 768px\) \{/);
   // fallbacks must not clobber the real env() values when the overlay is on
-  assert.match(css, /@media \(not \(display-mode: window-controls-overlay\)\) and \(min-width: 768px\) \{\s*:root \{[^}]*--wco-h: 52px/);
+  assert.match(css, /@media \(not \(display-mode: window-controls-overlay\)\) and \(min-width: 768px\) \{\s*:root \{[^}]*--wco-h: 56px/);
 });
 
 test("the signed-out \"Sign in\" control is drawn as a visible 28px button, not squeezed to nothing", () => {

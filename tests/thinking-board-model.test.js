@@ -298,7 +298,7 @@ test("thinking board top bar keeps only the tools; status cluster lives at the b
   assert.doesNotMatch(header, /tb-open-chip|tb-sync|Brain dump/);
   assert.match(jsx, /<div className="tb-status"[^>]*>[\s\S]*tb-open-chip/);
   // The Brain dump toggle lives in the bottom tool dock, after the status cluster.
-  assert.match(jsx, /<div className="tb-dock"[\s\S]*name="Brain dump"/);
+  assert.match(jsx, /<div ref=\{dockRef\} className=\{`tb-dock[\s\S]*name="Brain dump"/);
   const css = read("src/features/thinking/thinking.css");
   assert.match(css, /\.tb-status \{[^}]*bottom: 16px; right: var\(--tb-right\)/);
   assert.match(css, /\.tb-drawer \{[^}]*top: calc\(var\(--tb-top\) \+ 48px\)[^}]*max-height: calc\(100% - var\(--tb-top\) - 48px - 72px\)/);

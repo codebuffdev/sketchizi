@@ -68,6 +68,7 @@ export default function SketchiziCanvas({
   onTodoItemsChange,
   onOpenTodoTab,
   onOpenIcons = null,
+  onOpenLayers = null,
   iconsOpen = false,
   viewModeEnabled = false,
   apiRef,
@@ -1201,6 +1202,7 @@ export default function SketchiziCanvas({
         onOpenTodoTab={onOpenTodoTab}
         onActiveToolChange={setDockToolId}
         onOpenIcons={onOpenIcons}
+        onOpenLayers={onOpenLayers}
         iconsOpen={iconsOpen}
       />}
       <Excalidraw

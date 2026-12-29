@@ -28,10 +28,10 @@
     --wco-overlay-w: calc(100vw - var(--wco-x) - var(--wco-w));
     --wco-btn: 32px;
     --wco-inset: calc((var(--wco-h) - var(--wco-btn)) / 2);
-    --wco-bar-bg: #f6f7f9;
+    --wco-bar-bg: #ffffff;
     --wco-chip-bg: rgba(15, 23, 42, 0.03);
     --wco-chip-line: rgba(15, 23, 42, 0.12);
-    --wco-bar-line: #d9dde3;
+    --wco-bar-line: #d5dbe4;
     --wco-fill: rgba(15, 23, 42, 0.06);
     --wco-hover: rgba(15, 23, 42, 0.07);
     --wco-press: rgba(15, 23, 42, 0.12);
@@ -48,7 +48,7 @@
   }
   :root:has(.app.theme-dark) {
     --wco-bar-bg: #171a20;
-    --wco-bar-line: #2b313c;
+    --wco-bar-line: #343b47;
     --wco-chip-bg: rgba(255, 255, 255, 0.03);
     --wco-chip-line: rgba(255, 255, 255, 0.10);
     --wco-fill: #212530;
@@ -474,7 +474,7 @@
    top of the page with nothing reserved for browser buttons. Not applied when the overlay is on, because that mode
    also answers to `standalone` and would otherwise overwrite the real values the browser reports. */
 @media (not (display-mode: window-controls-overlay)) and (min-width: 768px) {
-  :root { --wco-x: 0px; --wco-y: 0px; --wco-w: 100vw; --wco-h: 52px; --wco-btn: 36px; --wco-overlay-w: 0px; }
+  :root { --wco-x: 0px; --wco-y: 0px; --wco-w: 100vw; --wco-h: 56px; --wco-btn: 40px; --wco-overlay-w: 0px; }
 }
 
 /* The account dropdown lives inside .auth-control-root. Its buttons (Diagnostics, Usage & Quotas, Sign out, GitHub)

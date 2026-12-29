@@ -56,7 +56,7 @@ test("the Dashboard can create every kind of file a tab can be", async () => {
   const kinds = [...(await read("../src/components/app/CanvasTabs.jsx")).matchAll(/\{ mode: "[a-z-]+", type: "([a-z-]+)", title:/g)].map((match) => match[1]);
   const source = await read("../src/features/workspace/newFileDocument.js");
   const { FILE_KIND_LABELS, NEW_FILE_LABELS } = await import("../src/features/workspace/filePreview.js");
-  assert.deepEqual(kinds, Object.keys(NEW_FILE_LABELS));
+  assert.deepEqual(kinds.filter((kind) => kind !== "todo").sort(), Object.keys(NEW_FILE_LABELS).sort(), "the task list is a tab, not a file");
   assert.equal(FILE_KIND_LABELS.frames, "Storyboard", "the old ones keep their name");
   assert.match(source, /"canvas", SYSTEM_DESIGN_TAB_MODE, NETWORK_TAB_MODE, THINKING_TAB_MODE, MARKDOWN_TAB_MODE/);
 });

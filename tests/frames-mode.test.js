@@ -129,7 +129,7 @@ test("New Canvas menu has no Storyboards: any canvas has slides", () => {
   const tabs = read("src/components/app/CanvasTabs.jsx");
   const options = tabs.slice(tabs.indexOf("const NEW_CANVAS_OPTIONS"), tabs.indexOf("];", tabs.indexOf("const NEW_CANVAS_OPTIONS")));
   const modes = [...options.matchAll(/mode: "([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(modes, ["infinity", "system-design", "network", "thinking", "markdown"]);
+  assert.deepEqual(modes, ["infinity", "thinking", "system-design", "network", "todo", "markdown"]);
 });
 
 test("tab pill icon and mode resolution know about frames", () => {

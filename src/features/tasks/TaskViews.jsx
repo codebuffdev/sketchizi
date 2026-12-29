@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronRight } from "./icons.jsx";
+import { ArrowRight, ChevronDown, ChevronRight } from "./icons.jsx";
 import { BlockedPill, CanvasPill, CheckCircle, DueLabel, PriorityBadge } from "./TaskParts.jsx";
 import TaskTimerRingButton from "./TaskTimerRingButton.jsx";
 import {
@@ -96,6 +96,7 @@ export function BoardView({ tasks, blockerMap, focusId, onFocus, onOpen, onOpenC
     <div className="tm-board">
       {STATUSES.map((status) => {
         const column = tasks.filter((t) => t.status === status);
+        const next = STATUSES[STATUSES.indexOf(status) + 1];
         return (
           <section key={status} className={`tm-column${overColumn === status ? " is-over" : ""}`} aria-label={STATUS_LABELS[status]}
             onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (overColumn !== status) setOverColumn(status); }}
@@ -111,15 +112,19 @@ export function BoardView({ tasks, blockerMap, focusId, onFocus, onOpen, onOpenC
                     onDragStart={(e) => { e.dataTransfer.setData("text/plain", task.id); e.dataTransfer.effectAllowed = "move"; setDragId(task.id); }}
                     onDragEnd={() => { setDragId(null); setOverColumn(null); }}
                     onClick={() => { onFocus(task.id); onOpen(task.id); }}>
-                    <div className="tm-card-title">{task.title}</div>
-                    <div className="tm-card-meta">
-                      <PriorityBadge priority={task.priority} />
-                      {task.tag && <span className="tm-tag">#{task.tag}</span>}
-                      {blockers.length > 0 && <BlockedPill blockers={blockers} />}
-                      <DueLabel dueDate={task.dueDate} />
+                    <CheckCircle done={task.status === "DONE"} locked={blockers.length > 0} lockedHint={formatBlockerNames(blockers)} label={`Complete ${task.title}`} onToggle={() => taskActions.toggleDone(task.id)} />
+                    <div className="tm-card-body">
+                      <div className="tm-card-title">{task.title}</div>
+                      <div className="tm-card-meta">
+                        <PriorityBadge priority={task.priority} />
+                        <DueLabel dueDate={task.dueDate} />
+                        {task.tag && <span className="tm-tag">#{task.tag}</span>}
+                        {blockers.length > 0 && <BlockedPill blockers={blockers} />}
+                      </div>
+                      <CanvasPill link={task.linkedCanvas} onOpen={onOpenCanvas} />
                     </div>
-                    <CanvasPill link={task.linkedCanvas} onOpen={onOpenCanvas} />
-                    <div className="tm-card-foot"><TaskTimerRingButton task={task} /></div>
+                    <TaskTimerRingButton task={task} />
+                    {next && <button type="button" className="tm-card-next" aria-label={`Move ${task.title} to ${STATUS_LABELS[next]}`} title={`Move to ${STATUS_LABELS[next]}`} onClick={(e) => { e.stopPropagation(); taskActions.setStatus(task.id, next); }}><ArrowRight size={17} /></button>}
                   </article>
                 );
               })}

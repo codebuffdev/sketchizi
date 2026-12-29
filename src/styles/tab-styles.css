@@ -67,7 +67,7 @@ html:root body .app.tabs-button.canvas-first-header .desktop-app-canvas-tabs-top
 .tabs-side-list { display: none; }
 .app:is(.tabs-side-open, .tabs-side-over) .tabs-side-list {
   --sl-bg: #ffffff; --sl-line: #dfe2ea; --sl-ink: #202438; --sl-text: #4c5266; --sl-muted: #6b7186; --sl-hover: #f2f3f7; --sl-on: #e7f3ff; --sl-focus: #0866ff; --gt-error: #dc4a4a; --gt-muted: var(--sl-muted);
-  position: fixed; z-index: 10061; top: 0; bottom: 0; left: env(safe-area-inset-left, 0px); display: flex; flex-direction: column; box-sizing: border-box; width: 212px; padding: 10px 6px 6px;
+  position: fixed; z-index: 10061; top: 0; bottom: 0; left: env(safe-area-inset-left, 0px); display: flex; flex-direction: column; box-sizing: border-box; width: 220px; padding: 10px 6px 6px;
   border-right: 1px solid var(--sl-line); background: var(--sl-bg); color: var(--sl-text); font: 500 13px/18px Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 .app.theme-dark:is(.tabs-side-open, .tabs-side-over) .tabs-side-list { --sl-bg: #15161c; --sl-line: #2a2d38; --sl-ink: #ecedf2; --sl-text: #b4b8c4; --sl-muted: #8b90a0; --sl-hover: #1f2129; --sl-on: #263951; --sl-focus: #2d88ff; --gt-error: #f07171; }
@@ -94,27 +94,24 @@ html:root body .app.tabs-button.canvas-first-header .desktop-app-canvas-tabs-top
 .app[data-frames-presenting="true"] .tabs-side-list { display: none !important; }
 
 /* Beside the page: everything that starts at the left edge starts after the list. */
-.app.tabs-side-open { --safe-left: calc(env(safe-area-inset-left, 0px) + 212px); }
+.app.tabs-side-open { --safe-left: calc(env(safe-area-inset-left, 0px) + 220px); }
 .app.tabs-side-open .mdt-root { --safe-left: 0px; } /* it is inside the workspace, which is already beside the list */
-.app.tabs-side-open .desktop-workspace.desktop-workspace { margin-left: 212px; width: auto; max-width: calc(100vw - 212px); }
-.app.tabs-side-open.ai-ask-open .desktop-workspace.desktop-workspace { flex: 0 0 auto; width: calc(var(--ai-ask-workspace-width) - 212px); }
+.app.tabs-side-open .desktop-workspace.desktop-workspace { margin-left: 220px; width: auto; max-width: calc(100vw - 220px); }
+.app.tabs-side-open.ai-ask-open .desktop-workspace.desktop-workspace { flex: 0 0 auto; width: calc(var(--ai-ask-workspace-width) - 220px); }
 /* Brainstorming: the zoom control sits above the dock when the two do not fit in one row. */
 @media (min-width: 900px) and (max-width: 1359.98px) { .app.tabs-side-open .tb-zoom { bottom: 74px; } }
 
 /* ---------- the installed app's title bar ---------- */
 @media (min-width: 768px) {
   /* bar: the tabs start on the left, where the button with the list is in the other styles */
-  html:root body .app.tabs-bar.canvas-first-header .titlebar-nav { display: none; }
-  html:root body .app.tabs-bar.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar {
+  html:root body .app:is(.tabs-bar, .tabs-button, .tabs-side).canvas-first-header .titlebar-nav { display: none; }
+  html:root body .app:is(.tabs-bar, .tabs-button, .tabs-side).canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar {
     left: calc(var(--wco-x) + var(--wco-left-w)) !important; max-width: max(140px, calc(var(--wco-right-start) - var(--wco-x) - var(--wco-left-w) - 12px)) !important;
   }
-  html:root body .app.tabs-bar.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.canvas-tab-item.canvas-tab-item { display: inline-flex !important; }
-  html:root body .app.tabs-bar.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-overflow, .canvas-tabs-closed) { display: inline-flex !important; }
-  html:root body .app.tabs-bar.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-collapse.canvas-tabs-collapse { display: inline-flex !important; }
-  html:root body .app.tabs-bar.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-add.canvas-tabs-add { border-color: transparent !important; background: transparent !important; box-shadow: none !important; }
-  /* button and side list: the button on the left does it */
-  html:root body .app.tabs-side.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-side-toggle { display: none; }
-  html:root body .app.tabs-button.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-overflow { display: none !important; }
+  html:root body .app:is(.tabs-bar, .tabs-button, .tabs-side).canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.canvas-tab-item.canvas-tab-item { display: inline-flex !important; }
+  html:root body .app:is(.tabs-bar, .tabs-button, .tabs-side).canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-overflow, .canvas-tabs-closed) { display: inline-flex !important; }
+  html:root body .app:is(.tabs-bar, .tabs-button, .tabs-side).canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-collapse.canvas-tabs-collapse { display: inline-flex !important; }
+  html:root body .app:is(.tabs-bar, .tabs-button, .tabs-side).canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-add.canvas-tabs-add { border-color: transparent !important; background: transparent !important; box-shadow: none !important; }
   .app:is(.tabs-side-open, .tabs-side-over) .tabs-side-list { top: calc(var(--wco-y) + var(--wco-h)); }
 }
 

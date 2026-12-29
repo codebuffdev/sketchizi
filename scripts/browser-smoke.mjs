@@ -102,6 +102,7 @@ try {
   await blank.page.locator('[data-testid="system-design-studio"]').waitFor({ state: "visible" });
   // The floating primitive dock was removed: create nodes through the shared Icon Library (More, in the parts bar).
   await blank.page.getByRole("button", { name: "More parts" }).click();
+  await blank.page.locator(".sd-parts-menu").getByRole("menuitem", { name: /^All parts/ }).click();
   const systemLibrary = blank.page.getByRole("dialog", { name: "Icon Library" });
   await systemLibrary.waitFor({ state: "visible" });
   await systemLibrary.getByRole("heading", { name: "Compute", exact: true }).waitFor(); // opens at the System Design parts
@@ -286,7 +287,7 @@ try {
   // Normalize the UI state so the OFF assertion tests the toggle, not a saved default.
   await ensureHeaderVisible(gridSession.page);
   await gridSession.page.getByRole("button", { name: "View options" }).click();
-  await gridSession.page.getByRole("dialog", { name: "Canvas style" }).getByRole("button", { name: /^Blank/ }).click();
+  await gridSession.page.getByRole("dialog", { name: "View" }).getByRole("button", { name: /^Blank/ }).click();
   await gridSession.page.getByRole("button", { name: "View options" }).click();
   const canvasLocator = gridSession.page.locator(".desktop-canvas-region .desktop-canvas-view .canvas");
   const sceneBounds = await canvasLocator.boundingBox();
@@ -332,14 +333,14 @@ try {
   // Grid visibility is controlled from the header, not the View menu.
   await ensureHeaderVisible(gridSession.page);
   await gridSession.page.getByRole("button", { name: "View options" }).click();
-  await gridSession.page.getByRole("dialog", { name: "Canvas style" }).getByRole("button", { name: /^Grid/ }).click();
+  await gridSession.page.getByRole("dialog", { name: "View" }).getByRole("button", { name: /^Grid/ }).click();
   await gridSession.page.getByRole("button", { name: "View options" }).click();
   await gridSession.page.waitForFunction(() =>
     document.querySelector(".desktop-canvas-region .sketchizi-grid-spotlight")?.classList.contains("is-grid-enabled"),
   );
   // Legacy content-bound assertions require Focus (Local), not the new default.
   await gridSession.page.getByRole("button", { name: "View options" }).click();
-  const gridSettings = gridSession.page.getByRole("dialog", { name: "Canvas style" });
+  const gridSettings = gridSession.page.getByRole("dialog", { name: "View" });
   await gridSettings.getByRole("button", { name: /Local Focus/ }).click();
   await gridSession.page.getByRole("button", { name: "View options" }).click();
   await gridSession.page.waitForFunction(() =>
@@ -452,11 +453,11 @@ try {
   console.log("PASS: native Excalidraw clipboard notification clears the drawing toolbar.");
 
   // Advanced work remains accessible without crowding the main drawing UI.
-  await blank.page.getByRole("button", { name: "Canvas options" }).click();
-  await blank.page.getByRole("button", { name: /Export studio/ }).click();
+  await blank.page.getByRole("button", { name: "Share", exact: true }).filter({ visible: true }).click();
+  await blank.page.getByRole("button", { name: "Export studio" }).click();
   await blank.page.getByRole("dialog", { name: /^Export / }).waitFor({ timeout: 10000 });
   await blank.page.getByRole("button", { name: "Close export studio" }).click();
-  console.log("PASS: Export Studio remains reachable from the save menu.");
+  console.log("PASS: Export Studio remains reachable from Share.");
 
 
 
@@ -540,8 +541,8 @@ try {
   const firstCloudTab = cloudTabs.page.getByRole("tab", { name: diagrams[0].name });
   const secondCloudTab = cloudTabs.page.getByRole("tab", { name: diagrams[1].name });
   await firstCloudTab.waitFor();
-  await cloudTabs.page.getByRole("button", { name: "Create new tab" }).click();
-  await cloudTabs.page.getByRole("menuitem", { name: /Saved Files/ }).click();
+  await cloudTabs.page.locator(".desktop-app-workspace-trigger").first().click();
+  await cloudTabs.page.getByRole("button", { name: "Open Dashboard" }).click();
   // The whole card opens the chapter; its small buttons rename, download, copy and delete.
   await cloudTabs.page.locator(`[data-chapter-id="${diagrams[1].id}"] .pgw-thumb`).click();
   await secondCloudTab.waitFor();

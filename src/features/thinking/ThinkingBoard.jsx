@@ -14,6 +14,10 @@ import MindMapLayer, { MM_KEYS } from "./mindmap/MindMapLayer.tsx";
 import CardBodyEditor from "./CardBodyEditor.jsx";
 import { withoutEmptyItems } from "./cardBody.js";
 import TopActionBar, { DockButton } from "./TopActionBar.jsx";
+import BoardDock, { partsRoom, useRaisedDock } from "../../components/app/BoardDock.jsx";
+import { FrameViewBar } from "../../components/app/ViewBar.jsx";
+import ViewPanel from "../../components/app/ViewPanel.jsx";
+import { useOneBar } from "../hud/useOneBar.js";
 import FrameworkGalleryModal from "./FrameworkGalleryModal.jsx";
 import { EXPORT_EVENT } from "../navigation/exportStudioShortcut.js";
 import ExportPreviewModal from "./ExportPreviewModal.jsx";
@@ -218,7 +222,16 @@ const Cluster = memo(function Cluster({ cluster, count, actions }) {
 // ---------------------------------------------------------------------------------------------------------------------
 // Empty board
 
-function EmptyStart({ active, drawerOpen, onTopic, onFramework, onMore, onBlank }) {
+/** Small pictures of what a start card gives. */
+const START_ART = {
+  "how-might-we": <><rect x="6" y="20" width="24" height="16" rx="3" /><rect x="50" y="6" width="24" height="12" rx="3" /><rect x="50" y="22" width="24" height="12" rx="3" /><rect x="50" y="38" width="24" height="12" rx="3" /><path d="M30 28C42 28 38 12 50 12M30 28h20M30 28c12 0 8 16 20 16" /></>,
+  "pros-cons-unknowns": <><rect x="6" y="8" width="20" height="40" rx="3" /><rect x="30" y="8" width="20" height="40" rx="3" /><rect x="54" y="8" width="20" height="40" rx="3" /><path d="M10 16h12M34 16h12M58 16h12" /></>,
+  "five-whys": <><path d="M6 10h20M18 19h20M30 28h20M42 37h20M54 46h20" /><path d="M12 10v9h6M24 19v9h6M36 28v9h6M48 37v9h6" opacity=".5" /></>,
+  more: <><rect x="8" y="8" width="28" height="18" rx="3" /><rect x="44" y="8" width="28" height="18" rx="3" /><rect x="8" y="32" width="28" height="18" rx="3" /><rect x="44" y="32" width="28" height="18" rx="3" /></>,
+  blank: <path d="M40 18v20M30 28h20" />,
+};
+
+function EmptyStart({ cards, active, drawerOpen, onTopic, onFramework, onMore, onBlank }) {
   const [topic, setTopic] = useState("");
   const inputRef = useRef(null);
   useEffect(() => {
@@ -228,20 +241,37 @@ function EmptyStart({ active, drawerOpen, onTopic, onFramework, onMore, onBlank 
     inputRef.current?.focus({ preventScroll: true });
   }, [active]);
   return (
-    <div className={`tb-empty${drawerOpen ? " is-beside-drawer" : ""}`}>
+    <div className={`tb-empty${cards ? " ob-start" : drawerOpen ? " is-beside-drawer" : ""}`}>
       <h2 id="tb-empty-title">What are we brainstorming?</h2>
       <form className="tb-topic" onSubmit={(event) => { event.preventDefault(); onTopic(topic, event.currentTarget); }} onPointerDown={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
         <input ref={inputRef} value={topic} maxLength={200} placeholder="Type a topic" aria-labelledby="tb-empty-title" autoComplete="off"
           onChange={(event) => setTopic(event.target.value)} onKeyDown={(event) => { event.stopPropagation(); if (event.key === "Escape") event.currentTarget.blur(); }} />
-        <button type="submit" className="tb-btn is-primary" disabled={!topic.trim()}>Start</button>
+        <button type="submit" className={cards ? "ob-gold" : "tb-btn is-primary"} disabled={!topic.trim()}>{cards ? "Start a map" : "Start"}</button>
       </form>
-      <div className="tb-empty-actions" role="group" aria-label="Other ways to start" onPointerDown={(event) => event.stopPropagation()}>
-        <button type="button" onClick={() => onFramework("how-might-we", topic)}>How might we</button>
-        <button type="button" onClick={() => onFramework("pros-cons-unknowns", topic)}>Pros and cons</button>
-        <button type="button" onClick={() => onFramework("five-whys", topic)}>5 Whys</button>
-        <button type="button" onClick={onMore}>More</button>
-        <button type="button" onClick={onBlank}>Blank</button>
-      </div>
+      {cards ? <>
+        <div className="ob-start-cards" role="group" aria-label="Other ways to start" onPointerDown={(event) => event.stopPropagation()}>
+          {[
+            ["blank", "Blank", "Start from an empty board", onBlank],
+            ["how-might-we", "How might we", "Turn a problem into questions", () => onFramework("how-might-we", topic)],
+            ["pros-cons-unknowns", "Pros and cons", "And what you do not know yet", () => onFramework("pros-cons-unknowns", topic)],
+            ["five-whys", "5 Whys", "Get to the cause", () => onFramework("five-whys", topic)],
+            ["more", "More", "Every ready-made board", onMore],
+          ].map(([id, name, note, run]) => (
+            <button key={id} type="button" className="ob-start-card" onClick={run}>
+              <svg className="tb-start-art" viewBox="0 0 80 56" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{START_ART[id]}</svg><strong>{name}</strong><small>{note}</small>
+            </button>
+          ))}
+        </div>
+        <p className="ob-start-hint">Or pick a tool and begin. These cards leave as soon as you do.</p>
+      </> : (
+        <div className="tb-empty-actions" role="group" aria-label="Other ways to start" onPointerDown={(event) => event.stopPropagation()}>
+          <button type="button" onClick={() => onFramework("how-might-we", topic)}>How might we</button>
+          <button type="button" onClick={() => onFramework("pros-cons-unknowns", topic)}>Pros and cons</button>
+          <button type="button" onClick={() => onFramework("five-whys", topic)}>5 Whys</button>
+          <button type="button" onClick={onMore}>More</button>
+          <button type="button" onClick={onBlank}>Blank</button>
+        </div>
+      )}
     </div>
   );
 }
@@ -251,8 +281,10 @@ function EmptyStart({ active, drawerOpen, onTopic, onFramework, onMore, onBlank 
 
 export default function ThinkingBoard({
   board: storedBoard, incoming = null, active = true, isDarkTheme = true, storageLabel = "This device",
-  onChange,
+  onChange, onToggleZen = null,
 }) {
+  const oneBar = useOneBar();
+  const [dockRef, raised] = useRaisedDock(oneBar);
   const initial = useMemo(() => normalizeBoard(storedBoard), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [board, setBoardState] = useState(initial);
   const [view, setViewState] = useState(initial.viewport);
@@ -277,8 +309,7 @@ export default function ThinkingBoard({
   const [link, setLink] = useState(null); // live connector being dragged from a handle
   const [edgeMenu, setEdgeMenu] = useState(null);
   const [tagDraft, setTagDraft] = useState(null);
-  // Open by default only where there is room; on narrow screens it would cover the canvas.
-  const [drawerOpen, setDrawerOpen] = useState(() => typeof window === "undefined" || window.innerWidth >= 1200);
+  const [drawerOpen, setDrawerOpen] = useState(false); // opens when it is asked for
   const drawerOpenRef = useRef(drawerOpen);
   drawerOpenRef.current = drawerOpen;
   const [menu, setMenu] = useState(null); // "frameworks" | "export"
@@ -456,7 +487,8 @@ export default function ThinkingBoard({
   }, []);
   /** The part of the stage that is actually free: below the top bar, clear of the dock, the rail and the open drawer. */
   const visibleRect = useCallback(() => {
-    const { width, height } = sizeRef.current;
+    const { width, height } = sizeRef.current, parts = partsRoom(stageRef.current?.closest(".tb-root"));
+    if (parts) return { left: 76, top: 12, width: Math.max(240, width - 76 - (drawerOpenRef.current ? DRAWER_WIDTH + SIDE_INSET : SIDE_INSET)), height: Math.max(160, height - 12 - parts) };
     const rail = width >= 1025 ? RIGHT_RAIL_INSET : SIDE_INSET;
     const right = width - (drawerOpenRef.current ? DRAWER_WIDTH + rail + SIDE_INSET : rail);
     const left = SIDE_INSET;
@@ -1179,6 +1211,13 @@ export default function ThinkingBoard({
   const canUndo = historyRef.current.past.length > 0;
   const canRedo = historyRef.current.future.length > 0;
   const zoomPercent = Math.round(view.zoom * 100);
+  // Needed now and then: in "…", which closes itself in the dock on the left.
+  const moreItems = [
+    { label: "Tidy up", note: "Sort loose cards into groups by type", disabled: board.cards.length < 2, run: () => { setMenu(null); tidyUp(); } },
+    { label: "Move cards with their group", note: "G, or hold Alt while dragging", on: moveTogether, run: () => setMoveTogether((on) => !on) },
+    { label: "Send to Todo", note: "Insights and hypotheses become tasks", run: () => { setMenu(null); setModal({ type: "send", kind: "todo" }); } },
+    { label: "Copy as outline", note: "Markdown, to paste in a page", run: () => { setMenu(null); setModal({ type: "send", kind: "outline" }); } },
+  ];
 
   const focusCard = (card) => {
     const { width, height } = sizeRef.current;
@@ -1231,7 +1270,7 @@ export default function ThinkingBoard({
   const sketchHint = { pen: "Drawing · P switches to the highlighter · Esc to finish", highlighter: "Highlighting · P switches to the pen · Esc to finish", eraser: "Erasing ink · Esc to finish", text: "Click to place text", sticky: "Click to drop a sticky" }[tool];
 
   return (
-    <div className={`tb-root ${isDarkTheme ? "is-dark" : "is-light"}`} data-testid="thinking-board" aria-label="Brainstorming">
+    <div className={`tb-root${raised ? " is-raised" : ""} ${isDarkTheme ? "is-dark" : "is-light"}`} data-testid="thinking-board" aria-label="Brainstorming">
       {/* stage */}
       <div
         ref={stageRef}
@@ -1387,7 +1426,7 @@ export default function ThinkingBoard({
         )}
 
         {isEmpty && !dismissedEmpty && !isSketchTool && (
-          <EmptyStart active={active} drawerOpen={drawerOpen} onTopic={startTopic} onFramework={insertFramework}
+          <EmptyStart cards={oneBar} active={active} drawerOpen={drawerOpen} onTopic={startTopic} onFramework={insertFramework}
             onMore={() => setModal({ type: "gallery" })} onBlank={() => setDismissedEmpty(true)} />
         )}
 
@@ -1403,15 +1442,27 @@ export default function ThinkingBoard({
         {notice && <div className="tb-toast" role="status">{notice}</div>}
       </div>
 
+      {oneBar && <>
+        <BoardDock label="Drawing tools" isDark={isDarkTheme} more={[{ label: "Board", items: moreItems }]} tools={[
+          { id: "select", label: "Select", title: "Select (V) · drag empty space to select several", icon: "select", on: tool === "select", run: () => { setTool("select"); setConnectFrom(null); } },
+          { id: "hand", label: "Move", title: "Move around the board (H) · or hold Space and drag", icon: "hand", on: tool === "pan", run: () => { setTool(tool === "pan" ? "select" : "pan"); setConnectFrom(null); } },
+          { id: "connect", label: "Connect", title: "Connect two cards with a line (L)", icon: "arrow", on: tool === "connect", run: () => { setConnectFrom(null); setTool(tool === "connect" ? "select" : "connect"); } },
+          { id: "draw", label: "Draw", title: "Pen and highlighter (P)", icon: tool === "highlighter" ? "highlighter" : "pen", on: tool === "pen" || tool === "highlighter", run: () => (tool === "pen" || tool === "highlighter" ? setTool("select") : switchTool("pen")) },
+          { id: "text", label: "Text", title: "Text (T) · click anywhere to write", icon: "text", on: tool === "text", run: () => switchTool("text") },
+          { id: "eraser", label: "Eraser", title: "Eraser (E)", icon: "eraser", on: tool === "eraser", run: () => switchTool("eraser") },
+        ]} />
+        <FrameViewBar percent={zoomPercent} onUndo={canUndo ? doUndo : null} onRedo={canRedo ? doRedo : null} onZoomOut={view.zoom > MIN_ZOOM ? () => zoomBy(1 / 1.2) : null} onZoomIn={view.zoom < MAX_ZOOM ? () => zoomBy(1.2) : null}
+          onResetZoom={() => setView(zoomAt(viewRef.current, 1 / viewRef.current.zoom, sizeRef.current.width / 2, sizeRef.current.height / 2))} onFit={fit} panel={(close) => <ViewPanel close={close} onFocus={onToggleZen} />} />
+      </>}
       {/* history + zoom pill (bottom-left) */}
-      <div className="tb-zoom" role="group" aria-label="History and zoom">
+      {!oneBar && <div className="tb-zoom" role="group" aria-label="History and zoom">
         <button type="button" className="tb-icon-btn" onClick={doUndo} disabled={!canUndo} aria-label="Undo" title="Undo (Ctrl+Z)"><Icon size={15}>{ICONS.undo}</Icon></button>
         <button type="button" className="tb-icon-btn" onClick={doRedo} disabled={!canRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><Icon size={15}>{ICONS.redo}</Icon></button>
         <span className="tb-sep" aria-hidden="true" />
         <button type="button" className="tb-icon-btn" onClick={() => zoomBy(1 / 1.2)} disabled={view.zoom <= MIN_ZOOM} aria-label="Zoom out"><Icon size={15}>{ICONS.minus}</Icon></button>
         <button type="button" className="tb-zoom-value" onClick={() => setView(zoomAt(viewRef.current, 1 / viewRef.current.zoom, sizeRef.current.width / 2, sizeRef.current.height / 2))} title="Reset to 100%">{zoomPercent}%</button>
         <button type="button" className="tb-icon-btn" onClick={() => zoomBy(1.2)} disabled={view.zoom >= MAX_ZOOM} aria-label="Zoom in"><Icon size={15}>{ICONS.plus}</Icon></button>
-      </div>
+      </div>}
 
       {/* status cluster (bottom-right): open questions. Save state lives in the tab; the scratchpad toggle is in the dock. */}
       <div className="tb-status" role="group" aria-label="Board status">
@@ -1436,29 +1487,31 @@ export default function ThinkingBoard({
       )}
 
       {/* tool dock (bottom-centre): every button says its name, and only the tool in hand is lit */}
-      <div className="tb-dock" role="toolbar" aria-label="Board tools">
+      <div ref={dockRef} className={`tb-dock${oneBar ? " is-parts" : ""}`} role="toolbar" aria-label="Board tools">
+        {!oneBar && <>
         <DockButton icon={ICONS.select} name="Select" title="Select (V) · drag empty space to select several" on={tool === "select"} onClick={() => { setTool("select"); setConnectFrom(null); }} />
         <DockButton icon={ICONS.hand} name="Move" title="Move around the board (H) · or hold Space and drag" on={tool === "pan"} onClick={() => { setTool(tool === "pan" ? "select" : "pan"); setConnectFrom(null); }} />
         <span className="tb-dock-sep" aria-hidden="true" />
+        </>}
         <DockButton icon={ICONS.card} name="Card" title="New card (N)" onClick={newCardAtCenter} />
         <DockButton icon={ICONS.cluster} name="Group" title="New group to put cards in (C)" onClick={newClusterAtCenter} />
+        {!oneBar && <>
         <DockButton icon={ICONS.connect} name="Connect" title="Connect two cards with a line (L)" on={tool === "connect"} onClick={() => { setConnectFrom(null); setTool(tool === "connect" ? "select" : "connect"); }} />
         <span className="tb-dock-sep" aria-hidden="true" />
+        </>}
         <DockButton icon={ICONS.sticky} name="Sticky" title="Sticky note (S) · Tab inside one adds the next" on={tool === "sticky"} onClick={() => switchTool("sticky")} />
+        {!oneBar && <>
         <DockButton icon={ICONS.text} name="Text" title="Text (T) · click anywhere to write" on={tool === "text"} onClick={() => switchTool("text")} />
         <DockButton icon={tool === "highlighter" ? ICONS.highlighter : tool === "eraser" ? ICONS.eraser : ICONS.pen} name="Draw" title="Draw: pen and highlighter (P), eraser (E)" on={DRAW_TOOLS.has(tool)} onClick={() => { if (DRAW_TOOLS.has(tool)) setTool("select"); else switchTool("pen"); }} />
         <span className="tb-dock-sep" aria-hidden="true" />
+        </>}
         {/* Frameworks and More open upwards; Brain dump sits between them. */}
         <TopActionBar
           menu={menu}
           onMenu={setMenu}
           onAddFramework={insertFramework}
           onExploreMore={() => { setMenu(null); setModal({ type: "gallery" }); }}
-          onOpenSend={(kind) => { setMenu(null); setModal({ type: "send", kind }); }}
-          onTidy={() => { setMenu(null); tidyUp(); }}
-          canTidy={board.cards.length > 1}
-          carryCards={moveTogether}
-          onCarryCards={() => setMoveTogether((on) => !on)}
+          more={oneBar ? null : moreItems}
           frameworkIcon={ICONS.frame}
         >
           <DockButton icon={ICONS.drawer} name="Brain dump" title={drawerOpen ? "Close the Brain dump panel (B)" : "Open the Brain dump panel (B)"} expanded={drawerOpen} onClick={() => setDrawerOpen(!drawerOpen)}>

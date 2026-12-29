@@ -43,5 +43,5 @@ test("primary dock exposes keyboard hints only for supported, non-colliding shor
 
 test("folding and unfolding hands the keyboard focus on", () => {
   assert.match(component, /requestAnimationFrame\(\(\) => firstSlotButtonRef\.current\?\.focus\(\)\)/);
-  assert.match(component, /className="sketchizi-tool-sidebar-expand"[\s\S]*?aria-expanded=\{showAll\}/);
+  assert.match(component, /className="sketchizi-tool-sidebar-active"[\s\S]*?aria-expanded=\{showAll\}/);
 });

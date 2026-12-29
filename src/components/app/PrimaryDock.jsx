@@ -86,6 +86,7 @@ export default function PrimaryDock({
   onActiveToolChange = null,
   onOpenIcons = null,
   iconsOpen = false,
+  onOpenLayers = null,
 }) {
   const [activeTool, setActiveTool] = useState(() => dockToolIdOf(apiRef.current?.getAppState?.()?.activeTool));
   const [customTool, setCustomTool] = useState(null);
@@ -659,6 +660,16 @@ export default function PrimaryDock({
               })}
             </div>
           ))}
+          {openSlot.more && !isRow && (
+            <div className="sketchizi-tool-sidebar-group" role="group" aria-label="Page">
+              <button type="button" className="sketchizi-tool-sidebar-child" aria-label="Web embed" disabled={!canEdit} onKeyDown={handleChildKeyDown} onClick={() => { closeMenu(); apiRef.current?.setActiveTool?.({ type: "embeddable" }); focusVisibleCanvas(); }}>
+                <DockIcon name="embed" /><span className="sketchizi-tool-sidebar-name">Web embed</span>
+              </button>
+              {onOpenLayers && <button type="button" className="sketchizi-tool-sidebar-child" aria-label="Layers" onKeyDown={handleChildKeyDown} onClick={() => { closeMenu(); onOpenLayers(); }}>
+                <DockIcon name="layers" /><span className="sketchizi-tool-sidebar-name">Layers</span>
+              </button>}
+            </div>
+          )}
         </div>
       )}
 
@@ -681,22 +692,6 @@ export default function PrimaryDock({
       >
         <DockIcon name={pillChild.id} size={20} />
       </button>
-
-      {!isRow && (
-        <button
-          type="button"
-          className="sketchizi-tool-sidebar-expand"
-          aria-label={showAll ? "Hide tools" : "Show all tools"}
-          aria-expanded={showAll}
-          aria-controls="sketchizi-tool-sidebar-list"
-          aria-keyshortcuts={"\\"}
-          onClick={(event) => { toggleExpanded(); if (event.detail !== 0) focusVisibleCanvas(); }}
-          onPointerEnter={(event) => showTooltip("expand", showAll ? "Hide tools (\\)" : "Show all tools (\\)", event)}
-          onPointerLeave={hideTooltip}
-        >
-          <DockIcon name={showAll ? "hide-tools" : "show-tools"} size={18} />
-        </button>
-      )}
     </nav>
   );
 }

@@ -6,6 +6,8 @@ import ContextualInspectorDrawer from "./ContextualInspectorDrawer.jsx";
 import { readGraph, infraGraph, isSystemDesignEdge } from "./sceneModel.js";
 import { simulateTraffic } from "./trafficSimulator.js";
 import { deriveArchitectureDiagnostic } from "./architectureDiagnostics.js";
+import { useOneBar } from "../hud/useOneBar.js";
+import { useRaisedDock } from "../../components/app/BoardDock.jsx";
 import "./systemDesign.css";
 
 /**
@@ -18,6 +20,8 @@ export default function SystemDesignStudio({ workspace, isDarkTheme, onOpenIconL
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const rootRef = useRef(null);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const oneBar = useOneBar();
+  const [barRef, raised] = useRaisedDock(oneBar && enabled);
   const [toast, setToast] = useState("");
   const [startedTabs, setStartedTabs] = useState([]); // tabs where "Blank" was chosen
 
@@ -109,11 +113,11 @@ export default function SystemDesignStudio({ workspace, isDarkTheme, onOpenIconL
   if (!enabled) return <div ref={rootRef} hidden />;
 
   return (
-    <div ref={rootRef} className={`sd-root${isDarkTheme ? " is-dark" : ""}`} data-testid="system-design-studio">
+    <div ref={rootRef} className={`sd-root${isDarkTheme ? " is-dark" : ""}${raised ? " is-raised" : ""}`} data-testid="system-design-studio">
       <SystemDesignNodeOverlay graph={graph} simulation={simulation} simulate={showTelemetry} snapshot={snapshot}
         offset={offset} getHost={getHost} actions={actions} canEdit={canEdit} onOpenIconLibrary={onOpenIconLibrary} />
-      {showStart && <StartScreen onBlank={() => setStartedTabs((tabs) => [...tabs, workspace.activeTabId])} onLoadBlueprint={actions.loadBlueprint} />}
-      {(canEdit || !showStart) && <BottomBar partsOnly={showStart} simulate={simulate} onSimulateChange={onSimulateChange}
+      {showStart && <StartScreen cards={oneBar} onBlank={() => setStartedTabs((tabs) => [...tabs, workspace.activeTabId])} onLoadBlueprint={actions.loadBlueprint} />}
+      {(canEdit || !showStart) && <BottomBar barRef={barRef} partsOnly={showStart} simulate={simulate} onSimulateChange={onSimulateChange}
         loadRps={loadRps} onLoadChange={workspace.setLoadRps} onLoadBlueprint={actions.loadBlueprint} canEdit={canEdit}
         nodes={infra.nodes} edges={infra.edges} diagnostic={showTelemetry ? diagnostic : null} onFix={actions.applyPatches}
         onAddPart={actions.addNode} onMoreParts={onOpenIconLibrary} />}

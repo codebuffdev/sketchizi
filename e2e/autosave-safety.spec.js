@@ -50,8 +50,8 @@ test("the same tab edited in two windows at once keeps both versions", async ({ 
   await add(page, " mine");
   await expect.poll(() => stored(page)).toEqual(["first mine"]);
   await expect(page.locator(".sketchizi-toast", { hasText: "also changed in another window" })).toBeVisible();
-  await page.locator(".canvas-tabs-closed-trigger").click();
-  await expect(page.locator(".canvas-tabs-closed-open")).toContainText("Other window");
+  await page.locator(".desktop-app-workspace-trigger").first().click();
+  await expect(page.locator(".workspace-popover").getByRole("option", { name: /Other window/ })).toBeVisible();
 });
 
 test("a failed read at startup neither shows nor stores an empty workspace over the saved tabs", async ({ page, context }) => {

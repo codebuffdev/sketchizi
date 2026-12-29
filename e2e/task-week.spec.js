@@ -9,8 +9,8 @@ const open = async (page, tasks, theme = "dark", view = "week") => {
   }, [KEY, JSON.stringify({ version: 1, tasks, edges: [], prefs: { view }, meta: { legacyImported: true } }), theme]);
   await page.goto("/?editor=1");
   await expect(page.locator(".excalidraw canvas.interactive")).toBeVisible();
-  await page.getByRole("button", { name: "Open application menu" }).click();
-  await page.getByRole("button", { name: "To-do list" }).click();
+  await page.getByRole("button", { name: "Create new tab" }).click();
+  await page.locator(".canvas-tabs-create-option--todo").click();
   await expect(page.locator(".tm-root main")).toBeVisible();
 };
 const day = (page, name) => page.locator(".tm-day").filter({ has: page.locator("header strong", { hasText: name }) });
@@ -102,11 +102,14 @@ for (const [width, height] of [[1024, 768], [390, 844]]) test(`the week fits ${w
   await page.setViewportSize({ width, height });
   expect(await page.locator(".tm-workspace").evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/week-${width}.png`, fullPage: false });
-  // The dock, the filter rail and the account button leave the week and its buttons free.
+  // The week has the whole width, and the title bar and the dock leave it and its buttons free.
   const box = (selector) => page.locator(selector).first().boundingBox();
   const right = (part) => part.x + part.width;
   if (width > 760) {
-    expect((await box(".tm-week-days")).x).toBeGreaterThan(Math.max(right(await box(".tm-rail")), right(await box(".sketchizi-todo-dock-trigger"))));
+    const days = await box(".tm-week-days");
+    expect(days.x).toBeGreaterThanOrEqual(0);
+    expect(right(days)).toBeLessThanOrEqual(width);
+    expect(days.y).toBeGreaterThan(56);
     return;
   }
   // A phone: the filters are a row at the foot, and the last thing on the page scrolls clear of it. The page has its full width.

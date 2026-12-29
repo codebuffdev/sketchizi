@@ -291,7 +291,7 @@ test("List, Board and Graph read blockers from the one shared map; none computes
 test("every blocked surface shows the pill / lock and keeps the click so it can explain itself", () => {
   const views = src("TaskViews.jsx");
   assert.equal((views.match(/<BlockedPill/g) || []).length, 3, "List, Board and Graph show the pill");
-  assert.equal((views.match(/lockedHint=/g) || []).length, 2, "List and Graph checkboxes are locked with a hint (Board completes by drag, guarded in the store)");
+  assert.equal((views.match(/lockedHint=/g) || []).length, 3, "List, Board and Graph checkboxes are locked with a hint");
   const ring = src("TaskTimerRingButton.jsx");
   assert.match(ring, /aria-disabled=\{blocked \|\| undefined\}/);
   assert.match(ring, /Blocked by: /);

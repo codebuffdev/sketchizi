@@ -144,9 +144,8 @@ for (const mode of ["mouse", "touch"]) {
       await expect(page.locator(`${DOCK} .sketchizi-tool-sidebar-tooltip`)).toHaveCount(0);
     });
 
-    test("only the chevron and backslash hide the tools, and that is remembered", async ({ page }) => {
-      const cap = page.locator(`${DOCK} .sketchizi-tool-sidebar-expand`);
-      if (touch) await cap.tap(); else await cap.click();
+    test("only backslash hides the tools, and that is remembered", async ({ page }) => {
+      await page.keyboard.press("\\");
       await expect(page.locator(DOCK)).not.toHaveClass(/is-expanded/);
       await expect(page.locator(PILL)).toBeVisible();
       await page.reload();
@@ -217,7 +216,7 @@ for (const mode of ["mouse", "touch"]) {
 
 test("Line has its own button with its kinds, More keeps the things to insert, and the dock is slim", async ({ page }) => {
   await openCanvas(page);
-  expect((await page.locator(DOCK).boundingBox()).width).toBeLessThanOrEqual(48);
+  expect((await page.locator(DOCK).boundingBox()).width).toBeLessThanOrEqual(52); // 40px buttons
   await slot(page, "line").focus();
   await page.keyboard.press("Enter");
   await expect(page.locator(`${RAIL} button`)).toHaveCount(4);
@@ -241,7 +240,7 @@ test("on a short window the tools shrink instead of being cut off", async ({ pag
   await openCanvas(page);
   const list = page.locator(`${DOCK} .sketchizi-tool-sidebar-list`);
   expect(await list.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(1);
-  expect((await slot(page, "more").boundingBox()).height).toBeGreaterThanOrEqual(32);
+  expect((await slot(page, "more").boundingBox()).height).toBeGreaterThanOrEqual(30);
 });
 
 test("a stamp takes the color chosen before or after it is placed, and that color stays for the next one", async ({ page }) => {

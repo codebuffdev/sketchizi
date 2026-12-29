@@ -3,74 +3,144 @@
  * the bottom left. The layout of the top bar is in window-controls-overlay.css, shared with the installed app; this sheet
  * holds what is new in it (named buttons, save state, Share) and the view bar.
  */
+.app {
+  --ob-ink: #171b22; --ob-soft: #545e6d; --ob-hover: #eef1f5; --ob-on: #dce3ed; --ob-panel: #fff; --ob-line: #d5dbe4; --ob-edge: #a3adbb; --ob-well: #eef1f5;
+  --ob-gold: #e8b64c; --ob-gold-ink: #1b1405; --ob-mark: #9a6a0a; --ob-ok: #1d8a5b; --ob-off: #8f99a8; --ob-danger: #b3321b; --ob-shade: rgb(30 40 60 / 18%); --ob-ground: #f8f9fa; --ob-dots: #e3e8ee;
+}
+.app.theme-dark {
+  --ob-ink: #f1f3f6; --ob-soft: #b4bcc8; --ob-hover: #282e38; --ob-on: #353d4b; --ob-panel: #1d2128; --ob-line: #343b47; --ob-edge: #4a5262; --ob-well: #14171c;
+  --ob-mark: #e8b64c; --ob-ok: #3fae7c; --ob-off: #596273; --ob-danger: #ff9a86; --ob-shade: rgb(0 0 0 / 50%); --ob-ground: #0f1115; --ob-dots: #22272f;
+}
 .ob-button {
-  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; height: var(--ob-h, 36px); min-width: 0; min-height: 0; margin: 0; padding: 0 11px;
-  border: 0; border-radius: 8px; background: transparent; color: var(--ob-ink); font: 500 14px/1 Inter, "Segoe UI", system-ui, sans-serif; white-space: nowrap; cursor: pointer;
+  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; height: var(--ob-h, 40px); min-width: 0; min-height: 0; margin: 0; padding: 0 12px;
+  border: 0; border-radius: 8px; background: transparent; color: var(--ob-ink); font: 500 14.5px/1 Inter, "Segoe UI", system-ui, sans-serif; white-space: nowrap; cursor: pointer;
 }
-.ob-button:hover:not(:disabled), .ob-button.is-open { background: var(--ob-hover); }
+.ob-button:hover:not(:disabled) { background: var(--ob-hover); }
+.ob-button.is-open.is-open { background: var(--ob-on); }
 .ob-button:disabled { opacity: .4; cursor: default; }
-.ob-icon { width: var(--ob-h, 36px); padding: 0; }
+.ob-icon { width: var(--ob-h, 40px); padding: 0; }
 .ob-pop { position: relative; display: inline-flex; flex: none; }
-.app { --ob-ink: #14181f; --ob-soft: #4d5663; --ob-hover: #e4e8ee; --ob-on: #dde2ea; --ob-panel: #fff; --ob-line: #d9dde3; }
-.app.theme-dark { --ob-ink: #f1f3f6; --ob-soft: #b4bcc8; --ob-hover: #232833; --ob-on: #2a303b; --ob-panel: #1d2128; --ob-line: #343b47; }
 
-/* ---------- panels of both bars ---------- */
+/* ---------- panels: one look for everything that opens from the two bars ---------- */
 .ob-panel {
-  position: absolute; z-index: 5; box-sizing: border-box; width: 272px; padding: 6px; border: 1px solid var(--ob-line); border-radius: 12px; background: var(--ob-panel); color: var(--ob-ink);
-  box-shadow: 0 14px 36px rgb(0 0 0 / 24%); font: 14px/1.35 Inter, "Segoe UI", system-ui, sans-serif; text-align: left;
+  position: absolute; z-index: 5; box-sizing: border-box; width: 340px; max-width: calc(100vw - 24px); max-height: calc(100dvh - var(--page-top, 56px) - 18px); padding: 8px 20px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none;
+  border: 1px solid var(--ob-edge); border-radius: 14px; background: var(--ob-panel); color: var(--ob-ink); box-shadow: 0 18px 48px var(--ob-shade); font: 15px/1.35 Inter, "Segoe UI", system-ui, sans-serif; text-align: left; cursor: default;
 }
-.ob-rows { display: grid; }
-.app .ob-rows button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; margin: 0; padding: 7px 10px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: 500 14px/1.3 Inter, "Segoe UI", system-ui, sans-serif; text-align: left; cursor: pointer; }
-.app .ob-rows button:hover:not(:disabled) { background: var(--ob-hover); }
-.app .ob-rows button:disabled { opacity: .5; }
-.ob-rows button > svg, .ob-rows button > .desktop-app-notion-glyph { flex: none; }
-.ob-rows button > span:not([aria-hidden]) { flex: 1; min-width: 0; }
-.ob-rows small { display: block; color: var(--ob-soft); font-size: 12.5px; font-weight: 400; }
-.ob-rows kbd { flex: none; border: 0; background: none; color: var(--ob-soft); font: 400 12px Inter, "Segoe UI", system-ui, sans-serif; }
+.ob-panel::-webkit-scrollbar { display: none; }
+.ob-panel :is(p, h3) { margin: 0; }
+.ob-group { padding: 8px 0; }
+.ob-group + .ob-group { border-top: 1px solid var(--ob-line); }
+.ob-head { display: flex; align-items: center; justify-content: space-between; min-height: 32px; color: var(--ob-soft); font-size: 13.5px; font-weight: 600; }
+.ob-title { display: block; overflow: hidden; font-size: 17px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.app .ob-panel button, .app .ob-panel a { font-family: inherit; text-decoration: none; }
+.app .ob-panel :is(.ob-row, .canvas-tabs-active-menu-action-button) {
+  display: flex; flex: 1; align-items: center; gap: 14px; box-sizing: border-box; width: calc(100% + 24px); min-width: 0; min-height: 44px; margin: 0 -12px; padding: 6px 12px; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: var(--ob-ink); font-size: 15px; font-weight: 500; line-height: 1.3; text-align: left; cursor: pointer;
+}
+.app .ob-panel :is(.ob-row, .canvas-tabs-active-menu-action-button):hover:not(:disabled) { background: var(--ob-hover); }
+.app .ob-panel .ob-row:disabled { opacity: .5; cursor: default; }
+.app .ob-panel .ob-row[aria-disabled="true"] { opacity: .6; }
+.ob-panel :is(.ob-row, .canvas-tabs-active-menu-action-button) > svg { flex: none; width: 19px; height: 19px; color: var(--ob-soft); }
+.app .ob-panel .ob-row.is-danger, .ob-panel .ob-row.is-danger > svg { color: var(--ob-danger); }
+.ob-panel :is(.ob-row, .canvas-tabs-active-menu-action-button) > span:not([aria-hidden], .canvas-tabs-action-state) { flex: 1; min-width: 0; }
+.ob-panel small { display: block; color: var(--ob-soft); font-size: 13.5px; font-weight: 400; }
+.ob-panel :is(kbd, .canvas-tabs-action-state) { flex: none; padding: 0; border: 0; background: none; box-shadow: none; color: var(--ob-soft); font: 400 13.5px Inter, "Segoe UI", system-ui, sans-serif; }
+.ob-panel kbd.is-bad { color: var(--ob-danger); }
+/* a choice out of a few */
+.ob-seg { display: flex; padding: 3px; border-radius: 10px; background: var(--ob-well); }
+.app .ob-seg button { flex: 1; min-width: 0; height: 38px; min-height: 0; margin: 0; padding: 0 6px; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: var(--ob-ink); font: 500 14.5px Inter, "Segoe UI", system-ui, sans-serif; cursor: pointer; }
+.app .ob-seg button:hover:not([aria-pressed="true"]) { background: var(--ob-hover); }
+.app .ob-seg button[aria-pressed="true"] { background: var(--ob-on); }
+/* on or off */
+.app .ob-switch { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 48px; margin: 0; padding: 5px 0; border: 0; background: transparent; box-shadow: none; color: var(--ob-ink); font-size: 15px; font-weight: 500; line-height: 1.3; text-align: left; cursor: pointer; }
+.ob-switch > span { flex: 1; min-width: 0; }
+.ob-switch > i { position: relative; flex: none; width: 42px; height: 24px; border-radius: 12px; background: var(--ob-off); transition: background-color .15s; }
+.ob-switch > i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.ob-switch[aria-checked="true"] > i { background: var(--ob-ok); }
+.ob-switch[aria-checked="true"] > i::after { transform: translateX(18px); }
+/* the gold button, and the plain one with an edge */
+.app :is(.ob-gold, .ob-plain) { flex: none; height: 40px; min-height: 0; margin: 0; padding: 0 16px; border: 1px solid var(--ob-line); border-radius: 8px; background: transparent; box-shadow: none; color: var(--ob-ink); font: 500 14.5px Inter, "Segoe UI", system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
+.app .ob-plain:hover { background: var(--ob-hover); }
+.app .ob-plain.is-danger { color: var(--ob-danger); }
+.app .ob-gold { border-color: transparent; background: var(--ob-gold); color: var(--ob-gold-ink); font-weight: 600; }
+.app .ob-gold:hover:not(:disabled) { background: #f0c665; }
+.app .ob-wide { width: 100%; height: 44px; }
 
-/* ---------- bottom left: undo, zoom, map, view ---------- */
+/* Share */
+.ob-panel.ob-share-panel { width: 392px; }
+.ob-live { display: grid; gap: 10px; }
+.ob-live p { color: var(--ob-soft); font-size: 14.5px; }
+.ob-field { display: flex; gap: 8px; }
+.app .ob-field input, .app .ob-input { flex: 1; box-sizing: border-box; width: 100%; min-width: 0; height: 40px; margin: 0; padding: 0 12px; border: 1px solid var(--ob-edge); border-radius: 8px; outline-offset: 0; background: transparent; box-shadow: none; color: var(--ob-ink); font: 400 14.5px Inter, "Segoe UI", system-ui, sans-serif; }
+.ob-three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.app .ob-three .ob-plain { padding: 0; }
+.app .ob-end { justify-self: center; border-color: transparent; font-weight: 600; }
+.ob-share-panel .canvas-tabs-active-menu-download { display: flex; align-items: center; gap: 4px; }
+.app .ob-share-panel .canvas-tabs-active-menu-format { flex: none; height: 32px; min-height: 0; margin: 0; padding: 0 8px; border: 1px solid var(--ob-line); border-radius: 8px; background: transparent; color: var(--ob-soft); font-size: 13px; font-weight: 600; cursor: pointer; }
+.app .ob-share-panel .canvas-tabs-active-menu-format:hover { background: var(--ob-hover); color: var(--ob-ink); }
+
+/* the save state */
+.ob-save-head { padding-bottom: 12px; }
+.ob-save-line { padding-top: 4px; color: var(--ob-soft); font-size: 14.5px; }
+.ob-ask { display: grid; gap: 4px; padding: 6px 0; }
+.ob-ask > span { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+
+/* ---------- bottom left: undo, zoom, View ---------- */
 .ob-view-bar {
-  --ob-h: 32px;
-  position: fixed; z-index: 10040; left: 14px; bottom: calc(10px + var(--safe-bottom, 0px)); display: flex; align-items: center; gap: 1px; padding: 3px;
+  --ob-h: 40px;
+  position: fixed; z-index: 10040; left: 12px; bottom: calc(12px + var(--safe-bottom, 0px)); display: flex; align-items: center; gap: 1px; box-sizing: border-box; padding: 4px;
   border: 1px solid var(--dd-line); border-radius: 12px; background: var(--dd-surface); box-shadow: var(--dd-shadow); user-select: none; -webkit-user-select: none;
 }
 .app.native-menu-open .ob-view-bar { visibility: hidden; }
-.ob-view-bar > i { flex: none; width: 1px; height: 20px; margin: 0 5px; background: var(--dd-line); }
-.ob-view-bar .ob-zoom { min-width: 48px; padding: 0 4px; font-variant-numeric: tabular-nums; }
-.ob-view-bar .ob-panel { bottom: calc(100% + 11px); left: auto; right: 0; }
-.app .ob-view-panel.ob-panel { width: 396px; padding: 12px; }
-.app .ob-view-panel .csp-row { margin: 0; width: 100%; }
-.app .ob-view-panel button.csp-row:last-child { margin-bottom: 0; }
-.ob-view-panel .ob-rows { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--ob-line); }
-.app .ob-view-bar .sk-map-wrap { position: relative; display: inline-flex; }
-.app .ob-view-bar .sk-map-pill.sk-map-pill { width: 32px; height: 32px; min-width: 0; min-height: 0; border: 0; border-radius: 8px; background: transparent; box-shadow: none; backdrop-filter: none; color: var(--dd-ink); transform: none; }
-.app .ob-view-bar .sk-map-pill.sk-map-pill:is(:hover, .is-open, .is-pinned) { background: var(--ob-hover); }
-.app .ob-view-bar .sk-map-popover { left: 0; right: auto; bottom: calc(100% + 11px); }
+.ob-view-bar > i { flex: none; width: 1px; height: 20px; margin: 0 6px; background: var(--dd-line); }
+.ob-view-bar .ob-icon { width: 38px; }
+.ob-view-bar .ob-zoom { min-width: 54px; padding: 0 4px; font-variant-numeric: tabular-nums; }
+.ob-view-bar .ob-pop { position: static; }
+.ob-panel.ob-view-panel { left: -1px; right: auto; bottom: calc(100% + 8px); width: 400px; max-height: calc(100dvh - var(--page-top, 56px) - 84px); padding-bottom: 14px; }
+.ob-view-panel .ob-head { margin-top: 8px; }
+.app .ob-head-action { height: 24px; min-height: 0; margin: 0; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: var(--ob-soft); font-size: 13px; font-weight: 500; cursor: pointer; }
+.app .ob-head-action:hover { background: var(--ob-hover); color: var(--ob-ink); }
+.ob-patterns { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.app .ob-pattern { display: grid; justify-items: center; align-content: start; gap: 6px; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; color: var(--ob-ink); font-size: 13px; font-weight: 500; line-height: 1.2; text-align: center; cursor: pointer; }
+.ob-pattern svg { box-sizing: border-box; width: 100%; height: 52px; border: 2px solid var(--ob-line); border-radius: 8px; }
+.ob-pattern[aria-pressed="true"] svg { border-color: var(--ob-mark); }
+.csp-thumb-bg { fill: var(--ob-well); }
+.csp-thumb-lines { stroke: var(--ob-edge); }
+.csp-thumb-dot { fill: var(--ob-soft); stroke: none; }
+.csp-thumb-accent { fill: var(--ob-on); stroke: var(--ob-soft); }
+.ob-switches:not(:empty) { margin-top: 14px; padding-top: 6px; border-top: 1px solid var(--ob-line); }
+.ob-view-panel .ska-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 2px 0 4px; border: 0; background: none; }
+.ob-view-panel .ska-swatches { display: flex; flex: none; gap: 12px; }
+.app .ob-view-panel .ska-swatch { position: relative; display: grid; place-items: center; box-sizing: border-box; width: 26px; height: 26px; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 1px solid var(--ob-edge); border-radius: 50%; outline-offset: 2px; box-shadow: none; transform: none; cursor: pointer; }
+.app .ob-view-panel .ska-swatch[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--ob-panel), 0 0 0 5px var(--ob-mark); }
+.ob-view-panel .ska-swatch[aria-pressed="true"] svg { display: none; }
+.ob-view-panel .ska-picker { overflow: hidden; color: var(--ob-soft); }
+.ob-view-panel .ska-picker input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.app .ob-view-panel .ska-hex { flex: none; box-sizing: border-box; width: 80px; height: 34px; margin: 0; padding: 0 8px; border: 1px solid var(--ob-line); border-radius: 8px; background: transparent; box-shadow: none; color: var(--ob-ink); font: 400 13px Inter, "Segoe UI", system-ui, sans-serif; text-align: center; }
+/* "Map": the overview stays in the bottom right corner */
+.app .sk-map-wrap.is-corner { position: fixed; z-index: 60; right: calc(12px + var(--safe-right, 0px)); bottom: calc(12px + var(--safe-bottom, 0px)); }
+.app .sk-map-wrap.is-corner::after { content: none; }
+.app .sk-map-wrap.is-corner .sk-map-popover { position: static; }
 
 @media (display-mode: window-controls-overlay), (min-width: 768px) {
   /* The tools stand in the middle of the left edge, between the two bars. */
   .app .sketchizi-tool-sidebar:not(.is-row) {
-    top: calc(var(--wco-y) + var(--wco-h) + 8px); bottom: 70px; height: fit-content; margin-block: auto;
-    --dd-max: calc(100dvh - var(--wco-y) - var(--wco-h) - 78px);
+    left: calc(var(--safe-left, 0px) + 12px); top: calc(var(--wco-y) + var(--wco-h) + 12px); bottom: 74px; height: fit-content; margin-block: auto;
+    --dd-max: calc(100dvh - var(--wco-y) - var(--wco-h) - 86px);
   }
-
   .app { --page-top: calc(var(--wco-y) + var(--wco-h)); }
-  .app.tabs-side-open .ob-view-bar { left: calc(var(--safe-left) + 14px); }
-  /* A low window: the tools go down to the edge, with the view bar beside them. */
-  @media (max-height: 640px) {
-    .app .sketchizi-tool-sidebar:not(.is-row) { --dd-min: 29px; --dd-max: calc(100dvh - var(--wco-y) - var(--wco-h) - 18px); bottom: 10px; }
+  .app.tabs-side-open .ob-view-bar { left: calc(var(--safe-left) + 12px); }
+  /* A low window: the tools are smaller and start at the top. */
+  @media (max-height: 760px) { .app .sketchizi-tool-sidebar:not(.is-row) { margin-block: 0 auto; } }
+  /* Lower still: they go down to the edge, with the view bar beside them. */
+  @media (max-height: 560px) {
+    .app .sketchizi-tool-sidebar:not(.is-row) { --dd-min: 29px; --dd-max: calc(100dvh - var(--wco-y) - var(--wco-h) - 24px); bottom: 12px; }
     .ob-view-bar { left: calc(var(--safe-left, 0px) + 72px); }
-  }
-  /* The System Design tab has its parts in the middle of the bottom edge. */
-  @media (max-width: 1599.98px) {
-    .app:has(.sd-bottom) .ob-view-bar { bottom: 84px; }
-    .app:has(.sd-bottom) .sketchizi-tool-sidebar:not(.is-row) { bottom: 140px; --dd-max: calc(100dvh - var(--wco-y) - var(--wco-h) - 148px); }
   }
 
   /* ---------- top bar ---------- */
   html:root body .app.canvas-first-header .desktop-app-menu-trigger-floating { border-color: transparent !important; }
   html:root body .app.canvas-first-header .desktop-app-workspace-trigger {
-    left: calc(var(--wco-x) + 12px + var(--wco-btn) + 4px); display: inline-flex; gap: 8px; width: auto; padding: 0 11px; border-color: transparent; font: 500 14px/1 Inter, "Segoe UI", system-ui, sans-serif;
+    left: calc(var(--wco-x) + 12px + var(--wco-btn) + 4px); display: inline-flex; gap: 8px; width: auto; padding: 0 12px; border-color: transparent; font: 500 14.5px/1 Inter, "Segoe UI", system-ui, sans-serif;
   }
   html:root body .app.canvas-first-header .desktop-app-workspace-trigger svg { width: 18px; height: 18px; }
   html:root body .app.canvas-first-header { --wco-left-w: calc(12px + var(--wco-btn) + 4px + 80px + 17px); }
@@ -78,24 +148,23 @@
 
   html:root body .app.canvas-first-header .desktop-app-top-controls.desktop-app-top-controls { --ob-h: var(--wco-btn); gap: 4px !important; }
   html:root body .app.canvas-first-header .desktop-app-top-controls .ob-pop { position: relative !important; }
-  .ob-save { color: var(--ob-soft); font-weight: 400; }
-  .ob-save.is-ok svg { color: #2f9e6e; }
-  .theme-dark .ob-save.is-ok svg { color: #5bcb98; }
-  .ob-save.is-todo svg { color: #c98a1b; }
-  .ob-save.is-bad { color: #c0362c; }
-  .theme-dark .ob-save.is-bad { color: #ff9b8f; }
+  .ob-button.ob-save { gap: 9px; color: var(--ob-soft); font-weight: 400; }
+  .ob-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--ob-ok); }
+  .ob-save.is-wait .ob-dot { background: var(--ob-gold); }
+  .ob-save.is-bad .ob-dot { background: var(--ob-danger); }
+  .ob-button.ob-save.is-bad { color: var(--ob-danger); }
+  .ob-save-panel, .ob-share-panel { top: calc(100% + 14px); right: 0; }
   html:root body .app.canvas-first-header .desktop-app-top-controls.desktop-app-top-controls .desktop-app-ai-trigger {
-    display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: auto; padding: 0 11px; border-color: transparent; background: transparent; font: 500 14px/1 Inter, "Segoe UI", system-ui, sans-serif;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: auto; padding: 0 12px; border-color: transparent; background: transparent; font: 500 14.5px/1 Inter, "Segoe UI", system-ui, sans-serif;
   }
   html:root body .app.canvas-first-header .desktop-app-top-controls.desktop-app-top-controls .desktop-app-ai-trigger:is(:hover, .is-open) { background: var(--ob-on); }
   html:root body .app.canvas-first-header .desktop-app-top-controls .desktop-app-ai-trigger svg { width: 18px; height: 18px; }
-  .app .ob-share.ob-share { margin-left: 4px; padding: 0 13px; background: #e8b64c; color: #1b1405; font-weight: 600; }
+  .app .ob-share.ob-share { margin-left: 4px; padding: 0 13px; background: var(--ob-gold); color: var(--ob-gold-ink); font-weight: 600; }
   .app .ob-share.ob-share:is(:hover, .is-open) { background: #f0c665; }
-  .ob-share-panel { top: calc(100% + 10px); right: 0; }
   .ob-collab-note:empty { display: none; }
 
   /* narrower: the words that the icon already says go first */
-  @media (max-width: 1180px) { .ob-save > span { display: none; } .app .ob-save { width: var(--ob-h); padding: 0; } }
+  @media (max-width: 1100px) { .ob-save.is-ok > span, .ob-save:not([class*="is-"]) > span { display: none; } }
   @media (max-width: 1000px) {
     html:root body .app.canvas-first-header :is(.desktop-app-workspace-trigger, .desktop-app-ai-trigger) .ob-label, .ob-share > span { display: none; }
     html:root body .app.canvas-first-header .desktop-app-workspace-trigger { width: var(--wco-btn); padding: 0; justify-content: center; }
@@ -109,13 +178,77 @@
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.canvas-tab-item.canvas-tab-item.is-active { border-color: transparent !important; background: var(--ob-on) !important; box-shadow: none !important; }
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tab-item > .canvas-tab { font-size: 14px; }
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tabs-bar .canvas-tabs-add { border-color: transparent !important; background: transparent !important; color: var(--ob-ink); }
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tabs-bar .canvas-tabs-add.is-open { background: var(--ob-on) !important; }
+  .ob-menu-panel { position: fixed; z-index: 10070; top: calc(var(--page-top) + 6px); left: calc(var(--wco-x) + 12px); }
+
+  /* tabs: as wide as their name; the open one is filled and has the ×; the others are quiet */
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.canvas-tab-item.canvas-tab-item { width: auto !important; min-width: 0 !important; max-width: 200px !important; flex: 0 1 auto !important; }
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tab-item.canvas-tab-item > .canvas-tab { width: auto !important; padding-inline: 12px !important; font-size: 14.5px; }
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tab-item.canvas-tab-item:not(.is-active) > .canvas-tab { font-weight: 400 !important; }
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tab-item.canvas-tab-item.is-active > .canvas-tab { padding-inline-end: 4px !important; font-weight: 600 !important; }
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tab-item .canvas-tab-name { max-width: 130px; }
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active) > .canvas-tab-close { display: none !important; }
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active > .canvas-tab-close { width: 30px !important; height: 30px !important; margin: 0 5px 0 0 !important; }
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tab-icon { width: 18px; height: 18px; }
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tab-status-dot:not(.is-error) { display: none !important; } /* the save state says it; a failed save is marked on its tab too */
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-overflow-trigger { display: inline-flex !important; align-items: center; gap: 6px; width: auto !important; height: var(--wco-btn) !important; padding: 0 10px 0 12px !important; border-radius: 8px !important; color: var(--ob-ink) !important; font: 500 14.5px Inter, "Segoe UI", system-ui, sans-serif !important; }
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-overflow-trigger:is(:hover, .is-open) { background: var(--ob-hover) !important; }
+  html:root body .app.canvas-first-header .titlebar-nav { display: none; }
+  .app.tabs-side .canvas-tabs-side-toggle.canvas-tabs-side-toggle { width: var(--wco-btn); height: var(--wco-btn); margin: 0 4px 0 0; border-color: transparent; border-radius: 8px; background: transparent; color: var(--ob-ink); }
+  .app.tabs-side .canvas-tabs-side-toggle.canvas-tabs-side-toggle:hover { background: var(--ob-hover); }
+
+  /* the list of all tabs, and the menu of + */
+  .canvas-tabs-overflow-menu-portal.canvas-tabs-overflow-menu-portal.canvas-tabs-overflow-menu-portal { width: 320px; margin-top: 9px; padding: 8px; border-radius: 14px; }
+  .canvas-tabs-overflow-menu-portal .canvas-tabs-overflow-item.canvas-tabs-overflow-item.canvas-tabs-overflow-item { min-height: 44px; }
+  .canvas-tabs-overflow-menu-portal.canvas-tabs-overflow-menu-portal .canvas-tabs-overflow-item.canvas-tabs-overflow-item [role="menuitem"][role="menuitem"] { min-height: 44px; font: 500 15px Inter, "Segoe UI", system-ui, sans-serif; }
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-menu { top: calc(100% + 14px); width: 360px; max-height: calc(100dvh - var(--page-top) - 18px); padding: 8px; border: 1px solid var(--ob-edge); border-radius: 14px; background: var(--ob-panel); box-shadow: 0 18px 48px var(--ob-shade); scrollbar-width: none; }
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-eyebrow { padding: 10px 12px 8px; color: var(--ob-soft); font: 600 13.5px/1.2 Inter, "Segoe UI", system-ui, sans-serif; letter-spacing: 0; }
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-eyebrow--files { margin: 8px 12px 0; padding: 16px 0 8px; border-top: 1px solid var(--ob-line); }
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option { gap: 14px; min-height: min(46px, calc((100dvh - 200px) / 11)); padding: 0 12px; border-radius: 8px; }
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option:is(:hover, :focus-visible) { background: var(--ob-hover); }
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option .canvas-tabs-create-option-copy { display: flex; flex: 1; flex-direction: row; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option strong { color: var(--ob-ink); font: 500 15px Inter, "Segoe UI", system-ui, sans-serif; }
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option small { color: var(--ob-soft); font: 400 13.5px Inter, "Segoe UI", system-ui, sans-serif; }
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option .canvas-tabs-create-option-icon { flex: none; width: 21px; height: 21px; margin: 0; padding: 0; border: 0; background: none; }
+
+  /* ---------- boards with their own drawing: the parts in the bottom middle, and one message above them ---------- */
+  .app { --parts-bottom: calc(12px + var(--safe-bottom, 0px)); }
+  .is-raised { --parts-bottom: calc(72px + var(--safe-bottom, 0px)); }
+  :root:has(.is-raised) .sk-offline-layer { --sk-sync-clearance: 144px; }
+  :root:has(.is-raised .sd-test) .sk-offline-layer { --sk-sync-clearance: 206px; }
+  .app .is-parts.is-parts { bottom: var(--parts-bottom); display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: auto; max-width: calc(100% - 24px); padding: 5px; border: 1px solid var(--dd-line); border-radius: 12px; background: var(--dd-surface); box-shadow: var(--dd-shadow); }
+  .app .is-parts.is-parts .ob-part { display: grid; align-content: center; justify-items: center; gap: 5px; box-sizing: border-box; min-width: 68px; height: 50px; min-height: 0; margin: 0; padding: 0 6px; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: var(--dd-ink); font: 500 13px/1 Inter, "Segoe UI", system-ui, sans-serif; white-space: nowrap; }
+  .app .is-parts.is-parts .ob-part:hover:not(:disabled) { background: var(--dd-hover); }
+  .app .is-parts.is-parts .ob-part:is(.is-on, .is-open, [aria-expanded="true"]) { background: var(--dd-hot); color: var(--dd-ink); }
+  .app .is-parts.is-parts > hr { flex: none; width: 1px; height: 32px; margin: 0 6px; border: 0; background: var(--dd-line); }
+  .app .ob-test.ob-test { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 8px; height: 44px; min-height: 0; margin: 0 1px; padding: 0 18px; border: 0; border-radius: 8px; background: var(--ob-gold); box-shadow: none; color: var(--ob-gold-ink); font: 600 14.5px/1 Inter, "Segoe UI", system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
+  .app .ob-test.ob-test:hover:not(:disabled) { background: #f0c665; color: var(--ob-gold-ink); }
+  .app .ob-test.ob-test.is-on, .app .ob-test.ob-test.is-on:hover:not(:disabled) { background: var(--dd-hot); color: var(--dd-ink); }
+  .app .ob-test.ob-test:disabled { opacity: .45; }
+  @media (max-width: 1000px) { .app .is-parts.is-parts .ob-part { min-width: 56px; padding: 0 3px; } .app .ob-test.ob-test { padding: 0 12px; } }
+
+  /* start screens: one look for every kind */
+  .app .ob-start.ob-start { display: block; justify-items: normal; align-content: normal; box-sizing: border-box; overflow: hidden auto; padding: 56px max(96px, calc(50% - 520px)) 150px; text-align: left; }
+  .app .tb-root:has([data-brain-dump-panel]) .ob-start.ob-start { padding-inline: max(96px, min(calc(50% - 520px), calc(100% - 1428px))) 404px; }
+  .app .ob-start.ob-start > * { width: auto; max-width: 1040px; margin-inline: 0; }
+  .app .ob-start.ob-start :is(h1, h2) { margin: 0 0 24px; text-align: left; color: var(--ob-ink); font: 600 32px/1.2 Inter, "Segoe UI", system-ui, sans-serif; letter-spacing: -.02em; }
+  .app .ob-start.ob-start .ob-start-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; margin: 0; padding: 0; }
+  .app .ob-start.ob-start .ob-start-card { display: grid; align-content: start; box-sizing: border-box; width: auto; min-width: 0; margin: 0; padding: 10px 10px 14px; border: 1px solid var(--dd-line); border-radius: 12px; background: var(--dd-surface); box-shadow: none; color: var(--ob-ink); text-align: left; cursor: pointer; pointer-events: auto; }
+  .app .ob-start.ob-start .ob-start-card:hover { border-color: var(--ob-edge); background: var(--dd-hover); }
+  .app .ob-start.ob-start .ob-start-card strong { padding: 0 4px; color: var(--ob-ink); font: 600 15px/1.35 Inter, "Segoe UI", system-ui, sans-serif; }
+  .app .ob-start.ob-start .ob-start-card small { padding: 2px 4px 0; color: var(--ob-soft); font: 400 13.5px/1.4 Inter, "Segoe UI", system-ui, sans-serif; }
+  .app .ob-start.ob-start .ob-start-hint { margin: 20px 0 0; color: var(--ob-soft); font: 400 14.5px/1.4 Inter, "Segoe UI", system-ui, sans-serif; }
 }
 
-/* ---------- ☰ menu: what the side rail held ---------- */
-html body .ska-more { display: grid; gap: 2px; margin: 8px 0 0; padding: 10px 2px 0; border-top: 1px solid var(--sk-hairline, rgb(128 128 128 / 20%)); }
-html body .ska-more .ska-title { padding: 0 2px 4px; }
-html body .ska-more button { box-sizing: border-box; margin: 0; border: 0 !important; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-html body .ska-studios { display: flex; flex-wrap: wrap; gap: 5px; padding-bottom: 6px; }
-html body .ska-studios button { min-height: 28px; padding: 0 9px !important; border-radius: 7px !important; background: rgb(128 138 160 / 16%); font-size: 12px; font-weight: 500; }
-html body .ska-more button:hover { background: rgb(128 138 160 / 28%); }
-html body .ska-more-row { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 0 4px !important; border-radius: 7px !important; font-size: 12px; font-weight: 500; text-align: left; }
+/* What is selected: whose colour it is, the colours, and the rest by name. As high as the view bar beside it. */
+@media (display-mode: window-controls-overlay), (min-width: 768px) {
+  .sketchizi-tool-options-dock:not(.is-compact, .is-icon-dot, .is-text-dock) { --do-h: 38px; --do-w: 32px; --do-dot: 20px; border-radius: 12px; }
+  .sketchizi-tool-options-dock:not(.is-compact, .is-icon-dot, .is-text-dock) .sk-opt-bar { padding: 5px 6px; }
+  .app .sketchizi-tool-options-dock:not(.is-compact, .is-text-dock) .sk-opt-bar > .sk-opt-choice:has(> .sk-opt-word) { font-size: 14.5px; }
+  .app .sketchizi-tool-options-dock:not(.is-compact) .sk-opt-swatch.is-active { box-shadow: none; }
+  .app .sketchizi-tool-options-dock:not(.is-compact) .sk-opt-swatch.is-active .sk-opt-dot { outline: 2px solid var(--dd-gold, #a87408); outline-offset: 2px; }
+}
+.sk-opt-target { display: flex; gap: 2px; margin-right: 8px; padding: 2px; border-radius: 9px; background: var(--dd-hover); }
+.app .sketchizi-tool-options-dock .sk-opt-target button { height: calc(var(--do-h) - 4px); padding: 0 14px; border-radius: 7px; font-size: 14.5px; font-weight: 500; }
+.app .sketchizi-tool-options-dock .sk-opt-target button[aria-pressed="true"] { background: var(--dd-hot); }
+.app.theme-dark { --dd-gold: #e8b64c; }

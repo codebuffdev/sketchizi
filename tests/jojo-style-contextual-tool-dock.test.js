@@ -21,13 +21,13 @@ test("the options have names on wide screens, and what is changed less often is 
   assert.doesNotMatch(dock, /PropertiesPanel|properties-panel/);
   assert.doesNotMatch(dock, /label=\{compact \? "Details" : "More"\}/);
   const inline = dock.slice(dock.indexOf("const roughnessIcons = "), dock.indexOf("const detailRows = compact"));
-  for (const name of ["Width: ", "Line style: ", "Fill pattern", "Path: ", "Start arrowhead", "Swap ends", "End arrowhead", "Sketchiness", "Round corners", "Pen pressure", "Filled", "Layer order", "Line color", "Fill color", "More style options"]) assert.ok(inline.includes(name), name);
-  for (const panel of ["width", "style", "line", "fill", "more", "path", "start", "end", "opacity", "layer"]) assert.match(dock, new RegExp(`\\n    ${panel}: \\["`), panel);
+  for (const name of ["Width: ", "Line style: ", "Fill pattern", "Path: ", "Start arrowhead", "Swap ends", "End arrowhead", "Sketchiness", "Round corners", "Pen pressure", "Filled", "Layer order", "More style options"]) assert.ok(inline.includes(name), name);
+  for (const panel of ["width", "style", "more", "path", "start", "end", "opacity", "layer"]) assert.match(dock, new RegExp(`\\n    ${panel}: \\["`), panel);
   assert.match(dock, /<OpacitySlider value=\{opacityValue\}/);
   const more = dock.slice(dock.indexOf("const detailRows = compact"), dock.indexOf("align & arrange (2 or more"));
   for (const row of ["Fill style", "Corners", "Path", "Start", "End", "Direction", "Pressure", "Sketchiness"]) assert.ok(more.includes(`<PanelRow label="${row}">`), row);
   assert.match(more, /<OpacityRow/);
-  assert.ok(dock.includes("{!named && colorControls}{!named && !armedStamp && <Separator />}"), "one set of colors stays in the bar; a stamp to be placed has nothing after them");
+  assert.ok(dock.includes("{colorControls}{!armedStamp && <Separator />}"), "the colors stay in the bar; a stamp to be placed has nothing after them");
 });
 
 test("Excalidraw's native selection properties panel is suppressed", () => {

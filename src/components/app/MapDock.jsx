@@ -23,6 +23,7 @@ function isTypingTarget(target) {
  *  - Esc, or the "Esc ×" badge, closes it from either state and unpins it.
  *  - Scrolling, panning or zooming the canvas auto-opens it ("peek") so the
  *    user never loses their place; it tucks away once the camera is still.
+ *  - `corner` (computers): no button and nothing by itself. "Map" in the View panel, or M, keeps it in the corner.
  */
 export default function MapDock({
   apiRef,
@@ -31,13 +32,14 @@ export default function MapDock({
   onClose,
   isDarkTheme = true,
   onViewportChange,
+  corner = false,
 }) {
   const [hovering, setHovering] = useState(false);
   const wrapRef = useRef(null);
   const leaveTimerRef = useRef(0);
   const draggingRef = useRef(false);
-  const { peeking, dismiss: dismissPeek } = useMapAutoPeek({ apiRef });
-  const open = pinned || hovering || peeking;
+  const { peeking, dismiss: dismissPeek } = useMapAutoPeek({ apiRef, enabled: !corner });
+  const open = corner ? pinned : pinned || hovering || peeking;
   // Esc / "1" belong to the map only when the user engaged it (hover or pin),
   // never while it is merely peeking during a scroll.
   const engaged = pinned || hovering;
@@ -115,11 +117,11 @@ export default function MapDock({
   return (
     <div
       ref={wrapRef}
-      className={`sk-map-wrap${open ? " is-open" : ""}${peeking && !engaged ? " is-peeking" : ""}`}
+      className={`sk-map-wrap${corner ? " is-corner" : ""}${open ? " is-open" : ""}${peeking && !engaged ? " is-peeking" : ""}`}
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
     >
-      <button
+      {!corner && <button
         type="button"
         className={`sk-map-pill${pinned ? " is-pinned" : ""}${open ? " is-open" : ""}`}
         onClick={onTogglePinned}
@@ -133,7 +135,7 @@ export default function MapDock({
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M9 4 3 6.5v13L9 17l6 3 6-2.5v-13L15 7zM9 4v13M15 7v13" />
         </svg>
-      </button>
+      </button>}
       {open && (
         <div
           id="sk-map-popover"

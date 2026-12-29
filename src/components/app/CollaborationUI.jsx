@@ -195,6 +195,12 @@ export default function CollaborationUI({
     if (!nextSession) { setRecoveryView("sessions"); setRecoverySessionId(null); }
   };
 
+  useEffect(() => {
+    const ask = () => setLifecycleConfirmation(true); // "End the session" under Share
+    window.addEventListener("sketchizi:end-session", ask);
+    return () => window.removeEventListener("sketchizi:end-session", ask);
+  }, []);
+
   const isLive = Boolean(role) && status !== "disconnected";
   const endedDrafts = recoverySessions.reduce((sum, item) => sum + item.drafts.length, 0);
   const controls = isLive ? (

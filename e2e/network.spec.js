@@ -10,6 +10,7 @@ async function openNetwork(page) {
   return tab;
 }
 const machine = (tab, name) => tab.locator(".nl-device", { hasText: name });
+const more = (tab) => tab.getByRole("toolbar", { name: "Drawing tools" }).getByRole("button", { name: "More" }).click();
 const chosen = (tab) => tab.getByRole("toolbar", { name: "Selected" });
 
 test("the broken example names one fault at a time, and four clicks repair it", async ({ page }) => {
@@ -99,14 +100,14 @@ test("tools: every tool has a name, and the problems can be hidden and brought b
   await tab.getByRole("button", { name: /^Find the four faults/ }).click();
   await tab.getByRole("button", { name: "Hide this" }).click();
   await expect(tab.locator(".nl-advice")).toHaveCount(0);
-  await tab.getByRole("button", { name: "Tools" }).click();
+  await more(tab);
   for (const name of ["Plan addresses", "Packets sent", "Walk me through it", "Save as a picture or text"]) await expect(tab.getByRole("menuitem", { name })).toBeVisible();
   await tab.getByRole("menuitem", { name: /All problems/ }).click();
   const panel = tab.getByRole("complementary", { name: "Problems" });
   await expect(panel).toBeVisible();
   await panel.getByRole("button", { name: "Close" }).click();
   await expect(tab.locator(".nl-advice")).toBeVisible();
-  await tab.getByRole("button", { name: "Examples" }).click();
+  await more(tab);
   await tab.getByRole("menuitem", { name: /^Home/ }).click();
   await expect(tab.locator(".nl-result")).toContainText("Undo brings your network back");
 });
@@ -160,7 +161,7 @@ test("the addresses on the cables can be switched off, also for the next visit",
   const tab = await openNetwork(page), words = page.locator(".nl-root .nl-cable text");
   await tab.getByRole("button", { name: /^Home/ }).click();
   await expect(words.first()).toBeVisible();
-  await tab.getByRole("button", { name: "Tools" }).click();
+  await more(tab);
   await tab.getByRole("menuitemcheckbox", { name: /Addresses on cables/ }).click();
   await expect(words).toHaveCount(0);
   await page.waitForTimeout(1500); // the tab saves a moment later
@@ -170,7 +171,7 @@ test("the addresses on the cables can be switched off, also for the next visit",
 });
 
 test("areas and notes: drawn, moved with their machines, renamed, removed, and kept after a reload", async ({ page }) => {
-  const tab = await openNetwork(page), parts = tab.getByRole("toolbar", { name: "Machines" });
+  const tab = await openNetwork(page), parts = tab.getByRole("toolbar", { name: "Drawing tools" });
   await tab.getByRole("button", { name: /^Office and branch/ }).click();
   // With machines selected the area goes around them.
   await machine(tab, "R2").click();

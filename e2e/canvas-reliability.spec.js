@@ -219,7 +219,7 @@ test("the folded dock list is inert, and React no longer warns about the attribu
   page.on("console", (m) => { if (/non-boolean attribute/.test(m.text())) warnings.push(m.text()); });
   await openCanvas(page);
   await expect(page.locator(".sketchizi-tool-sidebar-list")).not.toHaveAttribute("inert", /.*/);
-  await page.locator(".sketchizi-tool-sidebar-expand").click();
+  await page.keyboard.press("\\");
   await expect(page.locator(".sketchizi-tool-sidebar-list")).toHaveAttribute("inert", "");
   expect(warnings).toEqual([]);
 });

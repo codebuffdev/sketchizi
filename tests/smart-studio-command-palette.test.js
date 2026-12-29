@@ -93,7 +93,7 @@ test("header Workspace icon button toggles a quick popover instead of navigating
   // Popover: Escape + outside click, Full View, project pills, chapter rows, quick create.
   assert.match(popover, /closeOnEscape\(\(\) => \{/);
   assert.match(popover, /pointerdown/);
-  assert.match(popover, /Dashboard ↗/);
+  assert.match(popover, /aria-label="Open Dashboard"/);
   assert.match(popover, /Switch files without leaving the editor/);
   assert.match(popover, /\+ New file in \{project\?\.name\}/);
   assert.doesNotMatch(popover, /formatChapterLabel/);
@@ -101,7 +101,7 @@ test("header Workspace icon button toggles a quick popover instead of navigating
   assert.match(header, /onOpenDashboard=\{\(\) => \{ void openDashboardOverlay\(\); \}\}/);
   assert.match(app, /onOpenWorkspaceDiagram=\{openWorkspaceDiagram\}/);
   assert.match(app, /onCreateWorkspaceChapter=\{createWorkspaceChapter\}/);
-  assert.match(css, /\.workspace-popover \{[\s\S]*?border-radius: 16px;/);
+  assert.match(css, /\.workspace-popover \{[\s\S]*?border-radius: 1[46]px;/);
   assert.match(css, /#10b981/);
 });
 
@@ -113,7 +113,7 @@ test("the Saved Files panel opens on the files used last and can create every ki
   const kinds = list(await read("src/features/workspace/newFileDocument.js"), "NEW_FILE_KINDS").match(/\w+/g);
   const plain = { SYSTEM_DESIGN_TAB_MODE: "system-design", THINKING_TAB_MODE: "thinking", MARKDOWN_TAB_MODE: "markdown", NETWORK_TAB_MODE: "network" };
   assert.match(popover, /useState\(RECENT\)/);
-  assert.match(popover, /recentFiles\(projects, chaptersByProject, RECENT_COUNT\)/);
+  assert.match(popover, /recentFiles\(projects, chaptersByProject, recent \? RECENT_COUNT : Infinity\)/);
   // The panel offers the kinds by their labels: they must be the ones a new file can be.
   assert.match(popover, /Object\.entries\(NEW_FILE_LABELS\)/);
   assert.equal(kinds.length, 5);

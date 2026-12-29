@@ -49,7 +49,7 @@ export function PatternThumb({ kind, size = 54 }) {
   }
   // "blank" (no pattern) draws only the background tile.
   return (
-    <svg className="csp-thumb" viewBox="0 0 54 54" width={size} height={size} aria-hidden="true" focusable="false">
+    <svg className="csp-thumb" viewBox="0 0 54 54" preserveAspectRatio="xMidYMid slice" width={size} height={size} aria-hidden="true" focusable="false">
       <rect width="54" height="54" className="csp-thumb-bg" />
       <g className="csp-thumb-lines" fill="none" strokeWidth="1">{body}</g>
     </svg>

@@ -19,7 +19,7 @@ export const SEL = {
 
   primaryDock: ".sketchizi-tool-sidebar",
   primaryDockToggle: ".sketchizi-tool-sidebar-active",
-  primaryDockCollapse: ".sketchizi-tool-sidebar-expand",
+  primaryDockCollapse: ".sketchizi-tool-sidebar-active",
   primaryDockChildRail: ".sketchizi-tool-sidebar-child-rail",
   primaryDockButton: ".sketchizi-tool-sidebar-list .sketchizi-tool-sidebar-button",
 

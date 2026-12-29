@@ -28,7 +28,8 @@ const line = (page, words) => page.locator(".mdt-paper .mdb-edit", { hasText: wo
 
 const view = (page) => page.locator(".mdt-view-bar");
 const pressView = (page, name) => view(page).getByRole("button", { name, exact: true }).click();
-const toggleIn = async (page, name) => { await pressView(page, "View options"); await view(page).getByRole("menuitemcheckbox", { name }).click(); await page.keyboard.press("Escape"); };
+const focusMode = async (page) => { await pressView(page, "View options"); await page.getByRole("switch", { name: "Focus mode" }).click(); };
+const toggleIn = async (page, name) => { await pressView(page, "View options"); await page.getByRole("dialog", { name: "View" }).getByRole("switch", { name }).click(); await page.keyboard.press("Escape"); };
 
 test("insert and turn into work at the caret", async ({ page }) => {
   await open(page, "First line\n\nSecond line");
@@ -64,7 +65,7 @@ test("the view is in the bar below, the rest behind the three dots", async ({ pa
   await pressView(page, "Redo");
   await expect(line(page, "Some words")).toHaveText("Some words here more");
   await expect(page.locator(".mdt-minimap, .mdt-minimap-card").first()).toBeVisible();
-  await pressView(page, "Minimap");
+  await toggleIn(page, "Map");
   await expect(page.locator(".mdt-minimap, .mdt-minimap-card")).toHaveCount(0);
   await toggleIn(page, "Outline");
   await expect(page.locator(".mdt-outline")).toHaveCount(0);
@@ -102,7 +103,7 @@ test("the view is in the bar below, the rest behind the three dots", async ({ pa
   await press(page, "More");
   await page.locator(".mdt-paper h1").click(); // a click on the page closes it
   await expect(dock(page).getByRole("menu")).toHaveCount(0);
-  await pressView(page, "Focus mode");
+  await focusMode(page);
   await expect(dock(page).getByRole("button", { name: "Insert" })).toHaveCount(0);
   await expect(dock(page).getByRole("button", { name: "Exit focus mode" })).toBeVisible();
 });
@@ -149,7 +150,7 @@ test("focus mode has its few buttons in the dock, in the same place, and the pag
   await open(page, Array.from({ length: 30 }, (_, i) => `## Heading ${i}\n\nwords ${i}`).join("\n\n"));
   await press(page, "Done");
   const x = (await dock(page).boundingBox()).x;
-  await pressView(page, "Focus mode");
+  await focusMode(page);
   await expect(page.locator(".app.is-zen-mode")).toHaveCount(1);
   await expect(dock(page).getByRole("button")).toHaveCount(4);
   await expect(page.locator(".sk-hud-dock")).toBeHidden();

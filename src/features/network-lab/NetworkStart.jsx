@@ -19,14 +19,15 @@ export function NetworkPreview({ example }) {
 
 /** Shown on an empty Network tab. Only the cards take clicks, so machines can be dropped between them. */
 export default function NetworkStart({ onBlank, onOpen }) {
-  const card = (key, art, title, text, onClick) => <button key={key} type="button" className="nl-start-card" onClick={onClick}><span className="nl-start-art">{art}</span><strong>{title}</strong><small>{text}</small></button>;
+  const card = (key, art, title, text, onClick) => <button key={key} type="button" className="nl-start-card ob-start-card" onClick={onClick}><span className="nl-start-art">{art}</span><strong>{title}</strong><small>{text}</small></button>;
   return (
-    <section className="nl-startscreen" aria-labelledby="nl-start-title">
+    <section className="nl-startscreen ob-start" aria-labelledby="nl-start-title">
       <h2 id="nl-start-title">What are you building?</h2>
-      <div className="nl-start-cards">
+      <div className="nl-start-cards ob-start-cards">
         {card("blank", <NetIcon name="plus" size={34} />, "Blank", "Start from an empty board", onBlank)}
         {EXAMPLES.map((example) => card(example.id, <NetworkPreview example={example} />, example.name, example.about, () => onOpen(example)))}
       </div>
+      <p className="ob-start-hint">Or place a machine from the bar below and begin. These cards leave as soon as you do.</p>
     </section>
   );
 }

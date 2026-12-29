@@ -139,9 +139,9 @@ test("a page opened from a file has its drawings", async ({ page: tab }) => {
   const box = { id: "box", type: "rectangle", x: 3 * 40_000, y: 4 * 40_000, width: 160, height: 90, angle: 0, strokeColor: "#1e1e1e", backgroundColor: "transparent", fillStyle: "solid", strokeWidth: 2, strokeStyle: "solid", roughness: 0, opacity: 100, groupIds: [], frameId: null, roundness: null, seed: 1, version: 1, versionNonce: 1, isDeleted: false, boundElements: null, updated: 1, link: null, locked: false, index: "a0" };
   const { elements, extensions } = pageDoc("From a file\n\n```sketchizi-diagram\ndrawing:3_4\n```\n\nEnd", [box]);
   const file = { type: "sketchizi", formatVersion: 1, metadata: {}, extensions, diagram: { type: "excalidraw", version: 2, elements, appState: {}, files: {} } };
-  await tab.getByRole("button", { name: "Create new tab" }).click();
+  await tab.locator(".desktop-app-workspace-trigger").first().click();
   const chooser = tab.waitForEvent("filechooser");
-  await tab.getByRole("menuitem", { name: /This computer/ }).click();
+  await tab.getByRole("button", { name: "Open from this computer" }).click();
   await (await chooser).setFiles({ name: "Plan.sketchizi", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) });
   await expect(tab.getByText("From a file").first()).toBeVisible();
   await expect(tab.locator(".mdb-drawing-picture svg path").first()).toBeVisible();
@@ -194,7 +194,7 @@ test("the minimap shows the lines of a drawing, and follows a change to it", asy
   await expect.poll(painted).toBeGreaterThan(5);
   const before = await painted();
   await tab.locator(".mdb-drawing-body").dblclick();
-  await tab.keyboard.press("p"); await stroke(tab, 60); await done(tab);
+  await tab.keyboard.press("p"); await stroke(tab, 120); await done(tab);
   await expect.poll(painted).toBeGreaterThan(before);
 });
 

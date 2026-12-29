@@ -18,6 +18,7 @@ for (const theme of ["light", "dark"]) {
     await expect(page.getByRole("textbox", { name: "What are we brainstorming?" })).toBeFocused();
     await shoot(page, `bs-empty-${theme}`);
 
+    await page.getByRole("button", { name: "Brain dump", exact: true }).click();
     const box = page.getByRole("textbox", { name: "Capture a thought" });
     const ideas = ["People forget to save their work", "What happens when the internet drops while someone is in the middle of a drawing?", "Autosave every change", "Show a small saved sign near the tab name", "/i Most people never open settings", "Keep the last ten versions"];
     for (const idea of ideas) { await box.fill(idea); await box.press("Enter"); }
@@ -31,7 +32,7 @@ for (const theme of ["light", "dark"]) {
     // Plain notes carry no badge; other types do.
     await expect(page.locator(".tb-pill")).toHaveText(["Question", "Insight"]);
 
-    await page.getByRole("button", { name: "More", exact: true }).last().click();
+    await page.locator(".is-board [data-slot=more]").click();
     await shoot(page, `bs-more-${theme}`);
     await page.getByRole("menuitem", { name: "Tidy up" }).click();
     await page.waitForTimeout(200);
@@ -59,7 +60,7 @@ test("Enter on a topic makes a map; Tab adds the first branch", async ({ page })
 
 test("a new card: type its idea, Enter goes to the details", async ({ page }) => {
   await openBoard(page);
-  await page.getByRole("button", { name: "Blank", exact: true }).click();
+  await page.getByRole("button", { name: /^Blank/ }).click();
   await page.keyboard.press("n");
   await page.keyboard.type("An idea that is a good deal longer than one line of a card can hold");
   await expect(page.locator("textarea.tb-card-title")).toHaveValue(/one line of a card can hold$/);
@@ -80,24 +81,21 @@ test("on a phone the start fits the screen", async ({ page }) => {
 });
 
 for (const width of [2000, 1440, 1200, 960]) {
-  test(`the start is in the middle with the panel open or closed, and never under it (${width})`, async ({ page }) => {
+  test(`the start stays clear of the dock and of an open panel (${width})`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await openBoard(page);
-    const start = page.locator(".tb-empty");
-    const panel = page.locator("[data-brain-dump-panel]");
-    const middle = async () => { const at = await start.boundingBox(); return at.x + at.width / 2; };
+    const start = page.locator(".ob-start"), panel = page.locator("[data-brain-dump-panel]");
     const toggle = page.getByRole("button", { name: "Brain dump", exact: true });
-    if (!await panel.count()) await toggle.click();
+    const right = async (locator) => { const box = await locator.boundingBox(); return box.x + box.width; };
+    await expect(panel).toHaveCount(0); // it opens when asked for
+    for (const part of await start.locator("h2, form, button").all()) expect((await part.boundingBox()).x).toBeGreaterThanOrEqual(await right(page.locator(".is-board")));
+    await toggle.click();
     await page.waitForTimeout(250);
-    const at = await start.boundingBox();
-    expect(at.x).toBeGreaterThanOrEqual(0);
-    expect(at.x + at.width).toBeLessThanOrEqual((await panel.boundingBox()).x);
-    if (width >= 1440) expect(Math.abs(await middle() - width / 2)).toBeLessThan(1);
-    await shoot(page, `bs-centre-${width}`);
+    for (const part of await start.locator("h2, form, button").all()) expect(await right(part)).toBeLessThanOrEqual((await panel.boundingBox()).x);
+    await shoot(page, `bs-start-${width}`);
     await toggle.click();
     await expect(panel).toHaveCount(0);
-    expect(Math.abs(await middle() - width / 2)).toBeLessThan(1);
-    // The map begins where the topic was typed.
+    // The map begins in the middle.
     await page.getByRole("textbox", { name: "What are we brainstorming?" }).fill("Better onboarding");
     await page.keyboard.press("Enter");
     const root = await page.locator("[data-mm-node]").boundingBox();
@@ -176,42 +174,46 @@ test("every framework opens whole on the screen, and the lists show them", async
 });
 
 for (const [name, size] of [["computer", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
-  test(`the dock names every button, lights only the tool in hand and fits the screen (${name})`, async ({ page }) => {
+  test(`the docks light only the tool in hand and fit the screen (${name})`, async ({ page }) => {
     await page.setViewportSize(size);
     await openBoard(page);
-    await page.getByRole("button", { name: "Blank", exact: true }).click();
-    const dock = page.getByRole("toolbar", { name: "Board tools" });
+    await page.getByRole("button", { name: /^Blank/ }).click();
+    // A computer has the drawing tools at the left and the parts below; a phone has them all in one row.
+    const computer = name === "computer", dock = page.getByRole("toolbar", { name: "Board tools" });
+    const tools = computer ? page.getByRole("toolbar", { name: "Drawing tools" }).filter({ visible: true }) : dock;
     const panel = page.getByRole("button", { name: "Brain dump", exact: true });
     if (await panel.getAttribute("aria-expanded") === "true") await page.getByRole("button", { name: /Close/ }).last().click();
-    const names = ["Select", "Move", "Card", "Group", "Connect", "Sticky", "Text", "Draw", "Frameworks", "Brain dump", "More"];
-    await expect(dock.locator(".tb-dock-btn > span")).toHaveText(names);
-    const lit = dock.locator(".tb-dock-btn.is-on");
-    await expect(lit).toHaveText(["Select"]);
+    const names = computer ? ["Card", "Group", "Sticky", "Frameworks", "Brain dump"] : ["Select", "Move", "Card", "Group", "Connect", "Sticky", "Text", "Draw", "Frameworks", "Brain dump", "More"];
+    await expect(dock.getByRole("button")).toHaveText(names);
+    if (computer) expect(await tools.getByRole("button").evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")))).toEqual(["Select", "Move", "Connect", "Draw", "Text", "Eraser", "More"]);
+    const lit = async (tool) => { await expect(tools.locator('[aria-pressed="true"]')).toHaveCount(1); await expect(tools.getByRole("button", { name: tool, exact: true })).toHaveAttribute("aria-pressed", "true"); };
+    await lit("Select");
     await panel.click();
-    await expect(lit).toHaveText(["Select"]); // an open panel is not a tool
+    await lit("Select"); // an open panel is not a tool
     await panel.click();
-    await dock.getByRole("button", { name: "Draw" }).click();
-    await expect(lit).toHaveText(["Draw"]);
-    await page.getByRole("button", { name: "Eraser", exact: true }).click();
-    await expect(lit).toHaveText(["Draw"]);
+    await tools.getByRole("button", { name: "Draw" }).click();
+    await lit("Draw");
+    await (computer ? tools : page).getByRole("button", { name: "Eraser", exact: true }).click();
+    await lit(computer ? "Eraser" : "Draw");
     await expect(page.getByRole("toolbar", { name: "Eraser" })).toBeVisible();
     await page.getByRole("button", { name: "Pen", exact: true }).click();
     await shoot(page, `dock-draw-${name}`);
-    await dock.getByRole("button", { name: "Draw" }).click();
-    await expect(lit).toHaveText(["Select"]);
+    await tools.getByRole("button", { name: "Draw" }).click();
+    await lit("Select");
 
     await page.keyboard.press("c");
     await page.keyboard.press("Escape");
-    await dock.getByRole("button", { name: "More" }).click();
+    await tools.getByRole("button", { name: "More" }).click();
     const carry = page.getByRole("menuitemcheckbox", { name: "Move cards with their group" });
     await expect(carry).toHaveAttribute("aria-checked", "true");
     await carry.click();
+    if (computer) await tools.getByRole("button", { name: "More" }).click(); // the menu closed itself
     await expect(carry).toHaveAttribute("aria-checked", "false");
     await shoot(page, `dock-more-${name}`);
     // Nothing runs off the screen or lies on another bar.
     const box = (locator) => locator.evaluate((el) => el.getBoundingClientRect().toJSON());
-    for (const it of [dock, page.locator(".tb-send-pop")]) { const b = await box(it); expect(b.left).toBeGreaterThanOrEqual(0); expect(b.right).toBeLessThanOrEqual(size.width); expect(b.bottom).toBeLessThanOrEqual(size.height); }
-    const d = await box(dock); const z = await box(page.locator(".tb-zoom"));
+    for (const it of [dock, tools, computer ? page.locator(".is-board-menu") : page.locator(".tb-send-pop")]) { const b = await box(it); expect(b.left).toBeGreaterThanOrEqual(0); expect(b.right).toBeLessThanOrEqual(size.width); expect(b.bottom).toBeLessThanOrEqual(size.height); }
+    const d = await box(dock); const z = await box(page.locator(computer ? ".ob-view-bar" : ".tb-zoom").filter({ visible: true }));
     expect(z.right <= d.left || z.bottom <= d.top).toBe(true);
     await page.keyboard.press("Escape");
     await dock.getByRole("button", { name: "Frameworks" }).click();
@@ -221,14 +223,14 @@ for (const [name, size] of [["computer", { width: 1440, height: 900 }], ["phone"
 
 test("the dock, undo and zoom, the pen bar and the focus button never cover each other, at any width", async ({ page }) => {
   await openBoard(page);
-  await page.getByRole("button", { name: "Blank", exact: true }).click();
+  await page.getByRole("button", { name: /^Blank/ }).click();
   const panel = page.getByRole("button", { name: "Brain dump", exact: true });
   if (await panel.getAttribute("aria-expanded") === "true") await panel.click();
   await page.getByRole("button", { name: "Draw", exact: true }).click();
   for (const width of [1440, 1141, 1100, 1001, 1000, 921, 900, 821, 800, 700, 640, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.waitForTimeout(250);
-    const boxes = await page.evaluate(() => [".tb-dock", ".tb-zoom", ".tb-sketch-options", ".sk-hud-dock"].map((sel) => ({ sel, el: document.querySelector(sel) })).filter(({ el }) => el?.getClientRects().length).map(({ sel, el }) => ({ sel, ...el.getBoundingClientRect().toJSON() })));
+    const boxes = await page.evaluate(() => [".tb-dock", ".tb-zoom", ".tb-root .ob-view-bar", ".is-board", ".tb-sketch-options", ".sk-hud-dock"].map((sel) => ({ sel, el: document.querySelector(sel) })).filter(({ el }) => el?.getClientRects().length).map(({ sel, el }) => ({ sel, ...el.getBoundingClientRect().toJSON() })));
     expect(boxes.length).toBeGreaterThanOrEqual(3);
     for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) {
       expect(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top, `${a.sel} and ${b.sel} at ${width}`).toBe(true);
@@ -239,7 +241,7 @@ test("the dock, undo and zoom, the pen bar and the focus button never cover each
 
 test("text can be in Space Grotesk or Kalam, and both are really loaded", async ({ page }) => {
   await openBoard(page);
-  await page.getByRole("button", { name: "Blank", exact: true }).click();
+  await page.getByRole("button", { name: /^Blank/ }).click();
   const at = [[300, 250, "Space Grotesk", "Heading"], [300, 350, "Kalam", "Heading"], [300, 450, "Space Grotesk", "Medium"], [300, 520, "Kalam", "Medium"]];
   for (const [x, y, font, size] of at) {
     await page.keyboard.press("t");
@@ -261,7 +263,7 @@ test("text can be in Space Grotesk or Kalam, and both are really loaded", async 
 test("a checklist: one button, Enter for the next item, tick, add more, undo", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("diagram-app-theme", "dark"));
   await openBoard(page);
-  await page.getByRole("button", { name: "Blank", exact: true }).click();
+  await page.getByRole("button", { name: /^Blank/ }).click();
   await page.keyboard.press("n");
   await page.keyboard.type("Learning AI");
   await page.keyboard.press("Escape");
@@ -323,7 +325,7 @@ test("card text is easy to read, and a board saved with smaller text opens witho
   await openBoard(page);
   // What a board looked like before the text got bigger.
   await page.addStyleTag({ content: ".tb-root .tb-card-title-box { font-size: 13px !important; } .tb-root .tb-card-body, .tb-root .tb-body-edit { font-size: 10px !important; } .tb-root .tb-check { height: 14px; }" });
-  await page.getByRole("button", { name: "Pros and cons", exact: true }).click();
+  await page.getByRole("button", { name: /^Pros and cons/ }).click();
   const cards = page.locator(".tb-card");
   await expect(cards.nth(1)).toBeVisible();
   await cards.first().dblclick();

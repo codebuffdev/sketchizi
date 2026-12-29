@@ -27,6 +27,12 @@ import { Choice } from "./NetworkFields.jsx";
 import NetIcon from "./NetworkIcons.jsx";
 import NetworkSettings, { CableSettings, ProblemList } from "./NetworkSettings.jsx";
 import NetworkTerminal from "./NetworkTerminal.jsx";
+import BoardDock, { partsRoom, useRaisedDock } from "../../components/app/BoardDock.jsx";
+import { FrameViewBar } from "../../components/app/ViewBar.jsx";
+import ViewPanel from "../../components/app/ViewPanel.jsx";
+import { SwitchRow } from "../../components/app/barParts.jsx";
+import { useOneBar } from "../hud/useOneBar.js";
+import { EXAMPLES } from "./networkExamples.js";
 import "./network-lab.css";
 
 setLabDescriber(labInWords);
@@ -51,7 +57,9 @@ const isTyping = (target) => target instanceof Element && Boolean(target.closest
 const takeKeys = (stage) => { const at = document.activeElement; if (at instanceof HTMLElement && (isTyping(at) || !stage?.contains(at))) at.blur(); };
 const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming = null, active = true, isDarkTheme, onChange, showToast }) {
+export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming = null, active = true, isDarkTheme, onChange, showToast, onToggleZen = null }) {
+  const oneBar = useOneBar();
+  const [dockRef, raised] = useRaisedDock(oneBar);
   const [lab, setLabState] = useState(() => readLab(stored));
   const [view, setViewState] = useState(() => lastViews.get(tabId) || { x: 0, y: 0, zoom: 1 });
   const [selected, setSelected] = useState([]); // machines, areas and notes, by id
@@ -137,11 +145,13 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
   }, [setView]);
   /** Moves the view there in a moment, unless something else moves it meanwhile. `room.current.at` says it was not the person. */
   const room = useRef(null); // { from, at }: the view before the panel took its place, and the one it has now
+  const gliding = useRef(0);
   const glide = useCallback((to) => {
+    const turn = gliding.current += 1; // one that starts takes over from one that is still moving
     const from = viewRef.current, start = performance.now(), whole = calm() ? 0 : 180;
     let mine = from;
     const step = (now) => {
-      if (viewRef.current !== mine) return;
+      if (viewRef.current !== mine || gliding.current !== turn) return;
       const t = whole ? clamp((now - start) / whole, 0, 1) : 1, ease = 1 - (1 - t) ** 3, between = (key) => from[key] + (to[key] - from[key]) * ease;
       mine = t < 1 ? { x: between("x"), y: between("y"), zoom: between("zoom") } : to;
       if (room.current) room.current.at = mine;
@@ -154,7 +164,9 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
   const fit = useCallback((withPanel = Boolean(panelRef.current), below = 0) => {
     const around = boundsOf(allItems(labRef.current)), box = stageRef.current?.getBoundingClientRect();
     if (!box?.width) return;
-    const phone = box.width < 700, right = !phone && withPanel ? PANEL + 80 : phone ? 16 : 80, left = phone ? 16 : 40, top = phone ? 170 : 162, bottom = (phone ? (withPanel ? box.height * 0.5 : 130) : 92) + below; // below the two rows at the top, above the machines
+    // Below the two rows at the top and above the machines; from 768px up everything that is said stands above the machines.
+    const phone = box.width < 700, parts = partsRoom(stageRef.current), right = !phone && withPanel ? PANEL + (parts ? 36 : 80) : phone ? 16 : parts ? 24 : 80, left = parts ? 84 : phone ? 16 : 40;
+    const top = parts ? 28 : phone ? 170 : 162, bottom = (parts ? parts + 60 : phone ? (withPanel ? box.height * 0.5 : 130) : 92) + (parts ? Math.max(0, below - 60) : below);
     const width = Math.max(120, box.width - left - right), height = Math.max(120, box.height - top - bottom);
     if (!around) { setView({ x: left + width / 2, y: top + height / 2, zoom: 1 }); return; }
     const { x: x1, y: y1 } = around, x2 = x1 + around.width, y2 = y1 + around.height;
@@ -697,8 +709,19 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
   const marks = draft ? [...marksOf(lab), draft] : marksOf(lab);
   const drawMark = (mark) => <NetworkMark key={mark.id} mark={moved?.[mark.id] ? { ...mark, ...moved[mark.id] } : mark} selected={selected.includes(mark.id)} alone={chosenMark?.id === mark.id} editing={editing === mark.id} onDown={(event) => onDeviceDown(event, mark.id)} onResize={onResize} onEdit={() => rename(mark.id)} onPick={() => pick([mark.id])} onDone={(text) => endEditing(mark.id, text)} />;
 
+  const tools = [
+    ...(setup.changes.length ? [{ name: "Set it up for me", icon: "setup", title: "Fill in addresses, routes, DHCP and NAT where they are missing", run: setItUp }] : []),
+    { name: "All problems", icon: "problems", title: "What is wrong or not set up yet", count: problems.length, serious: serious.length > 0, run: () => { setHushed(false); openPanel("problems"); } },
+    { name: "Plan addresses", icon: "planner", title: "Subnetting, VLSM and supernetting", run: () => openPanel("planner") },
+    { name: "Packets sent", icon: "packets", title: "What was sent, step by step", run: () => openPanel("packets") },
+    { name: "Walk me through it", icon: "walk", disabled: !lab.devices.length, run: walk },
+    { name: "Addresses on cables", icon: "cable", on: addresses, title: "Show the addresses of routers beside their ports", run: switchAddresses },
+    null,
+    { name: "Save as a picture or text", icon: "save", disabled: !lab.devices.length, run: () => openPanel("save") },
+  ];
+
   return (
-    <div ref={stageRef} className={`nl-root ${isDarkTheme ? "is-dark" : "is-light"}${cable || holding ? " is-cabling" : ""}${drawing ? " is-drawing" : ""}${pinging ? " is-pinging" : ""}${shownPanel ? " has-panel" : ""}${shownPanel === "machine" && shownPart === "terminal" ? " has-terminal" : ""}${tour ? " is-touring" : ""}`} onPointerMove={holding ? (event) => { const spot = toWorld(event); setPulled((now) => (now?.held ? { ...now, ...spot } : now)); } : undefined}>
+    <div ref={stageRef} className={`nl-root ${isDarkTheme ? "is-dark" : "is-light"}${raised ? " is-raised" : ""}${cable || holding ? " is-cabling" : ""}${drawing ? " is-drawing" : ""}${pinging ? " is-pinging" : ""}${shownPanel ? " has-panel" : ""}${shownPanel === "machine" && shownPart === "terminal" ? " has-terminal" : ""}${tour ? " is-touring" : ""}`} onPointerMove={holding ? (event) => { const spot = toWorld(event); setPulled((now) => (now?.held ? { ...now, ...spot } : now)); } : undefined}>
       <div className="nl-world-area" onPointerDown={onStageDown} onDoubleClick={(event) => { if (!event.target.closest(".nl-device, .nl-cable-hit, .nl-zone, .nl-memo")) fit(); }} style={{ backgroundPosition: `${view.x}px ${view.y}px`, backgroundSize: `${GRID * view.zoom * (view.zoom < 0.5 ? 2 : 1)}px ${GRID * view.zoom * (view.zoom < 0.5 ? 2 : 1)}px` }}>
         <div className="nl-world" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}>
           {marks.filter((mark) => mark.kind === "area").map(drawMark)}
@@ -742,14 +765,28 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
       {starting && <NetworkStart onBlank={() => { blankTabs.add(tabId); setBlank(true); }} onOpen={start} />}
       {isEmptyLab(lab) && blank && !draft && !drawing && <p className="nl-empty">Click a machine below, or drag it here. Then pull a cable from its edge to another machine.</p>}
 
-      <div className="nl-palette" role="toolbar" aria-label="Machines">
-        {Object.entries(KINDS).map(([kind, { label }]) => <button key={kind} type="button" className={`is-${kind}`} title={`Add a ${label}`.replace("a Internet", "the Internet")} onPointerDown={(event) => onPaletteDown(event, kind)} onClick={() => { if (!skipClick.current) place(kind); }}><NetIcon name={kind} size={20} /><span>{label}</span></button>)}
+      <div ref={dockRef} className={`nl-palette${oneBar ? " is-parts" : ""}`} role="toolbar" aria-label="Machines">
+        {Object.entries(KINDS).map(([kind, { label }]) => <button key={kind} type="button" className={`ob-part is-${kind}`} title={`Add a ${label}`.replace("a Internet", "the Internet")} onPointerDown={(event) => onPaletteDown(event, kind)} onClick={() => { if (!skipClick.current) place(kind); }}><NetIcon name={kind} size={20} /><span>{label}</span></button>)}
         <hr />
-        <button type="button" aria-pressed={Boolean(cable)} className={cable ? "is-on" : ""} title="Cable (C)" onClick={() => { setCable(cable ? null : "auto"); setPulled(null); setPinging(null); setDrawing(false); }}><NetIcon name="cable" size={20} /><span>Cable</span></button>
-        <button type="button" aria-pressed={drawing} className={drawing ? "is-on" : ""} title={selected.length && !chosenMark ? "Put an area around what is selected" : "Area: a box with a name, such as Office"} onPointerDown={(event) => onPaletteDown(event, "area")} onClick={() => { if (!skipClick.current) takeArea(); }}><NetIcon name="area" size={20} /><span>Area</span></button>
-        <button type="button" title="Note" onPointerDown={(event) => onPaletteDown(event, "note")} onClick={() => { if (!skipClick.current) takeNote(); }}><NetIcon name="note" size={20} /><span>Note</span></button>
+        <button type="button" aria-pressed={Boolean(cable)} className={`ob-part${cable ? " is-on" : ""}`} title="Cable (C)" onClick={() => { setCable(cable ? null : "auto"); setPulled(null); setPinging(null); setDrawing(false); }}><NetIcon name="cable" size={20} /><span>Cable</span></button>
+        {oneBar ? <>
+          <hr />
+          <button type="button" className={`ob-test${pinging ? " is-on" : ""}`} aria-pressed={Boolean(pinging)} disabled={!lab.devices.length} title="Send a ping, or open a web page (P)" onClick={togglePing}><NetIcon name={pinging ? "close" : "ping"} size={16} />{pinging ? "Stop" : "Test connection"}</button>
+        </> : <>
+          <button type="button" aria-pressed={drawing} className={drawing ? "is-on" : ""} title={selected.length && !chosenMark ? "Put an area around what is selected" : "Area: a box with a name, such as Office"} onPointerDown={(event) => onPaletteDown(event, "area")} onClick={() => { if (!skipClick.current) takeArea(); }}><NetIcon name="area" size={20} /><span>Area</span></button>
+          <button type="button" title="Note" onPointerDown={(event) => onPaletteDown(event, "note")} onClick={() => { if (!skipClick.current) takeNote(); }}><NetIcon name="note" size={20} /><span>Note</span></button>
+        </>}
       </div>
-      {!tour && (!starting || past.length > 0 || future.length > 0) && <div className="nl-corner" role="toolbar" aria-label="Undo and zoom">
+      {oneBar && !tour && <>
+        <BoardDock label="Drawing tools" isDark={isDarkTheme} more={[{ label: "Tools", items: tools.filter(Boolean).map(({ name, ...tool }) => ({ ...tool, label: name, icon: <NetIcon name={tool.icon} size={18} /> })) }, { label: "Examples", items: EXAMPLES.map((example) => ({ label: example.name, note: example.about, run: () => start(example) })) }]} tools={[
+          { id: "select", label: "Select", title: "Select (Esc)", icon: "select", on: !drawing && !cable && !pinging, run: () => { setCable(null); setPulled(null); setPinging(null); setDrawing(false); } },
+          { id: "area", label: "Area", title: selected.length && !chosenMark ? "Put an area around what is selected" : "Area: a box with a name, such as Office", icon: "frame", on: drawing, onPointerDown: (event) => onPaletteDown(event, "area"), run: () => { if (!skipClick.current) takeArea(); } },
+          { id: "note", label: "Note", icon: "sticky-note", on: undefined, onPointerDown: (event) => onPaletteDown(event, "note"), run: () => { if (!skipClick.current) takeNote(); } },
+        ]} />
+        <FrameViewBar percent={Math.round(view.zoom * 100)} onUndo={past.length ? undo : null} onRedo={future.length ? redo : null} onZoomOut={() => zoomTo(view.zoom / 1.2)} onZoomIn={() => zoomTo(view.zoom * 1.2)} onResetZoom={() => zoomTo(1)} onFit={() => fit()}
+          panel={(close) => <ViewPanel close={close} onFocus={onToggleZen}><SwitchRow name="Addresses on cables" label="Addresses on cables" note="Beside the ports of routers" on={addresses} onChange={switchAddresses} /></ViewPanel>} />
+      </>}
+      {!oneBar && !tour && (!starting || past.length > 0 || future.length > 0) && <div className="nl-corner" role="toolbar" aria-label="Undo and zoom">
         <button type="button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!past.length} onClick={undo}><NetIcon name="undo" size={16} /></button>
         <button type="button" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!future.length} onClick={redo}><NetIcon name="redo" size={16} /></button>
         <hr className="nl-zooming" />
@@ -761,16 +798,7 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
       {tour && <NetworkTour steps={tour.steps} onStep={showStep} onClose={endTour} />}
 
       {!tour && !starting && <div className="nl-head">
-        <NetworkBar empty={!lab.devices.length} testing={Boolean(pinging)} onTest={togglePing} onExample={start} tools={[
-          ...(setup.changes.length ? [{ name: "Set it up for me", icon: "setup", title: "Fill in addresses, routes, DHCP and NAT where they are missing", run: setItUp }] : []),
-          { name: "All problems", icon: "problems", title: "What is wrong or not set up yet", count: problems.length, serious: serious.length > 0, run: () => { setHushed(false); openPanel("problems"); } },
-          { name: "Plan addresses", icon: "planner", title: "Subnetting, VLSM and supernetting", run: () => openPanel("planner") },
-          { name: "Packets sent", icon: "packets", title: "What was sent, step by step", run: () => openPanel("packets") },
-          { name: "Walk me through it", icon: "walk", disabled: !lab.devices.length, run: walk },
-          { name: "Addresses on cables", icon: "cable", on: addresses, title: "Show the addresses of routers beside their ports", run: switchAddresses },
-          null,
-          { name: "Save as a picture or text", icon: "save", disabled: !lab.devices.length, run: () => openPanel("save") },
-        ]} />
+        {!oneBar && <NetworkBar empty={!lab.devices.length} testing={Boolean(pinging)} onTest={togglePing} onExample={start} tools={tools} />}
         {drawing ? <div className="nl-row-bar nl-strip"><span>Drag a box around the machines.</span><button type="button" className="nl-btn" onClick={() => setDrawing(false)}>Cancel</button></div>
           : cable ? <div className="nl-row-bar nl-strip"><span>{holding ? `Now click the machine to connect ${deviceById(lab, holding)?.name} to.` : "Click two machines, or drag from one to the other."}</span><Choice label="Kind of cable" value={cable} options={[["auto", "Auto", "The cable that fits"], ["copper", "Copper"], ["fibre", "Fibre"]]} onChange={setCable} /><button type="button" className="nl-btn" onClick={() => { setCable(null); setPulled(null); }}>Done</button></div>
           : pinging && result && !works ? null /* the answer below takes this row; closing it brings the choices back */

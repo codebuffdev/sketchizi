@@ -295,20 +295,19 @@ const EVERYDAY_SLOTS = DOCK_SLOTS.filter((slot) => !MORE_SLOT_IDS.has(slot.id));
 export const isMoreChild = (child) => Boolean(child && MORE_SLOT_IDS.has(child.slotId));
 export const sanitizeMoreTool = (childId) => (typeof childId === "string" && isMoreChild(findChild(childId)) ? childId : null);
 
-/** After the divider: tools that work on what is already drawn. */
-const AFTER_DIVIDER = new Set(["eraser", "frame"]);
 /** No room for these in the row of a phone: they are in the More menu there. */
 const NOT_IN_ROW = new Set(["line", "review", "frame"]);
-const dockOrder = (slot) => (slot.id === "frame" ? 1 : 0);
+const LAST = ["review", "eraser", "frame"];
+const dockOrder = (slot) => LAST.indexOf(slot.id);
 
 /**
  * The buttons of the dock, in order. `compact` (phones) is one row of eight, so lines, frames, comments, stamps and pinned tools move into the More menu
  * and the last More tool shows on the More button itself.
- * Sections only place the divider: "D" is the drawing tools, "E" everything after it.
+ * Sections only place the divider: "D" is the drawing tools, "E" pinned tools, icons and More.
  */
 export function dockLayoutSlots({ pins = [], moreTool = null, compact = false } = {}) {
   const everyday = EVERYDAY_SLOTS.filter((slot) => !compact || !NOT_IN_ROW.has(slot.id)).sort((a, b) => dockOrder(a) - dockOrder(b))
-    .map((slot) => ({ ...slot, section: AFTER_DIVIDER.has(slot.id) ? "E" : "D" }));
+    .map((slot) => ({ ...slot, section: "D" }));
   const pinned = pinnedSlots(pins);
   const recent = findChild(sanitizeMoreTool(moreTool));
   const toolsOf = (...slotIds) => ALL_CHILDREN.filter((child) => slotIds.includes(child.slotId));

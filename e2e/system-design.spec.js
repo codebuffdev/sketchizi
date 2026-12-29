@@ -98,7 +98,8 @@ test("a selected part shows its own bar and no stroke colors; a drawing tool tak
 test("Code gives the files of the whole design at once", async ({ page }) => {
   const studio = await openSystemDesign(page);
   await studio.getByRole("button", { name: /^Microservices/ }).click();
-  await studio.getByRole("button", { name: "Code", exact: true }).click();
+  await studio.getByRole("button", { name: "More parts" }).click();
+  await studio.getByRole("menuitem", { name: /^Code/ }).click();
   const files = studio.getByRole("dialog", { name: "Code for the whole design" });
   await expect(files).toContainText("kind: Deployment");
   await expect(page.locator(".sk-map-popover, .sk-hud-dock").filter({ visible: true })).toHaveCount(0); // nothing lies on it
@@ -194,7 +195,9 @@ test("one bar at the bottom, nothing at the top, and the slider stays put while 
   const studio = await openSystemDesign(page);
   await studio.getByRole("button", { name: /^Order pipeline/ }).click();
   const bar = studio.getByRole("toolbar", { name: "System design workspace" });
-  expect((await bar.boundingBox()).y).toBeGreaterThan(page.viewportSize().height - 80);
+  const dock = await bar.boundingBox(), view = await page.locator(".ob-view-bar").filter({ visible: true }).boundingBox();
+  expect(dock.y + dock.height).toBeLessThanOrEqual(view.y); // too narrow to stand beside the view bar: right above it
+  expect(dock.y).toBeGreaterThan(page.viewportSize().height - 150);
   await expect(studio.locator(".sd-test")).toHaveCount(0);
   await bar.getByRole("button", { name: "Test traffic" }).click();
   const slider = studio.getByLabel("Traffic", { exact: true });
@@ -206,8 +209,9 @@ test("one bar at the bottom, nothing at the top, and the slider stays put while 
   await expect(studio.locator(".sd-advice")).toContainText("Everything keeps up");
   expect((await slider.boundingBox()).x).toBe(before.x);
   // Its menus open upwards, inside the window.
-  for (const [button, menu] of [["Starters", ".sd-starter-menu"]]) {
-    await bar.getByRole("button", { name: button, exact: true }).click();
+  for (const [items, menu] of [[[], ".sd-parts-menu"], [[/^Starters/], ".sd-starter-menu"]]) {
+    await bar.getByRole("button", { name: "More parts" }).click();
+    for (const name of items) await bar.getByRole("menuitem", { name }).click();
     const box = await studio.locator(menu).boundingBox();
     expect(box.y).toBeGreaterThan(0);
     expect(box.y + box.height).toBeLessThan((await bar.boundingBox()).y);

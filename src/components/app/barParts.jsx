@@ -18,6 +18,22 @@ const PATHS = {
   view: "M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
   focus: "M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2",
   layers: "M12 3 3 8l9 5 9-5zM3 12l9 5 9-5M3 16l9 5 9-5",
+  menu: "M4 7h16M4 12h16M4 17h16",
+  down: "M7 10l5 5 5-5",
+  notion: "M5 4h14v16H5zM9 16V8l6 8V8",
+  browser: "M3 5h18v14H3zM3 9h18",
+  clock: "M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 8v4l3 2",
+  rename: "M4 20l1-4L16 5l3 3L8 19z",
+  pin: "M9 4h6l-1 6 3 3H7l3-3zM12 13v7",
+  backup: "M12 4v11M7 10.5l5 5 5-5M5 20h14",
+  templates: "M4 4h16v6H4zM4 14h7v6H4zM15 14h5v6h-5z",
+  library: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 14a3 3 0 1 0 .01 0",
+  code: "M8 7 3 12l5 5M16 7l5 5-5 5",
+  keys: "M3 7h18v11H3zM7 11h.01M11 11h.01M15 11h.01M8 14.5h8",
+  help: "M9 9a3 3 0 1 1 4 2.8c-.8.4-1 .9-1 1.7M12 17h.01M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0",
+  star: "M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.7 9.6 9z",
+  trash: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
+  slides: "M4 5h16v11H4zM12 16v4M8.5 20h7",
 };
 
 export function BarIcon({ name, size = 18 }) {
@@ -40,5 +56,33 @@ export function BarPopover({ name, label, className = "", panelClassName = "", p
       <button type="button" className={`ob-button ob-${name}${open ? " is-open" : ""}`} aria-label={label} aria-haspopup="dialog" aria-expanded={open} onClick={() => { if (!open) onOpen?.(); setOpen(!open); }}>{button}</button>
       {open && <div className={`ob-panel ${panelClassName}`} role="dialog" aria-label={panelLabel || label}>{children(() => setOpen(false))}</div>}
     </div>
+  );
+}
+
+/** The parts of a panel: a small heading, one choice out of a few, a switch with a line that says what it does. */
+export const PanelHead = ({ children }) => <h3 className="ob-head">{children}</h3>;
+
+export function Segment({ label, value, options, onChange, disabled }) {
+  return (
+    <div className="ob-seg" role="group" aria-label={label}>
+      {options.map(([id, text]) => <button key={id} type="button" disabled={disabled} aria-pressed={value === id} onClick={() => onChange(id)}>{text}</button>)}
+    </div>
+  );
+}
+
+export function SwitchRow({ label, note, on, onChange, name }) {
+  return (
+    <button type="button" className="ob-switch" role="switch" aria-checked={Boolean(on)} aria-label={name} onClick={() => onChange(!on)}>
+      <span>{label}{note && <small>{note}</small>}</span><i aria-hidden="true" />
+    </button>
+  );
+}
+
+export function PanelRow({ icon, label, note, hint, onClick, danger, ...rest }) {
+  const Tag = rest.href ? "a" : "button";
+  return (
+    <Tag {...(rest.href ? {} : { type: "button" })} className={`ob-row${danger ? " is-danger" : ""}`} onClick={onClick} {...rest}>
+      {icon && <BarIcon name={icon} />}<span>{label}{note && <small>{note}</small>}</span>{hint && <kbd>{hint}</kbd>}
+    </Tag>
   );
 }

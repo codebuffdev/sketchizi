@@ -184,13 +184,15 @@ textarea.tm-input { height: auto; padding: 8px 10px; resize: vertical; line-heig
 .tm-column header { display: flex; align-items: center; gap: 8px; padding: 2px 4px 10px; font-size: 13px; }
 .tm-column-body { display: flex; flex-direction: column; gap: 8px; }
 .tm-column-empty { padding: 20px 8px; text-align: center; font-size: 12px; color: var(--tm-faint); }
-.tm-card { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 11px; border: 1px solid var(--tm-line); background: var(--tm-card); cursor: grab; }
+.tm-card { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 11px; border: 1px solid var(--tm-line); background: var(--tm-card); cursor: grab; }
 .tm-card:hover { border-color: var(--tm-line-strong); }
 .tm-card.is-dragging { opacity: .45; }
 .tm-card.is-done .tm-card-title { text-decoration: line-through; color: var(--tm-faint); }
 .tm-card-title { font-size: 13.5px; line-height: 1.35; overflow-wrap: anywhere; }
 .tm-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.tm-card-foot { display: flex; justify-content: flex-end; }
+.tm-card-body { display: grid; flex: 1; gap: 6px; min-width: 0; }
+.tm-card-next { display: grid; flex: none; place-items: center; width: 32px; height: 32px; margin-right: -4px; border-radius: 8px; color: var(--tm-muted); }
+.tm-card-next:hover { background: var(--tm-hover); color: var(--tm-ink); }
 
 /* ---- graph: full-bleed infinite canvas ---- */
 .tm-graph-full { position: fixed; inset: 0; z-index: 5; width: 100vw; height: 100vh; overflow: hidden; background-color: var(--tm-canvas); cursor: grab; touch-action: none; user-select: none; overscroll-behavior: contain; }
@@ -598,4 +600,60 @@ input.sketchizi-quick-input:focus, input.sketchizi-quick-input:focus-visible { o
   .tm-anyday ul { flex-direction: column; flex-wrap: nowrap; width: 100%; max-height: 260px; }
   .tm-anyday .tm-week-task { max-width: none; }
   .tm-anyday .tm-day-add { flex: none; width: 100%; }
+}
+
+/* ---- From 768px up: the look of the other tabs (one-bar.css). The pop-ups live outside .app, so the colors are written out. ---- */
+@media (display-mode: window-controls-overlay), (min-width: 768px) {
+  .tm-theme { --tm-canvas: #f8f9fa; --tm-card: #fff; --tm-line: #d5dbe4; --tm-line-strong: #a3adbb; --tm-ink: #171b22; --tm-muted: #545e6d; --tm-faint: #6b7686; --tm-hover: #eef1f5; --tm-inset: #eef1f5; --tm-hot: #dce3ed; --tm-emerald: #1d8a5b;
+    --pri0-fg: #b3321b; --pri1-fg: #c25212; --pri2-fg: #2a6fd6; --pri3-fg: #545e6d; }
+  .tm-theme.is-dark { --tm-canvas: #0f1115; --tm-card: #1d2128; --tm-line: #343b47; --tm-line-strong: #4a5262; --tm-ink: #f1f3f6; --tm-muted: #b4bcc8; --tm-faint: #8b95a5; --tm-hover: #282e38; --tm-inset: #14171c; --tm-hot: #353d4b; --tm-emerald: #3fae7c;
+    --pri0-fg: #ff9a86; --pri1-fg: #fb923c; --pri2-fg: #60a5fa; --pri3-fg: #b4bcc8; }
+  .tm-theme.tm-root.tm-root { background: var(--tm-canvas); font-family: Inter, "Segoe UI", system-ui, sans-serif; }
+  .tm-page.tm-page { max-width: 1128px; padding: 28px 24px 80px; }
+  .tm-page.is-week { max-width: 1560px; padding-left: 84px; }
+  .tm-page.is-week .tm-header { margin-right: 0; }
+  .tm-root .tm-header { flex-wrap: nowrap; gap: 12px; margin-bottom: 18px; }
+  .tm-title { margin-right: auto !important; font-size: 26px; font-weight: 600; line-height: 1.25; letter-spacing: -.02em; }
+  .tm-title small { margin-left: 12px; color: var(--tm-muted); font-size: 14.5px; font-weight: 400; letter-spacing: 0; white-space: nowrap; }
+  .tm-save-sign { margin: 0; font-size: 13.5px; }
+  .tm-theme .tm-header .tm-pill-btn.tm-pill-btn { width: 40px; height: 40px; justify-content: center; padding: 0; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: var(--tm-muted); }
+  .tm-theme .tm-header .tm-pill-btn.tm-pill-btn:hover { background: var(--tm-hover); color: var(--tm-ink); }
+  .tm-theme .tm-header .tm-pill-btn.is-active { background: var(--tm-hot); color: var(--tm-ink); }
+  .tm-header .tm-pill-btn > :is(span, kbd) { display: none; }
+  .tm-toolbar { gap: 2px; }
+  .tm-header .tm-pill-dot { position: absolute; top: 7px; right: 7px; }
+  .tm-theme .tm-header .tm-seg.tm-seg { display: grid; grid-template-columns: repeat(4, 1fr); flex: none; width: 340px; height: 44px; padding: 3px; border: 0; border-radius: 10px; background: var(--tm-inset); }
+  .tm-theme .tm-header .tm-seg button { justify-content: center; height: 38px; padding: 0; border-radius: 8px; color: var(--tm-ink); font-size: 14.5px; font-weight: 500; }
+  .tm-theme .tm-header .tm-seg button.is-active { background: var(--tm-hot); box-shadow: none; color: var(--tm-ink); }
+  .tm-theme .tm-quickadd.tm-quickadd { min-height: 54px; gap: 14px; margin-bottom: 20px; padding: 0 6px 0 18px; border-color: var(--tm-line-strong); border-radius: 12px; background: var(--tm-card); }
+  .tm-root .tm-quickadd .tm-quickadd-input { height: 50px; font-size: 16px; }
+  .tm-quickadd-input::placeholder { color: var(--tm-muted); }
+  .tm-theme .tm-quickadd .tm-btn.is-primary { height: 40px; padding: 0 19px; border: 0; border-radius: 8px; background: #e8b64c; color: #1b1405; font-size: 14.5px; font-weight: 600; }
+  .tm-theme .tm-pri { padding: 0; border: 0; background: none; font: 500 13.5px/1.3 Inter, "Segoe UI", system-ui, sans-serif; }
+  .tm-theme .tm-pri-trigger { min-height: 32px; padding: 0 6px; border-radius: 8px; }
+  .tm-due, .tm-tag { font-size: 13.5px; }
+  .tm-blocked, .tm-canvas-pill, .tm-count-badge { font-size: 13px; }
+  .tm-root .tm-board { gap: 16px; }
+  .tm-root .tm-column { padding: 0; border: 0; border-radius: 12px; background: transparent; }
+  .tm-root .tm-column.is-over { background: var(--tm-hover); }
+  .tm-root .tm-column header { justify-content: space-between; padding: 0 4px 10px; font-size: 15px; }
+  .tm-root .tm-column header .tm-count-badge { padding: 0; background: none; color: var(--tm-muted); font-size: 14.5px; font-weight: 400; }
+  .tm-root .tm-card { min-height: 65px; padding: 9px 10px 9px 14px; border-radius: 10px; }
+  .tm-root .tm-card-body { gap: 3px; }
+  .tm-root .tm-card-title { font-size: 15px; font-weight: 500; }
+  .tm-root .tm-row-title { font-size: 15px; }
+  .tm-root .tm-column-empty { padding: 22px 8px; font-size: 13.5px; color: var(--tm-muted); border: 1px dashed var(--tm-line); border-radius: 10px; }
+  .tm-root :is(.tm-card, .tm-row) .tm-check { width: 22px; height: 22px; border-width: 2px; border-radius: 6px; }
+  .tm-rail { left: 12px; border-radius: 12px; border-color: var(--tm-line); background: var(--tm-card); backdrop-filter: none; }
+  .tm-rail-item { height: 34px; border-radius: 8px; }
+  .tm-rail-item.is-active, .tm-rail-item.is-active:hover { background: var(--tm-hot); color: var(--tm-ink); }
+  .tm-rail-label { font-size: 14px; font-weight: 500; }
+  .tm-rail-item em { font-size: 13px; }
+  .tm-shortcuts { font-size: 13px; color: var(--tm-muted); }
+}
+@media (min-width: 768px) and (max-width: 1240px) { .tm-page.tm-page { padding-left: 72px; } } /* clear of the filters on the left */
+@media (min-width: 768px) and (max-width: 1000px) {
+  .tm-title { font-size: 22px; }
+  .tm-title small { display: none; }
+  .tm-theme .tm-header .tm-seg.tm-seg { width: 280px; }
 }

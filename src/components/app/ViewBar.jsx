@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import CanvasStyleChoices from "./CanvasStyleChoices.jsx";
 import MapDock from "./MapDock.jsx";
+import ViewPanel from "./ViewPanel.jsx";
 import { BarIcon, BarPopover } from "./barParts.jsx";
 
 const historyButton = (name) => document.querySelector(`[data-testid="button-${name}"]`);
@@ -26,35 +26,44 @@ function useCanvasView(api) {
   return view;
 }
 
-/** Bottom left on a computer: undo, zoom, the map and how the canvas looks. */
-export default function ViewBar({ api, commands, mapProps, canEdit, gridEnabled, gridStyle, onGridStyleChange, onToggleGrid, onOpenLayers, onToggleFocus, onBeforeOpen }) {
-  const { percent, undo, redo } = useCanvasView(api);
-  const run = (id) => commands.find((command) => command.id === id)?.execute?.();
-  const icon = (label, name, onClick, disabled) => (
-    <button type="button" className="ob-button ob-icon" aria-label={label} title={label} disabled={disabled} onClick={onClick}><BarIcon name={name} /></button>
+/**
+ * Bottom left on a computer, the same in every kind of tab that is drawn in: undo, zoom, and View with everything about
+ * how it looks. `undo` / `redo` are functions, or null when there is nothing to undo.
+ */
+export function FrameViewBar({ canEdit = true, onUndo, onRedo, percent, onZoomOut, onZoomIn, onResetZoom, onFit, onBeforeOpen, panel }) {
+  const icon = (label, name, onClick, disabled, title = label) => (
+    <button type="button" className="ob-button ob-icon" aria-label={label} title={title} disabled={disabled} onClick={onClick}><BarIcon name={name} size={20} /></button>
   );
   return (
     <div className="ob-view-bar" role="toolbar" aria-label="View">
       {canEdit && <>
-        {icon("Undo (Ctrl+Z)", "undo", () => historyButton("undo")?.click(), !undo)}
-        {icon("Redo (Ctrl+Y)", "redo", () => historyButton("redo")?.click(), !redo)}
+        {icon("Undo", "undo", onUndo, !onUndo, "Undo (Ctrl+Z)")}
+        {icon("Redo", "redo", onRedo, !onRedo, "Redo (Ctrl+Y)")}
         <i aria-hidden="true" />
       </>}
-      {icon("Zoom out", "minus", () => run("view.zoom-out"))}
-      <button type="button" className="ob-button ob-zoom desktop-app-zoom-control" aria-label="Reset zoom to 100%" title="Back to 100% (Ctrl+0)" onClick={() => run("view.reset-zoom")}>{percent}%</button>
-      {icon("Zoom in", "plus", () => run("view.zoom-in"))}
-      {icon("Fit drawing to window", "fit", () => run("view.fit-canvas"))}
-      <MapDock {...mapProps} />
+      {icon("Zoom out", "minus", onZoomOut, !onZoomOut)}
+      <button type="button" className="ob-button ob-zoom desktop-app-zoom-control" aria-label="Reset zoom to 100%" title="Back to 100% (Ctrl+0)" onClick={onResetZoom}>{percent}%</button>
+      {icon("Zoom in", "plus", onZoomIn, !onZoomIn)}
+      {icon("Fit drawing to window", "fit", onFit)}
       <i aria-hidden="true" />
-      <BarPopover name="view" label="View options" panelLabel="Canvas style" panelClassName="ob-view-panel csp" onOpen={onBeforeOpen} button={<><BarIcon name="view" /><span>View</span></>}>
-        {(close) => <>
-          <CanvasStyleChoices canvasApi={api} gridEnabled={gridEnabled} gridStyle={gridStyle} onGridStyleChange={onGridStyleChange} onToggleGrid={onToggleGrid} />
-          <div className="ob-rows">
-            {canEdit && <button type="button" onClick={() => { close(); onOpenLayers(); }}><BarIcon name="layers" /><span>Layers</span></button>}
-            <button type="button" aria-label="Focus Mode" onClick={() => { close(); onToggleFocus(); }}><BarIcon name="focus" /><span>Focus mode</span></button>
-          </div>
-        </>}
+      <BarPopover name="view" label="View options" panelLabel="View" panelClassName="ob-view-panel" onOpen={onBeforeOpen} button={<><BarIcon name="view" /><span>View</span></>}>
+        {panel}
       </BarPopover>
     </div>
   );
+}
+
+/** The view bar of a canvas. */
+export default function ViewBar({ api, commands, mapProps, canEdit, gridEnabled, gridStyle, onGridStyleChange, onToggleGrid, onToggleFocus, onBeforeOpen }) {
+  const { percent, undo, redo } = useCanvasView(api);
+  const run = (id) => () => commands.find((command) => command.id === id)?.execute?.();
+  return <>
+    <FrameViewBar
+      canEdit={canEdit} percent={percent} onBeforeOpen={onBeforeOpen}
+      onUndo={undo ? () => historyButton("undo")?.click() : null} onRedo={redo ? () => historyButton("redo")?.click() : null}
+      onZoomOut={run("view.zoom-out")} onZoomIn={run("view.zoom-in")} onResetZoom={run("view.reset-zoom")} onFit={run("view.fit-canvas")}
+      panel={(close) => <ViewPanel close={close} patterns={{ gridEnabled, gridStyle, onGridStyleChange, onToggleGrid }} map={{ on: mapProps.pinned, toggle: mapProps.onTogglePinned }} onFocus={onToggleFocus} />}
+    />
+    <MapDock {...mapProps} corner />
+  </>;
 }

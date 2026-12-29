@@ -20,12 +20,12 @@ const newCanvas = async (page) => {
   if (await grid.isVisible().catch(() => false)) await grid.click();
 };
 const drawBox = async (page) => { await page.keyboard.press("r"); await page.mouse.move(600, 350); await page.mouse.down(); await page.mouse.move(760, 460, { steps: 6 }); await page.mouse.up(); };
-const tabMenu = (page) => page.locator(".canvas-tabs-active-menu");
-const openTabMenu = async (page) => { await page.locator(".canvas-tab-item.active, .canvas-tab-item.is-active").locator(".canvas-tab-main, button").first().click({ button: "right" }); if (!await tabMenu(page).isVisible().catch(() => false)) await page.locator(".canvas-tab-menu-trigger, .canvas-tabs-active-trigger").first().click(); await expect(tabMenu(page)).toBeVisible(); };
+const tabMenu = (page) => page.getByRole("dialog", { name: "Canvas options" });
+const openTabMenu = async (page) => { await page.locator(".ob-save").first().click(); await expect(tabMenu(page)).toBeVisible(); };
 const save = async (page) => { await openTabMenu(page); await tabMenu(page).getByRole("button", { name: "Save in browser" }).click(); };
 const files = (page) => page.getByRole("dialog", { name: "This browser" });
-const openFiles = async (page) => { await plus(page).click({ timeout: 20_000 }); await page.locator(".canvas-tabs-create-option--open-browser").click(); await expect(files(page)).toBeVisible(); };
-const closeTab = (page, name) => page.locator(".canvas-tab-item", { hasText: name }).locator(".canvas-tab-close").click();
+const openFiles = async (page) => { await page.locator(".desktop-app-workspace-trigger").first().click({ timeout: 20_000 }); await page.getByRole("button", { name: "This browser", exact: true }).click(); await page.getByRole("button", { name: "Rename or delete…" }).click(); await expect(files(page)).toBeVisible(); };
+const closeTab = async (page, name) => { const tab = page.locator(".canvas-tab-item", { hasText: name }); await tab.click(); await tab.locator(".canvas-tab-close").click(); };
 const tabs = (page) => page.locator(".canvas-tab-item");
 
 test("a saved note survives closing its tab and the browser, and keeps following edits", async ({ page, context }) => {
@@ -33,8 +33,8 @@ test("a saved note survives closing its tab and the browser, and keeps following
   await newNote(page, "kept");
   await save(page);
   await expect(page.getByText("Saved in this browser. Not a backup: clearing browser data deletes it")).toBeVisible();
-  await expect(tabMenu(page).locator(".canvas-tabs-action-state.is-saved")).toHaveText("Saved");
-  await expect(tabMenu(page)).toContainText("Saved in this browser");
+  await openTabMenu(page);
+  await expect(tabMenu(page).getByRole("button", { name: "Save in browser" }).locator("kbd")).toHaveText("Saved");
   await shot(page, "menu");
   await page.keyboard.press("Escape");
   await line(page).click(); await page.keyboard.press("End"); await page.keyboard.type(" and changed");
@@ -42,7 +42,9 @@ test("a saved note survives closing its tab and the browser, and keeps following
   await closeTab(page, "Notebook 1"); // at once: the last words are not autosaved yet
   await expect(tabs(page)).toHaveCount(before - 1);
   await expect(page.locator(".canvas-tab-close-dialog")).toHaveCount(0);
-  await expect(page.locator(".canvas-tabs-closed-trigger")).toHaveCount(0); // no second copy under Recently closed
+  await page.locator(".desktop-app-workspace-trigger").first().click();
+  await expect(page.locator(".workspace-popover").getByRole("option")).toHaveCount(1); // no second copy among the closed tabs
+  await page.keyboard.press("Escape");
   await page.waitForTimeout(700);
   await page.close();
   const next = await context.newPage();
@@ -67,7 +69,7 @@ test("a drawing: saved from the close question, renamed, found and deleted", asy
   await drawBox(page);
   await newCanvas(page);
   const first = await tabs(page).first().innerText();
-  await tabs(page).first().locator(".canvas-tab-close").click();
+  await closeTab(page, "Canvas 1");
   if (process.env.SHOTS) await page.waitForTimeout(400);
   await shot(page, "question");
   await page.locator(".canvas-tab-close-choice", { hasText: "Save in browser" }).click();
@@ -142,6 +144,7 @@ test("the welcome page opens a saved file", async ({ page }) => {
   await save(page);
   await page.keyboard.press("Escape");
   for (let n = await tabs(page).count(); n > 0; n -= 1) {
+    await tabs(page).first().click();
     await tabs(page).first().locator(".canvas-tab-close").click();
     if (n > 1) await expect(tabs(page)).toHaveCount(n - 1);
   }
@@ -170,8 +173,10 @@ test("a file that is open in two windows is one file, and a deleted one does not
   await expect(files(page)).toContainText("Nothing here yet");
   await line(other).click(); await other.keyboard.press("End"); await other.keyboard.type(" three");
   await other.waitForTimeout(900);
-  await openFiles(other);
-  await expect(files(other)).toContainText("Nothing here yet");
+  await other.locator(".desktop-app-workspace-trigger").first().click();
+  await other.getByRole("button", { name: "This browser", exact: true }).click();
+  await expect(other.locator(".workspace-popover")).toBeVisible();
+  await expect(other.locator(".workspace-popover").getByRole("option").filter({ hasNotText: "Closed" })).toHaveCount(0); // only drafts that can be reopened, no saved file
 });
 
 test("in the dark theme", async ({ page }) => {

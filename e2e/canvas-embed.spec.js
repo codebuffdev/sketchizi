@@ -21,8 +21,8 @@ async function open(tab, theme) {
   await expect(tab.getByText("Last line").first()).toBeVisible({ timeout: 20_000 });
 }
 const menu = async (tab) => {
-  await tab.locator(".canvas-tabs-create-wrap > button").first().click();
-  await expect(tab.getByRole("menuitem", { name: /This computer/ })).toBeVisible();
+  await tab.locator(".desktop-app-workspace-trigger").first().click();
+  await expect(tab.getByRole("button", { name: "Open from this computer" })).toBeVisible();
 };
 
 for (const theme of ["dark", "light"]) {
@@ -46,11 +46,11 @@ for (const theme of ["dark", "light"]) {
   });
 }
 
-test("Saved Files opens from the menu for a new tab", async ({ page: tab }) => {
+test("the dashboard opens from Files", async ({ page: tab }) => {
   await open(tab, "dark");
   const tabs = await tab.locator(".canvas-tab-main, [role=tab]").count();
   await menu(tab);
-  await tab.getByRole("menuitem", { name: /Saved Files/ }).click();
+  await tab.getByRole("button", { name: "Open Dashboard" }).click();
   await expect(tab.getByRole("dialog").or(tab.locator("[class*=dashboard]")).first()).toBeVisible();
   expect(await tab.locator(".canvas-tab-main, [role=tab]").count()).toBe(tabs);
 });
@@ -61,7 +61,7 @@ test("a file of this computer opens in its own tab, and cancelling leaves no emp
   const tabs = tab.getByRole("tab"), before = await tabs.count();
   await menu(tab);
   const first = tab.waitForEvent("filechooser");
-  await tab.getByRole("menuitem", { name: /This computer/ }).click();
+  await tab.getByRole("button", { name: "Open from this computer" }).click();
   const chooser = await first;
   await tab.waitForTimeout(400);
   expect(await tabs.count()).toBe(before); // nothing yet: this is also what a cancelled picker leaves

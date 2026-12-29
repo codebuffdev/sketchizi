@@ -30,7 +30,7 @@ test("one click downloads the canvas file, PNG or SVG; the label confirms for 1.
   assert.match(download, /onClick=\{\(\) => downloadImage\("png"\)\}/);
   assert.match(download, /onClick=\{\(\) => downloadImage\("svg"\)\}/);
   assert.match(download, /downloadSceneImage\(\{ api, format, name \}\)/);
-  assert.match(download, /role="status">\{error \? "Download failed" : done \? "Downloaded" : "Download"\}/);
+  assert.match(download, /role="status">\{error \? "Download failed" : done \? "Downloaded" : label\}/);
   assert.match(persistence, /anchor\.download = downloadFilename\(name\)/);
   assert.match(persistence, /format: "sketchizi"/);
 });

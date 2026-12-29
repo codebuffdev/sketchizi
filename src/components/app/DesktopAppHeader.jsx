@@ -11,9 +11,10 @@ import CanvasTabDownload from "./CanvasTabDownload.jsx";
 import NotionTabButton from "../../features/notion/NotionTabButton.jsx";
 import CanvasStyleChoices from "./CanvasStyleChoices.jsx";
 import ShareMenu from "./ShareMenu.jsx";
-import { BarIcon } from "./barParts.jsx";
+import SavePanel from "./SavePanel.jsx";
+import AppMenu from "./AppMenu.jsx";
+import { BarIcon, BarPopover } from "./barParts.jsx";
 import { useOneBar } from "../../features/hud/useOneBar.js";
-import { askWhereToSave } from "../../features/files/saveWhere.js";
 import HamburgerAppearanceBlock from "../../features/navigation/HamburgerAppearanceBlock.jsx";
 import CanvasZoomControl from "./CanvasZoomControl.jsx";
 import AuthenticationControl from "../../features/auth/AuthenticationControl.jsx";
@@ -25,6 +26,7 @@ import { applyTitleBarColor } from "../../features/navigation/titleBarColors.js"
 import { BROWSER_DRAFT_LABEL, BROWSER_FILE_LABEL, BROWSER_FILES_ICON } from "../../features/workspace/tabCloudState.js";
 import { MAX_PINNED_TABS, PIN_LIMIT_MESSAGE } from "../../features/workspace/tabPinning.js";
 import { getDbSyncView } from "../../features/workspace/syncView.js";
+import { useSearchFiles } from "../../hooks/useSearchFiles.js";
 import { useOfflineStatus } from "../../features/offline/useOfflineStatus.js";
 import { workspaceNameFromDbUri } from "../../features/workspace/tabHoverPreview.js";
 import { getActiveStorageMode, getCustomBackendConfig } from "../../services/storage/storageAdapter.js";
@@ -226,7 +228,7 @@ export default function DesktopAppHeader({
   isAuthenticated,
   authUser = null,
   onOpenSignIn,
-  onOpenLocalDrafts,
+  onOpenBrowserFile,
   workspaceProjects = null,
   activeCloudProjectId = "",
   activeCloudDiagramId = "",
@@ -234,6 +236,7 @@ export default function DesktopAppHeader({
   startCollaboration,
   collaborationActive,
   sessionSlotRef,
+  liveSession,
   liveTabId = "",
   liveTabStatus = "",
   collaborationCreationState = "idle",
@@ -292,7 +295,6 @@ export default function DesktopAppHeader({
   onDownloadCanvas,
   onOpenExportStudio,
   onOpenByodbModal,
-  onOpenTodo = null,
   onToggleMinimap,
   minimapOpen = false,
   isZenMode = false,
@@ -477,6 +479,7 @@ export default function DesktopAppHeader({
     _tick: retryTick,
   });
   const [isWorkspacePopoverOpen, setIsWorkspacePopoverOpen] = useState(false);
+  const localFiles = useSearchFiles({ open: isWorkspacePopoverOpen, closedTabs, reopenClosedTab: onReopenClosedTab, openBrowserFile: onOpenBrowserFile });
   workspacePopoverOpenRef.current = isWorkspacePopoverOpen;
   // Closing the rail closes the Saved Files popover that was opened from it.
   useEffect(() => {
@@ -820,33 +823,40 @@ export default function DesktopAppHeader({
     </>
   );
 
-  // What the bar says about saving. Pressing it asks where to save, like Ctrl/Cmd+S.
-  const saveNote = isCloudDocument
-    ? { loading: ["Loading…", ""], pending: ["Saving…", ""], saving: ["Saving…", ""], saved: ["Saved to cloud", "ok"], error: ["Cloud save failed", "bad"], conflict: ["Resolve conflict", "bad"] }[cloudSaveState] || ["Cloud file", ""]
-    : saveState === "error" ? ["Save issue", "bad"]
-      : currentDocumentFileBacked ? (currentDocumentDirty ? ["File not saved", "todo"] : ["Saved to file", "ok"])
-        : currentDocumentInBrowser || activeIsTodoTab ? ["Saved in this browser", "ok"]
-          : activeWorkspaceTab?.type === "canvas" && getElementCount?.() === 0 ? ["Nothing to save yet", ""] : ["Draft in this browser", "ok"];
-  const openSave = () => {
-    setOpenMenu(null);
-    if (cloudNeedsChoice) window.dispatchEvent(new CustomEvent("sketchizi:show-cloud-conflict"));
-    else askWhereToSave();
+  // What the bar says about saving, with its tone: "ok", "wait" (kept, but not where it belongs yet), "bad". Pressing it opens where it is kept.
+  const offline = offlineStatus.online === false;
+  const saveNote = isCloudDocument && cloudSaveState === "conflict" ? ["Resolve conflict", "bad"]
+    : offline && saveState !== "error" ? [isCloudDocument ? "Offline, saved here" : "Offline, still saved", "wait"]
+      : isCloudDocument ? { loading: ["Loading…", ""], pending: ["Saving…", ""], saving: ["Saving…", ""], saved: ["Saved to cloud", "ok"], error: ["Cloud save failed", "bad"] }[cloudSaveState] || ["Cloud file", ""]
+        : saveState === "error" ? ["Save issue", "bad"]
+          : currentDocumentFileBacked ? (currentDocumentDirty ? ["File not saved", "wait"] : ["Saved to file", "ok"])
+            : currentDocumentInBrowser || activeIsTodoTab ? ["Saved in this browser", "ok"]
+              : activeWorkspaceTab?.type === "canvas" && getElementCount?.() === 0 ? ["Nothing to save yet", ""] : ["Draft in this browser", "ok"];
+  const saveSentence = isCloudDocument ? `${documentStatusLabel}. ${cloudNeedsChoice ? "It was changed somewhere else too." : "Open it on any device."}`
+    : currentDocumentFileBacked ? (currentDocumentDirty ? "The file on this computer is older than what you see." : "The file on this computer is up to date.")
+      : currentDocumentInBrowser || activeIsTodoTab ? "Every change is kept in this browser."
+        : "Every change is kept in this browser as a draft. Save it to find it under Files.";
+  // On a cloud file a refused save asks what to do before anything else.
+  const savePlaces = [
+    !activeIsTodoTab && { id: "browser", icon: "browser", label: browserCopy ? "This browser, as a copy" : "This browser", note: currentDocumentInBrowser ? "It is under Files, This browser" : "Stays after you close the tab",
+      name: browserCopy ? "Save a copy in browser" : "Save in browser", state: saveState === "error" ? "Issue" : currentDocumentInBrowser ? "Saved" : "", bad: saveState === "error", run: () => { onSaveNow?.(); onSaveInBrowser?.(); } },
+    { id: "cloud", icon: "cloud", label: cloudNeedsChoice ? "Resolve conflict…" : isCustomPostgres ? "Your database" : "Sketchizi cloud", note: "Open it on any device",
+      name: cloudNeedsChoice ? "Resolve cloud conflict" : isCustomPostgres ? "Save to Custom Postgres" : "Save to Saved Files", state: cloudRow.state, bad: dbSyncView.tone === "error", disabled: cloudRow.disabled, run: cloudRow.run },
+    { id: "file", icon: "files", label: "This computer", note: currentDocumentFileBacked ? "Update the file it came from" : "A file you can open again", name: currentDocumentFileBacked ? "Save" : "Save to file…", state: currentDocumentFileBacked && !currentDocumentDirty ? "Saved" : "", run: () => { if (currentDocumentFileBacked) onSaveToFile?.(); else onSaveAs?.(); } },
+    currentDocumentFileBacked && { id: "file-as", icon: "files", label: "Another file", note: "A separate copy", name: "Save As", run: () => onSaveAs?.() },
+  ].filter(Boolean);
+  const pinnedCount = canvasTabs.filter((tab) => tab.pinned && !tab.isTodoTab).length;
+  const savePin = activeIsTodoTab || !onTogglePinCanvasTab ? null : {
+    pinned: Boolean(activeWorkspaceTab?.pinned), blocked: !activeWorkspaceTab?.pinned && pinnedCount >= MAX_PINNED_TABS, limit: `${MAX_PINNED_TABS} of ${MAX_PINNED_TABS}`, message: PIN_LIMIT_MESSAGE, toggle: () => onTogglePinCanvasTab(activeCanvasId),
   };
-  const menuItems = !oneBar ? null : {
-    rows: [
-      onOpenTodo && ["todo", "To-do list", onOpenTodo],
-      ["dev", isCustomPostgres ? "Developer mode (on)" : "Developer mode", () => onOpenByodbModal?.(), "Developer Mode"],
-      canRun(commandMap.get("application.shortcuts")) && ["keys", "Keyboard shortcuts", () => executeCommand(commandMap.get("application.shortcuts"))],
-      ["guides", "Guides", () => window.location.assign("/resources/")],
-    ].filter(Boolean),
-    studios: [["sql", "SQL"], ["docker-compose", "Docker"], ["kubernetes", "Kubernetes"], ["terraform", "Terraform"], ["actions", "Actions"]]
-      .map(([id, label]) => [id, label, commandMap.get(`studios.${id}`)]).filter(([, , command]) => canEditCanvas && canRun(command)).map(([id, label, command]) => [id, label, () => executeCommand(command)]),
-    before: () => onBeforeOpenPanel?.(),
-  };
+  const canShowSlides = useCanPresent();
+  const runCommand = (id) => { const command = commandMap.get(id); return canRun(command) ? () => command.execute?.() : null; };
 
   return (
     <>
-      <button
+      {oneBar ? (
+        <AppMenu onOpen={() => { setOpenMenu(null); setIsWorkspacePopoverOpen(false); onBeforeOpenPanel?.(); }} run={runCommand} onOpenDev={onOpenByodbModal} devOn={isCustomPostgres} clearApi={canEditCanvas && !isPageTab ? canvasApi : null} />
+      ) : (<button
         type="button"
         className={nativeMenuOpen ? "desktop-app-menu-trigger desktop-app-menu-trigger-floating active" : "desktop-app-menu-trigger desktop-app-menu-trigger-floating"}
         data-hamburger-trigger
@@ -862,7 +872,7 @@ export default function DesktopAppHeader({
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
           <path d="M4 6h16M4 12h16M4 18h16" />
         </svg>
-      </button>
+      </button>)}
       {/* Saved Files / Postgres files: sits beside the hamburger, in the browser and in the installed app's title bar. */}
       <button
         type="button"
@@ -1191,7 +1201,7 @@ export default function DesktopAppHeader({
           previewWorkspaceName={workspaceNameFromDbUri(getCustomBackendConfig().dbUri)}
           previewStorageLabel={isCustomPostgres ? "Postgres" : "Cloud"}
           activeRenameField={activeTabRenameField}
-          activeMenu={({ close, pin }) => (
+          activeMenu={oneBar ? null : ({ close, pin }) => (
             <div className="canvas-tabs-active-menu-content">
               <div className="canvas-tabs-active-menu-heading" title={localRecoveryHint}>
                 <strong>{activeCanvasTabName}</strong>
@@ -1282,9 +1292,14 @@ export default function DesktopAppHeader({
         )}
         <DeveloperModeTrigger onClick={() => { setOpenMenu(null); onBeforeOpenPanel?.(); onOpenByodbModal?.(); }} />
         {oneBar && <>
-          <button type="button" className={`ob-button ob-save${saveNote[1] ? ` is-${saveNote[1]}` : ""}`} onClick={openSave} title={`${localRecoveryHint || documentStatusLabel}\nPress to choose where to save (Ctrl+S)`} aria-label={`${saveNote[0]}. Choose where to save`}>
-            {saveNote[1] && <BarIcon name={saveNote[1] === "ok" ? "check" : "alert"} size={16} />}<span>{saveNote[0]}</span>
-          </button>
+          <BarPopover name={`save${saveNote[1] ? ` is-${saveNote[1]}` : ""}`} label={`${saveNote[0]}. Canvas options`} panelLabel="Canvas options" panelClassName="ob-save-panel" onOpen={() => { setOpenMenu(null); onBeforeOpenPanel?.(); }}
+            button={<>{saveNote[1] && <i className="ob-dot" aria-hidden="true" />}<span>{saveNote[0]}</span></>}>
+            {(close) => (
+              <SavePanel key={activeCanvasId} close={close} name={activeCanvasTabName} status={saveSentence} places={savePlaces} onRename={activeIsTodoTab ? null : (next) => onRenameDocument?.(next)} pin={savePin}
+                onSlides={canShowSlides && !activeIsTodoTab ? showSlides : null} onBackup={onDownloadRecoveryBackup}
+                history={historyProps && <VersionHistoryRow {...historyProps} onOpen={() => { close(); openHistoryRef.current?.(); }} />} />
+            )}
+          </BarPopover>
           <button type="button" className="ob-button ob-icon" onClick={() => { setOpenMenu(null); openCommandPalette?.(); }} aria-label="Search commands" title={`Search everything (${paletteShortcut.label})`}><BarIcon name="search" /></button>
           {collaborationCreationState !== "idle" && <div className="ob-collab-note">{collaborationStatusNote}</div>}
         </>}
@@ -1314,12 +1329,13 @@ export default function DesktopAppHeader({
         {oneBar && (
           <ShareMenu
             onOpen={() => { setOpenMenu(null); onBeforeOpenPanel?.(); }}
-            live={collaborationActive} starting={collaborationCreationState === "creating"} onStart={startCollaboration}
-            canPublish={!activeIsTodoTab} onExport={activeIsTodoTab ? null : onOpenExportStudio} exportShortcut="Ctrl+Shift+E"
+            session={collaborationActive ? liveSession : null} starting={collaborationCreationState === "creating"} signedOut={isAuthenticated === false} onStart={startCollaboration}
+            canPublish={!activeIsTodoTab} onExport={activeIsTodoTab ? null : onOpenExportStudio} exportShortcut="Ctrl Shift E"
+            download={!activeIsTodoTab && <CanvasTabDownload icon={<BarIcon name="files" />} label="Download as a Sketchizi file" name={activeCanvasTabName} api={canvasApi} onDownload={onDownloadCanvas} />}
           />
         )}
       {/* Theme + canvas background live inside the hamburger menu (portaled into its injected slot). */}
-      <HamburgerAppearanceBlock setThemeMode={setThemeMode} themeMode={themeMode} isDarkTheme={isDarkTheme} canvasAppearance={canvasAppearance} onCanvasAppearanceChange={onCanvasAppearanceChange} api={canvasApi} canEdit={canEditCanvas} isPage={isPageTab} more={menuItems} />
+      <HamburgerAppearanceBlock setThemeMode={setThemeMode} themeMode={themeMode} isDarkTheme={isDarkTheme} canvasAppearance={canvasAppearance} onCanvasAppearanceChange={onCanvasAppearanceChange} api={canvasApi} canEdit={canEditCanvas} isPage={isPageTab} />
       <WorkspaceQuickPopover
         open={isWorkspacePopoverOpen}
         anchorRef={workspaceAnchorRef}
@@ -1333,8 +1349,11 @@ export default function DesktopAppHeader({
         isAuthenticated={isAuthenticated}
         authUser={authUser}
         onOpenSignIn={onOpenSignIn}
-        // The drafts are the recently closed tabs, next to the tabs. The popover has to be gone first: it closes on any press.
-        onOpenLocalDrafts={onOpenLocalDrafts || (closedTabs.length ? () => window.setTimeout(() => document.querySelector(".canvas-tabs-closed-trigger")?.click(), 60) : null)}
+        localFiles={localFiles}
+        onOpenLocal={() => onCreateCanvasTab?.({ type: "open-local" })}
+        onOpenNotion={() => onCreateCanvasTab?.({ type: "notion-open" })}
+        onManageBrowserFiles={() => onCreateCanvasTab?.({ type: "open-browser" })}
+        onDeleteDraft={onDeleteClosedTab} onDeleteAllDrafts={onClearClosedTabs}
         workspaceProjects={workspaceProjects}
       />
       <PostgresWorkspaceDashboard

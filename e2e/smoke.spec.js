@@ -27,11 +27,14 @@ test("loads without crashing and shows the canvas and header", async ({ page }) 
   expect(pageErrors, pageErrors.join("\n")).toEqual([]);
 });
 
-test("the studios are in the menu and the icon library is in the tools", async ({ page }) => {
+test("the studios are in the + menu, the app is in the menu, and the icon library is in the tools", async ({ page }) => {
   await openCanvas(page);
+  await page.getByRole("button", { name: "Create new tab" }).click();
+  for (const studio of ["sql", "docker", "kubernetes", "terraform", "actions", "todo"]) await expect(page.locator(`.canvas-tabs-create-option--${studio}`)).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Open application menu" }).click();
-  for (const studio of ["sql", "docker-compose", "kubernetes", "terraform", "actions"]) await expect(page.locator(`[data-studio="${studio}"]`)).toBeVisible();
-  for (const name of ["To-do list", "Developer Mode", "Keyboard shortcuts", "Guides"]) await expect(page.locator(".ska-more").getByRole("button", { name })).toBeVisible();
+  for (const name of ["Templates", "Developer Mode", "Keyboard shortcuts"]) await expect(page.locator(".ob-menu-panel").getByRole("button", { name })).toBeVisible();
+  await expect(page.locator(".ob-menu-panel").getByRole("link", { name: "Guides" })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Open icon library" }).click();
   await expect(page.getByRole("button", { name: "Close icon library" }).first()).toBeVisible();
@@ -84,14 +87,15 @@ test("document dropdown opens Export Studio with a live System Design preview wh
   await expect(studio).toBeVisible();
   const toolbar = page.getByRole("toolbar", { name: "System design workspace" });
   await studio.getByRole("button", { name: /^Read-heavy site/ }).click();
-  await expect(toolbar.getByRole("button", { name: "Starters" })).toBeVisible();
+  await expect(toolbar.getByRole("button", { name: "Test traffic" })).toBeVisible();
 
   await expect(studio.locator("[data-node-id]").first()).toBeVisible();
   await page.getByRole("button", { name: "Canvas options" }).click();
   const canvasOptions = page.getByRole("dialog", { name: "Canvas options" });
   await expect(canvasOptions.getByText("Recovery backup")).toBeVisible();
-  await expect(canvasOptions.getByText("Export studio...")).toBeVisible();
-  await canvasOptions.getByRole("button", { name: "Export studio" }).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  await page.getByRole("button", { name: /^Export/ }).click();
 
   const exportStudio = page.getByRole("dialog", { name: /^Export / });
   await expect(exportStudio).toBeVisible();
@@ -105,9 +109,9 @@ test("document dropdown opens Export Studio with a live System Design preview wh
   await exportStudio.getByRole("button", { name: "Close export studio" }).click();
 
   await page.getByRole("button", { name: "Open application menu" }).click();
-  const nativeMenu = page.locator(".dropdown-menu-container").first();
+  const nativeMenu = page.getByRole("dialog", { name: "Menu" });
   await expect(nativeMenu).toBeVisible();
   await expect(nativeMenu.getByText("Export image...", { exact: true })).toHaveCount(0);
   await expect(nativeMenu.getByText("Find on canvas", { exact: true })).toHaveCount(0);
-  await expect(nativeMenu.getByRole("menuitem", { name: "Reset the canvas" })).toBeVisible();
+  await expect(nativeMenu.getByRole("button", { name: "Templates" })).toBeVisible();
 });

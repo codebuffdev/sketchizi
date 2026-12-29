@@ -4,7 +4,7 @@ const add = async (page, name) => {
   await page.getByRole("button", { name: "Create new tab" }).click();
   await page.locator(`.canvas-tabs-create-option--${name}`).click();
 };
-const openMenu = (page) => page.getByRole("button", { name: "Open application menu" }).click();
+const openMenu = (page) => page.getByRole("button", { name: "View options" }).filter({ visible: true }).click();
 const paper = (page, selector, color) => expect(page.locator(selector).first()).toHaveCSS("background-color", color);
 const canvasColor = (page) => page.evaluate(() => { const at = document.querySelector(".excalidraw canvas.static"); return [...at.getContext("2d").getImageData(at.width / 2, at.height / 3, 1, 1).data].join(); });
 const ROOTS = { markdown: ".mdt-root", thinking: ".tb-root", network: ".nl-root" };
@@ -26,11 +26,11 @@ test("a background chosen in a notebook shows there, in the other pages and afte
   await expect(page.getByRole("button", { name: "Dusk Plum" })).toHaveAttribute("aria-pressed", "true");
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/page-color.png` });
   // Light has a colour of its own.
-  await page.locator(".ska-modes").getByRole("button", { name: "Light" }).click();
+  await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: "Light" }).click();
   await expect(page.locator(".mdt-root.is-light")).toBeVisible();
   await page.getByLabel("Page background hex colour").fill("#faf7f2");
   await paper(page, ".mdt-root", "rgb(250, 247, 242)");
-  await page.locator(".ska-modes").getByRole("button", { name: "Dark" }).click();
+  await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: "Dark" }).click();
   await paper(page, ".mdt-root", "rgb(33, 27, 36)");
   await page.keyboard.press("Escape");
   for (const mode of ["thinking", "network"]) {
@@ -42,8 +42,7 @@ test("a background chosen in a notebook shows there, in the other pages and afte
   await page.locator(".canvas-tab-item").first().click(); // To-do opens from a drawing
   await expect(page.locator(".sketchizi-tool-sidebar")).toBeVisible();
   await page.waitForTimeout(700);
-  await page.getByRole("button", { name: "Open application menu" }).click();
-  await page.getByRole("button", { name: "To-do list" }).click();
+  await add(page, "todo");
   await expect(page.locator(".tm-root main")).toBeVisible();
   await paper(page, ".tm-root", "rgb(33, 27, 36)");
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/page-color-todo.png` });

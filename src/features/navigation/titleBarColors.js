@@ -8,7 +8,7 @@
  */
 export const TITLE_BAR_COLORS = Object.freeze({
   dark: "#171a20",
-  light: "#f6f7f9",
+  light: "#ffffff",
 });
 
 export function titleBarColor(isDark) {

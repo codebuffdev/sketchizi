@@ -78,10 +78,10 @@ test("an old file from disk shows all its pages too", async ({ page }) => {
   await page.addInitScript(() => { delete window.showOpenFilePicker; });
   await page.goto("/?editor=1");
   await expect(page.locator(".sketchizi-tool-sidebar")).toBeVisible({ timeout: 20_000 });
-  await page.getByRole("button", { name: "Create new tab" }).click();
+  await page.locator(".desktop-app-workspace-trigger").first().click();
   const { elements, appState } = tabs()[0].snapshot;
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("menuitem", { name: /This computer/ }).click();
+  await page.getByRole("button", { name: "Open from this computer" }).click();
   await (await chooser).setFiles({ name: "old.sketchizi", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ type: "excalidraw", version: 2, elements, appState, files: {} })) });
   await expect.poll(() => shownPages(page), { timeout: 10_000 }).toEqual([true, true, true]);
 });

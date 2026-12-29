@@ -12,6 +12,7 @@ const RECENT_STORAGE_KEY = "sketchizi.command-palette.recent.v1";
 const MAX_RECENT_COMMANDS = 5;
 const OFTEN = 6;
 const RECENT_FILES = 4;
+const ROWS = 9; // what fits without scrolling
 /** What the list offers until it knows what this person uses. */
 const USED_OFTEN = ["view.fit-canvas", "export.image", "tools.text-to-diagram", "templates.design-catalog", "tools.icon-library", "application.shortcuts"];
 
@@ -38,7 +39,7 @@ const isContextual = (command) => {
   try { return (typeof command.contextual === "function" ? command.contextual() : command.contextual) === true; } catch { return false; }
 };
 
-/** Finds files, tools and templates. `files`: [{ id, name, kind, path, mode, open }], newest first. */
+/** Finds files, tools and templates. `files`: [{ id, name, kind, path, mode, isOpen, open }], the open tabs first, then the newest. */
 function CommandPalette({ open, onClose, commands, files = [], onExecute }) {
   const inputRef = useRef(null);
   const resultsRef = useRef(null);
@@ -68,11 +69,15 @@ function CommandPalette({ open, onClose, commands, files = [], onExecute }) {
     }
     const byId = new Map(availableCommands.map((command) => [command.id, command]));
     const now = availableCommands.filter(isContextual).slice(0, 3);
-    const often = [...new Set([...recentCommandIds, ...USED_OFTEN])].map((id) => byId.get(id)).filter((command) => command && !now.includes(command)).slice(0, OFTEN);
+    const often = [...new Set([...recentCommandIds, ...USED_OFTEN])].map((id) => byId.get(id)).filter((command) => command && !now.includes(command));
+    const here = fileRows.filter((file) => file.isOpen).slice(0, RECENT_FILES);
+    const recent = fileRows.filter((file) => !file.isOpen).slice(0, RECENT_FILES);
+    const room = Math.max(3, Math.min(OFTEN, ROWS - now.length - here.length - recent.length));
     return { sections: [
+      { category: "Open now", commands: here },
       { category: "Relevant now", commands: now },
-      { category: "Recent files", commands: fileRows.slice(0, RECENT_FILES) },
-      { category: "Used often", commands: often },
+      { category: "Recent files", commands: recent },
+      { category: "Used often", commands: often.slice(0, room) },
     ].filter((section) => section.commands.length), more: 0 };
   }, [availableCommands, fileRows, query, recentCommandIds]);
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { inviteLinks } from "./inviteLinks.js";
 
 function SharePeopleIcon() {
   return (
@@ -62,21 +63,9 @@ function TelegramIcon() {
   );
 }
 
-function buildShareMessage(sessionName, link) {
-  const name = String(sessionName || "").trim();
-  return `${name ? `Join my Sketchizi collaboration: ${name}` : "Join my Sketchizi collaboration:"}\n\n${link}`;
-}
-
-function openExternalShare(url) {
-  window.open(url, "_blank", "noopener,noreferrer");
-}
-
 export default function CollaborationShare({ link, sessionName, showToast, onOpen }) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef(null);
-  const message = buildShareMessage(sessionName, link);
-  const emailSubject = "Join my Sketchizi collaboration";
-  const emailBody = `I'd like you to join my Sketchizi collaboration.\n\nOpen this link to join:\n\n${link}`;
 
   const close = useCallback(() => setOpen(false), []);
 
@@ -107,21 +96,7 @@ export default function CollaborationShare({ link, sessionName, showToast, onOpe
     }
   };
 
-  const shareWhatsApp = () => {
-    openExternalShare(`https://wa.me/?text=${encodeURIComponent(message)}`);
-    close();
-  };
-
-  const shareTelegram = () => {
-    openExternalShare(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(message.replace(`\n\n${link}`, ""))}`);
-    close();
-  };
-
-  const shareEmail = () => {
-    const gmailComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`;
-    window.open(gmailComposeUrl, "_blank", "noopener,noreferrer");
-    close();
-  };
+  const send = Object.fromEntries(inviteLinks(link, sessionName).map(([label, run]) => [label, () => { run(); close(); }]));
 
   return (
     <div className="collaboration-share-container" ref={containerRef}>
@@ -152,15 +127,15 @@ export default function CollaborationShare({ link, sessionName, showToast, onOpe
           </button>
 
           <div className="collaboration-share-services">
-            <button type="button" className="collaboration-share-service-whatsapp" onClick={shareWhatsApp} aria-label="Share through WhatsApp">
+            <button type="button" className="collaboration-share-service-whatsapp" onClick={send.WhatsApp} aria-label="Share through WhatsApp">
               <WhatsAppIcon />
               <span>WhatsApp</span>
             </button>
-            <button type="button" className="collaboration-share-service-email" onClick={shareEmail} aria-label="Share through Email">
+            <button type="button" className="collaboration-share-service-email" onClick={send.Email} aria-label="Share through Email">
               <EmailIcon />
               <span>Email</span>
             </button>
-            <button type="button" className="collaboration-share-service-telegram" onClick={shareTelegram} aria-label="Share through Telegram">
+            <button type="button" className="collaboration-share-service-telegram" onClick={send.Telegram} aria-label="Share through Telegram">
               <TelegramIcon />
               <span>Telegram</span>
             </button>

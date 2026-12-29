@@ -368,6 +368,7 @@
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--frames { --co: 236 72 153; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--thinking { --co: 45 212 191; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--markdown { --co: 249 115 22; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--todo { --co: 251 191 36; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--docker { --co: 96 165 250; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--kubernetes { --co: 129 140 248; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--sql { --co: 250 204 21; }
@@ -382,6 +383,7 @@
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--frames { --co: 190 24 93; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--thinking { --co: 13 148 136; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--markdown { --co: 194 65 12; }
+.app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--todo { --co: 168 111 0; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--docker { --co: 29 78 216; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--kubernetes { --co: 67 56 202; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--sql { --co: 146 94 8; }
@@ -522,7 +524,7 @@
 .canvas-tab-icon--frames { --ti: 236 72 153; }
 .canvas-tab-icon--thinking { --ti: 45 212 191; }
 .canvas-tab-icon--markdown { --ti: 249 115 22; }
-.canvas-tab-todo-icon { --ti: 245 158 11; }
+.canvas-tab-todo-icon { --ti: 251 191 36; }
 .workspace-popover:not(.is-dark) .canvas-tab-icon--canvas,
 .app.theme-light .canvas-tab-icon--canvas { --ti: 109 40 217; }
 .workspace-popover:not(.is-dark) .canvas-tab-icon--system-design,

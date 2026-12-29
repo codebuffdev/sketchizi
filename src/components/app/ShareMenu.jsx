@@ -1,25 +1,50 @@
+import { useState } from "react";
 import { NOTION_PUBLISH_EVENT } from "../../features/notion/NotionTabButton.jsx";
-import { BarIcon, BarPopover } from "./barParts.jsx";
+import { inviteLinks } from "./inviteLinks.js";
+import { BarIcon, BarPopover, PanelHead, PanelRow } from "./barParts.jsx";
 
-/** The one yellow button: draw together, or get the open tab out of Sketchizi. */
-export default function ShareMenu({ onOpen, live, starting, onStart, canPublish, onExport, exportShortcut }) {
+export const END_SESSION_EVENT = "sketchizi:end-session";
+
+/** The session that runs: its link, who may do what, and the way out. */
+function Live({ session, close }) {
+  const [copied, setCopied] = useState("");
+  const { link, name, isHost } = session;
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(link); setCopied("Copied"); } catch { setCopied("Copy it by hand"); }
+  };
   return (
-    <BarPopover name="share" label="Share" panelLabel="Share" panelClassName="ob-share-panel" onOpen={onOpen} button={<><BarIcon name="people" /><span>Share</span></>}>
-      {(close) => (
-        <div className="ob-rows">
-          {!live && (
-            <button type="button" disabled={starting} aria-label={starting ? "Creating collaboration" : "Collab"} onClick={() => { close(); onStart?.(); }}>
-              <BarIcon name="people" /><span>{starting ? "Starting…" : "Draw together"}<small>People with the link join live</small></span>
-            </button>
-          )}
-          {onExport && <button type="button" aria-label="Export picture" onClick={() => { close(); onExport(); }}><BarIcon name="picture" /><span>Export<small>PNG, SVG or Markdown</small></span><kbd>{exportShortcut}</kbd></button>}
-          {canPublish && (
-            <button type="button" aria-label="Save to Notion" data-testid="topbar-save-to-notion" onClick={() => { close(); window.dispatchEvent(new CustomEvent(NOTION_PUBLISH_EVENT)); }}>
-              <span className="desktop-app-notion-glyph" aria-hidden="true" /><span>Save to Notion<small>As a page in your workspace</small></span>
-            </button>
-          )}
-        </div>
-      )}
+    <div className="ob-group ob-live">
+      <strong className="ob-title">You are live</strong>
+      {isHost ? <>
+        <p>Anyone with this link can join.</p>
+        <div className="ob-field"><input readOnly value={link} aria-label="Link to this session" onFocus={(event) => event.currentTarget.select()} /><button type="button" className="ob-gold" onClick={copy}><span role="status">{copied || "Copy"}</span></button></div>
+        <div className="ob-three">{inviteLinks(link, name).map(([label, open]) => <button key={label} type="button" className="ob-plain" aria-label={`Share through ${label}`} onClick={open}>{label}</button>)}</div>
+        <p>People who join can look. They ask you when they want to draw.</p>
+      </> : <p>You joined someone else’s session.</p>}
+      <button type="button" className="ob-plain is-danger ob-end" onClick={() => { close(); window.dispatchEvent(new CustomEvent(END_SESSION_EVENT)); }}>{isHost ? "End the session" : "Leave the session"}</button>
+    </div>
+  );
+}
+
+/** The one gold button: draw together, or get the open tab out of Sketchizi. `session` is there while one runs. */
+export default function ShareMenu({ onOpen, session, starting, signedOut, onStart, canPublish, onExport, exportShortcut, onDownload, download }) {
+  return (
+    <BarPopover name="share" label="Share" panelLabel="Share" panelClassName="ob-share-panel" onOpen={onOpen} button={<><BarIcon name="people" /><span>{session ? "Live" : "Share"}</span></>}>
+      {(close) => <>
+        {session ? <Live session={session} close={close} /> : (
+          <div className="ob-group ob-live">
+            <strong className="ob-title">Draw together, live</strong>
+            <p>{signedOut ? "Sign in first, then send a link. People see each other draw." : "Send a link. People see each other draw, and nothing is changed without you."}</p>
+            <button type="button" className="ob-gold ob-wide" disabled={starting} aria-label={starting ? "Creating collaboration" : "Collab"} onClick={() => { close(); onStart?.(); }}>{starting ? "Starting…" : "Start a live session"}</button>
+          </div>
+        )}
+        {(onExport || canPublish || onDownload) && <div className="ob-group">
+          <PanelHead>Send a copy</PanelHead>
+          {onExport && <PanelRow icon="picture" label="Export as image or Markdown" hint={exportShortcut} aria-label="Export studio" onClick={() => { close(); onExport(); }} />}
+          {canPublish && <PanelRow icon="notion" label="Save to Notion" aria-label="Save to Notion" data-testid="topbar-save-to-notion" onClick={() => { close(); window.dispatchEvent(new CustomEvent(NOTION_PUBLISH_EVENT)); }} />}
+          {download}
+        </div>}
+      </>}
     </BarPopover>
   );
 }

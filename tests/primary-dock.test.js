@@ -49,6 +49,6 @@ test("the dock starts open and only the user hides it: no hover, timer or tool c
   assert.match(dock, /useState\(!initialPrefs\.folded\)/);
   assert.equal(dock.match(/setExpanded\(/g).length, 1, "toggleExpanded is the only thing that folds or opens the dock");
   assert.doesNotMatch(dock, /onMouseEnter|onMouseLeave|COLLAPSE_GRACE_MS|scheduleCollapse/);
-  assert.match(dock, /aria-label=\{showAll \? "Hide tools" : "Show all tools"\}/);
+  assert.doesNotMatch(dock, /sketchizi-tool-sidebar-expand/, "no button of its own takes room in the dock");
   assert.match(dock, /event\.key !== "\\\\"/, "the backslash shortcut still toggles it");
 });

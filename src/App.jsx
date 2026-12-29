@@ -133,6 +133,7 @@ const ExportStudioModal = lazy(() => import("./components/app/ExportStudioModal"
 import AiAskPanel from "./features/ai/AiAskPanel.jsx";
 import { BROWSER_FILES_ICON, CLOUD_ICON, getTabCloudMeta } from "./features/workspace/tabCloudState.js";
 import ZenHud from "./components/app/ZenHud.jsx";
+import { AppearanceContext } from "./features/navigation/appearanceContext.js";
 import ViewBar from "./components/app/ViewBar.jsx";
 import { useOneBar } from "./features/hud/useOneBar.js";
 import { applyCanvasSpellcheck, clearLegacySpellcheckPreference } from "./features/canvas/nativeSpellcheck.js";
@@ -1526,7 +1527,8 @@ function App() {
 
   askAiRef.current = askAi;
 
-  const searchFiles = useSearchFiles({ open: commandPaletteOpen, closedTabs, reopenClosedTab, openBrowserFile, onFailed: () => showToast("That file could not be opened.", "error") });
+  const otherTabs = useMemo(() => canvasTabs.filter((tab) => tab.id !== activeCanvasId), [canvasTabs, activeCanvasId]);
+  const searchFiles = useSearchFiles({ open: commandPaletteOpen, openTabs: otherTabs, selectTab: selectWorkspaceTab, closedTabs, reopenClosedTab, openBrowserFile, onFailed: () => showToast("That file could not be opened.", "error") });
 
   // Two versions of a text in one diagram.
   const createComparison = useCallback((studio, comparison, { target = "tab" } = {}) => drawStudioDiagram({
@@ -1641,6 +1643,7 @@ function App() {
   const closeBrowserFiles = useCallback(() => setBrowserFilesOpen(false), []);
   const createCanvasTabOrOpenNotion = useCallback((options) => {
     if (options?.type === "notion-open") { setNotionOpenDialog(true); return null; }
+    if (options?.type === "todo") { openTodoTab(); return null; }
     if (options?.type === "studio") { openDevOpsStudio(options.mode); return null; }
     if (options?.type === "open-saved") { openDashboard(); return null; }
     if (options?.type === "open-browser") { setBrowserFilesOpen(true); return null; }
@@ -2201,7 +2204,10 @@ function App() {
   const mapProps = isThinkingTabActive || activeMarkdownTab || isNetworkTabActive || isTodoTabActive ? null : { apiRef, pinned: minimapOpen, onTogglePinned: toggleMapPinned, onClose: closeMap, isDarkTheme };
   const sideListShown = tabStyle.style === "side" && tabStyle.sideOpen && canvasTabs.length > 0 && !isZenMode && !isWelcomeOrDashboardOpen && !startupChooserOpen;
 
+  const appearance = { themeMode, setThemeMode, isDarkTheme, canvasAppearance, onCanvasAppearanceChange: handleCanvasAppearanceChange, api: apiRef.current, canEdit: collaborationCanEdit, isPage: isTodoTabActive || isThinkingTabActive || isMarkdownTabActive || isNetworkTabActive };
+
   return (
+    <AppearanceContext.Provider value={appearance}>
     <div className={`${isDarkTheme ? "app theme-dark" : "app theme-light"} ${legacyPanelClasses.join(" ")} ${nativeMenuOpen ? "native-menu-open" : ""} ${aiAskOpen ? "ai-ask-open" : ""} ${isZenMode ? "is-zen-mode" : ""} ${startupChooserOpen ? "startup-chooser-active" : ""} ${isThinkingTabActive ? "is-thinking-active" : ""} ${isMarkdownTabActive ? "is-markdown-active" : ""} ${isDrawingInPage ? "is-drawing-in-page" : ""} tabs-${tabStyle.style} ${sideListShown ? (tabStyle.narrow ? "tabs-side-over" : "tabs-side-open") : ""} ${isNetworkTabActive ? "is-network-active" : ""} ${isMarkdownTabActive && splitOpen ? "is-md-split" : ""} canvas-first-header sk-compact-hud`} data-theme={isDarkTheme ? "dark" : "light"} data-welcome-open={isWelcomeOrDashboardOpen ? "true" : "false"} data-open-panel={activeLeftPanel === "iconLibrary" ? "icon-library" : activeRightPanel === "properties" ? "properties" : activeTransientPanel || "none"} data-left-panel={activeLeftPanel || "none"} data-right-panel={activeRightPanel || "none"}>
       {cloudSessionRef.current.active && !cloudDetached && <div className={`cloud-editor-save-status cloud-editor-save-status-${cloudSaveState.state}`} hidden={cloudSaveState.state === "conflict" && cloudConflictDismissed} role={["error", "conflict"].includes(cloudSaveState.state) ? "alert" : "status"}>
         <span className="cloud-editor-save-status-text">{(() => { const target = activeStorageMode === "custom_postgres" ? "Postgres" : "Saved Files"; return cloudSaveState.state === "loading" ? `Loading from ${target}…` : cloudSaveState.state === "pending" || cloudSaveState.state === "saving" ? `Saving to ${target}…` : cloudSaveState.state === "saved" ? `Saved to ${target}` : cloudSaveState.state === "error" && cloudSaveState.retryable ? `Can't reach ${target} — your edits are kept in this browser. ${cloudSaveState.error}` : ["error", "conflict"].includes(cloudSaveState.state) ? cloudSaveState.error : ""; })()}</span>
@@ -2232,7 +2238,7 @@ function App() {
         gridStyle={gridStyle}
         canvasAppearance={canvasAppearance}
         onCanvasAppearanceChange={handleCanvasAppearanceChange}
-        isPageTab={isTodoTabActive || isThinkingTabActive || isMarkdownTabActive || isNetworkTabActive}
+        isPageTab={appearance.isPage}
         onToggleGrid={toggleGrid}
         onGridStyleChange={setGridStyle}
         openCommandPalette={commandPalette.openCommandPalette}
@@ -2244,6 +2250,8 @@ function App() {
         startCollaboration={startCollaboration}
         collaborationActive={isCollaborating}
         sessionSlotRef={setSessionSlot}
+        onOpenBrowserFile={openBrowserFile}
+        liveSession={{ link: collaborationLink, name: collaborationSessionName, isHost: collaborationRole === "host" }}
         liveTabId={isCollaborating ? roomTabId : ""}
         liveTabStatus={collaborationStatus}
         collaborationCreationState={collaboration.collaborationCreationState}
@@ -2280,7 +2288,6 @@ function App() {
         onDownloadCanvas={downloadCanvasFile}
         onOpenExportStudio={() => setExportStudioOpen(true)}
         onOpenByodbModal={() => setByodbModalOpen(true)}
-        onOpenTodo={openTodoTab}
         onToggleMinimap={() => setMinimapOpen((o) => !o)}
         minimapOpen={minimapOpen}
         isZenMode={isZenMode}
@@ -2373,6 +2380,7 @@ function App() {
             onOpenTodoTab={openTodoTab}
               onOpenIcons={toggleIconLibrary}
               iconsOpen={libraryOpen}
+              onOpenLayers={() => openPanel("layers")}
             handleExcalidrawAPI={handleExcalidrawAPI}
             handleChange={handleThemeAwareExcalidrawChange}
             showToast={showToast}
@@ -2424,13 +2432,14 @@ function App() {
               active={!startupChooserOpen}
               isDarkTheme={isDarkTheme}
               storageLabel={activeStorageMode === "custom_postgres" ? "Postgres" : activeStorageMode === "cloud" ? "Cloud" : "This device"}
+              onToggleZen={toggleZenMode}
               onChange={(board) => updateThinkingBoard(activeThinkingTab.id, board)}
             />
           )}
           </Suspense>
           <Suspense fallback={<div className="desktop-canvas-view" aria-busy="true" />}>
           {isNetworkTabActive && !designStudioOpen && (
-            <NetworkTab key={activeNetworkTab.id} tabId={activeNetworkTab.id} name={activeNetworkTab.name} lab={activeNetworkTab.networkLab} incoming={incomingContent?.tabId === activeNetworkTab.id ? incomingContent : null} active={!startupChooserOpen} isDarkTheme={isDarkTheme} showToast={showToast} onChange={(networkLab) => updateNetworkLab(activeNetworkTab.id, networkLab)} />
+            <NetworkTab key={activeNetworkTab.id} tabId={activeNetworkTab.id} name={activeNetworkTab.name} lab={activeNetworkTab.networkLab} incoming={incomingContent?.tabId === activeNetworkTab.id ? incomingContent : null} active={!startupChooserOpen} isDarkTheme={isDarkTheme} showToast={showToast} onToggleZen={toggleZenMode} onChange={(networkLab) => updateNetworkLab(activeNetworkTab.id, networkLab)} />
           )}
           </Suspense>
           {canvasTabsReady && !isTodoTabActive && (
@@ -2487,7 +2496,7 @@ function App() {
           )}
           {activeWorkspaceTabId.startsWith("todo:") && (
             <>
-              <nav className={`sketchizi-primary-dock${isDarkTheme ? " is-dark" : ""}`} aria-label="Todo workspace dock">
+              {!oneBar && <nav className={`sketchizi-primary-dock${isDarkTheme ? " is-dark" : ""}`} aria-label="Todo workspace dock">
                 <div className="sketchizi-primary-dock-group">
                   <button type="button" className="sketchizi-primary-dock-tool sketchizi-todo-dock-trigger is-active"
                     aria-label="Return to canvas" title="Return to canvas"
@@ -2498,7 +2507,7 @@ function App() {
                     </svg>
                   </button>
                 </div>
-              </nav>
+              </nav>}
               <div className="tm-workspace">
                 <Suspense fallback={<div className={`tm-root tm-theme${isDarkTheme ? " is-dark" : ""}`} aria-busy="true" />}>
                 <TaskManager isDarkTheme={isDarkTheme} canvasTabs={canvasTabs} onNavigateToCanvas={selectWorkspaceTab}
@@ -2665,7 +2674,7 @@ function App() {
         <ZenHud
           isZenMode={isZenMode}
           onToggleZen={toggleZenMode}
-          showZenPill={isZenMode || !(isMarkdownTabActive || (oneBar && mapProps))}
+          showZenPill={isZenMode || !(isMarkdownTabActive || oneBar)}
           showZenAiCapsule={!isMarkdownTabActive}
           showMarkdownZenTools={isMarkdownTabActive}
           aiOpen={aiAskOpen}
@@ -2678,7 +2687,7 @@ function App() {
         <ViewBar
           api={apiRef.current} commands={commands} mapProps={mapProps} canEdit={collaborationCanEdit}
           gridEnabled={gridEnabled} gridStyle={gridStyle} onGridStyleChange={setGridStyle} onToggleGrid={toggleGrid}
-          onOpenLayers={() => openPanel("layers")} onToggleFocus={toggleZenMode} onBeforeOpen={closeNativeMenu}
+          onToggleFocus={toggleZenMode} onBeforeOpen={closeNativeMenu}
         />
       )}
       {canPresentFrames && (
@@ -2814,6 +2823,7 @@ function App() {
       {actionsStudioOpen && <ActionsStudio onClose={() => setActionsStudioOpen(false)} onCreateDiagram={createWorkflowDiagram} onCompare={createComparison} onSwitch={openDevOpsStudio} diagramTabs={studioTabs} blankStart={startupChooserOpen} incomingFiles={studioFiles} />}
       </Suspense>
     </div>
+    </AppearanceContext.Provider>
   );
 }
 export default App;

@@ -40,17 +40,17 @@ for (const layout of ["installed", "browser"]) {
     if (layout === "installed") await installed(page);
     await page.goto("/?editor=1");
     await expect(page.locator(".sketchizi-tool-sidebar")).toBeVisible({ timeout: 20_000 });
-    const menu = page.locator(".dropdown-menu:has([data-sketchizi-custom-menu-block])");
+    const menu = page.getByRole("dialog", { name: "Menu" });
     const button = page.locator(".desktop-app-menu-trigger-floating");
     const under = async () => {
       const at = await button.boundingBox();
-      await expect.poll(async () => { const box = await menu.boundingBox(); return [Math.round(box.x - at.x), Math.round(box.y - at.y - at.height)]; }).toEqual([0, 8]);
+      await expect.poll(async () => { const box = await menu.boundingBox(); const gap = box.y - at.y - at.height; return [Math.round(box.x - at.x), gap > 4 && gap <= 20]; }).toEqual([0, true]); // under the bar, which is a little higher than its buttons
       const box = await menu.boundingBox();
       expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize().height);
     };
     await button.click();
     await under();
-    await expect(menu.getByText("Reset the canvas")).toBeVisible();
+    await expect(menu.getByText("Clear this canvas")).toBeVisible();
     await page.setViewportSize({ width: 1200, height: 400 }); // a low window: the menu scrolls inside it
     await under();
     await page.setViewportSize({ width: 1600, height: 850 });
@@ -61,7 +61,7 @@ for (const layout of ["installed", "browser"]) {
     await expect(page.locator(".mdt-root")).toBeVisible();
     await button.click();
     await under();
-    await expect(menu.getByText("Reset the canvas")).toBeHidden();
+    await expect(menu.getByText("Clear this canvas")).toBeHidden();
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/menu-${layout}.png` });
   });
 }
@@ -77,7 +77,7 @@ test("the menus of the title bar open over the side list", async ({ page }) => {
     const spots = [0.06, 0.25, 0.5, 0.75, 0.94].flatMap((x) => [0.1, 0.5, 0.9].map((y) => document.elementFromPoint(box.x + box.width * x, box.y + box.height * y)));
     return spots.filter((spot) => !panel.contains(spot)).length;
   });
-  for (const [button, panel] of [[".desktop-app-menu-trigger-floating", ".dropdown-menu:has([data-sketchizi-custom-menu-block])"], [".desktop-app-workspace-trigger", ".workspace-popover"]]) {
+  for (const [button, panel] of [[".desktop-app-menu-trigger-floating", ".ob-menu-panel"], [".desktop-app-workspace-trigger", ".workspace-popover"]]) {
     await page.locator(button).first().click();
     await expect(page.locator(panel)).toBeVisible();
     await expect.poll(() => covered(panel), { message: panel }).toBe(0);

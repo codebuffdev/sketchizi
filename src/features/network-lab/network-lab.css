@@ -11,7 +11,7 @@
   position: absolute; inset: 0; z-index: 3; overflow: hidden; background: var(--nl-bg); color: var(--nl-text); font: 13px/1.45 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased;
 }
 /* The installed app already starts below its title bar. */
-@media (display-mode: window-controls-overlay), (min-width: 768px) { .nl-root { --nl-row: 10px; } }
+@media (display-mode: window-controls-overlay), (min-width: 768px) { .nl-root { --nl-row: 10px; --nl-right: 12px; } }
 .nl-root.is-dark {
   --nl-bg: #121212; --nl-grid: #1f2022; --nl-strong: #4d5764;
   --nl-good: #5fc39a; --nl-bad: #f08983; --nl-warn: #e0ab55; --nl-wait: #64707e; --nl-line: #6d7887; --nl-prompt: var(--nl-good); --nl-note: #3a3322;
@@ -463,3 +463,18 @@
   .app.is-network-active.is-network-active.is-network-active .sk-hud-dock.sk-hud-dock { bottom: calc(80px + var(--safe-bottom, 0px)) !important; }
 }
 @media (prefers-reduced-motion: reduce) { .nl-pull.is-back { animation: none; } .nl-toggle i, .nl-plug { transition: none; } }
+
+/* From 768px up: the same frame as the other tabs (one-bar.css). What is said about the network stands above the parts. */
+@media (display-mode: window-controls-overlay), (min-width: 768px) {
+  .nl-root { --nl-bg: var(--ob-ground); --nl-grid: var(--ob-dots); }
+  .nl-root .nl-head { top: auto; bottom: calc(var(--parts-bottom) + 72px); flex-direction: column-reverse; }
+  .nl-root .nl-row-bar { min-height: 52px; padding: 5px 8px 5px 18px; border-width: 2px; border-radius: 12px; font-size: 15px; }
+  .nl-root .nl-row-bar.nl-chosen { min-height: 0; height: 50px; padding: 0 5px 0 12px; border-width: 1px; }
+  .nl-root .nl-chosen > button { height: 38px; font-size: 14.5px; }
+  .nl-root .nl-row-bar .nl-btn { height: 38px; font-size: 14.5px !important; }
+  .nl-root .nl-row-bar .nl-btn.is-main { background: var(--ob-gold); color: var(--ob-gold-ink); }
+  .nl-root .nl-strip { padding-left: 8px; }
+  .nl-root .nl-strip :is(select, input) { height: 38px; font-size: 14.5px; }
+  .nl-root .nl-palette .nl-icon { width: 21px; height: 21px; }
+  .nl-root .nl-start-art { height: 118px; }
+}

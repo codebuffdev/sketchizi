@@ -5,8 +5,10 @@ import { choiceForTabMode } from "../features/workspace/welcomeChoices.js";
 import { getWorkspaceTabMode } from "../features/workspace/WorkspaceModeIcon.jsx";
 import { formatRelativeTime } from "../features/workspace/workspaceExport.js";
 
-/** The files the search offers, newest first: those saved in this browser and the closed tabs. Read each time it opens. */
-export function useSearchFiles({ open, closedTabs, reopenClosedTab, openBrowserFile, onFailed }) {
+const NONE = [];
+
+/** The files the search offers: the other open tabs (`openTabs`), then, newest first, those saved in this browser and the closed tabs. Read each time it opens. */
+export function useSearchFiles({ open, closedTabs, reopenClosedTab, openBrowserFile, onFailed, openTabs = NONE, selectTab }) {
   const [saved, setSaved] = useState([]);
   useEffect(() => {
     if (!open) return undefined;
@@ -15,22 +17,23 @@ export function useSearchFiles({ open, closedTabs, reopenClosedTab, openBrowserF
     return () => { current = false; };
   }, [open]);
   const actRef = useRef(null);
-  actRef.current = { reopenClosedTab, openBrowserFile, onFailed };
+  actRef.current = { reopenClosedTab, openBrowserFile, onFailed, selectTab };
 
   return useMemo(() => {
     if (!open) return [];
     const row = (tab, rest) => {
       const { mode, icon } = choiceForTabMode(getWorkspaceTabMode(tab));
-      return { mode, path: icon, keywords: ["file", "recent"], ...rest };
+      return { mode, tabMode: getWorkspaceTabMode(tab), path: icon, keywords: ["file", "recent"], ...rest };
     };
-    return [
+    const here = openTabs.map((tab) => row(tab, { id: `open-${tab.id}`, name: tab.name, kind: "Open now", isOpen: true, open: () => actRef.current.selectTab(tab.id) }));
+    return [...here, ...[
       ...saved.map((file) => row(file, {
         id: `saved-${file.id}`, name: file.name, at: file.updatedAt, kind: `Saved ${formatRelativeTime(file.updatedAt)}`,
         open: async () => { if (!await Promise.resolve(actRef.current.openBrowserFile(file.id)).catch(() => false)) actRef.current.onFailed?.(); },
       })),
       ...closedTabs.map((record) => row({ ...record.tab, snapshot: record.snapshot }, {
-        id: `closed-${record.closedId}`, name: record.name, at: record.closedAt, kind: describeClosedAt(record), open: () => actRef.current.reopenClosedTab(record.closedId),
+        id: `closed-${record.closedId}`, closedId: record.closedId, name: record.name, at: record.closedAt, kind: describeClosedAt(record), open: () => actRef.current.reopenClosedTab(record.closedId),
       })),
-    ].sort((a, b) => (b.at || 0) - (a.at || 0));
-  }, [closedTabs, open, saved]);
+    ].sort((a, b) => (b.at || 0) - (a.at || 0))];
+  }, [closedTabs, open, openTabs, saved]);
 }

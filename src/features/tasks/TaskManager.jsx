@@ -9,6 +9,7 @@ import {
   CalendarClock, CalendarDays, Cloud, Columns3, Eye, EyeOff, Filter, Flag, List as ListIcon, ListChecks, Clock, MapIcon, Plus, Search, Share2,
 } from "./icons.jsx";
 import { SMART_VIEWS, STATUSES, TIME_SLOTS, filterTasks, findOpenGraphPosition, matchesSmartView, parseQuickAdd, summarize } from "./taskModel.js";
+import { useOneBar } from "../hud/useOneBar.js";
 import { taskActions, useBlockerMap, useNow, useTaskStore } from "./useTaskStore.js";
 import { taskCloud } from "./taskCloud.js";
 import { OPEN_TASK_EVENT, consumePendingTask } from "./taskNavigation.js";
@@ -56,7 +57,7 @@ function SmartRail({ open, onHover, active, onSelect, counts }) {
   );
 }
 
-function QuickAdd({ onAdd }) {
+function QuickAdd({ onAdd, hint }) {
   const [draft, setDraft] = useState("");
   const [priority, setPriority] = useState(2);
   const inputRef = useRef(null);
@@ -72,7 +73,7 @@ function QuickAdd({ onAdd }) {
     <form className="tm-quickadd" onSubmit={submit}>
       <Plus size={16} className="tm-quickadd-plus" />
       <input ref={inputRef} id="tm-quickadd-input" className="tm-quickadd-input sketchizi-quick-input" value={draft} maxLength={500} onChange={(e) => setDraft(e.target.value)}
-        placeholder="Add a task…  try “Ship release p1 #infra today”" aria-label="New task" enterKeyHint="done" autoComplete="off" />
+        placeholder={hint} aria-label="New task" enterKeyHint="done" autoComplete="off" />
       {parsed && (parsed.tag || parsed.dueDate || parsed.timeSlot || /(^|\s)p[0-3](\s|$)/i.test(draft)) && (
         <span className="tm-parse-preview" aria-live="polite">
           {/(^|\s)p[0-3](\s|$)/i.test(draft) && <b>P{parsed.priority}</b>}
@@ -133,7 +134,8 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   const [preview, setPreview] = useState(null);
-  const graphViewRef = useRef({ pan: { x: 0, y: 0 }, zoom: 1 });   // live pan/zoom reported by GraphView
+  const oneBar = useOneBar();
+  const graphViewRef = useRef({ pan: oneBar ? { x: 64, y: 230 } : { x: 0, y: 0 }, zoom: 1 });   // live pan/zoom reported by GraphView
 
   // Toasts live in the store and render in TaskNoticeHost (mounted app-wide), so the same toast system serves
   // the three views and the floating timer, including "Blocked by: …" and "Start task2 →".
@@ -252,6 +254,16 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
   const completedOnGraphCount = visible.filter((t) => t.status === "DONE").length;
   const viewProps = { tasks: visible, allTasks: tasks, blockerMap, edges, focusId, onFocus: setFocusId, onOpen: setDrawerId, onOpenCanvas: openCanvasPreview };
 
+  const viewTabs = (
+    <div className="tm-seg" role="tablist" aria-label="Task view">
+      {VIEWS.map(({ id, label, Icon }) => (
+        <button key={id} type="button" role="tab" aria-selected={view === id} className={view === id ? "is-active" : ""} onClick={() => taskActions.setView(id)}>
+          {!oneBar && <Icon size={14} />}{label}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <TaskThemeContext.Provider value={isDarkTheme}>
     <div className={`tm-root tm-theme${isDarkTheme ? " is-dark" : ""}${view === "graph" ? " is-graph" : ""}`}>
@@ -264,47 +276,48 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
 
       <main className={`tm-page is-${view}`}>
         <header className="tm-header">
-          <h1
-            className="tm-count-pill"
-            title={smartView !== "all" ? `Tasks · showing ${SMART_VIEWS.find((v) => v.id === smartView).label}` : "Tasks"}
-            aria-label="Tasks"
-          >
-            <ListChecks size={16} className="tm-count-pill-icon" aria-hidden="true" />
-            <span className="tm-count-pill-divider" aria-hidden="true" />
-            <span className="tm-count-pill-label" role="status" aria-live="polite" aria-atomic="true">{left} left</span>
-          </h1>
+          {oneBar ? (
+            <h1 className="tm-title" role="status" aria-live="polite" aria-atomic="true">{left ? `${left} ${left === 1 ? "thing" : "things"} left to do` : total ? "Everything is done" : "Nothing to do yet"}
+              {done > 0 && <small>{done} of {total} done</small>}</h1>
+          ) : (
+            <h1
+              className="tm-count-pill"
+              title={smartView !== "all" ? `Tasks · showing ${SMART_VIEWS.find((v) => v.id === smartView).label}` : "Tasks"}
+              aria-label="Tasks"
+            >
+              <ListChecks size={16} className="tm-count-pill-icon" aria-hidden="true" />
+              <span className="tm-count-pill-divider" aria-hidden="true" />
+              <span className="tm-count-pill-label" role="status" aria-live="polite" aria-atomic="true">{left} left</span>
+            </h1>
+          )}
           <SaveSign />
           <div className="tm-toolbar">
-            <button type="button" className={`tm-pill-btn${railPinned ? " is-active" : ""}`} onClick={() => setRailPinned((p) => !p)} aria-pressed={railPinned}
+            <button type="button" className={`tm-pill-btn${railPinned ? " is-active" : ""}`} onClick={() => setRailPinned((p) => !p)} aria-pressed={railPinned} aria-label="Filters"
               title="Show smart views: All, Today, Priority, Time-Blocked">
-              <Filter size={14} /><span>Filters</span>{smartView !== "all" && <i className="tm-pill-dot" role="img" aria-label="Filter active" />}
+              <Filter size={oneBar ? 18 : 14} /><span>Filters</span>{smartView !== "all" && <i className="tm-pill-dot" role="img" aria-label="Filter active" />}
             </button>
-            <button type="button" className="tm-pill-btn" onClick={() => setPaletteOpen(true)} title="Search tasks (Cmd/Ctrl+K)">
-              <Search size={14} /><kbd>⌘K</kbd>
+            <button type="button" className="tm-pill-btn" onClick={() => setPaletteOpen(true)} aria-label="Search tasks" title="Search tasks (Cmd/Ctrl+K)">
+              <Search size={oneBar ? 18 : 14} /><kbd>⌘K</kbd>
             </button>
-            <button type="button" className={`tm-pill-btn${stripOpen ? " is-active" : ""}`} onClick={() => setStripOpen((o) => !o)} aria-pressed={stripOpen}
+            <button type="button" className={`tm-pill-btn${stripOpen ? " is-active" : ""}`} onClick={() => setStripOpen((o) => !o)} aria-pressed={stripOpen} aria-label="Schedule"
               title="Show the daily time-block schedule">
-              <CalendarClock size={14} /><span>Schedule</span>
+              <CalendarClock size={oneBar ? 18 : 14} /><span>Schedule</span>
             </button>
+            {oneBar && <button type="button" className="tm-pill-btn" onClick={() => setMapOpen(true)} aria-label="Map" title="Map: what waits for what"><MapIcon size={18} /></button>}
           </div>
+          {oneBar && viewTabs}
         </header>
 
-        <div className="tm-switch-row">
-          <div className="tm-seg" role="tablist" aria-label="Task view">
-            {VIEWS.map(({ id, label, Icon }) => (
-              <button key={id} type="button" role="tab" aria-selected={view === id} className={view === id ? "is-active" : ""} onClick={() => taskActions.setView(id)}>
-                <Icon size={14} />{label}
-              </button>
-            ))}
-          </div>
+        {!oneBar && <div className="tm-switch-row">
+          {viewTabs}
           <div className="tm-progress" aria-label={`${progress}% complete`}>
             <div className="tm-progress-track"><span style={{ width: `${progress}%` }} /></div>
             <strong>{done}/{total}</strong>
           </div>
-        </div>
+        </div>}
 
         {stripOpen && <TimeStrip tasks={tasks} focusTask={focusTask} onNotice={notice} />}
-        {view !== "week" && <QuickAdd onAdd={addTask} />}
+        {view !== "week" && <QuickAdd onAdd={addTask} hint={oneBar ? "Add a task, like: Ship release p1 today" : "Add a task…  try “Ship release p1 #infra today”"} />}
 
         {view === "list" && (
           <ListView {...viewProps} expandedIds={expandedIds} completedOpen={completedOpen} onToggleCompleted={() => setCompletedOpen((o) => !o)}
@@ -330,9 +343,9 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
         {view !== "graph" && <p className="tm-shortcuts" aria-hidden="true"><kbd>J</kbd><kbd>K</kbd> move · <kbd>X</kbd> complete · <kbd>1</kbd>–<kbd>4</kbd> priority · <kbd>T</kbd> timer · <kbd>Enter</kbd> open</p>}
       </main>
 
-      <div className="tm-pills">
+      {!oneBar && <div className="tm-pills">
         <button type="button" className="tm-float-pill" onClick={() => setMapOpen(true)}><MapIcon size={14} />Map</button>
-      </div>
+      </div>}
 
       {drawerTask && <TaskDrawer task={drawerTask} tasks={tasks} edges={edges} onClose={() => setDrawerId(null)} onOpenCanvas={openCanvasPreview}
         onOpenTask={(id) => { setFocusId(id); setDrawerId(id); }} />}

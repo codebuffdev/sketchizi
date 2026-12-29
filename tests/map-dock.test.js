@@ -182,7 +182,7 @@ test("hover wrapper is position:relative with a 14px ::after bridge and a 200ms 
 });
 
 test("hover opens, click pins (violet indicator), Esc closes and unpins from either state", () => {
-  assert.match(dock, /const open = pinned \|\| hovering \|\| peeking;/);
+  assert.match(dock, /const open = corner \? pinned : pinned \|\| hovering \|\| peeking;/);
   assert.match(dock, /onClick=\{onTogglePinned\}/);
   assert.match(dock, /aria-pressed=\{pinned\}/);
   assert.match(css, /\.sk-map-pill\.is-pinned \{[^}]*border-color: var\(--map-violet\)/s);
@@ -230,7 +230,7 @@ test("auto-peek: scroll/pan/zoom opens the map, jitter does not", () => {
 });
 
 test("auto-peek is wired into MapDock without hijacking Esc/1 while peeking", () => {
-  assert.match(dock, /useMapAutoPeek\(\{ apiRef \}\)/);
+  assert.match(dock, /useMapAutoPeek\(\{ apiRef, enabled: !corner \}\)/);
   assert.match(dock, /const engaged = pinned \|\| hovering;/);
   assert.match(dock, /if \(!engaged\) return undefined;/);
 });

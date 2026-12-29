@@ -47,9 +47,9 @@ test("ten everyday tools, then the user's pins, the tool last picked from More, 
   assert.deepEqual(ids({ pins: ["dashed-arrow", "lasso"], moreTool: "sticky-note" }), [...everyday, "pin:dashed-arrow", "pin:lasso", "recent", "more"]);
   assert.deepEqual(ids({ pins: ["sticky-note"], moreTool: "sticky-note" }), [...everyday, "pin:sticky-note", "more"], "a pinned tool is not shown twice");
   assert.deepEqual(ids({ moreTool: "rectangle" }), [...everyday, "more"], "only More tools can be the extra button");
-  // One divider: after the drawing tools, before the eraser.
+  // One divider: after the drawing tools, before the icon library and More.
   const slots = dockLayoutSlots({ pins: ["lasso"], moreTool: "table" });
-  assert.deepEqual(slots.filter((slot, i) => sectionBreakAfter(slot, i, slots)).map((slot) => slot.id), ["review"]);
+  assert.deepEqual(slots.filter((slot, i) => sectionBreakAfter(slot, i, slots)).map((slot) => slot.id), ["frame"]);
 });
 
 test("no tool is lost: every tool of the catalogue is on a button or in a menu, on every screen", () => {
@@ -280,5 +280,5 @@ test("Todo List lives in the bottom-right HUD next to Map and opens the Todo tab
   assert.match(hud, /aria-label="Todo List"/);
   assert.ok(hud.indexOf("sk-todo-pill") < hud.indexOf("<MapDock"), "Todo pill sits left of the Map pill");
   assert.match(hud, /!isZenMode && onOpenTodo/);
-  assert.match(read("../src/App.jsx"), /onOpenTodo=\{(?:isThinkingTabActive(?: \|\| activeMarkdownTab)?(?: \|\| isNetworkTabActive)? \? null : )?openTodoTab\}/); // no Todo pill on Thinking Board / Markdown tabs
+  assert.match(read("../src/App.jsx"), /onOpenTodo=\{mapProps && !oneBar \? openTodoTab : null\}/); // from 768px up it is in the menu and under +
 });

@@ -47,3 +47,4 @@ export const EyeOff = make("EyeOff", <><path d="M10.733 5.076a10.744 10.744 0 0 
 
 export const Minus = make("Minus", <path d="M5 12h14" />);
 export const ArrowUpRight = make("ArrowUpRight", <><path d="M7 7h10v10" /><path d="M7 17 17 7" /></>);
+export const ArrowRight = make("ArrowRight", <><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></>);

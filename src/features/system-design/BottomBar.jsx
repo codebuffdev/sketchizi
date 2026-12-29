@@ -5,12 +5,15 @@ import { useDismiss } from "./useDismiss.js";
 import BlueprintPreview from "./BlueprintPreview.jsx";
 import ExportStackModal from "./ExportStackModal.jsx";
 import PartsBar from "./PartsBar.jsx";
+import { useOneBar } from "../hud/useOneBar.js";
 
 const ICONS = {
   starters: <><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></>,
   play: <path d="m8 5 11 7-11 7V5Z" fill="currentColor" />,
   stop: <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" />,
   code: <path d="m8 7-5 5 5 5M16 7l5 5-5 5" />,
+  more: <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="2.8" />,
+  parts: <path d="M12 5v14M5 12h14" />,
 };
 
 function BarIcon({ name }) {
@@ -45,17 +48,61 @@ function TrafficAdvice({ diagnostic, canEdit, onFix }) {
 /** The one bar of the tab: Starters, the parts, Test traffic and Code. While traffic runs, a strip above it has the slider and the advice. */
 export default function BottomBar({
   simulate, onSimulateChange, loadRps, onLoadChange,
-  onLoadBlueprint, canEdit = true, nodes = [], edges = [], diagnostic = null, onFix, onAddPart, onMoreParts, partsOnly = false,
+  onLoadBlueprint, canEdit = true, nodes = [], edges = [], diagnostic = null, onFix, onAddPart, onMoreParts, partsOnly = false, barRef = null,
 }) {
-  const [menu, setMenu] = useState(null); // "starters" | null
+  const oneBar = useOneBar();
+  const [menu, setMenu] = useState(null); // "starters" | "more" | null
   const [exportOpen, setExportOpen] = useState(false);
   const startersRef = useRef(null);
   const closeMenu = useCallback(() => setMenu(null), []);
-  useDismiss(startersRef, menu === "starters", closeMenu);
+  useDismiss(startersRef, menu !== null, closeMenu);
   const step = Math.max(0, LOAD_STEPS.indexOf(loadRps));
 
+  const startersMenu = (
+    <div className="sd-popover sd-starter-menu" role="menu" aria-label="Starters">
+      {BLUEPRINTS.map((blueprint) => (
+        <button key={blueprint.id} type="button" role="menuitem" onClick={() => { onLoadBlueprint?.(blueprint.id); closeMenu(); }}>
+          <BlueprintPreview blueprint={blueprint} />
+          <span><strong>{blueprint.label}</strong><small>{blueprint.description}</small></span>
+        </button>
+      ))}
+    </div>
+  );
+  const testButton = (
+    <button type="button" className={oneBar ? `ob-test${simulate ? " is-on" : ""}` : simulate ? "is-on" : ""} aria-pressed={simulate} onClick={() => onSimulateChange(!simulate)}>
+      <BarIcon name={simulate ? "stop" : "play"} />{simulate ? "Stop" : "Test traffic"}
+    </button>
+  );
+  const moreItem = (icon, label, note, run, disabled = false) => (
+    <button type="button" role="menuitem" disabled={disabled} onClick={run}><BarIcon name={icon} /><span><strong>{label}</strong><small>{note}</small></span></button>
+  );
+  // From 768px up: the parts in the middle, the test in gold; the starters, all other parts and the code are under More.
+  const oneBarDock = (
+    <div className="sd-parts is-parts" role="toolbar" aria-label="System design workspace">
+      {canEdit && (
+        <PartsBar onAdd={onAddPart}>
+          <div className="sd-bar-slot" ref={startersRef}>
+            <button type="button" className={`ob-part${menu ? " is-open" : ""}`} aria-label="More parts" aria-haspopup="menu" aria-expanded={menu !== null} onClick={() => setMenu(menu ? null : "more")}><BarIcon name="more" />More</button>
+            {menu === "starters" && startersMenu}
+            {menu === "more" && (
+              <div className="sd-popover sd-parts-menu" role="menu" aria-label="More">
+                {moreItem("parts", "All parts", "Every part, and the icons of the clouds", () => { closeMenu(); onMoreParts(); })}
+                {!partsOnly && moreItem("starters", "Starters", "A ready design to change", () => setMenu("starters"))}
+                {!partsOnly && moreItem("code", "Code", "Docker Compose or Kubernetes", () => { closeMenu(); setExportOpen(true); }, !nodes.length)}
+              </div>
+            )}
+          </div>
+        </PartsBar>
+      )}
+      {!partsOnly && <>
+        {canEdit ? <hr /> : <button type="button" className="ob-part" aria-haspopup="dialog" disabled={!nodes.length} onClick={() => setExportOpen(true)}><BarIcon name="code" />Code</button>}
+        {testButton}
+      </>}
+    </div>
+  );
+
   return (
-    <div className="sd-bottom">
+    <div className="sd-bottom" ref={barRef}>
       {!partsOnly && (simulate || diagnostic) && (
         <div className="sd-surface sd-test">
           {simulate && (
@@ -68,33 +115,22 @@ export default function BottomBar({
           {diagnostic && <TrafficAdvice diagnostic={diagnostic} canEdit={canEdit} onFix={onFix} />}
         </div>
       )}
-      <div className="sd-surface sd-parts" role="toolbar" aria-label="System design workspace">
+      {oneBar ? oneBarDock : <div className="sd-surface sd-parts" role="toolbar" aria-label="System design workspace">
         {!partsOnly && canEdit && <>
           <div className="sd-bar-slot" ref={startersRef}>
             <button type="button" className={menu === "starters" ? "is-open" : ""} aria-haspopup="menu" aria-expanded={menu === "starters"}
               onClick={() => setMenu((open) => (open === "starters" ? null : "starters"))}><BarIcon name="starters" />Starters</button>
-            {menu === "starters" && (
-              <div className="sd-popover sd-starter-menu" role="menu" aria-label="Starters">
-                {BLUEPRINTS.map((blueprint) => (
-                  <button key={blueprint.id} type="button" role="menuitem" onClick={() => { onLoadBlueprint?.(blueprint.id); closeMenu(); }}>
-                    <BlueprintPreview blueprint={blueprint} />
-                    <span><strong>{blueprint.label}</strong><small>{blueprint.description}</small></span>
-                  </button>
-                ))}
-              </div>
-            )}
+            {menu === "starters" && startersMenu}
           </div>
           <span className="sd-divider" aria-hidden="true" />
         </>}
         {canEdit && <PartsBar onAdd={onAddPart} onMore={onMoreParts} />}
         {!partsOnly && <>
           {canEdit && <span className="sd-divider" aria-hidden="true" />}
-          <button type="button" className={simulate ? "is-on" : ""} aria-pressed={simulate} onClick={() => onSimulateChange(!simulate)}>
-            <BarIcon name={simulate ? "stop" : "play"} />{simulate ? "Stop" : "Test traffic"}
-          </button>
+          {testButton}
           <button type="button" aria-haspopup="dialog" disabled={!nodes.length} onClick={() => setExportOpen(true)}><BarIcon name="code" />Code</button>
         </>}
-      </div>
+      </div>}
       {exportOpen && <ExportStackModal nodes={nodes} edges={edges} onClose={() => setExportOpen(false)} />}
     </div>
   );

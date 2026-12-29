@@ -1761,12 +1761,14 @@ html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) h
  * Two-column split-pane palette: search/action bar on top, projects rail
  * (5/12) + chapters pane (7/12) below, separated by 1px hairlines only. */
 .workspace-popover {
-  --wp-bg: rgb(255 255 255 / 98%);
-  --wp-rail: #f6f7fb;
-  --wp-border: rgb(15 23 42 / 10%);
-  --wp-text: #1b1e27;
-  --wp-muted: #667085;
-  --wp-soft: #eef0f6;
+  --wp-bg: #fff;
+  --wp-rail: transparent;
+  --wp-border: #d5dbe4;
+  --wp-edge: #a3adbb;
+  --wp-text: #171b22;
+  --wp-muted: #545e6d;
+  --wp-soft: #eef1f5;
+  --wp-on: #dce3ed;
   --wp-accent: var(--accent-bright);
   --wp-accent-tint: color-mix(in srgb, var(--accent-primary) 8%, transparent);
   --wp-thumb: rgb(15 23 42 / 28%);
@@ -1778,35 +1780,33 @@ html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) h
   flex-direction: column;
   padding: 0;
   overflow: hidden;
-  border: 1px solid var(--wp-border);
-  border-radius: 16px;
+  border: 1px solid var(--wp-edge);
+  border-radius: 14px;
   background: var(--wp-bg);
   color: var(--wp-text);
-  box-shadow: 0 1px 2px rgb(15 23 42 / 6%), 0 18px 44px rgb(15 23 42 / 18%);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  backdrop-filter: blur(14px) saturate(1.2);
-  font-size: 13px;
+  box-shadow: 0 18px 48px rgb(30 40 60 / 18%);
+  font-size: 15px;
 }
 .workspace-popover.is-dark {
-  --wp-bg: rgb(24 27 34 / 98%);
-  --wp-rail: rgb(255 255 255 / 3%);
-  --wp-border: rgb(148 163 184 / 16%);
-  --wp-text: #e6e9ef;
-  --wp-muted: #9aa4b5;
-  --wp-soft: #262b38;
+  --wp-bg: #1d2128;
+  --wp-rail: transparent;
+  --wp-border: #343b47;
+  --wp-edge: #4a5262;
+  --wp-text: #f1f3f6;
+  --wp-muted: #b4bcc8;
+  --wp-soft: #282e38;
+  --wp-on: #353d4b;
   --wp-accent: var(--accent-bright);
   --wp-accent-tint: color-mix(in srgb, var(--accent-bright) 14%, transparent);
   --wp-thumb: rgb(203 213 225 / 32%);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 18px 44px rgb(0 0 0 / 52%);
+  box-shadow: 0 18px 48px rgb(0 0 0 / 50%);
 }
 .workspace-popover button { font: inherit; color: inherit; cursor: pointer; }
 .workspace-popover button:disabled { cursor: default; opacity: 0.55; }
 .workspace-popover button:focus-visible { outline: 2px solid var(--wp-accent); outline-offset: -2px; }
 
 /* Top bar: search + Workspace action (44px) */
-.workspace-popover-topbar { display: flex; align-items: center; gap: 8px; height: 46px; box-sizing: border-box; padding: 0 10px 0 14px; border-bottom: 1px solid var(--wp-border); }
-.workspace-popover-title { flex: 1 1 auto; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
-.workspace-popover-dot { color: #10b981; font-size: 9px; vertical-align: 1px; }
+.workspace-popover-topbar { display: flex; align-items: center; gap: 12px; height: 60px; flex: 0 0 auto; box-sizing: border-box; padding: 0 12px 0 20px; border-bottom: 1px solid var(--wp-border); }
 .workspace-popover-search-icon { display: flex; flex: 0 0 auto; color: var(--wp-muted); }
 .workspace-popover .workspace-popover-topbar input,
 .workspace-popover .workspace-popover-topbar input:focus,
@@ -1814,30 +1814,27 @@ html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) h
 .workspace-popover .workspace-popover-topbar input:active {
   flex: 1 1 auto; min-width: 0; height: 100%; padding: 0;
   border: none; outline: none; box-shadow: none; background: transparent;
-  color: var(--wp-text); font: inherit; font-size: 13px;
+  color: var(--wp-text); font: inherit; font-size: 15px;
   -webkit-appearance: none; appearance: none;
 }
 .workspace-popover-topbar input::placeholder { color: var(--wp-muted); opacity: 0.85; }
 .workspace-popover-esc { flex: 0 0 auto; height: 22px; padding: 0 7px; border: 1px solid var(--wp-border); border-radius: 6px; background: transparent; color: var(--wp-muted) !important; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; }
 .workspace-popover-esc:hover { background: var(--wp-soft); color: var(--wp-text) !important; }
-.workspace-popover-full { flex: 0 0 auto; height: 28px; padding: 0 10px; border: 1px solid var(--wp-border); border-radius: 8px; background: transparent; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.workspace-popover-full { flex: 0 0 auto; height: 40px; padding: 0 16px; border: 1px solid var(--wp-border); border-radius: 8px; background: transparent; font-size: 14.5px; font-weight: 500; white-space: nowrap; }
 .workspace-popover-full:hover { background: var(--wp-soft); }
 
-/* Split body: 5/12 rail + 7/12 chapters, fixed 310px */
-.workspace-popover-split { display: grid; grid-template-columns: 208px minmax(0, 1fr); height: min(396px, calc(100dvh - 130px)); min-height: 0; }
+/* Split body: places and projects, and the files */
+.workspace-popover-split { display: grid; grid-template-columns: 220px minmax(0, 1fr); height: min(430px, calc(100dvh - 210px)); min-height: 0; }
 .workspace-popover-rail { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--wp-border); background: var(--wp-rail); }
 .workspace-popover-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.workspace-popover-pane-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 32px; flex: 0 0 auto; box-sizing: border-box; padding: 0 10px 0 12px; color: var(--wp-muted); font-size: 10.5px; font-weight: 700; letter-spacing: .06em; }
-.workspace-popover-pane-head b { margin-left: 4px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.workspace-popover-pane .workspace-popover-pane-head { border-bottom: 1px solid var(--wp-border); letter-spacing: 0; }
-.workspace-popover-pane-title { min-width: 0; overflow: hidden; color: var(--wp-text); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.workspace-popover-pane-count { flex: 0 0 auto; font-size: 11px; font-weight: 500; }
-.workspace-popover-add { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--wp-muted) !important; font-size: 15px; line-height: 1; }
-.workspace-popover-add:hover { background: var(--wp-soft); color: var(--wp-text) !important; }
+.workspace-popover-pane-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 40px; flex: 0 0 auto; box-sizing: border-box; padding: 0 12px 0 20px; color: var(--wp-muted); font-size: 13.5px; font-weight: 600; }
+.workspace-popover-pane .workspace-popover-pane-head { padding: 0 20px; }
+.workspace-popover-pane-title { min-width: 0; overflow: hidden; color: var(--wp-text); font-size: 15px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-popover-pane-count { flex: 0 0 auto; font-size: 13.5px; font-weight: 500; }
 
 /* Thin scrollbars (4px), visible only while hovering the container */
 .workspace-popover-projects, .workspace-popover-chapters {
-  margin: 0; padding: 0 6px 6px; list-style: none; overflow-y: auto; min-height: 0; flex: 1 1 auto;
+  margin: 0; padding: 0 8px 8px; list-style: none; overflow-y: auto; min-height: 0; flex: 1 1 auto;
   scrollbar-width: thin; scrollbar-color: transparent transparent;
 }
 .workspace-popover-projects:hover, .workspace-popover-chapters:hover { scrollbar-color: var(--wp-thumb) transparent; }
@@ -1845,44 +1842,45 @@ html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) h
 .workspace-popover-projects::-webkit-scrollbar-track, .workspace-popover-chapters::-webkit-scrollbar-track { background: transparent; }
 .workspace-popover-projects::-webkit-scrollbar-thumb, .workspace-popover-chapters::-webkit-scrollbar-thumb { border-radius: 4px; background: transparent; }
 .workspace-popover-projects:hover::-webkit-scrollbar-thumb, .workspace-popover-chapters:hover::-webkit-scrollbar-thumb { background: var(--wp-thumb); }
-.workspace-popover-chapters { padding-top: 4px; }
+.workspace-popover-chapters { padding-top: 8px; }
 
 /* Projects rail */
-.workspace-popover-project { display: flex; align-items: center; gap: 9px; width: 100%; height: 32px; flex: 0 0 auto; padding: 0 9px; border: 0; border-radius: 8px; background: transparent; text-align: left; }
-.workspace-popover-recent { width: calc(100% - 12px); margin: 6px 6px 0; }
-.workspace-popover-project-icon { flex: 0 0 15px; color: var(--wp-muted); }
+.workspace-popover-project { display: flex; align-items: center; gap: 12px; width: 100%; height: 40px; flex: 0 0 auto; padding: 0 12px; font-size: 14.5px; font-weight: 500; border: 0; border-radius: 8px; background: transparent; text-align: left; }
+.workspace-popover-recent { width: calc(100% - 16px); margin: 0 8px; }
+.workspace-popover-recent:first-child { margin-top: 8px; }
+.workspace-popover-add-project { margin-bottom: 8px; color: var(--wp-muted); }
+.workspace-popover-project-icon { flex: 0 0 18px; width: 18px; height: 18px; color: var(--wp-muted); }
 .workspace-popover-project:hover { background: var(--wp-soft); }
-.workspace-popover-project.is-selected { background: var(--wp-accent-tint); font-weight: 600; }
-.workspace-popover-project.is-selected .workspace-popover-project-icon { color: var(--wp-accent); }
+.workspace-popover-project.is-selected { background: var(--wp-on); font-weight: 600; }
 .workspace-popover-project-dot { flex: 0 0 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--wp-accent); }
-.workspace-popover-project-name { flex: 1 1 auto; min-width: 0; overflow: hidden; font-size: 12.5px; font-weight: inherit; text-overflow: ellipsis; white-space: nowrap; }
-.workspace-popover-project-count { flex: 0 0 auto; color: var(--wp-muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.workspace-popover-project-name { flex: 1 1 auto; min-width: 0; overflow: hidden; font-size: inherit; font-weight: inherit; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-popover-project-count { flex: 0 0 auto; color: var(--wp-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .workspace-popover-project.is-selected .workspace-popover-project-count { color: inherit; }
-.workspace-popover-sync { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; height: 38px; box-sizing: border-box; padding: 0 14px; border-top: 1px solid var(--wp-border); color: var(--wp-muted); font-size: 11px; white-space: nowrap; }
-.workspace-popover-sync-dot { color: #10b981; font-size: 8px; }
-.workspace-popover-sync-dot.is-stale { color: #f59e0b; }
-.workspace-popover-sync button { margin-left: auto; height: 20px; padding: 0 8px; border: 1px solid var(--wp-border); border-radius: 999px; background: transparent; font-size: 10.5px; font-weight: 600; }
-.workspace-popover-sync button:hover { background: var(--wp-soft); }
+.workspace-popover-from { display: flex; flex: 0 0 auto; gap: 4px; padding: 8px; border-top: 1px solid var(--wp-border); }
+.workspace-popover-from .workspace-popover-project { width: auto; }
 
-/* Chapter rows: no repeated project subtitle (shown only in global search) */
-.workspace-popover-chapter { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 5px 10px 5px 8px; border: 0; border-radius: 8px; background: transparent; text-align: left; }
+/* File rows */
+.workspace-popover-chapter { display: flex; align-items: center; gap: 14px; width: 100%; height: 48px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; text-align: left; }
 .workspace-popover-chapter.is-highlighted { background: var(--wp-soft); }
-.workspace-popover-chapter-icon { display: grid; place-items: center; flex: 0 0 30px; height: 30px; border-radius: 8px; background: var(--wp-soft); }
-.workspace-popover-chapter.is-highlighted .workspace-popover-chapter-icon { background: var(--wp-bg); }
-.workspace-popover mark { border-radius: 3px; background: color-mix(in srgb, var(--wp-accent) 26%, transparent); color: inherit; }
-.workspace-popover-chapter-text { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
-.workspace-popover-chapter-name { overflow: hidden; font-size: 13px; font-weight: 500; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
-.workspace-popover-chapter-meta { overflow: hidden; color: var(--wp-muted); font-size: 11.5px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
-.workspace-popover-chapter-size { flex: 0 0 auto; color: var(--wp-muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
-.workspace-popover-chapter-now { flex: 0 0 auto; color: var(--wp-accent); font-size: 11.5px; font-weight: 600; }
-.workspace-popover-note { margin: 0; padding: 10px 8px; color: var(--wp-muted); font-size: 12.5px; list-style: none; }
+.workspace-popover-chapter-icon { display: grid; place-items: center; flex: 0 0 20px; }
+.workspace-popover-chapter-icon svg { width: 20px; height: 20px; }
+.workspace-popover mark { border-radius: 3px; background: color-mix(in srgb, #e8b64c 40%, transparent); color: inherit; }
+.workspace-popover-chapter-name { flex: 1 1 auto; min-width: 0; overflow: hidden; font-size: 15px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-popover-chapter-meta { flex: 0 1 auto; max-width: 50%; overflow: hidden; color: var(--wp-muted); font-size: 13.5px; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-popover-note { margin: 0; padding: 12px; color: var(--wp-muted); font-size: 14.5px; line-height: 1.45; list-style: none; }
 
 /* Pinned create row */
-.workspace-popover-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: 0 0 auto; height: 38px; box-sizing: border-box; padding: 0 12px; overflow: hidden; border: 0; border-top: 1px solid var(--wp-border); border-radius: 0; background: transparent; font-size: 12px; font-weight: 600; text-align: left; }
+.workspace-popover-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: 0 0 auto; height: 46px; box-sizing: border-box; padding: 0 20px; overflow: hidden; border: 0; border-top: 1px solid var(--wp-border); border-radius: 0; background: transparent; font-size: 14.5px; font-weight: 500; text-align: left; }
+.workspace-popover-footers { display: flex; flex: 0 0 auto; }
+.workspace-popover-footers > * { flex: 1 1 0; }
+.workspace-popover-chapters li { position: relative; }
+.workspace-popover-remove { position: absolute; top: 6px; right: 8px; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 8px; background: transparent; color: var(--wp-muted); opacity: 0; }
+.workspace-popover-chapters li:hover .workspace-popover-remove, .workspace-popover-remove:focus-visible { opacity: 1; }
+.workspace-popover-remove:hover { background: var(--wp-border); color: inherit; }
+.workspace-popover-chapter:has(+ .workspace-popover-remove) { padding-right: 52px; }
+@media (hover: none) { .workspace-popover-remove { opacity: 1; } }
 .workspace-popover-footer:hover:not(:disabled) { background: var(--wp-soft); }
 .workspace-popover-footer-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.workspace-popover-footer-keys { flex: 0 0 auto; color: var(--wp-muted); font-size: 11px; font-weight: 400; }
-.workspace-popover-footer-keys kbd { margin-left: 6px; padding: 1px 5px; border: 1px solid var(--wp-border); border-radius: 5px; font: inherit; }
 
 /* Inline create forms (no card) */
 .workspace-popover-form { display: flex; gap: 6px; padding: 6px 8px; }
@@ -1891,17 +1889,15 @@ html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) h
 .workspace-popover-kinds button { display: grid; place-items: center; flex: 0 0 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: 8px; background: transparent; }
 .workspace-popover-kinds button:hover { background: var(--wp-soft); }
 .workspace-popover-kinds button.is-selected { border-color: var(--wp-accent); background: var(--wp-accent-tint); }
-.workspace-popover-kinds span { flex: 1 1 auto; min-width: 0; margin-left: 4px; overflow: hidden; color: var(--wp-muted); font-size: 11.5px; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
-.workspace-popover-form input { flex: 1 1 auto; min-width: 0; height: 30px; padding: 0 9px; border: 1px solid var(--wp-border); border-radius: 8px; background: var(--wp-bg); color: var(--wp-text); font: inherit; font-size: 12px; outline: none; }
+.workspace-popover-kinds span { flex: 1 1 auto; min-width: 0; margin-left: 4px; overflow: hidden; color: var(--wp-muted); font-size: 13px; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-popover-form input { flex: 1 1 auto; min-width: 0; height: 36px; padding: 0 10px; border: 1px solid var(--wp-border); border-radius: 8px; background: var(--wp-bg); color: var(--wp-text); font: inherit; font-size: 14px; outline: none; }
 .workspace-popover-form input:focus { border-color: var(--wp-accent); }
-.workspace-popover-primary { flex: 0 0 auto; height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--accent-primary); color: #fff !important; font-weight: 700; }
+.workspace-popover-primary { flex: 0 0 auto; height: 36px; padding: 0 14px; border: 1px solid var(--wp-edge); border-radius: 8px; background: transparent; font-size: 14.5px; font-weight: 500; }
 
 /* Signed-out card, offline banner */
 .workspace-popover-auth { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 22px 16px 14px; text-align: center; }
-.workspace-popover-auth-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--wp-soft); color: var(--wp-muted); }
 .workspace-popover-auth strong { font-size: 13.5px; font-weight: 700; }
 .workspace-popover-auth p { margin: 0 0 6px; color: var(--wp-muted); font-size: 12px; line-height: 1.4; }
-.workspace-popover-auth-primary { width: 100%; max-width: 280px; height: 36px; }
 .workspace-popover-link { border: 0; background: transparent; padding: 6px; color: var(--wp-muted) !important; font-size: 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .workspace-popover-link:hover { color: var(--wp-text) !important; }
 .workspace-popover-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 12px; padding: 10px 12px; border: 1px solid rgb(245 158 11 / 35%); border-radius: 10px; background: rgb(245 158 11 / 12%); color: #92400e; font-size: 12.5px; font-weight: 600; }
@@ -1919,14 +1915,10 @@ html body .dropdown-menu.dropdown-menu:has([data-sketchizi-custom-menu-block]) h
   .workspace-popover-recent { margin: 6px 0 6px 6px; }
   .workspace-popover-rail .workspace-popover-pane-head { order: 2; height: auto; padding: 0 8px; }
   .workspace-popover-rail .workspace-popover-pane-head > span, .workspace-popover-project-count { display: none; }
-  .workspace-popover-add { width: 32px; height: 32px; }
   .workspace-popover-rail .workspace-popover-form { order: 3; flex: 1 0 100%; box-sizing: border-box; }
   .workspace-popover-projects { display: flex; flex: 1 1 0; min-width: 0; padding: 6px 0; overflow: auto hidden; }
   .workspace-popover-project-name { max-width: 150px; }
-  .workspace-popover-sync:not(:has(.is-stale)) { display: none; }
-  .workspace-popover-sync { order: 4; flex: 1 0 100%; }
   .workspace-popover-pane { flex: 1 1 0; }
-  .workspace-popover-footer-keys { display: none; }
 }
 @keyframes workspace-popover-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 

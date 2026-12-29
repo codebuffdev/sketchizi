@@ -6,7 +6,7 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 test("canvas plus button opens a three-mode picker with accessible keyboard navigation", () => {
   const tabs = read("../src/components/app/CanvasTabs.jsx");
-  for (const value of ["aria-haspopup=\"menu\"", "NEW CANVAS", "Infinity", "System Design", "ArrowDown", "ArrowUp", "closeOnOutsideInteraction"]) {
+  for (const value of ["aria-haspopup=\"menu\"", "New canvas", "Infinity", "System Design", "ArrowDown", "ArrowUp", "closeOnOutsideInteraction"]) {
     assert.ok(tabs.includes(value), value);
   }
   assert.ok(tabs.includes('onCreate?.({ type: option.type, mode: option.mode })'));
