@@ -281,9 +281,12 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const supported = isShape || isLine || isDraw || isText || isFill || isAutoShape || isLaser || isNote || isStamp;
   const isSelection = selected.length > 0 || Boolean(isText && editingTextElement?.id);
   const isMousePenTool = isDraw && !isSelection && dockToolId === "mouse-pen";
-  const { iconOnlySelection, isVisible } = deriveIconDockState({
+  // A System Design card draws itself, so stroke and fill would change nothing. Its own bar has its settings.
+  const isDesignPart = isSelection && selected.length === 1 && Boolean(selected[0]?.customData?.sketchiziSystemDesign);
+  const { iconOnlySelection, isVisible: hasOptions } = deriveIconDockState({
     selected, isSelection, supported, canEdit, hasTargets: hasIcons,
   });
+  const isVisible = hasOptions && !isDesignPart;
   const dockPresence = usePresence(isVisible, 150);
   // Icons are mostly selected to be moved: their bar starts as one button, and opens for this selection when asked.
   const iconBarClosed = iconOnlySelection && openIconBar !== selectionKey;

@@ -1,0 +1,116 @@
+import { expect, test } from "@playwright/test";
+
+async function openSystemDesign(page) {
+  await page.goto("/?editor=1");
+  await page.locator(".sketchizi-tool-sidebar").waitFor();
+  await page.getByRole("button", { name: "Create new tab" }).click();
+  await page.getByText("System Design", { exact: true }).first().click();
+  const studio = page.getByTestId("system-design-studio");
+  await expect(studio.getByRole("heading", { name: "What are you designing?" })).toBeVisible();
+  return studio;
+}
+const parts = (studio) => studio.getByRole("toolbar", { name: "Add a part" });
+const card = (studio, name) => studio.locator(".sd-node", { hasText: name });
+
+test("a starter opens, breaks under more traffic, and one click repairs it", async ({ page }) => {
+  const studio = await openSystemDesign(page);
+  await studio.getByRole("button", { name: /^Order pipeline/ }).click();
+  await expect(card(studio, "API gateway")).toContainText("Routing · 2 copies");
+  await expect(studio.getByRole("heading")).toHaveCount(0);
+
+  await studio.getByRole("button", { name: "Test traffic" }).click();
+  await studio.getByLabel("Traffic", { exact: true }).press("ArrowRight");
+  const advice = studio.locator(".sd-advice");
+  await expect(advice).toContainText("API gateway is full: 25k/s arrive, 16k/s fit.");
+  await expect(card(studio, "API gateway")).toContainText("25k/s in, 16k/s fits");
+  await advice.getByRole("button", { name: "Add 3 copies" }).click();
+  await expect(card(studio, "API gateway")).toContainText("25k/s · ");
+  await expect(advice).not.toContainText("API gateway");
+
+  // One undo takes the repair back.
+  await page.keyboard.press("Control+z");
+  await expect(card(studio, "API gateway")).toContainText("25k/s in, 16k/s fits");
+  await studio.getByRole("button", { name: "Stop" }).click();
+  await expect(card(studio, "API gateway")).toContainText("Routing · 2 copies");
+});
+
+test("a blank board: a click adds a part, the next one is connected to it, and it survives a reload", async ({ page }) => {
+  const studio = await openSystemDesign(page);
+  await studio.getByRole("button", { name: /^Blank/ }).click();
+  await expect(studio.getByRole("heading")).toHaveCount(0);
+  await parts(studio).getByRole("button", { name: "Add Client" }).click();
+  await parts(studio).getByRole("button", { name: "Add Service" }).click();
+  await expect(studio.locator(".sd-node")).toHaveCount(2);
+  await expect(studio.locator(".sd-edge")).toHaveCount(1);
+  const [a, b] = await Promise.all([card(studio, "Client").boundingBox(), card(studio, "Service").boundingBox()]);
+  expect(b.x).toBeGreaterThan(a.x + a.width + 40);
+
+  // Undo works right after the click, and takes the part and its line together.
+  await page.keyboard.press("Control+z");
+  await expect(studio.locator(".sd-node")).toHaveCount(1);
+  await parts(studio).getByRole("button", { name: "Add Service" }).click();
+  await expect(studio.locator(".sd-node")).toHaveCount(2);
+
+  await expect.poll(() => page.evaluate(() => new Promise((resolve) => {
+    const open = indexedDB.open("sketchizi-local-state");
+    open.onsuccess = () => {
+      const db = open.result;
+      Promise.all([...db.objectStoreNames].map((name) => new Promise((done) => {
+        const all = db.transaction(name).objectStore(name).getAll();
+        all.onsuccess = () => done(JSON.stringify(all.result));
+      }))).then((all) => { db.close(); resolve(all.join("").split('"role":"node"').length > 2); });
+    };
+  })), { timeout: 15000 }).toBe(true);
+  await page.reload();
+  await expect(page.getByTestId("system-design-studio").locator(".sd-node")).toHaveCount(2);
+  await expect(page.getByRole("heading", { name: "What are you designing?" })).toHaveCount(0);
+});
+
+test("a selected part shows its own bar and no stroke colors; a drawing tool takes the place of the parts", async ({ page }) => {
+  const studio = await openSystemDesign(page);
+  await parts(studio).getByRole("button", { name: "Add Database" }).click();
+  await expect(studio.getByRole("toolbar", { name: "Node options" })).toBeVisible();
+  await expect(page.locator(".sketchizi-tool-options-dock.is-open")).toHaveCount(0);
+  await expect(parts(studio)).toBeVisible();
+  const settings = studio.getByRole("button", { name: "Settings" });
+  await settings.click();
+  await expect(studio.getByRole("complementary", { name: "Telemetry and YAML" })).toBeVisible();
+  await settings.click();
+  await expect(studio.getByRole("complementary", { name: "Telemetry and YAML" })).toHaveCount(0);
+
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("r");
+  await expect(page.locator(".sketchizi-tool-options-dock.is-open")).toBeVisible();
+  await expect(parts(studio)).toBeHidden();
+});
+
+test("the code menu changes what the cards show and gives the files", async ({ page }) => {
+  const studio = await openSystemDesign(page);
+  await studio.getByRole("button", { name: /^Microservices/ }).click();
+  await studio.getByRole("button", { name: "Code", exact: true }).click();
+  await studio.getByRole("radio", { name: "Kubernetes" }).click();
+  await expect(card(studio, "Users Service")).toContainText("Deployment · 4/4 pods");
+  await studio.getByRole("button", { name: "Get the files…" }).click();
+  await expect(studio.getByRole("dialog", { name: "Export Stack" })).toContainText("kind: Deployment");
+});
+
+test("on a phone the bars stay inside the screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/?editor=1");
+  await page.locator(".sketchizi-tool-sidebar").waitFor();
+  await page.keyboard.press("Control+K");
+  await page.locator(".sketchizi-command-palette").waitFor();
+  await page.keyboard.type("system design");
+  await page.getByText(/Open System Design Studio/i).first().click();
+  const studio = page.getByTestId("system-design-studio");
+  await studio.getByRole("button", { name: /^Order pipeline/ }).click();
+  await studio.getByRole("button", { name: "Test traffic" }).click();
+  for (const selector of [".sd-bar", ".sd-advice", ".sd-parts"]) {
+    const box = await studio.locator(selector).boundingBox();
+    expect(box.x, selector).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, selector).toBeLessThanOrEqual(390);
+  }
+  const tools = await page.locator(".sketchizi-tool-sidebar").boundingBox();
+  const row = await studio.locator(".sd-parts").boundingBox();
+  expect(row.y + row.height).toBeLessThanOrEqual(tools.y);
+});

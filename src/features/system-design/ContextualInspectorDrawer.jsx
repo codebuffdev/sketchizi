@@ -3,7 +3,7 @@ import { ACCENTS, HEALTH_OVERRIDES, PROTOCOLS, getPrimitive, isAnnotationKind } 
 import { formatRps } from "./trafficSimulator.js";
 import { nodeYaml } from "./yamlPreview.js";
 
-const DRAWER_TABS = [{ id: "config", label: "Config & Load" }, { id: "yaml", label: "Node YAML" }];
+const DRAWER_TABS = [{ id: "config", label: "Settings" }, { id: "yaml", label: "Code" }];
 const YAML_KINDS = [{ id: "k8s", label: "Kubernetes", file: "deployment.yaml" }, { id: "compose", label: "Compose", file: "docker-compose.yml" }];
 import { Icon, PrimitiveIcon } from "./PrimitiveIcon.jsx";
 
@@ -27,9 +27,9 @@ function Slider({ label, value, min, max, step = 1, format = (v) => v, onLive, o
 /**
  * Selection UI, in two deliberately separate layers:
  *  1. A compact contextual pill under the studio bar, shown only while exactly one node/connector is selected:
- *       node:       [icon] Auth / IAM  |  Healthy · Degraded · Down  |  YAML ▾  | trash
- *       connector:  Connector          |  Solid · Dashed            |  Inspect ▾ | trash
- *  2. The telemetry / YAML drawer on the right. It is CLOSED by default and opens only when the person clicks YAML / Inspect.
+ *       node:       [icon] Auth / IAM  |  Copies  |  Healthy · Degraded · Down  |  Settings ▾  | trash
+ *       connector:  Connector          |  Solid · Dashed            |  Settings ▾ | trash
+ *  2. The telemetry / YAML drawer on the right. It is CLOSED by default and opens only when the person clicks Settings.
  */
 export default function ContextualInspectorDrawer({ selection, mode, simulation, simulate, actions, canEdit, open, tab, onTabChange, onOpenInspector, onClose, onOpenIconLibrary, hasUpstreamConnections = false }) {
   const [wide, setWide] = useState(false); // 380px default, 640px expanded; remembered while the studio is open
@@ -52,7 +52,6 @@ export default function ContextualInspectorDrawer({ selection, mode, simulation,
   const yamlText = isNode && !isAnnotation ? nodeYaml(yamlMode, item) || "# External node — no container image." : "";
   const activeTab = isNode ? tab : "config"; // connectors have no manifest, so no tabs
   const patchNode = (partial, transient = false) => actions.updateNodeMeta(item.id, partial, { transient });
-  const toggleLabel = isNode ? "YAML" : "Inspect";
   const copyYaml = async () => {
     try {
       if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(yamlText);
@@ -91,7 +90,7 @@ export default function ContextualInspectorDrawer({ selection, mode, simulation,
         {isNode && !isAnnotation && <>
           <span className="sd-divider" aria-hidden="true" />
           <div className="sd-replica-stepper" role="group" aria-label="Replicas">
-            <span>Replicas</span>
+            <span>Copies</span>
             <button type="button" aria-label="Decrease replicas" disabled={!canEdit || item.replicas <= 0}
               onClick={() => patchNode({ replicas: Math.max(0, item.replicas - 1) })}>−</button>
             <b className="sd-mono">{item.replicas}</b>
@@ -131,8 +130,8 @@ export default function ContextualInspectorDrawer({ selection, mode, simulation,
         <span className="sd-divider" aria-hidden="true" />
 
         {!isAnnotation && <button type="button" className={`sd-pill-toggle${open ? " is-active" : ""}`} aria-expanded={open} aria-controls="sd-inspector-drawer"
-          onClick={() => onOpenInspector?.(isNode ? "yaml" : "config")}>
-          {toggleLabel}<Icon name={open ? "chevronUp" : "chevronDown"} size={14} />
+          onClick={() => (open ? onClose() : onOpenInspector?.("config"))}>
+          Settings<Icon name={open ? "chevronUp" : "chevronDown"} size={14} />
         </button>}
         <button type="button" className="sd-icon-btn is-danger" aria-label="Delete" title="Delete" disabled={!canEdit || !selection} onClick={actions.deleteSelection}>
           <Icon name="trash" />
@@ -142,7 +141,7 @@ export default function ContextualInspectorDrawer({ selection, mode, simulation,
       {open && (
         <aside id="sd-inspector-drawer" className={`sd-surface sd-drawer${wide ? " is-wide" : ""}${activeTab === "yaml" ? " is-yaml" : ""}`} aria-label="Telemetry and YAML">
           <header className="sd-drawer-head">
-            <strong>{isNode ? item.label : isEdge ? `${item.protocol} connector` : "Telemetry & YAML"}</strong>
+            <strong>{isNode ? item.label : isEdge ? `${item.protocol} connector` : "Settings"}</strong>
             <span className="sd-drawer-actions">
               <button type="button" className="sd-expand-btn" aria-pressed={wide} onClick={() => setWide((v) => !v)}
                 title={wide ? "Back to the compact 380px drawer" : "Widen the drawer to 640px"}>
@@ -161,8 +160,7 @@ export default function ContextualInspectorDrawer({ selection, mode, simulation,
           )}
           {!selection ? (
             <div className="sd-drawer-body sd-inspector-empty">
-              <strong>System Design Inspector</strong>
-              <p>Select a node or connector to inspect live telemetry, configuration, and YAML. This panel stays available while you work on the canvas.</p>
+              <p>Select a part or a line to see its settings, live numbers and code.</p>
               <div className="sd-readouts">
                 <div><small>Simulation</small><b className="sd-mono">{simulate ? "Running" : "Idle"}</b></div>
                 <div><small>Selected item</small><b className="sd-mono">None</b></div>
@@ -171,7 +169,7 @@ export default function ContextualInspectorDrawer({ selection, mode, simulation,
           ) : isAnnotation ? (
             <div className="sd-drawer-body" role="tabpanel" id="sd-panel-config">
               <p className="sd-hint">{item.kind === "section" ? "A Section groups related components. It stays behind nodes and connectors and is not part of the simulation or the Compose / Kubernetes export." : "A Note annotates the diagram. It can be connected to a component, but it is not part of the simulation or the Compose / Kubernetes export."}</p>
-              <div className="sd-field"><span>Accent</span>
+              <div className="sd-field"><span>Color</span>
                 <div className="sd-seg-mini" role="radiogroup" aria-label="Accent">
                   {ACCENTS.map((a) => <button key={a} type="button" role="radio" aria-checked={item.accent === a} aria-label={a} title={a} disabled={!canEdit}
                     className={`sd-swatch is-${a}${item.accent === a ? " is-active" : ""}`} onClick={() => patchNode({ accent: a })} />)}
@@ -196,7 +194,7 @@ export default function ContextualInspectorDrawer({ selection, mode, simulation,
           ) : (
             <div className="sd-drawer-body" role={isNode ? "tabpanel" : undefined} id={isNode ? "sd-panel-config" : undefined} aria-labelledby={isNode ? "sd-tab-config" : undefined}>
               {isNode && <div className="sd-icon-assignment-row">
-                <span>{item.customIcon?.name || "Primitive icon"}</span>
+                <span>{item.customIcon?.name || "Standard icon"}</span>
                 <button type="button" className="sd-icon-assign-btn" disabled={!canEdit}
                   onClick={() => onOpenIconLibrary?.(item)}>{item.customIcon ? "Change icon" : "Icon +"}</button>
                 {item.customIcon && <button type="button" className="sd-icon-reset-btn" disabled={!canEdit}
@@ -205,37 +203,37 @@ export default function ContextualInspectorDrawer({ selection, mode, simulation,
               {isNode ? (
                 <>
                   <div className="sd-readouts">
-                    <div><small>RPS</small><b className="sd-mono">{hasLiveTelemetry && telemetry ? formatRps(telemetry.incomingRps) : "—"}</b></div>
-                    <div><small>p95</small><b className="sd-mono">{hasLiveTelemetry && telemetry ? (telemetry.p95Ms == null ? "—" : telemetry.p95Ms + "ms") : "—"}</b></div>
-                    <div><small>Util</small><b className="sd-mono">{hasLiveTelemetry && telemetry ? (Number.isFinite(telemetry.utilization) ? Math.round(telemetry.utilization * 100) : "∞") + "%" : "—"}</b></div>
+                    <div><small>Requests/s</small><b className="sd-mono">{hasLiveTelemetry && telemetry ? formatRps(telemetry.incomingRps) : "—"}</b></div>
+                    <div><small>Answer time</small><b className="sd-mono">{hasLiveTelemetry && telemetry ? (telemetry.p95Ms == null ? "—" : telemetry.p95Ms + "ms") : "—"}</b></div>
+                    <div><small>In use</small><b className="sd-mono">{hasLiveTelemetry && telemetry ? (Number.isFinite(telemetry.utilization) ? Math.round(telemetry.utilization * 100) : "∞") + "%" : "—"}</b></div>
                     <div className={hasLiveTelemetry && telemetry ? "s-" + telemetry.status : ""}><small>Status</small><b className="sd-mono">{hasLiveTelemetry && telemetry ? STATUS_LABEL[telemetry.status] : "idle"}</b></div>
                   </div>
-                  {!hasLiveTelemetry && <p className="sd-hint">Set an incoming load below or press <b>Simulate</b> in the top bar to preview this node.</p>}
+                  {!hasLiveTelemetry && <p className="sd-hint">Set its traffic below or press <b>Test traffic</b> in the top bar.</p>}
                   {!simulate && item.kind !== "client" && !hasUpstreamConnections && !(Number(item.manualRps) > 0) && (
                     <button type="button" className="sd-add-upstream" disabled={!canEdit || !actions.addUpstreamClient}
-                      onClick={() => actions.addUpstreamClient?.(item.id)}>＋ Add Upstream Client</button>
+                      onClick={() => actions.addUpstreamClient?.(item.id)}>Add a client in front</button>
                   )}
-                  <label className="sd-field"><span>Incoming RPS</span>
-                    <input aria-label="Incoming RPS" type="number" min="0" max="1000000000" step="100" value={item.manualRps ?? 0} disabled={!canEdit}
+                  <label className="sd-field"><span>Traffic of its own (requests/s)</span>
+                    <input aria-label="Traffic of its own" type="number" min="0" max="1000000000" step="100" value={item.manualRps ?? 0} disabled={!canEdit}
                       onChange={(event) => patchNode({ manualRps: Math.max(0, Number(event.target.value) || 0) }, true)}
                       onBlur={(event) => patchNode({ manualRps: Math.max(0, Number(event.target.value) || 0) })} />
                   </label>
-                  <div className="sd-load-chips" role="group" aria-label="Incoming RPS presets">
+                  <div className="sd-load-chips" role="group" aria-label="Traffic presets">
                     {[0, 1000, 5000, 10000, 25000].map((rps) => <button key={rps} type="button" disabled={!canEdit}
                       className={(item.manualRps ?? 0) === rps ? "is-active" : ""} aria-pressed={(item.manualRps ?? 0) === rps}
                       onClick={() => patchNode({ manualRps: rps })}>{rps === 0 ? "0" : formatRps(rps)}</button>)}
                   </div>
-                  <label className="sd-field"><span>Base p95 (ms)</span>
-                    <input aria-label="Base p95 (ms)" type="number" min="0.5" max="60000" step="0.5" value={item.baseLatencyMs ?? 25} disabled={!canEdit}
+                  <label className="sd-field"><span>Answer time when idle (ms)</span>
+                    <input aria-label="Answer time when idle" type="number" min="0.5" max="60000" step="0.5" value={item.baseLatencyMs ?? 25} disabled={!canEdit}
                       onChange={(event) => patchNode({ baseLatencyMs: Math.max(0.5, Number(event.target.value) || 0.5) }, true)}
                       onBlur={(event) => patchNode({ baseLatencyMs: Math.max(0.5, Number(event.target.value) || 0.5) })} />
                   </label>
-                  <Slider label="Replicas" value={item.replicas} min={0} max={20} disabled={!canEdit} onLive={(v) => patchNode({ replicas: v }, true)} onCommit={(v) => patchNode({ replicas: v })} />
-                  <Slider label="Capacity / replica (RPS)" value={item.capacityPerReplica} min={100} max={50000} step={100} disabled={!canEdit} format={(v) => formatRps(v)} onLive={(v) => patchNode({ capacityPerReplica: v }, true)} onCommit={(v) => patchNode({ capacityPerReplica: v })} />
+                  <Slider label="Copies" value={item.replicas} min={0} max={20} disabled={!canEdit} onLive={(v) => patchNode({ replicas: v }, true)} onCommit={(v) => patchNode({ replicas: v })} />
+                  <Slider label="One copy handles (requests/s)" value={item.capacityPerReplica} min={100} max={50000} step={100} disabled={!canEdit} format={(v) => formatRps(v)} onLive={(v) => patchNode({ capacityPerReplica: v }, true)} onCommit={(v) => patchNode({ capacityPerReplica: v })} />
                   {(item.kind === "redis" || item.kind === "cdn" || getPrimitive(item.kind)?.cache) && (
                     <Slider label="Cache hit rate" value={Math.round(item.cacheHitRate * 100)} min={0} max={100} disabled={!canEdit} format={(v) => `${v}%`} onLive={(v) => patchNode({ cacheHitRate: v / 100 }, true)} onCommit={(v) => patchNode({ cacheHitRate: v / 100 })} />
                   )}
-                  <div className="sd-field"><span>Accent</span>
+                  <div className="sd-field"><span>Color</span>
                     <div className="sd-seg-mini" role="radiogroup" aria-label="Accent">
                       {ACCENTS.map((a) => <button key={a} type="button" role="radio" aria-checked={item.accent === a} aria-label={a} title={a} disabled={!canEdit}
                         className={`sd-swatch is-${a}${item.accent === a ? " is-active" : ""}`} onClick={() => patchNode({ accent: a })} />)}
@@ -246,7 +244,7 @@ export default function ContextualInspectorDrawer({ selection, mode, simulation,
               ) : isEdge ? (
                 <>
                   <div className="sd-readouts">
-                    <div><small>RPS</small><b className="sd-mono">{simulate && edgeLive ? formatRps(edgeLive.rps) : "—"}</b></div>
+                    <div><small>Requests/s</small><b className="sd-mono">{simulate && edgeLive ? formatRps(edgeLive.rps) : "—"}</b></div>
                     <div><small>Protocol</small><b className="sd-mono">{item.protocol}</b></div>
                   </div>
                   <label className="sd-field"><span>Protocol</span>

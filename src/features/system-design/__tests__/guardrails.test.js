@@ -49,22 +49,19 @@ test("App.jsx stays thin: one hook call, one lazy studio mount, no workspace sta
 
 test("studio chrome: one top-centre pill, no duplicated Sketchizi controls", () => {
   const top = read(path.join(dir, "TopWorkspaceBar.jsx"));
-  for (const text of ["Simulate", "Studio mode", "Exit Studio"]) assert.ok(top.includes(text), text);
+  for (const text of ["Starters", "Test traffic", "Code", "Close System Design"]) assert.ok(top.includes(text), text);
   assert.match(top, /STUDIO_MODES/);
   // Sketchizi's header owns tabs, save status, zoom (top-left / top-right). The studio must not render its own.
   for (const text of ["New tab", "Zoom in", "Zoom out", "sd-topbar-right", "sd-topbar-left", "persistencePill"]) assert.ok(!top.includes(text), `duplicate control: ${text}`);
-  assert.match(top, /label="Add Component" shortcut="A"/);
-  assert.match(top, /onClick=\{onOpenIconLibrary\}/);
-  assert.match(top, /sd-command-zone-start/);
+  assert.match(read(path.join(dir, "PartsBar.jsx")), /onClick=\{\(\) => onMore\(\)\}/);
   assert.doesNotMatch(top, /Auto-Layout|onAutoLayout|sd-auto-layout-trigger/);
   const studio = read(path.join(dir, "SystemDesignStudio.jsx"));
   assert.doesNotMatch(studio, /CollapsibleQuickDock|sd-dock/);
   const insp = read(path.join(dir, "ContextualInspectorDrawer.jsx"));
-  for (const text of ["Replicas", "Capacity", "Cache hit rate", "Health override", "Line style", "Accent", "YAML", "Inspect"]) assert.ok(insp.includes(text), text);
+  for (const text of ["Copies", "One copy handles", "Cache hit rate", "Health override", "Line style", "Color", "YAML", "Settings"]) assert.ok(insp.includes(text), text);
   assert.match(insp, /\{selection && <div className="sd-surface sd-pill-bar"/);
   assert.doesNotMatch(insp, /if \(!selection\) return null/);
   assert.match(read(path.join(dir, "systemDesignTabState.js")), /inspectorOpen: false/, "inspector must start closed for each new tab");
-  assert.match(read(path.join(dir, "TopWorkspaceBar.jsx")), /Inspector/);
   assert.match(insp, /\{open && \(\s*<aside/, "drawer only mounts when explicitly opened");
   const overlay = read(path.join(dir, "SystemDesignNodeOverlay.jsx"));
   assert.match(overlay, /PORTS\.map/);
@@ -107,8 +104,7 @@ test("connector UX has pointer-captured ports, whole-card snapping, click-to-con
   assert.match(overlay, /sd-edge-preview/);
   assert.match(css, /\.sd-port \{ position: absolute; width: 24px; height: 24px/);
   assert.match(css, /\.sd-port::before \{ content: ""; position: absolute; inset: 7px/);
-  assert.match(css, /\.sd-node \{ min-width: 204px; min-height: 88px/);
-  assert.match(css, /\.sd-node-foot \.sd-status \{ flex-shrink: 0; white-space: nowrap; \}/);
+  assert.match(css, /\.sd-node \{[^}]*min-width: 204px; min-height: 80px/);
 });
 
 test("moving from a card onto its port keeps the ports, so a click on one does not fall through to the canvas", () => {

@@ -252,6 +252,9 @@
   .is-compact .sk-opt-panel { left: auto; right: 0; translate: none; }
 }
 
+/* The System Design parts stand in the same place, and make room while a tool or selection has options. */
+.app:has(.sketchizi-tool-options-dock.is-open) .sd-parts { opacity: 0; visibility: hidden; }
+
 /* ------------------------------------------------------------------ Excalidraw's own tablet strip
    On tablet-sized canvases Excalidraw adds a strip on the left with its color and style buttons, which the options bar
    already has, and Duplicate, Delete and more for a selection, which have no other button. Only those stay, clear of the tools. */
@@ -263,16 +266,16 @@
 /* ------------------------------------------------------------------ the corner buttons make room on phones */
 @media (max-width: 767.98px), (max-height: 519.98px) {
   :root { --dd-rows: 66px; } /* on the page itself: the notices live outside .app */
-  :root:has(.sketchizi-tool-options-dock.is-open) { --dd-rows: 136px; }
+  :root:has(.sketchizi-tool-options-dock.is-open, .sd-parts) { --dd-rows: 136px; }
   .app.canvas-first-header.sk-compact-hud:has(.sketchizi-tool-sidebar) .sk-hud-dock { bottom: calc(var(--dd-rows) + 4px + var(--safe-bottom, 0px)) !important; }
   .app:has(.sketchizi-tool-sidebar) .excalidraw .App-bottom-bar { inset: auto auto calc(var(--dd-rows) + 4px + var(--safe-bottom, 0px)) calc(8px + var(--safe-left, 0px)); }
   :root:has(.sketchizi-tool-sidebar) .sk-offline-layer { --sk-sync-clearance: calc(var(--dd-rows) + 56px); }
   :root:has(.sketchizi-tool-sidebar) .sketchizi-toast { bottom: calc(var(--dd-rows) + 56px + var(--safe-bottom, 0px)); }
   :root:has(.tb-dock) .sk-offline-layer { --sk-sync-clearance: 178px; } /* a Brainstorming board: two rows of tools */
-  .app:has(.sketchizi-tool-sidebar-child-rail, .sk-opt-panel) :is(.sk-hud-dock, .excalidraw .App-bottom-bar) { visibility: hidden; }
+  .app:has(.sketchizi-tool-sidebar-child-rail, .sk-opt-panel, .sd-drawer) :is(.sk-hud-dock, .excalidraw .App-bottom-bar) { visibility: hidden; }
 }
 @media (max-height: 519.98px) and (min-width: 700px) {
-  :root:has(.sketchizi-tool-options-dock.is-open) { --dd-rows: 66px; }
+  :root:has(.sketchizi-tool-options-dock.is-open, .sd-parts) { --dd-rows: 66px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sketchizi-tool-sidebar-child-rail, .sk-opt-panel { animation: none; }

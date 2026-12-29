@@ -6,9 +6,9 @@ import { snapToGrid } from "./orthogonalRouter.js";
 /**
  * Clear horizontal space between the selected node's right edge and the new node's left edge.
  * It has to exceed 2x the connector stub (2 x 24px) or the router cannot draw a facing elbow and wraps the line around
- * both cards. 220 leaves room for the elbow plus the protocol badge sitting on the connector.
+ * both cards. 80 leaves room for the elbow and the protocol's name above the line.
  */
-export const PLACEMENT_GAP_X = 220;
+export const PLACEMENT_GAP_X = 80;
 export const PLACEMENT_ROW_GAP = 48;
 export const COLLISION_PAD = 24;
 

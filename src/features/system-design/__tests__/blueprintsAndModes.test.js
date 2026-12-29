@@ -26,7 +26,7 @@ test("any root node is a traffic source when nothing ingress-like exists; Client
 });
 
 test("every blueprint is a valid, fully connected graph that runs healthy at the default 10k RPS", () => {
-  assert.deepEqual(BLUEPRINTS.map((b) => b.label), ["Read-Heavy Web Scale", "Event-Driven Order Pipeline", "Load-Balanced Microservices"]);
+  assert.deepEqual(BLUEPRINTS.map((b) => b.label), ["Read-heavy site", "Order pipeline", "Microservices"]);
   for (const bp of BLUEPRINTS) {
     assert.equal(getBlueprint(bp.id), bp);
     const keys = new Set(bp.nodes.map((x) => x.key));
@@ -80,7 +80,7 @@ test("Kubernetes YAML is block-style (short lines), namespaced, and StatefulSet-
   assert.ok(Math.max(...yaml.split("\n").map((l) => l.length)) <= 60);
 });
 
-test("UI contract: Simulate is opt-in, drawer is 380/640 with tabs + copy, measurements skip system design nodes", () => {
+test("UI contract: testing traffic is opt-in, drawer is 380/640 with tabs + copy, measurements skip system design nodes", () => {
   const dir = new URL("..", import.meta.url);
   const read = (f) => readFileSync(new URL(f, dir), "utf8");
   const hook = read("useSystemDesignWorkspace.js");
@@ -90,11 +90,10 @@ test("UI contract: Simulate is opt-in, drawer is 380/640 with tabs + copy, measu
   assert.match(hook, /activeWorkspace\.simRunning/);
   assert.match(hook, /restoreTabState/);
   const top = read("TopWorkspaceBar.jsx");
-  for (const text of ["Blueprints", "Stop simulation", "Simulate", "BLUEPRINTS"]) assert.ok(top.includes(text), text);
-  assert.ok(top.indexOf("Blueprints") < top.indexOf("Studio mode"), "Blueprints sits left of the mode switch");
-  assert.match(read("SystemDesignStudio.jsx"), /Add a Client or Gateway node \(or load a Blueprint\) to simulate traffic\./);
+  for (const text of ["Starters", "Test traffic", "Stop", "BLUEPRINTS"]) assert.ok(top.includes(text), text);
+  assert.match(read("SystemDesignStudio.jsx"), /Add a part first, or pick a starter\./);
   const drawer = read("ContextualInspectorDrawer.jsx");
-  for (const text of ["Config & Load", "Node YAML", "Copy YAML", "Expand", "Compact"]) assert.ok(drawer.includes(text), text);
+  for (const text of ["Settings", "Code", "Copy YAML", "Expand", "Compact"]) assert.ok(drawer.includes(text), text);
   const css = read("systemDesign.css");
   assert.match(css, /\.sd-drawer \{[^}]*width: min\(380px/);
   assert.match(css, /\.sd-drawer\.is-wide \{ width: min\(640px/);

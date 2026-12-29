@@ -1,7 +1,8 @@
 // Deterministic distributed-systems traffic model. Pure: graph + load -> telemetry.
 import { BROKER_KINDS, getPrimitive } from "./primitives.js";
 
-export const LOAD_PRESETS = Object.freeze([1000, 10000, 50000]);
+/** Stops of the traffic slider, in requests per second. */
+export const LOAD_STEPS = Object.freeze([1000, 2000, 5000, 10000, 25000, 50000, 100000]);
 export const HEALTHY_MAX = 0.75;
 export const MAX_HOPS = 12;
 export const INGRESS_KINDS = Object.freeze(new Set(["client", "cdn", "dns", "edge-compute", "api-gateway", "load-balancer"]));

@@ -1,3 +1,5 @@
+import { LOAD_STEPS } from "./trafficSimulator.js";
+
 export const DEFAULT_SYSTEM_DESIGN_TAB_STATE = Object.freeze({
   active: false,
   studioMode: "canvas",
@@ -12,7 +14,7 @@ export function normalizeSystemDesignTabState(value) {
     active: state.active === true,
     studioMode: ["canvas", "k8s", "compose"].includes(state.studioMode) ? state.studioMode : "canvas",
     simRunning: state.simRunning === true,
-    baseRps: [1000, 10000, 50000].includes(Number(state.baseRps)) ? Number(state.baseRps) : DEFAULT_SYSTEM_DESIGN_TAB_STATE.baseRps,
+    baseRps: LOAD_STEPS.includes(Number(state.baseRps)) ? Number(state.baseRps) : DEFAULT_SYSTEM_DESIGN_TAB_STATE.baseRps,
     inspectorOpen: state.inspectorOpen === true,
   };
 }

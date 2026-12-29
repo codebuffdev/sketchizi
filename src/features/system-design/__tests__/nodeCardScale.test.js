@@ -19,8 +19,7 @@ test("card content reflows at native scale with compact, medium, and hero struct
   const css = read("features/system-design/systemDesign.css");
   assert.doesNotMatch(overlay, /getNodeContentScale|transform:\s*\x60scale/);
   assert.match(css, /\.sd-node-content\s*\{[\s\S]*?width: 100%;[\s\S]*?height: 100%;[\s\S]*?display: flex;[\s\S]*?overflow: hidden;/);
-  assert.match(css, /padding: clamp\(10px, 4%, 18px\)/);
-  assert.match(css, /\.sd-node-content\.is-medium[\s\S]*?font-size: 15px/);
+  assert.match(css, /\.sd-node-label \{[^}]*font-size: 15px/);
   assert.match(css, /\.sd-node-content\.is-hero[\s\S]*?font-size: 17px/);
   assert.match(css, /\.sd-node-telemetry\s*\{[\s\S]*?grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
 });

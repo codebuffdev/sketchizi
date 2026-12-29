@@ -114,8 +114,8 @@ try {
   // point on a target card, then verify click-port-to-click-card and C-to-card.
   await openStudioFromCommandPalette(blank.page, "System Design Studio");
   await blank.page.locator('[data-testid="system-design-studio"]').waitFor({ state: "visible" });
-  // The floating primitive dock was removed: create nodes through the shared Icon Library.
-  await blank.page.getByRole("button", { name: "Add Component" }).click();
+  // The floating primitive dock was removed: create nodes through the shared Icon Library (More, in the parts bar).
+  await blank.page.getByRole("button", { name: "More parts" }).click();
   const systemLibrary = blank.page.getByRole("dialog", { name: "Icon Library" });
   await systemLibrary.waitFor({ state: "visible" });
   await systemLibrary.getByRole("heading", { name: "Compute", exact: true }).waitFor(); // opens at the System Design parts
@@ -131,8 +131,8 @@ try {
   const initialCards = await cards.evaluateAll((items) => items.map((item) => ({
     id: item.dataset.nodeId, width: item.style.width, height: item.style.height,
   })));
-  if (initialCards.some((item) => item.width !== "204px" || item.height !== "88px")) {
-    throw new Error(`System Design cards do not use the 204x88 minimum: ${JSON.stringify(initialCards)}`);
+  if (initialCards.some((item) => item.width !== "240px" || item.height !== "80px")) {
+    throw new Error(`System Design cards are not 240x80: ${JSON.stringify(initialCards)}`);
   }
   // Library clicks stack new cards 24px apart, each covering most of the one below. Spread them out, topmost first.
   for (const [index, [x, y]] of [[2, [360, 520]], [0, [360, 260]], [3, [860, 520]], [1, [860, 260]]]) {

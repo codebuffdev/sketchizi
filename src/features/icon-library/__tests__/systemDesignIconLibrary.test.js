@@ -27,12 +27,10 @@ test("System Design icon click and drag create live nodes and record Recent usag
   assert.match(insertion, /addNode\?\.\(icon\.kind, spot\)/);
 });
 
-test("top workspace bar opens System Design components and invokes auto-layout", () => {
-  const top = read("features/system-design/TopWorkspaceBar.jsx");
+test("the parts bar opens the shared library, and System Design has no dock of its own", () => {
   const studio = read("features/system-design/SystemDesignStudio.jsx");
-  assert.ok(top.includes('className="sd-components-trigger" aria-label="Open System Design components" onClick={onOpenIconLibrary}'));
-  assert.ok(top.includes('className="sd-auto-layout-trigger" aria-label="Auto-Layout components" onClick={onAutoLayout}'));
-  assert.match(studio, /onOpenIconLibrary=\{onOpenIconLibrary\} onAutoLayout=\{actions\.autoLayout\}/);
+  assert.match(read("features/system-design/PartsBar.jsx"), /aria-label="More parts"/);
+  assert.match(studio, /<PartsBar [^>]*onMore=\{onOpenIconLibrary\}/);
   assert.doesNotMatch(studio, /CollapsibleQuickDock/);
 });
 

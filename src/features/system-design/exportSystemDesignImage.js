@@ -1,7 +1,9 @@
-import { routeOrthogonal, roundedPath, pointAlong } from "./orthogonalRouter.js";
+import { routeOrthogonal, roundedPath } from "./orthogonalRouter.js";
 import { formatRps, nodeCapacity } from "./trafficSimulator.js";
 import { nodeFacets, serviceNames } from "./yamlPreview.js";
 import { getPrimitive, isAnnotationKind } from "./primitives.js";
+import { cardLine, edgeLabelPlace } from "./cardText.js";
+import { NODE_SIZE } from "./sceneModel.js";
 import { iconShapesToSvg } from "./primitiveIconShapes.js";
 
 const escapeXml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
@@ -51,14 +53,14 @@ export function buildSystemDesignSvg({
   const routePoints = routes.flatMap(({ points }) => points);
   const minX = Math.min(...safeNodes.map((node) => node.x), ...routePoints.map((point) => point.x));
   const minY = Math.min(...safeNodes.map((node) => node.y), ...routePoints.map((point) => point.y));
-  const maxX = Math.max(...safeNodes.map((node) => node.x + Math.max(1, number(node.width, 204))), ...routePoints.map((point) => point.x));
-  const maxY = Math.max(...safeNodes.map((node) => node.y + Math.max(1, number(node.height, 88))), ...routePoints.map((point) => point.y));
+  const maxX = Math.max(...safeNodes.map((node) => node.x + Math.max(1, number(node.width, NODE_SIZE.width))), ...routePoints.map((point) => point.x));
+  const maxY = Math.max(...safeNodes.map((node) => node.y + Math.max(1, number(node.height, NODE_SIZE.height))), ...routePoints.map((point) => point.y));
   const bounds = { x: minX - padding, y: minY - padding, width: maxX - minX + padding * 2, height: maxY - minY + padding * 2 };
   const surface = background === "transparent" ? "none" : background === "dark" ? "#12141c" : "#ffffff";
-  const card = darkMode ? "#202633" : "#ffffff";
-  const border = darkMode ? "#3b4658" : "#d6deea";
-  const primary = darkMode ? "#f8fafc" : "#172033";
-  const secondary = darkMode ? "#a7b3c5" : "#64748b";
+  const card = darkMode ? "#1d2127" : "#ffffff";
+  const border = darkMode ? "#3a424d" : "#dfe3e8";
+  const primary = darkMode ? "#e8ebef" : "#1f2933";
+  const secondary = darkMode ? "#a7b0bc" : "#59636f";
   const infraNodes = safeNodes.filter((node) => !isAnnotationKind(node.kind));
   const names = serviceNames(infraNodes);
 
@@ -81,35 +83,40 @@ export function buildSystemDesignSvg({
     return `<g data-node-id="${escapeXml(node.id)}" data-kind="note"><rect x="${node.x}" y="${node.y}" width="${w}" height="${h}" rx="10" fill="${card}" stroke="${accent}" stroke-opacity=".7" stroke-width="1.2"/><rect x="${node.x}" y="${node.y}" width="${w}" height="${h}" rx="10" fill="${accent}" fill-opacity=".16"/><path d="M ${node.x + 10} ${node.y + 2} H ${node.x + w - 10}" stroke="${accent}" stroke-width="4" stroke-linecap="round"/><text x="${node.x + 14}" y="${node.y + 26}" font-size="12.5" font-weight="700" fill="${primary}">${title}</text>${lines.some(Boolean) ? `<text x="${node.x + 14}" y="${node.y + 48}" font-size="12" fill="${primary}">${body}</text>` : ""}</g>`;
   }).join("");
   const edgeMarkup = routes.map(({ edge, points, path }) => {
-    const mid = pointAlong(points, 0.5);
-    const badge = escapeXml(edge.protocol || "HTTPS");
-    return `<g data-edge-id="${escapeXml(edge.id)}"><path d="${path}" fill="none" stroke="${darkMode ? "#94a3b8" : "#64748b"}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" ${edge.lineStyle === "dashed" ? 'stroke-dasharray="7 5"' : ""}/><path d="${path}" fill="none" stroke="${darkMode ? "#94a3b8" : "#64748b"}" stroke-width="2.5" marker-end="url(#sd-arrow)"/><rect x="${mid.x - Math.max(24, badge.length * 4.2)}" y="${mid.y - 12}" width="${Math.max(48, badge.length * 8.4)}" height="24" rx="7" fill="${darkMode ? "#303b4c" : "#eef2f7"}" stroke="${border}"/><text x="${mid.x}" y="${mid.y + 4}" text-anchor="middle" font-size="10" font-weight="700" fill="${primary}">${badge}</text></g>`;
+    const line = darkMode ? "#7f8b9b" : "#7b8694";
+    const place = edgeLabelPlace(points, edge.protocol || "HTTPS", routes.map((route) => route.points));
+    const name = place ? `<text x="${place.side === "right" ? place.x + 10 : place.x}" y="${place.side === "right" ? place.y + 4 : place.y - 8}" text-anchor="${place.side === "right" ? "start" : "middle"}" font-size="12" fill="${secondary}">${escapeXml(edge.protocol || "HTTPS")}</text>` : "";
+    return `<g data-edge-id="${escapeXml(edge.id)}"><path d="${path}" fill="none" stroke="${line}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#sd-arrow)"${edge.lineStyle === "dashed" ? ' stroke-dasharray="7 5"' : ""}/>${name}</g>`;
   }).join("");
+  // The same card as on the canvas: icon tile, name, one line of facts, and how full it is while traffic is running.
   const nodeMarkup = infraNodes.map((node) => {
-    const w = Math.max(1, number(node.width, 204)), h = Math.max(1, number(node.height, 88));
+    const w = Math.max(1, number(node.width, NODE_SIZE.width)), h = Math.max(1, number(node.height, NODE_SIZE.height));
     const accent = ACCENTS[node.accent] || ACCENTS.blue;
-    const telemetry = simulation?.nodes?.[node.id];
+    const telemetry = simulation?.nodes?.[node.id] || null;
+    const running = number(telemetry?.incomingRps) > 0;
     const status = telemetry?.status || (node.health === "down" ? "down" : node.health === "degraded" ? "elevated" : "healthy");
     const statusColor = STATUS[status] || STATUS.healthy;
-    const facets = nodeFacets(node, mode, names);
-    const title = escapeXml(node.label || node.kind || "Component");
-    const subtitle = escapeXml(facets.sub || node.subtitle || "");
-    const icon = escapeXml((node.customIcon?.name || node.kind || "S").slice(0, 1).toUpperCase());
-    const rps = telemetry ? formatRps(telemetry.incomingRps) : "—";
-    const p95 = telemetry?.p95Ms != null ? `${telemetry.p95Ms}ms` : "—";
-    const util = telemetry ? (Number.isFinite(telemetry.utilization) ? `${Math.round(telemetry.utilization * 100)}%` : "∞") : "—";
-    const cap = nodeCapacity(node);
-    const titleSize = w >= 340 ? 17 : w >= 250 ? 15 : 13;
-    const top = Math.max(30, Math.min(42, h * 0.42));
-    const primitiveGlyph = iconShapesToSvg(getPrimitive(node.kind)?.icon, { x: node.x + 25 - 9, y: node.y + top - 9, size: 18, color: accent });
-    const customIcon = node.customIcon?.src
-      ? `<image href="${escapeXml(node.customIcon.src)}" x="${node.x + 13}" y="${node.y + top - 12}" width="24" height="24" preserveAspectRatio="xMidYMid meet"/>`
+    const line = cardLine({ node, mode, facets: nodeFacets(node, mode, names), telemetry, simulate: running });
+    const lineColor = line.tone === "hot" ? STATUS.down : line.tone === "warm" ? STATUS.elevated : secondary;
+    const used = Number.isFinite(telemetry?.utilization) ? Math.max(0, Math.min(1, telemetry.utilization)) : 1;
+    const x = node.x, y = node.y, middle = y + h / 2, textX = x + 64;
+    const chars = Math.max(6, Math.floor((w - 74) / 7.9));
+    const names2 = wrapText(node.label || node.kind || "Component", chars, 2);
+    const facts = wrapText(line.text, Math.max(8, Math.floor((w - 74) / 6.5)), 1)[0] || "";
+    const firstLine = middle - 3 - (names2.length - 1) * 8;
+    const title = names2.map((text, index) => `<tspan x="${textX}" dy="${index ? 17 : 0}">${escapeXml(text)}</tspan>`).join("");
+    const glyph = node.customIcon?.src
+      ? `<image href="${escapeXml(node.customIcon.src)}" x="${x + 20}" y="${middle - 13}" width="26" height="26" preserveAspectRatio="xMidYMid meet"/>`
       : node.customIcon?.svgPath
-        ? `<path d="${escapeXml(node.customIcon.svgPath)}" transform="translate(${node.x + 13} ${node.y + top - 12}) scale(.9)" fill="${accent}"/>`
-        : "";
-    return `<g data-node-id="${escapeXml(node.id)}"><rect x="${node.x}" y="${node.y}" width="${w}" height="${h}" rx="13" fill="${card}" stroke="${border}" stroke-width="1.5"/><path d="M ${node.x + 13} ${node.y + 2} H ${node.x + w - 13}" stroke="${accent}" stroke-width="4" stroke-linecap="round"/><circle cx="${node.x + 25}" cy="${node.y + top}" r="13" fill="${accent}" fill-opacity=".18"/>${customIcon || primitiveGlyph || `<text x="${node.x + 25}" y="${node.y + top + 5}" text-anchor="middle" font-size="13" font-weight="800" fill="${accent}">${icon}</text>`}<text x="${node.x + 47}" y="${node.y + top - 2}" font-size="${titleSize}" font-weight="700" fill="${primary}">${title}</text><circle cx="${node.x + w - 15}" cy="${node.y + 18}" r="4" fill="${statusColor}"/><text x="${node.x + 47}" y="${node.y + top + 17}" font-size="10.5" fill="${secondary}">${subtitle}</text><path d="M ${node.x + 12} ${node.y + h - 28} H ${node.x + w - 12}" stroke="${border}"/><text x="${node.x + 14}" y="${node.y + h - 11}" font-size="9.5" fill="${secondary}">RPS <tspan fill="${primary}" font-weight="700">${escapeXml(rps)}</tspan></text><text x="${node.x + w * .43}" y="${node.y + h - 11}" font-size="9.5" fill="${secondary}">p95 <tspan fill="${primary}" font-weight="700">${escapeXml(p95)}</tspan></text><text x="${node.x + w - 45}" y="${node.y + h - 11}" font-size="9.5" fill="${secondary}">Util <tspan fill="${primary}" font-weight="700">${escapeXml(util)}</tspan></text><title>${title} · ${escapeXml(formatRps(cap))} RPS capacity</title></g>`;
+        ? `<path d="${escapeXml(node.customIcon.svgPath)}" transform="translate(${x + 21} ${middle - 12})" fill="${accent}"/>`
+        : iconShapesToSvg(getPrimitive(node.kind)?.icon, { x: x + 22, y: middle - 11, size: 22, color: accent });
+    const bar = running && node.kind !== "client"
+      ? `<rect x="${x + 13}" y="${y + h - 10}" width="${w - 26}" height="3" rx="1.5" fill="${border}"/><rect x="${x + 13}" y="${y + h - 10}" width="${(w - 26) * used}" height="3" rx="1.5" fill="${statusColor}"/>`
+      : "";
+    const percent = running && telemetry.utilization != null ? ` · ${Number.isFinite(telemetry.utilization) ? Math.round(telemetry.utilization * 100) : "∞"}% in use` : "";
+    return `<g data-node-id="${escapeXml(node.id)}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="${card}" stroke="${status === "overloaded" || status === "down" ? statusColor : border}" stroke-width="1.2"/><rect x="${x + 13}" y="${middle - 20}" width="40" height="40" rx="11" fill="${accent}" fill-opacity=".15"/>${glyph}<text x="${textX}" y="${firstLine}" font-size="15" font-weight="600" fill="${primary}">${title}</text><text x="${textX}" y="${firstLine + (names2.length - 1) * 17 + 18}" font-size="13" fill="${lineColor}">${escapeXml(facts)}</text>${bar}<title>${escapeXml(node.label || node.kind || "Component")} · fits ${escapeXml(formatRps(nodeCapacity(node)))}/s${percent}</title></g>`;
   }).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${bounds.width}" height="${bounds.height}" viewBox="${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}" role="img" aria-label="System Design architecture diagram"><defs><marker id="sd-arrow" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0 0 L0 6 L8 3 z" fill="${darkMode ? "#94a3b8" : "#64748b"}"/></marker></defs>${surface !== "none" ? `<rect x="${bounds.x}" y="${bounds.y}" width="${bounds.width}" height="${bounds.height}" fill="${surface}"/>` : ""}${sectionMarkup}${edgeMarkup}${nodeMarkup}${noteMarkup}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${bounds.width}" height="${bounds.height}" viewBox="${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}" role="img" aria-label="System Design architecture diagram"><defs><marker id="sd-arrow" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0 0 L0 6 L8 3 z" fill="${darkMode ? "#7f8b9b" : "#7b8694"}"/></marker></defs>${surface !== "none" ? `<rect x="${bounds.x}" y="${bounds.y}" width="${bounds.width}" height="${bounds.height}" fill="${surface}"/>` : ""}${sectionMarkup}${edgeMarkup}${nodeMarkup}${noteMarkup}</svg>`;
 }
 
 export function svgToCanvas(svgString, scale = 1) {

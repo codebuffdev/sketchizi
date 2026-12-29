@@ -13,11 +13,13 @@ import { choosePorts, routeOrthogonal } from "./orthogonalRouter.js";
 import { isDefaultIconStyle, normalizeIconStyle } from "../icon-library/styling/iconStylePresets.js";
 
 export const CUSTOM_KEY = "sketchiziSystemDesign";
-export const NODE_SIZE = Object.freeze({ width: 204, height: 88 });
+export const NODE_SIZE = Object.freeze({ width: 240, height: 80 });
+/** The smallest a card can get. Cards saved at the earlier 204x88 size keep that size. */
+export const MIN_NODE_SIZE = Object.freeze({ width: 204, height: 80 });
 
-/** Default / minimum card size for a kind. Notes and Sections are larger than the 204x88 infrastructure card. */
+/** Default / minimum card size for a kind. Notes and Sections are larger than the infrastructure card. */
 export const sizeForKind = (kind) => ({ ...(getPrimitive(kind)?.size || NODE_SIZE) });
-export const minSizeForKind = (kind) => ({ ...(getPrimitive(kind)?.minSize || NODE_SIZE) });
+export const minSizeForKind = (kind) => ({ ...(getPrimitive(kind)?.minSize || MIN_NODE_SIZE) });
 
 /** True for Note / Section nodes: drawn on the canvas but not part of the simulated / exported infrastructure. */
 export const isAnnotationNode = (node) => Boolean(node && isAnnotationKind(node.kind));

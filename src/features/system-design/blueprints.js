@@ -7,8 +7,8 @@ export const BLUEPRINT_GRID = Object.freeze({ columnWidth: 300, rowHeight: 130 }
 export const BLUEPRINTS = Object.freeze([
   {
     id: "read-heavy-web-scale",
-    label: "Read-Heavy Web Scale",
-    description: "CDN and Redis absorb reads so the database barely notices 10k req/s.",
+    label: "Read-heavy site",
+    description: "CDN and cache in front of the database",
     nodes: [
       { key: "client", kind: "client", at: [0, 0] },
       { key: "cdn", kind: "cdn", at: [1, 0] },
@@ -27,17 +27,17 @@ export const BLUEPRINTS = Object.freeze([
   },
   {
     id: "event-driven-order-pipeline",
-    label: "Event-Driven Order Pipeline",
-    description: "Gateway to Kafka with two async workers that fan out the work.",
+    label: "Order pipeline",
+    description: "A queue and two workers behind it",
     nodes: [
-      { key: "client", kind: "client", at: [0, 0.5] },
-      { key: "gw", kind: "api-gateway", at: [1, 0.5] },
-      { key: "orders", kind: "microservice", at: [2, 0.5], overrides: { label: "Order Service", replicas: 12 } },
-      { key: "queue", kind: "queue", at: [3, 0.5], overrides: { label: "Order Events" } },
-      { key: "fulfil", kind: "worker", at: [4, 0], overrides: { label: "Fulfillment Worker", replicas: 12 } },
-      { key: "notify", kind: "worker", at: [4, 1], overrides: { label: "Notification Worker", replicas: 12 } },
-      { key: "db", kind: "sql", at: [5, 0], overrides: { label: "Orders DB", capacityPerReplica: 4000 } },
-      { key: "metrics", kind: "observability", at: [5, 1] },
+      { key: "client", kind: "client", at: [0, 1.5] },
+      { key: "gw", kind: "api-gateway", at: [1, 1.5] },
+      { key: "orders", kind: "microservice", at: [2, 1.5], overrides: { label: "Order Service", replicas: 12 } },
+      { key: "queue", kind: "queue", at: [3, 1.5], overrides: { label: "Order Events" } },
+      { key: "fulfil", kind: "worker", at: [4, 1], overrides: { label: "Fulfillment Worker", replicas: 12 } },
+      { key: "notify", kind: "worker", at: [4, 2], overrides: { label: "Notification Worker", replicas: 12 } },
+      { key: "db", kind: "sql", at: [4, 0], overrides: { label: "Orders DB", capacityPerReplica: 4000 } },
+      { key: "metrics", kind: "observability", at: [4, 3], overrides: { replicas: 2 } },
     ],
     edges: [
       { from: "client", to: "gw" },
@@ -51,8 +51,8 @@ export const BLUEPRINTS = Object.freeze([
   },
   {
     id: "load-balanced-microservices",
-    label: "Load-Balanced Microservices",
-    description: "One balancer splits traffic three ways, each service with its own store.",
+    label: "Microservices",
+    description: "Three services, each with its own data",
     nodes: [
       { key: "client", kind: "client", at: [0, 1] },
       { key: "lb", kind: "load-balancer", at: [1, 1] },

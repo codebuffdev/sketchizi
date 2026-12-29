@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import TopWorkspaceBar from "./TopWorkspaceBar.jsx";
+import PartsBar from "./PartsBar.jsx";
+import StartScreen from "./StartScreen.jsx";
 import SystemDesignNodeOverlay from "./SystemDesignNodeOverlay.jsx";
 import ContextualInspectorDrawer from "./ContextualInspectorDrawer.jsx";
 import { readGraph, infraGraph, isSystemDesignEdge } from "./sceneModel.js";
@@ -19,6 +21,17 @@ export default function SystemDesignStudio({ workspace, isDarkTheme, onOpenIconL
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [toast, setToast] = useState("");
   const [inspectorTab, setInspectorTab] = useState("config");
+  const [startedTabs, setStartedTabs] = useState([]); // tabs where "Blank" was chosen
+
+  // The snapshot starts out empty while a saved tab is still loading, so the start screen waits a moment before it asks.
+  const isEmpty = canEdit && snapshot.revision > 0 && snapshot.elements.length === 0;
+  const [offerStart, setOfferStart] = useState(false);
+  useEffect(() => {
+    if (!isEmpty) { setOfferStart(false); return undefined; }
+    const timer = window.setTimeout(() => setOfferStart(true), 250);
+    return () => window.clearTimeout(timer);
+  }, [isEmpty, workspace.activeTabId]);
+  const showStart = offerStart && isEmpty && !startedTabs.includes(workspace.activeTabId);
 
   const getHost = useCallback(() => rootRef.current?.parentElement?.querySelector(".excalidraw") || null, []);
   const graph = useMemo(() => readGraph(snapshot.elements), [snapshot.elements]);
@@ -44,7 +57,7 @@ export default function SystemDesignStudio({ workspace, isDarkTheme, onOpenIconL
   // flipping to an ON state that would just show RPS 0.
   const hasNodes = infra.nodes.length > 0;
   const onSimulateChange = useCallback((next) => {
-    if (next && !hasNodes) { setToast("Add a Client or Gateway node (or load a Blueprint) to simulate traffic."); return; }
+    if (next && !hasNodes) { setToast("Add a part first, or pick a starter."); return; }
     workspace.setSimulate(next);
   }, [hasNodes, workspace]);
 
@@ -70,6 +83,17 @@ export default function SystemDesignStudio({ workspace, isDarkTheme, onOpenIconL
     return () => { region?.classList.remove("sd-active"); };
   }, [enabled]);
 
+  // The advice under the bar can take one line or two; what hangs below it follows its real height.
+  const barShown = enabled && !showStart;
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const bar = root?.querySelector(".sd-topbar");
+    if (!barShown || !bar) return undefined;
+    const observer = new ResizeObserver(() => root.style.setProperty("--sd-head-h", `${bar.offsetHeight}px`));
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [barShown]);
+
   const selection = useMemo(() => {
     if (snapshot.selectedIds.length !== 1) return null;
     const id = snapshot.selectedIds[0];
@@ -86,11 +110,11 @@ export default function SystemDesignStudio({ workspace, isDarkTheme, onOpenIconL
     <div ref={rootRef} className={`sd-root${isDarkTheme ? " is-dark" : ""}`} data-testid="system-design-studio" data-mode={mode}>
       <SystemDesignNodeOverlay graph={graph} simulation={simulation} simulate={showTelemetry} mode={mode} snapshot={snapshot}
         offset={offset} getHost={getHost} actions={actions} canEdit={canEdit} onOpenIconLibrary={onOpenIconLibrary} />
-      <TopWorkspaceBar mode={mode} onModeChange={workspace.setMode} simulate={simulate} onSimulateChange={onSimulateChange}
+      {showStart && <StartScreen onBlank={() => setStartedTabs((tabs) => [...tabs, workspace.activeTabId])} onLoadBlueprint={actions.loadBlueprint} />}
+      {!showStart && <TopWorkspaceBar mode={mode} onModeChange={workspace.setMode} simulate={simulate} onSimulateChange={onSimulateChange}
         loadRps={loadRps} onLoadChange={workspace.setLoadRps} onLoadBlueprint={actions.loadBlueprint} canEdit={canEdit} onClose={workspace.close}
-        inspectorOpen={inspectorOpen} onToggleInspector={() => setInspectorOpen((value) => !value)}
-        nodes={infra.nodes} edges={infra.edges} diagnostic={showTelemetry ? diagnostic : null}
-        onOpenIconLibrary={onOpenIconLibrary} />
+        nodes={infra.nodes} edges={infra.edges} diagnostic={showTelemetry ? diagnostic : null} onFix={actions.applyPatches} />}
+      {canEdit && <PartsBar onAdd={actions.addNode} onMore={onOpenIconLibrary} />}
       {toast && <div className="sd-toast" role="status" aria-live="polite">{toast}</div>}
       <ContextualInspectorDrawer selection={selection} mode={mode} simulation={simulation} simulate={simulate} actions={actions} canEdit={canEdit}
         hasUpstreamConnections={selection?.kind === "node" && graph.edges.some((edge) => edge.to === selection.item.id)}

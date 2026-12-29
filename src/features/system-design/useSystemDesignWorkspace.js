@@ -31,6 +31,12 @@ function isTypingTarget(target) {
  * All System Design Studio state lives here so `App.jsx` only mounts a thin boundary.
  * High-frequency scene data goes through `store` (external store), not React state in App.
  */
+/** A click on one of this tab's own buttons leaves the focus there; Ctrl+Z only works right away with it on the canvas. */
+function focusCanvas() {
+  if (document.activeElement && document.activeElement !== document.body && !document.activeElement.closest(".sd-root")) return;
+  document.querySelector(".excalidraw-container")?.focus({ preventScroll: true });
+}
+
 export function useSystemDesignWorkspace({ apiRef, apiReady, activeCanvasId, gridEnabled, setGridEnabled, gridSize = 20, canEdit = true, canvasTabsRef, activeCanvasIdRef, persistSystemDesignState }) {
   // Each document owns an independent scene subscription and workspace state.
   const storesRef = useRef(new Map());
@@ -261,15 +267,18 @@ export function useSystemDesignWorkspace({ apiRef, apiReady, activeCanvasId, gri
     // Element order is z-order in Excalidraw: a Section goes to the very back so nodes and connectors always draw over it.
     const existing = api.getSceneElementsIncludingDeleted();
     commit(isSection ? [...created, ...existing] : [...existing, ...created]);
+    api.setActiveTool?.({ type: "selection" }); // a new part is there to be moved and connected, not drawn over
     api.updateScene({ appState: { selectedElementIds: { [id]: true } }, captureUpdate: CaptureUpdateAction.NEVER });
 
     // Keep the new node on screen (clear of the floating top pill, bottom dock and header rail).
     const view = api.getAppState?.() || {};
     const rect = { x: nodeSkeleton.x, y: nodeSkeleton.y, width: nodeSkeleton.width, height: nodeSkeleton.height };
     const viewport = { scrollX: view.scrollX, scrollY: view.scrollY, zoom: view.zoom?.value || 1, width: view.width, height: view.height };
-    if (view.width && !isRectInView(rect, viewport)) {
+    // A chosen place (`at`) that is on the screen is fine as it is: the view stays put.
+    if (view.width && !isRectInView(rect, viewport, at ? { top: 0, right: 0, bottom: 0, left: 0 } : undefined)) {
       api.updateScene({ appState: scrollToReveal(rect, viewport), captureUpdate: CaptureUpdateAction.NEVER });
     }
+    focusCanvas();
     return id;
   }, [apiRef, canEdit, commit, gridEnabled, gridSize, viewportCenterScene, setEnabled]);
 
@@ -319,6 +328,15 @@ export function useSystemDesignWorkspace({ apiRef, apiReady, activeCanvasId, gri
       api.getSceneElementsIncludingDeleted().map((el) => (el.id === id && isSystemDesignNode(el) ? newElementWith(el, metaPatch(el, partial)) : el)),
       transient ? CaptureUpdateAction.EVENTUALLY : CaptureUpdateAction.IMMEDIATELY,
     );
+  }, [apiRef, canEdit, commit]);
+
+  /** Several cards changed by one click, as one undo step. */
+  const applyPatches = useCallback((patches) => {
+    const api = apiRef.current;
+    if (!api || !canEdit || !patches?.length) return;
+    const byId = new Map(patches.map((patch) => [patch.id, patch.partial]));
+    commit(api.getSceneElementsIncludingDeleted().map((el) => (byId.has(el.id) && isSystemDesignNode(el) ? newElementWith(el, metaPatch(el, byId.get(el.id))) : el)));
+    focusCanvas();
   }, [apiRef, canEdit, commit]);
 
   const updateEdge = useCallback((id, partial) => {
@@ -407,10 +425,10 @@ export function useSystemDesignWorkspace({ apiRef, apiReady, activeCanvasId, gri
     ));
     const created = createElements([...nodeSkeletons, ...edgeSkeletons]);
     commit([...api.getSceneElementsIncludingDeleted(), ...created]);
+    api.setActiveTool?.({ type: "selection" });
     api.updateScene({ appState: { selectedElementIds: {} }, captureUpdate: CaptureUpdateAction.NEVER });
     showElements(api, created.filter(isSystemDesignNode));
-    // The menu that was clicked is gone, and the focus with it: give it to the canvas so that Ctrl+Z works right away.
-    document.querySelector(".excalidraw-container")?.focus({ preventScroll: true });
+    focusCanvas();
     return true;
   }, [apiRef, canEdit, commit, viewportCenterScene, setEnabled]);
 
@@ -454,6 +472,6 @@ export function useSystemDesignWorkspace({ apiRef, apiReady, activeCanvasId, gri
     mode, setMode, simulate, setSimulate, loadRps, setLoadRps, inspectorOpen, setInspectorOpen,
     getTabState, restoreTabState,
     gridEnabled, setGridEnabled, gridSize, canEdit,
-    actions: { addNode, addUpstreamClient, connect, updateNodeMeta, updateEdge, deleteSelection, autoLayout, loadBlueprint },
-  }), [store, enabled, open, close, toggle, activeCanvasId, workspaceByTabId, mode, setMode, simulate, setSimulate, loadRps, setLoadRps, inspectorOpen, setInspectorOpen, getTabState, restoreTabState, gridEnabled, setGridEnabled, gridSize, canEdit, addNode, addUpstreamClient, connect, updateNodeMeta, updateEdge, deleteSelection, autoLayout, loadBlueprint]);
+    actions: { addNode, addUpstreamClient, connect, updateNodeMeta, applyPatches, updateEdge, deleteSelection, autoLayout, loadBlueprint },
+  }), [store, enabled, open, close, toggle, activeCanvasId, workspaceByTabId, mode, setMode, simulate, setSimulate, loadRps, setLoadRps, inspectorOpen, setInspectorOpen, getTabState, restoreTabState, gridEnabled, setGridEnabled, gridSize, canEdit, addNode, addUpstreamClient, connect, updateNodeMeta, applyPatches, updateEdge, deleteSelection, autoLayout, loadBlueprint]);
 }

@@ -184,7 +184,8 @@ export default function PrimaryDock({
   const selected = hasLiveSelectionState
     ? liveSelectedElements
     : selectedElements.filter((element) => element && !element.isDeleted && !element.deleted);
-  const toolTypeOf = (element) => (isStickyNote(element) ? "stickynote" : element.type); // older notes are rectangles
+  // Older notes are rectangles, and so is the box behind a System Design card, which no drawing tool made.
+  const toolTypeOf = (element) => (isStickyNote(element) ? "stickynote" : element.customData?.sketchiziSystemDesign ? null : element.type);
   const selectedType = selected.length > 0 && selected.every((element) => toolTypeOf(element) === toolTypeOf(selected[0]))
     ? toolTypeOf(selected[0])
     : null;

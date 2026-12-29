@@ -1,66 +1,35 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { dirname, resolve } from "node:path";
+import { getPrimitive } from "../primitives.js";
+import { LOAD_STEPS } from "../trafficSimulator.js";
+import { normalizeSystemDesignTabState } from "../systemDesignTabState.js";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const component = readFileSync(resolve(here, "../TopWorkspaceBar.jsx"), "utf8");
-const styles = readFileSync(resolve(here, "../systemDesign.css"), "utf8");
-const studio = readFileSync(resolve(here, "../SystemDesignStudio.jsx"), "utf8");
+const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
+const bar = read("TopWorkspaceBar.jsx");
+const styles = read("systemDesign.css");
 
-test("renders the compact three-zone command pill without Auto-Layout", () => {
-  assert.match(component, /sd-command-zone-start/);
-  assert.match(component, /sd-command-zone-actions/);
-  assert.match(component, /sd-command-modes/);
-  assert.doesNotMatch(component, /Auto-Layout|onAutoLayout|sd-auto-layout-trigger/);
-  assert.doesNotMatch(studio, /onAutoLayout|actions\.autoLayout/);
+test("the top bar has three named buttons, and no icon stands alone", () => {
+  for (const name of ["Starters", '"Test traffic"', "Code"]) assert.ok(bar.includes(name), name);
+  assert.doesNotMatch(bar, /Auto-Layout|onAutoLayout|data-tooltip|Exit Studio/);
+  assert.match(bar, /stroke="currentColor"/);
 });
 
-test("exposes the requested icon-first actions and keyboard tooltips", () => {
-  for (const label of [
-    'label="Add Component" shortcut="A"',
-    'label="Blueprints" shortcut="B"',
-    'label="Export Stack" shortcut="E"',
-    'label="Inspector & YAML" shortcut="I"',
-    'label="Exit Studio"',
-  ]) assert.ok(component.includes(label), `missing ${label}`);
-  assert.match(component, /data-tooltip=\{tooltip\}/);
+test("the tab uses the same surfaces, lines and inks as the drawing tools, in light and dark", () => {
+  for (const pair of ["--sd-text: var(--dd-ink)", "--sd-border: var(--dd-line)", "--sd-surface: var(--dd-surface)", "--sd-soft: var(--dd-hover)", "--sd-accent: var(--dd-accent)"]) {
+    assert.ok(styles.includes(pair), pair);
+  }
+  const dark = styles.slice(styles.indexOf(".sd-root.is-dark {"), styles.indexOf("}", styles.indexOf(".sd-root.is-dark {")));
+  assert.doesNotMatch(dark, /--sd-(text|border|surface|card|soft):/, "dark surfaces come from the shared colors too");
 });
 
-test("uses theme-inheriting SVG strokes for toolbar icons", () => {
-  assert.ok(component.includes('stroke="currentColor"'));
-  assert.ok(component.includes('strokeWidth="1.9"'));
-  assert.ok(component.includes('strokeLinecap="round"'));
-  assert.ok(component.includes('strokeLinejoin="round"'));
-  assert.ok(component.includes('fill="none"'));
-  assert.ok(!component.includes('light = false'));
-  assert.ok(!component.includes('stroke={light ?'));
-  assert.ok(!component.includes("<Icon "));
+test("every part in the bottom bar is a real part", () => {
+  const kinds = JSON.parse(read("PartsBar.jsx").match(/COMMON_PARTS = (\[[^\]]*\])/)[1]);
+  assert.equal(kinds.length, 8);
+  for (const kind of kinds) assert.ok(getPrimitive(kind), kind);
 });
 
-test("uses shared light/dark theme tokens throughout the floating toolbar", () => {
-  assert.ok(studio.includes('className={`sd-root${isDarkTheme ? " is-dark" : ""}`}'));
-  assert.ok(styles.includes(".sd-root.is-dark {"));
-  assert.ok(styles.includes(".sd-root .sd-topbar-pill {"));
-  assert.ok(styles.includes("background: var(--sd-surface)"));
-  assert.ok(styles.includes("border-color: var(--sd-border)"));
-  assert.ok(styles.includes(".sd-root .sd-command-icon-btn {"));
-  assert.ok(styles.includes("color: var(--sd-text-2)"));
-  assert.ok(styles.includes("opacity: .72"));
-  assert.ok(styles.includes(".sd-root .sd-command-sim-main"));
-
-  assert.ok(styles.includes("--sd-surface: rgba(30,41,59,.86)"));
-  assert.ok(styles.includes(".sd-surface { pointer-events: auto; background: var(--sd-surface)"));
-  assert.ok(styles.includes(".sd-command-divider { height: 22px; margin: 0 2px; background: var(--sd-border)"));
-  assert.ok(styles.includes("color: var(--sd-text-2)"));
-  assert.ok(styles.includes(".sd-command-modes {"));
-  assert.ok(styles.includes("background: var(--sd-soft)"));
-  assert.ok(styles.includes("background: var(--sd-card)"));
-  assert.ok(styles.includes(".sd-command-sim-main, .sd-command-sim-caret"));
-  assert.ok(styles.includes(".sd-command-load {"));
-  assert.ok(styles.includes("border: 1px solid var(--sd-border)"));
-  const toolbarStyles = styles.slice(styles.indexOf("/* Floating command bar:"), styles.indexOf("@media (max-width: 760px)"));
-  assert.ok(!/background:\s*#(?:ffffff|1e293b|f1f5f9|475569|0f172a|cbd5e1)/.test(toolbarStyles));
-  assert.doesNotMatch(styles, /sd-auto-layout-trigger|sd-components-trigger/);
+test("every stop of the traffic slider survives saving, and the older loads are still among them", () => {
+  for (const rps of LOAD_STEPS) assert.equal(normalizeSystemDesignTabState({ baseRps: rps }).baseRps, rps);
+  for (const rps of [1000, 10000, 50000]) assert.ok(LOAD_STEPS.includes(rps));
 });

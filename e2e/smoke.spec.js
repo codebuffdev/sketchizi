@@ -66,10 +66,8 @@ test("document dropdown opens Export Studio with a live System Design preview wh
   const studio = page.getByTestId("system-design-studio");
   await expect(studio).toBeVisible();
   const toolbar = page.getByRole("toolbar", { name: "System design workspace" });
-  await toolbar.getByRole("button", { name: "Blueprints" }).click();
-  const blueprintMenu = page.getByRole("menu", { name: "Starter architectures" });
-  await expect(blueprintMenu.getByRole("menuitem").first()).toBeVisible();
-  await blueprintMenu.getByRole("menuitem").first().click();
+  await studio.getByRole("button", { name: /^Read-heavy site/ }).click();
+  await expect(toolbar.getByRole("button", { name: "Starters" })).toBeVisible();
 
   await expect(studio.locator("[data-node-id]").first()).toBeVisible();
   await page.getByRole("button", { name: "Canvas options" }).click();

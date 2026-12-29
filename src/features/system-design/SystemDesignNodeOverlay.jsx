@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PORTS, choosePorts, getPortPoint, nearestPort, pointAlong, roundedPath, routeOrthogonal } from "./orthogonalRouter.js";
 import { nodeFacets, serviceNames } from "./yamlPreview.js";
 import { formatRps, packetCountForRps, nodeCapacity } from "./trafficSimulator.js";
+import { cardLine, edgeLabelPlace } from "./cardText.js";
 import { PrimitiveIcon } from "./PrimitiveIcon.jsx";
 import { isConnectKeyBlockedTarget, isConnectKeyEvent, resolveConnectKeyAction } from "./connectKeyboard.js";
 import { registerPlainCKeyClaim } from "../canvas/codeBlock/codeBlockShortcut.js";
@@ -21,6 +22,7 @@ function nodeAt(nodes, point, excludeId, margin = 0, { includeSections = false }
   }
   return null;
 }
+const routeLength = (points) => points.slice(1).reduce((sum, p, i) => sum + Math.abs(p.x - points[i].x) + Math.abs(p.y - points[i].y), 0);
 const PORT_REACH = 20;
 const PORT_SNAP = 28; // a drop this close to a port means "that port"
 
@@ -270,10 +272,10 @@ export default function SystemDesignNodeOverlay({ graph, simulation, mode, snaps
             const tone = !simulate ? "idle" : (live?.serviceUnavailable || live?.replicaFailed || live?.cycleBlocked) ? "hot" : live?.consumerDown ? "warm" : !live || live.rps <= 0 ? "idle" : targetStatus === "overloaded" || targetStatus === "down" ? "hot" : targetStatus === "elevated" ? "warm" : "ok";
             const d = roundedPath(points);
             const selected = selectedIds.includes(edge.id);
-            const packets = simulate && live ? packetCountForRps(live.rps) : 0;
+            const packets = simulate && live ? Math.min(packetCountForRps(live.rps), Math.max(1, Math.round(routeLength(points) / 45))) : 0; // room between the dots on a short line
             const duration = Math.max(1.2, 3.4 - Math.log10((live?.rps || 1) + 1) * 0.5);
             return (
-              <g key={edge.id} className={`sd-edge is-${tone}${selected ? " is-selected" : ""}${(live?.serviceUnavailable || live?.replicaFailed || live?.consumerDown || live?.cycleBlocked) || edge.lineStyle === "dashed" || (simulate && ["elevated", "overloaded", "down"].includes(targetStatus)) ? " is-dashed" : ""}`}>
+              <g key={edge.id} className={`sd-edge is-${tone}${selected ? " is-selected" : ""}${(live?.serviceUnavailable || live?.replicaFailed || live?.consumerDown || live?.cycleBlocked) || edge.lineStyle === "dashed" ? " is-dashed" : ""}`}>
                 <path id={`sd-path-${edge.id}`} d={d} fill="none" markerEnd="url(#sd-arrow)" />
                 {packets > 0 && Array.from({ length: packets }, (_, i) => (
                   <circle key={i} r="3.6" className="sd-packet">
@@ -293,15 +295,18 @@ export default function SystemDesignNodeOverlay({ graph, simulation, mode, snaps
         </svg>
 
         {routes.map(({ edge, points }) => {
+          const place = edgeLabelPlace(points, edge.protocol, routes.map((route) => route.points));
+          return place && <span key={edge.id} className={`sd-edge-name is-${place.side}`} style={{ left: place.x, top: place.y }}>{edge.protocol}</span>;
+        })}
+        {routes.map(({ edge, points }) => {
           const mid = pointAlong(points, 0.5);
           const live = simulate ? simulation?.edges[edge.id] : null;
-          const flowing = Boolean(live && live.rps > 0);
           const healthFailed = Boolean(live?.serviceUnavailable || live?.replicaFailed || live?.cycleBlocked);
-          const tone = !live ? "" : healthFailed ? " is-hot" : !flowing ? " is-idle" : ` is-${simulation?.nodes[edge.to]?.status === "overloaded" || simulation?.nodes[edge.to]?.status === "down" ? "hot" : simulation?.nodes[edge.to]?.status === "elevated" ? "warm" : "ok"}`;
-          if (!flowing && !healthFailed) return null;
+          const tone = !live ? "" : healthFailed ? " is-hot" : ` is-${simulation?.nodes[edge.to]?.status === "overloaded" || simulation?.nodes[edge.to]?.status === "down" ? "hot" : simulation?.nodes[edge.to]?.status === "elevated" ? "warm" : "ok"}`;
+          if (!healthFailed && !live?.consumerDown) return null; // the cards say how much arrives; a badge only marks a broken path
           return (
             <span key={edge.id} className={`sd-badge sd-mono is-live${tone}${healthFailed ? " is-health-failed" : live.consumerDown ? " is-buffered" : ""}`} style={{ left: mid.x, top: mid.y }}>
-              {live.serviceUnavailable ? <>0/s · 503 Dropped</> : live.replicaFailed ? <>0/s · Replica Unhealthy</> : live.consumerDown ? <>Buffered · Consumer Down</> : live.cycleBlocked ? <>0/s · Cycle Blocked</> : <>{edge.protocol} · <b>{formatRps(live.rps)}/s</b>{live.retryAmplification && <> · Retries · +25%</>}{live.cacheHitRate > 0 && <> · {Math.round(live.cacheHitRate * 100)}% cached</>}</>}
+              {live.serviceUnavailable ? "Nothing gets through" : live.replicaFailed ? "Not answering" : live.consumerDown ? "Waiting" : "Goes in a circle"}
             </span>
           );
         })}
@@ -316,9 +321,9 @@ export default function SystemDesignNodeOverlay({ graph, simulation, mode, snaps
           const capacity = nodeCapacity(node);
           const utilization = telemetry?.utilization;
           const utilizationPercent = Number.isFinite(utilization) ? Math.max(0, Math.min(100, Math.round(utilization * 100))) : utilization === Infinity ? 100 : 0;
-          const replicas = Math.max(1, Number(node.replicas) || 1);
           const rpsLabel = simulate && telemetry ? formatRps(telemetry.incomingRps) : "—";
           const p95Label = simulate && telemetry && telemetry.p95Ms != null ? telemetry.p95Ms + "ms" : "—";
+          const line = cardLine({ node, mode, facets, telemetry, simulate });
           const runtimeMeta = mode === "compose" ? (facets.badge || "external") + " · " + (facets.chips[0] || "runtime") : mode === "k8s" ? (facets.badge || "external") + " · " + facets.sub : (facets.badge || node.protocol || "TCP") + " · :" + (node.port || "—");
           const status = simulate && telemetry ? telemetry.status : node.health === "down" ? "down" : node.health === "degraded" ? "elevated" : "healthy";
           return (
@@ -340,41 +345,21 @@ export default function SystemDesignNodeOverlay({ graph, simulation, mode, snaps
                     {editingId === node.id
                       ? <LabelEditor initial={node.label} onDone={(value) => finishEdit(node, value)} />
                       : <strong className="sd-node-label">{node.label}</strong>}
-                    {density === "hero" && <span className="sd-node-hero-sub">{facets.sub}</span>}
+                    <span className={`sd-node-sub${line.tone ? ` is-${line.tone}` : ""}`}>{line.text}</span>
                   </div>
-                  {density !== "compact" && <span className={"sd-status sd-mono s-" + status}>{STATUS_LABEL[status] || "Idle"}</span>}
-                  {density === "hero" && <span className="sd-replica-badge">{replicas} {replicas === 1 ? "replica" : "replicas"}</span>}
+                  {density !== "compact" && (simulate || status !== "healthy") && <span className={"sd-status s-" + status}>{STATUS_LABEL[status] || "Idle"}</span>}
                 </div>
-                {density === "compact" ? <>
-                  <div className={"sd-node-sub" + (mode === "compose" ? " sd-mono" : "")}>{facets.sub}</div>
-                  <div className="sd-node-foot">
-                    {mode === "canvas" ? <>
-                      <span className={"sd-pill sd-mono" + (!simulate ? " is-quiet" : "")}>RPS {rpsLabel}</span>
-                      <span className={"sd-pill sd-mono" + (!simulate ? " is-quiet" : "")}>p95 {p95Label}</span>
-                    </> : facets.chips.map((chip) => <span key={chip} className="sd-pill sd-mono">{chip}</span>)}
+                {density !== "compact" && simulate && telemetry && (
+                  <div className="sd-node-telemetry">
+                    <div><small>Requests</small><b>{rpsLabel}</b></div>
+                    <div><small>Answer time</small><b>{p95Label}</b></div>
+                    <div><small>In use</small><b>{Number.isFinite(utilization) ? utilizationPercent + "%" : "∞"}</b></div>
                   </div>
-                </> : density === "medium" ? <>
-                  <div className="sd-node-medium-middle">
-                    <div className={"sd-node-sub" + (mode === "compose" ? " sd-mono" : "")}>{facets.sub}</div>
-                    <div className="sd-node-capacity">{replicas}× · {capacity ? formatRps(capacity) : "—"} RPS cap</div>
-                    <div className={"sd-util sd-util-inline s-" + status} role="meter" aria-label={node.label + " utilization"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={utilizationPercent}><i style={{ width: utilizationPercent + "%" }} /></div>
-                  </div>
-                  <div className="sd-node-foot sd-node-metric-strip">
-                    <span><small>RPS</small><b>{rpsLabel}</b></span>
-                    <span><small>p95</small><b>{p95Label}</b></span>
-                    <span><small>UTIL</small><b>{simulate && telemetry ? (Number.isFinite(utilization) ? utilizationPercent + "%" : "∞") : "—"}</b></span>
-                  </div>
-                </> : <>
-                  <div className="sd-node-hero-body">
-                    <div className="sd-node-telemetry">
-                      <div><small>RPS</small><b>{rpsLabel}</b></div>
-                      <div><small>p95 Latency</small><b>{p95Label}</b></div>
-                      <div><small>Utilization</small><b>{simulate && telemetry ? (Number.isFinite(utilization) ? utilizationPercent + "%" : "∞") : "—"}</b></div>
-                    </div>
-                    <div className={"sd-util sd-util-inline s-" + status} role="meter" aria-label={node.label + " utilization"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={utilizationPercent}><i style={{ width: utilizationPercent + "%" }} /></div>
-                  </div>
-                  <div className="sd-node-hero-footer"><span>{runtimeMeta}</span><span>{capacity ? formatRps(capacity) + " RPS capacity" : "External workload"}</span></div>
-                </>}
+                )}
+                {density === "hero" && <div className="sd-node-hero-footer"><span>{runtimeMeta}</span><span>{capacity ? "Fits " + formatRps(capacity) + "/s" : "External"}</span></div>}
+                {simulate && telemetry && node.kind !== "client" && (
+                  <div className={"sd-util s-" + status} role="meter" aria-label={node.label + " utilization"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={utilizationPercent}><i style={{ width: utilizationPercent + "%" }} /></div>
+                )}
               </div>
               {renderPorts(node, showPorts, isDropTarget)}
             </div>

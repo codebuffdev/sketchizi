@@ -231,13 +231,14 @@ test("every blueprint edge is materialized with the exact generated System Desig
 });
 
 
-test("System Design nodes use 204x88 minimum geometry and migrate undersized legacy hit boxes", () => {
-  assert.deepEqual(NODE_SIZE, { width: 204, height: 88 });
+test("System Design nodes start at 240x80, keep the older 204x88 size, and undersized hit boxes grow to the minimum", () => {
+  assert.deepEqual(NODE_SIZE, { width: 240, height: 80 });
   const legacy = asElement(createNodeSkeleton("client", { x: 0, y: 0 }), "legacy");
   legacy.width = 200;
-  legacy.height = 84;
+  legacy.height = 70;
   const patch = collectSceneRepairs([legacy]).get("legacy");
-  assert.deepEqual(patch, { width: 204, height: 88 });
+  assert.deepEqual(patch, { width: 204, height: 80 });
   const migrated = { ...legacy, ...patch };
   assert.equal(collectSceneRepairs([migrated]).size, 0);
+  assert.equal(collectSceneRepairs([{ ...migrated, width: 204, height: 88 }]).size, 0, "a saved card is left as it was");
 });

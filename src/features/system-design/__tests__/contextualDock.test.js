@@ -38,13 +38,10 @@ test("edge contextual pill exposes protocol, solid/dashed style and delete", () 
   assert.match(drawer, /aria-label="Delete"/);
 });
 
-test("inspector can be opened without a selection and from the top bar", () => {
+test("an open settings panel stays open without a selection", () => {
   const drawer = read("ContextualInspectorDrawer.jsx");
   const studio = read("SystemDesignStudio.jsx");
-  const top = read("TopWorkspaceBar.jsx");
   assert.match(drawer, /!selection \?/);
-  assert.match(drawer, /System Design Inspector/);
+  assert.match(drawer, /Select a part or a line to see its settings/);
   assert.match(studio, /inspectorOpen/);
-  assert.match(top, /Inspector/);
-  assert.match(top, /onToggleInspector/);
 });

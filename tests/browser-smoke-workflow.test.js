@@ -31,7 +31,7 @@ test("browser smoke covers opening an AWS template and editor handoff", () => {
 });
 
 test("System Design browser smoke uses the shared Icon Library and top-bar actions", () => {
-  assert.match(script, /Add Component/);
+  assert.match(script, /More parts/);
   assert.match(script, /System Design/);
   assert.match(script, /name: "Compute", exact: true/);
   assert.match(script, /Add \$\{label\} to canvas/);
