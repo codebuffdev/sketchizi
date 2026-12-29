@@ -545,6 +545,7 @@ export function useWorkspaceTabs({
     const isThinkingTab = requestedMode === "thinking";
     const isMarkdownTab = requestedMode === "markdown";
     const isNetworkTab = requestedMode === "network";
+    const nextSystemDesignNumber = currentTabs.reduce((max, tab) => Math.max(max, Number(String(tab.name || "").match(/^System Design (\d+)$/)?.[1] || 0)), 0) + 1;
     const nextNetworkNumber = currentTabs.reduce((max, tab) => Math.max(max, Number(String(tab.name || "").match(/^Network (\d+)$/)?.[1] || 0)), 0) + 1;
     const nextMarkdownNumber = currentTabs.reduce((max, tab) => Math.max(max, Number(String(tab.name || "").match(/^(?:Markdown|Notebook) (\d+)$/)?.[1] || 0)), 0) + 1;
     const nextThinkingNumber = currentTabs.reduce((max, tab) => Math.max(max, Number(String(tab.name || "").match(/^(?:Thinking Board|Brainstorm) (\d+)$/)?.[1] || 0)), 0) + 1;
@@ -554,7 +555,7 @@ export function useWorkspaceTabs({
     const framesScaffold = isFramesTab ? createFramesScaffold(apiRef.current?.getAppState?.() || {}) : null;
     const nextTab = {
       id,
-      name: requestedName || (isSystemDesignTab ? `System Design ${nextNumber}` : isFramesTab ? `Storyboard ${nextStoryboardNumber}` : isThinkingTab ? `Brainstorm ${nextThinkingNumber}` : isMarkdownTab ? `Notebook ${nextMarkdownNumber}` : isNetworkTab ? `Network ${nextNetworkNumber}` : `Canvas ${nextNumber}`),
+      name: requestedName || (isSystemDesignTab ? `System Design ${nextSystemDesignNumber}` : isFramesTab ? `Storyboard ${nextStoryboardNumber}` : isThinkingTab ? `Brainstorm ${nextThinkingNumber}` : isMarkdownTab ? `Notebook ${nextMarkdownNumber}` : isNetworkTab ? `Network ${nextNetworkNumber}` : `Canvas ${nextNumber}`),
       type: requestedType,
       mode: requestedMode,
       ...createTabDates(), todoItems: [], todoTabOpen: false, todoTabActive: false, dirty: false,

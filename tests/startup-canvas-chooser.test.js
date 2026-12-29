@@ -18,14 +18,14 @@ test("Start with chooser exposes all primary workspace options", () => {
   assert.match(appSource, /Collect ideas, connect them and sort them out\./);
 });
 
-test("System Design startup choice closes the chooser and opens the active workspace", () => {
+test("System Design startup choice closes the chooser and opens a System Design tab, not a plain canvas", () => {
   const choiceStart = appSource.indexOf("const chooseStartupCanvas = useCallback");
   const choiceEnd = appSource.indexOf("// \"Open Local File\"", choiceStart);
   assert.notEqual(choiceStart, -1);
   assert.notEqual(choiceEnd, -1);
   const choiceHandler = appSource.slice(choiceStart, choiceEnd);
   assert.match(choiceHandler, /setStartupChooserOpen\(false\)/);
-  assert.match(choiceHandler, /if \(mode === "system-design"\)\s*\{\s*systemDesign\.open\(\);\s*return;/);
+  assert.match(choiceHandler, /\["thinking", "network", "markdown", "system-design"\]\.includes\(mode\)\) \{\s*setStartupChooserOpen\(false\);\s*createCanvasTab\(\{ type: mode \}\);\s*return;/);
   assert.match(choiceHandler, /if \(mode === "todo"\)\s*\{\s*openTodoTab\(\);/);
 });
 
@@ -45,10 +45,10 @@ test("the chooser is responsive", () => {
 test("Thinking Board startup choice opens its own thinking tab and no blank canvas first", () => {
   const start = appSource.indexOf("const chooseStartupCanvas = useCallback");
   const handler = appSource.slice(start, appSource.indexOf("// \"Open Local File\"", start));
-  const branch = handler.indexOf('mode === "thinking"');
+  const branch = handler.indexOf('["thinking"');
   assert.notEqual(branch, -1);
   assert.ok(branch < handler.indexOf("createCanvasTab();"), "thinking branches before the blank-canvas fallback");
-  assert.match(handler, /mode === "thinking"\) \{\s*setStartupChooserOpen\(false\);\s*createCanvasTab\(\{ type: "thinking" \}\);\s*return;/);
+  assert.match(handler, /\["thinking", "network", "markdown", "system-design"\]\.includes\(mode\)\) \{\s*setStartupChooserOpen\(false\);\s*createCanvasTab\(\{ type: mode \}\);\s*return;/);
   assert.match(chooserCss, /\.startup-canvas-option-thinking \{ --accent: 45 212 191; \}/);
 });
 

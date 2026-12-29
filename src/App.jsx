@@ -1169,21 +1169,10 @@ function App() {
     if (isDevOpsStudio(mode)) { openDevOpsStudio(mode); return; }
     const hadCanvasTab = canvasTabsRef.current.length > 0;
     startupChoiceMadeRef.current = true;
-    // Thinking Board is a DOM workspace on its own tab, so it never borrows a blank canvas.
-    if (mode === "thinking") {
+    // Each of these is a kind of tab of its own, so it never borrows a blank canvas.
+    if (["thinking", "network", "markdown", "system-design"].includes(mode)) {
       setStartupChooserOpen(false);
-      createCanvasTab({ type: "thinking" });
-      return;
-    }
-    if (mode === "network") {
-      setStartupChooserOpen(false);
-      createCanvasTab({ type: "network" });
-      return;
-    }
-    // Markdown is a DOM editor on its own tab, so it never borrows a blank canvas either.
-    if (mode === "markdown") {
-      setStartupChooserOpen(false);
-      createCanvasTab({ type: "markdown" });
+      createCanvasTab({ type: mode });
       return;
     }
     // Closing the final tab leaves the workspace empty. Create a fresh canvas
@@ -1195,12 +1184,8 @@ function App() {
       openTodoTab();
       return;
     }
-    if (mode === "system-design") {
-      systemDesign.open();
-      return;
-    }
     if (mode === "infinite" && hadCanvasTab) resetActiveCanvasToBlank();
-  }, [createCanvasTab, openTodoTab, resetActiveCanvasToBlank, openDevOpsStudio, makeActiveTabCanvas, systemDesign.open]);
+  }, [createCanvasTab, openTodoTab, resetActiveCanvasToBlank, openDevOpsStudio, makeActiveTabCanvas]);
 
   // "Open Local File" from the welcome screen: make sure a canvas exists, then
   // hand off to the normal file-open flow once its editor is mounted.
