@@ -31,6 +31,18 @@ test("changing one size keeps the others", () => {
   assert.deepEqual(readNode({ ...part, ...metaPatch(part, { machine: { cpu: 8 } }) }).machine, { cpu: 8, memory: 16, disk: 200 });
 });
 
+test("CPUs scale what one copy handles, memory, disk and caches do not", () => {
+  const change = (kind, partial, overrides) => { const part = element(kind, { capacityPerReplica: 6000, ...overrides }); return readNode({ ...part, ...metaPatch(part, partial) }).capacityPerReplica; };
+  assert.equal(change("microservice", { machine: { cpu: 4 } }), 12000);
+  assert.equal(change("microservice", { machine: { cpu: 1 } }), 3000);
+  assert.equal(change("microservice", { machine: { memory: 64, disk: 100 } }), 6000);
+  assert.equal(change("redis", { machine: { cpu: 16 } }), 6000);
+  assert.equal(change("microservice", { machine: { cpu: 4 }, capacityPerReplica: 500 }), 500, "a number given wins");
+  assert.equal(change("microservice", { machine: { cpu: 4 } }, { machine: undefined }), 6000, "nothing to compare with");
+  assert.equal(change("microservice", { machine: { cpu: 0 } }), 6000, "emptied");
+  assert.equal(change("microservice", { label: "x" }), 6000);
+});
+
 test("sizes read well and nonsense is dropped", () => {
   assert.equal(machineText({ cpu: 0.5, memory: 0.5, disk: 2000 }), "0.5 CPU, 512 MB, 2 TB disk");
   assert.equal(readMachine({ cpu: "x", memory: -4 }), undefined);

@@ -8,7 +8,7 @@
 // rectangle/arrow is an invisible hit-target (opacity 0) that still gives us native selection, drag, resize, undo and
 // multi-select, with exactly one selection box. Drawing both is what produced the "smaller duplicate card" bug.
 
-import { readMachine, startMachine } from "./machine.js";
+import { readMachine, scaledCapacity, startMachine } from "./machine.js";
 import { createNodeMeta, getPrimitive, isAnnotationKind, ACCENTS, HEALTH_OVERRIDES, PROTOCOLS } from "./primitives.js";
 import { choosePorts, routeOrthogonal } from "./orthogonalRouter.js";
 import { isDefaultIconStyle, normalizeIconStyle } from "../icon-library/styling/iconStylePresets.js";
@@ -187,7 +187,10 @@ export function metaPatch(element, partialMeta) {
   const data = element.customData?.[CUSTOM_KEY] || {};
   // One size at a time: two quick edits must not undo each other.
   const machine = partialMeta?.machine ? { machine: { ...data.meta?.machine, ...partialMeta.machine } } : {};
-  const next = { ...data, meta: sanitizeMeta({ ...data.meta, ...partialMeta, ...machine }) };
+  // More CPUs carry more traffic, unless the same change says what one copy handles.
+  const capacity = machine.machine && partialMeta.capacityPerReplica == null
+    ? { capacityPerReplica: scaledCapacity(data.meta?.kind, sanitizeMeta(data.meta)?.capacityPerReplica, data.meta?.machine, machine.machine) } : {};
+  const next = { ...data, meta: sanitizeMeta({ ...data.meta, ...partialMeta, ...machine, ...capacity }) };
   return { customData: { ...element.customData, [CUSTOM_KEY]: next } };
 }
 

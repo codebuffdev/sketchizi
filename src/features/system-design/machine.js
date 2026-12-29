@@ -1,5 +1,5 @@
 // The machine one copy of a part runs on: CPUs, memory and disk (GB). Pure.
-// It is what the designer writes down. It never changes how many requests a part handles: that depends on the code it runs.
+// CPUs also scale the traffic one copy handles (see scaledCapacity); memory and disk are notes.
 
 const LIMITS = { cpu: 1024, memory: 24576, disk: 1_000_000 };
 
@@ -29,6 +29,20 @@ export function readMachine(value) {
     if (amount > 0) machine[key] = Math.min(max, amount);
   }
   return Object.keys(machine).length ? machine : undefined;
+}
+
+/** Redis runs its commands on one CPU, so more of them barely help a cache. */
+const ONE_CPU = new Set(["redis", "write-behind-cache"]);
+export const cpusScaleTraffic = (kind) => hasMachine(kind) && !ONE_CPU.has(kind);
+
+/**
+ * What one copy handles after its CPUs change: twice the CPUs, twice the requests. A rough rule, starting from the
+ * number the part has now. Unchanged when there is no CPU count to compare with.
+ */
+export function scaledCapacity(kind, capacity, before, after) {
+  if (!cpusScaleTraffic(kind)) return capacity;
+  const from = readMachine(before)?.cpu, to = readMachine(after)?.cpu;
+  return from && to && from !== to ? Math.max(1, Math.round((capacity * to) / from)) : capacity;
 }
 
 const size = (gb) => (gb >= 1000 ? `${Math.round(gb / 100) / 10} TB` : gb < 1 ? `${Math.round(gb * 1024)} MB` : `${gb} GB`);

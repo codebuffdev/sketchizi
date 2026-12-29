@@ -130,7 +130,15 @@ test("the machine of a part shows on its card, can be changed, and survives a re
   await machine.getByLabel("Memory (GB)").fill("32");
   await machine.getByLabel("Memory (GB)").press("Enter");
   await expect(card(studio, "Order Service")).toContainText("8 CPU, 32 GB");
-  await expect(card(studio, "Order Service")).toContainText("Handles 72k/s"); // a size is a note, not a speed
+  await expect(card(studio, "Order Service")).toContainText("Handles 288k/s"); // four times the CPUs; the memory changes nothing
+  await expect(card(studio, "Order Service")).toContainText("12 copies × 24k/s");
+  await page.keyboard.press("Control+Z");
+  await page.keyboard.press("Control+Z");
+  await expect(card(studio, "Order Service")).toContainText("2 CPU, 4 GB");
+  await expect(card(studio, "Order Service")).toContainText("Handles 72k/s"); // size and traffic go back together
+  await page.keyboard.press("Control+Shift+Z");
+  await page.keyboard.press("Control+Shift+Z");
+  await expect(card(studio, "Order Service")).toContainText("8 CPU, 32 GB");
   await page.waitForTimeout(1500); // saved a moment later
   await page.reload();
   await expect(page.locator(".sd-node", { hasText: "Order Service" })).toContainText("8 CPU, 32 GB");

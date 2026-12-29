@@ -1,4 +1,5 @@
-import { hasMachine } from "./machine.js";
+import { focusVisibleCanvas } from "../canvas/presetShapeInsertion.js";
+import { cpusScaleTraffic, hasMachine } from "./machine.js";
 import { useEffect, useRef, useState } from "react";
 import { ACCENTS, HEALTH_OVERRIDES, PROTOCOLS, getPrimitive, isAnnotationKind } from "./primitives.js";
 import { formatRps } from "./trafficSimulator.js";
@@ -236,11 +237,11 @@ export default function ContextualInspectorDrawer({ selection, mode, simulation,
                       <div>{[["cpu", "CPUs"], ["memory", "Memory (GB)"], ["disk", "Disk (GB)"]].map(([key, name]) => (
                         <label key={key}><span>{name}</span>
                           <input key={`${item.id}-${item.machine?.[key] ?? ""}`} aria-label={name} type="number" min="0" step="any" placeholder="–" defaultValue={item.machine?.[key] ?? ""} disabled={!canEdit}
-                            onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }}
+                            onKeyDown={(event) => { if (event.key === "Enter") { event.currentTarget.blur(); focusVisibleCanvas(); } }}
                             onBlur={(event) => { if (Number(event.target.value) !== (item.machine?.[key] ?? 0)) patchNode({ machine: { [key]: Number(event.target.value) } }); }} />
                         </label>))}
                       </div>
-                      <p className="sd-hint">Shown on the card and used in the Code files. It does not change how many requests it handles.</p>
+                      <p className="sd-hint">{cpusScaleTraffic(item.kind) ? "Twice the CPUs, twice the requests one copy handles. Memory and disk don't change it." : "A cache works mostly on one CPU, so its size doesn't change how many requests it handles."}</p>
                     </div>
                   )}
                   {(item.kind === "redis" || item.kind === "cdn" || getPrimitive(item.kind)?.cache) && (
