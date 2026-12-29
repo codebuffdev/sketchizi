@@ -12,11 +12,14 @@ test("focus mode has its own outline / minimap switches, both off by default", a
   assert.match(tab, /const showMinimap = isZen \? zenMinimapOpen : minimapOpen/);
 });
 
-test("the two buttons are portalled into the HUD dock slot beside the focus pill", async () => {
+test("on a phone the buttons are portalled into the HUD dock slot beside the focus pill; wider windows have them in the dock", async () => {
   const tab = await read("src/features/markdown/MarkdownTab.jsx");
   const hud = await read("src/components/app/ZenHud.jsx");
   const app = await read("src/App.jsx");
-  assert.match(tab, /createPortal\(/);
+  const dock = await read("src/features/markdown/NotebookDock.jsx");
+  assert.match(tab, /isZen && narrowPage && zenToolsSlot && createPortal\(/);
+  assert.match(dock, /markdown-zen-outline-toggle/);
+  assert.match(dock, /markdown-zen-minimap-toggle/);
   assert.match(tab, /data-testid="markdown-zen-outline-toggle"/);
   assert.match(tab, /data-testid="markdown-zen-minimap-toggle"/);
   assert.ok(hud.indexOf("data-md-zen-tools") > 0 && hud.indexOf("data-md-zen-tools") < hud.indexOf("showZenPill && <button"), "slot sits before (left of) the focus pill");
@@ -27,7 +30,7 @@ test("focus mode no longer force-hides the outline or minimap", async () => {
   const css = await read("src/features/markdown/markdown-tab.css");
   assert.doesNotMatch(css, /\.app\.is-zen-mode \.mdt-outline \{ display: none/);
   assert.doesNotMatch(css, /is-zen-mode \.mdt-root \.mdt-minimap/);
-  assert.match(css, /\.app\.is-zen-mode \.mdt-root \.mdt-bar \{ display: none; \}/);
+  assert.match(css, /\.app\.is-zen-mode \.mdt-root \.mdt-status \{ display: none; \}/);
 });
 
 test("bottom bar keeps related tools together: View = outline, minimap, find, source; Copy/export after it", async () => {

@@ -94,7 +94,8 @@ test("the rest is behind the three dots", async ({ page }) => {
   await page.locator(".mdt-paper h1").click(); // a click on the page closes it
   await expect(dock(page).getByRole("menu")).toHaveCount(0);
   await press(page, "Focus mode");
-  await expect(dock(page)).toBeHidden();
+  await expect(dock(page).getByRole("button", { name: "Insert" })).toHaveCount(0);
+  await expect(dock(page).getByRole("button", { name: "Exit focus mode" })).toBeVisible();
 });
 
 test("selected words can become a heading, and Escape only closes the list", async ({ page }) => {
@@ -135,6 +136,34 @@ test("the dock stands at the left and covers neither the outline nor the page, a
     expect(menu.y + menu.height, name).toBeLessThanOrEqual(420);
     await page.keyboard.press("Escape");
   }
+});
+
+test("focus mode has its few buttons in the dock, in the same place, and the page stays clear of it", async ({ page }) => {
+  await open(page, Array.from({ length: 30 }, (_, i) => `## Heading ${i}\n\nwords ${i}`).join("\n\n"));
+  await press(page, "Done");
+  const x = (await dock(page).boundingBox()).x;
+  await press(page, "Focus mode");
+  await expect(page.locator(".app.is-zen-mode")).toHaveCount(1);
+  await expect(dock(page).getByRole("button")).toHaveCount(4);
+  await expect(page.locator(".sk-hud-dock")).toBeHidden();
+  const clear = async (first) => { const box = await dock(page).boundingBox(); expect(box.x).toBe(x); expect((await first.boundingBox()).x).toBeGreaterThanOrEqual(box.x + box.width); };
+  for (const width of [1900, 1300, 1120, 800]) {
+    await page.setViewportSize({ width, height: 800 });
+    await line(page, "words 3").last().click();
+    await clear(width > 1100 ? page.locator(".mdb-handle:visible").first() : line(page, "words 3").last());
+  }
+  await page.setViewportSize({ width: 1400, height: 800 });
+  await press(page, "Toggle outline");
+  await clear(page.locator(".mdt-outline"));
+  await press(page, "Toggle minimap");
+  await expect(page.locator(".mdt-minimap")).toBeVisible();
+  await shot(page, "zen");
+  await press(page, "Save to Notion");
+  await expect(page.getByRole("dialog").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await press(page, "Exit focus mode");
+  await expect(page.locator(".app.is-zen-mode")).toHaveCount(0);
+  await expect(dock(page).getByRole("button", { name: "Insert" })).toBeVisible();
 });
 
 test("a phone keeps the row of tools", async ({ page }) => {

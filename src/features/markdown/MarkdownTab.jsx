@@ -2406,7 +2406,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
         />
       )}
 
-      {isZen && zenToolsSlot && createPortal(
+      {isZen && narrowPage && zenToolsSlot && createPortal( /* wider windows: NotebookDock has them */
         <>
           <button type="button" className={`sk-zen-pill sk-zen-tool${zenOutlineOpen ? " is-on" : ""}`} onClick={() => setZenOutlineOpen((v) => !v)} title="Outline" aria-label="Toggle outline" aria-pressed={zenOutlineOpen} data-testid="markdown-zen-outline-toggle"><Icon size={16}>{ICONS.outline}</Icon></button>
           {mode === "edit" && <button type="button" className={`sk-zen-pill sk-zen-tool${zenMinimapOpen ? " is-on" : ""}`} onClick={() => setZenMinimapOpen((v) => !v)} title="Minimap" aria-label="Toggle minimap" aria-pressed={zenMinimapOpen} data-testid="markdown-zen-minimap-toggle"><Icon size={16}>{ICONS.minimap}</Icon></button>}
@@ -2565,7 +2565,11 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
         </div>
       ) : (
         <NotebookDock
-          source={mode === "source"} blockTypes={BLOCK_TYPES} insertItems={DOCK_INSERTS} listTools={LIST_TOOLS} activeLabel={activeLabel} isActiveList={(spec) => isSameList(activeBlock, spec)}
+          source={mode === "source"} zen={isZen ? {
+            outline: zenOutlineOpen, onOutline: () => setZenOutlineOpen((v) => !v), minimap: zenMinimapOpen, onMinimap: () => setZenMinimapOpen((v) => !v),
+            onNotion: () => setNotionDialog((current) => current || { resume: null }),
+          } : null}
+          blockTypes={BLOCK_TYPES} insertItems={DOCK_INSERTS} listTools={LIST_TOOLS} activeLabel={activeLabel} isActiveList={(spec) => isSameList(activeBlock, spec)}
           onConvert={convertActive} onInsert={insertItem} onUndo={undo} onRedo={redo}
           fonts={MARKDOWN_FONTS} colors={MARKDOWN_COLORS} typingFont={typingFont} onStyle={applyColor} fontSize={fontSize} onFontSize={setFontSize}
           outlineOpen={outlineOpen} onOutline={() => setOutlineOpen((v) => !v)} minimapOpen={minimapOpen} onMinimap={() => setMinimapOpen((v) => !v)}

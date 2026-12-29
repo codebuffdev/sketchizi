@@ -13,10 +13,10 @@ const keepSelection = (event) => event.preventDefault(); // a press on the dock 
 
 /**
  * The Notebook's tools: a small upright dock in the middle of the left edge. What is needed while writing is on it, the rest is behind
- * "…"; bold, links, font and colour of selected words are on the bar that opens over them (MarkdownTab).
+ * "…"; in focus mode (`zen`) it only holds what that mode needs; bold, links, font and colour of selected words are on the bar that opens over them (MarkdownTab).
  */
 export default function NotebookDock({
-  source, blockTypes, insertItems, listTools, activeLabel, isActiveList, onConvert, onInsert, onUndo, onRedo,
+  source, zen, blockTypes, insertItems, listTools, activeLabel, isActiveList, onConvert, onInsert, onUndo, onRedo,
   fonts, colors, typingFont, onStyle, fontSize, onFontSize, outlineOpen, onOutline, minimapOpen, onMinimap, findOpen, onFind, onSource, onZen,
   onCopy, downloadOpen, onDownloadOpen, onDownloadMarkdown, onDownloadHtml, toast,
 }) {
@@ -27,7 +27,7 @@ export default function NotebookDock({
   const toggle = (next) => show(open === next ? null : next);
   const act = (run) => () => { close(); run(); };
 
-  useEffect(() => { setPanel(null); }, [source]);
+  useEffect(() => { setPanel(null); }, [source, Boolean(zen)]);
   useEffect(() => {
     if (!panel) return undefined;
     const onDown = (event) => { if (!event.target.closest?.(".mdt-dock [data-mdt-menu]")) setPanel(null); };
@@ -53,10 +53,21 @@ export default function NotebookDock({
     </div>
   );
 
+  const tool = (name, title, icon, on, run, testId) => <button type="button" className={`mdt-btn${on ? " is-on" : ""}`} title={title} aria-label={name} aria-pressed={on} data-testid={testId} onClick={run}><Icon>{icon}</Icon></button>;
+
   return (
     <div className="mdt-bar mdt-dock">
       <div className="mdt-dock-pill" role="toolbar" aria-label="Notebook tools" onMouseDown={(event) => { if (event.target.tagName !== "INPUT") keepSelection(event); }}>
-        {!source && (
+        {zen && (
+          <>
+            {tool("Toggle outline", "Outline", ICONS.outline, zen.outline, zen.onOutline, "markdown-zen-outline-toggle")}
+            {!source && tool("Toggle minimap", "Minimap", ICONS.minimap, zen.minimap, zen.onMinimap, "markdown-zen-minimap-toggle")}
+            <button type="button" className="mdt-btn" title="Save to Notion" aria-label="Save to Notion" data-testid="markdown-zen-save-to-notion" onClick={zen.onNotion}><span className="desktop-app-notion-glyph" aria-hidden="true" /></button>
+            <i className="mdt-dock-line" aria-hidden="true" />
+            <button type="button" className="mdt-btn is-on" title="Exit focus mode (Esc or Alt+Z)" aria-label="Exit focus mode" aria-pressed="true" onClick={onZen}><Icon>{ICONS.focus}</Icon></button>
+          </>
+        )}
+        {!source && !zen && (
           <>
             <div className="mdt-menu-wrap" data-mdt-menu>
               <button type="button" className={`mdt-btn${open === "insert" ? " is-on" : ""}`} onClick={() => toggle("insert")} aria-label="Insert" aria-haspopup="menu" aria-expanded={open === "insert"} title="Insert (or type / on an empty line)"><Icon>{ICONS.plus}</Icon></button>
@@ -107,11 +118,11 @@ export default function NotebookDock({
             <i className="mdt-dock-line" aria-hidden="true" />
           </>
         )}
-        <div data-ai-check-slot />{/* "Check with AI" puts itself here (AiCheckButton.jsx) */}
-        {source
+        <div data-ai-check-slot hidden={Boolean(zen)} />{/* "Check with AI" puts itself here (AiCheckButton.jsx) */}
+        {!zen && (source
           ? <button type="button" className="mdt-btn mdt-dock-kind" onClick={act(onSource)} title="Back to the page (Ctrl/Cmd+/)">Done</button>
-          : onZen && <button type="button" className="mdt-btn" onClick={act(onZen)} title="Focus mode (Alt+Z)" aria-label="Focus mode"><Icon>{ICONS.focus}</Icon></button>}
-        <div className="mdt-menu-wrap" data-mdt-menu>
+          : onZen && <button type="button" className="mdt-btn" onClick={act(onZen)} title="Focus mode (Alt+Z)" aria-label="Focus mode"><Icon>{ICONS.focus}</Icon></button>)}
+        {!zen && <div className="mdt-menu-wrap" data-mdt-menu>
           <button type="button" className={`mdt-btn${moreOn ? " is-on" : ""}`} onClick={() => (moreOn ? close() : show("more"))} aria-haspopup="menu" aria-expanded={moreOn} title="More" aria-label="More"><Icon>{ICONS.more}</Icon></button>
           {open === "more" && (
             <div className="mdt-menu mdt-dock-more" role="menu" aria-label="More">
@@ -138,7 +149,7 @@ export default function NotebookDock({
               <button type="button" role="menuitem" onClick={act(onDownloadHtml)}><span>Web page</span><kbd>.html</kbd></button>
             </div>
           )}
-        </div>
+        </div>}
       </div>
       <div className="mdt-bar-meta" role="status">{toast && <span className="mdt-toast">{toast}</span>}</div>
     </div>

@@ -649,10 +649,11 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
    Focus mode is just the page: the formatting / status bar goes away. The outline and minimap start off and are switched
    on from the two buttons beside the focus button (portalled into the HUD dock). Leaving focus mode is Esc or Alt+Z;
    a hint says so for a few seconds after entering. */
-.app.is-zen-mode .mdt-root .mdt-bar { display: none; }
+.app.is-zen-mode .mdt-root .mdt-status { display: none; }
+/* From this width up the dock at the left has the focus mode buttons; the corner is empty. */
+@media (min-width: 768px) { .app.is-zen-mode.is-markdown-active .sk-hud-dock { display: none; } }
 /* ...in the middle of the window, with the same room on both sides. */
 .app.is-zen-mode .mdt-paper { --mdt-page-width: clamp(1040px, 77%, 1800px); margin-left: auto; }
-.app.is-zen-mode .mdt-minimap-track { bottom: 76px; } /* keep the minimap clear of the HUD dock */
 .sk-hud-zen-tools { display: contents; } /* the two buttons become flex items of the dock, so gap and size match the focus pill */
 .app .sk-zen-pill.sk-zen-tool:hover { color: var(--hud-ink); }
 .app .sk-zen-pill.sk-zen-tool.is-on {
@@ -752,7 +753,12 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 
 /* ---- the dock (NotebookDock.jsx) ----
    Upright, in the middle of the left edge. The outline and the page start beside it, so it never covers them. */
-@media screen { .app:not(.is-zen-mode) .mdt-root.has-dock .mdt-body { padding-left: calc(54px + var(--safe-left, 0px)); } }
+@media screen {
+  .mdt-root.has-dock { --dock-room: calc(54px + var(--safe-left, 0px)); }
+  .mdt-root.has-dock .mdt-body { padding-left: var(--dock-room); }
+  /* Focus mode has the page in the middle: it only moves over where its own margin has no room for the dock. */
+  .app.is-zen-mode .mdt-root.has-dock .mdt-body:not(:has(> .mdt-outline)) { padding-left: clamp(0px, (1180px - 100%) * 10, var(--dock-room)); }
+}
 .mdt-root .mdt-dock { container-type: normal; position: absolute; z-index: 20; left: calc(var(--ch-edge, 14px) + var(--safe-left, 0px)); top: var(--mdt-top); bottom: 0; display: flex; align-items: center; width: auto; padding: 0; border: 0; background: none; pointer-events: none; }
 .mdt-dock > * { pointer-events: auto; }
 .mdt-dock-pill { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; border: 1px solid var(--mdt-border-strong); border-radius: 14px; background: var(--mdt-surface); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22); }
@@ -783,4 +789,4 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 .mdt-float .mdt-float-turn { width: auto; padding: 0 8px; white-space: nowrap; }
 .mdt-float .mdt-float-turns { left: 0; transform: none; }
 .mdt-float .mdt-sep { align-self: center; margin: 0 4px; }
-@media (pointer: coarse) { .mdt-dock-pill .mdt-btn, .app .mdt-dock .sk-ai-check.is-in-bar { width: 38px; height: 38px; } .app:not(.is-zen-mode) .mdt-root.has-dock .mdt-body { padding-left: calc(60px + var(--safe-left, 0px)); } .mdt-dock .mdt-menu button { min-height: 38px; } }
+@media (pointer: coarse) { .mdt-dock-pill .mdt-btn, .app .mdt-dock .sk-ai-check.is-in-bar { width: 38px; height: 38px; } .mdt-root.has-dock { --dock-room: calc(60px + var(--safe-left, 0px)); } .mdt-dock .mdt-menu button { min-height: 38px; } }
