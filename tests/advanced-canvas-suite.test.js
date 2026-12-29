@@ -43,7 +43,7 @@ test("Capability 2: Export Studio is available in document dropdown while native
   assert.match(stackExport, /Download/);
 });
 test("Capability 3: the templates include cloud systems and an interview board", () => {
-  assert.match(appSource, /<GridSetupDialog[\s\S]{0,500}onOpenTemplates=/, "a new canvas offers the templates");
+  assert.match(appSource, /<NewCanvasCards[\s\S]{0,600}onBrowse=/, "a new canvas offers the templates");
   const ids = TEMPLATES.map((template) => template.id);
   for (const id of ["aws-web-app", "event-driven", "kubernetes", "design-interview"]) assert.ok(ids.includes(id), id);
 });

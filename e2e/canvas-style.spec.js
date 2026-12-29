@@ -36,18 +36,37 @@ for (const theme of ["dark", "light"]) {
   });
 }
 
-test("a new canvas offers templates below its backgrounds, and keeps the background that was chosen", async ({ page }) => {
+const newCanvas = async (page) => {
   await page.goto("/?editor=1");
   await expect(page.locator(".excalidraw canvas.interactive")).toBeVisible();
   await page.getByRole("button", { name: "Create new tab" }).click();
   await page.locator(".canvas-tabs-create-option", { hasText: "Infinity" }).click();
-  const dialog = page.getByRole("dialog", { name: "Choose a grid style" });
-  await dialog.getByRole("radio", { name: "Dot Grid" }).click();
-  await dialog.getByRole("button", { name: "Browse templates" }).click();
-  await expect(dialog).toHaveCount(0);
+  const cards = page.getByRole("region", { name: "What are you drawing?" });
+  await expect(cards).toBeVisible();
+  return cards;
+};
+
+test("a new canvas asks what is drawn, offers the templates, and keeps the background that was chosen", async ({ page }) => {
+  const cards = await newCanvas(page);
+  await cards.getByRole("button", { name: "Dots", exact: true }).click();
+  await cards.getByRole("button", { name: "Browse all templates" }).click();
+  await expect(cards).toHaveCount(0);
   const templates = page.getByRole("heading", { name: "Templates", exact: true });
   await expect(templates).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(templates).toHaveCount(0);
   await expect(page.locator(".sketchizi-grid-spotlight.is-grid-enabled.is-dots-style")).toHaveCount(1);
+});
+
+test("a card puts its drawing on this canvas, and drawing sends the cards away", async ({ page }) => {
+  let cards = await newCanvas(page);
+  await cards.getByRole("button", { name: /^Database/ }).click();
+  await expect(cards).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.locator(".canvas-tab-item")).toHaveCount(2); // no third tab
+  await expect(page.getByText("Database / ERD opened")).toBeVisible();
+  cards = await newCanvas(page);
+  await page.keyboard.press("r"); // no focus to win back first
+  await expect(cards).toHaveCount(0);
+  await page.mouse.move(500, 300); await page.mouse.down(); await page.mouse.move(700, 420, { steps: 5 }); await page.mouse.up();
+  await expect(page.getByRole("toolbar", { name: /options$/ })).toBeVisible();
 });

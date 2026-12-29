@@ -1,0 +1,36 @@
+/* "What are you drawing?" on a new canvas (NewCanvasCards.jsx). Only the cards take the pointer: the tools and the canvas work beside them. */
+.ncc-layer { position: fixed; z-index: 1750; inset: var(--page-top, 0px) 0 0 var(--safe-left, 0px); display: grid; place-items: center; box-sizing: border-box; padding: 24px 24px 76px 84px; overflow: auto; pointer-events: none; }
+.app.ai-ask-open .ncc-layer { right: var(--ai-ask-panel-width, 0px); }
+.ncc {
+  --ncc-ink: #14181f; --ncc-muted: #4d5663; --ncc-line: #d9dde3; --ncc-card: #fff; --ncc-plate: #f6f7f9; --ncc-on: #dde2ea; --ncc-violet: #7c5cd6; --ncc-amber: #a36f00; --ncc-green: #11805a;
+  box-sizing: border-box; width: 100%; max-width: 932px; container: ncc / inline-size; color: var(--ncc-ink); font: 15px/1.45 Inter, "Segoe UI", system-ui, sans-serif; animation: ncc-in .18s ease-out;
+}
+.app.theme-dark .ncc { --ncc-ink: #f1f3f6; --ncc-muted: #b4bcc8; --ncc-line: #343b47; --ncc-card: #1d2128; --ncc-plate: #14171c; --ncc-on: #3a4352; --ncc-violet: #a78bfa; --ncc-amber: #fbbf24; --ncc-green: #34d399; }
+@keyframes ncc-in { from { opacity: 0; transform: translateY(6px); } }
+.ncc h2 { margin: 0 0 22px; color: inherit; font-size: 30px; font-weight: 600; line-height: 1.15; letter-spacing: -.02em; }
+.ncc p { margin: 16px 0 0; }
+.ncc-soft { color: var(--ncc-muted); }
+.ncc :is(button, label) { pointer-events: auto; }
+.ncc button { margin: 0; color: inherit; font: inherit; cursor: pointer; }
+.ncc-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.ncc-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 11px 11px 14px; border: 1px solid var(--ncc-line); border-radius: 12px; background: var(--ncc-card); text-align: left; transition: border-color .12s; }
+.ncc-card:hover:not(:disabled) { border-color: var(--ncc-muted); }
+.ncc-card:disabled { cursor: default; }
+.ncc-card:disabled:not([aria-busy="true"]) { opacity: .5; }
+.ncc-picture { display: block; width: 100%; border-radius: 8px; background: var(--ncc-plate); }
+.ncc-card strong { display: block; font-size: 15.5px; font-weight: 600; }
+.ncc-card small { color: var(--ncc-muted); font-size: 14px; }
+.ncc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 20px; }
+.ncc-choices { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--ncc-card); box-shadow: inset 0 0 0 1px var(--ncc-line); }
+.ncc-choices button { height: 32px; min-height: 0; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; font-size: 14px; font-weight: 500; }
+.ncc-choices button[aria-pressed="true"] { background: var(--ncc-on); }
+.ncc-snap { display: flex; align-items: center; gap: 9px; min-height: 38px; margin-left: 6px; cursor: pointer; }
+.ncc-snap input { width: 17px; height: 17px; margin: 0; accent-color: #e8b64c; }
+.ncc-link { min-height: 38px; margin-left: auto !important; padding: 0; border: 0; background: transparent; font-weight: 600 !important; }
+.ncc-link:hover { text-decoration: underline; }
+@container ncc (max-width: 700px) {
+  .ncc-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ncc h2 { font-size: 24px; margin-bottom: 14px; }
+}
+@media (max-width: 767.98px) { .ncc-layer { padding: 76px 16px 150px; } .ncc-link { margin-left: 0 !important; } }
+@media (prefers-reduced-motion: reduce) { .ncc { animation: none; } }

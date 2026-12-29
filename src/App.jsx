@@ -118,8 +118,7 @@ import { getActiveSelectedElementIds } from "./features/canvas/selectedElementId
 import { flashElement, getMarkdownEditor, notifyLinkHost, setLinkHost, setPendingReveal } from "./features/links/linkBridge.js";
 import { withMarkdownText } from "./features/markdown/markdownDocModel.js";
 import DesktopAppHeader from "./components/app/DesktopAppHeader";
-import GridSetupDialog from "./components/app/GridSetupDialog.jsx";
-import "./styles/grid-setup-dialog.css";
+import NewCanvasCards from "./components/app/NewCanvasCards.jsx";
 import { forceRefreshCsrfToken } from "./features/auth/csrfClient.js";
 const SystemDesignStudio = lazy(() => import("./features/system-design/SystemDesignStudio.jsx"));
 const DockerComposeStudio = lazy(() => import("./features/docker-compose/ui/DockerComposeStudio.jsx"));
@@ -2559,15 +2558,17 @@ function App() {
         </aside>
       </div>
 
-      {gridSetupTab && gridSetupInitialRef.current && (
-        <GridSetupDialog
+      {gridSetupTab && gridSetupInitialRef.current && !isZenMode && !designStudioOpen && (
+        <NewCanvasCards
           key={gridSetupTab.id}
+          api={apiRef.current}
           initialStyle={gridSetupInitialRef.current.style}
           initialEnabled={gridSetupInitialRef.current.enabled}
           initialSnap={gridSetupInitialRef.current.snap}
           onPreview={previewGridSetup}
-          onConfirm={confirmGridSetup}
-          onOpenTemplates={() => setDesignStudioOpen(true)}
+          onDone={confirmGridSetup}
+          onTemplate={({ template, name }) => openTemplate({ id: template, name })}
+          onBrowse={() => setDesignStudioOpen(true)}
         />
       )}
 

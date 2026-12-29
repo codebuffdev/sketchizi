@@ -17,14 +17,14 @@ export async function chooseWelcomeOption(page, name, { timeout = 15000 } = {}) 
   await chooser.waitFor({ state: "detached", timeout });
 }
 
-/** "+" opens a menu of tab types; a new Infinity tab then asks for its grid style before drawing starts. */
+/** "+" opens a menu of tab types; a new Infinity tab then asks what is drawn. */
 export async function createInfinityTab(page, { timeout = 15000 } = {}) {
   const tabs = page.locator(".canvas-tab");
   const before = await tabs.count();
   await page.getByRole("button", { name: "Create new tab" }).click();
   await page.getByRole("menuitem", { name: /^Infinity/ }).click();
   await page.waitForFunction((count) => document.querySelectorAll(".canvas-tab").length === count, before + 1, { timeout });
-  const start = page.getByRole("button", { name: "Start Drawing" });
+  const start = page.getByRole("button", { name: /^Blank canvas/ });
   await start.click({ timeout });
   await start.waitFor({ state: "detached", timeout });
   await page.locator(".excalidraw").first().waitFor({ timeout });

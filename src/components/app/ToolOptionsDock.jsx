@@ -186,7 +186,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
       // Escape there must still clear the element selection and restore the
       // full dock; treating every dialog as protected swallowed that action.
       if (target?.closest?.(
-        "input, textarea, select, [contenteditable='true'], [contenteditable=''], .mdt-root, .grid-setup-card, [role='menu'], .canvas-tabs-bar:has(.canvas-tabs-active-menu, .canvas-tabs-closed-menu)",
+        "input, textarea, select, [contenteditable='true'], [contenteditable=''], .mdt-root, .ncc, [role='menu'], .canvas-tabs-bar:has(.canvas-tabs-active-menu, .canvas-tabs-closed-menu)",
       )) return;
       // While a text element is being edited, Escape belongs to the editor: it commits the text and leaves edit mode.
       // Free text nodes are edited in a contenteditable rich editor (not a textarea), so the guard above is not
