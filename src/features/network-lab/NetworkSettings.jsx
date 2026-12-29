@@ -59,7 +59,7 @@ function HostSettings({ lab, device, commit, onLease }) {
   </>);
 }
 
-function Pools({ lab, device, commit }) {
+function Pools({ lab, device, commit, open }) {
   const { dhcp } = device.config;
   const save = (change) => commit(patchConfig(lab, device.id, { dhcp: { ...dhcp, ...change } }));
   const patch = (index, change) => save({ pools: dhcp.pools.map((pool, at) => (at === index ? { ...pool, ...change } : pool)) });
@@ -73,7 +73,7 @@ function Pools({ lab, device, commit }) {
     save({ pools: [...dhcp.pools, { name: `POOL${number}`, net, prefix: suggestion?.prefix ?? 24, gateway, dns: "8.8.8.8", days: 1 }] });
   };
   return (
-    <Fold title="Hand out addresses (DHCP)" note={dhcp.pools.length ? `${dhcp.pools.length} ${dhcp.pools.length === 1 ? "pool" : "pools"}` : "off"}>
+    <Fold title="Hand out addresses (DHCP)" open={open} note={dhcp.pools.length ? `${dhcp.pools.length} ${dhcp.pools.length === 1 ? "pool" : "pools"}` : "off"}>
       {!dhcp.pools.length && <p className="nl-hint">Machines set to “Automatic” ask for an address. A pool answers them.</p>}
       {dhcp.pools.map((pool, index) => (
         <div className="nl-box" key={pool.name}>
@@ -97,8 +97,22 @@ function Pools({ lab, device, commit }) {
   );
 }
 
+/** What a router can do besides its ports: `[key, name, in a few words, whether it does]`. */
+const EXTRAS = [
+  ["routes", "Routes to other networks", "Typed in by hand", ({ routes }) => routes.length > 0],
+  ["ospf", "Find routes by itself (OSPF)", "Routers tell each other what they know", ({ ospf }) => Boolean(ospf)],
+  ["nat", "Share one Internet address (NAT)", "Private machines reach the Internet", ({ nat }) => Boolean(nat && (nat.rules?.length || nat.statics?.length))],
+  ["dhcp", "Hand out addresses (DHCP)", "Machines set to Automatic get one", ({ dhcp }) => dhcp.pools.length > 0],
+  ["rules", "Who may go where", "Rules that let packets through or block them", ({ acls = [], nat }) => acls.some((list) => !nat?.rules?.some((rule) => rule.acl === list.name))],
+  ["names", "Names (DNS)", "Answers when machines ask for a name", ({ dnsServer, hosts, nameServer }) => Boolean(dnsServer || hosts?.length || nameServer)],
+];
+
 function RouterSettings({ lab, device, commit, focus }) {
   const { config } = device;
+  const [added, setAdded] = useState(""); // the one opened last with "Add to this router"
+  // What is in use, now or since the settings were opened: switching something off does not take it away under the pointer.
+  const [kept, setShown] = useState(() => EXTRAS.filter(([, , , used]) => used(config)).map(([key]) => key));
+  const shown = EXTRAS.filter(([key, , , used]) => kept.includes(key) || used(config)).map(([key]) => key), more = EXTRAS.filter(([key]) => !shown.includes(key));
   const [adding, setAdding] = useState({ net: "", via: "" });
   const [error, setError] = useState("");
   const [relays, setRelays] = useState([]);
@@ -136,7 +150,7 @@ function RouterSettings({ lab, device, commit, focus }) {
       {portsOf(device).filter(inUse).map(portBox)}
       {free.length > 0 && <details className="nl-free"><summary>{free.length} free {free.length === 1 ? "port" : "ports"}</summary>{free.map(portBox)}</details>}
     </Section>
-    <Fold title="Routes to other networks" note={config.routes.length ? `${config.routes.length} typed in` : "none typed in"}>
+    {shown.includes("routes") && <Fold title="Routes to other networks" open={added === "routes"} note={config.routes.length ? `${config.routes.length} typed in` : "none typed in"}>
       {!config.routes.length && <p className="nl-hint">The router knows the networks on its own ports. Tell it here where the others are.</p>}
       {config.routes.map((route, index) => (
         <div className="nl-route" key={`${route.net}/${route.prefix} ${route.via}`}><span className="nl-mono">{route.prefix === 0 ? "everything else" : `${route.net}/${route.prefix}`} → {route.via}</span><button type="button" className="nl-icon-btn" aria-label={`Remove the route to ${route.net}`} title="Remove" onClick={() => commit(patchConfig(lab, device.id, { routes: config.routes.filter((_, at) => at !== index) }))}><NetIcon name="trash" size={14} /></button></div>
@@ -154,12 +168,16 @@ function RouterSettings({ lab, device, commit, focus }) {
         <button type="submit" className="nl-btn" disabled={!adding.net.trim() || !adding.via.trim()}>Add</button>
       </form>
       {error && <p className="nl-error" role="alert">{error}</p>}
-    </Fold>
-    <OspfSection lab={lab} device={device} commit={commit} />
-    <NatSection lab={lab} device={device} commit={commit} />
-    <Pools lab={lab} device={device} commit={commit} />
-    <RulesSection key={focus} lab={lab} device={device} commit={commit} open={focus === "rules"} />
-    <NamesSection lab={lab} device={device} commit={commit} />
+    </Fold>}
+    {shown.includes("ospf") && <OspfSection lab={lab} device={device} commit={commit} open={added === "ospf"} />}
+    {shown.includes("nat") && <NatSection lab={lab} device={device} commit={commit} open={added === "nat"} />}
+    {shown.includes("dhcp") && <Pools lab={lab} device={device} commit={commit} open={added === "dhcp"} />}
+    {(shown.includes("rules") || focus === "rules") && <RulesSection key={focus} lab={lab} device={device} commit={commit} open={focus === "rules" || added === "rules"} />}
+    {shown.includes("names") && <NamesSection lab={lab} device={device} commit={commit} open={added === "names"} />}
+    {more.length > 0 && <details className="nl-more" key={shown.length}>
+      <summary><NetIcon name="plus" size={14} />Add to this router</summary>
+      {more.map(([key, name, about]) => <button key={key} type="button" onClick={() => { setShown([...shown, key]); setAdded(key); }}><strong>{name}</strong><small>{about}</small></button>)}
+    </details>}
   </>);
 }
 
@@ -212,16 +230,17 @@ function InternetSettings({ lab, device, commit }) {
   </>);
 }
 
-export default function NetworkSettings({ lab, device, commit, onLease, focus }) {
+export default function NetworkSettings({ lab, device, commit, onLease, onText, focus }) {
   const role = roleOf(device);
   const Form = { host: HostSettings, router: RouterSettings, switch: SwitchSettings, internet: InternetSettings }[role];
   return (<>
     <Section title="Name"><Field value={device.name} mono={false} placeholder="Name" onSave={(name) => { if (!name) return "It needs a name."; if (role !== "host" && role !== "internet" && !/^[a-z][a-z0-9-]{0,62}$/i.test(name)) return "Start with a letter; only letters, digits and hyphens."; if (lab.devices.some((other) => other.id !== device.id && other.name.toLowerCase() === name.toLowerCase())) return `Another machine is already called ${name}.`; commit(patchDevice(lab, device.id, { name: name.slice(0, 63) })); return ""; }} /></Section>
     <Form lab={lab} device={device} commit={commit} onLease={onLease} focus={focus} />
+    {onText && <button type="button" className="nl-link nl-as-text" onClick={onText}>Show or paste it as commands</button>}
   </>);
 }
 
-export function CableSettings({ lab, link, problems, commit, onFix, onRemove }) {
+export function CableSettings({ lab, link, problems, commit, onFix }) {
   const [error, setError] = useState("");
   return (<>
     <Section title="Ends">
@@ -233,7 +252,6 @@ export function CableSettings({ lab, link, problems, commit, onFix, onRemove }) 
       <p className="nl-hint">A {link.media === "fibre" ? "fibre" : "copper"} cable.</p>
     </Section>
     <Section title="State">{problems.length ? <ProblemList problems={problems} onFix={onFix} /> : <p className="nl-good">Both ends work.</p>}</Section>
-    <button type="button" className="nl-btn is-danger" onClick={onRemove}><NetIcon name="trash" size={14} /> Remove the cable</button>
   </>);
 }
 

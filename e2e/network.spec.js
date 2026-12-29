@@ -57,10 +57,12 @@ test("a test that fails says why, repairs it, and can be sent again", async ({ p
 test("a selected machine gets a small bar; its settings open only when asked for", async ({ page }) => {
   const tab = await openNetwork(page);
   await tab.getByRole("button", { name: /^Home/ }).click();
-  await expect(tab.locator(".nl-cable text")).toHaveCount(0);
+  const words = tab.locator(".nl-cable text");
+  await expect(words.filter({ hasText: "203.0.113" }).first()).toBeVisible(); // addresses stand on the cables, names of ports do not
+  await expect(words.filter({ hasText: "Gi0/" })).toHaveCount(0);
   await machine(tab, "Home-Router").click();
   await expect(chosen(tab)).toContainText("Home-Router");
-  await expect(tab.locator(".nl-cable text").first()).toBeVisible();
+  await expect(words.filter({ hasText: "Gi0/" }).first()).toBeVisible();
   await expect(tab.getByRole("complementary")).toHaveCount(0);
   const settings = chosen(tab).getByRole("button", { name: "Settings" }), before = await settings.boundingBox();
   await settings.click();
@@ -119,4 +121,50 @@ test("on a phone everything stays inside the screen", async ({ page }) => {
     expect(box.x, selector).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width, selector).toBeLessThanOrEqual(390);
   }
+});
+
+test("a panel moves the network aside instead of covering it, and closing it brings the view back", async ({ page }) => {
+  const tab = await openNetwork(page), world = () => tab.locator(".nl-world").evaluate((element) => element.style.transform);
+  await tab.getByRole("button", { name: /^Office and branch/ }).click();
+  const before = await world();
+  await tab.getByRole("button", { name: "Router R1" }).click();
+  await chosen(tab).getByRole("button", { name: "Settings" }).click();
+  const panel = tab.getByRole("complementary", { name: "R1" }), covered = async () => {
+    const { x } = await panel.boundingBox(), cards = await tab.locator(".nl-device").evaluateAll((items) => items.map((item) => item.getBoundingClientRect().right));
+    return cards.filter((right) => right > x).length;
+  };
+  await expect.poll(covered).toBe(0);
+  await expect(panel.getByRole("button", { name: /Duplicate|Delete|Terminal/ })).toHaveCount(0); // they are on the bar
+  await panel.getByRole("button", { name: "Close" }).click();
+  await expect.poll(world).toBe(before);
+});
+
+test("the settings of a router show what is in use; the rest is one click away", async ({ page }) => {
+  const tab = await openNetwork(page);
+  await tab.getByRole("button", { name: /^Office and branch/ }).click();
+  await tab.getByRole("button", { name: "Router R1" }).click();
+  await chosen(tab).getByRole("button", { name: "Settings" }).click();
+  const panel = tab.getByRole("complementary", { name: "R1" }), part = (name) => panel.locator(".nl-fold > summary", { hasText: name });
+  await expect(part("Share one Internet address (NAT)")).toBeVisible();
+  await expect(part("Names (DNS)")).toHaveCount(0);
+  await panel.getByText("Add to this router").click();
+  await panel.getByRole("button", { name: /^Names \(DNS\)/ }).click();
+  await expect(panel.locator(".nl-fold[open] > summary", { hasText: "Names (DNS)" })).toBeVisible();
+  await panel.getByRole("button", { name: "Show or paste it as commands" }).click();
+  await expect(panel.getByText("hostname R1").first()).toBeVisible();
+  await panel.getByRole("button", { name: "Settings" }).click();
+  await expect(part("Share one Internet address (NAT)")).toBeVisible();
+});
+
+test("the addresses on the cables can be switched off, also for the next visit", async ({ page }) => {
+  const tab = await openNetwork(page), words = page.locator(".nl-root .nl-cable text");
+  await tab.getByRole("button", { name: /^Home/ }).click();
+  await expect(words.first()).toBeVisible();
+  await tab.getByRole("button", { name: "Tools" }).click();
+  await tab.getByRole("menuitemcheckbox", { name: /Addresses on cables/ }).click();
+  await expect(words).toHaveCount(0);
+  await page.waitForTimeout(1500); // the tab saves a moment later
+  await page.reload();
+  await expect(page.locator(".nl-root .nl-device").first()).toBeVisible();
+  await expect(words).toHaveCount(0);
 });

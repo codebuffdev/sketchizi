@@ -27,7 +27,7 @@ export default function NetworkBar({ empty, testing, onTest, onExample, tools })
       )}
       {menu === "tools" && (
         <div className="nl-menu is-tools" role="menu" aria-label="Tools">
-          {tools.map((tool, index) => (tool ? <button key={tool.name} type="button" role="menuitem" disabled={tool.disabled} title={tool.title} onClick={() => run(tool.run)}><NetIcon name={tool.icon} size={17} /><span>{tool.name}</span>{tool.count > 0 && <b className={tool.serious ? "is-bad" : ""}>{tool.count}</b>}</button> : <hr key={`line-${index}`} />))}
+          {tools.map((tool, index) => (tool ? <button key={tool.name} type="button" role={tool.on === undefined ? "menuitem" : "menuitemcheckbox"} aria-checked={tool.on} disabled={tool.disabled} title={tool.title} onClick={() => run(tool.run)}><NetIcon name={tool.icon} size={17} /><span>{tool.name}</span>{tool.on !== undefined && <b>{tool.on ? "on" : "off"}</b>}{tool.count > 0 && <b className={tool.serious ? "is-bad" : ""}>{tool.count}</b>}</button> : <hr key={`line-${index}`} />))}
         </div>
       )}
     </div>

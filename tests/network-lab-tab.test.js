@@ -6,7 +6,7 @@ import { adviceFor, shortProblem } from "../src/features/network-lab/networkAdvi
 import { autoSetup } from "../src/features/network-lab/networkAutoSetup.js";
 import { EXAMPLES } from "../src/features/network-lab/networkExamples.js";
 import { applyFix } from "../src/features/network-lab/networkFixes.js";
-import { W } from "../src/features/network-lab/networkGeometry.js";
+import { H, W, cableLabels, cableLines } from "../src/features/network-lab/networkGeometry.js";
 import { exampleLab } from "../src/features/network-lab/networkExample.js";
 import { patchConfig, patchPort, readLab } from "../src/features/network-lab/networkModel.js";
 import { findProblems, mainAddress, ping } from "../src/features/network-lab/networkSim.js";
@@ -132,4 +132,15 @@ test("a machine plugged into a VLAN that does not exist is moved to the one wher
   assert.deepEqual(findProblems(applyFix(wrong, first.fix)), []);
   const asking = ["a", "b"].map((device) => ({ level: "warn", text: `${device} did not get an address.`, device, fix: { type: "lease", device, label: "Ask again" } }));
   assert.equal(adviceFor(asking).length, 2);
+});
+
+test("no address on a cable covers a machine or another address, in any example", () => {
+  for (const { id, make } of EXAMPLES) for (const ports of [() => false, () => true]) {
+    const lab = make(), labels = cableLabels(lab, cableLines(lab), { ports, addresses: true });
+    const boxes = [...lab.devices.map((device) => ({ left: device.x, right: device.x + W, top: device.y, bottom: device.y + H })), ...labels.map(({ x, y, width, height }) => ({ left: x - width / 2, right: x + width / 2, top: y - height / 2, bottom: y + height / 2 }))];
+    boxes.forEach((a, index) => boxes.slice(index + 1).forEach((b) => assert.ok(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top, `${id}: ${JSON.stringify([a, b])}`)));
+  }
+  const lab = EXAMPLES.find((item) => item.id === "office").make(), said = cableLabels(lab, cableLines(lab), { addresses: true }).flatMap((item) => item.rows);
+  for (const text of ["10.0.0.1/30", "10.0.0.2/30", "VLAN 10: 192.168.10.1"]) assert.ok(said.includes(text), text);
+  assert.deepEqual(cableLabels(lab, cableLines(lab)), []);
 });

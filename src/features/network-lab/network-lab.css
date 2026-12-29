@@ -3,7 +3,7 @@
   /* The page of the drawing tabs, and the surfaces, lines and inks of the drawing tools (drawing-dock.css). */
   --nl-bg: #f8fafc; --nl-grid: #e8ecf0; --nl-card: var(--dd-surface); --nl-soft: var(--dd-hover); --nl-border: var(--dd-line); --nl-strong: #b9c2cc; --nl-text: var(--dd-ink); --nl-text-2: var(--dd-muted);
   --nl-accent: var(--dd-accent); --nl-on-accent: var(--dd-on-accent); --nl-tint: var(--dd-tint); --nl-shadow: var(--dd-shadow);
-  --nl-good: #059669; --nl-bad: #dc2626; --nl-warn: #b45309; --nl-wait: #94a3b8; --nl-line: #8a95a3;
+  --nl-good: #059669; --nl-bad: #dc2626; --nl-warn: #b45309; --nl-wait: #94a3b8; --nl-line: #8a95a3; --nl-prompt: #047857;
   --nl-pc: #0284c7; --nl-server: #c26a05; --nl-switch: #059669; --nl-router: #e11d48; --nl-internet: #7c5cd6; /* one color for each kind of machine */
   --nl-mono: "JetBrains Mono", Consolas, ui-monospace, monospace;
   --nl-row: calc(var(--header-top, 14px) + var(--top-row-height, 44px) + 8px);
@@ -14,7 +14,7 @@
 @media (display-mode: window-controls-overlay), (display-mode: standalone) and (min-width: 768px), (display-mode: fullscreen) and (min-width: 768px) { .nl-root { --nl-row: 10px; } }
 .nl-root.is-dark {
   --nl-bg: #121212; --nl-grid: #1f2022; --nl-strong: #4d5764;
-  --nl-good: #5fc39a; --nl-bad: #f08983; --nl-warn: #e0ab55; --nl-wait: #64707e; --nl-line: #6d7887;
+  --nl-good: #5fc39a; --nl-bad: #f08983; --nl-warn: #e0ab55; --nl-wait: #64707e; --nl-line: #6d7887; --nl-prompt: var(--nl-good);
   --nl-pc: #6fb3e0; --nl-server: #e0ab55; --nl-switch: #5fc39a; --nl-router: #e08a9c; --nl-internet: #a99bea;
 }
 .nl-root *, .nl-root *::before, .nl-root *::after { box-sizing: border-box; }
@@ -32,7 +32,7 @@
 .nl-world-area:active { cursor: grabbing; }
 .nl-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .nl-cables, .nl-packets { position: absolute; left: 0; top: 0; overflow: visible; }
-.nl-packets { pointer-events: none; z-index: 5; }
+.nl-packets { pointer-events: none; }
 .nl-marquee { position: absolute; z-index: 6; border: 1.5px solid var(--nl-accent); background: var(--nl-tint); pointer-events: none; }
 .nl-cable { --c: var(--nl-line); }
 .nl-cable.is-bad { --c: var(--nl-bad); }
@@ -240,7 +240,6 @@
 .nl-btn:hover:not(:disabled) { border-color: var(--nl-strong); background: var(--nl-soft); }
 .nl-root .nl-btn.is-main { border-color: transparent; background: var(--nl-accent); color: var(--nl-on-accent); font-weight: 600; }
 .nl-root .nl-btn.is-main:hover:not(:disabled) { filter: brightness(1.06); }
-.nl-root .nl-btn.is-danger { color: var(--nl-bad); }
 .nl-icon-btn { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--nl-text-2) !important; }
 .nl-icon-btn:hover { background: var(--nl-soft); color: var(--nl-text) !important; }
 .nl-link { padding: 2px 0; border: 0; background: none; color: var(--nl-accent) !important; font-weight: 500 !important; font-size: 12.5px !important; text-align: left; }
@@ -276,7 +275,6 @@
 .nl-panel > header { display: flex; align-items: center; gap: 2px; padding: 0 8px 0 14px; }
 .nl-panel h2 { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; font-size: 14px; font-weight: 650; overflow: hidden; white-space: nowrap; }
 .nl-panel h2 .nl-icon { color: var(--k, var(--nl-text-2)); }
-.nl-panel > .nl-segments { margin: 0 14px; }
 .nl-panel-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 2px 14px 14px; overflow-y: auto; scrollbar-width: thin; }
 .nl-panel.is-terminal .nl-panel-body { padding: 0; overflow: hidden; }
 .nl-section { display: flex; flex-direction: column; gap: 8px; }
@@ -292,6 +290,15 @@
 .nl-fold > summary::after { content: ""; flex: none; width: 6px; height: 6px; margin: 0 4px 3px 0; border: solid var(--nl-text-2); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
 .nl-fold[open] > summary::after { margin-bottom: -3px; transform: rotate(225deg); }
 .nl-fold > div { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding-top: 8px; }
+.nl-more { padding-top: 12px; border-top: 1px solid var(--nl-border); }
+.nl-more > summary { display: flex; align-items: center; gap: 7px; min-height: 30px; font-weight: 600; list-style: none; cursor: pointer; }
+.nl-more > summary::-webkit-details-marker { display: none; }
+.nl-more > summary .nl-icon { color: var(--nl-text-2); }
+.nl-root .nl-more > button { display: grid; width: calc(100% + 16px); margin: 0 -8px; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; text-align: left; }
+.nl-root .nl-more > button:hover { background: var(--nl-soft); }
+.nl-more strong { font-size: 13px; font-weight: 500; }
+.nl-more small { color: var(--nl-text-2); font-size: 12px; }
+.nl-as-text, .nl-back { align-self: flex-start; }
 .nl-fold > div > .nl-btn { align-self: flex-start; }
 .nl-rules { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .nl-rules li { display: flex; align-items: center; gap: 8px; min-height: 28px; padding-left: 9px; border-left: 3px solid var(--nl-good); font-size: 12px; }
@@ -346,15 +353,15 @@
 .nl-problem-text:hover { text-decoration: underline; }
 
 /* ---- terminal: dark in both themes, like the real thing ---- */
-.nl-terminal { flex: 1; min-height: 0; background: #0b1220; color: #dbe4ee; cursor: text; }
-.nl-terminal-lines { scrollbar-width: thin; height: 100%; padding: 10px 14px 14px; overflow-y: auto; font: 12.5px/1.6 "Fira Code Variable", "Fira Code", ui-monospace, Consolas, monospace; font-variant-ligatures: none; scrollbar-width: thin; scrollbar-color: #334155 transparent; }
+.nl-terminal { flex: 1; min-height: 0; border-top: 1px solid var(--nl-border); background: var(--nl-bg); cursor: text; }
+.nl-terminal-lines { scrollbar-width: thin; height: 100%; padding: 10px 14px 14px; overflow-y: auto; font: 12.5px/1.6 "Fira Code Variable", "Fira Code", ui-monospace, Consolas, monospace; font-variant-ligatures: none; }
 .nl-terminal pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
-.nl-terminal b { font-weight: 500; color: #6ee7b7; }
-.nl-terminal .is-error { color: #fca5a5; }
-.nl-terminal .is-hint { color: #93c5fd; }
+.nl-terminal b { font-weight: 500; color: var(--nl-prompt); }
+.nl-terminal .is-error { color: var(--nl-bad); }
+.nl-terminal .is-hint { color: var(--nl-accent); }
 .nl-terminal-input { display: flex; align-items: center; }
 .nl-terminal-input b { flex: none; white-space: pre; }
-.app .nl-root.nl-root.nl-root .nl-terminal-input input.nl-line { flex: 1; width: 0; height: 24px; padding: 0; border: 0 !important; border-radius: 0; outline: none !important; background: transparent; color: inherit; font: inherit; font-variant-ligatures: none; box-shadow: none !important; caret-color: #6ee7b7; }
+.app .nl-root.nl-root.nl-root .nl-terminal-input input.nl-line { flex: 1; width: 0; height: 24px; padding: 0; border: 0 !important; border-radius: 0; outline: none !important; background: transparent; color: inherit; font: inherit; font-variant-ligatures: none; box-shadow: none !important; caret-color: var(--nl-prompt); }
 
 /* ---- config and planner ---- */
 .nl-config, .nl-planner, .nl-planner > div:not(.nl-segments) { display: flex; flex-direction: column; gap: 10px; }

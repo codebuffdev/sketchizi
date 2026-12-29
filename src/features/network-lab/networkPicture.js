@@ -1,6 +1,6 @@
 // The network as a file: a picture, or the configurations as text.
 import { configText, shortAddress } from "./networkConfigText.js";
-import { H, W, cableLines } from "./networkGeometry.js";
+import { H, W, cableLabels, cableLines } from "./networkGeometry.js";
 import { isCiscoLike, kindOf } from "./networkModel.js";
 import { findProblems } from "./networkSim.js";
 
@@ -11,7 +11,7 @@ const DARK = { page: "#121212", card: "#1d2127", border: "#343b45", text: "#e8eb
 const SANS = "Inter, 'Segoe UI', Roboto, Arial, sans-serif";
 
 /** `{ svg, width, height }`. `iconOf(kind)` gives the drawing of a machine, as SVG for a 24 by 24 box. */
-export function pictureSvg(lab, { dark = false, iconOf = () => "" } = {}) {
+export function pictureSvg(lab, { dark = false, addresses = true, iconOf = () => "" } = {}) {
   const look = dark ? DARK : LIGHT, margin = 40, xs = lab.devices.map((device) => device.x), ys = lab.devices.map((device) => device.y);
   const left = Math.min(...xs) - margin, top = Math.min(...ys) - margin, width = Math.ceil(Math.max(...xs) + W + margin - left), height = Math.ceil(Math.max(...ys) + H + margin - top);
   const levels = new Map(), rank = { setup: 1, warn: 2, bad: 3 };
@@ -19,9 +19,10 @@ export function pictureSvg(lab, { dark = false, iconOf = () => "" } = {}) {
   const lines = cableLines(lab), round = (value) => Math.round(value * 10) / 10;
   const cables = lab.links.map((link) => {
     const line = lines.get(link.id), level = levels.get(link.id) || "good", style = link.media === "fibre" ? 'stroke-width="3.4" stroke-dasharray="1 6"' : `stroke-width="2"${level === "setup" ? ' stroke-dasharray="7 6"' : ""}`;
-    const name = (spot, port) => `<rect x="${round(spot.x - port.length * 3.1 - 5)}" y="${round(spot.y - 8)}" width="${round(port.length * 6.2 + 10)}" height="16" rx="5" fill="${look.page}"/><text x="${round(spot.x)}" y="${round(spot.y + 3.5)}" text-anchor="middle" font-family="${SANS}" font-size="11" fill="${look.soft}">${escape(port)}</text>`;
-    return `<line x1="${round(line.from.x)}" y1="${round(line.from.y)}" x2="${round(line.to.x)}" y2="${round(line.to.y)}" stroke="${look[level]}" stroke-linecap="round" ${style}/>${line.short ? "" : name(line.a, link.a.port) + name(line.b, link.b.port)}`;
+    return `<line x1="${round(line.from.x)}" y1="${round(line.from.y)}" x2="${round(line.to.x)}" y2="${round(line.to.y)}" stroke="${look[level]}" stroke-linecap="round" ${style}/>`;
   });
+  const labels = cableLabels(lab, lines, { ports: () => true, addresses }).map(({ x, y, width: wide, height: high, rows }) => `<rect x="${round(x - wide / 2)}" y="${round(y - high / 2)}" width="${round(wide)}" height="${round(high)}" rx="5" fill="${look.page}"/>`
+    + rows.map((row, index) => `<text x="${round(x)}" y="${round(y - high / 2 + 13 + index * 14)}" text-anchor="middle" font-family="${SANS}" font-size="11" fill="${look.soft}">${escape(row)}</text>`).join(""));
   const cards = lab.devices.map((device) => {
     const address = shortAddress(device).replace(/\/24$/, ""), color = look[device.kind] || look.soft, { x, y } = device;
     return `<rect x="${x}" y="${y}" width="${W}" height="${H}" rx="13" fill="${look.card}" stroke="${look.border}"/>`
@@ -30,7 +31,7 @@ export function pictureSvg(lab, { dark = false, iconOf = () => "" } = {}) {
       + `<text x="${x + 53}" y="${y + 27}" font-family="${SANS}" font-size="13.5" font-weight="600" fill="${look.text}">${escape(cut(device.name, 12))}</text>`
       + `<text x="${x + 53}" y="${y + 43}" font-family="${SANS}" font-size="11.5" fill="${look.soft}">${escape(cut(address, 17))}</text>`;
   });
-  return { width, height, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${left} ${top} ${width} ${height}"><rect x="${left}" y="${top}" width="${width}" height="${height}" fill="${look.page}"/>${cables.join("")}${cards.join("")}</svg>` };
+  return { width, height, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${left} ${top} ${width} ${height}"><rect x="${left}" y="${top}" width="${width}" height="${height}" fill="${look.page}"/>${cables.join("")}${labels.join("")}${cards.join("")}</svg>` };
 }
 
 /** The configuration of every machine, one after the other. */

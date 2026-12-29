@@ -84,7 +84,7 @@ function RuleList({ lab, device, list, ports, commit, onSave }) {
 }
 
 /* ------------------------------------------------------------------ NAT */
-export function NatSection({ lab, device, commit }) {
+export function NatSection({ lab, device, commit, open }) {
   const nat = natOf(device), ports = routerPorts(device.config).filter(([, port]) => port.ip), [toInternet] = portsToInternet(lab, device);
   const outside = routerPorts(device.config).find(([name]) => sideOf(device, name) === "outside")?.[0] || "", on = nat.rules.length > 0 || nat.statics.length > 0;
   const [draft, setDraft] = useState({ port: "80", to: "" });
@@ -99,7 +99,7 @@ export function NatSection({ lab, device, commit }) {
   const saveStatics = (statics) => commit(patchConfig(lab, device.id, { nat: { ...nat, statics } }));
   const shared = nat.rules[0];
   return (
-    <Fold title="Share one Internet address (NAT)" note={on ? "on" : "off"}>
+    <Fold title="Share one Internet address (NAT)" open={open} note={on ? "on" : "off"}>
       {!on ? <>
         <p className="nl-hint">Private addresses do not exist on the Internet. The router swaps them for its own public one.</p>
         {ports.length ? <button type="button" className="nl-btn" onClick={() => turnOn(toInternet || ports.at(-1)[0])}>Turn on at {toInternet || ports.at(-1)[0]}</button> : <p className="nl-hint">First give a port an address.</p>}
@@ -129,14 +129,14 @@ export function NatSection({ lab, device, commit }) {
 }
 
 /* ------------------------------------------------------------------ OSPF */
-export function OspfSection({ lab, device, commit }) {
+export function OspfSection({ lab, device, commit, open }) {
   const { ospf } = device.config, ports = interfacesOf(device).filter((item) => item.ip), others = ospf ? ospfNeighbours(lab, device) : [];
   const set = (change) => commit(patchConfig(lab, device.id, { ospf: { ...ospf, ...change } }));
   const out = portsToInternet(lab, device);
   /** One line for each port, so that each can be switched by itself. */
   const setPort = (name, area) => set({ networks: ports.flatMap((item) => { const now = item.name === name ? area : areaOf(device, item); return now === null ? [] : [{ net: formatIp(networkOf(item.ip, item.prefix)), wild: wildcardOf(item.prefix), area: now }]; }) });
   return (
-    <Fold title="Find routes by itself (OSPF)" note={ospf ? `${others.length} ${others.length === 1 ? "neighbour" : "neighbours"}` : "off"}>
+    <Fold title="Find routes by itself (OSPF)" open={open} note={ospf ? `${others.length} ${others.length === 1 ? "neighbour" : "neighbours"}` : "off"}>
       <div className="nl-end"><span>{ospf ? "Exchanges routes with other routers" : "Routers tell each other what they know"}</span><Toggle on={Boolean(ospf)} label="OSPF" onChange={(on) => commit(patchConfig(lab, device.id, { ospf: on ? ospfFor(lab, device, (item) => out.includes(item.name)) : null }))} /></div>
       {ospf && <>
         <p className="nl-hint">{others.length ? `Talks to ${[...new Set(others.map((item) => item.name))].join(", ")}.` : "No other router answers yet. Turn OSPF on there too."}</p>
@@ -148,14 +148,14 @@ export function OspfSection({ lab, device, commit }) {
 }
 
 /* ------------------------------------------------------------------ names */
-export function NamesSection({ lab, device, commit }) {
+export function NamesSection({ lab, device, commit, open }) {
   const server = device.kind === "server", key = server ? "names" : "hosts", names = device.config[key] || [], on = server ? device.config.services.includes("dns") : Boolean(device.config.dnsServer);
   const [draft, setDraft] = useState({ name: "", ip: "" });
   const [error, setError] = useState("");
   const save = (next) => commit(patchConfig(lab, device.id, { [key]: next }));
   const list = `nl-names-${device.id}`;
   return (
-    <Fold title="Names (DNS)" note={on ? `${names.length} ${names.length === 1 ? "name" : "names"}` : "off"}>
+    <Fold title="Names (DNS)" open={open} note={on ? `${names.length} ${names.length === 1 ? "name" : "names"}` : "off"}>
       <div className="nl-end"><span>Answers when machines ask for a name</span><Toggle on={on} label="Answers questions about names" onChange={(next) => commit(patchConfig(lab, device.id, server ? { services: next ? [...device.config.services, "dns"] : device.config.services.filter((item) => item !== "dns") } : { dnsServer: next }))} /></div>
       {(on || names.length > 0) && <>
         {names.map((entry) => <div className="nl-route" key={entry.name}><span className="nl-mono">{entry.name} → {entry.ip}</span><Remove label={`Remove ${entry.name}`} onClick={() => save(names.filter((item) => item !== entry))} /></div>)}
