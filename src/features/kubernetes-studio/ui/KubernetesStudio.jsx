@@ -13,6 +13,10 @@ import { summarizeGroups, groupFindings, worstByResource } from "../../studio-va
 import KubeLabPanel from "./KubeLabPanel.jsx";
 import ResourceList from "./ResourceList.jsx";
 import "./kubernetes-studio.css";
+import StudioBack from "../../devops/StudioBack.jsx";
+import StudioDiagram from "../../devops/StudioDiagram.jsx";
+import StudioMenu from "../../devops/StudioMenu.jsx";
+import { blockEnd, linesInWords } from "../../devops/studioLines.js";
 import StudioSwitch from "../../devops/StudioSwitch.jsx";
 import { CHARACTER_WIDTH, editorGutter, replaceEditorText, useStudioFontSize } from "../../devops/studioEditor.js";
 import StudioFindings from "../../devops/StudioFindings.jsx";
@@ -36,7 +40,7 @@ const COMPLETION_KINDS = [
 ];
 const COMPLETION_API_VERSIONS = ["v1", "apps/v1", "batch/v1", "networking.k8s.io/v1", "rbac.authorization.k8s.io/v1", "autoscaling/v2", "storage.k8s.io/v1", "policy/v1"];
 
-function highlightYaml(source, highlightedLine) {
+function highlightYaml(source, highlightedLine, lastLine = highlightedLine) {
   return source.split("\n").map((line, index) => {
     const commentIndex = line.indexOf("#");
     const content = commentIndex >= 0 ? line.slice(0, commentIndex) : line;
@@ -60,7 +64,7 @@ function highlightYaml(source, highlightedLine) {
     } else {
       rendered = <>{indentMarkup}{content.slice(indent.length)}{comment ? <span className="yaml-token-comment">{comment}</span> : null}</>;
     }
-    return <span className={`yaml-highlight-line${index === highlightedLine ? " k8s-lab-highlight" : ""}`} key={index}>{rendered}{"\n"}</span>;
+    return <span className={`yaml-highlight-line${highlightedLine != null && index >= highlightedLine && index <= lastLine ? " k8s-lab-highlight" : ""}`} key={index}>{rendered}{"\n"}</span>;
   });
 }
 
@@ -237,8 +241,8 @@ spec:
 
 export default function KubernetesStudio({ onClose, onCreateDiagram, onCompare, onApplyResourceYaml, onSwitch, diagramTabs = [], blankStart = false, incomingFiles = null }) {
   const [comparing, setComparing] = useState(null); // what draws the comparison, once there is one
-  const [previewTab, setPreviewTab] = useState("resources");
-  const manifestPreviewTab = useRef("resources");
+  const [previewTab, setPreviewTab] = useState("diagram");
+  const manifestPreviewTab = useRef("diagram");
   const isKubeLab = previewTab === "kube-lab";
   const [lessonId, setLessonId] = useState(kubeLabLessons[0].id);
   const lesson = kubeLabLessons.find(({ id }) => id === lessonId);
@@ -446,7 +450,9 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onCompare, 
   const worst = useMemo(() => worstByResource(diagnostics), [diagnostics]);
   // Scrolling draws the editor again; a long manifest must not be coloured again each time.
   const highlightLine = isKubeLab ? (labResult?.highlightSelector ? labParsed.selectorLine : null) : shown?.yaml === yamlText ? shown.line : null;
-  const highlighted = useMemo(() => highlightYaml(activeYamlText, highlightLine), [activeYamlText, highlightLine]);
+  const marked = !isKubeLab && shown?.yaml === yamlText ? shown : null;
+  const highlighted = useMemo(() => highlightYaml(activeYamlText, highlightLine, marked?.to), [activeYamlText, highlightLine, marked]);
+  const build = useMemo(() => (parsed.resources.length && !parsed.parseError ? (scenes) => scenes.buildKubernetesScene(parsed.resources) : null), [parsed]);
   const lineCount = activeYamlText.split("\n").length;
   const lineNumbers = useMemo(() => Array.from({ length: lineCount }, (_, index) => <span key={index}>{index + 1}</span>), [lineCount]);
 
@@ -459,7 +465,7 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onCompare, 
     editor.scrollTop = Math.max(0, (resource.line - 2) * manifestFontSize * 1.65);
     editor.scrollLeft = 0;
     editor.scrollIntoView({ block: "nearest" });
-    setShown({ line: resource.line, yaml: yamlText });
+    setShown({ line: resource.line, to: blockEnd(yamlText, resource.line, { documents: true }), name: resource.name, id: resource.id, yaml: yamlText });
   };
 
   const inspectedResource = parsed.resources.find((resource) => resource.id === inspectedResourceId) || null;
@@ -733,17 +739,18 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onCompare, 
       <section className="k8s-studio" role="dialog" aria-modal="true" aria-labelledby="k8s-studio-title">
         <header className="k8s-studio-header k8s-studio-header-compact">
           <h1 id="k8s-studio-title" className="devops-sr-only">K8s Studio</h1>
-          <img className="devops-mark" src="/sketchizi-icon.svg" alt="" />
+          <StudioBack studio="K8s Studio" onClick={requestClose} disabled={creatingLabDiagram} />
           <StudioSwitch active="kubernetes" onSwitch={onSwitch} disabled={creatingLabDiagram} />
+          {!isKubeLab && <span className="devops-summary">{parsed.resources.length} resource{parsed.resources.length === 1 ? "" : "s"}</span>}
           <div className="k8s-studio-header-row">
           <div className="k8s-studio-actions" role="group" aria-label="Import Kubernetes manifests">
-          <button type="button" className="k8s-studio-secondary" disabled={isKubeLab} onClick={() => fileInputRef.current?.click()}>Import YAML</button>
+          {!isKubeLab && <StudioMenu className="k8s-studio-secondary" label="What to import" onPick={(id) => (id === "yaml" ? fileInputRef.current : document.getElementById(id))?.click()} items={[
+            { id: "yaml", name: "YAML files", note: ".yaml" }, { id: "k8s-studio-source-bundle", name: "Bundle", note: ".zip", title: "A ZIP with a Kustomize bundle or a Helm chart" },
+            { id: "k8s-studio-source-folder", name: "Folder", title: "A Kustomize overlay or a Helm chart" },
+          ]}>Import</StudioMenu>}
           <input ref={fileInputRef} type="file" accept=".yaml,.yml,application/yaml,text/yaml" multiple hidden onChange={importFile} />
-          <button type="button" className="k8s-studio-secondary" disabled={isKubeLab} onClick={() => document.getElementById("k8s-studio-source-bundle")?.click()}>Import bundle</button>
           <input id="k8s-studio-source-bundle" type="file" accept=".zip,application/zip,application/x-zip-compressed" hidden onChange={importFile} aria-label="Choose a ZIP containing a Kustomize bundle or Helm chart" />
-          <button type="button" className="k8s-studio-secondary" disabled={isKubeLab} onClick={() => document.getElementById("k8s-studio-source-folder")?.click()}>Import folder</button>
           <input id="k8s-studio-source-folder" type="file" webkitdirectory="" multiple hidden onChange={importFile} aria-label="Choose a Kustomize overlay or Helm chart directory" />
-          {!isKubeLab && importedFileNames.length > 0 && <span className="k8s-studio-import-status" role="status">{importedFileNames.length} file(s) loaded</span>}
           </div>
           <div className="k8s-studio-header-end">
           {isKubeLab ? <button type="button" className="k8s-studio-secondary" onClick={resetLabDraft} disabled={creatingLabDiagram || labDraft === lesson.starter}>Reset draft</button>
@@ -752,7 +759,6 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onCompare, 
             {!isKubeLab && <DiagramActions prefix="k8s-studio" comparing={previewTab === "compare" ? comparing || {} : null} tabs={diagramTabs} blankStart={blankStart} disabled={!parsed.resources.length || Boolean(parsed.parseError)} onCreate={createDiagram} />}
           </div>
           </div>
-          <button type="button" className="k8s-studio-close" onClick={requestClose} disabled={creatingLabDiagram} aria-label="Close K8s Studio">×</button>
         </header>
 
         {!isKubeLab && bundleSources.length > 0 && (
@@ -777,12 +783,8 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onCompare, 
         <div className={`k8s-studio-workspace${isKubeLab ? " k8s-lab-workspace" : ""}`}>
           <section className="k8s-studio-editor">
             <div className="k8s-studio-section-title k8s-studio-manifest-title">
-              <div><h2>Manifest YAML</h2>{isKubeLab && <small className="k8s-lab-draft-label">Practice draft</small>}</div>
-              <div className="k8s-yaml-editor-controls" aria-label="Manifest font size controls">
-                <button type="button" onClick={() => setManifestFontSize((size) => Math.max(10, size - 1))} disabled={manifestFontSize <= 10} aria-label="Decrease manifest font size" title="Decrease font size">A−</button>
-                <output aria-live="polite" title="Manifest font size">{manifestFontSize}px</output>
-                <button type="button" onClick={() => setManifestFontSize((size) => Math.min(20, size + 1))} disabled={manifestFontSize >= 20} aria-label="Increase manifest font size" title="Increase font size">A+</button>
-                              </div>
+              <div><h2>{isKubeLab || !importedFileNames.length ? "manifest.yaml" : importedFileNames.length === 1 ? importedFileNames[0].split("/").pop() : `${importedFileNames.length} files`}</h2>{!isKubeLab && hasUnsavedChanges && yamlText.trim() && <em>Edited</em>}{isKubeLab && <small className="k8s-lab-draft-label">Practice draft</small>}</div>
+              <span className="devops-where" role="status">{marked && linesInWords(marked.name, marked.line, marked.to)}</span>
             </div>
             <div key={isKubeLab ? lesson.id : "manifest"} className={activeYamlText ? "k8s-yaml-editor-shell has-content" : "k8s-yaml-editor-shell"} style={{ "--ds-gutter": `${editorGutter(lineCount, manifestFontSize)}px` }}>
               <div className="k8s-yaml-line-numbers" aria-hidden="true" style={{ fontSize: `${manifestFontSize}px`, lineHeight: 1.65 }}><div style={{ transform: "translateY(-" + yamlScrollTop + "px)" }}>{lineNumbers}</div></div>
@@ -832,21 +834,26 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onCompare, 
                 </div>
               )}
             </div>
-            <div className="k8s-yaml-editor-status"><span>{lineCount} lines</span><span className="devops-key-hint">Ctrl+Space suggestions</span></div>
+            <div className="k8s-yaml-editor-status"><span>{lineCount} lines</span><span className="devops-key-hint">Ctrl+Space suggestions</span>
+              <div className="k8s-yaml-editor-controls" aria-label="Manifest font size controls">
+                <button type="button" onClick={() => setManifestFontSize((size) => Math.max(10, size - 1))} disabled={manifestFontSize <= 10} aria-label="Decrease manifest font size" title="Decrease font size">A−</button>
+                <output aria-live="polite" title="Manifest font size">{manifestFontSize}px</output>
+                <button type="button" onClick={() => setManifestFontSize((size) => Math.min(20, size + 1))} disabled={manifestFontSize >= 20} aria-label="Increase manifest font size" title="Increase font size">A+</button>
+                              </div>
+            </div>
           </section>
           <StudioDivider key={isKubeLab ? "lab" : "studio"} name={isKubeLab ? "practice" : "studio"} />
           <aside className="k8s-studio-preview">
             <StudioTabs label="Resource preview views" active={previewTab} disabled={creatingLabDiagram} onSelect={selectPreviewTab} tabs={[
-              { id: "resources", label: "Resources", count: isKubeLab ? null : parsed.resources.length },
-              { id: "validation", label: "Validation", count: isKubeLab ? null : checks.count, tone: checks.severity },
-              { id: "compare", label: "Compare" },
-              { id: "kube-lab", label: "Kube Lab", domId: "k8s-lab-tab" },
-            ]} />
+              { id: "diagram", label: "Diagram" }, { id: "resources", label: "List" }, { id: "compare", label: "Compare" }, { id: "kube-lab", label: "Kube Lab", domId: "k8s-lab-tab" },
+            ]} checks={!isKubeLab && !parsed.parseError && parsed.resources.length > 0 ? checks : null} />
+            {previewTab === "diagram" && <StudioDiagram build={build} selected={marked?.id} empty="Resources will appear here after valid YAML is provided." nameOf={(id) => { const resource = parsed.resources.find((item) => item.id === id); return resource ? `${resource.kind} ${resource.name}` : ""; }}
+              problemOf={(id) => { const resource = parsed.resources.find((item) => item.id === id); return resource && worst.get(`${resource.kind}/${resource.name}`); }} onSelect={(id) => showResource(parsed.resources.find((resource) => resource.id === id))} />}
             {previewTab === "compare" && <StudioCompare id="kubernetes" text={yamlText} onText={setYamlText} compare={compareKubernetes} accept=".yaml,.yml,application/yaml,text/yaml" join={joinYamlFiles}
               onOpen={({ open }) => showResource(open)} onCreate={createComparison} onReady={setComparing} />}
             {isKubeLab && <KubeLabPanel lesson={lesson} result={labResult} checked={labChecked} diagramMessage={labDiagramMessage} busy={creatingLabDiagram} onLessonChange={selectLesson} onCheck={() => setLabChecked(true)} />}
             {!isKubeLab && parsed.parseError ? <div className="k8s-studio-error" role="alert"><strong>YAML parsing failed</strong><p>{parsed.parseError}</p></div> : null}
-            {!isKubeLab && previewTab !== "compare" && !parsed.parseError && !parsed.resources.length ? <div className="k8s-studio-empty">Resources will appear here after valid YAML is provided.</div> : null}
+            {!isKubeLab && (previewTab === "resources" || previewTab === "validation") && !parsed.parseError && !parsed.resources.length ? <div className="k8s-studio-empty">Resources will appear here after valid YAML is provided.</div> : null}
             {previewTab === "validation" && !parsed.parseError && parsed.resources.length > 0 && <StudioFindings findings={diagnostics} fixFor={kubernetesFix}
               nameOf={(resource) => resource.slice(resource.indexOf("/") + 1)}
               onOpen={(name) => showResource(parsed.resources.find((resource) => resource.kind + "/" + resource.name === name))} />}

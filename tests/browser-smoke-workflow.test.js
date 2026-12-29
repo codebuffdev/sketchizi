@@ -96,6 +96,8 @@ test("browser smoke launches studios from the command palette, not the retired S
   assert.ok(palette.includes('aria-label="Sketchizi command palette"'));
   assert.ok(palette.includes('aria-label="Search commands"'));
 
+  const back = await read("src/features/devops/StudioBack.jsx");
+  assert.ok(back.includes("aria-label={`Close ${studio}`}"));
   for (const [commandLabel, dialogTitle, closeLabel, source] of [
     ["Docker Compose Studio", "Docker Compose Studio", "Close Docker Compose Studio", docker],
     ["Kubernetes Studio", "K8s Studio", "Close K8s Studio", k8s],
@@ -105,7 +107,7 @@ test("browser smoke launches studios from the command palette, not the retired S
     assert.ok(script.includes(`name: "${dialogTitle}"`), `script dialog: ${dialogTitle}`);
     assert.match(source, new RegExp(`<h1 id="[a-z0-9-]+-title"[^>]*>${dialogTitle}</h1>`), `dialog title: ${dialogTitle}`);
     assert.ok(script.includes(`name: "${closeLabel}"`), `script close: ${closeLabel}`);
-    assert.ok(source.includes(`aria-label="${closeLabel}"`), `close button: ${closeLabel}`);
+    assert.ok(source.includes(`<StudioBack studio="${closeLabel.replace("Close ", "")}"`), `close button: ${closeLabel}`);
   }
 });
 

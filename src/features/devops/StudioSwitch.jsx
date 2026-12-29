@@ -3,7 +3,6 @@ import StudioGlyph from "./StudioGlyph.jsx";
 import StudioMenu from "./StudioMenu.jsx";
 import "@fontsource-variable/fira-code";
 import "@fontsource-variable/inter";
-import "@fontsource-variable/space-grotesk";
 import "./devops-studio.css";
 
 /** The name of the open studio, at the top of it. The other studios are in its list, out of the way until asked for. */

@@ -79,6 +79,7 @@ import MoreTools from "./components/app/MoreTools";
 import { useIconInsertion } from "./features/icon-library/useIconInsertion";
 import { useCommandPalette } from "./features/navigation/useCommandPalette";
 import { createSketchiziCommandRegistry } from "./features/commands/commandRegistry";
+import { loadStudioScenes } from "./features/devops/studioScenes.js";
 import { finishStudioElements, loadDiagramPictures } from "./features/devops/finishDiagram.js";
 const ThinkingBoard = lazy(() => import("./features/thinking/ThinkingBoard.jsx"));
 const NetworkTab = lazy(() => import("./features/network-lab/NetworkTab.jsx"));
@@ -171,17 +172,6 @@ import "./styles/drawing-dock.css"; // drawing tools + options bar (the only she
 import "./styles/responsive-fluid.css"; // must stay the LAST stylesheet import
 
 /** What draws the studios' diagrams, with its product logos: loaded when the first one is made. The text is measured, so its font too. */
-const loadStudioScenes = async () => {
-  const [parts, products, kubernetes, compose, sql, terraform, actions, compared] = await Promise.all([
-    import("./features/devops/diagramParts.js"), import("./features/devops/productIcons.js"), import("./features/kubernetes-studio/kubernetesDiagramScene.js"),
-    import("./features/docker-compose/composeDiagramScene.js"), import("./features/sql-studio/sqlDiagramScene.js"), import("./features/terraform-studio/terraformDiagramScene.js"),
-    import("./features/actions-studio/workflowDiagramScene.js"),
-    import("./features/devops/compare/comparisonScene.js"),
-    document.fonts?.load('16px "Kalam"', "Kalam").catch(() => {}),
-  ]);
-  return { ...parts, ...products, ...kubernetes, ...compose, ...sql, ...terraform, ...actions, ...compared };
-};
-
 const NO_PEOPLE = [];
 
 function App() {

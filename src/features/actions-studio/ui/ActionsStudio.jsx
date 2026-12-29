@@ -9,11 +9,15 @@ import { describeWorkflowLink } from "../workflowWords.js";
 import { colourYaml } from "../yamlColours.js";
 
 const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`;
+/** The job or workflow a card stands for; the card of an environment belongs to its job. */
+const partOf = ({ workflows, jobs }, id) => jobs.find((job) => job.id === id.replace(/:environment$/, "")) || workflows.find((workflow) => workflow.id === id);
 const STUDIO = {
   id: "actions", title: "GitHub Actions", editorName: "Workflow YAML", starter: WORKFLOW_STARTER, colour: colourYaml, opens: /(?::|:\s*[|>][+-]?)$/,
   parse: parseWorkflows, check: checkWorkflows, compare: compareWorkflows, canDraw: (model) => model.jobs.length > 0,
-  summary: ({ workflows, jobs }) => ({ name: workflows.length === 1 ? workflows[0].name : workflows.length ? plural(workflows.length, "workflow") : "GitHub Actions", words: `${plural(jobs.length, "job")} · ${plural(jobs.reduce((sum, job) => sum + job.steps.length, 0), "step")}` }),
-  files: { accept: ".yml,.yaml", label: "Import workflows", title: "Pick all files from .github/workflows at once", join: joinWorkflowFiles, nothing: "There is no workflow with jobs" },
+  summary: ({ jobs }) => ({ words: `${plural(jobs.length, "job")}, ${plural(jobs.reduce((sum, job) => sum + job.steps.length, 0), "step")}` }),
+  files: { accept: ".yml,.yaml", many: true, title: "Pick all files from .github/workflows at once", join: joinWorkflowFiles, nothing: "There is no workflow with jobs" },
+  build: (model) => (scenes) => scenes.buildWorkflowScene(model), lineOf: (model, id) => partOf(model, id)?.onLine ?? partOf(model, id)?.line, nameOf: (model, id) => partOf(model, id)?.name || "",
+  problemKey: ({ workflows, jobs }, id) => { const job = jobs.find((item) => item.id === id); return job ? (workflows.length > 1 ? `${workflows[job.workflow].name} / ${job.key}` : job.key) : id; },
   exportName: "workflow.yml", empty: "Write or paste a workflow",
   tabs: ({ jobs, links }) => [{ id: "jobs", label: "Jobs", count: jobs.length }, { id: "order", label: "Order", count: links.filter((link) => link.kind !== "start").length }],
 };

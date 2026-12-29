@@ -1,5 +1,7 @@
 import { useIncomingFiles } from "../../devops/useIncomingFiles.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import StudioBack from "../../devops/StudioBack.jsx";
+import StudioDiagram from "../../devops/StudioDiagram.jsx";
 import StudioSwitch from "../../devops/StudioSwitch.jsx";
 import StudioTabs from "../../devops/StudioTabs.jsx";
 import StudioDivider from "../../devops/StudioDivider.jsx";
@@ -33,7 +35,8 @@ export default function SqlStudio({ onClose, onCreateDiagram, onCompare, onSwitc
   const [sql, setSql] = useState(() => readStudioDraft("sql") ?? SQL_STARTER);
   const [savedSql, setSavedSql] = useState(SQL_STARTER);
   const [selected, setSelected] = useState("");
-  const [tab, setTab] = useState("tables");
+  const [tab, setTab] = useState("diagram");
+  const [fileName, setFileName] = useState("schema.sql");
   const [message, setMessage] = useState(null); // { text, error }
   const fileInputRef = useRef(null);
   const editorRef = useRef(null);
@@ -47,6 +50,7 @@ export default function SqlStudio({ onClose, onCreateDiagram, onCompare, onSwitc
     return found;
   }, [findings]);
   const { tables, links } = schema;
+  const build = useMemo(() => (schema.tables.length ? (scenes) => scenes.buildSqlScene(schema) : null), [schema]);
   const known = links.filter((link) => link.to);
   const dirty = sql !== savedSql;
   useEffect(() => { if (sql !== SQL_STARTER || readStudioDraft("sql") !== null) writeStudioDraft("sql", sql); }, [sql]);
@@ -56,8 +60,8 @@ export default function SqlStudio({ onClose, onCreateDiagram, onCompare, onSwitc
   closeRef.current = close;
   useEffect(() => closeOnEscape(() => closeRef.current()), []);
 
-  const showLine = (line) => editorRef.current?.showLine(line);
-  const showTable = (id) => { setSelected(id); showLine(tables.find((table) => table.id === id)?.line); };
+  const showLine = (line, name) => editorRef.current?.showLine(line, name);
+  const showTable = (id) => { setSelected(id); showLine(tables.find((table) => table.id === id)?.line, id); };
 
   const importSql = async (event) => {
     const file = event.target.files?.[0];
@@ -71,6 +75,7 @@ export default function SqlStudio({ onClose, onCreateDiagram, onCompare, onSwitc
       setSql(text);
       setSavedSql(text);
       setSelected("");
+      setFileName(file.name);
       setMessage({ text: `Imported ${file.name}: ${plural(found, "table")}.` });
     } catch (cause) { setMessage({ text: `${file.name} was not imported: ${cause?.message || "it could not be read."}`, error: true }); }
   };
@@ -102,34 +107,27 @@ export default function SqlStudio({ onClose, onCreateDiagram, onCompare, onSwitc
     <section className="docker-studio docker-studio-yaml-first sql-studio" role="dialog" aria-modal="true" aria-labelledby="sql-studio-title">
       <header className="docker-studio-header docker-studio-header-compact">
         <h1 id="sql-studio-title" className="devops-sr-only">SQL Studio</h1>
-        <img className="devops-mark" src="/sketchizi-icon.svg" alt="" />
+        <StudioBack studio="SQL Studio" onClick={close} />
         <StudioSwitch active="sql" onSwitch={onSwitch} />
         <div className="docker-studio-toolbar-context" aria-label="Schema summary">
-          <strong>{schema.name || DIALECT_NAMES[schema.dialect] || "Database"}</strong>
-          <span>{plural(tables.length, "table")} · {plural(known.length, "link")}</span>
-          {dirty && <em>Edited</em>}
+          <span>{plural(tables.length, "table")}, {plural(known.length, "link")}</span>
         </div>
         <div className="docker-studio-toolbar-actions" role="group" aria-label="SQL actions">
           <input ref={fileInputRef} type="file" accept=".sql,.ddl,.txt,application/sql,text/plain" hidden onChange={importSql} aria-label="Import a SQL file" />
-          <button type="button" className="docker-studio-secondary" onClick={() => fileInputRef.current?.click()}>Import SQL</button>
+          <button type="button" className="docker-studio-secondary" onClick={() => fileInputRef.current?.click()}>Import file</button>
           <button type="button" className="docker-studio-secondary" onClick={exportSql} disabled={!sql.trim()}>Export SQL</button>
           <DiagramActions prefix="docker-studio" comparing={tab === "compare" ? comparing || {} : null} tabs={diagramTabs} blankStart={blankStart} onCreate={createDiagram} disabled={!tables.length} />
         </div>
-        <button type="button" className="docker-studio-close" onClick={close} aria-label="Close SQL Studio">×</button>
       </header>
       <div className="docker-studio-k8s-workspace">
-        <StudioEditor ref={editorRef} name="SQL" value={sql} onChange={(text) => { setSql(text); setMessage(null); }} colour={colourSql} opens={/\($/} status={schema.dialect && <span>{DIALECT_NAMES[schema.dialect]}</span>} />
+        <StudioEditor ref={editorRef} name="SQL" file={fileName} edited={dirty} value={sql} onChange={(text) => { setSql(text); setMessage(null); }} colour={colourSql} opens={/\($/} status={schema.dialect && <span>{DIALECT_NAMES[schema.dialect]}</span>} />
         <StudioDivider />
         <aside className="docker-studio-resource-pane" aria-label="What the SQL describes">
-          <StudioTabs label="SQL Studio views" active={tab} onSelect={setTab} tabs={[
-            { id: "tables", label: "Tables", count: tables.length },
-            { id: "links", label: "Links", count: known.length },
-            { id: "validation", label: "Validation", count: checks.count, tone: checks.severity },
-            { id: "compare", label: "Compare" },
-          ]} />
+          <StudioTabs label="SQL Studio views" active={tab} onSelect={setTab} tabs={[{ id: "diagram", label: "Diagram" }, { id: "list", label: "List" }, { id: "compare", label: "Compare" }]} checks={sql.trim() ? checks : null} />
+          {tab === "diagram" && <StudioDiagram build={build} selected={selected} onSelect={showTable} nameOf={(id) => id} problemOf={(id) => worst.get(id)} empty="Write or paste a CREATE TABLE statement to see its table here." />}
           {tab === "compare" && <StudioCompare id="sql" text={sql} onText={(text) => { setSql(text); setMessage(null); }} compare={compareSql} accept=".sql,.ddl,.txt,application/sql,text/plain" onOpen={(item) => showTable(item.open)} onCreate={createComparison} onReady={setComparing} />}
-          {!tables.length && (tab === "tables" || tab === "links") && <div className="docker-studio-empty-check">Write or paste a CREATE TABLE statement to see its table here.</div>}
-          {tab === "tables" && tables.length > 0 && <div className="devops-tiles" aria-label="Tables">
+          {!tables.length && tab === "list" && <div className="docker-studio-empty-check">Write or paste a CREATE TABLE statement to see its table here.</div>}
+          {tab === "list" && tables.length > 0 && <div className="devops-tiles" aria-label="Tables">
             {tables.map((table) => {
               const join = isJoinTable(schema, table);
               const about = [plural(table.columns.length, "column"), join ? "joins other tables" : ""].filter(Boolean).join(" · ");
@@ -142,7 +140,8 @@ export default function SqlStudio({ onClose, onCreateDiagram, onCompare, onSwitc
               </article>;
             })}
           </div>}
-          {tab === "links" && tables.length > 0 && <section className="devops-links sql-links" aria-label="Links between tables">
+          {tab === "list" && tables.length > 0 && <section className="devops-links sql-links devops-list-part" aria-label="Links between tables">
+            <h3>Links <span>{links.length}</span></h3>
             {!links.length && <p className="devops-none">No table points to another one (REFERENCES or FOREIGN KEY).</p>}
             <dl>{links.map((link, index) => <div key={index}>
               <dt><button type="button" onClick={() => showLine(link.line)} title="Show in the SQL">{link.from}.{link.columns.join(", ")} <span aria-label="points to">→</span> {link.to || link.target}{link.toColumns.length > 0 && `.${link.toColumns.join(", ")}`}</button></dt>

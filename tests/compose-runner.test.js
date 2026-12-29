@@ -122,7 +122,7 @@ test("Compose runner validates dependency references and cycles before validate 
 
 test("Compose Studio stays focused on design-time import, validation, diagramming, and export", async () => {
   const source = await readFile(new URL("../src/features/docker-compose/ui/DockerComposeStudio.jsx", import.meta.url), "utf8");
-  assert.match(source, /Import YAML/);
+  assert.match(source, /Import file/);
   assert.match(source, /<DiagramActions/);
   assert.match(source, /Export YAML/);
   assert.match(source, /const exportReport/);

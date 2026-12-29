@@ -11,9 +11,10 @@ test("Compose Studio tab navigation and diagram generator coexist", async () => 
     read("src/features/docker-compose/composeDiagramLayout.js"),
     read("src/features/docker-compose/composeDiagramScene.js")
   ]);
-  for (const tab of ["services", "dependencies", "validation", "conversion"]) {
+  for (const tab of ["diagram", "services", "validation", "conversion"]) {
     assert.ok(studio.includes('workspaceTab === "' + tab + '"'), tab + " view must be present");
   }
+  assert.match(studio, /aria-label="Dependency path explorer"/);
   assert.match(studio, /onCreateDiagram/);
   assert.match(studio, /<StudioTabs label="Docker Studio views"/);
   assert.match(styles, /docker-studio-resource-pane/);

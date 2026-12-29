@@ -7,7 +7,6 @@ import { checkTerraform } from "../terraformFindings.js";
 import { joinTerraformFiles } from "../terraformFiles.js";
 import { parseTerraform } from "../terraformProject.js";
 import { TERRAFORM_STARTER } from "../terraformStarter.js";
-import { PROVIDERS } from "../terraformTypes.js";
 import { describeTerraformLink } from "../terraformWords.js";
 
 const CLASSES = { comment: "docker-yaml-comment", text: "docker-yaml-string", heredoc: "docker-yaml-string", number: "docker-yaml-number", key: "docker-yaml-key", word: "docker-yaml-value", sign: "docker-yaml-punctuation" };
@@ -27,8 +26,9 @@ function colourHcl(source) {
 const STUDIO = {
   id: "terraform", title: "Terraform", starter: TERRAFORM_STARTER, colour: colourHcl, opens: /[{[(]$/,
   parse: parseTerraform, check: checkTerraform, compare: compareTerraform, canDraw: (project) => project.cards.length > 0, hasContent: (project) => project.nodes.size > 0,
-  summary: (project) => ({ name: project.providers.map(({ id }) => PROVIDERS[id] || id).join(" and ") || "Terraform", words: `${plural(project.cards.length, "resource")} · ${plural(project.links.length, "link")}` }),
-  files: { accept: ".tf,.tofu,.hcl,text/plain", label: "Import .tf files", title: "Pick all .tf files of a project at once", join: joinTerraformFiles, nothing: "There is no resource or module" },
+  summary: (project) => ({ words: `${plural(project.cards.length, "resource")}, ${plural(project.links.length, "link")}` }),
+  files: { accept: ".tf,.tofu,.hcl,text/plain", many: true, title: "Pick all .tf files of a project at once", join: joinTerraformFiles, nothing: "There is no resource or module" },
+  build: (project) => (scenes) => scenes.buildTerraformScene(project), lineOf: (project, id) => project.nodes.get(id)?.line, nameOf: (project, id) => project.nodes.get(id)?.title || project.nodes.get(id)?.name || id,
   exportName: "main.tf", empty: "Write or paste a resource block",
   tabs: (project) => [{ id: "resources", label: "Resources", count: project.cards.length }, { id: "links", label: "Links", count: project.links.length }],
 };

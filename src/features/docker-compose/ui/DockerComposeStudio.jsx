@@ -10,6 +10,9 @@ import { updateComposeServiceImage } from "../composeYamlEdits.js";
 import { parseComposeYaml } from "../composeYamlModel.js";
 import { composeFacts, composeIcon } from "../composeDiagramScene.js";
 import { groupFindings, summarizeGroups, worstByResource } from "../../studio-validation/findingGroups.js";
+import StudioBack from "../../devops/StudioBack.jsx";
+import StudioDiagram from "../../devops/StudioDiagram.jsx";
+import { blockEnd, linesInWords } from "../../devops/studioLines.js";
 import StudioSwitch from "../../devops/StudioSwitch.jsx";
 import { CHARACTER_WIDTH, editorGutter, replaceEditorText, useStudioFontSize } from "../../devops/studioEditor.js";
 import StudioFindings from "../../devops/StudioFindings.jsx";
@@ -172,10 +175,11 @@ export default function DockerComposeStudio({ onClose, onCreateDiagram, onCompar
   const [selectedService, setSelectedService] = useState(() => Object.keys(parseComposeYaml(yamlText).document?.services || {})[0] || "");
   const [fontSize, setFontSize] = useStudioFontSize();
   const [scrollTop, setScrollTop] = useState(0);
-  const [shown, setShown] = useState(null); // { line, yaml }: the service picked on the left, until the YAML changes
+  const [shown, setShown] = useState(null); // { line, to, name, yaml }: the service picked on the left, until the YAML changes
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const [workspaceTab, setWorkspaceTab] = useState("services");
+  const [workspaceTab, setWorkspaceTab] = useState("diagram");
+  const [fileName, setFileName] = useState("compose.yaml");
   const [completion, setCompletion] = useState({ items: [], replaceStart: 0, replaceEnd: 0, selectedIndex: 0 });
   const [dismissedCompletionLine, setDismissedCompletionLine] = useState(null);
   const [completionPosition, setCompletionPosition] = useState({ top: 44, left: 60 });
@@ -324,7 +328,7 @@ export default function DockerComposeStudio({ onClose, onCreateDiagram, onCompar
       if (!result.document) throw new Error(result.error);
       const value = result.document;
       const next = text.endsWith("\n") ? text : text + "\n";
-      setYamlText(next); setSavedYaml(next); setSelectedService(Object.keys(value.services)[0] || "");
+      setYamlText(next); setSavedYaml(next); setSelectedService(Object.keys(value.services)[0] || ""); setFileName(file.name);
       setError(""); setNotice("Imported " + file.name + ". The full source YAML is retained in the editor.");
     } catch (cause) { setError("Import failed: " + (cause?.message || "Invalid Compose YAML")); setNotice(""); }
   };
@@ -380,13 +384,15 @@ export default function DockerComposeStudio({ onClose, onCreateDiagram, onCompar
     editor.scrollTop = Math.max(0, (number - 2) * fontSize * 1.65);
     editor.scrollLeft = 0;
     editor.scrollIntoView({ block: "nearest" });
-    setShown({ line: number, yaml: yamlText });
+    setShown({ line: number, to: blockEnd(yamlText, number), name: key, path: path.join("."), yaml: yamlText });
   };
   const chooseService = (name) => { setSelectedService(name); setError(""); showInYaml(["services", name]); };
-  const highlighted = useMemo(() => yamlText.split("\n").map((line, i) => <span className={shown?.yaml === yamlText && shown.line === i ? "docker-yaml-line devops-shown-line" : "docker-yaml-line"} key={i}>{highlightLine(line)}{"\n"}</span>), [yamlText, shown]);
+  const marked = shown?.yaml === yamlText ? shown : null;
+  const highlighted = useMemo(() => yamlText.split("\n").map((line, i) => <span className={marked && i >= marked.line && i <= marked.to ? "docker-yaml-line devops-shown-line" : "docker-yaml-line"} key={i}>{highlightLine(line)}{"\n"}</span>), [yamlText, marked]);
   const lineCount = yamlText.split("\n").length;
   const lineNumbers = useMemo(() => Array.from({ length: lineCount }, (_, i) => <span key={i}>{i + 1}</span>), [lineCount]);
 
+  const build = useMemo(() => (composeDoc && serviceEntries.length ? (scenes) => scenes.buildComposeScene(composeDoc) : null), [composeDoc]); // eslint-disable-line react-hooks/exhaustive-deps
   const createComparison = async (comparison, target) => {
     if (await onCompare?.("docker", comparison, { target }) === false) return false;
     onClose?.();
@@ -397,42 +403,37 @@ export default function DockerComposeStudio({ onClose, onCreateDiagram, onCompar
     <section className="docker-studio docker-studio-yaml-first" role="dialog" aria-modal="true" aria-labelledby="docker-studio-title">
       <header className="docker-studio-header docker-studio-header-compact">
         <h1 id="docker-studio-title" className="devops-sr-only">Docker Compose Studio</h1>
-        <img className="devops-mark" src="/sketchizi-icon.svg" alt="" />
+        <StudioBack studio="Docker Compose Studio" onClick={close} />
         <StudioSwitch active="docker" onSwitch={onSwitch} />
         <div className="docker-studio-toolbar-context" aria-label="Compose project summary">
-          <strong>{composeDoc?.name || "Compose project"}</strong>
-          <span>{[[serviceEntries.length, "service"], [volumes.length, "volume"], [networks.length, "network"]].map(([count, noun]) => `${count} ${noun}${count === 1 ? "" : "s"}`).join(" · ")}</span>
-          {dirty && <em>Edited</em>}
+          <span>{[[serviceEntries.length, "service"], [volumes.length, "volume"], [networks.length, "network"]].filter(([count], index) => count || !index).map(([count, noun]) => `${count} ${noun}${count === 1 ? "" : "s"}`).join(", ")}</span>
         </div>
         <div className="docker-studio-toolbar-actions" role="group" aria-label="Docker Compose actions">
           <input ref={fileInputRef} type="file" accept=".yaml,.yml,application/yaml,text/yaml" hidden onChange={importYaml} aria-label="Import Compose YAML"/>
-          <button type="button" className="docker-studio-secondary" onClick={() => fileInputRef.current?.click()}>Import YAML</button>
-          <button type="button" className="docker-studio-secondary" onClick={addService} disabled={!composeDoc}>+ Service</button>
-          <button type="button" className="docker-studio-secondary" onClick={exportReport} disabled={!composeDoc}>Preflight report</button>
+          <button type="button" className="docker-studio-secondary" onClick={() => fileInputRef.current?.click()}>Import file</button>
           <button type="button" className="docker-studio-secondary" onClick={exportYaml} disabled={!composeDoc}>Export YAML</button>
           <DiagramActions prefix="docker-studio" comparing={workspaceTab === "compare" ? comparing || {} : null} tabs={diagramTabs} blankStart={blankStart} onCreate={createDiagram} disabled={!composeDoc || Boolean(parsed.error)} />
         </div>
-        <button type="button" className="docker-studio-close" onClick={close} aria-label="Close Docker Compose Studio">×</button>
       </header>
       <div className="docker-studio-k8s-workspace">
         <section className="docker-studio-yaml-pane" aria-label="Compose YAML editor">
-          <div className="docker-studio-pane-heading"><div><h2>Compose YAML</h2></div><div className="docker-studio-font-controls"><button type="button" onClick={() => setFontSize((size) => Math.max(10, size - 1))} disabled={fontSize <= 10} aria-label="Decrease YAML font size">A−</button><output>{fontSize}px</output><button type="button" onClick={() => setFontSize((size) => Math.min(20, size + 1))} disabled={fontSize >= 20} aria-label="Increase YAML font size">A+</button></div></div>
+          <div className="docker-studio-pane-heading"><div><h2>{fileName}</h2>{dirty && <em>Edited</em>}</div><span className="devops-where" role="status">{marked && linesInWords(marked.name, marked.line, marked.to)}</span></div>
           <div className="docker-studio-yaml-shell" style={{ "--ds-gutter": `${editorGutter(lineCount, fontSize)}px` }}><div className="docker-studio-yaml-gutter" aria-hidden="true" style={{ fontSize: fontSize + "px", lineHeight: 1.65 }}><div style={{ transform: "translateY(-" + scrollTop + "px)" }}>{lineNumbers}</div></div><pre className="docker-studio-yaml-highlight" aria-hidden="true" style={{ fontSize: fontSize + "px", lineHeight: 1.65 }}>{highlighted}</pre><textarea ref={editorRef} className="docker-studio-yaml-input" aria-label="Docker Compose YAML" spellCheck="false" autoCapitalize="off" autoCorrect="off" value={yamlText} style={{ fontSize: fontSize + "px", lineHeight: 1.65 }} onChange={(event) => { const nextText = event.target.value; setYamlText(nextText); setError(""); setNotice(""); updateCompletions(nextText, event.target.selectionStart); }} onKeyDown={handleYamlKeyDown} onClick={(event) => updateCompletions(yamlText, event.currentTarget.selectionStart)} onKeyUp={(event) => { if (completion.items.length && ["ArrowUp", "ArrowDown"].includes(event.key)) return; if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) updateCompletions(yamlText, event.currentTarget.selectionStart); }} onScroll={(event) => { setScrollTop(event.currentTarget.scrollTop); const pre = event.currentTarget.parentElement?.querySelector(".docker-studio-yaml-highlight"); if (pre) { pre.scrollTop = event.currentTarget.scrollTop; pre.scrollLeft = event.currentTarget.scrollLeft; } }} placeholder="Paste compose.yaml here…"/>{completion.items.length > 0 && <div className="docker-compose-yaml-completions" style={{ top: completionPosition.top, bottom: completionPosition.bottom, maxHeight: completionPosition.maxHeight, left: completionPosition.left }} role="listbox" aria-label="Compose YAML completions"><div className="docker-compose-yaml-completion-heading">Compose suggestions <kbd>↑</kbd><kbd>↓</kbd><kbd>Enter</kbd><kbd>Esc</kbd></div>{completion.items.map((item, index) => <button type="button" role="option" aria-selected={index === completion.selectedIndex} className={index === completion.selectedIndex ? "docker-compose-yaml-completion active" : "docker-compose-yaml-completion"} key={item.label} onMouseDown={(event) => event.preventDefault()} onClick={() => applyCompletion(item)}><strong>{item.label}</strong><small>{item.detail}</small></button>)}</div>}</div>
-          <div className="docker-studio-yaml-status"><span>{lineCount} lines</span><span className="devops-key-hint">Ctrl+Space suggestions</span></div>
+          <div className="docker-studio-yaml-status"><span>{lineCount} lines</span><span className="devops-key-hint">Ctrl+Space suggestions</span><div className="docker-studio-font-controls"><button type="button" onClick={() => setFontSize((size) => Math.max(10, size - 1))} disabled={fontSize <= 10} aria-label="Decrease YAML font size">A−</button><output>{fontSize}px</output><button type="button" onClick={() => setFontSize((size) => Math.min(20, size + 1))} disabled={fontSize >= 20} aria-label="Increase YAML font size">A+</button></div></div>
         </section>
         <StudioDivider />
         <aside className={"docker-studio-resource-pane studio-tab-" + workspaceTab} aria-label="Compose workspace details">
           <StudioTabs label="Docker Studio views" active={workspaceTab} onSelect={setWorkspaceTab} tabs={[
-            { id: "services", label: "Services", count: serviceEntries.length },
-            { id: "dependencies", label: "Dependencies", count: edges.length },
-            { id: "validation", label: "Validation", count: checks.count, tone: checks.severity },
-            { id: "compare", label: "Compare" },
-            { id: "conversion", label: "Convert to K8s" },
-          ]} />
+            { id: "diagram", label: "Diagram" }, { id: "services", label: "List" }, { id: "compare", label: "Compare" }, { id: "conversion", label: "Convert to K8s" },
+          ]} checks={composeDoc ? checks : null} />
+          {workspaceTab === "diagram" && <StudioDiagram build={build} selected={marked ? marked.path.replace(/^services\./, "service:").replace(/^volumes\./, "volume:") : ""} empty="Define services in YAML to see their containers here."
+            nameOf={(id) => id.slice(id.indexOf(":") + 1)} problemOf={(id) => worst.get(id.replace(/^service:/, "services."))}
+            onSelect={(id) => { const name = id.slice(id.indexOf(":") + 1); if (id.startsWith("service:")) chooseService(name); else showInYaml(["volumes", name]); }} />}
           {workspaceTab === "compare" && <StudioCompare id="docker" text={yamlText} onText={setYamlText} compare={compareCompose} accept=".yaml,.yml,application/yaml,text/yaml" onCreate={createComparison} onReady={setComparing}
             onOpen={({ open }) => { if (open[0] === "services") chooseService(open[1]); else showInYaml(open); }} />}
           {parsed.error && <div className="docker-studio-parse-error" role="alert"><strong>YAML needs attention</strong><p>{parsed.error}</p></div>}
-          {!parsed.error && !serviceEntries.length && workspaceTab !== "conversion" && workspaceTab !== "compare" && <div className="docker-studio-empty-check">Define services in YAML to see their containers here.</div>}
+          {!parsed.error && !serviceEntries.length && (workspaceTab === "services" || workspaceTab === "validation") && <div className="docker-studio-empty-check">Define services in YAML to see their containers here.</div>}
+          {workspaceTab === "services" && <div className="devops-list-actions"><h3>Services <span>{serviceEntries.length}</span></h3><button type="button" className="docker-studio-secondary" onClick={addService} disabled={!composeDoc}>+ Service</button></div>}
           {workspaceTab === "services" && serviceEntries.length > 0 && <div className="devops-tiles" aria-label="Compose services">{serviceEntries.map(([name, service]) => {
             const about = composeFacts(service).join(" · ");
             const problem = worst.get("services." + name);
@@ -454,7 +455,7 @@ export default function DockerComposeStudio({ onClose, onCreateDiagram, onCompar
               {namesOf(selected.volumes).length > 0 && <div className="docker-studio-inspector-field docker-studio-inspector-mounts"><strong>Mounts</strong><div className="docker-studio-detail-list">{namesOf(selected.volumes).map((value, i) => <span key={i}>{value}</span>)}</div></div>}
             </div>
           </section>}
-          {workspaceTab === "dependencies" && serviceEntries.length > 0 && <section className="devops-links" aria-label="Dependency path explorer">
+          {workspaceTab === "services" && serviceEntries.length > 0 && <section className="devops-links devops-list-part" aria-label="Dependency path explorer">
             <h3>Starts after</h3>
             {!edges.length && <p className="devops-none">No service waits for another one (depends_on).</p>}
             <dl>{serviceEntries.filter(([, service]) => dependenciesOf(service).length).map(([name, service]) => <div key={name}>
@@ -479,6 +480,7 @@ export default function DockerComposeStudio({ onClose, onCreateDiagram, onCompar
             {conversion.warnings.length > 0 && <details><summary>{conversion.warnings.length} things to check by hand</summary><ul>{conversion.warnings.map((warning, index) => <li key={warning.service + warning.field + index}><strong>{warning.service}: {warning.field}</strong> {warning.message}</li>)}</ul></details>}
             {conversion.manifests.length > 0 && <pre>{conversionYaml}</pre>}
           </section>}
+          {workspaceTab === "validation" && <div className="devops-list-actions"><h3>What was checked</h3><button type="button" className="docker-studio-secondary" onClick={exportReport} disabled={!composeDoc}>Preflight report</button></div>}
           {workspaceTab === "validation" && composeDoc && <StudioFindings findings={diagnostics} nameOf={(path) => path.replace(/^services\./, "")} onOpen={(path) => { const at = path.split("."); if (at[0] === "services" && at.length > 1) chooseService(at.slice(1).join(".")); else showInYaml(at); }}>
             {readiness && <p className="devops-score"><strong>Readiness {readiness.readinessScore}/100</strong> {readiness.readinessGrade}{readiness.startupOrder.length > 1 && <span>Start order: {readiness.startupOrder.join(" → ")}</span>}</p>}
           </StudioFindings>}

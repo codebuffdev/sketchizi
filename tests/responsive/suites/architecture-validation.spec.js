@@ -28,7 +28,7 @@ test.describe("J · Architecture validation", () => {
   test("Kubernetes Studio manifest validation surface", async ({ qa, page }) => {
     if (!(await openStudio(qa, "Open Kubernetes Studio", ".k8s-studio", "Kubernetes Studio"))) return;
     await qa.checkpoint("k8s-studio", { checks: ["overflow", "clipping", "touch", "text", "layout"] });
-    await page.getByRole("tab", { name: /^Validation/ }).click();
+    await page.getByRole("tab", { name: /problems?( found)?$/i }).click();
     await settle(page);
     await qa.checkpoint("k8s-validation", { checks: ["overflow", "clipping", "touch", "text", "layout"] });
   });
@@ -36,7 +36,7 @@ test.describe("J · Architecture validation", () => {
   test("Docker Compose Studio validation, long diagnostics and exports", async ({ qa, page }) => {
     if (!(await openStudio(qa, "Open Docker Compose Studio", ".docker-studio", "Docker Compose Studio"))) return;
     await qa.checkpoint("compose-studio", { checks: ["overflow", "clipping", "touch", "text", "layout"] });
-    await page.getByRole("tab", { name: /^Validation/ }).click();
+    await page.getByRole("tab", { name: /problems?( found)?$/i }).click();
     await settle(page);
     // Inject a deliberately broken compose file with very long names to force long diagnostics.
     const editor = page.locator("textarea[aria-label='Compose YAML editor'], [aria-label='Compose YAML editor'] textarea, textarea").first();

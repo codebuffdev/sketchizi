@@ -15,8 +15,8 @@ export default function DiagramActions({ prefix = "", secondary = `${prefix}-sec
   const places = comparing ? tabs.map((item) => ({ ...item, updates: false })) : tabs; // a comparison replaces nothing
   const tab = places.find((item) => item.id === chosen); // none any more when it was closed: a new tab then
   const disabled = comparing ? !comparing.draw : cannotDraw;
-  const verb = comparing ? "Show changes in" : "Open in";
-  const newTabWords = comparing ? (blankStart ? "Show changes as diagram" : "Show changes in new tab") : blankStart ? "Open as diagram" : "Open in new tab";
+  const verb = comparing ? "Show changes in" : "Add to";
+  const newTabWords = comparing ? (blankStart ? "Show changes as diagram" : "Show changes in new tab") : "Use this diagram";
   const about = (item) => (item.updates ? `Replace the Kubernetes diagram on “${item.name}”` : `Put the ${comparing ? "comparison" : "diagram"} on “${item.name}”, beside what is already there`);
   const items = [
     { id: NEW_TAB, name: "New tab", checked: !tab, title: "Your open tabs stay as they are" },

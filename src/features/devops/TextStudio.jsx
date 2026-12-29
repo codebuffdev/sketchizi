@@ -1,5 +1,7 @@
 import { useIncomingFiles } from "./useIncomingFiles.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import StudioBack from "./StudioBack.jsx";
+import StudioDiagram from "./StudioDiagram.jsx";
 import StudioSwitch from "./StudioSwitch.jsx";
 import StudioTabs from "./StudioTabs.jsx";
 import StudioFindings from "./StudioFindings.jsx";
@@ -15,14 +17,15 @@ import "../docker-compose/ui/docker-compose-studio.css"; // the frame, the edito
 const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 
 /**
- * A studio that turns text into a diagram: the text on the right, what it means on the left. The Terraform and GitHub
+ * A studio that turns text into a diagram: the text on the right, its diagram on the left. The Terraform and GitHub
  * Actions studios are this with their own reader. `studio`:
  * - id, title, starter, and for the editor colour, opens and editorName
  * - parse(text) → model, check(model) → findings, canDraw(model), summary(model) → { name, words }
+ * - build(model) → scenes → the drawing; lineOf(model, id) and nameOf(model, id) of one of its cards
  * - files: { accept, label, title, join(files) → { text, count, skipped }, nothing } and exportName
  * - tabs(model) → [{ id, label, count }], hasContent(model) when there is something to list but nothing to draw, `empty` is said when there is nothing to show
  * - compare(old, new) → a comparison, see compare/comparison.js
- * `children({ tab, model, worst, selected, select })` shows a tab; select(id, line) marks one thing and its line.
+ * The tabs are the parts of the list; `children({ tab, model, worst, selected, select })` shows one; select(id, line) marks one thing and its line.
  */
 export default function TextStudio({ studio, onClose, onCreateDiagram, onCompare, onSwitch, diagramTabs = [], blankStart = false, incomingFiles = null, children }) {
   const { id, title, starter, parse, check, files } = studio;
@@ -30,7 +33,8 @@ export default function TextStudio({ studio, onClose, onCreateDiagram, onCompare
   const [text, setText] = useState(() => readStudioDraft(id) ?? starter);
   const [savedText, setSavedText] = useState(starter);
   const [selected, setSelected] = useState("");
-  const [tab, setTab] = useState(null);
+  const [tab, setTab] = useState("diagram");
+  const [fileName, setFileName] = useState(studio.exportName);
   const [message, setMessage] = useState(null); // { text, error }
   const fileInputRef = useRef(null);
   const editorRef = useRef(null);
@@ -42,7 +46,7 @@ export default function TextStudio({ studio, onClose, onCreateDiagram, onCompare
   const drawable = studio.canDraw(model);
   const summary = studio.summary(model);
   const tabs = studio.tabs(model);
-  const active = tab || tabs[0].id;
+  const build = useMemo(() => (studio.canDraw(model) ? studio.build(model) : null), [studio, model]);
   const dirty = text !== savedText;
   // An imported file is kept too, not only what was typed.
   useEffect(() => { if (text !== starter || readStudioDraft(id) !== null) writeStudioDraft(id, text); }, [id, starter, text]);
@@ -52,8 +56,8 @@ export default function TextStudio({ studio, onClose, onCreateDiagram, onCompare
   closeRef.current = close;
   useEffect(() => closeOnEscape(() => closeRef.current()), []);
 
-  const showLine = (line) => editorRef.current?.showLine(line);
-  const select = (thing, line) => { setSelected(thing); showLine(line); };
+  const showLine = (line, name) => editorRef.current?.showLine(line, name);
+  const select = (thing, line) => { setSelected(thing); showLine(line, thing && studio.nameOf(model, thing)); };
 
   const importFiles = async (event) => {
     const picked = [...(event.target.files || [])];
@@ -65,6 +69,7 @@ export default function TextStudio({ studio, onClose, onCreateDiagram, onCompare
       setText(joined.text);
       setSavedText(joined.text);
       setSelected("");
+      setFileName(picked.length === 1 ? picked[0].name : plural(joined.count, "file"));
       setMessage({ text: `Imported ${picked.length === 1 ? picked[0].name : plural(joined.count, "file")}.${joined.skipped.length ? ` Left out: ${joined.skipped.join(", ")}.` : ""}` });
     } catch (cause) { setMessage({ text: `Nothing was imported. ${cause?.message || "The file could not be read."}`, error: true }); }
   };
@@ -96,32 +101,31 @@ export default function TextStudio({ studio, onClose, onCreateDiagram, onCompare
     <section className={`docker-studio docker-studio-yaml-first ${id}-studio`} role="dialog" aria-modal="true" aria-labelledby={`${id}-studio-title`}>
       <header className="docker-studio-header docker-studio-header-compact">
         <h1 id={`${id}-studio-title`} className="devops-sr-only">{title} Studio</h1>
-        <img className="devops-mark" src="/sketchizi-icon.svg" alt="" />
+        <StudioBack studio={`${title} Studio`} onClick={close} />
         <StudioSwitch active={id} onSwitch={onSwitch} />
         <div className="docker-studio-toolbar-context" aria-label="Summary">
-          <strong>{summary.name}</strong>
           <span>{summary.words}</span>
-          {dirty && <em>Edited</em>}
         </div>
         <div className="docker-studio-toolbar-actions" role="group" aria-label={`${title} actions`}>
           <input ref={fileInputRef} type="file" multiple accept={files.accept} hidden onChange={importFiles} aria-label={`Import ${title} files`} />
-          <button type="button" className="docker-studio-secondary" onClick={() => fileInputRef.current?.click()} title={files.title}>{files.label}</button>
+          <button type="button" className="docker-studio-secondary" onClick={() => fileInputRef.current?.click()} title={files.title}>Import {files.many ? "files" : "file"}</button>
           <button type="button" className="docker-studio-secondary" onClick={exportText} disabled={!text.trim()}>Export</button>
-          <DiagramActions prefix="docker-studio" comparing={active === "compare" ? comparing || {} : null} tabs={diagramTabs} blankStart={blankStart} onCreate={createDiagram} disabled={!drawable} />
+          <DiagramActions prefix="docker-studio" comparing={tab === "compare" ? comparing || {} : null} tabs={diagramTabs} blankStart={blankStart} onCreate={createDiagram} disabled={!drawable} />
         </div>
-        <button type="button" className="docker-studio-close" onClick={close} aria-label={`Close ${title} Studio`}>×</button>
       </header>
       <div className="docker-studio-k8s-workspace">
-        <StudioEditor ref={editorRef} name={studio.editorName || title} value={text} onChange={(next) => { setText(next); setMessage(null); }} colour={studio.colour} opens={studio.opens} />
+        <StudioEditor ref={editorRef} name={studio.editorName || title} file={fileName} edited={dirty} value={text} onChange={(next) => { setText(next); setMessage(null); }} colour={studio.colour} opens={studio.opens} />
         <StudioDivider />
         <aside className="docker-studio-resource-pane" aria-label="What the text means">
-          <StudioTabs label={`${title} Studio views`} active={active} onSelect={setTab} tabs={[...tabs, { id: "validation", label: "Validation", count: checks.count, tone: checks.severity }, { id: "compare", label: "Compare" }]} />
-          {active === "compare" && <StudioCompare id={id} text={text} onText={(next) => { setText(next); setMessage(null); }} compare={studio.compare} accept={files.accept} join={files.join}
+          <StudioTabs label={`${title} Studio views`} active={tab} onSelect={setTab} tabs={[{ id: "diagram", label: "Diagram" }, { id: "list", label: "List" }, { id: "compare", label: "Compare" }]} checks={text.trim() ? checks : null} />
+          {tab === "diagram" && <StudioDiagram build={build} selected={selected} onSelect={(thing) => select(thing, studio.lineOf(model, thing))} nameOf={(thing) => studio.nameOf(model, thing)}
+            problemOf={(thing) => worst.get(studio.problemKey?.(model, thing) ?? thing)} empty={`${studio.empty} to see it here.`} />}
+          {tab === "compare" && <StudioCompare id={id} text={text} onText={(next) => { setText(next); setMessage(null); }} compare={studio.compare} accept={files.accept} join={files.join}
             onOpen={(item) => select(item.open, item.line)} onCreate={createComparison} onReady={setComparing} />}
-          {active !== "validation" && active !== "compare" && (drawable || studio.hasContent?.(model)
-            ? children({ tab: active, model, worst, selected, select })
+          {tab === "list" && (drawable || studio.hasContent?.(model)
+            ? tabs.map((part) => <section className="devops-list-part" key={part.id} aria-label={part.label}><h3>{part.label} <span>{part.count}</span></h3>{children({ tab: part.id, model, worst, selected, select })}</section>)
             : <div className="docker-studio-empty-check">{studio.empty} to see it here.</div>)}
-          {active === "validation" && (text.trim()
+          {tab === "validation" && (text.trim()
             ? <StudioFindings findings={findings} nameOf={(resource) => resource} onOpen={(resource) => showLine(findings.find((finding) => finding.resource === resource)?.line)} />
             : <div className="docker-studio-empty-check">{studio.empty} to have it checked.</div>)}
         </aside>
