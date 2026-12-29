@@ -191,6 +191,7 @@ function App() {
   const isZenModeRef = useRef(false);
   const exitZenMode = useCallback(() => setIsZenMode(false), []);
   const [startupChooserOpen, setStartupChooserOpen] = useState(false);
+  const pickingFileRef = useRef(false);
   const tabStyle = useTabStyle();
   const welcomeSearchRef = useRef(null);
   const welcomeDropRef = useRef(null); // the welcome page puts here what handles a dropped file
@@ -1173,15 +1174,24 @@ function App() {
     if (mode === "infinite" && hadCanvasTab) resetActiveCanvasToBlank();
   }, [createCanvasTab, openTodoTab, resetActiveCanvasToBlank, openDevOpsStudio, makeActiveTabCanvas]);
 
-  // "Open Local File" from the welcome screen: make sure a canvas exists, then
-  // hand off to the normal file-open flow once its editor is mounted.
-  const openLocalFileFromStartup = useCallback(() => {
+  // "Open Local File" from the welcome screen: the file is chosen first, so that cancelling leaves the welcome screen as it
+  // was. Then make sure a canvas exists, and hand off to the normal file-open flow once its editor is mounted.
+  const openLocalFileFromStartup = useCallback(async () => {
+    if (pickingFileRef.current) return;
+    pickingFileRef.current = true;
+    const picked = await fileActionsRef.current.pickDrawingFromDisk?.();
+    pickingFileRef.current = false;
+    if (!picked) return;
     startupChoiceMadeRef.current = true;
     if (canvasTabsRef.current.length === 0) createCanvasTab({ gridSetup: false });
     setStartupChooserOpen(false);
     const startedAt = Date.now();
     const attempt = () => {
-      if (apiRef.current) { fileActionsRef.current.openDrawingFromDisk?.(); return; }
+      if (apiRef.current) {
+        // "Keep my canvas" when asked whether to replace it: back to the welcome screen as well.
+        fileActionsRef.current.openDrawingFromDisk?.({ picked }).then((opened) => { if (opened) return; startupChoiceMadeRef.current = false; startupAutoOpenRef.current = false; setStartupChooserOpen(true); });
+        return;
+      }
       if (Date.now() - startedAt < 3000) window.requestAnimationFrame(attempt);
     };
     window.requestAnimationFrame(attempt);

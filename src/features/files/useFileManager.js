@@ -313,22 +313,34 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
     }
   };
 
-  // OPEN: native picker (browse folders) -> read -> validate -> load.
-  const openDrawingFromDisk = async ({ newTab = false } = {}) => {
-    closeNativeMenu();
-    if (!apiRef.current) return;
+  /** Asks for a file and reads it: `{ handle, name, text }`, or null when none was chosen or it is no drawing (which is said). */
+  const pickDrawingFromDisk = async () => {
     try {
-      if (getFileSystemSupport().open) {
-        const handle = await pickDrawingToOpen();
-        const { name, text } = await readDrawingFromHandle(handle);
-        if (!(await placeFile(name, text, newTab))) return;
+      const handle = getFileSystemSupport().open ? await pickDrawingToOpen() : null;
+      const { name, text } = handle ? await readDrawingFromHandle(handle) : await pickDrawingViaInput();
+      parseDrawing(text); // validates
+      return { handle, name, text };
+    } catch (error) {
+      handleFileError(error, "Unable to open drawing");
+      return null;
+    }
+  };
+
+  // OPEN: native picker (browse folders) -> read -> validate -> load. Answers whether a file was opened.
+  const openDrawingFromDisk = async ({ newTab = false, picked = null } = {}) => {
+    closeNativeMenu();
+    if (!apiRef.current) return false;
+    const file = picked || await pickDrawingFromDisk();
+    if (!file) return false;
+    const { handle, name, text } = file;
+    try {
+      if (!(await placeFile(name, text, newTab))) return false;
+      if (handle) {
         const loadedSignature = loadDrawingIntoCanvas(text);
         await registerFile(handle, name, loadedSignature, Date.now());
         logger.info("Document opened", { category: "file", fileName: name, source: "browser-file-input" });
         showToast(`Opened ${name}`);
       } else {
-        const { name, text } = await pickDrawingViaInput();
-        if (!(await placeFile(name, text, newTab))) return;
         const loadedSignature = loadDrawingIntoCanvas(text);
         // No handle in this browser: keep a local copy so Recent files works.
         setCurrentFile({ id: null, name, handle: null }, loadedSignature);
@@ -345,8 +357,10 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
         if (record) rememberRecentFile({ ...record, lastOpenedAt: Date.now(), availability: "available", kind: "snapshot" });
         showToast(`Opened ${name}`);
       }
+      return true;
     } catch (error) {
       handleFileError(error, "Unable to open drawing");
+      return false;
     }
   };
 
@@ -748,7 +762,7 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
   // they use the file-handle based implementation above.
 
   // Keep stable entry points for the DOM-injected menu and global listeners.
-  fileActionsRef.current = { openDrawingFromDisk, openFolderFromDisk, openRecentFolder, openDrawingFromCurrentFolder, renameCurrentDocument, loadDrawingFromText: (text, name) => { const signature = loadDrawingIntoCanvas(text); setCurrentFile({ id: `github-${Date.now()}`, name, handle: null, fallback: true }, signature); return signature; }, saveDrawingAs, saveCurrentDrawing, createNewFile, closeCurrentFolder, openRecentFile, removeRecentFile: forgetRecentFile, updateRecentFileStatus, clearRecentFiles, removeRecentFolder: forgetRecentFolder, clearRecentFolders, updateRecentFolderStatus, markRecentFolderOpened, refreshCurrentFolderFiles, getCurrentFolder: () => currentFolderRef.current, clearFileAssociation: () => setCurrentFile(null), startCollaboration };
+  fileActionsRef.current = { openDrawingFromDisk, pickDrawingFromDisk, openFolderFromDisk, openRecentFolder, openDrawingFromCurrentFolder, renameCurrentDocument, loadDrawingFromText: (text, name) => { const signature = loadDrawingIntoCanvas(text); setCurrentFile({ id: `github-${Date.now()}`, name, handle: null, fallback: true }, signature); return signature; }, saveDrawingAs, saveCurrentDrawing, createNewFile, closeCurrentFolder, openRecentFile, removeRecentFile: forgetRecentFile, updateRecentFileStatus, clearRecentFiles, removeRecentFolder: forgetRecentFolder, clearRecentFolders, updateRecentFolderStatus, markRecentFolderOpened, refreshCurrentFolderFiles, getCurrentFolder: () => currentFolderRef.current, clearFileAssociation: () => setCurrentFile(null), startCollaboration };
   return {
     recentFiles, setRecentFiles, recentFolders, setRecentFolders,
     currentFolder, currentFolderRef, currentFolderFiles, setCurrentFolder, setCurrentFolderFiles, refreshCurrentFolderFiles,

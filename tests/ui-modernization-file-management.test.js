@@ -41,8 +41,13 @@ test("new/open transitions warn before replacing an unsaved or browser-local wor
   assert.match(fileManager, /const reason = isDirty/);
   assert.match(fileManager, /Continuing may replace the current browser-local autosave/);
   assert.match(fileManager, /confirmCanvasReplacement\("create a new drawing"\)/);
-  assert.ok((fileManager.match(/confirmCanvasReplacement\(`open/g) || []).length >= 2 && (fileManager.match(/await placeFile\(/g) || []).length === 4,
+  assert.ok((fileManager.match(/confirmCanvasReplacement\(`open/g) || []).length >= 2 && (fileManager.match(/await placeFile\(/g) || []).length === 3,
     "expected guards in disk, folder, and recent-file open paths");
+  // Opening from disk asks once, before either way of loading the file.
+  const fromDisk = fileManager.slice(fileManager.indexOf("const openDrawingFromDisk ="), fileManager.indexOf("const openDrawingFromCurrentFolder ="));
+  assert.equal((fromDisk.match(/loadDrawingIntoCanvas\(/g) || []).length, 2);
+  assert.ok(fromDisk.indexOf("if (!(await placeFile(name, text, newTab))) return false;") > 0);
+  assert.ok(fromDisk.indexOf("await placeFile(") < fromDisk.indexOf("loadDrawingIntoCanvas("));
 });
 
 test("document identity remains compact and responds to light/dark and mobile layouts", () => {
