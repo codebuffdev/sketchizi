@@ -95,7 +95,7 @@ test("UI contract: testing traffic is opt-in, drawer is 380/640 with tabs + copy
   const drawer = read("ContextualInspectorDrawer.jsx");
   for (const text of ["Settings", "Code", "Copy YAML", "Expand", "Compact"]) assert.ok(drawer.includes(text), text);
   const css = read("systemDesign.css");
-  assert.match(css, /\.sd-drawer \{[^}]*width: min\(380px/);
+  assert.match(css, /\.sd-drawer \{[^}]*width: min\(290px/);
   assert.match(css, /\.sd-drawer\.is-wide \{ width: min\(640px/);
   assert.match(css, /\.sd-yaml \{[^}]*white-space: pre-wrap/);
   const measure = readFileSync(new URL("../../../components/app/ShapeMeasurements.jsx", import.meta.url), "utf8");

@@ -163,8 +163,7 @@ html, body {
 @media (min-width: 768px) and (max-width: 1023.98px) {
   :root body .properties-panel.properties-panel,
   :root body .architecture-validation-panel.architecture-validation-panel,
-  :root body .ai-ask-panel.ai-ask-panel,
-  :root body .sd-drawer.sd-drawer {
+  :root body .ai-ask-panel.ai-ask-panel {
     position: fixed !important;
     top: 0 !important;
     bottom: 0 !important;
@@ -183,8 +182,7 @@ html, body {
   }
   :root body .properties-panel.properties-panel,
   :root body .architecture-validation-panel.architecture-validation-panel,
-  :root body .ai-ask-panel.ai-ask-panel,
-  :root body .sd-drawer.sd-drawer { right: 0 !important; left: auto !important; padding-right: max(10px, var(--rf-safe-right)); border-radius: 16px 0 0 16px; }
+  :root body .ai-ask-panel.ai-ask-panel { right: 0 !important; left: auto !important; padding-right: max(10px, var(--rf-safe-right)); border-radius: 16px 0 0 16px; }
 }
 
 @media (max-width: 767.98px) {

@@ -1,30 +1,17 @@
-import { focusVisibleCanvas } from "../canvas/presetShapeInsertion.js";
 import { cpusScaleTraffic, hasMachine } from "./machine.js";
 import { useEffect, useRef, useState } from "react";
 import { ACCENTS, HEALTH_OVERRIDES, PROTOCOLS, getPrimitive, isAnnotationKind } from "./primitives.js";
-import { formatRps } from "./trafficSimulator.js";
+import { NumberRow, SettingRow } from "./SettingRow.jsx";
+import { formatRps, nodeCapacity } from "./trafficSimulator.js";
 import { nodeYaml } from "./yamlPreview.js";
 
+const MACHINE_ROWS = [["cpu", "CPUs", ""], ["memory", "Memory", "GB"], ["disk", "Disk", "GB"]];
 const DRAWER_TABS = [{ id: "config", label: "Settings" }, { id: "yaml", label: "Code" }];
 const YAML_KINDS = [{ id: "k8s", label: "Kubernetes", file: "deployment.yaml" }, { id: "compose", label: "Compose", file: "docker-compose.yml" }];
 import { Icon, PrimitiveIcon } from "./PrimitiveIcon.jsx";
 
 const HEALTH_LABEL = { healthy: "Healthy", degraded: "Degraded", down: "Down" };
-const STATUS_LABEL = { healthy: "Healthy", elevated: "Elevated", overloaded: "Overloaded", down: "Down" };
-
-function Slider({ label, value, min, max, step = 1, format = (v) => v, onLive, onCommit, disabled }) {
-  const [local, setLocal] = useState(value);
-  useEffect(() => setLocal(value), [value]);
-  const commit = () => onCommit(Number(local));
-  return (
-    <label className="sd-slider">
-      <span>{label}<b className="sd-mono">{format(local)}</b></span>
-      <input type="range" min={min} max={Math.max(max, local)} step={step} value={local} disabled={disabled}
-        onChange={(e) => { setLocal(Number(e.target.value)); onLive(Number(e.target.value)); }}
-        onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
-    </label>
-  );
-}
+const STATUS_LABEL = { healthy: "Healthy", elevated: "Nearly full", overloaded: "Full", down: "Down" };
 
 /**
  * Selection UI, in two deliberately separate layers:
@@ -34,7 +21,7 @@ function Slider({ label, value, min, max, step = 1, format = (v) => v, onLive, o
  *  2. The telemetry / YAML drawer on the right. It is CLOSED by default and opens only when the person clicks Settings.
  */
 export default function ContextualInspectorDrawer({ selection, mode, simulation, simulate, actions, canEdit, open, tab, onTabChange, onOpenInspector, onClose, onOpenIconLibrary, hasUpstreamConnections = false }) {
-  const [wide, setWide] = useState(false); // 380px default, 640px expanded; remembered while the studio is open
+  const [wide, setWide] = useState(false); // the Code tab can be widened; remembered while the studio is open
   const [yamlKind, setYamlKind] = useState(null); // null = follow the studio mode
   const [copied, setCopied] = useState(false);
   const copyTimer = useRef(0);
@@ -42,10 +29,39 @@ export default function ContextualInspectorDrawer({ selection, mode, simulation,
   const selectedId = selection?.item?.id;
   useEffect(() => { onTabChange("config"); setCopied(false); }, [selectedId, onTabChange]);
 
+  // The panel must not hide the part it belongs to: the canvas moves aside, once the pointer is up.
+  const drawerRef = useRef(null);
+  const pointerDown = useRef(false);
+  useEffect(() => {
+    const down = () => { pointerDown.current = true; }, up = () => { pointerDown.current = false; };
+    window.addEventListener("pointerdown", down, true);
+    window.addEventListener("pointerup", up, true); window.addEventListener("pointercancel", up, true);
+    return () => { window.removeEventListener("pointerdown", down, true); window.removeEventListener("pointerup", up, true); window.removeEventListener("pointercancel", up, true); };
+  }, []);
+  const revealNode = actions.revealNode;
+  const nodeId = selection?.kind === "node" ? selectedId : null;
+  const shownWide = wide && tab === "yaml";
+  useEffect(() => {
+    if (!open || !nodeId || !drawerRef.current || window.innerWidth <= 760) return undefined;
+    // offsetWidth, not the rectangle on screen: the panel is still sliding in or growing.
+    const reveal = () => {
+      const panel = drawerRef.current;
+      if (panel) revealNode?.(nodeId, (panel.offsetParent?.getBoundingClientRect().left ?? 0) + panel.offsetLeft);
+    };
+    if (!pointerDown.current) {
+      const timer = window.setTimeout(reveal, 200);
+      return () => window.clearTimeout(timer);
+    }
+    window.addEventListener("pointerup", reveal, { once: true });
+    return () => window.removeEventListener("pointerup", reveal);
+  }, [open, nodeId, tab, shownWide, revealNode]);
+
   const item = selection?.item || null;
   const isNode = selection?.kind === "node";
   const isEdge = selection?.kind === "edge";
   const isAnnotation = isNode && isAnnotationKind(item.kind); // Note / Section: label, colour and text only
+  const isSource = isNode && item.kind === "client"; // it only sends
+  const isCache = isNode && (item.kind === "redis" || item.kind === "cdn" || Boolean(getPrimitive(item.kind)?.cache));
   const telemetry = isNode ? simulation?.nodes[item.id] : null;
   const edgeLive = isEdge ? simulation?.edges[item.id] : null;
   const hasLiveTelemetry = Boolean(simulate || Number(telemetry?.incomingRps) > 0);
@@ -141,42 +157,36 @@ export default function ContextualInspectorDrawer({ selection, mode, simulation,
       </div>}
 
       {open && (
-        <aside id="sd-inspector-drawer" className={`sd-surface sd-drawer${wide ? " is-wide" : ""}${activeTab === "yaml" ? " is-yaml" : ""}`} aria-label="Telemetry and YAML">
+        <aside id="sd-inspector-drawer" ref={drawerRef} className={`sd-surface sd-drawer${activeTab === "yaml" ? " is-yaml" : ""}${wide && activeTab === "yaml" ? " is-wide" : ""}`} aria-label="Telemetry and YAML">
           <header className="sd-drawer-head">
             <strong>{isNode ? item.label : isEdge ? `${item.protocol} connector` : "Settings"}</strong>
             <span className="sd-drawer-actions">
-              <button type="button" className="sd-expand-btn" aria-pressed={wide} onClick={() => setWide((v) => !v)}
-                title={wide ? "Back to the compact 380px drawer" : "Widen the drawer to 640px"}>
-                <Icon name={wide ? "shrink" : "expand"} size={13} />{wide ? "Compact" : "Expand"}
-              </button>
+              {activeTab === "yaml" && <button type="button" className="sd-icon-btn" aria-pressed={wide} aria-label={wide ? "Compact" : "Expand"} title={wide ? "Compact" : "Expand"}
+                onClick={() => setWide((v) => !v)}><Icon name={wide ? "shrink" : "expand"} size={14} /></button>}
+              {isNode && !isAnnotation && (
+                <div className="sd-seg-mini" role="tablist" aria-label="Inspector sections">
+                  {DRAWER_TABS.map((t) => (
+                    <button key={t.id} type="button" role="tab" id={`sd-tab-${t.id}`} aria-selected={tab === t.id} aria-controls={`sd-panel-${t.id}`}
+                      className={tab === t.id ? "is-active" : ""} onClick={() => onTabChange(t.id)}>{t.label}</button>
+                  ))}
+                </div>
+              )}
               <button type="button" className="sd-icon-btn" aria-label="Close inspector" title="Close" onClick={onClose}><Icon name="close" /></button>
             </span>
           </header>
-          {isNode && !isAnnotation && (
-            <div className="sd-inspector-tabs" role="tablist" aria-label="Inspector sections">
-              {DRAWER_TABS.map((t) => (
-                <button key={t.id} type="button" role="tab" id={`sd-tab-${t.id}`} aria-selected={tab === t.id} aria-controls={`sd-panel-${t.id}`}
-                  className={tab === t.id ? "is-active" : ""} onClick={() => onTabChange(t.id)}>{t.label}</button>
-              ))}
-            </div>
-          )}
           {!selection ? (
             <div className="sd-drawer-body sd-inspector-empty">
               <p>Select a part or a line to see its settings, live numbers and code.</p>
-              <div className="sd-readouts">
-                <div><small>Simulation</small><b className="sd-mono">{simulate ? "Running" : "Idle"}</b></div>
-                <div><small>Selected item</small><b className="sd-mono">None</b></div>
-              </div>
             </div>
           ) : isAnnotation ? (
             <div className="sd-drawer-body" role="tabpanel" id="sd-panel-config">
               <p className="sd-hint">{item.kind === "section" ? "A Section groups related components. It stays behind nodes and connectors and is not part of the simulation or the Compose / Kubernetes export." : "A Note annotates the diagram. It can be connected to a component, but it is not part of the simulation or the Compose / Kubernetes export."}</p>
-              <div className="sd-field"><span>Color</span>
-                <div className="sd-seg-mini" role="radiogroup" aria-label="Accent">
+              <SettingRow name="Color">
+                <div className="sd-colors" role="radiogroup" aria-label="Accent">
                   {ACCENTS.map((a) => <button key={a} type="button" role="radio" aria-checked={item.accent === a} aria-label={a} title={a} disabled={!canEdit}
                     className={`sd-swatch is-${a}${item.accent === a ? " is-active" : ""}`} onClick={() => patchNode({ accent: a })} />)}
                 </div>
-              </div>
+              </SettingRow>
             </div>
           ) : isNode && activeTab === "yaml" ? (
             <div className="sd-yaml-panel" role="tabpanel" id="sd-panel-yaml" aria-labelledby="sd-tab-yaml">
@@ -195,78 +205,56 @@ export default function ContextualInspectorDrawer({ selection, mode, simulation,
             </div>
           ) : (
             <div className="sd-drawer-body" role={isNode ? "tabpanel" : undefined} id={isNode ? "sd-panel-config" : undefined} aria-labelledby={isNode ? "sd-tab-config" : undefined}>
-              {isNode && <div className="sd-icon-assignment-row">
-                <span>{item.customIcon?.name || "Standard icon"}</span>
-                <button type="button" className="sd-icon-assign-btn" disabled={!canEdit}
-                  onClick={() => onOpenIconLibrary?.(item)}>{item.customIcon ? "Change icon" : "Icon +"}</button>
-                {item.customIcon && <button type="button" className="sd-icon-reset-btn" disabled={!canEdit}
-                  onClick={() => patchNode({ customIcon: null })}>Reset icon</button>}
-              </div>}
               {isNode ? (
                 <>
-                  <div className="sd-readouts">
-                    <div><small>Requests/s</small><b className="sd-mono">{hasLiveTelemetry && telemetry ? formatRps(telemetry.incomingRps) : "—"}</b></div>
-                    <div><small>Answer time</small><b className="sd-mono">{hasLiveTelemetry && telemetry ? (telemetry.p95Ms == null ? "—" : telemetry.p95Ms + "ms") : "—"}</b></div>
-                    <div><small>In use</small><b className="sd-mono">{hasLiveTelemetry && telemetry ? (Number.isFinite(telemetry.utilization) ? Math.round(telemetry.utilization * 100) : "∞") + "%" : "—"}</b></div>
-                    <div className={hasLiveTelemetry && telemetry ? "s-" + telemetry.status : ""}><small>Status</small><b className="sd-mono">{hasLiveTelemetry && telemetry ? STATUS_LABEL[telemetry.status] : "idle"}</b></div>
-                  </div>
-                  {!hasLiveTelemetry && <p className="sd-hint">Set its traffic below or press <b>Test traffic</b> in the top bar.</p>}
-                  {!simulate && item.kind !== "client" && !hasUpstreamConnections && !(Number(item.manualRps) > 0) && (
+                  {hasLiveTelemetry && telemetry && item.kind !== "client" && (
+                    <div className={`sd-live s-${telemetry.status}`}>
+                      <b>{STATUS_LABEL[telemetry.status]}</b>
+                      <span>{formatRps(telemetry.incomingRps)} of {formatRps(nodeCapacity(item))}/s{telemetry.p95Ms == null ? "" : ` · ${telemetry.p95Ms} ms`}</span>
+                      <i style={{ "--used": `${Math.min(100, Number.isFinite(telemetry.utilization) ? telemetry.utilization * 100 : 100)}%` }} />
+                    </div>
+                  )}
+                  {!isSource && <section>
+                    <NumberRow key={`${item.id}-copies`} name="Copies" value={item.replicas} max={500} disabled={!canEdit} onSave={(v) => patchNode({ replicas: Math.round(v) })} />
+                    <NumberRow key={`${item.id}-capacity`} name="One copy handles" unit="/s" value={item.capacityPerReplica} min={1} max={1_000_000} step={100} disabled={!canEdit} onSave={(v) => patchNode({ capacityPerReplica: v })} />
+                    {isCache && <NumberRow key={`${item.id}-hits`} name="Cache hit rate" unit="%" value={Math.round(item.cacheHitRate * 100)} max={100} disabled={!canEdit} onSave={(v) => patchNode({ cacheHitRate: v / 100 })} />}
+                  </section>}
+                  {hasMachine(item.kind) && (
+                    <section role="group" aria-label="Machine of one copy">
+                      <h4>Machine of one copy</h4>
+                      {MACHINE_ROWS.map(([key, name, unit]) => (
+                        <NumberRow key={`${item.id}-${key}`} name={name} label={unit ? `${name} (${unit})` : name} unit={unit} value={item.machine?.[key]} optional placeholder="–" disabled={!canEdit} onSave={(v) => patchNode({ machine: { [key]: v } })} />
+                      ))}
+                      <p className="sd-hint">{cpusScaleTraffic(item.kind) ? "Twice the CPUs, twice the requests." : "More CPUs don't make a cache handle more."}</p>
+                    </section>
+                  )}
+                  <section>
+                    {!isSource && <NumberRow key={`${item.id}-latency`} name="Answer time when idle" unit="ms" value={item.baseLatencyMs ?? 25} min={0.5} max={60000} disabled={!canEdit} onSave={(v) => patchNode({ baseLatencyMs: v })} />}
+                    <NumberRow key={`${item.id}-own`} name="Traffic of its own" unit="/s" value={item.manualRps ?? 0} max={1_000_000_000} step={1000} disabled={!canEdit} onSave={(v) => patchNode({ manualRps: Math.round(v) })} />
+                  </section>
+                  <section>
+                    <SettingRow name="Color">
+                      <div className="sd-colors" role="radiogroup" aria-label="Accent">
+                        {ACCENTS.map((a) => <button key={a} type="button" role="radio" aria-checked={item.accent === a} aria-label={a} title={a} disabled={!canEdit}
+                          className={`sd-swatch is-${a}${item.accent === a ? " is-active" : ""}`} onClick={() => patchNode({ accent: a })} />)}
+                      </div>
+                    </SettingRow>
+                  </section>
+                  {!simulate && !isSource && !hasUpstreamConnections && !(Number(item.manualRps) > 0) && (
                     <button type="button" className="sd-add-upstream" disabled={!canEdit || !actions.addUpstreamClient}
                       onClick={() => actions.addUpstreamClient?.(item.id)}>Add a client in front</button>
                   )}
-                  <label className="sd-field"><span>Traffic of its own (requests/s)</span>
-                    <input aria-label="Traffic of its own" type="number" min="0" max="1000000000" step="100" value={item.manualRps ?? 0} disabled={!canEdit}
-                      onChange={(event) => patchNode({ manualRps: Math.max(0, Number(event.target.value) || 0) }, true)}
-                      onBlur={(event) => patchNode({ manualRps: Math.max(0, Number(event.target.value) || 0) })} />
-                  </label>
-                  <div className="sd-load-chips" role="group" aria-label="Traffic presets">
-                    {[0, 1000, 5000, 10000, 25000].map((rps) => <button key={rps} type="button" disabled={!canEdit}
-                      className={(item.manualRps ?? 0) === rps ? "is-active" : ""} aria-pressed={(item.manualRps ?? 0) === rps}
-                      onClick={() => patchNode({ manualRps: rps })}>{rps === 0 ? "0" : formatRps(rps)}</button>)}
-                  </div>
-                  <label className="sd-field"><span>Answer time when idle (ms)</span>
-                    <input aria-label="Answer time when idle" type="number" min="0.5" max="60000" step="0.5" value={item.baseLatencyMs ?? 25} disabled={!canEdit}
-                      onChange={(event) => patchNode({ baseLatencyMs: Math.max(0.5, Number(event.target.value) || 0.5) }, true)}
-                      onBlur={(event) => patchNode({ baseLatencyMs: Math.max(0.5, Number(event.target.value) || 0.5) })} />
-                  </label>
-                  <Slider label="Copies" value={item.replicas} min={0} max={20} disabled={!canEdit} onLive={(v) => patchNode({ replicas: v }, true)} onCommit={(v) => patchNode({ replicas: v })} />
-                  <Slider label="One copy handles (requests/s)" value={item.capacityPerReplica} min={100} max={50000} step={100} disabled={!canEdit} format={(v) => formatRps(v)} onLive={(v) => patchNode({ capacityPerReplica: v }, true)} onCommit={(v) => patchNode({ capacityPerReplica: v })} />
-                  {hasMachine(item.kind) && (
-                    <div className="sd-field sd-machine" role="group" aria-label="Machine of one copy"><span>Machine of one copy</span>
-                      <div>{[["cpu", "CPUs"], ["memory", "Memory (GB)"], ["disk", "Disk (GB)"]].map(([key, name]) => (
-                        <label key={key}><span>{name}</span>
-                          <input key={`${item.id}-${item.machine?.[key] ?? ""}`} aria-label={name} type="number" min="0" step="any" placeholder="–" defaultValue={item.machine?.[key] ?? ""} disabled={!canEdit}
-                            onKeyDown={(event) => { if (event.key === "Enter") { event.currentTarget.blur(); focusVisibleCanvas(); } }}
-                            onBlur={(event) => { if (Number(event.target.value) !== (item.machine?.[key] ?? 0)) patchNode({ machine: { [key]: Number(event.target.value) } }); }} />
-                        </label>))}
-                      </div>
-                      <p className="sd-hint">{cpusScaleTraffic(item.kind) ? "Twice the CPUs, twice the requests one copy handles. Memory and disk don't change it." : "A cache works mostly on one CPU, so its size doesn't change how many requests it handles."}</p>
-                    </div>
-                  )}
-                  {(item.kind === "redis" || item.kind === "cdn" || getPrimitive(item.kind)?.cache) && (
-                    <Slider label="Cache hit rate" value={Math.round(item.cacheHitRate * 100)} min={0} max={100} disabled={!canEdit} format={(v) => `${v}%`} onLive={(v) => patchNode({ cacheHitRate: v / 100 }, true)} onCommit={(v) => patchNode({ cacheHitRate: v / 100 })} />
-                  )}
-                  <div className="sd-field"><span>Color</span>
-                    <div className="sd-seg-mini" role="radiogroup" aria-label="Accent">
-                      {ACCENTS.map((a) => <button key={a} type="button" role="radio" aria-checked={item.accent === a} aria-label={a} title={a} disabled={!canEdit}
-                        className={`sd-swatch is-${a}${item.accent === a ? " is-active" : ""}`} onClick={() => patchNode({ accent: a })} />)}
-                    </div>
-                  </div>
-                  <div className="sd-meta sd-mono"><span>{item.protocol}</span><span>:{item.port}</span><span>{item.image}</span></div>
+                  <p className="sd-meta">{[item.protocol, `port ${item.port}`, String(item.image || "").startsWith("n/a") ? "" : item.image].filter(Boolean).join(" · ")}</p>
                 </>
               ) : isEdge ? (
-                <>
-                  <div className="sd-readouts">
-                    <div><small>Requests/s</small><b className="sd-mono">{simulate && edgeLive ? formatRps(edgeLive.rps) : "—"}</b></div>
-                    <div><small>Protocol</small><b className="sd-mono">{item.protocol}</b></div>
-                  </div>
-                  <label className="sd-field"><span>Protocol</span>
-                    <select value={item.protocol} disabled={!canEdit} onChange={(e) => actions.updateEdge(item.id, { protocol: e.target.value })}>
+                <section>
+                  {simulate && edgeLive && <SettingRow name="Traffic"><b>{formatRps(edgeLive.rps)}/s</b></SettingRow>}
+                  <SettingRow name="Protocol">
+                    <select aria-label="Protocol of the line" value={item.protocol} disabled={!canEdit} onChange={(e) => actions.updateEdge(item.id, { protocol: e.target.value })}>
                       {PROTOCOLS.map((p) => <option key={p} value={p}>{p}</option>)}
                     </select>
-                  </label>
-                </>
+                  </SettingRow>
+                </section>
               ) : <p className="sd-hint">Select a System Design node or connector to inspect its configuration.</p>}
             </div>
           )}

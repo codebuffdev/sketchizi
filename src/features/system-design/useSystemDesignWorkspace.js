@@ -330,6 +330,16 @@ export function useSystemDesignWorkspace({ apiRef, apiReady, activeCanvasId, gri
     );
   }, [apiRef, canEdit, commit]);
 
+  /** Scrolls the canvas sideways, only when needed, so the part ends left of `edge` (a place on screen). */
+  const revealNode = useCallback((id, edge) => {
+    const api = apiRef.current;
+    const el = api?.getSceneElements().find((candidate) => candidate.id === id);
+    if (!el) return;
+    const state = api.getAppState(), zoom = state.zoom?.value || 1;
+    const over = (state.offsetLeft || 0) + (el.x + el.width + state.scrollX) * zoom - (edge - 24);
+    if (over > 0) api.updateScene({ appState: { scrollX: state.scrollX - over / zoom }, captureUpdate: CaptureUpdateAction.NEVER });
+  }, [apiRef]);
+
   /** Several cards changed by one click, as one undo step. */
   const applyPatches = useCallback((patches) => {
     const api = apiRef.current;
@@ -472,6 +482,6 @@ export function useSystemDesignWorkspace({ apiRef, apiReady, activeCanvasId, gri
     mode, setMode, simulate, setSimulate, loadRps, setLoadRps, inspectorOpen, setInspectorOpen,
     getTabState, restoreTabState,
     gridEnabled, setGridEnabled, gridSize, canEdit,
-    actions: { addNode, addUpstreamClient, connect, updateNodeMeta, applyPatches, updateEdge, deleteSelection, autoLayout, loadBlueprint },
-  }), [store, enabled, open, close, toggle, activeCanvasId, workspaceByTabId, mode, setMode, simulate, setSimulate, loadRps, setLoadRps, inspectorOpen, setInspectorOpen, getTabState, restoreTabState, gridEnabled, setGridEnabled, gridSize, canEdit, addNode, addUpstreamClient, connect, updateNodeMeta, applyPatches, updateEdge, deleteSelection, autoLayout, loadBlueprint]);
+    actions: { addNode, addUpstreamClient, connect, updateNodeMeta, applyPatches, revealNode, updateEdge, deleteSelection, autoLayout, loadBlueprint },
+  }), [store, enabled, open, close, toggle, activeCanvasId, workspaceByTabId, mode, setMode, simulate, setSimulate, loadRps, setLoadRps, inspectorOpen, setInspectorOpen, getTabState, restoreTabState, gridEnabled, setGridEnabled, gridSize, canEdit, addNode, addUpstreamClient, connect, updateNodeMeta, applyPatches, revealNode, updateEdge, deleteSelection, autoLayout, loadBlueprint]);
 }

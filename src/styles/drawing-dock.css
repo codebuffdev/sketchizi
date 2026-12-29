@@ -279,7 +279,7 @@
   :root:has(.sketchizi-tool-sidebar) .sk-offline-layer { --sk-sync-clearance: calc(var(--dd-rows) + 56px); }
   :root:has(.sketchizi-tool-sidebar) .sketchizi-toast { bottom: calc(var(--dd-rows) + 56px + var(--safe-bottom, 0px)); }
   :root:has(.tb-dock) .sk-offline-layer { --sk-sync-clearance: 178px; } /* a Brainstorming board: two rows of tools */
-  .app:has(.sketchizi-tool-sidebar-child-rail, .sk-opt-panel, .sd-drawer) :is(.sk-hud-dock, .excalidraw .App-bottom-bar) { visibility: hidden; }
+  .app:has(.sketchizi-tool-sidebar-child-rail, .sk-opt-panel, .sd-drawer) :is(.sk-hud-dock, .excalidraw .App-bottom-bar, .excalidraw .App-bottom-bar .ToolIcon_type_button) { visibility: hidden; }
 }
 @media (max-height: 519.98px) and (min-width: 700px) {
   :root:has(.sketchizi-tool-options-dock.is-open, .sd-parts) { --dd-rows: 66px; }

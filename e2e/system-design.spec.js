@@ -173,3 +173,53 @@ test("one bar at the bottom, nothing at the top, and the slider stays put while 
     await expect(studio.locator(menu)).toHaveCount(0);
   }
 });
+
+test("the settings panel leaves its part in view, and a number typed in it goes to that part", async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 760 });
+  const studio = await openSystemDesign(page);
+  await studio.getByRole("button", { name: /^Order pipeline/ }).click();
+  await card(studio, "Orders DB").locator(".sd-node-label").click({ force: true });
+  await studio.getByRole("button", { name: "Settings" }).click();
+  const panel = studio.getByRole("complementary", { name: "Telemetry and YAML" });
+  await expect.poll(async () => { const a = await card(studio, "Orders DB").boundingBox(); return a.x + a.width < (await panel.boundingBox()).x; }).toBe(true);
+
+  await panel.getByLabel("Copies").fill("7");
+  await card(studio, "Order Events").locator(".sd-node-label").click({ force: true }); // no Enter, straight to another part
+  await expect(card(studio, "Orders DB")).toContainText("7 copies × 4k/s");
+  await expect(card(studio, "Order Events")).toContainText("3 copies × 15k/s");
+  await expect(panel.getByLabel("Copies")).toHaveValue("3");
+  await panel.getByLabel("One copy handles").press("ArrowUp");
+  await expect(panel.getByLabel("One copy handles")).toHaveValue("15100");
+  await panel.getByLabel("Copies").fill("90");
+  await panel.getByLabel("Copies").press("Escape");
+  await expect(panel.getByLabel("Copies")).toHaveValue("3");
+  await expect(card(studio, "Order Events")).toContainText("3 copies");
+});
+
+test("on a tablet the settings panel also leaves its part in view", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 900, height: 700 });
+  const studio = await openSystemDesign(page);
+  await studio.getByRole("button", { name: /^Order pipeline/ }).click();
+  await expect(card(studio, "Orders DB")).toBeInViewport({ ratio: 1 });
+  await expect(async () => { // the canvas is still moving to fit the starter
+    await card(studio, "Orders DB").locator(".sd-node-label").click({ force: true, timeout: 1000 });
+    await expect(studio.getByRole("toolbar", { name: "Node options" })).toBeVisible({ timeout: 500 });
+  }).toPass();
+  await studio.getByRole("button", { name: "Settings" }).click();
+  const panel = studio.getByRole("complementary", { name: "Telemetry and YAML" });
+  await expect.poll(async () => { const a = await card(studio, "Orders DB").boundingBox(); return a.x + a.width < (await panel.boundingBox()).x; }).toBe(true);
+  await panel.getByRole("button", { name: "Close inspector" }).click(); // nothing lies over it
+  await expect(panel).toHaveCount(0);
+  expect(errors.filter((message) => /offsetParent|getBoundingClientRect/.test(message))).toEqual([]);
+});
+
+test("the browser cannot shift the cards away from where they are clicked", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 700 });
+  const studio = await openSystemDesign(page);
+  await studio.getByRole("button", { name: /^Order pipeline/ }).click();
+  await expect(card(studio, "Orders DB")).toBeInViewport({ ratio: 1 });
+  const moved = await studio.locator(".sd-overlay").evaluate((layer) => { layer.scrollLeft = 80; return layer.scrollLeft; });
+  expect(moved).toBe(0);
+});
