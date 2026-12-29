@@ -1,3 +1,4 @@
+import { useIncomingFiles } from "../../devops/useIncomingFiles.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import StudioSwitch from "../../devops/StudioSwitch.jsx";
 import StudioTabs from "../../devops/StudioTabs.jsx";
@@ -27,7 +28,7 @@ const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 const colourSql = (sql) => colourLines(sql, tokenizeSql(sql), (token, text) => (token.kind === "word" ? (KEYWORDS.has(text.toUpperCase()) ? "docker-yaml-key" : "docker-yaml-value") : CLASSES[token.kind]));
 
 /** SQL on the right, what it means on the left, and a button that draws it. Looks and works like the other studios. */
-export default function SqlStudio({ onClose, onCreateDiagram, onCompare, onSwitch, diagramTabs = [], blankStart = false }) {
+export default function SqlStudio({ onClose, onCreateDiagram, onCompare, onSwitch, diagramTabs = [], blankStart = false, incomingFiles = null }) {
   const [comparing, setComparing] = useState(null); // what draws the comparison, once there is one
   const [sql, setSql] = useState(() => readStudioDraft("sql") ?? SQL_STARTER);
   const [savedSql, setSavedSql] = useState(SQL_STARTER);
@@ -73,6 +74,7 @@ export default function SqlStudio({ onClose, onCreateDiagram, onCompare, onSwitc
       setMessage({ text: `Imported ${file.name}: ${plural(found, "table")}.` });
     } catch (cause) { setMessage({ text: `${file.name} was not imported: ${cause?.message || "it could not be read."}`, error: true }); }
   };
+  useIncomingFiles(incomingFiles, importSql);
   const exportSql = () => {
     const url = URL.createObjectURL(new Blob([sql.endsWith("\n") ? sql : `${sql}\n`], { type: "application/sql;charset=utf-8" }));
     const anchor = document.createElement("a");

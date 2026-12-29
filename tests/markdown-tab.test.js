@@ -119,7 +119,7 @@ test("App wiring: new-tab menu, startup chooser, hidden canvas, cloud save", asy
     read("../src/App.jsx"), read("../src/hooks/useWorkspaceTabs.js"), read("../src/components/app/CanvasTabs.jsx"), read("../src/hooks/useDocumentPersistence.js"),
   ]);
   assert.match(canvasTabs, /mode: "markdown", type: "markdown", title: "Notebook"/);
-  assert.match(app, /label: "Notebook"/);
+  assert.match(await read("../src/features/workspace/welcomeChoices.js"), /label: "Notebook"/);
   assert.match(app, /\["thinking", "network", "markdown", "system-design"\]\.includes\(mode\)\) \{\s*setStartupChooserOpen\(false\);\s*createCanvasTab\(\{ type: mode \}\);\s*return;/);
   assert.match(app, /isThinkingTabActive \|\| isMarkdownTabActive \|\| isNetworkTabActive \? "desktop-canvas-view-hidden"/);
   assert.match(app, /<MarkdownTab/);

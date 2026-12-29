@@ -115,7 +115,7 @@ test("both studios can be found: + menu, welcome screen, links from their pages,
   ].map(read));
   assert.match(tabs, /onCreate\?\.\(\{ type: "studio", mode: studio \}\)/);
   assert.match(app, /options\?\.type === "studio"\) \{ openDevOpsStudio\(options\.mode\)/);
-  assert.match(app, /DEVOPS_STUDIOS\.map\(\(\[mode, label, description\]\)/, "one button for each on the welcome screen");
+  assert.match(await read("src/features/workspace/welcomeChoices.js"), /DEVOPS_STUDIOS\.map\(\(\[mode, label, description\]\)/, "one button for each on the welcome screen");
   assert.match(app, /isDevOpsStudio\(mode\)\) \{ openDevOpsStudio\(mode\)/);
   assert.match(app, /searchParams\.get\("studio"\)/);
   assert.match(docker, /<StudioSwitch active="docker"/);

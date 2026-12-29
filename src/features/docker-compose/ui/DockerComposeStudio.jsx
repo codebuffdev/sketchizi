@@ -1,3 +1,4 @@
+import { useIncomingFiles } from "../../devops/useIncomingFiles.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { parseDocument, stringify } from "yaml";
 import { normalizeStudioDiagnostics } from "../../studio-validation/diagnostics.js";
@@ -164,7 +165,7 @@ function highlightLine(line) {
   return <>{indentMarkup}<span className="docker-yaml-punctuation">{listMarker}</span><span className="docker-yaml-key">{key}</span><span className="docker-yaml-punctuation">{separator}</span><span className={valueClass}>{value}</span></>;
 }
 
-export default function DockerComposeStudio({ onClose, onCreateDiagram, onCompare, onSwitch, diagramTabs = [], blankStart = false }) {
+export default function DockerComposeStudio({ onClose, onCreateDiagram, onCompare, onSwitch, diagramTabs = [], blankStart = false, incomingFiles = null }) {
   const [comparing, setComparing] = useState(null); // what draws the comparison, once there is one
   const [yamlText, setYamlText] = useState(() => readStudioDraft("docker") ?? STARTER);
   const [savedYaml, setSavedYaml] = useState(STARTER);
@@ -327,6 +328,7 @@ export default function DockerComposeStudio({ onClose, onCreateDiagram, onCompar
       setError(""); setNotice("Imported " + file.name + ". The full source YAML is retained in the editor.");
     } catch (cause) { setError("Import failed: " + (cause?.message || "Invalid Compose YAML")); setNotice(""); }
   };
+  useIncomingFiles(incomingFiles, importYaml);
   const exportYaml = () => {
     if (!composeDoc) { setError(parsed.error || "Fix YAML before exporting."); return; }
     const blob = new Blob([yamlText.endsWith("\n") ? yamlText : yamlText + "\n"], { type: "text/yaml;charset=utf-8" });

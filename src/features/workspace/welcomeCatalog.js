@@ -1,23 +1,5 @@
-// Welcome screen catalog: categories, intent chips, card groups and search. Pure (no React) so it is unit-tested.
-// The cards themselves (labels, descriptions, art) live in App.jsx's STARTUP_CANVAS_CHOICES; this module only
-// decides which of them to show and in which group.
-
-export const WELCOME_CATEGORIES = Object.freeze([
-  { id: "all", label: "All" },
-  { id: "brainstorm", label: "Brainstorming", emoji: "🧠" },
-  { id: "planning", label: "Planning & Tasks", emoji: "📋" },
-  { id: "architecture", label: "Architecture & Design", emoji: "⚙️" },
-  { id: "writing", label: "Writing & Docs", emoji: "📝" },
-  { id: "files", label: "From a file" },
-]);
-
-/** "What are you working on today?" chips: each one is a shortcut to a category. */
-export const WELCOME_INTENTS = Object.freeze([
-  { category: "brainstorm", label: "Brainstorm" },
-  { category: "planning", label: "Plan Project" },
-  { category: "architecture", label: "Architect Systems" },
-  { category: "writing", label: "Document & Write" },
-]);
+// Welcome page catalog: the order of what it offers, and its search. Pure (no React) so it is unit-tested.
+// The choices themselves (names, descriptions, examples) are in welcomeChoices.js.
 
 /** Sections in display order; Infinity stays the very first card. */
 export const WELCOME_GROUPS = Object.freeze([
@@ -60,13 +42,11 @@ export function matchesWelcomeQuery(choice, group, query) {
 }
 
 /**
- * The groups to show, each with its visible cards, for a category and a search query. Empty groups are left out,
- * so a filter never shows an empty section heading.
+ * The groups to show, each with its visible cards, for a search query. Empty groups are left out.
  */
-export function filterWelcomeGroups(choices, { category = "all", query = "" } = {}) {
+export function filterWelcomeGroups(choices, { query = "" } = {}) {
   const byMode = new Map((choices || []).map((choice) => [choice.mode, choice]));
   return WELCOME_GROUPS
-    .filter((group) => category === "all" || group.id === category)
     .map((group) => ({
       group,
       choices: group.modes.map((mode) => byMode.get(mode)).filter((choice) => choice && matchesWelcomeQuery(choice, group, query)),

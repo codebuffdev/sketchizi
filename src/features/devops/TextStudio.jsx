@@ -1,3 +1,4 @@
+import { useIncomingFiles } from "./useIncomingFiles.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import StudioSwitch from "./StudioSwitch.jsx";
 import StudioTabs from "./StudioTabs.jsx";
@@ -23,7 +24,7 @@ const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`;
  * - compare(old, new) → a comparison, see compare/comparison.js
  * `children({ tab, model, worst, selected, select })` shows a tab; select(id, line) marks one thing and its line.
  */
-export default function TextStudio({ studio, onClose, onCreateDiagram, onCompare, onSwitch, diagramTabs = [], blankStart = false, children }) {
+export default function TextStudio({ studio, onClose, onCreateDiagram, onCompare, onSwitch, diagramTabs = [], blankStart = false, incomingFiles = null, children }) {
   const { id, title, starter, parse, check, files } = studio;
   const [comparing, setComparing] = useState(null); // what draws the comparison, once there is one
   const [text, setText] = useState(() => readStudioDraft(id) ?? starter);
@@ -67,6 +68,7 @@ export default function TextStudio({ studio, onClose, onCreateDiagram, onCompare
       setMessage({ text: `Imported ${picked.length === 1 ? picked[0].name : plural(joined.count, "file")}.${joined.skipped.length ? ` Left out: ${joined.skipped.join(", ")}.` : ""}` });
     } catch (cause) { setMessage({ text: `Nothing was imported. ${cause?.message || "The file could not be read."}`, error: true }); }
   };
+  useIncomingFiles(incomingFiles, importFiles);
   const exportText = () => {
     const url = URL.createObjectURL(new Blob([text.endsWith("\n") ? text : `${text}\n`], { type: "text/plain;charset=utf-8" }));
     const anchor = document.createElement("a");

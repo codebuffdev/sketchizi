@@ -1,3 +1,4 @@
+import { useIncomingFiles } from "../../devops/useIncomingFiles.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { parseAllDocuments, stringify } from "yaml";
 import { normalizeKubernetesManifest, parseKubernetesManifests, replaceManifestDocument } from "../kubernetesManifestModel.js";
@@ -234,7 +235,7 @@ spec:
     - port: 80
       targetPort: 8080`;
 
-export default function KubernetesStudio({ onClose, onCreateDiagram, onCompare, onApplyResourceYaml, onSwitch, diagramTabs = [], blankStart = false }) {
+export default function KubernetesStudio({ onClose, onCreateDiagram, onCompare, onApplyResourceYaml, onSwitch, diagramTabs = [], blankStart = false, incomingFiles = null }) {
   const [comparing, setComparing] = useState(null); // what draws the comparison, once there is one
   const [previewTab, setPreviewTab] = useState("resources");
   const manifestPreviewTab = useRef("resources");
@@ -630,6 +631,7 @@ export default function KubernetesStudio({ onClose, onCreateDiagram, onCompare, 
       setError(cause?.message || "The selected YAML file(s) could not be read.");
     }
   };
+  useIncomingFiles(incomingFiles, importFile);
 
   const renderSelectedBundle = async () => {
     const source = bundleSources.find((entry) => entry.path === selectedBundleSource);

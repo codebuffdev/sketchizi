@@ -2,38 +2,23 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DEVOPS_STUDIOS } from "../src/features/devops/devopsStudio.js";
+import { STUDIO_FILES, studioForFiles, studioForText } from "../src/features/devops/studioForFile.js";
+import { WELCOME_CHOICES as CHOICES } from "../src/features/workspace/welcomeChoices.js";
 import {
-  WELCOME_CATEGORIES, WELCOME_INTENTS, WELCOME_GROUPS, filterWelcomeGroups, matchesWelcomeQuery, normalizeWelcomeQuery,
+  WELCOME_GROUPS, filterWelcomeGroups, matchesWelcomeQuery, normalizeWelcomeQuery,
 } from "../src/features/workspace/welcomeCatalog.js";
 
 const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+const page = readFileSync(new URL("../src/features/workspace/WelcomePage.jsx", import.meta.url), "utf8");
 const css = readFileSync(new URL("../src/styles/startup-canvas-chooser.css", import.meta.url), "utf8");
 
-const CHOICES = [
-  { mode: "infinite", label: "Infinity", description: "A freeform canvas with no page boundaries.", tag: "Freeform" },
-  { mode: "thinking", label: "Brainstorming", description: "Collect ideas, connect them and sort them out.", tag: "Ideas" },
-  { mode: "system-design", label: "System Design", description: "Architect systems, simulate load & export stacks.", tag: "Architecture" },
-  { mode: "network", label: "Network", description: "Connect routers and PCs, then test the routes.", tag: "Routing" },
-  { mode: "todo", label: "Todo", description: "Plan and track tasks for your canvas.", tag: "Tasks" },
-  { mode: "markdown", label: "Notebook", description: "Write notes, tick off lists and draw on the page.", tag: "Notes" },
-  ...DEVOPS_STUDIOS.map(([mode, label, description]) => ({ mode, label, description })),
-];
 const FILES = DEVOPS_STUDIOS.map(([mode]) => mode);
 const modes = (groups) => groups.flatMap((entry) => entry.choices.map((choice) => choice.mode));
 
 test("welcome catalog lays out the blank canvases, Infinity first, then what starts from a file", () => {
   assert.deepEqual(WELCOME_GROUPS.map((group) => group.id), ["brainstorm", "architecture", "planning", "writing", "files"]);
   assert.deepEqual(modes(filterWelcomeGroups(CHOICES)), ["infinite", "thinking", "system-design", "network", "todo", "markdown", ...FILES]);
-  assert.deepEqual(modes(filterWelcomeGroups(CHOICES, { category: "files" })), FILES);
   assert.equal(new Set(WELCOME_GROUPS.flatMap((group) => group.modes)).size, CHOICES.length, "every canvas appears exactly once");
-});
-
-test("category tabs and intent chips cover the same categories", () => {
-  assert.deepEqual(WELCOME_CATEGORIES.map((category) => category.id), ["all", "brainstorm", "planning", "architecture", "writing", "files"]);
-  assert.deepEqual(WELCOME_INTENTS.map((intent) => intent.label), ["Brainstorm", "Plan Project", "Architect Systems", "Document & Write"]);
-  for (const intent of WELCOME_INTENTS) assert.ok(WELCOME_CATEGORIES.some((category) => category.id === intent.category));
-  assert.deepEqual(modes(filterWelcomeGroups(CHOICES, { category: "writing" })), ["markdown"]);
-  assert.deepEqual(modes(filterWelcomeGroups(CHOICES, { category: "planning" })), ["todo"]);
 });
 
 test("search matches the placeholder's examples and drops empty sections", () => {
@@ -43,52 +28,16 @@ test("search matches the placeholder's examples and drops empty sections", () =>
   for (const [query, mode] of [["docker", "docker"], ["k8s", "kubernetes"], ["helm", "kubernetes"], ["erd", "sql"], ["tf files", "terraform"], ["pipeline", "actions"]]) assert.deepEqual(modes(filterWelcomeGroups(CHOICES, { query })), [mode], query);
   assert.deepEqual(modes(filterWelcomeGroups(CHOICES, { query: "  STORY  " })), ["infinite"]); // slides are on any canvas
   assert.deepEqual(filterWelcomeGroups(CHOICES, { query: "zzzz-nothing" }), []);
-  assert.deepEqual(modes(filterWelcomeGroups(CHOICES, { category: "writing", query: "readme" })), ["markdown"]);
+  assert.deepEqual(modes(filterWelcomeGroups(CHOICES, { query: "readme" })), ["markdown"]);
   assert.equal(normalizeWelcomeQuery("  Mind   Map "), "mind map");
   assert.equal(matchesWelcomeQuery(CHOICES[0], WELCOME_GROUPS[0], "freeform canvas"), true);
   assert.equal(matchesWelcomeQuery(CHOICES[0], WELCOME_GROUPS[0], "freeform tasks"), false, "every word must match");
 });
 
-test("welcome markup wires search, filters, intents and the empty state", () => {
-  assert.match(app, /className="startup-canvas-search"/);
-  assert.match(app, /type="search"/);
-  assert.match(app, /Search canvas types, templates, or goals… \(e\.g\., mindmap, flowchart, notes\)/);
-  assert.match(app, /getCommandPaletteShortcut\(\)\.label/);
-  assert.match(app, /What would you like to create today\?/);
-  assert.match(app, /Start on a blank canvas, or turn a file into a diagram/);
-  assert.match(app, /role="toolbar" aria-label="Canvas categories"/);
-  assert.match(app, /aria-pressed=\{/);
-  // The quick-starter chips repeated the category switch, so the markup carries the switch only.
-  assert.doesNotMatch(app, /What are you working on today\?/);
-  assert.match(app, /startup-canvas-empty/);
-  assert.match(app, /onClick=\{\(\) => chooseStartupCanvas\(choice\.mode\)\}/);
-});
-
-test("welcome layout: a Continue rail beside one flat canvas grid, responsive", () => {
-  // Rail (drafts) + main pane; the canvases are one grid, not per-section blocks.
-  assert.match(app, /className="startup-canvas-layout"/);
-  assert.match(app, /<aside className="startup-canvas-rail"/);
-  assert.match(app, /className="startup-canvas-options startup-canvas-options-canvases"/);
-  assert.ok(app.indexOf('className="startup-canvas-rail"') < app.indexOf('className="startup-canvas-body"'), "the rail comes first in reading order");
-  assert.doesNotMatch(app, /startup-canvas-group-title/, "section headings repeated the category switch");
-  // Drafts sit in the rail; Dev Mode and the two open-file buttons are square icons beside the heading.
-  assert.ok(app.indexOf('aria-label="Local drafts · recently closed"') < app.indexOf('className="startup-canvas-body"'));
-  assert.doesNotMatch(app, /Open a file<\/h3>/);
-  assert.ok(app.indexOf('className="startup-canvas-open-actions"') > app.indexOf('id="startup-canvas-title"'));
-  assert.ok(app.indexOf('className="startup-canvas-open-actions"') < app.indexOf('className="startup-canvas-filters"'));
-  assert.match(css, /\.startup-canvas-open-btn\.startup-canvas-option-wide \{[^}]*width: 44px; height: 44px/);
-  assert.match(css, /\.startup-canvas-layout \{[^}]*grid-template-columns: 296px minmax\(0, 1fr\)/);
-  assert.match(css, /\.startup-canvas-options-canvases \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/); // six cards: 3 x 2
-  assert.match(css, /max-width: 1179px/);
-  assert.match(css, /max-width: 1023px/);
-  assert.match(css, /\.startup-canvas-search:focus-within/);
-});
-
 test("welcome top bar hosts the sign-in control without duplicating the header's dialog", () => {
   assert.match(app, /import AuthenticationControl from "\.\/features\/auth\/AuthenticationControl\.jsx"/);
-  assert.match(app, /className="startup-canvas-auth"[\s\S]{0,200}<AuthenticationControl handlesAuthRequired=\{false\}/);
-  // The control sits after the search pill, as in the design mock-up.
-  assert.ok(app.indexOf('className="startup-canvas-search"') < app.indexOf('className="startup-canvas-auth"'));
+  assert.match(app, /account=\{<AuthenticationControl handlesAuthRequired=\{false\}/);
+  assert.match(page, /className="startup-canvas-auth">\{account\}/);
   // The sign-in dialog lives in <body>; the welcome Tab-trap must not steal focus from it.
   assert.match(app, /target\.closest\("\.auth-dialog-backdrop"\)/);
   assert.match(css, /\.startup-canvas-auth \.auth-control-root \{ position: static;/);
@@ -102,8 +51,28 @@ test("welcome screen hides the Saved Files buttons from the title bar and rail",
   assert.ok(block.indexOf("desktop-app-workspace-trigger") < block.indexOf("display: none !important"));
 });
 
-test("the filter for files shows full cards, each with its own drawing", () => {
-  const cards = readFileSync(new URL("../src/features/workspace/fileCards.jsx", import.meta.url), "utf8");
-  for (const mode of WELCOME_GROUPS.find((group) => group.id === "files").modes) assert.match(cards, new RegExp(`\\n  ${mode}: \\{\\n    tag: "[^"]+", about: "[^"]+",\\n    art: `), mode);
-  assert.match(app, /!choices\.length \? <div className="startup-canvas-options startup-canvas-options-files">/);
+test("every choice has an icon, words for its button and an example that stays inside its frame", () => {
+  for (const choice of CHOICES) {
+    assert.ok(choice.label && choice.description && choice.start && choice.example, choice.mode);
+    assert.ok(choice.fromFile || choice.icon, choice.mode);
+    assert.match(css, new RegExp(`\\[data-canvas="${choice.mode}"\\] \\{ --accent: `), choice.mode);
+    const { boxes, texts } = choice.art;
+    assert.ok(boxes.length > 3 && texts.length > 3, choice.mode);
+    for (const { x, y, w, h } of boxes) assert.ok(x >= 0 && y >= 0 && x + w <= 800 && y + h <= 520, `${choice.mode}: a box leaves the frame`);
+    for (const { x, y } of texts) assert.ok(x > 0 && x < 800 && y > 0 && y < 520, `${choice.mode}: a text leaves the frame`);
+  }
+  assert.deepEqual(Object.keys(STUDIO_FILES), FILES);
+});
+
+test("a dropped file finds its studio by its name and, for YAML, by what is in it", async () => {
+  for (const [name, text, studio] of [
+    ["main.tf", "", "terraform"], ["Schema.SQL", "", "sql"], ["dump.txt", "CREATE TABLE a (id int);", "sql"], ["notes.txt", "create a table", ""],
+    ["docker-compose.yml", "version: '3'\nservices:\n  web:\n    image: a\n", "docker"], ["x.yaml", "apiVersion: apps/v1\nkind: Deployment\n", "kubernetes"],
+    ["Chart.yaml", "", "kubernetes"], ["chart.zip", "", "kubernetes"], ["ci.yml", "name: CI\non:\n  push:\njobs:\n  a:\n", "actions"], ["ci.yaml", "'on': push\njobs:\n", "actions"],
+    ["other.yaml", "a: 1", ""], ["photo.png", "", ""],
+  ]) assert.equal(studioForText(name, text), studio, name);
+  const several = await studioForFiles([new File(["x"], "readme.md"), new File([""], "a.tf"), new File([""], "b.tf"), new File([""], "c.sql")]);
+  assert.equal(several.studio, "terraform");
+  assert.deepEqual(several.files.map((file) => file.name), ["a.tf", "b.tf"]);
+  assert.deepEqual(await studioForFiles([new File(["x"], "a.png")]), { studio: "", files: [] });
 });

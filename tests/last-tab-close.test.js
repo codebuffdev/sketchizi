@@ -92,9 +92,10 @@ test("welcome chooser shows even when a cloud deep link is in the URL and the AP
   assert.match(app, /if \(!nothingOpen \|\| startupChooserOpen \|\| designStudioOpen\) return;\s*startupChoiceMadeRef\.current = false;\s*setStartupChooserOpen\(true\);/);
   assert.match(app, /startupChooserOpen && sketchReady && \(apiReady \|\| noOpenCanvas\) && \(!cloudDiagramId \|\| noOpenCanvas\)/);
   assert.match(app, /chooseStartupCanvas = useCallback\(\(mode\) => \{[\s\S]*canvasTabsRef\.current\.length === 0\) createCanvasTab\(/, "reopening from welcome creates the tab");
-  assert.match(app, /mode: "infinite"/);
-  assert.doesNotMatch(app, /mode: "pages"/);
-  assert.match(app, /chooseStartupCanvas\(choice\.mode\)/);
+  const choices = readFileSync(new URL("../src/features/workspace/welcomeChoices.js", import.meta.url), "utf8");
+  assert.match(choices, /mode: "infinite"/);
+  assert.doesNotMatch(choices, /mode: "pages"/);
+  assert.match(app, /onChoose=\{chooseStartupCanvas\}/);
 });
 
 test("refreshing after the last tab was closed restores the welcome page, not a fresh Canvas 1", () => {

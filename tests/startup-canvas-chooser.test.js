@@ -3,19 +3,22 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const appSource = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
+const pageSource = await readFile(new URL("../src/features/workspace/WelcomePage.jsx", import.meta.url), "utf8");
+const choicesSource = await readFile(new URL("../src/features/workspace/welcomeChoices.js", import.meta.url), "utf8");
 const chooserCss = await readFile(new URL("../src/styles/startup-canvas-chooser.css", import.meta.url), "utf8");
 
 test("Start with chooser exposes all primary workspace options", () => {
   for (const label of ["Infinity", "Todo", "System Design", "Brainstorming", "Notebook"]) {
-    assert.match(appSource, new RegExp(`label: "${label}"`), `missing ${label} option`);
+    assert.match(choicesSource, new RegExp(`label: "${label}"`), `missing ${label} option`);
   }
-  assert.match(appSource, /mode: "system-design"/);
-  assert.match(appSource, /onClick=\{\(\) => chooseStartupCanvas\(choice\.mode\)\}/);
-  assert.match(appSource, /Architect systems, simulate load & export stacks\./);
-  assert.doesNotMatch(appSource, /mode: "storyboards"/); // any canvas has slides
-  assert.doesNotMatch(appSource, /mode: "pages"/); // frames took its place
-  assert.match(appSource, /mode: "thinking"/);
-  assert.match(appSource, /Collect ideas, connect them and sort them out\./);
+  assert.match(choicesSource, /mode: "system-design"/);
+  assert.match(pageSource, /onClick: \(\) => onChoose\(choice\.mode\)/);
+  assert.match(appSource, /onChoose=\{chooseStartupCanvas\}/);
+  assert.match(choicesSource, /Architect systems, simulate load & export stacks\./);
+  assert.doesNotMatch(choicesSource, /mode: "storyboards"/); // any canvas has slides
+  assert.doesNotMatch(choicesSource, /mode: "pages"/); // frames took its place
+  assert.match(choicesSource, /mode: "thinking"/);
+  assert.match(choicesSource, /Collect ideas, connect them and sort them out\./);
 });
 
 test("System Design startup choice closes the chooser and opens a System Design tab, not a plain canvas", () => {
@@ -29,19 +32,6 @@ test("System Design startup choice closes the chooser and opens a System Design 
   assert.match(choiceHandler, /if \(mode === "todo"\)\s*\{\s*openTodoTab\(\);/);
 });
 
-test("six-card chooser is a balanced 3x2 grid, responsive, without changing file-open layout", () => {
-  assert.match(chooserCss, /grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
-  assert.match(chooserCss, /max-width: 1023px/);
-  assert.match(chooserCss, /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
-  assert.match(chooserCss, /\.startup-canvas-options-open\s*\{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
-  assert.match(chooserCss, /border-color: #059669/);
-});
-
-test("the chooser is responsive", () => {
-  assert.match(chooserCss, /max-width: 1023px/);
-  assert.match(chooserCss, /width: min\(1240px/);
-});
-
 test("Thinking Board startup choice opens its own thinking tab and no blank canvas first", () => {
   const start = appSource.indexOf("const chooseStartupCanvas = useCallback");
   const handler = appSource.slice(start, appSource.indexOf("// \"Open Local File\"", start));
@@ -49,19 +39,16 @@ test("Thinking Board startup choice opens its own thinking tab and no blank canv
   assert.notEqual(branch, -1);
   assert.ok(branch < handler.indexOf("createCanvasTab();"), "thinking branches before the blank-canvas fallback");
   assert.match(handler, /\["thinking", "network", "markdown", "system-design"\]\.includes\(mode\)\) \{\s*setStartupChooserOpen\(false\);\s*createCanvasTab\(\{ type: mode \}\);\s*return;/);
-  assert.match(chooserCss, /\.startup-canvas-option-thinking \{ --accent: 45 212 191; \}/);
+  assert.match(chooserCss, /\[data-canvas="thinking"\] \{ --accent: 45 212 191; \}/);
 });
 
-test("Dev Mode is an icon beside the open-file buttons, and names the storage in use", async () => {
-  for (const text of ["files are kept in ${welcomeDev.storage}", "aria-label={welcomeDev.cta}", "startup-canvas-dev-badge", "startup-canvas-body"]) {
-    assert.ok(appSource.includes(text), `missing: ${text}`);
+test("Dev Mode is a button beside the open-file buttons, and names the storage in use", async () => {
+  for (const text of ["files are kept in ${dev.storage}", "aria-label={dev.cta}", "startup-canvas-dev-badge", "startup-canvas-body"]) {
+    assert.ok(pageSource.includes(text), `missing: ${text}`);
   }
   // The button opens the Custom Postgres drawer; the three buttons for files follow it: this browser, this computer, the cloud.
-  assert.match(appSource, /onClick=\{\(\) => setByodbModalOpen\(true\)\} aria-label=\{welcomeDev\.cta\}/);
-  assert.equal((appSource.match(/startup-canvas-option startup-canvas-option-wide/g) || []).length, 4);
-  assert.doesNotMatch(appSource, /startup-canvas-devbar/); // it took the foot of the rail
-  assert.match(chooserCss, /\.startup-canvas-layout \{[^}]*grid-template-columns: 296px minmax\(0, 1fr\)/);
-  assert.match(chooserCss, /width: min\(1240px/);
+  assert.match(pageSource, /onClick=\{onDevMode\} aria-label=\{dev\.cta\}/);
+  for (const wired of ["onDevMode={() => setByodbModalOpen(true)}", "onBrowserFiles={() => setBrowserFilesOpen(true)}", "onLocalFile={openLocalFileFromStartup}", "onRemoteFiles={openDashboard}"]) assert.ok(appSource.includes(wired), wired);
   assert.match(appSource, /<DeveloperStudioInspector [^>]*centered=\{startupChooserOpen \|\| noOpenCanvas\}/, "over the welcome screen it is a window in the middle");
   assert.match(await readFile(new URL("../src/features/workspace/developer-studio-inspector.css", import.meta.url), "utf8"), /\.byodb-backdrop \{[^}]*z-index: 1900/, "and above the welcome backdrop");
 
@@ -75,8 +62,8 @@ test("Dev Mode is an icon beside the open-file buttons, and names the storage in
 });
 
 test("Open Cloud File becomes Open Dev Storage while Developer Mode is connected", async () => {
-  assert.match(appSource, /welcomeDev\.openRemote\.label/);
-  assert.match(appSource, /is-dev-storage/);
+  assert.match(pageSource, /dev\.openRemote\.label/);
+  assert.match(pageSource, /is-dev-storage/);
   const { deriveWelcomeDevFooter } = await import("../src/features/workspace/welcomeDevFooter.js");
   assert.equal(deriveWelcomeDevFooter({ mode: "neon_cloud" }).openRemote.label, "Open Cloud File");
   assert.equal(deriveWelcomeDevFooter({ mode: "custom_postgres", url: "" }).openRemote.label, "Open Dev Storage");

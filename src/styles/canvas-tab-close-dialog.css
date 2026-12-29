@@ -105,16 +105,6 @@
   .canvas-tab-close-dialog { animation: none; }
 }
 
-/* Local drafts list on the welcome / startup chooser. */
-.startup-canvas-drafts { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 6px; max-height: 180px; overflow-y: auto; }
-.startup-canvas-draft { display: flex; align-items: center; gap: 4px; border: 1px solid var(--ui-border, #dedede); border-radius: 10px; }
-.startup-canvas-draft-open { flex: 1; min-width: 0; display: grid; gap: 1px; padding: 8px 12px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 10px; }
-.startup-canvas-draft-open:hover, .startup-canvas-draft-open:focus-visible { background: rgb(128 128 128 / 12%); outline: none; }
-.startup-canvas-draft-open strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.startup-canvas-draft-open small { font-size: 11px; opacity: .65; }
-.startup-canvas-draft-delete { width: 28px; height: 28px; margin-right: 6px; border: 0; border-radius: 8px; background: transparent; color: inherit; font-size: 16px; cursor: pointer; opacity: .6; }
-.startup-canvas-draft-delete:hover { opacity: 1; background: rgb(180 67 47 / 14%); color: #b4432f; }
-
 /* Ctrl+S: the places a tab can be saved. */
 .save-where .canvas-tab-close-choice { display: flex; align-items: center; gap: 12px; min-height: 48px; }
 .save-where .canvas-tab-close-choice svg { flex: none; color: var(--ui-text-muted, #59636f); }

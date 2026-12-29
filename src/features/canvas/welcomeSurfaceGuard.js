@@ -28,9 +28,14 @@ export function swallowIfWelcomeSurfaceOpen(event, doc) {
   return true;
 }
 
-/** Window-capture guard that runs even when no canvas hook is mounted (Excalidraw pastes on document). */
-export function attachWelcomeIngestGuard(win = window) {
-  const handler = (event) => { swallowIfWelcomeSurfaceOpen(event, win.document); };
+/**
+ * Window-capture guard that runs even when no canvas hook is mounted (Excalidraw pastes on document).
+ * What is dragged over or dropped on the welcome page itself is handed to `onDrag`: it turns files into diagrams.
+ */
+export function attachWelcomeIngestGuard(win = window, onDrag = null) {
+  const handler = (event) => {
+    if (swallowIfWelcomeSurfaceOpen(event, win.document) && event.type !== "paste" && event.target?.closest?.(".startup-canvas-chooser")) onDrag?.(event);
+  };
   const events = ["paste", "drop", "dragover"];
   events.forEach((name) => win.addEventListener(name, handler, true));
   return () => events.forEach((name) => win.removeEventListener(name, handler, true));

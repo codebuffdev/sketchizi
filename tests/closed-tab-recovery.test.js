@@ -136,7 +136,7 @@ test("wiring: App archives before closing, offers the 6s toast, and binds Ctrl/C
 
 test("wiring: recovery entry points exist in tab bar, startup chooser, hamburger menu and command palette", () => {
   assert.match(read("../src/components/app/CanvasTabs.jsx"), /Recently closed/);
-  assert.match(readAppSourceSync(), /Local drafts · recently closed/);
+  assert.match(read("../src/features/workspace/WelcomePage.jsx"), /Local drafts · recently closed/);
   assert.match(read("../src/features/navigation/useNativeSketchiziMenu.js"), /data-closed-tabs-list/);
   const registry = read("../src/features/commands/commandRegistry.js");
   assert.match(registry, /files\.reopen-closed-tab/);

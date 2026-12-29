@@ -1,7 +1,7 @@
 import { showElements } from "./features/canvas/showElements.js";
 import { notionOpenFailure, readNotionOpenLink, stripNotionOpenLink } from "./features/notion/notionLinkParams.js";
 import { decideCloseTabShortcut, isCloseTabShortcut, isReopenTabShortcut, latestClosedTabId } from "./features/workspace/closeTabShortcut.js";
-import { DEVOPS_STUDIOS, diagramTabName, isDevOpsStudio, isDrawingTab, isKubernetesDiagramPart, offsetBesideDrawing, offsetInPlace, replaceKubernetesDiagram } from "./features/devops/devopsStudio.js";
+import { diagramTabName, isDevOpsStudio, isDrawingTab, isKubernetesDiagramPart, offsetBesideDrawing, offsetInPlace, replaceKubernetesDiagram } from "./features/devops/devopsStudio.js";
 import { useStorageTarget } from "./services/storage/useStorageTarget.js";
 import { createTrailingCoalescer, isCoalescibleTextEdit, textEditSignature } from "./features/canvas/textEditCoalescing.js";
 import { isShapeCreationActive, isTransformGestureActive, selectedIdsKey } from "./features/canvas/transformGesture.js";
@@ -22,10 +22,8 @@ import { offerExport, registerExportStudioShortcut } from "./features/navigation
 import { useMoreTools } from "./features/navigation/useMoreTools";
 import { useSketchiziPreferences } from "./features/navigation/useSketchiziPreferences";
 import { sceneFromEmbedSvg } from "./features/links/embedToCanvas.js";
-import { describeClosedAt, describeClosedContent, findClosedByOriginalId } from "./features/workspace/closedTabs.js";
-import { FILE_CARDS } from "./features/workspace/fileCards.jsx";
-import StudioGlyph from "./features/devops/StudioGlyph.jsx";
-import { WELCOME_CATEGORIES, filterWelcomeGroups } from "./features/workspace/welcomeCatalog.js";
+import { findClosedByOriginalId } from "./features/workspace/closedTabs.js";
+import WelcomePage from "./features/workspace/WelcomePage.jsx";
 import { getCommandPaletteShortcut, isCommandPaletteShortcut } from "./features/commands/platformShortcut.js";
 import { getInitialThemeMode } from "./features/navigation/themePreference.js";
 import { applyCanvasAppearance, getCanvasAppearanceFromBackground, getCanvasAppearanceRoughness } from "./features/navigation/canvasAppearance.js";
@@ -169,18 +167,6 @@ import "./styles/narrow-hud.css"; // phones / narrow windows: the compact HUD si
 import "./styles/drawing-dock.css"; // drawing tools + options bar (the only sheet that styles them)
 import "./styles/responsive-fluid.css"; // must stay the LAST stylesheet import
 
-// Welcome screen cards. Descriptions are real text (not CSS pseudo-content) so they are readable by assistive tech.
-const STARTUP_CANVAS_CHOICES = [
-  { mode: "infinite", accent: "infinity", tag: "Freeform", art: <><rect x="2" y="2" width="96" height="80" rx="7" /><circle cx="22" cy="32" r="5" /><rect x="52" y="14" width="10" height="10" rx="2" /><rect x="68" y="50" width="10" height="10" rx="2" /><rect x="42" y="56" width="10" height="10" rx="2" /><path d="M27 31C38 30 42 19 52 19M27 35c8 6 12 14 15 21M52 61h16" /><path d="M4 44c5-3 9-5 14-7" strokeDasharray="3 3" /></>, label: "Infinity", description: "A freeform canvas with no page boundaries.", icon: <path d="M3 12c2.2-5.8 5.2-5.8 9 0s6.8 5.8 9 0c-2.2-5.8-5.2-5.8-9 0S5.2 17.8 3 12Z" /> },
-  { mode: "todo", accent: "todo", tag: "Tasks", art: <><rect x="2" y="4" width="96" height="74" rx="6" /><path d="M10 12h18M42 12h18M74 12h18" /><rect x="8" y="20" width="22" height="14" rx="3" /><rect x="40" y="20" width="22" height="14" rx="3" /><rect x="72" y="20" width="22" height="14" rx="3" /><rect x="8" y="40" width="22" height="14" rx="3" /><rect x="40" y="40" width="22" height="14" rx="3" /><rect x="8" y="60" width="22" height="14" rx="3" /><path d="m47 27 3 3 6-6" /></>, label: "Todo", description: "Plan and track tasks for your canvas.", icon: <><rect x="4" y="3.5" width="16" height="17" rx="2" /><path d="m7.5 9 1.5 1.5L12 7.5M14 9h3M7.5 15l1.5 1.5 3-3M14 15h3" /></> },
-  { mode: "system-design", accent: "system", tag: "Architecture", art: <><ellipse cx="20" cy="32" rx="16" ry="6" /><path d="M4 32v18c0 3.3 7 6 16 6s16-2.7 16-6V32" /><rect x="66" y="4" width="30" height="26" rx="3" /><path d="M66 13h30M66 22h30" /><rect x="66" y="46" width="30" height="26" rx="3" /><path d="M66 55h30M66 64h30" /><path d="M36 40h8c8 0 8-23 16-23h6M36 46h8c8 0 8 29 16 29h6" /></>, className: "startup-canvas-option-system-design", label: "System Design", description: "Architect systems, simulate load & export stacks.", icon: <><rect x="9" y="3" width="6" height="5" rx="1" /><rect x="3" y="16" width="6" height="5" rx="1" /><rect x="15" y="16" width="6" height="5" rx="1" /><path d="M12 8v4M6 16v-4h12v4" /></> },
-  { mode: "network", accent: "network", tag: "Routing", art: <><circle cx="50" cy="14" r="10" /><path d="M40 14h20M50 4c5 5 5 15 0 20M50 4c-5 5-5 15 0 20M50 24v10" /><rect x="34" y="34" width="32" height="14" rx="3" /><path d="M40 41h.1M46 41h.1M52 41h8M40 48 18 60M50 48v12M60 48l22 12" /><rect x="6" y="60" width="24" height="16" rx="2" /><rect x="38" y="60" width="24" height="16" rx="2" /><rect x="70" y="60" width="24" height="16" rx="2" /><path d="M13 80h10M45 80h10M77 80h10" /></>, label: "Network", description: "Connect routers and PCs, then test the routes.", icon: <><circle cx="12" cy="12" r="9" /><path d="M12 10V5.5m0 0-1.8 1.8M12 5.5l1.8 1.8M12 14v4.5m0 0-1.8-1.8M12 18.5l1.8-1.8M5.5 12H10m0 0-1.8-1.8M10 12l-1.8 1.8M18.5 12H14m0 0 1.8-1.8M14 12l1.8 1.8" /></> },
-  { mode: "thinking", accent: "thinking", tag: "Ideas", art: <><rect x="34" y="30" width="32" height="16" rx="8" /><rect x="2" y="10" width="16" height="9" rx="4.5" /><rect x="2" y="57" width="16" height="9" rx="4.5" /><rect x="80" y="6" width="18" height="9" rx="4.5" /><rect x="80" y="34" width="18" height="9" rx="4.5" /><rect x="80" y="62" width="18" height="9" rx="4.5" /><path d="M34 38C26 38 24 15 18 15M34 38C26 38 24 62 18 62M66 38C74 38 74 11 80 11M66 38h14M66 38C74 38 74 66 80 66" /></>, className: "startup-canvas-option-thinking", label: "Brainstorming", description: "Collect ideas, connect them and sort them out.", icon: <><circle cx="5.5" cy="12" r="2.4" /><circle cx="18.5" cy="5.5" r="2.4" /><circle cx="18.5" cy="18.5" r="2.4" /><path d="M7.8 11c4-.3 5-4.5 9-4.6M7.8 13c4 .3 5 4.5 9 4.7" /></> },
-  { mode: "markdown", accent: "markdown", tag: "Notes", art: <><rect x="20" y="2" width="66" height="80" rx="6" /><path d="M12 14h16M12 30h16M12 46h16M12 62h16" /><path d="M38 16h28" strokeWidth="3" /><path d="M38 28h38M38 37h30" /><rect x="38" y="47" width="7" height="7" rx="1.5" /><path d="M51 50.5h22" /><rect x="38" y="61" width="7" height="7" rx="1.5" /><path d="M51 64.5h16" /></>, className: "startup-canvas-option-markdown", label: "Notebook", description: "Write notes, tick off lists and draw on the page.", icon: <><rect x="5" y="2.5" width="15.5" height="19" rx="2.5" /><path d="M2.5 7H7M2.5 12H7M2.5 17H7M11 8h5.5M11 12h5.5M11 16h3" /></> },
-  // One click each: these start from a file, so they are small buttons below the blank canvases, and cards when they are the only ones shown.
-  ...DEVOPS_STUDIOS.map(([mode, label, description]) => ({ mode, label, description, accent: "file", className: `startup-canvas-file-${mode}`, ...FILE_CARDS[mode] })),
-];
-
 /** What draws the studios' diagrams, with its product logos: loaded when the first one is made. The text is measured, so its font too. */
 const loadStudioScenes = async () => {
   const [parts, products, kubernetes, compose, sql, terraform, actions, compared] = await Promise.all([
@@ -206,10 +192,8 @@ function App() {
   const exitZenMode = useCallback(() => setIsZenMode(false), []);
   const [startupChooserOpen, setStartupChooserOpen] = useState(false);
   const tabStyle = useTabStyle();
-  // Welcome screen: category tab / intent chip and the search box filter the canvas cards.
-  const [welcomeCategory, setWelcomeCategory] = useState("all");
-  const [welcomeQuery, setWelcomeQuery] = useState("");
   const welcomeSearchRef = useRef(null);
+  const welcomeDropRef = useRef(null); // the welcome page puts here what handles a dropped file
   const [byodbModalOpen, setByodbModalOpen] = useState(false);
   const { mode: activeStorageMode } = useStorageTarget();
   // Welcome screen docked Developer bar: re-derived on every render, so it updates the moment Developer Mode is entered.
@@ -225,8 +209,10 @@ function App() {
   const [sqlStudioOpen, setSqlStudioOpen] = useState(false);
   const [terraformStudioOpen, setTerraformStudioOpen] = useState(false);
   const [actionsStudioOpen, setActionsStudioOpen] = useState(false);
-  const openDevOpsStudio = useCallback((id) => {
+  const [studioFiles, setStudioFiles] = useState(null); // files a studio is opened with, from the welcome page
+  const openDevOpsStudio = useCallback((id, files) => {
     if (!isDevOpsStudio(id)) return;
+    setStudioFiles(Array.isArray(files) ? files : null);
     setDockerStudioOpen(id === "docker");
     setKubernetesStudioOpen(id === "kubernetes");
     setSqlStudioOpen(id === "sql");
@@ -1133,7 +1119,7 @@ function App() {
   // Block paste/drop from reaching the canvas under the launch modal, and remember what the scene held when
   // the modal opened so anything that still slips in while it is open can be removed on choice.
   const chooserBaselineIdsRef = useRef(new Set());
-  useEffect(() => attachWelcomeIngestGuard(window), []);
+  useEffect(() => attachWelcomeIngestGuard(window, (event) => welcomeDropRef.current?.(event)), []);
   useEffect(() => {
     if (!startupChooserOpen) return;
     const scene = apiRef.current?.getSceneElementsIncludingDeleted?.() || apiRef.current?.getSceneElements?.() || [];
@@ -2077,13 +2063,6 @@ function App() {
     setStartupChooserOpen(true);
   }, [nothingOpen, startupChooserOpen, designStudioOpen]);
 
-  // Each time the welcome screen opens it starts unfiltered.
-  useEffect(() => {
-    if (!startupChooserOpen) return;
-    setWelcomeCategory("all");
-    setWelcomeQuery("");
-  }, [startupChooserOpen]);
-
   // While the welcome screen is open, Ctrl/Cmd+K focuses its search box (the command palette has nothing to act on
   // yet). Window capture runs before the palette's document listener; it is detached once a canvas is chosen.
   useEffect(() => {
@@ -2574,147 +2553,25 @@ function App() {
       )}
 
       {startupChooserOpen && sketchReady && (apiReady || noOpenCanvas) && (!cloudDiagramId || noOpenCanvas) && (collaborationCanEdit || noOpenCanvas) && (
-        <div className="startup-canvas-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && canvasTabs.length > 0) { startupChoiceMadeRef.current = true; setStartupChooserOpen(false); } }}>
-          <section className="startup-canvas-chooser" role="dialog" aria-modal="true" aria-labelledby="startup-canvas-title">
-            <div className="startup-canvas-header">
-              <div className="startup-canvas-topbar">
-                <div className="startup-canvas-brand">
-                  <img className="startup-canvas-logo" src="/sketchizi-icon.svg" alt="" width="28" height="28" />
-                  <span className="startup-canvas-eyebrow">Sketchizi</span>
-                  <span className="startup-canvas-version">v{String(packageJson.version || "").split(".").slice(0, 2).join(".")}</span>
-                </div>
-                <div className="startup-canvas-topbar-actions">
-                  {welcomeDev.badge && (
-                    <span className="startup-canvas-dev-badge" role="status"><span className="startup-canvas-dev-dot is-pulsing" aria-hidden="true" />{welcomeDev.badge}</span>
-                  )}
-                  <label className="startup-canvas-search">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg>
-                    <input
-                      ref={welcomeSearchRef}
-                      type="search"
-                      value={welcomeQuery}
-                      onChange={(event) => setWelcomeQuery(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === "Escape" && welcomeQuery) {
-                          event.preventDefault();
-                          event.stopPropagation();
-                          setWelcomeQuery("");
-                        } else if (event.key === "Enter") {
-                          // Enter opens the first matching canvas.
-                          const first = filterWelcomeGroups(STARTUP_CANVAS_CHOICES, { category: welcomeCategory, query: welcomeQuery })[0]?.choices[0];
-                          if (first) { event.preventDefault(); chooseStartupCanvas(first.mode); }
-                        }
-                      }}
-                      placeholder="Search canvas types, templates, or goals… (e.g., mindmap, flowchart, notes)"
-                      aria-label="Search canvas types, templates, or goals"
-                      autoComplete="off"
-                      spellCheck={false}
-                    />
-                    <kbd aria-hidden="true">{getCommandPaletteShortcut().label}</kbd>
-                  </label>
-                  <div className="startup-canvas-auth">
-                    <AuthenticationControl handlesAuthRequired={false} getElementCount={() => (apiRef.current?.getSceneElements?.() || []).length} />
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div className="startup-canvas-layout">
-              <aside className="startup-canvas-rail" aria-label="Continue">
-                <div className="startup-canvas-rail-scroll">
-                  <h3 className="startup-canvas-rail-title">Continue{closedTabs.length > 0 && <span className="startup-canvas-rail-count">{closedTabs.length}</span>}</h3>
-                  {closedTabs.length > 0 ? (
-                    <ul className="startup-canvas-drafts" aria-label="Local drafts · recently closed">
-                      {closedTabs.map((record) => (
-                        <li className="startup-canvas-draft" key={record.closedId}>
-                          <button type="button" className="startup-canvas-draft-open" onClick={() => reopenClosedTab(record.closedId)} title={`Reopen ${record.name}`}>
-                            <strong>{record.name}</strong>
-                            <small>{describeClosedAt(record)} · {describeClosedContent(record)} · browser draft</small>
-                          </button>
-                          <button type="button" className="startup-canvas-draft-delete" aria-label={`Delete draft ${record.name}`} title="Delete this draft permanently" onClick={() => deleteClosedTab(record.closedId)}>×</button>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="startup-canvas-rail-empty">Canvases you close show up here, so you can pick up where you left off.</p>
-                  )}
-                </div>
-              </aside>
-              <div className="startup-canvas-body">
-                <div className="startup-canvas-heading">
-                  <div className="startup-canvas-heading-text">
-                    <h2 id="startup-canvas-title">What would you like to create today?</h2>
-                    <p className="startup-canvas-lede">Start on a blank canvas, or turn a file into a diagram</p>
-                  </div>
-                  <div className="startup-canvas-open-actions" role="group" aria-label="Files and storage">
-                    <button type="button" className={`startup-canvas-open-btn startup-canvas-option startup-canvas-option-wide${welcomeDev.connected ? " is-dev-storage" : ""}`} onClick={() => setByodbModalOpen(true)} aria-label={welcomeDev.cta} title={`${welcomeDev.cta}: files are kept in ${welcomeDev.storage}`}>
-                      <span className="startup-canvas-option-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8.5 7.5-4.5 4.5 4.5 4.5M15.5 7.5l4.5 4.5-4.5 4.5" /></svg></span>
-                    </button>
-                    <button type="button" className="startup-canvas-open-btn startup-canvas-option startup-canvas-option-wide" onClick={() => setBrowserFilesOpen(true)} aria-label="Files in this browser" title="Files you saved in this browser">
-                      <span className="startup-canvas-option-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={BROWSER_FILES_ICON} /></svg></span>
-                    </button>
-                    <button type="button" className="startup-canvas-open-btn startup-canvas-option startup-canvas-option-wide" onClick={openLocalFileFromStartup} aria-label="Open Local File" title="Open Local File: from this device">
-                      <span className="startup-canvas-option-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h4l2 2.5h6a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z"/></svg></span>
-                    </button>
-                    <button type="button" className={`startup-canvas-open-btn startup-canvas-option startup-canvas-option-wide${welcomeDev.connected ? " is-dev-storage" : ""}`} onClick={openDashboard} data-storage-target={welcomeDev.connected ? "dev" : "cloud"} aria-label={welcomeDev.openRemote.label} title={`${welcomeDev.openRemote.label}: ${welcomeDev.openRemote.hint}`}>
-                      <span className="startup-canvas-option-icon">
-                        {welcomeDev.openRemote.icon === "database"
-                          ? <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7.5" ry="3" /><path d="M4.5 5.5v6.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V5.5M4.5 12v6.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V12" /></svg>
-                          : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h9.5a3.5 3.5 0 0 0 .6-6.95A5.5 5.5 0 0 0 6.4 9.6 4.2 4.2 0 0 0 7 18Z"/></svg>}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-                <div className="startup-canvas-filters" role="toolbar" aria-label="Canvas categories">
-                  {WELCOME_CATEGORIES.map((category) => (
-                    <button key={category.id} type="button" className={`startup-canvas-filter${welcomeCategory === category.id ? " is-active" : ""}`} aria-pressed={welcomeCategory === category.id} onClick={() => setWelcomeCategory(category.id)}>
-                      {category.label}
-                    </button>
-                  ))}
-                </div>
-                {(() => {
-                  const groups = filterWelcomeGroups(STARTUP_CANVAS_CHOICES, { category: welcomeCategory, query: welcomeQuery });
-                  if (!groups.length) {
-                    return (
-                      <div className="startup-canvas-empty" role="status">
-                        <strong>No canvas matches “{welcomeQuery.trim()}”.</strong>
-                        <button type="button" onClick={() => { setWelcomeQuery(""); setWelcomeCategory("all"); }}>Show all canvases</button>
-                      </div>
-                    );
-                  }
-                  const filtered = welcomeCategory !== "all" || welcomeQuery.trim() !== "";
-                  // One flat grid of blank canvases: the category switch already says what each is for. What starts from a file follows.
-                  const choices = groups.filter((entry) => entry.group.id !== "files").flatMap((entry) => entry.choices);
-                  const fromFile = groups.find((entry) => entry.group.id === "files");
-                  const card = (choice) => (
-                    <button key={choice.mode} type="button" className={`startup-canvas-option startup-canvas-option-${choice.accent}${choice.className ? ` ${choice.className}` : ""}`} onClick={() => chooseStartupCanvas(choice.mode)}>
-                      <span className="startup-canvas-option-icon">{choice.icon ? <svg viewBox="0 0 24 24" aria-hidden="true">{choice.icon}</svg> : <StudioGlyph studio={choice.mode} />}</span>
-                      <span className="startup-canvas-option-label">{choice.label}</span>
-                      <span className="startup-canvas-option-desc">{choice.about || choice.description}</span>
-                      <span className="startup-canvas-option-tag" aria-hidden="true">{choice.tag}</span>
-                      <svg className="startup-canvas-option-art" viewBox="0 0 100 84" aria-hidden="true" focusable="false">{choice.art}</svg>
-                    </button>
-                  );
-                  return (
-                    <div className={`startup-canvas-groups${filtered ? " is-filtered" : ""}`}>
-                      {choices.length > 0 && <div className="startup-canvas-options startup-canvas-options-canvases">{choices.map(card)}</div>}
-                      {fromFile && <section className="startup-canvas-files" aria-label={fromFile.group.title}>
-                        {welcomeCategory !== "files" && <h3>{fromFile.group.title}</h3>}
-                        {/* Shown alone they are cards like the rest; below the canvases, a row of small buttons. */}
-                        {!choices.length ? <div className="startup-canvas-options startup-canvas-options-files">{fromFile.choices.map(card)}</div> : <div className="startup-canvas-files-row">
-                          {fromFile.choices.map((choice) => (
-                            <button key={choice.mode} type="button" className={`startup-canvas-file startup-canvas-file-${choice.mode}`} onClick={() => chooseStartupCanvas(choice.mode)}>
-                              <span className="startup-canvas-file-icon"><StudioGlyph studio={choice.mode} /></span>
-                              <span className="startup-canvas-file-text"><strong>{choice.label}</strong><small>{choice.description}</small></span>
-                            </button>
-                          ))}
-                        </div>}
-                      </section>}
-                    </div>
-                  );
-                })()}
-              </div>
-            </div>
-          </section>
+        <div className="startup-canvas-backdrop" role="presentation">
+          <WelcomePage
+            version={String(packageJson.version || "").split(".").slice(0, 2).join(".")}
+            shortcut={getCommandPaletteShortcut().label}
+            searchRef={welcomeSearchRef}
+            dropRef={welcomeDropRef}
+            dev={welcomeDev}
+            account={<AuthenticationControl handlesAuthRequired={false} getElementCount={() => (apiRef.current?.getSceneElements?.() || []).length} />}
+            closedTabs={closedTabs}
+            onChoose={chooseStartupCanvas}
+            onOpenStudio={openDevOpsStudio}
+            onReopen={reopenClosedTab}
+            onDelete={deleteClosedTab}
+            onDevMode={() => setByodbModalOpen(true)}
+            onBrowserFiles={() => setBrowserFilesOpen(true)}
+            onLocalFile={openLocalFileFromStartup}
+            onRemoteFiles={openDashboard}
+            onBack={canvasTabs.length > 0 ? () => { startupChoiceMadeRef.current = true; setStartupChooserOpen(false); } : null}
+          />
         </div>
       )}
 
@@ -2801,7 +2658,7 @@ function App() {
       <TaskNoticeHost isDarkTheme={isDarkTheme} />
       <AiAskPanel open={aiAskOpen} onClose={() => setAiAskOpen(false)} apiRef={apiRef} persistSketchNow={persistSketchNow} saveTimerRef={saveTimerRef} mode={aiTabMode} getTabContent={getAiTabContent} />
 
-      {closedTabToast && (
+      {closedTabToast && !startupChooserOpen && (
         <div className="sketchizi-toast closed-tab-toast" role="status" aria-live="polite" key={closedTabToast.id}>
           <span>Closed “{closedTabToast.name}” (saved in local drafts){closedTabToast.usedBy ? `. Used in ${closedTabToast.usedBy} document${closedTabToast.usedBy === 1 ? "" : "s"}, which keep a saved picture.` : ""}</span>
           <button type="button" onClick={() => reopenClosedTab(closedTabToast.closedId)}>Reopen Tab</button>
@@ -2920,11 +2777,11 @@ function App() {
           here={isDrawingInPage ? "This drawing" : !startupChooserOpen && isDrawingTab(canvasTabs.find((tab) => tab.id === activeCanvasId)) && apiRef.current?.getSceneElements?.().length ? "This canvas" : ""}
         />
       )}
-      {dockerStudioOpen && <DockerComposeStudio onClose={() => setDockerStudioOpen(false)} onCreateDiagram={createComposeDiagram} onCompare={createComparison} onSwitch={openDevOpsStudio} diagramTabs={studioTabs} blankStart={startupChooserOpen} />}
-      {kubernetesStudioOpen && <KubernetesStudio onClose={() => setKubernetesStudioOpen(false)} onCreateDiagram={createKubernetesDiagram} onApplyResourceYaml={applyKubernetesResourceYaml} onCompare={createComparison} onSwitch={openDevOpsStudio} diagramTabs={studioTabs} blankStart={startupChooserOpen} />}
-      {sqlStudioOpen && <SqlStudio onClose={() => setSqlStudioOpen(false)} onCreateDiagram={createSqlDiagram} onCompare={createComparison} onSwitch={openDevOpsStudio} diagramTabs={studioTabs} blankStart={startupChooserOpen} />}
-      {terraformStudioOpen && <TerraformStudio onClose={() => setTerraformStudioOpen(false)} onCreateDiagram={createTerraformDiagram} onCompare={createComparison} onSwitch={openDevOpsStudio} diagramTabs={studioTabs} blankStart={startupChooserOpen} />}
-      {actionsStudioOpen && <ActionsStudio onClose={() => setActionsStudioOpen(false)} onCreateDiagram={createWorkflowDiagram} onCompare={createComparison} onSwitch={openDevOpsStudio} diagramTabs={studioTabs} blankStart={startupChooserOpen} />}
+      {dockerStudioOpen && <DockerComposeStudio onClose={() => setDockerStudioOpen(false)} onCreateDiagram={createComposeDiagram} onCompare={createComparison} onSwitch={openDevOpsStudio} diagramTabs={studioTabs} blankStart={startupChooserOpen} incomingFiles={studioFiles} />}
+      {kubernetesStudioOpen && <KubernetesStudio onClose={() => setKubernetesStudioOpen(false)} onCreateDiagram={createKubernetesDiagram} onApplyResourceYaml={applyKubernetesResourceYaml} onCompare={createComparison} onSwitch={openDevOpsStudio} diagramTabs={studioTabs} blankStart={startupChooserOpen} incomingFiles={studioFiles} />}
+      {sqlStudioOpen && <SqlStudio onClose={() => setSqlStudioOpen(false)} onCreateDiagram={createSqlDiagram} onCompare={createComparison} onSwitch={openDevOpsStudio} diagramTabs={studioTabs} blankStart={startupChooserOpen} incomingFiles={studioFiles} />}
+      {terraformStudioOpen && <TerraformStudio onClose={() => setTerraformStudioOpen(false)} onCreateDiagram={createTerraformDiagram} onCompare={createComparison} onSwitch={openDevOpsStudio} diagramTabs={studioTabs} blankStart={startupChooserOpen} incomingFiles={studioFiles} />}
+      {actionsStudioOpen && <ActionsStudio onClose={() => setActionsStudioOpen(false)} onCreateDiagram={createWorkflowDiagram} onCompare={createComparison} onSwitch={openDevOpsStudio} diagramTabs={studioTabs} blankStart={startupChooserOpen} incomingFiles={studioFiles} />}
       </Suspense>
     </div>
   );
