@@ -25,6 +25,9 @@ const SHAPES = {
   settings: <><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.500" /><circle cx="8" cy="17" r="2.500" /></>,
   terminal: <><rect x="3" y="4.500" width="18" height="15" rx="2.500" /><path d="m7 9.500 3 2.500-3 2.500M13 15h4" /></>,
   tools: <path d="M5.500 12h.01M12 12h.01M18.500 12h.01" strokeWidth="2.800" />,
+  area: <><rect x="3.500" y="4.500" width="17" height="15" rx="2.500" strokeDasharray="3.200 2.600" /><path d="M7.500 9h5" /></>,
+  note: <><path d="M5.500 4h13A1.500 1.500 0 0 1 20 5.500V14l-6 6H5.500A1.500 1.500 0 0 1 4 18.500v-13A1.500 1.500 0 0 1 5.500 4Z" /><path d="M20 14h-4.500a1.500 1.500 0 0 0-1.500 1.500V20M8 9h8M8 13h4" /></>,
+  rename: <path d="m5 19 1-4L16.500 4.500l3 3L9 18l-4 1ZM14 7l3 3" />,
   plus: <path d="M12 5v14M5 12h14" />,
 };
 export default function NetIcon({ name, size = 18 }) {

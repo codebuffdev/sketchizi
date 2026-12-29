@@ -6,10 +6,12 @@ import { adviceFor, shortProblem } from "../src/features/network-lab/networkAdvi
 import { autoSetup } from "../src/features/network-lab/networkAutoSetup.js";
 import { EXAMPLES } from "../src/features/network-lab/networkExamples.js";
 import { applyFix } from "../src/features/network-lab/networkFixes.js";
+import { areaAround, noteLines, pasteItems, removeItems, withInside } from "../src/features/network-lab/networkMarks.js";
 import { routerJobs, shortAddress } from "../src/features/network-lab/networkConfigText.js";
 import { H, W, cableLabels, cableLines } from "../src/features/network-lab/networkGeometry.js";
 import { exampleLab } from "../src/features/network-lab/networkExample.js";
-import { patchConfig, patchPort, readLab } from "../src/features/network-lab/networkModel.js";
+import { pictureSvg } from "../src/features/network-lab/networkPicture.js";
+import { patchConfig, patchPort, readLab, renameDevice } from "../src/features/network-lab/networkModel.js";
 import { findProblems, mainAddress, ping } from "../src/features/network-lab/networkSim.js";
 import { createLab, describeLab, setLabDescriber } from "../src/features/network-lab/newLab.js";
 import { labInWords } from "../src/features/network-lab/networkWords.js";
@@ -153,4 +155,36 @@ test("the card of a router says what it does, or how many networks it joins when
   const busy = { ...office, config: { ...office.config, ospf: { networks: [] }, dnsServer: true } };
   assert.equal(shortAddress(busy), "NAT, DHCP +2");
   assert.deepEqual(routerJobs(busy.config), ["NAT", "DHCP", "OSPF", "DNS"]);
+});
+
+test("areas and notes: read, moved with what stands in them, copied, removed, and in the picture", () => {
+  const office = EXAMPLES.find((item) => item.id === "office").make(), ids = ["R2", "SW2", "Branch-PC"].map((name) => by(office, name).id);
+  assert.equal("marks" in readLab(office), false, "a network without them is stored as before");
+  const area = { id: "area-1", kind: "area", text: "Branch", ...areaAround(ids.map((id) => office.devices.find((device) => device.id === id))) }, note = { id: "note-1", kind: "note", x: area.x + 30, y: area.y + 45, text: "Rented until May & June" };
+  const lab = readLab({ ...office, marks: [area, note, { id: "area-1", kind: "area" }, { id: "x", kind: "circle" }, null] });
+  assert.deepEqual(lab.marks.map((mark) => mark.id), ["area-1", "note-1"]);
+  assert.deepEqual(withInside(lab, ["area-1"]).sort(), ["area-1", "note-1", ...ids].sort());
+  assert.deepEqual(withInside(lab, [ids[0]]), [ids[0]]);
+  const emptied = removeItems(lab, ["area-1"]);
+  assert.equal(emptied.devices.length, office.devices.length, "what stood in the area stays");
+  assert.deepEqual(emptied.marks.map((mark) => mark.id), ["note-1"]);
+  const pasted = pasteItems(lab, lab, ["note-1", ids[2]], { x: 10, y: 10 });
+  assert.equal(pasted.ids.length, 2);
+  assert.equal(pasted.lab.marks.length, 3);
+  assert.equal(pasted.lab.devices.length, office.devices.length + 1);
+  const { svg } = pictureSvg(lab);
+  assert.match(svg, />Branch<\/text>/);
+  assert.match(svg, />Rented until May &amp; June<\/text>/);
+  assert.deepEqual(labInWords(lab).areas, ["Branch: R2, SW2, Branch-PC"]);
+  assert.deepEqual(labInWords(lab).notes, ["Rented until May & June"]);
+  assert.ok(noteLines(`one two ${"x".repeat(90)}\n\nend`).every((line) => line.length <= 34));
+});
+
+test("a machine gets a new name only when it is a good one", () => {
+  const lab = exampleLab(), router = by(lab, "R1");
+  assert.match(renameDevice(lab, router, "Main office").error, /hyphens/);
+  assert.match(renameDevice(lab, router, "").error, /needs a name/);
+  assert.match(renameDevice(lab, router, lab.devices.find((device) => device.id !== router.id).name).error, /already called/);
+  assert.equal(renameDevice(lab, router, "R1").lab, lab);
+  assert.equal(by(renameDevice(lab, router, "Edge").lab, "Edge").id, router.id);
 });

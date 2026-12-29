@@ -99,6 +99,8 @@ export function networkElements(network) {
   return [
     about("This is a computer network made of machines and cables. The settings of routers and switches are in Cisco IOS form. Lines beginning with Problem were found by the app."),
     ...network.devices.flatMap((device) => textRecords(`machine:${device.id}`, "rectangle", lines(`${device.kind} ${device.name}`, device.text, ...device.problems.map((text) => `Problem: ${text}`)))),
+    ...(network.areas || []).map((text) => about(`Area ${text}`)),
+    ...(network.notes || []).map((text) => about(`Note on the network: ${text}`)),
     ...network.cables.map((cable) => connector(`cable:${cable.id}`, `machine:${cable.from}`, `machine:${cable.to}`, lines(cable.label, ...cable.problems.map((text) => `Problem: ${text}`)))),
   ];
 }

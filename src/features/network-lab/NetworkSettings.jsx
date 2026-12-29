@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { cidr, maskOf, networkOf, parseIp, parsePrefix } from "./ipv4.js";
-import { addRoute, deviceById, linkAt, moveCable, otherEnd, patchConfig, patchDevice, patchPort, portsOf, roleOf, setAddress } from "./networkModel.js";
+import { addRoute, deviceById, linkAt, moveCable, otherEnd, patchConfig, patchPort, portsOf, renameDevice, roleOf, setAddress } from "./networkModel.js";
 import { isPortLive, leasesOf, requestLease } from "./networkSim.js";
 import { ROUTER_USES, parseVlans, vlanList } from "./networkConfigText.js";
 import { NamesSection, NatSection, OspfSection, RulesSection } from "./NetworkServices.jsx";
@@ -234,7 +234,7 @@ export default function NetworkSettings({ lab, device, commit, onLease, onText, 
   const role = roleOf(device);
   const Form = { host: HostSettings, router: RouterSettings, switch: SwitchSettings, internet: InternetSettings }[role];
   return (<>
-    <Section title="Name"><Field value={device.name} mono={false} placeholder="Name" onSave={(name) => { if (!name) return "It needs a name."; if (role !== "host" && role !== "internet" && !/^[a-z][a-z0-9-]{0,62}$/i.test(name)) return "Start with a letter; only letters, digits and hyphens."; if (lab.devices.some((other) => other.id !== device.id && other.name.toLowerCase() === name.toLowerCase())) return `Another machine is already called ${name}.`; commit(patchDevice(lab, device.id, { name: name.slice(0, 63) })); return ""; }} /></Section>
+    <Section title="Name"><Field value={device.name} mono={false} placeholder="Name" onSave={(name) => { const done = renameDevice(lab, device, name); if (done.lab) commit(done.lab); return done.error || ""; }} /></Section>
     <Form lab={lab} device={device} commit={commit} onLease={onLease} focus={focus} />
     {onText && <button type="button" className="nl-link nl-as-text" onClick={onText}>Show or paste it as commands</button>}
   </>);

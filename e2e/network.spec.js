@@ -168,3 +168,70 @@ test("the addresses on the cables can be switched off, also for the next visit",
   await expect(page.locator(".nl-root .nl-device").first()).toBeVisible();
   await expect(words).toHaveCount(0);
 });
+
+test("areas and notes: drawn, moved with their machines, renamed, removed, and kept after a reload", async ({ page }) => {
+  const tab = await openNetwork(page), parts = tab.getByRole("toolbar", { name: "Machines" });
+  await tab.getByRole("button", { name: /^Office and branch/ }).click();
+  // With machines selected the area goes around them.
+  await machine(tab, "R2").click();
+  await machine(tab, "SW2").click({ modifiers: ["Shift"] });
+  await parts.getByRole("button", { name: "Area" }).click();
+  await page.keyboard.type("Branch");
+  await page.keyboard.press("Enter");
+  const area = tab.getByRole("button", { name: "Area Branch" });
+  await expect(area).toBeVisible();
+  // Moving it takes them along.
+  const before = await machine(tab, "R2").boundingBox(), grip = await area.boundingBox();
+  await page.mouse.move(grip.x + 20, grip.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + 60, grip.y + 40, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => Math.round((await machine(tab, "R2").boundingBox()).x - before.x)).toBeGreaterThan(25);
+  // Without a selection the next drag draws one.
+  await page.keyboard.press("Escape");
+  await parts.getByRole("button", { name: "Area" }).click();
+  await expect(tab.getByText("Drag a box around the machines.")).toBeVisible();
+  const corner = await machine(tab, "Sales-PC").boundingBox();
+  await page.mouse.move(corner.x - 20, corner.y - 30);
+  await page.mouse.down();
+  await page.mouse.move(corner.x + corner.width + 10, corner.y + corner.height + 15, { steps: 5 });
+  await page.mouse.up();
+  await page.keyboard.type("Sales");
+  await page.keyboard.press("Enter");
+  await expect(tab.getByRole("button", { name: "Area Sales" })).toBeVisible();
+  // A note keeps its lines; one without words is not kept.
+  await parts.getByRole("button", { name: "Note" }).click();
+  await page.keyboard.type("Call the provider");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("before May");
+  await page.keyboard.press("Escape");
+  await expect(tab.locator(".nl-memo")).toHaveText("Call the provider\nbefore May");
+  await parts.getByRole("button", { name: "Note" }).click();
+  await page.keyboard.press("Escape");
+  await expect(tab.locator(".nl-memo")).toHaveCount(1);
+  await tab.getByRole("button", { name: "Area Sales" }).click();
+  await page.keyboard.press("Delete");
+  await expect(tab.locator(".nl-zone")).toHaveCount(1);
+  await expect(tab.locator(".nl-device")).toHaveCount(9);
+  await page.waitForTimeout(1500); // the tab saves a moment later
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Area Branch" })).toBeVisible();
+  await expect(page.locator(".nl-memo")).toContainText("before May");
+});
+
+test("double-clicking the name of a machine renames it, the rest of the card opens the terminal", async ({ page }) => {
+  const tab = await openNetwork(page);
+  await tab.getByRole("button", { name: /^Office and branch/ }).click();
+  const router = tab.getByRole("button", { name: "Router R1" });
+  await router.locator(".nl-name").dblclick();
+  await page.keyboard.type("Main office");
+  await page.keyboard.press("Enter");
+  await expect(tab.getByRole("alert")).toContainText("hyphens");
+  await tab.getByRole("textbox", { name: "Name of R1" }).fill("Main-Office");
+  await page.keyboard.press("Enter");
+  const renamed = tab.getByRole("button", { name: "Router Main-Office" });
+  await expect(renamed).toBeVisible();
+  await expect(tab.getByRole("complementary")).toHaveCount(0);
+  await renamed.locator(".nl-tile").dblclick({ force: true });
+  await expect(tab.getByRole("log", { name: "Terminal of Main-Office" })).toBeVisible();
+});

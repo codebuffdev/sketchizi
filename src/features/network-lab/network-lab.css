@@ -3,7 +3,7 @@
   /* The page of the drawing tabs, and the surfaces, lines and inks of the drawing tools (drawing-dock.css). */
   --nl-bg: #f8fafc; --nl-grid: #e8ecf0; --nl-card: var(--dd-surface); --nl-soft: var(--dd-hover); --nl-border: var(--dd-line); --nl-strong: #b9c2cc; --nl-text: var(--dd-ink); --nl-text-2: var(--dd-muted);
   --nl-accent: var(--dd-accent); --nl-on-accent: var(--dd-on-accent); --nl-tint: var(--dd-tint); --nl-shadow: var(--dd-shadow);
-  --nl-good: #059669; --nl-bad: #dc2626; --nl-warn: #b45309; --nl-wait: #94a3b8; --nl-line: #8a95a3; --nl-prompt: #047857;
+  --nl-good: #059669; --nl-bad: #dc2626; --nl-warn: #b45309; --nl-wait: #94a3b8; --nl-line: #8a95a3; --nl-prompt: #047857; --nl-note: #fdf3d3;
   --nl-pc: #0284c7; --nl-server: #c26a05; --nl-switch: #059669; --nl-router: #e11d48; --nl-internet: #7c5cd6; /* one color for each kind of machine */
   --nl-mono: "JetBrains Mono", Consolas, ui-monospace, monospace;
   --nl-row: calc(var(--header-top, 14px) + var(--top-row-height, 44px) + 8px);
@@ -14,7 +14,7 @@
 @media (display-mode: window-controls-overlay), (display-mode: standalone) and (min-width: 768px), (display-mode: fullscreen) and (min-width: 768px) { .nl-root { --nl-row: 10px; } }
 .nl-root.is-dark {
   --nl-bg: #121212; --nl-grid: #1f2022; --nl-strong: #4d5764;
-  --nl-good: #5fc39a; --nl-bad: #f08983; --nl-warn: #e0ab55; --nl-wait: #64707e; --nl-line: #6d7887; --nl-prompt: var(--nl-good);
+  --nl-good: #5fc39a; --nl-bad: #f08983; --nl-warn: #e0ab55; --nl-wait: #64707e; --nl-line: #6d7887; --nl-prompt: var(--nl-good); --nl-note: #3a3322;
   --nl-pc: #6fb3e0; --nl-server: #e0ab55; --nl-switch: #5fc39a; --nl-router: #e08a9c; --nl-internet: #a99bea;
 }
 .nl-root *, .nl-root *::before, .nl-root *::after { box-sizing: border-box; }
@@ -88,6 +88,31 @@
 .nl-ghost { position: fixed; z-index: 60; display: grid; place-items: center; width: 60px; height: 52px; margin: -26px 0 0 -30px; border: 1.5px solid var(--nl-accent); border-radius: 12px; background: var(--nl-card); color: var(--nl-accent); box-shadow: var(--nl-shadow); pointer-events: none; }
 
 .nl-empty { position: absolute; left: 50%; top: 50%; width: min(340px, calc(100% - 40px)); transform: translate(-50%, -50%); color: var(--nl-text-2); font-size: 14px; text-align: center; pointer-events: none; }
+
+/* ---- areas and notes ---- */
+.nl-zone { position: absolute; left: 0; top: 0; border: 1.5px solid var(--nl-wait); border-radius: 16px; pointer-events: none; }
+.nl-zone.is-selected { border-color: var(--nl-accent); box-shadow: 0 0 0 3px var(--nl-tint); }
+.nl-zone > i { position: absolute; cursor: grab; pointer-events: auto; touch-action: none; }
+.nl-zone > .is-n { inset: -8px -8px auto; height: 16px; } .nl-zone > .is-s { inset: auto -8px -8px; height: 16px; }
+.nl-zone > .is-w { inset: -8px auto -8px -8px; width: 16px; } .nl-zone > .is-e { inset: -8px -8px -8px auto; width: 16px; }
+.nl-zone > :is(.is-nw, .is-ne, .is-sw, .is-se) { width: 12px; height: 12px; border: 2px solid var(--nl-accent); border-radius: 4px; background: var(--nl-card); }
+.nl-zone > .is-nw { left: -7px; top: -7px; cursor: nwse-resize; } .nl-zone > .is-se { right: -7px; bottom: -7px; cursor: nwse-resize; }
+.nl-zone > .is-ne { right: -7px; top: -7px; cursor: nesw-resize; } .nl-zone > .is-sw { left: -7px; bottom: -7px; cursor: nesw-resize; }
+.nl-zone-name { position: absolute; left: 6px; top: 6px; max-width: calc(100% - 12px); padding: 3px 8px; overflow: hidden; color: var(--nl-text-2); font-size: 13px; font-weight: 600; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; cursor: grab; pointer-events: auto; touch-action: none; }
+.nl-zone-name.is-empty { opacity: 0.6; font-weight: 400; }
+.nl-memo { position: absolute; left: 0; top: 0; width: max-content; max-width: 241px; padding: 7px 10px; border-radius: 8px; background: var(--nl-note); font-size: 13px; line-height: 18px; overflow-wrap: anywhere; white-space: pre-wrap; cursor: grab; touch-action: none; }
+.nl-memo.is-selected { box-shadow: 0 0 0 2px var(--nl-accent); }
+.nl-root.is-drawing .nl-world-area, .nl-root.is-drawing .nl-world-area * { cursor: crosshair; }
+.nl-name { pointer-events: auto; }
+.nl-device.is-selected .nl-name { cursor: text; }
+.nl-typing { position: relative; display: grid; pointer-events: auto; }
+.app .nl-root.nl-root.nl-root .nl-typing :is(input, textarea) { width: 100%; min-width: 0; height: auto; margin: 0; padding: 0; border: 0 !important; border-radius: 0; outline: none !important; background: transparent; color: inherit; font: inherit; line-height: inherit; resize: none; overflow: hidden; box-shadow: none !important; user-select: text; -webkit-user-select: text; }
+.nl-words .nl-typing { overflow: visible; font-size: 13.5px; font-weight: 600; line-height: 1.3; box-shadow: 0 1.5px var(--nl-accent); }
+.nl-zone-name .nl-typing { width: 180px; box-shadow: 0 1.5px var(--nl-accent); }
+.nl-memo .nl-typing::after { content: attr(data-text) " "; min-height: 18px; visibility: hidden; white-space: pre-wrap; }
+.nl-memo .nl-typing > textarea, .nl-memo .nl-typing::after { grid-area: 1 / 1; min-width: 130px !important; overflow-wrap: anywhere; }
+.nl-wrong { position: absolute; z-index: 9; top: calc(100% + 24px); left: -53px; width: 200px; padding: 6px 9px; border-radius: 8px; background: var(--nl-bad); color: #fff; font-size: 12px; font-weight: 500; white-space: normal; }
+.is-dark .nl-wrong { color: #0f172a; }
 
 /* ---- an empty tab ---- */
 .nl-startscreen { position: absolute; z-index: 2; inset: 0; display: grid; align-content: safe center; justify-items: center; gap: 24px; padding: 72px 76px 84px; overflow-y: auto; pointer-events: none; }
@@ -410,7 +435,9 @@
   .app:has(.nl-root.is-touring) .sk-hud-dock { display: none; }
   .nl-head { padding: 0 8px; }
   .nl-bar > button { padding: 0 9px; }
-  .nl-palette > button { min-width: 54px; }
+  .nl-palette { width: calc(100% - 16px); }
+  .nl-palette > button { flex: 1 1 auto; min-width: 0; padding: 5px 1px 4px; font-size: 11px; }
+  .nl-palette > hr { margin: 0 2px; }
   .nl-corner { bottom: calc(80px + var(--safe-bottom, 0px)); left: 8px; }
   .nl-menu.is-examples { left: 50%; width: min(350px, calc(100vw - 16px)); transform: translateX(-50%); }
   .nl-advice, .nl-strip, .nl-result { flex-wrap: wrap; padding-block: 7px; font-size: 13px; }

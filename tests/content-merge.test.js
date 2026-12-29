@@ -87,3 +87,12 @@ test("the order of the fields does not matter, the content does", () => {
   assert.equal(sameDocument(net(lab), net(removeDevices(lab, [pcs[0].id]))), false, "two empty drawings are not the same document");
   assert.deepEqual(contentSignatures({}), {});
 });
+
+test("an area drawn here and a note written there are both kept, also in a network that had neither", () => {
+  const area = { id: "area-1", kind: "area", x: 0, y: 0, width: 300, height: 200, text: "Office" }, note = { id: "note-1", kind: "note", x: 5, y: 5, text: "Call" };
+  const first = merge(net(lab), net({ ...lab, marks: [area] }), net({ ...lab, marks: [note] }));
+  assert.deepEqual(own(first.document).marks.map((mark) => mark.id).sort(), ["area-1", "note-1"]);
+  assert.deepEqual(first.contestedIds, []);
+  const both = { ...lab, marks: [area, note] }, moved = merge(net(both), net({ ...lab, marks: [{ ...area, x: 50 }, note] }), net({ ...lab, marks: [{ ...area, text: "Main office" }] }));
+  assert.deepEqual(own(moved.document).marks, [{ ...area, x: 50, text: "Main office" }]);
+});

@@ -35,7 +35,13 @@ export function readLab(value) {
     used.add(`${link.a.device} ${link.a.port}`); used.add(`${link.b.device} ${link.b.port}`);
     return true;
   });
-  return { ...lab, schemaVersion: LAB_VERSION, title: String(lab.title || "Network"), devices, links };
+  return { ...lab, schemaVersion: LAB_VERSION, title: String(lab.title || "Network"), devices, links, ...(Array.isArray(lab.marks) ? { marks: readMarks(lab.marks, seen) } : {}) };
+}
+
+function readMarks(marks, seen) {
+  const number = (value, least = -Infinity) => Math.max(least, Number(value) || 0);
+  return marks.filter((mark) => mark && (mark.kind === "area" || mark.kind === "note") && typeof mark.id === "string" && !seen.has(mark.id) && seen.add(mark.id))
+    .map((mark) => ({ ...mark, x: number(mark.x), y: number(mark.y), text: String(mark.text ?? ""), ...(mark.kind === "area" ? { width: number(mark.width, 80), height: number(mark.height, 60) } : {}) }));
 }
 
 /** A switch passes frames as soon as it has power; the ports of a router are off until someone turns them on. */
@@ -48,6 +54,13 @@ export function defaultConfig(kind) {
 }
 
 export const deviceById = (lab, id) => lab.devices.find((device) => device.id === id) || null;
+/** `{ lab }` with the new name, or `{ error }`. */
+export function renameDevice(lab, device, name) {
+  if (!name) return { error: "It needs a name." };
+  if (KINDS[device.kind].role !== "host" && KINDS[device.kind].role !== "internet" && !/^[a-z][a-z0-9-]{0,62}$/i.test(name)) return { error: "Start with a letter; only letters, digits and hyphens." };
+  if (lab.devices.some((other) => other.id !== device.id && other.name.toLowerCase() === name.toLowerCase())) return { error: `Another machine is already called ${name}.` };
+  return { lab: name === device.name ? lab : patchDevice(lab, device.id, { name: name.slice(0, 63) }) };
+}
 export const patchDevice = (lab, id, change) => ({ ...lab, devices: lab.devices.map((device) => (device.id === id ? { ...device, ...(typeof change === "function" ? change(device) : change) } : device)) });
 export const patchConfig = (lab, id, change) => patchDevice(lab, id, (device) => ({ config: { ...device.config, ...(typeof change === "function" ? change(device.config) : change) } }));
 export const patchPort = (lab, id, port, change) => patchConfig(lab, id, (config) => (port.includes(".")

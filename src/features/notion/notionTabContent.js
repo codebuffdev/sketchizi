@@ -21,10 +21,12 @@ export function buildTabNotionContent(tab, mode, { renderSvg = renderTabSvg } = 
   }
 
   if (mode === "network") {
-    const { devices, cables } = describeLab(tab?.networkLab);
+    const { devices, cables, areas = [], notes = [] } = describeLab(tab?.networkLab);
     const markdown = [
       ...devices.map((device) => `## ${oneLine(device.name)}\n\n${device.kind}\n\n\`\`\`\n${device.text}\n\`\`\``),
       ...(cables.length ? [`## Cables\n\n${cables.map((cable) => `- ${oneLine(cable.label)}`).join("\n")}`] : []),
+      ...(areas.length ? [`## Areas\n\n${areas.map((text) => `- ${oneLine(text)}`).join("\n")}`] : []),
+      ...(notes.length ? [`## Notes\n\n${notes.map((text) => `- ${oneLine(text)}`).join("\n")}`] : []),
     ].join("\n\n");
     return { markdown, candidates: [] };
   }

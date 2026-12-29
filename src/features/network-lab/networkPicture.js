@@ -2,18 +2,21 @@
 import { configText, shortAddress } from "./networkConfigText.js";
 import { H, W, cableLabels, cableLines } from "./networkGeometry.js";
 import { isCiscoLike, kindOf } from "./networkModel.js";
+import { NOTE, allItems, boundsOf, boxOf, marksOf, noteLines } from "./networkMarks.js";
 import { findProblems } from "./networkSim.js";
 
 const escape = (text) => String(text).replace(/[&<>"]/g, (sign) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[sign]);
 const cut = (text, most) => (text.length > most ? `${text.slice(0, most - 1)}…` : text);
-const LIGHT = { page: "#f8fafc", card: "#ffffff", border: "#dfe3e8", text: "#1f2933", soft: "#59636f", good: "#8a95a3", bad: "#dc2626", warn: "#b45309", setup: "#94a3b8", pc: "#0284c7", server: "#c26a05", switch: "#059669", router: "#e11d48", internet: "#7c5cd6" };
-const DARK = { page: "#121212", card: "#1d2127", border: "#343b45", text: "#e8ebef", soft: "#a7b0bc", good: "#6d7887", bad: "#f08983", warn: "#e0ab55", setup: "#64707e", pc: "#6fb3e0", server: "#e0ab55", switch: "#5fc39a", router: "#e08a9c", internet: "#a99bea" };
+const LIGHT = { page: "#f8fafc", note: "#fdf3d3", card: "#ffffff", border: "#dfe3e8", text: "#1f2933", soft: "#59636f", good: "#8a95a3", bad: "#dc2626", warn: "#b45309", setup: "#94a3b8", pc: "#0284c7", server: "#c26a05", switch: "#059669", router: "#e11d48", internet: "#7c5cd6" };
+const DARK = { page: "#121212", note: "#3a3322", card: "#1d2127", border: "#343b45", text: "#e8ebef", soft: "#a7b0bc", good: "#6d7887", bad: "#f08983", warn: "#e0ab55", setup: "#64707e", pc: "#6fb3e0", server: "#e0ab55", switch: "#5fc39a", router: "#e08a9c", internet: "#a99bea" };
 const SANS = "Inter, 'Segoe UI', Roboto, Arial, sans-serif";
 
 /** `{ svg, width, height }`. `iconOf(kind)` gives the drawing of a machine, as SVG for a 24 by 24 box. */
 export function pictureSvg(lab, { dark = false, addresses = true, iconOf = () => "" } = {}) {
-  const look = dark ? DARK : LIGHT, margin = 40, xs = lab.devices.map((device) => device.x), ys = lab.devices.map((device) => device.y);
-  const left = Math.min(...xs) - margin, top = Math.min(...ys) - margin, width = Math.ceil(Math.max(...xs) + W + margin - left), height = Math.ceil(Math.max(...ys) + H + margin - top);
+  const look = dark ? DARK : LIGHT, margin = 40, pen = globalThis.document?.createElement("canvas").getContext("2d");
+  if (pen) pen.font = `13px ${SANS}`;
+  const measure = pen ? (text) => pen.measureText(text).width : undefined, around = boundsOf(allItems(lab), measure);
+  const left = around.x - margin, top = around.y - margin, width = Math.ceil(around.width + margin * 2), height = Math.ceil(around.height + margin * 2);
   const levels = new Map(), rank = { setup: 1, warn: 2, bad: 3 };
   for (const { link, level } of findProblems(lab)) if (link && (rank[levels.get(link)] || 0) < rank[level]) levels.set(link, level);
   const lines = cableLines(lab), round = (value) => Math.round(value * 10) / 10;
@@ -31,7 +34,12 @@ export function pictureSvg(lab, { dark = false, addresses = true, iconOf = () =>
       + `<text x="${x + 53}" y="${y + 27}" font-family="${SANS}" font-size="13.5" font-weight="600" fill="${look.text}">${escape(cut(device.name, 12))}</text>`
       + `<text x="${x + 53}" y="${y + 43}" font-family="${SANS}" font-size="11.5" fill="${look.soft}">${escape(cut(address, 17))}</text>`;
   });
-  return { width, height, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${left} ${top} ${width} ${height}"><rect x="${left}" y="${top}" width="${width}" height="${height}" fill="${look.page}"/>${cables.join("")}${labels.join("")}${cards.join("")}</svg>` };
+  const areas = marksOf(lab).filter((mark) => mark.kind === "area").map(({ x, y, width: wide, height: high, text }) => `<rect x="${x}" y="${y}" width="${wide}" height="${high}" rx="16" fill="none" stroke="${look.setup}" stroke-width="1.5"/><text x="${x + 14}" y="${y + 23}" font-family="${SANS}" font-size="13" font-weight="600" fill="${look.soft}">${escape(text)}</text>`);
+  const notes = marksOf(lab).filter((mark) => mark.kind === "note").map((mark) => {
+    const { x, y, width: wide, height: high } = boxOf(mark, measure);
+    return `<rect x="${x}" y="${y}" width="${wide}" height="${high}" rx="8" fill="${look.note}"/>${noteLines(mark.text, measure).map((line, index) => `<text x="${x + NOTE.pad}" y="${y + 20 + index * NOTE.line}" font-family="${SANS}" font-size="13" fill="${look.text}">${escape(line)}</text>`).join("")}`;
+  });
+  return { width, height, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${left} ${top} ${width} ${height}"><rect x="${left}" y="${top}" width="${width}" height="${height}" fill="${look.page}"/>${areas.join("")}${cables.join("")}${labels.join("")}${cards.join("")}${notes.join("")}</svg>` };
 }
 
 /** The configuration of every machine, one after the other. */

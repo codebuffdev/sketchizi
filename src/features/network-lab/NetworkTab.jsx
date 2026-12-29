@@ -17,7 +17,9 @@ import { EXPORT_EVENT } from "../navigation/exportStudioShortcut.js";
 import NetworkPackets from "./NetworkPackets.jsx";
 import { MOST_RECORDS, leaseRecord, recordsOf, totalsOf } from "./networkPackets.js";
 import { TOUR_EVENT } from "../diagram-tour/tourEvent.js";
-import { KINDS, MAX_DEVICES, addDevice, checkConnection, connect, deviceById, isCiscoLike, kindOf, pasteDevices, readLab, removeDevices, removeLinks } from "./networkModel.js";
+import { KINDS, MAX_DEVICES, addDevice, checkConnection, connect, deviceById, isCiscoLike, kindOf, readLab, removeLinks, renameDevice } from "./networkModel.js";
+import { AREA_LEAST, MAX_MARKS, addMark, allItems, areaAround, boundsOf, boxOf, cleanText, hasItem, isEmptyLab, markById, marksOf, newMark, pasteItems, patchItems, removeItems, withInside } from "./networkMarks.js";
+import NetworkMark, { NameEditor } from "./NetworkMark.jsx";
 import { findProblems, mainAddress, ping, requestLease, visit } from "./networkSim.js";
 import { setLabDescriber } from "./newLab.js";
 import { labInWords } from "./networkWords.js";
@@ -52,8 +54,11 @@ const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").match
 export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming = null, active = true, isDarkTheme, onChange, showToast }) {
   const [lab, setLabState] = useState(() => readLab(stored));
   const [view, setViewState] = useState(() => lastViews.get(tabId) || { x: 0, y: 0, zoom: 1 });
-  const [selected, setSelected] = useState([]); // machine ids
+  const [selected, setSelected] = useState([]); // machines, areas and notes, by id
   const [cableId, setCableId] = useState(null);
+  const [drawing, setDrawing] = useState(false); // the next drag draws an area
+  const [draft, setDraft] = useState(null); // an area or note that has no text yet, so not part of the network yet
+  const [editing, setEditing] = useState(null); // whose name or text is being typed
   const [panel, setPanel] = useState(null); // "machine" | "cable" | "planner" | "problems" | "save" | "setup" | "packets"
   const [part, setPart] = useState("settings");
   const [sessions, setSessions] = useState({});
@@ -110,7 +115,7 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
     arrived.current = incoming.nonce;
     const next = readLab(incoming.networkLab);
     commit(next);
-    setSelected((ids) => ids.filter((id) => deviceById(next, id)));
+    setSelected((ids) => ids.filter((id) => hasItem(next, id)));
     setCableId((id) => (next.links.some((link) => link.id === id) ? id : null));
   }, [incoming, commit]);
   const travel = (from, to) => {
@@ -119,7 +124,7 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
     history.current = { ...history.current, [from]: history.current[from].slice(0, -1), [to]: [...history.current[to], labRef.current] };
     setLab(next);
     setResult(null);
-    setSelected((ids) => (ids.every((id) => deviceById(next, id)) ? ids : ids.filter((id) => deviceById(next, id))));
+    setSelected((ids) => (ids.every((id) => hasItem(next, id)) ? ids : ids.filter((id) => hasItem(next, id))));
   };
   const undo = () => travel("past", "future"), redo = () => travel("future", "past");
 
@@ -147,12 +152,12 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
   }, [setView]);
   /** Everything in the free part of the stage: below the bars and beside an open panel. */
   const fit = useCallback((withPanel = Boolean(panelRef.current), below = 0) => {
-    const { devices } = labRef.current, box = stageRef.current?.getBoundingClientRect();
+    const around = boundsOf(allItems(labRef.current)), box = stageRef.current?.getBoundingClientRect();
     if (!box?.width) return;
     const phone = box.width < 700, right = !phone && withPanel ? PANEL + 80 : phone ? 16 : 80, left = phone ? 16 : 40, top = phone ? 170 : 162, bottom = (phone ? (withPanel ? box.height * 0.5 : 130) : 92) + below; // below the two rows at the top, above the machines
     const width = Math.max(120, box.width - left - right), height = Math.max(120, box.height - top - bottom);
-    if (!devices.length) { setView({ x: left + width / 2, y: top + height / 2, zoom: 1 }); return; }
-    const x1 = Math.min(...devices.map((item) => item.x)), y1 = Math.min(...devices.map((item) => item.y)), x2 = Math.max(...devices.map((item) => item.x + W)), y2 = Math.max(...devices.map((item) => item.y + H));
+    if (!around) { setView({ x: left + width / 2, y: top + height / 2, zoom: 1 }); return; }
+    const { x: x1, y: y1 } = around, x2 = x1 + around.width, y2 = y1 + around.height;
     const zoom = clamp(Math.min(width / (x2 - x1), height / (y2 - y1), 1.15), MIN_ZOOM, MAX_ZOOM);
     setView({ zoom, x: left + (width - (x2 - x1) * zoom) / 2 - x1 * zoom, y: top + (height - (y2 - y1) * zoom) / 2 - y1 * zoom });
   }, [setView]);
@@ -188,6 +193,7 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
   const linesRef = useRef(lines);
   linesRef.current = lines;
   const chosen = selected.length === 1 ? deviceById(lab, selected[0]) : null;
+  const chosenMark = selected.length === 1 ? markById(lab, selected[0]) : null;
   const chosenCable = lab.links.find((link) => link.id === cableId) || null;
   const shownPanel = panel === "machine" ? (chosen ? "machine" : null) : panel === "cable" ? (chosenCable ? "cable" : null) : panel;
 
@@ -288,31 +294,36 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
     commit(next.lab);
     pick([next.device.id]);
   };
-  const freeSpot = (current) => {
+  const freeSpot = (current, size = { width: W, height: H }) => {
     const box = stageRef.current.getBoundingClientRect(), { x, y, zoom } = viewRef.current;
     const middle = { x: (box.width / 2 - (shownPanel && box.width > 900 ? PANEL / 2 : 0) - x) / zoom - W / 2, y: (box.height / 2 - y) / zoom - H / 2 };
     for (let ring = 0; ring < 12; ring += 1) for (let index = 0; index < Math.max(1, ring * 8); index += 1) {
       const angle = (index / Math.max(1, ring * 8)) * Math.PI * 2, spot = { x: Math.round(middle.x + Math.cos(angle) * ring * 90), y: Math.round(middle.y + Math.sin(angle) * ring * 70) };
-      if (!current.devices.some((device) => Math.abs(device.x - spot.x) < W + 30 && Math.abs(device.y - spot.y) < H + 30)) return spot;
+      // Clear of everything; an area may be around it, but its edge may not run through it.
+      const clear = (item) => {
+        const box = boxOf(item), inside = item.kind === "area" && spot.x > box.x && spot.y > box.y + 30 && spot.x + size.width < box.x + box.width && spot.y + size.height < box.y + box.height;
+        return inside || spot.x >= box.x + box.width + 30 || spot.x + size.width + 30 <= box.x || spot.y >= box.y + box.height + 30 || spot.y + size.height + 30 <= box.y;
+      };
+      if (allItems(current).every(clear)) return spot;
     }
     return middle;
   };
   const remove = () => {
-    if (selected.length) commit(removeDevices(lab, selected));
+    if (selected.length) commit(removeItems(lab, selected));
     else if (cableId) commit(removeLinks(lab, [cableId]));
     else return;
     pick([]); setPanel(null); setResult(null);
   };
   const addCopies = (source, ids, shift) => {
     const { current } = labRef;
-    if (current.devices.length + ids.length > MAX_DEVICES) { showToast?.(`A network can have ${MAX_DEVICES} machines.`, "error"); return; }
-    const next = pasteDevices(current, source, ids, shift);
+    if (current.devices.length + ids.filter((id) => deviceById(source, id)).length > MAX_DEVICES) { showToast?.(`A network can have ${MAX_DEVICES} machines.`, "error"); return; }
+    const next = pasteItems(current, source, ids, shift);
     if (next.ids.length) { commit(next.lab); pick(next.ids); }
   };
   const duplicate = () => addCopies(labRef.current, selected, { x: 40, y: 40 });
   const copy = (event) => {
     if (!selected.length) return false;
-    const text = lab.devices.filter((device) => selected.includes(device.id)).map((device) => device.name).join("\n");
+    const text = allItems(lab).filter((item) => selected.includes(item.id)).map((item) => item.name || item.text || "Area").join("\n");
     event.clipboardData?.setData("text/plain", text);
     copied = { lab, ids: selected, text, times: 0 };
     return true;
@@ -321,14 +332,67 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
   const paste = (event) => {
     if (!copied || event.clipboardData?.getData("text/plain").replace(/\r/g, "") !== copied.text) return false;
     copied.times += 1;
-    const group = copied.lab.devices.filter((device) => copied.ids.includes(device.id));
+    const group = allItems(copied.lab).filter((item) => copied.ids.includes(item.id)), around = boundsOf(group);
     let shift = { x: 40 * copied.times, y: 40 * copied.times };
-    if (!group.some((device) => deviceById(labRef.current, device.id))) {
-      const area = stageRef.current.getBoundingClientRect(), { x, y, zoom } = viewRef.current, middle = (key, size) => (Math.min(...group.map((device) => device[key])) + Math.max(...group.map((device) => device[key])) + size) / 2;
-      shift = { x: Math.round((area.width / 2 - x) / zoom - middle("x", W)) + shift.x - 40, y: Math.round((area.height / 2 - y) / zoom - middle("y", H)) + shift.y - 40 };
+    if (!group.some((item) => hasItem(labRef.current, item.id))) {
+      const area = stageRef.current.getBoundingClientRect(), { x, y, zoom } = viewRef.current;
+      shift = { x: Math.round((area.width / 2 - x) / zoom - around.x - around.width / 2) + shift.x - 40, y: Math.round((area.height / 2 - y) / zoom - around.y - around.height / 2) + shift.y - 40 };
     }
     addCopies(copied.lab, copied.ids, shift);
     return true;
+  };
+  /* ---- areas and notes ---- */
+  const begin = (mark) => { setDrawing(false); setSelected([]); setCableId(null); if (panel === "machine" || panel === "cable") setPanel(null); setDraft(mark); setEditing(mark.id); };
+  const full = () => { if (marksOf(labRef.current).length < MAX_MARKS) return false; showToast?.(`A network can have ${MAX_MARKS} areas and notes.`, "error"); return true; };
+  const round = (value) => Math.round(value / 10) * 10;
+  /** With machines selected, an area goes around them; otherwise the next drag draws it. */
+  const takeArea = () => {
+    if (drawing) { setDrawing(false); return; }
+    setCable(null); setPulled(null); setPinging(null); setResult(null);
+    if (full()) return;
+    const items = allItems(lab).filter((item) => selected.includes(item.id));
+    if (items.length && !chosenMark) begin(newMark("area", areaAround(items))); else { pick([]); setDrawing(true); }
+  };
+  const placeMark = (kind, at) => {
+    if (full()) return;
+    const size = { width: 340, height: 220 };
+    if (kind === "area") { begin(newMark("area", { x: round(at.x - size.width / 2), y: round(at.y - size.height / 2), ...size })); return; }
+    begin(newMark("note", { x: round(at.x), y: round(at.y) }));
+  };
+  const takeNote = () => { setCable(null); setPulled(null); setPinging(null); placeMark("note", freeSpot(labRef.current, { width: 240, height: 50 })); };
+  const rename = (id) => { setPart("settings"); setEditing(id); };
+  /** Answers with what is wrong. `null` instead of a text leaves everything as it was. */
+  const endEditing = (id, typed) => {
+    const { current } = labRef, device = deviceById(current, id), stop = () => { setEditing((now) => (now === id ? null : now)); setDraft((now) => (now?.id === id ? null : now)); };
+    if (device) {
+      const done = typed === null ? { lab: current } : renameDevice(current, device, typed.trim());
+      if (done.error) return done.error;
+      stop(); commit(done.lab);
+      return "";
+    }
+    const mark = draft?.id === id ? draft : markById(current, id);
+    stop();
+    if (!mark) return "";
+    const text = typed === null ? mark.text : cleanText(mark.kind, typed);
+    if (draft?.id === id) { if (text || mark.kind === "area") { commit(addMark(current, { ...mark, text })); pick([id]); } }
+    else if (!text && mark.kind === "note") { commit(removeItems(current, [id])); pick([]); }
+    else if (text !== mark.text) commit(patchItems(current, { [id]: { text } }));
+    return "";
+  };
+  const onResize = (event, mark, side) => {
+    if (event.button !== 0) return;
+    event.stopPropagation(); event.preventDefault();
+    const first = toWorld(event), right = mark.x + mark.width, bottom = mark.y + mark.height;
+    let next = null;
+    follow(event, {
+      onMove: (move) => {
+        const now = toWorld(move), dx = now.x - first.x, dy = now.y - first.y;
+        const x = side.includes("w") ? Math.min(round(mark.x + dx), right - AREA_LEAST.width) : mark.x, y = side.includes("n") ? Math.min(round(mark.y + dy), bottom - AREA_LEAST.height) : mark.y;
+        next = { x, y, width: side.includes("w") ? right - x : Math.max(AREA_LEAST.width, round(mark.width + dx)), height: side.includes("n") ? bottom - y : Math.max(AREA_LEAST.height, round(mark.height + dy)) };
+        setMoved({ [mark.id]: next });
+      },
+      onEnd: (_, cancelled) => { setMoved(null); if (next && !cancelled) commit(patchItems(labRef.current, { [mark.id]: next })); },
+    });
   };
   const save = async (kind) => {
     const name = (tabName || lab.title || "Network").replace(/[\\/:*?"<>|]+/g, "-");
@@ -342,7 +406,7 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
     } catch { showToast?.("The picture could not be made. Try SVG.", "error"); }
   };
   const start = (example) => {
-    const before = labRef.current.devices.length;
+    const before = !isEmptyLab(labRef.current);
     commit({ ...example.make(), title: labRef.current.title });
     setSelected([]); setCableId(null); setPanel(null); setPinging(null); setSessions({}); setRecords([]); setWatch(null);
     fit(false);
@@ -391,14 +455,14 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
 
   const fingers = useRef(new Map());
   const onStageDown = (event) => {
-    if (event.target.closest(".nl-device, .nl-cable-hit") && event.button === 0) return;
+    if (event.target.closest(".nl-device, .nl-cable-hit, .nl-zone, .nl-memo") && event.button === 0 && !drawing) return;
     if (event.button > 1) return;
     takeKeys(stageRef.current);
     event.preventDefault();
     fingers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     const first = { x: event.clientX, y: event.clientY };
     let last = first, far = false;
-    if (event.shiftKey && event.button === 0 && fingers.current.size === 1) {
+    if ((event.shiftKey || drawing) && event.button === 0 && fingers.current.size === 1) {
       const from = toWorld(event), kept = selected;
       let area = null;
       follow(event, {
@@ -406,8 +470,15 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
         onEnd: (_, cancelled) => {
           fingers.current.delete(event.pointerId);
           setBox(null);
-          if (!area || cancelled) return;
-          const inside = labRef.current.devices.filter((device) => device.x < area.x + area.width && device.x + W > area.x && device.y < area.y + area.height && device.y + H > area.y).map((device) => device.id);
+          if (cancelled) return;
+          if (drawing) {
+            if (!area || area.width * viewRef.current.zoom < 24 || area.height * viewRef.current.zoom < 24) placeMark("area", from);
+            else begin(newMark("area", { x: round(area.x), y: round(area.y), width: Math.max(AREA_LEAST.width, round(area.width)), height: Math.max(AREA_LEAST.height, round(area.height)) }));
+            return;
+          }
+          if (!area) return;
+          // An area counts only when all of it is in the box: the box is often drawn inside one.
+          const inside = allItems(labRef.current).filter((item) => { const { x, y, width, height } = boxOf(item); return item.kind === "area" ? x >= area.x && y >= area.y && x + width <= area.x + area.width && y + height <= area.y + area.height : x < area.x + area.width && x + width > area.x && y < area.y + area.height && y + height > area.y; }).map((item) => item.id);
           pick([...new Set([...kept, ...inside])], false);
         },
       });
@@ -477,10 +548,11 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
     if (event.button !== 0) return;
     event.stopPropagation();
     takeKeys(stageRef.current);
-    if (cable || holding) { pull(event, id); return; }
+    const mark = markById(labRef.current, id);
+    if (cable || holding) { if (!mark) pull(event, id); return; }
     event.preventDefault();
     const add = event.shiftKey, ids = selected.includes(id) ? selected : add ? [...selected, id] : [id];
-    const first = toWorld(event), origin = new Map(ids.map((item) => [item, deviceById(labRef.current, item)]));
+    const first = toWorld(event), origin = new Map(withInside(labRef.current, ids).map((item) => [item, deviceById(labRef.current, item) || markById(labRef.current, item)]));
     let spots = null;
     follow(event, {
       onMove: (next) => {
@@ -491,9 +563,9 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
       },
       onEnd: (_, cancelled) => {
         setMoved(null);
-        if (spots && !cancelled) { const { current } = labRef; commit({ ...current, devices: current.devices.map((device) => (spots[device.id] ? { ...device, ...spots[device.id] } : device)) }); return; }
+        if (spots && !cancelled) { const { current } = labRef; commit(patchItems(current, spots)); return; }
         if (cancelled) return;
-        if (pinging) {
+        if (pinging && !mark) {
           // The first machine sends; clicking the second one sends it.
           const next = !pinging.from || pinging.to ? { ...pinging, from: id, to: "" } : pinging.from === id ? pinging : { ...pinging, to: id };
           setPinging(next); setResult(null);
@@ -517,6 +589,7 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
         window.setTimeout(() => { skipClick.current = false; }, 0);
         if (document.elementFromPoint(next.clientX, next.clientY)?.closest(".nl-head, .nl-corner, .nl-palette, .nl-panel")) return;
         const spot = toWorld(next);
+        if (kind === "area" || kind === "note") { placeMark(kind, spot); return; }
         place(kind, { x: Math.round(spot.x - W / 2), y: Math.round(spot.y - H / 2) });
       },
     });
@@ -531,20 +604,21 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
     const inside = event.target === document.body || stageRef.current.contains(event.target);
     if (!inside || typing || document.querySelector("[role=dialog][aria-modal=true]")) return;
     const own = (run) => { event.preventDefault(); event.stopPropagation(); run(); };
-    if (event.key === "Escape") { if (pulled) own(() => setPulled(null)); else if (cable) own(() => setCable(null)); else if (pinging) own(() => { setPinging(null); setResult(null); }); else if (selected.length || shownPanel) own(() => { pick([]); setPanel(null); }); return; }
+    if (event.key === "Escape") { if (drawing) own(() => setDrawing(false)); else if (pulled) own(() => setPulled(null)); else if (cable) own(() => setCable(null)); else if (pinging) own(() => { setPinging(null); setResult(null); }); else if (selected.length || shownPanel) own(() => { pick([]); setPanel(null); }); return; }
     if (mod && key === "z") { own(event.shiftKey ? redo : undo); return; }
     if (mod && key === "y") { own(redo); return; }
     if (mod && key === "d" && selected.length) { own(duplicate); return; }
-    if (mod && key === "a") { own(() => pick(lab.devices.map((device) => device.id))); return; }
+    if (mod && key === "a") { own(() => pick(allItems(lab).map((item) => item.id))); return; }
     if (mod || event.altKey) return;
     if ((event.key === "Delete" || event.key === "Backspace") && (selected.length || cableId)) { own(remove); return; }
     if (event.key.startsWith("Arrow") && selected.length) {
       const step = event.shiftKey ? 50 : 10, dx = event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0, dy = event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0;
-      own(() => commit({ ...lab, devices: lab.devices.map((device) => (selected.includes(device.id) ? { ...device, x: device.x + dx, y: device.y + dy } : device)) }));
+      own(() => commit(patchItems(lab, Object.fromEntries(withInside(lab, selected).map((id) => { const item = deviceById(lab, id) || markById(lab, id); return [id, { x: item.x + dx, y: item.y + dy }]; })))));
       return;
     }
     if (following && (event.key === "ArrowRight" || event.key === "ArrowLeft")) { own(() => watchPacket(following.id, watch.at + (event.key === "ArrowRight" ? 1 : -1))); return; }
-    if (key === "c") own(() => setCable(cable ? null : "auto"));
+    if (event.key === "F2" && (chosen || chosenMark)) { own(() => rename(selected[0])); return; }
+    if (key === "c") own(() => { setDrawing(false); setCable(cable ? null : "auto"); });
     else if (key === "p") own(() => togglePing());
     else if (key === "1" && event.shiftKey || key === "!") own(() => fit());
     else if (key === "+" || key === "=") own(() => zoomTo(viewRef.current.zoom * 1.2));
@@ -568,7 +642,7 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
   const togglePing = () => {
     setResult(null);
     if (pinging) { setPinging(null); return; }
-    setCable(null); setPulled(null);
+    setCable(null); setPulled(null); setDrawing(false);
     if (panel === "machine" || panel === "cable") setPanel(null);
     setSelected([]); setCableId(null);
     setPinging({ from: "", to: "", what: "ping" });
@@ -584,7 +658,7 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
   const counts = useMemo(() => (shownPanel === "packets" ? totalsOf(records).links : null), [records, shownPanel]);
 
   const works = Boolean(pinging && result?.ok); // said in the same row
-  const starting = !lab.devices.length && !blank;
+  const starting = isEmptyLab(lab) && !blank && !draft;
   const lit = useMemo(() => ({ links: new Set(result?.path?.map((step) => step.link)), devices: new Set(result?.path?.flatMap((step) => [step.from, step.to])) }), [result]);
   /** Port names only where someone is looking: they would cover every cable. */
   const portsShown = (link) => cableId === link.id || [link.a, link.b].some((end) => selected.includes(end.device) || stopHere?.device === end.device) || Boolean(tour && [link.a, link.b].some((end) => tour.step.text.includes(end.port)) && tour.step.show.includes(link.a.device) && tour.step.show.includes(link.b.device));
@@ -620,10 +694,14 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
   const labels = useMemo(() => cableLabels(lab, lines, { ports: portsShown, addresses, moved }), [lab, lines, addresses, moved, cableId, selected, stopHere, tour]); // eslint-disable-line react-hooks/exhaustive-deps
   const switchAddresses = () => { setAddresses(!addresses); try { localStorage.setItem(ADDRESSES_KEY, addresses ? "off" : "on"); } catch { /* only for now */ } };
 
+  const marks = draft ? [...marksOf(lab), draft] : marksOf(lab);
+  const drawMark = (mark) => <NetworkMark key={mark.id} mark={moved?.[mark.id] ? { ...mark, ...moved[mark.id] } : mark} selected={selected.includes(mark.id)} alone={chosenMark?.id === mark.id} editing={editing === mark.id} onDown={(event) => onDeviceDown(event, mark.id)} onResize={onResize} onEdit={() => rename(mark.id)} onPick={() => pick([mark.id])} onDone={(text) => endEditing(mark.id, text)} />;
+
   return (
-    <div ref={stageRef} className={`nl-root ${isDarkTheme ? "is-dark" : "is-light"}${cable || holding ? " is-cabling" : ""}${pinging ? " is-pinging" : ""}${shownPanel ? " has-panel" : ""}${shownPanel === "machine" && shownPart === "terminal" ? " has-terminal" : ""}${tour ? " is-touring" : ""}`} onPointerMove={holding ? (event) => { const spot = toWorld(event); setPulled((now) => (now?.held ? { ...now, ...spot } : now)); } : undefined}>
-      <div className="nl-world-area" onPointerDown={onStageDown} onDoubleClick={(event) => { if (!event.target.closest(".nl-device, .nl-cable-hit")) fit(); }} style={{ backgroundPosition: `${view.x}px ${view.y}px`, backgroundSize: `${GRID * view.zoom * (view.zoom < 0.5 ? 2 : 1)}px ${GRID * view.zoom * (view.zoom < 0.5 ? 2 : 1)}px` }}>
+    <div ref={stageRef} className={`nl-root ${isDarkTheme ? "is-dark" : "is-light"}${cable || holding ? " is-cabling" : ""}${drawing ? " is-drawing" : ""}${pinging ? " is-pinging" : ""}${shownPanel ? " has-panel" : ""}${shownPanel === "machine" && shownPart === "terminal" ? " has-terminal" : ""}${tour ? " is-touring" : ""}`} onPointerMove={holding ? (event) => { const spot = toWorld(event); setPulled((now) => (now?.held ? { ...now, ...spot } : now)); } : undefined}>
+      <div className="nl-world-area" onPointerDown={onStageDown} onDoubleClick={(event) => { if (!event.target.closest(".nl-device, .nl-cable-hit, .nl-zone, .nl-memo")) fit(); }} style={{ backgroundPosition: `${view.x}px ${view.y}px`, backgroundSize: `${GRID * view.zoom * (view.zoom < 0.5 ? 2 : 1)}px ${GRID * view.zoom * (view.zoom < 0.5 ? 2 : 1)}px` }}>
         <div className="nl-world" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}>
+          {marks.filter((mark) => mark.kind === "area").map(drawMark)}
           <svg className="nl-cables" width="1" height="1" aria-hidden="true">
             {lab.links.map((link) => {
               const line = lines.get(link.id), state = levels.get(link.id) || "good";
@@ -646,14 +724,15 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
             return (
               <div key={device.id} data-id={device.id} role="button" tabIndex={0} aria-pressed={selected.includes(device.id)} aria-label={`${kindOf(device).label} ${device.name}${address ? `, ${address}` : ""}`}
                 className={`nl-device is-${device.kind}${trouble ? ` has-${trouble.tone}` : ""}${lit.devices.has(device.id) ? " is-lit" : ""}${selected.includes(device.id) ? " is-selected" : ""}${target ? (pulled.check.ok ? " is-target" : " is-refused") : ""}${result && !result.ok && result.at === device.id ? " is-stop" : ""}${pinging?.from === device.id ? " is-from" : ""}${pinging?.to === device.id ? " is-to" : ""}${tour && !tour.step.show.includes(device.id) ? " is-dim" : ""}${stopHere?.device === device.id ? (stopHere.bad ? " is-stop is-here" : " is-here") : ""}`}
-                style={{ transform: `translate(${spot.x}px, ${spot.y}px)`, width: W, height: H }} onPointerDown={(event) => onDeviceDown(event, device.id)} onDoubleClick={() => { if (!cable && !pinging) { setPart(kindOf(device).role === "internet" ? "settings" : "terminal"); pick([device.id], true); } }}
+                style={{ transform: `translate(${spot.x}px, ${spot.y}px)`, width: W, height: H }} onPointerDown={(event) => onDeviceDown(event, device.id)} onDoubleClick={(event) => { if (!cable && !pinging) { if (event.target.closest(".nl-name")) { rename(device.id); return; } setPart(kindOf(device).role === "internet" ? "settings" : "terminal"); pick([device.id], true); } }}
                 onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); if (cable || holding) finishOrStart(device.id); else pick([device.id], selected.includes(device.id)); } }}>
                 <span className="nl-tile"><NetIcon name={device.kind} size={20} /></span>
-                <span className="nl-words"><strong>{device.name}</strong><small title={trouble ? problems.filter((problem) => problem.device === device.id).map((problem) => problem.text).join("\n") : device.kind === "router" ? routerJobs(device.config).join(", ") || address : address}>{trouble?.text || address.replace(/\/24$/, "")}</small></span>
+                <span className="nl-words">{editing === device.id ? <NameEditor value={device.name} label={`Name of ${device.name}`} onDone={(text) => endEditing(device.id, text)} onWrong={(text) => showToast?.(text, "error")} /> : <strong className="nl-name" title={`${device.name} (double-click to rename)`}>{device.name}</strong>}<small title={trouble ? problems.filter((problem) => problem.device === device.id).map((problem) => problem.text).join("\n") : device.kind === "router" ? routerJobs(device.config).join(", ") || address : address}>{trouble?.text || address.replace(/\/24$/, "")}</small></span>
                 {!pinging && ["top", "right", "bottom", "left"].map((side) => <span key={side} className={`nl-plug is-${side}`} title="Drag to another machine to connect" onPointerDown={(event) => { if (event.button === 0) pull(event, device.id); }} />)}
               </div>
             );
           })}
+          {marks.filter((mark) => mark.kind === "note").map(drawMark)}
           {box && <div className="nl-marquee" style={{ left: box.x, top: box.y, width: box.width, height: box.height, borderWidth: 1.5 / view.zoom }} />}
         </div>
       </div>
@@ -661,12 +740,14 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
       {pulled?.check && !pulled.check.ok && !pulled.back && <p className="nl-refusal" style={{ left: pulled.x * view.zoom + view.x, top: pulled.y * view.zoom + view.y }}>{pulled.check.reason}</p>}
 
       {starting && <NetworkStart onBlank={() => { blankTabs.add(tabId); setBlank(true); }} onOpen={start} />}
-      {!lab.devices.length && blank && <p className="nl-empty">Click a machine below, or drag it here. Then pull a cable from its edge to another machine.</p>}
+      {isEmptyLab(lab) && blank && !draft && !drawing && <p className="nl-empty">Click a machine below, or drag it here. Then pull a cable from its edge to another machine.</p>}
 
       <div className="nl-palette" role="toolbar" aria-label="Machines">
         {Object.entries(KINDS).map(([kind, { label }]) => <button key={kind} type="button" className={`is-${kind}`} title={`Add a ${label}`.replace("a Internet", "the Internet")} onPointerDown={(event) => onPaletteDown(event, kind)} onClick={() => { if (!skipClick.current) place(kind); }}><NetIcon name={kind} size={20} /><span>{label}</span></button>)}
         <hr />
-        <button type="button" aria-pressed={Boolean(cable)} className={cable ? "is-on" : ""} title="Cable (C)" onClick={() => { setCable(cable ? null : "auto"); setPulled(null); setPinging(null); }}><NetIcon name="cable" size={20} /><span>Cable</span></button>
+        <button type="button" aria-pressed={Boolean(cable)} className={cable ? "is-on" : ""} title="Cable (C)" onClick={() => { setCable(cable ? null : "auto"); setPulled(null); setPinging(null); setDrawing(false); }}><NetIcon name="cable" size={20} /><span>Cable</span></button>
+        <button type="button" aria-pressed={drawing} className={drawing ? "is-on" : ""} title={selected.length && !chosenMark ? "Put an area around what is selected" : "Area: a box with a name, such as Office"} onPointerDown={(event) => onPaletteDown(event, "area")} onClick={() => { if (!skipClick.current) takeArea(); }}><NetIcon name="area" size={20} /><span>Area</span></button>
+        <button type="button" title="Note" onPointerDown={(event) => onPaletteDown(event, "note")} onClick={() => { if (!skipClick.current) takeNote(); }}><NetIcon name="note" size={20} /><span>Note</span></button>
       </div>
       {!tour && (!starting || past.length > 0 || future.length > 0) && <div className="nl-corner" role="toolbar" aria-label="Undo and zoom">
         <button type="button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!past.length} onClick={undo}><NetIcon name="undo" size={16} /></button>
@@ -690,7 +771,8 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
           null,
           { name: "Save as a picture or text", icon: "save", disabled: !lab.devices.length, run: () => openPanel("save") },
         ]} />
-        {cable ? <div className="nl-row-bar nl-strip"><span>{holding ? `Now click the machine to connect ${deviceById(lab, holding)?.name} to.` : "Click two machines, or drag from one to the other."}</span><Choice label="Kind of cable" value={cable} options={[["auto", "Auto", "The cable that fits"], ["copper", "Copper"], ["fibre", "Fibre"]]} onChange={setCable} /><button type="button" className="nl-btn" onClick={() => { setCable(null); setPulled(null); }}>Done</button></div>
+        {drawing ? <div className="nl-row-bar nl-strip"><span>Drag a box around the machines.</span><button type="button" className="nl-btn" onClick={() => setDrawing(false)}>Cancel</button></div>
+          : cable ? <div className="nl-row-bar nl-strip"><span>{holding ? `Now click the machine to connect ${deviceById(lab, holding)?.name} to.` : "Click two machines, or drag from one to the other."}</span><Choice label="Kind of cable" value={cable} options={[["auto", "Auto", "The cable that fits"], ["copper", "Copper"], ["fibre", "Fibre"]]} onChange={setCable} /><button type="button" className="nl-btn" onClick={() => { setCable(null); setPulled(null); }}>Done</button></div>
           : pinging && result && !works ? null /* the answer below takes this row; closing it brings the choices back */
           : pinging ? (
             <form className={`nl-row-bar nl-strip${works ? " is-good" : ""}`} onSubmit={(event) => { event.preventDefault(); sendPing(); }}>
@@ -701,7 +783,8 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
               {works ? <><span className="nl-works" role="status" title={[result.text, ...(result.notes || [])].join("\n")}>It works{result.hops > 1 ? `, ${result.hops} steps on the way` : ""}.</span>{result.sent && <button type="button" className="nl-btn" onClick={() => followIt(result.sent)}>Step by step</button>}</> : <button type="submit" className="nl-btn is-main">Send</button>}
             </form>
           ) : chosen ? <SelectionBar icon={chosen.kind} kind={chosen.kind} name={chosen.name} onDuplicate={duplicate} onRemove={remove} views={views.map(([key, name]) => ({ name, icon: key, on: shownPanel === "machine" && (shownPart === key || (key === "settings" && shownPart === "config")), run: () => { if (shownPanel === "machine" && shownPart === key) setPanel(null); else { setPart(key); setPanel("machine"); } } }))} />
-          : selected.length ? <SelectionBar name={`${selected.length} machines`} views={[]} onDuplicate={duplicate} onRemove={remove} />
+          : chosenMark ? <SelectionBar icon={chosenMark.kind} kind={chosenMark.kind} name={chosenMark.text.split("\n")[0] || "Area"} views={[{ name: chosenMark.kind === "area" ? "Rename" : "Edit", icon: "rename", on: undefined, run: () => rename(chosenMark.id) }]} onDuplicate={duplicate} onRemove={remove} />
+          : selected.length ? <SelectionBar name={`${selected.length} ${selected.some((id) => markById(lab, id)) ? "things" : "machines"}`} views={[]} onDuplicate={duplicate} onRemove={remove} />
           : chosenCable ? <SelectionBar icon="cable" kind="cable" name={[chosenCable.a, chosenCable.b].map((end) => deviceById(lab, end.device)?.name).join(" – ")} views={[{ name: "Settings", icon: "settings", on: shownPanel === "cable", run: () => setPanel(shownPanel === "cable" ? null : "cable") }]} onRemove={remove} />
           : advice.length > 0 && !hushed && !result && !["problems", "setup", "packets"].includes(shownPanel) ? <NetworkAdvice items={advice} onFix={fix} onShow={showProblem} onSetUp={setItUp} onHide={() => setHushed(true)} /> : null}
         {result && !works && <div className={`nl-row-bar nl-result ${result.ok ? "is-good" : "is-bad"}`} role="status"><p>{result.text}{result.hops > 1 ? <small> {result.hops} steps on the way.</small> : null}{result.notes?.length ? <small> {result.notes.join(" ")}</small> : null}</p>{result.sent && <button type="button" className="nl-btn" onClick={() => followIt(result.sent)}>Step by step</button>}{result.fix && <button type="button" className="nl-btn is-main" onClick={() => fix(result.fix)}>{result.fix.label}</button>}<button type="button" className="nl-icon-btn" aria-label="Close" onClick={() => setResult(null)}><NetIcon name="close" size={14} /></button></div>}
