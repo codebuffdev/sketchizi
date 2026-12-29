@@ -270,4 +270,19 @@ test("nothing on a card is cut off, idle or with traffic running", async ({ page
   await studio.getByRole("button", { name: "Test traffic" }).click();
   await expect(card(studio, "Load balancer")).toContainText(" of 40k/s · ");
   expect(await cut()).toEqual([]);
+  // Where the traffic goes: the CDN keeps most of it, and the lines say how much is left.
+  await studio.getByRole("slider", { name: "Traffic" }).fill("6");
+  await expect(card(studio, "CDN")).toContainText("Answers 85k · misses 15k");
+  await expect(card(studio, "Load balancer")).toContainText("15k of 40k/s");
+  await expect(studio.locator(".sd-edge-name")).toHaveText(["100k/s", "15k/s", "15k/s", "15k/s", "3k/s"]);
+  expect(await cut()).toEqual([]);
+});
+
+test("cards with many copies are not cut off at full traffic", async ({ page }) => {
+  const studio = await openSystemDesign(page);
+  await studio.getByRole("button", { name: /^Order pipeline/ }).click();
+  await studio.getByRole("button", { name: "Test traffic" }).click();
+  await studio.getByRole("slider", { name: "Traffic" }).fill("6");
+  await expect(card(studio, "API gateway")).toContainText("100k of 16k/s · full");
+  expect(await studio.locator(".sd-node-sub").evaluateAll((lines) => lines.filter((line) => line.scrollWidth > line.clientWidth).map((line) => line.textContent))).toEqual([]);
 });

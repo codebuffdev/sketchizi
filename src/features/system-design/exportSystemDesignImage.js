@@ -2,7 +2,7 @@ import { routeOrthogonal, roundedPath } from "./orthogonalRouter.js";
 import { formatRps, nodeCapacity } from "./trafficSimulator.js";
 import { nodeFacets, serviceNames } from "./yamlPreview.js";
 import { getPrimitive, isAnnotationKind } from "./primitives.js";
-import { cardCopies, cardFacts, cardLine, edgeLabelPlace } from "./cardText.js";
+import { cardCopies, cardFacts, cardLine, edgeLabelPlace, edgeText } from "./cardText.js";
 import { NODE_SIZE } from "./sceneModel.js";
 import { iconShapesToSvg } from "./primitiveIconShapes.js";
 
@@ -84,8 +84,9 @@ export function buildSystemDesignSvg({
   }).join("");
   const edgeMarkup = routes.map(({ edge, points, path }) => {
     const line = darkMode ? "#7f8b9b" : "#7b8694";
-    const place = edgeLabelPlace(points, edge.protocol || "HTTPS", routes.map((route) => route.points));
-    const name = place ? `<text x="${place.side === "right" ? place.x + 10 : place.x}" y="${place.side === "right" ? place.y + 4 : place.y - 8}" text-anchor="${place.side === "right" ? "start" : "middle"}" font-size="12" fill="${secondary}">${escapeXml(edge.protocol || "HTTPS")}</text>` : "";
+    const words = edgeText(edge, simulation);
+    const place = edgeLabelPlace(points, words, routes.map((route) => route.points));
+    const name = place ? `<text x="${place.side === "right" ? place.x + 10 : place.x}" y="${place.side === "right" ? place.y + 4 : place.y - 8}" text-anchor="${place.side === "right" ? "start" : "middle"}" font-size="12" fill="${secondary}">${escapeXml(words)}</text>` : "";
     return `<g data-edge-id="${escapeXml(edge.id)}"><path d="${path}" fill="none" stroke="${line}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#sd-arrow)"${edge.lineStyle === "dashed" ? ' stroke-dasharray="7 5"' : ""}/>${name}</g>`;
   }).join("");
   // The same card as on the canvas: icon tile, name, what it does with traffic and its copies, a line of facts, and how full it is while traffic is running.
@@ -101,7 +102,7 @@ export function buildSystemDesignSvg({
     const used = Number.isFinite(telemetry?.utilization) ? Math.max(0, Math.min(1, telemetry.utilization)) : 1;
     const x = node.x, y = node.y, middle = y + h / 2, textX = x + 64;
     const chars = Math.max(6, Math.floor((w - 74) / 7.9));
-    const copies = cardCopies(node), about = cardFacts(node), markWidth = copies.length * 7 + 10;
+    const copies = cardCopies(node), about = cardFacts(node, running ? telemetry : null), markWidth = copies.length * 7 + 10;
     const names2 = wrapText(node.label || node.kind || "Component", chars, about ? 1 : 2);
     const facts = wrapText(line.text, Math.max(8, Math.floor((w - 74 - (copies ? markWidth + 2 : 0)) / 5.8)), 1)[0] || "";
     const firstLine = middle - (about ? 14 : 3) - (names2.length - 1) * 8;

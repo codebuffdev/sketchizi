@@ -20,7 +20,10 @@ export function cardLine({ node, mode = "canvas", facets, telemetry = null, simu
     if (node.kind === "client") return { text: `Sends ${arrives}/s`, tone: "" };
     if (telemetry.status === "overloaded") return { text: `${arrives} of ${fits}/s · full`, tone: "hot" };
     if (telemetry.lag) return { text: `${arrives}/s, piling up`, tone: "warm" };
-    return { text: `${arrives} of ${fits}/s${telemetry.p95Ms == null ? "" : ` · ${telemetry.p95Ms >= 10 ? Math.round(telemetry.p95Ms) : telemetry.p95Ms} ms`}`, tone: "" };
+    const load = `${arrives} of ${fits}/s`;
+    const time = telemetry.p95Ms == null ? "" : ` · ${telemetry.p95Ms >= 10 ? Math.round(telemetry.p95Ms) : telemetry.p95Ms} ms`;
+    // The line shares its width with the copies: a time that does not fit is left out rather than cut in two.
+    return { text: load.length + time.length + cardCopies(node).length > 23 ? load : load + time, tone: "" };
   }
   if (mode !== "canvas") return { text: [facets.sub, facets.badge === "external" ? "" : facets.badge].filter(Boolean).join(" · "), tone: "" };
   if (node.kind === "client") return { text: String(facets.sub || ""), tone: "" };
@@ -33,10 +36,14 @@ export function cardCopies(node) {
   return node.kind === "client" || (NO_COPIES.has(node.kind) && copies <= 1) ? "" : `×${copies}`;
 }
 
-/** The quiet last line: what a cache answers by itself and the machine of one copy, or what one copy handles when no machine is filled in. */
-export function cardFacts(node) {
+/**
+ * The quiet last line: what a cache answers by itself and the machine of one copy, or what one copy handles when no machine is
+ * filled in. While traffic runs a cache says where it goes, so that the smaller number on the next card is no surprise.
+ */
+export function cardFacts(node, telemetry = null) {
   if (node.kind === "client") return "";
   const cached = node.kind === "cdn" || node.kind === "redis" || getPrimitive(node.kind)?.cache;
+  if (cached && telemetry?.incomingRps > 0 && node.health !== "down") return `Answers ${formatRps(telemetry.shieldedRps)} · misses ${formatRps(telemetry.forwardedRps)}`;
   const machine = machineText(node.machine);
   return [
     cached ? `${Math.round((Number(node.cacheHitRate) || 0) * 100)}% hit` : "",
@@ -46,6 +53,12 @@ export function cardFacts(node) {
 
 /** Parts that run in many places by themselves: a single one is not a weak spot. */
 export const SPREAD_OUT = new Set(["dns", "cdn", "external-api", "object-storage", "cold-storage"]);
+
+/** A connector's name: how much runs through it while traffic does, else what it speaks. */
+export function edgeText(edge, simulation = null) {
+  const running = simulation?.edges?.[edge.id];
+  return running?.rps > 0 ? `${formatRps(running.rps)}/s` : edge.protocol || "HTTPS";
+}
 
 /**
  * Where a connector's name goes: beside its longest straight stretch, or nowhere when that is too short for it or another

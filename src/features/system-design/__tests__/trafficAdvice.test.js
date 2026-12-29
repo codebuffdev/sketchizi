@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { deriveArchitectureDiagnostic } from "../architectureDiagnostics.js";
 import { BLUEPRINTS } from "../blueprints.js";
-import { cardCopies, cardFacts, cardLine, edgeLabelPlace } from "../cardText.js";
+import { cardCopies, cardFacts, cardLine, edgeLabelPlace, edgeText } from "../cardText.js";
 import { createNodeMeta } from "../primitives.js";
 import { simulateTraffic } from "../trafficSimulator.js";
 import { nodeFacets } from "../yamlPreview.js";
@@ -78,4 +78,14 @@ test("a line's name sits beside its longest stretch, and is left out where a car
   const straight = [{ x: 0, y: 0 }, { x: 60, y: 0 }];
   assert.equal(edgeLabelPlace(straight, "gRPC", [straight, [{ x: 0, y: 0 }, { x: 30, y: 0 }, { x: 30, y: -130 }, { x: 60, y: -130 }]]), null, "where a line splits");
   assert.ok(edgeLabelPlace(straight, "gRPC", [straight, [{ x: 0, y: 200 }, { x: 60, y: 200 }]]));
+});
+
+test("a running cache says how much it answers and how much goes on, and a line how much runs through it", () => {
+  const nodes = [n("c", "client"), n("cdn", "cdn", { replicas: 1, capacityPerReplica: 100000, cacheHitRate: 0.85 }), n("lb", "load-balancer", { replicas: 2, capacityPerReplica: 30000 })];
+  const edges = [e("c", "cdn"), e("cdn", "lb")];
+  const running = simulateTraffic({ nodes, edges, totalRps: 100000 });
+  assert.equal(cardFacts(nodes[1], running.nodes.cdn), "Answers 85k · misses 15k");
+  assert.equal(cardFacts(nodes[1]), "85% hit");
+  assert.deepEqual(edges.map((edge) => edgeText(edge, running)), ["100k/s", "15k/s"]);
+  assert.equal(edgeText({ ...edges[1], protocol: "gRPC" }), "gRPC");
 });

@@ -76,6 +76,13 @@ export function routeOrthogonal(fromRect, fromPort, toRect, toPort, stub = PORT_
   const horizontal1 = d1.x !== 0;
   const horizontal2 = d2.x !== 0;
   const mid = [];
+  // Cards that face each other with hardly any room between them: go through the space between the rows, not back behind a card.
+  const between = (along, across, size) => {
+    if (d1[along] === d2[along]) return null;
+    const upper = fromRect[across] <= toRect[across] ? fromRect : toRect;
+    const lower = upper === fromRect ? toRect : fromRect;
+    return lower[across] - upper[across] - upper[size] >= 16 ? (upper[across] + upper[size] + lower[across]) / 2 : null;
+  };
 
   if (horizontal1 && horizontal2) {
     const facing = d1.x * (s2.x - s1.x) > 0 && d1.x !== d2.x;
@@ -84,8 +91,10 @@ export function routeOrthogonal(fromRect, fromPort, toRect, toPort, stub = PORT_
       mid.push({ x: midX, y: s1.y }, { x: midX, y: s2.y });
     } else {
       // Same side / backtracking: wrap around both rects.
+      const y = between("x", "y", "height");
       const wrapX = d1.x > 0 ? Math.max(s1.x, s2.x) : Math.min(s1.x, s2.x);
-      mid.push({ x: wrapX, y: s1.y }, { x: wrapX, y: s2.y });
+      if (y != null) mid.push({ x: s1.x, y }, { x: s2.x, y });
+      else mid.push({ x: wrapX, y: s1.y }, { x: wrapX, y: s2.y });
     }
   } else if (!horizontal1 && !horizontal2) {
     const facing = d1.y * (s2.y - s1.y) > 0 && d1.y !== d2.y;
@@ -93,8 +102,10 @@ export function routeOrthogonal(fromRect, fromPort, toRect, toPort, stub = PORT_
       const midY = (s1.y + s2.y) / 2;
       mid.push({ x: s1.x, y: midY }, { x: s2.x, y: midY });
     } else {
+      const x = between("y", "x", "width");
       const wrapY = d1.y > 0 ? Math.max(s1.y, s2.y) : Math.min(s1.y, s2.y);
-      mid.push({ x: s1.x, y: wrapY }, { x: s2.x, y: wrapY });
+      if (x != null) mid.push({ x, y: s1.y }, { x, y: s2.y });
+      else mid.push({ x: s1.x, y: wrapY }, { x: s2.x, y: wrapY });
     }
   } else if (horizontal1) {
     mid.push({ x: s2.x, y: s1.y });

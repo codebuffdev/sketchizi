@@ -233,14 +233,17 @@ export function simulateTraffic({ nodes = [], edges = [], totalRps = 0 } = {}) {
     effectiveIncoming.set(id, arriving);
   }
 
-  // Propagate synchronous downstream p95 back to each caller. Queues and caches terminate this latency chain.
+  // Propagate synchronous downstream p95 back to each caller. A queue ends this chain. A cache only does so when it answers
+  // 95% or more by itself: with more misses than that, the slow answers are the ones that go all the way behind it.
+  const waits = new Map(); // what a caller waits for; also known for a cache that is down, which lets everything through
   for (const id of [...order].reverse()) {
     const node = byId.get(id);
     const current = metrics.get(id);
-    if (!current || current.status === "down" || isQueue(node) || isCache(node)) continue;
-    const children = (outgoing.get(id) || []).filter((edge) => !isCache(byId.get(edge.to)) && !isQueue(byId.get(edge.to)));
-    const downstream = Math.max(0, ...children.map((edge) => metrics.get(edge.to)?.p95Ms || 0));
-    current.p95Ms = round((current.serviceP95Ms || 0) + downstream, 1);
+    if (!current || isQueue(node) || (current.status === "down" && !isCache(node))) continue;
+    const children = (outgoing.get(id) || []).filter((edge) => !isQueue(byId.get(edge.to)));
+    const downstream = isCache(node) && current.cacheHitRate >= 0.95 ? 0 : Math.max(0, ...children.map((edge) => waits.get(edge.to) || 0));
+    waits.set(id, round((current.serviceP95Ms || 0) + downstream, 1));
+    if (current.status !== "down") current.p95Ms = waits.get(id);
   }
 
   const edgesResult = Object.fromEntries(valid.map((edge) => {

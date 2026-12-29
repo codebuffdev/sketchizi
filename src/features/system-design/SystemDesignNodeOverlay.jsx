@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PORTS, choosePorts, getPortPoint, nearestPort, pointAlong, roundedPath, routeOrthogonal } from "./orthogonalRouter.js";
 import { nodeFacets, serviceNames } from "./yamlPreview.js";
 import { formatRps, packetCountForRps, nodeCapacity } from "./trafficSimulator.js";
-import { cardCopies, cardFacts, cardLine, edgeLabelPlace } from "./cardText.js";
+import { cardCopies, cardFacts, cardLine, edgeLabelPlace, edgeText } from "./cardText.js";
 import { PrimitiveIcon } from "./PrimitiveIcon.jsx";
 import { isConnectKeyBlockedTarget, isConnectKeyEvent, resolveConnectKeyAction } from "./connectKeyboard.js";
 import { registerPlainCKeyClaim } from "../canvas/codeBlock/codeBlockShortcut.js";
@@ -295,8 +295,9 @@ export default function SystemDesignNodeOverlay({ graph, simulation, snapshot, o
         </svg>
 
         {routes.map(({ edge, points }) => {
-          const place = edgeLabelPlace(points, edge.protocol, routes.map((route) => route.points));
-          return place && <span key={edge.id} className={`sd-edge-name is-${place.side}`} style={{ left: place.x, top: place.y }}>{edge.protocol}</span>;
+          const text = edgeText(edge, simulate ? simulation : null);
+          const place = edgeLabelPlace(points, text, routes.map((route) => route.points));
+          return place && <span key={edge.id} className={`sd-edge-name is-${place.side}`} style={{ left: place.x, top: place.y }}>{text}</span>;
         })}
         {routes.map(({ edge, points }) => {
           const mid = pointAlong(points, 0.5);
@@ -323,7 +324,7 @@ export default function SystemDesignNodeOverlay({ graph, simulation, snapshot, o
           const utilizationPercent = Number.isFinite(utilization) ? Math.max(0, Math.min(100, Math.round(utilization * 100))) : utilization === Infinity ? 100 : 0;
           const rpsLabel = simulate && telemetry ? formatRps(telemetry.incomingRps) : "—";
           const p95Label = simulate && telemetry && telemetry.p95Ms != null ? telemetry.p95Ms + "ms" : "—";
-          const line = cardLine({ node, facets, telemetry, simulate }), copies = cardCopies(node), facts = cardFacts(node);
+          const line = cardLine({ node, facets, telemetry, simulate }), copies = cardCopies(node), facts = cardFacts(node, simulate ? telemetry : null);
           const detailed = density !== "compact" && simulate && Boolean(telemetry); // a big card has a table for what the line says
           const runtimeMeta = (facets.badge || node.protocol || "TCP") + " · :" + (node.port || "—");
           const status = simulate && telemetry ? telemetry.status : node.health === "down" ? "down" : node.health === "degraded" ? "elevated" : "healthy";

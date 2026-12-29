@@ -61,3 +61,16 @@ test("rounded path uses quadratic corners and clamps the radius on short segment
 test("pointAlong places badges at the path midpoint", () => {
   assert.deepEqual(pointAlong([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }], 0.5), { x: 100, y: 0 });
 });
+
+test("cards that nearly line up are joined through the space between them, not behind one of them", () => {
+  const inside = (r, p) => p.x > r.x && p.x < r.x + r.width && p.y > r.y && p.y < r.y + r.height;
+  const box = (x, y) => ({ x, y, width: 240, height: 80 });
+  for (const gap of [-60, 0, 17, 40]) for (const dy of [200, -200]) {
+    const pairs = [[box(0, 0), "right", box(240 + gap, dy), "left"], [box(0, 0), "bottom", box(dy * 2, 80 + gap), "top"]];
+    for (const [from, out, to, into] of pairs) {
+      const route = routeOrthogonal(from, out, to, into);
+      assert.ok(isOrthogonal(route));
+      for (let t = 0; t <= 1; t += 0.01) for (const card of [from, to]) assert.ok(!inside(card, pointAlong(route, t)), `${out} ${gap} ${dy}`);
+    }
+  }
+});

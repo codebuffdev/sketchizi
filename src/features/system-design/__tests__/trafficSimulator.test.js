@@ -237,6 +237,18 @@ test("synchronous database p95 latency bubbles up into the calling service", () 
   assert.equal(r.nodes.service.p95Ms, Number((r.nodes.service.serviceP95Ms + r.nodes.db.p95Ms).toFixed(1)));
 });
 
+test("the slowest answer goes behind a cache too, unless it answers nearly everything itself", () => {
+  const run = (cacheHitRate, health = "healthy") => simulateTraffic({
+    nodes: [node("cdn", "cdn", { baseLatencyMs: 10, cacheHitRate, health }), node("s", "microservice", { baseLatencyMs: 25 }), node("q", "queue"), node("w", "worker", { baseLatencyMs: 900 })],
+    edges: [edge("cdn", "s"), edge("s", "q"), edge("q", "w")], totalRps: 1000,
+  }).nodes;
+  const { cdn, s } = run(0.85);
+  assert.equal(cdn.p95Ms, Number((cdn.serviceP95Ms + s.p95Ms).toFixed(1)));
+  assert.equal(s.p95Ms, s.serviceP95Ms, "nobody waits behind a queue");
+  assert.equal(run(0.95).cdn.p95Ms, run(0.95).cdn.serviceP95Ms);
+  assert.equal(run(0.85, "down").cdn.p95Ms, null);
+});
+
 test("cycle traversal is bounded and reports the circular dependency", async () => {
   const { deriveArchitectureDiagnostic } = await import("../architectureDiagnostics.js");
   const nodes = [node("a", "microservice", { label: "Service A" }), node("b", "microservice", { label: "Service B" })];
@@ -343,7 +355,7 @@ test("manual RPS benchmarks a standalone node and propagates capped traffic down
   assert.equal(r.nodes.vendor.incomingRps, 3000);
   assert.equal(r.nodes.vendor.utilization, 1.5);
   assert.equal(r.nodes.vendor.serviceP95Ms, 360);
-  assert.equal(r.nodes.vendor.p95Ms, 360);
+  assert.equal(r.nodes.vendor.serviceP95Ms, 360);
   assert.equal(r.nodes.vendor.serviceP95Ms, 360);
   assert.equal(r.nodes.vendor.status, "overloaded");
   assert.equal(r.nodes.vendor.servedRps, 2000);
