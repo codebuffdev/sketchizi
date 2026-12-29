@@ -104,7 +104,8 @@ export function buildSystemDesignSvg({
     const chars = Math.max(6, Math.floor((w - 74) / 7.9));
     const copies = cardCopies(node), about = cardFacts(node, running ? telemetry : null), markWidth = copies.length * 7 + 10;
     const names2 = wrapText(node.label || node.kind || "Component", chars, about ? 1 : 2);
-    const facts = wrapText(line.text, Math.max(8, Math.floor((w - 74 - (copies ? markWidth + 2 : 0)) / 5.8)), 1)[0] || "";
+    const room = Math.max(8, Math.floor((w - 74 - (copies ? markWidth + 2 : 0)) / 5.8));
+    const facts = wrapText(line.short && line.text.length > room ? line.short : line.text, room, 1)[0] || "";
     const firstLine = middle - (about ? 14 : 3) - (names2.length - 1) * 8;
     const lineY = firstLine + (names2.length - 1) * 17 + 19;
     const title = names2.map((text, index) => `<tspan x="${textX}" dy="${index ? 17 : 0}">${escapeXml(text)}</tspan>`).join("");

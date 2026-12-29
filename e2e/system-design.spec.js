@@ -266,7 +266,7 @@ test("the browser cannot shift the cards away from where they are clicked", asyn
 test("nothing on a card is cut off, idle or with traffic running", async ({ page }) => {
   const studio = await openSystemDesign(page);
   await studio.getByRole("button", { name: /^Read-heavy/ }).click();
-  const cut = () => studio.locator(".sd-node").evaluateAll((cards) => cards.flatMap((el) => [...el.querySelectorAll(".sd-node-label, .sd-node-sub, .sd-node-facts")]
+  const cut = () => studio.locator(".sd-node").evaluateAll((cards) => cards.flatMap((el) => [...el.querySelectorAll(".sd-node-label, .sd-node-sub, .sd-node-sub > *, .sd-node-facts")]
     .filter((line) => line.scrollWidth > line.clientWidth).map((line) => line.textContent)));
   await expect(card(studio, "Cache")).toContainText("80% hit");
   expect(await cut()).toEqual([]);
@@ -287,5 +287,7 @@ test("cards with many copies are not cut off at full traffic", async ({ page }) 
   await studio.getByRole("button", { name: "Test traffic" }).click();
   await studio.getByRole("slider", { name: "Traffic" }).fill("6");
   await expect(card(studio, "API gateway")).toContainText("100k of 16k/s · full");
-  expect(await studio.locator(".sd-node-sub").evaluateAll((lines) => lines.filter((line) => line.scrollWidth > line.clientWidth).map((line) => line.textContent))).toEqual([]);
+  // The time is left out as a whole where it has no room, whatever the font: here a much wider one.
+  await page.addStyleTag({ content: ".sd-node-sub.has-time { letter-spacing: 1.2px; }" });
+  expect(await studio.locator(".sd-node-sub, .sd-node-sub > *").evaluateAll((lines) => lines.filter((line) => line.scrollWidth > line.clientWidth).map((line) => line.textContent))).toEqual([]);
 });

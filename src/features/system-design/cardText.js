@@ -22,8 +22,8 @@ export function cardLine({ node, mode = "canvas", facets, telemetry = null, simu
     if (telemetry.lag) return { text: `${arrives}/s, piling up`, tone: "warm" };
     const load = `${arrives} of ${fits}/s`;
     const time = telemetry.p95Ms == null ? "" : ` · ${telemetry.p95Ms >= 10 ? Math.round(telemetry.p95Ms) : telemetry.p95Ms} ms`;
-    // The line shares its width with the copies: a time that does not fit is left out rather than cut in two.
-    return { text: load.length + time.length + cardCopies(node).length > 23 ? load : load + time, tone: "" };
+    // The line shares its width with the copies. `short` is what to show when the time does not fit: it is never cut in two.
+    return { text: load + time, ...(time ? { short: load } : {}), tone: "" };
   }
   if (mode !== "canvas") return { text: [facets.sub, facets.badge === "external" ? "" : facets.badge].filter(Boolean).join(" · "), tone: "" };
   if (node.kind === "client") return { text: String(facets.sub || ""), tone: "" };

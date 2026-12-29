@@ -348,7 +348,8 @@ export default function SystemDesignNodeOverlay({ graph, simulation, snapshot, o
                       ? <LabelEditor initial={node.label} onDone={(value) => finishEdit(node, value)} />
                       : <strong className={`sd-node-label${facts && density === "compact" ? " is-one-line" : ""}`} title={node.label}>{node.label}</strong>}
                     <span className="sd-node-line">
-                      {!(detailed && !line.tone) && <span className={`sd-node-sub${line.tone ? ` is-${line.tone}` : ""}`}>{line.text}</span>}
+                      {!(detailed && !line.tone) && <span className={`sd-node-sub${line.tone ? ` is-${line.tone}` : ""}${line.short ? " has-time" : ""}`}>
+                        {line.short ? <><span>{line.short}</span><span>{line.text.slice(line.short.length)}</span></> : line.text}</span>}
                       {copies && <span className="sd-node-copies" title={node.replicas === 1 ? "1 copy" : `${node.replicas} copies`}>{copies}</span>}
                     </span>
                     {facts && <span className="sd-node-facts">{facts}</span>}

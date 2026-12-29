@@ -142,6 +142,8 @@
 .sd-node-copies { flex: none; padding: 0 5px; border-radius: 6px; background: var(--sd-soft); color: var(--sd-text-2); font-size: 12px; font-weight: 600; line-height: 17px; font-variant-numeric: tabular-nums; }
 .sd-node-label.is-one-line { display: block; white-space: nowrap; text-overflow: ellipsis; }
 .sd-node-sub { overflow: hidden; font-size: 12.5px; line-height: 17px; color: var(--sd-text); white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+/* A time without room wraps to a second row, which is not shown. */
+.sd-node-sub.has-time { display: flex; flex-wrap: wrap; height: 17px; } .sd-node-sub.has-time > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 .sd-node-sub.is-hot { color: var(--sd-red); } .sd-node-sub.is-warm { color: var(--sd-amber); }
 .sd-node-facts { overflow: hidden; margin-right: -8px; font-size: 11.5px; line-height: 16px; color: var(--sd-text-2); white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .sd-util { position: absolute; left: 13px; right: 13px; bottom: 5px; height: 3px; border-radius: 2px; background: var(--sd-border); overflow: hidden; }
