@@ -1,5 +1,6 @@
 /* Sketchizi System Design Studio. Palette: slate / emerald / amber (+ red only for overloaded/down). */
 .sd-root {
+  scrollbar-color: color-mix(in srgb, var(--dd-muted) 55%, transparent) transparent; /* inherited: slim bars in the colors of the theme, not the browser's white ones */
   --sd-slate: #64748b; --sd-emerald: #059669; --sd-amber: #d97706; --sd-red: #dc2626;
   --sd-sky: #0284c7; --sd-teal: #0d9488; --sd-orange: #ea580c; --sd-rose: #e11d48;
   /* The same surfaces, lines and inks as the drawing tools (drawing-dock.css). */
@@ -25,7 +26,7 @@
   --sd-slate: #a7b0bc; --sd-emerald: #5fc39a; --sd-amber: #e0ab55; --sd-red: #ea8079;
   --sd-sky: #6fb3e0; --sd-teal: #56bfc0; --sd-orange: #e58f62; --sd-rose: #e08a9c; --sd-line: #6d7887;
 }
-.sd-mono, .sd-root kbd, .sd-yaml { font-family: "JetBrains Mono", Consolas, monospace; font-variant-numeric: tabular-nums; }
+.sd-mono, .sd-root kbd, .sd-yaml { scrollbar-width: thin; font-family: "JetBrains Mono", Consolas, monospace; font-variant-numeric: tabular-nums; }
 .sd-surface { pointer-events: auto; background: var(--sd-surface); border: 1px solid var(--sd-border); border-radius: 14px; box-shadow: var(--sd-shadow); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); }
 :where(.sd-root) :where(button, input, select) { font: inherit; color: inherit; }
 :where(.sd-root) :where(button) { cursor: pointer; border: 0; background: transparent; }
@@ -68,7 +69,7 @@
 .sd-load input::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--sd-accent); }
 .sd-load input::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--sd-accent); }
 .sd-starter-menu { bottom: calc(100% + 8px); left: 0; display: grid; gap: 2px; pointer-events: auto; }
-.sd-starter-menu { width: 350px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 160px); overflow-y: auto; }
+.sd-starter-menu { width: 350px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 160px); overflow-y: auto; scrollbar-width: thin; }
 .sd-starter-menu button { display: grid; grid-template-columns: 116px 1fr; align-items: center; gap: 14px; padding: 9px 10px; border-radius: 9px; text-align: left; }
 .sd-starter-menu .sd-preview { width: 116px; height: 52px; }
 .sd-starter-menu span { display: grid; gap: 2px; }
@@ -261,16 +262,16 @@
 /* Whole-stack compiler modal and live architecture diagnostics. */
 .sd-modal-backdrop { position: fixed; inset: 0; z-index: 10050; display: grid; place-items: center; padding: 24px; background: rgba(15,23,42,.48); backdrop-filter: blur(5px); pointer-events: auto; }
 .sd-export-modal { width: min(720px, calc(100vw - 32px)); max-height: min(820px, calc(100vh - 48px)); display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 80px rgba(15,23,42,.3); }
-.sd-export-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--sd-border); }
-.sd-export-head > div { display: flex; flex-direction: column; gap: 4px; }
-.sd-export-head strong { font-size: 15px; }
-.sd-export-head small { font-size: 12px; color: var(--sd-text-2); }
-.sd-export-tabs { display: flex; align-items: center; gap: 6px; padding: 10px 14px; border-bottom: 1px solid var(--sd-border); }
-.sd-export-tabs button { padding: 7px 11px; border-radius: 8px; color: var(--sd-text-2); font-size: 12px; }
-.sd-export-tabs button.is-active { color: var(--sd-accent); background: color-mix(in srgb, var(--sd-accent) 10%, transparent); font-weight: 700; }
-.sd-export-tabs .sd-yaml-file { margin-left: auto; }
-.sd-export-code { min-height: 240px; max-height: min(590px, 62vh); flex: 1 1 auto; overflow: auto; margin: 0; padding: 16px 18px; background: var(--sd-soft); color: var(--sd-text); font-size: 12px; line-height: 1.55; white-space: pre; tab-size: 2; user-select: text; }
-.sd-export-foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--sd-border); color: var(--sd-text-2); font-size: 12px; }
+/* One row, the code in a box of its own, one row: no lines between them. */
+.sd-export-head { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 20px; }
+.sd-export-head strong { margin-right: auto; font-size: 16px; font-weight: 650; }
+.sd-export-tabs { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--sd-soft); }
+.sd-export-tabs button { padding: 6px 12px; border-radius: 8px; color: var(--sd-text-2); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.sd-export-tabs button:hover { color: var(--sd-text); }
+.sd-export-tabs button.is-active { background: var(--sd-surface); color: var(--sd-text); }
+.sd-export-code { min-height: 240px; max-height: min(620px, 66vh); flex: 1 1 auto; overflow: auto; scrollbar-width: thin; margin: 0 12px; padding: 14px 16px; border-radius: 10px; background: color-mix(in srgb, var(--sd-text) 5%, var(--sd-surface)); color: var(--sd-text); font-size: 13px; line-height: 1.55; white-space: pre; tab-size: 2; user-select: text; }
+.sd-export-foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 12px 12px 20px; color: var(--sd-text-2); font-size: 12.5px; }
+.sd-export-foot b { font-weight: 500; color: var(--sd-text); }
 .sd-export-foot > div { display: flex; gap: 7px; }
 .sd-export-secondary, .sd-export-primary { display: inline-flex; align-items: center; gap: 6px; padding: 8px 11px; border-radius: 9px; font-size: 12px; font-weight: 600; }
 .sd-export-secondary { border: 1px solid var(--sd-border); color: var(--sd-text); background: var(--sd-card); }
@@ -279,7 +280,7 @@
 @media (max-width: 760px) {
   .sd-export-foot { align-items: stretch; }
   .sd-export-foot > div { width: 100%; }
-  .sd-export-tabs button { white-space: nowrap; } .sd-export-tabs .sd-yaml-file { display: none; }
+  .sd-export-head { flex-wrap: wrap; } .sd-export-tabs { order: 3; flex: 1 0 100%; } .sd-export-tabs button { flex: 1; }
   .sd-export-foot button { flex: 1; justify-content: center; }
   .sd-bar-slot { position: static; }
   .sd-starter-menu { width: 300px; } .sd-starter-menu { right: auto; left: 50%; transform: translateX(-50%); animation: none; }

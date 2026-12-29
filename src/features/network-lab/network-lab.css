@@ -1,4 +1,5 @@
 .nl-root {
+  scrollbar-color: color-mix(in srgb, var(--dd-muted) 55%, transparent) transparent; /* inherited, as in System Design */
   /* The page of the drawing tabs, and the surfaces, lines and inks of the drawing tools (drawing-dock.css). */
   --nl-bg: #f8fafc; --nl-grid: #e8ecf0; --nl-card: var(--dd-surface); --nl-soft: var(--dd-hover); --nl-border: var(--dd-line); --nl-strong: #b9c2cc; --nl-text: var(--dd-ink); --nl-text-2: var(--dd-muted);
   --nl-accent: var(--dd-accent); --nl-on-accent: var(--dd-on-accent); --nl-tint: var(--dd-tint); --nl-shadow: var(--dd-shadow);
@@ -346,7 +347,7 @@
 
 /* ---- terminal: dark in both themes, like the real thing ---- */
 .nl-terminal { flex: 1; min-height: 0; background: #0b1220; color: #dbe4ee; cursor: text; }
-.nl-terminal-lines { height: 100%; padding: 10px 14px 14px; overflow-y: auto; font: 12.5px/1.6 "Fira Code Variable", "Fira Code", ui-monospace, Consolas, monospace; font-variant-ligatures: none; scrollbar-width: thin; scrollbar-color: #334155 transparent; }
+.nl-terminal-lines { scrollbar-width: thin; height: 100%; padding: 10px 14px 14px; overflow-y: auto; font: 12.5px/1.6 "Fira Code Variable", "Fira Code", ui-monospace, Consolas, monospace; font-variant-ligatures: none; scrollbar-width: thin; scrollbar-color: #334155 transparent; }
 .nl-terminal pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
 .nl-terminal b { font-weight: 500; color: #6ee7b7; }
 .nl-terminal .is-error { color: #fca5a5; }
@@ -357,7 +358,7 @@
 
 /* ---- config and planner ---- */
 .nl-config, .nl-planner, .nl-planner > div:not(.nl-segments) { display: flex; flex-direction: column; gap: 10px; }
-.nl-config pre { max-height: 240px; padding: 10px 12px; border: 1px solid var(--nl-border); border-radius: 8px; background: var(--nl-bg); font: 12px/1.6 var(--nl-mono); overflow: auto; }
+.nl-config pre { scrollbar-width: thin; max-height: 240px; padding: 10px 12px; border: 1px solid var(--nl-border); border-radius: 8px; background: var(--nl-bg); font: 12px/1.6 var(--nl-mono); overflow: auto; }
 .nl-left-out { display: flex; flex-direction: column; gap: 6px; margin-top: 6px !important; list-style: none; }
 .nl-left-out code { display: block; font-family: var(--nl-mono); font-size: 12px; }
 .nl-left-out small { color: var(--nl-text-2); }

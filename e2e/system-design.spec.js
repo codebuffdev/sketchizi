@@ -103,6 +103,9 @@ test("Code gives the files of the whole design at once", async ({ page }) => {
   await expect(page.locator(".sk-map-popover, .sk-hud-dock").filter({ visible: true })).toHaveCount(0); // nothing lies on it
   await files.getByRole("tab", { name: "Docker Compose" }).click();
   await expect(files).toContainText("services:");
+  const bars = await files.locator("pre").evaluate((el) => { const look = getComputedStyle(el); return [look.scrollbarWidth, look.scrollbarColor]; });
+  expect(bars[0]).toBe("thin");
+  expect(bars[1]).not.toBe("auto"); // the browser's own bars are white, also in the dark
   await page.keyboard.press("Escape");
   await expect(files).toHaveCount(0);
 });
