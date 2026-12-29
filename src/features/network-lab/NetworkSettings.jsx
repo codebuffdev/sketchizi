@@ -2,7 +2,7 @@ import { useState } from "react";
 import { cidr, maskOf, networkOf, parseIp, parsePrefix } from "./ipv4.js";
 import { addRoute, deviceById, linkAt, moveCable, otherEnd, patchConfig, patchDevice, patchPort, portsOf, roleOf, setAddress } from "./networkModel.js";
 import { isPortLive, leasesOf, requestLease } from "./networkSim.js";
-import { parseVlans, vlanList } from "./networkConfigText.js";
+import { ROUTER_USES, parseVlans, vlanList } from "./networkConfigText.js";
 import { NamesSection, NatSection, OspfSection, RulesSection } from "./NetworkServices.jsx";
 import { Choice, Field, Fold, Section, Toggle } from "./NetworkFields.jsx";
 import NetIcon from "./NetworkIcons.jsx";
@@ -100,10 +100,10 @@ function Pools({ lab, device, commit, open }) {
 /** What a router can do besides its ports: `[key, name, in a few words, whether it does]`. */
 const EXTRAS = [
   ["routes", "Routes to other networks", "Typed in by hand", ({ routes }) => routes.length > 0],
-  ["ospf", "Find routes by itself (OSPF)", "Routers tell each other what they know", ({ ospf }) => Boolean(ospf)],
-  ["nat", "Share one Internet address (NAT)", "Private machines reach the Internet", ({ nat }) => Boolean(nat && (nat.rules?.length || nat.statics?.length))],
-  ["dhcp", "Hand out addresses (DHCP)", "Machines set to Automatic get one", ({ dhcp }) => dhcp.pools.length > 0],
-  ["rules", "Who may go where", "Rules that let packets through or block them", ({ acls = [], nat }) => acls.some((list) => !nat?.rules?.some((rule) => rule.acl === list.name))],
+  ["ospf", "Find routes by itself (OSPF)", "Routers tell each other what they know", ROUTER_USES.ospf],
+  ["nat", "Share one Internet address (NAT)", "Private machines reach the Internet", ROUTER_USES.nat],
+  ["dhcp", "Hand out addresses (DHCP)", "Machines set to Automatic get one", ROUTER_USES.dhcp],
+  ["rules", "Who may go where", "Rules that let packets through or block them", ROUTER_USES.rules],
   ["names", "Names (DNS)", "Answers when machines ask for a name", ({ dnsServer, hosts, nameServer }) => Boolean(dnsServer || hosts?.length || nameServer)],
 ];
 

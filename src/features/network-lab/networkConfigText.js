@@ -70,6 +70,16 @@ export function configText(device, { paste = false } = {}) {
   return [...blocks.map((block) => block.join("\n")), "end"].join("\n!\n");
 }
 
+/** What is switched on in a router besides its ports. */
+export const ROUTER_USES = {
+  nat: ({ nat }) => Boolean(nat && (nat.rules?.length || nat.statics?.length)),
+  dhcp: ({ dhcp }) => dhcp.pools.length > 0,
+  ospf: ({ ospf }) => Boolean(ospf),
+  rules: ({ acls = [], nat }) => acls.some((list) => !nat?.rules?.some((rule) => rule.acl === list.name)),
+};
+/** The same in a word each, for its card: ["NAT", "DHCP"]. */
+export const routerJobs = (config) => [["NAT", ROUTER_USES.nat], ["DHCP", ROUTER_USES.dhcp], ["OSPF", ROUTER_USES.ospf], ["DNS", ({ dnsServer }) => Boolean(dnsServer)], ["Rules", ROUTER_USES.rules]].filter(([, used]) => used(config)).map(([name]) => name);
+
 /** What a machine is, in one line under its name. */
 export function shortAddress(device) {
   const role = roleOf(device), { config } = device;
@@ -78,5 +88,8 @@ export function shortAddress(device) {
   const list = [...Object.values(config.ports), ...Object.values(config.subs || {})].map((port) => (port.mode === "dhcp" ? port.lease || { waiting: true } : port)).filter((port) => port.ip || port.waiting);
   if (!list.length) return "No address yet";
   if (list[0].waiting) return "Asking for an address";
-  return role === "host" ? cidr(list[0].ip, list[0].prefix) : `${list.length} ${list.length === 1 ? "network" : "networks"}`;
+  if (role === "host") return cidr(list[0].ip, list[0].prefix);
+  const jobs = routerJobs(config);
+  if (jobs.length) return jobs.length > 3 ? `${jobs.slice(0, 2).join(", ")} +${jobs.length - 2}` : jobs.join(", ");
+  return `${list.length} ${list.length === 1 ? "network" : "networks"}`;
 }

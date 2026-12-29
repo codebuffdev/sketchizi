@@ -3,7 +3,7 @@ import { useFlushOnLeave } from "../../hooks/useFlushOnLeave.js";
 import AddressPlanner from "./AddressPlanner.jsx";
 import { applyFix } from "./networkFixes.js";
 import { newSession, runConfig } from "./networkCli.js";
-import { configText, shortAddress } from "./networkConfigText.js";
+import { configText, routerJobs, shortAddress } from "./networkConfigText.js";
 import { autoSetup } from "./networkAutoSetup.js";
 import { adviceFor, shortProblem } from "./networkAdvice.js";
 import NetworkBar, { NetworkAdvice, SelectionBar } from "./NetworkBar.jsx";
@@ -649,7 +649,7 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
                 style={{ transform: `translate(${spot.x}px, ${spot.y}px)`, width: W, height: H }} onPointerDown={(event) => onDeviceDown(event, device.id)} onDoubleClick={() => { if (!cable && !pinging) { setPart(kindOf(device).role === "internet" ? "settings" : "terminal"); pick([device.id], true); } }}
                 onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); if (cable || holding) finishOrStart(device.id); else pick([device.id], selected.includes(device.id)); } }}>
                 <span className="nl-tile"><NetIcon name={device.kind} size={20} /></span>
-                <span className="nl-words"><strong>{device.name}</strong><small title={trouble ? problems.filter((problem) => problem.device === device.id).map((problem) => problem.text).join("\n") : address}>{trouble?.text || address.replace(/\/24$/, "")}</small></span>
+                <span className="nl-words"><strong>{device.name}</strong><small title={trouble ? problems.filter((problem) => problem.device === device.id).map((problem) => problem.text).join("\n") : device.kind === "router" ? routerJobs(device.config).join(", ") || address : address}>{trouble?.text || address.replace(/\/24$/, "")}</small></span>
                 {!pinging && ["top", "right", "bottom", "left"].map((side) => <span key={side} className={`nl-plug is-${side}`} title="Drag to another machine to connect" onPointerDown={(event) => { if (event.button === 0) pull(event, device.id); }} />)}
               </div>
             );

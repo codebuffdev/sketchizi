@@ -6,6 +6,7 @@ import { adviceFor, shortProblem } from "../src/features/network-lab/networkAdvi
 import { autoSetup } from "../src/features/network-lab/networkAutoSetup.js";
 import { EXAMPLES } from "../src/features/network-lab/networkExamples.js";
 import { applyFix } from "../src/features/network-lab/networkFixes.js";
+import { routerJobs, shortAddress } from "../src/features/network-lab/networkConfigText.js";
 import { H, W, cableLabels, cableLines } from "../src/features/network-lab/networkGeometry.js";
 import { exampleLab } from "../src/features/network-lab/networkExample.js";
 import { patchConfig, patchPort, readLab } from "../src/features/network-lab/networkModel.js";
@@ -143,4 +144,13 @@ test("no address on a cable covers a machine or another address, in any example"
   const lab = EXAMPLES.find((item) => item.id === "office").make(), said = cableLabels(lab, cableLines(lab), { addresses: true }).flatMap((item) => item.rows);
   for (const text of ["10.0.0.1/30", "10.0.0.2/30", "VLAN 10: 192.168.10.1"]) assert.ok(said.includes(text), text);
   assert.deepEqual(cableLabels(lab, cableLines(lab)), []);
+});
+
+test("the card of a router says what it does, or how many networks it joins when it only passes packets on", () => {
+  const card = (id, name) => shortAddress(by(EXAMPLES.find((item) => item.id === id).make(), name)), office = by(EXAMPLES.find((item) => item.id === "office").make(), "R1");
+  assert.equal(card("office", "R1"), "NAT, DHCP");
+  assert.equal(card("office", "R2"), "2 networks");
+  const busy = { ...office, config: { ...office.config, ospf: { networks: [] }, dnsServer: true } };
+  assert.equal(shortAddress(busy), "NAT, DHCP +2");
+  assert.deepEqual(routerJobs(busy.config), ["NAT", "DHCP", "OSPF", "DNS"]);
 });
