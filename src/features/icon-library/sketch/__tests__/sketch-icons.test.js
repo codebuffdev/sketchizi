@@ -11,7 +11,7 @@ import { DEFAULT_ICON_STYLE, normalizeIconStyle, normalizeStrokeWidth } from "..
 import { isEssentialIconData, isSketchIconData, isStyleableIconData, sourceForCatalogIcon, buildIconMetadata } from "../../styling/iconSourceRegistry.js";
 import { getIconTargetKind } from "../../styling/iconClassifier.js";
 import { applyIconStyleToSelection } from "../../styling/iconCanvasAdapter.js";
-import { activeStrokeWidthPreset, shownStrokeWidth, strokeWidthPatch } from "../../styling/iconInspectorModel.js";
+import { iconWidthPatch } from "../../styling/iconBarModel.js";
 import { dataUrlToText, readIconStyle } from "../../styling/iconStylePersistence.js";
 import { styleArtwork } from "../../styling/iconStyleService.js";
 import { CAPTURE, createFakeApi, imageEl, svgFile } from "../../styling/__tests__/fakeApi.js";
@@ -186,12 +186,10 @@ test("canvas: AWS / imported images next to a Sketch icon are never touched", as
   assert.notEqual(api.byId("s1").fileId, "f1");
 });
 
-test("inspector model: weight patch keeps the ink colour when leaving Original; presets stay in sync", () => {
-  assert.deepEqual(strokeWidthPatch({ mode: "original" }, 3), { mode: "monochrome", primaryColor: SKETCH_DEFAULT_STROKE, strokeWidth: 3 });
-  assert.deepEqual(strokeWidthPatch({ mode: "duotone", primaryColor: "#111111" }, 2.5), { strokeWidth: 2.5 });
-  assert.equal(strokeWidthPatch({ mode: "monochrome" }, "nope"), null);
-  assert.equal(shownStrokeWidth({ mode: "original" }), 2);
-  assert.equal(shownStrokeWidth({ mode: "monochrome", strokeWidth: 2.75 }), 2.75);
-  assert.equal(activeStrokeWidthPreset(1.5), 1.5);
-  assert.equal(activeStrokeWidthPreset(1.75), null);
+test("options bar: a width keeps the black when leaving Original, and only touches icons drawn with lines", () => {
+  const basic = { iconMetadata: { source: "basic" } }; const logo = { iconMetadata: { source: "logos", oneColor: true } };
+  assert.deepEqual(iconWidthPatch({ mode: "original" }, basic, 3), { mode: "monochrome", primaryColor: SKETCH_DEFAULT_STROKE, strokeWidth: 3 });
+  assert.deepEqual(iconWidthPatch({ mode: "duotone", primaryColor: "#111111" }, basic, 2.5), { strokeWidth: 2.5 });
+  assert.equal(iconWidthPatch({ mode: "monochrome" }, basic, "nope"), null);
+  assert.equal(iconWidthPatch({ mode: "monochrome" }, logo, 3), null);
 });

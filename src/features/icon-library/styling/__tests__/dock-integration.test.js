@@ -55,14 +55,12 @@ function importGraph(entryRel) {
   return seen;
 }
 
-test("the Icon Appearance panel, hook and stylesheet are reachable from the app entry (not orphaned)", () => {
+test("the icon options are reachable from the app entry (not orphaned)", () => {
   const reachable = [...importGraph("main.jsx")].map((file) => file.slice(SRC.length + 1));
   for (const required of [
     "components/app/ToolOptionsDock.jsx",
-    "components/app/IconAppearancePanel.jsx",
     "features/icon-library/styling/useIconAppearance.js",
     "features/icon-library/styling/iconCanvasAdapter.js",
-    "styles/icon-appearance.css",
   ]) assert.ok(reachable.includes(required), `${required} must be reachable from src/main.jsx`);
 });
 
@@ -76,43 +74,24 @@ test("exactly one contextual options surface is mounted: ToolOptionsDock, and no
 
 // ---- 2. The mounted dock actually exposes Icon Appearance --------------------------------------------
 
-test("ToolOptionsDock wires Icon Appearance: hook before the early return, trigger, dialog, panel", () => {
+test("the options bar handles icons itself: no floating window, no pencil", () => {
   const dock = read("components/app/ToolOptionsDock.jsx");
-  assert.match(dock, /import \{ useIconAppearance \}/);
-  assert.match(dock, /import IconAppearancePanel from "\.\/IconAppearancePanel\.jsx"/);
   const hookAt = dock.indexOf("useIconAppearance({ apiRef, selectedElements: selected");
-  const earlyReturnAt = dock.indexOf("if (!isVisible && !dockPresence.mounted) return iconInlineUi;");
+  const earlyReturnAt = dock.indexOf("if (!isVisible && !dockPresence.mounted) return null;");
   assert.ok(hookAt > 0 && earlyReturnAt > hookAt, "hook must run on every render, before the early return");
-  assert.match(dock, /deriveIconDockState\(\{[\s\S]*hasTargets: Boolean\(iconSingle\)/);
-  assert.doesNotMatch(dock, /<DockGroup label="Icon appearance">|sk-tool-icon-appearance-trigger/, "no Palette pill in the bottom dock");
-  assert.match(dock, /if \(!isVisible && !dockPresence\.mounted\) return iconInlineUi;/, "inspector + Pencil render even though the dock is hidden");
-  assert.match(dock, /role="dialog" aria-label="Icon appearance"/);
-  assert.match(dock, /<IconAppearancePanel appearance=\{iconAppearance\} onDone=\{closeIconPanel\} \/>/);
-  // The popover is a portal, so it must not be treated as an outside click / Escape-clears-selection.
-  assert.match(dock, /sk-icon-appearance-popover/);
-});
-
-test("icon-only selection hides element stroke/fill groups but keeps layers and Align", () => {
-  const dock = read("components/app/ToolOptionsDock.jsx");
-  assert.match(dock, /\{!iconOnlySelection && <>\s*\{colorControls\}/);
-  assert.match(dock, /\{!iconOnlySelection && <PanelButton label="Color"/);
-  assert.match(dock, /\{hasLayerTarget && <LayerRow/);
-  assert.match(dock, /name="Align & Arrange"/);
-});
-
-test("panel styles ship with the dock popover (the inspector's own primitives are styled)", () => {
-  const css = read("styles/icon-appearance.css");
-  for (const selector of [".sk-icon-appearance-popover", ".ia-edit-trigger", ".ia-mode"]) {
-    assert.ok(css.includes(selector), `${selector} must be styled`);
-  }
+  assert.equal((dock.match(/useIconAppearance\(/g) || []).length, 1);
+  assert.doesNotMatch(dock, /IconAppearancePanel|IconEditTrigger|appearanceSession|createPortal/);
+  assert.doesNotMatch(read("components/app/SketchiziCanvas.jsx"), /<ContextualFormattingToolbar\b/);
 });
 
 // ---- 3. Dock visibility: the exact condition that hid the controls -----------------------------------
 
-test("a lone Essential icon hides the bottom dock: all styling lives on the canvas item", () => {
+test("icons alone show the bar with icon options, one or many", () => {
   const icon = imageEl("icon", "f", libraryMeta);
-  const state = deriveIconDockState({ selected: [icon], isSelection: true, supported: false /* "image" is not a drawing tool */, canEdit: true, hasTargets: true });
-  assert.deepEqual(state, { iconSelection: true, iconOnlySelection: true, isVisible: false });
+  for (const selected of [[icon], [icon, imageEl("icon2", "f", libraryMeta)]]) {
+    const state = deriveIconDockState({ selected, isSelection: true, supported: false /* "image" is not a drawing tool */, canEdit: true, hasTargets: true });
+    assert.deepEqual(state, { iconSelection: true, iconOnlySelection: true, isVisible: true });
+  }
 });
 
 test("non-icon images, view-only mode and empty selections keep their previous behaviour", () => {
@@ -216,7 +195,7 @@ test("dock flow: Icon Appearance appears for Essential icons only; other categor
   const k8s = imageEl("k8s", "f", { diagramIcon: true, iconId: "k8s-pod", kubernetesResource: { kubernetesResourceId: "k" }, kubernetesResourcePart: "icon" });
   const net = imageEl("net", "f", { diagramIcon: true, networkingResource: { networkingResourceId: "n" }, networkingResourcePart: "icon" });
   const imported = imageEl("imp", "f", { iconMetadata: { schemaVersion: 1, source: "custom", iconId: null, format: "svg" } });
-  assert.deepEqual(dockFor([imageEl("e", "f", libraryMeta)]), { iconSelection: true, iconOnlySelection: true, isVisible: false });
+  assert.deepEqual(dockFor([imageEl("e", "f", libraryMeta)]), { iconSelection: true, iconOnlySelection: true, isVisible: true });
   for (const excluded of [aws, k8s, net, imported]) {
     assert.deepEqual(dockFor([excluded]), { iconSelection: false, iconOnlySelection: false, isVisible: false }, `${excluded.id}: no Icon Appearance`);
   }
@@ -228,25 +207,3 @@ test("dock flow: Icon Appearance appears for Essential icons only; other categor
   assert.equal(dockFor([aws, k8s, shapeEl("box")]).iconSelection, false);
 });
 
-test("the single mounted toolbar is ToolOptionsDock; Icon Appearance is wired into it exactly once", () => {
-  const dock = read("components/app/ToolOptionsDock.jsx");
-  assert.equal((dock.match(/<IconAppearancePanel\b/g) || []).length, 1);
-  assert.equal((dock.match(/useIconAppearance\(/g) || []).length, 1);
-  for (const rel of ["App.jsx", "components/app/SketchiziCanvas.jsx"]) assert.doesNotMatch(read(rel), /<ContextualFormattingToolbar\b/, `${rel} must not mount a second toolbar`);
-});
-
-test("a new icon does not open the color box; the dock gates Appearance to a lone Essential icon and wires Done / Pencil", () => {
-  const ins = read("features/icon-library/iconInsertionService.js");
-  assert.doesNotMatch(ins, /appearanceSession/, "the pencil opens it");
-  const dock = read("components/app/ToolOptionsDock.jsx");
-  assert.match(dock, /selected\.length === 1 && iconAppearance\.targetCount === 1/, "only a lone Essential icon is offered Appearance");
-  assert.match(dock, /hasTargets: Boolean\(iconSingle\)/);
-  assert.match(dock, /<IconEditTrigger rect=\{iconRect\}/);
-  assert.match(dock, /shouldShowEditTrigger\(\{ singleId: iconSingleId, unlocked: iconUnlocked, dragging: iconDragging \}\)/, "Pencil derives from selection state, not click flags");
-  assert.doesNotMatch(dock, /directClickId/);
-  assert.match(dock, /onDone=\{closeIconPanel\}/);
-  assert.doesNotMatch(dock, /shouldAutoOpenInspector|iconPanelDismissedRef/);
-  const trigger = read("components/app/IconEditTrigger.jsx");
-  assert.match(trigger, /aria-label="Edit icon appearance"/);
-  assert.match(trigger, /<button[\s\S]*?>\s*<svg[\s\S]*?<\/svg>\s*<\/button>/, "the trigger's only child is the pencil icon (no text, no badge)");
-});

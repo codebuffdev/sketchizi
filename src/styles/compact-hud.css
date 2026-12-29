@@ -492,7 +492,7 @@ html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-co
     color: #f1f5f9;
   }
   /* Under an open dialog's backdrop, like every other control, instead of shining through on top of it. */
-  :root:has([aria-modal="true"]:not(.color-picker-container)) .app.canvas-first-header.sk-compact-hud .desktop-app-workspace-trigger { z-index: 30 !important; }
+  :root:has([aria-modal="true"]:not(.color-picker-container, .FontPicker__container)) .app.canvas-first-header.sk-compact-hud .desktop-app-workspace-trigger { z-index: 30 !important; }
   /* Connection dot (green = connected, amber = offline). */
   .desktop-app-workspace-trigger-dot {
     position: absolute;

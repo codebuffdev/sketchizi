@@ -83,11 +83,12 @@ function legacyMetadata(customData, format) {
 
 /**
  * Plans a style update. Pure with respect to the scene and registry: it returns what to do.
+ * `style` is a style, or (target) => style | null for changes that keep what differs between the icons (null: skip it).
  * Resolves { changed, replacements: Map(id -> element), files: [BinaryFileData], results: [...] }.
  */
 export async function planIconStyleUpdate({ targets, files = {}, style, now = Date.now(), random = Math.random, io } = {}) {
-  const next = withModeDefaults(normalizeIconStyle(style));
-  const isReset = isDefaultIconStyle(next);
+  // Set for each target below: `style` is one style for all, or a function that gives each icon its own.
+  let next; let isReset;
   const replacements = new Map();
   const baseVersions = new Map();
   const newFiles = new Map();
@@ -113,6 +114,10 @@ export async function planIconStyleUpdate({ targets, files = {}, style, now = Da
       results.push({ id: element?.id, ok: true, changed: false, skipped: "not-essential" });
       continue;
     }
+    const wanted = typeof style === "function" ? style(target) : style;
+    if (!wanted) continue;
+    next = withModeDefaults(normalizeIconStyle(wanted));
+    isReset = isDefaultIconStyle(next);
     try {
       if (target.kind === "image") await planImage(element);
       else if (target.kind === "native") planNative(element);
@@ -225,9 +230,12 @@ export async function planIconStyleUpdate({ targets, files = {}, style, now = Da
   return { changed: replacements.size > 0, replacements, baseVersions, files: [...newFiles.values()], results };
 }
 
-/** Registers files through the existing cache mechanism and performs ONE undoable scene update. */
-export function commitIconStylePlan(api, plan, { captureUpdate, neverCapture } = {}) {
-  if (!api || !plan?.changed) return { committed: false, skipped: 0 };
+/**
+ * Registers files through the existing cache mechanism and performs ONE undoable scene update.
+ * `others` = { ids: Set, transform(element) } restyles the shapes selected along with the icons in that same step.
+ */
+export function commitIconStylePlan(api, plan, { captureUpdate, neverCapture, others = null, now = Date.now(), random = Math.random } = {}) {
+  if (!api || !(plan?.changed || others?.ids.size)) return { committed: false, skipped: 0 };
   const known = api.getFiles?.() || {};
   const toAdd = plan.files.filter((file) => !known[file.id]);
   if (toAdd.length) api.addFiles?.(toAdd);
@@ -237,23 +245,26 @@ export function commitIconStylePlan(api, plan, { captureUpdate, neverCapture } =
   let skipped = 0;
   const elements = scene.map((element) => {
     const replacement = plan.replacements.get(element.id);
-    if (!replacement) return element;
+    if (!replacement) {
+      if (!others?.ids.has(element.id) || element.isDeleted) return element;
+      return { ...others.transform(element), version: (Number(element.version) || 0) + 1, versionNonce: Math.floor(random() * 2147483647), updated: now };
+    }
     // Someone (a collaborator, another action) edited it while we were working: don't clobber.
     if (plan.baseVersions.get(element.id) !== element.version) { skipped += 1; return element; }
     return replacement;
   });
-  if (skipped === plan.replacements.size) return { committed: false, skipped };
+  if (skipped === plan.replacements.size && !others?.ids.size) return { committed: false, skipped };
   commitStyleScene(api, { elements, patchKeys: ["customData", "opacity", "strokeColor", "backgroundColor"], captureUpdate, neverCapture });
   return { committed: true, skipped };
 }
 
-/** Convenience used by the toolbar hook. */
-export async function applyIconStyleToSelection({ api, selectedElements, style, io, captureUpdate, neverCapture, now, random }) {
+/** Convenience used by the options bar's hook. */
+export async function applyIconStyleToSelection({ api, selectedElements, style, others, io, captureUpdate, neverCapture, now, random }) {
   if (!api) return { committed: false, results: [], targets: 0 };
   const sceneElements = api.getSceneElements?.() || [];
   const targets = resolveIconTargets(selectedElements, sceneElements);
   if (!targets.length) return { committed: false, results: [], targets: 0 };
   const plan = await planIconStyleUpdate({ targets, files: api.getFiles?.() || {}, style, io, now, random });
-  const outcome = commitIconStylePlan(api, plan, { captureUpdate, neverCapture });
+  const outcome = commitIconStylePlan(api, plan, { captureUpdate, neverCapture, others, now, random });
   return { ...outcome, results: plan.results, targets: targets.length };
 }

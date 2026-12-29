@@ -54,7 +54,7 @@ test("both docks share one set of theme colors and a visible keyboard focus", ()
 test("widths and line styles are drawn as lines, and an unusual width keeps its own button", () => {
   assert.match(dock, /glyph: <LineSample width=\{width\}/);
   assert.match(dock, /glyph: <LineSample dash=\{value\}/);
-  assert.match(dock, /WIDTHS\.includes\(strokeWidth\) \? WIDTHS : \[\.\.\.WIDTHS, strokeWidth\]/);
+  assert.match(dock, /widthSet = iconOnlySelection \? ICON_WIDTHS : WIDTHS;\n\s*const widths = widthSet\.includes\(strokeWidth\) \? widthSet : \[\.\.\.widthSet, strokeWidth\]/);
 });
 
 
@@ -69,7 +69,7 @@ test("font family changes target the text element currently being edited", () =>
   assert.match(dock, /const editingTextElement = appState\.editingTextElement\?\.type === "text"/);
   assert.match(dock, /const isSelection = selected\.length > 0 \|\| Boolean\(isText && editingTextElement\?\.id\)/);
   assert.match(dock, /if \(isText && activeEditingText\?\.id\) ids\.add\(activeEditingText\.id\)/);
-  assert.match(dock, /const first = selected\[0\] \|\| editingTextElement/);
+  assert.match(dock, /\|\| selected\[0\];[\s\S]*const first = lead \|\| editingTextElement/);
 });
 
 test("the left Primary Dock removes excess shell and group spacing without shrinking tool targets", () => {

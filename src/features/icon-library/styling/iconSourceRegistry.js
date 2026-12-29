@@ -59,7 +59,7 @@ export function resolveIconSource(customData) {
 export const ESSENTIAL_SOURCE = "eraser";
 
 /**
- * Libraries whose icons support Icon Appearance styling: single-colour, in-repo or
+ * Libraries whose icons can be recolored: single-colour, in-repo or
  * vetted artwork that the recolour engine handles safely. One-colour logos say so themselves (iconMetadata.oneColor). Every other library (AWS, Kubernetes,
  * Networking, UML, Mind Maps, System Design, imports) keeps its original artwork.
  */
@@ -92,12 +92,17 @@ export function isEssentialIconData(customData) {
   return matchesSources(customData, ESSENTIAL_ONLY);
 }
 
-/** True for any icon that Icon Appearance may style (Basic, Essential, Sketch and one-colour logos). */
+/** True for any icon whose color can change (Basic, Essential, Sketch and one-colour logos). */
 export function isStyleableIconData(customData) {
   return customData?.iconMetadata?.oneColor === true || matchesSources(customData, STYLEABLE_SOURCES);
 }
 
-/** True for Sketch icons (they additionally support stroke weight). */
+/** True for icons drawn with lines on the same 24-wide grid, whose line width can change (Basic and Sketch). */
+export function hasIconLines(customData) {
+  return matchesSources(customData, new Set(["basic", "sketch"]));
+}
+
+/** True for Sketch icons. */
 export function isSketchIconData(customData) {
   return matchesSources(customData, new Set(["sketch"]));
 }

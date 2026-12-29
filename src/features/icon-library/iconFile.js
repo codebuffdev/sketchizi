@@ -40,10 +40,8 @@ export function iconFile(icon, source, now = Date.now()) {
   };
 }
 
-/** The icon when a selection is exactly one icon with its name (they are selected together), else null. */
-export function loneIconOf(selected) {
-  const images = selected.filter((element) => element.type === "image");
-  if (images.length !== 1 || selected.length < 2) return null;
-  const rest = selected.filter((element) => element !== images[0]);
-  return rest.every((element) => element.customData?.iconLabel === true && element.groupIds?.some((id) => images[0].groupIds?.includes(id))) ? images[0] : null;
+/** The names of the icons in a selection: an icon and its name are selected together. */
+export function iconNamesOf(selected) {
+  const groups = new Set(selected.filter((element) => element.type === "image").flatMap((element) => element.groupIds || []));
+  return selected.filter((element) => element.customData?.iconLabel === true && element.groupIds?.some((id) => groups.has(id)));
 }

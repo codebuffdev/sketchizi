@@ -1,81 +1,53 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
-import { applyIconStyleToSelection, getSharedIconStyle, resolveIconTargets } from "./iconCanvasAdapter.js";
-import { describeArtwork } from "./iconStyleService.js";
-import { captureOriginalImage, readOriginalArtwork } from "./iconStylePersistence.js";
-import { normalizeIconStyle } from "./iconStylePresets.js";
-import { isSketchIconData } from "./iconSourceRegistry.js";
+import { applyIconStyleToSelection, readTargetStyle, resolveIconTargets } from "./iconCanvasAdapter.js";
+import { iconBarState } from "./iconBarModel.js";
 
-const capabilityCache = new Map();
-const FULL = { monochrome: true, duotone: true, opacity: true };
-
-async function targetCapabilities(target, files) {
-  if (target.kind !== "image") return { ...FULL, reason: "" };
-  const { element } = target;
-  const original = readOriginalArtwork(element.customData) || captureOriginalImage({ fileId: element.fileId, file: files[element.fileId] });
-  if (!original) return { monochrome: false, duotone: false, opacity: true, reason: "This image is too large or unavailable to recolour; only opacity is available." };
-  const key = `${original.fileId}:${original.format}:${(original.svg || original.dataURL || "").length}`;
-  if (!capabilityCache.has(key)) {
-    const described = await describeArtwork(original);
-    capabilityCache.set(key, { ...described.capabilities, reason: described.reason || "" });
-  }
-  return capabilityCache.get(key);
-}
-
-/** Icon Appearance state for the current selection. `hasTargets` is false for ordinary shapes. */
+/**
+ * The icons of the selection for the options bar: `icons` (those that take a color), what the bar shows for them, and
+ * `apply({ kind, patch, others })`. `patch(style, customData)` gives the change for one icon, or null to leave it alone;
+ * `others` are the shapes selected along with them (see commitIconStylePlan).
+ */
 export function useIconAppearance({ apiRef, selectedElements, canvasRevision }) {
   const api = apiRef?.current;
-  const targets = useMemo(
-    () => resolveIconTargets(selectedElements || [], api?.getSceneElements?.() || []),
-    // canvasRevision changes whenever the scene does, keeping targets and shown values live.
+  const icons = useMemo(
+    () => resolveIconTargets(selectedElements || []).map((target) => target.element),
+    // canvasRevision changes whenever the scene does, keeping the shown values live.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [selectedElements, canvasRevision, api],
+    [selectedElements, canvasRevision],
   );
-  const style = useMemo(() => getSharedIconStyle(targets), [targets]);
-  const [capabilities, setCapabilities] = useState({ ...FULL, reason: "", partial: false });
-  const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
-  const busyRef = useRef(false);
+  const state = iconBarState(icons, icons.length ? api?.getFiles?.() || {} : {});
 
-  const signature = targets.map((t) => `${t.element.id}:${t.element.fileId || ""}`).join("|");
-  useEffect(() => {
-    let cancelled = false;
-    if (!targets.length) return undefined;
-    const files = api?.getFiles?.() || {};
-    Promise.all(targets.map((t) => targetCapabilities(t, files))).then((list) => {
-      if (cancelled) return;
-      const mono = list.some((c) => c.monochrome);
-      const duo = list.some((c) => c.duotone);
-      const blocked = list.find((c) => !c.monochrome);
-      setCapabilities({ monochrome: mono, duotone: duo, opacity: true, reason: blocked?.reason || "", partial: mono && list.some((c) => !c.monochrome) });
-    }).catch(() => { if (!cancelled) setCapabilities({ monochrome: false, duotone: false, opacity: true, reason: "This icon can't be analysed; only opacity is available.", partial: false }); });
-    return () => { cancelled = true; };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signature]);
-
-  const apply = useCallback(async (patch) => {
-    const live = apiRef?.current;
-    if (!live || busyRef.current || !targets.length) return;
-    busyRef.current = true; setBusy(true);
+  // Styling is asynchronous, and dragging in the color picker asks faster than it can answer: only the latest request
+  // of each kind waits, and each starts from the icons as they are by then.
+  const queueRef = useRef({ running: false, waiting: new Map() });
+  const apply = useCallback(async ({ kind, patch, others = null }) => {
+    const queue = queueRef.current;
+    const ids = new Set(icons.map((element) => element.id));
+    queue.waiting.delete(kind);
+    queue.waiting.set(kind, { ids, patch, others });
+    if (queue.running) return;
+    queue.running = true;
     try {
-      const next = normalizeIconStyle({ ...style, ...patch });
-      const outcome = await applyIconStyleToSelection({
-        api: live, selectedElements, style: next,
-        captureUpdate: CaptureUpdateAction.IMMEDIATELY, neverCapture: CaptureUpdateAction.NEVER,
-      });
-      const failed = outcome.results.filter((r) => !r.ok);
-      if (failed.length) setMessage(`${failed.length} of ${outcome.results.length} icon${outcome.results.length === 1 ? "" : "s"} kept original artwork: ${failed[0].reason}`);
-      else setMessage("");
-    } finally { busyRef.current = false; setBusy(false); }
-  }, [apiRef, targets, style, selectedElements]);
+      while (queue.waiting.size) {
+        const [nextKind, request] = queue.waiting.entries().next().value;
+        queue.waiting.delete(nextKind);
+        const live = apiRef?.current;
+        if (!live) return;
+        await applyIconStyleToSelection({
+          api: live,
+          selectedElements: (live.getSceneElements?.() || []).filter((element) => request.ids.has(element.id)),
+          style: (target) => {
+            const style = readTargetStyle(target);
+            const change = request.patch(style, target.element.customData);
+            return change && { ...style, ...change };
+          },
+          others: request.others,
+          captureUpdate: CaptureUpdateAction.IMMEDIATELY, neverCapture: CaptureUpdateAction.NEVER,
+        });
+      }
+    } finally { queue.running = false; }
+  }, [apiRef, icons]);
 
-  const reset = useCallback(() => apply({ mode: "original", primaryColor: null, secondaryColor: null, opacity: 100 }), [apply]);
-
-  // Stroke weight is offered when any target is a Sketch icon; the badge names the library of the selection.
-  const sketchTargets = targets.filter((t) => isSketchIconData(t.element.customData)).length;
-  const supportsStrokeWidth = sketchTargets > 0;
-  const librarySource = sketchTargets === 0 ? "Essential" : sketchTargets === targets.length ? "Sketch" : "Essential + Sketch";
-
-  const ignoredCount = Math.max(0, (selectedElements || []).filter((e) => e && !e.isDeleted).length - targets.length);
-  return { hasTargets: targets.length > 0, supportsStrokeWidth, librarySource, targetCount: targets.length, ignoredCount, targetElements: targets.map((t) => t.element), style, capabilities, message, busy, apply, reset };
+  return { icons, ...state, apply };
 }

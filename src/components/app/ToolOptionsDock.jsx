@@ -1,6 +1,5 @@
 import { applyStylePatch, getGridFill, stripGridKeys } from "../../features/canvas/gridFill.js";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { createPortal } from "react-dom";
 import usePresence from "../../features/hud/usePresence.js";
 import { CaptureUpdateAction, FONT_FAMILY } from "@excalidraw/excalidraw";
 import { strokeWidthAppStatePatch } from "../../features/canvas/strokeWidthKey.js";
@@ -23,14 +22,10 @@ import { applyLineGeometryStyle, getLineGeometryStyle } from "../../features/can
 import { arrangeScene } from "../../features/canvas/arrangeScene.js";
 import { commitStyleScene } from "../../features/canvas/styleOnlyUpdate.js";
 import { useIconAppearance } from "../../features/icon-library/styling/useIconAppearance.js";
+import { getIconTargetKind } from "../../features/icon-library/styling/iconClassifier.js";
 import { deriveIconDockState } from "../../features/icon-library/styling/iconDockState.js";
-import { loneIconOf } from "../../features/icon-library/iconFile.js";
-import { iconScreenRect } from "../../features/icon-library/styling/iconInspectorPosition.js";
-import useIconInspectorPlacement from "../../features/icon-library/styling/useIconInspectorPlacement.js";
-import IconAppearancePanel from "./IconAppearancePanel.jsx";
-import { appearanceSession, shouldPanelBeOpen, shouldShowEditTrigger } from "../../features/icon-library/styling/iconAppearanceLifecycle.js";
-import useIconDirectClick from "../../features/icon-library/styling/useIconDirectClick.js";
-import IconEditTrigger from "./IconEditTrigger.jsx";
+import { iconNamesOf } from "../../features/icon-library/iconFile.js";
+import { ICON_RESTORE_PATCH, ICON_WIDTHS, iconColorPatch, iconWidthPatch } from "../../features/icon-library/styling/iconBarModel.js";
 import TextContextDock from "./textDock/TextContextDock.jsx";
 import { registerHostFonts } from "../../features/canvas/richText/hostFonts.js";
 import { inertAttr } from "../../utils/inertAttribute.js";
@@ -120,7 +115,7 @@ function RecentCustomSwatches({ colors, presets, activeColor, kind, theme, onPic
       <button key={`recent-${color}`} type="button" className={`sk-opt-swatch${active ? " is-active" : ""}`}
         aria-label={`Recent custom ${kind} color ${color}`} aria-pressed={active} title={`Recent custom color ${color}`}
         onMouseDown={keepFocus} onClick={() => onPick(color)}>
-        <ColorDot color={kind === "stroke" ? displayColorForTheme(color, theme) : color} />
+        <ColorDot color={["stroke", "icon"].includes(kind) ? displayColorForTheme(color, theme) : color} />
       </button>
     );
   });
@@ -156,10 +151,6 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const { openId, toggle: togglePanel, close: closePanel } = useOptionsPanel(dockRef);
   const compact = useCompactOptions();
   const isRow = useDockRow();
-  const [iconPanelOpen, setIconPanelOpen] = useState(false);
-  const iconPanelRef = useRef(null);
-  const lockIconRef = useRef(null);
-  const iconPanelPresence = usePresence(iconPanelOpen, 130);
   const knownLineElementIdsRef = useRef(null);
   useEffect(() => {
     const handleCustomTool = (event) => {
@@ -194,8 +185,8 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
       // without it the "/" menu, find bar and callout picker could never be closed with Escape). The Primary Dock palette uses role="dialog", but
       // Escape there must still clear the element selection and restore the
       // full dock; treating every dialog as protected swallowed that action.
-      if (iconPanelOpen || target?.closest?.(
-        "input, textarea, select, [contenteditable='true'], [contenteditable=''], .mdt-root, .sk-icon-appearance-popover, .grid-setup-card, [role='menu'], .canvas-tabs-bar:has(.canvas-tabs-active-menu, .canvas-tabs-closed-menu)",
+      if (target?.closest?.(
+        "input, textarea, select, [contenteditable='true'], [contenteditable=''], .mdt-root, .grid-setup-card, [role='menu'], .canvas-tabs-bar:has(.canvas-tabs-active-menu, .canvas-tabs-closed-menu)",
       )) return;
       // While a text element is being edited, Escape belongs to the editor: it commits the text and leaves edit mode.
       // Free text nodes are edited in a contenteditable rich editor (not a textarea), so the guard above is not
@@ -228,20 +219,9 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     };
     window.addEventListener("keydown", handleEscapeToPrimaryDock, true);
     return () => window.removeEventListener("keydown", handleEscapeToPrimaryDock, true);
-  }, [apiRef, onClearSelection, iconPanelOpen, customTool]);
+  }, [apiRef, onClearSelection, customTool]);
 
   const appState = apiRef?.current?.getAppState?.() || {};
-  useEffect(() => {
-    if (!iconPanelOpen) return undefined;
-    const close = (event) => {
-      if (event.type === "keydown" && event.key === "Escape") {
-        event.preventDefault();
-        lockIconRef.current?.();
-      }
-    };
-    document.addEventListener("keydown", close, true);
-    return () => document.removeEventListener("keydown", close, true);
-  }, [iconPanelOpen]);
   const selectedFromProps = selectedElements.filter((element) => element && !element.isDeleted && !element.deleted);
   const liveSelectedIds = Object.entries(appState.selectedElementIds || {})
     .filter(([, active]) => active)
@@ -254,43 +234,15 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   // Excalidraw's live selection is authoritative; React props can still refer
   // to the previous selection for one render after a click.
   const everySelected = liveSelected.length ? liveSelected : selectedFromProps;
-  // An icon and the name under it are selected together; the options are those of the icon.
-  const loneIcon = loneIconOf(everySelected);
-  const selected = loneIcon ? [loneIcon] : everySelected;
+  // An icon and the name under it are selected together. The options are those of the icon; the name keeps its look.
+  const pictures = everySelected.filter((element) => element.type === "image");
+  const iconNames = pictures.length === 1 || pictures.some(getIconTargetKind) ? iconNamesOf(everySelected) : [];
+  const selected = iconNames.length ? everySelected.filter((element) => !iconNames.includes(element)) : everySelected;
   const selectionKey = selected.map((element) => element.id).sort().join("|");
-  // Icon Appearance (Universal Icon Styling Engine). Called unconditionally, before the early
-  // return below. `hasTargets` is true only for styleable icons (library images, resource-card
-  // icons, editable template icons, System Design nodes), never for ordinary shapes or text.
   const iconAppearance = useIconAppearance({ apiRef, selectedElements: selected, canvasRevision });
-  // Lifecycle: a newly inserted Essential icon is UNLOCKED and its inspector opens; "Done" locks it. A locked icon
-  // never opens the inspector on select / drag / group; a direct single click shows the corner Pencil instead.
-  // Only a lone Essential icon is ever offered Appearance (never multi-selections or excluded categories).
-  useSyncExternalStore(appearanceSession.subscribe, appearanceSession.getVersion);
-  const iconSingle = selected.length === 1 && iconAppearance.targetCount === 1 ? iconAppearance.targetElements[0] : null;
-  const iconSingleId = iconSingle?.id || null;
-  const iconUnlocked = Boolean(iconSingleId && appearanceSession.isUnlocked(iconSingleId));
-  const lockIcon = () => appearanceSession.lock(iconSingleId);
-  lockIconRef.current = lockIcon;
-  const iconPanelShouldOpen = shouldPanelBeOpen({ singleId: iconSingleId, unlocked: iconUnlocked });
-  // Open exactly while the one selected Essential icon is unlocked; closes on lock, deselect or a different selection.
-  useEffect(() => { if (iconPanelOpen !== iconPanelShouldOpen) setIconPanelOpen(iconPanelShouldOpen); }, [iconPanelOpen, iconPanelShouldOpen]);
-  // The inspector floats beside the selected icon. The anchor is re-derived from the live scene transform on every
-  // render, so it follows pan / zoom / drag and re-places itself near viewport edges.
-  const iconRect = iconSingle ? iconScreenRect([iconSingle], appState) : null;
-  const iconRectRef = useRef(iconRect);
-  iconRectRef.current = iconRect;
-  const iconInspectorAnchor = iconPanelOpen ? iconRect : null;
-  const iconInspectorPlacement = useIconInspectorPlacement({ open: iconPanelOpen, anchor: iconInspectorAnchor, panelRef: iconPanelRef });
-  const { dragging: iconDragging } = useIconDirectClick({ singleId: iconSingleId, getRect: () => iconRectRef.current });
-  const showIconEditTrigger = canEdit && shouldShowEditTrigger({ singleId: iconSingleId, unlocked: iconUnlocked, dragging: iconDragging });
-  // Clicking empty canvas (or selecting anything else) closes the inspector for good: re-lock the icon we left,
-  // so selecting it again shows the corner Pencil instead of silently reopening the panel.
-  const previousIconIdRef = useRef(null);
-  useEffect(() => {
-    const previous = previousIconIdRef.current;
-    previousIconIdRef.current = iconSingleId;
-    if (previous && previous !== iconSingleId) appearanceSession.lock(previous);
-  }, [iconSingleId]);
+  const hasIcons = iconAppearance.icons.length > 0;
+  // With icons and shapes selected, the bar is the one of the first shape; its color and opacity go to the icons too.
+  const lead = (hasIcons && selected.find((element) => element.type !== "image")) || selected[0];
   const previousSelectionKeyRef = useRef(selectionKey);
   const activeTool = String(styleToolTypeOf(appState.activeTool)).toLowerCase();
   // Another selection has other options: an open panel would show controls for something no longer selected.
@@ -300,7 +252,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     closePanel();
   }, [selectionKey, closePanel]);
   const editingTextElement = appState.editingTextElement?.type === "text" ? appState.editingTextElement : null;
-  const selectionType = selected.length ? styleElementType(selected[0]) : editingTextElement?.type || null;
+  const selectionType = lead ? styleElementType(lead) : editingTextElement?.type || null;
   const tool = customTool === "bucketfill" ? "bucket-fill"
     : customTool === "autoshape" || activeTool === "autoshape" ? "draw-to-shape"
       : ["note", "sticky-note", "stickynote", "notes"].includes(customTool) ? "text"
@@ -329,15 +281,13 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const supported = isShape || isLine || isDraw || isText || isFill || isAutoShape || isLaser || isNote || isStamp;
   const isSelection = selected.length > 0 || Boolean(isText && editingTextElement?.id);
   const isMousePenTool = isDraw && !isSelection && dockToolId === "mouse-pen";
-  // `supported` is a drawing-tool list and excludes "image", which used to hide the whole dock for a
-  // lone icon. See deriveIconDockState for the icon-aware visibility rules.
-  const { iconSelection, iconOnlySelection, isVisible } = deriveIconDockState({
-    selected, isSelection, supported, canEdit, hasTargets: Boolean(iconSingle),
+  const { iconOnlySelection, isVisible } = deriveIconDockState({
+    selected, isSelection, supported, canEdit, hasTargets: hasIcons,
   });
   const dockPresence = usePresence(isVisible, 150);
   // Text gets its own slim capsule (see textDock/TextContextDock.jsx); every other tool keeps the generic groups.
   const textDockMode = isText && !iconOnlySelection;
-  const first = selected[0] || editingTextElement;
+  const first = lead || editingTextElement;
 
   const current = (elementKey, appKey, fallback) => isSelection
     ? (first?.[elementKey] ?? fallback)
@@ -348,10 +298,10 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     const value = isSelection ? first?.[elementKey] : appState[appKey];
     return toUiArrowhead(value === undefined ? fallback : value);
   };
-  const strokeColor = String(current("strokeColor", "currentItemStrokeColor", "#1e1e1e")).toLowerCase();
+  const strokeColor = iconOnlySelection ? iconAppearance.color : String(current("strokeColor", "currentItemStrokeColor", "#1e1e1e")).toLowerCase();
   const gridFill = isSelection ? getGridFill(first) : null;
   const fillColor = gridFill ? gridFill.color.toLowerCase() : String(current("backgroundColor", "currentItemBackgroundColor", "transparent")).toLowerCase();
-  const strokeWidth = isSelection && first?.type === "freedraw" ? freeDrawDisplayWidth(first.strokeWidth) : Number(current("strokeWidth", "currentItemStrokeWidth", 2)) || 1;
+  const strokeWidth = iconOnlySelection ? iconAppearance.width : isSelection && first?.type === "freedraw" ? freeDrawDisplayWidth(first.strokeWidth) : Number(current("strokeWidth", "currentItemStrokeWidth", 2)) || 1;
   const strokeStyle = current("strokeStyle", "currentItemStrokeStyle", "solid");
   const fillStyle = gridFill ? "grid" : current("fillStyle", "currentItemFillStyle", "solid");
   const opacity = Number(current("opacity", "currentItemOpacity", 100));
@@ -436,10 +386,22 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
       ? liveAppState.editingTextElement
       : editingTextElement;
     if (isText && activeEditingText?.id) ids.add(activeEditingText.id);
+    // Icons are pictures: their color is changed in the artwork, below. Their names keep the look they have.
+    if (hasIcons) [...iconAppearance.icons, ...iconNames].forEach(({ id }) => ids.delete(id));
     const now = Date.now();
     const effectivePatch = { ...patch };
     if ("backgroundColor" in effectivePatch && effectivePatch.backgroundColor !== "transparent" && !("fillStyle" in effectivePatch) && isShape && fillColor === "transparent") {
       effectivePatch.fillStyle = "solid";
+    }
+    if (hasIcons && ("strokeColor" in effectivePatch || "opacity" in effectivePatch)) {
+      const { strokeColor: color, opacity: value } = effectivePatch;
+      iconAppearance.apply({
+        kind: Object.keys(effectivePatch).join(),
+        patch: () => ({ ...(color ? iconColorPatch(color) : null), ...(value === undefined ? null : { opacity: value }) }),
+        others: { ids, transform: (element) => applyStylePatch(element, effectivePatch) }, // one undo step for all
+      });
+      rememberStyle(effectivePatch);
+      return;
     }
     const elements = api.getSceneElements?.() || [];
     const next = elements.map((element) => ids.has(element.id)
@@ -656,42 +618,17 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     closePanel();
   };
 
-  // Done (or Esc) locks the icon and closes the inspector; the corner Pencil reopens it.
-  const closeIconPanel = () => { lockIcon(); };
-
   const title = useMemo(() => {
     if (isSelection) return selected.length > 1 ? `${selected.length} selected` : (iconOnlySelection ? "Icon" : isNote ? "Sticky note" : isStamp ? "Stamp" : (first?.type || "Object"));
     return isStamp ? "Stamp" : ({ rectangle: "Rectangle", diamond: "Diamond", ellipse: "Ellipse", line: "Line", arrow: "Arrow", freedraw: "Pen", text: "Text", "bucket-fill": "Bucket fill", "draw-to-shape": "Draw to shape", [PRESET_SHAPE_TYPE]: "Shape" })[tool] || "";
   }, [isSelection, selected.length, first?.type, tool, iconOnlySelection, isNote, isStamp]);
 
-  // On-canvas Icon Appearance UI for a lone Essential icon: the floating inspector (open while the icon is
-  // unlocked) and the icon-only top-right Pencil (shown while it is closed). The bottom dock is hidden for
-  // this selection, so this UI is rendered independently of the dock's visibility.
-  const iconInlineUi = (
-    <>
-      {iconPanelPresence.mounted && createPortal(
-        <div ref={iconPanelRef} className={`sk-icon-appearance-popover${iconPanelPresence.closing ? " is-closing" : ""}`}
-          role="dialog" aria-label="Icon appearance" data-icon-appearance-ui="panel" data-placement={iconInspectorPlacement?.placement} onMouseDown={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}
-          style={iconInspectorPlacement
-            ? { position: "fixed", left: iconInspectorPlacement.left, top: iconInspectorPlacement.top, maxHeight: iconInspectorPlacement.maxHeight, maxWidth: iconInspectorPlacement.maxWidth }
-            : { position: "fixed", left: 0, top: 0, visibility: "hidden" }}>
-          <IconAppearancePanel appearance={iconAppearance} onDone={closeIconPanel} />
-        </div>,
-        document.querySelector(".app") || document.body,
-      )}
-      {showIconEditTrigger && createPortal(
-        <IconEditTrigger rect={iconRect} onEdit={() => appearanceSession.unlock(iconSingleId)} />,
-        document.querySelector(".app") || document.body,
-      )}
-    </>
-  );
-
-  if (!isVisible && !dockPresence.mounted) return iconInlineUi;
+  if (!isVisible && !dockPresence.mounted) return null;
 
   const isBucket = isFill && !isHighlighter;
   const showCorners = type === "rectangle" || type === "diamond";
   const showStrokeStyle = isShape || isLine;
-  const showStrokeWidth = !isStamp && !isText && !isLaser && !isBucket && !isNote;
+  const showStrokeWidth = iconOnlySelection ? iconAppearance.width != null : !isStamp && !isText && !isLaser && !isBucket && !isNote;
   const activeRoundness = isSelection ? Boolean(first?.roundness) : appState.currentItemRoundness === "round";
   const hasLayerTarget = Boolean(selected.length || editingTextElement?.id || Object.values(appState.selectedElementIds || {}).some(Boolean));
   const opacityValue = Math.round(Math.max(0, Math.min(100, Number.isFinite(opacity) ? opacity : 100)));
@@ -720,11 +657,11 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const swatches = isStamp ? STAMP_COLORS : isNote ? NOTE_COLORS : COLORS.map((color, index) => [color, COLOR_NAMES[index]]);
   const presetColors = swatches.map(([color]) => color);
   const onCanvas = (color) => ((filling && !isNote) || (isNote && isPaperNote(first)) ? color : displayColorForTheme(color, appState.theme)); // as it looks in this theme
-  const kindOfColor = isStamp ? "stamp" : isNote ? "note" : filling ? "fill" : "stroke";
+  const kindOfColor = isStamp ? "stamp" : isNote ? "note" : iconOnlySelection ? "icon" : filling ? "fill" : "stroke";
   const colorControls = (
     <>
       {isShape && <Choices label="Color applies to" value={shapeColorTarget} onChange={setShapeColorTarget} options={[{ value: "stroke", label: "Stroke" }, { value: "fill", label: "Fill" }]} />}
-      <div className="sk-opt-swatches" role="group" aria-label={isStamp ? "Stamp color" : isNote ? "Note color" : filling ? "Fill color" : "Stroke color"}>
+      <div className="sk-opt-swatches" role="group" aria-label={isStamp ? "Stamp color" : isNote ? "Note color" : iconOnlySelection ? "Icon color" : filling ? "Fill color" : "Stroke color"}>
         {filling && !isBucket && !isNote && (
           <button type="button" className={`sk-opt-swatch${fillColor === "transparent" ? " is-active" : ""}`} aria-label="No fill" title="No fill" aria-pressed={fillColor === "transparent"} onClick={() => setTargetColor("transparent")}>
             <span className="sk-opt-dot is-none" aria-hidden="true" />
@@ -741,16 +678,23 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
         <RecentCustomSwatches colors={recentCustomColors} presets={presetColors} kind={isStamp ? "stroke" : kindOfColor} activeColor={targetColor} theme={appState.theme} onPick={setTargetColor} />
         <ColorPicker label={`Custom ${kindOfColor} color`} value={targetColor} onChange={setTargetColor} {...colorPickerProps} presets={presetColors} />
       </div>
+      {iconOnlySelection && iconAppearance.canRestore && <IconButton name="Original colors" onClick={() => iconAppearance.apply({ kind: "restore", patch: () => ICON_RESTORE_PATCH })}><OptIcon d={ICONS.restore} /></IconButton>}
     </>
   );
+  const showColor = !iconOnlySelection || iconAppearance.canRecolor;
 
   /* ---------------------------------------------------------------- mouse pen */
   const steadySlider = <SteadinessSlider value={steadiness} onChange={(value) => { setSteadiness(value); setSteadinessShown(getSteadiness()); }} />;
 
   /* ---------------------------------------------------------------- width and line style */
-  const widths = WIDTHS.includes(strokeWidth) ? WIDTHS : [...WIDTHS, strokeWidth];
-  const widthControls = <Choices label={isDraw ? "Stroke width / thinning preset" : "Stroke width"} value={strokeWidth} onChange={(value) => update({ strokeWidth: Number(value) })}
-    options={widths.map((width) => ({ value: width, label: `${width}px`, name: `Width ${width}px`, glyph: <LineSample width={width} length={compact ? 46 : 26} />, showLabel: compact }))} />;
+  const widthSet = iconOnlySelection ? ICON_WIDTHS : WIDTHS;
+  const widths = widthSet.includes(strokeWidth) ? widthSet : [...widthSet, strokeWidth];
+  const widthUnit = iconOnlySelection ? "" : "px"; // an icon's lines grow with the icon
+  const setWidth = (width) => (iconOnlySelection
+    ? iconAppearance.apply({ kind: "width", patch: (style, data) => iconWidthPatch(style, data, width) })
+    : update({ strokeWidth: width }));
+  const widthControls = <Choices label={isDraw ? "Stroke width / thinning preset" : "Stroke width"} value={strokeWidth} onChange={(value) => setWidth(Number(value))}
+    options={widths.map((width) => ({ value: width, label: `${width}${widthUnit}`, name: `Width ${width}${widthUnit}`, glyph: <LineSample width={width} length={compact ? 46 : 26} />, showLabel: compact }))} />;
   const styleControls = <Choices label="Stroke style" value={strokeStyle} onChange={(value) => update({ strokeStyle: value })}
     options={LINE_STYLES.map(([value, label]) => ({ value, label, name: `${label} line`, glyph: <LineSample dash={value} length={compact ? 60 : 32} />, showLabel: compact }))} />;
 
@@ -770,11 +714,11 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const roughnessIcons = <Choices label="Sketchiness" value={roughness} onChange={(value) => update({ roughness: Number(value) })} options={withIcons(ROUGHNESS, SKETCH_ICONS)} />;
   const headChoices = (key, label, value, flip) => <Choices label={label} value={value} onChange={setArrowhead(key)} options={withIcons(ARROWHEADS, HEAD_ICONS, flip)} />;
   const roughnessName = ROUGHNESS.find(([value]) => value === Number(roughness))?.[1] || "Clean";
-  const inlineControls = !compact && !iconOnlySelection && (
+  const inlineControls = !compact && (
     <>
       {isShape && filling && <MenuButton name={`Fill pattern: ${shownFillStyle || "none"}`} open={openId === "pattern"} onClick={() => togglePanel("pattern")}><OptGlyph d={shownFillStyle ? FILL_ICONS[shownFillStyle] : "M5 5h14v14H5z"} /></MenuButton>}
       {isHighlighter && <IconButton name="Filled" pressed={fillColor !== "transparent"} onClick={() => toggleHighlighterFill(fillColor === "transparent")}><OptIcon d={ICONS.filled} /></IconButton>}
-      {showStrokeWidth && <MenuButton name={`Width: ${strokeWidth}px`} open={openId === "width"} onClick={() => togglePanel("width")}><LineSample width={strokeWidth} length={24} /><span className="sk-opt-count">{strokeWidth}</span></MenuButton>}
+      {showStrokeWidth && <MenuButton name={`Width: ${strokeWidth}${widthUnit}`} open={openId === "width"} onClick={() => togglePanel("width")}><LineSample width={strokeWidth} length={24} /><span className="sk-opt-count">{strokeWidth}</span></MenuButton>}
       {showStrokeStyle && <MenuButton name={`Line style: ${strokeStyle}`} open={openId === "style"} onClick={() => togglePanel("style")}><LineSample dash={strokeStyle} length={28} /></MenuButton>}
       {showRoughness && <MenuButton name={`Sketchiness: ${roughnessName}`} open={openId === "sketch"} onClick={() => togglePanel("sketch")}><OptGlyph d={SKETCH_ICONS[roughness] || SKETCH_ICONS[0]} /></MenuButton>}
       {showCorners && <IconButton name="Round corners" pressed={activeRoundness} onClick={() => setCorners(!activeRoundness)}><OptIcon d={ICONS.roundCorners} /></IconButton>}
@@ -861,7 +805,6 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   );
 
   return (
-    <>
     <div
       ref={dockRef}
       className={`sketchizi-tool-options-dock${isVisible ? " is-open" : " is-collapsed"}${textDockMode ? " is-text-dock" : ""}${compact ? " is-compact" : ""}`}
@@ -889,15 +832,15 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
         <div className="sk-opt-bar">
         {compact ? <>
           {kindButton}
-          {!iconOnlySelection && <PanelButton label="Color" open={openId === "color"} stacked onClick={() => togglePanel("color")}>
+          {showColor && <PanelButton label="Color" open={openId === "color"} stacked onClick={() => togglePanel("color")}>
             {targetColor === "transparent" ? <span className="sk-opt-dot is-none" aria-hidden="true" /> : <ColorDot color={onCanvas(targetColor)} />}
           </PanelButton>}
-          {!iconOnlySelection && showStrokeWidth && <PanelButton label="Width" name={`Width: ${strokeWidth}px`} open={openId === "width"} stacked onClick={() => togglePanel("width")}><LineSample width={strokeWidth} length={30} /></PanelButton>}
-          {!iconOnlySelection && showStrokeStyle && <PanelButton label="Style" name={`Line style: ${strokeStyle}`} open={openId === "style"} stacked onClick={() => togglePanel("style")}><LineSample dash={strokeStyle} length={30} /></PanelButton>}
+          {showStrokeWidth && <PanelButton label="Width" name={`Width: ${strokeWidth}${widthUnit}`} open={openId === "width"} stacked onClick={() => togglePanel("width")}><LineSample width={strokeWidth} length={30} /></PanelButton>}
+          {showStrokeStyle && <PanelButton label="Style" name={`Line style: ${strokeStyle}`} open={openId === "style"} stacked onClick={() => togglePanel("style")}><LineSample dash={strokeStyle} length={30} /></PanelButton>}
           {arrangeButton}
           {!armedStamp && detailsButton}
         </> : <>
-          {!iconOnlySelection && <>
+          {showColor && <>
             {colorControls}{!armedStamp && <Separator />}
           </>}
           {inlineControls}
@@ -908,7 +851,5 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
         </div>
       </>}
     </div>
-    {iconInlineUi}
-    </>
   );
 }

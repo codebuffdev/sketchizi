@@ -90,7 +90,7 @@ test("one search finds the icon in every pack, best match first, and Enter adds 
   await expect(page.locator(PANEL).getByText("No icon matches “zzzz”.")).toBeVisible();
 });
 
-test("icons land side by side with their name, as one undo step, and the color box stays shut", async ({ page }) => {
+test("icons land side by side with their name, as one undo step", async ({ page }) => {
   await openLibrary(page);
   for (const name of ["User", "Database", "Server"]) await add(page, name);
   await expect.poll(async () => (await savedScene(page)).filter((e) => e.type === "image").length, { timeout: 10_000 }).toBe(3);
@@ -105,10 +105,72 @@ test("icons land side by side with their name, as one undo step, and the color b
     expect(label.x + label.width / 2).toBeCloseTo(image.x + image.width / 2, 0);
     expect(label.y).toBeGreaterThanOrEqual(image.y + image.height);
   }
-  await expect(page.locator(".sk-icon-appearance-popover")).toHaveCount(0);
-  // The pencil opens it, although the name is selected along with the icon.
-  await page.getByRole("button", { name: "Edit icon appearance" }).click();
-  await expect(page.locator(".sk-icon-appearance-popover")).toBeVisible();
+});
+
+const closeLibrary = async (page) => { await page.locator(PANEL).getByRole("button", { name: "Close icon library" }).click(); await expect(page.locator(PANEL)).toBeHidden(); };
+/** By name: the color an icon was given ("" for its own), its line width, and the color of its name. */
+const looks = async (page) => {
+  const scene = await savedScene(page);
+  return Object.fromEntries(scene.filter((e) => e.type === "image").map((e) => {
+    const name = scene.find((n) => n.type === "text" && n.groupIds[0] === e.groupIds[0]);
+    return [name.text, `${e.customData.iconStyle.primaryColor || ""} ${e.customData.iconStyle.strokeWidth || ""} ${name.strokeColor}`];
+  }));
+};
+
+test("an icon is colored from the same bar as shapes, with one click, and its name keeps its color", async ({ page }) => {
+  await openLibrary(page);
+  await add(page, "User");
+  await closeLibrary(page);
+  const bar = page.getByRole("toolbar", { name: "Icon options" });
+  await expect(bar.getByRole("button", { name: "Black icon" })).toHaveAttribute("aria-pressed", "true");
+  await bar.getByRole("button", { name: "Red icon" }).click();
+  await expect(bar.getByRole("button", { name: "Red icon" })).toHaveAttribute("aria-pressed", "true");
+  await bar.getByRole("button", { name: "Width: 1.5" }).click();
+  await bar.getByRole("button", { name: "Width 3", exact: true }).click();
+  await expect.poll(async () => (await looks(page)).User, { timeout: 10_000 }).toBe("#e05252 3 #1e1e1e");
+  // Dragging in the color picker asks faster than an icon can be drawn: the last color must win.
+  await bar.getByLabel("Custom icon color").evaluate((input) => {
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+    for (let i = 10; i < 40; i += 1) { set.call(input, `#1234${i}`); input.dispatchEvent(new Event("input", { bubbles: true })); }
+  });
+  await expect.poll(async () => (await looks(page)).User, { timeout: 10_000 }).toBe("#123439 3 #1e1e1e");
+});
+
+test("one click colors several icons and the shape beside them; color logos keep theirs; one undo takes it back", async ({ page }) => {
+  await openLibrary(page);
+  for (const name of ["User", "Database", "Docker"]) await add(page, name);
+  await closeLibrary(page);
+  await expect.poll(async () => Object.keys(await looks(page)).length, { timeout: 10_000 }).toBe(3);
+  await expect(page.locator(".sketchizi-tool-options-dock.is-open")).toHaveCount(0); // a color logo alone has nothing to color
+  await page.mouse.click(300, 600); // the keyboard back to the canvas
+  await page.keyboard.press("Control+a");
+  await page.getByRole("toolbar", { name: "3 selected options" }).getByRole("button", { name: "Green icon" }).click();
+  await expect.poll(() => looks(page), { timeout: 10_000 }).toEqual({ User: "#3a9663  #1e1e1e", Database: "#3a9663  #1e1e1e", Docker: "  #1e1e1e" });
+
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("r");
+  await page.mouse.move(260, 560); await page.mouse.down(); await page.mouse.move(380, 640, { steps: 4 }); await page.mouse.up();
+  await page.keyboard.press("Control+a");
+  await page.getByRole("toolbar", { name: "4 selected options" }).getByRole("button", { name: "Blue stroke" }).click();
+  const all = async () => [...Object.values(await looks(page)), (await savedScene(page)).find((e) => e.type === "rectangle")?.strokeColor];
+  await expect.poll(all, { timeout: 10_000 }).toEqual(["#2b79c2  #1e1e1e", "#2b79c2  #1e1e1e", "  #1e1e1e", "#2b79c2"]);
+  await page.keyboard.press("Control+z");
+  await expect.poll(all, { timeout: 10_000 }).toEqual(["#3a9663  #1e1e1e", "#3a9663  #1e1e1e", "  #1e1e1e", "#1e1e1e"]);
+});
+
+test("on a phone the icon's color panel is not covered by other buttons", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await openLibrary(page);
+  await add(page, "User");
+  await closeLibrary(page);
+  const bar = page.getByRole("toolbar", { name: "Icon options" });
+  const color = bar.getByRole("button", { name: "Color", exact: true });
+  const message = await page.getByText("Added User to canvas").boundingBox();
+  expect(message.y + message.height).toBeLessThan((await color.boundingBox()).y);
+  await color.click();
+  await bar.getByRole("button", { name: "Black icon" }).click(); // the leftmost: undo used to lie on top of it
+  await bar.getByRole("button", { name: "Orange icon" }).click();
+  await expect.poll(async () => (await looks(page)).User, { timeout: 10_000 }).toBe("#d9820b  #1e1e1e");
 });
 
 test("the list stays put while adding; recent and saved icons come first the next time", async ({ page }) => {

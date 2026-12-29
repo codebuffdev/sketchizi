@@ -9,7 +9,7 @@ import { sketchIcons } from "../src/features/icon-library/sketch/sketchIconCatal
 import { MORE_PACKS, PACK_TABS, awsShortName, basicIcons, buildPacks, eraserPack, gcpIcons, logoIcons } from "../src/features/icon-library/packs/iconPacks.js";
 import { searchPacks } from "../src/features/icon-library/packs/searchPacks.js";
 import { catalogKey, indexByKey, refreshStoredIcon } from "../src/features/icon-library/catalog/iconCatalog.js";
-import { iconFile, loneIconOf, withSize, wrapIconName } from "../src/features/icon-library/iconFile.js";
+import { iconFile, iconNamesOf, withSize, wrapIconName } from "../src/features/icon-library/iconFile.js";
 import { isStyleableIconData } from "../src/features/icon-library/styling/iconSourceRegistry.js";
 
 const at = (path) => new URL(`../${path}`, import.meta.url);
@@ -125,10 +125,11 @@ test("long names break between words", () => {
 test("an icon selected with its name counts as one icon", () => {
   const image = { id: "i", type: "image", groupIds: ["g"] };
   const name = { id: "n", type: "text", groupIds: ["g"], customData: { iconLabel: true } };
-  assert.equal(loneIconOf([image, name]), image);
-  assert.equal(loneIconOf([image]), null);
-  assert.equal(loneIconOf([image, { ...name, groupIds: ["other"] }]), null);
-  assert.equal(loneIconOf([image, { ...name, customData: {} }]), null);
+  assert.deepEqual(iconNamesOf([image, name]), [name]);
+  assert.deepEqual(iconNamesOf([image]), []);
+  assert.deepEqual(iconNamesOf([image, { ...name, groupIds: ["other"] }]), [], "another text is not its name");
+  assert.deepEqual(iconNamesOf([image, { ...name, customData: {} }]), []);
+  assert.deepEqual(iconNamesOf([name]), [], "a name selected on its own is a text");
 });
 
 test("basic icons and one-color logos can be recolored, color logos cannot", () => {

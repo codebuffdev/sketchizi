@@ -52,6 +52,7 @@ export const ICONS = Object.freeze({
   filled: "M5 5h14v14H5zM5 13l8-8M7 19 19 7M14 19l5-5",
   steady: "M3 9l2-3 2 4 2-4 2 3M13 9c3-5 5 4 8-1M3 17c5-6 9 5 18-2",
   layer: "m12 4 8 4.5-8 4.5-8-4.5zM4 14.5l8 4.5 8-4.5",
+  restore: "M5 5v5h5M5.5 10a7.5 7.5 0 1 1-1 5",
   swap: "M6 8h13M15 4l4 4-4 4M18 16H5M9 12l-4 4 4 4",
   noList: "M5 6h14M5 12h14M5 18h9",
   checklist: "M4 5.5h4v4H4zM4 14.5h4v4H4zM12 7.5h8M12 16.5h8",

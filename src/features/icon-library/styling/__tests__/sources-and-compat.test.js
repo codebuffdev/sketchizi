@@ -126,9 +126,6 @@ test("existing shape-formatting protection for library images is untouched; icon
   const toolbar = read("components/app/ContextualFormattingToolbar.jsx");
   assert.doesNotMatch(toolbar, /recolorableIconSelection|recolorSvgDataUrl/);
   assert.match(toolbar, /element\.type === "image" && \(element\.customData\?\.iconId \|\| element\.customData\?\.diagramIcon\)/);
-  assert.match(toolbar, /useIconAppearance\(/);
-  assert.match(toolbar, /iconAppearance\.hasTargets/);
-  assert.match(toolbar, /IconAppearancePanel/);
 });
 
 test("the engine contains no regex-based SVG recolouring (structured parsing only)", () => {
