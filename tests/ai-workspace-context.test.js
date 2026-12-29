@@ -106,7 +106,10 @@ test("history stays inside the service's limit, keeping the newest messages", ()
 });
 
 test("every tab has its own wording and the panel reads the active tab", () => {
-  for (const mode of ["canvas", "system-design", "frames", "markdown", "thinking", "network", "todo"]) assert.equal(AI_SURFACES[mode].prompts.length, 4);
+  for (const mode of ["canvas", "system-design", "frames", "markdown", "thinking", "network", "todo"]) {
+    assert.equal(AI_SURFACES[mode].starters.length, 4);
+    for (const [name, , question] of AI_SURFACES[mode].starters) assert.ok(name && question, mode);
+  }
   assert.equal(aiSurface("unknown"), AI_SURFACES.canvas);
   const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
   assert.match(app, /<AiAskPanel .*mode=\{aiTabMode\} getTabContent=\{getAiTabContent\}/);

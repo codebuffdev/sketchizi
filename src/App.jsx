@@ -22,6 +22,7 @@ import { offerExport, registerExportStudioShortcut } from "./features/navigation
 import { useMoreTools } from "./features/navigation/useMoreTools";
 import { useSketchiziPreferences } from "./features/navigation/useSketchiziPreferences";
 import { sceneFromEmbedSvg } from "./features/links/embedToCanvas.js";
+import { useSearchFiles } from "./hooks/useSearchFiles.js";
 import { findClosedByOriginalId } from "./features/workspace/closedTabs.js";
 import WelcomePage from "./features/workspace/WelcomePage.jsx";
 import { getCommandPaletteShortcut, isCommandPaletteShortcut } from "./features/commands/platformShortcut.js";
@@ -732,6 +733,7 @@ function App() {
   const openRoomTab = useCallback(() => { if (roomTabId) selectWorkspaceTab(roomTabId); }, [roomTabId, selectWorkspaceTab]);
   const sessionFollow = useFollow({ apiRef, participants: isCollaborating ? collaborationParticipants : NO_PEOPLE, cursorStore, isRoomOpen: Boolean(roomTabId) && activeWorkspaceTabId === roomTabId, openRoom: openRoomTab, updateView });
   const collaborationCanEdit = !isRoomTabActive || !collaborationRoom || (collaborationStatus === "connected" && collaborationHostRecovery?.state !== "recovering" && (collaborationPermission === "host" || collaborationPermission === "editor"));
+  const askAiRef = useRef(null);
   const moreTools = useMoreTools({ apiRef, moreToolsOpen, togglePanel, closePanel, canEdit: collaborationCanEdit });
   const { anchor: moreToolsAnchor, position: positionMoreToolsButton, activate: activateMoreTool } = moreTools;
   const iconInsertion = useIconInsertion({ apiRef, gridEnabled, gridSize, markRecentlyUsed, canEdit: collaborationCanEdit, systemDesignRef, showToast });
@@ -949,6 +951,7 @@ function App() {
     setMinimapOpen,
     fitDiagram: preferences.fitDiagram,
     activateMoreTool,
+    askAi: (name) => askAiRef.current?.(name),
     openPanel,
     startCollaboration,
     leaveOrEndCollaboration,
@@ -968,6 +971,7 @@ function App() {
     systemDesignStudioOpen: systemDesign.enabled,
     openIconLibrary: () => { if (!libraryOpen) togglePanel("icon-library"); requestAnimationFrame(() => searchRef.current?.focus()); },
     insertCatalogIcon: insertCatalogIconAtViewportCenter,
+    openExportStudio: () => setExportStudioOpen(true),
     openDesignTemplates: () => setDesignStudioOpen(true),
     openTemplate: (template) => openTemplateRef.current?.(template),
   });
@@ -1519,6 +1523,20 @@ function App() {
     window.addEventListener(OPEN_TEMPLATES_EVENT, open);
     return () => window.removeEventListener(OPEN_TEMPLATES_EVENT, open);
   }, []);
+
+  const openDrawingName = (cloudSessionRef.current.active && !cloudDetached ? cloudDocumentName : canvasTabs.find((tab) => tab.id === activeCanvasId)?.name) || "drawing";
+  // A list of links from Ask AI, drawn on the open canvas or, elsewhere, on a new tab.
+  const drawAiLinks = useCallback(async (links) => {
+    const { buildLinksScene } = await import("./features/ai/linksScene.js");
+    const open = canvasTabsRef.current.find((tab) => tab.id === activeCanvasIdRef.current && isDrawingTab(tab));
+    return drawStudioDiagram({ build: () => buildLinksScene(links), name: "Diagram", about: `${links.length} link${links.length === 1 ? "" : "s"}`, target: open?.id || "tab" });
+  }, [drawStudioDiagram]);
+  const [aiTask, setAiTask] = useState(null); // a new object each time, so that the same one can be started again
+  const askAi = useCallback((name) => { setAiAskOpen(true); setAiTask({ name }); }, [setAiAskOpen]);
+
+  askAiRef.current = askAi;
+
+  const searchFiles = useSearchFiles({ open: commandPaletteOpen, closedTabs, reopenClosedTab, openBrowserFile, onFailed: () => showToast("That file could not be opened.", "error") });
 
   // Two versions of a text in one diagram.
   const createComparison = useCallback((studio, comparison, { target = "tab" } = {}) => drawStudioDiagram({
@@ -2282,7 +2300,7 @@ function App() {
         canvasStartDate={canvasTabs.find((tab) => tab.id === activeCanvasId)?.startDate || getLocalDateString()}
         canvasOriginalDate={canvasTabs.find((tab) => tab.id === activeCanvasId)?.createdDate}
         canvasActivityKey={cloudSessionRef.current.active && !cloudDetached ? (cloudSessionRef.current.diagramId || cloudDiagramId || activeCanvasId) : activeCanvasId}
-        canvasTitle={cloudSessionRef.current.active && !cloudDetached ? cloudDocumentName : (canvasTabs.find((tab) => tab.id === activeCanvasId)?.name || "")}
+        canvasTitle={openDrawingName}
         onCanvasStartDateChange={updateActiveCanvasStartDate}
         canvasDateDisabled={!collaborationCanEdit}
         onSelectCanvasTab={selectWorkspaceTab}
@@ -2595,7 +2613,7 @@ function App() {
         </div>
       )}
 
-      <Suspense fallback={null}>{exportStudioOpen && <ExportStudioModal isOpen={exportStudioOpen} onClose={() => setExportStudioOpen(false)} apiRef={apiRef} isDarkTheme={isDarkTheme} filename={(currentFile?.name || cloudDocumentName || "architecture-diagram").replace(/\.[^.]+$/, "")} />}</Suspense>
+      <Suspense fallback={null}>{exportStudioOpen && <ExportStudioModal isOpen={exportStudioOpen} onClose={() => setExportStudioOpen(false)} apiRef={apiRef} isDarkTheme={isDarkTheme} title={openDrawingName} filename={(currentFile?.name.replace(/\.[^.]+$/, "") || openDrawingName).replace(/[\\/:*?"<>|]+/g, "-")} />}</Suspense>
 
       <LinkPicker
         open={linkPickerOpen}
@@ -2610,6 +2628,7 @@ function App() {
         open={commandPaletteOpen}
         onClose={closeCommandPalette}
         commands={commands}
+        files={searchFiles}
         onExecute={(command) => command.execute()}
       />
 
@@ -2677,7 +2696,7 @@ function App() {
       )}
       {!isWelcomeOrDashboardOpen && <FloatingTimerDial isDarkTheme={isDarkTheme} onOpenTask={(taskId) => { openTodoTab(); requestOpenTask(taskId); }} />}
       <TaskNoticeHost isDarkTheme={isDarkTheme} />
-      <AiAskPanel open={aiAskOpen} onClose={() => setAiAskOpen(false)} apiRef={apiRef} persistSketchNow={persistSketchNow} saveTimerRef={saveTimerRef} mode={aiTabMode} getTabContent={getAiTabContent} />
+      <AiAskPanel open={aiAskOpen} onClose={() => setAiAskOpen(false)} apiRef={apiRef} persistSketchNow={persistSketchNow} saveTimerRef={saveTimerRef} mode={aiTabMode} getTabContent={getAiTabContent} tabName={isTodoTabActive ? "" : openDrawingName} onDraw={drawAiLinks} task={aiTask} />
 
       {closedTabToast && !startupChooserOpen && (
         <div className="sketchizi-toast closed-tab-toast" role="status" aria-live="polite" key={closedTabToast.id}>

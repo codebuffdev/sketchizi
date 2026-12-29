@@ -1,61 +1,47 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { focusVisibleCanvas } from "../../features/canvas/presetShapeInsertion.js";
 import { createPortal } from "react-dom";
-import { rankCommands } from "../../features/commands/commandPaletteSearch.js";
-import { getCommandPaletteShortcut } from "../../features/commands/platformShortcut.js";
+import { bestMatches, describeCommand } from "../../features/commands/commandPaletteSearch.js";
 import { useDrawerPresence } from "../../features/navigation/useDrawerPresence.js";
 
 // Palette motion: 200ms scale-blur enter, 130ms exit (see styles/smart-studio.css).
 export const COMMAND_PALETTE_ENTER_MS = 200;
 export const COMMAND_PALETTE_EXIT_MS = 130;
 
-const CATEGORY_ORDER = [
-  "Collaboration",
-  "Files",
-  "View",
-  "Layout",
-  "Tools",
-  "Studios & Validation",
-  "Insert Cloud & Infra",
-  "Templates & Packs",
-  "Export",
-  "Application",
-];
-const CATEGORY_RANK = new Map(CATEGORY_ORDER.map((category, index) => [category, index]));
 const RECENT_STORAGE_KEY = "sketchizi.command-palette.recent.v1";
 const MAX_RECENT_COMMANDS = 5;
+const OFTEN = 6;
+const RECENT_FILES = 4;
+/** What the list offers until it knows what this person uses. */
+const USED_OFTEN = ["view.fit-canvas", "export.image", "tools.text-to-diagram", "templates.design-catalog", "tools.icon-library", "application.shortcuts"];
 
-function isContextual(command) {
-  try {
-    return typeof command.contextual === "function"
-      ? command.contextual() === true
-      : command.contextual === true;
-  } catch {
-    return false;
-  }
-}
+const BOXES = "M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4";
+const TILES = "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 14a3 3 0 1 0 .01 0";
+const ICONS = [
+  [/^templates\.open|^studios\.system-design|^insert\./, BOXES],
+  [/^studios\./, "M5 6c0-1.7 3-3 7-3s7 1.3 7 3-3 3-7 3-7-1.3-7-3v12c0 1.7 3 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3 3 7 3s7-1.3 7-3"],
+  [/^templates\.|icon-library|^notes\./, TILES],
+  [/^tools\./, "M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z"],
+  [/^export\.|save/, "M12 4v11M7 10.5l5 5 5-5M5 20h14"],
+  [/zoom-in|files\.new/, "M12 5v14M5 12h14"], [/zoom-out/, "M6 12h12"],
+  [/fit-canvas|reset-zoom/, "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"],
+  [/present|tour/, "M4 6h16v12H4zM10.5 9.5v5l4-2.5z"],
+  [/grid|minimap/, "M8 3v18M16 3v18M3 8h18M3 16h18"],
+  [/grammar/, "M5 12.5l4.5 4.5L19 7.5"],
+  [/^collaboration/, "M5.5 8a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M3 20c0-4 2.500-6 6-6s6 2 6 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2 .8 3 2.700 3 5.500"],
+  [/^files/, "M3 6h6l2 2.5h10V19H3z"],
+  [/^links/, "M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700l-1.200 1.200M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700l1.200-1.200"],
+  [/./, "M4 7h16M4 12h16M4 17h16"],
+];
+const iconFor = (command) => command.path || ICONS.find(([test]) => test.test(command.id))[1];
+const isContextual = (command) => {
+  try { return (typeof command.contextual === "function" ? command.contextual() : command.contextual) === true; } catch { return false; }
+};
 
-function groupByCategory(commands) {
-  const groups = [];
-  for (const command of commands) {
-    const category = command.category || "Other";
-    let group = groups.find((item) => item.category === category);
-    if (!group) {
-      group = { category, commands: [] };
-      groups.push(group);
-    }
-    group.commands.push(command);
-  }
-  return groups.sort((a, b) =>
-    (CATEGORY_RANK.get(a.category) ?? Number.MAX_SAFE_INTEGER)
-      - (CATEGORY_RANK.get(b.category) ?? Number.MAX_SAFE_INTEGER)
-  );
-}
-
-function CommandPalette({ open, onClose, commands, onExecute }) {
+/** Finds files, tools and templates. `files`: [{ id, name, kind, path, mode, open }], newest first. */
+function CommandPalette({ open, onClose, commands, files = [], onExecute }) {
   const inputRef = useRef(null);
   const resultsRef = useRef(null);
-  const shortcut = useMemo(() => getCommandPaletteShortcut(), []);
   const { present, phase } = useDrawerPresence(open, COMMAND_PALETTE_EXIT_MS);
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -74,29 +60,21 @@ function CommandPalette({ open, onClose, commands, onExecute }) {
     try { return command.available?.() !== false; } catch { return false; }
   }), [commands]);
 
-  const visibleCommands = useMemo(
-    () => rankCommands(availableCommands, query),
-    [availableCommands, query],
-  );
-
-  const sections = useMemo(() => {
-    if (query.trim()) return groupByCategory(visibleCommands);
-
+  const fileRows = useMemo(() => files.map((file) => ({ ...file, id: `file:${file.id}`, label: file.name, execute: file.open })), [files]);
+  const { sections, more } = useMemo(() => {
+    if (query.trim()) {
+      const { best, more: left } = bestMatches([...fileRows, ...availableCommands], query);
+      return { sections: best.length ? [{ category: "Best matches", commands: best }] : [], more: left };
+    }
     const byId = new Map(availableCommands.map((command) => [command.id, command]));
-    const contextual = availableCommands.filter(isContextual);
-    const contextualIds = new Set(contextual.map((command) => command.id));
-    const recent = recentCommandIds
-      .map((id) => byId.get(id))
-      .filter((command) => command && !contextualIds.has(command.id));
-    const featuredIds = new Set([...contextual, ...recent].map((command) => command.id));
-    const remaining = availableCommands.filter((command) => !featuredIds.has(command.id));
-    const result = [];
-
-    if (contextual.length) result.push({ category: "Relevant now", commands: contextual, featured: true });
-    if (recent.length) result.push({ category: "Recently used", commands: recent, featured: true });
-    result.push(...groupByCategory(remaining));
-    return result;
-  }, [availableCommands, query, recentCommandIds, visibleCommands]);
+    const now = availableCommands.filter(isContextual).slice(0, 3);
+    const often = [...new Set([...recentCommandIds, ...USED_OFTEN])].map((id) => byId.get(id)).filter((command) => command && !now.includes(command)).slice(0, OFTEN);
+    return { sections: [
+      { category: "Relevant now", commands: now },
+      { category: "Recent files", commands: fileRows.slice(0, RECENT_FILES) },
+      { category: "Used often", commands: often },
+    ].filter((section) => section.commands.length), more: 0 };
+  }, [availableCommands, fileRows, query, recentCommandIds]);
 
   const displayedCommands = useMemo(
     () => sections.flatMap((section) => section.commands),
@@ -140,6 +118,7 @@ function CommandPalette({ open, onClose, commands, onExecute }) {
 
   const executeSelected = (command) => {
     if (!command) return;
+    if (command.id.startsWith("file:")) { onClose(); onExecute(command); return; }
     const nextRecentIds = [command.id, ...recentCommandIds.filter((id) => id !== command.id)]
       .slice(0, MAX_RECENT_COMMANDS);
     setRecentCommandIds(nextRecentIds);
@@ -161,15 +140,7 @@ function CommandPalette({ open, onClose, commands, onExecute }) {
         aria-modal="true"
         aria-label="Sketchizi command palette"
       >
-        <div className="sketchizi-command-heading">
-          <div className="sketchizi-command-heading-mark" aria-hidden="true">⌘</div>
-          <div>
-            <strong>Command Palette</strong>
-            <small>Find actions and navigate your workspace</small>
-          </div>
-          <button type="button" className="sketchizi-command-close" onClick={onClose} aria-label="Close command palette">×</button>
-        </div>
-
+        <div className="sketchizi-command-head">
         <label className="sketchizi-command-search-wrap">
           <span className="sketchizi-command-search-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
@@ -198,62 +169,49 @@ function CommandPalette({ open, onClose, commands, onExecute }) {
               }
             }}
             type="search"
-            placeholder="Search actions, tools, or shortcuts..."
+            placeholder="Search files, tools and templates"
             aria-label="Search commands"
             autoComplete="off"
             spellCheck="false"
           />
-          <span className="sketchizi-command-search-hints" aria-hidden="true">
-            <kbd className="sk-kbd">{shortcut.label}</kbd>
-            <kbd>Esc</kbd>
-          </span>
         </label>
-
-        <div className="sketchizi-command-results-heading">
-          <span>{query.trim() ? "Matching commands" : "Explore commands"}</span>
-          <span>{visibleCommands.length} available</span>
+        <button type="button" className="sketchizi-command-close" onClick={onClose} aria-label="Close command palette">Esc <span>closes</span></button>
         </div>
+
         <div className="sketchizi-command-results" role="listbox" aria-label="Commands" ref={resultsRef}>
-          {visibleCommands.length === 0 ? (
-            <div className="sketchizi-command-empty">
-              <strong>No matching commands</strong>
-              <span>Try a different term, category, or shortcut.</span>
-            </div>
+          {sections.length === 0 ? (
+            <p className="sketchizi-command-empty" role="status">Nothing matches. Try “template”, “zoom” or “kubernetes”.</p>
           ) : sections.map((group) => (
-            <div className="sketchizi-command-group" key={group.category} data-category={group.category}>
-              <div className="sketchizi-command-group-title">{group.category}</div>
+            <div className="sketchizi-command-group" key={group.category} data-category={group.category} role="group" aria-label={group.category}>
+              <div className="sketchizi-command-group-title" aria-hidden="true">{group.category}</div>
               {group.commands.map((command) => {
                 const index = flattenedIndex++;
                 const selected = index === selectedIndex;
+                const { name, kind } = command.id.startsWith("file:") ? command : describeCommand(command);
                 return (
                   <button
                     key={command.id}
                     type="button"
                     role="option"
                     aria-selected={selected}
+                    aria-label={[command.label, kind].filter(Boolean).join(", ")}
+                    title={command.description}
                     className={selected ? "sketchizi-command-item selected" : "sketchizi-command-item"}
                     onMouseMove={() => setSelectedIndex(index)}
                     onClick={() => executeSelected(command)}
                   >
-                    <span className="sketchizi-command-icon" aria-hidden="true">{command.icon || "•"}</span>
-                    <span className="sketchizi-command-copy">
-                      <strong>{command.label}</strong>
-                      {command.description && <small>{command.description}</small>}
-                    </span>
-                    {command.shortcut && <kbd>{command.shortcut}</kbd>}
+                    <svg viewBox="0 0 24 24" aria-hidden="true" data-canvas={command.mode}><path d={iconFor(command)} /></svg>
+                    <strong>{name}</strong>
+                    {kind && <small>{kind}</small>}
+                    {command.shortcut && <kbd>{command.shortcut.replace(/\+(?=.)/g, " ")}</kbd>}
                   </button>
                 );
               })}
             </div>
           ))}
+          {more > 0 && <p className="sketchizi-command-more">{more} more. Type more of the name to find {more === 1 ? "it" : "them"}.</p>}
         </div>
 
-        <footer className="sketchizi-command-palette-footer">
-          <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
-          <span><kbd>Enter</kbd> execute</span>
-          <span><kbd>Esc</kbd> close</span>
-          <span className="sketchizi-command-footer-count">Shortcuts shown when available</span>
-        </footer>
       </section>
     </div>
   );

@@ -40,6 +40,7 @@ export function createSketchiziCommandRegistry(context) {
     setMinimapOpen,
     fitDiagram,
     activateMoreTool,
+    askAi,
     openPanel,
     startCollaboration,
     leaveOrEndCollaboration,
@@ -60,6 +61,7 @@ export function createSketchiziCommandRegistry(context) {
     insertCatalogIcon,
     openTemplate,
     openDesignTemplates,
+    openExportStudio,
   } = context;
 
   // Focal-point zoom: anchors on the active selection, else the last clicked canvas point.
@@ -87,13 +89,13 @@ export function createSketchiziCommandRegistry(context) {
     {
       id: "tools.text-to-diagram",
       label: "Text to Diagram",
-      description: "Open the existing Text to Diagram dialog",
+      description: "Describe it, and Ask AI draws it",
       keywords: ["text", "diagram", "ai", "generate"],
       category: "Tools",
       shortcut: "",
       icon: "✿",
       available: () => canEdit,
-      execute: () => activateMoreTool("text-to-diagram"),
+      execute: () => askAi?.("draw"),
     },
     {
       id: "tools.mermaid",
@@ -109,13 +111,13 @@ export function createSketchiziCommandRegistry(context) {
     {
       id: "tools.wireframe-to-code",
       label: "Wireframe to Code",
-      description: "Open the existing wireframe generation action",
+      description: "Ask AI writes the HTML and CSS for the selected wireframe",
       keywords: ["wireframe", "code", "magicframe", "ai"],
       category: "Tools",
       shortcut: "",
       icon: "✣",
       available: () => canEdit,
-      execute: () => activateMoreTool("magicframe"),
+      execute: () => askAi?.("wireframe"),
     },
     {
       id: "tools.icon-library",
@@ -505,6 +507,17 @@ export function createSketchiziCommandRegistry(context) {
       icon: "◫",
       available: () => typeof toggleSplitView === "function",
       execute: () => toggleSplitView?.(),
+    },
+    {
+      id: "export.image",
+      label: "Export as Image",
+      description: "Save a picture of the canvas as PNG, SVG or Markdown",
+      keywords: ["export", "download", "png", "svg", "markdown", "picture"],
+      category: "Export",
+      shortcut: "Ctrl+Shift+E",
+      icon: "↧",
+      available: () => typeof openExportStudio === "function",
+      execute: () => openExportStudio?.(),
     },
     {
       id: "application.shortcuts",

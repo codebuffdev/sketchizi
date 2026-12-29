@@ -127,5 +127,5 @@ test("buildZip handles non-ASCII names and empty input", () => {
 test("Export Studio no longer emits a relative image reference and still exposes PNG/SVG/clipboard-image exports", () => {
   const modal = readFileSync(new URL("../src/components/app/ExportStudioModal.jsx", import.meta.url), "utf8");
   assert.ok(!modal.includes("](./"), "old ./name.png reference removed");
-  for (const needle of ["handleDownloadPng", "handleDownloadSvg", "handleCopyToClipboard", "Copy as Markdown", "Download .md", "Download .zip", "Markdown (not an image export)"]) assert.ok(modal.includes(needle), needle);
+  for (const needle of ["handleDownloadPng", "handleDownloadSvg", "handleCopyToClipboard", "handleCopyMarkdown", "handleDownloadMarkdown", "Download .zip", "Download {name}", "Copy {name}"]) assert.ok(modal.includes(needle), needle);
 });

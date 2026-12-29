@@ -38,7 +38,8 @@ test("Capability 2: Export Studio is available in document dropdown while native
   assert.match(appSource, /systemDesignWorkspace = systemDesign/);
   assert.match(nativeMenu, /blockedMenuLabels = new Set/);
   assert.match(nativeMenu, /key === "f"/);
-  assert.doesNotMatch(commands, /export\.image|export\.studio|export\.diagram-yaml-png/);
+  assert.doesNotMatch(commands, /export\.studio|export\.diagram-yaml-png/);
+  assert.match(commands, /id: "export\.image"[\s\S]{0,420}execute: \(\) => openExportStudio/, "the search opens the same dialog");
   assert.match(stackExport, /compileStack\(nodes, edges, target\)/);
   assert.match(stackExport, /Download/);
 });

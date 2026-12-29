@@ -1,64 +1,30 @@
 /*
- * AI Ask drawer, refreshed to match the unified title bar.
- *
- * 1. Position: in the installed app (Window Controls Overlay) the drawer used to start 14px from the top of the
- *    window, i.e. underneath the 48px bar, hiding the zoom / status / AI buttons. It now starts below the bar.
- * 2. Look: obsidian surface, soft hairlines, indigo accent, three icon buttons on top; which AI answers is chosen in the box you write in.
- *
- * Imported last (src/main.jsx) and prefixed with `html:root body .app` so it out-ranks the older per-feature rules.
+ * Ask AI. From 768px up it is part of the window: it stands at the right edge under the top bar, over the full height.
+ * Imported last (src/main.jsx) and prefixed with `html:root body .app` so it out-ranks the older per-feature rules in ai-ask.css.
  */
-
-/* ── 1. never run underneath the title bar ─────────────────────────────────────────────── */
 @media (min-width: 768px) {
+  html:root body .app.ai-ask-open { --ai-ask-panel-width: clamp(320px, 30vw, 420px); --ai-ask-panel-right: 0px; }
   html:root body .app .ai-ask-panel.ai-ask-panel {
-    top: calc(var(--wco-y, 0px) + var(--wco-h, 48px) + 10px) !important;
-    bottom: 10px !important;
-    height: auto !important;
-    max-height: none !important;
-    padding-top: 0 !important;
-    border-radius: 14px !important;
+    top: var(--page-top, 0px) !important; right: 0 !important; bottom: 0 !important; width: var(--ai-ask-panel-width); height: auto !important; max-height: none !important;
+    padding-top: 0 !important; border-width: 0 0 0 1px !important; border-radius: 0 !important; box-shadow: none !important;
   }
 }
 
-/* ── 2. surface ──────────────────────────────────────────────────────────────────────────── */
 html:root body .app .ai-ask-panel {
-  --aip-line: rgba(15, 23, 42, 0.10);
-  --aip-chip: rgba(15, 23, 42, 0.03);
-  --aip-hover: rgba(15, 23, 42, 0.07);
-  --aip-muted: #64748b;
-  --aip-ink: #1f2937;
-  --aip-edge: rgba(15, 23, 42, 0.16);
-  --aip-field: #fff;
-  --ai-ask-accent: #4f46e5;
-  --ai-ask-accent-strong: #4338ca;
-  --ai-ask-accent-soft: #eef2ff;
-  --ai-ask-accent-border: #c7d2fe;
-  --ai-ask-accent-ink: #ffffff;
-  border-radius: 14px;
-  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.16);
+  --aip-line: #d9dde3; --aip-chip: #f1f3f6; --aip-hover: #e9edf3; --aip-muted: #4d5663; --aip-ink: #14181f; --aip-edge: #aab3c0; --aip-field: #fff;
+  --ai-ask-accent: #e8b64c; --ai-ask-accent-strong: #14181f; --ai-ask-accent-soft: #e9edf3; --ai-ask-accent-border: #aab3c0; --ai-ask-accent-ink: #1b1405;
+  --aip-warn: #fdf3dc; --aip-warn-ink: #5c4200;
+  border-color: var(--aip-line); background: #fff; color: var(--aip-ink); font: 14.5px/1.5 Inter, "Segoe UI", system-ui, sans-serif;
 }
 html:root body .app.theme-dark .ai-ask-panel {
-  --aip-line: rgba(255, 255, 255, 0.08);
-  --aip-chip: rgba(255, 255, 255, 0.03);
-  --aip-hover: rgba(255, 255, 255, 0.09);
-  --aip-muted: #94a3b8;
-  --aip-ink: #e6e9ef;
-  --aip-edge: rgba(255, 255, 255, 0.13);
-  --aip-field: #161a22;
-  --ai-ask-accent: #6366f1;
-  --ai-ask-accent-strong: #a5b4fc;
-  --ai-ask-accent-soft: rgba(99, 102, 241, 0.14);
-  --ai-ask-accent-border: rgba(99, 102, 241, 0.38);
-  --ai-ask-accent-ink: #ffffff;
-  border-color: #1e2330;
-  background: #0f1218;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.02);
+  --aip-line: #2b313c; --aip-chip: #252a33; --aip-hover: #2f3643; --aip-muted: #b4bcc8; --aip-ink: #f1f3f6; --aip-edge: #596273; --aip-field: #14171c;
+  --ai-ask-accent-strong: #f1f3f6; --ai-ask-accent-soft: #2f3643; --ai-ask-accent-border: #596273; --aip-warn: #2b2a24; --aip-warn-ink: #f6e3b5;
+  background: #1a1d23;
 }
 
-/* ── header: [mark] AI Ask ……… clear, new, close ─────────────────────────────────────────── */
-html:root body .app .ai-ask-panel .ai-ask-header { gap: 9px; padding: 10px 10px 10px 14px; border-bottom: 1px solid var(--aip-line); align-items: center; }
-html:root body .app .ai-ask-panel .ai-ask-mark { width: 28px; height: 28px; padding: 5px; border-radius: 9px; background: var(--ai-ask-accent-soft); color: var(--ai-ask-accent-strong); }
-html:root body .app .ai-ask-panel .ai-ask-header h2 { flex: 1; min-width: 0; margin: 0; color: var(--aip-ink); font-size: 14px; font-weight: 650; letter-spacing: -.01em; }
+/* ── header ─────────────────────────────────────────────────────────────────────────────── */
+html:root body .app .ai-ask-panel .ai-ask-header { gap: 9px; padding: 10px 10px 4px 18px; border-bottom: 0; align-items: center; }
+html:root body .app .ai-ask-panel .ai-ask-header h2 { flex: 1; min-width: 0; margin: 0; color: var(--aip-ink); font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
 html:root body .app .ai-ask-panel .ai-ask-tools { display: flex; gap: 2px; }
 html:root body .app .ai-ask-panel .ai-ask-tools button.ai-ask-tool {
   display: grid; place-items: center; box-sizing: border-box; width: 32px !important; min-width: 0 !important; height: 32px !important; min-height: 0 !important; margin: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--aip-muted);
@@ -71,36 +37,34 @@ html:root body .app .ai-ask-panel :is(.ai-ask-tools button, .ai-ask-starters but
 /* The grip for the width shows while the pointer is at the edge. */
 html:root body .app .ai-ask-panel .ai-ask-width-resize:not(:hover, :active) span { opacity: 0; }
 
-/* ── nothing asked yet ──────────────────────────────────────────────────────────────────── */
-html:root body .app .ai-ask-panel .ai-ask-messages { display: flex; flex-direction: column; padding: 16px 16px 12px; scrollbar-gutter: auto; }
+/* ── nothing asked yet: what can be asked, just above the box ───────────────────────────── */
+html:root body .app .ai-ask-panel .ai-ask-messages { display: flex; flex-direction: column; padding: 14px 18px 12px; scrollbar-gutter: auto; }
 html:root body .app .ai-ask-panel .ai-ask-messages > * { flex: none; }
-html:root body .app .ai-ask-panel .ai-ask-empty-state { width: 100%; max-width: 400px; margin: auto; padding: 0; text-align: center; }
-html:root body .app .ai-ask-panel .ai-ask-empty-mark { display: inline-grid; place-items: center; width: 44px; height: 44px; margin-bottom: 12px; border-radius: 14px; background: var(--ai-ask-accent-soft); color: var(--ai-ask-accent-strong); }
-html:root body .app .ai-ask-panel .ai-ask-empty-mark svg { width: 25px; height: 25px; }
-html:root body .app .ai-ask-panel .ai-ask-empty-state h3 { margin: 0 0 5px; color: var(--aip-ink); font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
-html:root body .app .ai-ask-panel .ai-ask-empty-state > p { margin: 0; color: var(--aip-muted); font-size: 12.5px; line-height: 1.5; }
-html:root body .app .ai-ask-panel .ai-ask-starters { gap: 2px; margin-top: 20px; }
+html:root body .app .ai-ask-panel .ai-ask-empty-state { width: 100%; margin: auto 0 0; padding: 0; text-align: left; }
+html:root body .app .ai-ask-panel .ai-ask-empty-state > p { margin: 0 0 14px; color: var(--aip-ink); font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere; }
+html:root body .app .ai-ask-panel .ai-ask-empty-state > p b { font-weight: 600; }
+html:root body .app .ai-ask-panel .ai-ask-starters { display: grid; gap: 7px; margin: 0; }
 html:root body .app .ai-ask-panel .ai-ask-starters button,
 html:root body .app.theme-dark .ai-ask-panel .ai-ask-starters button {
-  display: flex; align-items: center; gap: 10px; min-height: 40px; margin: 0; padding: 8px 12px; border: 0; border-radius: 9px; background: transparent; color: var(--aip-ink);
-  font-size: 13px; font-weight: 500; text-align: left; transition: background-color 150ms ease;
+  display: block; width: 100%; min-height: 44px; margin: 0; padding: 10px 14px; border: 0; border-radius: 10px; background: var(--aip-chip); color: var(--aip-ink); font: inherit; text-align: left; transition: background-color 120ms ease;
 }
-html:root body .app .ai-ask-panel .ai-ask-starters span { flex: 1; min-width: 0; }
-html:root body .app .ai-ask-panel .ai-ask-starters svg { flex: none; width: 16px; height: 16px; color: var(--aip-muted); transition: color 150ms ease, transform 150ms ease; }
-html:root body .app .ai-ask-panel .ai-ask-starters button:hover:not(:disabled) { transform: none; background: var(--ai-ask-accent-soft); }
-html:root body .app .ai-ask-panel .ai-ask-starters button:hover:not(:disabled) svg { color: var(--ai-ask-accent-strong); transform: translateX(2px); }
+html:root body .app .ai-ask-panel .ai-ask-starters strong { display: block; font-weight: 600; }
+html:root body .app .ai-ask-panel .ai-ask-starters span { color: var(--aip-muted); font-size: 13.5px; }
+html:root body .app .ai-ask-panel .ai-ask-starters button:is(:hover:not(:disabled), [aria-pressed="true"]) { transform: none; background: var(--aip-hover); }
 
-/* ── signing in, or no answer from the server ───────────────────────────────────────────── */
-html:root body .app .ai-ask-panel .ai-ask-auth-state { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 26px; color: var(--aip-muted); font-size: 13px; line-height: 1.5; text-align: center; }
-html:root body .app .ai-ask-panel .ai-ask-auth-state > * { margin: 0; }
-html:root body .app .ai-ask-panel .ai-ask-signin-state h3 { color: var(--aip-ink); font-size: 16px; font-weight: 650; }
-html:root body .app .ai-ask-panel .ai-ask-signin-state > p { max-width: 320px; color: var(--aip-muted); font-size: 12.5px; }
-html:root body .app .ai-ask-panel .ai-ask-signin-state .ai-ask-muted { font-size: 11.5px; }
-html:root body .app .ai-ask-panel .ai-ask-signin-icon { width: 44px; height: 44px; border-radius: 14px; background: var(--ai-ask-accent-soft); color: var(--ai-ask-accent-strong); }
+/* ── getting ready, signing in, or no answer from the server ─────────────────────────────── */
+html:root body .app .ai-ask-panel .ai-ask-notice { display: flex; align-items: flex-start; gap: 10px; margin: 0 18px 10px; padding: 10px 13px; border-radius: 10px; background: var(--aip-warn); color: var(--aip-warn-ink); font-size: 13.5px; line-height: 1.5; }
+html:root body .app .ai-ask-panel .ai-ask-notice[role="status"]:not([data-slow]):not(:has(button)) { animation: ai-notice 1ms .7s both; } /* not for a wait nobody notices */
+@keyframes ai-notice { from { visibility: hidden; } to { visibility: visible; } }
+html:root body .app .ai-ask-panel .ai-ask-notice i { flex: none; width: 9px; height: 9px; margin-top: 6px; border-radius: 50%; background: #e8b64c; }
+html:root body .app .ai-ask-panel .ai-ask-notice span { flex: 1; min-width: 0; }
+html:root body .app .ai-ask-panel .ai-ask-notice button { flex: none; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+html:root body .app .ai-ask-panel .ai-ask-signin-state { display: grid; flex: none; justify-items: stretch; gap: 10px; margin: 0 18px 12px; padding: 0; text-align: left; }
+html:root body .app .ai-ask-panel .ai-ask-signin-state > p { max-width: none; margin: 0; color: var(--aip-muted); font-size: 13.5px; }
 
 /* ── the conversation: your question in a bubble, the answer as plain text ───────────────── */
 html:root body .app .ai-ask-panel .ai-ask-message { margin: 0 0 18px; }
-html:root body .app .ai-ask-panel .ai-ask-message.user { align-self: flex-end; max-width: 86%; margin: 0 0 14px; padding: 8px 12px; border: 0; border-radius: 14px 14px 4px 14px; background: var(--ai-ask-accent-soft); }
+html:root body .app .ai-ask-panel .ai-ask-message.user { align-self: flex-end; max-width: 88%; margin: 0 0 14px; padding: 8px 12px; border: 0; border-radius: 14px 14px 4px 14px; background: var(--ai-ask-accent-soft); }
 html:root body .app .ai-ask-panel .ai-ask-message.user .ai-ask-message-role { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 html:root body .app .ai-ask-panel .ai-ask-message.assistant { margin-right: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
 html:root body .app .ai-ask-panel .ai-ask-message-role { margin-bottom: 6px; color: var(--aip-muted); font-size: 11.5px; letter-spacing: 0; text-transform: none; }
@@ -110,13 +74,18 @@ html:root body .app .ai-ask-panel .ai-ask-message-actions button:hover:not(:disa
 html:root body .app .ai-ask-panel .ai-ask-markdown :is(th, code, pre) { background: var(--aip-chip); }
 html:root body .app .ai-ask-panel .ai-ask-error svg { display: block; width: 15px; height: 15px; }
 
+html:root body .app .ai-ask-panel .ai-ask-message.is-waiting { display: grid; gap: 4px; opacity: .8; }
+html:root body .app .ai-ask-panel .ai-ask-message.is-waiting button { justify-self: end; padding: 0; border: 0; background: transparent; color: var(--aip-muted); font: inherit; font-size: 12.5px; text-decoration: underline; cursor: pointer; }
+html:root body .app .ai-ask-panel .ai-ask-message-actions button.ai-ask-draw { padding: 6px 12px; border: 0; border-radius: 8px; background: var(--ai-ask-accent); color: var(--ai-ask-accent-ink); font-size: 13px; font-weight: 600; }
+html:root body .app .ai-ask-panel .ai-ask-message-actions button.ai-ask-draw:hover { background: #f0c566; color: var(--ai-ask-accent-ink); }
+
 /* ── the box you write in: text, then [which AI ⌄] …… [send] ─────────────────────────────── */
-html:root body .app .ai-ask-panel .ai-ask-composer { padding: 0 14px 10px; border-top: 0; }
+html:root body .app .ai-ask-panel .ai-ask-composer { padding: 0 18px 12px; border-top: 0; }
 html:root body .app .ai-ask-panel .ai-ask-box { border: 1px solid var(--aip-edge); border-radius: 14px; background: var(--aip-field); transition: border-color 150ms ease, box-shadow 150ms ease; }
-html:root body .app .ai-ask-panel .ai-ask-box:has(textarea:focus) { border-color: var(--ai-ask-accent); box-shadow: 0 0 0 3px rgba(99, 102, 241, .16); }
+html:root body .app .ai-ask-panel .ai-ask-box:has(textarea:focus) { border-color: var(--aip-muted); }
 html:root body .app .ai-ask-panel .ai-ask-box textarea.ai-ask-text.ai-ask-text {
-  box-sizing: border-box; display: block; width: 100%; min-height: 60px; max-height: 180px; margin: 0; padding: 11px 13px 4px; resize: none; field-sizing: content;
-  border: 0 !important; outline: 0 !important; border-radius: 14px; background: transparent !important; box-shadow: none !important; color: var(--aip-ink); font-size: 13.5px; line-height: 1.5;
+  box-sizing: border-box; display: block; width: 100%; min-height: 60px; max-height: 200px; margin: 0; padding: 11px 13px 4px; resize: none; field-sizing: content;
+  border: 0 !important; outline: 0 !important; border-radius: 14px; background: transparent !important; box-shadow: none !important; color: var(--aip-ink); font-size: 14.5px; line-height: 1.5;
 }
 html:root body .app .ai-ask-panel .ai-ask-text::placeholder { color: var(--aip-muted); opacity: 1; }
 html:root body .app .ai-ask-panel .ai-ask-box-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 6px 6px; }
@@ -130,14 +99,14 @@ html:root body .app .ai-ask-panel .ai-ask-model.is-warning i { background: #d18a
 html:root body .app .ai-ask-panel .ai-ask-model span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html:root body .app .ai-ask-panel .ai-ask-model svg { flex: none; width: 15px; height: 15px; transition: transform 150ms ease; }
 html:root body .app .ai-ask-panel .ai-ask-model[aria-expanded="true"] svg { transform: rotate(180deg); }
-html:root body .app .ai-ask-panel .ai-ask-send { display: grid; place-items: center; flex: none; width: 32px; height: 32px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 10px; background: var(--ai-ask-accent); color: var(--ai-ask-accent-ink); cursor: pointer; transition: background-color 150ms ease; }
+html:root body .app .ai-ask-panel .ai-ask-send { display: grid; place-items: center; flex: none; width: 36px; height: 36px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 10px; background: var(--ai-ask-accent); color: var(--ai-ask-accent-ink); cursor: pointer; transition: background-color 150ms ease; }
 html:root body .app .ai-ask-panel .ai-ask-send svg { width: 18px; height: 18px; }
-html:root body .app .ai-ask-panel .ai-ask-send:hover:not(:disabled) { background: #4338ca; }
+html:root body .app .ai-ask-panel .ai-ask-send:hover:not(:disabled) { background: #f0c566; }
 html:root body .app .ai-ask-panel .ai-ask-send:disabled { background: var(--aip-hover); color: var(--aip-muted); cursor: default; }
 html:root body .app .ai-ask-panel .ai-ask-privacy-note { margin: 8px 0 0; padding: 0 4px; color: var(--aip-muted); font-size: 11px; line-height: 1.4; text-align: center; }
 
 /* ── which AI answers: opens right above the box ─────────────────────────────────────────── */
-html:root body .app .ai-ask-panel .ai-ask-settings { flex: 0 0 auto; max-height: 46vh; margin: 0 14px 8px; padding: 6px; overflow-y: auto; border: 1px solid var(--aip-edge); border-radius: 14px; background: var(--aip-field); }
+html:root body .app .ai-ask-panel .ai-ask-settings { flex: 0 0 auto; max-height: 46vh; margin: 0 18px 8px; padding: 6px; overflow-y: auto; border: 1px solid var(--aip-edge); border-radius: 14px; background: var(--aip-field); }
 html:root body .app .ai-ask-panel .ai-ask-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 html:root body .app .ai-ask-panel .ai-ask-choice { position: relative; display: block; margin: 0; padding: 8px 11px; border-radius: 9px; color: var(--aip-ink); cursor: pointer; }
 html:root body .app .ai-ask-panel .ai-ask-choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
@@ -157,7 +126,7 @@ html:root body .app .ai-ask-panel .ai-ask-byok-settings p { color: var(--aip-mut
 html:root body .app .ai-ask-panel .ai-ask-byok-settings > label { color: var(--aip-ink); font-size: 12px; }
 html:root body .app .ai-ask-panel :is(.ai-ask-key-row input, .ai-ask-key-row button, .ai-ask-key-actions button:not(.ai-ask-primary)) { min-height: 32px; border: 1px solid var(--aip-edge); border-radius: 9px; background: transparent; color: var(--aip-ink); font-size: 12px; }
 html:root body .app .ai-ask-panel .ai-ask-primary { min-height: 34px; padding: 0 16px; border-radius: 9px; background: var(--ai-ask-accent); color: var(--ai-ask-accent-ink); font-weight: 600; transition: background-color 150ms ease; }
-html:root body .app .ai-ask-panel .ai-ask-primary:hover:not(:disabled) { background: #4338ca; }
+html:root body .app .ai-ask-panel .ai-ask-primary:hover:not(:disabled) { background: #f0c566; }
 html:root body .app .ai-ask-panel .ai-ask-primary:disabled { background: var(--aip-hover); color: var(--aip-muted); opacity: 1; cursor: not-allowed; }
 
 @media (pointer: coarse) {
@@ -167,3 +136,8 @@ html:root body .app .ai-ask-panel .ai-ask-primary:disabled { background: var(--a
 }
 html:root body .app .ai-ask-panel .ai-ask-own-usage small { font-size: 11.5px; }
 html:root body .app .ai-ask-panel .ai-ask-error button:not([aria-label]) { flex: none; font-size: 12px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
+html:root body .app .ai-ask-panel .ai-ask-hint { margin-left: auto; color: var(--aip-muted); font-size: 12.5px; white-space: nowrap; }
+html:root body .app .ai-ask-panel .ai-ask-drawing { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 8px 0; padding: 4px 4px 4px 10px; border-radius: 8px; background: var(--aip-chip); font-size: 13px; font-weight: 600; }
+html:root body .app .ai-ask-panel .ai-ask-drawing button { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--aip-muted); cursor: pointer; }
+html:root body .app .ai-ask-panel .ai-ask-drawing svg { width: 15px; height: 15px; }
+@media (pointer: coarse) { html:root body .app .ai-ask-panel .ai-ask-hint { display: none; } }

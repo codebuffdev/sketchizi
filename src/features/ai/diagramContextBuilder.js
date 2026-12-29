@@ -187,7 +187,7 @@ export function buildDiagramContext(sceneElements) {
   if (!Array.isArray(sceneElements)) throw new DiagramContextError("The current diagram is not available. Please try again.");
   const liveElements = sceneElements.filter((element) => element && !element.isDeleted && !isCommentElement(element) && typeof element.id === "string");
   if (liveElements.length > MAX_DIAGRAM_ELEMENTS) {
-    throw new DiagramContextError(`This diagram has ${liveElements.length} elements. AI Ask currently supports up to ${MAX_DIAGRAM_ELEMENTS}; no elements were omitted.`);
+    throw new DiagramContextError(`This diagram has ${liveElements.length} elements. Ask AI currently supports up to ${MAX_DIAGRAM_ELEMENTS}; no elements were omitted.`);
   }
 
   const elementsById = new Map(liveElements.map((element) => [element.id, element]));
@@ -212,7 +212,7 @@ export function buildDiagramContext(sceneElements) {
 /** Wraps element records in the snapshot the AI service accepts, and refuses one it would reject as too large. */
 export function createContextSnapshot(elements, { noun = "diagram" } = {}) {
   if (elements.length > MAX_DIAGRAM_ELEMENTS) {
-    throw new DiagramContextError(`This ${noun} has ${elements.length} parts. AI Ask currently supports up to ${MAX_DIAGRAM_ELEMENTS}; nothing was left out silently.`);
+    throw new DiagramContextError(`This ${noun} has ${elements.length} parts. Ask AI currently supports up to ${MAX_DIAGRAM_ELEMENTS}; nothing was left out silently.`);
   }
   const snapshot = {
     schemaVersion: SCHEMA_VERSION,
@@ -224,7 +224,7 @@ export function createContextSnapshot(elements, { noun = "diagram" } = {}) {
   };
   const encoded = JSON.stringify(snapshot);
   if (encoded.length > MAX_DIAGRAM_CONTEXT_CHARS) {
-    throw new DiagramContextError(`This ${noun} is too large for AI Ask (${encoded.length.toLocaleString()} characters). Nothing was sent; reduce its size and try again.`);
+    throw new DiagramContextError(`This ${noun} is too large for Ask AI (${encoded.length.toLocaleString()} characters). Nothing was sent; reduce its size and try again.`);
   }
   return snapshot;
 }

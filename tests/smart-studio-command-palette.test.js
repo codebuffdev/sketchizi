@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { getCommandPaletteShortcut, isCommandPaletteShortcut, isMacPlatform } from "../src/features/commands/platformShortcut.js";
 import { getInfrastructureInsertTargets } from "../src/features/commands/engineeringCommandCatalog.js";
-import { rankCommands } from "../src/features/commands/commandPaletteSearch.js";
+import { bestMatches, rankCommands } from "../src/features/commands/commandPaletteSearch.js";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -43,7 +43,6 @@ test("command palette opens on Ctrl/Cmd+K and exposes the platform hint", async 
   const header = await read("src/components/app/DesktopAppHeader.jsx");
   assert.match(hook, /isCommandPaletteShortcut\(event\)/);
   assert.match(hook, /monaco-editor, \.cm-editor/);
-  assert.match(palette, /getCommandPaletteShortcut/);
   assert.match(palette, /COMMAND_PALETTE_ENTER_MS = 200/);
   assert.match(palette, /COMMAND_PALETTE_EXIT_MS = 130/);
   assert.match(palette, /ArrowDown[\s\S]*ArrowUp[\s\S]*Enter[\s\S]*Escape/);
@@ -125,4 +124,15 @@ test("the Saved Files panel opens on the files used last and can create every ki
   assert.match(popover, /withKinds\(readDiagramRows\(result\)\)/);
   const css = await read("src/styles/header-redesign.css");
   assert.ok(Number(css.match(/\.workspace-popover \{[\s\S]*?z-index: (\d+)/)[1]) > 10040, "not under the tool sidebar");
+});
+
+test("the search puts the best match first and shows at most nine", () => {
+  const command = (id, label, keywords = []) => ({ id, label, keywords });
+  const all = [command("a", "Toggle Minimap", ["chart"]), command("b", "Group chat"), command("templates.open.chat-app", "Template: Chat app"),
+    ...Array.from({ length: 12 }, (_, index) => command(`x${index}`, `Zoom ${index}`))];
+  assert.deepEqual(bestMatches(all, "cha").best.map((item) => item.id), ["templates.open.chat-app", "b", "a"]);
+  const zoom = bestMatches(all, "zoom");
+  assert.equal(zoom.best.length, 9);
+  assert.equal(zoom.more, 3);
+  assert.deepEqual(bestMatches(all, "qqq"), { best: [], more: 0 });
 });

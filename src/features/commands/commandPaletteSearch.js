@@ -60,3 +60,34 @@ export function rankCommands(commands, query) {
     .sort((a, b) => b.score - a.score || a.index - b.index)
     .map(({ command }) => command);
 }
+
+const PREFIX = /^(Open|Template:|Insert) (?=.)/;
+/** How a command reads in the search: its name without the verb, and what kind of thing it is. */
+export function describeCommand(command) {
+  const { id = "", label = "" } = command;
+  const name = /^(templates\.open|studios|tools\.icon-library)/.test(id) ? label.replace(PREFIX, "") : label;
+  const kind = id.startsWith("templates.open.") ? "Template"
+    : /^studios\.(?!system-design)/.test(id) ? "Diagram from a file"
+      : /^tools\.(text-to-diagram|wireframe-to-code)$/.test(id) ? "AI" : "";
+  return { name, kind };
+}
+
+/**
+ * Best match first: names that start with the words, then names that hold them, then everything else that fits.
+ * Scattered letters count only when nothing better is there. `{ best, more }`: at most `limit`, and how many were left out.
+ */
+export function bestMatches(commands, query, limit = 9) {
+  const words = normalize(query);
+  if (!words) return { best: [], more: 0 };
+  const tier = (command) => {
+    const name = normalize(command.name || describeCommand(command).name);
+    if (name.startsWith(words)) return 0;
+    if (name.includes(words)) return 1;
+    const all = normalize([command.label, command.description, command.category, command.shortcut, ...(command.keywords || [])].join(" "));
+    return words.split(" ").every((word) => all.includes(word)) ? 2 : 3;
+  };
+  const ranked = rankCommands(commands, query).map((command, index) => ({ command, index, tier: tier(command) }));
+  const good = ranked.filter((item) => item.tier < 3);
+  const found = (good.length ? good : ranked).sort((a, b) => a.tier - b.tier || a.index - b.index).map(({ command }) => command);
+  return { best: found.slice(0, limit), more: Math.max(0, found.length - limit) };
+}

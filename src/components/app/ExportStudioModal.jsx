@@ -1,16 +1,28 @@
-import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { infraGraph, isSystemDesignEdge, isSystemDesignNode, readGraph } from "../../features/system-design/sceneModel.js";
 import { simulateTraffic } from "../../features/system-design/trafficSimulator.js";
 import { buildSystemDesignSvg, svgToCanvas } from "../../features/system-design/exportSystemDesignImage.js";
 import { canvasColorForScene } from "../../features/navigation/canvasColors.js";
-import { exportSceneToPng, exportSceneToSvg } from "../../features/export/sceneExport.js";
+import { exportSceneToCanvas, exportSceneToPng, exportSceneToSvg, fitScale } from "../../features/export/sceneExport.js";
 import { MAX_EMBED_CHARS, buildDiagramMarkdown, buildDiagramModel, buildMarkdownPackage, safeBaseName } from "../../features/export/markdownExport.js";
 
 const EMPTY_SNAPSHOT = Object.freeze({ elements: [] });
 const noopSubscribe = () => () => {};
 const getEmptySnapshot = () => EMPTY_SNAPSHOT;
+const FORMATS = [["png", "PNG"], ["svg", "SVG"], ["md", "Markdown"]];
+const PREVIEW_SIDE = 1400; // pixels: enough for a sharp preview of any drawing
 
-export default function ExportStudioModal({ isOpen, onClose, apiRef, filename = "architecture-diagram", isDarkTheme = true }) {
+function Choice({ label, options, value, onChange }) {
+  return (
+    <div className="sketchizi-export-control-group" role="group" aria-label={label}>
+      <span className="sketchizi-export-label" aria-hidden="true">{label}</span>
+      <div className="sketchizi-export-pill-row">{options.map(([id, name]) => <button key={id} type="button" className="sketchizi-export-pill" aria-pressed={value === id} onClick={() => onChange(id)}>{name}</button>)}</div>
+    </div>
+  );
+}
+
+export default function ExportStudioModal({ isOpen, onClose, apiRef, filename = "architecture-diagram", title = filename, isDarkTheme = true }) {
+  const [format, setFormat] = useState("png");
   const [scale, setScale] = useState(2);
   const [bgMode, setBgMode] = useState(isDarkTheme ? "dark" : "light");
   const [darkMode, setDarkMode] = useState(Boolean(isDarkTheme));
@@ -47,8 +59,6 @@ export default function ExportStudioModal({ isOpen, onClose, apiRef, filename = 
   const systemSvg = useMemo(() => systemGraph.nodes.length ? buildSystemDesignSvg({
     ...systemGraph, simulation, mode, background: bgMode, darkMode, padding: 24,
   }) : "", [systemGraph, simulation, mode, bgMode, darkMode]);
-
-  if (!isOpen) return null;
 
   const getExportData = () => {
     const api = apiRef?.current;
@@ -150,19 +160,27 @@ export default function ExportStudioModal({ isOpen, onClose, apiRef, filename = 
     catch (error) { console.error(error); setStatusMessage("Failed to download PNG"); }
     finally { setBusy(false); }
   };
+  const makeSvg = async () => {
+    if (systemSvg) return getCombinedSystemSvg();
+    const data = getExportData();
+    if (!data?.elements.length) throw new Error("No elements to export");
+    return new XMLSerializer().serializeToString(await exportSceneToSvg({ elements: data.elements, appState: data.appState, files: data.files }));
+  };
   const handleDownloadSvg = async () => {
     setBusy(true);
     try {
-      let blob;
-      if (systemSvg) blob = new Blob([await getCombinedSystemSvg()], { type: "image/svg+xml;charset=utf-8" });
-      else {
-        const data = getExportData();
-        if (!data?.elements.length) throw new Error("No elements to export");
-        const svg = await exportSceneToSvg({ elements: data.elements, appState: data.appState, files: data.files });
-        blob = new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml;charset=utf-8" });
-      }
-      downloadBlob(blob, "svg"); setStatusMessage("✓ SVG downloaded");
+      downloadBlob(new Blob([await makeSvg()], { type: "image/svg+xml;charset=utf-8" }), "svg"); setStatusMessage("✓ SVG downloaded");
     } catch (error) { console.error(error); setStatusMessage("Failed to download SVG"); }
+    finally { setBusy(false); }
+  };
+  const handleCopySvg = async () => {
+    setBusy(true);
+    try {
+      const svg = await makeSvg();
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard API not supported in this browser");
+      await navigator.clipboard.writeText(svg);
+      setStatusMessage("✓ Copied SVG");
+    } catch (error) { console.error(error); setStatusMessage(error.message === "Clipboard API not supported in this browser" ? error.message : "Failed to copy SVG"); }
     finally { setBusy(false); }
   };
   const blobToDataUri = (blob) => new Promise((resolve, reject) => {
@@ -228,28 +246,77 @@ export default function ExportStudioModal({ isOpen, onClose, apiRef, filename = 
     finally { setBusy(false); }
   };
 
+  // What will be saved, shown as it will look. `size` is the drawing's own size, which the picture multiplies.
+  const [preview, setPreview] = useState({ state: "busy" });
+  const plateRef = useRef(null);
+  const pictured = format !== "md";
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    let current = true;
+    const draw = async () => {
+      if (!pictured) return { text: buildDiagramMarkdown({ title: filename, imageRef: "", model: getMarkdownModel() }) };
+      const data = getExportData();
+      if (!data?.elements.length) throw new Error("No elements to export");
+      if (systemSvg) {
+        const canvas = await svgToCanvas(await getCombinedSystemSvg(), 1);
+        return { canvas, size: [canvas.width, canvas.height] };
+      }
+      let size = null;
+      const canvas = await exportSceneToCanvas({ ...data, getDimensions: (width, height) => {
+        size = [width, height];
+        const fit = Math.min(1, PREVIEW_SIDE / Math.max(width, height));
+        return { width: width * fit, height: height * fit, scale: fit };
+      } });
+      return { canvas, size };
+    };
+    draw().then((made) => { if (current) setPreview({ state: "ready", ...made }); }, (error) => {
+      if (!current) return;
+      if (error.message !== "No elements to export") console.error(error);
+      setPreview({ state: error.message === "No elements to export" ? "empty" : "failed" });
+    });
+    return () => { current = false; };
+  }, [isOpen, pictured, bgMode, darkMode, exportOnlySelected, systemSvg]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { plateRef.current?.replaceChildren(...(preview.canvas ? [preview.canvas] : [])); }, [preview]);
+
+  if (!isOpen) return null;
+
+  const selectedCount = Object.values(apiRef?.current?.getAppState?.()?.selectedElementIds || {}).filter(Boolean).length;
+  const pixels = preview.size?.map((side) => Math.round(side * (systemSvg ? scale : Math.max(1, fitScale(...preview.size, scale)))));
+  const info = preview.state === "empty" ? "" : format === "md" ? "Text with the picture inside, for a README or a wiki"
+    : format === "svg" ? "Stays sharp at any size"
+      : pixels ? `The picture will be ${pixels[0]} × ${pixels[1]} pixels` : "";
+  const name = FORMATS.find(([id]) => id === format)[1];
+  const [download, copy] = { png: [handleDownloadPng, handleCopyToClipboard], svg: [handleDownloadSvg, handleCopySvg], md: [handleDownloadMarkdown, handleCopyMarkdown] }[format];
+  const idle = busy || preview.state === "empty";
+  const change = (set) => (value) => { set(value); setStatusMessage(""); };
+
   return (
     <div className="sketchizi-export-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section className="sketchizi-export-modal" role="dialog" aria-modal="true" aria-labelledby="export-modal-title">
-        <div className="sketchizi-export-header">
-          <div><h2 id="export-modal-title">Export Studio</h2><p>Generate high-resolution PNGs, SVGs, or copy directly to Slack/Notion.</p></div>
-          <button type="button" className="sketchizi-modal-close" onClick={onClose} aria-label="Close export studio">×</button>
+        <div className="sketchizi-export-preview">
+          <div className="sketchizi-system-export-preview" data-back={pictured ? bgMode : "text"} role={pictured ? "img" : undefined} aria-label={pictured ? "Preview of the picture" : undefined}>
+            {preview.state === "ready" && (preview.text ? <pre>{preview.text}</pre> : <div ref={plateRef} />)}
+            {preview.state === "empty" && <p>There is nothing on this canvas to export yet.</p>}
+            {preview.state === "failed" && <p>The preview could not be drawn. Saving may still work.</p>}
+          </div>
+          <p className="sketchizi-export-info">{info}</p>
         </div>
         <div className="sketchizi-export-body">
-          <div className="sketchizi-export-control-group"><label className="sketchizi-export-label">Resolution Scale</label>
-            <div className="sketchizi-export-pill-row">{[1, 2, 3].map((value) => <button key={value} type="button" className={`sketchizi-export-pill ${scale === value ? "is-active" : ""}`} onClick={() => setScale(value)}>{value}× {value === 2 ? "(Retina)" : value === 3 ? "(Ultra-HD)" : "(Standard)"}</button>)}</div>
+          <div className="sketchizi-export-header">
+            <h2 id="export-modal-title" title={title}>Export {title}</h2>
+            <button type="button" className="sketchizi-modal-close" onClick={onClose} aria-label="Close export studio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
           </div>
-          <div className="sketchizi-export-control-group"><label className="sketchizi-export-label">Background</label>
-            <div className="sketchizi-export-pill-row">{[{ id: "dark", label: "Dark Surface" }, { id: "light", label: "Light Surface" }, { id: "transparent", label: "Transparent" }].map((item) => <button key={item.id} type="button" className={`sketchizi-export-pill ${bgMode === item.id ? "is-active" : ""}`} onClick={() => chooseBackground(item.id)}>{item.label}</button>)}</div>
+          <Choice label="Format" options={FORMATS} value={format} onChange={change(setFormat)} />
+          {format === "png" && <Choice label="Size" options={[[1, "1×"], [2, "2×"], [3, "3×"]]} value={scale} onChange={change(setScale)} />}
+          {pictured && <Choice label="Background" options={[["dark", "Dark"], ["light", "Light"], ["transparent", "None"]]} value={bgMode} onChange={change(chooseBackground)} />}
+          {pictured && bgMode === "transparent" && <label className="sketchizi-export-checkbox-label"><input type="checkbox" checked={darkMode} onChange={(event) => setDarkMode(event.target.checked)} />Light lines, for a dark page</label>}
+          <label className="sketchizi-export-checkbox-label"><input type="checkbox" checked={exportOnlySelected} disabled={!selectedCount} onChange={(event) => setExportOnlySelected(event.target.checked)} />Only what is selected</label>
+          <div className="sketchizi-export-actions">
+            <p className="sketchizi-export-status" role="status">{statusMessage}</p>
+            <button type="button" className="sketchizi-export-main-btn" onClick={download} disabled={idle}>Download {name}</button>
+            <button type="button" className="sketchizi-export-sub-btn" onClick={copy} disabled={idle}>Copy {name}</button>
+            {format === "md" && <button type="button" className="sketchizi-export-link-btn" onClick={handleDownloadMarkdownZip} disabled={idle} title="Notion: Import → Markdown & CSV">Download .zip with the picture, for Notion</button>}
           </div>
-          <div className="sketchizi-export-control-group"><label className="sketchizi-export-checkbox-label"><input type="checkbox" checked={darkMode} onChange={(event) => setDarkMode(event.target.checked)} /><span>Dark mode rendering</span></label></div>
-          {systemSvg && <div className="sketchizi-export-control-group"><label className="sketchizi-export-label">Diagram preview</label><div className="sketchizi-system-export-preview" style={{ background: bgMode === "transparent" ? "repeating-conic-gradient(#ddd 0% 25%, #fff 0% 50%) 50% / 16px 16px" : bgMode === "dark" ? "#12141c" : "#fff" }} dangerouslySetInnerHTML={{ __html: systemSvg }} /></div>}
-          <div className="sketchizi-export-control-group"><label className="sketchizi-export-checkbox-label"><input type="checkbox" checked={exportOnlySelected} onChange={(event) => setExportOnlySelected(event.target.checked)} /><span>Export selected elements only</span></label></div>
-          <div className="sketchizi-export-primary-action"><button type="button" className="sketchizi-export-copy-btn" onClick={handleCopyToClipboard} disabled={busy}><span>Copy Image to Clipboard</span></button></div>
-          <div className="sketchizi-export-downloads-row"><button type="button" className="sketchizi-export-sub-btn" onClick={handleDownloadPng} disabled={busy}>Download PNG</button><button type="button" className="sketchizi-export-sub-btn" onClick={handleDownloadSvg} disabled={busy}>Download SVG</button></div>
-          <div className="sketchizi-export-control-group"><label className="sketchizi-export-label">Markdown (not an image export)</label></div>
-          <div className="sketchizi-export-downloads-row"><button type="button" className="sketchizi-export-sub-btn" onClick={handleCopyMarkdown} disabled={busy} title="Copies the full Markdown (embedded image + Mermaid + text) to the clipboard">Copy as Markdown</button><button type="button" className="sketchizi-export-sub-btn" onClick={handleDownloadMarkdown} disabled={busy} title="Self-contained .md file">Download .md</button><button type="button" className="sketchizi-export-sub-btn" onClick={handleDownloadMarkdownZip} disabled={busy} title=".md + image in a ZIP, for Notion Import">Download .zip</button></div>
-          {statusMessage && <div className="sketchizi-export-status" role="status">{statusMessage}</div>}
         </div>
       </section>
     </div>

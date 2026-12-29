@@ -487,7 +487,7 @@ try {
   // Advanced work remains accessible without crowding the main drawing UI.
   await blank.page.getByRole("button", { name: "Canvas options" }).click();
   await blank.page.getByRole("button", { name: /Export studio/ }).click();
-  await blank.page.getByRole("dialog", { name: "Export Studio" }).waitFor({ timeout: 10000 });
+  await blank.page.getByRole("dialog", { name: /^Export / }).waitFor({ timeout: 10000 });
   await blank.page.getByRole("button", { name: "Close export studio" }).click();
   console.log("PASS: Export Studio remains reachable from the save menu.");
 

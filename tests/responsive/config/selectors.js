@@ -67,7 +67,7 @@ export const SEL = {
   aiProvider: ".ai-ask-choice input",
   aiProviderSummary: ".ai-ask-model",
   aiSubmit: ".ai-ask-composer button[type=submit]",
-  aiClose: "button[aria-label='Close AI Ask']",
+  aiClose: "button[aria-label='Close Ask AI']",
 
   validationPanel: ".architecture-validation-panel",
   validationClose: "button[aria-label='Close architecture validation']",

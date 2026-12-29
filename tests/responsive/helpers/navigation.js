@@ -64,7 +64,7 @@ export async function openCommand(page, query, { exact = false } = {}) {
   await palette.waitFor({ state: "visible", timeout: 5000 });
   const input = palette.locator("input").first();
   if (await input.isVisible().catch(() => false)) await input.fill(query);
-  const item = palette.getByText(exact ? new RegExp(`^${query}$`, "i") : new RegExp(query, "i")).first();
+  const item = palette.getByRole("option", { name: exact ? new RegExp(`^${query}$`, "i") : new RegExp(query, "i") }).first();
   if (await item.isVisible().catch(() => false)) await item.click();
   else await page.keyboard.press("Enter");
   await settle(page);

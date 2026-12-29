@@ -297,5 +297,5 @@
 /* Under any open dialog, like every other control, instead of shining through on top of its backdrop. (The editor's
    own color and font pickers are marked as dialogs too, and stay in the page while hidden.) */
 :root:has([aria-modal="true"]:not(.color-picker-container, .FontPicker__container)) { --sk-dock-layer: 30; } /* the options dock and "Scroll back to content" */
-:root:has([aria-modal="true"]:not(.color-picker-container, .FontPicker__container)) .sketchizi-tool-sidebar { z-index: 30 !important; }
+:root:has([aria-modal="true"]:not(.color-picker-container, .FontPicker__container)) :is(.sketchizi-tool-sidebar, .ob-view-bar) { z-index: 30 !important; }
 :root:has([aria-modal="true"]:not(.color-picker-container, .FontPicker__container)) .sk-shape-measurements { visibility: hidden; }

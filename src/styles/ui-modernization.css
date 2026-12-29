@@ -549,7 +549,7 @@
 }
 
 .app :is(.architecture-review-empty, .collaboration-chat-empty,
-  .collaboration-recovery-empty, .sketchizi-command-empty) {
+  .collaboration-recovery-empty) {
   border: 1px dashed var(--ui-border, #e2e5ee);
   border-radius: var(--sk-radius-card);
   background: var(--ui-surface-soft, #fafbfe);
@@ -560,7 +560,7 @@
 }
 
 .app :is(.architecture-review-empty, .collaboration-chat-empty,
-  .collaboration-recovery-empty, .sketchizi-command-empty) :is(h2, h3, strong) {
+  .collaboration-recovery-empty) :is(h2, h3, strong) {
   color: var(--ui-text-strong, #25283b);
   font-weight: 650;
   letter-spacing: -.015em;
@@ -587,13 +587,13 @@
   .collaboration-permission-success, .collaboration-permission-denied,
   .collaboration-recovery-banner, .architecture-review-filter-status,
   .architecture-review-empty, .collaboration-chat-empty,
-  .collaboration-recovery-empty, .sketchizi-command-empty) {
+  .collaboration-recovery-empty) {
   box-shadow: 0 2px 10px rgb(0 0 0 / 10%);
 }
 
 @media (max-width: 640px) {
   .app :is(.architecture-review-empty, .collaboration-chat-empty,
-    .collaboration-recovery-empty, .sketchizi-command-empty) {
+    .collaboration-recovery-empty) {
     padding: 20px 14px;
   }
 }

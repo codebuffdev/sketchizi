@@ -3,6 +3,7 @@ import { useDrawerPresence } from "../navigation/useDrawerPresence";
 import { fetchCurrentUserWhenAwake, startGoogleSignIn } from "../auth/authClient.js";
 import { aiApiRequest, aiApiRequestWithTimeout, createRequestId } from "./aiApiClient.js";
 import { forgetAiKey, markAiKeyInUse, onAiKeyChange, readAiKey, readGeminiLimit, rememberGeminiLimit, saveAiKey } from "./aiKeyStore.js";
+import { DRAW_ROOM, WIREFRAME_QUESTION, drawQuestion, elementsForQuestion, isDrawQuestion, readLinks, shownQuestion } from "./aiTasks.js";
 import { aiSurface, buildAiContext } from "./workspaceContextBuilder.js";
 import { appendAssistantOnce, classifyChatFailure, classifyRequestStatus, classifyStatusLookupError, recentHistory, shouldShowRequestRecoveryNotice, upsertUserMessage } from "./aiRequestLifecycle.js";
 
@@ -236,7 +237,7 @@ function withRequestDiagnostics(message, error) {
   return details.length ? `${message} (${details.join(" · ")})` : message;
 }
 
-export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, saveTimerRef, mode = "canvas", getTabContent = null }) {
+export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, saveTimerRef, mode = "canvas", getTabContent = null, tabName = "", onDraw = null, task = null }) {
   const presence = useDrawerPresence(open);
   const [auth, setAuth] = useState({ status: "loading", user: null, error: "" });
   const [chat, setChat] = useState(() => readTranscript());
@@ -257,7 +258,10 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
   const [announcement, setAnnouncement] = useState("");
   const [authAttempt, setAuthAttempt] = useState(0);
   const [newAnswerQuestion, setNewAnswerQuestion] = useState(() => chat.newAnswerQuestion || "");
+  const [queued, setQueued] = useState(null); // { question, written }: sent as soon as the service is ready
+  const [drawing, setDrawing] = useState(false); // what is written is drawn
   const surface = aiSurface(mode);
+  const boxRef = useRef(null);
   const transcriptRef = useRef(null);
   const panelRef = useRef(null);
   const hydratedAccountRef = useRef(null);
@@ -369,7 +373,7 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
         hydratedAccountRef.current = null;
         setApiKey("");
         setKeyApplied(false);
-        setChat({ ...EMPTY_STATE });
+        setChat((current) => ({ ...EMPTY_STATE, draft: current.accountId ? "" : current.draft }));
         setUsage(null);
         setUsageStatus("idle");
         setUsageError("");
@@ -391,7 +395,8 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
         conversationId = initial.conversationId;
         setApiKey(saved?.key || "");
         setKeyApplied(Boolean(saved));
-        setChat(initial);
+        // What was written before this was known stays in the box.
+        setChat((current) => ({ ...initial, draft: (current.accountId && current.accountId !== user.id ? "" : current.draft) || initial.draft }));
         setPendingRequest(initial.pendingRequest || null);
         setNewAnswerQuestion(initial.newAnswerQuestion || "");
         if (initial.pendingRequest) {
@@ -458,6 +463,7 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
         setUsageStatus("idle");
         setUsageError("");
         setNewAnswerQuestion("");
+        setQueued(null);
         setChat({ ...EMPTY_STATE });
         setAuth({ status: "anonymous", user: null, error: "" });
       }
@@ -547,7 +553,7 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
     }
     if (recoveryRequest && pendingRequest?.requestId !== recoveryRequest.requestId) return;
     if (auth.status !== "authenticated" || !auth.user?.id) {
-      setPanelError("Sign in with Google before using AI Ask.");
+      setPanelError("Sign in with Google before using Ask AI.");
       return;
     }
     if (chat.provider === "byok" && (!keyApplied || !apiKey.trim())) {
@@ -570,7 +576,7 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
     updateChat((current) => ({
       ...current,
       accountId: auth.user.id,
-      draft: recoveryRequest || retryAttempt ? current.draft : "",
+      draft: recoveryRequest || retryAttempt || options.keepDraft ? current.draft : "",
       retryAttempt: null,
       newAnswerQuestion: null,
       messages: upsertUserMessage(current.messages, userMessage, replaceMessageId),
@@ -592,7 +598,7 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
       if (readsCanvas && !api?.getSceneElements) throw new Error("The canvas is still loading. Wait a moment and try again.");
       const diagramContext = buildAiContext({
         mode,
-        ...(readsCanvas ? { elements: api.getSceneElements() } : getTabContent?.()),
+        ...(readsCanvas ? { elements: elementsForQuestion(question, api.getSceneElements(), api.getAppState?.().selectedElementIds || {}) } : getTabContent?.()),
       });
       const history = recentHistory(chat.messages
         .filter((message) => !(message.role === "user" && (message.messageId === messageId || message.requestId === retryAttempt?.requestId))));
@@ -619,7 +625,7 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
         accountId: auth.user.id,
         conversationId,
         messages: baseMessages,
-        draft: recoveryRequest || retryAttempt ? chat.draft : "",
+        draft: recoveryRequest || retryAttempt || options.keepDraft ? chat.draft : "",
         retryAttempt: null,
         newAnswerQuestion: null,
       }, requestMetadata);
@@ -824,6 +830,54 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
     }
   }, [apiKey, keyApplied, auth, busy, chat, apiRef, updateChat, pendingRequest, refreshUsage, ensureConversation, usage, usageStatus, mode, getTabContent]);
 
+  const outOfQuestions = chat.provider === "builtin" && usageStatus === "loaded" && !usage?.admin && (usage?.conversationRemaining <= 0 || usage?.accountRemaining <= 0);
+  const ready = auth.status === "authenticated" && Boolean(chat.conversationId) && (chat.provider === "byok" || usageStatus === "loaded" || usageStatus === "error");
+  const waiting = ["loading", "waking"].includes(auth.status) || (auth.status === "authenticated" && !ready && conversationStatus !== "error");
+
+  /** Sends a question, or keeps it until the service is ready. `written` goes back in the box when it cannot be sent. */
+  const ask = (question, written = shownQuestion(question)) => {
+    if (!question.trim() || busy || queued) return;
+    if (question === WIREFRAME_QUESTION && !elementsForQuestion(question, apiRef.current?.getSceneElements?.() || [], apiRef.current?.getAppState?.().selectedElementIds || {}).length) {
+      setPanelError("Select the wireframe on the canvas first, then press this again.");
+      return;
+    }
+    setPanelError("");
+    if (ready) sendQuestion(question, { keepDraft: written !== chat.draft });
+    else if (waiting) { setQueued({ question, written }); if (written === chat.draft) updateChat((current) => ({ ...current, draft: "" })); }
+    else updateChat((current) => ({ ...current, draft: current.draft || written })); // the note above the box says what is needed
+  };
+  const submit = () => {
+    if (!chat.draft.trim()) return;
+    ask(drawing ? drawQuestion(chat.draft) : chat.draft, chat.draft);
+    setDrawing(false);
+  };
+  const start = ([, , question]) => {
+    if (question !== "draw") { ask(question); return; }
+    setDrawing(true);
+    window.requestAnimationFrame(() => boxRef.current?.focus());
+  };
+  const startRef = useRef(start);
+  startRef.current = start;
+  // "Text to Diagram" and "Wireframe to Code" in the search start here too.
+  useEffect(() => {
+    const starter = task && surface.starters.find(([, , question]) => question === (task.name === "draw" ? "draw" : WIREFRAME_QUESTION));
+    if (starter) startRef.current(starter);
+  }, [task]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!queued || busy) return;
+    if (ready && !pendingRequest && !outOfQuestions && !(chat.provider === "byok" && !keyApplied)) {
+      setQueued(null);
+      sendQuestion(queued.question, { keepDraft: true });
+      return;
+    }
+    if (waiting) return;
+    setQueued(null);
+    updateChat((current) => ({ ...current, draft: current.draft || queued.written }));
+    if (isDrawQuestion(queued.question)) setDrawing(true);
+    if (auth.status !== "anonymous") setPanelError((current) => current || "Your question was not sent. It is back in the box.");
+  }, [queued, busy, ready, waiting, pendingRequest, outOfQuestions, chat.provider, keyApplied, auth.status, sendQuestion, updateChat]);
+
   const checkPendingRequest = useCallback(async () => {
     if (!pendingRequest || !auth.user?.id || busy || requestInFlightRef.current) return;
     requestInFlightRef.current = true;
@@ -1023,13 +1077,9 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
 
     const startX = event.clientX;
     const startWidth = panelElement.getBoundingClientRect().width;
-    const minWidth = window.innerWidth <= 1024 ? 360 : 400;
-    const appStyle = getComputedStyle(appElement);
-    const rightRail = Number.parseFloat(appStyle.getPropertyValue("--header-rail-width")) || 56;
-    const railRight = Number.parseFloat(appStyle.getPropertyValue("--header-rail-right")) || 18;
-    const rightOffset = window.innerWidth > 1024 ? railRight + rightRail + 14 : 14;
+    const minWidth = 320;
     const minWorkspaceWidth = window.innerWidth > 1024 ? 420 : 360;
-    const maxWidth = Math.max(minWidth, Math.min(900, window.innerWidth - rightOffset - minWorkspaceWidth));
+    const maxWidth = Math.max(minWidth, Math.min(900, window.innerWidth - minWorkspaceWidth));
 
     const onPointerMove = (moveEvent) => {
       const nextWidth = Math.round(Math.max(minWidth, Math.min(maxWidth, startWidth + startX - moveEvent.clientX)));
@@ -1053,53 +1103,37 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
   const geminiLimit = keyApplied && providerSettingsOpen ? readGeminiLimit() : null;
   const modelLabel = chat.provider === "byok" ? (keyApplied ? "Gemini, your key" : "Gemini, add your key") : `Sketchizi AI${Number.isFinite(left) ? ` · ${left} left` : ""}`;
 
+  const talking = Boolean(queued) || (auth.status === "authenticated" && chat.messages.length > 0);
   return (
     <section ref={panelRef} className="ai-ask-panel" data-edge="right" data-edge-motion={presence.phase} aria-hidden={open ? undefined : true} role="dialog" aria-modal="false" aria-labelledby="ai-ask-title">
       <div className="ai-ask-width-resize" role="separator" aria-orientation="vertical" aria-label="Resize AI chat width" onPointerDown={beginPanelResize}><span /></div>
       <header className="ai-ask-header">
-        <span className="ai-ask-mark" aria-hidden="true"><AiAskIcon /></span>
-        <h2 id="ai-ask-title">AI Ask</h2>
+        <h2 id="ai-ask-title">Ask AI</h2>
         <div className="ai-ask-tools">
-          {chat.messages.length > 0 && <button type="button" className="ai-ask-tool" onClick={clearTranscript} disabled={Boolean(pendingRequest)} title="Clear messages" aria-label="Clear conversation messages"><Icon name="clear" /></button>}
+          {auth.status === "authenticated" && chat.messages.length > 0 && <button type="button" className="ai-ask-tool" onClick={clearTranscript} disabled={Boolean(pendingRequest)} title="Clear messages" aria-label="Clear conversation messages"><Icon name="clear" /></button>}
           <button type="button" className="ai-ask-tool" onClick={startNewConversation} disabled={busy || Boolean(pendingRequest) || auth.status !== "authenticated" || (chat.provider === "builtin" && !usage?.admin && usage?.accountRemaining <= 0)} title="New conversation" aria-label="New conversation"><Icon name="fresh" /></button>
-          <button type="button" className="ai-ask-tool ai-ask-close" onClick={onClose} title="Close" aria-label="Close AI Ask"><Icon name="close" /></button>
+          <button type="button" className="ai-ask-tool ai-ask-close" onClick={onClose} title="Close" aria-label="Close Ask AI"><Icon name="close" /></button>
         </div>
       </header>
 
-      {auth.status === "loading" && <div className="ai-ask-auth-state" role="status">Connecting to Sketchizi services and checking your sign-in session…</div>}
-      {auth.status === "waking" && <div className="ai-ask-auth-state" role="status">The server was asleep and is starting. This can take up to two minutes.</div>}
-      {auth.status === "unavailable" && <div className="ai-ask-auth-state"><p>{auth.error}</p><button className="ai-ask-primary" type="button" onClick={() => setAuthAttempt((value) => value + 1)}>Retry</button></div>}
-      {auth.status === "anonymous" && (
-        <div className="ai-ask-signin-state">
-          <div className="ai-ask-signin-icon" aria-hidden="true"><AiAskIcon /></div>
-          <h3>Sign in to use AI Ask</h3>
-          <p>Use the included AI or your own Gemini key. Drawing and sharing work without signing in.</p>
-          <button className="ai-ask-primary" type="button" onClick={beginSignIn} disabled={signInBusy}>{signInBusy ? "Starting Sketchizi services…" : "Continue with Google"}</button>
-          <p className="ai-ask-muted">Your current canvas is saved before sign-in and restored when you return.</p>
-        </div>
-      )}
-
-      {auth.status === "authenticated" && (
-        <>
-          <div className="ai-ask-messages" ref={transcriptRef} aria-label="AI Ask conversation" aria-live="polite">
-            {!chat.messages.length ? (
+          <div className="ai-ask-messages" ref={transcriptRef} aria-label="Conversation" aria-live="polite">
+            {!talking ? (
               <div className="ai-ask-empty-state">
-                <span className="ai-ask-empty-mark" aria-hidden="true"><AiAskIcon /></span>
-                <h3>What would you like to understand?</h3>
-                <p>Reads {surface.scope} and never changes it.</p>
-                <div className="ai-ask-starters">{surface.prompts.map((prompt) => <button key={prompt} type="button" onClick={() => sendQuestion(prompt)} disabled={busy || Boolean(pendingRequest) || (chat.provider === "builtin" && usageStatus === "loaded" && !usage?.admin && (usage?.accountRemaining <= 0 || usage?.conversationRemaining <= 0))}><span>{prompt}</span><Icon name="go" /></button>)}</div>
+                <p>It can see the {surface.noun} you have open{tabName ? <>, <b>{tabName}</b></> : ""}. Start with one of these, or write your own.</p>
+                <div className="ai-ask-starters">{surface.starters.map((starter) => <button key={starter[0]} type="button" onClick={() => start(starter)} aria-pressed={starter[2] === "draw" ? drawing : undefined} disabled={busy || Boolean(queued) || Boolean(pendingRequest) || outOfQuestions}><strong>{starter[0]}</strong>{starter[1] && <span>{starter[1]}</span>}</button>)}</div>
               </div>
-            ) : chat.messages.map((message, index) => (
+            ) : (auth.status === "authenticated" ? chat.messages : []).map((message, index) => (
               <article key={`${message.requestId || message.timestamp || index}-${message.role}-${index}`} className={`ai-ask-message ${message.role}`}>
-                <div className="ai-ask-message-role"><span className="ai-ask-message-author">{message.role === "user" ? "You" : <><span className="ai-ask-assistant-mark" aria-hidden="true"><AiAskIcon /></span>{message.provider === "byok" ? "Gemini" : "AI Ask"}</>}</span><time>{timeLabel(message.timestamp)}</time></div>
-                {message.role === "assistant" ? <MarkdownResponse content={message.text} /> : <div className="ai-ask-user-text">{message.text}</div>}
-                {message.role === "assistant" && <div className="ai-ask-message-actions"><button type="button" onClick={() => copyAssistantResponse(message)} title="Copy response">{copiedMessageId === (message.messageId || message.requestId || String(message.timestamp || "response")) ? "Copied" : "Copy"}</button>{message.question && <button type="button" onClick={() => sendQuestion(message.question)} disabled={busy || Boolean(pendingRequest)} title="Generate another answer to this question">Regenerate</button>}</div>}
+                <div className="ai-ask-message-role"><span className="ai-ask-message-author">{message.role === "user" ? "You" : <><span className="ai-ask-assistant-mark" aria-hidden="true"><AiAskIcon /></span>{message.provider === "byok" ? "Gemini" : "Sketchizi AI"}</>}</span><time>{timeLabel(message.timestamp)}</time></div>
+                {message.role === "assistant" ? <MarkdownResponse content={message.text} /> : <div className="ai-ask-user-text">{shownQuestion(message.text)}</div>}
+                {message.role === "assistant" && <div className="ai-ask-message-actions">{onDraw && isDrawQuestion(message.question) && readLinks(message.text).length > 0 && <button type="button" className="ai-ask-draw" onClick={() => onDraw(readLinks(message.text))}>Put on the canvas</button>}<button type="button" onClick={() => copyAssistantResponse(message)} title="Copy response">{copiedMessageId === (message.messageId || message.requestId || String(message.timestamp || "response")) ? "Copied" : "Copy"}</button>{message.question && <button type="button" onClick={() => sendQuestion(message.question)} disabled={busy || Boolean(pendingRequest)} title="Generate another answer to this question">Regenerate</button>}</div>}
               </article>
             ))}
+            {queued && <article className="ai-ask-message user is-waiting"><div className="ai-ask-user-text">{shownQuestion(queued.question)}</div><button type="button" onClick={() => { updateChat((current) => ({ ...current, draft: current.draft || queued.written })); setQueued(null); }}>Take back</button></article>}
             {busy && <div className="ai-ask-thinking" role="status"><span className="ai-ask-spinner" />Reading your {surface.noun}…</div>}
           </div>
 
-          {shouldShowRequestRecoveryNotice({ panelError, pendingRequest, busy, retryAttempt: chat.retryAttempt, newAnswerQuestion }) && <div className="ai-ask-error" role="alert">
+          {(panelError || (auth.status === "authenticated" && shouldShowRequestRecoveryNotice({ panelError, pendingRequest, busy, retryAttempt: chat.retryAttempt, newAnswerQuestion }))) && <div className="ai-ask-error" role="alert">
             <span>{panelError || (pendingRequest ? "An earlier request has not reached a confirmed final state." : chat.retryAttempt?.outcomeUnknown ? "The previous request's final provider outcome is uncertain." : newAnswerQuestion ? "The previous generation succeeded, but its answer is not retained." : "This question can be retried.")}</span>
             {pendingRequest && auth.status === "authenticated" && <button type="button" onClick={checkPendingRequest} disabled={busy}>Check status</button>}
             {pendingRequest?.sameIdRecoveryAvailable && auth.status === "authenticated" && <button type="button" onClick={() => sendQuestion(pendingRequest.question, { recoveryRequest: pendingRequest })} disabled={busy || (pendingRequest.provider === "byok" && !apiKey.trim())}>Retry with same request ID</button>}
@@ -1107,7 +1141,14 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
             {newAnswerQuestion && auth.status === "authenticated" && !(chat.provider === "builtin" && usageStatus === "loaded" && !usage?.admin && usage?.accountRemaining <= 0) && <button type="button" onClick={() => sendQuestion(newAnswerQuestion)} disabled={busy || Boolean(pendingRequest) || (chat.provider === "byok" && (!keyApplied || !apiKey.trim()))}>Generate a new answer</button>}
             <button type="button" onClick={() => setPanelError("")} aria-label="Dismiss error"><Icon name="close" /></button>
           </div>}
-          {providerSettingsOpen && (
+          {waiting && <div className="ai-ask-notice" role="status" data-slow={auth.status === "waking" || undefined}><i aria-hidden="true" /><span>Getting ready. {auth.status === "waking" && "This can take up to two minutes. "}Write now: your question is sent when it is ready.</span></div>}
+          {auth.status === "unavailable" && <div className="ai-ask-notice" role="status"><i aria-hidden="true" /><span>{auth.error}</span><button type="button" onClick={() => setAuthAttempt((value) => value + 1)}>Retry</button></div>}
+          {auth.status === "authenticated" && conversationStatus === "error" && !chat.conversationId && <div className="ai-ask-notice" role="status"><i aria-hidden="true" /><span>The service did not answer.</span><button type="button" onClick={() => ensureConversation(auth.user.id).catch(() => {})}>Retry</button></div>}
+          {auth.status === "anonymous" && <div className="ai-ask-signin-state">
+            <p>{chat.draft ? "Sign in to send it. Your question and your canvas are here when you return." : "Sign in to send questions. Your canvas is here when you return."}</p>
+            <button className="ai-ask-primary" type="button" onClick={beginSignIn} disabled={signInBusy}>{signInBusy ? "Starting…" : "Continue with Google"}</button>
+          </div>}
+          {providerSettingsOpen && auth.status === "authenticated" && (
             <div className="ai-ask-settings" id="ai-ask-provider-settings">
               <div className="ai-ask-choices" role="radiogroup" aria-label="AI to use">
                 {PROVIDERS.map(({ value, name, note }) => (
@@ -1149,21 +1190,21 @@ export default function AiAskPanel({ open, onClose, apiRef, persistSketchNow, sa
               )}
             </div>
           )}
-          <form className="ai-ask-composer" onSubmit={(event) => { event.preventDefault(); sendQuestion(); }}>
+          <form className="ai-ask-composer" onSubmit={(event) => { event.preventDefault(); submit(); }}>
             <div className="ai-ask-box">
+              {drawing && <div className="ai-ask-drawing"><span>Draw this for me</span><button type="button" aria-label="Do not draw, just ask" onClick={() => setDrawing(false)}><Icon name="close" /></button></div>}
               <label className="ai-ask-sr-only" htmlFor="ai-ask-question">Ask a question about your {surface.noun}</label>
-              <textarea id="ai-ask-question" className="ai-ask-text" value={chat.draft} onChange={(event) => updateChat((current) => ({ ...current, draft: event.target.value.slice(0, 4000) }))} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendQuestion(); } }} placeholder={`Ask about your ${surface.noun}…`} rows={2} maxLength={4000} disabled={busy || Boolean(pendingRequest) || !chat.conversationId || (chat.provider === "builtin" && !usage?.admin && (usage?.conversationRemaining <= 0 || usage?.accountRemaining <= 0))} />
+              <textarea id="ai-ask-question" className="ai-ask-text" value={chat.draft} onChange={(event) => updateChat((current) => ({ ...current, draft: event.target.value.slice(0, 4000 - DRAW_ROOM) }))} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); submit(); } }} ref={boxRef} placeholder={drawing ? "Describe it: who does what, and what comes next" : mode === "todo" ? "Ask about your tasks" : `Ask about this ${surface.noun}`} rows={2} maxLength={4000 - DRAW_ROOM} disabled={busy || Boolean(pendingRequest) || outOfQuestions} />
               <div className="ai-ask-box-row">
-                <button type="button" className={`ai-ask-model${chat.provider === "byok" && !keyApplied ? " is-warning" : ""}`} aria-expanded={providerSettingsOpen} aria-controls="ai-ask-provider-settings" title="Choose the AI" onClick={() => setProviderSettingsOpen((value) => !value)}>
+                {auth.status === "authenticated" && <button type="button" className={`ai-ask-model${chat.provider === "byok" && !keyApplied ? " is-warning" : ""}`} aria-expanded={providerSettingsOpen} aria-controls="ai-ask-provider-settings" title="Choose the AI" onClick={() => setProviderSettingsOpen((value) => !value)}>
                   <i aria-hidden="true" /><span>{modelLabel}</span><Icon name="chevron" />
-                </button>
-                <button className="ai-ask-send" type="submit" title="Ask (Enter). Shift+Enter starts a new line." aria-label="Ask" disabled={busy || Boolean(pendingRequest) || !chat.draft.trim() || !chat.conversationId || (chat.provider === "builtin" && !usage?.admin && (usage?.conversationRemaining <= 0 || usage?.accountRemaining <= 0))}>{busy ? <span className="ai-ask-spinner" /> : <Icon name="send" />}</button>
+                </button>}
+                <span className="ai-ask-hint">Enter to send</span>
+                <button className="ai-ask-send" type="submit" title="Ask (Enter). Shift+Enter starts a new line." aria-label="Ask" disabled={busy || Boolean(queued) || Boolean(pendingRequest) || !chat.draft.trim() || outOfQuestions}>{busy ? <span className="ai-ask-spinner" /> : <Icon name="send" />}</button>
               </div>
             </div>
             <p className="ai-ask-privacy-note">This tab and recent chat are sent to {chat.provider === "byok" ? "Gemini with your key" : "Sketchizi AI"}. Only usage is stored, not the text.</p>
           </form>
-        </>
-      )}
       <span className="ai-ask-sr-only" role="status">{announcement}</span>
     </section>
   );

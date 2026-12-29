@@ -142,7 +142,7 @@ test("on a phone the bars stay inside the screen", async ({ page }) => {
   await page.keyboard.press("Control+K");
   await page.locator(".sketchizi-command-palette").waitFor();
   await page.keyboard.type("system design");
-  await page.getByText(/Open System Design Studio/i).first().click();
+  await page.getByRole("option", { name: /Open System Design Studio/ }).first().click();
   const studio = page.getByTestId("system-design-studio");
   await studio.getByRole("button", { name: /^Order pipeline/ }).click();
   await studio.getByRole("button", { name: "Test traffic" }).click();

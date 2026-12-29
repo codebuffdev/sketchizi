@@ -11,7 +11,7 @@ test('feedback notices share consistent border, radius, and elevation', () => {
 });
 
 test('empty states have clear surface, spacing, and readable text treatment', () => {
-  for (const selector of ['.architecture-review-empty', '.collaboration-chat-empty', '.collaboration-recovery-empty', '.sketchizi-command-empty']) {
+  for (const selector of ['.architecture-review-empty', '.collaboration-chat-empty', '.collaboration-recovery-empty']) {
     assert.ok(css.includes(selector), `missing empty-state styling: ${selector}`);
   }
   assert.match(css, /border:\s*1px dashed var\(--ui-border/);

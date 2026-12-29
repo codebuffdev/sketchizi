@@ -54,7 +54,7 @@ export default function ZenHud({ hidden = false, showZenPill = true, showZenAiCa
         onClick={onToggleAi}
         aria-label="AI Ask"
         aria-expanded={aiOpen}
-        title="AI Ask"
+        title="Ask AI"
         tabIndex={isZenMode ? 0 : -1}
         aria-hidden={!isZenMode}
       >

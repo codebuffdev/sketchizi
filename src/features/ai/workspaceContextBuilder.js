@@ -1,4 +1,5 @@
 import { buildDiagramContext, createContextSnapshot, splitText } from "./diagramContextBuilder.js";
+import { WIREFRAME_QUESTION } from "./aiTasks.js";
 import { PRIORITIES, STATUS_LABELS, formatDue } from "../tasks/taskModel.js";
 
 /**
@@ -7,20 +8,23 @@ import { PRIORITIES, STATUS_LABELS, formatDue } from "../tasks/taskModel.js";
  * connectors for the links between them. The first record says what the list is.
  */
 
+/** `starters`: what can be asked with one click: [name, what comes of it, question]. "draw" waits for a description first. */
+const EXPLAIN = ["Explain this diagram", "A short walk through each step", "Explain this diagram, step by step."];
+const MISSING = ["What is missing?", "Gaps, dead ends and unclear names", "What is missing in this diagram? Look for gaps, dead ends and unclear names."];
 const canvasUi = {
-  noun: "diagram",
-  scope: "the entire current canvas",
-  prompts: ["Summarize this diagram.", "Explain the main data flow.", "What architectural risks do you see?", "What important components might be missing?"],
+  noun: "canvas",
+  starters: [["Draw this for me", "Describe it, and it becomes a diagram", "draw"], EXPLAIN, MISSING, ["Turn a wireframe into code", "Select the wireframe first", WIREFRAME_QUESTION]],
 };
+const plain = (...questions) => questions.map((question) => [question.replace(/\.$/, ""), "", question]);
 
 export const AI_SURFACES = Object.freeze({
   canvas: canvasUi,
-  "system-design": { ...canvasUi, noun: "system design", scope: "the entire system design", prompts: ["Summarize this system design.", ...canvasUi.prompts.slice(1)] },
-  frames: { noun: "storyboard", scope: "the entire storyboard", prompts: ["Summarize this storyboard.", "Explain the story frame by frame.", "Which step is unclear or missing?", "Suggest a better order for the frames."] },
-  markdown: { noun: "document", scope: "this document", prompts: ["Summarize this document.", "What are the key points?", "What is unclear or missing?", "Suggest a better structure."] },
-  thinking: { noun: "board", scope: "this brainstorming board", prompts: ["Summarize this board.", "Which questions are still open?", "Which ideas contradict each other?", "What should I explore next?"] },
-  network: { noun: "network", scope: "this network", prompts: ["Explain this network.", "Why can two machines not reach each other?", "What is set up wrong or missing?", "How could the addresses be planned better?"] },
-  todo: { noun: "tasks", scope: "your task list", prompts: ["Summarize my tasks.", "What should I do first?", "Which tasks are blocked, and by what?", "Break the biggest task into steps."] },
+  "system-design": { noun: "system design", starters: [["Explain this design", "The way of a request, step by step", "Explain this system design. Follow a request through it, step by step."], ["What is missing?", "Parts most designs like this have", "What important components might be missing?"], ["Where are the risks?", "What breaks or slows down first", "What architectural risks do you see?"], ["Sum it up", "A few lines for someone new", "Summarize this system design."]] },
+  frames: { noun: "storyboard", starters: plain("Summarize this storyboard.", "Explain the story frame by frame.", "Which step is unclear or missing?", "Suggest a better order for the frames.") },
+  markdown: { noun: "document", starters: plain("Summarize this document.", "What are the key points?", "What is unclear or missing?", "Suggest a better structure.") },
+  thinking: { noun: "board", starters: plain("Summarize this board.", "Which questions are still open?", "Which ideas contradict each other?", "What should I explore next?") },
+  network: { noun: "network", starters: plain("Explain this network.", "Why can two machines not reach each other?", "What is set up wrong or missing?", "How could the addresses be planned better?") },
+  todo: { noun: "tasks", starters: plain("Summarize my tasks.", "What should I do first?", "Which tasks are blocked, and by what?", "Break the biggest task into steps.") },
 });
 
 export const aiSurface = (mode) => AI_SURFACES[mode] || AI_SURFACES.canvas;

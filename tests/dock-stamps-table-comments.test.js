@@ -169,7 +169,7 @@ test("the docks and the size labels stay under every open dialog", () => {
   const css = read("../src/styles/drawing-dock.css");
   const open = ':root:has([aria-modal="true"]:not(.color-picker-container, .FontPicker__container))';
   assert.ok(css.includes(`${open} { --sk-dock-layer: 30; }`));
-  assert.ok(css.includes(`${open} .sketchizi-tool-sidebar { z-index: 30 !important; }`));
+  assert.ok(css.includes(`${open} :is(.sketchizi-tool-sidebar, .ob-view-bar) { z-index: 30 !important; }`));
   assert.match(read("../src/components/app/SketchiziCanvas.jsx"), /dock\.style\.setProperty\("z-index", "var\(--sk-dock-layer, 10030\)", "important"\)/);
   assert.ok(css.includes(`${open} .sk-shape-measurements { visibility: hidden; }`));
   assert.ok(read("../src/styles/compact-hud.css").includes(`${open} .app.canvas-first-header.sk-compact-hud .desktop-app-workspace-trigger { z-index: 30 !important; }`));
