@@ -1,6 +1,6 @@
 /**
  * Data model for the Primary Dock. DOCK_SLOTS is the full tool catalogue (12 slots); dockLayoutSlots() decides
- * what the dock shows: eight everyday tools, the user's pinned tools, the tool last picked from "More", and "More".
+ * what the dock shows: the everyday tools, the user's pinned tools, the tool last picked from "More", and "More".
  *
  * Framework-free so slot/child structure, shortcut hints and active-tool
  * resolution can be unit-tested in plain Node.
@@ -288,11 +288,8 @@ export function pinnedSlots(pins) {
 /* ------------------------------------------------------------------ what the dock shows */
 
 /** Tools used less often. They keep their own catalogue slots (memory, shortcuts) and share the "More tools" menu. */
-export const MORE_GROUPS = Object.freeze([
-  { label: "Lines", slotIds: ["line"] },
-  { label: "Insert", slotIds: ["blocks", "media"] },
-]);
-const MORE_SLOT_IDS = new Set(MORE_GROUPS.flatMap((group) => group.slotIds));
+const INSERT_SLOTS = Object.freeze(["blocks", "media"]);
+const MORE_SLOT_IDS = new Set(INSERT_SLOTS);
 const EVERYDAY_SLOTS = DOCK_SLOTS.filter((slot) => !MORE_SLOT_IDS.has(slot.id));
 
 export const isMoreChild = (child) => Boolean(child && MORE_SLOT_IDS.has(child.slotId));
@@ -301,11 +298,11 @@ export const sanitizeMoreTool = (childId) => (typeof childId === "string" && isM
 /** After the divider: tools that work on what is already drawn. */
 const AFTER_DIVIDER = new Set(["eraser", "frame"]);
 /** No room for these in the row of a phone: they are in the More menu there. */
-const NOT_IN_ROW = new Set(["review", "frame"]);
+const NOT_IN_ROW = new Set(["line", "review", "frame"]);
 const dockOrder = (slot) => (slot.id === "frame" ? 1 : 0);
 
 /**
- * The buttons of the dock, in order. `compact` (phones) is one row of eight, so frames, comments, stamps and pinned tools move into the More menu
+ * The buttons of the dock, in order. `compact` (phones) is one row of eight, so lines, frames, comments, stamps and pinned tools move into the More menu
  * and the last More tool shows on the More button itself.
  * Sections only place the divider: "D" is the drawing tools, "E" everything after it.
  */
@@ -314,12 +311,12 @@ export function dockLayoutSlots({ pins = [], moreTool = null, compact = false } 
     .map((slot) => ({ ...slot, section: AFTER_DIVIDER.has(slot.id) ? "E" : "D" }));
   const pinned = pinnedSlots(pins);
   const recent = findChild(sanitizeMoreTool(moreTool));
-  const groups = MORE_GROUPS.map((group) => ({
-    label: group.label,
-    tools: ALL_CHILDREN.filter((child) => group.slotIds.includes(child.slotId)),
-  }));
-  if (compact) groups.at(-1).tools.push(...findSlot("frame").tools.map((tool) => findChild(tool.id)));
-  if (compact) groups.push({ label: findSlot("review").label, tools: ALL_CHILDREN.filter((child) => child.slotId === "review") });
+  const toolsOf = (...slotIds) => ALL_CHILDREN.filter((child) => slotIds.includes(child.slotId));
+  const groups = compact ? [
+    { label: "Lines", tools: toolsOf("line") },
+    { label: "Insert", tools: toolsOf(...INSERT_SLOTS, "frame") },
+    { label: findSlot("review").label, tools: toolsOf("review") },
+  ] : [{ label: "Insert", tools: toolsOf(...INSERT_SLOTS) }];
   if (compact && pinned.length) groups.unshift({ label: "Pinned", tools: pinned.map((slot) => slot.tools[0]) });
   const more = { id: "more", label: "More tools", section: "E", more: true, groups, tools: groups.flatMap((group) => group.tools) };
   if (compact) return [...everyday, more];

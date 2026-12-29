@@ -539,11 +539,7 @@ export default function PrimaryDock({
     const buttons = [...menuRef.current.querySelectorAll("button")];
     const index = buttons.indexOf(event.currentTarget);
     const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: ICON_COLUMNS, ArrowUp: -ICON_COLUMNS }[event.key];
-    const columns = openSlot?.more && !isRow ? [...menuRef.current.querySelectorAll(".sketchizi-tool-sidebar-group")].map((group) => [...group.querySelectorAll("button")]) : [];
-    const column = columns.findIndex((tools) => tools.includes(event.currentTarget));
-    const beside = columns[column + ({ ArrowRight: 1, ArrowLeft: -1 }[event.key] || NaN)];
-    if (beside) { event.preventDefault(); beside[Math.min(columns[column].indexOf(event.currentTarget), beside.length - 1)]?.focus(); }
-    else if (openSlot?.iconGrid && step && !(event.key === "ArrowLeft" && index === 0)) { event.preventDefault(); buttons[index + step]?.focus(); }
+    if (openSlot?.iconGrid && step && !(event.key === "ArrowLeft" && index === 0)) { event.preventDefault(); buttons[index + step]?.focus(); }
     else if (event.key === "ArrowDown") { event.preventDefault(); buttons[(index + 1) % buttons.length]?.focus(); }
     else if (event.key === "ArrowUp") { event.preventDefault(); buttons[(index - 1 + buttons.length) % buttons.length]?.focus(); }
     else if (event.key === "ArrowLeft") {
@@ -576,7 +572,7 @@ export default function PrimaryDock({
           const label = slot.more ? (isActive ? `${slot.label}: ${shown.label}` : slot.label)
             : slot.pinned ? `${shown.label} (pinned, right-click to unpin)`
               : grouped ? `${slot.label}: ${shown.label}` : shown.label;
-          const tip = slot.more ? "More tools: lines, notes, code, table, templates, image" : tooltipLabelWithShortcuts(shown, platform);
+          const tip = slot.more ? isRow ? "More tools" : "More tools: notes, code, table, templates, image" : tooltipLabelWithShortcuts(shown, platform);
           return (
             <React.Fragment key={slot.id}>
               <button
@@ -595,7 +591,7 @@ export default function PrimaryDock({
                 onPointerLeave={hideTooltip}
                 onKeyDown={(event) => handleSlotKeyDown(slot, event)}
               >
-                <DockIcon name={shown ? shown.id : "more"} size={22} />
+                <DockIcon name={shown ? shown.id : "more"} size={isRow ? 22 : 20} />
               </button>
               {sectionBreakAfter(slot, slotIndex, renderSlots) && !isRow && <div className="sketchizi-tool-sidebar-divider" aria-hidden="true" />}
             </React.Fragment>
@@ -606,7 +602,7 @@ export default function PrimaryDock({
       {openSlot && (
         <div
           ref={menuRef}
-          className={`sketchizi-tool-sidebar-child-rail${openSlot.iconGrid ? " is-icons" : ""}${openSlot.more && !isRow ? " is-columns" : ""}`}
+          className={`sketchizi-tool-sidebar-child-rail${openSlot.iconGrid ? " is-icons" : ""}`}
           role="toolbar"
           aria-orientation="vertical"
           aria-label={openSlot.more ? openSlot.label : `${openSlot.label} tools`}
@@ -672,7 +668,7 @@ export default function PrimaryDock({
         disabled={!canEdit}
         onClick={handleExpandClick}
       >
-        <DockIcon name={pillChild.id} size={22} />
+        <DockIcon name={pillChild.id} size={20} />
       </button>
 
       {!isRow && (

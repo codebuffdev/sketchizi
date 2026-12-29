@@ -112,15 +112,15 @@ for (const mode of ["mouse", "touch"]) {
     });
 
     test("a tool from More stays one click away", async ({ page }) => {
-      await pickChild(page, touch, "more", "dashed-line");
-      await expect(slot(page, "recent")).toHaveAttribute("aria-label", "Dashed Line");
+      await pickChild(page, touch, "more", "code-block");
+      await expect(slot(page, "recent")).toHaveAttribute("aria-label", "Code Block");
       await expect(slot(page, "recent")).toHaveAttribute("aria-pressed", "true");
       await page.reload();
-      await expect(slot(page, "recent")).toHaveAttribute("aria-label", "Dashed Line");
+      await expect(slot(page, "recent")).toHaveAttribute("aria-label", "Code Block");
     });
 
     test("dock and menus never scroll sideways or cover the options bar", async ({ page }) => {
-      for (const slotId of ["shapes", "connectors", "more"]) {
+      for (const slotId of ["shapes", "connectors", "line", "more"]) {
         await openRail(page, touch, slotId);
         const result = await page.evaluate(() => {
           const overflowing = (selector) => { const el = document.querySelector(selector); return el.scrollWidth > el.clientWidth + 1; };
@@ -166,7 +166,7 @@ for (const mode of ["mouse", "touch"]) {
       ["connectors", "curved-arrow", (e) => e.type === "arrow" && !e.elbowed && Boolean(e.roundness), "curved arrow"],
       ["connectors", "elbow-arrow", (e) => e.type === "arrow" && e.elbowed === true, "elbow arrow"],
       ["connectors", "dashed-arrow", (e) => e.type === "arrow" && e.strokeStyle === "dashed", "dashed arrow"],
-      ["more", "line", (e) => e.type === "line", "line"],
+      ["line", "line", (e) => e.type === "line", "line"],
       ["freehand", "pen", (e) => e.type === "freedraw" && e.opacity === 100, "pen stroke"],
       ["freehand", "mouse-pen", (e) => e.type === "freedraw" && e.opacity === 100 && e.strokeOptions?.streamline === 0.45, "mouse pen stroke"],
       ["freehand", "highlighter", (e) => e.type === "freedraw" && e.opacity === 38, "highlighter stroke (opacity 38)"],
@@ -215,21 +215,21 @@ for (const mode of ["mouse", "touch"]) {
   });
 }
 
-test("the More menu has two columns that the arrow keys cross, and Frame has its own button", async ({ page }) => {
+test("Line has its own button with its kinds, More keeps the things to insert, and the dock is slim", async ({ page }) => {
   await openCanvas(page);
+  expect((await page.locator(DOCK).boundingBox()).width).toBeLessThanOrEqual(48);
+  await slot(page, "line").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(`${RAIL} button`)).toHaveCount(4);
+  await page.locator(`${RAIL} [data-tool="dotted-line"]`).click();
+  await expect(slot(page, "line")).toHaveAttribute("aria-pressed", "true");
+  await dragOnCanvas(page, [520, 460], [680, 520]);
+  await waitForElements(page, (e) => e.type === "line" && e.strokeStyle === "dotted", "a dotted line");
   await slot(page, "more").focus();
   await page.keyboard.press("Enter");
-  const tool = (id) => page.locator(`${RAIL} [data-tool="${id}"]`);
-  await expect(tool("line")).toBeFocused();
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("ArrowRight");
-  await expect(tool("sticky-note")).toBeFocused();
-  const [left, right] = [await tool("dashed-line").boundingBox(), await tool("sticky-note").boundingBox()];
-  expect(Math.abs(left.y - right.y)).toBeLessThan(1);
+  await expect(page.locator(`${RAIL} [data-tool="markdown-box"]`)).toBeFocused();
+  await expect(page.locator(`${RAIL} [data-tool="line"]`)).toHaveCount(0);
   await page.keyboard.press("ArrowLeft");
-  await expect(tool("dashed-line")).toBeFocused();
-  await page.keyboard.press("ArrowLeft");
-  await expect(page.locator(RAIL)).toHaveCount(0);
   await expect(slot(page, "more")).toBeFocused();
   await slot(page, "frame").click();
   await dragOnCanvas(page);
