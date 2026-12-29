@@ -8,8 +8,7 @@ for (const theme of ["dark", "light"]) {
     }, theme);
     await page.goto("/?editor=1");
     await expect(page.locator(".excalidraw canvas.interactive")).toBeVisible();
-    await page.getByRole("button", { name: "Expand utility rail" }).click();
-    await page.getByRole("button", { name: "Canvas style" }).click();
+    await page.getByRole("button", { name: "View options" }).click();
     const panel = page.getByRole("dialog", { name: "Canvas style" });
     const pattern = (name) => panel.getByRole("button", { name });
     const shown = page.locator(".sketchizi-grid-spotlight.is-grid-enabled");

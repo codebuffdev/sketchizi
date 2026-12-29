@@ -50,7 +50,7 @@ for (const [width, height, theme] of [[1440, 900, "dark"], [1280, 620, "light"],
 test("beside a canvas the panel stays docked and the canvas usable", async ({ page }) => {
   await page.goto("/?editor=1");
   await expect(page.locator(".excalidraw canvas.interactive")).toBeVisible();
-  await page.getByRole("button", { name: "Expand utility rail" }).click();
+  await page.getByRole("button", { name: "Open application menu" }).click();
   await page.getByRole("button", { name: /dev(eloper)? mode/i }).first().click();
   const panel = page.getByRole("dialog", { name: "Custom Postgres DB" });
   await expect(panel).toBeVisible();

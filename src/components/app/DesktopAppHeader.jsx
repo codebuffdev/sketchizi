@@ -2,15 +2,18 @@ import { closeOnEscape as onEscape } from "../../features/hud/popoverEscape.js";
 import { showSlides, useCanPresent } from "../../features/frames/presentEvent.js";
 import { WorkspaceClosedIcon, WorkspaceOpenIcon } from "./WorkspaceButtonIcons.jsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import "../../styles/native-zoom.css";
 import CanvasTabs from "./CanvasTabs.jsx";
-import { CANVAS_PATTERN_OPTIONS, PatternThumb } from "../../features/canvas/canvasPatterns.jsx";
 import useTitlebarLayoutSync from "./useTitlebarLayoutSync.js";
 import TitleBarWorkspaceNav from "./TitleBarWorkspaceNav.jsx";
 import CanvasStartDate, { VersionHistoryRow } from "./CanvasStartDate.jsx";
 import CanvasTabDownload from "./CanvasTabDownload.jsx";
 import NotionTabButton from "../../features/notion/NotionTabButton.jsx";
+import CanvasStyleChoices from "./CanvasStyleChoices.jsx";
+import ShareMenu from "./ShareMenu.jsx";
+import { BarIcon } from "./barParts.jsx";
+import { useOneBar } from "../../features/hud/useOneBar.js";
+import { askWhereToSave } from "../../features/files/saveWhere.js";
 import HamburgerAppearanceBlock from "../../features/navigation/HamburgerAppearanceBlock.jsx";
 import CanvasZoomControl from "./CanvasZoomControl.jsx";
 import AuthenticationControl from "../../features/auth/AuthenticationControl.jsx";
@@ -289,6 +292,7 @@ export default function DesktopAppHeader({
   onDownloadCanvas,
   onOpenExportStudio,
   onOpenByodbModal,
+  onOpenTodo = null,
   onToggleMinimap,
   minimapOpen = false,
   isZenMode = false,
@@ -327,17 +331,6 @@ export default function DesktopAppHeader({
     const timer = window.setTimeout(() => { setGridPopoverMounted(false); setGridPopoverClosing(false); }, 140);
     return () => window.clearTimeout(timer);
   }, [gridPopoverOpen]); // eslint-disable-line react-hooks/exhaustive-deps
-  // "Snap to grid" is Excalidraw's native grid mode; read it when the popover opens.
-  const [snapToGrid, setSnapToGrid] = useState(false);
-  useEffect(() => {
-    if (!gridPopoverOpen) return;
-    try { setSnapToGrid(Boolean(canvasApi?.getAppState?.()?.gridModeEnabled)); } catch { /* Canvas not ready. */ }
-  }, [gridPopoverOpen, canvasApi]);
-  const toggleSnapToGrid = () => {
-    const next = !snapToGrid;
-    setSnapToGrid(next);
-    try { canvasApi?.updateScene?.({ appState: { gridModeEnabled: next }, captureUpdate: CaptureUpdateAction.NEVER }); } catch { /* Canvas not ready. */ }
-  };
   const [availableWidth, setAvailableWidth] = useState(0);
   // The legacy header rail is no longer the default top-right UI; it stays
   // hidden (but mounted) on desktop and tablet and opens from the settings popover.
@@ -346,6 +339,7 @@ export default function DesktopAppHeader({
   // Laptop/desktop: the right utility rail stays mounted and visible as a
   // compact "avatar + •••" strip, and expands on click or hover.
   const railDesktop = true;
+  const oneBar = useOneBar();
   const headerRef = useRef(null);
   useTitlebarLayoutSync(headerRef);
   const headerCollapseTimerRef = useRef(null);
@@ -805,6 +799,51 @@ export default function DesktopAppHeader({
   };
   const historyProps = !activeIsTodoTab && canvasId ? { activityKey: canvasActivityKey || canvasId } : null;
 
+  const collaborationStatusNote = (
+    <>
+      {collaborationCreationState === "creating" && (
+        <div className="collaboration-header-status creating" role="status" aria-live="polite">
+          <span className="collaboration-header-spinner" aria-hidden="true" />
+          <span>Creating collaboration…</span>
+        </div>
+      )}
+      {collaborationCreationState === "failed" && (
+        <div className="collaboration-header-status failed" role="alert" aria-live="assertive">
+          <div className="collaboration-header-status-copy">
+            <strong>Collaboration failed</strong>
+            <span title={collaborationCreationError || "Collaboration connection failed."}>{collaborationCreationError || "Couldn't create the collaboration. Check the collaboration server."}</span>
+          </div>
+          <button type="button" onClick={createCollaboration}>Try again</button>
+          <button type="button" className="secondary" onClick={dismissCollaborationCreationFailure} aria-label="Dismiss collaboration failure">×</button>
+        </div>
+      )}
+    </>
+  );
+
+  // What the bar says about saving. Pressing it asks where to save, like Ctrl/Cmd+S.
+  const saveNote = isCloudDocument
+    ? { loading: ["Loading…", ""], pending: ["Saving…", ""], saving: ["Saving…", ""], saved: ["Saved to cloud", "ok"], error: ["Cloud save failed", "bad"], conflict: ["Resolve conflict", "bad"] }[cloudSaveState] || ["Cloud file", ""]
+    : saveState === "error" ? ["Save issue", "bad"]
+      : currentDocumentFileBacked ? (currentDocumentDirty ? ["File not saved", "todo"] : ["Saved to file", "ok"])
+        : currentDocumentInBrowser || activeIsTodoTab ? ["Saved in this browser", "ok"]
+          : activeWorkspaceTab?.type === "canvas" && getElementCount?.() === 0 ? ["Nothing to save yet", ""] : ["Draft in this browser", "ok"];
+  const openSave = () => {
+    setOpenMenu(null);
+    if (cloudNeedsChoice) window.dispatchEvent(new CustomEvent("sketchizi:show-cloud-conflict"));
+    else askWhereToSave();
+  };
+  const menuItems = !oneBar ? null : {
+    rows: [
+      onOpenTodo && ["todo", "To-do list", onOpenTodo],
+      ["dev", isCustomPostgres ? "Developer mode (on)" : "Developer mode", () => onOpenByodbModal?.(), "Developer Mode"],
+      canRun(commandMap.get("application.shortcuts")) && ["keys", "Keyboard shortcuts", () => executeCommand(commandMap.get("application.shortcuts"))],
+      ["guides", "Guides", () => window.location.assign("/resources/")],
+    ].filter(Boolean),
+    studios: [["sql", "SQL"], ["docker-compose", "Docker"], ["kubernetes", "Kubernetes"], ["terraform", "Terraform"], ["actions", "Actions"]]
+      .map(([id, label]) => [id, label, commandMap.get(`studios.${id}`)]).filter(([, , command]) => canEditCanvas && canRun(command)).map(([id, label, command]) => [id, label, () => executeCommand(command)]),
+    before: () => onBeforeOpenPanel?.(),
+  };
+
   return (
     <>
       <button
@@ -836,7 +875,7 @@ export default function DesktopAppHeader({
         aria-expanded={isWorkspacePopoverOpen}
         title={isCustomPostgres ? "Open boards stored in Custom Postgres" : isCloudDocument ? "Saved Files (Synced)" : "Saved Files"}
       >
-        {isWorkspacePopoverOpen ? <WorkspaceOpenIcon /> : <WorkspaceClosedIcon />}
+        {oneBar ? <><BarIcon name="files" /><span className="ob-label">Files</span></> : isWorkspacePopoverOpen ? <WorkspaceOpenIcon /> : <WorkspaceClosedIcon />}
         {repoConnectionTone && (
           <span className={`desktop-app-workspace-trigger-dot is-${repoConnectionTone}`} aria-hidden="true" />
         )}
@@ -863,6 +902,7 @@ export default function DesktopAppHeader({
         onPointerLeave={handleRailPointerLeave}
       >
       <AuthenticationControl getElementCount={getElementCount} />
+      {!oneBar && <>
       <button
         type="button"
         className={`desktop-app-rail-toggle desktop-app-header-reveal-handle${headerVisible ? " is-expanded" : ""}`}
@@ -1023,25 +1063,7 @@ export default function DesktopAppHeader({
       <div className="desktop-app-header-island desktop-app-header-island-center" role="group" aria-label="Current workspace">
       </div>
       <div className="desktop-app-header-island desktop-app-header-island-right">
-      {collaborationCreationState === "creating" && (
-        <div className="collaboration-header-status creating" role="status" aria-live="polite">
-          <span className="collaboration-header-spinner" aria-hidden="true" />
-          <span>Creating collaboration…</span>
-        </div>
-      )}
-      {collaborationCreationState === "failed" && (
-        <div className="collaboration-header-status failed" role="alert" aria-live="assertive">
-          <div className="collaboration-header-status-copy">
-            <strong>Collaboration failed</strong>
-            <span title={collaborationCreationError || "Collaboration connection failed."}>{collaborationCreationError || "Couldn't create the collaboration. Check the collaboration server."}</span>
-          </div>
-          <button type="button" onClick={createCollaboration}>Try again</button>
-          <button type="button" className="secondary" onClick={dismissCollaborationCreationFailure} aria-label="Dismiss collaboration failure">×</button>
-        </div>
-      )}
-
-
-
+      {collaborationStatusNote}
 
       {!collaborationActive && (
         <button
@@ -1104,34 +1126,7 @@ export default function DesktopAppHeader({
         </button>
         {gridPopoverMounted && (
           <section className="sketchizi-header-grid-popover csp" data-state={gridPopoverClosing ? "closing" : "open"} role="dialog" aria-label="Canvas style">
-            <h4 className="csp-title">Canvas background</h4>
-            <div className="csp-pattern-grid" role="group" aria-label="Canvas patterns">
-              {[["blank", "Blank", "No pattern"], ...CANVAS_PATTERN_OPTIONS].map(([value, label, description]) => {
-                const blank = value === "blank";
-                const active = blank ? !gridEnabled : gridEnabled && gridStyle === value;
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    className={`csp-pattern-card${active ? " is-active" : ""}`}
-                    aria-pressed={active}
-                    aria-label={`${label}. ${description}`}
-                    title={description}
-                    onClick={() => {
-                      if (!blank) onGridStyleChange?.(value);
-                      if (gridEnabled === blank) onToggleGrid?.();
-                    }}
-                  >
-                    <PatternThumb kind={value} size={56} />
-                    <span className="csp-pattern-name">{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <button type="button" role="switch" aria-checked={snapToGrid} className={`csp-row${snapToGrid ? " is-on" : ""}`} onClick={toggleSnapToGrid}>
-              <span className="csp-row-label">Snap to grid<small>Shows grid lines that shapes line up with</small></span>
-              <span className="csp-switch" aria-hidden="true" />
-            </button>
+            <CanvasStyleChoices canvasApi={canvasApi} gridEnabled={gridEnabled} gridStyle={gridStyle} onGridStyleChange={onGridStyleChange} onToggleGrid={onToggleGrid} />
           </section>
         )}
       </div>
@@ -1161,6 +1156,7 @@ export default function DesktopAppHeader({
 
 
     </div>
+      </>}
     </header>
       <div
         className={`desktop-app-document-identity desktop-app-document-title-float desktop-app-canvas-tabs-topbar${currentDocumentDirty ? " is-dirty" : ""}`}
@@ -1274,18 +1270,6 @@ export default function DesktopAppHeader({
         />
       </div>
 
-      <button
-        type="button"
-        className="desktop-app-titlebar-search"
-        onClick={() => { setOpenMenu(null); openCommandPalette?.(); }}
-        aria-label="Search or run a command"
-        title={`Search or run a command (${paletteShortcut.label} or ${paletteShortcut.secondaryLabel})`}
-      >
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3" /><path d="m16 16 4.2 4.2" /></svg>
-        <span className="desktop-app-titlebar-search-label">Search or command…</span>
-        <kbd className="desktop-app-titlebar-search-kbd">{paletteShortcut.label}</kbd>
-      </button>
-
       <div className="desktop-app-top-controls">
         {/* A shared session puts its people, chat and invite buttons here (see CollaborationUI). */}
         <div className="session-slot" ref={sessionSlotRef} />
@@ -1297,9 +1281,16 @@ export default function DesktopAppHeader({
           </span>
         )}
         <DeveloperModeTrigger onClick={() => { setOpenMenu(null); onBeforeOpenPanel?.(); onOpenByodbModal?.(); }} />
+        {oneBar && <>
+          <button type="button" className={`ob-button ob-save${saveNote[1] ? ` is-${saveNote[1]}` : ""}`} onClick={openSave} title={`${localRecoveryHint || documentStatusLabel}\nPress to choose where to save (Ctrl+S)`} aria-label={`${saveNote[0]}. Choose where to save`}>
+            {saveNote[1] && <BarIcon name={saveNote[1] === "ok" ? "check" : "alert"} size={16} />}<span>{saveNote[0]}</span>
+          </button>
+          <button type="button" className="ob-button ob-icon" onClick={() => { setOpenMenu(null); openCommandPalette?.(); }} aria-label="Search commands" title={`Search everything (${paletteShortcut.label})`}><BarIcon name="search" /></button>
+          {collaborationCreationState !== "idle" && <div className="ob-collab-note">{collaborationStatusNote}</div>}
+        </>}
         {/* Save to Notion works for every document tab (canvas, pages, frames, system design, thinking, markdown). */}
-        {!activeIsTodoTab && <NotionTabButton />}
-        {!activeIsTodoTab && !activeIsThinkingTab && canvasApi && (
+        {!oneBar && !activeIsTodoTab && <NotionTabButton />}
+        {!oneBar && !activeIsTodoTab && !activeIsThinkingTab && canvasApi && (
           <CanvasZoomControl
             api={canvasApi}
             onReset={() => executeCommand(commandMap.get("view.reset-zoom"))}
@@ -1315,13 +1306,20 @@ export default function DesktopAppHeader({
           aria-keyshortcuts="Alt+A"
           aria-expanded={Boolean(aiAskOpen)}
         >
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          {oneBar ? <><BarIcon name="spark" /><span className="ob-label">Ask AI</span></> : <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M1.8 20.5 6.5 8l4.7 12.5M3.5 16.2h6M15 8v12.5" />
             <path className="desktop-app-ai-trigger-spark" d="M20 1c.5 2.7 1.3 3.5 4 4-2.7.5-3.5 1.3-4 4-.5-2.7-1.3-3.5-4-4 2.7-.5 3.5-1.3 4-4Z" fill="currentColor" stroke="none" />
-          </svg>
+          </svg>}
         </button>
+        {oneBar && (
+          <ShareMenu
+            onOpen={() => { setOpenMenu(null); onBeforeOpenPanel?.(); }}
+            live={collaborationActive} starting={collaborationCreationState === "creating"} onStart={startCollaboration}
+            canPublish={!activeIsTodoTab} onExport={activeIsTodoTab ? null : onOpenExportStudio} exportShortcut="Ctrl+Shift+E"
+          />
+        )}
       {/* Theme + canvas background live inside the hamburger menu (portaled into its injected slot). */}
-      <HamburgerAppearanceBlock setThemeMode={setThemeMode} themeMode={themeMode} isDarkTheme={isDarkTheme} canvasAppearance={canvasAppearance} onCanvasAppearanceChange={onCanvasAppearanceChange} api={canvasApi} canEdit={canEditCanvas} isPage={isPageTab} />
+      <HamburgerAppearanceBlock setThemeMode={setThemeMode} themeMode={themeMode} isDarkTheme={isDarkTheme} canvasAppearance={canvasAppearance} onCanvasAppearanceChange={onCanvasAppearanceChange} api={canvasApi} canEdit={canEditCanvas} isPage={isPageTab} more={menuItems} />
       <WorkspaceQuickPopover
         open={isWorkspacePopoverOpen}
         anchorRef={workspaceAnchorRef}

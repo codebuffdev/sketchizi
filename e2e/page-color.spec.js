@@ -42,7 +42,8 @@ test("a background chosen in a notebook shows there, in the other pages and afte
   await page.locator(".canvas-tab-item").first().click(); // To-do opens from a drawing
   await expect(page.locator(".sketchizi-tool-sidebar")).toBeVisible();
   await page.waitForTimeout(700);
-  await page.getByRole("button", { name: "Todo List" }).click();
+  await page.getByRole("button", { name: "Open application menu" }).click();
+  await page.getByRole("button", { name: "To-do list" }).click();
   await expect(page.locator(".tm-root main")).toBeVisible();
   await paper(page, ".tm-root", "rgb(33, 27, 36)");
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/page-color-todo.png` });

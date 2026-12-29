@@ -84,6 +84,8 @@ export default function PrimaryDock({
   onToolStyleChange = null,
   onOpenTodoTab = null,
   onActiveToolChange = null,
+  onOpenIcons = null,
+  iconsOpen = false,
 }) {
   const [activeTool, setActiveTool] = useState(() => dockToolIdOf(apiRef.current?.getAppState?.()?.activeTool));
   const [customTool, setCustomTool] = useState(null);
@@ -521,7 +523,7 @@ export default function PrimaryDock({
 
   /* ---------------------------------------------------------------- keyboard */
   const focusSlotByOffset = (slotId, offset) => {
-    const ids = renderSlots.map((slot) => slot.id);
+    const ids = renderSlots.flatMap((slot) => (slot.more && !isRow && onOpenIcons ? ["icons", slot.id] : [slot.id]));
     const next = ids[(ids.indexOf(slotId) + offset + ids.length) % ids.length];
     slotButtonRefs.current[next]?.focus();
   };
@@ -562,7 +564,7 @@ export default function PrimaryDock({
       aria-hidden={nativeMenuOpen}
       inert={inertAttr(nativeMenuOpen)}
       data-canvas-revision={canvasRevision}
-      style={{ "--dd-count": renderSlots.length }}
+      style={{ "--dd-count": renderSlots.length + (onOpenIcons && !isRow ? 1 : 0) }}
     >
       <div className="sketchizi-tool-sidebar-list" id="sketchizi-tool-sidebar-list" role="toolbar" aria-orientation={isRow ? "horizontal" : "vertical"} aria-label="All drawing tools" inert={inertAttr(!showAll)}>
         {renderSlots.map((slot, slotIndex) => {
@@ -576,6 +578,14 @@ export default function PrimaryDock({
           const tip = slot.more ? isRow ? "More tools" : "More tools: notes, code, table, templates, image" : tooltipLabelWithShortcuts(shown, platform);
           return (
             <React.Fragment key={slot.id}>
+              {slot.more && !isRow && onOpenIcons && (
+                <button type="button" ref={(node) => { slotButtonRefs.current.icons = node; }} className={`sketchizi-tool-sidebar-button${iconsOpen ? " is-open" : ""}`} data-slot="icons"
+                  aria-label={iconsOpen ? "Close icon library" : "Open icon library"} aria-expanded={iconsOpen} disabled={!canEdit}
+                  onClick={onOpenIcons} onPointerEnter={(event) => showTooltip("icons", "Icon library", event)} onPointerLeave={hideTooltip}
+                  onKeyDown={(event) => { const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]; if (step) { event.preventDefault(); focusSlotByOffset("icons", step); } }}>
+                  <DockIcon name="icons" size={20} />
+                </button>
+              )}
               <button
                 type="button"
                 ref={(node) => { slotButtonRefs.current[slot.id] = node; if (slotIndex === 0) firstSlotButtonRef.current = node; }}

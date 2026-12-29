@@ -14,33 +14,23 @@ async function installed(page) {
   });
 }
 
-for (const mode of ["infinity", "markdown"]) {
-  test(`the opened side bar stands at the right edge and covers nothing: ${mode}`, async ({ page }) => {
-    await installed(page);
+for (const layout of ["installed", "browser"]) {
+  test(`one bar: every part has its own place, at every width: ${layout}`, async ({ page }) => {
+    if (layout === "installed") await installed(page);
     await page.goto("/?editor=1");
     await expect(page.locator(".sketchizi-tool-sidebar")).toBeVisible({ timeout: 20_000 });
-    if (mode === "markdown") {
-      await page.getByRole("button", { name: "Create new tab" }).click();
-      await page.locator(".canvas-tabs-create-option--markdown").click();
-      await expect(page.locator(".mdt-root")).toBeVisible();
-      await page.locator(".mdt-root [contenteditable='true']").first().click();
-      await page.keyboard.type("Some words for the page. ".repeat(20));
-    }
-    const handle = page.locator(".desktop-app-header-reveal-handle");
-    const at = await handle.boundingBox();
-    expect(at.x + at.width).toBeLessThan(1600 - 260); // it is the installed layout
-    await handle.click();
-    await expect(handle).toHaveClass(/is-expanded/);
-    await page.waitForTimeout(400);
-    const rail = await page.locator("#desktop-app-header").boundingBox();
-    expect(1600 - rail.x - rail.width).toBeLessThanOrEqual(14);
-    expect(await handle.boundingBox()).toEqual(at); // the button itself stays where it was
-    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/rail-${mode}.png` });
-    if (mode === "markdown") {
-      for (const part of [".mdt-minimap-card", ".mdt-root [contenteditable='true']"]) {
-        const box = await page.locator(part).first().boundingBox();
-        expect(box.x + box.width, part).toBeLessThanOrEqual(rail.x);
-      }
+    for (const width of [1600, 1280, 1100, 900, 780]) {
+      if (layout === "installed" && width < 1000) continue; // 260px of it are the window's own buttons here
+      await page.setViewportSize({ width, height: 850 });
+      await page.waitForTimeout(400);
+      const parts = [page.getByRole("button", { name: "Open application menu" }), page.locator(".desktop-app-workspace-trigger"), page.locator(".canvas-tab-item.is-active"), page.getByRole("button", { name: "Create new tab" }),
+        page.locator(".ob-save"), page.getByRole("button", { name: "Search commands" }), page.locator(".desktop-app-ai-trigger"), page.getByRole("button", { name: "Share", exact: true }), page.locator(".desktop-app-header-right-rail .auth-header-sign-in-icon")];
+      const boxes = await Promise.all(parts.map((part) => part.boundingBox()));
+      boxes.forEach((box, index) => {
+        expect(box.y + box.height, `${width}: ${index}`).toBeLessThanOrEqual(56);
+        if (index) expect(box.x, `${width}: ${index} after ${index - 1}`).toBeGreaterThanOrEqual(boxes[index - 1].x + boxes[index - 1].width - 1);
+      });
+      expect(boxes.at(-1).x + boxes.at(-1).width).toBeLessThanOrEqual(layout === "installed" ? width - 260 : width);
     }
   });
 }

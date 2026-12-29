@@ -26,7 +26,7 @@ test("Ctrl+S asks where, saves in the browser, and a second Ctrl+S repeats it", 
   await expect(ask(page)).toHaveCount(0);
   await page.keyboard.press("Control+s");
   await place(page, "This browser").click();
-  await expect(page.getByText(/^Saved in this browser/)).toBeVisible();
+  await expect(page.getByRole("status").getByText(/^Saved in this browser/)).toBeVisible();
   await page.keyboard.press("Control+s");
   await expect(place(page, "This browser")).toContainText("Saved");
   await expect(place(page, "This browser")).toBeFocused();
@@ -55,7 +55,7 @@ test("the cloud asks for a project, and this computer for a name; a download doe
   // The download is only a copy: this browser still gets the document itself.
   await page.keyboard.press("Control+s");
   await place(page, "This browser").click();
-  await expect(page.getByText(/^Saved in this browser/)).toBeVisible();
+  await expect(page.getByRole("status").getByText(/^Saved in this browser/)).toBeVisible();
   await page.keyboard.press("Control+s");
   await expect(place(page, "This browser")).toContainText("Saved");
 });

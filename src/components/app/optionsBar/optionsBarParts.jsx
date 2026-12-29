@@ -43,6 +43,7 @@ export const OptIcon = ({ d, size = 19 }) => (
   <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 );
 export const ICONS = Object.freeze({
+  dots: "M5.5 12h1M11.5 12h1M17.5 12h1",
   sliders: "M4 7h9M19 7h1M4 17h1M11 17h9M13 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0M5 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
   arrange: "M5 4v16M8 7h11M8 12h8M8 17h11",
   minus: "M6 12h12",
@@ -183,7 +184,7 @@ function PercentSlider({ name, value, onChange, children }) {
   );
 }
 export const OpacitySlider = (props) => <PercentSlider name="Opacity" {...props} />;
-export const OpacityButton = ({ value, open, onClick }) => <MenuButton name={`Opacity: ${value}%`} className="is-wide" open={open} onClick={onClick}><span className="sk-opt-percent">{value}%</span></MenuButton>;
+export const OpacityButton = ({ value, open, onClick }) => <MenuButton name={`Opacity: ${value}%`} className="is-wide" open={open} onClick={onClick}><span className="sk-opt-word">Opacity</span><span className="sk-opt-percent">{value}%</span></MenuButton>;
 export const OpacityRow = (props) => <PanelRow label="Opacity"><OpacitySlider {...props} /></PanelRow>;
 
 /** A shaky line as the Mouse Pen would draw it at this strength: the real steadying, at real size. */

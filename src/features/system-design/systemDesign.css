@@ -299,7 +299,7 @@
 /* The settings panel ends above the parts when the two would touch. */
 @media (min-width: 761px) and (max-width: 1760px) { .sd-root { --sd-bottom-clear: 78px; } .sd-root:has(.sd-test) { --sd-bottom-clear: 126px; } }
 /* The installed app already starts below its title bar. */
-@media (display-mode: window-controls-overlay), (display-mode: standalone) and (min-width: 768px), (display-mode: fullscreen) and (min-width: 768px) { .sd-root { --sd-bar-top: 10px; } }
+@media (display-mode: window-controls-overlay), (min-width: 768px) { .sd-root { --sd-bar-top: 10px; } }
 @media (max-height: 640px) and (min-width: 761px) {
   .sd-start { gap: 16px; padding-block: 70px 80px; }
   .sd-start-art { height: 88px; }

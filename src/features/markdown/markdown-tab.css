@@ -770,7 +770,7 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 .app .mdt-dock .sk-ai-check.is-in-bar span { display: none; }
 .app .mdt-dock .sk-ai-check.is-in-bar:not(.is-idle) span { display: block; position: absolute; left: calc(100% + 12px); top: 50%; transform: translateY(-50%); max-width: 300px; padding: 7px 11px; border: 1px solid var(--mdt-border-strong); border-radius: 9px; background: var(--mdt-surface); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22); font-size: 12.5px; }
 /* Every list opens beside the dock, in the middle as well. */
-.mdt-dock .mdt-menu { left: calc(100% + 8px); right: auto; top: 50%; bottom: auto; transform: translateY(-50%); min-width: 226px; max-height: min(560px, calc(100dvh - var(--mdt-top) - 16px)); overflow-y: auto; overscroll-behavior: contain; padding: 5px; border-radius: 12px; color: var(--mdt-text); font-size: 13px; scrollbar-width: thin; scrollbar-color: var(--mdt-border-strong) transparent; }
+.mdt-dock .mdt-menu { left: calc(100% + 8px); right: auto; top: 50%; bottom: auto; transform: translateY(-50%); min-width: 226px; max-height: min(560px, calc(100dvh - var(--mdt-top) - 16px - var(--page-top, 0px))); overflow-y: auto; overscroll-behavior: contain; padding: 5px; border-radius: 12px; color: var(--mdt-text); font-size: 13px; scrollbar-width: thin; scrollbar-color: var(--mdt-border-strong) transparent; }
 .mdt-dock .mdt-menu button { justify-content: flex-start; gap: 10px; min-height: 31px; padding: 5px 9px; }
 .mdt-dock .mdt-menu button > svg, .mdt-dock-size > svg { flex: none; opacity: 0.8; }
 .mdt-dock .mdt-menu button > :is(kbd, small, i):last-child { margin-left: auto; }

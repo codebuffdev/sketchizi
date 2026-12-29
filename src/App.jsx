@@ -132,6 +132,8 @@ const ExportStudioModal = lazy(() => import("./components/app/ExportStudioModal"
 import AiAskPanel from "./features/ai/AiAskPanel.jsx";
 import { BROWSER_FILES_ICON, CLOUD_ICON, getTabCloudMeta } from "./features/workspace/tabCloudState.js";
 import ZenHud from "./components/app/ZenHud.jsx";
+import ViewBar from "./components/app/ViewBar.jsx";
+import { useOneBar } from "./features/hud/useOneBar.js";
 import { applyCanvasSpellcheck, clearLegacySpellcheckPreference } from "./features/canvas/nativeSpellcheck.js";
 import { startPeriodicBackendWarmup, wakeBackendOnPageLoad } from "./features/backend/backendWarmup.js";
 import "./styles/ai-ask.css";
@@ -164,6 +166,7 @@ import "./styles/ai-trigger-icon.css"; // icon-only AI Assistant trigger (extra-
 import "./styles/tab-styles.css"; // bar, button or side list: loaded over the tab strip and the installed app's title bar
 import "./styles/compact-hud.css"; // compact laptop HUD + auto-fade (after every other HUD sheet)
 import "./styles/narrow-hud.css"; // phones / narrow windows: the compact HUD sized for touch
+import "./styles/one-bar.css"; // the top bar and the view bar (from 768px up)
 import "./styles/drawing-dock.css"; // drawing tools + options bar (the only sheet that styles them)
 import "./styles/responsive-fluid.css"; // must stay the LAST stylesheet import
 
@@ -188,6 +191,7 @@ function App() {
   const { search, setSearch, searchRef, eraserCatalog, networkingIcons, favorites, recentIcons, isFavorite, toggleFavorite, markRecentlyUsed } = iconCatalog;
   const [connectionMode, setConnectionMode] = useState(false);
   const [isZenMode, setIsZenMode] = useState(false);
+  const oneBar = useOneBar();
   const isZenModeRef = useRef(false);
   const exitZenMode = useCallback(() => setIsZenMode(false), []);
   const [startupChooserOpen, setStartupChooserOpen] = useState(false);
@@ -2182,6 +2186,12 @@ function App() {
       run: () => { if (inCloud && cloudSaveState.state === "conflict") { window.dispatchEvent(new CustomEvent("sketchizi:show-cloud-conflict")); return; } if (inCloud) showToast("Saving to the cloud…", "info"); saveToCloud(); } },
     { id: "file", label: "This computer", hint: onDisk ? currentFile.name : getFileSystemSupport().save ? "As a file, where you choose" : "Downloads a file", icon: "M4 7a2 2 0 0 1 2-2h4l2 2.5h6a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z", current: onDisk, state: onDisk ? (documentDirty ? "Unsaved" : "Saved") : "", run: () => fileActionsRef.current.saveCurrentDrawing?.() },
   ];
+  const toggleIconLibrary = () => {
+    togglePanel("icon-library");
+    if (!libraryOpen) requestAnimationFrame(() => searchRef.current?.focus());
+  };
+  // Tabs with a canvas of the drawing editor have its map and view controls.
+  const mapProps = isThinkingTabActive || activeMarkdownTab || isNetworkTabActive || isTodoTabActive ? null : { apiRef, pinned: minimapOpen, onTogglePinned: toggleMapPinned, onClose: closeMap, isDarkTheme };
   const sideListShown = tabStyle.style === "side" && tabStyle.sideOpen && canvasTabs.length > 0 && !isZenMode && !isWelcomeOrDashboardOpen && !startupChooserOpen;
 
   return (
@@ -2263,6 +2273,7 @@ function App() {
         onDownloadCanvas={downloadCanvasFile}
         onOpenExportStudio={() => setExportStudioOpen(true)}
         onOpenByodbModal={() => setByodbModalOpen(true)}
+        onOpenTodo={openTodoTab}
         onToggleMinimap={() => setMinimapOpen((o) => !o)}
         minimapOpen={minimapOpen}
         isZenMode={isZenMode}
@@ -2290,11 +2301,7 @@ function App() {
         libraryToggle={collaborationCanEdit ? (
           <button
             className={libraryOpen ? "library-toggle desktop-app-library-toggle active" : "library-toggle desktop-app-library-toggle"}
-            onClick={() => {
-              const nextOpen = !libraryOpen;
-              togglePanel("icon-library");
-              if (nextOpen) requestAnimationFrame(() => searchRef.current?.focus());
-            }}
+            onClick={toggleIconLibrary}
             type="button"
             aria-label={libraryOpen ? "Close icon library" : "Open icon library"}
             title={libraryOpen ? "Close Icon Library" : "Open Icon Library"}
@@ -2357,6 +2364,8 @@ function App() {
             todoItems={canvasTabs.find((tab) => tab.id === activeCanvasId)?.todoItems || []}
             onTodoItemsChange={updateCanvasTodoItems}
             onOpenTodoTab={openTodoTab}
+              onOpenIcons={toggleIconLibrary}
+              iconsOpen={libraryOpen}
             handleExcalidrawAPI={handleExcalidrawAPI}
             handleChange={handleThemeAwareExcalidrawChange}
             showToast={showToast}
@@ -2646,19 +2655,20 @@ function App() {
         <ZenHud
           isZenMode={isZenMode}
           onToggleZen={toggleZenMode}
-          showZenPill={!isMarkdownTabActive || isZenMode}
+          showZenPill={isZenMode || !(isMarkdownTabActive || (oneBar && mapProps))}
           showZenAiCapsule={!isMarkdownTabActive}
           showMarkdownZenTools={isMarkdownTabActive}
           aiOpen={aiAskOpen}
           onToggleAi={toggleAiAsk}
-          onOpenTodo={isThinkingTabActive || activeMarkdownTab || isNetworkTabActive ? null : openTodoTab}
-          mapProps={isThinkingTabActive || activeMarkdownTab || isNetworkTabActive ? null : {
-            apiRef,
-            pinned: minimapOpen,
-            onTogglePinned: toggleMapPinned,
-            onClose: closeMap,
-            isDarkTheme,
-          }}
+          onOpenTodo={mapProps && !oneBar ? openTodoTab : null}
+          mapProps={oneBar ? null : mapProps}
+        />
+      )}
+      {oneBar && mapProps && !isZenMode && !isWelcomeOrDashboardOpen && !startupChooserOpen && (
+        <ViewBar
+          api={apiRef.current} commands={commands} mapProps={mapProps} canEdit={collaborationCanEdit}
+          gridEnabled={gridEnabled} gridStyle={gridStyle} onGridStyleChange={setGridStyle} onToggleGrid={toggleGrid}
+          onOpenLayers={() => openPanel("layers")} onToggleFocus={toggleZenMode} onBeforeOpen={closeNativeMenu}
         />
       )}
       {canPresentFrames && (

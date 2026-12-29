@@ -82,7 +82,7 @@ test("Properties and Validation controls remain clear of the floating header", a
 
 
 test("Canvas patterns menu contains only grid patterns, not appearance presets", async () => {
-  const header = await read("../src/components/app/DesktopAppHeader.jsx");
+  const header = await read("../src/components/app/CanvasStyleChoices.jsx"); // the header (phones) and the view bar show it
   const styles = await read("../src/styles/canvas-style-patterns.css");
   const patternsStart = header.indexOf('aria-label="Canvas patterns"');
   assert.notEqual(patternsStart, -1);
@@ -103,7 +103,7 @@ test("Canvas patterns menu contains only grid patterns, not appearance presets",
 });
 
 test("Canvas Style popover: Blank is one of the patterns, snap is a labelled switch, and no footer info line", async () => {
-  const header = await read("../src/components/app/DesktopAppHeader.jsx");
+  const header = await read("../src/components/app/CanvasStyleChoices.jsx"); // the header (phones) and the view bar show it
   const styles = await read("../src/styles/canvas-style-patterns.css");
   assert.match(header, /Snap to grid/);
   assert.match(header, /\["blank", "Blank", "No pattern"\], \.\.\.CANVAS_PATTERN_OPTIONS/);

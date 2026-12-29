@@ -88,9 +88,8 @@ function NavGlyph({ direction }) {
 const AI_PANEL_ROOM = 500;
 function currentTabLimit(aiPanelOpen) {
   if (typeof window === "undefined") return MAX_VISIBLE_TABS;
-  const inBrowserTab = window.matchMedia?.("(display-mode: browser)").matches;
   const width = window.innerWidth - (aiPanelOpen && window.innerWidth >= 1024 ? AI_PANEL_ROOM : 0);
-  return visibleTabLimit(width, inBrowserTab ? MAX_VISIBLE_TABS_WIDE : MAX_VISIBLE_TABS);
+  return visibleTabLimit(width, MAX_VISIBLE_TABS_WIDE);
 }
 
 function useVisibleTabLimit(aiPanelOpen) {

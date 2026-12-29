@@ -23,7 +23,7 @@ test("tools and search stay grouped in the header actions, with theme and AI Ask
 });
 
 test("appearance block and AI Ask retain their existing callbacks and props", () => {
-  assert.match(source, /<HamburgerAppearanceBlock setThemeMode=\{setThemeMode\} themeMode=\{themeMode\} isDarkTheme=\{isDarkTheme\} canvasAppearance=\{canvasAppearance\} onCanvasAppearanceChange=\{onCanvasAppearanceChange\} api=\{canvasApi\} canEdit=\{canEditCanvas\} isPage=\{isPageTab\} \/>/);
+  assert.match(source, /<HamburgerAppearanceBlock setThemeMode=\{setThemeMode\} themeMode=\{themeMode\} isDarkTheme=\{isDarkTheme\} canvasAppearance=\{canvasAppearance\} onCanvasAppearanceChange=\{onCanvasAppearanceChange\} api=\{canvasApi\} canEdit=\{canEditCanvas\} isPage=\{isPageTab\} more=\{menuItems\} \/>/);
   assert.match(source, /<div className="desktop-app-global-ai-control">\{children\}<\/div>/);
 });
 

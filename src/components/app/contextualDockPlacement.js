@@ -8,11 +8,12 @@ export const DOCK_SIDE_CLEARANCE = 140; // the wider of the two corner groups, m
 export const DOCK_RAISED_GAP = 56; // clears the bottom row of round buttons
 
 /**
- * All values in CSS px. `contentWidth` is the bar's full width, before it is limited or scrolled. `toolRowTop` is the
+ * All values in CSS px. `contentWidth` is the bar's full width, before it is limited or scrolled. `leftTaken` is where
+ * the view bar at the bottom left ends: the options share its row, moved right if they must. `toolRowTop` is the
  * top of the phone's row of tools, or null when the tools stand along the left edge up to `toolsRight`.
  */
 export function placeContextualDock({
-  canvasLeft = 0, canvasTop = 0, canvasWidth, bottom, contentWidth, dockHeight, toolRowTop = null, toolsRight = canvasLeft,
+  leftTaken = 0, canvasLeft = 0, canvasTop = 0, canvasWidth, bottom, contentWidth, dockHeight, toolRowTop = null, toolsRight = canvasLeft,
 }) {
   const clampTop = (top) => Math.max(canvasTop + EDGE, top);
   if (toolRowTop !== null) {
@@ -23,8 +24,9 @@ export function placeContextualDock({
     if (beside + width <= canvasLeft + canvasWidth - EDGE) return { raised: false, maxWidth, left: beside, top: clampTop(toolRowTop - 3) };
     return { raised: true, maxWidth, left: canvasLeft + (canvasWidth - width) / 2, top: clampTop(toolRowTop - TOOLS_GAP + 2 - dockHeight) };
   }
-  const raised = contentWidth > canvasWidth - DOCK_SIDE_CLEARANCE * 2;
-  const inset = raised ? Math.max(EDGE, toolsRight - canvasLeft + TOOLS_GAP) : EDGE;
+  const besideView = leftTaken ? leftTaken - canvasLeft + TOOLS_GAP : 0;
+  const raised = besideView ? contentWidth > canvasWidth - besideView - EDGE : contentWidth > canvasWidth - DOCK_SIDE_CLEARANCE * 2;
+  const inset = raised ? Math.max(EDGE, toolsRight - canvasLeft + TOOLS_GAP) : besideView || EDGE;
   const maxWidth = Math.max(0, canvasWidth - inset - EDGE);
   const width = Math.min(contentWidth, maxWidth);
   const centred = canvasLeft + (canvasWidth - width) / 2;

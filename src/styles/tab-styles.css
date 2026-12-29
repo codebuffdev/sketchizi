@@ -27,7 +27,7 @@ html:root body .app.tabs-bar.canvas-first-header .desktop-app-canvas-tabs-topbar
 }
 
 /* ---------- the open tab joined to its "4 open" button (the installed app has that button in its title bar) ---------- */
-@media (display-mode: browser), (max-width: 767.98px) {
+@media (max-width: 767.98px) and (not (display-mode: window-controls-overlay)) {
   html:root body .app.tabs-button.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list { gap: 0 !important; padding: 0 !important; border: 1px solid var(--gt-tab-border) !important; border-radius: 10px !important; background: var(--gt-island) !important; }
   html:root body .app.tabs-button.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.canvas-tab-item.canvas-tab-item {
     height: 100% !important; border: 0 !important; border-radius: 0 !important; background: transparent !important;
@@ -95,13 +95,14 @@ html:root body .app.tabs-button.canvas-first-header .desktop-app-canvas-tabs-top
 
 /* Beside the page: everything that starts at the left edge starts after the list. */
 .app.tabs-side-open { --safe-left: calc(env(safe-area-inset-left, 0px) + 212px); }
+.app.tabs-side-open .mdt-root { --safe-left: 0px; } /* it is inside the workspace, which is already beside the list */
 .app.tabs-side-open .desktop-workspace.desktop-workspace { margin-left: 212px; width: auto; max-width: calc(100vw - 212px); }
 .app.tabs-side-open.ai-ask-open .desktop-workspace.desktop-workspace { flex: 0 0 auto; width: calc(var(--ai-ask-workspace-width) - 212px); }
 /* Brainstorming: the zoom control sits above the dock when the two do not fit in one row. */
 @media (min-width: 900px) and (max-width: 1359.98px) { .app.tabs-side-open .tb-zoom { bottom: 74px; } }
 
 /* ---------- the installed app's title bar ---------- */
-@media (display-mode: window-controls-overlay) and (min-width: 768px), (display-mode: standalone) and (min-width: 768px), (display-mode: fullscreen) and (min-width: 768px) {
+@media (min-width: 768px) {
   /* bar: the tabs start on the left, where the button with the list is in the other styles */
   html:root body .app.tabs-bar.canvas-first-header .titlebar-nav { display: none; }
   html:root body .app.tabs-bar.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar {

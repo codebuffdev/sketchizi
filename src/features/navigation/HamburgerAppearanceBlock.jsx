@@ -50,12 +50,32 @@ function GrammarSwitch() {
   );
 }
 
+const MORE_ICONS = {
+  todo: <><rect x="4" y="3.5" width="16" height="17" rx="2" /><path d="m7.5 9 1.5 1.5L12 7.5M14 9h3M7.5 15l1.5 1.5 3-3M14 15h3" /></>,
+  dev: <><path d="m16 18 6-6-6-6M8 6l-6 6 6 6" /></>,
+  keys: <><rect x="2.5" y="6" width="19" height="12" rx="2" /><path d="M6 10h.1M10 10h.1M14 10h.1M18 10h.1M8 14h8" /></>,
+  guides: <><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5zM8 8h8M8 12h5" /></>,
+};
+/** What the side rail used to hold and is not about the open drawing. */
+function MenuMore({ rows, studios, before }) {
+  const go = (run) => () => { before(); run(); };
+  return (
+    <div className="ska-more">
+      {studios.length > 0 && <>
+        <span className="ska-title">Diagram from a file</span>
+        <div className="ska-studios">{studios.map(([id, label, run]) => <button key={id} type="button" data-studio={id} onClick={go(run)}>{label}</button>)}</div>
+      </>}
+      {rows.map(([id, label, run, name]) => <button key={id} type="button" className="ska-more-row" aria-label={name} onClick={go(run)}><Svg size={16} stroke={1.7}>{MORE_ICONS[id]}</Svg>{label}</button>)}
+    </div>
+  );
+}
+
 /**
  * Appearance controls (theme + background of the drawing, or of the page when the open tab is not a drawing) rendered inside the hamburger menu.
  * The menu is injected imperatively by useNativeSketchiziMenu, which leaves an empty
  * `[data-sketchizi-appearance-slot]` element; this component portals into it whenever it exists.
  */
-export default function HamburgerAppearanceBlock({ themeMode, setThemeMode, isDarkTheme, canvasAppearance = "clean", onCanvasAppearanceChange, api, canEdit = true, isPage = false }) {
+export default function HamburgerAppearanceBlock({ themeMode, setThemeMode, isDarkTheme, canvasAppearance = "clean", onCanvasAppearanceChange, api, canEdit = true, isPage = false, more = null }) {
   const [slot, setSlot] = useState(null);
   const [background, setBackground] = useState(() => getCanvasBackground(isDarkTheme));
   const [hexDraft, setHexDraft] = useState(null);
@@ -174,6 +194,7 @@ export default function HamburgerAppearanceBlock({ themeMode, setThemeMode, isDa
       <TabStylePicker />
     </section>
     <GrammarSwitch />
+    {more && <MenuMore {...more} />}
     </>,
     slot,
   );

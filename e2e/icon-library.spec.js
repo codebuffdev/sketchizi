@@ -182,7 +182,8 @@ test("one click colors several icons and the shape beside them; color logos keep
   await page.keyboard.press("r");
   await page.mouse.move(260, 560); await page.mouse.down(); await page.mouse.move(380, 640, { steps: 4 }); await page.mouse.up();
   await page.keyboard.press("Control+a");
-  await page.getByRole("toolbar", { name: "4 selected options" }).getByRole("button", { name: "Blue stroke" }).click();
+  await page.getByRole("toolbar", { name: "4 selected options" }).getByRole("button", { name: /^(Line c|C)olor$/ }).click();
+  await page.getByRole("button", { name: "Blue stroke" }).click();
   const all = async () => [...Object.values(await looks(page)), (await savedScene(page)).find((e) => e.type === "rectangle")?.strokeColor];
   await expect.poll(all, { timeout: 10_000 }).toEqual(["#2b79c2  #1e1e1e", "#2b79c2  #1e1e1e", "  #1e1e1e", "#2b79c2"]);
   await page.keyboard.press("Control+z");

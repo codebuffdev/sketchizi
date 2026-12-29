@@ -1,31 +1,23 @@
 /*
- * Installed desktop app with "Window Controls Overlay" turned on (the ˅ button in the title bar):
- * the menu, saved files, tabs and view controls all live IN the title bar, in one flat, spacious 48px row:
+ * The one bar at the top, from 768px up, in a browser tab and in the installed app alike:
  *
- *   [☰] [Saved files] [Tabs 2 ▾] │ ‹ ›  ··  [active tab] [+]  ··  [Notion] [100%] (avatar) ⋯ │ browser buttons
+ *   [☰] [Files] │ [tabs] [+]  ··  [✓ Saved …] [search] [Ask AI] [Share] (account) │ browser buttons
  *
- * Everything is sized from the env(titlebar-area-*) values the browser reports, so it follows the real
- * title-bar height / overlay width on every OS and zoom level. The bar uses the same colour as
- * <meta name="theme-color"> (src/features/navigation/titleBarColors.js), so it blends with the part of the bar
- * the browser draws. The canvas starts directly below the bar (see "workspace" below) instead of sitting under it.
- *
- * The same bar is also the DEFAULT look of the installed app: a PWA always opens with the overlay switched off
- * (the browser draws its own title strip and the web page starts below it; the overlay is a per-user toggle a web app
- * cannot turn on). In that plain `standalone` window the identical bar is drawn at the top of the page, so the app
- * looks the same before and after the toggle is used. In a normal browser tab (display-mode: browser) none of the
- * new pieces are shown, so that layout is unchanged. F11 fullscreen (display-mode: fullscreen) keeps the same bar,
- * so going full screen does not swap it for the compact layout.
- * Below 768px (the app installed on a phone) there is no room for this bar and no window buttons to share it with, so
- * the compact browser layout is used instead; only a real overlay keeps the bar at every width.
+ * With "Window Controls Overlay" turned on (the ˅ button in the title bar of the installed app) the bar lies IN the
+ * title bar. Then everything is sized from the env(titlebar-area-*) values the browser reports, so it follows the real
+ * title-bar height / overlay width on every OS and zoom level. The bar uses the same colour as <meta name="theme-color">
+ * (src/features/navigation/titleBarColors.js), so it blends with the part of the bar the browser draws. Everywhere else
+ * it is drawn at the top of the page. The canvas starts directly below it (see "workspace" below).
+ * Below 768px (phones) the compact layout is used instead; only a real overlay keeps the bar at every width.
+ * What is new since the bar has named buttons is in one-bar.css.
  */
 
 /* ── pieces that only exist in the title bar: hidden everywhere else ─────────────────────────── */
-.desktop-app-titlebar-search,
 .titlebar-nav,
 .canvas-tabs-nav,
 .desktop-app-workspace-status { display: none; }
 
-@media (display-mode: window-controls-overlay), (display-mode: standalone) and (min-width: 768px), (display-mode: fullscreen) and (min-width: 768px) {
+@media (display-mode: window-controls-overlay), (min-width: 768px) {
   :root {
     --wco-x: env(titlebar-area-x, 0px);
     --wco-y: env(titlebar-area-y, 0px);
@@ -36,10 +28,10 @@
     --wco-overlay-w: calc(100vw - var(--wco-x) - var(--wco-w));
     --wco-btn: 32px;
     --wco-inset: calc((var(--wco-h) - var(--wco-btn)) / 2);
-    --wco-bar-bg: #f5f6f8;
+    --wco-bar-bg: #f6f7f9;
     --wco-chip-bg: rgba(15, 23, 42, 0.03);
     --wco-chip-line: rgba(15, 23, 42, 0.12);
-    --wco-bar-line: rgba(15, 23, 42, 0.1);
+    --wco-bar-line: #d9dde3;
     --wco-fill: rgba(15, 23, 42, 0.06);
     --wco-hover: rgba(15, 23, 42, 0.07);
     --wco-press: rgba(15, 23, 42, 0.12);
@@ -49,14 +41,14 @@
     --wco-tab-bg: rgba(128, 128, 128, 0.09);
     --wco-tab-line: rgba(128, 128, 128, 0.35);
     --wco-tab-accent: #0866ff;
-    --wco-text: #1f2937;
-    --wco-muted: #5b6472;
+    --wco-text: #14181f;
+    --wco-muted: #4d5663;
     --wco-accent: #374151;
     --wco-menu-bg: #ffffff;
   }
   :root:has(.app.theme-dark) {
-    --wco-bar-bg: #0b0d11;
-    --wco-bar-line: #1e2330;
+    --wco-bar-bg: #171a20;
+    --wco-bar-line: #2b313c;
     --wco-chip-bg: rgba(255, 255, 255, 0.03);
     --wco-chip-line: rgba(255, 255, 255, 0.10);
     --wco-fill: #212530;
@@ -68,15 +60,15 @@
     --wco-tab-bg: rgba(128, 128, 128, 0.10);
     --wco-tab-line: rgba(128, 128, 128, 0.30);
     --wco-tab-accent: #2d88ff;
-    --wco-text: #f8fafc;
-    --wco-muted: #94a3b8;
+    --wco-text: #f1f3f6;
+    --wco-muted: #b4bcc8;
     --wco-accent: #d1d5db;
     --wco-menu-bg: #171a22;
   }
 
   /* ── layout variables (declared on the app so the rail-hidden override below is honoured) ───── */
   html:root body .app.canvas-first-header {
-    --wco-rail-w: 72px;           /* avatar + "⋯" */
+    --wco-rail-w: 44px;           /* the account */
     --wco-ctl-w: 140px;           /* Notion · zoom · AI */
     --wco-search-h: 34px;
     --wco-left-w: 92px;           /* after ☰ and Saved files */
@@ -109,8 +101,6 @@
       --wco-search-w: var(--wco-search-h);
       --wco-search-left: calc(var(--wco-right-start) - var(--wco-search-w));
     }
-    html:root body .app.canvas-first-header .desktop-app-titlebar-search { padding: 0 !important; justify-content: center; width: var(--wco-search-h); }
-    html:root body .app.canvas-first-header .desktop-app-titlebar-search :is(.desktop-app-titlebar-search-label, .desktop-app-titlebar-search-kbd) { display: none; }
   }
   /* small windows: the status wording goes, to keep the tabs usable */
   @media (max-width: 960px) {
@@ -245,7 +235,7 @@
 
   /* Only the name, close, the pin and the options chevron show, so the tab is the same size at rest and on hover. */
   /* (the repeated .canvas-tabs-bar out-ranks the legacy !important rule that forces these actions on for the active tab) */
-  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item > :not(.canvas-tab, .canvas-tab-close, .canvas-tab-context-menu, .canvas-tab-inline-rename, .canvas-tab-pin.is-pinned) {
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item > :not(.canvas-tab, .canvas-tab-close, .canvas-tab-context-menu, .canvas-tab-inline-rename, .canvas-tab-pin.is-pinned, .canvas-tab-play) {
     display: none !important; order: 2;
   }
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item > .canvas-tab-pin.is-pinned { order: 2; display: inline-grid !important; }
@@ -279,23 +269,6 @@
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tabs-collapse { display: none !important; }
 
   /* ── centred search / command palette ──────────────────────────────────────────────────── */
-  html:root body .app.canvas-first-header .desktop-app-titlebar-search {
-    position: fixed; z-index: 1300; display: flex; align-items: center; gap: 8px; box-sizing: border-box;
-    top: calc(var(--wco-y) + (var(--wco-h) - var(--wco-search-h)) / 2); left: var(--wco-search-left); width: var(--wco-search-w); height: var(--wco-search-h);
-    margin: 0; padding: 0 8px 0 14px; cursor: pointer; text-align: left; gap: 10px;
-    border: 1px solid var(--wco-field-line); border-radius: 999px; background: var(--wco-field-bg); box-shadow: none;
-    color: var(--wco-muted); font: inherit; font-size: 12px;
-    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
-  }
-  html:root body .app.canvas-first-header .desktop-app-titlebar-search:hover { color: var(--wco-text); border-color: rgba(255, 255, 255, 0.20); background: var(--wco-hover); }
-  html:root:not(:has(.app.theme-dark)) body .app.canvas-first-header .desktop-app-titlebar-search:hover { border-color: rgba(15, 23, 42, 0.28); }
-  html:root body .app.canvas-first-header .desktop-app-titlebar-search:focus-visible { outline: 0; border-color: rgba(128, 128, 128, 0.5); box-shadow: 0 0 0 3px rgba(128, 128, 128, 0.15); }
-  html:root body .app.canvas-first-header .desktop-app-titlebar-search svg { flex: 0 0 auto; }
-  html:root body .app.canvas-first-header .desktop-app-titlebar-search-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  html:root body .app.canvas-first-header .desktop-app-titlebar-search-kbd {
-    flex: 0 0 auto; padding: 2px 6px; border-radius: 5px; background: var(--wco-kbd-bg); color: var(--wco-muted);
-    border: 1px solid rgba(255, 255, 255, 0.05); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; line-height: 14px; white-space: nowrap;
-  }
   /* the old icon-only search in the (expandable) header duplicates this one */
   html:root body .app.canvas-first-header .desktop-app-header .desktop-app-search-button { display: none !important; }
 
@@ -365,8 +338,8 @@
   html:root body .app.canvas-first-header .desktop-app-top-controls svg { width: 16px; height: 16px; }
   html:root body .app.canvas-first-header .desktop-app-top-controls .desktop-app-workspace-button svg { width: 15px; height: 15px; }
 
-  /* ── account + "⋯" (collapsed utility rail) lie flat in the bar, right next to the browser's buttons ── */
-  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) {
+  /* ── the account lies flat in the bar, right next to the browser's buttons ── */
+  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail {
     position: fixed !important; top: var(--wco-y) !important; bottom: auto !important; left: auto !important;
     right: calc(var(--wco-overlay-w) + 6px) !important;
     flex-direction: row !important; align-items: center; justify-content: flex-end; gap: 8px;
@@ -375,90 +348,36 @@
     transform: none !important; translate: none !important; overflow: visible;
     border: 0 !important; background: transparent !important; box-shadow: none !important; backdrop-filter: none !important;
   }
-  html:root body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) :is(.auth-control-root, .auth-control-root :is(.auth-account-trigger, .auth-header-button), .desktop-app-header-reveal-handle) {
+  html:root body .app.canvas-first-header .desktop-app-header-right-rail :is(.auth-control-root, .auth-control-root :is(.auth-account-trigger, .auth-header-button)) {
     height: var(--wco-btn) !important; min-height: 0 !important; width: var(--wco-btn) !important; min-width: 0 !important; margin: 0 !important;
     border-radius: 7px; box-shadow: none !important; background: transparent !important; border-color: transparent !important;
   }
-  html:root body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) .auth-control-root :is(.auth-account-trigger, .auth-header-button) { border-radius: 50%; }
+  html:root body .app.canvas-first-header .desktop-app-header-right-rail .auth-control-root :is(.auth-account-trigger, .auth-header-button) { border-radius: 50%; }
   /* Account server unreachable: like the browser layout, only the icon with an amber dot fits here; the message and Retry are in the opened rail. */
-  html:root body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) .auth-control-root:has(> .auth-inline-error) > :is(.auth-inline-error, .auth-inline-error ~ button) { display: none !important; }
-  html:root body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) .auth-control-root:has(> .auth-inline-error) > .auth-header-sign-in-icon { position: relative !important; }
-  html:root body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) .auth-control-root:has(> .auth-inline-error) > .auth-header-sign-in-icon::after {
+  html:root body .app.canvas-first-header .desktop-app-header-right-rail .auth-control-root:has(> .auth-inline-error) > :is(.auth-inline-error, .auth-inline-error ~ button) { display: none !important; }
+  html:root body .app.canvas-first-header .desktop-app-header-right-rail .auth-control-root:has(> .auth-inline-error) > .auth-header-sign-in-icon { position: relative !important; }
+  html:root body .app.canvas-first-header .desktop-app-header-right-rail .auth-control-root:has(> .auth-inline-error) > .auth-header-sign-in-icon::after {
     content: "" !important; display: block !important; position: absolute; top: 0; right: 0; width: 7px; height: 7px; border-radius: 50%; background: #f59e0b; pointer-events: none;
   }
-  /* avatar: 28px circle (the design's magenta "S"); "⋯" keeps the 32px hit area */
-  html:root body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) :is(.auth-control-root, .auth-control-root :is(.auth-account-trigger, .auth-header-button)) {
+  /* avatar: 28px circle */
+  html:root body .app.canvas-first-header .desktop-app-header-right-rail :is(.auth-control-root, .auth-control-root :is(.auth-account-trigger, .auth-header-button)) {
     width: 28px !important; height: 28px !important; flex: 0 0 28px;
   }
-  html:root body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) .desktop-app-header-reveal-handle { transition: background-color 150ms ease, color 150ms ease; }
-  html:root body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) .desktop-app-header-reveal-handle { color: var(--wco-muted) !important; }
-  html:root body .app.canvas-first-header .desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) .desktop-app-header-reveal-handle:hover { background: var(--wco-hover) !important; color: var(--wco-text) !important; }
 
-  /* Avatar and "⋯" exactly where they are with the rail open (below), so nothing jumps under the pointer. The hidden rail
-     tools still follow them in this row, so it is laid out from the left. */
-  html:root body #desktop-app-header.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle:not(.is-expanded)) { gap: 8px !important; padding: 0 0 0 3px !important; }
-  html:root body #desktop-app-header.desktop-app-header-right-rail .desktop-app-header-reveal-handle:not(.is-expanded) {
-    flex: 0 0 var(--wco-btn) !important; width: var(--wco-btn) !important; max-width: none !important; height: var(--wco-btn) !important; max-height: none !important;
-  }
-
-  /* ── opened rail: a drop-down panel that hangs from the "⋯" ────────────────────────────────────────────────────
-     Nothing in the bar moves. The header element itself becomes the panel (a plain column that hugs its icons, so
-     there is no spacing to fight with) and sits just under the bar, at the right edge like in a browser
-     tab, so it covers no more of the page than it must. Only the avatar and
-     the "⋯" are lifted out of it and pinned to the exact bar slot they occupy when the rail is closed. */
-  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) {
-    position: fixed !important; top: calc(var(--wco-y) + var(--wco-h) + 6px) !important; bottom: auto !important; left: auto !important;
-    right: var(--header-rail-right) !important;
-    display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: flex-start !important;
-    gap: 6px !important; box-sizing: border-box;
-    width: 40px !important; min-width: 0 !important; max-width: 40px !important;
-    height: auto !important; min-height: 0 !important; max-height: none !important;
-    margin: 0 !important; padding: 8px 0 !important; transform: none !important; translate: none !important; overflow: visible !important;
-    border: 1px solid var(--wco-field-line) !important; border-radius: 12px !important;
-    background: var(--wco-menu-bg) !important; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35) !important; backdrop-filter: none !important;
-    pointer-events: auto !important;
-  }
-  /* avatar + "⋯": same size and same place as the closed state (fixed to the bar row, right-aligned) */
-  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) .auth-control-root {
-    position: fixed !important; z-index: 1;
-    top: calc(var(--wco-y) + (var(--wco-h) - 28px) / 2) !important; right: calc(var(--wco-overlay-w) + 6px + var(--wco-btn) + 8px) !important; left: auto !important; bottom: auto !important;
-    width: 28px !important; height: 28px !important; min-width: 0 !important; min-height: 0 !important; margin: 0 !important;
-  }
-  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) .auth-control-root :is(.auth-account-trigger, .auth-header-button) {
-    width: 28px !important; height: 28px !important; min-width: 0 !important; min-height: 0 !important; margin: 0 !important;
-    border-radius: 50%; box-shadow: none !important; background: transparent !important; border-color: transparent !important;
-  }
-  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) .desktop-app-header-reveal-handle {
-    position: fixed !important; z-index: 1; inset: auto !important;
-    top: calc(var(--wco-y) + (var(--wco-h) - var(--wco-btn)) / 2) !important; right: calc(var(--wco-overlay-w) + 6px) !important;
-    width: var(--wco-btn) !important; height: var(--wco-btn) !important; min-width: 0 !important; min-height: 0 !important; max-width: none !important; max-height: none !important;
-    margin: 0 !important; border-radius: 7px; box-shadow: none !important;
-    background: var(--wco-press) !important; color: var(--wco-text) !important;   /* "pressed": this is what the panel hangs from */
-  }
-  /* the spacer that separated avatar/"⋯" from the tools is not needed: the panel starts below them */
-  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) .desktop-app-rail-divider { display: none !important; }
-  /* a short drop-in so the tools read as coming out of the "⋯" (the header itself is not animated: its avatar and
-     "⋯" children are fixed to the bar and must not blink) */
-  @keyframes wco-rail-drop { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
-  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) :is(.desktop-app-library-toggle, .desktop-app-nav-button, .desktop-app-save-status-wrap, .desktop-app-start-collaboration-button, .sketchizi-header-grid, .desktop-app-save-to-cloud-button, .desktop-app-theme-toggle, .properties-toggle, .ai-ask-toggle, .sketchizi-more-tools-header, .desktop-app-header-pin-button) { animation: wco-rail-drop 160ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-  @media (prefers-reduced-motion: reduce) {
-    html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) :is(.desktop-app-library-toggle, .desktop-app-nav-button, .desktop-app-save-status-wrap, .desktop-app-start-collaboration-button, .sketchizi-header-grid, .desktop-app-save-to-cloud-button, .desktop-app-theme-toggle, .properties-toggle, .ai-ask-toggle, .sketchizi-more-tools-header, .desktop-app-header-pin-button) { animation: none; }
-  }
+  html:root body #desktop-app-header.desktop-app-header-right-rail { justify-content: center; padding: 0 !important; }
 
   /* ── signed out: the "Sign in" control ────────────────────────────────────────────────────────────────────────────
      Signed in, the slot holds a 28px avatar. Signed out it holds a bare person glyph whose legacy padding (0 11px) was
      squeezing the icon to nothing inside the forced 28px box, so the slot looked empty. Draw it as an obvious button of
-     the same size and shape as the avatar: outlined circle, muted glyph, brighter on hover. Closed and opened rail alike. */
-  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail .auth-control-root .auth-header-button.auth-header-sign-in-icon.auth-header-sign-in-icon,
-  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) .auth-control-root .auth-header-button.auth-header-sign-in-icon.auth-header-sign-in-icon {
+     the same size and shape as the avatar: outlined circle, muted glyph, brighter on hover. */
+  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail .auth-control-root .auth-header-button.auth-header-sign-in-icon.auth-header-sign-in-icon {
     display: inline-flex !important; align-items: center; justify-content: center; box-sizing: border-box;
     width: 28px !important; height: 28px !important; min-width: 0 !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important;
     border: 1px solid var(--wco-field-line) !important; border-radius: 50% !important; box-shadow: none !important;
     background: var(--wco-chip-bg) !important; color: var(--wco-text) !important; opacity: 1 !important; cursor: pointer;
     transition: background-color 150ms ease, border-color 150ms ease;
   }
-  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail .auth-control-root .auth-header-button.auth-header-sign-in-icon.auth-header-sign-in-icon:hover,
-  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail:has(.desktop-app-header-reveal-handle.is-expanded) .auth-control-root .auth-header-button.auth-header-sign-in-icon.auth-header-sign-in-icon:hover {
+  html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail .auth-control-root .auth-header-button.auth-header-sign-in-icon.auth-header-sign-in-icon:hover {
     background: var(--wco-hover) !important; border-color: var(--wco-accent) !important;
   }
   html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail.desktop-app-header-right-rail .auth-control-root .auth-header-sign-in-icon svg { display: block; width: 16px !important; height: 16px !important; flex: 0 0 16px; }
@@ -467,7 +386,6 @@
      The inactive tabs live in the open-tabs menu (src/components/app/TitleBarWorkspaceNav.jsx), so the strip only
      keeps the active tab and the [+] button, centred in the bar. The command palette is unchanged: Ctrl/Cmd+K,
      Ctrl+Shift+P and ☰ › View › Search Commands still open it. */
-  html:root body .app.canvas-first-header .desktop-app-titlebar-search { display: none !important; }
 
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar {
     left: calc(var(--wco-active-x) - var(--wco-active-half)) !important;
@@ -555,13 +473,13 @@
    reports no env(titlebar-area-*)): the bar is a 48px strip at the
    top of the page with nothing reserved for browser buttons. Not applied when the overlay is on, because that mode
    also answers to `standalone` and would otherwise overwrite the real values the browser reports. */
-@media ((display-mode: standalone) or (display-mode: fullscreen)) and (not (display-mode: window-controls-overlay)) and (min-width: 768px) {
-  :root { --wco-x: 0px; --wco-y: 0px; --wco-w: 100vw; --wco-h: 48px; --wco-overlay-w: 0px; }
+@media (not (display-mode: window-controls-overlay)) and (min-width: 768px) {
+  :root { --wco-x: 0px; --wco-y: 0px; --wco-w: 100vw; --wco-h: 52px; --wco-btn: 36px; --wco-overlay-w: 0px; }
 }
 
 /* The account dropdown lives inside .auth-control-root. Its buttons (Diagnostics, Usage & Quotas, Sign out, GitHub)
    must keep their normal menu-item geometry; the 28px avatar sizing above only targets the trigger buttons. */
-@media (display-mode: window-controls-overlay), (display-mode: standalone) and (min-width: 768px), (display-mode: fullscreen) and (min-width: 768px) {
+@media (display-mode: window-controls-overlay), (min-width: 768px) {
   html:root body .app .auth-control-root .auth-account-menu .auth-build-strip { flex-wrap: wrap; height: auto; }
   html:root body .app .auth-control-root .auth-account-menu button { flex-shrink: 0; white-space: nowrap; }
   /* under the picture that opens it, not beside the side bar at the far edge */
@@ -572,7 +490,7 @@
 /* Markdown documents in the installed app: the workspace already starts below the title bar, so the 60px the editor
    keeps for the browser layout's floating header (--mdt-top) is empty space. Start the page right below the bar;
    a Notion sync bar, when present, sits flush under it. Zen mode keeps the tabs, so it is the same there. */
-@media (display-mode: window-controls-overlay), (display-mode: standalone) and (min-width: 768px), (display-mode: fullscreen) and (min-width: 768px) {
+@media (display-mode: window-controls-overlay), (min-width: 768px) {
   html:root body .app.canvas-first-header .mdt-root { --mdt-top: 10px; }
   html:root body .app.canvas-first-header .mdt-root:has(> .nlive-bar) { --mdt-top: 0px; }
 }

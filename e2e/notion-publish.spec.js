@@ -65,6 +65,7 @@ test("Save to Notion: create a page inside a chosen page and see progress", asyn
   const backend = mockBackend(page);
   await openMarkdownDocument(page, "# Notion launch notes\n\n#### Small heading\n\nShip **it**.\n\n- one\n- two");
 
+  await page.getByRole("button", { name: "Share", exact: true }).click();
   await page.getByRole("button", { name: "Save to Notion" }).click();
   const dialog = page.getByRole("dialog", { name: "Save to Notion" });
   await expect(dialog).toBeVisible();
@@ -98,6 +99,7 @@ test("Save to Notion: create a page inside a chosen page and see progress", asyn
 test("turning off “Create new page” adds the Sketchizi section to the chosen page", async ({ page }) => {
   const backend = mockBackend(page);
   await openMarkdownDocument(page, "# Doc\n\ntext");
+  await page.getByRole("button", { name: "Share", exact: true }).click();
   await page.getByRole("button", { name: "Save to Notion" }).click();
   const dialog = page.getByRole("dialog", { name: "Save to Notion" });
   await dialog.getByRole("button", { name: "Choose a save destination" }).click();
@@ -117,6 +119,7 @@ test("the page title starts as the tab's current name and can be renamed before 
   await rename.fill("Rate Limiter System");
   await rename.press("Enter");
 
+  await page.getByRole("button", { name: "Share", exact: true }).click();
   await page.getByRole("button", { name: "Save to Notion" }).click();
   const dialog = page.getByRole("dialog", { name: "Save to Notion" });
   const title = dialog.getByLabel("Page Title");
@@ -135,6 +138,7 @@ test("oversized pictures require an explicit choice and leave a placeholder refe
   const backend = mockBackend(page, { limit: 10 * 1024 });
   const picture = "A".repeat(40 * 1024); // 30 KB once decoded
   await openMarkdownDocument(page, `# Photos\n\n![huge photo](data:image/png;base64,${picture})\n\nAfter`);
+  await page.getByRole("button", { name: "Share", exact: true }).click();
   await page.getByRole("button", { name: "Save to Notion" }).click();
   const dialog = page.getByRole("dialog", { name: "Save to Notion" });
   await dialog.getByRole("button", { name: "Choose a save destination" }).click();
@@ -156,6 +160,7 @@ test("oversized pictures require an explicit choice and leave a placeholder refe
 test("not connected: the panel offers Connect Notion and the clipboard copy only as a fallback", async ({ page }) => {
   mockBackend(page, { connected: false });
   await openMarkdownDocument(page, "# Doc\n\ntext");
+  await page.getByRole("button", { name: "Share", exact: true }).click();
   await page.getByRole("button", { name: "Save to Notion" }).click();
   const dialog = page.getByRole("dialog", { name: "Save to Notion" });
   await expect(dialog.getByRole("button", { name: "Connect Notion" })).toBeVisible();

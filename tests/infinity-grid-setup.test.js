@@ -20,7 +20,9 @@ test('Ruled Paper is no longer a canvas pattern anywhere', () => {
 });
 
 test('header popover and new-tab picker share one pattern list', () => {
-  assert.match(header, /import \{ CANVAS_PATTERN_OPTIONS, PatternThumb \} from "..\/..\/features\/canvas\/canvasPatterns.jsx"/);
+  const choices = readFileSync(new URL("../src/components/app/CanvasStyleChoices.jsx", import.meta.url), "utf8");
+  assert.match(header, /<CanvasStyleChoices /);
+  assert.match(choices, /import \{ CANVAS_PATTERN_OPTIONS, PatternThumb \} from "..\/..\/features\/canvas\/canvasPatterns.jsx"/);
   assert.match(dialog, /CANVAS_PATTERN_OPTIONS/);
   assert.match(dialog, /value: "blank"/);
   assert.match(dialog, /Snap to grid/);

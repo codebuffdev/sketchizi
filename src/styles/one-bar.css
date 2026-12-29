@@ -1,0 +1,121 @@
+/*
+ * From 768px up (useOneBar.js): everything about the app is in one top bar, and everything about the view is in one bar at
+ * the bottom left. The layout of the top bar is in window-controls-overlay.css, shared with the installed app; this sheet
+ * holds what is new in it (named buttons, save state, Share) and the view bar.
+ */
+.ob-button {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; height: var(--ob-h, 36px); min-width: 0; min-height: 0; margin: 0; padding: 0 11px;
+  border: 0; border-radius: 8px; background: transparent; color: var(--ob-ink); font: 500 14px/1 Inter, "Segoe UI", system-ui, sans-serif; white-space: nowrap; cursor: pointer;
+}
+.ob-button:hover:not(:disabled), .ob-button.is-open { background: var(--ob-hover); }
+.ob-button:disabled { opacity: .4; cursor: default; }
+.ob-icon { width: var(--ob-h, 36px); padding: 0; }
+.ob-pop { position: relative; display: inline-flex; flex: none; }
+.app { --ob-ink: #14181f; --ob-soft: #4d5663; --ob-hover: #e4e8ee; --ob-on: #dde2ea; --ob-panel: #fff; --ob-line: #d9dde3; }
+.app.theme-dark { --ob-ink: #f1f3f6; --ob-soft: #b4bcc8; --ob-hover: #232833; --ob-on: #2a303b; --ob-panel: #1d2128; --ob-line: #343b47; }
+
+/* ---------- panels of both bars ---------- */
+.ob-panel {
+  position: absolute; z-index: 5; box-sizing: border-box; width: 272px; padding: 6px; border: 1px solid var(--ob-line); border-radius: 12px; background: var(--ob-panel); color: var(--ob-ink);
+  box-shadow: 0 14px 36px rgb(0 0 0 / 24%); font: 14px/1.35 Inter, "Segoe UI", system-ui, sans-serif; text-align: left;
+}
+.ob-rows { display: grid; }
+.app .ob-rows button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; margin: 0; padding: 7px 10px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: 500 14px/1.3 Inter, "Segoe UI", system-ui, sans-serif; text-align: left; cursor: pointer; }
+.app .ob-rows button:hover:not(:disabled) { background: var(--ob-hover); }
+.app .ob-rows button:disabled { opacity: .5; }
+.ob-rows button > svg, .ob-rows button > .desktop-app-notion-glyph { flex: none; }
+.ob-rows button > span:not([aria-hidden]) { flex: 1; min-width: 0; }
+.ob-rows small { display: block; color: var(--ob-soft); font-size: 12.5px; font-weight: 400; }
+.ob-rows kbd { flex: none; border: 0; background: none; color: var(--ob-soft); font: 400 12px Inter, "Segoe UI", system-ui, sans-serif; }
+
+/* ---------- bottom left: undo, zoom, map, view ---------- */
+.ob-view-bar {
+  --ob-h: 32px;
+  position: fixed; z-index: 10040; left: 14px; bottom: calc(10px + var(--safe-bottom, 0px)); display: flex; align-items: center; gap: 1px; padding: 3px;
+  border: 1px solid var(--dd-line); border-radius: 12px; background: var(--dd-surface); box-shadow: var(--dd-shadow); user-select: none; -webkit-user-select: none;
+}
+.app.native-menu-open .ob-view-bar { visibility: hidden; }
+.ob-view-bar > i { flex: none; width: 1px; height: 20px; margin: 0 5px; background: var(--dd-line); }
+.ob-view-bar .ob-zoom { min-width: 48px; padding: 0 4px; font-variant-numeric: tabular-nums; }
+.ob-view-bar .ob-panel { bottom: calc(100% + 11px); left: auto; right: 0; }
+.app .ob-view-panel.ob-panel { width: 396px; padding: 12px; }
+.app .ob-view-panel .csp-row { margin: 0; width: 100%; }
+.app .ob-view-panel button.csp-row:last-child { margin-bottom: 0; }
+.ob-view-panel .ob-rows { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--ob-line); }
+.app .ob-view-bar .sk-map-wrap { position: relative; display: inline-flex; }
+.app .ob-view-bar .sk-map-pill.sk-map-pill { width: 32px; height: 32px; min-width: 0; min-height: 0; border: 0; border-radius: 8px; background: transparent; box-shadow: none; backdrop-filter: none; color: var(--dd-ink); transform: none; }
+.app .ob-view-bar .sk-map-pill.sk-map-pill:is(:hover, .is-open, .is-pinned) { background: var(--ob-hover); }
+.app .ob-view-bar .sk-map-popover { left: 0; right: auto; bottom: calc(100% + 11px); }
+
+@media (display-mode: window-controls-overlay), (min-width: 768px) {
+  /* The tools stand in the middle of the left edge, between the two bars. */
+  .app .sketchizi-tool-sidebar:not(.is-row) {
+    top: calc(var(--wco-y) + var(--wco-h) + 8px); bottom: 70px; height: fit-content; margin-block: auto;
+    --dd-max: calc(100dvh - var(--wco-y) - var(--wco-h) - 78px);
+  }
+
+  .app { --page-top: calc(var(--wco-y) + var(--wco-h)); }
+  .app.tabs-side-open .ob-view-bar { left: calc(var(--safe-left) + 14px); }
+  /* A low window: the tools go down to the edge, with the view bar beside them. */
+  @media (max-height: 640px) {
+    .app .sketchizi-tool-sidebar:not(.is-row) { --dd-min: 29px; --dd-max: calc(100dvh - var(--wco-y) - var(--wco-h) - 18px); bottom: 10px; }
+    .ob-view-bar { left: calc(var(--safe-left, 0px) + 72px); }
+  }
+  /* The System Design tab has its parts in the middle of the bottom edge. */
+  @media (max-width: 1599.98px) {
+    .app:has(.sd-bottom) .ob-view-bar { bottom: 84px; }
+    .app:has(.sd-bottom) .sketchizi-tool-sidebar:not(.is-row) { bottom: 140px; --dd-max: calc(100dvh - var(--wco-y) - var(--wco-h) - 148px); }
+  }
+
+  /* ---------- top bar ---------- */
+  html:root body .app.canvas-first-header .desktop-app-menu-trigger-floating { border-color: transparent !important; }
+  html:root body .app.canvas-first-header .desktop-app-workspace-trigger {
+    left: calc(var(--wco-x) + 12px + var(--wco-btn) + 4px); display: inline-flex; gap: 8px; width: auto; padding: 0 11px; border-color: transparent; font: 500 14px/1 Inter, "Segoe UI", system-ui, sans-serif;
+  }
+  html:root body .app.canvas-first-header .desktop-app-workspace-trigger svg { width: 18px; height: 18px; }
+  html:root body .app.canvas-first-header { --wco-left-w: calc(12px + var(--wco-btn) + 4px + 80px + 17px); }
+  html:root body .app.canvas-first-header .desktop-app-workspace-trigger::after { content: ""; position: absolute; left: calc(100% + 8px); top: 6px; bottom: 6px; width: 1px; background: var(--ob-line); }
+
+  html:root body .app.canvas-first-header .desktop-app-top-controls.desktop-app-top-controls { --ob-h: var(--wco-btn); gap: 4px !important; }
+  html:root body .app.canvas-first-header .desktop-app-top-controls .ob-pop { position: relative !important; }
+  .ob-save { color: var(--ob-soft); font-weight: 400; }
+  .ob-save.is-ok svg { color: #2f9e6e; }
+  .theme-dark .ob-save.is-ok svg { color: #5bcb98; }
+  .ob-save.is-todo svg { color: #c98a1b; }
+  .ob-save.is-bad { color: #c0362c; }
+  .theme-dark .ob-save.is-bad { color: #ff9b8f; }
+  html:root body .app.canvas-first-header .desktop-app-top-controls.desktop-app-top-controls .desktop-app-ai-trigger {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: auto; padding: 0 11px; border-color: transparent; background: transparent; font: 500 14px/1 Inter, "Segoe UI", system-ui, sans-serif;
+  }
+  html:root body .app.canvas-first-header .desktop-app-top-controls.desktop-app-top-controls .desktop-app-ai-trigger:is(:hover, .is-open) { background: var(--ob-on); }
+  html:root body .app.canvas-first-header .desktop-app-top-controls .desktop-app-ai-trigger svg { width: 18px; height: 18px; }
+  .app .ob-share.ob-share { margin-left: 4px; padding: 0 13px; background: #e8b64c; color: #1b1405; font-weight: 600; }
+  .app .ob-share.ob-share:is(:hover, .is-open) { background: #f0c665; }
+  .ob-share-panel { top: calc(100% + 10px); right: 0; }
+  .ob-collab-note:empty { display: none; }
+
+  /* narrower: the words that the icon already says go first */
+  @media (max-width: 1180px) { .ob-save > span { display: none; } .app .ob-save { width: var(--ob-h); padding: 0; } }
+  @media (max-width: 1000px) {
+    html:root body .app.canvas-first-header :is(.desktop-app-workspace-trigger, .desktop-app-ai-trigger) .ob-label, .ob-share > span { display: none; }
+    html:root body .app.canvas-first-header .desktop-app-workspace-trigger { width: var(--wco-btn); padding: 0; justify-content: center; }
+    html:root body .app.canvas-first-header { --wco-left-w: calc(12px + var(--wco-btn) * 2 + 4px + 17px); }
+    html:root body .app.canvas-first-header .desktop-app-top-controls.desktop-app-top-controls .desktop-app-ai-trigger, .app .ob-share.ob-share { width: var(--wco-btn); padding: 0; }
+  }
+
+  /* tabs in the bar: no box around them, the open one is filled */
+  html:root body .app.tabs-bar.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list { gap: 2px !important; border: 0 !important; background: transparent !important; }
+  html:root body .app.tabs-bar.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.canvas-tab-item.canvas-tab-item:not(.is-drop-target) { border-radius: 8px !important; box-shadow: none !important; }
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.canvas-tab-item.canvas-tab-item.is-active { border-color: transparent !important; background: var(--ob-on) !important; box-shadow: none !important; }
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tab-item > .canvas-tab { font-size: 14px; }
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tabs-bar .canvas-tabs-add { border-color: transparent !important; background: transparent !important; color: var(--ob-ink); }
+}
+
+/* ---------- ☰ menu: what the side rail held ---------- */
+html body .ska-more { display: grid; gap: 2px; margin: 8px 0 0; padding: 10px 2px 0; border-top: 1px solid var(--sk-hairline, rgb(128 128 128 / 20%)); }
+html body .ska-more .ska-title { padding: 0 2px 4px; }
+html body .ska-more button { box-sizing: border-box; margin: 0; border: 0 !important; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+html body .ska-studios { display: flex; flex-wrap: wrap; gap: 5px; padding-bottom: 6px; }
+html body .ska-studios button { min-height: 28px; padding: 0 9px !important; border-radius: 7px !important; background: rgb(128 138 160 / 16%); font-size: 12px; font-weight: 500; }
+html body .ska-more button:hover { background: rgb(128 138 160 / 28%); }
+html body .ska-more-row { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 0 4px !important; border-radius: 7px !important; font-size: 12px; font-weight: 500; text-align: left; }

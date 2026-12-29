@@ -156,7 +156,7 @@ test("a note's colour, checkboxes, Pin and Expand work on the canvas, and words 
   let [note] = await notesOf(page);
   expect([note.note.text, note.note.color]).toEqual(["☐ one", "#d9e9fa"]);
 
-  await page.mouse.click(note.x + 41, note.y + 137); // the checkbox
+  await page.mouse.click(note.x + 41, note.y + 137 + await page.locator("canvas.interactive").evaluate((canvas) => canvas.getBoundingClientRect().top)); // the checkbox
   expect((await notesOf(page))[0].note.text).toBe("☑ one");
   await page.getByRole("button", { name: "Pin note", exact: true }).click();
   expect((await notesOf(page))[0].locked).toBe(true);
@@ -227,7 +227,8 @@ test("the folded dock list is inert, and React no longer warns about the attribu
 test("zoom, pan, move and resize stay consistent at 1x and 2x", async ({ page }) => {
   await openCanvas(page);
   await drawRectangle(page);
-  const toClient = (s, x, y) => ({ x: (x + s.sx) * s.zoom, y: (y + s.sy) * s.zoom });
+  const top = await page.locator("canvas.interactive").evaluate((canvas) => canvas.getBoundingClientRect().top);
+  const toClient = (s, x, y) => ({ x: (x + s.sx) * s.zoom, y: top + (y + s.sy) * s.zoom });
   for (const steps of [0, 4]) {
     for (let i = 0; i < steps; i++) await page.keyboard.press("Control+Equal");
     let s = await state(page);
@@ -250,7 +251,7 @@ test("zoom, pan, move and resize stay consistent at 1x and 2x", async ({ page })
   // Ctrl+wheel keeps the point under the cursor fixed.
   await page.waitForTimeout(600);
   const before = await state(page);
-  const at = (s) => ({ x: 700 / s.zoom - s.sx, y: 400 / s.zoom - s.sy });
+  const at = (s) => ({ x: 700 / s.zoom - s.sx, y: (400 - top) / s.zoom - s.sy });
   await page.mouse.move(700, 400);
   await page.keyboard.down("Control"); await page.mouse.wheel(0, -200); await page.keyboard.up("Control");
   await page.waitForTimeout(200);

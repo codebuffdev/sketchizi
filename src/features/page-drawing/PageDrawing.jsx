@@ -12,7 +12,7 @@ const popoverOpen = () => [...document.querySelectorAll(OPEN_POPOVER)].some((pop
 const NOTHING_SELECTED = { selectedElementIds: {}, selectedGroupIds: {}, selectedLinearElement: null, editingGroupId: null };
 
 const GAP = 12;
-/** Keeps the bar in the row of the tabs: in the middle, aside when the tabs reach that far, one row down when it does not fit. */
+/** Keeps the bar at the top, in the middle. On a phone that is the row of the tabs: aside when they reach that far, one row down when it does not fit. */
 function useTopRow(barRef, pageName) {
   useLayoutEffect(() => {
     const bar = barRef.current, root = bar.offsetParent || document.body;
@@ -22,9 +22,10 @@ function useTopRow(barRef, pageName) {
       const frame = root.getBoundingClientRect(), half = bar.offsetWidth / 2;
       const from = (tabs?.getBoundingClientRect().right ?? frame.left) + GAP + half;
       const to = Math.min(frame.right, ...rightSide.map((item) => item.getBoundingClientRect()).filter((box) => box.width).map((box) => box.left)) - GAP - half;
-      const middle = frame.left + frame.width / 2, fits = from <= to;
+      const above = tabs && tabs.getBoundingClientRect().bottom <= frame.top; // the tabs are in the bar over the page
+      const middle = frame.left + frame.width / 2, fits = above || from <= to;
       bar.classList.toggle("is-below", !fits);
-      bar.style.left = `${(fits ? Math.min(Math.max(middle, from), to) : middle) - frame.left}px`;
+      bar.style.left = `${(fits && !above ? Math.min(Math.max(middle, from), to) : middle) - frame.left}px`;
     };
     place();
     const watch = new ResizeObserver(place);

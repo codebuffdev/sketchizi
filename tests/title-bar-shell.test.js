@@ -43,19 +43,19 @@ test("the CSS bar background matches the theme-color constants (no seam beside t
   assert.ok(css.includes(`--wco-bar-bg: ${TITLE_BAR_COLORS.light};`), "light --wco-bar-bg must equal TITLE_BAR_COLORS.light");
 });
 
-test("the new bar pieces only exist inside Window Controls Overlay mode", () => {
+test("the pieces of the bar are hidden on phones", () => {
   const css = read("src/styles/window-controls-overlay.css");
   const mediaStart = css.indexOf("@media (display-mode: window-controls-overlay)");
   assert.ok(mediaStart > 0, "the overlay rules live in their own media block");
   const outside = css.slice(0, mediaStart);
-  for (const cls of [".desktop-app-titlebar-search", ".canvas-tabs-nav", ".desktop-app-workspace-status"]) {
-    assert.ok(outside.includes(cls), `${cls} is hidden by default so browser mode is unchanged`);
+  for (const cls of [".canvas-tabs-nav", ".desktop-app-workspace-status"]) {
+    assert.ok(outside.includes(cls), `${cls} is hidden by default`);
   }
 });
 
 test("the shell wires the new controls to the existing handlers", () => {
   const header = read("src/components/app/DesktopAppHeader.jsx");
-  assert.match(header, /desktop-app-titlebar-search[\s\S]*?openCommandPalette\?\.\(\)/, "search pill opens the existing command palette");
+  assert.match(header, /ob-icon[\s\S]*?openCommandPalette\?\.\(\)[\s\S]*?name="search"/, "the search button opens the existing command palette");
   assert.match(header, /view\.zoom-in/, "zoom in and out stay in the View menu");
   assert.match(header, /view\.zoom-out/);
   const tabsSrc = read("src/components/app/CanvasTabs.jsx");
@@ -79,20 +79,12 @@ test("the title bar's open-tabs switcher is wired in and only exists in Window C
   assert.match(nav, /<TabsGlyph \/><span className="tbn-open-word">Tabs<\/span><span className="tbn-open-count">\{tabs\.length\}<\/span><Caret \/>/, "icon, word, count, arrow");
 });
 
-test("opening the utility rail (the \"⋯\") never reflows the title bar: it drops a panel below instead", () => {
-  const css = read("src/styles/window-controls-overlay.css");
-  // The account slot is only released when the rail is not docked at all, never because it was opened.
-  assert.doesNotMatch(css, /:has\(\.desktop-app-header-reveal-handle\.is-expanded\)\) \{ --wco-rail-w: 0px; \}/);
-  assert.match(css, /:has\(\.desktop-app-header-right-rail\.is-hidden:not\(\.is-rail-collapsed\)\) \{ --wco-rail-w: 0px; \}/);
-  // Opened, the header becomes the panel just below the bar ...
-  const opened = css.match(/\.desktop-app-header-right-rail:has\(\.desktop-app-header-reveal-handle\.is-expanded\) \{[^}]*\}/);
-  assert.ok(opened, "an opened-rail rule exists");
-  assert.match(opened[0], /top: calc\(var\(--wco-y\) \+ var\(--wco-h\) \+ 6px\) !important/);
-  // ... while the "⋯" stays pinned to the bar row.
-  const dots = css.match(/is-expanded\) \.desktop-app-header-reveal-handle \{[^}]*\}/);
-  assert.ok(dots, "the open toggle keeps its own rule");
-  assert.match(dots[0], /position: fixed !important/);
-  assert.match(dots[0], /top: calc\(var\(--wco-y\) \+ \(var\(--wco-h\)/);
+test("one bar: the side rail is only for phones, and what it held is in the bar, the menu and Share", () => {
+  const header = read("src/components/app/DesktopAppHeader.jsx");
+  const rail = header.slice(header.indexOf("{!oneBar && <>"), header.indexOf("</header>"));
+  for (const piece of ["desktop-app-rail-toggle", "libraryToggle", "DeveloperModeRailButton", "moreToolsToggle"]) assert.ok(rail.includes(piece), piece);
+  for (const piece of ["<ShareMenu", "ob-save", 'command.id === id', "To-do list", "Developer mode", "Keyboard shortcuts", "Guides"]) assert.ok(`${header}${read("src/components/app/ViewBar.jsx")}`.includes(piece), piece);
+  for (const piece of ["Collab", "Save to Notion", "Export picture"]) assert.ok(read("src/components/app/ShareMenu.jsx").includes(piece), piece);
 });
 
 test("Esc closes the open utility rail from inside it", () => {
@@ -101,11 +93,11 @@ test("Esc closes the open utility rail from inside it", () => {
   assert.match(jsx, /desktop-app-rail-toggle"\)\?\.focus/);
 });
 
-test("the installed app's default (overlay off, plain standalone window) gets the same title bar", () => {
+test("a browser tab, a plain app window and full screen get the same bar from 768px up", () => {
   const css = read("src/styles/window-controls-overlay.css");
-  assert.match(css, /@media \(display-mode: window-controls-overlay\), \(display-mode: standalone\) and \(min-width: 768px\), \(display-mode: fullscreen\) and \(min-width: 768px\) \{/);
+  assert.match(css, /@media \(display-mode: window-controls-overlay\), \(min-width: 768px\) \{/);
   // fallbacks must not clobber the real env() values when the overlay is on
-  assert.match(css, /@media \(\(display-mode: standalone\) or \(display-mode: fullscreen\)\) and \(not \(display-mode: window-controls-overlay\)\) and \(min-width: 768px\) \{\s*:root \{[^}]*--wco-h: 48px/);
+  assert.match(css, /@media \(not \(display-mode: window-controls-overlay\)\) and \(min-width: 768px\) \{\s*:root \{[^}]*--wco-h: 52px/);
 });
 
 test("the signed-out \"Sign in\" control is drawn as a visible 28px button, not squeezed to nothing", () => {

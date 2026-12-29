@@ -27,17 +27,14 @@ test("loads without crashing and shows the canvas and header", async ({ page }) 
   expect(pageErrors, pageErrors.join("\n")).toEqual([]);
 });
 
-test("Tool menu is the single quiet launcher for studios and cloud icons", async ({ page }) => {
+test("the studios are in the menu and the icon library is in the tools", async ({ page }) => {
   await openCanvas(page);
-  await page.getByRole("button", { name: "Expand utility rail" }).click();
-  await page.getByRole("button", { name: "Tool", exact: true }).click();
-  const menu = page.locator(".sketchizi-more-tools-menu");
-  await expect(menu).toBeVisible();
-  await expect(menu.locator("[data-more-tools-studio=cloud-icons]")).toBeVisible();
-  await expect(menu.locator("[data-more-tools-studio=kubernetes]")).toBeVisible();
-  await expect(menu.locator("[data-more-tools-studio=docker]")).toBeVisible();
+  await page.getByRole("button", { name: "Open application menu" }).click();
+  for (const studio of ["sql", "docker-compose", "kubernetes", "terraform", "actions"]) await expect(page.locator(`[data-studio="${studio}"]`)).toBeVisible();
+  for (const name of ["To-do list", "Developer Mode", "Keyboard shortcuts", "Guides"]) await expect(page.locator(".ska-more").getByRole("button", { name })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(menu).toHaveCount(0);
+  await page.getByRole("button", { name: "Open icon library" }).click();
+  await expect(page.getByRole("button", { name: "Close icon library" }).first()).toBeVisible();
 });
 
 test("Ctrl+K finds Kubernetes Studio, Docker Compose Studio and the icon library", async ({ page }) => {

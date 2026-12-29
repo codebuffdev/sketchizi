@@ -34,7 +34,7 @@ test("the menu switches between the three styles, and a reload keeps the choice"
   await expect(bar(page)).toHaveCount(3); // the joined bar is the default
   await pick(page, "Button");
   await expect(bar(page)).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Show all 3 tabs" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Active tabs: 3 open" })).toBeVisible();
   await pick(page, "Side list");
   await expect(rows(page)).toHaveCount(3);
   await page.waitForTimeout(800);
@@ -45,11 +45,11 @@ test("the menu switches between the three styles, and a reload keeps the choice"
   await expect(bar(page)).toHaveCount(3);
 });
 
-test("joined bar: tabs touch, keep their size, and show no dots", async ({ page }) => {
+test("bar: tabs stand side by side, keep their size, and show no dots", async ({ page }) => {
   await open(page, { style: "bar" });
   const boxes = () => bar(page).evaluateAll((items) => items.map((item) => { const r = item.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }));
   const before = await boxes();
-  for (let i = 1; i < before.length; i += 1) expect(Math.abs(before[i][0] - before[i - 1][1])).toBeLessThanOrEqual(1);
+  for (let i = 1; i < before.length; i += 1) expect(Math.abs(before[i][0] - before[i - 1][1])).toBeLessThanOrEqual(2);
   await expect(page.locator(".canvas-tab-status-dot").filter({ visible: true })).toHaveCount(0);
   await bar(page).nth(1).hover();
   expect(await boxes()).toEqual(before);
@@ -65,11 +65,11 @@ test("button: the open tab opens the list, which switches and closes", async ({ 
   await list.getByRole("menuitem", { name: "Notebook 1" }).click();
   await expect(active(page)).toHaveText("Notebook 1");
   await expect(list).toHaveCount(0);
-  await page.getByRole("button", { name: "Show all 3 tabs" }).click();
-  await list.getByRole("button", { name: "Close Canvas 1" }).click();
+  await page.getByRole("button", { name: "Active tabs: 3 open" }).click();
+  await page.locator(".tbn-open-menu").getByRole("button", { name: "Close Canvas 1" }).click();
   const choice = page.locator(".canvas-tab-close-choice[title^='Reopen it from Recently closed']");
   if (await choice.isVisible({ timeout: 1500 }).catch(() => false)) await choice.click();
-  await expect(page.getByRole("button", { name: "Show all 2 tabs" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Active tabs: 2 open" })).toBeVisible();
 });
 
 test("side list: switch, reorder, hide, and drawing lands under the pointer", async ({ page }) => {
@@ -99,7 +99,7 @@ test("side list: switch, reorder, hide, and drawing lands under the pointer", as
   await expect(active(page)).toHaveText("Notebook 1");
   await side(page).getByRole("button", { name: "Hide the tab list" }).click();
   await expect(side(page)).toHaveCount(0);
-  await page.getByRole("button", { name: /^Show the tab list/ }).click();
+  await page.getByRole("button", { name: /^Active tabs/ }).click();
   await expect(side(page)).toBeVisible();
   await page.keyboard.press("Alt+z");
   await expect(side(page)).toBeHidden();

@@ -9,7 +9,8 @@ const open = async (page, tasks, theme = "dark", view = "week") => {
   }, [KEY, JSON.stringify({ version: 1, tasks, edges: [], prefs: { view }, meta: { legacyImported: true } }), theme]);
   await page.goto("/?editor=1");
   await expect(page.locator(".excalidraw canvas.interactive")).toBeVisible();
-  await page.getByRole("button", { name: "Todo List" }).click();
+  await page.getByRole("button", { name: "Open application menu" }).click();
+  await page.getByRole("button", { name: "To-do list" }).click();
   await expect(page.locator(".tm-root main")).toBeVisible();
 };
 const day = (page, name) => page.locator(".tm-day").filter({ has: page.locator("header strong", { hasText: name }) });

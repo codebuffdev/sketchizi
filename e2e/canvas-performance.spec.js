@@ -114,8 +114,9 @@ test("Smart Connect keeps an arrow glued while its shape is dragged, also after 
   await page.waitForTimeout(300);
   let s = await state(page);
   const target = s.elements.find((e) => e.id === "r2");
+  const top = await page.locator("canvas.interactive").evaluate((canvas) => canvas.getBoundingClientRect().top);
   const cx = (target.x + 60 + s.sx) * s.zoom;
-  const cy = (target.y + 2 + s.sy) * s.zoom;
+  const cy = top + (target.y + 2 + s.sy) * s.zoom;
   await page.evaluate(() => window.__skApp.setActiveTool({ type: "selection" }));
   await page.mouse.move(cx, cy);
   await page.mouse.down();

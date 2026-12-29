@@ -67,6 +67,8 @@ export default function SketchiziCanvas({
   todoItems = [],
   onTodoItemsChange,
   onOpenTodoTab,
+  onOpenIcons = null,
+  iconsOpen = false,
   viewModeEnabled = false,
   apiRef,
   selectedElements = [], onClearSelection, canEdit = true,
@@ -821,6 +823,7 @@ export default function SketchiziCanvas({
         const tools = root.querySelector(".sketchizi-tool-sidebar");
         const toolsRect = tools?.getBoundingClientRect();
         const { left, top, maxWidth } = placeContextualDock({
+          leftTaken: document.querySelector(".ob-view-bar")?.getBoundingClientRect().right || 0,
           toolRowTop: tools?.classList.contains("is-row") ? toolsRect.top : null,
           toolsRight: toolsRect?.width ? toolsRect.right : canvasRect.left,
           canvasLeft: canvasRect.left, canvasTop: canvasRect.top, canvasWidth: canvasRect.width, bottom: anchorBottom,
@@ -1197,6 +1200,8 @@ export default function SketchiziCanvas({
         onToolStyleChange={onToolStyleChange}
         onOpenTodoTab={onOpenTodoTab}
         onActiveToolChange={setDockToolId}
+        onOpenIcons={onOpenIcons}
+        iconsOpen={iconsOpen}
       />}
       <Excalidraw
         // Preserve the drawing background when restoring a scene.

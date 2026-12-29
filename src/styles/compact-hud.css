@@ -443,7 +443,7 @@ html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-co
  * ------------------------------------------------------------------ */
 .desktop-app-workspace-trigger { display: none; }
 
-@media (display-mode: browser), (max-width: 767.98px) and (not (display-mode: window-controls-overlay)) {
+@media (max-width: 767.98px) and (not (display-mode: window-controls-overlay)) {
   .app.canvas-first-header.sk-compact-hud .desktop-app-workspace-trigger {
     position: fixed;
     z-index: 10060;
@@ -579,7 +579,7 @@ html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-co
  * 9. Browser tab: the top bar's end buttons (menu, Saved Files, Notion, zoom, account) are one family:
  *    same flat surface, hairline border and icon colour. The tab strip between them is canvas-tabs-graphite.css.
  * ------------------------------------------------------------------ */
-@media (display-mode: browser), (max-width: 767.98px) and (not (display-mode: window-controls-overlay)) {
+@media (max-width: 767.98px) and (not (display-mode: window-controls-overlay)) {
   .app.canvas-first-header.sk-compact-hud {
     --tb-surface: #fff;
     --tb-surface-hover: #f2f3f7;

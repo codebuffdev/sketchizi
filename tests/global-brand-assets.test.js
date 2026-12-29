@@ -8,7 +8,7 @@ test("document metadata uses the unified Sketchizi brand", () => {
   const html = read("../index.html");
   assert.match(html, /<title>Sketchizi — Free Online Whiteboard, Drawing &amp; Diagram Tool<\/title>/);
   assert.match(html, /href="\/sketchizi-icon\.svg"/);
-  assert.match(html, /content="#0b0f17"/);
+  assert.match(html, /content="#171a20"/);
   assert.match(html, /sketchizi-icon\.svg/);
 });
 

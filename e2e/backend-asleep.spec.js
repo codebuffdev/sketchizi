@@ -30,20 +30,19 @@ test("sign-in shows that the server is waking up, and then signs in by itself", 
   await expect(signIn).toHaveCount(0);
 });
 
-for (const [state, status] of [["asleep", 502], ["unreachable", 500]]) {
-  test(`opening the side bar moves neither the account icon nor its own button while the server is ${state}`, async ({ page }) => {
-    await page.route("**/api/**", (route) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify({ error: "x" }) }));
+for (const [state, status, title] of [["asleep", 502, /asleep and is starting/], ["unreachable", 500, /cannot be reached. Press to try again/]]) {
+  test(`the account button says that the server is ${state}, in its own place in the bar`, async ({ page }) => {
+    let asked = 0;
+    await page.route("**/api/**", (route) => { asked += /auth/.test(route.request().url()) ? 1 : 0; return route.fulfill({ status, contentType: "application/json", body: JSON.stringify({ error: "x" }) }); });
     await page.goto("/?editor=1");
-    const rail = page.locator(".desktop-app-header-right-rail");
-    const icon = rail.locator(".auth-header-sign-in-icon");
-    const toggle = rail.locator(".desktop-app-header-reveal-handle");
-    const retry = rail.getByRole("button", { name: "Retry checking your sign-in session", includeHidden: true });
-    if (state === "asleep") await expect(icon).toHaveAttribute("title", /asleep and is starting/, { timeout: 20_000 });
-    else await expect(retry).toBeAttached({ timeout: 20_000 });
-    const before = [await icon.boundingBox(), await toggle.boundingBox()];
-    await toggle.click();
-    await expect(toggle).toHaveClass(/is-expanded/);
-    if (state === "unreachable") await expect(retry).toBeVisible();
-    await expect.poll(async () => [await icon.boundingBox(), await toggle.boundingBox()]).toEqual(before);
+    const icon = page.locator(".desktop-app-header-right-rail .auth-header-sign-in-icon");
+    await expect(icon).toHaveAttribute("title", title, { timeout: 20_000 });
+    const box = await icon.boundingBox(), share = await page.getByRole("button", { name: "Share", exact: true }).boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(share.x + share.width);
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize().width);
+    if (state === "asleep") return;
+    const before = asked;
+    await icon.click();
+    await expect.poll(() => asked).toBeGreaterThan(before);
   });
 }
