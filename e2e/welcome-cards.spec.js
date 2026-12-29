@@ -143,8 +143,14 @@ test("welcome page: tabs closed before can be opened again or deleted", async ({
   await expect(welcome(page)).toBeVisible();
   const recent = page.locator(".startup-canvas-recents li");
   await expect(recent).toHaveCount(3);
+  const example = page.locator(".startup-canvas-preview"), place = await example.boundingBox();
   await page.getByRole("button", { name: "Show all 4" }).click();
   await expect(recent).toHaveCount(4);
+  expect(await example.boundingBox()).toEqual(place); // the list opens over it instead of pushing it down
+  await page.keyboard.press("Escape");
+  await expect(recent).toHaveCount(3);
+  await expect(welcome(page)).toBeVisible();
+  await page.getByRole("button", { name: "Show all 4" }).click();
   await recent.first().hover();
   await recent.first().getByRole("button", { name: /^Delete draft/ }).click();
   await expect(recent).toHaveCount(3);

@@ -30,6 +30,7 @@ export default function WelcomePage({ version, shortcut, searchRef, dropRef, dev
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState("system-design");
   const [allRecent, setAllRecent] = useState(false);
+  const recentRef = useRef(null);
   const [dragging, setDragging] = useState(false);
   const [message, setMessage] = useState("");
   const fileRef = useRef(null);
@@ -81,7 +82,16 @@ export default function WelcomePage({ version, shortcut, searchRef, dropRef, dev
   // The example waits a moment, so that crossing other names on the way to its button does not change it.
   const look = (mode) => { window.clearTimeout(hoverRef.current); hoverRef.current = window.setTimeout(() => setShown(mode), 90); };
   const pointing = (choice) => ({ "data-canvas": choice.mode, onMouseEnter: () => look(choice.mode), onMouseLeave: () => window.clearTimeout(hoverRef.current), onFocus: () => setShown(choice.mode), onClick: () => onChoose(choice.mode) });
-  const recent = allRecent ? closedTabs : closedTabs.slice(0, RECENT);
+  const listOpen = allRecent && closedTabs.length > RECENT, recent = listOpen ? closedTabs : closedTabs.slice(0, RECENT);
+  // The whole list lies over the example; Escape or a click elsewhere puts it away.
+  useEffect(() => {
+    if (!listOpen) return undefined;
+    const onDown = (event) => { if (!recentRef.current?.contains(event.target)) setAllRecent(false); };
+    const onKey = (event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setAllRecent(false); } };
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("keydown", onKey, true);
+    return () => { window.removeEventListener("pointerdown", onDown, true); window.removeEventListener("keydown", onKey, true); };
+  }, [listOpen]);
 
   return (
     <section className={`startup-canvas-chooser${dragging ? " is-dropping" : ""}`} role="dialog" aria-modal="true" aria-labelledby="startup-canvas-title">
@@ -146,10 +156,10 @@ export default function WelcomePage({ version, shortcut, searchRef, dropRef, dev
 
         <div className="startup-canvas-side">
           {closedTabs.length > 0 && (
-            <section aria-labelledby="startup-canvas-recent-title">
+            <section ref={recentRef} className={`startup-canvas-recent-place${listOpen ? " is-open" : ""}`} aria-labelledby="startup-canvas-recent-title">
               <div className="startup-canvas-recent-head">
                 <h3 id="startup-canvas-recent-title">Continue where you left off</h3>
-                {closedTabs.length > RECENT && <button type="button" aria-expanded={allRecent} onClick={() => setAllRecent((open) => !open)}>{allRecent ? "Show fewer" : `Show all ${closedTabs.length}`}</button>}
+                {closedTabs.length > RECENT && <button type="button" aria-expanded={listOpen} onClick={() => setAllRecent((open) => !open)}>{listOpen ? "Show fewer" : `Show all ${closedTabs.length}`}</button>}
               </div>
               <ul className="startup-canvas-recents" aria-label="Local drafts · recently closed">
                 {recent.map((record) => {
