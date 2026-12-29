@@ -73,7 +73,7 @@ export default function BottomBar({
           {diagnostic && <TrafficAdvice diagnostic={diagnostic} canEdit={canEdit} onFix={onFix} />}
         </div>
       )}
-      <div className="sd-surface sd-parts" role="toolbar" aria-label="System design tools">
+      <div className="sd-surface sd-parts" role="toolbar" aria-label="System design workspace">
         {!partsOnly && canEdit && <>
           <div className="sd-bar-slot" ref={startersRef}>
             <button type="button" className={menu === "starters" ? "is-open" : ""} aria-haspopup="menu" aria-expanded={menu === "starters"}

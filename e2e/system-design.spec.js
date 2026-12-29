@@ -149,7 +149,7 @@ test("one bar at the bottom, nothing at the top, and the slider stays put while 
   await page.setViewportSize({ width: 1024, height: 700 });
   const studio = await openSystemDesign(page);
   await studio.getByRole("button", { name: /^Order pipeline/ }).click();
-  const bar = studio.getByRole("toolbar", { name: "System design tools" });
+  const bar = studio.getByRole("toolbar", { name: "System design workspace" });
   expect((await bar.boundingBox()).y).toBeGreaterThan(page.viewportSize().height - 80);
   await expect(studio.locator(".sd-test")).toHaveCount(0);
   await bar.getByRole("button", { name: "Test traffic" }).click();
