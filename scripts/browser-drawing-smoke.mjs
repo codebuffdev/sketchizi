@@ -25,7 +25,7 @@ async function ensureHeaderVisible() {
   if (!headerOpened) return;
   const pin = page.locator(".desktop-app-header-pin-button");
   if (!(await pin.count())) return;
-  if (await pin.getAttribute("aria-pressed") !== "true") await pin.click({ force: true });
+  if (await pin.getAttribute("aria-pressed") !== "true") await pin.click(); // no force: it has to wait until the rail stands still
   await page.waitForFunction(() =>
     document.querySelector(".desktop-app-header-pin-button")?.getAttribute("aria-pressed") === "true",
     { timeout: 5000 },
