@@ -127,6 +127,9 @@ test("an icon is colored from the same bar as shapes, with one click, and its na
   const bar = page.getByRole("toolbar", { name: "Icon options" });
   // Selected, it shows only its color: the full bar waits for a click on that.
   await expect(bar.getByRole("button")).toHaveCount(1);
+  const dot = await bar.boundingBox();
+  expect(dot.width).toBeLessThanOrEqual(36);
+  expect(dot.height).toBe(dot.width);
   await bar.getByRole("button", { name: "Icon color" }).click();
   await expect(bar.getByRole("button", { name: "Black icon" })).toHaveAttribute("aria-pressed", "true");
   await bar.getByRole("button", { name: "Red icon" }).click();

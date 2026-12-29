@@ -145,19 +145,26 @@
 /* ------------------------------------------------------------------ options bar */
 .sketchizi-tool-options-dock {
   position: fixed; box-sizing: border-box; width: max-content;
-  border: 1px solid var(--dd-line); border-radius: 16px; background: var(--dd-surface); box-shadow: var(--dd-shadow); transition: opacity .15s ease;
+  --do-h: 30px; --do-w: 27px; --do-dot: 18px;
+  border: 1px solid var(--dd-line); border-radius: 13px; background: var(--dd-surface); box-shadow: var(--dd-shadow); transition: opacity .15s ease;
 }
+@media (pointer: coarse) { .sketchizi-tool-options-dock { --do-h: 36px; --do-w: 31px; --do-dot: 22px; } } /* a finger needs more room */
 .sketchizi-tool-options-dock.is-collapsed { opacity: 0; pointer-events: none; }
 .sketchizi-tool-options-dock.is-icon-dot.is-collapsed { transition: none; } /* its content is gone at once: fading would show the bar of the tool */
-.sk-opt-bar { display: flex; align-items: center; gap: 2px; padding: 5px 8px; overflow: auto hidden; scrollbar-width: none; border-radius: inherit; }
+/* Icons: a small round button in their color. */
+.sketchizi-tool-options-dock.is-icon-dot:not(.is-compact) { border-radius: 99px; }
+.is-icon-dot:not(.is-compact) > .sk-opt-bar { padding: 2px; }
+.app .sketchizi-tool-options-dock.is-icon-dot:not(.is-compact) .sk-opt-bar > button { height: var(--do-h); border-radius: 99px; }
+.app .sketchizi-tool-options-dock.is-icon-dot:not(.is-compact) .sk-opt-bar > button:first-child { width: var(--do-h); min-width: 0; padding: 0; }
+.sk-opt-bar { display: flex; align-items: center; gap: 2px; padding: 3px 6px; overflow: auto hidden; scrollbar-width: none; border-radius: inherit; }
 .sk-opt-bar::-webkit-scrollbar { display: none; }
 .sk-opt-bar > * { flex: 0 0 auto; }
-.sk-opt-sep { width: 1px; height: 24px; margin: 0 5px; background: var(--dd-line); }
+.sk-opt-sep { width: 1px; height: 20px; margin: 0 4px; background: var(--dd-line); }
 
 .sk-opt-choices { display: flex; flex-wrap: wrap; gap: 2px; }
 .sk-opt-bar .sk-opt-choices { flex-wrap: nowrap; }
 .app .sketchizi-tool-options-dock .sk-opt-choice {
-  display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 36px; padding: 0 12px; border-radius: 9px; white-space: nowrap; transition: background-color .12s;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: var(--do-h); padding: 0 10px; border-radius: 8px; white-space: nowrap; transition: background-color .12s;
 }
 .app .sketchizi-tool-options-dock .sk-opt-choice.has-glyph { min-width: 34px; padding: 0 5px; }
 .app .sketchizi-tool-options-dock :is(.sk-opt-choice, .sk-opt-open):hover:not(:disabled, .is-active, .is-open) { background: var(--dd-hover); }
@@ -165,17 +172,17 @@
 .app .sketchizi-tool-options-dock .sk-opt-open.is-open { background: var(--dd-tint); }
 
 .sk-opt-swatches { display: flex; align-items: center; }
-.app .sketchizi-tool-options-dock .sk-opt-swatch { position: relative; display: grid; place-items: center; flex: 0 0 31px; width: 31px; height: 36px; border-radius: 9px; cursor: pointer; }
+.app .sketchizi-tool-options-dock .sk-opt-swatch { position: relative; display: grid; place-items: center; flex: 0 0 var(--do-w); width: var(--do-w); height: var(--do-h); border-radius: 8px; cursor: pointer; }
 .app .sketchizi-tool-options-dock .sk-opt-swatch:hover { background: var(--dd-hover); }
 .app .sketchizi-tool-options-dock .sk-opt-swatch.is-active { box-shadow: inset 0 0 0 2px var(--dd-accent); }
-.sk-opt-dot { display: block; width: 22px; height: 22px; border-radius: 50%; background: var(--sw); box-shadow: inset 0 0 0 1px rgb(128 136 148 / 45%); }
+.sk-opt-dot { display: block; width: var(--do-dot, 18px); height: var(--do-dot, 18px); border-radius: 50%; background: var(--sw); box-shadow: inset 0 0 0 1px rgb(128 136 148 / 45%); }
 .sk-opt-dot.is-rainbow { background: conic-gradient(#e05252, #d9a20b, #3a9663, #2b9ac2, #6a5acd, #c2508f, #e05252); }
 .sk-opt-dot.is-none { background: linear-gradient(135deg, transparent 46%, #e05252 46% 54%, transparent 54%); }
 .sk-opt-swatch.is-custom input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
 /* Text with a badge behind it: the badge color carries a small square. */
 .sk-opt-swatch.is-badge::after { content: ""; position: absolute; right: 3px; bottom: 4px; width: 9px; height: 9px; border: 2px solid var(--dd-surface); border-radius: 3px; background: var(--dd-accent); }
 
-.app .sketchizi-tool-options-dock .sk-opt-open { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 36px; padding: 0 12px 0 10px; border-radius: 9px; white-space: nowrap; }
+.app .sketchizi-tool-options-dock .sk-opt-open { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: var(--do-h); padding: 0 10px 0 8px; border-radius: 8px; white-space: nowrap; }
 .sk-opt-open-glyph { display: grid; place-items: center; height: 22px; }
 
 /* the panel above the bar */
@@ -190,7 +197,7 @@
 .app .sketchizi-tool-options-dock .is-column .sk-opt-choice { justify-content: flex-start; }
 /* a button that opens a strip carries the same corner mark as the tools with a menu */
 .sk-opt-menu { position: relative; }
-.sk-opt-menu::after { content: ""; position: absolute; right: 4px; bottom: 5px; border: solid transparent; border-width: 0 0 5px 5px; border-bottom-color: currentColor; opacity: .5; }
+.sk-opt-menu::after { content: ""; position: absolute; right: 3px; bottom: 3px; border: solid transparent; border-width: 0 0 4px 4px; border-bottom-color: currentColor; opacity: .5; }
 .sk-opt-choice .is-flipped { transform: scaleX(-1); }
 .sk-opt-opacity { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; }
 .sk-opt-panel.is-strip .sk-opt-opacity { width: 212px; }
@@ -217,7 +224,7 @@
 .sk-opt-slider-knob { position: absolute; top: 5px; width: 18px; height: 18px; margin-left: -9px; border: 2px solid var(--dd-surface); border-radius: 50%; background: var(--dd-accent); box-shadow: 0 0 0 1px var(--dd-accent); }
 
 /* narrow screens: every group of the bar is a labelled button that opens a small sheet */
-.sketchizi-tool-options-dock.is-compact { border-radius: 18px; }
+.sketchizi-tool-options-dock.is-compact { --do-h: 36px; --do-w: 31px; --do-dot: 22px; border-radius: 18px; }
 .is-compact .sk-opt-bar { gap: 2px; padding: 4px; }
 .app .sketchizi-tool-options-dock .sk-opt-open.is-stacked { flex-direction: column; gap: 3px; min-width: 62px; height: 52px; padding: 0 6px; border-radius: 13px; font-size: 13px; }
 .is-compact .sk-opt-panel { right: auto; left: 50%; translate: -50% 0; width: min(420px, calc(100vw - 16px)); padding: 12px; border-radius: 18px; max-height: calc(100dvh - 230px); }

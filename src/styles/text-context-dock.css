@@ -2,8 +2,8 @@
 
 .sk-td { position: relative; }
 .sk-td-color { display: grid; gap: 10px; width: 100%; }
-.sk-td-stepper { display: inline-flex; align-items: center; height: 36px; }
-.app .sketchizi-tool-options-dock .sk-td-stepper button { display: grid; place-items: center; width: 34px; height: 36px; border-radius: 9px; }
+.sk-td-stepper { display: inline-flex; align-items: center; height: var(--do-h, 30px); }
+.app .sketchizi-tool-options-dock .sk-td-stepper button { display: grid; place-items: center; width: 30px; height: var(--do-h, 30px); border-radius: 8px; }
 .app .sketchizi-tool-options-dock .sk-td-stepper button:hover:not(:disabled) { background: var(--dd-hover); }
 .sk-td-size { display: inline-flex; align-items: baseline; justify-content: center; gap: 2px; min-width: 50px; }
 .app .sk-td-size input {
@@ -32,7 +32,7 @@
 .sk-td-chip { width: 18px; height: 18px; border-radius: 6px; border: 1px solid var(--dd-line); }
 .sk-td-spectrum-foot code { font: 500 12px/1 "JetBrains Mono", ui-monospace, monospace; color: var(--dd-muted); }
 .sk-td-recent { display: flex; flex-wrap: wrap; gap: 6px; }
-.app .sketchizi-tool-options-dock .sk-td-recent-dot { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--dd-line); }
+.app .sketchizi-tool-options-dock .sk-td-recent-dot { width: var(--do-dot, 18px); height: var(--do-dot, 18px); border-radius: 50%; border: 1px solid var(--dd-line); }
 
 /* ---------- rich editor surface (formatting inside the contentEditable mirror) ---------- */
 .sketchizi-rich-editor { position: absolute; outline: none; word-break: break-word; }
