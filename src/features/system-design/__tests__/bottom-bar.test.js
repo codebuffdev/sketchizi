@@ -6,10 +6,10 @@ import { LOAD_STEPS } from "../trafficSimulator.js";
 import { normalizeSystemDesignTabState } from "../systemDesignTabState.js";
 
 const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
-const bar = read("TopWorkspaceBar.jsx");
+const bar = read("BottomBar.jsx");
 const styles = read("systemDesign.css");
 
-test("the top bar has three named buttons, and no icon stands alone", () => {
+test("the bar names Starters, Test traffic and Code, and no icon stands alone", () => {
   for (const name of ["Starters", '"Test traffic"', "Code"]) assert.ok(bar.includes(name), name);
   assert.doesNotMatch(bar, /Auto-Layout|onAutoLayout|data-tooltip|Exit Studio/);
   assert.match(bar, /stroke="currentColor"/);

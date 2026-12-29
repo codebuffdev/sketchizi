@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import TopWorkspaceBar from "./TopWorkspaceBar.jsx";
-import PartsBar from "./PartsBar.jsx";
+import BottomBar from "./BottomBar.jsx";
 import StartScreen from "./StartScreen.jsx";
 import SystemDesignNodeOverlay from "./SystemDesignNodeOverlay.jsx";
 import ContextualInspectorDrawer from "./ContextualInspectorDrawer.jsx";
@@ -83,16 +82,16 @@ export default function SystemDesignStudio({ workspace, isDarkTheme, onOpenIconL
     return () => { region?.classList.remove("sd-active"); };
   }, [enabled]);
 
-  // The advice under the bar can take one line or two; what hangs below it follows its real height.
-  const barShown = enabled && !showStart;
+  // On a phone the traffic strip is at the top, one line or several; what hangs below it follows its real height.
+  const stripShown = enabled && !showStart && showTelemetry;
   useLayoutEffect(() => {
     const root = rootRef.current;
-    const bar = root?.querySelector(".sd-topbar");
-    if (!barShown || !bar) return undefined;
-    const observer = new ResizeObserver(() => root.style.setProperty("--sd-head-h", `${bar.offsetHeight}px`));
-    observer.observe(bar);
-    return () => observer.disconnect();
-  }, [barShown]);
+    const strip = root?.querySelector(".sd-test");
+    if (!stripShown || !strip) return undefined;
+    const observer = new ResizeObserver(() => root.style.setProperty("--sd-strip-h", `${strip.offsetHeight + 8}px`));
+    observer.observe(strip);
+    return () => { observer.disconnect(); root.style.removeProperty("--sd-strip-h"); };
+  }, [stripShown]);
 
   const selection = useMemo(() => {
     if (snapshot.selectedIds.length !== 1) return null;
@@ -111,10 +110,10 @@ export default function SystemDesignStudio({ workspace, isDarkTheme, onOpenIconL
       <SystemDesignNodeOverlay graph={graph} simulation={simulation} simulate={showTelemetry} mode={mode} snapshot={snapshot}
         offset={offset} getHost={getHost} actions={actions} canEdit={canEdit} onOpenIconLibrary={onOpenIconLibrary} />
       {showStart && <StartScreen onBlank={() => setStartedTabs((tabs) => [...tabs, workspace.activeTabId])} onLoadBlueprint={actions.loadBlueprint} />}
-      {!showStart && <TopWorkspaceBar mode={mode} onModeChange={workspace.setMode} simulate={simulate} onSimulateChange={onSimulateChange}
+      {(canEdit || !showStart) && <BottomBar partsOnly={showStart} mode={mode} onModeChange={workspace.setMode} simulate={simulate} onSimulateChange={onSimulateChange}
         loadRps={loadRps} onLoadChange={workspace.setLoadRps} onLoadBlueprint={actions.loadBlueprint} canEdit={canEdit} onClose={workspace.close}
-        nodes={infra.nodes} edges={infra.edges} diagnostic={showTelemetry ? diagnostic : null} onFix={actions.applyPatches} />}
-      {canEdit && <PartsBar onAdd={actions.addNode} onMore={onOpenIconLibrary} />}
+        nodes={infra.nodes} edges={infra.edges} diagnostic={showTelemetry ? diagnostic : null} onFix={actions.applyPatches}
+        onAddPart={actions.addNode} onMoreParts={onOpenIconLibrary} />}
       {toast && <div className="sd-toast" role="status" aria-live="polite">{toast}</div>}
       <ContextualInspectorDrawer selection={selection} mode={mode} simulation={simulation} simulate={simulate} actions={actions} canEdit={canEdit}
         hasUpstreamConnections={selection?.kind === "node" && graph.edges.some((edge) => edge.to === selection.item.id)}

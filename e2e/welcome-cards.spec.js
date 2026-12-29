@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 const TABS = [
   ["Infinity", "Canvas 1", (page) => page.getByText("Choose a grid style")],
   ["Brainstorming", "Brainstorm 1", (page) => page.getByRole("heading", { name: "What are we brainstorming?" })],
-  ["System Design", "System Design 1", (page) => page.locator(".sd-bar")],
+  ["System Design", "System Design 1", (page) => page.locator(".sd-parts")],
   ["Network", "Network 1", (page) => page.locator(".nl-startscreen")],
   ["Todo", "Todo", (page) => page.locator(".tm-root main")],
   ["Notebook", "Notebook 1", (page) => page.locator(".mdt-root")],
@@ -50,7 +50,7 @@ test("welcome page: searching and pressing Enter opens the card found, also afte
   const search = page.locator(".startup-canvas-chooser input").first();
   await search.fill("system design");
   await search.press("Enter");
-  await expect(page.locator(".sd-bar")).toBeVisible();
+  await expect(page.locator(".sd-parts")).toBeVisible();
   await expect(activeTab(page)).toContainText("System Design 1");
 });
 

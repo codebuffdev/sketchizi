@@ -9,7 +9,7 @@ async function openSystemDesign(page) {
   await expect(studio.getByRole("heading", { name: "What are you designing?" })).toBeVisible();
   return studio;
 }
-const parts = (studio) => studio.getByRole("toolbar", { name: "Add a part" });
+const parts = (studio) => studio.getByRole("group", { name: "Add a part" });
 const card = (studio, name) => studio.locator(".sd-node", { hasText: name });
 
 test("a starter opens, breaks under more traffic, and one click repairs it", async ({ page }) => {
@@ -107,11 +107,12 @@ test("on a phone the bars stay inside the screen", async ({ page }) => {
   const studio = page.getByTestId("system-design-studio");
   await studio.getByRole("button", { name: /^Order pipeline/ }).click();
   await studio.getByRole("button", { name: "Test traffic" }).click();
-  for (const selector of [".sd-bar", ".sd-advice", ".sd-parts"]) {
+  for (const selector of [".sd-test", ".sd-advice", ".sd-parts"]) {
     const box = await studio.locator(selector).boundingBox();
     expect(box.x, selector).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width, selector).toBeLessThanOrEqual(390);
   }
+  await expect(studio.getByRole("button", { name: "Code", exact: true })).toBeInViewport({ ratio: 1 }); // the parts scroll, the rest stays in reach
   const tools = await page.locator(".sketchizi-tool-sidebar").boundingBox();
   const row = await studio.locator(".sd-parts").boundingBox();
   expect(row.y + row.height).toBeLessThanOrEqual(tools.y);
@@ -142,4 +143,33 @@ test("the machine of a part shows on its card, can be changed, and survives a re
   await page.waitForTimeout(1500); // saved a moment later
   await page.reload();
   await expect(page.locator(".sd-node", { hasText: "Order Service" })).toContainText("8 CPU, 32 GB");
+});
+
+test("one bar at the bottom, nothing at the top, and the slider stays put while the advice changes", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 700 });
+  const studio = await openSystemDesign(page);
+  await studio.getByRole("button", { name: /^Order pipeline/ }).click();
+  const bar = studio.getByRole("toolbar", { name: "System design tools" });
+  expect((await bar.boundingBox()).y).toBeGreaterThan(page.viewportSize().height - 80);
+  await expect(studio.locator(".sd-test")).toHaveCount(0);
+  await bar.getByRole("button", { name: "Test traffic" }).click();
+  const slider = studio.getByLabel("Traffic", { exact: true });
+  const before = await slider.boundingBox();
+  await slider.press("ArrowRight");
+  await expect(studio.locator(".sd-advice")).toContainText("API gateway is full");
+  expect((await slider.boundingBox()).x).toBe(before.x);
+  await slider.press("Home");
+  await expect(studio.locator(".sd-advice")).toContainText("Everything keeps up");
+  expect((await slider.boundingBox()).x).toBe(before.x);
+  // Its menus open upwards, inside the window.
+  for (const [button, menu] of [["Starters", ".sd-starter-menu"], ["Code", ".sd-code-menu"]]) {
+    await bar.getByRole("button", { name: button, exact: true }).click();
+    const box = await studio.locator(menu).boundingBox();
+    expect(box.y).toBeGreaterThan(0);
+    expect(box.y + box.height).toBeLessThan((await bar.boundingBox()).y);
+    // and nothing lies on top of them
+    expect(await studio.locator(menu).evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.right - 12, r.bottom - 20)); }), menu).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(studio.locator(menu)).toHaveCount(0);
+  }
 });

@@ -9,15 +9,15 @@
 
   /* Layout contract with Sketchizi's own chrome (all offsets derive from ITS variables, with the same fallbacks it uses):
        row 1  y = --header-top .. +--top-row-height   Sketchizi: document tabs (left) and zoom/date/AI (right)  -> studio never enters it
-       row 2  studio bar (centre), then the contextual pill below it, then the on-demand drawer
+       row 2  the contextual pill (centre), then the on-demand drawer
        right  Sketchizi's header rail occupies the right edge, so the drawer stops short of it
-       bottom the studio dock sits where Sketchizi's stroke/fill palette would be (that palette is hidden while the studio is open) */
+       bottom the studio bar, with the traffic strip above it while testing, sits where Sketchizi's stroke/fill palette would be (that palette is hidden while the studio is open) */
   --sd-bar-h: 38px;
   --sd-bar-top: calc(var(--header-top, 12px) + var(--top-row-height, 42px) + 8px);
-  --sd-ctx-top: calc(var(--sd-bar-top) + var(--sd-head-h, var(--sd-bar-h)) + 8px); /* --sd-head-h: the bar with the advice under it, measured */
+  --sd-ctx-top: var(--sd-bar-top);
   --sd-drawer-top: calc(var(--sd-ctx-top) + var(--sd-bar-h) + 8px);
   --sd-rail-clear: calc(var(--header-rail-right, 12px) + var(--header-rail-width, 56px) + 12px);
-  --sd-bottom-clear: 14px;
+  --sd-bottom-clear: 58px; /* the round buttons in the corner */
 
   position: absolute; inset: 0; pointer-events: none; z-index: 30; font-family: Inter, -apple-system, "Segoe UI", system-ui, sans-serif; color: var(--sd-text);
 }
@@ -43,13 +43,22 @@
 /* Popovers (load presets, "+ More") */
 .sd-popover { position: absolute; z-index: 2; padding: 6px; background: var(--sd-card); border: 1px solid var(--sd-border); border-radius: 14px; box-shadow: var(--sd-shadow); animation: sd-pop .14s ease-out; }
 
-/* Top bar: Starters, Test traffic, Code. Second row, clear of Sketchizi's own top row. */
-.sd-topbar { position: absolute; z-index: 3; top: var(--sd-bar-top); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
-.sd-bar { position: relative; display: flex; align-items: center; box-sizing: border-box; height: var(--sd-bar-h); padding: 0 4px; font-size: 14px; font-weight: 500; }
-.sd-bar-slot { position: relative; }
-.sd-bar-btn { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px; border-radius: 9px; white-space: nowrap; }
-.sd-bar-btn:hover { background: var(--sd-soft); }
-.sd-bar-btn.is-open, .sd-bar-btn.is-on { background: var(--sd-tint); }
+/* The bar at the bottom: Starters, the parts, Test and Code. The parts scroll when there is no room; the rest stays in reach.
+   It sits where a tool's options go, and makes room for them. */
+.sd-bottom { position: absolute; z-index: 3; bottom: 10px; left: 0; right: 0; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 8px; width: fit-content; max-width: calc(100% - 280px); margin-inline: auto; pointer-events: none; }
+.sd-parts { position: relative; display: flex; align-items: center; box-sizing: border-box; max-width: 100%; padding: 4px 5px; transition: opacity .12s, visibility .12s; }
+.sd-parts > .sd-divider { height: 26px; }
+.sd-parts-row { display: flex; flex: 0 1 auto; align-items: center; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.sd-parts > button, .sd-parts-row button, .sd-bar-slot > button { display: grid; flex: none; justify-items: center; gap: 3px; min-width: 62px; padding: 5px 5px 4px; border-radius: 9px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.sd-parts > button:hover, .sd-parts-row button:hover, .sd-bar-slot > button:hover { background: var(--sd-soft); }
+.sd-parts > button.is-on, .sd-bar-slot > button.is-open { background: var(--sd-tint); }
+.sd-bar-slot { flex: none; }
+
+/* While traffic runs: as wide as the bar, so the slider stays under the pointer whatever the advice says. */
+.sd-test { display: flex; align-items: center; box-sizing: border-box; width: 0; min-width: max(100%, min(560px, 100vw - 24px)); min-height: 40px; padding: 4px 5px; }
+.sd-test:has([data-tone="danger"]) { border-color: color-mix(in srgb, var(--sd-red) 60%, var(--sd-border)); }
+.sd-test:has([data-tone="warning"]) { border-color: color-mix(in srgb, var(--sd-amber) 60%, var(--sd-border)); }
+.sd-test:has([data-tone="healthy"]) { border-color: color-mix(in srgb, var(--sd-emerald) 60%, var(--sd-border)); }
 .sd-load { display: flex; align-items: center; gap: 10px; padding: 0 8px 0 12px; }
 .sd-load b { min-width: 46px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .sd-load input { width: 130px; height: 24px; margin: 0; background: transparent; appearance: none; -webkit-appearance: none; cursor: pointer; }
@@ -58,8 +67,8 @@
 .sd-load input::-moz-range-track { height: 4px; border-radius: 2px; background: var(--sd-border); }
 .sd-load input::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--sd-accent); }
 .sd-load input::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--sd-accent); }
-.sd-starter-menu, .sd-code-menu { top: calc(100% + 12px); left: 0; display: grid; gap: 2px; pointer-events: auto; }
-.sd-starter-menu { width: 350px; max-width: calc(100vw - 24px); }
+.sd-starter-menu, .sd-code-menu { bottom: calc(100% + 8px); left: 0; display: grid; gap: 2px; pointer-events: auto; }
+.sd-starter-menu { width: 350px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 160px); overflow-y: auto; }
 .sd-starter-menu button { display: grid; grid-template-columns: 116px 1fr; align-items: center; gap: 14px; padding: 9px 10px; border-radius: 9px; text-align: left; }
 .sd-starter-menu .sd-preview { width: 116px; height: 52px; }
 .sd-starter-menu span { display: grid; gap: 2px; }
@@ -73,21 +82,14 @@
 .sd-starter-menu button:hover:not(:disabled), .sd-code-menu button:hover:not(:disabled, [aria-checked="true"]) { background: var(--sd-soft); }
 
 /* What the traffic test found */
-.sd-advice { display: flex; align-items: center; gap: 8px; box-sizing: border-box; max-width: calc(100% - 24px); min-height: 38px; padding: 4px 5px 4px 14px; border: 1px solid var(--sd-border); border-radius: 12px; background: var(--sd-surface); box-shadow: var(--sd-shadow); font-size: 14px; line-height: 1.3; pointer-events: auto; }
-.sd-advice.is-danger { border-color: color-mix(in srgb, var(--sd-red) 60%, var(--sd-border)); }
-.sd-advice.is-warning { border-color: color-mix(in srgb, var(--sd-amber) 60%, var(--sd-border)); }
-.sd-advice.is-healthy { border-color: color-mix(in srgb, var(--sd-emerald) 60%, var(--sd-border)); }
-.sd-advice-text { padding-right: 6px; }
+.sd-advice { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; padding-left: 12px; font-size: 14px; line-height: 1.3; }
+.sd-load + .sd-advice { border-left: 1px solid var(--sd-border); }
+.sd-advice-text { flex: 1; padding-right: 6px; }
 .sd-advice button { flex: none; height: 28px; padding: 0 11px; border-radius: 8px; white-space: nowrap; }
 .sd-advice-fix { background: var(--sd-accent); color: var(--sd-on-accent); font-weight: 600; }
 .sd-advice-fix:hover { filter: brightness(1.06); }
 .sd-advice-next { color: var(--sd-text-2); font-size: 13px; }
 .sd-advice-next:hover { background: var(--sd-soft); color: var(--sd-text); }
-
-/* Parts: one click adds one. Sits where a tool's options go, and makes room for them. */
-.sd-parts { position: absolute; z-index: 2; bottom: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; box-sizing: border-box; max-width: calc(100% - 280px); padding: 4px 5px; overflow-x: auto; scrollbar-width: none; transition: opacity .12s, visibility .12s; }
-.sd-parts button { display: grid; flex: none; justify-items: center; gap: 3px; min-width: 62px; padding: 5px 5px 4px; border-radius: 9px; font-size: 12px; font-weight: 500; white-space: nowrap; }
-.sd-parts button:hover { background: var(--sd-soft); }
 
 /* Empty tab */
 .sd-start { position: absolute; z-index: 1; inset: 0; display: grid; align-content: center; justify-items: center; gap: 28px; padding: 90px 76px; pointer-events: none; }
@@ -285,14 +287,15 @@
   .sd-export-foot { align-items: stretch; }
   .sd-export-foot > div { width: 100%; }
   .sd-export-foot button { flex: 1; justify-content: center; }
-  .sd-load input { width: 84px; }
-  .sd-bar { font-size: 13px; }
-  .sd-bar-btn { gap: 6px; padding: 0 8px; }
-  .sd-bar.is-testing .sd-bar-name { display: none; }
   .sd-bar-slot { position: static; }
-  .sd-starter-menu { width: 300px; } .sd-starter-menu, .sd-code-menu { justify-self: center; right: auto; left: 50%; transform: translateX(-50%); animation: none; }
-  .sd-advice { flex-wrap: wrap; padding-block: 8px; font-size: 13px; }
-  .sd-parts { bottom: 74px; max-width: calc(100% - 16px); }
+  .sd-starter-menu { width: 300px; } .sd-starter-menu, .sd-code-menu { right: auto; left: 50%; transform: translateX(-50%); animation: none; }
+  .sd-bottom { bottom: 74px; max-width: calc(100% - 16px); }
+  .sd-parts > button, .sd-parts-row button, .sd-bar-slot > button { min-width: 56px; }
+  /* The rows at the bottom are full here, so the strip goes to the top. */
+  .sd-test { position: fixed; top: var(--sd-bar-top); left: 8px; right: 8px; flex-wrap: wrap; width: auto; min-width: 0; padding: 4px 6px; }
+  .sd-load { flex: 1 1 100%; } .sd-load input { flex: 1; width: 84px; }
+  .sd-advice { flex: 1 1 100%; padding: 4px 6px; font-size: 13px; } .sd-load + .sd-advice { border-left: 0; }
+  .sd-root { --sd-ctx-top: calc(var(--sd-bar-top) + var(--sd-strip-h, 0px)); }
   .sd-root:has(.sd-drawer) .sd-parts { visibility: hidden; }
   .sd-start { gap: 14px; align-content: start; padding: 104px 12px 0; }
   .sd-start h2 { font-size: 21px; }
@@ -304,7 +307,9 @@
   .sd-start-card small { font-size: 12px; }
 }
 /* The settings panel ends above the parts when the two would touch. */
-@media (min-width: 761px) and (max-width: 1500px) { .sd-root { --sd-bottom-clear: 78px; } }
+@media (min-width: 761px) and (max-width: 1760px) { .sd-root { --sd-bottom-clear: 78px; } .sd-root:has(.sd-test) { --sd-bottom-clear: 126px; } }
+/* The installed app already starts below its title bar. */
+@media (display-mode: window-controls-overlay), (display-mode: standalone) and (min-width: 768px), (display-mode: fullscreen) and (min-width: 768px) { .sd-root { --sd-bar-top: 10px; } }
 @media (max-height: 640px) and (min-width: 761px) {
   .sd-start { gap: 16px; padding-block: 70px 80px; }
   .sd-start-art { height: 88px; }

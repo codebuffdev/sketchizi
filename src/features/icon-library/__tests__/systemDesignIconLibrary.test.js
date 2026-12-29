@@ -30,7 +30,8 @@ test("System Design icon click and drag create live nodes and record Recent usag
 test("the parts bar opens the shared library, and System Design has no dock of its own", () => {
   const studio = read("features/system-design/SystemDesignStudio.jsx");
   assert.match(read("features/system-design/PartsBar.jsx"), /aria-label="More parts"/);
-  assert.match(studio, /<PartsBar [^>]*onMore=\{onOpenIconLibrary\}/);
+  assert.match(studio, /onMoreParts=\{onOpenIconLibrary\}/);
+  assert.match(read("features/system-design/BottomBar.jsx"), /<PartsBar [^>]*onMore=\{onMoreParts\}/);
   assert.doesNotMatch(studio, /CollapsibleQuickDock/);
 });
 

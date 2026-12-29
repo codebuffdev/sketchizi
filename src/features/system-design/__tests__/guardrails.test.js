@@ -48,7 +48,7 @@ test("App.jsx stays thin: one hook call, one lazy studio mount, no workspace sta
 });
 
 test("studio chrome: one top-centre pill, no duplicated Sketchizi controls", () => {
-  const top = read(path.join(dir, "TopWorkspaceBar.jsx"));
+  const top = read(path.join(dir, "BottomBar.jsx"));
   for (const text of ["Starters", "Test traffic", "Code", "Close System Design"]) assert.ok(top.includes(text), text);
   assert.match(top, /STUDIO_MODES/);
   // Sketchizi's header owns tabs, save status, zoom (top-left / top-right). The studio must not render its own.
@@ -77,11 +77,11 @@ test("single-visual contract: no ring on the card and Sketchizi native toolbars 
   assert.doesNotMatch(css, /\.sd-dock|\.sd-more-menu/);
   const selected = css.match(/\.sd-node\.is-selected \{[^}]*\}/)[0];
   assert.doesNotMatch(selected, /border-color|(?<!inset )0 0 0 \d+px/, "selected card must not draw a second outline next to Excalidraw's selection box");
-  // Studio bar sits below Sketchizi's first row and derives from ITS variables.
+  // The selected part's bar sits below Sketchizi's first row and derives from ITS variables.
   assert.match(css, /--sd-bar-top: calc\(var\(--header-top, 12px\) \+ var\(--top-row-height, 42px\)/);
   assert.match(css, /--sd-rail-clear: calc\(var\(--header-rail-right, 12px\) \+ var\(--header-rail-width, 56px\)/);
-  // Top-bar dropdowns must sit above the drawer rather than being clipped by it.
-  assert.match(css, /\.sd-topbar \{ position: absolute; z-index: 3;/);
+  // The bar's menus must sit above the drawer rather than being clipped by it.
+  assert.match(css, /\.sd-bottom \{ position: absolute; z-index: 3;/);
   assert.doesNotMatch(css, /\.sd-dock/);
   assert.doesNotMatch(css, /\.sd-sim-btn|\.sd-topbar-right|\.sd-zoom|\.sd-tabs|\.sd-persist/);
 });
@@ -89,7 +89,7 @@ test("single-visual contract: no ring on the card and Sketchizi native toolbars 
 test("command registry exposes the studio and every feature file exists", () => {
   assert.match(read(path.join(root, "src/features/commands/commandRegistry.js")), /studios\.system-design/);
   const files = readdirSync(dir);
-  for (const f of ["primitives.js", "trafficSimulator.js", "orthogonalRouter.js", "useSystemDesignWorkspace.js", "TopWorkspaceBar.jsx", "SystemDesignNodeOverlay.jsx", "ContextualInspectorDrawer.jsx"]) assert.ok(files.includes(f), f);
+  for (const f of ["primitives.js", "trafficSimulator.js", "orthogonalRouter.js", "useSystemDesignWorkspace.js", "BottomBar.jsx", "SystemDesignNodeOverlay.jsx", "ContextualInspectorDrawer.jsx"]) assert.ok(files.includes(f), f);
 });
 
 

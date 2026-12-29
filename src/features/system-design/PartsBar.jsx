@@ -6,10 +6,10 @@ import { PrimitiveIcon } from "./PrimitiveIcon.jsx";
 export const COMMON_PARTS = ["client", "api-gateway", "load-balancer", "microservice", "worker", "sql", "redis", "queue"];
 const NAMES = { "api-gateway": "Gateway" };
 
-/** Bottom bar: one click adds a part, connected to the selected one. */
+/** The parts in the bottom bar: one click adds a part, connected to the selected one. */
 export default memo(function PartsBar({ onAdd, onMore }) {
   return (
-    <div className="sd-surface sd-parts" role="toolbar" aria-label="Add a part">
+    <div className="sd-parts-row" role="group" aria-label="Add a part">
       {COMMON_PARTS.map((kind) => {
         const { label, shortLabel } = getPrimitive(kind);
         const key = PALETTE_PRIMITIVES.findIndex((primitive) => primitive.kind === kind) + 1;

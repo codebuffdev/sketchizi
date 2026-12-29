@@ -9,6 +9,8 @@
   --nl-right: calc(var(--header-rail-right, 12px) + var(--header-rail-width, 36px) + 12px);
   position: absolute; inset: 0; z-index: 3; overflow: hidden; background: var(--nl-bg); color: var(--nl-text); font: 13px/1.45 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased;
 }
+/* The installed app already starts below its title bar. */
+@media (display-mode: window-controls-overlay), (display-mode: standalone) and (min-width: 768px), (display-mode: fullscreen) and (min-width: 768px) { .nl-root { --nl-row: 10px; } }
 .nl-root.is-dark {
   --nl-bg: #121212; --nl-grid: #1f2022; --nl-strong: #4d5764;
   --nl-good: #5fc39a; --nl-bad: #f08983; --nl-warn: #e0ab55; --nl-wait: #64707e; --nl-line: #6d7887;

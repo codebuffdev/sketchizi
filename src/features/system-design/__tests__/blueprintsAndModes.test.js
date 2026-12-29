@@ -89,8 +89,8 @@ test("UI contract: testing traffic is opt-in, drawer is 380/640 with tabs + copy
   assert.match(hook, /workspaceByTabId/);
   assert.match(hook, /activeWorkspace\.simRunning/);
   assert.match(hook, /restoreTabState/);
-  const top = read("TopWorkspaceBar.jsx");
-  for (const text of ["Starters", "Test traffic", "Stop", "BLUEPRINTS"]) assert.ok(top.includes(text), text);
+  const bar = read("BottomBar.jsx");
+  for (const text of ["Starters", "Test traffic", "Stop", "BLUEPRINTS"]) assert.ok(bar.includes(text), text);
   assert.match(read("SystemDesignStudio.jsx"), /Add a part first, or pick a starter\./);
   const drawer = read("ContextualInspectorDrawer.jsx");
   for (const text of ["Settings", "Code", "Copy YAML", "Expand", "Compact"]) assert.ok(drawer.includes(text), text);
