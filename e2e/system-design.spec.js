@@ -11,6 +11,14 @@ async function openSystemDesign(page) {
 }
 const parts = (studio) => studio.getByRole("group", { name: "Add a part" });
 const card = (studio, name) => studio.locator(".sd-node", { hasText: name });
+/** Clicks a card until it is the selected one: the canvas may still be moving to fit a starter. */
+async function select(studio, name) {
+  await expect(card(studio, name)).toBeInViewport({ ratio: 1 });
+  await expect(async () => {
+    await card(studio, name).locator(".sd-node-label").click({ force: true, timeout: 1000 });
+    await expect(studio.getByRole("toolbar", { name: "Node options" }).getByLabel("Label", { exact: true })).toHaveValue(name, { timeout: 500 });
+  }).toPass();
+}
 
 test("a starter opens, breaks under more traffic, and one click repairs it", async ({ page }) => {
   const studio = await openSystemDesign(page);
@@ -86,14 +94,41 @@ test("a selected part shows its own bar and no stroke colors; a drawing tool tak
   await expect(parts(studio)).toBeHidden();
 });
 
-test("the code menu changes what the cards show and gives the files", async ({ page }) => {
+test("Code gives the files of the whole design at once", async ({ page }) => {
   const studio = await openSystemDesign(page);
   await studio.getByRole("button", { name: /^Microservices/ }).click();
   await studio.getByRole("button", { name: "Code", exact: true }).click();
-  await studio.getByRole("radio", { name: "Kubernetes" }).click();
-  await expect(card(studio, "Users Service")).toContainText("Deployment · 4/4 pods");
-  await studio.getByRole("button", { name: "Get the files…" }).click();
-  await expect(studio.getByRole("dialog", { name: "Export Stack" })).toContainText("kind: Deployment");
+  const files = studio.getByRole("dialog", { name: "Code for the whole design" });
+  await expect(files).toContainText("kind: Deployment");
+  await expect(page.locator(".sk-map-popover, .sk-hud-dock").filter({ visible: true })).toHaveCount(0); // nothing lies on it
+  await files.getByRole("tab", { name: "Docker Compose" }).click();
+  await expect(files).toContainText("services:");
+  await page.keyboard.press("Escape");
+  await expect(files).toHaveCount(0);
+});
+
+test("the settings panel closes with the selection and stays closed", async ({ page }) => {
+  const studio = await openSystemDesign(page);
+  await studio.getByRole("button", { name: /^Order pipeline/ }).click();
+  await expect(card(studio, "Orders DB")).toBeInViewport({ ratio: 1 });
+  const bar = studio.getByRole("toolbar", { name: "Node options" });
+  const panel = studio.getByRole("complementary", { name: "Telemetry and YAML" });
+  await select(studio, "Order Service");
+  await studio.getByRole("button", { name: "Settings" }).click();
+  await select(studio, "Order Events"); // straight to another part: still open
+  await expect(panel).toContainText("Order Events");
+  await panel.getByLabel("Copies").fill("9");
+  await panel.getByLabel("Copies").press("Enter");
+  await page.keyboard.press("Control+z");
+  await expect(panel.getByLabel("Copies")).toHaveValue("3");
+
+  await panel.getByLabel("Copies").fill("5");
+  await page.mouse.click(300, 600); // the empty canvas
+  await expect(bar).toHaveCount(0);
+  await expect(panel).toHaveCount(0);
+  await expect(card(studio, "Order Events")).toContainText("5 copies"); // what was typed is kept
+  await select(studio, "Order Service");
+  await expect(panel).toHaveCount(0);
 });
 
 test("on a phone the bars stay inside the screen", async ({ page }) => {
@@ -162,7 +197,7 @@ test("one bar at the bottom, nothing at the top, and the slider stays put while 
   await expect(studio.locator(".sd-advice")).toContainText("Everything keeps up");
   expect((await slider.boundingBox()).x).toBe(before.x);
   // Its menus open upwards, inside the window.
-  for (const [button, menu] of [["Starters", ".sd-starter-menu"], ["Code", ".sd-code-menu"]]) {
+  for (const [button, menu] of [["Starters", ".sd-starter-menu"]]) {
     await bar.getByRole("button", { name: button, exact: true }).click();
     const box = await studio.locator(menu).boundingBox();
     expect(box.y).toBeGreaterThan(0);
@@ -178,7 +213,7 @@ test("the settings panel leaves its part in view, and a number typed in it goes 
   await page.setViewportSize({ width: 1100, height: 760 });
   const studio = await openSystemDesign(page);
   await studio.getByRole("button", { name: /^Order pipeline/ }).click();
-  await card(studio, "Orders DB").locator(".sd-node-label").click({ force: true });
+  await select(studio, "Orders DB");
   await studio.getByRole("button", { name: "Settings" }).click();
   const panel = studio.getByRole("complementary", { name: "Telemetry and YAML" });
   await expect.poll(async () => { const a = await card(studio, "Orders DB").boundingBox(); return a.x + a.width < (await panel.boundingBox()).x; }).toBe(true);
@@ -202,11 +237,7 @@ test("on a tablet the settings panel also leaves its part in view", async ({ pag
   await page.setViewportSize({ width: 900, height: 700 });
   const studio = await openSystemDesign(page);
   await studio.getByRole("button", { name: /^Order pipeline/ }).click();
-  await expect(card(studio, "Orders DB")).toBeInViewport({ ratio: 1 });
-  await expect(async () => { // the canvas is still moving to fit the starter
-    await card(studio, "Orders DB").locator(".sd-node-label").click({ force: true, timeout: 1000 });
-    await expect(studio.getByRole("toolbar", { name: "Node options" })).toBeVisible({ timeout: 500 });
-  }).toPass();
+  await select(studio, "Orders DB");
   await studio.getByRole("button", { name: "Settings" }).click();
   const panel = studio.getByRole("complementary", { name: "Telemetry and YAML" });
   await expect.poll(async () => { const a = await card(studio, "Orders DB").boundingBox(); return a.x + a.width < (await panel.boundingBox()).x; }).toBe(true);

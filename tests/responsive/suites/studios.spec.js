@@ -12,7 +12,7 @@ import { resizeTo } from "../helpers/viewport.js";
 const KNOWN = [
   { command: "Open Kubernetes Studio", root: ".k8s-studio", close: "button[aria-label='Close K8s Studio']", name: "Kubernetes Studio" },
   { command: "Open Docker Compose Studio", root: ".docker-studio", close: "button[aria-label='Close Docker Compose Studio']", name: "Docker Compose Studio" },
-  { command: "Open System Design Studio", root: SEL.systemDesignStudio, close: "[data-testid='system-design-studio'] button[aria-label*='Close' i], button:has-text('Close System Design')", name: "System Design Studio" },
+  { command: "Open System Design Studio", root: SEL.systemDesignStudio, close: "[data-testid='system-design-studio'] button[aria-label*='Close' i]", name: "System Design Studio" },
 ];
 
 test.describe("M · Studios", () => {

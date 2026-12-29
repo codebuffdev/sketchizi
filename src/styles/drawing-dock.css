@@ -256,10 +256,11 @@
 .app:has(.sketchizi-tool-options-dock.is-open) .sd-parts { opacity: 0; visibility: hidden; }
 /* The minimap stands in the corner beside its menus and its settings, and would cover them. */
 :root:has(.sd-popover, .sd-drawer) .sk-map-popover { visibility: hidden; }
-/* Notices in that corner move up, above the traffic strip and the Code menu. */
+/* Nothing of the canvas lies on the window with the files. */
+.app:has(.sd-export-modal) :is(.sk-map-popover, .sk-hud-dock, .excalidraw .App-bottom-bar, .excalidraw .App-bottom-bar .ToolIcon_type_button) { visibility: hidden; }
+/* Notices in that corner move up, above the traffic strip. */
 @media (min-width: 768px) and (min-height: 520px) {
   :root:has(.sd-test) .sk-offline-layer { --sk-sync-clearance: 126px; }
-  :root:has(.sd-code-menu) .sk-offline-layer { --sk-sync-clearance: 310px; }
 }
 
 /* ------------------------------------------------------------------ Excalidraw's own tablet strip

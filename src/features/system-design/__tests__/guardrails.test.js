@@ -49,8 +49,8 @@ test("App.jsx stays thin: one hook call, one lazy studio mount, no workspace sta
 
 test("studio chrome: one top-centre pill, no duplicated Sketchizi controls", () => {
   const top = read(path.join(dir, "BottomBar.jsx"));
-  for (const text of ["Starters", "Test traffic", "Code", "Close System Design"]) assert.ok(top.includes(text), text);
-  assert.match(top, /STUDIO_MODES/);
+  for (const text of ["Starters", "Test traffic", "Code"]) assert.ok(top.includes(text), text);
+  assert.doesNotMatch(top, /Cards show|Close System Design/); // did nothing while traffic ran, or with cards on the canvas
   // Sketchizi's header owns tabs, save status, zoom (top-left / top-right). The studio must not render its own.
   for (const text of ["New tab", "Zoom in", "Zoom out", "sd-topbar-right", "sd-topbar-left", "persistencePill"]) assert.ok(!top.includes(text), `duplicate control: ${text}`);
   assert.match(read(path.join(dir, "PartsBar.jsx")), /onClick=\{\(\) => onMore\(\)\}/);
@@ -62,7 +62,7 @@ test("studio chrome: one top-centre pill, no duplicated Sketchizi controls", () 
   assert.match(insp, /\{selection && <div className="sd-surface sd-pill-bar"/);
   assert.doesNotMatch(insp, /if \(!selection\) return null/);
   assert.match(read(path.join(dir, "systemDesignTabState.js")), /inspectorOpen: false/, "inspector must start closed for each new tab");
-  assert.match(insp, /\{open && \(\s*<aside/, "drawer only mounts when explicitly opened");
+  assert.match(insp, /\{open && selection && \(\s*<aside/, "drawer only mounts when explicitly opened");
   const overlay = read(path.join(dir, "SystemDesignNodeOverlay.jsx"));
   assert.match(overlay, /PORTS\.map/);
   assert.match(overlay, /animateMotion/);

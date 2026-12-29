@@ -38,10 +38,10 @@ test("edge contextual pill exposes protocol, solid/dashed style and delete", () 
   assert.match(drawer, /aria-label="Delete"/);
 });
 
-test("an open settings panel stays open without a selection", () => {
+test("the settings panel closes when nothing is selected", () => {
   const drawer = read("ContextualInspectorDrawer.jsx");
   const studio = read("SystemDesignStudio.jsx");
-  assert.match(drawer, /!selection \?/);
-  assert.match(drawer, /Select a part or a line to see its settings/);
+  assert.match(drawer, /open && selection && \(/);
+  assert.match(studio, /inspectorOpen && nothingSelected\) setInspectorOpen\(false\)/);
   assert.match(studio, /inspectorOpen/);
 });

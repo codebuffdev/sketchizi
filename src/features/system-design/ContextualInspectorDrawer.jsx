@@ -20,9 +20,9 @@ const STATUS_LABEL = { healthy: "Healthy", elevated: "Nearly full", overloaded: 
  *       connector:  Connector          |  Solid · Dashed            |  Settings ▾ | trash
  *  2. The telemetry / YAML drawer on the right. It is CLOSED by default and opens only when the person clicks Settings.
  */
-export default function ContextualInspectorDrawer({ selection, mode, simulation, simulate, actions, canEdit, open, tab, onTabChange, onOpenInspector, onClose, onOpenIconLibrary, hasUpstreamConnections = false }) {
+export default function ContextualInspectorDrawer({ selection, simulation, simulate, actions, canEdit, open, tab, onTabChange, onOpenInspector, onClose, onOpenIconLibrary, hasUpstreamConnections = false }) {
   const [wide, setWide] = useState(false); // the Code tab can be widened; remembered while the studio is open
-  const [yamlKind, setYamlKind] = useState(null); // null = follow the studio mode
+  const [yamlKind, setYamlKind] = useState("k8s");
   const [copied, setCopied] = useState(false);
   const copyTimer = useRef(0);
   useEffect(() => () => window.clearTimeout(copyTimer.current), []);
@@ -65,9 +65,8 @@ export default function ContextualInspectorDrawer({ selection, mode, simulation,
   const telemetry = isNode ? simulation?.nodes[item.id] : null;
   const edgeLive = isEdge ? simulation?.edges[item.id] : null;
   const hasLiveTelemetry = Boolean(simulate || Number(telemetry?.incomingRps) > 0);
-  const yamlMode = yamlKind || (mode === "compose" ? "compose" : "k8s");
-  const yamlFile = YAML_KINDS.find((k) => k.id === yamlMode)?.file;
-  const yamlText = isNode && !isAnnotation ? nodeYaml(yamlMode, item) || "# External node — no container image." : "";
+  const yamlFile = YAML_KINDS.find((k) => k.id === yamlKind)?.file;
+  const yamlText = isNode && !isAnnotation ? nodeYaml(yamlKind, item) || "# External node — no container image." : "";
   const activeTab = isNode ? tab : "config"; // connectors have no manifest, so no tabs
   const patchNode = (partial, transient = false) => actions.updateNodeMeta(item.id, partial, { transient });
   const copyYaml = async () => {
@@ -156,10 +155,10 @@ export default function ContextualInspectorDrawer({ selection, mode, simulation,
         </button>
       </div>}
 
-      {open && (
+      {open && selection && (
         <aside id="sd-inspector-drawer" ref={drawerRef} className={`sd-surface sd-drawer${activeTab === "yaml" ? " is-yaml" : ""}${wide && activeTab === "yaml" ? " is-wide" : ""}`} aria-label="Telemetry and YAML">
           <header className="sd-drawer-head">
-            <strong>{isNode ? item.label : isEdge ? `${item.protocol} connector` : "Settings"}</strong>
+            <strong>{isNode ? item.label : `${item.protocol} connector`}</strong>
             <span className="sd-drawer-actions">
               {activeTab === "yaml" && <button type="button" className="sd-icon-btn" aria-pressed={wide} aria-label={wide ? "Compact" : "Expand"} title={wide ? "Compact" : "Expand"}
                 onClick={() => setWide((v) => !v)}><Icon name={wide ? "shrink" : "expand"} size={14} /></button>}
@@ -174,11 +173,7 @@ export default function ContextualInspectorDrawer({ selection, mode, simulation,
               <button type="button" className="sd-icon-btn" aria-label="Close inspector" title="Close" onClick={onClose}><Icon name="close" /></button>
             </span>
           </header>
-          {!selection ? (
-            <div className="sd-drawer-body sd-inspector-empty">
-              <p>Select a part or a line to see its settings, live numbers and code.</p>
-            </div>
-          ) : isAnnotation ? (
+          {isAnnotation ? (
             <div className="sd-drawer-body" role="tabpanel" id="sd-panel-config">
               <p className="sd-hint">{item.kind === "section" ? "A Section groups related components. It stays behind nodes and connectors and is not part of the simulation or the Compose / Kubernetes export." : "A Note annotates the diagram. It can be connected to a component, but it is not part of the simulation or the Compose / Kubernetes export."}</p>
               <SettingRow name="Color">
@@ -193,7 +188,7 @@ export default function ContextualInspectorDrawer({ selection, mode, simulation,
               <div className="sd-yaml-bar">
                 <div className="sd-seg-mini" role="radiogroup" aria-label="Manifest format">
                   {YAML_KINDS.map((k) => (
-                    <button key={k.id} type="button" role="radio" aria-checked={yamlMode === k.id} className={yamlMode === k.id ? "is-active" : ""} onClick={() => setYamlKind(k.id)}>{k.label}</button>
+                    <button key={k.id} type="button" role="radio" aria-checked={yamlKind === k.id} className={yamlKind === k.id ? "is-active" : ""} onClick={() => setYamlKind(k.id)}>{k.label}</button>
                   ))}
                 </div>
                 <span className="sd-yaml-file sd-mono">{yamlFile}</span>

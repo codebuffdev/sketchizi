@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { STUDIO_MODES } from "./yamlPreview.js";
 import { BLUEPRINTS } from "./blueprints.js";
 import { LOAD_STEPS, formatRps } from "./trafficSimulator.js";
 import { useDismiss } from "./useDismiss.js";
@@ -23,8 +22,6 @@ function BarIcon({ name }) {
   );
 }
 
-const MODE_LABELS = { canvas: "Capacity", k8s: "Kubernetes", compose: "Docker Compose" };
-
 /** What the traffic test found, one sentence at a time, with the button that solves it. */
 function TrafficAdvice({ diagnostic, canEdit, onFix }) {
   const [index, setIndex] = useState(0);
@@ -47,16 +44,14 @@ function TrafficAdvice({ diagnostic, canEdit, onFix }) {
 
 /** The one bar of the tab: Starters, the parts, Test traffic and Code. While traffic runs, a strip above it has the slider and the advice. */
 export default function BottomBar({
-  mode, onModeChange, simulate, onSimulateChange, loadRps, onLoadChange,
-  onLoadBlueprint, canEdit = true, onClose, nodes = [], edges = [], diagnostic = null, onFix, onAddPart, onMoreParts, partsOnly = false,
+  simulate, onSimulateChange, loadRps, onLoadChange,
+  onLoadBlueprint, canEdit = true, nodes = [], edges = [], diagnostic = null, onFix, onAddPart, onMoreParts, partsOnly = false,
 }) {
-  const [menu, setMenu] = useState(null); // "starters" | "code" | null
+  const [menu, setMenu] = useState(null); // "starters" | null
   const [exportOpen, setExportOpen] = useState(false);
   const startersRef = useRef(null);
-  const codeRef = useRef(null);
   const closeMenu = useCallback(() => setMenu(null), []);
   useDismiss(startersRef, menu === "starters", closeMenu);
-  useDismiss(codeRef, menu === "code", closeMenu);
   const step = Math.max(0, LOAD_STEPS.indexOf(loadRps));
 
   return (
@@ -97,23 +92,7 @@ export default function BottomBar({
           <button type="button" className={simulate ? "is-on" : ""} aria-pressed={simulate} onClick={() => onSimulateChange(!simulate)}>
             <BarIcon name={simulate ? "stop" : "play"} />{simulate ? "Stop" : "Test traffic"}
           </button>
-          <div className="sd-bar-slot" ref={codeRef}>
-            <button type="button" className={menu === "code" ? "is-open" : ""} aria-haspopup="dialog" aria-expanded={menu === "code"}
-              onClick={() => setMenu((open) => (open === "code" ? null : "code"))}><BarIcon name="code" />Code</button>
-            {menu === "code" && (
-              <div className="sd-popover sd-code-menu" role="dialog" aria-label="Code">
-                <small id="sd-mode-label">Cards show</small>
-                <div role="radiogroup" aria-labelledby="sd-mode-label">
-                  {STUDIO_MODES.map((item) => (
-                    <button key={item.id} type="button" role="radio" aria-checked={mode === item.id} onClick={() => onModeChange(item.id)}>{MODE_LABELS[item.id]}</button>
-                  ))}
-                </div>
-                <hr />
-                <button type="button" disabled={!nodes.length} onClick={() => { closeMenu(); setExportOpen(true); }}>Get the files…</button>
-                <button type="button" onClick={() => { closeMenu(); onClose(); }}>Close System Design</button>
-              </div>
-            )}
-          </div>
+          <button type="button" aria-haspopup="dialog" disabled={!nodes.length} onClick={() => setExportOpen(true)}><BarIcon name="code" />Code</button>
         </>}
       </div>
       {exportOpen && <ExportStackModal nodes={nodes} edges={edges} onClose={() => setExportOpen(false)} />}

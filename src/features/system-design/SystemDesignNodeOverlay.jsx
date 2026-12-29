@@ -75,7 +75,7 @@ function NoteEditor({ initial, onDone }) {
   );
 }
 
-export default function SystemDesignNodeOverlay({ graph, simulation, mode, snapshot, offset, getHost, actions, canEdit, simulate, onOpenIconLibrary }) {
+export default function SystemDesignNodeOverlay({ graph, simulation, snapshot, offset, getHost, actions, canEdit, simulate, onOpenIconLibrary }) {
   const { scrollX, scrollY, zoom, selectedIds } = snapshot;
   const [hoverId, setHoverId] = useState(null);
   const [editingId, setEditingId] = useState(null);
@@ -317,16 +317,16 @@ export default function SystemDesignNodeOverlay({ graph, simulation, mode, snaps
           const selected = selectedIds.includes(node.id);
           const isDropTarget = dropTarget?.id === node.id;
           const showPorts = canEdit && (selected || hoverId === node.id || drag?.fromId === node.id || armedConnect?.nodeId === node.id || isDropTarget);
-          const facets = nodeFacets(node, mode, names);
+          const facets = nodeFacets(node, "canvas", names);
           const density = node.width >= 340 && node.height >= 165 ? "hero" : node.width >= 250 && node.height >= 115 ? "medium" : "compact";
           const capacity = nodeCapacity(node);
           const utilization = telemetry?.utilization;
           const utilizationPercent = Number.isFinite(utilization) ? Math.max(0, Math.min(100, Math.round(utilization * 100))) : utilization === Infinity ? 100 : 0;
           const rpsLabel = simulate && telemetry ? formatRps(telemetry.incomingRps) : "—";
           const p95Label = simulate && telemetry && telemetry.p95Ms != null ? telemetry.p95Ms + "ms" : "—";
-          const line = cardLine({ node, mode, facets, telemetry, simulate }), size = cardSize(node), machine = machineText(node.machine);
+          const line = cardLine({ node, facets, telemetry, simulate }), size = cardSize(node), machine = machineText(node.machine);
           const detailed = density !== "compact" && simulate && Boolean(telemetry); // a big card has a table for what the line says
-          const runtimeMeta = mode === "compose" ? (facets.badge || "external") + " · " + (facets.chips[0] || "runtime") : mode === "k8s" ? (facets.badge || "external") + " · " + facets.sub : (facets.badge || node.protocol || "TCP") + " · :" + (node.port || "—");
+          const runtimeMeta = (facets.badge || node.protocol || "TCP") + " · :" + (node.port || "—");
           const status = simulate && telemetry ? telemetry.status : node.health === "down" ? "down" : node.health === "degraded" ? "elevated" : "healthy";
           return (
             <div key={node.id} className={`sd-node is-${node.accent} s-${status}${selected ? " is-selected" : ""}${hoverId === node.id ? " is-hovered" : ""}${isDropTarget ? " is-drop-target" : ""}${armedConnect?.nodeId === node.id ? " is-connect-armed" : ""}`}

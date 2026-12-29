@@ -14,7 +14,7 @@ import "./systemDesign.css";
  * ignored: Sketchizi's own header already renders documents and save status, so the studio no longer duplicates them.
  */
 export default function SystemDesignStudio({ workspace, isDarkTheme, onOpenIconLibrary }) {
-  const { store, enabled, mode, simulate, loadRps, actions, canEdit, inspectorOpen, setInspectorOpen } = workspace;
+  const { store, enabled, simulate, loadRps, actions, canEdit, inspectorOpen, setInspectorOpen } = workspace;
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const rootRef = useRef(null);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -103,19 +103,23 @@ export default function SystemDesignStudio({ workspace, isDarkTheme, onOpenIconL
     return edge && isSystemDesignEdge(selectedElement) ? { kind: "edge", item: edge } : null;
   }, [snapshot.selectedIds, graph]);
 
+  // No part or line selected, nothing to set: the panel closes, and stays closed until Settings is pressed again.
+  const nothingSelected = !selection;
+  useEffect(() => { if (enabled && inspectorOpen && nothingSelected) setInspectorOpen(false); }, [enabled, inspectorOpen, nothingSelected, setInspectorOpen]);
+
   if (!enabled) return <div ref={rootRef} hidden />;
 
   return (
-    <div ref={rootRef} className={`sd-root${isDarkTheme ? " is-dark" : ""}`} data-testid="system-design-studio" data-mode={mode}>
-      <SystemDesignNodeOverlay graph={graph} simulation={simulation} simulate={showTelemetry} mode={mode} snapshot={snapshot}
+    <div ref={rootRef} className={`sd-root${isDarkTheme ? " is-dark" : ""}`} data-testid="system-design-studio">
+      <SystemDesignNodeOverlay graph={graph} simulation={simulation} simulate={showTelemetry} snapshot={snapshot}
         offset={offset} getHost={getHost} actions={actions} canEdit={canEdit} onOpenIconLibrary={onOpenIconLibrary} />
       {showStart && <StartScreen onBlank={() => setStartedTabs((tabs) => [...tabs, workspace.activeTabId])} onLoadBlueprint={actions.loadBlueprint} />}
-      {(canEdit || !showStart) && <BottomBar partsOnly={showStart} mode={mode} onModeChange={workspace.setMode} simulate={simulate} onSimulateChange={onSimulateChange}
-        loadRps={loadRps} onLoadChange={workspace.setLoadRps} onLoadBlueprint={actions.loadBlueprint} canEdit={canEdit} onClose={workspace.close}
+      {(canEdit || !showStart) && <BottomBar partsOnly={showStart} simulate={simulate} onSimulateChange={onSimulateChange}
+        loadRps={loadRps} onLoadChange={workspace.setLoadRps} onLoadBlueprint={actions.loadBlueprint} canEdit={canEdit}
         nodes={infra.nodes} edges={infra.edges} diagnostic={showTelemetry ? diagnostic : null} onFix={actions.applyPatches}
         onAddPart={actions.addNode} onMoreParts={onOpenIconLibrary} />}
       {toast && <div className="sd-toast" role="status" aria-live="polite">{toast}</div>}
-      <ContextualInspectorDrawer selection={selection} mode={mode} simulation={simulation} simulate={simulate} actions={actions} canEdit={canEdit}
+      <ContextualInspectorDrawer selection={selection} simulation={simulation} simulate={simulate} actions={actions} canEdit={canEdit}
         hasUpstreamConnections={selection?.kind === "node" && graph.edges.some((edge) => edge.to === selection.item.id)}
         open={inspectorOpen} tab={inspectorTab} onTabChange={setInspectorTab} onOpenIconLibrary={onOpenIconLibrary}
         onOpenInspector={(nextTab = "config") => { setInspectorTab(nextTab); setInspectorOpen(true); }} onClose={() => setInspectorOpen(false)} />
