@@ -49,7 +49,7 @@ const size = (gb) => (gb >= 1000 ? `${Math.round(gb / 100) / 10} TB` : gb < 1 ? 
 export function machineText(value) {
   const machine = readMachine(value);
   if (!machine) return "";
-  return [machine.cpu && `${machine.cpu} CPU`, machine.memory && size(machine.memory), machine.disk && `${size(machine.disk)} disk`].filter(Boolean).join(", ");
+  return [machine.cpu && `${machine.cpu} CPU`, machine.memory && size(machine.memory), machine.disk && `${size(machine.disk)} disk`].filter(Boolean).join(" · ");
 }
 
 /** The same sizes for Kubernetes ("500m", "512Mi", "4Gi"). */

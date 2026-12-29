@@ -31,9 +31,9 @@ test("a starter opens, breaks under more traffic, and one click repairs it", asy
   const advice = studio.locator(".sd-advice");
   await expect(advice).toContainText("API gateway is full: 25k/s arrive, 16k/s fit.");
   await expect(card(studio, "API gateway")).toContainText("25k of 16k/s · full");
-  await expect(card(studio, "API gateway")).toContainText("2 copies × 8k/s"); // also while traffic runs
+  await expect(card(studio, "API gateway")).toContainText("×2"); // also while traffic runs
   await advice.getByRole("button", { name: "Add 3 copies" }).click();
-  await expect(card(studio, "API gateway")).toContainText("5 copies × 8k/s");
+  await expect(card(studio, "API gateway")).toContainText("×5");
   await expect(card(studio, "API gateway")).toContainText("25k of 40k/s · ");
   await expect(advice).not.toContainText("API gateway");
 
@@ -126,7 +126,7 @@ test("the settings panel closes with the selection and stays closed", async ({ p
   await page.mouse.click(300, 600); // the empty canvas
   await expect(bar).toHaveCount(0);
   await expect(panel).toHaveCount(0);
-  await expect(card(studio, "Order Events")).toContainText("5 copies"); // what was typed is kept
+  await expect(card(studio, "Order Events")).toContainText("×5"); // what was typed is kept
   await select(studio, "Order Service");
   await expect(panel).toHaveCount(0);
 });
@@ -156,28 +156,33 @@ test("on a phone the bars stay inside the screen", async ({ page }) => {
 test("the machine of a part shows on its card, can be changed, and survives a reload", async ({ page }) => {
   const studio = await openSystemDesign(page);
   await studio.getByRole("button", { name: /^Order pipeline/ }).click();
-  await expect(card(studio, "Orders DB")).toContainText("4 CPU, 16 GB, 200 GB disk");
+  await expect(card(studio, "Orders DB")).toContainText("4 CPU · 16 GB · 200 GB disk");
   await expect(card(studio, "Client")).not.toContainText("CPU");
   await card(studio, "Order Service").locator(".sd-node-label").click({ force: true });
   await studio.getByRole("button", { name: "Settings" }).click();
   const machine = studio.getByRole("group", { name: "Machine of one copy" });
+  // No ring around what has the focus in this panel.
+  await machine.getByLabel("CPUs").focus();
+  const ring = (el) => { const style = getComputedStyle(el); return [style.outlineStyle, style.boxShadow]; };
+  expect(await machine.getByLabel("CPUs").evaluate(ring)).toEqual(["none", "none"]);
+  expect(await machine.locator(".sd-number").first().evaluate(ring)).toEqual(["none", "none"]);
   await machine.getByLabel("CPUs").fill("8");
   await machine.getByLabel("CPUs").press("Enter");
   await machine.getByLabel("Memory (GB)").fill("32");
   await machine.getByLabel("Memory (GB)").press("Enter");
-  await expect(card(studio, "Order Service")).toContainText("8 CPU, 32 GB");
+  await expect(card(studio, "Order Service")).toContainText("8 CPU · 32 GB");
   await expect(card(studio, "Order Service")).toContainText("Handles 288k/s"); // four times the CPUs; the memory changes nothing
-  await expect(card(studio, "Order Service")).toContainText("12 copies × 24k/s");
+  await expect(card(studio, "Order Service")).toContainText("×12");
   await page.keyboard.press("Control+Z");
   await page.keyboard.press("Control+Z");
-  await expect(card(studio, "Order Service")).toContainText("2 CPU, 4 GB");
+  await expect(card(studio, "Order Service")).toContainText("2 CPU · 4 GB");
   await expect(card(studio, "Order Service")).toContainText("Handles 72k/s"); // size and traffic go back together
   await page.keyboard.press("Control+Shift+Z");
   await page.keyboard.press("Control+Shift+Z");
-  await expect(card(studio, "Order Service")).toContainText("8 CPU, 32 GB");
+  await expect(card(studio, "Order Service")).toContainText("8 CPU · 32 GB");
   await page.waitForTimeout(1500); // saved a moment later
   await page.reload();
-  await expect(page.locator(".sd-node", { hasText: "Order Service" })).toContainText("8 CPU, 32 GB");
+  await expect(page.locator(".sd-node", { hasText: "Order Service" })).toContainText("8 CPU · 32 GB");
 });
 
 test("one bar at the bottom, nothing at the top, and the slider stays put while the advice changes", async ({ page }) => {
@@ -220,15 +225,15 @@ test("the settings panel leaves its part in view, and a number typed in it goes 
 
   await panel.getByLabel("Copies").fill("7");
   await card(studio, "Order Events").locator(".sd-node-label").click({ force: true }); // no Enter, straight to another part
-  await expect(card(studio, "Orders DB")).toContainText("7 copies × 4k/s");
-  await expect(card(studio, "Order Events")).toContainText("3 copies × 15k/s");
+  await expect(card(studio, "Orders DB")).toContainText("×7");
+  await expect(card(studio, "Order Events")).toContainText("×3");
   await expect(panel.getByLabel("Copies")).toHaveValue("3");
   await panel.getByLabel("One copy handles").press("ArrowUp");
   await expect(panel.getByLabel("One copy handles")).toHaveValue("15100");
   await panel.getByLabel("Copies").fill("90");
   await panel.getByLabel("Copies").press("Escape");
   await expect(panel.getByLabel("Copies")).toHaveValue("3");
-  await expect(card(studio, "Order Events")).toContainText("3 copies");
+  await expect(card(studio, "Order Events")).toContainText("×3");
 });
 
 test("on a tablet the settings panel also leaves its part in view", async ({ page }) => {
@@ -253,4 +258,16 @@ test("the browser cannot shift the cards away from where they are clicked", asyn
   await expect(card(studio, "Orders DB")).toBeInViewport({ ratio: 0.99 });
   const moved = await studio.locator(".sd-overlay").evaluate((layer) => { layer.scrollLeft = 80; return layer.scrollLeft; });
   expect(moved).toBe(0);
+});
+
+test("nothing on a card is cut off, idle or with traffic running", async ({ page }) => {
+  const studio = await openSystemDesign(page);
+  await studio.getByRole("button", { name: /^Read-heavy/ }).click();
+  const cut = () => studio.locator(".sd-node").evaluateAll((cards) => cards.flatMap((el) => [...el.querySelectorAll(".sd-node-label, .sd-node-sub, .sd-node-facts")]
+    .filter((line) => line.scrollWidth > line.clientWidth).map((line) => line.textContent)));
+  await expect(card(studio, "Cache")).toContainText("80% hit");
+  expect(await cut()).toEqual([]);
+  await studio.getByRole("button", { name: "Test traffic" }).click();
+  await expect(card(studio, "Load balancer")).toContainText(" of 40k/s · ");
+  expect(await cut()).toEqual([]);
 });

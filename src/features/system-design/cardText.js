@@ -1,5 +1,6 @@
-// The two lines under a card's name. Pure.
+// What a card says beside and under its name. Pure.
 
+import { machineText } from "./machine.js";
 import { getPrimitive } from "./primitives.js";
 import { formatRps, nodeCapacity } from "./trafficSimulator.js";
 
@@ -19,21 +20,28 @@ export function cardLine({ node, mode = "canvas", facets, telemetry = null, simu
     if (node.kind === "client") return { text: `Sends ${arrives}/s`, tone: "" };
     if (telemetry.status === "overloaded") return { text: `${arrives} of ${fits}/s · full`, tone: "hot" };
     if (telemetry.lag) return { text: `${arrives}/s, piling up`, tone: "warm" };
-    return { text: `${arrives} of ${fits}/s${telemetry.p95Ms == null ? "" : ` · ${telemetry.p95Ms} ms`}`, tone: "" };
+    return { text: `${arrives} of ${fits}/s${telemetry.p95Ms == null ? "" : ` · ${telemetry.p95Ms >= 10 ? Math.round(telemetry.p95Ms) : telemetry.p95Ms} ms`}`, tone: "" };
   }
   if (mode !== "canvas") return { text: [facets.sub, facets.badge === "external" ? "" : facets.badge].filter(Boolean).join(" · "), tone: "" };
   if (node.kind === "client") return { text: String(facets.sub || ""), tone: "" };
   return node.health === "degraded" ? { text: `Slow · handles ${fits}/s`, tone: "warm" } : { text: `Handles ${fits}/s`, tone: "" };
 }
 
-/** What it is made of: how many copies, how much one of them handles and what a cache answers by itself. Always the same words. */
-export function cardSize(node) {
+/** How many copies run, for the small mark beside the name. Empty where a number of copies means nothing. */
+export function cardCopies(node) {
+  const copies = Math.max(0, Number(node.replicas) || 0);
+  return node.kind === "client" || (NO_COPIES.has(node.kind) && copies <= 1) ? "" : `×${copies}`;
+}
+
+/** The quiet last line: what a cache answers by itself and the machine of one copy, or what one copy handles when no machine is filled in. */
+export function cardFacts(node) {
   if (node.kind === "client") return "";
-  const copies = Math.max(0, Number(node.replicas) || 0), cached = node.kind === "cdn" || node.kind === "redis" || getPrimitive(node.kind)?.cache;
-  const hit = cached ? `${Math.round((Number(node.cacheHitRate) || 0) * 100)}% hit` : "";
-  if (NO_COPIES.has(node.kind) && copies <= 1) return hit;
-  const each = `${formatRps(node.capacityPerReplica)}/s`;
-  return hit ? `${copies} × ${each} · ${hit}` : `${copies} ${copies === 1 ? "copy" : "copies"} × ${each}`;
+  const cached = node.kind === "cdn" || node.kind === "redis" || getPrimitive(node.kind)?.cache;
+  const machine = machineText(node.machine);
+  return [
+    cached ? `${Math.round((Number(node.cacheHitRate) || 0) * 100)}% hit` : "",
+    machine || (Number(node.replicas) > 1 ? `${formatRps(node.capacityPerReplica)}/s each` : ""),
+  ].filter(Boolean).join(" · ");
 }
 
 /** Parts that run in many places by themselves: a single one is not a weak spot. */

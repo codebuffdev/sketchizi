@@ -2,8 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PORTS, choosePorts, getPortPoint, nearestPort, pointAlong, roundedPath, routeOrthogonal } from "./orthogonalRouter.js";
 import { nodeFacets, serviceNames } from "./yamlPreview.js";
 import { formatRps, packetCountForRps, nodeCapacity } from "./trafficSimulator.js";
-import { machineText } from "./machine.js";
-import { cardLine, cardSize, edgeLabelPlace } from "./cardText.js";
+import { cardCopies, cardFacts, cardLine, edgeLabelPlace } from "./cardText.js";
 import { PrimitiveIcon } from "./PrimitiveIcon.jsx";
 import { isConnectKeyBlockedTarget, isConnectKeyEvent, resolveConnectKeyAction } from "./connectKeyboard.js";
 import { registerPlainCKeyClaim } from "../canvas/codeBlock/codeBlockShortcut.js";
@@ -324,14 +323,14 @@ export default function SystemDesignNodeOverlay({ graph, simulation, snapshot, o
           const utilizationPercent = Number.isFinite(utilization) ? Math.max(0, Math.min(100, Math.round(utilization * 100))) : utilization === Infinity ? 100 : 0;
           const rpsLabel = simulate && telemetry ? formatRps(telemetry.incomingRps) : "—";
           const p95Label = simulate && telemetry && telemetry.p95Ms != null ? telemetry.p95Ms + "ms" : "—";
-          const line = cardLine({ node, facets, telemetry, simulate }), size = cardSize(node), machine = machineText(node.machine);
+          const line = cardLine({ node, facets, telemetry, simulate }), copies = cardCopies(node), facts = cardFacts(node);
           const detailed = density !== "compact" && simulate && Boolean(telemetry); // a big card has a table for what the line says
           const runtimeMeta = (facets.badge || node.protocol || "TCP") + " · :" + (node.port || "—");
           const status = simulate && telemetry ? telemetry.status : node.health === "down" ? "down" : node.health === "degraded" ? "elevated" : "healthy";
           return (
             <div key={node.id} className={`sd-node is-${node.accent} s-${status}${selected ? " is-selected" : ""}${hoverId === node.id ? " is-hovered" : ""}${isDropTarget ? " is-drop-target" : ""}${armedConnect?.nodeId === node.id ? " is-connect-armed" : ""}`}
               style={{ left: node.x, top: node.y, width: node.width, height: node.height }} data-node-id={node.id} data-kind={node.kind}>
-              <div className={"sd-node-content is-" + density} data-lines={size && machine && density === "compact" ? 4 : undefined}>
+              <div className={"sd-node-content is-" + density}>
                 <div className="sd-node-head">
                   <button type="button" className={"sd-node-icon-button" + (node.customIcon ? " has-custom-icon" : "")}
                     title="Insert or change tech icon" aria-label={"Insert or change tech icon for " + node.label}
@@ -346,10 +345,12 @@ export default function SystemDesignNodeOverlay({ graph, simulation, snapshot, o
                   <div className="sd-node-title-wrap">
                     {editingId === node.id
                       ? <LabelEditor initial={node.label} onDone={(value) => finishEdit(node, value)} />
-                      : <strong className={`sd-node-label${machine && density === "compact" ? " is-one-line" : ""}`} title={node.label}>{node.label}</strong>}
-                    {!(detailed && !line.tone) && <span className={`sd-node-sub${line.tone ? ` is-${line.tone}` : ""}`}>{line.text}</span>}
-                    {size && <span className="sd-node-size">{size}</span>}
-                    {machine && <span className="sd-node-size">{machine}</span>}
+                      : <strong className={`sd-node-label${facts && density === "compact" ? " is-one-line" : ""}`} title={node.label}>{node.label}</strong>}
+                    <span className="sd-node-line">
+                      {!(detailed && !line.tone) && <span className={`sd-node-sub${line.tone ? ` is-${line.tone}` : ""}`}>{line.text}</span>}
+                      {copies && <span className="sd-node-copies" title={node.replicas === 1 ? "1 copy" : `${node.replicas} copies`}>{copies}</span>}
+                    </span>
+                    {facts && <span className="sd-node-facts">{facts}</span>}
                   </div>
                   {density !== "compact" && (simulate || status !== "healthy") && <span className={"sd-status s-" + status}>{STATUS_LABEL[status] || "Idle"}</span>}
                 </div>

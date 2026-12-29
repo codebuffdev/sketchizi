@@ -10,8 +10,8 @@ import { simulateTraffic } from "../trafficSimulator.js";
 const element = (kind, overrides) => ({ id: kind, isDeleted: false, version: 1, ...createNodeSkeleton(kind, { x: 0, y: 0 }, overrides) });
 
 test("a new part starts with a machine, and one that runs elsewhere has none", () => {
-  assert.equal(machineText(readNode(element("sql")).machine), "4 CPU, 16 GB, 200 GB disk");
-  assert.equal(machineText(readNode(element("microservice")).machine), "2 CPU, 4 GB");
+  assert.equal(machineText(readNode(element("sql")).machine), "4 CPU · 16 GB · 200 GB disk");
+  assert.equal(machineText(readNode(element("microservice")).machine), "2 CPU · 4 GB");
   assert.equal(readNode(element("cdn")).machine, undefined);
   assert.ok(!hasMachine("client"));
 });
@@ -44,7 +44,7 @@ test("CPUs scale what one copy handles, memory, disk and caches do not", () => {
 });
 
 test("sizes read well and nonsense is dropped", () => {
-  assert.equal(machineText({ cpu: 0.5, memory: 0.5, disk: 2000 }), "0.5 CPU, 512 MB, 2 TB disk");
+  assert.equal(machineText({ cpu: 0.5, memory: 0.5, disk: 2000 }), "0.5 CPU · 512 MB · 2 TB disk");
   assert.equal(readMachine({ cpu: "x", memory: -4 }), undefined);
   assert.equal(readMachine({ cpu: 1e9 }).cpu, 1024);
 });

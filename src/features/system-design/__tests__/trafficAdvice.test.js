@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { deriveArchitectureDiagnostic } from "../architectureDiagnostics.js";
 import { BLUEPRINTS } from "../blueprints.js";
-import { cardLine, cardSize, edgeLabelPlace } from "../cardText.js";
+import { cardCopies, cardFacts, cardLine, edgeLabelPlace } from "../cardText.js";
 import { createNodeMeta } from "../primitives.js";
 import { simulateTraffic } from "../trafficSimulator.js";
 import { nodeFacets } from "../yamlPreview.js";
@@ -60,12 +60,14 @@ test("a card says how much it handles, and while traffic runs how much of that a
   assert.match(line(gate, { mode: "k8s" }), /Deployment · 2\/2 pods/);
 });
 
-test("a card always says how many copies there are and what one of them handles", () => {
-  assert.equal(cardSize(n("g", "api-gateway", { replicas: 2, capacityPerReplica: 8000 })), "2 copies × 8k/s");
-  assert.equal(cardSize(n("o", "observability", { replicas: 1, capacityPerReplica: 600 })), "1 copy × 600/s");
-  assert.equal(cardSize(n("r", "redis", { replicas: 3, capacityPerReplica: 40000, cacheHitRate: 0.8 })), "3 × 40k/s · 80% hit");
-  assert.equal(cardSize(n("d", "cdn", { replicas: 1, cacheHitRate: 0.85 })), "85% hit");
-  assert.equal(cardSize(n("c", "client")), "");
+test("a card always says how many copies there are, and what one of them is", () => {
+  const says = (node) => [cardCopies(node), cardFacts(node)];
+  assert.deepEqual(says(n("g", "api-gateway", { replicas: 2, capacityPerReplica: 8000 })), ["×2", "8k/s each"]); // no machine filled in
+  assert.deepEqual(says(n("g", "api-gateway", { replicas: 2, machine: { cpu: 2, memory: 4 } })), ["×2", "2 CPU · 4 GB"]);
+  assert.deepEqual(says(n("o", "observability", { replicas: 1, capacityPerReplica: 600 })), ["×1", ""]);
+  assert.deepEqual(says(n("r", "redis", { replicas: 3, cacheHitRate: 0.8, machine: { cpu: 2, memory: 16 } })), ["×3", "80% hit · 2 CPU · 16 GB"]);
+  assert.deepEqual(says(n("d", "cdn", { replicas: 1, cacheHitRate: 0.85 })), ["", "85% hit"]);
+  assert.deepEqual(says(n("c", "client")), ["", ""]);
 });
 
 test("a line's name sits beside its longest stretch, and is left out where a card would cover it", () => {
