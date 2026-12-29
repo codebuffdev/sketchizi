@@ -13,6 +13,7 @@ import { findKubernetesCardId, syncKubernetesArrows } from "./features/kubernete
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import IconLibraryPanel from "./IconLibraryPanel";
+import { iconPicture } from "./features/icon-library/iconArt.js";
 import PropertiesPanel from "./PropertiesPanel";
 import { CaptureUpdateAction, getCommonBounds, newElementWith } from "@excalidraw/excalidraw";
 import { usePanelState } from "./features/navigation/usePanelState";
@@ -2523,7 +2524,7 @@ function App() {
               style={{ left: draggingIcon.x, top: draggingIcon.y }}
               aria-hidden="true"
             >
-              <img src={draggingIcon.icon.src} className={draggingIcon.icon.dark ? "is-dark-art" : undefined} alt="" draggable={false} />
+              <img src={iconPicture(draggingIcon.icon.src) || draggingIcon.icon.src} className={draggingIcon.icon.dark ? "is-dark-art" : undefined} alt="" draggable={false} />
             </div>
           )}
 

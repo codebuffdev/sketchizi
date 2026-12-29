@@ -6,6 +6,7 @@
 //
 // The three npm packages are only needed here, not by the app. Unpack them anywhere and run:
 //   node scripts/build-icon-packs.mjs <lucide-static dir> <devicon dir> <simple-icons dir>
+import { WHITE_LOGOS, inkWhiteLogo } from "./white-logos.mjs";
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, readdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -77,6 +78,8 @@ for (const slug of TITLES.simple) {
   files.set(slug, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="128" height="128"><path fill="#${icon.hex}" d="${path}"/></svg>`);
   logos.push({ file: slug, name: TITLES.names[slug] || icon.title, aliases: (icon.aliases?.aka || []).map((v) => v.toLowerCase()), tags: [], one: true });
 }
+for (const [name, svg] of files) files.set(name, inkWhiteLogo(name, svg));
+for (const logo of logos) if (WHITE_LOGOS.has(logo.file)) logo.one = true; // one color: it can be changed
 logos.sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
 
 /* ---- Which artwork disappears on a dark page? ---- */

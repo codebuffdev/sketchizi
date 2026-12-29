@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { kubernetesIcons } from "../../kubernetesArchitectureLibrary";
 import { umlIcons } from "../../umlLibrary";
 import { mindMapIcons } from "../../mindMapLibrary";
@@ -7,6 +7,7 @@ import { PALETTE_PRIMITIVES } from "../system-design/primitives.js";
 import { sketchIcons } from "./sketch/sketchIconCatalog.js";
 import { indexByKey, refreshStoredIcon } from "./catalog/iconCatalog.js";
 import { buildPacks, eraserPack } from "./packs/iconPacks.js";
+import { loadAllIconArt } from "./iconArt.js";
 import { loadIconPacks } from "./packs/loadIconPacks.js";
 
 const systemDesignIcons = PALETTE_PRIMITIVES.map((primitive) => ({
@@ -24,6 +25,7 @@ const systemDesignIcons = PALETTE_PRIMITIVES.map((primitive) => ({
 }));
 
 const NO_ICONS = [];
+const AZURE_AHEAD = 40;
 
 /** The packs of the icon library. Nothing is downloaded or built until the library is opened for the first time. */
 export function useIconPacks({ open, eraserCatalog, networkingIcons, favorites, recentIcons }) {
@@ -44,13 +46,25 @@ export function useIconPacks({ open, eraserCatalog, networkingIcons, favorites, 
   const packs = useMemo(() => (started ? buildPacks({
     ...(stored || {}),
     kubernetes: kubernetesIcons,
-    eraser: eraserCatalog || NO_ICONS,
+    // Not before the stored packs: alone, the few extra icons of these packs would be shown and downloaded first.
+    eraser: stored || failed ? eraserCatalog || NO_ICONS : NO_ICONS,
     uml: umlIcons,
     mindmaps: mindMapIcons,
     networking: networkingIcons,
     sketch: sketchIcons,
     systemDesign: systemDesignIcons,
-  }) : {}), [started, stored, eraserCatalog, networkingIcons]);
+  }) : {}), [started, stored, failed, eraserCatalog, networkingIcons]);
+
+  // Once the library is open and shown, the rest is loaded while nothing else is happening.
+  const azureRef = useRef(NO_ICONS);
+  azureRef.current = packs.azure || NO_ICONS;
+  useEffect(() => {
+    if (!stored || !open || navigator.connection?.saveData) return undefined;
+    const timer = setTimeout(() => {
+      loadAllIconArt().then(() => azureRef.current.slice(0, AZURE_AHEAD).forEach((icon) => { new Image().src = icon.src; }));
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [stored, open]);
 
   // Saved and recent entries are stored copies: show today's version of the icon, or the copy when it is gone.
   const byKey = useMemo(() => (started ? indexByKey([

@@ -7,6 +7,7 @@ import { catalogKey } from "./features/icon-library/catalog/iconCatalog.js";
 import { getIconSource, sourceIdOf } from "./features/icon-library/catalog/iconSources.js";
 import { MORE_PACKS, PACK_TABS, isMorePack, packLabel } from "./features/icon-library/packs/iconPacks.js";
 import { searchPacks } from "./features/icon-library/packs/searchPacks.js";
+import { iconPicture, loadIconPicture } from "./features/icon-library/iconArt.js";
 import { useIconPacks } from "./features/icon-library/useIconPacks.js";
 import VirtualIconGrid from "./features/icon-library/VirtualIconGrid.jsx";
 import SkIcon from "./ui/icons/SkIcon.jsx";
@@ -22,6 +23,18 @@ const categoryOf = (icon) => (icon.sketchCategory || icon.category || "").replac
 // Broken or unreachable artwork shows a neutral placeholder instead of a broken-image glyph.
 function handleArtworkError(event) {
   event.currentTarget.closest(".icon-lib-art")?.classList.add("is-missing");
+}
+
+function Artwork({ icon }) {
+  const [, setLoaded] = useState(false);
+  const picture = iconPicture(icon.src);
+  useEffect(() => {
+    if (picture) return undefined;
+    let shown = true;
+    loadIconPicture(icon.src).then(() => { if (shown) setLoaded((value) => !value); });
+    return () => { shown = false; };
+  }, [picture, icon.src]);
+  return <img src={picture || undefined} className={icon.dark ? "is-dark-art" : undefined} alt="" draggable={false} loading="lazy" decoding="async" onError={handleArtworkError} />;
 }
 
 function tooltip(icon) {
@@ -116,7 +129,7 @@ export default function IconLibraryPanel({
           <span className="icon-lib-art">
             {icon.source === "system-design"
               ? <PaletteBadge kind={icon.kind} />
-              : <img src={icon.src} className={icon.dark ? "is-dark-art" : undefined} alt="" draggable={false} loading="lazy" decoding="async" onError={handleArtworkError} />}
+              : <Artwork icon={icon} />}
           </span>
           <span className="icon-lib-name">{icon.name}</span>
         </button>
@@ -200,7 +213,7 @@ export default function IconLibraryPanel({
         {["basic", "logos", "aws", "gcp"].includes(view) && failedNote}
         {listed.length > 0
           ? <VirtualIconGrid className="icon-lib-grid icon-lib-scroll" items={listed} renderItem={card} columns={COLUMNS} estimatedRowHeight={64} resetKey={`${view}|${category}`} />
-          : !failed && <p className="icon-lib-note" role="status">{view === "saved" ? "Nothing saved yet. Point at an icon and press its star." : ["azure", "cisco", "oracle", "fabric", "dynamics"].includes(view) ? "These icons need an internet connection." : "Loading icons…"}</p>}
+          : !failed && <p className="icon-lib-note" role="status">{view === "saved" ? "Nothing saved yet. Point at an icon and press its star." : !loading && ["azure", "cisco", "oracle", "fabric", "dynamics"].includes(view) ? "These icons need an internet connection." : "Loading icons…"}</p>}
       </>
     );
   }

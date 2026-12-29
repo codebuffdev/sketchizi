@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { normalizeCommitMessage, resolveBuildMetadata } from "./src/config/buildMetadata.js";
+import { iconArtPlugin } from "./scripts/vite-icon-art-plugin.mjs";
 import { sketchiziPrecachePlugin } from "./scripts/vite-precache-plugin.mjs";
 import { lazyMermaidPlugin } from "./scripts/vite-lazy-mermaid-plugin.mjs";
 import { onRequestGet as eraserCatalog } from "./functions/api/eraser-catalog.js";
@@ -135,7 +136,7 @@ export default defineConfig({
   // The grammar checker runs in a module worker and finds its .wasm file next to itself.
   worker: { format: "es" },
   optimizeDeps: { exclude: ["harper.js"] },
-  plugins: [lazyMermaidPlugin(), react(), sketchiziPagesFunctionsDev(), sketchiziPrecachePlugin()],
+  plugins: [lazyMermaidPlugin(), react(), sketchiziPagesFunctionsDev(), iconArtPlugin(), sketchiziPrecachePlugin()],
   server: {
     proxy: {
       "/collaboration": {

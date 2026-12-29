@@ -4,7 +4,7 @@ const PROXY_BASE = "https://wsrv.nl/?url=";
 async function fetchIcon(name) {
   const originUrl = `${STORAGE_BASE}${encodeURIComponent(name)}`;
   try {
-    const response = await fetch(originUrl, { headers: { accept: "image/svg+xml,text/plain;q=0.9,*/*;q=0.8" } });
+    const response = await fetch(originUrl, { headers: { accept: "image/svg+xml,text/plain;q=0.9,*/*;q=0.8" }, cf: { cacheEverything: true, cacheTtl: 30 * 24 * 3600 } });
     if (response.ok) return response;
   } catch {}
   const proxyResponse = await fetch(`${PROXY_BASE}${encodeURIComponent(originUrl)}`);

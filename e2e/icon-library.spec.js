@@ -27,6 +27,9 @@ const pack = (page, name) => page.locator(`${PANEL} .icon-lib-packs`).getByRole(
 const search = (page, value) => page.getByLabel("Search icons").fill(value);
 const add = (page, name) => page.locator(PANEL).getByRole("button", { name: `Add ${name} to canvas`, exact: true }).first().click();
 
+/** The picture shown is this stored file, wherever it was loaded from. */
+const expectDrawing = (img, path) => expect.poll(() => img.evaluate(async (node, file) => (node.src ? (await (await fetch(node.src)).text()) === (await (await fetch(file)).text()) : false), path), { timeout: 8000 }).toBe(true);
+
 /** What was saved in the browser: the elements of the open canvas and their files. */
 async function savedScene(page) {
   return page.evaluate(async () => {
@@ -81,7 +84,7 @@ test("one search finds the icon in every pack, best match first, and Enter adds 
   await search(page, "s3");
   await expect(page.locator(`${PANEL} .icon-lib-heading h3`).first()).toHaveText("AWS");
   await expect(page.locator(`${CARD}.is-best .icon-lib-name`)).toHaveText("S3");
-  await expect(page.locator(`${CARD}.is-best img`)).toHaveAttribute("src", /^\/aws-icons\//);
+  await expectDrawing(page.locator(`${CARD}.is-best img`), "/aws-icons/Arch_Storage/32/Arch_Amazon-Simple-Storage-Service_32.svg");
   await search(page, "redis");
   await expect(page.locator(`${CARD}.is-best .icon-lib-name`)).toHaveText("Redis");
   await page.getByLabel("Search icons").press("Enter");
@@ -191,7 +194,7 @@ test("a Google Cloud icon saved before keeps its star, shows the stored artwork 
   await page.addInitScript(() => localStorage.setItem("diagram-app-favorites", JSON.stringify([{ id: "gcp-bigquery", iconName: "gcp-bigquery", name: "Gcp Bigquery", source: "eraser", src: "/api/eraser-icon?name=gcp-bigquery.svg" }])));
   await openLibrary(page);
   const saved = page.locator(PANEL).getByRole("region", { name: "Saved" });
-  await expect(saved.locator("img")).toHaveAttribute("src", "/icon-packs/gcp/gcp-bigquery.svg");
+  await expectDrawing(saved.locator("img"), "/icon-packs/gcp/gcp-bigquery.svg");
   await add(page, "BigQuery");
   await expect(page.getByText("Added BigQuery to canvas")).toBeVisible();
   await saved.getByRole("button", { name: "Remove BigQuery from saved" }).click();
@@ -228,4 +231,33 @@ test("a color logo keeps its color on a dark canvas", async ({ page }) => {
   });
   expect(colors.red).toBeGreaterThan(300);
   expect(colors.pink).toBeLessThan(colors.red / 4);
+});
+
+const allDrawn = (page) => page.waitForFunction((panel) => {
+  const box = document.querySelector(`${panel} .icon-lib-scroll`)?.getBoundingClientRect();
+  const seen = [...document.querySelectorAll(`${panel} .icon-lib-card img`)].filter((img) => { if (img.getAttribute("src")?.startsWith("/api/")) return false; const r = img.getBoundingClientRect(); return box && r.bottom > box.top && r.top < box.bottom; });
+  return seen.length > 14 && seen.every((img) => img.complete && img.naturalWidth > 0);
+}, PANEL);
+
+test("stored icons come in a few packed files, not one request each", async ({ page }) => {
+  const asked = [];
+  page.on("request", (request) => { const path = new URL(request.url()).pathname; if (/icon-art-.*\.json$|^\/(icon-packs|aws-icons|kubernetes-icons)\//.test(path)) asked.push(path); });
+  await openLibrary(page);
+  await allDrawn(page);
+  for (const name of ["Logos", "AWS", "GCP", "K8s"]) { await pack(page, name); await page.waitForTimeout(50); await allDrawn(page); }
+  await add(page, "Pod");
+  await expect(page.getByText("Added Pod to canvas")).toBeVisible();
+  expect(asked.filter((path) => !path.endsWith(".json"))).toEqual([]);
+  expect(asked.length).toBeGreaterThan(0);
+});
+
+test("when the packed files cannot be loaded, every icon still shows from its own file", async ({ page, context }) => {
+  await context.route(/icon-art-.*\.json$/, (route) => route.abort());
+  await openLibrary(page);
+  await allDrawn(page);
+  await pack(page, "AWS");
+  await page.waitForTimeout(50);
+  await allDrawn(page);
+  await add(page, "Lambda");
+  await expect(page.getByText("Added Lambda to canvas")).toBeVisible();
 });

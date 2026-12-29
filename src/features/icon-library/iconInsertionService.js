@@ -2,6 +2,7 @@ import { DEFAULT_FONT_FAMILY_ID } from "../canvas/fontFamilyDefaults.js";
 import { putCachedFiles } from "../workspace/binaryFileCache.js";
 import { buildIconMetadata } from "./styling/iconSourceRegistry.js";
 import { getVisibleCanvasRect, nextFreeSpot } from "./clickPlacement.js";
+import { packedIconSvg } from "./iconArt.js";
 import { iconFile } from "./iconFile.js";
 import { ICON_SIZE, ICON_SLOT_WIDTH, iconWithName } from "./iconWithName.js";
 import { CaptureUpdateAction, restoreElements, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
@@ -290,8 +291,10 @@ export function createIconInserter({ apiRef, gridEnabled, gridSize, markRecently
     }
 
     // Same-origin (the Eraser files come through our proxy), so the drawing gets a self-contained SVG.
-    fetch(icon.src, { cache: "force-cache" })
-      .then((response) => {
+    packedIconSvg(icon.src)
+      .then(async (packed) => {
+        if (packed) return packed;
+        const response = await fetch(icon.src, { cache: "force-cache" });
         if (!response.ok) throw new Error(`Icon request failed (${response.status})`);
         return response.text();
       })

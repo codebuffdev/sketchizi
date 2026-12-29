@@ -152,3 +152,11 @@ test("the panel: a dialog beside the dock with search, close, saved and accessib
   assert.match(css, /left: calc\(var\(--ch-edge, 14px\) \+ var\(--safe-left, 0px\) \+ 66px\);\s*width: 336px;/);
   assert.match(css, /\.icon-lib-grid \{[^}]*grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
 });
+
+test("no logo is drawn all in white: it would be invisible on a light canvas", () => {
+  for (const { file, dark } of json("logoPack")) {
+    if (dark) continue; // drawn (mostly) in black
+    const paints = [...read(`public/icon-packs/logos/${file}.svg`).matchAll(/(?:fill|stroke|stop-color)[=:]\s*"?(#[0-9a-f]{3,6}|white)\b/gi)].map((m) => m[1].toLowerCase());
+    assert.ok(!paints.length || paints.some((paint) => !["#fff", "#ffffff", "white"].includes(paint)), file);
+  }
+});
