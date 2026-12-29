@@ -199,6 +199,8 @@ test("dock flow: Icon Appearance appears for Essential icons only; other categor
   for (const excluded of [aws, k8s, net, imported]) {
     assert.deepEqual(dockFor([excluded]), { iconSelection: false, iconOnlySelection: false, isVisible: false }, `${excluded.id}: no Icon Appearance`);
   }
+  // Two of them can be aligned, but have no color: not the bar of a shape.
+  assert.deepEqual(dockFor([aws, k8s]), { iconSelection: false, iconOnlySelection: true, isVisible: true });
   // Mixed: the dock and its Icon Appearance group are offered because an Essential icon is selected...
   const mixed = dockFor([imageEl("e", "f", libraryMeta), aws, shapeEl("box")]);
   assert.equal(mixed.iconSelection, true);

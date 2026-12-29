@@ -125,6 +125,9 @@ test("an icon is colored from the same bar as shapes, with one click, and its na
   await add(page, "User");
   await closeLibrary(page);
   const bar = page.getByRole("toolbar", { name: "Icon options" });
+  // Selected, it shows only its color: the full bar waits for a click on that.
+  await expect(bar.getByRole("button")).toHaveCount(1);
+  await bar.getByRole("button", { name: "Icon color" }).click();
   await expect(bar.getByRole("button", { name: "Black icon" })).toHaveAttribute("aria-pressed", "true");
   await bar.getByRole("button", { name: "Red icon" }).click();
   await expect(bar.getByRole("button", { name: "Red icon" })).toHaveAttribute("aria-pressed", "true");
@@ -137,6 +140,25 @@ test("an icon is colored from the same bar as shapes, with one click, and its na
     for (let i = 10; i < 40; i += 1) { set.call(input, `#1234${i}`); input.dispatchEvent(new Event("input", { bubbles: true })); }
   });
   await expect.poll(async () => (await looks(page)).User, { timeout: 10_000 }).toBe("#123439 3 #1e1e1e");
+  // The next time it is selected there is only the dot again.
+  await page.mouse.click(300, 600);
+  await expect(page.locator(".sketchizi-tool-options-dock.is-open")).toHaveCount(0);
+  await page.keyboard.press("Control+a");
+  await expect(bar.getByRole("button")).toHaveCount(1);
+});
+
+test("several color logos show no colors, only Align and a way to the other options", async ({ page }) => {
+  await openLibrary(page);
+  for (const name of ["Docker", "Python"]) await add(page, name);
+  await closeLibrary(page);
+  await page.mouse.click(300, 600);
+  await page.keyboard.press("Control+a");
+  const bar = page.getByRole("toolbar", { name: "2 selected options" });
+  await expect(bar.getByRole("button")).toHaveCount(2);
+  await expect(bar.getByRole("button", { name: "Align & Arrange" })).toBeVisible();
+  await bar.getByRole("button", { name: "More options" }).click();
+  await expect(bar.getByRole("button", { name: "Layer order" })).toBeVisible();
+  await expect(bar.locator(".sk-opt-swatch")).toHaveCount(0);
 });
 
 test("one click colors several icons and the shape beside them; color logos keep theirs; one undo takes it back", async ({ page }) => {
@@ -147,7 +169,10 @@ test("one click colors several icons and the shape beside them; color logos keep
   await expect(page.locator(".sketchizi-tool-options-dock.is-open")).toHaveCount(0); // a color logo alone has nothing to color
   await page.mouse.click(300, 600); // the keyboard back to the canvas
   await page.keyboard.press("Control+a");
-  await page.getByRole("toolbar", { name: "3 selected options" }).getByRole("button", { name: "Green icon" }).click();
+  const three = page.getByRole("toolbar", { name: "3 selected options" });
+  await expect(three.getByRole("button", { name: "Align & Arrange" })).toBeVisible();
+  await three.getByRole("button", { name: "Icon color" }).click();
+  await three.getByRole("button", { name: "Green icon" }).click();
   await expect.poll(() => looks(page), { timeout: 10_000 }).toEqual({ User: "#3a9663  #1e1e1e", Database: "#3a9663  #1e1e1e", Docker: "  #1e1e1e" });
 
   await page.keyboard.press("Escape");

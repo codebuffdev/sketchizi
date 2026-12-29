@@ -22,7 +22,6 @@ import { applyLineGeometryStyle, getLineGeometryStyle } from "../../features/can
 import { arrangeScene } from "../../features/canvas/arrangeScene.js";
 import { commitStyleScene } from "../../features/canvas/styleOnlyUpdate.js";
 import { useIconAppearance } from "../../features/icon-library/styling/useIconAppearance.js";
-import { getIconTargetKind } from "../../features/icon-library/styling/iconClassifier.js";
 import { deriveIconDockState } from "../../features/icon-library/styling/iconDockState.js";
 import { iconNamesOf } from "../../features/icon-library/iconFile.js";
 import { ICON_RESTORE_PATCH, ICON_WIDTHS, iconColorPatch, iconWidthPatch } from "../../features/icon-library/styling/iconBarModel.js";
@@ -149,6 +148,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const colorPickerProps = { presets: COLORS, recentCustomColors, onCommit: (color) => commitRecent(color, COLORS), onEndSession: endPickSession };
   const dockRef = useRef(null);
   const { openId, toggle: togglePanel, close: closePanel } = useOptionsPanel(dockRef);
+  const [openIconBar, setOpenIconBar] = useState(null); // the icons whose full bar was asked for
   const compact = useCompactOptions();
   const isRow = useDockRow();
   const knownLineElementIdsRef = useRef(null);
@@ -235,8 +235,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   // to the previous selection for one render after a click.
   const everySelected = liveSelected.length ? liveSelected : selectedFromProps;
   // An icon and the name under it are selected together. The options are those of the icon; the name keeps its look.
-  const pictures = everySelected.filter((element) => element.type === "image");
-  const iconNames = pictures.length === 1 || pictures.some(getIconTargetKind) ? iconNamesOf(everySelected) : [];
+  const iconNames = iconNamesOf(everySelected);
   const selected = iconNames.length ? everySelected.filter((element) => !iconNames.includes(element)) : everySelected;
   const selectionKey = selected.map((element) => element.id).sort().join("|");
   const iconAppearance = useIconAppearance({ apiRef, selectedElements: selected, canvasRevision });
@@ -250,6 +249,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     if (previousSelectionKeyRef.current === selectionKey) return;
     previousSelectionKeyRef.current = selectionKey;
     closePanel();
+    setOpenIconBar(null);
   }, [selectionKey, closePanel]);
   const editingTextElement = appState.editingTextElement?.type === "text" ? appState.editingTextElement : null;
   const selectionType = lead ? styleElementType(lead) : editingTextElement?.type || null;
@@ -285,6 +285,10 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     selected, isSelection, supported, canEdit, hasTargets: hasIcons,
   });
   const dockPresence = usePresence(isVisible, 150);
+  // Icons are mostly selected to be moved: their bar starts as one button, and opens for this selection when asked.
+  const iconBarClosed = iconOnlySelection && openIconBar !== selectionKey;
+  const wasIconBarClosedRef = useRef(false);
+  if (isVisible) wasIconBarClosedRef.current = iconBarClosed;
   // Text gets its own slim capsule (see textDock/TextContextDock.jsx); every other tool keeps the generic groups.
   const textDockMode = isText && !iconOnlySelection;
   const first = lead || editingTextElement;
@@ -800,6 +804,18 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     layer: ["Layer order", <LayerStrip onMove={moveLayers} />, "is-strip"],
   };
   const [panelLabel, panelContent, panelClass] = PANELS[openId] || [];
+  const openFullIconBar = (event) => {
+    setOpenIconBar(selectionKey);
+    if (compact) togglePanel(showColor ? "color" : "more");
+    // By keyboard: the button that was pressed is gone, so the focus moves on to what it opened.
+    if (event.detail === 0) requestAnimationFrame(() => dockRef.current?.querySelector(".sk-opt-swatch.is-active, .sk-opt-bar button")?.focus());
+  };
+  const colorSample = targetColor === "transparent" ? <span className="sk-opt-dot is-none" aria-hidden="true" />
+    : targetColor ? <ColorDot color={onCanvas(targetColor)} />
+      : <span className="sk-opt-dot is-rainbow" aria-hidden="true" />; // an icon in several colors of its own
+  const iconBarButton = compact
+    ? <PanelButton label={showColor ? "Color" : "Details"} open={false} stacked onClick={openFullIconBar}>{showColor ? colorSample : <OptIcon d={ICONS.sliders} />}</PanelButton>
+    : <IconButton name={showColor ? "Icon color" : "More options"} onClick={openFullIconBar}>{showColor ? colorSample : <OptIcon d={ICONS.sliders} />}</IconButton>;
   const detailsButton = (
     <PanelButton label="Details" name="More options" open={openId === "more"} stacked onClick={() => togglePanel("more")}><OptIcon d={ICONS.sliders} /></PanelButton>
   );
@@ -807,7 +823,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   return (
     <div
       ref={dockRef}
-      className={`sketchizi-tool-options-dock${isVisible ? " is-open" : " is-collapsed"}${textDockMode ? " is-text-dock" : ""}${compact ? " is-compact" : ""}`}
+      className={`sketchizi-tool-options-dock${isVisible ? " is-open" : " is-collapsed"}${textDockMode ? " is-text-dock" : ""}${compact ? " is-compact" : ""}${wasIconBarClosedRef.current ? " is-icon-dot" : ""}`}
       role="toolbar"
       aria-label={`${title} options`}
       data-tool={type}
@@ -830,10 +846,13 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
         {/* The panel sits outside the bar: the bar may scroll sideways, and would clip it. */}
         {openId && panelContent && <OptionsPanel label={panelLabel} className={panelClass} anchored={!compact}>{panelContent}</OptionsPanel>}
         <div className="sk-opt-bar">
-        {compact ? <>
+        {iconBarClosed ? <>
+          {iconBarButton}
+          {arrangeButton}
+        </> : compact ? <>
           {kindButton}
           {showColor && <PanelButton label="Color" open={openId === "color"} stacked onClick={() => togglePanel("color")}>
-            {targetColor === "transparent" ? <span className="sk-opt-dot is-none" aria-hidden="true" /> : <ColorDot color={onCanvas(targetColor)} />}
+            {colorSample}
           </PanelButton>}
           {showStrokeWidth && <PanelButton label="Width" name={`Width: ${strokeWidth}${widthUnit}`} open={openId === "width"} stacked onClick={() => togglePanel("width")}><LineSample width={strokeWidth} length={30} /></PanelButton>}
           {showStrokeStyle && <PanelButton label="Style" name={`Line style: ${strokeStyle}`} open={openId === "style"} stacked onClick={() => togglePanel("style")}><LineSample dash={strokeStyle} length={30} /></PanelButton>}

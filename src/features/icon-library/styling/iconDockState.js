@@ -12,7 +12,7 @@
 export function deriveIconDockState({ selected = [], isSelection = false, supported = false, canEdit = true, hasTargets = false } = {}) {
   const iconSelection = Boolean(isSelection && hasTargets);
   // Only pictures: the bar shows what applies to icons (color, line width, opacity, layer order, align).
-  const iconOnlySelection = iconSelection && selected.length > 0 && selected.every((element) => element?.type === "image");
+  const iconOnlySelection = Boolean(isSelection) && (iconSelection || selected.length > 1) && selected.every((element) => element?.type === "image");
   const isVisible = Boolean(canEdit && (isSelection ? supported || selected.length > 1 || iconSelection : supported));
   return { iconSelection, iconOnlySelection, isVisible };
 }

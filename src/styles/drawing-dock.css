@@ -149,6 +149,7 @@
   border: 1px solid var(--dd-line); border-radius: 16px; background: var(--dd-surface); box-shadow: var(--dd-shadow); transition: opacity .15s ease;
 }
 .sketchizi-tool-options-dock.is-collapsed { opacity: 0; pointer-events: none; }
+.sketchizi-tool-options-dock.is-icon-dot.is-collapsed { transition: none; } /* its content is gone at once: fading would show the bar of the tool */
 .sk-opt-bar { display: flex; align-items: center; gap: 2px; padding: 5px 8px; overflow: auto hidden; scrollbar-width: none; border-radius: inherit; }
 .sk-opt-bar::-webkit-scrollbar { display: none; }
 .sk-opt-bar > * { flex: 0 0 auto; }
