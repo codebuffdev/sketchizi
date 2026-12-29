@@ -2,8 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { applyPlan, planTargets, shorterRoutes } from "../src/features/network-lab/applyPlan.js";
+import { adviceFor, shortProblem } from "../src/features/network-lab/networkAdvice.js";
+import { autoSetup } from "../src/features/network-lab/networkAutoSetup.js";
+import { EXAMPLES } from "../src/features/network-lab/networkExamples.js";
+import { applyFix } from "../src/features/network-lab/networkFixes.js";
+import { W } from "../src/features/network-lab/networkGeometry.js";
 import { exampleLab } from "../src/features/network-lab/networkExample.js";
-import { patchConfig, readLab } from "../src/features/network-lab/networkModel.js";
+import { patchConfig, patchPort, readLab } from "../src/features/network-lab/networkModel.js";
 import { findProblems, mainAddress, ping } from "../src/features/network-lab/networkSim.js";
 import { createLab, describeLab, setLabDescriber } from "../src/features/network-lab/newLab.js";
 import { labInWords } from "../src/features/network-lab/networkWords.js";
@@ -84,4 +89,47 @@ test("several routes the same way are joined, and nothing else is", () => {
   // A smaller network inside the group goes another way: joining the rest could take its packets along.
   const inside = patchConfig(start, id, { routes: [route("10.1.0.0", 16, "10.0.0.2"), route("10.1.1.0", 25, "10.0.0.2"), route("10.1.1.0", 24, "203.0.113.1")] });
   assert.deepEqual(shorterRoutes(inside), []);
+});
+
+test("pressing the offered button until it is gone repairs the broken example", () => {
+  let lab = EXAMPLES.find((item) => item.id === "broken").make(), pressed = 0;
+  const advice = () => adviceFor(findProblems(lab), autoSetup(lab).changes.length > 0);
+  assert.equal(advice().length, 4, "the four faults, without what follows from them");
+  assert.ok(advice().every((item) => item.fix && !item.setup));
+  for (; advice()[0]?.fix && pressed < 8; pressed += 1) lab = applyFix(lab, advice()[0].fix);
+  if (advice()[0]?.setup) lab = autoSetup(lab).lab;
+  assert.deepEqual(advice(), []);
+  everyoneReachesEveryone(lab);
+});
+
+test("a healthy network says nothing, and one that only waits for addresses offers to fill them in", () => {
+  assert.deepEqual(adviceFor(findProblems(exampleLab()), false), []);
+  const [only, more] = adviceFor([{ level: "setup", text: "PC1 has no address yet.", device: "a" }], true);
+  assert.equal(only.setup, true);
+  assert.equal(more, undefined);
+  const stuck = adviceFor([{ level: "warn", text: "w", device: "a" }, { level: "bad", text: "b", device: "a" }], true);
+  assert.deepEqual(stuck.map((item) => item.text.slice(0, 1)), ["T", "b", "w"], "what no button repairs comes last, the worst first");
+});
+
+test("a card says what is wrong with its machine in a few words that fit", () => {
+  const lab = EXAMPLES.find((item) => item.id === "broken").make(), problems = findProblems(lab);
+  const said = (name) => shortProblem(problems, by(lab, name).id)?.text;
+  assert.equal(said("Dev-PC"), "wrong gateway");
+  assert.equal(said("SW1"), "VLAN is missing");
+  assert.equal(said("Sales-PC"), undefined);
+  for (const text of ["R1 and R2 both have the address 10.0.0.1.", "PC1 did not get an address.", "NAT on R1 uses the pool x, which does not exist.", "R1 and R2 do not exchange routes (OSPF): the areas differ."]) assert.ok(shortProblem([{ level: "bad", text, device: "a" }], "a").text.length <= 16, text);
+});
+
+test("machines of older networks still stand clear of each other", () => {
+  assert.ok(W <= 154, "new machines used to be placed at least 154 apart");
+});
+
+test("a machine plugged into a VLAN that does not exist is moved to the one where its gateway is", () => {
+  const lab = EXAMPLES.find((item) => item.id === "office").make(), wrong = patchPort(lab, by(lab, "SW1").id, "Fa0/3", { vlan: 30 });
+  const [first, ...others] = adviceFor(findProblems(wrong));
+  assert.equal(first.fix.label, "Put SW1 Fa0/3 in VLAN 20");
+  assert.deepEqual(others, [], "the same repair is offered once");
+  assert.deepEqual(findProblems(applyFix(wrong, first.fix)), []);
+  const asking = ["a", "b"].map((device) => ({ level: "warn", text: `${device} did not get an address.`, device, fix: { type: "lease", device, label: "Ask again" } }));
+  assert.equal(adviceFor(asking).length, 2);
 });

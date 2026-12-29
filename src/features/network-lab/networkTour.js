@@ -16,7 +16,7 @@ export function labTour(lab) {
   const hosts = of("host"), routers = of("router"), switches = of("switch");
   if (!lab.devices.length) return steps;
   const kinds = [["router", "router"], ["switch", "switch"], ["pc", "PC"], ["server", "server"]].map(([kind, word]) => [lab.devices.filter((device) => device.kind === kind).length, word]).filter(([number]) => number).map(([number, word]) => count(number, word));
-  add("The whole network", `${kinds.length ? `${of("internet").length ? "Connected to the Internet:" : "It has"} ${list(kinds, 9)}.` : "This is the Internet."} A green cable works; a red one is set up wrong.`, lab.devices.map((device) => device.id));
+  add("The whole network", `${kinds.length ? `${of("internet").length ? "Connected to the Internet:" : "It has"} ${list(kinds, 9)}.` : "This is the Internet."} A red cable is set up wrong.`, lab.devices.map((device) => device.id));
 
   for (const router of routers.slice(0, 3)) {
     const near = interfacesOf(router).filter((item) => item.ip && isUp(lab, router, item));

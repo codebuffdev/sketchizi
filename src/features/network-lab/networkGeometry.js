@@ -1,6 +1,6 @@
 // Where machines and cables are on the page: shared by the tab and its picture.
 
-export const W = 124, H = 82;
+export const W = 150, H = 60;
 export const centre = (device) => ({ x: device.x + W / 2, y: device.y + H / 2 });
 
 /** The line of each cable, cut off at the edge of the machines. Several cables between two machines lie side by side. */

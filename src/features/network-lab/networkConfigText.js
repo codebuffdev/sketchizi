@@ -74,7 +74,7 @@ export function configText(device, { paste = false } = {}) {
 export function shortAddress(device) {
   const role = roleOf(device), { config } = device;
   if (role === "switch") { const count = Object.keys(config.vlans).length - 1; return count ? `VLAN ${vlanList(Object.keys(config.vlans).map(Number).filter((vlan) => vlan !== 1))}` : "One network"; }
-  if (role === "internet") return "The outside world";
+  if (role === "internet") return "Outside world";
   const list = [...Object.values(config.ports), ...Object.values(config.subs || {})].map((port) => (port.mode === "dhcp" ? port.lease || { waiting: true } : port)).filter((port) => port.ip || port.waiting);
   if (!list.length) return "No address yet";
   if (list[0].waiting) return "Asking for an address";

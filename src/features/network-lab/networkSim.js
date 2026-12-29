@@ -64,8 +64,17 @@ function whyNoAnswer(lab, device, item, ip) {
   if (!linkAt(lab, owner.device.id, owner.item.port)) return { reason: `${owner.device.name} has the address ${ip}, but no cable in ${owner.item.port}.` };
   const without = { ...lab, devices: lab.devices.map((entry) => (roleOf(entry) === "switch" ? { ...entry, config: { vlans: { 1: "" }, ports: Object.fromEntries(portsOf(entry).map(({ name }) => [name, { up: entry.config.ports[name].up, mode: "access", vlan: 1 }])) } } : entry)) };
   const wired = reach(without, device, item.port).some((entry) => entry.device.id === owner.device.id);
-  if (wired) return { reason: `${owner.device.name} (${ip}) is in another VLAN. Frames do not cross from one VLAN to another; a router has to pass them on.` };
+  if (wired) return { reason: `${owner.device.name} (${ip}) is in another VLAN. Frames do not cross from one VLAN to another; a router has to pass them on.`, fix: ip === gatewayOf(device) ? moveToVlan(lab, next, far.port) : undefined };
   return { reason: `${owner.device.name} (${ip}) is not on the same network as ${device.name}: there is no path between them without a router. Check the masks.` };
+}
+/** The VLAN in which the machine at this switch port finds its gateway, as a repair; undefined when no VLAN of the switch does that. */
+function moveToVlan(lab, device, port) {
+  const link = linkAt(lab, device.id, port), host = link && deviceById(lab, otherEnd(link, device.id).device);
+  if (!host || roleOf(device) !== "switch" || roleOf(host) !== "host" || device.config.ports[port].mode === "trunk") return undefined;
+  const item = interfacesOf(host).find((entry) => entry.ip), gateway = gatewayOf(host);
+  if (!item || !gateway) return undefined;
+  const vlan = Object.keys(device.config.vlans).map(Number).find((id) => reach(patchPort(lab, device.id, port, { vlan: id }), host, item.port).some((entry) => entry.item.ip === gateway));
+  return vlan && { type: "port", device: device.id, port, change: { vlan }, label: `Put ${at(device, port)} in VLAN ${vlan}` };
 }
 const off = (device, port, before = "") => ({
   reason: `${before}${at(device, port)} is off.${roleOf(device) === "router" ? " A router’s ports are off until you type “no shutdown”." : ""}`,
@@ -454,7 +463,7 @@ function deviceProblems(lab, device, add) {
   }
   if (role === "switch") {
     for (const [name, port] of Object.entries(device.config.ports)) {
-      if (port.mode !== "trunk" && !(port.vlan in device.config.vlans) && linkAt(lab, device.id, name)) add("bad", `${at(device, name)} is in VLAN ${port.vlan}, which ${device.name} does not have.`, where, { type: "vlan", device: device.id, vlan: port.vlan, label: `Add VLAN ${port.vlan} to ${device.name}` });
+      if (port.mode !== "trunk" && !(port.vlan in device.config.vlans) && linkAt(lab, device.id, name)) add("bad", `${at(device, name)} is in VLAN ${port.vlan}, which ${device.name} does not have.`, where, moveToVlan(lab, device, name) || { type: "vlan", device: device.id, vlan: port.vlan, label: `Add VLAN ${port.vlan} to ${device.name}` });
     }
     for (const vlan of vlansDropped(lab, device)) add("bad", `${device.name} does not have VLAN ${vlan}, so it does not pass it on to the switches on either side.`, where, { type: "vlan", device: device.id, vlan, label: `Add VLAN ${vlan} to ${device.name}` });
     return;
