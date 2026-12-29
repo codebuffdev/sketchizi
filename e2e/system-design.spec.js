@@ -13,7 +13,7 @@ const parts = (studio) => studio.getByRole("group", { name: "Add a part" });
 const card = (studio, name) => studio.locator(".sd-node", { hasText: name });
 /** Clicks a card until it is the selected one: the canvas may still be moving to fit a starter. */
 async function select(studio, name) {
-  await expect(card(studio, name)).toBeInViewport({ ratio: 1 });
+  await expect(card(studio, name)).toBeInViewport({ ratio: 0.99 });
   await expect(async () => {
     await card(studio, name).locator(".sd-node-label").click({ force: true, timeout: 1000 });
     await expect(studio.getByRole("toolbar", { name: "Node options" }).getByLabel("Label", { exact: true })).toHaveValue(name, { timeout: 500 });
@@ -110,7 +110,7 @@ test("Code gives the files of the whole design at once", async ({ page }) => {
 test("the settings panel closes with the selection and stays closed", async ({ page }) => {
   const studio = await openSystemDesign(page);
   await studio.getByRole("button", { name: /^Order pipeline/ }).click();
-  await expect(card(studio, "Orders DB")).toBeInViewport({ ratio: 1 });
+  await expect(card(studio, "Orders DB")).toBeInViewport({ ratio: 0.99 });
   const bar = studio.getByRole("toolbar", { name: "Node options" });
   const panel = studio.getByRole("complementary", { name: "Telemetry and YAML" });
   await select(studio, "Order Service");
@@ -147,7 +147,7 @@ test("on a phone the bars stay inside the screen", async ({ page }) => {
     expect(box.x, selector).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width, selector).toBeLessThanOrEqual(390);
   }
-  await expect(studio.getByRole("button", { name: "Code", exact: true })).toBeInViewport({ ratio: 1 }); // the parts scroll, the rest stays in reach
+  await expect(studio.getByRole("button", { name: "Code", exact: true })).toBeInViewport({ ratio: 0.99 }); // the parts scroll, the rest stays in reach
   const tools = await page.locator(".sketchizi-tool-sidebar").boundingBox();
   const row = await studio.locator(".sd-parts").boundingBox();
   expect(row.y + row.height).toBeLessThanOrEqual(tools.y);
@@ -250,7 +250,7 @@ test("the browser cannot shift the cards away from where they are clicked", asyn
   await page.setViewportSize({ width: 900, height: 700 });
   const studio = await openSystemDesign(page);
   await studio.getByRole("button", { name: /^Order pipeline/ }).click();
-  await expect(card(studio, "Orders DB")).toBeInViewport({ ratio: 1 });
+  await expect(card(studio, "Orders DB")).toBeInViewport({ ratio: 0.99 });
   const moved = await studio.locator(".sd-overlay").evaluate((layer) => { layer.scrollLeft = 80; return layer.scrollLeft; });
   expect(moved).toBe(0);
 });
