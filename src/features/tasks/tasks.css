@@ -224,9 +224,9 @@ textarea.tm-input { height: auto; padding: 8px 10px; resize: vertical; line-heig
 /* ---- graph: every card has its place, and the page scrolls like the others ---- */
 .tm-page.is-graph { max-width: 1024px; }
 .tm-graph-toolbar .tm-chip { flex: none; white-space: nowrap; }
-.tm-graph { overflow-x: auto; margin: 0 -10px; }
+.tm-graph { margin: 0 -10px; }
 .tm-graph-world { position: relative; }
-.tm-graph-svg { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; }
+.tm-graph-svg { position: absolute; left: 0; top: 0; z-index: 1; overflow: visible; pointer-events: none; } /* a line to the next row turns beside the cards */
 .tm-graph-loose { position: absolute; left: 10px; display: flex; gap: 8px; margin: 0; font-size: 14px; font-weight: 600; }
 .tm-graph-loose em { color: var(--tm-muted); font-style: normal; font-weight: 400; }
 .tm-graph-hint { margin: 0; color: var(--tm-muted); font-size: 13px; }

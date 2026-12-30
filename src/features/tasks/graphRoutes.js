@@ -65,7 +65,8 @@ export function routeAround(edges, places, cardWidth = GRAPH_CARD_WIDTH) {
     const lanes = [a.y, b.y, ...boxes.flatMap((box) => LANES.flatMap((gap) => [box.y - gap, box.y + GRAPH_CARD_HEIGHT + gap]))]
       .map((y) => ({ y, cost: Math.abs(y - a.y) + Math.abs(y - b.y) })).sort((one, two) => one.cost - two.cost).slice(0, MOST_LANES);
     const outs = OUT.map((gap) => a.x + gap).filter((x) => free(others, a.x, a.y, x, a.y));
-    const ins = IN.map((gap) => to.x - gap).filter((x) => free(others, x, b.y, b.x, b.y));
+    // Back to the left, to the next row: the arrow needs a straight piece to be seen whole.
+    const ins = (b.x > a.x ? IN : [26, 20, 32, ...IN]).map((gap) => to.x - gap).filter((x) => free(others, x, b.y, b.x, b.y));
     let best = null;
     search: for (const { y } of lanes) {
       for (const x1 of outs) {

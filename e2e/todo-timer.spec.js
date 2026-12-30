@@ -171,6 +171,21 @@ test("in the Graph a line goes around the cards between", async ({ page }) => {
   expect(await covered()).toBe(0);
 });
 
+test("a long chain in the Graph goes on in the next row, and nothing scrolls sideways", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, [{ id: "1", from: "a", to: "b" }, { id: "2", from: "b", to: "c" }, { id: "3", from: "c", to: "d" }, { id: "4", from: "d", to: "e" }]);
+  await page.locator(".tm-seg").getByRole("tab", { name: "Graph" }).click();
+  for (const width of [1440, 900]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.locator(".tm-node").first()).toBeVisible();
+    expect(await page.locator(".tm-workspace, .tm-graph").evaluateAll((parts) => parts.filter((part) => getComputedStyle(part).overflowX !== "visible" && part.scrollWidth > part.clientWidth).length)).toBe(0);
+    const box = (id) => page.locator(`.tm-node[data-task-id="${id}"]`).boundingBox();
+    if (width === 900) await expect.poll(async () => (await box("e")).y - (await box("a")).y).toBeGreaterThan(60);
+    const last = await box("e");
+    expect(last.x + last.width).toBeLessThan(width);
+  }
+});
+
 test("the Graph puts every card in its place: linked tasks in a row, the rest below, and it stays on the page", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, [{ id: "x", from: "a", to: "d" }]);

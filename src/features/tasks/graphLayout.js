@@ -1,15 +1,17 @@
 // Where each card of the Graph stands. Nobody places cards by hand: linked tasks run from left to right in the order they
-// have to be done, one chain below the other, and tasks without a link stand together underneath. Pure: no DOM.
+// have to be done and on in the next row like words, one chain below the other, and tasks without a link stand together underneath. Pure: no DOM.
 import { groupByDay } from "./dayModel.js";
 import { GRAPH_CARD_HEIGHT, GRAPH_CARD_WIDTH } from "./taskModel.js";
 
 const MOST_CARD_WIDTH = 260;
 const COLUMN_GAP = 64;      // room for a line to turn (graphRoutes.js)
-const NARROW = { card: 160, gap: 48 };   // for a chain that would not fit otherwise
+const NARROW = { card: 160, gap: 48 };   // for a chain that just fits then
 const ROW_GAP = 28;
 const CHAIN_GAP = 44;
 const HEADING = 40;
 const EDGE = 10;            // the dots stick out of the cards
+const TURN = 16;            // and a line to the next row turns beside them: on a full page in its margin, else inside
+const FULL_PAGE = 1080;
 
 /**
  * @param {object[]} tasks the tasks on show
@@ -41,14 +43,16 @@ export function layoutGraph(tasks, edges, width, now = Date.now()) {
   };
   order.forEach(({ id }) => depthOf(id));
 
-  const inner = Math.max(GRAPH_CARD_WIDTH, width - 2 * EDGE);
-  const fitting = (card, space) => Math.max(1, Math.floor((inner + space) / (card + space)));
+  const room = (edge) => Math.max(GRAPH_CARD_WIDTH, width - 2 * edge);
+  const fitting = (card, space, edge = EDGE) => Math.max(1, Math.floor((room(edge) + space) / (card + space)));
   const longest = Math.max(0, ...depths.values()) + 1;
-  const wide = fitting(GRAPH_CARD_WIDTH, COLUMN_GAP);
-  const columns = longest > wide ? Math.max(wide, Math.min(longest, fitting(NARROW.card, NARROW.gap))) : wide;
+  const edge = width < FULL_PAGE && longest > Math.max(fitting(GRAPH_CARD_WIDTH, COLUMN_GAP), fitting(NARROW.card, NARROW.gap)) ? EDGE + TURN : EDGE;
+  const inner = room(edge);
+  const wide = fitting(GRAPH_CARD_WIDTH, COLUMN_GAP, edge);
+  const columns = longest > wide && longest <= fitting(NARROW.card, NARROW.gap, edge) ? longest : wide;
   const gap = columns > wide ? NARROW.gap : COLUMN_GAP;
   const cardWidth = Math.floor(Math.min(MOST_CARD_WIDTH, (inner - (columns - 1) * gap) / columns));
-  const xOf = (column) => EDGE + column * (cardWidth + gap);
+  const xOf = (column) => edge + column * (cardWidth + gap);
   const yOf = (row) => row * (GRAPH_CARD_HEIGHT + ROW_GAP);
 
   const places = new Map();
@@ -70,15 +74,24 @@ export function layoutGraph(tasks, edges, width, now = Date.now()) {
       if (parent) followers.get(parent).push(one);
     }
     let rows = 0;
+    const rowOf = new Map();
     const place = (one, row) => {
-      places.set(one, { x: xOf(depths.get(one)), y: top + yOf(row) });
-      right = Math.max(right, xOf(depths.get(one)) + cardWidth);
+      rowOf.set(one, row);
       rows = Math.max(rows, row + 1);
       followers.get(one).forEach((follower, index) => place(follower, index ? rows : row));
     };
     chain.filter((one) => !depths.get(one)).forEach((one) => place(one, rows));
-    chain.filter((one) => !places.has(one)).forEach((one) => { followers.set(one, []); place(one, rows); }); // linked in a circle
-    top += yOf(rows) - ROW_GAP + CHAIN_GAP;
+    chain.filter((one) => !rowOf.has(one)).forEach((one) => { followers.set(one, []); place(one, rows); }); // linked in a circle
+
+    // What does not fit beside each other goes on below, from the left again.
+    const bandOf = (one) => Math.floor(depths.get(one) / columns);
+    const lines = [...new Set([...rowOf].map(([one, row]) => bandOf(one) * chain.length + row))].sort((a, b) => a - b);
+    for (const [one, row] of rowOf) {
+      const x = xOf(depths.get(one) % columns);
+      places.set(one, { x, y: top + yOf(lines.indexOf(bandOf(one) * chain.length + row)) });
+      right = Math.max(right, x + cardWidth);
+    }
+    top += yOf(lines.length) - ROW_GAP + CHAIN_GAP;
   }
 
   let looseTop = null;
@@ -88,5 +101,5 @@ export function layoutGraph(tasks, edges, width, now = Date.now()) {
     right = Math.max(right, xOf(Math.min(loose.length, columns) - 1) + cardWidth);
     top += yOf(Math.ceil(loose.length / columns));
   }
-  return { places, cardWidth, width: right + EDGE, height: Math.ceil(top + ROW_GAP), looseTop, looseCount: loose.length };
+  return { places, cardWidth, width: right + edge, height: Math.ceil(top + ROW_GAP), looseTop, looseCount: loose.length };
 }

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { layoutGraph } from "../src/features/tasks/graphLayout.js";
+import { routeAround } from "../src/features/tasks/graphRoutes.js";
 import { GRAPH_CARD_HEIGHT as H } from "../src/features/tasks/taskModel.js";
 
 const NOW = new Date(2026, 11, 30, 10).getTime();
@@ -41,11 +42,18 @@ test("tasks without a link stand together underneath, as many in a row as fit", 
   assert.equal(new Set([...phone.places.values()].map(({ x }) => x)).size, 1);
 });
 
-test("a chain of five still fits the page; a longer one goes on to the right", () => {
+test("a chain of five still fits the page; a longer one goes on in the next row, never to the side", () => {
   const five = lay("abcde", ["ab", "bc", "cd", "de"]);
   assert.ok(five.width <= 1080 && five.cardWidth >= 160);
   assert.ok(apart(five));
-  assert.ok(lay("abcdefgh", ["ab", "bc", "cd", "de", "ef", "fg", "gh"]).width > 1080);
+  const links = ["ab", "bc", "cd", "de", "ef", "fg", "gh"];
+  for (const width of [1080, 840, 358]) {
+    const layout = lay("abcdefgh", links, width), all = [..."abcdefgh"].map((id) => layout.places.get(id));
+    assert.ok(layout.width <= width, `${width}`);
+    assert.ok(apart(layout));
+    assert.ok(all.slice(1).every((card, i) => (card.y === all[i].y ? card.x > all[i].x : card.y > all[i].y && card.x === all[0].x)), "left to right, then from the left again");
+    assert.equal(routeAround(links.map(link), layout.places, layout.cardWidth).size, new Set(all.map(({ y }) => y)).size - 1, "the line to the next row goes around the cards");
+  }
 });
 
 test("the most urgent chain comes first, finished ones last, and the same tasks always stand the same", () => {
