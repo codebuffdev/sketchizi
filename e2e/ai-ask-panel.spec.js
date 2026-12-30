@@ -152,3 +152,18 @@ test("someone who is not signed in keeps the question", async ({ page }) => {
   await expect(panel.getByTitle("Choose the AI")).toHaveText("Sketchizi AI · 7 left", { timeout: 20_000 });
   await expect(panel.getByRole("textbox")).toHaveValue("What is this?");
 });
+
+test("Ask AI keeps its width while it closes", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/?aiAsk=1");
+  const panel = page.getByRole("dialog", { name: "Ask AI" });
+  await expect(panel).toHaveAttribute("data-edge-motion", "idle");
+  const { open, closing } = await panel.evaluate((node) => new Promise((resolve) => {
+    const open = node.offsetWidth, closing = [];
+    const look = () => { if (!node.isConnected) return resolve({ open, closing }); closing.push(node.offsetWidth); requestAnimationFrame(look); };
+    node.querySelector('button[aria-label^="Close"]').click();
+    requestAnimationFrame(look);
+  }));
+  expect(closing.length).toBeGreaterThan(0);
+  expect(Math.max(...closing)).toBe(open);
+});

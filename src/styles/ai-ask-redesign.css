@@ -5,7 +5,7 @@
 @media (min-width: 768px) {
   html:root body .app.ai-ask-open { --ai-ask-panel-width: clamp(320px, 30vw, 420px); --ai-ask-panel-right: 0px; }
   html:root body .app .ai-ask-panel.ai-ask-panel {
-    top: var(--page-top, 0px) !important; right: 0 !important; bottom: 0 !important; width: var(--ai-ask-panel-width); height: auto !important; max-height: none !important;
+    top: var(--page-top, 0px) !important; right: 0 !important; bottom: 0 !important; width: var(--ai-ask-panel-width, clamp(320px, 30vw, 420px)); height: auto !important; max-height: none !important;
     padding-top: 0 !important; border-width: 0 0 0 1px !important; border-radius: 0 !important; box-shadow: none !important;
   }
 }
