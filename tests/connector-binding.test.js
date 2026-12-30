@@ -307,9 +307,10 @@ test("rect->rect arrow: resizing the source / target recalculates the connection
   const A = rect("A", 0, 0); const B = rect("B", 400, 0);
   const ed = createEditor(sceneOf(A, B, connector("c", "arrow", A, B, RIGHT, LEFT)));
   ed.patch("A", { width: 200, height: 160 }); // drag the bottom-right handle
-  assertAt(ends(ed.get("c")).start, 200, 80, "right-middle of the resized A");
+  assertAt(ends(ed.get("c")).start, 200, 160 / 3, "right side of the resized A, level with B");
+  assertAt(ends(ed.get("c")).end, 400, 160 / 3);
   ed.patch("B", { x: 300, y: -40, width: 220, height: 200 }); // drag the top-left handle
-  assertAt(ends(ed.get("c")).end, 300, 60, "left-middle of the resized B");
+  assertAt(ends(ed.get("c")).end, 300, 80 - 20 * (160 / 360), "left side of the resized B, level with A");
   assert.deepEqual(bound(ed.get("c")), { start: "A", end: "B" });
   assertGlued(ed, "c");
 });
@@ -403,15 +404,16 @@ test("line -> text follows the text (lines have no native re-point)", () => {
 
 test("text edits keep the binding: content growth, wrapping, width change and alignment", () => {
   const A = rect("A", 0, 0); const T = text("T", 400, 20, 100, 25);
+  const level = (id) => { const e = ends(ed.get(id)); assert.ok(Math.abs(e.start.y - e.end.y) < 1e-3, "nearly level middles are joined by a level line"); return e.end.x; };
   const ed = createEditor(sceneOf(A, T, connector("c", "arrow", A, T, RIGHT, LEFT)));
   ed.patch("T", { width: 220, text: "a much longer label", originalText: "a much longer label" }); // content grows to the right
-  assertGlued(ed, "c"); assertAt(ends(ed.get("c")).end, 400, 32.5);
+  assertGlued(ed, "c"); assert.equal(Math.round(level("c")), 400);
   ed.patch("T", { width: 120, height: 75 }); // wrapping: width fixed, three lines
-  assertGlued(ed, "c"); assertAt(ends(ed.get("c")).end, 400, 20 + 37.5);
+  assertGlued(ed, "c"); assert.equal(Math.round(level("c")), 400);
   ed.patch("T", { x: 380, width: 160, autoResize: false }); // manual width change from the left handle
-  assertGlued(ed, "c"); assertAt(ends(ed.get("c")).end, 380, 57.5);
+  assertGlued(ed, "c"); assert.equal(Math.round(level("c")), 380);
   ed.patch("T", { textAlign: "center", x: 360, width: 200 }); // centre alignment shifts the box
-  assertGlued(ed, "c"); assertAt(ends(ed.get("c")).end, 360, 57.5);
+  assertGlued(ed, "c"); assert.equal(Math.round(level("c")), 360);
   assert.deepEqual(bound(ed.get("c")), { start: "A", end: "T" });
 });
 

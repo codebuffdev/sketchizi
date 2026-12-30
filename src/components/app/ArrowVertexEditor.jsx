@@ -21,6 +21,7 @@ import {
   resolveConnectorEnd,
   resolveConnectorEnds,
   resolveSmartBinding,
+  settleSnaps,
 } from "../../features/canvas/connectorBinding.js";
 import { rigidShapeKind } from "../../features/canvas/presetShapes.js";
 import "./ArrowVertexEditor.css";
@@ -165,7 +166,7 @@ function TargetOutline({ shape, view }) {
 
 export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRef, canEdit = true, viewModeEnabled = false }) {
   const [, setTick] = useState(0);
-  const [hint, setHint] = useState(null); // { ports: [], snapPort, badge: { x, y, text, snapped } }
+  const [hint, setHint] = useState(null); // { shape, ports: [], snapPort }
   const dragRef = useRef(null);
   const drawRef = useRef({ id: null, alt: false, stickyId: null });
   const enabled = canEdit && !viewModeEnabled;
@@ -187,30 +188,25 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
     const bypass = isBypass(event);
     const isStart = drag.index === 0;
     const snap = isEnd ? resolveConnectorEnd(raw, points[isStart ? 1 : drag.index - 1], shapes, {
-      zoom: view.zoom, bypass, excludeIds: [element.id], stickyId: drag.stickyId,
+      zoom: view.zoom, bypass, excludeIds: [element.id], stickyId: drag.stickyId, type: element.type, scene: liveElements(api),
       otherShapeId: readConnectorBindings(element)[isStart ? "end" : "start"]?.elementId ?? null,
     }) : null;
     drag.stickyId = snap?.shapeId ?? null;
     let target = raw;
-    let badge;
     if (snap) {
       target = { x: snap.x, y: snap.y }; // exact border / port: gap 0
-      badge = { text: snap.portSnapped ? "Port Snap" : "Edge Snap", snapped: true };
     } else {
       const anchor = drag.index === 0 ? points[1] : points[drag.index - 1];
       const angle = softSnapAngle(anchor, raw, { disabled: event.altKey || event.metaKey, maxShift: MAX_ANGLE_SHIFT_PX / view.zoom });
       target = angle.point; // the 15° snap still applies, but the angle is not shown
-      badge = null;
     }
     const next = moveVertex(points, drag.index, target);
     const binding = isEnd ? { [drag.index === 0 ? "start" : "end"]: snap || null } : null;
     writePoints(api, element.id, next, { binding });
-    const client = toClient(view, target);
     setHint({
       shape: snap?.shape || null,
       ports: snap ? getConnectionPorts(snap.shape) : [],
       snapPort: snap,
-      badge: badge ? { ...badge, x: client.x, y: client.y } : null,
     });
   }, [apiRef]);
 
@@ -245,7 +241,7 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
     window.addEventListener("pointermove", onWindowMove, true);
     window.addEventListener("pointerup", endDrag, true);
     window.addEventListener("pointercancel", endDrag, true);
-    // Releasing outside the window or losing focus must still dismiss the angle badge.
+    // Releasing outside the window or losing focus must still end the drag.
     endDragOnBlurRef.current = () => endDrag(null);
     window.addEventListener("blur", endDragOnBlurRef.current);
   }, [endDrag, onWindowMove]);
@@ -291,7 +287,7 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
     window.removeEventListener("blur", endDragOnBlurRef.current);
   }, [endDrag, onWindowMove]);
 
-  // The badge is gesture-only: a tool switch, selection change or Focus Mode toggle dismisses it.
+  // A tool switch or a new selection must not leave connection markers behind.
   const liveAppState = apiRef?.current?.getAppState?.();
   const gestureResetKey = [
     liveAppState?.activeTool?.type,
@@ -300,29 +296,17 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
   ].join("|");
   useEffect(() => {
     const tool = liveAppState?.activeTool?.type;
-    // Leaving the arrow / line tools (or changing selection) must not leave connection markers behind.
-    if (!dragRef.current && tool !== "arrow" && tool !== "line") { setHint((current) => (current ? null : current)); return; }
-    setHint((current) => (current?.badge ? { ...current, badge: null } : current));
+    if (!dragRef.current && tool !== "arrow" && tool !== "line") setHint((current) => (current ? null : current));
   }, [gestureResetKey]);
 
-  /* ---------- drawing assist: port highlight + angle badge, snap on commit ---------- */
+  /* ---------- drawing assist: port highlight, snap on commit ---------- */
   useEffect(() => {
     if (!enabled) return undefined;
     const root = canvasRootRef?.current;
     if (!root) return undefined;
     let frame = 0;
     let latest = null;
-    let pointerPressed = false;
-
-    // Drop the angle / snap badge (keeps the hover port preview). Called whenever a gesture ends.
-    const clearAngleHud = () => {
-      pointerPressed = false;
-      if (frame) { cancelAnimationFrame(frame); frame = 0; }
-      setHint((current) => (current?.badge ? { ...current, badge: null } : current));
-    };
-    const onPointerDown = (event) => {
-      if (event.button === 0) pointerPressed = true;
-    };
+    const cancelHint = () => { if (frame) { cancelAnimationFrame(frame); frame = 0; } };
 
     const isDrawingTool = (state) => ["arrow", "line"].includes(state?.activeTool?.type);
 
@@ -344,23 +328,13 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
       if (drafting) trackDraft(drafting, latest);
       const raw = toScene(view, latest.clientX, latest.clientY);
       const shapes = connectableShapes(liveElements(api));
-      const options = { zoom: view.zoom, bypass: isBypass(latest), excludeIds: draft ? [draft.id] : [], stickyId: drawRef.current.stickyId };
+      const options = { zoom: view.zoom, bypass: isBypass(latest), excludeIds: draft ? [draft.id] : [], stickyId: drawRef.current.stickyId, type: draft?.type, scene: liveElements(api) };
       const drawn = drafting && !drafting.elbowed ? getAbsolutePoints(drafting) : [];
       // While drawing, show only what releasing now would really attach to.
       const snap = drawn.length > 1
         ? resolveConnectorEnds([...drawn.slice(0, -1), raw], shapes, options).end
         : resolveSmartBinding(raw, shapes, options);
       drawRef.current.stickyId = snap?.shapeId ?? null;
-      let badge = null;
-      // Badge only while a gesture is live: pointer held, or a click-by-click multi-point draft in progress.
-      const gestureActive = pointerPressed || Boolean(view.state.multiElement);
-      if (!gestureActive) {
-        badge = null;
-      } else if (snap) {
-        const client = toClient(view, snap.point);
-        badge = { text: snap.portSnapped ? "Port Snap" : "Edge Snap", snapped: true, x: client.x, y: client.y };
-      }
-      // No angle readout while drawing lines / arrows; only the Port / Edge snap label above is shown.
       // Without a snap, still preview the ports of the shape the cursor is approaching (~3x reach).
       const nearby = snap ? snap.shape : shapes.find((shape) => {
         const b = normalizeBounds(shape);
@@ -371,7 +345,6 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
         shape: snap ? snap.shape : null,
         ports: nearby ? getConnectionPorts(nearby) : [],
         snapPort: snap,
-        badge,
       });
     };
 
@@ -395,7 +368,6 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
       if (state?.multiElement || state?.newElement) return; // still drawing
       drawRef.current = { id: null, alt: false, stickyId: null };
       if (connectorActivity.dragId === id) connectorActivity.dragId = null;
-      clearAngleHud(); // creation committed
       setHint(null); // the connection is made: drop the port dots, outline and anchor ring
       const element = api.getSceneElements().find((el) => el.id === id);
       if (!element || element.isDeleted || !LINEAR_TYPES.has(element.type) || element.elbowed) return;
@@ -410,10 +382,10 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
       const shapes = connectableShapes(liveElements(api));
       const last = points.length - 1;
       const closed = last > 1 && Math.hypot(points[0].x - points[last].x, points[0].y - points[last].y) <= 8 / view.zoom;
-      const { start: startSnap, end: endSnap } = resolveConnectorEnds(points, shapes, {
+      const { start: startSnap, end: endSnap } = settleSnaps(points, resolveConnectorEnds(points, shapes, {
         zoom: view.zoom, bypass: alt, excludeIds: [id],
-        nativeIds: { start: element.startBinding?.elementId, end: element.endBinding?.elementId },
-      });
+        nativeIds: { start: element.startBinding?.elementId, end: element.endBinding?.elementId }, type: element.type, scene: liveElements(api),
+      }), shapes);
       if (startSnap) points[0] = { x: startSnap.x, y: startSnap.y };
       if (endSnap) points[last] = { x: endSnap.x, y: endSnap.y };
       else if (!alt && !closed) points[last] = softSnapAngle(points[last - 1], points[last], { maxShift }).point;
@@ -432,12 +404,12 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
       const state = apiRef?.current?.getAppState?.();
       const draft = state?.multiElement || state?.newElement;
       if (draft && LINEAR_TYPES.has(draft.type) && drawRef.current.id !== draft.id) trackDraft(draft, latest);
-      clearAngleHud(); // pointer released anywhere
+      cancelHint();
       window.setTimeout(() => requestAnimationFrame(finalize), 0);
     };
     const onKeyDown = (event) => {
       if (event.key === "Enter" || event.key === "Escape") {
-        clearAngleHud();
+        cancelHint();
         scheduleFinalize();
       }
     };
@@ -451,21 +423,19 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
     const onToolLeave = () => setHint((current) => (current ? null : current));
 
     window.addEventListener("pointerdown", noteDraft, true);
-    window.addEventListener("pointerdown", onPointerDown, true);
     window.addEventListener("pointermove", onMove, true);
     window.addEventListener("pointerup", scheduleFinalize, true);
-    window.addEventListener("pointercancel", clearAngleHud, true);
-    window.addEventListener("blur", clearAngleHud);
+    window.addEventListener("pointercancel", cancelHint, true);
+    window.addEventListener("blur", cancelHint);
     window.addEventListener("dblclick", onDoubleClick, true);
     window.addEventListener("keydown", onKeyDown, true);
     root.addEventListener("pointerleave", onToolLeave);
     return () => {
-      window.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("pointermove", onMove, true);
       window.removeEventListener("pointerdown", noteDraft, true);
       window.removeEventListener("pointerup", scheduleFinalize, true);
-      window.removeEventListener("pointercancel", clearAngleHud, true);
-      window.removeEventListener("blur", clearAngleHud);
+      window.removeEventListener("pointercancel", cancelHint, true);
+      window.removeEventListener("blur", cancelHint);
       window.removeEventListener("dblclick", onDoubleClick, true);
       window.removeEventListener("keydown", onKeyDown, true);
       root.removeEventListener("pointerleave", onToolLeave);
@@ -568,11 +538,6 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
         const c = toClient(view, hint.snapPort.point);
         return <span className="sk-arrow-anchor-ring" style={{ left: c.x, top: c.y }} />;
       })()}
-      {hint?.badge && (
-        <span className={`sk-arrow-badge${hint.badge.snapped ? " is-snapped" : ""}`} style={{ left: hint.badge.x + 14, top: hint.badge.y - 26 }}>
-          {hint.badge.text}
-        </span>
-      )}
     </div>
   );
   return createPortal(overlay, document.body);

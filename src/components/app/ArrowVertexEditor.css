@@ -1,4 +1,4 @@
-/* Vertex / midpoint handles, perimeter ports and the angle badge for arrows.
+/* Vertex / midpoint handles, perimeter ports for arrows.
    Rendered in a viewport-fixed layer above the canvas but below the docks. */
 .sk-arrow-editor {
   position: fixed;
@@ -67,19 +67,6 @@
   pointer-events: none;
 }
 .sk-arrow-anchor-ring::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--accent-bright); }
-.sk-arrow-badge {
-  position: absolute;
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: rgb(37 41 53 / 88%);
-  color: #f2f1f7;
-  font: 600 11px/1.3 system-ui, sans-serif;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  pointer-events: none;
-}
-.sk-arrow-badge.is-snapped { background: var(--accent-bright); color: #fff; }
-
 /* Finished shapes (triangle, hexagon ...) on phones and tablets: a box with corners, no bend points. */
 .sk-rigid-box { position: absolute; border: 1px solid var(--accent-bright); pointer-events: none; }
 .sk-rigid-corner { width: 16px; height: 16px; border: 2px solid var(--accent-bright); border-radius: 5px; background: #fff; }
