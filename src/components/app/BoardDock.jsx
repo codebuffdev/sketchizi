@@ -1,7 +1,7 @@
 import useOnePanel from "../../features/navigation/onePanel.js";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useDismiss } from "../../features/system-design/useDismiss.js";
-import { DockIcon } from "./primaryDockIcons.jsx";
+import { DockGlyph, DockInk } from "./primaryDockIcons.jsx";
 
 /**
  * The tools on the left of a board that has its own drawing (Network, Brainstorming): the look of the canvas's dock, with
@@ -27,19 +27,20 @@ export default function BoardDock({ label, isDark, tools, more = [] }) {
     window.addEventListener("resize", place);
     return () => window.removeEventListener("resize", place);
   }, [open]);
-  const icon = (name, size) => (typeof name === "string" ? <DockIcon name={name} size={size} /> : name);
+  const icon = (name, size, on) => (typeof name === "string" ? <DockGlyph name={name} size={size} on={on} /> : name);
   const count = tools.filter(Boolean).length + (more.length ? 1 : 0);
   return (
-    <nav ref={ref} className={`sketchizi-tool-sidebar is-expanded is-board${isDark ? " is-dark" : ""}`} aria-label={label} style={{ "--dd-count": count }}>
+    <nav ref={ref} className={`sketchizi-tool-sidebar is-expanded is-board is-plate${isDark ? " is-dark" : ""}`} aria-label={label} style={{ "--dd-count": count }}>
+      <DockInk />
       <div className="sketchizi-tool-sidebar-list" role="toolbar" aria-orientation="vertical" aria-label={label}>
         {tools.map((tool, index) => (tool ? (
-          <button key={tool.id} type="button" className={`sketchizi-tool-sidebar-button${tool.on && !open ? " is-active" : ""}`} data-slot={tool.id} aria-label={tool.label} aria-pressed={tool.on} title={tool.title || tool.label} disabled={tool.disabled} onPointerDown={tool.onPointerDown} onClick={() => { close(); tool.run(); }}>
-            {icon(tool.icon, 20)}
+          <button key={tool.id} type="button" className={`sketchizi-tool-sidebar-button${tool.on ? " is-active" : ""}`} data-slot={tool.id} aria-label={tool.label} aria-pressed={tool.on} title={tool.title || tool.label} disabled={tool.disabled} onPointerDown={tool.onPointerDown} onClick={() => { close(); tool.run(); }}>
+            {icon(tool.icon, 22, tool.on)}
           </button>
         ) : <div key={`line-${index}`} className="sketchizi-tool-sidebar-divider" aria-hidden="true" />))}
         {more.length > 0 && <>
           <div className="sketchizi-tool-sidebar-divider" aria-hidden="true" />
-          <button type="button" className={`sketchizi-tool-sidebar-button${open ? " is-open" : ""}`} data-slot="more" aria-label="More" title="More" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><DockIcon name="more" size={20} /></button>
+          <button type="button" className={`sketchizi-tool-sidebar-button${open ? " is-open" : ""}`} data-slot="more" aria-label="More" title="More" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><DockGlyph name="more" /></button>
         </>}
       </div>
       {open && (
@@ -50,7 +51,7 @@ export default function BoardDock({ label, isDark, tools, more = [] }) {
                 <div className="sketchizi-tool-sidebar-heading" aria-hidden="true">{group.label}</div>
                 {group.items.map((item) => (
                   <button key={item.label} type="button" className="sketchizi-tool-sidebar-child" role={item.on === undefined ? "menuitem" : "menuitemcheckbox"} aria-checked={item.on} aria-label={item.label} title={item.title} disabled={item.disabled} onClick={() => { close(); item.run(); }}>
-                    {item.icon && icon(item.icon, 18)}
+                    {item.icon && icon(item.icon, 20)}
                     <span className="sketchizi-tool-sidebar-name">{item.label}{item.note && <small>{item.note}</small>}</span>
                     {(item.on !== undefined || item.count > 0) && <span className="sketchizi-tool-sidebar-key" aria-hidden="true">{item.on === undefined ? item.count : item.on ? "✓" : ""}</span>}
                   </button>

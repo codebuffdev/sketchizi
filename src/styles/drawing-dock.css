@@ -116,7 +116,7 @@
 .sketchizi-tool-sidebar-pin-note { bottom: 0; }
 
 /* ---- the drawing dock of a computer: a plate with a soft fade, and a glowing tile under the tool in use.
-   Not the docks of the boards (.is-board), nor the phone (.is-row). */
+   Also the docks of the boards (.is-board); not the phone (.is-row). */
 .sketchizi-tool-sidebar.is-plate {
   --dd-top: #fff; --dd-foot: #f4f6f9; --dd-edge: #cbd3de; --dd-ink-1: #1d2430; --dd-ink-2: #5d697a; --dd-second: #1487b8;
   --dd-over: #eef1f5; --dd-flat: #dce3ed; --dd-glow: 0 3px 10px rgb(98 86 226 / 40%); --dd-plate-shadow: 0 10px 30px rgb(30 40 60 / 18%);
